@@ -230,9 +230,10 @@ Data Scheme:
     #
     # Columns are REPORTED values only — no harvest_kg / yield /
     # main_crop / value-share (those are transformations).  Missing in a
-    # wave -> NaN.  2005-06 is excluded: its AGSEC5A is a crop-area
-    # allocation matrix with no crop-level harvest quantities, and the
-    # WB LSMS-ISA panel itself starts at wave 1 (2009-10).
+    # wave -> NaN.  2005-06 (UNHS) has no plot-level harvest: its AGSEC5A
+    # is a crop-area allocation matrix.  Its AGSEC7A / 7B record harvests
+    # per household and crop, served on rows with plot_id = 'Farm-level'
+    # and never joined to the plot roster (GH #2152, ruling 2026-12-19, U13).
     index: (t, i, plot_id, j, u, condition, season, production_obs)
     Quantity: float
     Quantity_sold: float

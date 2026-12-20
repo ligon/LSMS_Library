@@ -1916,13 +1916,22 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # second-visit module (3B / 4B / 5B).  It is NOT a calendar cropping season.
 # Uganda has two cropping seasons a year (first ~Jan-Jun, second ~Jul-Dec), and
 # which one each visit asks about changes across waves: from 2009-10 to 2013-14
-# visit A is the first season of the year, from 2015-16 on it is the
-# SECOND season of the previous year.  Reading A as "first season" therefore swaps the
+# visit A is the first season of the year; in 2005-06 and from 2015-16 on it is
+# the SECOND season of the previous year.  Reading A as "first season" therefore swaps the
 # two seasons (and their weather) from 2015-16 on.
 #
 # Value: (reference year, cropping season 1 | 2), only where verified.
 # Evidence, from the release's own variable labels unless a questionnaire,
 # manual or recorded date is cited:
+#   2005-06  The UNHS agriculture questionnaire (2005-06/Documentation/
+#            "UNHS.2005-06. AgricQuest_final new.pdf") heads Section 7A
+#            "Disposition of Crops: Second Crop Season 2004 (July - December
+#            2004) FIRST VISIT" (p. 8) and 7B "... First Crop Season 2005
+#            (January - June 2005) SECOND VISIT" (p. 12); 4A / 4B (pp. 5, 9)
+#            agree.  The .dta labels of 7B are copies of 7A's and say "second
+#            season" (a7bq4a, a7bq7-a7bq12); the questionnaire is the
+#            evidence.  These are household-by-crop modules with no plot
+#            (FARM_CROP_COLMAPS, GH #2152).
 #   2009-10  Ruled 2026-12-19 (U6): A = first season of 2009 (Jan-Jun), B =
 #            second season of 2009 (Jul-Dec).  The labels conflict: AGSEC5A and
 #            5B both say "the first season of 2009" (5B's are a copy of 5A's),
@@ -1976,6 +1985,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # checks that on the held files, together with the recorded harvest start
 # years and 2011-12's planting months.
 CROP_VISIT_REFERENCE = {
+    '2005-06': {'A': (2004, 2), 'B': (2005, 1)},
     '2009-10': {'A': (2009, 1), 'B': (2009, 2)},
     '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
     '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
@@ -2022,7 +2032,9 @@ def crop_visit_reference(wave, visit):
 # over these item rows.
 #
 # Source: AGSEC5A (visit A) + AGSEC5B (visit B), the UNPS post-harvest
-# crop module.  ``season`` is the visit, not a calendar cropping season: see
+# crop module.  2005-06 (UNHS) has no plot-level harvest: its AGSEC7A / 7B
+# record harvests per household and crop, served on Farm-level rows
+# (FARM_CROP_COLMAPS, GH #2152).  ``season`` is the visit, not a calendar cropping season: see
 # CROP_VISIT_REFERENCE above (GH #2151).  Column names drift across waves, so each wave passes an
 # explicit colmap.
 #
@@ -2059,6 +2071,13 @@ _HARVEST_CONDITION_TABLE = 'harvest_conditions'
 # silently DELETES rows with a null index key (this already costs 431 rows
 # in 2009-10 via a null `plot`).  Mirrors the 'Unknown' sentinel on `u`.
 _CONDITION_UNKNOWN = 'unknown_condition'
+
+# The household-grain plot marker (GH #843 / #1457), spelled as
+# ``transformations._PLOT_FARM_LEVEL`` (a test pins the two together; not
+# imported, so this module stays out of the kg-inference closure).  A harvest
+# a module records per household and crop, with no plot, sits on ONE row with
+# this ``plot_id`` and is never allocated across the plot roster (GH #2152).
+_FARM_LEVEL = 'Farm-level'
 
 
 def _crop_label_map():
@@ -2368,10 +2387,21 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         w = f"{t!r}][{season!r}"
         hstatus = _harvest_status(df5, (status or {}).get(season), w)
         hh = _format_agsec_hhid(_require(df5, cm['hhid'], w, 'household id'), t)
-        parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
-        plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
-                if cm.get('plot') else pd.Series(['']*len(df5), index=df5.index))
-        plot_id = _plot_key(hh, parcel, plot)
+        farm_level = bool(cm.get('farm_level'))
+        if farm_level:
+            # A household-by-crop module (2005-06 AGSEC7A / 7B, GH #2152):
+            # no parcel, no plot.  Every record is ONE Farm-level row; it is
+            # never looked up in, or joined to, a plot roster.
+            if cm.get('parcel') or cm.get('plot'):
+                raise CropColmapError(
+                    f"CROP colmap [{w}]: a farm_level module names no parcel or plot")
+            parcel = plot = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+            plot_id = pd.Series(_FARM_LEVEL, index=df5.index, dtype='object')
+        else:
+            parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
+            plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
+                    if cm.get('plot') else pd.Series(['']*len(df5), index=df5.index))
+            plot_id = _plot_key(hh, parcel, plot)
         crop_code = _to_int_code(_require(df5, cm['crop'], w, 'crop code'))
         j = crop_code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
 
@@ -2511,9 +2541,12 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             # perennial_lookup / planting_lookup hooks exist for future
             # waves but no current Uganda wave populates them cleanly, so
             # those columns are not emitted (they would be all-null).
-            k3 = list(zip(hh.values, parcel.values, plot.values))
-            season_inter = inter_lookup[season]
-            piece['intercropped'] = [season_inter.get(k, pd.NA) for k in k3]
+            if farm_level:
+                piece['intercropped'] = pd.NA
+            else:
+                k3 = list(zip(hh.values, parcel.values, plot.values))
+                season_inter = inter_lookup[season]
+                piece['intercropped'] = [season_inter.get(k, pd.NA) for k in k3]
             pieces.append(piece)
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
@@ -2799,6 +2832,35 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # 4B on 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B
 # harvest rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A visit with no
 # block serves NA; it never borrows the other visit's answer.
+# Household-by-crop harvest modules, served at their own grain with
+# ``plot_id = 'Farm-level'`` (ruling 2026-12-19, U13, GH #2152).  Kept apart
+# from CROP_COLMAPS, whose every entry is a plot-grain 5A / 5B module with a
+# crop roster.  2005-06 (UNHS) asks the harvest per household, crop line and
+# season in AGSEC7A (second season of 2004, first visit) and 7B (first season
+# of 2005, second visit): line number (Q1, `production_id` -> reported:<line>,
+# unique within a household in both files), crop code (Q2b; Q2a is the written
+# name), unit (Q3a), quantity (Q3b; "IF NONE, WRITE 0"), condition/state
+# (Q3c), kg per ONE unit (Q3d; the factor equals the stated weight of a
+# labelled container, e.g. Sack (100 kgs) median 100), quantity sold (Q4a) and
+# its condition (Q4b), and the sale value (Q5, UShs).  The sale has no unit of
+# its own on the form: Unit_sold is NA, and a sold-unit consumer falls back to
+# `u`.  No harvest month, crop stand or status is asked.  The files carry no
+# value labels; the codes are the manual's annexes (unit, Annex 7; crop,
+# Annex 9; condition/state, Annex 10), which harmonize_crop, harvest_units
+# and harvest_conditions follow.  Q6-Q12 (buyer, other dispositions, producer
+# price) are not served (U16, #2108).
+FARM_CROP_COLMAPS = {
+    '2005-06': {
+        s: {'farm_level': True, 'production_id': f'a7{x}q1', 'hhid': 'HHID',
+            'parcel': None, 'plot': None, 'crop': f'a7{x}q2b',
+            'conditions': [{'qty': f'a7{x}q3b', 'unit': f'a7{x}q3a',
+                            'condition': f'a7{x}q3c', 'kg_factor': f'a7{x}q3d',
+                            'qty_sold': f'a7{x}q4a', 'unit_sold': None,
+                            'condition_sold': f'a7{x}q4b', 'value_sold': f'a7{x}q5',
+                            'month': None}]}
+        for s, x in (('A', 'a'), ('B', 'b'))},
+}
+
 CROP_COLMAPS = {
     '2009-10': {
         # `qty_sentinel: 99999` -- GH #861.  a5aq6a/a5bq6a use 99999 as a

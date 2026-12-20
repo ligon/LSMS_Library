@@ -503,3 +503,53 @@ wired, declared optional; held: the only difference from an unwired build,
 counts per visit). `test_gh1204` native column list and fixture,
 `test_gh849` synthetic source gained the column. Mutants: fill from
 `KgFactor` -> 2 failed; 0 kept -> 2 failed.
+
+### U13 / #2152 -- 2005-06 household-by-crop harvests on Farm-level rows (commit 12)
+
+Idiosyncrasy named: 2005-06 is the UNHS, not the UNPS. Its harvest is asked
+per household and crop line (AGSEC7A / 7B, sections 7A / 7B of the
+agriculture questionnaire), with no plot; the 4A / 4B rosters allocate crops to
+plots without quantities, so any join would multiply harvests. The files carry
+no value labels (the manual's annexes 7, 9, 10 are the code lists), 7A stores
+blanks as 0, 7B's variable labels are mis-copied from 7A ("second season"),
+and the sale has no unit of its own.
+
+Count first (steps `ugr-u13prof`, `ugr-u13cnt`, `ugr-u13codes`, raw; the
+questionnaire and manual read from the DVC copies, text extracted from the PDF
+streams): table in CONTENTS. Crop names and Q3d (kg per unit) confirm the
+crop and unit code schemes; Kg -> factor 1 on 98.3%.
+
+Design: `FARM_CROP_COLMAPS['2005-06']` (kept apart from `CROP_COLMAPS`, whose
+entries are plot-grain modules with crop rosters and which several tests
+iterate), a `farm_level` branch in `crop_production_for_wave` (plot_id
+'Farm-level', no parcel / plot, no roster lookup; a farm-level map naming a
+parcel or plot raises), and a new `2005-06/_/crop_production.py` picked up by
+the existing `find` rule (the sha-pinned Makefile is unchanged; `make -n`
+lists 8 scripts). `CROP_VISIT_REFERENCE['2005-06'] = A (2004, 2), B (2005, 1)`
+from the questionnaire headings -- documentary evidence as for 2011-12, not a
+new decision; `crop_visit_reference('2005-06', 'A')` returns `(2004, 2)`.
+Unmapped codes are dropped and counted (the existing rule); nothing is mapped
+by name; no shared code table is edited.
+
+Measured (step `ugr-u13pre`, patch on `dcf3add44`, cold, against
+`ugr-u12pre`'s pickle): 134,164 -> 156,351 rows, other waves frame-equal,
+2005-06 10,714 / 11,473, totals by household x crop x visit equal the
+source's. `harvest_kg`: other waves unchanged; 2005-06 11,689 Farm-level
+rows, 7.13M kg. `yield_kg`: no 2005-06 row in either mode. Site Q / reported
+factor screen: identical reports, none for 2005-06.
+
+Tests: `tests/test_gh2152_uganda_2005_farm_level.py` (Farm-level rows, line ids,
+equal lines kept, Unit_sold NA, zero served, unknown unit / condition, roster
+never joined even if declared, farm-level map naming a plot raises, marker
+spelling, wiring and visit reference, harvest_kg keeps / yield_kg skips;
+held: totals by household x crop equal the source, served <= raw, every row
+Farm-level, harvest_kg keeps every household-crop). `test_gh2151` pins 2005-06
+and checks `CROP_COLMAPS | FARM_CROP_COLMAPS`. `test_gh1204`: the barren-wave
+cases run on a copy of the config tree without the 2005-06 script (a real-tree
+case checks all 8 waves are native). Mutants: Farm-level keyed through
+`_plot_key` -> 3 failed; Unit_sold borrowed from `u` -> 2 failed.
+
+Follow-ups (not done, would move other waves): Annex 10 condition codes 10,
+15, 25, 30, 34 and Annex 7 unit 74 "Gologolo" are absent from the shared
+`harvest_conditions` / `harvest_units` tables; 850 "Curry" is absent from
+`harmonize_crop`.

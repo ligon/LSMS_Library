@@ -4916,6 +4916,8 @@ condition and conversion-factor fields. The AGSEC4A / 4B rosters allocate crops
 to plots without quantities, so joining them to 7A / 7B would multiply each
 harvest across the household's plots. Serving 7A / 7B at their own grain is
 #2152's question, not settled here.
+/Settled 2026-12-20 (GH #2152, U13):/ 7A / 7B are now served on =Farm-level=
+rows; see "crop_production: 2005-06 harvests on Farm-level rows" below.
 The existing typed-empty path answers that request before a country-cache
 rebuild or write; it preserves any other waves already cached.
 Default supported builds retain the existing coverage manifest and monotone
@@ -8050,3 +8052,95 @@ supplied factor in 2015-16 (=_sold_kg_factors=: 4,553 rows on the
 =supplied_factor= rung, 11 rejected; 2,592 factors move, 1,118 of them newly
 resolved and 1,474 changed, median ratio 0.90, 188 by more than 2x; the
 2015-16 sold kilograms 2.02M -> 2.60M). =tests/test_gh2146_uganda_kgfactor_sold.py=.
+
+* crop_production: 2005-06 harvests on Farm-level rows (GH #2152, U13, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: serve 2005-06's household-by-crop
+harvests (AGSEC7A / 7B) in =crop_production= with =plot_id = 'Farm-level'=,
+never joined to the plot roster; =harvest_kg= keeps them and =yield_kg= gives
+them no yield, as for Malawi and Mali (GH #843 / #1457).
+
+*The source.* The UNHS 2005-06 agriculture questionnaire
+(=2005-06/Documentation/UNHS.2005-06. AgricQuest_final new.pdf=) heads
+Section 7A "Disposition of Crops: Second Crop Season 2004 (July - December
+2004) FIRST VISIT" (p. 8) and 7B "... First Crop Season 2005 (January - June
+2005) SECOND VISIT" (p. 12). One line per crop line of the household: line
+number (Q1), crop name and code (Q2a / Q2b), unit, quantity, condition/state
+and "conversion factor into kg" (Q3a-Q3d; "IF NONE, WRITE 0 IN QUANTITY"),
+the share from parcels outside the district (Q3e), quantity sold and its
+condition/state (Q4a / Q4b), the sale value in UShs (Q5), and other
+dispositions and the producer price (Q6-Q12). No plot. 7B's .dta variable
+labels are copies of 7A's and say "second season"; the questionnaire is the
+evidence. So =uganda.CROP_VISIT_REFERENCE['2005-06']= is A = (2004, 2), B =
+(2005, 1), and =crop_visit_reference('2005-06', 'A')= now returns =(2004, 2)=
+(it raised =KeyError= before). 2005-06's =season= is a visit, as in every
+other wave, and like 2015-16 on, visit A is the second season of the previous
+year.
+
+*Served* (=uganda.FARM_CROP_COLMAPS=, through =crop_production_for_wave=; the
+new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
+4B): =plot_id = 'Farm-level'= on every row; =production_obs = reported:<line>=
+(the line number is unique within a household in both files, so the 187 / 186
+lines that repeat a household-crop-unit-condition stay separate records,
+GH #1198); =u=, =condition=, =Quantity=, =KgFactor=, =Quantity_sold=,
+=Condition_sold= and =Value_sold= from Q3a-Q5. =Unit_sold= is NA: the form
+asks the sold quantity with no unit of its own, and a sold-unit consumer falls
+back to =u=. =intercropped=, =harvest_month=, =harvest_status= and
+=KgFactor_sold= are NA (not asked). Q3e and Q6-Q12 are not served (U16, #2108).
+
+*The codes.* The files carry no value labels; the manual's annexes
+(=UNHS.2005-06.Interviewer.Manual.FINAL.pdf=: units Annex 7, crops Annex 9,
+condition/state Annex 10) are the code lists, and =harmonize_crop=,
+=harvest_units= and =harvest_conditions= follow them. Checked against the
+answer keys in the data: each crop code's written name agrees with its
+=harmonize_crop= label (=130= MAIZE 3,707 of 3,832 lines, =741= BANANA FOOD /
+MATOOKE, ...), and Q3d is kilograms per ONE unit, equal to the stated weight of
+a labelled container (median factor: Sack (100 kgs) 100, Sack (50 kgs) 50,
+Sack (120 kgs) 120, Basket (10 kg) 10, Basket (5 kg) 5; Kg 1 on 98.3% of its
+lines).
+
+*Not served, and counted* (raw lines -> served rows):
+
+|                                                     |     7A |     7B |
+|-----------------------------------------------------+--------+--------|
+| lines in the file                                   | 11,732 | 11,833 |
+| blank lines (no crop code or name)                  |    960 |      7 |
+| crop code outside the codebook / map                |     20 |     30 |
+| crop name with no code (positive quantity)          | 38 (24) | 19 (13) |
+| a crop, but no quantity, sale or value              |      0 |    304 |
+| served rows                                         | 10,714 | 11,473 |
+| households served (all in =sample()=)               |  2,154 |  2,116 |
+
+The off-codebook codes (=740=, =743=, =140=, =220=, =7560= ...) and the
+code-less names are not mapped by name. Served with a sentinel: =u = 'Unknown'=
+on 816 / 745 rows (unit code 0, or a code outside =harvest_units=, chiefly Annex
+7's 74 "Gologolo (4 - 5 lts)", 71 lines), =condition = unknown_condition= on
+942 / 902 (code 0 or blank, single digits, and valid Annex 10 combinations the
+table lacks: 10, 15, 25, 30, 34). Adding those codes to the shared tables
+would move other waves' rows, so it is left as a follow-up.
+
+*Zeros.* 872 / 779 rows have =Quantity= 0, served as recorded ("IF NONE,
+WRITE 0"). LIMIT: 7A stores blanks as 0 -- its quantity and factor columns
+hold no NaN at all, including the 960 blank lines -- so a 0 there cannot be
+told from a blank; 7B, whose blanks are NaN (28 served rows), has a similar
+share of zeros (779 against 872).
+
+*Measured* (step =ugr-u13pre=, patch on =dcf3add44=, cold, against the same
+build without it): =crop_production= 134,164 -> 156,351 rows; every other
+wave frame-equal; 2005-06 index unique. Totals of =Quantity=,
+=Quantity_sold= and =Value_sold= by household x crop x visit equal the
+source's (9,109 / 9,588 groups, 0 differ).
+=transformations.harvest_kg=: every other wave's rows and kilograms unchanged;
+2005-06 adds 11,689 Farm-level household-crop rows, 7,126,357 kg (factor rungs
+of the 22,187 input rows: reported 20,162, survey_median 571, none 1,454; 83
+reported factors screened implausible). =yield_kg(on='parcel')= gives 2005-06
+no row and is unchanged elsewhere; =yield_kg(on='plot')= gives no row in any
+wave on either head (the plot-key mismatch recorded under GH #1198). Site Q and
+the reported-factor price screen file the same reports before and after: none
+for 2005-06, so =LSMS_QUANTITY_STRICT= raises for no new wave.
+=.coder/coverage/latest.csv= still grades the cell =absent=; the next matrix run
+moves it.
+
+The GH #1204 tests used 2005-06 as Uganda's barren crop wave; they now run on a
+copy of this config tree with =2005-06/_/crop_production.py= removed.
+=tests/test_gh2152_uganda_2005_farm_level.py=.

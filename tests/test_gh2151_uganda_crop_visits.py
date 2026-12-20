@@ -3,11 +3,13 @@
 ``season`` 'A' / 'B' in crop_production, plot_inputs and plot_labor is the
 first / second visit module (AGSEC3A/4A/5A vs 3B/4B/5B), not a calendar
 cropping season.  From 2009-10 to 2013-14 visit A asks about the first
-cropping season of the year; from 2015-16 on it asks about the SECOND season of
-the previous year.  ``uganda.CROP_VISIT_REFERENCE`` records (year, season) per
+cropping season of the year; in 2005-06 and from 2015-16 on it asks about the
+SECOND season of the previous year.  ``uganda.CROP_VISIT_REFERENCE`` records (year, season) per
 wave and visit where verified, and ``crop_visit_reference`` refuses the rest.
 2009-10, whose labels and DDI disagree on the year, was mapped by ruling on
 2026-12-19 (U6) from the fieldwork dates; ``CROP_VISIT_UNVERIFIED`` is empty.
+2005-06's two household-by-crop modules (AGSEC7A / 7B, GH #2152) are recorded
+from the UNHS agriculture questionnaire's section headings.
 
 Tiers: the mapping itself (always run, pinned literally); on the held files
 (credential gated): a first-season visit's harvests end mostly in May-Aug and a
@@ -50,6 +52,7 @@ def test_the_mapping_is_pinned():
     """Each value rests on evidence recorded in CONTENTS.org; moving one (say
     2018-19 back a year) must be a deliberate edit of this pin too."""
     assert ug.CROP_VISIT_REFERENCE == {
+        '2005-06': {'A': (2004, 2), 'B': (2005, 1)},
         '2009-10': {'A': (2009, 1), 'B': (2009, 2)},
         '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
         '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
@@ -68,11 +71,13 @@ def test_visit_a_precedes_visit_b(wave):
 
 
 def test_every_crop_wave_is_either_recorded_or_explained():
-    assert set(ug.CROP_VISIT_REFERENCE) | set(ug.CROP_VISIT_UNVERIFIED) == set(ug.CROP_COLMAPS)
+    crop_waves = set(ug.CROP_COLMAPS) | set(ug.FARM_CROP_COLMAPS)
+    assert not set(ug.CROP_COLMAPS) & set(ug.FARM_CROP_COLMAPS)
+    assert set(ug.CROP_VISIT_REFERENCE) | set(ug.CROP_VISIT_UNVERIFIED) == crop_waves
     assert not set(ug.CROP_VISIT_REFERENCE) & set(ug.CROP_VISIT_UNVERIFIED)
 
 
-@pytest.mark.parametrize('wave, visit', [('2005-06', 'A'), ('2005-06', 'B'),
+@pytest.mark.parametrize('wave, visit', [('2004-05', 'A'), ('2005-06', 'C'),
                                          ('2013-14', 'C')])
 def test_no_guess(wave, visit):
     with pytest.raises(KeyError):
