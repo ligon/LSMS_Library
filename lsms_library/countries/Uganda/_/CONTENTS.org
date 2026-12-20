@@ -7265,8 +7265,11 @@ The 5,777 judged pairs are GH #2144's 2,662 + 562 + 2,091 + 462, matched row
 by row on plot, visit, slot and both quantities.  No 2019-20 sale row falls
 outside =slot:1= / =slot:2= (none is outside the set), so the =/row:= suffix
 of a repeated slot (GH #1198) does not arise.  The 4 flags are its four rows.
-GH #2144 reports all four as fully harvested; the frame at base serves no
-harvest status to say so.
+GH #2144 reports all four as fully harvested.  The frame at base serves no
+harvest status to say so.  On the Uganda rulings lane's tip (=05a4b53b1=,
+which serves =harvest_status=, GH #2153, U10) with this screen on top, the
+counts are unchanged and all four offenders carry =fully_harvested= (node
+step =a5-ugl=).
 - maize, 70 against 2.5 bags of 100 kg, dried grain;
 - cassava, 340 against 16 bags of 100 kg, fresh;
 - Irish potatoes, 2.5 against 2 bags of 100 kg, fresh;
