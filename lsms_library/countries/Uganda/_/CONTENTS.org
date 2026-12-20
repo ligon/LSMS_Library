@@ -7746,3 +7746,29 @@ not match the current one. The warm read (=Wave._fresh_script_parquet=) catches
 it and forces a rebuild; the cold read after =make= (=Wave.grab_data=) does
 not. Nothing there reads the visit mapping, so the mapping cannot stop it.
 
+
+* plot_inputs: a merged seed group's purchase answer and unit (GH #637, U7, 2026-12-20)
+
+Two AGSEC4A / 4B rows for one (plot, crop) in one visit are still served as
+one row: the grain lacks the roster's row identifier (GH #637, recorded at
+the reducer in =uganda.plot_inputs_for_wave=). Ruled by the maintainer,
+2026-12-19, for such a merged group:
+- (i) =Purchased= is the group's one answer where its rows agree, and NA where
+  one row says purchased and another says not. =max()= used to serve
+  "purchased" for the whole group. Three held groups:
+  - 2010-11 household 3183000304, plot 1-4, Other Crop, visit A (no quantity);
+  - 2011-12 household 4083000206, plot 2-2, maize, visit B: 50 Kg bought and
+    10 Kg not, still served 60 Kg with =Quantity_purchased= 50;
+  - 2011-12 household 3103001004, plot 6-5, cassava, visit B: the 5 Kg / 2
+    bundle unit conflict, whose quantity is already served NA.
+  =Improved= still takes any improved row (not ruled).
+- (ii) =u= is the unit of the row that holds the quantity, and the first row's
+  unit only where no row holds one. =first()= used to take the first row's
+  unit whatever it was, so two 2018-19 coffee groups whose first row records
+  neither quantity nor unit served =u='Unknown'= beside 1,000 and 200 recorded
+  on their second row in "Number of Units (General)" (plots =c84b673f...-2-6=
+  and =da347790...-1-0=). A unit conflict keeps the unit of its first
+  quantity-bearing row.
+Measured movement and tests: see the sweep ledger
+(=.coder/ledger/sweep-uganda-rulings-20261220.md=, U7);
+=tests/test_gh637_uganda_seed_reducer.py=.

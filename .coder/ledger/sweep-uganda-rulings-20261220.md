@@ -107,3 +107,86 @@ Tests: `tests/test_gh2151_uganda_crop_visits.py` pins the new dict, the empty
 `CROP_VISIT_UNVERIFIED`, the refusal path (monkeypatched), and re-derives the
 fieldwork counts on the held GSEC1 / AGSEC5B (cache-gated). Mutant: 2009-10
 mapped to the DDI's (2010, 1) / (2010, 2) -> 2 failed.
+
+### U8 / #2129 -- 2009-10 Q6d as `KgFactor`: STOPPED on the ruling's condition
+
+Counted BEFORE any build (step `ugr-u8count2`, base `04325397a`, script
+`scripts-ugr/u8_count.py`: the 2009-10 builder run in-process with and without
+`kg_factor: a5aq6d / a5bq6d`, `u` mapped as served, then
+`transformations._screen_reported_factors` and `harvest_kg_factors`).
+
+"Q5 ceiling" is not defined in any source found (rulings record, #2129 thread,
+CONTENTS, #849 ledger, `transformations.py`). Read here as the reported-factor
+screen's ceiling, `KG_FACTOR_MAX = 250` kg ("the 250 kg ceiling" in CONTENTS).
+No reading of it as an UPPER bound changes the result below, because 29 of
+the failures are factors that are too LOW.
+
+| | count |
+|---|---|
+| raw `a5aq6d` / `a5bq6d` non-null | 10,137 / 9,756 (positive 10,105 / 9,731) |
+| builder rows | 22,909 |
+| positive harvests | 20,457 |
+| ... with a physical weight (metric label, no volume-as-mass) | 8,848 |
+| ... without one | 11,609, of which 11,291 carry a positive Q6d |
+| both a physical weight and a positive Q6d | 8,533 |
+| Q6d total vs physical total differ > 10x | **138** (109 high, 29 low) |
+| ... rejected by the screen | **92** (all high: 89 `Kg` unit not 1, 4 over 250, 1 year-like; overlapping) |
+| ... PASSING the screen | **46**: 17 high, 29 low |
+| year-like reports (1990-2030, integral, non-kg unit) | 1, rejected |
+
+The 46 that pass, by unit: high -- `Gram` 10 (Q6d 0.03-0.05 kg per gram),
+`Basket (2 kg)` 3 (80-100), `Nomi Tin (500g)` 2 (120), `Basket (10 kg)` 1
+(130), `Kimbo/Cowboy/Blueband Tin (0.5kg)` 1 (10); low -- `Sack (100 kgs)` 21,
+`Sack (50 kgs)` 3, `Kimbo/Cowboy/Blueband Tin (1kg)` 3, `Sack (80 kgs)` 1,
+`Sack (120 kgs)` 1. Of the 29 low, 16 report Q6d = 1.0 (e.g. 540 sacks of maize
+at 1 kg a sack). The price-implied check (#1755 reference) judges 7,169 of the
+reports and flags 46 more than 10x off (11 high, 35 low), of which the screen
+rejects 5 high and 0 low.
+
+Because `reported` outranks `metric` on the `harvest_kg_factors` ladder, wiring
+as ruled would serve those 46 rows at the reported factor. Totals: 2009-10
+harvest kg 4.09M without the report, 7.78M with it (19,693 rows would read
+`reported`).
+
+**The condition fails (46 of 138 pass the screen), so U8 is not built.**
+
+Question for the maintainer: how should a reported factor that contradicts a
+unit's own stated mass be treated?
+- (a) Do not wire. 2009-10 stays as served today. Cost: nothing moves;
+  11,291 harvests with a Q6d keep no kg.
+- (b) Wire, and add a screen rule: on a unit whose label states a mass, a
+  reported factor more than 10x from that mass is rejected (the row falls to
+  `metric`). In `_screen_reported_factors`, so it applies to every wave and
+  country that ships `KgFactor`; #1755 already counted 45 low passing rows in
+  Uganda's wired waves. Cost: `transformations.py` edit (fingerprint of
+  Ethiopia, GhanaLSS and Uganda via `framework_imports_fingerprint`), and
+  served kg moves wherever such rows exist; needs its own measurement.
+- (c) Wire with a 2009-10-only mask in the Uganda builder, registered as a
+  derivation. Cost: `uganda.py` only, but the same defect stays served in
+  2010-11 on.
+- (d) Expose Q6d as a raw column that the ladder does not read (what #2129
+  literally asks: "expose ... with provenance and reliability flags"). Cost:
+  a new optional column; no served kg moves.
+Recommendation: (b), measured corpus-wide before it lands, because a stated
+mass is stronger evidence than a free-entry factor and the same rows pass in
+the wired waves; (d) if a step is wanted now.
+
+### U7 (i), (ii) / #637 -- merged seed groups (commit 2)
+
+Idiosyncrasy named: Uganda's AGSEC4A / 4B can roster one (plot, crop) twice in
+one visit, and the served grain has no roster-row identifier, so the
+pre-existing reducer in `plot_inputs_for_wave` merges them (GH #637; 135
+groups on the visit-A roster as of 2026-07-21, plus visit-B groups since
+#1988). The grain fix (an index level) is not ruled; only two reducer choices.
+
+Change: `Purchased` -> NA where the group's non-null answers disagree, else
+their one value (`max`); `u` -> first quantity-bearing row's unit, else first
+row's. `Improved` keeps `max` (residual, not ruled). Unit-conflict groups keep
+the unit of their first quantity-bearing row (their quantity is NA already).
+
+Tests: `tests/test_gh637_uganda_seed_reducer.py` (synthetic: 6 Purchased
+cases, unit from quantity row, no-quantity fallback, conflict; held: the 3
+groups and the 2 coffee rows). `tests/test_gh1988_uganda_seed_visit_b.py`: two
+assertions that pinned "Purchased True" on disagreeing groups now pin NA.
+Mutants: dropping the NA assignment -> 2 failed; restoring `first()` for `u`
+-> 2 failed.

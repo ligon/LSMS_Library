@@ -3392,20 +3392,40 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     # bearing rows carry more than one unit ('Unknown' counts as a unit of its
     # own: a quantity of unrecorded unit cannot be added to kilograms either;
     # no held group has one) is never summed: its row and flags are kept and
-    # its Quantity and Quantity_purchased are served NA, with the first row's
-    # unit.  Tracked on GH #637; the grain itself is NOT
+    # its Quantity and Quantity_purchased are served NA, with the unit of its
+    # first quantity-bearing row.  Tracked on GH #637; the grain itself is NOT
     # fixed here, because naming the missing AGSEC4A / 4B row identifier is a
     # grain decision of its own and per GH #323 D1 the answer is an index
     # level, never a reducer.
+    #
+    # Two more rules, ruled 2026-12-19 (U7, GH #637):
+    #   (i)  Purchased is the group's one answer where its rows agree, and NA
+    #        where one row says purchased and another says not.  `max()` used to
+    #        serve "purchased" for the whole group (3 groups: 2010-11 household
+    #        3183000304 plot 1-4 Other Crop, visit A, no quantity; 2011-12
+    #        4083000206 plot 2-2 maize, 50 Kg bought + 10 Kg not; 2011-12
+    #        3103001004 plot 6-5 cassava, the unit conflict above).  Improved
+    #        still takes `max()` (any improved seed); not ruled.
+    #   (ii) u is the unit of the row that holds the quantity, and the first
+    #        row's unit only where no row holds one.  `first()` took the first
+    #        row's unit whatever it was, so two 2018-19 coffee groups whose
+    #        first row has no quantity and no unit served u='Unknown' beside the
+    #        1,000 and 200 recorded on their second row, in "Number of Units
+    #        (General)".
     if not df.index.is_unique:
-        num = df[['Quantity', 'Quantity_purchased']].groupby(level=df.index.names).sum(min_count=1)
-        flags = df[['Purchased', 'Improved']].groupby(level=df.index.names).max()
-        us = df[['u']].groupby(level=df.index.names).first()
+        levels = df.index.names
+        num = df[['Quantity', 'Quantity_purchased']].groupby(level=levels).sum(min_count=1)
+        improved = df[['Improved']].groupby(level=levels).max()
+        bought = df['Purchased'].groupby(level=levels)
+        purchased = bought.max()
+        purchased[bought.nunique().gt(1)] = pd.NA
         qty_u = df['u'].where(df['Quantity'].notna())
-        unit_conflict = (qty_u.groupby(level=df.index.names).nunique()
+        us = qty_u.groupby(level=levels).first()
+        us = us.where(us.notna(), df['u'].groupby(level=levels).first())
+        unit_conflict = (qty_u.groupby(level=levels).nunique()
                          .reindex(num.index, fill_value=0).gt(1).to_numpy())
         num.loc[unit_conflict, ['Quantity', 'Quantity_purchased']] = pd.NA
-        df = num.join(flags).join(us)
+        df = num.join(purchased.rename('Purchased')).join(improved).join(us.rename('u'))
         df = df[cols]
     # Relabel only after the legacy membership, reductions and ordering are
     # settled. No source row is admitted, split or reordered by a new marker.

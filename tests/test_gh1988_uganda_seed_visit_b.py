@@ -221,7 +221,8 @@ def test_conflicting_units_are_never_summed():
     assert len(row) == 1
     assert pd.isna(row.loc[0, 'Quantity']) and pd.isna(row.loc[0, 'Quantity_purchased'])
     assert row.loc[0, 'u'] == l1
-    assert row.loc[0, 'Purchased'] == True and row.loc[0, 'Improved'] == True  # noqa: E712
+    # One row bought, one not: Purchased is NA (ruling 2026-12-19, U7 (i)).
+    assert pd.isna(row.loc[0, 'Purchased']) and row.loc[0, 'Improved'] == True  # noqa: E712
     assert str(_build(None, b)['Quantity'].dtype) == 'Float64'
     # A quantity whose unit was not recorded is not added to kilograms either.
     unknown = b.copy()
@@ -231,12 +232,14 @@ def test_conflicting_units_are_never_summed():
 
 def test_same_unit_duplicates_are_still_summed():
     """The legacy sum is unchanged where the units agree (or only one row has a
-    quantity): 2011-12 household 4083000206's maize, 50 Kg + 10 Kg -> 60."""
+    quantity): 2011-12 household 4083000206's maize, 50 Kg + 10 Kg -> 60.  Its
+    50 Kg was bought and its 10 Kg not, so Purchased is NA (U7 (i))."""
     crop, _, (u1, l1), (u2, _) = _crop_unit()
     same = pd.concat([_roster('a4b', crop, 50.0, u1, 1, 1), _roster('a4b', crop, 10.0, u1, 1, 2)],
                      ignore_index=True)
     row = _build(None, same).reset_index()
-    assert (row.loc[0, 'Quantity'], row.loc[0, 'u'], row.loc[0, 'Purchased']) == (60.0, l1, True)
+    assert (row.loc[0, 'Quantity'], row.loc[0, 'u']) == (60.0, l1)
+    assert pd.isna(row.loc[0, 'Purchased'])
     one_qty = pd.concat([_roster('a4b', crop, 4.0, u1, 1, 1), _roster('a4b', crop, np.nan, u2, 1, 1)],
                         ignore_index=True)
     assert _build(None, one_qty)['Quantity'].tolist() == [4.0]
