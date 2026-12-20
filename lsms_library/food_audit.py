@@ -433,9 +433,11 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     No scenario changes the rows or the serving rule.
 
     current= (GH #2085) is an optional table indexed by (t, i) whose
-    columns say where each household lives now, for example
+    columns give each household's reported location, for example
     Country("Malawi").sample(waves=w)[["District", "Region"]] (the cover
-    labels). It never enters the ladder. A sampling cluster v can hold
+    labels). Those are a wave's reported labels, which need not be where a
+    household lived that wave: Malawi's 2016-17 panel cover records the
+    baseline location (docs/guide/country.md). It never enters the ladder. A sampling cluster v can hold
     households that have since moved (Malawi's retained IHPS panel), so a
     price matched on v need not come from the recipient's current area.
     For each area column and each imputed acquisition, rows then show
