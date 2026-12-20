@@ -1037,11 +1037,10 @@ hold for the whole corpus, not only the censused cells.
 
 ## Merge-tree at the end (`git merge-tree --write-tree <branch> HEAD`)
 
-Fetched 2026-12-20 after the last code commit (`d842f3b81`); the tips below
-are the ones read then.  The closing ledger commit touches only this file
-and `Senegal/_/CONTENTS.org`; the final report re-runs the fetch and this
-table against it.  Every origin lane branch is present, the cache lane
-included.
+Re-fetched 2026-12-20 after `7045ca0a7` (the PR #2199 unconflict); the tips
+below are the ones read then.  Every origin lane branch is present, the cache
+lane included.  The first fetch (after `d842f3b81`) had malawi-ethiopia's
+`0d47d3c40` in conflict on `food_audit.py`; `7045ca0a7` removes it (below).
 
 | branch | tip | result |
 |---|---|---|
@@ -1049,20 +1048,32 @@ included.
 | `sweep/uganda-rulings-20261220` | `044fd8dfb` | clean |
 | `sweep/ehcvm-a-20261220` | `b95f77bdb` | clean |
 | `sweep/ehcvm-b-20261220` | `3ebae2b0e` | clean |
-| `sweep/malawi-ethiopia-20261220` | `0d47d3c40` | conflict: lsms_library/food_audit.py |
+| `sweep/malawi-ethiopia-20261220` | `0d47d3c40` | clean (both orders) |
 | `sweep/nigeria-niger-20261220` | `66c9e9ff3` | clean |
 | `sweep/ethiopia-2192-20261220` | `8104131fa` | clean |
 | `sweep/a5-sale-screen-20261220` | `e43ea2f1a` | clean |
-| `sweep/cache-20261220` | `0f9dcd51b` | clean |
+| `sweep/cache-20261220` | `0a63c672b` | clean |
 
-**The one conflict, `food_audit.py` with malawi-ethiopia (#2085):** both
-branches edit the `self.counts` line of `_Support.__init__` (this branch
-adds `"donor_prior_assignments"` to the tuple; that one adds the
-`areas` / `area_counts` lines after it).  Resolution keeps both: the tuple
-with `"donor_prior_assignments"`, then their three lines.  The resolved
-file compiles; `observe_prior` writes `counts["donor_prior_assignments"]`
-and their `observe` writes `area_counts`, so the two touch disjoint
-attributes, and their `attach` loop over `counts` carries the new count.
+**The former conflict, `food_audit.py` with malawi-ethiopia (#2085), and
+`7045ca0a7`.**  Both branches edited the `self.counts` line of
+`_Support.__init__`: this branch added `"donor_prior_assignments"` to the
+tuple, and that one adds the `areas` / `area_counts` lines after it.
+`7045ca0a7` returns that line to base and opens the count at the end of
+`prepare()` instead (`np.full(len(self.level), np.nan)`, still the last key,
+still NA).  `attach` reads `self.status`, which only `prepare` sets, so the
+key exists wherever it did; `observe_prior` is unchanged.  Checks:
+`merge-tree` with `0d47d3c40` clean in both orders; a cherry-pick onto
+`0cf0cb1c0` is clean (`merge-tree --merge-base=7045ca0a7^`; the result
+differs from `0cf0cb1c0` only in `food_audit.py`, 4+/1-), and that candidate
+(an unpublished `commit-tree`, `6bf4efde1`) is clean against `0d47d3c40` in
+both orders.  Tests at `7045ca0a7` (`fw-2199b-7045ca0`): the #2084,
+last-purchase, valuation-support, purchase-influence and #2038 files, 180
+passed; M2084a-d killed, M2084e equivalent (as before), M2084f (the new
+`prepare` statement replaced by `pass`) survives and is equivalent under the
+one caller: `valuation_support` runs `median_price`, whose branch always calls
+`observe_prior`, which assigns the key.  The merged tree (`7045ca0a7` +
+`0d47d3c40`, auto-merged, `fw-2199m-7045ca0`): the same files plus their
+`test_gh2085_current_area_support.py`, 194 passed.
 
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
