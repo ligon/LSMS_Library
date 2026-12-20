@@ -1900,14 +1900,33 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the
 # second-visit module (3B / 4B / 5B).  It is NOT a calendar cropping season.
 # Uganda has two cropping seasons a year (first ~Jan-Jun, second ~Jul-Dec), and
-# which one each visit asks about changes across waves: in 2010-11, 2011-12 and
-# 2013-14 visit A is the first season of the year, from 2015-16 on it is the
+# which one each visit asks about changes across waves: from 2009-10 to 2013-14
+# visit A is the first season of the year, from 2015-16 on it is the
 # SECOND season of the previous year.  Reading A as "first season" therefore swaps the
 # two seasons (and their weather) from 2015-16 on.
 #
 # Value: (reference year, cropping season 1 | 2), only where verified.
 # Evidence, from the release's own variable labels unless a questionnaire,
 # manual or recorded date is cited:
+#   2009-10  Ruled 2026-12-19 (U6): A = first season of 2009 (Jan-Jun), B =
+#            second season of 2009 (Jul-Dec).  The labels conflict: AGSEC5A and
+#            5B both say "the first season of 2009" (5B's are a copy of 5A's),
+#            while the DDI (2009-10/Documentation/ddi-documentation-english_
+#            microdata-1001.pdf, pp. 103-110) says 3A / 5A "first season of
+#            2010" and 3B / 5B "second season of 2010".  The fieldwork dates
+#            settle the year.  GSEC1 h1bq2a-c (date of full administration of
+#            the household questionnaire) puts visit 1 in Sep 2009 - Feb 2010
+#            (1,499 households) and visit 2 in Mar - Aug 2010 (1,432); only the
+#            44 households of `visit` 3, "Interviewed in Oct-Dec 2010 in 1
+#            Visit", fall later.  Of the 2,348 AGSEC5B households, 2,320 were
+#            interviewed by August 2010, 25 in Oct - Dec 2010 and 3 have no
+#            date, so the DDI's "second season of 2010" (Jul - Dec 2010) had not
+#            been harvested when nearly all of them answered.  AGSEC1's a2aq1
+#            names "the last completed cropping season (Jan - June. 2009)".
+#            2010-11, the same design a year later, is A = (2010, 1),
+#            B = (2010, 2).  LIMIT: no AGSEC file carries its own visit date;
+#            the windows are the household questionnaire's, and the release
+#            records no harvest month or year for 2009-10.
 #   2010-11  a5aq6a / a5bq6a "harvest during the first / second seaon of 2010";
 #            a3aq41 / a3bq41 agree.
 #   2011-12  The questionnaire (2011-12/Documentation/
@@ -1942,6 +1961,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # checks that on the held files, together with the recorded harvest start
 # years and 2011-12's planting months.
 CROP_VISIT_REFERENCE = {
+    '2009-10': {'A': (2009, 1), 'B': (2009, 2)},
     '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
     '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
     '2013-14': {'A': (2013, 1), 'B': (2013, 2)},
@@ -1951,13 +1971,9 @@ CROP_VISIT_REFERENCE = {
 }
 
 # Waves with crop visits whose reference season is NOT recorded, and why.
-CROP_VISIT_UNVERIFIED = {
-    '2009-10': ('the year is in conflict: AGSEC5A and AGSEC5B both label the '
-                'harvest "the first season of 2009", while the DDI '
-                '(2009-10/Documentation/ddi-documentation-english_microdata-'
-                '1001.pdf, pp. 103-110) labels 3A / 5A "the first season of '
-                '2010" and 3B / 5B "the second season of 2010"'),
-}
+# Empty since 2009-10 was mapped (ruling 2026-12-19, U6); kept so a wave whose
+# visits cannot be settled is recorded with its reason rather than guessed.
+CROP_VISIT_UNVERIFIED = {}
 
 
 def crop_visit_reference(wave, visit):
@@ -2726,7 +2742,8 @@ CROP_COLMAPS = {
         # AGSEC5A and 74.45% of AGSEC5B rows hit an AGSEC4A key (5B is the
         # SECOND visit; AGSEC4A rosters the first, so the shortfall is a
         # survey fact, not a key mismatch).  GH #872.  (Both 2009-10 visits'
-        # harvest labels say "first season"; GH #2151.)
+        # harvest labels say "first season"; the visits are the first and
+        # second seasons of 2009, CROP_VISIT_REFERENCE, GH #2151.)
         'intercrop': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4',
                       'flag': 'a4aq7', 'crop': 'a4aq6'},
         # AGSEC4B, the second-visit roster: same question-numbered id

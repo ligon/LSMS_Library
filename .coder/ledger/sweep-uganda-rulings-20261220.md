@@ -1,0 +1,109 @@
+# Prior-Art Ledger -- Uganda rulings of 2026-12-19 (sweep 2026-12-20)
+
+> Per-task ledger. Inherits `STANDING.md`, `CLAUDE.md` and the canonical
+> `lsms_library/data_info.yml`; cites them rather than copying.
+
+**Search tier used:** ripgrep + git floor. The GitNexus MCP server did not
+connect this session (`CONNECTION_CLOSED`); every blast-radius sweep below is
+`rg` over `lsms_library/` and `tests/`, as the CLAUDE.md substitute table says.
+
+**Base:** GitHub `development` `04325397a`. Branch
+`sweep/uganda-rulings-20261220`. The rulings record is
+`.coder/ledger/uganda-rulings-20261219.md`, which is NOT in this base (it was
+added by the coordinator after `04325397a`); it was read from the shared
+mirror's working copy (2026-12-20 06:05), whose follow-up rulings for U4 and
+U15 match the brief.
+
+## §1 Task, restated
+
+Implement the maintainer's Uganda rulings U4 (d), U5, U6, U7 (i)-(ii), U8,
+U9-U15 of 2026-12-19 on the script-path tables `crop_production`,
+`plot_inputs`, `plot_features` and the YAML-path `household_roster`, one
+commit per item. U8 and U15 are count-first, each with a stop condition
+recorded below BEFORE any build. Out of scope (another lane): Uganda
+`plot_labor`, the `plot_labor` block of `data_info.yml`, and the framework
+`lsms_library/derivations.yml`.
+
+## §2 Existing machinery
+
+| symbol | path | what it does | reuse / extend / new |
+|---|---|---|---|
+| `crop_visit_reference`, `CROP_VISIT_REFERENCE` / `_UNVERIFIED` | `Uganda/_/uganda.py` | (year, season) per crop visit, refuses the unverified | extend (U6) |
+| `crop_production_for_wave`, `CROP_COLMAPS` | `Uganda/_/uganda.py` | the seven native crop waves; per-condition dict keys `qty`, `unit`, `kg_factor`, ... | extend (U8, U10, U12) |
+| `plot_inputs_for_wave`, `INPUT_COLMAPS` | `Uganda/_/uganda.py` | AGSEC3A/3B inputs and AGSEC4A/4B seed; legacy de-dup reducer | extend (U4, U7, U11) |
+| `plot_features_for_wave` | `Uganda/_/uganda.py` | AGSEC2A/2B parcels; `Area` GPS-first, 2,500-acre clamp | extend (U9, U15) |
+| `_tracking_links`, `_follow_key` | `Uganda/_/uganda.py` | 2018-19 `GSEC1.t0_hhid` -> 2015-16 `HHID` | reuse (U15) |
+| `_screen_reported_factors`, `KG_FACTOR_MAX` | `transformations.py` | Kg at 1, 250 kg ceiling, year signature | reuse, read only (U8) |
+| `reported_kg_factor_price_factors` | `quantity_audit.py` | #1755 price-implied kg per unit | reuse, read only (U8) |
+| `harvest_kg`, `yield_kg`, `_PLOT_FARM_LEVEL` | `transformations.py` | `Farm-level` rows kept in harvest, no land key | reuse (U13) |
+| `derivations.py` loader, `call_inputs` | `lsms_library/derivations.py` | registry, `rows: 0` deletions, `inputs(wave)` | reuse (U4, U14, U15) |
+| `_age_helpers.run_household_roster` | `Uganda/_/_age_helpers.py` | 2011-12 roster age | extend (U14) |
+| `currency._DEFAULT_MONETARY` / `monetary: true` | `currency.py`, `data_info.yml` | monetary column registry | reuse (U11) |
+
+## §3 Definitions in force
+
+- `season` A/B is the VISIT, not a calendar season (`Uganda/_/CONTENTS.org`,
+  "Crop visits and reference cropping seasons (GH #2151)").
+- `KgFactor` is the survey's own kg per one native unit, REPORTED, never
+  constructed (`data_info.yml` Columns `crop_production.KgFactor`; #849 ledger).
+- `plot_id = 'Farm-level'` marks a household-grain row with no land key
+  (`data_info.yml`, GH #843 / #1457).
+- A served construction carries its registry key in `Derivation`
+  (`CLAUDE.md` "Derived Values"); a deletion is an entry with `rows: 0`.
+
+## §4 Invariants
+
+- Any byte of `uganda.py` moves every Uganda table hash (one Uganda re-warm).
+- `data_scheme.yml`'s `Independent Wave Leaves` pins each `plot_features.py`
+  and the Makefile digest; editing either needs a repin.
+- `_finalize_result` runs `dropna(how='all')`: a new non-null column can
+  resurrect a row it used to drop. Every new-column item asserts the served
+  index is unchanged.
+
+## §5 Reuse decisions
+
+Recorded per item below.
+
+## §6 Open questions for the human
+
+Recorded per item below.
+
+---
+
+## Items
+
+(Filled in per commit.)
+
+### U6 / #2151 -- 2009-10 crop visits (commit 1)
+
+Idiosyncrasy named: the 2009-10 AGSEC5A and 5B labels BOTH say "first season
+of 2009" (5B's are a copy of 5A's), the DDI says "first / second season of
+2010", and the release records no harvest month or year, so the labels alone
+cannot settle it. The household questionnaire's fieldwork dates do.
+
+Re-derived (step `ugr-u6dates`, base `04325397a`): GSEC1 `h1bq2a-c` by `visit`:
+1 = Sep 2009 - Feb 2010 (1,499 hh), 2 = Mar - Aug 2010 (1,432), 3 ("Interviewed
+in Oct-Dec 2010 in 1 Visit") = Oct - Dec 2010 (44). AGSEC5B 2,348 households:
+2,320 by Aug 2010, 25 in Oct - Dec 2010, 3 undated. AGSEC5A 2,346: 2,320 and 26.
+`AGSEC1.a2aq1` "last completed cropping season (Jan - June. 2009)".
+Correction to the earlier note: "2,323 of 2,348" is 2,320 dated by Aug 2010
+plus 3 undated. 2010-11's GSEC1 has no `h1bq2*`; the earlier "2010-11
+interviews 2010-10..2011-09" is not cited.
+
+Limit: no AGSEC file carries a visit date.
+
+Movement: none. `rg` finds no build that reads `crop_visit_reference`; the
+mapping is read by tests only. `uganda.py` bytes move every Uganda hash (one
+re-warm, shared with the later items).
+
+#2190: not mooted. `_UnprovedUgandaCropWave` is raised in
+`country._replay_wave_stamp` when a crop wave parquet's stamped input key is
+not the parent's current `Wave._input_hash('crop_production')`. The warm read
+(`Wave._fresh_script_parquet`, `country.py` ~2837) catches it and rebuilds; the
+cold read after make (`Wave.grab_data`, ~3393) and `run_make_target`'s read
+(~8938, no footer, so no check) differ. Nothing there reads the visit mapping.
+
+Tests: `tests/test_gh2151_uganda_crop_visits.py` pins the new dict, the empty
+`CROP_VISIT_UNVERIFIED`, the refusal path (monkeypatched), and re-derives the
+fieldwork counts on the held GSEC1 / AGSEC5B (cache-gated). Mutant: 2009-10
+mapped to the DDI's (2010, 1) / (2010, 2) -> 2 failed.

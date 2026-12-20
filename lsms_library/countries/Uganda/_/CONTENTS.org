@@ -7682,6 +7682,9 @@ Recorded, not resolved:
   season of 2010". That supports B being the second season, but the year is in
   conflict and the release records no harvest month or year to settle it, so
   =crop_visit_reference('2009-10', ...)= still raises.
+  /Superseded 2026-12-20:/ mapped by the maintainer's ruling of 2026-12-19
+  (U6) from the fieldwork dates; see "Crop visits: 2009-10 is the two seasons
+  of 2009 (GH #2151, U6, 2026-12-20)" at the end of this file.
 
 * plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
 
@@ -7702,3 +7705,44 @@ wave being admitted to the owned publication path (=_OwnedWaveScope.admits=).
 The 2013-14 pin is moved from =1f522d2a...c74548= to =e98b1e69...892b63=, and
 =tests/test_gh2103_uganda_2013_hhid_and_leaf_pins.py= now checks every pin
 against its script.
+
+* Crop visits: 2009-10 is the two seasons of 2009 (GH #2151, U6, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: =CROP_VISIT_REFERENCE['2009-10']= is
+A = (2009, 1), B = (2009, 2), and =CROP_VISIT_UNVERIFIED= is now empty (kept,
+so a wave that cannot be settled is recorded with its reason, not guessed).
+
+The labels and the DDI disagree on the year (above). The fieldwork dates settle
+it. Re-derived on the held files (step =ugr-u6dates=, base =04325397a=):
+- =GSEC1= =h1bq2a= / =h1bq2b= / =h1bq2c= ("Day / Month / Year of Full
+  Administration of HH Questionnaire"), by =visit=: visit 1 ("HH Qx Administered
+  in Visit 1 of 2009/10") Sep 2009 to Feb 2010, 1,499 households; visit 2 Mar
+  to Aug 2010, 1,432; visit 3 ("Interviewed in Oct-Dec 2010 in 1 Visit") Oct to
+  Dec 2010, 44. 2,975 households in all.
+- Of the 2,348 =AGSEC5B= households, 2,320 were interviewed by August 2010, 25
+  in October to December 2010 (visit 3) and 3 have no =GSEC1= date. The DDI's
+  "second season of 2010" (July to December 2010) had not been harvested when
+  nearly all of them answered. =AGSEC5A= has the same split (2,346 households:
+  2,320 and 26).
+- =AGSEC1= =a2aq1=: "During the last completed cropping season (Jan - June.
+  2009)".
+- 2010-11, the same two-visit design a year later, is A = (2010, 1),
+  B = (2010, 2) on its own labels and harvest months.
+
+The limit: no AGSEC file carries its own visit date. The windows are the
+household questionnaire's, and the release records no harvest month or year
+for 2009-10, so there is no row-level check like the other waves' harvest-month
+and harvest-year tests. The fieldwork window alone rules out the DDI's B
+reading, whichever visit a household's 5B was asked in.
+
+Nothing served moves: no build reads =crop_visit_reference= (=rg= finds only
+the tests). =tests/test_gh2151_uganda_crop_visits.py= pins the mapping and
+re-derives the fieldwork counts above from the held =GSEC1= and =AGSEC5B=.
+
+GH #2190 (=_UnprovedUgandaCropWave= for 2009-10 under parallel tests) is NOT
+mooted by this. The error is raised by the producer-stamp check in
+=country._replay_wave_stamp= when a crop wave parquet's stamped input key does
+not match the current one. The warm read (=Wave._fresh_script_parquet=) catches
+it and forces a rebuild; the cold read after =make= (=Wave.grab_data=) does
+not. Nothing there reads the visit mapping, so the mapping cannot stop it.
+
