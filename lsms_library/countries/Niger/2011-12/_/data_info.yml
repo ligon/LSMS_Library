@@ -202,6 +202,7 @@ assets:
 
 housing:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta
+    # manquant is missing, not "Other": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i: hid
     myvars:
@@ -216,7 +217,7 @@ housing:
                 terre: Earth
                 paille: Thatch
                 autre: Other
-                manquant: Other
+                manquant: null
         Floor:
             - ms06q12
             - mapping:
@@ -225,4 +226,4 @@ housing:
                 'carreaux/marbre': Tiles
                 'moquette/ parquet ciré': Parquet
                 autre: Other
-                manquant: Other
+                manquant: null
