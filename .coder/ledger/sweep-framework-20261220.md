@@ -436,6 +436,46 @@ Per item, below.
   `visualizations.py`, none of them a build; so no parquet bakes the served
   Age, and the 0-hash result is the whole cache cost.  No test pins a
   household-characteristics count.
+- **Measured, cold, base against head** (base `fw-base-roster-root` on n0150,
+  head `fw-2057-14350ae` on n0226, both cold private roots; `household_roster`
+  and `household_characteristics` for the 29 declaring countries; Armenia
+  and Nepal hold no microdata, so 27 compared, 2,864,193 people).  In every
+  country the index, the null pattern and the dtype (`Float64`) are
+  identical, and every changed Age rounds back to the base value: the
+  rounding is the only change.  17 countries change nothing (Azerbaijan,
+  Cambodia, China, GhanaLSS, India, Iraq, Kazakhstan, Kosovo, Liberia,
+  Malawi, Nigeria, Serbia and Montenegro, Serbia, South Africa, Tanzania,
+  Timor-Leste, Uganda: whole years at the wave stage).  Ten change:
+
+  | country | people | Age changed | cross a bracket | cross 4 | newly under 1 | households: counts changed | size changed | added |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | Benin | 85,003 | 81,937 | 4,799 | 1,271 | 1,046 | 3,852 | 24 | 2 |
+  | Burkina_Faso | 197,768 | 79,379 | 4,931 | 1,330 | 1,370 | 3,893 | 28 | 0 |
+  | CotedIvoire | 176,279 | 105,969 | 6,061 | 1,845 | 1,758 | 4,992 | 60 | 0 |
+  | Ethiopia (2013-14 only) | 126,376 | 533 | 41 | 12 | 5 | 38 | 0 | 0 |
+  | EthiopiaRHS (1989-1999) | 51,574 | 15,304 | 1,162 | 315 | 496 | 861 | 0 | 0 |
+  | Guinea-Bissau | 84,340 | 68,304 | 4,159 | 1,068 | 881 | 3,234 | 12 | 1 |
+  | Mali | 220,732 | 55,781 | 3,437 | 969 | 1,083 | 2,128 | 6 | 0 |
+  | Niger (2018-19 only) | 121,956 | 10,085 | 712 | 245 | 293 | 592 | 2 | 0 |
+  | Senegal | 129,650 | 97,285 | 5,811 | 1,313 | 1,353 | 4,085 | 48 | 1 |
+  | Togo | 56,295 | 51,549 | 3,148 | 796 | 752 | 2,634 | 17 | 0 |
+  | **total** | 2,864,193 | **566,126** | **34,261** | 9,164 | 9,037 | **26,309** | **197** | **4** |
+
+  "Households added" are households whose only counted member is a
+  zero-month infant (age < 1 now, 1 rounded), admitted by the `age < 1`
+  residence rule; no household is removed.  The issue's eight EHCVM rounds
+  reproduce exactly (e.g. Burkina 2018-19 33,353 and 2021-22 46,026 rounded,
+  4,931 bracket crossings; Guinea-Bissau 2018-19's one added household);
+  Benin, CotedIvoire, Togo, Senegal 2021-22, Ethiopia 2013-14 and EthiopiaRHS
+  are beyond its census.
+- **CONTENTS.org.** The ten moving countries belong to other lanes; no
+  country file is edited here (common rules: own files plus queued framework
+  files).  The served change is recorded here and in the PR body.
+- Tests: `tests/test_gh2057_fractional_age.py` (the 29-country census, the
+  issue's values, brackets, the table key, every declaring country's real
+  scheme entry, the zero-month infant and one-year-old), 601 passed with the
+  dtype-adjacent suites; M2057a (branch disabled) and M2057b (any-table
+  canonical lookup) killed.  Hash: 0 moved (step `fw-2057-14350ae`).
 - **Served-value change** (§6 Q-2057: the triage asks the maintainer to
   confirm this is a correction, not an announced change, before release).
 
@@ -465,6 +505,7 @@ reaches it.
 | #2104 | fw-2104-973f0a6, fw-2104b-f4cf3ac | 3 failed (2 = the misdescribed summed-row test, corrected in `f4cf3ac11`; 1 = empty-root environment), 475 passed; rerun 131 passed | M2104a, b killed |
 | #2092 | fw-2092-f74a034 | 5 passed (the three Uganda files at -n 3); lint 3 passed | M2092a, b killed |
 | #2157 | fw-2157-377ccbc | 483 passed, 2 skipped, 1 xfailed | M2157a (`except Exception`), M2157b (no declared-AttributeError re-raise) killed |
+| #2057 | fw-2057-14350ae | 601 passed, 2 skipped | M2057a, b killed |
 | #2038 | fw-2038-cc699c2, fw-2038b-14350ae | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d (unpatched join) did not apply (two sites), rerun pending |
 
 ### #2136 — Metrology anchor counts (Group 2): already resolved at base
