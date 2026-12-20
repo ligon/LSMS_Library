@@ -91,3 +91,30 @@ Per item, below.
 - **Not done (option, not required).** D's alternative, a gap-ladder warning for
   the qualifier-only District loss in a combined call, is not built: the comment
   correction satisfies D.
+
+### #2150 — food_audit 7B screens: untested rules and the column-mapping replay (Group 1)
+
+- **Reconcile.** Open.  #2155 added `missing_codes=False` to the two reads of
+  `section_7b_unit_labels` / `last_purchase_screen` (`food_audit.py:766, 800` at
+  base); nothing else moved.  Re-anchored: `eligible` `food_audit.py:688`,
+  `reference` `:703`, the docstring nit `:604`, the PEP 8 nit `:819-821`.
+- **Idiosyncrasy.** EHCVM section 7B carries a 7-day consumption grid and ONE
+  last purchase up to 30 days old (`s07bq06` recency codes 1-3 = yesterday / 7 /
+  30 days; `Burkina_Faso/_/CONTENTS.org:528`, GH #876); the screens' `recent`
+  terms exist because an older purchase is not evidence about the same week.
+  Burkina 2021-22 is the one wave with two section 7B files (panel and
+  cross-section), which is why 16 waves hold 17 files.
+- **Done.** N1: three rows in `_frame()` (a non-recent kg peer, a sized kg peer, a
+  non-recent reference) and `test_peers_and_references_are_recent_and_peers_size_free`;
+  the summary pin `high_unit_value judged` moves 23 -> 24 because row 43 is paid
+  and in a supported cell (it is judged, but is no reference).  N2 (tests only,
+  as the brief allows): `test_section_7b_unit_bindings_are_the_plain_columns`,
+  over all 16 section-7B waves, pins each unit myvar to its own column by a plain
+  string and refuses a per-file override of it, so the formatter-only replay
+  cannot drift from the build unnoticed.  Nits: the `:604` docstring (code 101
+  has no value label in Burkina 2018-19 or Togo 2018), PEP 8 at `food_audit.py`
+  `:820` and the test file's `:276` and `:474`, the Burkina CONTENTS 49.99999412.
+- **Not done.** The wrong merge-commit message of `c09c5ea38` ("No file overlaps
+  this branch") is a published message; it is not rewritten (recorded here).
+  Reading the bindings from `Wave.column_mapping` instead of pinning them would
+  edit `food_audit.py`'s logic; the pin is the tests-only half the brief allows.

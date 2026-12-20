@@ -601,7 +601,8 @@ def screen_last_purchases(frame, labels, *, household=("grappe", "menage"),
         households' recent purchases of the same product by the kilogram
         (litre), size-free, within the same ``peers`` cell, with
         ``peer_households``; the kilogram and litre are the unit codes
-        ``kg_unit`` and ``litre_unit`` (100 and 101 in every EHCVM file).
+        ``kg_unit`` and ``litre_unit`` (codes 100 and 101; 101 carries no
+        value label in Burkina Faso 2018-19 or Togo 2018).
     ``low_unit_value`` (issue 2135)
         A positive bill at most ``max_unit_value`` per reported unit, the bill
         at most the count.  An exploratory screen, not a threshold of error.
@@ -820,6 +821,7 @@ def last_purchase_screen(country, waves=None, **kwargs):
     summary = pd.concat(summary, ignore_index=True)
     return LastPurchaseScreen(rows[lead + [c for c in rows if c not in lead]],
                               summary[lead + [c for c in summary if c not in lead]])
+
 
 #: ``tailleID`` codes of the three graded sizes in the EHCVM unit-weight tables.
 GRADED_SIZE_CODES = (1, 2, 3)
