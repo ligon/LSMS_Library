@@ -206,7 +206,20 @@ the base pickles) in all four countries: Malawi, Ethiopia, Nigeria, Uganda
 (step `a5-h1`).  The reports filed at head equal the base-side screen counts
 in the table above, wave for wave.
 
-**Every other table of the four countries:** PENDING (steps `a5-hall-{mw,et,ng,ug}` at head against `mwe-base-{mw,et}` and `a5-ball-{ng,ug}` at base).
+**Every other table of the four countries is frame-equal to base**
+(`compare.py`, `assert_frame_equal`, step `a5-cmp`).  Every table of each
+country was built cold at head `8e61af6dc` (steps `a5-hall-{mw,mw2,et,ng,ug}`;
+Malawi's tables were split across two steps) and compared with a cold build
+at base `04325397a`:
+
+| country | tables equal | base build |
+|---|---|---|
+| Malawi | 25 of 25 | `mwe-base-mw` |
+| Ethiopia | 24 of 24 | `mwe-base-et` |
+| Nigeria | 24 of 24 | `a5-ball-ng` |
+| Uganda | 27 of 27 | `ugr-base-all`, the Uganda rulings lane's base build at `04325397a` |
+
+No table failed to build on either side.
 
 **Derivation keys on the judged rows** (step `a5-h1`):
 - Malawi: none.  Every judged pair is a rung-0 attachment, an exact
