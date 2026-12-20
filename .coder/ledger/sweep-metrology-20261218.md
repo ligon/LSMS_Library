@@ -164,7 +164,10 @@ country `_/*.py` or wave script imports `_food_iu` or `metrology`
    `unit=` does not override it** (the first draft said it did; review of
    PR 2171): `unit='kg'` now raises `Incompatible dimensions` for Riz and
    Cube alimentaire, as it already did for Tomate fraîche at base, because
-   a kilogram target on a stated litre is an error. A per-report Series that
+   a kilogram target on a stated litre is an error. The check reads every
+   report, not only purchases, so Pomme de terre, Oeufs, Bières et vins
+   traditionnels and Autres stupéfiants newly raise too (round-2 review;
+   see "Side effects"). A per-report Series that
    gives each stated label its own dimension and kg to the rest fits them:
    Riz 5,730, Cube 9,604 and Tomate 6,752 reports in fit (against 5,255 and
    9,601 under `unit='kg'` at base; measured locally on the base frame and
@@ -201,7 +204,7 @@ Review: `~/.sucoder/dispatch/c9c059db0f6543a68e366b68649506b4/evidence/review.md
 
 | finding | commit | verification |
 |---|---|---|
-| 1 Senegal reads `Quart de litre` / `Demi-litre` | `85f9a31a0` | `met-base-sn` vs `met-c2-sn` cold, `out/met-compare-sn.txt`: +4,650 resolved, all on the two labels, 0 spill-over, L +7,405.391 = Σ Q × size, 25/25 default tables equal. Vocabulary diff on Senegal's 143 served labels: exactly the two change. Oil medians and table weights from the served `food_acquired` (local). Fits: `met-snfit-base`, `met-snfit-head2`, `met-sncmp` |
+| 1 Senegal reads `Quart de litre` / `Demi-litre` | `85f9a31a0` | `met-base-sn` vs `met-c2-sn` cold, `out/met-compare-sn.txt`: +4,650 resolved, all on the two labels, 0 spill-over, L +7,405.391 = Σ Q × size, 25/25 default tables equal. Vocabulary diff on Senegal's 144 served labels (with `Unknown`; corrected 2026-12-19 from 143, round-2 review): exactly the two change. Oil medians and table weights from the served `food_acquired` (local). Fits: `met-snfit-base`, `met-snfit-head2`, `met-sncmp` |
 | 2 `unit=` does not override | `8e551c1a9` | local, base frame, this branch's code: constant `kg` raises for Riz, Cube, Tomate; per-report Series 5,730 / 9,604 / 6,752 in fit (reviewer: same) |
 | 3 partial holdout | `aa6151ea0` | new test passes; the reviewer's survivor mutant fails exactly it (local, and in `met-tests-85f9a`) |
 | 4 saved fits | ledger only | `met-snfit-head2` (base Senegal fit opens, same ID, 214,716 IU-resolved; base BF fit refused; `catalog` raises), `met-snopen-base` at `c0eaf47da` (head Senegal fit: "Supply exactly one of each field"; `5fb736505` BF fit: "Wrong conversion for a defined unit") |
@@ -216,7 +219,7 @@ Review: `~/.sucoder/dispatch/c9c059db0f6543a68e366b68649506b4/evidence/review.md
 Two framework fixes to the read-time Metrology layer, plus the lane ledger and one review round.
 No country config, build input or default-mode table moves (hash probe and frame comparisons below). The one country file touched is `Senegal/_/CONTENTS.org`, which is documentation.
 
-- `5fb736505` Resolves #2035 (coordinator: see "Side effects", which may argue for "Addresses").
+- `5fb736505` Resolves #2035.
 - `c2d00eac1` Addresses #2136. The count is delivered; the anchors' geographic reach is a residual.
 - `969a60d89`, `8e7a48764`, `fa0906968`: the ledger `.coder/ledger/sweep-metrology-20261218.md`.
 - `fcdb19bf0`: merge of development `c0eaf47da` (PR #2169), no conflict; it touches no file of this PR.
@@ -255,7 +258,7 @@ Burkina Faso idiosyncrasy (`Burkina_Faso/_/CONTENTS.org:498-523, 1518-1562`): EM
 |---|---|---|---|
 | Burkina Faso | 114 | `Demi-Kg`, `Quart-Kg`, `Demi-Litre`, `Quart-Litre`, from None to an exact size | 4,640 + 5,815 + 5,302 + 1,576 = **17,333** (the issue's count) |
 | Malawi | 1,279 | `Half Kg`, `Quarter Kg`, `Half Liter` | 4 + 1 + 1 = **6** (the issue comment's count) |
-| Senegal | 143 | `Quart de litre`, `Demi-litre` (EHCVM codes 565, 566) | 3,829 + 821 = **4,650** |
+| Senegal | 144 | `Quart de litre`, `Demi-litre` (EHCVM codes 565, 566) | 3,829 + 821 = **4,650** |
 
 The lookup has no country scope. The first draft swept only Burkina Faso and Malawi; the review swept every served `food_acquired` label of the 20 countries that build here (Peru and Nepal do not) and found exactly these nine labels, served in these three countries.
 
@@ -330,7 +333,7 @@ The test fit is `Metrology.capeau_dercon` on Burkina Faso 2014 passage 1 from th
   - Tomate fraîche: 1 Demi-Litre and 1 Quart-Litre against 157 in kg.
 
   That removes the target from 19,328 rows (Cube 9,939, Tomate 7,578, Riz 1,811), 17,286 of them training bills. Meanwhile 14,403 rows gain one: 12,834 on the named labels and 1,569 on seven goods with no metric purchase at base (Oeufs gets a litre target on 621 rows from one Demi-Litre bill). Net unit targets: 91,073 → 86,148. The unanimity rule predates this PR.
-- **A constant `unit=` does not get those goods back.** A kilogram target on a stated litre is an error, so `unit='kg'` now raises `Incompatible dimensions` for Riz and Cube alimentaire. Tomate fraîche already raised at base. A per-report Series works: it gives each stated label its own dimension (`explicit_unit(u)[0]`) and kg to the other reports. Reports in fit:
+- **A constant `unit=` does not get those goods back.** A kilogram target on a stated litre is an error, so `unit='kg'` now raises `Incompatible dimensions` for Riz and Cube alimentaire. Tomate fraîche already raised at base. The check reads every report, not only purchases, so four more goods newly raise (round-2 review of PR 2171): Pomme de terre (344 in fit at base; its only litre report is one own-produced `Quart-Litre` row), Oeufs (470; one bought and one produced `Demi-Litre` row), Bières et vins traditionnels (0) and Autres stupéfiants (1). A per-report Series fits them: 369, 471, 2,532 and 43. A per-report Series works: it gives each stated label its own dimension (`explicit_unit(u)[0]`) and kg to the other reports. Reports in fit:
 
   | good | `unit='kg'`, base | `unit='kg'`, head | per-report Series, head |
   |---|---|---|---|

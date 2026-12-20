@@ -108,12 +108,21 @@ def test_only_finite_person_days_are_judged():
 
 
 def test_labor_obs_names_the_row_and_never_splits_the_cell():
-    rows = _labour([9000] + [10] * 35, [80] * 35)
-    for n, row in enumerate(rows):
-        row['labor_obs'] = f'obs{n % 2}'
+    # Two observation numbers, each with 36 positive hired rows (above the
+    # 30-row floor), on scales 10x apart, so a cell keyed on labor_obs would be
+    # thick enough to use.  Pooled in (t, source) the hired p90 is 10: 9,000 is
+    # named (900x) and 500 is not (50x).  Split by labor_obs, obs1's p90 would
+    # be 1 and 500 would be named too, on another rung.  (PR #2169 review: with
+    # 18 rows per value the old fixture could not tell the two apart.)
+    hired = [('obs0', d) for d in [9000] + [10] * 35] + [('obs1', d) for d in [500] + [1] * 35]
+    rows = [dict(t='2019-20', i=f'h{n}', plot_id='P1', source='hired', labor_obs=obs,
+                 PersonDays=d) for n, (obs, d) in enumerate(hired)]
+    rows += [dict(t='2019-20', i=f'f{n}', plot_id='P1', source='family', labor_obs=f'obs{n % 2}',
+                  PersonDays=80) for n in range(35)]
     frame = _frame(rows, index=('t', 'i', 'plot_id', 'source', 'labor_obs'))
     [report] = q.audit_quantities(frame, 'PersonDays', **CONTEXT)
     [offender] = report['offenders']
+    assert offender['value'] == 9000 and offender['reference'] == 10
     assert offender['labor_obs'] == 'obs0' and offender['rung'] == 't,source'
     assert 'labor_obs=obs0' in q._format_quantity_report(report)
 
