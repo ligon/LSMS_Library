@@ -130,3 +130,47 @@ def test_w5_date_owner_moves_only_nigeria_interview_date(monkeypatch):
         assert changed == {"date", "date-w5"}
     finally:
         R.clear_caches()
+
+
+@pytest.mark.parametrize("change", ["wave-producer", "country-producer", "wave-makefile",
+                                    "makeflags", "makefiles", "symlinked-producer",
+                                    "other-python", "ownership"])
+def test_w5_date_owner_still_declines_changed_controls(tmp_path, monkeypatch, change):
+    """GH #2037 moved where the owner is hashed, not what it accepts."""
+    import shutil
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    for name in ("MAKEFLAGS", "MAKEFILES", "MFLAGS", "GNUMAKEFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    source = Path(__file__).resolve().parents[1] / "lsms_library/countries/Nigeria"
+    for path in ("_/Makefile", "_/interview_date.py", "2023-24/_/interview_date.py"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / path, tmp_path / path)
+    country = SimpleNamespace(name="Nigeria", file_path=tmp_path)
+    ownership = {C._NIGERIA_W5_DATE_PATH: ([PP, PH], False)}
+    monkeypatch.setattr(C.shutil, "which", lambda command, path: sys.executable)
+    assert C._nigeria_w5_date_shape_owner(country, ownership)
+    if change == "wave-producer":
+        with (tmp_path / "2023-24/_/interview_date.py").open("a") as f:
+            f.write("\n# changed producer\n")
+    elif change == "country-producer":
+        with (tmp_path / "_/interview_date.py").open("a") as f:
+            f.write("\n# changed compiler\n")
+    elif change == "wave-makefile":
+        (tmp_path / "2023-24/_/Makefile").write_text("all:\n\t@:\n")
+    elif change == "makeflags":
+        monkeypatch.setenv("MAKEFLAGS", "-k")
+    elif change == "makefiles":
+        monkeypatch.setenv("MAKEFILES", str(tmp_path / "extra.mk"))
+    elif change == "symlinked-producer":
+        script = tmp_path / "2023-24/_/interview_date.py"
+        real = tmp_path / "real_interview_date.py"
+        shutil.move(script, real)
+        script.symlink_to(real)
+    elif change == "other-python":
+        monkeypatch.setattr(C.shutil, "which", lambda command, path: "/usr/bin/true")
+    else:
+        ownership = {C._NIGERIA_W5_DATE_PATH: ([PP], False)}
+    assert not C._nigeria_w5_date_shape_owner(country, ownership)
