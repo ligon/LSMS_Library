@@ -29,9 +29,10 @@ Nigeria::sample::ph-same-location: &ph_same_location
         The approved labelled PH same-location answer permits reuse of this
         household's known PP EA, including its PP state/lga components even
         where PH's state, lga or zone differ. The household keeps its own PH
-        zone (Region) and other attributes, so where that zone differs from
-        the zone of the other households in the reused EA, the cluster's
-        Region (cluster_features, market='Region') is not the household's own
+        zone (Region), state (District) and other attributes, so where its
+        zone or state differs from that of the other households in the
+        reused EA, the cluster's Region or District (cluster_features,
+        market='Region' or market='District') is not the household's own
         (GH #2022). The answer alone cannot supply a missing PP identity. Raw
         codes without their labelled meaning do not qualify.
       basis: modelling-choice
