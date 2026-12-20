@@ -177,3 +177,24 @@ Per item, below.
 - **Not done.** `LabelPassThroughWarning` / `labels_unmatched` still land as
   `runtime_warning`; not asked by the issue, a one-row follow-up.  The
   `food_purchase_coverage` attrs (#2147) are not drained.
+
+### #2039 — audit harness: a blanked cell grades the same cold and replayed (Group 1)
+
+- **Reconcile.** Open.  Base `scan.py:287-294` classifies by warning class;
+  `_REPORT_CHECKS['grain']` grades every grain report B (`scan.py:582-586`).  The
+  library classes are pinned (`tests/test_gh868_reduce_to_agreed_ledger.py:99,
+  403-405, 434-435`), so the fix is harness-side, as the triage says; a library
+  replay class would move every hash (`_replay_grain_audit` is fingerprinted).
+- **Idiosyncrasy.** Uganda's `cluster_features` hook hands the household frame to
+  `reduce_to_agreed(on_conflict='na')` (`uganda.py:370`; `Uganda/_/CONTENTS.org`
+  GH #868 entry): the `market='Region'` path of the issue.  Mali uses the same
+  reducer (`mali.py:852, 860`; `Mali/2017-18/_/crop_production.py:211`).
+- **Done.** `_typed_warning_finding` reroutes a `GrainCollapseWarning` that opens
+  with `_format_grain_report`'s fixed `cells_blanked` phrase to `grain_conflict`;
+  both paths carry `metrics {"table", "kind": "cells_blanked"}`.
+  `_attribute_blanked` gives a cold finding the (country, table) of the
+  `cells_blanked` report filed during the same build (ids snapshotted before the
+  build), else that country's reports already in the ledger; only when they name
+  one pair.  The ledger drain grades `cells_blanked` as `grain_conflict_report` C.
+  Destructive collapses unchanged (B).  `tests/test_gh2039_audit_blanked_cell_grade.py`
+  (the issue's synthetic frame, both paths, drain, row loss, ambiguity, phase 1a).

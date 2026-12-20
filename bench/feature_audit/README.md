@@ -173,6 +173,13 @@ Feature call locally to inspect the full diagnostic.
   (it can carry survey row identities): Site Q → `quantity_implausible` /
   `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
   grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
+  GH #2039: a grain finding is graded by its report's KIND, not its warning
+  class.  A cell blanked by `reduce_to_agreed(on_conflict='na')` warns
+  `GrainConflictWarning` cold and `GrainCollapseWarning` when replayed from a
+  stamp; both are `grain_conflict` C, attributed to the (country, table) of the
+  `cells_blanked` report (cold: the report the build filed; warm: the message
+  prefix), and its drained report is `grain_conflict_report` C.  A destructive
+  collapse stays `grain_collapse` / `grain_report` B.
   GH #1970 adds: the reported-`KgFactor` screen → `reported_kg_factor_price`
   (ahead of its parent `survey_kg_price`); a tier-C missing-value code →
   `suspect_code`; and three disclosures, `food_expenditure_coverage` and
@@ -216,6 +223,7 @@ the mapping below) + the record's `country`, not on the old key string.
 | `runtime_warning` for a Site I / Site C / grain / reduce_to_agreed / valuation-ladder warning | `null_index_key` / `cluster_identity` / `grain_collapse` / `grain_conflict` / `valuation_ladder`, with a fixed detail |
 | `f\|<C>\|\|index_levels_match_scheme` for a `v` joined from `sample()` | `f\|<C>\|\|index_levels_v_joined`, status `pass` |
 | — | new: `quantity_report`, `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, `comparability_currency`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
+| `grain_collapse` B for a replayed `cells_blanked` warning, `grain_report` B for its drained report; an unattributed cold `grain_conflict` (GH #2039) | `grain_conflict` C, `grain_conflict_report` C; `f\|<Country>\|kw\|grain_conflict` where the build filed one report |
 | `survey_kg_price` for a reported-`KgFactor` warning; `runtime_warning` for a coverage, ambiguity, suspect-code or value-label warning, and for the `units=` Contract-B warning (GH #1970) | `reported_kg_factor_price`; `food_expenditure_coverage` / `labels_ambiguous` / `suspect_code` / `value_label`; `units_unavailable`; new: `food_expenditure_coverage_report`, `labels_ambiguous_report`, `missing_codes_report` |
 
 `runtime_warning` fingerprints were never one-per-message (every warning of a

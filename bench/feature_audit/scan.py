@@ -367,6 +367,15 @@ def _valuation_metrics(msg: str) -> dict[str, Any]:
 #: the audit itself failed (no report is filed then).
 _AUDIT_FAILED_MARKER = "could not run"
 
+#: GH #2039: the fixed phrase ``country._format_grain_report`` opens a
+#: ``kind='cells_blanked'`` report with.  A cold ``reduce_to_agreed(
+#: on_conflict='na')`` warns ``GrainConflictWarning``; the SAME report replayed
+#: from a parquet stamp warns ``GrainCollapseWarning`` (both classes pinned by
+#: tests/test_gh868_reduce_to_agreed_ledger.py).  The harness grades by the
+#: report's kind, so a blanked cell is ``grain_conflict`` C on both paths, and a
+#: destructive collapse stays ``grain_collapse`` B.
+_GRAIN_BLANKED_PHRASE = "reduce_to_agreed(on_conflict='na') on ("
+
 
 def _classify_warning(msg: str) -> tuple[str, bool]:
     for needle, sev, expected in WARNING_TAXONOMY:
@@ -577,9 +586,13 @@ def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
                 status="warn", kwargs=dict(kwargs), severity="C",
                 expected=False, detail=detail,
             )
+    if issubclass(category, GrainCollapseWarning) and _GRAIN_BLANKED_PHRASE in msg:
+        category = GrainConflictWarning         # GH #2039: a replayed blanked cell
     for cls, check, severity, detail in _LEDGER_WARNING_TAXONOMY:
         if issubclass(category, cls):
             metrics: dict[str, Any] = {"table": _warned_table(msg, who)}
+            if check == "grain_conflict":
+                metrics["kind"] = "cells_blanked"
             if _AUDIT_FAILED_MARKER in msg:
                 metrics["audit_failed"] = True
             if check == "valuation_ladder":
@@ -643,6 +656,45 @@ def _ledger_reports(country: str | None = None,
         except Exception:                               # noqa: BLE001
             continue
     return out
+
+
+def _blanked_reports() -> list[dict]:
+    """The grain ledger's ``kind='cells_blanked'`` reports (GH #2039)."""
+    try:
+        return [r for r in grain_reports()
+                if isinstance(r, dict) and r.get("kind") == "cells_blanked"]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _blanked_snapshot() -> set[int]:
+    return {id(r) for r in _blanked_reports()}
+
+
+def _attribute_blanked(findings: list[Finding], snapshot: set[int]) -> None:
+    """GH #2039: a cold ``grain_conflict`` finding takes the (country, table) of
+    the ``cells_blanked`` report its reducer filed during the same build -- the
+    pair the replayed warning names in its prefix.  The reports considered are
+    those filed during the build (``snapshot`` was taken before it), else, for a
+    finding already attributed to a country, that country's reports in the
+    ledger (an identical report filed earlier is not filed twice).  Left
+    unattributed unless they name exactly one pair.  Only the country and table
+    names are copied.
+    """
+    pending = [f for f in findings if f.check == "grain_conflict" and not f.metrics.get("table")]
+    if not pending:
+        return
+    every = _blanked_reports()
+    new = [r for r in every if id(r) not in snapshot]
+    for f in pending:
+        pool = [r for r in new if f.country is None or r.get("country") == f.country]
+        if not pool and f.country is not None:
+            pool = [r for r in every if r.get("country") == f.country]
+        pairs = {(r.get("country"), r.get("table")) for r in pool}
+        if len(pairs) == 1:
+            c, t = pairs.pop()
+            f.country = f.country or (None if c is None else str(c))
+            f.metrics["table"] = None if t is None else str(t)
 
 
 def _is_assembly_report(kind: str, report: dict) -> bool:
@@ -853,6 +905,10 @@ def _ledger_findings(phase: str, feature: str, *, country: str | None = None,
         except Exception as e:                          # noqa: BLE001
             metrics, detail = {}, f"{kind} report could not be summarised: {type(e).__name__}"
         check, severity = _REPORT_CHECKS[kind]
+        if kind == "grain" and r.get("kind") == "cells_blanked":
+            # GH #2039: a blanked cell is not row loss; the same grade as the
+            # cold GrainConflictWarning, from a cold or a replayed report.
+            check, severity = "grain_conflict_report", "C"
         out.append(Finding(
             phase=phase, feature=feature, country=r.get("country") or country,
             check=check, status="warn", kwargs=dict(kwargs or {}),
@@ -1156,8 +1212,10 @@ def _scan_one_country(
     findings: list[Finding] = []
     try:
         quantity_before = _quantity_snapshot(name)
+        blanked_before = _blanked_snapshot()
         result, captured, err, secs = _build(lambda: load_feature(ll.Country(name), feature))
         findings += _warnings_to_findings("1a-sanity", feature, captured, {}, country=name)
+        _attribute_blanked(findings, blanked_before)
         findings += _quantity_findings("1a-sanity", feature, quantity_before, country=name)
 
         if err is not None:
@@ -1460,6 +1518,7 @@ def phase1b_assembly(
         return [], None  # properties don't assemble cross-country
     snapshot = _ledger_snapshot()
     quantity_before = _quantity_snapshot()
+    blanked_before = _blanked_snapshot()
     try:
         result, captured, err, _ = _build_baseline(feature, countries, build_timeout)
     except _CellDeadlineExpired:
@@ -1469,6 +1528,7 @@ def phase1b_assembly(
         return findings, None
     findings = _warnings_to_findings("1b-assembly", feature, captured, {},
                                     candidates=countries)
+    _attribute_blanked(findings, blanked_before)
     findings += _ledger_findings("1b-assembly", feature, snapshot=snapshot)
     findings += _quantity_findings("1b-assembly", feature, quantity_before)
     if err is not None:
@@ -1989,6 +2049,7 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
     try:
         snapshot = _ledger_snapshot()
         quantity_before = _quantity_snapshot()
+        blanked_before = _blanked_snapshot()
         result, captured, err, secs = _build(lambda: ll.Feature(feature)(countries, **kwargs))
         aggregate = kwargs.get("labels") == "Aggregate"
         declared = set()
@@ -2019,6 +2080,7 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
                     break
         findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
                                          candidates=countries)
+        _attribute_blanked(findings, blanked_before)
         findings += _ledger_findings("2-kwargs", feature, snapshot=snapshot,
                                      kwargs=kwargs)
         findings += _attrs_findings("2-kwargs", feature, result, PHASE_2_ATTRS,
