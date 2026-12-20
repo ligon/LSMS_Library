@@ -253,7 +253,7 @@ Scratch merge with the labour lane (step `ea-mlab`: a node clone of `sweep/labor
 
 Scratch merge with the labour lane's current tip (step `ea-mlab2`: node clone of `sweep/labor-gate-20261220` at `82231a046`, `git merge 6f0db2ed4`, auto-merged `country.py`), the same six files as before (`test_plot_labor_derivations`, `test_derivations`, the two Mali `plot_labor` tests, `test_mali_plot_labor_source`, `test_gh1960_plot_labor_site_q`): **100 passed**. So with Mali's hired days now served, the labour lane's derivation census and Site Q tests still accept the merged tree; Mali's `a x b` rows carry no key, as its census expects of an unstamped country.
 
-Broad batches rerun at `c45ad7b78` (the advisor asked for this: the 29 -> 30 pin surfaced only because its file was in the targeted list): `runtests.sh` (step `ea-tests-fin1`, `-n 4`) RESULT_FIN1; `runtests2.sh` (step `ea-tests-fin2`, `-n 3`) RESULT_FIN2.
+Broad batches rerun at `c45ad7b78` (the advisor asked for this: the 29 -> 30 pin surfaced only because its file was in the targeted list): `runtests.sh` (step `ea-tests-fin1`, `-n 4`, 123 files) **4,013 passed, 1 skipped, 0 failed** (44 min 42 s); `runtests2.sh` (step `ea-tests-fin2`, `-n 3`, 31 files) **1,130 passed, 16 skipped, 0 failed** (31 min 37 s). Both equal their pre-ruling counts; the skips are the same cache-gated and environmental ones listed above. Batch 2 includes `test_gh1983_review_fixes.py`, which passes with the pin at 30; `test_gh1235_*` is in neither list and ran in `ea-tests5`.
 
 `git diff --check 04325397a...HEAD`: clean at `c45ad7b78`.
 
