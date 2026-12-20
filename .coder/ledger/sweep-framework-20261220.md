@@ -305,3 +305,34 @@ Per item, below.
   `Uganda/_/regions_are_markets.py`, so the Uganda tests gain nothing unless
   those country modules change too (each a full country re-warm).  Draft
   residual issue below.
+
+### #2157 — `_valuation_geo` degrades only for an absence (Group 2)
+
+- **Reconcile.** Open; the handler (`except Exception`) is unchanged at base.
+  PR #2154's review measured the hazard with a simulated `NullReadError`
+  (Niger national fills 6,626 -> 32,768; Burkina 5,103 -> 27,759).
+- **Idiosyncrasy.** GhanaSPS and Panama declare no `cluster_features` at all
+  (`Country.__getattr__` raises `AttributeError`), so for them the ladder is
+  `v` -> national by design; Benin and Togo build `cluster_features` through
+  `reduce_to_agreed(on_conflict='raise')`, so a conflict there is a
+  `GrainConflict`, a refusal, which the old handler turned into a coarser
+  price; Nepal declares `cluster_features` but holds no microdata.
+- **Done.** The handler catches `FileNotFoundError` (a source not held) and
+  an `AttributeError` from a country that does not declare the table; any
+  other exception, and an `AttributeError` from a declaring country,
+  propagates.  Tests updated where they pinned the old contract
+  (`test_own_production_valuation.py`: the stubs raised `RuntimeError` and
+  expected a degrade; now `FileNotFoundError` degrades, `RuntimeError` /
+  `KeyError` / `ValueError` raise; an undeclared table degrades and a declared
+  one's `AttributeError` raises.  `test_gh1906_feature_audit_harness.py`: a
+  `GrainConflict` now reaches `scan._build` as an error, still withheld).
+  `scan.py` comment updated.
+- **Census at base** (step `fw-census2157-base`, n0150, base code on the
+  warm base root `fw-base-f`; `_valuation_geo(waves, rungs=
+  'purchase_gap_median')` for every food country, all waves and each wave):
+  the handler fires only for GhanaSPS and Panama (`AttributeError`,
+  undeclared; unchanged by this commit) and Nepal all-waves
+  (`RuntimeError: Could not materialize Nepal/cluster_features`, no
+  microdata; now raises, and Nepal's `food_acquired` has no microdata either).
+  EthiopiaRHS 1989, Nepal per wave and Peru 1985/1990/1991 return an empty
+  frame (no rungs), not an exception: unchanged.  No served valuation moves.
