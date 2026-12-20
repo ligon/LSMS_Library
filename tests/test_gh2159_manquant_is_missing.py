@@ -142,6 +142,9 @@ SERVED_AFTER = {
                                  'AffectedConsumption': (1065, 587)}),
     ('Niger', '2014-15'): (3781, {'AffectedIncome': (1011, 5), 'AffectedAssets': (1065, 5),
                                   'AffectedProduction': (1173, 4)}),
+    # The fifteenth instance (ruled 2026-12-20): 5 cells per column False -> NA.
+    ('Niger', '2011-12'): (4362, {'AffectedIncome': (907, 72), 'AffectedAssets': (1828, 69),
+                                  'AffectedProduction': (1479, 69)}),
 }
 
 

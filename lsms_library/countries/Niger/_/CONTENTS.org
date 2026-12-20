@@ -5277,14 +5277,23 @@ NA, so the all-null drop removes nothing.  2011-12 =housing= is frame-equal: the
 =plot_inputs=, =plot_labor=, =sample=, =subjective_well_being=.  Warnings unchanged.  The coping =Manquant= (code 99,
 above) is a different column and is unchanged.
 
-*Not changed, and with the maintainer.*  2011-12 =shocks= reads the English file =ecvmachoc_p1_en.dta=, where code 9 of
-=ms11q04a/b/c= has no label (the French file labels it =manquant=; 5 rows each), and its mapping serves =9.0: False=.
-That is a fifteenth instance the census did not see, because it matched on label text; left as it is, since the issue
-names fourteen (ledger =.coder/ledger/sweep-ehcvm-b-20261220.md= §6 Q4).  Where "=Non-concerné= is kept" is written
-down is §6 Q2 there.
+*The fifteenth instance, ruled 2026-12-20 (GH #2159, ledger §6 Q4 (a)).*  2011-12 =shocks= reads the English file
+=ecvmachoc_p1_en.dta=, where code 9 of =ms11q04a/b/c= has no label; the French file labels it =manquant= (5 rows
+each).  The mappings served =9.0: False=; they now serve NA.  The #2155 census matched on label text and missed it; a
+sweep of every =data_info.yml= for a numeric key mapped to =False= or =Other= finds no other line in the EHCVM / ECVMA
+family.  Measured cold (base =04325397a= against =2489ac5eb=): 2011-12 =shocks= 4,362 rows both sides; 15 cells
+=False= -> NA (5 in each of =AffectedIncome=, =AffectedAssets=, =AffectedProduction=); no row lost; every other wave and
+table as above.
+
+*=Non-concerné= is kept* (ruled 2026-12-20, GH #2159, option (a)): the generated tier-A table is the record.
+=_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22) as =skip= with
+=role: keep=, so the decode leaves it to the =Affected*= mappings, which serve it =False= ("not affected").  No curated
+=_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader refuses a curated entry
+on a code the generated table holds.  No hash moves.
 
 *Cost.*  Two wave =data_info.yml= edits: Niger 25 of 25 =Country._table_cache_hash=, the 50 2011-12 and 2014-15
-=Wave._input_hash= (of 100), no =build_transforms_fingerprint= or =framework_imports_fingerprint=.
+=Wave._input_hash= (of 100), no =build_transforms_fingerprint= or =framework_imports_fingerprint=.  The fifteenth
+instance rides the same re-warm (against =d32bafd07= it moves the 25 2011-12 wave hashes again, nothing new).
 
 * 2026-12-16 -- ECVMA food consumption has two seven-day passages (GH #1997)
 
