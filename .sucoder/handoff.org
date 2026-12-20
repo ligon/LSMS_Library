@@ -486,6 +486,13 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         | Nigeria-Niger | =sweep/nigeria-niger-20261220= | 43587494, 12/60G | #1944, #1969, #2013, #2022, #2037, #2079 |
         | #2192 research | =sweep/ethiopia-2192-20261220= | 43569066, 2/8G | ESS5 interview dates / food-recall bounds (maintainer's new issue); docs only |
       - *Second compute node*: job 43587494 on n0150.savio4 (fc_jevons, 32 CPUs, 160G, 3 days, =hold4.sbatch=). Release both nodes when the lanes finish.
+      - 12-20 later:
+        - *Third node*: job 43588411, a whole savio3 node, n0226.savio3 (fc_jevons; 40 cores, 93G; =hold3.sbatch=). The venv is unpacked there; =setup_venv.sh= (idempotent, locked) is the helper for any new node.
+        - *Framework lane* dispatched: =wt2/framework=, =sweep/framework-20261220=, brief =tasks/lane-framework-20261220.md=. Groups: 1 tests/docs/bench (#2162 #2150 #1966 #2092 #1970 #2039 #2145 #2104); 2 read path (#2157 #2038 #2057 #2136 #2110 #2024); 3 diagnostics (#2128 #2084 #2032); 4 re-warm LAST (#2012 #2030 #2089); close drafts #1971 #2114 #1983.
+        - *#2192 research* dispatched (maintainer asked): =wt2/ethiopia-2192=, brief =tasks/research-2192-20261220.md=.
+        - *EHCVM-B done, first round* (head =bfe8fc63c=): CIV shocks #1958/#1731, #2159 Mali/Niger Manquant (797 cells). #1736 and the Togo/Benin/GNB/Senegal #1958 work were already on dev via #2172. Rulings G7 in DECISIONS (CIV vague tie-break; generated keep record; Niger 2011-12 code 9); second round running, then the NSU stretch (#1598 #1727 #1965) as separate commits for their own PR.
+        - *Malawi-Ethiopia done* (head =1164ea7c6=): #2078 (=da2e161cc=; no served value moves; Malawi hashes move), #2085 (=6ff16aa63=, diagnostic). #2141 and #1960 already resolved by #2169: close comments drafted. #2140 stopped on A5 (unruled).
+          - *It force-pushed an amended commit to the mirror* (its own branch, with a lease). The common brief now forbids it, and every lane has been told. It also had not read both CONTENTS in full; sent back to do so before its PR opens.
       - Not yet in a lane: the cross-ISA framework / food queue (triage =cross-ISA-framework.jsonl=, =cross-ISA-food.jsonl=: about 39 open tier-A/B items), Tanzania #2158 (missing-code table regeneration), Uganda's framework items (#2089, #2092, #2095, #1931). Start a framework lane when a slot frees.
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
