@@ -61,7 +61,30 @@ Per item, below.
 
 ## §6 Open questions for the human
 
-(Filled per item as they arise.)
+- **Q-2104 (additive Price recompute).** Where a frame holds any duplicate
+  key, the additive collapse (`Country._normalize_dataframe_index`, per wave;
+  `Feature._collapse_duplicate_index`) re-derives Price = Expenditure /
+  Quantity on EVERY row of that frame: a recorded quote becomes a unit value
+  and a blank quote is filled.  Options: (a) leave it, disclosed (done: the
+  note and the tests pin it); (b) recompute only on the summed groups, keep
+  every other row's recorded value or blank; (c) blank Price on the summed
+  groups (a sum of quotes is no quote) and keep the rest.  (b) and (c) move
+  served values and, through `_normalize_dataframe_index`, every fingerprint:
+  a corpus-wide cold re-warm.  Recommendation: (c) — a summed row has no
+  single recorded price, and a unit value is already served by
+  `food_prices(units='unitvalue')`.  Census of the frames it reaches: below
+  in the #2104 section.
+- **Q-2057 (fractional Age).** `data_info.yml` declares `Age: float` to keep
+  DOB precision, but 29 countries' `Age: int` rounded it first; the fix
+  serves the fractions, which moves `household_characteristics` brackets
+  (the issue measured 15,563 bracket crossings and 65 household sizes in 8
+  EHCVM rounds).  Correction (as the triage recommends) or an announced
+  served-value change?  The commit treats it as a correction; the
+  per-country measurement is in the #2057 section.
+- **Q-2012 (object columns at the writer).** See the #2012 section (Group 4):
+  whether the writer should also store an all-number object column as a
+  number (the #2083 second instance), against the #2031 triage's preference
+  for per-column typing over rebinding at the writer.
 
 ---
 
@@ -407,5 +430,33 @@ Per item, below.
   docstring (both said canonical Age was int).  Cache: the function's callers
   `_finalize_result` and `_empty_declared_frame` are in
   `_EXCLUDED_CALLABLES` (triage); hash probe below.
+- **No build reads the served roster.** `rg '\.(household_roster|
+  household_characteristics)\(' lsms_library/countries lsms_library/*.py`:
+  only comments, docstrings, `demands.py`, `diagnostics.py` and
+  `visualizations.py`, none of them a build; so no parquet bakes the served
+  Age, and the 0-hash result is the whole cache cost.  No test pins a
+  household-characteristics count.
 - **Served-value change** (§6 Q-2057: the triage asks the maintainer to
   confirm this is a correction, not an announced change, before release).
+
+## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
+
+Hash probes, every item against `fw-hash-base` (base `04325397a`, 559
+`_table_cache_hash`, 2,345 `Wave._input_hash` (30 `None` both sides), 45
+`build_transforms_fingerprint`, 38 `framework_imports_fingerprint`): **0 moved
+of each, 0 errors**, for 2162, 2150, 1966, harness (1970+2039), 2145b, 2104,
+2104b, 2092, 2157, 2038, 2038b and 2057 (the last at `14350ae5e`, so
+cumulative for the branch to that commit).  Positive control: step
+`fw-posctl-*` (a no-op line appended to `Togo/_/togo_shocks.py`), below.
+
+| item | step | tests | mutants |
+|---|---|---|---|
+| #2162 | fw-2162-667a2d1 | 152 passed, 2 skipped, 1 xfailed, 18 errors (all in `TestQuantityRuleDelivered` fixtures: `make` OOM, Error 137, the step's memory; rerun fw-2162d2 pending) | B, G killed; C survived, equivalent under pandas 3 (`astype(str)` keeps NA); C2, C3 killed (fw-2162c2) |
+| #2150 | fw-2150-9c30387 | 51 passed | N1a, N1b, N1c, N2 killed |
+| #1966 | fw-1966-1e732b6 | 215 passed; lint 6 passed | M1966a-c killed |
+| #1970, #2039 | fw-harness-79cc0a4, fw-harness2-26bcfb7 | 1 failed (the #1906 pin of the old grade), fixed in `26bcfb7bd`; rerun 291 passed | M1970a-e, M2039a-c killed |
+| #2145 | fw-2145-f3fccb2, fw-2145b-ba23084 | 224 passed; 13 passed | M2145a, b, d killed; c survived, killed after `ba230844d` |
+| #2104 | fw-2104-973f0a6, fw-2104b-f4cf3ac | 3 failed (2 = the misdescribed summed-row test, corrected in `f4cf3ac11`; 1 = empty-root environment), 475 passed; rerun 131 passed | M2104a, b killed |
+| #2092 | fw-2092-f74a034 | 5 passed (the three Uganda files at -n 3); lint 3 passed | M2092a, b killed |
+| #2157 | fw-2157-377ccbc | 483 passed, 2 skipped, 1 xfailed | M2157a (`except Exception`), M2157b (no declared-AttributeError re-raise) killed |
+| #2038 | fw-2038-cc699c2, fw-2038b-14350ae | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d (unpatched join) did not apply (two sites), rerun pending |
