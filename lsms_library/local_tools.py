@@ -2398,7 +2398,7 @@ def local_source_only(absolute_dta: str | Path):
             _LOCAL_SOURCE_READ.reset(token)
 
 
-def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True) -> pd.DataFrame:
+def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True, columns: list[str] | tuple[str, ...] | None = None) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
     Hope is that caller can be agnostic about file type,
@@ -2414,10 +2414,35 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     tags (e.g. {"answer": {".d": "Not applicable"}}) to labels before
     extraction. It adds one selected-column native scan; all other decoding
     and the omitted/empty-option fallback remain unchanged.
+
+    columns (GH #2030): Stata only.  Return just these columns, in this
+    order, so an undecodable string in a column nobody asked for cannot stop
+    the read (Malawi 2016-17 ``ag_mod_d.dta``, ``ag_d55_2oth``).  File
+    resolution, the in-tree refusal, the missing-code decode and the
+    null-read audit are the full read's.  The decoders are the full read's
+    too: pandas reads the whole file and the columns are selected from it,
+    so where a full read works the result is that read's columns; where
+    pandas cannot decode the file, pyreadstat reads only these columns (its
+    dtypes, as on the full read's fallback).  A requested column the file
+    does not carry raises ``KeyError`` naming it; a requested column that
+    cannot be decoded raises the full read's ``ValueError``.  Another format
+    raises ``ValueError``.  A file with curated missing-code decisions
+    (``_/missing_codes.yml``) still needs each decision's variable among
+    ``columns`` (``MissingCodeConfigError``, as for any subset reader).
     """
     missing_map = _validate_stata_missing_map(stata_missing_map)
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
+    if columns is not None:
+        columns = list(columns)
+        if (not columns or not all(isinstance(c, str) and c for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError(f'columns must be distinct non-empty strings; got {columns!r}')
+        if categories_only:
+            raise ValueError('columns requires a data read, not categories_only')
+        if missing_map and not set(missing_map) <= set(columns):
+            raise ValueError('stata_missing_map columns must be among columns: '
+                             f'{sorted(set(missing_map) - set(columns))}')
     fn = _resolve_data_path(fn)
     capture = _DVC_L1_STATA_CAPTURE.get()
     receipt = None
@@ -2514,6 +2539,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if dct is not None:
             if missing_map:
                 raise ValueError('stata_missing_map is only supported for Stata data')
+            if columns is not None:
+                raise ValueError(f'{fn}: columns= is only supported for Stata data (GH #2030)')
             if isinstance(f, str):
                 raw = Path(f).read_bytes()
             else:
@@ -2528,6 +2555,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         head = _sniff_head(f)
         if missing_map and not _is_stata_dta(head):
             raise ValueError('stata_missing_map is only supported for Stata data')
+        if columns is not None and not _is_stata_dta(head):
+            raise ValueError(f'{fn}: columns= is only supported for Stata data (GH #2030)')
         if Path(fn).suffix.lower() == '.dta' and not _is_stata_dta(head):
             raise ValueError(f'{fn} has a .dta suffix but no Stata header')
         # GH #1070: likewise a ``.parquet``.  Its CSV fallback served a
@@ -2609,8 +2638,12 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                     out = _overlay_stata_missing_map(out, f, missing_map, release)
                 if _stata_decoded is not None:
                     _stata_decoded.append(True)
+                if columns is not None:
+                    return _select_columns(out, columns, fn)
                 return out
 
+            if columns is not None:
+                return _read_stata_columns(f, fn, columns, convert_categoricals, encoding)
             try:
                 # pyreadstat handles older Stata formats that pandas StataReader cannot.
                 if isinstance(f, str):
@@ -2829,6 +2862,45 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     if captured is not None:
         receipt["sha256"] = captured
     return df
+
+def _select_columns(df, columns, fn):
+    """``df[columns]``, refusing a column the file does not carry (GH #2030)."""
+    absent = [c for c in columns if c not in df.columns]
+    if absent:
+        raise KeyError(f'{fn}: requested columns not in the file: {absent}')
+    return df[list(columns)]
+
+
+def _read_stata_columns(f, fn, columns, convert_categoricals, encoding):
+    """pyreadstat read of only *columns* (GH #2030), the full read's fallback
+    decoder restricted to what was asked for.  Absent columns raise
+    ``KeyError``; a decoding failure raises the full read's ``ValueError``."""
+    path, tmp = f, None
+    if not isinstance(f, str):
+        f.seek(0)
+        with tempfile.NamedTemporaryFile(suffix=Path(fn).suffix or '.dta', delete=False) as t:
+            t.write(f.read())
+            path = tmp = t.name
+    try:
+        try:
+            _, meta = pyreadstat.read_dta(path, metadataonly=True, encoding=encoding)
+        except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
+            raise ValueError(f'{fn} has a Stata header but cannot be decoded') from exc
+        absent = [c for c in columns if c not in set(meta.column_names)]
+        if absent:
+            raise KeyError(f'{fn}: requested columns not in the file: {absent}')
+        try:
+            df, _ = pyreadstat.read_dta(path, usecols=list(columns),
+                                        apply_value_formats=convert_categoricals,
+                                        encoding=encoding)
+        except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
+            raise ValueError(f'{fn} has a Stata header but cannot be decoded '
+                             f'in the requested columns {list(columns)}') from exc
+        return df[list(columns)]
+    finally:
+        if tmp is not None:
+            os.unlink(tmp)
+
 
 #def regularize_string(s):
 

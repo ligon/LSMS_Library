@@ -748,6 +748,61 @@ Per item, below.
   (`interview_date`'s `visit` level, Malawi `plot_inputs` `ag_h*` text
   columns) are untouched.
 
+### #2030 — `get_dataframe(columns=)` for Stata (Group 4, re-warm)
+
+- **Reconcile.** Open.  Malawi 2016-17 `Cross_Sectional/ag_mod_d.dta`
+  cannot be read whole (a latin-1 byte in the free-text strL `ag_d55_2oth`,
+  `Malawi/_/CONTENTS.org`); `malawi.read_module_d_columns` reads chosen
+  columns from the L1 blob with pyreadstat, outside `get_dataframe`, so an
+  independent check had no sanctioned route.
+- **Idiosyncrasy.** pandas' `StataReader` decodes every strL (GSO) entry in
+  `_read_strls` before any column selection, so `pd.read_stata(columns=)`
+  cannot step round an undecodable strL; pyreadstat's `usecols` skips the
+  unselected columns.  Probe on a strl118 fixture with one 0xE9 byte: pandas
+  full read fails, pyreadstat full read fails, pyreadstat `usecols` without
+  the column reads (ints stay int64), `usecols` with it fails.
+- **Two routes measured.**  (a) `get_dataframe(..., columns=)`: every hash
+  moves (559 / 2,315 / 45 / 21 against #2012 in the same step), because
+  `get_dataframe` is in every build fingerprint; #2012 moves the same set in
+  the same re-warm, so the marginal cost is nil only if the two ship
+  together.  (b) promote the Malawi helper into `local_tools` unwired: 0
+  hashes, but it bypasses resolution, the in-tree refusal, the missing-code
+  decode and Site R, which the issue asks to keep.  Picked (a).
+- **Done.** `columns=` (distinct non-empty names; not with
+  `categories_only`; `stata_missing_map` keys must be among them; Stata only,
+  refused for `.DAT`/`.DCT` and other formats).  The pandas route reads and
+  then selects; where pandas cannot decode, `_read_stata_columns` reads the
+  requested columns with pyreadstat (`usecols`), after checking the file's
+  metadata, so an absent column is a `KeyError` naming it and a requested
+  undecodable column is still a `ValueError`.  Resolution, decode, receipt
+  and audit are the full read's.  `malawi.py` is not edited (brief):
+  migrating its readers is a Malawi re-warm, left as a residual.
+- **After.** On the real `ag_mod_d.dta` (L1 blob, private root),
+  `get_dataframe(columns=cols)` is frame-equal to
+  `malawi.read_module_d_columns` for the labor columns the file carries; the
+  helper silently skips a requested column the file lacks (one of the
+  labor test's eleven), where `get_dataframe` raises `KeyError` naming it
+  (`fw-g4d`).  A full read and a read naming the free-text strL still raise
+  the decoding `ValueError`.  `columns=None` takes the unchanged path: the
+  reader suites (sniffing, cp1252, scoped `stata_missing_map`, `.DAT`/`.DCT`,
+  missing codes, local-source and in-tree policies, the #2024 blob, Site R,
+  EHCVM reader callers) pass, 316 with the first test version (`fw-g4`).
+- **Hash.** 559 / 2,315 / 45 / 21 against #2012 in the same step (`fw-g4`,
+  `hash-2030` against `hash-2012`; the set #2012 moves); the promotion
+  variant measured 0 (`hash-2030alt`).
+- **Tests.** `tests/test_gh2030_stata_columns.py`, 16 passed (`fw-g4d`,
+  `-n 2 --dist=loadfile`): a `strl118` fixture with an undecodable
+  unrequested strL, requested order, an absent column (both routes), the
+  undecodable requested column, path and stream, the decode and Site R still
+  running, the argument refusals, and the Malawi comparison.  Its first
+  version asserted the helper returns every requested column, which it does
+  not (it skips the absent one); fixed.  Mutants M2030a-f killed (each by a
+  synthetic test, not the Malawi one).
+- **Not done (residual).** `malawi.py`'s readers are not migrated (a Malawi
+  re-warm).  Migrating them needs the file's column list first, since
+  `get_dataframe(columns=)` refuses an absent column where the helper skips
+  it; the residual says so.
+
 ## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
 
 Hash probes, every item against `fw-hash-base` (base `04325397a`, 559
