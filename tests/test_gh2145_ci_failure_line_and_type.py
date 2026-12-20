@@ -80,6 +80,9 @@ def _short(line, exception, where='tests/test_visible.py'):
     (_short(2, 'subprocess.TimeoutExpired'), 2, 'TimeoutExpired'),
     (_short(2, 'Failed'), 2, 'Failed'),
     (_short(2, 'pkg.errors.InventedError'), 2, 'InventedError'),
+    # An importable exception outside the standard library is never imported
+    # to check it; the revision defines no class of that name, so it is withheld.
+    (_short(2, '_pytest.outcomes.Exit'), 2, None),
     # A line outside the blob, and a name nothing defines.
     (_short(99, 'AssertionError'), None, 'AssertionError'),
     (_short(2, SECRET + 'Error'), 2, None),
