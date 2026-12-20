@@ -59,6 +59,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+import uuid
 import warnings
 import zipfile
 from collections.abc import Sequence
@@ -3433,6 +3434,59 @@ def _as_countries_relative(path: Path) -> Path:
     return path
 
 
+_L1_PART = re.compile(r"[0-9a-f]{2}")
+_L1_REST = re.compile(r"[0-9a-f]{30}")
+
+
+def _copy_local_l1_blob(intree_path: Path, abs_path: Path) -> Path | None:
+    """Materialise ``abs_path`` from an L1 blob already on disk (GH #2024).
+
+    The blob is located from the ``.dvc`` sidecar beside ``intree_path`` in
+    either cache layout, flat (DVC 2) or ``files/md5`` (DVC 3), by
+    :func:`local_tools._dvc_cache_path`, which reads the sidecar and stats
+    the two candidates: no network and no lock, as for ``get_dataframe``.
+    The path it returns is served only if it is one of those two layouts
+    under the L1 directory, by its lexical path: a sidecar whose md5 is not
+    32 lower-case hex digits, or that points outside the cache, is no hit.
+    The blob is trusted by its content address, as ``get_dataframe`` trusts
+    it; it is not re-hashed.  The copy keeps the file's own name, so its
+    extension still selects the parser, and is written beside the target and
+    renamed into place, so a concurrent reader never sees a partial file.
+    ``None`` when there is no sidecar, no valid blob, or the copy fails.
+    """
+    try:
+        from . import local_tools
+        blob = local_tools._dvc_cache_path(intree_path)
+        cache = Path(os.path.normpath(local_tools._DVC_CACHE_DIR))
+    except (OSError, ValueError, KeyError, ImportError) as e:
+        logger.debug("L1 lookup failed for %s: %s", intree_path, e)
+        return None
+    if blob is None:
+        return None
+    try:
+        parts = Path(os.path.normpath(blob)).relative_to(cache).parts
+    except ValueError:
+        return None
+    if parts[:2] == ("files", "md5"):
+        parts = parts[2:]
+    if (len(parts) != 2 or not _L1_PART.fullmatch(parts[0])
+            or not _L1_REST.fullmatch(parts[1]) or not Path(blob).is_file()):
+        return None
+    tmp = abs_path.with_name(f".{abs_path.name}.{os.getpid()}.{uuid.uuid4().hex}.part")
+    try:
+        abs_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(blob, tmp)
+        os.replace(tmp, abs_path)
+    except OSError as e:
+        logger.debug("L1 copy failed for %s: %s", abs_path, e)
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return None
+    return abs_path
+
+
 def get_data_file(path: str | Path,
                   populate_cache: bool = False, *,
                   _source_url: str | None = None,
@@ -3502,6 +3556,16 @@ def get_data_file(path: str | Path,
         if candidate.exists():
             logger.debug("Local hit: %s", candidate)
             return candidate
+
+    # 1b. GH #2024: a tracked file whose L1 blob is already on disk is a
+    #     LOCAL hit too, as it is for ``get_dataframe``: no permission check
+    #     and no remote operation.  Ordinary reads only; an acquisition keeps
+    #     its own route below.
+    if not populate_cache and _source_url is None and _subdir is None:
+        local = _copy_local_l1_blob(intree_path, abs_path)
+        if local is not None:
+            logger.info("Local L1 blob: %s", path)
+            return local
 
     perms = permissions(path)
     logger.debug("Permissions: %s", perms)

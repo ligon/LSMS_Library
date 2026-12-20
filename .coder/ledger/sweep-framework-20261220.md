@@ -479,6 +479,42 @@ Per item, below.
 - **Served-value change** (§6 Q-2057: the triage asks the maintainer to
   confirm this is a correction, not an announced change, before release).
 
+### #2024 — offline `get_data_file` serves a tracked file's L1 blob (Group 2)
+
+- **Reconcile.** Open; nothing at base touches it.  `get_data_file`'s step 1
+  checks the cache copy and the config tree, then calls `permissions()`; the
+  L1 blob is read only inside the `dvc_readable` branch, after
+  `_ensure_dvc_pulled` (a remote GET when the blob is absent).  Offline, with
+  no readable remote, a held blob is reported as "No permissions available".
+- **Idiosyncrasy.** Two L1 layouts coexist (DVC 2 flat
+  `dvc-cache/ab/cdef...`, DVC 3 `dvc-cache/files/md5/ab/cdef...`), the blob is
+  named by its md5 with no suffix, and `get_dataframe` already reads either
+  layout straight from the sidecar (`local_tools._dvc_cache_path`) with no
+  permission check: the two readers disagreed about the same file (the
+  issue's `Ethiopia/2011-12/Data/sect5a_hh_w1.dta`).
+- **Done.** Step 1b, ordinary reads only (`populate_cache`, `_source_url`
+  and `_subdir` keep their acquisition route): `_copy_local_l1_blob` locates
+  the blob with `_dvc_cache_path` (sidecar parse plus two `stat`s: no
+  network, no lock), serves it only if its lexical path is one of the two
+  layouts under the L1 directory with 2 + 30 lower-case hex digits (a
+  sidecar md5 such as `'..' + /abs/path` otherwise resolves outside the cache:
+  test `test_a_sidecar_cannot_point_outside_the_cache`), and copies it to the
+  usual `data_root()` destination under its own name, through a
+  `.part` file renamed into place.  The blob is trusted by its content
+  address, as `get_dataframe` trusts it; it is not re-hashed (a re-hash would
+  cost a full read of each file).  A miss falls through to the unchanged
+  permission gate.  `_require_md5=True` was not used because seven existing
+  test doubles of `_dvc_cache_path` take one positional argument; the
+  containment check covers the same hazard and also rejects their
+  non-cache fakes, so those tests keep exercising the remote route.
+- **Hash.** 0 of 559 / 2,345 / 45 / 38 (`fw-2024-9146ce9`), as #917 measured
+  for `data_access`.
+- Tests: `tests/test_gh2024_offline_l1_blob.py` (both layouts with the
+  permission gate, the S3 fetch, DVC and sockets all failing the test if
+  reached; the extension survives; no partial file; a missing blob, five bad
+  sidecars, a blob in another root, an untracked file and an acquisition all
+  reach the gate).
+
 ## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
 
 Hash probes, every item against `fw-hash-base` (base `04325397a`, 559
@@ -506,7 +542,9 @@ reaches it.
 | #2092 | fw-2092-f74a034 | 5 passed (the three Uganda files at -n 3); lint 3 passed | M2092a, b killed |
 | #2157 | fw-2157-377ccbc | 483 passed, 2 skipped, 1 xfailed | M2157a (`except Exception`), M2157b (no declared-AttributeError re-raise) killed |
 | #2057 | fw-2057-14350ae | 601 passed, 2 skipped | M2057a, b killed |
-| #2038 | fw-2038-cc699c2, fw-2038b-14350ae | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d (unpatched join) did not apply (two sites), rerun pending |
+| #2038 | fw-2038-cc699c2, fw-2038b-14350ae, fw-2110-b20da8a, fw-2024-9146ce9 | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d1 (the median rung's join unpatched) killed; d2 (the purchase-gap join) SURVIVED in fw-2110, no test told the two joins apart: test added in `7e9a9f4ec`, then killed (fw-2024) |
+| #2110 | fw-2110-b20da8a | 423 passed (2110 file, 1276 x2, staged reacquisition, provenance, data_access) | M2110a-d killed |
+| #2024 | fw-2024-9146ce9 (patch applied to `9146ce997`, = the #2024 commit) | 237 passed (2024 file, gh763, 1276 secondary fallback, 2110, 1051c, data_access, the 2038 pair) | M2024a (branch off), b (cache-containment check off), c (acquisition also served), d (`files/md5` layout ignored), e (a `.part` left) killed |
 
 ### #2136 — Metrology anchor counts (Group 2): already resolved at base
 
