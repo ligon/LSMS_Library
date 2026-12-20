@@ -6074,6 +6074,8 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
 #: alongside the input's ``derivations`` metadata when available (GH #1436).
 SURVEY_KG_BY_WAVE_ATTR = 'survey_kg_rows_by_wave'
 SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
+#: GH #2128, REPORT ONLY: the factor a row is SERVED against its label's stated mass.
+KG_USED_OFF_LABEL_ATTR = 'kg_used_off_label'
 _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR)
 
 #: REPORT ONLY (ruling @ligon 2026-11-05, GH #1436).  A ``Quantity_kg`` whose implied factor
@@ -6376,6 +6378,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``kg_survey_off_label``
             True where ``kg_survey`` is outside :data:`SURVEY_KG_LABEL_BAND` of the
             mass the unit's label states.  Report only: the row is served regardless.
+        ``kg_label`` / ``kg_label_ratio`` / ``kg_used_off_label``
+            GH #2128, report only: the mass the unit's own label states (a mass
+            label only, read as ``kg_metric`` is but with no volume and no
+            declaration; NaN for a volume, an unsized container or no unit),
+            ``kg_per_unit`` over it, and True where that ratio is outside
+            :data:`SURVEY_KG_LABEL_BAND`.  Rows ``survey_kg`` serves are left
+            NaN and False here: ``kg_survey_off_label`` judges them.  No factor
+            or layer moves.
         ``kg_reported`` / ``kg_shipped`` / ``kg_survey_median`` /
         ``kg_metric`` / ``kg_inferred``
             what each layer offered for that row, whether or not it won.
@@ -6399,7 +6409,7 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             normalises both ``None`` and ``pd.NA`` to NaN in an object
             column.
 
-        Five tallies ride on ``.attrs``:
+        Six tallies ride on ``.attrs``:
 
         ``kg_factor_sources``
             ``{layer: n_rows}`` over the INPUT rows.  The layers of
@@ -6428,6 +6438,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``survey_kg_off_label``
             the count behind ``kg_survey_off_label``: ``{'band', 'sized', 'low', 'high',
             'by_wave'}``.
+        ``kg_used_off_label``
+            the count behind the column of that name, the same record plus
+            ``by_source``: the flagged rows by the layer that served them.
         ``kg_factor_declared_from``
             where the declared table came from: ``'attrs'`` (the frame's own
             ``unit_kg`` record), ``'argument'`` (*unit_kg* passed), or
@@ -6587,6 +6600,25 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
                                    np.where(inf_ok, 'inferred', 'none')))))
     source = np.where(from_survey, 'survey_kg', source)
 
+    # GH #2128, REPORT ONLY: the factor a row is SERVED, whichever layer gave
+    # it (`reported`, `survey_median`, ...), against the mass its unit's own
+    # label states -- KNOWN_METRIC and the label parser, MASS labels only (a
+    # volume states no mass) and no declaration.  Same band and record as
+    # `kg_survey_off_label`, which judges the rows `survey_kg` serves; those
+    # rows are left out here so no row is judged twice.  Uganda's `Gram`
+    # beside a reported 100 kg per unit is 1e5 here.  A flag, not a verdict.
+    label = np.asarray(_valid_factor(pd.Series(np.asarray(_munits)).map(
+        _seeded_kg_factors(df, volume_as_mass=False))), dtype='float64')
+    label = np.where(sentinel, np.nan, label)
+    used = np.where(from_survey, np.nan, _valid_factor(resolved))
+    label_ratio = np.full(len(df), np.nan)
+    judged = ~np.isnan(used) & ~np.isnan(label)
+    label_ratio[judged] = used[judged] / label[judged]
+    used_off_label, used_off_record = _survey_kg_off_label(df, used, label)
+    used_off_record['by_source'] = {
+        str(k): int(v) for k, v in
+        pd.Series(source[used_off_label]).value_counts().sort_index().items()}
+
     out = pd.DataFrame(
         {'kg_per_unit': resolved,
          'KgFactorSource': source,
@@ -6600,7 +6632,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
          'kg_metric': metric,
          'kg_declared': declared,
          'kg_survey_median': survey_median,
-         'kg_inferred': inferred_arr},
+         'kg_inferred': inferred_arr,
+         'kg_label': label,
+         'kg_label_ratio': label_ratio,
+         'kg_used_off_label': used_off_label},
         index=df.index)
 
     counts = {layer: int((source == layer).sum()) for layer in KG_FACTOR_LAYERS}
@@ -6630,6 +6665,7 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     # above are pooled.
     out.attrs[SURVEY_KG_BY_WAVE_ATTR] = _survey_kg_rows_by_wave(df, from_survey)
     out.attrs[SURVEY_KG_OFF_LABEL_ATTR] = off_label_record
+    out.attrs[KG_USED_OFF_LABEL_ATTR] = used_off_record
     # Kept OUT of the counts so every value there stays an int.  It is what
     # tells "this country declares nothing for these units" ('attrs', with
     # `declared` 0) apart from "no declaration reached this call" (None) --
