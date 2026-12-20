@@ -546,3 +546,24 @@ def community_prices_s05(codes, labels):
     # No household identifier or household-ID walk belongs to this source.
     return out.set_index(['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'])[
         ['Price', 'Quantity', 'Description', 'SourceProductCode']].sort_index()
+
+
+def cluster_features(df):
+    """Serve the cluster GPS as numbers at the Wave API too (GH #2083).
+
+    The coordinates are read with their value labels, so after the GH #1983
+    decode the column holds floats and NA in an ``object`` column, and
+    ``to_parquet``'s object guard writes every value as text: the first
+    ordinary read and every warm read returned strings, only
+    ``LSMS_NO_CACHE`` floats.  Casting here, before the write, gives the same
+    floats on all three reads.  A value that is not a number (an undecoded
+    label) raises rather than becoming NA.
+    """
+    df = df.copy()
+    for col in ('Latitude', 'Longitude'):
+        if col in df.columns:
+            try:
+                df[col] = pd.to_numeric(df[col], errors='raise').astype('float64')
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f'Mali cluster_features {col}: not a number ({exc})') from exc
+    return df

@@ -670,6 +670,33 @@ floats, leaving these pairs missing and retaining all 544 complete pairs
 in 2018-19 and all 511 in 2021-22. Neither release has an exact zero
 pair, so the separate #1943 rule accounts for none of these gaps.
 
+*** 2026-12-20 -- the Wave API served the numbers as text (GH #2083)
+
+The paragraph above is right about the label rows, but the decode did not
+make the column numeric.  The coordinates are read with value labels, so
+after the decode they are floats and NA in an =object= column, and the
+L2-wave write (=to_parquet=) turns every =object= column into text.
+Measured cold at base =04325397a= (=scripts-ehcvma/wavecf.py=): the first
+ordinary read and a fresh-process warm read returned =string= for all
+362,183 numeric answers in 2018-19 and 6,119 in 2021-22, none equal to its
+number; only =LSMS_NO_CACHE= returned floats.  =Country= and =Feature= were
+never affected (=Float64=, 544 of 551 and 511 of 513 complete pairs).  Not
+cleared, then: the real-data case was still live at base.
+
+Each wave's =mapping.cluster_features= now casts =Latitude= and =Longitude=
+to =float64= before the write, and raises on text that is not a number
+rather than turning it into NA.  After: =float64= on the cold, warm and
+bypass reads alike, the parquet stores =double=, and every one of the
+362,183 and 6,119 values equals the base bypass value.  The 1,365 and 24
+decoded rows stay NA, and =Wave.sources.read= still gives the native code.
+All 23 Mali tables are frame-equal to base with the same warnings (steps
+=ea-base-ml= / =ea-ml-2083=), so =Country= and =Feature= do not move.  An
+existing text parquet is not served after the change: =mapping.py= is a
+build input of each wave's hash, so it grades stale and is rebuilt.
+The generic case (any all-number =object= column through =to_parquet=) is
+left to the framework (draft residual in
+=.coder/ledger/sweep-ehcvm-a-20261220.md=).
+
 * EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
 
 The 2018-19 and 2021-22 food-security files have 100 and 415 refusals
