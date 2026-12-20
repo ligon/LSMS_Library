@@ -12334,11 +12334,13 @@ _SCHEME_DTYPE_MAP = {
 }
 
 # Maps string representations of booleans to Python booleans.
-# Needed because pyarrow serialises Python bool values in object-dtype
-# Series as the strings 'True' / 'False', so cached parquets that were
-# written before an explicit BooleanDtype was enforced at write time
-# arrive back as string columns.  pd.to_numeric('True') returns NaN,
-# so naive numeric coercion silently wipes every value.
+# Needed because ``local_tools.to_parquet`` stringified every object column
+# before GH #2012, so a Python-bool column with a null in it (object dtype)
+# was written as the text 'True' / 'False' -- pyarrow itself would have kept
+# the bools.  Since #2012 such a column is written as ``boolean``, but cached
+# parquets written before it, and sources that carry the words as text,
+# still arrive as strings.  pd.to_numeric('True') returns NaN, so naive
+# numeric coercion silently wipes every value.
 _STR_TO_BOOL: dict[str, bool] = {
     'True': True, 'False': False,
     'true': True, 'false': False,

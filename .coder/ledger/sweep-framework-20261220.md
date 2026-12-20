@@ -635,6 +635,55 @@ Per item, below.
   `out.attrs == before.attrs` on the Feature route; it now excludes the new
   key.
 
+### #2012 — `to_parquet` stores an all-bool object column as `boolean` (Group 4, re-warm)
+
+- **Reconcile.** Open.  `to_parquet` turns every non-index object column into
+  text (`astype(str)`, the #645 mask keeping the nulls), so a flag joined onto
+  rows that lack it (object: `True`/`False`/`None`) is written `'True'` /
+  `'False'` and reads back as strings; `x.eq(False)` matches nothing.  The
+  Country API repairs a canonical bool column on read (`_STR_TO_BOOL`);
+  undeclared columns, the Wave API and direct `get_dataframe` readers were
+  not repaired.  No lane branch edits the loop (merge-tree below).
+- **Idiosyncrasy.** `reset_index` already turns an all-bool object index
+  level into numpy `bool`; only a level holding a null reaches the object
+  branch, so the index-level test uses `[True, False, None]` (the first
+  version, without the null, failed unmutated in `fw-g4`).
+- **Done.** A non-index object column whose observed values are all Python
+  or NumPy bools (`infer_dtype(skipna=True) == 'boolean'`) is stored as
+  pandas `boolean`, nulls kept.  The strings `'True'`/`'False'`/`'None'`, a
+  bool beside text or a number, an all-null column and every index level
+  stay text.  The `_STR_TO_BOOL` comment no longer blames pyarrow: the text
+  came from this writer; old parquets and text sources still need it.
+- **Census at base** (`fw-allcensus-base`: `04325397a`, cold build of every
+  table of all 38 countries with `to_parquet` instrumented, every write):
+  the all-bool object columns are `shocks` `Affected*` in 36 wave writes
+  across 12 countries (Benin, Burkina Faso, CotedIvoire, Ethiopia,
+  Guinea-Bissau, Iraq, Malawi, Mali, Niger, Senegal, Tanzania, Togo) and in
+  Uganda's country parquet, `plot_features.Irrigated` (China 1995-97,
+  EthiopiaRHS 1994a), and Senegal `plot_inputs`' seven `*_unlisted` flags
+  (country parquet: `s16b_2021.py` sets them for 2021-22 and 2018-19 lacks
+  them, so the concat is object).
+- **Served change** (pre `f187d12`+Group 3 against post, private roots,
+  cold then warm; `fw-cmp2012a`, `fw-cmp2012b`, `fw-cmp2012c`): the Wave API
+  serves those columns as `boolean` instead of `string`, with the same
+  values and nulls (text of each value and null count identical); the
+  Country API is unchanged for every `shocks` and `plot_features` cell (the
+  canonical bool cast already applied), Uganda's country-parquet `Affected*`
+  included.  One Country cell changes: Senegal `plot_inputs`' seven
+  `*_unlisted` flags are undeclared, so a warm read served them as `string`
+  (`eq(False)` matched 0 of the 9,368 answers, all `False`) and now serves
+  `boolean` (matches 9,368; 9,916 nulls both sides, 19,284 rows).  A cold
+  read was and is `object` bools: the cold frame is not the written one
+  (#2031).
+- **Hash.** `to_parquet` is in every build fingerprint by design:
+  559 / 2,315 / 45 / 21 of 559 / 2,345 / 45 / 38 against Group 3
+  (`fw-g4b` `hash-2012a`); rides #2155's corpus-wide re-warm.
+- **Tests.** `tests/test_gh2012_bool_object_roundtrip.py` (the issue's
+  example, NumPy bools beside `pd.NA`, text and mixed columns, an all-null
+  column, an object bool index level with a null); with the writer and cache
+  suites 718 passed, 2 skipped (`fw-g4b`, `-n 4 --dist=loadfile`).  Mutants
+  M2012a2 (no cast) and M2012b2 (index levels cast too) killed.
+
 ## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
 
 Hash probes, every item against `fw-hash-base` (base `04325397a`, 559

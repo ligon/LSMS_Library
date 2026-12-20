@@ -4509,11 +4509,23 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
     # Guatemala's individual_education, 5,328 of Tajikistan's, 242 of
     # Ethiopia's.  Masking after the cast is information-preserving: only
     # cells that were *actually* missing become null.
+    #
+    # GH #2012: an object column whose observed values are all bools (Python
+    # or NumPy) is a flag column, not a mixed one -- typically a boolean flag
+    # joined onto rows that lack it, which turns it object with None.  It is
+    # stored as pandas ``boolean`` so it reads back as booleans with its nulls,
+    # not as the text 'True'/'False'.  A column holding the STRINGS 'True' or
+    # 'False' is text and stays text; so does an index level, and a column
+    # with no observed value.
     idxnames = df.index.names
     all = df.reset_index()
-    for column in all:
+    n_index = all.shape[1] - df.shape[1]
+    for k, column in enumerate(all):
         if all[column].dtype=='O':
             na = all[column].isna()
+            if k >= n_index and pd.api.types.infer_dtype(all[column], skipna=True) == 'boolean':
+                all[column] = all[column].astype('boolean')
+                continue
             all[column] = all[column].astype(str).astype('string[pyarrow]').mask(na)
     if index:
         resolved_idxnames = []
