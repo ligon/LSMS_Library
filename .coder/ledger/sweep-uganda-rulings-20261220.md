@@ -190,3 +190,39 @@ groups and the 2 coffee rows). `tests/test_gh1988_uganda_seed_visit_b.py`: two
 assertions that pinned "Purchased True" on disagreeing groups now pin NA.
 Mutants: dropping the NA assignment -> 2 failed; restoring `first()` for `u`
 -> 2 failed.
+
+### U4 (d) / #1988 -- visit-B seed repeats leave plot_inputs (commit 4)
+
+Idiosyncrasy named: AGSEC4B re-lists crops already in the ground and listed in
+AGSEC4A (mostly cassava and sugarcane), so a seed total over visits counts one
+planting twice. The planting year is CODED in 2011-12 (1 = 2010, 2 = 2011) and
+2013-14 / 2015-16 (1 = "2000 or earlier", 2 = 2001, ...), written out in
+2018-19 / 2019-20 with an unlabelled 9998 for "not known"; month 99 is "Don't
+know" in 2013-14 / 2015-16. A code rule must not compare years across waves.
+
+Count first (step `ugr-u4count`, base `04325397a`): of 7,028 A/B pairs on the
+served rows, 1,883 identical in quantity and unit; the label-based pairing
+counts 469 with a matching non-blank date, of which 2 match only on 9998 (my
+label regex missed the unlabelled code) and 1 on month "Don't know". The code
+rule (month 1-12, year recorded and not 9998) gives exactly **467** (27 / 111 /
+83 / 63 / 185), 184 converting to **68,357 kg**, and agrees with the corrected
+label rule on every pair. None of the 467 carries "2000 or earlier" or a stray
+2018-19 year.
+
+Design: `_seed_planting_roster` (one row per roster row with a known plot,
+mapped crop and a `(plot_id, j)` the visit lists once) ->
+`derive_seed_visit_b_repeat(roster_a, roster_b)` -> the builder drops exactly
+those B rows after the reducer and before the relabel (a repeat is never a
+merged row; the builder raises if the count of served rows hit differs).
+`inputs_seed_visit_b_repeat(wave)` returns the AGSEC4B rows by original names
+with the visit-A row's date, quantity and unit as `a4_*`, at `(t, i)` raw ids.
+Registered in `Uganda/_/derivations.yml` (`rows: 0`). A planting column named
+in `SEED_PLANTING` but absent raises `CropColmapError`.
+
+Tests: `tests/test_gh1988_uganda_seed_repeats.py` (synthetic: drop, five
+single-difference keeps, four not-full dates, a twice-rostered crop, zero
+quantity, an absent column; the registry; held: per-wave counts, dates equal,
+the 3 "Don't know" pairs kept). Synthetic helpers in
+`test_gh1988_uganda_seed_visit_b.py` and `test_gh637_uganda_seed_reducer.py`
+gained the planting columns (NaN). Mutants: accepting any non-blank month ->
+1 failed; not dropping -> 1 failed.

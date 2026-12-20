@@ -7419,7 +7419,9 @@ kg and sugarcane 33,000. One 2019-20 sugarcane plot
 each visit, so a sum over visits gives it 48,000. The rows are served as
 recorded, because each visit did report them. A seed total or seed rate summed
 over visits counts these plantings twice; how =seed_kg= should treat them is
-left open (#1988).
+left open (#1988). /Settled 2026-12-20/ (ruling U4): the visit-B copy leaves
+=plot_inputs=; see "plot_inputs: one planting reported in both visits (GH
+#1988, U4, 2026-12-20)" below.
 
 The review measured 469 pairs, 185 converted and 68,457 kg from the raw rows.
 It paired them on the raw crop code and matched kilograms by (plot, quantity);
@@ -7772,3 +7774,37 @@ the reducer in =uganda.plot_inputs_for_wave=). Ruled by the maintainer,
 Measured movement and tests: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U7);
 =tests/test_gh637_uganda_seed_reducer.py=.
+
+* plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: a planting reported in both visits is
+counted once, and its visit-B copy leaves =plot_inputs= itself as a registered
+deletion (=Uganda::plot_inputs::seed-visit-b-repeat=, =rows: 0=);
+=derivation_inputs= returns the dropped AGSEC4B rows (each with its visit-A
+row's position, planting date, quantity and unit as =a4_*=). =seed_kg= reads
+=plot_inputs=, so it follows.
+
+The rule (=uganda.derive_seed_visit_b_repeat=): a visit-B seed row is dropped
+when its plot and crop are listed once in each visit's roster, and both rows
+report the same positive quantity, the same unit and the same FULL planting
+month and year. The planting columns (=uganda.SEED_PLANTING=):
+- 2011-12: =Crop_Planted_Month= / =Crop_Planted_Year= (and their =2= twins in
+  4B); the year is coded, 1 = 2010, 2 = 2011.
+- 2013-14, 2015-16: =a4aq9_1= / =a4aq9_2=, =a4bq9_1= / =a4bq9_2=; month 99 is
+  "Don't know"; the year is coded, 1 = "2000 or earlier", 2 = 2001, ...
+- 2018-19, 2019-20: =s4aq09_1= / =s4aq09_2=, =s4bq09_1= / =s4bq09_2=; the year
+  is written out, and 9998 (no value label) is the year not known.
+A full date is a month of 1 to 12 and a recorded year that is not 9998. The
+three pairs above that match only on "Don't know" (2013-14 cassava, month 99;
+two 2018-19 matoke plots, year 9998) are kept. None of the 467 dropped rows
+has the year "2000 or earlier" or one of 2018-19's stray years (10, 20, 60,
+20186). 2009-10 and 2010-11 record no seed quantity, so nothing is dropped
+there.
+
+Re-derived on the served base (=04325397a=): the code rule finds 467 pairs,
+the same as the label-based pairing above (27 / 111 / 83 / 63 / 185 over
+2011-12 ... 2019-20), 184 of which convert to 68,357 kg under =seed_kg=.
+Measured movement: see the sweep ledger
+(=.coder/ledger/sweep-uganda-rulings-20261220.md=, U4).
+=tests/test_gh1988_uganda_seed_repeats.py=.
+

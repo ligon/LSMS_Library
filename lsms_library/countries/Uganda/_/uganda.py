@@ -3104,7 +3104,10 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     Seed rows come from the plot-crop rosters: AGSEC4A for ``season = 'A'``
     and, since GH #1988, AGSEC4B for ``season = 'B'``.  A and B are the two
     VISITS (modules), not calendar seasons.  Until #1988 AGSEC4B was not
-    read, so no season-B seed row was served.
+    read, so no season-B seed row was served.  A planting AGSEC4B re-lists from
+    AGSEC4A (same plot and crop, quantity, unit and full planting month and
+    year) is served once, in visit A: the visit-B copy is dropped
+    (``derive_seed_visit_b_repeat``, ruling 2026-12-19, U4).
 
     ONE SIDE EFFECT, stated rather than left silent.  Adding ``season`` makes
     the 2013-14 index unique, so the de-dup collapse at the end of this
@@ -3124,6 +3127,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     unit_map = _harvest_unit_map()        # seed unit reuses harvest scheme
     pest_unit_map = _pest_unit_map()
     crop_map = _crop_label_map()
+    seed_label = input_map.get(_INPUT_BASE['seed'], 'Seed')
 
     pieces = []
 
@@ -3277,7 +3281,6 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
                 if sc.get('purchased_qty') and sc['purchased_qty'] in df4.columns
                 else pd.Series([np.nan] * len(df4), index=df4.index))
 
-        seed_label = input_map.get(_INPUT_BASE['seed'], 'Seed')
         piece = pd.DataFrame({
             't': t,
             'i': hh.values,
@@ -3427,6 +3430,24 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         num.loc[unit_conflict, ['Quantity', 'Quantity_purchased']] = pd.NA
         df = num.join(purchased.rename('Purchased')).join(improved).join(us.rename('u'))
         df = df[cols]
+    # A planting reported in both visits is one planting: its visit-B copy is
+    # dropped (ruling 2026-12-19, U4, GH #1988), a registered deletion
+    # (SEED_REPEAT_KEY; inputs_seed_visit_b_repeat returns the dropped rows).
+    # Each repeat is one AGSEC4B row with a (plot, crop) the roster lists once,
+    # so it is exactly one served row, never a merged one.
+    repeats = _seed_visit_b_repeats(t, df4a, df4b, colmap)
+    if len(repeats):
+        ix = df.index
+        keys = pd.MultiIndex.from_frame(repeats[['plot_id', 'j']])
+        drop = ((ix.get_level_values('input') == seed_label)
+                & (ix.get_level_values('season') == 'B')
+                & pd.MultiIndex.from_arrays([ix.get_level_values('plot_id'),
+                                             ix.get_level_values('j')]).isin(keys))
+        if int(drop.sum()) != len(repeats):
+            raise ValueError(
+                f'Uganda plot_inputs {t}: {len(repeats)} visit-B seed repeats name '
+                f'{int(drop.sum())} served rows; each must be exactly one (GH #1988).')
+        df = df[~drop]
     # Relabel only after the legacy membership, reductions and ordering are
     # settled. No source row is admitted, split or reordered by a new marker.
     axes = df.index.to_frame(index=False)
@@ -3620,6 +3641,152 @@ INPUT_COLMAPS = {
                    'purchased': 's4bq10'},
     },
 }
+
+
+# Planting month and year columns of the seed rosters, by wave and visit
+# (GH #1988, ruling 2026-12-19, U4).  2009-10 and 2010-11 record no seed
+# quantity, so no visit-B row there can repeat a quantity.
+#   month   1-12 January-December; 99 "Don't know" (2013-14, 2015-16).
+#   year    2011-12: 1 = 2010, 2 = 2011.  2013-14 and 2015-16: coded, 1 = "2000 or
+#           earlier", 2 = 2001, ...  2018-19 and 2019-20: the year itself, and
+#           9998 (no value label) for a year not known.
+SEED_PLANTING = {
+    '2011-12': {'A': ('Crop_Planted_Month', 'Crop_Planted_Year'),
+                'B': ('Crop_Planted_Month2', 'Crop_Planted_Year2')},
+    '2013-14': {'A': ('a4aq9_1', 'a4aq9_2'), 'B': ('a4bq9_1', 'a4bq9_2')},
+    '2015-16': {'A': ('a4aq9_1', 'a4aq9_2'), 'B': ('a4bq9_1', 'a4bq9_2')},
+    '2018-19': {'A': ('s4aq09_1', 's4aq09_2'), 'B': ('s4bq09_1', 's4bq09_2')},
+    '2019-20': {'A': ('s4aq09_1', 's4aq09_2'), 'B': ('s4bq09_1', 's4bq09_2')},
+}
+
+#: Planting-year codes that record no year: 9998, unlabelled, in 2018-19 and
+#: 2019-20 (the coded waves label every code they use).
+_PLANTING_YEAR_UNKNOWN = frozenset({9998})
+
+#: The registry key of the visit-B seed repeat deletion (U4, GH #1988).
+SEED_REPEAT_KEY = 'Uganda::plot_inputs::seed-visit-b-repeat'
+
+
+def _seed_planting_roster(t, df4, sc, visit):
+    """One visit's seed roster at the grain the repeat rule reads (U4, GH #1988).
+
+    One row per roster row with a known plot and a mapped crop whose
+    ``(plot_id, j)`` the visit rosters once: a key rostered twice is merged by
+    the reducer and has no single planting date, so it can never be a repeat.
+    ``j`` is the legacy crop label the reducer keys on.  Columns ``Quantity``,
+    ``u`` (the served label, ``'Unknown'`` where none), ``month``, ``year``
+    (codes, as recorded) and ``row`` (position in ``df4``).  Empty where the
+    wave records no planting date or no seed quantity.
+    """
+    cols = SEED_PLANTING.get(t, {}).get(visit)
+    empty = pd.DataFrame(columns=['plot_id', 'j', 'Quantity', 'u', 'month', 'year', 'row'])
+    if df4 is None or not len(df4) or not sc or not cols or not sc.get('qty'):
+        return empty
+    absent = [c for c in cols if c not in df4.columns]
+    if absent:
+        raise CropColmapError(
+            f"SEED_PLANTING[{t!r}][{visit!r}] names {absent}, which the visit-{visit} "
+            f"seed roster does not carry.  Without a planting date no repeat is found "
+            f"(GH #1988); fix the map rather than serve every repeat.")
+    hh = _format_agsec_hhid(df4[sc['hhid']], t)
+    plot = (df4[sc['plot']].apply(format_id)
+            if sc.get('plot') and sc['plot'] in df4.columns
+            else pd.Series([''] * len(df4), index=df4.index))
+    plot_id = _plot_key(hh, df4[sc['parcel']].apply(format_id), plot)
+    crop_map = _crop_label_map()
+    code = pd.to_numeric(df4[sc['crop']], errors='coerce')
+    code = code.where(code.mod(1).eq(0))
+    j = code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    unit_map = _harvest_unit_map()
+    ucode = (_to_int_code(df4[sc['unit']]) if sc.get('unit') and sc['unit'] in df4.columns
+             else pd.Series(pd.NA, index=df4.index, dtype='Int64'))
+    u = ucode.map(lambda c: unit_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    out = pd.DataFrame({
+        'plot_id': plot_id.to_numpy(), 'j': j.to_numpy(dtype=object),
+        'Quantity': pd.to_numeric(df4[sc['qty']], errors='coerce').to_numpy(dtype=float),
+        'u': u.astype(object).where(u.notna(), 'Unknown').to_numpy(dtype=object),
+        'month': pd.to_numeric(df4[cols[0]], errors='coerce').to_numpy(dtype=float),
+        'year': pd.to_numeric(df4[cols[1]], errors='coerce').to_numpy(dtype=float),
+        'row': np.arange(len(df4)),
+    })
+    out = out[out['j'].notna() & out['plot_id'].ne('unknown_plot')]
+    return out.drop_duplicates(['plot_id', 'j'], keep=False).reset_index(drop=True)
+
+
+def _planting_date_known(month, year):
+    """A full planting month and year: month 1-12 and a recorded year code."""
+    return (month.between(1, 12) & month.mod(1).eq(0)
+            & year.notna() & ~year.isin(_PLANTING_YEAR_UNKNOWN))
+
+
+def derive_seed_visit_b_repeat(roster_a, roster_b):
+    """Visit-B seed roster rows that repeat a visit-A planting (U4, GH #1988).
+
+    A planting reported in both visits -- the same plot and crop, the same
+    positive quantity in the same unit, and the same FULL planting month and
+    year, recorded in each roster -- is one planting.  Its visit-B copy is
+    dropped from ``plot_inputs`` (ruling 2026-12-19); this returns those
+    visit-B rows (``_seed_planting_roster`` frames in, ``roster_b``'s columns
+    out, with the visit-A ``row`` as ``row_a``).  A match on a "Don't know"
+    month (99) or year (9998) is not a full date and is never a repeat.
+    """
+    cols = list(roster_b.columns)
+    if roster_a.empty or roster_b.empty:
+        return pd.DataFrame(columns=cols + ['row_a'])
+    m = roster_b.merge(roster_a, on=['plot_id', 'j'], suffixes=('', '_a'))
+    repeat = (m['Quantity'].gt(0) & m['Quantity'].eq(m['Quantity_a']) & m['u'].eq(m['u_a'])
+              & _planting_date_known(m['month'], m['year'])
+              & _planting_date_known(m['month_a'], m['year_a'])
+              & m['month'].eq(m['month_a']) & m['year'].eq(m['year_a']))
+    return m.loc[repeat, cols + ['row_a']].reset_index(drop=True)
+
+
+def _seed_visit_b_repeats(t, df4a, df4b, colmap):
+    """``derive_seed_visit_b_repeat`` over one wave's two seed rosters.
+
+    A repeat needs both rosters; with either absent there is nothing to pair."""
+    if df4a is None or df4b is None:
+        return derive_seed_visit_b_repeat(pd.DataFrame(), pd.DataFrame(
+            columns=['plot_id', 'j', 'Quantity', 'u', 'month', 'year', 'row']))
+    return derive_seed_visit_b_repeat(
+        _seed_planting_roster(t, df4a, colmap.get('seed'), 'A'),
+        _seed_planting_roster(t, df4b, colmap.get('seed_B'), 'B'))
+
+
+def _seed_roster_paths(wave):
+    """AGSEC4A / 4B of ``wave`` under ``countries_root()``, as the wave script reads them."""
+    from lsms_library.paths import countries_root
+    data = countries_root() / 'Uganda' / wave / 'Data'
+    if wave == '2019-20':
+        return data / 'Agric' / 'agsec4a.dta', data / 'Agric' / 'agsec4b.dta'
+    return data / 'AGSEC4A.dta', data / 'AGSEC4B.dta'
+
+
+def inputs_seed_visit_b_repeat(wave):
+    """The AGSEC4B rows dropped as visit-B repeats (``rows: 0``), at ``(t, i)``.
+
+    Every column of each dropped row under its original name, plus ``plot_id``
+    and ``j`` as the builder keys them and the matching visit-A row of AGSEC4A
+    as ``a4_row`` (its position) and ``a4_<column>`` for the planting month,
+    year, quantity and unit.  Raw household ids (``i``), as the wave script
+    writes them.  Re-reads the files through ``get_dataframe``.
+    """
+    if wave not in INPUT_COLMAPS:
+        raise ValueError(f'Uganda plot_inputs is built for {sorted(INPUT_COLMAPS)}, not {wave!r}')
+    path_a, path_b = _seed_roster_paths(wave)
+    df4a = get_dataframe(str(path_a), convert_categoricals=False)
+    df4b = get_dataframe(str(path_b), convert_categoricals=False)
+    rep = _seed_visit_b_repeats(wave, df4a, df4b, INPUT_COLMAPS[wave])
+    raw = df4b.iloc[rep['row'].to_numpy(dtype=int)].reset_index(drop=True)
+    sa = INPUT_COLMAPS[wave]['seed']
+    a_cols = [c for c in (*SEED_PLANTING.get(wave, {}).get('A', ()), sa.get('qty'), sa.get('unit')) if c]
+    a = df4a.iloc[rep['row_a'].to_numpy(dtype=int)][a_cols].reset_index(drop=True)
+    out = pd.concat([raw, a.add_prefix('a4_')], axis=1)
+    sb = INPUT_COLMAPS[wave]['seed_B']
+    out = out.assign(t=wave, i=_format_agsec_hhid(raw[sb['hhid']], wave).to_numpy(),
+                     plot_id=rep['plot_id'].to_numpy(), j=rep['j'].to_numpy(),
+                     a4_row=rep['row_a'].to_numpy(), source=path_b.name)
+    return out.set_index(['t', 'i'])
 
 
 # ---------------------------------------------------------------------------

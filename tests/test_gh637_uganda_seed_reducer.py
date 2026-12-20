@@ -47,7 +47,7 @@ def _roster(qty, unit, stype, bought, prefix='a4b'):
     return pd.DataFrame({
         'HHID': ['1000000001'], 'parcelID': [1], 'plotID': [1], 'cropID': [_crop()],
         f'{prefix}q11a': [qty], f'{prefix}q11b': [unit], f'{prefix}q13': [stype],
-        f'{prefix}q10': [bought]})
+        f'{prefix}q10': [bought], 'Crop_Planted_Month2': [np.nan], 'Crop_Planted_Year2': [np.nan]})
 
 
 def _crop():

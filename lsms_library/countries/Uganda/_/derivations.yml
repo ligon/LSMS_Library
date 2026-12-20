@@ -239,3 +239,51 @@ Uganda::shocks::year-inferred:
     every row it served (measured cold, 2026-12-10).
   contents: 'Uganda/_/CONTENTS.org, "2026-12-10 -- =shocks=: one rule, =Month=, and the estimated year registered (GH #1917)"'
   since: '2026-12-10'
+
+# GH #1988, ruling 2026-12-19 (U4): one planting reported in both visits is
+# counted once; its visit-B copy leaves plot_inputs.
+Uganda::plot_inputs::seed-visit-b-repeat:
+  waves: ['2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+  columns: [Quantity, u, Purchased, Quantity_purchased, Improved]
+  rows: 0
+  rule: >-
+    A DELETION.  AGSEC4B, the visit-B plot-crop roster, re-lists some crops that
+    were already in the ground and listed in AGSEC4A.  A visit-B seed row is
+    dropped when its plot and crop were listed once in each visit's roster, both
+    report the same positive seed quantity in the same unit, and both record
+    the same full planting month and year.  A "Don't know" month (99, 2013-14
+    and 2015-16) or year (9998, unlabelled, 2018-19 and 2019-20) is not a full
+    date, so the three pairs that match only on such a code are kept.  The
+    visit-A row is served unchanged.  The dropped rows have nowhere to carry a
+    key; derivation_inputs returns them.  2009-10 and 2010-11 record no seed
+    quantity, so nothing there is dropped.
+  function: lsms_library.countries.Uganda._.uganda:derive_seed_visit_b_repeat
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_seed_visit_b_repeat
+  raw_variables:
+    - AGSEC4A / AGSEC4B plot and crop keys (HHID or hhid, parcelID, plotID or pltid, cropID)
+    - seed quantity and unit (a4aq11a / a4aq11b, a4bq11a or abaq11a / a4bq11b; s4aq11a / s4aq11b, s4bq11a / s4bq11b)
+    - planting month and year (Crop_Planted_Month / Crop_Planted_Year and their 2 twins in 2011-12; a4aq9_1 / a4aq9_2, a4bq9_1 / a4bq9_2; s4aq09_1 / s4aq09_2, s4bq09_1 / s4bq09_2)
+  assumptions:
+    - text: >-
+        a crop listed in both visits' rosters with the same seed quantity, unit and
+        planting month and year is one planting reported twice, not two plantings.
+      basis: derived-from-data
+      evidence: >-
+        The same planting date appears in 271 of 345 identical cassava pairs and 7
+        of 8 sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize:
+        crops already in the ground at the first visit are re-listed in the second
+        (Uganda/_/CONTENTS.org, "plot_inputs -- Visit-B seed from AGSEC4B").
+    - text: >-
+        the visit-B copy is the one dropped, so the seed is counted in the visit
+        whose roster first listed the planting.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-19 (U4), "Drop the visit-B copy, as a registered
+        derivation"; follow-up the same day: the copy leaves plot_inputs itself.
+  validated_against: >-
+    An independent pairing of the served base plot_inputs (04325397a) with the raw
+    planting dates, read through their value labels, finds the same 467 pairs
+    (27 / 111 / 83 / 63 / 185 over 2011-12 ... 2019-20), 184 of which convert to
+    68,357 kg under seed_kg; its 3 "Don't know" matches are not among them.
+  contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
+  since: '2026-12-20'

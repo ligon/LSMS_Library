@@ -145,12 +145,15 @@ def test_2009_10_and_2010_11_declare_no_seed_quantity():
 # synthetic builds with the real 2011-12 map
 # ---------------------------------------------------------------------------
 
-def _roster(prefix, crop, qty, unit, stype, bought, plots=(1,)):
+def _roster(prefix, crop, qty, unit, stype, bought, plots=(1,), planted=(np.nan, np.nan)):
     n = len(plots)
+    # 2011-12's planting month / year (read by the U4 repeat rule); NaN = not recorded.
+    month, year = ug.SEED_PLANTING['2011-12']['A' if prefix == 'a4a' else 'B']
     return pd.DataFrame({
         'HHID': ['1000000001'] * n, 'parcelID': [1] * n, 'plotID': list(plots),
         'cropID': [crop] * n, f'{prefix}q11a': [qty] * n, f'{prefix}q11b': [unit] * n,
         f'{prefix}q13': [stype] * n, f'{prefix}q10': [bought] * n,
+        month: [planted[0]] * n, year: [planted[1]] * n,
     })
 
 
