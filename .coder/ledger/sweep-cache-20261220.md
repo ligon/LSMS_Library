@@ -153,6 +153,17 @@ import a `local_tools` callable whose closure reached `_dvc_cache_path`
 rulings already assign to this lane (R9 a); it is the same corpus-wide set any
 `get_dataframe` edit moves.
 
+**A test this item broke, found later (`cache-2079-tx`, 2026-12-20).**
+`tests/test_missing_codes.py::test_the_country_replays_are_out_of_every_build_fingerprint`
+used `_replay_grain_audit` as its non-vacuity witness (a fingerprinted callee
+of `_aggregate_wave_data`); excluding it made the assertion false.  It fails at
+`0f9dcd51b` as well (`cache-2079-txbase`), so it is this item's, not #2079's.
+The file names `_replay_grain_audit` in a string, and an `rg` of the six names
+over `tests/` finds it; the run above was chosen too narrowly.  Fixed in its
+own commit: the witness is now `_normalize_dataframe_index`, a direct
+fingerprinted callee of `_aggregate_wave_data` and the hash probes' positive
+control.  Test-only; no hash moves.
+
 ### §7.2 G9 Q2 — reviewed Make digests out of the all-table fingerprint
 
 **Ruling.**  DECISIONS.org G9 Q2 (@ligon, 2026-12-20): exclude
