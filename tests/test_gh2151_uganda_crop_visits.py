@@ -188,8 +188,9 @@ def test_held_2009_10_fieldwork_precedes_the_ddi_b_season():
     from lsms_library.local_tools import get_dataframe
     base = countries_root() / 'Uganda' / '2009-10' / 'Data'
     g = get_dataframe(str(base / 'GSEC1.dta'), convert_categoricals=False)
-    ym = (pd.to_numeric(g['h1bq2c'], errors='coerce') * 100
-          + pd.to_numeric(g['h1bq2b'], errors='coerce'))
+    # The release stores these as int16, where year * 100 overflows.
+    ym = (pd.to_numeric(g['h1bq2c'], errors='coerce').astype('float64') * 100
+          + pd.to_numeric(g['h1bq2b'], errors='coerce').astype('float64'))
     visit = pd.to_numeric(g['visit'], errors='coerce')
     assert ym[visit == 1].between(200909, 201002).all()
     assert ym[visit == 2].between(201003, 201008).all()

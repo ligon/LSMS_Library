@@ -139,7 +139,7 @@ def test_held_disagreeing_purchase_groups_serve_na(wave, hh, plot, crop, season)
 @needs_data
 def test_held_2018_19_coffee_groups_carry_their_quantity_unit():
     df = _seed('2018-19')
-    coffee = df[df['j'].astype(str).str.contains('Coffee') & df['Quantity'].isin([1000.0, 200.0])]
-    hit = coffee[coffee['plot_id'].str.startswith(('c84b673f', 'da347790'))]
-    assert sorted(hit['Quantity'].tolist()) == [200.0, 1000.0], hit
+    plots = ['c84b673ff1804b62a4766dcfffa77d48-2-6', 'da347790a6784255a72cf2500e5357d4-1-0']
+    hit = df[df['plot_id'].isin(plots) & (df['j'] == 'Coffee') & (df['season'] == 'A')]
+    assert hit.set_index('plot_id')['Quantity'].to_dict() == dict(zip(plots, [1000.0, 200.0])), hit
     assert (hit['u'] == 'Number of Units (General)').all(), hit[['plot_id', 'u']]
