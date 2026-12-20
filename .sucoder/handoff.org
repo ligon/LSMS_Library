@@ -499,7 +499,9 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - *PRs open*: #2196 Nigeria-Niger (review dispatch dd4d66b8); #2198 #2192 docs (review 4e747ab2); #2199 Malawi-Ethiopia (review b8cdb232; coordinator added the current= docstring caveat, 0d47d3c40).
         - *Tracker*: #2192 commented and closed; #2197 filed (conversion fallback date).
         - *Pending follow-up PR "plot_labor keys"* after the labour PR merges: Niger/Mali rule (c) gate keys, #2007 keys, U3 member-day-sum stamp for Mali/Burkina/Niger, the a x b registration.
-        - *Close comments awaiting approval*: #2141, #1960 (resolved by #2169), #1969 (by #2169), #2035 (by #2171).
+        - *Closed with comments (approved)*: #2141, #1960 (resolved by #2169), #1969 (by #2169), #2035 (by #2171).
+        - *Release hold* (0b + G10): #1069, #2079, #2037, framework re-warm group, in-flight lane PRs, AND the plot_labor keys follow-up (after the labour PR).
+        - n0105.savio4 cancelled two review workers "by 0" after 2:03 (bulletin); resubmitted excluding it.
       - Not yet in a lane: the cross-ISA framework / food queue (triage =cross-ISA-framework.jsonl=, =cross-ISA-food.jsonl=: about 39 open tier-A/B items), Tanzania #2158 (missing-code table regeneration), Uganda's framework items (#2089, #2092, #2095, #1931). Start a framework lane when a slot frees.
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
