@@ -21,13 +21,13 @@ Five queue items, in order, one commit per item that changes anything.
 | #2141 Ethiopia Section 5 `_f` flags | resolved by `d66476bdc` (PR #2169, merged 2026-12-19) | no code; draft close comment |
 | #1960 Site Q and `plot_labor` | resolved by `3aa755f8a` (PR #2169) | no code; draft close comment |
 | #2085 current-area donor breakdown | partial: the CONTENTS note is in (`Malawi/_/CONTENTS.org:53`); the diagnostic is not | code + test in `food_audit.py`, commit `(issue 2085)` |
-| #2140 sale above harvest (stretch) | open; ruling A5 (one shared report-only screen, with #2112, #2139, #2144, #2146, #2071) is a recommendation, not ruled; PR #2169's ledger lists it as awaiting a ruling | measured, no code; stopped for the ruling (§6) |
+| #2140 sale above harvest (stretch) | open; ruling A5 (one shared report-only screen, with #2112, #2139, #2144, #2146, #2071) is a recommendation, not ruled; PR #2169's ledger lists it as awaiting a ruling | measured, no code, nothing in the diff; stopped (§6 Q1) |
 
 Commits: `da2e161cc` (#2078), `6ff16aa63` (#2085), then this ledger. `da2e161cc`
 replaced `f19947ba9` on the lane branch: the hook published `f19947ba9` (code and
 test), and the #2078 CONTENTS entry was added by amend after the cold
-measurement, then pushed with `--force-with-lease` pinned to `f19947ba9` (no one
-had fetched the branch). `git diff --stat f19947ba9 da2e161cc` is
+measurement, then pushed with `--force-with-lease` pinned to `f19947ba9`.
+`git diff --stat f19947ba9 da2e161cc` is
 `Malawi/_/CONTENTS.org` only (19 insertions, 1 deletion), so the tests, mutants
 and frame comparison taken at `f19947ba9` stand for `da2e161cc`, and the hash
 probe confirms it (0 moved between the two).
@@ -117,7 +117,9 @@ is not a table and reaches no build fingerprint.
 ## §6 Open questions for the human
 
 **What was read.** `Malawi/_/CONTENTS.org` and `Ethiopia/_/CONTENTS.org` were
-NOT read in full (7,700 and 5,900 lines). Read: both outlines; every
+NOT read in full (7,700 and 5,900 lines), and of
+`.claude/skills/add-feature/SKILL.md` only the first 60 lines (the
+read-documentation-first section) were read. Read: both outlines; every
 `TODO` / `WAITING` heading (Malawi: #1228 cowpea checkpoint, #116 conversion
 table and FCT; Ethiopia: #115 FCT; no `WAITING` entry in either); Malawi
 lines 1-75 (2024-25 cover, R23 a, the #2085 note at :53), 1122-1240 (the sale's
@@ -126,13 +128,19 @@ tracked movers); Ethiopia 5895-5922 (GH #2141). The Ethiopia §11/§12 sections
 (:2108-2524, :2598) were read only through `ethiopia._S11_RAW` and the
 `data_scheme.yml` comment, not in full.
 
-**Q1. #2140 (with A5): where does the sale-above-harvest screen run, and what
-counts as a comparable pair?** Stopped here; no code. A5 recommends "(b) one
-read-time screen beside Site Q, comparing like units only, warning and
-accessor, never altering a quantity" for six issues across four countries, and
-is not ruled. The measurement below shows the screen can run on the served
-frame, but its counts depend on a per-country definition of "comparable" that
-A5 has not settled.
+**Q1. #2140 (with A5): build the sale-above-harvest screen now, or with A5?**
+Stopped here; no code. The brief asked for a build, and the measurement below
+found no technical blocker: the served frame with the issue's own filters comes
+within 13 pairs and 1 flagged row of the issue's raw rule in every wave, so
+option (a) is ready to build on the coordinator's word. It was not built because:
+- A5 ("(b) one read-time screen beside Site Q, comparing like units only,
+  warning and accessor, never altering a quantity", for six issues across four
+  countries) is unruled in `DECISIONS.org`, and PR #2169's ledger parked #2112 and
+  #2139 on the same diagnostic. A two-country version now would be the first
+  instance of a shared design that the Nigeria and Uganda lanes would extend.
+- Row-level agreement between the raw and served pairs is unproven (counts only).
+- Ethiopia 2013-14's served sale quantity omits the grams part that the issue
+  adds, and whether the screen joins `LSMS_QUANTITY_STRICT` is open.
 
 Measured at base `04325397a` (node steps `mwe-x2140c`; served frames are the
 cold base builds of `crop_production`):
@@ -237,6 +245,19 @@ same; `Region` step 14,627 same / 1,708 elsewhere; national 9,274 / 3,115; `v`
 3,271 / 201. Region area -- `Region` step 16,335 same; national 11,986 / 403;
 `v` 3,426 / 46. Cost: 12.3 s (default) and 17.8 s (`current=`) for one warm wave.
 
+Self-checks on the same root at `6ff16aa63` (step `mwe-v2085`), over all 82,556
+imputed acquisitions of 2024-25: `donor_households_same_*` and
+`donor_households_unknown_*` are never NA (no recipient is unlocated);
+`same + unknown <= donor_households` on every row; no `elsewhere` row has a
+same-area donor. An independent recount from the served purchases (positive
+amount and quantity, both sample components, District keyed by Region) agrees
+with the diagnostic on every row: national step 3,115 (District) and 403
+(Region) of 12,389; Region step 1,708 (District) and 0 (Region) of 16,335.
+Caveat, not a code change: `median_price` does not exclude the recipient's own
+household from the donors, so a `same` count can be the recipient's own
+purchase. The 201 and 46 are therefore lower bounds on "no OTHER household in
+the area", as the issue's own script counts them too.
+
 **#2140**: §6 Q1.
 
 **#1960, own check**: the base cold builds warn `QuantityImplausibleWarning` on
@@ -280,6 +301,13 @@ Runs, all at `6ff16aa63` with `--dist=loadfile -n 4`, output to files:
   head build): **1,883 passed**, 0 failed (811 s).
 - Ethiopia group (every `tests/test_*ethiopia*` file, EthiopiaRHS excluded;
   root warmed by the base build): **1,048 passed**, 0 failed (259 s).
+- Static sweep: the 55 test files not in either group that glob every wave or
+  country module (`rg -l "glob\([^)]*(mapping\.py|\*\.py|\*/_/)" tests/`) plus
+  `test_failure_is_not_absence.py`, `test_derivations.py`,
+  `test_build_transform_hash.py`, `test_gh1509_build_time_food_api_dependency.py`,
+  `test_missing_codes.py`, `test_no_build_input_in_contents_org.py`, with
+  `-m 'not requires_s3'`, `-n 6`, fresh root: **3,010 passed**, 5 skipped,
+  1 xfailed, 0 failed (279 s).
 - Earlier, at `f19947ba9` in a cold root: the #2078 file plus
   `test_gh2077_fies_wave.py`, 77 passed; the #2085 file plus
   `test_food_valuation_support.py` with the overlay, 84 passed (the Malawi
@@ -325,7 +353,7 @@ ruling. No served value moves: every Malawi table is frame-equal to base, cold.
 
 Resolves #2078
 Resolves #2085
-Addresses #2140 -- residual: "Sale above harvest: rule A5 and the per-country comparable set (Malawi G/I, Ethiopia sections 9/11)". Body: the §6 Q1 table and options. Recommendation: narrow to the ruling and fold into A5 with #2112, #2139, #2144, #2146.
+(#2140: not in this PR. Measured and stopped for rule A5, ledger §6 Q1; the issue stays open as is. If the coordinator wants a line, the residual title is "Sale above harvest: build A5's screen for Malawi G/I and Ethiopia sections 9/11", narrowed to the ruling and folded into A5 with #2112, #2139, #2144, #2146.)
 
 (#2141 and #1960: resolved by PR #2169; close comments drafted in the ledger, not linked here.)
 
@@ -344,12 +372,13 @@ Addresses #2140 -- residual: "Sale above harvest: rule A5 and the per-country co
 
 ### Not changed
 
-- #2140: measured, stopped for rule A5 (ledger §6 Q1).
+- #2140: measured, stopped for rule A5 (ledger §6 Q1); nothing in the diff.
+- Ethiopia: no file in the diff and 0 hashes moved, so there is no Ethiopia head build; the base build is used for the #2140 measurement only.
 - `docs/guide/country.md` does not mention `current=`.
 
 ### For the reviewer
 
-- `da2e161cc` replaced `f19947ba9` on the lane branch by a pinned force-push (CONTENTS-only amend, before anyone fetched it).
+- `da2e161cc` replaced `f19947ba9` on the lane branch by a force-push with the lease pinned to `f19947ba9` (a CONTENTS-only amend).
 - gitnexus did not connect; `rg` call-site sweeps stood in. `food_audit` has no build-time caller.
 
 Sue (Malawi-Ethiopia owner)
