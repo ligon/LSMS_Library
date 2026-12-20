@@ -101,17 +101,21 @@ def test_family_days_come_from_the_time_file(run_wave):
     assert sorted(reads) == ['AG_SEC_3A.dta', 'AG_SEC_3A_time.dta']
     assert out.index.names == ['t', 'i', 'plot_id', 'source'] and out.index.is_unique
     assert list(out.columns) == ['PersonDays', 'Wage', 'Derivation']
-    # GH #2115: the hire No over blank day cells is keyed as the gate's zero;
-    # GH #2142 (U3): every other served day count is a member-day sum.
+    # GH #2115: the hire No over blank day cells is keyed as the gate's zero,
+    # and so (ruling Q5, 2026-12-20) are three family task gates all No over
+    # blank slots; GH #2142 (U3): every other served day count is a
+    # member-day sum.
     assert out['Derivation'].to_dict() == {
         ('2019-20', 'H1', '1', 'family'): '::plot_labor::member-day-sum',
         ('2019-20', 'H1', '1', 'hired'): '::plot_labor::member-day-sum',
+        ('2019-20', 'H1', '2', 'family'): '::plot_labor::gate-zero',
         ('2019-20', 'H1', '2', 'hired'): '::plot_labor::gate-zero',
         ('2019-20', 'H2', '1', 'family'): '::plot_labor::member-day-sum'}
     expected = {
         ('2019-20', 'H1', '1', 'family'): (12.0, None),   # 4 + 3 + 5 days; hours not summed
         ('2019-20', 'H1', '1', 'hired'): (5.0, 1000.0),
-        ('2019-20', 'H1', '2', 'hired'): (0.0, 0.0),      # hire No; family gates all No
+        ('2019-20', 'H1', '2', 'family'): (0.0, None),    # family gates all No (Q5)
+        ('2019-20', 'H1', '2', 'hired'): (0.0, 0.0),      # hire No
         ('2019-20', 'H2', '1', 'family'): (0.0, None),    # a recorded zero is served
     }
     assert sorted(out.index) == sorted(expected)

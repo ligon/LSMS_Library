@@ -23,7 +23,10 @@ worker-ID slots, interview__key, plotname and plotid_nps4: 36 columns, all
 equal on all 2,305 held plots), a time file without the 3 gates and 30 ID
 slots, anything but 30 day slots, a day slot already in AG_SEC_3A, a listed
 worker without days in that slot (none of 7,118 in the held release), and a
-result with no family row.
+result with no family row of reported days.  A plot whose three task gates
+all say No, with every slot blank, is a family 0 keyed gate-zero (GH #2115,
+ruling Q5, 2026-12-20; 14 held plots); such a row does not show that the
+merge brought any days, so it does not satisfy that last check.
 Emits raw sdd_hhid as ``i`` and the within-HH plotnum as ``plot_id`` (the same
 plot key as crop_production / plot_inputs, so plot_labor joins them on
 (t, i, plot_id)); the country-level concatenator applies id_walk and the
@@ -33,6 +36,7 @@ import re
 import sys
 
 sys.path.append('../../_/')
+from lsms_library.labor_days import GATE_ZERO
 from lsms_library.local_tools import format_id, get_dataframe, to_parquet
 from tanzania import plot_labor_for_wave
 
@@ -95,6 +99,8 @@ colmap = dict(hhid='sdd_hhid', plot='plotnum')
 df = plot_labor_for_wave('2019-20', merged, colmap)
 assert df.index.is_unique, "plot_labor 2019-20: (t,i,plot_id,source) not unique"
 assert len(df) > 0
-assert (df.index.get_level_values('source') == 'family').any(), \
-    "plot_labor 2019-20: the time-file merge produced no family rows"
+reported = ((df.index.get_level_values('source') == 'family')
+            & (df['Derivation'] != GATE_ZERO).fillna(True).to_numpy(dtype=bool))
+assert reported.any(), \
+    "plot_labor 2019-20: the time-file merge produced no family rows of reported days"
 to_parquet(df, 'plot_labor.parquet')

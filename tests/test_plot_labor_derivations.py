@@ -268,6 +268,65 @@ def test_tanzania_a_duplicate_plot_unions_its_keys():
         [L.GATE_ZERO, f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"])
 
 
+# Tanzania family task gates (GH #2115, ruling Q5, 2026-12-20): ag3a_72a
+# prep / 72e weeding / 72i harvest over the slots ag3a_72c / g / k.  The
+# gate is the three tasks all answered No; a missing answer is not No.
+_TZ_FAMILY_CASES = {
+    # hh:                 (gates,           slots c, g, k)      -> (PersonDays, Derivation) or None (no row)
+    "all-no-blank":       ((2, 2, 2),       (NAN, NAN, NAN)),   # 0, gate zero
+    "all-no-days":        ((2, 2, 2),       (5.0, NAN, NAN)),   # 5, overruled + sum
+    "all-no-zero":        ((2, 2, 2),       (0.0, NAN, NAN)),   # a recorded 0: sum only
+    "two-no-one-missing": ((2, 2, NAN),     (NAN, NAN, NAN)),   # not all No: no row
+    "two-no-one-yes":     ((2, 2, 1),       (NAN, NAN, NAN)),   # not all No: no row
+    "yes-days":           ((1, 2, 2),       (3.0, NAN, NAN)),   # 3, sum
+    "unanswered":         ((NAN, NAN, NAN), (NAN, NAN, NAN)),   # no row
+}
+_TZ_FAMILY_WANT = {
+    "all-no-blank": (0.0, L.GATE_ZERO),
+    "all-no-days": (5.0, f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"),
+    "all-no-zero": (0.0, L.MEMBER_DAY_SUM),
+    "yes-days": (3.0, L.MEMBER_DAY_SUM),
+}
+
+
+def _tanzania_family_frame(drop=()):
+    helper, source_case = _tanzania_helper()
+    t, template, colmap = source_case("plot_labor", wave="2020-21")
+    gates = ["ag3a_72a", "ag3a_72e", "ag3a_72i"]
+    slots = ["ag3a_72c_1", "ag3a_72g_1", "ag3a_72k_1"]
+    columns = list(template.columns) + [c for c in gates + slots if c not in template.columns]
+    rows = []
+    for hh, (gate_values, slot_values) in _TZ_FAMILY_CASES.items():
+        row = dict.fromkeys(columns, pd.NA)
+        row.update({colmap["hhid"]: hh, colmap["plot"]: 1, "ag3a_73": 1})
+        row.update(zip(gates, gate_values))
+        row.update(zip(slots, slot_values))
+        rows.append(row)
+    raw = pd.DataFrame(rows, columns=columns).drop(columns=list(drop))
+    return helper, t, raw, colmap
+
+
+def test_tanzania_three_family_task_gates_all_no_imply_a_family_zero():
+    helper, t, raw, colmap = _tanzania_family_frame()
+    fam = helper.plot_labor_for_wave(t, raw, colmap).xs("family", level="source")
+    got = {i: (r.PersonDays, r.Derivation)
+           for (_, i, _), r in fam.iterrows()}
+    assert got == _TZ_FAMILY_WANT
+    assert fam["Wage"].isna().all()
+
+
+def test_tanzania_family_gates_apply_only_with_all_three_columns():
+    helper, t, raw, colmap = _tanzania_family_frame(drop=["ag3a_72i"])
+    with pytest.raises(KeyError, match="family task gates"):
+        helper.plot_labor_for_wave(t, raw, colmap)
+    # A frame with no task gate at all (the invented #905 frames) gets no
+    # gate zero: the all-No plots without days have no family row.
+    helper, t, raw, colmap = _tanzania_family_frame(drop=["ag3a_72a", "ag3a_72e", "ag3a_72i"])
+    fam = helper.plot_labor_for_wave(t, raw, colmap).xs("family", level="source")
+    assert sorted(fam.index.get_level_values("i")) == ["all-no-days", "all-no-zero", "yes-days"]
+    assert (fam["Derivation"] == L.MEMBER_DAY_SUM).all()
+
+
 def _uganda():
     from lsms_library.paths import countries_root
     import importlib.util
@@ -406,19 +465,21 @@ def test_uganda_2019_roster_sums_are_keyed_and_an_unknown_total_is_not():
 
 
 def test_uganda_2019_roster_gate_follows_rule_c_per_member():
-    """Ruling Q2 (b): the gate key marks a plot whose every member row said
-    No over a blank day cell.  A member's No beside positive days is served at
-    them (rule (c); none in the held release); a plot of No members beside a
-    member with no answer at all sums to 0 from gate zeros too, but the ruling
-    names the all-No plots only."""
+    """Rulings Q2 (b) and Q6 (2026-12-20): the gate key marks a served plot
+    whose 0 is made of gate zeros alone: every member said No over a blank
+    day cell (Q2), or the No members sit beside members with neither an
+    answer nor days (Q6).  A member's No beside positive days is served at
+    them (rule (c); none in the held release); a No beside a recorded 0 is a
+    reported 0."""
     from tests.test_gh2142_uganda_2019_family_roster import _build, _roster
     nan = NAN
     members = {
         1: [(2, nan), (2, nan), (2, nan)],        # all No: gate zero + sum
         2: [(2, 6.0), (2, nan)],                  # a No beside 6 days: 6, overruled
-        3: [(2, nan), (nan, nan)],                # No + unanswered: 0, sum only
+        3: [(2, nan), (nan, nan)],                # No + unanswered: gate zero + sum (Q6)
         4: [(2, 0.0), (2, nan)],                  # a No beside a recorded 0: 0, sum only
         5: [(2, 3.0), (1, nan)],                  # a No's days are days: 3, not unknown
+        6: [(2, nan), (nan, 0.0)],                # No + an unanswered recorded 0: sum only
     }
     out = _build({"A": _roster("s3aq", "fam_labour__id", members)})
     fam = out.xs("family", level="source").reset_index().set_index("plot_id")
@@ -426,6 +487,7 @@ def test_uganda_2019_roster_gate_follows_rule_c_per_member():
     mds = L.MEMBER_DAY_SUM
     assert got == {"h1-1-1": (0.0, f"{L.GATE_ZERO}+{mds}"),
                    "h1-1-2": (6.0, f"{L.GATE_OVERRULED}+{mds}"),
-                   "h1-1-3": (0.0, mds),
+                   "h1-1-3": (0.0, f"{L.GATE_ZERO}+{mds}"),
                    "h1-1-4": (0.0, mds),
-                   "h1-1-5": (3.0, f"{L.GATE_OVERRULED}+{mds}")}
+                   "h1-1-5": (3.0, f"{L.GATE_OVERRULED}+{mds}"),
+                   "h1-1-6": (0.0, mds)}

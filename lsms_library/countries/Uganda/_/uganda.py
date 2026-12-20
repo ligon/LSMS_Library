@@ -4259,15 +4259,15 @@ def _family_roster_days(t, season, roster, rc):
     not served; a plot mixing answered and missing members serves the
     answered members' total.
 
-    ``Derivation`` (GH #2142 ruling U3; GH #2115 ruling Q2 (b), 2026-12-20):
-    every served sum is ``::plot_labor::member-day-sum``.  A plot whose every
-    member row said "No" over a blank day cell sums gate-implied zeros, so its
-    0 also carries ``::plot_labor::gate-zero`` (158 plots in visit A, 201 in
-    B).  The ruling names those plots only: a plot of "No" members beside
-    members with no gate answer and no days also sums to 0 from gate zeros
-    alone (2 in A, 3 in B), but is keyed ``member-day-sum`` alone.  A plot
-    with a member's "No" beside positive days carries
-    ``::plot_labor::gate-overruled`` with the sum.
+    ``Derivation`` (GH #2142 ruling U3; GH #2115 rulings Q2 (b) and Q6,
+    2026-12-20): every served sum is ``::plot_labor::member-day-sum``.  A
+    served plot whose 0 is made of gate-implied zeros alone -- at least one
+    member said "No" over a blank day cell, and no member has a recorded day
+    count -- also carries ``::plot_labor::gate-zero``: the plots whose every
+    member said "No" (158 in visit A, 201 in B; ruling Q2) and those whose
+    "No" members sit beside members with neither a gate answer nor days (2
+    in A, 3 in B; ruling Q6).  A plot with a member's "No" beside positive
+    days carries ``::plot_labor::gate-overruled`` with the sum.
 
     A member who answers "Yes, worked" with no day count is not a zero.  Where
     such a member's plot has no member reporting a day count, this function
@@ -4322,13 +4322,15 @@ def _family_roster_days(t, season, roster, rc):
     total = grouped['PersonDays'].sum(min_count=1)
     unknown = grouped['yes_no_days'].any() & ~grouped['has_days'].any()
     keep = total.notna() | unknown
+    # Rulings Q2 / Q6: a 0 summed from gate zeros alone (no recorded day).
     plots = pd.DataFrame({'PersonDays': total.mask(unknown),
-                          'all_gate_zero': grouped['gate_zero'].all(),
+                          'gate_only': (grouped['gate_zero'].any()
+                                        & ~grouped['has_days'].any()),
                           'overruled': grouped['overruled'].any()})[keep]
     served = plots['PersonDays'].notna()
     key = pd.Series(pd.NA, index=plots.index, dtype='string')
     key[served] = MEMBER_DAY_SUM
-    key[served & plots['all_gate_zero']] = union_keys([GATE_ZERO, MEMBER_DAY_SUM])
+    key[served & plots['gate_only']] = union_keys([GATE_ZERO, MEMBER_DAY_SUM])
     key[served & plots['overruled']] = union_keys([GATE_OVERRULED, MEMBER_DAY_SUM])
     days = plots.assign(Derivation=key).reset_index()
     return pd.DataFrame({

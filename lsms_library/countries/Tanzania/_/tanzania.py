@@ -1963,12 +1963,20 @@ def plot_labor_for_wave(t, sec3a, colmap):
         and the wave script merges the day slots from AG_SEC_3A_time (GH
         #2003).  The roster IDs are never summed as days (the WB NPS5.do
         rowtotals them, which we deliberately do NOT reproduce).  Wage is NaN
-        for family rows.
+        for family rows.  Each task has a gate (ag3a_72a prep / ag3a_72e
+        weeding / ag3a_72i harvest: did any household member work on it?
+        1 Yes / 2 No).  A plot whose three gates all say No and whose day
+        slots are all blank is a family 0, keyed ``::plot_labor::gate-zero``
+        (GH #2115, ruling Q5, 2026-12-20); all three No beside a positive
+        slot would be served the reported days, keyed
+        ``::plot_labor::gate-overruled`` (none held).  Any other plot with
+        every slot blank has no family row.  The gates apply only where the
+        frame carries all three; a frame with some but not all is refused.
 
       ``Derivation`` carries the registry key of each construction (GH #2115,
       #2142; ``lsms_library/derivations.yml``): every served hired and family
       ``PersonDays`` is a sum over day cells (``::plot_labor::member-day-sum``,
-      ruling U3), and a hired row may also carry a gate key.
+      ruling U3), and a hired or family row may also carry a gate key.
 
     Parameters
     ----------
@@ -2023,15 +2031,30 @@ def plot_labor_for_wave(t, sec3a, colmap):
                     if any(col.startswith(p) and col[len(p):].isdigit()
                            for p in fam_day_prefixes)]
     if fam_day_cols:
-        fam_days = pd.concat([_clamp_days(sec3a[col]) for col in fam_day_cols],
-                             axis=1).sum(axis=1, min_count=1)
+        task_gates = ['ag3a_72a', 'ag3a_72e', 'ag3a_72i']
+        held = [g for g in task_gates if g in sec3a.columns]
+        if held and len(held) < len(task_gates):
+            raise KeyError(f'plot_labor {t}: family task gates {held} without '
+                           f'{sorted(set(task_gates) - set(held))}')
+        # Ruling Q5 (GH #2115, 2026-12-20): the family gate is all three
+        # tasks answered No; a missing answer is not No.
+        all_no = np.full(len(sec3a), bool(held))
+        for gate in held:
+            all_no &= pd.to_numeric(sec3a[gate], errors='coerce').eq(2) \
+                .fillna(False).to_numpy(dtype=bool)
+        fam_days, fam_gate_zero, fam_overruled = gate_days(
+            pd.concat([_clamp_days(sec3a[col]) for col in fam_day_cols], axis=1),
+            all_no, raw=sec3a[fam_day_cols])
         family = pd.DataFrame({
             'i': hh.values, 'plot_id': plot.values, 'source': 'family',
             'PersonDays': fam_days.values,
             'Wage': pd.array([pd.NA] * len(sec3a), dtype='Float64'),
-            'Derivation': derivation_keys(fam_days.notna(), summed=True).values,
+            'Derivation': derivation_keys(fam_days.notna(), summed=True,
+                                          gate_zero=fam_gate_zero,
+                                          overruled=fam_overruled).values,
         })
-        # Keep a family row only where a day total is reported (>=0).
+        # Keep a family row only where a day total is reported (>=0) or the
+        # three task gates imply 0.
         family = family[fam_days.notna().values]
         rows.append(family)
     # else: a frame without family day slots yields no family rows (2019-20's
@@ -2080,12 +2103,14 @@ def plot_labor_inputs(wave=None):
     it through ``updated_ids``) and the within-household plot number, as the
     served rows are keyed.  Columns, by their original names: the hire gate
     ``ag3a_73``, the hired day and wage cells ``ag3a_74_{1,2,3}{a,b,c,d}``,
-    and the family day slots ``ag3a_72{c,g,k}_*`` (2019-20's from
+    the family task gates ``ag3a_72a`` / ``ag3a_72e`` / ``ag3a_72i`` (ruling
+    Q5), and the family day slots ``ag3a_72{c,g,k}_*`` (2019-20's from
     AG_SEC_3A_time, merged one-to-one on the plot as the wave script does).
     Values are as read, before the 730-day clamp.
     """
     from lsms_library.paths import countries_root
-    hired = ['ag3a_73'] + [f'ag3a_74_{task}{g}' for task in (1, 2, 3) for g in 'abcd']
+    named = (['ag3a_73'] + [f'ag3a_74_{task}{g}' for task in (1, 2, 3) for g in 'abcd']
+             + ['ag3a_72a', 'ag3a_72e', 'ag3a_72i'])
     family_slot = re.compile(r'ag3a_72[cgk]_\d+')
     frames = []
     for t, (files, hhid, plot) in _PLOT_LABOR_INPUT_FILES.items():
@@ -2101,7 +2126,7 @@ def plot_labor_inputs(wave=None):
             sec = sec.merge(time[['_hh', '_plot'] + slots], on=['_hh', '_plot'],
                             how='left', validate='one_to_one')
         slots = [c for c in sec.columns if family_slot.fullmatch(c)]
-        out = sec[hired + slots].copy()
+        out = sec[named + slots].copy()
         out.insert(0, 'plot_id', sec['_plot'].to_numpy())
         out.insert(0, 'i', sec['_hh'].to_numpy())
         out.insert(0, 't', t)

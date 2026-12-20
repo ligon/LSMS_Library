@@ -141,10 +141,18 @@ def _restore_pre_xwalk_clock(source):
 # below stays unchanged and an unreviewed edit to either fails here.
 LABOR_GATE_FIXTURE = FIXTURE.with_name('tanzania_plot_labor_pre_2115.txt')
 LABOR_GATE_PRE_SHA256 = '1a29864ffad49ece51568ed3d86c32a7db3916f4f53ceef5ed4aba1f4528427e'
-# Moved in the U3 commit (member-day-sum stamped on hired and family rows) and
-# again on 2026-12-20, when the gate keys and gate_days were renamed.
-LABOR_GATE_SHA256 = 'ab78a4441c1a899edbad9ab5323479994199e04de0d219a54cd3dd77b68d87bb'
-LABOR_INPUTS_SHA256 = '2de166193b50a784158d7964cc8e7de7bf80e63ea4d9613a78a8ca13fd835748'
+# Moved in the U3 commit (member-day-sum stamped on hired and family rows),
+# again on 2026-12-20 when the gate keys and gate_days were renamed, and again
+# for ruling Q5 (2026-12-20): plot_labor_for_wave reads the three family task
+# gates and serves an all-No plot with blank slots as a family 0 keyed
+# gate-zero (reviewed: the family block now goes through gate_days, and the
+# docstring says so).
+LABOR_GATE_SHA256 = 'f8a1098743f9e042543625af56b996d681a60c6dbca8edc8c6c2ead589da0f9f'
+# Moved once, for ruling Q5 (2026-12-20): plot_labor_inputs also returns the
+# family task gates ag3a_72a / ag3a_72e / ag3a_72i, the raw variables of the
+# new family gate zeros (reviewed: one list extended, a local renamed, the
+# docstring extended).
+LABOR_INPUTS_SHA256 = '16386a15206193682bc8725becf6308c1489069e0000a574078bfd5bdc0989c5'
 LABOR_GATE_IMPORTS = ('from lsms_library.labor_days import derivation_keys, gate_days\n'
                       'from lsms_library.derivations import union_keys\n')
 
