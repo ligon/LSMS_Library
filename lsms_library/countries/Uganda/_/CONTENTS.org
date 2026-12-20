@@ -8141,7 +8141,9 @@ reported factors screened implausible). =yield_kg(on='parcel')= gives 2005-06
 no row and is unchanged elsewhere; =yield_kg(on='plot')= gives no row in any
 wave on either head (the plot-key mismatch recorded under GH #1198). Site Q and
 the reported-factor price screen file the same reports before and after: none
-for 2005-06, so =LSMS_QUANTITY_STRICT= raises for no new wave.
+for 2005-06, so =LSMS_QUANTITY_STRICT= raises for no new wave. The screen did
+judge them: each of the 20,508 positive 2005-06 quantities finds a reference
+cell, and the largest is 68.75x its reference (the trigger is 100x).
 =.coder/coverage/latest.csv= still grades the cell =absent=; the next matrix run
 moves it.
 

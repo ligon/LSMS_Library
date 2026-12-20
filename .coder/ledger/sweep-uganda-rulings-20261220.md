@@ -634,7 +634,25 @@ it rides the same re-warm as U4-U13).
 
 ---
 
-## Final verification (head `cdae467f6`)
+## Final verification (builds at `cdae467f6`; follow-ups re-verified at `3679c497a`)
+
+**Test suite** (node, `-n 8 --dist=loadfile`, BLAS pins, private data root;
+every `tests/*uganda*.py` plus test_derivations, test_gh1578_derivation_duplicates,
+test_schema_consistency, the three test_currency files, test_missing_codes,
+test_build_transform_hash, test_crop_kg_factor, test_median_price_valuation,
+test_gh1528_sold_condition, test_gh1457_malawi_farm_level_sales):
+- step `ugr-suite` at `cdae467f6`: 2 failed, 2,348 passed, 69 skipped. Both
+  failures were this branch's: `test_crop_kg_factor.py::test_uganda_harvest_kg_baseline`
+  (U13's row count; fixed in `3679c497a`) and
+  `test_gh1045_uganda_roster_nonfinite.py::...[2011-12-2011]` (U14's
+  five-component `Age`; fixed in `50660d694`). The U12 `HELD` B = 1,902 pin
+  passed.
+- step `ugr-suite2` at `3679c497a`: **2,351 passed, 0 failed**, 69 skipped.
+- step `ugr-final2` at `3679c497a`: household_roster, household_characteristics
+  and crop_production frame-equal to the `cdae467f6` build, so the movement
+  table below holds for the head; step `ugr-hp-final2`: the same hash
+  footprint against base (28 / 224 / 0 / 0, Uganda only).
+
 
 **Cold build of every Uganda table** (step `ugr-final`, private data root,
 against `ugr-base-all` at `04325397a`): 22 of 27 tables frame-equal --
@@ -666,7 +684,7 @@ reference) and names none; the reported-factor price screen files no 2005-06
 report.
 
 **Hash probe** (steps `ugr-hp-base`, `ugr-hp-final`, `ugr-hp-finctl`; whole
-corpus): base -> head moves 28 of 559 `_table_cache_hash` (all Uganda), 224 of
+corpus): base -> `cdae467f6` (and -> `3679c497a`) moves 28 of 559 `_table_cache_hash` (all Uganda), 224 of
 2,345 `Wave._input_hash` (all Uganda; 30 None both sides), 0 of 45
 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. No
 other country moves: the `data_info.yml` declarations (MeasuredArea,
