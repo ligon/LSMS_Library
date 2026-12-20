@@ -390,13 +390,23 @@ edited: **685 passed**. The files run:
 `git diff --check 04325397a...HEAD`: clean, at the final head, ledger
 included.
 
-### Merge-tree (`out/nn-logs/nn-mtree.log`)
+### Merge-tree (`out/nn-logs/nn-mtree2.log`)
 
-`git merge-tree --write-tree origin/sweep/<lane> sweep/nigeria-niger-20261220`
-against each lane:
+`git merge-tree --write-tree origin/sweep/<lane> 36ab0dcec`, rerun at the
+end, in a node clone of the mirror:
 
 | lane | result | shared files |
 |---|---|---|
+| `labor-gate-20261220` (`1d9ab3c07`) | clean | `lsms_library/country.py` |
+| `uganda-rulings-20261220` (`573ab3cf7`) | clean | none |
+| `ehcvm-a-20261220` (`f2f233bc9`) | clean | `lsms_library/country.py` |
+| `ehcvm-b-20261220` (`ffe0c285b`) | clean | `lsms_library/countries/Niger/_/CONTENTS.org` |
+| `malawi-ethiopia-20261220` (`155e2f793`) | clean | none |
+
+The only commit after `36ab0dcec` edits this ledger alone, which no other
+lane touches.
+
+---|---|---|
 | `labor-gate-20261220` (`955d98826`) | clean | `lsms_library/country.py` |
 | `uganda-rulings-20261220` (`96a22987a`) | clean | none |
 | `ehcvm-a-20261220` (`ff669839c`) | clean | none |
