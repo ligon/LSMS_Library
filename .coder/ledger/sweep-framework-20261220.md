@@ -198,3 +198,30 @@ Per item, below.
   one pair.  The ledger drain grades `cells_blanked` as `grain_conflict_report` C.
   Destructive collapses unchanged (B).  `tests/test_gh2039_audit_blanked_cell_grade.py`
   (the issue's synthetic frame, both paths, drain, row loss, ambiguity, phase 1a).
+
+### #2145 — the CI wrapper publishes a failing test's line and exception class (Group 1)
+
+- **Reconcile.** Open.  The one failure (run 49933482360 attempt 1) passed on
+  rerun; the issue's option 2 is the actionable half.  Brief: no credentialed
+  replay (option 1 is not attempted; it needs credentials and the exact xdist
+  file order).
+- **Idiosyncrasy.** The data suite runs `pytest -n 2 --dist=loadfile --tb=short
+  --assert=plain` (`pr-data-validation.yml:322-325`), so a failure's JUnit text
+  is the SHORT trace: `path:N: in func` lines and an `E   Name: message` block;
+  the long-style `path:N: Name` crash line never appears there.  Both forms are
+  parsed; the message head is the last resort.
+- **Done.** `_junit_failure_report` (the old `_junit_failure_locations` keeps its
+  contract and now wraps it): per mapped failing case, the deepest line of the
+  checked-in test file in the trace (published only if within the committed
+  blob's length) and the exception class (published only if builtin, pytest's
+  `Failed`, a standard-library `module.Name` imported by the wrapper, or a class
+  the revision's `*.py` define, via `git grep` at the fixed revision, at most 8
+  lookups).  New line `junit <outcome> <file>::<function> line=N exception=Name
+  count=k`, printed only when one of the two validated; it rides into the GitHub
+  notice.  `tests/test_gh2145_ci_failure_line_and_type.py` (8 parse cases, an
+  error in a method, the message head, the unchanged locations contract, and a
+  real pytest child through the wrapper).
+- **Not done.** The order-dependence reproduction (issue option 1): needs
+  credentials; with this line published, the next recurrence names the failing
+  assertion's line, which settles which of the issue's two candidate assertions
+  failed.
