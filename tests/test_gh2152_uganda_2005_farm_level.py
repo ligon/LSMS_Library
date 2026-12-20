@@ -207,9 +207,18 @@ def test_held_totals_by_household_and_crop_equal_the_source(season):
 
 @pytest.mark.requires_s3
 @needs_data
-def test_held_harvest_kg_keeps_every_household_crop():
+def test_held_harvest_kg_keeps_every_household_crop_with_kilograms():
+    """Every household-crop with positive kilograms is a Farm-level row of harvest_kg.
+
+    harvest_kg drops a row whose kilograms are 0 or NaN (a zero harvest, or no
+    factor), as in every wave, so the pairs are those of rows with positive kg.
+    """
     out = pd.concat([_build(s, _raw(s)) for s in 'AB'])
     kg = T.harvest_kg(out)
     assert (kg.index.get_level_values('plot_id') == 'Farm-level').all()
-    pairs = set(zip(out.index.get_level_values('i'), out.index.get_level_values('j')))
+    rowkg = (pd.to_numeric(out['Quantity'], errors='coerce')
+             * T.harvest_kg_factors(out)['kg_per_unit'])
+    pos = rowkg > 0
+    pairs = set(zip(out.index.get_level_values('i')[pos], out.index.get_level_values('j')[pos]))
     assert set(zip(kg.index.get_level_values('i'), kg.index.get_level_values('j'))) == pairs
+    assert kg['Harvest_kg'].sum() == pytest.approx(rowkg[pos].sum())
