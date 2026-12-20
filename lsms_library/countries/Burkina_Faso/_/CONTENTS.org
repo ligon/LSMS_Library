@@ -5625,3 +5625,10 @@ household, the daily wage =c/(a b)= is closer to the household's own one-worker 
 Nothing is changed here; the question is put to the maintainer for Burkina Faso, Mali and Niger
 together (=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6 Q1).  Mali's EHCVM waves serve hired =Wage=
 and leave hired =PersonDays= NA until it is ruled.
+
+*Ruled, @ligon 2026-12-20* (ruling Q1 (a), packet =DECISIONS.org= §G9): serve =a x b=.  So this
+country's served hired =PersonDays= stands, and Mali's EHCVM waves now serve the same construction
+(=Mali/_/CONTENTS.org=, GH #2009).  The ruling makes =a x b= a REGISTERED derivation naming the
+conflict with the printed form, for Burkina Faso, Mali and Niger; the key, with the U3
+member-day-sum stamp for the family rows (ruling Q5), lands in the "plot_labor keys" follow-up
+after the labour lane's PR merges.  Nothing served changes here.
