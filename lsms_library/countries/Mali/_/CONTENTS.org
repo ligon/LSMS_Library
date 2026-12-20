@@ -1293,6 +1293,22 @@ processes and by household id in others.  Measured on development: 6,474 of
 waves were unaffected.  The keys now come in a fixed order (=t=, then the
 declared =merge_on=), so cold, cold and warm builds are order-identical.
 
+** Cold and warm now serve numeric =MonthsSpent= (GH #2083, 2026-12-20)
+
+The table above describes the writer before GH #2083.  =to_parquet= now
+stores an object column whose observed values are all integers as =Int64=,
+and all floats (or integers beside floats) as =float64=; text, a number
+beside text, and every index level stay text.  2014-15's wave parquet
+therefore holds =MonthsSpent= and =Age= as integers instead of text, and the
+country parquet holds both as =double=.  Measured cold and warm in a private
+root (framework sweep, step =fw-cmp2012a=): =household_roster()= serves
+=MonthsSpent= as =Float64= on both reads (was =object= cold and =string=
+warm), 220,732 rows, 43,823 missing on both sides, and the 176,909
+nonmissing values equal as numbers (sum 2,085,227 both sides);
+=household_characteristics()= is frame-identical.  The ruling on cold/warm
+scalar types in general is GH #2031; this entry records only what the
+writer now does.
+
 ** Existing documentation/source contradiction: eligibility is not duration
 
 The earlier =Household Presence / MonthsSpent= section says EHCVM binary

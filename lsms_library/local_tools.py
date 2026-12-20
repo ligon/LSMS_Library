@@ -4510,22 +4510,44 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
     # Ethiopia's.  Masking after the cast is information-preserving: only
     # cells that were *actually* missing become null.
     #
-    # GH #2012: an object column whose observed values are all bools (Python
-    # or NumPy) is a flag column, not a mixed one -- typically a boolean flag
-    # joined onto rows that lack it, which turns it object with None.  It is
-    # stored as pandas ``boolean`` so it reads back as booleans with its nulls,
-    # not as the text 'True'/'False'.  A column holding the STRINGS 'True' or
-    # 'False' is text and stays text; so does an index level, and a column
-    # with no observed value.
+    # GH #2012 / #2083: an object column whose observed values are all bools,
+    # or all real numbers, is not a mixed one -- typically a typed column
+    # joined onto rows that lack it, or a numeric column whose labelled
+    # missing codes the GH #1983 decode turned into nulls (Mali's EHCVM GPS).
+    # Bools are stored as ``boolean``, integers as ``Int64``, and floats (or
+    # ints mixed with floats) as ``float64``, so a cached read gives what an
+    # uncached one does, nulls included, instead of the text 'True' or
+    # '14.66'.  A column holding STRINGS ('True', '3') is text and stays text;
+    # so does an index level, a column with no observed value, and a number
+    # the dtype cannot hold exactly (an int past int64, or past 2**53 beside
+    # floats).
     idxnames = df.index.names
     all = df.reset_index()
     n_index = all.shape[1] - df.shape[1]
     for k, column in enumerate(all):
         if all[column].dtype=='O':
             na = all[column].isna()
-            if k >= n_index and pd.api.types.infer_dtype(all[column], skipna=True) == 'boolean':
+            kind = (pd.api.types.infer_dtype(all[column], skipna=True)
+                    if k >= n_index else None)
+            if kind == 'boolean':
                 all[column] = all[column].astype('boolean')
                 continue
+            if kind in ('integer', 'floating', 'mixed-integer-float'):
+                vals = all[column].to_numpy(dtype=object, copy=True)
+                vals[na.to_numpy()] = None
+                try:
+                    if kind == 'integer':
+                        cast = pd.array(vals, dtype='Int64')
+                        exact = True
+                    else:
+                        vals[na.to_numpy()] = np.nan
+                        cast = vals.astype('float64')
+                        exact = bool((cast[~na.to_numpy()] == vals[~na.to_numpy()]).all())
+                except (OverflowError, TypeError, ValueError):
+                    exact = False
+                if exact:
+                    all[column] = cast
+                    continue
             all[column] = all[column].astype(str).astype('string[pyarrow]').mask(na)
     if index:
         resolved_idxnames = []

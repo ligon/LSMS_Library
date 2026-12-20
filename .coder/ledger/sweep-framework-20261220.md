@@ -684,6 +684,70 @@ Per item, below.
   suites 718 passed, 2 skipped (`fw-g4b`, `-n 4 --dist=loadfile`).  Mutants
   M2012a2 (no cast) and M2012b2 (index levels cast too) killed.
 
+### #2083 — `to_parquet` keeps an all-number object column numeric (Group 4, re-warm)
+
+- **Reconcile.** Open.  Mali EHCVM `cluster_features` GPS: after the #1983
+  decode turns the labelled missing codes into nulls, `Latitude`/`Longitude`
+  are floats and nulls in an object column, which the writer stored as text,
+  so the Wave API served strings cold and warm (362,183 and 6,119 answers);
+  Country and Feature cast the canonical float.  The coordinator asked
+  whether #2012's fix should also cover numbers.  The EHCVM-A lane fixed the
+  Mali instance with a wave hook (`e413b640a`); merge-tree against it is
+  clean, and the hook becomes redundant without conflicting.
+- **Idiosyncrasy.** `reset_index` makes an all-number object index level
+  numeric unless it holds `pd.NA` (`None` gives `float64`), so the index
+  test uses `[101, 102, pd.NA]`; its first version used `None`, failed
+  unmutated (`fw-g4b`), and is fixed (`fw-g4c`).
+- **Decision (Q-2012, at the coordinator's request).** Included, as its own
+  commit, so it can be reverted alone: a non-index object column whose
+  observed values are all integers is stored `Int64`, all floats (or
+  integers beside floats) `float64`, when the dtype holds every value
+  exactly.  Text that spells a number (`'3'`), a number beside text, an int
+  past int64, an int past 2**53 beside floats, and every index level stay
+  text.  The scope rule is the issue's: a cached read gives what an
+  uncached read gives.
+- **Census at base** (same run): no identifier and no index level is
+  all-number.  All floats: Mali 2018-19 and 2021-22 `cluster_features`
+  `Latitude`/`Longitude` (366,639 rows, 362,183 numbers; 6,143, 6,119);
+  Tanzania `food_acquired.Expenditure` (wave writes 2008-15, 2019-20,
+  2020-21; 178,791, 12,808 and 60,010 numbers).  All integers:
+  `household_roster.Age` (GhanaLSS 1987-88, Mali 2014-15 and 2017-18), Mali
+  2014-15 `MonthsSpent`, GhanaLSS 1991-92 `housing.Rooms`.  No value past
+  2**53.  The key-like object columns (`sample.v`, `District`, `strata`)
+  are `mixed`/`mixed-integer` (47 columns) and stay text.
+- **Served change** (same runs): the Wave API serves those columns as
+  `float64` / `Int64` instead of `string`, every value equal as a number and
+  every null kept.  The Country API changes in one cell: Mali
+  `household_roster.MonthsSpent` (undeclared) is `Float64` cold and warm
+  (was `object` cold, `string` warm: #2031's Mali instance), 220,732 rows,
+  43,823 null both sides, the 176,909 numbers equal (sum 2,085,227 both
+  sides); `household_characteristics` frame-identical (Mali, GhanaLSS);
+  Mali `cluster_features` and GhanaLSS `household_roster` unchanged.
+  Tanzania `food_acquired.Expenditure` (every wave) and GhanaLSS 1991-92
+  `housing.Rooms` change only at the Wave API (`float64`, `Int64`); their
+  Country frames are unchanged (declared `float` / `int`).  Recorded in `Mali/_/CONTENTS.org` (dated entry under the
+  2026-10-15 roster-cache section).
+- **Cache transition** (`fw-trans2083`, the issue's "test the transition
+  from existing caches"): the post code reading the warm root the pre side
+  built (text-typed parquets, every hash stale) rebuilds on the first read
+  and serves what a fresh post root serves, first read and warm: Country and
+  every Wave frame, and the parquet schemas, for Mali `household_roster`,
+  Mali `cluster_features` and Benin `shocks`.
+- **Hash.** Every hash moves again (559 / 2,315 / 45 / 21 against #2012,
+  `hash-2083`); same re-warm.
+- **Tests.** `test_numbers_with_nulls_read_back_as_numbers`, the text and
+  mixed cases (`['1','2.5',None]`, `[1,'2',None]`, `[2**53+1, 0.5, None]`,
+  `[2**70, 1, None]`), `test_an_object_number_index_level_stays_text`.
+  With the writer and cache suites 724 passed, 2 skipped (`fw-g4c`, `-n 4
+  --dist=loadfile`).  Mutants M2083a (no number cast), M2083b (no exactness
+  check: `2**53+1` beside a float), M2083c (index levels judged too) and
+  M2083d (integers stored as `float64`) killed.
+- **Not done (residual).** A number beside label text the decode does not
+  know stays text, by design (the issue's synthetic reproducer patches the
+  reader so `"missing"` is never decoded).  #2031's other instances
+  (`interview_date`'s `visit` level, Malawi `plot_inputs` `ag_h*` text
+  columns) are untouched.
+
 ## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
 
 Hash probes, every item against `fw-hash-base` (base `04325397a`, 559

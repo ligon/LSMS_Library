@@ -1,5 +1,6 @@
-"""GH #2012: ``to_parquet`` stores an object column of bools (with nulls) as
-``boolean``, and keeps text that spells booleans as text."""
+"""GH #2012 / #2083: ``to_parquet`` stores an object column of bools (with
+nulls) as ``boolean`` and one of numbers as ``Int64`` / ``float64``, and keeps
+text that spells booleans or numbers as text."""
 from __future__ import annotations
 
 import numpy as np
@@ -36,6 +37,10 @@ def test_numpy_bools_and_pd_na(tmp_path):
     ["None", "False", None],          # the #645 labels
     [True, "False", None],            # genuinely mixed
     [True, 1, None],                  # a bool beside a number is mixed
+    ["1", "2.5", None],               # numbers written as text stay text
+    [1, "2", None],                   # a number beside text is mixed
+    [2**53 + 1, 0.5, None],           # float64 cannot hold the int exactly
+    [2**70, 1, None],                 # past int64
 ])
 def test_text_and_mixed_columns_stay_text(tmp_path, values):
     y = _roundtrip(pd.DataFrame({"c": pd.Series(values, dtype=object)}), tmp_path)
@@ -58,3 +63,34 @@ def test_an_object_bool_index_level_stays_text(tmp_path):
     y = _roundtrip(x, tmp_path)
     assert pd.api.types.is_string_dtype(y.index.dtype)
     assert list(y.index[:2]) == ["True", "False"] and pd.isna(y.index[2])
+
+
+def test_numbers_with_nulls_read_back_as_numbers(tmp_path):
+    # GH #2083: Mali's EHCVM GPS after the #1983 decode (floats and nulls in
+    # an object column) used to read back as text from the cache.
+    x = pd.DataFrame({
+        "lat": pd.Series([14.66235019, None, -12.5, pd.NA], dtype=object),
+        "age": pd.Series([47, None, np.int64(3), np.nan], dtype=object),
+        "mix": pd.Series([1, 2.5, None, np.float32(0.25)], dtype=object),
+    })
+    y = _roundtrip(x, tmp_path)
+    assert {c: str(t) for c, t in y.dtypes.items()} == {
+        "lat": "float64", "age": "Int64", "mix": "float64"}
+    assert y["lat"].tolist()[0] == 14.66235019 and y["lat"].isna().sum() == 2
+    assert y["age"].tolist() == [47, pd.NA, 3, pd.NA]
+    assert y["mix"].tolist()[:2] == [1.0, 2.5] and y["mix"].tolist()[3] == 0.25
+    # Each value equals the number it was written as, which is what an
+    # uncached read serves.
+    assert (y["lat"].dropna().to_numpy() == [14.66235019, -12.5]).all()
+
+
+def test_an_object_number_index_level_stays_text(tmp_path):
+    # pd.NA keeps the level object through reset_index (None would make it
+    # float64 before the writer sees it), so this is the one an index cast
+    # would reach.
+    x = pd.DataFrame({"v": [1.0, 2.0, 3.0]},
+                     index=pd.Index([101, 102, pd.NA], dtype=object, name="cluster"))
+    assert x.reset_index()["cluster"].dtype == object
+    y = _roundtrip(x, tmp_path)
+    assert pd.api.types.is_string_dtype(y.index.dtype)
+    assert list(y.index[:2]) == ["101", "102"] and pd.isna(y.index[2])
