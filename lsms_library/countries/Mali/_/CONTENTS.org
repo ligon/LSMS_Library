@@ -2469,6 +2469,39 @@ Wave reads agree.  The same holds for every Mali script-path wave table
 or stamps script output (GH #2079), read through =Country= or =Feature=, or
 clear the country cache after a library upgrade, before using a Wave read.
 
+* 2026-12-20 -- EAC-I 2014-15: the 19 totals over 168 hours a week are two-job sums (GH #2081)
+
+=people_last7days(waves=['2014-15'])= serves 37,175 people, 18,165 with
+positive =farm_hrs + SB_hrs + wage_hrs= and 19 above 168.  Traced in
+=EACIIND_p1.dta= (base =04325397a=; decoded and native reads agree on all
+19, so no missing-value code is involved):
+
+- *The units are as the script assumes.*  =s04q24= / =s04q47= "Nombre de
+  mois d'exercice ... au cours des 12 derniers mois", =s04q25= / =s04q48=
+  "Nombre d'heures par jour", =s04q26= / =s04q49= "Nombre de jours par
+  mois", each with one label, 99 =Manquant= (masked by the script).  So
+  months x hours x days / 52 is weekly hours averaged over the year, and one
+  job can reach 12 x 24 x 31 / 52 = 172.
+- *Every source value is in range* over the wave: months <= 12, hours per
+  day <= 16 (main job) and <= 24 (second job), days per month <= 31.
+- *Every one of the 19 is a main job plus a second job*, each below 168 on
+  its own.  16 report the second job at 24 hours a day, 30 days a month, 12
+  months (166.2 h/week); ten of those are one household (=200003=), aged 7
+  to 50, all with the same second job (=s04q44= 12, livestock, fishing and
+  hunting; activity 37), which looks like a schedule copied across the
+  roster.  The other three have second jobs of 22, 13 and 10 hours a day.
+- *No calculation error.*  The script files each job's hours under farm,
+  own business or wage by that job's occupation code and adds the two
+  jobs; recomputed from the source, every served column matches (e.g. a
+  main farm job of 6 x 7 x 26 / 52 = 21.0 plus 166.2 gives the served
+  187.2).
+
+Nothing is capped, flagged or changed: the issue asks to preserve the
+reports, and the totals are explained.  Whether to report a physical
+weekly bound on the summed hours (as Site Q reports, without changing a
+value) is left to the maintainer
+(=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6).
+
 * 2026-11-03 -- EAC-I community prices: the 129 unresolved unit codes, re-measured (GH #1179)
 
 Re-measured at development =3a33f2869= by rebuilding the 2014-15 wave script's
