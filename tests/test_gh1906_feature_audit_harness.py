@@ -521,25 +521,37 @@ def test_the_repr_form_is_withheld_too():
     assert found.check == "runtime_warning" and _PRIVATE not in found.detail
 
 
-def _valuation_geo_findings(cluster_features):
+def _valuation_geo_findings(cluster_features, expect_error=False):
     from lsms_library import Country
     fake = SimpleNamespace(name="Invented", cluster_features=cluster_features)
     _, captured, err, _ = scan._build(lambda: Country._valuation_geo(fake, None))
-    assert err is None
-    return scan._warnings_to_findings(
+    assert (err is not None) == expect_error
+    findings = scan._warnings_to_findings(
         "2-kwargs", "food_expenditures", captured,
         {"basis": "total", "valuation": "median_price"}, candidates=["Invented"])
+    return (findings, err) if expect_error else findings
 
 
-def test_valuation_ladder_warning_quoting_a_grain_conflict_is_typed_and_withheld():
+def test_valuation_ladder_warning_for_a_missing_source_is_typed():
     def unavailable(waves=None):
-        raise _grain_conflict()
+        raise FileNotFoundError(f"{_PRIVATE}.dta")
 
     found, = _valuation_geo_findings(unavailable)
     assert (found.check, found.severity, found.country) == ("valuation_ladder", "C", "Invented")
     assert found.metrics == {"table": "food_expenditures", "variant": "geo_unavailable",
-                             "exception": "GrainConflict"}
+                             "exception": "FileNotFoundError"}
     assert _PRIVATE not in json.dumps(found.to_record())
+
+
+def test_a_grain_conflict_from_cluster_features_is_an_error_and_withheld():
+    """GH #2157: a refusal propagates instead of becoming a coarser ladder, and
+    the harness still withholds its row identities."""
+    def unavailable(waves=None):
+        raise _grain_conflict()
+
+    findings, err = _valuation_geo_findings(unavailable, expect_error=True)
+    assert findings == []
+    assert err == f"GrainConflict: {scan._WITHHELD_NOTE}" and _PRIVATE not in err
 
 
 def test_valuation_ladder_degraded_names_the_missing_rungs():

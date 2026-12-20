@@ -4645,7 +4645,11 @@ class Country:
         country's ``cluster_features`` actually carries, ordered finest ->
         coarsest, indexed on ``(t, v)``.
 
-        **Degrade loudly.**  A country with no ``District`` column gets a
+        **Degrade loudly, and only for an absence** (GH #2157).  A country
+        that declares no ``cluster_features``, or whose source file is not
+        held (``FileNotFoundError``), runs on ``v`` and the national rung with
+        a warning; any other exception from ``cluster_features`` propagates.
+        A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
         ``median_price_valuation`` is unconditional, so every row is still
         priced -- but it means the imputed price comes from a coarser market
@@ -4672,7 +4676,16 @@ class Country:
         have, missing = [], list(coarse)
         try:
             cf = self.cluster_features(waves=waves)
-        except Exception as exc:                      # noqa: BLE001
+        except (FileNotFoundError, AttributeError) as exc:
+            # GH #2157: a failure must not read as absence.  Degrade only
+            # where the country declares no cluster_features (``__getattr__``
+            # raises AttributeError: GhanaSPS, Panama) or a source file is not
+            # held (FileNotFoundError, as ``_join_v_from_sample`` does).  A
+            # refusal -- a strict lever's error, a GrainConflict, a failed
+            # build -- used to be caught here too and became a coarser price.
+            if (isinstance(exc, AttributeError)
+                    and 'cluster_features' in (self.data_scheme or ())):
+                raise
             gap_note = (
                 "  purchase_gap_median therefore prices the gaps those steps "
                 "would have served at the national step, the least accurate "

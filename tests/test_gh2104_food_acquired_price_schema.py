@@ -98,17 +98,30 @@ def _frame():
                          "Price": [6.0, 9.0, 7.0, float("nan")]}, index=idx)
 
 
-@pytest.mark.parametrize("route", ["country", "feature"])
-def test_only_a_summed_row_has_its_price_recomputed(route):
+def _collapse(route, df):
     from lsms_library.country import _normalize_dataframe_index
     from lsms_library.feature import _collapse_duplicate_index
-    df = _frame()
     if route == "country":
-        out = _normalize_dataframe_index(df, {"index": "(t, i, j, u, s)"}, "w",
-                                         "food_acquired", "Invented")
-    else:
-        out = _collapse_duplicate_index(df, "food_acquired", "Invented")
+        return _normalize_dataframe_index(df, {"index": "(t, i, j, u, s)"}, "w",
+                                          "food_acquired", "Invented")
+    return _collapse_duplicate_index(df, "food_acquired", "Invented")
+
+
+@pytest.mark.parametrize("route", ["country", "feature"])
+def test_a_duplicate_key_rederives_price_on_every_row_of_the_frame(route):
+    """Pins TODAY's behaviour, which the note discloses (GH #2104 residual,
+    ledger section 6): one duplicate key makes the additive collapse re-derive
+    Price as Expenditure / Quantity for the whole frame.  A ruling on the
+    residual changes this test."""
+    price = _collapse(route, _frame())["Price"].droplevel(["t", "j", "u", "s"])
+    assert price["h1"] == pytest.approx(40.0 / 5.0)  # summed: a unit value
+    assert price["h2"] == pytest.approx(20.0 / 4.0)  # its quote, 7.0, replaced
+    assert price["h3"] == pytest.approx(50.0 / 5.0)  # its blank filled
+
+
+def test_a_frame_with_unique_keys_keeps_its_quotes_and_blanks():
+    """The core collapses only a frame with a duplicate key; Feature calls its
+    collapse only then too (feature.py, `_collapse_duplicate_index` callers)."""
+    out = _collapse("country", _frame().iloc[1:])    # no duplicate key left
     price = out["Price"].droplevel(["t", "j", "u", "s"])
-    assert price["h1"] == pytest.approx(40.0 / 5.0)  # a unit value, neither quote
-    assert price["h2"] == 7.0                        # not Expenditure / Quantity (5.0)
-    assert pd.isna(price["h3"])                      # genuine missingness kept
+    assert price["h1"] == 9.0 and price["h2"] == 7.0 and pd.isna(price["h3"])

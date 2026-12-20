@@ -2110,11 +2110,13 @@ Columns:
           column.  Do not count a Price as a second observation beside its
           own Expenditure and Quantity unless the country's CONTENTS.org
           says its instrument asked for the price separately.
-        - One read-time exception: where duplicate keys are summed (the
-          additive collapse of `Country._normalize_dataframe_index` and of
-          `Feature`), an existing Price on the summed row is recomputed as
-          summed Expenditure / summed Quantity, a unit value (GH #2104
-          residual).
+        - One exception, in the core: where a frame holds a duplicate key
+          and the additive collapse sums it (`Country.
+          _normalize_dataframe_index`, per wave; `Feature`'s
+          `_collapse_duplicate_index`), Price is re-derived as Expenditure /
+          Quantity on EVERY row of that frame, not only the summed ones, so
+          a recorded quote there is replaced by a unit value and a blank
+          one filled with it (GH #2104 residual).
     Derivation:
       type: str
       optional: true

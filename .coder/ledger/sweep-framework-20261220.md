@@ -251,11 +251,21 @@ Per item, below.
   5,328,568, Guatemala 215,982, Panama 570,942: `cols` include `Price`), so no
   served frame's `declared_columns_present` grade changes; Malawi
   1,303,269 rows, no `Price` column (undeclared, so ungraded).
-- **Residual (not done).** The additive recompute (country.py:15032-15033,
-  feature.py:929-930) replaces an existing Price on a summed row with summed
-  Expenditure / summed Quantity, a unit value served in the quote column.
-  Changing it moves served values and, through `_normalize_dataframe_index`
-  (in every fingerprint), forces a corpus-wide cold re-warm: §6 Q-2104.
+- **Residual (not done), corrected by the node run of the first commit.** The
+  additive recompute (country.py:15032-15033, feature.py:929-930) re-derives
+  Price = Expenditure / Quantity on EVERY row of a frame that holds a
+  duplicate key, not only on the summed rows: the first test as written
+  (summed row only) failed on the node, `assert 5.0 == 7.0` for the
+  non-duplicated row h2, both routes.  So in such a frame a recorded quote is
+  replaced by a unit value and a blank quote is filled with one.  The note and
+  the tests now state and pin that (second #2104 commit); the census below
+  sizes it.  Changing it moves served values and, through
+  `_normalize_dataframe_index` (in every fingerprint), forces a corpus-wide
+  cold re-warm: §6 Q-2104.
+- **Environment, not the change:** `tests/test_table_structure.py::
+  TestCachePopulation::test_at_least_one_country_has_cached_data` fails in an
+  empty private data root by design ("No cached parquets found ... 456
+  declared pairs skipped"); it would fail identically at base.
 - Tests: `tests/test_gh2104_food_acquired_price_schema.py`.
 
 ### #2092 — Uganda Make tests: profile, and child deadlines with headroom (Group 1, tests only)

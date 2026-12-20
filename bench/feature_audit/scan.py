@@ -302,9 +302,11 @@ _LEDGER_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, str], ...] = (
      "Inspect the local warning; its text is withheld because it names "
      "offending index groups."),
     # Not a ledger guard, but its text can quote an exception verbatim:
-    # Country._valuation_geo warns "cluster_features is unavailable ({exc!r})",
-    # and on Benin/Togo that exc is a GrainConflict naming offending groups
-    # (their cluster_features use reduce_to_agreed(on_conflict='raise')).
+    # Country._valuation_geo warns "cluster_features is unavailable ({exc!r})".
+    # Since GH #2157 only an absence reaches that warning (FileNotFoundError,
+    # or an undeclared cluster_features); a GrainConflict from Benin/Togo's
+    # reduce_to_agreed(on_conflict='raise') now propagates, and _build
+    # withholds it.  The text stays withheld in case a path names a cell.
     # Reached by the food_expenditures(basis='total', valuation=...) grid entry.
     (ValuationLadderWarning, "valuation_ladder", "C",
      "food_expenditures(valuation=...) ran its geographic price ladder on fewer "
