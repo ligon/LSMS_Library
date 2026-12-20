@@ -5249,10 +5249,11 @@ this [FIELD]?").  The held forms print "RECORD THE ESTIMATE OF [CROP]
 HARVEST GIVEN IN Q4 IN KILOGRAMS." (W2 PH PDF p4, W3 PH PDF p6) and, in
 W4, "WHAT IS THE ESTIMATED HARVESTED CROP IN KG (IF THE VALUE GIVEN IN Q5
 IS IN NON STANDARD UNIT)" (PDF p3).  W1 has no such field because it asks
-for no native unit: its section 9 (crop-cut fields only) records the
-holder's harvest directly in kilos, =ph_s9q12_a= (grams =ph_s9q12_b=), which
-the library serves as W1's =Quantity=.  None of the estimates carries a
-value label.
+for no native unit: its section 9 (crop-cut fields only, by the fieldwork
+report, section 7.6; the manual does not restrict it: see the 2026-11-09
+GH #1570 entry) records the holder's harvest directly in kilos,
+=ph_s9q12_a=, which the library serves as W1's =Quantity= (the grams,
+=ph_s9q12_b=, are dropped).  None of the estimates carries a value label.
 
 Measured on raw rows (no GH #1461 repeat rule), with sidecar md5s
 =4795aa126d75569c77178231a61516ce=, =26292d9b83b8729416a401122daf36d9=,
