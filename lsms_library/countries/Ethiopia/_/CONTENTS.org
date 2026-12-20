@@ -3834,7 +3834,7 @@ Ledger, with the 68-file inventory, quotes and counts: =.coder/ledger/2192-ethio
   The scan covers the 38 files the #1038 scan above skipped; that section's class list actually names 39.
 
 *Release.* We hold =v03_M=: 68 files plus 8 documents, md5-checked on 2026-12-20.
-The catalog has served =v04_M= ("Dataset updates", 2026-11-24) since 2026-12-12.
+The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first recorded in =SOURCE.org= on 2026-12-12).
 =v04_M= has the same 68 file names, and its data were not examined.
 
 *Strongest supported bound: documentary, and the same for every household.*
@@ -3843,7 +3843,7 @@ The catalog has served =v04_M= ("Dataset updates", 2026-11-24) since 2026-12-12.
 - So the 6A interview fell between mid-May (the day is not stated) and 30 June 2022.
 - Its recall ("The 7 days prior to the interview", manual §3.17, PDF p. 17) therefore lies between about 8 May and 30 June 2022.
 - Only the BID says "mid-May": the survey report (78643, PDF p. 20), the DDI and BID Table 4.1 say April-June.
-- Nothing in the data confirms either end.
+- Nothing in the data confirms either end; the end date is documentary too (one PH date is 2022-07-01).
 
 *The served =interview_date= dates the holder's post-harvest visit, not the food questions.*
 "Visit" in the BID, and in the #1055 note above, is the April-June round, not a day.
@@ -3852,10 +3852,13 @@ The catalog has served =v04_M= ("Dataset updates", 2026-11-24) since 2026-12-12.
 - An aggregate fasting check points the same way. Orthodox Easter was 24 April 2022.
   - In ESS3, whose covers carry contact dates, Orthodox-headed households first contacted during Lent report meat in the food module at 10.7% (n=177), against 31.9% before Lent.
   - In W5, Orthodox-headed rural households whose PH date is on or before 16 April report meat in 6A at 35.9% (n=298). Their recall would lie wholly in Lent if 6A had been asked that day. Those dated 2-15 May report 38.1%.
+  - So for most of them 6A was not asked during Lent, which points to after about 24 April. "Mid-May" rests on the BID alone.
+  - The ESS3 benchmark treats the first-contact date as the food date, which the GH #2141 entry below warns against, so the check is aggregate only.
 - Section event months agree:
   - Of 1,033 loans (=s15q06a/b=, Ethiopian calendar), none was taken in Ginbot 2014 (9 May-7 June 2022), against 102 in Miazia.
   - Two household departures (=s1q24a/b=) are dated in Ginbot, against 14 in Miazia.
-  - So, rural and urban, Sections 1 and 15 were mostly answered before about 9 May, and 6A later: the household questionnaire took more than one contact.
+  - So, for rural households, Sections 1 and 15 were mostly answered before about 9 May and 6A later, and the household questionnaire took more than one contact.
+  - For urban households the sources do not fit together, and their sequence is not known. BID §4.2 says urban households had "a single visit". BID §7 puts the consumption module after mid-May. Yet urban loans also stop at Ginbot (104 in Megabit, 54 in Miazia, 0 in Ginbot).
 - None of this gives a household's own date.
 
 *Community prices are a different event.*
@@ -3879,7 +3882,7 @@ The catalog has served =v04_M= ("Dataset updates", 2026-11-24) since 2026-12-12.
 
 *For matching to weather or prices,* use the documented window for every household: 6A asked between mid-May and 30 June 2022, recall about 8 May to 30 June 2022.
 Treat a household's day as unknown.
-=conversion._interview_dates= still converts W5 food at the PH date for the 1,475 dated households (an open question for the maintainer in the ledger).
+A monetary W5 table requested with =numeraire== (=conversion.convert=) is converted as of the served =interview_date= where one exists. For the 1,474 households with food data, that is the PH date. For the other 3,485 it is 1 January 2021, the first year in the wave label (=conversion._query_dates=). This is an open question for the maintainer, in the ledger.
 
 * Nine country concatenators use actual declarations (GH #1287, 2026-10-29)
 

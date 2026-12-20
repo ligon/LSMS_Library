@@ -30,12 +30,12 @@ out of `interview_date`.
 |---|---|---|---|---|
 | W5 `interview_date` | `lsms_library/countries/Ethiopia/2021-22/_/data_info.yml:226` | PH-cover `InterviewDate`, `calendar: gregorian`, sentinel `##N/A##`, window 2022-03-01..07-31 | GH #1045 parser tests | unchanged |
 | `parse_datetime` / `DatetimeParseWarning` | `lsms_library/datetime_parse.py` (CLAUDE.md "Dates") | build-time date parse and per-wave report | yes | not touched |
-| `conversion._interview_dates` | `lsms_library/conversion.py:97` | `{(i, t): Timestamp}` from `interview_date()`; used for FX conversion, nominal date otherwise | yes | **consumer to flag**: W5 food is converted at the PH date (§6 Q2) |
+| `conversion._interview_dates` | `lsms_library/conversion.py:97` | `{(i, t): Timestamp}` from `interview_date()`; `_query_dates` (`conversion.py:158`) uses it as the as-of date for `numeraire=` / `convert()`, else 1 January of the first year in the wave label | yes | **consumer to flag**: W5 money is converted at the PH date for 1,474 households and at 2021-01-01 for 3,485 (§6 Q2) |
 | `ethiopian_to_gregorian` | `lsms_library/calendars.py:161` | EC to Gregorian conversion | yes | reused in the analysis scripts only |
 | CONTENTS: W5 interview-date section | `Ethiopia/_/CONTENTS.org:3647-3822` (GH #1038, #1055 addendum at ~3712-3734) | what W5 dates; the 30/38-file scan; "the PH-cover date dates the visit" | docs | **qualified** by the new entry (below) |
-| CONTENTS: ESS1-3 Section 5 flags | `CONTENTS.org:5895-5922` (GH #2141) | "do not read a contact date as the date of the food questions" | docs | same rule, now for W5 |
+| CONTENTS: ESS1-3 Section 5 flags | `CONTENTS.org`, heading "2026-12-18 -- ESS1-3 household cover: the Section 5 ..." (GH #2141) | "do not read a contact date as the date of the food questions" | docs | same rule, now for W5 |
 | CONTENTS: v03 release | `CONTENTS.org:1153` (GH #1127) | W5 holds `v03_M` | docs | cited |
-| CONTENTS: W5 documents held | `CONTENTS.org:5003-5310` (GH #650/#1570) | BID 78630, HH 78626, PP 78627, PH 78628, community 78629, manual 78631, report 78643, DDI PDF | docs | read in full for this task |
+| CONTENTS: W5 documents held | `CONTENTS.org`, headings "2026-11-09 -- W5 documentation holding ..." through "2026-11-10 -- Own W5 manual ..." (GH #650/#1570) | BID 78630, HH 78626, PP 78627, PH 78628, community 78629, manual 78631, report 78643, DDI PDF | docs | the documents themselves were text-extracted and searched for this task |
 | Ledgers | `.coder/ledger/1127-ethiopia-w5-v03.md`, `650-ethiopia-w5-public-questionnaires.md`, `650-ethiopia-w5-remaining-public-documents.md` | release and document holdings | docs | cited |
 
 ## §3 Definitions & conventions in force
@@ -64,10 +64,12 @@ out of `interview_date`.
 ## §6 Open questions for the human
 
 1. **Record the documentary bound machine-readably?** The bound is the same for all 4,959 households: 6A asked after mid-May to 30 June 2022, recall about 8 May to 30 June. It could go into a separate per-wave record, never into `interview_date` (for example beside `sampling.yml`'s `panel:` records or `recall`). This blocks closing #2192 as "documented" or "served".
-2. **FX conversion of W5 food uses the PH date.** `conversion._interview_dates` (`conversion.py:97`) dates the food of 1,475 rural households at the holder visit (86% before 9 May), and everyone else at the nominal wave date. Under BID §7 the food was asked after mid-May. Should W5 food conversions use the nominal or documented window instead? No change was made.
-3. **Acquire `v04_M`?** The catalog has served `ETH_2021_ESPS-W5_v04_M` ("Version 04 (November 2026). Dataset updates.", Stata zip 78632, 2026-11-24) since we stamped `CATALOG_LATEST_IDNO` on 2026-12-12. Its dictionary has the same 68 files and no household-cover date variable. Whether its data redact less is unknown: the v04 data were not downloaded.
+2. **W5 money conversion dates.** A monetary W5 table requested with `numeraire=` (or passed to `conversion.convert`) is converted as of the household's served `interview_date` where one exists (`conversion._query_dates`, `conversion.py:158`), else 1 January of the first year in the wave label, i.e. 2021-01-01. For the 4,959 households with food data, 1,474 therefore use the PH date (86% before 9 May) and 3,485 use 2021-01-01, eight months before fieldwork began. Under BID §7 the food was asked after mid-May. Should W5 use the documented window, or one date for all households? Read from code; the factor values were not measured. No change was made.
+3. **Acquire `v04_M`?** The catalog serves `ETH_2021_ESPS-W5_v04_M` ("Version 04 (November 2026). Dataset updates.", Stata zip 78632, produced 2026-11-24; first recorded in our `SOURCE.org` on 2026-12-12). Its dictionary has the same 68 files and no household-cover date variable. Whether its data redact less is unknown: the v04 data were not downloaded.
 4. **Ask WB / ESS for the household-cover Q20, or the 6A contact date?** The questionnaire collects Q20, but the release omits the variable entirely, not just its values. A data request is the only route to a household-level date.
 5. **Qualify the #1055 sentence in CONTENTS.org:3724-3726 in place?** This task appended rather than edited (§4).
+6. **Urban sequence: three sources that do not fit.** BID §4.2 gives urban households "a single visit". BID §7 puts the consumption module after mid-May, with no rural/urban distinction. Yet urban loans (`s15q06`) also stop at Ginbot: 104 in Megabit, 54 in Miazia, 0 in Ginbot. Either the urban "visit" had several contacts, or §7 does not apply to urban households, or the loan months mislead. Which is it? This determines whether the documentary window applies to urban 6A.
+7. **Serve a released exact date that is not the 6A date?** Two such dates exist (§M): the livestock-cover `InterviewDate` (first-round visit) and the community price date `cs10q04a/b/c`. Neither dates the food recall. Serving either is a schema decision, and this task stopped at the write-up.
 
 ---
 
@@ -75,8 +77,8 @@ out of `interview_date`.
 
 - Held: `#+CATALOG_IDNO: ETH_2021_ESPS-W5_v03_M` (`Ethiopia/2021-22/Documentation/SOURCE.org`). The record also carries `#+CATALOG_LATEST_IDNO: ETH_2021_ESPS-W5_v04_M` and `#+CATALOG_LATEST_SEEN: 2026-12-12`, and no DOI line.
 - Fetched 2026-12-20 into a private data root through `get_data_file`: 68 `.dta` and 8 documents, **76 of 76 md5 equal their sidecars** (`$SUE_OUT/fetch_inventory.json`).
-- Catalog (API `https://microdata.worldbank.org/index.php/api/catalog/ETH_2021_ESPS-W5_v04_M`, `/data_files`, `/variables?page=1..26`): version notes "V02 financial services added; V03 plot geovariables replaced; V04 Dataset updates" (DDI prod_date 2026-11-24). It lists **the same 68 file names**, with identical case counts and variable counts on 67. The one difference is a dictionary misfiling: `s3q34_a` "34a. Day of birth in Ethiopian calendar" carries the odd vid `F4_V191` and sits under `sect_cover_pp_w5` (30 vars) rather than `sect3_hh_w5` (68). Our v03 files have it in `sect3_hh_w5` (69) and `sect_cover_pp_w5` (29). **No catalog data file is missing from our holding.**
-- Related materials: 11 resources. All documents are held except the tax-module report 98963 (`ESPS_TAX_report_2024_webfile.pdf`, read for this task, §J). The three v04 microdata zips (78632-78634) are not held.
+- Catalog (API `https://microdata.worldbank.org/index.php/api/catalog/ETH_2021_ESPS-W5_v04_M`, `/data_files`, `/variables?page=1..26`): version notes "V02 financial services added; V03 plot geovariables replaced; V04 Dataset updates" (DDI prod_date 2026-11-24). It lists **the same 68 file names**, with identical case counts on all 68 and identical variable counts on 66. The two differences come from one dictionary misfiling: `s3q34_a` "34a. Day of birth in Ethiopian calendar" carries the odd vid `F4_V191` and sits under `sect_cover_pp_w5` (30 vars) rather than `sect3_hh_w5` (68). Our v03 files have it in `sect3_hh_w5` (69) and `sect_cover_pp_w5` (29). **No catalog data file is missing from our holding.**
+- Related materials: 11 resources. All documents are held except the tax-module report 98963 (`ESPS_TAX_report_2024_webfile.pdf`, downloaded to scratch and searched for this task, §J). The three v04 microdata zips (78632-78634) are not held.
 - Catalog collection dates: PP and livestock 2021-09-16..2022-01-31; crop cut 2021-10-01..2022-01-31; PH 2022-04-01..2022-06-30; household and community 2022-04-01..2022-06-30.
 
 ## B. Inventory: all 68 released files
@@ -219,8 +221,8 @@ BID pages: printed page = PDF page. Manual household part: printed = PDF − 1; 
 
 | event | dates released | documented window | does documented sequencing bound the 6A interview? |
 |---|---|---|---|
-| **household interview** (HH questionnaire, all sections) | none: Q20 asked, not released; GPS timestamp redacted | Apr-Jun 2022, rural and urban (BID §4.2; report §1.3; DDI) | it is the container. The manual's "after completing each visit of the household" and the event months (§H) show **more than one contact**, with Sections 1/15 mostly before about 9 May |
-| **food module** (6A, 7-day recall) | none | **after mid-May** (BID §7 p. 22, sole source; day not stated) to 30 Jun 2022 (end of the Apr-Jun window) | yes, but only documentarily: interview in (≈15 May, 30 Jun 2022]; recall in about [8 May, 30 Jun 2022]. The day of "mid-May" is not given and nothing in the data confirms either end |
+| **household interview** (HH questionnaire, all sections) | none: Q20 asked, not released; GPS timestamp redacted | Apr-Jun 2022, rural and urban (BID §4.2; report §1.3; DDI) | it is the container. **Rural:** the manual's "after completing each visit of the household", the event months (§H) and BID §7 together indicate **more than one contact**, with Sections 1/15 mostly before about 9 May. **Urban:** not known. BID §4.2 says "a single visit", yet BID §7 and the urban loan months point to two contacts (§6 Q6) |
+| **food module** (6A, 7-day recall) | none | **after mid-May** (BID §7 p. 22, sole source; day not stated) to 30 Jun 2022 (end of the Apr-Jun window) | yes, but only documentarily: interview in (≈15 May, 30 Jun 2022]; recall in about [8 May, 30 Jun 2022]. The day of "mid-May" is not given and nothing in the data confirms either end. The 30 June end is documentary too: one PH date is 2022-07-01, and the PH window also says April-June. **Rural data (§G) show only "not during Lent", i.e. after about 24 April**; mid-May rests on the BID alone |
 | **holder visit** (PH) | `InterviewDate`, holder grain; 1,456 rural households in window (§I) | Apr-Jun 2022 ("second visit") | **no**. The BID says the PH, household and community questionnaires were administered in the same visit (round), not on the same day. 86% of PH dates are before 9 May, earlier than the documented 6A window. The fasting test (§G) indicates that most early-PH households were not asked 6A in the week after their PH date |
 | **holder visit** (PP / LS, first round) | PP redacted; LS 2,060 rows, Sep 2021-Mar 2022 | Sep 2021-Jan 2022 | no (a different round) |
 | **market / community price visit** | `cs10q04a/b/c`, 432 EAs (§F) | Apr-Jun 2022 (community questionnaire with the "last visit"; supervisors) | **no**. A supervisor's market day for the EA, not a household's; it falls inside its EA's PH-date range in 78 of 170 EAs |
@@ -277,9 +279,10 @@ Within Amhara (region 3), Orthodox households with a PH date in the week 10-16 A
 
 Reading:
 - Orthodox households whose PH date implies a recall wholly inside Lent report meat as often as those dated in May (0.359 against 0.381), and three times as often as ESS3's in-Lent benchmark (0.107).
-- Take ESS3's in-Lent rate as the Lent-week benchmark and the 2-15 May rate as normal. The share of the ≤ 16 April Orthodox households whose recall week could have been a Lent week is then about 8% (point estimate) and under about 30% at the lower end of the 95% interval for 0.359.
+- An illustrative mixture only: take ESS3's in-Lent rate as a Lent-week benchmark, and the 2-15 May PH bin (n=63; its own food date is unknown) as "normal". At most a minority of the ≤ 16 April Orthodox households could then have had a Lent recall week. The two benchmarks are themselves uncertain, so no figure is offered.
+- The ESS3 calibration treats the first-contact date as the food date. The GH #2141 entry in CONTENTS.org warns against exactly that ("do not read a contact date as the date of the food questions"). Its contrast is therefore aggregate evidence about Lent, not a validated per-household rule.
 - The Holy-Week dip (0.226, n=62) is not matched by Protestants. It is also within the composition noise of a 62-household bin: Orthodox meat rates differ by region (SNNP Orthodox 0.04-0.07 in both April weeks).
-- **Conclusion (aggregate only):** for most rural households the 6A recall week was not the week before the PH date. This is consistent with BID §7, and it is not a household-level date.
+- **Conclusion (aggregate only):** for most rural Orthodox households dated before Easter, the 6A recall week was not the week before the PH date and was not during Lent, which points to after about 24 April. That is consistent with BID §7's "after mid-May" but does not establish it. It is not a household-level date, and it says nothing about urban households.
 
 ## H. Other inferences tried (none served; none in the coverage table)
 
@@ -298,7 +301,7 @@ Reading:
 
 **Event lower bounds.**
 - Sources: loan obtained (`s15q06a/b`, 1,032 with a valid date) and member left (`s1q24`).
-- 2,040 households have one. Only 121 of those bounds fall on or after 1 April 2022, and 6 on or after 9 May. 6 "left" months fall after 30 June 2022 (data errors).
+- 2,040 households have one. Only 121 of those bounds fall on or after 1 April 2022, and 6 on or after 9 May. 10 "left" EC months begin after 30 June 2022, and 6 after 31 July (data errors or calendar slips).
 - By EC month and area:
 
 | EC month (Gregorian start) | loans rural / urban | members left rural / urban |
@@ -308,8 +311,10 @@ Reading:
 | Miazia (9 Apr) | 48 / 54 | 9 / 5 |
 | Ginbot (9 May) | **0 / 0** | 1 / 1 |
 
-- With roughly 100-160 loans a month before Ginbot, there are none in Ginbot, so the credit section (and, more weakly, the roster) was answered before about 9 May for nearly all households, rural and urban.
-- Together with BID §7, this means the household questionnaire was split across contacts, with 6A later. It says nothing about any one household's 6A day.
+- With roughly 100-160 loans a month before Ginbot, there are none in Ginbot, so the credit section (and, more weakly, the roster) was answered before about 9 May for nearly all households.
+- **Rural:** together with BID §7 and §G, this means the household questionnaire was split across contacts, with 6A later.
+- **Urban:** the same loan pattern conflicts with BID §4.2's "single visit" if §7 also applies to urban 6A. The urban sequence is not known (§6 Q6).
+- None of this dates any one household's 6A.
 
 ## I. Coverage
 
@@ -332,19 +337,19 @@ What each group can be given for the **6A interview date**:
 | **total** | **4,959** | **0** | **0** | **0** | **4,959** | |
 
 Increments over what is served today:
-- None at household level. The served `interview_date` (1,475 rural households) is unchanged, and it is the holder visit, not 6A.
+- None at household level. The served `interview_date` (1,475 rural households, 1,474 of them with food data) is unchanged, and it is the holder visit, not 6A.
 - The documentary interval is new **information**, not a new date. It is the same for every household and is recorded in prose only (CONTENTS entry; §6 Q1).
 - EA price dates exist for 2,267 rural and 2,662 urban households' EAs. They date a different event (§F) and are not a bound on 6A.
 
 ## J. Public records (time-boxed; web pages treated as data)
 
-Searched: World Bank catalog 6161, study description, related materials and the API listed in §A (`https://microdata.worldbank.org/index.php/catalog/6161`, `/related-materials`, `/api/catalog/ETH_2021_ESPS-W5_v04_M`, variable detail `/api/catalog/ETH_2021_ESPS-W5_v04_M/variable/V{24,52,53,80,81,109,110,1870,1876}`). Also searched: the IHSN mirror, web search for the ESPS-5 consumption timing, and the tax-module report 98963 (`https://microdata.worldbank.org/index.php/catalog/6161/download/98963`, 52 pp.).
+Searched: World Bank catalog 6161, study description, related materials and the API listed in §A (`https://microdata.worldbank.org/index.php/catalog/6161`, `/related-materials`, `/api/catalog/ETH_2021_ESPS-W5_v04_M`, variable detail `/api/catalog/ETH_2021_ESPS-W5_v04_M/variable/V{24,52,53,80,81,109,110,1870,1876}`). Also searched: a web search for the ESPS-5 consumption timing (an IHSN mirror of the catalog appeared in its results and was not opened), and the tax-module report 98963 (`https://microdata.worldbank.org/index.php/catalog/6161/download/98963`, 52 pp.).
 
 Results:
 - The only mid-May statement anywhere is BID §7.
 - The catalog's variable detail for the cover dates carries no summary statistics: PH `InterviewDate` V81 is character, width 9 in the dictionary, and `cs10q04b` V1870 shows 432 valid, min 6, max 9.
 - The tax report concerns 2018/19 and 2021/22 tax questions and has no fieldwork-timing text. A grep for "mid-May", "fasting", "interview date", "fieldwork", "April" and "May 2022" found nothing.
-- No LSMS-ISA note found states a W5 household or consumption date.
+- The one web search found no LSMS-ISA note stating a W5 household or consumption date. No wider search of LSMS-ISA notes was made.
 - Negative results are recorded as negative.
 
 ## K. Reproduction
@@ -359,7 +364,7 @@ Scripts are under `/global/scratch/users/ligon/tmp/sue-compute/scripts-eth2192/`
 
 > **Research result for #2192 (Ethiopia 2021-22 / ESPS-5): no released file dates the food questions; the only bound is documentary.**
 >
-> **Release.** We hold `ETH_2021_ESPS-W5_v03_M`. All 68 data files and 8 documents match their DVC sidecars. The catalog now serves `v04_M` ("Dataset updates", 2026-11-24) with the same 68 file names. Its dictionary has no household interview date either. Its data were not downloaded. No catalog data file is missing from our holding.
+> **Release.** We hold `ETH_2021_ESPS-W5_v03_M`. All 68 data files and 8 documents match their DVC sidecars. The catalog now serves `v04_M` ("Dataset updates", produced 2026-11-24) with the same 68 file names. Its dictionary has no household interview date either. Its data were not downloaded. No catalog data file is missing from our holding.
 >
 > **Inventory.** I read all 68 files: the 38 (by its own class list, 39) that the #1038 audit did not scan, and the 30 it did. This covered metadata for every column and the values of every text column (1,985 columns) and of every numeric calendar field. Per-file table: `.coder/ledger/2192-ethiopia-w5-dates.md` §B.
 > - `sect6a_hh_w5` has no date field.
@@ -372,8 +377,9 @@ Scripts are under `/global/scratch/users/ligon/tmp/sue-compute/scripts-eth2192/`
 > **The food module came later than most holder visits.**
 > - 1,252 of the 1,456 in-window PH dates (86%) fall before 9 May.
 > - Fasting test: Orthodox Easter was 24 April 2022. Orthodox-headed rural households whose PH date is on or before 16 April report meat in 6A at 35.9% (n=298). That is no lower than households dated in May (38.1%). In ESS3, Orthodox households whose recall fell in Lent report meat at 10.7% against 31.9% before Lent.
-> - No loans in the 1,033-loan credit file were taken in Ginbot (9 May-7 June 2022), against 102 in Miazia. So Section 15 was mostly answered before about 9 May, while 6A came later.
-> - So the PH date does not date the 7-day recall.
+> - No loans in the 1,033-loan credit file were taken in Ginbot (9 May-7 June 2022), against 102 in Miazia. So Section 15 was mostly answered before about 9 May.
+> - So, for rural households, the PH date does not date the 7-day recall. The data show "not during Lent" (after about 24 April); mid-May rests on the BID alone.
+> - For urban households the sequence is not known. BID §4.2 says "a single visit", yet urban loans also stop at Ginbot.
 >
 > **Community prices.** `cs10q04a/b/c` is in the Ethiopian calendar: the year is 2014, month 13 is "Pagume" and no day exceeds 30. Converted, the dates run from 13 Feb to 2 Jun 2022 (225 in April, 200 in May). They record a supervisor's market visit and fall inside their EA's PH-date range in 78 of 170 EAs. A shared EA does not give a household's day.
 >
@@ -391,12 +397,30 @@ Scripts are under `/global/scratch/users/ligon/tmp/sue-compute/scripts-eth2192/`
 >
 > **Can this close?** The research question is answered: there is no released date, and the bound is documentary. Three decisions remain:
 > 1. whether to record that bound machine-readably, separately from `interview_date`;
-> 2. whether W5 FX conversion should keep using the PH date (`conversion._interview_dates`), which dates W5 food mostly in April;
-> 3. whether to acquire `v04_M` and/or ask WB/ESS for the household Q20.
+> 2. whether W5 money conversion (`numeraire=`) should keep its as-of dates: the PH date for 1,474 households (mostly April 2022), and 2021-01-01 for the other 3,485;
+> 3. whether to acquire `v04_M` and/or ask WB/ESS for the household Q20;
+> 4. whether to serve either released exact date that is not the food date: the livestock-cover date (2,029 households, Sep 2021-Mar 2022) or the EA price date (432 EAs).
 >
 > No served values changed. CONTENTS.org has a dated entry (2026-12-20) after the W5 interview-date section.
 >
 > Sue (#2192 research)
+
+## M. Released exact dates that are not the 6A date: what serving them would take (maintainer question, not done)
+
+**Livestock-cover `InterviewDate`** (`sect_cover_ls_w5`, first round).
+- 2,060 of 2,110 holder rows parse, covering 2,029 households. 1,989 of them are in the household cover, all rural; 539 of those have no PH date.
+- 2,058 rows (2,027 households) fall in Sep 2021-Mar 2022, and 2 in Dec 2022.
+- It dates the post-planting / livestock round, not the household questionnaire or 6A.
+- To serve it, `interview_date` would need a second `visit` (LS = 1, PH = 2) under the canonical `(t, v, i, visit)` index. That needs a wave script or `dfs:` concatenation of two holder-grain covers, with the PH collapse rules restated. The existing window [2022-03-01, 2022-07-31] would also have to split by visit.
+- It would not tell a user anything about the food recall.
+
+**Community price date** (`sect10a_com_w5` `cs10q04a/b/c`).
+- 432 of 433 EAs, in the Ethiopian calendar.
+- `community_prices` (`Ethiopia/2021-22/_/community_prices.py`) reads only `sect10b_com_w5` today.
+- To serve it, a cluster-grain date column in `community_prices` `(t, v, j, u)` would need declaring in `data_info.yml`. It would be parsed with `parse_datetime(calendar='ethiopian')` from y/m/d components, joined on `ea_id`, with 1 EA left NA.
+- It dates the supervisor's market visit only.
+
+The served `interview_date` would be unchanged either way. Per the brief, this task stops at the write-up.
 
 ---
 ### Phase 3 — verification
