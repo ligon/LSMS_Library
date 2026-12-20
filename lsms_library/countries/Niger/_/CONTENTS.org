@@ -5570,6 +5570,23 @@ wage 180,000 FCFA; no sentinel-sized value occurs in either block.  The
 served counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
 Test: =tests/test_gh2013_niger_2014_ph_harvest_labor.py=.
 
+*Gate convention: here the No wins.*  The ECVMA =_rows= helper (2011-12 and
+2014-15) serves a gate answered 2 (Non) as 0 days even where a day cell
+holds a count (=days.where(gate != 2, 0)=), and that 0 is not registered as
+a derivation.  The labour lane's =::plot_labor::gate-zero= /
+=::plot_labor::gate-overruled= (Tanzania and Uganda, ruling A1/U17 (c),
+2026-12-19) goes the other way: reported days win.  In 2014-15's four
+post-harvest non-family blocks the two rules agree.  No row answered No and
+then recorded days or a wage:
+- 2A.34: 4,463 No rows
+- 2A.35: 3,682 No rows
+- 2A.42: 4,588 No rows
+- 2A.43: 4,165 No rows
+
+The post-planting blocks (2A.23, 2A.24) and 2011-12 are not counted here.
+Whether Niger joins the framework entry is open
+(=.coder/ledger/sweep-nigeria-niger-20261220.md= §6 Q3).
+
 *Cost.*  A wave-script edit: the 2014-15 wave hashes of every Niger table
 move with it, and so does every Niger country hash.
 
