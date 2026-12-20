@@ -109,6 +109,45 @@ The two narrowing drafts in `.coder/ledger/sweep-ehcvm-shocks-20261218.md`
   registered as a derivation; but it needs the maintainer, since "no document
   says which row is right" (CONTENTS l.1131).
 
+- **RULED (maintainer, 2026-12-20): (b).**  The ruling: drop the 31 key-less rows, counted; where a
+  household's block repeats, keep the block whose `vague` agrees with the household's cover; register both
+  (a deletion entry at `rows: 0` with an inputs callable, and the tie-break); then serve A3.  Count what the
+  tie-break cannot settle; if anything stays undecided, stop and write it up.
+- **Outcome: stopped, undecided.**  Raw probes on job 43587494 (steps `ehb-probe-civ-hh`,
+  `ehb-probe-civ-keys`; outputs `out/ehb-probe-civ-hh/civ_hh.json`, `out/ehb-probe-civ-keys/civ_keys.json`):
+  - The cover `s00_me_civ2021.dta` is clean: 13,693 households, one `vague` each (1 or 2), no blank or
+    repeated key.
+  - Households (block-definition free: how many of a household's rows carry the cover's `vague`): 168 hold
+    the 22-row block 2-9 times.  **Settled 22** (exactly one block, 22 rows, carries the cover's `vague`; the
+    other block's `vague` is blank).  **Undecided 146**: 128 where every row carries the cover's `vague`, 2
+    where more than one block does, 14 where no row does (blank `vague`), 2 with no cover row.
+  - On the rows A3 would serve (`s14bq02 == 1` with a `menage`: 15,404), 61 (household, shock) keys hold 135
+    rows.  Settled 4: 1 by the tie-break, 3 because the candidate rows are identical.  **Undecided 57 keys,
+    127 rows, 30 households**: every row carries the cover's `vague` and the rows differ, in `s14bq03`
+    (the date; 54 keys, and the only difference in 10) and in the effect and coping answers.  42 of the 57
+    involve an unfollowed (new) row; 15 are followed-up rows only, which core's audited collapse already
+    resolves today by the most complete row.
+  - Key-less: 69 reported shocks have no `menage` (31 unfollowed, the ruling's count; 38 followed, which
+    core's collapse already deletes as NaN keys).
+  - So no code changed: 2021-22 keeps the provisional followed-up rows.  Written up in
+    `CotedIvoire/_/CONTENTS.org` (the 2026-12-20 section).
+
+**Q1b. (new, for the maintainer) The 57 keys the `vague` tie-break cannot settle.**
+
+- *Options.*
+  (i) Extend core's rule.  Before the occurrence rule, the hook reduces each undecided key to its most
+  complete row (`country.most_complete_row`, the selector core's audited collapse already applies to the 15
+  followed-only keys).  Then drop the 69 key-less rows.  Both steps are counted and registered (a selection
+  entry and a deletion entry), and A3 is served.  Cost: a choice no CIV document states, though it is the
+  library's own; a reported shock that shares a key with a followed-up row loses to it.
+  (ii) Drop the 57 keys (127 rows), counted and registered as a deletion.  Cost: 15 keys served today are
+  lost.
+  (iii) Serve A3 only for households with one block or a settled block (13,494 + 22), and keep the 146 others
+  on followed-up rows.  Cost: one wave served under two rules.
+  (iv) Keep the provisional state.
+- *Recommendation.*  (i): it is the rule core already applies to this wave's followed-up collisions.  10 of
+  the 57 differ only in the date.
+
 **Q2. Where is "Non-concerné is kept" recorded?**  *(#2159's second half)*
 
 - *Finding.*  #2159 asks for "a tier-B `keep` record in the country's
@@ -126,6 +165,11 @@ The two narrowing drafts in `.coder/ledger/sweep-ehcvm-shocks-20261218.md`
   build fingerprint; plus one re-warm per country whose file changes).
 - *Recommendation.*  (a).  Not done here beyond this note: the lane may touch
   only the Mali/Niger mappings for #2159.
+- **RULED (maintainer, 2026-12-20): (a).**  Done: a dated note beside the shocks section of each EHCVM
+  country's CONTENTS (Togo, Benin, Senegal, Burkina Faso, Guinea-Bissau new sections; Mali, Niger and Cote
+  d'Ivoire inside this lane's 2026-12-20 entries).  Each note names the generated `role: keep` entries.
+  Guinea-Bissau's records the gap: `Não abrangido` is not a tier-A phrase, so neither wave has a generated
+  entry.  CONTENTS is not a build input (0 hashes, measured below).
 
 **Q4. A fifteenth `Manquant` mapping that #2159's census missed: Niger 2011-12 shocks `9.0: False`.**
 
@@ -154,11 +198,16 @@ The two narrowing drafts in `.coder/ledger/sweep-ehcvm-shocks-20261218.md`
   extra hash cost if bundled); (b) leave it.
 - *Recommendation.*  (a), in this PR, if the maintainer agrees that ruling 3
   covers it.
+- **RULED (maintainer, 2026-12-20): (a).**  Done in `2489ac5eb`: the three `9.0: False` -> `9.0: null`.
+  Measured below.
 
 **Q3. (carried, not mine to decide)** the `lsms_library/data_info.yml` prose
 "Served under THE RULE today (GH1917)" still names only the #1917 countries;
 it now omits five (Togo, Benin, Guinea-Bissau, Senegal, and partly Cote
 d'Ivoire).  Left: shared file, documentation only.
+- **Directed (coordinator, 2026-12-20): update it.**  Done: the sentence now names the thirteen countries,
+  with Cote d'Ivoire 2021-22 "on its followed-up rows only".  One hunk, documentation only; hash result
+  below.
 
 ## Measurements
 

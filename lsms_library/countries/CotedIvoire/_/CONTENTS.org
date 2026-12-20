@@ -1761,6 +1761,31 @@ fourth strategy, which has no slot but is keyed; Mali's hook does not key that c
 *Cost.*  The new =_/cotedivoire_shocks.py= moves every Cote d'Ivoire hash: 21 of 21 =Country._table_cache_hash=, 126 of
 126 =Wave._input_hash=, its =framework_imports_fingerprint=; no =build_transforms_fingerprint=.
 
+*2021-22's keys, ruled and not applied (2026-12-20).*  The maintainer ruled the provisional state's question (ledger
+§6 Q1, option (b)): drop the key-less rows, counted; where a household's block repeats, keep the block whose =vague=
+agrees with the household's cover (=s00_me_civ2021.dta=); register both; then serve the rule.  The ruling also says to
+count what the tie-break cannot settle and to stop if anything stays undecided.  It does: measured on the raw file (probes
+=ehb-probe-civ-hh=, =ehb-probe-civ-keys=, 2026-12-20), the cover's =vague= cannot tell the repeated blocks apart.
+- The cover is clean: 13,693 households, one =vague= each (1 or 2), no blank or repeated key.
+- 168 households carry the 22-row block two to nine times.  The tie-break settles 22 of them: exactly one block
+  carries the cover's =vague= and the other has none.  In 128 every row carries the cover's =vague=, in 2 more than
+  one block does, in 14 no row does (the file's =vague= is blank), and 2 have no cover row: 146 undecided.
+- On the rows the rule would serve (=s14bq02= = 1, a =menage=: 15,404), 61 (household, shock) keys hold 135 rows.
+  One key is settled by the tie-break and 3 because their candidate rows are identical.  *57 keys, 127 rows, in 30
+  households stay undecided*: every row carries the cover's =vague=, and the rows differ, in the date (=s14bq03=, 54
+  keys; the only difference in 10) and in the effect and coping answers.  42 of the 57 involve a reported shock with
+  no follow-up; 15 are followed-up rows only, which core's audited collapse already resolves today.
+- The key-less rows: 69 reported shocks have no =menage= (31 not followed up, which the ruling names, and 38 followed
+  up, which core's collapse already deletes as NaN keys).
+So nothing was changed: 2021-22 keeps the followed-up rows, as above, and the options for the 57 keys are with the
+maintainer again (ledger §6 Q1, "undecided after the tie-break").
+
+*=Non-concerné= is kept* (ruled 2026-12-20, GH #2159, option (a)): the generated tier-A table is the record.
+=_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19; also Stata =.d=, its second spelling, in five
+of the six) and of =s14bq04a= .. =f= (2021-22) as =skip= with =role: keep=, so the decode leaves it to the =Affected*=
+mappings, which serve it =False=.  No curated =_/missing_codes.yml= entry is written: the curated schema has no keep
+decision, and the loader refuses a curated entry on a code the generated table holds.  No hash moves.
+
 * 2026-11-13 -- =plot_inputs=: a missing unit is =Unknown= in both waves (GH #1118)
 
 Both wave scripts filled a blank used unit =s16bq03b= with a minted ='Manquant'=; both now write
