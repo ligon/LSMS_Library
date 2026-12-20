@@ -217,10 +217,31 @@ tests: `test_gh1742_malawi_cluster_empty_digest.py`,
 `test_gh1742_stock_positive_wrappers.py`,
 `test_gh1045_niger_month_receipt_scope.py`).
 
-**Mutant** (caught): drop `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` from
-`_EXCLUDED_CONSTANTS` -> the test fails.
+**Mutants** (both caught): M1 drop `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` from
+`_EXCLUDED_CONSTANTS` -> the test fails at its membership assertion
+(`cache-g9-t1`); M2 the same drop with that assertion removed from the test
+copy -> the movement check itself fails, naming 4 btf scopes and the owner
+table and wave keys (`cache-hp-g9/mutant2.txt`).
 
-**Hash probe.**  See §8.2.
+**Hash probe** (whole corpus, node step `cache-hp-g9`):
+
+| kind | `d70c4622f` -> `63cc9a82e` (one-time move) | renewal at `63cc9a82e`: `_MALI_CROP_MAKE_DIGEST` set to the EHCVM-A lane's new value |
+|---|---|---|
+| `_table_cache_hash` | 559 / 559 | **0 / 559** (the same renewal moved 559 / 559 before) |
+| `Wave._input_hash` | 2,315 / 2,345 (30 `None` both sides) | **0 / 2,345** |
+| `build_transforms_fingerprint` | 45 / 45 | **0 / 45** |
+| `framework_imports_fingerprint` | 0 / 38 | 0 / 38 |
+
+The whole-corpus renewal probe renewed Mali only (its Malawi substitution
+looked for a double-quoted literal; the constant is single-quoted, so it did
+not apply).  The other five are covered per constant by the in-suite test.
+The one-time move rides the same re-warm as #1069 and #2037.
+
+**Prose corrected.**  `Malawi/_/CONTENTS.org` (2026-12-11 entry) said a
+renewal "moves every hash in the corpus" and that the constant "is a hash
+input"; a dated bracket note now says neither holds since G9 Q2.  CLAUDE.md's
+date-parse table said `_replay_grain_audit` was "Not on this list" of excluded
+read-side callables; it is now, since #1069 (corrected in the same commit).
 
 ---
 ### Phase 3 — verification (fill at task end)
