@@ -3861,7 +3861,8 @@ The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first record
 - Section event months mostly agree:
   - The credit question asks "When was the loan obtained within the past 12 months?" (=s15q06a/b=, Ethiopian calendar).
     All 1,032 dated loans fall in exactly twelve whole months, Ginbot 2013 to Miazia 2014: 102 in Miazia 2014, none in Ginbot 2014 (9 May-7 June 2022), and none in Miazia or Pagume 2013.
-    That fits Section 15 being answered in Miazia. It also fits a twelve-month window fixed for everyone, under which no Ginbot loan could be recorded whatever the interview date. The release does not separate the two.
+    That fits Section 15 being answered in Miazia. It also fits a twelve-month window fixed for everyone, under which no Ginbot loan could be recorded whatever the interview date.
+    The questionnaire and the manual (PDF p. 62-63, printed p. 61-62) word the window as "the past 12 months", relative to the interview, and give no calendar range. A range fixed in the CAPI program would show in neither, so the release does not separate the two.
   - Two other fields favour the first reading. Expected repayment months of unpaid loans (=s15q09a/b=) jump at Miazia: 6 in Megabit, 46 in Miazia, 80 in Ginbot. Household departures (=s1q24a/b=) fall from 75 in Megabit to 14 in Miazia and 2 in Ginbot.
   - Not every field agrees. 11 departures are dated Sene to Pagume 2014. 13 enterprises in 13 households started in Ginbot or Sene 2014 (=s12bq08a/b=), 10 of them in one Benishangul Gumuz EA (=060206088800203=) whose PH dates are 18-29 April; 5 of those 10 say Sene, which starts on 8 June.
   - So, for rural households, Sections 1 and 15 were mostly answered before about 9 May and 6A later, and the household questionnaire took more than one contact.
@@ -3890,7 +3891,7 @@ The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first record
 - 18 rural households have only out-of-window PH dates (above).
 - One PH-dated household, =040804088800112044= (2022-06-01), has no household cover. The 1,475 above is therefore 1,474 + 1.
 - 40 post-planting households are not in the household cover (BID §7: 40 households with "only PP and livestock data").
-  4 of them also have PH-cover rows (the household above, and 3 =##N/A##), which sits oddly with "only PP and livestock data".
+  4 of them also have PH-cover rows (the dated household above, and 3 whose PH date is =##N/A##=), which sits oddly with "only PP and livestock data".
 
 *For matching to weather or prices,* use the documented window: 6A asked between mid-May and 30 June 2022, recall about 8 May to 30 June 2022.
 For rural households the data agree with it in direction (not during Lent). For urban households it rests on BID §7 alone.
