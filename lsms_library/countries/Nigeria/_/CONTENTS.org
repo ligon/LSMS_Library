@@ -6426,3 +6426,35 @@ W3-W5 have their own counts above, taken on served attached rows rather than raw
 The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
+
+* 2026-12-20 -- A reused post-planting cluster's =Region= is not always the household's zone (GH #2022)
+
+*Idiosyncrasy.*  Nigeria is post-planting/post-harvest, and the approved W4/W5
+same-location rule ("Labelled same-location PH answers", above) gives a PH
+household with =ea=0= and the labelled same-location answer the complete
+=state/lga/ea= of its own PP cover.  Zone is not an operand of the rule
+(=derive_ph_same_location_v= reads =state=, =lga=, =ea= and =hhid=), and the
+household keeps every PH attribute, its zone (=Region=) included.  So where
+its PH zone differs from the zone of the cluster it reuses, =cluster_features=
+holds two =Region= values on one =(t, v)=; Site 2 reports the disagreement
+(=GrainCollapseWarning=) and serves one household's row, and a
+=market='Region'= join gives that household, or its cluster-mates, a Region
+its own cover does not record.
+
+*Measured* 2026-12-20 on development =04325397a= (cold, private root): of the
+reused households, 2 of 20 in 2019Q1 (cover zones North East and South West,
+both served South East) and 2 of 31 in 2024Q1 (North East served South East;
+South East served South West) have a cover zone that differs from the served
+cluster =Region=, labels compared without their code prefix.  These are the
+four households the issue found by matching cover, roster and food zones;
+the issue counts 18 and 42 positive consumption lines on them.
+
+*Not changed.*  The approved identity rule is left alone: the zone conflict
+is evidence about the household's answers, not a reason to change its
+cluster on this evidence alone.  The registry's assumption text
+(=_/derivations.yml=, =Nigeria::sample::ph-same-location=) now names zone.
+A caller matching prices or rainfall by =market='Region'= should check these
+households' own =Region= on the PH cover.  Tests: the synthetic case in
+=tests/test_gh1120_nigeria_same_location.py=
+(=test_ph_zone_conflict_keeps_identity_and_shows_two_regions=) and the
+cache-gated count in =tests/test_gh2022_nigeria_ph_zone_aggregate.py=.
