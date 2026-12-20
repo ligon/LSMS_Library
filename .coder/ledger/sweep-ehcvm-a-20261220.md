@@ -109,7 +109,9 @@ Before committing it after a ruling: check `load_decisions` accepts it (the vari
 | #1235 | `ff669839c` + `33a747318` | Côte d'Ivoire `CONTENTS.org`; see the slip below |
 | #1904 | `d9290d490` | four scripts deleted, `CONTENTS.org`, `latest.csv`, two tests |
 | #2083 | `e413b640a` | two wave `mapping.py` hooks, a test, Mali `CONTENTS.org` |
-| #2009 | `ef517f183` + `6ae821211`, `ccfacd046` | Mali wiring, Makefile and both pins, a test, Mali and Burkina `CONTENTS.org`; the two follow-ups correct the pay-test wording in the two `CONTENTS.org` entries (0 hashes) |
+| #2009 | `ef517f183` + `6ae821211`, `ccfacd046`, `957cb7548`, `f2f233bc9` | Mali wiring, Makefile and both pins, a test, Mali and Burkina `CONTENTS.org`; follow-ups: pay-test wording in the two `CONTENTS.org` entries, the gate counts, and the coverage regrade of the two new cells (`CONTENTS.org` and `latest.csv` only, 0 hashes) |
+
+**"One commit per issue" is not met for #1235 (two commits) and #2009 (five).** #2009's four follow-ups are documentation and the coverage snapshot, added after review; tests and hashes were measured at `ef517f183`, and nothing after it touches code. The ledger itself is its own commit.
 
 **Staging slip, corrected forward.** `ff669839c` (issue 1235, meant to be documentation only) also carried the four deletions staged for issue 1904. The post-commit hook had already published it, and a rewrite would need a force push, so `33a747318` restores the four files byte for byte from `caf638044` and `d9290d490` deletes them again under issue 1904. Net: the issue 1235 pair changes `CONTENTS.org` only; issue 1904 carries its own deletions. A squash merge loses nothing.
 
@@ -128,7 +130,7 @@ Scripts in `scripts-ehcvma/`; outputs in `out/<step>`. `measure.py` builds every
 | 2021-22 | cold / warm | string | 6,119 | 0 | float64 | 6,119 |
 | 2021-22 | bypass | object | 6,119 | 6,119 | float64 | 6,119 |
 
-Wave parquet `large_string` -> `double`; cold, warm and bypass frames identical at head; decoded rows (1,365 and 24) stay NA. `Country('Mali').cluster_features()` unchanged (`Float64`; 989 / 953 / 544 / 511 complete pairs by wave). Full Mali `ea-base-ml` vs `ea-ml-2083` (`out/ea-cmp-ml83.txt`): all 23 tables frame-equal, identical warnings.
+Wave parquet `large_string` -> `double`; cold, warm and bypass frames identical at head; decoded rows (1,365 and 24) stay NA. That an existing text parquet is not served after the change rests on the hash design (`mapping.py` is a build input of `Wave._input_hash`; the probe in §9 shows all 96 Mali wave hashes move), not on a transition run. `Country('Mali').cluster_features()` unchanged (`Float64`; 989 / 953 / 544 / 511 complete pairs by wave). Full Mali `ea-base-ml` vs `ea-ml-2083` (`out/ea-cmp-ml83.txt`): all 23 tables frame-equal, identical warnings.
 
 **#2009 (Mali EHCVM plot_labor).** `pl2009.py`, step `ea-pl-2009` (head state):
 
@@ -145,9 +147,12 @@ Wave parquet `large_string` -> `double`; cold, warm and bypass frames identical 
 - The issue's counts: positive family days 3,057 / 2,691 households, reproduced exactly; positive non-family 2,390 / 1,965, of which 2,386 / 1,965 get a hired row. The gap is the 10 parcels in 2018-19 with workers or days but every pay cell blank (0 in 2021-22): nothing to serve while hired days are NA.
 - Served totals equal the raw household sums (family days and wages, both waves).
 - No family day cell equals 99 / 999 / 9999; 15 and 22 parcel sums do and are served as sums. 0 and 3 family cells are 0.
+- Gates against grids (`gate2009.py`, step `ea-gate-2009`): under a "Non" at 16A.32/34/36 (family) or 16A.38/40/42 (non-family) no day, worker or pay cell is filled, in either wave; no hired row has all three non-family gates "Non". Every pay cell of 0 (1,869 / 1,679 / 2,823 by phase in 2018-19; 1,164 / 1,086 / 1,674 in 2021-22) has a worker count or days in its category, so of the hired rows with `Wage` 0 (1,610 and 1,249) none is an empty category. 14 and 7 parcels answer "Oui" to a family gate and report no day (no row).
 - Every labour parcel has a `crop_production` record (7,227 and 6,574); 96 and 297 crop parcels have no labour row.
 - `plot_labor(waves=[w])` equals the all-wave slice for all four waves. `Feature('plot_labor')(['Mali'])` 73,455 rows, unique index; with Burkina Faso and Niger 143,483 (16,987 / 73,455 / 53,041), unique, Mali's part equal to Mali alone.
 - Full Mali `ea-base-ml` vs `ea-ml-2009` (`out/ea-cmp-ml09.txt`): 22 of 23 tables frame-equal (crop_production 50,752 included, so the renewed pin keeps the strict-Make route); `plot_labor` 52,057 -> 73,455, the 2014-15 (14,843) and 2017-18 (37,214) slices frame-equal, 21,398 new rows. The only new warning is `ClusterIdentityWarning` on `plot_labor` (the table now spans the declared 2017-18 -> 2018-19 boundary). No `QuantityImplausibleWarning` on the EHCVM waves (the 8 EAC-I 2017-18 rows are as at base).
+
+- Coverage: `bench/matrix.py --countries Mali --features plot_labor` at `957cb7548` (step `ea-mx-ml`) grades 2018-19 `sane` 11,560 and 2021-22 `sane` 9,838 (`warn: index_levels_match_scheme`, as the EAC-I cells, which are unchanged); `latest.csv` updated in `f2f233bc9`. `absent_verdicts.csv` holds no Mali `plot_labor` row.
 
 **#2081, #2007, #1235 (diagnoses).** Numbers in the countries' `CONTENTS.org` entries; scripts `eaci_check.py` (steps `ea-eaci*`), `civ350.py` (`ea-civ350`), `s16a_check.py`, `wagecheck.py` (`ea-wage`).
 
@@ -162,6 +167,8 @@ Wave parquet `large_string` -> `double`; cold, warm and bypass frames identical 
 
 Reading: the renewed digest constant (#2009) is the whole corpus-wide movement; it is a positive control in itself (one constant, every `btf`), and restoring it in-process returns every `btf` and every other country to base, which attributes it. Without it, the branch moves exactly Mali (all tables: wave `mapping.py`, `mali.py`, the Makefile, the new wave scripts) and Côte d'Ivoire (all tables: four wave `_/` directories lost a `.py`). Burkina Faso moves nothing (its only change is `CONTENTS.org`), nor do the five documentation-only commits.
 
+**Documentation-only commits, measured:** `hashprobe.py` at `33a747318` (the five `CONTENTS.org` commits plus the restore) against base: 0 of 559 tables, 0 of 2,345 waves, 0 of 45 `btf`, 0 of 38 `fwimp` (`out/ea-hash-docs`). The later commits after `ef517f183` touch `CONTENTS.org`, `latest.csv` and this ledger only, none a build input.
+
 Other lanes' countries moved, all through the constant only: Uganda, Tanzania (labour lane), Togo, Benin, Guinea-Bissau, Senegal (EHCVM-B), Malawi, Ethiopia, Nigeria, Niger (their lanes), and every other country. This rides the pending #2155 corpus re-warm (`git tag --contains c602eb137` is empty); §6 Q2 proposes ending the coupling.
 
 ## §10 Tests and mutants
@@ -175,28 +182,34 @@ Other lanes' countries moved, all through the constant only: Uganda, Tanzania (l
 
 The first `a x b` mutant in `run2009.sh` multiplied NaN-bearing rows and left the served frame unchanged, so it was not a mutant; `mut_axb.py` (a true `a x b` sum) is, and the test catches it.
 
-Touched-area suite at head (`runtests.sh`, step `ea-tests-head`, 123 files: every Mali, Burkina Faso, Côte d'Ivoire and EHCVM test file plus `test_coverage_matrix.py`, `test_docs_coverage_hook.py`, `test_feature_vocabulary.py`, `test_failure_is_not_absence.py`, `test_gh1960_plot_labor_site_q.py`, `test_derivations.py`, `test_schema_consistency.py`, `test_build_transform_hash.py`; `-n 6 --dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`): running when this ledger was first committed; result recorded below when it lands.
+Touched-area suite at head (`runtests.sh`, step `ea-tests-head`, 123 files: every Mali, Burkina Faso, Côte d'Ivoire and EHCVM test file plus `test_coverage_matrix.py`, `test_docs_coverage_hook.py`, `test_feature_vocabulary.py`, `test_failure_is_not_absence.py`, `test_gh1960_plot_labor_site_q.py`, `test_derivations.py`, `test_schema_consistency.py`, `test_build_transform_hash.py`; `-n 6 --dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`): **4,013 passed, 1 skipped, 0 failed** (19 min 55 s; measured at `ef517f183`). Second batch at `f2f233bc9` (step `ea-tests2-head`), the corpus-census and Mali-touching files the name filter missed (`test_962_unit_sentinel`, `test_categorical_mapping_resolution`, `test_categorical_key_resolver`, `test_gh1045_parse_datetime`, `test_gh1509_build_time_food_api_dependency`, `test_module_shadowing`, `test_no_build_input_in_contents_org`, `test_windows_portability`, `test_gh1983_review_fixes`, `test_gh1742_warm_wave_shape_receipt`, `test_gh1696_registered_s16a`, `test_gh1696_parcel_country_carrier`, `test_feature_canonical_index`, `test_gh1288_categorical_generation`, the two `test_gh1045_*_crop_month_*`, `test_gh866_stale_country_parquet_not_laundered`, `test_currency*`, `test_community_prices_variety`, `test_food_expenditure_coverage`, `test_gh1487_kg_subset_is_a_slice`, `test_gh1512_followups`, `test_gh1528_sold_condition`, `test_gh1562_coping_build`, `test_gh1710_*`, `test_gh926_packaged_categorical_encoding`, `test_gh1226_s05_shared_variety`, `test_gh1063_roster_order`, `test_gh1462_niger_dry_season`; 31 files): **1,130 passed, 16 skipped, 0 failed** (20 min 13 s). Every skip is cache-gated or environmental: 10 `test_gh866_*` cells "not warm", two `test_gh1045_parse_datetime` (Mali, Tanzania `interview_date` not cached), three `test_feature_canonical_index` ("fewer than three crop_production / plot_labor / plot_inputs caches are warm", so the cross-country `plot_labor` index check did not run here), one `LSMS_EXPECTED_ROOT` unset. The private roots are empty, so cache-gated tests skip rather than fail.
+
+Pins searched: no test pins Mali `plot_labor` at 52,057 rows or at two waves, or Côte d'Ivoire 1985-89 `food_expenditures` other than `test_failure_is_not_absence.py` (changed); `tests/test_gh1287_mali_actual_declarations.py` already lists all four waves.
+
+Scratch merge with the labour lane (step `ea-mlab`: a node clone of `sweep/labor-gate-20261220` at `1d9ab3c07`, `git merge f2f233bc9`, auto-merged `country.py`): `tests/test_plot_labor_derivations.py`, `test_derivations.py`, `test_gh2009_mali_ehcvm_plot_labor.py`, `test_gh1831_mali_plot_leaf_enrollment.py`, `test_mali_plot_labor_source.py`, `test_gh1960_plot_labor_site_q.py`: **100 passed**. So the labour lane's derivation census accepts Mali's unstamped EHCVM family rows (its rule lists only countries that stamp).
 
 `git diff --check 04325397a...HEAD`: clean.
 
 ## §11 merge-tree
 
-`git merge-tree --write-tree <branch> HEAD` at head `ef517f183`, fetched 2026-12-20:
+`git merge-tree --write-tree <branch> HEAD` at head `f2f233bc9`, refetched 2026-12-20:
 
 | branch (tip) | shared files | result |
 |--------------|--------------|--------|
-| `sweep/labor-gate-20261220` (`2c2604f12`) | `lsms_library/country.py` | clean |
+| `sweep/labor-gate-20261220` (`1d9ab3c07`) | `lsms_library/country.py` | clean (and the scratch merge's tests pass, §10) |
 | `sweep/ehcvm-b-20261220` (`bfe8fc63c`) | Côte d'Ivoire and Mali `CONTENTS.org` | clean |
-| `sweep/nigeria-niger-20261220` (`459718ebc`) | `lsms_library/country.py` | clean |
-| `sweep/malawi-ethiopia-20261220` (`a96ce43c8`) | none | clean |
-| `sweep/uganda-rulings-20261220` (`9f53159a7`) | none | clean |
-| `development` (`a23c2eaa4`) | none | clean |
+| `sweep/nigeria-niger-20261220` (`f5691b313`) | `lsms_library/country.py` | clean |
+| `sweep/malawi-ethiopia-20261220` (`a3f46cbe3`) | none | clean |
+| `sweep/uganda-rulings-20261220` (`7a0650200`) | none | clean |
+| `development` (`6298deda7`) | none | clean |
+
+Textual merges only, apart from the labour-lane scratch merge; the others' interplay is untested.
 
 ## §12 Draft PR body
 
 > **EHCVM-A sweep 2026-12-20: Mali EHCVM plot_labor and Wave GPS, Côte d'Ivoire legacy scripts, five country notes**
 >
-> - Addresses #2009. Mali EHCVM 2018-19 and 2021-22 `plot_labor` from s16a: family `PersonDays` (sum of the members' day cells) and hired `Wage` (sum of the totals paid, never multiplied). Hired `PersonDays` is NA until the unit of the form's "Jours" column is ruled on (the form says a total per category; the data lean to days per worker, which Burkina Faso and Niger serve as `a x b`). 21,398 new rows; EAC-I rows and every other Mali table unchanged. The Makefile rule change renews `country._MALI_CROP_MAKE_DIGEST`, which is in every table's build fingerprint: a corpus-wide cold re-warm, riding the pending #2155 re-warm.
+> - Addresses #2009. Mali EHCVM 2018-19 and 2021-22 `plot_labor` from s16a: family `PersonDays` (sum of the members' day cells) and hired `Wage` (sum of the totals paid, never multiplied). Hired `PersonDays` is NA until the unit of the form's "Jours" column is ruled on (the form says a total per category; the data lean to days per worker, which Burkina Faso and Niger serve as `a x b`). 21,398 new rows; the gates agree with the grids and no hired row with `Wage` 0 is an empty category; the two coverage cells regrade `absent` -> `sane`; EAC-I rows and every other Mali table unchanged. The Makefile rule change renews `country._MALI_CROP_MAKE_DIGEST`, which is in every table's build fingerprint: a corpus-wide cold re-warm, riding the pending #2155 re-warm.
 > - Resolves #2083. Mali EHCVM `Wave.cluster_features` served every GPS number as text on cached reads (362,183 and 6,119 values at base); each wave's `mapping.cluster_features` now casts to `float64` before the write and raises on non-numeric text. `Country` / `Feature` unchanged. The generic `to_parquet` case is split out (residual below).
 > - Resolves #1904. The four Côte d'Ivoire 1985-89 wave `food_expenditures.py` scripts (unrunnable, `(j, t, m)`) are deleted; the four coverage cells regrade `dropped` -> `absent`; all 21 Côte d'Ivoire tables frame-equal.
 > - Resolves #2081. All 19 Mali EAC-I 2014-15 totals over 168 h are a main job plus an in-range second job; no source value is out of range and no calculation error. Documented in `Mali/_/CONTENTS.org`; nothing capped.
