@@ -6502,6 +6502,68 @@ and filled on every row holding a sale: on a harvest row =Unit_sold= is =u=, by 
 - *No two-line trap.*  A crop on one plot in two rows goes through the ladder; =0= sales in any wave have 2+ rows stating a harvest on ONE plot and reach Farm-level.
   115 records (3.21M MWK) on 2+ plots have one row stating a harvest; Nigeria's ruling A was not extended to them.
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen.  It names
+a served =crop_production= row whose =Quantity_sold= exceeds its =Quantity=.
+It runs only on the pairs a country declares comparable in
+=_/comparable_sets.yml=, which is not a build input (=.yml=).  The screen is
+=lsms_library/comparable_sets.py=, and it reports on Site Q's channels:
+=quantity_reports()=, =SaleAboveHarvestWarning=, =LSMS_QUANTITY_STRICT=.  No
+value moves.
+
+*The idiosyncrasy.*  Module I asks the sale in its OWN unit and its OWN
+shelled/unshelled state ("the SALE has its OWN unit", GH #824; "its OWN
+condition too", GH #833).  A household-crop sale reaches a plot's harvest row
+through the sale-basis ladder.  It reaches a =Farm-level= row when no single
+row holds it (GH #1457).  Under R1 it can also sit on a sole row in another
+unit, keeping its own =Unit_sold=.  So equal labels on one row are the only
+like-with-like pairs, and the set is GH #2140's:
+- waves 2010-11 to 2019-20;
+- =u= Kilogramme or 50 kg Bag;
+- a stated S / U / not-applicable condition, equal on both sides
+  (=unknown_condition=, the ladder's wildcard, is never compared);
+- Module G lines (=production_obs= =reported:G:<code>=), not code 48;
+- a positive sale value.
+
+Module G code 48 is the Other (specify) slot, read under several texts (GH
+#1228).  Module P asks no condition and covers 12 months, so it is outside
+the set.  2024-25 is not declared: every positive sale that wave is a
+=Farm-level= row.
+
+Measured cold on the served frame at base =04325397a= (node step =a5-m3=):
+
+| wave    | sale rows | Farm-level | outside set (Module P / code 48) | unit mismatch | unit outside set | condition mismatch | other uncheckable | judged | above | above 2x | GH #2140 |
+|---------+-----------+------------+----------------------------------+---------------+------------------+--------------------+-------------------+--------+-------+----------+----------|
+| 2010-11 |     7,379 |      1,431 |                            1,055 |           724 |            1,126 |                136 |                29 |  2,878 |    70 |       50 | 69 / 2,865 |
+| 2013-14 |     2,598 |        528 |                              437 |           205 |              369 |                 33 |                25 |  1,001 |    15 |       10 | 15 / 995 |
+| 2016-17 |     7,412 |      1,635 |                              722 |         1,055 |              854 |                126 |                31 |  2,989 |    75 |       43 | 75 / 2,989 |
+| 2019-20 |    11,179 |      2,673 |                            1,558 |         1,117 |            1,264 |                268 |                10 |  4,289 |   101 |       70 | 101 / 4,289 |
+
+"Other uncheckable" is the rows with no harvest quantity, no sale quantity, a
+unit unrecorded or a condition unrecorded.  Every raw pair of the issue's rule
+is a served judged pair: the comparison is on household, crop, unit,
+condition and both quantities.  The 19 served pairs the rule lacks are named
+row by row (node steps =a5-d3= / =a5-d4=):
+- 2010-11, 13 pairs.  In 9, the household has two Module G lines of the crop,
+  so the issue's rule drops the repeated key.  In 5 of the 9, the two lines
+  share the sale's unit and condition and are served as one row whose
+  =Quantity= is their sum (20 + 15 = 35 bags).  In the other 4, one of the
+  two lines is in the sale's unit and condition.  In 3, Module I has two
+  records of the crop: 104016040092's 10 and 15 bags are served as 25 against
+  a 17-bag harvest, which is the one extra flag.  In 1, =ag_i01= is blank but a
+  quantity and value are recorded.
+- 2013-14, 6 pairs.  In 5, Module I repeats the crop: 4 of these pair a sale
+  record with an =ag_i01 = 2= record, and 1 has the second sale in another
+  unit.  In 1, =ag_i01 = 2= yet a quantity and value are recorded.
+Above twice comes to 173 over the four waves, as in the issue: 52 in
+kilograms plus 121 in bags.  The extra flag is not above twice.
+
+A flag is not a verdict.  Module I asks about the household's sales of the
+crop, and a single plot's Module G line holds the household's whole harvest
+of it only because the ladder attaches a sale to a single-plot crop.  A sale
+can still come from earlier stock, and either answer can be mis-keyed.
+
 * 2026-11-06 -- shocks: food purchases and food stocks are separate answers
 
 Module U asks =hh_u03d= about food stock(s) and =hh_u03e= about food

@@ -346,7 +346,10 @@ def test_invalid_yaml_is_refused(root):
 
 #: The served waves each shipped file declares.  The cache-gated class below
 #: checks that every one of them is held and matched on the served frame.
-SHIPPED: dict[str, set[str]] = {}
+SHIPPED = {
+    "Malawi": {"2010-11", "2013-14", "2016-17", "2019-20"},
+    "Ethiopia": {"2013-14", "2015-16", "2018-19", "2021-22"},
+}
 
 
 def test_every_shipped_file_loads():
@@ -426,7 +429,12 @@ def test_no_shipped_fingerprint_contains_the_screen():
 #: a5-m3 and the head build); the issues' own counts are in the ledger
 #: (.coder/ledger/a5-sale-screen-20261220.md).  A movement here is a data change
 #: to explain, not a pin to bump.
-PINNED: dict[str, dict[str, tuple[int, int, int, int]]] = {}
+PINNED = {
+    "Malawi": {"2010-11": (2878, 70, 50, 0), "2013-14": (1001, 15, 10, 0),
+               "2016-17": (2989, 75, 43, 0), "2019-20": (4289, 101, 70, 0)},
+    "Ethiopia": {"2013-14": (142, 12, 10, 13), "2015-16": (39, 1, 1, 0),
+                 "2018-19": (15, 1, 1, 0), "2021-22": (40, 2, 1, 0)},
+}
 
 
 @pytest.fixture(scope="module", params=sorted(PINNED))

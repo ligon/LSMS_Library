@@ -4831,6 +4831,71 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 
 =Derivation= gains =hh-crop-sale-single-row= on the §9 rows already holding a §11 sale, beside any window key, and that and =Unit_sold= are all that move on them.
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen.  It names
+a served =crop_production= row whose =Quantity_sold= exceeds its =Quantity=.
+It runs only on the pairs a country declares comparable in
+=_/comparable_sets.yml=, which is not a build input (=.yml=).  The screen is
+=lsms_library/comparable_sets.py=, and it reports on Site Q's channels:
+=quantity_reports()=, =SaleAboveHarvestWarning=, =LSMS_QUANTITY_STRICT=.  No
+value moves.
+
+*The idiosyncrasy.*  A §11 sale is asked per holder and crop.  It sits on a §9
+row only where the holder-crop has one served §9 line.  Its quantity sits
+there only where the sale's unit equals =u= (above, "=Quantity_sold= on a §9
+row stays as it is").  Every other sale is a =Farm-level= row (GH #1457).
+
+The set is GH #2140's:
+- the five cereals Barley, Maize, Sorghum, Teff and Wheat, which are
+  temporary crops, so the W4/W5 permanent-crop window (GH #1256) does not
+  reach them;
+- =u = 'Kg'= on both sides;
+- §9 lines (=reported:crop_code:= in W2/W3, =reported:crop_id:= in W4/W5);
+- positive receipts;
+- 2013-14 to 2021-22.
+
+2011-12 is not declared: its §9 is short, and 821 of its 1,754 §11 sales have
+no §9 row (GH #1570).
+
+*2013-14's grams.*  W2 §11 records the sale as kilos (=ph_s11q03_a=) plus
+grams (=ph_s11q03_b=), and the library serves the kilos only ("the unread
+GRAMS component", below).  The issue adds the grams.  The set therefore
+declares =understated_by_up_to: 0.999=: the served sale can be up to 0.999 kg
+short of the recorded one.  A pair the shortfall could carry above the
+harvest is counted =indeterminate= and not judged.  A pair served above is
+above on the recorded answer too, so no flag is false.  The cost is 13
+pairs.  Of them, 1 is above on the issue's rule, Barley 50 kg harvested
+against 50 kg plus grams sold.  The other 12 have grams of 0 or blank, and the
+screen cannot tell those from the one.
+
+Measured cold on the served frame at base =04325397a= (node step =a5-m3=):
+
+| wave    | sale rows | Farm-level | outside set (crop) | no sale quantity | unit outside set (not Kg) | other uncheckable | indeterminate | judged | above | above 2x | GH #2140 |
+|---------+-----------+------------+--------------------+------------------+---------------------------+-------------------+---------------+--------+-------+----------+----------|
+| 2013-14 |     5,079 |      2,171 |              2,280 |              473 |                         0 |                 0 |            13 |    142 |    12 |       10 | 13 / 152 |
+| 2015-16 |     4,595 |      2,161 |              1,974 |              185 |                       235 |                 1 |             0 |     39 |     1 |        1 | 1 / 38 |
+| 2018-19 |     2,574 |      1,075 |              1,316 |               68 |                       100 |                 0 |             0 |     15 |     1 |        1 | 1 / 15 |
+| 2021-22 |     2,631 |      1,219 |              1,161 |               68 |                       142 |                 1 |             0 |     40 |     2 |        1 | 1 / 38 |
+
+"No sale quantity" means a §9 row with a sale value and no quantity: a sale in
+another unit.  "Other uncheckable" is a row with no harvest quantity.
+
+Every raw pair of the issue's rule is a served pair, judged or indeterminate.
+The comparison is on household, crop and both kilogram amounts (node step
+=a5-d5=).  The 6 served pairs the rule lacks are named:
+- 2013-14 Maize 150/90, 2013-14 Teff 50/50 and 2015-16 Wheat 200/200: the
+  holder-crop has a second §9 line with no quantity and no unit, so the issue's
+  rule drops the repeated key.
+- 2013-14 Teff 36/8: the grams are blank, which the issue's rule refuses.
+- 2021-22 Maize 30/50, the extra flag, and Maize 150/10: §11 lists the crop
+  twice, a sale record beside an =s11q07 = 2= record.  The second of these
+  also has two §9 lines with no quantity.
+Above twice is 13 over the four waves, the issue's count.
+
+A flag is not a verdict.  A sale can come from stock, and either answer can be
+mis-keyed.
+
 * 2026-11-08 -- W1 key representation and literal storage identity (GH #1570)
 
 The W1 producer formats household, holder, parcel and field through
