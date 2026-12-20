@@ -1573,6 +1573,55 @@ is below the head count in 35-77% of the rows with both (impossible for total pe
 3-18% in the family grids.  EHCVM's 16A "Jours" raises the same question (GH #2009), and the two
 are put to the maintainer together.
 
+** 2026-12-20 -- the EHCVM waves wired from s16a (GH #2009)
+
+The first sentence of this section ("not the two EHCVM waves") no longer holds.
+=2018-19/_/plot_labor.py= and =2021-22/_/plot_labor.py= call =mali.ehcvm_plot_labor= on
+=s16a_me_mli2018.dta= / =s16a_me_mli2021.dta=, one row per parcel and source, keyed
+=(t, i, plot_id, source)= with the same =plot_id= (={field}_{parcel}=) as =crop_production=.
+
+- =family=: =PersonDays= is the sum of the members' day cells =s16aq33b_*=, =s16aq35b_*=,
+  =s16aq37b_*= (preparation, maintenance, harvest; 66 slots in 2018-19, 93 in 2021-22).
+  =Wage= NA.  A parcel with no day reported gets no family row.
+- =hired=: =Wage= is the sum of the totals paid to the four non-family categories
+  =s16aq39c_*=, =s16aq41c_*=, =s16aq43c_*= (FCFA), never multiplied by the worker count.
+  0 is an answer (unpaid help) and is kept.  =PersonDays= is NA: the form asks for "le nombre
+  de jours total effectué par chaque catégorie", but =b < a= (fewer days than workers) on 39-61%
+  of the cells with both, and the pay per worker-day fits the data better than the pay per
+  total day (§ above and =.coder/ledger/sweep-ehcvm-a-20261220.md= §6 Q1).  Burkina Faso and
+  Niger serve =a x b=; which reading is right is put to the maintainer.
+- No =other= source: the EHCVM form has no mutual-aid block (=harmonize_labor_source= now
+  lists 2018-19 and 2021-22 for =family= and =hired= only).
+- The 3,286 2021-22 rows with no field or parcel (households that farm no parcel) carry no
+  labour and are dropped, as in =plot_features=.  A parcel repeated in the file is refused.
+- No cell is masked: no family day cell equals 99, 999 or 9999 (15 and 22 parcel sums do, and
+  are served as sums); 0 and 3 family day cells are 0.
+
+Measured cold in a private root (=scripts-ehcvma/pl2009.py=, step =ea-pl-2009=):
+
+| wave    | family rows | households | days    | hired rows | households | Wage (FCFA) | Wage 0 |
+|---------+-------------+------------+---------+------------+------------+-------------+--------|
+| 2018-19 |       7,003 |      3,057 | 625,376 |      4,557 |      2,386 | 103,035,575 |  1,610 |
+| 2021-22 |       6,343 |      2,691 | 568,549 |      3,495 |      1,965 |  77,741,780 |  1,249 |
+
+The issue's family counts (3,057 and 2,691 households) are reproduced exactly, and the served
+totals equal the raw sums per household.  Of its 2,390 and 1,965 non-family households,
+2,386 and 1,965 get a hired row: 10 parcels in 2018-19 report workers or days but no pay, and
+have nothing to serve while hired days are NA.  Every labour parcel has a =crop_production=
+record; 96 and 297 crop parcels have no labour row.  The EAC-I rows (14,843 and 37,214) are
+unchanged.  Each one-wave read equals its slice of the all-wave read, and =Feature= returns
+73,455 Mali rows with a unique index.  The table now spans the 2017-18 -> 2018-19 boundary, so
+a pooled read warns =ClusterIdentityWarning= (declared in =sampling.yml=).
+
+The family rows are member-day sums, the construction ruling U3 (GH #2142) registers as
+=::plot_labor::member-day-sum=; that entry and the =plot_labor= =Derivation= column arrive
+with the labour lane, so Mali's stamp is a residual of #2142.
+
+Cost: the two new wave targets change the Makefile's =plot_labor= rule, so both reviewed pins
+of it were renewed (=Independent Wave Leaves= in =data_scheme.yml= and
+=country._MALI_CROP_MAKE_DIGEST=).  The constant is in every table's build fingerprint, so
+this is a corpus-wide cold re-warm (§6 Q2 of the ledger).
+
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
 The framework is the sole country aggregator, under the settled GH #788 ruling.

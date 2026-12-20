@@ -694,11 +694,11 @@ accented cover labels pass through unchanged.
 # maps it to the canonical Preferred Label.  'other' is the EACI "free /
 # exchange / mutual-aid" labor the WB code calls "other (free) labor".
 #+name: harmonize_labor_source
-| Code   | Preferred Label | 2014-15 | 2017-18 |
-|--------+-----------------+---------+---------|
-| family | family          | x       | x       |
-| hired  | hired           | x       | x       |
-| other  | other           | x       | x       |
+| Code   | Preferred Label | 2014-15 | 2017-18 | 2018-19 | 2021-22 |
+|--------+-----------------+---------+---------+---------+---------|
+| family | family          | x       | x       | x       | x       |
+| hired  | hired           | x       | x       | x       | x       |
+| other  | other           | x       | x       |         |         |
 
 # harmonize_industry — the wage-work industry (`Industry` column) taxonomy
 # for people_last7days (GAP 3b, parity loop).  The WB MLI_EACI*.do code
