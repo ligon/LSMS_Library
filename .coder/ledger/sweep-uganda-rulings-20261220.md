@@ -648,6 +648,10 @@ test_gh1528_sold_condition, test_gh1457_malawi_farm_level_sales):
   five-component `Age`; fixed in `50660d694`). The U12 `HELD` B = 1,902 pin
   passed.
 - step `ugr-suite2` at `3679c497a`: **2,351 passed, 0 failed**, 69 skipped.
+- step `ugr-suite3` at `61af08331`: the 62 further test files that mention
+  Uganda by CONTENT and touch a moved table or helper (`rg -li uganda tests`,
+  filtered; selection by filename had missed two pin files already), plus the
+  narrowed U14 test: **3,114 passed, 0 failed**, 122 skipped, 4 xfailed.
 - step `ugr-final2` at `3679c497a`: household_roster, household_characteristics
   and crop_production frame-equal to the `cdae467f6` build, so the movement
   table below holds for the head; step `ugr-hp-final2`: the same hash
@@ -694,7 +698,16 @@ docstrings move nothing outside Uganda. Positive control (a no-op statement in
 28), 503 waves (125 / 154 / 224), 0 btf, 3 fwimp -- the documented footprint.
 Cost: one cold Uganda re-warm.
 
-**Scope checks:** `git diff --stat 04325397a...HEAD -- lsms_library/derivations.yml
+**CONTENTS edits outside the new dated entries** (additive, none in a labour
+passage): three one-line "Settled 2026-12-20" pointers -- under the GH #1198
+note that called serving 7A / 7B "#2152's question", and under the two
+passages that called the 2011-12 ages of 99 unresolved.
+
+**Scope checks:** `uganda.py`'s hunks against base end at base line 3,587
+(`plot_features_for_wave`, `CROP_VISIT_REFERENCE`, `crop_production_for_wave`,
+`CROP_COLMAPS`, `plot_inputs_for_wave`, `INPUT_COLMAPS` and the U4 seed-repeat
+block after it); the labour code starts at base line 4,037 (`LABOR_SOURCES`)
+and no hunk reaches it. `git diff --stat 04325397a...HEAD -- lsms_library/derivations.yml
 '*plot_labor*'` is empty; the `data_info.yml` hunks sit in the `plot_features`
 (line 697) and `plot_inputs` (2028) blocks, none in `plot_labor`;
 `git diff --check 04325397a...HEAD` is clean.
@@ -714,7 +727,7 @@ Resolves #2151
 Resolves #1988
 Resolves #2122
 Resolves #2101
-Resolves #2152
+Resolves #2152 (its scope, serving AGSEC7A/7B, is done; the code-table gaps found doing it are a new issue, R4)
 Resolves #2068
 Addresses #2153 (the ruled scope is done; status-only rows were ruled out)
 Addresses #2123 (`Value_purchased` served; the purchase-above-use check belongs to the shared sale/use diagnostic, A5, not here)
