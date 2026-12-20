@@ -6181,8 +6181,9 @@ set" is the raw sized pairs plus 28 (W1) and 33 (W2) pairs whose raw codes
 differ but fold to one served label.  Those are the issue's other 17 and 29
 flags, plus 5 and 3 that exist only after the fold.  They stay uncheckable.
 Serving the native size code, or a sold kg factor, would let the screen judge
-them.  =2011Q1= and =2013Q1= raise =QuantityImplausibleError= under
-=LSMS_QUANTITY_STRICT=1=.
+them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
+=2013Q1=, but both rounds already raise on another Site Q report, so neither
+newly raises (measured at head, node step =a5-h1=).
 
 * 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
 
