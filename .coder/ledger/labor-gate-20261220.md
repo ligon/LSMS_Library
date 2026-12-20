@@ -241,7 +241,8 @@ gate-implied member zeros; 236 and 245 plots have one member row.
 | 4 U3 | `8e2b15a3b` | `member-day-sum` stamped on every multi-cell sum, both countries; reducers union keys |
 | 5 U1, U2 | `d27d3f990` | Uganda `CONTENTS.org` entries; `transformations.total_labor_days` docstring |
 | 6 #2175 follow-ups | `af56fae1a` | Tanzania comments (`data_scheme.yml`, `livestock.py`, `categorical_mapping.org`), `sweep-tanzania` ledger, `CONTENTS.org`, the gh2003 test loop |
-| docs | this commit | `CONTENTS.org` entries for items 3 and 4 in both countries; this ledger's results and PR body |
+| docs | `71462cab0` | `CONTENTS.org` entries for items 3 and 4 in both countries; this ledger's results and PR body |
+| docs | this commit | the three-country `Feature` check, the head test run, the `market=` sentence, a Tanzania wage sentence, the coordinator notes |
 
 Idiosyncrasies that shaped the change (from each country's `CONTENTS.org`,
 read first, and from the files):
@@ -387,10 +388,44 @@ other countries' tables not built in that root (e.g. "fewer than three
 plot_labor caches are warm", "Nigeria/plot_labor not warm"); no Tanzania or
 Uganda served-tier test skipped.
 
+Node, head `71462cab0` (`af56fae1a..71462cab0` changes only the two
+`CONTENTS.org` files and this ledger; hash probe c6 -> c7: 0 / 0 / 0 / 0),
+step `lab-tests2`, the same data root plus a cold GhanaSPS `plot_labor`:
+- **Three-country `Feature('plot_labor')(['GhanaSPS', 'Tanzania', 'Uganda'])`**
+  (`out/lab-tests2/feature3.json`): 276,555 rows (89,887 / 9,644 / 177,024).
+  GhanaSPS, which does not stamp, has `Derivation` NA on every row and no
+  entry in `attrs['derivations']`; Tanzania's and Uganda's key counts, from
+  the column and from `attrs`, equal their single-country calls.
+- The 52 test files that read a country's `CONTENTS.org` (by name or by
+  glob), plus `test_feature_canonical_index.py`: **2,768 passed, 0 failed,
+  82 skipped, 4 xfailed**. The `plot_labor` three-warm-country assembly test,
+  which skipped in the first run, ran and passed.
+- `Country('Uganda').plot_labor(market='Region')`: 177,024 rows, 766 with `m`
+  NA. The U1 entry's sentence now says so (it had said the rows drop out of
+  a `market=` call, unmeasured).
+
 Local, data-free: the gh2003 file 197 passed at item 6; the three
 `CONTENTS.org` guards (`test_no_build_input_in_contents_org.py`,
 `test_notes.py`, `test_no_c1_controls_in_curated_labels.py`) 24 passed on the
 docs commit. `git diff --check 04325397a...HEAD` is clean.
+
+## For the coordinator
+
+- **Uganda `data_scheme.yml`: no line is required** (`Derivation` is declared
+  once, canonically, in `lsms_library/data_info.yml`, and the schema tests
+  pass). One comment is now inexact: the `plot_labor` block says "Columns are
+  REPORTED values only", but a hired 0 filled by a "No" over blank cells is
+  implied, not reported (true at base too). Suggested line after the
+  `PersonDays` description: `#                A hired 0 implied by a "No"
+  with every day cell blank carries Derivation ::plot_labor::hire-gate-zero
+  (GH #2115); a multi-cell sum carries ::plot_labor::member-day-sum (GH
+  #2142).` A `data_scheme.yml` edit moves every Uganda hash, so bundle it.
+- Swept for other sentences rule (c) made false (`data_scheme.yml`
+  `plot_labor` blocks, the country and wave `plot_labor.py` scripts of both
+  countries, `docs/`): none found beyond the line above.
+- **PR #2175's body** (its review's finding 2) still says each round holds a
+  livestock Section 10. This lane does not write to GitHub; the corrected
+  facts are in the `sweep-tanzania` ledger and Tanzania's `CONTENTS.org`.
 
 ## Residual drafts (not filed; the coordinator files)
 

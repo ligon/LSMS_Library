@@ -7618,8 +7618,10 @@ keeps the warning. Measured cold at =8e2b15a3b= in a private data root:
 - Under =LSMS_READ_STRICT=1=, =Country('Uganda').plot_labor()= raises
   =NullIndexKeyError=. That is by ruling: the strict lever stays red for this
   table until the households get a cluster label or the ruling changes.
-- The rows drop out of any grouping on =v=, including a =market== call
-  (pandas' =groupby= drops a NaN key).
+- =plot_labor(market='Region')= keeps every row (177,024) and serves 766 of
+  them with =m= NA (measured at =71462cab0=). A household outside =sample()=
+  has no cluster to label it, so the 22 are among those. Any grouping on =v=
+  or =m= then drops them, because pandas' =groupby= drops a NaN key.
 
 * plot_labor -- the visit-B "worked, no days" plot stays dropped (ruling U2, 2026-12-20)
 

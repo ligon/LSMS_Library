@@ -4875,8 +4875,10 @@ cells. Now (=labor_days.hire_gate_days=):
 - Reported days win.
 - A "No" fills 0 only where every hired day cell (=ag3a_74_{1,2,3}{a,b,c}=)
   is blank, judged on the raw cells before the 0..730 clamp. That 0 carries
-  =::plot_labor::hire-gate-zero=, and a blank =Wage= on such a row is served 0
-  (a recorded one as recorded), as before.
+  =::plot_labor::hire-gate-zero=, and a blank =Wage= on such a row is served 0,
+  as before. A recorded =Wage= on a "No" row is now served as recorded; before,
+  every "No" row's =Wage= was zeroed. No served row has one (every =Wage= is
+  unchanged).
 - A "No" beside positive days would be served those days, keyed
   =::plot_labor::hire-gate-overruled+::plot_labor::member-day-sum=, with its
   =Wage= as recorded.
