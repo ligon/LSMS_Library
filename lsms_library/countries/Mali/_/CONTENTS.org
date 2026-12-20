@@ -1573,6 +1573,19 @@ is below the head count in 35-77% of the rows with both (impossible for total pe
 3-18% in the family grids.  EHCVM's 16A "Jours" raises the same question (GH #2009), and the two
 are put to the maintainer together.
 
+*Ruled, @ligon 2026-12-20* (packet =DECISIONS.org= §G9; nothing served changes in this commit):
+
+- *Gate (Q3, GH #2007):* serve the 11E.09 grid AND key the rows that contradict the 11E.08 gate,
+  in the style of the Niger and Mali gate rule (c).  This overrides the "serve and document"
+  recommendation.  The rows stay served as =other=; the key marks the served rows whose 11E.09
+  grid the gate contradicts (the 1,510 source rows above).  It needs the labour lane's
+  =plot_labor= =Derivation= declaration, so it lands in the "plot_labor keys" follow-up after that
+  lane's PR merges, not on this branch.
+- *Person-days (Q1):* =Effectif x Pers-Jours= stays, here as for EHCVM 16A (GH #2009), and becomes a
+  REGISTERED derivation naming the conflict with the printed heading, in the same follow-up.
+- *Member-day sums (Q5):* the U3 stamp =::plot_labor::member-day-sum= (GH #2142) for Mali's
+  family rows also lands in that follow-up.
+
 ** 2026-12-20 -- the EHCVM waves wired from s16a (GH #2009)
 
 The first sentence of this section ("not the two EHCVM waves") no longer holds.
@@ -1634,7 +1647,9 @@ a pooled read warns =ClusterIdentityWarning= (declared in =sampling.yml=).
 
 The family rows are member-day sums, the construction ruling U3 (GH #2142) registers as
 =::plot_labor::member-day-sum=; that entry and the =plot_labor= =Derivation= column arrive
-with the labour lane, so Mali's stamp is a residual of #2142.
+with the labour lane, so Mali's stamp is a residual of #2142.  Ruling Q5 (2026-12-20) puts
+that stamp, for Mali, Burkina Faso and Niger, in the "plot_labor keys" follow-up, with the
+=a x b= registration and the #2007 gate keys (§ GH #2007 above).
 
 Cost: the two new wave targets change the Makefile's =plot_labor= rule, so both reviewed pins
 of it were renewed (=Independent Wave Leaves= in =data_scheme.yml= and
