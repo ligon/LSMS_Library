@@ -7599,6 +7599,39 @@ with =v= missing and drop out of any =v= grouping. Whether roster plots absent
 from the visit's plot file are served (as now), dropped with a count, or marked
 is left open: #2142 asked that they get "separate treatment".
 
+* plot_labor -- three out-of-sample households stay served (ruling U1, 2026-12-20)
+
+The 3 households above whose 16 visit-A roster plots have no AGSEC3A row are in
+no =sample()= wave. Ruling U1 (maintainer, 2026-12-19) keeps them served, and
+keeps the warning. Measured cold at =8e2b15a3b= in a private data root:
+- 22 family rows (16 visit A, 6 visit B), 332 person-days, all 2019-20, are
+  served with =v= missing. Each carries =::plot_labor::member-day-sum=, since
+  each is a roster sum.
+- Site I warns =NullIndexKeyWarning= on level =v= (wave 2019-20, 22 rows), and
+  =null_index_reports(country='Uganda', table='plot_labor')= holds that report.
+- Under =LSMS_READ_STRICT=1=, =Country('Uganda').plot_labor()= raises
+  =NullIndexKeyError=. That is by ruling: the strict lever stays red for this
+  table until the households get a cluster label or the ruling changes.
+- The rows drop out of any grouping on =v=, including a =market== call
+  (pandas' =groupby= drops a NaN key).
+
+* plot_labor -- the visit-B "worked, no days" plot stays dropped (ruling U2, 2026-12-20)
+
+The one roster member who answers "Yes, worked" with no day count (visit-B plot
+2-1 of household =66791e53847547b8be21995e63de09b5=; see the correction in the
+#2142 entry above) builds a family row with =PersonDays= NA and no =Wage=.
+Ruling U2 (maintainer, 2026-12-19) leaves it dropped by
+=Country._finalize_result='s =dropna(how='all')=. Measured cold at =8e2b15a3b=:
+the API serves 177,024 rows and =var/plot_labor.parquet= holds 177,025, and the
+one all-NA row in the parquet is that plot. The member-day-sum key is written
+only on a row with a served =PersonDays= (=labor_days.derivation_keys=), so it
+does not rescue the row: its =Derivation= is NA too. "Worked, days unknown" is
+therefore still not told apart from "nothing recorded" in the served table.
+
+The #2142 entry left =transformations.total_labor_days='s docstring for a
+follow-up; it now says that 2018-19 is hired-only and that 2019-20 family days
+come from the rosters.
+
 * Code helpers -- no deprecated categorical predicate (GH #2149, 2026-12-18)
 
 =_map_codes= and =_to_int_code= called =pd.api.types.is_categorical_dtype=,
