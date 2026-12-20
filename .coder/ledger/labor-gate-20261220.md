@@ -374,7 +374,9 @@ Round 3 (rulings Q5 and Q6, 2026-12-20):
 |---|---|---|
 | Q5, Q6 | `04281c48d` | Tanzania: the family task gates through `gate_days`, `plot_labor_inputs` returns them, the 2019-20 wave script's guard asks for a family row of reported days; oracle `LABOR_GATE_SHA256` and `LABOR_INPUTS_SHA256` and the 2019-20 wave-script pin re-pinned. Uganda: gate-only roster plots keyed. Registry text, the `data_info.yml` note, the `labor_days` docstring; tests for both rules |
 | docs | `1d9ab3c07` | both countries' `CONTENTS.org`; the gh2003 served counts |
-| docs | this commit | this ledger: §6 RULED, round-3 measurements, pins, hash, mutants, suite, residuals, PR body |
+| docs | `1a0ba5089` | this ledger: §6 RULED, round-3 measurements, pins, hash, mutants, suite, residuals, PR body |
+| docs | `76ef0555b` | Tanzania `CONTENTS.org`: the #2003 entry's "no family row results" refusal, as Q5 changed it (dated note) |
+| docs | this commit | this ledger: the wider round-3 test run, the commit-message references, the final merge check |
 
 Idiosyncrasies that shaped the change (from each country's `CONTENTS.org`,
 read first, and from the files):
@@ -761,6 +763,19 @@ the labour, Uganda roster and Tanzania labour files plus
 `test_derivations.py` 299 passed; the gh2003 file and the three
 `CONTENTS.org` guards 221 passed on `1d9ab3c07`.
 
+The 173-file list is round 1's, and it does not hold every Tanzania and
+Uganda test file. Round 3 therefore also ran, at `76ef0555b` (code as at
+`04281c48d`), step `lab-tests5`, the same recipe and data root, the 200
+files that are outside that list and either name Tanzania, Uganda, labour or
+derivations, or reference `plot_labor`, `labor_days`, the Tanzania oracle,
+`Independent Wave Leaves` or `_owned_wave_contract`, or read a country's
+`CONTENTS.org` (list `out/lab-tests5/testlist.txt`, output
+`out/lab-tests5/pytest.txt`): **5,277 passed, 0 failed, 112 skipped, 4
+xfailed** (19 min). The only Tanzania or Uganda skip is
+`test_uganda_api_vs_replication.py` (15 tests): the replication package is
+not on the node. The rest are other countries' tables not built in that
+root and design-dependent weight checks.
+
 Local, data-free: the gh2003 file 197 passed at item 6; the three
 `CONTENTS.org` guards (`test_no_build_input_in_contents_org.py`,
 `test_notes.py`, `test_no_c1_controls_in_curated_labels.py`) 24 passed on the
@@ -793,6 +808,14 @@ docs commit. `git diff --check 04325397a...HEAD` is clean.
 - Swept for other sentences rule (c) made false (`data_scheme.yml`
   `plot_labor` blocks, the country and wave `plot_labor.py` scripts of both
   countries, `docs/`): none found beyond the line above.
+- **Issue references in published commit messages.** The brief asks for
+  "(issue N)", not `#N`. These published commits carry bare `#N` references
+  in their bodies (none is a closing keyword; each names an issue or PR as
+  context): `1d9ab3c07` (#2003), `955d98826` (#1250, #2142), `1002b7a5c`
+  (#1250), `97cf971b9` (#1250), `297b450d8` (#2175), `71462cab0` (#1250),
+  `af56fae1a` (#2175, also in its subject), `d27d3f990` (#2142), `c3e07e121`
+  (#2003). Published commits are not amended, so they stand; GitHub will
+  show them as mentions on those issues once the branch reaches GitHub.
 - **PR #2175's body** (its review's finding 2) still says each round holds a
   livestock Section 10. This lane does not write to GitHub; the corrected
   facts are in the `sweep-tanzania` ledger and Tanzania's `CONTENTS.org`.
