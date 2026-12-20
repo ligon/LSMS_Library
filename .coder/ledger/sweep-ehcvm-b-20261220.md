@@ -145,8 +145,27 @@ The two narrowing drafts in `.coder/ledger/sweep-ehcvm-shocks-20261218.md`
   (iii) Serve A3 only for households with one block or a settled block (13,494 + 22), and keep the 146 others
   on followed-up rows.  Cost: one wave served under two rules.
   (iv) Keep the provisional state.
+- *Block level against key level (the ruling is at block level).*  In the 128 households where every row
+  carries the cover's `vague`, nothing but file order tells the blocks apart, so option (i), which works at
+  the key level, would serve the union of the blocks' reported shocks.  Recounted with the household classes of
+  `ehb-probe-civ-hh` (step `ehb-probe-civ-q1b`, `out/ehb-probe-civ-q1b/civ_q1b.json`):
+
+  | households | with a reported shock | rows A3 would serve | colliding | not colliding |
+  |---|---|---|---|---|
+  | one block (13,494) | 7,745 | 15,053 | 0 | 15,053 |
+  | settled: one block carries the cover's `vague` (22) | 13 | 21 | 2 | 19; the ruling drops 3 (none followed up) |
+  | every row carries it (128) | 90 | 310 | 127 | 183 |
+  | no row carries it (14) | 9 | 16 | 4 | 12 |
+  | several blocks carry it, not all (2) | 2 | 3 | 2 | 1 |
+  | no cover row (2) | 1 | 1 | 0 | 1 |
+  | **undecided, total (146)** | **102** | **330** | **133 (60 keys)** | **197** |
+
+  Of the undecided rows, 169 are followed up (served today) and 161 are not.  The 197 non-colliding rows are
+  the union question: under (i) each is served even though it may come from the "wrong" block.
 - *Recommendation.*  (i): it is the rule core already applies to this wave's followed-up collisions.  10 of
-  the 57 differ only in the date.
+  the 57 differ only in the date.  If the maintainer reads the ruling as block-level (one block per household),
+  (iii) is the faithful form, and the 146 households need a block rule of their own (file order, or the most
+  complete block).
 
 **Q2. Where is "Non-concerné is kept" recorded?**  *(#2159's second half)*
 
@@ -330,10 +349,36 @@ Both failures were stale pins of the CIV change, fixed in `0c5580b94`:
 
 ### The measured SHA is the shipped code
 
-`git diff --stat d32bafd07..HEAD -- lsms_library ':!*CONTENTS.org'` is empty:
-every commit after the measured head changes only CONTENTS, tests and this
-ledger, so the builds, the hash probe and the mutants describe the code that
-ships.
+Round 1: `git diff --stat d32bafd07..b1caf940d -- lsms_library ':!*CONTENTS.org'`
+was empty.  Round 2 changed Niger 2011-12 (`2489ac5eb`, measured: below) and
+the `lsms_library/data_info.yml` prose (`1ec403654`, hash-probed: below);
+`git diff --stat 2489ac5eb..HEAD -- lsms_library ':!*CONTENTS.org'` is that one
+prose file and nothing else.
+
+### Round 2 (rulings of 2026-12-20)
+
+- **Q4, Niger 2011-12** (cold, base `04325397a` against `2489ac5eb`, step
+  `ehb-head-2489ac5-Niger`, compare `out/ehb-cmp-niger-2489ac5/cmp.json`):
+  `shocks` 2011-12 4,362 rows both sides; 15 cells `False` -> NA, 5 in each of
+  `AffectedIncome` (912 -> 907 False, 67 -> 72 NA), `AffectedAssets` (1,833 ->
+  1,828; 64 -> 69), `AffectedProduction` (1,484 -> 1,479; 64 -> 69); no row
+  lost or added.  2014-15 as in round 1 (8 cells, 1 `Floor`); every other
+  wave of `shocks` and `housing` and the other 22 tables frame-equal;
+  warnings identical.
+- **Hashes.**  Base -> `2489ac5eb`: 70 / 559 tables, 200 / 2,345 waves, 0 / 45,
+  1 / 38, exactly round 1's footprint.  `d32bafd07` -> `2489ac5eb`: Niger 25
+  tables and the 25 2011-12 wave hashes, nothing else.  `2489ac5eb` ->
+  `1ec403654` (the Q2 CONTENTS notes in six countries and the Q3
+  `data_info.yml` prose): **0 / 559, 0 / 2,345, 0 / 45, 0 / 38** (steps
+  `ehb-hash-2489ac5eb`, `ehb-hash-1ec403654`; the round-1 positive control
+  moved Togo).
+- **Tests** at `8aa7e1b0c` (step `ehb-tests5-8aa7e1b0c`, `-n 4`, cold private root:
+  `test_gh2159_manquant_is_missing`, `test_schema_consistency`, `test_missing_codes`,
+  `test_gh1917_ehcvm_shocks_occurrence`, `test_gh1958_ehcvm_shocks_occurrence`,
+  `test_gh1958_civ_shocks_occurrence`): **581 passed, 1 skipped**, 0 failed.  **Mutant**
+  m10 (one Niger 2011-12 `9.0: null` back to `False`): killed by
+  `test_niger_2011_12_unlabelled_code_9_is_missing` (step
+  `ehb-mutants2-8aa7e1b0c`).
 
 ### #2159 pins
 
@@ -398,7 +443,7 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 
 ### #1958 narrowing (post after this lane's PR merges; the 2026-12-18 draft was never posted)
 
-> ## Narrowed to Côte d'Ivoire 2021-22's unfollowed shocks — 2026-12-20
+> ## Narrowed to Côte d'Ivoire 2021-22's unfollowed shocks — 2026-12-20 (updated after the ruling)
 >
 > **Done.**
 > - PR #2172 (merge `422b30193`): Togo, Benin, Guinea-Bissau and Senegal serve every reported shock under the #1917 rule. Measured cold: Togo 2021-22 2,666 -> 7,229; Benin 2021-22 4,756 -> 10,982; Guinea-Bissau 2018-19 9,487 -> 11,622 and 2021-22 4,417 -> 10,842; Senegal 2018-19 6,131 -> 7,172 and 2021-22 4,182 -> 8,717. Togo 2018 and Benin 2018-19 are unchanged, because every reported shock was already followed up.
@@ -406,12 +451,24 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 >
 > **Remaining: Côte d'Ivoire 2021-22.** Under the rule this wave would serve its 15,473 reported shocks instead of the 7,588 that were followed up. The rule refuses, because the file's keys are damaged. Of the 7,885 rows it would add, 31 have no complete (household, shock) key and 66 share one with another reported shock. See `CotedIvoire/_/CONTENTS.org`, "=shocks=: this file's keys are damaged".
 >
-> In the meantime the hook serves base's followed-up rows and runs the rule on them. They gain `Experienced` (all True), `Year` and `Month`, and no row is added (7,528 both sides, every base column equal). Which row of a damaged key is the household's is a maintainer question: ledger `.coder/ledger/sweep-ehcvm-b-20261220.md` §6 Q1, with options.
+> In the meantime the hook serves base's followed-up rows and runs the rule on them. They gain `Experienced` (all True), `Year` and `Month`, and no row is added (7,528 both sides, every base column equal).
 >
-> **Still open from this issue.** These are unchanged from the 2026-12-18 draft:
+> **The ruling of 2026-12-20, and why it is not applied yet.**
+> - The ruling: drop the key-less rows, counted. Where a household's 22-row block repeats, keep the block whose `vague` agrees with the household's cover. Then serve the rule.
+> - Measured on the raw file, the tie-break settles 22 of the 168 repeated-block households. The other 146 are undecided:
+>   - in 128, every row carries the cover's own `vague`;
+>   - in 14, no row does;
+>   - in 2, several blocks do;
+>   - 2 have no cover row.
+> - On the rows the rule would serve, 57 (household, shock) keys (127 rows, 30 households) still collide after the tie-break, and their rows differ.
+> - As the ruling instructed, the work stopped there. The options are in ledger §6 Q1b.
+>
+> **Also done:** the `lsms_library/data_info.yml` prose "Served under THE RULE today" now names all thirteen countries (documentation only, 0 hashes).
+>
+> **Still open from this issue:**
+> - Côte d'Ivoire 2021-22 (above).
 > - The rule body now lives in eight identical modules.
 > - `shock_events` accepts years from 1000.
-> - The `lsms_library/data_info.yml` prose "Served under THE RULE today (GH1917)" omits Togo, Benin, Guinea-Bissau, Senegal and Côte d'Ivoire.
 >
 > — Sue
 
@@ -430,7 +487,7 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 
 ### #2159 comment (post on merge; the PR says "Addresses #2159")
 
-> ## The fourteen mappings serve NA -- 2026-12-20
+> ## The fourteen mappings (and a fifteenth) serve NA -- 2026-12-20
 >
 > In the EHCVM-B sweep PR (`d32bafd07`), the 14 mappings in the table above now serve `Manquant` as `null`: 10 were `False` and 4 were `Other`. A test, `tests/test_gh2159_manquant_is_missing.py`, sweeps every `mapping:` in the corpus and refuses any that serves `manquant`, in any case, as a value.
 >
@@ -445,13 +502,15 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 >
 > **Downstream** (the issue's open question): no library code outside the two countries reads `Affected*`, `Roof` or `Floor`. Inside them the only reader is the #1917 membership rule, which reads NA as "not recorded". Every affected row answered the occurrence question Yes, so all of them are still served.
 >
-> **Not done, for the maintainer** (ledger `.coder/ledger/sweep-ehcvm-b-20261220.md` §6):
-> - **Q2.** The "tier-B `keep` record" for `Non-concerné` has nowhere to go:
->   - The curated `_/missing_codes.yml` schema has no keep decision.
->   - The loader refuses a curated entry on a code the generated tier-A table holds.
->   - The generated tables already record the code as `role: keep` in seven of the eight EHCVM countries. Guinea-Bissau's `Não abrangido` has no entry.
->   - Recommendation: accept that as the record, which moves no hashes.
-> - **Q4.** A fifteenth instance the census missed, and in the EHCVM/ECVMA family the only one: a corpus sweep for numeric keys mapped to `False` or `Other` finds these three lines and none elsewhere in the family. Niger 2011-12 `shocks` reads the English file `ecvmachoc_p1_en.dta`, where code 9 of `ms11q04a/b/c` is unlabelled, and maps `9.0: False`, which is 15 cells. The French file labels the same code `manquant`. It is left as it is, because this issue names fourteen. If ruling 3 covers it, the fix is three `null`s.
+> **Ruled 2026-12-20 and done:**
+> - **Where "`Non-concerné` is kept" is written down.** The generated tier-A table is the record: code 4 of every `s14q04*` / `s14bq04*` is `skip` with `role: keep` there.
+>   - A dated note beside each EHCVM country's shocks section says so.
+>   - The curated schema has no keep decision, so nothing curated is written. 0 hashes.
+>   - Guinea-Bissau is the gap. Its Portuguese `Não abrangido` is not a tier-A phrase, so neither wave has a generated entry; its note says so.
+> - **The fifteenth instance.** Niger 2011-12 `shocks` reads the English file, where code 9 of `ms11q04a/b/c` is unlabelled, and served it as `9.0: False`. The French file labels the same code `manquant`. It now serves NA (`2489ac5eb`):
+>   - 15 cells, 4,362 rows both sides, no row lost;
+>   - it rides the same Niger re-warm.
+>   - A corpus sweep for numeric keys mapped to `False` or `Other` finds no other line in the EHCVM/ECVMA family.
 >
 > — Sue
 
@@ -464,14 +523,18 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 > **Côte d'Ivoire `shocks`: the #1917 occurrence rule (#1958) and option 25 on the shared function (#1731).**
 > - New module `CotedIvoire/_/cotedivoire_shocks.py`. Its rule body is Niger's, byte for byte, and a test pins that.
 > - 2018-19 serves every reported shock: 13,778 -> 15,762 rows. The 1,984 added are unranked shocks with no follow-up. Every base row is unchanged; `Experienced` and `Rank` are added.
-> - 2021-22 is provisional. The file's keys are damaged: 31 of the rows the rule would add have no key, and 66 repeat one. The hook therefore keeps base's followed-up rows (7,528 both sides) and adds `Experienced`, `Year` and `Month`. Which row of a damaged key is the household's is §6 Q1.
+> - 2021-22 is provisional. The file's keys are damaged: 31 of the rows the rule would add have no key, and 66 repeat one. The hook therefore keeps base's followed-up rows (7,528 both sides) and adds `Experienced`, `Year` and `Month`.
+> - The maintainer ruled the key question on 2026-12-20: keep the block whose `vague` agrees with the cover. Measured, that tie-break settles 22 of 168 repeated-block households and leaves 57 colliding keys (127 rows, 30 households) undecided. As the ruling instructs, this stopped and is written up (§6 Q1b); 2021-22 is unchanged by it.
 > - Option 25 calls `ehcvm.derive_coping_autre_rank`. It is registered as `CotedIvoire::shocks::code25-rank-inferred`, on 0 rows today.
 > - Every other Côte d'Ivoire table is frame-equal (20 tables).
 >
 > **Mali and Niger: `Manquant` is missing (#2159).**
 > - The 14 mappings serve NA: Mali and Niger 2014-15 shocks, 797 cells, and Niger 2014-15 housing, 1 cell.
+> - A fifteenth, ruled 2026-12-20, also serves NA: Niger 2011-12 shocks' unlabelled code 9, 15 cells.
 > - No row is lost, and every other table is frame-equal.
-> - Two questions for the maintainer: §6 Q2, where the `Non-concerné` keep record goes, and §6 Q4, a fifteenth mapping.
+> - `Non-concerné` is kept (ruled 2026-12-20). Its record is the generated tier-A `role: keep`, and a dated note in each EHCVM country's CONTENTS says so. Guinea-Bissau's `Não abrangido` has no generated entry; its note records the gap.
+>
+> **`lsms_library/data_info.yml`:** the "Served under THE RULE today" prose names all thirteen countries. Documentation only; 0 hashes, measured.
 >
 > **#1736** was resolved by #2172 (Togo `a6acc0933`, Benin `2d329a6ad`). There is no code change here; a close comment is drafted in the ledger.
 >
@@ -484,13 +547,14 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 > | `build_transforms_fingerprint` | 0 / 45 |
 > | `framework_imports_fingerprint` | 1 / 38 (Côte d'Ivoire) |
 >
-> The positive control moves Togo only. That means three country re-warms; nothing is corpus-wide.
+> The positive control moves Togo only. That means three country re-warms; nothing is corpus-wide. The round-2 commits (the Niger 2011-12 flip, the notes, the prose) add nothing to this footprint: the docs move 0 / 559, 0 / 2,345, 0 / 45, 0 / 38.
 >
 > **Tests.** All runs were on the compute node, each with a cold private root.
 > - The targeted suite at `d32bafd07` (15 files): 991 passed and 1 skipped. The 2 failures were stale Côte d'Ivoire pins, fixed in `0c5580b94`; the re-run gave 98 passed.
 > - The new #2159 pins: 21 passed.
 > - A sweep for other pins found 11 more files: 364 passed and 2 skipped.
-> - Nine mutants were run and all nine were killed.
+> - Round 2 at `8aa7e1b0c` (6 files): 581 passed, 1 skipped.
+> - Ten mutants were run and all ten were killed.
 >
 > Ledger: `.coder/ledger/sweep-ehcvm-b-20261220.md` (measurements, §6 Q1-Q4, comment drafts).
 >

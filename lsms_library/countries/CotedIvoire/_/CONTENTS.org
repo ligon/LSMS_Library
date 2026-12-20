@@ -1769,7 +1769,9 @@ count what the tie-break cannot settle and to stop if anything stays undecided. 
 - The cover is clean: 13,693 households, one =vague= each (1 or 2), no blank or repeated key.
 - 168 households carry the 22-row block two to nine times.  The tie-break settles 22 of them: exactly one block
   carries the cover's =vague= and the other has none.  In 128 every row carries the cover's =vague=, in 2 more than
-  one block does, in 14 no row does (the file's =vague= is blank), and 2 have no cover row: 146 undecided.
+  one block does, in 14 no row does (the file's =vague= is blank), and 2 have no cover row: 146 undecided.  102 of
+  them report a shock, on 330 rows the rule would serve: 133 collide (60 keys) and 197 do not, but in the 128 nothing
+  but file order says which block a row is from (probe =ehb-probe-civ-q1b=).
 - On the rows the rule would serve (=s14bq02= = 1, a =menage=: 15,404), 61 (household, shock) keys hold 135 rows.
   One key is settled by the tie-break and 3 because their candidate rows are identical.  *57 keys, 127 rows, in 30
   households stay undecided*: every row carries the cover's =vague=, and the rows differ, in the date (=s14bq03=, 54
