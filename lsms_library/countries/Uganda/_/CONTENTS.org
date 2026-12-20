@@ -7344,7 +7344,7 @@ the visit-B seed rows are new:
 |---------+---------+--------+---------------+------------------+-----------------+--------------|
 | 2009-10 |  13,422 | 11,226 |             0 |                0 |   2,126 / 8,859 |          266 |
 | 2010-11 |   9,878 |  9,875 |             0 |                0 |   1,475 / 8,324 |            0 |
-| 2011-12 |   9,060 |  9,050 |         5,056 |            3,168 |   1,529 / 3,524 |            0 |
+| 2011-12 |   9,060 |  9,050 |         5,055 |            3,167 |   1,529 / 3,524 |            0 |
 | 2013-14 |   9,146 |  9,141 |         4,761 |            2,991 |   1,290 / 3,454 |            3 |
 | 2015-16 |   9,691 |  9,686 |         5,807 |            4,010 |   1,543 / 4,247 |            5 |
 | 2018-19 |   7,063 |  7,063 |         4,901 |            3,406 |   1,250 / 3,650 |            0 |
@@ -7399,12 +7399,18 @@ quantity on the same (wave, household, plot, crop):
 |-----------------------------------------------------+-------|
 | same plot and crop, a seed quantity in both visits  | 7,028 |
 | of those, same quantity and unit                    | 1,883 |
-| of those, also the same planting month and year     |   470 |
+| of those, also the same planting month and year     |   467 |
 
-The same planting date appears in 272 of 345 identical cassava pairs and 7 of 8
+Three more pairs match on month and year only because both visits carry the
+same "Don't know" code: cassava on 2013-14 plot =H40609-04-01-1-1= (the month)
+and matoke on two 2018-19 plots (the year, 9998). They are not counted, and
+none of them converts to kilograms. (As merged in PR #2170 this table gave 470
+and counted them.)
+
+The same planting date appears in 271 of 345 identical cassava pairs and 7 of 8
 sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize (crops
 matched on the served label), so these are one planting reported twice rather
-than chance matches. Of the 470, 184
+than chance matches. Of the 467, 184
 convert to kilograms: they add 68,357 kg to =seed_kg=, 5.9% of the 1,167,800 kg
 that visit-B rows contribute, and 42,176 kg of it is in 2019-20 (by wave:
 2011-12 3,137; 2013-14 8,047; 2015-16 12,261; 2018-19 2,737). Cassava is 33,495
@@ -7417,10 +7423,11 @@ left open (#1988).
 
 The review measured 469 pairs, 185 converted and 68,457 kg from the raw rows.
 It paired them on the raw crop code and matched kilograms by (plot, quantity);
-its crop counts match the raw label (beans 3 of 557). Both differences
-reconcile exactly. A 2019-20 coffee plot pairs under the served label (arabica
-and robusta share one) but does not pair in the review's raw-code method, and
-it has no kilogram value. On 2013-14 plot =H24805-04-01-1-1=, matching by
+its crop counts match the raw label (beans 3 of 557). The differences
+reconcile exactly: 469 + 1 coffee pair - 3 "Don't know" pairs = 467. A 2019-20
+coffee plot pairs under the served label (arabica and robusta share one) but
+does not pair in the review's raw-code method, and it has no kilogram value;
+the review's 469 counts the three "Don't know" pairs above. On 2013-14 plot =H24805-04-01-1-1=, matching by
 quantity also gives the pigeon-pea pair (1 "Others specify") the cassava's
 100 kg.
 

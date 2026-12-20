@@ -120,7 +120,8 @@ def test_members_are_summed_per_plot():
     assert fam.dropna().to_dict() == {'h1-1-1': 15.0, 'h1-1-2': 0.0, 'h1-1-3': 4.0,
                                       'h1-1-5': 7.0, 'h1-1-7': 4.0}
     # A reported "Yes, worked" with no day count, and no member reporting days:
-    # served, but unknown, never the 0 that its "No" member sums to.
+    # built NA, never the 0 that its "No" member sums to.  (The API then drops
+    # such a row, as it drops an all-blank plot: a family row has no Wage.)
     assert sorted(fam[fam.isna()].index) == ['h1-1-6', 'h1-1-8']
     assert str(fam.dtype) == 'Float64'
     assert set(out.xs('family', level='source').index.get_level_values('season')) == {'A'}

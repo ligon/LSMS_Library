@@ -424,8 +424,9 @@ Senegal::shocks::code25-rank-inferred:
     stratégie), so the file does not say where option 25 stands.  Where it
     is Oui beside at least one ranked strategy it is served at the least
     rank in 1 .. k+1 that no ranked strategy holds (k = the number of ranked
-    strategies), and the positions are filled in rank order; the row carries
-    this key.  Alone, option 25 is the household's only answer and is served
+    strategies), and the positions are filled in rank order (three
+    positions, HowCoped0 .. HowCoped2, so a fourth strategy has no
+    position); the row carries this key.  Alone, option 25 is the household's only answer and is served
     first without the key: its position is not in doubt.  65 rows choose
     option 25 here, none of them beside another strategy, so no served row
     carries the key today; the entry is the registered rule a release with

@@ -69,7 +69,10 @@ body only.
   "(Section 5)". Completion is `hh_saq33_a`. W1-W3 declare no `interview_date`.
 - **Ethiopia (#2124): section 9's kg estimate is conditional and renumbered.**
   W4 asks it "IF THE VALUE GIVEN IN Q5 IS IN NON STANDARD UNIT"; the W4/W5 label
-  still says "Q4" (the W2/W3 numbering). W1 section 9 is a crop-cut module.
+  still says "Q4" (the W2/W3 numbering). W1 section 9 takes the harvest in kilos
+  with no native unit; the fieldwork report (section 7.6) restricts it to crop-cut
+  fields, which the file's 2026-11-09 GH #1570 entry weighs against the enumerator manual
+  (corrected 2026-12-19, PR #2169 review).
 - **Malawi (#2034 / #1962 / #1960): IHS cross-section beside the IHPS panel.**
   2024-25 Panel rows of the 815 refreshment households are refresh copies of
   IHS6 rows and are left out. Malawi's 3819 holding is partial by design, so

@@ -54,6 +54,8 @@ NAMED_FRACTIONS = [
 def test_a_named_fraction_of_a_metric_unit_is_an_exact_size(label, unit, scale):
     assert explicit_unit(label) == (unit, scale)
     assert explicit_unit(f"  {label.upper()} ") == (unit, scale)
+    # Repeated inner spaces collapse too (PR 2171 review: no test held this).
+    assert explicit_unit(label.replace(" ", "   ")) == (unit, scale)
     result = annotate_food(food([label, label], [4, 0])).reset_index()
     np.testing.assert_allclose(result["Quantity_iu"], [4 * scale, 0])
     assert result["iu"].tolist() == [unit] * 2
