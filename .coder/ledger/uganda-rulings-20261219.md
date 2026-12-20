@@ -18,7 +18,8 @@ put to the maintainer.
 - U4, #1988, seed by visit :: OVERRIDE. Drop the visit-B copy, as a registered derivation: a
   planting reported in both visits with the same quantity, unit and planting month and year is
   counted once (467 such plantings with a full date; 68,357 kg counted twice today).
-  Open, asked 2026-12-19: does the copy leave `plot_inputs` itself, or only `seed_kg`?
+  Follow-up, ruled 2026-12-19: the copy leaves `plot_inputs` itself, as a registered deletion
+  recoverable through `derivation_inputs`; `seed_kg` follows.
 - U5 (i), #2122, the 2019-20 purchase-quantity unit :: Document only; no purchase-unit column.
 - U5 (ii), cross-country :: Keep `volume_as_mass=True` (1 L = 1 kg) as the default for
   `nitrogen_kg` / `fertilizer_rate`; document it.
@@ -50,8 +51,9 @@ put to the maintainer.
   go ahead and build a registered carry-forward; no additional clarification from WB required.
   We will want some checks if possible (are other plot features similar across visits?)"
   The `farm_size` coverage report (option b, every country) was not chosen.
-  Open, asked 2026-12-19: what `farm_size` does for an unchanged parcel that does not link, or
-  whose earlier wave has no area.
+  Follow-up, ruled 2026-12-19: an unchanged parcel that does not link, or links to an earlier
+  parcel with no area, stays NA and is counted in a warning and `attrs`. Report the link rate
+  and the feature-agreement checks before building.
 - U16, #2108 :: A design note for one cross-country `crop_disposition` table (with #2015)
   before any code.
 
@@ -64,8 +66,9 @@ put to the maintainer.
 ## G4. Tracker
 
 - Close #1987, #1989, #2149, #2103 now, with a comment (fixed on `development`, ships in the
-  next release). The comments and the narrows (#2122, #2142, #2151, #2092, #1988) go to the
-  maintainer before posting.
+  next release). Narrow #2122, #2142, #2151, #2092, #1988; open one issue for the parallel-test
+  `_UnprovedUgandaCropWave` errors; a one-line ruling note on each other ruled issue. Drafts
+  shown and approved 2026-12-19.
 
 ## Evidence for U6 (interview dates, read 2026-12-19)
 
