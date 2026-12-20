@@ -151,3 +151,29 @@ Per item, below.
   item 3 (the child's stderr tail on `CalledProcessError`): see the residual draft
   in the PR body.  The optional self-diagnosis (recompute after `clear_caches` on
   a mismatch) is not built.
+
+### #1970 — audit harness: route the batch-4 and #1983 warnings by type, drain the attrs (Group 1)
+
+- **Reconcile.** Open.  At base `scan.py:253-258` has no `ReportedKgFactorPriceWarning`
+  row; no `FoodExpenditureCoverageWarning`, `SuspectCodeWarning`,
+  `food_expenditure_coverage`, `units_unavailable`, `labels_ambiguous` or
+  `missing_codes` anywhere in `scan.py`.  `labels_unavailable` IS drained
+  (`scan.py:1685, 1841`, #1986), so item 3 narrows as the triage says.
+- **Idiosyncrasy.** The #828 coverage warning is one aggregated message per call
+  naming `"<Country> <wave> <role>: n"`, a form `_country_pattern` does not
+  attribute, so a Feature-level warning lands `country: null`; the per-country
+  record is the attrs drain.  The #828 reviewed scope is keyed by served `t`
+  (`_food_expenditure_coverage._REVIEWED_SOURCES`: EHCVM x6, Ethiopia, Malawi,
+  Mali 2014-15, Nigeria, Tanzania).
+- **Done.** Typed routes: `reported_kg_factor_price` (ahead of its parent),
+  `suspect_code` (ledger family; table from the message prefix), and a new
+  disclosure family `food_expenditure_coverage` / `labels_ambiguous`
+  (`expected: true`) / `value_label`.  Drains, counts only: Phase 1a
+  `missing_codes_report` (`warn` only where tier-C cells were counted); Phase 2
+  `food_expenditure_coverage_report`, `labels_ambiguous_report` (no example
+  dict), `units_unavailable` (consumes Feature's one matching aggregated warning,
+  as `labels_unavailable` does).  README route list and fingerprint-migration
+  row.  `tests/test_gh1970_feature_audit_routing.py`.
+- **Not done.** `LabelPassThroughWarning` / `labels_unmatched` still land as
+  `runtime_warning`; not asked by the issue, a one-row follow-up.  The
+  `food_purchase_coverage` attrs (#2147) are not drained.

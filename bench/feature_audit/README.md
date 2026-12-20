@@ -173,8 +173,19 @@ Feature call locally to inspect the full diagnostic.
   (it can carry survey row identities): Site Q → `quantity_implausible` /
   `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
   grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
-  Other than the structured label exclusion above, everything else →
+  GH #1970 adds: the reported-`KgFactor` screen → `reported_kg_factor_price`
+  (ahead of its parent `survey_kg_price`); a tier-C missing-value code →
+  `suspect_code`; and three disclosures, `food_expenditure_coverage` and
+  `labels_ambiguous` (`expected: true`) and `value_label`.
+  Other than the structured label and units exclusions, everything else →
   `runtime_warning` with its text.
+- GH #1970: `attrs` reports are drained the same way, counts only.  Phase 1a:
+  `missing_codes` → `missing_codes_report` (`warn` only where tier-C cells were
+  counted, else `pass`).  Phase 2: `food_expenditure_coverage` →
+  `food_expenditure_coverage_report`; `labels_ambiguous` →
+  `labels_ambiguous_report` (its example dict is not copied);
+  `units_unavailable` → `units_unavailable`, which consumes Feature's matching
+  aggregated warning as `labels_unavailable` does.
 - The ledgers are drained into structured records with whitelisted metrics:
   Site B → `null_content`; Site I → `null_index_report`; Site C →
   `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's
@@ -205,6 +216,7 @@ the mapping below) + the record's `country`, not on the old key string.
 | `runtime_warning` for a Site I / Site C / grain / reduce_to_agreed / valuation-ladder warning | `null_index_key` / `cluster_identity` / `grain_collapse` / `grain_conflict` / `valuation_ladder`, with a fixed detail |
 | `f\|<C>\|\|index_levels_match_scheme` for a `v` joined from `sample()` | `f\|<C>\|\|index_levels_v_joined`, status `pass` |
 | — | new: `quantity_report`, `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, `comparability_currency`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
+| `survey_kg_price` for a reported-`KgFactor` warning; `runtime_warning` for a coverage, ambiguity, suspect-code or value-label warning, and for the `units=` Contract-B warning (GH #1970) | `reported_kg_factor_price`; `food_expenditure_coverage` / `labels_ambiguous` / `suspect_code` / `value_label`; `units_unavailable`; new: `food_expenditure_coverage_report`, `labels_ambiguous_report`, `missing_codes_report` |
 
 `runtime_warning` fingerprints were never one-per-message (every warning of a
 feature shares one key); attributing them makes them one-per-country, not

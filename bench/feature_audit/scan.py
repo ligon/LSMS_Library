@@ -83,9 +83,13 @@ from lsms_library.feature import (
     _level_aliases,
     _DERIVED_SOURCE,
 )
-from lsms_library.quantity_audit import QuantityImplausibleWarning, SurveyKgPriceWarning
+from lsms_library.quantity_audit import (QuantityImplausibleWarning, ReportedKgFactorPriceWarning,
+                                         SurveyKgPriceWarning)
+from lsms_library.errors import FoodExpenditureCoverageWarning
+from lsms_library.missing_codes import SuspectCodeWarning, ValueLabelWarning
 from lsms_library.build_transforms import GrainConflict, GrainConflictWarning
-from lsms_library.country import GrainCollapseError, GrainCollapseWarning, grain_reports
+from lsms_library.country import (GrainCollapseError, GrainCollapseWarning, LabelAmbiguousWarning,
+                                  grain_reports)
 from lsms_library.null_index_audit import NullIndexKeyWarning, null_index_reports
 from lsms_library.sampling import ClusterIdentityWarning, sampling_reports
 from lsms_library.transformations import VALUATION_GEO_LEVELS, ValuationLadderWarning
@@ -251,6 +255,11 @@ WARNING_TAXONOMY: list[tuple[str, str, bool]] = [
 # Finding.detail, which cluster.py forwards as an example for issue filing.
 # Either class can also mean that its screen failed to run.
 _SITE_Q_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str], ...] = (
+    # GH #1970: a subclass of SurveyKgPriceWarning (GH #1755), so it must sit
+    # ahead of its parent or it is filed as survey_kg_price.
+    (ReportedKgFactorPriceWarning, "reported_kg_factor_price",
+     "Site Q reported crop KgFactor versus sale-price screen warned (GH #1755). "
+     "Inspect the local warning for details."),
     (SurveyKgPriceWarning, "survey_kg_price",
      "Site Q survey-kilogram versus sale-price screen warned. Inspect the local warning for details."),
     (QuantityImplausibleWarning, "quantity_implausible",
@@ -302,6 +311,34 @@ _LEDGER_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, str], ...] = (
      "rungs than v -> District -> Region -> national (see metrics.variant). "
      "Inspect the local warning; its text is withheld because it can quote an "
      "exception that names offending index groups."),
+    # GH #1970: the missing-value code guard (GH #1983, #2155).  A tier-C code
+    # was counted, not decoded; its message is "<C>/<table>/<wave>/<file>/<var>:
+    # ...", so the table is read from the prefix.  The counts are in the
+    # missing_codes_report record drained from the frame's attrs.
+    (SuspectCodeWarning, "suspect_code", "C",
+     "A suspect (tier C) missing-value code reached a read and was counted, not "
+     "decoded (GH #1983). Counts are in a missing_codes_report record where the "
+     "frame carries one; otherwise inspect the local warning."),
+)
+
+# GH #1970: warnings that DISCLOSE a documented behaviour rather than report a
+# defect, classified by type like the families above: (class, check,
+# severity, expected, fixed detail).  `expected=True` is the by-design hint.
+# A decision file's stated value label that matches no cell is a config
+# finding (expected=False).
+_DISCLOSURE_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, bool, str], ...] = (
+    (FoodExpenditureCoverageWarning, "food_expenditure_coverage", "C", True,
+     "food_expenditures(basis='total') served observed acquisitions that still "
+     "have no value (GH #828; values unchanged). Counts by wave and role are in "
+     "a food_expenditure_coverage_report record."),
+    (LabelAmbiguousWarning, "labels_ambiguous", "C", True,
+     "labels= renamed j values whose Preferred Label has more than one target in "
+     "the crosswalk; each is served the last row's target (GH #787, ruling R15 "
+     "a). Counts are in a labels_ambiguous_report record."),
+    (ValueLabelWarning, "value_label", "C", False,
+     "A missing-code decision's stated value label matched no cell while the "
+     "column holds label text nothing explains (GH #1983). Inspect the local "
+     "warning."),
 )
 
 # Fixed library phrases that say WHICH ValuationLadderWarning fired, read
@@ -551,6 +588,13 @@ def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
                 phase=phase, feature=feature, country=who, check=check,
                 status="warn", kwargs=dict(kwargs), severity=severity,
                 expected=False, detail=detail, metrics=metrics,
+            )
+    for cls, check, severity, expected, detail in _DISCLOSURE_WARNING_TAXONOMY:
+        if issubclass(category, cls):
+            return Finding(
+                phase=phase, feature=feature, country=who, check=check,
+                status="warn", kwargs=dict(kwargs), severity=severity,
+                expected=expected, detail=detail,
             )
     return None
 
@@ -817,6 +861,116 @@ def _ledger_findings(phase: str, feature: str, *, country: str | None = None,
     return out
 
 
+# ---------------------------------------------------------------------------
+# GH #1970: reports a served frame carries in its attrs, drained into
+# structured findings beside the typed warnings above.  Every value copied out
+# is WHITELISTED -- counts, wave labels, vocabulary words -- so the
+# labels_ambiguous example dict and the coverage source locators never reach a
+# result file.  Phase 1a drains the Country frame's own source reads
+# (missing_codes); Phase 2 the reports a kwarg produces.
+# ---------------------------------------------------------------------------
+
+_COVERAGE_COUNTS = ("acquisition_rows", "input_value_present", "input_zero",
+                    "observed_missing_input", "imputed", "imputed_from_input_zero",
+                    "remaining_unvalued")
+_AMBIGUITY_COUNTS = ("n_ambiguous", "n_values", "rows", "n_table_ambiguous")
+PHASE_1A_ATTRS = ("missing_codes",)
+PHASE_2_ATTRS = ("food_expenditure_coverage", "labels_ambiguous", "units_unavailable")
+
+
+def _word(x: Any) -> str | None:
+    return None if x is None else str(x)
+
+
+def _coverage_metrics(waves: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for wave, cell in (waves.items() if isinstance(waves, dict) else ()):
+        if not isinstance(cell, dict):
+            continue
+        roles = {}
+        for role, rec in (cell.get("roles") or {}).items():
+            if not isinstance(rec, dict):
+                continue
+            source = rec.get("source") if isinstance(rec.get("source"), dict) else {}
+            roles[str(role)] = ({k: _int(rec.get(k)) for k in _COVERAGE_COUNTS}
+                                | {"value_question": _word(source.get("value_question"))})
+        out[str(wave)] = {"result": _word(cell.get("result")), "roles": roles}
+    return out
+
+
+def _ambiguity_metrics(r: dict) -> dict[str, Any]:
+    m: dict[str, Any] = {"labels": _word(r.get("labels")), "column": _word(r.get("column"))}
+    m.update({k: _int(r.get(k)) for k in _AMBIGUITY_COUNTS})
+    try:
+        m["row_share"] = float(r.get("row_share"))
+    except (TypeError, ValueError):
+        m["row_share"] = None
+    return m
+
+
+def _attrs_findings(phase: str, feature: str, result: Any, keys: tuple[str, ...], *,
+                    country: str | None = None,
+                    kwargs: dict[str, Any] | None = None) -> list[Finding]:
+    """Structured findings from the ``attrs`` reports named in *keys*."""
+    attrs = getattr(result, "attrs", None)
+    if not isinstance(attrs, dict):
+        return []
+    out: list[Finding] = []
+
+    def add(check, who, detail, metrics, *, status="warn", severity="C", expected=True):
+        out.append(Finding(phase=phase, feature=feature, country=who, check=check,
+                           status=status, kwargs=dict(kwargs or {}), severity=severity,
+                           expected=expected, detail=detail, metrics=metrics))
+
+    if "food_expenditure_coverage" in keys:
+        for who, waves in (attrs.get("food_expenditure_coverage") or {}).items():
+            m = {"waves": _coverage_metrics(waves)}
+            roles = sorted({r for c in m["waves"].values() for r in c["roles"]})
+            left = sum(rec["remaining_unvalued"] or 0 for c in m["waves"].values()
+                       for rec in c["roles"].values())
+            add("food_expenditure_coverage_report", str(who),
+                f"basis='total': {left:,} served acquisition(s) with a positive quantity "
+                f"remain unvalued in {len(m['waves'])} wave(s), role(s) {roles} "
+                f"(GH #828 disclosure)", m)
+    if "labels_ambiguous" in keys:
+        report = attrs.get("labels_ambiguous") or {}
+        # Flat on a Country frame, {country: report} on a Feature frame.
+        per = ({country: report} if isinstance(report, dict) and "n_ambiguous" in report
+               else report)
+        for who, r in (per.items() if isinstance(per, dict) else ()):
+            if not isinstance(r, dict):
+                continue
+            m = _ambiguity_metrics(r)
+            share = "?" if m["row_share"] is None else f"{m['row_share']:.1%}"
+            add("labels_ambiguous_report", _word(who),
+                f"labels={m['labels']!r} (column {m['column']!r}): {m['n_ambiguous']} of "
+                f"{m['n_values']} j value(s) have more than one crosswalk target, on "
+                f"{m['rows'] or 0:,} row(s) ({share}); served by row order (R15 a)", m)
+    if "units_unavailable" in keys:
+        names = attrs.get("units_unavailable")
+        if isinstance(names, (list, tuple)) and names:
+            add("units_unavailable", None,
+                "Feature reported countries without the food_acquired column this "
+                "units= mode needs (GH #828 Contract B; dropped from the assembly)",
+                {"countries": sorted(str(n) for n in names)})
+    if "missing_codes" in keys:
+        for who, r in (attrs.get("missing_codes") or {}).items():
+            if not isinstance(r, dict):
+                continue
+            by_tier = {str(k): _int(v) for k, v in (r.get("by_tier") or {}).items()}
+            by_meaning = {str(k): _int(v) for k, v in (r.get("by_meaning") or {}).items()}
+            m = {"cells": _int(r.get("cells")), "variables": _int(r.get("variables")),
+                 "by_tier": by_tier, "by_meaning": by_meaning, "scope": _word(r.get("scope"))}
+            suspect = bool(by_tier.get("C"))
+            add("missing_codes_report", str(who),
+                f"{m['cells'] or 0:,} source cell(s) held missing-value codes in "
+                f"{m['variables'] or 0} variable(s) of the files read (by tier "
+                f"{by_tier}; tier C counted, not decoded; GH #1983)", m,
+                status="warn" if suspect else "pass",
+                severity="C" if suspect else None, expected=not suspect)
+    return out
+
+
 def _null_read_findings(feature: str, country: str) -> list[Finding]:
     """Drain the null-content ledger for this (country, feature) into findings.
 
@@ -1034,6 +1188,7 @@ def _scan_one_country(
 
         findings += _null_read_findings(feature, name)
         findings += _ledger_findings("1a-sanity", feature, country=name)
+        findings += _attrs_findings("1a-sanity", feature, result, PHASE_1A_ATTRS, country=name)
         findings += _scale_findings(feature, name, result)
 
         report = is_this_feature_sane(result, name, feature, stage="finalized")
@@ -1851,10 +2006,23 @@ def _scan_one_kwarg(feature: str, countries: list[str], kwargs: dict[str, Any],
                     if message == prefix or message.startswith(prefix + " -- "):
                         del captured[pos]
                         break
+        units_out = (list(result.attrs.get("units_unavailable", ()))
+                     if "units" in kwargs and isinstance(result, pd.DataFrame) else [])
+        if units_out:
+            # GH #1970: the same Contract-B event is a warning and an attrs
+            # marker; consume the one warning and keep the structured record.
+            prefix = (f"{feature}: units={kwargs['units']!r} unavailable for "
+                      f"{len(units_out)} country(ies) {units_out} -- ")
+            for pos, warning in enumerate(captured):
+                if str(warning.message).startswith(prefix):
+                    del captured[pos]
+                    break
         findings += _warnings_to_findings("2-kwargs", feature, captured, kwargs,
                                          candidates=countries)
         findings += _ledger_findings("2-kwargs", feature, snapshot=snapshot,
                                      kwargs=kwargs)
+        findings += _attrs_findings("2-kwargs", feature, result, PHASE_2_ATTRS,
+                                    kwargs=kwargs)
         findings += _quantity_findings("2-kwargs", feature, quantity_before, kwargs=kwargs)
         if err is not None:
             findings.append(Finding(
