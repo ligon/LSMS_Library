@@ -4184,11 +4184,11 @@ def _labor_persondays(df, cols, flag_col=None, flag_zero_code=None):
     the reported person-day quantity that question measures, NOT a cross-row /
     cross-plot aggregate (those stay in transformations).
 
-    Since GH #2115 (ruling A1 (c), 2026-12-19) the HIRED call no longer comes
-    here: ``_hired_persondays`` applies the hire gate only where every day cell
-    is blank.  This function's flag still wins for the family gates (2009-10 /
-    2010-11 ``q38``, the 2019-20 member rosters), which the ruling did not
-    cover."""
+    Since GH #2115 (rulings A1 (c), 2026-12-19, and Q1 (b), 2026-12-20) the
+    hired and the AGSEC3A / 3B family calls no longer come here with a flag:
+    ``_gated_persondays`` applies the hire gate and the 2009-10 / 2010-11
+    family gate (``q38``) only where every day cell is blank.  This
+    function's flag still wins for the 2019-20 member rosters."""
     present = [c for c in cols if c in df.columns]
     if not present:
         return pd.Series([np.nan] * len(df), index=df.index)
@@ -4202,19 +4202,24 @@ def _labor_persondays(df, cols, flag_col=None, flag_zero_code=None):
     return out
 
 
-def _hired_persondays(df, cols, flag_col):
-    """Hired person-days under ruling A1 (c) (GH #2115), with the row's key.
+def _gated_persondays(df, cols, flag_col, no_code):
+    """Person-days of one gated labour question under rule (c), with the row's key.
 
-    The sum of the reported man / woman / child day cells, as
-    ``_labor_persondays``.  The hire gate ("did you hire labour?", 2 = No)
-    fills 0 only where every day cell is blank; that 0 carries
-    ``::plot_labor::gate-zero``.  A No followed by a positive day count
-    is served at the reported sum and keyed ``::plot_labor::gate-overruled``
-    (13 plot-visits, all 2009-10, 144 days, were served 0 before the ruling).
-    A missing or off-scheme flag is not No (GH #1250).  The hired Wage is
-    never gated.  Where the question has more than one day cell (man / woman
-    / child) a served day count is also keyed ``::plot_labor::member-day-sum``
-    (GH #2142, ruling U3).  Returns ``(days, derivation)`` aligned to *df*.
+    The sum of the reported day cells, as ``_labor_persondays``.  The gate
+    (``flag_col == no_code``: the hire question, 2 = No, in every wave; the
+    2009-10 / 2010-11 family worker count ``q38``, 0 = nobody) fills 0 only
+    where every day cell is blank; that 0 carries ``::plot_labor::gate-zero``.
+    A No followed by a positive day count is served at the reported count and
+    keyed ``::plot_labor::gate-overruled``; a No followed by a recorded 0 is
+    served 0 with no gate key.  Hire gate: ruling A1 (c), 2026-12-19, GH
+    #2115 (13 plot-visits, all 2009-10, 144 days, were served 0 before).
+    Family gate: ruling Q1 (b), 2026-12-20 (18 plot-visits, all 2009-10, 581
+    days, were served 0 before).  A missing or off-scheme flag is not No (GH
+    #1250); without ``flag_col`` nothing is gated.  The hired Wage is never
+    gated.  Where the question has more than one day cell (man / woman /
+    child, or the five family-worker cells) a served day count is also keyed
+    ``::plot_labor::member-day-sum`` (GH #2142, ruling U3).  Returns ``(days,
+    derivation)`` aligned to *df*.
     """
     from lsms_library.labor_days import derivation_keys, gate_days
     present = [c for c in cols if c in df.columns]
@@ -4223,22 +4228,13 @@ def _hired_persondays(df, cols, flag_col):
                 pd.Series(pd.NA, index=df.index, dtype='string'))
     block = df[present].apply(lambda s: pd.to_numeric(s, errors='coerce'))
     if flag_col is not None and flag_col in df.columns:
-        said_no = (_to_int_code(df[flag_col]) == 2).fillna(False).astype(bool)
+        said_no = (_to_int_code(df[flag_col]) == no_code).fillna(False).astype(bool)
     else:
         said_no = pd.Series(False, index=df.index)
     days, gate_zero, overruled = gate_days(block, said_no)
     keys = derivation_keys(days.notna(), summed=len(cols) > 1,
                            gate_zero=gate_zero, overruled=overruled)
     return days, keys
-
-
-def _member_day_sum_keys(days, cols):
-    """``::plot_labor::member-day-sum`` where a day count is served and the
-    question has more than one day cell (GH #2142, ruling U3).  A
-    single-cell question (2009-10 / 2010-11 ``q39``, 2011-12 ``q32``) is the
-    reported answer itself, not a sum, and is not keyed."""
-    from lsms_library.labor_days import derivation_keys
-    return derivation_keys(days.notna(), summed=len(cols) > 1)
 
 
 def _labor_source_reference(source_path, wave):
@@ -4395,8 +4391,8 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
     GH #1250 follow-up), following Malawi's ``_plot_labor_block``
     (``Malawi/_/malawi.py:3766-3767``), which keeps a hired row on its wage
     alone.  Malawi's rule also drops ``PersonDays == 0`` rows; that half is
-    NOT adopted here: a "No" flag's zero is served (for the hire gate, keyed
-    ``::plot_labor::gate-zero`` since GH #2115).
+    NOT adopted here: a "No" flag's zero is served (keyed
+    ``::plot_labor::gate-zero`` where every day cell is blank, GH #2115).
     """
     pieces = []
     for season, df3 in (('A', df3a), ('B', df3b)):
@@ -4416,16 +4412,17 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
         # and each row's Derivation key (GH #2115, #2142).
         source_days, source_keys = {}, {}
         if cm.get('family'):
-            source_days['family'] = _labor_persondays(
-                df3, cm['family'], cm.get('family_flag'),
-                flag_zero_code=0 if cm.get('family_flag') else None)
-            source_keys['family'] = _member_day_sum_keys(source_days['family'], cm['family'])
+            # 2009-10 / 2010-11 gate the single family cell q39 on the worker
+            # count q38 (0 = nobody); later waves have no family gate.
+            source_days['family'], source_keys['family'] = _gated_persondays(
+                df3, cm['family'], cm.get('family_flag'), no_code=0)
         if cm.get('hired'):
-            source_days['hired'], source_keys['hired'] = _hired_persondays(
-                df3, cm['hired'], cm.get('hired_flag'))
+            source_days['hired'], source_keys['hired'] = _gated_persondays(
+                df3, cm['hired'], cm.get('hired_flag'), no_code=2)
         if cm.get('other'):
-            source_days['other'] = _labor_persondays(df3, cm['other'])
-            source_keys['other'] = _member_day_sum_keys(source_days['other'], cm['other'])
+            # 2011-12 exchange labour: three cells, no gate.
+            source_days['other'], source_keys['other'] = _gated_persondays(
+                df3, cm['other'], None, no_code=None)
 
         # Reported hired wage (cash paid to hired labor).
         wage = (pd.to_numeric(df3[cm['wage']], errors='coerce')

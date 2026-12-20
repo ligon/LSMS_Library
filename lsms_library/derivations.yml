@@ -155,7 +155,8 @@
       evidence: "scrum master, 2026-12-18 (PR #2154 review, finding 1, which counted the labels); Ethiopia/_/CONTENTS.org, 'cluster_features District is not a district' (30 of 37 codes in more than one Region)"
 
 # plot_labor: three entries for the labour constructions (GH #2142 ruling U3,
-# GH #2115 ruling A1 / U17, maintainer 2026-12-19).  Each names the countries
+# GH #2115 ruling A1 / U17, maintainer 2026-12-19; rulings Q1 / Q2,
+# 2026-12-20).  Each names the countries
 # that stamp it (`countries:`): a country another builder sums the same way but
 # that does not yet stamp is NOT given the entry, because the attrs summary
 # would list it at rows 0 -- "no row here is summed" -- which is false.  A
@@ -206,15 +207,19 @@
   countries: [Tanzania, Uganda]
   columns: [PersonDays, Wage]
   rule: >-
-    The hire question ("did you hire any labour to work on this plot?") is
-    answered No and EVERY hired day cell is blank: the hired PersonDays is
-    served as 0.  In Tanzania a blank hired Wage on such a row is served as 0
-    too; a recorded Wage is served as recorded.  Uganda's hired Wage is never
-    filled by the gate.  A missing answer to the hire question is not No.
-    Where the No is followed by a positive day count, the reported days are
-    served (::plot_labor::gate-overruled); where it is followed by
-    recorded zeros, their sum, 0, is served as reported
-    (::plot_labor::member-day-sum).
+    A question that gates a labour source's day cells is answered No and
+    EVERY day cell it gates is blank: the PersonDays is served as 0.  The
+    gates are the hire question ("did you hire any labour to work on this
+    plot?", Tanzania and Uganda) and, in Uganda 2009-10 and 2010-11, the
+    family worker count ("how many household members worked on this
+    plot?"), whose 0 is No (ruling Q1 (b), 2026-12-20).  In Tanzania a blank
+    hired Wage on such a row is served as 0 too; a recorded Wage is served as
+    recorded.  Uganda's hired Wage is never filled by the gate, and a family
+    row has no Wage.  A missing answer is not No.  Where the No is followed
+    by a positive day count, the reported days are served
+    (::plot_labor::gate-overruled); where it is followed by recorded zeros,
+    their sum, 0, is served as reported (::plot_labor::member-day-sum where
+    the question has several day cells, no key where it has one).
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -224,6 +229,8 @@
       a3bq34 with a3aq35a-c / a3bq35a-c and a3aq36 in 2011-12 to 2015-16,
       s3aq34 / s3bq34 with s3aq35a-c / s3bq35a-c and s3aq36 in 2018-19 and
       2019-20)
+    - Uganda 2009-10 and 2010-11 the family worker count a3aq38 / a3bq38 and
+      the family day cell a3aq39 / a3bq39
   assumptions:
     - text: >-
         a household that answered it hired no labour on the plot, and left
@@ -232,22 +239,34 @@
       basis: derived-from-data
       evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry"
     - text: >-
+        a family worker count of 0 is the answer No: no household member
+        worked on the plot that season
+      basis: variable-label
+      evidence: "Uganda 2009-10 a3aq38 'How many household members worked on this plot during the fi[rst season]' (label truncated in the file), a3bq38 the same for the second season; 2010-11 a3aq38 'How many household members worked on this plot during the first season of 2010', a3bq38 '... second season of 2010?'.  The variables carry no value labels; the count runs 0, 1, 2, ..."
+    - text: >-
+        a household that reported no household member working on the plot,
+        and left the family day cell blank, gave it no family days
+      basis: derived-from-data
+      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): of the raw rows with a family worker count of 0, 2009-10 visit A 1,214 (78 blank, 1,130 recorded 0, 6 positive), visit B 1,024 (72 blank, 940 recorded 0, 12 positive), 2010-11 visit A 635 and visit B 579 (all blank)"
+    - text: >-
         reported days win over the gate; the gate fills a 0 only where nothing
         was recorded
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115)"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), 2026-12-20"
 
 ::plot_labor::gate-overruled:
   countries: [Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
-    The hire question is answered No and at least one hired day cell holds a
-    positive count: the reported days are served (their sum, which also
-    carries ::plot_labor::member-day-sum) instead of the 0 the No implies.
-    Wage is served as recorded, blank where blank.  Before ruling A1 the No
-    won and the row was served 0.  The key exists so that these
-    contradictions are counted on every read: attrs['derivations'] counts its
-    rows from the served column.
+    A gate question (the hire question; in Uganda 2009-10 and 2010-11 also
+    the family worker count, whose 0 is No) is answered No and at least one
+    day cell it gates holds a positive count: the reported days are served
+    instead of the 0 the No implies (their sum, which also carries
+    ::plot_labor::member-day-sum, where the question has several day cells).
+    A hired Wage is served as recorded, blank where blank.  Before rulings A1
+    (hire) and Q1 (family) the No won and the row was served 0.  The key
+    exists so that these contradictions are counted on every read:
+    attrs['derivations'] counts its rows from the served column.
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -257,4 +276,4 @@
         a recorded positive day count is more likely right than the No that
         precedes it
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days"

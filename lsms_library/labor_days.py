@@ -1,7 +1,7 @@
 """Shared rules behind ``plot_labor`` person-days, and their registry keys.
 
-Two maintainer rulings of 2026-12-19 make two constructions that several
-countries' ``plot_labor`` builders already perform into registered
+Maintainer rulings of 2026-12-19 and 2026-12-20 make two constructions that
+several countries' ``plot_labor`` builders already perform into registered
 derivations (``lsms_library/derivations.yml``), stamped country by country:
 
 ``::plot_labor::member-day-sum`` (GH #2142, ruling U3)
@@ -12,9 +12,11 @@ derivations (``lsms_library/derivations.yml``), stamped country by country:
     with a single day cell is not a sum and is not stamped.
 
 ``::plot_labor::gate-zero`` and ``::plot_labor::gate-overruled``
-    (GH #2115, ruling A1 / U17 (c) of 2026-12-19; keys renamed 2026-12-20)
+    (GH #2115, ruling A1 / U17 (c) of 2026-12-19; Q1 (b) and the key names,
+    2026-12-20)
     A "did this source work on the plot?" question gates its day cells: the
-    hire question.  Reported days win: a "No" fills 0 only where every day
+    hire question, and, in Uganda 2009-10 and 2010-11, the family worker
+    count, whose 0 is No.  Reported days win: a "No" fills 0 only where every day
     cell it gates is blank, and that 0 carries ``gate-zero``.  A "No"
     followed by a positive day count is served at the reported count and
     carries ``gate-overruled`` (beside ``member-day-sum`` where the count is
@@ -60,7 +62,7 @@ def member_day_sum(cells: pd.DataFrame) -> pd.Series:
 
 
 def gate_days(cells: pd.DataFrame, said_no, *, raw: pd.DataFrame | None = None):
-    """``PersonDays`` under rule (c) (ruling A1 / U17), with the two gate masks.
+    """``PersonDays`` under rule (c) (rulings A1 / U17 and Q1), with the two gate masks.
 
     Parameters
     ----------

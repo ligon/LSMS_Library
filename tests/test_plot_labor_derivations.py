@@ -278,20 +278,30 @@ def _uganda():
     return module
 
 
-def test_uganda_hired_days_win_and_the_family_gate_still_zeroes():
+def test_uganda_reported_days_win_over_the_hire_and_the_family_gate():
+    """Rule (c) on both 2009-10 gates: the hire question (2 = No, ruling A1,
+    2026-12-19) and the family worker count q38 (0 = nobody, ruling Q1 (b),
+    2026-12-20).  The family question has one day cell, so its keys are the
+    gate's alone."""
     u = _uganda()
     nan = NAN
     cols = ["HHID", "a3aq1", "a3aq3", "a3aq38", "a3aq39", "a3aq41",
             "a3aq42a", "a3aq42b", "a3aq42c", "a3aq43"]
     rows = [
-        # family "No" (worker count 0) beside 9 days: ruling A1 did not cover
-        # the family gate, so it still wins (0); the hire "No" beside 2 + 3
-        # days does not.
+        # family "No" (worker count 0) beside 9 days, hire "No" beside 2 + 3
+        # days: both served as reported and keyed overruled.
         ("1013000301", 1.0, 1.0, 0.0, 9.0, 2.0, 2.0, 3.0, nan, 400.0),
-        # hire "No" over blank cells: the gate's zero, the wage as reported
+        # hire "No" over blank cells: the gate's zero, the wage as reported;
+        # a family count of 1 with 4 days: reported, no key.
         ("1013000301", 1.0, 2.0, 1.0, 4.0, 2.0, nan, nan, nan, 300.0),
         # hire "No" with a recorded zero: a reported 0, not the gate's
         ("1013000301", 1.0, 3.0, nan, nan, 2.0, 0.0, nan, nan, nan),
+        # family "No" over a blank day cell: the gate's zero
+        ("1013000301", 1.0, 4.0, 0.0, nan, nan, nan, nan, nan, nan),
+        # family "No" with a recorded zero: a reported 0, no key
+        ("1013000301", 1.0, 5.0, 0.0, 0.0, nan, nan, nan, nan, nan),
+        # family count missing with days: served as reported (GH #1250)
+        ("1013000301", 1.0, 6.0, nan, 3.0, nan, nan, nan, nan, nan),
     ]
     df = u.plot_labor_for_wave("2009-10", pd.DataFrame(rows, columns=cols), None,
                                u.LABOR_COLMAPS["2009-10"]).droplevel("labor_obs")
@@ -300,11 +310,32 @@ def test_uganda_hired_days_win_and_the_family_gate_still_zeroes():
     def row(plot, source):
         return df.loc[("2009-10", hh, f"{hh}-1-{plot}", source, "A")]
 
-    assert row(1, "family")["PersonDays"] == 0.0 and pd.isna(row(1, "family")["Derivation"])
+    assert row(1, "family").tolist()[::2] == [9.0, L.GATE_OVERRULED]
     assert row(1, "hired").tolist() == [5.0, 400.0, f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"]
     assert row(2, "hired").tolist() == [0.0, 300.0, L.GATE_ZERO]
+    assert row(2, "family")["PersonDays"] == 4.0 and pd.isna(row(2, "family")["Derivation"])
     # A recorded zero over three cells: a member-day sum, not the gate's zero.
     assert row(3, "hired").tolist()[::2] == [0.0, L.MEMBER_DAY_SUM]
+    assert row(4, "family").tolist()[::2] == [0.0, L.GATE_ZERO]
+    assert row(5, "family")["PersonDays"] == 0.0 and pd.isna(row(5, "family")["Derivation"])
+    assert row(6, "family")["PersonDays"] == 3.0 and pd.isna(row(6, "family")["Derivation"])
+    assert df.xs("family", level="source")["Wage"].isna().all()
+
+
+def test_uganda_2010_family_gate_is_the_worker_count():
+    """2010-11 names the plot prcid / pltid; the family gate is q38 == 0."""
+    u = _uganda()
+    nan = NAN
+    df = pd.DataFrame({
+        "HHID": ["h"] * 3, "prcid": [1, 1, 1], "pltid": [1, 2, 3],
+        "a3aq38": [0.0, 0.0, 2.0], "a3aq39": [nan, 7.0, nan],
+        "a3aq41": [nan] * 3, "a3aq42a": [nan] * 3, "a3aq42b": [nan] * 3,
+        "a3aq42c": [nan] * 3, "a3aq43": [nan] * 3,
+    })
+    out = u.plot_labor_for_wave("2010-11", df, None, u.LABOR_COLMAPS["2010-11"]) \
+        .droplevel("labor_obs").xs("family", level="source").reset_index()
+    got = {r.plot_id: (r.PersonDays, r.Derivation) for r in out.itertuples()}
+    assert got == {"h-1-1": (0.0, L.GATE_ZERO), "h-1-2": (7.0, L.GATE_OVERRULED)}
 
 
 def test_uganda_the_reducer_keys_the_served_maximum():

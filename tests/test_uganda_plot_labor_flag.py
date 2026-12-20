@@ -128,9 +128,10 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
     expected = {
         ("2009-10", hh1, f"{hh1}-1-2", "family", "A"): 12.0,
         ("2009-10", hh1, f"{hh1}-1-2", "hired", "A"): 3.0,
-        ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): 0.0,
-        # GH #2115, ruling A1 (c) (2026-12-19): the hire "No" no longer wins
-        # over the 4 reported days (it was 0.0); the family gate still does.
+        # GH #2115, rulings A1 (c) (2026-12-19) and Q1 (b) (2026-12-20): a
+        # "No" no longer wins over reported days, on the hire question (4
+        # days, was 0.0) or the family worker count (5 days, was 0.0).
+        ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): 5.0,
         ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): 4.0,
         ("2009-10", hh1, f"{hh1}-1-4", "family", "A"): 7.0,
         ("2009-10", hh1, f"{hh1}-1-4", "hired", "A"): 3.0,
@@ -152,8 +153,10 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
     mds = "::plot_labor::member-day-sum"
     assert keys == {
         ("2009-10", hh1, f"{hh1}-1-2", "hired", "A"): mds,
+        ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): "::plot_labor::gate-overruled",
         ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): "::plot_labor::gate-overruled+" + mds,
         ("2009-10", hh1, f"{hh1}-1-4", "hired", "A"): mds,
+        ("2009-10", hh2, "unknown_plot", "family", "A"): "::plot_labor::gate-zero",
         ("2009-10", hh2, "unknown_plot", "hired", "A"): "::plot_labor::gate-zero",
     }
 
