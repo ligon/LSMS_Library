@@ -547,6 +547,41 @@ def test_the_country_replays_are_out_of_every_build_fingerprint():
     assert 'replay_missing_code_audit(' not in src
 
 
+def test_the_prepared_make_replay_delivers_the_stamped_reports(tmp_path):
+    """PR #2155 review, round 3, finding 3: the LSMS_BUILD_BACKEND=make
+    route replays through ``_replay_prepared_missing_codes``.  Two stamped
+    parquets (a transaction output and its published candidate) share one
+    report; it is filed once, marked from_cache, under the serving country
+    and table, and a report about a wave not served is left out."""
+    import types
+    import pandas as pd
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from lsms_library import country as C
+
+    def stamped(name, reports):
+        table = pa.Table.from_pandas(pd.DataFrame({'x': [1.0]}))
+        meta = dict(table.schema.metadata or {})
+        meta[mc.AUDIT_KEY] = mc.encode_audit(reports)
+        path = tmp_path / name
+        pq.write_table(table.replace_schema_metadata(meta), path)
+        return path
+
+    a = _report(country='Testland', table='crop_production', wave='2000', variable='q')
+    b = _report(country='Testland', table='crop_production', wave='2001', variable='r')
+    paths = [stamped('out.parquet', [a, b]), stamped('candidate.parquet', [a])]
+    land = types.SimpleNamespace(name='Testland', waves=['2000', '2001'], wave_folder_map={})
+    mc._clear_missing_code_reports()
+    try:
+        C._replay_prepared_missing_codes(land, 'crop_production', paths, ['2000'])
+        got = mc.missing_code_reports('Testland', 'crop_production')
+        assert [(r['wave'], r['variable'], r['cells'], r['from_cache']) for r in got] == \
+            [('2000', 'q', 3, True)]
+        assert mc.summary('Testland', 'crop_production')['Testland']['cells'] == 3
+    finally:
+        mc._clear_missing_code_reports()
+
+
 def test_summary_and_feature_carrier():
     mc.file_report(_report(cells=5))
     mc.file_report(_report(tier='B', code=999, cells=2, meanings=('unknown', 'refusal')))
@@ -654,7 +689,7 @@ def test_reporting_is_out_of_the_fingerprint_and_the_decode_is_in():
     assert 'lsms_library.missing_codes.tier_a_meanings' in names
     for fn in ('record', 'file_report', 'audit_for_write', 'replay_missing_code_audit',
                'summary', 'merge_attrs', '_pick_up_stamp', '_in_country_script',
-               'wave_folders', '_outside', 'has_reports'):
+               'wave_folders', '_outside', 'has_reports', '_warn_unmatched_label'):
         assert f'lsms_library.missing_codes.{fn}' in br._EXCLUDED_CALLABLES
         assert f'lsms_library.missing_codes.{fn}' not in names
     assert {'_MISSING_CODE_LEDGER', '_PENDING', '_SCOPE'} <= br._EXCLUDED_CONSTANTS

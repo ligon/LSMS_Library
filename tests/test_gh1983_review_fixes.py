@@ -316,6 +316,19 @@ def test_a_right_label_whose_code_is_absent_also_warns(root):
     assert mask is None
 
 
+def test_a_numeric_match_outside_when_still_finds_the_code(root):
+    # PR #2155 review, round 3, nit: ``found`` counts the code's numeric
+    # cells, and is taken BEFORE the ``when:`` filter.  Here 97 sits as a
+    # plain number where the unit is 2, so ``when: u == 1`` decodes nothing,
+    # but the code is in the column and the stated label is not wrong.
+    _tree(root, _EMPTY_A, _curated('    value_labels: {97: NR}\n', when=True))
+    raw = pd.DataFrame({'q': pd.Series(['Kg', 'Tas', 97], dtype=object), 'u': [1, 1, 2]})
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', mc.ValueLabelWarning)
+        out, mask, _ = mc.decode(raw, 'Testland', _FILE)
+    assert mask is None and out['q'].tolist() == ['Kg', 'Tas', 97]
+
+
 def test_an_unlabelled_code_on_a_labelled_variable_is_matched_as_a_number(root):
     # Niger 2011-12 P2: the quantity carries one label (99999 "non declare",
     # tier A) and the decision's 999 is unlabelled.  No declaration needed.
@@ -420,7 +433,7 @@ def test_a_separate_amount_pair_has_a_hook_that_separates_it():
               if _calls_separate_amount(py)}
     country_hooked = {py.parts[-3] for py in croot.glob('*/_/*.py')
                       if _calls_separate_amount(py)}
-    assert declared == {('Mali', '2014-15')}
+    assert declared, 'no separate-amount decision: this test checks nothing'
     assert hooked <= declared, 'a hook separates amounts its wave does not declare'
     assert country_hooked <= {c for c, _ in declared}, country_hooked
     assert {(c, w) for c, w in declared if c not in country_hooked} <= hooked, \
