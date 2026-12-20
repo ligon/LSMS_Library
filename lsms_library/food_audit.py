@@ -151,7 +151,7 @@ class _Support:
         }
         self.level = np.full(len(frame), None, dtype=object)
         self.counts = {k: np.full(len(frame), np.nan)
-                       for k in ("donor_prices", *self.ids, "donor_prior_assignments")}
+                       for k in ("donor_prices", *self.ids)}
 
     def prepare(self, candidate, has_quantity, has_unit):
         self.eligible = candidate & has_quantity & has_unit
@@ -160,6 +160,9 @@ class _Support:
             ["missing_quantity", "missing_unit", "no_donor"],
             default="missing_payment",
         )
+        # GH #2084: the last count column; observe_prior fills it, and it
+        # stays NA where no rung chose a cell or provenance is unknown.
+        self.counts["donor_prior_assignments"] = np.full(len(self.level), np.nan)
 
     def check_geography(self, source, target, joined):
         # The only large ID in a survey can round to a different ID
