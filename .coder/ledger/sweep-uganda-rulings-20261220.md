@@ -634,6 +634,20 @@ it rides the same re-warm as U4-U13).
 
 ---
 
+## Round 2: the G5 follow-up rulings (2026-12-20)
+
+The maintainer ruled on the round-1 stops and flags on 2026-12-20. The
+authoritative text is G5 of `.coder/ledger/uganda-rulings-20261219.md`, added
+to this branch from `development` (`17f069e20`) in its own commit
+(`9f53159a7`). Compute moved to job 43587494 (n0150), at most 8 CPUs / 40G.
+
+### 2005-06 crop visits -- accepted (G5)
+
+"Accept the lane's reading from the questionnaire headings, A = (2004, 2),
+B = (2005, 1)." `CROP_VISIT_REFERENCE['2005-06']` is unchanged; it is now a
+ruling, not only the lane's reading. Recorded in the U13 entry of
+`Uganda/_/CONTENTS.org`. No code moves.
+
 ## Final verification (builds at `cdae467f6`; follow-ups re-verified at `3679c497a`)
 
 **Test suite** (node, `-n 8 --dist=loadfile`, BLAS pins, private data root;

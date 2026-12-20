@@ -8079,7 +8079,10 @@ evidence. So =uganda.CROP_VISIT_REFERENCE['2005-06']= is A = (2004, 2), B =
 (2005, 1), and =crop_visit_reference('2005-06', 'A')= now returns =(2004, 2)=
 (it raised =KeyError= before). 2005-06's =season= is a visit, as in every
 other wave, and like 2015-16 on, visit A is the second season of the previous
-year.
+year. The maintainer accepted this reading on 2026-12-20 (G5 of
+=.coder/ledger/uganda-rulings-20261219.md=: "Accept the lane's reading from the
+questionnaire headings, A = (2004, 2), B = (2005, 1)"), so it is a ruling now,
+not only the lane's reading.
 
 *Served* (=uganda.FARM_CROP_COLMAPS=, through =crop_production_for_wave=; the
 new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
