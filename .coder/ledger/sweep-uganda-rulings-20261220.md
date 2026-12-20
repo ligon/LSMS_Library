@@ -559,6 +559,18 @@ harvest_kg keeps every household-crop; it keeps every household-crop WITH
 kilograms (a 0 or NaN kg row drops in every wave). Fixed in a separate commit,
 45aea03b3; the claim in this section reads "with kilograms".
 
+U13 follow-up (commit 17, after the node suite at `cdae467f6`):
+`tests/test_crop_kg_factor.py::test_uganda_harvest_kg_baseline` pins Uganda's
+`crop_production` and `harvest_kg` totals with `134_164` (underscore
+spelling; the pre-commit sweep searched `134,164` / `134164` and missed it).
+Re-measured on the `ugr-final` build (step `ugr-u13pins`): rows 156,351,
+known plot 155,948, harvest_kg rows 100,669, sum 49,156,063.668433905
+(+7,126,356.675454274, all 2005-06 `Farm-level`), sources reported 116,939 /
+survey_median 5,412 / none 10,321 / reported_implausible 522; the 2010-11
+`Others specify` cell pins (8 / 59 / 705) and `unknown_plot_excluded` do not
+move. Pins updated with a dated comment, plus a check that every Farm-level
+harvest_kg row is 2005-06.
+
 ### U14 / #2068 -- 2011-12 ages of 99 served NA where no birth year (commit 14)
 
 Idiosyncrasy named: GSEC2 2011-12 `h2q8` (age) and `h2q9c` (birth year) carry
