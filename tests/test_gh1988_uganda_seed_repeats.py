@@ -36,7 +36,7 @@ needs_data = pytest.mark.skipif(not _aws_creds_available(),
                                 reason='no S3/DVC credentials for raw AGSEC4A/4B')
 
 KEY = 'Uganda::plot_inputs::seed-visit-b-repeat'
-HELD = {'2011-12': 27, '2013-14': 111, '2015-16': 83, '2018-19': 63, '2019-20': 185}
+HELD = {'2011-12': 27, '2013-14': 111, '2015-16': 83, '2018-19': 61, '2019-20': 185}  # 467
 
 
 @pytest.fixture(autouse=True)
@@ -167,3 +167,38 @@ def test_held_dont_know_matches_are_kept():
     for wave in ('2013-14', '2018-19'):
         rows = ug.inputs_seed_visit_b_repeat(wave)
         assert not {(wave, p) for p in rows['plot_id']} & kept
+
+
+def _held(wave, roster):
+    """A held seed roster, read as the wave script reads it."""
+    from lsms_library.local_tools import get_dataframe
+    path_a, path_b = ug._seed_roster_paths(wave)
+    return get_dataframe(str(path_a if roster == 'A' else path_b), convert_categoricals=False)
+
+
+@pytest.mark.requires_s3
+@needs_data
+@pytest.mark.parametrize('wave', HELD)
+def test_held_build_drops_exactly_the_registered_rows(wave, monkeypatch):
+    """The builder's drop and the inputs callable name the same rows.
+
+    Built from the held rosters as the wave script reads them, against the same
+    build with the repeat rule switched off: exactly the registry's rows leave,
+    each a visit-B Seed row whose visit-A twin is still served."""
+    df4a, df4b = _held(wave, 'A'), _held(wave, 'B')
+    cm = ug.INPUT_COLMAPS[wave]
+    refs = {'seed': 'held:4A', 'seed_B': 'held:4B'}
+    built = ug.plot_inputs_for_wave(wave, None, None, df4a, cm, df4b=df4b, source_refs=refs)
+    with monkeypatch.context() as m:
+        m.setattr(ug, '_seed_visit_b_repeats',
+                  lambda *a: ug.derive_seed_visit_b_repeat(pd.DataFrame(), pd.DataFrame()))
+        whole = ug.plot_inputs_for_wave(wave, None, None, df4a, cm, df4b=df4b, source_refs=refs)
+    gone = whole.loc[whole.index.difference(built.index)].reset_index()
+    assert built.index.difference(whole.index).empty
+    assert len(gone) == HELD[wave]
+    assert set(gone['input']) == {'Seed'} and set(gone['season']) == {'B'}
+    rows = ug.inputs_seed_visit_b_repeat(wave)
+    assert sorted(gone['plot_id']) == sorted(rows['plot_id'])
+    a_keys = set(built.reset_index().query("input == 'Seed' and season == 'A'")[['plot_id', 'j']]
+                 .itertuples(index=False, name=None))
+    assert set(gone[['plot_id', 'j']].itertuples(index=False, name=None)) <= a_keys

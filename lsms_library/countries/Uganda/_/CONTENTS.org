@@ -7801,9 +7801,12 @@ has the year "2000 or earlier" or one of 2018-19's stray years (10, 20, 60,
 20186). 2009-10 and 2010-11 record no seed quantity, so nothing is dropped
 there.
 
-Re-derived on the served base (=04325397a=): the code rule finds 467 pairs,
-the same as the label-based pairing above (27 / 111 / 83 / 63 / 185 over
-2011-12 ... 2019-20), 184 of which convert to 68,357 kg under =seed_kg=.
+Re-derived on the served base (=04325397a=): the code rule finds the same 467
+pairs as the table above (27 / 111 / 83 / 61 / 185 over 2011-12 ... 2019-20),
+184 of which convert to 68,357 kg under =seed_kg=. Built cold at the U4
+commit, =plot_inputs= loses exactly those 467 rows (149,745 -> 149,278), every
+one a visit-B Seed row, and =seed_kg= falls by 68,357 kg (3,137 / 8,047 /
+12,261 / 2,736.5 / 42,175.5); no other cell of the table moves.
 Measured movement: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U4).
 =tests/test_gh1988_uganda_seed_repeats.py=.

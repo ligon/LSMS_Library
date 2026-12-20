@@ -205,8 +205,21 @@ served rows, 1,883 identical in quantity and unit; the label-based pairing
 counts 469 with a matching non-blank date, of which 2 match only on 9998 (my
 label regex missed the unlabelled code) and 1 on month "Don't know". The code
 rule (month 1-12, year recorded and not 9998) gives exactly **467** (27 / 111 /
-83 / 63 / 185), 184 converting to **68,357 kg**, and agrees with the corrected
-label rule on every pair. None of the 467 carries "2000 or earlier" or a stray
+83 / 61 / 185), 184 converting to **68,357 kg**, and agrees with the corrected
+label rule on every pair.
+
+*Correction (after commit b0abb9dda):* that commit's test, registry text and
+CONTENTS gave 2018-19 as 63, which is the label count WITH the two 9998 matoke
+pairs; the per-wave figures then summed to 469. The code rule's 2018-19 count
+is 61. Caught by the cold build (below), fixed in the next commit; the
+published commit message states only the 467 total, which is right.
+
+Measured (step `ugr-u4`, `b0abb9dda`, cold, against the U7 build `ugr-u7`):
+`plot_inputs` 149,745 -> 149,278 rows; only_base 467 (27 / 111 / 83 / 61 /
+185), only_head 0, no column changed on any common row. `seed_kg` 2,668,285.6
+-> 2,599,928.6 kg, -68,357.0 (3,137.0 / 8,047.0 / 12,261.0 / 2,736.5 /
+42,175.5), its row count unchanged at 29,593 (every dropped row's plot keeps
+its visit-A seed). Sum of `Quantity` falls only in 2011-12 ... 2019-20. None of the 467 carries "2000 or earlier" or a stray
 2018-19 year.
 
 Design: `_seed_planting_roster` (one row per roster row with a known plot,
@@ -226,3 +239,106 @@ the 3 "Don't know" pairs kept). Synthetic helpers in
 `test_gh1988_uganda_seed_visit_b.py` and `test_gh637_uganda_seed_reducer.py`
 gained the planting columns (NaN). Mutants: accepting any non-blank month ->
 1 failed; not dropping -> 1 failed.
+
+### U15 / #2126 -- carry-forward of an unchanged 2018-19 parcel's area: STOPPED on the ruling's condition
+
+Counted BEFORE any build (steps `ugr-u15meta`, `ugr-u15link`, `ugr-u15chk2`,
+`ugr-u15chk3`, base `04325397a`; scripts `scripts-ugr/u15_*.py`).
+
+**Which wave, and why.** 2015-16 (UNPS wave 5). AGSEC2A `s2aq3_1a` / AGSEC2B
+`s2aq03_1` ask "Has size of [PARCEL] increased, remained the same or decreased
+since last wave?", and `GSEC1.t0_hhid` ("Full wave5 UNPS household ID or
+wave6 split-off Parent Household ID") names the 2015-16 household
+(`uganda._tracking_links('2018-19')`, the key `sample.ea` already uses). The
+2018-19 questionnaire (`2018-19/Documentation/agriculture_qx.pdf`, p. 3)
+says: "PRELOAD INFORMATION FOR COL 4 TO 9 IF YES col 16, 19"; "2=Remained the
+same (>> 10)"; location, tenure, acquisition and year are "ONLY FOR NEW
+PARCELS". So an unchanged parcel's size, location, tenure, soil and
+topography were preloaded from wave 5 and are NOT in the release: on the 2,923
+2A and 739 2B unchanged rows, `s2aq4`-`s2aq7`, `s2aq16`, `s2aq19` (and their
+2B twins) are non-null on 0 rows.
+
+**(a) Link rate** (parcel key = `(t0_hhid, parcelID)` against the 2015-16
+AGSEC2A U 2B rosters; 2015-16 keys duplicated across its two rosters, 4 rows,
+excluded):
+
+| | parcels | households |
+|---|---|---|
+| 2018-19 parcels marked "remained the same" | 3,662 (2A 2,923, 2B 739) | 1,921 |
+| ... with a `t0_hhid` | 3,602 | |
+| ... whose 2015-16 household has a parcel roster | 3,415 | |
+| ... linked on parcelID | 2,864 (78% of 3,662) | all parcels linked 1,292; some 367; none 262 |
+| ... linked to a parcel with a positive area | 2,862 (GPS 922, farmer estimate 1,940) | |
+| not linked | 798 | |
+
+**(b) Agreement on stable features**, linked unchanged parcels (n = 2,864):
+
+| feature | compared | disagree |
+|---|---|---|
+| tenure, location, self-reported area, soil, topography | 0 | not released for these parcels (preloaded) |
+| owned (2A) vs use rights (2B) | 2,864 | **457 (16.0%)** |
+| main water source | 2,861 | 113 (4.0%; 95% of parcels are rain-fed, so weak) |
+| cultivated or not, 2nd season 2017 / 1st season 2018 (seasonal, not stable) | 2,859 | 534 (18.7%) / 804 (28.1%) |
+
+The 457 split by direction, and the two directions read differently:
+- a 2015-16 OWNED parcel linked to a 2018-19 use-rights parcel: 173 of 2,316
+  (7.5%). Owned land does not usually become merely used, but this alone is
+  under the threshold;
+- a 2015-16 USE-RIGHTS parcel linked to a 2018-19 owned parcel: 284 of 548
+  (52%). Some of that could be land acquired between the waves, though it
+  would mean half of all used land was bought or inherited in three years.
+So the ~10% threshold is crossed only if the owned / use-rights roster counts
+as a stable feature, and the case rests on the 52%.
+
+Corroborating, the parcel ID does not behave like a parcel identifier:
+- A parcel 2018-19 lists as NEW (the change question not asked) still finds a
+  2015-16 parcel with its ID 69% of the time (1,028 of 1,497), against 84% for
+  "unchanged" (2,864 of 3,415): the ID match is mostly mechanical (IDs are
+  1, 2, 3 ... within a household).
+- Parcels marked "increased" are larger than their linked 2015-16 parcel in
+  59 of 121 cases, "decreased" smaller in 14 of 27: chance.
+- Offsetting the ID by -1 or +1 makes every check worse, so it is not a shift.
+- 310 of 1,905 households have more previously-owned 2018-19 parcels than
+  their 2015-16 rosters hold.
+- Forward to 2019-20 (`gsec1.hhidold` -> 2018-19 household, same parcelID),
+  for the unchanged linked parcels: farmer estimates within 2x in 46.0% (1,093
+  of 2,376), tenure agrees in 69.3% (1,651 of 2,384); pairing each with a
+  DIFFERENT parcel of the same household gives 43.9% and 70.1%. This check
+  assumes 2019-20 keeps 2018-19's parcelID, which is itself unverified (its
+  change question reads oddly: in 2A 2,698 "increased", 13 "same", 1,225
+  "decreased"). So it is corroboration, not proof: a parcelID match carries no
+  more information than a different parcel of the same household, OR 2019-20
+  renumbered.
+
+**The features the ruling's check could use (location, tenure, size, soil,
+topography) cannot be compared at all; the one stable feature that can,
+owned vs use rights, disagrees on 16% of linked parcels (52% of linked
+use-rights parcels); a reported change of size agrees with the linked
+parcel's area at chance. So U15 is not built.**
+
+Question for the maintainer: with no released preload and a parcel ID that
+does not identify a parcel across waves, should 2018-19 unchanged parcels
+get an area at all?
+- (a) No carry-forward; they stay `Area` NA (as served). Cost: nothing moves;
+  2,923 + 739 parcels without area in 2018-19 (`farm_size` for those
+  households stays partial, as today).
+- (b) Carry forward only where the link is corroborated (same roster, and a
+  2019-20 area within 2x of the 2015-16 one). Cost: a narrower, still
+  unverified rule; the 2019-20 criterion is itself at the different-parcel
+  baseline, so it corroborates little.
+- (c) Ask UBOS / the World Bank for the wave-6 preload (the parcel attributes
+  CAPI showed the enumerator). That would be the parcel's own area, and a
+  link that is the survey's rather than ours.
+- (d) Carry forward at the household level instead (2015-16 total area of the
+  parcels the household still reports), which needs no parcel link but is a
+  different construction from a parcel `Area`.
+Recommendation: (a) now. (c) is listed although the ruling said no
+clarification from the World Bank is required, because that the preload
+exists and was not released is new since the ruling; it is the only route I
+see to a parcel link that is the survey's own.
+
+What did pass: the ruling's follow-up asked for the link rate first, and it
+is 78% (2,864 of 3,662), with 2,862 linked to a positive area. The stop is
+on the agreement checks, not the link rate: the one stable feature that can
+be compared disagrees on 16%, and the forward check says a parcelID match is
+no better than pairing with another parcel of the same household.
