@@ -1598,6 +1598,11 @@ The first sentence of this section ("not the two EHCVM waves") no longer holds.
   labour and are dropped, as in =plot_features=.  A parcel repeated in the file is refused.
 - No cell is masked: no family day cell equals 99, 999 or 9999 (15 and 22 parcel sums do, and
   are served as sums); 0 and 3 family day cells are 0.
+- The gates agree with the grids (=scripts-ehcvma/gate2009.py=, step =ea-gate-2009=): under a
+  "Non" at 16A.32/34/36 or 16A.38/40/42 no day, worker or pay cell is filled, in either wave.
+  Every pay cell of 0 sits beside a worker count or days for that category, so a hired row with
+  =Wage= 0 always reports unpaid help, never an empty category.  14 and 7 parcels answer "Oui"
+  to a family gate and report no day; they get no family row.
 
 Measured cold in a private root (=scripts-ehcvma/pl2009.py=, step =ea-pl-2009=):
 
