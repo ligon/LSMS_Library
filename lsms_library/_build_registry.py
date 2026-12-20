@@ -346,6 +346,27 @@ _EXCLUDED_CALLABLES = frozenset({
     # Preserve the caller's raise/admission policy in the build fingerprint,
     # not the terminal diagnostic text. This does not exclude any selector.
     "lsms_library.country._rebuild_failure_error",
+    # GH #1069 (ruling R12 a): the rest of the cache MECHANISM.  Each decides
+    # whether an existing artefact is served, deleted, fetched or reported;
+    # none writes a byte of a build's output, and the content callees they
+    # share (get_dataframe, data_root, to_parquet) stay fingerprinted through
+    # their build-path callers.  Pinned by tests/test_build_transform_hash.py::
+    # test_editing_a_cache_mechanism_callable_moves_no_hash.
+    # Deletes hashless L2-wave parquets so the descent re-runs their producer.
+    "lsms_library.country.Country._evict_hashless_wave_caches",
+    # Deletes var/<table>.parquet before the country fallback (GH #866).
+    "lsms_library.country.Country._evict_stale_country_cache",
+    # Re-files a stamped grain report; the strict raise is a refusal, not content.
+    "lsms_library.country._replay_grain_audit",
+    # Pre-fetches L1 blobs; the bytes are named by the sidecar md5 either way.
+    "lsms_library.local_tools._warm_dvc_cache_for_feature",
+    # Footer reader for the #891 coverage manifest; reads, never writes.
+    "lsms_library.local_tools.read_parquet_cache_waves",
+    # Picks the sidecar whose blob get_dataframe opens.  Excluded only because
+    # tests/test_gh1069_dvc_cache_path_precedence.py pins that, for every
+    # source the corpus declares, each candidate it can select carries the md5
+    # Wave._input_hash hashes (ruling 2026-12-20).
+    "lsms_library.local_tools._dvc_cache_path",
     # Wave-parallel dispatch (GH #797): ORCHESTRATION, not transformation.
     # ``prebuild`` moves a wave's DataFrame from a forked worker to the
     # parent and ``relay`` replays the worker's warnings / ledger entries;

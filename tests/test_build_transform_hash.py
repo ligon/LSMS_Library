@@ -343,12 +343,25 @@ def test_excluded_callables_are_write_or_hash_only():
     from lsms_library import local_tools as lt
     mutators = ("astype(", "reset_index(", "set_index(", "rename(", "fillna(",
                 "replace(", "dropna(", "groupby(", "merge(", "reindex(")
+    # GH #1069: a FILESYSTEM call that shares a mutator's spelling.  The
+    # pre-warm's one ``rename(`` moves a fetched blob into the L1 cache
+    # (``tmp.rename(dst)``, a pathlib call).  Every occurrence must keep that
+    # exact spelling, so a DataFrame ``.rename(`` added later still fails.
+    filesystem_only = {
+        "lsms_library.local_tools._warm_dvc_cache_for_feature": ("rename(", "tmp.rename(dst)"),
+    }
     for qn in R._EXCLUDED_CALLABLES:
         if ".local_tools." not in qn:
             continue  # country hash methods are excluded for self-reference, not content
         fn = getattr(lt, qn.rsplit(".", 1)[1], None)
         assert fn is not None, f"excluded callable {qn} not found"
         src = inspect.getsource(inspect.unwrap(fn))
+        allowed = filesystem_only.get(qn)
+        if allowed is not None:
+            op, spelling = allowed
+            assert src.count(op) == src.count(spelling) > 0, \
+                f"excluded {qn}: every {op!r} must be the filesystem call {spelling!r}"
+            src = src.replace(spelling, "")
         bad = [m for m in mutators if m in src]
         assert not bad, f"excluded {qn} contains content-mutating ops {bad} -> unsafe to exclude"
 
@@ -979,6 +992,85 @@ def test_editing_a_wave_read_gate_moves_no_hash(monkeypatch):
     btf2, tch2 = _gate_probe_hashes()
     assert any(btf0[t] != btf2[t] for t in btf0), \
         "positive control failed: the probe cannot see an edit to a Wave method"
+    assert all(tch0[k] != tch2[k] for k in tch0 if tch0[k] is not None)
+    monkeypatch.undo()
+    R.clear_caches()
+
+
+# ---------------------------------------------------------------------------
+# GH #1069 (ruling R12 a): the rest of the cache MECHANISM is excluded too
+# ---------------------------------------------------------------------------
+
+_MECHANISM = (
+    "lsms_library.country.Country._evict_hashless_wave_caches",
+    "lsms_library.country.Country._evict_stale_country_cache",
+    "lsms_library.country._replay_grain_audit",
+    "lsms_library.local_tools._warm_dvc_cache_for_feature",
+    "lsms_library.local_tools.read_parquet_cache_waves",
+    "lsms_library.local_tools._dvc_cache_path",
+)
+
+# Callables the walk reached ONLY through the mechanism above, so excluding it
+# also drops them.  Each is mechanism in its own right; a content callee here
+# would be an under-invalidation, which is what this pin exists to catch.
+_MECHANISM_ONLY_CALLEES = set()   # measured empty: ledger sweep-cache-20261220 §7.1
+
+
+def _closure_names(excluded):
+    import unittest.mock as _mock
+    with _mock.patch.object(R, "_EXCLUDED_CALLABLES", frozenset(excluded)):
+        R.clear_caches()
+        try:
+            seen = set()
+            for _qn, (fn, _t) in R._BUILD_TRANSFORMS.items():
+                R._closure_parts(fn, seen)
+        finally:
+            R.clear_caches()
+    return seen
+
+
+def test_cache_mechanism_callables_are_reached_and_excluded():
+    """GH #1069, structurally.  Without the exclusion the build walk reaches
+    every one of the six (so the pin is not vacuous); with it, none is a
+    closure member, and the only other names it loses are the pinned
+    mechanism-only callees -- no content callee leaves the fingerprint."""
+    for qn in _MECHANISM:
+        assert qn in R._EXCLUDED_CALLABLES, qn
+    with_exclusion = _closure_names(R._EXCLUDED_CALLABLES)
+    without = _closure_names(R._EXCLUDED_CALLABLES - set(_MECHANISM))
+    assert set(_MECHANISM) <= without, sorted(set(_MECHANISM) - without)
+    assert not set(_MECHANISM) & with_exclusion
+    dropped = without - with_exclusion - set(_MECHANISM)
+    assert dropped == set(_MECHANISM_ONLY_CALLEES), sorted(dropped ^ set(_MECHANISM_ONLY_CALLEES))
+    for shared in ("lsms_library.local_tools.get_dataframe",
+                   "lsms_library.local_tools.to_parquet",
+                   "lsms_library.local_tools.df_data_grabber"):
+        assert shared in with_exclusion, f"content callee {shared} left the fingerprint"
+
+
+def test_editing_a_cache_mechanism_callable_moves_no_hash(monkeypatch):
+    """GH #1069, measured: a no-op edit to EACH of the six moves 0 of the
+    ``build_transforms_fingerprint`` values and 0 of ~35 probed
+    ``Country._table_cache_hash`` values.  Before the exclusion each moved all
+    of them (issue body, 2026-11-27: 556 Country / 2,293 Wave keys apiece).
+    Positive control ``Country._union_waves``, kept in the closure on purpose."""
+    btf0, tch0 = _gate_probe_hashes()
+    assert len(tch0) >= 30, f"probe too small: {len(tch0)} cells"
+
+    for qn in _MECHANISM:
+        _probe_edit(monkeypatch, _gate_fn(qn))
+        btf1, tch1 = _gate_probe_hashes()
+        moved_btf = [t for t in btf0 if btf0[t] != btf1[t]]
+        moved_tch = [k for k in tch0 if tch0[k] != tch1[k]]
+        assert not moved_btf and not moved_tch, (
+            f"editing {qn} moved {len(moved_btf)}/{len(btf0)} fingerprints "
+            f"and {len(moved_tch)}/{len(tch0)} table hashes: {moved_btf} {moved_tch[:5]}")
+        monkeypatch.undo()
+
+    _probe_edit(monkeypatch, lsms_library.country.Country._union_waves)
+    btf2, tch2 = _gate_probe_hashes()
+    assert any(btf0[t] != btf2[t] for t in btf0), \
+        "positive control failed: the probe cannot see an edit to a closure callable"
     assert all(tch0[k] != tch2[k] for k in tch0 if tch0[k] is not None)
     monkeypatch.undo()
     R.clear_caches()
