@@ -486,8 +486,12 @@ Per item, below.
   Benin, CotedIvoire, Togo, Senegal 2021-22, Ethiopia 2013-14 and EthiopiaRHS
   are beyond its census.
 - **CONTENTS.org.** The ten moving countries belong to other lanes; no
-  country file is edited here (common rules: own files plus queued framework
-  files).  The served change is recorded here and in the PR body.
+  country file is edited for this item (common rules: own files plus queued
+  framework files).  The served change is recorded here and in the PR body.
+  (Later items did add dated entries to Mali, Senegal and Burkina Faso:
+  each records a change specific to one country's data, in a hunk away
+  from the other lanes'.  #2057's change is the same rule in ten countries,
+  so a line in each is left as an open follow-up, not done here.)
 - Tests: `tests/test_gh2057_fractional_age.py` (the 29-country census, the
   issue's values, brackets, the table key, every declaring country's real
   scheme entry, the zero-month infant and one-year-old), 601 passed with the
@@ -942,14 +946,24 @@ cold and warm; `fw-trans2083` the cache transition; `fw-2089-base` and
 Final head (`fw-final-d842f3b`, `d842f3b81`, every test file the lane
 touched plus the writer, cache-hash, build-transform, reader and
 missing-code suites, `-n 8 --dist=loadfile`): 1,319 passed, 3 skipped, 0 failed (the skips: Peru 1990 `EXPEND.SSP` blob not held; two purchase-gap cases that need `basis=total`).  Hash at head
-against base: 559 / 2,315 / 45 / 21 (the Group 4 set; Groups 1-3 move none), and against `hash-final` (the patch stack the Group 4 measurements ran on) 0 / 0 / 0 / 0, so the test fixes and the Mali `CONTENTS.org` entry committed with #2083 move nothing (`CONTENTS.org` is in `_ORG_HASH_SKIP`).
+against base: 559 / 2,315 / 45 / 21 (the Group 4 set; Groups 1-3 move none), and against `hash-final` (the patch stack the Group 4 measurements ran on) 0 / 0 / 0 / 0, so the test fixes and the Mali `CONTENTS.org` entry committed with #2083 move nothing (`CONTENTS.org` is in `_ORG_HASH_SKIP`).  The closing ledger commit (`cc8b7a824`) adds only this file and
+`Senegal/_/CONTENTS.org`; the tests that read that file (`test_ehcvm_7day`
+`TestRegistry`, with its CONTENTS pointer check over the eight EHCVM
+countries, `test_notes`, `test_no_build_input_in_contents_org`) pass at it,
+44 passed (`fw-contents2-cc8b7a8`); `CONTENTS.org` is in `_ORG_HASH_SKIP`,
+as the 0-moved probe for Mali's entry shows.
 
 **The whole branch against base, every table of every country** (base
 `fw-allcensus-base` at `04325397a`, head `fw-allhead-d842f3b` at
 `d842f3b81`, both on n0150 in fresh private roots, every `data_scheme`
 table of all 38 countries with no kwargs, cold then warm; each column's
 dtype, null count and a text fingerprint of its values, and each index
-level's dtype and fingerprint).  1,094 table reads: 1,015 identical, 30
+level's dtype and fingerprint; the fingerprint is an order-insensitive sum
+of hashes, so "identical" means the same rows, dtypes, null counts and
+value multiset per column and level, not a row-aligned frame comparison;
+the Wave API, `Feature()` and kwarg modes are outside it, and the censused
+cells had frame-level comparisons in `fw-cmp2012a`-`c`).  1,094 table
+reads: 1,015 identical, 30
 raise the same error on both sides (per pass, Nepal's nine "Could not
 materialize" and Peru's six), 8 raise the same `FileNotFoundError` and
 differ only in where the 600-character error text is cut, because the
@@ -1318,9 +1332,12 @@ attributes, and their `attach` loop over `counts` carries the new count.
 > number columns, and at the Country API Senegal `plot_inputs`' `*_unlisted`
 > flags and Mali `household_roster.MonthsSpent`; values and nulls equal),
 > #2089 (Uganda `nutrition` rebuilds when the declaration changes).
-> Everything else is frame-identical: a whole-branch sweep of every table
-> of all 38 countries, cold and warm, base against `d842f3b81`, finds
-> those changes and no other (1,094 reads, 41 differ, all attributed).
+> Nothing else moves: a whole-branch sweep of every table of all 38
+> countries through `Country`, cold and warm, base against `d842f3b81`,
+> finds those changes and no other (1,094 reads, 41 differ, all
+> attributed; per column and index level it compares dtype, null count and
+> an order-insensitive value fingerprint, with no kwargs).  The censused
+> cells were also compared frame by frame, at the Wave and Country APIs.
 > At head, 1,319 tests passed, 3 skipped.  Hash probes with positive controls,
 > tests, mutants, censuses and §6 questions: `.coder/ledger/sweep-framework-20261220.md`.
 >
