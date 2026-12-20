@@ -882,6 +882,49 @@ Options:
 Recommendation: (a') with gates 1-5, if the maintainer accepts the first
 `Farm-level` row in `plot_features`; else (c).
 
+### Round 2 verification (builds at `db745d024`; later commits are docs only)
+
+**Cold build of every Uganda table** (step `ugr2-head-all`, private data
+root, against `ugr2-base-all` at `04325397a`, both on n0150): 22 of 27 tables
+frame-equal (the same 22 as round 1). The five that move are round 1's five
+with the same row counts (crop_production 134,164 -> 156,351; plot_inputs
+149,745 -> 149,278; plot_features, household_roster, household_characteristics
+unchanged in rows); crop_production now also carries `KgFactor_raw`.
+
+**U8, part 3** (steps `ugr2-preu8` at `f51e226d0`, the commit before U8, and
+`ugr2-u8cold`): head `crop_production` against the pre-U8 build, both cold:
+the same 156,351-row index; the one added column is `KgFactor_raw` (Float64,
+non-null on 19,834 rows, all 2009-10, = 10,104 visit A + 9,730 visit B as
+held); frame-equal with it dropped; `KgFactor` non-null on 0 rows of 2009-10;
+`harvest_kg` and `harvest_kg_factors` frame-equal; `harvest_kg` sum
+49,156,063.668433905 on both (the `test_uganda_harvest_kg_baseline` pin);
+rungs identical (reported 116,939, metric 23,679, survey_median 5,412, none
+10,321, reported_implausible 522).
+
+**Hash probe** (steps `ugr-hp-base`, `ugr2-hp-head`, `ugr2-hp-ctl`; whole
+corpus): base -> `573ab3cf7` moves 28 of 559 `_table_cache_hash` (all
+Uganda), 224 of 2,345 `Wave._input_hash` (all Uganda; 30 None both sides), 0
+of 45 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`;
+the round-1 head `3679c497a` -> `573ab3cf7` moves the same 28 / 224 / 0 / 0
+(U8's `uganda.py` and `data_scheme.yml` lines), nothing outside Uganda; the
+`KgFactor_raw` declaration in the canonical `data_info.yml` moves nothing.
+Positive control (no-op in `food_kg_factors` on the head): 75 / 503 / 0 / 3
+(Ethiopia 25 / 125, GhanaLSS 22 / 154, Uganda 28 / 224). Cost unchanged: one
+cold Uganda re-warm. `transformations.py` is untouched, so the household-size
+item (stopped) moves no hash.
+
+**Mutants.** U8: wiring Q6d as `kg_factor` (the `CROP_COLMAPS` 2009-10 key
+renamed) fails 4 tests of `tests/test_gh2129_uganda_kgfactor_raw.py`
+(`test_2009_10_q6d_is_raw_and_not_the_ladder_factor`, the two served-raw
+tests, `test_the_raw_factor_alone_admits_no_row`); restored, 8 pass. U15 and
+the household-size item changed no code, so there is nothing to mutate.
+
+**Scope checks** at `573ab3cf7`: `git diff --stat 04325397a...HEAD --
+lsms_library/derivations.yml '*plot_labor*'` is empty; the `data_info.yml`
+hunks are in the `plot_features` (731), `crop_production` (1,775: U12 and U8)
+and `plot_inputs` (2,060) blocks; `uganda.py`'s hunks end before
+`LABOR_SOURCES`; `git diff --check` is clean.
+
 ## Final verification (builds at `cdae467f6`; follow-ups re-verified at `3679c497a`)
 
 **Test suite** (node, `-n 8 --dist=loadfile`, BLAS pins, private data root;
@@ -964,25 +1007,27 @@ and no hunk reaches it. `git diff --stat 04325397a...HEAD -- lsms_library/deriva
 
 ## Draft PR body
 
-**Title:** Uganda: the 2026-12-19 rulings (U4-U7, U9-U14); U8 and U15 stopped on their conditions
+(Round 2, 2026-12-20; replaces the round-1 draft.)
 
-Implements the maintainer's Uganda rulings of 2026-12-19
-(`.coder/ledger/uganda-rulings-20261219.md`), one commit per item; record in
-`.coder/ledger/sweep-uganda-rulings-20261220.md`, per-item entries in
-`Uganda/_/CONTENTS.org`.
+**Title:** Uganda: the 2026-12-19/20 rulings (U4-U14, U8 as a raw column); U15 and household size stopped on their conditions
+
+Implements the maintainer's Uganda rulings of 2026-12-19 and their
+2026-12-20 follow-ups (G5 of `.coder/ledger/uganda-rulings-20261219.md`), one
+commit per item; record in `.coder/ledger/sweep-uganda-rulings-20261220.md`,
+per-item entries in `Uganda/_/CONTENTS.org`.
 
 Resolves #2151
 Resolves #1988
 Resolves #2122
 Resolves #2101
 Resolves #2152 (its scope, serving AGSEC7A/7B, is done; the code-table gaps found doing it are a new issue, R4)
-Resolves #2068
+Addresses #2068 (the ages of 99 are served NA as ruled; the follow-up to count an age-unknown member in household size was stopped on its condition, question below)
+Addresses #2129 (2009-10 Q6d served as the raw `KgFactor_raw`, read by no kg rung; wiring it waits on the stated-mass screen, new issue R9)
 Addresses #2153 (the ruled scope is done; status-only rows were ruled out)
 Addresses #2123 (`Value_purchased` served; the purchase-above-use check belongs to the shared sale/use diagnostic, A5, not here)
 Addresses #2146 (2015-16 `KgFactor_sold` served raw; no sold-above-harvest flag; no other wave's sold factor wired)
 Addresses #637 (closed; the two Uganda seed-group reducer choices, U7 (i)-(ii))
-Refs #2129 (U8 stopped: 46 of the 138 contradicting reports pass the screen; question below)
-Refs #2126 (U15 stopped: the parcel link fails the agreement checks; question below)
+Refs #2126 (U15: the household-level carry was designed and counted, and stopped on its condition; question below)
 
 | item | issue | what | served change |
 |---|---|---|---|
@@ -994,22 +1039,43 @@ Refs #2126 (U15 stopped: the parcel link fails the agreement checks; question be
 | U10 | #2153 | optional `harvest_status` on existing `crop_production` rows | new column |
 | U11 | #2123 | optional monetary `Value_purchased` on `plot_inputs` | new column |
 | U12 | #2146 | 2015-16 Q7d as raw `KgFactor_sold` | new column |
-| U13 | #2152 | 2005-06 AGSEC7A/7B on `plot_id='Farm-level'` rows | +22,187 rows |
+| U13 | #2152 | 2005-06 AGSEC7A/7B on `plot_id='Farm-level'` rows; visits A = (2004, 2), B = (2005, 1), accepted (G5) | +22,187 rows |
 | U14 | #2068 | 2011-12 ages of 99 with no birth year served NA, a registered derivation | 108 `Age`; 28 households' characteristics |
+| U8 | #2129 | 2009-10 Q6d as raw `KgFactor_raw` (`KgFactor_` + the distinguishing fact, as `KgFactor_sold`; the name is the lane's choice) | new column (19,834 values); no kilogram moves |
 | 13 | -- | a reducer comment dates its counts | none |
 
 Cold, every Uganda table against base: 22 of 27 frame-equal (all `food_*`,
 `nutrition`, `plot_labor` among them); the five that move are attributed cell
-by cell in the ledger. Hash probe: 28 Uganda tables and 224 Uganda wave hashes
-move, nothing else in the corpus, 0 btf, 0 fwimp (positive control in
-`food_kg_factors`: 75 / 503 / 0 / 3). One cold Uganda re-warm.
+by cell in the ledger. U8 against the commit before it: frame-equal with
+`KgFactor_raw` dropped, `harvest_kg` and its factors frame-equal (sum
+49,156,063.67 kg, the pinned baseline). Hash probe: 28 Uganda tables and 224
+Uganda wave hashes move, nothing else in the corpus, 0 btf, 0 fwimp (positive
+control in `food_kg_factors`: 75 / 503 / 0 / 3). One cold Uganda re-warm.
 
 Tests: one new file per item, each with a mutant a test catches (in the
-ledger); the full Uganda suite plus the cross-cutting files on the node.
+ledger); the Uganda suite, the cross-cutting files and every roster /
+`household_characteristics` test file on the node.
 
-Not in this PR: U8 and U15 (stopped, questions below); U16 (design note);
-U17 (another lane). Uganda `plot_labor` and `lsms_library/derivations.yml`
-are untouched.
+**Stopped, with a question each** (counts in the ledger, round 2):
+- **Household size (#2068 follow-up).** Counting an age-unknown member in
+  household size would add 23,903 people to 12,702 households in 25
+  countries. Most are not members: Nigeria W3's "still a member?" is NO on
+  exactly the 5,268 blank ages of 2015Q3; of the 35 Uganda people the ruling
+  was about, 28 left permanently (`h2q7`). Options: (a) as ruled, everywhere;
+  (b) only where the wave has a residence question; (c) a marker on the
+  #1983 `ResidenceMissingCode` precedent (moves exactly the 35); (d) leave it
+  and fix membership first (new issue, R10). Recommendation (d).
+- **U15 (#2126).** A household carry of the 2015-16 parcel total reaches 892
+  of 1,921 households (+1,281 ha of 2018-19 `farm_size`) and tracks the
+  2019-20 farm size (67% within 2x, Spearman 0.70; a random pairing 37%), but
+  its only carrier is a `plot_id='Farm-level'` row, the first household-grain
+  row in any `plot_features`, which `nb_plots` would count and Site Q would
+  judge as a parcel. Options (a) row as is, (a') row plus `nb_plots` / Site Q
+  dropping `Farm-level` rows, (b) a household table, (c) a registered
+  derivation served nowhere, (d) leave NA. Recommendation (a'), else (c).
+
+Not in this PR: U16 (design note); U17 (another lane). Uganda `plot_labor`
+and `lsms_library/derivations.yml` are untouched.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
@@ -1075,6 +1141,12 @@ factor more than 10x from a stated mass in `_screen_reported_factors`, all
 waves and countries, measured first; (c) wire with a 2009-10 mask; (d) serve
 Q6d as a raw column the ladder does not read. Recommendation (b), else (d)."
 (Full counts: ledger, U8.)
+Superseded 2026-12-20: the maintainer chose (d) and asked for (b) as a
+separate issue (G5). Built as `KgFactor_raw` (round 2, U8); the screen rule
+is R9. New comment for #2129: "2009-10 Q6d is served as `KgFactor_raw`
+(10,104 visit-A and 9,730 visit-B positive values), a raw column no kg rung
+reads: no served kilogram moves. Wiring it as `KgFactor` waits on the
+stated-mass screen (new issue, R9)."
 
 **R2. #2126 (U15), comment:** "No carry-forward built. Link rate 78% (2,864
 of 3,662 unchanged parcels), but the preloaded attributes (size, location,
@@ -1085,6 +1157,24 @@ parcel of the same household does not. Options: (a) leave NA; (b) carry only
 corroborated links; (c) request the wave-6 preload; (d) a household-level
 carry. Recommendation (a), and (c) as the only route to the survey's own
 link." (Full counts: ledger, U15.)
+Superseded 2026-12-20: the maintainer chose (d), a household-level carry,
+designed and counted first (G5); it stopped again (round 2, U15). New comment
+for #2126: "Household-level carry-forward designed and counted, not built. It
+reaches 892 of the 1,921 households with an unchanged parcel (1,648 of 3,662
+parcels; the gates: a tracked parent with a parcel roster, no shared parent,
+every previously held parcel unchanged, the same parcel count as 2015-16, every
+2015-16 parcel with an area) and adds 1,281 ha to 2018-19 `farm_size` (727 ->
+2,008 ha; 803 households gain one). Against 2019-20 farm size it is within 2x
+for 67% (Spearman 0.70), against 59% (0.60) for a 2015-16 total and 76% (0.83)
+for an adjacent-wave observation; random 37% (-0.04). Not built because the
+carrier that reaches `farm_size` is a `plot_id='Farm-level'` row, the first
+household-grain row in any `plot_features`: `nb_plots` would count it (+1 in
+892 households) and Site Q would judge household totals as parcels. Options:
+(a) the row as is; (a') the row plus `nb_plots` / Site Q dropping
+`Farm-level` rows; (b) a household table; (c) a registered derivation served
+nowhere; (d) leave NA. Recommendation (a'), else (c). Separately, 2018-19's
+new and resized parcels lack an area too (909 of 2,149)." (Full counts:
+ledger, round 2, U15.)
 
 **R3. #2146, follow-up:** sold-above-harvest flags (the issue's second ask)
 are not built, and only 2015-16 carries `KgFactor_sold`; check whether other
