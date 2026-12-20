@@ -48,10 +48,12 @@ def member_day_sum(cells: pd.DataFrame) -> pd.Series:
     """Row sum of one question's day cells, NA where every cell is blank.
 
     A blank cell contributes nothing (a member or category with no recorded
-    days); a row with no recorded cell stays NA rather than becoming 0.
+    days); a row with no recorded cell stays NA rather than becoming 0.  The
+    dtype follows the cells (Tanzania's are ``Float64``), so a builder that
+    summed this way before keeps its served values bit for bit.
     """
     block = cells.apply(lambda s: pd.to_numeric(s, errors="coerce"))
-    return block.sum(axis=1, min_count=1).astype("float64")
+    return block.sum(axis=1, min_count=1)
 
 
 def hire_gate_days(cells: pd.DataFrame, said_no, *, raw: pd.DataFrame | None = None):
@@ -87,27 +89,42 @@ def hire_gate_days(cells: pd.DataFrame, said_no, *, raw: pd.DataFrame | None = N
     return days.mask(gate_zero, 0.0), gate_zero, overruled
 
 
-def derivation_keys(summed, gate_zero=None, overruled=None) -> pd.Series:
+def _mask(value, index) -> pd.Series:
+    """A boolean mask aligned to *index*: a scalar broadcasts, NA is False."""
+    if value is None:
+        value = False
+    if pd.api.types.is_scalar(value):
+        return pd.Series(bool(value), index=index)
+    return pd.Series(value, index=index).astype("boolean").fillna(False).astype(bool)
+
+
+def derivation_keys(served, *, summed=False, gate_zero=None, overruled=None) -> pd.Series:
     """The ``Derivation`` value per row, ``string`` dtype, NA where none applies.
 
+    served
+        Boolean Series: the row's ``PersonDays`` is not NA.  No NA row is ever
+        keyed: a key would rescue it from ``_finalize_result``'s
+        ``dropna(how='all')`` and serve an empty row.
     summed
-        Boolean: the row's ``PersonDays`` is a non-NA :func:`member_day_sum`
+        Boolean (scalar or mask): ``PersonDays`` is a :func:`member_day_sum`
         of a question with more than one day cell.
     gate_zero, overruled
-        From :func:`hire_gate_days` (hired rows only).  A gate zero is not a
-        sum (every cell was blank) and carries ``hire-gate-zero`` alone; an
-        overruled row carries ``hire-gate-overruled+member-day-sum``.
+        From :func:`hire_gate_days` (hired rows only).  A gate zero carries
+        ``hire-gate-zero`` alone (every cell was blank, so nothing was
+        summed); an overruled row carries ``hire-gate-overruled``, joined with
+        ``member-day-sum`` where *summed*, in :func:`derivations.union_keys`
+        order.
     """
-    summed = pd.Series(summed).astype("boolean").fillna(False).astype(bool)
-    idx = summed.index
-    gz = (pd.Series(False, index=idx) if gate_zero is None
-          else pd.Series(gate_zero, index=idx).astype("boolean").fillna(False).astype(bool))
-    ov = (pd.Series(False, index=idx) if overruled is None
-          else pd.Series(overruled, index=idx).astype("boolean").fillna(False).astype(bool))
+    served = pd.Series(served).astype("boolean").fillna(False).astype(bool)
+    idx = served.index
+    summed, gz, ov = _mask(summed, idx), _mask(gate_zero, idx), _mask(overruled, idx)
+    sum_part = served & summed & ~gz
+    ov_part = served & ov & ~gz
     out = pd.Series(pd.NA, index=idx, dtype="string")
-    out[summed & ~gz] = MEMBER_DAY_SUM
-    out[summed & ov & ~gz] = f"{HIRE_GATE_OVERRULED}+{MEMBER_DAY_SUM}"
-    out[gz] = HIRE_GATE_ZERO
+    out[sum_part] = MEMBER_DAY_SUM
+    out[ov_part & ~sum_part] = HIRE_GATE_OVERRULED
+    out[ov_part & sum_part] = f"{HIRE_GATE_OVERRULED}+{MEMBER_DAY_SUM}"
+    out[served & gz] = HIRE_GATE_ZERO
     return out
 
 

@@ -100,7 +100,10 @@ def test_family_days_come_from_the_time_file(run_wave):
     out, reads = run_wave()
     assert sorted(reads) == ['AG_SEC_3A.dta', 'AG_SEC_3A_time.dta']
     assert out.index.names == ['t', 'i', 'plot_id', 'source'] and out.index.is_unique
-    assert list(out.columns) == ['PersonDays', 'Wage']
+    assert list(out.columns) == ['PersonDays', 'Wage', 'Derivation']
+    # GH #2115: the hire No over blank day cells is keyed as the gate's zero.
+    assert out['Derivation'].dropna().to_dict() == {
+        ('2019-20', 'H1', '2', 'hired'): '::plot_labor::hire-gate-zero'}
     expected = {
         ('2019-20', 'H1', '1', 'family'): (12.0, None),   # 4 + 3 + 5 days; hours not summed
         ('2019-20', 'H1', '1', 'hired'): (5.0, 1000.0),

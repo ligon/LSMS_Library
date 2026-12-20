@@ -166,7 +166,8 @@ def test_reported_days_win_and_the_gate_fills_only_blank_rows():
 def test_the_keys_name_each_branch():
     gate, raw, clamped = _hired()
     days, gate_zero, overruled = L.hire_gate_days(clamped, gate.eq(2), raw=raw)
-    keys = L.derivation_keys(days.notna() & ~gate_zero, gate_zero, overruled)
+    keys = L.derivation_keys(days.notna(), summed=True, gate_zero=gate_zero,
+                             overruled=overruled)
     assert str(keys.dtype) == "string"
     expected = {
         "yes-days": L.MEMBER_DAY_SUM, "no-blank": L.HIRE_GATE_ZERO,
@@ -179,6 +180,11 @@ def test_the_keys_name_each_branch():
     assert keys[days.isna()].isna().all()
     # The joined value is the canonical union, so _key_counts counts each part.
     assert D.union_keys([L.MEMBER_DAY_SUM, L.HIRE_GATE_OVERRULED]) == expected["no-positive"]
+    # A single-cell question is not a sum: only the gate keys remain.
+    single = L.derivation_keys(days.notna(), summed=False, gate_zero=gate_zero,
+                               overruled=overruled)
+    assert single.dropna().to_dict() == {"no-blank": L.HIRE_GATE_ZERO,
+                                         "no-positive": L.HIRE_GATE_OVERRULED}
 
 
 def test_member_day_sum_leaves_an_all_blank_row_blank():
@@ -193,3 +199,128 @@ def test_the_dispatcher_names_the_country_module(monkeypatch):
                         lambda spec: (seen.append(spec), lambda wave: wave)[1])
     assert L.plot_labor_inputs("Tanzania", "2020-21") == "2020-21"
     assert seen == ["lsms_library.countries.Tanzania._.tanzania:plot_labor_inputs"]
+
+
+# ---------------------------------------------------------------------------
+# the builders (synthetic rows through the real country helpers; no data)
+# ---------------------------------------------------------------------------
+
+def test_the_gate_keys_are_scoped_to_the_countries_that_stamp_them():
+    fr = D.framework_records()
+    for key in (L.HIRE_GATE_ZERO, L.HIRE_GATE_OVERRULED):
+        assert list(fr[key].countries) == ["Tanzania", "Uganda"]
+        assert key in D.records_for("Tanzania") and key in D.records_for("Uganda")
+        assert key not in D.records_for("Malawi")
+
+
+def _tanzania_helper():
+    from tests.test_gh905_tanzania_vectorised_sums import load_helper, source_case
+    return load_helper(), source_case
+
+
+# Tanzania hired cases (GH #2115, ruling A1 (c)): gate ag3a_73, one day cell
+# ag3a_74_1a (clamped to 0..730) and its wage ag3a_74_1d.
+_TZ_CASES = {
+    # hh:            (gate, day,  wage)   -> (PersonDays, Wage, Derivation)
+    "yes-days":      ((1,   3.0,  20.0),  (3.0, 20.0, None)),
+    "no-positive":   ((2,   4.0,  100.0), (4.0, 100.0, L.HIRE_GATE_OVERRULED)),
+    "no-zero":       ((2,   0.0,  NAN),   (0.0, NAN, None)),
+    "no-blank":      ((2,   NAN,  NAN),   (0.0, 0.0, L.HIRE_GATE_ZERO)),
+    "no-blank-wage": ((2,   NAN,  50.0),  (0.0, 50.0, L.HIRE_GATE_ZERO)),
+    "no-over-clamp": ((2,   900.0, NAN),  (NAN, NAN, None)),
+}
+
+
+@pytest.mark.parametrize("wave", ["2019-20", "2020-21"])
+def test_tanzania_reported_hired_days_win_over_the_gate(wave):
+    helper, source_case = _tanzania_helper()
+    t, template, colmap = source_case("plot_labor", wave=wave)
+    rows = []
+    for hh, ((gate, day, wage), _) in _TZ_CASES.items():
+        row = dict.fromkeys(template.columns, pd.NA)
+        row.update({colmap["hhid"]: hh, colmap["plot"]: 1, "ag3a_73": gate,
+                    "ag3a_74_1a": day, "ag3a_74_1d": wage})
+        rows.append(row)
+    raw = pd.DataFrame(rows, columns=template.columns)
+    out = helper.plot_labor_for_wave(t, raw, colmap).xs("hired", level="source")
+    for hh, (_, (days, wage, key)) in _TZ_CASES.items():
+        got = out.xs(hh, level="i").iloc[0]
+        for col, want in (("PersonDays", days), ("Wage", wage), ("Derivation", key)):
+            if want is None or (isinstance(want, float) and np.isnan(want)):
+                assert pd.isna(got[col]), (hh, col, got.tolist())
+            else:
+                assert got[col] == want, (hh, col, got.tolist())
+
+
+def test_tanzania_a_duplicate_plot_unions_its_keys():
+    helper, source_case = _tanzania_helper()
+    t, template, colmap = source_case("plot_labor", wave="2020-21")
+    rows = []
+    for gate, day in ((2, NAN), (2, 4.0)):
+        row = dict.fromkeys(template.columns, pd.NA)
+        row.update({colmap["hhid"]: "dup", colmap["plot"]: 1, "ag3a_73": gate,
+                    "ag3a_74_1a": day})
+        rows.append(row)
+    out = helper.plot_labor_for_wave(t, pd.DataFrame(rows, columns=template.columns), colmap)
+    got = out.xs(("dup", "hired"), level=("i", "source")).iloc[0]
+    assert got["PersonDays"] == 4.0
+    assert got["Derivation"] == D.union_keys([L.HIRE_GATE_ZERO, L.HIRE_GATE_OVERRULED])
+
+
+def _uganda():
+    from lsms_library.paths import countries_root
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_uganda_plot_labor_keys", countries_root() / "Uganda/_/uganda.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_uganda_hired_days_win_and_the_family_gate_still_zeroes():
+    u = _uganda()
+    nan = NAN
+    cols = ["HHID", "a3aq1", "a3aq3", "a3aq38", "a3aq39", "a3aq41",
+            "a3aq42a", "a3aq42b", "a3aq42c", "a3aq43"]
+    rows = [
+        # family "No" (worker count 0) beside 9 days: ruling A1 did not cover
+        # the family gate, so it still wins (0); the hire "No" beside 2 + 3
+        # days does not.
+        ("1013000301", 1.0, 1.0, 0.0, 9.0, 2.0, 2.0, 3.0, nan, 400.0),
+        # hire "No" over blank cells: the gate's zero, the wage as reported
+        ("1013000301", 1.0, 2.0, 1.0, 4.0, 2.0, nan, nan, nan, 300.0),
+        # hire "No" with a recorded zero: a reported 0, not the gate's
+        ("1013000301", 1.0, 3.0, nan, nan, 2.0, 0.0, nan, nan, nan),
+    ]
+    df = u.plot_labor_for_wave("2009-10", pd.DataFrame(rows, columns=cols), None,
+                               u.LABOR_COLMAPS["2009-10"]).droplevel("labor_obs")
+    hh = "1013000301"
+
+    def row(plot, source):
+        return df.loc[("2009-10", hh, f"{hh}-1-{plot}", source, "A")]
+
+    assert row(1, "family")["PersonDays"] == 0.0 and pd.isna(row(1, "family")["Derivation"])
+    assert row(1, "hired").tolist() == [5.0, 400.0, L.HIRE_GATE_OVERRULED]
+    assert row(2, "hired").tolist() == [0.0, 300.0, L.HIRE_GATE_ZERO]
+    assert row(3, "hired")["PersonDays"] == 0.0 and pd.isna(row(3, "hired")["Derivation"])
+
+
+def test_uganda_the_reducer_keys_the_served_maximum():
+    u = _uganda()
+    nan = NAN
+    cols = ["HHID", "a3aq1", "a3aq3", "a3aq38", "a3aq39", "a3aq41",
+            "a3aq42a", "a3aq42b", "a3aq42c", "a3aq43"]
+    # Two source rows on one plot-visit: the max (6, reported) is served, so
+    # the gate zero of the other row must not ride along.
+    rows = [("1013000401", 1.0, 1.0, nan, nan, 2.0, nan, nan, nan, nan),
+            ("1013000401", 1.0, 1.0, nan, nan, 1.0, 6.0, nan, nan, nan),
+            ("1013000402", 1.0, 1.0, nan, nan, 2.0, nan, nan, nan, nan),
+            ("1013000402", 1.0, 1.0, nan, nan, 2.0, 0.0, nan, nan, nan)]
+    df = u.plot_labor_for_wave("2009-10", pd.DataFrame(rows, columns=cols), None,
+                               u.LABOR_COLMAPS["2009-10"]).droplevel("labor_obs")
+    a = df.loc[("2009-10", "1013000401", "1013000401-1-1", "hired", "A")]
+    assert a["PersonDays"] == 6.0 and pd.isna(a["Derivation"])
+    # A tie at 0 between the gate's zero and a recorded zero: the union of
+    # the tied rows' keys (the recorded zero has none).
+    b = df.loc[("2009-10", "1013000402", "1013000402-1-1", "hired", "A")]
+    assert b["PersonDays"] == 0.0 and b["Derivation"] == L.HIRE_GATE_ZERO

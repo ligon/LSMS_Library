@@ -129,7 +129,9 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
         ("2009-10", hh1, f"{hh1}-1-2", "family", "A"): 12.0,
         ("2009-10", hh1, f"{hh1}-1-2", "hired", "A"): 3.0,
         ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): 0.0,
-        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): 0.0,
+        # GH #2115, ruling A1 (c) (2026-12-19): the hire "No" no longer wins
+        # over the 4 reported days (it was 0.0); the family gate still does.
+        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): 4.0,
         ("2009-10", hh1, f"{hh1}-1-4", "family", "A"): 7.0,
         ("2009-10", hh1, f"{hh1}-1-4", "hired", "A"): 3.0,
     }
@@ -145,6 +147,11 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
     # by test_wage_only_hired_rows_are_served below.
     assert df["PersonDays"].notna().all()
     assert df.loc[("2009-10", hh1, f"{hh1}-1-4", "hired", "A"), "Wage"] == 900.0
+    keys = {k: v for k, v in df["Derivation"].dropna().items()}
+    assert keys == {
+        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): "::plot_labor::hire-gate-overruled",
+        ("2009-10", hh2, "unknown_plot", "hired", "A"): "::plot_labor::hire-gate-zero",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -193,11 +200,15 @@ def test_wage_only_hired_rows_are_served(uganda_module):
         r = row(plot, "hired")
         assert pd.isna(r["PersonDays"]), (plot, r["PersonDays"])
         assert r["Wage"] == wage, (plot, r["Wage"])
-    # "No" + wage: the gate zeroes the days and the wage is served beside them
-    # (served before this change too; Malawi would serve it as well).
-    for plot, wage in ((4, 7000.0), (5, 8000.0)):
+    # "No" + wage: the wage is served (served before this change too; Malawi
+    # would serve it as well).  Since GH #2115 (ruling A1 (c)) the gate fills
+    # 0 days only where every day cell is blank (plot 5); plot 4's reported
+    # 4 days win over its "No" (served 0 before) and the row is keyed.
+    for plot, days, wage, key in ((4, 4.0, 7000.0, "::plot_labor::hire-gate-overruled"),
+                                  (5, 0.0, 8000.0, "::plot_labor::hire-gate-zero")):
         r = row(plot, "hired")
-        assert r["PersonDays"] == 0.0 and r["Wage"] == wage, (plot, r.tolist())
+        assert r["PersonDays"] == days and r["Wage"] == wage, (plot, r.tolist())
+        assert r["Derivation"] == key, (plot, r.tolist())
     # Neither days nor wage: not served.
     assert (f"{hh}-1-6", "hired") not in served
     assert (f"{hh}-1-7", "hired") not in served

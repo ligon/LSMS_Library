@@ -10,6 +10,8 @@ sys.path.append('../../../_')
 from lsms_library.local_tools import format_id, id_walk, RecursiveDict, get_dataframe, update_id, DVCFS
 from lsms_library.datetime_parse import _record_empty_tanzania_crop_month, parse_datetime
 from lsms_library.transformations import U_UNKNOWN
+from lsms_library.labor_days import derivation_keys, hire_gate_days
+from lsms_library.derivations import union_keys
 from collections import defaultdict
 
 country = 'Tanzania'
@@ -1945,17 +1947,26 @@ def plot_labor_for_wave(t, sec3a, colmap):
         Sum over the three farm tasks (Land Prep / Weeding / Harvest, blocks
         1/2/3) of the per-gender day cells ag3a_74_{1,2,3}{a,b,c} (woman / man /
         child).  Wage = Sum over tasks of the cash paid ag3a_74_{1,2,3}d [TSH].
-        When ag3a_73==2 (no hired labor) PersonDays and Wage are 0.
+        Reported days win over the gate (GH #2115, ruling A1 (c),
+        ``labor_days.hire_gate_days``): ag3a_73==2 fills PersonDays 0, keyed
+        ``::plot_labor::hire-gate-zero``, only where every day cell is blank
+        (before the clamp), and fills a blank Wage 0 on those rows; a No
+        followed by a positive day count is served at the reported sum, keyed
+        ``::plot_labor::hire-gate-overruled``, with its Wage as reported.
 
-      FAMILY -- the household members' own reported days on the plot.  In
-        2020-21 (Y5) the questionnaire records per-member DAYS for each of the
-        three tasks (ag3a_72c_* prep / ag3a_72g_* weeding / ag3a_72k_*
-        harvest); PersonDays = the rowtotal over all member slots and tasks.
-        In 2019-20 (NPS-SDD) the family block records only the WORKER ROSTER IDs
-        per task (ag3a_72b/f/j_*) and NO day columns, so family person-days are
-        NOT reported that wave -- we emit NO family rows for 2019-20 rather than
-        fabricate a count (the WB NPS5.do rowtotals the ID columns as "days",
-        which we deliberately do NOT reproduce).  Wage is NaN for family rows.
+      FAMILY -- the household members' own reported days on the plot.  The
+        questionnaire records per-member DAYS for each of the three tasks
+        (ag3a_72c_* prep / ag3a_72g_* weeding / ag3a_72k_* harvest);
+        PersonDays = the rowtotal over all member slots and tasks.  2020-21
+        (Y5) carries the day slots in ag_sec_3a itself; in 2019-20 (NPS-SDD)
+        AG_SEC_3A holds only the WORKER ROSTER IDs per task (ag3a_72b/f/j_*),
+        and the wave script merges the day slots from AG_SEC_3A_time (GH
+        #2003).  The roster IDs are never summed as days (the WB NPS5.do
+        rowtotals them, which we deliberately do NOT reproduce).  Wage is NaN
+        for family rows.
+
+      ``Derivation`` carries the registry key of each construction (GH #2115,
+      #2142; ``lsms_library/derivations.yml``), NA on a reported row.
 
     Parameters
     ----------
@@ -1967,7 +1978,7 @@ def plot_labor_for_wave(t, sec3a, colmap):
     Returns
     -------
     pd.DataFrame indexed by (t, i, plot_id, source) with columns
-    PLOT_LABOR_COLUMNS (PersonDays, Wage).
+    PLOT_LABOR_COLUMNS (PersonDays, Wage) and Derivation.
     """
     c = colmap
     hh = sec3a[c['hhid']].apply(format_id)
@@ -1980,18 +1991,22 @@ def plot_labor_for_wave(t, sec3a, colmap):
     day_cols = [f'ag3a_74_{task}{g}'
                 for task in (1, 2, 3) for g in ('a', 'b', 'c')]
     wage_cols = [f'ag3a_74_{task}d' for task in (1, 2, 3)]
-    hired_days = pd.concat([_clamp_days(sec3a[col]) for col in day_cols],
-                           axis=1).sum(axis=1, min_count=1)
+    hired_days, gate_zero, overruled = hire_gate_days(
+        pd.concat([_clamp_days(sec3a[col]) for col in day_cols], axis=1),
+        hire_yn == 2, raw=sec3a[day_cols])
     hired_wage = pd.concat(
         [pd.to_numeric(sec3a[col], errors='coerce').astype('Float64')
          for col in wage_cols],
         axis=1).sum(axis=1, min_count=1)
-    # ag3a_73==2 -> the household hired no labor: 0 days, 0 wage.
-    hired_days = hired_days.where(hire_yn != 2, 0)
-    hired_wage = hired_wage.where(hire_yn != 2, 0)
+    # A No over blank day cells: the household hired no labor, 0 days and,
+    # where no wage is recorded, 0 wage.  Reported days and wages win.
+    hired_wage = hired_wage.mask(gate_zero & hired_wage.isna(), 0)
     hired = pd.DataFrame({
         'i': hh.values, 'plot_id': plot.values, 'source': 'hired',
         'PersonDays': hired_days.values, 'Wage': hired_wage.values,
+        'Derivation': derivation_keys(hired_days.notna(), summed=False,
+                                      gate_zero=gate_zero,
+                                      overruled=overruled).values,
     })
     # Keep a hired row only where the hire question was answered.
     hired = hired[hire_yn.notna().values]
@@ -2010,12 +2025,13 @@ def plot_labor_for_wave(t, sec3a, colmap):
             'i': hh.values, 'plot_id': plot.values, 'source': 'family',
             'PersonDays': fam_days.values,
             'Wage': pd.array([pd.NA] * len(sec3a), dtype='Float64'),
+            'Derivation': pd.array([pd.NA] * len(sec3a), dtype='string'),
         })
         # Keep a family row only where a day total is reported (>=0).
         family = family[fam_days.notna().values]
         rows.append(family)
-    # else (2019-20): family block is worker-IDs only, no days -> no family
-    # rows for this wave.
+    # else: a frame without family day slots yields no family rows (2019-20's
+    # AG_SEC_3A alone; its wave script merges them from the time file).
 
     df = pd.concat([r for r in rows if r is not None and len(r)],
                    ignore_index=True)
@@ -2038,9 +2054,57 @@ def plot_labor_for_wave(t, sec3a, colmap):
             'PersonDays': _sum1, 'Wage': _sum1,
         })
         numeric.loc[duplicate_sums.index, PLOT_LABOR_COLUMNS] = duplicate_sums
+        # A summed row's provenance is the union of its rows' keys.
+        numeric['Derivation'] = grouped['Derivation'].agg(union_keys).astype('string')
         df = numeric
-    df = df[PLOT_LABOR_COLUMNS]
+    df = df[PLOT_LABOR_COLUMNS + ['Derivation']]
     return df
+
+
+# The files each built wave's plot_labor reads: (files, hhid, plot).
+_PLOT_LABOR_INPUT_FILES = {
+    '2019-20': (('AG_SEC_3A.dta', 'AG_SEC_3A_time.dta'), 'sdd_hhid', 'plotnum'),
+    '2020-21': (('ag_sec_3a.dta',), 'y5_hhid', 'plot_id'),
+}
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Tanzania (GH #2115, #2142).
+
+    One row per AG_SEC_3A plot row of each built wave (or of *wave*), indexed
+    ``(t, i, plot_id)`` with the raw household id (``derivation_inputs`` walks
+    it through ``updated_ids``) and the within-household plot number, as the
+    served rows are keyed.  Columns, by their original names: the hire gate
+    ``ag3a_73``, the hired day and wage cells ``ag3a_74_{1,2,3}{a,b,c,d}``,
+    and the family day slots ``ag3a_72{c,g,k}_*`` (2019-20's from
+    AG_SEC_3A_time, merged one-to-one on the plot as the wave script does).
+    Values are as read, before the 730-day clamp.
+    """
+    from lsms_library.paths import countries_root
+    hired = ['ag3a_73'] + [f'ag3a_74_{task}{g}' for task in (1, 2, 3) for g in 'abcd']
+    family_slot = re.compile(r'ag3a_72[cgk]_\d+')
+    frames = []
+    for t, (files, hhid, plot) in _PLOT_LABOR_INPUT_FILES.items():
+        if wave is not None and str(wave) != t:
+            continue
+        data = countries_root() / 'Tanzania' / t / 'Data'
+        sec = get_dataframe(str(data / files[0]), convert_categoricals=False)
+        sec = sec.assign(_hh=sec[hhid].apply(format_id), _plot=sec[plot].apply(format_id))
+        if len(files) > 1:
+            time = get_dataframe(str(data / files[1]), convert_categoricals=False)
+            slots = [c for c in time.columns if family_slot.fullmatch(c)]
+            time = time.assign(_hh=time[hhid].apply(format_id), _plot=time[plot].apply(format_id))
+            sec = sec.merge(time[['_hh', '_plot'] + slots], on=['_hh', '_plot'],
+                            how='left', validate='one_to_one')
+        slots = [c for c in sec.columns if family_slot.fullmatch(c)]
+        out = sec[hired + slots].copy()
+        out.insert(0, 'plot_id', sec['_plot'].to_numpy())
+        out.insert(0, 'i', sec['_hh'].to_numpy())
+        out.insert(0, 't', t)
+        frames.append(out.set_index(['t', 'i', 'plot_id']))
+    if not frames:
+        raise KeyError(f'Tanzania plot_labor is built for {sorted(_PLOT_LABOR_INPUT_FILES)}, not {wave!r}')
+    return pd.concat(frames)
 
 
 # people_last7days at the natural grain (t, i, pid) -- one row per INDIVIDUAL,

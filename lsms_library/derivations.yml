@@ -199,7 +199,7 @@
       evidence: "the cells' labels ask days per member (Tanzania 2019-20 AG_SEC_3A_time ag3a_72c_*, Uganda 2019-20 AGSEC3A_1 s3aq33_1) or per category (Tanzania ag3a_74_1a 'Number of days [WOMAN]'; Uganda hired man / woman / child cells)"
 
 ::plot_labor::hire-gate-zero:
-  countries: []
+  countries: [Tanzania, Uganda]
   columns: [PersonDays, Wage]
   rule: >-
     The hire question ("did you hire any labour to work on this plot?") is
@@ -234,7 +234,7 @@
       evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115)"
 
 ::plot_labor::hire-gate-overruled:
-  countries: []
+  countries: [Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
     The hire question is answered No and at least one hired day cell holds a

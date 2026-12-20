@@ -134,8 +134,43 @@ def _restore_pre_xwalk_clock(source):
     return source
 
 
+# GH #2115 / #2142 (2026-12-20): plot_labor's hire gate (ruling A1 (c)), its
+# Derivation keys and the plot_labor_inputs reader.  Reviewed inverse: the
+# reviewed current function and added block are pinned by digest and replaced
+# with the frozen pre-change function, so every historical whole-module digest
+# below stays unchanged and an unreviewed edit to either fails here.
+LABOR_GATE_FIXTURE = FIXTURE.with_name('tanzania_plot_labor_pre_2115.txt')
+LABOR_GATE_PRE_SHA256 = '1a29864ffad49ece51568ed3d86c32a7db3916f4f53ceef5ed4aba1f4528427e'
+LABOR_GATE_SHA256 = 'abcd3ef9a0a35a209da213f843f4df49a57411769b41859b02adc1d5be4ce64a'
+LABOR_INPUTS_SHA256 = '2de166193b50a784158d7964cc8e7de7bf80e63ea4d9613a78a8ca13fd835748'
+LABOR_GATE_IMPORTS = ('from lsms_library.labor_days import derivation_keys, hire_gate_days\n'
+                      'from lsms_library.derivations import union_keys\n')
+
+
+def restore_pre_labor_gate(source):
+    """Undo the reviewed #2115 / #2142 plot_labor edits, exact text only."""
+    if LABOR_GATE_IMPORTS not in source:
+        return source
+    assert source.count(LABOR_GATE_IMPORTS) == 1
+    source = source.replace(LABOR_GATE_IMPORTS, '', 1)
+    start, end = "# The files each built wave", '# people_last7days at the natural grain'
+    assert source.count(start) == source.count(end) == 1
+    left, right = source.index(start), source.index(end)
+    assert hashlib.sha256(source[left:right].encode('utf-8')).hexdigest() == LABOR_INPUTS_SHA256
+    source = source[:left] + source[right:]
+    node = next(n for n in ast.parse(source).body
+                if isinstance(n, ast.FunctionDef) and n.name == 'plot_labor_for_wave')
+    lines = source.splitlines(keepends=True)
+    current = ''.join(lines[node.lineno - 1:node.end_lineno])
+    assert hashlib.sha256(current.encode('utf-8')).hexdigest() == LABOR_GATE_SHA256
+    previous = LABOR_GATE_FIXTURE.read_text(encoding='utf-8')
+    assert hashlib.sha256(previous.encode('utf-8')).hexdigest() == LABOR_GATE_PRE_SHA256
+    return ''.join(lines[:node.lineno - 1]) + previous + ''.join(lines[node.end_lineno:])
+
+
 def restore_pre_month_audit(source):
     """Restore pre-#1045 historical date context without repinning digests."""
+    source = restore_pre_labor_gate(source)
     source = _restore_pre_xwalk_clock(source)
     if _MONTH_AUDIT_IMPORT not in source:
         return source
