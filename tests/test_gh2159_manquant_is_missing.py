@@ -120,3 +120,35 @@ def test_no_served_effect_is_false_where_the_release_says_manquant(country, wave
         unchanged = int(raw[cols[AFFECTED.index(col)]].astype(str).str.strip().str.casefold()
                         .isin(['inchangé', 'non-concerné']).sum())
         assert n_false <= unchanged, (col, n_false, unchanged, n)
+
+
+#: Served (False, NA) per effect after the flip, measured cold 2026-12-20
+#: (base 04325397a against d32bafd07): Mali moved 145/172/121/171/180 cells
+#: False -> NA, Niger 3/3/2/0/0 -- the 797 of the #1983 census.
+SERVED_AFTER = {
+    ('Mali', '2014-15'): (6237, {'AffectedIncome': (716, 552), 'AffectedAssets': (869, 579),
+                                 'AffectedProduction': (1354, 525),
+                                 'AffectedFoodStock': (1062, 578),
+                                 'AffectedConsumption': (1065, 587)}),
+    ('Niger', '2014-15'): (3781, {'AffectedIncome': (1011, 5), 'AffectedAssets': (1065, 5),
+                                  'AffectedProduction': (1173, 4)}),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country,wave', list(SERVED_AFTER), ids=str)
+def test_the_flip_moves_the_measured_cells_and_no_row(country, wave):
+    rows, counts = SERVED_AFTER[country, wave]
+    served = _served(country, 'shocks', wave)
+    assert len(served) == rows
+    for col, (n_false, n_na) in counts.items():
+        assert (int(served[col].eq(False).sum()), int(served[col].isna().sum())) == (n_false, n_na), col
+
+
+@pytest.mark.requires_s3
+def test_niger_2014_15_housing_serves_its_manquant_floor_as_missing():
+    served = _served('Niger', 'housing', '2014-15')
+    assert len(served) == 3617
+    assert int(served['Floor'].isna().sum()) == 1
+    assert int(served['Floor'].eq('Other').sum()) == 23
+    assert served[['Roof', 'Floor']].isna().all(axis=1).sum() == 0
