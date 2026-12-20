@@ -102,3 +102,25 @@ def test_a_partial_join_keeps_area_codes_exact(dtype, rung):
     assert out.Expenditure.iloc[2] == text.Expenditure.iloc[2]
     if rung == "median_price":
         assert out.Expenditure.iloc[2] == pytest.approx(300.0)   # was 210
+
+
+@pytest.mark.parametrize("dtype", ["int64", "Int64"])
+def test_the_purchase_gap_area_cell_keeps_its_codes(dtype):
+    """The purchase-gap ladder's own join (the second ``reindex`` site).
+    c's cluster has no donor, so its gap is filled at 'Area': the three a's
+    (10 each).  Household d's cluster is absent from the map, so the join
+    puts a null in 'Area'; through float64 the b's code would merge with
+    the a's and the cell would give 55."""
+    hh = ["a1", "a2", "a3", "b1", "b2", "b3", "c", "d"]
+    f = pd.DataFrame(dict(
+        t="1", i=hh, v=hh, j="Rice", u="bag", s="purchased", Quantity=1.,
+        Expenditure=[10., 10., 10., 100., 100., 100., 0., 50.])).set_index(list("tivjus"))
+    idx = pd.MultiIndex.from_tuples([("1", x) for x in hh[:7]], names=["t", "v"])
+    area = [2**53] * 3 + [2**53 + 1] * 3 + [2**53]
+    geo = pd.DataFrame({"Area": pd.array(area, dtype=dtype)}, index=idx)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ValuationLadderWarning)
+        out = food_acquired_valued(f, "purchase_gap_median", geo=geo)
+        text = food_acquired_valued(f, "purchase_gap_median", geo=geo.astype(str))
+    assert out.Expenditure.iloc[6] == pytest.approx(10.0)
+    assert text.Expenditure.iloc[6] == pytest.approx(10.0)
