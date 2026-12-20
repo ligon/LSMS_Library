@@ -77,7 +77,9 @@ def _pinned(wave, visit):
     v = {'2018-19': 's4', '2019-20': 's4'}.get(wave, 'a4') + visit.lower()
     hhid, parcel, plot, crop = (c.format(v=v) for c in _ID[wave])
     m = {'hhid': hhid, 'parcel': parcel, 'plot': plot, 'crop': crop,
-         'purchased': f'{v}q10', 'seed_type': f'{v}q13'}
+         'purchased': f'{v}q10', 'seed_type': f'{v}q13',
+         # What was paid for the purchased seed (U11, GH #2123).
+         'value': f'{v}q11' if wave in ('2009-10', '2010-11') else f'{v}q15'}
     if wave not in ('2009-10', '2010-11'):
         m.update(qty=f'{v}q11a', unit=f'{v}q11b')
     if (wave, visit) == ('2015-16', 'B'):
@@ -153,6 +155,7 @@ def _roster(prefix, crop, qty, unit, stype, bought, plots=(1,), planted=(np.nan,
         'HHID': ['1000000001'] * n, 'parcelID': [1] * n, 'plotID': list(plots),
         'cropID': [crop] * n, f'{prefix}q11a': [qty] * n, f'{prefix}q11b': [unit] * n,
         f'{prefix}q13': [stype] * n, f'{prefix}q10': [bought] * n,
+        f'{prefix}q15': [np.nan] * n,
         month: [planted[0]] * n, year: [planted[1]] * n,
     })
 

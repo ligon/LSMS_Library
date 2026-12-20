@@ -3143,8 +3143,12 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     -------
     pd.DataFrame indexed by ``(t, i, plot, input, j, season)`` with columns
     ``Quantity`` (Float64), ``u`` (object, native unit label), ``Purchased``
-    (boolean), ``Quantity_purchased`` (Float64) and ``Improved`` (boolean,
-    seed rows).  Reported values only; missing-in-wave columns are NaN.
+    (boolean), ``Quantity_purchased`` (Float64), ``Value_purchased``
+    (Float64, UGX paid for the purchase on the same record: AGSEC3A/B Q8 /
+    Q18 / Q27, Q8 / Q19 / Q31 before 2011-12, and the seed roster's Q15, Q11
+    before 2011-12; a blank is NA and a reported 0 is 0; it admits no row;
+    GH #2123) and ``Improved`` (boolean, seed rows).  Reported values only;
+    missing-in-wave columns are NaN.
 
     ``season`` is part of the GRAIN (GH #637).  AGSEC3A and AGSEC3B are two
     DISTINCT plot-season questionnaires and the same plot id appears in both,
@@ -3261,6 +3265,17 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
             qpur = (pd.to_numeric(df3[b['purchased_qty']], errors='coerce')
                     if b.get('purchased_qty') and b['purchased_qty'] in df3.columns
                     else pd.Series([np.nan] * len(df3), index=df3.index))
+            # The purchase's value in UGX, on the same record (U11, GH #2123):
+            # served as recorded -- a blank stays NA, a reported 0 stays 0.
+            # A column the map names must exist (as for the unit, GH #2122).
+            if b.get('value') and b['value'] not in df3.columns:
+                raise CropColmapError(
+                    f"INPUT_COLMAPS[{t!r}][{season!r}]['inputs'][{block!r}] names "
+                    f"{b['value']!r} as the purchase value column, but that column "
+                    f"is not in the source file (GH #2123).")
+            vpur = (pd.to_numeric(df3[b['value']], errors='coerce')
+                    if b.get('value')
+                    else pd.Series([np.nan] * len(df3), index=df3.index))
 
             input_code = type_code.map(lambda c: _input_code(block, c))
             input_label = input_code.map(lambda c: input_map.get(int(c), pd.NA)
@@ -3277,6 +3292,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
                 'u': u.values,
                 'Purchased': purchased.values,
                 'Quantity_purchased': qpur.values,
+                'Value_purchased': vpur.values,
                 'Improved': pd.Series([pd.NA] * len(df3), dtype='boolean').values,
                 'j': pd.Series([pd.NA] * len(df3), dtype='object').values,
                 '_crop_label': '(not crop-specific)',
@@ -3344,6 +3360,11 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         qpur = (pd.to_numeric(df4[sc['purchased_qty']], errors='coerce')
                 if sc.get('purchased_qty') and sc['purchased_qty'] in df4.columns
                 else pd.Series([np.nan] * len(df4), index=df4.index))
+        # What was paid for the purchased seed of this crop, UGX (Q15; Q11 in
+        # 2009-10 / 2010-11; U11, GH #2123).  It does not admit a row.
+        vpur = (pd.to_numeric(df4[sc['value']], errors='coerce')
+                if sc.get('value')
+                else pd.Series([np.nan] * len(df4), index=df4.index))
 
         piece = pd.DataFrame({
             't': t,
@@ -3357,6 +3378,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
             'u': u.values,
             'Purchased': purchased.values,
             'Quantity_purchased': qpur.values,
+            'Value_purchased': vpur.values,
             'Improved': improved.values,
             'j': j.values,
         })
@@ -3369,7 +3391,8 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         piece['_crop_label'] = _input_seed_crop_labels(raw_crop, crop_map).values
         pieces.append(piece[keep.values])
 
-    cols = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
+    cols = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Value_purchased',
+            'Improved']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -3378,6 +3401,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
 
     df['Quantity'] = pd.to_numeric(df['Quantity'], errors='coerce').astype('Float64')
     df['Quantity_purchased'] = pd.to_numeric(df['Quantity_purchased'], errors='coerce').astype('Float64')
+    df['Value_purchased'] = pd.to_numeric(df['Value_purchased'], errors='coerce').astype('Float64')
     df['Purchased'] = df['Purchased'].astype('boolean')
     df['Improved'] = df['Improved'].astype('boolean')
     # u may be NaN (a reported pesticide with no unit label); sentinel so it
@@ -3481,7 +3505,8 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     #        (General)".
     if not df.index.is_unique:
         levels = df.index.names
-        num = df[['Quantity', 'Quantity_purchased']].groupby(level=levels).sum(min_count=1)
+        num = (df[['Quantity', 'Quantity_purchased', 'Value_purchased']]
+               .groupby(level=levels).sum(min_count=1))
         improved = df[['Improved']].groupby(level=levels).max()
         bought = df['Purchased'].groupby(level=levels)
         purchased = bought.max()
@@ -3492,6 +3517,18 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         unit_conflict = (qty_u.groupby(level=levels).nunique()
                          .reindex(num.index, fill_value=0).gt(1).to_numpy())
         num.loc[unit_conflict, ['Quantity', 'Quantity_purchased']] = pd.NA
+        # Value_purchased (U11, GH #2123) sums over the same rows as the
+        # quantities.  Where a group's rows report a purchased quantity and a
+        # value on different rows, the two sums would describe different
+        # purchases, so the value is served NA.  No held group does this:
+        # every merged group is a seed group, and seed rows carry no
+        # purchased quantity.
+        has_qpur = df['Quantity_purchased'].notna()
+        unpaired = has_qpur.ne(df['Value_purchased'].notna())
+        unpaired = ((unpaired.groupby(level=levels).any()
+                     & has_qpur.groupby(level=levels).any())
+                    .reindex(num.index, fill_value=False).to_numpy())
+        num.loc[unpaired, 'Value_purchased'] = pd.NA
         df = num.join(purchased.rename('Purchased')).join(improved).join(us.rename('u'))
         df = df[cols]
     # A planting reported in both visits is one planting: its visit-B copy is
@@ -3546,136 +3583,136 @@ INPUT_COLMAPS = {
         'A': {'hhid': 'HHID', 'parcel': 'a3aq1', 'plot': 'a3aq3',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'a3aq1', 'plot': 'a3aq3',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18'},
-                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18', 'value': 'a3aq19'},
+                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30', 'value': 'a3aq31'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'a3bq1', 'plot': 'a3bq3',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'a3bq1', 'plot': 'a3bq3',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18'},
-                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18', 'value': 'a3bq19'},
+                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30', 'value': 'a3bq31'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4', 'crop': 'a4aq6',
-                 'purchased': 'a4aq10', 'seed_type': 'a4aq13'},
+                 'purchased': 'a4aq10', 'value': 'a4aq11', 'seed_type': 'a4aq13'},
         # AGSEC4B: the same question-numbered id layout as 4A.  Its seed type
         # a4bq13 ships no value labels; its codes are 1 / 2 only, read with
         # the 4A twin's {1 Traditional, 2 Improved} (GH #1988).  a4bq10 is
         # 1 Yes / 2 No; its one recorded 60 is neither and stays NA.
         'seed_B': {'hhid': 'HHID', 'parcel': 'a4bq2', 'plot': 'a4bq4', 'crop': 'a4bq6',
-                   'purchased': 'a4bq10', 'seed_type': 'a4bq13'},
+                   'purchased': 'a4bq10', 'value': 'a4bq11', 'seed_type': 'a4bq13'},
     },
     '2010-11': {
         'A': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18'},
-                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18', 'value': 'a3aq19'},
+                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30', 'value': 'a3aq31'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18'},
-                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18', 'value': 'a3bq19'},
+                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30', 'value': 'a3bq31'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
-                 'purchased': 'a4aq10', 'seed_type': 'a4aq13'},
+                 'purchased': 'a4aq10', 'value': 'a4aq11', 'seed_type': 'a4aq13'},
         # a4bq13 ships no value labels; codes 1 / 2 only, read as 4A's.
         'seed_B': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
-                   'purchased': 'a4bq10', 'seed_type': 'a4bq13'},
+                   'purchased': 'a4bq10', 'value': 'a4bq11', 'seed_type': 'a4bq13'},
     },
     '2011-12': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17'},
-                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17', 'value': 'a3aq18'},
+                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26', 'value': 'a3aq27'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17'},
-                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17', 'value': 'a3bq18'},
+                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26', 'value': 'a3bq27'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                  'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
-                 'purchased': 'a4aq10'},
+                 'purchased': 'a4aq10', 'value': 'a4aq15'},
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
-                   'purchased': 'a4bq10'},
+                   'purchased': 'a4bq10', 'value': 'a4bq15'},
     },
     '2013-14': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17'},
-                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17', 'value': 'a3aq18'},
+                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26', 'value': 'a3aq27'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17'},
-                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17', 'value': 'a3bq18'},
+                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26', 'value': 'a3bq27'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                  'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
-                 'purchased': 'a4aq10'},
+                 'purchased': 'a4aq10', 'value': 'a4aq15'},
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
-                   'purchased': 'a4bq10'},
+                   'purchased': 'a4bq10', 'value': 'a4bq15'},
     },
     '2015-16': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17'},
-                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17', 'value': 'a3aq18'},
+                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26', 'value': 'a3aq27'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17'},
-                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17', 'value': 'a3bq18'},
+                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26', 'value': 'a3bq27'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                  'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
-                 'purchased': 'a4aq10'},
+                 'purchased': 'a4aq10', 'value': 'a4aq15'},
         # 2015-16 spells the 4B seed quantity `abaq11a` (sic; its label reads
         # "A4ba11a"), beside `a4bq11b` for its unit (GH #1988).
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'abaq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
-                   'purchased': 'a4bq10'},
+                   'purchased': 'a4bq10', 'value': 'a4bq15'},
     },
     '2018-19': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
-                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
-                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26'},
+                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07', 'value': 's3aq08'},
+                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17', 'value': 's3aq18'},
+                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26', 'value': 's3aq27'},
               }},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
-                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
-                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
+                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07', 'value': 's3bq08'},
+                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17', 'value': 's3bq18'},
+                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26', 'value': 's3bq27'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                  'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
-                 'purchased': 's4aq10'},
+                 'purchased': 's4aq10', 'value': 's4aq15'},
         'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                    'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
-                   'purchased': 's4bq10'},
+                   'purchased': 's4bq10', 'value': 's4bq15'},
     },
     '2019-20': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
@@ -3683,9 +3720,9 @@ INPUT_COLMAPS = {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                   # GH #2122: 2019-20 asks a use unit for both fertilizers
                   # (1 Kg / 2 Lts): 4a and 14a in visit A.
-                  'organic':   {'used': 's3aq04', 'unit': 's3aq04a', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
-                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'unit': 's3aq14a', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
-                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26'},
+                  'organic':   {'used': 's3aq04', 'unit': 's3aq04a', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07', 'value': 's3aq08'},
+                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'unit': 's3aq14a', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17', 'value': 's3aq18'},
+                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26', 'value': 's3aq27'},
               }},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
@@ -3693,16 +3730,16 @@ INPUT_COLMAPS = {
                   # Visit B's units are 4a and 13a (sic; both labelled "24a. ...
                   # UNIT"; there is no s3bq14a).  The purchase questions 7 / 17
                   # are printed in kg and carry no unit of their own.
-                  'organic':   {'used': 's3bq04', 'unit': 's3bq04a', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
-                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'unit': 's3bq13a', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
-                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
+                  'organic':   {'used': 's3bq04', 'unit': 's3bq04a', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07', 'value': 's3bq08'},
+                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'unit': 's3bq13a', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17', 'value': 's3bq18'},
+                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26', 'value': 's3bq27'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                  'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
-                 'purchased': 's4aq10'},
+                 'purchased': 's4aq10', 'value': 's4aq15'},
         'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                    'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
-                   'purchased': 's4bq10'},
+                   'purchased': 's4bq10', 'value': 's4bq15'},
     },
 }
 

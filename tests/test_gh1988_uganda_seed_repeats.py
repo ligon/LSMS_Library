@@ -55,7 +55,8 @@ def _roster(wave, visit, crop, qty, unit, month, year, plot=1, hhid='1000000001'
     mc, yc = ug.SEED_PLANTING[wave][visit]
     return pd.DataFrame({sc['hhid']: [hhid], sc['parcel']: [1], sc['plot']: [plot],
                          sc['crop']: [crop], sc['qty']: [qty], sc['unit']: [unit],
-                         sc['seed_type']: [1], sc['purchased']: [2], mc: [month], yc: [year]})
+                         sc['seed_type']: [1], sc['purchased']: [2], sc['value']: [np.nan],
+                         mc: [month], yc: [year]})
 
 
 def _build(wave, a, b):

@@ -244,7 +244,7 @@ Uganda::shocks::year-inferred:
 # counted once; its visit-B copy leaves plot_inputs.
 Uganda::plot_inputs::seed-visit-b-repeat:
   waves: ['2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
-  columns: [Quantity, u, Purchased, Quantity_purchased, Improved]
+  columns: [Quantity, u, Purchased, Quantity_purchased, Value_purchased, Improved]
   rows: 0
   rule: >-
     A DELETION.  AGSEC4B, the visit-B plot-crop roster, re-lists some crops that
@@ -263,6 +263,7 @@ Uganda::plot_inputs::seed-visit-b-repeat:
     - AGSEC4A / AGSEC4B plot and crop keys (HHID or hhid, parcelID, plotID or pltid, cropID)
     - seed quantity and unit (a4aq11a / a4aq11b, a4bq11a or abaq11a / a4bq11b; s4aq11a / s4aq11b, s4bq11a / s4bq11b)
     - planting month and year (Crop_Planted_Month / Crop_Planted_Year and their 2 twins in 2011-12; a4aq9_1 / a4aq9_2, a4bq9_1 / a4bq9_2; s4aq09_1 / s4aq09_2, s4bq09_1 / s4bq09_2)
+    - the seed payment the dropped row carries since GH #2123 (a4bq15; s4bq15), not part of the rule
   assumptions:
     - text: >-
         a crop listed in both visits' rosters with the same seed quantity, unit and
@@ -285,5 +286,9 @@ Uganda::plot_inputs::seed-visit-b-repeat:
     planting dates, read through their value labels, finds the same 467 pairs
     (27 / 111 / 83 / 61 / 185 over 2011-12 ... 2019-20), 184 of which convert to
     68,357 kg under seed_kg; its 3 "Don't know" matches are not among them.
+    Since GH #2123 (U11) the dropped rows would carry Value_purchased: 48 of the
+    467 record a payment (8 / 21 / 4 / 5 / 10), 43 equal to the visit-A row's, 4
+    different from it and 1 (2019-20) recorded in visit B only; the payment is not
+    part of the rule, and derivation_inputs returns it.
   contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
   since: '2026-12-20'

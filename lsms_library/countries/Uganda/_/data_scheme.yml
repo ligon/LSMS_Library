@@ -407,6 +407,14 @@ Data Scheme:
     u: str
     Purchased: bool
     Quantity_purchased: float
+    # What the household paid for the purchase, UGX, on the same record
+    # (GH #2123, ruling 2026-12-19, U11): Q8 / Q18 / Q27 of AGSEC3A/B
+    # (Q8 / Q19 / Q31 in 2009-10 and 2010-11) and seed Q15 of AGSEC4A/B
+    # (Q11).  Served as recorded: a blank is NA, a reported 0 is 0.
+    # Monetary (`currency._DEFAULT_MONETARY`).
+    Value_purchased:
+      type: float
+      optional: true
     Improved: bool
     materialize: make
   livestock:

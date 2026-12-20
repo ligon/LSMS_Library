@@ -432,3 +432,43 @@ waves). `test_gh1204_uganda_crop_wave_coverage.py` pins the native column
 list; harvest_status joins it. Mutants: Q5.2 over Q5.3 -> 3 failed; status
 admitting rows -> 3 failed.
 
+### U11 / #2123 -- Value_purchased on plot_inputs (commit 10)
+
+Idiosyncrasy named: the payment question is the one after the purchased
+quantity in every block and wave (Q8 / Q18 / Q27, Q8 / Q19 / Q31 before
+2011-12; seed Q15, Q11 before 2011-12), but the seed rows carry no purchased
+quantity, so a seed payment pairs with no quantity the survey records; and
+the existing de-dup collapse merges repeated seed roster lines (GH #637),
+which a monetary column has to follow.
+
+Count first (step `ugr-u11meta`/`ugr-u11meta2` labels; `ugr-u11pre` instrumented
+build, `u11_count.py`): no sentinel codes (one 9,999); 23 reported zeros;
+values on records that yield no row are listed in CONTENTS (41 inorganic
+records in 2009-10 / 2010-11 with `used` No); 15 merged groups carry a
+payment, all seed; 0 non-seed merged groups. The U4 repeat drop removes 48
+payments (43 equal to visit A's, 4 different, 1 visit-B only) -- recorded in
+the derivation entry and CONTENTS, not acted on (the U4 rule is ruled).
+
+Design: `value` key in `INPUT_COLMAPS` (blocks and seed maps); served as
+recorded; admits no row; a named absent block column raises. Reducer sums it
+with the quantities; a group whose rows put a purchased quantity and a value
+on different rows is served NA (fires on 0 held groups; asked for by the
+issue's "a test with repeated rows" request). Registered monetary in
+`currency._DEFAULT_MONETARY['plot_inputs']`, declared canonically
+(optional, `monetary: true`) and optional in Uganda's `data_scheme.yml`.
+`Uganda::plot_inputs::seed-visit-b-repeat` lists the column.
+
+Measured (step `ugr-u11b`, patch on `d08cd844d`, cold, against `ugr-u4`'s
+plot_inputs pickle): 149,278 rows both sides, every other column
+frame-equal; per-wave counts in CONTENTS and pinned in the held test.
+
+Tests: `tests/test_gh2123_uganda_value_purchased.py` (blank/zero/value,
+admits no row, repeated rows sum over the same rows, two unpaired-group
+cases, seed and merged seed group, absent column raises, question-after-
+purchased-quantity wiring per wave, monetary registration and declarations;
+held: the build with the value keys removed is frame-equal apart from the
+column, per-wave counts, no negative). Synthetic frames in five plot_inputs
+test files gained the value columns (NaN); the seed-map pin gained `value`.
+Mutants: no pairing guard -> 2 failed; zero read as NA -> 1 failed; value
+admits a row -> 2 failed.
+

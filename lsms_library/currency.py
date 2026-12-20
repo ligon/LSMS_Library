@@ -111,7 +111,9 @@ _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     # cedis, so the skipped factor is ~1e4, not a rounding detail.  The
     # livestock registry test is livestock-scoped and screens `value|price`,
     # so neither table tripped it.
-    "plot_inputs": frozenset({"Cost"}),
+    # `Value_purchased` (GH #2123, ruling 2026-12-19): what was paid for a
+    # purchased input, on the record that reports its quantity.  Uganda first.
+    "plot_inputs": frozenset({"Cost", "Value_purchased"}),
     "plot_labor": frozenset({"Wage", "Cost"}),
     "earnings": frozenset({"Earnings"}),
     "income": frozenset({"income", "TotalIncome", "CropIncome",

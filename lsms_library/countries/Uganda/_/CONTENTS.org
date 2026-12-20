@@ -7934,3 +7934,69 @@ that names no status (every synthetic test) serves NA. A named status column
 absent from the source raises =CropColmapError=.
 =tests/test_gh2153_uganda_harvest_status.py=.
 
+* plot_inputs: Value_purchased, the payment on the same record (GH #2123, U11, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: an optional =Value_purchased= (local
+currency, registered as monetary) on =plot_inputs=. The purchase-above-use
+check goes into the shared sale/use diagnostic, so no Uganda flag is served.
+
+Which question, per block (=INPUT_COLMAPS=, key =value=): the question after
+the purchased quantity, "What was the value of the purchase(s)?", UShs:
+| block     | 2009-10, 2010-11  | 2011-12 to 2015-16 | 2018-19, 2019-20  |
+|-----------+-------------------+--------------------+-------------------|
+| organic   | a3aq8 / a3bq8     | a3aq8 / a3bq8      | s3aq08 / s3bq08   |
+| inorganic | a3aq19 / a3bq19   | a3aq18 / a3bq18    | s3aq18 / s3bq18   |
+| pesticide | a3aq31 / a3bq31   | a3aq27 / a3bq27    | s3aq27 / s3bq27   |
+| seed      | a4aq11 / a4bq11   | a4aq15 / a4bq15    | s4aq15 / s4bq15   |
+The seed question is "How much did you pay (including in-kind) for all
+purchased seeds/seedlings [used on this crop]?" (2009-10: "What was the total
+value?"). The seed rows carry no purchased quantity, so their payment pairs
+with no quantity the survey records: the seed planted is not the seed bought.
+
+Served as recorded: a blank is NA, a reported 0 is 0 (23 rows), and a value
+admits no row. A named column absent from the source raises
+=CropColmapError=. No sentinel codes: one 9,999 (2009-10 visit B pesticide)
+and nothing else of the 9-repeated kind; the largest values are 5,800,000 UGX
+(2019-20 organic) and 4,500,000 (2018-19 seed).
+
+Served cold (patched =d08cd844d=, against the U4 head's own build): 149,278
+rows both sides, every other column frame-equal. Rows with a value, visit A /
+B:
+| wave    | fertilizer | pesticide |        seed |  all A / B    |
+|---------+------------+-----------+-------------+---------------|
+| 2009-10 |   170 / 72 | 369 / 269 | 3,574 / 2,128 | 4,113 / 2,469 |
+| 2010-11 |    98 / 61 | 330 / 231 | 2,760 / 1,468 | 3,188 / 1,760 |
+| 2011-12 |   173 / 90 | 366 / 256 | 2,493 / 1,521 | 3,032 / 1,867 |
+| 2013-14 |   183 / 81 | 348 / 234 | 2,122 / 1,267 | 2,653 / 1,582 |
+| 2015-16 |   149 / 91 | 295 / 249 | 1,708 / 1,532 | 2,152 / 1,872 |
+| 2018-19 |  164 / 174 | 481 / 348 | 1,375 / 1,242 | 2,020 / 1,764 |
+| 2019-20 |  200 / 174 | 435 / 371 | 1,203 / 1,631 | 1,838 / 2,176 |
+Rows with =Purchased= True and no value: 22 / 55 / 0 / 4 / 14 / 7 / 0 over
+2009-10 ... 2019-20; rows with a positive value and =Purchased= not True: 12
+/ 7 / 2 / 0 / 0 / 0 / 0. Both served as recorded.
+
+Recorded values the table does not serve, because the record yields no row:
+- 2009-10 inorganic 23 (A) + 3 (B), 2010-11 inorganic 15 (A): =used= is No,
+  no quantity and no purchase answer, yet a value is recorded.
+- 2009-10 B organic 1 (=used= No, with a quantity), 2010-11 B pesticide 1
+  (=used= blank).
+- The visit-B seed repeats U4 drops: 48 of the 467 carry a payment (8 / 21 /
+  4 / 5 / 10 over 2011-12 ... 2019-20); 43 equal the visit-A row's payment, 4
+  differ, and 1 (2019-20) is recorded in visit B only. The U4 rule compares
+  quantity, unit and planting date, not payment; =derivation_inputs= returns
+  the dropped rows with their payment.
+
+Merged seed groups (the de-dup collapse, GH #637). Value_purchased sums
+over the same rows as the quantities. 15 merged groups carry a payment
+(1 / 4 / 7 / 0 / 0 / 3 / 0 over 2009-10 ... 2019-20), e.g. 2011-12 household 2083000802 ground nuts, 9 Kg / 18,000 + 8 Kg /
+16,000 -> 17 Kg / 34,000. Where a group's rows put a purchased quantity and
+a value on different rows, the value is served NA, because the two sums would
+describe different purchases; no held group does this (every merged group is
+a seed group, and seed rows have no purchased quantity).
+
+Monetary: =currency._DEFAULT_MONETARY['plot_inputs']= now holds
+=Value_purchased= beside =Cost=, so =numeraire== converts it; declared
+canonically (=data_info.yml=, =monetary: true=, optional) and optional in
+Uganda's =data_scheme.yml=.
+=tests/test_gh2123_uganda_value_purchased.py=.
+
