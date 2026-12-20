@@ -301,7 +301,9 @@ Uganda::household_roster::age-99-unknown:
   rule: >-
     A person whose stated age (h2q8) is 99 and whose birth year (h2q9c) is blank or 9999
     is served with Age NA, and the row carries this key.  108 of GSEC2's 21,487 people
-    (41 with no year, 67 with 9999).  The 8 other ages of 99 have a recorded birth year
+    (41 with no year, 67 with 9999).  The year is read as _age_helpers.clean_year reads
+    it (blank, 9999, non-numeric or outside 1900-2100 is no year); no age of 99 in this
+    wave has a year of the last two kinds, so the set is the ruling's.  The 8 other ages of 99 have a recorded birth year
     and are served as before (99, the stated age, which age_handler keeps when the two
     disagree).  Other waves' ages of 99 (2-4 a wave) are not touched.
   function: lsms_library.countries.Uganda.2011-12._.mapping:withhold_unknown_age

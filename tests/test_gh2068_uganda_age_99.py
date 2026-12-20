@@ -69,13 +69,23 @@ def test_the_hook_serves_na_only_where_the_year_is_blank_or_coded():
     assert str(out['Derivation'].dtype) == 'string'
 
 
-def test_the_rule_is_on_the_recorded_year():
+def test_the_rule_reads_the_year_as_the_age_helper_does():
+    """No usable year is what ``clean_year`` returns None for: blank, 9999,
+    non-numeric, outside 1900-2100.  The ruling's "blank or 9999" is the same
+    set in 2011-12 (the held test pins that no age of 99 has a year of the
+    other kinds)."""
     m = _mapping(WAVE)
-    got = m.unknown_age_rows([99, 99, 99, 99, 99, 98], [np.nan, 9999, '', '  ', 1850, 9999])
-    # 1850 is a recorded year (clean_year would blank it); 98 is not the code.
-    assert got.tolist() == [True, True, True, True, False, False]
-    with pytest.raises(ValueError, match='unreadable birth years'):
-        m.unknown_age_rows([99], ['DK'])
+    got = m.unknown_age_rows([99, 99, 99, 99, 99, 99, 98], [np.nan, 9999, '', 'DK', 1850, 1912, 9999])
+    assert got.tolist() == [True, True, True, True, True, False, False]
+    # Raw or already cleaned, the same answer.
+    assert m.unknown_age_rows([99, 99], [None, 1912]).tolist() == [True, False]
+
+
+def test_the_four_component_age_contract_is_kept():
+    """GH #1045 pins ``Age`` as [age, day, month, year]; the hook reads the
+    cleaned year from it rather than widening the list."""
+    m = _mapping(WAVE)
+    assert m.Age(pd.Series([99., 99., 99., 9999.])) == [99, None, None, None]
 
 
 def test_other_waves_keep_their_ages_of_99():

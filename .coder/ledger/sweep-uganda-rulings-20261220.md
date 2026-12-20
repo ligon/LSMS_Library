@@ -599,3 +599,181 @@ Residuals: the 8 kept ages (six birth years that cannot fit 99) are served 99
 by `age_handler`'s stated-age preference; a person with NA Age leaves
 household size, not only the age brackets (framework behaviour, every
 country).
+
+U14 follow-up (commit 16, after the node suite at `cdae467f6`):
+`tests/test_gh1045_uganda_roster_nonfinite.py::test_declared_four_age_components_and_nominal_reference[2011-12-2011]`
+failed: it pins the `Age` formatter's output as the four cleaned components
+[age, day, month, year], and U14 had appended the raw year as a fifth. The
+hook now reads the cleaned year it already has: `unknown_age_rows` is "stated
+99 and `clean_year` gives None" (blank, 9999, non-numeric, outside
+1900-2100). The ruling's set is "blank or 9999"; no age of 99 in 2011-12 has a
+year of the other kinds (count `ugr-u14cnt`: other 0), and the held test pins
+41 + 67 = 108, so the sets are equal. The "unreadable year raises" clause is
+gone (clean_year reads it as no year, as `age_handler` does). Mutants re-run:
+no year condition -> 2 failed; rule in the shared helper -> 1 failed.
+
+### Item 13 -- reducer comment (commit 15)
+
+`uganda.py` plot_inputs reducer: "That sentence was measured on the visit-A
+roster only. Since GH #1988 reads AGSEC4B too" -> "The counts above were
+measured before GH #1988, on the visit-A roster only. Since #1988 reads
+AGSEC4B too". Comment only (any byte of `uganda.py` moves every Uganda hash;
+it rides the same re-warm as U4-U13).
+
+---
+
+## Final verification (head `cdae467f6`)
+
+**Cold build of every Uganda table** (step `ugr-final`, private data root,
+against `ugr-base-all` at `04325397a`): 22 of 27 tables frame-equal --
+anthropometry, assets, cluster_features, earnings, enterprise_income, fct,
+food_acquired, food_expenditures, food_prices, food_quantities, housing,
+income, individual_education, interview_date, livestock,
+months_food_inadequate, nonfood_expenditures, nutrition, people_last7days,
+plot_labor, sample, shocks. The five that move, every moved cell attributed:
+
+| table | rows base -> head | what moved | item |
+|---|---|---|---|
+| crop_production | 134,164 -> 156,351 | +22,187 rows, all 2005-06 Farm-level (10,714 A / 11,473 B) | U13 |
+| | | new `harvest_status` (2011-12 on) | U10 |
+| | | new `KgFactor_sold` (2015-16: 2,662 A / 1,902 B) | U12 |
+| | | no existing column changed on any common row | |
+| plot_inputs | 149,745 -> 149,278 | -467 visit-B seed repeats (27 / 111 / 83 / 61 / 185, 2011-12 ... 2019-20) | U4 |
+| | | `Purchased` NA on 3 merged groups (2010-11 1, 2011-12 2) | U7 (i) |
+| | | `u` from the quantity row on 2 rows (2018-19 coffee) | U7 (ii) |
+| | | new `Value_purchased` | U11 |
+| plot_features | 42,593 = 42,593 | new `MeasuredArea`; no existing column changed | U9 |
+| household_roster | 144,704 = 144,704 | `Age` 99 -> NA on 108 rows of 2011-12; new `Derivation` | U14 |
+| household_characteristics | 24,364 = 24,364 | 28 households of 2011-12: `F 51+` 15 cells, `M 51+` 15, `log HSize` 28 | U14 |
+
+U6 (visit mapping), U5 (docs) and item 13 (comment) move no served value.
+Downstream, on the head frames: `_sold_kg_factors` moves only 2015-16 rows
+(1,496 A / 1,096 B; U12), none from U13; Site Q judges all 20,508 positive
+2005-06 harvest quantities (each has a reference cell; max 68.75x its
+reference) and names none; the reported-factor price screen files no 2005-06
+report.
+
+**Hash probe** (steps `ugr-hp-base`, `ugr-hp-final`, `ugr-hp-finctl`; whole
+corpus): base -> head moves 28 of 559 `_table_cache_hash` (all Uganda), 224 of
+2,345 `Wave._input_hash` (all Uganda; 30 None both sides), 0 of 45
+`build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. No
+other country moves: the `data_info.yml` declarations (MeasuredArea,
+Value_purchased), the `currency.py` registry line and the `transformations.py`
+docstrings move nothing outside Uganda. Positive control (a no-op statement in
+`food_kg_factors` on the head): 75 tables (Ethiopia 25, GhanaLSS 22, Uganda
+28), 503 waves (125 / 154 / 224), 0 btf, 3 fwimp -- the documented footprint.
+Cost: one cold Uganda re-warm.
+
+**Scope checks:** `git diff --stat 04325397a...HEAD -- lsms_library/derivations.yml
+'*plot_labor*'` is empty; the `data_info.yml` hunks sit in the `plot_features`
+(line 697) and `plot_inputs` (2028) blocks, none in `plot_labor`;
+`git diff --check 04325397a...HEAD` is clean.
+
+---
+
+## Draft PR body
+
+**Title:** Uganda: the 2026-12-19 rulings (U4-U7, U9-U14); U8 and U15 stopped on their conditions
+
+Implements the maintainer's Uganda rulings of 2026-12-19
+(`.coder/ledger/uganda-rulings-20261219.md`), one commit per item; record in
+`.coder/ledger/sweep-uganda-rulings-20261220.md`, per-item entries in
+`Uganda/_/CONTENTS.org`.
+
+Resolves #2151
+Resolves #1988
+Resolves #2122
+Resolves #2101
+Resolves #2152
+Resolves #2068
+Addresses #2153 (the ruled scope is done; status-only rows were ruled out)
+Addresses #2123 (`Value_purchased` served; the purchase-above-use check belongs to the shared sale/use diagnostic, A5, not here)
+Addresses #2146 (2015-16 `KgFactor_sold` served raw; no sold-above-harvest flag; no other wave's sold factor wired)
+Addresses #637 (closed; the two Uganda seed-group reducer choices, U7 (i)-(ii))
+Refs #2129 (U8 stopped: 46 of the 138 contradicting reports pass the screen; question below)
+Refs #2126 (U15 stopped: the parcel link fails the agreement checks; question below)
+
+| item | issue | what | served change |
+|---|---|---|---|
+| U6 | #2151 | 2009-10 crop visits recorded as A = (2009, 1), B = (2009, 2) from the fieldwork dates | none |
+| U7 | #637 | merged seed groups: `Purchased` NA where answers disagree; unit from the quantity row | 3 `Purchased`, 2 `u` cells |
+| U4 (d) | #1988 | a visit-B seed planting equal to visit A's (quantity, unit, month, year) leaves `plot_inputs`, a registered deletion | -467 rows; `seed_kg` -68,357 kg |
+| U5 | #2122 | the 2019-20 purchase unit and `volume_as_mass` documented | none |
+| U9 | #2101 | optional `MeasuredArea` (GPS only) on `plot_features` | new column |
+| U10 | #2153 | optional `harvest_status` on existing `crop_production` rows | new column |
+| U11 | #2123 | optional monetary `Value_purchased` on `plot_inputs` | new column |
+| U12 | #2146 | 2015-16 Q7d as raw `KgFactor_sold` | new column |
+| U13 | #2152 | 2005-06 AGSEC7A/7B on `plot_id='Farm-level'` rows | +22,187 rows |
+| U14 | #2068 | 2011-12 ages of 99 with no birth year served NA, a registered derivation | 108 `Age`; 28 households' characteristics |
+| 13 | -- | a reducer comment dates its counts | none |
+
+Cold, every Uganda table against base: 22 of 27 frame-equal (all `food_*`,
+`nutrition`, `plot_labor` among them); the five that move are attributed cell
+by cell in the ledger. Hash probe: 28 Uganda tables and 224 Uganda wave hashes
+move, nothing else in the corpus, 0 btf, 0 fwimp (positive control in
+`food_kg_factors`: 75 / 503 / 0 / 3). One cold Uganda re-warm.
+
+Tests: one new file per item, each with a mutant a test catches (in the
+ledger); the full Uganda suite plus the cross-cutting files on the node.
+
+Not in this PR: U8 and U15 (stopped, questions below); U16 (design note);
+U17 (another lane). Uganda `plot_labor` and `lsms_library/derivations.yml`
+are untouched.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---
+
+## Residual issue drafts
+
+**R1. #2129 (U8), comment:** "2009-10 Q6d is not wired. The ruling's
+condition was that the reported-factor screen and the 250 kg ceiling reject
+the 138 reports more than 10x from the unit's stated mass; 92 are rejected and
+46 pass (17 high, 29 low; 16 of the low report 1 kg per 100 kg sack). Wired as
+ruled, those 46 would be served at the reported factor because `reported`
+outranks `metric`. Options: (a) do not wire; (b) wire, and reject a reported
+factor more than 10x from a stated mass in `_screen_reported_factors`, all
+waves and countries, measured first; (c) wire with a 2009-10 mask; (d) serve
+Q6d as a raw column the ladder does not read. Recommendation (b), else (d)."
+(Full counts: ledger, U8.)
+
+**R2. #2126 (U15), comment:** "No carry-forward built. Link rate 78% (2,864
+of 3,662 unchanged parcels), but the preloaded attributes (size, location,
+tenure, soil, topography) are not released for unchanged parcels, the one
+comparable stable feature (owned vs use rights) disagrees on 16% (52% of
+linked use-rights parcels), and a parcelID match predicts nothing a different
+parcel of the same household does not. Options: (a) leave NA; (b) carry only
+corroborated links; (c) request the wave-6 preload; (d) a household-level
+carry. Recommendation (a), and (c) as the only route to the survey's own
+link." (Full counts: ledger, U15.)
+
+**R3. #2146, follow-up:** sold-above-harvest flags (the issue's second ask)
+are not built, and only 2015-16 carries `KgFactor_sold`; check whether other
+waves ask a sold-unit factor before wiring. 2015-16's Q7d equals Q6d on 96% of
+same-unit records (copied, recorded not repaired); `_sold_kg_factors` now reads
+4,553 supplied factors (11 rejected) and moves 2,592 sold factors.
+
+**R4. New issue, "Uganda 2005-06 crop codes missing from the shared tables":**
+manual Annex 10 condition codes 10, 15, 25, 30, 34 (64 lines) are not in
+`harvest_conditions`; Annex 7 unit 74 "Gologolo (4 - 5 lts)" (71 lines) is
+not in `harvest_units`; Annex 9 crop 850 "Curry" (1 line) is not in
+`harmonize_crop`. Served as `unknown_condition` / `Unknown` / dropped. Adding
+them moves other waves wherever the codes occur; measure first.
+
+**R5. #2068, follow-up note:** the 8 kept ages of 99 have a recorded birth
+year, and six of them (1979, 1988, 1994, 1995, 2007, 2008) cannot be 99:
+`age_handler` keeps the stated age when the birth date disagrees by more than a
+year. Kept as ruled. Separately, a person with NA `Age` leaves
+`household_characteristics`' household size as well as its age brackets
+(framework behaviour, every country): 35 of the 108 were counted before, in
+28 households.
+
+**R6. #2153, note:** status-only records (immature crops, 2019-20 B's 109
+partial harvests with blank quantities) have no row and stay unserved, as
+ruled.
+
+**R7. #637 / U7, note:** merged seed groups' `Improved` still takes `max`
+(not ruled).
+
+**R8. #2190, note:** not mooted by U6 (`_UnprovedUgandaCropWave` reads input
+keys, not the visit mapping).

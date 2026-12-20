@@ -8171,10 +8171,12 @@ also code the birth day and month 99 and the year 9999.
 | birth year 9999                           |   67 | NA, keyed       |
 | birth year recorded (1905 ... 2008)       |    8 | 99, as before   |
 
-*Where.* In the 2011-12 wave hook (=2011-12/_/mapping.py=), on the birth year
-as recorded (a fifth component of the =Age= list; =clean_year= would also
-blank an out-of-range year, of which there are none here). Not in the shared
-=_age_helpers.py=: the other rounds' ages of 99 are not ruled on.
+*Where.* In the 2011-12 wave hook (=2011-12/_/mapping.py=), on the cleaned
+birth year the four-component =Age= list already carries (GH #1045's
+contract): =clean_year= reads blank, 9999, non-numeric and outside 1900-2100
+as no year. No age of 99 in this wave has a year of the last two kinds, so
+the set is the ruling's "blank or 9999" (pinned by the held test). Not in the
+shared =_age_helpers.py=: the other rounds' ages of 99 are not ruled on.
 
 *The missing-code tiers agree (PR #2155).* They do not touch this age: neither
 variable is labelled, so the generated tier-A table has no line for them

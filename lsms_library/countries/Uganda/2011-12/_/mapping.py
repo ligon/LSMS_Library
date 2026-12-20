@@ -48,37 +48,29 @@ def District(x):
 #: The registry key of the unknown-age decode (Uganda/_/derivations.yml).
 KEY_AGE_99_UNKNOWN = 'Uganda::household_roster::age-99-unknown'
 
-#: The stated age (h2q8) this wave's interviewers wrote for an unknown age, and
-#: the birth-year code (h2q9c) for an unknown year.  Neither is labelled in
-#: GSEC2.dta and no document names them; the evidence is the distribution
-#: (CONTENTS.org, "2011-12 ages of 99").
+#: The stated age (h2q8) this wave's interviewers wrote for an unknown age.
+#: GSEC2.dta labels neither h2q8 nor h2q9c and no document names 99; the
+#: evidence is the distribution (CONTENTS.org, "2011-12 ages of 99").
 UNKNOWN_AGE = 99
-UNKNOWN_YEAR = 9999
 
 
 def Age(value):
-    """``[age, day, month, year]`` cleaned, then the RAW birth year.
-
-    ``run_household_roster`` reads the first four; the fifth feeds
-    :func:`unknown_age_rows` in :func:`household_roster`, which needs the year
-    as recorded (blank or 9999), not as ``clean_year`` leaves it.
-    """
-    return _mod.age_components(value) + [value.iloc[3]]
+    return _mod.age_components(value)
 
 
 def unknown_age_rows(stated_age, birth_year):
-    """True where the stated age is 99 and the birth year is blank or 9999.
+    """True where the stated age is 99 and no birth year is usable.
 
-    A birth year that is neither a number nor blank raises: the rule is stated
-    on the recorded value, so an unreadable one is not "blank".
+    The year is read as ``_age_helpers.clean_year`` reads it, raw or already
+    cleaned: blank, 9999, non-numeric or outside 1900-2100 is no year.  The
+    ruling says "blank or 9999"; in 2011-12 no age of 99 has a year of the
+    other two kinds (pinned by the held test), so the two sets are equal.  The
+    four-component ``Age`` contract (GH #1045) is kept: the hook reads the
+    cleaned year it already has.
     """
-    age = pd.to_numeric(pd.Series(stated_age).reset_index(drop=True), errors='coerce')
-    raw = pd.Series(birth_year).reset_index(drop=True)
-    year = pd.to_numeric(raw, errors='coerce')
-    bad = year.isna() & raw.notna() & raw.astype('string').str.strip().ne('')
-    if bad.any():
-        raise ValueError(f'Uganda 2011-12 h2q9c: unreadable birth years {sorted(set(raw[bad].astype(str)))[:5]}')
-    return (age.eq(UNKNOWN_AGE) & (year.isna() | year.eq(UNKNOWN_YEAR))).fillna(False).to_numpy(dtype=bool)
+    age = pd.to_numeric(pd.Series(list(stated_age)), errors='coerce')
+    no_year = pd.Series([_mod.clean_year(y) is None for y in birth_year], dtype=bool)
+    return (age.eq(UNKNOWN_AGE).fillna(False) & no_year).to_numpy(dtype=bool)
 
 
 def withhold_unknown_age(age, stated_age, birth_year):
@@ -94,7 +86,7 @@ def withhold_unknown_age(age, stated_age, birth_year):
 def household_roster(df):
     comps = df['Age']
     stated = [c[0] for c in comps]
-    year = [c[4] for c in comps]
+    year = [c[3] for c in comps]
     df = _mod.run_household_roster(df, interview_year=INTERVIEW_YEAR)
     hit = unknown_age_rows(stated, year)
     df['Age'] = withhold_unknown_age(pd.to_numeric(df['Age'], errors='coerce'), stated, year).to_numpy()
