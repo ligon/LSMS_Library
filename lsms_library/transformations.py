@@ -4379,8 +4379,13 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
                 tokens = _geo_key_tokens(vals)
             missed = int((has_v & absent).sum())
             if warn and missed:
-                # In a call that also runs median_price its own join has
-                # already said this, about the same rows.
+                # In a call that also runs median_price (warn=False) its own
+                # join has already warned about the rows whose bare label is
+                # null or whose cluster is absent.  It does NOT cover a
+                # District step lost here only because the qualifying Region
+                # is null: median_price keys the bare District label, so in a
+                # combined call that loss is disclosed only by the per-rung
+                # counts (issue 2162, item D).
                 warnings.warn(
                     f"food_acquired purchase-gap valuation: the {str(col)!r} "
                     f"rung resolved to nothing for {missed:,} of "

@@ -1,0 +1,93 @@
+# Prior-Art Ledger — sweep/framework-20261220 (framework owner, ISA backlog sweep)
+
+> Per-task ledger for the framework lane of the 2026-12-20 ISA backlog sweep.
+> Inherits `STANDING.md` §0; cites `CLAUDE.md` (= `AGENTS.md`, a symlink) and
+> `lsms_library/data_info.yml` rather than re-copying them.
+> Brief: `/global/scratch/users/ligon/tmp/sue-compute/tasks/lane-framework-20261220.md`
+> (lane) and `lane-country-common-20261220.md` (common rules).
+
+**Search tier used:** ripgrep + git (floor). The `gitnexus` MCP server did not
+connect this session (CONNECTION_CLOSED); per CLAUDE.md "Code intelligence", every
+symbol edited below had its call sites swept with `rg` first, and the blast radius
+is stated per item.
+
+**Base:** GitHub development `04325397a` (PR #2180 merged).  Branch
+`sweep/framework-20261220`, worktree `/local/job43405246/wt2/framework`.
+Compute: Slurm job 43587494 (n0150), at most 12 CPUs and 60G, private data roots
+under `/local/job43587494/data/fw-*`; scripts in
+`/global/scratch/users/ligon/tmp/sue-compute/scripts-framework/`, durable output
+in `/global/scratch/users/ligon/tmp/sue-compute/out/fw-*`.
+
+## §1 Task, restated
+
+Resolve the framework lane's queue (cross-country read path, diagnostics, the
+data-access layer, the audit harness and tests), one commit per issue, in four
+groups: (1) tests / docs / the audit harness, (2) the read path, (3) report-only
+diagnostics, (4) re-warms, LAST, so the coordinator can split them into their own
+PR for one release.  Groups 1-3 are expected to move 0 cache hashes; each is
+probed base-against-head with a positive control.  Tracker drafts only for #1971,
+#2114 and #1983.
+
+## §2 Existing machinery (this task's area)
+
+Per item, below (§7 onward).  The repo-wide rows of `STANDING.md` §2 apply,
+in particular `get_dataframe` / `to_parquet` (the sanctioned reader and writer)
+and `Wave._input_hash` / `Country._table_cache_hash` (the hash gates).
+
+## §3 Definitions & conventions in force
+
+- "A Failure Must Not Read as Absence" (CLAUDE.md, GH #1546): a handler that
+  catches a builtin cannot tell absence from refusal.  Governs #2157.
+- Derived values are first-class (CLAUDE.md "Derived Values"); a valuation that
+  reuses an estimate is disclosed, not withheld, unless a ruling says so (#2084).
+- Read-path edits are free only where the callable is in
+  `_build_registry._EXCLUDED_CALLABLES` or reached by no fingerprint; `to_parquet`
+  and `get_dataframe` are DELIBERATELY fingerprinted (CLAUDE.md, #1983/#2155:
+  any edit is a corpus-wide cold re-warm).
+- Canonical `household_roster.Age` is `float` (`data_info.yml`, "so DOB-derived
+  fractional ages survive"); governs #2057.
+
+## §4 Invariants & assumptions
+
+- `countries_root()` is read-only at runtime (#803/#914/#831); governs #2024.
+- `data_access` reaches no build fingerprint (#917); verified per item by probe.
+- Shared framework files are edited minimally; other lanes' hunks
+  (`roster_to_characteristics`, `valuation_support`, `ehcvm.py`, the
+  `plot_labor` block of `data_info.yml`) are not touched.
+
+## §5 Reuse decision
+
+Per item, below.
+
+## §6 Open questions for the human
+
+(Filled per item as they arise.)
+
+---
+
+## Item log
+
+(One section per issue, in commit order.)
+
+### #2162 — purchase-gap rung after #2154 (Group 1, tests + docs)
+
+- **Reconcile.** Open; nothing on development since `af21638a8` touched these
+  lines (re-anchored: the registry entry `lsms_library/derivations.yml:132-146`,
+  `AGENTS.md:738`, the `_valuation_geo` call `country.py:11477`, the D comment
+  `transformations.py:4382`).
+- **Idiosyncrasy.** EHCVM `vague` is a sample split, each grappe in one vague
+  (`Burkina_Faso/_/CONTENTS.org:206-233`); Burkina Faso 2021-22 holds two catalog
+  entries (panel + cross-section, GH #1276 `subdir=`), each with `vague` 1 and 2,
+  which is why it is the sixth two-pass round the registry text left out.
+- **Done.** A: registry text, AGENTS.md and the 2147 ledger say six rounds,
+  71,727 of 112,261 (63.9%), Burkina 2021-22 16,433 of 22,555 (72.9%) (the
+  issue's figures; not re-measured here, they are the #2154 review's). D: the
+  comment now says what `median_price` does NOT report (the qualifier-only
+  District loss).  E, F: ledger corrected in place, each marked
+  `[corrected 2026-12-20, issue 2162]`.  B: `TestCountryPathLadderWording`, a
+  stub Country with the REAL `_valuation_geo` and a Region-only
+  `cluster_features`, reads the gap wording.  C: two clusters with a null Region.
+  G: every `withheld` key, both values served, never donates.
+- **Not done (option, not required).** D's alternative, a gap-ladder warning for
+  the qualifier-only District loss in a combined call, is not built: the comment
+  correction satisfies D.
