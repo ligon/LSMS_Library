@@ -497,7 +497,7 @@ reaches it.
 
 | item | step | tests | mutants |
 |---|---|---|---|
-| #2162 | fw-2162-667a2d1 | 152 passed, 2 skipped, 1 xfailed, 18 errors (all in `TestQuantityRuleDelivered` fixtures: `make` OOM, Error 137, the step's memory; rerun fw-2162d2 pending) | B, G killed; C survived, equivalent under pandas 3 (`astype(str)` keeps NA); C2, C3 killed (fw-2162c2) |
+| #2162 | fw-2162-667a2d1 | 152 passed, 2 skipped, 1 xfailed, 18 errors (all in `TestQuantityRuleDelivered` fixtures: `make` OOM, Error 137, the step's memory); rerun of those 18 at 30G (fw-2162d2-667a2d1): 18 passed in 1,964 s | B, G killed; C survived, equivalent under pandas 3 (`astype(str)` keeps NA); C2, C3 killed (fw-2162c2) |
 | #2150 | fw-2150-9c30387 | 51 passed | N1a, N1b, N1c, N2 killed |
 | #1966 | fw-1966-1e732b6 | 215 passed; lint 6 passed | M1966a-c killed |
 | #1970, #2039 | fw-harness-79cc0a4, fw-harness2-26bcfb7 | 1 failed (the #1906 pin of the old grade), fixed in `26bcfb7bd`; rerun 291 passed | M1970a-e, M2039a-c killed |
