@@ -1,0 +1,67 @@
+"""GH #2204: the Ethiopian leap rule is ``year % 4 == 3``.
+
+Three places depend on it: ``calendars.ethiopian_to_gregorian`` (its own
+tests are in ``test_ethiopian_calendar.py``); the build-time parser's
+``calendar='ethiopian'`` date kind (``test_gh1045_parse_datetime.py``),
+which no served spec uses today; and the one served table that converts
+Ethiopian dates day by day, Ethiopia 2013-14 ``household_roster``, whose
+``Age`` hook turns an Ethiopian date of birth into a Gregorian one
+(``2013-14/_/mapping.py``).  The expected dates below are literals, not
+converter output.
+"""
+from __future__ import annotations
+
+import doctest
+import importlib.util
+from datetime import date
+
+import pandas as pd
+
+import lsms_library.calendars as calendars
+from lsms_library.paths import countries_root
+
+
+def test_the_module_doctests_pass():
+    result = doctest.testmod(calendars)
+    assert result.attempted >= 3 and result.failed == 0
+
+
+def _w2_mapping():
+    path = countries_root() / "Ethiopia" / "2013-14" / "_" / "mapping.py"
+    spec = importlib.util.spec_from_file_location("ethiopia_w2_mapping_2204", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _dob(module, *, day, month, yy, age):
+    """The Gregorian (y, m, d) the W2 Age hook derives from an EC birth date."""
+    out = module.Age(pd.Series([age, None, day, month, yy, None], dtype=object))
+    return out[4], out[3], out[2]
+
+
+def test_w2_birth_in_an_ec_year_divisible_by_4():
+    """1 Meskerem 2000 EC is 12 September 2007, not the 11th."""
+    m = _w2_mapping()
+    assert _dob(m, day=1, month="Meskerem", yy=0, age=6) == (2007, 9, 12)
+    assert _dob(m, day=10, month="Tir", yy=4, age=2) == (2012, 1, 19)
+
+
+def test_w2_pagume_6_of_a_leap_year_is_its_own_day():
+    """2003 EC is leap: Pagume 6 is 11 September 2011, not a fallback."""
+    m = _w2_mapping()
+    assert _dob(m, day=6, month="Pagume", yy=3, age=3) == (2011, 9, 11)
+
+
+def test_w2_pagume_6_of_a_common_year_falls_back_to_pagume_1():
+    """2004 EC has five Pagume days; the hook serves Pagume 1 instead."""
+    m = _w2_mapping()
+    assert _dob(m, day=6, month="Pagume", yy=4, age=2) == (2012, 9, 6)
+
+
+def test_w2_years_not_divisible_by_4_do_not_move():
+    """1989 EC (the issue's spot value) and 2005 EC convert as before."""
+    m = _w2_mapping()
+    assert _dob(m, day=1, month="Yekatit", yy=89, age=17) == (1997, 2, 8)
+    assert _dob(m, day=1, month="Meskerem", yy=5, age=1) == (2012, 9, 11)
+    assert calendars.ethiopian_to_gregorian(2005, 1, 1) == date(2012, 9, 11)

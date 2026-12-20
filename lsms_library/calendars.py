@@ -97,18 +97,22 @@ def parse_ethiopian_month(name) -> int | None:
 
 
 def is_ethiopian_leap_year(year: int) -> bool:
-    """Ethiopian leap years: ``year % 4 == 0``.
+    """Ethiopian leap years: ``year % 4 == 3`` (GH #2204).
 
-    Per Wikipedia ("Ethiopian calendar"), Eth 8, 12, ..., 1996, 2000,
-    2004, 2008, 2012 are leap.  Pagume (the 13th month) has 6 days in
-    those years and 5 days otherwise.
+    Eth 1999, 2003, 2007, 2011, 2015 are leap: Pagume (the 13th month)
+    has 6 days in those years and 5 otherwise.  An Ethiopian leap year
+    is the one that ends in the September before a Gregorian leap year,
+    so the next Ethiopian year begins on 12 September (Meskerem 1 of
+    2000, the Ethiopian Millennium, was 12 September 2007).  The rule is
+    the Coptic one (Ethiopian year = Coptic year + 276), and it has no
+    century exception; the conversion goes through Julian Day Numbers,
+    so the Gregorian century rule needs no special case.
 
-    Note: this differs from the Gregorian leap rule -- Eth 2100 will be
-    leap (% 4 == 0) while Greg 2100 is not (century-no-400-rule), so
-    the calendars drift by one day in 2100+ -- but for the LSMS-Ethiopia
-    data range (1900-2099) the rules align.
+    Until GH #2204 this returned ``year % 4 == 0``, and the leap-day
+    count in :func:`ethiopian_to_jdn` agreed with it, so every date in
+    an Ethiopian year divisible by 4 came back one day early.
     """
-    return year % 4 == 0
+    return year % 4 == 3
 
 
 def ethiopian_to_jdn(year: int, month: int, day: int) -> int:
@@ -128,13 +132,14 @@ def ethiopian_to_jdn(year: int, month: int, day: int) -> int:
             f"Ethiopian day {day} out of range for "
             f"month {month} (max={max_day}, year={year})"
         )
-    # Leap-day count: number of Eth leap years in [1, year-1] (the
-    # current year's leap day, if any, has not yet occurred at month 1
-    # day 1 — Pagume 6 falls at the *end* of the year).
+    # Leap-day count: the number of Eth leap years (year % 4 == 3) in
+    # [1, year-1], which is year // 4.  The current year's leap day, if
+    # any, has not yet occurred at month 1 day 1: Pagume 6 falls at the
+    # *end* of the year.
     return (
         _ETH_EPOCH_JDN
         + 365 * (year - 1)
-        + ((year - 1) // 4)
+        + (year // 4)
         + 30 * (month - 1)
         + day - 1
     )
@@ -161,8 +166,8 @@ def jdn_to_gregorian(jdn: int) -> date:
 def ethiopian_to_gregorian(year: int, month: int, day: int) -> date:
     """Convert an Ethiopian (year, month, day) to a Gregorian ``date``.
 
-    >>> ethiopian_to_gregorian(2000, 1, 1)
-    datetime.date(2007, 9, 11)
+    >>> ethiopian_to_gregorian(2000, 1, 1)    # the Ethiopian Millennium
+    datetime.date(2007, 9, 12)
     >>> ethiopian_to_gregorian(2007, 13, 6)   # Pagume 6 in a leap year
     datetime.date(2015, 9, 11)
     >>> ethiopian_to_gregorian(2008, 1, 1)    # day after the leap Pagume
