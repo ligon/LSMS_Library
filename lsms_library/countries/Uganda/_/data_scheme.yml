@@ -168,6 +168,12 @@ Data Scheme:
     SoilType: str
     Irrigated: bool
     SelfReportedArea: float
+    # The GPS reading alone (hectares; GH #2101, ruling 2026-12-19): NA where
+    # it is blank or screened out, never filled from the farmer estimate.
+    # Optional: many parcels have no reading.
+    MeasuredArea:
+      type: float
+      optional: true
     PlotOwned: bool
     PlotCertificate: bool
     ErosionProtection: bool

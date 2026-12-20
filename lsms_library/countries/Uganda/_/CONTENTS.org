@@ -7843,3 +7843,43 @@ L2-country, 0 of 2,345 L2-wave, 0 of 45 =build_transforms_fingerprint= and
 one-statement edit inside =food_kg_factors= moves 75 / 503 / 0 / 3 (Ethiopia,
 GhanaLSS, Uganda), the probe's positive control.
 
+* plot_features: MeasuredArea, the GPS reading alone (GH #2101, U9, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: an optional =MeasuredArea= on
+=plot_features= (hectares, GPS only, NA when absent), declared once in the
+canonical =lsms_library/data_info.yml= so other countries can reuse it. =Area=
+and its zero rule are unchanged.
+
+=Area= reads Q4 (GPS) first and falls back to Q5 (the farmer's estimate) only
+where Q4 is blank, so a GPS zero stays a zero in =Area= (the "zero rule"; in
+2009-10, 58 AGSEC2A and 261 AGSEC2B parcels have Q4 = 0 beside a positive
+Q5). That made a missing reading indistinguishable from two measurements that
+agree. =MeasuredArea= is Q4 alone, times =HECTARES_PER_ACRE=: NA where Q4 is
+blank or above 2500 acres (the screen =Area= already applies), a recorded zero
+kept as zero, never filled from Q5. Q4 is the GPS question in every wave: its
+label says "GPS" in 2005-06 to 2011-12, 2018-19 and 2019-20; in 2013-14 and
+2015-16 it reads "Size of the Parcel in Acres" beside Q5 "farmer estimation",
+and 2013-14 also asks whether the parcel could be visited to record the GPS
+measurement (=a2aq5_2=, =a2bq5_2=).
+
+Served cold (patched =bf79a0b28=, against base =04325397a=): 42,593 rows,
+unchanged; every other column frame-equal. By wave:
+
+| wave    | rows  | MeasuredArea | of which 0 | Area from the estimate | both > 0: parcels | households | equal |
+|---------+-------+--------------+------------+------------------------+-------------------+------------+-------|
+| 2005-06 | 5,456 |        3,755 |         22 |                  1,696 |             3,731 |      1,973 |    61 |
+| 2009-10 | 5,678 |        3,710 |        319 |                  1,965 |             3,372 |      1,805 |    30 |
+| 2010-11 | 4,518 |        2,551 |          0 |                  1,947 |             2,545 |      1,594 |    54 |
+| 2011-12 | 4,840 |        1,889 |          0 |                  2,951 |             1,889 |      1,274 |   108 |
+| 2013-14 | 5,436 |        2,101 |          0 |                  3,335 |             2,101 |      1,396 |    60 |
+| 2015-16 | 5,579 |        1,642 |          1 |                  3,937 |             1,641 |      1,221 |   103 |
+| 2018-19 | 5,799 |          300 |          0 |                    940 |               297 |        238 |    42 |
+| 2019-20 | 5,287 |        1,790 |          0 |                  3,469 |             1,790 |      1,287 |   255 |
+
+"Area from the estimate" counts rows with =Area= but no =MeasuredArea=;
+"equal" counts parcels whose two positive measures are identical. In 2018-19,
+4,559 rows have neither. Most of them are among the 3,662 source rows whose
+parcel the household reported as unchanged since 2015-16: their size was
+preloaded and is not in the release (U15, GH #2126, stopped).
+=tests/test_gh2101_uganda_measured_area.py=.
+

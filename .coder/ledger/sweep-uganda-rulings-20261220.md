@@ -372,3 +372,28 @@ committed; steps `ugr-hp-u4c` / `ugr-hp-u5doc` / `ugr-hp-ctlN` / `ugr-hp-ctlF`):
 So the docstring half is kept. Note the result is stronger than "docstrings are
 normalised": `nitrogen_kg` is in no fingerprint at all.
 
+### U9 / #2101 -- MeasuredArea on plot_features (commit 7)
+
+Idiosyncrasy named: `Area` is GPS-first with the farmer estimate as fallback,
+and a GPS ZERO is kept (2009-10: 58 + 261 parcels; 2015-16: 1), so the
+issue's "missing reading vs agreement" cannot be read off `Area`. The wave
+scripts are sha256-pinned (`Independent Wave Leaves`), and they already pass
+`area_gps` in their colmaps, so the column is added in
+`uganda.plot_features_for_wave` alone: no script, Makefile or pin changes.
+2013-14 names its 2A map `colmap`, the other waves `colmap_2a`.
+
+Measured (step `ugr-u9pre`, patch on `bf79a0b28`, cold, against base): rows
+42,593 = 42,593; all ten existing columns frame-equal; by-wave counts in the
+CONTENTS entry. Two-positive parcel / household-round counts the issue asked
+for: 2009-10 3,372 / 1,805; 2010-11 2,545 / 1,594; 2011-12 1,889 / 1,274;
+2013-14 2,101 / 1,396.
+
+Tests: `tests/test_gh2101_uganda_measured_area.py` (12 synthetic cases, A and
+B: two measures, agree, GPS blank, GPS zero, GPS screened, both blank; no GPS
+column; column set; declarations; held: MeasuredArea equals the screened raw
+GPS column in 2009-10 ... 2013-14, and `Area` equals it wherever it exists).
+`test_gh1288_uganda_2015_plot_features_named_source.py` varies
+`ACRES_PER_HECTARE` and pinned every column but `Area` / `SelfReportedArea` as
+factor-free; MeasuredArea joins that list, with its own assertion. Mutants:
+fallback to `Area` -> 2 failed; dropping the screen -> 2 failed.
+

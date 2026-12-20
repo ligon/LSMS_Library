@@ -1677,7 +1677,9 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
         ``Irrigated`` (bool nullable), and the GAP-6 parity item columns
         ``SelfReportedArea`` (hectares, float — the *reported* farmer
         estimate, distinct from ``Area`` which prefers the GPS measure),
-        ``PlotOwned`` (bool nullable), ``PlotCertificate`` (bool
+        ``MeasuredArea`` (hectares, float -- the GPS reading alone, NA where
+        it is blank or screened out, never filled from the estimate; GH
+        #2101), ``PlotOwned`` (bool nullable), ``PlotCertificate`` (bool
         nullable), and ``ErosionProtection`` (bool nullable).  GPS
         columns (Latitude / Longitude) are reserved in the canonical
         Columns block but not emitted here — Uganda's DMS encoding in
@@ -1740,6 +1742,18 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             # Same plausibility clamp as Area (drop > 2500 acres).
             sr_acres = sr_acres.where((sr_acres <= 2500) | sr_acres.isna(), pd.NA)
             self_reported_ha = sr_acres * HECTARES_PER_ACRE
+
+        # MeasuredArea (ruling 2026-12-19, U9, GH #2101): the GPS reading
+        # alone, in hectares, with no fallback to the farmer estimate, so a
+        # missing reading is not hidden behind an estimate.  The same screen as
+        # Area (> 2500 acres -> NA).  A recorded zero stays zero, as it does in
+        # Area (whose GPS-first zero rule is unchanged).  NA where the reading
+        # is blank or the wave's map names no GPS column.
+        measured_ha = pd.Series(pd.NA, index=src.index, dtype='Float64')
+        if c.get('area_gps') in src.columns:
+            gps_acres = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
+            gps_acres = gps_acres.where((gps_acres <= 2500) | gps_acres.isna(), pd.NA)
+            measured_ha = gps_acres * HECTARES_PER_ACRE
 
         # TenureSystem (Freehold/Leasehold/Mailo/Customary/...)
         tenure_system = pd.Series(pd.NA, index=src.index, dtype='string')
@@ -1874,6 +1888,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             'SoilType':         soil_type.values,
             'Irrigated':        irrigated.values,
             'SelfReportedArea': self_reported_ha.values,
+            'MeasuredArea':     measured_ha.values,
             'PlotOwned':        plot_owned.values,
             'PlotCertificate':  plot_certificate.values,
             'ErosionProtection': erosion_protection.values,
@@ -1883,7 +1898,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
     if not pieces:
         return pd.DataFrame(
             columns=['Area','AreaUnit','Tenure','TenureSystem',
-                     'SoilType','Irrigated','SelfReportedArea',
+                     'SoilType','Irrigated','SelfReportedArea','MeasuredArea',
                      'PlotOwned','PlotCertificate','ErosionProtection'])
 
     df = pd.concat(pieces, ignore_index=True)
