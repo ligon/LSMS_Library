@@ -4838,6 +4838,10 @@ is positive.  The counts are the same before and after the 2019-20
 =id_walk=.  Fourteen plots answer No to all three family gates and get no
 family row, where a hired No gets a zero row; that is the existing
 helper's rule for both waves (a family row needs a reported day).
+[2026-12-20, GH #2115 ruling Q5: those fourteen plots now get a family row
+of 0 keyed =::plot_labor::gate-zero= (1,031 family rows, 608 households;
+the 1,017 positive rows are unchanged), and 2020-21's 80 likewise.  See the
+2026-12-20 plot_labor entry below.]
 
 Not done here:
 - =AG_SEC_3B_time.dta= (short rains) is not read: 20 of its observed day
@@ -4894,12 +4898,13 @@ short rains, round 4 long and short rains). The hire question is not =ag3a_73=
 in every round: round 1 asks it as Q62 (=s3aq62=) and round 2 as Q71
 (=ag3a_71=); round 2's =ag3a_73= is another question.
 
-So no served value moves. Cold, base =04325397a= against =af56fae1a= and
-again against =1002b7a5c= (after the rename), in private data roots:
-=plot_labor= keeps 9,644 rows, and =PersonDays= and =Wage=
-are equal, dtype-strict; the other 25 Tanzania tables are frame-equal, with
+So the hire gate moves no served value. Cold, base =04325397a= against
+=af56fae1a= and again against =1002b7a5c= (after the rename), in private
+data roots: =plot_labor= keeps 9,644 rows, and =PersonDays= and =Wage= are
+equal, dtype-strict; the other 25 Tanzania tables are frame-equal, with
 equal =attrs= and warnings; =total_labor_days=, =total_family_labor_days= and
 =total_hired_labor_days= are unchanged (332,520 / 306,702 / 25,818 days).
+The family task gates (ruling Q5, below) later add 94 rows.
 
 *The day sum (U3).* Every served =PersonDays= is a sum of more than one cell
 and carries =::plot_labor::member-day-sum=, except the gate-implied zeros.
@@ -4910,19 +4915,20 @@ group's keys.
 
 | wave    | source | member-day-sum | gate-zero |
 |---------+--------+----------------+-----------|
-| 2019-20 | family |          1,017 |              0 |
-| 2019-20 | hired  |            271 |            760 |
-| 2020-21 | family |          3,758 |              0 |
-| 2020-21 | hired  |          1,339 |          2,499 |
+| 2019-20 | family |          1,017 |        14 |
+| 2019-20 | hired  |            271 |       760 |
+| 2020-21 | family |          3,758 |        80 |
+| 2020-21 | hired  |          1,339 |     2,499 |
+
+(The family =gate-zero= rows are ruling Q5's, below.)
 
 =gate-overruled= is listed in =attrs['derivations']= at 0 rows.
 
-*The family task gates: no gate applied, and one question open
-(2026-12-20).* Ruling Q1 (b) applied rule (c) to Uganda's family gates and
-asked whether a Tanzania family gate is applied too. It is not:
-=plot_labor_for_wave= reads no family gate. A family row is built from the
-day slots alone, and a plot whose slots are all blank has no family row.
-=AG_SEC_3A= asks three task gates, each over that task's ten member day
+*The family task gates (2026-12-20).* Ruling Q1 (b) applied rule (c) to
+Uganda's family gates and asked whether a Tanzania family gate is applied
+too. Until ruling Q5 it was not: =plot_labor_for_wave= read no family gate,
+built a family row from the day slots alone, and gave a plot whose slots are
+all blank no family row. =AG_SEC_3A= asks three task gates, each over that task's ten member day
 slots: =ag3a_72a= (land preparation, =ag3a_72c_*=), =ag3a_72e= (weeding,
 =ag3a_72g_*=) and =ag3a_72i= (harvest, =ag3a_72k_*=); 1 Yes, 2 No. Counted on
 the raw files (2019-20 merged with =AG_SEC_3A_time=, as the wave script does):
@@ -4937,17 +4943,39 @@ the raw files (2019-20 merged with =AG_SEC_3A_time=, as the wave script does):
 | 2020-21 | ag3a_72i | 3,550 | 288 |   2,722 |                 288 |              0 |               0 |
 
 Every "Yes" has days, and no positive day slot sits under a missing gate. So rule
-(c) would key no existing row: no "No" meets a day count or a recorded zero.
-Its one effect would be NEW rows: a plot whose three gates all say "No" (14
-in 2019-20, 80 in 2020-21, every slot blank) would be served a family 0 keyed
-=gate-zero=, where today it has no family row. That moves served rows, so it
-is not done here; it is put to the maintainer (ledger section 6). Uganda
-serves its 359 all-No 2019-20 roster plots at 0; Tanzania serves none of its
-94.
+(c) keys no existing row: no "No" meets a day count or a recorded zero.
+Its one effect is NEW rows: a plot whose three gates all say "No" (14 in
+2019-20, 80 in 2020-21, every slot blank) had no family row.
+
+*Ruling Q5 (maintainer, 2026-12-20; =.coder/ledger/labor-gate-20261220.md=
+section 6), done.* Such a plot is now served a family =PersonDays= of 0,
+=Wage= blank, keyed =::plot_labor::gate-zero=. The gate is the three
+answered "No" together; a missing answer is not "No", so a plot with two
+"No" and one missing or "Yes" is not gated. All three "No" beside a
+positive slot would be served the days, keyed
+=gate-overruled+member-day-sum= (none held). A frame carrying some but not
+all three gate columns is refused (=KeyError=). The 2019-20 wave script's
+last guard (=2019-20/_/plot_labor.py=) now asks for a family row of
+REPORTED days, because a gate zero does not show that the time-file merge
+brought any; its pin under =Independent Wave Leaves= in =data_scheme.yml=
+moved with it.
+
+Measured cold, base =04325397a= against =04281c48d=, private data roots:
+=plot_labor= 9,644 -> 9,738 rows. The 94 new rows are all =family= (14 in
+2019-20, 80 in 2020-21), all =PersonDays= 0 with =Wage= blank, all keyed
+=gate-zero=, across 10 and 67 households (7 and 27 of them already had a
+family row on another plot). The 9,644 base rows keep =PersonDays= and
+=Wage=, dtype-strict. Every family plot still has a hired row (1,031 and
+3,838 plots in each source). =total_family_labor_days= gains 43 household
+rows at 0 (2,822 -> 2,865; sum 306,702 unchanged); =total_labor_days= and
+=total_hired_labor_days= are unchanged; the other 25 tables are frame-equal,
+with equal =attrs= and warnings. Keys: =member-day-sum= 6,385, =gate-zero=
+3,259 -> 3,353, =gate-overruled= 0.
 
 =Country('Tanzania').derivation_inputs(key)= returns the hire gate, the hired
-day and wage cells and the family day slots (8,865 plot rows, 43 columns; 2019-20 joins
-=AG_SEC_3A= to =AG_SEC_3A_time=); every keyed served row joins. The =attrs=
+day and wage cells, the three family task gates and the family day slots
+(8,865 plot rows, 46 columns; 2019-20 joins =AG_SEC_3A= to
+=AG_SEC_3A_time=); every keyed served row joins. The =attrs=
 counts are the same cold, warm, in a fresh process, for each one-wave request
 and through =Feature('plot_labor')(['Tanzania'])=.
 
@@ -4957,7 +4985,10 @@ digest-pinned, so the tests restore the base text first through a reviewed
 exact-text inverse (=restore_pre_labor_gate= in
 =tests/tanzania_crop_marker_oracle.py=, with the base function frozen in
 =tests/fixtures/tanzania_plot_labor_pre_2115.txt=); the existing pins are
-unchanged.
+unchanged. Ruling Q5 re-pinned, after review, the two digests of this
+change's own text in that oracle (=LABOR_GATE_SHA256= for
+=plot_labor_for_wave=, =LABOR_INPUTS_SHA256= for =plot_labor_inputs=), and
+the 2019-20 wave script's pin in =data_scheme.yml=.
 
 *Cost.* =tanzania.py= now imports =lsms_library.labor_days= and
 =lsms_library.derivations=, so all 27 Tanzania tables and 162 wave tables

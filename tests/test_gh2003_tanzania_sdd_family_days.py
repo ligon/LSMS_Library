@@ -306,8 +306,14 @@ def served():
 @requires_s3
 def test_served_2019_20_family_rows(served):
     fam = served[served['source'] == 'family']
-    assert len(fam) == 1017 and fam['i'].nunique() == 605
-    assert fam['PersonDays'].sum() == 61246 and (fam['PersonDays'] > 0).all()
+    # 1,017 plots of reported days, and (ruling Q5, 2026-12-20) 14 whose three
+    # task gates all say No over blank slots: a family 0 keyed gate-zero.
+    assert len(fam) == 1031 and fam['i'].nunique() == 608
+    assert fam['PersonDays'].sum() == 61246
+    reported = fam['Derivation'] == '::plot_labor::member-day-sum'
+    gate_zero = fam['Derivation'] == '::plot_labor::gate-zero'
+    assert int(reported.sum()) == 1017 and (fam.loc[reported, 'PersonDays'] > 0).all()
+    assert int(gate_zero.sum()) == 14 and (fam.loc[gate_zero, 'PersonDays'] == 0).all()
     assert fam['Wage'].isna().all()
 
 

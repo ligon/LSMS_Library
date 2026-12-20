@@ -7617,6 +7617,8 @@ all-No plots (158 in A, 201 in B; the "reported zeros" of the table above, less
 two in A and three in B that mix "No" members with unanswered ones) also carry
 =::plot_labor::gate-zero=. Served values are unchanged. See "plot_labor --
 reported days win over the hire and family gates" below.
+[2026-12-20, ruling Q6: the two and three plots carry =gate-zero= too, so all
+364 "reported zeros" (160 in A, 204 in B) do.]
 
 * plot_labor -- three out-of-sample households stay served (ruling U1, 2026-12-20)
 
@@ -7655,8 +7657,8 @@ come from the rosters.
 
 * plot_labor -- reported days win over the hire and family gates, and the day sum is keyed (GH #2115, #2142, 2026-12-20)
 
-Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19; Q1 (b), Q2 (b)
-and the gate-neutral key names, maintainer, 2026-12-20. Ledger:
+Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19; Q1 (b), Q2 (b),
+Q6 and the gate-neutral key names, maintainer, 2026-12-20. Ledger:
 =.coder/ledger/labor-gate-20261220.md=.
 
 *The gates.* Until now =_labor_persondays= zeroed =PersonDays= wherever a
@@ -7680,9 +7682,12 @@ Now (=_gated_persondays= and =_family_roster_days=, both calling
   sum), so =attrs['derivations']= counts these contradictions on every read.
 - A "No" beside recorded zeros is served 0 with no gate key: the 0 is
   reported (=member-day-sum= where the question has several cells).
-- A 2019-20 roster plot whose every member row said "No" over a blank cell
-  sums gate zeros, so its 0 carries
-  =::plot_labor::gate-zero+::plot_labor::member-day-sum=.
+- A 2019-20 roster plot whose 0 is summed from gate zeros alone (at least one
+  member said "No" over a blank cell, and no member has a recorded day
+  count) carries =::plot_labor::gate-zero+::plot_labor::member-day-sum=:
+  the plots whose every member said "No" (ruling Q2 (b)) and those whose
+  "No" members sit beside members with neither an answer nor days (ruling
+  Q6).
 - The hired =Wage= is still never gated, and a missing answer is still not
   "No" (#1250).
 The keys name no source: the =source= index level says hired or family.
@@ -7700,7 +7705,9 @@ Counted on the raw files first:
   579, all blank. No plot-visit has two such rows tied at the =max=
   reducer.
 - Rosters: 12,198 member "No" rows in visit A and 12,991 in B, every one
-  over a blank cell; 158 plots in A and 201 in B are all-No.
+  over a blank cell, and every member with no answer has a blank cell too
+  (452 in A, 359 in B); 158 plots in A and 201 in B are all-No, and 2 in A
+  and 3 in B mix "No" members with unanswered ones.
 
 Served, cold, base =04325397a= against =1002b7a5c=, in private data roots:
 - =plot_labor= keeps 177,024 rows. 31 =PersonDays= cells move from 0 to the
@@ -7710,7 +7717,9 @@ Served, cold, base =04325397a= against =1002b7a5c=, in private data roots:
 - Keys served: =gate-zero= 71,728 rows (hired 70,005; family 150 in 2009-10
   and 1,214 in 2010-11; 359 roster plots), =gate-overruled= 31 (13 hired, 18
   family), =member-day-sum= 62,588 (counting the 13 hired overruled rows and
-  the 359 roster plots).
+  the 359 roster plots). After ruling Q6 (cold, =04281c48d= against the same
+  base): =gate-zero= 71,733 (364 roster plots), the other two unchanged; the
+  values are as above.
 - =total_labor_days= 3,486,652 -> 3,487,377 (19 households move),
   =total_hired_labor_days= 338,341 -> 338,485 (11),
   =total_family_labor_days= 3,135,062 -> 3,135,643 (8).
@@ -7721,11 +7730,13 @@ Left as served, by ruling Q3 (a) (2026-12-20): five hired rows answer "No",
 leave every day cell blank and record a wage (2009-10 B 1, 2010-11 A 1, B 3).
 They are served 0 days, keyed =gate-zero=, with their wage.
 
-Put to the maintainer (ledger section 6): five 2019-20 roster plots also sum
-to 0 from gate zeros alone, but not every member row said "No": "No" members
-sit beside members with neither a gate answer nor days (2 plots in visit A, 3
-in B). Ruling Q2 names the all-No plots (158 and 201), so these five carry
-=member-day-sum= only.
+Ruling Q6 (maintainer, 2026-12-20), done: five 2019-20 roster plots also sum
+to 0 from gate zeros alone, though not every member row said "No": "No"
+members sit beside members with neither a gate answer nor days (2 plots in
+visit A, 3 in B). Ruling Q2 named the all-No plots (158 and 201), so until
+Q6 these five carried =member-day-sum= only; they now carry
+=gate-zero+member-day-sum= too. Measured cold at =04281c48d=: exactly those
+five rows change key, and no value moves.
 
 *The day sum (U3).* =::plot_labor::member-day-sum= marks every served
 =PersonDays= that sums more than one day cell of one question:
@@ -7738,8 +7749,8 @@ A single-cell question is not a sum and is not keyed: family =a3aq39= /
 with =PersonDays= NA is never keyed (the U2 plot above stays dropped). The
 per-plot =max= reducer keys only the rows that attain the served maximum.
 
-Served keys by wave and source (cold, =1002b7a5c=; each row counted once,
-under its full value):
+Served keys by wave and source (cold, =04281c48d=, after ruling Q6; each row
+counted once, under its full value):
 
 | wave    | source | member-day-sum | gate-zero | gate-zero + sum | overruled | overruled + sum | no key |
 |---------+--------+----------------+-----------+-----------------+-----------+-----------------+--------|
@@ -7755,7 +7766,7 @@ under its full value):
 | 2015-16 | family |         13,856 |         0 |               0 |         0 |               0 |      0 |
 | 2015-16 | hired  |          3,295 |    11,278 |               0 |         0 |               0 |      0 |
 | 2018-19 | hired  |          1,751 |     4,299 |               0 |         0 |               0 |      0 |
-| 2019-20 | family |         11,842 |         0 |             359 |         0 |               0 |      0 |
+| 2019-20 | family |         11,837 |         0 |             364 |         0 |               0 |      0 |
 | 2019-20 | hired  |          3,195 |     8,923 |               0 |         0 |               0 |      0 |
 
 (The 85 hired rows with no key are the wage-only rows of #1250, whose
@@ -7773,7 +7784,7 @@ the same cold, warm, in a fresh process, for each one-wave request and through
 =lsms_library.derivations=, so all 28 Uganda tables and 224 wave tables re-warm
 cold, as do Tanzania's; no other country's hash moves (base against
 =1002b7a5c=: 55 tables, 386 wave tables, 2 framework-import fingerprints, 0
-build-transform fingerprints). A later edit to =labor_days.py= re-warms both
+build-transform fingerprints; the same against =04281c48d=). A later edit to =labor_days.py= re-warms both
 countries (a no-op in =gate_days= moved the same 55, 386 and 2). The registry
 entries and the =Derivation= declaration in =data_info.yml= move no hash.
 
