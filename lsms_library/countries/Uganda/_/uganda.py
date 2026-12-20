@@ -3557,9 +3557,9 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     #   2011-12  HH 3183000307  plot -2-2  Seed/Other Crop   0.5 + 0.25 -> 0.75
     #   2011-12  HH 3183000310  plot -3-5  Seed/Other Crop  32.0+0.25+0.25 -> 32.5
     #
-    # That sentence was measured on the visit-A roster only.  Since GH #1988
-    # reads AGSEC4B too, the merged visit-B rows include ONE group whose
-    # quantity-bearing rows carry different real (non-'Unknown') units:
+    # The counts above were measured before GH #1988, on the visit-A roster
+    # only.  Since #1988 reads AGSEC4B too, the merged visit-B rows include
+    # ONE group whose quantity-bearing rows carry different real (non-'Unknown') units:
     # 2011-12 household 3103001004, parcel 6, plot 5, cassava, 5 Kg (improved,
     # purchased) beside 2 "Bundle (Unspecified)" (traditional, not purchased).
     # Summing that served "7 Kg" (PR #2170 review).  A group whose quantity-
