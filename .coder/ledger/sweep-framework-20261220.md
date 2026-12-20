@@ -90,10 +90,18 @@ Per item, below.
   `food_expenditures(valuation=...)` values in every country that registers
   such a purchase; read-path, so no hash moves.  Census: the #2084 section.
   Recommendation: (b), for one donor rule across the three rungs.
-- **Q-2012 (object columns at the writer).** See the #2012 section (Group 4):
-  whether the writer should also store an all-number object column as a
-  number (the #2083 second instance), against the #2031 triage's preference
-  for per-column typing over rebinding at the writer.
+- **Q-2012 (object columns at the writer): decided in the lane, at the
+  coordinator's request ("if it fits, include it and say so").**  The
+  writer now also stores an all-number object column as a number, in its
+  own commit (`5e56d7b2f`, issue 2083) so it can be reverted alone.  It
+  fits: the base census found no identifier and no index level that is
+  all-number (the key-like columns are `mixed` and stay text), and every
+  served value is equal as a number with every null kept.  For the
+  maintainer: #2031's triage prefers per-column typing to anything at the
+  writer.  The cast is not a rebinding (the cold frame is still not the
+  written one, so Senegal's flags read `object` cold and `boolean` warm);
+  it makes the cached read equal the uncached one, which is #2083's scope
+  rule.  #2031's broader question stays open.
 
 ---
 
@@ -610,6 +618,8 @@ Per item, below.
 - **A pin moved.** `test_purchase_gap_valuation.py::TestExistingRungsUnchanged`
   pinned the attrs of an existing-rung call to three keys ("no new attrs
   key"); it now names the fourth.
+- **Residual.** The issue's opt-in comparison that withholds these donors
+  from price estimation is §6 Q-2084; drafted below as "Addresses #2084".
 
 ### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
 
@@ -634,6 +644,10 @@ Per item, below.
 - **A pin moved.** `test_gh1499_numeric_additive.py` pinned
   `out.attrs == before.attrs` on the Feature route; it now excludes the new
   key.
+- **Residual.** No fitting caller reads the record: `Metrology.capeau_dercon`
+  on such a frame still fits the paired rows, and the issue's fit-level
+  tests (fitted price and memberships) are not written.  Drafted below as
+  "Addresses #2032".
 
 ### #2012 — `to_parquet` stores an all-bool object column as `boolean` (Group 4, re-warm)
 
@@ -647,7 +661,10 @@ Per item, below.
 - **Idiosyncrasy.** `reset_index` already turns an all-bool object index
   level into numpy `bool`; only a level holding a null reaches the object
   branch, so the index-level test uses `[True, False, None]` (the first
-  version, without the null, failed unmutated in `fw-g4`).
+  version, without the null, failed unmutated in `fw-g4`).  In the data:
+  Senegal's `plot_inputs` 2021-22 is built by `_/s16b_2021.py`, which sets
+  the `*_unlisted` flags (`astype(bool)`); 2018-19 lacks them, so the
+  country concat is object bools with nulls, the issue's shape exactly.
 - **Done.** A non-index object column whose observed values are all Python
   or NumPy bools (`infer_dtype(skipna=True) == 'boolean'`) is stored as
   pandas `boolean`, nulls kept.  The strings `'True'`/`'False'`/`'None'`, a
@@ -674,7 +691,8 @@ Per item, below.
   (`eq(False)` matched 0 of the 9,368 answers, all `False`) and now serves
   `boolean` (matches 9,368; 9,916 nulls both sides, 19,284 rows).  A cold
   read was and is `object` bools: the cold frame is not the written one
-  (#2031).
+  (#2031).  Recorded in `Senegal/_/CONTENTS.org` (dated entry after the
+  GH #1483 section, added in the closing ledger commit).
 - **Hash.** `to_parquet` is in every build fingerprint by design:
   559 / 2,315 / 45 / 21 of 559 / 2,345 / 45 / 38 against Group 3
   (`fw-g4b` `hash-2012a`); rides #2155's corpus-wide re-warm.
@@ -697,7 +715,13 @@ Per item, below.
 - **Idiosyncrasy.** `reset_index` makes an all-number object index level
   numeric unless it holds `pd.NA` (`None` gives `float64`), so the index
   test uses `[101, 102, pd.NA]`; its first version used `None`, failed
-  unmutated (`fw-g4b`), and is fixed (`fw-g4c`).
+  unmutated (`fw-g4b`), and is fixed (`fw-g4c`).  In the data: Mali's
+  roster mixes EAC-I (2014-15, 2017-18) and EHCVM waves, and
+  `Mali/_/CONTENTS.org` ("Roster cache scalar types", 2026-10-15) records
+  `MonthsSpent` as strings, floats and integers by wave, `object` cold and
+  `string` warm; this change supersedes that table (dated entry added).
+  Mali's EHCVM GPS files carry labelled missing codes (#1983) that the
+  decode turns into nulls, leaving floats in an object column.
 - **Decision (Q-2012, at the coordinator's request).** Included, as its own
   commit, so it can be reverted alone: a non-index object column whose
   observed values are all integers is stored `Int64`, all floats (or
@@ -741,7 +765,11 @@ Per item, below.
   With the writer and cache suites 724 passed, 2 skipped (`fw-g4c`, `-n 4
   --dist=loadfile`).  Mutants M2083a (no number cast), M2083b (no exactness
   check: `2**53+1` beside a float), M2083c (index levels judged too) and
-  M2083d (integers stored as `float64`) killed.
+  M2083d (integers stored as `float64`) killed.  M2083c stops at the bool
+  index test (`-x`), so the number index test's power is shown by M2083e
+  (index levels cast to numbers only, bools still excluded): killed by
+  `test_an_object_number_index_level_stays_text` alone, 14 passed unmutated
+  (`fw-m2083e-d842f3b`).
 - **Not done (residual).** A number beside label text the decode does not
   know stays text, by design (the issue's synthetic reproducer patches the
   reader so `"missing"` is never decoded).  #2031's other instances
@@ -896,6 +924,62 @@ Served values: `fw-hfood3-f187d12` (the three patches, in the warm root
 | #2024 | fw-2024-9146ce9 (patch applied to `9146ce997`, = the #2024 commit) | 237 passed (2024 file, gh763, 1276 secondary fallback, 2110, 1051c, data_access, the 2038 pair) | M2024a (branch off), b (cache-containment check off), c (acquisition also served), d (`files/md5` layout ignored), e (a `.part` left) killed |
 | #2128, #2084, #2032 | fw-g3-f187d12, fw-dbg2032b, fw-g3b-f187d12 (the three patches on `f187d123a`) | fw-g3: 11 failed, 1,174 passed: 7 `test_gh1499` Feature-route pins of `attrs == before` and 3 `TestExistingRungsUnchanged` pins of the attrs keys (both pins moved, below), 1 a test double that ignored `currency='index'` (its `visit` level was relabelled `currency`); rerun fw-g3b: 648 passed, 5 skipped | M2128a, b, M2084a-d, M2032a killed (fw-g3); M2032b-e killed in fw-g3b (b-c re-run because fw-g3's kills came from a test failing unmutated); M2084e (`usable & prior_s` -> `prior_s`) SURVIVED and is equivalent: `prior = pool & ~prior_donor`, the rung's price is `_pool_value / _pool_qty` masked to `pool` and passes no `weight_col`, so `prior` is a subset of `usable` on every input |
 
+Group 4 (re-warm).  Hash probes in one step each, against the commit before
+(`fw-g4`, `fw-g4b`): #2012 559 / 2,315 / 45 / 21 of 559 / 2,345 / 45 / 38;
+#2083 the same again; #2030 the same again (its promotion variant: 0); #2089
+75 / 0 / 0 / 0 (every table of GhanaLSS, Niger, Uganda).  Cumulative,
+`hash-final` (the four on Group 3) against base: 559 / 2,315 / 45 / 21.
+`to_parquet` and `get_dataframe` are in every build fingerprint by design,
+so the controls above (`df_data_grabber`: 559 / 2,315 / 45 / 11) already
+show the probe sees such an edit.  fwimp counts only countries whose
+`_/*.py` import a closure reaching the edit: 21 here, 11 for that control.
+All of it rides #2155's
+corpus-wide re-warm.  Served values: the item sections (`fw-allcensus-base`
+census; `fw-cmp2012a`, `-b`, `-c` pre against post on every censused cell,
+cold and warm; `fw-trans2083` the cache transition; `fw-2089-base` and
+`nut2089.jsonl` for Uganda `nutrition`).
+
+Final head (`fw-final-d842f3b`, `d842f3b81`, every test file the lane
+touched plus the writer, cache-hash, build-transform, reader and
+missing-code suites, `-n 8 --dist=loadfile`): 1,319 passed, 3 skipped, 0 failed (the skips: Peru 1990 `EXPEND.SSP` blob not held; two purchase-gap cases that need `basis=total`).  Hash at head
+against base: 559 / 2,315 / 45 / 21 (the Group 4 set; Groups 1-3 move none), and against `hash-final` (the patch stack the Group 4 measurements ran on) 0 / 0 / 0 / 0, so the test fixes and the Mali `CONTENTS.org` entry committed with #2083 move nothing (`CONTENTS.org` is in `_ORG_HASH_SKIP`).
+
+**The whole branch against base, every table of every country** (base
+`fw-allcensus-base` at `04325397a`, head `fw-allhead-d842f3b` at
+`d842f3b81`, both on n0150 in fresh private roots, every `data_scheme`
+table of all 38 countries with no kwargs, cold then warm; each column's
+dtype, null count and a text fingerprint of its values, and each index
+level's dtype and fingerprint).  1,094 table reads: 1,015 identical, 30
+raise the same error on both sides (per pass, Nepal's nine "Could not
+materialize" and Peru's six), 8 raise the same `FileNotFoundError` and
+differ only in where the 600-character error text is cut, because the
+root's path is one character longer (per pass, Armenia's roster and
+characteristics, Nepal's `sample` and `assets`: no microdata), and 41
+differ, every one attributed:
+
+| change | reads | item |
+|---|---:|---|
+| `household_roster` `Age` values, and `household_characteristics` brackets, in Benin, Burkina Faso, CotedIvoire, Ethiopia, EthiopiaRHS, Guinea-Bissau, Mali, Niger, Senegal, Togo; household rows +2 Benin, +1 Guinea-Bissau, +1 Senegal | 40 (cold and warm) | #2057, its table above exactly |
+| Mali `household_roster` `MonthsSpent` `object` (cold) / `string` (warm) to `Float64`, null count unchanged | in the 40 | #2083 |
+| Senegal `plot_inputs` seven `*_unlisted` flags `string` to `boolean`, warm only, null count unchanged | 1 | #2012 |
+
+Nothing else served moves: no other column, dtype, null count or row in
+any table, cold or warm, including Uganda's `nutrition` (#2089 moves its
+hashes, not its values) and every food table.  The censused cells that
+the writer now stores numeric or boolean at the wave and country tiers
+(Mali GPS, Tanzania `Expenditure`, the shocks flags, GhanaLSS `Rooms`,
+`Age` at the wave tier) reach the Country API unchanged, because the
+read-time cast of a declared column already served them typed.  So the
+"one Country change each" claims in the #2012 and #2083 commit messages
+hold for the whole corpus, not only the censused cells.
+
+| item | step | tests | mutants |
+|---|---|---|---|
+| #2012 | fw-g4-f187d12, fw-g4b-f187d12 | fw-g4 (combined patch): the index-level test failed unmutated (`reset_index` makes a null-free bool level numpy `bool`), fixed; fw-g4b (bool only): 718 passed, 2 skipped | M2012a and M2012c killed in fw-g4; M2012b's kill there came from the failing test and is void; re-run as M2012a2, M2012b2 in fw-g4b: killed |
+| #2083 | fw-g4b-f187d12, fw-g4c-0cf0cb1 | fw-g4b: 1 failed (the number index-level test, `None` makes the level `float64` before the writer), 723 passed; fixed (`pd.NA`), fw-g4c: 724 passed, 2 skipped | M2083a-d killed (fw-g4c, on the fixed file; M2083c by the bool index test, which passes unmutated); M2083e (numbers-only index cast) killed by the number index test (fw-m2083e-d842f3b) |
+| #2030 | fw-g4-f187d12, fw-g4b-f187d12, fw-g4d-0cf0cb1 | fw-g4: 316 passed, 6 skipped, 1 failed (the Malawi test's import path); fw-g4b: the Malawi test failed (it asserted the helper returns every requested column; it skips the absent one), fixed; fw-g4d: 16 passed | M2030a-f killed in fw-g4, each by a synthetic test |
+| #2089 | fw-g4-f187d12 | 179 passed, 4 skipped | M2089a-c killed |
+
 ### #2136 — Metrology anchor counts (Group 2): already resolved at base
 
 - **Reconcile.** Landed in PR #2171 (merged, in base `04325397a`):
@@ -936,6 +1020,35 @@ Served values: `fw-hfood3-f187d12` (the three patches, in the warm root
   list, a Stata resource; and through `get_data_file`, with and without
   `populate_cache`, that no download starts, no receipt and no `SOURCE.org`
   change).
+
+## Merge-tree at the end (`git merge-tree --write-tree <branch> HEAD`)
+
+Fetched 2026-12-20 after the last code commit (`d842f3b81`); the tips below
+are the ones read then.  The closing ledger commit touches only this file
+and `Senegal/_/CONTENTS.org`; the final report re-runs the fetch and this
+table against it.  Every origin lane branch is present, the cache lane
+included.
+
+| branch | tip | result |
+|---|---|---|
+| `sweep/labor-gate-20261220` | `82231a046` | clean |
+| `sweep/uganda-rulings-20261220` | `044fd8dfb` | clean |
+| `sweep/ehcvm-a-20261220` | `b95f77bdb` | clean |
+| `sweep/ehcvm-b-20261220` | `3ebae2b0e` | clean |
+| `sweep/malawi-ethiopia-20261220` | `0d47d3c40` | conflict: lsms_library/food_audit.py |
+| `sweep/nigeria-niger-20261220` | `66c9e9ff3` | clean |
+| `sweep/ethiopia-2192-20261220` | `8104131fa` | clean |
+| `sweep/a5-sale-screen-20261220` | `e43ea2f1a` | clean |
+| `sweep/cache-20261220` | `0f9dcd51b` | clean |
+
+**The one conflict, `food_audit.py` with malawi-ethiopia (#2085):** both
+branches edit the `self.counts` line of `_Support.__init__` (this branch
+adds `"donor_prior_assignments"` to the tuple; that one adds the
+`areas` / `area_counts` lines after it).  Resolution keeps both: the tuple
+with `"donor_prior_assignments"`, then their three lines.  The resolved
+file compiles; `observe_prior` writes `counts["donor_prior_assignments"]`
+and their `observe` writes `area_counts`, so the two touch disjoint
+attributes, and their `attach` loop over `counts` carries the new count.
 
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
@@ -1053,3 +1166,162 @@ Served values: `fw-hfood3-f187d12` (the three patches, in the warm root
 ### New issue (residual of #2104): additive collapse re-derives every Price
 
 > See ledger §6 Q-2104 for the options and the census.
+
+### New issue (residual of #2128): carry the off-label record to `harvest_kg` and Metrology; the raw Q6d
+
+> Title: Surface the served-factor label check beyond `harvest_kg_factors`
+>
+> `sweep/framework-20261220` (#2128) adds `kg_label`, `kg_label_ratio` and
+> `kg_used_off_label` to `harvest_kg_factors`' frame and
+> `attrs['kg_used_off_label']` (198 of 332,496 judged rows off the label,
+> all on the `reported` layer: Uganda 161, Burkina Faso 37).  Not done:
+> - `harvest_kg` does not carry the factor frame's attrs onto its output,
+>   so a caller of `harvest_kg` (or `crop_production(..., kg)` paths) does
+>   not see the record;
+> - Metrology's held-out sale-price checks do not surface it, which is the
+>   case the issue opened with;
+> - the issue's second count (raw Q6d, 232 of 28,728 pairs): since the
+>   Uganda lane's U8 ruling (G5) 2009-10's Q6d is `KgFactor_raw`, which no
+>   kg rung reads, so judging it against the label needs its own diagnostic
+>   or a ruling.
+> Read path only; expect 0 hashes.  Recommendation: narrow #2128 to these
+> three points rather than open a new issue.
+
+### New issue (residual of #2084): opt-in valuation that withholds prior-estimate donors
+
+> See ledger §6 Q-2084 (options a/b/c and their costs).  The report half is
+> on `sweep/framework-20261220` (`attrs['valuation_prior_donors']`,
+> `valuation_support.donor_prior_assignments`); the issue's "consider an
+> opt-in comparison that withholds these rows only from price estimation"
+> is the remaining half.  Recommendation: narrow #2084 to it.
+
+### New issue (residual of #2032): a fitting caller reads the pairing record
+
+> Title: Metrology fits refuse or flag a frame whose common-grain sum paired rows
+>
+> `sweep/framework-20261220` (#2032) records, on a `Feature` common-grain
+> frame, which keys summed a quantity-only row with an amount-only row
+> (`attrs['common_grain_pairing']`: Burkina Faso 27 disjoint pairs and 170
+> partial of 161,266 summed groups in 2014; GhanaLSS 0 and 3; Niger 0 and
+> 4).  No fitting caller reads it: `Metrology.capeau_dercon` on such a frame
+> still fits the manufactured pairs.  Remaining from the issue's suggested
+> resolution: a guard (warn or refuse) in the fitting callers on a frame
+> carrying the record, and the issue's fit-level tests (fitted price and
+> memberships for disjoint partial pairs, a full pair plus a value-only
+> visit, fully paired repeats, a single-visit control and the safe native
+> path).  Read path only.  Recommendation: narrow #2032 to this.
+
+### Residual of #2038: period and currency metadata
+
+> The identity and blank-place clauses are done on `sweep/framework-20261220`.
+> The clause "check that inconsistent period or currency metadata cannot
+> silently ..." is not: `t` is served as text corpus-wide and the currency
+> check is #1998's diagnostic, so no code change was made here.
+> Recommendation: narrow #2038 to that clause, or close it pointing at #1998
+> if the maintainer agrees #1998 covers it.
+
+### Residual of #2145: watch only
+
+> The wrapper now publishes the failing checked-in test's line and exception
+> class (`junit <outcome> <file>::<function> line=N exception=Name`).  The
+> credentialed replay (option 1) was not attempted.  Recommendation: keep
+> #2145 open as a watch until the next recurrence names the assertion, then
+> close or retitle; no new issue.
+
+### Residual of #2083: a number beside an undecoded label
+
+> `to_parquet` now keeps an object column of numbers numeric (floats
+> `float64`, integers `Int64`), so Mali's EHCVM GPS reads back as numbers at
+> the Wave API cold and warm (the released inputs, after the #1983 decode).
+> By design it does NOT cast a column holding text beside numbers: the
+> issue's synthetic reproducer patches the reader so the label `"missing"`
+> is never decoded, and that column still reads back as text.  A label the
+> decode does not know is a missing-code question (#1983 successors), not a
+> writer question.  Checked here: the Mali Country `cluster_features`
+> frames are unchanged cold and warm (the issue's 544 of 551 and 511 of 513
+> pairs), and reading a root built before the change rebuilds and serves
+> what a fresh root serves.  Not checked here: the issue's "verify both
+> axes against the released source" row by row, and that no numeric
+> sentinel reaches a derived location (the writer adds none: it only
+> changes the type of values already there).  Recommendation: close #2083
+> as handled by the writer plus the #1983 decode, with the EHCVM-A hook
+> (`e413b640a`) as belt and braces, or narrow it to the source
+> verification if the maintainer wants that recorded.
+
+### Residual of #2030: migrate Malawi's readers
+
+> `get_dataframe(fn, columns=[...])` reads chosen Stata columns through
+> every read policy, and equals `malawi.read_module_d_columns` on the real
+> `ag_mod_d.dta`.  `Malawi/_/malawi.py` still calls its own pyreadstat
+> helper (the brief kept it unchanged).  Moving it to `get_dataframe(...,
+> columns=)` is a Malawi re-warm (the country module is a build input of
+> every Malawi table).  Note: the helper skips a requested column the file
+> lacks (the 2016-17 cross-sectional `ag_mod_d.dta` lacks one of the
+> plot_labor list), while `get_dataframe(columns=)` raises `KeyError`
+> naming it, so a migration must ask for the file's columns or the
+> reader needs an explicit skip option.  Recommendation: narrow #2030 to
+> that migration.
+
+### Residual of #2089: over-invalidation
+
+> The country hash now includes `no_kg_factor.yml` where it exists
+> (GhanaLSS, Niger, Uganda).  Only Uganda `nutrition` reads the declaration
+> at build time, but every table of the three countries re-warms on an edit
+> to the file (75 of 559 table hashes).  Scoping it to the tables whose
+> build reads the food API needs per-table hash scoping, which
+> `Wave._input_hash` does not have.  Recommendation: narrow #2089 to the
+> scoping, or close it and fold the scoping into a per-table-hash issue.
+
+### Draft PR body
+
+> Framework sweep, 2026-12-20 (`sweep/framework-20261220`, base `04325397a`).
+>
+> **Split for release.** Groups 1-3 (through `0cf0cb1c0`) move no cache
+> hash.  Group 4 (the commits after it: #2012, #2083, #2030, #2089) moves
+> every hash and rides #2155's corpus-wide re-warm; it can be its own PR.
+>
+> Group 1 (tests, docs, audit harness; 0 hashes)
+> - Resolves #2162
+> - Resolves #2150
+> - Addresses #1966 (item 1; items 2 and 3: new issue drafted in the ledger, split)
+> - Addresses #2092 (child deadlines and profile; the lazy `cfe` import: new issue drafted, split)
+> - Resolves #1970
+> - Resolves #2039
+> - Addresses #2145 (the line and class are published; keep open as a watch until the next recurrence, no new issue)
+> - Addresses #2104 (schema note; the additive Price recompute is ledger Q-2104, new issue drafted, split)
+>
+> Group 2 (read path; 0 hashes)
+> - Resolves #2157
+> - Addresses #2038 (identities and blank places; the period and currency clause remains, narrow)
+> - Resolves #2057 (served Age fractions: ledger Q-2057)
+> - Resolves #2110
+> - Resolves #2024
+> - #2136: resolved at base by #2171; close comment drafted, no commit
+>
+> Group 3 (report-only diagnostics; 0 hashes, no served value moves)
+> - Addresses #2128 (the served-factor label check; `harvest_kg` and Metrology surfacing and the raw Q6d remain, narrow)
+> - Addresses #2084 (the report; withholding is ledger Q-2084, narrow)
+> - Addresses #2032 (the pairing record; a guard in the fitting callers remains, narrow)
+>
+> Group 4 (re-warm; every hash, one release)
+> - Resolves #2012
+> - Addresses #2083 (Mali's GPS reads back numeric, cold, warm and across the cache transition; the row-by-row source verification is not done, narrow or close)
+> - Addresses #2030 (`get_dataframe(columns=)`; migrating Malawi's readers is a Malawi re-warm, narrow)
+> - Addresses #2089 (the file is hashed; scoping it to the tables that read it needs per-table hashing, narrow)
+>
+> Tracker only: close drafts for #1971, #2114 and #1983 (mapped to
+> #2158-#2161 and a new issue) are in the ledger.
+>
+> Served changes, all measured cold in private roots against base: #2057
+> (fractional Age at Country and Feature; ledger), #2038 (none on survey
+> inputs; synthetic only), #2012 / #2083 (dtypes: the Wave API's bool and
+> number columns, and at the Country API Senegal `plot_inputs`' `*_unlisted`
+> flags and Mali `household_roster.MonthsSpent`; values and nulls equal),
+> #2089 (Uganda `nutrition` rebuilds when the declaration changes).
+> Everything else is frame-identical: a whole-branch sweep of every table
+> of all 38 countries, cold and warm, base against `d842f3b81`, finds
+> those changes and no other (1,094 reads, 41 differ, all attributed).
+> At head, 1,319 tests passed, 3 skipped.  Hash probes with positive controls,
+> tests, mutants, censuses and §6 questions: `.coder/ledger/sweep-framework-20261220.md`.
+>
+> 🤖 Generated with [Claude Code](https://claude.com/claude-code)

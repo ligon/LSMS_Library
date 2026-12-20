@@ -1309,6 +1309,20 @@ was written. No sample-unavailable warning occurred. These checks establish
 the held-source path and ordinary serving for this wave; they do not assert
 a Make build, a complete cache census or survey-wide scientific validation.
 
+* 2026-12-20 -- =plot_inputs= =*_unlisted= flags read back as booleans (GH #2012)
+
+=_/s16b_2021.py= sets seven =*_unlisted= flags (=astype(bool)=) for 2021-22;
+2018-19 has no such columns, so the country concat holds them as object
+bools with nulls (19,284 rows: 9,368 answers, all =False=, and 9,916 null).
+They are not declared in =data_scheme.yml=, so no read-time cast repairs
+them.  Until GH #2012 the country parquet stored them as text, and a warm
+=plot_inputs()= served =string= ='False'=: =eq(False)= matched 0 of the
+9,368.  The writer now stores an all-bool object column as =boolean=, so a
+warm read serves =boolean= (=eq(False)= matches 9,368), values and nulls
+unchanged.  A cold read was and is =object= bools: the cold frame is the
+built one, not the written one (GH #2031).  Measured cold and warm in
+private roots (framework sweep, step =fw-cmp2012c=).
+
 * 2026-11-12 -- 2021-22 salt at a fixed amount per person withheld
 
 /Ruling @ligon 2026-11-12, "Remove, registered"./  Found by the 2026-11-12 data check of EHCVM
