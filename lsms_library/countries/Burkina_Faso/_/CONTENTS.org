@@ -5619,8 +5619,9 @@ at 50 kg, 16 at 5 kg; six of them stored as 24.9999995 or 49.999999, which the c
 nombre de jours total effectué par chaque catégorie", and for 16A.41 add "demander globalement le
 nombre de jours consacrés par chaque catégorie".  Read literally, =a x b= counts each worker =a=
 times over.  The data do not follow the form either: =b < a= (impossible for a total) on 811 of the 1,801
-men's preparation cells with both (=s16aq39*_1=), and within a household the daily wage =c/(a b)= sits closer to the
-household's own one-worker wage than =c/b= in 48% of 217 comparisons (Mali and Niger: 52-78%).
+men's preparation cells with both (=s16aq39*_1=).  The pay test does not decide it here: within a
+household, the daily wage =c/(a b)= is closer to the household's own one-worker wage than =c/b= in
+48% of 217 comparisons, a coin flip (in Mali and Niger 52-78%, leaning to days per worker).
 Nothing is changed here; the question is put to the maintainer for Burkina Faso, Mali and Niger
 together (=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6 Q1).  Mali's EHCVM waves serve hired =Wage=
 and leave hired =PersonDays= NA until it is ruled.
