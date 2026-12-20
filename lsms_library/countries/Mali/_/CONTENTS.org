@@ -2453,6 +2453,22 @@ World Bank v2 =MLI_EACI1.do= clears 98 and 99 for individual age
 threshold. A birth year or activity answer does not fill a missing age.
 Reported activities, industry and hours remain independent of this flag.
 
+*** 2026-12-20 -- a direct Wave read can serve a pre-#2076 parquet (GH #2079)
+
+The 2014-15 =people_last7days= wave parquet is written by its script with
+no input hash.  =Country('Mali').people_last7days()= evicts such parquets
+before it rebuilds (=Country._evict_hashless_wave_caches=, GH #479), so the
+Country and Feature reads serve the corrected flag.  A DIRECT
+=Country('Mali')['2014-15'].grab_data('people_last7days')= does not: it
+takes the hashless parquet as legacy (=Wave._fresh_script_parquet=) and,
+on a data root built before #2076, serves =working_age= True for all 73
+people with an unknown age (reproduced in the issue; Niger 2014-15 has
+three).  The first ordinary Country read evicts and rebuilds it, and later
+Wave reads agree.  The same holds for every Mali script-path wave table
+(=materialize: make= in =data_scheme.yml=).  Until the framework rebuilds
+or stamps script output (GH #2079), read through =Country= or =Feature=, or
+clear the country cache after a library upgrade, before using a Wave read.
+
 * 2026-11-03 -- EAC-I community prices: the 129 unresolved unit codes, re-measured (GH #1179)
 
 Re-measured at development =3a33f2869= by rebuilding the 2014-15 wave script's
