@@ -460,3 +460,44 @@ cumulative for the branch to that commit).  Positive control: step
 | #2092 | fw-2092-f74a034 | 5 passed (the three Uganda files at -n 3); lint 3 passed | M2092a, b killed |
 | #2157 | fw-2157-377ccbc | 483 passed, 2 skipped, 1 xfailed | M2157a (`except Exception`), M2157b (no declared-AttributeError re-raise) killed |
 | #2038 | fw-2038-cc699c2, fw-2038b-14350ae | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d (unpatched join) did not apply (two sites), rerun pending |
+
+### #2136 — Metrology anchor counts (Group 2): already resolved at base
+
+- **Reconcile.** Landed in PR #2171 (merged, in base `04325397a`):
+  `c2d00eac1` "Metrology: count the metric reports that tie each price and
+  equivalent to kg or L (issue 2136)", then `aa6151ea0` and `6c846a6cc`.
+  `_capeau_dercon._Solution.anchors` counts the admitted reports in a stated
+  size of the standard unit per connected component; served as
+  `price_anchor_n` (prices) and `factor_anchor_n` (conversions), beside the
+  existing `*_places` / `*_periods` reach; documented in
+  `docs/guide/metrology.md:188-209` and `docs/api/metrology.md:71-80`; tested
+  by `tests/test_capeau_dercon.py:274-353` (the issue's three synthetic fits,
+  the dropped single metric report, held-out reports, separate price and
+  package components) and `tests/test_metrology_reader.py:436-457`.  Mass and
+  volume are separate blocks (`_BLOCK` includes the standard `unit`).
+  The issue is still open: close comment drafted (Drafts, below).  No code.
+
+### #2110 — `data_access`: a denied or failed resources lookup is not a missing Stata zip (Group 2)
+
+- **Reconcile.** Open; `_find_stata_zip_url` returned `None` for HTTP errors,
+  transport errors, bad JSON and a successful empty search alike, and
+  `get_data_file` warned "No Stata zip found" for all of them.
+- **Idiosyncrasy.** Tanzania NPS (catalog 76 and siblings, #2097): the
+  resources API answers HTTP 400 with a JSON `errors` field denying access;
+  the archive's existence is unknown, not absent.
+- **Done.** `_find_stata_zip_url` returns `(url, filename)` or a falsy
+  `_StataLookupMiss(outcome, status)`: `empty` (200, no Stata zip listed),
+  `denied` (401/403, or a 400 whose JSON `errors` states a denial), `http`
+  (any other status, an unrecognised 400 included), `transport` (no HTTP
+  answer), `malformed` (not the resources JSON).  `get_data_file` calls
+  `_report_stata_lookup_miss`, which keeps the "No Stata zip found" message
+  for `empty` (and for `None`, what existing test doubles return) and
+  otherwise names catalog id, idno, the enumerated cause and the HTTP status,
+  with no key, header, URL or body.  Every miss still returns `None` before
+  any download or `_ACQUIRED_RELEASES` receipt, as before.
+- Tests: `tests/test_gh2110_resource_lookup_outcomes.py` (the issue's mocks:
+  denied 400 with `errors`, 401, 403, unrelated 400, 400 without JSON, 500,
+  timeout, DNS, malformed JSON, non-dict, missing key, empty list, non-Stata
+  list, a Stata resource; and through `get_data_file`, with and without
+  `populate_cache`, that no download starts, no receipt and no `SOURCE.org`
+  change).

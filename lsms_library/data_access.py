@@ -1274,13 +1274,52 @@ def _get_catalog_idno(catalog_url: str) -> str | None:
         return None
 
 
+class _StataLookupMiss:
+    """Why the resources lookup found no Stata zip (GH #2110).  Always falsy.
+
+    ``outcome`` is one of ``empty`` (a successful search listing no Stata
+    zip, the only outcome that says anything about the archive), ``denied``
+    (HTTP 401/403, or a 400 whose JSON ``errors`` field says access is
+    denied), ``http`` (any other HTTP status, an unrecognised 400 included),
+    ``transport`` (no HTTP answer: DNS, connection, timeout) or ``malformed``
+    (an answer that is not the resources JSON).  ``status`` is the HTTP
+    status where there was one.  It carries no URL, header or body.
+    """
+    __slots__ = ("outcome", "status")
+
+    def __init__(self, outcome: str, status: int | None = None):
+        self.outcome, self.status = outcome, status
+
+    def __bool__(self):
+        return False
+
+    def __repr__(self):
+        return f"_StataLookupMiss({self.outcome!r}, {self.status!r})"
+
+
+_DENIAL_TEXT = re.compile(r"\bden(?:y|ied|ial)\b|not\s+authori[sz]ed|forbidden|"
+                          r"no\s+(?:access|permission)", re.IGNORECASE)
+
+
+def _denied_in(body: bytes) -> bool:
+    """True when a 400 body is JSON whose ``errors`` field states a denial."""
+    try:
+        data = json.loads(body[:65536])
+    except (ValueError, UnicodeDecodeError):
+        return False
+    errors = data.get("errors") if isinstance(data, dict) else None
+    return bool(errors) and bool(_DENIAL_TEXT.search(json.dumps(errors)))
+
+
 def _find_stata_zip_url(api_base: str, idno: str,
-                        api_key: str) -> tuple[str, str] | None:
+                        api_key: str) -> tuple[str, str] | _StataLookupMiss:
     """Find the Stata zip download URL from the NADA resources API.
 
-    Returns ``(download_url, filename)`` or ``None``.
+    Returns ``(download_url, filename)``, or a falsy :class:`_StataLookupMiss`
+    saying why there is none (GH #2110: a denied or failed request used to
+    return ``None`` like a successful empty search, and the caller reported
+    every one of them as a missing Stata archive).
     """
-    import json
     import urllib.request
 
     url = f"{api_base}/api/resources/{idno}"
@@ -1290,15 +1329,37 @@ def _find_stata_zip_url(api_base: str, idno: str,
 
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read())
-    except (urllib.error.URLError, OSError, TimeoutError,
-            json.JSONDecodeError) as e:
-        # network / HTTP / timeout / JSON decode — caller handles None.
-        logger.debug("NADA resources API error for %s: %s", idno, e)
-        return None
+            raw = resp.read()
+    except urllib.error.HTTPError as e:
+        status = e.code
+        if status in (401, 403):
+            return _StataLookupMiss("denied", status)
+        if status == 400:
+            try:
+                body = e.read(65536)
+            except Exception:
+                body = b""
+            if _denied_in(body or b""):
+                return _StataLookupMiss("denied", status)
+        return _StataLookupMiss("http", status)
+    except (urllib.error.URLError, OSError, TimeoutError) as e:
+        logger.debug("NADA resources API transport error for %s: %s",
+                     idno, type(e).__name__)
+        return _StataLookupMiss("transport")
+    try:
+        data = json.loads(raw)
+    except ValueError as e:
+        # json.JSONDecodeError and UnicodeDecodeError are ValueErrors.
+        logger.debug("NADA resources API answer for %s is not JSON: %s",
+                     idno, type(e).__name__)
+        return _StataLookupMiss("malformed")
 
-    resources = data.get("resources", [])
+    resources = data.get("resources") if isinstance(data, dict) else None
+    if not isinstance(resources, list):
+        return _StataLookupMiss("malformed")
     for r in resources:
+        if not isinstance(r, dict):
+            return _StataLookupMiss("malformed")
         filename = (r.get("filename") or "").lower()
         title = (r.get("title") or "").lower()
         if ("stata" in filename or "stata" in title) and filename.endswith(".zip"):
@@ -1309,8 +1370,34 @@ def _find_stata_zip_url(api_base: str, idno: str,
                 download_url = (f"{api_base}/catalog/{sid}"
                                 f"/download/{rid}/{r.get('filename', '')}")
             return download_url, r.get("filename", f"{idno}.zip")
+    return _StataLookupMiss("empty", 200)
 
-    return None
+
+def _report_stata_lookup_miss(miss, catalog_id: str, idno: str,
+                              source_url: str) -> None:
+    """Warn about a lookup that found no Stata zip, by its cause (GH #2110).
+
+    Only a successful search listing no Stata zip says the archive is
+    missing.  The other causes name the catalog id, the HTTP status and the
+    cause only: no key, header, signed URL or response body.  ``None`` is the
+    pre-#2110 contract (and what a test double returns): read as ``empty``.
+    """
+    outcome = getattr(miss, "outcome", "empty")
+    if outcome == "empty":
+        logger.warning("No Stata zip found for %s (%s)", idno, source_url)
+        return
+    status = getattr(miss, "status", None)
+    cause = {
+        "denied": "the World Bank denied access to the study's resource list",
+        "http": "the resources request failed",
+        "transport": "the resources request got no HTTP answer",
+        "malformed": "the resources answer was not the expected JSON",
+    }.get(outcome, "the resources lookup failed")
+    logger.warning(
+        "World Bank resources lookup for catalog %s (%s): %s (%s%s). This "
+        "says nothing about whether a Stata archive exists; nothing was "
+        "downloaded.", catalog_id, idno, cause, outcome,
+        f", HTTP {status}" if status is not None else "")
 
 
 def _documentation_html(html: str, catalog_id: str) -> list[dict]:
@@ -3534,7 +3621,7 @@ def get_data_file(path: str | Path,
 
     result = _find_stata_zip_url(api_base, idno, api_key)
     if not result:
-        logger.warning("No Stata zip found for %s (%s)", idno, source_url)
+        _report_stata_lookup_miss(result, catalog_id, idno, source_url)
         return None
 
     download_url, zip_filename = result
