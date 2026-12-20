@@ -5587,6 +5587,33 @@ The post-planting blocks (2A.23, 2A.24) and 2011-12 are not counted here.
 Whether Niger joins the framework entry is open
 (=.coder/ledger/sweep-nigeria-niger-20261220.md= §6 Q3).
 
+*Repeated post-harvest parcel keys (2026-12-20, review of PR #2196, F4; not
+caused by #2013).*  In =ECVMA2_AS2AP2.dta=, 405 household-field-parcel keys
+=(GRAPPE, MENAGE, EXTENSION, AS02AQ01, AS02AQ03)= appear more than once.
+That is 912 rows in 273 households, and every repeat carries its own
+=AS02AQA= order number:
+- 322 keys appear twice, 67 three times, 14 four times, 1 five times and
+  1 six times.
+- No two rows on one key agree on every answer column.
+- The post-planting file =ECVMA2_AS2AP1.dta= repeats no key. It lists 397
+  of the 405 keys, once each.
+
+The script sums the rows of a key at =(t, i, plot_id, source)=, so their
+days and wages add up. The same was already true of 2A.34/35 before #2013.
+How many rows with days sit on a repeated key:
+
+| block | rows with days | on a repeated key | of those, sharing the key with another row with days |
+|---|---|---|---|
+| 2A.34 | 372 | 83 | 73 |
+| 2A.35 | 1,153 | 234 | 191 |
+| 2A.42 | 247 | 34 | 21 |
+| 2A.43 | 670 | 94 | 58 |
+
+Open: whether these rows are split records of one parcel (then summing is
+right) or distinct parcels that share a key (then they need their own
+=plot_id=). Not adjudicated here; drafted as a residual issue in
+=.coder/ledger/sweep-nigeria-niger-20261220.md=.
+
 *Cost.*  A wave-script edit: the 2014-15 wave hashes of every Niger table
 move with it, and so does every Niger country hash.
 
