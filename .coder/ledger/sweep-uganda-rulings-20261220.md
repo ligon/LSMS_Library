@@ -553,3 +553,49 @@ Follow-ups (not done, would move other waves): Annex 10 condition codes 10,
 15, 25, 30, 34 and Annex 7 unit 74 "Gologolo" are absent from the shared
 `harvest_conditions` / `harvest_units` tables; 850 "Curry" is absent from
 `harmonize_crop`.
+
+U13 note (after the node run): the held harvest_kg test first asserted that
+harvest_kg keeps every household-crop; it keeps every household-crop WITH
+kilograms (a 0 or NaN kg row drops in every wave). Fixed in a separate commit,
+45aea03b3; the claim in this section reads "with kilograms".
+
+### U14 / #2068 -- 2011-12 ages of 99 served NA where no birth year (commit 14)
+
+Idiosyncrasy named: GSEC2 2011-12 `h2q8` (age) and `h2q9c` (birth year) carry
+no value labels; 99 is a mass point only in this round (116 against 0-3 at
+94-98; other rounds 0-4); 9999 is the year code `_age_helpers.py` already drops;
+`age_handler` keeps a stated age that disagrees with the birth date.
+
+Count (step `ugr-u14cnt`, raw, base): 21,487 people; 116 at 99: year blank 41,
+9999 67, recorded 8, out of range 0. Served at base: all 116 at 99.
+
+Tier check (PR #2155): the read of GSEC2 decodes 0 cells of h2q8 / h2q9a-c,
+warns nothing and attaches no `missing_codes` attrs; tier A lists only h2q9b
+(`keep`, 99 unknown); Uganda has no curated file. So no tier decodes or
+suspects the age, and the derivation is the only decode; the agreement is that
+nothing is added to the tiers (pinned by a test).
+
+Design: the 2011-12 wave hook (`2011-12/_/mapping.py`): `Age()` carries the raw
+year as a fifth component; `unknown_age_rows` (stated 99 & year blank or 9999,
+unreadable year raises); `withhold_unknown_age` (registered `function`);
+`inputs_age_99_unknown` (registered `inputs`, GSEC2 rows at (t, i, pid)). Key
+`Uganda::household_roster::age-99-unknown`, basis `derived-from-data` with the
+ruling as evidence. `household_roster.Derivation` was already declared
+optional in the canonical `data_info.yml` (Guinea-Bissau); no canonical edit.
+
+Measured (step `ugr-u14pre`, cold): roster 144,704 rows both; 2011-12 Age NA
+3,089 -> 3,197, Age 99 116 -> 8, key on the 108, 66 households; other waves
+equal. household_characteristics: 28 households of 2011-12 change (F 51+ -20,
+M 51+ -15, log HSize on the 28): a person with no age is in no bracket and not
+in the size. anthropometry equal.
+
+Tests: `tests/test_gh2068_uganda_age_99.py` (hook serves NA only where the year
+is blank or coded, rule on the recorded year, other waves keep 99, registry,
+tier agreement, rule not in the shared helper; held: counts, key on 108,
+inputs join). Mutants: no year condition -> 2 failed; rule in the shared
+helper -> 1 failed (the 2010-11 negative control).
+
+Residuals: the 8 kept ages (six birth years that cannot fit 99) are served 99
+by `age_handler`'s stated-age preference; a person with NA Age leaves
+household size, not only the age brackets (framework behaviour, every
+country).

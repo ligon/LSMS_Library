@@ -1255,6 +1255,8 @@ year, and 8 a real one: 1912 fits an age of 99, 1905 does not, and six
 (1979, 1988, 1994, 1995, 2007, 2008) cannot. This pattern looks like a
 code, but no document checked so far says so. It sits in the tier-B age queue
 (=.coder/ledger/1983-missing-codes-census/tierb_age_candidates.json=).
+/Settled 2026-12-20 (GH #2068, U14):/ the 108 without a recorded year are
+served =Age= NA; see "household_roster: 2011-12 ages of 99" below.
 
 * Unit handling for =food_acquired=
 
@@ -2728,6 +2730,8 @@ Each earlier round has three ages of 99, all with years implying ages
 of at least 90. These comparisons use the round's first year minus the
 birth year. None of the three files labels 99 in =h2q8=. The API keeps
 the reported ages pending evidence on the meaning of that code.
+/Settled for 2011-12, 2026-12-20 (GH #2068, U14):/ see "household_roster:
+2011-12 ages of 99" below; the earlier rounds' ages of 99 are unchanged.
 
 * Known Issues
 ** DONE =earnings= shipped a dense phantom panel, and the column was named =earnings= (GH #772)
@@ -8144,3 +8148,55 @@ moves it.
 The GH #1204 tests used 2005-06 as Uganda's barren crop wave; they now run on a
 copy of this config tree with =2005-06/_/crop_production.py= removed.
 =tests/test_gh2152_uganda_2005_farm_level.py=.
+
+* household_roster: 2011-12 ages of 99 (GH #2068, U14, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19 (OVERRIDE): serve =Age= NA on the 108
+rows of 2011-12 whose stated age =h2q8= is 99 and whose birth year =h2q9c= is
+blank or 9999; keep the 8 with a recorded year. A decode conditional on
+another column, so it is a registered derivation in the roster build,
+=Uganda::household_roster::age-99-unknown= (=_/derivations.yml=), not a
+missing-code entry.
+
+*The idiosyncrasy.* =GSEC2.dta= labels neither =h2q8= nor =h2q9c=, and no
+document names 99 as an unknown age (the questionnaire says "IF LESS THAN ONE
+YEAR, WRITE 0"; the manual, T2Q5, says to estimate, never to leave it blank).
+The evidence is the distribution: 116 ages of 99 against 0-3 at each of
+94-98, 3 at 100 and one at 101; every other UNPS round has 0-4. 67 of the 116
+also code the birth day and month 99 and the year 9999.
+
+| stated age 99, 2011-12                    | rows | served          |
+|-------------------------------------------+------+-----------------|
+| birth year blank                          |   41 | NA, keyed       |
+| birth year 9999                           |   67 | NA, keyed       |
+| birth year recorded (1905 ... 2008)       |    8 | 99, as before   |
+
+*Where.* In the 2011-12 wave hook (=2011-12/_/mapping.py=), on the birth year
+as recorded (a fifth component of the =Age= list; =clean_year= would also
+blank an out-of-range year, of which there are none here). Not in the shared
+=_age_helpers.py=: the other rounds' ages of 99 are not ruled on.
+
+*The missing-code tiers agree (PR #2155).* They do not touch this age: neither
+variable is labelled, so the generated tier-A table has no line for them
+(=h2q9b='s month 99 is the only GSEC2 line, =role: keep=), and Uganda has no
+curated =missing_codes.yml=, so there is no tier-B decode and no tier-C
+=SuspectCodeWarning= (the read warns nothing and decodes nothing in GSEC2).
+The derivation is the only decode; a test pins that no tier line is added.
+
+*The 8 kept.* =age_handler= keeps the stated age when the birth date
+disagrees by more than a year, so all 8 are served 99, although six birth
+years (1979, 1988, 1994, 1995, 2007, 2008) cannot fit an age of 99 and 1905
+does not either; only 1912 fits. Kept as ruled; a residual.
+
+*Measured* (step =ugr-u14pre=, cold, against the base build):
+=household_roster= keeps its 144,704 rows and gains a =Derivation= column;
+2011-12 =Age= NA 3,089 -> 3,197, =Age= == 99 116 -> 8, the key on exactly the
+108 changed rows (66 households); every other wave equal.
+=household_characteristics= (derived): 28 households of 2011-12 change, because
+=roster_to_characteristics= counts a person with no age in no bracket AND not
+in the household size: =F 51+= -20, =M 51+= -15 (35 people), =log HSize= on
+the same 28 households. The other 73 of the 108 were not counted before either
+(63 have =MonthsSpent= 0, 10 NA). =anthropometry= is frame-equal; no build
+script reads the roster.
+
+=tests/test_gh2068_uganda_age_99.py=.
