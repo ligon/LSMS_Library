@@ -447,6 +447,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - #2174 update-merged -> =0870fcb6f= (no shared files; same patch-id). Round-4 merge-only review =cc2e2418aa674df595582e58d2772b90= (brief =tasks/review-2174-r4.md=); CI waiter on.
       - *#2175 OPENED* (Tanzania follow-ups) at =f4e2af1f4= (=4e21bba36= + dev =f6a7ad60c=); 34 passed locally. Full review =c4d73d78f36342f89496b34652a7da1d= (brief =tasks/review-2175-r1.md=); CI waiter on.
       - #1983 follow-ups: =feature/1983-followups= =a6e89fb2b= (4 fixes; exclusion moves every hash once, so it MUST ship in #2155's release), dev merged as =29e37f437= in =wt/sentinel=; local tests running; then PR + review.
+    - 12-19 evening: #2174 round-4 review =cc2e2418...= DIED (agent "OAuth session expired"; user re-ran /login). Partial evidence only, no verdict.
+      - *#2175 APPROVED* at =f4e2af1f4= (=c4d73d78...=; copy =tasks/review-2175-r1-findings.md=), CI green -> *MERGED as =909491776=*. Body corrected first (its "Section 10 livestock" claim is wrong for rounds 3-4: =AG_SEC_10= is crop by-products).
+      - #2175 follow-up TODO (Tanzania, same release costs nothing extra): (1) =data_scheme.yml:505-508= livestock comment wrong (R1 =SEC_10A=, R2 =AG_SEC10A= held); (2) ledger Section 10 claims; (3) ledger =NPS-R1/= "full questionnaire"; (4) R4 community qx held in =2014-15-EXT/= (=com_sec_cf= prices); (5) guard weakenings still uncaught (slots 3-10, blank gates, empty-text labels, unchanged columns).
+      - #2174 update-merged again -> =6024393cc= (both merges clean, same patch-id). Round-4 review =5d4ddae652e9423d847dddf8cc40bcf1= (brief =tasks/review-2174-r4b.md=); CI waiter on.
+      - *#2180 OPENED* (#1983 follow-ups) at =54a677c54= (=a6e89fb2b= + dev =909491776=); 199 passed locally. Review =5e2cc9d23ff94f4fab9a1ea1d3f432ac= (brief =tasks/review-2180-r1.md=, exclusion soundness first); CI waiter on. MUST ship in #2155's release.
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
       - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
