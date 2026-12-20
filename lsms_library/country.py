@@ -1525,6 +1525,22 @@ def _merge_categorical_tables(global_maps: dict, country_maps: dict, *,
     return merged
 
 
+def _no_kg_factor_hash_parts(cdir: Path) -> list[str]:
+    """Hash part for ``_/no_kg_factor.yml`` (GH #2089), ``[]`` without one.
+
+    ``Country._no_kg_factor_cells`` reads the file at query time, so a
+    country script that builds from the Country food API (Uganda
+    ``nutrition``) bakes the declaration into its parquet.  Hashed into every
+    table of a country that has the file, like ``data_scheme.yml``: a
+    harmless over-invalidation of its other tables.  Absent file, no part, so
+    no other country's hash moves.
+    """
+    path = Path(cdir) / "no_kg_factor.yml"
+    if not path.is_file():
+        return []
+    return ["cnokg=" + (cached_file_hash(path) or "none")]
+
+
 def _categorical_dir_hash_parts(prefix: str, level: Path) -> list[str]:
     """Hash parts for ``<level>/categorical_mapping/*.org`` (GH #953).
 
@@ -4011,10 +4027,12 @@ class Country:
         """Declared ``(item, unit)`` cells that get NO inferred kg (GH #1042).
 
         Read from ``countries/{C}/_/no_kg_factor.yml`` at READ time and passed
-        to :func:`transformations.food_kg_factors` as ``no_kg=``.  A ``.yml``
-        sibling of ``data_scheme.yml`` is not a build input (``_input_hash`` /
-        ``_table_cache_hash`` glob ``_BUILD_INPUT_SUFFIXES`` plus ``*.org``),
-        so declaring a cell moves no cache hash -- like ``population.yml``.
+        to :func:`transformations.food_kg_factors` as ``no_kg=``.  A country
+        script that builds from the Country food API (Uganda ``nutrition``)
+        bakes it into a parquet, so since GH #2089 the file is hashed into
+        every L2-country hash of a country that has it
+        (:func:`_no_kg_factor_hash_parts`); ``Wave._input_hash`` does not read
+        it.
 
         Each entry needs ``item`` and a non-empty ``reason``; ``units`` is an
         optional list (absent = every unit of the item).  An entry without a
@@ -6384,6 +6402,7 @@ class Country:
                     continue
                 country_parts.append(f"corg:{org.name}=" + (cached_file_hash(org) or "none"))
             country_parts += _categorical_dir_hash_parts("corg", cdir)  # GH #953
+            country_parts += _no_kg_factor_hash_parts(cdir)  # GH #2089
             if any(not p.endswith("=none") for p in country_parts):
                 any_hash = True
             if not any_hash:

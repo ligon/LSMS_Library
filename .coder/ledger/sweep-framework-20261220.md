@@ -803,6 +803,53 @@ Per item, below.
   `get_dataframe(columns=)` refuses an absent column where the helper skips
   it; the residual says so.
 
+### #2089 — `no_kg_factor.yml` is a country hash part (Group 4, re-warm)
+
+- **Reconcile.** Open.  `_/no_kg_factor.yml` (#1042) is read at read time by
+  `Country._no_kg_factor_cells` and is in no hash, which is right for the
+  derived food tables (computed at read time).  But Uganda's `_/nutrition.py`
+  calls the Country API at build time (`food_quantities()`), so the declaration
+  is baked into `var/nutrition.parquet`, and a change to the file left that
+  parquet `fresh`.
+- **Idiosyncrasy.** Uganda `nutrition` (and only it, of the three declaring
+  countries) reads the declaration at build time; GhanaLSS's `nutrition.py`
+  calls the transform without `no_kg` and Niger has no `nutrition`.
+- **Reproduced at base `04325397a`** (step `fw-2089-base`, private root,
+  23,777 rows every read): built with the 12-cell declaration, Energy
+  2,065,566,996.07 (105 s); the file removed, the warm read served the stale
+  parquet in 3.7 s with 0 cells (Energy unchanged); a fresh root without the
+  file built 2,073,949,903.97 (92 s).
+- **Done.** `Country._no_kg_factor_hash_parts(cdir)` adds `cnokg=<file hash>`
+  to the country hash parts where the file exists (nothing where it does not,
+  so no other country's hash moves).  `AGENTS.md`'s #1042 cost sentence says
+  so.
+- **After, at head** (step `fw-g4-f187d12`, `nut2089.jsonl`): with the file,
+  cold 85.6 s, Energy 2,065,566,996.07, 12 cells; without it, the warm read
+  rebuilds (65.4 s) and serves 2,073,949,903.97, frame-equal to a fresh root
+  without it (74.2 s); the file restored, the warm read rebuilds again (57.0 s)
+  to the first frame.
+- **Hash** (against #2030 in the same step): 75 of 559 `_table_cache_hash`
+  (GhanaLSS 22, Niger 25, Uganda 28: every table of the three), 0 of 2,345
+  wave, 0 of 45 btf, 0 of 38 fwimp.  Rides #2155's re-warm with #2012.
+- **Residual: over-invalidation.** The issue asks that only affected caches
+  rebuild.  Only Uganda `nutrition` bakes the declaration; the part moves
+  every table of the three countries, so GhanaLSS and Niger re-warm for
+  nothing on each edit of their file, and Uganda's 27 other tables too.
+  Narrowing it to tables whose build reads the food API needs the
+  per-table scoping `Wave._input_hash` does not have (AGENTS.md, Derived
+  Values, "budget a full country re-warm").  Drafted as "Addresses #2089".
+- **Tests.** `tests/test_gh2089_no_kg_factor_hash.py` (Uganda `nutrition`'s
+  hash moves with the declaration, the part follows the file's presence and
+  content, the declaring countries are the known three), with the
+  #1042 / #1074 / #1509 / cache-hash / build-transform suites: 179
+  passed, 4 skipped (`fw-g4`, `-n 4 --dist=loadfile`).  Mutants M2089a (no
+  part), M2089b (a constant part) and M2089c (a part where the file is
+  absent) killed.
+- **Watch.** `test_the_declaring_countries_are_known` pins the three
+  declaring countries; no lane branch adds or edits a `no_kg_factor.yml`
+  (`git ls-tree` and `git diff` on all nine origin lane branches, the cache
+  lane included: the same three, unedited).
+
 ## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
 
 Hash probes, every item against `fw-hash-base` (base `04325397a`, 559
