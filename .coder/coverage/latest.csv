@@ -1591,8 +1591,8 @@ Mali,plot_inputs,2018-19,sane,declared,12507,"warn: index_levels_match_scheme,no
 Mali,plot_inputs,2021-22,sane,declared,12416,"warn: index_levels_match_scheme,no_constant_columns"
 Mali,plot_labor,2014-15,sane,declared,14843,warn: index_levels_match_scheme
 Mali,plot_labor,2017-18,sane,declared,37214,warn: index_levels_match_scheme
-Mali,plot_labor,2018-19,absent,absent,,source not declared for wave
-Mali,plot_labor,2021-22,absent,absent,,source not declared for wave
+Mali,plot_labor,2018-19,sane,declared,11560,warn: index_levels_match_scheme
+Mali,plot_labor,2021-22,sane,declared,9838,warn: index_levels_match_scheme
 Mali,sample,2014-15,sane,declared,3804,warn: no_constant_columns
 Mali,sample,2017-18,sane,declared,8390,all checks pass
 Mali,sample,2018-19,sane,declared,6602,all checks pass
