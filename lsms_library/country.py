@@ -8121,6 +8121,39 @@ class Country:
         empty.index = empty.index.set_levels(pd.Index([], dtype=pd.StringDtype()), level='v')
         return self._finalize_result(empty, served_scheme, method_name, currency=currency)
 
+    def _niger_ecvma_plot_features_answer(self, selected, method_name, currency):
+        """Answer a request for Niger's ECVMA visits only, with no rows (GH #1944).
+
+        2011-12 and 2014-15 have no ``plot_features`` producer: no wave script
+        and no YAML block. The country compiler skips them and reads the two
+        EHCVM Wave outputs, so a cold old-only request ran it against outputs
+        nothing had built and raised ``CalledProcessError``; a warm root
+        answered 0 rows from the all-waves parquet. The proof is the reviewed
+        physical-absence check of the mixed route, asked of every registered
+        visit as Tanzania's old-crop answer asks its own. Every requested
+        visit must be one it certifies; any other request, a failed proof
+        (changed registry, script, YAML, stage, Makefile, backend, no-cache or
+        Make flags) and ``assume_cache_fresh`` keep the ordinary route.
+
+        Deliberately OUTSIDE the fingerprinted orchestrator, like
+        :meth:`_nigeria_w5_nonfood_answer`: it decides only whether a request
+        is answered with the declared empty frame, which is written nowhere
+        and stamps no coverage, so it determines no cached byte.
+        """
+        old = frozenset(('2011-12', '2014-15'))
+        if ((self.name, method_name) != ('Niger', 'plot_features') or not selected
+                or not set(map(str, selected)) <= old or self.assume_cache_fresh):
+            return None
+        if not set(map(str, selected)) <= self._owned_mixed_wave_absences(method_name, self.waves):
+            return None
+        scheme = self._materialization_entry(method_name)
+        # The served v level, as the nonfood answer gives it, so finalization
+        # need not open every Sample visit for a zero-row join.
+        served_scheme = {**scheme, 'index': '(t, v, i, plot_id)'}
+        empty = _empty_declared_frame(served_scheme)
+        empty.index = empty.index.set_levels(pd.Index([], dtype=pd.StringDtype()), level='v')
+        return self._finalize_result(empty, served_scheme, method_name, currency=currency)
+
     def _serve_with_proven_empty_visits(self, waves, method_name: str,
                                         currency: str | None = None):
         """Answer a table request; a wholly proven-empty one needs no builder (GH #1829).
@@ -8162,6 +8195,9 @@ class Country:
         backend = os.getenv("LSMS_BUILD_BACKEND", "dvc").lower()
         if backend == "dvc":
             absent = self._nigeria_w5_nonfood_answer(selected, method_name, currency)
+            if absent is not None:
+                return absent
+            absent = self._niger_ecvma_plot_features_answer(selected, method_name, currency)
             if absent is not None:
                 return absent
         eth_month = (self.name, method_name) == ("Ethiopia", "crop_production")
