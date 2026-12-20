@@ -4863,3 +4863,42 @@ and the docstrings of five country scripts under =_/= (=plot_labor.py=,
 =people_last7days.py=).  A country =_/*.py= is an input to every Tanzania
 wave hash.  The measured hashes are in
 =.coder/ledger/sweep-tanzania-20261218.md=.
+
+* 2026-12-20 -- What 2008-15 and 2014-15-EXT hold for livestock and the community questionnaire (#2175 review)
+
+The review of PR #2175 found four comments that said the =2008-15/= folder
+holds no livestock or community source, or that each round holds a livestock
+"Section 10". Read on the held files (row counts and variable labels only,
+=8e2b15a3b=):
+
+| file | rows | what it is |
+|------+------+------------|
+| =2008-15/Data/NPS-R1/SEC_10A.dta= | 28,641 | round 1 livestock roster (36 of 39 labels about animals) |
+| =2008-15/Data/NPS-R1/SEC_10B.dta= | 16,209 | round 1 livestock by-products |
+| =2008-15/Data/NPS-R2/AG_SEC10A.dta= | 30,944 | round 2 livestock roster (42 of 56) |
+| =2008-15/Data/NPS-R3/AG_SEC_10.dta= | 7,316 | crop by-products ("What is the by-product produced from this crop?"); none of 22 labels about animals |
+| =2008-15/Data/NPS-R4/ag_sec_10.dta= | 4,823 | crop by-products, the same 22 labels |
+| =2014-15-EXT/.../lf_sec_02.DTA= | 6,629 | round 4 livestock roster, Extended Panel only (34 of 43) |
+| =2014-15-EXT/.../com_sec_cf.DTA= | 2,184 | round 4 community prices, Extended Panel: 1,041 village prices and 626 district-capital prices, 42 clusters |
+
+So rounds 1 and 2 hold a livestock roster in =2008-15/=, rounds 3 and 4 do
+not, and the folder holds no community questionnaire. Round 4's livestock
+roster and its community questionnaire (eight =com_sec_*= files) are held only
+in =2014-15-EXT/=, which is not in =Country.waves= because its 989
+households are already in the UPD's round 4. Nothing is wired; =livestock=
+and =community_prices= are still built for 2019-20 and 2020-21 only.
+
+Corrected: the =livestock= and =community_prices= comments in
+=data_scheme.yml=, the docstring of the country =livestock.py=, and the
+comment above the livestock table in =categorical_mapping.org= (which said
+the =SEC_10A= and =AG_SEC10A= files were "not present"). The same review's
+finding 5 adds tests to =tests/test_gh2003_tanzania_sdd_family_days.py=
+that disturb each of the 36 columns the two 2019-20 files share and each of
+the 30 day slots in turn; no build code changed.
+
+Still stale: the country =crop_production.py= docstring ("2008-15 has no
+agriculture source on disk"), digest-pinned as =old_answer_compiler=.
+
+Cost: none beyond the re-warm the 2026-12-20 =plot_labor= change already
+causes. =data_scheme.yml=, =livestock.py= and =categorical_mapping.org= are
+build inputs of every Tanzania table.
