@@ -6331,6 +6331,11 @@ class Country:
                 country_parts.append("prepared-date-receipts=" +
                                      explicit_build_dependency_fingerprint(
                                          _nigeria_prepared_date_reports))
+                # GH #2037: the W5 shape owner decides which columns the
+                # strict Make route serves; hashed here, not in every table.
+                country_parts.append("w5-date-shape-owner=" +
+                                     explicit_build_dependency_fingerprint(
+                                         _nigeria_w5_date_shape_owner))
             elif method_name == "crop_production" and self.name in {"Tanzania", "Niger"}:
                 collector = (_tanzania_prepared_crop_month_reports if self.name == "Tanzania"
                              else _niger_prepared_crop_month_reports)

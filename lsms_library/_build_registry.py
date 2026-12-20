@@ -447,6 +447,11 @@ _EXCLUDED_CALLABLES = frozenset({
     # ALL-scoped orchestrator. A change can invalidate old flattened evidence
     # on that route without touching Wave or other Country content keys.
     "lsms_library.country._nigeria_prepared_date_reports",
+    # GH #2037: the W5 date shape owner checks the whole Nigeria Makefile's
+    # digest, so through the orchestrator any Nigeria recipe edit moved every
+    # table of every country.  It is hashed for its owner only, beside the
+    # collector above, in Country._table_cache_hash.
+    "lsms_library.country._nigeria_w5_date_shape_owner",
     "lsms_library.country._tanzania_prepared_crop_month_reports",
     "lsms_library.country._niger_prepared_crop_month_reports",
     "lsms_library.country._prepared_crop_month_reports",

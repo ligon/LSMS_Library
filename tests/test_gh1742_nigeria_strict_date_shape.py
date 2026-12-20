@@ -87,3 +87,46 @@ def test_stock_w5_date_owner_tracks_the_reviewed_makefile(tmp_path, monkeypatch)
     with (tmp_path / "_/Makefile").open("a") as f:
         f.write("\nextra-rule:\n\t@:\n")
     assert not C._nigeria_w5_date_shape_owner(country, ownership)
+
+
+def test_w5_date_owner_moves_only_nigeria_interview_date(monkeypatch):
+    """GH #2037: the owner's literals version its own key, not every table.
+
+    Through ``Country._aggregate_wave_data`` the owner's Makefile digest was in
+    every table's build fingerprint, so a Nigeria recipe edit that renewed it
+    moved every country.  It is excluded from that closure and folded
+    explicitly into ``Country._table_cache_hash`` for Nigeria/interview_date.
+    """
+    from lsms_library import _build_registry as R
+
+    owner = C._nigeria_w5_date_shape_owner
+    name = f"{owner.__module__}.{owner.__qualname__}"
+    parts = R._closure_parts(C.Country._aggregate_wave_data, set())
+    assert name in R._EXCLUDED_CALLABLES
+    assert name not in {part.split("=", 1)[0] for part in parts}
+    nigeria = C.Country("Nigeria", preload_panel_ids=False)
+    niger = C.Country("Niger", preload_panel_ids=False)
+    keys = {
+        "date": lambda: nigeria._table_cache_hash("interview_date", nigeria.waves),
+        "date-w5": lambda: nigeria._table_cache_hash("interview_date", [PP]),
+        "nigeria-sample": lambda: nigeria._table_cache_hash("sample", nigeria.waves),
+        "nigeria-wave": lambda: nigeria[PH]._input_hash("interview_date"),
+        "niger-sample": lambda: niger._table_cache_hash("sample", niger.waves),
+        "btf-date": lambda: R.build_transforms_fingerprint("interview_date"),
+        "btf-all": R.build_transforms_fingerprint,
+    }
+    try:
+        R.clear_caches()
+        initial = {key: digest() for key, digest in keys.items()}
+        original_norm = R._norm
+        with monkeypatch.context() as patch:
+            # Stands for a renewed Makefile digest literal in the owner.
+            patch.setattr(R, "_norm", lambda fn: original_norm(fn) +
+                          ("#renewed-make-digest" if fn is owner else ""))
+            R.build_transforms_fingerprint.cache_clear()
+            R.explicit_build_dependency_fingerprint.cache_clear()
+            changed = {key for key, digest in keys.items() if digest() != initial[key]}
+        assert all(initial.values())
+        assert changed == {"date", "date-w5"}
+    finally:
+        R.clear_caches()
