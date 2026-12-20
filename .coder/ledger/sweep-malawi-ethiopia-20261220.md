@@ -302,9 +302,11 @@ Mutants (each shown caught):
 ### Merge-tree
 
 `git merge-tree --write-tree <branch> HEAD` against every other lane branch,
-read-only, at their tips on 2026-12-20: ehcvm-a `ff669839c`, ehcvm-b `df08b9516`,
-labor-gate `955d98826`, nigeria-niger `459718ebc`, uganda-rulings `96a22987a`:
-all exit 0, no conflict. None of them touches a file this branch touches
+read-only, run twice on 2026-12-20. At `6ff16aa63`: ehcvm-a `ff669839c`, ehcvm-b
+`df08b9516`, labor-gate `955d98826`, nigeria-niger `459718ebc`, uganda-rulings
+`96a22987a`. At the ledger commit `52d38b659`, after a fetch: ehcvm-a `ff669839c`,
+ehcvm-b `b1caf940d`, labor-gate `2c2604f12`, nigeria-niger `459718ebc`,
+uganda-rulings `9f53159a7`. Every run exits 0 with no conflict. None of them touches a file this branch touches
 (`Malawi/2016-17/_/mapping.py`, `Malawi/2019-20/_/mapping.py`,
 `Malawi/_/CONTENTS.org`, `food_audit.py`, the two new tests, this ledger).
 
@@ -402,4 +404,3 @@ Sue (Malawi-Ethiopia owner)
 > 2016-17 (1 row) and 2019-20 (5) and Ethiopia 2011-12 (3), 2013-14 (4), 2015-16
 > (6) and 2018-19 (1), the same 6 and 14 as above. Adjudicating any named row
 > was left out of scope by this issue. Closing.
-
