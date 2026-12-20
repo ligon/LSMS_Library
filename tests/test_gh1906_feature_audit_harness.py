@@ -312,15 +312,19 @@ def test_phase_1a_types_the_warnings_and_drains_the_reports(monkeypatch, fresh_l
     # Warnings: typed, fixed detail, never runtime_warning.
     assert "runtime_warning" not in by_check
     assert [f.severity for f in by_check["null_index_key"]] == ["C"]
-    assert [f.severity for f in by_check["grain_conflict"]] == ["C"]
-    assert [f.severity for f in by_check["grain_collapse"]] == ["B", "B"]  # replay + Site 1
+    # GH #2039: the blanked cell is graded by its report's kind, cold and
+    # replayed alike; only the Site 1 collapse is grain_collapse B.
+    assert [f.severity for f in by_check["grain_conflict"]] == ["C", "C"]  # cold + replay
+    assert [f.severity for f in by_check["grain_collapse"]] == ["B"]  # Site 1
     assert [f.severity for f in by_check["cluster_identity"]] == ["C"]
-    # reduce_to_agreed's own message does not open with `Country/table`.
-    tables = {"null_index_key": "shocks", "grain_conflict": None,
+    # reduce_to_agreed's own message does not open with `Country/table`; the
+    # cold finding takes its table from the report the build filed.
+    tables = {"null_index_key": "shocks", "grain_conflict": "shocks",
               "grain_collapse": "shocks", "cluster_identity": "shocks"}
     for check, table in tables.items():
         for f in by_check[check]:
-            assert f.country == "Invented" and f.metrics == {"table": table}
+            kind = {"kind": "cells_blanked"} if check == "grain_conflict" else {}
+            assert f.country == "Invented" and f.metrics == {"table": table} | kind
             assert f.detail == next(d for _, c, _, d in scan._LEDGER_WARNING_TAXONOMY
                                     if c == check)
 
@@ -331,12 +335,13 @@ def test_phase_1a_types_the_warnings_and_drains_the_reports(monkeypatch, fresh_l
     assert index_report.metrics["rows"] == 3 and index_report.severity == "C"
     assert "carried 2 NaN key(s) in 2 wave(s)" in index_report.detail
 
-    grain = {f.metrics["kind"]: f for f in by_check["grain_report"]}
-    assert set(grain) == {"cells_blanked", None}
-    blanked = grain["cells_blanked"]
-    assert blanked.metrics["cells_blanked"] == 1 and blanked.metrics["columns"] == {"Region": 1}
-    assert blanked.metrics["from_cache"] is True       # the replayed copy
-    collapsed = grain[None]
+    blanked = {f.metrics["from_cache"]: f for f in by_check["grain_conflict_report"]}
+    assert set(blanked) == {False, True}               # cold and replayed copies
+    assert {f.severity for f in blanked.values()} == {"C"}
+    assert blanked[True].metrics["cells_blanked"] == 1
+    assert blanked[True].metrics["columns"] == {"Region": 1}
+    collapsed, = by_check["grain_report"]
+    assert collapsed.metrics["kind"] is None
     assert collapsed.metrics["destroyed"] == 1 and collapsed.metrics["wave"] == "2020"
     assert collapsed.severity == "B" and "destroyed 1 of 3 row(s)" in collapsed.detail
 
