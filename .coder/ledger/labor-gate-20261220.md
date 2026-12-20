@@ -3,7 +3,10 @@
 > Per-task ledger. Lane `sweep/labor-gate-20261220`, base GitHub development
 > `04325397a`. Owner: Sue (labour owner). Rulings: maintainer, 2026-12-19
 > (`.coder/ledger/uganda-rulings-20261219.md` on the mirror, items U1, U2, U3,
-> U17 = decision-packet A1). Cites `STANDING.md`, `CLAUDE.md` and
+> U17 = decision-packet A1; that file is not on this branch and arrives with
+> the Uganda rulings PR), and maintainer, 2026-12-20, on this ledger's §6
+> (Q1 (b), Q2 (b), the gate-neutral key names, Q3 (a), Q4 accepted; relayed
+> by the coordinator). Cites `STANDING.md`, `CLAUDE.md` and
 > `lsms_library/data_info.yml` rather than copying them.
 
 **Search tier used:** ripgrep+git floor. The gitnexus MCP server failed to
@@ -18,12 +21,20 @@ countries' builders zero a plot's hired `PersonDays` wherever the hire
 question says "No", even where the day cells hold a positive count ("the gate
 wins"). Ruling A1/U17 (c) replaces that: reported days win; a "No" fills 0
 only where every hired day field is blank; that gate-implied 0 carries the
-framework `Derivation` key `::plot_labor::hire-gate-zero`; and the rows where
-"No" and a positive day count meet are counted and reported to the user. Ruling
+framework `Derivation` key `::plot_labor::gate-zero`; and the rows where
+"No" and a positive day count meet are counted and reported to the user
+(`::plot_labor::gate-overruled`). (The two keys were `hire-gate-zero` and
+`hire-gate-overruled` until the maintainer renamed them on 2026-12-20, when
+ruling Q1 (b) put Uganda's family gates under the same rule.) Ruling
 U3 registers the per-member (or per-gender) day SUM that builds `PersonDays`
 as the framework key `::plot_labor::member-day-sum`, stamped in Tanzania and
 Uganda now and in other countries at their next re-warm. U1 and U2 are Uganda
 documentation. The #2175 follow-ups are Tanzania documentation and one test.
+
+Round 2 (2026-12-20): rule (c) also governs Uganda's 2009-10 / 2010-11 family
+worker count (`a3aq38` / `a3bq38`, Q1 (b)) and the 2019-20 member rosters'
+per-member gate, whose all-"No" plots carry the gate key (Q2 (b)). Tanzania
+applies no family gate; whether it should is §6 Q5.
 
 Prior art this builds on: #2003 (PR #2173/#2175), which made Tanzania 2019-20
 family `PersonDays` the sum of the `AG_SEC_3A_time` day slots; #2142, which
@@ -36,7 +47,7 @@ as "No".
 | symbol | path | what it does | reuse / extend / new |
 |---|---|---|---|
 | `plot_labor_for_wave` | `countries/Tanzania/_/tanzania.py` | hired = sum of `ag3a_74_{1,2,3}{a,b,c}` (clamped 0..730), `.where(ag3a_73 != 2, 0)`; wage likewise; family = sum of `ag3a_72{c,g,k}_*`; #905 duplicate reducer | extend |
-| `_labor_persondays` | `countries/Uganda/_/uganda.py` | row sum `min_count=1`; `mask(flag == code, 0)` | extend (hire gate only) |
+| `_labor_persondays` | `countries/Uganda/_/uganda.py` | row sum `min_count=1`; `mask(flag == code, 0)` | replaced by `_gated_persondays` (round 2): every Uganda gate under rule (c) |
 | `_family_roster_days` | same | 2019-20 member roster, sum over members `min_count=1` | extend (stamp) |
 | `plot_labor_for_wave` | same | per visit and source; final `groupby(...).agg(max)` | extend |
 | `derivations.records_for`, `summary_for_frame`, `call_inputs` | `lsms_library/derivations.py` | registry, attrs summary, inputs dispatch | extend |
@@ -48,7 +59,8 @@ as "No".
 - A derived value carries its registry key in `Derivation`; framework entries
   (empty country slot) live in `lsms_library/derivations.yml`; `MULTI_SEP` `+`
   joins two keys on one row. CLAUDE.md "Derived Values".
-- A missing flag is not "No" (GH #1250; `uganda._labor_persondays` docstring).
+- A missing flag is not "No" (GH #1250; `uganda._gated_persondays` docstring,
+  `_labor_persondays` before 2026-12-20).
 - Tanzania `plot_labor` is built for 2019-20 and 2020-21 only; the 2008-15
   rounds are held but not read (#167; `Tanzania/_/plot_labor.py`).
 
@@ -69,7 +81,8 @@ as "No".
 - **Extended, not rebuilt.** Each country keeps its own builder
   (`tanzania.plot_labor_for_wave`, `uganda.plot_labor_for_wave` and
   `_family_roster_days`). The new shared module `lsms_library/labor_days.py`
-  holds only what both now share: the hire-gate rule (`hire_gate_days`), the
+  holds only what both now share: the gate rule (`gate_days`, `hire_gate_days`
+until the 2026-12-20 rename), the
   day sum (`member_day_sum`), the key writer (`derivation_keys`) and the
   `derivation_inputs` dispatcher (`plot_labor_inputs`). It sits outside every
   build fingerprint except through the two country modules that import it.
@@ -87,56 +100,100 @@ as "No".
 
 ## §6 Open questions for the human
 
-None of these blocked a commit. Each is a decision the rulings do not settle;
-nothing was decided for them beyond keeping today's behaviour.
+Q1 to Q4 were put to the maintainer at `297b450d8` and RULED on 2026-12-20.
+Q5 and Q6 are new, found while carrying out those rulings; nothing was decided
+for them beyond keeping today's behaviour.
 
 **Q1. The Uganda 2009-10 family gate still wins (residual of #2115).**
+RULED (maintainer, 2026-12-20): **(b)**, done in `97cf971b9`.
 - *Fact.* `a3aq38` / `a3bq38` ("how many household members worked on this
-  plot?", 0 for none) zeroes family days. In 2009-10, 18 raw rows answer 0
+  plot?", 0 for none) zeroed family days. In 2009-10, 18 raw rows answer 0
   beside 581 reported family days (visit A 6 rows / 54 days, B 12 / 527), and
-  are served 0, unkeyed. 2010-11 has no such row. Ruling A1 names the hire
+  were served 0, unkeyed. 2010-11 has no such row. Ruling A1 named the hire
   gate only.
-- *Options.* (a) Leave it: the family gate wins, as now. (b) Apply rule (c):
-  reported days win (18 rows, 0 -> 581 days), a 0 filled where every cell is
-  blank carries a gate key (2009-10 150 and 2010-11 1,214 raw rows), and the
-  contradictions carry an overruled key; the keys would be renamed
-  (`::plot_labor::gate-zero`, `::plot_labor::gate-overruled`) or given family
-  siblings. (c) Serve the 18 rows NA.
-- *Recommendation.* (b), for the same reason as A1: a recorded count is
-  more likely right than the 0 before it, and the reader is told.
-- *Cost.* A Uganda re-warm (one country module); none if bundled with
-  another Uganda change.
+- *Options put.* (a) Leave it. (b) Apply rule (c): reported days win (18
+  rows, 0 -> 581 days), a 0 filled where every cell is blank carries a gate
+  key (2009-10 150 and 2010-11 1,214 raw rows), and the contradictions carry
+  the overruled key, under gate-neutral names. (c) Serve the 18 rows NA.
+- *Done.* The 18 rows are served their 581 days, keyed
+  `::plot_labor::gate-overruled` (a single cell, so no `member-day-sum`); the
+  150 + 1,214 zeros are keyed `::plot_labor::gate-zero`; a 0 beside a recorded
+  0 (2,070 raw rows in 2009-10) is served 0 unkeyed, as Q4.3. No plot-visit
+  has two rows tied at the `max` reducer with a gate zero beside a reported
+  value (0 in every wave and visit).
 
 **Q2. A 2019-20 roster plot whose members all said "No" (Uganda).**
-- *Fact.* The roster gate `s3aq33` / `s3bq33` is asked per member, and a
-  member's "No" is a 0 the plot sum adds. 158 visit-A and 201 visit-B plots
-  have every member "No", so their family 0 is implied by the answers, not
-  recorded. They carry `::plot_labor::member-day-sum` only.
-- *Options.* (a) Leave it. (b) Add a gate key to those plots, as the hire
-  gate's zero has.
-- *Recommendation.* Follow Q1: (b) if Q1 is (b), else (a).
-- *Cost.* As Q1.
+RULED (maintainer, 2026-12-20): **(b)**, done in `1002b7a5c`.
+- *Fact.* The roster gate `s3aq33` / `s3bq33` is asked per member. 158
+  visit-A and 201 visit-B plots have every member "No" over a blank cell.
+- *Done.* Each member goes through `labor_days.gate_days`; those 359 plots
+  are served 0 as before and keyed
+  `::plot_labor::gate-zero+::plot_labor::member-day-sum`. A member "No"
+  beside a day count would be served the count and the plot keyed
+  `gate-overruled+member-day-sum` (no held member does it).
 
 **Q3. Five Uganda hired rows: "No", every day cell blank, a wage recorded.**
-- *Fact.* 2009-10 B 1, 2010-11 A 1, 2010-11 B 3 (raw). They are served
-  `PersonDays` 0 keyed `hire-gate-zero`, with the wage as recorded, because
-  Uganda's hired wage was never gated (#1250 ruling on wage-only rows). A wage
-  beside a gate-implied zero is itself a contradiction, and nothing counts it.
-- *Options.* (a) Leave it. (b) Serve those days NA (the wage then keeps the
-  row). (c) Count them under `hire-gate-overruled` too.
-- *Recommendation.* (a), unless the maintainer wants wages to overrule the
-  gate as days do; then (b).
+RULED (maintainer, 2026-12-20): **(a)**, leave them as served (0 days keyed
+`gate-zero`, the wage as recorded). Nothing to do.
 
-**Q4. Three choices made here that a ruling could reverse.**
-1. A contradiction is counted by a third registered key,
-   `::plot_labor::hire-gate-overruled`, so `attrs['derivations']` reports it
-   on every read (A1 asked that it be "counted and reported"). The
-   alternative was a warning; a key survives the cache and `Feature()`.
-2. Tanzania fills a blank hired `Wage` with 0 only on gate-zero rows. Before,
-   `.where(ag3a_73 != 2, 0)` zeroed the wage on every "No" row. No served
-   Tanzania row is a contradiction, so nothing moved.
-3. A "No" followed only by recorded zeros is served 0 as reported, with
-   `member-day-sum` and no gate key (Uganda: 4 raw rows; Tanzania: none).
+**Q4. Three choices made here that a ruling could reverse.** RULED
+(maintainer, 2026-12-20): all three accepted.
+1. A contradiction is counted by a third registered key (now
+   `::plot_labor::gate-overruled`), so `attrs['derivations']` reports it on
+   every read.
+2. Tanzania fills a blank hired `Wage` with 0 only on gate-zero rows.
+3. A "No" followed only by recorded zeros is served 0 as reported, with no
+   gate key (`member-day-sum` where the question has several cells).
+
+**Q5 (new). Tanzania's family task gates are not applied.** STOPPED here: the
+coordinator asked for a stop if applying them would move a served value.
+- *Fact.* `plot_labor_for_wave` reads no family gate: a family row is built
+  from the `ag3a_72{c,g,k}_1..10` day slots alone, and a plot whose slots are
+  all blank has no family row. `AG_SEC_3A` asks three task gates, `ag3a_72a`
+  (land preparation), `ag3a_72e` (weeding) and `ag3a_72i` (harvest), 1 Yes /
+  2 No, each over its task's ten slots. Counted on the raw files at
+  `297b450d8` (`scripts-labor/lab_tzfam.py`, `out/lab-tzfam/tzfam.json`;
+  2019-20 merged with `AG_SEC_3A_time` as the wave script does):
+
+  | wave | gate | Yes | No | missing | No over blank slots | No beside days | No beside zeros | Yes with all slots blank | days under a missing gate |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 2019-20 | `ag3a_72a` | 933 | 98 | 1,274 | 98 | 0 | 0 | 0 | 0 |
+  | 2019-20 | `ag3a_72e` | 980 | 51 | 1,274 | 51 | 0 | 0 | 0 | 0 |
+  | 2019-20 | `ag3a_72i` | 961 | 70 | 1,274 | 70 | 0 | 0 | 0 | 0 |
+  | 2020-21 | `ag3a_72a` | 3,606 | 232 | 2,722 | 232 | 0 | 0 | 0 | 0 |
+  | 2020-21 | `ag3a_72e` | 3,466 | 372 | 2,722 | 372 | 0 | 0 | 0 | 0 |
+  | 2020-21 | `ag3a_72i` | 3,550 | 288 | 2,722 | 288 | 0 | 0 | 0 | 0 |
+
+  So rule (c) would neither move nor key any existing row. Its one effect
+  would be new rows: a plot whose three gates all say "No" (14 in 2019-20,
+  80 in 2020-21, every slot blank; no plot mixes a "No" with unanswered
+  gates) would be served a family 0 keyed `gate-zero`, 94 rows that do not
+  exist today.
+- *Options.* (a) Leave it: no family gate, no row for an all-"No" plot (as
+  now). (b) Serve the 94 all-"No" plots a family 0 keyed `gate-zero`, as
+  Uganda serves its 359 all-"No" roster plots. (Applying the gates only to
+  rows that already exist changes nothing: such a row has at least one task
+  with a recorded day slot, and a "No" task beside it adds only blank slots.)
+- *Recommendation.* (b), for symmetry with Uganda's roster plots: a plot
+  whose household answered "no member did any of the three tasks" has a
+  recorded family 0, and today's table cannot tell it from an unasked plot.
+- *Cost.* A Tanzania re-warm (`tanzania.py` is digest-pinned: the oracle's
+  `LABOR_GATE_SHA256` moves again) and +94 `plot_labor` rows; the family
+  transforms gain 0 days but up to 94 plots.
+
+**Q6 (new). Five Uganda 2019-20 roster plots summed from gate zeros alone, not
+all-"No".**
+- *Fact.* Ruling Q2 names the all-"No" plots (158 / 201). Two visit-A and
+  three visit-B plots are also served 0 from "No" members only: their other
+  members have neither a gate answer nor a day count (every unanswered member
+  in both rosters has blank days: 452 in A, 359 in B). They carry
+  `member-day-sum` only.
+- *Options.* (a) Leave them (literal Q2). (b) Key them `gate-zero` too: the
+  0 is still implied by "No" answers, and the unanswered members contribute
+  nothing.
+- *Recommendation.* (b), but it reads Q2 more widely than it was put, so it is
+  not done.
+- *Cost.* Bundle with any Uganda change (5 rows' keys; no value moves).
 
 ---
 
@@ -209,7 +266,7 @@ recorded wage that `Uganda/_/CONTENTS.org` describes (#1250 entry) are the
 7 + 6 + 1 + 3 rows here with any wage recorded. The off-scheme codes 0 and 3 are
 not "No" and are untouched by either rule.
 
-### Uganda, the other gates (not changed by the ruling; counted as the brief asks)
+### Uganda, the other gates (counted as the brief asks; put under rule (c) by rulings Q1 and Q2, 2026-12-20)
 
 | wave | visit | gate | meaning | rows | No | (a) | (a) days | (b) | (c) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -220,18 +277,29 @@ not "No" and are untouched by either rule.
 | 2019-20 | A | `s3aq33` | member worked on plot (roster row) | 28,566 | 12,198 | 0 | 0 | 12,198 | 0 |
 | 2019-20 | B | `s3bq33` | same | 31,147 | 12,991 | 0 | 0 | 12,991 | 0 |
 
-The family gate still wins in 2009-10: 18 rows carrying 581 reported family
-days are served as 0. That is a question for the maintainer (§6), not a change
-made here.
+At `297b450d8` the family gate still won in 2009-10: 18 rows carrying 581
+reported family days were served as 0. Ruling Q1 (b) changed that (round 2).
 
 The 2019-20 roster gate acts per member: a member's "No" is a 0 that the plot
 sum then adds. 158 (visit A) and 201 (visit B) of the 5,900 and 6,445 roster
 plots have every member row "No", so their family total is a sum of
 gate-implied member zeros; 236 and 245 plots have one member row.
 
+Re-counted for round 2 (`scripts-labor/lab_ugfam.py`,
+`out/lab-ugfam3/ugfam.json`): every member "No" is over a blank cell (12,198
+A, 12,991 B); every member with no gate answer has a blank cell (452 A, 359
+B); no "Yes" has 0 days. Of the plots served, 160 (A) and 204 (B) are 0; 158
+and 201 are all-"No", and the other 2 and 3 mix "No" members with unanswered
+ones (§6 Q6). The 2009-10 / 2010-11 family worker count carries no value
+labels; its variable labels read "How many household members worked on this
+plot during the first [second] season" (2010-11: "... of 2010").
+
 ---
 
 ## Commits
+
+Round 1 (rulings of 2026-12-19). Key names in this table are the ones those
+commits wrote; round 2 renamed them.
 
 | item | commit | what |
 |---|---|---|
@@ -242,7 +310,17 @@ gate-implied member zeros; 236 and 245 plots have one member row.
 | 5 U1, U2 | `d27d3f990` | Uganda `CONTENTS.org` entries; `transformations.total_labor_days` docstring |
 | 6 #2175 follow-ups | `af56fae1a` | Tanzania comments (`data_scheme.yml`, `livestock.py`, `categorical_mapping.org`), `sweep-tanzania` ledger, `CONTENTS.org`, the gh2003 test loop |
 | docs | `71462cab0` | `CONTENTS.org` entries for items 3 and 4 in both countries; this ledger's results and PR body |
-| docs | this commit | the three-country `Feature` check, the head test run, the `market=` sentence, a Tanzania wage sentence, the coordinator notes |
+| docs | `297b450d8` | the three-country `Feature` check, the head test run, the `market=` sentence, a Tanzania wage sentence, the coordinator notes |
+
+Round 2 (rulings of 2026-12-20):
+
+| item | commit | what |
+|---|---|---|
+| merge | `c72b5be00` | the `plot_labor:` block of `data_info.yml` moved, verbatim, before `plot_inputs`, out of the hunks `sweep/uganda-rulings-20261220` edits (hash: 0 / 0 / 0 / 0) |
+| rename | `b13e54f28` | `hire-gate-zero` -> `gate-zero`, `hire-gate-overruled` -> `gate-overruled`, `hire_gate_days` -> `gate_days`, everywhere; the Tanzania oracle's `LABOR_GATE_SHA256` re-pinned (`ab78a444...`; `LABOR_INPUTS_SHA256` unchanged) |
+| Q1 | `97cf971b9` | Uganda: `_hired_persondays` becomes `_gated_persondays`, used for the hire gate, the 2009-10 / 2010-11 family worker count and the ungated `other` source; registry raw variables and assumptions for the family gate |
+| Q2 | `1002b7a5c` | Uganda roster: each member through `gate_days`; all-"No" plots keyed `gate-zero+member-day-sum`; `_labor_persondays` removed |
+| docs | this commit | both countries' `CONTENTS.org` (dated 2026-12-20), this ledger |
 
 Idiosyncrasies that shaped the change (from each country's `CONTENTS.org`,
 read first, and from the files):
@@ -258,7 +336,82 @@ read first, and from the files):
   2019-20 family days come from per-member rosters whose gate is asked per
   member (#2142); the known-plot reducer is `max`.
 
-## Measurements at head (`af56fae1a`), cold, private data roots
+## Round 2 measurements at `1002b7a5c`, cold, private data roots
+
+Base `04325397a` (the round-1 base builds, `out/lab-base-{Ta,Ug}`) against
+`1002b7a5c`, built cold in new private roots on job 43569066 (steps
+`lab-r2-Ta`, `lab-r2-Ug`; `lab_measure.py`, then `lab_carrier.py`; outputs
+`out/lab-r2-{Ta,Ug}/`, comparisons `compare.txt`, `allcmp.txt`,
+`keytab.txt` there). Nothing after `1002b7a5c` touches code.
+
+### `plot_labor`
+
+| country | wave | source | rows base = head | PersonDays base | PersonDays head | moved cells | Wage |
+|---|---|---|---|---|---|---|---|
+| Tanzania | both | both | 9,644 | 332,520 | 332,520 | 0 | equal |
+| Uganda | 2009-10 | family | 16,395 | 572,583 | 573,164 | **18** (Q1: 0 -> 581 days, 8 households) | equal |
+| Uganda | 2009-10 | hired | 16,363 | 104,667 | 104,811 | **13** (A1: 0 -> 144 days, 11 households) | equal |
+| Uganda | every other wave and source | | 144,266 | | | 0 | equal |
+
+Every unmoved cell is equal, dtype-strict; no row is added or lost. All 31
+moved cells were 0 at base and carry `gate-overruled` at head (the 13 hired
+with `member-day-sum`, the 18 family alone: a single cell). Tanzania's only
+change against round 1 is the key names.
+
+Keys served at `1002b7a5c`, Uganda, by wave and source (each row once, under
+its full value; `gzs` = `gate-zero+member-day-sum`, `gos` =
+`gate-overruled+member-day-sum`):
+
+| wave | source | member-day-sum | gate-zero | gzs | gate-overruled | gos | none |
+|---|---|---|---|---|---|---|---|
+| 2009-10 | family | 0 | 150 | 0 | 18 | 0 | 16,227 |
+| 2009-10 | hired | 4,080 | 12,203 | 0 | 0 | 13 | 67 |
+| 2010-11 | family | 0 | 1,214 | 0 | 0 | 0 | 13,520 |
+| 2010-11 | hired | 3,628 | 11,068 | 0 | 0 | 0 | 18 |
+| 2011-12 | family | 0 | 0 | 0 | 0 | 0 | 13,217 |
+| 2011-12 | hired | 2,811 | 11,190 | 0 | 0 | 0 | 0 |
+| 2011-12 | other | 1,022 | 0 | 0 | 0 | 0 | 0 |
+| 2013-14 | family | 13,488 | 0 | 0 | 0 | 0 | 0 |
+| 2013-14 | hired | 3,248 | 11,044 | 0 | 0 | 0 | 0 |
+| 2015-16 | family | 13,856 | 0 | 0 | 0 | 0 | 0 |
+| 2015-16 | hired | 3,295 | 11,278 | 0 | 0 | 0 | 0 |
+| 2018-19 | hired | 1,751 | 4,299 | 0 | 0 | 0 | 0 |
+| 2019-20 | family | 11,842 | 0 | 359 | 0 | 0 | 0 |
+| 2019-20 | hired | 3,195 | 8,923 | 0 | 0 | 0 | 0 |
+
+The served family gate zeros equal the raw counts (2009-10: 78 + 72 = 150;
+2010-11: 635 + 579 = 1,214; roster 158 + 201 = 359).
+
+| country | member-day-sum | gate-zero | gate-overruled |
+|---|---|---|---|
+| Tanzania | 6,385 | 3,259 | 0 (listed) |
+| Uganda | 62,588 | 71,728 | 31 |
+
+`attrs['derivations']` and the column agree cold, warm (same process), in a
+fresh process, through `Feature('plot_labor')([C])`, and for every one-wave
+request (`attrs`, the column, and the slice of the all-waves frame agree in
+each of Uganda's seven waves and Tanzania's two; Uganda 2009-10 alone: 4,093
+/ 12,353 / 31). `Country(C).derivation_inputs(key)` joins every keyed served
+row for all three keys, 0 unjoined (Tanzania 8,865 input rows, Uganda
+155,667).
+
+### Every other table, labour transforms, warnings
+
+The other 25 Tanzania and 26 Uganda tables (the lists under round 1) are
+frame-equal, with equal `attrs` and equal warnings. `plot_labor`'s warnings
+are equal in both countries (the 18 family values trip no new Site Q
+report); its `attrs` differ only in `derivations`.
+
+| transform | Tanzania base -> `1002b7a5c` | Uganda base -> `1002b7a5c` |
+|---|---|---|
+| `total_labor_days` | 332,520 -> 332,520 | 3,486,652 -> 3,487,377 (16,449 households; 19 move) |
+| `total_family_labor_days` | 306,702 -> 306,702 | 3,135,062 -> 3,135,643 (14,177; 8 move) |
+| `total_hired_labor_days` | 25,818 -> 25,818 | 338,341 -> 338,485 (16,438; 11 move) |
+
+## Round 1 measurements at head (`af56fae1a`), cold, private data roots
+
+Key names in this section are round 1's (`hire-gate-zero`,
+`hire-gate-overruled`); round 2 above has the current names and counts.
 
 Base `04325397a` and head built cold in separate private roots on job
 43569066 (`lab_measure.py`; outputs `out/lab-base-{Ta,Ug}`,
@@ -339,6 +492,10 @@ warning are there at base too).
 | control: a no-op statement in `total_labor_days`' body, on item 5 | 0 | 0 | 0 | 0 |
 | control: a no-op in `transformations.food_kg_factors`, on item 5 | 75 (Ethiopia 25, GhanaLSS 22, Uganda 28) | 503 | 0 | 3 |
 | control: a no-op in `labor_days.member_day_sum`, on head | 55 (Tanzania 27, Uganda 28) | 386 | 0 | 2 |
+| round 2: `71462cab0` -> `c72b5be00` (docs, the `data_info.yml` block move) | **0** | **0** | **0** | **0** |
+| round 2: `71462cab0` -> `1002b7a5c` (rename, Q1, Q2) | 55 (the same) | 386 | 0 | 2 |
+| **base -> `1002b7a5c`** | **55 (every Tanzania and Uganda table)** | **386** | **0** | **2** |
+| control: a no-op statement in `labor_days.gate_days`, on `1002b7a5c` | 55 (Tanzania 27, Uganda 28) | 386 | 0 | 2 |
 
 So `data_info.yml`, `derivations.yml` and the docstring move nothing. The
 docstring result is weak evidence on its own: a CODE edit to
@@ -371,9 +528,16 @@ nothing else. Item 6 adds no cache beyond item 3's set. A later edit to
 | 6 | M4: a one-sided blank read as agreement | 36 new (0 old) |
 | 6 | M5: empty text read as agreement | 7 new (0 old) |
 | 6 | M6: weeding IDs and `plotname` not compared | 44 new (0 old) |
+| rename | R: `GATE_ZERO` reverted to the string `::plot_labor::hire-gate-zero` | 10 tests in 5 files |
+| Q1 | Q1: the family worker count wins again (`gate_zero` = said 0 workers) | 3 (`test_builder_serves_no_fabricated_zero`, `test_uganda_reported_days_win_over_the_hire_and_the_family_gate`, `test_uganda_2010_family_gate_is_the_worker_count`) |
+| Q2 | Q2: the roster all-"No" key removed | 2 |
+| Q2 | Q2b: a member's "No" wins over that member's days | 1 (`test_uganda_2019_roster_gate_follows_rule_c_per_member`) |
+| Q2 | Q2c: the roster gate key widened to every served 0 plot | 1 (the same test: its "No" + unanswered plot) |
 
 "(0 old)": the mutant passes every test of the gh2003 file as it stood at item
-5. Items 2 and 5 change no code, so no mutant applies.
+5. Items 2 and 5 change no code, so no mutant applies. Round-2 mutants were run
+locally against the data-free Uganda and labour test files at `1002b7a5c`
+(`mutate.py`, which restores the file; the worktree was clean after each).
 
 ### Suite
 Node, `af56fae1a`, `-n 8 --dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`,
@@ -411,15 +575,27 @@ docs commit. `git diff --check 04325397a...HEAD` is clean.
 
 ## For the coordinator
 
+- **Merge with the Uganda rulings branch.** `git merge-tree --write-tree
+  sweep/uganda-rulings-20261220 HEAD` reports no conflict (checked at
+  `1002b7a5c` against that branch's `96a22987a`, and again at the final head:
+  see the report). Before `c72b5be00` it conflicted in
+  `lsms_library/data_info.yml`, where both branches edited the hunks around
+  the old `plot_labor:` block.
+- **`.coder/ledger/uganda-rulings-20261219.md` is not on this branch**, as
+  asked; this ledger cites it (the `CONTENTS.org` entries name the rulings by
+  number and date and point here), and the PR body says it arrives with the
+  Uganda rulings PR.
+
 - **Uganda `data_scheme.yml`: no line is required** (`Derivation` is declared
   once, canonically, in `lsms_library/data_info.yml`, and the schema tests
   pass). One comment is now inexact: the `plot_labor` block says "Columns are
   REPORTED values only", but a hired 0 filled by a "No" over blank cells is
   implied, not reported (true at base too). Suggested line after the
-  `PersonDays` description: `#                A hired 0 implied by a "No"
-  with every day cell blank carries Derivation ::plot_labor::hire-gate-zero
-  (GH #2115); a multi-cell sum carries ::plot_labor::member-day-sum (GH
-  #2142).` A `data_scheme.yml` edit moves every Uganda hash, so bundle it.
+  `PersonDays` description (key names as renamed on 2026-12-20):
+  `#                A 0 implied by a "No" (or 0 workers) with every day cell
+  blank carries Derivation ::plot_labor::gate-zero (GH #2115); a multi-cell
+  sum carries ::plot_labor::member-day-sum (GH #2142).` A `data_scheme.yml`
+  edit moves every Uganda hash, so bundle it.
 - Swept for other sentences rule (c) made false (`data_scheme.yml`
   `plot_labor` blocks, the country and wave `plot_labor.py` scripts of both
   countries, `docs/`): none found beyond the line above.
@@ -440,14 +616,29 @@ raw cells at the input grain. Cost: one re-warm per country, as its module
 then imports `labor_days`. Until then the entry is not listed for it, so its
 `attrs` makes no claim.
 
-**R-2115: the family gate (Q1, Q2 above).** Uganda 2009-10's family-worker
-count gate still wins over 581 reported family days in 18 rows, unkeyed, and
-the 2019-20 all-"No" roster plots carry no gate key. #2115 also asks to
-diagnose "affirmative answers without counts" and "partially observed tasks";
-this change neither counts nor keys those, and serves them as before (a
-hired "Yes" with blank days has no served days; Uganda serves its wage where
-one is recorded, #1250). The Tanzania 2008-15
-contradictions #2115 counts are in rounds nothing serves.
+**R-2115: what #2115 asks beyond contradictions.** #2115 asks the builders
+to diagnose "affirmative answers without counts", "partially observed tasks"
+and "contradictory positive work", and to keep the policy explicit. This
+branch does the last two for Tanzania and Uganda: rule (c) is the policy,
+registered, and every contradiction is served its reported days and counted
+by `::plot_labor::gate-overruled` (Uganda 31 rows, Tanzania 0 served). Not
+done, and served as before:
+- A "Yes" with every day cell blank. Tanzania's family task gates have none
+  (0 per gate, §6 Q5); its hired gate was not counted for this case. Uganda
+  serves 85 hired rows with a wage and `PersonDays` NA (#1250's wage-only
+  rows: 67 in 2009-10, 18 in 2010-11), and its one 2019-20 roster plot with a
+  "Yes" member and no days is built NA and dropped (ruling U2). Nothing counts
+  these rows on a read.
+- A partially observed task: some of a question's day cells recorded, others
+  blank. `PersonDays` sums what is recorded (`min_count=1`), keyed
+  `member-day-sum`, with no count of the blank cells beside it.
+- Tanzania's family task gates (§6 Q5: 94 all-"No" plots with no family row)
+  and Uganda's five roster plots summed from "No" members beside unanswered
+  ones (§6 Q6), each awaiting a ruling.
+- The 2008-15 contradictions #2115 counted (R1 short rains, R4 long and short
+  rains) are in rounds nothing serves.
+A follow-up would count the first two per wave and source, as a warning or a
+registered key, in each `plot_labor` country.
 
 **R-2175: the country `crop_production.py` sentence.** "2008-15 has no
 agriculture source on disk" is still wrong and still pinned as
@@ -456,15 +647,22 @@ re-pin.
 
 ## Draft PR body (not opened; the coordinator merges)
 
-Title: **plot_labor: reported hired days win over the hire gate, and the day sums are keyed (Tanzania, Uganda)**
+Title: **plot_labor: reported days win over the hire and family gates, and the day sums are keyed (Tanzania, Uganda)**
 
 Addresses #2115. Addresses #2142. Also carries the five follow-ups from the
 review of PR #2175, which have no issue of their own.
 
 Neither issue is closed by this branch: #2142's other countries still need
 their member-day-sum stamps (ruling U3 stamps them at each country's next
-re-warm), and #2115's family gate and "Yes without days" cases are open
-questions (below).
+re-warm), and #2115 also asks to diagnose affirmative answers without counts
+and partially observed tasks, which this branch does not count (residual
+drafted in the ledger).
+
+The rulings cited (U1, U2, U3, U17 = A1, maintainer 2026-12-19) are recorded
+in `.coder/ledger/uganda-rulings-20261219.md`, which is not on this branch: it
+arrives with the Uganda rulings PR (`sweep/uganda-rulings-20261220`). The
+2026-12-20 rulings on this branch's own questions (Q1 to Q4) are recorded in
+`.coder/ledger/labor-gate-20261220.md` §6.
 
 **What changes**
 - `plot_labor` gains an optional `Derivation` column (declared in
@@ -473,43 +671,57 @@ questions (below).
   by a new `countries:` field:
   - `::plot_labor::member-day-sum`: `PersonDays` sums more than one day cell
     of one question (members, or woman / man / child). Ruling U3.
-  - `::plot_labor::hire-gate-zero`: the hire question says "No" and every
-    hired day cell is blank, so 0 is served. Ruling A1 / U17 (c).
-  - `::plot_labor::hire-gate-overruled`: the hire question says "No" beside a
-    positive day count; the reported days are served and counted.
-- Rule (c) in both countries: reported hired days win over a "No". New
-  shared module `lsms_library/labor_days.py`.
-- Uganda: 13 hired cells in 2009-10 go from 0 to their reported days (144 in
-  all, 11 households). Nothing else moves in either country.
-- Documentation: Uganda rulings U1 and U2 (`CONTENTS.org`); the
+  - `::plot_labor::gate-zero`: a gate says "No" (or 0 workers) and every day
+    cell it gates is blank, so 0 is served. Ruling A1 / U17 (c), extended to
+    Uganda's family gates by ruling Q1 (b).
+  - `::plot_labor::gate-overruled`: a gate says "No" beside a positive day
+    count; the reported days are served and counted.
+  The two gate keys name no source; the `source` index level does.
+- Rule (c), the shared module `lsms_library/labor_days.py` (`gate_days`):
+  - Tanzania: the hire gate (`ag3a_73`).
+  - Uganda: the hire gate (every wave), the 2009-10 / 2010-11 family worker
+    count (`a3aq38` / `a3bq38`), and each member's gate in the 2019-20 family
+    rosters, whose all-"No" plots (158 + 201) are keyed
+    `gate-zero+member-day-sum` (ruling Q2 (b)).
+- Uganda 2009-10: 31 `PersonDays` cells go from 0 to their reported days, 725
+  in all: 13 hired (144 days, 11 households) and 18 family (581 days, 8
+  households). Nothing else moves in either country.
+- Documentation: Uganda rulings U1 and U2 and the gate changes
+  (`CONTENTS.org`); the Tanzania family-gate count (`CONTENTS.org`); the
   `total_labor_days` docstring; the Tanzania 2008-15 holdings (livestock,
   community questionnaire) in `data_scheme.yml`, `livestock.py`,
-  `categorical_mapping.org` and the `sweep-tanzania` ledger; and one
-  gh2003 test that disturbs each of the 36 shared columns and 30 day slots.
+  `categorical_mapping.org` and the `sweep-tanzania` ledger; and one gh2003
+  test that disturbs each of the 36 shared columns and 30 day slots.
 
-**Measured** (cold, private roots, base `04325397a` against head): Tanzania
-`plot_labor` 9,644 rows, no value moves; Uganda 177,024 rows, 13 cells move;
-the other 25 Tanzania and 26 Uganda tables are frame-equal with equal `attrs`
-and warnings; `total_labor_days` and `total_hired_labor_days` rise by 144 days
-in Uganda only. Keys served: Tanzania 6,385 / 3,259 / 0, Uganda 62,588 / 70,005
-/ 13 (sum / gate-zero / overruled), the same cold, warm, per wave and through
-`Feature()`; `derivation_inputs` joins every keyed row.
+**Measured** (cold, private roots, base `04325397a` against `1002b7a5c`):
+Tanzania `plot_labor` 9,644 rows, no value moves; Uganda 177,024 rows, the 31
+cells above move; the other 25 Tanzania and 26 Uganda tables are frame-equal
+with equal `attrs` and warnings; Uganda `total_labor_days` +725 days,
+`total_hired_labor_days` +144, `total_family_labor_days` +581. Keys served
+(rows carrying each key): Tanzania 6,385 / 3,259 / 0, Uganda 62,588 / 71,728
+/ 31 (member-day-sum / gate-zero / gate-overruled), the same cold, warm, per
+wave and through `Feature()`; `derivation_inputs` joins every keyed row.
 
 **Cache cost:** every Tanzania and Uganda table re-warms cold (55 of 559
 tables, 386 of 2,345 wave tables, the two countries' framework-import
 fingerprints); no other country's hash moves. `data_info.yml`,
-`derivations.yml` and the docstring move nothing. A later edit to
-`labor_days.py` re-warms both countries.
+`derivations.yml` and the docstrings move nothing. A later edit to
+`labor_days.py` re-warms both countries (a no-op in `gate_days`: the same 55,
+386 and 2).
 
-**Questions for the maintainer** (ledger section 6): the Uganda 2009-10
-family gate (18 rows, 581 days, still zeroed); the 2019-20 all-"No" roster
-plots; five hired rows with "No", no days and a wage; and three choices made
-here (a third key to count contradictions, Tanzania's wage fill on gate-zero
-rows only, a "No" with recorded zeros served unkeyed by the gate).
+**Questions for the maintainer** (ledger §6): Q5, Tanzania's family task
+gates, which the builder does not apply (applying rule (c) would add 94
+all-"No" plots as family 0 rows; stopped, not done); Q6, five Uganda 2019-20
+roster plots summed from "No" members beside unanswered ones (keyed
+`member-day-sum` only).
 
 **Not done:** the other countries' member-day-sum stamps (#2142 residual);
-the family gate (#2115 residual); the Tanzania `crop_production.py`
-sentence (pinned).
+#2115's diagnostics for "Yes" without days and partially observed tasks; the
+Tanzania `crop_production.py` sentence (pinned).
+
+Merges cleanly with `sweep/uganda-rulings-20261220` (`git merge-tree`, no
+conflict; the `plot_labor:` block of `data_info.yml` was moved out of that
+branch's hunks).
 
 GitNexus was unavailable (MCP connection closed); call sites were swept with
 `rg`.

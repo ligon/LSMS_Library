@@ -4867,7 +4867,10 @@ wave hash.  The measured hashes are in
 * 2026-12-20 -- plot_labor: the hire gate no longer overrides reported days, and the day sums are keyed (GH #2115, #2142)
 
 Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19. Ledger:
-=.coder/ledger/labor-gate-20261220.md=.
+=.coder/ledger/labor-gate-20261220.md=. The two gate keys were first named
+=hire-gate-zero= / =hire-gate-overruled=; the maintainer made them
+gate-neutral on 2026-12-20, before any release, so that Uganda's family gates
+carry the same keys (the =source= index level says which gate).
 
 *The hire gate.* =plot_labor_for_wave= served hired =PersonDays= and =Wage=
 through =.where(ag3a_73 != 2, 0)=, so a "No" zeroed both even beside day
@@ -4891,8 +4894,9 @@ short rains, round 4 long and short rains). The hire question is not =ag3a_73=
 in every round: round 1 asks it as Q62 (=s3aq62=) and round 2 as Q71
 (=ag3a_71=); round 2's =ag3a_73= is another question.
 
-So no served value moves. Cold, base =04325397a= against =af56fae1a=, in
-private data roots: =plot_labor= keeps 9,644 rows, and =PersonDays= and =Wage=
+So no served value moves. Cold, base =04325397a= against =af56fae1a= and
+again against =1002b7a5c= (after the rename), in private data roots:
+=plot_labor= keeps 9,644 rows, and =PersonDays= and =Wage=
 are equal, dtype-strict; the other 25 Tanzania tables are frame-equal, with
 equal =attrs= and warnings; =total_labor_days=, =total_family_labor_days= and
 =total_hired_labor_days= are unchanged (332,520 / 306,702 / 25,818 days).
@@ -4905,13 +4909,42 @@ from =AG_SEC_3A_time=, #2003). The #905 duplicate-plot reducer unions the
 group's keys.
 
 | wave    | source | member-day-sum | gate-zero |
-|---------+--------+----------------+----------------|
+|---------+--------+----------------+-----------|
 | 2019-20 | family |          1,017 |              0 |
 | 2019-20 | hired  |            271 |            760 |
 | 2020-21 | family |          3,758 |              0 |
 | 2020-21 | hired  |          1,339 |          2,499 |
 
 =gate-overruled= is listed in =attrs['derivations']= at 0 rows.
+
+*The family task gates: no gate applied, and one question open
+(2026-12-20).* Ruling Q1 (b) applied rule (c) to Uganda's family gates and
+asked whether a Tanzania family gate is applied too. It is not:
+=plot_labor_for_wave= reads no family gate. A family row is built from the
+day slots alone, and a plot whose slots are all blank has no family row.
+=AG_SEC_3A= asks three task gates, each over that task's ten member day
+slots: =ag3a_72a= (land preparation, =ag3a_72c_*=), =ag3a_72e= (weeding,
+=ag3a_72g_*=) and =ag3a_72i= (harvest, =ag3a_72k_*=); 1 Yes, 2 No. Counted on
+the raw files (2019-20 merged with =AG_SEC_3A_time=, as the wave script does):
+
+| wave    | gate     | Yes   | No  | missing | No over blank slots | No beside days | No beside zeros |
+|---------+----------+-------+-----+---------+---------------------+----------------+-----------------|
+| 2019-20 | ag3a_72a |   933 |  98 |   1,274 |                  98 |              0 |               0 |
+| 2019-20 | ag3a_72e |   980 |  51 |   1,274 |                  51 |              0 |               0 |
+| 2019-20 | ag3a_72i |   961 |  70 |   1,274 |                  70 |              0 |               0 |
+| 2020-21 | ag3a_72a | 3,606 | 232 |   2,722 |                 232 |              0 |               0 |
+| 2020-21 | ag3a_72e | 3,466 | 372 |   2,722 |                 372 |              0 |               0 |
+| 2020-21 | ag3a_72i | 3,550 | 288 |   2,722 |                 288 |              0 |               0 |
+
+Every "Yes" has days, and no positive day slot sits under a missing gate. So rule
+(c) would key no existing row: no "No" meets a day count or a recorded zero.
+Its one effect would be NEW rows: a plot whose three gates all say "No" (14
+in 2019-20, 80 in 2020-21, every slot blank) would be served a family 0 keyed
+=gate-zero=, where today it has no family row. That moves served rows, so it
+is not done here; it is put to the maintainer (ledger section 6). Uganda
+serves its 359 all-No 2019-20 roster plots at 0; Tanzania serves none of its
+94.
+
 =Country('Tanzania').derivation_inputs(key)= returns the hire gate, the hired
 day and wage cells and the family day slots (8,865 plot rows, 43 columns; 2019-20 joins
 =AG_SEC_3A= to =AG_SEC_3A_time=); every keyed served row joins. The =attrs=
