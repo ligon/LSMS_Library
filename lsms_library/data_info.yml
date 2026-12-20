@@ -2015,15 +2015,6 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
-  plot_inputs:
-    Derivation:
-      type: str
-      optional: true
-      note: |
-        As under `food_acquired.Derivation`: the registry key of the
-        construction behind a served value, NA on a reported row.  First
-        instance here: `Malawi::plot_inputs::cowpea-from-crop-text` (GH #1228),
-        a seed row whose `crop` label a crop specify text set.
   plot_labor:
     Derivation:
       type: str
@@ -2040,6 +2031,15 @@ Columns:
         GH #2115 ruling A1) and `::plot_labor::hire-gate-overruled` (a No
         followed by reported days, which are served).  A row may carry two,
         joined with `+`.
+  plot_inputs:
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  First
+        instance here: `Malawi::plot_inputs::cowpea-from-crop-text` (GH #1228),
+        a seed row whose `crop` label a crop specify text set.
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,
