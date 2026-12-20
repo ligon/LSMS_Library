@@ -446,8 +446,14 @@ Hash probes, every item against `fw-hash-base` (base `04325397a`, 559
 `build_transforms_fingerprint`, 38 `framework_imports_fingerprint`): **0 moved
 of each, 0 errors**, for 2162, 2150, 1966, harness (1970+2039), 2145b, 2104,
 2104b, 2092, 2157, 2038, 2038b and 2057 (the last at `14350ae5e`, so
-cumulative for the branch to that commit).  Positive control: step
-`fw-posctl-*` (a no-op line appended to `Togo/_/togo_shocks.py`), below.
+cumulative for the branch to that commit).  Positive controls (each a no-op in a step clone, compared with the same
+base): a line appended to `Togo/_/togo_shocks.py` moves 22 / 44 / 0 / 0
+(Togo only; `fw-posctl-14350ae`); a statement in
+`transformations.food_kg_factors` moves 75 / 503 / 0 / 3 (Ethiopia 25 / 125,
+GhanaLSS 22 / 154, Uganda 28 / 224: the closure CLAUDE.md names); a statement
+in `local_tools.df_data_grabber` moves 559 / 2,315 / 45 / 11
+(`fw-posctl2-5ef0360`).  So each of the four probes sees an edit that
+reaches it.
 
 | item | step | tests | mutants |
 |---|---|---|---|
@@ -501,3 +507,120 @@ cumulative for the branch to that commit).  Positive control: step
   list, a Stata resource; and through `get_data_file`, with and without
   `populate_cache`, that no download starts, no receipt and no `SOURCE.org`
   change).
+
+## Drafts for GitHub (not posted; GitHub is read-only for this lane)
+
+### Close #2136 (resolved at base)
+
+> Resolved by #2171 (merged; `c2d00eac1`, with `aa6151ea0` and `6c846a6cc`).
+> Each connected component now counts the admitted reports in a stated size
+> of the standard unit, served as `price_anchor_n` on prices and
+> `factor_anchor_n` on conversions, beside the existing `*_places` /
+> `*_periods` reach.  Mass and volume are separate fits, since the standard
+> unit is part of the block.  `tests/test_capeau_dercon.py` (lines 274-353)
+> reproduces the three synthetic fits here: the first two differ in
+> `factor_anchor_n` (12 against 1), dropping the single kg report leaves the
+> native sachet price estimated with the comparison `unanchored` and a count
+> of 0, held-out metric reports leave the count, and price and package
+> components are counted separately.  Documented in
+> `docs/guide/metrology.md` (Uncertainty and validation) and
+> `docs/api/metrology.md`.  No cache key moves (Metrology is read-side).
+
+### Close #1971 (verified at base `04325397a`)
+
+> Fixed by remedy 1, as ruled in #1957 Q4 (a), and released in v0.20.0.
+> - Commit `eb002f949`, merged in #1980 (`f53fee238`), adds
+>   `null_read_audit._is_output_parquet` (`lsms_library/null_read_audit.py:198`);
+>   `audit_read` returns early (`:255`) for a parquet in the library's output
+>   layouts under `data_root()`: `{C}/var/`, `{C}/_/`, `{C}/{wave}/_/`, and
+>   the private Make roots.  Both instances here fall in those layouts: Niger
+>   `var/crop_production.parquet` and Malawi `2024-25/_/plot_features.parquet`.
+> - Raw sources and external parquets are still audited
+>   (`tests/test_null_read_guard.py::test_library_parquets_use_the_declared_column_check`,
+>   `::test_raw_sources_still_get_the_parse_check`), and Site B still checks
+>   required declared columns on every serve.
+> - No cache key moved (`null_read_audit` callables are in `_EXCLUDED_CALLABLES`).
+>
+> Not done: re-running the corpus null-read census this issue asked for.
+
+### Close #2114 (verified at base)
+
+> Fixed on development by `0007a569f`, merged in #2127 (`4cc9d1a8c`).
+> `Tanzania/2008-15/Documentation/LICENSE.org` line 3 now points to catalog
+> 3814 (the Uniform Panel Dataset), and `SOURCE.org` links the original-round
+> holdings under `Data/NPS-R1` to `NPS-R4` to their own entries (76, 1050,
+> 2252, 2862; lines 36-41).  Documentation only; nothing served moves.
+
+### Close #1983 (after #2155, merged in base)
+
+> The acceptance criteria are met or handed on:
+> 1. Inventory (criterion 1): #2109 (`c7ea2da23`), regenerated under #2155;
+>    `scripts/generate_missing_codes.py`.
+> 2. Codes and suspicious patterns with evidence (criterion 2): tier A
+>    (generated, `countries/{C}/_/missing_codes_tier_a.yml`), tier B
+>    decisions for Burkina Faso, Mali and Niger with evidence, tier C reported
+>    (`SuspectCodeWarning`).  Remaining unlabelled code-shaped values and
+>    ages 97-99: #2161.
+> 3. Rules applied at the source before aggregation (criterion 3):
+>    `get_dataframe` decodes per file, variable and code; native access via
+>    `missing_codes=False`; `ResidenceMissingCode` keeps a refusal distinct
+>    from a skip.  Remaining: Tanzania's tier-A table after #2127 (#2158),
+>    ruling 3's 14 `Manquant` mappings (#2159), ruling 5's acquisition scan
+>    (#2160), and the four queued migrations below (new issue).
+> 4. Mali regression tests (criterion 4) and 5. published coverage
+>    (criterion 5): #2020, #2109, #2155 (`docs/guide/missing-codes.md`,
+>    `missing_code_reports()`, the stamped `lsms_missing_code_audit`).
+
+### New issue (residual of #1983 §9.3): four queued missing-code migrations
+
+> Title: Move the four remaining local missing-code fixes into `missing_codes.yml`
+>
+> #2155 moved five local masks into the per-country decision files
+> (`.coder/ledger/1983-missing-codes.md` §9.3).  Four were queued, each with
+> a reason:
+> - `niger.py` community prices (#1088): the code is mixed with a `qty > 0`
+>   rule in one mask; split the code from the rule.
+> - Niger 2011-12 `crop_production.py` (#865): codes inside a unit
+>   reconciliation.
+> - Mali `people_last7days.py` hours: a range rule, not a code; decide
+>   whether it is a decision-file rule at all.
+> - CotedIvoire `stata_missing_map`: Stata format tags, already NaN at the
+>   read; record them in the report rather than move a rule.
+> Each needs a measurement of the served change, and a decision-file edit is
+> a cache event for that country (both files are hashed into
+> `Wave._input_hash`).
+
+### New issue (residual of #1966, items 2 and 3)
+
+> Title: Name a make child's original exception when a wave script fails
+>
+> From #1966 (item 1, the fresh-memo fixture, is done on
+> `sweep/framework-20261220`):
+> - Item 3: when a wave script raises inside `make`, the parent raises
+>   `CalledProcessError` (correctly not read as absence), but the original
+>   exception's class and message stay in make's stderr, and a `Feature()`
+>   warning names only `CalledProcessError`.  Attach the child's last stderr
+>   lines, or the original exception's class and message, to the error as a
+>   note.  #1957 item 3 (Tanzania shocks) is one instance.
+> - Item 2 (watch only): `test_gh1288_zero_exit_freshness[Alpha]` once aborted
+>   in its make child with a core dump on a node at load 44 with swap full.
+>   If it recurs, record the node's load and memory.
+
+### New issue (residual of #2092): lazy `cfe` import
+
+> Title: `import lsms_library` spends 2 s importing `cfe` for one helper
+>
+> Profiled on `sweep/framework-20261220` (step `fw-2092prof-1e732b6`):
+> `transformations.py:13 from cfe.df_utils import use_indices` is 2.05 s of
+> the 3.25 s `import lsms_library`, paid by every subprocess (a Uganda
+> `income` Make test runs 20 Python processes).  `Uganda/_/uganda.py`,
+> `Ethiopia/_/ethiopia.py` and `Uganda/_/regions_are_markets.py` import it
+> too.  Importing it inside the functions that call it would cut child
+> start-up by about 2 s.  Cost: `transformations.py` is folded into
+> `framework_imports_fingerprint` for Ethiopia, GhanaLSS and Uganda, and the
+> country modules are build inputs, so measure the hashes; a re-warm of
+> those countries is likely.
+
+### New issue (residual of #2104): additive collapse re-derives every Price
+
+> See ledger §6 Q-2104 for the options and the census.
