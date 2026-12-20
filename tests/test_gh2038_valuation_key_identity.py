@@ -80,3 +80,25 @@ def test_a_blank_geo_column_warns_like_a_null_one():
     with pytest.warns(ValuationLadderWarning, match="resolved to nothing for 3 of 4"):
         out = food_acquired_valued(f, "median_price", threshold=2, geo=geo)
     assert out.Expenditure.iloc[2] == pytest.approx(300.0)
+
+
+@pytest.mark.parametrize("dtype", ["int64", "Int64"])
+@pytest.mark.parametrize("rung", ["median_price", "purchase_gap_median"])
+def test_a_partial_join_keeps_area_codes_exact(dtype, rung):
+    """Cluster d is absent from the map, so the join puts a null in 'Area';
+    the codes of a and b must not round together through float64."""
+    f = _issue_frame()
+    if rung == "purchase_gap_median":          # c becomes a purchase gap
+        f = f.assign(s="purchased", Expenditure=[40., 200., 0., 2000.])
+    f = f.set_index(list("tivjus"))
+    idx = pd.MultiIndex.from_tuples([("1", x) for x in "abc"], names=["t", "v"])
+    geo = pd.DataFrame({"Area": pd.array([2**53, 2**53 + 1, 2**53], dtype=dtype)},
+                       index=idx)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ValuationLadderWarning)
+        kw = {"threshold": 2} if rung == "median_price" else {}
+        out = food_acquired_valued(f, rung, geo=geo, **kw)
+        text = food_acquired_valued(f, rung, geo=geo.astype(str), **kw)
+    assert out.Expenditure.iloc[2] == text.Expenditure.iloc[2]
+    if rung == "median_price":
+        assert out.Expenditure.iloc[2] == pytest.approx(300.0)   # was 210

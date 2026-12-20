@@ -4206,7 +4206,9 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         target = pd.MultiIndex.from_arrays(
             [pd.Series(t).to_numpy(),
              pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
-        joined = g.reindex(target)
+        # GH #2038: an unmatched cluster puts a null in each column, and a
+        # numeric area code would then pass through float64; join objects.
+        joined = g.astype(object).reindex(target)
         if support is not None:
             support.check_geography(g, target, joined)
         # A rung that RESOLVES TO NOTHING was not available, whatever
@@ -4395,7 +4397,9 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
         target = pd.MultiIndex.from_arrays(
             [pd.Series(t).to_numpy(),
              pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
-        joined = g.reindex(target)
+        # GH #2038: an unmatched cluster puts a null in each column, and a
+        # numeric area code would then pass through float64; join objects.
+        joined = g.astype(object).reindex(target)
         has_v = _identified(v)
         columns = [str(c) for c in geo.columns]
         for col in geo.columns:

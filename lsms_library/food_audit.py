@@ -76,8 +76,8 @@ def _check_price_labels(exact, observed, name, *, geography=False):
     labels = pd.Series(observed[present]).astype(str)
     if geography and labels.str.fullmatch(r"__nogeo_[0-9]+__").any():
         raise ValueError(f"The {name!r} labels include a reserved missing geography token.")
-    # A nullable integer key can pass through float64 in _level_or_column.
-    # Compare partitions, not just the original keys' string spellings.
+    # Compare partitions, not just the original keys' string spellings: two
+    # values with one spelling (1 and '1') pool in the ladder.
     if not np.array_equal(pd.factorize(exact[present])[0], pd.factorize(labels)[0]):
         raise ValueError(f"Distinct {name!r} keys have the same string representation.")
 
@@ -106,7 +106,7 @@ def _validate_ladder_keys(frame, scope):
         values = pd.Series(raw)
         if name == "j" and values.isna().any():
             raise ValueError("Provide a known food item for each acquisition.")
-        _check_price_labels(raw, tr._level_or_column(normalized, name), name,
+        _check_price_labels(raw, tr._key_values(normalized, name), name,
                             geography=name == "v")
         if name != "v":
             groups.append(values)

@@ -365,6 +365,18 @@ Per item, below.
   `test_a_blank_geography_does_not_pool` now passes as a plain test; new
   `tests/test_gh2038_valuation_key_identity.py` reproduces the issue's table
   (Int64 u and v: 210 -> 120 and 300; `''` v: 210 -> 300).
+- **Follow-up commit (node run of the first).** 4 failures in
+  `tests/test_food_valuation_support.py::test_geography_checks_exact_cluster_before_join`:
+  the #1998 support diagnostic REFUSED an Int64 cluster key because the
+  ladder used to round it; the ladder is now exact, so the refusal no longer
+  fires.  Finished the job rather than keep a refusal for a fixed defect:
+  the geo join now reindexes an object copy of the map (an unmatched cluster
+  used to put a null in a numeric `Area` and pass it through float64, the
+  issue's "partial geography join" clause), and `food_audit.
+  _validate_ladder_keys` reads `tr._key_values`, what the ladder now reads.
+  Three support tests that pinned refusals now pin agreement with the text
+  spelling; a refusal remains where two values share one spelling (`1` and
+  `'1'`).
 - **Not done.** The issue's "integer and string spellings of a wave collide"
   and "inconsistent period or currency metadata" clauses: `t` is served as
   text corpus-wide, and the currency check is #1998's diagnostic; no code
