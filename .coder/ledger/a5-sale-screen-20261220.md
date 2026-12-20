@@ -92,7 +92,7 @@ imports it.
 | ledger, accessor, lever | reuse | The ruling names Site Q's |
 | warning class | new subclass (`SaleAboveHarvestWarning(QuantityImplausibleWarning)`) | Ruling, after #1755 |
 | comparable set | new (`comparable_sets.py`) | No existing per-country declaration of comparability.  `population.yml` is the template for placement and validation |
-| comparison | new, generic `Kind` (part, whole, unit and condition columns, value) | So #2112 (`Value_sold` against a harvest value) and #2123 (`plot_inputs` `Quantity_purchased` against `Quantity`, `Unit_purchased` against `u`) are each ONE `KINDS` entry.  The loader refuses an unregistered kind, so neither can be declared before it is built |
+| comparison | new, generic `Kind` (part, whole, unit and condition columns, value) | So #2112 (`Value_sold` against a harvest value) and #2123 (`plot_inputs` `Quantity_purchased` against `Quantity`, `Unit_purchased` against `u`) would each be a new `Kind`, plus a site constant, a warning subclass and one line in each of `_format_quantity_report` and `_emit_quantity_report`.  #2123 fits today's shape (`conditions: not-recorded`); #2112, two currency amounts, also needs an optional unit pair in `_partition`.  No test exercises a second kind.  The loader refuses an unregistered kind |
 
 ## §6 Open questions for the human
 
@@ -463,9 +463,15 @@ judged, against each issue's raw rule:
 
 **Later instances.**  A comparison is a `Kind`: table, part, whole, unit and
 condition columns, and a value column.
-- #2112 (`Value_sold` against a harvest value) is one more `KINDS` entry.
+- Each later instance is a new `Kind`, plus a site constant, a warning
+  subclass, and one line in each of `_format_quantity_report` and
+  `_emit_quantity_report`.
 - #2123 (`plot_inputs` `Quantity_purchased` against `Quantity`, with
-  `Unit_purchased` against `u`) is another.
+  `Unit_purchased` against `u`) fits today's shape.  `plot_inputs` records no
+  condition, so its sets would declare `conditions: not-recorded`.
+- #2112 (`Value_sold` against a harvest value) compares two currency amounts,
+  so it also needs the unit pair to be optional in `_partition`.
+- No test exercises a second kind.
 - The loader refuses an unregistered kind, so neither can be declared before
   it is built.
 - #2071 stays its own issue.
@@ -499,8 +505,10 @@ sale pairs can be judged.**
 > as a second `KINDS` entry in `lsms_library/comparable_sets.py`.  The
 > mechanism, lever and per-country YAML are in place (ruling A5).  The kind
 > needs:
-> - its own site and warning subclass;
-> - the value column pair;
+> - its own site and warning subclass, and one line in each of
+>   `_format_quantity_report` and `_emit_quantity_report`;
+> - the value column pair, with the unit pair made optional in `_partition`
+>   (two currency amounts have no unit labels to compare);
 > - a Nigeria W1/W2 declaration, with the reference-period evidence of the
 >   2026-12-20 Nigeria `CONTENTS.org` entry.
 >

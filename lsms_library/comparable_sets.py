@@ -92,9 +92,15 @@ A kind is a table, a PART column, a WHOLE column, a pair of unit columns, a
 pair of condition columns and a value column (:class:`Kind`).  The sale-value
 screen (GH #2112: ``Value_sold`` against ``Value_harvested``) and
 purchase-above-use (GH #2123: ``plot_inputs`` ``Quantity_purchased`` against
-``Quantity``, units ``Unit_purchased`` against ``u``) are each one more entry
-in :data:`KINDS` plus their sets.  Neither is registered, so a file naming
-them is refused today.
+``Quantity``, units ``Unit_purchased`` against ``u``) would each be a new
+:class:`Kind`.  Each also needs its own site constant and warning subclass in
+``quantity_audit``, plus one line in each of ``_format_quantity_report`` and
+``_emit_quantity_report``, which are keyed to a site.  #2123 fits the current
+shape: ``plot_inputs`` records no condition, so its sets would declare
+``conditions: not-recorded``.  #2112 compares two currency amounts, so it also
+needs the unit pair to be optional, a change to :func:`_partition`.  No test
+exercises a second kind.  Neither is registered, so a file naming either is
+refused today.
 
 Cache
 -----
