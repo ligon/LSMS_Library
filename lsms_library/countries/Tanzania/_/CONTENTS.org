@@ -4840,8 +4840,10 @@ family row, where a hired No gets a zero row; that is the existing
 helper's rule for both waves (a family row needs a reported day).
 [2026-12-20, GH #2115 ruling Q5: those fourteen plots now get a family row
 of 0 keyed =::plot_labor::gate-zero= (1,031 family rows, 608 households;
-the 1,017 positive rows are unchanged), and 2020-21's 80 likewise.  See the
-2026-12-20 plot_labor entry below.]
+the 1,017 positive rows are unchanged), and 2020-21's 80 likewise.  The
+wave script's last refusal above ("no family row results") now reads "no
+family row of reported days": a gate zero does not show that the merge
+brought any days.  See the 2026-12-20 plot_labor entry below.]
 
 Not done here:
 - =AG_SEC_3B_time.dta= (short rains) is not read: 20 of its observed day
