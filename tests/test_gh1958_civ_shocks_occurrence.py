@@ -322,9 +322,10 @@ def test_2021_22_served_rows_are_the_followed_up_rows_with_their_answer_and_date
     assert got['Experienced'].eq(True).all()
     assert got['Rank'].isna().all()
     assert len(got) == 7528
-    dates = raw.loc[followed & raw['menage'].notna(), 's14bq03'].astype(str).str.strip()
-    dated = dates.str.fullmatch(r'\d{4}-\d{2}-\d{2}')
-    # The core collapse keeps one row of each repeated key, so the served dates
-    # are at most the file's.
-    assert got['Year'].notna().sum() <= int(dated.sum())
-    assert set(got['Month'].dropna().astype(int)) <= set(range(1, 13))
+    # Every followed-up row carries a YYYY-MM-DD date in 2020-2022 (measured
+    # cold 2026-12-20; the core collapse of the 23 repeated keys keeps one row each).
+    dates = raw.loc[followed, 's14bq03'].astype(str).str.strip()
+    assert dates.str.fullmatch(r'\d{4}-\d{2}-\d{2}').all()
+    assert got['Year'].value_counts().to_dict() == {2021: 4826, 2022: 2464, 2020: 238}
+    assert got['Month'].notna().all()
+    assert set(got['Month'].astype(int)) == set(range(1, 13))
