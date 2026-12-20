@@ -81,6 +81,15 @@ Per item, below.
   EHCVM rounds).  Correction (as the triage recommends) or an announced
   served-value change?  The commit treats it as a correction; the
   per-country measurement is in the #2057 section.
+- **Q-2084 (prior-estimate donors in the non-purchase rungs).** #2147
+  withholds them from the purchase-gap rung; `median_price` and `own_price`
+  still use them, now reported (`valuation_prior_donors`).  Options: (a)
+  leave them, reported (done); (b) withhold them from both rungs too, by the
+  same predicate (`_purchase_gap_donors`), so a non-purchase is never priced
+  from an estimate; (c) (b) as an opt-in.  (b) moves served
+  `food_expenditures(valuation=...)` values in every country that registers
+  such a purchase; read-path, so no hash moves.  Census: the #2084 section.
+  Recommendation: (b), for one donor rule across the three rungs.
 - **Q-2012 (object columns at the writer).** See the #2012 section (Group 4):
   whether the writer should also store an all-number object column as a
   number (the #2083 second instance), against the #2031 triage's preference
@@ -503,8 +512,9 @@ Per item, below.
   `.part` file renamed into place.  The blob is trusted by its content
   address, as `get_dataframe` trusts it; it is not re-hashed (a re-hash would
   cost a full read of each file).  A miss falls through to the unchanged
-  permission gate.  `_require_md5=True` was not used because seven existing
-  test doubles of `_dvc_cache_path` take one positional argument; the
+  permission gate.  `_require_md5=True` was not used because the existing test doubles
+  of `_dvc_cache_path` (four in `test_gh763`, one each in `test_gh1276` and
+  `test_gh2110`) take positional arguments only; the
   containment check covers the same hazard and also rejects their
   non-cache fakes, so those tests keep exercising the remote route.
 - **Hash.** 0 of 559 / 2,345 / 45 / 38 (`fw-2024-9146ce9`), as #917 measured
@@ -514,6 +524,116 @@ Per item, below.
   reached; the extension survives; no partial file; a missing blob, five bad
   sidecars, a blob in another root, an untracked file and an acquisition all
   reach the gate).
+
+### #2128 — `harvest_kg_factors` judges the SERVED factor against the label's stated mass (Group 3, report only)
+
+- **Reconcile.** Open.  At base `kg_survey_off_label` (#1436) judges only
+  the survey's own line total (`Quantity_kg`, layer `survey_kg`) against the
+  mass the unit's label states; a factor served by `reported`, `shipped`,
+  `survey_median` or `inferred` was never compared with the label.  The
+  Uganda rulings lane stopped U8 (#2129) on exactly this disagreement (46 of
+  138 2009-10 Q6d reports pass `_screen_reported_factors` while more than 10x
+  from the stated mass) and asks the maintainer whether to add a screen rule;
+  its branch adds no label-mass column or attr (`git diff
+  04325397a...origin/sweep/uganda-rulings-20261220 -- transformations.py`:
+  two `volume_as_mass` docstrings only), so nothing here duplicates it.  This
+  column is the measurement that question needs.
+- **Idiosyncrasy.** A unit label can state its own mass (`Sack (100 kgs)`,
+  `Basket (2 kg)`, `Gram`) while the ladder serves the row a factor from a
+  higher layer that contradicts it: Uganda's `Gram` beside a reported 100 kg
+  per unit (the issue: 14 of 22 Gram lines).  A volume label (`Litre`, `Tin
+  (20 lts)`) states no mass; an unsized container (`Sack`) states nothing.
+- **Done (reuse, no new rule).** The label's mass is
+  `_seeded_kg_factors(df, volume_as_mass=False)` (KNOWN_METRIC plus the
+  label parser, mass only, no declaration), the band and record are
+  `_survey_kg_off_label`'s (0.1x-10x, `{band, sized, low, high, by_wave}`)
+  plus `by_source`.  Three columns appended to the factors frame (`kg_label`,
+  `kg_label_ratio`, `kg_used_off_label`) and `attrs['kg_used_off_label']`.
+  Rows `survey_kg` serves are left to `kg_survey_off_label` (no row judged
+  twice); a missing-unit sentinel is not judged.  No factor, layer or served
+  quantity moves; the column-list pin in `tests/test_crop_kg_factor.py`
+  gains the three names.
+- **Census** (`fw-g3census2-f187d12`: one warm private root, base
+  `04325397a` then head with the three patches; 16 crop countries,
+  GhanaLSS has no `u`): the factor frame's original columns, the
+  `kg_per_unit` sum, the source counts, `kg_survey_off_label` and the whole
+  `harvest_kg` output are identical base and head in all 15.  332,496 rows
+  judged (a served factor beside a label stating a mass); 198 off the label,
+  all on the `reported` layer: Uganda 161 (137 low, 24 high: `Sack (100 kgs)`
+  74, `Sack (120 kgs)` 46, `Gram` 15, `Sack (50 kgs)` 13, ...), Burkina Faso
+  37 low (`Sac gros (100kg)` 32, `Sac moyen (50kg)` 5).  None elsewhere.
+- **Residuals (drafted below).** `harvest_kg` does not carry the factor
+  frame's attrs onto its output, so the record is reached through
+  `harvest_kg_factors`; Metrology does not surface it; a screen rule is the
+  Uganda lane's §6 question, not this item.  The issue's second count (raw
+  Q6d, 232 of 28,728 pairs) is about a factor the ladder does not serve:
+  since the Uganda lane's `7a0650200` (U8, ruling G5) 2009-10's Q6d is
+  `KgFactor_raw`, which no kg rung reads, and a static test there forbids a
+  rung naming it; judging it against the label needs its own diagnostic or
+  a ruling.
+
+### #2084 — `median_price` / `own_price` report donors whose amount is itself an estimate (Group 3, report only)
+
+- **Reconcile.** Open.  #2147 keeps out of the purchase-gap donors every
+  purchase whose `Derivation` marks an amount estimated from other households,
+  a suspect lot or a withheld value (`PURCHASE_GAP_DONOR_CLASSES`,
+  `_purchase_gap_donors`).  The two non-purchase rungs still take every
+  usable purchase as a donor.
+- **Idiosyncrasy.** Several countries serve purchases whose `Expenditure` is
+  a registered estimate (Niger `flagged-purchase-local-median`, the EHCVM
+  7-day last-purchase value), so a produced or gifted row priced from them is
+  an estimate of an estimate, and nothing said so.
+- **Done (reuse).** The classification is `_purchase_gap_donors`, the same
+  predicate and classes the purchase-gap rung uses.  For each rung that ran,
+  `attrs['valuation_prior_donors']` = `{provenance, non_donor_classes,
+  donor_rows, prior_rows, prior_by_key, <rung>: {valued,
+  from_cell_with_prior, all_prior, amount_from_cell_with_prior}}`, counted on
+  the cell that priced each row (only usable donors count, so a prior
+  purchase with no unit value is not a donor); `provenance: 'unknown'` and
+  `None` counts without a `Derivation` column.  `valuation_support` gains
+  `donor_prior_assignments` (prior donors in the cell that priced the row).
+  `food_expenditures_from_acquired` carries the record.  No value moves;
+  withholding is §6 Q-2084.
+- **Census** (`fw-g3census2-f187d12`, 22 food countries,
+  `food_expenditures(basis='total', valuation=...)`): every frame identical
+  base and head (rows, fingerprint, sums).  Only Niger serves prior-estimate
+  purchases: 9,355 of 434,006 donor rows (each carries both
+  `flagged-purchase-local-median` and `computed-last-purchase-quantity`).
+  `median_price` values 32,550 rows, 5,195 from a cell holding one (41 from
+  a cell of nothing else), 7,596,324.1 FCFA; `own_price` values 1,305, all
+  64 from such a cell are from a cell of nothing else, 243,425 FCFA.  Eleven
+  countries report 0; eight carry no `Derivation` column in `food_acquired`
+  and report `provenance: 'unknown'` (Cambodia, Ethiopia, EthiopiaRHS,
+  GhanaSPS, Guatemala, Panama, Serbia, Uganda); Nepal (`cluster_features`)
+  and Peru (`food_acquired`) raise "no configured wave source or country
+  builder" base and head.
+- **A pin moved.** `test_purchase_gap_valuation.py::TestExistingRungsUnchanged`
+  pinned the attrs of an existing-rung call to three keys ("no new attrs
+  key"); it now names the fourth.
+
+### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
+
+- **Reconcile.** Open.  `_collapse_duplicate_index` sums the additive
+  measures after `_harmonize_country_frame` drops an undeclared level
+  (`visit`, `passage`); totals are right, but a group whose quantity came
+  from one row and amount from another becomes a pair no respondent gave.
+- **Idiosyncrasy.** Multi-visit food modules (Niger ECVMA passages, the
+  #1997 two passages) record a bill in one visit and a quantity in another.
+  Under `units='iu'` Feature keeps `visit` as a column and sums nothing, so
+  no record arises there.
+- **Done.** `attrs['common_grain_pairing']` on the collapsed country frame
+  (`groups_summed`, `quantity_with_amount_only`, `pair_with_partial`,
+  `by_wave`, the first 50 disjoint keys, `keys_truncated`, `levels`; absent
+  when no group had two rows), and on the `Feature` result as `{kept
+  country: record}`.  Totals, rows and values unchanged.
+- **Census** (`Feature('food_acquired')([c])`, 22 countries, base and head
+  identical frames): three countries sum groups.  Burkina Faso 161,266
+  groups summed, 27 pairing a quantity-only row with an amount-only row, 170
+  mixing a full pair with a partial row, all 2014; GhanaLSS 1,081,487, 0, 3
+  (2016-17); Niger 56,988, 0, 4 (2011-12 3, 2014-15 1).  No record elsewhere.
+- **A pin moved.** `test_gh1499_numeric_additive.py` pinned
+  `out.attrs == before.attrs` on the Feature route; it now excludes the new
+  key.
 
 ## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
 
@@ -531,6 +651,20 @@ in `local_tools.df_data_grabber` moves 559 / 2,315 / 45 / 11
 (`fw-posctl2-5ef0360`).  So each of the four probes sees an edit that
 reaches it.
 
+Group 3 (fw-g3b, three patches on `f187d123a`): 0 / 0 / 0 / 0 against base.
+Controls (`fw-posctl3-f187d12`): a statement in `harvest_kg_factors` moves
+0 / 0 / 0 / 0, and so do statements in `food_acquired_valued` and
+`feature._collapse_duplicate_index` (see the item rows): none of the three is
+in a build fingerprint, and no country or wave script calls them at build
+time (`rg` over `countries/**/*.py`: `harvest_kg` appears only in comments
+and in an `ethiopia.py` docstring), so 0 is the expected reading, not a hole
+in the probe; the probe's own reach is the `food_kg_factors` control above.
+Served values: `fw-hfood3-f187d12` (the three patches, in the warm root
+`fw-headfood-5c83100` built at that commit, whose hashes equal base) against
+`fw-extvals-base`: 532 of 532 food cells identical (22 countries,
+`food_acquired` and six `food_expenditures` modes).  The crop, valuation and
+`Feature` comparisons are in the item sections (`fw-g3census2-f187d12`).
+
 | item | step | tests | mutants |
 |---|---|---|---|
 | #2162 | fw-2162-667a2d1 | 152 passed, 2 skipped, 1 xfailed, 18 errors (all in `TestQuantityRuleDelivered` fixtures: `make` OOM, Error 137, the step's memory); rerun of those 18 at 30G (fw-2162d2-667a2d1): 18 passed in 1,964 s | B, G killed; C survived, equivalent under pandas 3 (`astype(str)` keeps NA); C2, C3 killed (fw-2162c2) |
@@ -545,6 +679,7 @@ reaches it.
 | #2038 | fw-2038-cc699c2, fw-2038b-14350ae, fw-2110-b20da8a, fw-2024-9146ce9 | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d1 (the median rung's join unpatched) killed; d2 (the purchase-gap join) SURVIVED in fw-2110, no test told the two joins apart: test added in `7e9a9f4ec`, then killed (fw-2024) |
 | #2110 | fw-2110-b20da8a | 423 passed (2110 file, 1276 x2, staged reacquisition, provenance, data_access) | M2110a-d killed |
 | #2024 | fw-2024-9146ce9 (patch applied to `9146ce997`, = the #2024 commit) | 237 passed (2024 file, gh763, 1276 secondary fallback, 2110, 1051c, data_access, the 2038 pair) | M2024a (branch off), b (cache-containment check off), c (acquisition also served), d (`files/md5` layout ignored), e (a `.part` left) killed |
+| #2128, #2084, #2032 | fw-g3-f187d12, fw-dbg2032b, fw-g3b-f187d12 (the three patches on `f187d123a`) | fw-g3: 11 failed, 1,174 passed: 7 `test_gh1499` Feature-route pins of `attrs == before` and 3 `TestExistingRungsUnchanged` pins of the attrs keys (both pins moved, below), 1 a test double that ignored `currency='index'` (its `visit` level was relabelled `currency`); rerun fw-g3b: 648 passed, 5 skipped | M2128a, b, M2084a-d, M2032a killed (fw-g3); M2032b-e killed in fw-g3b (b-c re-run because fw-g3's kills came from a test failing unmutated); M2084e (`usable & prior_s` -> `prior_s`) SURVIVED and is equivalent: `prior = pool & ~prior_donor`, the rung's price is `_pool_value / _pool_qty` masked to `pool` and passes no `weight_col`, so `prior` is a subset of `usable` on every input |
 
 ### #2136 — Metrology anchor counts (Group 2): already resolved at base
 
