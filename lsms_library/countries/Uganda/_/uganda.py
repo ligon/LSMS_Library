@@ -2147,8 +2147,45 @@ def _production_observations(df, cm, cond, source_ref, slot, where):
     return token, locator, locator + '/slot:' + str(physical_slot)
 
 
+# Where a crop's harvest status is recorded, by wave and visit (GH #2153,
+# ruling 2026-12-19, U10).  Q5.2 "Is crop still immature?" {1 Yes, 2 No}
+# from 2011-12; Q5.3 "Did you harvest [crop] from this plot?" {1 Yes, fully
+# harvested; 2 Yes, partially harvested; 3 No} from 2018-19.  2005-06 to
+# 2010-11 ask neither.  Passed to crop_production_for_wave as ``status=`` by
+# the wave scripts.
+CROP_STATUS = {
+    '2011-12': {'A': {'immature': 'a5aq5_2'}, 'B': {'immature': 'a5bq5_2'}},
+    '2013-14': {'A': {'immature': 'a5aq5_2'}, 'B': {'immature': 'a5bq5_2'}},
+    '2015-16': {'A': {'immature': 'a5aq5_2'}, 'B': {'immature': 'a5bq5_2'}},
+    '2018-19': {'A': {'immature': 's5aq05_2', 'harvested': 'harvest'},
+                'B': {'immature': 's5bq05_2', 'harvested': 'harvest_b'}},
+    '2019-20': {'A': {'immature': 's5aq05_2', 'harvested': 'harvest'},
+                'B': {'immature': 's5bq05_2', 'harvested': 'harvest_b'}},
+}
+
+#: The served ``harvest_status`` values.  ``mature``: Q5.2 says the crop is
+#: not immature and no Q5.3 answer is recorded (before 2018-19 Q5.3 is not
+#: asked).
+HARVEST_STATUS_IMMATURE = {1: 'immature', 2: 'mature'}
+HARVEST_STATUS_HARVESTED = {1: 'fully_harvested', 2: 'partially_harvested', 3: 'not_harvested'}
+
+
+def _harvest_status(df5, sc, where):
+    """One AGSEC5 record's harvest status (U10): Q5.3's answer where recorded,
+    else Q5.2's; NA where neither is (``sc`` names the two columns)."""
+    out = pd.Series(pd.NA, index=df5.index, dtype='object')
+    for key, labels in (('immature', HARVEST_STATUS_IMMATURE),
+                        ('harvested', HARVEST_STATUS_HARVESTED)):
+        if not (sc or {}).get(key):
+            continue
+        code = _to_int_code(_require(df5, sc[key], where, f'harvest status ({key})'))
+        for c, label in labels.items():
+            out = out.mask(code.eq(c).fillna(False).to_numpy(dtype=bool), label)
+    return out
+
+
 def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
-                             *, source_refs):
+                             *, source_refs, status=None):
     """Build canonical ``crop_production`` for one Uganda UNPS wave.
 
     Parameters
@@ -2226,6 +2263,10 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``local_tools.source_fingerprint`` from the same paths it reads.
         A dvc identity contains the source name and SHA256 of its sidecar,
         not a raw-file MD5. Synthetic callers supply synthetic references.
+    status : dict, optional
+        Per-season ``{'immature': col, 'harvested': col}`` naming the
+        harvest-status questions (``CROP_STATUS[t]``; GH #2153).  ``None``
+        (the default, and any season it omits) serves ``harvest_status`` NA.
 
     Raises
     ------
@@ -2245,9 +2286,13 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``Quantity`` (Float64), ``Quantity_sold`` (Float64),
         ``Value_sold`` (Float64), ``Unit_sold`` (string, the unit the SALE
         was reported in -- GH #824), ``Condition_sold`` (string),
-        ``harvest_month`` (Int64 1-12), ``intercropped`` (boolean) and
+        ``harvest_month`` (Int64 1-12), ``intercropped`` (boolean),
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
-        column or the household reported none).
+        column or the household reported none) and ``harvest_status``
+        (string: ``immature`` / ``mature`` / ``fully_harvested`` /
+        ``partially_harvested`` / ``not_harvested``, the record's own
+        answer, on the rows the record already yields; no row is added for a
+        status alone, GH #2153).
 
         ``Unit_sold`` / ``Condition_sold`` are NA -- never a sentinel --
         where the wave records no such column, where the household reported
@@ -2319,6 +2364,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             continue
 
         w = f"{t!r}][{season!r}"
+        hstatus = _harvest_status(df5, (status or {}).get(season), w)
         hh = _format_agsec_hhid(_require(df5, cm['hhid'], w, 'household id'), t)
         parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
         plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
@@ -2443,6 +2489,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'Condition_sold': csold.values,
                 'harvest_month': hm.values,
                 'KgFactor':      kgf.values,
+                'harvest_status': hstatus.values,
             })
             # intercropped flag (plot-level) joined from THIS SEASON's crop
             # roster -- AGSEC4A for season A, AGSEC4B for season B.  A wave
@@ -2457,7 +2504,8 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             pieces.append(piece)
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-            'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor']
+            'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor',
+            'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -2492,6 +2540,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     # coercion branch at all (GH #645).
     df['Unit_sold'] = df['Unit_sold'].astype('string')
     df['Condition_sold'] = df['Condition_sold'].astype('string')
+    df['harvest_status'] = df['harvest_status'].astype('string')
 
     # u may be NaN (e.g. 2018-19 harvest side has no unit label); fill
     # with a sentinel so it can be an index level without null-index

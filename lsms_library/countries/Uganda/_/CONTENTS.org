@@ -7883,3 +7883,54 @@ parcel the household reported as unchanged since 2015-16: their size was
 preloaded and is not in the release (U15, GH #2126, stopped).
 =tests/test_gh2101_uganda_measured_area.py=.
 
+* crop_production: harvest_status on existing rows (GH #2153, U10, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: an optional =harvest_status= on existing
+=crop_production= rows, with no status-only rows.
+
+What the instrument records, per AGSEC5A / 5B crop record
+(=uganda.CROP_STATUS=):
+- 2005-06 to 2010-11: neither question below; served NA.
+- 2011-12, 2013-14, 2015-16: Q5.2 "Is crop still immature?" (=a5aq5_2= /
+  =a5bq5_2=, 1 Yes / 2 No).
+- 2018-19, 2019-20: Q5.2 (=s5aq05_2= / =s5bq05_2=) and Q5.3 "Did you harvest
+  [crop] from this plot?" (=harvest= / =harvest_b=: 1 fully harvested, 2
+  partially harvested, 3 No).
+Served value: Q5.3's answer where recorded (=fully_harvested=,
+=partially_harvested=, =not_harvested=), else Q5.2's (=immature=, =mature=),
+else NA. The two never conflict in the release: no record answers both
+"immature" and Q5.3. Every condition-slot row of a record carries the
+record's status.
+
+No row is added: a record whose only answer is its status (an immature crop,
+a partial harvest with no quantity) still yields no row, because
+=crop_production= keeps a row only where a quantity, a sale or a value is
+recorded. So the column describes the rows that exist, not the crops the
+roster lists. In particular, 2019-20 visit B has 109 records "partially
+harvested" with both quantity slots blank: they stay absent. 2018-19 visit B
+records "fully harvested" on all 7,041 records, which looks like a release
+property rather than a field fact.
+
+Served cold (patched =f487ba43c= against base =04325397a=): 134,164 rows,
+unchanged; every other column frame-equal. Rows by wave and visit:
+
+| wave    | visit | fully | partially | not | mature | immature |    NA |
+|---------+-------+-------+-----------+-----+--------+----------+-------|
+| 2009-10 | A / B |       |           |     |        |          | 11,989 / 10,920 |
+| 2010-11 | A / B |       |           |     |        |          | 11,638 / 9,413 |
+| 2011-12 | A     |       |           |     | 10,858 |          |       |
+| 2011-12 | B     |       |           |     |  9,384 |        1 |       |
+| 2013-14 | A     |       |           |     |  8,759 |          |       |
+| 2013-14 | B     |       |           |     |  8,885 |        2 |       |
+| 2015-16 | A     |       |           |     | 10,674 |        1 |     1 |
+| 2015-16 | B     |       |           |     |  8,961 |        2 |       |
+| 2018-19 | A     | 6,814 |       304 |  34 |      1 |          |       |
+| 2018-19 | B     | 8,477 |           |     |        |          |       |
+| 2019-20 | A     | 8,223 |       144 |     |        |          |       |
+| 2019-20 | B     | 8,679 |           |     |        |          |       |
+
+Wired through a =status== keyword the five wave scripts pass, so a caller
+that names no status (every synthetic test) serves NA. A named status column
+absent from the source raises =CropColmapError=.
+=tests/test_gh2153_uganda_harvest_status.py=.
+

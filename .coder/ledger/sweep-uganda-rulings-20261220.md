@@ -397,3 +397,31 @@ GPS column in 2009-10 ... 2013-14, and `Area` equals it wherever it exists).
 factor-free; MeasuredArea joins that list, with its own assertion. Mutants:
 fallback to `Area` -> 2 failed; dropping the screen -> 2 failed.
 
+### U10 / #2153 -- harvest_status on existing crop_production rows (commit 8)
+
+Idiosyncrasy named: the status questions change by wave (none before
+2011-12; Q5.2 immature from 2011-12; Q5.3 full / partial / none from 2018-19),
+and `crop_production` keeps a row only where a quantity, sale or value is
+recorded, so most status-only records (immature crops; 2019-20 B's 109
+partial harvests with blank quantities) have no row to carry the status.
+
+Count first (step `ugr-u10cnt`, raw): Q5.2 x Q5.3 never both "immature" and
+answered; 2018-19 B is `harvest_b == 1` on all 7,041 records.
+
+Design: `CROP_STATUS` + `_harvest_status` in `uganda.py`; a `status=` keyword
+on `crop_production_for_wave` (default None -> NA) passed by the 2011-12 ...
+2019-20 wave scripts, so the many synthetic tests that build from
+`CROP_COLMAPS` are untouched. Optional in Uganda's `data_scheme.yml`; not
+declared canonically (the ruling did not ask for it).
+
+Measured (step `ugr-u10pre`, patch on `f487ba43c`, cold, against base): rows
+134,164 = 134,164; every other column frame-equal; counts in CONTENTS.
+
+Tests: `tests/test_gh2153_uganda_harvest_status.py` (precedence, Q5.2-only
+season, no status-only row, every slot row, no wiring -> NA, absent column
+refused, wiring per wave script; held: status is the only difference from an
+unwired build, values in the vocabulary, > 99% populated in the asking
+waves). `test_gh1204_uganda_crop_wave_coverage.py` pins the native column
+list; harvest_status joins it. Mutants: Q5.2 over Q5.3 -> 3 failed; status
+admitting rows -> 3 failed.
+

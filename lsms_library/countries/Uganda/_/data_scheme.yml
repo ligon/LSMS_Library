@@ -324,6 +324,14 @@ Data Scheme:
     KgFactor:
       type: float
       optional: true
+    # The crop record's harvest status (GH #2153, ruling 2026-12-19, U10):
+    # Q5.3 (2018-19 on) where recorded -- fully_harvested /
+    # partially_harvested / not_harvested -- else Q5.2 (2011-12 on) --
+    # immature / mature.  On existing rows only: a status with no quantity,
+    # sale or value adds no row.  Optional: 2005-06 to 2010-11 ask neither.
+    harvest_status:
+      type: str
+      optional: true
     materialize: make
   plot_inputs:
     # Item-level agricultural-input module (GAP 2 parity build).  One row
