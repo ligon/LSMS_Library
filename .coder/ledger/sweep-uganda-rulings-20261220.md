@@ -240,6 +240,13 @@ the 3 "Don't know" pairs kept). Synthetic helpers in
 gained the planting columns (NaN). Mutants: accepting any non-blank month ->
 1 failed; not dropping -> 1 failed.
 
+Missed at the U4 commit, fixed afterwards (found while running the U11 tests):
+`tests/test_gh637_uganda_plot_inputs_season.py` pins the served per-wave row
+counts and the visit-B seed rows (held, Country API). Its three count tests
+failed at `b0abb9dda` by exactly the 467 repeats (27 / 111 / 83 / 61 / 185);
+the pins now subtract them (`SEED_B_REPEATS_DROPPED`), total 149,745 ->
+149,278. The U4 node test run had not included this file.
+
 ### U15 / #2126 -- carry-forward of an unchanged 2018-19 parcel's area: STOPPED on the ruling's condition
 
 Counted BEFORE any build (steps `ugr-u15meta`, `ugr-u15link`, `ugr-u15chk2`,

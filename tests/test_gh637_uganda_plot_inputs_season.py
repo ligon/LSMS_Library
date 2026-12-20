@@ -86,25 +86,36 @@ pytestmark = requires_s3
 # Before it the per-wave counts were 14,123 / 13,554 / 12,358 / 11,834 /
 # 11,981 / 10,367 / 10,134 (84,351), and every row other than a visit-B seed
 # row is unchanged by it.
+#
+# GH #1988 U4 (ruling 2026-12-19) then drops a visit-B seed row that repeats
+# the visit-A planting (same plot, crop, quantity, unit and full planting
+# date): 27 / 111 / 83 / 61 / 185 in 2011-12 ... 2019-20, 467 in all, a
+# registered deletion (`Uganda::plot_inputs::seed-visit-b-repeat`; counts
+# pinned in test_gh1988_uganda_seed_repeats.py).
+SEED_B_REPEATS_DROPPED = {'2011-12': 27, '2013-14': 111, '2015-16': 83,
+                          '2018-19': 61, '2019-20': 185}
 SEED_B_ROWS_BY_WAVE = {
-    '2009-10': 11226,
-    '2010-11': 9875,
-    '2011-12': 9050,
-    '2013-14': 9141,
-    '2015-16': 9686,
-    '2018-19': 7063,
-    '2019-20': 9353,
+    wave: n - SEED_B_REPEATS_DROPPED.get(wave, 0)
+    for wave, n in {
+        '2009-10': 11226,
+        '2010-11': 9875,
+        '2011-12': 9050,
+        '2013-14': 9141,
+        '2015-16': 9686,
+        '2018-19': 7063,
+        '2019-20': 9353,
+    }.items()
 }
 EXPECTED_ROWS_BY_WAVE = {
-    '2009-10': 14123 + 11226,
-    '2010-11': 13554 + 9875,
-    '2011-12': 12358 + 9050,
-    '2013-14': 11834 + 9141,
-    '2015-16': 11981 + 9686,
-    '2018-19': 10367 + 7063,
-    '2019-20': 10134 + 9353,
+    '2009-10': 14123 + SEED_B_ROWS_BY_WAVE['2009-10'],
+    '2010-11': 13554 + SEED_B_ROWS_BY_WAVE['2010-11'],
+    '2011-12': 12358 + SEED_B_ROWS_BY_WAVE['2011-12'],
+    '2013-14': 11834 + SEED_B_ROWS_BY_WAVE['2013-14'],
+    '2015-16': 11981 + SEED_B_ROWS_BY_WAVE['2015-16'],
+    '2018-19': 10367 + SEED_B_ROWS_BY_WAVE['2018-19'],
+    '2019-20': 10134 + SEED_B_ROWS_BY_WAVE['2019-20'],
 }
-EXPECTED_ROWS = sum(EXPECTED_ROWS_BY_WAVE.values())          # 149_745
+EXPECTED_ROWS = sum(EXPECTED_ROWS_BY_WAVE.values())          # 149_278 (149_745 before U4)
 
 # Rows whose source plot is missing (#1358, GH #1120 D3).  2013-14's one
 # season-A row was already served, with a NaN plot; see
