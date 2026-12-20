@@ -342,3 +342,33 @@ is 78% (2,864 of 3,662), with 2,862 linked to a positive area. The stop is
 on the agreement checks, not the link rate: the one stable feature that can
 be compared disagrees on 16%, and the forward check says a parcelID match is
 no better than pairing with another parcel of the same household.
+
+### U5 (i), (ii) / #2122 -- documentation only (commit 6)
+
+Idiosyncrasy named: 2019-20 is the only UNPS wave whose fertilizer USE
+questions ask a unit (1 Kg / 2 Lts; visit-B inorganic unit is `s3bq13a`, no
+`s3bq14a`), while the PURCHASE questions Q7 / Q17 are printed in kg and ask
+none; `plot_inputs` has one `u` for both quantities.
+
+Re-counted on the base build (step `ugr-u5chk2`, served `plot_inputs`, 2019-20,
+organic / mixed / nitrate / phosphate / potash): 85 `Litre` rows, 74 with a
+purchase quantity, 72 equal to use, 2 below, 0 above (the brief's 72 of 74
+confirmed). `Kg` rows: 292 with a purchase quantity, 287 equal, 5 below.
+(A first count that also took pesticide-class rows gave 330 litre rows; those
+have their own unit question and are not the ruling's subject.)
+
+Edits: CONTENTS entry; `nitrogen_kg` and `fertilizer_rate` docstrings
+(`volume_as_mass`). No served value moves.
+
+Hash probe (patch applied in a throwaway clone of `64efbf216`, never
+committed; steps `ugr-hp-u4c` / `ugr-hp-u5doc` / `ugr-hp-ctlN` / `ugr-hp-ctlF`):
+
+| probe | table | wave | btf | fwimp |
+|---|---|---|---|---|
+| docstrings (this commit) | 0 / 559 | 0 / 2,345 | 0 / 45 | 0 / 38 |
+| no-op statement in `nitrogen_kg` | 0 | 0 | 0 | 0 |
+| no-op statement in `food_kg_factors` (positive control) | 75 (Ethiopia 25, GhanaLSS 22, Uganda 28) | 503 (125 / 154 / 224) | 0 | 3 |
+
+So the docstring half is kept. Note the result is stronger than "docstrings are
+normalised": `nitrogen_kg` is in no fingerprint at all.
+

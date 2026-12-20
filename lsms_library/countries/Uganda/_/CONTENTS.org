@@ -7501,11 +7501,13 @@ What it does not settle, left open on purpose:
   and none exceeds it, which suggests litres, but no source says so. The table
   has one =u= for both quantities. Serving the purchase quantity with its own
   unit is a schema decision for the maintainer (GH #2122 residual).
+  /Ruled 2026-12-19 (U5 (i))/: documented, no purchase-unit column; see "plot_inputs:
+  the 2019-20 purchase quantity and litres (GH #2122, U5, 2026-12-20)" below.
 - =nitrogen_kg= and =fertilizer_rate= default to =volume_as_mass=True=, which
   reads 1 litre as 1 kg. Under =volume_as_mass=False= the litre rows no longer
   enter any kg total; under the default they enter 1:1, as every =Litre= row in
   the corpus does. Before this change they entered as =Kg= under either
-  setting.
+  setting. /Ruled 2026-12-19 (U5 (ii))/: the default stays; see below.
 
 Served, cold, base =af21638a8= against this branch, 2019-20 only (no other wave
 moves): fertilizer rows 882, =u= 882 =Kg= -> 788 =Kg=, 85 =Litre=, 9 =Unknown=.
@@ -7810,4 +7812,34 @@ one a visit-B Seed row, and =seed_kg= falls by 68,357 kg (3,137 / 8,047 /
 Measured movement: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U4).
 =tests/test_gh1988_uganda_seed_repeats.py=.
+
+* plot_inputs: the 2019-20 purchase quantity and litres (GH #2122, U5, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19; documentation only, no served value
+moves.
+
+(i) *The purchase quantity has no unit of its own.* In 2019-20 the fertilizer
+use questions ask a unit (1 Kg / 2 Lts; see "plot_inputs -- 2019-20 fertilizer
+use unit" above), but the purchase questions Q7 (organic) and Q17 (inorganic)
+are printed in kg and ask none. =plot_inputs= has one =u= for both
+quantities, so on a =Litre= row =Quantity_purchased= is read in the row's
+=u=. Re-counted on the served base (=04325397a=), 2019-20 fertilizer rows
+(organic, mixed, nitrate, phosphate, potash): 85 =Litre= rows, 74 of them with a
+purchase quantity; 72 report exactly the use quantity, 2 less, none more. On
+the 292 =Kg= rows with a purchase quantity, 287 equal the use quantity, 5 less.
+So the purchase answer on a litre row is almost always the use answer, which
+reads as litres, but no source says so. The ruling: document it; no
+purchase-unit column.
+
+(ii) *A litre counts as a kilogram.* =nitrogen_kg= and =fertilizer_rate= keep
+=volume_as_mass=True= as their default (cross-country ruling), so those 85 rows
+enter both 1:1. Their docstrings now say so. =volume_as_mass=False= leaves
+them out of every kg total.
+
+Cache: none. Probed corpus-wide with the two docstrings applied: 0 of 559
+L2-country, 0 of 2,345 L2-wave, 0 of 45 =build_transforms_fingerprint= and
+0 of 38 =framework_imports_fingerprint= values move. Even a logic edit inside
+=nitrogen_kg= moves none (it is in no build fingerprint), while the same
+one-statement edit inside =food_kg_factors= moves 75 / 503 / 0 / 3 (Ethiopia,
+GhanaLSS, Uganda), the probe's positive control.
 
