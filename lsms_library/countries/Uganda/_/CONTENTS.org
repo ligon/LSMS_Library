@@ -8252,3 +8252,41 @@ lands) is a new issue, drafted in the ledger. Once it lands, 2009-10's Q6d
 can be wired as =KgFactor= and this column retired.
 
 =tests/test_gh2129_uganda_kgfactor_raw.py=.
+
+* household_characteristics: an unknown age and household size -- not changed (GH #2068, U14, 2026-12-20)
+
+Asked by the maintainer on 2026-12-20 (G5 of
+=.coder/ledger/uganda-rulings-20261219.md=, OVERRIDE): fix household size so
+that a member whose age is unknown counts in =log HSize= and in no age
+bracket. The 2011-12 ages of 99 served NA (the entry above) had taken 35
+people out of 28 households' size. The change was conditional: if the right
+rule for a member with no age is unclear, write it up and stop. It stopped;
+=transformations.roster_to_characteristics= is unchanged.
+
+*Why.* In this survey a blank age mostly marks someone who is no longer a
+member, and the age drop in =roster_to_characteristics= has been doing a
+membership filter's work. 2011-12 =GSEC2= =h2q7= ("What is the residential
+status of [NAME]?") on the people that drop excludes:
+
+|                                                    | rows | Left permanently | Guest | Left 6 months ago | Present | NA |
+|----------------------------------------------------+------+------------------+-------+-------------------+---------+----|
+| age blank                                          | 3,320 |           2,827 |   314 |                73 |       1 | 105 |
+| age blank, lived here 1-11 months (=h2q5=)         | 1,297 |           1,165 |    81 |                49 |       1 |   1 |
+| age 99, no birth year (U14's 108)                  |   108 |              93 |     8 |                 5 |       2 |   0 |
+| ... of which lived here 1-11 months (the 35)       |    35 |              28 |     3 |                 2 |       2 |   0 |
+
+The residence filter keeps anyone with =MonthsSpent= > 0, so a person who
+left during the year passes it; the questionnaire then skips the age, and the
+blank keeps that person out of the household. Of the 35 people the ruling was
+about, 28 left permanently and 2 are present members; so the size change U14
+made is a correction for most of them, not a loss. Across waves the blank
+ages that pass the residence filter are 723 (2009-10), 786 (2010-11), 1,222
+(2011-12, before U14), 35 (2013-14), 678 (2015-16) and 658 (2018-19).
+
+The same holds corpus-wide (Nigeria's "IS THIS PERSON STILL A MEMBER" is NO on
+exactly the 5,268 blank ages of 2015Q3), and 23,903 blank-age people with a
+sex would enter household size in 25 countries. Counts, the options and the
+recommendation (leave it, and fix membership first) are in the ledger
+(=.coder/ledger/sweep-uganda-rulings-20261220.md=, round 2), with a drafted
+cross-country issue. So U14's effect on =household_characteristics= stands as
+described in the entry above.

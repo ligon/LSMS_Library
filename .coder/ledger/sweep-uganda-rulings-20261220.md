@@ -679,6 +679,90 @@ Proof that no kilogram moves (three parts):
 Mutant: wiring it as `kg_factor` (test
 `test_2009_10_q6d_is_raw_and_not_the_ladder_factor`).
 
+### U14 side effect / household size -- STOPPED on the ruling's own condition (G5)
+
+Ruling (OVERRIDE): fix household size in this PR, so a member with an unknown
+age counts in `log HSize` and in no age bracket (`roster_to_characteristics`);
+measure every roster country. The coordinator's condition: "If the right rule
+for a member with no age is unclear ..., write it up and stop."
+
+**Counted before any edit** (base `04325397a`, cold, every roster country:
+steps `ugr2-hcb` (builds), `ugr2-u14cnt3` (count, script
+`scripts-ugr/u14b_count.py`), `ugr2-u14chk` / `ugr2-u14ng` / `ugr2-u14ug2`
+(evidence)). The counter replicates the residence filter exactly: for all 35
+countries that build, "kept members with Sex and Age known" equals the sum of
+`round(exp(log HSize))` in the served base table (check 3, all OK). Armenia
+and Nepal do not build at base (no microdata).
+
+| | members newly counted | households | of which NEW rows |
+|---|---|---|---|
+| (a) every wave, as ruled | 23,903 | 12,702 | 360 |
+| ... waves with a residence datum | 6,612 (21 countries) | 4,126 | 283 |
+| ... count-everyone waves | 17,291 (6 countries) | 8,576 | 77 |
+
+By country (members / households / new rows): Nigeria 15,703 / 7,216 / 66;
+Uganda 4,102 / 2,445 / 0 (base; +35 at head); Malawi 1,133 / 561 / 166;
+Timor-Leste 737 / 721 / 0; South Africa 497 / 315 / 10; Liberia 471 / 298 /
+104; Niger 358 / 345 / 5; CotedIvoire 258 / 230 / 0; Mali 116 / 79 / 1;
+Cambodia 109 / 105 / 0; EthiopiaRHS 99 / 96 / 1; Burkina Faso 74; Senegal 74;
+Ethiopia 44; Kazakhstan 41; Benin 24; GhanaSPS 23; Guinea-Bissau 16;
+Pakistan 11; Peru 5; Tanzania 3; Togo 2; China, GhanaLSS, Iraq 1. Every
+column blank: 0 rows anywhere.
+
+**Why it stops: a blank age is mostly a NON-member, not a member of unknown
+age.** The roster questionnaires skip the age question for people who have
+left, so the age `dropna` in `roster_to_characteristics` has been working as
+a membership filter.
+- Nigeria (no residence column; every roster line counts): W3 post-planting
+  `s1q4` "IS THIS PERSON STILL A MEMBER OF THIS HOUSEHOLD?" is `2. NO` on
+  exactly the 5,268 rows with a blank age, and on no other row; W2
+  post-planting `s1q4` is `NO` on 2,168 of the 2,664 blank ages; W2
+  post-harvest `s1q14` "DOES NAME STILL LIVE IN THIS HOUSEHOLD?" is `NO` on
+  1,054 of 1,073.
+- Uganda 2011-12 (`GSEC2`, residence filter `h2q5` = MonthsSpent > 0): of the
+  3,320 blank ages, `h2q7` "residential status" is "Left permanently" on 2,827
+  and "Guest" on 314; of the 1,297 that pass the residence filter (lived 1-11
+  months), 1,165 left permanently, 81 are guests, 49 left 6 months ago, 1 is
+  present. The residence filter admits people who left during the year; the
+  age blank keeps them out.
+- **The 35 people of the ruling's premise** (age 99, no birth year, MonthsSpent
+  > 0, dropped from size by U14): `h2q7` "Left permanently" 28, "Guest" 3,
+  "Usual member left 6 months ago" 2, "Usual member present" 2. Of all 108
+  keyed rows, 93 left permanently. So base was counting 28 departed people in
+  household size, and U14's side effect removes them; only 2 of the 35 are
+  present members.
+
+Options (none built):
+- (a) As ruled, everywhere: +23,903 people in 12,702 households, two thirds of
+  them Nigeria's departed members; 360 households enter
+  `household_characteristics` with every age bracket 0.
+- (b) Only in waves with a residence datum: +6,612 in 4,126 households
+  (Uganda 4,137 at head, mostly "Left permanently"; Malawi 1,133; Liberia
+  471; ...), 283 new zero-bracket households.
+- (c) A marker on the `ResidenceMissingCode` precedent (#1983): count an
+  age-NA person only where the build marks the age "asked, answer unknown".
+  Uganda's 108 keyed rows would be its first instance and it would restore
+  exactly the 35, of whom 28 left permanently. Needs an optional roster column
+  and the framework edit.
+- (d) Leave `roster_to_characteristics` as it is. U14's side effect stands:
+  35 people out of 28 households' size, 31 of them departed or guests.
+  Cross-country, nothing moves.
+Recommendation: (d), and file a cross-country issue: the residence filter
+admits members who left during the year (Uganda `h2q7` "Left permanently"
+with `h2q5` 1-11), and Nigeria's "still a member" answers (`s1q4` / `s1q14`)
+are not read as residence, so the age blank is doing the membership filter's
+work. Fix membership there, then revisit age-unknown members.
+
+Not touched, reported: kept rows with Age known and Sex NA are dropped from
+every count too: 24,361 corpus-wide, 23,059 of them Mali 2018-19 (half that
+wave's roster), 1,264 EthiopiaRHS; 177 rows have both NA. Households whose
+every kept member has a blank age (Malawi 2016-17 165, Liberia 2018-19 104,
+Nigeria 2012Q3 61, ...) look like roster or merge defects; reported to those
+countries' owners, not fixed.
+
+The branch still serves U14's side effect: 28 households of 2011-12 lose 35
+people from `log HSize` and from the 51+ brackets (cold, `ugr-final`).
+
 ## Final verification (builds at `cdae467f6`; follow-ups re-verified at `3679c497a`)
 
 **Test suite** (node, `-n 8 --dist=loadfile`, BLAS pins, private data root;
@@ -814,6 +898,25 @@ are untouched.
 
 ## Residual issue drafts
 
+**R10. NEW ISSUE (cross-country, tier B), "household_characteristics: the
+residence filter admits departed members, and the age blank is doing the
+membership filter's work".** Body: "`roster_to_characteristics` keeps a
+member whose months present are > 0, and drops any member with no age. The
+roster questionnaires skip age for people who have left, so the age drop has
+been filtering departures. Uganda 2011-12: 1,297 blank-age people pass the
+residence filter (`h2q5` 1-11 months); `h2q7` says 1,165 left permanently and
+81 are guests. 1,439 people WITH an age are also recorded 'Left
+permanently' (how many of them pass the filter is not counted yet). Nigeria (no residence column): W3 `s1q4` 'still a member?' is NO on
+exactly the 5,268 blank ages of 2015Q3; W2 2,168 of 2,664 (PP) and 1,054 of
+1,073 (PH `s1q14`). Corpus: 23,903 kept blank-age members with a sex, 17,291
+of them in count-everyone waves. Ruled 2026-12-20 (G5) that an age-unknown
+member counts in household size; the count showed that most of them are not
+members, so it was stopped (Uganda rulings PR, ledger). Proposed: read a
+membership / residential-status answer where the roster has one (Uganda
+`h2q7`, Nigeria `s1q4` / `s1q14`), measure each country, then count genuinely
+age-unknown members in size. Also: 24,361 kept members with an age and no sex
+are dropped from every count (Mali 2018-19 23,059)."
+
 **R9. NEW ISSUE (G5 asks for it), tier B (silent wiring: wrong kilograms
 served; the rule is ruled, the corpus measurement is not done).**
 Title: "harvest_kg: reject a reported KgFactor more than 10x from the mass
@@ -883,7 +986,10 @@ year, and six of them (1979, 1988, 1994, 1995, 2007, 2008) cannot be 99:
 year. Kept as ruled. Separately, a person with NA `Age` leaves
 `household_characteristics`' household size as well as its age brackets
 (framework behaviour, every country): 35 of the 108 were counted before, in
-28 households.
+28 households. Superseded 2026-12-20: the maintainer ruled
+to fix household size in this PR (G5); the count stopped it (round 2, "U14
+side effect"): 28 of the 35 left permanently, and a blank age marks a
+departed member across the corpus (Nigeria `s1q4`). See R10.
 
 **R6. #2153, note:** status-only records (immature crops, 2019-20 B's 109
 partial harvests with blank quantities) have no row and stay unserved, as
