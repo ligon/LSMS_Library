@@ -1585,13 +1585,21 @@ The first sentence of this section ("not the two EHCVM waves") no longer holds.
   =Wage= NA.  A parcel with no day reported gets no family row.
 - =hired=: =Wage= is the sum of the totals paid to the four non-family categories
   =s16aq39c_*=, =s16aq41c_*=, =s16aq43c_*= (FCFA), never multiplied by the worker count.
-  0 is an answer (unpaid help) and is kept.  =PersonDays= is NA: the form asks for "le nombre
-  de jours total effectué par chaque catégorie", but =b < a= (fewer days than workers) on 39-61%
-  of the cells with both, and the pay test leans toward days per worker (within a household,
-  =c/(a b)= is closer to the one-worker wage than =c/b= in 52% of 499 comparisons in 2018-19
-  and 68% of 210 in 2021-22; for large groups =c/b= gives 10,000 FCFA a day; § above and
-  =.coder/ledger/sweep-ehcvm-a-20261220.md= §6 Q1).  Burkina Faso and Niger serve =a x b=;
-  which reading is right is put to the maintainer.
+  0 is an answer (unpaid help) and is kept.  =PersonDays= is the sum over categories and
+  phases of =a x b=, workers (=s16aq39a_*=, =41a=, =43a=, Effectif) times days (=b=, Jours), as
+  Burkina Faso and Niger serve.  A category with =a= or =b= blank adds nothing; a parcel with no
+  such pair has no hired days.  *Ruling Q1 (a), @ligon 2026-12-20* ("workers x days"; packet
+  =DECISIONS.org= §G9).  *This conflicts with the printed form*, which asks for "le nombre de
+  jours total effectué par chaque catégorie", i.e. =b= alone.  The data contradict that
+  reading: =b < a= (fewer days than workers) on 39-61% of the cells with both, and the pay test
+  leans toward days per worker (within a household, =c/(a b)= is closer to the one-worker wage
+  than =c/b= in 52% of 499 comparisons in 2018-19 and 68% of 210 in 2021-22; for large groups
+  =c/b= gives 10,000 FCFA a day; § above and =.coder/ledger/sweep-ehcvm-a-20261220.md= §6 Q1).
+  Served as =a x b=, the hired days are 5.5 (2018-19) and 6.3 (2021-22) times the sum of =b=
+  alone.  The ruling makes =a x b= a REGISTERED derivation naming that conflict, for Mali,
+  Burkina Faso, Niger and Mali EAC-I 2017-18; the registry key needs the labour lane's
+  =plot_labor= =Derivation= declaration, so it lands in the "plot_labor keys" follow-up, not
+  here.  Until then the served column carries no key.
 - No =other= source: the EHCVM form has no mutual-aid block (=harmonize_labor_source= now
   lists 2018-19 and 2021-22 for =family= and =hired= only).
 - The 3,286 2021-22 rows with no field or parcel (households that farm no parcel) carry no
@@ -1606,18 +1614,22 @@ The first sentence of this section ("not the two EHCVM waves") no longer holds.
 
 Measured cold in a private root (=scripts-ehcvma/pl2009.py=, step =ea-pl-2009=):
 
-| wave    | family rows | households | days    | hired rows | households | Wage (FCFA) | Wage 0 |
-|---------+-------------+------------+---------+------------+------------+-------------+--------|
-| 2018-19 |       7,003 |      3,057 | 625,376 |      4,557 |      2,386 | 103,035,575 |  1,610 |
-| 2021-22 |       6,343 |      2,691 | 568,549 |      3,495 |      1,965 |  77,741,780 |  1,249 |
+| wave    | family rows | households | days    | hired rows | households | hired days | Wage (FCFA) | Wage 0 |
+|---------+-------------+------------+---------+------------+------------+------------+-------------+--------|
+| 2018-19 |       7,003 |      3,057 | 625,376 |      4,567 |      2,390 |    369,759 | 103,035,575 |  1,610 |
+| 2021-22 |       6,343 |      2,691 | 568,549 |      3,495 |      1,965 |    219,333 |  77,741,780 |  1,249 |
 
-The issue's family counts (3,057 and 2,691 households) are reproduced exactly, and the served
-totals equal the raw sums per household.  Of its 2,390 and 1,965 non-family households,
-2,386 and 1,965 get a hired row: 10 parcels in 2018-19 report workers or days but no pay, and
-have nothing to serve while hired days are NA.  Every labour parcel has a =crop_production=
+(Hired days and the 10 extra 2018-19 rows are under ruling Q1, step =ea-q1-pl=,
+=scripts-ehcvma/pl2009b.py=; the rest is unchanged from the first wiring.)  The issue's
+counts (3,057 and 2,691 family households, 2,390 and 1,965 non-family) are reproduced exactly,
+and the served totals equal the raw sums (hired days = the raw sum of =a x b=, to the day).
+10 parcels in 2018-19 report workers and days but no pay; they are served with =Wage= NA.
+Hired days per parcel: median 31 and 28, p90 186 and 136, maximum 3,270 and 2,772.  The
+quantity screen (=plot_labor.PersonDays=, GH #1960) names none of them: its only Mali report
+is still EAC-I 2017-18's 8 rows, as at base.  Every labour parcel has a =crop_production=
 record; 96 and 297 crop parcels have no labour row.  The EAC-I rows (14,843 and 37,214) are
 unchanged.  Each one-wave read equals its slice of the all-wave read, and =Feature= returns
-73,455 Mali rows with a unique index.  The table now spans the 2017-18 -> 2018-19 boundary, so
+73,465 Mali rows with a unique index (73,455 before ruling Q1).  The table now spans the 2017-18 -> 2018-19 boundary, so
 a pooled read warns =ClusterIdentityWarning= (declared in =sampling.yml=).
 
 The family rows are member-day sums, the construction ruling U3 (GH #2142) registers as

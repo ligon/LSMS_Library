@@ -2235,11 +2235,15 @@ def plot_labor_finalize(df):
 #               a_<k> Effectif, b_<k> Jours, c_<k> Salaires.
 #               Wage = the sum of c over categories and phases (the form asks
 #               the total paid to each category; never multiplied by a).
-#               PersonDays is NOT served (NA): the form says b is "le nombre
-#               de jours total effectue par chaque categorie", but b < a on
-#               39-61% of the cells with both, so b cannot be total
-#               person-days there, and whether to serve a*b (Burkina Faso and
-#               Niger do) awaits a ruling (CONTENTS.org, 2026-12-20).
+#               PersonDays = the sum over categories and phases of a x b
+#               (workers x days), as Burkina Faso and Niger serve: maintainer
+#               ruling Q1 (a), 2026-12-20.  This CONFLICTS with the printed
+#               form, which says b is "le nombre de jours total effectue par
+#               chaque categorie"; the data contradict that reading (b < a on
+#               39-61% of the cells with both).  A category whose a or b is
+#               blank contributes nothing; a parcel with no such pair has NA.
+#               The registry key for this construction lands with the
+#               plot_labor keys follow-up (CONTENTS.org, 2026-12-20).
 # Non-family labour includes unpaid help (Wage 0 on about half of the
 # category cells); the instrument does not separate it, so it is served as
 # `hired`, as in Burkina Faso and Niger.  There is no `other` source here.
@@ -2256,7 +2260,9 @@ def ehcvm_plot_labor(src, t):
     Returns a frame indexed by ``(t, i, plot_id, source)`` with float
     ``PersonDays`` and ``Wage``: one ``family`` row per parcel with a family
     day reported, one ``hired`` row per parcel with a non-family wage
-    reported (0 included).  Rows with neither are not served.
+    reported (0 included) or any category with both a worker count and days.
+    Hired ``PersonDays`` is the sum of workers x days (ruling Q1 (a)).  Rows
+    with neither are not served.
     """
     # The 2021-22 placeholder rows of non-farming households carry no parcel
     # key and no labour (as in plot_features_for_wave).
@@ -2271,14 +2277,22 @@ def ehcvm_plot_labor(src, t):
     fam_cols = [c for c in cols if c.startswith(_EHCVM_FAMILY_DAY_GRIDS)]
     wage_cols = [c for c in cols
                  if c.startswith(tuple(g + 'c_' for g in _EHCVM_NONFAMILY_GRIDS))]
-    assert fam_cols and wage_cols, f'Mali {t} s16a: labour grids not found'
+    worker_cols = [c for c in cols
+                   if c.startswith(tuple(g + 'a_' for g in _EHCVM_NONFAMILY_GRIDS))]
+    assert fam_cols and wage_cols and worker_cols, f'Mali {t} s16a: labour grids not found'
+    day_cols = [c[:7] + 'b' + c[8:] for c in worker_cols]   # s16aq39a_1 -> s16aq39b_1
+    assert set(day_cols) <= set(cols), f'Mali {t} s16a: a category has no days column'
     days = src[fam_cols].apply(pd.to_numeric, errors='coerce')
     wage = src[wage_cols].apply(pd.to_numeric, errors='coerce')
+    workers = src[worker_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
+    cat_days = src[day_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
+    # workers x days per category; NaN where either is blank (ruling Q1 (a))
+    hired_days = pd.DataFrame(workers * cat_days).sum(axis=1, min_count=1)
 
     family = keys.assign(source='family',
                          PersonDays=days.sum(axis=1, min_count=1).to_numpy(dtype=float),
                          Wage=np.nan)
-    hired = keys.assign(source='hired', PersonDays=np.nan,
+    hired = keys.assign(source='hired', PersonDays=hired_days.to_numpy(dtype=float),
                         Wage=wage.sum(axis=1, min_count=1).to_numpy(dtype=float))
     df = pd.concat([family, hired], ignore_index=True)
     df = df[df['PersonDays'].notna() | df['Wage'].notna()]

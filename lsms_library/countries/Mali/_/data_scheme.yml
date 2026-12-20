@@ -471,8 +471,9 @@ Data Scheme:
     # [PP, s2b] + EACIS2F_p2 [PH, s2f]; 2017-18 eaci17_s11ep1 [PP, s11e] +
     # eaci17_s7ep2 [PH, s7e].  EHCVM (GH #2009): 2018-19 and 2021-22 s16a,
     # family days per member (16A.33/35/37) and non-family pay per category
-    # (16A.39/41/43); no `other` source.  EHCVM hired PersonDays is NA until
-    # the unit of the form's "Jours" is ruled on (CONTENTS.org, 2026-12-20).
+    # (16A.39/41/43); no `other` source.  EHCVM hired PersonDays is workers x
+    # days, against the form's "jours total" (ruling Q1 (a); CONTENTS.org,
+    # 2026-12-20).
     #
     # plot   = "{field}_{parcel}" — the SAME plot id as crop_production /
     #          plot_inputs / plot_features (join on (t, i, plot_id)).
@@ -484,7 +485,8 @@ Data Scheme:
     #              and the man/woman/child demographic splits within a source
     #              (PersonDays = persons * days-each, the product the WB
     #              code forms before summing).  EHCVM family: the sum of the
-    #              members' days over the three phases.  Units: person-days.
+    #              members' days over the three phases; EHCVM hired: the sum
+    #              of workers x days over the categories.  Units: person-days.
     # Wage       = reported cash paid to HIRED labor (FCFA) where recorded;
     #              NaN for family / other (no cash wage asked).  EHCVM: the
     #              totals paid to the non-family categories, summed (0 where

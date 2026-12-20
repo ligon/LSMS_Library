@@ -3,9 +3,11 @@
 ``mali.ehcvm_plot_labor`` serves, per parcel, a ``family`` row whose
 ``PersonDays`` is the sum of the members' day cells (16A.33/35/37) and a
 ``hired`` row whose ``Wage`` is the sum of the totals paid to the non-family
-categories (16A.39/41/43, the ``c`` cells).  Hired ``PersonDays`` stays NA until
-the unit of the form's "Jours" column is ruled on (``Mali/_/CONTENTS.org``,
-2026-12-20).  A Wage of 0 is an answer (unpaid help) and is kept; nothing is
+categories (16A.39/41/43, the ``c`` cells) and whose ``PersonDays`` is the sum
+of workers x days (``a x b``) over the categories, as Burkina Faso and Niger
+serve (maintainer ruling Q1 (a), 2026-12-20, against the printed form's
+"jours total"; ``Mali/_/CONTENTS.org``).  A category with a blank ``a`` or ``b``
+adds nothing.  A Wage of 0 is an answer (unpaid help) and is kept; nothing is
 masked as a missing-value code.
 
 The wiring adds two wave targets to the country ``plot_labor`` rule, so the
@@ -15,8 +17,9 @@ with the file: a stale pin silently disowns the strict four-Wave
 ``crop_production`` route.
 
 Mutants this file kills (measured, ledger ``sweep-ehcvm-a-20261220.md``):
-serving ``a x b`` as hired PersonDays; dropping Wage-0 rows; reusing the
-EAC-I sentinel mask; keeping the 2021-22 placeholder rows; a stale digest pin.
+serving ``b`` alone or ``a`` alone as hired PersonDays; treating a blank ``b``
+as 0 days; dropping Wage-0 rows; reusing the EAC-I sentinel mask; keeping the
+2021-22 placeholder rows; a stale digest pin.
 """
 import importlib.util
 from pathlib import Path
@@ -61,14 +64,20 @@ def _s16a(rows):
 def test_family_days_and_hired_pay(mali):
     src = _s16a([
         # parcel 1_1: two members, 10 + 5 days at preparation, 3 at harvest;
-        # 4 men for 2 "jours", paid 8,000; 3 women unpaid (0)
+        # 4 men for 2 "jours", paid 8,000; 3 women for 1, unpaid (0);
+        # 5 men at harvest with no days answered (adds no days)
         dict(grappe=7, menage=2, s16aq02=1, s16aq03=1, s16aq33b_1=10, s16aq33b_2=5, s16aq37b_1=3,
-             s16aq39a_1=4, s16aq39b_1=2, s16aq39c_1=8000, s16aq41a_2=3, s16aq41b_2=1, s16aq41c_2=0),
+             s16aq39a_1=4, s16aq39b_1=2, s16aq39c_1=8000, s16aq41a_2=3, s16aq41b_2=1, s16aq41c_2=0,
+             s16aq43a_1=5),
         # parcel 1_2: no labour at all
         dict(grappe=7, menage=2, s16aq02=1, s16aq03=2),
         # parcel 2_1: unpaid help only (a total of 99 days is an answer, not a code)
         dict(grappe=7, menage=2, s16aq02=2, s16aq03=1, s16aq35b_1=99, s16aq43a_1=2, s16aq43b_1=1,
              s16aq43c_1=0),
+        # parcel 2_2: 2 men for 3 days, no pay answered: a hired row, Wage NA
+        dict(grappe=7, menage=2, s16aq02=2, s16aq03=2, s16aq39a_1=2, s16aq39b_1=3),
+        # parcel 3_1: a worker count with no days and no pay: nothing to serve
+        dict(grappe=7, menage=2, s16aq02=3, s16aq03=1, s16aq39a_1=5),
     ])
     got = mali.ehcvm_plot_labor(src, '2018-19')
     assert got.index.names == ['t', 'i', 'plot_id', 'source']
@@ -77,9 +86,10 @@ def test_family_days_and_hired_pay(mali):
     i = mali.ehcvm_household_ids(src.iloc[:1], wave='2018-19').iloc[0]
     want = pd.DataFrame(
         [('2018-19', i, '1_1', 'family', 18.0, np.nan),
-         ('2018-19', i, '1_1', 'hired', np.nan, 8000.0),
+         ('2018-19', i, '1_1', 'hired', 4 * 2 + 3 * 1.0, 8000.0),
          ('2018-19', i, '2_1', 'family', 99.0, np.nan),
-         ('2018-19', i, '2_1', 'hired', np.nan, 0.0)],
+         ('2018-19', i, '2_1', 'hired', 2 * 1.0, 0.0),
+         ('2018-19', i, '2_2', 'hired', 2 * 3.0, np.nan)],
         columns=['t', 'i', 'plot_id', 'source', 'PersonDays', 'Wage'],
     ).set_index(['t', 'i', 'plot_id', 'source'])
     pd.testing.assert_frame_equal(got, want, check_index_type=False)
