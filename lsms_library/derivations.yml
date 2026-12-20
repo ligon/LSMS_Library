@@ -153,3 +153,104 @@
         step
       basis: modelling-choice
       evidence: "scrum master, 2026-12-18 (PR #2154 review, finding 1, which counted the labels); Ethiopia/_/CONTENTS.org, 'cluster_features District is not a district' (30 of 37 codes in more than one Region)"
+
+# plot_labor: three entries for the labour constructions (GH #2142 ruling U3,
+# GH #2115 ruling A1 / U17, maintainer 2026-12-19).  Each names the countries
+# that stamp it (`countries:`): a country another builder sums the same way but
+# that does not yet stamp is NOT given the entry, because the attrs summary
+# would list it at rows 0 -- "no row here is summed" -- which is false.  A
+# country joins a list in the change that stamps its rows and defines its
+# `plot_labor_inputs(wave=None)` reader; the other countries' member-day-sum
+# stamps are a residual of #2142.
+
+::plot_labor::member-day-sum:
+  countries: []
+  columns: [PersonDays]
+  rule: >-
+    PersonDays is the sum of the day cells of ONE labour question on the plot,
+    split by household member (a family-labour roster) or by category (woman,
+    man, child; and in Tanzania by task as well).  A blank cell contributes
+    nothing; a row whose cells are all blank is not a sum and is left blank.
+    A question with a single day cell is not a sum and does not carry the key.
+    Where the cells are member rows that answer their own "did this member
+    work on the plot?" question (Uganda 2019-20), a member's "No" counts as
+    0, so a plot whose members all said "No" sums to 0 and carries the key.
+    A hired row the hire question fills with 0 (every cell blank) carries
+    ::plot_labor::hire-gate-zero instead.
+  function: lsms_library.labor_days:member_day_sum
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - the day cells of each labour question, by wave and visit, as each
+      country's plot_labor_inputs returns them (Tanzania ag3a_74_{1,2,3}{a,b,c}
+      hired and ag3a_72{c,g,k}_1..10 family; Uganda the hired man / woman /
+      child cells, the five family-worker cells of 2013-14 and 2015-16, the
+      2011-12 exchange-labour cells and the 2019-20 member rosters)
+  assumptions:
+    - text: >-
+        a blank day cell beside recorded ones means that member or category
+        gave no days to the task on the plot, not that the count is unknown;
+        if it is unknown the served total is a lower bound
+      basis: modelling-choice
+      evidence: "maintainer ruling U3, 2026-12-19 (GH #2142): register the per-member day sum framework-wide, stamped country by country"
+    - text: >-
+        a day reported by two members (or categories) on one plot counts twice:
+        PersonDays measures person-days, not calendar days
+      basis: variable-label
+      evidence: "the cells' labels ask days per member (Tanzania 2019-20 AG_SEC_3A_time ag3a_72c_*, Uganda 2019-20 AGSEC3A_1 s3aq33_1) or per category (Tanzania ag3a_74_1a 'Number of days [WOMAN]'; Uganda hired man / woman / child cells)"
+
+::plot_labor::hire-gate-zero:
+  countries: []
+  columns: [PersonDays, Wage]
+  rule: >-
+    The hire question ("did you hire any labour to work on this plot?") is
+    answered No and EVERY hired day cell is blank: the hired PersonDays is
+    served as 0.  In Tanzania a blank hired Wage on such a row is served as 0
+    too; a recorded Wage is served as recorded.  Uganda's hired Wage is never
+    filled by the gate.  A missing answer to the hire question is not No.
+    Where the No is followed by a positive day count, the reported days are
+    served (::plot_labor::hire-gate-overruled); where it is followed by
+    recorded zeros, their sum, 0, is served as reported
+    (::plot_labor::member-day-sum).
+  function: lsms_library.labor_days:hire_gate_days
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - the hire question and the hired day and wage cells, by wave and visit
+      (Tanzania ag3a_73, ag3a_74_{1,2,3}{a,b,c,d}; Uganda a3aq41 / a3bq41 with
+      a3aq42a-c / a3bq42a-c and a3aq43 in 2009-10 and 2010-11, a3aq34 /
+      a3bq34 with a3aq35a-c / a3bq35a-c and a3aq36 in 2011-12 to 2015-16,
+      s3aq34 / s3bq34 with s3aq35a-c / s3bq35a-c and s3aq36 in 2018-19 and
+      2019-20)
+  assumptions:
+    - text: >-
+        a household that answered it hired no labour on the plot, and left
+        every hired day cell blank, hired none: the zero is implied by the
+        answer, not recorded
+      basis: derived-from-data
+      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry"
+    - text: >-
+        reported days win over the gate; the gate fills a 0 only where nothing
+        was recorded
+      basis: modelling-choice
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115)"
+
+::plot_labor::hire-gate-overruled:
+  countries: []
+  columns: [PersonDays]
+  rule: >-
+    The hire question is answered No and at least one hired day cell holds a
+    positive count: the reported days are served (their sum, which also
+    carries ::plot_labor::member-day-sum) instead of the 0 the No implies.
+    Wage is served as recorded, blank where blank.  Before ruling A1 the No
+    won and the row was served 0.  The key exists so that these
+    contradictions are counted on every read: attrs['derivations'] counts its
+    rows from the served column.
+  function: lsms_library.labor_days:hire_gate_days
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - as ::plot_labor::hire-gate-zero
+  assumptions:
+    - text: >-
+        a recorded positive day count is more likely right than the No that
+        precedes it
+      basis: modelling-choice
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted"

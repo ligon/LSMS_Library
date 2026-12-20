@@ -2024,6 +2024,22 @@ Columns:
         construction behind a served value, NA on a reported row.  First
         instance here: `Malawi::plot_inputs::cowpea-from-crop-text` (GH #1228),
         a seed row whose `crop` label a crop specify text set.
+  plot_labor:
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  Three
+        framework entries (`lsms_library/derivations.yml`), each stamped only
+        in the countries its `countries` list names:
+        `::plot_labor::member-day-sum` (`PersonDays` summed over the
+        per-member or per-category day cells of one question; GH #2142 ruling
+        U3), `::plot_labor::hire-gate-zero` (a hired `PersonDays` of 0 that
+        the "did you hire labour?" No implies, every day cell being blank;
+        GH #2115 ruling A1) and `::plot_labor::hire-gate-overruled` (a No
+        followed by reported days, which are served).  A row may carry two,
+        joined with `+`.
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,

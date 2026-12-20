@@ -4276,7 +4276,7 @@ class Country:
             raise KeyError(
                 f"{self.name} has no derivation {key!r}; registered: "
                 f"{sorted(records)}")
-        frame = _call_derivation_inputs(records[key], wave=wave)
+        frame = _call_derivation_inputs(records[key], wave=wave, country=self.name)
         if (
             isinstance(frame.index, pd.MultiIndex)
             and {'t', 'i'} <= set(frame.index.names)   # id_walk needs both
