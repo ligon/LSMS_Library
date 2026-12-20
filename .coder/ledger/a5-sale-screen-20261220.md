@@ -345,9 +345,38 @@ tests bench`, plus the files that inventory `_/` siblings and hashes:
   `test_gh675`, `test_parallel_waves`, `test_missing_codes`, `test_gh1069`,
   `test_derivations`, and this file.
 
-No test requires every Site Q warning subclass to be named in
-`_SITE_Q_WARNING_TAXONOMY`, at base or on the framework lane; the taxonomy
-matches by `issubclass` (§6 Q4).
+`test_gh1744_feature_audit_site_q.py` exercises the taxonomy, and it passes
+here and on both merged trees below.  The taxonomy matches by `issubclass`
+(§6 Q4), so the new class is classified as `quantity_implausible` with no
+entry of its own.
+
+**The cache-gated half of the Site Q suites** (step `a5-gated`, at
+`8d0cdbc63`, `-n 6 --dist=loadfile`, `-m requires_s3`, cold private root)
+gave **49 passed, 1 skipped, 0 failed**.  These are the tests that read real
+`crop_production` and could pin report counts, warnings or strict raises.
+They were found with `rg -l requires_s3 $(rg -l
+'quantity_reports|QUANTITY_STRICT|QuantityImplausible|SurveyKgPrice' tests)`:
+`test_gh1493`, `test_gh1559`, `test_gh1755`, `test_gh1960`,
+`test_gh1967_malawi`, `test_mali_crop_sold_kg`, `test_niger_crop_sold_kg`,
+`test_quantity_screen` and this file.  The skip is
+`test_quantity_screen.py:699`: it needs a warm Tanzania 2020-21 parquet,
+which a private root does not hold.
+
+**On throwaway merges with the lanes that share code** (a step clone at the
+lane's tip, `git merge --no-commit` of this branch, nothing pushed), the data-free
+A5 tests, `test_build_transform_hash.py`, `test_quantity_screen.py`,
+`test_gh1755`, `test_gh1744` and one lane-specific suite all pass:
+- `sweep/cache-20261220` (`0f9dcd51b`; it adds `_EXCLUDED_CALLABLES` and
+  `_EXCLUDED_CONSTANTS` entries beside this branch's), with
+  `test_gh1069_dvc_cache_path_precedence.py`: **210 passed** (step
+  `a5-mcache`).
+- `sweep/framework-20261220` (`0cf0cb1c0`), with
+  `test_uganda_crop_condition.py`: **172 passed** (step `a5-mfw`).  At this
+  tip the lane edits neither `quantity_audit.py` nor `_build_registry.py`.
+  Its `country.py` changes are the purchase-gap `cluster_features` handler
+  and the `Age` dtype pass, and its `data_info.yml` change is the
+  `food_acquired.Price` entry.  None touches a column the screen reads, so
+  no `crop_production` was rebuilt on it.
 
 **Per-country mutants** (step `a5-lm`).  Each changes one YAML at head and
 reruns the warm `TestServed` pins for that country.  4 of 4 were caught:
