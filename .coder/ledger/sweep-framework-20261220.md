@@ -225,3 +225,35 @@ Per item, below.
   credentials; with this line published, the next recurrence names the failing
   assertion's line, which settles which of the issue's two candidate assertions
   failed.
+
+### #2104 — `food_acquired.Price` is an optional survey field, not API-derived (Group 1)
+
+- **Reconcile.** Open; #2155 (merged) touched other `data_info.yml` tables only.
+  No general Price fill exists: `_finalize_result` (country.py:5702-6187)
+  writes no `Price` (pinned by AST).  Readers of `api_derived`:
+  `diagnostics._load_api_derived` / `_check_declared_columns` and
+  `tests/test_table_structure.py::test_declared_columns_present`.  No reader of
+  a canonical `optional` exists for this column.
+- **Idiosyncrasy (per declaring country).** Five schemes declare
+  `food_acquired.Price` (`Price: float`, required in their own scheme):
+  GhanaLSS, Guatemala, Nepal, Panama, Uganda.  Uganda's quote is a separate
+  question (`h15`-type market/farmgate price, `Uganda/_/data_scheme.yml:97-105`);
+  GhanaLSS 1991-92 / 1998-99 / 2012-13 purchases carry `Price = NaN` by
+  construction (`{wave}/_/food_acquired.py`), so its column is real but sparse;
+  Nepal has no microdata.  Malawi declares no Price and serves none.
+- **Done.** The entry is `optional: true` (was `api_derived: true`); the note
+  says what Price is, that nothing fills it, what absent and blank mean in the
+  `*price` modes, that the `*value` modes never read it, and the one read-time
+  recomputation (additive collapse).  Diagnostics' absent-column skip no longer
+  covers Price, so a country that DECLARES Price must serve it, as its own
+  scheme says.  **Measured on the base build (fw-base-f):** the four declaring
+  countries with data all serve the column (Uganda 356,836 rows, GhanaLSS
+  5,328,568, Guatemala 215,982, Panama 570,942: `cols` include `Price`), so no
+  served frame's `declared_columns_present` grade changes; Malawi
+  1,303,269 rows, no `Price` column (undeclared, so ungraded).
+- **Residual (not done).** The additive recompute (country.py:15032-15033,
+  feature.py:929-930) replaces an existing Price on a summed row with summed
+  Expenditure / summed Quantity, a unit value served in the quote column.
+  Changing it moves served values and, through `_normalize_dataframe_index`
+  (in every fingerprint), forces a corpus-wide cold re-warm: §6 Q-2104.
+- Tests: `tests/test_gh2104_food_acquired_price_schema.py`.
