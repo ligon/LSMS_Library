@@ -1517,6 +1517,35 @@ The mapping is one-to-one: the intended change is source case only, with no amou
 GhanaSPS's seven instrument-specific labels and GhanaLSS exchange/hired remain the separate Tier C part of #1121.
 See =.coder/ledger/1121-mali-labor-source.md= and =slurm_logs/isa_backlog_2026-10-21/Mali/1121/=.
 
+** 2026-12-20 -- EAC-I 2017-18 post-planting labour: what the printed form says (GH #2007)
+
+The held =eaci17_p1_french.pdf= (PDF pp. 41-43, section 11E; =eaci17_p1_eng.pdf= agrees) was
+read for the first time; the section above says no questionnaire had been inspected.  Two things in it
+bear on the served table, and neither is changed here.
+
+*The mutual-aid gate.*  11E.08 asks "Avez-vous utilisé des membres de groupe d'entraide sur ces
+parcelles ...?", =1=Oui=, =2=Non ► Parcelle suivante=; grid 11E.09 follows only a yes.  In
+=eaci17_s11ep1.dta= (all passage 1) =s11eq08= is Oui on 63 rows and Non on 24,040, yet 1,510 Non rows
+carry a positive 11E.09 grid (864 households, 253 grappes; 1,103 / 362 / 201 rows for men, women,
+children, of which 1,045 / 337 / 166 also report a payment), against 60 of the 63 Oui rows.  The other
+gates hold: the post-harvest gates of =eaci17_s7ep2.dta= line up with their grids (at most 2 rows of
+"no" with a positive grid).  Of the 1,510, 1,174 also answered no to 11E.06 (non-family labour other
+than mutual aid) and have no 11E.07 grid; 336 answered yes and have one, and the two grids are not
+copies (equal in 91 of 387, 184 of 304 and 73 of 304 shared cells).  The form does not say which
+answer is wrong, so the producer keeps serving the 11E.09 grid as =other= whatever the gate says, as
+before.  Dropping on the gate would remove most of the slot's positive entries.  A served flag column
+needs a schema decision (=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6).  The 11E.09 payment
+(=s11eq09*3=) is not served: =other= rows carry =Wage= NA.
+
+*The second column is headed person-days.*  Every 11E grid is "Effectif | Nbres Pers-Jours" ("Nber
+Worker-Days"), and 11E.07 / 11E.09 ask for "le nombre de jours total effectué par ces personnes".
+The producer forms =Effectif x Pers-Jours=, the WB =MLI_EACI2.do= product the section above describes
+as "person-count times days-each".  Read literally, the form makes that product count each person
+twice over.  The data do not settle it either: in the 11E hired and mutual-aid grids the second column
+is below the head count in 35-77% of the rows with both (impossible for total person-days), against
+3-18% in the family grids.  EHCVM's 16A "Jours" raises the same question (GH #2009), and the two
+are put to the maintainer together.
+
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
 The framework is the sole country aggregator, under the settled GH #788 ruling.
