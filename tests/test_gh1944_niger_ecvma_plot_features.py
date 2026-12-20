@@ -72,7 +72,8 @@ def test_mixed_and_positive_requests_keep_the_ordinary_route(configured_niger):
 
 
 @pytest.mark.parametrize('change', ['stage', 'yaml', 'script', 'link', 'logical', 'registry',
-                                    'make-backend', 'no-cache', 'makefiles', 'assume'])
+                                    'make-backend', 'no-cache', 'makefiles', 'assume',
+                                    'compiler', 'compiler-link', 'compiler-missing'])
 def test_changed_scope_declines(configured_niger, monkeypatch, change):
     root = configured_niger
     sibling = root / OLD[1] / '_'
@@ -102,6 +103,19 @@ def test_changed_scope_declines(configured_niger, monkeypatch, change):
         monkeypatch.setenv('LSMS_BUILD_BACKEND', 'make')
     elif change == 'no-cache':
         monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    elif change in ('compiler', 'compiler-link', 'compiler-missing'):
+        # The country compiler is pinned too (review F2): a changed, linked or
+        # missing compiler keeps the ordinary route.
+        compiler = root / '_' / f'{TABLE}.py'
+        if change == 'compiler':
+            compiler.write_text(compiler.read_text() + '\n# Unreviewed compiler edit.\n')
+        elif change == 'compiler-link':
+            target = root.parent / 'compiler.py'
+            target.write_bytes(compiler.read_bytes())
+            compiler.unlink()
+            compiler.symlink_to(target)
+        else:
+            compiler.unlink()
     elif change == 'makefiles':
         include = root.parent / 'fixture-include.mk'
         include.write_text('# Harmless explicit Make include.\n')
@@ -110,6 +124,25 @@ def test_changed_scope_declines(configured_niger, monkeypatch, change):
     request = Country('Niger', preload_panel_ids=False, **kwargs)
     # The changed scope covers the requested visit itself.
     assert request._niger_ecvma_plot_features_answer([OLD[1]], TABLE, None) is None
+
+
+def test_every_requested_visit_must_be_certified(configured_niger, monkeypatch):
+    """Both gates are subset tests, not intersections (review F3).
+
+    The real proof certifies both ECVMA visits or neither, so these stubs
+    stand in for a proof of one visit, and for a proof that wrongly certified
+    an EHCVM visit.
+    """
+    proof = {'value': frozenset({OLD[0]})}
+    monkeypatch.setattr(country.Country, '_owned_mixed_wave_absences',
+                        lambda self, method, waves: proof['value'])
+    answer = Country('Niger', preload_panel_ids=False)._niger_ecvma_plot_features_answer
+    assert answer([OLD[0]], TABLE, None) is not None
+    assert answer([OLD[1]], TABLE, None) is None
+    assert answer(list(OLD), TABLE, None) is None
+    proof['value'] = frozenset({*OLD, POSITIVE[0]})
+    assert answer(list(OLD), TABLE, None) is not None
+    assert answer([OLD[0], POSITIVE[0]], TABLE, None) is None
 
 
 def test_warm_answer_matches_the_ordinary_slice():
@@ -127,4 +160,4 @@ def test_warm_answer_matches_the_ordinary_slice():
         assert ordinary.empty
         assert list(answer.index.names) == list(ordinary.index.names)
         assert list(answer.columns) == list(ordinary.columns)
-        pd.testing.assert_frame_equal(answer, ordinary, check_index_type=False)
+        pd.testing.assert_frame_equal(answer, ordinary)

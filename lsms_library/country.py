@@ -8146,10 +8146,25 @@ class Country:
         and stamps no coverage, so it determines no cached byte.
         """
         old = frozenset(('2011-12', '2014-15'))
+        # Both tests are SUBSET tests, never intersections: every requested
+        # visit must be an ECVMA visit, and every one must be certified by the
+        # proof (a proof of one visit does not answer a request for both).
         if ((self.name, method_name) != ('Niger', 'plot_features') or not selected
                 or not set(map(str, selected)) <= old or self.assume_cache_fresh):
             return None
         if not set(map(str, selected)) <= self._owned_mixed_wave_absences(method_name, self.waves):
+            return None
+        # The proof certifies the absent visits' producers, not what the
+        # country compiler reads.  Pin the reviewed compiler, which reads only
+        # the declared EHCVM Wave outputs, so a changed one keeps the ordinary
+        # route.  A literal here moves no hash: this function is outside every
+        # build closure (_build_registry._EXCLUDED_CALLABLES).
+        compiler = self.file_path / '_' / f'{method_name}.py'
+        try:
+            if (compiler.is_symlink() or hashlib.sha256(compiler.read_bytes()).hexdigest()
+                    != '35e33085837201c3dc965ad0ec02b245002cd270f080f33a4de7f29a3fd200f8'):
+                return None
+        except OSError:
             return None
         scheme = self._materialization_entry(method_name)
         # The served v level, as the nonfood answer gives it, so finalization
