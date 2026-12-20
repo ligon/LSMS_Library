@@ -78,6 +78,7 @@ def test_the_2021_file_is_not_decided():
     assert reports == []
 
 
+@pytest.mark.requires_s3
 def test_the_held_file():
     """On the released file: every 350 of s16bq03a, and nothing else, is NA
     after the read; the other quantities read the same either way."""

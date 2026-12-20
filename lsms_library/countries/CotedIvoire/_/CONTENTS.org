@@ -997,7 +997,8 @@ only, with the evidence above.  The line is kept: =Quantity= is NA, and
 =u=, =Purchased=, =Quantity_purchased= and the gift columns are served as
 before (the quantity bought, =s16bq09a=, is not decided, and neither is any
 other variable).  2021-22 is not decided either: 82 of its 14,648 lines are
-350 (0.6%, Senegal's rate), spread like an ordinary amount.
+350 (0.6%, near Senegal's 0.5%), all in kilograms (NPK 32, urea 27, seed 21,
+DAP 1, other phytosanitary 1); its neighbouring columns were not examined.
 
 Measured cold in private roots, before and after (step =ea-q6-ba=,
 =scripts-ehcvma/civ1235.py= and =civ1235b.py=):
