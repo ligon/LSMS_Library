@@ -143,6 +143,8 @@ cluster_features:
 
 shocks:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmachoc_p1_en.dta
+    # ms11q04a/b/c code 9 is unlabelled in this English file and `manquant` in the French
+    # one: missing, served NA (ruling 3 of #1983; GH #2159, ruled 2026-12-20).
     idxvars:
         i: hid
         Shock: ms11q01
@@ -153,21 +155,21 @@ shocks:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedAssets:
             - ms11q04b
             - mapping:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedProduction:
             - ms11q04c
             - mapping:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedFoodStock:
             - ms11q04d
             - mapping:

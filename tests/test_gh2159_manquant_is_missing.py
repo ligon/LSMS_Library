@@ -68,6 +68,16 @@ def test_the_fourteen_mappings_serve_na(country, wave, table, column):
         assert 'Other' in mapping.values()
 
 
+@pytest.mark.parametrize('column', ['AffectedIncome', 'AffectedAssets', 'AffectedProduction'])
+def test_niger_2011_12_unlabelled_code_9_is_missing(column):
+    """The fifteenth instance (ruled 2026-12-20): the English shocks file leaves code 9
+    unlabelled where the French one says ``manquant``; the mapping keys it as 9.0."""
+    entry = load_yaml(ROOT / 'Niger' / '2011-12' / '_' / 'data_info.yml')['shocks']['myvars'][column]
+    mapping = entry[1]['mapping']
+    assert 9.0 in mapping and mapping[9.0] is None
+    assert mapping['Unchanged'] is False and mapping['drop'] is True and mapping['Increase'] is True
+
+
 def test_non_concerne_is_kept_false_on_the_shock_questions():
     """Ruling 3 keeps "not affected" a substantive answer: False, never NA."""
     seen = 0
