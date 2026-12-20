@@ -8258,7 +8258,8 @@ can be wired as =KgFactor= and this column retired.
 Asked by the maintainer on 2026-12-20 (G5 of
 =.coder/ledger/uganda-rulings-20261219.md=, OVERRIDE): fix household size so
 that a member whose age is unknown counts in =log HSize= and in no age
-bracket. The 2011-12 ages of 99 served NA (the entry above) had taken 35
+bracket. The 2011-12 ages of 99 served NA (the entry "household_roster:
+2011-12 ages of 99") had taken 35
 people out of 28 households' size. The change was conditional: if the right
 rule for a member with no age is unclear, write it up and stop. It stopped;
 =transformations.roster_to_characteristics= is unchanged.
@@ -8289,7 +8290,7 @@ sex would enter household size in 25 countries. Counts, the options and the
 recommendation (leave it, and fix membership first) are in the ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, round 2), with a drafted
 cross-country issue. So U14's effect on =household_characteristics= stands as
-described in the entry above.
+described in the entry "household_roster: 2011-12 ages of 99".
 
 * plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
 
