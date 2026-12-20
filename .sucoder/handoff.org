@@ -473,6 +473,20 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - Tier 2 (exit 2): scoped merge-only review. Tier 3 (exit 3): fresh review.
         - Tested on today's five merges (all tier 1) and on synthetic tier-2 and tier-3 cases. Full text in =DECISIONS.org= 0a.
         - TODO: write the rule into =.claude/skills/backlog-workflow/savio-sweep.md= in the next docs PR (not in #2165, whose CI-only exception covers the status note alone).
+      - *Follow-up rulings 12-20* recorded in =.coder/ledger/uganda-rulings-20261219.md= G5 (commit =17f069e20=):
+        - U8 raw column plus a screen-rule issue; U15 household-level carry-forward (OVERRIDE); U14 fix household size in the PR (OVERRIDE); 2005-06 A=(2004,2), B=(2005,1) accepted.
+        - Labour Q1-Q6, all as recommended: rule (c) on the family gate too; keys renamed =::plot_labor::gate-zero= / =gate-overruled=; Tanzania +94 keyed family zero rows; 5 Uganda roster plots keyed.
+      - *Maintainer: "you're the scrum master ... dedicated agents working the issue backlog for particular countries."* So, 12-20, lanes (all Agent subagents, worktrees in =wt2/=, briefs in =tasks/=, common rules =tasks/lane-country-common-20261220.md=):
+        | lane | branch | node / share | queue |
+        | labour | =sweep/labor-gate-20261220= (head =2c2604f12= + Q5/Q6 round) | 43569066, 12/56G | #2115, #2142, #2175 follow-ups |
+        | Uganda rulings | =sweep/uganda-rulings-20261220= (=96a22987a= + G5 round) | 43587494, 8/40G | U6-U14 done; U8 raw col, U15 household carry-forward, U14 HSize fix; carries the rulings ledger |
+        | EHCVM-A | =sweep/ehcvm-a-20261220= | 43569066, 10/48G | Mali #2009 #2007 #2081 #2083 #2079; CIV #1904 #1235; Burkina #2035 |
+        | EHCVM-B | =sweep/ehcvm-b-20261220= | 43587494, 12/60G | #1736, #1958 shocks, #1731, #2159; stretch NSU #1598/#1727/#1965 |
+        | Malawi-Ethiopia | =sweep/malawi-ethiopia-20261220= | 43569066, 10/48G | #2078, #2141 (CONTENTS may already hold it, :5895), #1960, #2085; stretch #2140 |
+        | Nigeria-Niger | =sweep/nigeria-niger-20261220= | 43587494, 12/60G | #1944, #1969, #2013, #2022, #2037, #2079 |
+        | #2192 research | =sweep/ethiopia-2192-20261220= | 43569066, 2/8G | ESS5 interview dates / food-recall bounds (maintainer's new issue); docs only |
+      - *Second compute node*: job 43587494 on n0150.savio4 (fc_jevons, 32 CPUs, 160G, 3 days, =hold4.sbatch=). Release both nodes when the lanes finish.
+      - Not yet in a lane: the cross-ISA framework / food queue (triage =cross-ISA-framework.jsonl=, =cross-ISA-food.jsonl=: about 39 open tier-A/B items), Tanzania #2158 (missing-code table regeneration), Uganda's framework items (#2089, #2092, #2095, #1931). Start a framework lane when a slot frees.
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
       - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
