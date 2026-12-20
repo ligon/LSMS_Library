@@ -682,7 +682,9 @@ class TestComposition:
 
 class TestExistingRungsUnchanged:
     """Section 4.1: a call that names no purchase-gap rung returns what it
-    returned before -- no new column, no new attrs key, no new count."""
+    returned before -- no new column, no new attrs key, no new count.  (GH
+    #2084 adds its prior-donor report, ``valuation_prior_donors``, to every
+    median_price / own_price call; it moves no value.)"""
 
     @pytest.mark.parametrize('rungs', ['own_price', 'median_price',
                                        ('own_price', 'median_price')])
@@ -690,7 +692,8 @@ class TestExistingRungsUnchanged:
         df, geo = _mixed_corpus()
         out = food_acquired_valued(df, rungs, geo=geo, threshold=1)
         assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price']
-        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels'}
+        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels',
+                                  'valuation_prior_donors'}
         assert set(VALUATION_SOURCES) <= set(out.attrs['valuation_sources'])
         assert GAP not in out.attrs['valuation_sources']
         assert not any(k.startswith('purchase_gap') for k in out.attrs['valuation_sources'])

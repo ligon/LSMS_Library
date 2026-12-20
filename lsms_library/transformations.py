@@ -3873,6 +3873,21 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``priceable`` (those a rung would have priced), ``amount`` (what
             it would have filled), ``levels`` (priceable rows by rung) and
             ``by_key``.
+        ``valuation_prior_donors``
+            only with ``own_price`` or ``median_price`` (GH #2084, report
+            only): ``provenance`` (``'Derivation'``, or ``'unknown'`` for a
+            frame without that column); ``donor_rows`` (the purchase pool);
+            ``prior_rows`` and ``prior_by_key`` (pool rows whose
+            ``Derivation`` is in a non-donor class of
+            :data:`PURCHASE_GAP_DONOR_CLASSES`, i.e. an amount that is itself
+            an estimate from other households, Niger 2018-19's GH #1708 local
+            median); and per rung ``valued``, ``from_cell_with_prior`` (rows
+            whose cell held at least one such donor), ``all_prior`` (whose
+            every donor was one) and ``amount_from_cell_with_prior``, which
+            are ``None`` when the provenance is unknown.  Those donors still
+            price; nothing is withheld.  ``ValuationSource == 'reported'``
+            means the input already carried an amount, which may itself be
+            such an estimate.
 
     Notes
     -----
@@ -4006,6 +4021,19 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         gap_self = np.zeros(n, dtype=bool)
         gap_levels = []
 
+    # GH #2084 (report only).  A purchase row whose Derivation carries a key
+    # of a non-donor class (PURCHASE_GAP_NON_DONOR_CLASSES; Niger's #1708
+    # local median is the instance) holds an amount that is itself an
+    # estimate.  It still prices non-purchases here; the record below says
+    # how many recipients' cells held one.  No Derivation column: unknown.
+    run_prior = any(r in VALUATION_RUNGS for r in rungs)
+    prior = prior_detail = None
+    if run_prior and 'Derivation' in df.columns:
+        prior_donor, prior_detail = _purchase_gap_donors(df, pool)
+        prior = pool & ~prior_donor
+    cell_n = np.full(n, np.nan)
+    cell_prior = np.full(n, np.nan)
+
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
 
@@ -4037,11 +4065,16 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         else:
             if rung == 'own_price':
                 offered = _own_price_rung(t, df, j, u, value, qty, pool)
+                rung_n, rung_prior = _own_price_cells(t, df, j, u, pool, prior)
             else:
-                offered, geo_levels_used = _median_price_rung(
+                offered, geo_levels_used, (rung_n, rung_prior) = _median_price_rung(
                     df, t, j, u, value, qty, pool, geo=geo,
-                    threshold=threshold, support=_support)
+                    threshold=threshold, support=_support, prior=prior)
             take = eligible & np.isnan(price) & (~np.isnan(offered))
+            cell_n = np.where(take, rung_n, cell_n)
+            cell_prior = np.where(take, rung_prior, cell_prior)
+            if _support is not None and rung == 'median_price':
+                _support.observe_prior(np.where(take, rung_prior, np.nan))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
 
@@ -4115,6 +4148,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             'gaps_by_key': _derivation_key_counts(df, gaps),
             'filled_by_key': _derivation_key_counts(df, filled),
         }
+    if run_prior:
+        out.attrs['valuation_prior_donors'] = _prior_donor_record(
+            rungs, source, valued, cell_n, cell_prior, pool, prior, prior_detail)
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
@@ -4160,8 +4196,22 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     return p.reindex(lookup).to_numpy(dtype='float64')
 
 
+def _own_price_cells(t, df, j, u, pool, prior):
+    """GH #2084 (report only): per row, the household's own purchase rows in
+    its ``(t, i, j, u)`` cell (the rows :func:`_own_price_rung` pools) and
+    those of them in *prior*; the prior count is NaN when *prior* is None."""
+    i = pd.Series(_key_values(df, 'i')).astype(str).to_numpy()
+    work = pd.DataFrame({'_t': t, '_i': i, '_j': j, '_u': u, '_n': pool,
+                         '_p': pool if prior is None else prior})
+    sums = work.groupby(['_t', '_i', '_j', '_u'], sort=False,
+                        dropna=False)[['_n', '_p']].transform('sum')
+    held = sums['_p'].to_numpy(dtype='float64')
+    return (sums['_n'].to_numpy(dtype='float64'),
+            np.full(len(work), np.nan) if prior is None else held)
+
+
 def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
-                       support=None):
+                       support=None, prior=None):
     """The geography median-price ladder, via :func:`median_price_valuation`.
 
     Builds the frame that function wants on a fresh ``RangeIndex`` (``df``'s
@@ -4244,13 +4294,30 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
             ladder.append(f'_g{k}')
             used.append(str(col))
 
-    observe = None
-    if support is not None:
-        names = dict(zip(ladder, used))
-        names[None] = 'national'
+    # GH #2084 (report only): for each row a cell prices, the donor rows in
+    # that cell and those of them whose amount is itself an estimate from
+    # other households (*prior*).  NaN where no cell priced the row; the
+    # prior count is NaN throughout when *prior* is None (provenance unknown).
+    cell_n = np.full(n, np.nan)
+    cell_prior = np.full(n, np.nan)
+    prior_s = None if prior is None else pd.Series(prior, index=work.index)
+    names = dict(zip(ladder, used))
+    names[None] = 'national'
 
-        def observe(level, keys, usable, count, chosen):
+    def observe(level, keys, usable, count, chosen):
+        if support is not None:
             support.observe(names[level], keys, usable, count, chosen)
+        c = chosen.to_numpy(dtype=bool)
+        if not c.any():
+            return
+        cell_n[c] = count.to_numpy(dtype='float64')[c]
+        if prior_s is None:
+            return
+        if not prior_s.any():
+            cell_prior[c] = 0.0
+            return
+        held = (usable & prior_s).groupby(keys).transform('sum')
+        cell_prior[c] = held.to_numpy(dtype='float64')[c]
 
     res = median_price_valuation(
         work, ladder,
@@ -4261,7 +4328,42 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         threshold=threshold,
         price_col='_vp', out_col='_vv', _observe_cells=observe,
     )
-    return res['_vp'].to_numpy(dtype='float64'), used
+    return res['_vp'].to_numpy(dtype='float64'), used, (cell_n, cell_prior)
+
+
+def _prior_donor_record(rungs, source, valued, cell_n, cell_prior, pool, prior,
+                        detail):
+    """``attrs['valuation_prior_donors']`` (GH #2084, report only).
+
+    Per non-purchase rung that ran: ``valued`` (rows it priced),
+    ``from_cell_with_prior`` (those whose cell held at least one donor row in
+    a non-donor class), ``all_prior`` (those whose every donor row was), and
+    ``amount_from_cell_with_prior``.  Without a ``Derivation`` column the
+    provenance is ``'unknown'`` and those three are ``None``.
+    """
+    known = prior is not None
+    record = {'provenance': 'Derivation' if known else 'unknown',
+              'non_donor_classes': sorted(PURCHASE_GAP_NON_DONOR_CLASSES),
+              'donor_rows': int(pool.sum()),
+              'prior_rows': int(prior.sum()) if known else None,
+              'prior_by_key': dict(detail['donors_excluded']) if known else None}
+    for rung in rungs:
+        if rung not in VALUATION_RUNGS:
+            continue
+        rows = source == rung
+        entry = {'valued': int(rows.sum())}
+        if known:
+            held = rows & (cell_prior > 0)
+            entry.update(
+                from_cell_with_prior=int(held.sum()),
+                all_prior=int((held & (cell_prior >= cell_n)).sum()),
+                amount_from_cell_with_prior=float(
+                    np.nansum(np.where(held, valued, np.nan))))
+        else:
+            entry.update(from_cell_with_prior=None, all_prior=None,
+                         amount_from_cell_with_prior=None)
+        record[rung] = entry
+    return record
 
 
 def _derivation_key_counts(df, mask):
@@ -4718,7 +4820,8 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         valued = food_acquired_valued(df, rungs, geo=geo, threshold=threshold)
         valuation_attrs = {k: valued.attrs[k] for k in
                            ('valuation_sources', 'valuation',
-                            'valuation_geo_levels', 'valuation_purchase_gaps')
+                            'valuation_geo_levels', 'valuation_purchase_gaps',
+                            'valuation_prior_donors')
                            if k in valued.attrs}
     if _observe_valuation is not None:
         # Country-only read-time disclosure. Observe the original zeros and

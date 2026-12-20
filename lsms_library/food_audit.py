@@ -151,7 +151,7 @@ class _Support:
         }
         self.level = np.full(len(frame), None, dtype=object)
         self.counts = {k: np.full(len(frame), np.nan)
-                       for k in ("donor_prices", *self.ids)}
+                       for k in ("donor_prices", *self.ids, "donor_prior_assignments")}
 
     def prepare(self, candidate, has_quantity, has_unit):
         self.eligible = candidate & has_quantity & has_unit
@@ -197,6 +197,12 @@ class _Support:
                 distinct = (pd.Series(raw, dtype=object).where(usable)
                             .groupby(keys, sort=False).transform("nunique"))
                 self.counts[name][take] = distinct.to_numpy()[take]
+
+    def observe_prior(self, held):
+        # GH #2084: donor rows in the chosen cell whose amount is itself an
+        # estimate from other households; NA where provenance is unknown.
+        self.counts["donor_prior_assignments"] = np.where(
+            self.eligible & pd.notna(self.level), held, np.nan)
 
     def attach(self, rows):
         imputed = rows.ValuationSource.eq("median_price").to_numpy()
@@ -276,6 +282,12 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     rows retains the original index, ValuationSource and valuation_price.
     On imputed acquisitions it also shows valuation_level, donor_prices,
     donor_households and donor_clusters. Counts use known distinct IDs.
+    donor_prior_assignments counts the cell's donor rows whose amount is
+    itself an estimate from other households (a non-donor Derivation
+    class, e.g. Niger's GH #1708 local median); NA when the frame has no
+    Derivation column, so provenance is unknown (GH #2084).
+    ValuationSource 'reported' means the input already carried an amount,
+    which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts
     zero known IDs. valuation_status distinguishes missing measurements
     and units from a compatible acquisition without a usable donor.
