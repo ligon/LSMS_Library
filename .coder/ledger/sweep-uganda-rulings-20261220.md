@@ -763,6 +763,125 @@ countries' owners, not fixed.
 The branch still serves U14's side effect: 28 households of 2011-12 lose 35
 people from `log HSize` and from the 51+ brackets (cold, `ugr-final`).
 
+### U15 / #2126 -- a household-level carry-forward: designed, counted, STOPPED on the condition (G5)
+
+Ruling (OVERRIDE): a HOUSEHOLD-level carry-forward instead of a parcel link,
+designed and counted before it is built. The coordinator's condition: if the
+design forces a choice the ruling does not settle (a consumer's numbers moving
+beyond these parcels, or a new grain), write up the options and stop.
+
+**Design (H1).** A 2018-19 household carries the total served `Area` of its
+2015-16 household's parcels (AGSEC2A + 2B, the served rule: GPS first, else
+the farmer's estimate, > 2,500 acres screened) when:
+1. it has a `GSEC1.t0_hhid` (`uganda._tracking_links('2018-19')`, the key
+   `sample.ea` uses) naming a 2015-16 household with a parcel roster;
+2. no other 2018-19 household names the same parent (split-offs would share
+   the land);
+3. every previously held parcel (asked the size-change question) answered
+   "remained the same";
+4. the number of previously held parcels equals the 2015-16 parcel count, so
+   the unchanged set is the whole 2015-16 set without any parcel-ID link;
+5. every one of those 2015-16 parcels has a positive served area.
+It would be served as ONE row of 2018-19 `plot_features` with `plot_id='Farm-level'`
+(the structural sentinel: "household-grain by design, not allocated to an
+individual plot"), `Area` = the carried total, `MeasuredArea` /
+`SelfReportedArea` / every attribute NA (a total of mixed GPS and estimates is
+neither). Every unchanged parcel keeps its own row with `Area` NA, so nothing
+is double counted. It would be registered as `Uganda::plot_features::unchanged-household-carry`
+in `Uganda/_/derivations.yml`, inputs at input grain: the 2015-16 parcel rows
+keyed to the 2018-19 household. Households that fail 1-5 would stay NA and be
+counted in a warning and `attrs` (the 2026-12-19 follow-up ruling). Nothing
+here is built.
+
+**Count** (step `ugr2-u15hh3`, head `db745d024`, script
+`scripts-ugr/u15_hh.py`; the frames are `plot_features_for_wave` on the raw
+sources, before `id_walk`). 2018-19 serves 5,811 parcels; 1,240 have a
+positive `Area` (new 1,065 of 1,740; increased 143 of 274; decreased 32 of
+135; unchanged 0 of 3,662).
+
+| class (waterfall) of the 1,921 households with an unchanged parcel | households | unchanged parcels |
+|---|---|---|
+| no `t0_hhid` | 37 | 60 |
+| parent has no 2015-16 parcel roster | 134 | 187 |
+| parent shared with another 2018-19 household | 3 | 5 |
+| some previously held parcel changed size | 115 | 185 |
+| previously held count differs from the 2015-16 count | 739 | 1,575 |
+| ... 2018-19 fewer (480) / more (259) | | |
+| a 2015-16 parcel has no positive area | 1 | 2 |
+| **carried** | **892** | **1,648** |
+
+Carried totals: 1,280.96 ha over 1,648 parcels (507 of them GPS-measured in
+2015-16); per household median 0.81 ha, p90 2.62, p99 8.55, max 121.41. 132
+carry households also have new parcels (83 with an area on every one).
+
+**What it moves.** `farm_size` 2018-19: 763 households and 727.3 ha today; 803
+carry households have no farm size today, so 1,566 households and 2,008.3 ha
+after (+1,281 ha). `nb_plots`: +1 in 892 households, because it counts every
+row (`transformations.nb_plots` = `groupby.size()`), although `data_info.yml`
+says "a count of plots drops every such row". Site Q (`plot_features.Area`,
+approximate, not run through `quantity_audit`): the 2018-19 positive-area p90
+is 0.975 ha, so the upper line is 100 ha; one carried total (121.4 ha) would be
+named, and 377 totals sit above the parcel p90, so household totals would
+enter the reference cell of real parcels. `yield_kg` joins no `Farm-level`
+plot (2018-19 crop plots are `{hhid}-{parcel}-{plot}`).
+
+**Check: the carried total against the household's 2019-20 farm size**
+(`gsec1.hhidold` -> 2018-19 household, one-to-one, every 2019-20 parcel with
+an area; total = carried + the 2018-19 new parcels' area, where each has one):
+
+| comparison | n | median ratio | median abs log | within 25% | within 2x | Spearman |
+|---|---|---|---|---|---|---|
+| **carried (H1) vs 2019-20** | 762 | 1.03 | 0.46 | 24% | 67% | 0.70 |
+| observed 2018-19 vs 2019-20 (no unchanged parcel, every area) | 347 | 0.97 | 0.26 | 47% | 76% | 0.83 |
+| 2015-16 vs 2019-20, households fully observed in 2018-19 | 255 | 0.88 | 0.51 | 24% | 59% | 0.60 |
+| 2015-16 vs 2018-19, every parcel changed, counts match | 34 | 1.07 | 0.62 | 21% | 56% | 0.56 |
+| null: carried vs another carry household's 2019-20 | 803 | 1.00 | 0.92 | 15% | 37% | -0.04 |
+| without gate 4: some parcel changed (class 4) | 91 | 0.90 | 0.51 | 23% | 66% | 0.65 |
+| without gate 5: 2018-19 fewer parcels | 301 | 1.35 | 0.48 | 27% | 65% | 0.56 |
+| without gate 5: 2018-19 more parcels | 224 | 0.67 | 0.61 | 22% | 57% | 0.68 |
+
+Read plainly: the carried total is not noise (null 37% within 2x, Spearman
+-0.04), and it tracks the 2019-20 farm size somewhat better than a 2015-16
+total does for households whose land was observed in 2018-19 (67% / 0.70 vs
+59% / 0.60; different populations); it is well short of an observation one
+year apart (76% / 0.83). The count-match gate is what keeps it unbiased:
+without it the carried total is 35% too high where 2018-19 lists fewer
+parcels and 33% too low where it lists more. The median ratio of about 1.0 is
+partly heaping (estimates in round acres), not evidence by itself.
+
+**Why it stops.** Every way of serving it forces a choice the ruling does not
+settle:
+- The `Farm-level` row would be the first household-grain row in any
+  country's `plot_features` (a new grain for that table), and it moves
+  `nb_plots` in 892 households and puts household totals into Site Q's parcel
+  reference, unless `transformations.nb_plots` and `quantity_audit` learn to
+  drop `Farm-level` rows (cross-country code; fingerprint cost to measure).
+- The cross-wave read (2015-16 `AGSEC2A`/`2B` and 2018-19 `GSEC1` inside the
+  2018-19 leaf) is covered by `Wave._input_hash` only where the script names
+  those files as string literals (`scan_script_data_refs`); a read through
+  `uganda.py` (as `_tracking_links` reads) is covered by the module text only.
+  The 2018-19 script's "Independent Wave Leaves" pin would be re-pinned; whether
+  a leaf that reads another wave's sources still counts as independent was
+  not established.
+
+Options:
+- (a) The `Farm-level` row as designed, consumers unchanged: +892 rows, +1,281
+  ha of `farm_size`, +803 households with a farm size; `nb_plots` +1 in 892
+  households; Site Q names 1 row. One Uganda re-warm (already paid by this PR).
+- (a') (a), plus `nb_plots` drops `Farm-level` rows (the doctrine already in
+  `data_info.yml`) and Site Q leaves `Farm-level` rows out of the
+  `plot_features.Area` cells: no other country has such a row, so no other
+  served number moves, but the code is cross-country and its hash cost must be
+  measured.
+- (b) A separate household-grain table (e.g. `(t, i)`, carried area plus the
+  count of unchanged parcels it covers): no new grain in `plot_features`, but
+  a new table, and `farm_size` reaches it only if taught to.
+- (c) Transform-only: the carry as a registered derivation whose inputs a user
+  can call, served in no table. Nothing moves.
+- (d) Leave NA (as served).
+Recommendation: (a') with gates 1-5, if the maintainer accepts the first
+`Farm-level` row in `plot_features`; else (c).
+
 ## Final verification (builds at `cdae467f6`; follow-ups re-verified at `3679c497a`)
 
 **Test suite** (node, `-n 8 --dist=loadfile`, BLAS pins, private data root;
