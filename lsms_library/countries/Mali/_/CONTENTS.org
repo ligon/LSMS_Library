@@ -1587,9 +1587,11 @@ The first sentence of this section ("not the two EHCVM waves") no longer holds.
   =s16aq39c_*=, =s16aq41c_*=, =s16aq43c_*= (FCFA), never multiplied by the worker count.
   0 is an answer (unpaid help) and is kept.  =PersonDays= is NA: the form asks for "le nombre
   de jours total effectué par chaque catégorie", but =b < a= (fewer days than workers) on 39-61%
-  of the cells with both, and the pay per worker-day fits the data better than the pay per
-  total day (§ above and =.coder/ledger/sweep-ehcvm-a-20261220.md= §6 Q1).  Burkina Faso and
-  Niger serve =a x b=; which reading is right is put to the maintainer.
+  of the cells with both, and the pay test leans toward days per worker (within a household,
+  =c/(a b)= is closer to the one-worker wage than =c/b= in 52% of 499 comparisons in 2018-19
+  and 68% of 210 in 2021-22; for large groups =c/b= gives 10,000 FCFA a day; § above and
+  =.coder/ledger/sweep-ehcvm-a-20261220.md= §6 Q1).  Burkina Faso and Niger serve =a x b=;
+  which reading is right is put to the maintainer.
 - No =other= source: the EHCVM form has no mutual-aid block (=harmonize_labor_source= now
   lists 2018-19 and 2021-22 for =family= and =hired= only).
 - The 3,286 2021-22 rows with no field or parcel (households that farm no parcel) carry no
