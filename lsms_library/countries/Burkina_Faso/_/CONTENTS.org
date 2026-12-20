@@ -5328,6 +5328,16 @@ panel and 106 cross-section responses in =s14bq05_autre= count as
 follow-ups. The 228,698 blank strings in that field do not. The
 separate coping slots and grid cells contain no blank strings.
 
+* 2026-12-20 -- =shocks=: =Non-concerné= is kept, and the generated table is its record (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17) keeps =Non-concerné= on the shock-effect questions: it means "not affected", a
+substantive answer, and every =Affected*= mapping serves it =False=.  Ruled 2026-12-20 (GH #2159, option (a)): the
+written record of that decision is the generated tier-A table.  =_/missing_codes_tier_a.yml= lists code 4 of
+=s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22, both the =Cross_Section= and the =Panel= file) as =skip= with =role: keep=, so the decode leaves the code to the mapping.  No curated
+=_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader refuses a curated
+entry on a code the generated table holds.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build
+input).
+
 * 2026-12-16 — panel last-purchase bills equal to 9,999 (GH #2054, #1983)
 For the 2021-22 *panel* only, an exact =s07bq08= of 9,999 is unavailable
 when pricing the seven-day purchase. Keep it in the source and in

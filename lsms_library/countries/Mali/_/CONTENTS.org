@@ -5466,9 +5466,11 @@ every other table: =assets=, =cluster_features=, =community_prices=, =crop_produ
 =household_roster=, =housing=, =individual_education=, =interview_date=, =livestock=, =people_last7days=,
 =plot_features=, =plot_inputs=, =plot_labor=, =sample=, =subjective_well_being=.  The warnings are unchanged.
 
-*Not done here: where "=Non-concerné= is kept" is written down.*  #2159 asks for a tier-B =keep= record in
-=_/missing_codes.yml=; the curated schema has no keep decision, and the loader refuses a curated entry on a code the
-generated table holds.  Question and options in =.coder/ledger/sweep-ehcvm-b-20261220.md= §6 Q2.
+*Where "=Non-concerné= is kept" is written down* (ruled 2026-12-20, GH #2159, option (a)): in the generated tier-A
+table.  =_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22) as
+=skip= with =role: keep=, so the decode leaves it to the =Affected*= mappings, which serve it =False= ("not
+affected").  No curated =_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader
+refuses a curated entry on a code the generated table holds.  This paragraph moves no hash.
 
 *Cost.*  A wave =data_info.yml= edit: Mali 24 of 24 =Country._table_cache_hash=, the 24 2014-15 =Wave._input_hash=
 (of 96), no =build_transforms_fingerprint= or =framework_imports_fingerprint=.
