@@ -118,3 +118,36 @@ Per item, below.
   this branch") is a published message; it is not rewritten (recorded here).
   Reading the bindings from `Wave.column_mapping` instead of pinning them would
   edit `food_audit.py`'s logic; the pin is the tests-only half the brief allows.
+
+### #1966 — subprocess key comparisons start from fresh fingerprint memos (Group 1, item 1 only)
+
+- **Reconcile.** Open, three items.  Brief scope: item 1.  `f3b65f150` (#1980) had
+  put the fixture on `test_gh1288_uganda_livestock_source_module.py`; four files
+  carried it at base.
+- **Finding that narrows the issue.** A static census (`ast`, every `tests/*.py`)
+  of test functions and fixtures that BOTH launch a real child (or re-install
+  `REAL_RUN` into the library) AND compute a cache key in the parent finds 20, of
+  which 4 had the fixture.  The issue's Mali 2018, Malawi 2016 and Uganda 2015
+  named-source tests are NOT among them: they compute every key in their child
+  (`def child(...)`, run as `python -B __file__ ...`), so no parent memo enters
+  the comparison and the fixture cannot help them.  Their recorded failures were
+  subprocess timeouts (75 s), the #2092 family, not a key mismatch.  The
+  Tanzania `plot_features` module test (`:127`, the issue's lead case) IS a
+  parent-vs-child comparison.
+- **Idiosyncrasy.** Tanzania's script-path tables (named-source `plot_features`,
+  `shocks`, the 2008-15 multi-round folder) are built by `make` children; that is
+  why most of the flagged tests are Tanzania fixtures (`Tanzania/_/CONTENTS.org`,
+  `materialize: make`).
+- **Done.** `fresh_process_fingerprints` on the 16 missing functions (9 in
+  `native_original_contract` through its autouse fixture, placed after `model`
+  so it clears the memos `model`'s IO stubs could leave; the rest first in the
+  signature, so it is set up before any key-computing fixture).
+  `test_uganda_crop_condition.py`'s MODULE-scoped build fixture calls
+  `_build_registry.clear_caches()` itself (hypothesis, not reproduced: the
+  function-scoped fixture cannot serve a module fixture).  New
+  `tests/test_gh1966_subprocess_key_fixture.py`: the detector, a known-set check
+  (so it cannot pass vacuously), the rule, and four synthetic modules.
+- **Not done (split).** Item 2 (the one-off make-child abort, watch only) and
+  item 3 (the child's stderr tail on `CalledProcessError`): see the residual draft
+  in the PR body.  The optional self-diagnosis (recompute after `clear_caches` on
+  a mismatch) is not built.
