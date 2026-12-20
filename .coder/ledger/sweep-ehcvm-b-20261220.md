@@ -293,6 +293,21 @@ ships.
 `requires_s3` pins (Mali and Niger 2014-15 served False / NA per effect and
 rows; Niger 2014-15 housing one `Floor` NA, 23 `Other`, no all-null row).
 
+### Test-pin sweep outside the first fifteen files
+
+`rg` over `tests/` for the base counts (13778, 7528, 6237, 3781, 3617), for
+`Manquant`, for the shocks rule modules and for Cote d'Ivoire / Mali / Niger
+`shocks` or `housing` found eight more files touching the changed frames.
+Run with the three fixed files at `b1caf940d` (step `ehb-tests4-b1caf940d`,
+`-n 4`, cold private root): `test_declared_spellings`,
+`test_gh1831_housing_wave_contract`, `test_gh1494_mali_eaci_namespace`,
+`test_gh1045_parse_datetime`, `test_build_transform_hash`,
+`test_gh1288_shocks_leaf_generation`, `test_niger_2014_15_extension_key`,
+`test_gnb_2021_wave`, `test_gh2159_manquant_is_missing`,
+`test_shocks_extension_food_effects`, `test_gh1561_scoped_stata_missing_map`:
+**364 passed, 2 skipped** (Mali / Tanzania `interview_date` not cached in a
+private root, by design), 0 failed.
+
 ### Integration with the other lanes (`git merge-tree --write-tree`, at `b1caf940d`)
 
 | lane branch | tip | result |
@@ -422,7 +437,11 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 >
 > The positive control moves Togo only. That means three country re-warms; nothing is corpus-wide.
 >
-> **Tests.** The targeted suite ran on the compute node at `d32bafd07`: 991 passed and 1 skipped. The 2 failures were stale Côte d'Ivoire pins, fixed in `0c5580b94`, and the re-run gave 98 passed. Nine mutants were run and all nine were killed.
+> **Tests.** All runs were on the compute node, each with a cold private root.
+> - The targeted suite at `d32bafd07` (15 files): 991 passed and 1 skipped. The 2 failures were stale Côte d'Ivoire pins, fixed in `0c5580b94`; the re-run gave 98 passed.
+> - The new #2159 pins: 21 passed.
+> - A sweep for other pins found 11 more files: 364 passed and 2 skipped.
+> - Nine mutants were run and all nine were killed.
 >
 > Ledger: `.coder/ledger/sweep-ehcvm-b-20261220.md` (measurements, §6 Q1-Q4, comment drafts).
 >
