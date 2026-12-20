@@ -919,6 +919,34 @@ renamed) fails 4 tests of `tests/test_gh2129_uganda_kgfactor_raw.py`
 tests, `test_the_raw_factor_alone_admits_no_row`); restored, 8 pass. U15 and
 the household-size item changed no code, so there is nothing to mutate.
 
+**Tests** (node, `--dist=loadfile`, BLAS pins, private data roots, at
+`05a4b53b1`; code as `db745d024`):
+- step `ugr2-suiteA`, `-n 4`: every `tests/*uganda*.py`, the round-1
+  cross-cutting files (test_derivations, test_gh1578_derivation_duplicates,
+  test_schema_consistency, the three test_currency files, test_missing_codes,
+  test_build_transform_hash, test_crop_kg_factor, test_median_price_valuation,
+  test_gh1528_sold_condition, test_gh1457_malawi_farm_level_sales) and the new
+  `test_gh2129_uganda_kgfactor_raw.py` (96 files; list
+  `scripts-ugr/r2_suiteA.txt`): **2,369 passed, 0 failed**, 61 skipped.
+- step `ugr2-suiteB`, `-n 3`: round 1's 62 files that mention Uganda by
+  content, plus every test file naming `household_characteristics` or
+  `roster_to_characteristics` (78 files after removing suite A's; list
+  `scripts-ugr/r2_suiteB.txt`): **4,125 passed, 0 failed**, 120 skipped, 4
+  xfailed. (Step `ugr2-suiteB2` ran the last 32 of those files again, `-n 4`:
+  1,782 passed, 0 failed.)
+
+**Merge with the labour lane** (step `ugr2-mt`, a fresh clone of the mirror):
+`git merge-tree --write-tree sweep/labor-gate-20261220 HEAD` with the labour
+branch at `1a0ba508996792a8518858f98c4fac2525abbac9` (2026-12-20 11:15) and
+this branch at `05a4b53b1`: exit 0, tree `c64f38d72`, **no conflicts**. Both
+branches touch `Uganda/_/uganda.py`, `Uganda/_/CONTENTS.org` and
+`lsms_library/data_info.yml`, in different hunks. On that merged tree (a local
+commit in the step's clone, not published), the config-tier tests of
+test_gh2129, test_gh1204, test_uganda_plot_labor_flag, test_derivations,
+test_schema_consistency and test_gh1120_uganda_labor_observations: 383
+passed, 0 failed. Both lanes move every Uganda hash, so the merge is one
+Uganda re-warm.
+
 **Scope checks** at `573ab3cf7`: `git diff --stat 04325397a...HEAD --
 lsms_library/derivations.yml '*plot_labor*'` is empty; the `data_info.yml`
 hunks are in the `plot_features` (731), `crop_production` (1,775: U12 and U8)
