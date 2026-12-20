@@ -420,6 +420,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.missing_codes.has_reports",
     "lsms_library.missing_codes._same_read",
     "lsms_library.missing_codes._wave_of",
+    # Words ValueLabelWarning; returns nothing (PR #2155 review, round 3).
+    "lsms_library.missing_codes._warn_unmatched_label",
     # (c) STRICT REQUEST transport and validation (#1045). These checks
     #     decide whether completed evidence can be served or promoted, not
     #     which values the parser computes. Explicit parser roots still

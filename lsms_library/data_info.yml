@@ -574,7 +574,10 @@ Columns:
         refusal, a "don't know"; GH #1983).  The person was asked, so counts
         as PRESENT in household_characteristics; an NA residence without this
         mark is a question not put (a leaver) and is not counted (ruling
-        @ligon 2026-12-18: a refusal is not a move-out).  Written by the read
+        @ligon 2026-12-18: a refusal is not a move-out).  A code that means
+        only "not applicable" is a question not put too, and is left
+        unmarked; one that also means a refusal or "don't know" is marked.
+        Written by the read
         (`df_data_grabber`) only for a frame that holds such a cell: False for
         that frame's other people, NA (or the column absent) everywhere else.
         Test it with `.eq(True)`.  Served by Serbia and Montenegro 2002 (99

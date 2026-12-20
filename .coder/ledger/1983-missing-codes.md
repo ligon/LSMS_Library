@@ -1911,3 +1911,105 @@ review's.  One commit each; no served value moves.
 Not in this round: the Mali 2014-15 `s01q11` 'Manquant' and Peru 1994
 `b08` 99 residence answers, which wait on a maintainer ruling (What
 remains).
+
+## §12 Follow-ups to the third review (branch `feature/1983-followups`, 2026-12-19)
+
+PR #2155 was approved at exactly `44b17e80e`.  The third review's
+findings are fixed on a new branch cut from that head, one commit each.
+
+| # | finding | commit | mutant | result |
+|---|---|---|---|---|
+| 1 | `_warn_unmatched_label` (wording only) was in every build fingerprint | `c031e3b08`: added to `_EXCLUDED_CALLABLES`; the exclusion test names it | no-op in it | 456 / 1,909 / 40 / 112 moved at `44b17e80e`; 0 / 0 / 0 / 0 after |
+| 2 | no test of a residence column with a skip code and a refusal | `3d150142f`: 98 = skip, 99 = refusal; only the 99 is marked, household counts 2 | `(hit & ~answered[col])` -> `(hit & False)` | fails (98 marked, counts 3) |
+| 3 | `_replay_prepared_missing_codes` untested | `baaa12a4f`: two stamped parquets; one report filed once, `from_cache`, wave filter applied | bare `return` at its top | fails |
+| 4a | `found` unpinned | `45835c4df`: numeric match outside `when:` finds the code, no warning | `found` after `when:`; numeric match ignored | both fail |
+| 4b | hook test pinned Mali 2014-15 | `45835c4df`: non-empty check | | |
+| 4c | `data_info.yml` note silent on "not applicable" | `45835c4df`: says it is left unmarked | | |
+
+Not touched: the `data_info.yml` "Served under THE RULE today" list (a
+#2172 follow-up).
+
+**Cache** (stash-probe trees, all 456 tables / 1,927 waves / 40 build
+fingerprints / 169 import fingerprints):
+
+| change | tables | waves | btf | fif |
+|---|---|---|---|---|
+| `44b17e80e` -> `c031e3b08` (the exclusion) | 456 | 1,909 | 40 | 112 |
+| `c031e3b08` -> `45835c4df` (tests, guide, `data_info.yml`) | 0 | 0 | 0 | 0 |
+| `44b17e80e` -> `45835c4df` | 456 | 1,909 | 40 | 112 |
+| no-op in `_warn_unmatched_label` at `44b17e80e` | 456 | 1,909 | 40 | 112 |
+| the same no-op at `45835c4df` | 0 | 0 | 0 | 0 |
+| positive control, no-op in `residence_mark` at `45835c4df` | 456 | 1,909 | 40 | 64 |
+| negative control, no-op in `summary` at `45835c4df` | 0 | 0 | 0 | 0 |
+
+The 18 other waves have no hash on either side.  The exclusion moves every
+hash once, like any change to `decode`'s closure; it costs no second
+re-warm only if it ships in the same release as #2155.
+
+**Served values**, cold, private roots, `44b17e80e` against `45835c4df`:
+Serbia and Montenegro `household_roster` (27,752 rows; 99 marked, 99
+`MonthsSpent` NA) and Mali `food_acquired` (427,228 rows) are frame-equal,
+with equal columns, index, dtypes, attrs (`missing_codes` included: 7,666
+and 1,238 cells) and warnings.
+
+**Tests** at `45835c4df` (`-n 6 --dist=loadfile`, BLAS pinned,
+`LSMS_BUILD_WORKERS=1`, private root): the six missing-code files,
+`test_feature_attrs_carriers.py`, `test_build_transform_hash.py`,
+`test_tests_package_not_shadowed.py`, `test_categorical_mapping_resolution.py`,
+`test_schema_consistency.py`, `test_no_build_input_in_contents_org.py`,
+`test_windows_portability.py`, `test_native_sentinel_audit.py`,
+`test_pr_docs_lane.py`, `test_api_discoverability.py`,
+`test_feature_canonical_index.py`, `test_gh1455_no_cache_reducer.py`:
+**935 passed, 4 skipped, 0 failed**.  The skips: three
+`test_feature_canonical_index.py` cases need three warm caches of a plot
+table, and one identity check needs `LSMS_EXPECTED_ROOT`; with it set,
+`test_categorical_mapping_resolution.py` is 43 passed.
+`gen_data_method_docs.py --check` and `api_surface_audit.py` exit 0.
+`git diff --check 44b17e80e..HEAD` is clean; no closing keyword; no
+`.parquet` under `lsms_library/countries`.
+
+### PR body draft
+
+**issue 1983: follow-ups to the third review of PR #2155**
+
+Follows PR #2155.  Addresses #1983.
+
+Four small changes the third review of #2155 asked for.  No served value
+changes.
+
+- **The `ValueLabelWarning` wording leaves the build fingerprint.**
+  `missing_codes._warn_unmatched_label` only words the warning, but `decode`
+  reaches it, so rewording the message re-warmed every cached table (a
+  no-op in it moved 456 of 456 table hashes).  It is now in
+  `_build_registry._EXCLUDED_CALLABLES`, and a later edit to it moves 0.
+- **Two tests close gaps in #2155's coverage.** One covers a residence
+  column holding both a "not applicable" code and a refusal: only the
+  refusal is marked and counted. The other covers the prepared-Make
+  replay (`_replay_prepared_missing_codes`), which `LSMS_BUILD_BACKEND=make`
+  uses: it delivers the stamped reports.
+- **Nits.** A test pins when a stated `value_labels` code counts as found
+  (numeric cells count, before `when:`). The `separate-amount` hook test
+  no longer pins Mali 2014-15. The `ResidenceMissingCode` note in
+  `data_info.yml` says a "not applicable" code is left unmarked.
+
+**Cache cost: this must ship in the same release as #2155.**  Adding the
+exclusion moves every hash once: 456 of 456 tables, 1,909 of 1,927 waves,
+40 of 40 build fingerprints and 112 of 169 import fingerprints, against
+`44b17e80e`.  #2155 already re-warms the corpus. In the same release,
+users pay one re-warm. In a later release, they pay a second.  The tests,
+guide and `data_info.yml` edits move nothing.
+
+**Served values.**  Cold, against `44b17e80e`: Serbia and Montenegro
+`household_roster` and Mali `food_acquired` are frame-equal, with equal
+attrs and warnings.
+
+**Tests.**  Each new test fails under the edit it guards:
+- skip-only cells of a mixed column treated as answered;
+- a bare `return` in the prepared replay;
+- `found` taken after `when:`, or ignoring the numeric match;
+- the exclusion removed.
+
+935 passed, 0 failed, over the missing-code files and the whole-tree
+checks. The docs and API audits pass.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

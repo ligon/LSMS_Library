@@ -173,6 +173,7 @@ files:
   "{_SKIP_FILE}":
     "mes": {{role: decode, labels: 1, codes: {{99: skip}}}}
     "mes2": {{role: decode, labels: 1, codes: {{99: [skip, refusal]}}}}
+    "mes3": {{role: decode, labels: 2, codes: {{98: skip, 99: refusal}}}}
 """
 
 
@@ -195,6 +196,7 @@ def skip_source(tmp_path, monkeypatch):
         'starost': np.array([40, 38, 17], dtype='int32'),
         'mes': np.array([12, 6, 99], dtype='int32'),
         'mes2': np.array([12, 6, 99], dtype='int32'),
+        'mes3': np.array([12, 98, 99], dtype='int32'),
     }).to_stata(path, write_index=False)
     mc._clear_missing_code_reports()
     yield path
@@ -219,6 +221,16 @@ def test_a_code_that_also_means_refusal_is_marked(skip_source):
     df = _skip_household(skip_source, 'mes2')
     assert df[MARK].tolist() == [False, False, True]
     assert _members(roster_to_characteristics(df)) == {('2003', '1'): 3}
+
+
+def test_a_column_with_both_a_skip_code_and_a_refusal_marks_only_the_refusal(skip_source):
+    # PR #2155 review, round 3, finding 2: 98 = "not applicable", 99 =
+    # "refused", in one column.  The refusal's cells must not make the
+    # column's skip-only cells count as answered.
+    df = _skip_household(skip_source, 'mes3')
+    assert df['MonthsSpent'].isna().tolist() == [False, True, True]
+    assert df[MARK].tolist() == [False, False, True]
+    assert _members(roster_to_characteristics(df)) == {('2003', '1'): 2}
 
 
 def test_residence_sources():

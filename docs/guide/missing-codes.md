@@ -202,7 +202,8 @@ exist.
   `get_dataframe`, so they are in every table's build fingerprint. An edit to
   them rebuilds the whole corpus cold.
 - The reporting and replay code is excluded from the fingerprint, so an edit
-  there moves no hash.
+  there moves no hash. So is `_warn_unmatched_label`, which only words
+  `ValueLabelWarning`.
 
 ## Not done
 
