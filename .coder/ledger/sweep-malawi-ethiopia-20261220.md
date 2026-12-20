@@ -32,6 +32,14 @@ measurement, then pushed with `--force-with-lease` pinned to `f19947ba9`.
 and frame comparison taken at `f19947ba9` stand for `da2e161cc`, and the hash
 probe confirms it (0 moved between the two).
 
+**Correction from the coordinator (2026-12-20), recorded:** never amend, rebase
+or force-push a published commit again, lease or not; every commit is published
+to the shared mirror at once. A correction is a new commit. No repair was asked
+for `da2e161cc`, and every later change in this lane is a new commit:
+`a3f46cbe3` (docs: `current=` in the country guide), `b4f0ecb03` (Malawi
+CONTENTS corrections found on the full read), `155e2f793` (docs: what the
+labels are), then this ledger update. None of them changes code.
+
 `food_security` is a Wave-path YAML table (`hh_t13`..`hh_t20` through
 `mapping.fies_yesno` / `fies_score`). `valuation_support` is the opt-in,
 read-only #1998 audit beside `food_expenditures(valuation='median_price')`; it
@@ -116,17 +124,95 @@ is not a table and reaches no build fingerprint.
 
 ## §6 Open questions for the human
 
-**What was read.** `Malawi/_/CONTENTS.org` and `Ethiopia/_/CONTENTS.org` were
-NOT read in full (7,700 and 5,900 lines), and of
-`.claude/skills/add-feature/SKILL.md` only the first 60 lines (the
-read-documentation-first section) were read. Read: both outlines; every
-`TODO` / `WAITING` heading (Malawi: #1228 cowpea checkpoint, #116 conversion
-table and FCT; Ethiopia: #115 FCT; no `WAITING` entry in either); Malawi
-lines 1-75 (2024-25 cover, R23 a, the #2085 note at :53), 1122-1240 (the sale's
-own unit and condition, GH #833), 2963-2981 (FIES, GH #2077), 3540-3575 (GH #323
-tracked movers); Ethiopia 5895-5922 (GH #2141). The Ethiopia §11/§12 sections
-(:2108-2524, :2598) were read only through `ethiopia._S11_RAW` and the
-`data_scheme.yml` comment, not in full.
+**What was read.** First round: NOT in full (outlines, every `TODO` /
+`WAITING` heading, and the sections named in the first version of this
+paragraph). On the coordinator's instruction both files were then read in full:
+`Malawi/_/CONTENTS.org` lines 1-3900 and 3901-7730 (then 7,730 lines) and
+`Ethiopia/_/CONTENTS.org` lines 1-5922, by three read-only reader agents in
+consecutive 300-400-line chunks, each reporting every passage on FIES /
+`food_security`, median-price valuation, donors, `v` against current location,
+District / Region labels, and every `TODO` / `WAITING` / `LOGBOOK` entry, with
+line numbers. Every passage quoted below was re-read with `sed -n` before use.
+`TODO` / `WAITING` / `LOGBOOK`: Malawi has three `TODO` headings (1881 #1228
+cowpea checkpoint, 3340 and 3443 #116 conversion table and FCT), no `WAITING`
+and no `LOGBOOK` drawer; Ethiopia has one `TODO` (293, #115 FCT), no `WAITING`,
+no `LOGBOOK`. None bears on #2078 or #2085.
+
+What bears on this lane's work, and what changed (`b4f0ecb03`, `155e2f793`):
+
+1. *Malawi 3584-3587 (#2085)*: "IHPS-2016 records =district= / =region= at
+   *baseline* (0 of 2,508 households sit outside their EA's modal district) but
+   =reside= *currently*". So `sample()`'s labels are not current in 2016-17.
+   Measured (step `mwe-dist`, `check2085b.json`): `sample()` serves all 2,508
+   panel households the District and Region of their own `v`'s
+   `cluster_features` row, 0 differ. 2013-14: 519 of 4,000 differ; 2019-20:
+   839 of 3,178 (the file's 588 and 747 use other references: the district
+   coded in `ea_id`, and the EA's modal district). 2024-25: the 1,948 retained
+   households have no `cluster_features` row. Added to the #2085 CONTENTS
+   entry and the docs note. The `food_audit.valuation_support` docstring still
+   says `current=`'s "columns say where each household lives now" with the
+   Malawi `sample()` example and no wave; left for the coordinator (code file,
+   no wave caveat belongs in a framework docstring unless asked).
+2. *Malawi 3812-3816 (#2085)*: "2019-20's stayers themselves disagree on
+   =District= in 37 EAs, mostly city vs. district (Lilongwe / Lilongwe City,
+   Blantyre / Blantyre City)". Measured: Malawi's city labels are exactly
+   Blantyre City, Lilongwe City, Mzuzu City, Zomba City; of the 201 `v`-step
+   `elsewhere` District rows of 2024-25, 19 (13 households) have a donor in the
+   recipient's city/district twin (Mzuzu City paired with Mzimba by me, not by
+   the survey). A caveat on the 201, recorded; the classification is unchanged.
+3. *Malawi 2955-2961 (#2078)*: "the FIES battery is =hh_t13..hh_t20=, present
+   only in =Cross_Sectional/hh_mod_t.dta= ... it is NOT established that those
+   households were never asked; separating =not-asked= from
+   =asked-not-distributed= needs the IHS4/IHPS4 questionnaire (C4).  Do not
+   write a closing verdict without it." This contradicted my #2078 entry, which
+   said "The IHS4 and IHS5 forms say "T13 - T20 ASKED OF ONLY CROSS-SECTIONAL
+   HOUSEHOLDS"". Re-read (pypdf, page text): the IHS4 form, which covers both
+   halves (p. 1 "A05. PANEL OR CROSS-SECTIONAL"), carries the sentence on p. 64;
+   the combined IHS5 / IHPS 2019 form does NOT (p. 73 prints T13-T20 with
+   "NO 1 / YES 2 / DON'T KNOW 3 / REFUSED 4" and no restriction). And
+   `2019-20/Data/Panel/hh_mod_t_19.dta` carries `hh_t13`-`hh_t20` for 1,755 of
+   3,178 households (1,423 blank), coded and labelled as the cross-section
+   (steps `mwe-pt`, `mwe-pt2`); `food_security` reads only the cross-section, so
+   those answers are not served. 2024-25 holds the battery in both halves
+   (12,884 of 12,888; 2,762 of 2,763) and declares no `food_security`. The
+   #2078 entry is corrected, and a dated bracket under the 2016-17 note gives
+   the questionnaire evidence without writing a verdict row. The code is
+   unaffected: the helper's codebook is the same in the panel file.
+4. *Malawi 6797-6800 (#2078 wording)*: "104 of 104 Malawi =Wave._input_hash=
+   values (counting a wave only for the tables it declares)". My "52 (all 26
+   tables of 2016-17 and 2019-20)" counts table names per wave (the probe asks
+   every scheme table in every wave; 2016-17 declares no `community_prices`,
+   5487 / 5546-5547). Reworded in CONTENTS, below and in the PR body.
+5. *Malawi 53 (#2085 bracket)*: named the target entry by a title that is not
+   its heading. Now quotes the heading.
+6. *"Malawi's district names are unique"* was asserted in the #2085 entry, not
+   measured. Measured (step `mwe-dist`, `district2085.json`): in every wave of
+   `sample()` and `cluster_features()`, no District label occurs under two
+   Regions, none is missing, and Region has 3 values (no South / Southern
+   split). Entry reworded to cite it.
+7. *Malawi 7262 (#2085)*: "Do not treat an estimate pooled across source
+   components as a single national probability sample." My wave-wide counts
+   (both sample components) are counts, not estimates; no change.
+8. *Ethiopia (#2085, nothing to change)*: `sample()` declares no `District` or
+   `Region` (`Ethiopia/_/data_scheme.yml`: `v`, `weight`, `panel_weight`,
+   `strata`, `Rural`), so an Ethiopia caller builds `current=` from
+   `cluster_features` through `v`; and 1143-1145 "the household -> EA
+   projection disagrees ONLY on the coordinates (=Region= / =District= /
+   =Rural=: 0 EAs in every wave)", so at the `v` step every donor is `same` by
+   construction. 3228-3233 ("=District= is a bare 1-2 digit code: 37 distinct
+   values, of which *30 occur in more than one Region*") supports qualifying
+   District by Region. ESS movers get no household questionnaire (4134-4141),
+   so no food row. `current=` adds nothing for Ethiopia today.
+9. *Ethiopia (other items)*: 5895-5922 carries #2141 as my close comment says
+   (5901, 5911-5915, 5920-5921). #1960 and #2140 are not mentioned anywhere in
+   the file; 2336-2341 holds an all-crop sold-above-harvest count ("7.5% of §12
+   rows vs 5.4% of §11 rows in 2013-14 (439 vs 406 rows) and 2.7% vs 1.4% in
+   2015-16 (971 vs 643); W1 has only 7 such §12 rows"), relevant to Q1 / A5.
+   The missing per-country #1960 note is a gap, not filled here.
+
+Nothing read contradicts the #2078 code or the #2085 code. No code change in
+this round; wording corrections in CONTENTS, the docs note, this ledger and the
+PR body.
 
 **Q1. #2140 (with A5): build the sale-above-harvest screen now, or with A5?**
 Stopped here; no code. The brief asked for a build, and the measurement below
@@ -201,9 +287,10 @@ whether the screen joins `LSMS_QUANTITY_STRICT` or gets its own lever.
 codebook; the codebook settled it (decode 1 / 2, keep 3 / 4 missing, refuse
 anything else). No ruling needed.
 
-**Q3. #2085.** The diagnostic is opt-in. Whether `docs/guide/country.md`'s
-`valuation_support` example should show `current=` is left to the coordinator
-(that file is not in this lane's edit scope).
+**Q3. #2085.** Done on the coordinator's word: `docs/guide/country.md` shows
+`current=` (`a3f46cbe3`) and says what the labels are (`155e2f793`); 0 hashes
+(below). Open for the coordinator: whether the `valuation_support` docstring
+should carry the 2016-17 caveat (item 1 above).
 
 ---
 ### Measurements
@@ -258,6 +345,23 @@ household from the donors, so a `same` count can be the recipient's own
 purchase. The 201 and 46 are therefore lower bounds on "no OTHER household in
 the area", as the issue's own script counts them too.
 
+**Labels behind `current=`** (step `mwe-dist` at `a3f46cbe3`, root
+`mwe-hmw78`, warm): `district2085.json` -- in every Malawi wave, `sample()` and
+`cluster_features()`, 0 District labels under two Regions, 0 missing District
+or Region, 3 Regions; `sample()` Districts 26 / 31 / 31 / 32 / 32 / 33 by wave.
+`check2085b.json` -- served District against the `v`'s `cluster_features`
+District, panel households: 2013-14 519 of 4,000, 2016-17 0 of 2,508, 2019-20
+839 of 3,178, 2024-25 no cluster row for 1,948; cross-sections 0. City/district
+twins among the 201: 19 rows, 13 households (recount found donors for all 201).
+
+**FIES outside the served cross-section** (steps `mwe-pt`, `mwe-pt2`):
+`Panel/hh_mod_t_16.dta` has no `hh_t13`-`hh_t20` (stops at `hh_t12_oth`);
+`Panel/hh_mod_t_19.dta` has them, 1,755 of 3,178 answered, every code matching
+its label (1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED); 2024-25 Cross_Sectional 12,884
+of 12,888 and Panel 2,762 of 2,763 answered. Questionnaires, page text: IHS4
+p. 64 "T13 - T20 ASKED OF ONLY CROSS-SECTIONAL HOUSEHOLDS"; IHS5 / IHPS 2019
+p. 73, no such line.
+
 **#2140**: §6 Q1.
 
 **#1960, own check**: the base cold builds warn `QuantityImplausibleWarning` on
@@ -273,10 +377,12 @@ Corpus probe (`scripts-ugr/hashprobe.py`): `Country._table_cache_hash` (tch),
 
 | from -> to | tch | wih | btf | fwimp | countries |
 |---|---|---|---|---|---|
-| `04325397a` -> `f19947ba9` (#2078 code) | 26 | 52 | 0 | 0 | Malawi only: 26 of 26 tables; the 26 tables of 2016-17 and of 2019-20 |
+| `04325397a` -> `f19947ba9` (#2078 code) | 26 | 52 | 0 | 0 | Malawi only: 26 of 26 tables; 52 = the probe's 26 scheme tables in each of 2016-17 and 2019-20 (counted per table name, not per declared table) |
 | `f19947ba9` -> `da2e161cc` (amend: CONTENTS) | 0 | 0 | 0 | 0 | none |
 | `da2e161cc` -> `6ff16aa63` (#2085) | 0 | 0 | 0 | 0 | none |
 | `04325397a` -> `6ff16aa63` (branch) | 26 | 52 | 0 | 0 | Malawi only |
+| `6ff16aa63` -> `a3f46cbe3` (docs) | 0 | 0 | 0 | 0 | none |
+| `a3f46cbe3` -> `155e2f793` (CONTENTS, docs) | 0 | 0 | 0 | 0 | none |
 | positive control: `6ff16aa63` + one no-op in `local_tools.df_data_grabber` | 559 | 2,315 | 45 | 11 | every country |
 
 Why #2078 costs a Malawi re-warm: a wave's `mapping.py` is in that wave's input
@@ -308,6 +414,18 @@ Runs, all at `6ff16aa63` with `--dist=loadfile -n 4`, output to files:
   `test_missing_codes.py`, `test_no_build_input_in_contents_org.py`, with
   `-m 'not requires_s3'`, `-n 6`, fresh root: **3,010 passed**, 5 skipped,
   1 xfailed, 0 failed (279 s).
+- Combined tree, framework lane: at `a3f46cbe3` in a node clone,
+  `git merge-tree --write-tree HEAD origin/sweep/framework-20261220` (`1e732b62b`)
+  then `git read-tree -u --reset` (no commit), root `mwe-o2085`: the #2085 file
+  and `test_food_valuation_support.py`, **84 passed**; the framework's
+  `test_food_audit_last_purchase.py` and `test_purchase_gap_valuation.py` with
+  `-m 'not requires_s3'`, **126 passed**, 2 skipped, 1 xfailed. The framework's
+  later commits to `ba230844d` do not touch `food_audit.py`.
+- Final head `155e2f793` (docs and CONTENTS only since the runs above): the
+  static sweep's 55 + 6 files, the nine tests that read `docs/`, every test that
+  names both Malawi and `CONTENTS`, and `test_food_valuation_support.py`, with
+  `-m 'not requires_s3'`, `-n 8`, fresh root (85 files): **4,056 passed**,
+  9 skipped, 1 xfailed, 0 failed (424 s).
 - Earlier, at `f19947ba9` in a cold root: the #2078 file plus
   `test_gh2077_fies_wave.py`, 77 passed; the #2085 file plus
   `test_food_valuation_support.py` with the overlay, 84 passed (the Malawi
@@ -330,13 +448,19 @@ Mutants (each shown caught):
 ### Merge-tree
 
 `git merge-tree --write-tree <branch> HEAD` against every other lane branch,
-read-only, run twice on 2026-12-20. At `6ff16aa63`: ehcvm-a `ff669839c`, ehcvm-b
-`df08b9516`, labor-gate `955d98826`, nigeria-niger `459718ebc`, uganda-rulings
-`96a22987a`. At the ledger commit `52d38b659`, after a fetch: ehcvm-a `ff669839c`,
-ehcvm-b `b1caf940d`, labor-gate `2c2604f12`, nigeria-niger `459718ebc`,
-uganda-rulings `9f53159a7`. Every run exits 0 with no conflict. None of them touches a file this branch touches
-(`Malawi/2016-17/_/mapping.py`, `Malawi/2019-20/_/mapping.py`,
-`Malawi/_/CONTENTS.org`, `food_audit.py`, the two new tests, this ledger).
+read-only. Earlier runs at `6ff16aa63` and `52d38b659`: every run exit 0, no
+conflict, no shared file. Latest, after `git fetch`, at `155e2f793`:
+
+| lane | tip | merge base | exit | conflicts | files both touch |
+|---|---|---|---|---|---|
+| ehcvm-a | `f2f233bc9` | `04325397a` | 0 | 0 | none |
+| ehcvm-b | `ffe0c285b` | `04325397a` | 0 | 0 | none |
+| framework | `ba230844d` | `04325397a` | 0 | 0 | `lsms_library/food_audit.py` (theirs: a `screen_last_purchases` docstring line and a blank line, `9c30387b4`; mine: `valuation_support`; no shared hunk; combined tests above) |
+| labor-gate | `1d9ab3c07` | `04325397a` | 0 | 0 | none |
+| nigeria-niger | `f5691b313` | `04325397a` | 0 | 0 | none |
+| uganda-rulings | `db745d024` | `04325397a` | 0 | 0 | none |
+
+No lane touches `docs/guide/country.md` or `Malawi/_/CONTENTS.org`.
 
 ### Phase 3 -- verification
 
@@ -359,26 +483,28 @@ Resolves #2085
 
 ### Malawi FIES helpers (#2078, `da2e161cc`)
 
-- `_fies_yesno` in 2016-17 and 2019-20 read the string `'1'` as yes, the IHPS 2013 coding. The held IHS4 / IHS5 files label `hh_t13`-`hh_t20` 1 no, 2 yes, 3 DON'T KNOW, 4 refused, and the questionnaires (IHS4 p. 64, IHS5 p. 73) agree.
+- `_fies_yesno` in 2016-17 and 2019-20 read the string `'1'` as yes, the IHPS 2013 coding. The held IHS4 / IHS5 files label `hh_t13`-`hh_t20` 1 no, 2 yes, 3 DON'T KNOW, 4 refused, and the questionnaires (IHS4 p. 64, IHS5 / IHPS 2019 p. 73) print the same codes.
 - Each helper now decodes `1`, `1.0`, `'1'`, `'1.0'` by its own codebook, keeps 3 and 4 missing, and raises `FiesCodeError` (an `Exception`) for a number the codebook does not list. Labels, nulls and other text behave as before; 2013-14 is unchanged.
 - The Wave path reads labels, so no digit reaches the helper: all 25 Malawi tables frame-equal to base, cold.
-- Cache: 26 of 26 Malawi table hashes and the 52 wave hashes of 2016-17 and 2019-20 move (a Malawi re-warm); no other country; btf and fwimp 0.
+- Cache: 26 of 26 Malawi table hashes and 52 wave hashes (26 scheme tables in each of 2016-17 and 2019-20) move (a Malawi re-warm); no other country; btf and fwimp 0.
+- Found on the full CONTENTS read: only the IHS4 form restricts T13-T20 to the cross-section; the 2019-20 panel file carries the battery for 1,755 households that no table reads (recorded, not wired).
 
 ### Current-area donors (#2085, `6ff16aa63`)
 
 - `food_audit.valuation_support(..., current=sample()[['District', 'Region']])` adds, per imputed acquisition, `donor_households_same_<area>`, `donor_households_unknown_<area>` and `current_<area>_support` (same / elsewhere / unknown), and `by_current_area`. It never enters the ladder; `v`, every valued amount and the default outputs are unchanged.
 - A District is compared within its Region; missing, blank or conflicting labels are unknown; identifiers match exactly.
 - Malawi 2024-25: the issue's script and the diagnostic agree row for row (1,694 at `v`; 201 elsewhere by District; 46 by Region). 0 hashes.
+- `docs/guide/country.md` shows `current=` and says what the labels are: Malawi 2016-17's panel cover is baseline (the labels equal the `v`'s for all 2,508 panel households), and a city and its district are separate labels (19 of the 201 have a donor in the twin). Malawi District labels never repeat across Regions in any wave, measured.
 
 ### Not changed
 
 - #2140: measured, stopped for rule A5 (ledger §6 Q1); nothing in the diff.
 - Ethiopia: no file in the diff and 0 hashes moved, so there is no Ethiopia head build; the base build is used for the #2140 measurement only.
-- `docs/guide/country.md` does not mention `current=`.
 
 ### For the reviewer
 
-- `da2e161cc` replaced `f19947ba9` on the lane branch by a force-push with the lease pinned to `f19947ba9` (a CONTENTS-only amend).
+- `da2e161cc` replaced `f19947ba9` on the lane branch by a force-push with the lease pinned to `f19947ba9` (a CONTENTS-only amend). That should not have happened; every later correction is a new commit.
+- Both `CONTENTS.org` files were read in full after the first draft; what that changed is in the ledger, §6 "What was read". No code changed.
 - gitnexus did not connect; `rg` call-site sweeps stood in. `food_audit` has no build-time caller.
 
 Sue (Malawi-Ethiopia owner)
