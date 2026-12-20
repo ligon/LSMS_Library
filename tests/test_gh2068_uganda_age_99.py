@@ -117,7 +117,12 @@ def test_the_missing_code_tiers_leave_the_age_to_the_derivation():
     assert '2011-12/Data/GSEC2.dta' in text
     entry = next(v for k, v in _walk(tier_a) if k == '2011-12/Data/GSEC2.dta')
     assert 'h2q8' not in entry and 'h2q9c' not in entry
-    assert not (UGANDA / '_' / 'missing_codes.yml').exists()
+    curated = UGANDA / '_' / 'missing_codes.yml'
+    if curated.exists():     # a decision for another variable is fine
+        decisions = (yaml.safe_load(curated.read_text()) or {}).get('decisions') or []
+        assert not [d for d in decisions
+                    if str(d.get('file', '')).endswith('2011-12/Data/GSEC2.dta')
+                    and d.get('variable') in ('h2q8', 'h2q9c')], 'the derivation owns this decode'
 
 
 def _walk(node):
