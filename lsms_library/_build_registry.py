@@ -296,6 +296,17 @@ _EXCLUDED_CALLABLES = frozenset({
     # GH #1755: the same screen on a reported KgFactor.  The same argument.
     "lsms_library.quantity_audit.audit_reported_kg_factor_prices",
     "lsms_library.quantity_audit.reported_kg_factor_price_factors",
+    # Ruling A5 (2026-12-20): sold above harvested on declared comparable sets.
+    # The same argument; reached only through `check_quantities`.  Its YAML is
+    # a `.yml` beside population.yml, which no hash reads.
+    "lsms_library.comparable_sets.audit_comparable_sets",
+    "lsms_library.comparable_sets.comparable_set_coverage",
+    "lsms_library.comparable_sets.unmatched_declarations",
+    "lsms_library.comparable_sets.comparable_sets",
+    "lsms_library.comparable_sets.format_report",
+    "lsms_library.comparable_sets._partition",
+    "lsms_library.comparable_sets._registry",
+    "lsms_library.comparable_sets._parse_registry",
     # The null-index-key audit (null_index_audit, GH #847): the same argument,
     # one of the four guards up.  Counts NaN keys on declared index levels and
     # warns; provably returns its input unchanged.
