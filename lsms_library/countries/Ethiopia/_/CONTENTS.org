@@ -3882,7 +3882,7 @@ The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first record
 
 *For matching to weather or prices,* use the documented window for every household: 6A asked between mid-May and 30 June 2022, recall about 8 May to 30 June 2022.
 Treat a household's day as unknown.
-A monetary W5 table requested with =numeraire== (=conversion.convert=) is converted as of the served =interview_date= where one exists. For the 1,474 households with food data, that is the PH date. For the other 3,485 it is 1 January 2021, the first year in the wave label (=conversion._query_dates=). This is an open question for the maintainer, in the ledger.
+A monetary W5 table requested with =numeraire== (=conversion.convert=) is converted as of the served =interview_date= where one exists. For the 1,474 households with food data, that is the PH date. For the other 3,485 it is 1 January 2021, the first year in the wave label (=conversion._query_dates=). The fallback date is tracked in GH #2197.
 
 * Nine country concatenators use actual declarations (GH #1287, 2026-10-29)
 
