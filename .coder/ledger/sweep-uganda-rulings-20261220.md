@@ -472,3 +472,34 @@ test files gained the value columns (NaN); the seed-map pin gained `value`.
 Mutants: no pairing guard -> 2 failed; zero read as NA -> 1 failed; value
 admits a row -> 2 failed.
 
+### U12 / #2146 -- KgFactor_sold on crop_production, 2015-16 (commit 11)
+
+Idiosyncrasy named: 2015-16's Q7d is spelled `A5AQ7D` in AGSEC5A (capitals,
+unlike every other 5A name) and `a5bq7d` in 5B; and where the sold and
+harvest units agree it equals Q6d on 96% of records (2,434 / 2,534 and
+1,758 / 1,830), so it is often the harvest factor copied. Recorded, not
+repaired. 5B has 12 positive Q7d with no sale.
+
+Count first (step `ugr-u12cnt`, raw): positive 2,662 / 1,902, zero 2 / 5,
+sales with Q7d blank 1,237 / 1,100; full table in CONTENTS.
+
+Design: colmap key `kg_factor_sold`, 2015-16 conditions only; read with
+`_require`, 0 -> NaN; Float64; optional in Uganda's `data_scheme.yml`
+(the canonical `KgFactor_sold` declaration already exists). The comment block
+that said "THE SOLD KG FACTOR IS STILL UNWIRED" now says it is wired for
+2015-16 only.
+
+Measured (step `ugr-u12pre`, patch on `3d6244023`, cold, against
+`ugr-u10pre`'s crop_production pickle): 134,164 rows both sides, every other
+column frame-equal, populated 2,662 / 1,902 in 2015-16 only.
+Downstream (`ugr-u12sold`): `_sold_kg_factors` on the served frame -- 4,553
+supplied, 11 rejected by the screen, 2,592 factors move (1,118 newly
+resolved, 1,474 changed, median ratio 0.90, 188 beyond 2x); no served table
+reads it.
+
+Tests: `tests/test_gh2146_uganda_kgfactor_sold.py` (raw, 0 and blank NaN,
+never the harvest factor, admits no row, absent column raises, only 2015-16
+wired, declared optional; held: the only difference from an unwired build,
+counts per visit). `test_gh1204` native column list and fixture,
+`test_gh849` synthetic source gained the column. Mutants: fill from
+`KgFactor` -> 2 failed; 0 kept -> 2 failed.

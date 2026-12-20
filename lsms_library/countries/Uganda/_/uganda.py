@@ -2288,7 +2288,9 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         was reported in -- GH #824), ``Condition_sold`` (string),
         ``harvest_month`` (Int64 1-12), ``intercropped`` (boolean),
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
-        column or the household reported none) and ``harvest_status``
+        column or the household reported none), ``KgFactor_sold`` (Float64,
+        the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
+        NaN elsewhere and where 0 or blank) and ``harvest_status``
         (string: ``immature`` / ``mature`` / ``fully_harvested`` /
         ``partially_harvested`` / ``not_harvested``, the record's own
         answer, on the rows the record already yields; no row is added for a
@@ -2470,6 +2472,16 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 kgf = kgf.where(kgf > 0, np.nan)
             else:
                 kgf = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
+            # The SOLD unit's reported kg per unit (Q7d), served raw beside
+            # Unit_sold (U12, GH #2146; 2015-16 only): never filled from
+            # KgFactor, never inferred.  0 is not a weight -> NaN, as above.
+            if cond.get('kg_factor_sold'):
+                kgfs = pd.to_numeric(
+                    _require(df5, cond['kg_factor_sold'], ws, 'sold kg conversion factor'),
+                    errors='coerce')
+                kgfs = kgfs.where(kgfs > 0, np.nan)
+            else:
+                kgfs = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
 
             piece = pd.DataFrame({
                 't':             t,
@@ -2489,6 +2501,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'Condition_sold': csold.values,
                 'harvest_month': hm.values,
                 'KgFactor':      kgf.values,
+                'KgFactor_sold': kgfs.values,
                 'harvest_status': hstatus.values,
             })
             # intercropped flag (plot-level) joined from THIS SEASON's crop
@@ -2505,7 +2518,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
             'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor',
-            'harvest_status']
+            'KgFactor_sold', 'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -2534,6 +2547,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     df['harvest_month'] = pd.to_numeric(df['harvest_month'], errors='coerce').astype('Int64')
     df['intercropped'] = df['intercropped'].astype('boolean')
     df['KgFactor'] = pd.to_numeric(df['KgFactor'], errors='coerce').astype('Float64')
+    df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'], errors='coerce').astype('Float64')
     # `string` (not object): the values are label strings from the same two
     # org tables `u` and `condition` draw on, and a declared StringDtype
     # round-trips through `to_parquet` without entering its object-column
@@ -2734,11 +2748,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # NA on most 2010-11 season-A sales, and its non-nullity is NOT random:
 # a consumer must not read a null here as "sold in the harvest unit".
 #
-# THE SOLD KG FACTOR IS STILL UNWIRED.  `a5?q7d` / `A5?Q7D` ("Record
-# conversion factor into KG of quantity/unit sold") is a household-reported
-# kg rate for the SOLD unit and is shipped by 2011-12 onward.  Its natural
-# home is a `KgFactor_sold` column beside `Unit_sold`; wiring it ADDS a
-# column and needs its own before/after, exactly as `kg_factor` did (#849).
+# THE SOLD KG FACTOR IS WIRED FOR 2015-16 ONLY (`kg_factor_sold` ->
+# KgFactor_sold; ruling 2026-12-19, U12, GH #2146).  `a5?q7d` / `A5?Q7D`
+# ("Record conversion factor into KG of quantity/unit sold") is a
+# household-reported kg rate for the SOLD unit and is shipped by 2011-12
+# onward; the ruling serves 2015-16's, raw.  In 2015-16 it equals Q6d on 96%
+# of the records whose sold and harvest units agree (2,434 of 2,534 in 5A,
+# 1,758 of 1,830 in 5B), so it is often the harvest factor copied; that is
+# recorded, not repaired.  The other waves' Q7d stay unwired.
 #
 # ALSO UNWIRED, for the same reason the matching harvest slots are: 2019-20
 # AGSEC5A's `_11` / `_21` "PART HARVEST" slots -- s5aq07{a,b,c}_{11,21},
@@ -2893,18 +2910,22 @@ CROP_COLMAPS = {
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2015-16': {
+        # kg_factor_sold: Q7d, 2015-16 only (U12, GH #2146); 5A spells it
+        # in capitals.
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d',
+                              'kg_factor_sold': 'A5AQ7D'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d',
+                              'kg_factor_sold': 'a5bq7d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',

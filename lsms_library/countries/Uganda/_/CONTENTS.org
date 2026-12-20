@@ -8000,3 +8000,53 @@ canonically (=data_info.yml=, =monetary: true=, optional) and optional in
 Uganda's =data_scheme.yml=.
 =tests/test_gh2123_uganda_value_purchased.py=.
 
+
+* crop_production: KgFactor_sold, 2015-16's sold-unit kg factor (GH #2146, U12, 2026-12-20)
+
+Ruled by the maintainer, 2026-12-19: serve 2015-16's sold-quantity kg factor
+as a raw =KgFactor_sold= column; the sale-above-harvest check belongs to the
+shared diagnostic, so nothing Uganda-specific flags it.
+
+Source: Q7d, "Record conversion factor into kg of quantity/unit sold" --
+=A5AQ7D= in AGSEC5A (in capitals, unlike every other 5A name) and =a5bq7d= in
+AGSEC5B. Read in =crop_production_for_wave= through the colmap key
+=kg_factor_sold=, 2015-16 only (=CROP_COLMAPS['2015-16']=). The other waves
+from 2011-12 ship Q7d too; the ruling covers 2015-16 alone, so they stay
+unwired and serve NA.
+
+Served raw: never filled from the harvest =KgFactor= (Q6d), never inferred; a
+reported 0 is NaN, as for =KgFactor=; it admits no row. A named column absent
+from the source raises =CropColmapError=.
+
+Raw counts (step =ugr-u12cnt=):
+
+|                                         | 5A    | 5B    |
+|-----------------------------------------+-------+-------|
+| records                                 | 10,678 | 8,971 |
+| Q7d positive                            | 2,662 | 1,902 |
+| Q7d zero (served NaN)                   |     2 |     5 |
+| records with a sale (Q7a > 0)           | 3,901 | 2,995 |
+| ... of which Q7d blank                  | 1,237 | 1,100 |
+| Q7d positive with no sale               |     0 |    12 |
+| Q6d and Q7d positive, same unit         | 2,534 | 1,830 |
+| ... equal                               | 2,434 | 1,758 |
+| Q6d and Q7d positive, different unit    |   125 |    67 |
+| ... equal anyway                        |    91 |    55 |
+
+So where the sold and harvest units agree, Q7d equals Q6d on 96% of records:
+often the harvest factor copied. And where the units differ, 146 of 192 are
+equal anyway, which a factor per unit cannot be unless the two units weigh the
+same. Recorded, not repaired. A few values are implausible (5A 100,000 and
+120,000; 5B 150,000 kg per unit); the existing reported-factor screen in
+=transformations._sold_kg_factors= rejects 11 of the 4,564 supplied.
+
+Served cold (patched =3d6244023=, against the same build without it): 134,164
+rows, unchanged; every other column frame-equal; =KgFactor_sold= populated on
+2,662 rows of 2015-16 visit A and 1,902 of visit B, NaN everywhere else.
+
+Downstream: no served table reads it. A caller valuing sales with
+=transformations.median_price_valuation= on =crop_production= now gets the
+supplied factor in 2015-16 (=_sold_kg_factors=: 4,553 rows on the
+=supplied_factor= rung, 11 rejected; 2,592 factors move, 1,118 of them newly
+resolved and 1,474 changed, median ratio 0.90, 188 by more than 2x; the
+2015-16 sold kilograms 2.02M -> 2.60M). =tests/test_gh2146_uganda_kgfactor_sold.py=.

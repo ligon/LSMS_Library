@@ -26,7 +26,7 @@ NATIVE_INDEX = ['t', 'i', 'plot_id', 'j', 'u', 'condition', 'season',
                 'production_obs']
 NATIVE_COLUMNS = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
                   'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor',
-                  'harvest_status']
+                  'KgFactor_sold', 'harvest_status']
 
 
 @needs_make
@@ -76,6 +76,7 @@ def native_crop(tmp_path, monkeypatch):
             'harvest_month': pd.array([6, 6, None], dtype='Int64'),
             'intercropped': pd.array([False, False, None], dtype='boolean'),
             'KgFactor': [1.0, 1.0, 1.0],
+            'KgFactor_sold': pd.array([None, None, None], dtype='Float64'),
             'harvest_status': pd.array(['mature', 'mature', None], dtype='string'),
         }).set_index(NATIVE_INDEX)
         assert list(frame.columns) == NATIVE_COLUMNS

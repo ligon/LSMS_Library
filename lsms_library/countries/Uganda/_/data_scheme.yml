@@ -324,6 +324,11 @@ Data Scheme:
     KgFactor:
       type: float
       optional: true
+    # The SOLD unit's reported kg per unit (Q7d), raw, 2015-16 only (GH
+    # #2146, ruling 2026-12-19, U12).  Never filled from KgFactor.  0 -> NaN.
+    KgFactor_sold:
+      type: float
+      optional: true
     # The crop record's harvest status (GH #2153, ruling 2026-12-19, U10):
     # Q5.3 (2018-19 on) where recorded -- fully_harvested /
     # partially_harvested / not_harvested -- else Q5.2 (2011-12 on) --
