@@ -949,6 +949,35 @@ unpurchased lines alike.  It looks like a placeholder rather than a reported
 quantity, and it drives every CotedIvoire =seed_kg= / =nitrogen_kg= total,
 but no document consulted says so.  Served as recorded; a separate issue.
 
+*2026-12-20 -- the instrument and the neighbouring columns (GH #1235).*  The
+held CAPI forms (=CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf=, =-VAGUE2.pdf=) give
+=s16Bq03a= one validation, =self>0=, and check =s16Bq07a= and =s16Bq09a=
+against it; there is no default, no range and no code 350 (350 appears in
+those forms only in locality and occupation code lists).  The two Excel
+workbooks are byte-identical and print no code either.  So the instrument does
+not make 350 a sentinel.  The neighbouring columns (raw file, base
+=04325397a=, =scripts-ehcvma/civ350.py=) say it is not a quantity:
+
+- *Unit.*  4,442 of the 4,444 are in =Kilogramme=, including 454 herbicide
+  and 174 pesticide lines; litres are the unit of 5,237 of the 6,815 other
+  lines.
+- *Purchase.*  Where the input was bought and both quantities are in
+  kilograms, the quantity bought equals the quantity used on every decile of
+  the non-350 lines (ratio 1.0 from p10 to p90; 790 lines).  On the 350
+  lines it does not: the median bought is 0.14 of 350 (p10 0.006, p90 0.71;
+  2,432 lines), and the commonest amounts bought are 50, 100, 2, 150 and 1.
+  Only 42 of 2,515 bought 350.
+- *Spread.*  Both vagues (2,478 and 1,966), every input type, 732 of 858
+  grappes (37 grappes and 681 of 4,889 households report 350 on every line),
+  and every source of acquisition.  Not one enumerator or one input.
+
+A draft tier-B decision (=s16bq03a= code 350 -> missing, never dropped, with
+the evidence above) is in =.coder/ledger/sweep-ehcvm-a-20261220.md= (§6 Q6).
+It is NOT in =_/missing_codes.yml=: 350 has no label and the instrument does
+not name it, so serving it as missing needs a ruling.  Until then it is served
+as recorded.
+
+
 *Not changed.*  =Purchased= / =Quantity_purchased= read =s16bq05= /
 =s16bq07a=, the gift flag and gift quantity (the #1188 finding applies by
 inspection).  [2026-11-13: changed, under the ruling "Extend to all four now";
