@@ -2029,8 +2029,8 @@ Columns:
         U3), `::plot_labor::gate-zero` (a `PersonDays` of 0 that a gate
         question's No implies, every day cell it gates being blank: the
         "did you hire labour?" question, and Uganda's family gates; GH #2115
-        rulings A1 and Q1) and `::plot_labor::gate-overruled` (a No followed
-        by reported days, which are served).  The `source` index level says
+        rulings A1, Q1 and Q2) and `::plot_labor::gate-overruled` (a No
+        followed by reported days, which are served).  The `source` index level says
         which gate.  A row may carry two, joined with `+`.
   plot_inputs:
     Derivation:

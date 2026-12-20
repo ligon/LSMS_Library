@@ -393,10 +393,39 @@ def test_uganda_2019_roster_sums_are_keyed_and_an_unknown_total_is_not():
     out = _build({"A": _roster("s3aq", "fam_labour__id")})
     fam = out.xs("family", level="source").reset_index().set_index("plot_id")
     served = fam["PersonDays"].notna()
-    assert (fam.loc[served, "Derivation"] == L.MEMBER_DAY_SUM).all()
-    # All members said No: the sum is 0 and is still the member-day sum.
+    # All members said No (ruling Q2 (b), 2026-12-20): the sum of their
+    # gate-implied zeros is 0 and carries both keys.
     assert fam.loc["h1-1-2", "PersonDays"] == 0.0
-    assert fam.loc["h1-1-2", "Derivation"] == L.MEMBER_DAY_SUM
+    assert fam.loc["h1-1-2", "Derivation"] == D.union_keys([L.GATE_ZERO, L.MEMBER_DAY_SUM])
+    assert fam.loc["h1-1-2", "Derivation"] == f"{L.GATE_ZERO}+{L.MEMBER_DAY_SUM}"
+    others = fam.index[served & (fam.index != "h1-1-2")]
+    assert (fam.loc[others, "Derivation"] == L.MEMBER_DAY_SUM).all()
     # A "Yes, worked" with no day count anywhere on the plot: NA, never keyed.
     assert fam.loc[~served, "Derivation"].isna().all()
     assert sorted(fam.index[~served]) == ["h1-1-6", "h1-1-8"]
+
+
+def test_uganda_2019_roster_gate_follows_rule_c_per_member():
+    """Ruling Q2 (b): the gate key marks a plot whose every member row said
+    No over a blank day cell.  A member's No beside positive days is served at
+    them (rule (c); none in the held release); a plot of No members beside a
+    member with no answer at all sums to 0 from gate zeros too, but the ruling
+    names the all-No plots only."""
+    from tests.test_gh2142_uganda_2019_family_roster import _build, _roster
+    nan = NAN
+    members = {
+        1: [(2, nan), (2, nan), (2, nan)],        # all No: gate zero + sum
+        2: [(2, 6.0), (2, nan)],                  # a No beside 6 days: 6, overruled
+        3: [(2, nan), (nan, nan)],                # No + unanswered: 0, sum only
+        4: [(2, 0.0), (2, nan)],                  # a No beside a recorded 0: 0, sum only
+        5: [(2, 3.0), (1, nan)],                  # a No's days are days: 3, not unknown
+    }
+    out = _build({"A": _roster("s3aq", "fam_labour__id", members)})
+    fam = out.xs("family", level="source").reset_index().set_index("plot_id")
+    got = {p: (r.PersonDays, r.Derivation) for p, r in fam.iterrows()}
+    mds = L.MEMBER_DAY_SUM
+    assert got == {"h1-1-1": (0.0, f"{L.GATE_ZERO}+{mds}"),
+                   "h1-1-2": (6.0, f"{L.GATE_OVERRULED}+{mds}"),
+                   "h1-1-3": (0.0, mds),
+                   "h1-1-4": (0.0, mds),
+                   "h1-1-5": (3.0, f"{L.GATE_OVERRULED}+{mds}")}

@@ -12,11 +12,12 @@ derivations (``lsms_library/derivations.yml``), stamped country by country:
     with a single day cell is not a sum and is not stamped.
 
 ``::plot_labor::gate-zero`` and ``::plot_labor::gate-overruled``
-    (GH #2115, ruling A1 / U17 (c) of 2026-12-19; Q1 (b) and the key names,
-    2026-12-20)
+    (GH #2115, ruling A1 / U17 (c) of 2026-12-19; Q1 (b), Q2 (b) and the
+    key names, 2026-12-20)
     A "did this source work on the plot?" question gates its day cells: the
-    hire question, and, in Uganda 2009-10 and 2010-11, the family worker
-    count, whose 0 is No.  Reported days win: a "No" fills 0 only where every day
+    hire question; in Uganda 2009-10 and 2010-11, the family worker count,
+    whose 0 is No; and in the Uganda 2019-20 family rosters, each member's
+    own answer, over that member's cell.  Reported days win: a "No" fills 0 only where every day
     cell it gates is blank, and that 0 carries ``gate-zero``.  A "No"
     followed by a positive day count is served at the reported count and
     carries ``gate-overruled`` (beside ``member-day-sum`` where the count is
@@ -119,7 +120,9 @@ def derivation_keys(served, *, summed=False, gate_zero=None, overruled=None) -> 
         carries ``gate-zero`` alone (every cell was blank, so nothing was
         summed); an overruled row carries ``gate-overruled``, joined with
         ``member-day-sum`` where *summed*, in :func:`derivations.union_keys`
-        order.
+        order.  A gate on each member of a roster is keyed by the roster's
+        builder instead: a plot of gate zeros is also a sum, and carries
+        ``gate-zero+member-day-sum`` (Uganda, ruling Q2).
     """
     served = pd.Series(served).astype("boolean").fillna(False).astype(bool)
     idx = served.index

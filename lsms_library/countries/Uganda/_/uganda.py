@@ -4163,61 +4163,32 @@ LABOR_COLMAPS = {
 }
 
 
-def _labor_persondays(df, cols, flag_col=None, flag_zero_code=None):
-    """Sum the REPORTED person-day cells in ``cols`` row-wise (NaN where ALL
-    cells are missing, mirroring Stata ``egen rowtotal(), missing``).  When a
-    ``flag_col`` is given, set the result to 0 where the flag equals
-    ``flag_zero_code`` (the survey "did you use this source? No" branch), again
-    mirroring the WB ``replace ... = 0 if flag==code`` logic.
-
-    A MISSING flag is not "No" (GH #1250).  Stata's ``flag==code`` is false
-    for a missing flag, so ``replace`` leaves that row alone: its reported cells
-    are served as reported, and a row whose cells are all missing stays NaN
-    (and is not served).  ``_to_int_code`` returns nullable ``Int64``, so
-    ``flag != code`` is ``<NA>`` there, and ``Series.where`` reads ``<NA>`` as
-    False -- which used to zero every missing-flag row, empty stubs and
-    reported days alike.  The zero is therefore applied only where the flag
-    POSITIVELY equals the code.
-
-    The sum is over the survey's own disaggregated cells of a SINGLE labor
-    question (man/woman/child day cells, or per-family-worker day cells); it is
-    the reported person-day quantity that question measures, NOT a cross-row /
-    cross-plot aggregate (those stay in transformations).
-
-    Since GH #2115 (rulings A1 (c), 2026-12-19, and Q1 (b), 2026-12-20) the
-    hired and the AGSEC3A / 3B family calls no longer come here with a flag:
-    ``_gated_persondays`` applies the hire gate and the 2009-10 / 2010-11
-    family gate (``q38``) only where every day cell is blank.  This
-    function's flag still wins for the 2019-20 member rosters."""
-    present = [c for c in cols if c in df.columns]
-    if not present:
-        return pd.Series([np.nan] * len(df), index=df.index)
-    block = df[present].apply(lambda s: pd.to_numeric(s, errors='coerce'))
-    # rowtotal(..., missing): NaN only when every cell is NaN, else sum.
-    out = block.sum(axis=1, min_count=1)
-    if flag_col is not None and flag_col in df.columns and flag_zero_code is not None:
-        flag = _to_int_code(df[flag_col])
-        said_no = (flag == flag_zero_code).fillna(False).astype(bool)
-        out = out.mask(said_no.to_numpy(), 0.0)
-    return out
-
-
 def _gated_persondays(df, cols, flag_col, no_code):
     """Person-days of one gated labour question under rule (c), with the row's key.
 
-    The sum of the reported day cells, as ``_labor_persondays``.  The gate
-    (``flag_col == no_code``: the hire question, 2 = No, in every wave; the
-    2009-10 / 2010-11 family worker count ``q38``, 0 = nobody) fills 0 only
-    where every day cell is blank; that 0 carries ``::plot_labor::gate-zero``.
-    A No followed by a positive day count is served at the reported count and
-    keyed ``::plot_labor::gate-overruled``; a No followed by a recorded 0 is
-    served 0 with no gate key.  Hire gate: ruling A1 (c), 2026-12-19, GH
-    #2115 (13 plot-visits, all 2009-10, 144 days, were served 0 before).
-    Family gate: ruling Q1 (b), 2026-12-20 (18 plot-visits, all 2009-10, 581
-    days, were served 0 before).  A missing or off-scheme flag is not No (GH
-    #1250); without ``flag_col`` nothing is gated.  The hired Wage is never
-    gated.  Where the question has more than one day cell (man / woman /
-    child, or the five family-worker cells) a served day count is also keyed
+    ``labor_days.member_day_sum`` of the REPORTED day cells: NaN where every
+    cell is missing (Stata ``egen rowtotal(), missing``), otherwise their sum.
+    The cells are the survey's own disaggregation of a SINGLE labour question
+    (man / woman / child, or per family worker), so the sum is the reported
+    person-day quantity that question measures, NOT a cross-row or cross-plot
+    aggregate (those stay in transformations).
+
+    The gate (``flag_col == no_code``: the hire question, 2 = No, in every
+    wave; the 2009-10 / 2010-11 family worker count ``q38``, 0 = nobody)
+    fills 0 only where every day cell is blank; that 0 carries
+    ``::plot_labor::gate-zero``.  A No followed by a positive day count is
+    served at the reported count and keyed ``::plot_labor::gate-overruled``; a
+    No followed by a recorded 0 is served 0 with no gate key.  Hire gate:
+    ruling A1 (c), 2026-12-19, GH #2115 (13 plot-visits, all 2009-10, 144
+    days, were served 0 before).  Family gate: ruling Q1 (b), 2026-12-20 (18
+    plot-visits, all 2009-10, 581 days, were served 0 before).  A missing or
+    off-scheme flag is not No (GH #1250: Stata's ``flag==code`` is false for
+    a missing flag; ``_to_int_code``'s ``<NA>`` is filled False here, never
+    read as No).  Without ``flag_col`` nothing is gated.  The hired Wage is
+    never gated.
+
+    Where the question has more than one day cell (man / woman / child, or
+    the five family-worker cells) a served day count is also keyed
     ``::plot_labor::member-day-sum`` (GH #2142, ruling U3).  Returns ``(days,
     derivation)`` aligned to *df*.
     """
@@ -4277,14 +4248,26 @@ def _family_roster_days(t, season, roster, rc):
     2019-20 moved the family-labor question out of AGSEC3A / 3B into a roster
     with one row per (plot, household member): gate ``rc['flag']`` ("did this
     member work on the plot?", 1 Yes / 2 No) and days ``rc['days']``.  Each
-    member's value is ``_labor_persondays`` on its own row, so a "No" is a
-    reported 0 and a member with neither a gate answer nor days is missing
+    member's value follows rule (c) (``labor_days.gate_days``, rulings A1 and
+    Q1, GH #2115): a "No" over a blank day cell is a gate-implied 0, a "No"
+    beside a positive day count is served at that count (none in the held
+    release), and a member with neither a gate answer nor days is missing
     (GH #1250).  The plot's value is the SUM over its members with
     ``min_count=1``: the members' cells are the disaggregated cells of ONE
     family-labor question, exactly as the five ``q33a_1 .. q33e_1`` cells of
-    2013-14 / 2015-16 are summed by ``_labor_persondays``.  A plot whose
-    members are all missing is not served; a plot mixing answered and
-    missing members serves the answered members' total.
+    2013-14 / 2015-16 are summed.  A plot whose members are all missing is
+    not served; a plot mixing answered and missing members serves the
+    answered members' total.
+
+    ``Derivation`` (GH #2142 ruling U3; GH #2115 ruling Q2 (b), 2026-12-20):
+    every served sum is ``::plot_labor::member-day-sum``.  A plot whose every
+    member row said "No" over a blank day cell sums gate-implied zeros, so its
+    0 also carries ``::plot_labor::gate-zero`` (158 plots in visit A, 201 in
+    B).  The ruling names those plots only: a plot of "No" members beside
+    members with no gate answer and no days also sums to 0 from gate zeros
+    alone (2 in A, 3 in B), but is keyed ``member-day-sum`` alone.  A plot
+    with a member's "No" beside positive days carries
+    ``::plot_labor::gate-overruled`` with the sum.
 
     A member who answers "Yes, worked" with no day count is not a zero.  Where
     such a member's plot has no member reporting a day count, this function
@@ -4319,21 +4302,35 @@ def _family_roster_days(t, season, roster, rc):
     if plot_id.eq('unknown_plot').any():
         raise ValueError(f'Uganda {t} family roster {season}: a row has no '
                          f'plot key (GH #2142)')
-    from lsms_library.labor_days import MEMBER_DAY_SUM
-    member = _labor_persondays(roster, [rc['days']], rc['flag'], flag_zero_code=2)
+    from lsms_library.derivations import union_keys
+    from lsms_library.labor_days import (GATE_OVERRULED, GATE_ZERO,
+                                         MEMBER_DAY_SUM, gate_days)
     flag = _to_int_code(roster[rc['flag']])
-    said_no = (flag == 2).fillna(False).to_numpy(dtype=bool)
-    has_days = pd.to_numeric(roster[rc['days']], errors='coerce').notna().to_numpy() & ~said_no
+    raw_days = pd.to_numeric(roster[rc['days']], errors='coerce')
+    member, gate_zero, overruled = gate_days(
+        raw_days.to_frame(), (flag == 2).fillna(False).astype(bool))
+    # A recorded day count, whatever the gate says (reported days win).
+    has_days = raw_days.notna().to_numpy()
     # 1 = "Yes, worked": a worker whose days were not recorded.
     yes_no_days = (flag == 1).fillna(False).to_numpy(dtype=bool) & ~has_days
     grouped = pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
                             'PersonDays': member.to_numpy(dtype=float),
-                            'has_days': has_days, 'yes_no_days': yes_no_days}
+                            'has_days': has_days, 'yes_no_days': yes_no_days,
+                            'gate_zero': gate_zero.to_numpy(dtype=bool),
+                            'overruled': overruled.to_numpy(dtype=bool)}
                            ).groupby(['i', 'plot_id'], sort=True)
     total = grouped['PersonDays'].sum(min_count=1)
     unknown = grouped['yes_no_days'].any() & ~grouped['has_days'].any()
-    days = (total.mask(unknown)[total.notna() | unknown]
-            .rename('PersonDays').reset_index())
+    keep = total.notna() | unknown
+    plots = pd.DataFrame({'PersonDays': total.mask(unknown),
+                          'all_gate_zero': grouped['gate_zero'].all(),
+                          'overruled': grouped['overruled'].any()})[keep]
+    served = plots['PersonDays'].notna()
+    key = pd.Series(pd.NA, index=plots.index, dtype='string')
+    key[served] = MEMBER_DAY_SUM
+    key[served & plots['all_gate_zero']] = union_keys([GATE_ZERO, MEMBER_DAY_SUM])
+    key[served & plots['overruled']] = union_keys([GATE_OVERRULED, MEMBER_DAY_SUM])
+    days = plots.assign(Derivation=key).reset_index()
     return pd.DataFrame({
         't': t,
         'i': days['i'].to_numpy(),
@@ -4343,10 +4340,7 @@ def _family_roster_days(t, season, roster, rc):
         'labor_obs': 'unresolved_observation',
         'PersonDays': days['PersonDays'].to_numpy(),
         'Wage': np.full(len(days), np.nan),
-        # The sum over the plot's member cells (GH #2142, ruling U3); a
-        # member's "No" counts as 0 in it.
-        'Derivation': pd.array([MEMBER_DAY_SUM if pd.notna(v) else pd.NA
-                                for v in days['PersonDays']], dtype='string'),
+        'Derivation': pd.array(days['Derivation'].to_numpy(), dtype='string'),
     })
 
 
