@@ -17,6 +17,15 @@ import pytest
 
 from lsms_library import __file__ as package_file
 
+# GH #2092: the children below build through real Make, 7 Python processes
+# in all.  Profiled on an unloaded node (2026-12-20) the slowest child took
+# 35 s under cProfile and the whole test 47 s without it, nearly all of it
+# interpreter start and `import lsms_library` (3.3 s a process, 2.1 s of
+# that `cfe`, imported by transformations.py).  Loaded xdist runs exceeded
+# the old 75 s deadline.  Same finite deadline as the income test (#2170),
+# below the 600 s per-test limit CI passes to pytest-timeout.
+CHILD_DEADLINE = 420
+
 
 PACKAGE = Path(package_file).resolve().parent
 STOCK = PACKAGE / 'countries' / 'Uganda'
@@ -226,7 +235,7 @@ def launch(config, root, payloads, mode, stage):
         env.pop(key, None)
     env['MAKEFILES'] = str(config / '_/generated-1288.mk')
     subprocess.run([sys.executable, '-B', __file__, mode, stage],
-                   cwd=PACKAGE.parent, env=env, check=True, timeout=75)
+                   cwd=PACKAGE.parent, env=env, check=True, timeout=CHILD_DEADLINE)
     assert not list(config.rglob('*.parquet')) and not list(config.rglob('*.dta'))
     if mode == 'cold':
         assert [blob.read_bytes() for blob in blobs] == list(payloads.values())

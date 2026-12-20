@@ -257,3 +257,41 @@ Per item, below.
   Changing it moves served values and, through `_normalize_dataframe_index`
   (in every fingerprint), forces a corpus-wide cold re-warm: §6 Q-2104.
 - Tests: `tests/test_gh2104_food_acquired_price_schema.py`.
+
+### #2092 — Uganda Make tests: profile, and child deadlines with headroom (Group 1, tests only)
+
+- **Reconcile.** Narrowed 2026-12-19 after PR #2170 (income child 150 -> 420 s).
+  Remaining: profile/reduce setup; the two sibling plot-leaf tests (75 s, 125 s).
+- **Idiosyncrasy.** Uganda's `income` is a `materialize: make` country builder
+  that consumes two library-managed siblings (`earnings`, `enterprise_income`,
+  `Uganda/_/Makefile`), built in a fresh private Make root each time
+  (`fresh_make_country`), each sibling's builder in turn running one
+  `prepare_make_waves` subprocess per wave.  The plot-leaf tests drive the
+  seven stock Uganda plot_features wave recipes (`{wave}/_/plot_features.py`).
+- **Profile** (step `fw-2092prof-1e732b6`, n0226, 2 CPUs, a cProfile
+  `sitecustomize` in every Python process, deadlines lifted in the clone
+  only).  Unprofiled serial durations: income `[absent]` 94.7 s, `[partial]`
+  78.1 s, seven-plot 75.2 s, 2015 plot_features 46.7 s, real-income 18.4 s.
+  Income `[absent]`: 20 Python processes; the child's 160 s (profiled) is
+  147 s waiting on subprocesses, two passes (cold; after sibling drift) of
+  `earnings` and `enterprise_income` builders (~31 s each, of which 13.4 s
+  `prepare_make_waves` = two per-wave children at ~6 s) plus `income.py`.
+  Seven-plot: 19 processes, slowest child `B-stale` 64 s (seven wave scripts
+  at 5-8 s).  2015: 7 processes, slowest child `cold A` 35 s.  A wave
+  process is ~4.8 s profiled, of which `import lsms_library` is 3.25 s and
+  **2.05 s of that is `cfe`** (`transformations.py:13 from cfe.df_utils import
+  use_indices`, which pulls in consumerdemands, ligonlibrary incl. its Google
+  API client, matplotlib.pyplot and scipy.stats), plus 0.7 s loading
+  Uganda's `missing_codes_tier_a.yml`.  The tests' own setup (synthetic CSVs,
+  sidecars) is milliseconds: **no avoidable test setup**; the cost is the
+  library's process fan-out times its import cost.
+- **Done (tests only).** The two sibling children get the income test's 420 s
+  (`CHILD_DEADLINE`), with the measured basis in a comment; every assertion
+  untouched.  `tests/test_gh2092_child_deadlines.py` pins every child in the
+  three files to a finite deadline in [300, 600) s.
+- **Not done (residual, framework).** Making `cfe` lazy would cut ~2 s from
+  every wave/country subprocess corpus-wide, but `use_indices` is also imported
+  at module level by `Uganda/_/uganda.py`, `Ethiopia/_/ethiopia.py` and
+  `Uganda/_/regions_are_markets.py`, so the Uganda tests gain nothing unless
+  those country modules change too (each a full country re-warm).  Draft
+  residual issue below.
