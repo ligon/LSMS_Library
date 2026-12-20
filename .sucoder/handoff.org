@@ -468,6 +468,11 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - *Uganda rulings lane* dispatched (Agent): =wt2/uganda-rulings=, branch =sweep/uganda-rulings-20261220=, base =04325397a=, brief =tasks/lane-uganda-rulings-20261220.md= (U6, U7, U4d, U5 docs, U9-U14, then count-first U8 and U15; 14 CPUs / 64G on node 43569066).
       - *Labour lane* dispatched (Agent): =wt2/labor-gate=, branch =sweep/labor-gate-20261220=, base =04325397a=, brief =tasks/lane-labor-gate-20261220.md= (plot_labor Derivation plumbing; A1(c) count then build in Tanzania and Uganda; U3 stamps; U1/U2 docs; #2175 follow-ups 1-5; 12 CPUs / 56G).
       - Still owed: U16 design note (=crop_disposition=, with #2015); the =data_info.yml:1002= "Served under THE RULE today" list (#2172); #2165 last.
+      - *RULE 0a RULED (maintainer, 12-20): the TIERED rule* replaces the interim "every update merge voids the approval". At each update merge run =/global/scratch/users/ligon/tmp/sue-compute/tasks/update-tier.sh APPROVED_HEAD NEW_HEAD .= (fetch =github/development= first) and post its output as a PR comment.
+        - Tier 1 (exit 1): the approval carries over; merge on green CI. Conditions: every commit since the approval is a two-parent merge whose second parent is a =development= tip; the tree equals =git merge-tree=; the patch-id is unchanged; any shared file is exempt prose (=AGENTS.md=, =docs/=, =CONTENTS.org=, =.coder/ledger/=).
+        - Tier 2 (exit 2): scoped merge-only review. Tier 3 (exit 3): fresh review.
+        - Tested on today's five merges (all tier 1) and on synthetic tier-2 and tier-3 cases. Full text in =DECISIONS.org= 0a.
+        - TODO: write the rule into =.claude/skills/backlog-workflow/savio-sweep.md= in the next docs PR (not in #2165, whose CI-only exception covers the status note alone).
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
       - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
