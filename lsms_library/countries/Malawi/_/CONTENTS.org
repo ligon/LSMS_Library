@@ -2968,7 +2968,9 @@ answers. In the 2013–14 IHPS extract, 1 means YES and 2 means NO. In the
 on all eight items. Both later rounds use 3 for DON'T KNOW and 4 for
 refused. The spelling changes case between rounds. The wave mappings read
 labels. Passing the later raw digits to the scalar helper's string fallback
-would reverse yes and no (GH #2078).
+would reverse yes and no (GH #2078).  [2026-12-20: no longer; each helper
+decodes a digit by its own codebook (entry "The IHS4 / IHS5 FIES helpers",
+below).]
 
 The later rounds contain 66 and 64 unknown items and eight and fourteen
 refusals respectively. One 2016–17 form and two 2019–20 forms are entirely
@@ -7700,3 +7702,19 @@ Neither the form nor the manual says the field may be entered in any unit but Kw
 Equality alone does not show a coding error, and the files do not say what the equal rows record.
 No Malawi script reads =ag_g13_1= (=2019-20/_/crop_production.py=, =2024-25/_/crop_production.py=), so nothing is served.
 Serving it (GH #2011) and any flag for these rows await rulings.
+
+* 2026-12-20 -- The IHS4 / IHS5 FIES helpers decode an unlabelled code by their own codebook (GH #2078)
+
+=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to read the string ='1'= as yes, which is the IHPS 2013 coding, and to read the number =1= or =1.0= as missing.  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
+
+*The codebook, read on the held files and questionnaires* (node step =mwe-fiescb=, base =04325397a=):
+
+| wave    | file (md5)                                                        | value labels on =hh_t13=-=hh_t20=          | questionnaire                                                                |
+|---------+-------------------------------------------------------------------+--------------------------------------------+------------------------------------------------------------------------------|
+| 2013-14 | =HH_MOD_T_13.dta= (=80567809b4d1cd10b1533463899c5ac0=)              | 1 YES, 2 NO                                | IHPS 2013 household questionnaire p. 62: YES 1, NO 2                         |
+| 2016-17 | =Cross_Sectional/hh_mod_t.dta= (=0382d918e9783960580006e9d6cc38b6=) | 1 no, 2 yes, 3 DON'T KNOW, 4 refused       | IHS4 household questionnaire p. 64: NO 1, YES 2, DON'T KNOW 3, REFUSED 4      |
+| 2019-20 | =Cross_Sectional/HH_MOD_T.dta= (=57ae102d45689414646523a389e9331d=) | 1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED       | IHS5 household questionnaire p. 73: the same codes                           |
+
+On every item the codes and the labels cross-tabulate one to one.  The IHS4 and IHS5 forms say "T13 - T20 ASKED OF ONLY CROSS-SECTIONAL HOUSEHOLDS".
+
+*Nothing served moves.*  The Wave path reads value labels, so the helper receives only text and float =NaN=: 12,447 rows in 2016-17 (one or two =NaN= per item) and 11,434 in 2019-20 (two per item).  No digit reaches it.  Every Malawi table was built cold at base =04325397a= and at the change and compared frame for frame; all are equal (ledger =.coder/ledger/sweep-malawi-ethiopia-20261220.md=).  Cache cost: editing a wave's =mapping.py= moves that wave's input hash for every table it builds, and so every Malawi L2-country hash.  Measured: 26 of 26 Malawi =_table_cache_hash= values, 52 =Wave._input_hash= values (all 26 tables of 2016-17 and 2019-20), and no =build_transforms_fingerprint= or =framework_imports_fingerprint=.  No other country moves.
