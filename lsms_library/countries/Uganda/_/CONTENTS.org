@@ -7649,12 +7649,12 @@ Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19. Ledger:
 wherever the hire question said "No" (code 2), even beside positive day cells.
 The question is =a3aq41= / =a3bq41= in 2009-10 and 2010-11, =a3aq34= /
 =a3bq34= in 2011-12 to 2015-16, and =s3aq34= / =s3bq34= in 2018-19 and
-2019-20. Now (=_hired_persondays=, calling =labor_days.hire_gate_days=):
+2019-20. Now (=_hired_persondays=, calling =labor_days.gate_days=):
 - Reported days win. The man, woman and child cells are summed as before.
 - A "No" fills 0 only where every hired day cell is blank. That 0 carries
-  =::plot_labor::hire-gate-zero=.
+  =::plot_labor::gate-zero=.
 - A "No" beside a positive count is served the reported sum. It carries
-  =::plot_labor::hire-gate-overruled+::plot_labor::member-day-sum=, so
+  =::plot_labor::gate-overruled+::plot_labor::member-day-sum=, so
   =attrs['derivations']= counts these contradictions on every read.
 - A "No" beside recorded zeros (and blanks) is served their sum, 0, keyed
   =member-day-sum= only.
@@ -7670,7 +7670,7 @@ Served, cold, base =04325397a= against =af56fae1a=, in private data roots:
 - =plot_labor= keeps 177,024 rows. 13 =PersonDays= cells move from 0 to the
   reported days (144 in all), all 2009-10 hired, in 11 households. Every
   =Wage= and every other =PersonDays= is equal, dtype-strict.
-- Keys served: =hire-gate-zero= 70,005 rows, =hire-gate-overruled= 13,
+- Keys served: =gate-zero= 70,005 rows, =gate-overruled= 13,
   =member-day-sum= 62,588 (counting the 13).
 - =total_labor_days= 3,486,652 -> 3,486,796 and =total_hired_labor_days=
   338,341 -> 338,485 (11 households move in each); =total_family_labor_days=
@@ -7685,7 +7685,7 @@ Not changed, and put to the maintainer (ledger section 6):
   unkeyed. 2010-11 has no such row.
 - Five hired rows answer "No", leave every day cell blank and record a wage
   (2009-10 B 1, 2010-11 A 1, B 3). They are served 0 days, keyed
-  =hire-gate-zero=, with their wage.
+  =gate-zero=, with their wage.
 
 *The day sum (U3).* =::plot_labor::member-day-sum= marks every served
 =PersonDays= that sums more than one day cell of one question:
@@ -7701,7 +7701,7 @@ per-plot =max= reducer keys only the rows that attain the served maximum.
 
 Served keys by wave and source (cold, =af56fae1a=):
 
-| wave    | source | member-day-sum | hire-gate-zero | overruled | no key |
+| wave    | source | member-day-sum | gate-zero | overruled | no key |
 |---------+--------+----------------+----------------+-----------+--------|
 | 2009-10 | family |              0 |              0 |         0 | 16,395 |
 | 2009-10 | hired  |          4,080 |         12,203 |        13 |     67 |

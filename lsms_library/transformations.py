@@ -7319,7 +7319,7 @@ def total_labor_days(plot_labor):
     so that wave's totals are hired-only.  Uganda 2019-20 family days come
     from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
     ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
-    served: a value may itself be a member-day sum or a hire-gate zero (its
+    served: a value may itself be a member-day sum or a gate zero (its
     ``Derivation`` key, GH #2142 / #2115); this reduction carries no key.
     """
     s = _labor_days_by_source(plot_labor, source=None)

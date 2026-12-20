@@ -205,7 +205,7 @@ def _answer(frame, table, waves):
             # Every served day count is a member-day sum (GH #2142, U3).
             mds = "::plot_labor::member-day-sum"
             rows = [((plot, "hired"), (5. + k, 114. + k, mds)),
-                    ((other, "hired"), (96., 69., "::plot_labor::hire-gate-overruled+" + mds))]
+                    ((other, "hired"), (96., 69., "::plot_labor::gate-overruled+" + mds))]
             # 2019-20's family days come from AG_SEC_3A_time (GH #2003).
             rows.append(((plot, "family"), ((11., 9.)[k], None, mds)))
             if k == 0:

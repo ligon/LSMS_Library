@@ -106,7 +106,7 @@ def test_family_days_come_from_the_time_file(run_wave):
     assert out['Derivation'].to_dict() == {
         ('2019-20', 'H1', '1', 'family'): '::plot_labor::member-day-sum',
         ('2019-20', 'H1', '1', 'hired'): '::plot_labor::member-day-sum',
-        ('2019-20', 'H1', '2', 'hired'): '::plot_labor::hire-gate-zero',
+        ('2019-20', 'H1', '2', 'hired'): '::plot_labor::gate-zero',
         ('2019-20', 'H2', '1', 'family'): '::plot_labor::member-day-sum'}
     expected = {
         ('2019-20', 'H1', '1', 'family'): (12.0, None),   # 4 + 3 + 5 days; hours not summed

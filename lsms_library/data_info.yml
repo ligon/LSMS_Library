@@ -2026,9 +2026,9 @@ Columns:
         in the countries its `countries` list names:
         `::plot_labor::member-day-sum` (`PersonDays` summed over the
         per-member or per-category day cells of one question; GH #2142 ruling
-        U3), `::plot_labor::hire-gate-zero` (a hired `PersonDays` of 0 that
+        U3), `::plot_labor::gate-zero` (a hired `PersonDays` of 0 that
         the "did you hire labour?" No implies, every day cell being blank;
-        GH #2115 ruling A1) and `::plot_labor::hire-gate-overruled` (a No
+        GH #2115 ruling A1) and `::plot_labor::gate-overruled` (a No
         followed by reported days, which are served).  A row may carry two,
         joined with `+`.
   plot_inputs:

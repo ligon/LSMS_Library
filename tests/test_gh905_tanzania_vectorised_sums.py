@@ -167,7 +167,7 @@ def test_labor_values_and_wave_specific_family_source_survive(helper, wave):
         [hired.xs('1', level='i')['PersonDays'].iloc[0]], [0.3], maxulp=4)
     assert hired.xs('1', level='i')['Wage'].tolist() == [30]
     assert hired.xs('2', level='i').isna().all().all()
-    assert hired.xs('3', level='i').iloc[0].tolist() == [0, 0, '::plot_labor::hire-gate-zero']
+    assert hired.xs('3', level='i').iloc[0].tolist() == [0, 0, '::plot_labor::gate-zero']
     if wave == '2019-20':
         assert set(out.index.get_level_values('source')) == {'hired'}
     else:

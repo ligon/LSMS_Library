@@ -10,7 +10,7 @@ sys.path.append('../../../_')
 from lsms_library.local_tools import format_id, id_walk, RecursiveDict, get_dataframe, update_id, DVCFS
 from lsms_library.datetime_parse import _record_empty_tanzania_crop_month, parse_datetime
 from lsms_library.transformations import U_UNKNOWN
-from lsms_library.labor_days import derivation_keys, hire_gate_days
+from lsms_library.labor_days import derivation_keys, gate_days
 from lsms_library.derivations import union_keys
 from collections import defaultdict
 
@@ -1948,11 +1948,11 @@ def plot_labor_for_wave(t, sec3a, colmap):
         1/2/3) of the per-gender day cells ag3a_74_{1,2,3}{a,b,c} (woman / man /
         child).  Wage = Sum over tasks of the cash paid ag3a_74_{1,2,3}d [TSH].
         Reported days win over the gate (GH #2115, ruling A1 (c),
-        ``labor_days.hire_gate_days``): ag3a_73==2 fills PersonDays 0, keyed
-        ``::plot_labor::hire-gate-zero``, only where every day cell is blank
+        ``labor_days.gate_days``): ag3a_73==2 fills PersonDays 0, keyed
+        ``::plot_labor::gate-zero``, only where every day cell is blank
         (before the clamp), and fills a blank Wage 0 on those rows; a No
         followed by a positive day count is served at the reported sum, keyed
-        ``::plot_labor::hire-gate-overruled``, with its Wage as reported.
+        ``::plot_labor::gate-overruled``, with its Wage as reported.
 
       FAMILY -- the household members' own reported days on the plot.  The
         questionnaire records per-member DAYS for each of the three tasks
@@ -1968,7 +1968,7 @@ def plot_labor_for_wave(t, sec3a, colmap):
       ``Derivation`` carries the registry key of each construction (GH #2115,
       #2142; ``lsms_library/derivations.yml``): every served hired and family
       ``PersonDays`` is a sum over day cells (``::plot_labor::member-day-sum``,
-      ruling U3), and a hired row may also carry a hire-gate key.
+      ruling U3), and a hired row may also carry a gate key.
 
     Parameters
     ----------
@@ -1993,7 +1993,7 @@ def plot_labor_for_wave(t, sec3a, colmap):
     day_cols = [f'ag3a_74_{task}{g}'
                 for task in (1, 2, 3) for g in ('a', 'b', 'c')]
     wage_cols = [f'ag3a_74_{task}d' for task in (1, 2, 3)]
-    hired_days, gate_zero, overruled = hire_gate_days(
+    hired_days, gate_zero, overruled = gate_days(
         pd.concat([_clamp_days(sec3a[col]) for col in day_cols], axis=1),
         hire_yn == 2, raw=sec3a[day_cols])
     hired_wage = pd.concat(

@@ -11,16 +11,19 @@ derivations (``lsms_library/derivations.yml``), stamped country by country:
     (:func:`member_day_sum`, Stata ``egen rowtotal(), missing``).  A question
     with a single day cell is not a sum and is not stamped.
 
-``::plot_labor::hire-gate-zero`` and ``::plot_labor::hire-gate-overruled``
-    (GH #2115, ruling A1 / U17 (c))
-    The "did you hire labour on this plot?" question gates the hired day
-    cells.  Reported days win: a "No" fills 0 only where every hired day cell
-    is blank, and that 0 carries ``hire-gate-zero``.  A "No" followed by a
-    positive day count is served at the reported count and carries
-    ``hire-gate-overruled`` (beside ``member-day-sum``), so the contradiction
-    is counted on every read, from the served column itself, in
-    ``attrs['derivations']``.  Before the ruling the gate won: the row was
-    served 0 and the reported days were discarded.  :func:`hire_gate_days`.
+``::plot_labor::gate-zero`` and ``::plot_labor::gate-overruled``
+    (GH #2115, ruling A1 / U17 (c) of 2026-12-19; keys renamed 2026-12-20)
+    A "did this source work on the plot?" question gates its day cells: the
+    hire question.  Reported days win: a "No" fills 0 only where every day
+    cell it gates is blank, and that 0 carries ``gate-zero``.  A "No"
+    followed by a positive day count is served at the reported count and
+    carries ``gate-overruled`` (beside ``member-day-sum`` where the count is
+    a sum), so the contradiction is counted on every read, from the served
+    column itself, in ``attrs['derivations']``.  A "No" followed by recorded
+    zeros is served 0 with no gate key: the 0 is reported.  Before the
+    rulings the gate won: the row was served 0 and the reported days were
+    discarded.  The keys name no source: the ``source`` index level says
+    hired or family.  :func:`gate_days`.
 
 The functions here are pure frame operations; reading the survey's cells,
 clamping them, and keying the rows to the served index stay in each country's
@@ -35,13 +38,13 @@ from __future__ import annotations
 import pandas as pd
 
 __all__ = [
-    "MEMBER_DAY_SUM", "HIRE_GATE_ZERO", "HIRE_GATE_OVERRULED",
-    "member_day_sum", "hire_gate_days", "derivation_keys", "plot_labor_inputs",
+    "MEMBER_DAY_SUM", "GATE_ZERO", "GATE_OVERRULED",
+    "member_day_sum", "gate_days", "derivation_keys", "plot_labor_inputs",
 ]
 
 MEMBER_DAY_SUM = "::plot_labor::member-day-sum"
-HIRE_GATE_ZERO = "::plot_labor::hire-gate-zero"
-HIRE_GATE_OVERRULED = "::plot_labor::hire-gate-overruled"
+GATE_ZERO = "::plot_labor::gate-zero"
+GATE_OVERRULED = "::plot_labor::gate-overruled"
 
 
 def member_day_sum(cells: pd.DataFrame) -> pd.Series:
@@ -56,17 +59,18 @@ def member_day_sum(cells: pd.DataFrame) -> pd.Series:
     return block.sum(axis=1, min_count=1)
 
 
-def hire_gate_days(cells: pd.DataFrame, said_no, *, raw: pd.DataFrame | None = None):
-    """Hired ``PersonDays`` under ruling A1 (c), with the two gate masks.
+def gate_days(cells: pd.DataFrame, said_no, *, raw: pd.DataFrame | None = None):
+    """``PersonDays`` under rule (c) (ruling A1 / U17), with the two gate masks.
 
     Parameters
     ----------
     cells
-        The hired day cells as the country serves them (Tanzania clamps each
-        to 0..730 first).
+        The day cells one gate question governs, as the country serves them
+        (Tanzania clamps each to 0..730 first).
     said_no
-        Boolean, aligned to *cells*: the hire question POSITIVELY answered
-        "No".  A missing answer is not "No" (GH #1250).
+        Boolean, aligned to *cells*: the gate question POSITIVELY answered
+        "No" (whatever code the survey uses for it).  A missing answer is not
+        "No" (GH #1250).
     raw
         The same cells before any clamp, coerced to numbers.  Blankness and
         positivity are judged on these, so a cell the clamp drops is not
@@ -109,9 +113,9 @@ def derivation_keys(served, *, summed=False, gate_zero=None, overruled=None) -> 
         Boolean (scalar or mask): ``PersonDays`` is a :func:`member_day_sum`
         of a question with more than one day cell.
     gate_zero, overruled
-        From :func:`hire_gate_days` (hired rows only).  A gate zero carries
-        ``hire-gate-zero`` alone (every cell was blank, so nothing was
-        summed); an overruled row carries ``hire-gate-overruled``, joined with
+        From :func:`gate_days`, for a gate on the whole row.  A gate zero
+        carries ``gate-zero`` alone (every cell was blank, so nothing was
+        summed); an overruled row carries ``gate-overruled``, joined with
         ``member-day-sum`` where *summed*, in :func:`derivations.union_keys`
         order.
     """
@@ -122,9 +126,9 @@ def derivation_keys(served, *, summed=False, gate_zero=None, overruled=None) -> 
     ov_part = served & ov & ~gz
     out = pd.Series(pd.NA, index=idx, dtype="string")
     out[sum_part] = MEMBER_DAY_SUM
-    out[ov_part & ~sum_part] = HIRE_GATE_OVERRULED
-    out[ov_part & sum_part] = f"{HIRE_GATE_OVERRULED}+{MEMBER_DAY_SUM}"
-    out[served & gz] = HIRE_GATE_ZERO
+    out[ov_part & ~sum_part] = GATE_OVERRULED
+    out[ov_part & sum_part] = f"{GATE_OVERRULED}+{MEMBER_DAY_SUM}"
+    out[served & gz] = GATE_ZERO
     return out
 
 

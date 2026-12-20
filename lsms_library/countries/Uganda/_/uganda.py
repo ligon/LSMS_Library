@@ -4208,15 +4208,15 @@ def _hired_persondays(df, cols, flag_col):
     The sum of the reported man / woman / child day cells, as
     ``_labor_persondays``.  The hire gate ("did you hire labour?", 2 = No)
     fills 0 only where every day cell is blank; that 0 carries
-    ``::plot_labor::hire-gate-zero``.  A No followed by a positive day count
-    is served at the reported sum and keyed ``::plot_labor::hire-gate-overruled``
+    ``::plot_labor::gate-zero``.  A No followed by a positive day count
+    is served at the reported sum and keyed ``::plot_labor::gate-overruled``
     (13 plot-visits, all 2009-10, 144 days, were served 0 before the ruling).
     A missing or off-scheme flag is not No (GH #1250).  The hired Wage is
     never gated.  Where the question has more than one day cell (man / woman
     / child) a served day count is also keyed ``::plot_labor::member-day-sum``
     (GH #2142, ruling U3).  Returns ``(days, derivation)`` aligned to *df*.
     """
-    from lsms_library.labor_days import derivation_keys, hire_gate_days
+    from lsms_library.labor_days import derivation_keys, gate_days
     present = [c for c in cols if c in df.columns]
     if not present:
         return (pd.Series([np.nan] * len(df), index=df.index),
@@ -4226,7 +4226,7 @@ def _hired_persondays(df, cols, flag_col):
         said_no = (_to_int_code(df[flag_col]) == 2).fillna(False).astype(bool)
     else:
         said_no = pd.Series(False, index=df.index)
-    days, gate_zero, overruled = hire_gate_days(block, said_no)
+    days, gate_zero, overruled = gate_days(block, said_no)
     keys = derivation_keys(days.notna(), summed=len(cols) > 1,
                            gate_zero=gate_zero, overruled=overruled)
     return days, keys
@@ -4396,7 +4396,7 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
     (``Malawi/_/malawi.py:3766-3767``), which keeps a hired row on its wage
     alone.  Malawi's rule also drops ``PersonDays == 0`` rows; that half is
     NOT adopted here: a "No" flag's zero is served (for the hire gate, keyed
-    ``::plot_labor::hire-gate-zero`` since GH #2115).
+    ``::plot_labor::gate-zero`` since GH #2115).
     """
     pieces = []
     for season, df3 in (('A', df3a), ('B', df3b)):

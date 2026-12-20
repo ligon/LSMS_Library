@@ -117,7 +117,7 @@ def test_call_inputs_passes_the_country(tmp_path, monkeypatch):
 
 def test_the_three_plot_labor_entries_are_registered_and_resolve():
     fr = D.framework_records()
-    keys = {L.MEMBER_DAY_SUM, L.HIRE_GATE_ZERO, L.HIRE_GATE_OVERRULED}
+    keys = {L.MEMBER_DAY_SUM, L.GATE_ZERO, L.GATE_OVERRULED}
     assert keys <= set(fr)
     for key in keys:
         rec = fr[key]
@@ -151,7 +151,7 @@ def _hired():
 
 def test_reported_days_win_and_the_gate_fills_only_blank_rows():
     gate, raw, clamped = _hired()
-    days, gate_zero, overruled = L.hire_gate_days(clamped, gate.eq(2), raw=raw)
+    days, gate_zero, overruled = L.gate_days(clamped, gate.eq(2), raw=raw)
     expected = {
         "yes-days": 5.0, "yes-blank": NAN, "no-blank": 0.0, "no-positive": 4.0,
         "no-zeros": 0.0, "no-zero-and-blank": 0.0,
@@ -165,13 +165,13 @@ def test_reported_days_win_and_the_gate_fills_only_blank_rows():
 
 def test_the_keys_name_each_branch():
     gate, raw, clamped = _hired()
-    days, gate_zero, overruled = L.hire_gate_days(clamped, gate.eq(2), raw=raw)
+    days, gate_zero, overruled = L.gate_days(clamped, gate.eq(2), raw=raw)
     keys = L.derivation_keys(days.notna(), summed=True, gate_zero=gate_zero,
                              overruled=overruled)
     assert str(keys.dtype) == "string"
     expected = {
-        "yes-days": L.MEMBER_DAY_SUM, "no-blank": L.HIRE_GATE_ZERO,
-        "no-positive": f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}",
+        "yes-days": L.MEMBER_DAY_SUM, "no-blank": L.GATE_ZERO,
+        "no-positive": f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}",
         "no-zeros": L.MEMBER_DAY_SUM, "no-zero-and-blank": L.MEMBER_DAY_SUM,
         "unanswered-days": L.MEMBER_DAY_SUM,
     }
@@ -179,12 +179,12 @@ def test_the_keys_name_each_branch():
     # A served NA never carries a key: it would rescue the row from dropna(how='all').
     assert keys[days.isna()].isna().all()
     # The joined value is the canonical union, so _key_counts counts each part.
-    assert D.union_keys([L.MEMBER_DAY_SUM, L.HIRE_GATE_OVERRULED]) == expected["no-positive"]
+    assert D.union_keys([L.MEMBER_DAY_SUM, L.GATE_OVERRULED]) == expected["no-positive"]
     # A single-cell question is not a sum: only the gate keys remain.
     single = L.derivation_keys(days.notna(), summed=False, gate_zero=gate_zero,
                                overruled=overruled)
-    assert single.dropna().to_dict() == {"no-blank": L.HIRE_GATE_ZERO,
-                                         "no-positive": L.HIRE_GATE_OVERRULED}
+    assert single.dropna().to_dict() == {"no-blank": L.GATE_ZERO,
+                                         "no-positive": L.GATE_OVERRULED}
 
 
 def test_member_day_sum_leaves_an_all_blank_row_blank():
@@ -207,7 +207,7 @@ def test_the_dispatcher_names_the_country_module(monkeypatch):
 
 def test_the_gate_keys_are_scoped_to_the_countries_that_stamp_them():
     fr = D.framework_records()
-    for key in (L.HIRE_GATE_ZERO, L.HIRE_GATE_OVERRULED):
+    for key in (L.GATE_ZERO, L.GATE_OVERRULED):
         assert list(fr[key].countries) == ["Tanzania", "Uganda"]
         assert key in D.records_for("Tanzania") and key in D.records_for("Uganda")
         assert key not in D.records_for("Malawi")
@@ -223,10 +223,10 @@ def _tanzania_helper():
 _TZ_CASES = {
     # hh:            (gate, day,  wage)   -> (PersonDays, Wage, Derivation)
     "yes-days":      ((1,   3.0,  20.0),  (3.0, 20.0, L.MEMBER_DAY_SUM)),
-    "no-positive":   ((2,   4.0,  100.0), (4.0, 100.0, f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}")),
+    "no-positive":   ((2,   4.0,  100.0), (4.0, 100.0, f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}")),
     "no-zero":       ((2,   0.0,  NAN),   (0.0, NAN, L.MEMBER_DAY_SUM)),
-    "no-blank":      ((2,   NAN,  NAN),   (0.0, 0.0, L.HIRE_GATE_ZERO)),
-    "no-blank-wage": ((2,   NAN,  50.0),  (0.0, 50.0, L.HIRE_GATE_ZERO)),
+    "no-blank":      ((2,   NAN,  NAN),   (0.0, 0.0, L.GATE_ZERO)),
+    "no-blank-wage": ((2,   NAN,  50.0),  (0.0, 50.0, L.GATE_ZERO)),
     "no-over-clamp": ((2,   900.0, NAN),  (NAN, NAN, None)),
 }
 
@@ -265,7 +265,7 @@ def test_tanzania_a_duplicate_plot_unions_its_keys():
     got = out.xs(("dup", "hired"), level=("i", "source")).iloc[0]
     assert got["PersonDays"] == 4.0
     assert got["Derivation"] == D.union_keys(
-        [L.HIRE_GATE_ZERO, f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"])
+        [L.GATE_ZERO, f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"])
 
 
 def _uganda():
@@ -301,8 +301,8 @@ def test_uganda_hired_days_win_and_the_family_gate_still_zeroes():
         return df.loc[("2009-10", hh, f"{hh}-1-{plot}", source, "A")]
 
     assert row(1, "family")["PersonDays"] == 0.0 and pd.isna(row(1, "family")["Derivation"])
-    assert row(1, "hired").tolist() == [5.0, 400.0, f"{L.HIRE_GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"]
-    assert row(2, "hired").tolist() == [0.0, 300.0, L.HIRE_GATE_ZERO]
+    assert row(1, "hired").tolist() == [5.0, 400.0, f"{L.GATE_OVERRULED}+{L.MEMBER_DAY_SUM}"]
+    assert row(2, "hired").tolist() == [0.0, 300.0, L.GATE_ZERO]
     # A recorded zero over three cells: a member-day sum, not the gate's zero.
     assert row(3, "hired").tolist()[::2] == [0.0, L.MEMBER_DAY_SUM]
 
@@ -326,7 +326,7 @@ def test_uganda_the_reducer_keys_the_served_maximum():
     # the tied rows' keys.
     b = df.loc[("2009-10", "1013000402", "1013000402-1-1", "hired", "A")]
     assert b["PersonDays"] == 0.0
-    assert b["Derivation"] == D.union_keys([L.HIRE_GATE_ZERO, L.MEMBER_DAY_SUM])
+    assert b["Derivation"] == D.union_keys([L.GATE_ZERO, L.MEMBER_DAY_SUM])
 
 
 # ---------------------------------------------------------------------------
@@ -352,7 +352,7 @@ def test_uganda_a_single_cell_question_is_not_a_sum():
     assert got[("h-1-1", "family")][0] == 6.0 and pd.isna(got[("h-1-1", "family")][1])
     assert got[("h-1-3", "family")][0] == 0.0 and pd.isna(got[("h-1-3", "family")][1])
     assert got[("h-1-1", "hired")] == (2.0, mds)
-    assert got[("h-1-2", "hired")] == (0.0, L.HIRE_GATE_ZERO)
+    assert got[("h-1-2", "hired")] == (0.0, L.GATE_ZERO)
     assert got[("h-1-1", "other")] == (1.0, mds)
     assert got[("h-1-2", "other")] == (0.0, mds)    # a recorded zero, summed
 

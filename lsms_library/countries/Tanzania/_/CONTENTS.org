@@ -4871,16 +4871,16 @@ Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19. Ledger:
 
 *The hire gate.* =plot_labor_for_wave= served hired =PersonDays= and =Wage=
 through =.where(ag3a_73 != 2, 0)=, so a "No" zeroed both even beside day
-cells. Now (=labor_days.hire_gate_days=):
+cells. Now (=labor_days.gate_days=):
 - Reported days win.
 - A "No" fills 0 only where every hired day cell (=ag3a_74_{1,2,3}{a,b,c}=)
   is blank, judged on the raw cells before the 0..730 clamp. That 0 carries
-  =::plot_labor::hire-gate-zero=, and a blank =Wage= on such a row is served 0,
+  =::plot_labor::gate-zero=, and a blank =Wage= on such a row is served 0,
   as before. A recorded =Wage= on a "No" row is now served as recorded; before,
   every "No" row's =Wage= was zeroed. No served row has one (every =Wage= is
   unchanged).
 - A "No" beside positive days would be served those days, keyed
-  =::plot_labor::hire-gate-overruled+::plot_labor::member-day-sum=, with its
+  =::plot_labor::gate-overruled+::plot_labor::member-day-sum=, with its
   =Wage= as recorded.
 
 Counted first, on the raw files of every held round: no SERVED wave holds a
@@ -4904,14 +4904,14 @@ days sum the =ag3a_72{c,g,k}_1..10= slots over members and tasks (in 2019-20
 from =AG_SEC_3A_time=, #2003). The #905 duplicate-plot reducer unions the
 group's keys.
 
-| wave    | source | member-day-sum | hire-gate-zero |
+| wave    | source | member-day-sum | gate-zero |
 |---------+--------+----------------+----------------|
 | 2019-20 | family |          1,017 |              0 |
 | 2019-20 | hired  |            271 |            760 |
 | 2020-21 | family |          3,758 |              0 |
 | 2020-21 | hired  |          1,339 |          2,499 |
 
-=hire-gate-overruled= is listed in =attrs['derivations']= at 0 rows.
+=gate-overruled= is listed in =attrs['derivations']= at 0 rows.
 =Country('Tanzania').derivation_inputs(key)= returns the hire gate, the hired
 day and wage cells and the family day slots (8,865 plot rows, 43 columns; 2019-20 joins
 =AG_SEC_3A= to =AG_SEC_3A_time=); every keyed served row joins. The =attrs=

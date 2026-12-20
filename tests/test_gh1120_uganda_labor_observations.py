@@ -67,7 +67,7 @@ def test_original_positions_payload_masks_and_known_max(u, refs):
     hired = missing.query("source == 'hired'").set_index('labor_obs')
     assert hired.loc[prefix + '2', 'PersonDays'] == 3.
     assert hired.loc[prefix + '3', 'PersonDays'] == 0.
-    assert hired.loc[prefix + '3', 'Derivation'] == '::plot_labor::hire-gate-zero'
+    assert hired.loc[prefix + '3', 'Derivation'] == '::plot_labor::gate-zero'
     assert pd.isna(hired.loc[prefix + '5', 'PersonDays'])
     assert hired.loc[prefix + '5', 'Wage'] == 0.
     assert pd.isna(hired.loc[prefix + '6', 'PersonDays'])
