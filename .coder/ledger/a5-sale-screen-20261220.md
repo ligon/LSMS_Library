@@ -108,14 +108,23 @@ imports it.
    report's `counts`, and for every wave in `comparable_set_coverage()`.  A
    zero-offender report would put a warning on every read of a clean wave.
    The ruling's "per wave, the screen also counts what it cannot check" is met
-   through the accessor, not through the ledger, for clean waves.  Is that the
-   intended reading?
+   through the accessor, not through the ledger, for clean waves.  An
+   undeclared wave never reaches the ledger at all: Malawi 2024-25's 9,222
+   `Farm-level` sales are visible only through `comparable_set_coverage()`.
+   Is that the intended reading?
 3. **Uganda condition 99 / 99** (`other_condition`; "Not Applicable" in
    2018-20) is kept as like with like.  That is an inference from
    `CONTENTS.org` 2447-2450, not a ruling.  No flag rests on it.
-4. **`bench/feature_audit/scan.py`'s `_SITE_Q_WARNING_TAXONOMY`** does not
-   name the new class.  The framework lane edits that table, so it was left
-   alone (residual draft).
+4. **`bench/feature_audit/scan.py`** needs no edit; this is not a question.
+   `_SITE_Q_WARNING_TAXONOMY` classifies by `issubclass`, so
+   `SaleAboveHarvestWarning`, a `QuantityImplausibleWarning`, is filed as
+   `quantity_implausible`, and its text, which can name households, is never
+   copied.  `_quantity_findings` drains the report as a `quantity_report`
+   finding, with `site = 'sale-above-harvest'`, from the keys every Site Q
+   report carries.  This follows the #1755 pattern
+   (`ReportedKgFactorPriceWarning`, a `SurveyKgPriceWarning`).  A distinct
+   check name would be cosmetic.  The framework lane edits that table, so it
+   was left alone.
 5. **Undeclared waves.**  These are left undeclared on purpose:
    - Malawi 2024-25: every sale is `Farm-level`.
    - Ethiopia 2011-12: §9 is short; 821 of 1,754 sales have no §9 row.
@@ -245,6 +254,31 @@ read with the screen and with it stubbed out:
 The `.yml` files are not hashed (`_BUILD_INPUT_SUFFIXES`).  The CONTENTS
 entries are skipped (`_ORG_HASH_SKIP`).
 
+### On the other lanes' frames
+
+The head screen was run on the other lanes' `crop_production`.  The pins
+(judged, above, above twice, indeterminate) are those of the base table above,
+and `unmatched_declarations()` is empty in every case.
+
+- **Uganda rulings lane** (`sweep/uganda-rulings-20261220` at `05a4b53b1`;
+  step `a5-ugl`).
+  - Method: a cold build at the lane's tip, with this branch's
+    `comparable_sets.py`, `quantity_audit.py`, `_build_registry.py`, Uganda
+    YAML and test checked out on top.  The lane touches none of the shared
+    files, so this is the merge for them.
+  - Result: 156,351 rows (it adds 2005-06 `Farm-level` rows and
+    `harvest_status`).  2019-20 gives the same 5,777 / 4 / 2 / 0 and the same
+    four offenders, each carrying `harvest_status = fully_harvested`, which is
+    what #2144 asks the diagnostic to show beside its flags.
+    `TestServed -k Uganda` passes.
+- **#2199** (`sweep/malawi-ethiopia-20261220`).
+  - Its Malawi frame at `f19947ba9` (step `mwe-hmw78`) gives identical pins.
+  - `f19947ba9..0d47d3c40` touches no `crop_production` input: the FIES
+    helpers and `food_audit.py`.
+- **#2196** (`sweep/nigeria-niger-20261220` at `66c9e9ff3`).  It touches no
+  Nigeria W1/W2 `crop_production` input: the W5 date-shape fingerprint, Niger
+  `plot_features`, `derivations.yml` and CONTENTS.  It was not rebuilt.
+
 ## Tests and mutants
 
 `tests/test_a5_sale_above_harvest.py`:
@@ -282,6 +316,38 @@ tests run with `-x`, then reverted).  10 of 10 were caught:
 | M9 unmatched-declaration guard silenced | `test_a_declaration_matching_nothing_warns` |
 | M10 `Farm-level` not separated | `test_every_sale_lands_in_exactly_one_bucket` |
 
+**The suites guarding the shared files** (step `a5-ext`, at `6789c2a8d`,
+`-n 2 --dist=loadfile`, `-m 'not requires_s3'`) gave **1,625 passed, 0
+failed** (17 min).  They were found with `rg -l
+'_EXCLUDED_CALLABLES|quantity_audit|_SITE_Q_WARNING_TAXONOMY|__subclasses__'
+tests bench`, plus the files that inventory `_/` siblings and hashes:
+
+- `test_quantity_screen`, `test_gh1482_1485`, `test_gh1493`, `test_gh1559`,
+  `test_gh1569`, `test_gh1739`, `test_gh1744` (the feature-audit Site Q
+  taxonomy), `test_gh1755`, `test_gh1825`, `test_gh1960`;
+- `test_build_transform_hash`, `test_failure_is_not_absence`,
+  `test_cache_hash_invalidation`, `test_country_cache_dependencies`,
+  `test_countries_root_override`, `test_gh803`;
+- `test_sampling`, `test_null_read_guard`, `test_null_index_guard`,
+  `test_gh675`, `test_parallel_waves`, `test_missing_codes`, `test_gh1069`,
+  `test_derivations`, and this file.
+
+No test requires every Site Q warning subclass to be named in
+`_SITE_Q_WARNING_TAXONOMY`, at base or on the framework lane; the taxonomy
+matches by `issubclass` (§6 Q4).
+
+**Per-country mutants** (step `a5-lm`).  Each changes one YAML at head and
+reruns the warm `TestServed` pins for that country.  4 of 4 were caught:
+
+| mutant | pin that fails |
+|---|---|
+| Y1 Ethiopia: drop `understated_by_up_to` | 2013-14: the 13 indeterminate pairs are judged instead |
+| Y2 Malawi: drop `exclude_obs` (crop code 48 comes back) | at least 2019-20: above 101 becomes 105, above twice 70 becomes 71 (pytest truncates the rest of the dict) |
+| Y3 Nigeria: declare the folded `Sack/Bag` in W1 | 2011Q1 judged and above move |
+| Y4 Uganda: narrow `obs` to `slot:1` | 2019-20 (5,777, 4, 2, 0) becomes (4,753, 2, 1, 0) |
+
+The unmutated pins pass, cold (8 passed, 578 s) and warm (8 passed).
+
 Unmutated: 42 passed (data-free).  The full file on the node, warm, gives 50
 passed, including the 8 cache-gated `TestServed` (step `a5-h1`).  The
 neighbouring suites (`test_gh1755_*`, `test_build_transform_hash.py`) and the
@@ -307,7 +373,7 @@ test now accepts either outcome as proof the walk entered the module.
 ## Draft PR body
 
 Resolves #2140
-Resolves #2144
+Resolves #2144 (beside the harvest status it asks for once `sweep/uganda-rulings-20261220` lands: on that lane's frame all four offenders carry `harvest_status = fully_harvested`)
 Addresses #2139 (the sized-unit pairs are counted, not judged; residual R1 below, recommend SPLIT)
 Addresses #2112 (the mechanism takes it as one more kind; residual R2 below, recommend NARROW)
 
@@ -427,13 +493,6 @@ sale pairs can be judged.**
 >
 > Keep #2112's own caution: a flag, never a rescaling or a deletion.
 
-**R3 (small, framework): `bench/feature_audit/scan.py`'s Site Q warning
-taxonomy does not name `SaleAboveHarvestWarning`.**
-
-> Add `SaleAboveHarvestWarning` to `_SITE_Q_WARNING_TAXONOMY`, so the audit
-> harness classifies the new site.  It was left out because the framework
-> lane edits that table.
-
 ### Draft close comments (post-merge)
 
 - **#2140.**  "Done in #PR (ruling A5).  `Country('Malawi').crop_production()`
@@ -450,5 +509,6 @@ taxonomy does not name `SaleAboveHarvestWarning`.**
 - **#2144.**  "Done in #PR (ruling A5).  `Country('Uganda').crop_production()`
   names your four 2019-20 rows (two above twice) among 5,777 judged pairs,
   which equal your 2,662 + 562 + 2,091 + 462 row by row.  Unit and condition
-  mismatches and unrecorded labels are counted as uncheckable.  No value
-  changes."
+  mismatches and unrecorded labels are counted as uncheckable.  With the
+  harvest-status column of #2153, each named row carries its status; all four
+  of yours are `fully_harvested`.  No value changes."
