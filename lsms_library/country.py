@@ -5906,7 +5906,8 @@ class Country:
                                          table=method_name)
 
             # Enforce canonical dtypes from data_info.yml (wins over country-level
-            # declarations; e.g. Albania's Age: float → Int64 per canonical schema)
+            # declarations; e.g. household_roster Age is Float64 per the canonical
+            # schema, and a country's ``Age: int`` no longer rounds it first, GH #2057)
             if method_name:
                 _enforce_canonical_dtypes(df, method_name, country=self.name)
 
@@ -12827,6 +12828,15 @@ def _enforce_declared_dtypes(df: pd.DataFrame, scheme_entry: dict[str, Any], *,
                 if target == 'to_datetime':
                     df[col] = _coerce_datetime_column(
                         df[col], country=country, table=table, column=col)
+                elif (target == pd.Int64Dtype()
+                      and _load_canonical_dtypes().get(table or '', {}).get(col) == 'float'):
+                    # GH #2057: a country's ``int`` must not round a column the
+                    # canonical schema declares ``float`` (household_roster
+                    # ``Age``: 29 countries declare ``Age: int``, and rounding
+                    # here destroyed the DOB-derived fractions before the
+                    # canonical Float64 cast).  Keyed on the TABLE, so an
+                    # ``int`` column of the same name elsewhere still rounds.
+                    df[col] = pd.to_numeric(df[col], errors='coerce').astype(pd.Float64Dtype())
                 elif target == pd.Int64Dtype():
                     # Round before casting so float values (e.g. 59.41 from
                     # age_handler) survive the safe-cast check.
@@ -12873,8 +12883,9 @@ def _enforce_canonical_dtypes(df: pd.DataFrame, method_name: str, *,
 
     Modifies *df* in place.  This runs after ``_enforce_declared_dtypes`` so
     the canonical schema (data_info.yml) wins over any country-level override
-    (e.g. ``Age: float`` in Albania's data_scheme.yml is overridden to Int64
-    because data_info.yml declares ``Age: type: int``).
+    (e.g. ``Age: int`` in 29 countries' data_scheme.yml is served Float64
+    because data_info.yml declares ``Age: type: float``; since GH #2057 the
+    first pass no longer rounds such a column, so the fractions survive).
 
     Non-numeric strings in int/float columns are coerced to ``pd.NA`` via
     ``pd.to_numeric(..., errors='coerce')`` before the dtype cast.

@@ -369,3 +369,31 @@ Per item, below.
   and "inconsistent period or currency metadata" clauses: `t` is served as
   text corpus-wide, and the currency check is #1998's diagnostic; no code
   change here.
+
+### #2057 — a country's `Age: int` no longer rounds the canonical float Age (Group 2)
+
+- **Reconcile.** Open; base `_enforce_declared_dtypes` rounds every `int`
+  column, then `_enforce_canonical_dtypes` casts `Age` to `Float64`.
+- **Audit (pure YAML, every `data_scheme.yml` against `data_info.yml`
+  Columns).** The only (table, column) where a country declares `int` or
+  `float` against a different canonical numeric type is `household_roster`
+  `Age`: 29 countries declare `int` (Armenia, Azerbaijan, Benin,
+  Burkina_Faso, Cambodia, China, CotedIvoire, Ethiopia, EthiopiaRHS,
+  GhanaLSS, Guinea-Bissau, India, Iraq, Kazakhstan, Kosovo, Liberia, Malawi,
+  Mali, Nepal, Niger, Nigeria, Senegal, Serbia and Montenegro, Serbia, South
+  Africa, Tanzania, Timor-Leste, Togo, Uganda).
+- **Idiosyncrasy.** The EHCVM rosters (Burkina Faso, Guinea-Bissau, Mali,
+  Niger, Senegal, Benin, Togo, CotedIvoire 2018-19) compute age from birth
+  components and the interview date, so their parquets hold fractions;
+  Uganda 2009-10 to 2011-12 hold whole years at the wave stage (the issue
+  measured no change there).
+- **Done.** In `_enforce_declared_dtypes`, a declared `int` on a column the
+  canonical schema declares `float` FOR THAT TABLE is cast to `Float64`
+  without rounding; any other `int` still rounds (an `Age` in another table,
+  `Generation`).  Stale docs corrected: CLAUDE.md (AGENTS.md) "Gotchas" bullet,
+  the `_finalize_result` comment and the `_enforce_canonical_dtypes`
+  docstring (both said canonical Age was int).  Cache: the function's callers
+  `_finalize_result` and `_empty_declared_frame` are in
+  `_EXCLUDED_CALLABLES` (triage); hash probe below.
+- **Served-value change** (§6 Q-2057: the triage asks the maintainer to
+  confirm this is a correction, not an announced change, before release).
