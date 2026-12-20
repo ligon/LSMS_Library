@@ -38,6 +38,8 @@ def synthetic(path, storage='int32', full=False):
                   's14q01': list(range(21, 29))}
         values.update({col: base[n:] + base[:n] for n, col in enumerate(EFFECTS.values())})
         values['s14q04d'] = [-92]*8
+        # GH #1958: the 2018-19 block also reads the occurrence answer and the rank.
+        values.update({'s14q02': [1]*8, 's14q03': [1]*8})
         values.update({f's14q05__{n}': [1, 0]*4 if n == 1 else [0]*8 for n in range(1, 27)})
     frame = pd.DataFrame({k: np.array(v, dtype=storage) for k, v in values.items()})
     columns = list(EFFECTS.values()) + ['s14q04d'] if full else ['answer']
