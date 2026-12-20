@@ -166,7 +166,16 @@ Q3. **Niger plot_labor gates and the labour lane's `::plot_labor::gate-zero`.**
       A1. Not done here: that file belongs to the labour lane.
 
 ---
-### Measurements (cold, private roots, Slurm job 43587494, base `04325397a` vs head `459718ebc`)
+### Measurements (cold, private roots, Slurm job 43587494, base `04325397a` vs code head `ebd849b2b`)
+
+Which commit each run used:
+- The table builds and W5 date runs: `ebd849b2b`, the last commit that
+  touches library code.
+- The #1944 runs: `c115fd5e2`. #1944's code has not changed since.
+- The targeted test suite: `459718ebc`.
+
+Every later commit is tests, CONTENTS or this ledger only. The final-head
+hash probe below confirms that nothing they touch is a build input.
 
 All Niger and Nigeria tables were built cold in separate roots: base
 `/local/job43587494/data/nn-b-{ner,nga}`, head `.../nn-h-{ner,nga}`. They were
@@ -186,7 +195,10 @@ except `plot_labor` (all waves and `@2014-15`). The equal ones:
 - `plot_inputs`, `plot_labor@2011-12`, `sample`, `shocks`,
   `subjective_well_being`
 
-**Nigeria: 24 tables, all frame-equal and attrs-equal to base.** The list:
+**Nigeria: 24 tables, all frame-equal and attrs-equal to base.**
+
+In both countries the 25th probed table, `panel_ids`, is a committed JSON
+crosswalk; no commit here touches it, and it was not built. The list:
 - `anthropometry`, `assets`, `cluster_features`, `community_prices`,
   `crop_production`
 - `food_acquired`, `food_coping`, `food_expenditures`, `food_own_gift_7d`,
@@ -308,13 +320,18 @@ Each row compares a commit with its predecessor. Probed keys:
 | `ebd849b2b` | #2037 | 559 | 2,315 | 45 | 0 | **every country, once** (Q2) |
 | `ebd849b2b` + renewed owner Makefile digest literal | #2037 control | **1** (`Nigeria/interview_date`) | 0 | 0 | 0 | Nigeria only |
 
-`459718ebc` is test-only (decline cases for #2037).
+| `dd7cb0ceb` + the same renewed digest literal (before #2037) | #2037 before-side | 559 | 2,315 | 45 | 0 | every country |
+| final head `f5691b313` vs `ebd849b2b` | tests, CONTENTS, ledger | 0 | 0 | 0 | 0 | none |
+
+The commits after `ebd849b2b` are tests, CONTENTS and this ledger only.
+The final-head row is a direct probe, not an inference.
 
 - Other lanes' countries moved: none by #1944, #2013, #2079 or #2022.
 - #2037 moves every lane's countries once (Q2).
-- Before #2037, a renewal of the same digest literal moves every
-  fingerprint. That is what the issue measured: "all nine table scopes
-  tested".
+- Before #2037, renewing the owner's Makefile digest literal moves every
+  key: 559 of 559 tables and 45 of 45 `build_transforms_fingerprint`
+  values, measured at `dd7cb0ceb` (`out/nn-final/p2022-relit.json`).
+  After it, the same edit moves 1 of 559.
 
 ### Tests and mutants
 
@@ -359,7 +376,19 @@ BLAS pinned, `LSMS_BUILD_WORKERS=1`, empty private root;
 The skips are cache-gated tests in the empty root. The four new cache-gated
 tests were run against warm roots above.
 
-`git diff --check 04325397a...HEAD`: clean.
+Registry and derivations tests at the final head `f5691b313`
+(`out/nn-final/pytest-registry.log`), after `Nigeria/_/derivations.yml` was
+edited: **685 passed**. The files run:
+- `test_derivations.py`
+- `test_gh1578_derivation_duplicates.py`
+- `test_gh1707_served_corrections.py`
+- `test_feature_attrs_carriers.py`
+- `test_nigeria_cluster_identity.py`
+- `test_sampling.py`
+- `test_gh1503_record_caches_do_not_cross_tests.py`
+
+`git diff --check 04325397a...HEAD`: clean, at the final head, ledger
+included.
 
 ### Merge-tree (`out/nn-logs/nn-mtree.log`)
 
@@ -409,10 +438,12 @@ Sweep: Nigeria and Niger (lane `sweep/nigeria-niger-20261220`, base `04325397a`)
   20 in 2019Q1, 2 of 31 in 2024Q1) of reused-PP households whose PH zone
   differs from the cluster `Region`. Documented in CONTENTS and in the
   `ph-same-location` assumption. The identity rule is unchanged.
-- Resolves #2037: the W5 date shape owner is hashed for `(Nigeria,
-  interview_date)` only. A renewed digest now moves 1 of 559 keys. One-time
-  cost: every build fingerprint moves once; land it with the next planned
-  cache refresh (ledger §6 Q2).
+- #2037 (conditional on ledger §6 Q2): the W5 date shape owner is hashed
+  for `(Nigeria, interview_date)` only. A renewed digest now moves 1 of 559
+  keys. One-time cost: every build fingerprint moves once.
+  - If `ebd849b2b` + `459718ebc` land with this PR: "Resolves #2037".
+  - If they are held for the next planned cache refresh: drop them, and
+    write "Addresses #2037" with the residual "held for the cache refresh".
 - Addresses #2079 (Niger half): a CONTENTS caveat only. Residual: the
   direct-`Wave` reuse of a hashless script parquet is framework work, and the
   Mali half belongs to another lane.
