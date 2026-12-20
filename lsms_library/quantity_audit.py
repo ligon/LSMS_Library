@@ -643,6 +643,10 @@ _AXES: dict[str, tuple[str, ...]] = {
     "plot": ("plot", "plot_id", "parcel"),
 }
 
+#: The structural plot sentinel (``data_info.yml``, ``plot_id``): a household-grain
+#: row allocated to no plot.  Spelled as ``transformations._PLOT_FARM_LEVEL``.
+_PLOT_FARM_LEVEL = "Farm-level"
+
 #: How many offending rows a single warning names before it says "+N more".
 _MAX_NAMED = 12
 
@@ -1067,10 +1071,19 @@ def _screen_cells(df: Any, column: str, *, table: str,
     if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
         return None
     q = _numeric(df[column])
+    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
+    if table == "plot_features" and column == "Area" and named["plot"] is not None:
+        # A ``plot_id == 'Farm-level'`` row is a household's area allocated to
+        # no plot (Uganda 2018-19's carried 2015-16 total, GH #2126).  It is
+        # neither judged nor part of any cell's scale, in either tail: a
+        # household total is not a plot size.
+        codes, labels = named["plot"]
+        farm = np.flatnonzero(labels == _PLOT_FARM_LEVEL)
+        if farm.size:
+            q = np.where(np.isin(codes, farm), np.nan, q)
     if not np.isfinite(q).any():
         return None
 
-    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
     keys = {axis: named[axis] for axis in ("t", "u", "j")
             if named[axis] is not None}
     rungs = None

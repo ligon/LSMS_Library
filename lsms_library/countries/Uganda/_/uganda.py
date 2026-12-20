@@ -1632,6 +1632,26 @@ def _map_codes(series, code_map):
     return out.astype('string').where(out.notna(), pd.NA)
 
 
+def _served_area_acres(src, c):
+    """A parcel's served ``Area`` in acres: the GPS reading, else the estimate.
+
+    Shared by :func:`plot_features_for_wave` and the 2018-19 carry
+    (:func:`unchanged_household_carry`), so one rule serves both.
+    """
+    # Area: prefer GPS-measured, fall back to farmer estimate.
+    area_acres = pd.Series(pd.NA, index=src.index, dtype='Float64')
+    if c.get('area_gps') in src.columns:
+        area_acres = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
+    if c.get('area_est') in src.columns:
+        est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
+        area_acres = area_acres.where(area_acres.notna(), est)
+    # Plausibility clamp: > 2500 acres (~1000 ha) is a data-entry
+    # error for Ugandan smallholder parcels (observed 8093 ha in
+    # 2005-06); drop to NaN so AreaUnit follows, rather than poison
+    # area-weighted aggregates downstream (GH #167).
+    return area_acres.where((area_acres <= 2500) | area_acres.isna(), pd.NA)
+
+
 def plot_features_for_wave(t, source_2a, source_2b, colmap):
     """Build canonical ``plot_features`` for one Uganda UNPS wave.
 
@@ -1714,18 +1734,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
         parcel = src[c['parcel_id']].apply(format_id)
         plot_id = parcel.astype(str) + f'_{letter}'
 
-        # Area: prefer GPS-measured, fall back to farmer estimate.
-        area_acres = pd.Series(pd.NA, index=src.index, dtype='Float64')
-        if c.get('area_gps') in src.columns:
-            area_acres = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
-        if c.get('area_est') in src.columns:
-            est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
-            area_acres = area_acres.where(area_acres.notna(), est)
-        # Plausibility clamp: > 2500 acres (~1000 ha) is a data-entry
-        # error for Ugandan smallholder parcels (observed 8093 ha in
-        # 2005-06); drop to NaN so AreaUnit follows, rather than poison
-        # area-weighted aggregates downstream (GH #167).
-        area_acres = area_acres.where((area_acres <= 2500) | area_acres.isna(), pd.NA)
+        area_acres = _served_area_acres(src, c)
         area_ha = area_acres * HECTARES_PER_ACRE
 
         area_unit = pd.Series(['acres'] * len(src), index=src.index, dtype='string')
@@ -1905,6 +1914,256 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
     df = df.set_index(['t', 'i', 'plot_id'])
     return df
 
+
+# ---------------------------------------------------------------------
+# plot_features 2018-19: the unchanged-household carry (GH #2126, U15)
+# ---------------------------------------------------------------------
+#
+# 2018-19 asks of every parcel held at the last visit whether its size
+# "increased, remained the same or decreased since last wave" (AGSEC2A
+# s2aq3_1a, AGSEC2B s2aq03_1; blank on a parcel new since then).  The
+# questionnaire preloads an unchanged parcel's size, location, tenure, soil
+# and topography from 2015-16 ("PRELOAD INFORMATION FOR COL 4 TO 9";
+# "2=Remained the same (>> 10)"; 2018-19/Documentation/agriculture_qx.pdf,
+# p. 3), and the release does not carry the preload: on the 3,662 unchanged
+# parcels the area questions are blank on every row, so they are served with
+# Area NA.  A parcel-ID link to 2015-16 failed its checks (CONTENTS.org).  The
+# maintainer ruled (2026-12-20, G5 and G11) a HOUSEHOLD-level carry: where the
+# household's whole 2015-16 parcel set is accounted for by its unchanged
+# parcels, the 2015-16 total area is served once, on a plot_id='Farm-level'
+# row, allocated to no parcel.
+
+#: The registry key on the carried row.
+_PLOT_CARRY_KEY = 'Uganda::plot_features::unchanged-household-carry'
+#: The wave the carry serves and the wave it reads.
+_PLOT_CARRY_WAVE, _PLOT_CARRY_ORIGIN = '2018-19', '2015-16'
+#: 2018-19 columns: household, parcel, the served area pair, and the size-change
+#: question (1 increased, 2 remained the same, 3 decreased).  The area pair is
+#: the one ``2018-19/_/plot_features.py`` serves (a test checks they agree).
+_PLOT_CARRY_CURRENT = {
+    'A': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq4', area_est='s2aq5',
+              change='s2aq3_1a'),
+    'B': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq04', area_est='s2aq05',
+              change='s2aq03_1'),
+}
+#: 2015-16 columns, as ``2015-16/_/plot_features.py`` serves them.
+_PLOT_CARRY_PARENT = {
+    'A': dict(hhid='HHID', parcel_id='parcelID', area_gps='a2aq4', area_est='a2aq5'),
+    'B': dict(hhid='HHID', parcel_id='parcelID', area_gps='a2bq4', area_est='a2bq5'),
+}
+#: "Remained the same".
+_PLOT_CARRY_SAME = 2
+#: Why a household with an unchanged parcel carries nothing, in the order the
+#: gates are applied; each such household is counted under its first failed gate.
+PLOT_CARRY_GATES = (
+    'no_tracking_key',          # GSEC1.t0_hhid blank, or the household is not in GSEC1
+    'parent_has_no_parcels',    # the 2015-16 household has no AGSEC2A/2B parcel
+    'parent_shared',            # another 2018-19 household names the same parent
+    'some_parcel_changed',      # a previously held parcel increased or decreased
+    'count_differs',            # previously held parcels != the parent's parcel count
+    'parent_parcel_without_area',  # a 2015-16 parcel has no positive served Area
+    'unchanged_parcel_has_area',   # 2018-19 serves an area on an unchanged parcel
+)
+
+
+class UnchangedCarryWarning(UserWarning):
+    """Counts the 2018-19 households with an unchanged parcel left at Area NA."""
+
+
+def _carry_change_table(current):
+    """``(i, plot_id, change, Area)`` of every 2018-19 parcel, keyed as served.
+
+    *current* maps ``'A'`` / ``'B'`` to the raw 2018-19 AGSEC2A / AGSEC2B.  The
+    size-change question is required: a release without it raises, rather
+    than carrying nothing and reading as "no unchanged parcel".
+    """
+    pieces = []
+    for letter, src in current.items():
+        c = _PLOT_CARRY_CURRENT[letter]
+        if src is None or src.empty:
+            continue
+        missing = [c[k] for k in ('hhid', 'parcel_id', 'change') if c[k] not in src.columns]
+        if missing:
+            raise KeyError(f'Uganda {_PLOT_CARRY_WAVE} AGSEC2{letter}: no {missing} '
+                           f'(the size-change question the carry reads, GH #2126)')
+        area = _served_area_acres(src, c) * HECTARES_PER_ACRE
+        pieces.append(pd.DataFrame({
+            'i': _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE).values,
+            'plot_id': (src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}').values,
+            'change': pd.to_numeric(src[c['change']], errors='coerce').values,
+            'Area': area.values,
+        }))
+    out = pd.concat(pieces, ignore_index=True)
+    if out.duplicated(['i', 'plot_id']).any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: a parcel key repeats in AGSEC2A/2B')
+    return out
+
+
+def _unchanged_carry(current, read_links, read_parent):
+    """The 2015-16 parcels a 2018-19 household carries, and every household's gate.
+
+    Returns ``(parcels, gates)``.  ``parcels`` is the 2015-16 AGSEC2A/2B rows of
+    the carrying households, raw columns as stored, indexed ``(t, i)`` on the
+    2018-19 household, with ``_source`` naming the file.  ``gates`` maps each
+    2018-19 household with an unchanged parcel to ``'carried'`` or the first of
+    :data:`PLOT_CARRY_GATES` it fails.
+
+    *read_links* returns 2018-19 ``GSEC1`` (``hhid``, ``t0_hhid``) and
+    *read_parent* the 2015-16 ``(AGSEC2A, AGSEC2B)``.  Neither is called when no
+    parcel is unchanged: there is nothing to carry.
+    """
+    change = _carry_change_table(current)
+    unchanged = change['change'].eq(_PLOT_CARRY_SAME).fillna(False).astype(bool)
+    candidates = pd.Index(change.loc[unchanged, 'i'].unique(), name='i')
+    empty = pd.DataFrame(index=pd.MultiIndex.from_tuples([], names=['t', 'i']))
+    if candidates.empty:
+        return empty, pd.Series(dtype='string', name='gate')
+
+    held = change['change'].notna()
+    area_on_unchanged = unchanged & (change['Area'] > 0).fillna(False).astype(bool)
+    by_hh = pd.DataFrame({'i': change['i'], 'held': held, 'unchanged': unchanged,
+                          'area_on_unchanged': area_on_unchanged}).groupby('i').sum()
+
+    links = read_links()[['hhid', 't0_hhid']]
+    links = pd.DataFrame({'i': _format_agsec_hhid(links['hhid'], _PLOT_CARRY_WAVE),
+                          't0': _format_agsec_hhid(links['t0_hhid'], _PLOT_CARRY_ORIGIN)})
+    links = links.dropna(subset=['i'])
+    links['t0'] = links['t0'].where(links['t0'].ne('').fillna(False), None)  # blank is no key
+    if links['i'].duplicated().any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE} GSEC1: a household id repeats')
+    parents = links['t0'].dropna()
+    shared = set(parents[parents.duplicated(keep=False)])
+    t0 = links.set_index('i')['t0']
+
+    parent_rows = []
+    parent_a, parent_b = read_parent()
+    for letter, src in (('A', parent_a), ('B', parent_b)):
+        c = _PLOT_CARRY_PARENT[letter]
+        raw = src[[c['hhid'], c['parcel_id'], c['area_gps'], c['area_est']]].copy()
+        raw['_source'] = f'AGSEC2{letter}.dta'
+        raw['_t0'] = _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_ORIGIN).values
+        raw['_area_ha'] = (_served_area_acres(src, c) * HECTARES_PER_ACRE).values
+        parent_rows.append(raw)
+    parent = pd.concat(parent_rows, ignore_index=True)
+    positive = (parent['_area_ha'] > 0).fillna(False).astype(bool)
+    by_parent = pd.DataFrame({'_t0': parent['_t0'], 'n': 1, 'positive': positive}
+                             ).groupby('_t0').sum()
+
+    gates = {}
+    for i in candidates:
+        h = by_hh.loc[i]
+        p = t0.get(i)
+        if p is None or pd.isna(p):
+            gate = 'no_tracking_key'
+        elif p not in by_parent.index:
+            gate = 'parent_has_no_parcels'
+        elif p in shared:
+            gate = 'parent_shared'
+        elif h['unchanged'] < h['held']:
+            gate = 'some_parcel_changed'
+        elif h['held'] != by_parent.at[p, 'n']:
+            gate = 'count_differs'
+        elif by_parent.at[p, 'positive'] < by_parent.at[p, 'n']:
+            gate = 'parent_parcel_without_area'
+        elif h['area_on_unchanged'] > 0:
+            gate = 'unchanged_parcel_has_area'
+        else:
+            gate = 'carried'
+        gates[i] = gate
+    gates = pd.Series(gates, dtype='string', name='gate').rename_axis('i').sort_index()
+
+    carried = gates.index[gates.eq('carried')]
+    owner = pd.Series(carried, index=t0.loc[carried].values)
+    rows = parent.loc[parent['_t0'].isin(owner.index)].copy()
+    rows['t'] = _PLOT_CARRY_WAVE
+    rows['i'] = rows['_t0'].map(owner).values
+    rows = rows.drop(columns=['_t0', '_area_ha']).set_index(['t', 'i']).sort_index(kind='stable')
+    return rows, gates
+
+
+def derive_unchanged_household_carry(inputs):
+    """The total served ``Area`` (ha) of a household's carried 2015-16 parcels.
+
+    *inputs* is :func:`inputs_unchanged_household_carry`'s frame: one row per
+    2015-16 parcel, its raw area pair under the file's own names.  Each row's
+    area follows the served rule (GPS, else the estimate, > 2,500 acres
+    screened); the household's rows are summed.
+    """
+    area = pd.Series(pd.NA, index=inputs.index, dtype='Float64')
+    for letter, c in _PLOT_CARRY_PARENT.items():
+        rows = np.flatnonzero(inputs['_source'].eq(f'AGSEC2{letter}.dta').to_numpy())
+        if rows.size:
+            area.iloc[rows] = (_served_area_acres(inputs.iloc[rows], c)
+                               * HECTARES_PER_ACRE).to_numpy()
+    return area.groupby(level=['t', 'i']).sum(min_count=1).rename('Area')
+
+
+def inputs_unchanged_household_carry(wave):
+    """The 2015-16 parcels behind each carried total, keyed to the 2018-19 household.
+
+    One row per 2015-16 AGSEC2A/2B parcel of a carrying household, the raw
+    columns as stored (``HHID``, ``parcelID``, ``a2aq4``/``a2aq5`` or
+    ``a2bq4``/``a2bq5``), ``_source`` naming the file, indexed
+    ``(t, i)`` on the 2018-19 household.  A household the gates refuse has
+    nothing here, because nothing was computed for it.
+    """
+    if wave != _PLOT_CARRY_WAVE:
+        raise ValueError(f'Uganda unchanged-household-carry: {wave} carries no area '
+                         f'(only {_PLOT_CARRY_WAVE}; GH #2126)')
+    current = {'A': _uganda_cover('2018-19/Data/AGSEC2A.dta'),
+               'B': _uganda_cover('2018-19/Data/AGSEC2B.dta')}
+    rows, _ = _unchanged_carry(
+        current, lambda: _uganda_cover('2018-19/Data/GSEC1.dta'),
+        lambda: (_uganda_cover('2015-16/Data/AGSEC2A.dta'),
+                 _uganda_cover('2015-16/Data/AGSEC2B.dta')))
+    return rows
+
+
+def unchanged_household_carry(served, current, read_links, read_parent):
+    """*served* (2018-19 ``plot_features``) with the carried ``Farm-level`` rows.
+
+    One row per carrying household, ``plot_id='Farm-level'``: ``Area`` is the
+    total served area of its 2015-16 parcels (:func:`derive_unchanged_household_carry`),
+    ``AreaUnit`` ``'acres'`` (the unit every summed area was recorded in), every
+    other column NA, and ``Derivation`` the registry key.  The household's own
+    unchanged parcels keep their rows with ``Area`` NA, so the total is counted
+    once.  ``attrs['unchanged_household_carry']`` counts every household with
+    an unchanged parcel by its gate, and an :class:`UnchangedCarryWarning` says
+    how many stay NA.  With no unchanged parcel, *served* is returned as it is.
+    """
+    parcels, gates = _unchanged_carry(current, read_links, read_parent)
+    if gates.empty:
+        return served
+    area = derive_unchanged_household_carry(parcels)
+    index = pd.MultiIndex.from_tuples(
+        [(t, i, _FARM_LEVEL) for t, i in area.index], names=served.index.names)
+    carry = served.iloc[:0].reindex(index)
+    carry['Area'] = pd.Series(area.to_numpy(), index=index, dtype=served['Area'].dtype)
+    carry['AreaUnit'] = pd.Series('acres', index=index, dtype=served['AreaUnit'].dtype)
+    out = pd.concat([served, carry])
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: a carried row repeats a served key')
+    out = _add_derivation(out, out.index.get_level_values('plot_id') == _FARM_LEVEL,
+                          _PLOT_CARRY_KEY)
+    counts = gates.value_counts()
+    report = {
+        'households_with_unchanged_parcel': int(len(gates)),
+        'carried': int(counts.get('carried', 0)),
+        'carried_parcels_2015_16': int(len(parcels)),
+        'carried_ha': float(area.sum()),
+        'left_na': {g: int(counts.get(g, 0)) for g in PLOT_CARRY_GATES},
+    }
+    out.attrs['unchanged_household_carry'] = report
+    left = int(len(gates) - report['carried'])
+    if left:
+        named = ', '.join(f'{g} {n:,}' for g, n in report['left_na'].items() if n)
+        warnings.warn(
+            f"Uganda/plot_features {_PLOT_CARRY_WAVE}: {left:,} of "
+            f"{len(gates):,} households with a parcel whose size 'remained the "
+            f"same' carry no 2015-16 area and keep Area NA on those parcels "
+            f"({named}); {report['carried']:,} carry it on a Farm-level row "
+            f"({_PLOT_CARRY_KEY}).", UnchangedCarryWarning, stacklevel=2)
+    return out
 
 
 # ----------------------------------------------------------------------

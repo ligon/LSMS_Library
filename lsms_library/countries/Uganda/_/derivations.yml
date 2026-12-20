@@ -329,3 +329,64 @@ Uganda::household_roster::age-99-unknown:
     (t, i, pid); the 8 recorded-year rows stay 99 (tests/test_gh2068_uganda_age_99.py).
   contents: 'Uganda/_/CONTENTS.org, "household_roster: 2011-12 ages of 99"'
   since: '2026-12-20'
+
+# A HOUSEHOLD-level carry-forward of 2015-16 parcel area (GH #2126, U15; maintainer
+# rulings 2026-12-20, G5 and G11 option (a')).
+Uganda::plot_features::unchanged-household-carry:
+  waves: ['2018-19']
+  columns: [Area]
+  rows: {plot_id: Farm-level}
+  rule: >-
+    A 2018-19 household with a parcel whose size "remained the same" since the last
+    visit (AGSEC2A s2aq3_1a / AGSEC2B s2aq03_1 = 2) carries the total served Area of
+    its 2015-16 household's parcels, on one plot_id='Farm-level' row with every other
+    column NA and AreaUnit 'acres', when (1) GSEC1.t0_hhid names a 2015-16 household
+    with an AGSEC2A or AGSEC2B parcel, (2) no other 2018-19 household names the same
+    one, (3) every parcel asked the size question answered "remained the same", (4) the
+    number of those parcels equals the 2015-16 household's parcel count, (5) every
+    2015-16 parcel has a positive served Area (GPS reading, else the farmer's estimate,
+    over 2,500 acres screened, in hectares), and (6) no unchanged 2018-19 parcel is
+    served an area of its own.  The unchanged parcels keep their own rows with Area NA,
+    so the total is counted once.  A household failing a condition carries nothing; the
+    build counts it under the first condition it fails (attrs['unchanged_household_carry']
+    and an UnchangedCarryWarning).  892 of the 1,921 households with an unchanged
+    parcel carry, 1,280.96 ha over 1,648 parcels of 2015-16.  No parcel-ID link is made.
+  function: lsms_library.countries.Uganda._.uganda:derive_unchanged_household_carry
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_household_carry
+  raw_variables: [hhid, parcelID, s2aq3_1a, s2aq03_1, s2aq4, s2aq5, s2aq04, s2aq05, t0_hhid,
+                  HHID, a2aq4, a2aq5, a2bq4, a2bq5]
+  assumptions:
+    - text: >-
+        A parcel answered "remained the same" has the size it had at the last visit, and
+        the release does not carry that size: the questionnaire preloads it.
+      basis: questionnaire
+      evidence: >-
+        2018-19/Documentation/agriculture_qx.pdf, p. 3: "PRELOAD INFORMATION FOR COL 4 TO 9
+        IF YES col 16, 19"; "2=Remained the same (>> 10)"; location, tenure, acquisition and
+        year "ONLY FOR NEW PARCELS".  The area questions are blank on all 3,662 unchanged
+        parcels (2,923 AGSEC2A, 739 AGSEC2B).
+    - text: t0_hhid names the 2015-16 household this household descends from.
+      basis: variable-label
+      evidence: >-
+        2018-19 GSEC1.t0_hhid, "Full wave5 UNPS household ID or wave6 split-off Parent
+        Household ID"; the same key as Uganda::sample::ea-tracking-key.
+    - text: >-
+        When every parcel the household held at the last visit is unchanged and their
+        number equals the 2015-16 household's parcel count, the 2015-16 parcels are those
+        parcels, so their total area is the household's area on them.  The total is not
+        allocated to any parcel, because a parcel-ID link failed its checks (owned against
+        use rights disagrees on 16% of linked parcels, 52% of use-rights ones).
+      basis: modelling-choice
+      evidence: >-
+        Maintainer rulings 2026-12-20: G5 ("a HOUSEHOLD-level carry-forward instead of a
+        parcel link", .coder/ledger/uganda-rulings-20261219.md) and G11 option (a'), "Farm-level
+        row, consumers adjusted".  Checked against the household's 2019-20 farm size: within
+        2x for 67% of 762 households (Spearman 0.70), against 59% (0.60) for a 2015-16 total
+        of households observed in 2018-19, 76% (0.83) for an observation one year apart, and
+        37% (-0.04) at random; without condition (4) the total is 35% too high or 33% too low
+        (.coder/ledger/sweep-uganda-rulings-20261220.md, round 2, U15).
+  validated_against: >-
+    derive(inputs) equals the served Farm-level Area on every carried household, and the
+    inputs join the served rows at (t, i) (tests/test_gh2126_uganda_unchanged_carry.py).
+  contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
+  since: '2026-12-20'

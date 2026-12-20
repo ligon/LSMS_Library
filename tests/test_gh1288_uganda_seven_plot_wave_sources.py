@@ -35,6 +35,8 @@ ROLES = {
     '2019-20': (('hhid', 'parcelID', 's2aq4', 's2aq5'), ('hhid', 'parcelID', 's2aq04', 's2aq05')),
 }
 IDS = {w: f'invented-{w}' for w in WAVES} | {'2013-14': 'H99033-04-01', '2018-19': '99180019'}
+# 2018-19's "has the size of this parcel changed since last wave?" (GH #2126).
+CHANGE_2018 = {'A': 's2aq3_1a', 'B': 's2aq03_1'}
 
 
 def configure(tmp_path):
@@ -68,6 +70,11 @@ def configure(tmp_path):
                     reported: [1.5 if role == 'A' else 3.]}
             if visit == '2013-14':
                 cols['HHID'] = [991314]  # Wrong namespace, deliberately different from hh.
+            if visit == '2018-19':
+                # The size-change question the GH #2126 carry requires; blank is a
+                # parcel new since 2015-16, so nothing is carried and no other
+                # source is read.
+                cols[CHANGE_2018[role]] = [float('nan')]
             raw = seeds / f'{visit}-{role}.dta'
             pd.DataFrame(cols).to_stata(
                 raw, write_index=False, version=118, time_stamp=datetime(2000, 1, 1))
