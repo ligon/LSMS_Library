@@ -134,7 +134,93 @@ country dir instead of the script dir -> the sweep fails (EthiopiaRHS first).
 (An earlier M1 run applied to `_ensure_dvc_pulled`'s identical block and
 proved nothing; rerun targeted.)
 
-**Hash probe.**  See §8.1.
+**Hash probe** (`scripts-ugr/hashprobe.py`, whole corpus, node steps
+`cache-hp-base` at `04325397a` and `cache-hp-1069` at `d70c4622f`):
+
+| kind | base -> `d70c4622f` (one-time move) | no-op in 4 of the six at `d70c4622f` | positive control (no-op in `_normalize_dataframe_index`) |
+|---|---|---|---|
+| `_table_cache_hash` | 559 / 559 | **0 / 559** | 559 / 559 |
+| `Wave._input_hash` | 2,315 / 2,345 (30 `None` both sides) | **0 / 2,345** | 2,315 / 2,345 |
+| `build_transforms_fingerprint` | 45 / 45 | **0 / 45** | 45 / 45 |
+| `framework_imports_fingerprint` | 21 / 38 | **0 / 38** | 0 / 38 |
+
+The no-op set was `_dvc_cache_path`, `_warm_dvc_cache_for_feature`,
+`read_parquet_cache_waves` (local_tools) and `_replay_grain_audit` (country);
+the two `Country` methods are covered per callable by the in-suite probe.  The
+21 framework fingerprints that move once are the countries whose `_/*.py`
+import a `local_tools` callable whose closure reached `_dvc_cache_path`
+(through `get_dataframe`).  The one-time move rides the framework re-warm the
+rulings already assign to this lane (R9 a); it is the same corpus-wide set any
+`get_dataframe` edit moves.
+
+### §7.2 G9 Q2 — reviewed Make digests out of the all-table fingerprint
+
+**Ruling.**  DECISIONS.org G9 Q2 (@ligon, 2026-12-20): exclude
+`_MALI_CROP_MAKE_DIGEST`, `_MALI_CROP_MAKE_SCRIPT_DIGESTS`,
+`_ETHIOPIA_CROP_MAKE_DIGEST`, `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` "and any like
+them", following #2037.
+
+**Inventory** (`rg` for 64-hex literals and `_MAKE_DIGEST` names in
+`lsms_library/*.py`; node step `cache-g9-census` for closure reach and a value
+perturbation per constant at base `04325397a`, eight probe countries):
+
+| constant | read by | in the build closure at base | a renewal moved |
+|---|---|---|---|
+| `_MALI_CROP_MAKE_DIGEST`, `_MALI_CROP_MAKE_SCRIPT_DIGESTS` | `_mali_crop_month_make_ownership` | yes | 7/7 btf, 184/184 tables (each) |
+| `_ETHIOPIA_CROP_MAKE_DIGEST`, `_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS` | `_ethiopia_crop_month_make_ownership` | yes | 7/7, 184/184 (each) |
+| `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` | `Country._reviewed_cluster_empty_without_builder` | yes | 7/7, 184/184 |
+| `_NIGER_CROP_MAKE_DIGEST` | `_build_wave_script_target` (excluded) | no | 0/7, 0/184 |
+| Nigeria literals inline in `_nigeria_w5_date_shape_owner` | itself | yes | handled by #2037 on `sweep/nigeria-niger-20261220` (callable excluded, folded into its owner) |
+| Nigeria literals inline in `Country._nigeria_w5_nonfood_answer` | itself | no | 0 |
+
+No other module holds a reviewed digest.  (The `_ETHIOPIA_..._SCRIPT_DIGESTS`
+dict is the fifth name the ruling's "any like them" covers; `_NIGER_...` is
+listed too, as a belt, though it moves nothing today.)
+
+**Plain exclusion or fold-back, decided per constant.**  The question is
+whether the value decides which bytes are BUILT.  None does:
+
+- Mali / Ethiopia: the digests only admit the strict prepared crop Make route
+  (`LSMS_DATE_STRICT` + `LSMS_BUILD_BACKEND=make`).  A mismatch returns `None`
+  and the caller raises `DatetimeParseError`; a match runs the same Makefile
+  and scripts.  The bytes built are those of the Makefile and the scripts,
+  which the owner key already hashes (`cmake=` in `_table_cache_hash`, the
+  wave `script:` parts), and the prepared-receipt marker
+  (`_mali_crop_month_make_stamp`) is a hash of the dates, not of the digests.
+- Malawi: the digest decides whether `_select_ordinary_wave_columns` serves a
+  reviewed-empty 2024-25 `cluster_features` slice with five columns.  That
+  runs at SERVE time on the cold build (after the write) and on every warm read
+  (`country.py` ~6895, ~10246); the parquet's bytes do not depend on it.
+  `Malawi/_/CONTENTS.org` records the consequence of a stale digest (0 rows
+  served where the cold read raises); that is a served-shape effect on both
+  paths, not a cache-key effect.
+- Niger: relays a cold month error; in no closure.
+
+So no fold-back is needed: folding a digest into its owner's key would only
+re-introduce a renewal re-warm of the owner while the Makefile edit that
+forces the renewal already moves it.  Plain `_EXCLUDED_CONSTANTS` entries.
+
+**Tests** (`tests/test_build_transform_hash.py::
+test_renewing_a_reviewed_make_digest_moves_no_hash`): renewing each of the six
+moves no `build_transforms_fingerprint` (all-table, `crop_production`,
+`cluster_features`, `sample`), no `_table_cache_hash` of its owner or of
+`sample`, no `Wave._input_hash` of the owner's waves, and no
+`framework_imports_fingerprint` of the four owner countries.  Two controls:
+with its name lifted out of `_EXCLUDED_CONSTANTS` each of the five reached
+ones moves btf again (the pin is not vacuous), and each Makefile a digest pins
+IS in its owner's key (`cmake=`), so the edit that forces a renewal still
+invalidates the owner.  Node step `cache-g9-t1` on `d70c4622f` + the patch:
+123 passed (`test_build_transform_hash.py` and the five Make-digest / month
+tests: `test_gh1742_malawi_cluster_empty_digest.py`,
+`test_gh1045_mali_crop_month_make_scope.py`,
+`test_gh1045_ethiopia_crop_month_prepared_make.py`,
+`test_gh1742_stock_positive_wrappers.py`,
+`test_gh1045_niger_month_receipt_scope.py`).
+
+**Mutant** (caught): drop `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` from
+`_EXCLUDED_CONSTANTS` -> the test fails.
+
+**Hash probe.**  See §8.2.
 
 ---
 ### Phase 3 — verification (fill at task end)

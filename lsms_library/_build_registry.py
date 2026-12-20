@@ -503,7 +503,19 @@ _EXCLUDED_CONSTANTS = frozenset(
      # the guard and its actual build inputs.
      "_STOCK_EXPLICIT_YAML_WRAPPERS",
      # GH #1983: the missing-code log, pending reads and call scope.
-     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE"})
+     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE",
+     # G9 Q2 (2026-12-20): reviewed Make digests.  Each only admits a route
+     # against the live Makefile / scripts, whose bytes every owner key
+     # already hashes (cmake=, script:), so a renewal moved 559 of 559
+     # tables while deciding no cached byte.  Mali / Ethiopia admit the
+     # strict prepared crop Make route (refused -> DatetimeParseError);
+     # Malawi shapes a served cluster_features AFTER the write, cold and
+     # warm; Niger relays a cold month error (and is in no closure today).
+     # Pinned by tests/test_build_transform_hash.py::
+     # test_renewing_a_reviewed_make_digest_moves_no_hash.
+     "_MALI_CROP_MAKE_DIGEST", "_MALI_CROP_MAKE_SCRIPT_DIGESTS",
+     "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
+     "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST"})
 
 
 def _is_build_callable(obj) -> bool:

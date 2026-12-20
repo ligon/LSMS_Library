@@ -1074,3 +1074,85 @@ def test_editing_a_cache_mechanism_callable_moves_no_hash(monkeypatch):
     assert all(tch0[k] != tch2[k] for k in tch0 if tch0[k] is not None)
     monkeypatch.undo()
     R.clear_caches()
+
+
+# ---------------------------------------------------------------------------
+# G9 Q2 (DECISIONS.org, 2026-12-20): reviewed Make digests are not content
+# ---------------------------------------------------------------------------
+
+_MAKE_DIGESTS = (
+    "_MALI_CROP_MAKE_DIGEST", "_MALI_CROP_MAKE_SCRIPT_DIGESTS",
+    "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
+    "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST",
+)
+# The (country, table) each digest gates, and the Makefile it pins.
+_DIGEST_OWNERS = (("Mali", "crop_production"), ("Ethiopia", "crop_production"),
+                  ("Malawi", "cluster_features"), ("Niger", "crop_production"))
+
+
+def _renewed(value):
+    """A renewal: the value a reviewer would write after a Makefile edit."""
+    if isinstance(value, dict):
+        return {**value, "2099-00": "0" * 64}
+    return value[:-1] + ("1" if value[-1] == "0" else "0")
+
+
+def _digest_probe_hashes():
+    import warnings as _w
+    from pathlib import Path
+    R.clear_caches()
+    btf = {str(t): R.build_transforms_fingerprint(t)
+           for t in (None, "crop_production", "cluster_features", "sample")}
+    tch, wave, fw = {}, {}, {}
+    with _w.catch_warnings():
+        _w.simplefilter("ignore")
+        for c, t in _DIGEST_OWNERS:
+            co = lsms_library.country.Country(c, preload_panel_ids=False)
+            for table in (t, "sample"):
+                tch[(c, table)] = co._table_cache_hash(table, co.waves)
+            for w in co.waves:
+                wave[(c, w, t)] = co[w]._input_hash(t)
+            fw[c] = R.framework_imports_fingerprint(
+                tuple(sorted(str(p) for p in Path(co.file_path, "_").glob("*.py"))))
+    return {"btf": btf, "table": tch, "wave": wave, "fwimp": fw}
+
+
+def test_renewing_a_reviewed_make_digest_moves_no_hash(monkeypatch):
+    """G9 Q2, measured.  At base ``04325397a`` renewing any of the five
+    Mali / Ethiopia / Malawi digests moved every probed fingerprint scope and
+    184 of 184 table keys in eight countries (the EHCVM-A renewal of
+    ``_MALI_CROP_MAKE_DIGEST`` moved 559 of 559).  None decides a cached byte
+    (``_build_registry._EXCLUDED_CONSTANTS``), so a renewal now moves no
+    fingerprint and none of its owner's table, wave or framework keys.
+
+    Two controls keep this from passing vacuously: with its name lifted out of
+    ``_EXCLUDED_CONSTANTS`` each of the five DOES move ``btf`` again (the walk
+    still reaches it), and the Makefile each one pins IS in its owner's key,
+    so the edit that forces a renewal still invalidates the owner."""
+    from pathlib import Path
+    base = _digest_probe_hashes()
+    for name in _MAKE_DIGESTS:
+        assert name in R._EXCLUDED_CONSTANTS, name
+        monkeypatch.setattr(lsms_library.country, name,
+                            _renewed(getattr(lsms_library.country, name)))
+        after = _digest_probe_hashes()
+        moved = {kind: [k for k in base[kind] if base[kind][k] != after[kind][k]]
+                 for kind in base}
+        assert not any(moved.values()), f"renewing {name} moved {moved}"
+        if name != "_NIGER_CROP_MAKE_DIGEST":   # in no closure even unexcluded
+            monkeypatch.setattr(R, "_EXCLUDED_CONSTANTS", R._EXCLUDED_CONSTANTS - {name})
+            lifted = _digest_probe_hashes()
+            assert lifted["btf"]["None"] != base["btf"]["None"], \
+                f"control failed: the walk no longer reaches {name}; the pin is vacuous"
+        monkeypatch.undo()
+
+    real = lsms_library.country.cached_file_hash
+    for c, t in _DIGEST_OWNERS[:3]:
+        mk = lsms_library.country.Country(c, preload_panel_ids=False).file_path / "_" / "Makefile"
+        monkeypatch.setattr(lsms_library.country, "cached_file_hash",
+                            lambda p, _r=real, _m=mk: ((_r(p) or "") + "X") if Path(p) == _m else _r(p))
+        co = lsms_library.country.Country(c, preload_panel_ids=False)
+        assert co._table_cache_hash(t, co.waves) != base["table"][(c, t)], \
+            f"{c}/_/Makefile is not in {c}.{t}'s key: a renewal's cause would not invalidate"
+        monkeypatch.undo()
+    R.clear_caches()
