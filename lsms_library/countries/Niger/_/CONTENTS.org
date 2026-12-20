@@ -5572,3 +5572,23 @@ Test: =tests/test_gh2013_niger_2014_ph_harvest_labor.py=.
 
 *Cost.*  A wave-script edit: the 2014-15 wave hashes of every Niger table
 move with it, and so does every Niger country hash.
+
+* 2026-12-20 -- A direct =Wave= read of a script-built table can serve a pre-upgrade parquet (GH #2079)
+
+*Caveat, no code change.*  Every Niger =people_last7days= wave, like the
+other script-path tables, is written by its wave script with no input hash.
+=Country.people_last7days()= evicts such hashless wave parquets before it
+rebuilds (=Country._evict_hashless_wave_caches=, GH #479), so the ordinary
+read is current.  A direct =Country('Niger')['2014-15'].grab_data('people_last7days')=
+does not take that path: =Wave._fresh_script_parquet= accepts a hashless
+script output as legacy and serves it.  After the #2076 code change, on a
+data root built before it, that first direct read still served the old
+=working_age= True for the three 2014-15 people whose age is a nonresponse
+code (=MS01Q06A= 98 twice, 99 once; see the 2026-12-16 entry above); the
+ordinary Country read, and any direct Wave read after it, agree with a
+fresh build.  So, after a library upgrade, read a script-built table
+through the Country method first, or clear the country cache
+(=lsms-library cache clear --country Niger=), before reading a Wave
+directly.  The framework remedy (a source rebuild or a proven script stamp
+on the direct Wave route) is tracked in GH #2079 with Mali; Uganda's
+=plot_features= instance is GH #1931.
