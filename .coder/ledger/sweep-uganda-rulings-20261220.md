@@ -648,6 +648,37 @@ B = (2005, 1)." `CROP_VISIT_REFERENCE['2005-06']` is unchanged; it is now a
 ruling, not only the lane's reading. Recorded in the U13 entry of
 `Uganda/_/CONTENTS.org`. No code moves.
 
+### U8 / #2129 -- 2009-10 Q6d served as `KgFactor_raw` (G5)
+
+Ruling: serve 2009-10 Q6d as a RAW column the kg ladder does not read; no
+served kilogram may move; file the stated-mass screen rule separately.
+
+Built: `kg_factor_raw` colmap key (2009-10 A/B only, `a5aq6d` / `a5bq6d`) ->
+`KgFactor_raw` (Float64, 0 -> NA as for `KgFactor` / `KgFactor_sold`; admits
+no row; never copied into `KgFactor`). Declared optional in Uganda's
+`data_scheme.yml` and in the canonical `data_info.yml` `crop_production`
+block, beside `KgFactor_sold`.
+
+Name: `KgFactor_` + the distinguishing fact, as `KgFactor_sold`. Avoided
+`KgFactor_reported` (the ladder's `reported` rung reads `KgFactor`, which is
+also reported). Alternatives considered: `KgFactor_unscreened`,
+`KgFactor_unread`. Flagged in the report as my choice.
+
+Proof that no kilogram moves (three parts):
+1. Static: `KgFactor_raw` appears in none of `transformations.py`,
+   `quantity_audit.py`, `country.py`, `feature.py`, and none of them
+   prefix-matches `KgFactor` (test).
+2. Held 2009-10 sources (local private root): the builder with and without
+   the key is frame-equal on every other column; `harvest_kg` frame-equal with
+   the column dropped; rungs metric 7,606 / 7,644, none 4,383 / 3,276, all
+   else 0, both ways. `KgFactor_raw` non-null 10,104 of 11,989 (A), 9,730 of
+   10,920 (B).
+3. Cold `crop_production` and the `harvest_kg` baseline pin: in the final
+   re-measure below.
+
+Mutant: wiring it as `kg_factor` (test
+`test_2009_10_q6d_is_raw_and_not_the_ladder_factor`).
+
 ## Final verification (builds at `cdae467f6`; follow-ups re-verified at `3679c497a`)
 
 **Test suite** (node, `-n 8 --dist=loadfile`, BLAS pins, private data root;
@@ -782,6 +813,35 @@ are untouched.
 ---
 
 ## Residual issue drafts
+
+**R9. NEW ISSUE (G5 asks for it), tier B (silent wiring: wrong kilograms
+served; the rule is ruled, the corpus measurement is not done).**
+Title: "harvest_kg: reject a reported KgFactor more than 10x from the mass
+its unit's label states (all countries; measure first)".
+Body: "Ruled @ligon 2026-12-20 (G5 of `.coder/ledger/uganda-rulings-20261219.md`,
+#2129): a reported crop factor more than 10x from the mass its unit's label
+states is rejected, in every country, measured across the corpus before it
+lands. Today `_screen_reported_factors` rejects only a `Kg` factor far from 1,
+a factor over the 250 kg ceiling and a year-like value, and `reported`
+outranks `metric`, so a contradicted factor is served.
+Evidence. Uganda 2009-10 Q6d, counted wired-as-`KgFactor` (not served; it is
+`KgFactor_raw` since #2129): 138 of the 8,533 positive harvests with both a
+positive Q6d and a stated mass disagree by more than 10x; the screen rejects
+92 and passes 46 (17 high: 10 `Gram` at 0.03-0.05 kg per gram, 3 `Basket (2
+kg)` at 80-100, ...; 29 low: 21 `Sack (100 kgs)`, ...; 16 report 1 kg per 100
+kg sack). In Uganda's six wired waves #1755's price screen names 45 low
+passing factors (0.2-2 kg on `Plastic Basin (15 lts)` / `Tin (Debe) (20 lts)`,
+26 at exactly 1; 8-15 on `Sack (unspecified)`), but those units state a
+VOLUME or nothing, so whether the rule covers them is part of the design:
+under `volume_as_mass=True` a litre label states a mass, otherwise not.
+To do: (1) define 'states a mass' (metric labels only, or volume labels under
+`volume_as_mass`); (2) count, per country and wave, the reported factors more
+than 10x off in each direction and where each row would land (`metric`, else
+`inferred` / `none`); (3) measure served `harvest_kg` before/after;
+(4) `transformations.py` edit: the fingerprint of every country whose scripts
+import the kg ladder (Ethiopia, GhanaLSS, Uganda via
+`framework_imports_fingerprint`). Then wire Uganda 2009-10 Q6d as `KgFactor`
+and retire `KgFactor_raw`."
 
 **R1. #2129 (U8), comment:** "2009-10 Q6d is not wired. The ruling's
 condition was that the reported-factor screen and the 250 kg ceiling reject

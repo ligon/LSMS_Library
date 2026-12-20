@@ -8207,3 +8207,48 @@ the same 28 households. The other 73 of the 108 were not counted before either
 script reads the roster.
 
 =tests/test_gh2068_uganda_age_99.py=.
+
+* crop_production: KgFactor_raw, 2009-10's harvest factor unread (GH #2129, U8, 2026-12-20)
+
+Ruled by the maintainer on 2026-12-20 (G5 of
+=.coder/ledger/uganda-rulings-20261219.md=), after the 2026-12-19 condition for
+wiring it failed. That condition was that the reported-factor screen reject the
+2009-10 reports far from their unit's stated mass. The ruling: serve 2009-10's
+Q6d as a RAW column that the kg ladder does not read, so that no served
+kilogram moves, and file the screen rule separately.
+
+*Why not =KgFactor=.* Counted before any build (step =ugr-u8count2=, base
+=04325397a=): if Q6d were wired as =KgFactor=, 138 of the 8,533 positive
+harvests carrying both a positive Q6d and a mass stated by the unit label
+would disagree by more than 10x. The reported-factor screen
+(=_screen_reported_factors=: a =Kg= factor near 1, the 250 kg ceiling, no
+year-like value) rejects 92 of them and passes 46: 17 high (10 =Gram= at
+0.03-0.05 kg per gram, ...) and 29 low (21 =Sack (100 kgs)=, ...; 16 report 1
+kg per 100 kg sack, e.g. 540 sacks of maize at 1 kg a sack). =reported=
+outranks =metric= on the ladder, so those 46 would be served at the reported
+factor; 2009-10 harvest kilograms would go 4.09M -> 7.78M.
+
+*Served.* =KgFactor_raw= (Float64; =uganda.CROP_COLMAPS['2009-10']= key
+=kg_factor_raw= = =a5aq6d= / =a5bq6d=), on 10,104 of 11,989 visit-A rows and
+9,730 of 10,920 visit-B rows. As for =KgFactor= and =KgFactor_sold=, a 0 is not a
+weight and is NA; the column admits no row and is never copied into
+=KgFactor=, which stays NA throughout 2009-10. Declared optional in
+=_/data_scheme.yml= and, cross-country, in =lsms_library/data_info.yml=. The
+name is =KgFactor_= plus what sets it apart, as with =KgFactor_sold=; here,
+that no rung reads it.
+
+*Nothing moves.* =harvest_kg=, =harvest_kg_factors=, the reported-factor
+screens and Site Q read columns by name, and none names =KgFactor_raw=
+(=transformations.py=, =quantity_audit.py=, =country.py= and =feature.py= do
+not contain the string; a static test pins it). On the held 2009-10 sources,
+=crop_production_for_wave= with and without the new key is frame-equal on every
+other column, and =harvest_kg= of the build is frame-equal with the column
+dropped (factor rungs: metric 7,606 / 7,644, none 4,383 / 3,276, everything
+else 0, both ways).
+
+*The screen rule* (reject a reported factor more than 10x from the mass its
+unit's label states, every country, measured across the corpus before it
+lands) is a new issue, drafted in the ledger. Once it lands, 2009-10's Q6d
+can be wired as =KgFactor= and this column retired.
+
+=tests/test_gh2129_uganda_kgfactor_raw.py=.
