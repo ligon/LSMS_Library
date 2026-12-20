@@ -336,3 +336,36 @@ Per item, below.
   microdata; now raises, and Nepal's `food_acquired` has no microdata either).
   EthiopiaRHS 1989, Nepal per wave and Peru 1985/1990/1991 return an empty
   frame (no rungs), not an exception: unchanged.  No served valuation moves.
+
+### #2038 — valuation keys keep exact identities; blank places do not pool (Group 2)
+
+- **Reconcile.** Open.  The 12-18 triage scoped it to `_geo_key_tokens`
+  ("treat blank strings as missing; no float round trip for integer codes").
+  Located the float round trip: `transformations._level_or_column` is defined
+  TWICE (lines ~3608 and ~5550); the later one, which wins at module level,
+  returns `Index.to_numpy()`, and a nullable `Int64` level holding a missing
+  value comes back float64 (verified, pandas 3.0.6: `[2**53, 2**53+1, 2**53,
+  NA]` -> `9.00719925e+15` twice; `astype(str)` spells it `'...992.0'`).
+- **Idiosyncrasy.** No country module is touched.  The served `v` / `u` / `j`
+  levels are strings in every food country measured at base, so the integer
+  half guards caller-supplied frames; the blank half bears on any served
+  geography label that is `''` (census below).  Tanzania 2014-15's genuine
+  null clusters (59 households, two candidate origin clusters, CONTENTS.org
+  under #323) are the issue's motivating case and keep their null handling.
+- **Done.** New `_key_values(df, name)` (exact Python objects for an
+  extension dtype, otherwise as before) replaces `_level_or_column` at the
+  valuation key sites only (`s`, `t`, `j`, `u`, `i` in `food_acquired_valued`
+  / `_own_price_rung` / `_household_codes`, `v` in `_median_price_rung` and
+  `_purchase_gap_ladder`, `j` in the purchase-gap cell); `_level_or_column`
+  itself is untouched (it sits in the kg-factor closure that
+  `framework_imports_fingerprint` folds for Ethiopia, GhanaLSS and Uganda).
+  New `_identified()` treats `''` / all-blank text as unidentified in
+  `_geo_key_tokens`, `_qualified_geo_tokens` (either half) and the two
+  "resolved to nothing" counts.  The strict xfail
+  `test_a_blank_geography_does_not_pool` now passes as a plain test; new
+  `tests/test_gh2038_valuation_key_identity.py` reproduces the issue's table
+  (Int64 u and v: 210 -> 120 and 300; `''` v: 210 -> 300).
+- **Not done.** The issue's "integer and string spellings of a wave collide"
+  and "inconsistent period or currency metadata" clauses: `t` is served as
+  text corpus-wide, and the currency check is #1998's diagnostic; no code
+  change here.

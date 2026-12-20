@@ -3614,8 +3614,41 @@ def _level_or_column(df, name):
     return None
 
 
+def _key_values(df, name):
+    """``name`` as an object array of EXACT identities, or ``None`` (GH #2038).
+
+    The valuation keys' extractor.  :func:`_level_or_column` returns
+    ``Index.to_numpy()``, which turns a nullable integer level holding a
+    missing value into float64: unit or cluster codes above 2**53 then round
+    together (2**53 and 2**53 + 1 become one key) and every code is spelled
+    ``'5.0'``.  An extension dtype is returned as its Python objects instead,
+    so a code keeps its identity through ``astype(str)`` and the geography
+    join.  Plain numpy dtypes are returned as before.
+    """
+    if name in (df.index.names or []):
+        values = df.index.get_level_values(name)
+    elif name in df.columns:
+        values = df[name]
+    else:
+        return None
+    if isinstance(values.dtype, pd.api.extensions.ExtensionDtype):
+        return np.asarray(values.astype(object), dtype=object)
+    return values.to_numpy()
+
+
+def _identified(values):
+    """True where a key value names something: not missing, not blank text.
+
+    GH #2038: an empty or all-blank label is no more a place (or a unit lot)
+    than a null is; two clusters sharing ``''`` must not pool as one place.
+    """
+    arr = pd.Series(values).astype('object')
+    blank = arr.map(lambda x: isinstance(x, str) and not x.strip()).to_numpy(dtype=bool)
+    return arr.notna().to_numpy() & ~blank
+
+
 def _geo_key_tokens(values):
-    """String group keys in which every MISSING value is UNIQUE.
+    """String group keys in which every MISSING or BLANK value is UNIQUE.
 
     ``median_price_valuation`` stringifies its group keys, so a null cluster id
     would otherwise collapse to the literal ``'nan'`` and -- at ``threshold``
@@ -3626,8 +3659,8 @@ def _geo_key_tokens(values):
     row with no observed price does.
     """
     arr = pd.Series(values)
-    out = arr.astype('object').where(arr.notna())
-    missing = out.isna().to_numpy()
+    missing = ~_identified(arr)          # GH #2038: blank text is no place
+    out = arr.astype('object').where(~missing)
     out = out.astype(str).to_numpy(dtype=object)
     if missing.any():
         out[missing] = [f'__nogeo_{k}__' for k in np.flatnonzero(missing)]
@@ -3887,7 +3920,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             raise ValueError(f"food_acquired must have a {col!r} column to "
                              f"value own-production rows")
 
-    s = _level_or_column(df, 's')
+    s = _key_values(df, 's')
     if s is None:
         raise ValueError(
             "food_acquired has no 's' (acquisition source) level, so there is "
@@ -3910,9 +3943,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # rung (GH #2147) values it, when the caller names one.
     candidate = (~purchased) & (~reported)
 
-    t = pd.Series(_level_or_column(df, 't')).astype(str).to_numpy()
-    j = pd.Series(_level_or_column(df, 'j')).astype(str).to_numpy()
-    u_raw = _level_or_column(df, 'u')
+    t = pd.Series(_key_values(df, 't')).astype(str).to_numpy()
+    j = pd.Series(_key_values(df, 'j')).astype(str).to_numpy()
+    u_raw = _key_values(df, 'u')
     if u_raw is None:
         raise ValueError("food_acquired has no 'u' level; the purchase price "
                          "the valuation uses is per unit, so 'u' is required.")
@@ -4106,7 +4139,7 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     household axis degraded quietly, which is the one place a silent zero is
     indistinguishable from an honest "no household ever bought what it grew".
     """
-    i = _level_or_column(df, 'i')
+    i = _key_values(df, 'i')
     if i is None:
         raise ValueError(
             "food_acquired has no 'i' (household) level or column, so the "
@@ -4146,7 +4179,7 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
     })
 
     ladder = []
-    v = _level_or_column(df, 'v')
+    v = _key_values(df, 'v')
     if v is not None:
         work['_g_v'] = _geo_key_tokens(v)
         ladder.append('_g_v')
@@ -4189,10 +4222,10 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         # 99.73% of ``(t, v)`` present but ``District`` null for 27.8% of
         # 2010-11 and 33.0% of 2011-12 clusters -- i.e. cause (b), a real gap
         # in the country's own cluster_features, not a join bug.
-        has_v = pd.Series(v).notna().to_numpy()
+        has_v = _identified(v)
         for k, col in enumerate(geo.columns):
             vals = joined[col].to_numpy()
-            missed = int((has_v & pd.isna(vals)).sum())
+            missed = int((has_v & ~_identified(vals)).sum())
             if missed:
                 warnings.warn(
                     f"food_acquired valuation: the {str(col)!r} rung resolved "
@@ -4319,7 +4352,7 @@ def _qualified_geo_tokens(values, qualifier):
     """
     vals = pd.Series(values).astype('object')
     quals = pd.Series(qualifier).astype('object')
-    both = (vals.notna() & quals.notna()).to_numpy()
+    both = _identified(vals) & _identified(quals)     # GH #2038: blank too
     pairs = np.full(len(vals), None, dtype=object)
     if both.any():
         pairs[both] = (quals[both].astype(str) + '\x1f'
@@ -4339,7 +4372,7 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
     where *geo* carries both, and is then missing where either is.
     """
     ladder = []
-    v = _level_or_column(df, 'v')
+    v = _key_values(df, 'v')
     if v is not None:
         ladder.append(('v', _geo_key_tokens(v)))
     if geo is not None and len(geo.columns):
@@ -4363,17 +4396,17 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
             [pd.Series(t).to_numpy(),
              pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
         joined = g.reindex(target)
-        has_v = pd.Series(v).notna().to_numpy()
+        has_v = _identified(v)
         columns = [str(c) for c in geo.columns]
         for col in geo.columns:
             vals = joined[col].to_numpy()
-            absent = pd.isna(vals)
+            absent = ~_identified(vals)
             qualifier = PURCHASE_GAP_QUALIFIED_GEO.get(str(col))
             note = ''
             if qualifier in columns and qualifier != str(col):
                 qvals = joined[geo.columns[columns.index(qualifier)]].to_numpy()
                 tokens = _qualified_geo_tokens(vals, qvals)
-                absent = absent | pd.isna(qvals)
+                absent = absent | ~_identified(qvals)
                 note = f" (or a null {qualifier!r}, which qualifies it)"
             else:
                 tokens = _geo_key_tokens(vals)
@@ -4409,7 +4442,7 @@ def _household_codes(df):
     frame with no household axis cannot say whether three prices came from
     three households or from one.
     """
-    i = _level_or_column(df, 'i')
+    i = _key_values(df, 'i')
     if i is None:
         raise ValueError(
             "food_acquired has no 'i' (household) level or column, so the "
@@ -4460,7 +4493,7 @@ def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True
         return price, level, households, own_out, levels
 
     hh = _household_codes(df)
-    jt = _geo_key_tokens(_level_or_column(df, 'j'))
+    jt = _geo_key_tokens(_key_values(df, 'j'))
     donating = donor & (hh >= 0)
     floor = PURCHASE_GAP_MIN_HOUSEHOLDS
 

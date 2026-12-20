@@ -521,14 +521,24 @@ class TestLadder:
         r = out.xs('g', level='i').iloc[0]
         assert r['valuation_price'] == pytest.approx(50.0)  # not 10
 
-    @pytest.mark.xfail(strict=True, reason="GH #2038: '' is not nulled before the "
-                       "geo key, so two clusters with a blank District pool")
     def test_a_blank_geography_does_not_pool(self):
+        """GH #2038: '' is no place, so two clusters with a blank District
+        do not pool at the District step."""
         df, geo = self._frame()
         geo.loc[('20', 'v2'), 'District'] = ''
         geo.loc[('20', 'v3'), 'District'] = ''
-        out = food_acquired_valued(df, GAP, geo=geo)
+        with pytest.warns(ValuationLadderWarning, match="'District' rung resolved to nothing"):
+            out = food_acquired_valued(df, GAP, geo=geo)
         assert _row(out, 'gd')['valuation_level'] != 'District'
+
+    def test_a_blank_region_leaves_the_district_step_to_fall_through(self):
+        """GH #2038: a blank qualifier is treated as a null one."""
+        df, geo = self._frame()
+        geo.loc[('20', 'v2'), 'Region'] = ''
+        geo.loc[('20', 'v3'), 'Region'] = '  '
+        with pytest.warns(ValuationLadderWarning, match=r"null 'Region', which qualifies it"):
+            out = food_acquired_valued(df, GAP, geo=geo)
+        assert _row(out, 'gd')['valuation_level'] == 'national'
 
 
 # ---------------------------------------------------------------------------
