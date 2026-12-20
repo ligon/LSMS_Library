@@ -279,6 +279,41 @@ Both failures were stale pins of the CIV change, fixed in `0c5580b94`:
 | m8 a Togo `Non-concerné` served NA | `test_non_concerne_is_kept_false_on_the_shock_questions` |
 | m9 CIV option 25 unregistered | `test_option_25_is_registered[CotedIvoire]` |
 
+### The measured SHA is the shipped code
+
+`git diff --stat d32bafd07..HEAD -- lsms_library ':!*CONTENTS.org'` is empty:
+every commit after the measured head changes only CONTENTS, tests and this
+ledger, so the builds, the hash probe and the mutants describe the code that
+ships.
+
+### #2159 pins
+
+`tests/test_gh2159_manquant_is_missing.py` at `a72b6fbe1` (step
+`ehb-tests3-a72b6fbe1`, cold private root): 21 passed, including the two new
+`requires_s3` pins (Mali and Niger 2014-15 served False / NA per effect and
+rows; Niger 2014-15 housing one `Floor` NA, 23 `Other`, no all-null row).
+
+### Integration with the other lanes (`git merge-tree --write-tree`, at `b1caf940d`)
+
+| lane branch | tip | result |
+|---|---|---|
+| `sweep/ehcvm-a-20261220` | `ff669839c` | clean |
+| `sweep/nigeria-niger-20261220` | `459718ebc` | clean (a `Niger/_/CONTENTS.org` conflict at `dabdd6065` was removed by moving this lane's dated entries beside the shocks sections, `df08b9516`) |
+| `sweep/labor-gate-20261220` | `2c2604f12` | clean |
+| `sweep/uganda-rulings-20261220` | `96a22987a` | clean |
+| `sweep/malawi-ethiopia-20261220` | `6ff16aa63` | clean |
+
+Beyond the text: no other lane changes a file that builds Cote d'Ivoire,
+Mali or Niger `shocks` or `housing`.  `nigeria-niger` touches Niger
+`2014-15/_/plot_labor.py` and Nigeria / Niger `plot_features` routes in
+`country.py`; `ehcvm-a` deletes four Cote d'Ivoire 1985-89
+`food_expenditures.py` scripts; `labor-gate` makes `derivations.call_inputs`
+pass `country=` only to an inputs callable that declares it (this lane's
+`inputs_shocks_code25_rank(wave=...)` does not).  So this lane's pins
+(15,762 / 7,528 / 6,237 / 3,781 / 3,617) should hold after integration.  The
+hashes will not be additive: `ehcvm-a` and `nigeria-niger` also move Cote
+d'Ivoire and Niger, so the merged re-warm is still those countries, once.
+
 ## Drafts
 
 ### #1736 close comment
