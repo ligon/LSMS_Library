@@ -177,9 +177,12 @@ coordinator asked for a stop if applying them would move a served value.
 - *Recommendation.* (b), for symmetry with Uganda's roster plots: a plot
   whose household answered "no member did any of the three tasks" has a
   recorded family 0, and today's table cannot tell it from an unasked plot.
-- *Cost.* A Tanzania re-warm (`tanzania.py` is digest-pinned: the oracle's
-  `LABOR_GATE_SHA256` moves again) and +94 `plot_labor` rows; the family
-  transforms gain 0 days but up to 94 plots.
+- *Cost.* +94 `plot_labor` rows; `total_family_labor_days` gains 0 days but
+  may gain households (at most 94; not counted, since a household with any
+  other family row is already there). `tanzania.py` is digest-pinned, so the
+  oracle's `LABOR_GATE_SHA256` moves again. If Q5 is ruled before this branch
+  merges, the Tanzania re-warm is already paid (every Tanzania hash moves
+  here anyway).
 
 **Q6 (new). Five Uganda 2019-20 roster plots summed from gate zeros alone, not
 all-"No".**
@@ -320,7 +323,8 @@ Round 2 (rulings of 2026-12-20):
 | rename | `b13e54f28` | `hire-gate-zero` -> `gate-zero`, `hire-gate-overruled` -> `gate-overruled`, `hire_gate_days` -> `gate_days`, everywhere; the Tanzania oracle's `LABOR_GATE_SHA256` re-pinned (`ab78a444...`; `LABOR_INPUTS_SHA256` unchanged) |
 | Q1 | `97cf971b9` | Uganda: `_hired_persondays` becomes `_gated_persondays`, used for the hire gate, the 2009-10 / 2010-11 family worker count and the ungated `other` source; registry raw variables and assumptions for the family gate |
 | Q2 | `1002b7a5c` | Uganda roster: each member through `gate_days`; all-"No" plots keyed `gate-zero+member-day-sum`; `_labor_persondays` removed |
-| docs | this commit | both countries' `CONTENTS.org` (dated 2026-12-20), this ledger |
+| docs | `955d98826` | both countries' `CONTENTS.org` (dated 2026-12-20), this ledger |
+| docs | this commit | the round-2 suite, two ledger corrections (the R-2115 residual's Uganda bullet, Q5's cost) |
 
 Idiosyncrasies that shaped the change (from each country's `CONTENTS.org`,
 read first, and from the files):
@@ -568,6 +572,20 @@ step `lab-tests2`, the same data root plus a cold GhanaSPS `plot_labor`:
   NA. The U1 entry's sentence now says so (it had said the rows drop out of
   a `market=` call, unmeasured).
 
+Round 2: node, `955d98826` (code as at `1002b7a5c`; the commit after it
+changes only this ledger), step `lab-tests3`, `-n 8 --dist=loadfile`, BLAS
+pinned, `LSMS_BUILD_WORKERS=1`, one private data root holding the cold
+`1002b7a5c` builds of both countries (`lab-r2-Ta`, `lab-r2-Ug`) and the
+GhanaSPS `plot_labor` from `lab-tests2`. The 173 files of the round-1 list,
+which include every test file this branch touches and every test that reads a
+country's `CONTENTS.org` (list `out/lab-tests3/testlist.txt`, output
+`out/lab-tests3/pytest.txt`): **7,321 passed, 0 failed, 107 skipped, 4
+xfailed** (25 min). No Tanzania or Uganda test skipped; the skips are other
+countries' tables not built in that root (Nepal, Nigeria, Malawi, GhanaLSS,
+Mali) and design-dependent weight checks. The three-warm-country
+`plot_labor` assembly test in `test_feature_canonical_index.py` ran and
+passed.
+
 Local, data-free: the gh2003 file 197 passed at item 6; the three
 `CONTENTS.org` guards (`test_no_build_input_in_contents_org.py`,
 `test_notes.py`, `test_no_c1_controls_in_curated_labels.py`) 24 passed on the
@@ -624,11 +642,13 @@ registered, and every contradiction is served its reported days and counted
 by `::plot_labor::gate-overruled` (Uganda 31 rows, Tanzania 0 served). Not
 done, and served as before:
 - A "Yes" with every day cell blank. Tanzania's family task gates have none
-  (0 per gate, §6 Q5); its hired gate was not counted for this case. Uganda
-  serves 85 hired rows with a wage and `PersonDays` NA (#1250's wage-only
-  rows: 67 in 2009-10, 18 in 2010-11), and its one 2019-20 roster plot with a
-  "Yes" member and no days is built NA and dropped (ruling U2). Nothing counts
-  these rows on a read.
+  (0 per gate, §6 Q5); its hired gate was not counted for this case. Uganda's
+  hire gate was not counted by answer for this case either: it serves 85 hired
+  rows with a wage and `PersonDays` NA (#1250's wage-only rows, 67 in 2009-10
+  and 18 in 2010-11; a "No" over blank days is served 0, so none of them
+  answered "No"), and its one 2019-20
+  roster plot with a "Yes" member and no days is built NA and dropped (ruling
+  U2). Nothing counts these rows on a read.
 - A partially observed task: some of a question's day cells recorded, others
   blank. `PersonDays` sums what is recorded (`min_count=1`), keyed
   `member-day-sum`, with no count of the blank cells beside it.
