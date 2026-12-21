@@ -257,9 +257,10 @@ class TestServedEHCVM2:
 
     def test_counts_by_use_and_response(self, served):
         country, _, flat, _ = served
-        got = flat.groupby(["use", "Response"]).size()
-        want = pd.Series({(u, r): n for u, d in EXPECTED[country].items() for r, n in d.items()})
-        pd.testing.assert_series_equal(got.sort_index(), want.sort_index(), check_names=False)
+        got = {(str(u), str(r)): int(n)
+               for (u, r), n in flat.groupby(["use", "Response"]).size().items()}
+        want = {(u, r): n for u, d in EXPECTED[country].items() for r, n in d.items()}
+        assert got == want
         assert flat.groupby(["t", "i", "crop"]).ngroups == RECORDS[country]
         assert int((flat["Quantity"].fillna(0) > 0).sum()) == POSITIVE[country]
 
