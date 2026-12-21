@@ -7812,3 +7812,49 @@ A label that is missing, blank or differs between a household's copies counts as
 *Measured on 2024-25* (node step =mwe-a2085=, this change on top of the #2078 commit; the issue's own script run beside it in the same process): the issue's script gives 48,067 retained acquisitions, 9,355 imputed, 1,694 priced at =v= (889 households), 201 of them (123 households, MWK 351,389.87 at the chosen prices, 393,492.71 at national prices) with no donor in the recipient's current District, and 46 (27 households, MWK 98,682.92 and 116,144.50) with none in its Region.  That is the issue's table exactly.  The diagnostic's =v=-level retained rows are the same 1,694 acquisitions, and its =elsewhere= rows are the same 201 and 46, row for row.  No 2024-25 household lacks a cover label, so =unknown= is empty here.  Over every imputed acquisition of the wave (both sample components): at the =Region= step 1,708 of 16,335 have no donor in the recipient's District, which a Region cell allows; at the national step 3,115 of 12,389 have none in its District and 403 none in its Region.  Cost: 12.3 s for a warm one-wave =valuation_support= call, 17.8 s with =current==.  No table and no cache hash moves.
 
 *What the labels are, by wave* (node step =mwe-dist=, =check2085b.json=).  The cover labels are not current everywhere.  In 2016-17 the panel cover records =district= / =region= at baseline ("IHPS-2016 records =district= / =region= at *baseline*", under "Cluster (PSU)" above): =sample()= serves every one of the 2,508 panel households the District and Region of its own =v=, so there =current== measures the baseline area and a =v=-step donor is =same= by construction.  In 2013-14 and 2019-20 the served District differs from its =v='s served =cluster_features= District for 519 of 4,000 and 839 of 3,178 panel households.  Those references are not the ones behind the 588 and 747 quoted above (the district coded in =ea_id=, and the EA's modal district).  In 2024-25 the 1,948 retained households have no =cluster_features= row at all (R23 a).  A city and its district are separate labels (=Lilongwe City= / =Lilongwe=, likewise Blantyre and Zomba; =Mzuzu City= lies in Mzimba district), and stayers already disagree on that split ("mostly city vs. district", above).  Of the 201 =v=-step acquisitions with no donor in the recipient's District, 19 (13 households) have one in the recipient's city or district twin.  The Mzuzu / Mzimba pairing is this entry's, not the survey's, and the audit merges no labels.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2004-05/Data/sec_i.dta= | =i07a= | 999 | =food_acquired.Quantity= | 2004-05 | 1 |
+| =2004-05/Data/sec_m1.dta= | =m05a= | 999,999 | =assets.Value= | 2004-05 | 6 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l05= | 999,999 | =assets.Value= | 2010-11 | 34 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l07= | 9,999,999 | =assets.Purchase Price= | 2010-11 | 3 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l07= | 999,999 | =assets.Purchase Price= | 2010-11 | 2 |
+| =2013-14/Data/HH_MOD_G1_13.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2013-14 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.Quantity_received_as_gift= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.ag_h38a= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.Acquisition_quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999,999 | =crop_production.Quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999 | =crop_production.Quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/hh_mod_g1.dta= | =hh_g05= | 9,999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Cross_Sectional/hh_mod_g1.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Panel/hh_mod_g1_16.dta= | =hh_g05= | 9,999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Cross_Sectional/hh_mod_l.dta= | =hh_l07= | 9,999 | =assets.Purchase Price= | 2016-17 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r02= | 999 | =livestock.HeadCount= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 9,999 | =livestock.HeadCount12MonthsAgo= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 999 | =livestock.HeadCount12MonthsAgo= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/HH_MOD_G1.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/HH_MOD_L.dta= | =hh_l05= | 9,999 | =assets.Value= | 2019-20 | 3 |
+| =2019-20/Data/Panel/ag_mod_g_19.dta= | =ag_g04a= | 9,999 | =plot_inputs.Quantity= | 2019-20 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999 | =crop_production.Quantity= | 2024-25 | 2 |
+| =2024-25/Data/Cross_Sectional/ag_mod_q.dta= | =ag_q02a= | 999 | =crop_production.Quantity_sold= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r02= | 99,999 | =livestock.HeadCount= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 99,999 | =livestock.HeadCount12MonthsAgo= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/hh_mod_l.dta= | =hh_l05= | 999 | =assets.Value= | 2024-25 | 2 |
+
+- These decodes override earlier notes in this file, quoted rather than
+  rewritten: asset maxima "may be upper-censoring"; livestock "no 9999
+  convention"; and the gift quantity -5, "keep exact recorded".
+- NOT decoded: =crop_production.Value_sold= (=ag_i03=, 2010-11 9,999,999 and
+  2016-17 9,999).  =_sale_block= sums lines with blanks read as 0 on a harvest
+  row (=malawi.py=), so a decode would serve 0, not NA.
+- NOT decoded: =Source_row= is a row position the library writes; ages.
