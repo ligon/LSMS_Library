@@ -74,7 +74,7 @@ Uganda-specific: (2) the use unit is inferred from Q6, so a registered key or NA
 
 ---
 ### Phase 3 — verification
-- Note: `SkunkWorks/crop_disposition.org` (commit 705154159). Ledger: this file.
+- Note: `SkunkWorks/crop_disposition.org` (first commit 705154159, revised 0c1aa3bbd after review). Ledger: this file.
 - Counts reproduce #2015 exactly:
   - Mali 4,528 / 1,168 multi-unit;
   - Burkina panel 6,209 / 2,257;
@@ -82,6 +82,10 @@ Uganda-specific: (2) the use unit is inferred from Q6, so a registered key or NA
     3 extra are the stock-Yes-blank crops, open question 4).
 - The served invariants come from `crop_production(waves=['2021-22'])` built in a fresh private
   data root on n0168.savio4, at commit 429911253.
+- The UNPS use unit is stated once, under Q12, in the 2010-11, 2011-12 and 2019-20 interviewer
+  manuals ("the same as the one in columns 6a and 7a"; 2019-20 says "6a and 7c"). The forms carry
+  no unit column. The two-sided ratio band (`ug_check.py`) agrees: median 1.00, and 57-66% of
+  records lie within ±10%.
 - Deviations:
   - `probe_meta.py` read `.dta` headers with `pyreadstat` (`metadataonly`) after `get_data_file`,
     not through `get_dataframe`; it was used for labels only, never for counts.
