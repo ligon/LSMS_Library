@@ -284,9 +284,12 @@ in 3A". The three contradictions are the ones #2115 reported (R1 short rains,
 R4 long and short rains); each also carries a positive wage. (A first run read
 only R1's harvest wage `_9` as a wage; the table is from the corrected run,
 which reads `_3`, `_6` and `_9`.) **No served Tanzania wave
-has a contradiction, a "No" with a recorded zero, or a day cell over the 730
-clamp**, so rule (c) changes no Tanzania `PersonDays` or `Wage`: it only keys
-the 760 + 2,499 gate-implied zeros (raw rows; served counts below).
+has a contradiction, a "No" with a recorded zero, or a "No" beside a day cell
+over the 730 clamp**, so rule (c) changes no Tanzania `PersonDays` or `Wage`:
+it only keys the 760 + 2,499 gate-implied zeros (raw rows; served counts
+below). [Corrected 2026-12-20, review of PR 2200, F2: this sentence used to
+say no served wave holds a day cell over the clamp at all. 2020-21 holds 10,
+all hired cells after a "Yes", on 9 plots; see "Round 4".]
 
 ### Uganda, hire gate (the one the ruling changes)
 
@@ -378,6 +381,16 @@ Round 3 (rulings Q5 and Q6, 2026-12-20):
 | docs | `76ef0555b` | Tanzania `CONTENTS.org`: the #2003 entry's "no family row results" refusal, as Q5 changed it (dated note) |
 | docs | this commit | this ledger: the wider round-3 test run, the commit-message references, the final merge check |
 
+Round 4 (review of PR 2200, `82231a046`, REQUEST_CHANGES):
+
+| item | commit | what |
+|---|---|---|
+| F1, F2, F3 | `8f6e325a0` | Tanzania: refuse family day slots without all three gates and gate answers that are not codes; the 2020-21 wave-script asserts; `plot_labor_inputs` returns the `_clamped` cells; the registry states the clamp (rule, assumption) and N1; the oracle's two labour digests and the 2020-21 pin re-pinned; `tests/test_plot_labor_derivation_inputs.py`; two builder fixtures given the gate columns |
+| F1 | `8d08d49b9` | `tests/test_tanzania_2020_21_plot_labor_script.py` |
+| F3 | `e8614e36d` | the served index put in the inputs' level order (found on the node) |
+| F3 | `930989fb7` | Tanzania `gate-overruled` is none held on both sides; each key checked both ways |
+| docs | this commit | Tanzania `CONTENTS.org` (the clamp sentence corrected, a dated review entry), this ledger (round 4, the corrected clamp sentence, coordinator notes, PR body), `docs/guide/derivations.md` (`countries`, N3) |
+
 Idiosyncrasies that shaped the change (from each country's `CONTENTS.org`,
 read first, and from the files):
 - **Tanzania.** `plot_labor` is built for 2019-20 and 2020-21 only; the 2008-15
@@ -391,6 +404,232 @@ read first, and from the files):
   2009-10 and 2010-11 family gate is a worker COUNT (0 = none), not yes/no;
   2019-20 family days come from per-member rosters whose gate is asked per
   member (#2142); the known-plot reducer is `max`.
+
+## Round 4: review of PR 2200 (`82231a046`, REQUEST_CHANGES), 2026-12-20
+
+Review: `sucoder-dispatch/4455bd72f5e5466b83c8b259130589c9/evidence/review.md`
+(F1 to F3, N1 to N5). New commits only.
+
+### F1: a frame without the family task gates is refused
+
+`plot_labor_for_wave` (`tanzania.py`) applied the family gate only when all
+three of `ag3a_72a` / `ag3a_72e` / `ag3a_72i` were present, and refused one
+or two. With none of them it applied no gate and said nothing, so ruling Q5's
+gate zeros (80 in 2020-21) vanished if the columns were dropped or renamed.
+Now:
+- a frame with family day slots and any gate missing raises `KeyError`
+  ("family day slots without the family task gates [...]");
+- a gate answer that is not null and does not read as a number raises
+  `ValueError` ("N answer(s) to <gate> are not codes ... read the file with
+  convert_categoricals=False"). This covers the reviewer's third scenario
+  (value labels), and it is applied to the hire gate `ag3a_73` too, which
+  the review did not ask: read with labels, `ag3a_73` used to coerce to
+  blank, read as unanswered, and lose its gate zeros the same way. A
+  numeric answer other than 1 or 2 is still allowed (the singletons test
+  pins `3` as an unknown hire answer). The helper `_gate_codes` is nested in
+  `plot_labor_for_wave`, because the oracle digests that function and the
+  inputs block and swaps the function whole (`restore_pre_labor_gate`); a
+  module-level helper would have moved the historical whole-module digests.
+- Held domain, counted on the raw files (`lab_r4probe.py`): every answer to
+  the four gates, both served waves, is 1, 2 or blank (2019-20: `72a`
+  933 / 98 / 1,274, `72e` 980 / 51 / 1,274, `72i` 961 / 70 / 1,274, `73`
+  271 / 760 / 1,274; 2020-21: `72a` 3,606 / 232 / 2,722, `72e` 3,466 / 372 /
+  2,722, `72i` 3,550 / 288 / 2,722, `73` 1,339 / 2,499 / 2,722).
+
+`2020-21/_/plot_labor.py` now asserts what 2019-20's script does, less the
+two-file merge: 3 gates and 30 worker-ID slots, exactly 30 day slots, every
+listed worker has days in the matching slot (27,690 listed, 0 without days,
+0 days without a listed worker), a unique non-empty index, and a family row
+whose `Derivation` is not `gate-zero`.
+
+On the held 2020-21 file, through `plot_labor_for_wave` on the node
+(`lab_r4silent.py`, `out/lab-r4-Ta/silent.txt`):
+
+| frame | result |
+|---|---|
+| as held | 7,676 rows (3,838 family); `member-day-sum` 5,097, `gate-zero` 2,579; equal to the round-3 build in rows and `PersonDays` sum (262,757) |
+| 3 gates dropped | `KeyError` (all three named) |
+| 3 gates renamed (upper case) | `KeyError` |
+| 1 gate dropped | `KeyError` (`ag3a_72a`) |
+| gates as value labels | `ValueError`, 3,838 answers to `ag3a_72a` not codes (`'YES'`) |
+| file read with `convert_categoricals=True` | `ValueError`, 3,838 answers to `ag3a_73` not codes (`'yes'`) |
+| hire gate as labels | `ValueError` (`ag3a_73`) |
+| hire gate dropped | `KeyError: 'ag3a_73'` (as at base) |
+| gates all blank | 7,596 rows: the 80 Q5 gate zeros go, which is right for unanswered gates |
+| day slots dropped | 3,838 rows, no family row (the wave script refuses it: it asks for 30 day slots) |
+
+### F2: the 730-day clamp is part of `member-day-sum`
+
+`_clamp_days` blanks a day cell below 0 or above 730 before the sum. The
+round-3 ledger and `CONTENTS.org` said no served wave holds a day cell over
+the clamp; that was true only beside a "No". Recount (`lab_r4probe.py`):
+2019-20 none; 2020-21 10 hired cells after a "Yes", on 9 plots, none below 0,
+none in a family slot. Served at `8f6e325a0` (`lab_r4clamp.py`, through
+`Country('Tanzania').derivation_inputs`):
+
+| plot (served `i`, `plot_id`) | cells over 730 | raw sum | served |
+|---|---|---|---|
+| 1198-001, 2 | `74_2b` 60,000 | 60,003 | 3 |
+| 1843-001, 1 | `74_3a` 6,000 | 6,003 | 3 |
+| 2919-001, 3 | `74_3a` 15,000 | 15,005 | 5 |
+| 4594-001, 1 | `74_1c` 450,000 | 450,480 | 480 |
+| 4747-001, 1 | `74_1b` 5,000 | 5,000 | 0 |
+| 5547-001, 2 | `74_2c` 80,000 | 80,011 | 11 |
+| 7729-001, 3 | `74_1b` 8,000 | 8,008 | 8 |
+| 8455-001, 4 | `74_3b` 25,000 | 25,014 | 14 |
+| 9661-001-99, 1 | `74_2a` 20,000, `74_2b` 20,000 | 40,000 | 0 |
+
+All nine are keyed `member-day-sum`. Seven are served the sum of their other
+cells; two are served 0, their other cells being recorded zeros.
+
+**Choice: `derivation_inputs` returns what the function needs; the shared
+function does not clamp.** `plot_labor_inputs` now returns every hired and
+family day cell twice: as read, under its own name, and as summed,
+`<name>_clamped` (85 columns, was 46). `member_day_sum` over the `_clamped`
+cells, or `gate_days` with the `_clamped` cells and the as-read cells as
+`raw`, reproduces every served Tanzania value. The registry's
+`member-day-sum` rule states the clamp and its counts, with a third
+assumption (basis `modelling-choice`: the ceiling is the library's, no
+document states one). Why not clamp in `labor_days.member_day_sum`:
+- it is shared with Uganda, which does not clamp and holds day cells above
+  730 (13, `lab_r4ug.py`: 2009-10 visit A family `a3aq39` 9 cells up to 999,
+  visit B family `a3bq39` 1 cell of 960, visit B hired `a3bq42c` 3 cells up
+  to 18,600). A clamp there would change served Uganda values, which no
+  ruling covers;
+- the gate keys are judged on the as-read cells (`gate_days(raw=)`), so
+  the inputs must keep them under their original names in any case;
+- there are no options on a derivation function, so a clamp parameter was
+  not available.
+The reviewer's N1 edge (a "No" whose only positive cells are over the clamp
+is served blank with no key) is stated in the `gate-overruled` rule; none is
+held.
+
+### F3: tests that call `Country(C).derivation_inputs(...)`
+
+`tests/test_plot_labor_derivation_inputs.py`:
+- data-free, both countries: `Country.derivation_inputs` hands the country
+  to `labor_days.plot_labor_inputs` for all three keys (kills R10, the
+  mutant that breaks every call, with no data);
+- served (`requires_s3`), Tanzania: both waves, the gates and the
+  `_clamped` cells present; for each key, every served row carrying it is
+  reproduced from the inputs by the registered functions (the #905 duplicate
+  reducer with its key union), and every row the inputs key is served with
+  that key; `gate-overruled` is none held on both sides; the clamp test pins
+  the 10 cells and 9 rows above;
+- served, Uganda: for each key, every keyed known-plot row reproduced (per
+  wave and season column maps, the `max` reducer with the union of keys of
+  the rows attaining it, the 2019-20 roster plots by member); the 2019-20
+  family rows come from the roster members (kills R9).
+`tests/test_tanzania_2020_21_plot_labor_script.py` runs the 2020-21 wave
+script on invented frames: the held shape, and ten refusals (the F1 cases
+and each new assert).
+
+First node run (`e8614e36d`, warm root): 10 passed, 1 failed, Tanzania
+`gate-overruled`, which no served row carries (none held). Fixed in
+`930989fb7` (the case now asserts none on both sides). At `930989fb7`: 9 of
+9 data tests pass (step `lab-r4-mut`, clean run), and the 2 data-free tests
+pass locally.
+
+### Measurements at `8f6e325a0`, cold, private data root
+
+Step `lab-r4-Ta` on job 43595150 (`lab_measure.py`; outputs
+`out/lab-r4-Ta/`), compared with the round-3 build of `04281c48d`
+(`out/lab-r3-Ta/pk`): **all 26 Tanzania tables frame-equal**
+(`allcmp.txt`). `plot_labor` 9,738 rows, 0 cells moved, keys by wave and
+source unchanged (2019-20 family `gate-zero` 14 / `member-day-sum` 1,017,
+hired 760 / 271; 2020-21 family 80 / 3,758, hired 2,499 / 1,339), `attrs`
+6,385 / 3,353 / 0; `total_labor_days`, `total_family_labor_days` and
+`total_hired_labor_days` unchanged (2,865 households; 332,520, 306,702 and
+25,818 days). Uganda code is not touched in round 4, so no Uganda build was
+repeated.
+
+### Hash (`hashprobe.py`, whole corpus; `out/lab-hash/r4.json`, `cmp.txt`)
+
+| A -> B | tables | wave tables | btf | fwimp |
+|---|---|---|---|---|
+| base `04325397a` -> `8f6e325a0` | 55 of 559 (Tanzania 27, Uganda 28) | 386 of 2,345 (162, 224) | 0 of 45 | 2 of 38 |
+| round 3 `1d9ab3c07` -> `8f6e325a0` | 27 of 559 (Tanzania only) | 162 of 2,345 (Tanzania only) | 0 | 0 |
+| `8f6e325a0` -> the same with a no-op in `labor_days.py` (control) | 55 (Tanzania 27, Uganda 28) | 386 | 0 | 2 |
+
+So round 4 moves every Tanzania hash again (`tanzania.py`, the 2020-21
+script, `data_scheme.yml`'s pin) and no Uganda hash, inside the same
+two-country re-warm the PR already costs. The later commits change tests and
+documentation only (no build input).
+
+### Round 4 pins (each a reviewed change)
+
+1. `tests/tanzania_crop_marker_oracle.py` `LABOR_GATE_SHA256`
+   (`plot_labor_for_wave`): `f8a1098743f9...0f9f` -> `23d2dd305aac...d4cf`.
+   Why: the family block refuses a frame missing any gate, the gates and the
+   hire gate are read through `_gate_codes`, and the docstring says so.
+2. The same file's `LABOR_INPUTS_SHA256` (`plot_labor_inputs`):
+   `16386a152061...89c5` -> `46a11213be59...d53d7`. Why: it returns the
+   `_clamped` cells (F2), and its docstring says so.
+3. `Tanzania/_/data_scheme.yml`, `Independent Wave Leaves > plot_labor >
+   scripts > "2020-21"`: `440d9791a839...af62` -> `b1a92c84f2b0...da4e`.
+   Why: the new asserts (F1).
+
+Unchanged: the 2019-20 wave-script pin (`05f3646ad707...b776`),
+`LABOR_GATE_PRE_SHA256` and its frozen fixture.
+
+### Mutants
+Node (step `lab-r4-mut`, a copy of the warm `lab-r4-Ta` root, `930989fb7`,
+`lab_mutate.py`, which restores the file; the clone was clean after each),
+against `-m requires_s3 tests/test_plot_labor_derivation_inputs.py` (9 data
+tests; R10 against the whole file). The four the review found surviving, and
+one for F2:
+
+| mutant | killed by |
+|---|---|
+| clean | 9 of 9 pass |
+| R9: Uganda inputs drop the 2019-20 rosters (`frames.append(rout)` -> `pass`) | 3: the Uganda `member-day-sum` and `gate-zero` reproductions, and the roster-member test |
+| R10: `Country.derivation_inputs` stops passing the country (every call breaks) | 2 data-free tests fail, and all 9 data tests error |
+| R11: Tanzania inputs drop the three task gates | 4: the columns test and the three Tanzania reproductions |
+| R12: Tanzania inputs drop 2020-21 | 4: the columns test, `member-day-sum`, `gate-zero` and the clamp test |
+| F2m: the `_clamped` cells not clamped | 2: the Tanzania `member-day-sum` reproduction and the clamp test |
+
+R11 and R12 die on behaviour, not only on the oracle digest (that test is
+not in this file). Locally, data-free, the F1 changes (`lt.sh`, private root,
+`test_plot_labor_derivations.py`, the new script test file and, for the
+builder, `test_gh1831_tanzania_plot_publication.py`):
+
+| mutant | killed by |
+|---|---|
+| F1a: only a partial set of gates refused (`if missing and len(missing) < 3`) | 2 (the all-gates-dropped and renamed refusals) |
+| F1b: unreadable answers allowed (`if unreadable.any()` -> `if False`) | 6 (the four value-label refusals, and the two script refusals) |
+| F1c: the hire gate read with `to_numeric` again | 2 (the hire-gate value-label refusals) |
+| W1: the 2020-21 listed-worker assert disabled | 2 |
+| W2: the "family row of reported days" assert disabled | 1 |
+| W3: the 33 gates-and-IDs assert loosened | 4 |
+| W4: the 30 day-slots assert loosened | 1 |
+| W5: the last assert counts a gate zero as a family row | 1 |
+
+### Nits
+- N1: stated in the `gate-overruled` rule (none held).
+- N2 (Uganda's gate-column absence is silent, `uganda.py:4201`, predates
+  the PR) and N4 (Uganda `data_scheme.yml` comment): outside this lane's
+  Uganda limits; passed to the coordinator (below). N4's suggested line is
+  in "For the coordinator".
+- N3: `docs/guide/derivations.md`'s field table lists `countries`.
+- N5: the rulings file is on `sweep/uganda-rulings-20261220`, not on this
+  branch or its base; the PR body says so.
+
+### Process: a test run wrote the shared cache
+
+My first local test run of round 4 (`test_plot_labor_derivations`, the
+#905 file, the singletons, the gh2003 file) ran without a private
+`LSMS_DATA_DIR` and without `-m "not requires_s3"`, so
+`test_gh2003::test_served_2019_20_family_rows` rebuilt Tanzania
+`plot_labor` and `sample` into the shared root named by
+`~/.config/lsms_library/config.yml` (`data_dir`), about 15:54 PST on
+2026-12-20, from working-tree code. Seven files: `Tanzania/var/plot_labor.parquet`,
+`Tanzania/var/sample.parquet`, `Tanzania/2020-21/_/{sample,plot_labor}.parquet`,
+`Tanzania/2008-15/_/sample.parquet`, `Tanzania/2019-20/_/{sample,plot_labor}.parquet`.
+I did not touch them again or delete them. Their stamped hashes are this
+working tree's, so any other code version grades them stale and rebuilds
+(the wave parquets of script-path tables are hashless and are evicted
+before a rebuild, issue 479): the cost to others is a rebuild, not wrong
+data. Every later local run used a private root.
 
 ## Round 3 measurements at `04281c48d`, cold, private data roots
 
@@ -783,6 +1022,20 @@ docs commit. `git diff --check 04325397a...HEAD` is clean.
 
 ## For the coordinator
 
+- **A local test run wrote the shared data cache (round 4).** Seven Tanzania
+  parquets (`plot_labor`, `sample`) were rebuilt from this working tree into
+  the shared root at about 15:54 PST on 2026-12-20; details in "Round 4 >
+  Process". Not deleted. Other code versions grade them stale and rebuild.
+- **Uganda serves day cells above 730 (finding, not fixed; outside this
+  lane's limits).** 13 cells, none below 0: 2009-10 visit A family `a3aq39`
+  9 cells up to 999 (perhaps a missing-value code; a single-cell answer), visit
+  B family `a3bq39` one of 960, visit B hired `a3bq42c` 3 cells up to 18,600
+  (a member-day sum). Tanzania blanks such cells; Uganda does not.
+- **Review nits N2 and N4 are Uganda's** (`uganda.py:4201`, gate-column
+  absence silent, predates the PR; the `data_scheme.yml` comment, line
+  suggested below). The reviewer notes N4 costs nothing now, because this PR
+  already re-warms every Uganda table.
+
 - **Merge with the Uganda rulings branch.** `git merge-tree --write-tree
   sweep/uganda-rulings-20261220 HEAD` reports no conflict (checked at
   `1002b7a5c` against that branch's `96a22987a`; in round 3 at `1d9ab3c07`
@@ -909,11 +1162,20 @@ Q6 is section G5 of the same Uganda rulings file.
 - Tanzania: 94 new `plot_labor` rows, each a family `PersonDays` of 0 keyed
   `gate-zero` (14 in 2019-20, 80 in 2020-21; ruling Q5). Nothing else moves
   in either country.
+- After review (F1 to F3): Tanzania refuses a frame that has family day
+  slots and lacks any of the three task gates, or whose gate answers are not
+  codes (value labels); the 2020-21 wave script asserts what 2019-20's does;
+  the registry's `member-day-sum` rule states Tanzania's 0..730 clamp (10
+  hired cells on 9 plots of 2020-21), and `derivation_inputs` returns each
+  day cell also as summed (`<name>_clamped`), so the registered function
+  reproduces every served value; tests call `Country(C).derivation_inputs`
+  for the three keys in both countries.
 - Pins moved, each reviewed: the Tanzania oracle's `LABOR_GATE_SHA256`
   (`plot_labor_for_wave`) and `LABOR_INPUTS_SHA256` (`plot_labor_inputs`, which
-  now returns the task gates), and the Tanzania 2019-20 wave script's pin in
-  `data_scheme.yml` (its guard against an empty time-file merge now ignores
-  gate zeros, which would otherwise have satisfied it).
+  now returns the task gates and the clamped cells), and both Tanzania wave
+  scripts' pins in `data_scheme.yml` (2019-20: its guard against an empty
+  time-file merge now ignores gate zeros, which would otherwise have
+  satisfied it; 2020-21: the new asserts).
 - Documentation: Uganda rulings U1 and U2 and the gate changes
   (`CONTENTS.org`); the Tanzania family-gate count (`CONTENTS.org`); the
   `total_labor_days` docstring; the Tanzania 2008-15 holdings (livestock,
@@ -930,25 +1192,30 @@ warnings; Uganda `total_labor_days` +725 days, `total_hired_labor_days`
 +144, `total_family_labor_days` +581. Keys served (rows carrying each key):
 Tanzania 6,385 / 3,353 / 0, Uganda 62,588 / 71,733 / 31 (member-day-sum /
 gate-zero / gate-overruled), the same cold, warm, per wave and through
-`Feature()`; `derivation_inputs` joins every keyed row.
+`Feature()`; `derivation_inputs` joins every keyed row and, through the
+registered functions, reproduces its value and key. After review, Tanzania
+again at `8f6e325a0`: all 26 tables frame-equal to `04281c48d`.
 
 **Cache cost:** every Tanzania and Uganda table re-warms cold (55 of 559
 tables, 386 of 2,345 wave tables, the two countries' framework-import
 fingerprints); no other country's hash moves. `data_info.yml`,
 `derivations.yml` and the docstrings move nothing. A later edit to
-`labor_days.py` re-warms both countries (a no-op in `gate_days`: the same 55,
-386 and 2).
+`labor_days.py` re-warms both countries (a no-op there: the same 55, 386 and
+2). The review's changes move Tanzania's hashes again, and no Uganda hash,
+inside the same re-warm.
 
 **Questions for the maintainer:** none open. Q1 to Q6 are ruled and done
 (ledger §6).
 
 **Not done:** the other countries' member-day-sum stamps (#2142 residual);
 #2115's diagnostics for "Yes" without days and partially observed tasks; the
-Tanzania `crop_production.py` sentence (pinned).
+Tanzania `crop_production.py` sentence (pinned); Uganda's day cells above 730
+(13, served as recorded; a finding for the Uganda lane).
 
-Merges cleanly with `sweep/uganda-rulings-20261220` (`git merge-tree`, no
-conflict; the `plot_labor:` block of `data_info.yml` was moved out of that
-branch's hunks).
+Merges cleanly with `sweep/uganda-rulings-20261220` and with
+`sweep/uganda-u15-20261220`, which contains it (`git merge-tree`, no
+conflict; the `plot_labor:` block of `data_info.yml` was moved out of the
+rulings branch's hunks).
 
 GitNexus was unavailable (MCP connection closed); call sites were swept with
 `rg`.
