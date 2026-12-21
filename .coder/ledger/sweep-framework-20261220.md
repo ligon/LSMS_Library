@@ -109,6 +109,14 @@ Per item, below.
   quantity Site Q flags, both tails, R11's predicate and accounting.  Done
   in `7a3bf9569` (group 4; #2213 stays at `5569ab5b8`); `af1997cd9`'s text
   is replaced there.
+- **Q-2084r (recipient side; open, not built).**  The ruling covers donors.
+  On the gap rung R11 also leaves unvalued a GAP whose own quantity Site Q
+  flags (the recipient), since price x a wrong quantity is a wrong amount.
+  `median_price` and `own_price` do not: a produced or gifted row whose
+  quantity Site Q flags is still valued at the cell's price times that
+  quantity (read from `food_acquired_valued`; not measured).  Options: (a)
+  leave it, as now; (b) withhold such recipients too, counted per tail as
+  R11 counts gaps.  For the maintainer; nothing built.
 - **Q-2012 (object columns at the writer): decided in the lane, at the
   coordinator's request ("if it fits, include it and say so").**  The
   writer now also stores an all-number object column as a number, in its
@@ -810,7 +818,11 @@ Per item, below.
   - Per-country CONTENTS entries for the eight moving countries are not
     written: the change is a framework rule on an opt-in `valuation=`,
     recorded in AGENTS.md like R11 before it; the coordinator asked for the
-    AGENTS.md sentence and the Niger entry.  Offered as a follow-up.
+    AGENTS.md sentence and the Niger entry.  **Not done, against the
+    common file's "a dated entry per touched country"; needs a call:**
+    served pins did move (Mali, and `mwe-followup`'s Malawi), which is what
+    those entries are for.  The eight: Ethiopia, GhanaSPS, Guatemala,
+    Malawi, Mali, Nigeria, Panama, Tanzania.
   - **Wider tests, after the commit.**  The run above was the (b) list.  The
     food-valuation files it lacked (`fw-val2-21c7c71`, head `21c7c7172`,
     on the Q-2104 candidate's root: `test_median_price_valuation`,
@@ -1224,6 +1236,7 @@ hold for the whole corpus, not only the censused cells.
 
 | CONTENTS text at `7a3bf9569` | fw-notes-7a3bf95 | `test_notes`, `test_no_build_input_in_contents_org`, `test_metric_decimal_comma`, `test_no_c1_controls_in_curated_labels`: 158 passed; the EHCVM `contents_pointer` tests (8) and GhanaLSS 12B's (1) passed | |
 | food valuation, the rest | fw-val2-21c7c71, fw-mali1983-1183a9b | 415 passed, 1 failed (Mali's `median_price` total pin, moved by the full donor rule as measured); with the pin moved (`9607a78bb`), passed | |
+| generated `data-methods.md` | fw-docgen-b3fc9f7 | `1183a9b2d` hand-edited a GENERATED page (from `Country.__getattr__`'s `doc_parts`), so at `1183a9b2d`..`b3fc9f7f6` `gen_data_method_docs.py --check` fails, and with it `test_api_discoverability.py::test_generated_data_methods_page_is_current` (not in any run).  The same sentence moved into `doc_parts` (next commit): the generator then reproduces the committed page byte for byte, `--check` passes, `test_api_discoverability.py` 6 passed; hashes 0 of 559 / 2,345 / 45 / 38 | |
 | cross-lane, `mwe-followup` | fw-x2085-1183a9b (scratch merge, unpublished) | 84 passed, 1 failed: #2085's Malawi 2024-25 amount pin (#2084 section) | |
 
 The Q-2057 notes (`5f00a1cf1`) are CONTENTS.org text only.  The tests that
@@ -1383,6 +1396,26 @@ hunk by hunk at the real merge; whole-file `--ours` only if not).
 > (Tanzania 798, Guatemala 627, Ethiopia 513, Malawi 421, Panama 264,
 > Nigeria 149, Mali 43, GhanaSPS 6) and `own_price` leaves 13 unvalued; it
 > moves no Niger row.  No cache hash moves.
+
+### Close #2104 (on merge of the group-4 PR)
+
+> By maintainer ruling (Q-2104 (c), 2026-12-20) both additive collapses
+> (`Country._normalize_dataframe_index`, `feature._collapse_duplicate_index`)
+> now serve a summed row's `Price` blank, since a sum of quotes is no
+> quote, and every other row its own recorded `Price` or its blank.  They
+> used to re-derive `Price = Expenditure / Quantity` on every row of a
+> frame holding a duplicate key.  Measured cold in private roots, three
+> classes: frames with no duplicate key are unchanged (the Country route
+> in all five countries that serve `food_acquired.Price`, and `Feature` in
+> Guatemala, Panama, Serbia and Uganda; `food_prices` frame-equal in all
+> four `units` modes); summed rows go from a unit value to blank
+> (GhanaLSS `Feature`, which drops `visit`: 1,052,683 rows); rows standing
+> alone in such a frame go back to their recorded value or blank (624,795
+> GhanaLSS rows: 584,702 become blank, 928 take a recorded quote).
+> Non-null `Price` in GhanaLSS's `Feature` frame goes from 1,676,514 to
+> 40,017; 1,107,464 of the blanked values were the fabricated 1.0 on
+> `u='Value'` rows.  `Price` stays "reconciled" in the grain audit, so no
+> `GrainCollapseWarning` fires.  The schema note landed with #2213.
 
 ### Close #2136 (resolved at base)
 
@@ -1639,6 +1672,9 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 >   `median_price` reprices 2,821 rows in eight (Tanzania 798, Guatemala
 >   627, Ethiopia 513, Malawi 421, Panama 264, Nigeria 149, Mali 43,
 >   GhanaSPS 6), `own_price` leaves 13 unvalued; Niger does not move.
+>   Cost: the Site Q flags now run on every `median_price` / `own_price`
+>   call (GhanaLSS, 5.3M rows: `median_price` about 31 -> 43 s per call,
+>   `own_price` about 17 -> 27 s; Malawi 10 -> 12 s and 5 -> 6.6 s).
 > - #2012 / #2083: dtypes only (the Wave API's bool and number columns; at
 >   the Country API Senegal `plot_inputs`' `*_unlisted` flags and Mali
 >   `household_roster.MonthsSpent`); values and nulls equal.
