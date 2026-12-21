@@ -881,10 +881,11 @@ visit.  So it does not
 separate the households with no 16A row, and the release cannot say which
 of them were never at the programmed second contact.
 
-Does another household file keep the answer?  A label sweep of the held
-=.dta= files in the six cells (three were not read, on a text-encoding
-error: Burkina 2021-22's two =ehcvm_nsu_bfa2021.dta= unit files and Mali
-2018-19's =s06_me_mli2018.dta=) found one household-level original answer,
+Does another household file keep the answer?  A label sweep of every held
+=.dta= in the six cells (three needed a Latin-1 reading of their labels:
+Burkina 2021-22's two =ehcvm_nsu_bfa2021.dta= unit-size tables and Mali
+2018-19's =s06_me_mli2018.dta=, a person-level bank-account module; none
+matched) found one household-level original answer,
 Section 19's =s19q00=, "Le ménage a-t-il déclaré pratiquer l'agriculture,
 l'élevage (ou la pêche) ...": an enumerator check that summarises the
 earlier sections and is broader than cultivation.  The producer's
