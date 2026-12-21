@@ -62,6 +62,10 @@ Commits on `sweep/trivial-20261221` (base `2772e8a67`), one per issue:
 | `0b3836c30` | #1122 | 2 | the same two docstrings: no longer assert there is no canonical `Columns` entry |
 | `c1fde8b2e` | #2078 follow-up (residual item 4) | 2 | Malawi 2016-17 / 2019-20 `_/mapping.py`, `tests/test_gh2078_malawi_fies_codes.py` |
 | `181108d43` | #1726 | 3 | `transformations.py`, `tests/test_food_kg_size_pool.py`, `tests/test_ehcvm_7day.py`, `Guinea-Bissau/_/CONTENTS.org` |
+| `44856472d` | #1454 | 1 | `AGENTS.md` line 804 (= `CLAUDE.md`); committed by the coordinator on the maintainer's own approval, my patch |
+| `7289a35e3` | #1122 | 2 | the same two docstrings: the false "also have no plot level" sentence deleted (review F1) |
+| `0748a747d` | #1122 | 2 | `GhanaLSS/_/data_scheme.yml` comment, `GhanaLSS/_/CONTENTS.org`: Q46 rows carry `Farm-level` on `stage` and `worker` (review N2) |
+| `2029027a3` | #740 | 1 | the test module docstring, `Pakistan/_/CONTENTS.org`: "since GH #323 site 2" (review N1) |
 
 Out of the batch: #2162 (the coordinator dropped it: PR #2213 resolves it);
 #2122 (the coordinator dropped it: `bf79a0b28` in PR #2206 resolves it; no
@@ -108,6 +112,13 @@ with a conflicting `Rural` (uniqueness raise removed) fails
 rebuilt, warm and cold; swapping the Punjab / Sind labels fails only
 `test_yaml_path_agrees_on_the_clusters`.  Restored: 10 passed.
 
+**Review N1, `2029027a3`:** the commit for GH #161 (`3bb1bbd17`) added the
+household -> cluster collapse, silently; the audit came with `66b2114c8`
+("#323 site 2").  The two "since GH #161 ... audited" sentences (test
+docstring, `Pakistan/_/CONTENTS.org`) now say "since GH #323 site 2"; the two
+that say the collapse was added for GH #161 stay.  The test module's AST
+without docstrings equals `44856472d`'s.  0 hashes.
+
 ### #1454 (class 2, 0 hashes)
 
 Reconciled: #1454 is narrowed to four residuals (Senegal size synonym, Togo
@@ -124,12 +135,16 @@ stale (fixed in `2e154dfea`), so this rider moved 0 hashes, not every
 country's.  No GhanaLSS `CONTENTS.org` entry: its `no_kg_factor` text
 (lines 2257-2268) makes no raw-versus-served claim.
 
-**CLAUDE.md / AGENTS.md: patch prepared and measured, NOT committed (2026-12-21).**
-The coordinator relayed the maintainer's approval of the fix and asked for one
-commit on this branch.  I did not make it: an agent's message cannot authorize
-a change to CLAUDE.md, and `CLAUDE.md` is a symlink to `AGENTS.md` (one file,
-so "both" is one edit).  The edit needs the user's own go-ahead, or the
-coordinator / maintainer applies the patch.  Everything else is done:
+**CLAUDE.md / AGENTS.md: committed as `44856472d` (2026-12-21).**  The
+maintainer approved the fix directly, in their own answer to the coordinator's
+question, and the coordinator committed my patch as `44856472d` on this branch
+(published).  I had not committed it on the relayed approval alone: an agent's
+message cannot authorize a change to CLAUDE.md.  `CLAUDE.md` is a symlink to
+`AGENTS.md`, so it is one edit.  The commit's changed lines are identical to
+the patch below (compared line for line).  As landed, `44856472d` against
+`0b3836c30` moves **0 of 559 / 2,345 / 45 / 38** (step `triv-r1`, probe at
+`44856472d` against the `triv-head` probe).  The preparation, as recorded
+before the commit:
 
 - Patch: `/global/scratch/users/ligon/tmp/sue-compute/scripts-triv/patches/1454-agents.patch`
   (md5 `b5863d84c4cb61f722b136ac5a3d1d4d`), one line of `AGENTS.md` (line 804,
@@ -201,6 +216,26 @@ Now: "The measure columns are as each country declares them in its
 `data_scheme.yml`."  Same files, no new hash.  No GhanaLSS / GhanaSPS
 `CONTENTS.org` entry: `GhanaLSS/_/CONTENTS.org:5337` already records the GH
 #569 registration; only the hashed comments were stale.
+
+**Review round 1 (dispatch f23c11c4): F1 and N2.**  F1, `7289a35e3`:
+`9fffefef5` had written "The EHCVM countries' `plot_inputs` and EthiopiaRHS's
+`crop_production` also have no plot level."  False for Burkina Faso, Mali and
+Niger, which declare `plot_id` in `plot_inputs` (the review: 125,956 of
+Burkina's 161,056 rows carry a real plot id), and "also" contradicted the same
+paragraph.  Deleted from both docstrings, as the review suggests.  N2,
+`0748a747d`, pre-existing and not in #1122's list:
+`GhanaLSS/_/data_scheme.yml:546-548` and `GhanaLSS/_/CONTENTS.org:5368` said
+the Q46 exchange-labour rows carry `stage='unspecified'` / `worker='all'`, the
+Niger `Unknown` pattern.  The scripts wrote that in `cc99d426c` and have
+written `Farm-level` on both since `ca35289b5` (2026-09-16), whose docstrings
+say `Farm-level` is structural and not Niger's epistemic `Unknown` (checked in
+`git show ca35289b5`).  Both passages now say so; the CONTENTS heading is
+renamed and the entry dated.  Checks at `2029027a3` (step `triv-r1`): the two
+scripts' ASTs without docstrings equal base's and `44856472d`'s;
+`GhanaLSS/_/data_scheme.yml` parses (tags kept) to base's and `44856472d`'s
+value; GhanaLSS `plot_labor` cold, 6,042 rows, frame-equal to base with attrs.
+Hashes: only GhanaLSS 22 / 44 move against `0b3836c30`, already in the batch's
+set.
 
 ### Malawi FIES (class 2; item 4 of the residual drafted on `sweep/mwe-followup-20261220`)
 
@@ -287,13 +322,11 @@ Recommend closing.
 
 ## §6 Open questions for the human
 
-1. **CLAUDE.md / AGENTS.md line 804** (the #1454 sentence, above): approved by
-   the maintainer (relayed 2026-12-21).  The patch is prepared and measured (0
-   hashes) but not committed, because an agent's message cannot authorize a
-   CLAUDE.md change: it needs the user's own go-ahead, or the coordinator
-   applies `patches/1454-agents.patch`.  It conflicts textually with
-   `sweep/framework-20261220` (GH #2089) on the same line; resolution patch
-   prepared.
+1. **CLAUDE.md / AGENTS.md line 804** (the #1454 sentence, above): done,
+   committed as `44856472d` on the maintainer's own approval (0 hashes).  It
+   conflicts textually with `sweep/framework-20261220` (GH #2089, tip
+   `e87340a2c`) on that one line; `patches/1454-agents-on-framework-20261220.patch`
+   is the resolution, and it applies cleanly to that tip's `AGENTS.md`.
 2. **#1726's cost is the release's to accept.**  It serves nothing new today
    and re-warms Ethiopia, GhanaLSS and Uganda cold (75 / 503 / 0 / 3).  It
    should merge only with a release that re-warms those three anyway; if the
@@ -315,23 +348,23 @@ Recommend closing.
 
 > **Fast-track batch, 2026-12-21: one commit per issue (revert any alone).**
 >
-> - Resolves #740 -- `b19d9b3f4`, `0aa4dd426`: Pakistan `cluster_features` test: xfail removed; no grain report on a fresh read; `sample()` agrees on the 300 clusters.  Cold, private root: 10 passed.  0 hashes.
-> - Addresses #1454 -- `1c164aced`: `GhanaLSS/_/no_kg_factor.yml` now says the ladder sees the served `u` (the stale-prose item's leftover; `u.org` was fixed in PR #1647).  The four residuals in the title remain open.  0 hashes.
-> - Resolves #1122 -- `9fffefef5`, `0b3836c30`: the three stale `plot_labor` registration comments (GhanaLSS 1987-88 and 1988-89 docstrings, GhanaSPS `data_scheme.yml`).  Also the same docstrings' first line, which said there was no plot level (`plot_id='Farm-level'`), and no claim that a canonical `Columns` entry is absent (`sweep/labor-gate-20261220` adds one).  Served frames equal.  35 table / 44 wave hashes (GhanaLSS, GhanaSPS).
+> - Resolves #740 -- `b19d9b3f4`, `0aa4dd426`, `2029027a3`: Pakistan `cluster_features` test: xfail removed; no grain report on a fresh read; `sample()` agrees on the 300 clusters.  The audit is dated to GH #323 site 2 (review N1).  Cold, private root: 10 passed.  0 hashes.
+> - Addresses #1454 -- `1c164aced`, `44856472d`: `GhanaLSS/_/no_kg_factor.yml` now says the ladder sees the served `u` (the stale-prose item's leftover; `u.org` was fixed in PR #1647), and so does the maintainer-approved `AGENTS.md` (`CLAUDE.md`) line 804, which called both files stale.  The four residuals in the title remain open.  0 hashes.
+> - Resolves #1122 -- `9fffefef5`, `0b3836c30`, `7289a35e3`, `0748a747d`: the three stale `plot_labor` registration comments (GhanaLSS 1987-88 and 1988-89 docstrings, GhanaSPS `data_scheme.yml`).  Also the same docstrings' first line, which said there was no plot level (`plot_id='Farm-level'`), and no claim that a canonical `Columns` entry is absent (`sweep/labor-gate-20261220`, now merged, adds one).  Review round 1: the docstrings' false sentence about EHCVM `plot_inputs` is deleted (F1), and `GhanaLSS/_/data_scheme.yml` / `CONTENTS.org` now say the Q46 exchange rows carry `Farm-level` on `stage` and `worker`, as the scripts write (N2).  Served frames equal.  35 table / 44 wave hashes (GhanaLSS, GhanaSPS).
 > - Follow-up to #2078 (closed) -- `c1fde8b2e`: Malawi IHS4 / IHS5 FIES helpers: the comment states the real rule, and `FiesCodeError` quotes the value as read.  Item 4 of the residual drafted from the PR #2199 review.  `food_security` frame-equal.  26 table / 52 wave hashes (Malawi).
 > - Resolves #1726 -- `181108d43`: `Inteiro` in `_UNIT_SIZE_WORDS`; test exception removed.  Guinea-Bissau food tables frame-equal (28 served `Carcaça (Inteiro)` rows, same kilograms).  75 table / 503 wave / 3 framework hashes (Ethiopia, GhanaLSS, Uganda), as the issue says.
 >
-> Pending, not yet in this PR: the maintainer-approved `AGENTS.md` (`CLAUDE.md`) line-804 fix for #1454 -- patch `scripts-triv/patches/1454-agents.patch`, 0 hashes; to be applied by a human-authorized commit (ledger, #1454).  It conflicts textually with `sweep/framework-20261220` on that one line; a resolution patch is prepared.
+> The `AGENTS.md` line-804 fix is committed (`44856472d`, 0 hashes).  It conflicts textually with `sweep/framework-20261220` on that one line; the resolution, `scripts-triv/patches/1454-agents-on-framework-20261220.patch`, applies cleanly to that branch's tip `e87340a2c`.
 >
 > Not in this PR: #2122 (in PR #2206), #2162 (PR #2213), #2163 (resolved by PR #2164; close comment drafted), #1965 (its 7 rows resolved by `c020fccc4`; closing it with no `_unit_key` change is a decision for the maintainer, ledger §6).
 >
-> **Served:** nothing moves.  Cold builds in private roots, base `b19d9b3f4` against each edit: GhanaLSS and GhanaSPS `plot_labor`, Malawi `food_security`, Guinea-Bissau `food_acquired` / `food_quantities(units='kgs')` / `food_prices()` / `food_expenditures()` all frame-equal, attrs included.
+> **Served:** nothing moves.  Cold builds in private roots, base `b19d9b3f4` against each edit: GhanaLSS and GhanaSPS `plot_labor`, Malawi `food_security`, Guinea-Bissau `food_acquired` / `food_quantities(units='kgs')` / `food_prices()` / `food_expenditures()` all frame-equal, attrs included.  Again at head `2029027a3`: GhanaLSS `plot_labor` (6,042 rows) frame-equal to base, attrs included.
 >
-> **Cache (559 / 2,345 / 45 / 38 probed, head against base):** batch 114 / 555 / 0 / 3 -- Ethiopia, GhanaLSS, GhanaSPS, Malawi, Uganda; class 1 moves 0.  Positive control, a no-op in `food_kg_factors`: 75 / 503 / 0 / 3.  Every moved hash is a re-warm the release pays anyway.
+> **Cache (559 / 2,345 / 45 / 38 probed, head `2029027a3` against base `2772e8a67`):** batch 114 / 555 / 0 / 3 -- Ethiopia, GhanaLSS, GhanaSPS, Malawi, Uganda; class 1 moves 0, `44856472d` moves 0, and the review round moves only GhanaLSS's 22 / 44, already in the set.  Positive control, a no-op in `food_kg_factors`: 75 / 503 / 0 / 3.  Every moved hash is a re-warm the release pays anyway.
 >
-> **Tests:** at the head, cold in a private root, the touched and neighbouring files with their real-data tiers: 577 passed, 4 skipped, 0 failed; the Pakistan file alone 10 passed cold and warm.  Mutants caught: FIES message (both waves), `Inteiro` removed, a Pakistan cluster with conflicting `Rural`, swapped province labels.
+> **Tests:** at `0b3836c30`, cold in a private root, the touched and neighbouring files with their real-data tiers: 577 passed, 4 skipped, 0 failed; the Pakistan file alone 10 passed cold and warm.  At head `2029027a3`, cold: `test_api_discoverability`, `test_feature_canonical_index`, `test_ghanasps_plot_labor`, `test_pakistan_cluster_features`, `test_build_transform_hash`: 179 passed, 3 skipped, 0 failed; `scripts/api_surface_audit.py` rc 0, `--strict` rc 0.  Mutants caught: FIES message (both waves), `Inteiro` removed, a Pakistan cluster with conflicting `Rural`, swapped province labels.
 >
-> **Merge-tree:** clean against every `sweep/*` branch except `sweep/followups-20261219` and `sweep/review-followups-20261219`, which conflict with base `2772e8a67` itself on files this PR does not touch.
+> **Merge-tree (head `2029027a3`):** clean against GitHub development `5b50bfdea` (it includes PR #2206 and PR #2200).  Against `sweep/*`: conflicts only with `sweep/framework-20261220` (the `AGENTS.md` line above), and with `sweep/followups-20261219` and `sweep/review-followups-20261219`, which conflict with base `2772e8a67` and with development itself on the same five files.
 >
 > Ledger: `.coder/ledger/sweep-trivial-20261221.md`.
 >
@@ -386,6 +419,15 @@ and 2019-20 (pass the float) both caught by
 (18 min 47 s).  Head probe against base: 114 / 555 / 0 / 3, as above; against
 `181108d43` only GhanaLSS's 22 / 44 move again (the follow-up's two files).
 
+**At head `2029027a3`, after review round 1** (step `triv-r1`, cold private
+root, `-n 3 --dist=loadfile`): `test_api_discoverability`,
+`test_feature_canonical_index` (it pins GhanaLSS's `plot_labor` shape),
+`test_ghanasps_plot_labor`, `test_pakistan_cluster_features`,
+`test_build_transform_hash`: 179 passed, 3 skipped, 0 failed (5 min 12 s).
+`scripts/api_surface_audit.py` rc 0, `--strict` rc 0.  Probes: head against
+base 114 / 555 / 0 / 3 (unchanged); head against `0b3836c30` 22 / 44 / 0 / 0,
+GhanaLSS only; `44856472d` against `0b3836c30` 0 / 0 / 0 / 0.
+
 ## Merge-tree (`git merge-tree --write-tree`, read-only)
 
 Against all 60 local and `origin/` `sweep/*` refs at `181108d43` (and again
@@ -401,3 +443,13 @@ here; both conflict with base `2772e8a67` itself.  Clean in particular against
 `AGENTS.md` patch would add one conflict, with `sweep/framework-20261220`
 (see #1454); `AGENTS.md` would then also be a file the two old branches
 conflict on, though their hunks are elsewhere in it (neither touches line 804).
+
+**At head `2029027a3`** (with `44856472d` committed): clean against GitHub
+development `5b50bfdea` (the local `github/development` ref, not fetched by
+me; it contains `3180b91e9`, PR #2206, and `5b50bfdea`, PR #2200
+labor-gate).  Against every local and `origin/` `sweep/*` ref: conflicts with
+`sweep/framework-20261220` (tip `e87340a2c`), one hunk, `AGENTS.md` line 804
+(the resolution patch applies cleanly to that tip; `docs/guide/country.md`
+auto-merges); and with the two old 12-19 branches on the same five files as
+before, which conflict identically with `2772e8a67` and with `5b50bfdea`
+alone.  Nothing else.
