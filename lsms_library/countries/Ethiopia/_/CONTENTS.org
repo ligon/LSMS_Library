@@ -6148,7 +6148,11 @@ The median ratio of candidate kilograms to the field estimate is 1.14.  2,044
 are within 2x of it, and 235 are off by a factor of 10 or more.  The issue's
 figures, reproduced.  Which weight to use stays the analyst's choice.
 
-Cache cost: =ethiopia.py=, the W2 script and =data_scheme.yml= are build
-inputs, so every Ethiopia table re-warms (measured in the PR).  Tests:
+Cache cost, measured 2026-12-21 against base =2772e8a67= with both changes:
+=ethiopia.py=, the W2 script and =data_scheme.yml= are build inputs, so every
+Ethiopia table re-warms.  25 of 559 =_table_cache_hash=, 125 of 2,345
+=Wave._input_hash= and 1 of 38 =framework_imports_fingerprint= move, all of
+them Ethiopia's; 0 of 45 =build_transforms_fingerprint= move.  Every Ethiopia
+table is frame-equal to base on its existing columns.  Tests:
 =tests/test_gh2194_ethiopia_w2_unit_cf.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-kg-20261221.md=.
