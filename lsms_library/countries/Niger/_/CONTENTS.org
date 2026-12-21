@@ -5663,7 +5663,16 @@ no =plot_features= row.
 *Warnings every read of an ECVMA wave now carries.*  Site B: six
 =NullReadWarning=s, one per NA attribute above, naming [2011-12, 2014-15]
 (fatal under =LSMS_READ_STRICT=1=).  Site Q (lower tail of =Area=): 10 rows in
-2011-12 and 8 in 2014-15; no upper-tail ECVMA row.
+2011-12 and 8 in 2014-15; no upper-tail ECVMA row.  An all-waves frame now
+spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
+Site C's =ClusterIdentityWarning=.
+
+*What a consumer now sees* (cold, private roots, base =8034b77db= against
+=530a26f76=).  Every other Niger table is frame-equal, and the EHCVM rows of
+=plot_features= are equal on base's columns.  =farm_size= gains 2011-12
+(2,302 households, median 3.94 ha) and 2014-15 (2,140, 3.64 ha);
+=yield_kg(crop_production, plot_features)= gains 5,070 and 4,062 rows
+(median 108.8 and 252.0 kg/ha); the EHCVM values are unchanged.
 
 *Not changed.*  =country.py='s ECVMA absence proof (=_owned_mixed_wave_absences='s
 Niger branch, =_niger_ecvma_plot_features_answer=) and the country compiler
