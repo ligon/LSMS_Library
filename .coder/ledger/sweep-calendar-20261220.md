@@ -139,6 +139,14 @@ Positive control (base plus a no-op statement in `local_tools.df_data_grabber`):
 
 Where `calendars.py` sits: it is not tagged, but it is in two closures. (a) `framework_imports_fingerprint` of `Ethiopia/2013-14/_/mapping.py`, which imports it, so every Ethiopia table moves. (b) The `build_transform` closure of `datetime_parse.parse_datetime`, a root tagged `tables=CALENDAR_TABLES` whose function-local `from .calendars import ...` `_import_map` resolves, so every country's `interview_date` moves. The same closure is folded by `explicit_build_dependency_fingerprint(parse_datetime)` into the internal date and month operand tokens (`datetime_parse.py:119-184`), which moves the 8 cells.
 
+### What later commits change
+
+The measurements, the hash probe and the 61-file suite ran at `034eb5c6e`. Later commits touch only `tests/`, `Ethiopia/_/CONTENTS.org` and this ledger. None of those is a hash input: `CONTENTS.org` is in `country._ORG_HASH_SKIP`, and `tests/` and `.coder/` are outside the config tree.
+
+### Merge-tree (read-only, `git merge-tree --write-tree <branch> HEAD`, origin heads fetched 2026-12-20)
+
+Every branch was clean. The four that share a file with this branch: `sweep/ethiopia-2192-20261220` `8104131fa`, `sweep/a5-sale-screen-20261220` `e43ea2f1a` and `sweep/framework-20261220` `5f00a1cf1` (each touches `Ethiopia/_/CONTENTS.org`). Also clean, with no shared file: cache `09ebe74ab`, ehcvm-a `b95f77bdb`, ehcvm-b `63440d79e`, framework-g123 `5569ab5b8`, input-partial `cff6d8509`, labor-gate `930989fb7`, malawi-ethiopia `0d47d3c40`, mwe-followup `7b32c2e3f`, nigeria-niger `191d146ee`, uganda-rulings `044fd8dfb`, uganda-u15 `25cbe727c`.
+
 ### Tests
 
 Node step `cal-tst` (head `034eb5c6e`, `-n 3 --dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`, private root) ran 61 files. Those were every `tests/*ethiop*` file plus `test_gh2204_ethiopian_leap.py`, `test_gh1045_parse_datetime.py` (including `TestScopedTag`), `test_age_handler.py`, `test_gh1606_finalized_datetime.py`, `test_gh798_datetime_mixed.py` and `test_build_transform_hash.py`. Result: **1,400 passed, 6 skipped**. The skips were the `convertdate` cross-check, which is not installed, and five cache-gated `interview_date` tests ("not cached here": Mali and Tanzania in `test_gh798` and `test_gh1045`, Ethiopia in `test_gh1038`).
@@ -160,8 +168,10 @@ Step `cal-mut` ran in a clone of `034eb5c6e`. Each mutant was applied to the clo
 | both reverted (the base bug) | 42, including every literal New Year row for a year divisible by 4 |
 | Pagume maximum swapped (5 in a leap year, 6 otherwise) | 28 |
 | Pagume always 6 days | 9 (the six common-year rejections, the every-day check, the parser's literal dates, and the W2 fallback) |
-| predicate `% 4 == 2` | (running) |
-| W2 hook: no fallback to Pagume 1 (an impossible day gives no date of birth) | (running) |
+| predicate `% 4 == 2` | 40 |
+| W2 hook: no fallback to Pagume 1 (an impossible day gives no date of birth) | 1 (`test_w2_pagume_6_of_a_common_year_falls_back_to_pagume_1`) |
+
+Every mutant is caught, and the clone was clean after the last restore.
 
 A stdlib-only run on the login node (calendars loaded by path) agrees on the converter mutants. There the predicate alone fails 45, the count alone 33, the Pagume swap 24, `% 4 == 2` 37, Pagume always 6 fails 7, and both reverted 37. The counts are lower because that run has no `test_gh1045` or W2 hook tests.
 
@@ -214,7 +224,7 @@ Resolves #2204
 
 A positive control moves 559, 2,315, 45 and 11. The fix rides the pending corpus re-warm (maintainer ruling, 2026-12-20).
 
-**Tests.** On the compute node: 61 test files, 1,400 passed, 6 skipped (`convertdate`, plus five cache-gated `interview_date` tests). The new tests also pass at the tip: 141 passed, 1 skipped. Mutants: MUTANT_SUMMARY_PENDING
+**Tests.** On the compute node: 61 test files, 1,400 passed, 6 skipped (`convertdate`, plus five cache-gated `interview_date` tests). The new tests also pass at the tip: 141 passed, 1 skipped. Seven mutants of the converter and the W2 hook each fail between 1 and 49 of these tests. The base bug itself fails 42.
 
 **Note for merge.** `sweep/ethiopia-2192-20261220` (PR #2198) describes this defect in the present tense ("returns dates one day early"). Its wording should become past tense once this lands. There is no textual conflict: `git merge-tree` is clean.
 
