@@ -1700,3 +1700,22 @@ unchanged.
 *Cost:* =_/plot_features.py= is hashed whole into every Benin table's input hash, so every Benin
 table re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
 Benin already.
+
+* 2026-12-21 -- Section 12 asset amounts of 9,999 (GH #2062)
+
+Maintainer ruling, 2026-12-21, overriding the recommendation to keep
+them: in =2021-22/Data/s12_me_ben2021.dta=, an acquisition amount
+(=s12q08=) or a resale amount (=s12q09=) of exactly 9,999 is missing.  It
+is decoded at the read, tier B, each field on its own
+(=_/missing_codes.yml=, this country's first curated decision), so
+=assets= serves that cell as NA and keeps the line, its item, its quantity
+and its other amount.
+
+The counts are the issue's and the 2026-12-16 entry's: 9,999 alone in
+=s12q08= on 47 lines, alone in =s12q09= on 5, in both on 18.  The amount
+10,000 is common in both fields and is not touched.  2018-19 has no 9,999
+in either field and no decision.
+
+As the 2026-12-16 entry says, the item relabelling of this wave repeats
+1,871 index entries, which the grain collapse resolves; a served cell
+count can therefore differ from the native line count.

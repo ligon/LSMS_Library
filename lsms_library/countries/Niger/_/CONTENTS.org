@@ -5705,3 +5705,13 @@ The codes are wave-specific and are not carried to EHCVM Section 12
 (=ms07q03= = 99, 21 lines) and age (=ms07q04= = 99) are not decided by
 this ruling.  The French release =ecvmaactif_p1.dta= is not read by any
 table and has no decision.
+
+* 2026-12-21 -- EHCVM 2018-19 asset amounts of 9,999 (GH #2062)
+
+Maintainer ruling, 2026-12-21, overriding the recommendation to keep
+them: in =2018-19/Data/s12_me_ner2018.dta=, an acquisition amount
+(=s12q08=, 7 cells) or a resale amount (=s12q09=, 5 cells, all paired) of
+exactly 9,999 is missing.  Decoded at the read, tier B, each field on its
+own (=_/missing_codes.yml=); the line and its other fields are kept.  The
+ECVMA codes (GH #2060) are not carried here, nor is this one carried to
+2021-22, whose amount fields hold no 9,999.

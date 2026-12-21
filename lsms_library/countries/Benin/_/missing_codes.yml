@@ -1,0 +1,28 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+# derivation_inputs read the stored values (missing_codes.native).
+decisions:
+  # EHCVM 2021-22 Section 12, purchase price (s12q08) and resale value
+  # (s12q09): exactly 9,999 is missing, each field on its own (GH #2062,
+  # maintainer ruling 2026-12-21).  Not carried to 2018-19.
+  - file: 2021-22/Data/s12_me_ben2021.dta
+    variable: s12q08
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: &s12
+      - kind: issue
+        locator: "GH #2062, maintainer ruling 2026-12-21: decode s12q08/s12q09 amounts of exactly 9,999 as missing in Benin 2021-22, Burkina Faso 2021-22 and Niger 2018-19 (overriding the recommendation to keep them)"
+      - kind: mass-point
+        locator: "GH #2062: Benin 2021-22 holds 9,999 in s12q08 only on 47 lines, in s12q09 only on 5 and in both on 18; of 40,220 positive resale amounts 25 are off the 25-franc grid and 23 of these are 9,999; 9,999 is every observed positive amount off the five-franc grid in the flagged fields"
+      - kind: documentation
+        locator: "Benin/_/CONTENTS.org, '2026-12-21 -- Section 12 asset amounts of 9,999 (GH #2062)'"
+  - file: 2021-22/Data/s12_me_ben2021.dta
+    variable: s12q09
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *s12

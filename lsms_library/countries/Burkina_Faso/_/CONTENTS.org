@@ -5663,3 +5663,19 @@ served as recorded.  The shorter all-nine amounts in =pm4= and =pm5=
 (999,999, 9,999 and 999) are a separate decision (GH #2161, below).
 Native reads (=get_dataframe(..., missing_codes=False)=) still return
 9,999,999.
+
+* 2026-12-21 -- Section 12 asset amounts of 9,999 (GH #2062)
+
+Maintainer ruling, 2026-12-21, overriding the recommendation to keep
+them: in both 2021-22 components (=Data/Panel/= and
+=Data/Cross_Section/s12_me_bfa2021.dta=), an acquisition amount
+(=s12q08=) or a resale amount (=s12q09=) of exactly 9,999 is missing.
+Decoded at the read, tier B, each field on its own, beside the #2058
+decision on =s12q07= (=_/missing_codes.yml=).  The line, item, quantity
+and the other amount are kept; 10,000 is not touched.
+
+Counts (the issue's, and the 2026-12-16 entry's): 9,999 only in =s12q08=,
+only in =s12q09=, in both: panel 8 / 48 / 122, cross-section 22 / 52 / 96.
+The 2018-19 file's single 9,999 acquisition amount (the issue's
+"control") is not part of this ruling; it is decided under GH #2161
+(below).

@@ -386,7 +386,7 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     exists, or has the ``.dvc`` sidecar ``get_dataframe`` fetches through, at
     exactly that spelling (a case variant is a different key)."""
     shipped = list(_shipped())
-    assert len(shipped) == 30
+    assert len(shipped) == 44
     for country, path, d in shipped:
         sidecar = path.with_name(path.name + '.dvc')
         assert path.exists() or sidecar.exists(), (country, d.file)
