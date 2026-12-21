@@ -48,6 +48,12 @@ NOT_CARRIED = {
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
         "the roster carries neither"),
+    # GH #2084, ruling Q-2084r-F (2026-12-21): the valuation= records of the
+    # derived food tables.
+    "valuation_sources": "written by food valuation= only; the roster has no valuation",
+    "valuation_withheld_candidates": (
+        "written by food valuation= only; the roster has no valuation"),
+    "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
 }
 
 

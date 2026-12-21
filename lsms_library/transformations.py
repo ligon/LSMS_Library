@@ -4870,15 +4870,16 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     it.
 
     A :class:`~lsms_library.feature.Feature` call forwards ``valuation=``
-    and uses the Country calculation. Its ``attrs`` depend on the number
-    of countries in the result:
-
-    - **one country** -- a ``concat`` of a single frame, nothing to disagree
-      with, so the tallies COME THROUGH;
-    - **more than one** -- the frames' ``attrs`` disagree by construction, one
-      record per country, which lands in the ``{}`` row of the propagation rule
-      (``CLAUDE.md``, "Panel ID Transitive Chains"), so
-      ``attrs['valuation_sources']`` is ABSENT.
+    and uses the Country calculation.  The frames' ``attrs`` disagree by
+    construction, one record per country, so the concat drops them (the
+    ``{}`` row of the propagation rule, ``CLAUDE.md``, "Panel ID Transitive
+    Chains"); the ``valuation`` entry of ``feature._ATTRS_CARRIERS`` puts
+    them back keyed by country, ``attrs['valuation_sources'][country]``,
+    with ``valuation_withheld_candidates`` and ``valuation_prior_donors``,
+    for one country as for several (ruling Q-2084r-F, 2026-12-21).  Each is
+    the country's own record, so its amounts are in that country's
+    currency, also under ``numeraire=``, which converts columns, not
+    ``attrs``.
 
     Pooling the tallies across countries is deliberately NOT built: a pooled
     ``median_price: 280623`` would say nothing about WHICH country was imputed,

@@ -1676,6 +1676,92 @@ corrected.
   wins; MF4 drops `valuation_prior_donors` from the keys; MF5 re-attaches
   only when two or more countries are kept.
 
+### Q-2084r-F follow-up: one stale docstring, the currency of the carried amounts (2026-12-21)
+
+- `food_expenditures_from_acquired`'s docstring still said a pooled
+  `Feature` result has no `valuation_sources` and a one-country result
+  keeps the flat record.  It now describes the carrier.  The wider reader
+  sweep (`valuation_sources|valuation_withheld_candidates|valuation_prior_donors`
+  over `tests`, `docs`, `scripts`, `bench` and `lsms_library`) found no
+  other Feature-result reader.
+- The carried `amount`s are each country's own, in its own currency, also
+  under `numeraire=`: `conversion.convert` saves `df.attrs` and restores
+  them unchanged (`conversion.py:285-298`), converting columns only.  The
+  guide now says so.  Measured (`fw-num-d0670a7`, warm root): on the
+  Guatemala + Tanzania pair, `numeraire='PPP-2017'` takes `Expenditure`'s
+  sum from 904,482,358.07 to 4,215,438.35, and all three carried records
+  are equal to the unconverted call's (Tanzania's withheld high-tail
+  amount stays 162,862,654.79 TZS), as is `Country('Tanzania')` under the
+  same `numeraire=`.
+- Hashes for this follow-up (`fw-ci2-d0670a7`): 0 of 559 / 2,345 / 45 /
+  38 (a docstring; `_build_registry._norm` drops docstrings).  docgen
+  check passes.
+- **`d0670a7b6` broke one CI test that the 13-file run did not include.**
+  The full data-free CI selection on `d0670a7b6` plus this follow-up
+  (`fw-ci2-d0670a7`) gave 1 failed, 20,387 passed, 6,449 skipped,
+  4 xfailed.  The failure was
+  `test_gh1136_roster_derived_attrs.py::test_two_waves_carry_what_the_roster_carries`.
+  That test requires every key in `feature._CARRIED_ATTRS_KEYS` either to
+  ride the roster-derived path or to be listed in its `NOT_CARRIED` with a
+  reason.  The three valuation keys are now listed there: they are
+  written by food `valuation=` only, and the roster has no valuation.
+  The full selection again, on `d0670a7b6` plus this follow-up
+  (`fw-ci3-d0670a7`, data-free, `-n 14 --dist=loadfile --timeout=600
+  --timeout-method=thread`): 20,388 passed, 6,449 skipped, 4 xfailed,
+  0 failed (21m23s).  Hashes 0 / 0 / 0 / 0 and the docgen check pass in
+  the same step.
+
+### Cross-lane: AGENTS.md conflicts with `sweep/trivial-20261221` (2026-12-21)
+
+My earlier note that every 12-19 to 12-21 sweep branch merges clean with
+this lane is no longer true.  `sweep/trivial-20261221` at `44856472d`
+(#1454) conflicts in `AGENTS.md`.  Base `04325397a` merges clean with it,
+so the cause is this lane's `d842f3b81` (#2089).  Both commits edit the
+one-line GH #1042 paragraph ("An item-level 'no kg factor'"), in disjoint
+sentences:
+
+- trivial rewrites the `u.org` / `no_kg_factor.yml` "still stale"
+  sentences;
+- this lane rewrites the "Cost, measured" clause.
+
+The two edits commute (checked: applying each to the other's line gives
+the same text).  The both-sides file and the exact old/new spans are in
+`sue-compute/out/fw-crosslane-20261221/` (`AGENTS.both-sides.md`, md5
+`4c4ff9e0`; `spans.txt`).
+
+**At the development merge**, "resolve in favour of this branch" on that
+line would silently delete trivial's #1454 sentence if trivial is in
+`development` by then.  The both-sides text is the right resolution for
+that paragraph.
+
+Two consequences of #2089 for the trivial lane:
+
+- `GhanaLSS/_/no_kg_factor.yml` lines 10-11 still say "A .yml sibling of
+  data_scheme.yml is NOT a build input, so editing this file moves no
+  cache hash".  That is false once #2089 is in: the file's bytes, comments
+  included, are in every GhanaLSS L2-country hash.  The trivial lane edits
+  the adjacent lines 12-13, so a fix here would conflict with it.
+  Proposed wording, for whichever lane the coordinator picks: "Since GH
+  #2089 the file's bytes (comments included) are hashed into every
+  L2-country hash of the country, because a script that builds from the
+  Country food API (Uganda nutrition) bakes the declaration into its
+  parquet; Wave._input_hash does not read it."
+- The trivial lane's "0 hashes" for its edit to that file holds on its own
+  base only.  With #2089 in, the same bytes move every GhanaLSS
+  L2-country hash (not the L2-wave ones).  If trivial lands after a
+  re-warm of this lane, GhanaLSS re-warms twice.
+
+**Coordinator ruling, 2026-12-21.** #2227 (`sweep/trivial-20261221`) lands
+first.  At this lane's development merge after that:
+
+- keep both sides' sentences in the #1042 paragraph, using
+  `fw-crosslane-20261221/AGENTS.both-sides.md`'s text (approved), and do
+  not resolve "ours";
+- fix `GhanaLSS/_/no_kg_factor.yml` lines 10-11 on THIS lane in the same
+  merge, with the wording above.
+
+The double GhanaLSS re-warm is accepted.
+
 ## Slips (for the coordinator)
 
 - **Closing keywords in two published commit messages**, against the "(issue

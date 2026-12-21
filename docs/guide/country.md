@@ -331,6 +331,10 @@ pooled = ll.Feature("food_expenditures")(["Guatemala", "Tanzania"],
 print(pooled.attrs["valuation_sources"]["Guatemala"]["candidates_quantity_implausibly_low"])
 ```
 
+Each country's record is the one `Country(...)` reports, so its `amount`s
+are in that country's own currency, also under `numeraire=`, which
+converts the frame's columns and not its `attrs`.
+
 ### Filling purchase gaps (opt-in)
 
 `valuation="purchase_gap_median"` fills a gap: a purchase with a positive
