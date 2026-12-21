@@ -3720,7 +3720,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         and only at those the purchase-gap predicate lets donate: a purchase
         whose ``Derivation`` marks an amount estimated from other households,
         a suspect lot or a withheld value is withheld (ruling Q-2084 (b),
-        2026-12-20; see ``purchase_gap_median``). This is
+        2026-12-20; see ``purchase_gap_median``).  Only that ``Derivation``
+        half of the predicate applies: a purchase whose quantity Site Q flags
+        still donates here (ruling R11 withholds it from the purchase-gap
+        rung alone; whether it should here is with the maintainer). This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3733,7 +3736,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         (``value_col / quantity_col``), less the purchases the purchase-gap
         predicate withholds (ruling Q-2084 (b), 2026-12-20: a non-purchase is
         never priced from an amount estimated from other households, a
-        suspect lot or a withheld value).  The ladder walks *geo* finest ->
+        suspect lot or a withheld value).  As for ``own_price``, a purchase
+        whose quantity Site Q flags still donates (R11 is the purchase-gap
+        rung's alone; with the maintainer).  The ladder walks *geo* finest ->
         coarsest and takes the median of the finest cell with at least
         *threshold* priced observations, with an unconditional national
         fallback.  Cells are ``(geo, t, j, u)``: ``t`` is in the item key
@@ -3889,7 +3894,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             purchases that donate); ``withheld_rows`` and ``withheld_by_key``
             (pool rows whose ``Derivation`` is in a non-donor class of
             :data:`PURCHASE_GAP_DONOR_CLASSES`, e.g. Niger 2018-19's GH #1708
-            local median); and per rung ``valued``,
+            local median; a purchase Site Q flags is not withheld from these
+            rungs); and per rung ``valued``,
             ``from_cell_with_withheld`` (rows priced from a cell that lost at
             least one withheld purchase) and
             ``amount_from_cell_with_withheld``, ``None`` when the provenance
@@ -4036,7 +4042,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # a withheld value.  The non-purchase rungs withhold it as a donor, by the
     # purchase-gap rung's own predicate, so no rung prices from one; *prior*
     # marks the withheld rows for the record below.  No Derivation column:
-    # provenance unknown, nothing withheld.
+    # provenance unknown, nothing withheld.  Only the Derivation half: a
+    # purchase whose quantity Site Q flags still donates to these two rungs
+    # (R11's exclusion is the purchase-gap rung's; a maintainer question).
     run_prior = any(r in VALUATION_RUNGS for r in rungs)
     rung_pool = pool
     prior = prior_detail = None

@@ -289,8 +289,10 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     donor_prior_assignments counts the purchases withheld from the cell
     because their amount is itself an estimate (a non-donor Derivation
     class, e.g. Niger's GH #1708 local median; ruling Q-2084 (b)); they do
-    not donate.  NA when the frame has no Derivation column, so provenance
-    is unknown and nothing is withheld (GH #2084).
+    not donate.  A purchase whose quantity Site Q flags is not withheld
+    from these rungs (only from the purchase-gap rung, R11).  NA when the
+    frame has no Derivation column, so provenance is unknown and nothing
+    is withheld (GH #2084).
     ValuationSource 'reported' means the input already carried an amount,
     which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts
