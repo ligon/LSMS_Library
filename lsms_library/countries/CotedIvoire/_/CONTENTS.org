@@ -1023,7 +1023,9 @@ the other 20 CotedIvoire tables (step =ea-q6-civ=).  A household
 whose every seed line was 350 (936 of 1,173) now has no =seed_kg= row; 115
 households had some seed lines at 350 and some not, and their =seed_kg= is now
 the sum of the lines that remain, a lower bound.  For nitrogen the counts are
-977 and 402 of 2,004 households with a nitrogen-bearing input.  The nitrogen
+977 and 402 of 2,004 households with a nitrogen-bearing input.  [2026-12-21:
+not every one of the 115 and 402 keeps a lower total; see "Served level",
+below.]  The nitrogen
 total moves less than the seed total because Tonne-unit lines, none of them
 350, carry much of it (125 Tonne NPK rows are 38.2% of the NPK slot's
 kilograms, § GH #1445).  The quantity screen
@@ -1033,6 +1035,34 @@ moves, NPK 1,350 -> 2,100 kg).  Each read of the file files a tier-B report
 
 Cost: =missing_codes.yml= is a named build input of every CotedIvoire wave, so
 all CotedIvoire hashes move (one CotedIvoire re-warm) and no other country's.
+
+*2026-12-21 -- served level (review of PR #2205, F3).*  The 115 and 402
+count households with some lines at 350.  What a user meets is the served
+total, and measured on the =ea-q6-ba= frames (=scripts-ehcvma/efu_f3.py=,
+=efu_f3b.py=, step =efu-a2=):
+
+- *Seed, the 115:* 99 keep a lower =seed_kg=; 16 lose their row, because
+  every other seed line they report is in =Charrette=, which has no
+  kilograms.  The 936 lose their row.
+- *Nitrogen, the 402:* 312 keep a lower =nitrogen_kg=; 67 lose their row
+  (their other lines are organic or in =Charrette=); 19 are unchanged,
+  because their 350 lines are organic manure or compost (refused a share,
+  GH #867) or =Phosphate= (share 0.0), which =nitrogen_kg= does not count;
+  4 never had a row.  Of the 977, 872 lose their row and 105 never had one.
+
+So the lower-bound totals a user can meet are 99 seed and 312 nitrogen
+households.  Ruling G11 (2026-12-20; PR #2223, not merged when this was
+written) records such households in =attrs['seed_partial_plots']= and
+=attrs['nitrogen_partial_plots']=, counting every served total that omits a
+line with no kilograms, whatever the reason.  Measured on that branch after
+#2205, 2018-19: =seed_kg= 100 partial households and 1,003 with no row,
+=nitrogen_kg= 398 and 1,166, against 18 / 51 and 236 / 240 on base
+development (organic lines are =refused_organic= whatever their quantity,
+and =Phosphate= has share 0.0).  The two definitions reconcile: the record's
+100 are the 99 above and 1 household already partial at base, and its 398
+are the 312 and the 19 unchanged above and 67 households with no 350 line
+that were partial at base (=.coder/ledger/sweep-input-partial-20261220.md=,
+"Côte d'Ivoire 2018-19: reproducing 115 / 402").
 
 
 *Not changed.*  =Purchased= / =Quantity_purchased= read =s16bq05= /
