@@ -44,8 +44,10 @@ Keys: ``i`` the wave's household id (W2/W3 ``household_id2``), ``j`` the crop th
 the wave's crop table (a code the table lacks passes as the code, a blank code is
 ``unknown_crop``), ``production_obs`` ``reported:s11:<holder>:<code>`` -- the
 coordinate ``crop_production`` gives a Farm-level section 11 sale -- with
-``:<line>`` appended where (household, holder, code) repeats (W4/W5
-``harvestedcrop_id``, W3 ``obs``, W2 the line's order among its repeats).
+``:<line>`` appended where (household, holder, code) repeats: the wave's line id
+(W4/W5 ``harvestedcrop_id``, W3 ``obs``) where it tells the repeats apart, else
+``#<k>``, the line's order among its repeats in the file (W2 always; W3's ``obs``
+repeats within a key).
 """
 from pathlib import Path
 
@@ -173,12 +175,17 @@ def _keys(t, spec, lab, num, helpers):
     obs = 'reported:s11:' + holder + ':' + token
     repeated = pd.DataFrame({'hh': hh, 'obs': obs}).duplicated(keep=False).to_numpy()
     if repeated.any():
+        # The wave's line id where it tells the repeats apart, else '#<k>', the
+        # line's order among its repeats in the file.
+        order = '#' + (pd.Series(1, index=num.index).groupby([hh, obs]).cumsum()
+                       .astype('string'))
+        suffix = order
         if spec['line']:
             line = num[spec['line']].apply(format_id).astype('string')
-        else:
-            line = (pd.Series(1, index=num.index).groupby([hh, obs]).cumsum()
-                    .astype('string'))
-        obs = obs.where(~repeated, obs + ':' + line)
+            clash = (pd.DataFrame({'hh': hh, 'obs': obs + ':' + line.fillna('')})
+                     .duplicated(keep=False) | line.isna())
+            suffix = line.where(~clash, order)
+        obs = obs.where(~repeated, obs + ':' + suffix)
     return pd.DataFrame({'t': t, 'i': hh.to_numpy(), 'j': j.to_numpy(),
                          'production_obs': obs.to_numpy()}), int(repeated.sum())
 
