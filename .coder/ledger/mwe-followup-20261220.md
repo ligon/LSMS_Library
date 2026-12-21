@@ -162,7 +162,9 @@ or a list to maintain for a nit.
 
 The comment in both `mapping.py` files says "A number the codebook does not
 list raises FiesCodeError instead of reading as a missing answer". That holds
-for Python numbers and for text matching `[+-]?\d+(?:\.\d*)?`. Measured
+for real numbers and for text matching `[+-]?\d+(?:\.\d*)?` (`\d` is any
+Unicode digit); a complex number such as `1+0j` reads as missing (the
+review's `fies_diff.txt`). Measured
 (`mwf-edges`, both waves alike): `'5e0'`, `'1e0'`, `'.5'`, `'inf'`, `'-inf'`
 and `'1,0'` read as missing; `'0.5'`, `'-1'`, `'9'` and float `inf` raise, and
 the message shows the parsed float (`'9'` gives "FIES answer 9.0"); full-width
@@ -184,13 +186,15 @@ re-warm is paid once. Not (c) or (d): no served path delivers text digits.
 
 ### Residual issue (draft)
 
-**Title:** `valuation_support(current=)`: refuse another country's rows, and
+**Title:** `valuation_support(current=)`: slice to the food's own country, and
 two smaller matching nits; FIES comment wording
 
 **Tier:** B. The `country` case gives silent wrong verdicts (a false
 `elsewhere` is possible), and the fix is clear once diagnosed: the rule
 `_scope` already applies to the food frame. The other parts are small
-conventions with a recommendation each; take or change them.
+conventions with a recommendation each; take or change them. B holds if the
+maintainer accepts recommendation (b) for the `country` case; if another
+option is wanted, the issue is C until that is ruled.
 
 **Body:**
 
@@ -256,11 +260,17 @@ On `9b1978096`:
   F5 test.
 - `7b32c2e3f` (issue 2085): F3 (CONTENTS opening, docstring "It"); F4 and F6
   tests.
-- the ledger commit (issues 2078, 2085): the lane ledger brought up to
+- `33d80b4cf` (issues 2078, 2085): the lane ledger brought up to
   `0d47d3c40` (F2, F3) and this ledger; also the step name in the F6 test's
   comment (`mwf-issue2`: the first attempt, `mwf-issue`, ran out of memory at
   4 GB during the cold build and measured nothing; both used the root
   `data/mwf-issue`).
+- `3dd30aca1`: no blank line at the end of this ledger (`git diff --check`).
+- the last commit (issues 2078, 2085): this ledger's final records (merge-tree
+  at the final head, the merged-tree runs, the final-head run) and, in
+  CONTENTS, "a real number" for "a Python number" and the Unicode-digit
+  case. Since `7b32c2e3f` every commit touches only `.coder/ledger`, a test
+  comment or `CONTENTS.org`, none of which any cache hash reads.
 
 ### Measurements
 
@@ -341,7 +351,9 @@ as F7 options (a)-(d) need, would move 26 tables and 52 wave hashes, the cost
 
 Runs, output to files under `scripts-mwf/logs/`:
 - `mwf-tests`: 103 files, data-free (`-m 'not requires_s3'`), `-n 2
-  --dist=loadfile`, fresh root: every `tests/test_*malawi*` file, the two
+  --dist=loadfile`, fresh root, on `0d47d3c40` with the first overlay (the
+  code and tests as committed in `5bdb9ae27` / `7b32c2e3f`; CONTENTS before
+  its step names were settled; neither ledger): every `tests/test_*malawi*` file, the two
   changed files, `test_gh2074_fies_wave.py`, `test_gh2077_fies_wave.py`,
   every test that names `food_audit` or names both `CONTENTS` and Malawi,
   `test_food_valuation_support.py`, `test_food_purchase_influence.py`,
@@ -351,9 +363,32 @@ Runs, output to files under `scripts-mwf/logs/`:
   `test_purchase_gap_valuation.py` (list: `scripts-mwf/tf.txt`): **3,426
   passed**, 8 skipped, 1 xfailed, 0 failed (1,682 s; skip reasons not
   captured).
-- `mwf-issue2`: the F6 test (`-m requires_s3`), cold root: 1 passed.
+- `mwf-issue2`: `meas_s3.py` measured the issue's table from a cold root
+  (586 s), then the F6 test (`-m requires_s3`) ran warm in that root: 1
+  passed (34 s).
 - `mwf-mut`, after the mutants, unmutated: both changed files with
   `requires_s3`, root `data/mwf-issue`: **88 passed**, 0 failed (569 s).
+- `mwf-final`, at `3dd30aca1` as published (no overlay), root
+  `data/mwf-issue`, `-n 2 --dist=loadfile`, `requires_s3` included: the two
+  changed files, `test_gh2077_fies_wave.py`, `test_food_valuation_support.py`,
+  `test_no_build_input_in_contents_org.py`, `test_failure_is_not_absence.py`:
+  **727 passed**, 0 skipped, 0 failed (141 s).
+- `mwf-mg123` / `mwf-mfw`: `3dd30aca1` merged in the node clone with
+  `sweep/framework-g123-20261220` (`5569ab5b8`, PR #2213; tree `652195cd7`)
+  and with `sweep/framework-20261220` (`3fb99fdb8`; tree `6e009fbae`) by
+  `git merge-tree --write-tree` + `git read-tree -u --reset` (no commit), each
+  in its own cold root. These two lanes change `_Support` and the
+  `median_price` donors (#2084: a purchase whose amount is itself an estimate
+  no longer donates), so they are the lanes that could move the F6 pin or the
+  `(t, i)` behaviour. The #2085 file, `requires_s3` included: **15 passed**
+  in each (655 s / 647 s, cold), so the pin holds on both merged trees;
+  `test_food_valuation_support.py` and the #2078 file, data-free: **143
+  passed** in each. The other lanes that touch `transformations.py`,
+  `country.py` or `local_tools.py` do so in plot inputs and labour
+  (labor-gate, input-partial, uganda-rulings, uganda-u15), the cache
+  machinery (cache) or crop-month and `Country` hooks (ehcvm-a,
+  nigeria-niger); none reaches food valuation, `sample()` or Malawi food, and
+  they were not run merged.
 
 Mutants (`mutants.py`; each applied alone, then restored; the tree checked
 clean of everything but the overlay afterwards):
@@ -373,25 +408,28 @@ the `requires_s3` test).
 
 ### Merge-tree
 
-`git merge-tree --write-tree <ref> HEAD`, read-only, at `7b32c2e3f`, after
-`git fetch`; every run exit 0 and 0 conflicts. "Shared" lists files both this
-follow-up and the lane change since their merge base.
+`git merge-tree --write-tree <ref> HEAD`, read-only, after `git fetch`; every
+run exit 0 and 0 conflicts. First at `7b32c2e3f` (table), then again at
+`3dd30aca1` against the tips then current (noted where a tip moved). "Shared"
+lists files both this follow-up and the lane change since their merge base.
 
 | ref | tip | merge base | shared files |
 |---|---|---|---|
 | `sweep/a5-sale-screen-20261220` (PR #2207) | `e43ea2f1a` | `04325397a` | `Malawi/_/CONTENTS.org` |
 | `sweep/cache-20261220` | `09ebe74ab` | `04325397a` | `Malawi/_/CONTENTS.org` |
-| `sweep/calendar-20261220` | `e30981acd` | `04325397a` | none |
+| `sweep/calendar-20261220` (PR #2222) | `e30981acd`, later `2acbc5f4a` | `04325397a` | none |
 | `sweep/ehcvm-a-20261220` (PR #2205) | `b95f77bdb` | `04325397a` | none |
-| `sweep/ehcvm-b-20261220` | `f78c80273` | `04325397a` | `food_audit.py` |
+| `sweep/ehcvm-b-20261220` (PR #2208 at `cd7ab42e5`) | `f78c80273`, later `4f237bc19` | `04325397a` | `food_audit.py` (an `ehcvm_unit_weight_spread` hunk) |
 | `sweep/ethiopia-2192-20261220` (PR #2198) | `8104131fa` | `04325397a` | none |
-| `sweep/framework-20261220` | `5f00a1cf1` | `04325397a` | `food_audit.py` |
-| `sweep/labor-gate-20261220` | `e8614e36d` | `04325397a` | none |
+| `sweep/framework-20261220` | `5f00a1cf1`, later `3fb99fdb8` | `04325397a` | `food_audit.py` (`_Support`, `valuation_support`; see below) |
+| `sweep/framework-g123-20261220` (PR #2213) | `5569ab5b8` (at `3dd30aca1` only) | `04325397a` | `food_audit.py` (as framework) |
+| `sweep/input-partial-20261220` | `328beb80a` (at `3dd30aca1` only) | `04325397a` | none |
+| `sweep/labor-gate-20261220` (PR #2200 at `82231a046`) | `e8614e36d`, later `930989fb7` | `04325397a` | none |
 | `sweep/nigeria-niger-20261220` (PR #2196) | `191d146ee` | `04325397a` | none |
 | `sweep/uganda-rulings-20261220` (PR #2206) | `044fd8dfb` | `04325397a` | none |
 | `sweep/uganda-u15-20261220` | `25cbe727c` | `04325397a` | none |
 | PR heads #2208 `cd7ab42e5`, #2200 `82231a046`, #2165 `bdb6268e6` | | | exit 0, 0 conflicts |
-| `development` | `2508f0483` | | exit 0, 0 conflicts |
+| `development` | `2508f0483`, later `0729410db` | | exit 0, 0 conflicts |
 
 
 ### Phase 3 -- verification
@@ -432,7 +470,8 @@ F1-F10. Docs and tests only: no behaviour changes, and no cache hash moves
   `FiesCodeError(ValueError)` fails it in each wave.
 - F6: the Malawi 2024-25 real-data test pins the issue's table (1,694 /
   889 households / MWK 7,450,487.98; District 201 / 123 / 351,389.87; Region
-  46 / 27 / 98,682.92; nothing unknown), re-measured cold on the merged tree;
+  46 / 27 / 98,682.92; nothing unknown), measured from a cold root on the
+  merged tree, then the test run warm in that root;
   "same needs two donors" fails it (298 against 201). These are served
   numbers: a change to Malawi's food, `sample()` or the price ladder can move
   them, and the pin then moves with its reason.
@@ -453,11 +492,23 @@ F9 (an unreachable guard) and F10 (the unserved 2019-20 panel FIES, already
 recorded in CONTENTS) are left as they are.
 
 **Verification** (job 43595150, private roots, BLAS pinned,
-`LSMS_BUILD_WORKERS=1`, `--dist=loadfile`): 103 files data-free, 3,426
-passed, 8 skipped, 1 xfailed, 0 failed; the F6 test cold, 1 passed; four
-mutants caught. `git merge-tree` against every 2026-12-20 lane, the open PR
-heads and `development`: 0 conflicts. `git diff --check` clean. Details,
-steps and scripts are in the ledger.
+`LSMS_BUILD_WORKERS=1`, `--dist=loadfile`):
+- 103 files data-free (on the code and tests as committed, before the
+  ledgers): 3,426 passed, 8 skipped, 1 xfailed, 0 failed.
+- The issue's table measured from a cold root, then the F6 test warm in that
+  root: 1 passed.
+- Four mutants, each caught.
+- At `3dd30aca1` as published, six files with `requires_s3`: 727 passed.
+- Merged in the node clone with the two lanes that change `_Support` and the
+  `median_price` donors (framework `3fb99fdb8`, framework-g123 `5569ab5b8`,
+  PR #2213), each cold: the #2085 file 15 passed (the F6 pin holds), the
+  #2078 file and `test_food_valuation_support.py` 143 passed.
+- `git merge-tree` against every 2026-12-20 lane, the open PR heads and
+  `development` (`0729410db`): 0 conflicts. `git diff --check` clean.
+
+Since `7b32c2e3f` the commits touch only the ledgers, a test comment and
+`CONTENTS.org`, which no cache hash reads. Details, steps and scripts are in
+the ledger.
 
 Sue (Malawi-Ethiopia owner)
 
