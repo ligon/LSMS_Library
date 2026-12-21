@@ -764,14 +764,22 @@ for other tables"): ruling 0b changed it for every script-path table.
 >   read of a pre-upgrade file in a country with no `_/Makefile` (13
 >   countries, 44 of 73 such reads) raises `_UnbuildableScriptWave`, naming
 >   the `Country(...)` call that rebuilds, until that call has run once;
->   `market=` lookups hand that case to the Country loader.
+>   `market=` lookups hand that case to the Country loader.  (Corpus and
+>   upgrade ran on the patch before its last change, the stamp hand-on
+>   below; the make-backend cells, the 252 test files that exercise
+>   script-path waves and every lane's own tests ran on the final code.)
+> - Make backend: a producer that re-launches wave scripts inside a country
+>   recipe (Niger's `wave_producers.py`) hands its children the stamp it was
+>   launched with.  Niger's five compilers, Tanzania `livestock` and
+>   `shocks`, and Mali `crop_production` under `LSMS_BUILD_BACKEND=make`:
+>   frames equal to base, cold and warm.
 > - `LSMS_NO_CACHE`: a script-path wave file is served only if this process
 >   built it.  `assume_cache_fresh`: serves `var/` and never reaches the
 >   gate.  Warm cost of the check: 0.14-0.19 ms per visit.
 > - Hash: no move beyond the one corpus re-warm #1069 already pays; a no-op
 >   in any of the eight stamp helpers moves 0 of 559 / 2,345 / 45 / 38.
 > - Tests: `tests/test_gh2079_script_wave_stamp.py` (32), and pins or
->   fixtures updated in 14 files; the whole suite was run in four parts in
+>   fixtures updated in 15 files; the whole suite was run in four parts in
 >   private roots, and every failure was traced (ledger §7.3).  Eight
 >   mutants, all caught.  -- Sue (cache owner)
 
@@ -836,6 +844,10 @@ xpassed (as at `p2079e`), 1 failed:
 `test_table_structure.py::TestCachePopulation::test_at_least_one_country_has_cached_data`,
 which needs a populated data root and fails at base in an empty private
 root (§7.3).  The rest of the suite (623 files) ran on `p2079f` only.
+
+One correction to a published message: the #2079 commit body says "pins and
+fixtures in 14 files"; `2d7dc0fdb` changes 15 existing test files beside the
+new one.
 
 **Merge with the other lanes.**  `git merge-tree` against `09ebe74ab`,
 pairwise and sequentially in this order, at the tips of 17:15: all clean --
