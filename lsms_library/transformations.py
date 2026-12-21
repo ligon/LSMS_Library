@@ -3826,13 +3826,18 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``valuation_households``
             how many OTHER households' purchases the serving cell held
             (nullable integer; NA off the filled rows).
+
+        and, when a purchase-gap rung, ``own_price`` or ``median_price`` ran:
+
         ``valuation_withheld``
             ``'quantity_implausibly_high'`` or ``'quantity_implausibly_low'``
-            on a gap left blank because Site Q's upper or lower rule names its
+            on a row left blank because Site Q's upper or lower rule names its
             quantity (:func:`lsms_library.quantity_audit.implausible_quantities`,
-            ruling R11, :data:`PURCHASE_GAP_WITHHELD`); NA on every other row.
+            :data:`PURCHASE_GAP_WITHHELD`): a gap (ruling R11), or a
+            non-purchase candidate (ruling Q-2084r); NA on every other row.
 
-        Two records ride on ``.attrs`` (three with a purchase-gap rung):
+        Two records ride on ``.attrs``, plus one with a purchase-gap rung and
+        two with ``own_price`` or ``median_price``:
 
         ``valuation_sources``
             ``{source: n_rows}`` over the INPUT rows.  The four
@@ -3844,6 +3849,12 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``purchases_without_unit`` count candidates and paid purchases
             excluded from unit pricing because their unit is unidentified
             or value-only. These counts describe the input acquisitions.
+            With ``own_price`` or ``median_price``,
+            ``candidates_quantity_implausibly_high`` and
+            ``candidates_quantity_implausibly_low`` count the candidates with
+            a positive quantity and an identified unit whose quantity Site Q
+            names in that tail (ruling Q-2084r; never priced, disjoint from
+            the two counts before them).
             With a purchase-gap rung the five :data:`ALL_VALUATION_SOURCES`
             partition the frame, and ``purchase_gaps`` counts the purchased
             rows with a positive quantity and no amount, of which
@@ -3900,6 +3911,17 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``amount_from_cell_with_withheld``.  A row whose every donor was
             withheld is not priced by that rung.  ``ValuationSource == 'reported'`` means the input
             already carried an amount, which may itself be such an estimate.
+        ``valuation_withheld_candidates``
+            only with ``own_price`` or ``median_price`` (ruling Q-2084r,
+            maintainer 2026-12-21, "Blank and count, like R11"): the
+            candidates left blank because Site Q flags their own quantity,
+            per tail, ``quantity_implausibly_high`` and
+            ``quantity_implausibly_low``, each ``rule``, ``rows``,
+            ``priceable`` (those a rung would have priced), ``amount`` (what
+            the first rung in the caller's order that offered a price would
+            have filled), ``rungs`` (priceable rows by that rung),
+            ``by_source`` (rows by ``s``) and ``by_key``.  A non-purchase
+            row that carries an amount is never withheld.
 
     Notes
     -----
@@ -4048,7 +4070,28 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # marks every withheld row for the record below.
     rung_pool = pool
     prior = prior_detail = None
+    # Ruling Q-2084r (maintainer, 2026-12-21, "Blank and count, like R11"):
+    # a non-purchase candidate whose OWN quantity Site Q flags, in either
+    # tail, is not priced by own_price or median_price, since a price times a
+    # wrong quantity is a wrong amount.  R11's verdict (the flags above, on
+    # the whole frame) and R11's accounting: only *eligible* rows are judged,
+    # so the counts are disjoint from the unit and quantity ones; a row that
+    # already carries an amount is untouched; and the offer the row would
+    # have had is still computed, so the amount left blank is stated.
+    cand_eligible = eligible
     if run_prior:
+        cand_withheld_by = {}
+        claimed_c = np.zeros(n, dtype=bool)
+        for tail, flagged in flags.items():   # the tails are disjoint anyway
+            cand_withheld_by[tail] = eligible & flagged & ~claimed_c
+            claimed_c |= cand_withheld_by[tail]
+        cand_withheld = eligible & implausible
+        cand_eligible = eligible & ~implausible
+        cand_offer = np.full(n, np.nan)
+        cand_offer_rung = np.full(n, None, dtype=object)
+        if _support is not None:
+            _support.withhold({PURCHASE_GAP_WITHHELD[tail]: mask
+                               for tail, mask in cand_withheld_by.items()})
         if 'Derivation' in df.columns:
             rung_pool, prior_detail = _purchase_gap_donors(df, pool)
         else:
@@ -4095,7 +4138,12 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                 offered, geo_levels_used, rung_prior = _median_price_rung(
                     df, t, j, u, value, qty, rung_pool, geo=geo,
                     threshold=threshold, support=_support, prior=prior)
-            take = eligible & np.isnan(price) & (~np.isnan(offered))
+            # Q-2084r: the first rung in the caller's order that offers a
+            # withheld candidate a price states what it would have filled.
+            held = cand_withheld & np.isnan(cand_offer) & (~np.isnan(offered))
+            cand_offer = np.where(held, offered, cand_offer)
+            cand_offer_rung = np.where(held, rung, cand_offer_rung)
+            take = cand_eligible & np.isnan(price) & (~np.isnan(offered))
             cell_prior = np.where(take, rung_prior, cell_prior)
             if _support is not None and rung == 'median_price':
                 _support.observe_prior(np.where(take, rung_prior, np.nan))
@@ -4115,9 +4163,18 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             np.where(filled, gap_level, None), dtype='string')
         columns['valuation_households'] = pd.arrays.IntegerArray(
             np.where(filled, gap_households, 0).astype('int64'), ~filled)
-        # Why a gap was left blank where a rule, not the ladder, refused it.
+    if run_gap or run_prior:
+        # Why a row was left blank where a rule, not the ladder, refused it:
+        # a gap (R11) or a non-purchase candidate (Q-2084r).  The two sets are
+        # disjoint (purchased against not purchased).
+        held_by = {t: np.zeros(n, dtype=bool) for t in PURCHASE_GAP_WITHHELD}
+        for t_ in PURCHASE_GAP_WITHHELD:
+            if run_gap:
+                held_by[t_] = held_by[t_] | withheld_by[t_]
+            if run_prior:
+                held_by[t_] = held_by[t_] | cand_withheld_by[t_]
         columns['valuation_withheld'] = pd.array(
-            np.select([withheld_by[t] for t in PURCHASE_GAP_WITHHELD],
+            np.select([held_by[t_] for t_ in PURCHASE_GAP_WITHHELD],
                       list(PURCHASE_GAP_WITHHELD.values()), None),
             dtype='string')
     out = pd.DataFrame(columns, index=df.index)
@@ -4130,6 +4187,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     counts['candidates_without_quantity'] = int((candidate & ~has_quantity).sum())
     counts['candidates_without_unit'] = int((candidate & has_quantity & ~has_unit).sum())
     counts['purchases_without_unit'] = int((paid & has_quantity & ~has_unit).sum())
+    if run_prior:
+        # Q-2084r: candidates left blank because Site Q flags their own
+        # quantity, per tail; disjoint from the two counts above.
+        for tail, reason in PURCHASE_GAP_WITHHELD.items():
+            counts['candidates_' + reason] = int(cand_withheld_by[tail].sum())
     if run_gap:
         # Recipients: purchased rows with a positive quantity and no amount
         # (blank, or zero, which this function reads as unreported).  Not
@@ -4175,6 +4237,23 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     if run_prior:
         out.attrs['valuation_prior_donors'] = _prior_donor_record(
             rungs, source, valued, cell_prior, rung_pool, prior, prior_detail)
+        cand_amount = cand_offer * qty
+
+        def _candidate_detail(tail):
+            rows = cand_withheld_by[tail]
+            held = rows & np.isfinite(cand_offer)
+            return {'rule': f'quantity_audit.implausible_quantities, tail {tail}',
+                    'rows': int(rows.sum()),
+                    'priceable': int(held.sum()),
+                    'amount': float(np.nansum(np.where(held, cand_amount, np.nan))),
+                    'rungs': {r: int((held & (cand_offer_rung == r)).sum())
+                              for r in rungs if r in VALUATION_RUNGS},
+                    'by_source': {str(k): int(v) for k, v in
+                                  pd.Series(s[rows]).value_counts(sort=False).items()},
+                    'by_key': _derivation_key_counts(df, rows)}
+        out.attrs['valuation_withheld_candidates'] = {
+            reason: _candidate_detail(tail)
+            for tail, reason in PURCHASE_GAP_WITHHELD.items()}
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
@@ -4843,7 +4922,8 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         valuation_attrs = {k: valued.attrs[k] for k in
                            ('valuation_sources', 'valuation',
                             'valuation_geo_levels', 'valuation_purchase_gaps',
-                            'valuation_prior_donors')
+                            'valuation_prior_donors',
+                            'valuation_withheld_candidates')
                            if k in valued.attrs}
     if _observe_valuation is not None:
         # Country-only read-time disclosure. Observe the original zeros and

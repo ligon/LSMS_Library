@@ -259,3 +259,146 @@ def test_valuation_support_counts_a_site_q_withheld_purchase():
     want = rows.xs("want", level="i")
     assert want.ValuationSource.iloc[0] == "median_price"
     assert want.donor_prior_assignments.iloc[0] == 1
+
+
+# ---------------------------------------------------------------------------
+# Ruling Q-2084r (maintainer, 2026-12-21, "Blank and count, like R11"): a
+# candidate whose OWN quantity Site Q flags, in either tail, is not priced
+# by median_price or own_price, and is counted the way R11 counts a gap.
+# ---------------------------------------------------------------------------
+
+V_DONORS = [buy("vb1", "V", 20.), buy("vb2", "V", 22.)]
+WITHHELD = tr.PURCHASE_GAP_WITHHELD
+
+
+def _recipient(q, s="produced", amount=np.nan, unit="kg", hh="big"):
+    return ("1", hh, "V", "rice", unit, s, q, amount, None)
+
+
+@pytest.mark.parametrize("s", ["produced", "inkind"])
+@pytest.mark.parametrize("tail,q", [("high", 10_000.), ("low", 0.001)])
+def test_median_price_leaves_a_flagged_candidate_blank(tail, q, s):
+    frame = _food(_site_q_cell() + V_DONORS + [_recipient(q, s=s), own("want", "V")])
+    out = _valued(frame)
+    reason = WITHHELD[tail]
+    other, = [r for r in WITHHELD.values() if r != reason]
+    big = out.xs("big", level="i").iloc[0]
+    assert big.ValuationSource == "none" and np.isnan(big.Expenditure)
+    assert np.isnan(big.valuation_price) and big.valuation_withheld == reason
+    # The ordinary candidate beside it is priced as before: V holds two
+    # donors, so the national median of 10.
+    want = out.xs("want", level="i").iloc[0]
+    assert want.ValuationSource == "median_price" and want.valuation_price == 10.
+    assert pd.isna(want.valuation_withheld)
+    counts = out.attrs["valuation_sources"]
+    assert counts["candidates_" + reason] == 1 and counts["candidates_" + other] == 0
+    assert counts["none"] == 1 and counts["median_price"] == 1
+    rec = out.attrs["valuation_withheld_candidates"]
+    assert rec[reason]["rows"] == rec[reason]["priceable"] == 1
+    assert rec[reason]["amount"] == pytest.approx(10. * q)
+    assert rec[reason]["rungs"] == {"median_price": 1}
+    assert rec[reason]["by_source"] == {s: 1} and rec[reason]["by_key"] == {}
+    assert rec[other]["rows"] == 0 and rec[other]["amount"] == 0.0
+
+
+def test_own_price_leaves_a_flagged_candidate_blank():
+    rows = _site_q_cell() + [buy("big", "V", 30.), _recipient(10_000.),
+                             buy("m", "V", 15.), own("m", "V")]
+    out = _valued(_food(rows), "own_price")
+    produced = out.xs("produced", level="s")
+    big = produced.xs("big", level="i").iloc[0]
+    assert big.ValuationSource == "none" and big.valuation_withheld == WITHHELD["high"]
+    assert produced.xs("m", level="i").valuation_price.iloc[0] == 15.
+    rec = out.attrs["valuation_withheld_candidates"][WITHHELD["high"]]
+    assert rec["priceable"] == 1 and rec["amount"] == pytest.approx(30. * 10_000.)
+    assert rec["rungs"] == {"own_price": 1}
+
+
+@pytest.mark.parametrize("order,price", [(("own_price", "median_price"), 30.),
+                                         (("median_price", "own_price"), 10.)])
+def test_the_amount_is_the_first_offer_in_the_callers_order(order, price):
+    # big's own purchase prices it at 30; V holds one donor, so the median
+    # rung offers the national median, 10.
+    out = _valued(_food(_site_q_cell() + [buy("big", "V", 30.), _recipient(10_000.)]), order)
+    rec = out.attrs["valuation_withheld_candidates"][WITHHELD["high"]]
+    assert rec["amount"] == pytest.approx(price * 10_000.)
+    assert rec["rungs"] == {order[0]: 1, order[1]: 0}
+    assert out.xs("produced", level="s").ValuationSource.iloc[0] == "none"
+
+
+def test_an_unpriceable_flagged_candidate_is_counted_and_states_no_amount():
+    # big made no purchase, so own_price offers it nothing.
+    cell = [r[:4] + ("tin",) + r[5:] for r in _site_q_cell()]
+    big = ("1", "big", "V", "rice", "tin", "produced", 10_000., np.nan, None)
+    out = _valued(_food(cell + [big]), "own_price")
+    rec = out.attrs["valuation_withheld_candidates"][WITHHELD["high"]]
+    assert rec["rows"] == 1 and rec["priceable"] == 0 and rec["amount"] == 0.0
+    assert rec["rungs"] == {"own_price": 0}
+
+
+def test_a_candidate_with_an_amount_is_never_withheld():
+    frame = _food(_site_q_cell() + V_DONORS + [_recipient(10_000., amount=500.)])
+    out = _valued(frame)
+    big = out.xs("big", level="i").iloc[0]
+    assert big.ValuationSource == "reported" and big.Expenditure == 500.
+    assert pd.isna(big.valuation_withheld)
+    assert out.attrs["valuation_sources"]["candidates_quantity_implausibly_high"] == 0
+
+
+def test_the_count_is_disjoint_from_the_unit_count():
+    from lsms_library.quantity_audit import implausible_quantities
+    frame = _food(_site_q_cell() + V_DONORS + [_recipient(10_000., unit="---")])
+    assert implausible_quantities(frame, "Quantity", table="food_acquired",
+                                  tail="high")[-1]
+    out = _valued(frame)
+    counts = out.attrs["valuation_sources"]
+    assert counts["candidates_without_unit"] == 1
+    assert counts["candidates_quantity_implausibly_high"] == 0
+    assert pd.isna(out.valuation_withheld.iloc[-1])
+
+
+def test_a_purchase_gap_call_marks_only_gaps():
+    gap = ("1", "g", "V", "rice", "kg", "purchased", 10_000., np.nan, None)
+    frame = _food(_site_q_cell() + V_DONORS + [gap, _recipient(10_000.)])
+    out = tr.food_acquired_valued(frame, "purchase_gap_median")
+    assert "valuation_withheld_candidates" not in out.attrs
+    assert "candidates_quantity_implausibly_high" not in out.attrs["valuation_sources"]
+    assert out.valuation_withheld.iloc[-2] == WITHHELD["high"]
+    assert pd.isna(out.valuation_withheld.iloc[-1])
+    both = _valued(frame, ("purchase_gap_median", "median_price"))
+    assert (both.valuation_withheld.iloc[-2:] == WITHHELD["high"]).all()
+    assert both.attrs["valuation_sources"]["purchase_gaps_quantity_implausibly_high"] == 1
+    assert both.attrs["valuation_sources"]["candidates_quantity_implausibly_high"] == 1
+
+
+def test_valuation_support_marks_a_withheld_candidate():
+    frame = _food(_site_q_cell() + V_DONORS + [_recipient(10_000.), own("want", "V")])
+    rows = valuation_support(frame, threshold=3).rows
+    big = rows.xs("big", level="i").iloc[0]
+    assert big.valuation_status == WITHHELD["high"]
+    assert big.ValuationSource == "none" and pd.isna(big.valuation_level)
+    assert rows.xs("want", level="i").valuation_status.iloc[0] == "imputed"
+
+
+def test_food_expenditures_carries_the_withheld_candidates():
+    frame = _food(_site_q_cell() + V_DONORS + [_recipient(10_000.), own("want", "V")])
+    out = tr.food_expenditures_from_acquired(frame, basis="total",
+                                             valuation="median_price", threshold=3)
+    rec = out.attrs["valuation_withheld_candidates"][WITHHELD["high"]]
+    assert rec["rows"] == 1 and rec["amount"] == pytest.approx(100_000.)
+    assert out.attrs["valuation_sources"]["candidates_quantity_implausibly_high"] == 1
+    # Withheld means not served: big has no other acquisition.
+    assert "big" not in set(out.index.get_level_values("i"))
+
+
+def test_coverage_counts_the_withheld_candidates():
+    from lsms_library._food_expenditure_coverage import _count_coverage
+    frame = _food(_site_q_cell() + V_DONORS + [_recipient(10_000.), own("want", "V")])
+    sources = {"1": {"produced": {"file": "fixture"}}}
+    produced = _count_coverage(frame, _valued(frame), sources)["1"]["roles"]["produced"]
+    assert produced["imputed"] == 1 and produced["remaining_unvalued"] == 1
+    assert produced["withheld_quantity_implausibly_high"] == 1
+    assert produced["withheld_quantity_implausibly_low"] == 0
+    gap_only = tr.food_acquired_valued(frame, "purchase_gap_median")
+    record = _count_coverage(frame, gap_only, sources)["1"]["roles"]["produced"]
+    assert not any(k.startswith("withheld_") for k in record)

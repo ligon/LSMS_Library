@@ -4531,7 +4531,7 @@ This is an analyst diagnostic. The available evidence does not establish
 a replacement amount or justify an automatic exclusion. All served values,
 eligibility rules, flags and registered inputs remain unchanged.
 
-* 2026-12-20 -- the #1708 revaluations no longer price non-purchases (GH #2084, rulings Q-2084)
+* 2026-12-20 -- the #1708 revaluations no longer price non-purchases (GH #2084, rulings Q-2084 and Q-2084r)
 
 /Ruling (maintainer, 2026-12-20, Q-2084 (b)): withhold the estimated donors in every rung./
 The 9,355 2018-19 purchases that carry both
@@ -4570,7 +4570,21 @@ withheld on both counts counted once, under its key), and no Niger valued
 row moves: each of the three valuations above is frame-equal with and
 without this half, at the totals ruling (b) left (XOF 480,475,428,
 431,779,644 and 480,836,674; warm private root).  Eight other food
-countries move; the counts are in AGENTS.md (§ purchase-gap valuation).
+countries move; the counts are in AGENTS.md (§ purchase-gap valuation) and
+in each of those countries' CONTENTS.org.
+
+/Ruling (maintainer, 2026-12-21, Q-2084r, "Blank and count, like R11"): a
+produced or gifted acquisition whose own quantity Site Q flags, in either
+tail, is left unvalued by these two rungs and counted per tail/
+(=attrs['valuation_sources']=, =candidates_quantity_implausibly_high= and
+=_low=; =attrs['valuation_withheld_candidates']=, with the amount a rung
+would have filled).  In Niger that is 8 acquisitions, all high (6 produced,
+2 in kind; 2011-12 4, 2014-15 4; quantities 350 to 3,021), none of them in
+2018-19 or 2021-22, so the #1708 rows above do not move.  =median_price= had
+priced all 8: XOF 480,475,428 -> 475,564,128 (-4,911,300).  =own_price= had
+priced 1, in 2011-12: 431,779,644 -> 430,679,644.  The tuple: 480,836,674
+-> 475,825,374 (-5,011,300).  Cold private root, =ef6d7bbe4= against the
+same plus the rule.
 
 * 2026-11-13 -- crop_production: survey kilograms against their sale prices (GH #1559)
 

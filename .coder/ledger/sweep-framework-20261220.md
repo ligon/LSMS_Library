@@ -109,14 +109,15 @@ Per item, below.
   quantity Site Q flags, both tails, R11's predicate and accounting.  Done
   in `7a3bf9569` (group 4; #2213 stays at `5569ab5b8`); `af1997cd9`'s text
   is replaced there.
-- **Q-2084r (recipient side; open, not built).**  The ruling covers donors.
+- **Q-2084r (recipient side).**  The ruling covers donors.
   On the gap rung R11 also leaves unvalued a GAP whose own quantity Site Q
   flags (the recipient), since price x a wrong quantity is a wrong amount.
-  `median_price` and `own_price` do not: a produced or gifted row whose
-  quantity Site Q flags is still valued at the cell's price times that
-  quantity (read from `food_acquired_valued`; not measured).  Options: (a)
-  leave it, as now; (b) withhold such recipients too, counted per tail as
-  R11 counts gaps.  For the maintainer; nothing built.
+  `median_price` and `own_price` did not: a produced or gifted row whose
+  quantity Site Q flags was still valued at the cell's price times that
+  quantity.  Options: (a) leave it; (b) withhold such recipients too,
+  counted per tail as R11 counts gaps.  **Ruled (b)** (maintainer,
+  2026-12-21, relayed by the coordinator: "Blank and count, like R11"),
+  for group 4; built and measured in the #2084 section.
 - **Q-2012 (object columns at the writer): decided in the lane, at the
   coordinator's request ("if it fits, include it and say so").**  The
   writer now also stores an all-number object column as a number, in its
@@ -847,6 +848,14 @@ Per item, below.
     households, MWK 351,389.87), Region 46 (27, MWK 98,682.92).  Whichever
     of the two PRs merges second moves the one number, 7450487.98 ->
     7451735.48.
+    **Superseded by Q-2084r (below):** with the recipient rule, the same
+    merge (`313659f04` = the Q-2084r candidate + `c88401677`, scratch,
+    `fw-q2084r-ef6d7be`) reads 1,693 rows (was 1,694), 889 households, MWK
+    2,826,735.48 (-4,625,000: one v-level valuation of a candidate Site Q
+    flags is withheld); District 201 elsewhere (123 households, MWK
+    351,389.87) and Region 46 (27, MWK 98,682.92) unchanged.  So the pin
+    to set at the merge of `development` is rows 1,693 and MWK
+    2,826,735.48, not 7,451,735.48.
   - **Read-time cost** (`fw-t2084-21c7c71`, warm root, three runs each, base
     `5569ab5b8` + `af1997cd9` against the same plus the rule): the Site Q
     flags now run on every `median_price` / `own_price` call, as they
@@ -861,6 +870,82 @@ Per item, below.
 
     The added time is larger than the predicate's own (GhanaLSS +12 s and
     +10 s against 6-7 s); not traced.  Shared node, other steps running.
+- **Ruling Q-2084r, the recipient side ("Blank and count, like R11",
+  maintainer 2026-12-21; group 4).**  `food_acquired_valued`: when
+  `own_price` or `median_price` runs, a candidate (produced or gifted, no
+  amount, measurable) whose own quantity Site Q flags, by the same flags the
+  donor rule computes (`quantity_audit.implausible_quantities` on the whole
+  frame, both tails, a row claimed by the high tail first), is taken out of
+  the candidates and left unvalued.  Each rung's offer for it is still
+  computed, so the amount withheld is the first offer in the caller's
+  order.  Disclosed as R11 discloses gaps: `valuation_withheld` (now on
+  every call that runs a non-purchase rung, not only the gap rung; NA where
+  nothing is withheld), `valuation_sources['candidates_quantity_implausibly_high'
+  / '_low']` (disjoint from the unit count), and
+  `attrs['valuation_withheld_candidates']` = `{reason: {rule, rows,
+  priceable, amount, rungs, by_source, by_key}}`, carried by
+  `food_expenditures`; the total-basis coverage gains
+  `withheld_quantity_implausibly_*` per role; `valuation_support` marks the
+  rows (`valuation_status`), via `_Support.withhold`, so its own level check
+  still agrees.  The doc_parts sentence and data-methods.md say so.
+  - **Measured** (`fw-q2084r-ef6d7be`: a FRESH private root built cold by
+    the base arm `ef6d7bbe4`, read by the candidate = base plus the change;
+    `census2084r.py` / `compare2084r.py`, 22 food countries x `median_price`,
+    `own_price`, both, `food_acquired_valued` and
+    `food_expenditures(basis='total')`; the base records of 14 countries
+    were re-taken warm on the same root after a walker bug in the census
+    script, `fw-q2084rb*`).  Every withheld row reconciles: the attrs amount
+    equals the served loss, and no other row moves.
+
+    | country | withheld (high / low) | `median_price` left unvalued (fe change) | `own_price` left unvalued (fe change) | tuple fe change |
+    |---|---|---|---|---|
+    | Tanzania | 82 (30 / 52) | 82 (-162,862,911.81) | 4 (-987,448.33) | -162,571,407.47 |
+    | Malawi | 66 (32 / 34) | 64 (-32,372,953.93) | 6 (-6,806,850) | -29,754,802.72 |
+    | Mali | 25 (25 / 0) | 24 (-29,628,444.29) | 6 (-4,740,000) | -31,121,777.62 |
+    | Niger | 8 (8 / 0) | 8 (-4,911,300) | 1 (-1,100,000) | -5,011,300 |
+    | Nigeria | 180 (12 / 168) | 179 (-1,973,699.89) | 10 (-1,564,337.32) | -2,194,247.05 |
+    | Ethiopia | 36 (24 / 12) | 32 (-902,034.03) | 0 | -902,034.03 |
+    | Panama | 20 (9 / 11) | 20 (-39,242.54) | 0 | -39,242.54 |
+    | Guatemala | 42 (2 / 40) | 42 (-16,588.03) | 5 (-0.18) | -16,588.03 |
+    | Cote d'Ivoire | 2 (0 / 2) | 1 (-2.50) | 0 | -2.50 |
+    | GhanaLSS, Uganda | 1 each, high, unpriceable | 0 | 0 | 0 |
+    | Benin, Burkina Faso, Cambodia, EthiopiaRHS, GhanaSPS, Guinea-Bissau, Senegal, Serbia, Togo | 0 | 0 | 0 | 0 |
+
+    463 withheld in 11 countries; `median_price` leaves 452 unvalued that it
+    had priced (9 countries), `own_price` 32 (6).  Local currency.  Nepal
+    and Peru build no food.  The per-wave counts are in each moved
+    country's CONTENTS.org (next commit).
+  - Hashes 0 of 559 / 2,345 / 45 / 38 (base against candidate, fresh root).
+    `gen_data_method_docs.py --check` passes at the candidate.
+  - Tests (`fw-q2084r-ef6d7be`): the #2084, purchase-gap, valuation_support,
+    coverage and api files, 332 passed, 2 skipped; the 14-file valuation
+    list, 770 passed, 2 skipped; the 21-file food list, 964 passed, 2 failed,
+    both served-value pins the rule moves, re-measured base and candidate on
+    the same root (`fw-pins2084r-ef6d7be`) and moved with the reason:
+    `test_gh1983_mali_food_live` (Mali 2014-15 Feature `median_price` total:
+    108,528 -> 108,506 rows, XOF 253,256,251.59 -> 223,627,807.30, the
+    census's Mali change exactly) and `test_gh1993_tanzania_food_totals`
+    (the #1993 exposure table: 64,349 -> 64,271 priced Kg rows, 62,418 ->
+    62,345 eligible, forward rows 21 -> 8, 13 of them Site Q high -> 0,
+    reverse 24 -> 10, Q2b 2,358 -> 2,346, forward TZS 64.1 million -> 0.95
+    million; now pinned `site_q_high == 0`).  Two pins changed by the
+    ruling's own design, in `test_purchase_gap_valuation.py`: an existing
+    rung's call now carries the `valuation_withheld` column (all NA) and the
+    `valuation_withheld_candidates` record (0 rows per tail).
+  - Mutants, all killed: M2084r1 (candidates not narrowed), r2 (the per-tail
+    mask over every candidate), r3 (over non-purchases regardless of
+    eligibility), r4 (`_Support.withhold` a no-op), r5 (the amount taken from
+    the last offer, not the first), r6 (coverage count zeroed), r7 (the
+    record not carried by `food_expenditures`), r8 (one count for both
+    tails), r9 (amount zeroed), r10 (`valuation_withheld` misses the
+    candidates).
+  - Read-time cost: not timed.  The flags are the ones the donor rule
+    already computes on every such call; the added work is one offer per
+    withheld row.
+  - Cross-lane: `mwe-followup`'s #2085 pin (Malawi 2024-25 v-level
+    valuations) reads 1,693 rows and MWK 2,826,735.48 with this change
+    (scratch merge with `c88401677`: that test fails on the pin, 84 others
+    in the two files pass); see the full-donor-rule bullet above.
 
 ### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
 
@@ -1426,6 +1511,19 @@ purchases withheld, no served value moved; `fw-q2084s-5f00a1c`); the
 > (Tanzania 798, Guatemala 627, Ethiopia 513, Malawi 421, Panama 264,
 > Nigeria 149, Mali 43, GhanaSPS 6) and `own_price` leaves 13 unvalued; it
 > moves no Niger row.  No cache hash moves.
+>
+> The recipient side (maintainer, 2026-12-21, "Blank and count, like R11")
+> is in the same PR: the two rungs leave a produced or gifted row unvalued
+> when Site Q flags its own quantity, in either tail, and count it per tail
+> (`valuation_sources['candidates_quantity_implausibly_high' / '_low']`,
+> `attrs['valuation_withheld_candidates']` with the amount a rung would have
+> filled, `valuation_withheld` per row, and per role in the total-basis
+> coverage).  463 rows withheld in 11 countries; `median_price` leaves 452
+> unvalued that it had priced (Tanzania 82, TZS 162.9 million; Malawi 64,
+> MWK 32.4 million; Mali 24, XOF 29.6 million; Niger 8, XOF 4.9 million;
+> Nigeria 179; Ethiopia 32; Guatemala 42; Panama 20; Cote d'Ivoire 1),
+> `own_price` 32.  No cache hash moves.  Each moved country's CONTENTS.org
+> has its counts by wave.
 
 ### Close #2104 (on merge of the group-4 PR)
 
@@ -1661,7 +1759,9 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 `no_kg_factor` hash, summed-row Price, Site Q donors
 
 > Framework sweep, 2026-12-20, group 4 (`sweep/framework-20261220`).
-> Groups 1-3 merged as #2213; GitHub `development` is merged into this
+> Groups 1-3 merged as #2213 (with its round-1 review fixes,
+> `sweep/framework-g13-fix-20261221`, merged into this branch at
+> `1a3acc70e`); GitHub `development` is merged into this
 > branch at [merge SHA], conflicts resolved to this branch's text (the
 > Q-2084 lines in `transformations.py`, `food_audit.py`,
 > `tests/test_gh2084_prior_donor_report.py`, AGENTS.md and Niger's
@@ -1685,7 +1785,10 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 >   schema note)
 > - Resolves #2084 (the Site Q half: ruling Q-2084, the full donor rule;
 >   `median_price` and `own_price` withhold purchases Site Q flags, both
->   tails, as R11 does; read path, 0 hashes)
+>   tails, as R11 does; and ruling Q-2084r: they leave a produced or gifted
+>   row unvalued when Site Q flags its own quantity, counted per tail as R11
+>   counts gaps; read path, 0 hashes; dated CONTENTS.org entries in the nine
+>   countries either moves)
 > - #2057: a dated CONTENTS.org entry in each of the ten countries whose
 >   served `Age` moved (ruling Q-2057; no code)
 >
@@ -1705,6 +1808,16 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 >   Cost: the Site Q flags now run on every `median_price` / `own_price`
 >   call (GhanaLSS, 5.3M rows: `median_price` about 31 -> 43 s per call,
 >   `own_price` about 17 -> 27 s; Malawi 10 -> 12 s and 5 -> 6.6 s).
+> - #2084 (recipients, Q-2084r): 463 rows withheld in 11 countries;
+>   `median_price` leaves 452 unvalued that it had priced, in nine (Tanzania
+>   82, TZS -162.9 million of 1,063.3 million; Malawi 64, MWK -32.4 million;
+>   Mali 24, XOF -29.6 million; Niger 8, XOF -4.9 million; Nigeria 179,
+>   NGN -2.0 million; Ethiopia 32, ETB -0.9 million; Guatemala 42; Panama
+>   20; Cote d'Ivoire 1), `own_price` 32 in six; GhanaLSS and Uganda
+>   withhold one unpriceable row each.  Pins moved with the reason: Mali
+>   #1983's 2014-15 Feature total (108,528 -> 108,506 rows, XOF
+>   253,256,251.59 -> 223,627,807.30) and Tanzania #1993's exposure table
+>   (forward rows 21 -> 8; no Site Q-high forward row is priced).
 > - #2012 / #2083: dtypes only (the Wave API's bool and number columns; at
 >   the Country API Senegal `plot_inputs`' `*_unlisted` flags and Mali
 >   `household_roster.MonthsSpent`); values and nulls equal.
@@ -1715,9 +1828,11 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 > and the remaining food-valuation files, where one pin moved as measured
 > (Mali 2014-15's `median_price` total, XOF +961.43, `9607a78bb`).
 > **Cross-lane:** `mwe-followup`'s #2085 test pins Malawi 2024-25's
-> v-level amount (MWK 7,450,487.98); with this branch it reads
-> 7,451,735.48 (the full donor rule alone, by revert; nothing else it pins
-> moves), so the second of the two PRs to merge moves it; mutants for every item killed except the
+> v-level valuations (1,694 rows, MWK 7,450,487.98); with this branch they
+> read 1,693 rows and MWK 2,826,735.48 (the full donor rule +1,247.50, by
+> revert; the recipient rule withholds one v-level valuation, -4,625,000;
+> households, District and Region unchanged), so the second of the two PRs
+> to merge moves them; mutants for every item killed except the
 > equivalent M2084f.  Hash probes, censuses and §6 rulings:
 > `.coder/ledger/sweep-framework-20261220.md`.
 >

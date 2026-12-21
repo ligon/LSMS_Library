@@ -307,6 +307,20 @@ print(donors["withheld_rows"], donors["withheld_by_key"])
 print(donors["median_price"])  # rows valued; those priced from a group that lost a purchase
 ```
 
+Since 2026-12-21 (ruling Q-2084r) `own_price` and `median_price` also
+leave a produced or gifted row unvalued when its own quantity is one the
+check flags, since a price times a wrong quantity is a wrong amount. Such
+rows are counted, with the amount a rung would have filled:
+
+```python
+bills = ll.Country("Tanzania").food_expenditures(basis="total", valuation="median_price")
+counts = bills.attrs["valuation_sources"]
+print(counts["candidates_quantity_implausibly_high"],
+      counts["candidates_quantity_implausibly_low"])
+held = bills.attrs["valuation_withheld_candidates"]["quantity_implausibly_high"]
+print(held["rows"], held["amount"], held["by_source"])
+```
+
 ### Filling purchase gaps (opt-in)
 
 `valuation="purchase_gap_median"` fills a gap: a purchase with a positive

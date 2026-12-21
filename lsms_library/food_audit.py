@@ -164,6 +164,14 @@ class _Support:
         # stays NA where no rung chose a cell or provenance is unknown.
         self.counts["donor_prior_assignments"] = np.full(len(self.level), np.nan)
 
+    def withhold(self, held):
+        # Ruling Q-2084r: a candidate whose own quantity Site Q flags, in
+        # either tail, is not priced.  It is neither imputed nor short of a
+        # donor, so it gets the rule's own status and leaves the eligible set.
+        for reason, mask in held.items():
+            self.status = np.where(mask, reason, self.status)
+            self.eligible = self.eligible & ~mask
+
     def check_geography(self, source, target, joined):
         # The only large ID in a survey can round to a different ID
         # present only in the map. Compare the join itself, including
@@ -296,7 +304,10 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts
     zero known IDs. valuation_status distinguishes missing measurements
-    and units from a compatible acquisition without a usable donor.
+    and units from a compatible acquisition without a usable donor, and
+    marks quantity_implausibly_high or quantity_implausibly_low where the
+    acquisition's own quantity is one Site Q flags (ruling Q-2084r): such
+    an acquisition is left unvalued, as the purchase-gap rung leaves a gap.
 
     by_support reports the unweighted amount and share of all imputed
     money for each selected level and number of prices within a round.

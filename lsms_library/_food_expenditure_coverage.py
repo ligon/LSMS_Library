@@ -402,6 +402,13 @@ def _count_coverage(original, valued, sources):
         return {}
     t = original.index.get_level_values("t")
     s = original.index.get_level_values("s")
+    # Ruling Q-2084r: own_price / median_price leave a candidate blank when
+    # Site Q flags its own quantity.  Counted per tail, only when one of
+    # those rungs ran, so every other call returns the record it did.
+    held = None
+    if valued is not None and "valuation_withheld_candidates" in valued.attrs:
+        from .transformations import PURCHASE_GAP_WITHHELD
+        held = valued["valuation_withheld"].to_numpy(dtype=object, na_value=None)
     reviewed_roles = {role for cell in sources.values() for role in cell}
     seen = set(t[s.isin(("purchased", *sorted(reviewed_roles)))].unique())
     counts = {}
@@ -441,6 +448,12 @@ def _count_coverage(original, valued, sources):
                 "imputed_from_input_zero": int((imputed & zero).sum()),
                 "remaining_unvalued": int(remaining.sum()),
             }
+            if held is not None:
+                # Rows of the role the rule left blank; a blank one is also
+                # in remaining_unvalued, and an input zero is not.
+                roles[role].update({
+                    "withheld_" + r: int((held[rows] == r).sum())
+                    for r in PURCHASE_GAP_WITHHELD.values()})
         counts[wave] = {"roles": roles}
     return counts
 
