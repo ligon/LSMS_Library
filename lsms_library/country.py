@@ -421,7 +421,7 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
         # matches the rule, but its recipe's `cd $(@D)` runs in sh, which
         # reads the backslashes as escapes (GH #964).
         cmd.append("../" + wave_target.as_posix())
-        _run_wave_script_command(cmd, make_dir, env, niger_cold_month=niger_cold_month)
+        _run_forced_note(cmd, make_dir, env, niger_cold_month, force, make_dir, wave_target)
         return
 
     script = (make_dir.parent / wave_target).with_suffix(".py")
@@ -436,8 +436,24 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
             "wave's script directly (equivalent for wave targets; GH #968). "
             "Install GNU make (on Windows: environment-windows.yml) for "
             "country-level targets.", RuntimeWarning, stacklevel=3)
-    _run_wave_script_command([sys.executable, f"./{script.name}"], script.parent,
-                             env, niger_cold_month=niger_cold_month)
+    _run_forced_note([sys.executable, f"./{script.name}"], script.parent,
+                     env, niger_cold_month, force, make_dir, wave_target)
+
+
+def _run_forced_note(cmd, cwd, env, niger_cold_month, force, make_dir, wave_target):
+    """Run one wave-script command; when the build was forced because the read
+    gate refused an existing file, say so on the failure (PR #2225, F4: a
+    Makefile with no rule for the target used to fail with no mention of it)."""
+    try:
+        _run_wave_script_command(cmd, cwd, env, niger_cold_month=niger_cold_month)
+    except subprocess.CalledProcessError as failed:
+        if force:
+            failed.add_note(
+                f"{make_dir.parent.name}/{wave_target.as_posix()}: the read gate "
+                f"refused the existing file (no current launch stamp, unreadable, or "
+                f"an in-tree artefact), so the build was forced; it failed, and the "
+                f"refused file was left in place, unserved (GH #2079).")
+        raise
 
 
 # GH #1829 (ruling 2026-12-01, option B): the wave outputs one public table
@@ -2701,10 +2717,10 @@ class Wave:
         a candidate.  It is only the *name* of the Makefile target (the
         ``../%/_/<table>.parquet`` pattern rules are written with in-tree
         names); the script that rule runs writes through ``to_parquet`` ->
-        ``_resolve_data_path`` and lands under ``data_root()``.  A hashless
-        parquet under ``data_root()`` ordinarily grades ``legacy`` and can be
-        served. The Uganda crop producers require an original key instead.
-        Nothing inside ``countries_root()`` is an input.
+        ``_resolve_data_path`` and lands under ``data_root()``.  A parquet
+        there is served only if its launch stamp names the visit's current
+        inputs (GH #2079, :meth:`_fresh_script_parquet`); a hashless one is
+        refused and rebuilt.  Nothing inside ``countries_root()`` is an input.
         """
         return [
             data_root(self.country.name) / self.wave_folder / "_" / f"{request}.parquet",
@@ -2841,7 +2857,8 @@ class Wave:
                         _reject_unreadable_cache(candidate, observed, error)
                         force = True
                     continue
-                refused = _wave_stamp_refusal(footer, self, request, expected_wave_hash)
+                refused = _wave_stamp_refusal(footer, self, request, expected_wave_hash,
+                                              path=candidate)
                 if refused is not None:
                     # GH #2079: never serve, never re-stamp; rebuild with -B.
                     _refuse_unbuildable_wave(self, request, candidate, refused)
@@ -14061,8 +14078,18 @@ class _UnbuildableScriptWave(_UnprovedScriptWave):
 
 
 # GH #2079: one token per process.  Under LSMS_NO_CACHE a launch adds it to
-# the stamp, and a direct Wave read serves only output this process built.
+# the stamp, and the warm gate serves a script-path wave file only once this
+# process has run its build under the lever: the file carries this token, or
+# this process accepted it after its own launch (_WAVE_STAMP_BUILT).
 _WAVE_STAMP_SESSION = secrets.token_hex(8)
+
+# (absolute path, visit, key) of each script-path wave file this process
+# accepted after its own launch under LSMS_NO_CACHE (PR #2225 review, F1).  Another process on the
+# same data root may publish the same wave, with the same key and its own
+# token, while this one builds; the check after the build accepts that file,
+# and this record keeps the warm gate from rebuilding it again in this
+# process.  Read only under LSMS_NO_CACHE.
+_WAVE_STAMP_BUILT: set[tuple[str, str, str]] = set()
 
 
 def _script_wave_key(wave, table: str, input_hash=None) -> str | None:
@@ -14133,8 +14160,23 @@ def _stamp_child_env(env, stamp=None) -> None:
         env[_WAVE_STAMP_ENV] = stamp
 
 
-def _wave_stamp_refusal(footer, wave, table: str, input_hash=None) -> str | None:
-    """``None`` if *footer* proves *wave*'s current inputs, else the reason."""
+def _wave_stamp_refusal(footer, wave, table: str, input_hash=None, *,
+                        path=None, after_build: bool = False) -> str | None:
+    """``None`` if *footer* proves *wave*'s current inputs, else the reason.
+
+    The key is required everywhere: a file whose stamp does not name the
+    visit's current :func:`_script_wave_key` is never served.  Under
+    ``LSMS_NO_CACHE`` the warm gate (*after_build* false) also requires that
+    this process has run the build under the lever: the stamp carries this
+    process's token, or this process accepted the file at *path* after its
+    own launch (``_WAVE_STAMP_BUILT``).  Two cases ask only for the key.  The check
+    after this process's own build (*after_build*): another process on the
+    same root may have published the same wave meanwhile, and a file with
+    the current key is current whoever wrote it (PR #2225 review, F1).  And
+    a country with no ``_/Makefile``, where the Wave route cannot rebuild
+    (F2): under the lever the Country call rebuilds there, as it evicts
+    every unhashed wave file (#479).
+    """
     input_hash = wave._input_hash(table) if input_hash is None else input_hash
     want = _script_wave_key(wave, table, input_hash)
     if want is None:
@@ -14152,27 +14194,43 @@ def _wave_stamp_refusal(footer, wave, table: str, input_hash=None) -> str | None
     visits = stamp.get("visits")
     if not isinstance(visits, dict) or visits.get(str(wave.year)) != want:
         return "its launch stamp names other inputs"
-    if _no_cache() and stamp.get("session") != _WAVE_STAMP_SESSION:
-        return "LSMS_NO_CACHE is set and this process did not build it"
+    if (not after_build and _no_cache() and stamp.get("session") != _WAVE_STAMP_SESSION
+            and (path is None
+                 or (os.path.abspath(path), str(wave.year), want) not in _WAVE_STAMP_BUILT)
+            and (wave.country.file_path / "_" / "Makefile").exists()):
+        return "LSMS_NO_CACHE is set and this process has not built it"
     return None
 
 
 def _refuse_unbuildable_wave(wave, table: str, path, reason: str) -> None:
     """A refused output the Wave route cannot rebuild raises; never absence."""
     if not (wave.country.file_path / "_" / "Makefile").exists():
+        # A warm Country call serves its var/ parquet and never reaches the
+        # wave file, so the remedy clears the table first (PR #2225, F2).
         raise _UnbuildableScriptWave(
             f"{wave.country.name}/{wave.year}/{table}: refusing {path}: {reason}. "
             f"{wave.country.name} has no _/Makefile, so a direct Wave read cannot "
-            f"rebuild it; Country({wave.country.name!r}).{table}() does (GH #2079).")
+            f"rebuild it.  To rebuild it, run `lsms-library cache clear --country "
+            f"{wave.country.name!r} --method {table}`, then "
+            f"Country({wave.country.name!r}).{table}() (GH #2079).")
 
 
 def _require_wave_stamp(wave, table: str, path, footer) -> None:
-    """After a build, the same opened file must prove the current inputs."""
-    reason = _wave_stamp_refusal(footer, wave, table)
+    """After a build, the same opened file must prove the current inputs.
+
+    Only the key: under ``LSMS_NO_CACHE`` a file another process published
+    with the current key while this one built is accepted, and recorded so
+    the warm gate does not rebuild it again in this process (PR #2225, F1).
+    """
+    input_hash = wave._input_hash(table)
+    reason = _wave_stamp_refusal(footer, wave, table, input_hash, after_build=True)
     if reason is not None:
         raise _UnprovedScriptWave(
             f"{wave.country.name}/{wave.year}/{table}: opened Wave parquet {path} "
             f"does not prove the current inputs: {reason}")
+    want = _script_wave_key(wave, table, input_hash)
+    if want is not None and _no_cache():  # as the token: only under the lever
+        _WAVE_STAMP_BUILT.add((os.path.abspath(path), str(wave.year), want))
 
 
 def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | None,

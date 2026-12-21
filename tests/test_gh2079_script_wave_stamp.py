@@ -27,6 +27,7 @@ def root(tmp_path, monkeypatch):
     monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path))
     monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
     monkeypatch.delenv(LT._WAVE_STAMP_ENV, raising=False)
+    monkeypatch.setattr(C, '_WAVE_STAMP_BUILT', set())
     data_root.cache_clear()
     yield tmp_path
     data_root.cache_clear()
@@ -201,7 +202,9 @@ def test_no_makefile_country_refuses_loudly_and_serves_a_stamped_file(root, monk
     path = wave._script_parquet_candidates('plot_features')[0]
     _write(path, ['2005'], 1)
     before = path.read_bytes()
-    with pytest.raises(C._UnprovedScriptWave, match='no _/Makefile'):
+    # The remedy named works when var/ is warm too (PR #2225 review, F2).
+    with pytest.raises(C._UnprovedScriptWave,
+                       match=r"no _/Makefile.*cache clear --country 'Albania' --method plot_features"):
         wave.grab_data('plot_features')
     assert path.read_bytes() == before
     with C._launch_wave_stamp(wave, 'plot_features'):
@@ -247,7 +250,145 @@ def test_no_cache_serves_only_what_this_process_built(root, monkeypatch):
     assert _stamp(path)['session'] == C._WAVE_STAMP_SESSION
     assert wave.grab_data('people_last7days').x.tolist() == [2.0] and calls == [True]
     monkeypatch.setattr(C, '_WAVE_STAMP_SESSION', 'another-process')
+    monkeypatch.setattr(C, '_WAVE_STAMP_BUILT', set())    # nothing built there yet
     assert wave.grab_data('people_last7days').x.tolist() == [2.0] and calls == [True, True]
+
+
+def _publish_as_another_process(path, visits, value, visit_keys=None):
+    """Write *path* as another process on the same root would: its own token,
+    and the current keys (or *visit_keys*)."""
+    theirs = json.loads(LT._WAVE_STAMP_SCOPE.get())
+    for entry in theirs.values():
+        entry['session'] = 'another-process'
+        if visit_keys is not None:
+            entry['visits'] = visit_keys
+    token = LT._WAVE_STAMP_SCOPE.set(json.dumps(theirs))
+    try:
+        _write(path, visits, value)
+    finally:
+        LT._WAVE_STAMP_SCOPE.reset(token)
+
+
+def test_no_cache_accepts_a_current_file_another_process_published(root, monkeypatch):
+    """PR #2225 review, F1: under LSMS_NO_CACHE a second process on the same
+    root publishes the same wave, with the current key and its own token,
+    between this process's make and its open.  That file is current: it is
+    served, and the warm gate does not rebuild it again in this process."""
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+    calls = []
+
+    def build(cwd, target, *, force):
+        calls.append(force)
+        _write(path, visits, 3)                              # ours
+        _publish_as_another_process(path, visits, 4)         # theirs, published last
+    monkeypatch.setattr(C, '_build_wave_script_target', build)
+    assert wave.grab_data('plot_features').x.tolist() == [4.0] and calls == [False]
+    assert _stamp(path)['session'] == 'another-process'
+    assert wave.grab_data('plot_features').x.tolist() == [4.0] and calls == [False]
+
+
+def test_no_cache_still_refuses_another_process_with_other_inputs(root, monkeypatch):
+    """The key is still required after the build: a file another process
+    published for OTHER inputs is refused, under the lever or not."""
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+
+    def build(cwd, target, *, force):
+        _publish_as_another_process(path, visits, 4, {v: '0' * 64 for v in visits})
+    monkeypatch.setattr(C, '_build_wave_script_target', build)
+    with pytest.raises(C._UnprovedScriptWave, match='names other inputs'):
+        wave.grab_data('plot_features')
+
+
+def test_no_makefile_country_under_no_cache_serves_a_current_file(root, monkeypatch):
+    """PR #2225 review, F2: where the Wave route cannot rebuild, the lever
+    does not refuse a file whose stamp names the current inputs, whichever
+    process wrote it; a file without one still raises."""
+    c = C.Country('Albania', preload_panel_ids=False)
+    wave = c['2005']
+    path = wave._script_parquet_candidates('plot_features')[0]
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    with C._launch_wave_stamp(wave, 'plot_features'):
+        _publish_as_another_process(path, ['2005'], 5)
+    assert wave.grab_data('plot_features').x.tolist() == [5.0]
+    _write(path, ['2005'], 1)                                # hashless
+    with pytest.raises(C._UnbuildableScriptWave, match='no launch stamp'):
+        wave.grab_data('plot_features')
+
+
+@pytest.mark.parametrize('name', ['Makefile', 'data_scheme.yml'])
+def test_the_key_covers_the_country_makefile_and_scheme(root, monkeypatch, name):
+    """PR #2225 review, F3 (R1): an edit to the country's _/Makefile (whose
+    wave rule is the recipe) or _/data_scheme.yml refuses a stamped wave file
+    and rebuilds it once."""
+    c, wave, path, visits = _cell('Mali', '2014-15', 'people_last7days')
+    with C._launch_wave_stamp(wave, 'people_last7days'):
+        _write(path, visits, 1)
+    calls = []
+    monkeypatch.setattr(C, '_build_wave_script_target', _producer(path, visits, calls))
+    assert wave.grab_data('people_last7days').x.tolist() == [1.0] and calls == []
+    edited, real = c.file_path / '_' / name, C.cached_file_hash
+    monkeypatch.setattr(C, 'cached_file_hash',
+                        lambda p, *a, **k: 'edited' if Path(p) == edited else real(p, *a, **k))
+    assert wave.grab_data('people_last7days').x.tolist() == [2.0] and calls == [True]
+    assert wave.grab_data('people_last7days').x.tolist() == [2.0] and calls == [True]
+
+
+class _Launched(Exception):
+    pass
+
+
+def test_a_country_route_launch_carries_the_stamp(root, monkeypatch):
+    """PR #2225 review, F3 (R2): run_make_target's children carry the whole
+    map.  Tajikistan has no _/Makefile, so a cold Country call launches the
+    country script itself (try_script), which launches the wave scripts with
+    the environment it was given.  The launch is intercepted: nothing runs."""
+    monkeypatch.setenv('LSMS_BUILD_WORKERS', '1')
+    monkeypatch.setattr(LT, '_warm_dvc_cache_for_feature', lambda *a, **k: None)
+    c = C.Country('Tajikistan', preload_panel_ids=False)
+    assert not (c.file_path / '_' / 'Makefile').exists()
+    seen, real = [], subprocess.run
+
+    def run(cmd, *a, **k):
+        if any(str(part).endswith('life_satisfaction.py') for part in cmd):
+            seen.append((k.get('env') or {}).get(LT._WAVE_STAMP_ENV))
+            raise _Launched
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(subprocess, 'run', run)
+    with pytest.raises(_Launched):
+        c.life_satisfaction()
+    assert seen and seen[0] is not None, 'a Country-route launch must carry the stamp'
+    assert json.loads(seen[0]) == json.loads(C._wave_stamp_json(c, 'life_satisfaction'))
+
+
+def test_the_retained_leaf_launch_carries_the_stamp(root, monkeypatch):
+    """PR #2225 review, F3 (R3): the #1748 direct-child launch."""
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+    seen = []
+    monkeypatch.setattr(subprocess, 'run',
+                        lambda cmd, *a, **k: seen.append(k['env'].get(LT._WAVE_STAMP_ENV)))
+    with C._launch_wave_stamp(wave, 'plot_features'):
+        C._run_retained_wave_leaf(wave.file_path / '_' / 'plot_features.py',
+                                  root / 'retained.parquet')
+    assert seen[0] == C._wave_stamp_json(c, 'plot_features', folders={wave.wave_folder})
+
+
+@pytest.mark.parametrize('force', [True, False])
+def test_a_failed_forced_build_says_the_file_was_refused(root, monkeypatch, force):
+    """PR #2225 review, F4: a forced rebuild that fails (a Makefile with no
+    rule for the target, an offline source) says why the old file was not
+    served."""
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+
+    def fail(cmd, cwd, env, **k):
+        raise subprocess.CalledProcessError(2, cmd)
+    monkeypatch.setattr(C, '_run_wave_script_command', fail)
+    with pytest.raises(subprocess.CalledProcessError) as raised:
+        C._build_wave_script_target(c.file_path / '_', Path('2019-20/_/plot_features.parquet'),
+                                    force=force)
+    notes = ' '.join(getattr(raised.value, '__notes__', []))
+    assert ('refused the existing file' in notes) is force
 
 
 def test_the_launcher_hands_the_child_its_folder_stamp(root, monkeypatch):

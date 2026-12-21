@@ -532,8 +532,9 @@ _EXCLUDED_CONSTANTS = frozenset(
      "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
      "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST",
      # GH #2079: a random per-process token; folded, no key would survive
-     # the process that computed it.
-     "_WAVE_STAMP_SESSION"})
+     # the process that computed it.  The record of files this process
+     # accepted after its own launch (PR #2225, F1) is per-process too.
+     "_WAVE_STAMP_SESSION", "_WAVE_STAMP_BUILT"})
 
 
 def _is_build_callable(obj) -> bool:
