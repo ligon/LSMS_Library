@@ -6,8 +6,9 @@ Inherits [STANDING](STANDING.md) and the earlier
 [GH #2097 acquisition ledger](2097-tanzania-nps-agriculture.md). Paths under
 `T/` are relative to `lsms_library/countries/Tanzania/`.
 
-**Status: design step only. Nothing is built.** This ledger records the
-rulings, the counted evidence and the questions that stop the build. Every
+**Status: the design step stopped on Q1-Q7; the maintainer ruled them on
+2026-12-21 (below, "Rulings on Q1-Q7"), and the build proceeds. The
+design sections are kept as they were asked. Every
 count below is a NATIVE read of the held release members (`get_data_file` +
 `pyreadstat`, no missing-code decoding). The household join is a proxy
 through the UPD cover (`upd4_hh_a.dta`, exact `(round, r_hhid)`) and
@@ -166,6 +167,50 @@ opening lines only, not read in full: #1514 and #2105-#2121.
 ### Recorded rulings
 
 - A2 (2026-12-21) and the two follow-ups, quoted in §1.
+
+#### Rulings on Q1-Q7 (maintainer, 2026-12-21, relayed by the coordinator)
+
+- **Q1.** Approve the canonical `season` sentinel route (`unknown_season`), as
+  measured.
+- **Q2.** Short-rains rows for CULTIVATED plus NEW plots: R1 gives 1,407.
+  Plots answered "not cultivated" get no short-rains row. For 2019-20, use the
+  roster's cultivated plots (389). State how the 3B attribute answers (215)
+  attach.
+- **Q3.** Area appears once, on the row of the roster that measured the plot.
+  Lasting attributes are NA on the short row, not copied from 3A.
+- **Q4.** Register #2117's GPS-else-farmer-estimate as a derivation: a
+  `Derivation` key on the rows that use the estimate. Values are unchanged.
+- **Q5.** Follow the World Bank's harmonized ownership code. For a new
+  short-rains plot, use the ownership question.
+- **Q6.** This overrides the proposal (hold for review). Record the
+  old-to-new pairing for the R3 key from the panel guide (p. 14), and serve
+  the plot. Cite the guide. If the pairing cannot be established from the
+  guide or the data, stop and report; do not guess.
+- **Q7.** Season values are `long rains` / `short rains`.
+
+Reading of Q2 against the counts. The ruled R1 figure of 1,407 is option (b)
+of the table under Q2: cultivated in the short rains, UNION every new plot
+(2B roster, or 3B "not listed in 3A"). That union includes the new plots
+whose own 3B answer is "not cultivated" (R1 1, R2 5, R3 5; 11 in all), so
+the number and the sentence "plots answered not cultivated get no
+short-rains row" disagree on those 11. The build follows the number (a new
+plot's 2B area can only sit on its short row, Q3), and a test pins the
+choice so it is one line to reverse.
+
+Q6 evidence (the pairing is established; no stop). The UPD Basic
+Information Document (`2008-15/Documentation/NPS_UPD_Basic_Information_Document.pdf`,
+p. 14, "REVISIONS TO DISSEMINATED NPS DATA"): "Two households in NPS 2012/13
+were assigned an incorrect "y3_hhid" during dissemination of NPS 2012/13
+data. These have been corrected in the UPD datasets but may result in
+imperfect merges if using past data. CASE 1: y3_hhid = "1875-105" was
+corrected to y3_hhid = "1877-001". CASE 2: y3_hhid = "2431-105" was
+corrected to y3_hhid = "2432-006"." The data agree
+(`scripts-tznps/counts7_r3key.py`): the original-only R3 keys are exactly
+`1875-105` and `2431-105`, the UPD-only keys exactly `1877-001` and
+`2432-006`; the one R3 plot household outside the cover is `1875-105`
+(1 plot in 2A, none in 2B); `1877-001` holds no plot under its own key in
+the original release, so the rename cannot collide; it is on UPHI lines
+2907 and 7372 of the round-3 cover. `2431-105` has no plot.
 
 ### Counted evidence
 
@@ -371,7 +416,7 @@ Proposed: `long rains` / `short rains` as ruled; confirm, or choose
 ### Decisions recorded with precedent (not asked)
 
 - **D1. Season name:** `season`, reusing the canonical level and its
-  sentinel. Values are Q7. NPS uses "long rainy season" also for the single
+  sentinel. Values `long rains` / `short rains` (Q7). NPS uses "long rainy season" also for the single
   season of unimodal regions; served as the section says.
 - **D2. `t` mapping:** R1 → 2008-09, R2 → 2010-11, R3 → 2012-13, R4 Refresh
   and Extended → 2014-15, emitted by `2008-15/_/plot_features.py` under
@@ -388,10 +433,16 @@ Proposed: `long rains` / `short rains` as ruled; confirm, or choose
   modern waves gain the level and short rows by ruling; their existing
   long-rains rows should be frame-equal after dropping `season`, except
   for what Q4 decides (a `Derivation` column or changed Area values).
-- **D6. Build route (NOT measured):** retire `plot_features` from
-  `Independent Wave Leaves` and add it to `Logical Table Waves` with a
-  `2008-15/_/plot_features.py` (config plus scripts), if measurement shows
-  that route publishes. If it needs `country.py`
+- **D6. Build route (to be measured with a stub before the builder):**
+  retire `plot_features` from `Independent Wave Leaves` and add
+  `2008-15/_/plot_features.py`. NOT a `Logical Table Waves` entry:
+  `LogicalTableWave.data_scheme` keeps a listed table only in the listed
+  years, so listing the four rounds would drop the table from 2019-20 and
+  2020-21. `plot_geovariables` needs an entry only because round 4 has no
+  geo module; all four rounds produce plot rows. Cost: the #1831
+  cooperative publication (`OWNED_WAVE_LEAVES`) no longer covers this table;
+  re-enrolment with a positive shared-folder leaf (Nigeria `2023-24`
+  precedent) is a residual. If the route needs `country.py`
   (`_owned_tanzania_upd_absences`), raise it with the coordinator first.
 - **D7.** Rounds 2-4 before round 1, per the ruling; R1 lacks a GPS gate
   and has one off-roster plot.
