@@ -5527,6 +5527,44 @@ seven such high-quantity lines add 5,845,000 XOF in 2011-12 and one
 adds 906,300 XOF in 2014-15. Those imputations do not enter default
 purchased consumption.
 
+* 2026-12-21 -- 2014-15 passage-2 cover holds 2,142 households, food holds 3,143 (GH #2191)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The ECVMA-II release has one household cover per passage:
+=ECVMA2_MS00P1.dta= (3,617 records) and =ECVMA2_0P2.dta= (2,142).  Both
+carry =PASSAGE=, the key =(GRAPPE, MENAGE, EXTENSION)= and the collection
+dates =MS00Q03A= (début) and =MS00Q04A= (fin).  No Niger code reads
+=ECVMA2_0P2=, and the ECVMA waves wire no =interview_date=, so nothing is
+lost today.  The food side is in "Passage coverage and value
+reconciliation" above (the 3,143 P2 grids are a subset of P1).
+
+Reproduced on 2026-12-21 from the raw files, as GH #2191 counts them: a
+household is "with food" in a passage when any =MS12Q03C= / =MS12Q04C= /
+=MS12Q05C= value in that passage's =ECVMA2_MS12P1= / =MS12P2= is positive.
+
+| 2014-15 | cover | positive food value | both | food only | cover only |
+|---------+-------+---------------------+------+-----------+------------|
+| P1      | 3,617 |               3,617 | 3,617|         0 |          0 |
+| P2      | 2,142 |               3,143 | 2,076|     1,067 |         66 |
+
+Every =0P2= key is also a =MS00P1= key.  All 66 cover-only households
+have a P2 food record, with no positive value (81 households have such an
+empty record).  The reporter's 2011-12 figure (3,968 in both covers and in
+both food passages) is reported in GH #2191 and not re-measured here; the
+food half matches the table above.  The ECVMA-II DDI held in
+=Documentation/= describes the second-visit questionnaire as a reduced
+version of the first; a text search of it found no subsample defined for
+the second cover.  Why 1,475 of the P1 households have no second cover is
+not established.
+
+Rule for any future ECVMA =interview_date= or visit-dated food table: never
+inner-join food to =0P2=.  That join would drop 1,067 of the 3,143
+households with a positive passage-2 report (34%).  Keep a food row whose
+passage-2 date is missing, with the date NA, and keep "no cover record"
+distinct from "no food report".  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2018-19 EHCVM fishing module has no observations (GH #1983, 2026-12-16)
 
 The four =Data/s18_1_me_ner2018.dta= through =s18_4_me_ner2018.dta=
