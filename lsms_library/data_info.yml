@@ -2072,9 +2072,9 @@ Columns:
     # SkunkWorks/crop_disposition.org.  Builder: lsms_library/crop_disposition.py.
     use:
       type: str
-      required: true
       note: |
-        INDEX level.  What the household did, or will do, with the crop: one
+        INDEX level, so not `required` (a column contract), as `condition` is
+        not on crop_production; never NA.  What the household did, or will do, with the crop: one
         row per source record and per use the instrument asks of it.  A use
         the wave does not ask is NOT a row ("not asked" is not 0 and not NA;
         the country's data_scheme.yml and CONTENTS.org say which uses each
@@ -2083,8 +2083,12 @@ Columns:
         asks a use that does not fold into these:
           consumed, given, sold, stored, seed, lost, animal_feed,
           processed_for_sale -- the design note's eight;
-          given_or_paid, input_repayment, paid_in_kind, other -- Ethiopia
-          section 11's own groupings, served as asked, never re-cut.
+          input_repayment, paid_in_kind, other -- uses an instrument groups
+          its own way (Ethiopia section 11, GH #2125), served as asked, never
+          re-cut.
+        `given` is one token (ruling 2026-12-21): where an instrument puts
+        in-kind payments in the same question as gifts, they are in `given`,
+        and the country's data_scheme.yml says so.
         `sold` rows hold the SAME answers crop_production serves as
         `Quantity_sold` / `Unit_sold` / `Value_sold`: never add the tables.
       spellings:
@@ -2096,7 +2100,6 @@ Columns:
         lost: []
         animal_feed: []
         processed_for_sale: []
-        given_or_paid: []
         input_repayment: []
         paid_in_kind: []
         other: []

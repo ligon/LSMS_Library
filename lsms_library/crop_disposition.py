@@ -33,12 +33,13 @@ import pandas as pd
 
 #: The closed ``use`` vocabulary (canonical ``data_info.yml``, ``Columns:
 #: crop_disposition: use``).  ``use`` is never NA.  The first eight are the design
-#: note's; the last four name Ethiopia section 11 questions that do not fold into
-#: them (GH #2125): the instrument's own grouping is served, not re-cut.
+#: note's; the last three name Ethiopia section 11 questions that do not fold into
+#: them (GH #2125): the instrument's own grouping is served, not re-cut.  ``given`` is
+#: one token, in-kind payments asked with gifts included (ruling 2026-12-21).
 USES = (
     'consumed', 'given', 'sold', 'stored', 'seed', 'lost', 'animal_feed',
     'processed_for_sale',
-    'given_or_paid', 'input_repayment', 'paid_in_kind', 'other',
+    'input_repayment', 'paid_in_kind', 'other',
 )
 
 #: ``Response``: what the source says about one use of one record.

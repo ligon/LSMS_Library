@@ -378,11 +378,12 @@ Data Scheme:
     # `condition` are COLUMNS.  Response says what the file holds: `reported`,
     # `gate-no` (served as Quantity 0), `gate-yes-blank`, `coded` (9999, NA), `blank`,
     # `contradicts-gate`.  The sold rows are crop_production's sales; never add the two
-    # tables.  Feature() puts the rows on plot_id = 'Farm-level'.  The records keep
-    # 9999 in no total: crop_production's harvest-from-dispositions skips them, and
-    # skips 3 crops whose stock was answered Yes with a blank amount (GH #2202,
-    # unruled; served here as recorded, Response `gate-yes-blank`).  The 2021-22
-    # cross-section and 2018-19 (s16c holds the uses, unruled) are not wired.
+    # tables.  Feature() puts the rows on plot_id = 'Farm-level'.  crop_production's
+    # harvest-from-dispositions skips a crop with a 9999 use; 3 of its totals sum past
+    # a stock answered Yes with a blank amount (GH #2202; ruling 2026-12-21: withhold
+    # them, a crop_production fix in another lane).  Here that stock is served as
+    # recorded, `gate-yes-blank` with Quantity NA, never 0.  The 2021-22 cross-section
+    # is not wired, as crop_production's is not; 2018-19 is the third PR.
     index: (t, i, crop, use)
     Quantity: float
     u: str

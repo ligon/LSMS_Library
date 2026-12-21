@@ -1,0 +1,381 @@
+"""``crop_disposition`` (GH #2015, #2125; rulings @ligon 2026-12-21).
+
+One row per source record and per use the instrument asks of it; ``u`` and
+``condition`` are columns; ``Response`` separates a reported amount from a gate
+answered No (served as ``Quantity`` 0), a gate answered Yes with a blank amount, an
+unknown-amount code, a blank and an answer that contradicts its gate.  Design:
+``SkunkWorks/crop_disposition.org``.
+
+``TestResponses``, ``TestAssemble`` and ``TestRegistration`` need no microdata.
+``TestServedEHCVM2`` builds Mali and Burkina Faso 2021-22 (``requires_s3``) and pins the
+design note's counts, the sold identity against ``crop_production`` (I3), the
+unknown-is-never-zero rule (I4), the derived totals (I2) and #2015's filter counts.
+"""
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+import lsms_library.crop_disposition as cd
+
+ROOT = Path(__file__).resolve().parent.parent / "lsms_library"
+DATA_INFO = yaml.safe_load((ROOT / "data_info.yml").read_text(encoding="utf-8"))
+DECLARING = ("Mali", "Burkina_Faso")
+
+
+def _scheme(country):
+    class _Loader(yaml.SafeLoader):
+        pass
+    _Loader.add_constructor("!make", lambda loader, node: {"__make__": True})
+    path = ROOT / "countries" / country / "_" / "data_scheme.yml"
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)["Data Scheme"]
+
+
+def _levels(spec):
+    return [x.strip() for x in str(spec).strip("() ").split(",")]
+
+
+# ---------------------------------------------------------------------------
+# Config tier
+# ---------------------------------------------------------------------------
+
+class TestResponses:
+    """The Response rule of one use, cell by cell (ruling 2026-12-21)."""
+
+    def _one(self, q, gate=None, coded=False):
+        gate = None if isinstance(gate, str) else [gate]
+        r, served = cd.responses(np.array([q], dtype="float64"), gate=gate, coded=[coded])
+        return r[0], served[0]
+
+    @pytest.mark.parametrize("q,gate,coded,want,served", [
+        (3.0, "none", False, cd.REPORTED, 3.0),
+        (0.0, "none", False, cd.REPORTED, 0.0),
+        (np.nan, "none", False, cd.BLANK, np.nan),
+        (np.nan, pd.NA, False, cd.BLANK, np.nan),
+        (2.0, pd.NA, False, cd.REPORTED, 2.0),
+        (2.0, True, False, cd.REPORTED, 2.0),
+        (np.nan, True, False, cd.GATE_YES_BLANK, np.nan),
+        (0.0, True, False, cd.CONTRADICTS_GATE, 0.0),
+        (np.nan, False, False, cd.GATE_NO, 0.0),
+        (0.0, False, False, cd.REPORTED, 0.0),
+        (5.0, False, False, cd.CONTRADICTS_GATE, 5.0),
+        (np.nan, True, True, cd.CODED, np.nan),
+        (np.nan, False, True, cd.CODED, np.nan),
+        (np.nan, "none", True, cd.CODED, np.nan),
+    ])
+    def test_cell(self, q, gate, coded, want, served):
+        got, value = self._one(q, gate, coded)
+        assert got == want
+        if np.isnan(served):
+            assert np.isnan(value), "an unknown amount must never be served as a number"
+        else:
+            assert value == served
+
+    def test_gate_no_is_zero_not_na(self):
+        r, served = cd.responses(np.array([np.nan]), gate=[False])
+        assert r[0] == cd.GATE_NO and served[0] == 0.0
+
+    def test_a_share_or_gram_part_counts_as_recorded(self):
+        r, _ = cd.responses(np.array([np.nan]), gate=[True], also_recorded=[True],
+                            also_positive=[True])
+        assert r[0] == cd.REPORTED
+
+
+class TestAssemble:
+    """The long frame on a synthetic EHCVM-2-shaped record set."""
+
+    @pytest.fixture
+    def frame(self):
+        keys = pd.DataFrame({"t": "2021-22", "i": ["a", "b", "c", "d"],
+                             "crop": ["Mil", "Mil", "Mais", "Riz"]})
+        uses = [
+            cd.UseAnswers("consumed", "s16dq02", quantity=[2.0, 0.0, np.nan, np.nan],
+                          unit=["Kg", None, None, None], unit_native=["Kg", None, None, None],
+                          condition=["shelled", None, None, None]),
+            cd.UseAnswers("sold", "s16dq05", quantity=[np.nan, 4.0, np.nan, np.nan],
+                          gate=np.array([False, True, False, pd.NA], dtype=object),
+                          unit=["Sac", "Kg", "Kg", None], unit_native=["Sac", "Kg", "Kg", None],
+                          value=[np.nan, 900.0, np.nan, np.nan],
+                          quantity_kg=[np.nan, 4.0, np.nan, np.nan]),
+            cd.UseAnswers("stored", "s16dq13", quantity=[np.nan, np.nan, np.nan, np.nan],
+                          gate=np.array([True, False, pd.NA, pd.NA], dtype=object),
+                          coded=[False, False, True, False]),
+        ]
+        return cd.assemble(keys, uses, ["t", "i", "crop", "use"])
+
+    def test_every_asked_use_of_every_answering_record(self, frame):
+        # d answers nothing (blank consumed, unanswered gates): no row.
+        assert sorted(set(frame.index.get_level_values("i"))) == ["a", "b", "c"]
+        assert len(frame) == 9
+        assert set(frame.index.get_level_values("use")) == {"consumed", "sold", "stored"}
+
+    def test_unit_and_state_are_columns(self, frame):
+        assert list(frame.index.names) == ["t", "i", "crop", "use"]
+        for col in ("u", "u_native", "condition", "Response", "Quantity"):
+            assert col in frame.columns
+        assert list(frame.columns) == list(cd.COLUMNS)
+
+    def test_responses(self, frame):
+        r = frame["Response"]
+        assert r[("2021-22", "a", "Mil", "sold")] == cd.GATE_NO
+        assert r[("2021-22", "a", "Mil", "stored")] == cd.GATE_YES_BLANK
+        assert r[("2021-22", "b", "Mil", "consumed")] == cd.REPORTED
+        assert r[("2021-22", "b", "Mil", "stored")] == cd.GATE_NO
+        assert r[("2021-22", "c", "Mais", "consumed")] == cd.BLANK
+        assert r[("2021-22", "c", "Mais", "stored")] == cd.CODED
+
+    def test_gate_no_serves_zero_and_no_unit(self, frame):
+        row = frame.loc[("2021-22", "a", "Mil", "sold")]
+        assert row["Quantity"] == 0 and pd.isna(row["u"]) and pd.isna(row["u_native"])
+        assert frame.attrs["stray_units_behind_gate_no"] == 2  # a's Sac, c's Kg
+
+    def test_unknown_is_never_a_number(self, frame):
+        unknown = frame["Response"].isin([cd.CODED, cd.GATE_YES_BLANK, cd.BLANK])
+        assert frame.loc[unknown, "Quantity"].isna().all()
+
+    def test_sale_columns_ride_on_sold(self, frame):
+        row = frame.loc[("2021-22", "b", "Mil", "sold")]
+        assert (row["Quantity"], row["Value"], row["Quantity_kg"]) == (4.0, 900.0, 4.0)
+
+    def test_dtypes(self, frame):
+        assert str(frame["Quantity"].dtype) == "Float64"
+        assert str(frame["Response"].dtype) == "string"
+
+    def test_a_repeated_record_is_refused(self):
+        keys = pd.DataFrame({"t": "x", "i": ["a", "a"], "crop": ["Mil", "Mil"]})
+        uses = [cd.UseAnswers("consumed", "q", quantity=[1.0, 2.0])]
+        with pytest.raises(cd.CropDispositionError):
+            cd.assemble(keys, uses, ["t", "i", "crop", "use"])
+
+    def test_a_use_outside_the_vocabulary_is_refused(self):
+        keys = pd.DataFrame({"t": "x", "i": ["a"], "crop": ["Mil"]})
+        with pytest.raises(cd.CropDispositionError):
+            cd.assemble(keys, [cd.UseAnswers("eaten", "q", quantity=[1.0])],
+                        ["t", "i", "crop", "use"])
+
+    def test_a_relabelled_gate_is_refused(self):
+        with pytest.raises(cd.CropDispositionError):
+            cd.yes_no(["Oui", "Peut-etre"], "Oui", "Non")
+
+
+class TestRegistration:
+    def test_ehcvm2_asks_four_uses(self):
+        assert [u for u, *_ in cd.EHCVM2_USES] == ["consumed", "given", "sold", "stored"]
+        gates = {u: g for u, _, g, _ in cd.EHCVM2_USES}
+        assert gates == {"consumed": None, "given": None, "sold": "s16dq04", "stored": "s16dq12"}
+
+    def test_vocabularies_match_data_info(self):
+        cols = DATA_INFO["Columns"]["crop_disposition"]
+        assert tuple(cols["use"]["spellings"]) == cd.USES
+        assert tuple(cols["Response"]["spellings"]) == cd.RESPONSES
+        assert set(cd.COLUMNS) <= set(cols), set(cd.COLUMNS) - set(cols)
+
+    def test_canonical_index(self):
+        info = DATA_INFO["Index Info"]
+        levels = _levels(info["index_info"]["crop_disposition"])
+        assert levels[-1] == "use" and "j" in levels and "plot_id" in levels
+        assert "u" not in levels and "condition" not in levels
+        assert info["missing_level_sentinels"]["crop_disposition"]["plot_id"] == "Farm-level"
+        assert info["level_aliases"]["crop_disposition"]["crop"] == "j"
+
+    @pytest.mark.parametrize("country", DECLARING)
+    def test_country_scheme(self, country):
+        spec = _scheme(country)["crop_disposition"]
+        levels = _levels(spec["index"])
+        assert levels == ["t", "i", "crop", "use"]
+        for col in ("u", "Quantity", "Response", "source_variable"):
+            assert col in spec, col
+        assert "materialize" not in spec, "a YAML-hook table, not a Make target"
+
+    @pytest.mark.parametrize("country", DECLARING)
+    def test_wave_block_declares_the_hooked_file(self, country):
+        info = yaml.safe_load((ROOT / "countries" / country / "2021-22" / "_" / "data_info.yml")
+                              .read_text(encoding="utf-8"))
+        assert "s16d_me_" in info["crop_disposition"]["file"]
+
+    def test_hooks_import_the_module_not_its_functions(self):
+        """Every callable bound in a wave mapping.py is a formatter by name."""
+        for country in DECLARING:
+            text = (ROOT / "countries" / country / "2021-22" / "_" / "mapping.py").read_text(
+                encoding="utf-8")
+            assert "import lsms_library.crop_disposition as _crop_disposition" in text
+            assert "from lsms_library.crop_disposition import" not in text
+
+
+# ---------------------------------------------------------------------------
+# Data tier
+# ---------------------------------------------------------------------------
+
+# The design note's table (SkunkWorks/crop_disposition.org section 5), by use x Response.
+EXPECTED = {
+    "Mali": {
+        "consumed": {"reported": 5068},
+        "given": {"reported": 5068},
+        "sold": {"reported": 1140, "gate-no": 3928},
+        "stored": {"reported": 3271, "gate-no": 1797},
+    },
+    "Burkina_Faso": {
+        "consumed": {"reported": 6586, "coded": 17},
+        "given": {"reported": 6601, "coded": 2},
+        "sold": {"reported": 1545, "gate-no": 5055, "coded": 3},
+        "stored": {"reported": 5129, "gate-no": 1466, "gate-yes-blank": 8},
+    },
+}
+POSITIVE = {"Mali": 10457, "Burkina_Faso": 13757}
+RECORDS = {"Mali": 5068, "Burkina_Faso": 6603}
+# #2015's filter: (household-crops, of which uses span >1 unit, of which one unit).
+FILTER_2015 = {"Mali": (4528, 1168, 3360), "Burkina_Faso": (6209, 2257, 3952)}
+# A sale's kilograms differ from crop_production's Quantity_sold_kg only where
+# crop_production serves a 0 beside a sale as NA (sold-kg-estimate) or fills a plate
+# sale's missing kilograms from the 2014 EMC (Burkina emc-plate-kg).
+KG_DIFFER = {"Mali": 4, "Burkina_Faso": 13}
+# I5 (#2202, ruling 2026-12-21: withhold): derived totals of a crop with a coded or
+# gate-yes-blank use.  3 in Burkina until crop_production's fix (another lane) lands, 0
+# after; the test holds on both sides of that merge.
+I5_ALLOWED = {"Mali": {0}, "Burkina_Faso": {0, 3}}
+
+
+def _quiet(fn):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return fn()
+
+
+@pytest.mark.requires_s3
+class TestServedEHCVM2:
+    @pytest.fixture(scope="class", params=DECLARING)
+    def served(self, request):
+        import lsms_library as ll
+        c = ll.Country(request.param)
+        return (request.param, c, _quiet(lambda: c.crop_disposition()).reset_index(),
+                _quiet(lambda: c.crop_production(waves=["2021-22"])).reset_index())
+
+    def test_counts_by_use_and_response(self, served):
+        country, _, flat, _ = served
+        got = flat.groupby(["use", "Response"]).size()
+        want = pd.Series({(u, r): n for u, d in EXPECTED[country].items() for r, n in d.items()})
+        pd.testing.assert_series_equal(got.sort_index(), want.sort_index(), check_names=False)
+        assert flat.groupby(["t", "i", "crop"]).ngroups == RECORDS[country]
+        assert int((flat["Quantity"].fillna(0) > 0).sum()) == POSITIVE[country]
+
+    def test_index_and_columns(self, served):
+        _, _, flat, _ = served
+        assert {"t", "v", "i", "crop", "use"} <= set(flat.columns)
+        assert "u" in flat.columns and "condition" in flat.columns
+        assert set(flat["t"]) == {"2021-22"}
+
+    def test_I4_unknown_never_a_number(self, served):
+        _, _, flat, _ = served
+        unknown = flat["Response"].isin(["coded", "gate-yes-blank", "blank"])
+        assert flat.loc[unknown, "Quantity"].isna().all()
+        gate_no = flat["Response"].eq("gate-no")
+        assert (flat.loc[gate_no, "Quantity"] == 0).all()
+        assert flat.loc[gate_no, "u"].isna().all()
+
+    def test_I3_sold_identity(self, served):
+        country, _, flat, cp = served
+        sales = cp[cp["Quantity_sold"].notna() | cp["Value_sold"].notna()]
+        sold = flat[flat["use"].eq("sold")
+                    & ((flat["Quantity"].fillna(0) > 0) | (flat["Value"].fillna(0) > 0))]
+        m = sales.merge(sold, on=["i", "crop"], how="outer", indicator=True,
+                        suffixes=("_cp", "_cd"), validate="one_to_one")
+        assert (m["_merge"] == "both").all(), m["_merge"].value_counts()
+
+        def same(a, b):
+            a = pd.to_numeric(a).astype("float64")
+            b = pd.to_numeric(b).astype("float64")
+            return ((a == b) | (a.isna() & b.isna())).all()
+        assert same(m["Quantity_sold"], m["Quantity_cd"])
+        assert same(m["Value_sold"], m["Value"])
+        ua, ub = m["Unit_sold"].astype("string"), m["u_cd"].astype("string")
+        assert ((ua == ub).fillna(False) | (ua.isna() & ub.isna())).all()
+        kg_a = pd.to_numeric(m["Quantity_sold_kg"]).astype("float64")
+        kg_b = pd.to_numeric(m["Quantity_kg_cd"]).astype("float64")
+        differ = ~((kg_a == kg_b) | (kg_a.isna() & kg_b.isna()))
+        assert int(differ.sum()) == KG_DIFFER[country]
+        der = m.loc[differ, "Derivation_cp"].astype("string").fillna("")
+        explained = (kg_b[differ].eq(0) & kg_a[differ].isna()) | der.str.contains("emc-plate-kg")
+        assert explained.all(), m.loc[differ, ["i", "crop", "Quantity_sold_kg", "Quantity_kg_cd"]]
+
+    def test_I2_derived_totals_are_one_unit_sums(self, served):
+        _, _, flat, cp = served
+        derived = cp[cp["Derivation"].astype("string").str.contains(
+            "harvest-from-dispositions", na=False)]
+        pos = flat[flat["Response"].eq("reported") & (flat["Quantity"] > 0)]
+        g = pos.groupby(["i", "crop"]).agg(total=("Quantity", "sum"), units=("u", "nunique"),
+                                          unit=("u", "first"))
+        d = derived.merge(g, left_on=["i", "crop"], right_index=True, how="left")
+        assert d["total"].notna().all()
+        assert np.allclose(pd.to_numeric(d["Quantity"]).astype(float), d["total"].astype(float))
+        assert (d["units"] == 1).all()
+        assert (d["u"].astype("string") == d["unit"].astype("string")).all()
+
+    def test_I5_no_derived_total_past_an_unknown_use(self, served):
+        country, _, flat, cp = served
+        derived = cp[cp["Derivation"].astype("string").str.contains(
+            "harvest-from-dispositions", na=False)]
+        unknown = flat.loc[flat["Response"].isin(["coded", "gate-yes-blank"]),
+                           ["i", "crop"]].drop_duplicates()
+        assert len(derived.merge(unknown, on=["i", "crop"])) in I5_ALLOWED[country]
+        # Whatever crop_production does, the unknown stock is never a zero here.
+        stock = flat[flat["use"].eq("stored") & flat["Response"].eq("gate-yes-blank")]
+        assert stock["Quantity"].isna().all()
+
+    def test_2015_filter_counts(self, served):
+        country, c, flat, _ = served
+        lines = _s16c_lines(country, c)
+        lg = lines.groupby(["i", "crop"]).agg(
+            done=("finished", lambda s: bool((s == "Oui").all())),
+            empty=("recorded", lambda s: not s.any()))
+        lg = lg[lg["done"] & lg["empty"]]
+        rec = flat.groupby(["i", "crop"]).agg(
+            pos=("Quantity", lambda s: bool((s.fillna(0) > 0).any())),
+            bad=("Response", lambda s: bool(s.isin(["coded", "gate-yes-blank",
+                                                    "contradicts-gate"]).any())))
+        pos = flat[flat["Response"].eq("reported") & (flat["Quantity"] > 0)]
+        rec["units"] = pos.groupby(["i", "crop"])["u"].nunique().reindex(rec.index).fillna(0)
+        ok = lg.join(rec, how="inner")
+        ok = ok[ok["pos"] & ~ok["bad"]]
+        assert (len(ok), int((ok["units"] > 1).sum()), int((ok["units"] == 1).sum())) \
+            == FILTER_2015[country]
+
+
+def _s16c_lines(country, c):
+    """(i, crop, finished, recorded) per s16c line, decoded as crop_production decodes it
+    and walked to the served id."""
+    import os
+
+    from lsms_library import local_tools as tools
+    from lsms_library.paths import countries_root
+    wave_dir = countries_root() / country / "2021-22" / "_"
+    if country == "Burkina_Faso":
+        fns = tools.get_formatting_functions(wave_dir / "mapping.py", "_test_cd_bf")
+        lab, num, *_ = fns["_raw_crop_frames"]()
+        out = pd.DataFrame({"i": lab["i"].astype(str), "crop": lab["crop"].astype(str),
+                            "finished": lab["s16cq11"].astype("string").str.strip(),
+                            "recorded": pd.to_numeric(num["s16cq16a"]).notna()
+                            | pd.to_numeric(num["s16cq16c"]).notna()})
+    else:
+        fns = tools.get_formatting_functions(countries_root() / country / "_" / "mali.py",
+                                             "_test_cd_mali")
+        cwd = os.getcwd()
+        os.chdir(wave_dir)
+        try:
+            src = tools.get_dataframe("../Data/s16c_me_mli2021.dta")
+            num = tools.get_dataframe("../Data/s16c_me_mli2021.dta", convert_categoricals=False)
+            out = pd.DataFrame({
+                "i": fns["ehcvm_household_ids"](src, wave="2021-22").astype(str),
+                "crop": fns["ehcvm_crop_labels"](src["s16cq04"]).astype(str),
+                "finished": src["s16cq11"].astype("string").str.strip(),
+                "recorded": pd.to_numeric(num["s16cq16a"]).notna()
+                | pd.to_numeric(num["s16cq16c"]).notna()})
+        finally:
+            os.chdir(cwd)
+    walk = c.updated_ids.get("2021-22", {})
+    out["i"] = out["i"].map(lambda x: walk.get(x, x))
+    return out
