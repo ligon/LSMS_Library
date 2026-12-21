@@ -5679,3 +5679,34 @@ only in =s12q09=, in both: panel 8 / 48 / 122, cross-section 22 / 52 / 96.
 The 2018-19 file's single 9,999 acquisition amount (the issue's
 "control") is not part of this ruling; it is decided under GH #2161
 (below).
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2021-22/Data/Panel/s16b_me_bfa2021.dta= | =s16bq07a= | 9,999 | =plot_inputs.Quantity_received_as_gift= | 2021-22 | 1 |
+| =2021-22/Data/Panel/s16b_me_bfa2021.dta= | =s16bq03a= | 9,999 | =plot_inputs.s16bq03a= | 2021-22 | 5 |
+| =2021-22/Data/Panel/s16b_me_bfa2021.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2021-22 | 5 |
+| =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm4= | 999,999 | =assets.Purchase Price= | 2014 | 1 |
+| =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm4= | 9,999 | =assets.Purchase Price= | 2014 | 1 |
+| =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm4= | 999 | =assets.Purchase Price= | 2014 | 2 |
+| =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm5= | 999,999 | =assets.Value= | 2014 | 1 |
+| =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm5= | 999 | =assets.Value= | 2014 | 3 |
+| =2018-19/Data/s12_me_bfa2018.dta= | =s12q08= | 9,999 | =assets.Purchase Price= | 2018-19 | 1 |
+
+- =pm4= / =pm5= (EMC 2014): these are the shorter all-nine values (999,999,
+  9,999 and 999 in =pm4=; 999,999 and 999 in =pm5=), beside the 9,999,999 of
+  GH #2059 above.  =pm5= 9,999 is not in the queue and is not decoded.
+- =pm2= 999 (queue rank 12, =assets.Quantity= 2014) is NOT decoded: the GH #2059
+  ruling says to leave =pm2= alone, and this ruling would decode it.  It waits for
+  the maintainer (ledger §6).
+- =SourceRow= (ranks 218-222, 229) is a row position the library writes, not a
+  survey value.  Not decoded.
+- 2018-19 =s12q08= 9,999 is the "control" of GH #2062 (the entry above says it is
+  decided here).  Decoded by this ruling.

@@ -34,14 +34,17 @@ def _items():
 def test_exactly_9999999_in_the_two_amounts_is_decoded():
     raw = _items()
     out, _, reports = mc.decode(raw, 'Burkina_Faso', FILE)
-    assert out.pm4.isna().tolist() == [True, True, False, False, False, True]
+    # pm4's 999,999 is decoded too, by the GH #2161 ruling (2026-12-21); pm5's
+    # 9,999 is not a listed code and stays.
+    assert out.pm4.isna().tolist() == [True, True, True, False, False, True]
     assert out.pm5.isna().tolist() == [True, False, True, False, True, False]
-    # Neighbours, the shorter all-nine amounts, the quantity and the age stay.
-    assert out.pm4[2:5].tolist() == [999999., 9999998., 10000000.]
+    # Neighbours, the quantity and the age stay.
+    assert out.pm4[3:5].tolist() == [9999998., 10000000.]
+    assert out.pm5[3] == 9999.
     for col in ('pm1', 'pm2', 'pm3'):
         pd.testing.assert_series_equal(out[col], raw[col])
     got = sorted((r['variable'], r['code'], r['cells'], r['tier']) for r in reports)
-    assert got == [('pm4', 9999999, 3, 'B'), ('pm5', 9999999, 2, 'B')]
+    assert got == [('pm4', 999999, 1, 'B'), ('pm4', 9999999, 3, 'B'), ('pm5', 9999999, 2, 'B')]
     pd.testing.assert_frame_equal(raw, _items())
 
 
@@ -53,7 +56,7 @@ def test_no_other_burkina_file_is_touched():
 
 def test_the_decision_names_the_ruling():
     ds = [d for d in mc.load_decisions(countries_root() / 'Burkina_Faso' / '_' / mc.CURATED_FILE)
-          if d.file == FILE]
+          if d.file == FILE and 9999999 in d.codes]
     assert sorted(d.variable for d in ds) == ['pm4', 'pm5']
     for d in ds:
         assert d.codes == (9999999,) and d.tier == 'B' and d.when is None
@@ -66,11 +69,14 @@ def test_held_file_counts():
     path = countries_root() / 'Burkina_Faso' / FILE
     native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
     served = get_dataframe(path, convert_categoricals=False)
+    # The shorter all-nine amounts are GH #2161's (2026-12-21), not this ruling's.
+    shorter = {'pm4': [999999, 9999, 999], 'pm5': [999999, 999]}
     for col, n in (('pm4', 186), ('pm5', 306)):
         hit = native[col].eq(9999999)
         assert int(hit.sum()) == n
         assert served[col][hit].isna().all()
-        pd.testing.assert_series_equal(served[col][~hit], native[col][~hit])
+        other = ~hit & ~native[col].isin(shorter[col])
+        pd.testing.assert_series_equal(served[col][other], native[col][other])
     assert int((native.pm4.eq(9999999) & native.pm5.eq(9999999)).sum()) == 155
     for col in ('pm2', 'pm3'):
         pd.testing.assert_series_equal(served[col], native[col])

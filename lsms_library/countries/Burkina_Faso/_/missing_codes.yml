@@ -91,3 +91,68 @@ decisions:
     meaning: missing
     tier: B
     evidence: *s12amount
+
+  # GH #2161 (maintainer ruling 2026-12-21): code-shaped values of the #1983
+  # tier-B queue, decoded tier B.  CONTENTS.org, 2026-12-21 entry.
+  - file: 2021-22/Data/Panel/s16b_me_bfa2021.dta
+    variable: s16bq07a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 4: plot_inputs.Quantity_received_as_gift 2021-22, 9,999 on 1 of 277 served cells (column maximum 9,999, next below 120, 79.31% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2021-22/Data/Panel/s16b_me_bfa2021.dta
+    variable: s16bq03a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 19: plot_inputs.s16bq03a 2021-22, 9,999 on 5 of 12,223 served cells (column maximum 9,999, next below 7,500, 13.72% of the column-wave total); 5 in the source variable"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 21: plot_inputs.Quantity 2021-22, 9,999 on 5 of 39,789 served cells (column maximum 13,500, next below 7,500, 8.65% of the column-wave total); 5 in the source variable"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
+    variable: pm4
+    codes: [999999, 9999, 999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 150: assets.Purchase Price 2014, 999,999 on 1 of 50,418 served cells (column maximum 9,999,999, next below 995,000, 0.01% of the column-wave total); 1 in the source variable; rank 224: assets.Purchase Price 2014, 9,999 on 1 of 50,418 served cells (column maximum 9,999,999, next below 9,900, 0.00% of the column-wave total); 1 in the source variable; rank 228: assets.Purchase Price 2014, 999 on 2 of 50,418 served cells (column maximum 9,999,999, next below 900, 0.00% of the column-wave total); 2 in the source variable"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
+    variable: pm5
+    codes: [999999, 999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 146: assets.Value 2014, 999,999 on 1 of 50,382 served cells (column maximum 9,999,999, next below 975,000, 0.02% of the column-wave total); 1 in the source variable; rank 223: assets.Value 2014, 999 on 3 of 50,382 served cells (column maximum 9,999,999, next below 800, 0.00% of the column-wave total); 3 in the source variable"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2018-19/Data/s12_me_bfa2018.dta
+    variable: s12q08
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 225: assets.Purchase Price 2018-19, 9,999 on 1 of 42,215 served cells (column maximum 200,000,000, next below 9,900, 0.00% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
