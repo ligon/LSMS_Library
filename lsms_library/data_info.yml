@@ -734,12 +734,12 @@ Columns:
       note: >-
         Plot area in hectares as measured by GPS, with no fallback to the
         farmer's estimate: NA where no reading was recorded or the country's
-        area screen rejects it, and a recorded zero stays zero. `Area` may fill
+        area screen rejects it, and a recorded zero stays zero (except in Niger
+        ECVMA 2011-12 and 2014-15, where a GPS 0 on a parcel flagged measured is
+        no reading: NA here, and `Area` takes the estimate; GH #2187). `Area` may fill
         a missing measurement from an estimate; this column never does, so a
         reported-versus-measured comparison can tell a missing reading from two
-        that agree (GH #2101; Uganda first). Niger ECVMA (2011-12, 2014-15) is
-        the exception to the zero: a GPS 0 on a parcel flagged measured is no
-        reading, NA here, and `Area` takes the estimate (GH #2187).
+        that agree (GH #2101; Uganda first).
     Derivation:
       type: str
       optional: true
