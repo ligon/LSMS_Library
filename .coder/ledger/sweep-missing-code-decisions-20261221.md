@@ -318,7 +318,8 @@ Done on `sweep/missing-code-decisions-20261221` (commit `9151fe966`), per the
 2026-12-21 ruling: `pm4` and `pm5` of the EMC 2014 asset file decode exactly
 9,999,999 (tier B; evidence: the ruling, the field maximum and the mass share).
 Measured cold at the branch head: Burkina 2014 `assets.Value` 306 cells and
-`Purchase Price` 186 cells go to NA, nothing else in the table moves.  `pm3`
+`Purchase Price` 186 cells go to NA; every other cell that moves in the table
+is another ruling's code, and no code becomes another value.  `pm3`
 and `pm2` are untouched.  Separately, #2161's ruling decodes the shorter
 code-shaped values the census found in `pm4` / `pm5` (999,999, 9,999, 999); `pm2`
 = 999 (40 cells) is left open there, because this ruling says to leave `pm2`
@@ -342,8 +343,9 @@ Done on `sweep/missing-code-decisions-20261221` (commit `17e8c651b`), per the
 2026-12-21 ruling: `s12q08` / `s12q09` = 9,999 decode in Benin 2021-22, Burkina
 Faso 2021-22 (both catalog entries) and Niger 2018-19, each field on its own.
 Measured cold at the branch head: Benin `assets` `Purchase Price` 65 and
-`Value` 23 cells; Burkina 2021-22 248 and 318; Niger 2018-19 7 and 5; nothing
-else in those tables moves.  Tests:
+`Value` 23 cells; Burkina 2021-22 248 and 318; Niger 2018-19 7 and 5.  Every
+other cell that moves in those tables is another ruling's code, and no code
+becomes another value.  Tests:
 `tests/test_gh2062_ehcvm_section12_amounts.py`.
 
 ### Narrowed #2161 body
