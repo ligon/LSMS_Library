@@ -44,7 +44,8 @@ def _run(fn, frame):
 
 
 def _partition(rec):
-    return rec['lines_used'] + sum(rec['lines_nil'].values()) + sum(rec['lines_omitted'].values())
+    return (rec['lines_used'] + sum(rec['lines_nil'].values())
+            + sum(rec['lines_omitted'].values()) + rec['lines_unkeyed'])
 
 
 SEED_ROWS = [
@@ -276,6 +277,94 @@ def test_the_input_frame_is_not_modified():
     _run(T.nitrogen_kg, frame)
     pd.testing.assert_frame_equal(frame, original)
     assert frame.attrs == original.attrs
+
+
+def test_households_are_counted_once_however_many_plots_they_hold():
+    """PR #2223 review F3: two partial plots of one household are one household."""
+    rows = [('2019', 'h1', 'p1', 'Seed', 'maize', 'Kg', 1.),
+            ('2019', 'h1', 'p1', 'Seed', 'beans', 'Kg', NAN),
+            ('2019', 'h1', 'p2', 'Seed', 'maize', 'Kg', 2.),
+            ('2019', 'h1', 'p2', 'Seed', 'beans', 'Kg', NAN),
+            ('2019', 'h2', 'p1', 'Seed', 'maize', 'Kg', NAN),
+            ('2019', 'h2', 'p2', 'Seed', 'maize', 'Kg', NAN),
+            ('2019', 'h3', 'p1', 'Seed', 'maize', 'Kg', NAN)]
+    rec = T.seed_kg(_frame(rows)).attrs[SEED]
+    assert (rec['plots_partial'], rec['households_partial']) == (2, 1)
+    assert (rec['plots_none'], rec['households_none']) == (3, 2)
+    assert rec['by_wave']['2019']['households_partial'] == 1
+    assert rec['by_wave']['2019']['households_none'] == 2
+
+
+@pytest.mark.parametrize('fn,key,label', [(T.seed_kg, SEED, 'Seed'),
+                                          (T.nitrogen_kg, NITRO, 'Urea')])
+def test_a_line_with_a_null_plot_key_is_no_plots_line(fn, key, label):
+    """PR #2223 review F4: the transform's groupby drops a null-keyed line, so
+    it neither enters a total nor counts as used; it is counted apart."""
+    rows = [('2019', 'h1', 'p1', label, 'maize', 'Kg', 1.),
+            ('2019', 'h1', NAN, label, 'maize', 'Kg', 4.),
+            ('2019', 'h2', NAN, label, 'maize', 'Kg', NAN)]
+    out = _run(fn, _frame(rows))
+    rec = out.attrs[key]
+    assert len(out) == 1
+    assert (rec['lines'], rec['lines_used'], rec['lines_unkeyed']) == (3, 1, 2)
+    assert sum(rec['lines_omitted'].values()) == 0 and _partition(rec) == rec['lines']
+    assert rec['plots_served'] == len(out) and rec['plots_none'] == 0
+
+
+def test_a_module_h_row_with_kilograms_is_a_used_line():
+    """PR #2223 review F4: seed_kg sums an H row that has kilograms, so the
+    record counts it as used and plots_served is the rows served."""
+    rows = [('2019', 'h1', 'p1', 'Seed', 'maize', 'Kg', NAN),
+            ('2019', 'h1', 'p1', 'Seed', 'sorghum', 'Kg', 3.)]
+    out = T.seed_kg(_frame(rows, role=[pd.NA, 'reported_H_component']))
+    rec = out.attrs[SEED]
+    assert out['Seed_kg'].tolist() == [3.]
+    assert rec['plots_served'] == len(out) == 1
+    assert (rec['lines'], rec['lines_used'], rec['plots_partial']) == (2, 1, 1)
+
+
+def test_another_carrier_role_is_a_seed_line():
+    rows = [('2019', 'h1', 'p1', 'Seed', 'maize', 'Kg', 1.),
+            ('2019', 'h1', 'p1', 'Seed', 'beans', 'Kg', NAN)]
+    rec = T.seed_kg(_frame(rows, role=['selected_farm', 'selected_farm'])).attrs[SEED]
+    assert rec['lines_omitted']['missing_quantity'] == 1 and rec['plots_partial'] == 1
+
+
+def test_a_zero_kilogram_line_that_converts_is_used():
+    """A converted 0 enters the total (the plot is served at 0), so it is used, not nil."""
+    rows = [('2019', 'h1', 'p1', 'Seed', 'maize', 'Kg', 0.),
+            ('2019', 'h1', 'p1', 'Seed', 'beans', 'Kg', NAN)]
+    out = T.seed_kg(_frame(rows))
+    rec = out.attrs[SEED]
+    assert out['Seed_kg'].tolist() == [0.]
+    assert rec['lines_used'] == 1 and rec['lines_nil']['zero_quantity'] == 0
+    assert (rec['plots_partial'], rec['plots_none']) == (1, 0)
+
+
+def test_applied_false_does_not_override_a_line_the_total_uses():
+    """The transforms do not read Applied, so a line they sum is used, whatever Applied says."""
+    rows = [('2019', 'h1', 'p1', 'Seed', 'maize', 'Kg', 2.),
+            ('2019', 'h1', 'p1', 'Seed', 'beans', 'Kg', NAN)]
+    rec = T.seed_kg(_frame(rows, applied=[False, pd.NA])).attrs[SEED]
+    assert rec['lines_used'] == 1 and rec['lines_nil']['not_applied'] == 0
+    assert rec['plots_partial'] == 1 and _partition(rec) == rec['lines']
+
+
+def test_a_zero_quantity_is_read_before_a_zero_share():
+    # A TSP line (share 0.0) with a zero quantity in a unit with no factor:
+    # dropped, and nil on both counts; the quantity is read first.
+    rows = [('2019', 'h1', 'p1', 'Urea', 'none', 'Kg', 10.),
+            ('2019', 'h1', 'p1', 'TSP', 'none', 'Charrette', 0.)]
+    rec = _run(T.nitrogen_kg, _frame(rows)).attrs[NITRO]
+    assert rec['lines_nil'] == {'not_applied': 0, 'zero_quantity': 1, 'zero_share': 0}
+
+
+def test_no_quantity_is_read_before_a_missing_unit():
+    rows = [('2019', 'h1', 'p1', 'Seed', 'maize', 'Kg', 1.),
+            ('2019', 'h1', 'p1', 'Seed', 'beans', 'Unknown', NAN)]
+    rec = T.seed_kg(_frame(rows)).attrs[SEED]
+    assert rec['lines_omitted']['missing_quantity'] == 1
+    assert rec['lines_omitted']['missing_unit'] == 0
 
 
 # --------------------------------------------------------------- real data

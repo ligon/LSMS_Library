@@ -595,7 +595,7 @@ def test_nitrogen_exact_old_role_absent_and_other_country_behavior(mw,role):
         partial=got.attrs.pop('nitrogen_partial_plots')
         exact(got,ns['nitrogen_kg'](expected))
     assert partial['plots_served']==len(got)
-    assert partial['lines']==partial['lines_used']+sum(partial['lines_nil'].values())+sum(partial['lines_omitted'].values())
+    assert partial['lines']==partial['lines_used']+sum(partial['lines_nil'].values())+sum(partial['lines_omitted'].values())+partial['lines_unkeyed']
     if role=='reported_H_component': assert partial['lines']==0
 
 
