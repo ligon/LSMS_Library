@@ -5663,6 +5663,31 @@ right) or distinct parcels that share a key (then they need their own
 *Cost.*  A wave-script edit: the 2014-15 wave hashes of every Niger table
 move with it, and so does every Niger country hash.
 
+* 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
+
+The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No
+served value moves; only =Derivation= and =attrs['derivations']= do.  Each builder keys the
+lines it sums (=labor_days.line_keys=; the ECVMA scripts through
+=niger.ecvma_labor_line_keys=) and =_finish_plot_labor= gives each summed row the union of
+its served lines' keys (=labor_days.union_line_keys=), after the sum.  The registry's
+=inputs= is =niger.plot_labor_inputs(wave=None)=: one row per source-file row (the ECVMA
+post-planting and post-harvest files both, so a plot appears twice or more), the raw household
+id, the gates as codes, the cells as read and again as summed (=<name>_summed=: 99 and 999
+days, 999999 FCFA blank).
+
+*Idiosyncrasies.*  Two instruments.  ECVMA (2011-12, 2014-15) asks family days per member and
+non-family days per category of men, women and children, each category's cell being that
+category's TOTAL: "Combien de jours au total ces personnes ont été employées pour cette
+activité sur cette parcelle?" (2011-12 =ECVMA_Quest_AGR_P1_V10.pdf= 2A.26 / 2A.27; the
+2014-15 forms ask the same).  There is no head count to multiply, so those cells are summed
+like member cells.  EHCVM (2018-19, 2021-22) asks =a x b=.  And the ECVMA =_rows= helper serves
+a gate's No as 0 whatever the cells hold ("the No wins", section above).
+
+- *Member-day sums (ruling U3, GH #2142).*  Every EHCVM =family= row (=s16aq33b_*=, =35b_*=,
+  =37b_*= over members and phases) and every ECVMA row summed from member or category cells
+  carries =::plot_labor::member-day-sum=.  A line the No sets to 0 is not a sum and adds no
+  key; a row served only such lines carries none.
+
 * 2026-12-20 -- A direct =Wave= read of a script-built table can serve a pre-upgrade parquet (GH #2079)
 
 *Caveat, no code change.*  Every Niger =people_last7days= wave, like the

@@ -167,7 +167,7 @@
 # on 2026-12-20 (the `source` index level says hired or family).
 
 ::plot_labor::member-day-sum:
-  countries: [Tanzania, Uganda]
+  countries: [Burkina_Faso, Mali, Niger, Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum of the day cells of ONE labour question on the plot,
@@ -195,6 +195,20 @@
     Tanzania's inputs carry each day cell twice, as read under its own name
     and as summed under <name>_clamped, so the function applied to the
     _clamped cells reproduces the served value; Uganda does not clamp.
+    The EHCVM waves of Mali, Niger (2018-19, 2021-22) and Burkina Faso
+    (2018-19) ask the family days per household member in each of three
+    phases (16A.33 preparation and sowing, 16A.35 upkeep, 16A.37 harvest),
+    and the family PersonDays is the sum over the members and the phases,
+    cells as read (GH #2142, 2026-12-21).  Niger's ECVMA (2011-12, 2014-15)
+    asks family days per member and non-family days per category of men,
+    women and children, each category's cell being its total ("combien de
+    jours au total ces personnes ont ete employees"); the sum runs over the
+    members or categories and the two passages, a cell of 99 or 999 left
+    out (niger._coerce_days; inputs carry each cell again as summed, under
+    <name>_summed).  Where Niger's ECVMA "did you use this labour?" question
+    is answered No, the wave script serves that passage's line 0 whatever
+    its cells hold ("the No wins"): that 0 is not a sum and the line adds no
+    key, so a row served only such lines does not carry this one.
   function: lsms_library.labor_days:member_day_sum
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -202,7 +216,12 @@
       country's plot_labor_inputs returns them (Tanzania ag3a_74_{1,2,3}{a,b,c}
       hired and ag3a_72{c,g,k}_1..10 family; Uganda the hired man / woman /
       child cells, the five family-worker cells of 2013-14 and 2015-16, the
-      2011-12 exchange-labour cells and the 2019-20 member rosters)
+      2011-12 exchange-labour cells and the 2019-20 member rosters; Mali,
+      Niger and Burkina Faso EHCVM s16aq33b_*, s16aq35b_*, s16aq37b_*;
+      Niger ECVMA 2011-12 as02aq20b-25b, as02aq28b-33b, as02aq36b-41b and
+      the non-family cells as02aq{26,27,34,35,42,43}{b,c,d}, 2014-15
+      AS02AQ17B-22B, AS02AQ28B-33B, AS02AQ36B-41B and
+      AS02AQ{23,24,34,35,42,43}{B,C,D})
   assumptions:
     - text: >-
         a blank day cell beside recorded ones means that member or category
@@ -215,6 +234,12 @@
         PersonDays measures person-days, not calendar days
       basis: variable-label
       evidence: "the cells' labels ask days per member (Tanzania 2019-20 AG_SEC_3A_time ag3a_72c_*, Uganda 2019-20 AGSEC3A_1 s3aq33_1) or per category (Tanzania ag3a_74_1a 'Number of days [WOMAN]'; Uganda hired man / woman / child cells)"
+    - text: >-
+        Niger's ECVMA non-family cell is the total days the category's
+        workers gave, so the categories are summed and not multiplied by a
+        head count, which the form does not ask
+      basis: questionnaire
+      evidence: "ECVMA 2011 agriculture questionnaire, passage 1 (Documentation/ECVMA_Quest_AGR_P1_V10.pdf), 2A.26 and 2A.27: 'Combien de jours au total ces personnes ont ete employees pour cette activite sur cette parcelle?' per men / women / children, with no head-count column; the 2014-15 forms (ecvma2_quest_agr_p1.pdf, ecvma2_quest_ag_el_p2.pdf) ask the same (read 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md)"
     - text: >-
         in Tanzania a day cell above 730 (two years of days for one task, one
         worker category or member, one plot) or below 0 is not a count of

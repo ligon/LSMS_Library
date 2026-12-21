@@ -35,8 +35,14 @@ clamping them, and keying the rows to the served index stay in each country's
 module.  :func:`plot_labor_inputs` is the entries' ``inputs`` callable: it
 dispatches to the country's own ``plot_labor_inputs(wave=None)``.
 
+Builders that sum several LINES onto one served row (passages, phases, a
+repeated parcel) key each line with :func:`line_keys` and the summed row with
+:func:`union_line_keys` (Mali, Burkina Faso, Niger; GH #2142, 2026-12-21).
+
 Cache cost: this module is imported by the country modules that stamp, so it
-enters only their ``framework_imports_fingerprint``.
+enters only their ``framework_imports_fingerprint``, and only through the
+closure of the names each one imports: a function added here moves no country
+that does not import it.
 """
 from __future__ import annotations
 
@@ -45,6 +51,7 @@ import pandas as pd
 __all__ = [
     "MEMBER_DAY_SUM", "GATE_ZERO", "GATE_OVERRULED",
     "member_day_sum", "gate_days", "derivation_keys", "plot_labor_inputs",
+    "line_keys", "union_line_keys",
 ]
 
 MEMBER_DAY_SUM = "::plot_labor::member-day-sum"
@@ -136,6 +143,98 @@ def derivation_keys(served, *, summed=False, gate_zero=None, overruled=None) -> 
     out[ov_part & ~sum_part] = GATE_OVERRULED
     out[ov_part & sum_part] = f"{GATE_OVERRULED}+{MEMBER_DAY_SUM}"
     out[served & gz] = GATE_ZERO
+    return out
+
+
+def _bools(value, n: int):
+    """A length-*n* numpy boolean array, positional: a scalar broadcasts, NA is False."""
+    import numpy as np
+    if value is None:
+        return np.zeros(n, dtype=bool)
+    if pd.api.types.is_scalar(value):
+        return np.full(n, bool(value))
+    out = pd.Series(value).astype("boolean").fillna(False).to_numpy(dtype=bool)
+    if len(out) != n:
+        raise ValueError(f"mask of length {len(out)} for {n} lines")
+    return out
+
+
+def line_keys(served, marks=None, *, gate_zero=None) -> pd.Series:
+    """The ``Derivation`` value of each LINE a builder sums onto a served row.
+
+    A line is one passage, phase or block of one source on one plot, before
+    the builder sums the lines of a ``(plot, source)``; :func:`union_line_keys`
+    then keys the summed row.  ``string`` dtype, positional (the masks are
+    aligned by position, so a frame with repeated index labels is safe).
+
+    served
+        Boolean: the line's ``PersonDays`` is not NA.  An NA line is never
+        keyed, as in :func:`derivation_keys`.
+    marks
+        ``{key: mask}``: each key whose mask is true on a served line is
+        attached, joined with ``derivations.MULTI_SEP`` in
+        :func:`derivations.union_keys` order (sorted), so ``_key_counts``
+        counts each part.
+    gate_zero
+        Boolean: a gate's No filled the line's 0 over blank cells.  Such a
+        served line carries :data:`GATE_ZERO` alone: nothing was summed.
+    """
+    from .derivations import MULTI_SEP
+    served = pd.Series(served)
+    n = len(served)
+    on = _bools(served, n)
+    gz = on & _bools(gate_zero, n)
+    acc = pd.Series([""] * n, index=served.index, dtype=object)
+    for key in sorted(marks or {}):
+        hit = on & _bools(marks[key], n) & ~gz
+        prev = acc[hit]
+        acc[hit] = ((prev + MULTI_SEP).where(prev.ne(""), "") + key).to_numpy()
+    out = acc.where(acc.ne(""), pd.NA).astype("string")
+    out[gz] = GATE_ZERO
+    return out
+
+
+def union_line_keys(lines: pd.DataFrame, by) -> pd.Series:
+    """``Derivation`` of each row a builder sums from *lines*, one per group.
+
+    lines
+        One row per line: the grouping columns *by*, the line's ``PersonDays``
+        as summed (NA where the line adds nothing) and its ``Derivation``
+        (:func:`line_keys`).
+    by
+        The grouping columns, grouped as the builders group them
+        (``dropna=False``, ``sort=True``): the result's index is that
+        groupby's group index, in its order, so a builder grouping the same
+        way can assign it by position.
+
+    A summed row all of whose contributing lines (``PersonDays`` not NA) are
+    gate zeros carries :data:`GATE_ZERO` alone: its 0 is the gate's.
+    Otherwise it carries the union of its contributing lines' other keys, and
+    a gate zero among them adds nothing: the No covered one passage, phase or
+    block, and the row's days were recorded in another -- the rule Tanzania's
+    three family task gates (ruling Q5) and Uganda's member rosters (ruling
+    Q6) follow.  A line whose ``PersonDays`` is NA adds no key, and a row with
+    no keyed line is NA.
+    """
+    import numpy as np
+    from .derivations import union_keys
+    by = list(by)
+    contrib = pd.to_numeric(lines["PersonDays"], errors="coerce").notna().to_numpy()
+    keys = lines["Derivation"].astype("string")
+    gz = contrib & keys.eq(GATE_ZERO).fillna(False).to_numpy(dtype=bool)
+    frame = lines[by].copy()
+    frame["_gz"] = gz
+    frame["_other"] = contrib & ~gz
+    grouped = frame.groupby(by, dropna=False, sort=True)
+    all_gz = (grouped["_gz"].any() & ~grouped["_other"].any()).to_numpy(dtype=bool)
+    codes = grouped.ngroup().to_numpy()
+    bucket = [[] for _ in range(grouped.ngroups)]
+    values = keys.to_numpy(dtype=object)
+    for pos in np.flatnonzero(frame["_other"].to_numpy() & keys.notna().to_numpy()):
+        bucket[codes[pos]].append(values[pos])
+    out = pd.Series([union_keys(b) for b in bucket], index=grouped.size().index,
+                    dtype="string")
+    out[all_gz] = GATE_ZERO
     return out
 
 

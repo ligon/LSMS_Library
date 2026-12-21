@@ -1,0 +1,463 @@
+"""``plot_labor`` registry keys for Mali, Burkina Faso and Niger (GH #2142).
+
+The follow-up to PR #2200 (ledger ``sweep-plot-labor-keys-20261221.md``):
+
+* ruling U3 (#2142): a family row that sums the members' day cells carries
+  ``::plot_labor::member-day-sum`` -- the EHCVM waves of all three countries
+  (16A.33 / 35 / 37 over three phases) and Niger's ECVMA (per member, and per
+  category of non-family workers, over the two passages).  Niger's ECVMA
+  "the No wins" line (a gate's No served 0 whatever the cells hold) is not a
+  sum and adds no key.
+
+Builders sum several LINES (passages, phases, a repeated parcel) onto one
+served row, so each line is keyed (``labor_days.line_keys``) and the summed
+row takes the union of its contributing lines' keys
+(``labor_days.union_line_keys``), after the collapse and beside it: the
+served numbers do not move.
+
+Two tiers:
+
+* data-free: the two helpers, each builder on synthetic rows through the
+  real country helpers and wave scripts, the registry and the dispatcher;
+* served (``requires_s3``): ``Country(C).derivation_inputs`` and the
+  registered functions reproduce every keyed row of each country, and every
+  row the inputs key is served with that key.
+
+Mutants this file kills are listed in the ledger, with the test that kills
+each.
+"""
+import importlib.util
+from importlib import import_module
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import lsms_library as ll
+from lsms_library.paths import countries_root
+
+# Modules by name: the package exports a FUNCTION called ``derivations``.
+D = import_module("lsms_library.derivations")
+L = import_module("lsms_library.labor_days")
+
+NAN = np.nan
+MDS, GZ, GO = L.MEMBER_DAY_SUM, L.GATE_ZERO, L.GATE_OVERRULED
+COUNTRIES = ("Burkina_Faso", "Mali", "Niger")
+ROOT = Path(countries_root())
+requires_s3 = pytest.mark.requires_s3   # registered marker: -m "not requires_s3" deselects
+
+
+def _module(country, name):
+    repo = Path(__file__).resolve().parents[1]
+    assert Path(ll.__file__).resolve().is_relative_to(repo), ll.__file__
+    source = ROOT / country / "_" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"plk_{name}_actual_source", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def mali_module():
+    return _module("Mali", "mali")
+
+
+@pytest.fixture
+def mali(mali_module, monkeypatch):
+    monkeypatch.chdir(ROOT / "Mali" / "_")      # _labor_source_labels reads the mapping here
+    return mali_module
+
+
+@pytest.fixture(scope="module")
+def niger():
+    return _module("Niger", "niger")
+
+
+def _script(country, wave, stop):
+    """A wave script's definitions: its source up to *stop* (the first data
+    read), executed with the country module importable."""
+    path = ROOT / country / wave / "_" / "plot_labor.py"
+    text = path.read_text()
+    head = text[:text.index(stop)]
+    country_dir = str(ROOT / country / "_")
+    name = {"Burkina_Faso": "burkina_faso", "Niger": "niger"}[country]
+    saved = sys.modules.pop(name, None)
+    sys.path.insert(0, country_dir)
+    try:
+        namespace = {"__name__": f"plk_script_{name}_{wave}", "__file__": str(path)}
+        exec(compile(head, str(path), "exec"), namespace)
+    finally:
+        sys.path.remove(country_dir)
+        sys.modules.pop(name, None)
+        if saved is not None:
+            sys.modules[name] = saved
+    return namespace
+
+
+def _s16a(rows):
+    """A synthetic EHCVM s16a frame: two family slots per phase, two categories."""
+    cols = ["grappe", "menage", "s16aq02", "s16aq03"]
+    cols += ["s16aq32", "s16aq34", "s16aq36", "s16aq38", "s16aq40", "s16aq42"]
+    for q in ("33", "35", "37"):
+        cols += [f"s16aq{q}a_{k}" for k in (1, 2)] + [f"s16aq{q}b_{k}" for k in (1, 2)]
+    for q in ("39", "41", "43"):
+        for x in "abc":
+            cols += [f"s16aq{q}{x}_{k}" for k in (1, 2)]
+    base = {c: NAN for c in cols}
+    df = pd.DataFrame([dict(base, **r) for r in rows], columns=cols, dtype="float64")
+    return df.astype({"grappe": "int64", "menage": "int64"})
+
+
+def _keys(frame):
+    """{(plot_id, source): Derivation or None} of a served-shaped frame."""
+    flat = frame.reset_index()
+    return {(p, s): (None if pd.isna(d) else d)
+            for p, s, d in zip(flat["plot_id"], flat["source"], flat["Derivation"])}
+
+
+# ---------------------------------------------------------------------------
+# the two helpers (data-free)
+# ---------------------------------------------------------------------------
+
+def test_line_keys_keys_only_served_lines_and_joins_in_union_order():
+    served = pd.Series([True, False, True, True, True], index=[0, 0, 1, 1, 2])
+    got = L.line_keys(served, {MDS: True, GO: [False, True, True, False, False]},
+                      gate_zero=[False, False, False, False, True])
+    assert str(got.dtype) == "string"
+    assert list(got.index) == [0, 0, 1, 1, 2]       # positional; labels repeat
+    assert got.iloc[0] == MDS
+    assert pd.isna(got.iloc[1])                      # an NA line is never keyed
+    assert got.iloc[2] == D.union_keys([GO, MDS]) == f"{GO}+{MDS}"
+    assert got.iloc[3] == MDS
+    assert got.iloc[4] == GZ                          # a gate zero is not a sum
+    assert L.line_keys(served).isna().all()           # no marks, no keys
+
+
+def _lines():
+    rows = [
+        # plot, source, PersonDays, Derivation
+        ("a", "hired", 3.0, MDS), ("a", "hired", 4.0, MDS),        # both summed
+        ("b", "hired", 0.0, GZ), ("b", "hired", 5.0, MDS),         # a No beside days
+        ("c", "hired", 0.0, GZ), ("c", "hired", 0.0, GZ),          # No in both passages
+        ("d", "hired", NAN, MDS), ("d", "hired", 2.0, None),       # NA lines add nothing
+        ("e", "hired", NAN, None),                                  # nothing keyed
+        ("f", "hired", 1.0, f"{GO}+{MDS}"), ("f", "hired", 1.0, MDS),
+        (None, "hired", 1.0, MDS),                                  # an NA plot is a group
+        ("g", "family", NAN, GZ), ("g", "family", 6.0, MDS),       # NA gate zero: inert
+    ]
+    df = pd.DataFrame(rows, columns=["plot_id", "source", "PersonDays", "Derivation"])
+    df["t"], df["i"] = "w", "h"
+    return df.astype({"plot_id": "string", "Derivation": "string"})
+
+
+def test_union_line_keys_follows_the_builders_groupby():
+    lines = _lines()
+    by = ["t", "i", "plot_id", "source"]
+    got = L.union_line_keys(lines, by)
+    sums = lines.groupby(by, dropna=False, sort=True)["PersonDays"].sum(min_count=1)
+    assert got.index.equals(sums.index)               # assignable by position
+    want = {"a": MDS, "b": MDS, "c": GZ, "d": None, "e": None,
+            "f": f"{GO}+{MDS}", None: MDS, "g": MDS}
+    have = {(None if pd.isna(k[2]) else k[2]): (None if pd.isna(v) else v)
+            for k, v in got.items()}
+    assert have == want
+    assert str(got.dtype) == "string"
+
+
+# ---------------------------------------------------------------------------
+# Mali: plot_labor_finalize carries the lines' keys
+# ---------------------------------------------------------------------------
+
+def _pieces(with_derivation=True):
+    rows = [
+        # t, i, plot_id, source, PersonDays, Wage, Derivation
+        ("2017-18", "h", "1_1", "family", 4.0, NAN, "k"),
+        ("2017-18", "h", "1_1", "family", 6.0, NAN, MDS),
+        ("2017-18", "h", "1_2", "hired", 99.0, 500.0, "k"),   # a sentinel sum: blanked
+        ("2017-18", "h", "1_2", "hired", 2.0, NAN, MDS),
+        ("2017-18", "h", "1_3", "hired", 99.0, 700.0, "k"),   # blanked; the Wage keeps the row
+        ("2017-18", "h", "1_4", "other", 0.0, NAN, "k"),      # no content: dropped
+        ("2017-18", "h", "1_4", "other", 3.0, NAN, MDS),
+    ]
+    df = pd.DataFrame(rows, columns=["t", "i", "plot_id", "source", "PersonDays", "Wage",
+                                     "Derivation"])
+    return df if with_derivation else df.drop(columns="Derivation")
+
+
+def test_mali_finalize_carries_the_keys_of_the_lines_it_serves(mali):
+    got = mali.plot_labor_finalize(_pieces())
+    assert list(got.columns) == ["PersonDays", "Wage", "Derivation"]
+    plain = mali.plot_labor_finalize(_pieces(with_derivation=False))
+    pd.testing.assert_frame_equal(got[["PersonDays", "Wage"]], plain)   # numbers untouched
+    keys = _keys(got)
+    assert keys[("1_1", "family")] == D.union_keys(["k", MDS])
+    assert keys[("1_2", "hired")] == MDS          # the blanked 99 adds no key
+    assert keys[("1_3", "hired")] is None         # PersonDays NA: no key
+    assert keys[("1_4", "other")] == MDS          # the dropped 0 adds no key
+    assert pd.isna(got.loc[("2017-18", "h", "1_3", "hired"), "PersonDays"])
+
+
+def test_mali_finalize_without_keys_serves_none(mali):
+    got = mali.plot_labor_finalize(_pieces(with_derivation=False))
+    assert list(got.columns) == ["PersonDays", "Wage"]
+
+
+# ---------------------------------------------------------------------------
+# Niger and Burkina Faso EHCVM
+# ---------------------------------------------------------------------------
+
+_EHCVM_ROWS = [
+    # parcel 1_1: two members at preparation, one at harvest; 2 men x 3 days hired
+    dict(grappe=7, menage=2, s16aq02=1, s16aq03=1, s16aq33b_1=10, s16aq33b_2=5, s16aq37b_1=3,
+         s16aq39a_1=2, s16aq39b_1=3, s16aq39c_1=900),
+    # parcel 1_1 again (a repeated parcel row): one more family day
+    dict(grappe=7, menage=2, s16aq02=1, s16aq03=1, s16aq35b_1=1),
+    # parcel 2_1: hired pay only, no family day
+    dict(grappe=7, menage=2, s16aq02=2, s16aq03=1, s16aq41c_1=0),
+    # parcel 3_1: nothing
+    dict(grappe=7, menage=2, s16aq02=3, s16aq03=1),
+]
+
+
+def _ehcvm_expected(family_1_1=19.0):
+    return {("1_1", "family"): (family_1_1, MDS), ("1_1", "hired"): (6.0, None),
+            ("2_1", "hired"): (NAN, None)}
+
+
+def _check_ehcvm(got, want):
+    keys = _keys(got)
+    assert set(keys) == set(want)
+    for k, (days, key) in want.items():
+        row = got.xs(k, level=["plot_id", "source"])
+        value = row["PersonDays"].astype(float).iloc[0]
+        assert (np.isnan(days) and np.isnan(value)) or value == days, k
+        assert keys[k] == key, k
+
+
+def test_niger_ehcvm_family_rows_are_member_day_sums(niger):
+    src = _s16a(_EHCVM_ROWS)
+    got = niger._finish_plot_labor(niger.plot_labor_ehcvm(src, "2018-19"), "2018-19")
+    assert "Derivation" in got.columns
+    _check_ehcvm(got, _ehcvm_expected())
+
+
+def test_burkina_ehcvm_family_rows_are_member_day_sums():
+    ns = _script("Burkina_Faso", "2018-19", "src = get_dataframe(")
+    src = _s16a(_EHCVM_ROWS)
+    got = ns["_finish_plot_labor"](ns["plot_labor_ehcvm"](src, "2018-19"), "2018-19")
+    _check_ehcvm(got, _ehcvm_expected())
+
+
+# ---------------------------------------------------------------------------
+# Niger ECVMA: the wave scripts' lines
+# ---------------------------------------------------------------------------
+
+def _ecvma_2011(rows):
+    cols = ["hid", "as01q03", "as01q05", "as02aq27a", "as02aq27b", "as02aq27c", "as02aq27d",
+            "as02aq27e", "as02aq20b", "as02aq21b"]
+    base = {c: NAN for c in cols}
+    return pd.DataFrame([dict(base, **r) for r in rows], columns=cols, dtype="float64")
+
+
+def test_niger_ecvma_no_wins_line_is_not_a_sum():
+    ns = _script("Niger", "2011-12", "pp = get_dataframe(")
+    df = _ecvma_2011([
+        dict(hid=101, as01q03=1, as01q05=1, as02aq27a=1, as02aq27b=3, as02aq27d=2, as02aq27e=50,
+             as02aq20b=4, as02aq21b=5),                              # Yes: a sum
+        dict(hid=101, as01q03=1, as01q05=2, as02aq27a=2),            # No, blank: 0, no key
+        dict(hid=101, as01q03=1, as01q05=3, as02aq27a=2, as02aq27c=6),   # No beside a day: 0
+        dict(hid=101, as01q03=1, as01q05=4, as02aq27a=2, as02aq27b=0),   # No beside a zero
+        dict(hid=101, as01q03=1, as01q05=5, as02aq27b=7),            # unanswered: a sum
+        dict(hid=101, as01q03=1, as01q05=6, as02aq27a=1, as02aq27b=99),  # 99 is blank
+    ])
+    hired = ns["_rows"](df, "hired", ["as02aq27b", "as02aq27c", "as02aq27d"],
+                        gate_col="as02aq27a", wage_col="as02aq27e")
+    family = ns["_rows"](df, "family", ["as02aq20b", "as02aq21b"])
+    got = dict(zip(hired["plot_id"], zip(hired["PersonDays"], hired["Derivation"])))
+    assert got["1_1"] == (5.0, MDS)
+    assert got["1_2"][0] == 0.0 and pd.isna(got["1_2"][1])
+    assert got["1_3"][0] == 0.0 and pd.isna(got["1_3"][1])
+    assert got["1_4"] == (0.0, MDS)
+    assert got["1_5"] == (7.0, MDS)
+    assert pd.isna(got["1_6"][0]) and pd.isna(got["1_6"][1])
+    fam = dict(zip(family["plot_id"], zip(family["PersonDays"], family["Derivation"])))
+    assert fam["1_1"] == (9.0, MDS) and pd.isna(fam["1_2"][1])
+
+
+def test_niger_ecvma_rows_union_their_passages(niger):
+    ns = _script("Niger", "2011-12", "pp = get_dataframe(")
+    pp = _ecvma_2011([dict(hid=101, as01q03=1, as01q05=1, as02aq27a=2),
+                      dict(hid=101, as01q03=1, as01q05=2, as02aq27a=2)])
+    ph = _ecvma_2011([dict(hid=101, as01q03=1, as01q05=1, as02aq27a=1, as02aq27b=4)])
+    lines = pd.concat([ns["_rows"](pp, "hired", ["as02aq27b", "as02aq27c", "as02aq27d"],
+                                   gate_col="as02aq27a"),
+                       ns["_rows"](ph, "hired", ["as02aq27b", "as02aq27c", "as02aq27d"],
+                                   gate_col="as02aq27a")], ignore_index=True)
+    got = niger._finish_plot_labor(lines, "2011-12")
+    keys = _keys(got)
+    assert keys[("1_1", "hired")] == MDS                     # 0 (No) + 4: a sum
+    assert got.xs(("1_1", "hired"), level=["plot_id", "source"])["PersonDays"].iloc[0] == 4.0
+    assert keys[("1_2", "hired")] is None                    # the No's 0 alone
+
+
+def test_niger_2014_script_keys_its_lines_too():
+    text = (ROOT / "Niger" / "2014-15" / "_" / "plot_labor.py").read_text()
+    assert "ecvma_labor_line_keys(" in text and "'Derivation': key" in text
+
+
+# ---------------------------------------------------------------------------
+# registry and dispatcher
+# ---------------------------------------------------------------------------
+
+def test_member_day_sum_names_the_three_countries():
+    rec = D.framework_records()[MDS]
+    assert set(COUNTRIES) <= set(rec.countries)
+    for country in COUNTRIES:
+        assert MDS in D.records_for(country)
+
+
+@pytest.mark.parametrize("country", COUNTRIES)
+def test_each_country_defines_its_reader(country):
+    module = f"lsms_library.countries.{country}._.{country.lower()}"
+    reader = D.resolve_callable(f"{module}:plot_labor_inputs")
+    assert callable(reader)
+    with pytest.raises(KeyError):
+        reader(wave="1999-00")
+
+
+@pytest.mark.parametrize("country", COUNTRIES)
+def test_country_derivation_inputs_hands_the_country_to_the_dispatcher(monkeypatch, country):
+    seen = []
+    frame = pd.DataFrame({"x": [1.0]}, index=pd.MultiIndex.from_tuples(
+        [("2018-19", "not-a-household", "1_1")], names=["t", "i", "plot_id"]))
+
+    def reader(country, wave=None):
+        seen.append((country, wave))
+        return frame.copy()
+
+    monkeypatch.setattr(L, "plot_labor_inputs", reader)
+    model = ll.Country(country, preload_panel_ids=False)
+    keys = [k for k, rec in D.framework_records().items()
+            if rec.table == "plot_labor" and country in (rec.countries or ())]
+    assert MDS in keys
+    for key in keys:
+        assert model.derivation_inputs(key)["x"].tolist() == [1.0]
+    assert seen == [(country, None)] * len(keys)
+
+
+# ---------------------------------------------------------------------------
+# served: the inputs reproduce every keyed row
+# ---------------------------------------------------------------------------
+
+LEVELS = ["t", "i", "plot_id", "source"]
+EHCVM_FAMILY = ("s16aq33b_", "s16aq35b_", "s16aq37b_")
+
+
+def _served(country):
+    df = ll.Country(country).plot_labor()
+    if "v" in df.index.names:
+        df = df.droplevel("v")
+    return df.reorder_levels(LEVELS)
+
+
+def _num(frame):
+    return frame.apply(lambda s: pd.to_numeric(s, errors="coerce")).astype(float)
+
+
+def _union(rows):
+    """Per (t, i, plot_id, source): the lines' days summed (min_count=1) and
+    their keys' union, a gate zero counting only where every served line is one."""
+    rows = rows[rows["PersonDays"].notna()]
+    out = {}
+    for k, g in rows.groupby(LEVELS, sort=True):
+        keys = [x for x in g["Derivation"] if isinstance(x, str)]
+        if keys and all(x == GZ for x in keys) and len(keys) == len(g):
+            key = GZ
+        else:
+            key = D.union_keys([x for x in keys if x != GZ])
+        out[k] = (g["PersonDays"].sum(), key)
+    frame = pd.DataFrame.from_dict(out, orient="index", columns=["PersonDays", "Derivation"])
+    frame.index = pd.MultiIndex.from_tuples(frame.index, names=LEVELS)
+    return frame
+
+
+def _ehcvm_lines(flat):
+    """The EHCVM waves' family lines (one per s16a row) from the inputs."""
+    fam = [c for c in flat.columns if c.startswith(EHCVM_FAMILY)]
+    days = L.member_day_sum(_num(flat[fam]))
+    return flat[["t", "i", "plot_id"]].assign(
+        source="family", PersonDays=days.to_numpy(),
+        Derivation=np.where(days.notna(), MDS, None))
+
+
+def _niger_ecvma_lines(niger, flat):
+    pieces = []
+    for t, files in niger._ECVMA_PLOT_LABOR.items():
+        g = flat[flat["t"] == t]
+        for _fn, _plot, lines in files:
+            for source, gate, cells, _wage in lines:
+                days = L.member_day_sum(_num(g[[f"{c}_summed" for c in cells]]))
+                no = (pd.to_numeric(g[gate], errors="coerce").eq(2).to_numpy()
+                      if gate else np.zeros(len(g), dtype=bool))
+                served = np.where(no, 0.0, days.to_numpy(dtype=float, na_value=NAN))
+                key = np.where(~np.isnan(served) & ~no, MDS, None)
+                pieces.append(g[["t", "i", "plot_id"]].assign(
+                    source=source, PersonDays=served, Derivation=key))
+    return pd.concat(pieces, ignore_index=True)
+
+
+def _expected(country, inp):
+    flat = inp.reset_index()
+    ehcvm = flat[flat["t"].isin(["2018-19", "2021-22"])]
+    pieces = [_ehcvm_lines(ehcvm)]
+    if country == "Niger":
+        pieces.append(_niger_ecvma_lines(_module("Niger", "niger"),
+                                         flat[flat["t"].isin(["2011-12", "2014-15"])]))
+    return _union(pd.concat(pieces, ignore_index=True))
+
+
+def _keyed(frame, key):
+    d = frame["Derivation"].astype("string")
+    return frame[d.str.split("+").apply(lambda ks: isinstance(ks, list) and key in ks)
+                 .astype(bool)]
+
+
+@pytest.fixture(scope="module", params=COUNTRIES)
+def country_frames(request):
+    country = request.param
+    model = ll.Country(country)
+    keys = [k for k, rec in D.framework_records().items()
+            if rec.table == "plot_labor" and country in (rec.countries or ())]
+    frames = [model.derivation_inputs(k) for k in keys]
+    for other in frames[1:]:
+        pd.testing.assert_frame_equal(other, frames[0])
+    return country, _served(country), frames[0]
+
+
+@requires_s3
+def test_inputs_reproduce_every_member_day_sum_row(country_frames):
+    country, served, inp = country_frames
+    expected = _expected(country, inp)
+    got = _keyed(served, MDS)
+    want = _keyed(expected, MDS)
+    assert len(got), f"{country}: no served row carries {MDS}"
+    missing = got.index.difference(want.index)
+    assert missing.empty, f"{country}: {len(missing)} served {MDS} rows not reproduced, " \
+                          f"e.g. {list(missing[:3])}"
+    extra = want.index.difference(got.index)
+    assert extra.empty, f"{country}: {len(extra)} {MDS} rows not served, e.g. {list(extra[:3])}"
+    a = got["PersonDays"].astype(float)
+    b = want.loc[got.index, "PersonDays"].astype(float)
+    assert np.allclose(a.to_numpy(), b.to_numpy(), rtol=0, atol=1e-9), country
+
+
+@requires_s3
+def test_the_ehcvm_family_rows_all_carry_the_key(country_frames):
+    country, served, _ = country_frames
+    fam = served[served.index.get_level_values("t").isin(["2018-19", "2021-22"])]
+    fam = fam.xs("family", level="source")
+    assert len(fam)
+    assert fam["PersonDays"].notna().all()
+    assert (fam["Derivation"].astype("string") == MDS).all(), country

@@ -1680,6 +1680,32 @@ of it were renewed (=Independent Wave Leaves= in =data_scheme.yml= and
 =country._MALI_CROP_MAKE_DIGEST=).  The constant is in every table's build fingerprint, so
 this is a corpus-wide cold re-warm (§6 Q2 of the ledger).
 
+** 2026-12-21 -- =plot_labor= registry keys (GH #2142, #2009, #2007; rulings G8, G9)
+
+The "plot_labor keys" follow-up the two sections above name
+(=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No served value moves; only the
+=Derivation= column (declared once, in the canonical =data_info.yml=) and
+=attrs['derivations']= do.  A builder keys each line it sums (=labor_days.line_keys=) and
+the summed row takes the union of its served lines' keys (=labor_days.union_line_keys=),
+beside the sum and after it.  The registry's =inputs= is =mali.plot_labor_inputs(wave=None)=:
+one row per source-file row, =(t, i, plot_id)= with the raw household id, cells by their
+original names.
+
+*Idiosyncrasies.*  Two instruments under one table.  EAC-I (2014-15, 2017-18) asks each
+source's labour per category of men, women and children as =Effectif= times a second column,
+at two passages; EHCVM (2018-19, 2021-22) asks family days per member and =a x b= per
+non-family category, over three phases.  EAC-I's gates ("did you use this labour?") carry
+value labels, and the wave scripts read with labels, so the registry reads the gates again as
+codes (1 Oui, 2 Non, 9); no persons, days or pay cell carries a label (measured: the two reads
+give the same numbers).  =plot_labor_finalize= masks the sentinels (99, 999, ...) twice: on each
+cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked; a blanked
+line adds no key.
+
+- *Member-day sums (ruling U3 / Q5, GH #2142).*  Every EHCVM =family= row carries
+  =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
+  members and the phases, as read.  EAC-I rows do not: their family cells are =Effectif x days=
+  products, not member day cells.
+
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
 The framework is the sole country aggregator, under the settled GH #788 ruling.

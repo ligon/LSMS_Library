@@ -9,6 +9,7 @@ from ligonlibrary.dataframes import from_dta
 import pyreadstat
 import lsms_library.local_tools as tools
 from lsms_library.derivations import MULTI_SEP, union_keys
+from lsms_library.labor_days import MEMBER_DAY_SUM, line_keys, union_line_keys
 
 
 Waves = {'2011-12': (),
@@ -1794,6 +1795,9 @@ def plot_labor_ehcvm(src, t):
         'i': hh.values, 'plot_id': plot.values,
         'source': LABOR_SOURCE_FAMILY,
         'PersonDays': fam_days.values, 'Wage': pd.NA,
+        # GH #2142 (U3): the members' day cells, summed over the three phases
+        'Derivation': line_keys(fam_days.notna().to_numpy(),
+                                {MEMBER_DAY_SUM: True}).to_numpy(),
     })
 
     # hired: Σ(#workers × days) person-days, Σ wage, over phase × category
@@ -1819,6 +1823,7 @@ def plot_labor_ehcvm(src, t):
         'i': hh.values, 'plot_id': plot.values,
         'source': LABOR_SOURCE_HIRED,
         'PersonDays': hired_days.values, 'Wage': hired_wage.values,
+        'Derivation': pd.array([pd.NA] * len(src), dtype='string'),
     })
 
     return pd.concat([fam, hired], ignore_index=True)
@@ -1835,7 +1840,11 @@ def _finish_plot_labor(df, t):
     grain (see module note — a within-source sum, NOT a cross-source rollup).
     min_count=1 keeps an all-NA group NA rather than 0.  Rows with no plot,
     no source, or no person-days at all are dropped (roster placeholders, not
-    reported labor)."""
+    reported labor).
+
+    A ``Derivation`` column on the lines (``labor_days.line_keys``) is carried
+    to the summed row by ``labor_days.union_line_keys``, AFTER the collapse
+    and beside it: the numeric sum is untouched (GH #2142)."""
     df = df.copy()
     df['t'] = t
     df['source'] = df['source'].astype('string')
@@ -1845,14 +1854,153 @@ def _finish_plot_labor(df, t):
         df['Wage'] = pd.NA
     df['Wage'] = pd.to_numeric(df['Wage'], errors='coerce').astype('Float64')
     df = df[df['i'].notna() & df['plot_id'].notna() & df['source'].notna()]
+    by = ['t', 'i', 'plot_id', 'source']
+    keys = union_line_keys(df, by) if 'Derivation' in df.columns else None
     df = (df.groupby(['t', 'i', 'plot_id', 'source'], dropna=False)[['PersonDays', 'Wage']]
             .sum(min_count=1)
             .reset_index())
+    if keys is not None:
+        assert keys.index.equals(pd.MultiIndex.from_frame(df[by])), \
+            'plot_labor: the keys and the sums are grouped differently'
+        df['Derivation'] = keys.to_numpy()
     # Drop (plot, source) rows that carry no reported labor at all (both
     # PersonDays and Wage NA) — a survey skip, not a reported labor item.
     df = df[df['PersonDays'].notna() | df['Wage'].notna()]
     df = df.set_index(['t', 'i', 'plot_id', 'source'])
     return df
+
+
+def ecvma_labor_line_keys(cells, days, gate=None):
+    """``Derivation`` of one ECVMA labour line (``labor_days.line_keys``).
+
+    *cells* are the line's day cells as summed (``_coerce_days``), *days* its
+    ``PersonDays`` as the wave script serves it, *gate* its "did you use this
+    source?" question (None for family labour).  The days are a sum of
+    per-member (family) or per-category (men / women / children: "combien de
+    jours au total ces personnes", ECVMA 2A.26/27) day cells, so the line
+    carries ``::plot_labor::member-day-sum`` (GH #2142, ruling U3) -- except
+    where the gate's No set it to 0 ("the No wins", ``_rows`` in the wave
+    scripts): over blank cells that 0 is not a sum, and over a recorded day (one
+    line, 2011-12 2A.26a) it is not the cells' sum either, and no key is true
+    of it (ledger ``sweep-plot-labor-keys-20261221`` §6 Q2).
+    """
+    block = pd.concat(list(cells), axis=1)
+    n = len(block)
+    blank = block.isna().all(axis=1).to_numpy(dtype=bool)
+    positive = block.gt(0).fillna(False).any(axis=1).to_numpy(dtype=bool)
+    if gate is None:
+        said_no = np.zeros(n, dtype=bool)
+    else:
+        said_no = pd.to_numeric(gate, errors='coerce').eq(2).fillna(False).to_numpy(dtype=bool)
+    no_wins = said_no & (blank | positive)
+    return line_keys(pd.Series(days).notna().to_numpy(), {MEMBER_DAY_SUM: ~no_wins})
+
+
+# The ECVMA labour lines the wave scripts read (2011-12 and 2014-15
+# ``_/plot_labor.py``), for ``plot_labor_inputs``: per file, the plot columns
+# and the (source, gate, day cells, wage) of each line.  The scripts keep their
+# own literals; the served-tier test of the inputs reproduces every keyed row
+# from this table, so the two cannot drift apart silently.
+_ECVMA_PLOT_LABOR = {
+    '2011-12': (
+        ('NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1.dta', ('as01q03', 'as01q05'), (
+            (LABOR_SOURCE_FAMILY, None, tuple(f'as02aq{q}b' for q in range(20, 26)), None),
+            (LABOR_SOURCE_HIRED, 'as02aq27a', ('as02aq27b', 'as02aq27c', 'as02aq27d'), 'as02aq27e'),
+            (LABOR_SOURCE_OTHER, 'as02aq26a', ('as02aq26b', 'as02aq26c', 'as02aq26d'), None))),
+        ('NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p2.dta', ('as01q03', 'as01q05'), (
+            (LABOR_SOURCE_FAMILY, None,
+             tuple(f'as02aq{q}b' for q in (*range(28, 34), *range(36, 42))), None),
+            (LABOR_SOURCE_HIRED, 'as02aq35a', ('as02aq35b', 'as02aq35c', 'as02aq35d'), 'as02aq35e'),
+            (LABOR_SOURCE_HIRED, 'as02aq43a', ('as02aq43b', 'as02aq43c', 'as02aq43d'), 'as02aq43e'),
+            (LABOR_SOURCE_OTHER, 'as02aq34a', ('as02aq34b', 'as02aq34c', 'as02aq34d'), None),
+            (LABOR_SOURCE_OTHER, 'as02aq42a', ('as02aq42b', 'as02aq42c', 'as02aq42d'), None))),
+    ),
+    '2014-15': (
+        ('NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta', ('AS01Q01', 'AS01Q03'), (
+            (LABOR_SOURCE_FAMILY, None, tuple(f'AS02AQ{q}B' for q in range(17, 23)), None),
+            (LABOR_SOURCE_HIRED, 'AS02AQ24A', ('AS02AQ24B', 'AS02AQ24C', 'AS02AQ24D'), 'AS02AQ24E'),
+            (LABOR_SOURCE_OTHER, 'AS02AQ23A', ('AS02AQ23B', 'AS02AQ23C', 'AS02AQ23D'), None))),
+        ('NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP2.dta', ('AS02AQ01', 'AS02AQ03'), (
+            (LABOR_SOURCE_FAMILY, None,
+             tuple(f'AS02AQ{q}B' for q in (*range(28, 34), *range(36, 42))), None),
+            (LABOR_SOURCE_HIRED, 'AS02AQ35A', ('AS02AQ35B', 'AS02AQ35C', 'AS02AQ35D'), 'AS02AQ35E'),
+            (LABOR_SOURCE_OTHER, 'AS02AQ34A', ('AS02AQ34B', 'AS02AQ34C', 'AS02AQ34D'), None),
+            (LABOR_SOURCE_HIRED, 'AS02AQ43A', ('AS02AQ43B', 'AS02AQ43C', 'AS02AQ43D'), 'AS02AQ43E'),
+            (LABOR_SOURCE_OTHER, 'AS02AQ42A', ('AS02AQ42B', 'AS02AQ42C', 'AS02AQ42D'), None))),
+    ),
+}
+_EHCVM_PLOT_LABOR_GATES = ('s16aq32', 's16aq34', 's16aq36', 's16aq38', 's16aq40', 's16aq42')
+_EHCVM_PLOT_LABOR_CELLS = tuple(f's16aq{q}{x}_' for q in ('33', '35', '37') for x in 'ab') + \
+    tuple(f's16aq{q}{x}_' for q in ('39', '41', '43') for x in 'abc')
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Niger (GH #2142; G8, G9 Q1).
+
+    One row per source row of each built wave (or of *wave*), indexed
+    ``(t, i, plot_id)`` with the raw household id (``derivation_inputs`` walks
+    it through ``updated_ids``) built as the wave scripts build it: the
+    2011-12 ``hid``, the 2014-15 ``(GRAPPE, MENAGE, EXTENSION)`` (GH #679),
+    the EHCVM ``(grappe, menage)``.  Rows without a household or a plot are
+    left out, as ``_finish_plot_labor`` leaves them out.  Columns by their
+    original names, as read.
+
+    ECVMA (2011-12, 2014-15): one row per post-planting and one per
+    post-harvest file row, so a plot appears twice (and more where 2014-15
+    repeats a post-harvest parcel key); each line's gate, day cells and wage
+    (``_ECVMA_PLOT_LABOR``), and each day and wage cell again as summed,
+    ``<name>_summed`` (99 / 999 and 999999 blank: ``_coerce_days``,
+    ``_coerce_wage``).  The member id cells are not read.  EHCVM (2018-19,
+    2021-22): the six phase gates, the member id and day cells of 16A.33 /
+    35 / 37, and the worker, day and pay cells of 16A.39 / 41 / 43; the
+    builder sums them as read.
+    """
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    frames = []
+    for t in ('2011-12', '2014-15', '2018-19', '2021-22'):
+        if wave is not None and str(wave) != t:
+            continue
+        data = Path(countries_root()) / 'Niger' / t / 'Data'
+        if t in _ECVMA_PLOT_LABOR:
+            parts = []
+            for fn, (fcol, pcol), lines in _ECVMA_PLOT_LABOR[t]:
+                src = get_dataframe(str(data / fn), convert_categoricals=False)
+                if t == '2011-12':
+                    hh = src['hid'].apply(lambda x: i(x) if pd.notna(x) else pd.NA)
+                else:
+                    hh = src.apply(lambda r: i(pd.Series(
+                        [r['GRAPPE'], r['MENAGE'], r['EXTENSION']],
+                        index=['GRAPPE', 'MENAGE', 'EXTENSION'])), axis=1)
+                cols, summed = [], {}
+                for _source, gate, cells, wage in lines:
+                    cols += [c for c in (gate, *cells, wage) if c is not None]
+                    summed.update({f'{c}_summed': _coerce_days(src[c]) for c in cells})
+                    if wage is not None:
+                        summed[f'{wage}_summed'] = _coerce_wage(src[wage])
+                parts.append((src, hh, fcol, pcol,
+                              pd.concat([src[cols], pd.DataFrame(summed, index=src.index)],
+                                        axis=1)))
+        else:
+            src = get_dataframe(str(data / f's16a_me_ner{t[:4]}.dta'), convert_categoricals=False)
+            hh = src.apply(lambda r: i(pd.Series([r['grappe'], r['menage']],
+                                                 index=['grappe', 'menage'])), axis=1)
+            cols = [c for c in src.columns
+                    if c in _EHCVM_PLOT_LABOR_GATES or c.startswith(_EHCVM_PLOT_LABOR_CELLS)]
+            parts = [(src, hh, 's16aq02', 's16aq03', src[cols])]
+        for src, hh, fcol, pcol, cells in parts:
+            plot = (src[fcol].apply(tools.format_id).astype('string') + '_'
+                    + src[pcol].apply(tools.format_id).astype('string'))
+            keep = (hh.notna() & plot.notna()).to_numpy()
+            out = cells[keep].copy()
+            out.insert(0, 'plot_id', plot[keep].to_numpy())
+            out.insert(0, 'i', hh[keep].to_numpy())
+            out.insert(0, 't', t)
+            frames.append(out.set_index(['t', 'i', 'plot_id']))
+    if not frames:
+        raise KeyError(f'Niger plot_labor is built for 2011-12, 2014-15, 2018-19 and '
+                       f'2021-22, not {wave!r}')
+    return pd.concat(frames)
 
 
 # ---------------------------------------------------------------------------
