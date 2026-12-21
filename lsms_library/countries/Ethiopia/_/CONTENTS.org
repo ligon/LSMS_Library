@@ -3924,7 +3924,7 @@ The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first record
 - An aggregate fasting check points the same way. Orthodox Easter was 24 April 2022.
   - In ESS3, whose covers carry contact dates, Orthodox-headed households first contacted during Lent (14 March-30 April 2016) report meat in the food module at 11.5% (n=192), against 31.3% (n=2,093) for those first contacted before Lent (by 6 March).
     That benchmark pools all areas, and 157 of the 192 in-Lent households are in towns. Rural only, 0 of 35 report meat in Lent, against 20.6% (n=1,283) before.
-  - The ESS3 contact dates were converted with a converter written for this check. =lsms_library.calendars.ethiopian_to_gregorian= returned dates one day early in Ethiopian years divisible by 4 before GH #2204, and those include ESS3's EC 2008. With it the figures read 10.7% (n=177) and 31.9% (n=2,128). EC 2014, the W5 year, is unaffected.
+  - The ESS3 contact dates were converted with a converter written for this check. =lsms_library.calendars.ethiopian_to_gregorian= returned dates one day early in Ethiopian years divisible by 4 before GH #2204, and those include ESS3's EC 2008. With the old converter the figures read 10.7% (n=177) and 31.9% (n=2,128). EC 2014, the W5 year, is unaffected.
   - In W5, Orthodox-headed rural households whose PH date is on or before 16 April report meat in 6A at 35.9% (n=298). Their recall would lie wholly in Lent if 6A had been asked that day.
     Those dated 17-24 April, also wholly in Lent, report 22.6% (n=62); pooled to 24 April the share is 33.6% (n=360). Those dated 2-15 May report 38.1% (n=63).
   - So for most of them 6A was not asked during Lent, which points to after about 24 April. "Mid-May" rests on the BID alone.

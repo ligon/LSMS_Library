@@ -63,9 +63,10 @@ class TestEthiopianToGregorian:
 
 
 # 1 Meskerem (Enkutatash) of each Ethiopian year, typed as literals, not
-# computed by the code under test.  2000-2017: `convertdate` 2.5.1, through
-# its Coptic calendar (EC = Coptic + 276), as run in the review that found
-# #2204; they agree with the Calendrical Calculations fixed-day formula.
+# computed by the code under test.  2000-2017: `convertdate`, through its
+# Coptic calendar (EC = Coptic + 276), as run in the review that found #2204
+# (version not recorded); they agree with the Calendrical Calculations
+# fixed-day formula.
 # 1996-1999: the rule those agree with -- 12 September in a year that
 # precedes a leap year (Julian and Gregorian agree from 1901 to 2099), 11
 # September otherwise.  All 22 also agree with the Julian-calendar
@@ -271,7 +272,9 @@ class TestParseEthiopianMonth:
 
     # Every month spelling `hh_s1q04g_2` (Ethiopia 2013-14 roster date of
     # birth) uses, with its row count in the release.  `Miaziya` and
-    # `Nehassie` were missing until PR #2222, so 58 births read as undated.
+    # `Nehassie` were missing until PR #2222: the 58 rows so spelled read as
+    # undated, 50 of them otherwise datable (the other 8 lack a usable day
+    # or year).
     ESS2_SPELLINGS = {
         "Meskerem": 1, "Tikimt": 2, "Hidar": 3, "Tahsas": 4, "Tir": 5,
         "Yekatit": 6, "Megabit": 7, "Miaziya": 8, "Ginbot": 9, "Sene": 10,
