@@ -1,0 +1,417 @@
+#+TITLE: crop_disposition: one cross-country table of what a household did with its harvest (Design note)
+#+DATE: 2026-12-21
+#+AUTHOR: Sue
+
+* Status
+
+A design note, not code.
+It answers ruling U16 (@ligon, 2026-12-19, packet =DECISIONS.org= A6 / G5):
+"a design note for one cross-country =crop_disposition= table (with #2015) before any code".
+The two requests are GH #2108 (Uganda UNPS) and GH #2015 (Mali and Burkina Faso EHCVM 2021-22).
+Nothing here is decided until the maintainer rules on [[*Open questions for the maintainer][the open questions]].
+
+Every count below was measured cold on 2026-12-21 at =429911253= (base =ca9424412=),
+in a private =LSMS_DATA_DIR= on n0168.savio4.
+Every count read its source files through =get_dataframe(convert_categoricals=False, missing_codes=False)=,
+so a coded "unknown" stays visible (a header-only metadata probe is noted under Evidence).
+Scripts and outputs are listed in [[*Evidence and reproduction][Evidence]].
+
+* Recommendation in brief
+
+- One long table, =crop_disposition=: one row per source record and per use the instrument asked.
+  Its rows carry their own quantity, unit and crop state, plus a =Response= column that keeps
+  "No", "unknown amount", "blank" and zero apart.
+- It is the INPUT of =crop_production='s =harvest-from-dispositions= totals, not a rival to them.
+  A test can pin the two tables to each other (section 4).
+- First PR: the framework registration plus Mali and Burkina Faso 2021-22 (EHCVM-2 =s16d=).
+  Uganda's seven waves come second and EHCVM-1 2018-19 third.
+
+* 1. Grain and index
+
+** What each instrument asks, and at what grain
+
+- UNPS (Uganda, 2009-10 to 2019-20) ::
+  The uses sit on the same AGSEC5A / AGSEC5B harvest record as Q6 (harvest) and Q7 / Q8 (sale).
+  That record is a plot-crop-condition record, identified by =production_obs=
+  (=uganda.crop_production_for_wave=, =_production_observations=).
+  So the uses are at the record's grain, and in 2018-19 / 2019-20 at the grain of a condition slot (=_1=, =_2=).
+- EHCVM-2 (2021-22, =s16d=) ::
+  One record per (household, crop), with no plot.
+  The four uses are consumed (=s16dq02=), given (=s16dq03=), sold (=s16dq05=) and in stock (=s16dq13=).
+  This is =ehcvm.DISPOSITIONS=.
+- EHCVM-1 (2018-19, =s16c=) ::
+  The same four uses are asked on the =s16c= plot-crop line, beside the harvest =s16cq12=.
+
+** Proposed index
+
+Country frames keep their native grain.
+Feature fills the missing levels through =missing_level_sentinels=, as it does for =crop_production=.
+
+| survey | Country-frame index |
+|--------+---------------------|
+| UNPS | =(t, i, plot_id, j, season, production_obs, use)= |
+| EHCVM-2 =s16d= | =(t, i, j, use)= |
+| EHCVM-1 =s16c= | =(t, i, plot_id, j, use)= |
+
+The canonical Index Info would be =(t, v, i, plot_id, j, season, production_obs, use)=,
+with =level_aliases= (=crop= -> =j=, =plot= -> =plot_id=).
+=v= is joined from =sample()= at read time, as for =crop_production=, and is never baked into the parquet.
+An EHCVM-2 row gets =plot_id = 'Farm-level'= at Feature assembly.
+That is the structural marker, not =unknown_plot=: the instrument asked at household-crop grain on purpose.
+
+=u= and =condition= are COLUMNS here, not index levels.
+=(record, use)= is unique without them, as a gate-No row has no unit.
+As an index level, that row would need =u = 'Unknown'=,
+and that would collide with "amount recorded, unit missing".
+NA is honest on a column, and =harvest_kg_factors= accepts =u= as a column.
+
+One departure from =crop_production= is deliberate.
+=crop_production= puts an EHCVM-2 sale on the crop's single =s16c= line when there is one (=hh-crop-sale-single-row=).
+=crop_disposition= keeps every EHCVM-2 use at =Farm-level=, the grain at which it was asked.
+The two tables join on =(t, i, j)=.
+
+** The =use= vocabulary
+
+A closed set.
+=use= is never NA.
+
+| =use= | UNPS (A / B; =?= = a / b) | EHCVM-2 =s16d= | EHCVM-1 =s16c= |
+|------+---------------------------+----------------+----------------|
+| =consumed= | Q13 =a5?q13=; =s5?q13_<slot>= | =s16dq02a/b/c= | =s16cq13a/b/c= |
+| =given= | Q12 =a5?q12=; =s5?q12_<slot>= | =s16dq03a/b/c= | =s16cq14a/b/c= |
+| =sold= | Q7 =a5?q7a/b/c=, Q8 =a5?q8= | gate =s16dq04=; =s16dq05a/b/d=, kg =s16dq05c=, value =s16dq06= | gate =s16cq15=; =s16cq16a/b/c=, value =s16cq17= |
+| =stored= | Q22 =a5?q22= (2009-10, 2010-11); Q21 =a5?q21= (2011-12 on); =s5?q21_<slot>= | gate =s16dq12=; =s16dq13a/b/c= | gate =s16cq21=; =s16cq22a/b/c= |
+| =seed= | Q15 =a5?q15=; =s5?q15_<slot>= | not asked | not asked |
+| =lost= | Q16 =a5?q16= (percent) | not asked | not asked |
+| =animal_feed= | Q14b =a5?q14b= (=a5?q114b= in 2011-12 A and 2015-16 A and B) | not asked | not asked |
+| =processed_for_sale= | Q14a =a5?q14a= | not asked | not asked |
+
+The following are out of scope, because they are not dispositions of the harvest:
+planned sales (=s16cq26=, =s16dq17=), residue sales (=s16dq09/10=), the purpose of a stock
+(=s16cq23=, =s16dq14=), UNPS storage method and protection (Q18-Q20), loss reason (Q17) and residue (Q23),
+and Mali 2021-22's seed applied (=s16cq10a=, an input that belongs to =plot_inputs=).
+UNPS 2019-20's PART slots (=_11=, =_21=) stay out, following the =crop_production= default
+(GH #647; ruling of 2026-11-04, Uganda =CONTENTS.org=).
+
+* 2. Units and state
+
+** Columns
+
+| column | holds |
+|--------+-------|
+| =Quantity= | the amount as recorded (Float64); see section 3 for when it is NA |
+| =u= | the use's own unit, mapped through the country's crop unit table (the labels of =crop_production.u=); NA where none is recorded |
+| =condition= / =condition_native= | the use's own crop state, through the country's condition fold; NA-bearing, as =Condition_sold= is |
+| =Quantity_kg= | a kilogram total the INSTRUMENT records for this use (only EHCVM-2 sold, =s16dq05c=); otherwise NA |
+| =Value= | the sale value, on =sold= rows only |
+| =Percent= | UNPS Q16, the share lost, as reported, on =lost= rows only; =Quantity= is NA there |
+| =Response= | section 3 |
+| =source_variable= | the stem asked, e.g. =s16dq02=, =a5aq114b=, =s5bq21_2= |
+| =Derivation= | registry keys, as elsewhere |
+
+A share never rides in =Quantity= under a unit label.
+That is why =lost= gets its own column.
+
+** EHCVM: each use states its own unit and state
+
+Measured over EHCVM-2 household-crops that have a positive use:
+
+| | Mali 2021-22 | Burkina 2021-22 panel |
+|-+--------------+-----------------------|
+| household-crops with a positive use | 4,834 | 6,400 |
+| ... whose positive uses span >1 unit | 1,234 | 2,305 |
+| ... one unit but >1 state | 217 | 244 |
+| positive uses with no unit code / no state code | 0 / 0 | 0 / 0 |
+
+Today these are lost in =crop_production=.
+Mali's registry entry says the one-unit totals sum across states: on 208 of 3,360 crops,
+those totals are served under =unknown_condition= (=Mali::crop_production::harvest-from-dispositions=).
+=crop_disposition= keeps each use's state, which is what #2015 asks for.
+
+** UNPS: the use unit is INFERRED, not documented
+
+The forms give each use a single "Qty" column, with no unit and no condition.
+- 2013-14: form pp. 13-14.
+- 2018-19: form pp. 14-15; its Q7 sale does have its own "Unit Code".
+- 2010-11: form pp. 11-12.
+
+The question reads "How much of the [crop] harvested ... was ...".
+That implies the Q6 unit, but the form does not say so.
+The interviewer-manual pages #2108 cites were not read here.
+
+The data agree with the inference.
+On records with a positive harvest, (given + consumed + processed + feed + seed + stored) / Q6 has median 1.00
+in every wave and file that ships those uses (all but 2018-19 A), and 96.3-99.9% of records are at or below 1.1.
+A sack-versus-kilogram mismatch would put the ratio far above 1.
+
+Proposal: serve the record's Q6 unit and condition as the use's =u= / =condition=,
+under a registered key, =Uganda::crop_disposition::use-in-harvest-unit=, with that evidence as its assumption.
+This answers #2108's "distinguish a documented use unit from an inferred one".
+The alternative is =u= NA, with the unit left to a join on =production_obs=.
+Open question 2.
+
+** Kilograms
+
+No kg column is constructed in the parquet.
+The kg ladder applies at read time, per row:
+- =harvest_kg_factors= keys on =(u, condition)= and takes =u= as a column.
+- Its =survey_median= layer pools the reported =KgFactor=s of the frame it is GIVEN.
+  So factors should be estimated on =crop_production= and looked up for disposition rows by =(t, u, condition)=,
+  not estimated on the disposition rows themselves.
+- A small read-time helper does that.
+  It belongs in a later PR, with the one-unit rule untouched.
+
+UNPS Q6d (=KgFactor=) is the record's factor for its harvest unit.
+Carrying it to the uses rides on the inference above, so it should not be copied onto use rows.
+EHCVM-2 =s16dq05c= is the reported kg of the sale, so it goes to =Quantity_kg= on =sold= rows.
+Burkina's =sold-kg-estimate= and =survey-kg-estimate= derivations stay with =crop_production=.
+
+** Sales: one answer, two views, never added
+
+=crop_production= already serves the sale: =Quantity_sold=, =Unit_sold=, =Condition_sold=, =Value_sold=, =Quantity_sold_kg=.
+The =sold= rows of =crop_disposition= are the SAME answers.
+Including them keeps the four EHCVM uses, which are exactly the inputs of the one-unit rule, in one place.
+It also gives #2015's check (each use valued in its own unit) its price evidence.
+
+The consumer rule is to never add a =crop_disposition= =sold= quantity to =crop_production.Quantity_sold=.
+The identity is testable (section 4).
+The alternative, leaving =sold= out, is open question 3.
+
+* 3. Gates and missingness
+
+"Not asked" is not a row.
+The table states it per (country, wave, use) in a validated per-country map of the uses each wave asked and shipped.
+That map lives beside =population.yml=, not in =data_scheme.yml=.
+It is surfaced as =attrs['crop_disposition_uses']= and carried through =Feature()= by one =feature._ATTRS_CARRIERS= entry.
+A shipped-but-blank answer IS a row.
+Every record that answers at least one use gets a row for every use asked, so a blank is visible.
+That costs 0-1% more rows than answered-only (section 5).
+
+| =Response= | meaning | =Quantity= served |
+|------------+---------+-------------------|
+| =reported= | an amount was recorded, 0 included | as recorded |
+| =gate-no= | the gate (sold / stock) said No and the amount is blank | 0, keyed =::crop_disposition::gate-implied-zero= (U17 pattern), or NA: open question 1 |
+| =gate-yes-blank= | the gate said Yes, the amount is blank | NA |
+| =coded= | the amount is an unknown-amount code (9999 in Burkina =s16d=, GH #1722) | NA, never 0 |
+| =blank= | no gate, nothing recorded | NA |
+| =contradicts-gate= | gate No with an amount, or gate Yes with 0 | as recorded (reported wins), counted |
+
+Measured, by use, on the source records (C = consumed, G = given, S = sold, K = stored):
+
+| | Mali 2021-22 | Burkina 2021-22 | Mali 2018-19 | Burkina 2018-19 |
+|-+--------------+-----------------+--------------+-----------------|
+| =reported= > 0 (C/G/S/K) | 4,071/1,975/1,140/3,271 | 5,197/1,886/1,545/5,129 | 6,204/3,303/2,102/3,417 | 12,806/3,774/5,356/6,981 |
+| =reported= 0 (C/G) | 997/3,093 | 1,389/4,715 | 1,172/4,077 | 2,253/11,284 |
+| =gate-no= (S/K) | 3,928/1,797 | 5,055/1,466 | 5,275/3,968 | 9,691/8,078 |
+| =gate-yes-blank= | 0 | stored 8 | sold 9, stored 1 | 0 |
+| =coded= 9999 | 0 | C 17, G 2, S 3 | 0 | 0 |
+| =contradicts-gate= | 0 | 0 | 0 | sold Yes with 0: 12 |
+| all four blank (records) | 0 | 1,164 | 606-616 lines | 534-535 lines |
+
+Where it bites:
+- EHCVM gates absorb zeros: no sold or stored 0 is recorded in either 2021-22 file.
+- Burkina has 1,164 =s16d= records that answer no use, and 1,164 =s16d= keys that match no =s16c= crop.
+  They are probably the same records (not cross-checked); either way they get no rows.
+- Mali 2018-19 and Burkina 2018-19 carry 98 / 99 in a few quantities: Mali consumed 2+1, Mali stored 1+1, Burkina stored 1.
+  These may be codes or amounts and are flagged for the tier-C census, not decoded here.
+- UNPS has no gates on the uses, so its blank is =blank=.
+  On records that have a measure (Q6, Q7 or Q8), a blank "given" ranges from 1,877 (2009-10 A) to 0 (2015-16 B).
+- UNPS 2010-11 A Q15 (seed) holds 99999 28 times.
+  That is the shape of 2009-10's Q6 sentinel (GH #861), but it is not decided: open question 7.
+- UNPS Q16 is out of range (>100) on 33 rows, all in 2009-10 B, with a maximum of 320.
+  Another 0-51 rows per file sit in (0, 1], perhaps fractions.
+  Both are served as reported and named by a read-time report.
+  Neither is clipped (#2108: "preserve the actual response, with a flag").
+
+* 4. The relation to =crop_production=
+
+=Mali::crop_production::harvest-from-dispositions= and its Burkina twin are a SUM over the positive =crop_disposition= rows of a (t, i, j).
+This holds when every =s16c= line of the crop is finished, no line records a quantity,
+and every positive use states one unit (=ehcvm.harvest_totals=, =mali.derive_hh_crop_harvest_total=).
+
+Measured cold on the served =crop_production(waves=['2021-22'])=:
+
+| | Mali | Burkina |
+|-+------+---------|
+| rows | 7,498 | 9,118 |
+| rows keyed =harvest-from-dispositions= | 3,360 | 3,955 |
+| ... most such rows for one (t, i, j) | 1 | 1 |
+| ... on =Farm-level= | 221 | 537 |
+| (t, i, j) carrying =Quantity_sold= | 1,140 | 1,545 |
+| ... most rows carrying it for one (t, i, j) | 1 | 1 |
+| =s16d= sold records with a reported positive amount | 1,140 | 1,545 |
+| derived (t, i, j) with a sale / of them on the SAME row | 716 / 716 | 866 / 866 |
+| =Farm-level= rows with neither a derived total nor a sale | 0 of 251 | 0 of 642 |
+
+"Replace exactly once" (#2015) means OVERWRITE, not drop.
+The derived total and the sale share a row on every derived crop that has a sale.
+So a caller who computes their own total from =crop_disposition= must work this way:
+1. Select the one row of each (t, i, j) whose =Derivation= contains =harvest-from-dispositions=.
+2. Overwrite its =Quantity= (and =u=, =Quantity_kg=) there.
+3. Leave the sale columns as they are.
+Dropping that row would drop 716 Mali and 866 Burkina sales with it.
+The note's first PR should ship that recipe as a documented helper, or at least as a test that exercises it.
+
+Invariants a test can check (EHCVM-2):
+
+- I1 :: At most one =crop_production= row per (t, i, j) carries =harvest-from-dispositions=, and at most one carries =Quantity_sold= (both hold today).
+- I2 :: For every derived (t, i, j), =Quantity= equals the sum of its =crop_disposition= =Quantity= over =Response = reported=, =Quantity > 0=, and =u= equals their single unit.
+  The counts agree (Mali 3,360; Burkina, see I5); the per-crop equality is the test to write, not measured here.
+- I3 :: The (t, i, j) with a =reported= positive =sold= row are exactly those carrying =Quantity_sold=, with equal =Quantity=, =Value= and unit label.
+  The counts agree today (1,140 and 1,545); the values were not compared here.
+- I4 :: No =coded=, =gate-yes-blank= or =blank= row has a non-NA =Quantity=: an unknown amount can never become a zero (#2015's acceptance check).
+- I5 :: A derived total never includes a crop with a =gate-yes-blank= or =coded= use.
+  This FAILS today on 3 Burkina crops.
+  My reconstruction of the served rule gives 3,955 totals, the served count.
+  The #2015 filter, which also excludes a stock answered Yes with a blank amount, gives 3,952.
+  So 3 served totals omit a stock the household said it holds.
+  Open question 4.
+
+For UNPS the join is per record.
+Every =crop_disposition= record should match one =crop_production= observation on =(t, i, plot_id, j, season, production_obs)=,
+except for the records =crop_production= drops because they have no Q6, Q7 or Q8 at all.
+That is 70 records with a positive use: 16 in 2009-10, 53 in 2010-11, 1 in 2011-12.
+The table keeps them, and the test allows exactly them.
+#2108's own check, that attaching the uses preserves every observation's Q6, Q7 and Q8 including NA, is the other direction of the same test.
+
+* 5. Coverage
+
+EHCVM-2.
+"Rows" is the full grid (answering records x 4 uses).
+The #2015 filter is every =s16c= line finished, no =s16cq16a= / =s16cq16c=, at least one positive use,
+no code, no gate-Yes-blank and no contradiction.
+
+| | Mali 2021-22 | Burkina 2021-22 panel |
+|-+--------------+-----------------------|
+| =s16d= rows / distinct records | 5,068 / 5,068 | 7,767 / 7,767 |
+| records answering any use / a positive use | 5,068 / 4,834 | 6,603 / 6,400 |
+| rows / positive rows | 20,272 / 10,457 | 26,412 / 13,757 |
+| #2015 filter: household-crops / >1 unit | *4,528 / 1,168* | *6,209 / 2,257* |
+| ... of which one unit (= served derived totals) | 3,360 (served 3,360) | 3,952 (served 3,955; I5) |
+
+Both of #2015's counts are reproduced exactly.
+The waterfall is in =counts.txt=.
+For Mali: 6,362 pairs; 4,739 with every line finished; 4,721 with no =s16c= quantity or kg; 4,718 with an =s16d= record; 4,528 with a positive use.
+For Burkina: 7,136; 6,397; 6,397; 6,397; 6,228; 6,212 with no code; 6,209 with no gate-Yes-blank.
+Burkina's household key is =hhid=, which both panel files carry.
+
+EHCVM-1 2018-19, by =s16c= line:
+
+| | Mali | Burkina |
+|-+------+---------|
+| lines / answering a use / a positive use | 7,992 / 7,386 / 7,216 | 15,593 / 15,059 / 14,965 |
+| household-crops with a positive use | 6,394 | 13,278 |
+| rows / positive rows | 29,544 / 15,026 | 60,236 / 28,917 |
+| lines whose positive uses span >1 unit | 1,141 | 1,752 |
+| lines where a use's unit differs from the harvest unit =s16cq12b= | 1,505 | 2,415 |
+
+UNPS.
+The ordinary slots only.
+"Records" are AGSEC5 harvest records, counting a 2018-20 condition slot as its own record.
+Rows are the full grid of shipped uses plus =sold=.
+
+| wave | records with any answer | with a positive use | rows | positive rows | household-crop-seasons |
+|------+-------------------------+---------------------+------+---------------+------------------------|
+| 2009-10 | 20,519 | 19,839 | 164,152 | 34,903 | 13,925 |
+| 2010-11 | 20,541 | 20,270 | 164,328 | 34,361 | 14,585 |
+| 2011-12 | 19,525 | 19,463 | 156,200 | 33,879 | 14,364 |
+| 2013-14 | 17,290 | 17,208 | 138,320 | 31,258 | 12,753 |
+| 2015-16 | 19,649 | 19,638 | 157,192 | 34,282 | 14,191 |
+| 2018-19 | 15,622 | 12,516 | 82,082 | 19,715 | 9,329 |
+| 2019-20 | 17,034 | 16,973 | 136,272 | 28,747 | 12,173 |
+| all | 130,180 | 125,907 | 998,546 | 217,145 | |
+
+- 2018-19 AGSEC5A ships only Q12 (given) and Q22 (the reason for no harvest), besides the harvest and the sale.
+  The form asks Q13-Q21 on pp. 14-15, so the rest is =asked-not-distributed=, and the use map must say so.
+  AGSEC5B ships the full set for both slots.
+- The excluded 2019-20 PART slots hold 97 records with a measure (=_11=) and 3 (=_21=).
+- At about 1.0 million rows, the full UNPS grid is roughly eight times its record count.
+  The answered-only grid would be 989,650 and positive-only 217,145.
+  A wide layout would be about 130,000 rows, but section 6 rejects it.
+
+Other EHCVM-2 files, for reach only (records after dropping identical repeats, with a positive use, >1 unit).
+The household key was not checked for these six; Niger and Senegal show repeated (grappe, menage, crop) keys under it.
+
+| | Niger | Togo | Benin | Senegal | CotedIvoire | Guinea-Bissau |
+|-+-------+------+-------+---------+-------------+---------------|
+| records | 8,903 | 9,214 | 7,701 | 9,474 | 20,536 | 10,663 |
+| with a positive use | 8,809 | 9,189 | 7,547 | 4,473 | 13,579 | 8,611 |
+| >1 unit | 471 | 601 | 2,078 | 1,432 | 1,915 | 2,968 |
+
+* 6. Options and recommendation
+
+| option | for | against |
+|--------+-----+---------|
+| (a) one long =crop_disposition= | one =use= vocabulary; Feature assembles it; EHCVM-2 keeps its household-crop grain; each use keeps its own unit and state | a new canonical table; about 1M UNPS rows |
+| (b) per-country tables | no harmonization needed | no shared vocabulary, so =Feature()= cannot assemble it; violates "harmonize the interface"; three tables to test |
+| (c) columns on =crop_production= | UNPS fits (same record; #2108 allows it) | 8 uses x (qty, unit, state) is 24+ columns, NA in most countries; EHCVM-2 uses are household-crop, so a multi-line crop would need a uses-only =Farm-level= row, the status-only row #2153 ruled out; sale placement logic would have to be duplicated |
+
+*Recommendation: (a)*, as A6 proposed.
+
+** Cost (re-warm footprint)
+
+These rules are documented in CLAUDE.md; they were not re-measured here.
+- Each country added edits its =_/data_scheme.yml=, which every table's hash includes by name.
+  That is a whole-country cold re-warm: Mali, Burkina, later Uganda.
+  Uganda's =uganda.py=, which holds =CROP_COLMAPS=, is in every Uganda hash anyway, so editing it adds nothing to that re-warm.
+- Shared code goes in a NEW module (for example =lsms_library/crop_disposition.py=) that only the participating countries import,
+  which moves only their fingerprints.
+  Editing =ehcvm.py= would re-warm every country whose scripts name it (grep):
+  Benin, Burkina, CotedIvoire, Guinea-Bissau, Mali, Niger, Senegal and Togo.
+  Reading =ehcvm.DISPOSITIONS= / =hh_crop_records= without editing them costs nothing.
+  Mali keeps its own copy of the one-unit rule so that an =ehcvm.py= edit is in no Mali fingerprint (=ehcvm.harvest_totals= docstring).
+- Burkina pins the SHA-256 of its =_/Makefile= in =Independent Wave Leaves= (=crop_production=, =plot_features=).
+  A new Make rule means renewing both pins, after the recheck its comment asks for.
+  Keep the new wave script separate from =2021-22/_/crop_production.py= so its script pin does not move.
+- Canonical =data_info.yml= (Index Info, Columns), Site Q's =_SCREENED_COLUMNS= and =feature._ATTRS_CARRIERS= are read-path.
+  By the measurements CLAUDE.md records, they cost 0 hashes.
+
+** First PR
+
+1. Register =crop_disposition= in canonical =data_info.yml=: the index, the closed =use= vocabulary, the columns, =Response='s vocabulary and =Derivation= optional.
+2. Add Site Q coverage of =Quantity= keyed by =use=, and the =attrs= carrier.
+3. Mali 2021-22 and Burkina 2021-22 panel builders (EHCVM-2 =s16d=), reusing =hh_crop_records= and the Burkina 9999 mask.
+4. Tests:
+   - I1-I4 against each country's =crop_production=;
+   - a two-country =Feature('crop_disposition')=;
+   - that an unknown or masked code is never 0;
+   - that mixed plots and unfinished crops are present and not derived.
+5. The overwrite recipe of section 4, documented.
+
+Then Uganda (seven waves; PART excluded; the use-unit key if ruled).
+Then EHCVM-1 2018-19 and the other six EHCVM-2 countries.
+
+** Open questions for the maintainer
+
+1. =gate-no=: serve 0 under a registered key (the U17 pattern for =plot_labor=), or NA?
+   I recommend 0 with the key, for consistency with U17.
+   =Response= keeps it apart from a reported zero either way.
+2. UNPS use unit: serve the record's Q6 unit and condition under =use-in-harvest-unit= (recommended), or NA?
+3. Include =sold= rows (recommended, with I3 as the identity test), or leave sales to =crop_production= alone?
+4. The 3 Burkina derived totals that skip a stock answered Yes with a blank amount (I5): keep them, or withhold them as a 9999 is withheld?
+   Mali has none.
+5. Is EHCVM-1 2018-19 in scope?
+   =crop_production= already serves those lines' harvest and sale.
+6. Uganda 2018-19 AGSEC5A ships only Q12 (given).
+   Should we ask UBOS / the World Bank, or just record =asked-not-distributed=?
+7. UNPS 2010-11 A Q15 = 99999 (28 rows): a sentinel, as for Q6 in 2009-10 (GH #861), or an amount?
+   A tier-B decision needs evidence.
+8. UNPS "given" includes reimbursements in kind for land, labour and oxen (2013-14 form p. 13).
+   Keep one =given= token, documented, or add =given_or_paid=?
+9. Order: EHCVM-2 first (recommended, because it tests against served totals and exercises Feature with two countries), or Uganda first, since #2108 is the older Uganda request?
+
+* Idiosyncrasies to add to CONTENTS.org (when the code lands)
+
+Checked by grep: not recorded today, except that Mali's =CONTENTS.org= already counts its multi-unit pairs (1,194, on its own denominator).
+- Mali :: the 217 one-unit, two-state household-crops (section 2); no gate on consumed or given (section 3).
+- Burkina Faso :: the 1,164 empty =s16d= records, the 8 stock-Yes-blank records (3 inside served totals, I5), the 9999 tallies, and 2018-19's 12 "sold: Yes" with 0 (section 3).
+- Uganda :: no unit or state column on the uses (section 2); 2018-19 A ships only Q12; Q16 >100 in 2009-10 B; 2010-11 A Q15 = 99999; the 70 use-only records (sections 3-5).
+
+* Evidence and reproduction
+
+On =/global/scratch/users/ligon/tmp/sue-compute/out/=:
+- =cropdisp-scripts/count_dispositions.py= -> =cropdisp-count/counts.txt=, =counts.json=, =uganda_counts.csv= (all source counts, the #2015 waterfall).
+- =cropdisp-scripts/served_invariants.py= -> =cropdisp-served/served_invariants.json= (the section 4 table, from a =crop_production(waves=['2021-22'])= build in a fresh private root).
+- =cropdisp-scripts/probe_meta.py= -> =cropdisp-meta/meta.json= (variable labels and row counts).
+  It read =.dta= headers with =pyreadstat= (=metadataonly=), not =get_dataframe=, after fetching through =get_data_file=.
+- =cropdisp-docs/*.pdf.txt=: text of the UNPS 2010-11, 2013-14, 2018-19 and 2019-20 agriculture forms, fetched with =get_data_file=.
