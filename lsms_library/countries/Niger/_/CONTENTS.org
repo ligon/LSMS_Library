@@ -5748,6 +5748,8 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q03= | 99 | =assets.Quantity= | 2011-12 | 21 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta= | =MS07Q03= | 99 | =assets.Quantity= | 2014-15 | 2 |
 
+- The =cells= column is the census row's served cells, repeated beside each
+  variable that feeds that row; it is not a per-variable count.
 - These decodes override earlier records, which are quoted here rather than
   rewritten:
   - =as02cq05a= / =as02cq08a= (and the 2014-15 capitals): the "Section 2C" entry
@@ -5768,3 +5770,8 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   them served), and 9,998 in P1 =cs07q04= (2 cells).  2014-15: 999 and 9,997 in
   =comprixcs07.dta= =cs07q05=, 999 in =cs07q07=.  The GH #1088 ledger called
   9,997 / 9,998 "unrelated values"; the ruling decides them.
+- Exposed, not decoded: with the maxima decoded, 98 becomes the maximum of
+  2011-12 =cultivation_records.as03bq05= (1 cell) and 998 of 2011-12
+  =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them;
+  the ruling named the 2026-12-21 queue, which does not (ledger
+  =sweep-missing-code-decisions-20261221= §6).

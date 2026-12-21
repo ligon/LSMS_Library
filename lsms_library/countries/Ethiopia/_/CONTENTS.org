@@ -6040,6 +6040,11 @@ file (=_/missing_codes.yml=):
   World Bank raster value with 997 and 998 next to it, not a survey answer.
 - NOT decoded: =nutrition= values (ranks 125, 130, 175, 182, 185) are computed
   products (quantities x food composition), with no source cell.
+- Exposed, not decoded: with 99 decoded, 98 becomes the column maximum of
+  =assets.Quantity= (2013-14 and 2015-16, 1 cell each) and of
+  =people_last7days.SB_hrs= (2013-14 10 cells, 2015-16 8).  The census at the
+  branch head lists them; the ruling named the 2026-12-21 queue, which does not
+  (ledger =sweep-missing-code-decisions-20261221= §6).
 
 * 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
 

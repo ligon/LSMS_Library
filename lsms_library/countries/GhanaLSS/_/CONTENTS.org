@@ -5966,6 +5966,12 @@ file (=_/missing_codes.yml=):
 | =2016-17/Data/g7price.dta= | =quantityb= | 999 | =community_prices.NumberOfUnits= | 2016-17 | 2 |
 | =2016-17/Data/g7price.dta= | =quantityc= | 999 | =community_prices.NumberOfUnits= | 2016-17 | 2 |
 
+- The =cells= column is the census row's served cells, repeated beside each
+  variable that feeds that row; it is not a per-variable count.
+- =community_prices= 2016-17: a decoded price leaves its reading out, and =obs=
+  numbers the readings that remain in each =(t, v, j, u)= group, so in the seven
+  groups concerned the later readings move down one =obs=.  Measured at the
+  branch head: per group, the only change is one 999 price removed.
 - Each code is one source variable read as recorded.  None of these variables
   carries a value label (the GLSS1-4 files carry none at all), so tier A cannot
   reach them.  The =cells= column above is the census row's served cells, shared

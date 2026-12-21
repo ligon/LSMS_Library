@@ -4798,7 +4798,8 @@ file (=_/missing_codes.yml=):
 - =hv_10= 77 is a mid-upper-arm circumference in centimetres; the next value
   below is 21.
 - NOT decoded, waiting for the maintainer: =HH.Geovariables_Y2= =soil01= 999
-  (=plot_features= elevation), a raster value, not a survey answer.
+  (=household_geovariables.HouseholdElevation=, 2010-11, rank 127), a raster
+  value, not a survey answer.
 
 * 2026-12-18 -- 2019-20 plot_labor: family days from =AG_SEC_3A_time.dta= (GH #2003)
 
