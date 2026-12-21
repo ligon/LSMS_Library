@@ -104,10 +104,23 @@ connect this session (CONNECTION_CLOSED); every blast radius below comes from
    accepted; at the warm gate, under the lever, the build must have run in
    this process (its token in the stamp, or a file it accepted after its
    own launch under the lever).  "This process wrote these bytes" is not
-   required.  Alternative not taken: the reviewer's file-identity check
-   (accept a peer's token only if the file changed since our launch), which
-   would also refuse a recipe that exits 0 without writing while a peer's
-   current file sits there; such a file is current by its key.  §7.5.
+   required.  **For the coordinator: the key alone at the warm gate too.**
+   The coordinator's note leaned that way ("this process built it is not
+   required").  It was not taken, for two reasons: the #1281 pin that a
+   no-cache read after a warm one rebuilds
+   (`test_gh1281_uganda_legacy_crop_wave.py::test_declared_crop_legacy_refused_but_current_a_only_is_warm`,
+   which already held at base for Uganda crop and failed this change's first
+   draft), and that the lever would otherwise never rebuild a script wave on
+   a direct Wave read, leaving inputs the key does not hash (dynamic source
+   paths, limitation (a)) unchecked under the one lever meant for that.
+   What it would buy: no offline raise under the lever (consequence (a)
+   below), no per-process rebuild of waves a peer already built, and no
+   per-process memo.  It is a three-line change and a pin reversal; the
+   coordinator's call.  A second alternative, not taken: the reviewer's
+   file-identity check (accept a peer's token only if the file changed since
+   our launch), which would also refuse a recipe that exits 0 without
+   writing while a peer's current file sits there; such a file is current
+   by its key.  §7.5.
    Two consequences of keeping the token at the warm gate, stated rather
    than fixed.  (a) Offline, under the lever, a direct read of a current
    stamped file raises (the forced build cannot fetch its source; the error
@@ -759,7 +772,9 @@ needed because the stale-file guard is unchanged):
   read and rebuild every time.  The memo is recorded only under the lever,
   like the token (a build before the lever was set does not count;
   `test_gh1281_uganda_legacy_crop_wave.py::test_declared_crop_legacy_refused_but_current_a_only_is_warm`
-  pins that, and it failed the first draft that recorded always).
+  pins that, and it failed the first draft that recorded always).  The
+  alternative, the key alone here too, is written up for the coordinator
+  in §6 item 3.
 - The reviewer's residual ("a recipe that exits 0 without writing could
   pass a peer's current-key file"): accepted.  Such a file is current by its
   key; a recipe that writes nothing is caught by
@@ -808,14 +823,17 @@ artefact.  #1931's bare
 
 Race rows: `scripts-cache/race2225.py` / `run_race2225.sh` (steps
 `c2225-race-old` and `c2225-race-head`; `c2225-race-new`, on the first
-draft of this change, gave the same 0 / 20, 0 / 6, 0 / 20), a fresh root
+draft of this change, gave the same 0 / 20, 0 / 6, 0 / 20, and those are
+the figures `09cc4c2f1`'s commit message quotes; the head run reproduced
+them), a fresh root
 per row; after every row the file left behind is whole (5,365 rows), carries the current key and no
 temporary file remains.  The review's numbers at 63ec2458c were 14 of 20 and
 4 of 6; the recipe failure it saw is timing-dependent and did not recur in
 the one run made here at 63ec2458c, so the race rows are the reproduction.
 Recipe: `scripts-cache/run_tf2225.sh` (steps `c2225-tf8`, `c2225-tf8b`,
-`c2225-tf4`, `c2225-tf4old`).  The recipe rows ran on the code of
-`09cc4c2f1`; `9c8f32f9c` changes only a note's wording and a docstring.
+`c2225-tf4`, `c2225-tf4old`).  The 8-file recipe ran twice on the code
+of `09cc4c2f1` and once more at `4e1d78b28` (step `c2225-tf8h`): 217 passed,
+32 skipped, 660 s.
 
 F2, on Albania 2005 `plot_features` (`scripts-cache/f2_albania.py`, step
 `c2225-f2`): a cold `Country` call builds and stamps the wave file; the wave
@@ -852,7 +870,11 @@ review ran the PR's 18 files.  `56a57a7bc` drops the row (the "L2-wave,
 script producer" bullet below the table says the same); rerun at head
 (step `c2225-fix`): `test_gh1455_no_cache_reducer.py` passes; `test_table_structure.py` fails only the populated-root test (114 passed, 2,736 skipped, 1 failed).  Every other test file that reads `AGENTS.md`,
 `CLAUDE.md` or `docs/guide/caching.md` and is not in the set, 29 files, at
-`56a57a7bc` (step `c2225-docs`): 716 passed, 29 skipped, 0 failed.  Offline (step `c2225-off`, `unshare -rn`, an
+`56a57a7bc` (step `c2225-docs`): 716 passed, 29 skipped, 0 failed.  Five more that read `docs/`
+(`test_docs_coverage_hook`, `test_pr_docs_lane`, `test_recall_period`,
+`test_gh1288_ethiopia_w5_plot_named_source`,
+`test_currency_livestock_registry`), at `4e1d78b28` (step `c2225-md3`): 132
+passed.  Offline (step `c2225-off`, `unshare -rn`, an
 empty root and no L1): the new test file, 41 passed; the Country-route
 test reaches its intercepted launch without the network.  The first draft of this change recorded the
 memo outside the lever too and failed
@@ -931,7 +953,7 @@ failed (537 s).
   stamped warm reads need no raw input.
 
 **PR body addendum, round 2** (draft; append to #2225's body, and edit the
-three round-1 sentences it names):
+round-1 sentences and counts it names at its end):
 
 > **Round 2** (answers the round-1 review, 32d88829; new commits
 > `09cc4c2f1`, `9c8f32f9c`, `56a57a7bc` and two ledger commits, on
@@ -944,9 +966,10 @@ three round-1 sentences it names):
 >   its own launch, recorded per process).  The key is required at every
 >   read; the stale-file guard is unchanged.  4 processes x 5 rounds of
 >   direct reads under the lever: 0 of 20 raise at head (63ec2458c on the
->   same node: 10 of 20); 3 x 2 `Country` calls: 0 of 6 (4 of 6).
->   `make test-full`'s recipe (`--rebuild-caches -n 4 --dist=loadfile`) on
->   the review's 8 Uganda files: 217 passed, 32 skipped, twice.
+>   same node: 10 of 20); 3 x 2 `Country` calls: 0 of 6 (4 of 6), both at
+>   `9c8f32f9c`.  `make test-full`'s recipe (`--rebuild-caches -n 4
+>   --dist=loadfile`) on the review's 8 Uganda files: 217 passed, 32
+>   skipped, twice on the code of `09cc4c2f1` and once at `4e1d78b28`.
 > - **#2190.** F1 was a cause of `_UnprovedScriptWave` in parallel runs that
 >   round 1 added and did not disclose; it is removed.  #2190's own cause
 >   is still open, and the round-1 sentence about it stands.
@@ -956,7 +979,9 @@ three round-1 sentences it names):
 >   with the current key is served there.
 > - **F3.** New pins for the key's `_/Makefile` / `_/data_scheme.yml` parts
 >   and for the stamp on the Country-route and retained-leaf launches.  18
->   mutants, all caught, including the three the review saw survive.
+>   mutants, all caught by the new file's tests, including R1 and R2, which
+>   survived every test the review ran, and R3, which only its wide run
+>   caught.
 > - **F4.** A failed forced build says the read gate refused the existing
 >   file (naming the lever among the reasons); the stale docstrings and
 >   AGENTS.md sentence are corrected.
@@ -969,17 +994,20 @@ three round-1 sentences it names):
 >   `test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads`,
 >   which compares that table with reads it performs.  `56a57a7bc` drops the
 >   row; the bullet below the table already says the same.
-> - **Tests at head:** the round-1 set of 252 files that exercise
+> - **Tests:** at `9c8f32f9c`, the round-1 set of 252 files that exercise
 >   script-path waves, which holds the PR's 18 (8,166 passed; the one
 >   failure besides the row above needs a populated data root, as in round
->   1); the 29 other test files that read the edited docs (716 passed, 29 skipped, 0 failed); and the
->   new test file offline (41 passed, `unshare -rn`, no L1).
-> - **Hashes:** 0 of 559 / 2,345 / 45 / 38 move against `63ec2458c`; base to
+>   1), and the new test file offline (41 passed, `unshare -rn`, no L1); at
+>   `56a57a7bc`, the 29 other test files that read the edited docs (716
+>   passed, 29 skipped); at `4e1d78b28`, five more that read `docs/`
+>   (132 passed).  Mutants on the code of `09cc4c2f1`.
+> - **Hashes** (at `9c8f32f9c`; later commits touch only docs and the
+>   ledger): 0 of 559 / 2,345 / 45 / 38 move against `63ec2458c`; base to
 >   head is still the one re-warm (559 / 2,315 / 45 / 21).
-> - **Merge:** `git merge-tree` against GitHub `development` (`a361a5d80`, rechecked just before reporting):
->   clean.  On the merge (at `09cc4c2f1`, with development at `a361a5d80`),
->   the 41 test files development and this PR add or change: 1,972 passed,
->   5 skipped.
+> - **Merge:** `git merge-tree` against GitHub `development` (`a361a5d80`,
+>   rechecked just before reporting): clean.  On the merge of `09cc4c2f1`
+>   with `a361a5d80`, the 41 test files development and this PR add or
+>   change: 1,972 passed, 5 skipped.
 > - Not done here, as asked: the stale #2079 caveat in `Mali/_/CONTENTS.org`
 >   (the EHCVM-A lane's, after merge) and the Mali 2017-18 / Ethiopia 2011-12
 >   crop digest pins.
