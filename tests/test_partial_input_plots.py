@@ -239,6 +239,17 @@ def test_record_is_json_safe_and_survives_parquet(tmp_path):
     assert back.attrs[SEED] == out.attrs[SEED]
 
 
+def test_integer_keys_are_plain_python_scalars():
+    """A numeric household id must reach attrs as an int, not a numpy scalar."""
+    rows = [('2019', 101, 1, 'Seed', 'maize', 'Kg', 1.),
+            ('2019', 101, 1, 'Seed', 'beans', 'Kg', NAN)]
+    rec = T.seed_kg(_frame(rows)).attrs[SEED]
+    key = rec['partial']['missing_quantity'][0]
+    assert key == ['2019', 101, 1]
+    assert [type(k) for k in key] == [str, int, int]
+    json.dumps(rec)
+
+
 def test_name_lists_are_frozen_so_pandas_does_not_copy_them():
     """pandas deep-copies attrs on every propagation; the name lists must cost O(1)."""
     out = T.seed_kg(_seed_frame())
