@@ -139,7 +139,7 @@ def commit_all(repo, message, date):
                GIT_COMMITTER_NAME="CI test", GIT_COMMITTER_EMAIL="ci@example.com",
                GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
     subprocess.run(["/usr/bin/git", "-C", str(repo), "add", "--all"], env=env, check=True, timeout=10)
-    subprocess.run(["/usr/bin/git", "-C", str(repo), "commit", "-qm", message], env=env,
+    subprocess.run(["/usr/bin/git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m", message], env=env,
                    check=True, timeout=10)
     return git(repo, "rev-parse", "HEAD")
 
