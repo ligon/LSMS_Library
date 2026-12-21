@@ -1329,13 +1329,15 @@
   "var/household_roster.parquet": {
     "columns": [
       "Age",
+      "Derivation",
       "MonthsSpent",
       "Relationship",
       "Sex"
     ],
-    "content_hash": "a9e52fccadbea0d565b889e3f95c1b69c6a86e86ee10a23a9b8af2eea2ad9495",
+    "content_hash": "0bffd6a80ec65ec916843b8c9c2a8e7c457c6da90d342d103a02d0a4e8ddb6ee",
     "dtypes": {
       "Age": "float64",
+      "Derivation": "string",
       "MonthsSpent": "float64",
       "Relationship": "string",
       "Sex": "string"
@@ -1347,7 +1349,7 @@
     ],
     "shape": [
       147612,
-      4
+      5
     ]
   },
   "var/housing.parquet": {

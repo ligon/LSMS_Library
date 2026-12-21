@@ -859,11 +859,12 @@
 # label.  Codes are stable across waves for 1..14 EXCEPT code 13 (2019-20
 # "HARE" vs 2020-21 "rabbits" -- same family, one label "Rabbits"); the
 # pet/other tail diverges: 2019-20 has 15=DOGS, 16=OTHER; 2020-21 has 15=dogs,
-# 16=cats, 17=other.  Only 2019-20 / 2020-21 are buildable (the 2008-15
-# multi-round folder has no livestock source on disk -- same deferral as
-# plot_features / crop_production / plot_inputs, GH #167); the SEC_10A
-# (2008-09) / AG_SEC10A (2010-11) rosters are documented in the comment but
-# have no code column here because their .dta is not present.
+# 16=cats, 17=other.  Only 2019-20 / 2020-21 are built (same deferral as
+# plot_features / crop_production / plot_inputs, GH #167).  The SEC_10A
+# (round 1, 2008-09) and AG_SEC10A (round 2, 2010-11) rosters are held, under
+# 2008-15/Data/NPS-R1/ and NPS-R2/, but not wired, so they have no code column
+# here; rounds 3 and 4 hold no livestock roster in 2008-15/ (#2175 review,
+# 2026-12-20).
 #
 # DOGS / CATS / OTHER are pets, NOT livestock: their Preferred Label is blank
 # (-> pd.NA), so `_map_plot_codes` drops them and they never become `animal`
