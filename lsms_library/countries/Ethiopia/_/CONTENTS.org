@@ -6105,8 +6105,12 @@ file (=_/missing_codes.yml=):
 
 - =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
   one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
-  that column, and the work dummy =ethiopia.py= recodes from those hours
-  (=_dummy=: hours > 0 True, 0 False, missing NA) becomes NA with it.
+  that column.  The work dummy =ethiopia.py= recodes from those hours (=_dummy=)
+  does NOT become NA: =Series.mask= treats an NA condition as a match, so blank
+  hours serve the dummy False.  That is already so for every blank hours cell
+  (base: 4,187-4,591 per activity and wave, all False); the decode adds 17
+  persons (farm 2, SB 6, wage 9) whose dummy goes from True to False.  Waiting for
+  the maintainer (ledger §6); =_dummy= is not edited here.
 - =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
   the next values below are 95 and 91.
 - NOT decoded, waiting for the maintainer (ledger §6): =plot_features= elevation
