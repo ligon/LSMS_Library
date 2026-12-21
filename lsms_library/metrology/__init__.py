@@ -380,12 +380,14 @@ class Metrology:
         """Fit equation (8) to crop sales and attach the original sale reports.
 
         Pass a native crop_production frame (GH #2210). Each row recording a
-        sale is one report of the ``('crop_production', 'sale')`` role: its
-        Quantity_sold in its own Unit_sold, its Value_sold, and its
-        Condition_sold as the form (``'unknown_condition'`` where none is
-        recorded). The good is the crop. No harvest field enters a record, and
-        a row recording no sale is not a report. The report keeps the row's
-        native index, so each sale links back to its row.
+        sale (a positive Quantity_sold or Value_sold) is one report of the
+        ``('crop_production', 'sale')`` role: its Quantity_sold in its own
+        Unit_sold, its Value_sold, and its Condition_sold as the form
+        (``'unknown_condition'`` where none is recorded). The good is the
+        crop. No harvest field enters a record, and a row recording no sale
+        (a 0 sold for 0 included) is not a report. A sale on an incomplete
+        native key is left out and counted (``incomplete_keys``). The report
+        keeps the row's native index, so each sale links back to its row.
 
         By default a sale unit takes the dimension of eligible metric sales
         of that crop, form and stage in its country when they agree, and kg

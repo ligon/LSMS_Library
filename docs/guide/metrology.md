@@ -231,11 +231,14 @@ its in-sample bills have no ratio. No check silently changes a report.
 ### Crop sales
 
 `Metrology.capeau_dercon_sales` fits the same equation to crop sales. Pass
-the native `crop_production` frame. Each row recording a sale is one
-report of the `("crop_production", "sale")` role: its `Quantity_sold` in its
-own `Unit_sold`, its `Value_sold`, and its `Condition_sold` as the form.
-The good is the crop and the stage is `"farmgate"`. No harvest field enters
-the fit, and a row recording no sale is not a report.
+the native `crop_production` frame. Each row recording a sale (a positive
+`Quantity_sold` or `Value_sold`) is one report of the
+`("crop_production", "sale")` role: its `Quantity_sold` in its own
+`Unit_sold`, its `Value_sold`, and its `Condition_sold` as the form. The good
+is the crop and the stage is `"farmgate"`. No harvest field enters the fit,
+and a row recording no sale, a 0 sold for 0 included, is not a report. A sale
+whose index has a missing value cannot be linked back to its row: it is left
+out and counted in `manifest["options"]["incomplete_keys"]`.
 
 ```python
 crop = ll.Country("Malawi").crop_production()

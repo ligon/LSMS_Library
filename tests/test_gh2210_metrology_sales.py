@@ -86,6 +86,8 @@ def _crop(extra=()):
         rows.append(_row("m", "Maize", "Sac", plot=p, sold=1.0, unit_sold="Sac",
                          value=5000.0))
     rows.append(_row("unsold", "Maize", "Sac", q=10.0))          # an unsold harvest
+    rows.append(_row("zero", "Maize", "Sac", q=10.0, sold=0.0,   # a recorded "sold none"
+                     unit_sold="Sac", value=0.0))
     rows.append(_row("x", "Maize", "Sac", plot="p0", q=3.0))     # x's harvest only
     for p in ("p1", "p2"):                                       # x's two sales
         rows.append(_row("x", "Maize", "Sac", plot=p, sold=1.0, unit_sold="Sac",
@@ -168,8 +170,8 @@ def test_harvest_is_never_touched():
     rows = fit.measurements(SALE[0], role=SALE[1])
     # no harvest field in the report, and no row that records no sale
     assert not {"Quantity", "KgFactor", "Quantity_kg"} & set(rows.columns)
-    assert "unsold" not in set(rows.index.get_level_values("i"))
-    assert len(rows) == int((df.Quantity_sold.notna() | df.Value_sold.notna()).sum())
+    assert not {"unsold", "zero"} & set(rows.index.get_level_values("i"))
+    assert len(rows) == int((df.Quantity_sold.gt(0) | df.Value_sold.gt(0)).sum())
     # a different harvest changes nothing: same reports, same fit
     other = df.assign(Quantity=df.Quantity * 7 + 1)
     assert _fit(other).fit_id == fit.fit_id
@@ -230,6 +232,20 @@ def test_eligible_narrows_the_fit():
     k = fit.conversions().set_index(["good", "u"])
     assert (("Plantain", "Bunch") not in k.index
             or k.loc[("Plantain", "Bunch")].native_status != "estimated")
+
+
+def test_a_sale_on_an_incomplete_key_is_left_out_and_counted():
+    """Burkina Faso 2014 has 8 sales on lines with no v: they cannot be attached."""
+    df = _crop()
+    keys = df.index.to_frame(index=False)
+    hit = keys.i.eq("s0")
+    keys.loc[hit, "v"] = pd.NA
+    df.index = pd.MultiIndex.from_frame(keys)
+    fit = _fit(df)
+    o = fit.manifest["options"]
+    assert o["incomplete_keys"] == 1 and o["sales"] == 27
+    assert "s0" not in set(fit.measurements(SALE[0], role=SALE[1]).index.get_level_values("i"))
+    assert _fit(_crop()).manifest["options"]["incomplete_keys"] == 0
 
 
 def test_misaligned_arguments_are_refused():
@@ -315,7 +331,8 @@ def malawi_2019():
 
 def test_malawi_sales_fit_and_withhold_a_household(malawi_2019):
     cp = malawi_2019
-    sale = (cp.Quantity_sold.notna() | cp.Value_sold.notna()).to_numpy()
+    sale = np.asarray(cp.Quantity_sold.gt(0).fillna(False)
+                      | cp.Value_sold.gt(0).fillna(False), dtype=bool)
     hh = cp.index.get_level_values("i")[sale][0]
     hold = pd.Series(np.asarray(cp.index.get_level_values("i") == hh, dtype=bool),
                      index=cp.index)
@@ -323,7 +340,7 @@ def test_malawi_sales_fit_and_withhold_a_household(malawi_2019):
     market = None if ("m" in names or "v" in names) else "country"
     fit = Metrology.capeau_dercon_sales(cp, country="Malawi", holdout=hold, market=market)
     o = fit.manifest["options"]
-    assert o["sales"] == int(sale.sum())
+    assert o["sales"] + o["incomplete_keys"] == int(sale.sum())
     assert 0 < o["observations"] <= o["sales"] and o["sellers"] > 0
     rows = fit.measurements(SALE[0], role=SALE[1])
     assert set(rows.xs(hh, level="i").evaluation) == {"held_out"}

@@ -73,10 +73,18 @@ def _sale_rows(crop, country, currency):
         raise ValueError("The country is already specified in the index")
     q = _numeric(crop.Quantity_sold, "Quantity_sold")
     v = _numeric(crop.Value_sold, "Value_sold")
-    # A row that recorded no sale is a harvest, not a report of this role.
-    pos = np.flatnonzero((q.notna() | v.notna()).to_numpy())
+    # A row that recorded no sale -- nothing, or a recorded 0 sold for 0 -- is
+    # a harvest, not a report of this role; a positive quantity or a positive
+    # value is a sale.  A sale whose native key is incomplete (a missing index
+    # value, as Burkina Faso's lines with no `v`) cannot be attached to its
+    # row: it is left out of the report and counted.
+    recorded = np.asarray(q.gt(0).fillna(False) | v.gt(0).fillna(False), dtype=bool)
+    complete = np.logical_and.reduce([np.asarray(c) >= 0 for c in crop.index.codes])
+    incomplete = int((recorded & ~complete).sum())
+    pos = np.flatnonzero(recorded & complete)
     if not len(pos):
-        raise ValueError("No row of this crop_production frame records a sale")
+        raise ValueError("No row of this crop_production frame records a sale "
+                         "on a complete native key")
     rows = crop.iloc[pos][[c for c in SALE_COLUMNS if c in crop]].copy()
     if "country" not in names:
         rows = pd.concat({country: rows}, names=["country"])
@@ -94,7 +102,7 @@ def _sale_rows(crop, country, currency):
         currency = _take(_aligned(currency, crop.index, "currency"), pos)
     if not rows.index.is_unique or any((c < 0).any() for c in rows.index.codes):
         raise ValueError("Supply complete, unique sale keys")
-    return rows, currency, pos, good, country
+    return rows, currency, pos, good, country, incomplete
 
 
 def _groups(crop, country, groups):
@@ -192,7 +200,7 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
     """Prepare the sale records, feed the solver, and save the admission decisions."""
     from . import Metrology
 
-    rows, currency, pos, good, country = _sale_rows(crop, country, currency)
+    rows, currency, pos, good, country, incomplete = _sale_rows(crop, country, currency)
     keys = rows.index.to_frame()
     if market is None:
         market = "m" if "m" in keys else "v"
@@ -261,7 +269,7 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
         observations=int(admitted.sum()), sellers=int(sellers.nunique()),
         sales=int(len(rows)), held_out=int(evaluation.eq("held_out").sum()),
         held_out_sellers=int(group[evaluation.eq("held_out").to_numpy()].nunique()),
-        without_unit=int(without_unit.sum()),
+        without_unit=int(without_unit.sum()), incomplete_keys=incomplete,
         dimensions=("unique metric sale dimension, else kg" if unit is None else "supplied"),
         solver="Equation (8), least squares, exponentiated log levels",
         support=("Immediate counts, connected places and periods, and the "
