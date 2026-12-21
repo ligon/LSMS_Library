@@ -5591,6 +5591,16 @@ version of the first; a text search of it found no subsample defined for
 the second cover.  Why 1,475 of the P1 households have no second cover is
 not established.
 
+Is there a second household date source?  No, on a label sweep on
+2026-12-21 of all 74 held =.dta= files in =2014-15/Data= for date, day,
+month, year, hour and collection: the only household collection dates are
+the two covers' =MS00Q03A= / =MS00Q04A= (with =MS00Q07= "Date de correction
+sur le terrain" and =MS00Q09= "Date de controle final sur le terrain").  The
+passage-2 food, agriculture and livestock files carry months of harvest,
+months of production and similar recall fields, but no date of their own
+interview, so a P2 food household with no =0P2= record has no released
+interview date.
+
 Rule for any future ECVMA =interview_date= or visit-dated food table: never
 inner-join food to =0P2=.  That join would drop 1,067 of the 3,143
 households with a positive passage-2 report (34%).  Keep a food row whose
