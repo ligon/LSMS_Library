@@ -818,3 +818,96 @@ for other tables"): ruling 0b changed it for every script-path table.
 
 
 ### Phase 3 — verification (fill at task end)
+
+**Head.**  `09ebe74ab` on `sweep/cache-20261220` before this record: #1069
+`d70c4622f` and its test follow-up `0a63c672b`, G9 Q2 `63cc9a82e`, the
+ledger follow-up `0f9dcd51b`, #2079 `2d7dc0fdb`, #1931 `09ebe74ab`.
+`git diff --check 04325397a...HEAD` clean.
+
+**The committed code is the tested code.**  `git diff 0f9dcd51b 2d7dc0fdb`
+outside the ledger, `AGENTS.md` and the CONTENTS files is byte-identical to
+`scripts-cache/p2079g.diff`, the patch the mutants (`cache-2079-mut6`) and
+the three extra make-backend cells ran on.  The earlier runs used
+`p2079f`, which differs from it by the one test that kills M5.
+At the committed head, with no patch (`cache-2079-final`, `09ebe74ab`; the
+252 files of the two earlier runs, `-n 8 --dist=loadfile`,
+`--timeout-method=thread`): 8,158 passed, 2,870 skipped, 4 xfailed, 1
+xpassed (as at `p2079e`), 1 failed:
+`test_table_structure.py::TestCachePopulation::test_at_least_one_country_has_cached_data`,
+which needs a populated data root and fails at base in an empty private
+root (§7.3).  The rest of the suite (623 files) ran on `p2079f` only.
+
+**Merge with the other lanes.**  `git merge-tree` against `09ebe74ab`,
+pairwise and sequentially in this order, at the tips of 17:15: all clean --
+framework `7a3bf9569`, nigeria-niger `191d146ee`, labor-gate `63c189549`,
+uganda-rulings `044fd8dfb`, ehcvm-a `b95f77bdb`, ehcvm-b `4dc7ebb85`,
+malawi-ethiopia `0d47d3c40`, ethiopia-2192 `8104131fa`, a5-sale-screen
+`e43ea2f1a`, calendar `2acbc5f4a`, uganda-u15 `2ba686260`; and pairwise the
+three lanes opened later, framework-g123 `5569ab5b8`, input-partial
+`40e8da54c`, mwe-followup `c88401677`.  The sequentially merged tree names
+neither `_UnprovedUgandaCropWave` nor `_UGANDA_HASHED_CROP_WAVES`.  (An
+earlier probe, from this branch's working state and older tips, hit a
+`lsms_library/food_audit.py` conflict at malawi-ethiopia after framework and
+ehcvm-b; this branch does not touch that file, and at later tips the three
+merge cleanly.)
+
+**Each lane's own tests on the merge** (`cache-lanesA`, `cache-lanesB`,
+`scripts-cache/lane_seq.sh`: a clone detached at the lane's tip, `git merge
+09ebe74ab`, then every test file the lane adds or changes since `04325397a`
+plus `tests/test_gh2079_script_wave_stamp.py`, `-n 4` or `-n 6
+--dist=loadfile`, a private data root per lane):
+
+| lane | tip tested | files | result on the merge |
+|---|---|---|---|
+| framework | `de7cdc557` | 33 | 1,104 passed, 2 skipped |
+| nigeria-niger | `3edf6dd38` | 5 | 99 passed, 2 skipped |
+| labor-gate | `82231a046` | 9 | 398 passed |
+| ehcvm-a | `b95f77bdb` | 6 | 652 passed |
+| malawi-ethiopia | `0d47d3c40` | 2 | 117 passed |
+| a5-sale-screen | `e43ea2f1a` | 1 | 82 passed |
+| calendar | `d3d8d2c77` | 3 | 259 passed, 3 skipped |
+| ehcvm-b | `4f237bc19` | 11 | 525 passed, 2 failed |
+| uganda-rulings | `044fd8dfb` | 18 | 386 passed |
+| uganda-u15 | `deb3eb757` | 20 | 407 passed |
+
+ehcvm-b's two failures,
+`test_ehcvm_unit_weights.py::TestTheTablesAreWhatTheWiringSays::test_unit_and_size_codes_do_carry_across_waves[Benin-s07bq03b]`
+and `[Benin-s07bq03c]` (24,759 and 21,018 of about 185,000 Benin code pairs
+differ against a 2% bound), fail the same way at that tip alone, with no
+merge (`cache-ehcvmb-tip`: 2 failed, 27 passed).  They are the lane's, and
+its next tip edits that test file.  ethiopia-2192 changes no test.  The
+tips moved during these runs; what moved after them (ledgers, CONTENTS,
+Tanzania `plot_labor`, Benin config, `ehcvm.py`) adds no line that names a
+wave-parquet gate, `to_parquet` on a wave or `run_make_target`.
+
+**Operations: the 40G cap was exceeded, twice.**  Concurrent steps on job
+43588411 reserved more than the brief's 40G: about 56G from roughly 12:30
+to 12:59 while the corpus steps overlapped (46G for about ten minutes of
+it), and about 46G during the rest-of-suite run, whose own 20G step lost a
+cold Malawi build to the kernel (exit 137; the two tests pass alone).  CPUs
+stayed within 16.  Every later batch stayed within 16 CPUs and 40G.  No step
+was cancelled.
+
+**Prose in other lanes that this branch supersedes** (theirs to correct
+after the merge; not edited here):
+- nigeria-niger, `Niger/_/CONTENTS.org`, the 2026-12-20 entry "A direct
+  =Wave= read of a script-built table can serve a pre-upgrade parquet (GH
+  #2079)": its caveat ("read through the Country method first, or clear the
+  country cache") no longer holds once #2079 is in.
+- ehcvm-a, `Mali/_/CONTENTS.org`, the 2026-12-20 entry "a direct Wave read
+  can serve a pre-#2076 parquet (GH #2079)": the same; and that lane's
+  ledger row "`Wave._fresh_script_parquet` / ... untouched (#2079 is docs)".
+- uganda-rulings and uganda-u15, `Uganda/_/CONTENTS.org` and
+  `.coder/ledger/sweep-uganda-rulings-20261220.md`: the GH #2190 notes name
+  `_UnprovedUgandaCropWave` and say the cold read after `make` does not
+  check.  On this branch that class is gone (its role is
+  `_UnprovedScriptWave`, for every script wave), and the read after `make`
+  checks the file it opens (`_require_wave_stamp`).
+
+**GH #2190, related, not addressed.**  Its unverified lead was that the warm
+read catches an unproved Uganda crop wave and the cold read after `make`
+lets it through.  After #2079 both check, for every script wave.  If the
+parallel-run cause is two xdist workers with different inputs writing one
+wave file in a shared root, it would now surface as `_UnprovedScriptWave`
+on any script-path table, not only Uganda crop.  None of this task's
+parallel runs showed it (`cache-2079-rest`: 15,455 passed at `-n 8`).
