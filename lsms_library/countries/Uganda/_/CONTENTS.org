@@ -5163,6 +5163,41 @@ with a =Derivation= key. =_labor_persondays= is replaced by =_gated_persondays=;
 a missing flag is still not "No". See "plot_labor -- reported days win over the
 hire and family gates" below.
 
+* 2026-12-21 -- 2018-19 plot labour: what the release holds, and the 3B season labels (GH #2143)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The held 2018-19 agriculture questionnaire (=2018-19/Documentation/agriculture_qx.pdf=)
+prints a full labour block in both input modules: member-by-plot family
+labour days (Q33a-e) and hired days by men, women and children with the
+wage bill (Q34-36).  Module 3A (first visit, PDF p.11) is about "the plots
+cultivated during the 2nd cropping season of 2017"; module 3B (second
+visit, p.22) about those "cultivated during the 1st cropping season of
+2018", but its labour headings on the same page say "Family labour for all
+tasks during the first season of 2017".
+
+The release does not carry that block.  Reproduced on 2026-12-21 from the
+raw files, matching GH #2143: =AGSEC3A.dta= has 6,073 rows and 37 fields;
+the hire gate =s3aq34= is answered on 6,051 and the hired days =s3aq35a/b/c=
+and wage =s3aq36= on 1,751 (positive: 1,326 / 862 / 43 days, 1,747 wages).
+=s3aq34='s own label asks about "the 2nd season of 2016" (the label error
+recorded in "Crop visits and reference cropping seasons (GH #2151)" below).
+=AGSEC3B.dta= has 6,134 rows and 33 fields, and of the whole block only
+=s3bq35b= (women's hired days): 1,728 answered, 955 positive.  No family
+labour days exist in either file, and the wave's =Data/= holds no labour
+roster (it has =AGSEC1= to =AGSEC11=, =CSEC*= and =GSEC*= only).  Whether a
+fuller release exists is GH #2143's acquisition question, open.
+
+What =plot_labor= serves for 2018-19: visit A hired days and wage only
+(=uganda.py=: "No family-labor cells; season-B labor block absent (only
+s3bq35b)"; see also "=plot_labor=: a missing use-flag is not 'No'
+(GH #1250)" above).  =s3bq35b= is held and not served, because one
+component cannot make a hired-day total.  So 2018-19 has no family source
+and no visit-B row: a 2018-19 labour total is partial by construction,
+must not be compared with a wave that has family days, and a missing
+family or visit-B cell is unobserved, not zero.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * Country plot-feature compiler refuses declared-wave read failures (GH #1287, 2026-10-28)
 
 All eight registered Uganda waves declare =plot_features= through their native
