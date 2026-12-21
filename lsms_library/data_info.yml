@@ -1769,6 +1769,22 @@ Columns:
         Where `Quantity_kg_estimate` came from, as `<file>:<variable>`
         (Ethiopia: `sect9_ph_w2.dta:ph_s9q05` ... `sect9_ph_w5.dta:s9q06`).
         NA wherever the estimate is.
+    Unit_cf_code:
+      type: int
+      optional: true
+      note: |
+        An auxiliary unit code the survey records for merging the harvest with
+        its own shipped conversion table, served as recorded beside the
+        reported unit `u`, which it does not replace. First instance:
+        Ethiopia 2013-14 `ph_s9q04_b_cf`, "Conversion factor unit code (for
+        merging with Crop_CF_Wave2)" (GH #2194). The factor it names is never
+        stored: `ethiopia.crop_cf_candidates` offers it at read time.
+    Unit_cf:
+      type: str
+      optional: true
+      note: |
+        The value label of `Unit_cf_code`, as recorded; NA where the code has
+        no label.
     KgFactor_sold:
       type: float
       optional: true

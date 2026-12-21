@@ -35,7 +35,9 @@ from ethiopia import crop_production_for_wave
 
 
 harvest  = get_dataframe('../Data/sect9_ph_w2.dta',  convert_categoricals=False)
-hunit    = get_dataframe('../Data/sect9_ph_w2.dta',  convert_categoricals=True)['ph_s9q04_b']
+hlabels  = get_dataframe('../Data/sect9_ph_w2.dta',  convert_categoricals=True)
+hunit    = hlabels['ph_s9q04_b']
+hcf      = hlabels['ph_s9q04_b_cf']   # conversion-table unit code's label (GH #2194)
 planting = get_dataframe('../Data/sect4_pp_w2.dta',  convert_categoricals=False)
 sale     = get_dataframe('../Data/sect11_ph_w2.dta', convert_categoricals=False)
 sale12   = get_dataframe('../Data/sect12_ph_w2.dta', convert_categoricals=False)
@@ -47,6 +49,7 @@ colmap = dict(
     quantity='ph_s9q04_a', unit='ph_s9q04_b',
     kg_estimate='ph_s9q05',           # §9 field kg estimate, as recorded (GH #2124)
     kg_estimate_source='sect9_ph_w2.dta:ph_s9q05',
+    unit_cf='ph_s9q04_b_cf',       # Crop_CF_Wave2 unit code, as recorded (GH #2194)
     harvest_month='ph_s9q07_b',
     intercrop='ph_s9q01',
     pl_crop_code='crop_code', pl_month='pp_s4q12_a',
@@ -57,7 +60,8 @@ colmap = dict(
 )
 
 df = crop_production_for_wave('2013-14', harvest, planting, sale, colmap,
-                              unit_labels=hunit, sale12=sale12, audit_months=True)
+                              unit_labels=hunit, sale12=sale12, audit_months=True,
+                              unit_cf_labels=hcf)
 
 assert len(df) > 0, "crop_production 2013-14 produced no rows"
 to_parquet(df, 'crop_production.parquet',

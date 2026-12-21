@@ -2984,9 +2984,27 @@ def inputs_sect12_q3_harvest(wave):
 SECT9_KG_ESTIMATE_COLUMNS = {'Quantity_kg_estimate': 'Float64',
                              'Quantity_kg_estimate_source': 'string'}
 
+# W2 AUXILIARY CONVERSION-TABLE UNIT CODE (GH #2194).
+#
+# ``sect9_ph_w2`` carries ``ph_s9q04_b_cf``, "Conversion factor unit code (for
+# merging with Crop_CF_Wave2)": its 30 code-label pairs are exactly
+# ``Crop_CF_Wave2.unit_cd``'s.  It is recorded on 22,224 §9 lines.  On the 19,371
+# outside Other (Specify) it restates the harvest unit (19,368 agree after
+# ``_clean_unit_label``; the other 3 are on harvest unit codes with no value
+# label, served ``Unknown``).  On an Other harvest it names the unit the write-in
+# describes (2,853 of the 4,321 positive Other harvests carry one).  Served AS
+# RECORDED: ``Unit_cf_code`` (the code) and ``Unit_cf`` (its value label, NA where
+# the code has none).  No other wave, and no other section, carries such a code.
+#
+# The Crop_CF factor it names is NOT stored (the GH #852 convention, see
+# ``crop_conversion_factors``) and is on no kilogram rung:
+# :func:`crop_cf_candidates` offers it at read time, beside the reported unit and
+# quantity and the field kilogram estimate.
+SECT9_UNIT_CF_COLUMNS = {'Unit_cf_code': 'Int64', 'Unit_cf': 'string'}
+
 #: Columns only a §9 line carries, with their dtypes.  A Farm-level sale row
 #: (GH #1457) and a W1 §12 Q3 row (GH #1570) are not §9 lines: NA there.
-SECT9_LINE_COLUMNS = dict(SECT9_KG_ESTIMATE_COLUMNS)
+SECT9_LINE_COLUMNS = {**SECT9_KG_ESTIMATE_COLUMNS, **SECT9_UNIT_CF_COLUMNS}
 
 
 def _pad_sect9_line_columns(frame, out):
@@ -3001,7 +3019,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                              intercrop=None, unit_labels=None,
                              sale_unit_labels=None, sale12=None,
                              sale12_unit_labels=None, harvest_crop_labels=None, *,
-                             audit_months=False):
+                             audit_months=False, unit_cf_labels=None):
     """Build canonical ``crop_production`` for one Ethiopia ESS wave.
 
     Parameters
@@ -3052,6 +3070,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             kg_estimate_source — the provenance served beside it in
                               ``Quantity_kg_estimate_source``
                               (``'<file>:<variable>'``); default the variable
+            unit_cf         — §9 auxiliary conversion-table unit code (W2
+                              ``ph_s9q04_b_cf``), served as recorded in
+                              ``Unit_cf_code`` (GH #2194)
     intercrop : pd.DataFrame or None
         Optional plot-roster (sect3_pp) carrying a plot-level mixed-stand
         flag, used for W1 (which has no §9 stand variable).  When given,
@@ -3075,6 +3096,10 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     audit_months : bool
         The Wave writer owns the opened month operands and will stamp their
         reports. Pure assemblers and missing operands do not make receipts.
+    unit_cf_labels : pd.Series or None
+        colmap ``unit_cf`` decoded with ``convert_categoricals=True``, aligned
+        with ``harvest``: its value labels, served in ``Unit_cf`` (a code with
+        no label is NA there).  None => ``Unit_cf`` is NA.
 
     Returns
     -------
@@ -3092,7 +3117,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         on the permanent-crop rows, NA elsewhere).
         Then, only when colmap names ``kg_estimate``,
         ``Quantity_kg_estimate`` (Float64) and ``Quantity_kg_estimate_source``
-        (string), NA on every row that is not a §9 line (GH #2124).
+        (string), NA on every row that is not a §9 line (GH #2124); and, only
+        when it names ``unit_cf``, ``Unit_cf_code`` (Int64) and ``Unit_cf``
+        (string), likewise (GH #2194).
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -3115,6 +3142,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         unit_labels = unit_labels[~repeat]
     if harvest_crop_labels is not None:
         harvest_crop_labels = pd.Series(harvest_crop_labels).iloc[~repeat]
+    if unit_cf_labels is not None:
+        unit_cf_labels = pd.Series(unit_cf_labels).iloc[~repeat]
     # plot_id identical to plot_features.
     plot_id = (h[c['holder_id']].apply(format_id).astype(str) + '_'
                + h[c['parcel_id']].apply(format_id).astype(str) + '_'
@@ -3145,6 +3174,15 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             np.where(est.notna().to_numpy(dtype=bool),
                      c.get('kg_estimate_source') or c['kg_estimate'], None),
             dtype='string')
+
+    # The W2 auxiliary conversion-table unit code (GH #2194; see
+    # SECT9_UNIT_CF_COLUMNS), as recorded, and its value label.
+    if c.get('unit_cf'):
+        out['Unit_cf_code'] = pd.to_numeric(h[c['unit_cf']], errors='coerce').astype('Int64').values
+        labels = (pd.Series(unit_cf_labels).to_numpy(dtype=object)
+                  if unit_cf_labels is not None else np.full(len(h), None, dtype=object))
+        out['Unit_cf'] = pd.array(
+            [x if isinstance(x, str) else None for x in labels], dtype='string')
 
     # Native harvest unit (Preferred Label).  W1 reports kilos directly.
     if unit_labels is not None:
@@ -3522,6 +3560,117 @@ def kg_estimate_receipt(crop_production, **harvest_kg_factors_kwargs):
     with np.errstate(divide='ignore', invalid='ignore'):
         out['estimate_ratio'] = np.where(applied > 0, est / applied, np.nan)
     return out[~np.isnan(est)]
+
+
+#: Where :func:`crop_cf_candidates` looks: W2, the one wave whose §9 carries an
+#: auxiliary conversion-table unit code (GH #2194).
+CROP_CF_CANDIDATE_WAVE = '2013-14'
+#: The reported harvest unit the candidate covers.
+CROP_CF_CANDIDATE_UNIT = 'Other (Specify)'
+
+
+def _axis_values(df, name):
+    """*name* as an index level or a column, positionally, as an object array."""
+    if name in df.index.names:
+        return np.asarray(df.index.get_level_values(name), dtype=object)
+    return np.asarray(df[name], dtype=object)
+
+
+def crop_cf_candidates(crop_production, table=None):
+    """The WB Crop_CF factor a W2 Other harvest's auxiliary unit code names.
+
+    GH #2194.  *crop_production* is the served table (or any frame shaped
+    like it).  Returns its 2013-14 rows whose reported unit ``u`` is
+    ``Other (Specify)``, on the same index, with
+
+    ``Quantity``, ``Unit_cf_code``, ``Unit_cf``
+        as served: the reported harvest in its reported unit, and the
+        auxiliary conversion-table unit code ``ph_s9q04_b_cf`` with its label;
+    ``crop_code``
+        the ORIGINAL W2 crop code, read from ``production_obs``
+        (``reported:crop_code:<n>``), so KALE and SPINACH, which ``j`` folds onto
+        Leafy Greens, keep their own factors (GH #2133);
+    ``cf_unit``
+        the table's unit label for that code (``_clean_unit_label``);
+    ``KgFactor_candidate``
+        the NATIONAL factor (``mean_cf_nat``) for (crop code, unit code) in
+        ``Crop_CF_Wave2`` as :func:`_crop_cf_table` reads it (its de-duplication
+        rule applies), where ``candidate_status`` is ``candidate``, else NaN;
+    ``candidate_status``
+        ``no_unit_code`` (none recorded: a missing key stays missing),
+        ``no_crop_code``, ``no_factor`` (no table row), ``factor_not_positive``,
+        ``unit_label_differs`` (the label served is not the table's for that
+        code), ``screened`` (refused by
+        :func:`lsms_library.transformations._screen_reported_factors`, judged
+        against the AUXILIARY unit, which the factor converts), or
+        ``candidate``;
+    ``Source``
+        ``'<table Source>, national mean_cf_nat'`` on a candidate, else NA;
+    ``Quantity_kg_candidate``
+        ``Quantity * KgFactor_candidate``;
+    ``Quantity_kg_estimate``, ``candidate_over_estimate``
+        the field kilogram estimate (GH #2124) where the frame carries it, and
+        ``Quantity_kg_candidate / Quantity_kg_estimate`` (NaN unless the
+        estimate is positive).
+
+    A candidate, not a weight.  This follows the GH #852 convention for WB
+    shipped factors (see :func:`crop_conversion_factors`): a shipped factor is
+    applied at read time and never written to ``crop_production``, and here it
+    is not applied at all (maintainer ruling on GH #2194, 2026-12-21).  So
+    nothing here is stored or reaches ``harvest_kg``, and the choice of weight
+    stays the caller's.  A sale keeps its own unit: W2 records it in kilos,
+    a sold quantity attaches only to a harvest recorded in the sale's unit,
+    and nothing here reads ``Quantity_sold``.
+    *table* (default ``_crop_cf_table('2013-14')``) is for tests.
+    """
+    from lsms_library.transformations import _screen_reported_factors
+
+    cp = crop_production
+    for col in SECT9_UNIT_CF_COLUMNS:
+        if col not in cp.columns:
+            raise KeyError(f"crop_cf_candidates: no {col} column "
+                           f"(2013-14 crop_production carries it; GH #2194)")
+    rows = ((pd.Series(_axis_values(cp, 't')).astype(str) == CROP_CF_CANDIDATE_WAVE)
+            & (pd.Series(_axis_values(cp, 'u')).astype(str) == CROP_CF_CANDIDATE_UNIT)).to_numpy()
+    sub = cp[rows]
+    obs = pd.Series(_axis_values(sub, 'production_obs')).astype('string')
+    crop = pd.to_numeric(obs.str.extract(r'^reported:crop_code:(\d+)$')[0],
+                         errors='coerce').astype('Int64')
+    code = sub['Unit_cf_code'].astype('Int64').reset_index(drop=True)
+
+    tab = _crop_cf_table(CROP_CF_CANDIDATE_WAVE) if table is None else table
+    nat = tab[tab['_national'].astype(bool)][['crop_code', 'unit_cd', 'u', 'KgFactor', 'Source']]
+    keys = pd.DataFrame({'crop_code': crop.to_numpy(), 'unit_cd': code.to_numpy()})
+    m = keys.merge(nat, on=['crop_code', 'unit_cd'], how='left', validate='many_to_one',
+                   indicator=True)
+    factor = pd.to_numeric(m['KgFactor'], errors='coerce').to_numpy(dtype='float64')
+    aux_u = _clean_unit_label(sub['Unit_cf'].reset_index(drop=True))
+    label_ok = (aux_u.astype('string') == m['u'].astype('string')).fillna(False).to_numpy(dtype=bool)
+    _, rejected = _screen_reported_factors(pd.DataFrame({'u': aux_u.to_numpy()}), factor)
+    status = np.select(
+        [code.isna().to_numpy(), crop.isna().to_numpy(), (m['_merge'] != 'both').to_numpy(),
+         ~(factor > 0), ~label_ok, np.asarray(rejected, dtype=bool)],
+        ['no_unit_code', 'no_crop_code', 'no_factor', 'factor_not_positive',
+         'unit_label_differs', 'screened'], default='candidate')
+    ok = status == 'candidate'
+
+    out = sub[['Quantity', 'Unit_cf_code', 'Unit_cf']].copy()
+    out['crop_code'] = crop.to_numpy()
+    out['cf_unit'] = pd.array(m['u'].astype('string').to_numpy(), dtype='string')
+    out['KgFactor_candidate'] = np.where(ok, factor, np.nan)
+    out['candidate_status'] = pd.array(status, dtype='string')
+    out['Source'] = pd.array(np.where(ok, m['Source'].astype(str) + ', national mean_cf_nat', None),
+                             dtype='string')
+    qty = pd.to_numeric(out['Quantity'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
+    out['Quantity_kg_candidate'] = qty * out['KgFactor_candidate'].to_numpy()
+    if 'Quantity_kg_estimate' in sub.columns:
+        est = pd.to_numeric(sub['Quantity_kg_estimate'], errors='coerce').to_numpy(
+            dtype='float64', na_value=np.nan)
+        out['Quantity_kg_estimate'] = est
+        with np.errstate(divide='ignore', invalid='ignore'):
+            out['candidate_over_estimate'] = np.where(
+                est > 0, out['Quantity_kg_candidate'].to_numpy() / est, np.nan)
+    return out
 
 
 # plot_inputs (GAP 2 — item-level ag inputs at (t, i, plot, input, j))

@@ -264,6 +264,15 @@ Data Scheme:
     Quantity_kg_estimate_source:
       type: str
       optional: true
+    # W2 only (GH #2194): ph_s9q04_b_cf, the Crop_CF_Wave2 unit code, as
+    # recorded, and its value label.  The factor it names is offered at read
+    # time by ethiopia.crop_cf_candidates, never stored (GH #852).
+    Unit_cf_code:
+      type: int
+      optional: true
+    Unit_cf:
+      type: str
+      optional: true
     materialize: make
 
   plot_inputs:
