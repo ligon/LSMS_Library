@@ -2061,7 +2061,12 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 > Q-2084 lines in `transformations.py`, `food_audit.py`,
 > `tests/test_gh2084_prior_donor_report.py`, AGENTS.md and Niger's
 > CONTENTS.org, where #2213 carries ruling (b) and this branch the full
-> donor rule).  Every cache hash moves (`_normalize_dataframe_index`, the
+> donor rule).  One exception, by coordinator ruling (2026-12-21): AGENTS.md's
+> GH #1042 paragraph keeps both sides' sentences (#2227's #1454 sentence
+> and this branch's #2089 "Cost, measured" clause; the approved text is
+> `fw-crosslane-20261221/AGENTS.both-sides.md`), and
+> `GhanaLSS/_/no_kg_factor.yml` lines 10-11, which #2089 makes false ("NOT
+> a build input"), are corrected in the same merge.  Every cache hash moves (`_normalize_dataframe_index`, the
 > writer, `get_dataframe`): one corpus-wide cold re-warm, the one #2155
 > already needs.
 >
@@ -2122,7 +2127,8 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 >   path, 0 hashes); before, a pooled call kept the counts only for the
 >   reviewed countries, through `food_expenditure_coverage`.  A
 >   one-country `Feature` result is keyed too, where it used to carry the
->   flat record (the `labels_unmatched` precedent).
+>   flat record (the `labels_unmatched` precedent).  The carried amounts
+>   stay in each country's currency, also under `numeraire=`.
 > - #2012 / #2083: dtypes only (the Wave API's bool and number columns; at
 >   the Country API Senegal `plot_inputs`' `*_unlisted` flags and Mali
 >   `household_roster.MonthsSpent`); values and nulls equal.
