@@ -50,6 +50,8 @@ from .derivations import ATTRS_KEY as _DERIVATIONS_ATTRS_KEY
 from .derivations import merge_attrs as _derivations_merge_attrs
 from .coordinates import ATTRS_KEY as _COORDINATES_ATTRS_KEY
 from .coordinates import merge_attrs as _coordinates_merge_attrs
+from .consumption import ATTRS_KEY as _CONSUMPTION_ATTRS_KEY
+from .consumption import merge_attrs as _consumption_merge_attrs
 from .metrology._food import merge_iu_coverage as _merge_iu_coverage
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
@@ -221,6 +223,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "missing_codes",
         ("missing_codes",),
         _merge_into("missing_codes", _missing_codes_merge_attrs),
+    ),
+    # GH #2212: consumption(harmonised=True)'s per-wave report, {country: {t: ...}}.
+    _AttrsCarrier(
+        "consumption_harmonised",
+        (_CONSUMPTION_ATTRS_KEY,),
+        _merge_into(_CONSUMPTION_ATTRS_KEY, _consumption_merge_attrs),
     ),
 )
 

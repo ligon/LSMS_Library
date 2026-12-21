@@ -1,0 +1,322 @@
+"""GH #2212 / #2166: the producers' consumption aggregates, data-free.
+
+The ``consumption`` table (``lsms_library/consumption.py``): the build-time
+melt and GH #2166's reader rules, the read-time ``Currency`` column and
+many-to-many refusal, ``consumption(harmonised=True)``, the kwarg gate, the
+derivation registry entries and the canonical and country registrations.
+The tests that read the producers' files are in ``test_consumption_data.py``.
+"""
+from __future__ import annotations
+
+import re
+import sys
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+import lsms_library as ll
+import lsms_library.consumption  # noqa: F401
+import lsms_library.country  # noqa: F401
+import lsms_library.derivations  # noqa: F401
+import lsms_library.feature  # noqa: F401
+from lsms_library.paths import countries_root
+
+# By module, never by attribute: `ll.derivations` is the public function.
+C = sys.modules["lsms_library.country"]
+D = sys.modules["lsms_library.derivations"]
+F = sys.modules["lsms_library.feature"]
+K = sys.modules["lsms_library.consumption"]
+
+EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
+         "Senegal", "Togo"]
+WIRED = sorted(EHCVM + ["EthiopiaRHS"])
+
+
+def _wide(rows, index=("t", "i")):
+    return pd.DataFrame(rows).set_index(list(index))
+
+
+SPEC = {
+    "tot": ("total", "household", "year", None, None),
+    "food": ("food", "household", "year", "nominal", None),
+    "rpc": ("total", "per capita", "month", "real", "2013"),
+}
+
+
+def _melt(df, **kw):
+    kw.setdefault("household_size", "size")
+    return K.melt_aggregates(df, SPEC, **kw)
+
+
+# ---------------------------------------------------------------------------
+# Build time: the melt and rules 1 / 2
+# ---------------------------------------------------------------------------
+
+def test_periods_are_recall_periods():
+    from lsms_library.recall import PERIOD_DAYS
+    assert set(K.PERIODS) == set(PERIOD_DAYS)
+
+
+def test_melt_serves_one_row_per_household_and_series():
+    df = _wide([
+        {"t": "w", "i": "1", "tot": 100.0, "food": 60.0, "rpc": 5.0, "size": 4},
+        {"t": "w", "i": "2", "tot": 50.0, "food": np.nan, "rpc": 2.0, "size": 2},
+    ])
+    out = _melt(df)
+    assert list(out.index.names) == ["t", "i", "Component", "Basis", "Variable"]
+    assert not out.index.has_duplicates
+    # A missing series value is no row, never a zero.
+    assert len(out) == 5
+    assert ("w", "2", "food", "household", "food") not in out.index
+    row = out.loc[("w", "1", "total", "per capita", "rpc")]
+    assert row["Consumption"] == 5.0 and row["HouseholdSize"] == 4.0
+    assert row["Period"] == "month" and row["Prices"] == "real" and row["PriceBase"] == "2013"
+    tot = out.loc[("w", "1", "total", "household", "tot")]
+    assert pd.isna(tot["Prices"]) and pd.isna(tot["PriceBase"]) and tot["Period"] == "year"
+    for col in ("Period", "Prices", "PriceBase"):
+        assert str(out[col].dtype).startswith("string")
+
+
+def test_melt_carries_columns_onto_each_row():
+    df = _wide([{"t": "w", "i": "1", "tot": 1.0, "food": 1.0, "rpc": 1.0, "size": 1, "p": 7.0}])
+    out = _melt(df, carry={"Index": "p"})
+    assert (out["Index"] == 7.0).all() and len(out) == 3
+
+
+def test_rule1_exact_repeat_dropped_and_counted():
+    row = {"t": "w", "i": "1", "tot": 1.0, "food": 1.0, "rpc": 1.0, "size": 1}
+    df = _wide([row, dict(row), {**row, "i": "2"}])
+    with pytest.warns(K.ConsumptionRepeatWarning, match="1 exact repeated"):
+        out = _melt(df)
+    assert len(out) == 6
+
+
+def test_rule2_conflicting_rows_refused():
+    row = {"t": "w", "i": "1", "tot": 1.0, "food": 1.0, "rpc": 1.0, "size": 1}
+    df = _wide([row, {**row, "tot": 2.0}])
+    with pytest.raises(K.ConsumptionKeyError, match="rule 2"):
+        _melt(df)
+    assert not issubclass(K.ConsumptionKeyError, (KeyError, ValueError, RuntimeError))
+
+
+@pytest.mark.parametrize("bad", [
+    {"x": ("total", "household", "year", None, None)},          # not in the frame
+    {"tot": ("grand", "household", "year", None, None)},
+    {"tot": ("total", "per person", "year", None, None)},
+    {"tot": ("total", "household", "annual", None, None)},
+    {"tot": ("total", "household", "year", "deflated", None)},
+    {"tot": ("total", "household", "year", "real", None)},       # real needs a base
+    {"tot": ("total", "household", "year", None, "")},
+    {"tot": ("total", "household")},
+])
+def test_spec_outside_the_vocabulary_is_refused(bad):
+    df = _wide([{"t": "w", "i": "1", "tot": 1.0}])
+    with pytest.raises(K.ConsumptionSpecError):
+        K.melt_aggregates(df, bad)
+
+
+def test_a_column_the_spec_does_not_name_is_refused():
+    df = _wide([{"t": "w", "i": "1", "tot": 1.0, "food": 1.0, "rpc": 1.0, "size": 1, "z": 0}])
+    with pytest.raises(K.ConsumptionSpecError, match="not in the spec"):
+        _melt(df)
+
+
+def test_ehcvm_spec():
+    assert K.EHCVM_WELFARE == {
+        "dtot": ("total", "household", "year", None, None),
+        "dali": ("food", "household", "year", None, None),
+        "dnal": ("nonfood", "household", "year", None, None),
+    }
+    assert K.EHCVM_HOUSEHOLD_SIZE == "hhsize"
+    assert "pcexp" not in K.EHCVM_WELFARE          # ruling S2 (a)
+
+
+# ---------------------------------------------------------------------------
+# Read time: harmonise
+# ---------------------------------------------------------------------------
+
+def _served(rows):
+    """A served-shape frame: (t, v, i, Component, Basis, Variable)."""
+    df = pd.DataFrame(rows)
+    for col in ("Period", "Prices", "PriceBase"):
+        df[col] = df.get(col, pd.Series([None] * len(df))).astype("string")
+    df["Currency"] = "XOF"
+    return df.set_index(["t", "v", "i", "Component", "Basis", "Variable"])
+
+
+def _r(i, comp, basis, var, value, period, prices=None, size=4.0, t="w", v="c1"):
+    return {"t": t, "v": v, "i": i, "Component": comp, "Basis": basis, "Variable": var,
+            "Consumption": value, "Period": period, "Prices": prices, "PriceBase": None,
+            "HouseholdSize": size}
+
+
+def test_harmonise_rungs_and_keys():
+    df = _served([
+        _r("a", "total", "household", "dtot", 1200.0, "year"),            # rung 0
+        _r("a", "food", "household", "dali", 700.0, "year"),
+        _r("b", "total", "household", "cons", 100.0, "month", "nominal"),  # rung 1
+        _r("b", "total", "per capita", "rpc", 9.0, "month",
+           "spatially and temporally adjusted"),
+        _r("c", "total", "per capita", "pc", 10.0, "month", "nominal", size=3.0),  # rung 2
+        _r("d", "total", "household", "x", 5.0, None),                     # period unknown
+        _r("e", "total", "per capita", "y", 5.0, "year", size=0.0),        # bad size
+        _r("f", "total", "household", "z", 5.0, "year", "real"),           # not eligible
+        _r("g", "food", "household", "dali", 5.0, "year"),                 # no total
+    ])
+    out = K.harmonise(df, "Someland")
+    assert list(out.index.names) == list(df.index.names)
+    got = out["Consumption"].droplevel(["t", "v", "Component", "Basis"])
+    assert got.to_dict() == {("a", "dtot"): 1200.0, ("b", "cons"): 1200.0,
+                             ("c", "pc"): 360.0}
+    assert set(out.index.get_level_values("Basis")) == {"household"}
+    assert set(out.index.get_level_values("Component")) == {"total"}
+    assert (out["Period"] == "year").all()
+    keys = out["Derivation"].droplevel(["t", "v", "Component", "Basis"]).to_dict()
+    assert keys[("a", "dtot")] == K.HARMONISED_KEY
+    assert keys[("b", "cons")] == f"{K.HARMONISED_KEY}+{K.ANNUALISED_KEY}"
+    assert keys[("c", "pc")] == f"{K.HARMONISED_KEY}+{K.ANNUALISED_KEY}+{K.PER_CAPITA_KEY}"
+    # The source's Prices rides along: an unstated basis stays NA (ruling S1 (b)).
+    assert pd.isna(out.xs("a", level="i")["Prices"]).all()
+    assert (out.xs("b", level="i")["Prices"] == "nominal").all()
+    rep = out.attrs[K.ATTRS_KEY]["Someland"]["w"]
+    assert rep == {
+        "households": 7, "served": 3, "as_served": 1, "annualised": 1,
+        "per_capita_to_household": 1, "prices_not_stated": 1,
+        "not_served": {"period_not_stated": 1, "household_size_invalid": 1,
+                       "no_eligible_total": 2},
+    }
+
+
+def test_harmonise_prefers_household_then_nominal_and_refuses_a_tie():
+    df = _served([
+        _r("a", "total", "household", "h_ns", 10.0, "year"),
+        _r("a", "total", "household", "h_nom", 20.0, "year", "nominal"),
+        _r("a", "total", "per capita", "pc", 1.0, "year", "nominal"),
+    ])
+    out = K.harmonise(df, "S")
+    assert out.index.get_level_values("Variable").tolist() == ["h_nom"]
+    tied = _served([
+        _r("a", "total", "household", "one", 10.0, "year", "nominal"),
+        _r("a", "total", "household", "two", 20.0, "year", "nominal"),
+    ])
+    with pytest.raises(K.ConsumptionHarmoniseError, match="equally eligible"):
+        K.harmonise(tied, "S")
+
+
+def test_harmonise_keeps_a_household_with_no_cluster():
+    df = _served([_r("a", "total", "household", "dtot", 5.0, "year", v=None)])
+    out = K.harmonise(df, "S")
+    assert len(out) == 1
+    assert out.attrs[K.ATTRS_KEY]["S"]["w"]["served"] == 1
+
+
+def test_harmonise_week_and_day_factors():
+    df = _served([
+        _r("a", "total", "household", "wk", 7.0, "week", "nominal"),
+        _r("b", "total", "household", "dy", 1.0, "day", "nominal"),
+    ])
+    out = K.harmonise(df, "S")["Consumption"].droplevel(["t", "v", "Component", "Basis", "Variable"])
+    assert out["a"] == pytest.approx(365.25) and out["b"] == pytest.approx(365.25)
+
+
+def test_harmonise_keeps_the_native_dtypes():
+    """The served table's nullable Float64 survives, so a harmonised row
+    compares equal to the native row it was taken from."""
+    df = _served([_r("a", "total", "household", "dtot", 5.0, "year"),
+                  _r("b", "total", "household", "cons", 1.0, "month", "nominal")])
+    df["Consumption"] = df["Consumption"].astype("Float64")
+    out = K.harmonise(df, "S")
+    assert out["Consumption"].dtype == "Float64"
+    assert str(out["Period"].dtype).startswith("string")
+    assert out["Consumption"].tolist() == [5.0, 12.0]
+
+
+# ---------------------------------------------------------------------------
+# Read time: Currency and the many-to-many refusal (rule 4)
+# ---------------------------------------------------------------------------
+
+def test_serve_adds_currency_per_wave():
+    df = _served([_r("a", "total", "household", "dtot", 1.0, "year", t="2018-19")]).drop(columns="Currency")
+    out = K.serve(df, "Mali")
+    assert out["Currency"].tolist() == ["XOF"]
+    out = K.serve(df.rename(index={"2018-19": "2004"}), "EthiopiaRHS")
+    assert out["Currency"].tolist() == ["ETB"]
+
+
+def test_rule4_many_to_many_refused():
+    ok = _served([_r("a", "total", "household", "dtot", 1.0, "year")])
+    K.check_join(ok, "S")
+    doubled = pd.concat([ok, ok])
+    with pytest.raises(K.ConsumptionJoinError, match="many-to-many"):
+        K.check_join(doubled, "S")
+    two_v = _served([_r("a", "total", "household", "dtot", 1.0, "year", v="c1"),
+                     _r("a", "food", "household", "dali", 1.0, "year", v="c2")])
+    with pytest.raises(K.ConsumptionJoinError, match="more than one"):
+        K.serve(two_v, "S")
+
+
+# ---------------------------------------------------------------------------
+# The kwarg gate (one rule for Country and Feature, GH #1911)
+# ---------------------------------------------------------------------------
+
+def test_gate():
+    assert C._check_table_kwargs("consumption", harmonised=True)["harmonised"] is True
+    assert C._check_table_kwargs("shocks")["harmonised"] is False
+    with pytest.raises(TypeError, match="only 'consumption' accepts it"):
+        C._check_table_kwargs("shocks", harmonised=True)
+    with pytest.raises(ValueError, match="True or False"):
+        C._check_table_kwargs("consumption", harmonised="yes")
+    assert "harmonised" in F._TABLE_GATED_KWARGS
+
+
+def test_feature_refuses_harmonised_on_another_table_up_front(monkeypatch):
+    def refuse(name, **kwargs):
+        raise AssertionError(f"Feature built {name} before refusing")
+    monkeypatch.setattr(ll, "Country", refuse)
+    f = F.Feature("shocks")
+    object.__setattr__(f, "_countries", ["Alpha"])
+    with pytest.raises(TypeError, match="only 'consumption' accepts it"):
+        f(harmonised=True)
+
+
+def test_feature_carries_the_harmonised_report():
+    names = [c.name for c in F._ATTRS_CARRIERS]
+    assert "consumption_harmonised" in names
+    a = {K.ATTRS_KEY: {"Mali": {"2018-19": {"served": 1}}}}
+    b = {K.ATTRS_KEY: {"Niger": {"2018-19": {"served": 2}}}}
+    assert K.merge_attrs([a, b]) == {"Mali": {"2018-19": {"served": 1}},
+                                     "Niger": {"2018-19": {"served": 2}}}
+
+
+# ---------------------------------------------------------------------------
+# Derivation registry
+# ---------------------------------------------------------------------------
+
+def test_registry_entries():
+    recs = D.framework_records()
+    h, a, p = (recs[k] for k in K.HARMONISE_KEYS)
+    assert sorted(h.countries) == WIRED
+    assert a.countries == ["EthiopiaRHS"]
+    assert p.countries == []
+    for rec in (h, a, p):
+        assert D.resolve_callable(rec.function) is K.harmonise
+        D.resolve_callable(rec.inputs)
+        assert all(x["basis"] in D.BASES for x in rec.assumptions)
+    assert any("S1 (b)" in x.get("evidence", "") for x in h.assumptions)
+    mine = set(K.HARMONISE_KEYS)
+    assert set(D.records_for("Mali", "consumption")) & mine == {K.HARMONISED_KEY}
+    assert set(D.records_for("EthiopiaRHS", "consumption")) & mine == {
+        K.HARMONISED_KEY, K.ANNUALISED_KEY}
+    assert not set(D.records_for("Uganda", "consumption")) & mine
+
+
+def test_a_default_frame_does_not_list_the_harmonise_entries():
+    df = _served([_r("a", "total", "household", "dtot", 1.0, "year")])
+    C._attach_table_derivations(df, "Mali", "consumption")
+    assert K.HARMONISED_KEY not in (df.attrs.get("derivations") or {}).get("Mali", {})
+    out = K.harmonise(df, "Mali")
+    assert out.attrs["derivations"]["Mali"][K.HARMONISED_KEY]["rows"] == 1
