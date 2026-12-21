@@ -982,10 +982,13 @@ not make 350 a sentinel.  The neighbouring columns (raw file, base
   lines.
 - *Purchase.*  Where the input was bought and both quantities are in
   kilograms, the quantity bought equals the quantity used on every decile of
-  the non-350 lines (ratio 1.0 from p10 to p90; 790 lines).  On the 350
+  the non-350 lines (ratio 1.0 from p10 to p90; 653 lines).  On the 350
   lines it does not: the median bought is 0.14 of 350 (p10 0.006, p90 0.71;
-  2,432 lines), and the commonest amounts bought are 50, 100, 2, 150 and 1.
-  Only 42 of 2,515 bought 350.
+  2,431 lines).  On all 2,515 bought 350 lines the commonest amounts bought
+  are 50, 100, 2, 150 and 1, and only 42 bought 350.  [2026-12-21: 653 and
+  2,431 corrected from 790 and 2,432, which filtered the purchase unit only;
+  the ratios at every decile are the same either way (review of PR #2205,
+  F1; recount =scripts-ehcvma/efu_f1.py=, step =efu-a=).]
 - *Spread.*  Both vagues (2,478 and 1,966), every input type, 732 of 858
   grappes (37 grappes and 681 of 4,889 households report 350 on every line),
   and every source of acquisition.  Not one enumerator or one input.
