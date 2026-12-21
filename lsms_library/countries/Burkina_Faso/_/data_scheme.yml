@@ -410,10 +410,8 @@ Data Scheme:
       optional: true
     Response: str
     source_variable: str
+    # Derivation (not declared here: tests/test_derivations.py) carries
     # Burkina_Faso::crop_disposition::crop-code-from-roster-text on codes 55, 58, 64.
-    Derivation:
-      type: str
-      optional: true
 
   plot_inputs:
     # Item-level agricultural inputs (GAP 2; EHCVM parity loop 2026-06-15,

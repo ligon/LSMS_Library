@@ -337,7 +337,7 @@ Data Scheme:
     # holds: `reported`, `gate-no` (served as Quantity 0), `gate-yes-blank`, `blank`,
     # `contradicts-gate`.  The sold rows are crop_production's sales (Quantity_sold,
     # Unit_sold, Value_sold); never add the two tables.  Feature() puts the rows on
-    # plot_id = 'Farm-level'.  2018-19 (s16c holds the uses) is not wired: unruled.
+    # plot_id = 'Farm-level'.  2018-19 (s16c holds the uses) is a later PR (ruled 2026-12-21).
     index: (t, i, crop, use)
     Quantity: float
     u: str
@@ -364,9 +364,6 @@ Data Scheme:
       optional: true
     Response: str
     source_variable: str
-    Derivation:
-      type: str
-      optional: true
   plot_inputs:
     # EACI: reported plot applications and separate group-use answer rows.
     # EHCVM (GH #1483): own s16b household input slots, q02=1 only, on
