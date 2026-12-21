@@ -1660,7 +1660,7 @@ def _crop_cf_table(t):
     return out
 
 
-def crop_conversion_factors(waves=None, region=False):
+def crop_conversion_factors(waves=None, region=False, by_code=True):
     """The WB's shipped crop x unit kg factors, ready for ``harvest_kg``.
 
     ANALYST-CALLABLE, never stored.  Pass the result straight through::
@@ -1684,15 +1684,31 @@ def crop_conversion_factors(waves=None, region=False):
         ``True`` returns it keyed ``(t, j, u, region)`` from the per-region
         columns (:data:`CROP_CF_REGION_COLUMNS`), for a caller who has
         resolved a lower-case ``region`` level onto ``crop_production``.
+    by_code : bool, default True
+        ``True`` (default) keys the table on the wave's own crop code as well,
+        ``(t, j, crop_code, u)``, which ``crop_production`` serves as the
+        ``crop_code`` column (GH #2133, ruling A3).  ``harmonize_crop`` folds
+        KALE 56, SPINACH 69 and CABBAGE 52 onto ``Leafy Greens``, and the WB
+        factors for kale and spinach disagree on the Esir units; keyed on the
+        code, each crop keeps its own factor and nothing is dropped.
+        ``False`` returns the ``(t, j, u)`` table, for a frame without the
+        column: the 10 disagreeing Leafy Greens keys are DROPPED, with a
+        warning, as before GH #2133.
 
     Returns
     -------
     pd.DataFrame
-        Indexed by ``(t, j, u)`` -- plus ``region`` when ``region=True`` --
-        with columns ``KgFactor`` (kg per ONE unit of ``u``, the same meaning
-        the canonical ``crop_production.KgFactor`` carries) and ``Source``.
-        The index is unique, which is what
-        ``transformations._shipped_factor_lookup`` requires.
+        Indexed by ``(t, j, crop_code, u)`` -- ``(t, j, u)`` when
+        ``by_code=False``, plus ``region`` when ``region=True`` -- with columns
+        ``KgFactor`` (kg per ONE unit of ``u``, the same meaning the canonical
+        ``crop_production.KgFactor`` carries) and ``Source``.  The index is
+        unique, which is what ``transformations._shipped_factor_lookup``
+        requires.  Keyed on the code, a row whose crop has no factor gets
+        none, even where another code with its label has one: cabbage (52)
+        no longer borrows a kale or spinach factor through ``Leafy Greens``.
+        Without ``crop_code`` on the frame the Leafy Greens keys make the
+        table ambiguous, so ``harvest_kg`` refuses it, naming the key the frame
+        lacks; pass ``by_code=False`` there.
 
     Notes
     -----
@@ -1742,7 +1758,7 @@ def crop_conversion_factors(waves=None, region=False):
     out = pd.concat(frames, ignore_index=True)
 
     out = out[out['_national']] if not region else out[~out['_national']]
-    out = out.drop(columns=['_national', 'crop_code', 'unit_cd'])
+    out = out.drop(columns=['_national', 'unit_cd'] + ([] if by_code else ['crop_code']))
 
     # A factor must be finite and > 0 to be a factor; and a row with no crop
     # label or no unit label has no key.  Dropping these is not a judgement
@@ -1751,7 +1767,10 @@ def crop_conversion_factors(waves=None, region=False):
     out = out[np.isfinite(out['KgFactor']) & (out['KgFactor'] > 0)]
     out = out.dropna(subset=['j', 'u'])
 
-    idx = ['t', 'j', 'u'] + (['region'] if region else [])
+    idx = (['t', 'j'] + ([CROP_CODE_COLUMN] if by_code else []) + ['u']
+           + (['region'] if region else []))
+    if by_code:
+        out[CROP_CODE_COLUMN] = out[CROP_CODE_COLUMN].astype('Int64')
     if not region:
         out = out.drop(columns=['region'])
     # Two distinct WB codes can decode to the same canonical (j, u) -- an
@@ -1759,19 +1778,27 @@ def crop_conversion_factors(waves=None, region=False):
     # ambiguity and is raised, never reduced.
     out = out.drop_duplicates(subset=idx + ['KgFactor', 'Source'])
     dup = out.duplicated(subset=idx, keep=False)
+    if dup.any() and by_code:
+        # Keyed on the code, a repeat would be two unit codes of one crop that
+        # decode to one unit label with different factors: not a known case
+        # (measured 2026-12-21: none), so it is refused, never resolved.
+        raise ValueError(
+            f"Ethiopia crop_conversion_factors: {int(dup.sum())} rows share a "
+            f"{idx} key with different factors: "
+            f"{out.loc[dup, idx + ['KgFactor']].head(6).to_dict('records')}")
     if dup.any():
         # A DECODE collision, not a WB defect: two distinct WB crop codes
         # carry different factors and our own `harmonize_crop` folds them
         # onto one Preferred Label.  Measured 2026-09-09, the whole set is
         # KALE (56) and SPINACH (69) -> 'Leafy Greens' on the Esir units:
         # 2 rows in 2013-14 and 6 in each of 2015-16 / 2018-19 / 2021-22.
-        # We DROP those keys rather than pick or average, and say so.  The
-        # information that would resolve them is destroyed by the same
-        # decode -- a `crop_production` row reading 'Leafy Greens' no longer
-        # records whether it was kale or spinach -- so there is nothing to
-        # choose on.  Averaging would be the grain collapse `CLAUDE.md`
+        # We DROP those keys rather than pick or average, and say so.  On
+        # this (t, j, u) table the label is all there is to choose on, and it
+        # names both crops.  Averaging would be the grain collapse `CLAUDE.md`
         # forbids; picking one would be a `groupby().first()` with a nicer
         # name.  The rows simply fall through to harvest_kg's other layers.
+        # The default table (by_code=True) keys on the crop code that
+        # `crop_production` serves since GH #2133, and has no such key.
         lost = out.loc[dup, idx].drop_duplicates()
         warnings.warn(
             f"Ethiopia crop_conversion_factors: DROPPED {len(lost)} key(s) "
@@ -1779,9 +1806,10 @@ def crop_conversion_factors(waves=None, region=False):
             f"{idx} after decoding -- distinct WB crop codes that "
             "harmonize_crop folds onto one Preferred Label (KALE 56 and "
             "SPINACH 69 -> 'Leafy Greens' is the whole known set).  Neither "
-            "factor is served: crop_production no longer records which crop "
-            "the row was, so there is nothing to choose on, and this loader "
-            "never averages two factors.  Keys: "
+            "factor is served: this table (by_code=False) has only the label "
+            "to choose on, and this loader never averages two factors.  The "
+            "default, by_code=True, keys on crop_production's crop_code column "
+            "and keeps both (GH #2133).  Keys: "
             f"{sorted(map(tuple, lost.to_numpy()))[:6]}",
             UserWarning, stacklevel=2)
         out = out[~dup]
@@ -3007,6 +3035,11 @@ SECT9_UNIT_CF_COLUMNS = {'Unit_cf_code': 'Int64', 'Unit_cf': 'string'}
 SECT9_LINE_COLUMNS = {**SECT9_KG_ESTIMATE_COLUMNS, **SECT9_UNIT_CF_COLUMNS}
 
 
+#: The served name of the wave's own crop code (GH #2133).  Wave-scoped: codes 9,
+#: 19 and 86 change meaning between waves (GH #1252), so it is read with ``t``.
+CROP_CODE_COLUMN = 'crop_code'
+
+
 def _pad_sect9_line_columns(frame, out):
     """*frame* (Farm-level or §12 rows) with *out*'s §9-only columns, all NA."""
     missing = {col: pd.Series(pd.NA, index=frame.index, dtype=dtype)
@@ -3119,7 +3152,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         ``Quantity_kg_estimate`` (Float64) and ``Quantity_kg_estimate_source``
         (string), NA on every row that is not a §9 line (GH #2124); and, only
         when it names ``unit_cf``, ``Unit_cf_code`` (Int64) and ``Unit_cf``
-        (string), likewise (GH #2194).
+        (string), likewise (GH #2194).  And on every row, after
+        ``Derivation`` and before those §9-line columns, ``crop_code`` (Int64):
+        the wave's own crop code that ``j`` decodes (GH #2133).
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -3495,7 +3530,13 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         measures = {c: out[c].dtype for c in ('Quantity', 'Quantity_sold', 'Value_sold')}
         out = pd.concat([out] + [f[out.columns].astype(measures) for f in farm_rows],
                         ignore_index=True)
-    out = out.drop(columns=['_holder', '_code'])
+    # GH #2133 (ruling A3): the wave's own crop code, served beside the folded label
+    # ``j`` on every row (every builder above carries it), so a shipped table keyed
+    # on the code reaches KALE 56 and SPINACH 69, which ``j`` reads as Leafy Greens.
+    out = out.drop(columns=['_holder']).rename(columns={'_code': CROP_CODE_COLUMN})
+    out[CROP_CODE_COLUMN] = pd.to_numeric(out[CROP_CODE_COLUMN], errors='raise').astype('Int64')
+    if out[CROP_CODE_COLUMN].isna().any():
+        raise ValueError(f"crop_production {t}: a served row has no crop code")
     out['u'] = out['u'].fillna(U_UNKNOWN)
     # production_obs names every line, so a repeat is a source defect: raise,
     # never reduce (GH #1461; the Tanzania GH #637 / Niger GH #1360 rule).
@@ -3513,6 +3554,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             'planting_month', 'harvest_month', 'intercropped', 'perennial']
     if 'Derivation' in out.columns:
         cols.append('Derivation')
+    cols.append(CROP_CODE_COLUMN)
     cols += [col for col in SECT9_LINE_COLUMNS if col in out.columns]
     out = out[cols]
     return out

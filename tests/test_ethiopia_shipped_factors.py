@@ -150,10 +150,14 @@ def test_region_columns_cover_the_files_wide_layout(ethiopia):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.requires_s3
-def test_national_table_is_keyed_on_t_j_u_and_is_unique(ethiopia):
-    """The transform REFUSES a duplicated key, so the loader must not ship one."""
+def test_national_table_is_keyed_on_t_j_crop_code_u_and_is_unique(ethiopia):
+    """The transform REFUSES a duplicated key, so the loader must not ship one.
+
+    GH #2133: keyed on the wave's crop code too (``crop_production.crop_code``);
+    ``by_code=False`` is the old ``(t, j, u)`` table
+    (``tests/test_gh2133_ethiopia_crop_code.py``)."""
     df = _load(ethiopia)
-    assert list(df.index.names) == ["t", "j", "u"]
+    assert list(df.index.names) == ["t", "j", "crop_code", "u"]
     assert df.index.is_unique
     assert list(df.columns) == ["KgFactor", "Source"]
     assert set(df.index.names) <= set(SHIPPED_FACTOR_JOIN_LEVELS)
@@ -163,9 +167,9 @@ def test_national_table_is_keyed_on_t_j_u_and_is_unique(ethiopia):
 
 
 @pytest.mark.requires_s3
-def test_region_table_is_keyed_on_t_j_u_region_and_is_unique(ethiopia):
+def test_region_table_is_keyed_on_t_j_crop_code_u_region_and_is_unique(ethiopia):
     df = _load(ethiopia, region=True)
-    assert list(df.index.names) == ["t", "j", "u", "region"]
+    assert list(df.index.names) == ["t", "j", "crop_code", "u", "region"]
     assert df.index.is_unique
     assert set(df.index.get_level_values("region")) <= set(
         ethiopia.CROP_CF_REGION_COLUMNS)
@@ -186,10 +190,13 @@ def test_the_wave5_duplicate_is_resolved_to_434_not_averaged(ethiopia):
 
 @pytest.mark.requires_s3
 def test_the_decode_collision_is_dropped_loudly_not_resolved(ethiopia):
-    """KALE 56 and SPINACH 69 both decode to 'Leafy Greens' on the Esir units."""
+    """KALE 56 and SPINACH 69 both decode to 'Leafy Greens' on the Esir units.
+
+    Only the label-keyed table (``by_code=False``) has the collision; the
+    default keys on the crop code and keeps both (GH #2133)."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        df = ethiopia.crop_conversion_factors()
+        df = ethiopia.crop_conversion_factors(by_code=False)
     msgs = [str(w.message) for w in caught if "DISAGREE on" in str(w.message)]
     assert msgs, "the dropped keys were not announced"
     assert "Leafy Greens" in msgs[0]
@@ -453,8 +460,14 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     # 12,680,617.28 -> 12,685,707.32; the ratio asserted below rises
     # 6.654 -> 6.657, so `> 6 *` still holds as written.
     # (62,705 / 7,821 / 15,877 before GH #1461, in the docstring.)
-    assert a["shipped"] == 62_727 and a["shipped_matched"] == 62_727
-    assert a["metric"] == 7_823 and a["none"] == 15_887
+    # 2026-12-21, GH #2133: the table keys on the crop code by default.  1,813
+    # kale and spinach Esir harvests gain their own factor (503 / 650 / 321 /
+    # 339 by wave, W2-W5) and 48 Leafy Greens harvests lose the factor they
+    # borrowed from another code through the shared label (41 cabbage, 6
+    # spinach, 1 kale; local containers): shipped 62,727 -> 64,492, none
+    # 15,887 -> 14,122.  `by_code=False` reproduces the old numbers.
+    assert a["shipped"] == 64_492 and a["shipped_matched"] == 64_492
+    assert a["metric"] == 7_823 and a["none"] == 14_122
     # Ethiopia's crop units are ALL read off a label, never guessed.  Pinned
     # as its own assertion rather than folded into the counts above: if the
     # price-ratio inference ever starts serving this country, that is a fact
@@ -470,8 +483,9 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     assert float(bt["2011-12"]) == pytest.approx(float(at["2011-12"]))
     assert float(bt["2011-12"]) == pytest.approx(653_661.0)
     assert float(bt.sum()) == pytest.approx(8_801_219.50962, rel=1e-9)
-    assert float(at.sum()) == pytest.approx(12_698_589.673543, rel=1e-9)
-    assert float(at.sum()) / float(bt.sum()) == pytest.approx(1.4428, abs=1e-4)
+    # GH #2133: +14,227.82 kg gained, -1,467.65 kg lost (12,698,589.67 before).
+    assert float(at.sum()) == pytest.approx(12_711_349.842447, rel=1e-9)
+    assert float(at.sum()) / float(bt.sum()) == pytest.approx(1.4443, abs=1e-4)
 
     # The declaration switched OFF reproduces every pre-#931 number, so the
     # move above is the declared layer and nothing else.
@@ -480,12 +494,12 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     ob, oa = (blind_b.attrs["kg_factor_sources"],
               blind_a.attrs["kg_factor_sources"])
     assert ob["metric"] == 26_565 and ob["none"] == 59_872
-    assert oa["metric"] == 7_770 and oa["none"] == 15_940
+    assert oa["metric"] == 7_770 and oa["none"] == 14_175   # 15,940 before GH #2133
     assert ob["declared"] == oa["declared"] == 0
     assert float(blind_b["Harvest_kg"].sum()) == pytest.approx(
         1_906_062.50962, rel=1e-9)
     assert float(blind_a["Harvest_kg"].sum()) == pytest.approx(
-        12_687_639.673543, rel=1e-9)
+        12_700_399.842447, rel=1e-9)   # 12,687,639.67 before GH #2133
     assert float(blind_a["Harvest_kg"].sum()) > 6 * float(
         blind_b["Harvest_kg"].sum())
 
@@ -569,7 +583,9 @@ def test_shipped_quintal_matches_the_external_answer_key(ethiopia):
     # quintal has left it, which is exactly why it is no longer the check.
     newly = (fa["kg_shipped"].notna() & fa["kg_metric"].isna()
              & fa["kg_inferred"].isna())
-    assert int(newly.sum()) == 30_006   # 30,001 before GH #1461
+    # 30,001 before GH #1461; 30,006 before GH #2133 (+1,813 kale and spinach
+    # Esir rows, -48 rows that borrowed another code's factor).
+    assert int(newly.sum()) == 31_771
     assert "Quintal" not in set(u[newly])
     overlap = fa["kg_shipped"].notna() & fa["kg_inferred"].notna()
     assert set(pd.Series(u[overlap]).unique()) == {"Kg", "Gram", "Quintal"}

@@ -2970,6 +2970,10 @@ rather than averaging or =first()=-ing:
      are *DROPPED with a warning*, not picked between: =crop_production=
      no longer records which crop the row was, so there is nothing to
      choose on.  They fall through to =harvest_kg='s other layers.
+     /Superseded 2026-12-21 (GH #2133):/ =crop_production= now serves the
+     code as =crop_code= and the default table keys on it, so both are
+     kept.  =crop_conversion_factors(by_code=False)= is the old table, with
+     this drop.  See "The crop code, served (GH #2133)" at the end.
 
 *Region: the table is served NATIONAL by default, and that is a real
 approximation.*  The file is WIDE -- one factor column per region PLUS
@@ -6298,3 +6302,53 @@ them Ethiopia's; 0 of 45 =build_transforms_fingerprint= move.  Every Ethiopia
 table is frame-equal to base on its existing columns.  Tests:
 =tests/test_gh2194_ethiopia_w2_unit_cf.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-kg-20261221.md=.
+
+* 2026-12-21 -- The crop code, served (GH #2133)
+
+Ruling A3 (2026-12-21): an optional native crop-code column on
+=crop_production=, so kale and spinach get their own Esir factors.
+
+*The idiosyncrasy.*  =harmonize_crop= folds three ESS codes onto one Preferred
+Label: CABBAGE 52, KALE 56 and SPINACH 69 are all =Leafy Greens=.  The WB
+=Crop_CF= files key on the code, and on the Esir units they give kale and
+spinach different factors.  Keyed on =(t, j, u)=, the loader could only drop
+those 10 keys (the "collision our own decode creates" above).  The code is
+WAVE-SCOPED: 9, 19 and 86 change meaning between waves (GH #1252), so it names
+a crop only with =t=.
+
+*What is served.*  Every =crop_production= row carries =crop_code= (Int64,
+after =Derivation=, before the §9-line columns of GH #2124 / #2194), the code
+its =j= was decoded from: §9 =crop_code= (W1-W3) or
+=s9q00b= (W4/W5), and the §11/§12 code on a Farm-level or §12 Q3 row.  It is
+never null (98,350 of 98,350 rows), and it equals the code in =production_obs=
+on all 60,270 W1-W3 rows that state one.  Rows: Leafy Greens is 52 / 56 / 69 =
+50 / 376 / 5 (W1), 67 / 890 / 16, 84 / 798 / 20, 32 / 473 / 30, 34 / 541 / 8.
+Declared optional in =_/data_scheme.yml= and canonically in
+=lsms_library/data_info.yml=; =crop_code= joins
+=transformations.SHIPPED_FACTOR_JOIN_LEVELS=.
+
+*What the table does.*  =crop_conversion_factors()= now keys on
+=(t, j, crop_code, u)= (4,119 rows; 4,086 under the label key) and drops
+nothing.  Measured cold against base =8034b77db=, with
+=harvest_kg_factors(cp, shipped_factors=crop_conversion_factors())=:
+- 1,813 positive harvests gain a shipped factor: 503 / 650 / 321 / 339 by wave
+  (W2-W5), all kale (1,784) or spinach (29) on the Esir units, 14,227.82 kg.
+  The issue's count at =abfa47f9b= was the same 1,813, by wave.
+- 48 positive harvests LOSE a shipped factor: Leafy Greens rows whose own code
+  has no table row for their unit, which the label key had served another
+  code's factor (41 cabbage, 6 spinach, 1 kale; local containers such as
+  Madaberia and Kerchat), 1,467.65 kg.  That borrowing is the guess from the
+  shared label that the issue asks us to keep out.  Those rows go to =none=.
+- No served factor changes value: the 62,675 positive harvests shipped under
+  both keys agree to the last digit (the issue counted 62,672 at its commit).
+- Total =Harvest_kg= with the table: 13,041,779.67 -> 13,054,539.84 kg.  The
+  bare ladder (no table) is unchanged, and =crop_production= is frame-equal to
+  base on its existing columns.
+
+A frame without the column (a subset, or an older parquet) cannot use the
+default table: it is refused as ambiguous, and the error names =crop_code= as
+the key the frame lacks.  Pass =by_code=False= there.  =crop_cf_candidates= (GH #2194) still reads the W2 code from
+=production_obs=, which agrees with the column.  Tests:
+=tests/test_gh2133_ethiopia_crop_code.py=,
+=tests/test_ethiopia_shipped_factors.py=.  Ledger:
+=.coder/ledger/sweep-ethiopia-followup-20261221.md=.
