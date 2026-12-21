@@ -105,7 +105,8 @@ None blocks this PR; each is built one way and named here so it can be ruled.
    = grams, `Value` = Birr, matching crop_production so I3 is exact. (a) keep; (b) serve
    kilos + grams/1000 (and Birr + decimal/100) in BOTH tables under a registered key.
    Recommend (b), ruled for both tables at once: the gram part is positive on 230 W1
-   and 182 W2 sale lines.
+   and 182 W2 sale lines, 707 and 297 stocks (2,401 W1 rows over all uses; measured on
+   the served frame, step `cdb-gram`).
 4. **Planned uses in W2/W3.** Their consumption, gift, repayment, feed, seed and loss
    questions ask what "was (or will be)" used; W1 and W4/W5 ask what was. Built: served
    alike, said in CONTENTS and the module. (a) keep; (b) add a column saying what the
@@ -127,6 +128,13 @@ None blocks this PR; each is built one way and named here so it can be ruled.
    have their own module (section 12), not read; W4/W5 permanent crops answer section 11
    over a 12-month window (GH #1256), which crop_production stamps and this table does
    not. Recommend a follow-up with question 2.
+10. **Six Ethiopia sales crop_production does not serve.** A section 11 sale with a
+   quantity, no positive value, and a unit other than that of the holder-crop's one
+   section 9 line (W2 1, W4 4, W5 1) gets no `Quantity_sold` there (the GH #1457 rule)
+   and, having no value, no row at all. This table serves them. (a) leave
+   crop_production as is (built; I3 pins the 6); (b) put such a sale on a Farm-level
+   row, as a sale no section 9 line holds. Recommend (b), in the crop_production
+   owner's lane. Cost: 6 rows, Ethiopia re-warm.
 
 ---
 ### Measurements
@@ -190,3 +198,85 @@ fixed in `5b90012f0`, which compares plain dicts) and
 `test_derivations.py::test_nothing_in_a_data_scheme_names_a_derivation` (a
 `Derivation:` column under the country scheme; removed in `97cc51abe`). Rerun at the
 head: see below.
+
+**Ethiopia section 11 (#2125), Country API, at `e5b16f7b2` (step `cdb-eth3`,
+`measure_eth.py`; I3 from the `cdb-efr-head` pickles, `i3_eth.py`, step `cdb-i3e2`):**
+- 310,184 rows; records 8,505 / 9,474 / 8,167 / 9,302 / 7,534 (W1 drops 721 lines that
+  answer no use, W4 5). Counts by wave, use and Response: CONTENTS.org entry and
+  `ETHIOPIA_EXPECTED` in the tests. Sold gate-no = the CONTENTS "No, both blank"
+  column line for line (6,709 / 6,978 / 6,181 / 6,724 / 4,768).
+- I4: 0 numbers on an unknown; gate-no is 0 with no unit, 0 strays served.
+- I3 at (t, i, holder, crop): 11,408 keys, Birr equal on all (37,165,521.45 both sides),
+  0 crop_production section 11 sales missing here, 6 sales here not in crop_production
+  (§6 question 10). Quantity equal on 9,277 of 9,278 (key, unit) cells crop_production
+  serves; the 1 is a folded `Leafy Greens` label. 2,163 positive quantities here have no
+  crop_production quantity (its unit rule; 942 / 381 / 363 / 477, W2-W5).
+- `Feature('crop_disposition')` over the three countries: 356,868 rows (Ethiopia
+  310,184, Burkina 26,412, Mali 20,272), index (country, t, v, i, plot_id, j, season,
+  production_obs, use, currency), no NA index level, plot_id 'Farm-level' on every row.
+- Every existing Ethiopia table frame-equal to base: 24 of 24 (`cdb-efr-base` at
+  `8034b77db` vs `cdb-efr-head` at `e5b16f7b2`, step `cdb-ecmp`).
+- Hash (`7abf22ba8`; the later commits touch only Ethiopia's `_/` files and tests): see
+  the footprint above; final head re-probed in step `cdb-hash-f`.
+
+**Merge-tree** (`git merge-tree --write-tree`, head `d4e3319ca`, every `origin/sweep/*`
+branch ahead of the merge base that touches Mali, Burkina, Ethiopia, `data_info.yml` or
+this lane's files):
+- clean: github/development `8034b77db` (the branch already contains it),
+  `agw-ehcvm-malawi-20261221` (`a8401c8e3`: #2203 only; the #2202 withhold has not
+  landed there, and its Burkina 2018-19 edits touch nothing this table reads),
+  `agw-docs`, `agw-nigeria-niger`, `agw-uganda`, `ehcvm-b`, `ethiopia-followup`,
+  `framework-small`, `mali-sex-2168`, `plot-labor-keys`, `tanzania-nps-plots`.
+- conflict, all end-of-file appends to a CONTENTS.org (keep both entries):
+  `crop-kg-20261221` (Mali, Burkina), `framework-20261220`, `framework-g123-20261220`,
+  `framework-g13-fix-20261221` (Burkina), `missing-code-decisions-20261221` (Mali).
+- `followups-20261219`, `review-followups-20261219` conflict only in files this branch
+  does not touch (AGENTS.md, docs, Uganda CONTENTS, a metrology test).
+
+---
+### Draft PR body (unposted)
+
+Title: crop_disposition: a cross-country table of what households did with their harvest
+
+Resolves #2015. Addresses #2125. Addresses #2108.
+
+Registers `crop_disposition` (rulings @ligon 2026-12-21): one row per source record
+and per use the instrument asks of it; `u` and `condition` are columns; `Response`
+says what the file holds (`reported`, `gate-no` served as Quantity 0,
+`gate-yes-blank`, `coded`, `blank`, `contradicts-gate`); sold rows included and tested
+against `crop_production`'s sales. Shared code in `lsms_library/crop_disposition.py`.
+
+- **Mali and Burkina Faso 2021-22** (`s16d`, #2015): consumed, given, sold, stored.
+  Reproduces #2015's filter (Mali 4,528 / 1,168; Burkina 6,209 / 2,257). Sold rows
+  equal crop_production's sales one to one (Mali 1,140, Burkina 1,548); the kilograms
+  differ on 4 / 13 where crop_production applies its own rules (§6 Q1). Burkina's 8
+  stocks answered Yes with no amount are `gate-yes-blank`, Quantity NA (#2202 is
+  withheld in crop_production in another lane; the tests hold on both sides).
+- **Ethiopia section 11, all five waves** (#2125): every use each wave asks, by its
+  questionnaire (table in Ethiopia CONTENTS). The Birr of every sale equals
+  crop_production's at its (holder, crop) grain. Not served yet: the Q22/Q27 shares
+  (#2125's intended sales), hence "Addresses".
+- Uganda (#2108) is the next PR, EHCVM 2018-19 the one after.
+
+Cache: Mali, Burkina Faso and Ethiopia re-warm (every table of each); no other country.
+Every existing table of the three is frame-equal to base (71 of 71).
+Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`); 17 mutants
+killed. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: 10 questions,
+none blocking).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+---
+### Draft residuals (unposted)
+
+1. **#2125 comment.** "Section 11's realized uses are served by `crop_disposition`
+   (PR ...). Not yet: the shares (W1-W3 Q22 of production, W4/W5 Q27 of the current
+   stock), the section 12 dispositions of W1-W3 tree and root crops, and a column
+   for the W2/W3 'was (or will be)' wording. Proposal in the ledger §6 Q2, Q4, Q9."
+2. **New issue: Ethiopia crop_production drops six quantity-only sales.** (§6 Q10, with
+   the six keys: W2 12030100704038 Sorghum; W4 031301088800401013 Rue,
+   070108088800802014 Enset, 070702088802709104 Sorghum, 120401088801403013 Banana;
+   W5 070702088802709044 Coffee.)
+3. **New issue: Site Q for crop_disposition.Quantity** (§6 Q7).
+4. **#2015 comment, after merge:** the counts table above, and that the kilogram
+   question (§6 Q1) is open.
