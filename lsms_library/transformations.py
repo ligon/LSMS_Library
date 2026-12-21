@@ -3717,13 +3717,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``(t, j, u)``**: the sum of that household's purchased ``value_col``
         over the sum of its purchased ``quantity_col``, in that wave, for that
         item, in that unit. This step looks only at that household's rows,
-        and only at those the purchase-gap predicate lets donate: a purchase
+        and only at those the purchase-gap rung's donor rule lets donate
+        (rulings Q-2084, 2026-12-20; see ``purchase_gap_median``): a purchase
         whose ``Derivation`` marks an amount estimated from other households,
-        a suspect lot or a withheld value is withheld (ruling Q-2084 (b),
-        2026-12-20; see ``purchase_gap_median``).  Only that ``Derivation``
-        half of the predicate applies: a purchase whose quantity Site Q flags
-        still donates here (ruling R11 withholds it from the purchase-gap
-        rung alone; whether it should here is with the maintainer). This is
+        a suspect lot or a withheld value is withheld, and so is a purchase
+        whose quantity Site Q flags, in either tail. This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3734,11 +3732,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         The geographic median-price ladder, run by :func:`median_price_valuation`
         on a price pool built **only from ``s == 'purchased'`` rows**
         (``value_col / quantity_col``), less the purchases the purchase-gap
-        predicate withholds (ruling Q-2084 (b), 2026-12-20: a non-purchase is
-        never priced from an amount estimated from other households, a
-        suspect lot or a withheld value).  As for ``own_price``, a purchase
-        whose quantity Site Q flags still donates (R11 is the purchase-gap
-        rung's alone; with the maintainer).  The ladder walks *geo* finest ->
+        rung's donor rule withholds (rulings Q-2084, 2026-12-20: a
+        non-purchase is never priced from an amount estimated from other
+        households, a suspect lot or a withheld value, nor from a purchase
+        whose quantity Site Q flags, in either tail).  The ladder walks *geo* finest ->
         coarsest and takes the median of the finest cell with at least
         *threshold* priced observations, with an unconditional national
         fallback.  Cells are ``(geo, t, j, u)``: ``t`` is in the item key
@@ -3885,22 +3882,23 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             it would have filled), ``levels`` (priceable rows by rung) and
             ``by_key``.
         ``valuation_prior_donors``
-            only with ``own_price`` or ``median_price`` (GH #2084; ruling
-            Q-2084 (b), 2026-12-20): the purchases those rungs withhold as
-            donors, by the predicate of the purchase-gap rung
-            (:func:`_purchase_gap_donors`).  ``provenance``
-            (``'Derivation'``, or ``'unknown'`` for a frame without that
-            column, where nothing is withheld); ``donor_rows`` (the
-            purchases that donate); ``withheld_rows`` and ``withheld_by_key``
+            only with ``own_price`` or ``median_price`` (GH #2084; rulings
+            Q-2084, 2026-12-20): the purchases those rungs withhold as
+            donors, by the purchase-gap rung's donor rule, both halves.
+            ``provenance`` (``'Derivation'``, or ``'unknown'`` for a frame
+            without that column, where the Derivation half withholds
+            nothing); ``donor_rows`` (the purchases that donate);
+            ``withheld_rows`` (every purchase withheld); ``withheld_by_key``
             (pool rows whose ``Derivation`` is in a non-donor class of
             :data:`PURCHASE_GAP_DONOR_CLASSES`, e.g. Niger 2018-19's GH #1708
-            local median; a purchase Site Q flags is not withheld from these
-            rungs); and per rung ``valued``,
-            ``from_cell_with_withheld`` (rows priced from a cell that lost at
-            least one withheld purchase) and
-            ``amount_from_cell_with_withheld``, ``None`` when the provenance
-            is unknown.  A row whose every donor was withheld is not priced
-            by that rung.  ``ValuationSource == 'reported'`` means the input
+            local median; ``None`` when the provenance is unknown);
+            ``donors_excluded_implausible_quantity`` (the rest of the
+            withheld: purchases whose quantity Site Q flags, in either tail,
+            counted as ``valuation_purchase_gaps`` counts them); and per rung
+            ``valued``, ``from_cell_with_withheld`` (rows priced from a cell
+            that lost at least one withheld purchase) and
+            ``amount_from_cell_with_withheld``.  A row whose every donor was
+            withheld is not priced by that rung.  ``ValuationSource == 'reported'`` means the input
             already carried an amount, which may itself be such an estimate.
 
     Notes
@@ -4000,8 +3998,8 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # purchase-gap rung is named, so a call that names none takes the code
     # path, and returns the frame and attrs, it always did.
     run_gap = any(r in PURCHASE_GAP_RUNGS for r in rungs)
-    if run_gap:
-        gap = purchased & (~reported)
+    run_prior = any(r in VALUATION_RUNGS for r in rungs)
+    if run_gap or run_prior:
         # Ruling R11 (maintainer, 2026-12-17, "Leave it blank, counted"): a
         # gap whose quantity Site Q flags is not priced.  The rung would turn
         # a misrecorded quantity into a large amount (Uganda 2019-20: 10,000
@@ -4010,12 +4008,16 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         # frame, every source included, as the read-time audit sees it.  A
         # flagged row does not donate either (scrum master, 2026-12-18): its
         # Expenditure / Quantity is wrong by the same factor as its quantity,
-        # and with three households one such price can move a median.
+        # and with three households one such price can move a median.  Since
+        # ruling Q-2084 (full donor rule, maintainer 2026-12-20) the
+        # non-purchase rungs withhold the same flagged donors, below.
         from .quantity_audit import implausible_quantities
         flags = {tail: implausible_quantities(df, quantity_col, table='food_acquired',
                                               tail=tail)
                  for tail in PURCHASE_GAP_WITHHELD}
         implausible = np.logical_or.reduce(list(flags.values()))
+    if run_gap:
+        gap = purchased & (~reported)
         gap_measurable = gap & measurable
         withheld_by = {}
         claimed = np.zeros(n, dtype=bool)
@@ -4035,21 +4037,25 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         gap_self = np.zeros(n, dtype=bool)
         gap_levels = []
 
-    # GH #2084, ruling Q-2084 (b) (maintainer, 2026-12-20): a purchase row
-    # whose Derivation carries a key of a non-donor class
+    # GH #2084, rulings Q-2084 (maintainer, 2026-12-20): the non-purchase
+    # rungs take the purchase-gap rung's donor rule, both halves.  (b): a
+    # purchase row whose Derivation carries a key of a non-donor class
     # (PURCHASE_GAP_NON_DONOR_CLASSES; Niger's #1708 local median is the
     # instance) holds an amount that is itself an estimate, a suspect lot or
-    # a withheld value.  The non-purchase rungs withhold it as a donor, by the
-    # purchase-gap rung's own predicate, so no rung prices from one; *prior*
-    # marks the withheld rows for the record below.  No Derivation column:
-    # provenance unknown, nothing withheld.  Only the Derivation half: a
-    # purchase whose quantity Site Q flags still donates to these two rungs
-    # (R11's exclusion is the purchase-gap rung's; a maintainer question).
-    run_prior = any(r in VALUATION_RUNGS for r in rungs)
+    # a withheld value; no Derivation column, that half withholds nothing.
+    # The full rule: a purchase whose quantity Site Q flags, in either tail,
+    # is withheld too (R11's donor exclusion, counted the same way).  *prior*
+    # marks every withheld row for the record below.
     rung_pool = pool
     prior = prior_detail = None
-    if run_prior and 'Derivation' in df.columns:
-        rung_pool, prior_detail = _purchase_gap_donors(df, pool)
+    if run_prior:
+        if 'Derivation' in df.columns:
+            rung_pool, prior_detail = _purchase_gap_donors(df, pool)
+        else:
+            prior_detail = {'donors_excluded': None}
+        prior_detail['donors_excluded_implausible_quantity'] = int(
+            (rung_pool & implausible).sum())
+        rung_pool = rung_pool & ~implausible
         prior = pool & ~rung_pool
     cell_prior = np.full(n, np.nan)
 
@@ -4347,37 +4353,38 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
 
 def _prior_donor_record(rungs, source, valued, cell_prior, pool, prior,
                         detail):
-    """``attrs['valuation_prior_donors']`` (GH #2084; ruling Q-2084 (b)).
+    """``attrs['valuation_prior_donors']`` (GH #2084; rulings Q-2084).
 
-    The purchases the non-purchase rungs withhold as donors.  ``donor_rows``
-    counts the purchases that donate (*pool*), ``withheld_rows`` and
-    ``withheld_by_key`` those withheld (*prior*).  Per non-purchase rung that
-    ran: ``valued`` (rows it priced), ``from_cell_with_withheld`` (those
-    whose cell lost at least one withheld purchase) and
-    ``amount_from_cell_with_withheld``.  Without a ``Derivation`` column the
-    provenance is ``'unknown'``, nothing is withheld, and those are ``None``.
+    The purchases the non-purchase rungs withhold as donors, by the
+    purchase-gap rung's donor rule, both halves.  ``donor_rows`` counts the
+    purchases that donate (*pool*) and ``withheld_rows`` those withheld
+    (*prior*), for either reason: ``withheld_by_key`` the Derivation half
+    (``None`` without a ``Derivation`` column, where ``provenance`` is
+    ``'unknown'`` and that half withholds nothing) and
+    ``donors_excluded_implausible_quantity`` the purchases that half lets
+    donate but whose quantity Site Q flags, as the purchase-gap rung counts
+    them.  Per non-purchase rung that ran: ``valued`` (rows it priced),
+    ``from_cell_with_withheld`` (those whose cell lost at least one withheld
+    purchase) and ``amount_from_cell_with_withheld``.
     """
-    known = prior is not None
+    known = detail['donors_excluded'] is not None
     record = {'provenance': 'Derivation' if known else 'unknown',
               'non_donor_classes': sorted(PURCHASE_GAP_NON_DONOR_CLASSES),
               'donor_rows': int(pool.sum()),
-              'withheld_rows': int(prior.sum()) if known else None,
-              'withheld_by_key': dict(detail['donors_excluded']) if known else None}
+              'withheld_rows': int(prior.sum()),
+              'withheld_by_key': dict(detail['donors_excluded']) if known else None,
+              'donors_excluded_implausible_quantity':
+                  int(detail['donors_excluded_implausible_quantity'])}
     for rung in rungs:
         if rung not in VALUATION_RUNGS:
             continue
         rows = source == rung
-        entry = {'valued': int(rows.sum())}
-        if known:
-            held = rows & (cell_prior > 0)
-            entry.update(
-                from_cell_with_withheld=int(held.sum()),
-                amount_from_cell_with_withheld=float(
-                    np.nansum(np.where(held, valued, np.nan))))
-        else:
-            entry.update(from_cell_with_withheld=None,
-                         amount_from_cell_with_withheld=None)
-        record[rung] = entry
+        held = rows & (cell_prior > 0)
+        record[rung] = {
+            'valued': int(rows.sum()),
+            'from_cell_with_withheld': int(held.sum()),
+            'amount_from_cell_with_withheld': float(
+                np.nansum(np.where(held, valued, np.nan)))}
     return record
 
 

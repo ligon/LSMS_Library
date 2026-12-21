@@ -436,12 +436,19 @@ are for private inspection. In `support.rows`, compare `donor_prices` with
 from one household or cluster. These counts describe the current
 valuation step. A donor price is one eligible purchase amount divided by
 its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
-acquisitions use a price group that includes an earlier estimate. For 41,
+acquisitions used a price group that included an earlier estimate. For 41,
 every donor amount in the selected group came from an earlier estimate.
 For four acquisitions, 54 purchases from 54 households in one district
-all repeat the same regional price. Its seven source reports come from
-four other districts (GH #2084). Check the original price sources before
-using a count as evidence of local coverage or precision.
+all repeated the same regional price. Its seven source reports came from
+four other districts (GH #2084). Since 2026-12-20 the median and
+own-purchase steps no longer use such estimates as donor prices, as the
+purchase-gap step already did. They also leave out a purchase whose
+quantity the implausible-quantity check flags. In Niger 2018–19 the first
+change repriced 1,220 acquisitions and left 4 unvalued. In
+`support.rows`, `donor_prior_assignments` now counts the purchases left
+out of the selected group. `attrs['valuation_prior_donors']` gives the
+totals. Check the original price sources before using a count as
+evidence of local coverage or precision.
 
 A cluster can identify the original sampling area even after households
 move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations

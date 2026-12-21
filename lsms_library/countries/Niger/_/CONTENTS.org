@@ -4531,7 +4531,7 @@ This is an analyst diagnostic. The available evidence does not establish
 a replacement amount or justify an automatic exclusion. All served values,
 eligibility rules, flags and registered inputs remain unchanged.
 
-* 2026-12-20 -- the #1708 revaluations no longer price non-purchases (GH #2084, ruling Q-2084 (b))
+* 2026-12-20 -- the #1708 revaluations no longer price non-purchases (GH #2084, rulings Q-2084)
 
 /Ruling (maintainer, 2026-12-20, Q-2084 (b)): withhold the estimated donors in every rung./
 The 9,355 2018-19 purchases that carry both
@@ -4543,11 +4543,10 @@ donors (GH #2147).  The =median_price= and =own_price= rungs of
 predicate (=transformations._purchase_gap_donors=), and
 =attrs['valuation_prior_donors']= counts them (=withheld_rows=,
 =withheld_by_key=).  The purchases themselves are served as before; only
-the non-purchases priced from them move.  A purchase Site Q flags still
-donates to these two rungs; the purchase-gap rung alone excludes it (R11).
+the non-purchases priced from them move.
 
 Measured on a warm private root, base =0cf0cb1c0= + =7045ca0a7= against the
-same plus this change; every moved row is in 2018-19:
+same plus ruling (b); every moved row is in 2018-19:
 - =median_price=: 1,224 of 32,550 valued rows move, 1,220 to another
   cell's median (median |log ratio| 0.105) and 4 left unvalued.
   =food_expenditures(basis='total')=: 428,638 -> 428,634 rows,
@@ -4560,7 +4559,18 @@ same plus this change; every moved row is in 2018-19:
   as a #1708 revaluation is itself a local median), and 4 are left
   unvalued: XOF 481,209,489 -> 480,836,674.
 No other food country serves a purchase in a non-donor class, and none
-moves (19 measured; Nepal and Peru build no =food_acquired=).
+moves under the =Derivation= half (19 measured; Nepal and Peru build no
+=food_acquired=).
+
+/Ruling (maintainer, 2026-12-20, Q-2084, the full donor rule): these two
+rungs also withhold a purchase whose quantity Site Q flags, in either tail,
+with R11's predicate and accounting./  In Niger that is 203 more purchases
+(=donors_excluded_implausible_quantity=; =withheld_rows= 9,558, a purchase
+withheld on both counts counted once, under its key), and no Niger valued
+row moves: each of the three valuations above is frame-equal with and
+without this half, at the totals ruling (b) left (XOF 480,475,428,
+431,779,644 and 480,836,674; warm private root).  Eight other food
+countries move; the counts are in AGENTS.md (§ purchase-gap valuation).
 
 * 2026-11-13 -- crop_production: survey kilograms against their sale prices (GH #1559)
 
