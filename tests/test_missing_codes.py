@@ -696,12 +696,14 @@ def test_reporting_is_out_of_the_fingerprint_and_the_decode_is_in():
 
 
 def test_niger_2011_12_unit_99_decision():
-    """The shipped Niger entry: 999 is missing only with unit 99, P2 only."""
+    """The shipped Niger entry: 999 is missing with unit 99, P2 only, for the
+    own-production and gift counts.  The purchase count ms13q03a decodes 999 in
+    any unit since the GH #2161 ruling (2026-12-21), so its entry has no
+    condition."""
     file = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta'
     mc._load_country.cache_clear()
     specs = mc.country_specs('Niger')
-    assert {d.variable for d in specs[file].decisions if d.when} == {'ms13q03a', 'ms13q04a',
-                                                                     'ms13q05a'}
+    assert {d.variable for d in specs[file].decisions if d.when} == {'ms13q04a', 'ms13q05a'}
     p1 = specs['2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta']
     assert not [d for d in p1.decisions if d.when]          # 999+99 is P2 only
     raw = pd.DataFrame({'ms13q03a': [999.0, 999.0, 99999.0, 12.0],
@@ -712,7 +714,7 @@ def test_niger_2011_12_unit_99_decision():
                         'ms13q03c': [100.0] * 4, 'ms13q04c': [100.0] * 4,
                         'ms13q05c': [100.0] * 4})
     out, _, _ = mc.decode(raw, 'Niger', file)
-    assert out['ms13q03a'].isna().tolist() == [True, False, True, False]
+    assert out['ms13q03a'].isna().tolist() == [True, True, True, False]    # GH #2161
     assert out['ms13q04a'].isna().tolist() == [False] * 4
     assert out['ms13q05a'].isna().tolist() == [True, True, False, False]
 

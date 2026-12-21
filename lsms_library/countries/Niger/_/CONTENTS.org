@@ -5715,3 +5715,56 @@ exactly 9,999 is missing.  Decoded at the read, tier B, each field on its
 own (=_/missing_codes.yml=); the line and its other fields are kept.  The
 ECVMA codes (GH #2060) are not carried here, nor is this one carried to
 2021-22, whose amount fields hold no 9,999.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq05a= | 999 | =plot_inputs.Quantity= | 2011-12 | 35 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq08a= | 999 | =plot_inputs.Quantity_purchased= | 2011-12 | 19 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ05A= | 999 | =plot_inputs.Quantity= | 2014-15 | 8 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ08A= | 999 | =plot_inputs.Quantity_purchased= | 2014-15 | 2 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta= | =as03bq05= | 99 | =cultivation_records.as03bq05= | 2011-12 | 4 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta= | =as03dq04= | 99 | =farm_cost_operands.as03dq04= | 2011-12 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta= | =as03eq08= | 999 | =crop_production.cycle_area_native= | 2011-12 | 41 |
+| =2021-22/Data/s16c_me_ner2021.dta= | =s16cq16c= | 999 | =crop_production.Quantity_kg= | 2021-22 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 | =community_prices.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 9,998 | =community_prices.Quantity= | 2011-12 | 2 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q07= | 999 | =community_prices.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q10= | 999 | =community_prices.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta= | =cs07q04= | 999 | =community_prices.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta= | =cs07q07= | 999 | =community_prices.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta= | =cs07q10= | 999 | =community_prices.Quantity= | 2011-12 | 21 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q05= | 999 | =community_prices.Quantity= | 2014-15 | 8 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q05= | 9,997 | =community_prices.Quantity= | 2014-15 | 1 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q07= | 999 | =community_prices.Quantity= | 2014-15 | 8 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta= | =ms13q03a= | 999 | =food_acquired.Quantity= | 2011-12 | 2 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q03= | 99 | =assets.Quantity= | 2011-12 | 21 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta= | =MS07Q03= | 99 | =assets.Quantity= | 2014-15 | 2 |
+
+- These decodes override earlier records, which are quoted here rather than
+  rewritten:
+  - =as02cq05a= / =as02cq08a= (and the 2014-15 capitals): the "Section 2C" entry
+    above left 999 "as served until someone reads the questionnaire".
+  - =as03dq04= 99: "The two zero counts, one zero mean and literal count99 stay
+    recorded."  =tests/test_niger_native3b3d.py= now expects the 99 decoded.
+  - =as03eq08= 999 (41 cells, =crop_production.cycle_area_native=): ruling R37 (a)
+    served it as recorded, and the GH #1529 notes say "Do not transfer the
+    sold-kilogram sentinel to =as03eq08=."  This ruling decodes it.
+  - =ecvmaali_p2= =ms13q03a= 999: GH #1997 kept 999 in a known unit.  The served
+    999 is one P2 line in a known unit and one P1 line.  The P2 entry is now
+    unconditional (it already covered the 70 unit-99 lines), and a P1 entry is
+    added; =ms13q04a= / =ms13q05a= keep the unit-99 condition.
+  - =ms07q03= / =MS07Q03= 99 (asset count): the GH #2060 entry above says it is not
+    decided by that ruling.  It is decided by this one.
+- =community_prices= 2011-12: 999 is decoded in each of the six quantity fields
+  that hold it (=cs07q04=, =cs07q07=, =cs07q10=, both passages; 25 cells, 21 of
+  them served), and 9,998 in P1 =cs07q04= (2 cells).  2014-15: 999 and 9,997 in
+  =comprixcs07.dta= =cs07q05=, 999 in =cs07q07=.  The GH #1088 ledger called
+  9,997 / 9,998 "unrelated values"; the ruling decides them.
