@@ -475,14 +475,28 @@ Per item, below.
   | Benin | 85,003 | 81,937 | 4,799 | 1,271 | 1,046 | 3,852 | 24 | 2 |
   | Burkina_Faso | 197,768 | 79,379 | 4,931 | 1,330 | 1,370 | 3,893 | 28 | 0 |
   | CotedIvoire | 176,279 | 105,969 | 6,061 | 1,845 | 1,758 | 4,992 | 60 | 0 |
-  | Ethiopia (2013-14 only) | 126,376 | 533 | 41 | 12 | 5 | 38 | 0 | 0 |
+  | Ethiopia (2013-14 only) | 126,376 | 570 | 42 | 12 | 5 | 39 | 0 | 0 |
   | EthiopiaRHS (1989-1999) | 51,574 | 15,304 | 1,162 | 315 | 496 | 861 | 0 | 0 |
   | Guinea-Bissau | 84,340 | 68,304 | 4,159 | 1,068 | 881 | 3,234 | 12 | 1 |
   | Mali | 220,732 | 55,781 | 3,437 | 969 | 1,083 | 2,128 | 6 | 0 |
   | Niger (2018-19 only) | 121,956 | 10,085 | 712 | 245 | 293 | 592 | 2 | 0 |
   | Senegal | 129,650 | 97,285 | 5,811 | 1,313 | 1,353 | 4,085 | 48 | 1 |
   | Togo | 56,295 | 51,549 | 3,148 | 796 | 752 | 2,634 | 17 | 0 |
-  | **total** | 2,864,193 | **566,126** | **34,261** | 9,164 | 9,037 | **26,309** | **197** | **4** |
+  | **total** | 2,864,193 | **566,163** | **34,262** | 9,164 | 9,037 | **26,310** | **197** | **4** |
+
+  2026-12-21, PR #2213 round 3: development now carries PR #2222 (GH #2204,
+  the Ethiopian leap year and the `Miaziya` / `Nehassie` spellings), which
+  dates more ESS2 births.  The Ethiopia row is re-measured against it, cold:
+  development `5b50bfdea` (rounded) against PR #2213 merged with it
+  (`60c25cebb`).  Ethiopia's Age changed goes 533 -> 570, bracket crossings
+  41 -> 42 and households with changed counts 38 -> 39; the other Ethiopia
+  columns, and every other row, are as first measured (the other countries
+  were not re-run: #2222 changes only `calendars.py`, which only Ethiopia
+  2013-14's roster hook reads day by day).  The totals move by the same
+  amounts.  Against the same merged tree with `calendars.py` as it was
+  before #2222, #2222 itself moves 70 served Ethiopia ages (33 by -0.01
+  years, 37 newly dated) and 3 households (`03020501907018`,
+  `12030100107200` and `07120102802002`); rounded it moved 14 and 2.
 
   "Households added" are households whose only counted member is a
   zero-month infant (age < 1 now, 1 rounded), admitted by the `age < 1`
@@ -764,6 +778,66 @@ Served values: `fw-hfood3-f187d12` (the three patches, in the warm root
   `populate_cache`, that no download starts, no receipt and no `SOURCE.org`
   change).
 
+### PR #2213 round 3 (2026-12-21): development's #2222 test pinned rounded ages
+
+Review `4502ebb9` (REQUEST_CHANGES): development gained PR #2222 (GH #2204),
+whose `tests/test_gh2204_ethiopian_leap.py::test_w2_served_ages_that_pr_2222_moves`
+pins 14 served Ethiopia 2013-14 ages as whole numbers.  With #2057 they are
+served unrounded.  `unit-tests` skips the test (`requires_s3`);
+`pr-data-validation` runs it.  No library change.
+
+- GitHub `development` at `5b50bfdea` (#2200 / #2206 / #2226 / #2222 / ...)
+  merged into the PR head `fe296216d`: `60c25cebb`, no conflict.
+- Measured cold, Ethiopia `household_roster` and
+  `household_characteristics`, all waves, three private roots:
+  development `5b50bfdea` (rounded, with #2222), `60c25cebb` (unrounded,
+  with #2222), and `60c25cebb` with `calendars.py` as before #2222
+  (`a361a5d80^1`; #2222's only code change).
+  - #2222 under #2057: 70 served ages move, all in 2013-14 (33 by exactly
+    -0.01 years; 15 up and 55 down in all), the rounded age of exactly the
+    14 pinned people moves, and 3 households' counts move: `03020501907018`
+    (`M 09-13` -> `M 04-08`), `12030100107200` (`M 14-18` -> `M 09-13`), and
+    `07120102802002` (`F 09-13` -> `F 04-08`: person
+    `07120108880280200204`, 9.0 -> 8.88).
+  - The 14 served values equal the review's table.
+  - #2057's table, Ethiopia row against development with #2222: 570 Age
+    changed (was 533), 42 cross a bracket (was 41, which the review did not
+    list), 12 cross 4, 5 newly under 1, 39 households (was 38), 0 size, 0
+    added.  Totals 566,163 / 34,262 / 26,310 (the table above is updated,
+    with a dated note).
+- Edits: the 14 pairs, now unrounded both sides (`before` measured on the
+  pre-#2222 tree), with a dated note that keeps #2222's rounded pairs; the
+  docstrings of three tests; a third-household assertion (`F 04-08`,
+  `F 09-13`, `F 14-18` = `[2, 1, 0]`); a dated paragraph after
+  `Ethiopia/_/CONTENTS.org`'s leap-year section.
+- Other tests that pin whole ages: development's new tests since `a361a5d80`
+  were read; the one that reads `Age` is `test_gh2068_uganda_age_99.py`,
+  whose Uganda ages are whole years at the wave stage (#2057's census:
+  Uganda moves nothing).  The Ethiopia tests that compare exact ages
+  (`test_gh1045_ethiopia_roster_nonfinite.py`,
+  `test_gh1288_ethiopia_nested_age_source.py`) use invented data.  Both ran
+  in the credentialed run below.
+- Checks (`fw-r3ci-60c25ce`, `fw-r3age-60c25ce`, `60c25cebb` + the diff,
+  byte-identical to the commit apart from this section):
+  - hashes `60c25cebb` -> fix: 0 of 559 / 2,345 / 45 / 38 (tests,
+    `CONTENTS.org` and the ledger; no positive control in this step, the
+    probe is the one whose control moved 75 / 503 / 0 / 3 in
+    `fw-carrier2-49945b1`);
+  - docgen check passes before and after;
+  - the CI `unit-tests` selection, data-free, `-n 14 --dist=loadfile
+    --timeout=600 --timeout-method=thread`: 20,967 passed, 6,526 skipped,
+    4 xfailed, 0 failed;
+  - credentialed, cold, fresh private root: 508 passed, 5 skipped (Armenia
+    and Nepal, no microdata; `convertdate` not installed), 0 failed, over
+    `test_gh2204_ethiopian_leap`, `test_ethiopian_calendar`,
+    `test_gh2068_uganda_age_99`, `test_gh1045_ethiopia_roster_nonfinite`
+    and the 13 age files of `fw-agedata-9d9498f`.
+- Round-2 notes 1-3 of the review (a commit SHA at line 592, "fails" ->
+  "is unavailable" in `_valuation_geo`'s docstring and two other places,
+  "Only where" in `data-methods.md`) are not addressed here: not blocking,
+  and not in this round's brief.
+
+## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
 ### Close #2136 (resolved at base)
