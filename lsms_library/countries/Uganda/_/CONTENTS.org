@@ -4399,6 +4399,48 @@ For example, code =801= is household functions on the 2005-06 durable form, but 
 Actual key uniqueness, visit multiplicity, numeric storage scales, skip representation and runtime source selection remain unverified.
 The instrument check used only public documentation matched to tracked sidecars, not survey data, and does not change the public table.
 
+* 2026-12-21 -- The producer's consumption aggregates: keys and coverage (GH #2166)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+Two of the publisher's household consumption totals are held but read by
+no Uganda code (=rg -i 'consumption aggregate|pov2019'= over
+=lsms_library/= at =5b50bfdea=): =2013-14/Data/UNPS 2013-14 Consumption
+Aggregate.dta= and =2019-20/Data1/pov2019_20.dta=.  A user joining either
+to the library's household tables meets the counts below, reproduced on
+2026-12-21 from the raw files on native keys, before any panel walk.  They
+equal the counts in GH #2166.
+
+| wave    | aggregate rows | distinct keys | exact repeated rows | keys with disagreeing rows | =GSEC1= keys | both  | aggregate only | cover only |
+|---------+----------------+---------------+---------------------+----------------------------+--------------+-------+----------------+------------|
+| 2013-14 |          3,118 |  3,117 =HHID= |                   1 |                          0 |        3,119 | 3,117 |              0 |          2 |
+| 2019-20 |          3,099 |  3,099 =hhid= |                   0 |                          0 |        3,098 | 3,075 |             24 |         23 |
+
+=format_id= leaves the 2013-14 counts unchanged.  The 2019-20 cover is
+=Data1/HH/gsec1.dta=, the file =interview_date= reads; =Data/HH/gsec1.dta=
+gives the same counts, as it should: the two 2019-20 registrations are
+one set of files (see "Annual durable flows and non-consumption payments
+are separate, unwired inputs" above).  In =pov2019_20=,
+=nrrexp30= (monthly nominal household expenditure) is missing on 25
+records and zero or negative on 12 more; =hsize= is missing on 25 and
+positive everywhere else.
+
+What a reader of these files must do (none exists; the producer-aggregate
+packet, GH #2212, would add one):
+- drop only rows that are identical on every column, and refuse a key
+  whose rows disagree;
+- check one aggregate row per household before joining, and refuse a
+  many-to-many join;
+- leave the total missing for a cover-only household, and keep an
+  aggregate-only key visible rather than dropping it silently;
+- treat a missing or non-positive =hsize= or =nrrexp30= as unusable for a
+  per-person figure, never as zero.
+
+Not established: whether the 2019-20 differences come from a sample
+definition (for example interviews completed after the aggregate was
+built) or a documented crosswalk.  No producer document was read for this
+note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
 
 Item-level household non-food expenditure: =GSEC14B.dta= in 2005-06,
