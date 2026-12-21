@@ -281,10 +281,11 @@ Uganda 2011-12 (`GSEC2`):
 - 1,297 blank-age people pass the residence filter (`h2q5` 1-11 months). Of
   them, `h2q7` says 1,165 left permanently and 81 are guests.
 - 1,439 people WITH an age are recorded 'Left permanently' (by the raw `h2q8`,
-  leaving out the 108 ages of 99 with no birth year). 762 of them pass the
-  residence filter: 747 with `h2q5` 1-12 months and 15 under a year old. They
-  are in 413 households. They are counted today in household size and in an
-  age bracket.
+  leaving out the 108 ages of 99 with no birth year). Applying the residence
+  filter's rule to the raw file, 762 of them pass it: 747 with `h2q5` 1-12
+  months and 15 under a year old, in 413 households. If the served roster
+  agrees, they are counted today in household size and in an age bracket.
+  That has not been measured on the served roster.
 
 Nigeria (no residence column):
 - W3 `s1q4` 'still a member?' is NO on exactly the 5,268 blank ages of 2015Q3.
