@@ -1,0 +1,331 @@
+"""GH #2210: Metrology's public estimator on the SALE role of crop_production.
+
+Ruling 2026-12-21: ``Metrology.capeau_dercon_sales`` packs
+``('crop_production', 'sale')`` from ``Quantity_sold``, ``Value_sold``,
+``Unit_sold`` and ``Condition_sold`` at ``stage='farmgate'``; it takes the food
+entry point's ``eligible`` / ``holdout`` / ``groups``; holding out a household
+withholds every one of its sales; the manifest counts admitted sales and
+sellers; harvest is never touched; it works for a crop that cannot be
+converted to kilograms; and a sale value estimated from other households is
+kept out (the #2147 donor rule, as #2016 applies it to purchases).
+
+The synthetic frame is the issue's: ten maize sellers observed once, several
+sales by one seller, an unsold harvest, crops harvested fresh and sold dried,
+six kilogram sales that anchor maize, and plantain sold only by the bunch.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import transformations as T
+from lsms_library.metrology import Metrology
+
+INDEX = ["t", "v", "i", "plot_id", "crop", "u", "condition"]
+SALE = ("crop_production", "sale")
+W = "2019-20"
+KEY = "Testland::crop_production::sale-value-from-neighbours"
+
+
+#: Every crop_production key touching Value_sold, read 2026-12-21.  None
+#: estimates the amount from other households.  Malawi's sale-basis-* and
+#: contradiction-price-* keys use other households' prices to choose which
+#: harvest row and which basis a sale attaches to; the amount stays the
+#: seller's own (ledger section 6 asks whether an overruled basis should keep
+#: the sale out).
+REVIEWED_OWN_SALE_KEYS = frozenset({
+    "Benin::crop_production::hh-crop-sale-single-row",
+    "Burkina_Faso::crop_production::hh-crop-sale-single-row",
+    "CotedIvoire::crop_production::hh-crop-sale-single-row",
+    "Ethiopia::crop_production::sect12-sale-period",
+    "Ethiopia::crop_production::permanent-crop-12-month-window",
+    "Ethiopia::crop_production::hh-crop-sale-single-row",
+    "Ethiopia::crop_production::hh-crop-sale-records-summed",
+    "Ethiopia::crop_production::hh-crop-sale-two-units",
+    "GhanaLSS::crop_production::9b-sale-amount-per-unit",
+    "Malawi::crop_production::sale-basis-unknown-wildcard",
+    "Malawi::crop_production::sale-basis-from-price",
+    "Malawi::crop_production::sale-basis-from-price-overrule",
+    "Malawi::crop_production::sale-basis-not-applicable",
+    "Malawi::crop_production::sale-basis-no-reference",
+    "Malawi::crop_production::contradiction-price-sale",
+    "Malawi::crop_production::contradiction-price-harvest",
+    "Malawi::crop_production::sale-basis-unresolved",
+    "Malawi::crop_production::sale-other-unit-single-row",
+    "Mali::crop_production::tree-sale-window",
+    "Mali::crop_production::hh-crop-sale-single-row",
+    "Niger::crop_production::dry-season-sale-window",
+    "Niger::crop_production::hh-crop-sale-single-row",
+    "Nigeria::crop_production::hh-crop-sale-single-row",
+    "Nigeria::crop_production::hh-crop-sale-records-summed",
+    "Nigeria::crop_production::hh-crop-sale-two-units",
+    "Tanzania::crop_production::hh-crop-sale-single-row",
+    "Togo::crop_production::hh-crop-sale-single-row",
+})
+
+
+def _row(i, crop, u, *, plot="p1", q=5.0, sold=np.nan, value=np.nan, unit_sold=None,
+         sold_state="dried", state="fresh", derivation=None):
+    return {"t": W, "v": "A", "i": i, "plot_id": plot, "crop": crop, "u": u,
+            "condition": state, "Quantity": q, "Quantity_sold": sold,
+            "Value_sold": value, "Unit_sold": unit_sold,
+            "Condition_sold": sold_state if pd.notna(sold) or pd.notna(value) else None,
+            "Derivation": derivation}
+
+
+def _crop(extra=()):
+    rows = []
+    for k in range(10):                              # ten sellers observed once
+        rows.append(_row(f"s{k}", "Maize", "Sac", sold=2.0, unit_sold="Sac",
+                         value=2 * 5000.0 * (1 + 0.01 * (k - 5))))
+    for k in range(6):                               # the metric anchor
+        rows.append(_row(f"k{k}", "Maize", "Kg", q=100.0, sold=50.0, unit_sold="Kg",
+                         value=50 * 100.0))
+    for p in ("p1", "p2", "p3"):                     # one seller, three sales
+        rows.append(_row("m", "Maize", "Sac", plot=p, sold=1.0, unit_sold="Sac",
+                         value=5000.0))
+    rows.append(_row("unsold", "Maize", "Sac", q=10.0))          # an unsold harvest
+    rows.append(_row("x", "Maize", "Sac", plot="p0", q=3.0))     # x's harvest only
+    for p in ("p1", "p2"):                                       # x's two sales
+        rows.append(_row("x", "Maize", "Sac", plot=p, sold=1.0, unit_sold="Sac",
+                         value=6000.0))
+    rows.append(_row("n", "Maize", "Sac", sold=1.0, value=5000.0))  # no sale unit
+    for k in range(6):                               # no metric anchor at all
+        rows.append(_row(f"b{k}", "Plantain", "Bunch", q=4.0, sold=2.0,
+                         unit_sold="Bunch", value=6000.0, sold_state=None))
+    rows.extend(extra)
+    df = pd.DataFrame(rows).set_index(INDEX)
+    for c in ("Quantity", "Quantity_sold", "Value_sold"):
+        df[c] = df[c].astype("float64")
+    for c in ("Unit_sold", "Condition_sold", "Derivation"):
+        df[c] = df[c].astype("string")
+    return df
+
+
+def _fit(df, **kw):
+    kw.setdefault("country", "Testland")
+    kw.setdefault("currency", "UGX")
+    return Metrology.capeau_dercon_sales(df, **kw)
+
+
+def _flag(df, i, plot=None):
+    hit = df.index.get_level_values("i") == i
+    if plot is not None:
+        hit &= df.index.get_level_values("plot_id") == plot
+    return pd.Series(hit, index=df.index)
+
+
+def _catalogue(fit):
+    k = fit.conversions().drop(columns=["fit_id", "method", "version"])
+    return k.sort_values(["good", "u"]).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# What a sale report is
+# ---------------------------------------------------------------------------
+
+def test_the_catalogue_prices_each_reported_unit():
+    df = _crop()
+    fit = _fit(df)
+    sacs = df[df.Unit_sold.eq("Sac").fillna(False).to_numpy()]
+    expected = float(np.exp(np.mean(np.log(sacs.Value_sold / sacs.Quantity_sold))))
+    k = fit.conversions().set_index(["good", "u"])
+    sac = k.loc[("Maize", "Sac")]
+    assert sac.native_status == "estimated"
+    assert sac.native_price == pytest.approx(expected)
+    assert sac.factor_status == "price_equivalent_only"   # an economic equivalent
+    assert pd.isna(sac.factor)                            # never a weighing
+    assert sac.price_equivalent == pytest.approx(expected / 100.0)
+    price = fit.prices().set_index("good").loc["Maize"]
+    assert price.price == pytest.approx(100.0) and price.unit == "kg"
+    assert set(fit.prices().stage) == {"farmgate"}
+
+
+def test_a_crop_with_no_metric_sale_still_has_its_price_per_unit():
+    """Plantain is sold only by the bunch: no kilogram, still a monetary price."""
+    fit = _fit(_crop())
+    bunch = fit.conversions().set_index(["good", "u"]).loc[("Plantain", "Bunch")]
+    assert bunch.native_status == "estimated"
+    assert bunch.native_price == pytest.approx(3000.0)
+    assert bunch.factor_status == "unanchored" and pd.isna(bunch.price_equivalent)
+    assert bunch.unit == "kg"
+    assert fit.prices().set_index("good").loc["Plantain"].price_status == "unanchored"
+
+
+def test_the_form_is_the_condition_at_sale_never_the_harvest_condition():
+    fit = _fit(_crop())
+    rows = fit.measurements(SALE[0], role=SALE[1])
+    maize = rows.xs("Maize", level="crop")
+    assert set(maize.form) == {"dried"}
+    assert set(maize.index.get_level_values("condition")) == {"fresh"}
+    assert set(rows.xs("Plantain", level="crop").form) == {"unknown_condition"}
+
+
+def test_harvest_is_never_touched():
+    df = _crop()
+    fit = _fit(df)
+    rows = fit.measurements(SALE[0], role=SALE[1])
+    # no harvest field in the report, and no row that records no sale
+    assert not {"Quantity", "KgFactor", "Quantity_kg"} & set(rows.columns)
+    assert "unsold" not in set(rows.index.get_level_values("i"))
+    assert len(rows) == int((df.Quantity_sold.notna() | df.Value_sold.notna()).sum())
+    # a different harvest changes nothing: same reports, same fit
+    other = df.assign(Quantity=df.Quantity * 7 + 1)
+    assert _fit(other).fit_id == fit.fit_id
+    # the sale links back to its native row
+    assert ("Testland", W, "A", "m", "p2", "Maize", "Sac", "fresh") in rows.index
+
+
+def test_the_manifest_counts_sales_and_sellers():
+    fit = _fit(_crop())
+    o = fit.manifest["options"]
+    # 10 + 6 + 3 + 2 + 6 admitted maize/plantain sales; the unit-less one is not
+    assert o["sales"] == 28
+    assert o["observations"] == 27
+    assert o["sellers"] == 10 + 6 + 1 + 1 + 6
+    assert o["without_unit"] == 1 and o["held_out"] == 0
+    assert o["role"] == "crop_production sale"
+    rows = fit.measurements(SALE[0], role=SALE[1])
+    assert rows.xs("n", level="i").evaluation.item() == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# Holdouts and groups
+# ---------------------------------------------------------------------------
+
+def test_holding_out_a_household_withholds_every_one_of_its_sales():
+    """Flag x's HARVEST-only row: both of x's sales leave the fit and are checked."""
+    df = _crop()
+    fit = _fit(df, holdout=_flag(df, "x", "p0"))
+    o = fit.manifest["options"]
+    assert (o["held_out"], o["held_out_sellers"], o["observations"]) == (2, 1, 25)
+    rows = fit.measurements(SALE[0], role=SALE[1])
+    x = rows.xs("x", level="i")
+    assert set(x.evaluation) == {"held_out"}
+    assert set(x.check_status) == {"compared"}
+    assert x.check_ratio.to_numpy() == pytest.approx(6000.0 / x.native_price.to_numpy())
+    assert rows.check_ratio.notna().sum() == 2       # nobody else is checked
+    # the catalogue is the one the other sellers alone give
+    without = df[df.index.get_level_values("i") != "x"]
+    pd.testing.assert_frame_equal(_catalogue(fit), _catalogue(_fit(without)))
+
+
+def test_groups_extend_the_holdout_across_households():
+    df = _crop()
+    groups = pd.Series(np.where(df.index.get_level_values("i").isin(["x", "m"]),
+                                "family-1", df.index.get_level_values("i")),
+                       index=df.index).astype(object)
+    fit = _fit(df, holdout=_flag(df, "x", "p0"), groups=groups)
+    o = fit.manifest["options"]
+    assert (o["held_out"], o["held_out_sellers"]) == (5, 1)
+    assert set(fit.measurements(SALE[0], role=SALE[1]).xs("m", level="i").evaluation) == {"held_out"}
+
+
+def test_eligible_narrows_the_fit():
+    df = _crop()
+    eligible = pd.Series(df.index.get_level_values("crop") == "Maize", index=df.index)
+    fit = _fit(df, eligible=eligible)
+    assert fit.manifest["options"]["observations"] == 21
+    k = fit.conversions().set_index(["good", "u"])
+    assert (("Plantain", "Bunch") not in k.index
+            or k.loc[("Plantain", "Bunch")].native_status != "estimated")
+
+
+def test_misaligned_arguments_are_refused():
+    df = _crop()
+    with pytest.raises(ValueError):
+        _fit(df, holdout=_flag(df, "x").iloc[::-1])
+    with pytest.raises(ValueError):
+        _fit(df.drop(columns="Value_sold"))
+    with pytest.raises(ValueError):
+        _fit(df.assign(Quantity_sold=np.nan, Value_sold=np.nan))
+
+
+# ---------------------------------------------------------------------------
+# The donor rule (#2147 / #2016) on sale values
+# ---------------------------------------------------------------------------
+
+def _with_estimated_sale():
+    return _crop(extra=[_row("d", "Maize", "Sac", sold=1.0, unit_sold="Sac",
+                             value=50000.0, derivation=KEY)])
+
+
+def test_a_sale_value_estimated_from_others_trains_nothing(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    fit = _fit(_with_estimated_sale())
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["nondonor"] == 1 and prov["excluded_from_eligible"] == 1
+    assert prov["nondonor_by_key"] == {KEY: 1}
+    assert fit.manifest["options"]["observations"] == 27
+    assert fit.measurements(SALE[0], role=SALE[1]).xs("d", level="i").evaluation.item() == "unknown"
+    pd.testing.assert_frame_equal(_catalogue(fit), _catalogue(_fit(_crop())))
+
+
+def test_an_unregistered_key_trains_and_is_named():
+    fit = _fit(_with_estimated_sale())
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["nondonor"] == 0 and prov["unclassified_by_key"] == {KEY: 1}
+    assert fit.manifest["options"]["observations"] == 28
+
+
+def test_a_supplied_eligible_governs(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df = _with_estimated_sale()
+    fit = _fit(df, eligible=pd.Series(True, index=df.index))
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["applied"] is False and prov["admitted_by_eligible"] == 1
+    assert fit.manifest["options"]["observations"] == 28
+
+
+def test_every_registered_crop_sale_key_is_reviewed():
+    """No crop_production key whose columns include Value_sold estimates the
+    value from other households today (reviewed 2026-12-21: each attaches,
+    windows, sums or denominates the household's own answer).  A new such key
+    fails here until it is reviewed, and classified in
+    ``transformations.PURCHASE_GAP_DONOR_CLASSES`` if it is not the seller's
+    own evidence."""
+    import yaml
+    from lsms_library.paths import countries_root
+    found = set()
+    for path in sorted(countries_root().glob("*/_/derivations.yml")):
+        for key, entry in (yaml.safe_load(path.read_text()) or {}).items():
+            if ("::crop_production::" in str(key) and isinstance(entry, dict)
+                    and "Value_sold" in (entry.get("columns") or [])):
+                found.add(str(key))
+    assert found, "no crop sale key found: the scan is broken"
+    unreviewed = {k for k in found - REVIEWED_OWN_SALE_KEYS
+                  if T._purchase_gap_donor_class(k) is None}
+    assert not unreviewed, sorted(unreviewed)
+
+
+# ---------------------------------------------------------------------------
+# Real data, cache-gated: Malawi 2019-20
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def malawi_2019():
+    from lsms_library.country import Country
+    try:
+        cp = Country("Malawi").crop_production(waves=["2019-20"])
+    except Exception as exc:                                  # pragma: no cover
+        pytest.skip(f"Malawi 2019-20 unavailable: {type(exc).__name__}: {exc}")
+    return cp
+
+
+def test_malawi_sales_fit_and_withhold_a_household(malawi_2019):
+    cp = malawi_2019
+    sale = (cp.Quantity_sold.notna() | cp.Value_sold.notna()).to_numpy()
+    hh = cp.index.get_level_values("i")[sale][0]
+    hold = pd.Series(np.asarray(cp.index.get_level_values("i") == hh, dtype=bool),
+                     index=cp.index)
+    names = cp.index.names
+    market = None if ("m" in names or "v" in names) else "country"
+    fit = Metrology.capeau_dercon_sales(cp, country="Malawi", holdout=hold, market=market)
+    o = fit.manifest["options"]
+    assert o["sales"] == int(sale.sum())
+    assert 0 < o["observations"] <= o["sales"] and o["sellers"] > 0
+    rows = fit.measurements(SALE[0], role=SALE[1])
+    assert set(rows.xs(hh, level="i").evaluation) == {"held_out"}
+    assert o["held_out"] == int((sale & hold.to_numpy()).sum())
+    assert not {"Quantity", "KgFactor", "Quantity_kg"} & set(rows.columns)

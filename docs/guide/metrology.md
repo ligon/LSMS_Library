@@ -228,6 +228,31 @@ respondent used kilograms. Only a supported positive held-out or external
 bill receives a ratio. The example above fits all eligible purchases, so
 its in-sample bills have no ratio. No check silently changes a report.
 
+### Crop sales
+
+`Metrology.capeau_dercon_sales` fits the same equation to crop sales. Pass
+the native `crop_production` frame. Each row recording a sale is one
+report of the `("crop_production", "sale")` role: its `Quantity_sold` in its
+own `Unit_sold`, its `Value_sold`, and its `Condition_sold` as the form.
+The good is the crop and the stage is `"farmgate"`. No harvest field enters
+the fit, and a row recording no sale is not a report.
+
+```python
+crop = ll.Country("Malawi").crop_production()
+sales = ll.Metrology.capeau_dercon_sales(crop, country="Malawi")
+per_unit = sales.conversions()[["t", "good", "form", "u", "native_price",
+                                "native_status", "factor_status"]]
+checks = sales.measurements("crop_production", role="sale")
+```
+
+A crop that no sale reports in a stated mass still gets a price per
+reported unit (`native_price`). Its price per kilogram and its unit
+factors stay `unanchored`. A sale with no recorded `Unit_sold` stays in the
+report and enters no fit. `eligible`, `holdout` and `groups` work as for
+purchases. Holding out any row of a household, a harvest row included,
+withholds every one of its sales. `manifest["options"]` counts the
+admitted sales (`observations`) and their distinct `sellers`.
+
 ## Compare methods and save a fit
 
 Run `PYTHONPATH=. python examples/metrology.py` from the checkout for a

@@ -116,6 +116,38 @@ notes were not found; the rulings were read from the issue threads.
 - No other open question: the ceiling (250), the 682.00 refusal and the
   served kilograms are ruled.
 
+### #2210
+- **Q2210-1. The dimension of a crop no admitted sale weighs.**  Done: `kg`
+  (`_fit_sales.CROP_DIMENSION`), so its prices per reported unit are
+  estimated (`native_status` `estimated`) while its price per kg and unit
+  factors stay `unanchored`.  The food entry point instead leaves such a
+  cell's `unit` missing and fits nothing.  Options: (a) `kg` (done); (b) as
+  food.  Recommendation (a): the ruling says the entry point must "work for
+  crops that cannot be converted to kilograms", and (b) fits nothing for
+  them.  Cost 0 (read path).
+- **Q2210-2. A sale with no `Unit_sold`.**  Done: kept in the attached report,
+  enters no fit, counted (`options['without_unit']`: Malawi 5,748, Nigeria 162,
+  Niger 46).  Option: #824's harvest-`u` fallback (`median_price_valuation`
+  uses it for an NA `Unit_sold`).  Recommendation: no -- "never touch
+  harvest"; mutant 2210-M4 pins it.
+- **Q2210-3. Malawi's attachment keys that overrule a stated sale basis.**
+  `sale-basis-from-price-overrule` and `contradiction-price-harvest` decide a
+  sale's shelled/unshelled basis from OTHER households' prices; the amount is
+  the seller's own.  The donor rule (#2147 classes) concerns amounts, so these
+  sales train today, as every reviewed crop sale key does
+  (`REVIEWED_OWN_SALE_KEYS` in the test, 27 keys).  Options: (a) keep (done);
+  (b) classify the two keys `suspect-lot` for this fit.  Measured on the
+  Malawi fit: 4 sales carry `sale-basis-from-price-overrule` and 102
+  `contradiction-price-harvest`, of 44,731 sales.  Recommendation (a): the
+  form, not the value, is at stake, on 106 sales.  Cost of (b):
+  a one-line map entry plus a test; 0 hashes.
+- **Q2210-4. `unclassified_by_key` is noisy.**  `Derivation` is row-level, so
+  a sale's row also carries harvest keys (Niger `survey-kg-estimate` 1,265,
+  `tia-grain-nsu` 748); `_purchase_gap_donors` lists every unlisted key as
+  unclassified, exactly as for purchases (#2016).  Left as is (one helper, one
+  meaning); the drift test is restricted to keys whose `columns` include
+  `Value_sold`.
+
 ## §7 Measurements
 
 ### #2138 (cold, private roots, `5b50bfdea` + the #2138 patch, 2026-12-21)
@@ -150,6 +182,38 @@ Tests (`ckg-t2138a`/`ckg-tall1`): `test_gh2138_refused_kg_candidates.py`,
 `test_crop_kg_factor.py`, `test_shipped_factors.py`, `test_crop_survey_kg.py`,
 `test_gh1755_reported_kg_factor_price.py`, `test_nigeria_safe_harvest.py`:
 all pass (the cache-gated Malawi test ran cold, not skipped).
+
+
+### #2210 (cold, private roots, `b1401168b` + the #2210 patch, 2026-12-21)
+
+Steps `ckg-fs1`, `ckg-fs2` (`scripts-cropkg/fit_sales.py`):
+`Metrology.capeau_dercon_sales(Country(C).crop_production(), country=C)`
+(market `v`), a seeded 10% household holdout (sha256 of `C:i`, every row of
+the household flagged), and a harvest-invariance check (every harvest field
+x3+1, same `fit_id`).
+
+| country | rows | sales | admitted | sellers | no unit | conversions (estimated / unsupported) | unanchored native prices: cells (crops) | held out: sales = flagged households' sales (sellers) | compared, median log ratio, within 1.25x | harvest invariant |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Malawi | 196,947 | 44,731 | 38,962 | 22,352 | 5,748 | 53,430 / 22,565 | 4,230 (42) | 4,570 = 4,570 (2,490) | 2,648, 0.011, 42.3% | yes |
+| Niger | 49,042 | 7,889 | 7,830 | 3,631 | 46 | 5,388 / 5,457 | 2,124 (39) | 762 = 762 (372) | 553, 0.000, 57.3% | yes |
+| Nigeria | 66,090 | 18,493 | 10,654 | 3,937 | 162 | 8,780 / 10,873 | 3,954 (60) | 1,880 = 1,880 (507) | 661, 0.000, 46.9% | yes |
+
+"Unanchored native prices" are the crop-unit cells with a price per reported
+unit and no kilogram anchor: the "crops that cannot be converted to
+kilograms" of the ruling.  `nondonor` is 0 in every country: no crop sale key
+is classified as another household's amount today.  Admitted < sales where a
+sale lacks a positive quantity or value, a unit, or a complete key.
+
+Mutants (`ckg-mu2210`, `tests/test_gh2210_metrology_sales.py`): M1 holdout
+withholds only the flagged row -- KILLED; M2 donor rule off -- KILLED; M3 form
+from the harvest condition -- KILLED; M4 missing sale unit falls back to
+harvest `u` -- KILLED; M5 no crop dimension for an unanchored crop -- KILLED;
+M6 harvest rows become reports -- KILLED; M7 held-out sales train -- KILLED.
+
+Tests (`ckg-t2210b`): `test_gh2210_metrology_sales.py` (13, including the
+cache-gated Malawi 2019-20 fit, run cold), `test_capeau_dercon.py`,
+`test_metrology_provider.py`, `test_metrology_reader.py`,
+`test_food_iu_api.py`: 143 passed.
 
 ---
 ### Phase 3 — verification

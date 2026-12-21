@@ -373,6 +373,43 @@ class Metrology:
                         market=market, period=period, form=form, stage=stage,
                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
 
+    @staticmethod
+    def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,
+                            period=None, form=None, stage="farmgate",
+                            scopes=None, eligible=None, holdout=None, groups=None):
+        """Fit equation (8) to crop sales and attach the original sale reports.
+
+        Pass a native crop_production frame (GH #2210). Each row recording a
+        sale is one report of the ``('crop_production', 'sale')`` role: its
+        Quantity_sold in its own Unit_sold, its Value_sold, and its
+        Condition_sold as the form (``'unknown_condition'`` where none is
+        recorded). The good is the crop. No harvest field enters a record, and
+        a row recording no sale is not a report. The report keeps the row's
+        native index, so each sale links back to its row.
+
+        By default a sale unit takes the dimension of eligible metric sales
+        of that crop, form and stage in its country when they agree, and kg
+        when no such sale states a size. Without a metric anchor the price per
+        kilogram and the unit factors stay ``unanchored`` and the price per
+        reported unit (``native_price``) is still estimated: a monetary price
+        for a crop that cannot be converted to kilograms. A sale with no
+        recorded unit is kept in the report and enters no fit.
+
+        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
+        passed. Holding out one row, a harvest row included, withholds every
+        sale of its dependency group (country and household by default). As
+        for purchases (GH #2016), a sale whose ``Derivation`` names an amount
+        not the seller's own (a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``) neither trains
+        the fit nor receives a validation ratio unless ``eligible`` is
+        supplied. ``manifest['options']`` counts the admitted sales
+        (``observations``), their distinct ``sellers`` and the held-out ones.
+        """
+        from ._fit_sales import fit_sales
+        return fit_sales(crop, unit=unit, country=country, currency=currency,
+                         market=market, period=period, form=form, stage=stage,
+                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView
         if table_name in FOOD_TABLES:
