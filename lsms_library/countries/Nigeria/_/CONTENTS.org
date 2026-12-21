@@ -2059,6 +2059,47 @@ Practical consequences for anyone pooling Nigeria:
   diplomatic-household populations, in either direction.  This is silence, not a
   finding.
 
+* 2026-12-21 -- W1 and W2 cultivation screens: two questions, kept apart (GH #2167)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Nigeria table serves either screen (=rg -i "s11aq1|\bag1\b"= over
+=lsms_library/= at =5b50bfdea=); =plot_features= and the crop tables read
+plot and crop rows, which exist only for households the screen let in.
+
+Two questions screen for cultivation in the post-planting round, on
+different forms:
+- the household cover, =Household/secta_planting*.dta= =ag1=.  W1
+  (2010-11): "did a member of this household cultivate any land?" (the
+  printed =Panel_Household_Questionnaire_FINAL.pdf= reads "AG1. Did a member
+  of this household cultivate any land?", no reference period).  W2
+  (2012-13): "DID A HH MBR PRACTICE ANY AGRICULTURAL ACTIVITY?", a broader
+  question, with =ag3= "AGRICULTURAL QUESTIONNARE REQUIRED";
+- the agriculture form, =Agriculture/sect11a_planting*.dta= =s11aq1=:
+  "Since beginning of year did you or any mbr of hh cultivate any land?"
+  (W2's =GHS_Panel_PP_Agriculture.pdf=, PDF p.24, Flap B Q1, in the same
+  words; Q1 = 2 and Q2 = 2 skip to Section 11i).
+
+Counted on 2026-12-21 from the raw files on native =hhid=, before any
+panel walk; the counts equal GH #2167's.
+- *W1*: the cover holds 5,000 households (=ag1= Yes 3,173, No 1,799,
+  blank 28), =sect11a= 3,299 (=s11aq1= Yes 3,113, No 83, blank 103).  Of
+  the 3,175 households coded 1 or 2 on both, 3,062 answer Yes / Yes and 69
+  No / No; 31 answer No on the cover and Yes on the agriculture form, and
+  13 the reverse.
+- *W2*: =sect11a= holds 3,112 households; =s11aq1= is Yes 2,949, No 159,
+  blank 2, and =0= on 2, a code with no value label.  The shipped
+  =2012-13/Data/sect11a_plantingw2.csv= gives the same counts.  Both
+  zero households answer =ag1= = 1 (some agricultural activity) on the
+  cover, with =ag3= = 1.
+
+Rule for a reader of either screen (none exists; the household-participation
+packet, GH #2211, would add one): keep the cover and agriculture answers
+as two variables with their own wording and reference period; keep the
+two unlabelled W2 zeros as recorded, distinct from No and from blank; do
+not resolve a cover/agriculture disagreement by choosing one; and never
+infer non-cultivation from a missing plot record.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * plot_features (GH #167)
 
 Lasting plot characteristics from the post-planting Agriculture
