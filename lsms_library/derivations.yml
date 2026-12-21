@@ -265,8 +265,9 @@
     total effectue par chaque categorie" (and the EHCVM2 enumerator manual,
     for 16A.41, "demander globalement le nombre de jours consacres par
     chaque categorie"); EAC-I 2017-18 heads the column "Nbres Pers-Jours"
-    (person-days) and asks, for hired and mutual-aid labour, "le nombre de
-    jours total effectue par ces personnes".  Read literally b is already the
+    (person-days) in 11E and "Personnes-Jours" in 7E, and asks, for hired
+    and mutual-aid labour, "le nombre de jours total effectue par ces
+    personnes".  Read literally b is already the
     category's total and a x b counts each worker a times.  The data do not
     follow that reading: b is below a (fewer days than workers, impossible
     for a total) on 6,010 of the 11,970 EHCVM category cells with both in

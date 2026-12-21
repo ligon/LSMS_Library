@@ -1709,7 +1709,8 @@ line adds no key.
   =::plot_labor::workers-times-days=, whose rule names the conflict with the printed forms.
   Every EHCVM =hired= row with days carries it (=a x b= over the categories and phases of
   16A.39 / 41 / 43), and so does every EAC-I 2017-18 row with days, whatever its source: each
-  11E and 7E grid is "Effectif | Nbres Pers-Jours" and is served as persons times the second
+  11E grid is "Effectif | Nbres Pers-Jours" and each 7E grid "Effectif | Personnes-Jours"
+  (=eaci17_p1_french.pdf=, =eaci17_p2_french.pdf=), served as persons times the second
   column.  The forms ask for the category's total days ("le nombre de jours total effectué par
   chaque catégorie" in 16A; "... par ces personnes" in 11E.07 / 11E.09), which read literally
   makes =a x b= count each worker =a= times over.  The data do not follow that reading: =b < a=

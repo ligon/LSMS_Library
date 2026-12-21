@@ -16,7 +16,8 @@ REPORTED person-days per source only:
                demographic splits and the two passages (PP + PH).
   Wage       = reported cash paid to hired labor (FCFA); NA for family/other.
   Derivation = ::plot_labor::workers-times-days on every row with days: the
-               grids are headed "Effectif | Nbres Pers-Jours", and persons x
+               grids are headed "Effectif | Nbres Pers-Jours" (11E) or
+               "Effectif | Personnes-Jours" (7E), and persons x
                the second column is served against that heading (ruling
                G9 Q1, 2026-12-20; mali.plot_labor_finalize carries the key).
 NO total_labor_days / total_*_labor_days / hired_labor_value — those are
@@ -87,7 +88,7 @@ def _sumcols(*series):
 
 def _keys(days):
     """Each line's registry key: every 11E / 7E grid is Effectif x a second
-    column, served as workers x days against the printed "Nbres Pers-Jours"
+    column, served as workers x days against the printed "Pers-Jours"
     (ruling G9 Q1; ::plot_labor::workers-times-days)."""
     return line_keys(days.notna().to_numpy(), {WORKERS_TIMES_DAYS: True}).to_numpy()
 
