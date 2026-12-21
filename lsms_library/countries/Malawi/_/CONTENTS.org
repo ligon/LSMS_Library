@@ -2969,7 +2969,10 @@ Wave-specific notes (validated against the recon refuter pass,
   =food_security= reads only =Cross_Sectional/HH_MOD_T.dta=, so those answers
   are not served.  2024-25 holds the battery in both halves
   (=Cross_Sectional/hh_mod_t.dta= 12,884 of 12,888 rows answered,
-  =Panel/hh_mod_t_24.dta= 2,762 of 2,763) and declares no =food_security=.
+  =Panel/hh_mod_t_24.dta= 2,763 of 2,763; a row counts as answered if it
+  answers any of the eight items, and 2,761 panel rows answer all eight.  The
+  panel figure read 2,762 until 2026-12-20, the count for =hh_t13= or
+  =hh_t19= alone; node step =mwf-codes=) and declares no =food_security=.
   Node steps =mwe-pt= / =mwe-pt2=, GH #2078.]
 
 * Food security response codes change after IHPS 2013 (GH #2077, 2026-12-16)
@@ -7717,7 +7720,7 @@ Serving it (GH #2011) and any flag for these rows await rulings.
 
 * 2026-12-20 -- The IHS4 / IHS5 FIES helpers decode an unlabelled code by their own codebook (GH #2078)
 
-=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to read the string ='1'= as yes, which is the IHPS 2013 coding, and to read the number =1= or =1.0= as missing.  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
+=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to decide by a value's printed form: one that prints as =1= (the string ='1'=, the integer =1=, a numpy integer) read as yes and one that prints as =2= as no, which is the IHPS 2013 coding, while a float (=1.0=) or the string ='1.0'= read as missing.  [Corrected 2026-12-20 after the review of PR #2199: this sentence first said the integer =1= read as missing.  It read as yes, like the string (node step =mwf-base=, base =04325397a=).]  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  That holds for a Python number and for text of plain decimal digits with an optional sign and point.  Other numeric spellings (='5e0'=, ='.5'=, ='inf'=, ='1,0'=) are text the helper does not parse, and they read as missing like any other text (node step =mwf-edges=; none reaches the helper on the served path, which reads labels).  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
 
 *The codebook, read on the held files and questionnaires* (node step =mwe-fiescb=, base =04325397a=):
 
