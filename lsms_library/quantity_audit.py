@@ -2000,9 +2000,11 @@ def audit_reported_kg_factor_prices(df: Any, *, country: str,
 #: The unit stays in the message because the reference IS that harvest-unit
 #: cell's.  Wording only: which rows are named, and the structured report
 #: (``u``, ``rung``, ``value``), do not depend on it.  ``Quantity_kg`` reads the
-#: same way and is left as it was.
+#: same way and is left as it was.  The field team's kilogram estimate (GH #2124)
+#: is the same kind of value in the same harvest-unit cell.
 _KG_TOTAL_ON_HARVEST_U: dict[tuple[str, str], str] = {
     ("crop_production", "Quantity_sold_kg"): "kg sold",
+    ("crop_production", "Quantity_kg_estimate"): "kg estimated",
 }
 
 
@@ -2217,10 +2219,13 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
                    "not per harvest u or per kg; disagreeing unit labels "
                    "remain unreliable, and no sentinel or source correction is inferred")
     if kg_total is not None:
+        unit_axis = ("harvest_u, not the sale's Unit_sold"
+                     if report["column"] == "Quantity_sold_kg" else "harvest_u")
         comparison = (
-            "each value is the TOTAL kilograms sold on its row, not a count of "
+            f"each value is the TOTAL kilograms {kg_total.removeprefix('kg ')} "
+            "on its row, not a count of "
             "any unit; comparable rows share the wave, the row's HARVEST unit "
-            "(harvest_u, not the sale's Unit_sold) and the crop where at least "
+            f"({unit_axis}) and the crop where at least "
             f"{report['min_cell']} such rows exist; zeros never set the scale")
     return (
         f"{where}: {report['n_implausible']:,} of {report['rows']:,} row(s) "

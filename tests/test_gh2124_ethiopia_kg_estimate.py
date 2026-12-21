@@ -280,6 +280,47 @@ def test_site_q_screens_the_estimate_in_both_tails(monkeypatch):
     qa._clear_quantity_reports()
 
 
+def test_site_q_prints_the_estimate_as_kilograms_not_harvest_units(monkeypatch):
+    """The estimate is a kilogram total judged in its HARVEST-unit cell; the
+    warning must not read 11,740,000 kg as 11,740,000 quintals (the GH #1560 F2
+    relabel, extended).  Wording only: the cells, reference and every report
+    field are what they are without the relabel."""
+    from lsms_library import quantity_audit as qa
+
+    monkeypatch.delenv("LSMS_QUANTITY_STRICT", raising=False)
+    rows = [{"t": "2018-19", "i": f"h{k:03d}", "plot_id": "1", "j": "Mango", "u": "Quintal",
+             "Quantity": 2.0, "Quantity_kg_estimate": 100.0 * (1 + k % 10)} for k in range(60)]
+    rows.append({"t": "2018-19", "i": "high", "plot_id": "1", "j": "Mango", "u": "Quintal",
+                 "Quantity": 2.0, "Quantity_kg_estimate": 11_740_000.0})
+    df = pd.DataFrame(rows).set_index(["t", "i", "plot_id", "j", "u"])
+
+    def run():
+        qa._clear_quantity_reports()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            qa.check_quantities(df, country="T", table="crop_production")
+        msgs = [str(w.message) for w in caught if "'Quantity_kg_estimate'" in str(w.message)]
+        reps = [r for r in qa.quantity_reports(country="T", table="crop_production")
+                if r["column"] == "Quantity_kg_estimate"]
+        qa._clear_quantity_reports()
+        return msgs, reps
+
+    msgs, reps = run()
+    assert len(msgs) == 1
+    msg = msgs[0]
+    assert "harvest_u=Quintal 11,740,000 kg estimated (x" in msg
+    assert "TOTAL kilograms estimated" in msg and "cell keyed on t,harvest_u,j" in msg
+    assert " u=Quintal" not in msg and "Unit_sold" not in msg
+    offender = reps[0]["offenders"][0]
+    assert (offender["u"], offender["rung"], offender["value"]) == ("Quintal", "t,u,j", 11_740_000.0)
+    monkeypatch.setattr(qa, "_KG_TOTAL_ON_HARVEST_U",
+                        {k: v for k, v in qa._KG_TOTAL_ON_HARVEST_U.items()
+                         if k[1] != "Quantity_kg_estimate"})
+    plain_msgs, plain_reps = run()
+    assert plain_reps == reps
+    assert " u=Quintal 11,740,000 (x" in plain_msgs[0]
+
+
 @pytest.mark.parametrize("wave", ["2011-12"] + sorted(S9))
 def test_each_wave_names_its_own_question(wave):
     src = (ROOT / wave / "_" / "crop_production.py").read_text(encoding="utf-8")
