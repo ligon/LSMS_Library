@@ -52,6 +52,8 @@ WTD = L.WORKERS_TIMES_DAYS
 #: Mali EAC-I waves whose a x b lines carry WTD (2014-15: the coordinator's
 #: extension of ruling G9 Q1, 2026-12-21).
 EACI_WTD_WAVES = ("2014-15", "2017-18")
+#: ... and whose block gates key a No beside a product (GH #2007, G9 Q3).
+EACI_GATED_WAVES = ("2017-18",)
 COUNTRIES = ("Burkina_Faso", "Mali", "Niger")
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3   # registered marker: -m "not requires_s3" deselects
@@ -90,7 +92,7 @@ def _script(country, wave, stop):
     text = path.read_text()
     head = text[:text.index(stop)]
     country_dir = str(ROOT / country / "_")
-    name = {"Burkina_Faso": "burkina_faso", "Niger": "niger"}[country]
+    name = {"Burkina_Faso": "burkina_faso", "Mali": "mali", "Niger": "niger"}[country]
     saved = sys.modules.pop(name, None)
     sys.path.insert(0, country_dir)
     try:
@@ -373,9 +375,43 @@ def test_mali_eaci_script_keys_every_line(wave):
     assert text.count("'Derivation': _keys(") == 6
     ns = {}
     head = text[text.index("def _keys"):text.index("pieces = []")]
-    exec("from lsms_library.labor_days import WORKERS_TIMES_DAYS, line_keys\n" + head, ns)
+    exec("from lsms_library.labor_days import GATE_OVERRULED, WORKERS_TIMES_DAYS, line_keys\n"
+         + head, ns)
     got = ns["_keys"](pd.Series([4.0, NAN, 0.0]))
     assert got[0] == WTD and pd.isna(got[1]) and got[2] == WTD
+
+
+def test_mali_2017_block_gate_no_beside_a_product_is_overruled():
+    """#2007 (ruling G9 Q3): the grid is served, the contradiction keyed."""
+    ns = _script("Mali", "2017-18", "pieces = []")
+    pp = pd.DataFrame({
+        "s11eq08":   [2,   2,   1,   9,   2,   2,   NAN],
+        "s11eq09a1": [2,   0,   2,   2,   NAN, 99,  2],
+        "s11eq09a2": [3,   3,   3,   3,   NAN, 3,   3],
+        "s11eq09b1": [NAN, NAN, NAN, NAN, NAN, NAN, NAN],
+        "s11eq09b2": [NAN, NAN, NAN, NAN, NAN, NAN, NAN],
+        "s11eq09c1": [NAN, NAN, NAN, NAN, NAN, NAN, NAN],
+        "s11eq09c2": [NAN, NAN, NAN, NAN, NAN, NAN, NAN],
+    })
+    oth = ns["_sumcols"](*[ns["_prod"](pp, f"s11eq09{c}1", f"s11eq09{c}2") for c in "abc"])
+    got = ns["_keys"](oth, ns["_overruled"](pp, pp, ("s11eq08", "s11eq09")))
+    want = [f"{GO}+{WTD}",   # No beside 2 x 3: served 6, overruled
+            WTD,             # No beside 0 x 3: a recorded zero, not overruled
+            WTD, WTD,        # Yes; code 9 (Manquant) is not No
+            None,            # No over blank cells: no line
+            None,            # 99 is a code: the product is blank
+            WTD]             # no answer is not No
+    assert [None if pd.isna(k) else k for k in got] == want
+    assert list(oth.astype(float).fillna(-1)) == [6.0, 0.0, 6.0, 6.0, -1, -1, 6.0]
+
+
+def test_mali_2017_ph_blocks_each_answer_to_their_own_gate():
+    ns = _script("Mali", "2017-18", "pieces = []")
+    ph = pd.DataFrame({"s7eq06": [2, 1], "s7eq12": [1, 2],
+                       "s7eq07a1": [1, 1], "s7eq07a2": [4, 4],
+                       "s7eq13a1": [NAN, 1], "s7eq13a2": [NAN, NAN]})
+    go = ns["_overruled"](ph, ph, ("s7eq06", "s7eq07"), ("s7eq12", "s7eq13"))
+    assert go.tolist() == [True, False]   # 7E.12's No sits over a blank product
 
 
 def test_niger_2014_script_keys_its_lines_too():
@@ -557,9 +593,17 @@ def _mali_eaci_lines(mali, flat):
                 days = days.mask(days.isin(sentinels))
                 wage = wage.mask(wage.isin(sentinels))
                 keep = (days.fillna(0).gt(0) | wage.fillna(0).gt(0)).to_numpy()
+                go = np.zeros(len(g), dtype=bool)
+                if t in EACI_GATED_WAVES:                      # GH #2007, ruling G9 Q3
+                    for gate, block_pairs, _w in blocks:
+                        no = pd.to_numeric(g[gate], errors="coerce").eq(2).fillna(False)
+                        prod = (_num(g[[f"{a}_summed" for a, _b in block_pairs]]).to_numpy()
+                                * _num(g[[f"{b}_summed" for _a, b in block_pairs]]).to_numpy())
+                        go |= no.to_numpy(bool) & (prod > 0).any(axis=1)
+                key = np.where(days.notna(), WTD, None).astype(object)
+                key[days.notna().to_numpy() & go] = D.union_keys([GO, WTD])
                 line = g[["t", "i", "plot_id"]].assign(
-                    source=source, PersonDays=days.to_numpy(),
-                    Derivation=np.where(days.notna(), WTD, None))
+                    source=source, PersonDays=days.to_numpy(), Derivation=key)
                 pieces.append(line[keep])
     return pd.concat(pieces, ignore_index=True)
 
@@ -605,7 +649,7 @@ def country_frames(request):
 
 #: (country, key) pairs that must serve rows; every other pair must serve none
 #: and model none (G8: no EHCVM gate's No sits beside a count).
-NONEMPTY = {(c, k) for c in COUNTRIES for k in (MDS, WTD)} | {("Niger", GZ)}
+NONEMPTY = {(c, k) for c in COUNTRIES for k in (MDS, WTD)} | {("Niger", GZ), ("Mali", GO)}
 
 
 @requires_s3
@@ -673,6 +717,10 @@ GATE_FILES = {
                                                "s16aq40", "s16aq42"))
               for t in ("2018-19", "2021-22")},
 }
+GATE_FILES["Mali"].update({
+    ("2017-18", "pp"): ("eaci17_s11ep1.dta", ("s11eq04", "s11eq06", "s11eq08")),
+    ("2017-18", "ph"): ("eaci17_s7ep2.dta", tuple(f"s7eq{q:02d}" for q in range(4, 15, 2))),
+})
 
 
 @requires_s3
@@ -692,8 +740,12 @@ def test_gate_code_two_is_no(country):
         path = str(Path(countries_root()) / country / wave / "Data" / fn)
         codes = get_dataframe(path, convert_categoricals=False)[list(gates)]
         labels = get_dataframe(path)[list(gates)]
+        answered_no = 0
         for gate in gates:
             pairs = pd.DataFrame({"code": pd.to_numeric(codes[gate], errors="coerce"),
                                   "label": labels[gate].astype("string")}).dropna()
             no = pairs.loc[pairs["code"].eq(2), "label"].str.strip().str.lower().unique()
-            assert len(no) == 1 and "non" in no[0].split()[-1], (country, t, gate, no)
+            # a gate nobody answered No (Mali 7E.04 / 7E.10) has nothing to pin
+            assert len(no) <= 1 and all("non" in x.split()[-1] for x in no), (country, t, gate, no)
+            answered_no += len(no)
+        assert answered_no, (country, t, "no gate of the file holds a code 2")

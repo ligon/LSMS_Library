@@ -416,7 +416,14 @@
     served as before (with ::plot_labor::member-day-sum or
     ::plot_labor::workers-times-days).  None is held: the interview skips a
     phase's grid after a No.  Niger's ECVMA keeps the No's 0 over its one
-    recorded day (see ::plot_labor::gate-zero).
+    recorded day (see ::plot_labor::gate-zero).  Mali's EAC-I 2017-18 (GH
+    #2007, ruling G9 Q3) gates each 11E / 7E block by "avez-vous utilise ...?"
+    (11E.04 / 06 / 08, 7E.04 to 7E.14); where the answer is No and the
+    block's own grid holds a positive persons x days product, the grid is
+    served (as it always was) and the line carries this key beside
+    ::plot_labor::workers-times-days: 1,510 post-planting mutual-aid lines
+    (11E.08 No, 11E.09 filled; 328,030.2 person-days) and 4 post-harvest
+    lines (7E.06 1, 7E.08 2, 7E.12 1).  No EAC-I 2014-15 block holds one.
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -424,9 +431,12 @@
     - EHCVM s16a (s16a_me_mli2018 / mli2021, ner2018 / ner2021) s16aq32,
       s16aq34, s16aq36 over s16aq33b_* / 35b_* / 37b_*; s16aq38, s16aq40,
       s16aq42 over s16aq39{a,b}_* / 41{a,b}_* / 43{a,b}_*
+    - Mali EAC-I 2017-18 eaci17_s11ep1 s11eq04 / 06 / 08 over
+      s11eq{05,07,09}{a,b,c}{1,2}; eaci17_s7ep2 s7eq04, 06, 08, 10, 12, 14
+      over s7eq{05,07,09,11,13,15}{a,b,c}{1,2}
   assumptions:
     - text: >-
         a recorded positive day count is more likely right than the No that
         precedes it
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md)"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md).  Mali EAC-I 2017-18 by ruling G9 Q3, 2026-12-20 (GH #2007): serve the grid AND key the gate-contradicting rows, rule (c) style"

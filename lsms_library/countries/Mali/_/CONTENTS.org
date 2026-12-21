@@ -1736,6 +1736,14 @@ line adds no key.
   gate zero is not stamped: a parcel whose three phases are all No has no row (306 family and
   2,756 non-family parcels in 2018-19, 288 and 3,143 in 2021-22), and serving one 0 is a value
   change (ledger §6 Q3, open).
+- *#2007: the 2017-18 grids a No contradicts (ruling G9 Q3).*  The 11E.09 mutual-aid grid
+  stays served where 11E.08 says No (the override of "serve and document"), and so do the other
+  blocks; a line whose block gate (11E.04 / 06 / 08, 7E.04 to 7E.14) is No beside a positive
+  =persons x days= product of its own grid now also carries =::plot_labor::gate-overruled=.
+  The script reads the gates a second time as codes (=convert_categoricals=False=; the first
+  read labels them "Oui" / "Non" / "Manquant") and asserts the two reads align row for row.
+  1,510 post-planting lines (11E.08) and 4 post-harvest ones (7E.06 1, 7E.08 2, 7E.12 1) carry
+  it; no 2014-15 block holds such a line, and its script has no gate check.
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
