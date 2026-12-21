@@ -4,8 +4,7 @@
 Index ``(t, i, plot_id, stage, source, worker)`` with ``plot_id='Farm-level'``
 throughout: Section 9 has no farm or plot roster anywhere, and
 ``plot_features`` carries a C4-validated ``not-asked`` verdict for both panel
-waves (see ``FARM_LEVEL`` below).  The EHCVM countries' ``plot_inputs`` and
-EthiopiaRHS's ``crop_production`` also have no plot level.
+waves (see ``FARM_LEVEL`` below).
 
 This is NOT a bespoke table and NOT a new one.  Every country in the corpus
 already holds hired labour in ``plot_labor`` under ``source='hired'``, and
