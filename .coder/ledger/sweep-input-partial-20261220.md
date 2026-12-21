@@ -62,6 +62,7 @@ idiosyncrasies that move the counts:
 - **Nigeria** (`Nigeria/_/CONTENTS.org:3505`): "*The 5,546 no-quantity rows are not inputs at all*". These are seed rows where W1–W3 `s11eq3 = no` (847 / 840 / 934), a yes with no channel quantity, a blank answer, or a W4/W5 tree crop. No `Applied` column separates them, so the record counts all of them as `missing_quantity` (5,570 seed lines in all). **This is an over-count of partial / none seed plots in Nigeria, and is not adjudicated here.** Roughly 2,600 of these lines record that no seed was used.
 - **Ethiopia** (`Ethiopia/_/CONTENTS.org:1433`, `:1462`, `:1483`, `:1611`): seed rows are one per (field, crop) from §4, so W1–W3 carry about 13k no-quantity seed lines per wave. Organic inputs (Manure / Compost / Other Organic, 34,207 lines) carry only `Applied`, with no quantity, and are refused a share. Organic lines are read **share first** (`refused_organic`), so they do not swamp `missing_quantity`. 31 fertilizer lines with `Applied == False` are nil.
 - **Uganda** (the `seed_kg` docstring and `Uganda/_/CONTENTS.org`): 2009-10 and 2010-11 seed rows record no quantity. Every such plot is `none` (`missing_quantity`), and those two waves have 0 partial plots (pinned by a cache-gated test).
+  *[Round 1, PR #2223 review F1; missed by this lane.]* From 2011-12 on, `plot_inputs_for_wave` keeps a seed line for every crop on the AGSEC4A/4B roster (`keep` admits a row with a crop label), and does not read the seed-use question "Did you use any seed or seedlings for this crop?" (`a4aq3` 2011-12, `a4aq16` 2013-14 / 2015-16, `s4aq16` 2018-19 / 2019-20, and the `4b` twins). So a crop grown with no seed is a seed line with no quantity, and the record counts it `missing_quantity`. Measured line by line (below, "Round 1"): 35,075 of 35,871 such lines (97.8%) are answered "No"; 7,337 of 10,195 partial seed plots and 9,905 of 14,095 `none` seed plots omit only such lines. The `uganda.py` comment at the crop-stand colmap (GH #872) already records that this column is the seed-use question.
 - **Malawi** (GH #1190): H acquisitions are excluded from the seed report too. Fertilizer lines with `Applied == False` but a quantity are *already summed* by `nitrogen_kg` (served as before). That is outside this ruling and is not changed here.
 - **EHCVM `Country` frames** (Benin, CotedIvoire, Guinea-Bissau, Senegal, Togo; CLAUDE.md, plot axis): they have household grain and no plot level, so the transforms' `group_by` is `(t, i)` and the record names households (`levels == ['t', 'i']`). Burkina Faso, Mali and Niger Country frames carry `plot_id`.
 - **Côte d'Ivoire** (EHCVM-A's CONTENTS text on `b95f77bdb`, `CotedIvoire/_/CONTENTS.org:1020`): 936 of 1,173 seed households have every seed line at 350, and 115 have some. For nitrogen the figures are 977 and 402 of 2,004. Those counts are over all lines of the listed inputs, organic included, and over households.
@@ -94,6 +95,7 @@ do:
 1. **A warning would carry no information.** It would fire on 13 of 14 countries' `seed_kg` (all but Guinea-Bissau, which has no seed lines) and on all 14 `nitrogen_kg` calls. Every `fertilizer_rate` call would also fire, because it calls `nitrogen_kg`. CLAUDE.md's Site R rationale is that a warning nobody reads is how #323 survived its first fix.
 2. **For nitrogen it would be a second warning.** 28,362 of the 29,136 partial nitrogen plots (97.3%) omit only `refused_organic` / `no_share` lines. `NutrientCoverageWarning` already warns about those, naming the labels. The other 774 plots (0.7% of served) are partial for a mass reason.
 3. **The large seed shares are documented country idiosyncrasies**: Uganda's no-quantity seed rows, Ethiopia's (field, crop) seed rows, Malawi's `Other (Specify)` unit and Niger's `Tiya`. A per-call warning would repeat them on every read.
+   *[Round 1 correction.]* "Documented" was too generous for Uganda. What `CONTENTS.org` documents is that 2009-10 and 2010-11 record no seed quantity. It does not say that from 2011-12 on most of Uganda's no-quantity seed lines are crops on which the household used no seed, so that their plots' totals omit nothing (round 1, below). A warning would have repeated that over-count, not explained it.
 
 If the maintainer wants a warning anyway, the natural one is a
 `SeedCoverageWarning` modelled on `TLUCoverageWarning`. It would name the top
@@ -470,11 +472,97 @@ script calls them. **No cache moves, and no other lane's country moves.**
 
 **Combined semantic check, all lanes** (step `ip-combo2`, at `328beb80a`). In a throwaway clone this lane's head was merged with ehcvm-a `b95f77bdb`, ehcvm-b `4f237bc19`, nigeria-niger `191d146ee`, framework `5f00a1cf1`, uganda-rulings `044fd8dfb`, uganda-u15 `25cbe727c`, labor-gate `930989fb7`, ethiopia-2192 `8104131fa`, malawi-ethiopia `0d47d3c40`, mwe-followup `33d80b4cf`, a5-sale-screen `e43ea2f1a`, cache `09ebe74ab` and calendar `2acbc5f4a`, in that order. **All 13 merged clean.** In the MERGED tree, every test file naming `seed_kg`, `nitrogen_kg` or `fertilizer_rate` was selected by grep, plus `tests/test_gh637_uganda_plot_inputs_season.py` (edited by uganda-rulings). That is 29 files: **976 passed, 13 skipped, 0 failed**. No branch touches `lsms_library/sampling.py`, whose private `_FrozenList` this lane imports.
 
+## Review round 1 (PR #2223, review 336de829, 2026-12-21)
+
+The review found the code correct on the corpus and asked for no code change;
+it named one important text error (F1), four smaller items (F2-F5) and a set of
+gaps. Each, with what was done. Code and tests: `774041f74`; text: the commit
+after it.
+
+| | finding | done |
+|---|---|---|
+| F1 | A `partial` plot is not always a lower bound: most of Uganda's seed omissions are crops grown with no seed | Measured independently (below). Guide, both docstrings, §4, §5, §6 and the PR body now say "a partial total is a lower bound only where an omitted line was an application", with Uganda's figures; Ethiopia stated as suggestive; Nigeria with the reviewer's bound. Residual drafted (carry the seed-use answer); not built |
+| F2 | `nitrogen_kg`'s docstring defined `none` as "every line omitted"; a `none` plot can hold nil lines | Docstring: "omits a line and uses none, has no row (its other lines, if any, are nil)" |
+| F3 | No test reads `households_partial` / `households_none` | `test_households_are_counted_once_however_many_plots_they_hold` (two partial plots in one household, two `none` households over three plots, and per wave) |
+| F4a | A used line with a null plot-key level is counted used, though the transform's `groupby` drops it from every total | Fixed: such a line is out of scope and counted in a new field, `lines_unkeyed`, which completes the partition (`lines = used + nil + omitted + unkeyed`). 0 such lines in all 28 corpus results (`recmp`, below) |
+| F4b | `seed_kg` excludes every Module H row from the record, but would sum one that had kilograms, so `plots_served` could differ from the rows | Fixed: an H row with kilograms is a used line. None has a quantity today (all 61,287 Malawi H seed rows, review) |
+| F5 | "plots" includes household-grain keys | Guide and `_partial_plot_record` docstring: a "plot" is the transform's key (a household in Benin, Cote d'Ivoire, Guinea-Bissau, Senegal, Togo; `Farm-level` / `unknown_plot` keys count). Review count: 3,321 of 24,596 partial seed and 7,813 of 29,136 partial nitrogen "plots" are such keys |
+| gaps | manure / compost not named; attrs-only not stated; nil lines not in the guide; `fertilizer_rate` drops the record; a join drops both records; Nigeria's non-input seed rows only in the ledger | All stated in the guide; the first four in the docstrings too. Nigeria and Uganda in the guide (Uganda) and the residual (both) |
+| mutants | six of the reviewer's mutants survived | Each now caught by a named test (below), except one that round 1 made equivalent |
+
+### Uganda: seed lines answered "No seed used" (F1, measured)
+
+`scripts-ip/seeduse_uga.py`, node step `ip-r1-uga` (at `40e8da54c`; `plot_inputs`
+is unchanged since `e45e21910`, whose cold-build pickle it reads). An
+independent LINE-level join: each AGSEC4A / AGSEC4B row keyed as
+`uganda.plot_inputs_for_wave` keys a served seed line, `(t, plot_id, season, j)`,
+with `plot_id` from `uganda._plot_key` and `j` from `_crop_label_map()`; the
+use answer is `a4aq3` (2011-12), `a4aq16` (2013-14, 2015-16), `s4aq16`
+(2018-19, 2019-20), and the `4b` twins. The record is recomputed by `seed_kg`
+on the served `plot_inputs`. The review joined at plot level; the two agree
+(it: 7,337 partial, 9,904 of 14,091 joined `none`).
+
+| wave | partial | of which only "No" lines | none | of which only "No" lines |
+|---|---:|---:|---:|---:|
+| 2011-12 | 2,335 | 1,789 | 2,961 | 2,146 |
+| 2013-14 | 2,281 | 1,649 | 3,305 | 2,309 |
+| 2015-16 | 2,272 | 1,726 | 3,185 | 2,410 |
+| 2018-19 | 1,595 | 1,180 | 2,642 | 1,877 |
+| 2019-20 | 1,712 | 993 | 2,002 | 1,163 |
+| **total** | **10,195** | **7,337** | **14,095** | **9,905** |
+
+Lines: 35,871 served seed lines with no quantity in those waves; 35,075 (97.8%)
+answered No, 243 Yes, 552 other or blank, 1 unjoined. (Uganda's all-wave
+`none` count is 33,555; 2009-10 and 2010-11 ask no quantity at all, §4.) So
+7,337 / 24,596 = 29.8% of the corpus's partial seed plots omit nothing.
+
+Not re-measured here, the review's: Nigeria at most 222 of 926 partial and
+1,649 of 26,733 `none` seed plots are named only for `missing_quantity`;
+Ethiopia's no-quantity seed lines are mostly tree crops (`pp_s4q13` = Yes;
+1,063 of 1,536 mixed plots in 2013-14, 983 of 1,529 in 2015-16).
+
+### Measurements at `774041f74`
+
+- **Served frames and records** (`recmp_r1.py`, step `ip-r1-fin`): the head's
+  `seed_kg` / `nitrogen_kg` on each of the 14 countries' cold-built
+  `plot_inputs` (pickled from `e45e21910`) against the results pickled then:
+  frames equal (exact), other attrs equal, and the record equal as JSON except
+  the new `lines_unkeyed`, which is 0 in all 28; the partition holds and
+  `plots_served` equals the rows in all 28.
+- **Tests** (step `ip-r1-fin`): `test_partial_input_plots.py`,
+  `test_gh1190_selected_farm_carrier.py`, `test_1696_dap_catchall_nitrogen.py`,
+  data-free: 125 passed. The transform-surface suite (`tests1.sh`, 13 files,
+  against the warm head-build root, step `ip-r1-ver` with the round-1 patch):
+  973 passed, 9 skipped (warm-cache gates), 1 failed: the first draft of
+  `test_a_zero_quantity_is_read_before_a_zero_share`, whose TSP line converted
+  (a Kg line with share 0 sums to 0, so it is used, not nil). Rewritten on a
+  unit with no factor before the commit; passes.
+- **Mutants** (`mutants_r1.py`): the lane's 14, the reviewer's 16 and round 1's
+  4, 34 in all: 33 caught. The survivor is the reviewer's "record groups NaN
+  keys (`dropna=False`)", which round 1 made EQUIVALENT: null-keyed lines now
+  leave scope before the groupby, so `dropna` has nothing to drop. Its
+  behaviour is pinned instead by `test_a_line_with_a_null_plot_key_is_no_plots_line`
+  (and the round-1 mutants "null-keyed lines kept in scope", "dropped from
+  `lines`" and "`lines_unkeyed` reported as 0" are each caught there). The
+  other five survivors of the review are caught: household counts
+  (`test_households_are_counted_once...`), a zero-kilogram line not used
+  (`test_a_zero_kilogram_line_that_converts_is_used`), `Applied` False
+  overriding a used line (`test_applied_false_does_not_override...`), zero
+  share read before zero quantity (`test_a_zero_quantity_is_read_before...`),
+  another `Carrier_role` dropped (`test_another_carrier_role_is_a_seed_line`).
+- **Hashes** (step `ip-r1-fin`, `hashprobe.py`): `774041f74` against
+  `e45e21910` and against base `04325397a`, both: 0 of 559 tables, 0 of 2,345
+  waves (30 `None` both sides), 0 of 45 `build_transforms_fingerprint`, 0 of 38
+  `framework_imports_fingerprint`. The probe's positive control is this lane's
+  (§ Hashes: a no-op in `food_kg_factors` moves 75 / 503 / 0 / 3, Ethiopia,
+  GhanaLSS and Uganda); the round-1 edits are in the same three functions whose
+  no-op moved nothing.
+
 ## §6 Open questions for the human
 
 1. **Warning or attrs only?** This lane chose attrs only (§5, with numbers). The partial share is large (seed 10.1%, nitrogen 27.3% of served plots), but a warning would fire on nearly every call. For nitrogen, 97.3% of partial plots are already covered by `NutrientCoverageWarning`. *Blocks nothing; a warning can follow.*
 2. **Should a `refused_organic` line make a plot "partial"?** This lane says yes: the ruling's "a fertilizer whose N share is unknown", and the plot's nitrogen total does omit the manure's nitrogen. The consequence is that most nitrogen `partial` plots are organic ones: 28,362 of 29,136 corpus-wide, and Côte d'Ivoire's base 236 partial households are almost all organic (494 organic lines against 27 no-factor lines). The per-reason lists let a user drop that class. If the maintainer reads "unknown" as excluding a share refused by policy (GH #867), the change is one line: take `refused_organic` out of scope. *Blocks nothing.*
-3. **Nigeria (and possibly Ethiopia) seed lines that are not inputs.** Nigeria's 5,546 no-quantity seed rows include about 2,600 where the household said it used no seed. The record counts them as omissions. Fixing that belongs to `plot_inputs` (the Nigeria residual drafted 2026-10-19), not to this record.
+3. **Seed lines that are not inputs: Uganda, Nigeria, possibly Ethiopia.** *[Revised in round 1.]* Uganda is the largest case and this lane missed it: 7,337 of its 10,195 partial seed plots (29.8% of the corpus's 24,596) and 9,905 of its 14,095 `none` seed plots omit only lines the household answered "No seed used" (round 1, below). Nigeria's 5,546 no-quantity seed rows include about 2,600 such answers; the reviewer bounds it at 222 of 926 partial and 1,649 of 26,733 `none` plots. Ethiopia's no-quantity seed lines are mostly tree crops (coffee, enset, chat, banana), suggestive of the same, not established. The record counts all of them as omissions and cannot see the answer. The fix belongs to `plot_inputs` (residual drafted below, "carry the seed-use answer"): with `Applied` False on those lines the record reads them as nil with no change here. *For the maintainer (reviewer's question):* G11 holds the release; is a disclosed over-count enough, or should the Uganda answer be wired first?
 4. **Malawi fertilizer lines with `Applied == False` and a quantity** are summed by `nitrogen_kg` today. That is outside G11 and was not changed; it is noted for whoever owns Malawi inputs.
 
 ---
@@ -485,10 +573,12 @@ script calls them. **No cache moves, and no other lane's country moves.**
 >
 > Maintainer ruling G11 (2026-12-20, "Flag them, all countries"). `seed_kg` and `nitrogen_kg` drop every input line with no kilograms and serve the sum of the rest. They now report those plots in `attrs['seed_partial_plots']` and `attrs['nitrogen_partial_plots']`, always present:
 > - lines in scope, partitioned into used, nil (`Applied` False, zero quantity, zero nitrogen share) and omitted. Omitted lines are split by reason: `refused_organic`, `no_share`, `missing_quantity`, `missing_unit`, `currency_unit`, `no_unit_factor`, read in the transform's own order;
-> - plots and households `partial` (a lower-bound total is served) and `none` (no row), per wave;
-> - every such plot named, by reason.
+> - plots and households `partial` (a total is served without the omitted lines) and `none` (no row), per wave;
+> - every such plot named, by reason. A "plot" is the transform's own key: a household where a country has no plot level (Benin, Cote d'Ivoire, Guinea-Bissau, Senegal, Togo), and `Farm-level` / `unknown_plot` keys elsewhere. Such keys are 3,321 of the 24,596 partial seed "plots" and 7,813 of the 29,136 partial nitrogen ones (review count).
 >
-> **Served frames are unchanged.** Measured cold on all 14 `plot_inputs` countries, base `04325397a` against head: frames are equal on values, index and dtypes, and attrs differ only by the new key. Corpus: 24,596 of 244,280 served seed plots (10.1%) and 29,136 of 106,750 nitrogen plots (27.3%) are partial. Only 774 nitrogen plots (0.7% of served) are partial for a mass reason; 97.3% of the partial nitrogen plots omit only organic or unkeyed-fertilizer lines, which `NutrientCoverageWarning` already names. No warning is added (ledger §5).
+> **A partial total is a lower bound only where an omitted line was an application.** A seed line with no quantity can be a crop on which no seed was used. Uganda's `plot_inputs` keeps a seed line per roster crop and does not carry the seed-use answer (`a4aq3` / `a4aq16` / `s4aq16`, and the visit-B twins): in 2011-12 to 2019-20, 7,337 of its 10,195 partial seed plots (29.8% of the corpus's partial seed plots) and 9,905 of its 14,095 `none` seed plots omit only lines answered "No" (measured line by line; the review's plot-level join agrees, 7,337 and 9,904). Nigeria has the same, smaller (at most 222 of 926 partial plots); Ethiopia's no-quantity seed lines are mostly tree crops, which may be the same case (not established). The record reads `Applied` False as nil, so carrying the answer on `plot_inputs` corrects it with no change here: drafted as a residual, not done (it re-warms those countries).
+>
+> **Served frames are unchanged.** Measured cold on all 14 `plot_inputs` countries, base `04325397a` against head: frames are equal on values, index and dtypes, and attrs differ only by the new key. Corpus: 24,596 of 244,280 served seed plots (10.1%) and 29,136 of 106,750 nitrogen plots (27.3%) are partial. Only 774 nitrogen plots (0.7% of served) are partial for a mass reason; 97.3% of the partial nitrogen plots omit only organic (manure, compost: refused a share by policy, GH #867) or unkeyed-fertilizer lines, which `NutrientCoverageWarning` already names. No warning is added (ledger §5): the record is in `attrs` only, and a join of two results with different records (e.g. `seed_kg` with `nitrogen_kg`) drops both, by pandas' rule; `fertilizer_rate` does not carry it (residual).
 >
 > Côte d'Ivoire 2018-19: EHCVM-A's script reproduces its 115 / 402 exactly (it counts households with some lines at 350, from the base frame). This record names 100 / 398 partial and 1,003 / 1,166 no-row households after the decode, against 18 / 236 and 51 / 240 on base development. The ledger bridges the two definitions.
 >
@@ -519,6 +609,18 @@ script calls them. **No cache moves, and no other lane's country moves.**
 > | `tlu` | `.dropna()` then sum | a species with no TLU factor | `tlu_species_coverage` + `TLUCoverageWarning`, label level only |
 >
 > Proposal: one shared helper on the `_partial_plot_record` pattern (scope, nil, reasons, partial / none, names). Carry `nitrogen_partial_plots` through `fertilizer_rate`. Each function is its own cache-free read-path change. Refs #1696.
+
+## Draft residual issue 2 (round 1, PR #2223 review F1): carry the seed-use answer
+
+> **`plot_inputs`: a crop grown with no seed is served as a seed line with no quantity (Uganda, Nigeria; Ethiopia to check)**
+>
+> Follow-up to ruling G11 / PR #2223. `seed_kg`'s `attrs['seed_partial_plots']` counts a seed line with no kilograms as omitted (`missing_quantity`), and calls its plot `partial` or `none`. In Uganda most such lines are not seed at all: `uganda.plot_inputs_for_wave` keeps a seed line for every crop on the AGSEC4A/4B roster and does not read the seed-use question "Did you use any seed or seedlings for this crop?" (`a4aq3` 2011-12, `a4aq16` 2013-14 / 2015-16, `s4aq16` 2018-19 / 2019-20; visit B `a4bq3` / `a4bq16` / `s4bq16`; {1 Yes, 2 No}).
+>
+> Measured (line by line, each source row keyed as the wave script keys a served seed line, `(t, plot_id, season, j)`): of Uganda's 35,871 served seed lines with no quantity in 2011-12 to 2019-20, 35,075 (97.8%) are answered No, 243 Yes and 552 other or blank. 7,337 of 10,195 partial seed plots and 9,905 of 14,095 `none` seed plots omit only "No" lines. Nigeria's W1-W3 `s11eq3` = no covers about 2,600 of its 5,546 no-quantity seed rows (`Nigeria/_/CONTENTS.org`, "The 5,546 no-quantity rows are not inputs at all"); at most 222 of its 926 partial plots. Ethiopia's no-quantity seed lines are mostly tree crops (`pp_s4q13` = Yes on 1,063 of 1,536 mixed plots in 2013-14, 983 of 1,529 in 2015-16); ESS has no direct seed-use question that the review found, so this needs its own reading.
+>
+> Proposal: carry the answer on the seed rows as `Applied` (False for No), as Burkina Faso, Ethiopia, Malawi, Mali and Niger already carry `Applied` on `plot_inputs` (their `data_scheme.yml`). The G11 record reads `Applied` False as nil, so it then reports these lines correctly with no change to `seed_kg`. Alternatively drop a "No" row, if the maintainer prefers `plot_inputs` to hold applications only; that moves served rows.
+>
+> Cost: an edit to `uganda.py` (or a wave script) moves every Uganda table hash; Nigeria's change moves Nigeria's. No served `Seed_kg` moves (a "No" line has no kilograms either way). Acceptance: the Uganda partial / none counts fall by the figures above, give or take the 552 unanswered lines; a test per country.
 
 ## Draft line for `CotedIvoire/_/CONTENTS.org` (EHCVM-A owns the file)
 
