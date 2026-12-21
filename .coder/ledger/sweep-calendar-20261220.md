@@ -153,11 +153,45 @@ Where `calendars.py` sits: it is not tagged, but it is in two closures. (a) `fra
 
 The measurements, the hash probe and the 61-file suite ran at `034eb5c6e`. Later commits touch only `tests/`, `Ethiopia/_/CONTENTS.org` and this ledger. None of those is a hash input: `CONTENTS.org` is in `country._ORG_HASH_SKIP`, and `tests/` and `.coder/` are outside the config tree.
 
-Round 2: the measurements and hash probe ran at `32f54045a`. After it come the merge of GitHub development (`4d1450620`, whose own changes belong to PRs #2198 and #2199 and touch no Ethiopia or EthiopiaRHS code) and commits that touch only `tests/`, two `CONTENTS.org`-hash-skipped paragraphs and ledgers. The 61-file suite and the calendar tests ran at `9c05698de`, after the merge.
+Round 2: the measurements and hash probe ran at `32f54045a`. After it come the merge of GitHub development (`4d1450620`, whose own changes belong to PRs #2198 and #2199 and touch no Ethiopia or EthiopiaRHS code) and commits that touch only `tests/`, `Ethiopia/_/CONTENTS.org` (hash-skipped) and ledgers. The 61-file suite and the calendar tests ran at `9c05698de`, after the merge.
 
 ### Merge-tree (read-only, `git merge-tree --write-tree <branch> HEAD`, origin heads fetched 2026-12-20)
 
 Every branch was clean. The four that share a file with this branch: `sweep/ethiopia-2192-20261220` `8104131fa`, `sweep/a5-sale-screen-20261220` `e43ea2f1a` and `sweep/framework-20261220` `5f00a1cf1` (each touches `Ethiopia/_/CONTENTS.org`). Also clean, with no shared file: cache `09ebe74ab`, ehcvm-a `b95f77bdb`, ehcvm-b `63440d79e`, framework-g123 `5569ab5b8`, input-partial `cff6d8509`, labor-gate `930989fb7`, malawi-ethiopia `0d47d3c40`, mwe-followup `7b32c2e3f`, nigeria-niger `191d146ee`, uganda-rulings `044fd8dfb`, uganda-u15 `25cbe727c`.
+
+Round 2, at `e92c1bee8` (after the merge of GitHub development `2772e8a67`), against every `refs/heads/sweep/*` branch: 24 of 26 merge cleanly. Those that share a file with this branch, all on `Ethiopia/_/CONTENTS.org` and all clean:
+- `a5-sale-screen-20261220` `e43ea2f1a`
+- `framework-20261220` `ef6d7bbe4`
+
+Clean, with no shared file:
+- cache `63ec2458c`
+- ehcvm-a `b95f77bdb`
+- ehcvm-a-followup-20261221 `1ca619a01`
+- ehcvm-b `e779250ac`
+- ehcvm-b-main-20261221 `028757d9f`
+- ehcvm-shocks-20261218 `54107d7af`
+- ethiopia-2192 `8104131fa` (merged)
+- ethiopia-kg-20261221 `c5c94380e`
+- followups-pr-20261219 `6024393cc`
+- framework-g123 `5569ab5b8`
+- input-partial `40e8da54c`
+- labor-gate `286a323c0`
+- malawi-ethiopia `0d47d3c40`
+- metrology-20261218 `81cbbfb08`
+- mwe-followup `c88401677`
+- nigeria-niger `ef887cb04`
+- notes-20261218 `881cc6f27`
+- tanzania-20261218 `13a19f0f5`
+- tanzania-followups-20261219 `f4e2af1f4`
+- uganda-20261218 `26a357fdb`
+- uganda-rulings `25c414970`
+- uganda-u15 `753004c2c`
+
+**Two conflict, neither in a file this branch touches:** `followups-20261219` `9667ebb97` and `review-followups-20261219` `d1ee0edca`.
+- Each conflicts in `AGENTS.md`, the metrology docs, `Uganda/_/CONTENTS.org` and `tests/test_metrology_reader.py`.
+- The conflict list is identical against GitHub development `2772e8a67` and against base `04325397a`, so it predates this branch.
+- They share `Ethiopia/_/CONTENTS.org` with this branch, and that file merges cleanly.
+- Both are stale 12-19 branches: their PR #2172 follow-ups landed through `followups-pr-20261219`, which is clean here.
 
 ### Tests
 
