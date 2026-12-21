@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import doctest
 import importlib.util
+import warnings
 from datetime import date
 
 import pandas as pd
+import pytest
 
 import lsms_library.calendars as calendars
 from lsms_library.paths import countries_root
@@ -65,3 +67,31 @@ def test_w2_years_not_divisible_by_4_do_not_move():
     assert _dob(m, day=1, month="Yekatit", yy=89, age=17) == (1997, 2, 8)
     assert _dob(m, day=1, month="Meskerem", yy=5, age=1) == (2012, 9, 11)
     assert calendars.ethiopian_to_gregorian(2005, 1, 1) == date(2012, 9, 11)
+
+
+def test_w2_birth_on_23_tahsas_1936():
+    """The one W2 birth whose served Age the fix moves (see below):
+    1 Meskerem 1936 EC was 12 September 1943 (1935 EC is leap), so
+    23 Tahsas is 2 January 1944 -- not 1 January."""
+    m = _w2_mapping()
+    assert _dob(m, day=23, month="Tahsas", yy=36, age=69) == (1944, 1, 2)
+
+
+@pytest.mark.requires_s3
+def test_w2_served_age_that_the_fix_moves():
+    """Measured cold 2026-12-20, development 04325397a against the fix.
+
+    605 W2 roster rows carry a complete Ethiopian date of birth; the 169 in
+    an EC year divisible by 4 move one day later, 33 fractional ages fall by
+    0.01, and one served (Int64) Age moves: individual 12010208880040111401,
+    born 23 Tahsas 1936 EC.  Against the nominal 1 July 2013 reference the
+    age was 69.50 years, which rounds half-to-even to 70; it is now 69.49,
+    served as 69.  No household_characteristics bracket moves.
+    """
+    from lsms_library import Country
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        roster = Country("Ethiopia").household_roster(waves=["2013-14"])
+    row = roster.xs("12010208880040111401", level="pid")
+    assert row["Age"].tolist() == [69]
