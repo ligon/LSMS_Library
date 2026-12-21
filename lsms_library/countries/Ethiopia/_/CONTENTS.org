@@ -3690,7 +3690,8 @@ own data root):
 | fractional =Age= in the wave and country parquets       | 33 rows, each -0.01 years                     |
 | served =Age= (Int64)                                    | 1 row (below)                                 |
 | =household_characteristics=                             | frame-equal                                   |
-| the other 23 Ethiopia tables, all 17 EthiopiaRHS tables | frame-equal                                   |
+| the other 22 built Ethiopia tables, 17 EthiopiaRHS     | frame-equal                                   |
+| =panel_ids= (both countries)                            | not built: committed JSON, untouched          |
 
 The one served value: individual =12010208880040111401=, born 23 Tahsas 1936 EC,
 which is 2 January 1944, not 1 January.  Against the nominal 1 July 2013 its age
@@ -3704,8 +3705,11 @@ divisible by 4; and the ESS3 contact dates (EC 2008) of the GH #2192 research
 
 *Cache:* =calendars.py= is in the framework import fingerprint of
 =2013-14/_/mapping.py=, so every Ethiopia table's cache hash moves.  It is also in
-=parse_datetime='s closure, so every country's =interview_date= moves (see the
-ledger =.coder/ledger/sweep-calendar-20261220.md=).  This fix rides the pending
+=parse_datetime='s closure, so every country's =interview_date= moves, and so do
+the eight internal date and month operand cells that fold that closure
+(Burkina Faso, Mali and Niger =household_roster=; Malawi, Mali, Niger and Tanzania
+=crop_production=; Uganda =shocks=).  Every one of those is frame-equal; see the
+ledger =.coder/ledger/sweep-calendar-20261220.md=.  This fix rides the pending
 corpus re-warm (maintainer ruling, 2026-12-20).
 
 ** The placeholder
