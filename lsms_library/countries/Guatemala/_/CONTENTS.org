@@ -685,3 +685,22 @@ Storage precision matters here. The shorter fractional all-nine screen
 patterns round to exactly 10,000 and 100,000 in this single-precision
 field. The resulting 141 and ten matches can be ordinary round amounts.
 There are no exact 9,999 or 99,999 values.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2000/Data/ECV17E14.DTA= | =p14a05= | 999,999 | =assets.Value= | 2000 | 138 |
+
+This is the field of GH #2061 (the 2026-12-16 entry above).  Only the
+exact maximum 999,999 is listed.  It is below 2^24, so the float32 field
+stores it exactly and the decode adds no float32 alternate: the 141
+cells at 10,000 and the ten at 100,000, which the fractional all-nine
+screen patterns round to, are not touched and stay as round amounts, as
+#2061 asks.  The ages of 99 (=p14a03=, and the roster) are ages and are
+not decided.
