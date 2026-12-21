@@ -205,10 +205,15 @@ def _frame(country, file):
     cols = {d.variable for d in spec.decisions}
     cols |= {d.when['variable'] for d in spec.decisions if d.when}
     ruled = [(v, n) for c, f, v, n in MANIFEST if c == country and f == file]
+    listed = defaultdict(set)
+    for d in spec.decisions:
+        listed[d.variable] |= {float(c) for c in d.codes}
     rows, expect = [], defaultdict(list)
     for var, counts in ruled:
         for code in counts:
-            neighbour = code + 1 if code > 0 else code + 2
+            # A neighbour that no decision of the file lists for this variable.
+            neighbour = next(code + k for k in (1, -1, 2, -2, 3)
+                             if float(code + k) not in listed[var])
             for value, na in ((float(code), True), (float(neighbour), False)):
                 row = {c: 1.0 for c in cols}
                 row[var] = value
