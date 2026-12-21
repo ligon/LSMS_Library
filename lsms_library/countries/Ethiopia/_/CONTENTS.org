@@ -3820,6 +3820,93 @@ rows); the column is now =timestamp[us]= in the wave and country parquets
   the DDIs say anything about device calendars, so a registered basis could only be
   =modelling-choice=.  7 of 1,475 served rows.
 
+* 2026-12-20 -- W5 food recall: what the release dates, and what it does not (GH #2192)
+
+Research only; no served value changes, and no bound is put into =interview_date=.
+The question is when the Section 6A seven-day food questions were asked, for a user matching ESS5 households to weather or prices.
+Ledger, with the 68-file inventory, quotes and counts: =.coder/ledger/2192-ethiopia-w5-dates.md=.
+
+*What is not known.* No released file gives any household's date, or month, for Section 6A.
+- The household questionnaire asks for an interview date (Cover Q20, "INTERVIEWER: Please record the date of the interview. [DATE / MONTH / YEAR]", =esps_w5_hh_questionnaire_english.xls= Cover row 37; manual PDF p. 20, printed p. 19).
+- =sect_cover_hh_w5.dta= has no Q20 variable at all, not even a redacted one, and neither does the catalog's =v04_M= dictionary.
+- =sect6a_hh_w5.dta= has no date field.
+- A value scan of every text column in all 68 held files, and a name, label, value-label and format screen of every numeric column, found no other household date.
+  The scan covers the 38 files the #1038 scan above skipped; that section's class list actually names 39.
+
+*Release.* We hold =v03_M=: 68 files plus 8 documents, md5-checked on 2026-12-20.
+The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first recorded in =SOURCE.org= on 2026-12-12).
+=v04_M= has the same 68 file names, and its data were not examined.
+
+*Strongest supported bound: documentary.*
+- BID 78630 §4.2 (p. 14-15): the household questionnaire was administered "between April and June 2022", at the rural second visit and the single urban visit.
+- BID §7 (p. 22): "to avoid collecting consumption data during fasting and festive periods, the consumption module was administered after mid- May".
+- So the 6A interview fell between mid-May (the day is not stated) and 30 June 2022.
+- Its recall ("The 7 days prior to the interview", manual §3.17, PDF p. 17) therefore lies between about 8 May and 30 June 2022.
+- Only the BID says "mid-May": the survey report (78643, PDF p. 20), the DDI and BID Table 4.1 say April-June.
+- Nothing in the data confirms either end; the end date is documentary too (one PH date is 2022-07-01).
+- The rural data below agree with it in direction only. For urban households it rests on BID §7 alone (below).
+
+*The served =interview_date= dates the holder's post-harvest visit, not the food questions.*
+"Visit" in the BID, and in the #1055 note above, is the April-June round, not a day.
+- It dates 1,456 of the 2,285 rural households in the household cover (in window), and 0 of the 2,674 urban households.
+- 1,252 of those 1,456 dates (86%) fall before 9 May, and 1,380 (95%) before 16 May.
+- An aggregate fasting check points the same way. Orthodox Easter was 24 April 2022.
+  - In ESS3, whose covers carry contact dates, Orthodox-headed households first contacted during Lent (14 March-30 April 2016) report meat in the food module at 11.5% (n=192), against 31.3% (n=2,093) for those first contacted before Lent (by 6 March).
+    That benchmark pools all areas, and 157 of the 192 in-Lent households are in towns. Rural only, 0 of 35 report meat in Lent, against 20.6% (n=1,283) before.
+  - The ESS3 contact dates were converted with a converter written for this check. =lsms_library.calendars.ethiopian_to_gregorian= returns dates one day early in Ethiopian years divisible by 4, which include ESS3's EC 2008 (reported separately). With it the figures read 10.7% (n=177) and 31.9% (n=2,128). EC 2014, the W5 year, is unaffected.
+  - In W5, Orthodox-headed rural households whose PH date is on or before 16 April report meat in 6A at 35.9% (n=298). Their recall would lie wholly in Lent if 6A had been asked that day.
+    Those dated 17-24 April, also wholly in Lent, report 22.6% (n=62); pooled to 24 April the share is 33.6% (n=360). Those dated 2-15 May report 38.1% (n=63).
+  - So for most of them 6A was not asked during Lent, which points to after about 24 April. "Mid-May" rests on the BID alone.
+  - The ESS3 benchmark treats the first-contact date as the food date, which the GH #2141 entry below warns against, so the check is aggregate only.
+- Section event months mostly agree:
+  - The credit question asks "When was the loan obtained within the past 12 months?" (=s15q06a/b=, Ethiopian calendar).
+    All 1,032 dated loans fall in exactly twelve whole months, Ginbot 2013 to Miazia 2014: 102 in Miazia 2014, none in Ginbot 2014 (9 May-7 June 2022), and none in Miazia or Pagume 2013.
+    That fits Section 15 being answered in Miazia. It also fits a twelve-month window fixed for everyone, under which no Ginbot loan could be recorded whatever the interview date.
+    The questionnaire and the manual (PDF p. 62-63, printed p. 61-62) word the window as "the past 12 months", relative to the interview, and give no calendar range. A range fixed in the CAPI program would show in neither, so the release does not separate the two.
+  - Two other fields favour the first reading. Expected repayment months of unpaid loans (=s15q09a/b=) jump at Miazia: 6 in Megabit, 46 in Miazia, 80 in Ginbot. Household departures (=s1q24a/b=) fall from 75 in Megabit to 14 in Miazia and 2 in Ginbot.
+  - Not every field agrees. 11 departures are dated Sene to Pagume 2014. 13 enterprises in 13 households started in Ginbot or Sene 2014 (=s12bq08a/b=), 10 of them in one Benishangul Gumuz EA (=060206088800203=) whose PH dates are 18-29 April; 5 of those 10 say Sene, which starts on 8 June.
+  - So, for rural households, Sections 1 and 15 were mostly answered before about 9 May and 6A later, and the household questionnaire took more than one contact.
+    That reading is weaker in Afar and Somali, whose EAs were covered by mobile enumerator teams rather than resident enumerators (BID p. 15): 431 of the 2,285 rural households.
+  - For urban households, BID §4.2 says there was "a single visit", and only BID §7 puts the consumption module after mid-May. The urban data point the same way as §7 without confirming mid-May:
+    - Orthodox-headed urban households report meat in 6A at 51.2% (n=1,376), against 48.4% (n=810) in ESS3 towns before Lent and 14.0% (n=157) in Lent. So most urban 6A interviews were probably not in Lent, i.e. after about 24 April.
+    - Urban departures (27 in Megabit, 5 in Miazia, 1 in Ginbot) put the urban roster contact mostly in April. Urban loans also stop at Ginbot (104 in Megabit, 54 in Miazia, 0 in Ginbot), under the same twelve-month caveat.
+    - So urban 6A probably came after Section 1, as BID §7 implies. For urban households the mid-May window rests on BID §7 alone.
+- None of this gives a household's own date.
+
+*Community prices are a different event.*
+- =sect10a_com_w5= =cs10q04a/b/c= "DATE OF PRICE DATA COLLECTION" (432 of 433 EAs) is Ethiopian-calendar.
+  - The year is 2014 on all 432; the value labels run from "1. September" to "13. Pagume"; no day exceeds 30.
+  - Converted, the dates run 13 February to 2 June 2022: 225 in April and 200 in May, 350 before 9 May.
+  - Reading the month labels as Gregorian would move each date 7-9 days earlier.
+- Supervisors collected these prices "from one or two nearby markets with the help of sellers there" (BID p. 15-16; manual, community Section 10).
+- The price date falls inside its EA's range of PH dates in only 78 of 170 EAs, counting by calendar day with both ends included (74 if the midnight price date is compared with the PH timestamps).
+- A shared EA, or a shared visit, does not give a household's day.
+
+*Tried, and not usable per household.*
+- Child age (years and months, =s1q03a/b=) against date of birth (=s3q34_a/b/c=, Ethiopian calendar) brackets the roster contact to one month.
+  - Checked on ESS3 against recorded contact dates (converted as above), the bracket holds the first contact for 42.8% of children under 8 (142 of 332 with months under 12 and a birth year from 1995 to 2010).
+- Mover and loan months bound Sections 1 and 15, not 6A.
+
+*Exceptions.*
+- 18 rural households have only out-of-window PH dates (above).
+- One PH-dated household, =040804088800112044= (2022-06-01), has no household cover. The 1,475 above is therefore 1,474 + 1.
+- 40 post-planting households are not in the household cover (BID §7: 40 households with "only PP and livestock data").
+  4 of them also have PH-cover rows (the dated household above, and 3 whose PH date is =##N/A##=), which sits oddly with "only PP and livestock data".
+
+*For matching to weather or prices,* use the documented window: 6A asked between mid-May and 30 June 2022, recall about 8 May to 30 June 2022.
+For rural households the data agree with it in direction (not during Lent). For urban households it rests on BID §7 alone.
+The cautious bound, for any household, is the whole documented visit: 6A asked April to June 2022, recall from about 25 March.
+Treat a household's day as unknown.
+
+*Money conversion.* A monetary W5 table requested with =numeraire== (=conversion.convert=) uses an annual factor, looked up as of the served =interview_date= where one exists (=conversion._query_dates=).
+Served W5 =food_expenditures= covers 4,937 households (measured at =04325397a=):
+- 1,454 have an in-window PH date and get the 2022 factor (FX 51.756, PPP-2017 22.124). The factors are annual, so this is the factor the documented 6A window would give.
+- 18 have only an out-of-window PH date, in 2014, and get the 2014 factor (FX 19.586, PPP-2017 6.349). Their converted values are 2.6 times (FX) and 3.5 times (PPP-2017) what the 2022 factor gives.
+  They are 9 households in one Amhara EA (=030512088800206=) and 9 in one Harar EA (=130103088800103=).
+  This is a separate case from the fallback. It follows from serving their dates as recorded: GH #1055's keep-and-document ruling, with the out-of-window values counted and kept under GH #1056 (above).
+- 3,465 have no served date and fall back to 1 January 2021, the first year in the wave label (FX 43.734, PPP-2017 16.524). That fallback is tracked in GH #2197.
+- The counts from the raw files differ: 1,474 of the 4,959 household-cover households have a PH date, and 3,485 do not. 22 household-cover households, 2 of them dated, are not in served =food_expenditures=.
+
 * Nine country concatenators use actual declarations (GH #1287, 2026-10-29)
 
 The community_prices, food_coping, plot_labor, plot_features, plot_inputs,
