@@ -17,7 +17,17 @@ one long table, one row per source record and per use the instrument asks of it,
 / coded / blank / contradicts-gate), "No" served as `Quantity` 0, sold rows included
 with an identity test against `crop_production`'s sales. First PR: EHCVM-2 (Mali and
 Burkina Faso 2021-22 `s16d`, #2015) and Ethiopia section 11 (#2125). Uganda (#2108)
-is the second PR; EHCVM 2018-19 is unruled and not built.
+is the second PR; EHCVM 2018-19 is the third (ruled in scope 2026-12-21, Q5).
+
+Later rulings, 2026-12-21 (relayed by the coordinator mid-lane):
+- Q2 (UNPS use unit): the harvest record's Q6 unit and condition, `u_source =
+  'harvest-record'`. Uganda PR; nothing here.
+- Q4 (#2202): WITHHOLD the 3 Burkina derived totals in `crop_production` (a fix in
+  `sweep/agw-ehcvm-malawi-20261221`). Here the stock stays `gate-yes-blank`, Quantity
+  NA, never 0; I2 and I5 skip a total whose Quantity is NA, so they hold on both
+  sides of that merge (`5b90012f0`'s I5 allows 3 or 0).
+- Q8: one `given` token (`given_or_paid` dropped from the vocabulary).
+- Q6, Q7: Uganda questions, open.
 
 ## §2 Existing machinery (this task's area)
 The design ledger's §2 table stands (`crop-disposition-note-20261221.md`). Added or
@@ -31,6 +41,9 @@ leaned on here:
 | YAML `df_edit` hook dispatch | `country.py` `Wave.grab_data.get_data` | a callable named after the table runs on the grabber frame inside `build_context` | reuse: no Makefile rule, so no Independent Wave Leaves pin moves |
 | nested `file:` keys | `local_tools._collect_file_paths_from_block` | every `file:` in a block is hashed (Mali `unit_weights:` precedent) | reuse: Burkina's `crop_lines: file: Panel/s16c...` |
 | `ehcvm.py` | `lsms_library/ehcvm.py` | shared EHCVM code | NOT edited: eight countries import it |
+| `_eth_crop_label_map_for_wave`, `_clean_unit_label` | `countries/Ethiopia/_/ethiopia.py` | crop_production's crop table (wave-keyed overrides, GH #1252) and unit cleaner | reuse by reference (`get_formatting_functions`), ethiopia.py NOT edited (PR #2228 had just landed there) |
+| `_farm_level_rows` production_obs | `ethiopia.py` | `reported:s11:<holder>:<code>` for a Farm-level section 11 sale | reuse the coordinate, plus `:<line>` where (household, holder, code) repeats |
+| `_leaf.load_callable` | `lsms_library/_formatting_leaf.py` | bind one callable of a country `_/` module as a hook (the Ethiopia `shocks` precedent) | reuse |
 
 ## §3 Definitions & conventions in force
 - `plot_id` `Farm-level` (structural), `production_obs` `unresolved_observation`,
@@ -52,6 +65,12 @@ leaned on here:
   modules (`import lsms_library.crop_disposition as _crop_disposition`), never functions.
 - mali.py resolves its categorical tables relative to the working directory, so the Mali
   hook runs its decoders inside `contextlib.chdir(<wave>/_)`, as the script does.
+- A YAML hook sees `t` as an INDEX level (`check_adding_t`), not a column.
+- `Derivation` is never declared in a country `data_scheme.yml`
+  (`tests/test_derivations.py::test_nothing_in_a_data_scheme_names_a_derivation`).
+- Ethiopia section 11 is one line per (household, holder, crop); a line can repeat that
+  key (W2 150, W3 2, W4 12, W5 666 rows), never as an exact repeat. Section 11
+  excludes tree/fruit/root crops in W1-W3 (section 12, not read).
 
 ## §5 Reuse decision
 | quantity | decision | reason |
@@ -62,8 +81,112 @@ leaned on here:
 | Burkina crop label of codes 55/58/64 | reuse `derive_crop_code_label`; new key `Burkina_Faso::crop_disposition::crop-code-from-roster-text` | a derived value carries its table's key |
 
 ## §6 Open questions for the human
-(filled below as the build measures them)
+None blocks this PR; each is built one way and named here so it can be ruled.
+
+1. **A sale's kilograms: as recorded, or crop_production's rules?**
+   `crop_disposition.Quantity_kg` (EHCVM-2 `s16dq05c`) is served as recorded, Burkina's
+   9999 masked. `crop_production.Quantity_sold_kg` serves a 0 beside a sale as NA (Mali
+   `ehcvm_sold_kilograms`, Burkina `derive_sold_kg_estimate`) and fills a plate sale's
+   kilograms from the 2014 EMC (Burkina `emc-plate-kg`). The two differ on 4 Mali and
+   13 Burkina sales. (a) keep as recorded (built); (b) apply crop_production's rules,
+   with its keys. Recommend (a): this table serves answers, crop_production is the
+   derived view; I3 names every difference by its crop_production key. Cost of (b):
+   17 cells and two registry entries.
+2. **Ethiopia's shares (#2125's "intended sales").** W1-W3 Q22 (share of the
+   production for each use, "used (or will use)") and W4/W5 Q27 (share of the CURRENT
+   STOCK the household will use for each) are not served. They are not amounts of a
+   use of the harvest and they have two different denominators. (a) leave out (built);
+   (b) serve as rows with `Percent`, a `basis` column (`production` / `stock`) and the
+   use token; (c) a sibling table. Recommend (b) in a follow-up PR, once the vocabulary
+   for `basis` is ruled. #2125 is therefore "Addresses", not "Resolves".
+3. **Kilos plus grams, and the Birr decimal.** W1 (every use) and W2 (sale, stock) record
+   kilos and grams; crop_production's sale reads the kilo part only, and W1's sale value
+   reads `ph_s11q04_a` without the decimal `_b`. Built: `Quantity` = kilos, `Quantity_g`
+   = grams, `Value` = Birr, matching crop_production so I3 is exact. (a) keep; (b) serve
+   kilos + grams/1000 (and Birr + decimal/100) in BOTH tables under a registered key.
+   Recommend (b), ruled for both tables at once: the gram part is positive on 230 W1
+   and 182 W2 sale lines.
+4. **Planned uses in W2/W3.** Their consumption, gift, repayment, feed, seed and loss
+   questions ask what "was (or will be)" used; W1 and W4/W5 ask what was. Built: served
+   alike, said in CONTENTS and the module. (a) keep; (b) add a column saying what the
+   question covers (#2125 asks for the "source period"). Recommend (b) with question 2.
+5. **A unit recorded behind a gate No** is dropped from `u` (the instrument skipped
+   it), counted in `attrs['stray_units_behind_gate_no']`. (a) keep (built); (b) serve it
+   in `u_native`. Recommend (a).
+6. **Which uses a wave asks** is said in data_scheme.yml / CONTENTS.org, not in the
+   frame: a use not asked has no row. (a) keep; (b) an `attrs` record per wave carried
+   through `Feature()` (`feature._ATTRS_CARRIERS`). Recommend (b) later; it is read-path
+   only.
+7. **Site Q** does not screen `crop_disposition.Quantity`. Recommend adding it to
+   `quantity_audit._SCREENED_COLUMNS` on a `(t, use, u, j)` ladder in a follow-up
+   (read path, 0 hashes).
+8. **`Value` is monetary**, so `Feature()` adds a `currency` index level (as for every
+   monetary table). Stated, not a question, unless the maintainer wants the sale value
+   off this table.
+9. **Ethiopia section 12 and the permanent-crop window.** W1-W3 tree/fruit/root crops
+   have their own module (section 12), not read; W4/W5 permanent crops answer section 11
+   over a 12-month window (GH #1256), which crop_production stamps and this table does
+   not. Recommend a follow-up with question 2.
 
 ---
 ### Measurements
-(filled below)
+
+All cold, each step in its own private data root on n0168.savio4 (job 43569066),
+`--export=NONE`. Lane scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-cdb/`.
+
+**EHCVM-2 (#2015), Country API, at `b1e6f2171` (step `cdb-fr2-head`, measure_ehcvm2.py):**
+
+| | Mali 2021-22 | Burkina Faso 2021-22 |
+|---|---|---|
+| records (household x crop) | 5,068 | 6,603 (1,164 crop-less placeholders out) |
+| rows | 20,272 | 26,412 |
+| consumed | reported 5,068 (4,071 > 0, 997 zero) | reported 6,586, coded 17 |
+| given | reported 5,068 (1,975 > 0, 3,093 zero) | reported 6,601, coded 2 |
+| sold | reported 1,140, gate-no 3,928 | reported 1,545, gate-no 5,055, coded 3 |
+| stored | reported 3,271, gate-no 1,797 | reported 5,129, gate-no 1,466, gate-yes-blank 8 |
+| I3 sold identity (one-to-one on (i, crop)) | 1,140 matched; Quantity, Unit, Value equal; 4 kg differ (crop_production's 0 -> NA) | 1,548 matched (incl. 3 coded quantities with values); 13 kg differ (0 -> NA, `emc-plate-kg`) |
+| I2 derived totals = one-unit sums | 3,360 | 3,955 |
+| I4 unknown never a number | 0 | 0 |
+| #2015 filter (household-crops / >1 unit / one unit) | 4,528 / 1,168 / 3,360 | 6,209 / 2,257 / 3,952 |
+
+**Every other Mali and Burkina table frame-equal to base** (`frames_dump.py` at
+`8034b77db` vs `b1e6f2171`, `frames_cmp.py`, step `cdb-cmp1`): 47 of 47 existing
+tables `assert_frame_equal` (Mali 23, Burkina 24, every table of their schemes, derived
+ones included); the 2 others are the new `crop_disposition` tables.
+
+**Hash footprint** (`scripts-ugr/hashprobe.py`, base development `8034b77db`):
+- #2015 commits alone (`bc900bf52`): tables 51 of 561 = Mali 24/24 existing + new,
+  Burkina 25/25 existing + new; waves 56 of 2,352 = Mali 24 of 96 and Burkina 25 of 75
+  (every table's 2021-22 wave key) + 7 new keys; btf 1 (the new `crop_disposition` key);
+  fwimp 0 of 38. No other country.
+- With Ethiopia (`7abf22ba8`): tables 77 of 562 = Mali 25, Burkina 26, Ethiopia 26 (all 25
+  existing + new); waves 186 of 2,357 = Mali 28, Burkina 28, Ethiopia 130 (all 125
+  existing + 5 new); btf 1 of 46 (new key); fwimp 1 of 38 (Ethiopia: its new module imports
+  `lsms_library.crop_disposition`). EthiopiaRHS and every other country unmoved.
+- Positive control (a no-op statement inside `crop_disposition.assemble`): tables 77
+  (Mali 25, Burkina 26, Ethiopia 26), waves 181, fwimp Ethiopia 1, btf 0 -- the shared
+  module is in exactly the three countries' fingerprints. A module-level no-op moved
+  nothing (`_build_registry._norm`).
+
+**Mutants** (`mutants.sh`, step `cdb-mut3` at `5b90012f0`): baselines pass (config 34,
+full 48). All 10 killed:
+
+| mutant | tier | result |
+|---|---|---|
+| drop-use | config | 1 failed |
+| gate-no-as-na | config | 3 failed |
+| unit-in-index | config | 4 failed |
+| coded-as-zero | config | 4 failed |
+| no-record-filter | config | 1 failed |
+| gate-no-as-blank | config | 4 failed |
+| gate-ignored | config | 7 failed |
+| bf-9999-not-coded | data | 1 failed |
+| mali-stored-dropped | data | 1 failed |
+| sold-value-wrong-var | data | 1 failed |
+
+**Tests** (step `cdb-test1` at `b1e6f2171`, `-n 3 --dist=loadfile`): 592 passed, 3 failed
+-- the two use x Response count tests (StringDtype NA vs nan in `assert_series_equal`;
+fixed in `5b90012f0`, which compares plain dicts) and
+`test_derivations.py::test_nothing_in_a_data_scheme_names_a_derivation` (a
+`Derivation:` column under the country scheme; removed in `97cc51abe`). Rerun at the
+head: see below.
