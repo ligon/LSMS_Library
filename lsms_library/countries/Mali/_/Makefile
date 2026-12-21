@@ -83,14 +83,15 @@ $(VAR_DIR)/plot_inputs.parquet: plot_inputs.py ../2014-15/_/plot_inputs.parquet 
 $(VAR_DIR)/livestock.parquet: livestock.py ../2014-15/_/livestock.parquet ../2017-18/_/livestock.parquet
 	python livestock.py
 
-# plot_labor (item-level plot labor by source, GAP 3a / parity loop).  The
-# plot-labor module lives in the EACI waves only (2014-15, 2017-18).  The
-# wave pattern rule materializes each wave parquet; the country-level
-# concatenator (plot_labor.py) aggregates into var/plot_labor.parquet.
+# plot_labor (item-level plot labor by source, GAP 3a / parity loop).  All
+# four waves: the EACI plot-labor rosters (2014-15, 2017-18) and the EHCVM
+# s16a parcel grids (2018-19, 2021-22; GH #2009).  The wave pattern rule
+# materializes each wave parquet; the country-level concatenator
+# (plot_labor.py) aggregates into var/plot_labor.parquet.
 ../%/_/plot_labor.parquet: ../%/_/plot_labor.py
 	(cd $(@D) && python plot_labor.py)
 
-$(VAR_DIR)/plot_labor.parquet: plot_labor.py ../2014-15/_/plot_labor.parquet ../2017-18/_/plot_labor.parquet
+$(VAR_DIR)/plot_labor.parquet: plot_labor.py ../2014-15/_/plot_labor.parquet ../2017-18/_/plot_labor.parquet ../2018-19/_/plot_labor.parquet ../2021-22/_/plot_labor.parquet
 	python plot_labor.py
 
 # people_last7days (per-individual 7-day activity, GAP 3b / parity loop).

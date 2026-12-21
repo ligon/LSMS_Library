@@ -282,7 +282,8 @@ class TestLegacyCanBuild:
         return Country(name, preload_panel_ids=False)
 
     def test_a_declaring_wave_is_a_route(self):
-        assert self._country('CotedIvoire')._legacy_can_build('food_expenditures', ['1985-86'])
+        # 2018-19 ships a wave _/food_expenditures.py; the 1985-89 ones are retired (GH #1904).
+        assert self._country('CotedIvoire')._legacy_can_build('food_expenditures', ['2018-19'])
 
     def test_a_country_script_is_a_route(self):
         assert self._country('Nigeria')._legacy_can_build('food_quantities', None)

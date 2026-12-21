@@ -6,7 +6,7 @@ input currency and recall period. Keep the row output private.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from numbers import Integral, Real
 
 import numpy as np
@@ -17,11 +17,15 @@ from . import transformations as tr
 
 @dataclass(frozen=True)
 class ValuationSupport:
-    """Acquisition detail, selected cell totals and national sensitivity."""
+    """Acquisition detail, selected cell totals and national sensitivity.
+
+    by_current_area is None unless valuation_support was given current=.
+    """
 
     rows: pd.DataFrame
     by_support: pd.DataFrame
     sensitivity: pd.DataFrame
+    by_current_area: pd.DataFrame | None = None
 
 
 def _axis(frame, name):
@@ -143,7 +147,7 @@ def _check_geo_map(geo):
 class _Support:
     """Observe the food ladder on its positional working index (GH #1998)."""
 
-    def __init__(self, frame):
+    def __init__(self, frame, areas=None):
         self.waves = _axis(frame, "t")
         self.ids = {
             "donor_households": _axis(frame, "i"),
@@ -152,6 +156,10 @@ class _Support:
         self.level = np.full(len(frame), None, dtype=object)
         self.counts = {k: np.full(len(frame), np.nan)
                        for k in ("donor_prices", *self.ids)}
+        # GH #2085: {area: int codes per acquisition, -1 where unknown}.
+        self.areas = areas or {}
+        self.area_counts = {(area, kind): np.full(len(frame), np.nan)
+                            for area in self.areas for kind in ("same", "unknown")}
 
     def prepare(self, candidate, has_quantity, has_unit):
         self.eligible = candidate & has_quantity & has_unit
@@ -197,6 +205,19 @@ class _Support:
                 distinct = (pd.Series(raw, dtype=object).where(usable)
                             .groupby(keys, sort=False).transform("nunique"))
                 self.counts[name][take] = distinct.to_numpy()[take]
+        households = pd.Series(self.ids["donor_households"], dtype=object)
+        for area, code in self.areas.items():
+            # GH #2085. Of the households whose prices form the selected
+            # cell, those whose current label equals the recipient's own,
+            # and those with no usable current label.
+            known = pd.Series(code >= 0)
+            same = (households.where(usable & known)
+                    .groupby(keys + [pd.Series(code)], sort=False).transform("nunique"))
+            unknown = (households.where(usable & ~known)
+                       .groupby(keys, sort=False).transform("nunique"))
+            self.area_counts[area, "same"][take] = np.where(
+                code >= 0, same.to_numpy(dtype=float), np.nan)[take]
+            self.area_counts[area, "unknown"][take] = unknown.to_numpy(dtype=float)[take]
 
     def attach(self, rows):
         imputed = rows.ValuationSource.eq("median_price").to_numpy()
@@ -208,6 +229,124 @@ class _Support:
         rows["valuation_level"] = self.level
         for name, values in self.counts.items():
             rows[name] = pd.array(values, dtype="Int64")
+        for area, code in self.areas.items():
+            same = self.area_counts[area, "same"]
+            unknown = self.area_counts[area, "unknown"]
+            status = np.select(
+                [~imputed, code < 0, same > 0, unknown > 0],
+                [None, "unknown", "same", "unknown"], default="elsewhere")
+            names = _area_columns(area)
+            if any(name in rows.columns for name in names):
+                raise ValueError(f"The acquisitions already carry a column named "
+                                 f"like the {area!r} support columns {names}.")
+            rows[names[0]] = pd.array(same, dtype="Int64")
+            rows[names[1]] = pd.array(unknown, dtype="Int64")
+            rows[names[2]] = pd.array(status, dtype="string")
+
+
+def _area_columns(area):
+    """Row columns for one current-area label (GH #2085)."""
+    return (f"donor_households_same_{area}", f"donor_households_unknown_{area}",
+            f"current_{area}_support")
+
+
+def _exact_key(x):
+    """A lookup key that keeps 1, 1.0 and '1' apart (GH #2085)."""
+    if isinstance(x, (bool, np.bool_)):
+        return ("bool", bool(x))
+    if isinstance(x, Integral):
+        return ("int", int(x))
+    if isinstance(x, Real):
+        return ("real", float(x))
+    if isinstance(x, str):
+        return ("str", str(x))
+    return (type(x).__name__, x)
+
+
+def _current_areas(frame, current):
+    """Per-acquisition current-area codes from a (t, i) table (GH #2085).
+
+    Returns {area name: int64 codes aligned to the acquisitions}, -1 where
+    the household's current label is missing, blank, in conflict across its
+    copies, or the household is absent from *current*.  A District is
+    compared within its Region where both are supplied
+    (tr.PURCHASE_GAP_QUALIFIED_GEO), so a bare code reused across Regions
+    does not match.
+    """
+    if not isinstance(current, pd.DataFrame):
+        raise ValueError("current= must be a DataFrame indexed by (t, i).")
+    households = _axis(frame, "i")
+    if households is None:
+        raise ValueError("current= needs household identifiers 'i' on the acquisitions.")
+    names = current.index.names
+    if any(names.count(k) + current.columns.tolist().count(k) != 1 for k in ("t", "i")):
+        raise ValueError("Index current= by (t, i), each exactly once.")
+    areas = [c for c in current.columns if c not in ("t", "i")]
+    if not areas:
+        raise ValueError("current= has no area column.")
+    if len({str(c) for c in areas}) != len(areas):
+        raise ValueError("Provide distinct current= area labels after conversion to strings.")
+    def known(x):
+        if isinstance(x, str):
+            return bool(x.strip())
+        return x is not None and not pd.isna(x)
+
+    labels = {area: [_exact_key(x) if known(x) else None
+                     for x in current[area].to_numpy(dtype=object)]
+              for area in areas}
+    for area in areas:
+        qualifier = tr.PURCHASE_GAP_QUALIFIED_GEO.get(str(area))
+        if qualifier in labels:
+            labels[area] = [None if a is None or q is None else (q, a)
+                            for a, q in zip(labels[area], labels[qualifier])]
+    keys = [None if pd.isna(t) or pd.isna(i) else (_exact_key(t), _exact_key(i))
+            for t, i in zip(_axis(current, "t"), _axis(current, "i"))]
+    acquisitions = [None if pd.isna(t) or pd.isna(i) else (_exact_key(t), _exact_key(i))
+                    for t, i in zip(_axis(frame, "t"), households)]
+    out = {}
+    for area, values in labels.items():
+        seen = {}
+        for key, value in zip(keys, values):
+            if key is not None:
+                seen.setdefault(key, set()).add(value)
+        # Copies of one household that disagree, or a missing copy beside a
+        # known one, leave the household's location unknown.
+        located = {k: next(iter(v)) for k, v in seen.items() if len(v) == 1}
+        codes, index = np.full(len(frame), -1, dtype=np.int64), {}
+        for pos, key in enumerate(acquisitions):
+            value = located.get(key)
+            if value is not None:
+                codes[pos] = index.setdefault(value, len(index))
+        out[str(area)] = codes
+    if not any(k in seen for k in acquisitions if k is not None):
+        raise ValueError("No acquisition's (t, i) appears in current=. Use the same "
+                         "wave and household identifiers on both sides.")
+    return out
+
+
+def _by_current_area(scope, rows, areas):
+    """Imputed money by selected level and current-area support (GH #2085)."""
+    groups = list(scope.columns)
+    imputed = rows.ValuationSource.eq("median_price").to_numpy()
+    households = _axis(rows, "i")
+    tables = []
+    for area in areas:
+        status = rows[_area_columns(area)[2]].to_numpy(dtype=object)
+        cells = scope.assign(valuation_level=rows.valuation_level.to_numpy(),
+                             area=area, support=status,
+                             household=pd.Series(households, dtype=object).to_numpy(),
+                             amount=rows.Expenditure.to_numpy(dtype=float, na_value=np.nan)).loc[imputed]
+        table = (cells.groupby(groups + ["valuation_level", "area", "support"],
+                               observed=True, sort=False, dropna=False)
+                 .agg(acquisitions=("amount", "size"),
+                      households=("household", "nunique"),
+                      imputed=("amount", "sum"))
+                 .reset_index())
+        tables.append(table)
+    columns = groups + ["valuation_level", "area", "support",
+                        "acquisitions", "households", "imputed"]
+    return (pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=columns)
+            ).sort_values(groups + ["area", "valuation_level", "support"], ignore_index=True)
 
 
 def _summarize(scope, rows, purchased, minima):
@@ -253,7 +392,7 @@ def _summarize(scope, rows, purchased, minima):
 
 
 def valuation_support(food, *, waves=None, geo=None, threshold=10,
-                      national_minima=(1, 5, 10)):
+                      national_minima=(1, 5, 10), current=None):
     """Explain the price evidence behind optional median-valued expenditures.
 
     Pass a Country for the same geographic ladder as food_expenditures,
@@ -292,6 +431,27 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     describe rows, households and clusters at this valuation step. They
     cannot establish how many independent prices underlie those inputs.
     No scenario changes the rows or the serving rule.
+
+    current= (GH #2085) is an optional table indexed by (t, i) whose
+    columns give each household's reported location, for example
+    Country("Malawi").sample(waves=w)[["District", "Region"]] (the cover
+    labels). Those are a wave's reported labels, which need not be where a
+    household lived that wave: Malawi's 2016-17 panel cover records the
+    baseline location (docs/guide/country.md). current= never enters the ladder. A sampling cluster v can hold
+    households that have since moved (Malawi's retained IHPS panel), so a
+    price matched on v need not come from the recipient's current area.
+    For each area column and each imputed acquisition, rows then show
+    donor_households_same_<area> (households in the selected cell whose
+    current label equals the recipient's), donor_households_unknown_<area>
+    (those with no usable label) and current_<area>_support: "same", "elsewhere"
+    (every donor household located, none in the recipient's area) or
+    "unknown" (the recipient is not located, or no located donor matches
+    and some are not located). A label that is missing, blank or differs
+    between a household's copies counts as unknown. A District is compared
+    within its Region when both are supplied. by_current_area totals the
+    imputed acquisitions, households and money by selected level, area and
+    support. These counts describe reported locations, not where a purchase
+    took place.
     """
     minima = tuple(national_minima)
     if any(isinstance(n, bool) or not isinstance(n, Integral) or n < 1
@@ -309,7 +469,8 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
         geo = food._valuation_geo(waves)
     _check_geo_map(geo)
     scope = _scope(frame)
-    observer = _Support(frame)
+    areas = None if current is None else _current_areas(frame, current)
+    observer = _Support(frame, areas)
     rows = tr.food_acquired_valued(
         frame, "median_price", geo=geo, threshold=threshold, _support=observer)
     # The estimator promotes a unit column to an extra index level.
@@ -320,7 +481,10 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
         rows.index = frame.index
     observer.attach(rows)
     purchased = pd.Series(_axis(frame, "s")).eq("purchased")
-    return _summarize(scope, rows, purchased.fillna(False).to_numpy(dtype=bool), minima)
+    result = _summarize(scope, rows, purchased.fillna(False).to_numpy(dtype=bool), minima)
+    if areas is None:
+        return result
+    return replace(result, by_current_area=_by_current_area(scope, rows, list(areas)))
 
 
 @dataclass(frozen=True)

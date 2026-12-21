@@ -4276,7 +4276,7 @@ class Country:
             raise KeyError(
                 f"{self.name} has no derivation {key!r}; registered: "
                 f"{sorted(records)}")
-        frame = _call_derivation_inputs(records[key], wave=wave)
+        frame = _call_derivation_inputs(records[key], wave=wave, country=self.name)
         if (
             isinstance(frame.index, pd.MultiIndex)
             and {'t', 'i'} <= set(frame.index.names)   # id_walk needs both
@@ -6331,6 +6331,11 @@ class Country:
                 country_parts.append("prepared-date-receipts=" +
                                      explicit_build_dependency_fingerprint(
                                          _nigeria_prepared_date_reports))
+                # GH #2037: the W5 shape owner decides which columns the
+                # strict Make route serves; hashed here, not in every table.
+                country_parts.append("w5-date-shape-owner=" +
+                                     explicit_build_dependency_fingerprint(
+                                         _nigeria_w5_date_shape_owner))
             elif method_name == "crop_production" and self.name in {"Tanzania", "Niger"}:
                 collector = (_tanzania_prepared_crop_month_reports if self.name == "Tanzania"
                              else _niger_prepared_crop_month_reports)
@@ -8121,6 +8126,54 @@ class Country:
         empty.index = empty.index.set_levels(pd.Index([], dtype=pd.StringDtype()), level='v')
         return self._finalize_result(empty, served_scheme, method_name, currency=currency)
 
+    def _niger_ecvma_plot_features_answer(self, selected, method_name, currency):
+        """Answer a request for Niger's ECVMA visits only, with no rows (GH #1944).
+
+        2011-12 and 2014-15 have no ``plot_features`` producer: no wave script
+        and no YAML block. The country compiler skips them and reads the two
+        EHCVM Wave outputs, so a cold old-only request ran it against outputs
+        nothing had built and raised ``CalledProcessError``; a warm root
+        answered 0 rows from the all-waves parquet. The proof is the reviewed
+        physical-absence check of the mixed route, asked of every registered
+        visit as Tanzania's old-crop answer asks its own. Every requested
+        visit must be one it certifies; any other request, a failed proof
+        (changed registry, script, YAML, stage, Makefile, backend, no-cache or
+        Make flags) and ``assume_cache_fresh`` keep the ordinary route.
+
+        Deliberately OUTSIDE the fingerprinted orchestrator, like
+        :meth:`_nigeria_w5_nonfood_answer`: it decides only whether a request
+        is answered with the declared empty frame, which is written nowhere
+        and stamps no coverage, so it determines no cached byte.
+        """
+        old = frozenset(('2011-12', '2014-15'))
+        # Both tests are SUBSET tests, never intersections: every requested
+        # visit must be an ECVMA visit, and every one must be certified by the
+        # proof (a proof of one visit does not answer a request for both).
+        if ((self.name, method_name) != ('Niger', 'plot_features') or not selected
+                or not set(map(str, selected)) <= old or self.assume_cache_fresh):
+            return None
+        if not set(map(str, selected)) <= self._owned_mixed_wave_absences(method_name, self.waves):
+            return None
+        # The proof certifies the absent visits' producers, not what the
+        # country compiler reads.  Pin the reviewed compiler, which reads only
+        # the declared EHCVM Wave outputs, so a changed one keeps the ordinary
+        # route.  A literal here moves no hash: this function is outside every
+        # build closure (_build_registry._EXCLUDED_CALLABLES).
+        compiler = self.file_path / '_' / f'{method_name}.py'
+        try:
+            if (compiler.is_symlink() or hashlib.sha256(compiler.read_bytes()).hexdigest()
+                    != '35e33085837201c3dc965ad0ec02b245002cd270f080f33a4de7f29a3fd200f8'):
+                return None
+        except OSError:
+            return None
+        scheme = self._materialization_entry(method_name)
+        # The served v level, as the nonfood answer gives it, so finalization
+        # need not open every Sample visit for a zero-row join.
+        served_scheme = {**scheme, 'index': '(t, v, i, plot_id)'}
+        empty = _empty_declared_frame(served_scheme)
+        empty.index = empty.index.set_levels(pd.Index([], dtype=pd.StringDtype()), level='v')
+        return self._finalize_result(empty, served_scheme, method_name, currency=currency)
+
     def _serve_with_proven_empty_visits(self, waves, method_name: str,
                                         currency: str | None = None):
         """Answer a table request; a wholly proven-empty one needs no builder (GH #1829).
@@ -8162,6 +8215,9 @@ class Country:
         backend = os.getenv("LSMS_BUILD_BACKEND", "dvc").lower()
         if backend == "dvc":
             absent = self._nigeria_w5_nonfood_answer(selected, method_name, currency)
+            if absent is not None:
+                return absent
+            absent = self._niger_ecvma_plot_features_answer(selected, method_name, currency)
             if absent is not None:
                 return absent
         eth_month = (self.name, method_name) == ("Ethiopia", "crop_production")
@@ -13758,7 +13814,7 @@ def _niger_prepared_crop_month_reports(root, prepared, ownership):
 
 
 _MALI_CROP_MAKE_WAVES = ("2014-15", "2017-18", "2018-19", "2021-22")
-_MALI_CROP_MAKE_DIGEST = "7709d73f3ab7c60a97387ff385db8602ad8560fd1e052cf18f61cf743253f2e6"
+_MALI_CROP_MAKE_DIGEST = "a5b786e2cc5c5dc52f36c440196c7d07d3dc471585b41066cce389b674c4cd26"
 _MALI_CROP_MAKE_SCRIPT_DIGESTS = {
     "2014-15": "b966cc07e5a95e23ebdf3f9d8cc04dc19b54dc6c937b1122870fe863b763f11f",
     "2017-18": "d4aab37bd6e6879a2a06562b2d286939c45ad36230d9e14da39bcb679cd8146f",

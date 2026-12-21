@@ -3660,6 +3660,77 @@ Review that release choice separately from the choice of an =Age= reference.
 Neither change has been made, and the other waves' date coverage and sources are unchanged.
 See [[https://github.com/ligon/LSMS_Library/issues/1045][GH #1045]] and the [[file:../../../../.coder/ledger/1045-ethiopia-w2-age-reference.md][ESS2 age-reference ledger]].
 
+** 2026-12-20 -- ESS2 dates of birth and the Ethiopian leap year (GH #2204)
+
+*The idiosyncrasy.*  ESS2 records date of birth in the Ethiopian calendar: a
+day (=hh_s1q04g_1=), an Amharic month name (=hh_s1q04g_2=, 13 months, Pagume
+the last) and a two-digit EC year (=hh_s1q04g_3=).  It is the only Ethiopian
+date the library converts day by day (=2013-14/_/mapping.py= ->
+=lsms_library.calendars=).  ESS3's birth-date triplet mixes an EC year with a
+Gregorian month name and is not read; W4/W5 =interview_date= is a Gregorian
+CAPI timestamp; crop months are relabelled month by month (=_greg_month=), with
+no day arithmetic.
+
+*The defect.*  =calendars.is_ethiopian_leap_year= returned =year % 4 == 0=, and
+the leap-day count agreed with it, so every date in an EC year divisible by 4
+converted one day early.  The rule is =year % 4 == 3=: Pagume has 6 days in
+1999, 2003, 2007 ... EC, and 1 Meskerem 2000 was 12 September 2007.  Fixed, with
+the tests pinned to a literal New Year table and to a Julian-calendar
+derivation that shares no code with the converter.
+
+*A second defect, found in review (PR #2222).*  The month lookup
+(=calendars._ETH_MONTH_LOOKUP=) did not know the spellings ESS2 uses for months 8
+and 12, =Miaziya= (33 rows) and =Nehassie= (25 rows), so every ESS2 birth in
+Miyazya or Nehase was treated as undated and served its reported age.  Both
+spellings are now read; every other spelling in =hh_s1q04g_2= already was.  Day
+99 is a missing code and stays undated.
+
+*What moved, measured cold* (development =04325397a= against both fixes, each in
+its own data root):
+
+| what                                                      | moved                                       |
+|-----------------------------------------------------------+---------------------------------------------|
+| W2 roster rows with a day, a month and an EC year         | 687 of 26,158                               |
+| ... convertible before                                    | 605; the other 82 are 50 spelled =Miaziya= or =Nehassie= and 32 with day 99 (7 of them also so spelled) |
+| ... convertible now                                       | 655; the 32 with day 99 stay undated        |
+| ... of the 605, born in an EC year divisible by 4         | 169, each born one day later (EC 1900 to 2004) |
+| ... of the 605, born in any other EC year                 | 0 of 436                                    |
+| ... newly dated (the two spellings)                       | 50, 9 of them in an EC year divisible by 4  |
+| Pagume 6 births                                           | none in the release (4 Pagume births, days 1 and 5) |
+| fractional =Age= in the wave and country parquets         | 70 rows: 33 by -0.01 years (leap year), 37 newly from a date of birth (spellings) |
+| served =Age= (Int64)                                      | 14 rows: 1 from the leap year, 13 from the spellings (below) |
+| =household_characteristics=                               | 2 households (below)                        |
+| the other 22 built Ethiopia tables, 17 EthiopiaRHS        | frame-equal                                 |
+| =panel_ids= (both countries)                              | not built: committed JSON, untouched        |
+
+The leap year moves one served value: individual =12010208880040111401=, born 23
+Tahsas 1936 EC, which is 2 January 1944, not 1 January.  Against the nominal 1
+July 2013 its age was 69.50 years, served as 70; it is now 69.49, served as 69,
+because the age crossed a half-year.  The person stays in the 51+ bracket.
+
+The spellings move 13 served ages by a year, 12 down and 1 up.  The twelve are
+younger measured from the date of birth to the nominal 1 July 2013 than the age
+reported at the February-April 2014 interview, seven to ten months later
+(section above); the conversions themselves are right.
+Two of the 13 cross a =household_characteristics= bracket, both boys: household
+=03020501907018= moves one from =M 09-13= to =M 04-08= (9 to 8), and household
+=12030100107200= one from =M 14-18= to =M 09-13= (14 to 13).  The 14 ages and the
+two households are pinned in =tests/test_gh2204_ethiopian_leap.py=.
+
+*Not affected:* the 2026-11-03 readings of W5's 2014-01, 2014-04 and 2014-07 rows
+as Ethiopian dates (=** Out-of-window dates= below), because 2014 EC is not
+divisible by 4; and the ESS3 contact dates (EC 2008) of the GH #2192 research
+(PR #2198), which that research converted with its own converter.
+
+*Cache:* =calendars.py= is in the framework import fingerprint of
+=2013-14/_/mapping.py=, so every Ethiopia table's cache hash moves.  It is also in
+=parse_datetime='s closure, so every country's =interview_date= moves, and so do
+the eight internal date and month operand cells that fold that closure
+(Burkina Faso, Mali and Niger =household_roster=; Malawi, Mali, Niger and Tanzania
+=crop_production=; Uganda =shocks=).  Every one of those is frame-equal; see the
+ledger =.coder/ledger/sweep-calendar-20261220.md=.  This fix rides the pending
+corpus re-warm (maintainer ruling, 2026-12-20).
+
 ** The placeholder
 
 =##N/A##= is the Survey Solutions export marker for an unrecorded
@@ -3819,6 +3890,93 @@ rows); the column is now =timestamp[us]= in the wave and country parquets
   by EA it also converts the 2, by year it also converts all 11.  Neither the BIDs nor
   the DDIs say anything about device calendars, so a registered basis could only be
   =modelling-choice=.  7 of 1,475 served rows.
+
+* 2026-12-20 -- W5 food recall: what the release dates, and what it does not (GH #2192)
+
+Research only; no served value changes, and no bound is put into =interview_date=.
+The question is when the Section 6A seven-day food questions were asked, for a user matching ESS5 households to weather or prices.
+Ledger, with the 68-file inventory, quotes and counts: =.coder/ledger/2192-ethiopia-w5-dates.md=.
+
+*What is not known.* No released file gives any household's date, or month, for Section 6A.
+- The household questionnaire asks for an interview date (Cover Q20, "INTERVIEWER: Please record the date of the interview. [DATE / MONTH / YEAR]", =esps_w5_hh_questionnaire_english.xls= Cover row 37; manual PDF p. 20, printed p. 19).
+- =sect_cover_hh_w5.dta= has no Q20 variable at all, not even a redacted one, and neither does the catalog's =v04_M= dictionary.
+- =sect6a_hh_w5.dta= has no date field.
+- A value scan of every text column in all 68 held files, and a name, label, value-label and format screen of every numeric column, found no other household date.
+  The scan covers the 38 files the #1038 scan above skipped; that section's class list actually names 39.
+
+*Release.* We hold =v03_M=: 68 files plus 8 documents, md5-checked on 2026-12-20.
+The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first recorded in =SOURCE.org= on 2026-12-12).
+=v04_M= has the same 68 file names, and its data were not examined.
+
+*Strongest supported bound: documentary.*
+- BID 78630 §4.2 (p. 14-15): the household questionnaire was administered "between April and June 2022", at the rural second visit and the single urban visit.
+- BID §7 (p. 22): "to avoid collecting consumption data during fasting and festive periods, the consumption module was administered after mid- May".
+- So the 6A interview fell between mid-May (the day is not stated) and 30 June 2022.
+- Its recall ("The 7 days prior to the interview", manual §3.17, PDF p. 17) therefore lies between about 8 May and 30 June 2022.
+- Only the BID says "mid-May": the survey report (78643, PDF p. 20), the DDI and BID Table 4.1 say April-June.
+- Nothing in the data confirms either end; the end date is documentary too (one PH date is 2022-07-01).
+- The rural data below agree with it in direction only. For urban households it rests on BID §7 alone (below).
+
+*The served =interview_date= dates the holder's post-harvest visit, not the food questions.*
+"Visit" in the BID, and in the #1055 note above, is the April-June round, not a day.
+- It dates 1,456 of the 2,285 rural households in the household cover (in window), and 0 of the 2,674 urban households.
+- 1,252 of those 1,456 dates (86%) fall before 9 May, and 1,380 (95%) before 16 May.
+- An aggregate fasting check points the same way. Orthodox Easter was 24 April 2022.
+  - In ESS3, whose covers carry contact dates, Orthodox-headed households first contacted during Lent (14 March-30 April 2016) report meat in the food module at 11.5% (n=192), against 31.3% (n=2,093) for those first contacted before Lent (by 6 March).
+    That benchmark pools all areas, and 157 of the 192 in-Lent households are in towns. Rural only, 0 of 35 report meat in Lent, against 20.6% (n=1,283) before.
+  - The ESS3 contact dates were converted with a converter written for this check. =lsms_library.calendars.ethiopian_to_gregorian= returned dates one day early in Ethiopian years divisible by 4 before GH #2204, and those include ESS3's EC 2008. With the old converter the figures read 10.7% (n=177) and 31.9% (n=2,128). EC 2014, the W5 year, is unaffected.
+  - In W5, Orthodox-headed rural households whose PH date is on or before 16 April report meat in 6A at 35.9% (n=298). Their recall would lie wholly in Lent if 6A had been asked that day.
+    Those dated 17-24 April, also wholly in Lent, report 22.6% (n=62); pooled to 24 April the share is 33.6% (n=360). Those dated 2-15 May report 38.1% (n=63).
+  - So for most of them 6A was not asked during Lent, which points to after about 24 April. "Mid-May" rests on the BID alone.
+  - The ESS3 benchmark treats the first-contact date as the food date, which the GH #2141 entry below warns against, so the check is aggregate only.
+- Section event months mostly agree:
+  - The credit question asks "When was the loan obtained within the past 12 months?" (=s15q06a/b=, Ethiopian calendar).
+    All 1,032 dated loans fall in exactly twelve whole months, Ginbot 2013 to Miazia 2014: 102 in Miazia 2014, none in Ginbot 2014 (9 May-7 June 2022), and none in Miazia or Pagume 2013.
+    That fits Section 15 being answered in Miazia. It also fits a twelve-month window fixed for everyone, under which no Ginbot loan could be recorded whatever the interview date.
+    The questionnaire and the manual (PDF p. 62-63, printed p. 61-62) word the window as "the past 12 months", relative to the interview, and give no calendar range. A range fixed in the CAPI program would show in neither, so the release does not separate the two.
+  - Two other fields favour the first reading. Expected repayment months of unpaid loans (=s15q09a/b=) jump at Miazia: 6 in Megabit, 46 in Miazia, 80 in Ginbot. Household departures (=s1q24a/b=) fall from 75 in Megabit to 14 in Miazia and 2 in Ginbot.
+  - Not every field agrees. 11 departures are dated Sene to Pagume 2014. 13 enterprises in 13 households started in Ginbot or Sene 2014 (=s12bq08a/b=), 10 of them in one Benishangul Gumuz EA (=060206088800203=) whose PH dates are 18-29 April; 5 of those 10 say Sene, which starts on 8 June.
+  - So, for rural households, Sections 1 and 15 were mostly answered before about 9 May and 6A later, and the household questionnaire took more than one contact.
+    That reading is weaker in Afar and Somali, whose EAs were covered by mobile enumerator teams rather than resident enumerators (BID p. 15): 431 of the 2,285 rural households.
+  - For urban households, BID §4.2 says there was "a single visit", and only BID §7 puts the consumption module after mid-May. The urban data point the same way as §7 without confirming mid-May:
+    - Orthodox-headed urban households report meat in 6A at 51.2% (n=1,376), against 48.4% (n=810) in ESS3 towns before Lent and 14.0% (n=157) in Lent. So most urban 6A interviews were probably not in Lent, i.e. after about 24 April.
+    - Urban departures (27 in Megabit, 5 in Miazia, 1 in Ginbot) put the urban roster contact mostly in April. Urban loans also stop at Ginbot (104 in Megabit, 54 in Miazia, 0 in Ginbot), under the same twelve-month caveat.
+    - So urban 6A probably came after Section 1, as BID §7 implies. For urban households the mid-May window rests on BID §7 alone.
+- None of this gives a household's own date.
+
+*Community prices are a different event.*
+- =sect10a_com_w5= =cs10q04a/b/c= "DATE OF PRICE DATA COLLECTION" (432 of 433 EAs) is Ethiopian-calendar.
+  - The year is 2014 on all 432; the value labels run from "1. September" to "13. Pagume"; no day exceeds 30.
+  - Converted, the dates run 13 February to 2 June 2022: 225 in April and 200 in May, 350 before 9 May.
+  - Reading the month labels as Gregorian would move each date 7-9 days earlier.
+- Supervisors collected these prices "from one or two nearby markets with the help of sellers there" (BID p. 15-16; manual, community Section 10).
+- The price date falls inside its EA's range of PH dates in only 78 of 170 EAs, counting by calendar day with both ends included (74 if the midnight price date is compared with the PH timestamps).
+- A shared EA, or a shared visit, does not give a household's day.
+
+*Tried, and not usable per household.*
+- Child age (years and months, =s1q03a/b=) against date of birth (=s3q34_a/b/c=, Ethiopian calendar) brackets the roster contact to one month.
+  - Checked on ESS3 against recorded contact dates (converted as above), the bracket holds the first contact for 42.8% of children under 8 (142 of 332 with months under 12 and a birth year from 1995 to 2010).
+- Mover and loan months bound Sections 1 and 15, not 6A.
+
+*Exceptions.*
+- 18 rural households have only out-of-window PH dates (above).
+- One PH-dated household, =040804088800112044= (2022-06-01), has no household cover. The 1,475 above is therefore 1,474 + 1.
+- 40 post-planting households are not in the household cover (BID §7: 40 households with "only PP and livestock data").
+  4 of them also have PH-cover rows (the dated household above, and 3 whose PH date is =##N/A##=), which sits oddly with "only PP and livestock data".
+
+*For matching to weather or prices,* use the documented window: 6A asked between mid-May and 30 June 2022, recall about 8 May to 30 June 2022.
+For rural households the data agree with it in direction (not during Lent). For urban households it rests on BID §7 alone.
+The cautious bound, for any household, is the whole documented visit: 6A asked April to June 2022, recall from about 25 March.
+Treat a household's day as unknown.
+
+*Money conversion.* A monetary W5 table requested with =numeraire== (=conversion.convert=) uses an annual factor, looked up as of the served =interview_date= where one exists (=conversion._query_dates=).
+Served W5 =food_expenditures= covers 4,937 households (measured at =04325397a=):
+- 1,454 have an in-window PH date and get the 2022 factor (FX 51.756, PPP-2017 22.124). The factors are annual, so this is the factor the documented 6A window would give.
+- 18 have only an out-of-window PH date, in 2014, and get the 2014 factor (FX 19.586, PPP-2017 6.349). Their converted values are 2.6 times (FX) and 3.5 times (PPP-2017) what the 2022 factor gives.
+  They are 9 households in one Amhara EA (=030512088800206=) and 9 in one Harar EA (=130103088800103=).
+  This is a separate case from the fallback. It follows from serving their dates as recorded: GH #1055's keep-and-document ruling, with the out-of-window values counted and kept under GH #1056 (above).
+- 3,465 have no served date and fall back to 1 January 2021, the first year in the wave label (FX 43.734, PPP-2017 16.524). That fallback is tracked in GH #2197.
+- The counts from the raw files differ: 1,474 of the 4,959 household-cover households have a PH date, and 3,485 do not. 22 household-cover households, 2 of them dated, are not in served =food_expenditures=.
 
 * Nine country concatenators use actual declarations (GH #1287, 2026-10-29)
 
@@ -4830,6 +4988,77 @@ Served equals the raw =sect11= + =sect12= sum in every wave, less three things t
 - *Nigeria's ruling A is not extended.*  After the served-line count, 52 W1 §11 sales (46,703 Birr) sit on Farm-level with exactly one line stating a harvest among several served ones: every W1 line has a unit, because W1 fixes kilos, so a line with no quantity is still served.  No other wave has any.  212 + 182 sales on a lone line stating no harvest keep it, unlike Nigeria.
 
 =Derivation= gains =hh-crop-sale-single-row= on the §9 rows already holding a §11 sale, beside any window key, and that and =Unit_sold= are all that move on them.
+
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen.  It names
+a served =crop_production= row whose =Quantity_sold= exceeds its =Quantity=.
+It runs only on the pairs a country declares comparable in
+=_/comparable_sets.yml=, which is not a build input (=.yml=).  The screen is
+=lsms_library/comparable_sets.py=, and it reports on Site Q's channels:
+=quantity_reports()=, =SaleAboveHarvestWarning=, =LSMS_QUANTITY_STRICT=.  No
+value moves.
+
+*The idiosyncrasy.*  A §11 sale is asked per holder and crop.  It sits on a §9
+row only where the holder-crop has one served §9 line.  Its quantity sits
+there only where the sale's unit equals =u= (above, "=Quantity_sold= on a §9
+row stays as it is").  Every other sale is a =Farm-level= row (GH #1457).
+
+The set is GH #2140's:
+- the five cereals Barley, Maize, Sorghum, Teff and Wheat, which are
+  temporary crops, so the W4/W5 permanent-crop window (GH #1256) does not
+  reach them;
+- =u = 'Kg'= on both sides;
+- §9 lines (=reported:crop_code:= in W2/W3, =reported:crop_id:= in W4/W5);
+- positive receipts;
+- 2013-14 to 2021-22.
+
+2011-12 is not declared: its §9 is short, and 821 of its 1,754 §11 sales have
+no §9 row (GH #1570).
+
+*2013-14's grams.*  W2 §11 records the sale as kilos (=ph_s11q03_a=) plus
+grams (=ph_s11q03_b=), and the library serves the kilos only ("the unread
+GRAMS component", below).  The issue adds the grams.  The set therefore
+declares =understated_by_up_to: 0.999=: the served sale can be up to 0.999 kg
+short of the recorded one.  A pair the shortfall could carry above the
+harvest is counted =indeterminate= and not judged.  A pair served above is
+above on the recorded answer too, so no flag is false.  The cost is 13
+pairs.  Of them, 1 is above on the issue's rule, Barley 50 kg harvested
+against 50 kg plus grams sold.  The other 12 have grams of 0 or blank, and the
+screen cannot tell those from the one.
+
+Measured cold on the served frame at base =04325397a= (node step =a5-m3=):
+
+| wave    | sale rows | Farm-level | outside set (crop) | no sale quantity | unit outside set (not Kg) | other uncheckable | indeterminate | judged | above | above 2x | GH #2140 |
+|---------+-----------+------------+--------------------+------------------+---------------------------+-------------------+---------------+--------+-------+----------+----------|
+| 2013-14 |     5,079 |      2,171 |              2,280 |              473 |                         0 |                 0 |            13 |    142 |    12 |       10 | 13 / 152 |
+| 2015-16 |     4,595 |      2,161 |              1,974 |              185 |                       235 |                 1 |             0 |     39 |     1 |        1 | 1 / 38 |
+| 2018-19 |     2,574 |      1,075 |              1,316 |               68 |                       100 |                 0 |             0 |     15 |     1 |        1 | 1 / 15 |
+| 2021-22 |     2,631 |      1,219 |              1,161 |               68 |                       142 |                 1 |             0 |     40 |     2 |        1 | 1 / 38 |
+
+"No sale quantity" means a §9 row with a sale value and no quantity: a sale in
+another unit.  "Other uncheckable" is a row with no harvest quantity.
+
+Every raw pair of the issue's rule is a served pair, judged or indeterminate.
+The comparison is on household, crop and both kilogram amounts (node step
+=a5-d5=).  The 6 served pairs the rule lacks are named:
+- 2013-14 Maize 150/90, 2013-14 Teff 50/50 and 2015-16 Wheat 200/200: the
+  holder-crop has a second §9 line with no quantity and no unit, so the issue's
+  rule drops the repeated key.
+- 2013-14 Teff 36/8: the grams are blank, which the issue's rule refuses.
+- 2021-22 Maize 30/50, the extra flag, and Maize 150/10: §11 lists the crop
+  twice, a sale record beside an =s11q07 = 2= record.  The second of these
+  also has two §9 lines with no quantity.
+Above twice is 13 over the four waves, the issue's count.
+
+A flag is not a verdict.  A sale can come from stock, and either answer can be
+mis-keyed.
+
+Under =LSMS_QUANTITY_STRICT=1= the screen newly fails 2021-22.  2013-14,
+2015-16 and 2018-19 already raise on another Site Q report.  All 236 judged
+pairs carry =Ethiopia::crop_production::hh-crop-sale-single-row=, the
+attachment of a holder-crop sale to its one §9 line; the amounts compared are
+the answers (node step =a5-h1=).
 
 * 2026-11-08 -- W1 key representation and literal storage identity (GH #1570)
 

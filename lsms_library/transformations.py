@@ -7314,10 +7314,13 @@ def total_labor_days(plot_labor):
     WB sums to the *plot* grain (``total_labor_days`` lives on the Plot
     dataset, one row per plot-season); this returns the *household* total.
     Group by plot in the caller (or compare against the WB Plot column
-    summed to HH) to align grains.  Coverage caveat: Uganda 2018-19/2019-20
-    record only hired person-days (no family roster in-repo), so those
-    waves' totals are hired-only — note when comparing to WB, which derives
-    family days from a separate file there.
+    summed to HH) to align grains.  Coverage caveat: Uganda 2018-19 records
+    only hired person-days (neither visit's file carries family-labor cells),
+    so that wave's totals are hired-only.  Uganda 2019-20 family days come
+    from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
+    ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
+    served: a value may itself be a member-day sum or a gate zero (its
+    ``Derivation`` key, GH #2142 / #2115); this reduction carries no key.
     """
     s = _labor_days_by_source(plot_labor, source=None)
     return s.to_frame('Total_labor_days').sort_index()
@@ -8042,7 +8045,14 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         Override the class→N-share map (lowercased input label → kg N per kg
         product).  Defaults to :data:`_NITROGEN_CONTENT`.
     volume_as_mass : bool, default True
-        Forwarded to the unit→kg conversion.
+        Forwarded to the unit→kg conversion.  The default counts a litre of
+        product as a kilogram (and a millilitre or centilitre in
+        proportion), a specific-gravity-1 approximation, so a liquid
+        fertilizer row enters the total 1:1.  ``False`` removes the volume
+        units from the conversion, and those rows then add no kilograms.
+        The default is kept by ruling (@ligon 2026-12-19, GH #2122 U5 (ii)):
+        Uganda 2019-20 serves 85 fertilizer rows in ``Litre``, and nothing
+        records their density.
     unit_kg : mapping, optional
         Declared unit masses, overriding metric/inferred unit factors.
         Defaults to ``plot_inputs.attrs['unit_kg']``; an explicit empty
@@ -9621,7 +9631,11 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     area_col : str, default 'Area'
         Plot-area column in ``plot_features``.
     volume_as_mass : bool, default True
-        Forwarded to the unit->kg conversion.
+        Forwarded to :func:`nitrogen_kg`'s unit->kg conversion.  By default a
+        litre of product counts as a kilogram, so a liquid fertilizer row
+        enters the rate 1:1; ``False`` leaves volume rows out of the
+        numerator.  The default is kept by ruling (@ligon 2026-12-19, GH #2122
+        U5 (ii)); see :func:`nitrogen_kg`.
     on : {'parcel', 'plot'}, default 'parcel'
         Land-key mode to join the two features on. The default mode NAME
         matches :func:`yield_kg` for compatibility with the original Uganda
