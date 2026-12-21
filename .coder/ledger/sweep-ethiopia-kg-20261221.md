@@ -207,3 +207,147 @@ so it is a residual, not part of this lane.
 - **Q4:** as proposed (the code on every W2 line, as recorded).
 - **O1** (Niger/Mali `survey_kg` against #2124's rule for Ethiopia) and **O2**
   (`KURBET`, three W2 lines served as `Quintal`): drafted as residuals, not built.
+
+## §7 Done: what landed, and what it measured
+
+Commits: `a8f351ae2` (#2124, with the Site Q ruling), `fd5515e96` (#2194),
+`e3fdd3fc2` (#2194 test correction: a surviving mutant). Node job 43595150,
+private roots, scripts and JSON under `sue-compute/scripts-ekg/`.
+
+**Frame equality, cold, base `2772e8a67` vs head `fd5515e96`** (`build_all.py`
+every Ethiopia table, `cmp_all.py`, `out/cmp_fin.json`; the #2124 head alone
+gave the same, `out/cmp_h24.json`):
+
+- 23 tables frame-equal;
+- `crop_production` equal on every base column, the same 98,350 rows, with
+  the four new columns added last;
+- `harvest_kg` and `harvest_kg_factors` frame-equal, bare and with
+  `crop_conversion_factors()`;
+- no warning class appears or disappears;
+- 0 in-tree parquets.
+
+**Site Q, measured at head** (`meas_strict.py`, `out/ekg-fin/strict.json`).
+`Quantity_kg_estimate` reports, high / low: 2013-14 7 / 0, 2015-16 7 / 1,
+2018-19 34 / 9, 2021-22 1 / 3, which is 62 rows, as forecast at base. Every
+other report is unchanged from base. Direct `crop_production(waves=[w])` with
+`LSMS_QUANTITY_STRICT=1`:
+
+| wave | base | head |
+|---|---|---|
+| 2011-12 to 2018-19 | raises (`Quantity`) | raises (`Quantity`) |
+| 2021-22 | ok | raises (`Quantity_kg_estimate`) |
+
+The coordinator confirmed that 2021-22 is the wave the ruling meant (relay
+error, 2026-12-21).
+
+**Hashes** (`hashprobe.py`/`hashcmp.py`, base `out/hp0.json` vs head
+`out/hpf.json`):
+
+- 25 of 559 `_table_cache_hash`, 125 of 2,345 `Wave._input_hash` (30 `None`
+  on both sides) and 1 of 38 `framework_imports_fingerprint`, all Ethiopia;
+- 0 of 45 `build_transforms_fingerprint`.
+
+The positive control is that Ethiopia moves. No other country moves, so the
+`quantity_audit.py` registry entries and the `data_info.yml` notes move
+nothing.
+
+**Tests**, all on the node, `--dist=loadfile`, BLAS pinned:
+
+- `test_gh2124` and `test_gh2194` together: 49 passed (synthetic plus
+  `requires_s3`; the issues' counts are pinned from the served table);
+- every Ethiopia test file (75 files): 1,096 passed, 1 skipped (`-n 4`);
+- the Site Q, crop-kg and schema files (quantity_screen, crop_survey_kg,
+  mali/niger sold-kg, burkina 2021 crop-kg, gh1960, gh1482/1485,
+  schema_consistency, declared_spellings, build_transform_hash,
+  crop_kg_factor), `not requires_s3`: 574 passed;
+- after the correction commit, `test_gh2194` synthetic: 18 passed.
+
+**Mutants** (`mutants.py`): 16 mutants, all caught (`out/mutall.json`,
+`out/mutfix.json`).
+
+- #2124 (8): estimate served as `Quantity_kg`; source on every line; Farm-level
+  rows not padded; receipt drops the kwargs; estimate read before the repeat
+  rule; W4 names the native quantity; each Site Q tail unregistered.
+- #2194 (8): screen judged against the reported unit; regional rows read; crop
+  key not from `production_obs`; unlabelled code given a made-up label; labels
+  not repeat-masked; label agreement not checked; a missing code flagged a
+  candidate; W2 names the reported unit.
+- "Missing code flagged a candidate" first SURVIVED. Under pandas 3 it is
+  observably equivalent unless the table holds a row with no unit code, and
+  pandas merges a missing key onto a missing key. `e3fdd3fc2` adds that
+  test.
+
+**Merge-tree** (`mtree.sh`, `mt2.sh`, in a step clone of the mirror):
+
+- clean against `development` and every `sweep/*` branch except three;
+- `sweep/framework-20261220` merges cleanly with base and conflicts with head
+  only in Ethiopia `CONTENTS.org`, where both append a dated entry (theirs is
+  2026-12-20, GH #2057). Keep both;
+- `sweep/followups-20261219` and `sweep/review-followups-20261219` already
+  conflict with base `2772e8a67` (AGENTS.md, metrology docs, Uganda
+  CONTENTS). They are not this lane's.
+
+## §8 Drafts (nothing posted)
+
+**Close comment, #2124.** Resolved by the `sweep/ethiopia-kg-20261221` PR
+(`a8f351ae2`).
+
+- `crop_production` serves `Quantity_kg_estimate` (`ph_s9q05` in W2/W3,
+  `s9q06` in W4/W5, as recorded) and `Quantity_kg_estimate_source` on every
+  W2-W5 section 9 row, keyed to `production_obs` after the #1461 repeat rule.
+  Both are NA in W1 and on rows that are not section 9 lines.
+- It is never `Quantity_kg` and no kilogram rung reads it.
+  `ethiopia.kg_estimate_receipt` sets it beside `Quantity`, `u`, the factor
+  `harvest_kg` resolves and the kilograms that factor gives.
+- Site Q screens it in both tails (ruling 2026-12-21), naming 62 rows. Under
+  `LSMS_QUANTITY_STRICT=1` a 2021-22 call now raises.
+- The issue's counts reproduce, including the 645 quintal discrepancies. The
+  2026-12-18 count of 642 omitted three `KURBET` lines served as `Quintal`.
+- Every Ethiopia table is frame-equal to base on its existing columns.
+- Follow-ups: the KURBET residual and the cross-country estimate convention
+  (drafts below).
+
+**Close comment, #2194.** Resolved by the same PR (`fd5515e96`,
+`e3fdd3fc2`).
+
+- 2013-14 serves `ph_s9q04_b_cf` as recorded, `Unit_cf_code` with its label
+  `Unit_cf`, on all 22,224 lines that record it. `u`, `Quantity` and the sale
+  are unchanged.
+- `ethiopia.crop_cf_candidates` offers the national Crop_CF factor for
+  (original crop code, auxiliary code) on W2 Other harvests, at read time and
+  never stored (ruling 2026-12-21, the #852 convention). It is screened
+  against the auxiliary unit, with a status for every row it does not offer
+  and `Source` provenance, and it is compared with the field estimate.
+- The issue's counts reproduce, measured 2026-12-21: 4,321 / 2,853 / median
+  1.14 / 2,044 within 2x / 235 off by 10x or more.
+- No other wave or section carries an analogous code.
+- The candidate enters no ladder; using it as a weight would need its own
+  ruling.
+
+**Residual issue draft A: "Ethiopia W2: `KURBET` (unit code 6) is served as
+`Quintal`".**
+
+- `_clean_unit_label` folds `Kurbet` onto `Quintal` ("ESS W2 alias of
+  Kuintal/Quintal"). Three W2 section 9 lines carry it: Pumpkin 6 units,
+  Coffee 1 unit and one more line of 1 unit.
+- Their field kilogram estimates (#2124) are 30, 30 and 28 kg, which is 5,
+  30 and 28 kg a unit, not 100.
+- `Crop_CF_Wave2` has no code 6. Check the W2 questionnaire's unit list and
+  whether any CSA document names a kurbet. Changing `u` changes served values
+  and the shipped-factor and inferred ladders for those rows.
+- Recommendation: serve `Kurbet` as its own label unless a document equates
+  it with a quintal.
+
+**Residual issue draft B: "Field kilogram estimates: served as `Quantity_kg`
+in Niger/Mali, beside it in Ethiopia".**
+
+- Niger 2011-12 and Niger/Mali 2021-22 serve the field team's "estimation
+  ... en kg" as `Quantity_kg`, which `harvest_kg` reads first (`survey_kg`,
+  #1436).
+- #2124 rules that Ethiopia's analogous question is never `Quantity_kg` and
+  serves it as `Quantity_kg_estimate`.
+- The two conventions now differ across countries for the same kind of
+  question. Decide whether to move Niger/Mali to `Quantity_kg_estimate` (this
+  moves served kilograms and the `survey_kg` rung there), or to record why
+  their question differs.
+- Measure first: rows, kilograms, and the `survey_kg` share per wave.
