@@ -697,6 +697,30 @@ The generic case (any all-number =object= column through =to_parquet=) is
 left to the framework (draft residual in
 =.coder/ledger/sweep-ehcvm-a-20261220.md=).
 
+*** 2026-12-21 -- the refusal is its own class (review of PR #2205, F6)
+
+The raise above was a =ValueError=, and =Country._market_lookup= catches
+=ValueError= (with =KeyError= and =FileNotFoundError=) and skips the wave
+with a =RuntimeWarning=.  With one 2018-19 latitude replaced by text through
+the real reader, =food_security(waves=['2018-19'], market='Region')= served
+all 6,596 rows with =m= NA (measured cold at base =b85278367=, step
+=efu-gps-b=, =scripts-ehcvma/efu_gps.py=, as the review found).  Each wave's
+hook now raises =ClusterGpsError=, defined in its =mapping.py= and
+subclassing =Exception= directly, as =IdWalkError=, Burkina's
+=EmcSampleError= and Tanzania's =SplitOffClusterError= do.  Same text, after
+(step =efu-gps-h=): that call raises =ClusterGpsError=; the Wave read, the
+all-wave =cluster_features()= and its 2018-19 form raise it as before; the
+2021-22 form, which does not read the 2018-19 cover, serves its 513 rows.
+Two degrades are unchanged and documented: =valuation='purchase_gap_median'=
+prices the gaps at the =v= and national rungs with a
+=ValuationLadderWarning= (=_valuation_geo= catches every exception), and
+=Feature('cluster_features')= drops Mali with a warning, as it drops any
+country.  Under parallel build workers the class does not pickle (a by-path
+module), so it reaches the parent as =errors.WaveWorkerError=, also an
+=Exception=.  The held files contain no such value: every Mali table is
+frame-equal to base.  Cost: both waves' =mapping.py= are build inputs, so
+every Mali hash moves (one Mali re-warm) and no other country's.
+
 * EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
 
 The 2018-19 and 2021-22 food-security files have 100 and 415 refusals
