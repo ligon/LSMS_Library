@@ -1733,14 +1733,15 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
 | =2021-22/Data/s16b_me_ben2021.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2021-22 | 3 |
 | =2021-22/Data/s16b_me_ben2021.dta= | =s16bq03a= | 9,998 | =plot_inputs.Quantity= | 2021-22 | 1 |
 | =2018-19/Data/s16b_me_ben2018.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2018-19 | 1 |
-| =2021-22/Data/s16d_me_ben2021.dta= | =s16dq05a= | 9,999 | =crop_production.Quantity_sold= | 2021-22 | 2 |
 | =2021-22/Data/s16a_me_ben2021.dta= | =s16aq39c_1= | 9,999 | =plot_labor.Wage= | 2021-22 | 1 |
 
 - =s16aq39c_1= is the first hired-worker group's wage.  =2021-22/_/plot_labor.py=
   sums the three groups' wages with blanks read as 0 and serves NA only where no
-  group recorded a wage, so on a plot with another recorded wage group the decode
-  serves that group's wage alone.  Measured at head (ledger
-  =sweep-missing-code-decisions-20261221=).
-- =s16dq05a= also feeds the sale test (=ehcvm.is_crop_sale=: a positive quantity or
-  value) and the harvest-from-dispositions sum, which counts positive dispositions
-  only.  A decoded 9,999 leaves the sale on its value if =s16dq06= is positive.
+  group recorded a wage.  Measured at head: the one 9,999 is its plot's only
+  recorded wage, so it is served NA (ledger =sweep-missing-code-decisions-20261221=).
+- NOT decoded, waiting for the maintainer: =s16dq05a= 9,999 (sold quantity, 2
+  cells, rank 45).  It is also an operand of the harvest-from-dispositions sum,
+  which counts positive dispositions only.  Decoded, it let the derivation fire
+  on the household-crop's other dispositions: 139005 =Ananas= went from no
+  harvest to a served 9,999 Kg, a second 9,999 in another =s16d= disposition
+  that the census had not queued because it was not served.

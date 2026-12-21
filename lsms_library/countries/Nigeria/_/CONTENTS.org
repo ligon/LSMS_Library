@@ -6607,7 +6607,6 @@ file (=_/missing_codes.yml=):
 | =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq15= | 999 | =plot_inputs.Quantity= | 2010Q3 | 11 |
 | =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq8= | 999 | =plot_inputs.Quantity= | 2010Q3 | 11 |
 | =2010-11/Data/sect7b_plantingw1.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2010Q3 | 1 |
-| =2010-11/Data/sect82_plantingw1.csv= | =s8q4= | 999 | =nonfood_expenditures.Expenditure= | 2010Q3 | 1 |
 | =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq6a= | 999 | =plot_inputs.Quantity= | 2012Q3 | 13 |
 | =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq18a= | 999 | =plot_inputs.Quantity= | 2012Q3 | 13 |
 | =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq18a= | 999 | =plot_inputs.Quantity_purchased= | 2012Q3 | 1 |
@@ -6621,3 +6620,16 @@ file (=_/missing_codes.yml=):
   purchased) and 2012Q3 two (=s11eq6a=, =s11eq18a=); each is decoded where it
   holds 999.
 - =s4aq52= 99 is an infant's weight in kilograms; =s5q1= 99 an asset count.
+- The =cells= column is the census row's served cells, shared by the variables
+  that feed it (2012Q3 =food_acquired.Quantity=: 5 + 2 + 2 = 9).
+- =plot_inputs.Purchased= follows its quantity: on the 10 rows whose purchased
+  quantity was 999 it is now NA (it was True).
+- The kilogram factors move with the decoded food rows, which were evidence for
+  the price-ratio inference: at head 1,271 =food_prices= and 1,296
+  =food_quantities= rows change value (=Bread= per =piece=: 0.900 -> 0.905 kg).
+- NOT decoded: 2010Q3 =nonfood_expenditures= 999 (=s8q4= of
+  =sect82_plantingw1.csv=, rank 211).  =2010-11/_/nonfood_expenditures.py= reads
+  that file through the countries-root path =Nigeria/2010-11/Data/...=, which
+  the decode keys as =2010-11/_/Nigeria/2010-11/Data/sect82_plantingw1.csv=, so
+  no decision on the source file reaches the read.  Waiting for the maintainer
+  (ledger §6).

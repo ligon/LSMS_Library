@@ -64,30 +64,6 @@ decisions:
       - kind: documentation
         locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
   - file: 2021-22/Data/s16d_me_civ2021.dta
-    variable: s16dq02a
-    codes: [9999]
-    meaning: missing
-    tier: B
-    evidence:
-      - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
-      - kind: documentation
-        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 1 in the source variable"
-      - kind: documentation
-        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
-  - file: 2021-22/Data/s16d_me_civ2021.dta
-    variable: s16dq05a
-    codes: [9999]
-    meaning: missing
-    tier: B
-    evidence:
-      - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
-      - kind: documentation
-        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 61: crop_production.Quantity_sold 2021-22, 9,999 on 3 of 8,467 served cells (column maximum 500,000, next below 9,700, 0.43% of the column-wave total); 3 in the source variable; rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 3 in the source variable"
-      - kind: documentation
-        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
-  - file: 2021-22/Data/s16d_me_civ2021.dta
     variable: s16dq06
     codes: [9999]
     meaning: missing
@@ -97,17 +73,5 @@ decisions:
         locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
       - kind: documentation
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 197: crop_production.Value_sold 2021-22, 9,999 on 6 of 8,467 served cells (column maximum 142,500,000, next below 9,900, 0.00% of the column-wave total); 6 in the source variable"
-      - kind: documentation
-        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
-  - file: 2021-22/Data/s16d_me_civ2021.dta
-    variable: s16dq13a
-    codes: [9999]
-    meaning: missing
-    tier: B
-    evidence:
-      - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
-      - kind: documentation
-        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 6 in the source variable"
       - kind: documentation
         locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"

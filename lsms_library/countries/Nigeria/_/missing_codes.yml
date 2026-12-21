@@ -45,18 +45,6 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 134: food_acquired.Quantity 2010Q3, 999 on 1 of 71,734 served cells (column maximum 2,800, next below 990, 0.03% of the column-wave total); 1 in the source variable"
       - kind: documentation
         locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
-  - file: 2010-11/Data/sect82_plantingw1.csv
-    variable: s8q4
-    codes: [999]
-    meaning: missing
-    tier: B
-    evidence:
-      - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
-      - kind: documentation
-        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 211: nonfood_expenditures.Expenditure 2010Q3, 999 on 1 of 56,412 served cells (column maximum 2,700,000, next below 990, 0.00% of the column-wave total); 1 in the source variable"
-      - kind: documentation
-        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
   - file: 2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta
     variable: s11eq6a
     codes: [999]
