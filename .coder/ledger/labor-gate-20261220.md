@@ -519,7 +519,13 @@ held.
 - served, Uganda: for each key, every keyed known-plot row reproduced (per
   wave and season column maps, the `max` reducer with the union of keys of
   the rows attaining it, the 2019-20 roster plots by member); the 2019-20
-  family rows come from the roster members (kills R9).
+  family rows come from the roster members (kills R9). Not covered:
+  Uganda's `unknown_plot` rows, each one source observation kept apart by
+  `labor_obs` (its original row position) rather than reduced per plot,
+  which the test does not rebuild. 141 such rows, 77 keyed: `member-day-sum` 25 (2009-10 hired 21,
+  2013-14 family 2 and hired 2), `gate-zero` 52 (2009-10 hired 44 and family
+  1, 2011-12 hired 6, 2013-14 hired 1), `gate-overruled` 0 (`lab_r4unk.py`,
+  `602b24598`).
 `tests/test_tanzania_2020_21_plot_labor_script.py` runs the 2020-21 wave
 script on invented frames: the held shape, and ten refusals (the F1 cases
 and each new assert).
@@ -563,7 +569,7 @@ documentation only (no build input).
    Why: the family block refuses a frame missing any gate, the gates and the
    hire gate are read through `_gate_codes`, and the docstring says so.
 2. The same file's `LABOR_INPUTS_SHA256` (`plot_labor_inputs`):
-   `16386a152061...89c5` -> `46a11213be59...d53d7`. Why: it returns the
+   `16386a152061...89c5` -> `46a11213be59...53d7`. Why: it returns the
    `_clamped` cells (F2), and its docstring says so.
 3. `Tanzania/_/data_scheme.yml`, `Independent Wave Leaves > plot_labor >
    scripts > "2020-21"`: `440d9791a839...af62` -> `b1a92c84f2b0...da4e`.
@@ -625,11 +631,14 @@ My first local test run of round 4 (`test_plot_labor_derivations`, the
 2026-12-20, from working-tree code. Seven files: `Tanzania/var/plot_labor.parquet`,
 `Tanzania/var/sample.parquet`, `Tanzania/2020-21/_/{sample,plot_labor}.parquet`,
 `Tanzania/2008-15/_/sample.parquet`, `Tanzania/2019-20/_/{sample,plot_labor}.parquet`.
-I did not touch them again or delete them. Their stamped hashes are this
-working tree's, so any other code version grades them stale and rebuilds
-(the wave parquets of script-path tables are hashless and are evicted
-before a rebuild, issue 479): the cost to others is a rebuild, not wrong
-data. Every later local run used a private root.
+I did not touch them again or delete them; cleanup is the coordinator's
+call. Their stamped hashes are this working tree's, so a hash-checked read
+by any other code version grades them stale and rebuilds (the wave parquets
+of script-path tables are hashless and are evicted before a rebuild, issue
+479). **But a read with `assume_cache_fresh=True` skips the hash and would
+serve this branch's Tanzania `plot_labor` (with its keys and the 94 Q5 rows)
+and `sample` to anyone using that root**, so the cost is not only a rebuild.
+Every later local run used a private root.
 
 ## Round 3 measurements at `04281c48d`, cold, private data roots
 
@@ -1025,7 +1034,9 @@ docs commit. `git diff --check 04325397a...HEAD` is clean.
 - **A local test run wrote the shared data cache (round 4).** Seven Tanzania
   parquets (`plot_labor`, `sample`) were rebuilt from this working tree into
   the shared root at about 15:54 PST on 2026-12-20; details in "Round 4 >
-  Process". Not deleted. Other code versions grade them stale and rebuild.
+  Process". Not deleted; cleanup is yours to decide. A hash-checked read by
+  other code grades them stale and rebuilds, but `assume_cache_fresh=True`
+  would serve this branch's Tanzania `plot_labor` and `sample` from them.
 - **Uganda serves day cells above 730 (finding, not fixed; outside this
   lane's limits).** 13 cells, none below 0: 2009-10 visit A family `a3aq39`
   9 cells up to 999 (perhaps a missing-value code; a single-cell answer), visit
@@ -1193,7 +1204,9 @@ warnings; Uganda `total_labor_days` +725 days, `total_hired_labor_days`
 Tanzania 6,385 / 3,353 / 0, Uganda 62,588 / 71,733 / 31 (member-day-sum /
 gate-zero / gate-overruled), the same cold, warm, per wave and through
 `Feature()`; `derivation_inputs` joins every keyed row and, through the
-registered functions, reproduces its value and key. After review, Tanzania
+registered functions, reproduces its value and key (in Uganda, on known
+plots: its 77 keyed `unknown_plot` rows are joined, not reproduced by the
+test). After review, Tanzania
 again at `8f6e325a0`: all 26 tables frame-equal to `04281c48d`.
 
 **Cache cost:** every Tanzania and Uganda table re-warms cold (55 of 559

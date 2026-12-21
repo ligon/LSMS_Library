@@ -5037,8 +5037,10 @@ re-warm cold, as do Uganda's; no other country's hash moves. A later edit to
   =raw=) of the inputs reproduces every served value. The function itself
   does not clamp: it is shared with Uganda, which does not clamp and holds
   day cells above 730 that a shared clamp would change.
-- Tested by =tests/test_plot_labor_derivation_inputs.py= (every keyed row of
-  both countries reproduced from =Country(C).derivation_inputs=) and
+- Tested by =tests/test_plot_labor_derivation_inputs.py= (every keyed
+  Tanzania row, and every keyed Uganda row on a known plot, reproduced from
+  =Country(C).derivation_inputs=; Uganda's 77 keyed =unknown_plot= rows are
+  not, see the ledger) and
   =tests/test_tanzania_2020_21_plot_labor_script.py= (the script's refusals).
 
 Measured cold at =8f6e325a0= against the round-3 build (=04281c48d=), private
