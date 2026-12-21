@@ -95,8 +95,10 @@ collapses via `first()`. Before trusting it:
   `g.groupby(keys)[measures].nunique().max(axis=1) > 1`.
 - For ADDITIVE measures it must SUM, not `first()`: GhanaLSS `food_acquired` has ~12
   per-visit recall rows (summed per CONTENTS.org); `first()` kept only 48% of Quantity.
-  Fix sums Quantity/Expenditure and recomputes `Price = Expenditure/Quantity` (price is
-  per-unit, NOT additive). See `_ADDITIVE_MEASURE_COLUMNS` / `_collapse_duplicate_index`.
+  Fix sums Quantity/Expenditure. Price is per-unit, NOT additive: a summed row's `Price`
+  is blank and a row that stood alone keeps its recorded `Price` (ruling Q-2104 (c),
+  2026-12-20; it used to be recomputed as `Expenditure/Quantity` on every row). See
+  `_ADDITIVE_MEASURE_COLUMNS` / `_collapse_duplicate_index`.
 - Dates / non-additive columns have no right sum — decide and document (interview_date
   keeps one household date; per-visit detail stays on `Country(...)`).
 

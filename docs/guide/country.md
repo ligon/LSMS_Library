@@ -290,8 +290,11 @@ print(attempt.sum(), valued.sum(), food.loc[valued, "Expenditure"].sum())
 ```
 
 This distinction carries through to `valuation="own_price"`. The lookup
-uses only the household’s own rows. A price derived from those rows can
-still depend on other households through an earlier estimate.
+uses only the household’s own rows. Since 2026-12-20 it skips a purchase
+whose recorded derivation marks an earlier estimate, so the 9,355 Niger
+amounts above no longer price the household’s own produce. It also skips
+a purchase whose quantity the implausible-quantity check flags. An
+estimate the survey reader did not record as one can still pass through.
 
 ### Filling purchase gaps (opt-in)
 
