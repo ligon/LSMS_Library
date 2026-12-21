@@ -147,34 +147,90 @@ AFFECTED = ['AffectedIncome', 'AffectedAssets', 'AffectedProduction', 'AffectedC
 _RANK = {'Première stratégie': 0, 'Deuxième strategie': 1, 'Troisième stratégie': 2}
 
 
+from lsms_library.ehcvm import (  # noqa: E402
+    coping_autre_rank_key as _coping_autre_rank_key,
+    derive_coping_autre_rank as _derive_coping_autre_rank,
+    inputs_coping_autre_rank as _inputs_coping_autre_rank,
+)
+
+#: GH #1731: the inferred option-25 position, where it sits beside a ranked strategy.
+CODE25_RANK_DERIVATION = _coping_autre_rank_key('CotedIvoire')
+
+
+def inputs_shocks_code25_rank(wave='2021-22'):
+    """Registry `inputs`: the raw s14bq05__1..26 of the rows the shocks hook stamps."""
+    return _inputs_coping_autre_rank('CotedIvoire', wave)
+
+
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): the occurrence rule is the country's
+# (``../../_/cotedivoire_shocks.py``), loaded by path as the other EHCVM
+# countries' wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non,
     where 2018-19's s14q05__N held an indicator.
 
     Column 25, "Autre strategie", is the exception: 25 of the 26 columns carry the
-    `strategie` label set and this one `nonoui`, so it says Oui with no rank.  It takes
-    the rank no other strategy holds: all 15 of its rows name no other strategy.
+    `strategie` label set and this one `nonoui`, so it says Oui with no rank.  It
+    takes the least rank no ranked strategy holds (`ehcvm.derive_coping_autre_rank`,
+    GH #1731), which is the first empty slot; a fourth strategy has no slot.  Beside
+    a ranked strategy the position is inferred and the row carries
+    `CotedIvoire::shocks::code25-rank-inferred`; alone it is the household's only
+    answer and carries no key.  In the release all 15 of its rows name no other
+    strategy, so no row carries the key.  Each ranked strategy keeps its own slot,
+    as before.
+
+    Then the GH #1917 occurrence rule (GH #1958), on the followed-up rows ONLY: they
+    gain Experienced, Month and Year, and no row is added.  The rows this file
+    reports with no follow-up (7,885) stay unserved, because its keys are damaged and
+    the rule refuses them (31 with no complete (i, Shock) key, 66 sharing a key with
+    another reported shock): _/CONTENTS.org, GH #1958 entry.  The grid is marked
+    first: a grid answered with nothing chosen has no position, yet it is a follow-up
+    (ruling 2026-12-11, item 4).
     '''
     # Only a row with follow-ups is served: the framework would drop the rest anyway, and
     # with them gone the grain audit counts this file's real collisions, not empty rows.
+    # Kept under GH #1958 until the key question is ruled (see the docstring).
     df = df[df[AFFECTED].notna().any(axis=1)].copy()
+    df = _mark_coping_grid(df)
     cope = [c for c in df.columns if c.startswith('Cope')]
     how = {0: [], 1: [], 2: []}
+    derivation = []
     for _, row in df[cope].iterrows():
         ranked = [np.nan, np.nan, np.nan]
         for c in cope:
             rank = _RANK.get(row[c])
             if rank is not None:
                 ranked[rank] = COPING_LABELS[int(c.replace('Cope', ''))]
-        if row['Cope25'] == 'Oui':
-            empty = next((k for k in range(3) if pd.isna(ranked[k])), None)
-            if empty is not None:
-                ranked[empty] = COPING_LABELS[25]
+        held = {k + 1 for k in range(3) if not pd.isna(ranked[k])}
+        autre = row['Cope25'] == 'Oui'
+        # GH #1731: beside a ranked strategy the position is inferred, and the
+        # row carries the registered key.  Alone, option 25 is not in doubt.
+        derivation.append(CODE25_RANK_DERIVATION if (autre and held) else pd.NA)
+        if autre:
+            rank = _derive_coping_autre_rank(held)
+            if rank <= 3:
+                ranked[rank - 1] = COPING_LABELS[25]
         for k in range(3):
             how[k].append(ranked[k])
     for k in range(3):
         df[f'HowCoped{k}'] = how[k]
-    return df.drop(columns=cope)
+    # Written only where a row carries the key, as Mali's and Togo's hooks do: a
+    # column NA on every row fails the all-null checks (PR #2172 review).
+    if any(not pd.isna(d) for d in derivation):
+        df['Derivation'] = pd.array(derivation, dtype='string')
+    return _experienced_shocks(df.drop(columns=cope))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',

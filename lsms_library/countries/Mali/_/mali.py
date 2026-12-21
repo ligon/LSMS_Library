@@ -2220,6 +2220,91 @@ def plot_labor_finalize(df):
 
 
 # ---------------------------------------------------------------------------
+# plot_labor: the EHCVM waves (GH #2009)
+# ---------------------------------------------------------------------------
+#
+# s16a_me_mli{2018,2021}.dta, one row per parcel, carries the labour of
+# questions 16A.32-16A.43 in three phases (preparation and sowing, upkeep,
+# harvest):
+#   family      16A.33/35/37: the days EACH household member worked
+#               (s16aq3{3,5,7}b_<slot>; a_<slot> is the member's ID).
+#               PersonDays = the sum over slots and phases, NA where no slot
+#               is filled.  These are per-person days, so the sum is
+#               person-days.
+#   non-family  16A.39/41/43, per category (men, women, boys, girls 15+/-15):
+#               a_<k> Effectif, b_<k> Jours, c_<k> Salaires.
+#               Wage = the sum of c over categories and phases (the form asks
+#               the total paid to each category; never multiplied by a).
+#               PersonDays = the sum over categories and phases of a x b
+#               (workers x days), as Burkina Faso and Niger serve: maintainer
+#               ruling Q1 (a), 2026-12-20.  This CONFLICTS with the printed
+#               form, which says b is "le nombre de jours total effectue par
+#               chaque categorie"; the data contradict that reading (b < a on
+#               39-61% of the cells with both).  A category whose a or b is
+#               blank contributes nothing; a parcel with no such pair has NA.
+#               The registry key for this construction lands with the
+#               plot_labor keys follow-up (CONTENTS.org, 2026-12-20).
+# Non-family labour includes unpaid help (Wage 0 on about half of the
+# category cells); the instrument does not separate it, so it is served as
+# `hired`, as in Burkina Faso and Niger.  There is no `other` source here.
+# Nothing is masked: no labour cell of s16a carries a missing-value code, and
+# _LABOR_SENTINELS (an EAC-I list) would blank ordinary plot totals of 99.
+
+_EHCVM_FAMILY_DAY_GRIDS = ('s16aq33b_', 's16aq35b_', 's16aq37b_')
+_EHCVM_NONFAMILY_GRIDS = ('s16aq39', 's16aq41', 's16aq43')
+
+
+def ehcvm_plot_labor(src, t):
+    """Mali EHCVM ``plot_labor`` for wave ``t`` from the s16a parcel file.
+
+    Returns a frame indexed by ``(t, i, plot_id, source)`` with float
+    ``PersonDays`` and ``Wage``: one ``family`` row per parcel with a family
+    day reported, one ``hired`` row per parcel with a non-family wage
+    reported (0 included) or any category with both a worker count and days.
+    Hired ``PersonDays`` is the sum of workers x days (ruling Q1 (a)).  Rows
+    with neither are not served.
+    """
+    # The 2021-22 placeholder rows of non-farming households carry no parcel
+    # key and no labour (as in plot_features_for_wave).
+    src = src[src['s16aq02'].notna() & src['s16aq03'].notna()]
+    hh = ehcvm_household_ids(src[['grappe', 'menage']], wave=t)
+    plot_id = (src['s16aq02'].apply(tools.format_id).astype('string') + '_'
+               + src['s16aq03'].apply(tools.format_id).astype('string'))
+    keys = pd.DataFrame({'i': hh.values, 'plot_id': plot_id.values})
+    assert not keys.duplicated().any(), f'Mali {t} s16a: a parcel is repeated'
+
+    cols = list(src.columns)
+    fam_cols = [c for c in cols if c.startswith(_EHCVM_FAMILY_DAY_GRIDS)]
+    wage_cols = [c for c in cols
+                 if c.startswith(tuple(g + 'c_' for g in _EHCVM_NONFAMILY_GRIDS))]
+    worker_cols = [c for c in cols
+                   if c.startswith(tuple(g + 'a_' for g in _EHCVM_NONFAMILY_GRIDS))]
+    assert fam_cols and wage_cols and worker_cols, f'Mali {t} s16a: labour grids not found'
+    day_cols = [c[:7] + 'b' + c[8:] for c in worker_cols]   # s16aq39a_1 -> s16aq39b_1
+    assert set(day_cols) <= set(cols), f'Mali {t} s16a: a category has no days column'
+    days = src[fam_cols].apply(pd.to_numeric, errors='coerce')
+    wage = src[wage_cols].apply(pd.to_numeric, errors='coerce')
+    workers = src[worker_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
+    cat_days = src[day_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
+    # workers x days per category; NaN where either is blank (ruling Q1 (a))
+    hired_days = pd.DataFrame(workers * cat_days).sum(axis=1, min_count=1)
+
+    family = keys.assign(source='family',
+                         PersonDays=days.sum(axis=1, min_count=1).to_numpy(dtype=float),
+                         Wage=np.nan)
+    hired = keys.assign(source='hired', PersonDays=hired_days.to_numpy(dtype=float),
+                        Wage=wage.sum(axis=1, min_count=1).to_numpy(dtype=float))
+    df = pd.concat([family, hired], ignore_index=True)
+    df = df[df['PersonDays'].notna() | df['Wage'].notna()]
+    df['source'] = _labor_source_labels(df['source'])
+    df['t'] = t
+    df['i'] = df['i'].astype('string')
+    df['plot_id'] = df['plot_id'].astype('string')
+    out = df.set_index(['t', 'i', 'plot_id', 'source'])[['PersonDays', 'Wage']]
+    return out.astype(float).sort_index()
+
+
+# ---------------------------------------------------------------------------
 # people_last7days (GAP 3b; parity loop) — item-level (t, i, pid)
 # ---------------------------------------------------------------------------
 #

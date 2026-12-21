@@ -1,0 +1,28 @@
+# Comparable sets for the report-only "sale above harvest" screen (ruling A5,
+# @ligon 2026-12-20; GH #2144).  Read at READ time by
+# lsms_library/comparable_sets.py and reported on Site Q's channels
+# (quantity_reports(), SaleAboveHarvestWarning, LSMS_QUANTITY_STRICT).  A .yml
+# here is not a build input: editing this file moves no cache hash.
+# The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2144)".
+sale-above-harvest:
+  - name: unps-2019-20-agsec5-q6-q7
+    waves: ['2019-20']
+    units: all
+    exclude_units: [Others specify]
+    conditions: all
+    crops: all
+    obs: ['slot:[12]']
+    require_value: true
+    evidence: >-
+      GH #2144's comparison: AGSEC5A / 5B Q6 (quantity 6a, unit 6b, condition
+      6c) against Q7 (quantity sold 7a, condition 7b, unit 7c) on the same
+      source row and slot, where both codes agree and the sale value (Q8) is
+      positive.  Visit A is the 2018 second season and B the 2019 first
+      (#2151).  Both sides are canonicalised through the same harvest_units
+      and harvest_conditions tables, so an equal served label is an equal
+      code.  Condition code 99 is Not Applicable in 2018-20 (other_condition,
+      CONTENTS.org "Code 99 is merged across vintages"), so a 99 / 99 pair is
+      like with like; an Others specify unit is not.  The follow-up PART
+      slots (_11 / _21) are not served (#647).  Other waves are not declared:
+      the issue measured 2019-20 only.

@@ -155,3 +155,168 @@
         step
       basis: modelling-choice
       evidence: "scrum master, 2026-12-18 (PR #2154 review, finding 1, which counted the labels); Ethiopia/_/CONTENTS.org, 'cluster_features District is not a district' (30 of 37 codes in more than one Region)"
+
+# plot_labor: three entries for the labour constructions (GH #2142 ruling U3,
+# GH #2115 ruling A1 / U17, maintainer 2026-12-19; rulings Q1 / Q2,
+# 2026-12-20).  Each names the countries
+# that stamp it (`countries:`): a country another builder sums the same way but
+# that does not yet stamp is NOT given the entry, because the attrs summary
+# would list it at rows 0 -- "no row here is summed" -- which is false.  A
+# country joins a list in the change that stamps its rows and defines its
+# `plot_labor_inputs(wave=None)` reader; the other countries' member-day-sum
+# stamps are a residual of #2142.  The two gate keys were first named
+# hire-gate-zero / hire-gate-overruled; the maintainer made them gate-neutral
+# on 2026-12-20 (the `source` index level says hired or family).
+
+::plot_labor::member-day-sum:
+  countries: [Tanzania, Uganda]
+  columns: [PersonDays]
+  rule: >-
+    PersonDays is the sum of the day cells of ONE labour question on the plot,
+    split by household member (a family-labour roster) or by category (woman,
+    man, child).  Tanzania asks that question once per task (land
+    preparation, weeding, harvest) and the sum runs over all three tasks'
+    cells, so its PersonDays is the plot's season total.  A blank cell contributes
+    nothing; a row whose cells are all blank is not a sum and is left blank.
+    A question with a single day cell is not a sum and does not carry the key.
+    Where the cells are member rows that answer their own "did this member
+    work on the plot?" question (Uganda 2019-20), each member's answer gates
+    that member's cell (::plot_labor::gate-zero); a plot whose 0 is summed
+    from those zeros alone (at least one member said "No" over a blank cell,
+    and no member has a recorded day count) carries both keys,
+    ::plot_labor::gate-zero+::plot_labor::member-day-sum (rulings Q2 (b) and
+    Q6, 2026-12-20).  A row that a gate on the whole row fills with 0 (every
+    cell blank, so nothing is summed) carries ::plot_labor::gate-zero alone:
+    the hire question, Uganda's 2009-10 / 2010-11 family worker count, and
+    Tanzania's three family task gates all answered No (ruling Q5).
+    Tanzania first sets a day cell below 0 or above 730 blank, so such a cell
+    adds nothing to the sum (tanzania._clamp_days, whose ceiling is
+    _PLOT_LABOR_DAY_CEILING): 10 hired cells on 9 plots of 2020-21, none in
+    2019-20 or in the family slots.  Seven of the nine plots are served the sum of their
+    other cells and two are served 0, the other cells being recorded zeros.
+    Tanzania's inputs carry each day cell twice, as read under its own name
+    and as summed under <name>_clamped, so the function applied to the
+    _clamped cells reproduces the served value; Uganda does not clamp.
+  function: lsms_library.labor_days:member_day_sum
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - the day cells of each labour question, by wave and visit, as each
+      country's plot_labor_inputs returns them (Tanzania ag3a_74_{1,2,3}{a,b,c}
+      hired and ag3a_72{c,g,k}_1..10 family; Uganda the hired man / woman /
+      child cells, the five family-worker cells of 2013-14 and 2015-16, the
+      2011-12 exchange-labour cells and the 2019-20 member rosters)
+  assumptions:
+    - text: >-
+        a blank day cell beside recorded ones means that member or category
+        gave no days to the task on the plot, not that the count is unknown;
+        if it is unknown the served total is a lower bound
+      basis: modelling-choice
+      evidence: "maintainer ruling U3, 2026-12-19 (GH #2142): register the per-member day sum framework-wide, stamped country by country"
+    - text: >-
+        a day reported by two members (or categories) on one plot counts twice:
+        PersonDays measures person-days, not calendar days
+      basis: variable-label
+      evidence: "the cells' labels ask days per member (Tanzania 2019-20 AG_SEC_3A_time ag3a_72c_*, Uganda 2019-20 AGSEC3A_1 s3aq33_1) or per category (Tanzania ag3a_74_1a 'Number of days [WOMAN]'; Uganda hired man / woman / child cells)"
+    - text: >-
+        in Tanzania a day cell above 730 (two years of days for one task, one
+        worker category or member, one plot) or below 0 is not a count of
+        days and is left out of the sum, as a blank cell is
+      basis: modelling-choice
+      evidence: "count of 2026-12-20 (review of PR 2200, F2; .coder/ledger/labor-gate-20261220.md): the held 2019-20 and 2020-21 files hold no negative day cell and 10 above 730, all hired cells of 2020-21 after a Yes to the hire question: 5,000 to 450,000.  The ceiling is the library's (tanzania._PLOT_LABOR_DAY_CEILING); no document states one"
+
+::plot_labor::gate-zero:
+  countries: [Tanzania, Uganda]
+  columns: [PersonDays, Wage]
+  rule: >-
+    A question that gates a labour source's day cells is answered No and
+    EVERY day cell it gates is blank: the PersonDays is served as 0.  The
+    gates are the hire question ("did you hire any labour to work on this
+    plot?", Tanzania and Uganda); in Uganda 2009-10 and 2010-11, the
+    family worker count ("how many household members worked on this
+    plot?"), whose 0 is No (ruling Q1 (b), 2026-12-20); and in Tanzania the
+    three family task gates (did any household member work on land
+    preparation / weeding / harvest?), which gate the family day slots
+    together: the No is all three answered No (ruling Q5, 2026-12-20), and
+    such a plot, which had no family row before, is served a family 0.  In
+    the Uganda 2019-20 family rosters each member answers "did this member
+    work on the plot?" (2 = No) over that member's own day cell; a plot whose
+    0 is summed from such zeros alone, its other members (if any) having
+    neither an answer nor a day count, is served 0 keyed
+    ::plot_labor::gate-zero+::plot_labor::member-day-sum (rulings Q2 (b) and
+    Q6), and a plot whose zeros are summed with recorded days carries
+    ::plot_labor::member-day-sum alone.  The same joined value arises where
+    Tanzania sums a duplicate plot row that is a gate zero with one that is
+    a member-day sum (the union of the summed rows' keys).  In Tanzania a blank
+    hired Wage on such a row is served as 0 too; a recorded Wage is served as
+    recorded.  Uganda's hired Wage is never filled by the gate, and a family
+    row has no Wage.  A missing answer is not No.  Where the No is followed
+    by a positive day count, the reported days are served
+    (::plot_labor::gate-overruled); where it is followed by recorded zeros,
+    their sum, 0, is served as reported (::plot_labor::member-day-sum where
+    the question has several day cells, no key where it has one).
+  function: lsms_library.labor_days:gate_days
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - the hire question and the hired day and wage cells, by wave and visit
+      (Tanzania ag3a_73, ag3a_74_{1,2,3}{a,b,c,d}; Uganda a3aq41 / a3bq41 with
+      a3aq42a-c / a3bq42a-c and a3aq43 in 2009-10 and 2010-11, a3aq34 /
+      a3bq34 with a3aq35a-c / a3bq35a-c and a3aq36 in 2011-12 to 2015-16,
+      s3aq34 / s3bq34 with s3aq35a-c / s3bq35a-c and s3aq36 in 2018-19 and
+      2019-20)
+    - Uganda 2009-10 and 2010-11 the family worker count a3aq38 / a3bq38 and
+      the family day cell a3aq39 / a3bq39
+    - Uganda 2019-20 the family-roster member gate s3aq33 / s3bq33 and day
+      cell s3aq33_1 / s3bq33_1 (Data1/Agric/AGSEC3A_1, AGSEC3B_1)
+    - Tanzania 2019-20 and 2020-21 the family task gates ag3a_72a, ag3a_72e,
+      ag3a_72i (AG_SEC_3A / ag_sec_3a) and the family day slots
+      ag3a_72{c,g,k}_1..10 (2019-20's from AG_SEC_3A_time)
+  assumptions:
+    - text: >-
+        a household that answered it hired no labour on the plot, and left
+        every hired day cell blank, hired none: the zero is implied by the
+        answer, not recorded
+      basis: derived-from-data
+      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry"
+    - text: >-
+        a family worker count of 0 is the answer No: no household member
+        worked on the plot that season
+      basis: variable-label
+      evidence: "Uganda 2009-10 a3aq38 'How many household members worked on this plot during the fi[rst season]' (label truncated in the file), a3bq38 the same for the second season; 2010-11 a3aq38 'How many household members worked on this plot during the first season of 2010', a3bq38 '... second season of 2010?'.  The variables carry no value labels; the count runs 0, 1, 2, ..."
+    - text: >-
+        a household that reported no household member working on the plot,
+        and left the family day cell blank, gave it no family days
+      basis: derived-from-data
+      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): of the raw rows with a family worker count of 0, 2009-10 visit A 1,214 (78 blank, 1,130 recorded 0, 6 positive), visit B 1,024 (72 blank, 940 recorded 0, 12 positive), 2010-11 visit A 635 and visit B 579 (all blank).  Uganda 2019-20 rosters: every member No has a blank day cell (12,198 rows in visit A, 12,991 in B), and every member with no answer has a blank day cell (452 in A, 359 in B); 158 plots in A and 201 in B are all-No, and 2 in A and 3 in B mix No members with unanswered ones.  Tanzania family task gates: every No has its ten slots blank (2019-20 98 / 51 / 70, 2020-21 232 / 372 / 288 for ag3a_72a / 72e / 72i), and 14 plots in 2019-20 and 80 in 2020-21 answer all three No"
+    - text: >-
+        reported days win over the gate; the gate fills a 0 only where nothing
+        was recorded
+      basis: modelling-choice
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20"
+
+::plot_labor::gate-overruled:
+  countries: [Tanzania, Uganda]
+  columns: [PersonDays]
+  rule: >-
+    A gate question (the hire question; in Uganda 2009-10 and 2010-11 also
+    the family worker count, whose 0 is No; in Uganda 2019-20 a family
+    roster member's own "did this member work on the plot?"; in Tanzania the
+    three family task gates, all answered No) is answered No
+    and at least one day cell it gates holds a positive count: the reported days are served
+    instead of the 0 the No implies (their sum, which also carries
+    ::plot_labor::member-day-sum, where the question has several day cells).
+    A hired Wage is served as recorded, blank where blank.  A No whose only
+    positive cells are ones Tanzania's clamp blanks (below 0 or above 730) is
+    served a blank PersonDays with no key; none is held.  Before rulings A1
+    (hire) and Q1 (family) the No won and the row was served 0.  The key
+    exists so that these contradictions are counted on every read:
+    attrs['derivations'] counts its rows from the served column.
+  function: lsms_library.labor_days:gate_days
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - as ::plot_labor::gate-zero
+  assumptions:
+    - text: >-
+        a recorded positive day count is more likely right than the No that
+        precedes it
+      basis: modelling-choice
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days"

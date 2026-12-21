@@ -1457,7 +1457,10 @@ cohort is claimed. Evidence: =slurm_logs/isa_recovery_2026-10-29/Nigeria/978-w5g
 *Historical W2--W4 collapse evidence (unchanged).* Measured 2026-10-14
 on the cover page + geovariables of W2 / W3 / W4, per column, over the real
 (non-=moved=) composite clusters: =zone= / =state= / =sector= take more than
-one value in *0* clusters in every wave, while =Latitude= / =Longitude= do in
+one value in *0* clusters in every wave (/2026-12-20:/ measured before the
+labelled same-location rule; in W4 PH 2019Q1 =zone= and =state= now each
+take two values in some clusters, while =sector= is still clean; see the
+GH #2022 entry), while =Latitude= / =Longitude= do in
 5 / 24 / 50 clusters (the same 5 / 24 / 50 recorded in =data_scheme.yml=) --
 tracked households that kept their original real =ea= in the frame but now
 report different coordinates (NOT the =ea == 0= movers, which are singletons
@@ -1479,7 +1482,10 @@ recorded in each wave's =data_info.yml=).  The W2-W4 shortfall is
 release-side: 96 / 84 / 147 cover-page households are absent from that
 wave's geovariables file (W2 also has 1 present with a null fix).  Per
 column, the household -> cluster projection disagrees ONLY on the
-coordinates (=Region= / =District= / =Rural=: 0 groups in every round);
+coordinates (=Region= / =District= / =Rural=: 0 groups in every round;
+/2026-12-20:/ measured before the labelled same-location rule.  It no
+longer holds for =Region= or =District= (the state) in 2019Q1 and 2024Q1;
+=Rural=, and every other round, are still clean; see the GH #2022 entry);
 groups holding >1 distinct fix (rounded to 6 dp): 6 / 24 / 49, and groups
 mixing a fix with no fix: 65 / 57 / 92.  Those agree with the 5 / 24 / 50
 above: W2's sixth is the null-=v= group of the 39 geovariables-only
@@ -6128,6 +6134,63 @@ In both rounds together, 11 lines with positive main and other pairs and both un
 One of those pairs has the same harmonized label despite different native units.
 Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)
+
+This entry answers the closing line of the 2026-12-18 entry below ("A shared
+report-only diagnostic ... awaits a ruling").  The ruling came on 2026-12-20,
+on backlog item A5.  That is a different ruling from the GH #1045 "A5" of
+2026-12-11 above.  It adds a report-only screen, =lsms_library/comparable_sets.py=,
+which names a served =crop_production= row whose =Quantity_sold= exceeds its
+=Quantity=.  It runs only on the pairs =_/comparable_sets.yml= declares
+comparable.  That file is not a build input (=.yml=).  The screen reports on
+Site Q's channels: =quantity_reports()=, =SaleAboveHarvestWarning= and
+=LSMS_QUANTITY_STRICT=.  No value moves.
+
+*The reference periods* are those of the 2026-12-18 entry below.  Q6 counts
+the harvest since the post-planting visit.  Q9-Q11 count sales "since the
+harvest", with no date bound and nothing restricting them to the crop Q6
+counts.  Q11 is the main buyer only.  A sale above the harvest can therefore
+come from earlier stock, and either answer can be wrong.  #1552 also leaves
+open whether household-crop totals were copied across plot lines.  Every
+flag is a row to look at, not an error.
+
+*The idiosyncrasy behind the set: a served unit label is not one unit.*  The
+A3 card has 3 metric codes and 33 sized ones (W1: 11-14 sack, 21-24 basket,
+31-34 basin, ...).  =_canon_unit= folds each size family to one label, so a
+sale from a big sack of a harvest kept in a medium one shows =u == Unit_sold=
+(GH #824, above).  W1-W3 serve no =KgFactor= or =KgFactor_sold= to separate
+them.  The set therefore holds only the labels that come from ONE raw code
+in their wave on both sides of every sale pair:
+- W1: =Kg=, =g=, =l=.
+- W2: =Kg=, =g=, =l=, =cl=, =Mudu=, =Congo=, =Paint rubber=, =Milk cup=,
+  =Cigarette cup=, =Tiya=, =Kobiowu=.  (=Olodo= occurs only on the sale side.)
+No condition is recorded.  W1/W2 have no =Farm-level= row.  Any crop and any
+=production_obs= is admitted.  Like the issue, the set does not require Q12 >
+0.  W3-W5 are not declared: GH #2139 measured W1/W2.
+
+Measured cold at base =04325397a=.  "Raw" is GH #2139's rule on the A3 files
+(node steps =a5-x1=, =a5-m3=):
+
+| round  | raw pairs (GH #2139) | above | above 2x | raw pairs, single-code units | above | raw pairs, sized units | above |
+|--------+----------------------+-------+----------+------------------------------+-------+------------------------+-------|
+| 2011Q1 |                3,446 |   108 |       72 |                        2,204 |    91 |                  1,242 |    17 |
+| 2013Q1 |                3,317 |    60 |       32 |                        1,051 |    31 |                  2,266 |    29 |
+
+| round  | sale rows | no harvest | no sale quantity | unit unrecorded | unit mismatch | unit outside set | judged | above | above 2x |
+|--------+-----------+------------+------------------+-----------------+---------------+------------------+--------+-------+----------|
+| 2011Q1 |     3,677 |         10 |               51 |              64 |            78 |            1,270 |  2,204 |    91 |       64 |
+| 2013Q1 |     3,515 |         12 |               19 |               6 |           128 |            2,299 |  1,051 |    31 |       15 |
+
+The judged pairs ARE the raw single-code pairs, matched row by row on
+household, plot and =production_obs=, and so are the flags.  "Unit outside
+set" is the raw sized pairs plus 28 (W1) and 33 (W2) pairs whose raw codes
+differ but fold to one served label.  Those are the issue's other 17 and 29
+flags, plus 5 and 3 that exist only after the fold.  They stay uncheckable.
+Serving the native size code, or a sold kg factor, would let the screen judge
+them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
+=2013Q1=, but both rounds already raise on another Site Q report, so neither
+newly raises (measured at head, node step =a5-h1=).
+
 * 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
 
 Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
@@ -6426,3 +6489,105 @@ W3-W5 have their own counts above, taken on served attached rows rather than raw
 The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
+
+* 2026-12-20 -- A reused post-planting cluster's =Region= and =District= are not always the household's zone and state (GH #2022)
+
+*Idiosyncrasy.*  Nigeria is post-planting/post-harvest, and the approved W4/W5
+same-location rule ("Labelled same-location PH answers", above) gives a PH
+household with =ea=0= and the labelled same-location answer the complete
+=state/lga/ea= of its own PP cover.  Zone is not an operand of the rule
+(=derive_ph_same_location_v= reads =state=, =lga=, =ea= and =hhid=), and the
+household keeps every PH attribute, its zone (=Region=) and state
+(=District=) included.  So where its PH zone or state differs from that of
+the cluster it reuses, =cluster_features= holds two values on one =(t, v)=.
+Site 2 reports the disagreement (=GrainCollapseWarning=) and serves one
+household's row.  A =market='Region'= or =market='District'= join then gives
+that household, or its cluster-mates, a zone or state its own cover does not
+record.  Every zone conflict is also a state conflict (each state lies in
+one zone); some households changed state within one zone (one in 2019Q1,
+three in 2024Q1).
+
+*Measured* 2026-12-20 on development =04325397a= (cold, private root): of the
+reused households, 2 of 20 in 2019Q1 (cover zones North East and South West,
+both served South East) and 2 of 31 in 2024Q1 (North East served South East;
+South East served South West) have a cover zone that differs from the served
+cluster =Region=, labels compared without their code prefix.  These are the
+four households the issue found by matching cover, roster and food zones;
+the issue counts 18 and 42 positive consumption lines on them.
+
+/Corrected 2026-12-20 (review of PR #2196):/ the state disagrees too, and
+in more places.  Re-measured on =66c9e9ff3= (cold, private root):
+- *Clusters with more than one value* at household grain, before Site 2
+  selects a row:
+  - 2019Q1: 2 clusters on =Region= and 3 on =District=.
+  - 2024Q1: 2 on =Region= and 5 on =District=.
+  - Every one of these clusters holds a reused household.
+- *Still clean:* =Rural= in both visits, and all three columns in every
+  other round (2010Q3 to 2018Q3, 2023Q3).
+- *Reused households whose own cover value differs from the served cluster
+  value*, as =Country('Nigeria').cluster_features()= serves it:
+  - 2019Q1: =Region= 2 of 20, =District= 3 of 20.
+  - 2024Q1: =Region= 2 of 31, =District= 5 of 31.
+- The cover's =37. FCT= is served as =FCT Abuja= (=_/categorical_mapping.org=),
+  the same state, code 37, so a comparison by label has to fold the two.
+  /Corrected 2026-12-20 (review of PR #2196, round 2):/ this entry first
+  said =District= 4 of 20 for 2019Q1.  The fourth was household 370011,
+  =37. FCT= on its cover in a cluster served =FCT Abuja=: a spelling, not
+  another state.
+
+*Superseded statements.*  Two earlier measurements in this file say =Region=
+and =District= never disagree within a cluster:
+- "Historical W2--W4 collapse evidence" (2026-10-14): zone and state take
+  more than one value in 0 clusters.
+- The GH #592 re-check (2026-10-23, on =9a0ed5f3c=): =Region= / =District= /
+  =Rural=, 0 groups in every round.
+
+Both were measured before the labelled same-location rule served these
+households in their PP EA.  Neither holds any longer for =Region= or
+=District= in 2019Q1 and 2024Q1: the clusters these households reuse carry
+a second zone or state.  =Rural= is still clean.  Site 2's per-visit
+=GrainCollapseWarning= counts the disagreement.  That warning already fires in both visits
+for coordinates (measured 2026-12-20: 317 of 5,025 rows in 2019Q1 and 371 of
+4,771 in 2024Q1, all columns together).
+Both passages carry a dated pointer here.
+
+*Not changed.*  The approved identity rule is left alone: the zone conflict
+is evidence about the household's answers, not a reason to change its
+cluster on this evidence alone.  The registry's assumption text
+(=_/derivations.yml=, =Nigeria::sample::ph-same-location=) now names zone
+and state.
+A caller matching prices or rainfall by =market='Region'= or
+=market='District'= should check these households' own =Region= and
+=District= on the PH cover.  Tests: the synthetic case in
+=tests/test_gh1120_nigeria_same_location.py=
+(=test_ph_zone_conflict_keeps_identity_and_shows_two_regions=) and the
+cache-gated count in =tests/test_gh2022_nigeria_ph_zone_aggregate.py=.
+
+* 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
+
+*Idiosyncrasy.*  The strict Make route may keep W5's own date columns
+(=int_t=, =InterviewResult=; "Strict Make selected Date shape (GH #1742)",
+above) only when =country._nigeria_w5_date_shape_owner= proves the stock
+graph: the digest of the whole =Nigeria/_/Makefile=, both =interview_date.py=
+producers' digests, no wave Makefile and the interpreter.  It is called from
+=Country._aggregate_wave_data=, the orchestrator every table of every country
+fingerprints, so its literals sat in every build fingerprint: adding any
+Nigeria recipe (a food rule, say) and renewing that Makefile digest moved
+every table's cache key in every country.
+
+*What changed.*  The owner is listed in =_build_registry._EXCLUDED_CALLABLES=
+and folded explicitly into =Country._table_cache_hash= for
+=(Nigeria, interview_date)=, beside the prepared-date collector, through
+=explicit_build_dependency_fingerprint=.  A renewed digest literal now moves
+that key only (pinned by
+=tests/test_gh1742_nigeria_strict_date_shape.py::test_w5_date_owner_moves_only_nigeria_interview_date=).
+The owner's checks are unchanged and stay strict: a changed producer or
+Makefile, a wave Makefile, a Make flag or another interpreter still declines
+ownership, and the stock W5 selection is unchanged.  Note that editing the
+Makefile itself still moves every Nigeria table (=cmake= in
+=Country._table_cache_hash=); what no longer moves is every other country.
+
+*Cost, once.*  Removing the owner from the orchestrator's closure moves every
+build fingerprint, and with it every L2-country and L2-wave hash in the
+corpus: a corpus-wide cold re-warm, best landed with the next planned cache
+refresh.  Counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.

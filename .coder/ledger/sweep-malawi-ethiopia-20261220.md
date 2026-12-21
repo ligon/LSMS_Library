@@ -39,6 +39,12 @@ for `da2e161cc`, and every later change in this lane is a new commit:
 `a3f46cbe3` (docs: `current=` in the country guide), `b4f0ecb03` (Malawi
 CONTENTS corrections found on the full read), `155e2f793` (docs: what the
 labels are), then this ledger update. None of them changes code.
+Then `55d1b3a2d` (ledger) and the coordinator's `0d47d3c40` (the
+`valuation_support` docstring: "Those are a wave's reported labels, which need
+not be where a household lived that wave"). PR #2199 was opened at `0d47d3c40`
+and merged into development as `9b1978096` on 2026-12-20; `9b1978096` has the
+same tree as `0d47d3c40`. The review's findings F1-F10 are taken up on
+`sweep/mwe-followup-20261220` (ledger `.coder/ledger/mwe-followup-20261220.md`).
 
 `food_security` is a Wave-path YAML table (`hh_t13`..`hh_t20` through
 `mapping.fies_yesno` / `fies_score`). `valuation_support` is the opt-in,
@@ -149,10 +155,12 @@ What bears on this lane's work, and what changed (`b4f0ecb03`, `155e2f793`):
    839 of 3,178 (the file's 588 and 747 use other references: the district
    coded in `ea_id`, and the EA's modal district). 2024-25: the 1,948 retained
    households have no `cluster_features` row. Added to the #2085 CONTENTS
-   entry and the docs note. The `food_audit.valuation_support` docstring still
-   says `current=`'s "columns say where each household lives now" with the
-   Malawi `sample()` example and no wave; left for the coordinator (code file,
-   no wave caveat belongs in a framework docstring unless asked).
+   entry and the docs note. The `food_audit.valuation_support` docstring said
+   `current=`'s "columns say where each household lives now" with the Malawi
+   `sample()` example and no wave. I left it for the coordinator, who added the
+   caveat in `0d47d3c40` ("Those are a wave's reported labels, which need not
+   be where a household lived that wave: Malawi's 2016-17 panel cover records
+   the baseline location").
 2. *Malawi 3812-3816 (#2085)*: "2019-20's stayers themselves disagree on
    =District= in 37 EAs, mostly city vs. district (Lilongwe / Lilongwe City,
    Blantyre / Blantyre City)". Measured: Malawi's city labels are exactly
@@ -174,7 +182,10 @@ What bears on this lane's work, and what changed (`b4f0ecb03`, `155e2f793`):
    3,178 households (1,423 blank), coded and labelled as the cross-section
    (steps `mwe-pt`, `mwe-pt2`); `food_security` reads only the cross-section, so
    those answers are not served. 2024-25 holds the battery in both halves
-   (12,884 of 12,888; 2,762 of 2,763) and declares no `food_security`. The
+   (12,884 of 12,888; 2,763 of 2,763, counting a row that answers any of the
+   eight items, as the other counts here do; 2,761 answer all eight. The panel
+   figure read 2,762 until 2026-12-20, the count for `hh_t13` or `hh_t19`
+   alone, step `mwf-codes`) and declares no `food_security`. The
    #2078 entry is corrected, and a dated bracket under the 2016-17 note gives
    the questionnaire evidence without writing a verdict row. The code is
    unaffected: the helper's codebook is the same in the panel file.
@@ -289,8 +300,8 @@ anything else). No ruling needed.
 
 **Q3. #2085.** Done on the coordinator's word: `docs/guide/country.md` shows
 `current=` (`a3f46cbe3`) and says what the labels are (`155e2f793`); 0 hashes
-(below). Open for the coordinator: whether the `valuation_support` docstring
-should carry the 2016-17 caveat (item 1 above).
+(below). The `valuation_support` docstring carries the 2016-17 caveat since
+`0d47d3c40` (item 1 above); nothing is open here.
 
 ---
 ### Measurements
@@ -358,7 +369,9 @@ twins among the 201: 19 rows, 13 households (recount found donors for all 201).
 `Panel/hh_mod_t_16.dta` has no `hh_t13`-`hh_t20` (stops at `hh_t12_oth`);
 `Panel/hh_mod_t_19.dta` has them, 1,755 of 3,178 answered, every code matching
 its label (1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED); 2024-25 Cross_Sectional 12,884
-of 12,888 and Panel 2,762 of 2,763 answered. Questionnaires, page text: IHS4
+of 12,888 and Panel 2,763 of 2,763 answered (any of the eight items; 2,761
+answer all eight; corrected 2026-12-20 from 2,762, the count for `hh_t13` or
+`hh_t19` alone, step `mwf-codes`). Questionnaires, page text: IHS4
 p. 64 "T13 - T20 ASKED OF ONLY CROSS-SECTIONAL HOUSEHOLDS"; IHS5 / IHPS 2019
 p. 73, no such line.
 
@@ -383,6 +396,7 @@ Corpus probe (`scripts-ugr/hashprobe.py`): `Country._table_cache_hash` (tch),
 | `04325397a` -> `6ff16aa63` (branch) | 26 | 52 | 0 | 0 | Malawi only |
 | `6ff16aa63` -> `a3f46cbe3` (docs) | 0 | 0 | 0 | 0 | none |
 | `a3f46cbe3` -> `155e2f793` (CONTENTS, docs) | 0 | 0 | 0 | 0 | none |
+| `da2e161cc` -> `0d47d3c40` (#2085, docs, the coordinator's docstring), measured by the PR #2199 review (`hashcmp.txt` in its evidence directory), not by me | 0 | 0 | 0 | 0 | none |
 | positive control: `6ff16aa63` + one no-op in `local_tools.df_data_grabber` | 559 | 2,315 | 45 | 11 | every country |
 
 Why #2078 costs a Malawi re-warm: a wave's `mapping.py` is in that wave's input
@@ -426,6 +440,10 @@ Runs, all at `6ff16aa63` with `--dist=loadfile -n 4`, output to files:
   names both Malawi and `CONTENTS`, and `test_food_valuation_support.py`, with
   `-m 'not requires_s3'`, `-n 8`, fresh root (85 files): **4,056 passed**,
   9 skipped, 1 xfailed, 0 failed (424 s).
+- `0d47d3c40`, the merged tree (one docstring since `155e2f793`): the PR #2199
+  review ran 89 files there, warm root, `-n 8 --dist=loadfile`, `requires_s3`
+  included: 2,938 passed, 2 skipped, 1 xfailed, 0 failed (review evidence
+  `pytest_head.txt`; not rerun by me).
 - Earlier, at `f19947ba9` in a cold root: the #2078 file plus
   `test_gh2077_fies_wave.py`, 77 passed; the #2085 file plus
   `test_food_valuation_support.py` with the overlay, 84 passed (the Malawi
@@ -442,6 +460,11 @@ Mutants (each shown caught):
 | #2085 | no `unknown` branch for unlocated donors | 2 failed |
 | #2085 | conflicting copies of a household treated as located | 1 failed |
 | #2085 | donor counts not restricted to the usable mask | 5 failed |
+
+The PR #2199 review found two mutants these tests let through, the wave dropped
+from the `(t, i)` key (F4) and `FiesCodeError(ValueError)` (F5), and a real-data
+test that pinned an ordering, not the issue's counts (F6). The follow-up closes
+all three (`.coder/ledger/mwe-followup-20261220.md`).
 
 `git diff --check 04325397a...HEAD`: clean.
 

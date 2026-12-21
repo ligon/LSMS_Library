@@ -4,7 +4,7 @@ Country: Mali
 # EAC-I has no plot producer, and this does not enroll the compiler.
 Independent Wave Leaves:
   plot_features:
-    make: '7709d73f3ab7c60a97387ff385db8602ad8560fd1e052cf18f61cf743253f2e6'
+    make: 'a5b786e2cc5c5dc52f36c440196c7d07d3dc471585b41066cce389b674c4cd26'
     scripts:
       '2018-19': 'da2a1072f2e1f1acd05b1059469dfe963c552f85439b77f081a964d7ed0677cd'
       '2021-22': 'a4756dd4dafb4e94f741bdea966af6f8c1551811a862f2d0c3e55d7b8fd2c508'
@@ -467,24 +467,30 @@ Data Scheme:
     # (total_family_labor_days / total_hired_labor_days /
     # total_other_labor_days / total_labor_days) or the median-wage
     # valuation (hired_labor_value) — all of those are transformations.py
-    # rollups over these item rows.  The plot-labor module lives in the EACI
-    # waves only (2014-15 EACIMAINOUVRE_p1 [PP, s2b] + EACIS2F_p2 [PH, s2f];
-    # 2017-18 eaci17_s11ep1 [PP, s11e] + eaci17_s7ep2 [PH, s7e]).  The EHCVM
-    # waves (2018-19, 2021-22) carry no plot-labor roster — deferred (the
-    # same EACI-only wave split as livestock; s16b household inputs are separate).
+    # rollups over these item rows.  EACI rosters: 2014-15 EACIMAINOUVRE_p1
+    # [PP, s2b] + EACIS2F_p2 [PH, s2f]; 2017-18 eaci17_s11ep1 [PP, s11e] +
+    # eaci17_s7ep2 [PH, s7e].  EHCVM (GH #2009): 2018-19 and 2021-22 s16a,
+    # family days per member (16A.33/35/37) and non-family pay per category
+    # (16A.39/41/43); no `other` source.  EHCVM hired PersonDays is workers x
+    # days, against the form's "jours total" (ruling Q1 (a); CONTENTS.org,
+    # 2026-12-20).
     #
     # plot   = "{field}_{parcel}" — the SAME plot id as crop_production /
     #          plot_inputs / plot_features (join on (t, i, plot_id)).
     # source = harmonize_labor_source Preferred Label (family / hired /
     #          other), a FIXED questionnaire block, not a decoded column.
     #
-    # PersonDays = reported person-days of that source on the plot, summed
-    #              over the two passages (post-planting + post-harvest) and
-    #              the man/woman/child demographic splits within a source
+    # PersonDays = reported person-days of that source on the plot.  EACI:
+    #              summed over the two passages (post-planting + post-harvest)
+    #              and the man/woman/child demographic splits within a source
     #              (PersonDays = persons * days-each, the product the WB
-    #              code forms before summing).  Units: person-days.
+    #              code forms before summing).  EHCVM family: the sum of the
+    #              members' days over the three phases; EHCVM hired: the sum
+    #              of workers x days over the categories.  Units: person-days.
     # Wage       = reported cash paid to HIRED labor (FCFA) where recorded;
-    #              NaN for family / other (no cash wage asked).
+    #              NaN for family / other (no cash wage asked).  EHCVM: the
+    #              totals paid to the non-family categories, summed (0 where
+    #              the help was unpaid).
     # Built by per-wave scripts + a country-level concatenator.  v auto-joins
     # from sample() at API time (plot_labor is NOT in _no_v_join).
     index: (t, i, plot_id, source)

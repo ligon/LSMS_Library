@@ -2969,7 +2969,10 @@ Wave-specific notes (validated against the recon refuter pass,
   =food_security= reads only =Cross_Sectional/HH_MOD_T.dta=, so those answers
   are not served.  2024-25 holds the battery in both halves
   (=Cross_Sectional/hh_mod_t.dta= 12,884 of 12,888 rows answered,
-  =Panel/hh_mod_t_24.dta= 2,762 of 2,763) and declares no =food_security=.
+  =Panel/hh_mod_t_24.dta= 2,763 of 2,763; a row counts as answered if it
+  answers any of the eight items, and 2,761 panel rows answer all eight.  The
+  panel figure read 2,762 until 2026-12-20, the count for =hh_t13= or
+  =hh_t19= alone; node step =mwf-codes=) and declares no =food_security=.
   Node steps =mwe-pt= / =mwe-pt2=, GH #2078.]
 
 * Food security response codes change after IHPS 2013 (GH #2077, 2026-12-16)
@@ -6516,6 +6519,73 @@ and filled on every row holding a sale: on a harvest row =Unit_sold= is =u=, by 
 - *No two-line trap.*  A crop on one plot in two rows goes through the ladder; =0= sales in any wave have 2+ rows stating a harvest on ONE plot and reach Farm-level.
   115 records (3.21M MWK) on 2+ plots have one row stating a harvest; Nigeria's ruling A was not extended to them.
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen.  It names
+a served =crop_production= row whose =Quantity_sold= exceeds its =Quantity=.
+It runs only on the pairs a country declares comparable in
+=_/comparable_sets.yml=, which is not a build input (=.yml=).  The screen is
+=lsms_library/comparable_sets.py=, and it reports on Site Q's channels:
+=quantity_reports()=, =SaleAboveHarvestWarning=, =LSMS_QUANTITY_STRICT=.  No
+value moves.
+
+*The idiosyncrasy.*  Module I asks the sale in its OWN unit and its OWN
+shelled/unshelled state ("the SALE has its OWN unit", GH #824; "its OWN
+condition too", GH #833).  A household-crop sale reaches a plot's harvest row
+through the sale-basis ladder.  It reaches a =Farm-level= row when no single
+row holds it (GH #1457).  Under R1 it can also sit on a sole row in another
+unit, keeping its own =Unit_sold=.  So equal labels on one row are the only
+like-with-like pairs, and the set is GH #2140's:
+- waves 2010-11 to 2019-20;
+- =u= Kilogramme or 50 kg Bag;
+- a stated S / U / not-applicable condition, equal on both sides
+  (=unknown_condition=, the ladder's wildcard, is never compared);
+- Module G lines (=production_obs= =reported:G:<code>=), not code 48;
+- a positive sale value.
+
+Module G code 48 is the Other (specify) slot, read under several texts (GH
+#1228).  Module P asks no condition and covers 12 months, so it is outside
+the set.  2024-25 is not declared: every positive sale that wave is a
+=Farm-level= row.
+
+Measured cold on the served frame at base =04325397a= (node step =a5-m3=):
+
+| wave    | sale rows | Farm-level | outside set (Module P / code 48) | unit mismatch | unit outside set | condition mismatch | other uncheckable | judged | above | above 2x | GH #2140 |
+|---------+-----------+------------+----------------------------------+---------------+------------------+--------------------+-------------------+--------+-------+----------+----------|
+| 2010-11 |     7,379 |      1,431 |                            1,055 |           724 |            1,126 |                136 |                29 |  2,878 |    70 |       50 | 69 / 2,865 |
+| 2013-14 |     2,598 |        528 |                              437 |           205 |              369 |                 33 |                25 |  1,001 |    15 |       10 | 15 / 995 |
+| 2016-17 |     7,412 |      1,635 |                              722 |         1,055 |              854 |                126 |                31 |  2,989 |    75 |       43 | 75 / 2,989 |
+| 2019-20 |    11,179 |      2,673 |                            1,558 |         1,117 |            1,264 |                268 |                10 |  4,289 |   101 |       70 | 101 / 4,289 |
+
+"Other uncheckable" is the rows with no harvest quantity, no sale quantity, a
+unit unrecorded or a condition unrecorded.  Every raw pair of the issue's rule
+is a served judged pair: the comparison is on household, crop, unit,
+condition and both quantities.  The 19 served pairs the rule lacks are named
+row by row (node steps =a5-d3= / =a5-d4=):
+- 2010-11, 13 pairs.  In 9, the household has two Module G lines of the crop,
+  so the issue's rule drops the repeated key.  In 5 of the 9, the two lines
+  share the sale's unit and condition and are served as one row whose
+  =Quantity= is their sum (20 + 15 = 35 bags).  In the other 4, one of the
+  two lines is in the sale's unit and condition.  In 3, Module I has two
+  records of the crop: 104016040092's 10 and 15 bags are served as 25 against
+  a 17-bag harvest, which is the one extra flag.  In 1, =ag_i01= is blank but a
+  quantity and value are recorded.
+- 2013-14, 6 pairs.  In 5, Module I repeats the crop: 4 of these pair a sale
+  record with an =ag_i01 = 2= record, and 1 has the second sale in another
+  unit.  In 1, =ag_i01 = 2= yet a quantity and value are recorded.
+Above twice comes to 173 over the four waves, as in the issue: 52 in
+kilograms plus 121 in bags.  The extra flag is not above twice.
+
+A flag is not a verdict.  Module I asks about the household's sales of the
+crop, and a single plot's Module G line holds the household's whole harvest
+of it only because the ladder attaches a sale to a single-plot crop.  A sale
+can still come from earlier stock, and either answer can be mis-keyed.
+
+Under =LSMS_QUANTITY_STRICT=1= the screen newly fails 2013-14, which raised on
+no other Site Q report.  2010-11, 2016-17 and 2019-20 already raise on another
+one, and the judged pairs carry no =Derivation= key: each is a rung-0
+attachment (node step =a5-h1=).
+
 * 2026-11-06 -- shocks: food purchases and food stocks are separate answers
 
 Module U asks =hh_u03d= about food stock(s) and =hh_u03e= about food
@@ -7717,7 +7787,7 @@ Serving it (GH #2011) and any flag for these rows await rulings.
 
 * 2026-12-20 -- The IHS4 / IHS5 FIES helpers decode an unlabelled code by their own codebook (GH #2078)
 
-=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to read the string ='1'= as yes, which is the IHPS 2013 coding, and to read the number =1= or =1.0= as missing.  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
+=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to decide by a value's printed form: one that prints as =1= (the string ='1'=, the integer =1=, a numpy integer) read as yes and one that prints as =2= as no, which is the IHPS 2013 coding, while a float (=1.0=) or the string ='1.0'= read as missing.  [Corrected 2026-12-20 after the review of PR #2199: this sentence first said the integer =1= read as missing.  It read as yes, like the string (node step =mwf-base=, base =04325397a=).]  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  That holds for a real number and for text of decimal digits with an optional sign and point; the digits may be any Unicode digits, so full-width ='１'= decodes as no.  Other numeric spellings (='5e0'=, ='.5'=, ='inf'=, ='1,0'=) are text the helper does not parse, and they read as missing like any other text, as does a complex number such as =1+0j= (the review's =fies_diff=) (node step =mwf-edges=; none reaches the helper on the served path, which reads labels).  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
 
 *The codebook, read on the held files and questionnaires* (node step =mwe-fiescb=, base =04325397a=):
 
@@ -7733,7 +7803,7 @@ On every item the codes and the labels cross-tabulate one to one.  The IHS4 form
 
 * 2026-12-20 -- =valuation_support(current=)=: donors by the recipient's current area (GH #2085)
 
-=lsms_library.food_audit.valuation_support= (the opt-in #1998 audit) takes an optional =current==: a table indexed by =(t, i)= whose columns say where each household lives now.  For Malawi that is =Country('Malawi').sample(waves=w)[['District', 'Region']]=, the cover labels.  It never enters the valuation ladder: =v= stays the sampling EA (R23 a, and the GH #323 note under "Cluster (PSU)": re-keying on the current district would fracture real EAs), the =geo= rungs are unchanged, and every valued amount, =by_support= and =sensitivity= is unchanged.  For each imputed acquisition and each area column it adds
+=lsms_library.food_audit.valuation_support= (the opt-in #1998 audit) takes an optional =current==: a table indexed by =(t, i)= whose columns give each household's location as that wave's cover reports it.  That is not always where the household lived that wave: Malawi's 2016-17 panel cover records the baseline District and Region, so for 2016-17 =current== measures the baseline area ("What the labels are, by wave", below).  For Malawi the table is =Country('Malawi').sample(waves=w)[['District', 'Region']]=, the cover labels.  =current== never enters the valuation ladder: =v= stays the sampling EA (R23 a, and the GH #323 note under "Cluster (PSU)": re-keying on the current district would fracture real EAs), the =geo= rungs are unchanged, and every valued amount, =by_support= and =sensitivity= is unchanged.  For each imputed acquisition and each area column it adds
 - =donor_households_same_<area>=: households in the selected price cell whose current label equals the recipient's;
 - =donor_households_unknown_<area>=: households in the cell with no usable label;
 - =current_<area>_support=: =same= (at least one donor in the recipient's area), =elsewhere= (every donor located and none there) or =unknown= (the recipient is not located, or no located donor matches and some donors are not located).

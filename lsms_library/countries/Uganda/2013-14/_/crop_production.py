@@ -22,7 +22,7 @@ sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet, source_fingerprint
 from lsms_library.country import Country, grain_reports
 from lsms_library.errors import WaveInputGenerationError
-from uganda import crop_production_for_wave, CROP_COLMAPS
+from uganda import crop_production_for_wave, CROP_COLMAPS, CROP_STATUS
 
 t = '2013-14'
 
@@ -37,6 +37,7 @@ df4a = get_dataframe('../Data/AGSEC4A.dta', convert_categoricals=False)
 df4b = get_dataframe('../Data/AGSEC4B.dta', convert_categoricals=False)
 
 df = crop_production_for_wave(t, df5a, df5b, df4a, CROP_COLMAPS[t], df4b=df4b,
+    status=CROP_STATUS[t],
     source_refs={'A': source_fingerprint('../Data/AGSEC5A.dta'),
                  'B': source_fingerprint('../Data/AGSEC5B.dta')})
 assert len(df) > 0, f"crop_production produced no rows for {t}"

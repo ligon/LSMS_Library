@@ -179,12 +179,46 @@ jobs:
         env:
           EXPECTED_MERGE: ${{ github.sha }}
           EXPECTED_HEAD: ${{ needs.classify.outputs.head }}
-          EXPECTED_BASE: ${{ needs.classify.outputs.base }}
+          EVENT_BASE: ${{ needs.classify.outputs.base }}
         run: |
-          # Only the event base can authorize the lighter lane. The first
-          # rollout therefore takes the existing full native route.
+          # What this step guards (GH #932): the tree tested is GitHub's merge
+          # of exactly the event's head onto a DEVELOPMENT commit, and both
+          # policy scripts are read from that development commit, never from
+          # the pull request.  Only that base can authorize the lighter lane;
+          # a base without the lane script takes the full native route.
+          #
+          # The base is the merge's first parent.  The event's own base sha
+          # can be stale: GitHub does not refresh pull_request.base.sha when
+          # development moves, but recomputes the merge (github.sha) onto the
+          # new tip.  On 2026-12-21 runs for #2196, #2200 and #2208 carried
+          # base 04325397a, 14 hours after development had moved past it,
+          # while their merges sat on 9b1978096 / 2772e8a67; the depth-2
+          # checkout did not hold 04325397a, so `git show` exited 128, and
+          # pr_data_checkout.py would have refused the parent mismatch anyway.
+          # A first parent other than the event's base is therefore accepted
+          # only after an explicit fetch of development shows it is a
+          # development commit.  The fetch is bounded to one day before that
+          # parent's commit date: a plain fetch into this shallow clone would
+          # pull the whole history, and nothing older is needed to connect
+          # the parent to the tip (development is fast-forward only).
           umask 077
+          [[ "$EXPECTED_MERGE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EVENT_BASE" =~ ^[0-9a-f]{40}$ ]]
+          read -r -a parents <<< "$(git --no-replace-objects show -s --format=%P HEAD)"
+          [ "${#parents[@]}" -eq 2 ]
+          EXPECTED_BASE=${parents[0]}
           [[ "$EXPECTED_BASE" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$EXPECTED_BASE" != "$EVENT_BASE" ]; then
+            since="$(( $(git --no-replace-objects show -s --format=%ct "$EXPECTED_BASE") - 86400 )) +0000"
+            git -c protocol.version=2 fetch --quiet --no-tags --no-recurse-submodules \
+              --shallow-since="$since" origin +refs/heads/development:refs/remotes/origin/development
+            if ! git --no-replace-objects merge-base --is-ancestor "$EXPECTED_BASE" refs/remotes/origin/development; then
+              printf '::error::Merge parent %s is not on development (event base %s)\n' "$EXPECTED_BASE" "$EVENT_BASE"
+              exit 1
+            fi
+            printf 'Event base %s is stale; the merge is onto development commit %s\n' "$EVENT_BASE" "$EXPECTED_BASE"
+          fi
+          export EXPECTED_BASE
           policy=$(mktemp -d "$RUNNER_TEMP/pr-data-policy.XXXXXXXX")
           git --no-replace-objects show --no-textconv "$EXPECTED_BASE:.github/scripts/pr_data_checkout.py" > "$policy/pr_data_checkout.py"
           python3 -I -S -B "$policy/pr_data_checkout.py"

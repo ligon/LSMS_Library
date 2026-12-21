@@ -139,6 +139,30 @@ def test_conflicting_copies_of_a_household_are_unknown():
     assert rows.current_District_support.iloc[-1] == 'same'
 
 
+def test_a_household_is_located_in_each_wave_separately():
+    # current= is keyed by (t, i), not by i: a panel household can report a
+    # different area each wave.  Cluster A, waves 1 and 2: donor a moves from
+    # X to Y, b stays in Y, recipient r stays in X.  Cluster B, wave 2 only:
+    # donor c is located in wave 1 alone, d is in W, recipient s is in Z.
+    rows = []
+    for t in ('1', '2'):
+        rows += [buy('a', 2, t=t), buy('b', 4, t=t), own('r', t=t)]
+    rows += [buy('c', 10, v='B', t='2'), buy('d', 12, v='B', t='2'), own('s', v='B', t='2')]
+    located = [('1', 'a', 'X'), ('1', 'b', 'Y'), ('1', 'r', 'X'), ('1', 'c', 'Z'),
+               ('2', 'a', 'Y'), ('2', 'b', 'Y'), ('2', 'r', 'X'),
+               ('2', 'd', 'W'), ('2', 's', 'Z')]
+    current = pd.DataFrame(located, columns=['t', 'i', 'District']).set_index(['t', 'i'])
+    audit = valuation_support(_food(*rows), threshold=2, current=current)
+    imputed = (audit.rows.loc[audit.rows.ValuationSource.eq('median_price')]
+               .reset_index().set_index(['t', 'i']).sort_index())
+    assert imputed.index.tolist() == [('1', 'r'), ('2', 'r'), ('2', 's')]
+    # Wave 1: a is in r's District.  Wave 2: a has moved away, and c, located
+    # only in wave 1, is not located in wave 2.
+    assert imputed.donor_households_same_District.tolist() == [1, 0, 0]
+    assert imputed.donor_households_unknown_District.tolist() == [0, 0, 1]
+    assert imputed.current_District_support.tolist() == ['same', 'elsewhere', 'unknown']
+
+
 def test_identifiers_must_match_exactly():
     a = _food(buy(1, 2), buy(2, 4), own(3))
     as_text = pd.DataFrame({'t': '1', 'i': ['1', '2', '3'], 'District': 'X'}).set_index(['t', 'i'])
@@ -188,16 +212,28 @@ def test_country_request_takes_current_beside_its_own_ladder():
 
 @pytest.mark.requires_s3
 def test_malawi_2024_retained_panel_prices_from_other_districts():
-    # GH #2085's own script, by the diagnostic.  The issue measured 1,694
-    # v-level estimates on retained IHPS households, 201 with no donor in the
-    # recipient's current District and 46 with none in its Region (v0.20.0).
+    # GH #2085's own table, by the diagnostic.  The issue measured 1,694
+    # v-level estimates on retained IHPS households (889 households), 201 with
+    # no donor in the recipient's current District (123 households, MWK
+    # 351,389.87 at the chosen prices) and 46 with none in its Region (27, MWK
+    # 98,682.92) (v0.20.0).  Re-measured on development 9b1978096 (node step
+    # mwf-issue2, 2026-12-20).  These are served numbers: a change to Malawi's
+    # food_acquired, sample() or the price ladder can move them, and then this
+    # pin moves with it, with the reason.
     c = ll.Country('Malawi')
     w = ['2024-25']
     sample = c.sample(waves=w)
     audit = valuation_support(c, waves=w, current=sample[['District', 'Region']])
     rows = audit.rows.reset_index().join(sample[['SampleComponent']], on=['i', 't'])
     local = rows[rows.SampleComponent.eq('IHPS') & rows.valuation_level.eq('v')]
-    assert len(local) > 0
-    nowhere = {area: int(local[f'current_{area}_support'].ne('same').sum())
-               for area in ('District', 'Region')}
-    assert 0 < nowhere['Region'] <= nowhere['District'] < len(local)
+    assert len(local) == 1694
+    assert local.i.nunique() == 889
+    assert local.Expenditure.sum() == pytest.approx(7450487.98, abs=0.01)
+    for area, n, households, mwk in (('District', 201, 123, 351389.87),
+                                     ('Region', 46, 27, 98682.92)):
+        support = local[f'current_{area}_support']
+        # No 2024-25 household lacks a cover label, so nothing is unknown.
+        assert support.value_counts().to_dict() == {'same': len(local) - n, 'elsewhere': n}
+        away = local[support.eq('elsewhere')]
+        assert away.i.nunique() == households
+        assert away.Expenditure.sum() == pytest.approx(mwk, abs=0.01)

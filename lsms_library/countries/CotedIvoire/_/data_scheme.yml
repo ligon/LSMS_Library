@@ -68,6 +68,24 @@ Data Scheme:
     HowCoped2:
       type: str
       optional: true
+    # GH #1958 (GH #1917's rule, ruling @ligon 2026-12-10): one row per shock the
+    # household reported (occurrence Yes), followed up or not, plus any row answered
+    # No or left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in 2018-19;
+    # Year and Month (the reported calendar year and month of the shock) only in
+    # 2021-22, so each is optional and NA where the wave does not ask it.  2021-22
+    # serves its followed-up rows only until its damaged keys are ruled on
+    # (CONTENTS.org, GH #1958 entry).  The rule is _/cotedivoire_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
 
   assets:
     index: (t, i, j)
