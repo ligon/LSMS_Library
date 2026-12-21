@@ -6,9 +6,12 @@ import numpy as np
 import lsms_library.local_tools as tools
 
 # Own config-tree binding, identical to the existing EACI wave override pattern.
-_ehcvm21_i = tools.get_formatting_functions(
+# The namespace is kept (a dict, so not collected as a formatter) because the
+# crop_disposition hook below binds the crop_production decoders from it too.
+_MALI = tools.get_formatting_functions(
     _Path(__file__).resolve().parents[2] / '_' / 'mali.py',
-    '_mali_ehcvm21_namespace')['ehcvm21_i']
+    '_mali_ehcvm21_namespace')
+_ehcvm21_i = _MALI['ehcvm21_i']
 
 def i(value):
     '''2021-22 raw key: EHCVM21_; only approved panel maps return bare IDs.'''
@@ -314,3 +317,41 @@ def cluster_features(df):
             except (ValueError, TypeError) as exc:
                 raise ValueError(f'Mali cluster_features {col}: not a number ({exc})') from exc
     return df
+
+
+# --- crop_disposition (GH #2015, rulings @ligon 2026-12-21) ------------------------
+# s16d, one record per (household, crop) and no plot: what was consumed (s16dq02),
+# given (s16dq03), sold (s16dq05, gated by s16dq04) and is in stock (s16dq13, gated by
+# s16dq12), one row per record and per use, through lsms_library.crop_disposition.
+# The household id, crop label, unit and state are crop_production's own decoders
+# (mali.py, bound from _MALI above), so the two tables decode a record alike.  Read in
+# the wave's _/ directory, as the crop_production script runs, because mali.py
+# resolves its categorical tables relative to the working directory.
+import contextlib as _contextlib  # noqa: E402
+
+import lsms_library.crop_disposition as _crop_disposition  # noqa: E402
+
+
+def crop_disposition(df):
+    """Every use of every s16d record; *df* (the YAML read of the same file) is used
+    only to check that the hook read the file the YAML declares, row for row."""
+    from lsms_library.paths import countries_root
+    path = countries_root() / 'Mali' / '2021-22' / 'Data' / 's16d_me_mli2021.dta'
+    with _contextlib.chdir(_Path(__file__).resolve().parent):
+        lab = tools.get_dataframe(str(path), convert_categoricals=True)
+        num = tools.get_dataframe(str(path), convert_categoricals=False)
+        if len(lab) != len(df) or len(num) != len(lab):
+            raise _crop_disposition.CropDispositionError(
+                f'Mali 2021-22 crop_disposition: s16d read {len(lab)} rows, YAML {len(df)}')
+        keys = pd.DataFrame({
+            't': '2021-22',
+            'i': _MALI['ehcvm_household_ids'](lab, wave='2021-22').astype('string').to_numpy(),
+            'crop': _MALI['ehcvm_crop_labels'](lab['s16dq01']).to_numpy(),
+        })
+        answers = _crop_disposition.ehcvm2_answers(
+            lab, num,
+            quantity=lambda f: pd.to_numeric(num[f], errors='coerce').to_numpy(),
+            units=lambda f: _MALI['ehcvm_unit_labels'](lab[f]).to_numpy(),
+            conditions=lambda f: _MALI['ehcvm_crop_sold_conditions'](num[f]).to_numpy(),
+            condition_labels=lambda f: _MALI['ehcvm_crop_condition_labels'](lab[f]).to_numpy())
+        return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])

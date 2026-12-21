@@ -814,6 +814,41 @@ Burkina_Faso::crop_production::crop-code-from-roster-text:
   contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"'
   since: '2026-11-13'
 
+# GH #2015 (rulings @ligon 2026-12-21): crop_disposition serves the same s16d records
+# under the same crop labels, so the same construction carries its own key there.
+Burkina_Faso::crop_disposition::crop-code-from-roster-text:
+  waves: ['2021-22']
+  columns: [crop]
+  rule: >-
+    The served crop of codes 55, 58 and 64 is the label the file's own roster text gives
+    them (55 Anacarde, 58 Banane douce, 64 Soja), as under
+    Burkina_Faso::crop_production::crop-code-from-roster-text, whose code table
+    (mapping._crop_tables) crop_disposition reads: s16d leaves the three codes bare.  Every
+    use row of an s16d record of those codes carries this key.  Every other code is served
+    with the label crop_production serves it, a source label, and carries no key.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_crop_code_label
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_crop_disposition_crop_code_from_text
+  raw_variables: [s16dq01, s16cq04, s16cq03b, s16cq03_autre]
+  assumptions:
+    - text: >-
+        the s16d codes are those of the 2021-22 EHCVM-2 list that runs to 65, the list
+        s16c's lines use (the crop_production entry's first assumption).
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2021.dta and s16d_me_bfa2021.dta; see
+        Burkina_Faso::crop_production::crop-code-from-roster-text.
+    - text: >-
+        the s16c roster text names the crop of the code (the crop_production entry's
+        second assumption); s16d holds no text of its own.
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2021.dta s16cq03b, s16cq03_autre (measured 2026-11-13); see
+        Burkina_Faso::crop_production::crop-code-from-roster-text.
+  validated_against: >-
+    tests/test_crop_disposition.py.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
+  since: '2026-12-21'
+
 # GH #1722, ruling @ligon 2026-12-01 ("serve both kilogram fields"): Mali's and Niger's two
 # estimate keys (GH #1436; GH #1560 "Sold-kg details" (c)) for this wave's s16c and s16d.
 Burkina_Faso::crop_production::emc-plate-kg:

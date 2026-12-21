@@ -1073,3 +1073,79 @@ def inputs_crop_code_from_text(wave):
                      farm[['t', 'i', 'plot_id', 'crop', 'crop_code', 's16dq01']]],
                     ignore_index=True)
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# --- crop_disposition (GH #2015, rulings @ligon 2026-12-21) ------------------------
+# s16d of the panel, one record per (household, crop CODE) and no plot: consumed
+# (s16dq02), given (s16dq03), sold (s16dq05, gate s16dq04) and in stock (s16dq13, gate
+# s16dq12), one row per record and per use, through lsms_library.crop_disposition.
+# The records are crop_production's (_raw_crop_frames: exact repeats and the 1,164
+# crop-less placeholders out), and so are the id, crop label, unit and 9999 mask.  A
+# quantity holding the module's code (S16D_CODES) is served NA with Response 'coded'.
+# The state fold is the crop_production script's: harmonize_crop_condition_ehcvm1,
+# strictly, by code.  The cross-section's s16d is not wired, as crop_production's is not.
+import lsms_library.crop_disposition as _crop_disposition  # noqa: E402
+
+KEY_DISPOSITION_CROP_FROM_TEXT = 'Burkina_Faso::crop_disposition::crop-code-from-roster-text'
+
+
+def _disposition_states(codes, field):
+    """A state answer by code through the crop_production script's fold table; a code
+    outside it is refused, a blank stays NA."""
+    from lsms_library.ehcvm import crop_condition_codes
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_crop_condition_ehcvm1', idxvars='Code',
+        dirs=[str(_country_dir()) + '/'], **{'Preferred Label': 'Preferred Label'})
+    table = {int(code): token for code, token in table.items()}
+    if sorted(table) != [1, 2, 3, 4, 5]:
+        raise _crop_disposition.CropDispositionError(
+            f'harmonize_crop_condition_ehcvm1: {table}')
+    num = pd.to_numeric(codes, errors='coerce')
+    outside = num.notna() & ~num.isin(list(table))
+    if outside.any():
+        raise _crop_disposition.CropDispositionError(
+            f'{field}: {int(outside.sum())} code(s) outside harmonize_crop_condition_ehcvm1')
+    return crop_condition_codes(num, table)
+
+
+def crop_disposition(df):
+    """Every use of every s16d crop record; *df* (the YAML read of the same file) is
+    used only to check that the hook read no more records than the file holds."""
+    from lsms_library.ehcvm import crop_condition_labels
+    _, _, lab, num, unit_table = _raw_crop_frames()
+    if len(num) > len(df) or not lab.index.equals(num.index):
+        raise _crop_disposition.CropDispositionError(
+            f'Burkina_Faso 2021-22 crop_disposition: {len(num)} records, YAML {len(df)} rows')
+    from_text = lab['crop_code'].isin(list(CROP_CODES_FROM_TEXT)).to_numpy()
+    keys = pd.DataFrame({
+        't': lab['t'].to_numpy(),
+        'i': lab['i'].astype('string').to_numpy(),
+        'crop': lab['crop'].astype('string').to_numpy(),
+        'Derivation': pd.array(np.where(from_text, KEY_DISPOSITION_CROP_FROM_TEXT, None),
+                               dtype='string'),
+    })
+    answers = _crop_disposition.ehcvm2_answers(
+        lab, num,
+        quantity=lambda f: _s16d_quantity(num[f]).to_numpy(),
+        coded=lambda f: _s16d_coded(num, [f]).to_numpy(),
+        units=lambda f: _served_units(num[f], unit_table).to_numpy(),
+        conditions=lambda f: _disposition_states(num[f], f).to_numpy(),
+        condition_labels=lambda f: crop_condition_labels(lab[f]).to_numpy())
+    return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+
+
+def inputs_crop_disposition_crop_code_from_text(wave):
+    """Registry `inputs` of KEY_DISPOSITION_CROP_FROM_TEXT: the s16d records of codes 55,
+    58 and 64, with the code and the s16c roster text their label rests on, at
+    (t, i, crop), the served record's grain (every use row of the record carries it)."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_DISPOSITION_CROP_FROM_TEXT} covers {_CROP_WAVE} only, '
+                         f'not {wave!r}')
+    harvest, _, records, _, _ = _raw_crop_frames()
+    codes = list(CROP_CODES_FROM_TEXT)
+    recs = records[records['crop_code'].isin(codes)]
+    text = (harvest[harvest['crop_code'].isin(codes)]
+            .groupby('crop_code')['s16cq03b'].agg(lambda s: sorted(set(s.dropna().astype(str)))))
+    out = recs[['t', 'i', 'crop', 'crop_code', 's16dq01']].copy()
+    out['s16cq03b'] = out['crop_code'].map(text)
+    return out.set_index(['t', 'i', 'crop'])

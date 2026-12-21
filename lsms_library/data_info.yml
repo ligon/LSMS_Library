@@ -158,6 +158,14 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
+    # one row per source record and per USE asked of it.  `u` and `condition` are
+    # columns, not levels: each use carries its own unit and state.  `use` is a closed
+    # vocabulary (Columns: crop_disposition below).  `production_obs` names the source
+    # record where a country can repeat (holder, crop) (Ethiopia section 11); EHCVM-2's
+    # household x crop record takes the sentinels below, `plot_id: Farm-level`
+    # included.  `v` is kept for crop_production's reason.
+    crop_disposition: (t, v, i, plot_id, j, season, production_obs, use)
     # GH #569 (ruling @ligon, 2026-10-18): "`plot_labor` keeps `stage` and
     # `worker` as index levels, with a sentinel where a country lacks them."
     # Twelve of the fifteen declaring countries emit (t, i, plot_id, source);
@@ -309,6 +317,9 @@ Index Info:
     crop_production:
       plot: plot_id
       crop: j
+    crop_disposition:
+      plot: plot_id
+      crop: j
     plot_inputs:
       crop: j
 
@@ -387,6 +398,10 @@ Index Info:
       u: Unknown
       condition: unknown_condition
       season: unknown_season
+    crop_disposition:
+      plot_id: Farm-level
+      season: unknown_season
+      production_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level
@@ -2052,6 +2067,147 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+  crop_disposition:
+    # GH #2015 / #2125 / #2108 (rulings @ligon 2026-12-21).  Design and invariants:
+    # SkunkWorks/crop_disposition.org.  Builder: lsms_library/crop_disposition.py.
+    use:
+      type: str
+      required: true
+      note: |
+        INDEX level.  What the household did, or will do, with the crop: one
+        row per source record and per use the instrument asks of it.  A use
+        the wave does not ask is NOT a row ("not asked" is not 0 and not NA;
+        the country's data_scheme.yml and CONTENTS.org say which uses each
+        wave asks).  A record that answers no use gets no row.  The vocabulary
+        is closed and takes a new token by one edit here, when an instrument
+        asks a use that does not fold into these:
+          consumed, given, sold, stored, seed, lost, animal_feed,
+          processed_for_sale -- the design note's eight;
+          given_or_paid, input_repayment, paid_in_kind, other -- Ethiopia
+          section 11's own groupings, served as asked, never re-cut.
+        `sold` rows hold the SAME answers crop_production serves as
+        `Quantity_sold` / `Unit_sold` / `Value_sold`: never add the tables.
+      spellings:
+        consumed: []
+        given: []
+        sold: []
+        stored: []
+        seed: []
+        lost: []
+        animal_feed: []
+        processed_for_sale: []
+        given_or_paid: []
+        input_repayment: []
+        paid_in_kind: []
+        other: []
+    Quantity:
+      type: float
+      required: true
+      note: |
+        The amount of the crop put to this use, as recorded, in the unit `u`.
+        0 where the use's own gate question was answered No (ruling
+        2026-12-21: "No" is 0), and `Response` says so.  NA where the answer
+        is blank, coded unknown, or a gate answered Yes left the amount blank.
+        Not commensurable across `u` or `condition`.
+    u:
+      type: str
+      required: true
+      note: |
+        The unit of `Quantity`, on the country's harmonised `u` vocabulary
+        (the same decoder as its crop_production `u`).  A COLUMN: each use has
+        its own unit question.  NA on a `gate-no` row (the unit question was
+        skipped) and where no unit is recorded.  Open vocabulary, as `u` is
+        everywhere.
+    u_native:
+      type: str
+      optional: true
+      note: |
+        The unit as the file records it: its value label, with an "Autre"
+        text appended after ': ', and `UML=<code>` for a code the file does
+        not label.  No `spellings` block: the labels are the survey's.
+    u_source:
+      type: str
+      optional: true
+      note: |
+        Where `u` comes from: `recorded` (the use's own unit question).  NA
+        where the row has no unit.
+    condition:
+      type: str
+      optional: true
+      note: |
+        The state of the crop put to this use, folded as crop_production's
+        `condition` level folds it, but a COLUMN, and NA-bearing: NA where no
+        state was recorded or asked (Ethiopia asks none).
+      spellings: *crop_condition_vocabulary
+    condition_native:
+      type: str
+      optional: true
+      note: |
+        The state as recorded, in the survey's words; as
+        `crop_production.condition_native`, with no `spellings` block.
+    Quantity_kg:
+      type: float
+      optional: true
+      note: |
+        Kilograms the instrument itself records for this use, a TOTAL, as
+        recorded (EHCVM-2: the sale's `s16dq05c`).  Not a conversion the
+        library computed.
+    Quantity_g:
+      type: float
+      optional: true
+      note: |
+        The GRAM part of an amount an instrument records as kilograms plus
+        grams, served beside the kilogram part in `Quantity` and never added
+        to it.
+    Value:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        What the use earned, in local currency, as recorded: the value of a
+        sale, on `sold` rows only.
+    Percent:
+      type: float
+      optional: true
+      note: |
+        A share of the harvest the instrument records for the use instead of,
+        or beside, a quantity, in percent.
+    Response:
+      type: str
+      required: true
+      note: |
+        What the source holds for this use of this record (ruling 2026-12-21):
+          reported        -- an amount was recorded, 0 included;
+          gate-no         -- the use's gate was answered No and no amount was
+                             recorded; Quantity is 0;
+          gate-yes-blank  -- the gate was answered Yes and the amount is blank;
+                             Quantity is NA;
+          coded           -- the amount holds an unknown-amount code; Quantity
+                             is NA, never 0;
+          blank           -- no gate, or an unanswered one, and no amount;
+                             Quantity is NA;
+          contradicts-gate-- a gate No with a positive amount, or a gate Yes
+                             with an amount of 0; served as recorded.
+      spellings:
+        reported: []
+        gate-no: []
+        gate-yes-blank: []
+        coded: []
+        blank: []
+        contradicts-gate: []
+    source_variable:
+      type: str
+      required: true
+      note: |
+        The questionnaire variable (stem) the row's amount comes from, in the
+        file's own spelling, e.g. `s16dq05` (EHCVM-2 sold) or `ph_s11q10`.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  First
+        instance: `Burkina_Faso::crop_disposition::crop-code-from-roster-text`.
   plot_labor:
     Derivation:
       type: str
