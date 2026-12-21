@@ -271,11 +271,11 @@ own data root, 1 failed, 52 passed).
   `Derivation` (string), with content hash `0bffd6a8...` against the pinned
   `a9e52fcc...`.
 - Why: U14 (the 2011-12 ages of 99, `fcbbf8cf6` / `50660d694`) added the
-  column and changed 35 `Age` values, and `tests/fixtures/uganda_baseline.json`
+  column and served 108 `Age` values as NA, and `tests/fixtures/uganda_baseline.json`
   was not regenerated.
-- Why round 2 missed it, probably: that suite's run passed, most likely
-  because another file's one-wave roster call had left a partial parquet,
-  which the test skips (GH #1113). Here it compared in full.
+- Why round 2's suites did not catch it is not established. A partial roster
+  parquet, which the test skips (GH #1113), would explain it; here it
+  compared in full.
 - U15 changes no baselined parquet. `plot_features` has no baseline entry,
   and the other 52 entries match.
 - This branch does not fix it: #2206 takes no more commits, and the fix (a
