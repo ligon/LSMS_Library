@@ -328,13 +328,16 @@ nothing.
 `Quintal`".**
 
 - `_clean_unit_label` folds `Kurbet` onto `Quintal` ("ESS W2 alias of
-  Kuintal/Quintal"). Three W2 section 9 lines carry it: Pumpkin 6 units,
-  Coffee 1 unit and one more line of 1 unit.
+  Kuintal/Quintal"). Three W2 section 9 lines carry it: Pumpkins 6 units,
+  Coffee 1 unit, Barley 1 unit.
 - Their field kilogram estimates (#2124) are 30, 30 and 28 kg, which is 5,
   30 and 28 kg a unit, not 100.
-- `Crop_CF_Wave2` has no code 6. Check the W2 questionnaire's unit list and
-  whether any CSA document names a kurbet. Changing `u` changes served values
-  and the shipped-factor and inferred ladders for those rows.
+- None of the three carries an auxiliary code (`ph_s9q04_b_cf`, #2194), and
+  `Crop_CF_Wave2` has no unit code 6 (its codes are 1-5, 7-12, 20, 29 and
+  101-152; measured 2026-12-21, step `ekg-kurb`).
+- Check the W2 questionnaire's unit list and whether any CSA document names a
+  kurbet. Changing `u` changes served values and the shipped-factor and
+  inferred ladders for those rows.
 - Recommendation: serve `Kurbet` as its own label unless a document equates
   it with a quintal.
 
