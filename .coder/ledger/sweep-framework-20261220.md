@@ -1591,6 +1591,13 @@ as dated: Malawi `CONTENTS.org`'s GH #2085 paragraph says "On v0.20.0,
 1,694 of the 48,067 retained IHPS acquisitions used this price", which
 is true of v0.20.0; today's Malawi entry gives the Q-2084r change.
 
+Broad run at the lane head `e489fd4e5` (no diff, warm root
+`fw-q2084r-ef6d7bb`; `fw-head-e489fd4`): docgen check passes; the val
+list 770 passed, 2 skipped; the val2 list 966 passed, 0 failed (the Mali
+and Tanzania pins that failed at `ef6d7bbe4` + the diff now pass, as
+moved in `a0e19368a`).  `9b4cf5c24` after it changes docs and docstrings
+only (0 hashes, above).
+
 ## Slips (for the coordinator)
 
 - **Closing keywords in two published commit messages**, against the "(issue
