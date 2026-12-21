@@ -367,6 +367,15 @@ class Metrology:
         out one row excludes its whole dependency group (country and
         household by default, or globally unique names in an aligned groups
         Series). Log standard errors assume independent report errors.
+
+        By default a purchase whose ``Derivation`` names an amount not the
+        household's own (a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``: estimated from
+        other households, a suspect lot, a withheld value) neither trains
+        the fit nor receives a validation ratio; it stays in the attached
+        reports (GH #2016, the #2147 donor rule). A supplied ``eligible``
+        replaces that default. ``manifest['options']['provenance']`` counts
+        such purchases, by key, whenever the reports hold any.
         """
         from ._fit_food import fit_food
         return fit_food(food, unit=unit, country=country, currency=currency,

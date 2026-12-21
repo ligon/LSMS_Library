@@ -126,6 +126,20 @@ and `Quantity` on `s="purchased"` lines. Check the source conventions before
 admitting purchases. For example, a survey's `Price` field may already be
 computed from the same bill and quantity.
 
+By default a purchase whose amount is not the household's own evidence is
+kept out of both the fit and the validation checks (GH #2016). The test is
+the purchase-gap donor rule of `food_expenditures(valuation=...)` (GH #2147):
+a `Derivation` key whose class in `transformations.PURCHASE_GAP_DONOR_CLASSES`
+is `estimated-from-others` (Niger 2018-19's purchases revalued at other
+households' median, #1708), `suspect-lot` or `withheld`. Such a row stays
+in the attached reports with `evaluation="unknown"`, and
+`fit.manifest["options"]["provenance"]` counts these purchases by key: all of
+them, those removed from the eligible set and those kept from validation. A
+fit whose reports hold none has no `provenance` entry. Passing `eligible=`
+replaces the default for training and validation alike; the record then
+counts the flagged purchases your mask admits (`admitted_by_eligible`). To
+narrow the evidence and keep the rule, exclude those rows in your mask too.
+
 - The native index needs `t, i, j, u, s` and the chosen market level.
   Supply `country=` when absent from the index and frame metadata.
   Currency comes from the report or the country's wave, or pass
