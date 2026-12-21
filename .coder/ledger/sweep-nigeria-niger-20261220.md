@@ -117,6 +117,15 @@ folder) and Niger (ECVMA 2011-12/2014-15, EHCVM 2018-19/2021-22):
 
 ## §6 Open questions for the human
 
+**Ruled 2026-12-20** (as recorded in the PR #2196 body):
+- Q1: #1944's no-cache case stays a residual, decided with #1831.
+- Q2: #2037 lands with this PR. Option (0b): it rides the same release as
+  #2155's corpus-wide re-warm.
+- Q3: Niger's labour gate gets the labour rule (c) keys in a follow-up
+  labour PR.
+
+The questions below are kept as they were asked.
+
 Q1. **#1944 under `LSMS_NO_CACHE=1`.** The new answer reuses the #1831 proof
     unchanged, and that proof declines when no-cache is set. #1831 §4 forbids
     switching that route without a ruling. So under `LSMS_NO_CACHE=1` an
@@ -406,13 +415,6 @@ end, in a node clone of the mirror:
 The only commit after `36ab0dcec` edits this ledger alone, which no other
 lane touches.
 
----|---|---|
-| `labor-gate-20261220` (`955d98826`) | clean | `lsms_library/country.py` |
-| `uganda-rulings-20261220` (`96a22987a`) | clean | none |
-| `ehcvm-a-20261220` (`ff669839c`) | clean | none |
-| `ehcvm-b-20261220` (`3f21aadf9`) | clean | none |
-| `malawi-ethiopia-20261220` (`f19947ba9`) | clean | none |
-
 ---
 ### Phase 3: verification
 
@@ -429,42 +431,219 @@ lane touches.
   unchanged (decline tests), and the W5 date frames are equal to base.
 
 ---
-### Draft PR body
+### Review round 1 (PR #2196 at `66c9e9ff3`, REQUEST_CHANGES): responses
+
+Review text: `/global/scratch/users/ligon/sucoder-dispatch/96d371ca30ae4bcd86df307dcc90dc5e/evidence/review.md`.
+New commits, never amended, on Slurm job 43595150 (n0228.savio3, 4 CPUs,
+16G). Outputs are in `out/nn-r1f1`, `nn-r1f2`, `nn-r1f4b`, `nn-r1t` and
+`nn-r1m2`.
+
+**F1: the state disagrees too.** Commit `8186d100d`. I re-measured before
+editing (`scripts-nigeria-niger/inv_2022b.py`, at `66c9e9ff3`, cold private
+root).
+
+Clusters with more than one value, at household grain, from
+`nigeria.cluster_features_for_wave`:
+
+| visit | `Region` | `District` (state) | `Rural` | of them, without a reused household |
+|---|---|---|---|---|
+| 2019Q1 | 2 | 3 | 0 | 0 / 0 / 0 |
+| 2024Q1 | 2 | 5 | 0 | 0 / 0 / 0 |
+| 2010Q3 ... 2018Q3, 2023Q3 | 0 | 0 | 0 | -- |
+
+Reused households (`ph-same-location`) whose own cover value differs from
+the value served by `Country('Nigeria').cluster_features()`:
+
+| visit | reused | `Region` | `District` | `Rural` |
+|---|---|---|---|---|
+| 2019Q1 | 20 | 2 | 4 | 0 |
+| 2024Q1 | 31 | 2 | 5 | 0 |
+
+- These agree with the review.
+- A direct `_collapse_to_cluster_grain` of the household frame, outside the
+  Wave path, gives `District` 3 in 2019Q1. It selects a different row in
+  one cluster. The served counts are the ones above.
+- The state pairs on that direct collapse:
+  - 2019Q1: Lagos -> Ogun, Taraba -> Anambra, Lagos -> Anambra.
+  - 2024Q1: Imo -> Abia, Adamawa -> Abia, Ekiti -> Ondo, Enugu -> Ondo,
+    Kogi -> FCT.
+
+Corrected places:
+- `Nigeria/_/CONTENTS.org`: the W2-W4 pointer (zone and state; sector still
+  clean); the #592 pointer (`Region` and `District`; `Rural` and every other
+  round still clean); the #2022 entry's heading, idiosyncrasy, a dated
+  correction with the counts, "Superseded statements", and the caller advice
+  (`market='Region'` or `market='District'`).
+- `Nigeria/_/derivations.yml`: the `ph-same-location` assumption names zone
+  and state.
+- `tests/test_gh2022_nigeria_ph_zone_aggregate.py` now pins (reused, zone,
+  state, sector) = (20, 2, 4, 0) and (31, 2, 5, 0). It passed against the
+  warm root, with no skips.
+
+**F2: the country compiler is pinned.** Commit `da4dc9c90`. Inside
+`_niger_ecvma_plot_features_answer` (excluded from every closure), after
+the #1831 proof, `Niger/_/plot_features.py` must be the reviewed file:
+- not a symlink;
+- sha256 `35e33085837201c3dc965ad0ec02b245002cd270f080f33a4de7f29a3fd200f8`.
+
+A changed, linked or missing compiler keeps the ordinary route; three new
+`test_changed_scope_declines` cases cover this. The probe was run with the
+change applied, before committing: 0 of 559 / 0 of 2,345 / 0 of 45 / 0 of
+38, so the pin was kept.
+
+**F3: nits.**
+- The stray table fragment is removed from this ledger.
+- `check_index_type=False` is dropped from the warm test. It passed against
+  a warm Niger root (12,413 rows), with no skips.
+- A comment states that both gates are subset tests.
+- A stubbed-proof test (`test_every_requested_visit_must_be_certified`)
+  kills the review's R1 and R2:
+  - A proof of one visit answers that visit only.
+  - A proof that wrongly certified an EHCVM visit still cannot answer a
+    request that includes it.
+
+**F4: repeated post-harvest parcel keys.** Commit `3edf6dd38`, CONTENTS
+only. Counted from `ECVMA2_AS2AP2.dta` (`out/nn-r1f4b/inv_f4.json`):
+- 405 keys `(GRAPPE, MENAGE, EXTENSION, AS02AQ01, AS02AQ03)` repeat, over
+  912 rows in 273 households.
+- Every repeat has its own `AS02AQA`. By size: 322 keys x2, 67 x3, 14 x4,
+  1 x5 and 1 x6.
+- No two rows on one key agree on every answer column.
+- `AS2AP1` repeats no key, and lists 397 of the 405 once each.
+
+Rows with days that sit on a repeated key:
+
+| block | rows with days | on a repeated key | of those, sharing the key with another row with days |
+|---|---|---|---|
+| 2A.34 | 372 | 83 | 73 |
+| 2A.35 | 1,153 | 234 | 191 |
+| 2A.42 | 247 | 34 | 21 |
+| 2A.43 | 670 | 94 | 58 |
+
+The review's 21 and 58 are the last column.
+
+**Draft residual issue (F4), for the coordinator to file:**
+
+> **Niger ECVMA 2014-15: 405 post-harvest parcel keys repeat under distinct order numbers. Are they split records or distinct parcels?**
+>
+> In `ECVMA2_AS2AP2.dta` (post-harvest agriculture, section 2A), 405
+> household-field-parcel keys `(GRAPPE, MENAGE, EXTENSION, AS02AQ01,
+> AS02AQ03)` appear on more than one row. That is 912 rows in 273
+> households:
+> - Each row has its own `AS02AQA` order number. By size: 322 keys x2,
+>   67 x3, 14 x4, 1 x5 and 1 x6.
+> - No two rows on a key agree on every answer column.
+> - The post-planting file `ECVMA2_AS2AP1.dta` repeats no key, and lists 397
+>   of the 405 keys once each.
+>
+> `Niger/2014-15/_/plot_labor.py` sums the rows of a key at `(t, i, plot_id,
+> source)`, so their family, hired and mutual-aid days and wages add up.
+> Rows with days on a repeated key: 2A.34 83 of 372, 2A.35 234 of 1,153,
+> 2A.42 34 of 247, 2A.43 94 of 670.
+>
+> If the repeats are split records of one parcel (for example, one row per
+> crop or per visit), summing is right. If they are distinct parcels that
+> share a field-parcel number, each needs its own `plot_id`, and the
+> post-planting join would need a rule.
+>
+> Please check:
+> - the questionnaire's row instructions for 2A, and what `AS02AQA` means;
+> - whether other 2014-15 post-harvest files carry the same repeats (area,
+>   crops);
+> - 2011-12's AS2AP2 for the same pattern.
+>
+> Measured 2026-12-20 on `66c9e9ff3`
+> (`.coder/ledger/sweep-nigeria-niger-20261220.md`, review round 1). No
+> served value is affected by this report.
+
+**Hash probe of the round-1 commits.** Commits `da4dc9c90`, `8186d100d`
+and `3edf6dd38`, probed at `3edf6dd38` against `f5691b313`, whose keys
+equal `66c9e9ff3`'s: **0 of 559 tables, 0 of 2,345 waves, 0 of 45 btf, 0 of
+38 fwimp** (`out/nn-r1t/p-r1.json`). F2 alone, applied to `66c9e9ff3`
+before committing, also moved 0 (`out/nn-r1f2/p-f2.json`).
+
+**Tests at `3edf6dd38`.**
+- Empty private root, `-n 4 --dist=loadfile`: **230 passed, 2 skipped**
+  (the two cache-gated tests). Files:
+  - `test_gh1944`, `test_gh1831_niger_mixed_ecvma_guard`,
+    `test_gh1831_tanzania_old_crop_answer`
+  - `test_gh2013`, `test_gh1120_nigeria_same_location`, `test_gh2022`,
+    `test_gh1742_nigeria_strict_date_shape`
+  - `test_derivations`, `test_gh1578_derivation_duplicates`,
+    `test_build_transform_hash`
+- Cache-gated, no skips:
+  - Nigeria (`test_gh2022` + `test_gh1120`) against the warm F1 root: **31
+    passed**.
+  - Niger `test_gh1944`, after an all-waves `plot_features` build in its
+    own root: **19 passed**.
+
+**Mutants (round 1).**
+
+| mutant | result |
+|---|---|
+| F2: drop the compiler pin | caught: `test_changed_scope_declines[compiler]` |
+| review R1: proof test as an intersection | caught: `test_every_requested_visit_must_be_certified` |
+| review R2: ECVMA gate as an intersection | caught: `test_every_requested_visit_must_be_certified` |
+| F1: harmonise `District` within `v` to the first household's state | survived, equivalent for this test: the served state is still one household's, and the counts are unchanged ((20, 2, 4, 0), (31, 2, 5, 0)) |
+| F1: within a cluster holding a reused household, serve that household's own state | caught: `test_gh2022` (2024Q1 state count 5 -> 0) |
+| F1: read `District` from the zone variable instead of `state` | caught: `test_gh2022` (state counts fall to the zone's, 2024Q1 5 -> 2) |
+
+The two caught F1 mutants are not caught by the Region-only form of the
+test, so the `District` extension is what detects them.
+
+---
+### Draft PR body (corrected after review round 1)
+
+This is the live body of PR #2196 with three lines changed: #1944, #2013
+and #2022. The rulings it records are unchanged.
 
 Sweep: Nigeria and Niger (lane `sweep/nigeria-niger-20261220`, base `04325397a`).
 
 - Addresses #1944: an ECVMA-only Niger `plot_features` request is answered
-  with the declared 0-row frame, on the default backend, cold or warm.
+  with the declared 0-row frame, on the default backend, cold or warm. The
+  answer requires the reviewed #1831 proof and the reviewed country compiler
+  (`Niger/_/plot_features.py`, pinned by digest).
   Residual: under `LSMS_NO_CACHE=1` it still raises, because the #1831 proof
-  declines no-cache by design (ledger §6 Q1).
+  declines no-cache by design (ledger §6 Q1; ruled 2026-12-20 to stay a residual, decided with #1831).
 - #1969 was resolved before this branch by PR #2169 (`4ac05ea6f`). Verified:
   `--check` passes, and regeneration leaves all 39 `population.yml`
   byte-identical. No code here.
 - Resolves #2013: Niger 2014-15 `plot_labor` reads the harvest-stage hired
   block (2A.43) and mutual-aid block (2A.42). Hired days go 20,231 -> 25,566
   and wages 31,174,697 -> 38,355,100 XOF. Mutual aid goes 7,651 -> 10,273
-  days.
-- Resolves #2022: a synthetic test and a cache-gated aggregate check (2 of
-  20 in 2019Q1, 2 of 31 in 2024Q1) of reused-PP households whose PH zone
-  differs from the cluster `Region`. Documented in CONTENTS and in the
-  `ph-same-location` assumption. The identity rule is unchanged.
-- #2037 (conditional on ledger §6 Q2): the W5 date shape owner is hashed
-  for `(Nigeria, interview_date)` only. A renewed digest now moves 1 of 559
-  keys. One-time cost: every build fingerprint moves once.
-  - If `ebd849b2b` + `459718ebc` land with this PR: "Resolves #2037".
-  - If they are held for the next planned cache refresh: drop them, and
-    write "Addresses #2037" with the residual "held for the cache refresh".
-- Addresses #2079 (Niger half): a CONTENTS caveat only. Residual: the
-  direct-`Wave` reuse of a hashless script parquet is framework work, and the
-  Mali half belongs to another lane.
+  days. The 405 post-harvest parcel keys that the raw file repeats (912
+  rows, pre-existing) are recorded in CONTENTS; a residual issue is drafted.
+- Resolves #2022: a synthetic test, and a cache-gated aggregate check, of
+  reused-PP households whose PH zone or state differs from the cluster's.
+  The served cluster `Region` differs for 2 of 20 households in 2019Q1 and
+  2 of 31 in 2024Q1; `District` (the state) for 4 of 20 and 5 of 31;
+  `Rural` for none. Documented in CONTENTS (the earlier "0 groups"
+  statements are dated) and in the `ph-same-location` assumption. The
+  identity rule is unchanged.
+- Resolves #2037: the W5 date shape owner is hashed for
+  `(Nigeria, interview_date)` only. A renewed digest now moves 1 of 559
+  keys (before: 559 / 2,315 / 45). One-time cost: every build fingerprint
+  moves once; ruled 2026-12-20 (0b) to ride the same release as #2155's
+  corpus-wide re-warm.
+- Addresses #2079 (Niger half): a CONTENTS caveat only. The general guard
+  (every script-path wave carries a parent-supplied stamp, ruled 2026-12-20)
+  is in progress on its own branch and will update this caveat when it lands.
 
 Hash cost:
 - #1944, #2022 and #2079: 0.
 - #2013: Niger only (25 tables).
 - #2037: corpus-wide, once.
 
+The review-round-1 commits move 0 keys.
+
 Measurements, mutants and merge-tree are in
 `.coder/ledger/sweep-nigeria-niger-20261220.md`.
+
+Rulings of 2026-12-20 on this lane's open questions: #1944's no-cache case
+stays a residual; #2037 lands here; Niger's labour gate (a "No" zeroes the
+days, unregistered) gets the labour rule (c) keys in a follow-up labour PR.
+No value changes from that today (no "No" in 2014-15's post-harvest blocks
+is followed by days).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
