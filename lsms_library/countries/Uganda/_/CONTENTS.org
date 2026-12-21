@@ -6419,10 +6419,10 @@ question is which contact that date records.  The cover fields, read on
   =s1bq07b= (a reason the household could not complete the survey, recorded
   for one household) and =s1bq02=.  Compared with the served date,
   =s1bq02='s day is the same on 2,514 households, one day earlier on 65
-  (22 of them at 23:00, the rest spread over the day), 150 to 210 days later
-  on 421 (served date April to August 2018, =s1bq02= November 2018 to
-  February 2019), 150 to 210 days earlier on 101, and otherwise scattered
-  (75).  The same-day times cluster at 01:00 to 05:00 (1,886 of 2,514),
+  (22 of them at 23:00, and 41 of the other 43 between 00:00 and 11:00),
+  150 to 210 days later on 421 (served date April to August 2018, =s1bq02=
+  November 2018 to February 2019), 150 to 210 days earlier on 101, and
+  otherwise scattered (75).  The same-day times cluster at 01:00 to 05:00 (1,886 of 2,514),
   implausible as local interview hours, so the time zone of =s1bq02='s
   clock is not known.  On about one household in six the two fields record
   contacts half a year apart; which is the full interview is not
