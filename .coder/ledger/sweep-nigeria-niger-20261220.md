@@ -591,6 +591,22 @@ before committing, also moved 0 (`out/nn-r1f2/p-f2.json`).
 The two caught F1 mutants are not caught by the Region-only form of the
 test, so the `District` extension is what detects them.
 
+**Merge-tree after round 1** (`out/nn-logs/nn-mtree4.log`; this branch at
+`ddc223df5`):
+
+| lane | result | shared files |
+|---|---|---|
+| `labor-gate-20261220` (`8f6e325a0`) | clean | `lsms_library/country.py` |
+| `uganda-rulings-20261220` (`044fd8dfb`) | clean | none |
+| `ehcvm-a-20261220` (`b95f77bdb`) | clean | `lsms_library/country.py` |
+| `ehcvm-b-20261220` (`217cbec1d`) | clean | `lsms_library/countries/Niger/_/CONTENTS.org` |
+| `malawi-ethiopia-20261220` (`0d47d3c40`) | clean | none |
+
+No lane touches `Niger/_/plot_features.py`, so the F2 digest pin breaks no
+other lane. A later edit to that file anywhere makes the ECVMA-only answer
+decline, which is the earlier raise, not wrong data; renew the literal after
+review.
+
 ---
 ### Draft PR body (corrected after review round 1)
 
