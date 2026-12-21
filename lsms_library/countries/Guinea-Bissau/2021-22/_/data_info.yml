@@ -290,3 +290,18 @@ food_acquired:
         # serve a zeroed row whose household says it never bought the item (Nunca) at
         # s='other' (ruling 2026-11-13, "GNB 'Nunca' rows"); dropped there.
         LastPurchaseWhen: s07bq06
+
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_gnb2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize

@@ -343,3 +343,50 @@ def test_canonical_registration():
     assert {"Consumption", "HouseholdSize", "Period", "Prices", "PriceBase"} <= {
         c for c, m in cols.items() if m.get("required")}
     assert not any(m.get("monetary") for m in cols.values())
+
+
+@pytest.mark.parametrize("country", WIRED)
+def test_country_declares_the_long_table(country):
+    t = _scheme(country)["consumption"]
+    assert t["index"] == "(t, i, Component, Basis, Variable)"
+    assert "v" not in t["index"]
+
+
+def _wave_blocks(country):
+    for p in sorted((Path(countries_root()) / country).glob("*/_/data_info.yml")):
+        yield p.parent.parent.name, yaml.safe_load(p.read_text())
+
+
+@pytest.mark.parametrize("country", EHCVM)
+def test_ehcvm_waves_copy_samples_household_key(country):
+    """Every held welfare file is wired, with `sample`'s own `i` spec."""
+    root = Path(countries_root()) / country
+    held = {p.relative_to(root).parts[0] for p in root.glob("*/Data*/**/ehcvm_welfare*.dta.dvc")}
+    wired = set()
+    for wave, info in _wave_blocks(country):
+        block = info.get("consumption")
+        if block is None:
+            continue
+        wired.add(wave)
+        cover = info["sample"]["df_cover"]
+        assert block["idxvars"] == {"i": cover["idxvars"]["i"]}, wave
+        assert block["myvars"] == {"dtot": "dtot", "dali": "dali", "dnal": "dnal",
+                                   "hhsize": "hhsize"}
+        files = block["file"] if isinstance(block["file"], list) else [block["file"]]
+        covers = cover["file"] if isinstance(cover["file"], list) else [cover["file"]]
+        assert len(files) == len(covers), wave
+        for f, c in zip(files, covers):
+            if isinstance(f, dict):
+                (f, fo), = f.items()
+                (c, co), = c.items()
+                assert fo == co, wave
+            assert "ehcvm_welfare" in f and Path(f).parent == Path(c).parent, wave
+    assert wired == held
+
+
+@pytest.mark.parametrize("country", EHCVM)
+def test_ehcvm_country_module_imports_the_hook(country):
+    # The hook namespace is `{name.lower()}.py` (`guinea-bissau.py`, not the
+    # `guinea_bissau.py` helper module beside it).
+    src = (Path(countries_root()) / country / "_" / f"{country.lower()}.py").read_text()
+    assert "from lsms_library.consumption import ehcvm_welfare as consumption" in src

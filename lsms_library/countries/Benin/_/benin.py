@@ -1,6 +1,8 @@
 # Formatting Functions for Benin
 import pandas as pd
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long).
+from lsms_library.consumption import ehcvm_welfare as consumption
 
 
 def i(value):

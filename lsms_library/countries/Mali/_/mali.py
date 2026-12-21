@@ -4,6 +4,8 @@ import pandas as pd
 from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long).
+from lsms_library.consumption import ehcvm_welfare as consumption
 from lsms_library.transformations import U_UNKNOWN
 from lsms_library.derivations import MULTI_SEP, union_keys
 from lsms_library.build_transforms import reduce_to_agreed

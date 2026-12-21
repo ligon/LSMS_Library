@@ -69,6 +69,69 @@ def served():
 
 
 # ---------------------------------------------------------------------------
+# EHCVM: the files, then the served table
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("country,wave", [(c, w) for c, ws in EHCVM_WAVES.items() for w in ws])
+def test_ehcvm_file_labels_and_identity(country, wave):
+    for rel, fn in _welfare_files(country, wave):
+        _, meta = pyreadstat.read_dta(str(get_data_file(rel)), metadataonly=True)
+        labels = dict(zip(meta.column_names, meta.column_labels))
+        for var, text in LABELS.items():
+            assert labels[var] == text, (fn, var, labels[var])
+        df = get_dataframe(fn)
+        total, parts = df["dtot"].astype(float), df["dali"].astype(float) + df["dnal"].astype(float)
+        rel = (total - parts).abs() / total.abs()
+        assert rel.max() <= DTOT_RTOL, (fn, rel.max())
+        assert (df["hhsize"] > 0).all() and df["dtot"].notna().all()
+
+
+@pytest.mark.parametrize("country", sorted(EHCVM_WAVES))
+def test_ehcvm_served(country, served):
+    df = served(country)
+    # Country frames put i, t, v first (`_finalize_result`); Feature reorders.
+    assert list(df.index.names) == ["i", "t", "v", "Component", "Basis", "Variable"]
+    assert not df.index.has_duplicates
+    assert sorted(df.index.get_level_values("t").unique()) == sorted(EHCVM_WAVES[country])
+    idx = df.index.to_frame(index=False)
+    assert set(map(tuple, idx[["Component", "Basis", "Variable"]].drop_duplicates().to_numpy())) == {
+        ("total", "household", "dtot"), ("food", "household", "dali"),
+        ("nonfood", "household", "dnal")}
+    assert (df["Period"] == "year").all()
+    assert df["Prices"].isna().all() and df["PriceBase"].isna().all()
+    assert (df["Currency"] == "XOF").all()
+    assert (df["HouseholdSize"] > 0).all()
+    wide = df["Consumption"].droplevel(["Basis", "Component"]).unstack("Variable")
+    rel = (wide["dtot"] - wide["dali"] - wide["dnal"]).abs() / wide["dtot"].abs()
+    assert rel.max() <= DTOT_RTOL
+    # Every household of every wave carries a cluster (the join to sample()).
+    assert df.index.get_level_values("v").notna().all()
+
+
+@pytest.mark.parametrize("country", sorted(EHCVM_WAVES))
+def test_ehcvm_served_count_equals_the_files(country, served):
+    df = served(country)
+    for wave in EHCVM_WAVES[country]:
+        n = sum(len(get_dataframe(f)) for _, f in _welfare_files(country, wave))
+        got = df.xs(wave, level="t").index.get_level_values("i").nunique()
+        assert got == n, (wave, got, n)
+
+
+@pytest.mark.parametrize("country", sorted(EHCVM_WAVES))
+def test_ehcvm_harmonised_is_dtot(country, served):
+    native, h = served(country), served(country, harmonised=True)
+    dtot = native.xs("dtot", level="Variable", drop_level=False)["Consumption"]
+    pd.testing.assert_series_equal(h["Consumption"].sort_index(), dtot.sort_index())
+    assert (h["Derivation"] == K.HARMONISED_KEY).all()
+    assert h["Prices"].isna().all()
+    rep = h.attrs[K.ATTRS_KEY][country]
+    for wave, r in rep.items():
+        assert r["served"] == r["households"] == r["as_served"] == r["prices_not_stated"]
+    assert h.attrs["derivations"][country][K.HARMONISED_KEY]["rows"] == len(h)
+    assert K.HARMONISED_KEY not in (native.attrs.get("derivations") or {}).get(country, {})
+
+
+# ---------------------------------------------------------------------------
 # EthiopiaRHS: the identities, the conventions, and the migration
 # ---------------------------------------------------------------------------
 
@@ -165,3 +228,19 @@ def test_erhs_harmonised(served):
     assert rep["2004"]["served"] == rep["2004"]["households"] == 1368
     assert rep["2009"]["served"] == 0
     assert rep["2009"]["not_served"]["period_not_stated"] == 1357
+
+
+# ---------------------------------------------------------------------------
+# Feature
+# ---------------------------------------------------------------------------
+
+def test_feature_assembles_and_serializes(tmp_path):
+    df = ll.Feature("consumption")(harmonised=True)
+    assert df.index.names[0] == "country"
+    assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
+    assert set(df.index.get_level_values("country")) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
+    assert set(df.attrs[K.ATTRS_KEY]) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
+    path = tmp_path / "consumption.parquet"
+    df.to_parquet(path)
+    back = pd.read_parquet(path)
+    pd.testing.assert_frame_equal(back, df, check_dtype=False, check_index_type=False)

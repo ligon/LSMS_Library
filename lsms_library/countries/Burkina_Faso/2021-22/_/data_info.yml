@@ -593,3 +593,26 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
                 Ne sait pas: null
+
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    # The panel half and the cross-section, as `sample` reads them: the
+    # cross-section's `i` is CS_-prefixed (burkina_faso.cs_i, GH #1276).
+    file:
+        - Panel/ehcvm_welfare_2b_bfa2021.dta
+        - Cross_Section/ehcvm_welfare_2b_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
