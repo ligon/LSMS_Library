@@ -120,7 +120,6 @@ and, at Country level, the publication path:
 | Country (cooperative Linux publisher) | Rebuilt | Current |
 | Country (ordinary unguarded publisher) | Rebuilt | Current |
 | YAML wave | Cached | Current |
-| Script wave, direct `Wave` read | Rebuilt (raises where the country has no `_/Makefile`) | Not stamped on read; the rebuild writes `lsms_wave_stamp` |
 
 - **Matching stored hash.** The parquet is eligible to serve. Coverage and
   degraded-source checks still apply where used.
