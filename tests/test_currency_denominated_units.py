@@ -515,7 +515,11 @@ def test_drop_unpriceable_unitvalue_drops_currency_by_label():
 #: ee9d6cd23).
 GHANALSS_FOOD_PRICES_ROWS = 560_023
 GHANALSS_FOOD_PRICES_WAVES = ['1998-99', '2005-06', '2012-13', '2016-17']
-PANAMA_KGPRICE_ROWS = 483_661
+# MOVED 483_661 -> 483_660 by GH #2161 (maintainer ruling 2026-12-21): a
+# Quantity of 999 (grams of tomato paste, 2008) is decoded at the read, so its
+# purchase leaves every per-kg and unit-value mode.  Measured warm at the
+# branch head (mcd-pins3).
+PANAMA_KGPRICE_ROWS = 483_660
 
 
 def _country(name):
@@ -672,4 +676,5 @@ def test_panama_kgprice_loses_its_currency_rows():
     # 2026-11-12): the 6,795 u='Value' rows served at exactly 1.0 and the 390
     # u='Unknown' rows are dropped and counted (currency 17,409 / unknown 390
     # input rows in price_rows_dropped).  Measured cold in a private root.
-    assert len(c.food_prices(units='unitvalue')) == 483_661
+    # MOVED 483_661 -> 483_660 by GH #2161 (see PANAMA_KGPRICE_ROWS).
+    assert len(c.food_prices(units='unitvalue')) == 483_660
