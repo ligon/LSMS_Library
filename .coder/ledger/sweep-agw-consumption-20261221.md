@@ -8,9 +8,10 @@ connect in this session (CONNECTION_CLOSED); per CLAUDE.md the substitutes are
 `rg` call-site sweeps and `git diff --stat`, and this ledger says so.
 
 **Status (2026-12-21): STOPPED at the design, before any code.**  The design
-below is settled where the ruling settles it.  Section 6 lists four choices
-the ruling does not settle; two of them (S1, S3) change what stage 1 builds or
-registers, so per the brief nothing is built until they are answered.  All
+below is settled where the ruling settles it.  §6 lists six questions
+(S1-S6) the ruling does not settle; three of them (S1, S3, S6) change what
+stage 1 builds or registers, and S5 blocks the EthiopiaRHS migration, so per
+the brief nothing is built until they are answered.  All
 measurements quoted here are cold reads through `get_dataframe` in a private
 data root (`/local/job43595150/data/agwc-inv1`, node n0228, commit `8034b77db`);
 scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts-agwcons/`,
@@ -136,7 +137,21 @@ No library code reads `dtot`, `dali`, `dnal`, `rexpagg`, `totcons`, `expm`,
   nfood7_all` (max 1.2e-7); the served `FoodConsumption` is `food7`, a
   different variable from `food7_all` on some rows.
 
-## §5 Design (written before any code)
+## §5 Reuse decision
+
+| quantity | decision (reuse / extend / new) | reason |
+|---|---|---|
+| reading a welfare file | reuse: YAML path, `df_data_grabber` via the wave's `data_info.yml` | one source file per wave; `get_dataframe` only |
+| household key `i` | reuse each wave's `sample` key spec verbatim | the join to `sample()` must match by construction |
+| `v` | reuse `_join_v_from_sample` | `v` is never baked |
+| wide -> long reshape, #2166 rules 1, 2, 5 | new: one build-time helper in a new module `lsms_library/consumption.py`, imported by each wired country module's `consumption` hook | `ehcvm.py` is shared with two other lanes and would put ERHS into the EHCVM module |
+| annualisation factor | reuse `recall.PERIOD_DAYS` | one Julian-year convention across the library |
+| `Currency` | reuse `currency.currency_for` at read time | the canonical map is not a build input |
+| harmonised total | extend: one `_check_table_kwargs` parameter and one step in the generated method; transform in the same new module, read path only | see the design below |
+| #2166 rule 4 (many-to-many) | new, read time, scoped to `consumption` | a framework `validate=` would change every table |
+| derivation entries | reuse the framework registry (`countries:` scoping, `inputs` with `country`) | precedent `::food_expenditures::purchase-gap-median` |
+
+## Design (written before any code)
 
 ### Index and grain
 
@@ -187,7 +202,13 @@ no served value is lost.
    the v-join each `(t, i)` must carry one `v` and the index must be unique,
    else `ConsumptionJoinError`.  Not a framework `validate=` in
    `_join_v_from_sample` (that would change every table and needs its own
-   census).
+   census).  Where it can arise: `sample()` is collapsed to a unique `(i, t)`
+   by `_normalize_dataframe_index` before the join, so through the framework
+   a many-to-many needs a `sample` that reaches the join unnormalised (an
+   `assume_cache_fresh` read of a parquet written before the collapse, or a
+   future change to the collapse); on the consumption side rule 2 already
+   refuses duplicate keys.  So the check is a guard on an invariant, and its
+   mutant test will have to inject a duplicated `sample()` (monkeypatch).
 5. An invalid denominator (`HouseholdSize` NA or <= 0) blocks a per-capita to
    household conversion for that household; counted.
 
@@ -215,7 +236,8 @@ Ladder, per `(t, i)`, first hit wins:
 
 Rows with `Prices = real` are never used (no common deflator); per adult
 equivalent rows are never used (the ruling names only the household size).
-Whether a row with `Prices` NA is eligible is S1.
+Whether a row with `Prices` NA is eligible is S1; whether a spatially
+adjusted, otherwise nominal row is eligible is S6.
 
 Derivation entries (framework file, `countries:` naming only the countries
 that stamp them; `inputs` takes `country` and returns the native rows used):
@@ -270,77 +292,127 @@ relative tolerance of 1e-6.
 
 ## §6 Open questions for the human
 
+Each is: question, options, recommendation, cost.  S1, S3 and S6 block the
+build; S2 and S4 do not; S5 blocks the EthiopiaRHS migration.
+
 **S1 -- EHCVM price basis, and which rows the harmonised total may use.**
 No held EHCVM document states whether `dtot` / `dali` / `dnal` are nominal,
-so by the ruling `Prices` is NA on all 16 waves.  The harmonised total is
-"nominal only".  Read as "only rows the producer states are nominal", it is
-empty for every EHCVM wave -- the core of stage 1.
+so by the ruling `Prices` is NA on all 16 waves (109,424 households).  The
+harmonised total is "nominal only".  Read as "only rows the producer states
+are nominal", it is empty for every EHCVM wave -- the core of stage 1.
 - (a) Only stated-nominal rows are eligible.  EHCVM harmonised total empty;
   ERHS likewise (its `cons` price basis is not stated either).
 - (b) The library applies no deflator: a total the producer does not mark
   `real` is eligible, and the harmonised row carries the source's `Prices`
   (NA stays NA, visibly).  EHCVM and ERHS 2004 get totals; ERHS 2009 does not
-  (no stated `Period`).
+  (no stated `Period`).  The brief's own wording, "nominal only, no common
+  deflator", glossed by #2212's "No new common deflator ... is needed", reads
+  as this.
 - (c) Admit an exact identity in the producer's own file as `derived-from-data`
-  evidence for a convention (recorded per variable, tested).  ERHS `cons`
-  becomes `nominal` (it is the undeflated base of the producer's real series);
-  EHCVM `dtot` stays NA (no identity pins it), so (c) alone does not rescue
-  EHCVM.
-- Recommendation: (b), with (c) for S2/S5.  Cost of (b): none beyond stating
-  it in the derivation's assumption.  Blocks: the harmonised total.
+  evidence (S5).  ERHS `cons` becomes `nominal` (it is the undeflated base of
+  the producer's real series); EHCVM `dtot` stays NA (no identity pins it), so
+  (c) alone does not rescue EHCVM.
+- (d) Find a producer statement first: no EHCVM methodology note on the
+  welfare aggregate is held, and the Burkina Faso *rapport général* (held,
+  3.9 MB) could not be read here; acquiring the UEMOA/EHCVM welfare note, or
+  reading the rapport with a PDF tool, may settle it as a statement.
+- Recommendation: (b), with (d) in parallel.  Cost: (b) none beyond stating
+  the rule in the derivation's assumptions; (d) an acquisition or a reading
+  task, and a rebuild of the nine wired countries if it changes a served
+  `Prices` after the build.
 
 **S2 -- `pcexp`.**  Its label is only "Indicateur de bien-être"; the exact
-identity above shows per capita and spatially deflated (base not stated).
-`Basis` is an index level, so it cannot be NA.
+identity `pcexp = dtot / (hhsize x def_spa)` shows per capita and spatially
+deflated, base not stated.  `Basis` is an index level, so it cannot be NA.
 - (a) Omit `pcexp` (the household aggregates #2212 names are `dtot`, `dali`,
-  `dnal`, `hhsize`).  (b) Serve it as `(total, per capita)`, `Prices` real,
-  `PriceBase` NA, on the identity (`derived-from-data`).
-- Recommendation: (b) if S1(c) is accepted, else (a).  Not blocking.
+  `dnal`, `hhsize`).  (b) Serve it as `(total, per capita)` with the price
+  basis S6 settles, on the identity (`derived-from-data`).
+- Recommendation: (a) for stage 1; (b) once S5 and S6 are settled.  Cost:
+  adding it later rebuilds the nine wired countries' `consumption` (and, as
+  every wave-block edit does, every table of those waves).
 
 **S3 -- the index is not unique for stage 2, and it is registered now.**  The
 ruling puts the price basis in a column, but nearly every stage-2 producer
-ships a nominal and a real series of the same `Component` x `Basis`:
+ships two series of the same `Component` x `Basis`:
 Malawi IHS4-6 `expagg` (nominal, household) and `rexpagg` (real, household);
 Tanzania `expm` / `expmR` (household, annual); Uganda `nrrexp30` (nominal,
-monthly) and `cpexp30` (2009/10 constant prices); Nigeria 2018-19
-`totcons_pc` (nominal, per capita) and `totcons_adj` plus
-`totcons_adj_norm` (both spatially and temporally adjusted, per capita);
-Ethiopia W4-W5 `nom_totcons_aeq` and `spat_totcons_aeq` (per adult
-equivalent).  Ethiopia also ships components beyond the three
-(`educ_cons_ann`, `fafh_cons_ann`, `utilities_cons_ann`), and Malawi twelve
-COICOP categories.
-- (a) Keep `(t, v, i, Component, Basis)` and serve one series per cell (e.g.
-  prefer nominal); the other series is dropped -- against #2212's "keep the
+monthly) and `cpexp30` (constant prices); Nigeria 2018-19 `totcons_pc`
+(nominal, per capita) and `totcons_adj` plus `totcons_adj_norm` (both
+"spatially and temporally adjusted", per capita); Ethiopia W4-W5
+`nom_totcons_aeq` and `spat_totcons_aeq` (per adult equivalent).  Ethiopia
+also ships components beyond the three (`educ_cons_ann`, `fafh_cons_ann`,
+`utilities_cons_ann`), and Malawi twelve COICOP categories.
+- (a) Keep `(t, v, i, Component, Basis)` and serve one series per cell
+  (e.g. prefer nominal); the other is dropped -- against #2212's "keep the
   producer's series distinct".
-- (b) Add `Prices` to the index: `(t, v, i, Component, Basis, Prices)`.
-  Unique for every file inventoried except Nigeria 2018-19 (two adjusted
-  per-capita series) -- which then needs one of them dropped or (c).
-- (c) Add the source `Variable` to the index: unique by construction; the
-  conventions stay columns.  Costs a level users must select on.
-- Extra components: extend the `Component` vocabulary (e.g. `education`,
-  `food away from home`, `utilities`) or serve only total / food / nonfood.
-- Recommendation: (b), and extend `Component` per producer.  Blocks: the
-  canonical registration, which every stage-1 parquet is built against.
+- (b) Add the price basis to the index: `(t, v, i, Component, Basis, Prices)`.
+  It collides with S1: `Prices` is NA on every EHCVM row (3 x 109,424) and on
+  ERHS `cons`, i.e. a NaN key on all of stage 1 (Site I warns; the next
+  `groupby` deletes them).  So (b) needs a declared value such as
+  `not stated` in place of NA, which departs from the ruling's "NA"; and it
+  still leaves Nigeria 2018-19's two adjusted per-capita series colliding.
+- (c) Add the source `Variable` to the index: `(t, v, i, Component, Basis,
+  Variable)`.  Unique by construction, no NA key, every producer series kept;
+  the conventions stay columns as ruled.  Costs a level users select on (for
+  stage 1 it is one variable per cell, so `Variable` is a passenger there).
+- Extra components: extend the `Component` vocabulary per producer
+  (`education`, `food away from home`, `utilities`, COICOP groups) or serve
+  only total / food / nonfood.
+- Recommendation: (c), and extend `Component` per producer.  Cost: whatever
+  is chosen, choosing it after stage 1 is built means changing the registered
+  index and every wired wave's parquet -- a cold re-warm of all tables of the
+  nine wired countries (eight EHCVM plus EthiopiaRHS), since the hook lives in
+  each country module.
 
 **S4 -- Nigeria visits (confirm).**  Reading: W1-W3 visit-1 and visit-2
 aggregates are served under their own `t` (`2010Q3` / `2011Q1`, ...), not a
 `visit` level.  Also: the W1-W2 CSVs carry no labels, and #2212 says W1-W3
 `totcons` is per person; W3's label agrees ("Total consumption per capita"),
 W1-W2 have no statement, so their `Basis` would rest on #2212 and W3.
+Recommendation: confirm both.  Cost: none in stage 1 (Nigeria is stage 2).
 
 **S5 -- what counts as "the producer states".**  Labels and documentation
 only, or also an exact identity in the producer's own file
-(`derived-from-data`, recorded and tested)?  Decides ERHS `cons` `Prices`, the
-ERHS `rconspc` `Basis` / `Prices` (the `.tab` files have no labels; the
-library's column name `RealConsumptionPC` asserts both today), and `pcexp`.
-Recommendation: admit exact identities, recorded per variable with basis
-`derived-from-data`.  Blocks: the EthiopiaRHS migration (an index level
-cannot be NA).
+(`derived-from-data`, recorded per variable and tested)?  Decides ERHS `cons`
+`Prices`, the ERHS `rconspc` `Basis` / `Prices` (the `.tab` files have no
+labels; the library's column name `RealConsumptionPC` asserts both today), and
+`pcexp`.
+- (a) Statements only: ERHS `rconspc` has no stated `Basis`, and an index
+  level cannot be NA, so the migration cannot place it.  (b) Admit exact
+  identities.
+- Recommendation: (b).  Cost: none beyond recording the basis per variable;
+  blocks the EthiopiaRHS migration under (a).
+
+**S6 -- `nominal` / `real` cannot say "spatially adjusted only".**  Full
+labels (re-read untruncated; Stata stores at most 80 characters):
+- Uganda 2013-14 `nrrexp30` "Monthly nominal household expenditures in
+  market prices & after regional price a[djustment]" -- labelled nominal AND
+  regionally adjusted; `cpexp30` "... in constant prices after adjusting for
+  regional p[rices]".
+- Ethiopia W4 `spat_totcons_aeq` "Annual consumption per AEQ, spatially
+  adjusted (food prices only)".
+- EHCVM `pcexp` = `dtot / (hhsize x def_spa)` (spatial only, by identity).
+- Malawi IHS4 `rexpagg` "Total annual per capita consumption, spatially &
+  (within IHS4) temporally adjust[ed]" (and household-scale values, see the
+  inventory); Nigeria 2018-19 `totcons_adj` "spatially and temoraly adjusted";
+  2023-24 "2023 prices, spatio-temporal adjustment within surve[y]".
+Which side a spatially-adjusted-only series falls on decides whether the
+"nominal only" harmonised total may use it (Uganda 2013-14 `nrrexp30` is the
+household total there).
+- (a) Keep the binary and call any spatial or temporal adjustment `real`.
+  (b) Widen `Prices` to `nominal`, `spatially adjusted`, `temporally
+  adjusted`, `spatially and temporally adjusted` (`real` meaning a stated
+  constant-price base), plus `PriceBase`.  (c) Keep the binary and add a
+  `Deflation` column naming what the producer applied.
+- Recommendation: (b).  Cost: a vocabulary choice made before the build is
+  free; after it, a rebuild of every wired country.
 
 ## Stage-2 inventory (evidence; nothing built)
 
 Read with `get_dataframe(..., convert_categoricals=False)` and `pyreadstat`
-metadata at `8034b77db` (`out/agwc-logs/inv2.log`, `inv2b.log`).
+metadata at `8034b77db` (`out/agwc-logs/inv2.log`, `inv2b.log`; labels in the
+inventory log are cut at 70 characters, the S6 labels were re-read whole with
+`scripts-agwcons/labels.py`).
 
 | country | wave file | key | candidate variables (label) | notes |
 |---|---|---|---|---|
@@ -364,10 +436,18 @@ Pre-EHCVM files reachable later: Burkina Faso 2014 `emc2014_welfare.dta`
 
 ## Reads not yet completed
 
-The full `CONTENTS.org` of Togo, Guinea-Bissau, Benin and Cote d'Ivoire, and
-the full `add-feature` skill, were read only in the sections that bear on the
-welfare files and the household key (grep for welfare / consumption / hhid,
-plus the `sample` blocks); they must be read in full before the build.
+Read only in part, and to be read in full before the build:
+- `CONTENTS.org` of every wired country -- Mali, Niger, Burkina Faso,
+  Senegal, Benin, Togo, Guinea-Bissau, Cote d'Ivoire and EthiopiaRHS.  What
+  was read: the sections that grep for welfare / consumption aggregate /
+  `hhid` / `dtot`, the Senegal salt passage, the Benin panel-key passage, the
+  Burkina Faso 2014 / 2021-22 sample passages, and EthiopiaRHS's status,
+  open-questions and 2026-12-16 sections.  Their TODO / WAITING / LOGBOOK
+  entries were not read in full.
+- `lsms_library/ehcvm.py`: the first 30 lines of the module docstring only.
+- `.claude/skills/add-feature/SKILL.md`: the section list and the
+  registration passages only.  `cross-country-features/SKILL.md` §1-§5 were
+  read in full.
 
 ---
 ### Phase 3 -- verification
