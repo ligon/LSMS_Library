@@ -445,6 +445,7 @@ __all__ = [
     "QuantityImplausibleWarning",
     "SurveyKgPriceWarning",
     "ReportedKgFactorPriceWarning",
+    "SaleAboveHarvestWarning",
     "QUANTITY_OUTLIER_K",
     "QUANTITY_MIN_CELL",
     "QUANTITY_REFERENCE_QUANTILE",
@@ -550,6 +551,10 @@ _SURVEY_KG_PRICE_COLUMN = "kg_survey"
 #: counted with the survey-kilogram screen's and the two can be read apart.
 _REPORTED_KG_FACTOR_PRICE_SITE = "reported-kg-factor-price"
 _REPORTED_KG_FACTOR_PRICE_COLUMN = "KgFactor"
+
+#: Ruling A5 (@ligon 2026-12-20): sold above harvested on one served row, judged
+#: only on the pairs a country declares comparable (``comparable_sets.py``).
+_SALE_ABOVE_HARVEST_SITE = "sale-above-harvest"
 
 #: ``{tail: (quantile, floor)}``.  The lower tail has no floor: lifting a small
 #: reference would make the rule fire more often, not less.
@@ -682,6 +687,15 @@ class ReportedKgFactorPriceWarning(SurveyKgPriceWarning):
     A subclass of :class:`SurveyKgPriceWarning`: the same screen, read on the
     factor the instrument wrote per unit rather than on the survey's kilogram
     total, so a filter on either parent still sees it.
+    """
+
+
+class SaleAboveHarvestWarning(QuantityImplausibleWarning):
+    """More sold than harvested on one served row, in like units (ruling A5).
+
+    A subclass, so a filter on :class:`QuantityImplausibleWarning` still sees it.
+    The pairs judged are the ones a country declares comparable in
+    ``countries/<C>/_/comparable_sets.yml``; see ``lsms_library.comparable_sets``.
     """
 
 
@@ -2145,6 +2159,9 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         return _format_survey_kg_price_report(report)
     if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
         return _format_reported_kg_factor_price_report(report)
+    if report.get("site") == _SALE_ABOVE_HARVEST_SITE:
+        from .comparable_sets import format_report
+        return format_report(report)
     where = f"{report['country']}/{report['table']}"
     if report.get("wave"):
         where = f"{where} {report['wave']}"
@@ -2264,6 +2281,7 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
     msg = _format_quantity_report(report)
     category = {_SURVEY_KG_PRICE_SITE: SurveyKgPriceWarning,
                 _REPORTED_KG_FACTOR_PRICE_SITE: ReportedKgFactorPriceWarning,
+                _SALE_ABOVE_HARVEST_SITE: SaleAboveHarvestWarning,
                 }.get(report.get("site"), QuantityImplausibleWarning)
     warnings.warn(msg, category, stacklevel=2)
 
@@ -2368,6 +2386,20 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
+    # Ruling A5: sold above harvested, on the pairs a country declares
+    # comparable.  Its own guard, as above; a refused comparable_sets.yml is a
+    # configuration error and fails the read rather than "could not run".
+    from .comparable_sets import ComparableSetError, audit_comparable_sets
+    try:
+        reports.extend(audit_comparable_sets(df, country=country, table=table))
+    except ComparableSetError:
+        raise
+    except Exception as exc:                                   # noqa: BLE001
+        warnings.warn(
+            f"{country}/{table}: sale-above-harvest screen could not run "
+            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+            f"but its sales are NOT known to stay within its harvests.",
+            SaleAboveHarvestWarning, stacklevel=2)
     for report in reports:
         _record_quantity_report(report)
     return df

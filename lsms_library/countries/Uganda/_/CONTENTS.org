@@ -7218,6 +7218,72 @@ Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported
 2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
 Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2144)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen,
+=lsms_library/comparable_sets.py=.  It names a served =crop_production= row
+whose =Quantity_sold= exceeds its =Quantity=.  It runs only on the pairs
+=_/comparable_sets.yml= declares comparable, and that file is not a build
+input (=.yml=).  The screen reports on Site Q's channels, beside the #1755
+price screen above: =quantity_reports()=, =SaleAboveHarvestWarning= and
+=LSMS_QUANTITY_STRICT=.  No value moves.
+
+*The idiosyncrasy.*  UNPS asks the sale on the harvest's own row.  Q7 asks
+"how much of the harvest was SOLD, in what CONDITION and in what UNIT", on
+the same AGSEC5A / 5B source row and condition slot as Q6.  The sold unit and
+state are read through the same =harvest_units= / =harvest_conditions=
+tables as =u= and =condition= ("Harvest condition on =crop_production=" and
+GH #824 above).  So equal served labels on one row are equal codes for the
+same crop, plot and visit, with no merge and no kg conversion.  The set is
+GH #2144's:
+- 2019-20, slots =slot:1= / =slot:2=;
+- equal unit and equal condition;
+- a positive sale value (Q8);
+- any crop.
+
+Two exclusions:
+- *=Others specify=* (unit 99) names no unit, so two of them are not one
+  unit.  No 2019-20 sale pair carries it.
+- *The PART follow-ups (=_11= / =_21=)* are not served (GH #647), and their
+  relation to Q6 / Q7 is open.
+
+Condition 99 (=other_condition=) reads "Not Applicable" in 2018-20 (above), so
+a 99 / 99 pair is kept as like with like.  That is an inference: the code is
+the scheme's residual slot, and no flag is on one.  Visit A is the 2018
+second season and visit B the 2019 first (GH #2151).  The 2026-12-20 Uganda
+rulings lane changes =crop_production= columns.  The screen reads only the
+columns named above, plus =harvest_status= where it is served (A6 / GH
+#2153; not at base).
+
+Measured cold at base =04325397a= on the served frame (node step =a5-m3=):
+
+| sale rows | unit unrecorded | unit mismatch | condition unrecorded | condition mismatch | judged | above | above 2x |
+|-----------+-----------------+---------------+----------------------+--------------------+--------+-------+----------|
+|     6,677 |             258 |           188 |                    1 |                453 |  5,777 |     4 |        2 |
+
+The 5,777 judged pairs are GH #2144's 2,662 + 562 + 2,091 + 462, matched row
+by row on plot, visit, slot and both quantities.  No 2019-20 sale row falls
+outside =slot:1= / =slot:2= (none is outside the set), so the =/row:= suffix
+of a repeated slot (GH #1198) does not arise.  The 4 flags are its four rows.
+GH #2144 reports all four as fully harvested.  The frame at base serves no
+harvest status to say so.  On the Uganda rulings lane's tip (=05a4b53b1=,
+which serves =harvest_status=, GH #2153, U10) with this screen on top, the
+counts are unchanged and all four offenders carry =fully_harvested= (node
+step =a5-ugl=).
+- maize, 70 against 2.5 bags of 100 kg, dried grain;
+- cassava, 340 against 16 bags of 100 kg, fresh;
+- Irish potatoes, 2.5 against 2 bags of 100 kg, fresh;
+- cassava, 150 against 120.5 bags of 120 kg, dried.
+
+A flag is not a verdict.  Two documented mechanisms can put a sale above its
+own slot's harvest without either answer being wrong:
+- the same crop, unit and condition reported in both slots, with the whole
+  sale on one;
+- a visit-A crop partly harvested, whose later harvest sits on the unread
+  PART page (GH #647).
+Other waves are not declared.  Their =production_obs= are =row:dvc:= /
+=reported:N= / =slot:N=, and GH #2144 measured 2019-20 only.
+
 * 2026-12-13 -- Reported shock dates and the answers behind a row (GH #1957)
 
 Section 16 asks whether the household experienced a shock during the recall

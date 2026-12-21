@@ -6128,6 +6128,63 @@ In both rounds together, 11 lines with positive main and other pairs and both un
 One of those pairs has the same harmonized label despite different native units.
 Neither the form nor matching payloads justify folding buyers, filling blanks, or deduplicating across plots (GH #1552).
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)
+
+This entry answers the closing line of the 2026-12-18 entry below ("A shared
+report-only diagnostic ... awaits a ruling").  The ruling came on 2026-12-20,
+on backlog item A5.  That is a different ruling from the GH #1045 "A5" of
+2026-12-11 above.  It adds a report-only screen, =lsms_library/comparable_sets.py=,
+which names a served =crop_production= row whose =Quantity_sold= exceeds its
+=Quantity=.  It runs only on the pairs =_/comparable_sets.yml= declares
+comparable.  That file is not a build input (=.yml=).  The screen reports on
+Site Q's channels: =quantity_reports()=, =SaleAboveHarvestWarning= and
+=LSMS_QUANTITY_STRICT=.  No value moves.
+
+*The reference periods* are those of the 2026-12-18 entry below.  Q6 counts
+the harvest since the post-planting visit.  Q9-Q11 count sales "since the
+harvest", with no date bound and nothing restricting them to the crop Q6
+counts.  Q11 is the main buyer only.  A sale above the harvest can therefore
+come from earlier stock, and either answer can be wrong.  #1552 also leaves
+open whether household-crop totals were copied across plot lines.  Every
+flag is a row to look at, not an error.
+
+*The idiosyncrasy behind the set: a served unit label is not one unit.*  The
+A3 card has 3 metric codes and 33 sized ones (W1: 11-14 sack, 21-24 basket,
+31-34 basin, ...).  =_canon_unit= folds each size family to one label, so a
+sale from a big sack of a harvest kept in a medium one shows =u == Unit_sold=
+(GH #824, above).  W1-W3 serve no =KgFactor= or =KgFactor_sold= to separate
+them.  The set therefore holds only the labels that come from ONE raw code
+in their wave on both sides of every sale pair:
+- W1: =Kg=, =g=, =l=.
+- W2: =Kg=, =g=, =l=, =cl=, =Mudu=, =Congo=, =Paint rubber=, =Milk cup=,
+  =Cigarette cup=, =Tiya=, =Kobiowu=.  (=Olodo= occurs only on the sale side.)
+No condition is recorded.  W1/W2 have no =Farm-level= row.  Any crop and any
+=production_obs= is admitted.  Like the issue, the set does not require Q12 >
+0.  W3-W5 are not declared: GH #2139 measured W1/W2.
+
+Measured cold at base =04325397a=.  "Raw" is GH #2139's rule on the A3 files
+(node steps =a5-x1=, =a5-m3=):
+
+| round  | raw pairs (GH #2139) | above | above 2x | raw pairs, single-code units | above | raw pairs, sized units | above |
+|--------+----------------------+-------+----------+------------------------------+-------+------------------------+-------|
+| 2011Q1 |                3,446 |   108 |       72 |                        2,204 |    91 |                  1,242 |    17 |
+| 2013Q1 |                3,317 |    60 |       32 |                        1,051 |    31 |                  2,266 |    29 |
+
+| round  | sale rows | no harvest | no sale quantity | unit unrecorded | unit mismatch | unit outside set | judged | above | above 2x |
+|--------+-----------+------------+------------------+-----------------+---------------+------------------+--------+-------+----------|
+| 2011Q1 |     3,677 |         10 |               51 |              64 |            78 |            1,270 |  2,204 |    91 |       64 |
+| 2013Q1 |     3,515 |         12 |               19 |               6 |           128 |            2,299 |  1,051 |    31 |       15 |
+
+The judged pairs ARE the raw single-code pairs, matched row by row on
+household, plot and =production_obs=, and so are the flags.  "Unit outside
+set" is the raw sized pairs plus 28 (W1) and 33 (W2) pairs whose raw codes
+differ but fold to one served label.  Those are the issue's other 17 and 29
+flags, plus 5 and 3 that exist only after the fold.  They stay uncheckable.
+Serving the native size code, or a sold kg factor, would let the screen judge
+them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
+=2013Q1=, but both rounds already raise on another Site Q report, so neither
+newly raises (measured at head, node step =a5-h1=).
+
 * 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
 
 Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
