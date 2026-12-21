@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lsms_library.derivations import records_for, resolve_callable
+from lsms_library.derivations import MULTI_SEP, records_for, resolve_callable
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
@@ -349,7 +349,9 @@ class TestServed:
         assert int(old["Quantity_sold_kg"].count()) == 783
         assert old["Quantity_kg"].sum() == 223933.75
         assert old["Quantity_sold_kg"].sum() == 121225.
-        assert set(old["Derivation"].dropna()) == {KEY_PLATE}
+        # GH #2203: a partial harvest carries harvest-to-date, beside the plate key or alone.
+        keys = set().union(*(set(d.split(MULTI_SEP)) for d in old["Derivation"].dropna()))
+        assert keys == {KEY_PLATE, KEY_TO_DATE}
 
     def test_plate_sales_keep_their_own_unit_when_kg_exceeds_the_harvest(self, built, emc_rates):
         """#824 treats an inconsistent unit as a flag. #1963 preserves both answers."""

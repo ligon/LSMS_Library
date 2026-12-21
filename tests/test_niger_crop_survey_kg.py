@@ -311,9 +311,12 @@ class TestServed:
         assert "Etat du produit" in labels["s16cq16c"]
         expected = _tia_source()
         served = _totals(_wave(built, "2018-19"))
-        keyed = served["Derivation"].eq(TIA).fillna(False)
+        # GH #2203: a partial harvest also carries harvest-to-date, beside TIA or alone.
+        keys = served["Derivation"].map(lambda d: set() if pd.isna(d) else set(d.split(MULTI_SEP)))
+        keyed = keys.map(lambda k: TIA in k).astype(bool)
         assert keyed.sum() == 2549
-        assert served.loc[~keyed, ["Quantity_kg", "Derivation"]].isna().all().all()
+        assert served.loc[~keyed, "Quantity_kg"].isna().all()
+        assert keys.map(lambda k: k <= {TIA, "Niger::crop_production::harvest-to-date"}).all()
         assert served.loc[keyed, "condition_native"].eq("Grain").all()
         assert served.loc[keyed, "u"].eq("Tiya").all()
         got = served[keyed].set_index(expected.index.names).sort_index()
