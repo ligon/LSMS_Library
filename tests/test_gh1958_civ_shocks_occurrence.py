@@ -207,6 +207,23 @@ def test_2018_19_the_cheptel_alone_makes_a_row(wave_build):
     assert rows[1, 'Incendie'].drop('Experienced').isna().all()
 
 
+def test_2018_19_a_coping_grid_with_nothing_chosen_makes_a_row(wave_build):
+    """A grid answered with nothing chosen is a follow-up: the hook marks it
+    (``_mark_coping_grid``) before the grid becomes positions, as every sister wave
+    does (the ``'grid'`` case of ``tests/test_gh1958_ehcvm_shocks_occurrence.py``)."""
+    raw = _raw('2018-19')
+    for name, entry in _block('2018-19')['myvars'].items():
+        if name.startswith('Cope'):
+            raw.loc[2, _source(entry)] = 0.0
+    built, public = wave_build('2018-19', raw)
+    rows = _by_row(public)
+    assert set(rows) == set(SERVED_2018) | {(1, 'Incendie')}, sorted(rows)
+    assert rows[1, 'Incendie']['Experienced'] == False  # noqa: E712
+    others = rows[1, 'Incendie'].drop('Experienced')
+    assert others.isna().all(), others[others.notna()]
+    assert not [c for c in (*built.columns, *public.columns) if str(c).startswith(('Cope', '_fu_'))]
+
+
 def test_2018_19_an_unknown_occurrence_label_is_refused(wave_build):
     raw = _raw('2018-19')
     raw['s14q02'] = raw['s14q02'].replace({'Oui': 'Sim'})
