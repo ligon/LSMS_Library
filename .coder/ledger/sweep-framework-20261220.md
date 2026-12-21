@@ -39,7 +39,9 @@ and `Wave._input_hash` / `Country._table_cache_hash` (the hash gates).
 - "A Failure Must Not Read as Absence" (CLAUDE.md, GH #1546): a handler that
   catches a builtin cannot tell absence from refusal.  Governs #2157.
 - Derived values are first-class (CLAUDE.md "Derived Values"); a valuation that
-  reuses an estimate is disclosed, not withheld, unless a ruling says so (#2084).
+  reuses an estimate is disclosed, not withheld, unless a ruling says so
+  (#2084); ruling Q-2084 (b), 2026-12-20, withholds it from the two
+  non-purchase rungs as well (`a44b3d64d`).
 - Read-path edits are free only where the callable is in
   `_build_registry._EXCLUDED_CALLABLES` or reached by no fingerprint; `to_parquet`
   and `get_dataframe` are DELIBERATELY fingerprinted (CLAUDE.md, #1983/#2155:
@@ -90,6 +92,9 @@ Per item, below.
   `food_expenditures(valuation=...)` values in every country that registers
   such a purchase; read-path, so no hash moves.  Census: the #2084 section.
   Recommendation: (b), for one donor rule across the three rungs.
+  **Ruled (b)** (maintainer, 2026-12-20, relayed by the coordinator,
+  DECISIONS.org G11): "withhold the estimated donors in every rung".  Done
+  in `a44b3d64d`; measurement in the #2084 section.
 - **Q-2012 (object columns at the writer): decided in the lane, at the
   coordinator's request ("if it fits, include it and say so").**  The
   writer now also stores an all-number object column as a number, in its
@@ -622,8 +627,44 @@ Per item, below.
 - **A pin moved.** `test_purchase_gap_valuation.py::TestExistingRungsUnchanged`
   pinned the attrs of an existing-rung call to three keys ("no new attrs
   key"); it now names the fourth.
-- **Residual.** The issue's opt-in comparison that withholds these donors
-  from price estimation is §6 Q-2084; drafted below as "Addresses #2084".
+- **Residual, superseded.** The issue's opt-in comparison that withholds
+  these donors from price estimation was §6 Q-2084; the ruling made the
+  withholding the default (next bullet), so the drafted residual issue is
+  withdrawn.
+- **Ruling Q-2084 (b), `a44b3d64d` (one commit; cherry-picks cleanly onto
+  `0cf0cb1c0` + `7045ca0a7`, and the picked result merges cleanly with every
+  lane tip).**  `median_price` and `own_price` price from the pool less the
+  rows `_purchase_gap_donors` withholds (`rung_pool`), the Derivation half of
+  the gap rung's donor rule only: a purchase Site Q flags still donates to
+  these two rungs (R11 is the gap rung's).  No `Derivation` column: nothing
+  withheld.  The record keeps its name, `valuation_prior_donors`, with its
+  fields renamed `withheld_rows`, `withheld_by_key`,
+  `from_cell_with_withheld`, `amount_from_cell_with_withheld`; `all_prior`
+  is gone (such a row is no longer priced by that rung).
+  `donor_prior_assignments` keeps its name and counts the purchases withheld
+  from the chosen cell.  Not in the record: the rows a rung leaves unvalued
+  because every donor was withheld (the census counts them).
+  - **Measured** (`fw-q2084b-de7cdc5`, warm root `fw-headfood-5c83100`, base
+    `0cf0cb1c0` + `7045ca0a7` against the same plus the change,
+    `food_acquired_valued` and `food_expenditures(basis='total',
+    valuation=...)`): only Niger moves, all 2018-19; 19 food countries
+    frame-equal (57 of 57 cells); Nepal and Peru build none.
+    `median_price`: 1,224 rows, 1,220 repriced (median |log ratio| 0.105)
+    and 4 left unvalued, rows 428,638 -> 428,634, XOF 480,650,241 ->
+    480,475,428.  `own_price`: 64 rows left unvalued, 397,404 -> 397,340,
+    XOF -243,425.  `('own_price', 'median_price')`: 1,212 rows (the 64 fall
+    to `median_price`, 16 at another price and, by the counts, 48 at the
+    same; 4 left unvalued), XOF 481,209,489 -> 480,836,674.  Bounded by the
+    base record (5,195 and 64).  **The issue's own sensitivity agrees
+    exactly:** 1,220 repriced, 4 losing coverage, XOF 173,613.19 + 1,200.00
+    = 174,813.19, the change measured here.
+  - Hashes 0 of 559 / 2,345 / 45 / 38.  Tests: 408 passed, 2 skipped on the
+    warm root (purchase-gap incl. delivered, #2084, food_audit, #2038,
+    coverage); 259 passed at the branch head (`fw-q2084m-de7cdc5`).
+    Mutants M2084g (own_price fed the full pool), h (median fed the full
+    pool), a2, b2, d, e2 (the pre-ruling `usable & prior`), j, k (nothing
+    withheld) killed; M2084f survives, equivalent as before.
+  - Docs: AGENTS.md purchase-gap paragraph; Niger CONTENTS.org dated entry.
 
 ### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
 
@@ -1077,6 +1118,27 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
+### Close #2084 (on merge of the groups 1-3 PR)
+
+> The report: `food_acquired_valued(...).attrs['valuation_prior_donors']`
+> (carried by `food_expenditures`) and
+> `valuation_support(...).rows.donor_prior_assignments`, with
+> `provenance: 'unknown'` where a frame has no `Derivation`; the docstrings
+> now say that `reported` means the input already carried an amount, which
+> may itself be an estimate.  By maintainer ruling (Q-2084 (b), 2026-12-20)
+> the withholding is the default rather than an opt-in: `median_price` and
+> `own_price` withhold as donors every purchase the purchase-gap rung
+> withholds for its `Derivation` key (estimated from other households, a
+> suspect lot, a withheld value).  In Niger 2018-19 `median_price` reprices
+> 1,220 non-purchases and leaves 4 unvalued, XOF -174,813.19, the
+> sensitivity in this issue to the franc; `own_price` leaves 64 unvalued,
+> XOF -243,425.  No other country moves.  Purchase amounts, the #1708 rule
+> and the defaults of `food_expenditures` without `valuation=` are
+> unchanged.  The test with a repeated estimate that lets a small cell reach
+> its threshold is cluster B in `tests/test_gh2084_prior_donor_report.py`.
+> Rows left unvalued by the withholding are counted in the sweep ledger's
+> census, not in the attrs record.
+
 ### Close #2136 (resolved at base)
 
 > Resolved by #2171 (merged; `c2d00eac1`, with `aa6151ea0` and `6c846a6cc`).
@@ -1212,14 +1274,6 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 > Read path only; expect 0 hashes.  Recommendation: narrow #2128 to these
 > three points rather than open a new issue.
 
-### New issue (residual of #2084): opt-in valuation that withholds prior-estimate donors
-
-> See ledger §6 Q-2084 (options a/b/c and their costs).  The report half is
-> on `sweep/framework-20261220` (`attrs['valuation_prior_donors']`,
-> `valuation_support.donor_prior_assignments`); the issue's "consider an
-> opt-in comparison that withholds these rows only from price estimation"
-> is the remaining half.  Recommendation: narrow #2084 to it.
-
 ### New issue (residual of #2032): a fitting caller reads the pairing record
 
 > Title: Metrology fits refuse or flag a frame whose common-grain sum paired rows
@@ -1301,8 +1355,9 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 
 > Framework sweep, 2026-12-20 (`sweep/framework-20261220`, base `04325397a`).
 >
-> **Split for release.** Groups 1-3 (through `0cf0cb1c0`) move no cache
-> hash.  Group 4 (the commits after it: #2012, #2083, #2030, #2089) moves
+> **Split for release.** Groups 1-3 (`0cf0cb1c0`, then the food_audit
+> unconflict `7045ca0a7` and the Q-2084 (b) ruling `a44b3d64d`, both of which
+> cherry-pick cleanly onto it) move no cache hash.  Group 4 (the commits after it: #2012, #2083, #2030, #2089) moves
 > every hash and rides #2155's corpus-wide re-warm; it can be its own PR.
 >
 > Group 1 (tests, docs, audit harness; 0 hashes)
@@ -1323,9 +1378,9 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 > - Resolves #2024
 > - #2136: resolved at base by #2171; close comment drafted, no commit
 >
-> Group 3 (report-only diagnostics; 0 hashes, no served value moves)
+> Group 3 (diagnostics, and one ruled read-path change; 0 hashes)
 > - Addresses #2128 (the served-factor label check; `harvest_kg` and Metrology surfacing and the raw Q6d remain, narrow)
-> - Addresses #2084 (the report; withholding is ledger Q-2084, narrow)
+> - Resolves #2084 (the report, and by ruling Q-2084 (b) the non-purchase rungs withhold the estimated donors: Niger 2018-19 `median_price` 1,224 rows, `own_price` 64; no other country moves)
 > - Addresses #2032 (the pairing record; a guard in the fitting callers remains, narrow)
 >
 > Group 4 (re-warm; every hash, one release)
@@ -1342,7 +1397,9 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 > inputs; synthetic only), #2012 / #2083 (dtypes: the Wave API's bool and
 > number columns, and at the Country API Senegal `plot_inputs`' `*_unlisted`
 > flags and Mali `household_roster.MonthsSpent`; values and nulls equal),
-> #2089 (Uganda `nutrition` rebuilds when the declaration changes).
+> #2089 (Uganda `nutrition` rebuilds when the declaration changes), #2084
+> (by ruling: Niger 2018-19 `food_expenditures(valuation='median_price' |
+> 'own_price')` only, measured warm against `0cf0cb1c0` + `7045ca0a7`).
 > Nothing else moves: a whole-branch sweep of every table of all 38
 > countries through `Country`, cold and warm, base against `d842f3b81`,
 > finds those changes and no other (1,094 reads, 41 differ, all
