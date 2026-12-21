@@ -329,6 +329,36 @@ own data root, 1 failed, 52 passed).
   - The follow-up comment draft is in
     `out/drafts/issue-2215-followup-20261220.md`.
 
+**Second merge, 2026-12-21: #2206's review fixes.** Review `8dd4720f` of
+#2206 (at `044fd8dfb`) asked for F2 and F4, and the maintainer ruled F3 on
+2026-12-21; the fixes are new commits on #2206's branch (`317a186ef` F2,
+`5d75f0faa` F3, `25c414970` F4, `341da754e` ledger; record in that branch's
+ledger, "Review round 1").
+- Merged here as merge commit `6f7b3f8d7` (parents `753004c2c`,
+  `341da754e`). Automatic, no conflicts: `uganda.py`, `CONTENTS.org` and
+  `data_scheme.yml` merge in separate hunks.
+- Step `ug16-u15m`, at `6f7b3f8d7`, in a fresh private root:
+  - Cold build of all 27 Uganda tables: 27 built, 0 failed. Against the
+    `915a1255d` build (`ug15-merged`): 26 frame-equal, `plot_features`
+    included; `crop_production` differs only in `KgFactor` / `KgFactor_raw`
+    on 20,245 rows, all 2005-06 (F3), as on #2206's branch.
+  - `test_uganda_invariance`: 53 passed, 0 skipped; `--complete` checker
+    53/53, PASSED.
+  - Every Uganda `inputs` callable from a neutral tmp directory
+    (`u15_dinp.py`), U15's own included:
+    `plot_features::unchanged-household-carry` 1,648 rows; F2's
+    `seed-visit-b-repeat` 467; the rest as on #2206's tip.
+  - The 14 shared U15 test files, `test_gh2068`, and the review-fix files
+    (`test_gh2206`, `test_gh2129`, `test_gh2152`, `test_gh1988`): **361
+    passed, 1 skipped**; the skip is `test_quantity_screen.py:699` (warm
+    Tanzania 2020-21 `crop_production` absent).
+  - The credential-gated review-fix tests by name (`u16_named.sh`, `-v`): 59
+    passed, none skipped.
+- Cost: F2 and F3 edit `uganda.py` and `data_scheme.yml`, which are build
+  inputs of every Uganda table. They move every Uganda hash (#2206's
+  branch, probed: 28 / 224 / 0 / 0). This is the same Uganda-only re-warm
+  that U15 already costs.
+
 ## §7 Merge with the other lanes
 
 `scripts-ugr/u15_mt.sh` (fresh node clones of the mirror; `git merge-tree
@@ -559,6 +589,11 @@ literals, so the wave hash covers them.
   `915a1255d`. On that merge commit, after a cold build of every Uganda table:
   `test_uganda_invariance` gives 53 passed and 0 skipped ("COMPLETE: 53/53
   ... verification PASSED"), and the U15 tests give 303 passed, 1 skipped.
+- #2206's review fixes (to `341da754e`) are merged here as `6f7b3f8d7`. On
+  that merge commit, after a cold build of every Uganda table, invariance
+  gives 53 passed and 0 skipped, and `--complete` gives 53/53. The U15 tests
+  plus the review-fix tests give 361 passed, 1 skipped. U15's `inputs`
+  callable works from a neutral directory (1,648 rows).
 
 **Merge.** `git merge-tree` against the a5 (`e43ea2f1a`), input-partial
 (`4a3bcecfc`) and framework (`5f00a1cf1`) lanes is clean, and against
