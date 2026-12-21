@@ -75,14 +75,22 @@ Per item, below.
   a corpus-wide cold re-warm.  Recommendation: (c) — a summed row has no
   single recorded price, and a unit value is already served by
   `food_prices(units='unitvalue')`.  Census of the frames it reaches: below
-  in the #2104 section.
+  in the #2104 section.  **Ruled (c)** (maintainer, 2026-12-20, DECISIONS.org
+  G11): "blank Price on the summed groups only; every other row keeps its
+  recorded value or blank".  The coordinator agreed (2026-12-20) that the
+  unsummed rows of a frame holding a duplicate key moving back to their
+  recorded quote or blank is the ruling's intended outcome, and that Price
+  stays `reconciled` in the grain audit.  Done in group 4; measurement in
+  the #2104 section.
 - **Q-2057 (fractional Age).** `data_info.yml` declares `Age: float` to keep
   DOB precision, but 29 countries' `Age: int` rounded it first; the fix
   serves the fractions, which moves `household_characteristics` brackets
   (the issue measured 15,563 bracket crossings and 65 household sizes in 8
   EHCVM rounds).  Correction (as the triage recommends) or an announced
   served-value change?  The commit treats it as a correction; the
-  per-country measurement is in the #2057 section.
+  per-country measurement is in the #2057 section.  **Confirmed a
+  correction** (maintainer, 2026-12-20, G11: "ship it"), with the
+  per-country CONTENTS notes added to group 4 (`5f00a1cf1`).
 - **Q-2084 (prior-estimate donors in the non-purchase rungs).** #2147
   withholds them from the purchase-gap rung; `median_price` and `own_price`
   still use them, now reported (`valuation_prior_donors`).  Options: (a)
@@ -94,7 +102,13 @@ Per item, below.
   Recommendation: (b), for one donor rule across the three rungs.
   **Ruled (b)** (maintainer, 2026-12-20, relayed by the coordinator,
   DECISIONS.org G11): "withhold the estimated donors in every rung".  Done
-  in `a44b3d64d`; measurement in the #2084 section.
+  in `a44b3d64d`; measurement in the #2084 section.  The Site Q half was
+  then asked (coordinator, 2026-12-20: first "leave it as built and say so",
+  `af1997cd9`, docs only), and **ruled the full donor rule** (maintainer,
+  2026-12-20): `median_price` and `own_price` also withhold purchases whose
+  quantity Site Q flags, both tails, R11's predicate and accounting.  Done
+  in `7a3bf9569` (group 4; #2213 stays at `5569ab5b8`); `af1997cd9`'s text
+  is replaced there.
 - **Q-2012 (object columns at the writer): decided in the lane, at the
   coordinator's request ("if it fits, include it and say so").**  The
   writer now also stores an all-number object column as a number, in its
@@ -106,7 +120,9 @@ Per item, below.
   writer.  The cast is not a rebinding (the cold frame is still not the
   written one, so Senegal's flags read `object` cold and `boolean` warm);
   it makes the cached read equal the uncached one, which is #2083's scope
-  rule.  #2031's broader question stays open.
+  rule.  #2031's broader question stays open.  **Ruled** (maintainer,
+  2026-12-20): keep the writer cast in group 4; #2031's per-column typing
+  question stays open.
 
 ---
 
@@ -312,6 +328,56 @@ Per item, below.
   empty private data root by design ("No cached parquets found ... 456
   declared pairs skipped"); it would fail identically at base.
 - Tests: `tests/test_gh2104_food_acquired_price_schema.py`.
+- **Ruling Q-2104 (c), `3fb99fdb8` (group 4).**  Both additive collapses
+  serve a summed row's `Price` blank and every other row its own recorded
+  `Price` or blank (`summed = grouped.size() > 1`, `Price.mask(summed)`, at
+  `Country._normalize_dataframe_index` and `feature._collapse_duplicate_index`).
+  `Price` stays `reconciled` and out of the completeness score, so no
+  `GrainCollapseWarning` fires and `LSMS_GRAIN_STRICT` does not trip.
+  - **Measured cold** (`fw-q2104-base-de7cdc5` / `fw-q2104-cand-de7cdc5`,
+    each its own root, `census2104c.py` wrapping both collapse sites and
+    saving every served frame; `compare2104c.py`), the five countries that
+    serve `food_acquired.Price`.  Three classes, as agreed with the
+    coordinator:
+    1. *Frames with no duplicate key: unchanged.*  At the Country route no
+       collapse runs in any of the five (no capture fired), and
+       `food_acquired` is frame-equal in all five; `food_prices` is
+       frame-equal in all four `units` modes in all five.  At the Feature
+       route Guatemala, Panama, Serbia and Uganda are frame-equal.
+    2. *Summed rows: unit value -> blank.*  Only GhanaLSS's Feature frame
+       has one (assembly drops `visit`, GH #1008): 4,703,773 rows sum into
+       1,081,487 (930,882 purchased, 150,605 produced); 1,052,683 unit
+       values become blank, 28,804 were blank already.  150,558 of these
+       rows had a recorded quote among their inputs and for 130,973 every
+       input quoted the same price; the ruling blanks those too (pinned:
+       `test_a_summed_row_is_blank_even_where_its_quotes_agree`).
+    3. *Rows standing alone in a frame with a duplicate key: unit value ->
+       their recorded value or blank.*  GhanaLSS Feature, 624,795 rows:
+       584,702 unit value -> recorded blank, 40 unit value -> a different
+       recorded quote, 888 blank -> recorded quote; all 624,795 now equal
+       their own input row (the invariant, checked against the
+       pre-collapse input at the capture).
+    GhanaLSS Feature totals: 1,706,282 rows, index and every other column
+    equal; `Price` differs on 1,638,313, non-null 1,676,514 -> 40,017.  Of
+    the 1,637,385 values blanked, 1,107,464 are the fabricated 1.0 on
+    `u='Value'` rows (Trap 9's Victim 2): 1,063,355 purchased, 44,109
+    produced.  1991-92's recorded farmgate prices are blank in Feature both
+    before and after (its 28,809 produced rows have no `Expenditure`).
+  - Cache: `_normalize_dataframe_index` is in every fingerprint, so every
+    hash moves; it rides group 4's re-warm.  Not separately probed.
+  - Tests: the candidate's first run (28 files, cold root) failed 20 pins
+    in `test_gh1499_numeric_additive.py` (four tests asserting 22 / 5 and
+    -22); those, and `test_mali_1594_raw_food_sentinel.py` (16,325 / 3),
+    now assert the blank.  Re-run (`fw-q2104t-5f00a1c`): 925 passed, 0
+    failed.  Mutants M2104a-g killed (no blanking, blanking a one-row group
+    and the old whole-frame re-derivation, each at both sites; `Price`
+    voting on the selection).
+  - Docs: `data_info.yml` note, `most_complete_row` docstring and comments,
+    AGENTS.md (additive bullet; the #871 exclusion), GhanaLSS CONTENTS.org
+    (Trap 9 heading and a dated entry) and the GhanaLSS scripts' comments.
+    Left: Malawi `categorical_mapping.org:261` ("re-derive Price over the
+    frame"); Malawi serves no Price and the file is a Malawi build input in
+    another lane's country.
 
 ### #2092 — Uganda Make tests: profile, and child deadlines with headroom (Group 1, tests only)
 
@@ -497,6 +563,18 @@ Per item, below.
   each records a change specific to one country's data, in a hunk away
   from the other lanes'.  #2057's change is the same rule in ten countries,
   so a line in each is left as an open follow-up, not done here.)
+  **Done in group 4, by ruling (`5f00a1cf1`, Q-2057 confirmed):** a dated
+  entry in each of the ten, giving that country's numbers from the table
+  above, per wave from `fw-2057-14350ae/compare2057.json`, and the reason
+  its parquets hold fractions (EHCVM: `age_handler`'s birth-date age from
+  `s01q04a`, `s01q03a`-`c`; Ethiopia ESS2: the Ethiopian-calendar birth
+  date against 1 July 2013; EthiopiaRHS: not traced, said so).  Niger
+  2021-22 declares the same fields as 2018-19 yet holds whole years; not
+  traced, said so in its entry.  Placed after each country's roster or
+  Presence section (end of file for Ethiopia and EthiopiaRHS); merge-tree
+  clean against all twelve other lane tips then on origin (the conflict
+  with `framework-g123` is `af1997cd9`'s, in `transformations.py` and
+  `food_audit.py`; see "Merge-tree at the end").
 - Tests: `tests/test_gh2057_fractional_age.py` (the 29-country census, the
   issue's values, brackets, the table key, every declaring country's real
   scheme entry, the zero-month infant and one-year-old), 601 passed with the
@@ -665,6 +743,67 @@ Per item, below.
     pool), a2, b2, d, e2 (the pre-ruling `usable & prior`), j, k (nothing
     withheld) killed; M2084f survives, equivalent as before.
   - Docs: AGENTS.md purchase-gap paragraph; Niger CONTENTS.org dated entry.
+- **`af1997cd9` (docs only, superseded).**  Said in the code and docstrings
+  that a purchase Site Q flags still donates to these two rungs, "with the
+  maintainer".  Not carried onto `framework-g123`, and its text is replaced
+  by the next bullet.
+- **Ruling Q-2084, the full donor rule, `7a3bf9569` (group 4).**
+  `food_acquired_valued` computes the Site Q flags once (both tails of
+  `PURCHASE_GAP_WITHHELD`, `quantity_audit.implausible_quantities`) when the
+  gap rung or a non-purchase rung runs; `rung_pool` = pool less the
+  Derivation half (where `Derivation` exists) less the flagged purchases.
+  The record gains `donors_excluded_implausible_quantity` (a purchase
+  withheld on both counts is counted once, under its key, as R11 counts it);
+  without `Derivation` it is numbers, not `None` (`provenance: 'unknown'`,
+  `withheld_by_key: None`).  `donor_prior_assignments` counts withheld
+  purchases for either reason.
+  - **Measured** (`fw-q2084s-5f00a1c`, warm root `fw-headfood-5c83100`;
+    base `5569ab5b8` + `af1997cd9`, i.e. ruling (b), against the same plus
+    the change; `census2084b.py` / `compare2084b.py`, 20 food countries x
+    `median_price`, `own_price`, both).  What moves beyond the Derivation
+    half:
+
+    | country | Site Q withheld | `median_price` repriced (fe total change) | `own_price` left unvalued (amount) |
+    |---|---|---|---|
+    | Tanzania | 181 | 798 (-264,343) | 2 (1,800,001) |
+    | Guatemala | 72 | 627 (+7.43) | 1 (600) |
+    | Ethiopia | 124 | 513 (+2,560) | 3 (37.41) |
+    | Malawi | 508 | 421 (+37,487) | 2 (180,001) |
+    | Panama | 66 | 264 (-0.84) | 1 (0.0016) |
+    | Nigeria | 128 | 149 (-34,964) | 3 (158.60) |
+    | Mali | 31 | 43 (+961) | 1 (18.92) |
+    | GhanaSPS | 18 | 6 (+10.75) | 0 |
+    | GhanaLSS, Niger, Cambodia, Uganda, Burkina Faso, Togo | 206, 203, 17, 7, 1, 1 | 0 | 0 |
+    | Benin, Cote d'Ivoire, EthiopiaRHS, Guinea-Bissau, Senegal, Serbia | 0 | 0 | 0 |
+
+    1,563 withheld in 14 countries; 2,821 repriced, none left unvalued, by
+    `median_price` (median |log ratio| 0.002 Panama to 0.087 GhanaSPS); 13
+    left unvalued by `own_price`, which fall to `median_price` under the
+    tuple `('own_price', 'median_price')`; the tuple moves Tanzania 792
+    rows, Guatemala 528, Ethiopia 508, Malawi 404, Panama 223, Nigeria 146,
+    Mali 22, GhanaSPS 4 (the 13 among them, the rest repriced in place;
+    none left unvalued).  37 of 60
+    (country, valuation) frames equal; every unmoved row identical, value and
+    source.  Niger's `withheld_rows` 9,558 = 9,355 (Derivation) + 203.
+    Nepal and Peru build no `food_acquired`.  Amounts in local currency.
+  - Hashes 0 of 559 / 2,345 / 45 / 38 (`hashcmp.txt`).
+  - Tests: 445 passed, 2 skipped (warm root; purchase-gap incl. delivered,
+    #2084, valuation_support, last-purchase, influence, #2038, coverage,
+    #1493).  Mutants killed: M2084s1 (Site Q withholding removed), s2 (its
+    count zeroed), s3 (high tail only; killed by a gap-rung test, as the
+    gap rung reads both tails from the same dict), s4 (count taken on the
+    pool, so a doubly-withheld purchase counts twice), s5 (no-Derivation
+    record forced `known`), g and h (own_price / median_price fed the full
+    pool).
+  - Docs: AGENTS.md (purchase-gap paragraph), Niger CONTENTS.org (the
+    entry's heading, and a ruling paragraph after the (b) measurements),
+    and `docs/guide/country.md`'s Niger passage, which described the
+    pre-ruling donor groups in the present tense (written at base,
+    `e96540ae0`; stale since (b), so #2213 carries it unchanged).
+  - Per-country CONTENTS entries for the eight moving countries are not
+    written: the change is a framework rule on an opt-in `valuation=`,
+    recorded in AGENTS.md like R11 before it; the coordinator asked for the
+    AGENTS.md sentence and the Niger entry.  Offered as a follow-up.
 
 ### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
 
@@ -1034,6 +1173,13 @@ hold for the whole corpus, not only the censused cells.
 | #2083 | fw-g4b-f187d12, fw-g4c-0cf0cb1 | fw-g4b: 1 failed (the number index-level test, `None` makes the level `float64` before the writer), 723 passed; fixed (`pd.NA`), fw-g4c: 724 passed, 2 skipped | M2083a-d killed (fw-g4c, on the fixed file; M2083c by the bool index test, which passes unmutated); M2083e (numbers-only index cast) killed by the number index test (fw-m2083e-d842f3b) |
 | #2030 | fw-g4-f187d12, fw-g4b-f187d12, fw-g4d-0cf0cb1 | fw-g4: 316 passed, 6 skipped, 1 failed (the Malawi test's import path); fw-g4b: the Malawi test failed (it asserted the helper returns every requested column; it skips the absent one), fixed; fw-g4d: 16 passed | M2030a-f killed in fw-g4, each by a synthetic test |
 | #2089 | fw-g4-f187d12 | 179 passed, 4 skipped | M2089a-c killed |
+| #2104 (Q-2104 (c)) | fw-q2104-cand-de7cdc5, fw-q2104t-5f00a1c | cand (28 files, cold root): 851 passed, 20 failed (the #1499 pins of the old re-derivation), 15 skipped; after updating #1499 and Mali #1594: 925 passed, 0 failed | M2104a-g killed |
+| #2084 Site Q half | fw-q2084s-5f00a1c | 445 passed, 2 skipped (warm root) | M2084s1-s5, g, h killed |
+| head `7a3bf9569` | fw-head2-7a3bf95 | 29 further files (grain collapse and contract, #323 country cases, #1455, Burkina 2014 passages, Niger second entries, kg inference, Tanzania legacy food, Nigeria food sources and conversion, EthiopiaRHS, unit sentinels, currency, panel id collisions, the Feature audit harness, purchase-gap, #2084, valuation support, purchase influence, #2057, derivations, schema consistency), on the Q-2104 candidate's root: 1,365 passed, 19 skipped (Uganda's replication package absent; country-specific cases; one basis case), 0 failed | |
+
+The Q-2057 notes (`5f00a1cf1`) are CONTENTS.org text only; no test reads
+those entries, and the CONTENTS tests in the earlier head runs cover the
+files' parse.
 
 ### #2136 — Metrology anchor counts (Group 2): already resolved at base
 
@@ -1116,9 +1262,39 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 `0d47d3c40`, auto-merged, `fw-2199m-7045ca0`): the same files plus their
 `test_gh2085_current_area_support.py`, 194 passed.
 
+**At `7a3bf9569` (after Q-2057 notes, Q-2104 (c) and the Q-2084 Site Q
+half), re-fetched 2026-12-20:**
+
+| branch | tip | result |
+|---|---|---|
+| `sweep/a5-sale-screen-20261220` | `e43ea2f1a` | clean |
+| `sweep/cache-20261220` | `09ebe74ab` | clean |
+| `sweep/calendar-20261220` | `2acbc5f4a` | clean |
+| `sweep/ehcvm-a-20261220` | `b95f77bdb` | clean |
+| `sweep/ehcvm-b-20261220` | `4dc7ebb85` | clean |
+| `sweep/ethiopia-2192-20261220` | `8104131fa` | clean |
+| `sweep/framework-g123-20261220` | `5569ab5b8` | conflict (expected, below) |
+| `sweep/input-partial-20261220` | `40e8da54c` | clean |
+| `sweep/labor-gate-20261220` | `602b24598` | clean |
+| `sweep/malawi-ethiopia-20261220` | `0d47d3c40` | clean |
+| `sweep/mwe-followup-20261220` | `7157ac5d0` | clean |
+| `sweep/nigeria-niger-20261220` | `191d146ee` | clean |
+| `sweep/uganda-rulings-20261220` | `044fd8dfb` | clean |
+| `sweep/uganda-u15-20261220` | `deb3eb757` | clean |
+
+`framework-g123` (#2213) holds `0cf0cb1c0` and cherry-picks of `7045ca0a7`
+and `a44b3d64d`; this branch then edits the same Q-2084 lines again
+(`af1997cd9`, `7a3bf9569`), so six files conflict: `transformations.py`,
+`food_audit.py`, `tests/test_gh2084_prior_donor_report.py`,
+`tests/test_purchase_gap_valuation.py`, AGENTS.md and Niger CONTENTS.org.
+The simulated merge differs from `7a3bf9569` in those six files only, so
+taking this branch's side there reproduces this branch's tree exactly,
+provided `development` carries nothing else in those files by then (check
+hunk by hunk at the real merge; whole-file `--ours` only if not).
+
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
-### Close #2084 (on merge of the groups 1-3 PR)
+### Close #2084 (on merge of #2213; the last paragraph once the group-4 PR merges)
 
 > The report: `food_acquired_valued(...).attrs['valuation_prior_donors']`
 > (carried by `food_expenditures`) and
@@ -1138,6 +1314,16 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 > its threshold is cluster B in `tests/test_gh2084_prior_donor_report.py`.
 > Rows left unvalued by the withholding are counted in the sweep ledger's
 > census, not in the attrs record.
+>
+> The other half of the donor rule (maintainer, 2026-12-20, "the full donor
+> rule") is in the group-4 PR: the two rungs also withhold a purchase whose
+> quantity Site Q flags, in either tail, with the predicate and accounting
+> the purchase-gap rung uses (R11).  `valuation_prior_donors` gains
+> `donors_excluded_implausible_quantity`.  It withholds 1,563 purchases in
+> 14 countries and moves eight: `median_price` reprices 2,821 rows
+> (Tanzania 798, Guatemala 627, Ethiopia 513, Malawi 421, Panama 264,
+> Nigeria 149, Mali 43, GhanaSPS 6) and `own_price` leaves 13 unvalued; it
+> moves no Niger row.  No cache hash moves.
 
 ### Close #2136 (resolved at base)
 
@@ -1250,10 +1436,6 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 > country modules are build inputs, so measure the hashes; a re-warm of
 > those countries is likely.
 
-### New issue (residual of #2104): additive collapse re-derives every Price
-
-> See ledger §6 Q-2104 for the options and the census.
-
 ### New issue (residual of #2128): carry the off-label record to `harvest_kg` and Metrology; the raw Q6d
 
 > Title: Surface the served-factor label check beyond `harvest_kg_factors`
@@ -1351,7 +1533,66 @@ one caller: `valuation_support` runs `median_price`, whose branch always calls
 > `Wave._input_hash` does not have.  Recommendation: narrow #2089 to the
 > scoping, or close it and fold the scoping into a per-table-hash issue.
 
-### Draft PR body
+### Draft PR body, group 4 (opens once #2213 merges; fill the bracketed lines after the merge of development)
+
+Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
+`no_kg_factor` hash, summed-row Price, Site Q donors
+
+> Framework sweep, 2026-12-20, group 4 (`sweep/framework-20261220`).
+> Groups 1-3 merged as #2213; GitHub `development` is merged into this
+> branch at [merge SHA], conflicts resolved to this branch's text (the
+> Q-2084 lines in `transformations.py`, `food_audit.py`,
+> `tests/test_gh2084_prior_donor_report.py`, AGENTS.md and Niger's
+> CONTENTS.org, where #2213 carries ruling (b) and this branch the full
+> donor rule).  Every cache hash moves (`_normalize_dataframe_index`, the
+> writer, `get_dataframe`): one corpus-wide cold re-warm, the one #2155
+> already needs.
+>
+> - Resolves #2012 (the writer stores an all-bool object column as
+>   boolean; ruling Q-2012 keeps it here; #2031's per-column typing
+>   question stays open)
+> - Addresses #2083 (an object column of numbers stays numeric; Mali's GPS
+>   reads back numeric cold, warm and across the cache transition; the
+>   row-by-row source verification is not done, narrow or close)
+> - Addresses #2030 (`get_dataframe(columns=)`; migrating Malawi's readers
+>   is a Malawi re-warm, narrow)
+> - Addresses #2089 (`no_kg_factor.yml` is hashed; scoping it to the tables
+>   that read it needs per-table hashing, narrow)
+> - Resolves #2104 (ruling Q-2104 (c): a summed row's `Price` is blank;
+>   every other row keeps its recorded `Price` or blank; #2213 carried the
+>   schema note)
+> - Resolves #2084 (the Site Q half: ruling Q-2084, the full donor rule;
+>   `median_price` and `own_price` withhold purchases Site Q flags, both
+>   tails, as R11 does; read path, 0 hashes)
+> - #2057: a dated CONTENTS.org entry in each of the ten countries whose
+>   served `Age` moved (ruling Q-2057; no code)
+>
+> Served changes, measured in private roots:
+> - #2104: at the Country route no collapse runs in any of the five
+>   countries that serve `food_acquired.Price`, so `food_acquired` and all
+>   four `food_prices` modes are frame-equal.  At `Feature`, Guatemala,
+>   Panama, Serbia and Uganda are frame-equal; GhanaLSS (assembly drops
+>   `visit`) blanks 1,052,683 summed rows' unit values and returns its
+>   624,795 unsummed rows to their recorded `Price` (584,702 become blank,
+>   928 take a recorded quote); non-null `Price` 1,676,514 -> 40,017, 1,107,464 of the blanked
+>   values the fabricated 1.0 on `u='Value'`.
+> - #2084 (Site Q half): 1,563 purchases withheld in 14 countries;
+>   `median_price` reprices 2,821 rows in eight (Tanzania 798, Guatemala
+>   627, Ethiopia 513, Malawi 421, Panama 264, Nigeria 149, Mali 43,
+>   GhanaSPS 6), `own_price` leaves 13 unvalued; Niger does not move.
+> - #2012 / #2083: dtypes only (the Wave API's bool and number columns; at
+>   the Country API Senegal `plot_inputs`' `*_unlisted` flags and Mali
+>   `household_roster.MonthsSpent`); values and nulls equal.
+> - #2089: Uganda `nutrition` rebuilds when the declaration changes.
+>
+> [Tests at the merge: N passed.]  Earlier at `7a3bf9569`: 1,365 passed,
+> 19 skipped, 0 failed over 29 files beyond the per-item runs (ledger); mutants for every item killed except the
+> equivalent M2084f.  Hash probes, censuses and §6 rulings:
+> `.coder/ledger/sweep-framework-20261220.md`.
+>
+> 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Draft PR body, groups 1-3 (as drafted; the coordinator opened #2213 from it)
 
 > Framework sweep, 2026-12-20 (`sweep/framework-20261220`, base `04325397a`).
 >
