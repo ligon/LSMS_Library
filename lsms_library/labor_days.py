@@ -52,7 +52,7 @@ __all__ = [
     "MEMBER_DAY_SUM", "GATE_ZERO", "GATE_OVERRULED",
     "member_day_sum", "gate_days", "derivation_keys", "plot_labor_inputs",
     "line_keys", "union_line_keys",
-    "WORKERS_TIMES_DAYS", "workers_times_days",
+    "WORKERS_TIMES_DAYS", "workers_times_days", "said_no_beside",
 ]
 
 MEMBER_DAY_SUM = "::plot_labor::member-day-sum"
@@ -172,6 +172,25 @@ def workers_times_days(workers, days) -> pd.Series:
     if a.shape != b.shape:
         raise ValueError(f"workers {a.shape} and days {b.shape} differ in shape")
     return pd.DataFrame(a * b, index=pd.DataFrame(workers).index).sum(axis=1, min_count=1)
+
+
+def said_no_beside(gate, amounts):
+    """Rule (c)'s gate-overruled test for one gated block (GH #2115 A1 / U17;
+    extended by ruling G8): a positional numpy bool array, True where *gate*
+    is answered No -- the numeric code 2; a missing answer is not No -- and
+    some amount it gates is positive.  *amounts* holds the block's day cells,
+    or its workers x days products, one column each.  For builders that read
+    the gate as its code; a new name, so no existing builder's closure moves.
+    """
+    import numpy as np
+    no = pd.to_numeric(pd.Series(gate), errors="coerce").to_numpy(
+        dtype=float, na_value=float("nan")) == 2
+    block = pd.DataFrame(amounts).apply(pd.to_numeric, errors="coerce").to_numpy(
+        dtype=float, na_value=float("nan"))
+    if block.shape[0] != len(no):
+        raise ValueError(f"gate has {len(no)} rows, amounts {block.shape[0]}")
+    positive = (block > 0).any(axis=1) if block.shape[1] else np.zeros(len(no), dtype=bool)
+    return no & positive
 
 
 def _bools(value, n: int):

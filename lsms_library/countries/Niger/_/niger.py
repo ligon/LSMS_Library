@@ -9,7 +9,8 @@ from ligonlibrary.dataframes import from_dta
 import pyreadstat
 import lsms_library.local_tools as tools
 from lsms_library.derivations import MULTI_SEP, union_keys
-from lsms_library.labor_days import (MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys,
+from lsms_library.labor_days import (GATE_OVERRULED, GATE_ZERO, MEMBER_DAY_SUM,
+                                     WORKERS_TIMES_DAYS, line_keys, said_no_beside,
                                      union_line_keys)
 
 
@@ -1792,13 +1793,21 @@ def plot_labor_ehcvm(src, t):
     fam_days = sum(_num(c).fillna(0) for c in fam_cols)
     fam_any = pd.concat([_num(c).notna() for c in fam_cols], axis=1).any(axis=1)
     fam_days = fam_days.where(fam_any.values, pd.NA)
+    # Rule (c) (ruling G8): a phase gate answered No beside a positive count of
+    # its own grid is overruled; the count is served, as before, and keyed.
+    # The interview skips a grid after a No, so no such row is held (ledger
+    # sweep-plot-labor-keys-20261221, raw gate counts).
+    assert set(_EHCVM_PLOT_LABOR_GATES) <= set(cols), f'Niger {t} s16a: a phase gate is missing'
+    fam_go = np.zeros(len(src), dtype=bool)
+    for gate, grid in zip(_EHCVM_PLOT_LABOR_GATES[:3], ('s16aq33b_', 's16aq35b_', 's16aq37b_')):
+        fam_go |= said_no_beside(src[gate], src[[c for c in fam_cols if c.startswith(grid)]])
     fam = pd.DataFrame({
         'i': hh.values, 'plot_id': plot.values,
         'source': LABOR_SOURCE_FAMILY,
         'PersonDays': fam_days.values, 'Wage': pd.NA,
         # GH #2142 (U3): the members' day cells, summed over the three phases
         'Derivation': line_keys(fam_days.notna().to_numpy(),
-                                {MEMBER_DAY_SUM: True}).to_numpy(),
+                                {MEMBER_DAY_SUM: True, GATE_OVERRULED: fam_go}).to_numpy(),
     })
 
     # hired: Σ(#workers × days) person-days, Σ wage, over phase × category
@@ -1806,7 +1815,9 @@ def plot_labor_ehcvm(src, t):
     hired_wage = pd.Series(0.0, index=src.index, dtype='Float64')
     any_days = pd.Series(False, index=src.index)
     any_wage = pd.Series(False, index=src.index)
-    for base in ['s16aq39', 's16aq41', 's16aq43']:
+    hired_go = np.zeros(len(src), dtype=bool)
+    for base, gate in zip(['s16aq39', 's16aq41', 's16aq43'], _EHCVM_PLOT_LABOR_GATES[3:]):
+        products = []
         for ac in [c for c in cols if c.startswith(base + 'a_')]:
             suf = ac[len(base + 'a'):]   # e.g. '_1' (keeps the underscore)
             bc, cc = base + 'b' + suf, base + 'c' + suf
@@ -1814,10 +1825,13 @@ def plot_labor_ehcvm(src, t):
             days = _num(bc) if bc in cols else pd.Series(pd.NA, index=src.index, dtype='Float64')
             wage = _num(cc) if cc in cols else pd.Series(pd.NA, index=src.index, dtype='Float64')
             pd_cell = workers * days
+            products.append(pd_cell)
             hired_days = hired_days.add(pd_cell.fillna(0))
             any_days = any_days | pd_cell.notna().values
             hired_wage = hired_wage.add(wage.fillna(0))
             any_wage = any_wage | wage.notna().values
+        if products:
+            hired_go |= said_no_beside(src[gate], pd.concat(products, axis=1))
     hired_days = hired_days.where(any_days.values, pd.NA)
     hired_wage = hired_wage.where(any_wage.values, pd.NA)
     hired = pd.DataFrame({
@@ -1826,7 +1840,7 @@ def plot_labor_ehcvm(src, t):
         'PersonDays': hired_days.values, 'Wage': hired_wage.values,
         # ruling G9 Q1: a x b, registered against the printed "jours total"
         'Derivation': line_keys(hired_days.notna().to_numpy(),
-                                {WORKERS_TIMES_DAYS: True}).to_numpy(),
+                                {WORKERS_TIMES_DAYS: True, GATE_OVERRULED: hired_go}).to_numpy(),
     })
 
     return pd.concat([fam, hired], ignore_index=True)
@@ -1883,9 +1897,12 @@ def ecvma_labor_line_keys(cells, days, gate=None):
     jours au total ces personnes", ECVMA 2A.26/27) day cells, so the line
     carries ``::plot_labor::member-day-sum`` (GH #2142, ruling U3) -- except
     where the gate's No set it to 0 ("the No wins", ``_rows`` in the wave
-    scripts): over blank cells that 0 is not a sum, and over a recorded day (one
-    line, 2011-12 2A.26a) it is not the cells' sum either, and no key is true
-    of it (ledger ``sweep-plot-labor-keys-20261221`` §6 Q2).
+    scripts).  Over blank cells that 0 is rule (c)'s gate zero and carries
+    ``::plot_labor::gate-zero`` (ruling G8, keys only).  Over a recorded day
+    (one line, 2011-12 2A.26a) rule (c) would serve the day; "keys only"
+    keeps the 0, which is neither the cells' sum nor a gate zero, and the line
+    carries no key (ledger ``sweep-plot-labor-keys-20261221`` §6 Q2, open).
+    Over recorded zeros the 0 is their sum (none is held).
     """
     block = pd.concat(list(cells), axis=1)
     n = len(block)
@@ -1896,7 +1913,8 @@ def ecvma_labor_line_keys(cells, days, gate=None):
     else:
         said_no = pd.to_numeric(gate, errors='coerce').eq(2).fillna(False).to_numpy(dtype=bool)
     no_wins = said_no & (blank | positive)
-    return line_keys(pd.Series(days).notna().to_numpy(), {MEMBER_DAY_SUM: ~no_wins})
+    return line_keys(pd.Series(days).notna().to_numpy(), {MEMBER_DAY_SUM: ~no_wins},
+                     gate_zero=said_no & blank)
 
 
 # The ECVMA labour lines the wave scripts read (2011-12 and 2014-15

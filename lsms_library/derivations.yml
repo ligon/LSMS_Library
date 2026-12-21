@@ -311,7 +311,7 @@
       evidence: "as ::plot_labor::member-day-sum; maintainer ruling Q1 (a), 2026-12-20"
 
 ::plot_labor::gate-zero:
-  countries: [Tanzania, Uganda]
+  countries: [Niger, Tanzania, Uganda]
   columns: [PersonDays, Wage]
   rule: >-
     A question that gates a labour source's day cells is answered No and
@@ -339,7 +339,14 @@
     by a positive day count, the reported days are served
     (::plot_labor::gate-overruled); where it is followed by recorded zeros,
     their sum, 0, is served as reported (::plot_labor::member-day-sum where
-    the question has several day cells, no key where it has one).
+    the question has several day cells, no key where it has one).  Niger's
+    ECVMA (2011-12, 2014-15) gates its hired and mutual-aid ("Gayya ou
+    Bogou") lines, one per passage, by a "did you use ...?" question (ruling
+    G8, 2026-12-20, keys only): a No over blank cells is served 0 and keyed
+    here, a row summing only such lines (and blank ones) is keyed here, and
+    the hired Wage is never filled.  There the No still wins over a recorded
+    day (one line, 2011-12 post-planting 2A.26a, 1 day, served 0 with no
+    key: an open question, ledger sweep-plot-labor-keys-20261221 §6 Q2).
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -356,13 +363,19 @@
     - Tanzania 2019-20 and 2020-21 the family task gates ag3a_72a, ag3a_72e,
       ag3a_72i (AG_SEC_3A / ag_sec_3a) and the family day slots
       ag3a_72{c,g,k}_1..10 (2019-20's from AG_SEC_3A_time)
+    - Niger ECVMA 2011-12 ecvmaas1_p1 as02aq27a over as02aq27b-d (hired,
+      wage as02aq27e) and as02aq26a over as02aq26b-d (mutual aid);
+      ecvmaas1_p2 as02aq35a / 43a over as02aq35b-d / 43b-d (hired) and
+      as02aq34a / 42a over as02aq34b-d / 42b-d; 2014-15 ECVMA2_AS2AP1
+      AS02AQ24A, AS02AQ23A and ECVMA2_AS2AP2 AS02AQ35A, 43A, 34A, 42A over
+      their B-D cells, likewise
   assumptions:
     - text: >-
         a household that answered it hired no labour on the plot, and left
         every hired day cell blank, hired none: the zero is implied by the
         answer, not recorded
       basis: derived-from-data
-      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry"
+      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry.  Niger ECVMA, count of 2026-12-21 (.coder/ledger/sweep-plot-labor-keys-20261221.md, raw gate counts): after a No the day cells are blank on 60,231 of 60,232 lines (34,069 in 2011-12, 26,163 in 2014-15), and the hired wage on every hired line"
     - text: >-
         a family worker count of 0 is the answer No: no household member
         worked on the plot that season
@@ -377,10 +390,10 @@
         reported days win over the gate; the gate fills a 0 only where nothing
         was recorded
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20; to Niger, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org)"
 
 ::plot_labor::gate-overruled:
-  countries: [Tanzania, Uganda]
+  countries: [Mali, Niger, Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
     A gate question (the hire question; in Uganda 2009-10 and 2010-11 also
@@ -395,14 +408,25 @@
     served a blank PersonDays with no key; none is held.  Before rulings A1
     (hire) and Q1 (family) the No won and the row was served 0.  The key
     exists so that these contradictions are counted on every read:
-    attrs['derivations'] counts its rows from the served column.
+    attrs['derivations'] counts its rows from the served column.  In the
+    EHCVM waves of Mali and Niger (2018-19, 2021-22; ruling G8) each phase
+    of 16A has its own gate: 16A.32 / 34 / 36 over the family day cells of
+    33 / 35 / 37, 16A.38 / 40 / 42 over the workers x days of 39 / 41 / 43; a
+    No beside a positive count of its own phase keys the line, which is
+    served as before (with ::plot_labor::member-day-sum or
+    ::plot_labor::workers-times-days).  None is held: the interview skips a
+    phase's grid after a No.  Niger's ECVMA keeps the No's 0 over its one
+    recorded day (see ::plot_labor::gate-zero).
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
     - as ::plot_labor::gate-zero
+    - EHCVM s16a (s16a_me_mli2018 / mli2021, ner2018 / ner2021) s16aq32,
+      s16aq34, s16aq36 over s16aq33b_* / 35b_* / 37b_*; s16aq38, s16aq40,
+      s16aq42 over s16aq39{a,b}_* / 41{a,b}_* / 43{a,b}_*
   assumptions:
     - text: >-
         a recorded positive day count is more likely right than the No that
         precedes it
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md)"

@@ -5693,6 +5693,18 @@ a gate's No as 0 whatever the cells hold ("the No wins", section above).
   category cells with both in 2018-19 and 1,857 of 4,927 in 2021-22,
   =scripts-plk/plk_ab.py=).  The ECVMA rows do not: their non-family cells are category
   totals and are summed.
+- *Rule (c) gate keys (ruling G8, keys only).*  ECVMA: a hired or mutual-aid line whose gate
+  is No over blank cells is served 0, as before, and now carries =::plot_labor::gate-zero=; a
+  row summing only such lines (and blank ones) carries it too, and a row adding recorded days
+  carries the sum's key alone.  The one No beside a recorded day (2011-12 post-planting 2A.26a,
+  "Gayya ou Bogou", 1 day) keeps the No's 0 and no key: rule (c) would serve the day, "keys
+  only" does not (ledger §6 Q2, open).  EHCVM: a phase gate (16A.32 / 34 / 36 family, 16A.38 /
+  40 / 42 non-family) answered No beside a positive count of its own phase's grid keys the
+  line =::plot_labor::gate-overruled=; none is held, because the interview skips a phase's
+  grid after a No (no No beside any day, worker or pay cell in either wave).  The EHCVM gate
+  zero is not stamped: a parcel whose three phases are all No has no row (166 family and
+  3,745 non-family parcels in 2018-19, 65 and 3,383 in 2021-22), and serving one 0 is a
+  value change (ledger §6 Q3, open).
 
 * 2026-12-20 -- A direct =Wave= read of a script-built table can serve a pre-upgrade parquet (GH #2079)
 

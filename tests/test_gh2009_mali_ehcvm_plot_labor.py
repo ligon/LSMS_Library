@@ -62,6 +62,7 @@ def mali(monkeypatch):
 def _s16a(rows):
     """A synthetic s16a frame: two family slots per phase, two categories."""
     cols = ['grappe', 'menage', 's16aq02', 's16aq03']
+    cols += ['s16aq32', 's16aq34', 's16aq36', 's16aq38', 's16aq40', 's16aq42']  # phase gates
     for q in ('33', '35', '37'):
         cols += [f's16aq{q}a_{k}' for k in (1, 2)] + [f's16aq{q}b_{k}' for k in (1, 2)]
     for q in ('39', '41', '43'):

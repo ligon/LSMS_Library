@@ -1729,6 +1729,13 @@ line adds no key.
   Every 2014-15 row with days carries =::plot_labor::workers-times-days= too; =b < a= on 1,177
   of 2,052 hired and 806 of 1,065 mutual-aid post-planting cells (6,120 of 19,356 family
   cells).  Its own commit, so it can be reverted alone if the maintainer disagrees.
+- *Rule (c) gate keys in EHCVM (ruling G8, keys only).*  Each 16A phase has its own gate
+  (16A.32 / 34 / 36 over the family day grids, 16A.38 / 40 / 42 over the non-family ones); a No
+  beside a positive count of its own phase keys the line =::plot_labor::gate-overruled=, the
+  count served as before.  None is held: the interview skips a phase's grid after a No.  The
+  gate zero is not stamped: a parcel whose three phases are all No has no row (306 family and
+  2,756 non-family parcels in 2018-19, 288 and 3,143 in 2021-22), and serving one 0 is a value
+  change (ledger §6 Q3, open).
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 

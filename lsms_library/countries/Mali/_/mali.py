@@ -6,8 +6,8 @@ import numpy as np
 import lsms_library.local_tools as tools
 from lsms_library.transformations import U_UNKNOWN
 from lsms_library.derivations import MULTI_SEP, union_keys
-from lsms_library.labor_days import (MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys,
-                                     union_line_keys)
+from lsms_library.labor_days import (GATE_OVERRULED, MEMBER_DAY_SUM, WORKERS_TIMES_DAYS,
+                                     line_keys, said_no_beside, union_line_keys)
 from lsms_library.build_transforms import reduce_to_agreed
 from collections import defaultdict
 from copy import deepcopy
@@ -2264,6 +2264,9 @@ def plot_labor_finalize(df):
 
 _EHCVM_FAMILY_DAY_GRIDS = ('s16aq33b_', 's16aq35b_', 's16aq37b_')
 _EHCVM_NONFAMILY_GRIDS = ('s16aq39', 's16aq41', 's16aq43')
+# Each phase's "did you use this labour?" gate, in the order of the grids above.
+_EHCVM_FAMILY_GATES = ('s16aq32', 's16aq34', 's16aq36')
+_EHCVM_NONFAMILY_GATES = ('s16aq38', 's16aq40', 's16aq42')
 
 
 def ehcvm_plot_labor(src, t):
@@ -2300,6 +2303,20 @@ def ehcvm_plot_labor(src, t):
     cat_days = src[day_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
     # workers x days per category; NaN where either is blank (ruling Q1 (a))
     hired_days = pd.DataFrame(workers * cat_days).sum(axis=1, min_count=1)
+    # Rule (c) (ruling G8): a phase gate answered No beside a positive count of
+    # its own grid is overruled; the count is served, as before, and keyed.
+    # The interview skips a grid after a No, so no such row is held (ledger
+    # sweep-plot-labor-keys-20261221, raw gate counts).
+    assert set(_EHCVM_FAMILY_GATES + _EHCVM_NONFAMILY_GATES) <= set(cols), \
+        f'Mali {t} s16a: a phase gate is missing'
+    products = pd.DataFrame(workers * cat_days, columns=worker_cols)
+    family_go = np.zeros(len(src), dtype=bool)
+    hired_go = np.zeros(len(src), dtype=bool)
+    for gate, grid in zip(_EHCVM_FAMILY_GATES, _EHCVM_FAMILY_DAY_GRIDS):
+        family_go |= said_no_beside(src[gate], days[[c for c in fam_cols if c.startswith(grid)]])
+    for gate, grid in zip(_EHCVM_NONFAMILY_GATES, _EHCVM_NONFAMILY_GRIDS):
+        hired_go |= said_no_beside(src[gate],
+                                   products[[c for c in worker_cols if c.startswith(grid + 'a_')]])
 
     family = keys.assign(source='family',
                          PersonDays=days.sum(axis=1, min_count=1).to_numpy(dtype=float),
@@ -2308,10 +2325,12 @@ def ehcvm_plot_labor(src, t):
                         Wage=wage.sum(axis=1, min_count=1).to_numpy(dtype=float))
     # GH #2142 (U3): a family row sums the members' day cells over the phases
     family['Derivation'] = line_keys(family['PersonDays'].notna().to_numpy(),
-                                     {MEMBER_DAY_SUM: True}).to_numpy()
+                                     {MEMBER_DAY_SUM: True,
+                                      GATE_OVERRULED: family_go}).to_numpy()
     # ruling G9 Q1: hired days are a x b, registered against the printed form
     hired['Derivation'] = line_keys(hired['PersonDays'].notna().to_numpy(),
-                                    {WORKERS_TIMES_DAYS: True}).to_numpy()
+                                    {WORKERS_TIMES_DAYS: True,
+                                     GATE_OVERRULED: hired_go}).to_numpy()
     df = pd.concat([family, hired], ignore_index=True)
     df = df[df['PersonDays'].notna() | df['Wage'].notna()]
     df['source'] = _labor_source_labels(df['source'])
@@ -2362,7 +2381,7 @@ _EACI_PLOT_LABOR = {
                                     ('hired', 's7eq12', '13'), ('other', 's7eq14', '15')))),
     )),
 }
-_EHCVM_PLOT_LABOR_GATES = ('s16aq32', 's16aq34', 's16aq36', 's16aq38', 's16aq40', 's16aq42')
+_EHCVM_PLOT_LABOR_GATES = _EHCVM_FAMILY_GATES + _EHCVM_NONFAMILY_GATES
 
 
 def _eaci_summed(series):
