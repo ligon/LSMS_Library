@@ -3341,28 +3341,65 @@ def people_last7days_from_s3q(t, df, hhid='hhid', indiv='indiv',
     out = out[out['i'].notna() & out['pid'].notna()]
     out = out.drop_duplicates(subset=['t', 'i', 'pid'], keep='first')
     out = out.set_index(['t', 'i', 'pid']).sort_index()
-    return out[['farm_work', 'SOB_work', 'wage_work',
-                'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry', 'working_age']]
+    return _work_flags_boolean(out[['farm_work', 'SOB_work', 'wage_work',
+                                    'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry',
+                                    'working_age']])
+
+
+def _either01(a, b, yes=1, no=2):
+    """Two yes/no items, either of which reports the activity: 1.0 where
+    either answer is Yes, 0.0 where BOTH answers are No, NaN otherwise
+    (GH #2188, ruling @ligon 2026-12-21: "Any Yes is Yes. A No needs both
+    answers No. Anything else is NA")."""
+    a = pd.to_numeric(a, errors='coerce')
+    b = pd.to_numeric(b, errors='coerce')
+    out = pd.Series(np.nan, index=a.index, dtype='float64')
+    out = out.where(~((a == no) & (b == no)), 0.0)
+    out = out.where(~((a == yes) | (b == yes)), 1.0)
+    return out
+
+
+# The four 0/1 work flags, served nullable Boolean in every wave (GH #2184,
+# the #2031 ruling "type at the source"; GH #2188).  Built as float 1.0 /
+# 0.0 / NaN and cast last: True / False / NA, values unchanged.
+PEOPLE_LAST7DAYS_FLAGS = ('farm_work', 'SOB_work', 'wage_work', 'working_age')
+
+
+def _work_flags_boolean(out):
+    out = out.copy()
+    for col in PEOPLE_LAST7DAYS_FLAGS:
+        out[col] = pd.to_numeric(out[col], errors='coerce').astype('boolean')
+    return out
 
 
 def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
     """Build people_last7days for the W5 post-harvest labor module
-    (sect4a_harvestw5, s4aq* scheme), mirroring NGA_GHS5.do:1299-1337."""
-    # farm_work = farmed for hh (s4aq10) OR worked on hh farm (s4aq11)
-    fw1 = _dummy01(df['s4aq10']) if 's4aq10' in df.columns else pd.Series(np.nan, index=df.index)
-    fw2 = _dummy01(df['s4aq11']) if 's4aq11' in df.columns else pd.Series(np.nan, index=df.index)
-    farm_work = pd.Series(np.nan, index=df.index, dtype='float64')
-    farm_work = farm_work.where(~((fw1 == 1) | (fw2 == 1)), 1.0)
-    farm_work = farm_work.where(~(fw1 == 0), 0.0)
-    sob_work = _dummy01(df['s4aq6']) if 's4aq6' in df.columns else pd.Series(np.nan, index=df.index)
-    # wage_work: a non-zero occupation code (s4aq40_code), zeroed where no
-    # wage work (s4aq32==2).
-    occ = pd.to_numeric(df.get('s4aq40_code'), errors='coerce')
-    wage_work = pd.Series(np.nan, index=df.index, dtype='float64')
-    wage_work = wage_work.where(~(occ == 0), 0.0)
-    wage_work = wage_work.where(~(occ > 0), 1.0)
-    if 's4aq32' in df.columns:
-        wage_work = wage_work.where(~(pd.to_numeric(df['s4aq32'], errors='coerce') == 2), 0.0)
+    (sect4a_harvestw5, s4aq* scheme).
+
+    The three work flags read the direct seven-day questions, as W1-W4 do
+    (GH #2188, ruling @ligon 2026-12-21):
+
+      wage_work  s4aq4   "Did [NAME] do any work for someone else who is not
+                         a member of this HH?"
+      farm_work  s4aq10 OR s4aq11  (work on / help on HH farming)
+      SOB_work   s4aq6 OR s4aq8    (operate / help in a non-farm business)
+
+    Any Yes is Yes, a No needs both answers No, anything else is NA
+    (`_either01`).  Until that ruling W5 mirrored NGA_GHS5.do:1299-1337:
+    wage_work was a main-occupation code (s4aq40_code > 0, zeroed where
+    s4aq32 == 2), farm_work let a No in s4aq10 overwrite a Yes in s4aq11, and
+    SOB_work read s4aq6 alone.  The do-file indicator is no longer served.
+    The hours are unchanged (s4aq12 / s4aq7 / s4aq5, zeroed where s4aq11 /
+    s4aq6 / s4aq4 is No), so a business helper (s4aq8 Yes, s4aq6 No) has
+    SOB_work True and SB_hrs 0: the helper's hours are s4aq9, not read.
+    Industry is served only where wage_work is True, so its coverage moves
+    with wage_work."""
+    def col(name):
+        return df[name] if name in df.columns else pd.Series(np.nan, index=df.index)
+
+    wage_work = _dummy01(col('s4aq4'))
+    farm_work = _either01(col('s4aq10'), col('s4aq11'))
+    sob_work = _either01(col('s4aq6'), col('s4aq8'))
     working_age = (pd.to_numeric(df['s4aq1'], errors='coerce') == 1).astype('float64') \
         if 's4aq1' in df.columns else pd.Series(np.nan, index=df.index)
 
@@ -3400,8 +3437,9 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
     out = out[out['i'].notna() & out['pid'].notna()]
     out = out.drop_duplicates(subset=['t', 'i', 'pid'], keep='first')
     out = out.set_index(['t', 'i', 'pid']).sort_index()
-    return out[['farm_work', 'SOB_work', 'wage_work',
-                'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry', 'working_age']]
+    return _work_flags_boolean(out[['farm_work', 'SOB_work', 'wage_work',
+                                    'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry',
+                                    'working_age']])
 
 
 # ---------------------------------------------------------------------

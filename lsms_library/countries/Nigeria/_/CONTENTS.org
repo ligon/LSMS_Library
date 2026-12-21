@@ -3832,6 +3832,63 @@ fully exposed --- =crop_production=, =plot_inputs=, =livestock=, =plot_labor=,
 same failure, since no rule lists =_/nigeria.py= or =_/data_scheme.yml= as a
 prerequisite even though both are in the cache hash.
 
+* 2026-12-21 -- people_last7days W5: the work flags from the direct questions (GH #2188)
+
+*RULED (@ligon, 2026-12-21, P4 (a)).*  W5 is the only wave on the post-harvest
+=s4aq= scheme: its labor module is =sect4a_harvestw5= (t = 2024Q1), where W1-W4
+read the post-planting =s3q= / =s3aq= module (t = the PP quarter).  W1-W4 take
+each flag from a direct seven-day question; W5 mirrored the World Bank's
+=NGA_GHS5.do:1299-1337= instead.  W5 now reads the direct questions too:
+
+| flag        | question(s)          | wording                                                        |
+|-------------+----------------------+----------------------------------------------------------------|
+| =wage_work= | =s4aq4=              | "Did [NAME] do any work for someone else who is not a member of this HH?" |
+| =farm_work= | =s4aq10= OR =s4aq11= | work on / help on HH farming                                   |
+| =SOB_work=  | =s4aq6= OR =s4aq8=   | operate / help in a non-farm business                          |
+
+Any Yes is Yes; a No needs both answers No; anything else is NA
+(=nigeria._either01=).  =s4aq11= is skipped where =s4aq10= is Yes, and =s4aq8=
+where =s4aq6= is Yes: no row has a No in the first question and a blank second.
+The do-file indicator is no longer served: =wage_work= was a main-occupation
+code (=s4aq40_code= > 0), zeroed only where =s4aq32= ("wants a paid job") is
+No; =farm_work= let a No in =s4aq10= overwrite a Yes in =s4aq11=; =SOB_work=
+read =s4aq6= alone.  Under-5 members (=s4aq1= No) stay False, as in W1-W4.
+
+Households with a True flag (4,716 households in =sect4a_harvestw5=; the
+builder at the base and at this change, on the raw file):
+
+| flag        | before | after | both  | after only | before only | rows changed |
+|-------------+--------+-------+-------+------------+-------------+--------------|
+| =wage_work= | 3,842  | 1,291 | 1,287 |          4 |       2,555 |        7,583 |
+| =farm_work= | 2,194  | 2,259 | 2,194 |         65 |           0 |          729 |
+| =SOB_work=  | 2,246  | 2,293 | 2,246 |         47 |           0 |          377 |
+
+These are the reporter's counts (#2188).  Rows: =wage_work= True 7,711 -> 1,653,
+NA 1,520 -> 2 (the two working-age members with no answer); =farm_work= True
+4,133 -> 4,862; =SOB_work= True 3,303 -> 3,680.
+
+*=Industry= is served only where =wage_work= is True* (=people_last7days_from_s4aq=),
+so its coverage moves with it: 7,703 non-null rows -> 1,642 (Services 4,073 ->
+1,109, Agriculture 2,383 -> 171, Manufacturing 889 -> 181, Construction 278 ->
+159, Fishing 52 -> 3, Mining 28 -> 19).  The ISIC code =s4aq41_code= belongs to
+the main-occupation block, so most of what left was a self-employed farmer's
+or trader's main occupation, not work for others.
+
+*The hours are unchanged* (=s4aq12= / =s4aq7= / =s4aq5=, zeroed where =s4aq11= /
+=s4aq6= / =s4aq4= is No).  So the 377 business helpers (=s4aq8= Yes, =s4aq6=
+No) now have =SOB_work= True and =SB_hrs= 0: their own hours are =s4aq9=
+(all 377 answer it, 9,544 hours), which is not read.  A farm helper's hours
+are in =s4aq12=, which the farm question pair shares (728 of 729 answer it).
+
+*Dtype.*  The four flags (=farm_work=, =SOB_work=, =wage_work=, =working_age=) are
+nullable Boolean in every wave (GH #2184, the #2031 ruling "type at the
+source"), and =data_scheme.yml= declares them =bool=: one parquet column cannot
+hold W5 Boolean beside W1-W4 float.  W1-W4 move in dtype only: True / False /
+NA where 1.0 / 0.0 / NaN were, checked equal wave by wave.
+
+*Cost.*  =nigeria.py=, =_/people_last7days.py= and =data_scheme.yml= are in
+every Nigeria table's hash: a Nigeria re-warm, shared with GH #2179.
+
 * interview_date: each wave records the date differently (GH #1037)
 
 The cover page (=secta_{planting,harvest}wN=) is the source in every wave,

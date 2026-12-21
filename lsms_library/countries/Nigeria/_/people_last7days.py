@@ -8,12 +8,13 @@ construct Uganda already exposes (per-individual 7-day activity), so the
 six new GAP-3 countries match the one we already had.
 
 Stores REPORTED per-individual fields ONLY (no household rollups):
-  farm_work / SOB_work / wage_work  0/1 did farm / own-business / wage work
+  farm_work / SOB_work / wage_work  did farm / own-business / wage work
+                                    (nullable Boolean, GH #2184 / #2188)
   farm_hrs / SB_hrs / wage_hrs      hours on each activity (last 7 days)
   Industry                          harmonized industry of wage work
                                     (harmonize_industry Preferred Label;
                                     <NA> for non-wage-workers)
-  working_age                       0/1 working-age filter (s3q1 / s4aq1)
+  working_age                       working-age filter, Boolean (s3q1 / s4aq1)
 
 `pid` matches household_roster's pid (raw indiv as string); `v` auto-joins
 from sample() at API time (people_last7days is NOT in `_no_v_join`).
@@ -23,7 +24,8 @@ Per-wave source (the labor module; one t per wave):
   W2 2012-13  sect3a_plantingw2  s3aq*; hours via job-type logic (PP round)
   W3 2015-16  sect3_plantingw3   s3q* ; direct hours s3q5b/6b/4b (PP round)
   W4 2018-19  sect3_plantingw4   s3q* ; direct hours s3q5b/6b/4b (PP round)
-  W5 2023-24  sect4a_harvestw5   s4aq*; post-harvest labor module
+  W5 2023-24  sect4a_harvestw5   s4aq*; post-harvest labor module; the flags
+                                 from the direct questions (GH #2188)
 
 t is the round-quarter the module sits in: W1-W4 the post-planting quarter
 (PP_QUARTER), W5 the post-harvest quarter (PH_QUARTER), matching the round
