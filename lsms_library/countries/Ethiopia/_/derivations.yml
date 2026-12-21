@@ -311,7 +311,9 @@ Ethiopia::crop_production::hh-crop-sale-single-row:
     positive quantity or value.  Where the (holder, crop) is on exactly one SERVED section-9
     line (a line with no unit and no quantity does not count where another does, because
     the empty-row filter removes it) its sale is served on that row, as recorded, and the row carries this key: Value_sold
-    always, Quantity_sold only where the sale's unit is the row's u.  What is derived is the
+    always, Quantity_sold where the sale's unit is the row's u, and, since GH #1959, a quantity
+    in one other unit served in that unit (Unit_sold says it) under sale-quantity-in-sale-unit
+    where the row holds the value and no quantity in u.  What is derived is the
     ATTACHMENT, not the numbers.  Any other sale is served on ONE row with plot_id =
     'Farm-level', u = 'Unknown', production_obs = 'reported:s11:<holder>:<crop code>', no
     Quantity, and no key for the attachment, because its index discloses it.  It carries its
@@ -322,7 +324,7 @@ Ethiopia::crop_production::hh-crop-sale-single-row:
   function: lsms_library.countries.Ethiopia._.ethiopia:derive_hh_crop_sale_attachment
   inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_hh_crop_sale_single_row
   raw_variables: [holder_id, crop_code, s11q01, s11q01b, ph_s11q01, s11q07, ph_s11q03_a, ph_s11q03_b,
-                  s11q11a, s11q11b, ph_s11q04, ph_s11q04_a, s11q12]
+                  s11q11a, s11q11b, ph_s11q04, ph_s11q04_a, ph_s11q04_b, s11q12]
   assumptions:
     - text: >-
         section 11 asks the sale once per holder and crop, with no parcel or field.  Where
@@ -392,6 +394,139 @@ Ethiopia::crop_production::hh-crop-sale-two-units:
   validated_against: tests/test_gh1457_ethiopia_multi_plot_sales.py.
   contents: 'Ethiopia/_/CONTENTS.org, "2026-11-04 -- sales no §9 line holds: Farm-level (GH #1457)"'
   since: '2026-11-04'
+
+# GH #1959 (ruling A3, 2026-12-21, "unit facts only"): four constructions of
+# W1-W5 harvest and sale cells, split from GH #1570 part D.
+Ethiopia::crop_production::kilos-plus-grams:
+  waves: ['2011-12', '2013-14']
+  columns: [Quantity, Quantity_sold]
+  rule: >-
+    W1 records the section-9 harvest of a field, and W1 and W2 the section-11 quantity sold,
+    in two boxes, KILOS and GRAMS.  Where KILOS is recorded (a 0 included) and GRAMS is
+    positive the served kilograms are KILOS + GRAMS / 1000; elsewhere KILOS as recorded.  A
+    blank KILOS stays blank whatever GRAMS holds (W1 section 9 12 lines, W2 section 11 3).
+    Applied to every line before anything else reads it, so a section-11 line with 0 kilos
+    and some grams is a sale with a quantity.  The key is on every row whose served
+    Quantity or Quantity_sold read a GRAMS answer (a section-11 sale's row through its
+    attachment, a Farm-level row included).  W3's ph_s11q03_b is a UNIT, not grams.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_kilos_plus_grams
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_kilos_plus_grams
+  raw_variables:
+    - sect9_ph_w1.ph_s9q12_a / ph_s9q12_b (harvest from this field, KILOS / GRAMS)
+    - sect11_ph_w1.ph_s11q03_a / ph_s11q03_b (sold, Kilo / Grams)
+    - sect11_ph_w2.ph_s11q03_a / ph_s11q03_b (sold, Kilo / Grams)
+  assumptions:
+    - text: >-
+        the second box is grams of the same answer, so it adds GRAMS / 1000 kilograms
+      basis: variable-label
+      evidence: >-
+        sect9_ph_w1 ph_s9q12_b "How much crop harvested from this field during the last
+        season GRAMS"; sect11_ph_w1 and sect11_ph_w2 ph_s11q03_b "How much of the harvest
+        [Crop] was sold in total? (Grams)".  The released values are whole numbers below
+        1,000 (max 970 / 970 / 990).
+    - text: >-
+        a blank KILOS beside a positive GRAMS is not read as 0 kilos: storage tells a
+        recorded 0 from a blank, and nothing says the blank is 0
+      basis: modelling-choice
+      evidence: GH #1959 ("gives no reason to fill blanks"); ruling A3, 2026-12-21.
+  validated_against: >-
+    tests/test_gh1959_ethiopia_unit_facts.py re-derives the added kilograms from the raw files
+    (the issue's 250.4 kg W1 section-9 harvest, 109.8 kg W1 and 79.6 kg W2 section-11 sales).
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_production::birr-plus-decimal:
+  waves: ['2011-12']
+  columns: [Value_sold]
+  rule: >-
+    W1 records the section-11 sale value in two boxes, BIRR and BIRR Decimal.  Where BIRR is
+    recorded and the decimal positive the served value is BIRR + DECIMAL / 100; elsewhere BIRR
+    as recorded.  A blank BIRR stays blank (3 lines carry a decimal beside one).  The key is on
+    every row whose served Value_sold read a decimal (through the sale's attachment).
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_birr_plus_decimal
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_birr_plus_decimal
+  raw_variables:
+    - sect11_ph_w1.ph_s11q04_a / ph_s11q04_b (value of all sales, BIRR / BIRR Decimal)
+  assumptions:
+    - text: >-
+        the decimal box is the fraction of a Birr in hundredths (santim)
+      basis: variable-label
+      evidence: sect11_ph_w1 ph_s11q04_b "What was the total value of all [Crop] sales? (BIRR Decimal)".
+    - text: >-
+        hundredths, not a decimal digit or a tenth: the released answers are whole numbers 1-94,
+        184 of the 242 positive ones are 1 (0.01 Birr), and the general manual's whole-Birr
+        guidance is in tension with any decimal at all.  The range does not settle the
+        denominator; the ruling did
+      basis: modelling-choice
+      evidence: GH #1959 item 2; ruling A3, 2026-12-21 ("BIRR decimal as hundredths").
+  validated_against: >-
+    tests/test_gh1959_ethiopia_unit_facts.py re-derives the added Birr from the raw file.
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_production::sale-quantity-in-sale-unit:
+  waves: ['2013-14', '2015-16', '2018-19', '2021-22']
+  columns: [Quantity_sold, Unit_sold]
+  rule: >-
+    A section-9 row that holds its (holder, crop)'s section-11 sale, or W2 / W3 section-12
+    sale, carries the Value_sold always; its Quantity_sold used to be served only where the
+    sale's unit was the row's harvest u, so a sale recorded in another unit left the row with
+    a value and no quantity.  Where the sale's positive quantities are in ONE recorded unit,
+    the row now serves their sum as Quantity_sold, in that unit, and Unit_sold says the unit
+    -- as a Farm-level row's Unit_sold already does.  Nothing is converted.  A sale in two
+    units, a sale with no recorded unit, and a 0 quantity (a "No" line) fill nothing.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_sale_quantity_in_sale_unit
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_sale_quantity_in_sale_unit
+  raw_variables:
+    - sect11_ph_w2.ph_s11q03_a (kilos; the sale unit is Kg) / ph_s11q04
+    - sect11_ph_w3.ph_s11q03_a / ph_s11q03_b (quantity / unit) / ph_s11q04
+    - sect11_ph_w4.s11q11a / s11q11b / s11q12; sect11_ph_w5.s11q11a / s11q11b / s11q12
+    - sect12_ph_w2.ph_s12q07 (KG) / ph_s12q08; sect12_ph_w3.ph_s12q07 / ph_s12q0b / ph_s12q08
+    - the section-9 harvest unit of the row (ph_s9q04_b, s9q05b)
+  assumptions:
+    - text: >-
+        the quantity sold and its unit are the survey's answers and are served as answered;
+        only the row they sit on and the column that names the unit are constructions.  The
+        canonical Unit_sold is the sale's own unit, never the harvest's
+      basis: modelling-choice
+      evidence: >-
+        ruling A3, 2026-12-21 ("OVERRIDE (unit facts only) ... fill section-9 value-only
+        rows"); lsms_library/data_info.yml crop_production Unit_sold; GH #824 (Site Q and
+        the sold-kg factors read Unit_sold, never u).
+  validated_against: >-
+    tests/test_gh1959_ethiopia_unit_facts.py: every filled row's Unit_sold differs from its u
+    and its Quantity_sold is the sale's; the filled rows are the section-9 value-only rows the
+    issue counted whose sale has one unit.
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_production::sect12-q7-zero-sold:
+  waves: ['2011-12', '2013-14']
+  columns: [Quantity_sold, Unit_sold]
+  rule: >-
+    A section-12 line whose Q7 (total quantity sold, KG) is a recorded 0 beside a positive Q8
+    (value sold) is a sale by its value, and its quantity is served as 0 in Kg: Quantity_sold
+    0, Unit_sold 'Kg', wherever its sale is served (its section-9 row, its Farm-level row, or
+    the W1 field row a Farm-level sale moves to).  Before, a Farm-level row served it as NA
+    and a section-9 row as 0 with no unit.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_sect12_q7_zero_sold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_sect12_q7_zero_sold
+  raw_variables:
+    - sect12_ph_w1 / sect12_ph_w2 ph_s12q06 / ph_s12q07 / ph_s12q08
+  assumptions:
+    - text: >-
+        a recorded 0 is the answer, not a skip: the quantity question was asked (Q6 = Yes on
+        every such line) and 0 was written, in the column's unit (KG)
+      basis: variable-label
+      evidence: sect12_ph_w1 / sect12_ph_w2 ph_s12q07 "What was the total quantity sold? (KG)".
+    - text: >-
+        served as 0 kg rather than withheld, although a positive value beside no quantity
+        cannot both be right
+      basis: modelling-choice
+      evidence: GH #1959 item 4; ruling A3, 2026-12-21 ("serve Q7=0 as 0 kg").
+  validated_against: tests/test_gh1959_ethiopia_unit_facts.py.
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
 
 # GH #1741: the construction predates this entry; the served values are unchanged.
 Ethiopia::sample::region-rural-stratum:

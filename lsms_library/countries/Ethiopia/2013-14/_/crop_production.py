@@ -11,7 +11,9 @@ W2 specifics: §9 harvest qty ph_s9q04_a is in a NATIVE unit (code
 ph_s9q04_b) — we carry the reported quantity and the native unit label
 (no kg conversion).  intercropped from §9 ph_s9q01 (1=Pure->False,
 2=Mixed->True).  §11 sale qty ph_s11q03_a is in KILOS (ph_s11q03_b is the
-grams residual), so the sale unit is 'Kg'; sale value is ph_s11q04.
+grams residual, added as GRAMS / 1000 where KILOS is recorded since GH #1959:
+registered derivation kilos-plus-grams), so the sale unit is 'Kg'; sale value
+is ph_s11q04.
 i = household_id2 (matches sample().i / plot_features for W2).
 
 §12 (GH #820): Q6 sold flag ph_s12q06, Q7 quantity sold ph_s12q07 (KG, per
@@ -55,6 +57,7 @@ colmap = dict(
     pl_crop_code='crop_code', pl_month='pp_s4q12_a',
     s_crop_code='crop_code', s_sold_flag='ph_s11q01',
     s_qty='ph_s11q03_a', s_value='ph_s11q04',     # sale qty kilos, value Birr
+    s_qty_grams='ph_s11q03_b',                     # + grams (GH #1959, kilos-plus-grams)
     s12_crop_code='crop_code', s12_sold_flag='ph_s12q06',
     s12_qty='ph_s12q07', s12_value='ph_s12q08',     # §12 qty KG, value Birr
 )

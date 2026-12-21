@@ -13,17 +13,16 @@ sale-above-harvest:
     crops: [Barley, Maize, Sorghum, Teff, Wheat]
     obs: ['reported:crop_code:\d+']
     require_value: true
-    understated_by_up_to: 0.999
     evidence: >-
       GH #2140's comparison for ESS W2: a section 9 harvest in kg (unit code
       1) against the holder's section 11 sale of the same crop, five cereals,
       positive receipts.  W2 section 11 records the sale as kilos
-      (ph_s11q03_a) plus grams (ph_s11q03_b), and the library serves the kilos
-      only (CONTENTS.org: "W1/W2 section11 ph_s11q03_b remains the unread
-      GRAMS component"), so the served Quantity_sold can fall short of the
-      recorded sale by up to 0.999 kg.  A flag is therefore always sound (the
-      recorded sale is at least the served one), and a pair whose unread grams
-      could carry it above the harvest is counted indeterminate, not judged.
+      (ph_s11q03_a) plus grams (ph_s11q03_b), and since GH #1959 (ruling A3,
+      2026-12-21) the library serves KILOS + GRAMS / 1000 where KILOS is
+      recorded (kilos-plus-grams), so the served Quantity_sold is the recorded
+      sale and no shortfall is declared (it was understated_by_up_to 0.999
+      while the grams were unread).  A blank KILOS beside grams serves no
+      quantity, so such a pair is counted no_part, not judged.
       A section 11 sale sits on a section 9 row only where the holder-crop has
       one served section 9 line, and its quantity only where the sale unit
       equals u (GH #843, #1457, #1461); the rest are Farm-level rows.  The

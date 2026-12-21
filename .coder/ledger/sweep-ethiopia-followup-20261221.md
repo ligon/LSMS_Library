@@ -113,6 +113,31 @@ district under two Region labels (Songwe was carved out of Mbeya), which a
   no fill today" (CLAUDE.md).
 - Not done here.
 
+**Q2 (GH #1959 (a)): a GRAMS box beside a BLANK KILOS box.**  W1 section 9
+has 12 such lines (3.331 kg), W2 section 11 has 3 (0.054 kg), W1 section 11
+none; W1 has 3 BIRR Decimals beside a blank BIRR.  Built: a blank whole stays
+blank (the line is served as before).  A3 says "grams/1000" and does not say
+what a blank KILOS means.
+- Options: (a) keep blank (built); (b) read the blank as 0 and serve the
+  grams.
+- Recommendation: (a).  Storage tells a recorded 0 (52 / 3 / 7 lines) from a
+  blank, and nothing in the instrument says a blank KILOS is 0.
+- Cost of (b): +3.385 kg over 15 lines and 3 Birr values; a one-line change
+  in `_whole_plus_part`.
+
+**Q3 (GH #1959 (c)): a sale quantity in another unit with NO sale value.**
+The fill is "section-9 value-only rows", so it needs the row to hold the
+sale's value; a holder-crop whose sale line has a quantity in another unit and
+a blank value still serves no sale quantity on its row.  Not counted here.
+- Options: (a) leave (built); (b) serve the quantity there too.
+- Recommendation: (a), within the ruling's words.
+- Cost of (b): a second fill condition and a measurement.
+
+**Q4 (GH #1959 (d)): the issue names one W1 Q7 = 0 line; the file has two.**
+Both are served as 0 kg (one Farm-level, one W1 section 12 Q3 harvest row),
+and W2 has two more.  Informational; nothing to decide unless the ruling meant
+only the one line.
+
 ---
 ### Measurements
 
@@ -199,6 +224,68 @@ bare and with the shipped table).  `crop_production` 98,350 rows.
 - Tests (node, `-n 2 --dist=loadfile`): `test_gh2156_ethiopia_district_zone.py`
   16 passed; `test_purchase_gap_valuation.py -m "not requires_s3"` 87 passed,
   2 skipped, 1 xfailed.
+- Mutants (`mut2156.py`, step `efu-m2156` at `207218c73`): unpadded codes,
+  zone code alone, hook skips namespacing, agriculture-only rows keep the bare
+  code, EA-prefix check silent, a household with two keys kept -- 6 / 6
+  KILLED.
+
+#### GH #1959 (`out/efu-h1959a` / `efu-h1959b`, #2133 + #2156 + the #1959 diff)
+
+Base for the crop tables is `out/efu-h2133a` (`crop_production` does not read
+`cluster_features`, so #2156 does not move it).  Scripts `meas1959.py`,
+`detail1959.py`, `rows1959.py`, `vo1959.py`, `vo1959b.py`.
+
+- Idiosyncrasy: W1/W2 write a crop quantity as KILOS + GRAMS boxes and W1 a
+  sale value as BIRR + BIRR Decimal; the same name `ph_s11q03_b` is GRAMS in
+  W1/W2 and a UNIT selector in W3.  The sale has its own unit (W1/W2 kg by
+  instrument, W3-W5 a selector) while the W2-W5 harvest is in any unit, and a
+  sale quantity attached only where the two agreed.
+- Raw component counts (read by `vo1959.py`): W1 s9 609 lines with KILOS and
+  GRAMS > 0, 247.113 kg (one with no crop code, 0.1 kg; 52 with KILOS 0); 12
+  with KILOS blank, 3.331 kg.  W1 s11 230 lines, 109.771 kg (3 KILOS 0; none
+  blank).  W2 s11 179 lines, 79.51 kg (7 KILOS 0); 3 KILOS blank, 0.054 kg.
+  W1 decimals 239 lines, 20.18 Birr; 3 beside a blank BIRR.  The issue's 250.4
+  / 109.8 / 79.6 kg and "242 decimals, 3 without Birr" reconcile exactly.
+- `crop_production`: 98,350 rows both sides; cells Quantity 608,
+  Quantity_sold 3,876, Value_sold 239, Unit_sold 3,542, Derivation 4,650.
+  Keyed rows: kilos-plus-grams 817 / 179 (W1/W2), birr-plus-decimal 239,
+  sale-quantity-in-sale-unit 2,020 / 736 / 360 / 418 (W2-W5; 1,074 / 355
+  from section 12 in W2 / W3), sect12-q7-zero-sold 2 / 2 (W1/W2).
+- Totals: W1 Quantity +247.013 kg (608 rows, 51 were 0); Quantity_sold by wave
+  450,171.47 -> 450,281.241, 616,710 -> 1,019,239.51, 232,182.78 ->
+  294,845.88, 51,947.1 -> 63,548.2, 88,113 -> 120,374; W1 Value_sold +20.18
+  Birr.  Sold kg (`_sold_kg_factors`): 450,171.47 -> 450,281.241; 616,710 ->
+  1,019,239.51; 436,766.55 -> 535,616.888; 338,230.301 -> 353,820.801;
+  804,636 -> 843,638.5 (rows 9,232 -> 9,236; 5,737 -> 7,758; 1,561 -> 2,025;
+  982 -> 1,142; 1,230 -> 1,449).
+- Value-only field rows (positive value, no quantity, not Farm-level, not a W1
+  s12 Q3 row): 1 / 2,020 / 736 / 361 / 420 -> 1 / 1 / 0 / 1 / 2.  Left: W1
+  linseed and W2 s12 sugar cane (quantity blank), W4 coffee and W5 kale (0 with
+  no unit), W5 mangoes (two units).
+- `harvest_kg` bare and shipped: +51 rows, 557 changed, W1 only, +247.013 kg;
+  `harvest_kg_factors` bare / shipped and `crop_conversion_factors`
+  frame-equal.
+- Site Q: new W1 Quantity low 7 (kilos 0 + 2-120 g), W2 Quantity_sold high 2
+  -> 3 (s12 Chat 114,800 kg for 5,330 Birr), W5 Quantity_sold high 1 (Bananas
+  12,000 kg for 500 Birr), W2 Sale_price high 1 (Potato 4 kg for 4,000 Birr
+  beside a 5 Quintal harvest).  Every wave already had a report, so no wave
+  newly raises under `LSMS_QUANTITY_STRICT=1`.
+- A5: W2 (142, 12, 10, 13) -> (155, 13, 10, 0); the new "above" is Barley 50
+  kg + 1 g sold against 50 kg harvested (`07110401603037`).  no_part ->
+  unit_mismatch 473 / 185 / 68 / 68, W2 474 (W2 sale rows 5,079 -> 5,080:
+  one more sale row, counted unit_mismatch; not traced row by row).
+- Tests moved (all re-pinned with the measured value and a dated comment):
+  `test_ethiopia_shipped_factors.py` (W1 +247.013 kg on every total),
+  `test_a5_sale_above_harvest.py` PINNED Ethiopia W2,
+  `test_ethiopia_crop_production_1253_sect11_sales.py` W1 q0 3,144 -> 3,143,
+  `test_ethiopia_crop_production_empty_row_filter.py` (synthetic H1 / H4 serve
+  their sale quantity; value-only counts 338 / 70 / 141 / 245),
+  `test_ethiopia_crop_production_sect12.py` (synthetic H9),
+  `test_ethiopia_crop_production_sect12_harvest.py` (one moved W1 sale carries
+  the Q7 key), `test_gh2194_ethiopia_w2_unit_cf.py` (the Other harvest's 4 kg
+  sale), `test_gh1457_ethiopia_multi_plot_sales.py` and
+  `test_ethiopia_crop_production_observations.py` (their raw oracles add the
+  decimal / grams).
 
 ---
 ### Phase 3 — verification (fill at task end)

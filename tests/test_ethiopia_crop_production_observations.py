@@ -44,6 +44,9 @@ S9 = {
     "2018-19": ("sect9_ph_w4.dta", "household_id", "s9q00b", "s9q05a", "crop_id"),
     "2021-22": ("sect9_ph_w5.dta", "household_id", "s9q00b", "s9q05a", "crop_id"),
 }
+#: W1 records the harvest as KILOS + GRAMS: served as KILOS + GRAMS / 1000 where
+#: KILOS is recorded (GH #1959, ``kilos-plus-grams``).
+GRAMS = {"2011-12": "ph_s9q12_b"}
 #: Whole-record repeats each §9 file ships (the file, not the builder).
 REPEATS = {"2011-12": 0, "2013-14": 605, "2015-16": 0, "2018-19": 0, "2021-22": 0}
 #: Served rows, cold rebuild after GH #1461.  Before: 7,744 / 26,520 / 25,999 /
@@ -292,6 +295,10 @@ def _lines(wave):
         "line": pd.to_numeric(raw[line], errors="coerce").astype("Int64"),
         "qty": pd.to_numeric(raw[qty], errors="coerce"),
     })
+    if wave in GRAMS:
+        grams = pd.to_numeric(raw[GRAMS[wave]], errors="coerce")
+        on = out["qty"].notna() & (grams > 0)
+        out.loc[on, "qty"] = out.loc[on, "qty"] + grams[on] / 1000
     out = out.dropna(subset=["i", "code", "line"])
     out["production_obs"] = f"reported:{line}:" + out["line"].astype("string")
     return out

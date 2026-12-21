@@ -481,10 +481,13 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     bt = before.groupby(level="t")["Harvest_kg"].sum()
     at = after.groupby(level="t")["Harvest_kg"].sum()
     assert float(bt["2011-12"]) == pytest.approx(float(at["2011-12"]))
-    assert float(bt["2011-12"]) == pytest.approx(653_661.0)
-    assert float(bt.sum()) == pytest.approx(8_801_219.50962, rel=1e-9)
+    # GH #1959 (a), 2026-12-21: W1 section 9 reads its GRAMS box, +247.013 kg on
+    # 608 Kg harvest rows (51 of them 0 kg before); every total below moves by the
+    # same 247.013 kg (653,661; 8,801,219.50962; 12,711,349.842447 before).
+    assert float(bt["2011-12"]) == pytest.approx(653_908.013)
+    assert float(bt.sum()) == pytest.approx(8_801_466.52262, rel=1e-9)
     # GH #2133: +14,227.82 kg gained, -1,467.65 kg lost (12,698,589.67 before).
-    assert float(at.sum()) == pytest.approx(12_711_349.842447, rel=1e-9)
+    assert float(at.sum()) == pytest.approx(12_711_596.855447, rel=1e-9)
     assert float(at.sum()) / float(bt.sum()) == pytest.approx(1.4443, abs=1e-4)
 
     # The declaration switched OFF reproduces every pre-#931 number, so the
@@ -497,9 +500,9 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     assert oa["metric"] == 7_770 and oa["none"] == 14_175   # 15,940 before GH #2133
     assert ob["declared"] == oa["declared"] == 0
     assert float(blind_b["Harvest_kg"].sum()) == pytest.approx(
-        1_906_062.50962, rel=1e-9)
+        1_906_309.52262, rel=1e-9)      # 1,906,062.50962 before GH #1959
     assert float(blind_a["Harvest_kg"].sum()) == pytest.approx(
-        12_700_399.842447, rel=1e-9)   # 12,687,639.67 before GH #2133
+        12_700_646.855447, rel=1e-9)   # 12,687,639.67 before GH #2133, 12,700,399.842447 before GH #1959
     assert float(blind_a["Harvest_kg"].sum()) > 6 * float(
         blind_b["Harvest_kg"].sum())
 

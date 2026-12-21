@@ -224,12 +224,15 @@ def test_no_kilogram_rung_reads_the_code(eth):
 
 
 def test_a_sale_on_an_other_harvest_keeps_its_own_unit(eth):
-    """A 4 kg sale of an Other harvest: its value attaches, its quantity (kilos,
-    not the harvest's unit) does not, and the factor converts only the harvest."""
+    """A 4 kg sale of an Other harvest: its value attaches, its quantity is served
+    in its own unit (kilos, not the harvest's; GH #1959 (c),
+    sale-quantity-in-sale-unit), and the factor converts only the harvest."""
     cp = _build(eth, _harvest(CF_ROWS[:1]), CF_UNITS[:1], CF_LABELS[:1],
                 sale=_sale([("1", 1, 1, 4.0, 20.0)]))
     row = cp.reset_index().iloc[0]
-    assert row["u"] == OTHER and row["Value_sold"] == 20.0 and pd.isna(row["Quantity_sold"])
+    assert row["u"] == OTHER and row["Value_sold"] == 20.0
+    assert row["Quantity_sold"] == 4.0 and row["Unit_sold"] == "Kg"
+    assert "sale-quantity-in-sale-unit" in row["Derivation"]
     c = eth.crop_cf_candidates(cp, table=_table(eth, CF_TABLE))
     assert not {"Quantity_sold", "Unit_sold", "Value_sold"} & set(c.columns)
     assert c["Quantity_kg_candidate"].tolist() == [pytest.approx(37.5)]     # 3 x 12.5, not 4

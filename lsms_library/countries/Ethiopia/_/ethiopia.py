@@ -1934,6 +1934,103 @@ def _no_sale_reading(sold_flag, quantity_sold, value_sold):
     return q, v
 
 
+# GH #1959 (ruling A3, 2026-12-21, "unit facts only"): four constructions of
+# W1-W3 sale and harvest cells, each a REGISTERED derivation
+# (``Ethiopia/_/derivations.yml``), each stamped on exactly the rows whose
+# served number it changed.
+#: W1 §9 harvest and W1/W2 §11 sale: KILOS plus GRAMS / 1000.
+KILOS_PLUS_GRAMS = 'Ethiopia::crop_production::kilos-plus-grams'
+#: W1 §11 sale value: BIRR plus BIRR DECIMAL / 100.
+BIRR_PLUS_DECIMAL = 'Ethiopia::crop_production::birr-plus-decimal'
+#: A §9 row holding its holder-crop's sale value, whose sale quantity is in a
+#: unit other than the row's ``u``: the quantity, in ``Unit_sold``.
+SALE_QUANTITY_IN_SALE_UNIT = 'Ethiopia::crop_production::sale-quantity-in-sale-unit'
+#: A §12 line with Q7 = 0 recorded beside a positive Q8: 0 kg sold.
+SECT12_Q7_ZERO_SOLD = 'Ethiopia::crop_production::sect12-q7-zero-sold'
+
+
+def _whole_plus_part(whole, part, per):
+    """``whole + part / per`` where ``whole`` is recorded and ``part`` positive;
+    ``whole`` as recorded elsewhere.  A blank ``whole`` stays blank whatever
+    ``part`` holds: storage tells a recorded 0 from a blank, and nothing
+    says a blank is 0 (GH #1959).  Returns ``(value Float64 Series on a
+    RangeIndex, used ndarray[bool])``."""
+    w = pd.to_numeric(pd.Series(whole).reset_index(drop=True), errors='coerce').astype('Float64')
+    p = pd.to_numeric(pd.Series(part).reset_index(drop=True), errors='coerce').astype('Float64')
+    used = (w.notna() & p.gt(0)).fillna(False).to_numpy(dtype=bool)
+    out = w.copy()
+    out[used] = w[used] + p[used] / per
+    return out, used
+
+
+def derive_kilos_plus_grams(kilos, grams):
+    """KILOS + GRAMS / 1000, the W1 §9 harvest (``ph_s9q12_a`` / ``_b``) and
+    the W1 and W2 §11 sale (``ph_s11q03_a`` / ``_b``) (GH #1959).
+
+    The questionnaire records each as two boxes, KILOS and GRAMS, and the
+    released gram columns hold whole numbers below 1,000 (W1 §9 max 970, W1
+    §11 970, W2 §11 990).  Where KILOS is recorded (a 0 included) and GRAMS is
+    positive the served kilograms are the sum; elsewhere KILOS as recorded.  A
+    blank KILOS stays blank (W1 §9 12 lines, W2 §11 3, carry grams beside one).
+    W3's ``ph_s11q03_b`` is a UNIT selector, not grams: never passed here.
+    Returns a Float64 Series, positional.  No options, by rule.
+    """
+    return _whole_plus_part(kilos, grams, 1000.0)[0]
+
+
+def derive_birr_plus_decimal(birr, decimal):
+    """BIRR + BIRR DECIMAL / 100, the W1 §11 sale value (``ph_s11q04_a`` /
+    ``_b``) (GH #1959).
+
+    Read as hundredths of a Birr (cents).  The released decimal holds whole
+    numbers 1-94; 184 of its 242 positive answers are 1, which as hundredths
+    is 0.01 Birr.  The range does not establish the denominator, so this is a
+    modelling choice (ruling A3).  A blank BIRR stays blank (3 lines carry a
+    decimal beside one).  Returns a Float64 Series, positional.
+    """
+    return _whole_plus_part(birr, decimal, 100.0)[0]
+
+
+def derive_sale_quantity_in_sale_unit(quantity_sold, value_sold, sale_quantity, sale_unit):
+    """The sale quantity on a §9 row that holds its holder-crop's sale VALUE but
+    no quantity, because the sale was recorded in a unit other than the row's
+    harvest ``u`` (GH #1959 (c)).
+
+    ``quantity_sold`` / ``value_sold`` are the row's cells after the
+    unit-matched attach; ``sale_quantity`` / ``sale_unit`` the holder-crop
+    sale's quantity and unit where it has ONE unit (the Farm-level reading,
+    :func:`derive_hh_crop_sale_attachment`), all row for row.  A row with a
+    value, no quantity, and a sale quantity in one recorded unit gets that
+    quantity, and ``Unit_sold`` says the unit, as a Farm-level row's does.
+    Nothing is converted.  Returns a DataFrame (positional): ``Quantity_sold``
+    (Float64), ``Unit_sold`` (string, NA where not filled) and ``filled``
+    (bool).
+    """
+    q = pd.to_numeric(pd.Series(quantity_sold).reset_index(drop=True), errors='coerce').astype('Float64')
+    v = pd.to_numeric(pd.Series(value_sold).reset_index(drop=True), errors='coerce').astype('Float64')
+    sq = pd.to_numeric(pd.Series(sale_quantity).reset_index(drop=True), errors='coerce').astype('Float64')
+    su = pd.Series(sale_unit).reset_index(drop=True).astype('string')
+    fill = (q.isna() & v.notna() & sq.notna() & su.notna()).fillna(False).to_numpy(dtype=bool)
+    return pd.DataFrame({'Quantity_sold': q.mask(fill, sq),
+                         'Unit_sold': su.where(fill, pd.NA),
+                         'filled': fill})
+
+
+def derive_sect12_q7_zero_sold(quantity_sold, value_sold):
+    """True on a §12 line whose Q7 (quantity sold, KG) is a recorded 0 beside a
+    positive Q8 (value sold) (GH #1959 (d)): served as 0 kg sold, in ``Kg``.
+
+    ``quantity_sold`` / ``value_sold`` are :func:`derive_sect12_sale`'s, which
+    leaves a recorded answer as recorded (it zeroes only a blank beside a No
+    with nothing positive), so a 0 here beside a positive value is a recorded
+    0.  W1 2 lines, W2 2, W3 none.  Such a line is a sale by its value; the
+    stated 0 is what was answered.  Returns ndarray[bool], positional.
+    """
+    q = pd.to_numeric(pd.Series(quantity_sold).reset_index(drop=True), errors='coerce')
+    v = pd.to_numeric(pd.Series(value_sold).reset_index(drop=True), errors='coerce')
+    return ((q == 0) & (v > 0)).fillna(False).to_numpy(dtype=bool)
+
+
 def inputs_sect12_sale(wave):
     """The raw §12 answers behind the ``sect12-sale-period`` rows (GH #820).
 
@@ -2115,17 +2212,35 @@ def derive_hh_crop_sale_attachment(lines, nlines):
     * ``Derivation``: :data:`HH_CROP_SALE_SINGLE_ROW` where attached, joined with
       :data:`HH_CROP_SALE_SUMMED` where 2+ lines in one unit were summed or
       :data:`HH_CROP_SALE_TWO_UNITS` where they span units.  ``derivations.MULTI_SEP``, sorted.
+
+    Optional boolean line columns (GH #1959): ``_grams`` (the quantity read GRAMS,
+    :func:`derive_kilos_plus_grams`) and ``_decimal`` (the value read BIRR DECIMAL,
+    :func:`derive_birr_plus_decimal`) add :data:`KILOS_PLUS_GRAMS` /
+    :data:`BIRR_PLUS_DECIMAL` to the group's ``Derivation`` where its quantity /
+    value is served; ``_zero_stated`` (:func:`derive_sect12_q7_zero_sold`) makes
+    a recorded 0 a stated quantity, so the group serves 0 in its unit and carries
+    :data:`SECT12_Q7_ZERO_SOLD`.
     """
     from lsms_library.derivations import union_keys
     keys = ['_hh', '_holder', '_code']
     grouped = lines.groupby(keys, sort=True)
     out = pd.DataFrame({'n_records': grouped.size()})
     out['Value_sold'] = grouped['Value_sold'].sum(min_count=1)
-    stated = lines[pd.to_numeric(lines['Quantity_sold'], errors='coerce').astype('float64').gt(0).to_numpy()
-                   & lines['_sunit'].notna().to_numpy()].groupby(keys)
+    zero = (lines['_zero_stated'].fillna(False).to_numpy(dtype=bool)
+            if '_zero_stated' in lines.columns else np.zeros(len(lines), dtype=bool))
+    qpos = pd.to_numeric(lines['Quantity_sold'], errors='coerce').astype('float64').gt(0).to_numpy()
+    stated = lines[(qpos | zero) & lines['_sunit'].notna().to_numpy()].groupby(keys)
     n_units = stated['_sunit'].nunique().reindex(out.index, fill_value=0)
     out['Quantity_sold'] = stated['Quantity_sold'].sum(min_count=1).reindex(out.index).where(n_units == 1)
     out['Unit_sold'] = stated['_sunit'].first().reindex(out.index).astype('string').where(n_units == 1)
+    parts = []
+    for col, key, served in (('_grams', KILOS_PLUS_GRAMS, 'Quantity_sold'),
+                             ('_decimal', BIRR_PLUS_DECIMAL, 'Value_sold'),
+                             ('_zero_stated', SECT12_Q7_ZERO_SOLD, 'Quantity_sold')):
+        if col in lines.columns:
+            used = lines.assign(_u=lines[col].fillna(False).astype(bool)).groupby(keys)['_u'].any()
+            on = used.reindex(out.index, fill_value=False).to_numpy(dtype=bool) & out[served].notna().to_numpy()
+            parts.append((key, on))
     out = out.reset_index()
     holder_lines = nlines.astype({'_holder': 'string'})
     out = out.astype({'_holder': 'string'}).merge(holder_lines, on=['_holder', '_code'], how='left')
@@ -2137,7 +2252,37 @@ def derive_hh_crop_sale_attachment(lines, nlines):
         [union_keys(k for k, on in zip((HH_CROP_SALE_SINGLE_ROW, HH_CROP_SALE_SUMMED,
                                         HH_CROP_SALE_TWO_UNITS), pick) if on)
          for pick in picks], dtype='string')
+    if parts:
+        have = out['Derivation'].astype('string')
+        out['Derivation'] = pd.array(
+            [union_keys([a] + [k for k, on in parts if on[n]]) if any(on[n] for _, on in parts) else a
+             for n, a in enumerate(have)], dtype='string')
     return out
+
+
+def _stamp_unit_facts(out):
+    """Stamp the GH #1959 keys on the §9 rows whose served number they made, and
+    drop the private flags (``_k_grams``, ``_k_fill``, ``_k_zero``, ``_fill_unit``).
+    The §11 sale's own component keys ride in on its attachment key already
+    (:func:`derive_hh_crop_sale_attachment`)."""
+    from lsms_library.derivations import union_keys
+    flags = []
+    if '_k_grams' in out.columns:
+        flags.append((KILOS_PLUS_GRAMS, out['_k_grams'].to_numpy(dtype=bool)
+                      & out['Quantity'].notna().to_numpy()))
+    if '_k_fill' in out.columns:
+        flags.append((SALE_QUANTITY_IN_SALE_UNIT, out['_k_fill'].to_numpy(dtype=bool)))
+    if '_k_zero' in out.columns:
+        flags.append((SECT12_Q7_ZERO_SOLD, out['_k_zero'].to_numpy(dtype=bool)))
+    if flags and any(on.any() for _, on in flags):
+        have = (out['Derivation'].astype('string') if 'Derivation' in out.columns
+                else pd.Series(pd.NA, index=out.index, dtype='string')).to_numpy(dtype=object)
+        out = out.copy()
+        out['Derivation'] = pd.array(
+            [union_keys([a] + [k for k, on in flags if on[n]]) if any(on[n] for _, on in flags) else a
+             for n, a in enumerate(have)], dtype='string')
+    return out.drop(columns=[col for col in ('_k_grams', '_k_fill', '_k_zero', '_fill_unit')
+                             if col in out.columns])
 
 
 def _farm_level_rows(t, placed, module, crop_map, perennial_codes, U_UNKNOWN,
@@ -2187,9 +2332,12 @@ def _farm_level_rows(t, placed, module, crop_map, perennial_codes, U_UNKNOWN,
 _S11_RAW = {
     '2011-12': dict(s11='sect11_ph_w1.dta', hh='household_id', code='crop_code', flag='ph_s11q01',
                     qty='ph_s11q03_a', unit=None, value='ph_s11q04_a',
-                    s9='sect9_ph_w1.dta', s9_code='crop_code', s9_unit=None, s9_qty='ph_s9q12_a'),
+                    qty_grams='ph_s11q03_b', value_decimal='ph_s11q04_b',
+                    s9='sect9_ph_w1.dta', s9_code='crop_code', s9_unit=None, s9_qty='ph_s9q12_a',
+                    s9_qty_grams='ph_s9q12_b'),
     '2013-14': dict(s11='sect11_ph_w2.dta', hh='household_id2', code='crop_code', flag='ph_s11q01',
                     qty='ph_s11q03_a', unit=None, value='ph_s11q04',
+                    qty_grams='ph_s11q03_b',
                     s9='sect9_ph_w2.dta', s9_code='crop_code', s9_unit='ph_s9q04_b', s9_qty='ph_s9q04_a'),
     '2015-16': dict(s11='sect11_ph_w3.dta', hh='household_id2', code='crop_code', flag='ph_s11q01',
                     qty='ph_s11q03_a', unit='ph_s11q03_b', value='ph_s11q04',
@@ -2228,21 +2376,25 @@ def _inputs_hh_crop_sale(wave, key):
         '_code': pd.to_numeric(s9[spec['s9_code']], errors='coerce').astype('Int64').values,
         'u': unit.values,
         'Quantity': pd.to_numeric(s9[spec['s9_qty']], errors='coerce').values}))
+    qty, grams = _raw_whole_plus_part(raw, spec['qty'], spec.get('qty_grams'), 1000.0)
+    value, decimal = _raw_whole_plus_part(raw, spec['value'], spec.get('value_decimal'), 100.0)
     lines = pd.DataFrame({
         '_hh': raw[spec['hh']].apply(format_id).astype('string').values,
         '_holder': raw['holder_id'].apply(format_id).astype('string').values,
         '_code': pd.to_numeric(raw[spec['code']], errors='coerce').astype('Int64').values,
         '_sunit': (raw[spec['unit']].astype('string').values if spec['unit'] else 'Kg'),
-        'Quantity_sold': pd.to_numeric(raw[spec['qty']], errors='coerce').astype('float64').values,
-        'Value_sold': pd.to_numeric(raw[spec['value']], errors='coerce').astype('float64').values,
+        # GH #1959: KILOS + GRAMS / 1000 and BIRR + DECIMAL / 100, as the build reads them.
+        'Quantity_sold': qty.astype('float64').to_numpy(na_value=np.nan),
+        'Value_sold': value.astype('float64').to_numpy(na_value=np.nan),
+        '_grams': grams, '_decimal': decimal,
     }, index=raw.index).dropna(subset=['_holder', '_code'])
     lines = lines[_is_sale(lines).to_numpy()]
     placed = derive_hh_crop_sale_attachment(lines, nlines)
     carrying = placed[placed['Derivation'].str.contains(key, regex=False, na=False)]
     picked = lines.reset_index().merge(carrying[['_holder', '_code']].drop_duplicates(),
                                        on=['_holder', '_code'])['index']
-    names = [n for n in ('holder_id', spec['code'], spec['flag'], spec['qty'], spec['unit'],
-                         spec['value']) if n]
+    names = [n for n in ('holder_id', spec['code'], spec['flag'], spec['qty'], spec.get('qty_grams'),
+                         spec['unit'], spec['value'], spec.get('value_decimal')) if n]
     out = raw.loc[picked, names].copy()
     crop_map = _eth_crop_label_map_for_wave(wave)
     out.index = pd.MultiIndex.from_arrays(
@@ -2266,6 +2418,167 @@ def inputs_hh_crop_sale_records_summed(wave):
 def inputs_hh_crop_sale_two_units(wave):
     """Registry ``inputs`` callable of ``hh-crop-sale-two-units``."""
     return _inputs_hh_crop_sale(wave, HH_CROP_SALE_TWO_UNITS)
+
+
+def _raw_whole_plus_part(raw, whole, part, per):
+    """``raw[whole] + raw[part] / per`` by :func:`_whole_plus_part`, on ``raw``'s
+    index; ``raw[whole]`` as read where ``part`` is None (GH #1959)."""
+    if not part:
+        w = pd.to_numeric(raw[whole], errors='coerce').astype('Float64')
+        return w, np.zeros(len(raw), dtype=bool)
+    value, used = _whole_plus_part(raw[whole], raw[part], per)
+    value.index = raw.index
+    return value, used
+
+
+def _inputs_index(wave, raw, hh, code):
+    """``(t, i, j)`` for raw lines: the wave-native household id and the crop's
+    Preferred Label through the wave's ``harmonize_crop`` decode."""
+    return pd.MultiIndex.from_arrays(
+        [pd.Series(wave, index=raw.index).values,
+         raw[hh].apply(format_id).values,
+         pd.to_numeric(raw[code], errors='coerce').astype('Int64')
+           .map(_eth_crop_label_map_for_wave(wave)).astype('string').values],
+        names=['t', 'i', 'j'])
+
+
+#: GH #1959 (a): wave -> [(section, file, household id, crop code, KILOS, GRAMS,
+#: line keys)] read by ``kilos-plus-grams``.
+_GRAMS_SOURCES = {
+    '2011-12': [('s9', 'sect9_ph_w1.dta', 'household_id', 'crop_code', 'ph_s9q12_a', 'ph_s9q12_b',
+                 ('holder_id', 'parcel_id', 'field_id')),
+                ('s11', 'sect11_ph_w1.dta', 'household_id', 'crop_code', 'ph_s11q03_a', 'ph_s11q03_b',
+                 ('holder_id', 'ph_s11q01'))],
+    '2013-14': [('s11', 'sect11_ph_w2.dta', 'household_id2', 'crop_code', 'ph_s11q03_a', 'ph_s11q03_b',
+                 ('holder_id', 'ph_s11q01'))],
+}
+
+
+def inputs_kilos_plus_grams(wave):
+    """Registry ``inputs`` of ``kilos-plus-grams`` (GH #1959): every raw line whose
+    served kilograms read its GRAMS -- KILOS recorded (a 0 included) and GRAMS
+    positive -- in W1 §9 (harvest) and W1 / W2 §11 (sale), under their own names,
+    at ``(t, i, j)`` with a ``section`` column.  A W1 §9 line names its plot
+    (``holder_id`` / ``parcel_id`` / ``field_id``: the served ``plot_id``); a §11
+    line its ``holder_id`` (its sale sits on the holder-crop's one row, or on a
+    Farm-level row).  Re-reads the sources; nothing is cached."""
+    from lsms_library.paths import countries_root
+    if wave not in _GRAMS_SOURCES:
+        raise ValueError(f'kilos-plus-grams is on {sorted(_GRAMS_SOURCES)}, not {wave!r}')
+    frames = []
+    for section, fn, hh, code, kilos, grams, keys in _GRAMS_SOURCES[wave]:
+        raw = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / fn),
+                            convert_categoricals=False)
+        if section == 's9':
+            raw = raw[~raw.duplicated(keep='first').to_numpy()]
+        _, used = _whole_plus_part(raw[kilos], raw[grams], 1000.0)
+        got = raw.loc[used, list(keys) + [code, kilos, grams]].copy()
+        got.insert(0, 'section', section)
+        got.index = _inputs_index(wave, raw.loc[used], hh, code)
+        frames.append(got)
+    return pd.concat(frames)
+
+
+def inputs_birr_plus_decimal(wave):
+    """Registry ``inputs`` of ``birr-plus-decimal`` (GH #1959): every W1 §11 line
+    whose served value read its BIRR DECIMAL -- BIRR recorded and the decimal
+    positive -- under its own names, at ``(t, i, j)``.  Re-reads the source."""
+    from lsms_library.paths import countries_root
+    if wave != '2011-12':
+        raise ValueError(f'birr-plus-decimal is on 2011-12, not {wave!r}')
+    raw = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / 'sect11_ph_w1.dta'),
+                        convert_categoricals=False)
+    _, used = _whole_plus_part(raw['ph_s11q04_a'], raw['ph_s11q04_b'], 100.0)
+    got = raw.loc[used, ['holder_id', 'crop_code', 'ph_s11q01', 'ph_s11q04_a', 'ph_s11q04_b']].copy()
+    got.index = _inputs_index(wave, raw.loc[used], 'household_id', 'crop_code')
+    return got
+
+
+#: GH #1959 (c): the sale-unit variable of each wave's §11 / §12 (None: kilograms
+#: by the instrument).  §12 ships for W2 / W3 only (SECT12_FILES); W1's §9 is in Kg.
+_SALE_UNIT_VARIABLES = {
+    '2013-14': dict(s11=None, s12=None),
+    '2015-16': dict(s11='ph_s11q03_b', s12='ph_s12q0b'),
+    '2018-19': dict(s11='s11q11b', s12=None),
+    '2021-22': dict(s11='s11q11b', s12=None),
+}
+
+
+def inputs_sale_quantity_in_sale_unit(wave):
+    """Registry ``inputs`` of ``sale-quantity-in-sale-unit`` (GH #1959 (c)).
+
+    The raw §11 lines (and W2 / W3 §12 lines, ``section`` says which) of every
+    holder-crop that has exactly one served §9 line and some sale line holding a
+    quantity (W2 §11: kilos plus grams, GH #1959 (a)) in a recorded unit other
+    than that §9 line's harvest unit -- under their own names, at ``(t, i, j)``.
+    The rows carrying the key are among these: the build fills only a row whose
+    sale lines are in ONE unit and that also holds the sale's value and no
+    quantity in its own unit, and a 0 only where §12 records Q7 = 0 beside a
+    positive Q8, so this is a superset by those conditions (the
+    ``inputs_sect12_sale`` precedent: the lines, unfiltered by what the row then
+    holds).  Units are compared as the build compares them, decoded labels
+    through :func:`_clean_unit_label`.  Re-reads the sources.
+    """
+    from lsms_library.paths import countries_root
+    if wave not in _SALE_UNIT_VARIABLES:
+        raise ValueError(f'sale-quantity-in-sale-unit is on {sorted(_SALE_UNIT_VARIABLES)}, '
+                         f'not {wave!r}')
+    spec = _S11_RAW[wave]
+    data = countries_root() / 'Ethiopia' / wave / 'Data'
+    s9 = get_dataframe(str(data / spec['s9']), convert_categoricals=False)
+    repeat = s9.duplicated(keep='first').to_numpy()
+    s9 = s9[~repeat]
+    u9 = get_dataframe(str(data / spec['s9']), convert_categoricals=True)[spec['s9_unit']][~repeat]
+    s9f = pd.DataFrame({
+        '_holder': s9['holder_id'].apply(format_id).astype('string').values,
+        '_code': pd.to_numeric(s9[spec['s9_code']], errors='coerce').astype('Int64').values,
+        'u': _clean_unit_label(pd.Series(u9.values, index=s9.index)).astype('string').values,
+        'Quantity': pd.to_numeric(s9[spec['s9_qty']], errors='coerce').values})
+    s9f = s9f[_s9_line_is_served(s9f)]
+    one = s9f.groupby(['_holder', '_code'], dropna=True)['u'].agg(['size', 'first'])
+    one = one[one['size'] == 1]['first'].rename('_u9')
+    frames = []
+    units = _SALE_UNIT_VARIABLES[wave]
+    grams = spec.get('qty_grams')
+    sources = [('s11', spec['s11'], spec['hh'], spec['code'], spec['qty'], grams, units['s11'],
+                ['holder_id', spec['code'], spec['flag'], spec['qty'], grams, units['s11'],
+                 spec['value']])]
+    if wave in SECT12_FILES:
+        fn, hh = SECT12_FILES[wave]
+        sources.append(('s12', fn, hh, 'crop_code', 'ph_s12q07', None, units['s12'],
+                        ['holder_id', 'crop_code', 'ph_s12q06', 'ph_s12q07', units['s12'], 'ph_s12q08']))
+    for section, fn, hh, code, qty, part, unit, names in sources:
+        raw = get_dataframe(str(data / fn), convert_categoricals=False)
+        if unit:
+            lab = get_dataframe(str(data / fn), convert_categoricals=True)[unit]
+            su = _clean_unit_label(pd.Series(lab.values, index=raw.index)).astype('string')
+        else:
+            su = pd.Series('Kg', index=raw.index, dtype='string')
+        L = pd.DataFrame({
+            '_holder': raw['holder_id'].apply(format_id).astype('string'),
+            '_code': pd.to_numeric(raw[code], errors='coerce').astype('Int64'),
+            '_su': su, '_q': _raw_whole_plus_part(raw, qty, part, 1000)[0]}, index=raw.index)
+        stated = L[L['_q'].notna().to_numpy() & L['_su'].notna().to_numpy()]
+        pairs = stated.merge(one.reset_index(), on=['_holder', '_code'], how='inner')
+        pairs = pairs[(pairs['_u9'].astype('string').fillna('<NA>')
+                       != pairs['_su'].astype('string')).to_numpy()]
+        on = pd.MultiIndex.from_frame(L[['_holder', '_code']]).isin(
+            pd.MultiIndex.from_frame(pairs[['_holder', '_code']]))
+        got = raw.loc[on, [n for n in names if n]].copy()
+        got.insert(0, 'section', section)
+        got.index = _inputs_index(wave, raw.loc[on], hh, code)
+        frames.append(got)
+    return pd.concat(frames)
+
+
+def inputs_sect12_q7_zero_sold(wave):
+    """Registry ``inputs`` of ``sect12-q7-zero-sold`` (GH #1959 (d)): every §12 line
+    with Q7 = 0 recorded beside a positive Q8, unfiltered, under its own names
+    (:data:`SECT12_RAW_VARIABLES`), at ``(t, i, j)``.  Re-reads the source."""
+    raw = inputs_sect12_sale(wave)
+    q = pd.to_numeric(raw['ph_s12q07'], errors='coerce')
+    v = pd.to_numeric(raw['ph_s12q08'], errors='coerce')
+    return raw[((q == 0) & (v > 0)).fillna(False).to_numpy()]
 
 
 def _none_lines():
@@ -2395,6 +2708,8 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
         '_flag': flag.values,
         'Quantity_sold': sold['Quantity_sold'].values,
         'Value_sold': sold['Value_sold'].values,
+        # GH #1959 (d): Q7 = 0 recorded beside a positive Q8 is 0 sold, stated.
+        '_zero_stated': derive_sect12_q7_zero_sold(sold['Quantity_sold'], sold['Value_sold']),
     })
 
     rep = {'wave': t, 'read': _sect12_tally(f)}
@@ -2459,6 +2774,10 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
     work['u'] = work['u'].astype('string')
     work = work.merge(v12, on=['_holder', '_code'], how='left')
     work = work.merge(q12, on=['_holder', '_code', 'u'], how='left')
+    # The line's own quantity and unit, whatever the row's u (GH #1959 (c) / (d)).
+    line = (f[['_holder', '_code', 'Quantity_sold', '_sunit', '_zero_stated']]
+            .rename(columns={'Quantity_sold': '_lq', '_sunit': '_lu', '_zero_stated': '_lz'}))
+    work = work.merge(line, on=['_holder', '_code'], how='left')
     assert len(work) == n0, f"{t}: §12 attach changed the row count {n0} -> {len(work)}"
     # The one served line takes it, not a line the filter then removes (GH #1457).
     served_line = _s9_line_is_served(work)
@@ -2477,6 +2796,27 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
         out.loc[hit_v, 'Value_sold'] = work.loc[hit_v, '_v12'].astype(float).to_numpy()
     if hit_q.any():
         out.loc[hit_q, 'Quantity_sold'] = work.loc[hit_q, '_q12'].astype(float).to_numpy()
+    # GH #1959 (c): a row holding the line's value whose quantity is in another
+    # unit serves that quantity in its own Unit_sold; (d): a recorded Q7 = 0 beside
+    # a positive Q8 is served as 0, in the line's unit (Kg), on either path.
+    lz = work['_lz'].fillna(False).to_numpy(dtype=bool)
+    lq = pd.to_numeric(work['_lq'], errors='coerce').astype('Float64')
+    stated = (lq.gt(0).fillna(False).to_numpy(dtype=bool) | lz)
+    r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'], out['Value_sold'],
+                                          lq.where(stated, pd.NA), work['_lu'])
+    fill12 = r['filled'].to_numpy(dtype=bool) & hit_v
+    if fill12.any():
+        out.loc[fill12, 'Quantity_sold'] = r.loc[fill12, 'Quantity_sold'].astype(float).to_numpy()
+    zero12 = lz & (hit_q | fill12)
+    unit12 = fill12 | zero12
+    if '_fill_unit' not in out.columns:
+        out['_fill_unit'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    if '_k_fill' not in out.columns:
+        out['_k_fill'] = False
+    assert out.loc[unit12, '_fill_unit'].isna().all(), f"{t}: §12 would overwrite a §11 sale unit"
+    out.loc[unit12, '_fill_unit'] = work.loc[unit12, '_lu'].astype('string').to_numpy()
+    out['_k_fill'] = out['_k_fill'].to_numpy(dtype=bool) | fill12
+    out['_k_zero'] = zero12
     # The registered stamp, on exactly the rows whose sale columns §12 filled.
     stamp = pd.Series(pd.NA, index=out.index, dtype='string')
     stamp[hit_v | hit_q] = SECT12_SALE_DERIVATION
@@ -2489,6 +2829,8 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
     rep['rows_value_filled'] = int(hit_v.sum())
     rep['rows_positive_value_filled'] = int((work.loc[hit_v, '_v12'] > 0).sum())
     rep['rows_quantity_filled'] = int(hit_q.sum())
+    rep['rows_quantity_in_sale_unit'] = int(fill12.sum())
+    rep['rows_q7_zero_sold'] = int(zero12.sum())
     rep['rows_stamped'] = int((hit_v | hit_q).sum())
     return out, rep
 
@@ -3184,6 +3526,12 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                + h[c['parcel_id']].apply(format_id).astype(str) + '_'
                + h[c['field_id']].apply(format_id).astype(str))
     code = pd.to_numeric(h[c['crop_code']], errors='coerce').astype('Int64')
+    # GH #1959 (a): W1 records the harvest as KILOS + GRAMS (registered).
+    if c.get('quantity_grams'):
+        quantity, harvest_grams = _whole_plus_part(h[c['quantity']], h[c['quantity_grams']], 1000.0)
+    else:
+        quantity = pd.to_numeric(h[c['quantity']], errors='coerce').astype('Float64')
+        harvest_grams = np.zeros(len(h), dtype=bool)
 
     out = pd.DataFrame({
         't':       t,
@@ -3192,7 +3540,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         '_holder': h[c['holder_id']].apply(format_id).values,
         '_code':   code.values,
         'j':       code.map(crop_map).astype('string').values,
-        'Quantity': pd.to_numeric(h[c['quantity']], errors='coerce').astype('Float64').values,
+        'Quantity': quantity.values,
+        '_k_grams': harvest_grams,
     })
     # The native line coordinate (GH #1461): see "production_obs" above.
     line_id = c.get('production_id') or 'crop_code'
@@ -3333,6 +3682,14 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         qty = pd.to_numeric(s[c['s_qty']], errors='coerce')
         val = (pd.to_numeric(s[c['s_value']], errors='coerce')
                if c.get('s_value') and c['s_value'] in s.columns else pd.NA)
+        # GH #1959 (a) / (b): W1 and W2 record the sale quantity as KILOS + GRAMS,
+        # W1 the value as BIRR + BIRR DECIMAL (registered derivations).
+        grams = np.zeros(len(s), dtype=bool)
+        decimal = np.zeros(len(s), dtype=bool)
+        if c.get('s_qty_grams'):
+            qty, grams = _whole_plus_part(s[c['s_qty']], s[c['s_qty_grams']], 1000.0)
+        if c.get('s_value_decimal'):
+            val, decimal = _whole_plus_part(s[c['s_value']], s[c['s_value_decimal']], 100.0)
         # sale unit label: pre-decoded labels (s_unit_labels) where the
         # sale unit is a coded column (W3-W5), else 'Kg' (W1/W2: the
         # instrument fixes the sale quantity in kilos).
@@ -3365,6 +3722,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             '_sunit':  s_unit.values,
             'Quantity_sold': qty.values,
             'Value_sold': val if np.isscalar(val) else val.values,
+            '_grams': grams, '_decimal': decimal,
         })
         if sold_flag is not None:
             # GH #1253 (b): Q1 = 2 ("No", skip) reads a BLANK sale cell as a
@@ -3410,6 +3768,21 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             on=['_holder', '_code', 'u'], how='left')
         # The one served line takes it, not a line the filter below removes (GH #1457).
         out.loc[~_s9_line_is_served(out), ['Quantity_sold', 'Value_sold']] = np.nan
+        # GH #1959 (c): a row holding the sale's value, whose sale quantity is in
+        # another unit, serves that quantity in its own Unit_sold (registered).
+        on_row = (placed11.loc[placed11['attached'], ['_holder', '_code', 'Quantity_sold', 'Unit_sold']]
+                  .drop_duplicates(['_holder', '_code'])
+                  .rename(columns={'Quantity_sold': '_sq', 'Unit_sold': '_su'}))
+        out = out.reset_index(drop=True)
+        fq = out[['_holder', '_code']].merge(on_row, on=['_holder', '_code'], how='left')
+        assert len(fq) == len(out), f"{t}: the §11 fill join changed the row count"
+        r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'], out['Value_sold'],
+                                              fq['_sq'], fq['_su'])
+        fill = r['filled'].to_numpy(dtype=bool) & np.asarray(_s9_line_is_served(out), dtype=bool)
+        if fill.any():
+            out.loc[fill, 'Quantity_sold'] = r.loc[fill, 'Quantity_sold'].astype(float).to_numpy()
+        out['_fill_unit'] = r['Unit_sold'].where(fill, pd.NA).astype('string').to_numpy()
+        out['_k_fill'] = fill
 
     # §12 (W1-W3): the tree/fruit/vegetable/root-crop sale module, which §11
     # excludes by its own header.  Fills only what §11 left empty (GH #820).
@@ -3488,6 +3861,10 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     out['Unit_sold'] = out['u'].astype('string').where(
         pd.to_numeric(out['Quantity_sold'], errors='coerce').astype('float64').gt(0).to_numpy(),
         pd.NA)
+    # GH #1959 (c) / (d): a quantity served in the sale's own unit says so.
+    if '_fill_unit' in out.columns:
+        fu = out['_fill_unit'].astype('string')
+        out['Unit_sold'] = fu.where(fu.notna(), out['Unit_sold'])
     farm_rows = []
     if placed11 is not None:
         on_row = placed11[placed11['attached']]
@@ -3505,6 +3882,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
              for a, b, on in zip(have, hit, holds)], dtype='string')
         farm_rows.append(_farm_level_rows(t, placed11, 's11', crop_map, perennial_codes,
                                           U_UNKNOWN, permanent=permanent_pairs))
+    out = _stamp_unit_facts(out)
     moved12 = None
     if rep12 is not None and sale12 is not None:
         if len(rep12_farm):
