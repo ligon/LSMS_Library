@@ -148,8 +148,15 @@ def _raw_codes(country, wave):
     return int((codes == 1).sum()), int((codes == 2).sum()), int(codes.notna().sum())
 
 
-def _served(sex):
-    return int((sex == 'M').sum()), int((sex == 'F').sum())
+#: The Wave-tier spelling of each wave's ``Sex`` formatter.  2021-22's returns
+#: ``m`` / ``f``, which the canonical spellings (``data_info.yml``) map to
+#: ``M`` / ``F`` at the Country tier; the others return ``M`` / ``F``.
+_WAVE_SPELLING = {'2021-22': ('m', 'f')}
+
+
+def _served(sex, spelling=('M', 'F')):
+    male, female = spelling
+    return int((sex == male).sum()), int((sex == female).sum())
 
 
 @pytest.mark.requires_s3
@@ -166,7 +173,7 @@ def test_raw_codes_reconcile_to_the_served_roster(wave):
     assert male and female and male + female == coded, (wave, male, female, coded)
 
     w = country[wave].grab_data('household_roster')
-    assert _served(w['Sex']) == (male, female), wave
+    assert _served(w['Sex'], _WAVE_SPELLING.get(wave, ('M', 'F'))) == (male, female), wave
 
     served = country.household_roster(waves=[wave])['Sex']
     assert _served(served) == (male, female), wave
