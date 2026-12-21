@@ -683,8 +683,10 @@ class TestComposition:
 class TestExistingRungsUnchanged:
     """Section 4.1: a call that names no purchase-gap rung returns what it
     returned before -- no new column, no new attrs key, no new count.  (GH
-    #2084 adds its prior-donor report, ``valuation_prior_donors``, to every
-    median_price / own_price call; it moves no value.)"""
+    #2084 adds its withheld-donor report, ``valuation_prior_donors``, to
+    every median_price / own_price call; ruling Q-2084 (b) withholds those
+    donors, which moves a value only where a purchase carries a non-donor
+    ``Derivation`` key, and this corpus carries none.)"""
 
     @pytest.mark.parametrize('rungs', ['own_price', 'median_price',
                                        ('own_price', 'median_price')])
