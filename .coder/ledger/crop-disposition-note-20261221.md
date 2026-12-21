@@ -50,11 +50,43 @@ options with a recommendation. No library code.
 - A NaN on a declared index level is a deferred deletion (`data_info.yml` `u:` note).
 
 ## §5 Reuse decision
-(filled after measurement)
+- **Reuse, unedited:** `ehcvm.DISPOSITIONS` and `hh_crop_records` (the EHCVM-2 use list and the
+  s16d de-dup), Burkina's 9999 mask (`S16D_CODES`, `2021-22/_/mapping.py:625`), Uganda's
+  `_production_observations` (the per-record join key), and `harvest_kg_factors` at read time with
+  factors estimated on `crop_production`, not on disposition rows.
+- **New:** one table, `crop_disposition`, whose builders go in a new module imported only by the
+  participating countries. Editing `ehcvm.py` would move the fingerprint of every EHCVM country
+  that names it (8 by grep). `crop_disposition` is the INPUT of `harvest-from-dispositions`, so
+  that rule is neither replaced nor duplicated.
+- **Rejected:** per-country tables (Feature cannot assemble them) and columns on `crop_production`
+  (EHCVM-2 grain, and #2153's ruling against status-only rows). See note §6.
+- **Measured, so a test can pin it:** at most one `harvest-from-dispositions` row and at most one
+  sale row per (t, i, j). The derived total and the sale share a row on all 716 Mali and 866
+  Burkina derived crops that have a sale, so "replace exactly once" means overwrite, not drop.
 
 ## §6 Open questions for the human
-(filled after measurement)
+The note's §6 has nine. The three that block the first PR:
+(1) gate-No as 0 under a key (the U17 pattern) or as NA;
+(3) whether `sold` rows are included, with an identity test against `crop_production`;
+(4) 3 Burkina served totals that omit a stock answered Yes with a blank amount.
+Uganda-specific: (2) the use unit is inferred from Q6, so a registered key or NA;
+(7) 2010-11 A Q15 = 99999 on 28 rows.
 
 ---
 ### Phase 3 — verification
-(filled at task end)
+- Note: `SkunkWorks/crop_disposition.org` (commit 705154159). Ledger: this file.
+- Counts reproduce #2015 exactly:
+  - Mali 4,528 / 1,168 multi-unit;
+  - Burkina panel 6,209 / 2,257;
+  - their one-unit remainders are 3,360, the served count, and 3,952 against 3,955 served (the
+    3 extra are the stock-Yes-blank crops, open question 4).
+- The served invariants come from `crop_production(waves=['2021-22'])` built in a fresh private
+  data root on n0168.savio4, at commit 429911253.
+- Deviations:
+  - `probe_meta.py` read `.dta` headers with `pyreadstat` (`metadataonly`) after `get_data_file`,
+    not through `get_dataframe`; it was used for labels only, never for counts.
+  - pypdf was installed into the session scratchpad (`pip --target`) to read the UNPS forms. The
+    venv is unchanged.
+  - The gitnexus MCP was unavailable, so ripgrep was used instead.
+- No library code was changed. Nothing was pushed to GitHub; the post-commit hook published the
+  branch to the mirror only.
