@@ -321,6 +321,8 @@ Recommend closing.
 > - Follow-up to #2078 (closed) -- `c1fde8b2e`: Malawi IHS4 / IHS5 FIES helpers: the comment states the real rule, and `FiesCodeError` quotes the value as read.  Item 4 of the residual drafted from the PR #2199 review.  `food_security` frame-equal.  26 table / 52 wave hashes (Malawi).
 > - Resolves #1726 -- `181108d43`: `Inteiro` in `_UNIT_SIZE_WORDS`; test exception removed.  Guinea-Bissau food tables frame-equal (28 served `Carcaça (Inteiro)` rows, same kilograms).  75 table / 503 wave / 3 framework hashes (Ethiopia, GhanaLSS, Uganda), as the issue says.
 >
+> Pending, not yet in this PR: the maintainer-approved `AGENTS.md` (`CLAUDE.md`) line-804 fix for #1454 -- patch `scripts-triv/patches/1454-agents.patch`, 0 hashes; to be applied by a human-authorized commit (ledger, #1454).  It conflicts textually with `sweep/framework-20261220` on that one line; a resolution patch is prepared.
+>
 > Not in this PR: #2122 (in PR #2206), #2162 (PR #2213), #2163 (resolved by PR #2164; close comment drafted), #1965 (its 7 rows resolved by `c020fccc4`; closing it with no `_unit_key` change is a decision for the maintainer, ledger §6).
 >
 > **Served:** nothing moves.  Cold builds in private roots, base `b19d9b3f4` against each edit: GhanaLSS and GhanaSPS `plot_labor`, Malawi `food_security`, Guinea-Bissau `food_acquired` / `food_quantities(units='kgs')` / `food_prices()` / `food_expenditures()` all frame-equal, attrs included.
