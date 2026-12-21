@@ -472,6 +472,27 @@ A cluster can identify the original sampling area even after households
 move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
 have no purchase donor in the recipient’s current district (GH #2085).
 For local price comparisons, check what `v` measures in that survey.
+Pass current labels to count this directly:
+
+```python
+w = ["2024-25"]
+malawi = ll.Country("Malawi")
+current = malawi.sample(waves=w)[["District", "Region"]]
+support = valuation_support(malawi, waves=w, current=current)
+print(support.by_current_area)
+```
+
+For each imputed acquisition, `donor_households_same_District` counts
+donor households that report the recipient’s current district, and
+`donor_households_unknown_District` counts donors with no usable label.
+`current_District_support` is `same`, `elsewhere` or `unknown`. A
+district is compared within its region. Missing, blank or conflicting
+labels count as unknown. The labels say where the cover places a
+household, which is not always where it lives now: Malawi’s 2016–17
+panel cover records the baseline district. A city and its surrounding
+district are separate labels. The labels never say where a purchase took
+place. A donor can be the recipient’s own household.
+Neither the ladder nor any value changes.
 
 ### EHCVM last purchases before harmonization
 

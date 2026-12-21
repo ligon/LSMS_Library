@@ -50,7 +50,7 @@ Recounted through =get_dataframe= (pool run =mw24r23-recount-1=): 12,888 househo
 The Panel cover's 1,948 retained households sit in 51 baseline EAs whose labels disagree within the EA (=region= in 35, =district= in 49, =reside= in 44), because they record where each household lives now.  So by ruling the retained EAs get no row.  No retained EA id equals an IHS6 one.
 Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection to =(t, v)= is lossless, so Site 2 is silent.  For each of the 12,888 IHS6 households, =sample()='s =Region=, =District= and =Rural= agree with its EA's row.
 
-*Sampling area and current location (GH #2085).* A median food price matched on =v= can come from households now living in other districts. On v0.20.0, 1,694 of the 48,067 retained IHPS acquisitions used this price. For 201 of these estimates no contributing purchase household reported the same current district as the recipient. For 46 of the 201, none reported the same current region either. The comparison uses the cover labels in =sample= and cannot establish the market where a purchase took place. The 51 retained EAs remain outside =cluster_features= under R23 a.
+*Sampling area and current location (GH #2085).* A median food price matched on =v= can come from households now living in other districts. On v0.20.0, 1,694 of the 48,067 retained IHPS acquisitions used this price. For 201 of these estimates no contributing purchase household reported the same current district as the recipient. For 46 of the 201, none reported the same current region either. The comparison uses the cover labels in =sample= and cannot establish the market where a purchase took place. The 51 retained EAs remain outside =cluster_features= under R23 a.  [2026-12-20: =food_audit.valuation_support(..., current=...)= now counts this per acquisition; entry "=valuation_support(current=)=: donors by the recipient's current area (GH #2085)" at the end of this file.]
 
 *No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
 - in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
@@ -2959,6 +2959,18 @@ Wave-specific notes (validated against the recon refuter pass,
   extract* --- it is NOT established that those households were never asked;
   separating =not-asked= from =asked-not-distributed= needs the IHS4/IHPS4
   questionnaire (C4).  Do not write a closing verdict without it.
+  [2026-12-20: the IHS4 household questionnaire covers both halves (A05
+  "PANEL OR CROSS-SECTIONAL") and prints "T13 - T20 ASKED OF ONLY
+  CROSS-SECTIONAL HOUSEHOLDS" on p. 64.  That is the questionnaire evidence
+  this note asks for; no verdict row is written here.  2019-20 differs: the
+  combined IHS5 / IHPS 2019 form prints no such restriction (p. 73), and
+  =Panel/hh_mod_t_19.dta= carries =hh_t13=-=hh_t20= for 1,755 of its 3,178
+  households (1,423 blank), coded 1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED.
+  =food_security= reads only =Cross_Sectional/HH_MOD_T.dta=, so those answers
+  are not served.  2024-25 holds the battery in both halves
+  (=Cross_Sectional/hh_mod_t.dta= 12,884 of 12,888 rows answered,
+  =Panel/hh_mod_t_24.dta= 2,762 of 2,763) and declares no =food_security=.
+  Node steps =mwe-pt= / =mwe-pt2=, GH #2078.]
 
 * Food security response codes change after IHPS 2013 (GH #2077, 2026-12-16)
 
@@ -2968,7 +2980,9 @@ answers. In the 2013–14 IHPS extract, 1 means YES and 2 means NO. In the
 on all eight items. Both later rounds use 3 for DON'T KNOW and 4 for
 refused. The spelling changes case between rounds. The wave mappings read
 labels. Passing the later raw digits to the scalar helper's string fallback
-would reverse yes and no (GH #2078).
+would reverse yes and no (GH #2078).  [2026-12-20: no longer; each helper
+decodes a digit by its own codebook (entry "The IHS4 / IHS5 FIES helpers",
+below).]
 
 The later rounds contain 66 and 64 unknown items and eight and fourteen
 refusals respectively. One 2016–17 form and two 2019–20 forms are entirely
@@ -7700,3 +7714,31 @@ Neither the form nor the manual says the field may be entered in any unit but Kw
 Equality alone does not show a coding error, and the files do not say what the equal rows record.
 No Malawi script reads =ag_g13_1= (=2019-20/_/crop_production.py=, =2024-25/_/crop_production.py=), so nothing is served.
 Serving it (GH #2011) and any flag for these rows await rulings.
+
+* 2026-12-20 -- The IHS4 / IHS5 FIES helpers decode an unlabelled code by their own codebook (GH #2078)
+
+=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to read the string ='1'= as yes, which is the IHPS 2013 coding, and to read the number =1= or =1.0= as missing.  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
+
+*The codebook, read on the held files and questionnaires* (node step =mwe-fiescb=, base =04325397a=):
+
+| wave    | file (md5)                                                        | value labels on =hh_t13=-=hh_t20=          | questionnaire                                                                |
+|---------+-------------------------------------------------------------------+--------------------------------------------+------------------------------------------------------------------------------|
+| 2013-14 | =HH_MOD_T_13.dta= (=80567809b4d1cd10b1533463899c5ac0=)              | 1 YES, 2 NO                                | IHPS 2013 household questionnaire p. 62: YES 1, NO 2                         |
+| 2016-17 | =Cross_Sectional/hh_mod_t.dta= (=0382d918e9783960580006e9d6cc38b6=) | 1 no, 2 yes, 3 DON'T KNOW, 4 refused       | IHS4 household questionnaire p. 64: NO 1, YES 2, DON'T KNOW 3, REFUSED 4      |
+| 2019-20 | =Cross_Sectional/HH_MOD_T.dta= (=57ae102d45689414646523a389e9331d=) | 1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED       | IHS5 household questionnaire p. 73: the same codes                           |
+
+On every item the codes and the labels cross-tabulate one to one.  The IHS4 form, which both halves used, says "T13 - T20 ASKED OF ONLY CROSS-SECTIONAL HOUSEHOLDS" (p. 64).  The combined IHS5 / IHPS 2019 form prints no such restriction (p. 73), and the 2019-20 panel file carries the battery for 1,755 households, which no table reads (bracket under "FIES (=food_security=) is cross-sectional-only in 2016-17").
+
+*Nothing served moves.*  The Wave path reads value labels, so the helper receives only text and float =NaN=: 12,447 rows in 2016-17 (one or two =NaN= per item) and 11,434 in 2019-20 (two per item).  No digit reaches it.  Every Malawi table was built cold at base =04325397a= and at the change and compared frame for frame; all are equal (ledger =.coder/ledger/sweep-malawi-ethiopia-20261220.md=).  Cache cost: editing a wave's =mapping.py= moves that wave's input hash for every table it builds, and so every Malawi L2-country hash.  Measured: 26 of 26 Malawi =_table_cache_hash= values, 52 =Wave._input_hash= values (the 26 scheme tables in each of 2016-17 and 2019-20, counted per table name as the GH #1111 entry counts them, not only the tables a wave declares), and no =build_transforms_fingerprint= or =framework_imports_fingerprint=.  No other country moves.
+
+* 2026-12-20 -- =valuation_support(current=)=: donors by the recipient's current area (GH #2085)
+
+=lsms_library.food_audit.valuation_support= (the opt-in #1998 audit) takes an optional =current==: a table indexed by =(t, i)= whose columns say where each household lives now.  For Malawi that is =Country('Malawi').sample(waves=w)[['District', 'Region']]=, the cover labels.  It never enters the valuation ladder: =v= stays the sampling EA (R23 a, and the GH #323 note under "Cluster (PSU)": re-keying on the current district would fracture real EAs), the =geo= rungs are unchanged, and every valued amount, =by_support= and =sensitivity= is unchanged.  For each imputed acquisition and each area column it adds
+- =donor_households_same_<area>=: households in the selected price cell whose current label equals the recipient's;
+- =donor_households_unknown_<area>=: households in the cell with no usable label;
+- =current_<area>_support=: =same= (at least one donor in the recipient's area), =elsewhere= (every donor located and none there) or =unknown= (the recipient is not located, or no located donor matches and some donors are not located).
+A label that is missing, blank or differs between a household's copies counts as unknown.  A District is compared within its Region when both are supplied (=transformations.PURCHASE_GAP_QUALIFIED_GEO=, GH #2156).  That changes no Malawi count: in every wave of =sample()= and =cluster_features()= no District label occurs under two Regions and none is missing (node step =mwe-dist=).  =by_current_area= totals the imputed acquisitions, households and MWK by selected level, area and support.  The labels describe reported residence, not where a purchase took place.
+
+*Measured on 2024-25* (node step =mwe-a2085=, this change on top of the #2078 commit; the issue's own script run beside it in the same process): the issue's script gives 48,067 retained acquisitions, 9,355 imputed, 1,694 priced at =v= (889 households), 201 of them (123 households, MWK 351,389.87 at the chosen prices, 393,492.71 at national prices) with no donor in the recipient's current District, and 46 (27 households, MWK 98,682.92 and 116,144.50) with none in its Region.  That is the issue's table exactly.  The diagnostic's =v=-level retained rows are the same 1,694 acquisitions, and its =elsewhere= rows are the same 201 and 46, row for row.  No 2024-25 household lacks a cover label, so =unknown= is empty here.  Over every imputed acquisition of the wave (both sample components): at the =Region= step 1,708 of 16,335 have no donor in the recipient's District, which a Region cell allows; at the national step 3,115 of 12,389 have none in its District and 403 none in its Region.  Cost: 12.3 s for a warm one-wave =valuation_support= call, 17.8 s with =current==.  No table and no cache hash moves.
+
+*What the labels are, by wave* (node step =mwe-dist=, =check2085b.json=).  The cover labels are not current everywhere.  In 2016-17 the panel cover records =district= / =region= at baseline ("IHPS-2016 records =district= / =region= at *baseline*", under "Cluster (PSU)" above): =sample()= serves every one of the 2,508 panel households the District and Region of its own =v=, so there =current== measures the baseline area and a =v=-step donor is =same= by construction.  In 2013-14 and 2019-20 the served District differs from its =v='s served =cluster_features= District for 519 of 4,000 and 839 of 3,178 panel households.  Those references are not the ones behind the 588 and 747 quoted above (the district coded in =ea_id=, and the EA's modal district).  In 2024-25 the 1,948 retained households have no =cluster_features= row at all (R23 a).  A city and its district are separate labels (=Lilongwe City= / =Lilongwe=, likewise Blantyre and Zomba; =Mzuzu City= lies in Mzimba district), and stayers already disagree on that split ("mostly city vs. district", above).  Of the 201 =v=-step acquisitions with no donor in the recipient's District, 19 (13 households) have one in the recipient's city or district twin.  The Mzuzu / Mzimba pairing is this entry's, not the survey's, and the audit merges no labels.
