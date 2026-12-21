@@ -2704,6 +2704,55 @@ has only the community interview date, which is a different event: do not
 substitute it for 0d, and keep the price date missing.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+* 2026-12-21 -- W3 C8 container codes: community card and household card disagree (GH #2176)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The two printed W3 post-harvest questionnaires number the non-metric units
+differently.  Checked on 2026-12-21 in the held PDFs:
+
+| code    | =PH_W3_Community_Quest.pdf= (PDF p.30) | =PH_W3_Household_Quest.pdf= (PDF p.53) |
+|---------+----------------------------------------+----------------------------------------|
+| 1-4     | Kg, g, l, cl                           | Kg, g, l, cl                           |
+| 10      | Bin/basket                             | Bin/basket                             |
+| 11      | Congo                                  | Paint Rubber                           |
+| 12      | Paint Rubber                           | Milk cup                               |
+| 13      | Milk cup                               | Cigarette cup                          |
+| 14      | Cigarette cup                          | Tin                                    |
+| 15      | Tin                                    | --                                     |
+| 20-22   | Mudu Small / Medium / Large            | Congo small / large (20-21)            |
+| 30-33   | Derica Small / Medium / Large / V.L.   | Mudu Small / Large (30-31)             |
+| 40-43   | Tiya Small / Medium / Large (40-42)    | Derica Small / Medium / Large / V.L.   |
+| 50-52   | Kobiowu Small / Medium / Large         | Tiya Small / Medium / Large            |
+| 60-62   | Bowl                                   | Kobiowu                                |
+| 70-72   | Piece                                  | Bowl                                   |
+| 80-82   | Heap                                   | Piece                                  |
+| 90-92   | Bunch                                  | Heap                                   |
+| 100-102 | Stalk                                  | Bunch                                  |
+| 110-112 | Bunch (printed a second time)          | Stalk                                  |
+| 120-122 | Packet/sachet                          | Packet/sachet                          |
+| 900     | Other (specify)                        | Other (specify)                        |
+
+So every container and count code from 11 to 112 means a different unit
+on the two cards; only the metric codes, 10, 120-122 and 900 agree.  The
+value labels of =c8q2= in both =sectc8a_harvestw3.dta= and
+=sectc8b_harvestw3.dta= follow the community card (checked for codes 10 to
+42: 11 Congo, 20 Mudu Small, 30 Derica Small, ...), and =community_prices=
+serves =u= from those labels.  GH #2176 finds that, for
+shelled maize (item 22), the C8 prices agree with household purchase unit
+values when matched by NUMBER on the household card (96 bills, median log
+difference 0, 93 within a factor of two) and match nothing by printed
+package name; that comparison is reported in GH #2176 and not re-measured
+here.  It suggests, and does not establish, that the deployed C8 choice
+list was the household card's.  The other W3 card note is in "Post-planting
+community prices (GH #587)" ("W3's native unit card lacks 31 and 42").
+
+Until the producer's CAPI choice list or a crosswalk settles it: keep the
+recorded =c8q2= code and its label as served, treat the W3 C8 container
+units as uncertain for any cross-module price comparison, and never
+re-map a code to the household card by number alone.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * crop_production: two reported price fields the build does not carry
 
 Found 2026-09-08 during the five-source price comparison.  Both are in the
