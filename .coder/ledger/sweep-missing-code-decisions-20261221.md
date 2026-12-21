@@ -120,7 +120,7 @@ that no ruling settles.  Census rank numbers are those of `tierb_queue.json`.
     Niger R37 (a) "literal 999 served as recorded" for `as03eq08` (41 cells),
     the Section 2C "as served until someone reads the questionnaire", the
     `as03dq04` "literal count99 stays recorded", GH #1997's known-unit 999 on
-    `ms13q03a`, and the GH #1088 "unrelated values" 9,997 / 9,998; Mali
+    `ms13q03a` (2011-12 P2; P1's 999 is decoded too, 2 purchase rows in all), and the GH #1088 "unrelated values" 9,997 / 9,998; Mali
     `_/derivations.yml` "Do not infer a 999998 mask" (left as text: the decode
     happens before `mali.py`, so the assumption no longer describes the served
     value; edit the derivation text?); Malawi's asset upper-censoring,
@@ -242,8 +242,13 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
 - Lane files at head (`mcd-t3`): 171 passed.  Every test file naming a decoded
   variable, plus the non-food and Tanzania food totals (`mcd-t4`, 81 files):
   2,051 passed, 23 failed, all records the decodes move; re-pinned in
-  `902db779d` (`mcd-t5`: 338 passed in those 11 files).  Country-named test
-  files at head: see the report (`mcd-t6`).
+  `902db779d` (`mcd-t5`: 338 passed in those 11 files).
+- Every test file whose name names an edited country, EHCVM, assets, community
+  prices, non-food or missing codes, with the t4 list and the Uganda baseline
+  tests (`mcd-t6`, 546 files, at `68d4ef2f0`): 12,050 passed, 24 skipped, 5
+  failed, all in `test_niger_ecvma_food.py` and all the ms13q03a record of §6
+  item 12 (#1997's known-unit 999); re-pinned in `94c40faa4` (`mcd-t7`, cold:
+  42 passed).
 - Mutants (`out/mcd-mut1/mutants.txt`): for each of the 20 countries, dropping
   its first #2161 decision fails the manifest test AND that country's synthetic
   decode; #2059 (code shifted by one), #2060 (`when:` removed) and #2062 (code
@@ -251,10 +256,13 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   Age rank fails the no-age test.  Every control run passed.
 
 ### Merge-tree (`git merge-tree --write-tree HEAD <other>`)
-- GitHub development `5b50bfdea` (fetched to FETCH_HEAD): clean, after the
-  CONTENTS sections were moved off the end of the file (`0fcb17e40`); before,
-  Tanzania and Uganda conflicted with labor-gate's merged appends.
-- Every `sweep/*` branch on the mirror (35): clean, except
+- GitHub development `8034b77db` (fetched to FETCH_HEAD, 2026-12-21): clean;
+  so was `5b50bfdea` earlier, once the CONTENTS sections were moved off the end
+  of the file (`0fcb17e40`; before that, Tanzania and Uganda conflicted with
+  labor-gate's merged appends).  Development's only edit to a file of this
+  branch's decisions is a comment and an evidence locator in
+  `CotedIvoire/_/missing_codes.yml` (#1235), which merges cleanly.
+- Every `sweep/*` branch on the mirror (39, including this one): clean, except
   `sweep/followups-20261219` and `sweep/review-followups-20261219`, which
   conflict with development itself in the same files (AGENTS.md, two metrology
   docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`).
