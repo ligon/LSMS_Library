@@ -5920,3 +5920,28 @@ Conversely, a blank flag does not show that Section 5 was answered on that conta
 Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
 If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
 No served value changes.
+
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+ESS2 (2013-14) reads =Age= from the reported age and the Ethiopian-calendar
+birth date, against a nominal 1 July 2013 (=2013-14/_/mapping.py=; see "ESS2
+(2013-14): roster age and the household-cover interview date" above), so
+that wave's parquet holds fractions. The other waves hold whole years at the
+wave stage and do not move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 126,376 people, 533 are served a different =Age= (all in
+2013-14), and every one rounds back to the value served before; the index,
+the null pattern and the dtype are unchanged. In
+=household_characteristics=, 41 people cross an age bracket (12 of them
+across 4) and 5 become under 1; 38 households' age-and-sex counts change,
+none of them in total size, and no household is added. None is removed.

@@ -860,6 +860,32 @@ months-of-presence variable:
   months the individual spent in the household over the past 12
   months.  See the wave-level =data_info.yml= for details.
 
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The EHCVM roster reads =Age= from the reported age and the birth date
+(=s01q04a=, =s01q03a=-=c=); =age_handler= serves the birth-date age, with
+its fraction of a year, where the two agree within a year, so the wave
+parquets hold fractions. 2014 hold whole years at the wave stage and do not
+move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 197,768 people, 79,379 are served a different =Age= (2018-19
+33,353, 2021-22 46,026), and every one rounds back to the value served
+before; the index, the null pattern and the dtype are unchanged. In
+=household_characteristics=, 4,931 people cross an age bracket (1,330 of
+them across 4) and 1,370 become under 1; 3,893 households' age-and-sex
+counts change, 28 of them in total size, and no household is added. None is
+removed.
+
 * plot_features (GH #167)
 
 Parcel-level lasting characteristics from the EHCVM agriculture module

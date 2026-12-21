@@ -69,6 +69,33 @@ rather than expecting a =MonthsSpent= column in =household_roster()=.
 Senegal has no pre-EHCVM waves in the library, so no continuous
 months-of-presence variable is available for any wave.
 
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The EHCVM roster reads =Age= from the reported age and the birth date
+(=s01q04a=, =s01q03a=-=c=); =age_handler= serves the birth-date age, with
+its fraction of a year, where the two agree within a year, so the wave
+parquets hold fractions.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 129,650 people, 97,285 are served a different =Age= (2018-19
+39,162, 2021-22 58,123), and every one rounds back to the value served
+before; the index, the null pattern and the dtype are unchanged. In
+=household_characteristics=, 5,811 people cross an age bracket (1,313 of
+them across 4) and 1,353 become under 1; 4,085 households' age-and-sex
+counts change, 48 of them in total size, and 1 household is added (2021-22):
+its only counted member is a zero-month infant (=MonthsSpent= 0), now served
+under 1 and so admitted by the residence rule's =age < 1= exception, where
+its age used to round to 1. None is removed.
+
 * household_roster 2018-19: cp1252 roster labels read as Latin-1 (GH #801)
 
 =s01_me_sen2018.dta= is Stata format 115 with no declared encoding, and its
