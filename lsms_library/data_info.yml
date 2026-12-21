@@ -547,6 +547,20 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    MonthsSpent:
+      type: float
+      optional: true
+      note: |
+        Months (0-12) the person lived in the household over the survey's
+        reference year; the residence filter of household_characteristics
+        reads it (AGENTS.md, "MonthsSpent / MonthsAway / WeeksAway").  A
+        country without it may serve MonthsAway or WeeksAway instead.
+        Declared Float64 by ruling (GH #2031, 2026-12-21: type at the
+        source).  Until then it was undeclared and each country served its
+        own dtype (int8, int64, Int64, float32, float64), and Mali an object
+        column that a cached read served as text.  A census of the 14
+        countries serving it at 5b50bfdea found no value pd.to_numeric would
+        blank.
     Departed:
       type: bool
       optional: true
@@ -1241,7 +1255,14 @@ Columns:
         that carry this level warm (Albania, Benin, Burkina_Faso,
         CotedIvoire, Guinea-Bissau, Malawi, Niger, Senegal, Togo, and
         GhanaLSS on `food_acquired`) already ship it as int64, so the
-        declaration is a statement of what is already true.  Note
+        declaration is a statement of what is already true.  A COLD
+        build served it as nullable Int64 in all ten (GH #2031, measured
+        at 5b50bfdea), so the dtype depended on the cache.  Since the
+        ruling of 2026-12-21 `_finalize_result` casts it LOSSLESSLY:
+        `_cast_declared_int_levels` turns an Int64 level holding no NA
+        into int64 and touches nothing else (a string, object or float
+        level, or one holding NA, is served as built).  That is not the
+        coercion the `food_acquired` entry forbids.  Note
         `interview_date` is in `fabricate_missing_levels` above: a
         single-visit country's rows get `visit = NaN` during Feature()
         assembly, so anything that ever does enforce this must use the
