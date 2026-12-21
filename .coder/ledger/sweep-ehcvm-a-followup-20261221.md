@@ -192,7 +192,7 @@ its slice (11,570 and 9,838 rows).
 >     assert {w: cached_file_hash(countries_root() / name / w / '_' / 'crop_production.py') for w in pins} == pins
 > ```
 >
-> **Fix.** Renew the two pins (`3c313b13c0ad0ef2a95d02558cadf7be5380930fb7b72ca6f5c53789fd52d6db`, `d2cd0cc0e0b1bd4740879bdb4c3f913bc88bf3f0a89c6ffc43ca36c106daf866`) and land the test with them. The renewal needs one reviewed reason per pin: that the script diff since the pinned version (`048511caa` for Mali; `ce053d940` and `2a7ab3c8c` for Ethiopia) leaves what the route certifies, the crop-month date receipts, unchanged. Mali's diff adds a harvest-state fold and reads one more column of `eaci17_s7fp2.dta`; it does not touch a month column. Cache: the pins are in every table's build fingerprint until PR #2225 (G9 Q2) takes the reviewed Make digests out of it. After #2225 a renewal moves no hash; before it, it is a corpus-wide re-warm. So land it after #2225.
+> **Fix.** Renew the two pins (`3c313b13c0ad0ef2a95d02558cadf7be5380930fb7b72ca6f5c53789fd52d6db`, `d2cd0cc0e0b1bd4740879bdb4c3f913bc88bf3f0a89c6ffc43ca36c106daf866`) and land the test with them. The renewal needs one reviewed reason per pin: that the script diff since the pinned version (`048511caa` for Mali; `ce053d940` and `2a7ab3c8c` for Ethiopia) leaves what the route certifies, the crop-month date receipts, unchanged. Mali's diff adds a harvest-state fold and reads one more column of `eaci17_s7fp2.dta`; a grep of its +/- lines for `month`, `date`, `s7fq12` and `s11c` finds nothing, which is what was checked, not a review. Cache: the pins are in every table's build fingerprint until PR #2225 (G9 Q2) takes the reviewed Make digests out of it. After #2225 a renewal moves no hash; before it, it is a corpus-wide re-warm. So land it after #2225.
 
 ## Commits, one per item
 
@@ -229,7 +229,7 @@ release re-warm; Mali's goes with it.
 | | base `b85278367` | head | result |
 |---|---|---|---|
 | Côte d'Ivoire | `efu-base-civ` | `efu-f1-civ` (`93794bd9a`; later commits touch no Côte d'Ivoire input) | **21 of 21 tables identical**, frame and attrs (so the evidence locator reaches no served `attrs`) |
-| Mali | `efu-base-ml` | `efu-f6-ml` (`9f50623dc` + the F6 diff, the content of `9ba894cbe`) | **23 of 23 tables identical**, frame and attrs |
+| Mali | `efu-base-ml` | `efu-f6-ml` (`9f50623dc` + the F6 diff, the content of `9ba894cbe`) | **23 of 23 frame tables identical**, frame and attrs. The 24th hashed table is `panel_ids`, a dict property, not a frame; the commits do not touch `_/panel_ids.json` |
 
 ## Tests and mutants
 
@@ -331,3 +331,29 @@ file is unchanged, figures included (ledger line 633: 100 / 1,003, 398 / 1,166,
 > **Tests:** see the ledger "Tests and mutants". Measured cold in private roots on n0228.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## Notes after review (2026-12-21)
+
+- **F2's gate.** The coordinator asked for a cache-gated test. The new tests are
+  `requires_s3`: they skip without credentials, and on a cold root they build.
+  That is the convention of the other EHCVM delivered tests
+  (`test_gh1983_mali_food_live.py`, `test_ehcvm_7day.py`). A warm-only gate (as
+  in `test_867_nitrogen_content.py:338`) would skip on a cold root, so the
+  credentialed data-tests job would not catch the mutant. It runs in 223 s cold.
+- **F2 and other lanes.** No `sweep/*` branch changes a Mali `plot_labor` input:
+  - `sweep/labor-gate-20261220` touches Tanzania and Uganda `plot_labor`,
+    `labor_days.py`, `derivations.py` / `.yml` and `transformations.py`, but no
+    Mali script;
+  - `framework-20261220` adds to Mali `CONTENTS.org` only.
+
+  If a later lane changes Mali EHCVM `plot_labor`, the pins in `_DELIVERED`
+  move with it.
+- **Parallel workers.** That `ClusterGpsError` reaches the parent as
+  `errors.WaveWorkerError` under parallel build workers comes from reading
+  `_parallel_waves.relay`. It was not measured: every run here used
+  `LSMS_BUILD_WORKERS=1`. Either way the result is an `Exception` that
+  `_market_lookup` does not catch.
+- **merge-tree coverage.** `refs/remotes/origin/sweep/*` and
+  `refs/heads/sweep/*` hold the same tips, except `sweep/merge-queue-20261221`,
+  which is local only and is in the table. Several tips moved during the
+  session; the table records the ones run.
