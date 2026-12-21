@@ -5741,3 +5741,29 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2014-15/Data/EACIS3A_p2.dta= | =s3aq24= | 999,999 | =crop_production.Value_sold= | 2014-15 | 12 |
+| =2014-15/Data/EACIS3B_p2.dta= | =s3bq14= | 999,998 | =crop_production.Value_sold= | 2014-15 | 1 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q05= | 999,999 | =community_prices.Price= | 2014-15 | 3 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q08= | 999,999 | =community_prices.Price= | 2014-15 | 3 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q08= | 99,999 | =community_prices.Price= | 2014-15 | 1 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q11= | 999,999 | =community_prices.Price= | 2014-15 | 3 |
+
+- =s3bq14= 999,998 (tree sale value): =_/derivations.yml= records "Do not infer a
+  999998 mask ... recorded 999998 and field values retain their existing
+  treatment."  This ruling decodes it; that assumption is overridden.
+- =EACIS04_p1= prices: 999,999 is in =s04q05= (13 cells), =s04q08= (12) and
+  =s04q11= (1), 26 in all, of which 3 reach =community_prices.Price= at base;
+  99,999 in =s04q08= (1).  The other cells are not served.
+- NOT decoded: =plot_labor.PersonDays= 999 (rank 155, and 2018-19 at base) is a
+  sum of worker groups; =nutrition= is computed.
