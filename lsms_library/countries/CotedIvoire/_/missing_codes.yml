@@ -10,6 +10,9 @@ decisions:
   # code; the evidence that it is not a quantity is the unit and purchase
   # columns of the same lines.  Only the 2018-19 file is decided.  The
   # quantity bought (s16bq09a) and received (s16bq07a) are kept.
+  # 2026-12-21: the purchase counts below are 2,431 and 653, corrected from
+  # 2,432 and 790, which filtered the purchase unit only (review of PR #2205,
+  # F1); the ratios are unchanged.
   - file: 2018-19/Data/Menage/s16b_me_CIV2018.dta
     variable: s16bq03a
     codes: [350]
@@ -17,7 +20,7 @@ decisions:
     tier: B
     evidence:
       - kind: documentation
-        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-20 -- the instrument and the neighbouring columns (GH #1235)' and the ruling after it: 4,442 of the 4,444 in Kilogramme (454 herbicide, 174 pesticide lines); on 2,432 bought lines in kilograms the quantity bought is a median 0.14 of 350, against 1.0 at every decile of the 790 other lines"
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-20 -- the instrument and the neighbouring columns (GH #1235)' and the ruling after it: 4,442 of the 4,444 in Kilogramme (454 herbicide, 174 pesticide lines); on the 2,431 bought lines with both quantities in kilograms the quantity bought is a median 0.14 of 350, against 1.0 at every decile of the 653 other such lines"
       - kind: mass-point
         locator: "4,444 of 11,259 applied lines (39.5%), both vagues, 732 of 858 grappes; Senegal 2018-19 0.5%, Niger 2018-19 0.01%"
       - kind: questionnaire
