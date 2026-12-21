@@ -1132,3 +1132,24 @@ REFUSES these files -- a cp1252 decode would give =dom‚sticos=, a symbol
 between two letters -- so they are served exactly as before.  Nothing in
 the library reads them today.  A correct decode needs a per-file
 =encoding: cp850= declaration, which does not exist yet.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2008/Data/05alimentos.dta= | =s11a6a= | 999 | =food_acquired.Quantity= | 2008 | 1 |
+
+- The one served 999 is the purchased quantity =s11a6a= (the only 999 in
+  the three quantity and amount fields the 2008 script reads).
+- =2008/_/food_acquired.py= already sets values of 99,999 and above to NA
+  in all three fields, and zeros; 999 was below that rule.  Other waves use
+  other codes (1997 9999.x, 2003 99999), and nothing here carries 999 to
+  them.
+- The script reads =05alimentos.dta= a second time with value labels.
+  =s11a6a= carries one value label, not on 999, so that read keeps 999 as a
+  number and the decision reaches it.
