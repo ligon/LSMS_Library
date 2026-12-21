@@ -389,7 +389,9 @@ Round 4 (review of PR 2200, `82231a046`, REQUEST_CHANGES):
 | F1 | `8d08d49b9` | `tests/test_tanzania_2020_21_plot_labor_script.py` |
 | F3 | `e8614e36d` | the served index put in the inputs' level order (found on the node) |
 | F3 | `930989fb7` | Tanzania `gate-overruled` is none held on both sides; each key checked both ways |
-| docs | this commit | Tanzania `CONTENTS.org` (the clamp sentence corrected, a dated review entry), this ledger (round 4, the corrected clamp sentence, coordinator notes, PR body), `docs/guide/derivations.md` (`countries`, N3) |
+| docs | `602b24598` | Tanzania `CONTENTS.org` (the clamp sentence corrected, a dated review entry), this ledger (round 4, the corrected clamp sentence, coordinator notes, PR body), `docs/guide/derivations.md` (`countries`, N3) |
+| docs | `63c189549` | Uganda's keyed `unknown_plot` rows named as not reproduced; the cache-breach note says what `assume_cache_fresh=True` would serve; a pin prefix |
+| docs | this commit | this ledger: the suite and the final-head checks |
 
 Idiosyncrasies that shaped the change (from each country's `CONTENTS.org`,
 read first, and from the files):
@@ -619,6 +621,33 @@ builder, `test_gh1831_tanzania_plot_publication.py`):
 - N3: `docs/guide/derivations.md`'s field table lists `countries`.
 - N5: the rulings file is on `sweep/uganda-rulings-20261220`, not on this
   branch or its base; the PR body says so.
+
+### Suite and the final-head checks
+
+- Node, `930989fb7`, step `lab-r4-tests`: 144 files (every test file that
+  mentions Tanzania, `plot_labor`, `labor_days` or the crop-marker oracle,
+  plus `test_derivations.py`; list `out/lab-r4-tests/testlist.txt`), `-n 3
+  --dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`, the private root of
+  the cold `8f6e325a0` Tanzania build (Uganda `plot_labor` built there too).
+  **6,520 passed, 0 failed, 112 skipped, 4 xfailed** (94 min). The list was
+  written before `tests/test_tanzania_2020_21_plot_labor_script.py`
+  existed, so that file ran separately (below).
+- Node, `63c189549`, step `lab-r4-final` (a copy of that root): the hash
+  probe against `8f6e325a0` moves **0 of 559 tables, 0 of 2,345 wave tables,
+  0 of 45 btf, 0 of 38 fwimp**; the new script test file, both labour test
+  files, `test_derivations.py` and the 21 files that read Tanzania's
+  `CONTENTS.org`, `-n 1`: 1,425 passed, 99 skipped, 4 xfailed, and one
+  worker crash, `test_coverage_matrix.py::test_ghanalss_food_prices_grades_against_its_verdicts`,
+  an out-of-memory kill of that 4G step (Slurm: "2 oom_kill events"). That
+  test builds GhanaLSS `food_prices` and passed in the 11G suite run above;
+  no GhanaLSS input changed (hash 0), so it is a step-size artefact.
+- Local, `63c189549`, private empty root, data tests deselected: the same
+  files, 751 passed, 2 skipped.
+- `git merge-tree --write-tree` at `63c189549`: no conflict with
+  `sweep/uganda-rulings-20261220` (`044fd8dfb`) or with
+  `sweep/uganda-u15-20261220` (`25cbe727c`, then its new head `2ba686260`,
+  which contains `044fd8dfb`). A textual check only: the new served Uganda
+  test was not run on a merged tree.
 
 ### Process: a test run wrote the shared cache
 
