@@ -46,15 +46,22 @@ are DVC sidecars; =plot_inputs= reads Modules D and H.
 pp. 21-24) asks, per input row: F03 "did all of this [INPUT] come from
 purchases by using coupons / vouchers?" (Yes >> next row); F04 "did you
 purchase any [INPUT] without coupons/ vouchers or purchase any [INPUT] on
-credit?" (No >> 37, the end of the row); F05 "IS THIS A CROSS-SECTIONAL
+credit?" (No >> 37; F37, p. 26, is "Did you receive any of the [INPUT] for
+free ...?", the first question of the free-input block, so a No skips every
+purchase question); F05 "IS THIS A CROSS-SECTIONAL
 HOUSEHOLD?" (No >> 15); F06-F10 the cross-section's sources, quantity,
 transport and value; F15-F19 the first source's quantity, transport and
 value (F19); F24 whether there was a second source.  The panel file's
 label for =ag_f04= abbreviates it as "w/t coupons/vouchers" (the
-cross-section's reads "w/out"); the printed form reads "without", so F04
-is the unsubsidised-or-credit purchase gate the reporter took it to be.  The module also notes "CONCERNING PANEL
-HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1".  The IHPS 2016
-panel questionnaire itself is not held.
+cross-section's reads "w/out"); the printed form reads "without", which
+settles the cross-section's F04 as the unsubsidised-or-credit purchase gate
+the reporter took it to be.  The module also notes "CONCERNING PANEL
+HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1", and F05 routes a
+non-cross-sectional household to F15-F19, the branch the panel file's
+=ag_f16a= / =ag_f19= fill.  But the panel was fielded under the IHPS 2016
+questionnaire, which is not held, so that the panel's F04 was worded and
+routed as printed is an inference, not a reading; a panel F04 fielded
+differently is one live explanation of the 73% below.
 
 *What the files hold* (counted on 2026-12-21; the panel counts equal
 GH #2006's).  =Panel/ag_mod_f_16.dta=: =ag_f04= is Yes 787, No 1,752.  Of
