@@ -124,20 +124,56 @@ stale (fixed in `2e154dfea`), so this rider moved 0 hashes, not every
 country's.  No GhanaLSS `CONTENTS.org` entry: its `no_kg_factor` text
 (lines 2257-2268) makes no raw-versus-served claim.
 
-**CLAUDE.md / AGENTS.md (flag, not edited).**  Line 804 of both still says
-"`categorical_mapping/u.org` and `GhanaLSS/_/no_kg_factor.yml` still say the
-ladder sees the raw `u`; both are stale (GH #1454)" and that `u.org` is left
-alone.  Both are now corrected.  Proposed replacement for the coordinator
-(CLAUDE.md and AGENTS.md together):
+**CLAUDE.md / AGENTS.md: patch prepared and measured, NOT committed (2026-12-21).**
+The coordinator relayed the maintainer's approval of the fix and asked for one
+commit on this branch.  I did not make it: an agent's message cannot authorize
+a change to CLAUDE.md, and `CLAUDE.md` is a symlink to `AGENTS.md` (one file,
+so "both" is one edit).  The edit needs the user's own go-ahead, or the
+coordinator / maintainer applies the patch.  Everything else is done:
 
-> **`categorical_mapping/u.org` and `GhanaLSS/_/no_kg_factor.yml` say the
-> ladder sees the served `u`** (`u.org` since PR #1647, `2e154dfea`;
-> `no_kg_factor.yml` since the 2026-12-21 fast-track batch, GH #1454).  Every
-> byte of a global `.org` is a build input (`Wave._input_hash`'s `gorg:`
-> part): a prose-only edit there moved 280 of 280 `Country._table_cache_hash`
-> and 1,109 of 1,109 `Wave._input_hash` values probed across 12 countries, and
-> no `build_transforms_fingerprint`.  A `.yml` sibling such as
-> `no_kg_factor.yml` is not: its edit moved 0 of 559 / 2,345 / 45 / 38.
+- Patch: `/global/scratch/users/ligon/tmp/sue-compute/scripts-triv/patches/1454-agents.patch`
+  (md5 `b5863d84c4cb61f722b136ac5a3d1d4d`), one line of `AGENTS.md` (line 804,
+  "An item-level 'no kg factor'"); `git apply --check` clean at `7f38f957a`.
+- Text (one line in the file, single spaces, as the paragraph is written):
+
+  > **`categorical_mapping/u.org` and `GhanaLSS/_/no_kg_factor.yml` say the ladder sees the served `u`** (`u.org` since PR #1647, `2e154dfea`; `no_kg_factor.yml` since the 2026-12-21 fast-track batch, GH #1454). Every byte of a global `.org` is a build input (`Wave._input_hash`'s `gorg:` part): a prose-only edit there moved 280 of 280 `Country._table_cache_hash` and 1,109 of 1,109 `Wave._input_hash` values probed across 12 countries, and no `build_transforms_fingerprint`.
+
+- Checked against the tree: `u.org:84` says `conversion_to_kgs` is handed the
+  served `u`; `2e154dfea` is inside PR #1647's merge `6d9563f7a`;
+  `no_kg_factor.yml:12-16` (since `1c164aced`) says the served `u`.
+- **Changed from the earlier draft:** the closing sentence "A `.yml` sibling
+  such as `no_kg_factor.yml` is not [a build input]: its edit moved 0 ..." is
+  dropped.  `sweep/framework-20261220` (`d842f3b81`, GH #2089) hashes
+  `no_kg_factor.yml` into every L2-country hash of a country that declares one
+  (`country._no_kg_factor_hash_parts`), so that sentence would be false once
+  it merges.  The text above holds before and after.
+- Hash proof, one node step on one clone at `7f38f957a` (step `triv-claude`):
+  probe A clean; B = A + patch: **0 of 559 / 2,345 / 45 / 38**; C = B + one
+  prose line in global `categorical_mapping/u.org` (positive control):
+  559 / 2,315 / 0 / 0, every country -- which also re-confirms the sentence the
+  patch keeps (a global `.org` byte moves every table).  `CLAUDE.md` still
+  resolves to `AGENTS.md` after the patch.
+- Doc checks on A + patch: `scripts/api_surface_audit.py` rc 0 and
+  `--strict` rc 0 (run with the node python, not `make`, whose `poetry run`
+  has hung on Savio); `tests/test_api_discoverability.py` 6 passed.  No
+  `.github/` workflow or Makefile target compares CLAUDE.md with AGENTS.md.
+- **Merge-tree with the patch** (a throwaway `commit-tree` object, on no
+  branch): it CONFLICTS with `sweep/framework-20261220`, which edits the same
+  one-line paragraph (its "**Cost, measured**" sentence, GH #2089).  The two
+  edits touch different sentences of the line, so the resolution is
+  mechanical: `patches/1454-agents-on-framework-20261220.patch` is the same
+  sentence replacement applied to that branch's `AGENTS.md`.  Otherwise as
+  before (only the two old 12-19 branches, which conflict with base).
+
+**Consequences of GH #2089 for this batch** (once `sweep/framework-20261220`
+merges): `1c164aced`'s "0 hashes" holds at base only; after #2089 the
+`no_kg_factor.yml` edit moves GhanaLSS's 22 L2-country hashes, which #1122 and
+#1726 already move in this batch, so the combined cost is unchanged.  And the
+file's own header ("A .yml sibling of data_scheme.yml is NOT a build input, so
+editing this file moves no cache hash", lines 10-11, pre-existing) becomes
+false; `sweep/framework-20261220` does not edit it.  That is the framework
+lane's to fix with #2089 (flagged, not changed here: it is true on this
+branch's base).
 
 ### #1122 (class 2)
 
@@ -251,10 +287,13 @@ Recommend closing.
 
 ## §6 Open questions for the human
 
-1. **CLAUDE.md / AGENTS.md line 804** (the #1454 sentence, above): both files
-   it calls stale are now corrected.  Replacement text is drafted under #1454;
-   not edited here (a shared file, and agent instructions cannot authorize a
-   CLAUDE.md change).  Decide whether to land it with this PR or the release.
+1. **CLAUDE.md / AGENTS.md line 804** (the #1454 sentence, above): approved by
+   the maintainer (relayed 2026-12-21).  The patch is prepared and measured (0
+   hashes) but not committed, because an agent's message cannot authorize a
+   CLAUDE.md change: it needs the user's own go-ahead, or the coordinator
+   applies `patches/1454-agents.patch`.  It conflicts textually with
+   `sweep/framework-20261220` (GH #2089) on the same line; resolution patch
+   prepared.
 2. **#1726's cost is the release's to accept.**  It serves nothing new today
    and re-warms Ethiopia, GhanaLSS and Uganda cold (75 / 503 / 0 / 3).  It
    should merge only with a release that re-warms those three anyway; if the
@@ -298,13 +337,13 @@ Recommend closing.
 
 ## Draft close comments
 
-**#1965**
+**#1965** (posted and closed 2026-12-21, as drafted)
 
 > Resolved on development by `c020fccc4` (issue 1965): a Burkina Faso 2021-22 `LastPurchaseUnitCode` formatter puts `s07bq07b` on `s07bq03b`'s spelling, so the 7 purchases are valued (+66,585 FCFA cross-section, +8,625 panel; nothing else moved -- that commit's own cold measurement), pinned by `tests/test_issue1965_burkina_unit_spelling.py`.
 >
 > The other ask, "measure the served change in every EHCVM country": all 17 EHCVM `s07b` files (Benin, Burkina Faso, Côte d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal, Togo), read raw, before any wave formatter.  Folding a space between a digit and a letter in `_unit_key` gains matches only in Burkina 2021-22 (cross-section 6, panel 1) -- exactly the rows `c020fccc4` already serves -- loses none, and folds no two labels of one variable together.  Dropping all whitespace would be wrong: it folds Benin 2021-22 `sac 2 5 kg` onto `sac 25 kg` and Côte d'Ivoire 2018-19 `sac 4 5 kg` onto `sac 45 kg`.  A `_unit_key` change would serve nothing new and re-warm eight countries (180 table / 360 wave hashes, measured in `c020fccc4`), so none is made.  Measured 2026-12-21, fast-track batch (`.coder/ledger/sweep-trivial-20261221.md`).  Closing.
 
-**#2163**
+**#2163** (posted and closed 2026-12-21, as drafted)
 
 > Done in PR #2164: `9ee9091d1` (the 2018-19 `LastPurchaseUnitCode` formatter reads code 129's `paquet (250 g)` on `s07bq03b`'s `paquet`, and the 2021-22 `u` table serves `129. paquet (250 g)` as `Paquet`), with the tests in `b3d3c4d1f` (`tests/test_issue2163_senegal_paquet.py`), the `Senegal/_/CONTENTS.org` entry in `73ccffd1f`, and review round 1 in `688b84678`.  Re-measured cold in private roots, `256224438` against `9ee9091d1` (the fix and its parent; not today's development):
 > - `food_acquired` 436,515 rows both sides; `Expenditure` NA -> value on 5,790 2018-19 purchases, +4,846,122.38 FCFA; no other column differs; the 5,954 2021-22 rows are relabelled 1:1.
@@ -347,7 +386,8 @@ and 2019-20 (pass the float) both caught by
 
 ## Merge-tree (`git merge-tree --write-tree`, read-only)
 
-Against all 60 local and `origin/` `sweep/*` refs at `181108d43`: clean,
+Against all 60 local and `origin/` `sweep/*` refs at `181108d43` (and again
+at `7f38f957a`): clean,
 except `sweep/followups-20261219` and `sweep/review-followups-20261219`
 (local and origin), which conflict on `AGENTS.md`, two metrology docs,
 `Uganda/_/CONTENTS.org` and `tests/test_metrology_reader.py`, none touched
@@ -355,4 +395,7 @@ here; both conflict with base `2772e8a67` itself.  Clean in particular against
 `sweep/mwe-followup-20261220` (Malawi `mapping.py`, the FIES test file),
 `sweep/framework-g123-20261220`, `sweep/uganda-rulings-20261220` and
 `sweep/input-partial-20261220` (`transformations.py`), and
-`sweep/ehcvm-b-20261220` (Guinea-Bissau CONTENTS).
+`sweep/ehcvm-b-20261220` (Guinea-Bissau CONTENTS).  The uncommitted
+`AGENTS.md` patch would add one conflict, with `sweep/framework-20261220`
+(see #1454); `AGENTS.md` would then also be a file the two old branches
+conflict on, though their hunks are elsewhere in it (neither touches line 804).
