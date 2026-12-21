@@ -85,11 +85,29 @@ connect this session (CONNECTION_CLOSED); every blast radius below comes from
    behaviour on the Wave route, so it was not taken without a ruling.  The
    Country route is unaffected: it evicts these hashless files before every
    rebuild descent (#479) and its `try_script` launches are stamped.
+   *Round 2 (PR #2225 review, F2):* the message now names the remedy that
+   also works when `var/` is warm, `lsms-library cache clear --country C
+   --method T` and then the `Country` call (demonstrated on Albania 2005,
+   §7.5); and under `LSMS_NO_CACHE` a file whose stamp names the current
+   inputs is served in these countries instead of refused.
 2. *The offline refusal's message.*  The parent raises make's
    `CalledProcessError`; the missing source is named only in the child's
    traceback on stderr (measured on #1931's reproduction, §7.4).  Same as
    #1281's route.  A typed error naming the source would need the parent to
-   capture or parse the child's stderr; not built.
+   capture or parse the child's stderr; not built.  Round 2 (F4) adds a
+   note to that error when the build was forced, saying the read gate
+   refused the existing file and left it in place.
+3. *What the guard proves under `LSMS_NO_CACHE`* (round 2, PR #2225 review
+   F1; a decision taken here, for review).  The key is required at every
+   read.  After this process's own build only the key is asked for, so a
+   file a peer process published meanwhile with the current key is
+   accepted; at the warm gate, under the lever, the build must have run in
+   this process (its token in the stamp, or a file it accepted after its
+   own launch under the lever).  "This process wrote these bytes" is not
+   required.  Alternative not taken: the reviewer's file-identity check
+   (accept a peer's token only if the file changed since our launch), which
+   would also refuse a recipe that exits 0 without writing while a peer's
+   current file sits there; such a file is current by its key.  §7.5.
 
 ## §7 Item records
 
@@ -698,6 +716,151 @@ issue's original acceptance ("do not ... change the generic hashless policy
 for other tables"): ruling 0b changed it for every script-path table.
 
 ---
+### §7.5 PR #2225 round-1 review (32d88829): responses
+
+The review (`sucoder-dispatch/32d88829*/evidence/review.md`) found one
+blocking defect (F1), two medium (F2, F3) and minor points (F4).  All are
+addressed in new commits on `63ec2458c`; no published commit was amended.
+
+**F1 -- what the guard proves under `LSMS_NO_CACHE`.**  The defect:
+`_require_wave_stamp`, the check after this process's own `make`, required
+this process's session token, so a second process on the same data root that
+published the same wave between our `make` and our open made us raise
+`_UnprovedScriptWave` on current, complete data.  Decision (taken here; the
+coordinator's note says the key is "probably enough", and no ruling is
+needed because the stale-file guard is unchanged):
+
+- *The key is required everywhere*, at the warm gate and after a build,
+  under the lever or not.  That is the stale-file guard of ruling 0b; it is
+  not weakened.
+- *After a build, only the key.*  A file whose stamp names the visit's
+  current `_script_wave_key` is current whoever wrote it: the key binds
+  `Wave._input_hash`, the country `_/Makefile` and `_/data_scheme.yml`.  The
+  token adds nothing there except "the bytes are ours", and under concurrency
+  that is not a property of current data.
+- *At the warm gate under the lever, the build must have run in this
+  process.*  `LSMS_NO_CACHE` means "rebuild", and the key cannot see inputs it
+  does not hash (dynamic source paths, limitation (a)).  So a file is served
+  only if it carries this process's token, or this process accepted it after
+  its own launch under the lever: `_WAVE_STAMP_BUILT`, a per-process set of
+  (absolute path, visit, key), in `_EXCLUDED_CONSTANTS`.  Without the memo a
+  process that accepted a peer's file would refuse it again at the next warm
+  read and rebuild every time.  The memo is recorded only under the lever,
+  like the token (a build before the lever was set does not count;
+  `test_gh1281_uganda_legacy_crop_wave.py::test_declared_crop_legacy_refused_but_current_a_only_is_warm`
+  pins that, and it failed the first draft that recorded always).
+- The reviewer's residual ("a recipe that exits 0 without writing could
+  pass a peer's current-key file"): accepted.  Such a file is current by its
+  key; a recipe that writes nothing is caught by
+  `test_exit_zero_without_output_never_serves_the_old_file` whenever the file
+  it leaves is not current.  The file-identity refinement was not built.
+
+**F2 -- countries with no `_/Makefile`.**  (1) The refusal message named
+`Country(...)`, which does not help when `var/` is warm (the Country call
+serves `var/` and never opens the wave file).  It now names
+`lsms-library cache clear --country 'C' --method T`, then the `Country`
+call.  (2) Under the lever, a fresh process refused a current stamped file
+there, which base served; the Wave route cannot rebuild in these countries,
+so the token requirement is waived there and a current-key file is served.
+The Country route under the lever still rebuilds (#479 evicts every
+unhashed wave file before the descent).  A file without a current key still
+raises, under the lever or not.
+
+**F3 -- surviving mutants.**  New pins: the key covers the country
+`_/Makefile` and `_/data_scheme.yml` (R1); a Country-route launch carries
+the whole stamp map (R2, Tajikistan `life_satisfaction`, whose cold Country
+call runs `try_script`; the launch is intercepted); the #1748 retained-leaf
+launch carries the stamp (R3).
+
+**F4.**  `_script_parquet_candidates`'s docstring and AGENTS.md's L2-wave
+`legacy` sentence (now "YAML-path") no longer contradict #2079.  A forced
+build that fails (a Makefile with no rule for the target -- CotedIvoire
+`food_expenditures` x5, Togo 2018 -- or an offline source, #1931) now
+carries a note on make's `CalledProcessError` saying the read gate refused
+the existing file and left it in place, unserved (`_run_forced_note`, called
+only from the excluded `_build_wave_script_target`).  #1931's bare
+`CalledProcessError` otherwise stands (§6 item 2).
+
+**Measurements** (job 43588411, private roots, private L1):
+
+| run | 63ec2458c | this head |
+|---|---|---|
+| 4 processes x 5 rounds, direct Wave read, Uganda 2019-20 `plot_features`, under the lever | **10 of 20 raise** `_UnprovedScriptWave` | 0 of 20 |
+| 3 processes x 2 rounds, `Country('Uganda').plot_features()`, under the lever | **4 of 6 raise** (example: 2005-06) | 0 of 6 |
+| the first row without the lever | 0 of 20 | 0 of 20 |
+| `pytest --rebuild-caches -n 4 --dist=loadfile`, `LSMS_BUILD_WORKERS=1`, the review's 8 Uganda files | not run | 217 passed, 32 skipped (two runs, 855 s and 691 s) |
+| the same recipe, the 4 `food_acquired` files | 158 passed (did not reproduce here) | 158 passed |
+
+Race rows: `scripts-cache/race2225.py` / `run_race2225.sh` (steps
+`c2225-race-old`, `c2225-race-new`), a fresh root per row; after every row
+the file left behind is whole (5,365 rows), carries the current key and no
+temporary file remains.  The review's numbers at 63ec2458c were 14 of 20 and
+4 of 6; the recipe failure it saw is timing-dependent and did not recur in
+the one run made here at 63ec2458c, so the race rows are the reproduction.
+Recipe: `scripts-cache/run_tf2225.sh` (steps `c2225-tf8`, `c2225-tf8b`,
+`c2225-tf4`, `c2225-tf4old`).
+
+F2, on Albania 2005 `plot_features` (`scripts-cache/f2_albania.py`, step
+`c2225-f2`): a cold `Country` call builds and stamps the wave file; the wave
+script run by hand leaves it unstamped; a direct read raises
+`_UnbuildableScriptWave` with the new message; a warm `Country` call (20,176
+rows) does not change that, as the review said; `lsms-library cache clear
+--country Albania --method plot_features` then the `Country` call rebuilds
+and stamps it, and the direct read serves 5,456 rows; a fresh process under
+the lever serves the same file (63ec2458c raised there).
+
+Tests at `09cc4c2f1` (step `c2225-tc`; the 18 test files the PR adds or
+changes, `-n 8 --dist=loadfile`): 687 passed, 0 failed (445 s).  `tests/test_gh2079_script_wave_stamp.py`
+has 41 cases (32 in round 1).  The first draft of this change recorded the
+memo outside the lever too and failed
+`test_gh1281_uganda_legacy_crop_wave.py::test_declared_crop_legacy_refused_but_current_a_only_is_warm`
+(7 of 7 waves, step `c2225-ta`); the committed code records it only under
+the lever.
+
+Mutants (`scripts-cache/mut2225.sh`, step `c2225-mut`; each on the
+committed code, run against `test_gh2079_script_wave_stamp.py`,
+`test_gh1281_uganda_legacy_crop_wave.py` and the three Niger make-backend
+tests, 62 cases; control 62 passed): all 18 caught.
+
+| mutant | failed |
+|---|---|
+| M1 serve an unproved file | 38 |
+| M2 refuse without forcing `-B` | 33 |
+| M3 no check after the build | 6 |
+| M4 one visit per folder | 8 |
+| M5 every child inherits the stamp | 1 |
+| M6 no token at the warm gate | 8 |
+| M7 no inheritance | 4 |
+| M8 inherited stamp beats the scope | 1 |
+| R1 key without `_/Makefile` and `_/data_scheme.yml` (review: survived) | 2 |
+| R2 Country-route launch unstamped (review: survived) | 1 |
+| R3 retained-leaf launch unstamped (review: caught only in a wide run) | 1 |
+| F1a token required after the build (the round-1 code) | 1 |
+| F1b memo ignored at the warm gate | 1 |
+| F1c memo never recorded | 1 |
+| F1d memo recorded outside the lever | 7 |
+| F2a no-Makefile exemption dropped | 1 |
+| F2b message without `cache clear` | 1 |
+| F4 no note on a failed forced build | 1 |
+
+Hashes (`scripts-cache/hp2225.sh`, step `c2225-hp`): 63ec2458c against
+this change, 0 of 559 tables, 0 of 2,345 waves, 0 of 45 build-transform and
+0 of 38 framework keys.  A no-op in each of `_run_forced_note`,
+`_require_wave_stamp`, `_wave_stamp_refusal`, `_refuse_unbuildable_wave`
+and `_build_wave_script_target` together: 0 of each.  Positive control, a
+no-op in `local_tools.to_parquet`: 559 / 2,315 / 45 / 21.  Base `04325397a`
+against this head: 559 / 2,315 / 45 / 21, the one corpus re-warm already
+recorded (§7.1), unchanged by round 2.
+
+Merge: `git merge-tree` of `09cc4c2f1` against GitHub `development` at
+`a361a5d80` (fetched 2026-12-21; #2196, #2198, #2199, #2205, #2207, #2208,
+#2222 and #2224 merged since `04325397a`): clean.  On the merge itself
+(step `c2225-merge`, `scripts-cache/run_merge2225.sh`; development carried
+to the node as a bundle, since the shared mirror does not hold it): the 23
+test files development added or changed since `04325397a` plus the 18 of
+this PR, 41 files, `-n 8 --dist=loadfile`: 1,972 passed, 5 skipped, 0
+failed (537 s).
+
 ## §8 Drafts (PR body lines and close comments; nothing posted)
 
 **PR body lines** (one per issue):
@@ -722,6 +885,38 @@ for other tables"): ruling 0b changed it for every script-path table.
   route does (source named in the child's traceback, file left intact);
   stamped warm reads need no raw input.
 
+**PR body addendum, round 2** (draft; append to #2225's body):
+
+> **Round 2** (answers the round-1 review, 32d88829; new commits on
+> `63ec2458c`, nothing amended):
+> - **F1.** Under `LSMS_NO_CACHE` the check after this process's own build
+>   now asks only for the current key, so a peer process on the same data
+>   root that publishes the same wave meanwhile no longer makes the build
+>   raise.  The warm gate under the lever still requires that this process
+>   has run the build (its token, or a file it accepted after its own launch,
+>   recorded per process).  The key is required at every read; the
+>   stale-file guard is unchanged.  4 processes x 5 rounds of direct reads
+>   under the lever: 0 of 20 raise (63ec2458c on the same node: 10 of 20);
+>   3 x 2 `Country` calls: 0 of 6 (4 of 6).  `make test-full`'s recipe
+>   (`--rebuild-caches -n 4 --dist=loadfile`) on the review's 8 Uganda files:
+>   217 passed, 32 skipped, twice.
+> - **F2.** In a country with no `_/Makefile` the refusal names
+>   `lsms-library cache clear --country C --method T`, then the `Country`
+>   call (shown on Albania 2005 `plot_features`); under the lever a file
+>   with the current key is served there.
+> - **F3.** New pins for the key's `_/Makefile` / `_/data_scheme.yml` parts
+>   and for the stamp on the Country-route and retained-leaf launches.  18
+>   mutants, all caught, including the three the review saw survive.
+> - **F4.** A failed forced build says the read gate refused the existing
+>   file; the stale docstring and AGENTS.md sentence are corrected.
+> - Hashes: 0 of 559 / 2,345 / 45 / 38 move against `63ec2458c`; base to head
+>   is still the one re-warm (559 / 2,315 / 45 / 21).  `git merge-tree`
+>   against GitHub `development` (`a361a5d80`): clean; on the merge, the 41 test files
+>   development and this PR add or change: 1,972 passed, 5 skipped.
+> - Not done here, as asked: the stale #2079 caveat in `Mali/_/CONTENTS.org`
+>   (the EHCVM-A lane's, after merge) and the Mali 2017-18 / Ethiopia 2011-12
+>   crop digest pins.
+
 **Close comment, #1069** (draft):
 
 > Fixed on `sweep/cache-20261220` (d70c4622f), by ruling R12 a and the
@@ -741,7 +936,8 @@ for other tables"): ruling 0b changed it for every script-path table.
 
 **Close comment, #2079** (draft):
 
-> Fixed on `sweep/cache-20261220` (`2d7dc0fdb`), by ruling 0b (2026-12-20):
+> Fixed on `sweep/cache-20261220` (`2d7dc0fdb`; review follow-up `09cc4c2f1`),
+> by ruling 0b (2026-12-20):
 > the general guard, not the narrow per-producer fix.  Every launch of a wave
 > script now hands the child the key its parent computed (`Wave._input_hash`
 > plus the country `_/Makefile` and `_/data_scheme.yml`, one per visit of the
@@ -763,8 +959,9 @@ for other tables"): ruling 0b changed it for every script-path table.
 >   no `Country` call builds more than base.  What changes: a direct Wave
 >   read of a pre-upgrade file in a country with no `_/Makefile` (13
 >   countries, 44 of 73 such reads) raises `_UnbuildableScriptWave`, naming
->   the `Country(...)` call that rebuilds, until that call has run once;
->   `market=` lookups hand that case to the Country loader.  (Corpus and
+>   the remedy (`lsms-library cache clear --country C --method T`, then the
+>   `Country(...)` call); `market=` lookups hand that case to the Country
+>   loader.  (Corpus and
 >   upgrade ran on the patch before its last change, the stamp hand-on
 >   below; the make-backend cells, the 252 test files that exercise
 >   script-path waves and every lane's own tests ran on the final code.)
@@ -773,15 +970,18 @@ for other tables"): ruling 0b changed it for every script-path table.
 >   launched with.  Niger's five compilers, Tanzania `livestock` and
 >   `shocks`, and Mali `crop_production` under `LSMS_BUILD_BACKEND=make`:
 >   frames equal to base, cold and warm.
-> - `LSMS_NO_CACHE`: a script-path wave file is served only if this process
->   built it.  `assume_cache_fresh`: serves `var/` and never reaches the
->   gate.  Warm cost of the check: 0.14-0.19 ms per visit.
+> - `LSMS_NO_CACHE`: a script-path wave file is served only once this
+>   process has run its build under the lever; after that build a file with
+>   the current key is accepted whoever wrote it, so parallel workers on one
+>   root (`make test-full`) do not refuse each other's current output
+>   (PR #2225 review, F1).  `assume_cache_fresh`: serves `var/` and never
+>   reaches the gate.  Warm cost of the check: 0.14-0.19 ms per visit.
 > - Hash: no move beyond the one corpus re-warm #1069 already pays; a no-op
 >   in any of the eight stamp helpers moves 0 of 559 / 2,345 / 45 / 38.
-> - Tests: `tests/test_gh2079_script_wave_stamp.py` (32), and pins or
+> - Tests: `tests/test_gh2079_script_wave_stamp.py` (41), and pins or
 >   fixtures updated in 15 files; the whole suite was run in four parts in
->   private roots, and every failure was traced (ledger §7.3).  Eight
->   mutants, all caught.  -- Sue (cache owner)
+>   private roots, and every failure was traced (ledger §7.3).  Eighteen
+>   mutants, all caught (ledger §7.5).  -- Sue (cache owner)
 
 **Close comment, #1931** (draft):
 
@@ -923,3 +1123,11 @@ parallel-run cause is two xdist workers with different inputs writing one
 wave file in a shared root, it would now surface as `_UnprovedScriptWave`
 on any script-path table, not only Uganda crop.  None of this task's
 parallel runs showed it (`cache-2079-rest`: 15,455 passed at `-n 8`).
+
+**Round 2 (PR #2225 review).**  Head `09cc4c2f1` (code, tests, AGENTS.md,
+caching guide) plus this ledger commit, on `63ec2458c`; nothing amended.
+`git diff --check 04325397a...HEAD` clean; no closing keyword in any
+commit message.  Record and measurements: §7.5; decision: §6 item 3.  The
+#2190 lead in the review (wrapping a fingerprinted callable in the parent
+made Uganda crop raise in all seven waves, at both commits) concerns that
+issue's investigation, not this change; it is relayed, not pursued.
