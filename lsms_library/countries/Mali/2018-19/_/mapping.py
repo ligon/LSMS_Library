@@ -258,9 +258,9 @@ def Sex(value):
     ``Masculin`` and ``f`` (see ``_FEMALE_LABEL_AS_DELIVERED``).  Until GH
     #2168 only ``Féminin`` was accepted, so every one of the 23,357 women and
     girls in the file was served ``Sex`` NA and dropped out of
-    ``household_characteristics``.  The numeric codes and ``Féminin`` are kept
-    for an unlabelled read.  Any other value is NA, silently, as in every
-    EHCVM ``Sex`` formatter.
+    ``household_characteristics``.  The numeric codes (an unlabelled read)
+    and the full ``Féminin`` label stay accepted.  Any other value is NA,
+    silently, as in every EHCVM ``Sex`` formatter.
     '''
     if value == 1 or value == 'Masculin':
         return 'M'
