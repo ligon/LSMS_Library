@@ -3069,10 +3069,12 @@ Sue (AgW docs owner).  Documentation only; no served value changes.
 
 The 2021-22 harvest unit =s9q05b= (=sect9_ph_w5.dta=) and the shipped factor
 file's =unit_cd= (=crop_cf_wave5.dta=) share numeric codes but not always
-labels.  Comparing the two files' Stata value labels code by code on
-2026-12-21, most differences are punctuation, spacing or a spelling that
-=_clean_unit_label= folds ("Birchiko (Small)" / "Birchiko Small", "Quntal" /
-"Quintal", "Joniya Kysha" / "Joniya/Kasha", ...).  Seven are not:
+labels.  Both files label the same 62 codes, and on 2026-12-21 the two
+Stata value labels differ as written on 56 of them.  Put through
+=_clean_unit_label= (both label sets, run on the node at =5b50bfdea=), 49
+of the 56 fold: punctuation, spacing, a parenthesised size or a listed
+synonym ("Birchiko (Small)" / "Birchiko Small", "Quntal" / "Quintal",
+"Joniya Kysha" / "Joniya/Kasha", ...).  Seven do not:
 
 | code | section 9 label          | =crop_cf_wave5= label          | positive =s9q05a=, raw rows |
 |------+--------------------------+--------------------------------+-----------------------------|
@@ -3092,7 +3094,8 @@ in volume.  The same kind of disagreement is recorded for ESS3 food in
 "2015–16 ESS3 food and crop reference factors (GH #833)" below (unit 172 is
 Sini Large in the food module and Sini Medium in the factor lookup).
 
-What the library does, from reading the code, not measured: =_crop_cf_table=
+What the library does, from reading the code (the seven-label count above
+is measured; the match on served rows is not): =_crop_cf_table=
 decodes the factor file's =unit_cd= through its own value labels and
 =_clean_unit_label=, and =crop_production= decodes =s9q05b= the same way, so
 the shipped layer of =harvest_kg= matches on the cleaned LABEL.  None of the
