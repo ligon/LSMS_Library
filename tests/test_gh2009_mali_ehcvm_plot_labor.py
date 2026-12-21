@@ -40,7 +40,7 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import country
-from lsms_library.labor_days import MEMBER_DAY_SUM
+from lsms_library.labor_days import MEMBER_DAY_SUM, WORKERS_TIMES_DAYS
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
@@ -96,13 +96,15 @@ def test_family_days_and_hired_pay(mali):
     assert (got[['PersonDays', 'Wage']].dtypes == np.float64).all()
     assert str(got['Derivation'].dtype) == 'string'
     i = mali.ehcvm_household_ids(src.iloc[:1], wave='2018-19').iloc[0]
-    # GH #2142: a family row is a member-day sum (registry key)
+    # GH #2142: a family row is a member-day sum, a hired row workers x days
+    # (registry keys; ruling G9 Q1 for the second)
+    wtd = WORKERS_TIMES_DAYS
     want = pd.DataFrame(
         [('2018-19', i, '1_1', 'family', 18.0, np.nan, MEMBER_DAY_SUM),
-         ('2018-19', i, '1_1', 'hired', 4 * 2 + 3 * 1.0, 8000.0, None),
+         ('2018-19', i, '1_1', 'hired', 4 * 2 + 3 * 1.0, 8000.0, wtd),
          ('2018-19', i, '2_1', 'family', 99.0, np.nan, MEMBER_DAY_SUM),
-         ('2018-19', i, '2_1', 'hired', 2 * 1.0, 0.0, None),
-         ('2018-19', i, '2_2', 'hired', 2 * 3.0, np.nan, None)],
+         ('2018-19', i, '2_1', 'hired', 2 * 1.0, 0.0, wtd),
+         ('2018-19', i, '2_2', 'hired', 2 * 3.0, np.nan, wtd)],
         columns=['t', 'i', 'plot_id', 'source', 'PersonDays', 'Wage', 'Derivation'],
     ).set_index(['t', 'i', 'plot_id', 'source']).astype({'Derivation': 'string'})
     pd.testing.assert_frame_equal(got, want, check_index_type=False)

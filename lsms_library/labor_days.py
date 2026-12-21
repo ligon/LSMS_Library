@@ -52,6 +52,7 @@ __all__ = [
     "MEMBER_DAY_SUM", "GATE_ZERO", "GATE_OVERRULED",
     "member_day_sum", "gate_days", "derivation_keys", "plot_labor_inputs",
     "line_keys", "union_line_keys",
+    "WORKERS_TIMES_DAYS", "workers_times_days",
 ]
 
 MEMBER_DAY_SUM = "::plot_labor::member-day-sum"
@@ -144,6 +145,33 @@ def derivation_keys(served, *, summed=False, gate_zero=None, overruled=None) -> 
     out[ov_part & sum_part] = f"{GATE_OVERRULED}+{MEMBER_DAY_SUM}"
     out[served & gz] = GATE_ZERO
     return out
+
+
+#: Registry key of the a x b construction (ruling G9 Q1, 2026-12-20): Mali,
+#: Burkina Faso and Niger.  A new name: the three existing keys, which
+#: Tanzania's and Uganda's builders import, are untouched.
+WORKERS_TIMES_DAYS = "::plot_labor::workers-times-days"
+
+
+def workers_times_days(workers, days) -> pd.Series:
+    """Person-days of a grid of worker categories: the sum of a x b.
+
+    *workers* (a, the head count) and *days* (b, read as days per worker)
+    are frames of the same shape, one column per category (and phase or
+    passage), aligned by POSITION; the result is indexed like *workers*.  A
+    category whose a or b is blank contributes nothing, and a row with no
+    such pair is NA (``min_count=1``), as the builders serve it.  The function of
+    ``::plot_labor::workers-times-days``; the builders compute the same sum
+    in their own code, which this reproduces.
+    """
+    nan = float("nan")
+    a = pd.DataFrame(workers).apply(pd.to_numeric, errors="coerce").to_numpy(
+        dtype=float, na_value=nan)
+    b = pd.DataFrame(days).apply(pd.to_numeric, errors="coerce").to_numpy(
+        dtype=float, na_value=nan)
+    if a.shape != b.shape:
+        raise ValueError(f"workers {a.shape} and days {b.shape} differ in shape")
+    return pd.DataFrame(a * b, index=pd.DataFrame(workers).index).sum(axis=1, min_count=1)
 
 
 def _bools(value, n: int):

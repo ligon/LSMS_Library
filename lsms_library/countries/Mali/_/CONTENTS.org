@@ -1705,6 +1705,17 @@ line adds no key.
   =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
   members and the phases, as read.  EAC-I rows do not: their family cells are =Effectif x days=
   products, not member day cells.
+- *Workers x days (ruling G9 Q1, GH #2009, #2007).*  Registered as
+  =::plot_labor::workers-times-days=, whose rule names the conflict with the printed forms.
+  Every EHCVM =hired= row with days carries it (=a x b= over the categories and phases of
+  16A.39 / 41 / 43), and so does every EAC-I 2017-18 row with days, whatever its source: each
+  11E and 7E grid is "Effectif | Nbres Pers-Jours" and is served as persons times the second
+  column.  The forms ask for the category's total days ("le nombre de jours total effectué par
+  chaque catégorie" in 16A; "... par ces personnes" in 11E.07 / 11E.09), which read literally
+  makes =a x b= count each worker =a= times over.  The data do not follow that reading: =b < a=
+  on 6,010 of the 11,970 EHCVM category cells with both in 2018-19 and 4,789 of 7,932 in
+  2021-22; in 2017-18's post-planting 11E grids on 1,578 of 4,091 hired cells, 1,150 of 1,848
+  mutual-aid cells and 2,030 of 56,770 family cells (=scripts-plk/plk_ab.py=).
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 

@@ -5472,6 +5472,10 @@ so it gets no gate keys.
 - *Member-day sums (ruling U3 / Q5).*  Every =family= row carries
   =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
   members and the phases, as read.
+- *Workers x days (ruling G9 Q1).*  Every =hired= row with days carries
+  =::plot_labor::workers-times-days=, whose rule names the conflict with the printed form
+  (next section); =b < a= on 6,836 of the 11,856 category cells with both
+  (=scripts-plk/plk_ab.py=).
 
 * 2026-12-20 -- =plot_labor= 2018-19: the form's "Jours" is a total, the script reads days each (GH #2009)
 

@@ -5687,6 +5687,12 @@ a gate's No as 0 whatever the cells hold ("the No wins", section above).
   =37b_*= over members and phases) and every ECVMA row summed from member or category cells
   carries =::plot_labor::member-day-sum=.  A line the No sets to 0 is not a sum and adds no
   key; a row served only such lines carries none.
+- *Workers x days (ruling G9 Q1).*  Every EHCVM =hired= row with days carries
+  =::plot_labor::workers-times-days= (=a x b= over 16A.39 / 41 / 43, against a form that asks
+  "le nombre de jours total effectué par chaque catégorie"; =b < a= on 2,072 of the 6,524
+  category cells with both in 2018-19 and 1,857 of 4,927 in 2021-22,
+  =scripts-plk/plk_ab.py=).  The ECVMA rows do not: their non-family cells are category
+  totals and are summed.
 
 * 2026-12-20 -- A direct =Wave= read of a script-built table can serve a pre-upgrade parquet (GH #2079)
 

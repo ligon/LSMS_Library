@@ -15,6 +15,10 @@ REPORTED person-days per source only:
   PersonDays = persons * days-each, summed over the man/woman/child
                demographic splits and the two passages (PP + PH).
   Wage       = reported cash paid to hired labor (FCFA); NA for family/other.
+  Derivation = ::plot_labor::workers-times-days on every row with days: the
+               grids are headed "Effectif | Nbres Pers-Jours", and persons x
+               the second column is served against that heading (ruling
+               G9 Q1, 2026-12-20; mali.plot_labor_finalize carries the key).
 NO total_labor_days / total_*_labor_days / hired_labor_value — those are
 transformations over these rows.
 
@@ -40,6 +44,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.labor_days import WORKERS_TIMES_DAYS, line_keys
 from mali import eaci17_i as mali_i, plot_labor_finalize
 
 WAVE = '2017-18'
@@ -80,6 +85,13 @@ def _sumcols(*series):
     return out
 
 
+def _keys(days):
+    """Each line's registry key: every 11E / 7E grid is Effectif x a second
+    column, served as workers x days against the printed "Nbres Pers-Jours"
+    (ruling G9 Q1; ::plot_labor::workers-times-days)."""
+    return line_keys(days.notna().to_numpy(), {WORKERS_TIMES_DAYS: True}).to_numpy()
+
+
 pieces = []
 
 # ---------------- post-planting (PP) roster: s11e ------------------------
@@ -91,7 +103,8 @@ fam = _sumcols(_prod(pp, 's11eq05a1', 's11eq05a2'),
                _prod(pp, 's11eq05b1', 's11eq05b2'),
                _prod(pp, 's11eq05c1', 's11eq05c2'))
 pieces.append(pd.DataFrame({'t': WAVE, 'i': pp['i'], 'plot_id': pp['plot_id'],
-                            'source': 'family', 'PersonDays': fam, 'Wage': pd.NA}))
+                            'source': 'family', 'PersonDays': fam, 'Wage': pd.NA,
+                            'Derivation': _keys(fam)}))
 
 hir = _sumcols(_prod(pp, 's11eq07a1', 's11eq07a2'),
                _prod(pp, 's11eq07b1', 's11eq07b2'),
@@ -99,13 +112,15 @@ hir = _sumcols(_prod(pp, 's11eq07a1', 's11eq07a2'),
 hir_wage = _sumcols(_num(pp, 's11eq07a3'), _num(pp, 's11eq07b3'),
                     _num(pp, 's11eq07c3'))
 pieces.append(pd.DataFrame({'t': WAVE, 'i': pp['i'], 'plot_id': pp['plot_id'],
-                            'source': 'hired', 'PersonDays': hir, 'Wage': hir_wage}))
+                            'source': 'hired', 'PersonDays': hir, 'Wage': hir_wage,
+                            'Derivation': _keys(hir)}))
 
 oth = _sumcols(_prod(pp, 's11eq09a1', 's11eq09a2'),
                _prod(pp, 's11eq09b1', 's11eq09b2'),
                _prod(pp, 's11eq09c1', 's11eq09c2'))
 pieces.append(pd.DataFrame({'t': WAVE, 'i': pp['i'], 'plot_id': pp['plot_id'],
-                            'source': 'other', 'PersonDays': oth, 'Wage': pd.NA}))
+                            'source': 'other', 'PersonDays': oth, 'Wage': pd.NA,
+                            'Derivation': _keys(oth)}))
 
 # ---------------- post-harvest (PH) roster: s7e --------------------------
 ph = get_dataframe('../Data/eaci17_s7ep2.dta').copy()
@@ -119,7 +134,8 @@ ph_fam = _sumcols(_prod(ph, 's7eq05a1', 's7eq05a2'),
                   _prod(ph, 's7eq11b1', 's7eq11b2'),
                   _prod(ph, 's7eq11c1', 's7eq11c2'))
 pieces.append(pd.DataFrame({'t': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'],
-                            'source': 'family', 'PersonDays': ph_fam, 'Wage': pd.NA}))
+                            'source': 'family', 'PersonDays': ph_fam, 'Wage': pd.NA,
+                            'Derivation': _keys(ph_fam)}))
 
 ph_hir = _sumcols(_prod(ph, 's7eq07a1', 's7eq07a2'),
                   _prod(ph, 's7eq07b1', 's7eq07b2'),
@@ -131,7 +147,8 @@ ph_hir_wage = _sumcols(_num(ph, 's7eq07a3'), _num(ph, 's7eq07b3'),
                        _num(ph, 's7eq07c3'), _num(ph, 's7eq13a3'),
                        _num(ph, 's7eq13b3'), _num(ph, 's7eq13c3'))
 pieces.append(pd.DataFrame({'t': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'],
-                            'source': 'hired', 'PersonDays': ph_hir, 'Wage': ph_hir_wage}))
+                            'source': 'hired', 'PersonDays': ph_hir, 'Wage': ph_hir_wage,
+                            'Derivation': _keys(ph_hir)}))
 
 ph_oth = _sumcols(_prod(ph, 's7eq09a1', 's7eq09a2'),
                   _prod(ph, 's7eq09b1', 's7eq09b2'),
@@ -140,7 +157,8 @@ ph_oth = _sumcols(_prod(ph, 's7eq09a1', 's7eq09a2'),
                   _prod(ph, 's7eq15b1', 's7eq15b2'),
                   _prod(ph, 's7eq15c1', 's7eq15c2'))
 pieces.append(pd.DataFrame({'t': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'],
-                            'source': 'other', 'PersonDays': ph_oth, 'Wage': pd.NA}))
+                            'source': 'other', 'PersonDays': ph_oth, 'Wage': pd.NA,
+                            'Derivation': _keys(ph_oth)}))
 
 df = pd.concat(pieces, ignore_index=True)
 df = plot_labor_finalize(df)

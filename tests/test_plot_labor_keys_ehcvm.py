@@ -8,6 +8,10 @@ The follow-up to PR #2200 (ledger ``sweep-plot-labor-keys-20261221.md``):
   category of non-family workers, over the two passages).  Niger's ECVMA
   "the No wins" line (a gate's No served 0 whatever the cells hold) is not a
   sum and adds no key.
+* ruling G9 Q1: the EHCVM non-family ("hired") rows, and every row of Mali's
+  EAC-I 2017-18, are a sum of workers x days against a printed form that
+  asks the category's total days; they carry
+  ``::plot_labor::workers-times-days``.
 
 Builders sum several LINES (passages, phases, a repeated parcel) onto one
 served row, so each line is keyed (``labor_days.line_keys``) and the summed
@@ -44,6 +48,9 @@ L = import_module("lsms_library.labor_days")
 
 NAN = np.nan
 MDS, GZ, GO = L.MEMBER_DAY_SUM, L.GATE_ZERO, L.GATE_OVERRULED
+WTD = L.WORKERS_TIMES_DAYS
+#: Mali EAC-I waves whose a x b lines carry WTD.
+EACI_WTD_WAVES = ("2017-18",)
 COUNTRIES = ("Burkina_Faso", "Mali", "Niger")
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3   # registered marker: -m "not requires_s3" deselects
@@ -222,7 +229,7 @@ _EHCVM_ROWS = [
 
 
 def _ehcvm_expected(family_1_1=19.0):
-    return {("1_1", "family"): (family_1_1, MDS), ("1_1", "hired"): (6.0, None),
+    return {("1_1", "family"): (family_1_1, MDS), ("1_1", "hired"): (6.0, WTD),
             ("2_1", "hired"): (NAN, None)}
 
 
@@ -302,6 +309,29 @@ def test_niger_ecvma_rows_union_their_passages(niger):
     assert keys[("1_2", "hired")] is None                    # the No's 0 alone
 
 
+def test_workers_times_days_is_the_builders_sum():
+    a = pd.DataFrame({"m": [2, NAN, 3, NAN], "f": [1, 4, NAN, NAN]}, index=[9, 9, 8, 7])
+    b = pd.DataFrame({"x": [3, 5, 2, 1], "y": [NAN, 2, NAN, NAN]})   # aligned by position
+    got = L.workers_times_days(a, b)
+    assert list(got.index) == [9, 9, 8, 7]
+    assert got.iloc[0] == 6.0          # 2 x 3; the women's pair lacks days
+    assert got.iloc[1] == 8.0          # the men's pair lacks a head count
+    assert got.iloc[2] == 6.0
+    assert pd.isna(got.iloc[3])        # no pair: blank, not 0
+    with pytest.raises(ValueError, match="shape"):
+        L.workers_times_days(a, b[["x"]])
+
+
+def test_mali_2017_script_keys_every_line():
+    text = (ROOT / "Mali" / "2017-18" / "_" / "plot_labor.py").read_text()
+    assert text.count("'Derivation': _keys(") == 6
+    ns = {}
+    head = text[text.index("def _keys"):text.index("pieces = []")]
+    exec("from lsms_library.labor_days import WORKERS_TIMES_DAYS, line_keys\n" + head, ns)
+    got = ns["_keys"](pd.Series([4.0, NAN, 0.0]))
+    assert got[0] == WTD and pd.isna(got[1]) and got[2] == WTD
+
+
 def test_niger_2014_script_keys_its_lines_too():
     text = (ROOT / "Niger" / "2014-15" / "_" / "plot_labor.py").read_text()
     assert "ecvma_labor_line_keys(" in text and "'Derivation': key" in text
@@ -316,6 +346,20 @@ def test_member_day_sum_names_the_three_countries():
     assert set(COUNTRIES) <= set(rec.countries)
     for country in COUNTRIES:
         assert MDS in D.records_for(country)
+
+
+def test_workers_times_days_is_registered_for_the_three_countries_only():
+    rec = D.framework_records()[WTD]
+    assert list(rec.countries) == list(COUNTRIES)
+    assert rec.table == "plot_labor" and list(rec.columns) == ["PersonDays"]
+    assert rec.function == "lsms_library.labor_days:workers_times_days"
+    assert rec.inputs == "lsms_library.labor_days:plot_labor_inputs"
+    assert D.resolve_callable(rec.function) is L.workers_times_days
+    assert "CONFLICTS with the printed forms" in rec.rule
+    for country in COUNTRIES:
+        assert WTD in D.records_for(country)
+    for country in ("Tanzania", "Uganda", "Malawi"):
+        assert WTD not in D.records_for(country)
 
 
 @pytest.mark.parametrize("country", COUNTRIES)
@@ -353,6 +397,7 @@ def test_country_derivation_inputs_hands_the_country_to_the_dispatcher(monkeypat
 
 LEVELS = ["t", "i", "plot_id", "source"]
 EHCVM_FAMILY = ("s16aq33b_", "s16aq35b_", "s16aq37b_")
+EHCVM_WORKERS = ("s16aq39a_", "s16aq41a_", "s16aq43a_")
 
 
 def _served(country):
@@ -384,12 +429,22 @@ def _union(rows):
 
 
 def _ehcvm_lines(flat):
-    """The EHCVM waves' family lines (one per s16a row) from the inputs."""
+    """The EHCVM waves' lines (one per s16a row and source) from the inputs:
+    family member-day sums, non-family workers x days."""
     fam = [c for c in flat.columns if c.startswith(EHCVM_FAMILY)]
     days = L.member_day_sum(_num(flat[fam]))
-    return flat[["t", "i", "plot_id"]].assign(
+    family = flat[["t", "i", "plot_id"]].assign(
         source="family", PersonDays=days.to_numpy(),
         Derivation=np.where(days.notna(), MDS, None))
+    workers = [c for c in flat.columns if c.startswith(EHCVM_WORKERS)]
+    days_cols = [c[:7] + "b" + c[8:] for c in workers]      # s16aq39a_1 -> s16aq39b_1
+    days_cells = pd.DataFrame({c: flat[c] if c in flat.columns else NAN for c in days_cols},
+                              index=flat.index)
+    hired_days = L.workers_times_days(flat[workers], days_cells)
+    hired = flat[["t", "i", "plot_id"]].assign(
+        source="hired", PersonDays=hired_days.to_numpy(),
+        Derivation=np.where(hired_days.notna(), WTD, None))
+    return pd.concat([family, hired], ignore_index=True)
 
 
 def _niger_ecvma_lines(niger, flat):
@@ -408,6 +463,39 @@ def _niger_ecvma_lines(niger, flat):
     return pd.concat(pieces, ignore_index=True)
 
 
+def _mali_eaci_lines(mali, flat):
+    """Mali's EAC-I lines as the wave scripts form them: per file and source,
+    the a x b products of every block summed (min_count=1) over the summed
+    cells, then plot_labor_finalize's rules -- a line equal to a sentinel is
+    blanked, and a line with neither a positive day nor a positive wage is
+    dropped."""
+    sentinels = mali._LABOR_SENTINELS
+    pieces = []
+    for t, (_id, _cols, files) in mali._EACI_PLOT_LABOR.items():
+        if t not in EACI_WTD_WAVES:
+            continue
+        g = flat[flat["t"] == t]
+        for _fn, _plot, lines in files:
+            by_source = {}
+            for source, gate, pairs, wages in lines:
+                by_source.setdefault(source, []).append((gate, pairs, wages))
+            for source, blocks in by_source.items():
+                pairs = [p for _g, ps, _w in blocks for p in ps]
+                wages = [w for _g, _p, ws in blocks for w in ws]
+                days = L.workers_times_days(g[[f"{a}_summed" for a, _b in pairs]],
+                                            g[[f"{b}_summed" for _a, b in pairs]])
+                wage = (_num(g[[f"{w}_summed" for w in wages]]).sum(axis=1, min_count=1)
+                        if wages else pd.Series(NAN, index=g.index))
+                days = days.mask(days.isin(sentinels))
+                wage = wage.mask(wage.isin(sentinels))
+                keep = (days.fillna(0).gt(0) | wage.fillna(0).gt(0)).to_numpy()
+                line = g[["t", "i", "plot_id"]].assign(
+                    source=source, PersonDays=days.to_numpy(),
+                    Derivation=np.where(days.notna(), WTD, None))
+                pieces.append(line[keep])
+    return pd.concat(pieces, ignore_index=True)
+
+
 def _expected(country, inp):
     flat = inp.reset_index()
     ehcvm = flat[flat["t"].isin(["2018-19", "2021-22"])]
@@ -415,6 +503,9 @@ def _expected(country, inp):
     if country == "Niger":
         pieces.append(_niger_ecvma_lines(_module("Niger", "niger"),
                                          flat[flat["t"].isin(["2011-12", "2014-15"])]))
+    if country == "Mali":
+        pieces.append(_mali_eaci_lines(_module("Mali", "mali"),
+                                       flat[flat["t"].isin(EACI_WTD_WAVES)]))
     return _union(pd.concat(pieces, ignore_index=True))
 
 
@@ -422,6 +513,13 @@ def _keyed(frame, key):
     d = frame["Derivation"].astype("string")
     return frame[d.str.split("+").apply(lambda ks: isinstance(ks, list) and key in ks)
                  .astype(bool)]
+
+
+def _modelled(country, frame):
+    """The served waves the expected frame models."""
+    waves = {"Burkina_Faso": ("2018-19",), "Niger": ("2011-12", "2014-15", "2018-19", "2021-22"),
+             "Mali": ("2018-19", "2021-22") + EACI_WTD_WAVES}[country]
+    return frame[frame.index.get_level_values("t").isin(waves)]
 
 
 @pytest.fixture(scope="module", params=COUNTRIES)
@@ -433,31 +531,58 @@ def country_frames(request):
     frames = [model.derivation_inputs(k) for k in keys]
     for other in frames[1:]:
         pd.testing.assert_frame_equal(other, frames[0])
-    return country, _served(country), frames[0]
+    served = _served(country)
+    return country, served, frames[0], _expected(country, frames[0])
 
 
 @requires_s3
-def test_inputs_reproduce_every_member_day_sum_row(country_frames):
-    country, served, inp = country_frames
-    expected = _expected(country, inp)
-    got = _keyed(served, MDS)
-    want = _keyed(expected, MDS)
-    assert len(got), f"{country}: no served row carries {MDS}"
+@pytest.mark.parametrize("key", [MDS, WTD])
+def test_inputs_reproduce_every_keyed_row(country_frames, key):
+    country, served, _inp, expected = country_frames
+    got = _keyed(served, key)
+    want = _keyed(expected, key)
+    assert len(got), f"{country}: no served row carries {key}"
     missing = got.index.difference(want.index)
-    assert missing.empty, f"{country}: {len(missing)} served {MDS} rows not reproduced, " \
+    assert missing.empty, f"{country}: {len(missing)} served {key} rows not reproduced, " \
                           f"e.g. {list(missing[:3])}"
     extra = want.index.difference(got.index)
-    assert extra.empty, f"{country}: {len(extra)} {MDS} rows not served, e.g. {list(extra[:3])}"
+    assert extra.empty, f"{country}: {len(extra)} {key} rows not served, e.g. {list(extra[:3])}"
     a = got["PersonDays"].astype(float)
     b = want.loc[got.index, "PersonDays"].astype(float)
-    assert np.allclose(a.to_numpy(), b.to_numpy(), rtol=0, atol=1e-9), country
+    bad = ~np.isclose(a.to_numpy(), b.to_numpy(), rtol=0, atol=1e-9)
+    assert not bad.any(), f"{country}: {int(bad.sum())} {key} rows differ, e.g. " \
+                          f"{list(zip(got.index[bad][:3], a[bad][:3], b[bad][:3]))}"
 
 
 @requires_s3
-def test_the_ehcvm_family_rows_all_carry_the_key(country_frames):
-    country, served, _ = country_frames
-    fam = served[served.index.get_level_values("t").isin(["2018-19", "2021-22"])]
-    fam = fam.xs("family", level="source")
-    assert len(fam)
-    assert fam["PersonDays"].notna().all()
+def test_every_modelled_row_is_served_with_the_inputs_key(country_frames):
+    """The keys themselves, row by row: every served row with days in a
+    modelled wave carries exactly the key the inputs give it (NA included)."""
+    country, served, _inp, expected = country_frames
+    with_days = _modelled(country, served)
+    with_days = with_days[with_days["PersonDays"].notna()]
+    assert with_days.index.is_unique
+    missing = with_days.index.difference(expected.index)
+    assert missing.empty, f"{country}: {len(missing)} served rows not modelled, e.g. {list(missing[:3])}"
+    extra = expected.index.difference(with_days.index)
+    assert extra.empty, f"{country}: {len(extra)} modelled rows not served, e.g. {list(extra[:3])}"
+    got = with_days["Derivation"].astype(object).where(with_days["Derivation"].notna(), None)
+    want = expected.loc[with_days.index, "Derivation"].astype(object)
+    want = want.where(want.notna(), None)
+    bad = got.to_numpy() != want.to_numpy()
+    assert not bad.any(), f"{country}: {int(bad.sum())} rows differ in key, e.g. " \
+                          f"{list(zip(with_days.index[bad][:3], got[bad][:3], want[bad][:3]))}"
+
+
+@requires_s3
+def test_the_ehcvm_rows_all_carry_their_key(country_frames):
+    country, served, _inp, _exp = country_frames
+    ehcvm = served[served.index.get_level_values("t").isin(["2018-19", "2021-22"])]
+    fam = ehcvm.xs("family", level="source")
+    assert len(fam) and fam["PersonDays"].notna().all()
     assert (fam["Derivation"].astype("string") == MDS).all(), country
+    hired = ehcvm.xs("hired", level="source")
+    with_days = hired["PersonDays"].notna()
+    assert with_days.any()
+    assert (hired.loc[with_days, "Derivation"].astype("string") == WTD).all(), country
+    assert hired.loc[~with_days, "Derivation"].isna().all(), country

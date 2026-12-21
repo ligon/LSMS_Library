@@ -33,7 +33,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
-from lsms_library.labor_days import MEMBER_DAY_SUM, line_keys, union_line_keys
+from lsms_library.labor_days import (MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys,
+                                     union_line_keys)
 from burkina_faso import ehcvm_i
 
 
@@ -94,7 +95,9 @@ def plot_labor_ehcvm(src, t):
         'i': hh.values, 'plot_id': plot.values,
         'source': LABOR_SOURCE_HIRED,
         'PersonDays': hired_days.values, 'Wage': hired_wage.values,
-        'Derivation': pd.array([pd.NA] * len(src), dtype='string'),
+        # ruling G9 Q1: a x b, registered against the printed "jours total"
+        'Derivation': line_keys(hired_days.notna().to_numpy(),
+                                {WORKERS_TIMES_DAYS: True}).to_numpy(),
     })
 
     return pd.concat([fam, hired], ignore_index=True)

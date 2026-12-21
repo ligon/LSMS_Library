@@ -6,7 +6,8 @@ import numpy as np
 import lsms_library.local_tools as tools
 from lsms_library.transformations import U_UNKNOWN
 from lsms_library.derivations import MULTI_SEP, union_keys
-from lsms_library.labor_days import MEMBER_DAY_SUM, line_keys, union_line_keys
+from lsms_library.labor_days import (MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys,
+                                     union_line_keys)
 from lsms_library.build_transforms import reduce_to_agreed
 from collections import defaultdict
 from copy import deepcopy
@@ -2253,8 +2254,8 @@ def plot_labor_finalize(df):
 #               chaque categorie"; the data contradict that reading (b < a on
 #               39-61% of the cells with both).  A category whose a or b is
 #               blank contributes nothing; a parcel with no such pair has NA.
-#               The registry key for this construction lands with the
-#               plot_labor keys follow-up (CONTENTS.org, 2026-12-20).
+#               Registered as ::plot_labor::workers-times-days, the conflict
+#               named (ruling G9 Q1; CONTENTS.org, 2026-12-21).
 # Non-family labour includes unpaid help (Wage 0 on about half of the
 # category cells); the instrument does not separate it, so it is served as
 # `hired`, as in Burkina Faso and Niger.  There is no `other` source here.
@@ -2308,7 +2309,9 @@ def ehcvm_plot_labor(src, t):
     # GH #2142 (U3): a family row sums the members' day cells over the phases
     family['Derivation'] = line_keys(family['PersonDays'].notna().to_numpy(),
                                      {MEMBER_DAY_SUM: True}).to_numpy()
-    hired['Derivation'] = pd.array([pd.NA] * len(hired), dtype='string')
+    # ruling G9 Q1: hired days are a x b, registered against the printed form
+    hired['Derivation'] = line_keys(hired['PersonDays'].notna().to_numpy(),
+                                    {WORKERS_TIMES_DAYS: True}).to_numpy()
     df = pd.concat([family, hired], ignore_index=True)
     df = df[df['PersonDays'].notna() | df['Wage'].notna()]
     df['source'] = _labor_source_labels(df['source'])
