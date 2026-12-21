@@ -213,7 +213,8 @@ def _warm_frame():
 @pytest.mark.requires_s3
 def test_served_percent_planted():
     df = _warm_frame()
-    assert str(df["percent_planted"].dtype) == "float64"
+    # The API serves the declared float as nullable Float64.
+    assert pd.api.types.is_float_dtype(df["percent_planted"])
     t = np.asarray(df.index.get_level_values("t"))
     for q, n in SERVED.items():
         s = df.loc[t == q]

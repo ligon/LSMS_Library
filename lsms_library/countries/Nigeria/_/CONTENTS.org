@@ -3351,7 +3351,10 @@ key =intercropped= uses, the raw =(hhid, plotid, cropcode)=
   | W5 | 1,380 | 100 |   639 | 560, all 100 |
 
   So =Area= times =percent_planted= is not a crop's area, and the two waves read
-  the question differently on intercropped plots.
+  the question differently on intercropped plots.  On the served table (cold,
+  private root, =a928a15cc=): in 2019Q1, 7,986 plots carry an answer and 3,062
+  of them sum past 102, every one intercropped (4,047 intercropped plots,
+  median sum 200); in 2024Q1, 5,847, 1,270 and 2,831 (median 100).
 - *Where it is NA.*  Tree lines (=secta3iii=; a tree crop is asked a different
   question, W4 =s11fq4= / W5 =s11fq14=, "Approximately, what percent of [PLOT]
   was planted with [TREE/PERMANENT CROP]?", not served), Farm-level rows,
@@ -3364,7 +3367,9 @@ key =intercropped= uses, the raw =(hhid, plotid, cropcode)=
   row to carry it: 148 roster lines on 85 households in W4, 43 on 21 in W5
   (counted against the raw post-harvest annual rows).  Their home, if one is
   wanted, is a planting-grain table (=plot_cultivation=, #862).
-- Nothing else moves; no library transform reads the column.
+- Nothing else moves; no library transform reads the column.  Measured cold
+  against base =8034b77db=: the other 15 =crop_production= columns and all
+  66,090 rows are equal, and the other 22 Nigeria tables are frame-equal.
 
 ** The planting month, from the post-planting round (A5 "+", 2026-12-11)
 
