@@ -6298,3 +6298,111 @@ them Ethiopia's; 0 of 45 =build_transforms_fingerprint= move.  Every Ethiopia
 table is frame-equal to base on its existing columns.  Tests:
 =tests/test_gh2194_ethiopia_w2_unit_cf.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-kg-20261221.md=.
+
+* 2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)
+
+Rulings @ligon 2026-12-21 (design =SkunkWorks/crop_disposition.org=): one row
+per section 11 line and per use its wave asks; =u= and =condition= are
+columns; =Response= says what the file holds; a "No" is =Quantity= 0
+(=gate-no=).  Built by =_/ethiopia_crop_disposition.py= (bound as the hook of
+each wave's =crop_disposition= block in =_/mapping.py=) on the shared
+=lsms_library/crop_disposition.py=.  =ethiopia.py= is not edited: the crop
+table and unit cleaner are read from it by name.
+
+*The idiosyncrasies.*
+- *A line is (household, holder, crop), not a field.*  Section 11 has no
+  parcel or field, and tree, fruit and root crops are in section 12 in W1-W3
+  (not read here).  The coordinate is crop_production's Farm-level one,
+  =production_obs = reported:s11:<holder>:<code>=.  A key repeats on 150 W2,
+  2 W3, 12 W4 and 666 W5 lines (never an exact repeat); those take =:<line>=,
+  the wave's line id (W4/W5 =harvestedcrop_id=) where it tells them apart,
+  else =#<k>=, the line's order among its repeats (W2 always; W3's =obs=
+  repeats within a key).
+- *What is asked changes by wave* (questionnaires in each wave's
+  =Documentation/=, W5 per "Own W5 PH harvest/disposition wording" above):
+
+  | use                | W1 2011-12 | W2 2013-14 | W3 2015-16 | W4/W5 |
+  |--------------------+------------+------------+------------+-------|
+  | sold (gate Q1/Q7)  | Q3 kg+g    | Q3 kg+g    | Q3         | Q11   |
+  | consumed           | --         | Q10a       | Q10a       | Q18   |
+  | given              | Q10 kg+g   | Q10        | Q10        | --    |
+  | input_repayment    | Q11 kg+g   | Q11        | Q11        | --    |
+  | paid_in_kind       | --         | --         | --         | Q19   |
+  | animal_feed        | Q12 kg+g   | Q12        | Q12        | --    |
+  | processed_for_sale | Q13 kg+g   | --         | --         | --    |
+  | seed               | Q14 kg+g   | Q14        | Q14        | --    |
+  | other              | --         | --         | --         | Q20   |
+  | lost               | Q15 kg+g,% | Q15, %     | Q15, %     | Q21, % |
+  | stored (gate Q17/Q23) | Q19 kg+g | Q19 kg+g  | Q19        | Q25   |
+
+  W1-W3 Q10 is "given out as gifts or reimbursements for land, labour?
+  EXCLUDE REIMBURSEMENTS FOR INPUTS": =given=, one token, in-kind payments
+  included (ruling 2026-12-21).  Q11 is the inputs-on-credit repayment.  W4/W5
+  regroup: Q19 is in-kind payment for land, labour OR inputs (no gifts),
+  =paid_in_kind=; Q20 is "other purposes (such as animal feeds, seed, as
+  gift, etc.)", =other=.  Neither is re-cut into W1-W3's tokens.  W1 asks no
+  consumption.
+- *W2 and W3 ask what "was (or will be)" used*: their consumed, given,
+  repayment, feed, seed and loss rows include planned dispositions.  W1 and
+  W4/W5 ask what was.  Served alike; ledger §6 question 4.
+- *Kilos plus grams.*  W1 asks every amount, and W2 the sale and the stock, as
+  kilos plus grams: =Quantity= is the kilo part with =u = 'Kg'= and
+  =u_source = 'instrument'=, =Quantity_g= the gram part, never added (as
+  crop_production serves the sale's kilos).  A gram-only answer is
+  =reported= with =Quantity= NA (153 rows).  W2's other uses record quantity,
+  unit and the enumerator's kilograms (=Quantity_kg=, as recorded).
+- *A loss can be a percentage* (=Percent=; 553 =reported= rows carry only a
+  percentage).  W4's =s11q21a3= is empty.
+- *Only the sale and the stock are gated*; every other question records a
+  zero ("IF NOTHING, RECORD ZERO" in W4/W5), so those rows are =reported= 0
+  where nothing was used.
+- *Value* is the sale's Birr (W1 =ph_s11q04_a=, its decimal =_b= not served,
+  as crop_production does not serve it; W5 Q12 includes in-kind payments).
+- *A line with no crop code* is =j = 'unknown_crop'= (144 rows; 3 records
+  with a positive use).  crop_production does not serve them (W2's 180-Birr
+  sale, above).  I3 leaves them out.
+- *Section 11 Q22 / Q27 shares are not served* (W1-W3 share of production for
+  each use, W4/W5 share of the current stock): ledger §6 question 2.
+
+Measured cold (private roots, =e5b16f7b2=), Country API: 310,184 rows; records
+(lines answering any use; W1 drops 721 all-blank lines, W4 5) 8,505 / 9,474 /
+8,167 / 9,302 / 7,534.  =Response=, gated uses:
+
+| wave    | sold: reported / gate-no / yes-blank / blank / contradicts | stored: same          |
+|---------+------------------------------------------------------------+-----------------------|
+| 2011-12 | 1,749 / 6,709 / 11 / 33 / 3                                 | 6,569 / 1,749 / 50 / 78 / 59 |
+| 2013-14 | 2,483 / 6,978 / 1 / 12 / 0                                  | 7,020 / 2,343 / 14 / 42 / 55 |
+| 2015-16 | 1,986 / 6,181 / 0 / 0 / 0                                   | 6,140 / 2,026 / 0 / 0 / 1   |
+| 2018-19 | 2,577 / 6,724 / 0 / 0 / 1                                   | 5,177 / 4,125 / 0 / 0 / 0   |
+| 2021-22 | 2,760 / 4,768 / 0 / 0 / 6                                   | 2,632 / 4,902 / 0 / 0 / 0   |
+
+The sold gate-no counts are the "No, both blank" column of "§11 sale path: no
+fabricated zeros" above, line for line.  A =contradicts-gate= row is a "Yes"
+with a recorded zero, or a "No" with a positive amount (W1 stock 59, W2 55).  Ungated uses are =reported=
+on every answered line (W1 266-910 blank per use, W2 45-132, W4 2, W3 and W5
+none).
+
+*The sold identity (I3), at crop_production's sale grain (t, i, holder,
+crop)*: 11,408 keys; the Birr agrees on every one (37,165,521.45 both sides);
+no crop_production section 11 sale is missing here.  Six sales here are not in
+crop_production (W2 1, W4 4, W5 1): a quantity with no positive value, in a
+unit other than that of the holder-crop's one section 9 line, which
+crop_production then does not serve (the "=Quantity_sold= on a §9 row stays as
+it is" rule above).  The quantity agrees on 9,277 of the 9,278 (key, unit)
+cells where crop_production serves one; the one is W4 =Leafy Greens=, two
+codes crop_production folds, one of whose sales sits on a section 9 row of
+another unit (15 there, 16 here).  2,163 positive quantities here have no
+crop_production quantity, by the same rule (942 / 381 / 363 / 477 in W2-W5).
+
+=Feature('crop_disposition')= over Mali, Burkina Faso and Ethiopia: 356,868
+rows, =plot_id = 'Farm-level'= on every row, no NA index level.  =v= is joined from =sample= (a =ClusterIdentityWarning= at the
+2013-14 boundary, as for every Ethiopia table).
+
+Cache: =_/mapping.py=, the new =_/*.py= and each wave's =data_info.yml= are build
+inputs, and the module imports =lsms_library.crop_disposition=, so every
+Ethiopia table re-warms: 26 of 562 =_table_cache_hash= (25 existing + new), 130 of
+2,357 =Wave._input_hash= (125 + 5 new) and 1 of 38 =framework_imports_fingerprint=;
+no other country's beyond Mali's and Burkina's (their own tables).  Every
+existing Ethiopia table is frame-equal to base (24 of 24).  Tests:
+=tests/test_crop_disposition.py=.  Ledger:
+=.coder/ledger/sweep-crop-disposition-20261221.md=.

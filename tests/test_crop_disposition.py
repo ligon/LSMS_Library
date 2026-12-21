@@ -415,6 +415,140 @@ class TestServedEHCVM2:
             == FILTER_2015[country]
 
 
+ETHIOPIA_EXPECTED = {
+    "2011-12": {
+        "animal_feed": {"reported": 7782, "blank": 723},
+        "given": {"reported": 7878, "blank": 627},
+        "input_repayment": {"reported": 7783, "blank": 722},
+        "lost": {"reported": 7595, "blank": 910},
+        "processed_for_sale": {"reported": 7759, "blank": 746},
+        "seed": {"reported": 8239, "blank": 266},
+        "sold": {"gate-no": 6709, "reported": 1749, "blank": 33, "gate-yes-blank": 11,
+                 "contradicts-gate": 3},
+        "stored": {"reported": 6569, "gate-no": 1749, "blank": 78, "contradicts-gate": 59,
+                   "gate-yes-blank": 50},
+    },
+    "2013-14": {
+        "animal_feed": {"reported": 9408, "blank": 66},
+        "consumed": {"reported": 9422, "blank": 52},
+        "given": {"reported": 9408, "blank": 66},
+        "input_repayment": {"reported": 9342, "blank": 132},
+        "lost": {"reported": 9405, "blank": 69},
+        "seed": {"reported": 9429, "blank": 45},
+        "sold": {"gate-no": 6978, "reported": 2483, "blank": 12, "gate-yes-blank": 1},
+        "stored": {"reported": 7020, "gate-no": 2343, "contradicts-gate": 55, "blank": 42,
+                   "gate-yes-blank": 14},
+    },
+    "2015-16": {
+        "animal_feed": {"reported": 8167},
+        "consumed": {"reported": 8167},
+        "given": {"reported": 8167},
+        "input_repayment": {"reported": 8167},
+        "lost": {"reported": 8167},
+        "seed": {"reported": 8167},
+        "sold": {"gate-no": 6181, "reported": 1986},
+        "stored": {"reported": 6140, "gate-no": 2026, "contradicts-gate": 1},
+    },
+    "2018-19": {
+        "consumed": {"reported": 9300, "blank": 2},
+        "lost": {"reported": 9302},
+        "other": {"reported": 9302},
+        "paid_in_kind": {"reported": 9302},
+        "sold": {"gate-no": 6724, "reported": 2577, "contradicts-gate": 1},
+        "stored": {"reported": 5177, "gate-no": 4125},
+    },
+    "2021-22": {
+        "consumed": {"reported": 7534},
+        "lost": {"reported": 7534},
+        "other": {"reported": 7534},
+        "paid_in_kind": {"reported": 7534},
+        "sold": {"gate-no": 4768, "reported": 2760, "contradicts-gate": 6},
+        "stored": {"gate-no": 4902, "reported": 2632},
+    },
+}
+# Section 11 lines answering at least one use (W1 drops 721 all-blank lines, W4 5).
+ETHIOPIA_RECORDS = {"2011-12": 8505, "2013-14": 9474, "2015-16": 8167, "2018-19": 9302,
+                    "2021-22": 7534}
+# Sales crop_production does not serve: a quantity in a unit other than the one
+# section 9 line's, with no positive value (W2 1, W4 4, W5 1; CONTENTS.org).
+ETHIOPIA_SALES_NOT_IN_CP = 6
+
+
+@pytest.mark.requires_s3
+class TestServedEthiopia:
+    @pytest.fixture(scope="class")
+    def served(self):
+        import lsms_library as ll
+        c = ll.Country("Ethiopia")
+        return (_quiet(lambda: c.crop_disposition()).reset_index(),
+                _quiet(lambda: c.crop_production()).reset_index())
+
+    def test_counts_by_wave_use_and_response(self, served):
+        flat, _ = served
+        got = {(str(t), str(u), str(r)): int(n)
+               for (t, u, r), n in flat.groupby(["t", "use", "Response"]).size().items()}
+        want = {(t, u, r): n for t, d in ETHIOPIA_EXPECTED.items()
+                for u, e in d.items() for r, n in e.items()}
+        assert got == want
+        records = flat.drop_duplicates(["t", "i", "j", "production_obs"]).groupby("t").size()
+        assert {str(t): int(n) for t, n in records.items()} == ETHIOPIA_RECORDS
+        # Every record has a row for every use its wave asks.
+        assert len(flat) == sum(n * len(ETHIOPIA_EXPECTED[t])
+                                for t, n in ETHIOPIA_RECORDS.items())
+
+    def test_index_and_coordinates(self, served):
+        flat, _ = served
+        assert not flat.duplicated(["t", "i", "j", "production_obs", "use"]).any()
+        assert flat["production_obs"].str.startswith("reported:s11:").all()
+        assert flat["use"].isin(cd.USES).all()
+
+    def test_I4_unknown_never_a_number(self, served):
+        flat, _ = served
+        unknown = flat["Response"].isin(["coded", "gate-yes-blank", "blank"])
+        assert flat.loc[unknown, "Quantity"].isna().all()
+        gate_no = flat["Response"].eq("gate-no")
+        assert (flat.loc[gate_no, "Quantity"] == 0).all()
+        assert flat.loc[gate_no, "u"].isna().all()
+        kilo = flat["u_source"].eq("instrument")
+        assert (flat.loc[kilo, "u"] == "Kg").all()
+
+    def test_I3_sold_identity(self, served):
+        """Every section 11 sale is crop_production's, at its grain (t, i, holder, crop):
+        the same Birr; the same quantity wherever crop_production serves one."""
+        flat, cp = served
+        key = ["t", "i", "holder", "j"]
+        sold = flat[flat["use"].eq("sold") & ~flat["j"].eq("unknown_crop")].copy()
+        sold["holder"] = sold["production_obs"].str.split(":").str[2]
+        pos = (sold["Quantity"].fillna(0) > 0) | (sold["Value"].fillna(0) > 0)
+        cdv = sold[pos].groupby(key)["Value"].sum(min_count=1).astype("float64")
+        farm = cp["plot_id"].eq("Farm-level")
+        cp = cp.assign(holder=np.where(
+            farm, cp["production_obs"].astype(str).str.split(":").str[2],
+            cp["plot_id"].astype(str).str.split("_").str[0]))
+        s12 = (cp["production_obs"].astype(str).str.startswith("reported:s12")
+               | cp["Derivation"].astype("string").str.contains("sect12", na=False))
+        cps = cp[~s12 & ((cp["Value_sold"].fillna(0) > 0) | (cp["Quantity_sold"].fillna(0) > 0))]
+        cpv = cps.groupby(key)["Value_sold"].sum(min_count=1).astype("float64")
+        assert cpv.index.difference(cdv.index).empty
+        missing = cdv.index.difference(cpv.index)
+        assert len(missing) == ETHIOPIA_SALES_NOT_IN_CP
+        assert (cdv.loc[missing].fillna(0) <= 0).all()
+        common = cdv.index.intersection(cpv.index)
+        assert np.allclose(cdv.loc[common].fillna(-1), cpv.loc[common].fillna(-1))
+        # Quantity, by (key, unit), wherever crop_production serves one.
+        q = sold[sold["Quantity"].notna()].assign(unit=lambda d: d["u"].astype("string"))
+        q_cd = q.groupby(key + ["unit"])["Quantity"].sum().astype("float64")
+        p = cp[~s12 & cp["Quantity_sold"].notna()].assign(
+            unit=lambda d: d["Unit_sold"].astype("string"))
+        q_cp = p.groupby(key + ["unit"])["Quantity_sold"].sum().astype("float64")
+        both = pd.concat([q_cd.rename("cd"), q_cp.rename("cp")], axis=1).dropna(subset=["cp"])
+        differ = both[~np.isclose(both["cd"].fillna(-1), both["cp"])]
+        # One: two codes crop_production folds onto Leafy Greens, one of whose sales
+        # sits on a section 9 row of another unit (so crop_production serves 15, not 16).
+        assert len(differ) <= 1, differ
+        assert set(differ.index.get_level_values("j")) <= {"Leafy Greens"}
+
+
 def _s16c_lines(country, c):
     """(i, crop, finished, recorded) per s16c line, decoded as crop_production decodes it
     and walked to the served id."""
