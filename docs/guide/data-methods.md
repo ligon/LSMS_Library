@@ -445,9 +445,14 @@ other households paid for the same food, unit and wave. It
 tries the cluster ``v``, then ``District`` (keyed with its
 ``Region``) and ``Region`` where ``cluster_features``
 carries them, then the country. Above the cluster a cell
-pools the survey's passes and components. If
-``cluster_features`` fails, the rung runs on the steps
-that remain, with a warning.
+pools the survey's passes and components. The rung runs
+on ``v`` and the national step, with a warning, only
+where the country declares no ``cluster_features`` or a
+source file it needs is not held (``FileNotFoundError``).
+Any other failure to build ``cluster_features`` raises
+(GH #2157), including a source that cannot be fetched
+(offline, for instance) and any failure of a table built
+by a script, which arrives as ``CalledProcessError``.
 Every step needs the three households, the national one
 included; a gap that no step serves stays unvalued. A gap
 whose quantity Site Q flags as implausibly high or low is

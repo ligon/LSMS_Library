@@ -81,6 +81,10 @@ Per item, below.
   EHCVM rounds).  Correction (as the triage recommends) or an announced
   served-value change?  The commit treats it as a correction; the
   per-country measurement is in the #2057 section.
+  **2026-12-21 note (PR #2213 review, finding 5): no longer open.**
+  Confirmed a correction (maintainer, 2026-12-20, DECISIONS.org G11: "ship
+  it").  The code at `5569ab5b8` is unchanged by the ruling; the dated
+  per-country CONTENTS.org notes follow in the group-4 PR.
 - **Q-2084 (prior-estimate donors in the non-purchase rungs).** #2147
   withholds them from the purchase-gap rung; `median_price` and `own_price`
   still use them, now reported (`valuation_prior_donors`).  Options: (a)
@@ -90,6 +94,16 @@ Per item, below.
   `food_expenditures(valuation=...)` values in every country that registers
   such a purchase; read-path, so no hash moves.  Census: the #2084 section.
   Recommendation: (b), for one donor rule across the three rungs.
+  **2026-12-21 note (PR #2213 review, finding 5): no longer open.**  Ruled
+  (b) (maintainer, 2026-12-20, DECISIONS.org G11: "withhold the estimated
+  donors in every rung") and built in `5569ab5b8` (the cherry-pick of
+  `a44b3d64d`); what it moves is in the dated note at the head of the #2084
+  section.  At `5569ab5b8` that is the `Derivation` half of the gap rung's
+  donor rule only: a purchase whose quantity Site Q flags still prices
+  produced and gifted rows through `median_price` and `own_price`, where
+  `purchase_gap_median` withholds it.  The Site Q half was ruled in the
+  same day (the full donor rule) and follows in the group-4 PR, which
+  corrects the figures it moves.
 - **Q-2012 (object columns at the writer).** See the #2012 section (Group 4):
   whether the writer should also store an all-number object column as a
   number (the #2083 second instance), against the #2031 triage's preference
@@ -573,6 +587,34 @@ Per item, below.
   a ruling.
 
 ### #2084 — `median_price` / `own_price` report donors whose amount is itself an estimate (Group 3, report only)
+
+> **2026-12-21 note (PR #2213 review, finding 5).**  This section records
+> the report-only commit `0cf0cb1c0`.  By ruling Q-2084 (b) (§6), the head
+> of this PR, `5569ab5b8`, **withholds** those donors from `median_price`
+> and `own_price` instead of only reporting them, and served values move.
+> Measured in step `fw-q2084b-de7cdc5` (warm private root;
+> `food_expenditures(basis='total', valuation=...)`): only Niger 2018-19
+> moves, the other 19 food countries are frame-equal (57 of 57 cells), and
+> Nepal and Peru build no food.  `median_price`: 1,224 rows (1,220
+> repriced, 4 left unvalued), XOF 480,650,241 -> 480,475,428.
+> `own_price`: 64 rows left unvalued, 432,023,069 -> 431,779,644.  Both:
+> 1,212 rows, 481,209,489 -> 480,836,674.  Hashes: 0 of 559 / 2,345 / 45 /
+> 38.  The record's fields are renamed, so the names below (`prior_rows`,
+> `prior_by_key`, `from_cell_with_prior`, `amount_from_cell_with_prior`,
+> `all_prior`) no longer exist.  At `5569ab5b8`,
+> `attrs['valuation_prior_donors']` holds `provenance`,
+> `non_donor_classes`, `donor_rows`, `withheld_rows`, `withheld_by_key`
+> and, per rung that ran, `{valued, from_cell_with_withheld,
+> amount_from_cell_with_withheld}`.  `all_prior` is gone because that rung
+> no longer prices such a row.  `valuation_support`'s
+> `donor_prior_assignments` keeps its name and counts the purchases
+> withheld from the group that priced the row.  The #2213 round-1 review
+> recounted Niger 2018-19 through `valuation_support`: 17,464 median-valued
+> rows, none priced from a group that holds an estimate (5,195 of 17,468
+> before), 5,191 priced from a group that lost one, and the four rows that
+> drew on 54 identical prices now use a national group of 214.  Purchases
+> whose quantity Site Q flags still donate to these two rungs at this
+> commit (§6 Q-2084).
 
 - **Reconcile.** Open.  #2147 keeps out of the purchase-gap donors every
   purchase whose `Derivation` marks an amount estimated from other households,

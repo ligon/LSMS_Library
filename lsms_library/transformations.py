@@ -3720,7 +3720,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         and only at those the purchase-gap predicate lets donate: a purchase
         whose ``Derivation`` marks an amount estimated from other households,
         a suspect lot or a withheld value is withheld (ruling Q-2084 (b),
-        2026-12-20; see ``purchase_gap_median``). This is
+        2026-12-20; see ``purchase_gap_median``).  Only that half of the
+        gap rung's donor rule: a purchase whose quantity Site Q flags still
+        donates here, where ``purchase_gap_median`` withholds it (ruling
+        Q-2084's full donor rule extends the withholding in a later
+        change). This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3733,7 +3737,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         (``value_col / quantity_col``), less the purchases the purchase-gap
         predicate withholds (ruling Q-2084 (b), 2026-12-20: a non-purchase is
         never priced from an amount estimated from other households, a
-        suspect lot or a withheld value).  The ladder walks *geo* finest ->
+        suspect lot or a withheld value).  A purchase whose quantity Site Q
+        flags still donates here, unlike to ``purchase_gap_median``, as for
+        ``own_price``.  The ladder walks *geo* finest ->
         coarsest and takes the median of the finest cell with at least
         *threshold* priced observations, with an unconditional national
         fallback.  Cells are ``(geo, t, j, u)``: ``t`` is in the item key
