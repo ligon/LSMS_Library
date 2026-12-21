@@ -1970,8 +1970,11 @@ def plot_labor_for_wave(t, sec3a, colmap):
         (GH #2115, ruling Q5, 2026-12-20); all three No beside a positive
         slot would be served the reported days, keyed
         ``::plot_labor::gate-overruled`` (none held).  Any other plot with
-        every slot blank has no family row.  The gates apply only where the
-        frame carries all three; a frame with some but not all is refused.
+        every slot blank has no family row.  A frame with family day slots
+        must carry all three gates: one without any of them, or with some but
+        not all, is refused, as is a gate answer (family or hire) that does
+        not read as a code -- either would otherwise drop the gate zeros
+        without a word (review of PR 2200, F1).
 
       ``Derivation`` carries the registry key of each construction (GH #2115,
       #2142; ``lsms_library/derivations.yml``): every served hired and family
@@ -1990,6 +1993,23 @@ def plot_labor_for_wave(t, sec3a, colmap):
     pd.DataFrame indexed by (t, i, plot_id, source) with columns
     PLOT_LABOR_COLUMNS (PersonDays, Wage) and Derivation.
     """
+    def _gate_codes(col):
+        # A yes / no gate as its codes (1 Yes / 2 No), blank as NA.  A
+        # non-blank answer that is not a number (a frame read with its value
+        # labels) is refused: coerced to NA it would read as unanswered and
+        # the rows the gate decides would change or vanish silently (review
+        # of PR 2200, F1).  Every held answer to the four gates is 1, 2 or
+        # blank.
+        answers = sec3a[col]
+        codes = pd.to_numeric(answers, errors='coerce')
+        unreadable = answers.notna() & codes.isna()
+        if unreadable.any():
+            raise ValueError(
+                f'plot_labor {t}: {int(unreadable.sum())} answer(s) to {col} '
+                f'are not codes (e.g. {answers[unreadable].iloc[0]!r}); read '
+                f'the file with convert_categoricals=False')
+        return codes
+
     c = colmap
     hh = sec3a[c['hhid']].apply(format_id)
     plot = sec3a[c['plot']].apply(format_id)
@@ -1997,7 +2017,7 @@ def plot_labor_for_wave(t, sec3a, colmap):
     rows = []
 
     # --- HIRED labor (ag3a_73 / ag3a_74_*) ------------------------------
-    hire_yn = pd.to_numeric(sec3a['ag3a_73'], errors='coerce')
+    hire_yn = _gate_codes('ag3a_73')
     day_cols = [f'ag3a_74_{task}{g}'
                 for task in (1, 2, 3) for g in ('a', 'b', 'c')]
     wage_cols = [f'ag3a_74_{task}d' for task in (1, 2, 3)]
@@ -2032,15 +2052,17 @@ def plot_labor_for_wave(t, sec3a, colmap):
                            for p in fam_day_prefixes)]
     if fam_day_cols:
         task_gates = ['ag3a_72a', 'ag3a_72e', 'ag3a_72i']
-        held = [g for g in task_gates if g in sec3a.columns]
-        if held and len(held) < len(task_gates):
-            raise KeyError(f'plot_labor {t}: family task gates {held} without '
-                           f'{sorted(set(task_gates) - set(held))}')
+        missing = [g for g in task_gates if g not in sec3a.columns]
+        if missing:
+            # Review of PR 2200, F1: a frame with none of the three used to
+            # apply no gate, and ruling Q5's zeros vanished without a word.
+            raise KeyError(f'plot_labor {t}: family day slots without the '
+                           f'family task gates {missing}')
         # Ruling Q5 (GH #2115, 2026-12-20): the family gate is all three
         # tasks answered No; a missing answer is not No.
-        all_no = np.full(len(sec3a), bool(held))
-        for gate in held:
-            all_no &= pd.to_numeric(sec3a[gate], errors='coerce').eq(2) \
+        all_no = np.ones(len(sec3a), dtype=bool)
+        for gate in task_gates:
+            all_no &= _gate_codes(gate).eq(2) \
                 .fillna(False).to_numpy(dtype=bool)
         fam_days, fam_gate_zero, fam_overruled = gate_days(
             pd.concat([_clamp_days(sec3a[col]) for col in fam_day_cols], axis=1),
@@ -2107,6 +2129,13 @@ def plot_labor_inputs(wave=None):
     Q5), and the family day slots ``ag3a_72{c,g,k}_*`` (2019-20's from
     AG_SEC_3A_time, merged one-to-one on the plot as the wave script does).
     Values are as read, before the 730-day clamp.
+
+    Then each day cell again as it is summed, ``<name>_clamped``: blank below
+    0 or above 730 (:func:`_clamp_days`).  ``member_day_sum`` of a source's
+    ``_clamped`` cells, and ``gate_days`` of them with the as-read cells as
+    ``raw``, give the served ``PersonDays`` (review of PR 2200, F2: 2020-21
+    holds 10 hired cells above 730, on 9 plots).  The as-read columns stay
+    under the original names, so a user can re-derive under another ceiling.
     """
     from lsms_library.paths import countries_root
     named = (['ag3a_73'] + [f'ag3a_74_{task}{g}' for task in (1, 2, 3) for g in 'abcd']
@@ -2126,7 +2155,10 @@ def plot_labor_inputs(wave=None):
             sec = sec.merge(time[['_hh', '_plot'] + slots], on=['_hh', '_plot'],
                             how='left', validate='one_to_one')
         slots = [c for c in sec.columns if family_slot.fullmatch(c)]
-        out = sec[named + slots].copy()
+        cells = [c for c in named if re.fullmatch(r'ag3a_74_[123][abc]', c)] + slots
+        out = pd.concat([sec[named + slots],
+                         pd.DataFrame({f'{c}_clamped': _clamp_days(sec[c]) for c in cells},
+                                      index=sec.index)], axis=1)
         out.insert(0, 'plot_id', sec['_plot'].to_numpy())
         out.insert(0, 'i', sec['_hh'].to_numpy())
         out.insert(0, 't', t)

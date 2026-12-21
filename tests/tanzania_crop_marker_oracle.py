@@ -146,13 +146,18 @@ LABOR_GATE_PRE_SHA256 = '1a29864ffad49ece51568ed3d86c32a7db3916f4f53ceef5ed4aba1
 # for ruling Q5 (2026-12-20): plot_labor_for_wave reads the three family task
 # gates and serves an all-No plot with blank slots as a family 0 keyed
 # gate-zero (reviewed: the family block now goes through gate_days, and the
-# docstring says so).
-LABOR_GATE_SHA256 = 'f8a1098743f9e042543625af56b996d681a60c6dbca8edc8c6c2ead589da0f9f'
+# docstring says so).  Again for the review of PR 2200, F1 (2026-12-20): a
+# frame with family day slots and any of the three gates missing is refused,
+# and a gate answer that is not a code is refused (a nested _gate_codes reads
+# the hire gate and the three family gates; reviewed, docstring extended).
+LABOR_GATE_SHA256 = '23d2dd305aac5db1026f59c0029c38492284e3e63c65ca7b58209a5ab366d4cf'
 # Moved once, for ruling Q5 (2026-12-20): plot_labor_inputs also returns the
 # family task gates ag3a_72a / ag3a_72e / ag3a_72i, the raw variables of the
 # new family gate zeros (reviewed: one list extended, a local renamed, the
-# docstring extended).
-LABOR_INPUTS_SHA256 = '16386a15206193682bc8725becf6308c1489069e0000a574078bfd5bdc0989c5'
+# docstring extended).  Again for the review of PR 2200, F2 (2026-12-20): it
+# also returns each day cell as summed, <name>_clamped (_clamp_days), beside
+# the as-read cell (reviewed: one list and one concat, docstring extended).
+LABOR_INPUTS_SHA256 = '46a11213be594cbeb4b56cf1c12992fffbcdfccbcbb07a87608cadfea47053d7'
 LABOR_GATE_IMPORTS = ('from lsms_library.labor_days import derivation_keys, gate_days\n'
                       'from lsms_library.derivations import union_keys\n')
 

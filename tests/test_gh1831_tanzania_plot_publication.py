@@ -102,6 +102,13 @@ def stock(tmp_path, monkeypatch):
             a.update({"ag3a_72b_1": [51, 52], "ag3a_72f_1": [53, 54],
                       "ag3a_72j_1": [55, 56]})
         else:
+            # The Y5 family block as released: 3 task gates, 30 worker-ID
+            # slots and 30 day slots in the one file (the 2020-21 script
+            # refuses anything else, review of PR 2200, F1).
+            a.update({"ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1]})
+            for task in "bfjcgk":
+                for slot in range(1, 11):
+                    a[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
             a.update({"ag3a_72c_1": [4., float("nan")],
                       "ag3a_72g_2": [2., float("nan")],
                       "ag3a_72k_1": [3., float("nan")]})

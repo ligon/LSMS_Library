@@ -77,6 +77,11 @@ def source_case(kind, *, wave='2020-21'):
     ]])
     if wave == '2020-21':
         raw['ag3a_72c_1'] = [2, 3, pd.NA, pd.NA, 7]
+        # The three family task gates the Y5 file carries beside its day
+        # slots, unanswered here; a frame with day slots and no gates is
+        # refused (review of PR 2200, F1).
+        for gate in ('ag3a_72a', 'ag3a_72e', 'ag3a_72i'):
+            raw[gate] = float('nan')
     else:
         raw['ag3a_72b_1'] = [100, 200, 300, 400, 500]  # roster IDs, never days
     return (wave, raw, dict(hhid='hhid', plot='plot'))

@@ -315,13 +315,42 @@ def test_tanzania_three_family_task_gates_all_no_imply_a_family_zero():
     assert fam["Wage"].isna().all()
 
 
-def test_tanzania_family_gates_apply_only_with_all_three_columns():
-    helper, t, raw, colmap = _tanzania_family_frame(drop=["ag3a_72i"])
-    with pytest.raises(KeyError, match="family task gates"):
+@pytest.mark.parametrize("drop", [["ag3a_72i"], ["ag3a_72a", "ag3a_72e", "ag3a_72i"]],
+                         ids=["one-gate-dropped", "all-gates-dropped"])
+def test_tanzania_family_day_slots_without_all_three_gates_are_refused(drop):
+    """Review of PR 2200, F1: a frame with family day slots and none of the
+    three gates used to apply no gate, and ruling Q5's gate zeros (80 in
+    2020-21) vanished without a word.  Any missing gate is now refused."""
+    helper, t, raw, colmap = _tanzania_family_frame(drop=drop)
+    with pytest.raises(KeyError, match="without the family task gates"):
         helper.plot_labor_for_wave(t, raw, colmap)
-    # A frame with no task gate at all (the invented #905 frames) gets no
-    # gate zero: the all-No plots without days have no family row.
-    helper, t, raw, colmap = _tanzania_family_frame(drop=["ag3a_72a", "ag3a_72e", "ag3a_72i"])
+
+
+def test_tanzania_renamed_family_gates_are_refused():
+    helper, t, raw, colmap = _tanzania_family_frame()
+    raw = raw.rename(columns={g: g.upper() for g in ("ag3a_72a", "ag3a_72e", "ag3a_72i")})
+    with pytest.raises(KeyError, match="without the family task gates"):
+        helper.plot_labor_for_wave(t, raw, colmap)
+
+
+@pytest.mark.parametrize("gate", ["ag3a_72a", "ag3a_72e", "ag3a_72i", "ag3a_73"])
+def test_tanzania_value_labelled_gates_are_refused(gate):
+    """A gate read with its value labels ('yes' / 'no') would coerce to NA,
+    read as unanswered, and drop the rows it decides.  Refused, for the three
+    family gates and the hire gate alike; blank answers are still fine."""
+    helper, t, raw, colmap = _tanzania_family_frame()
+    raw[gate] = raw[gate].map({1: "YES", 2: "NO", 1.0: "YES", 2.0: "NO"}).astype(object)
+    assert raw[gate].notna().any()
+    with pytest.raises(ValueError, match=f"answer\\(s\\) to {gate} are not codes"):
+        helper.plot_labor_for_wave(t, raw, colmap)
+
+
+def test_tanzania_unanswered_family_gates_apply_no_gate():
+    """All three gates present and blank on every plot: no gate zero, and
+    the plots with recorded days keep their sums."""
+    helper, t, raw, colmap = _tanzania_family_frame()
+    for gate in ("ag3a_72a", "ag3a_72e", "ag3a_72i"):
+        raw[gate] = float("nan")
     fam = helper.plot_labor_for_wave(t, raw, colmap).xs("family", level="source")
     assert sorted(fam.index.get_level_values("i")) == ["all-no-days", "all-no-zero", "yes-days"]
     assert (fam["Derivation"] == L.MEMBER_DAY_SUM).all()

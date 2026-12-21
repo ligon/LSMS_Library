@@ -187,6 +187,14 @@
     cell blank, so nothing is summed) carries ::plot_labor::gate-zero alone:
     the hire question, Uganda's 2009-10 / 2010-11 family worker count, and
     Tanzania's three family task gates all answered No (ruling Q5).
+    Tanzania first sets a day cell below 0 or above 730 blank, so such a cell
+    adds nothing to the sum (tanzania._clamp_days, whose ceiling is
+    _PLOT_LABOR_DAY_CEILING): 10 hired cells on 9 plots of 2020-21, none in
+    2019-20 or in the family slots.  Seven of the nine plots are served the sum of their
+    other cells and two are served 0, the other cells being recorded zeros.
+    Tanzania's inputs carry each day cell twice, as read under its own name
+    and as summed under <name>_clamped, so the function applied to the
+    _clamped cells reproduces the served value; Uganda does not clamp.
   function: lsms_library.labor_days:member_day_sum
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -207,6 +215,12 @@
         PersonDays measures person-days, not calendar days
       basis: variable-label
       evidence: "the cells' labels ask days per member (Tanzania 2019-20 AG_SEC_3A_time ag3a_72c_*, Uganda 2019-20 AGSEC3A_1 s3aq33_1) or per category (Tanzania ag3a_74_1a 'Number of days [WOMAN]'; Uganda hired man / woman / child cells)"
+    - text: >-
+        in Tanzania a day cell above 730 (two years of days for one task, one
+        worker category or member, one plot) or below 0 is not a count of
+        days and is left out of the sum, as a blank cell is
+      basis: modelling-choice
+      evidence: "count of 2026-12-20 (review of PR 2200, F2; .coder/ledger/labor-gate-20261220.md): the held 2019-20 and 2020-21 files hold no negative day cell and 10 above 730, all hired cells of 2020-21 after a Yes to the hire question: 5,000 to 450,000.  The ceiling is the library's (tanzania._PLOT_LABOR_DAY_CEILING); no document states one"
 
 ::plot_labor::gate-zero:
   countries: [Tanzania, Uganda]
@@ -288,7 +302,9 @@
     and at least one day cell it gates holds a positive count: the reported days are served
     instead of the 0 the No implies (their sum, which also carries
     ::plot_labor::member-day-sum, where the question has several day cells).
-    A hired Wage is served as recorded, blank where blank.  Before rulings A1
+    A hired Wage is served as recorded, blank where blank.  A No whose only
+    positive cells are ones Tanzania's clamp blanks (below 0 or above 730) is
+    served a blank PersonDays with no key; none is held.  Before rulings A1
     (hire) and Q1 (family) the No won and the row was served 0.  The key
     exists so that these contradictions are counted on every read:
     attrs['derivations'] counts its rows from the served column.

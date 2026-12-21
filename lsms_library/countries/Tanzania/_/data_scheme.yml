@@ -40,7 +40,7 @@ Independent Wave Leaves:
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
       "2019-20": "05f3646ad7079188e8456e4c1b2999f38d9f96038fa517ab4206cb5c9a19b776"
-      "2020-21": "440d9791a839f071868750a614bc15204c4d0b587e3959b35e9349dc543eaf62"
+      "2020-21": "b1a92c84f2b096c23fc78583c32aa39a8daa2a1e5a5ef9e5db82284dc9a0da4e"
   plot_features:
     absent_alias_groups:
       "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
