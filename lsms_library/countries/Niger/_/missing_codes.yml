@@ -37,6 +37,43 @@ decisions:
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
 
+  # ECVMA Section 1 parcel areas (GH #2187, maintainer ruling 2026-12-21,
+  # option (a)): 999,999 m^2 in the farmer's estimate and in the GPS reading
+  # is missing.  Read by Niger/{2011-12,2014-15}/_/plot_features.py only;
+  # 2011-12 reads the English-labelled release of the roster.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q08
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: &s1area
+      - kind: issue
+        locator: "GH #2187, maintainer ruling 2026-12-21 (P7 (a)): decode 999999 as missing in the GPS and farmer-estimate fields of ECVMA Section 1 (2011-12 as01q08/as01q09, 2014-15 AS01Q06/AS01Q07); a code passes the (0, 1000] ha clamp as 100 ha"
+      - kind: field-maximum
+        locator: "999,999 m^2 is the maximum of all four fields; the next values are 700,000 (as01q08), 983,989 (as01q09), 800,000 (AS01Q06) and 989,862 (AS01Q07); the questionnaires and the 2011 enumerator manual (Q1.8, Q1.9) ask both areas in m^2 and print no code for either"
+      - kind: mass-point
+        locator: "999,999 on 114 and 1,610 of 6,664 parcels in 2011-12 (as01q08, as01q09; 39 of the GPS codes on parcels flagged measured) and 29 and 286 of 5,634 in 2014-15 (AS01Q06, AS01Q07; 35 measured); no other value above 500,000 occurs more than once in a GPS field"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- plot_features for the ECVMA visits, from Section 1 (GH #2187)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q09
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *s1area
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q06
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *s1area
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q07
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *s1area
+
   # ECVMA 2011-12 food quantities, both passages: 9,999 (GH #1997).
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
     variable: ms13q03a

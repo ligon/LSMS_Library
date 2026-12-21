@@ -410,6 +410,105 @@ def plot_features_for_wave(t, source, colmap):
     return df
 
 
+#: ECVMA Section 1 code for an area nobody recorded (GH #2187).  Decoded to NA
+#: at the read as a tier-B decision (missing_codes.yml); reaching the builder
+#: means the decision did not fire.
+ECVMA_AREA_CODE = 999999
+
+#: AreaUnit for an ECVMA parcel: both Section 1 areas are asked in m^2.
+ECVMA_AREA_UNIT = 'square metres'
+
+
+def plot_features_for_ecvma(t, src, hh, colmap):
+    """Build ``plot_features`` for one Niger ECVMA wave from Section 1 (GH #2187).
+
+    ``src`` is the wave's passage-1 parcel roster (2011-12 ``ecvmaas1_p1_en``,
+    2014-15 ``ECVMA2_AS1P1``), one row per parcel; ``hh`` is the household id
+    already built from it with :func:`i` (2014-15 passes EXTENSION, GH #679).
+    ``colmap`` names ``passage``, ``field_no``, ``parcel_no``, ``area_est``
+    (the farmer's estimate, m^2), ``area_gps`` (the GPS reading, m^2) and
+    ``gps_measured`` (was the parcel measured: 1 yes, 2 no, 9 missing).
+
+    Niger's EHCVM area rule (:func:`plot_features_for_wave`), with the three
+    changes ruled for #2187 (@ligon 2026-12-21, option (a)):
+
+    - 999999 in either area is missing.  The read decodes it (tier B); a
+      999999 that reaches this function RAISES.
+    - A GPS reading of 0 on a parcel flagged measured is no reading, so
+      ``Area`` falls back to the farmer's estimate there.
+    - ``MeasuredArea`` (the GPS reading alone, hectares; NA where the parcel is
+      not flagged measured, the reading is 0 or missing, or the clamp rejects
+      it) and ``GPSMeasured`` (the flag: True 1, False 2, NA otherwise) are
+      served beside ``Area``.
+
+    ``Area`` is the GPS reading where the parcel is flagged measured and the
+    reading is positive, otherwise the farmer's estimate, both m^2 / 10,000,
+    then the GH #327 clamp to (0, 1000] ha.  A positive reading on a parcel
+    flagged unmeasured is not used, as in EHCVM.  ``AreaSelfReported`` is the
+    clamped estimate.  ``AreaUnit`` is 'square metres' wherever ``Area`` is
+    served.  Section 1 is not mapped to Tenure, TenureSystem, PlotCertificate,
+    SoilType, SoilFertility or Irrigated: those are NA.
+
+    Passage 1 only (the roster is the passage-1 file; a row of another passage
+    RAISES).  One row per parcel: a repeated ``(i, plot_id)`` RAISES.
+    """
+    c = colmap
+    passage = pd.to_numeric(src[c['passage']], errors='coerce')
+    if not (passage == 1).all():
+        raise ValueError(f'{t} plot_features: {int((passage != 1).sum())} Section 1 row(s) '
+                         'outside passage 1')
+    hh = pd.Series(hh, index=src.index)
+    keep = src[c['field_no']].notna() & src[c['parcel_no']].notna() & hh.notna()
+    src, hh = src[keep], hh[keep]
+
+    est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
+    gps = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
+    for name, values in (('area_est', est), ('area_gps', gps)):
+        if (values == ECVMA_AREA_CODE).any():
+            raise ValueError(f'{t} plot_features: {c[name]} still holds the code '
+                             f'{ECVMA_AREA_CODE}; the tier-B decision did not fire')
+    flag = pd.to_numeric(src[c['gps_measured']], errors='coerce').astype('Int64')
+    gps_measured = flag.map({1: True, 2: False}).astype('boolean')
+
+    def clamp(ha):
+        return ha.where(((ha > 0) & (ha <= 1000)) | ha.isna(), pd.NA)
+
+    # A reading counts only on a parcel flagged measured, and 0 there is no
+    # reading (#2187), so Area falls back to the estimate.
+    is_reading = ((flag == 1) & (gps > 0)).fillna(False).astype(bool)
+    reading_ha = (gps / 10000).where(is_reading)
+    est_ha = est / 10000
+    measured = clamp(reading_ha)
+    area = clamp(reading_ha.where(reading_ha.notna(), est_ha))
+    area_unit = pd.Series(ECVMA_AREA_UNIT, index=src.index, dtype='string').where(
+        area.notna(), pd.NA)
+
+    plot_id = (src[c['field_no']].apply(tools.format_id).astype(str) + '_'
+               + src[c['parcel_no']].apply(tools.format_id).astype(str))
+    na_str = pd.Series(pd.NA, index=src.index, dtype='string')
+    na_bool = pd.Series(pd.NA, index=src.index, dtype='boolean')
+    df = pd.DataFrame({
+        't':                t,
+        'i':                hh.values,
+        'plot_id':          plot_id.values,
+        'Area':             area.astype('float64').values,
+        'AreaUnit':         area_unit.values,
+        'AreaSelfReported': clamp(est_ha).astype('float64').values,
+        'MeasuredArea':     measured.astype('float64').values,
+        'GPSMeasured':      gps_measured.values,
+        'Tenure':           na_str.values,
+        'TenureSystem':     na_str.values,
+        'PlotCertificate':  na_bool.values,
+        'SoilType':         na_str.values,
+        'SoilFertility':    na_str.values,
+        'Irrigated':        na_bool.values,
+    }).set_index(['t', 'i', 'plot_id'])
+    if not df.index.is_unique:
+        raise ValueError(f'{t} plot_features: {int(df.index.duplicated().sum())} repeated '
+                         '(i, plot_id); Section 1 is one row per parcel')
+    return df
+
+
 # ---------------------------------------------------------------------------
 # crop_production (GAP 1 — item-level crop harvest at (t, i, plot, crop, u))
 # ---------------------------------------------------------------------------

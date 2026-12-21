@@ -1191,7 +1191,8 @@ Co-propriétaire (co-ownership), mapped to =owned=; 2018-19 has codes
 1-6 only (identical to Mali).  Latitude / Longitude are deferred —
 EHCVM s16a records no decimal-degree parcel GPS.  Pre-EHCVM ECVMA waves
 (2011-12, 2014-15) use a different agriculture instrument and are out of
-scope for this recipe.
+scope for this recipe; since 2026-12-21 they serve Section 1's parcel areas
+under the same rule (GH #2187, below).
 
 * Prices: what Niger can and cannot compare (2026-09-08)
 
@@ -5555,6 +5556,11 @@ price one cut at the other's price.  This country's =u= table keeps the four mea
 
 * 2026-12-20 -- =plot_features= for the ECVMA visits alone is the declared empty frame (GH #1944)
 
+/Superseded 2026-12-21 by GH #2187 (next section): both ECVMA visits now have a
+producer, the registry declares no absence, and an ECVMA-only request takes the
+ordinary route and returns rows.  The proof described here stays in
+=country.py=, unreachable on the shipped config, until it is removed./
+
 *Idiosyncrasy.*  =plot_features= is EHCVM-only: 2011-12 and 2014-15 have no
 wave script and no YAML block, and the country compiler =_/plot_features.py=
 skips them and reads the two EHCVM wave outputs (see "Every country
@@ -5585,6 +5591,87 @@ under =LSMS_NO_CACHE= or the make backend still reaches the compiler.
 Measurements and the hash probe are in
 =.coder/ledger/sweep-nigeria-niger-20261220.md=.  Test:
 =tests/test_gh1944_niger_ecvma_plot_features.py=.
+
+* 2026-12-21 -- =plot_features= for the ECVMA visits, from Section 1 (GH #2187)
+
+*Ruled (@ligon, 2026-12-21, P7 (a)).*  2011-12 and 2014-15 serve =plot_features=
+from Section 1 of the passage-1 agriculture questionnaire, the parcel roster:
+2011-12 =ecvmaas1_p1_en.dta= (the English-labelled release of =ecvmaas1_p1.dta=;
+the data are identical, and 2011-12 =plot_labor= reads the French file),
+2014-15 =ECVMA2_AS1P1.dta=.  One row per parcel; =plot_id= is
+={field}_{parcel}= (=as01q03_as01q05=, =AS01Q01_AS01Q03=), the key
+=crop_production= reads from section 2E; 2014-15's =i= carries EXTENSION, as
+every 2014-15 table does (GH #679).  Builder:
+=niger.py:plot_features_for_ecvma=; wave scripts =2011-12/_/plot_features.py=
+and =2014-15/_/plot_features.py=, both enrolled in =Independent Wave Leaves=,
+which no longer declares =absent_physical_waves=.
+
+*Idiosyncrasies.*
+- Both areas are asked in m^2: the farmer's estimate (2011-12 =as01q08=, 2014-15
+  =AS01Q06=) and the GPS reading (=as01q09=, =AS01Q07=), beside "was the parcel
+  measured?" (=as01q13= / =AS01Q11=: 1 yes, 2 no, 9 missing).  =AreaUnit= is
+  therefore 'square metres' here, against EHCVM's 'hectares'.
+- *999,999 is a code, not an area.*  It is the maximum of all four fields: on
+  114 and 1,610 of 6,664 parcels in 2011-12 (estimate, GPS; 39 of the GPS codes
+  on parcels flagged measured), 29 and 286 of 5,634 in 2014-15 (35 measured).
+  The next GPS values are 983,989 and 989,862 m^2; every GPS value above
+  500,000 but the code occurs once.  999,999 m^2 is 100 ha, which the EHCVM
+  clamp admits.  It is decoded to NA at the read, tier B
+  (=_/missing_codes.yml=); the builder raises if one reaches it.  The 2011
+  enumerator manual (Q1.8, Q1.9) and the questionnaires ask both areas in m^2
+  and print no code for either; the triage note citing the manual (p. 71) for
+  the code is not borne out: the manual documents the fields, not the code.
+- *A GPS 0 on a parcel flagged measured is no reading*: 97 parcels in 2011-12,
+  172 in 2014-15.  =Area= takes the estimate there.  A positive reading on a
+  parcel flagged unmeasured (64 and 105) is not used, as in EHCVM.
+- *One 999,998 in 2014-15 =AS01Q07=*, on a parcel flagged measured whose
+  estimate is 80,000 m^2.  Not ruled; served as recorded, =Area= 99.9998 ha.
+  Open question in the lane ledger.
+
+*The rule* is EHCVM's (=niger.py:plot_features_for_wave=) with the three
+ruled changes: =Area= is the GPS reading where the parcel is flagged measured
+and the reading is positive, else the estimate, both /10,000, then the GH #327
+clamp to (0, 1000] ha.  =MeasuredArea= is the reading alone (NA for a parcel not
+flagged measured, a 0 or decoded reading, or a clamped one); =GPSMeasured= is the
+flag (code 9 NA).  Both are ECVMA-only, optional, and NA in the EHCVM waves.
+=AreaSelfReported= is the clamped estimate.  Section 1 is not mapped to Tenure,
+TenureSystem, PlotCertificate, SoilType, SoilFertility or Irrigated: they are NA
+in both waves (open question: Section 1 asks tenure, soil and water, on codes
+that differ from EHCVM's =harmonize_*= tables).
+
+*Served (cold build, private root):*
+
+| | 2011-12 | 2014-15 |
+|-+-+-|
+| Section 1 parcels (households) | 6,664 (2,339) | 5,634 (2,168) |
+| rows served | 6,664 | 5,630 |
+| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,708 / 1,818 / 104 |
+| flagged measured with no reading (code + zero) | 136 (39 + 97) | 207 (35 + 172) |
+| =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 15 |
+| =AreaSelfReported= | 6,499 | 5,460 |
+| =Area= median, max (ha) | 1.00, 98.40 | 1.17, 99.9998 |
+
+2014-15 serves 5,630 of 5,634 parcels: four carry flag code 9 and no area, so
+every column is NA and the read's =dropna(how='all')= removes them (as it
+removes one content-free 2018-19 parcel, before and after this change).  =v=
+joins for every row.  2E correspondence (raw files): 5 of 2011-12's 6,011 2E
+parcel keys and 97 of 2014-15's 4,378 have no Section 1 row; of the 51 keys
+of 2014-15's split-off households (EXTENSION 2) in 2E, 47 are in Section 1.  On
+the served tables, 5 of 5,897 and 94 of 4,296 =crop_production= plot keys have
+no =plot_features= row.
+
+*Warnings every read of an ECVMA wave now carries.*  Site B: six
+=NullReadWarning=s, one per NA attribute above, naming [2011-12, 2014-15]
+(fatal under =LSMS_READ_STRICT=1=).  Site Q (lower tail of =Area=): 10 rows in
+2011-12 and 8 in 2014-15; no upper-tail ECVMA row.
+
+*Not changed.*  =country.py='s ECVMA absence proof (=_owned_mixed_wave_absences='s
+Niger branch, =_niger_ecvma_plot_features_answer=) and the country compiler
+=_/plot_features.py= (whose bytes that proof pins, and whose docstring still
+says the ECVMA waves are deferred) are untouched; the proof now declines on the
+shipped config.  Measurements, hashes and tests:
+=.coder/ledger/sweep-agw-nigeria-niger-20261221.md=;
+=tests/test_gh2187_niger_ecvma_plot_features.py=.
 
 * 2026-12-20 -- 2014-15 =plot_labor= reads the harvest-stage non-family blocks (GH #2013)
 
