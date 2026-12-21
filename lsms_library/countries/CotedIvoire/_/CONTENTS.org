@@ -285,12 +285,30 @@ No feature is wired to these files and none is proposed here.  A
 candidate, gated on the rural-only caveat above and on identifying the
 variables from the instrument.
 
-** Legacy food_expenditures
+** Legacy food_expenditures (retired 2026-12-20, GH #1904)
 
-Wave-level =_/food_expenditures.py= scripts exist for 1985-86, 1986-87 using the
-=cotedivoire.food_expenditures()= function from =_/cotedivoire.py=. These read =F12A.DAT=
-files as CSV format via =dvc.api.open=. They are legacy scripts and use the retired
-=lsms.tools= package — do not extend them.
+Until 2026-12-20 each of the four 1985-89 waves shipped a =_/food_expenditures.py=
+(1985-86 to 1987-88 read =F12A.DAT= with =HID=; 1988-89 =SEC12A.DAT= with =NH=), all
+unchanged since =9dddd806b= ("Great rearrangement").  The section that stood here said
+two such scripts existed and that they used =cotedivoire.food_expenditures()= and the
+retired =lsms.tools=; in fact there were four, and the function they imported does not
+exist in =_/cotedivoire.py=, so none of them could run.  Their output was also indexed
+=(j, t, m)=, with no household, which is not the =food_expenditures= contract.
+
+They mattered anyway: =Wave.data_scheme= counts every =.py= in a wave's =_/= as a
+declared table, so the four waves declared =food_expenditures= and the coverage matrix
+graded them =dropped= ("declared for wave but absent from built t-index") while
+=food_acquired=, =food_prices= and =food_quantities= were =absent=.  The scripts are
+deleted.  The four cells regrade to =absent= ("source not declared for wave"), and no
+served table changes: all 21 Côte d'Ivoire tables, the derived food and roster tables
+included, are frame-equal and raise the same warnings, cold, base against head (steps
+=ea-base-civ= / =ea-civ-p=; =.coder/ledger/sweep-ehcvm-a-20261220.md=).  The
+1985-89 food recall files are still unwired: =food_acquired= for those waves is the
+open work, and =food_expenditures= would follow from it.
+
+2018-19 still carries its own =_/food_expenditures.py= (its =lsms.tools= call was replaced
+by inline code in =4a59e4189=).  It is not the path the derived table takes, but it keeps
+2018-19 a legacy fallback route (=Country._legacy_can_build=); it is out of #1904's scope.
 
 * Sampling universe, exclusions and sub-samples
 
@@ -948,6 +966,71 @@ no applied line), and it occurs in both vagues and on purchased and
 unpurchased lines alike.  It looks like a placeholder rather than a reported
 quantity, and it drives every CotedIvoire =seed_kg= / =nitrogen_kg= total,
 but no document consulted says so.  Served as recorded; a separate issue.
+[2026-12-20: decoded to missing under ruling Q6 (b); see below.]
+
+*2026-12-20 -- the instrument and the neighbouring columns (GH #1235).*  The
+held CAPI forms (=CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf=, =-VAGUE2.pdf=) give
+=s16Bq03a= one validation, =self>0=, and check =s16Bq07a= and =s16Bq09a=
+against it; there is no default, no range and no code 350 (350 appears in
+those forms only in locality and occupation code lists).  The two Excel
+workbooks are byte-identical and print no code either.  So the instrument does
+not make 350 a sentinel.  The neighbouring columns (raw file, base
+=04325397a=, =scripts-ehcvma/civ350.py=) say it is not a quantity:
+
+- *Unit.*  4,442 of the 4,444 are in =Kilogramme=, including 454 herbicide
+  and 174 pesticide lines; litres are the unit of 5,237 of the 6,815 other
+  lines.
+- *Purchase.*  Where the input was bought and both quantities are in
+  kilograms, the quantity bought equals the quantity used on every decile of
+  the non-350 lines (ratio 1.0 from p10 to p90; 790 lines).  On the 350
+  lines it does not: the median bought is 0.14 of 350 (p10 0.006, p90 0.71;
+  2,432 lines), and the commonest amounts bought are 50, 100, 2, 150 and 1.
+  Only 42 of 2,515 bought 350.
+- *Spread.*  Both vagues (2,478 and 1,966), every input type, 732 of 858
+  grappes (37 grappes and 681 of 4,889 households report 350 on every line),
+  and every source of acquisition.  Not one enumerator or one input.
+
+*Ruled, @ligon 2026-12-20: tier B* (ruling Q6 (b), packet =DECISIONS.org=
+§G9).  =_/missing_codes.yml= (this country's first curated decision file)
+decodes =s16bq03a= code 350 to missing in =2018-19/Data/Menage/s16b_me_CIV2018.dta=
+only, with the evidence above.  The line is kept: =Quantity= is NA, and
+=u=, =Purchased=, =Quantity_purchased= and the gift columns are served as
+before (the quantity bought, =s16bq09a=, is not decided, and neither is any
+other variable).  2021-22 is not decided either: 82 of its 14,648 lines are
+350 (0.6%, near Senegal's 0.5%), all in kilograms (NPK 32, urea 27, seed 21,
+DAP 1, other phytosanitary 1); its neighbouring columns were not examined.
+
+Measured cold in private roots, before and after (step =ea-q6-ba=,
+=scripts-ehcvma/civ1235.py= and =civ1235b.py=):
+
+| 2018-19                     | before    | after     |
+|-----------------------------+-----------+-----------|
+| =plot_inputs= rows          | 11,259    | 11,259    |
+| =Quantity= NA               | 2         | 4,446     |
+| =Quantity= sum (all units)  | 4,035,926 | 2,480,526 |
+| =Quantity= median / p90     | 100 / 350 | 7 / 600   |
+| =seed_kg= households        | 1,122     | 170       |
+| =seed_kg= total (kg)        | 729,913   | 112,163   |
+| =nitrogen_kg= households    | 1,764     | 825       |
+| =nitrogen_kg= total (kg)    | 1,781,030 | 1,603,934 |
+
+Only the 4,444 =Quantity= cells change; every other cell of =plot_inputs=, the
+whole 2021-22 slice and both transforms' 2021-22 frames are equal, and so are
+the other 20 CotedIvoire tables (step =ea-q6-civ=).  A household
+whose every seed line was 350 (936 of 1,173) now has no =seed_kg= row; 115
+households had some seed lines at 350 and some not, and their =seed_kg= is now
+the sum of the lines that remain, a lower bound.  For nitrogen the counts are
+977 and 402 of 2,004 households with a nitrogen-bearing input.  The nitrogen
+total moves less than the seed total because Tonne-unit lines, none of them
+350, carry much of it (125 Tonne NPK rows are 38.2% of the NPK slot's
+kilograms, § GH #1445).  The quantity screen
+names the same 7 =Quantity= rows in 2018-19 before and after (one reference
+moves, NPK 1,350 -> 2,100 kg).  Each read of the file files a tier-B report
+(=missing_code_reports(country='CotedIvoire')=).
+
+Cost: =missing_codes.yml= is a named build input of every CotedIvoire wave, so
+all CotedIvoire hashes move (one CotedIvoire re-warm) and no other country's.
+
 
 *Not changed.*  =Purchased= / =Quantity_purchased= read =s16bq05= /
 =s16bq07a=, the gift flag and gift quantity (the #1188 finding applies by

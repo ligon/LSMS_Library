@@ -1295,6 +1295,28 @@ pre-fix config).
   production and of gifts is on the floor in every passage.  Sizing this is
   open work.
 
+** 2026-12-20 -- the four fraction labels are exact sizes for Metrology only (GH #2035)
+
+Section C's unit codebook (=categorical_mapping.org=, table =u=) names four
+fractions of a metric unit: =demi kg= (=Demi-Kg=), =quart de kg=
+(=Quart-Kg=), =demi litre= (=Demi-Litre=) and =quart de litre=
+(=Quart-Litre=).  They occur in passage 1 only, the one passage with a
+quantity grid, in all three blocks (=uachat=, =uautocons=, =ucadeau=):
+17,333 positive reports (5,815 / 4,640 / 1,576 / 5,302).  Since =5fb736505=
+(merged in =6a8ec9b66=, 2026-12-18) =_food_iu._read_size= reads each label,
+whole, as 0.5 or 0.25 kg or litre, so =units='iu'= and =Metrology= resolve
+them.  The lookup is exact, so =Demi-Yorouba=, =Quart-Yorouba= and other
+fractions of a container keep the qualifier guard.
+
+*The kilogram modes do not use this.*  =KNOWN_METRIC= was not touched, so
+=food_quantities(units='kgs')= and every =kg= price still INFER a factor for
+these four labels from the price ratio.  Measured at base (metrology lane
+ledger, =sweep-metrology-20261218.md=, residual 1): the median served factor
+is 0.375 kg for =Quart-Kg= and 0.46 for =Quart-Litre= (1.5x and 1.8x the
+stated size); =Demi-Kg= and =Demi-Litre= are served 0.5 at the median.
+Teaching the ladder these labels would move served kilograms, which is a
+corpus decision and has not been made.
+
 * 2026-12-16 -- Section 7B purchase amounts and quantity denominators (GH #1985, #2087, #2088)
 
 The 2018-19 questionnaire and both 2021-22 components ask for a last bill,
@@ -5421,6 +5443,28 @@ price it as missing.  =derivation_inputs= still serve the stored 9,999
 stored, so its counts still see the two panel bills, as it sees the
 file before any later country rule.
 Native reads: =get_dataframe(..., missing_codes=False)=.
+
+* 2026-12-20 -- =plot_labor= 2018-19: the form's "Jours" is a total, the script reads days each (GH #2009)
+
+=2018-19/_/plot_labor.py= serves hired =PersonDays= as the sum of =a x b= over 16A.39/41/43, with
+=b= read as "days each".  The EHCVM forms and the EHCVM2 enumerator manual
+(=2021-22/Documentation/manuelagent_ehcvm2_version_v2.pdf=, PDF pp. 123-124) define =b= as "le
+nombre de jours total effectué par chaque catégorie", and for 16A.41 add "demander globalement le
+nombre de jours consacrés par chaque catégorie".  Read literally, =a x b= counts each worker =a=
+times over.  The data do not follow the form either: =b < a= (impossible for a total) on 811 of the 1,801
+men's preparation cells with both (=s16aq39*_1=).  The pay test does not decide it here: within a
+household, the daily wage =c/(a b)= is closer to the household's own one-worker wage than =c/b= in
+48% of 217 comparisons, a coin flip (in Mali and Niger 52-78%, leaning to days per worker).
+Nothing is changed here; the question is put to the maintainer for Burkina Faso, Mali and Niger
+together (=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6 Q1).  Mali's EHCVM waves serve hired =Wage=
+and leave hired =PersonDays= NA until it is ruled.
+
+*Ruled, @ligon 2026-12-20* (ruling Q1 (a), packet =DECISIONS.org= §G9): serve =a x b=.  So this
+country's served hired =PersonDays= stands, and Mali's EHCVM waves now serve the same construction
+(=Mali/_/CONTENTS.org=, GH #2009).  The ruling makes =a x b= a REGISTERED derivation naming the
+conflict with the printed form, for Burkina Faso, Mali and Niger; the key, with the U3
+member-day-sum stamp for the family rows (ruling Q5), lands in the "plot_labor keys" follow-up
+after the labour lane's PR merges.  Nothing served changes here.
 
 * 2026-12-17 -- Two spellings of one sack in 2021-22's purchase unit (issue 1965)
 
