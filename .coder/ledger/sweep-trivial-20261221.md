@@ -59,12 +59,13 @@ Commits on `sweep/trivial-20261221` (base `2772e8a67`), one per issue:
 | `0aa4dd426` | #740 | 1 | `Pakistan/_/CONTENTS.org` |
 | `1c164aced` | #1454 (part) | 2 | `GhanaLSS/_/no_kg_factor.yml` |
 | `9fffefef5` | #1122 | 2 | GhanaLSS 1987-88 / 1988-89 `_/plot_labor.py` docstrings, `GhanaSPS/_/data_scheme.yml` comment |
+| `0b3836c30` | #1122 | 2 | the same two docstrings: no longer assert there is no canonical `Columns` entry |
 | `c1fde8b2e` | #2078 follow-up (residual item 4) | 2 | Malawi 2016-17 / 2019-20 `_/mapping.py`, `tests/test_gh2078_malawi_fies_codes.py` |
 | `181108d43` | #1726 | 3 | `transformations.py`, `tests/test_food_kg_size_pool.py`, `tests/test_ehcvm_7day.py`, `Guinea-Bissau/_/CONTENTS.org` |
 
 Out of the batch: #2162 (the coordinator dropped it: PR #2213 resolves it);
-#2122 (already done in `bf79a0b28` on `sweep/uganda-rulings-20261220`, PR
-#2206); #1965 (no code, below); #2163 (verify only, below).
+#2122 (the coordinator dropped it: `bf79a0b28` in PR #2206 resolves it; no
+#2122 change was ever committed on this branch); #1965 (no code, below); #2163 (verify only, below).
 
 ### Hash probe (`scripts-ugr/hashprobe.py`: 559 `_table_cache_hash`, 2,345 `Wave._input_hash`, 45 `build_transforms_fingerprint`, 38 `framework_imports_fingerprint`)
 
@@ -117,7 +118,11 @@ which said the declared labels are the raw `u`.  It now says they are what
 `food_kg_factors` sees on the Country path, the SERVED `u`, and that none of
 the six declared units has a `u` row, so the raw and served spellings agree.
 Idiosyncrasy: GhanaLSS's egg `Kilogram` rows price at the per-egg price (GH
-#1042).  YAML parses to base's dict; 0 hashes.  Nothing served can move.
+#1042).  YAML parses to base's dict; 0 hashes.  Nothing served can move.  The
+brief's premise that global `u.org` still carried the stale prose was itself
+stale (fixed in `2e154dfea`), so this rider moved 0 hashes, not every
+country's.  No GhanaLSS `CONTENTS.org` entry: its `no_kg_factor` text
+(lines 2257-2268) makes no raw-versus-served claim.
 
 **CLAUDE.md / AGENTS.md (flag, not edited).**  Line 804 of both still says
 "`categorical_mapping/u.org` and `GhanaLSS/_/no_kg_factor.yml` still say the
@@ -151,7 +156,15 @@ farm or plot roster (`Farm-level` is structural); GhanaSPS's `plot_labor` is a
 melt across column groups in all three waves.  The scripts' ASTs without
 docstrings equal base's; `data_scheme.yml` parses to base's dict.  Cold, base
 `b19d9b3f4` against the edit: GhanaLSS `plot_labor` 6,042 rows and GhanaSPS
-`plot_labor` 89,887, frame-equal with attrs.
+`plot_labor` 89,887, frame-equal with attrs.  **Follow-up `0b3836c30`:**
+`9fffefef5` added "There is still no canonical `Columns` entry", true at base
+but not after `sweep/labor-gate-20261220`, which adds `Columns: plot_labor`
+(an optional `Derivation`, `data_info.yml:2018` there); merged later, it would
+have made the docstring stale again at the cost of another GhanaLSS re-warm.
+Now: "The measure columns are as each country declares them in its
+`data_scheme.yml`."  Same files, no new hash.  No GhanaLSS / GhanaSPS
+`CONTENTS.org` entry: `GhanaLSS/_/CONTENTS.org:5337` already records the GH
+#569 registration; only the hashed comments were stale.
 
 ### Malawi FIES (class 2; item 4 of the residual drafted on `sweep/mwe-followup-20261220`)
 
@@ -182,9 +195,15 @@ against the edit (steps `triv-gb-base` / `triv-gb-head`): `food_acquired`
 (`kg_factor_sources`, `kg_factor_size_pool`: labels Copo, Corda, Pacotinho,
 Unidade, 64,002 rows, both arms); `food_prices(units='kgprice')` raises
 `UnitsUnavailableError` in both (no `Price`).  The 28 rows carry kilograms in
-both arms.  `Inteiro` occurs in no other country's config; the three
-re-warmed countries' served frames were not rebuilt (a row can move only on a
-label ending `(Inteiro)`).  Cost as the issue states: 75 / 503 / 0 / 3,
+both arms.  **Ethiopia, GhanaLSS and Uganda were NOT rebuilt.**  Why nothing
+else can move: the vocabulary's one consumer is `_unit_size_base`
+(`transformations.py:2276`, used at `:2348`), which acts only on a label
+matching `^(.+) \(([^()]*)\)$` whose suffix is exactly a word of the set, so
+the edit can change a row only where a served `u` ends `(Inteiro)`; the
+pinned EHCVM size sets (`test_ehcvm_7day.SIZES`) list `Inteiro` for
+Guinea-Bissau alone.  (The commit message's "`Inteiro` occurs in no other
+country's config" is true but is not the evidence: Guinea-Bissau's own label is
+not in config either; it comes from the raw value labels.)  Cost as the issue states: 75 / 503 / 0 / 3,
 identical to the `food_kg_factors` no-op control.  Mutant (drop the word)
 caught by `test_the_vocabulary_is_the_delivered_sizes`.
 
@@ -240,11 +259,16 @@ Recommend closing.
    and re-warms Ethiopia, GhanaLSS and Uganda cold (75 / 503 / 0 / 3).  It
    should merge only with a release that re-warms those three anyway; if the
    release does not, hold or revert `181108d43` alone.
-3. **#1965: close with no code?**  Recommended (census above).  The
-   alternative, a digit-letter fold in `_unit_key`, serves 0 new rows today and
-   re-warms eight EHCVM countries; its only value is insurance against a future
-   release spelling a code two ways, which the per-wave formatter pattern
-   already handles where it occurs.
+3. **#1965: a decision, not a closed item.**  The maintainer approved a
+   `_unit_key` change (collapse a space between a digit and a letter); I made
+   none, and ask to close with no code instead.  Reason: `c020fccc4` already
+   serves the issue's 7 rows, and my raw-file census of all 17 EHCVM `s07b`
+   files finds no other row the fold would gain, so the change would serve 0
+   new rows today and re-warm eight EHCVM countries (180 / 360 hashes,
+   `c020fccc4`'s measurement).  Its only value is insurance against a future
+   release spelling one code two ways, which the per-wave formatter pattern
+   handles where it occurs.  If you still want the fold, it is one line plus a
+   test, and it belongs with a release that re-warms the EHCVM countries.
 4. **The mwe-followup residual** (drafted in `.coder/ledger/mwe-followup-20261220.md`
    §6): item 4 is done here; file the residual with items 1-3 only.
 
@@ -254,17 +278,17 @@ Recommend closing.
 >
 > - Resolves #740 -- `b19d9b3f4`, `0aa4dd426`: Pakistan `cluster_features` test: xfail removed; no grain report on a fresh read; `sample()` agrees on the 300 clusters.  Cold, private root: 10 passed.  0 hashes.
 > - Addresses #1454 -- `1c164aced`: `GhanaLSS/_/no_kg_factor.yml` now says the ladder sees the served `u` (the stale-prose item's leftover; `u.org` was fixed in PR #1647).  The four residuals in the title remain open.  0 hashes.
-> - Resolves #1122 -- `9fffefef5`: the three stale `plot_labor` registration comments (GhanaLSS 1987-88 and 1988-89 docstrings, GhanaSPS `data_scheme.yml`).  Also the same docstrings' first line, which said there was no plot level (`plot_id='Farm-level'`).  Served frames equal.  35 table / 44 wave hashes (GhanaLSS, GhanaSPS).
-> - Follow-up to #2078 -- `c1fde8b2e`: Malawi IHS4 / IHS5 FIES helpers: the comment states the real rule, and `FiesCodeError` quotes the value as read.  Item 4 of the residual drafted from the PR #2199 review.  `food_security` frame-equal.  26 table / 52 wave hashes (Malawi).
+> - Resolves #1122 -- `9fffefef5`, `0b3836c30`: the three stale `plot_labor` registration comments (GhanaLSS 1987-88 and 1988-89 docstrings, GhanaSPS `data_scheme.yml`).  Also the same docstrings' first line, which said there was no plot level (`plot_id='Farm-level'`), and no claim that a canonical `Columns` entry is absent (`sweep/labor-gate-20261220` adds one).  Served frames equal.  35 table / 44 wave hashes (GhanaLSS, GhanaSPS).
+> - Follow-up to #2078 (closed) -- `c1fde8b2e`: Malawi IHS4 / IHS5 FIES helpers: the comment states the real rule, and `FiesCodeError` quotes the value as read.  Item 4 of the residual drafted from the PR #2199 review.  `food_security` frame-equal.  26 table / 52 wave hashes (Malawi).
 > - Resolves #1726 -- `181108d43`: `Inteiro` in `_UNIT_SIZE_WORDS`; test exception removed.  Guinea-Bissau food tables frame-equal (28 served `Carcaça (Inteiro)` rows, same kilograms).  75 table / 503 wave / 3 framework hashes (Ethiopia, GhanaLSS, Uganda), as the issue says.
 >
-> Not in this PR: #2122 (in PR #2206), #2162 (PR #2213), #1965 and #2163 (already resolved on development; close comments drafted).
+> Not in this PR: #2122 (in PR #2206), #2162 (PR #2213), #2163 (resolved by PR #2164; close comment drafted), #1965 (its 7 rows resolved by `c020fccc4`; closing it with no `_unit_key` change is a decision for the maintainer, ledger §6).
 >
 > **Served:** nothing moves.  Cold builds in private roots, base `b19d9b3f4` against each edit: GhanaLSS and GhanaSPS `plot_labor`, Malawi `food_security`, Guinea-Bissau `food_acquired` / `food_quantities(units='kgs')` / `food_prices()` / `food_expenditures()` all frame-equal, attrs included.
 >
-> **Cache (559 / 2,345 / 45 / 38 probed):** batch 114 / 555 / 0 / 3 -- Ethiopia, GhanaLSS, GhanaSPS, Malawi, Uganda; class 1 moves 0.  Positive control, a no-op in `food_kg_factors`: 75 / 503 / 0 / 3.  Every moved hash is a re-warm the release pays anyway.
+> **Cache (559 / 2,345 / 45 / 38 probed, head against base):** batch 114 / 555 / 0 / 3 -- Ethiopia, GhanaLSS, GhanaSPS, Malawi, Uganda; class 1 moves 0.  Positive control, a no-op in `food_kg_factors`: 75 / 503 / 0 / 3.  Every moved hash is a re-warm the release pays anyway.
 >
-> **Tests:** 412 passed, 4 skipped over the touched and neighbouring files (data-free tier; node, private root); the Pakistan file 10 passed cold and warm.  Mutants caught: FIES message (both waves), `Inteiro` removed, a Pakistan cluster with conflicting `Rural`, swapped province labels.
+> **Tests:** at the head, cold in a private root, the touched and neighbouring files with their real-data tiers: 577 passed, 4 skipped, 0 failed; the Pakistan file alone 10 passed cold and warm.  Mutants caught: FIES message (both waves), `Inteiro` removed, a Pakistan cluster with conflicting `Rural`, swapped province labels.
 >
 > **Merge-tree:** clean against every `sweep/*` branch except `sweep/followups-20261219` and `sweep/review-followups-20261219`, which conflict with base `2772e8a67` itself on files this PR does not touch.
 >
@@ -276,22 +300,32 @@ Recommend closing.
 
 **#1965**
 
-> Resolved on development by `c020fccc4` (issue 1965): a Burkina Faso 2021-22 `LastPurchaseUnitCode` formatter puts `s07bq07b` on `s07bq03b`'s spelling, so the 7 purchases are valued (+66,585 FCFA cross-section, +8,625 panel, measured cold; nothing else moved), pinned by `tests/test_issue1965_burkina_unit_spelling.py`.
+> Resolved on development by `c020fccc4` (issue 1965): a Burkina Faso 2021-22 `LastPurchaseUnitCode` formatter puts `s07bq07b` on `s07bq03b`'s spelling, so the 7 purchases are valued (+66,585 FCFA cross-section, +8,625 panel; nothing else moved -- that commit's own cold measurement), pinned by `tests/test_issue1965_burkina_unit_spelling.py`.
 >
 > The other ask, "measure the served change in every EHCVM country": all 17 EHCVM `s07b` files (Benin, Burkina Faso, Côte d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal, Togo), read raw, before any wave formatter.  Folding a space between a digit and a letter in `_unit_key` gains matches only in Burkina 2021-22 (cross-section 6, panel 1) -- exactly the rows `c020fccc4` already serves -- loses none, and folds no two labels of one variable together.  Dropping all whitespace would be wrong: it folds Benin 2021-22 `sac 2 5 kg` onto `sac 25 kg` and Côte d'Ivoire 2018-19 `sac 4 5 kg` onto `sac 45 kg`.  A `_unit_key` change would serve nothing new and re-warm eight countries (180 table / 360 wave hashes, measured in `c020fccc4`), so none is made.  Measured 2026-12-21, fast-track batch (`.coder/ledger/sweep-trivial-20261221.md`).  Closing.
 
 **#2163**
 
-> Done by `9ee9091d1` (on development): the 2018-19 `LastPurchaseUnitCode` formatter reads code 129's `paquet (250 g)` on `s07bq03b`'s `paquet`, and the 2021-22 `u` table serves `129. paquet (250 g)` as `Paquet`.  Checked cold in private roots, `256224438` against `9ee9091d1`:
+> Done in PR #2164: `9ee9091d1` (the 2018-19 `LastPurchaseUnitCode` formatter reads code 129's `paquet (250 g)` on `s07bq03b`'s `paquet`, and the 2021-22 `u` table serves `129. paquet (250 g)` as `Paquet`), with the tests in `b3d3c4d1f` (`tests/test_issue2163_senegal_paquet.py`), the `Senegal/_/CONTENTS.org` entry in `73ccffd1f`, and review round 1 in `688b84678`.  Re-measured cold in private roots, `256224438` against `9ee9091d1` (the fix and its parent; not today's development):
 > - `food_acquired` 436,515 rows both sides; `Expenditure` NA -> value on 5,790 2018-19 purchases, +4,846,122.38 FCFA; no other column differs; the 5,954 2021-22 rows are relabelled 1:1.
 > - `food_expenditures` 2018-19 149,432 -> 155,222 rows, 147,339,570.63 -> 152,185,693.01 FCFA; 2021-22 unchanged (170,202; 182,628,296.39).  `food_prices` 2018-19 149,432 -> 155,222, 2021-22 170,321.
-> - `units='iu'` 2021-22 kilograms 355,933.9 -> 350,048.0 (code 129: 9,070.3 -> 3,185.0); default `food_quantities` 436,266 rows both sides, 33 rows move from no factor to a factor.
-> - `community_prices`, `crop_production`, `plot_inputs`, `livestock` frame-equal (the PR's ledger lists 18 such tables).
-> - Hashes: Senegal only (22 / 22 table, 44 / 44 wave), per the PR's ledger; `9ee9091d1` touches only Senegal files.
+> - `units='iu'` 2021-22 kilograms 355,933.9 -> 350,048.0, -5,885.9 (the PR ledger puts code 129 at 9,070.3 -> 3,185.0, -5,885.3; I measured the wave total, not the code-129 rows); default `food_quantities` 436,266 rows both sides, 33 rows move from no factor to a factor.
+> - Rebuilt and frame-equal: `community_prices`, `crop_production`, `plot_inputs`, `livestock` (4 of the 18 the PR's ledger lists).
+> - Hashes not re-probed: the PR's ledger has Senegal only (22 / 22 table, 44 / 44 wave), and `9ee9091d1` touches three files, all Senegal's.
 >
-> Every figure in `Senegal/_/CONTENTS.org`'s 2026-12-18 entry matches.  The other two code-equal pairs (`Bouteilles`, `paquet (1 kg)`) stay undecided, as ruled.  Closing.
+> Every food figure the issue asks for, as `Senegal/_/CONTENTS.org`'s 2026-12-18 entry states it, matches the rebuild.  The other two code-equal pairs (`Bouteilles`, `paquet (1 kg)`) stay undecided, as ruled.  Closing.
 
 **#2122**: no comment from this batch; it closes with PR #2206 (`bf79a0b28`).
+
+## Semantic check against other branches
+
+`git grep` on `ehcvm-b`, `mwe-followup`, `framework-g123`, `labor-gate` and
+`uganda-rulings` for `Inteiro`, `SIZES_NOT_YET_IN_THE_VOCABULARY`, `FIES
+answer` and `_fies_code`: every hit is base content those branches do not
+change.  Over every `origin/sweep/*` branch, the only ADDED line matching any
+of them is mwe-followup's `test_fies_code_error_subclasses_exception_directly`
+(a substring match; it asserts the class's bases, unaffected here).  No branch
+pins the old behaviour.
 
 ## Tests (node, private root, BLAS pinned, `-n 2 --dist=loadfile`)
 
@@ -304,6 +338,12 @@ and 2019-20 (pass the float) both caught by
 `test_the_error_quotes_the_value_as_read`; `Inteiro` removed caught by
 `test_the_vocabulary_is_the_delivered_sizes`.  #740: step `triv-740` (above).
 `git diff --check 2772e8a67 HEAD` clean.
+
+**At the committed head `0b3836c30`** (step `triv-head`, cold private root,
+`-n 3 --dist=loadfile`, real-data tiers included): the same seven files plus
+`tests/test_pakistan_cluster_features.py`: 577 passed, 4 skipped, 0 failed
+(18 min 47 s).  Head probe against base: 114 / 555 / 0 / 3, as above; against
+`181108d43` only GhanaLSS's 22 / 44 move again (the follow-up's two files).
 
 ## Merge-tree (`git merge-tree --write-tree`, read-only)
 
