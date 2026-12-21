@@ -558,6 +558,18 @@ Ethiopia's no-quantity seed lines are mostly tree crops (`pp_s4q13` = Yes;
   (§ Hashes: a no-op in `food_kg_factors` moves 75 / 503 / 0 / 3, Ethiopia,
   GhanaLSS and Uganda); the round-1 edits are in the same three functions whose
   no-op moved nothing.
+- **At `240152ae3`** (the third round-1 commit: docstrings, guide and ledger
+  only), step `ip-r1-head`: data-free tests 125 passed; the 28 results
+  identical as above; hashes against base `04325397a` 0 of 559 / 2,345 / 45 /
+  38; the transform-surface suite (`tests1.sh`, 28 files, warm head-build
+  root) 975 passed, 9 skipped (warm-cache gates), 0 failed.
+- **Merge-tree** at `240152ae3` against every local and `origin/` sweep
+  branch: clean except `sweep/followups-20261219` and
+  `sweep/review-followups-20261219`, which conflict with base `04325397a`
+  itself on five files this branch does not touch (`AGENTS.md`, two
+  metrology docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`).
+  Clean against `sweep/uganda-rulings-20261220` (PR #2206, which edits the
+  `fertilizer_rate` docstring too).
 
 ## §6 Open questions for the human
 
