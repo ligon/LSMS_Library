@@ -3681,6 +3681,41 @@ and the own sold-kg ONE-UML/TOTAL disagreement remain in force. Whole GH
 #1530 remains open; the finite residual is own16A inclusion and executed
 collection/export handling, not a demonstrated crop decoder or mapper defect.
 
+* 2026-12-21 -- 2021-22 stock units 100 and 128 are on no card (GH #2137)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+=s16d_me_ner2021.dta= asks, per household and crop, whether part of this
+campaign's production is in stock (16D.12, =s16dq12=), how much (16D.13a,
+=s16dq13a=), in which unit (16D.13b, =s16dq13b=) and in what state (16D.13c,
+=s16dq13c=).  No Niger table reads these columns (=rg -i 's16dq1[23]'= over
+=lsms_library/= at =5b50bfdea=), so the codes below reach nothing served.
+
+Reproduced on 2026-12-21 as GH #2137 counts them: numeric read, then exact
+duplicates dropped on all columns (the sale-repeat rule of the section
+above), 12,232 rows to 8,903.  4,407 have a positive =s16dq13a=.  Their
+=s16dq13b=: 1 Kg 224, 2 Botte 1,873, 3 tiya 1,528, 4 tongolo 2, 5 sac de
+50kg 212, 6 sac de 100kg 346, 7 panier 211, and two codes with no value
+label, =128= on 10 records and =100= on 1.  The released card labels 1-7
+and 9 (Autres).  All 11 answer 16D.12 Oui, are unique by household and
+crop, hold 1 to 76 units (median 8), and are 8 sorghum, 2 millet and
+1 cowpea records; 16D.13c is épis/coques/panicules on 10 and grains on 1.
+
+Questionnaire check: both printed household questionnaires
+(=ner_ehcvm2_qnr_men_excel_vague1.pdf= and =..._vague2.pdf=, PDF p.84)
+list the 16D.13 units as 1 Kg, 2 Botte, 3 tiya, 4 tongolo, 5 sac de 50kg,
+6 sac de 100kg and 7 panier, with no 9, 100 or 128.  In the printed
+questionnaire 128 appears only as an equipment code (Faucheuse, p.96),
+which says nothing about a stock unit.  The meaning of 100 and 128 is not
+established; the producer's CAPI choice list for 16D.13b is the missing
+evidence.
+
+A reader of the stock component (none exists; the crop_disposition
+design's Niger stage would be the first) must keep the raw code, keep an
+unresolved unit distinct from a zero stock and from a missing answer, and
+never give it a mass, another question's unit, or 0 on the number alone.
+Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-11-09 -- Recorded onion planting months and module provenance (GH #1554)
 
 Bounded own-source diagnosis =a7536cfa330e16c6330f2107234ab324ebead2aa=,
