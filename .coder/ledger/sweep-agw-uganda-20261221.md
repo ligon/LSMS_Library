@@ -195,3 +195,56 @@ screen passes the gate.
   wave), so 999 2019-20 households are now NA rather than 0. Check whether
   the release dropped the amounts or the question was skipped (CAPI routing),
   and whether another 2019-20 file holds them."
+
+---
+
+## #2230 -- crop_production.harvest_year
+
+### Idiosyncrasy named (CONTENTS.org read first)
+
+- CONTENTS.org's visit mapping (#2151) cites the harvest START-year fields
+  (`a5?q6e_1`, `s5?q06e_1_<slot>`); the END-year fields are their `f`
+  twins, confirmed from the labels (step `agwu-meta`,
+  `out/agwu-meta/agsec5_dates.txt`): 2013-14 / 2015-16 `a5aq6f_1` /
+  `a5bq6f_1` "In what year did the harvest end?"; 2018-19 `s5?q06f_1_<slot>`
+  "6f_1. In what year did the harvest end? (YY)"; 2019-20 "6f1. Year harvest
+  ended (..., condition<slot>)".
+- 2015-16's month is a running index (#1955) masked to 1-12, so the year is
+  served on its own there; where the index is 1-12 it agrees with the year
+  (index 12 = December 2014 carries 2014 on 5,534 of 5,587 visit-A rows).
+- 2005-06 to 2011-12 record no harvest year (2010-11 / 2011-12 the month
+  only, #1987): NA.
+- 2019-20 5A part-harvest slots `_11` / `_21` stay unread (#647 ruling).
+
+### Measured (cold, private roots; base `agwu-b0` at `8034b77db`, head step `agwu-w3`)
+
+`Country('Uganda').crop_production()`: 156,351 rows both sides; head minus
+`harvest_year` is `assert_frame_equal` to base (every other column, every
+key). Rows with a year / rows (modal year): 2013-14 A 8,752 / 8,759 (2013),
+B 8,481 / 8,887 (2013); 2015-16 A 10,674 / 10,676 (2014), B 8,962 / 8,963
+(2015); 2018-19 A 7,138 / 7,153 (2017), B 8,472 / 8,477 (2018); 2019-20 A
+8,358 / 8,367 (2018), B 8,675 / 8,679 (2019); 0 in 2005-06 .. 2011-12.
+No missing-value code in any year field. December-January order (step
+`agwu-a1`): see CONTENTS.org. crop_production is not pinned in
+`uganda_baseline.json`.
+
+### Tests and mutants
+
+`tests/test_gh2230_uganda_harvest_year.py`: 5 synthetic, 2 wiring, 8 held
+(per wave and visit: frame-equal without the year, mode of the year). With
+`test_gh1204` (NATIVE_COLUMNS + fixture updated), `test_gh2153`,
+`test_gh2152`, `test_gh1987`, `test_gh2129`, `test_schema_consistency`: 366
+passed, 0 skipped. Mutants of `uganda.py`, 5 of 5 killed: Y1 year not read;
+Y2 year masked to 2000-2030; Y3 a named year column not required; Y4 slot 1's
+year read for slot 2; Y5 column order.
+
+### §6 questions (#2230)
+
+- **Q3 (impossible years).** 12 served rows hold a value that cannot be a
+  year: 2013-14 B 150, 2041, 2301; 2018-19 B 201, 1500, 2818 x2; 2019-20 A
+  24, 100; 2019-20 B 201, 2819 x2 (plus real years far from the season,
+  such as 2001, 2010 and 2012). Options: (a) as committed,
+  served as recorded (crop dates are served as recorded, #1955); (b) mask to
+  NA outside a window (e.g. reference year -1 .. +2) and count. Recommend
+  (a): a consumer bounding completion dates can apply its own window, and
+  12 of 69,512 rows. Cost of (b): a window per wave, one test, one re-warm.

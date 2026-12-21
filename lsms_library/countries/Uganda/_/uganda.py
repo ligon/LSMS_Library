@@ -2334,7 +2334,9 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``Quantity`` (Float64), ``Quantity_sold`` (Float64),
         ``Value_sold`` (Float64), ``Unit_sold`` (string, the unit the SALE
         was reported in -- GH #824), ``Condition_sold`` (string),
-        ``harvest_month`` (Int64 1-12), ``intercropped`` (boolean),
+        ``harvest_month`` (Int64 1-12), ``harvest_year`` (Int64, the year
+        the harvest ENDED as recorded, Q6f_1; 2013-14 on, NA where the wave
+        or the slot records none, GH #2230), ``intercropped`` (boolean),
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
         column or the household reported none), ``KgFactor_sold`` (Float64,
         the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
@@ -2522,6 +2524,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             else:
                 hm = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='Int64')
 
+            # The year the harvest ENDED, as recorded (GH #2230): no range
+            # mask -- an implausible year is served as the survey holds it
+            # and counted in CONTENTS.org, as the other crop dates are.
+            if cond.get('year'):
+                hy = _to_int_code(_require(df5, cond['year'], ws, 'harvest year'))
+            else:
+                hy = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='Int64')
+
             # SURVEY-REPORTED kg per one native unit (UNPS q6d).  Independent
             # of the unit LABEL, so it is the only kg basis available for a
             # wave-season whose unit column the extract dropped (2018-19
@@ -2575,6 +2585,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'Unit_sold':     usold.values,
                 'Condition_sold': csold.values,
                 'harvest_month': hm.values,
+                'harvest_year':  hy.values,
                 'KgFactor':      kgf.values,
                 'KgFactor_sold': kgfs.values,
                 'KgFactor_raw':  kgfr.values,
@@ -2596,8 +2607,8 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             pieces.append(piece)
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-            'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor',
-            'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
+            'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
+            'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -2624,6 +2635,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     df['Quantity_sold'] = pd.to_numeric(df['Quantity_sold'], errors='coerce').astype('Float64')
     df['Value_sold'] = pd.to_numeric(df['Value_sold'], errors='coerce').astype('Float64')
     df['harvest_month'] = pd.to_numeric(df['harvest_month'], errors='coerce').astype('Int64')
+    df['harvest_year'] = pd.to_numeric(df['harvest_year'], errors='coerce').astype('Int64')
     df['intercropped'] = df['intercropped'].astype('boolean')
     df['KgFactor'] = pd.to_numeric(df['KgFactor'], errors='coerce').astype('Float64')
     df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'], errors='coerce').astype('Float64')
@@ -3012,18 +3024,22 @@ CROP_COLMAPS = {
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2013-14': {
+        # `year` -- GH #2230.  a5aq6f_1 / a5bq6f_1, "In what year did the
+        # harvest end?" (2013-14 and 2015-16), beside the month a5?q6f.  The
+        # START year (a5?q6e_1) is not served.  2009-10 to 2011-12 record no
+        # harvest year, so harvest_year is NA there.
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'year': 'a5aq6f_1', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'year': 'a5bq6f_1', 'kg_factor': 'a5bq6d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -3031,20 +3047,22 @@ CROP_COLMAPS = {
     },
     '2015-16': {
         # kg_factor_sold: Q7d, 2015-16 only (U12, GH #2146); 5A spells it
-        # in capitals.
+        # in capitals.  `month` here is a running index (1 = January 2014,
+        # GH #1955) masked to 1-12; `year` (a5?q6f_1) is the recorded end
+        # year, served on its own (GH #2230).
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d',
+                              'month': 'a5aq6f', 'year': 'a5aq6f_1', 'kg_factor': 'a5aq6d',
                               'kg_factor_sold': 'A5AQ7D'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d',
+                              'month': 'a5bq6f', 'year': 'a5bq6f_1', 'kg_factor': 'a5bq6d',
                               'kg_factor_sold': 'a5bq7d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
@@ -3052,12 +3070,17 @@ CROP_COLMAPS = {
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2018-19': {
+        # `year` -- GH #2230.  The end year of each condition slot,
+        # s5?q06f_1_<slot> ("6f_1. In what year did the harvest end? (YY)";
+        # 2019-20 "6f1. Year harvest ended (..., condition<slot>)"), beside
+        # the slot's month s5?q06f_<slot>.  The 2019-20 5A part-harvest
+        # dates (s5aq06f_11 / _21) belong to no wired slot and are not read.
         'A': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'production_slot': 1, 'qty': 's5aq06a_1', 'unit': None, 'condition': 'a5aq6b',
                               'qty_sold': 's5aq07a_1', 'unit_sold': 's5aq07c_1',
                               'condition_sold': 's5aq07b_1',
                               'value_sold': 's5aq08_1',
-                              'month': 's5aq06f_1', 'kg_factor': 'a5aq6d'}]},
+                              'month': 's5aq06f_1', 'year': 's5aq06f_1_1', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [
                   # Slot 1: LEGACY a5bq6{b,c,d} names for unit / condition /
@@ -3066,7 +3089,7 @@ CROP_COLMAPS = {
                    'qty_sold': 's5bq07a_1', 'unit_sold': 's5bq07c_1',
                    'condition_sold': 's5bq07b_1',
                    'value_sold': 's5bq08_1',
-                   'month': 's5bq06f_1', 'kg_factor': 'a5bq6d'},
+                   'month': 's5bq06f_1', 'year': 's5bq06f_1_1', 'kg_factor': 'a5bq6d'},
                   # Slot 2 (GH #848): the SAME plot-crop harvested in a
                   # SECOND CONDITION within season B -- NOT a season slot,
                   # although s5bq06a_2 is variable-labelled "during the
@@ -3083,7 +3106,7 @@ CROP_COLMAPS = {
                    'qty_sold': 's5bq07a_2', 'unit_sold': 's5bq07c_2',
                    'condition_sold': 's5bq07b_2',
                    'value_sold': 's5bq08_2',
-                   'month': 's5bq06f_2', 'kg_factor': 's5bq06d_2'},
+                   'month': 's5bq06f_2', 'year': 's5bq06f_1_2', 'kg_factor': 's5bq06d_2'},
               ]},
         'intercrop': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                       'flag': 's4aq08', 'crop': 'cropID'},
@@ -3096,18 +3119,18 @@ CROP_COLMAPS = {
                   {'production_slot': 1, 'qty': 's5aq06a_1', 'unit': 's5aq06b_1', 'condition': 's5aq06c_1',
                    'qty_sold': 's5aq07a_1', 'unit_sold': 's5aq07c_1',
                    'condition_sold': 's5aq07b_1', 'value_sold': 's5aq08_1',
-                   'month': 's5aq06f_1', 'kg_factor': 's5aq06d_1'},
+                   'month': 's5aq06f_1', 'year': 's5aq06f_1_1', 'kg_factor': 's5aq06d_1'},
                   {'production_slot': 2, 'qty': 's5aq06a_2', 'unit': 's5aq06b_2', 'condition': 's5aq06c_2',
                    'qty_sold': 's5aq07a_2', 'unit_sold': 's5aq07c_2',
                    'condition_sold': 's5aq07b_2', 'value_sold': 's5aq08_2',
-                   'month': 's5aq06f_2', 'kg_factor': 's5aq06d_2'},
+                   'month': 's5aq06f_2', 'year': 's5aq06f_1_2', 'kg_factor': 's5aq06d_2'},
               ]},
         'B': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [
                   {'production_slot': 1, 'qty': 's5bq06a_1', 'unit': 's5bq06b_1', 'condition': 's5bq06c_1',
                    'qty_sold': 's5bq07a_1', 'unit_sold': 's5bq07c_1',
                    'condition_sold': 's5bq07b_1', 'value_sold': 's5bq08_1',
-                   'month': 's5bq06f_1', 'kg_factor': 's5bq06d_1'},
+                   'month': 's5bq06f_1', 'year': 's5bq06f_1_1', 'kg_factor': 's5bq06d_1'},
                   # Slot 2 (GH #848), labelled "(2019, condition2)" in the
                   # file: the same shape as season A's slot 2 above.
                   # GH #849 carries each slot's own q6d report, before
@@ -3115,7 +3138,7 @@ CROP_COLMAPS = {
                   {'production_slot': 2, 'qty': 's5bq06a_2', 'unit': 's5bq06b_2', 'condition': 's5bq06c_2',
                    'qty_sold': 's5bq07a_2', 'unit_sold': 's5bq07c_2',
                    'condition_sold': 's5bq07b_2', 'value_sold': 's5bq08_2',
-                   'month': 's5bq06f_2', 'kg_factor': 's5bq06d_2'},
+                   'month': 's5bq06f_2', 'year': 's5bq06f_1_2', 'kg_factor': 's5bq06d_2'},
               ]},
         'intercrop': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                       'flag': 's4aq08', 'crop': 'cropID'},

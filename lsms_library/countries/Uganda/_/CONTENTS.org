@@ -8716,3 +8716,50 @@ is taken in the old order, so it is the same float). =income= does not move:
 it already dropped a household whose total was 0. Measurements, the hash probe
 and the tests are in =.coder/ledger/sweep-agw-uganda-20261221.md=; tests in
 =tests/test_gh2182_uganda_earnings_gate.py=.
+
+* crop_production: harvest_year, the year the harvest ENDED (GH #2230, P10, 2026-12-21)
+
+=crop_production= gains an optional =harvest_year= (=Int64=), per row and per
+condition slot, beside =harvest_month=: the calendar year the household says
+the harvest ended, read from the same record and slot as the month.
+
+| wave    | visit A                 | visit B                                     | label                                         |
+|---------+-------------------------+---------------------------------------------+-----------------------------------------------|
+| 2013-14 | =a5aq6f_1=              | =a5bq6f_1=                                  | "In what year did the harvest end?"           |
+| 2015-16 | =a5aq6f_1=              | =a5bq6f_1=                                  | the same                                      |
+| 2018-19 | =s5aq06f_1_1=           | =s5bq06f_1_1=, =s5bq06f_1_2=                | "6f_1. In what year did the harvest end? (YY)" |
+| 2019-20 | =s5aq06f_1_1=, =_1_2=   | =s5bq06f_1_1=, =s5bq06f_1_2=                | "6f1. Year harvest ended (..., condition N)"  |
+
+Idiosyncrasies:
+- These are the END-year fields. The START-year fields the visit mapping above
+  cites (=a5?q6e_1=, =s5?q06e_1_<slot>=) are a different question and are not
+  served here.
+- 2005-06, 2009-10, 2010-11 and 2011-12 record no harvest year, so every row
+  of those waves is NA. 2010-11 and 2011-12 record the month alone (#1987).
+- 2015-16's =harvest_month= is a running index (1 = January 2014, #1955),
+  masked to 1-12, so in that wave read the year on its own. Where the index is
+  1-12 the year agrees with it: index 12 (December 2014) carries 2014 on 5,534
+  of 5,587 visit-A rows.
+- 2019-20 visit A's "part harvest" slots (=s5aq06f_1_11=, =_1_21=, 94 and 3
+  records) belong to no wired slot (#647 ruling: PART stays out), so their
+  years are not read.
+- No year field carries a missing-value code. The year is served as recorded,
+  with no range mask: 12 rows hold a value that cannot be a year
+  (2013-14 B: 150, 2041, 2301; 2018-19 B: 201, 1500, 2818 x2; 2019-20 A: 24,
+  100; 2019-20 B: 201, 2819 x2). See the ledger's §6.
+
+Held AGSEC5A / 5B, served cold in private roots
+(=Country('Uganda').crop_production()=, base =8034b77db= against the change):
+156,351 rows on both sides, the same index, every other column frame-equal;
+one new column. Rows with a year (modal year): 2013-14 A 8,752 of 8,759
+(2013), B 8,481 of 8,887 (2013); 2015-16 A 10,674 of 10,676 (2014), B 8,962
+of 8,963 (2015); 2018-19 A 7,138 of 7,153 (2017), B 8,472 of 8,477 (2018);
+2019-20 A 8,358 of 8,367 (2018), B 8,675 of 8,679 (2019).
+
+December-January harvests keep their order: a harvest ending in December
+carries the season's year and one ending in January mostly the next
+(2013-14 B: December 2013 on 4,309 rows, January 2014 on 588 and January 2013
+on 93; 2018-19 A: December 2017 3,443, January 2018 567; 2019-20 A: December
+2018 4,227, January 2019 713; 2019-20 B: December 2019 387, January 2020 142).
+A January in the season's own year is served as recorded. Tests:
+=tests/test_gh2230_uganda_harvest_year.py=.

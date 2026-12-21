@@ -289,6 +289,12 @@ Data Scheme:
       type: str
       optional: true
     harvest_month: int
+    # The year the harvest ENDED, as recorded beside harvest_month (GH #2230):
+    # 2013-14 / 2015-16 a5?q6f_1, 2018-19 / 2019-20 s5?q06f_1_<slot>, per
+    # condition slot.  Optional: 2005-06 to 2011-12 record no harvest year.
+    harvest_year:
+      type: int
+      optional: true
     # The plot's CROPPING SYSTEM in THIS ROW'S SEASON.  Read from that
     # season's own plot-crop roster -- AGSEC4A for season A, AGSEC4B for
     # season B: `a4aq7`/`a4bq7` "Cropping system" {1 Pure Stand, 2 Inter

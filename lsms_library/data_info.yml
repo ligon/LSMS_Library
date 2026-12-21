@@ -2071,6 +2071,18 @@ Columns:
         as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
         held start is served (see `harvest_month`). Native builders and
         cached pre-finalize values retain their original representations.
+    harvest_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year the harvest ENDED, as the instrument records it on
+        the same row as `harvest_month` (GH #2230): Uganda 2013-14 and 2015-16
+        a5aq6f_1 / a5bq6f_1 ("In what year did the harvest end?"), 2018-19 and
+        2019-20 s5aq06f_1_<slot> / s5bq06f_1_<slot>, one per condition slot.
+        Served as recorded, implausible values included; NA where the wave or
+        the slot records none (Uganda 2005-06 to 2011-12). A START year is
+        never served here. In Uganda 2015-16 `harvest_month` is a running
+        index masked to 1-12, so read this year on its own there.
     condition_sold_native:
       type: str
       optional: true
