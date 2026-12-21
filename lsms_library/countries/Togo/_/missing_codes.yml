@@ -19,3 +19,17 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 227: assets.Value 2021-22, 9,999 on 1 of 33,615 served cells (column maximum 1,500,000,000, next below 9,500, 0.00% of the column-wave total); 1 in the source variable"
       - kind: documentation
         locator: "Togo/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # GH #2161: 2018 non-food purchase amount (section 9C), traced after the first batch.
+  - file: 2018/Data1/s09c_me_tgo2018.dta
+    variable: s09cq03
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 199: nonfood_expenditures.Expenditure 2018, 9,999 on 1 of 108,324 served cells (column maximum 12,000,000, next below 9,900, 0.00% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Togo/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"

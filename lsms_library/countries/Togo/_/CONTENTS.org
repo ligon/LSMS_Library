@@ -1876,3 +1876,12 @@ file (=_/missing_codes.yml=):
   ruling decides it regardless; that record is overridden, not refuted.
 - =plot_labor.PersonDays= 999 (rank 115) is a computed sum, not one source
   variable.  Not decoded.
+
+Added the same day, after the read trace found its source:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2018/Data1/s09c_me_tgo2018.dta= | =s09cq03= | 9,999 | =nonfood_expenditures.Expenditure= | 2018 | 1 |
+
+=2018/_/nonfood_expenditures.py= serves =s09?q03= directly, one row per
+item, so the decode serves that one amount as NA.
