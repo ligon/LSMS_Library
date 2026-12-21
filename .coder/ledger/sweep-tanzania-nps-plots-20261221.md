@@ -6,16 +6,18 @@ Inherits [STANDING](STANDING.md) and the earlier
 [GH #2097 acquisition ledger](2097-tanzania-nps-agriculture.md). Paths under
 `T/` are relative to `lsms_library/countries/Tanzania/`.
 
-**Status: the design step stopped on Q1-Q7; the maintainer ruled them on
-2026-12-21 (below, "Rulings on Q1-Q7"), and the build proceeds. The
-design sections are kept as they were asked. Every
-count below is a NATIVE read of the held release members (`get_data_file` +
+**Status: built.** The design step stopped on Q1-Q7; the maintainer ruled
+them on 2026-12-21 (below, "Rulings on Q1-Q7"). The build is `05af0febd`
+(base `4342a8ebd`, development `5b50bfdea` merged as `edc653d84`); Phase 3
+holds its measurements, and the drafts for the coordinator follow it. The
+design sections are kept as they were asked. In the design sections every
+count is a NATIVE read of the held release members (`get_data_file` +
 `pyreadstat`, no missing-code decoding). The household join is a proxy
 through the UPD cover (`upd4_hh_a.dta`, exact `(round, r_hhid)`) and
-`_/updated_ids.json`. It is not a join to the served `sample()`; that check
-belongs to the build stage.
+`_/updated_ids.json`. It is not a join to the served `sample()`; Phase 3
+makes that check on the build.
 
-Base: development `ca9424412`. Compute: Slurm job 43595150 (n0228), private
+Design base: development `ca9424412`. Compute: Slurm job 43595150 (n0228), private
 data roots under `/local/job43595150/data/tznps-*`. Scripts and raw outputs:
 `/global/scratch/users/ligon/tmp/sue-compute/scripts-tznps/` and
 `.../out/tznps-{meta,hash,fbase,fprobe,tbase,tprobe}/`.
@@ -191,11 +193,16 @@ opening lines only, not read in full: #1514 and #2105-#2121.
 Reading of Q2 against the counts. The ruled R1 figure of 1,407 is option (b)
 of the table under Q2: cultivated in the short rains, UNION every new plot
 (2B roster, or 3B "not listed in 3A"). That union includes the new plots
-whose own 3B answer is "not cultivated" (R1 1, R2 5, R3 5; 11 in all), so
-the number and the sentence "plots answered not cultivated get no
-short-rains row" disagree on those 11. The build follows the number (a new
-plot's 2B area can only sit on its short row, Q3), and a test pins the
-choice so it is one line to reverse.
+whose own 3B answer is "not cultivated": 14 (R1 3, R2 6, R3 5; none in
+round 4), every one of them on the 2B roster, which measured it. Eleven
+of the 14 say "not listed in 3A" in 3B (R1 1, R2 5, R3 5), three say
+"listed" (R1 2, R2 1) although only 2B holds them. An earlier draft of this
+paragraph said 11: it counted only the "not listed" answers. The number and
+the sentence "plots answered not cultivated get no short-rains row"
+disagree on these 14. The build follows the number (a new plot's 2B area
+can only sit on its short row, Q3), the build report counts them
+(`short_new_answered_not_cultivated`), and a mutant
+(`drop-new-but-not-cultivated`) shows the tests pin the choice.
 
 Q6 evidence (the pairing is established; no stop). The UPD Basic
 Information Document (`2008-15/Documentation/NPS_UPD_Basic_Information_Document.pdf`,
@@ -419,8 +426,8 @@ Proposed: `long rains` / `short rains` as ruled; confirm, or choose
   sentinel. Values `long rains` / `short rains` (Q7). NPS uses "long rainy season" also for the single
   season of unimodal regions; served as the section says.
 - **D2. `t` mapping:** R1 → 2008-09, R2 → 2010-11, R3 → 2012-13, R4 Refresh
-  and Extended → 2014-15, emitted by `2008-15/_/plot_features.py` under
-  `Logical Table Waves` (precedent `plot_geovariables`).
+  and Extended → 2014-15, emitted by `2008-15/_/plot_features.py`. Not a
+  `Logical Table Waves` entry (D6).
 - **D3. Refresh vs Extended:** disjoint `i`; distinguished in the served
   frame by a `SourceMember` column naming the release member (precedent
   `plot_geovariables`). Extended is read through the #2127 source view, not
@@ -463,13 +470,27 @@ gates in `test_feature_canonical_index` and `test_863_transforms`), 0 failed.
 No test pins `plot_features`' canonical index or its sentinel set, so the
 registration needs its own test at build (and one mutant).
 
-### Deferred by the stop (not done)
+### Build (`05af0febd`)
 
-The build itself, the acceptance checks against the served `sample()`,
-tests with mutants, the split-issue / narrowed-#2097 / PR-body drafts and
-the merge-tree check against GitHub development and the `sweep/*` branches
-(PR #2200's `sweep/labor-gate-20261220`, `sweep/framework-20261220`). This
-branch so far changes only this ledger and `T/_/CONTENTS.org`.
+- `T/_/tanzania_nps_plots.py` (new): one builder for rounds 1-4 and
+  Extended, and `modern_plot_features` for 2019-20 and 2020-21. Members are
+  read through `WaveSources` and pinned by md5 (20 members plus the UPD
+  cover). Key handling: rows without a plot key are counted and withheld;
+  a household is kept only on exact `(round, hhid)` membership in the UPD
+  cover, after the two BID p. 14 corrections; the framework walks it.
+- `T/2008-15/_/plot_features.py` (new), the two modern wave scripts
+  rewritten onto `modern_plot_features` (their long rows are frame-equal to
+  base), the concatenator gains `2008-15`; `plot_features` leaves
+  `Independent Wave Leaves`; `data_scheme.yml` index
+  `(t, i, plot_id, season)` and a `SourceMember` column.
+- `T/_/categorical_mapping.org`: `harmonize_tenure_status` (R1-R3, Q5).
+- `T/_/derivations.yml`: `area-farmer-estimate` (Q4) and
+  `y3-hhid-upd-correction` (Q6), each with a function and an inputs
+  callable.
+- `lsms_library/data_info.yml`: the `season` level and sentinel (Q1), the
+  `SourceMember` column.
+- Tests: `tests/test_gh2097_tanzania_nps_plot_features.py` (new) and four
+  existing Tanzania plot test files adjusted (below).
 
 ### Findings bearing on later tables (#2106-#2121)
 
@@ -482,4 +503,277 @@ status only), #2121 (EA offsets, unused), #2107 (season wording), #2105
 ---
 ### Phase 3: verification
 
-Not reached; nothing built.
+All at `05af0febd` unless named, cold, in private data roots on n0228
+(job 43595150). Scripts in `scripts-tznps/`, outputs in
+`out/tznps-{mbase,mhead,f2base,f2head,h2base,h2head,h2pos,smut,t4}/` and
+`out/tznps-{cmpt.txt,cmpxf.json,cmpf.json}`.
+
+**Served frame** (`acc3.py`). 40,927 rows; index `(i, t, v, plot_id,
+season)` unique. Rows / households:
+
+| t | WB | long rains | short rains |
+|---|---|---|---|
+| 2008-09 | 76 | 5,128 / 2,284 | 1,407 / 797 |
+| 2010-11 | 1050 | 6,038 / 2,630 | 1,408 / 770 |
+| 2012-13 | 2252 | 7,447 / 3,300 | 1,692 / 957 |
+| 2014-15 | 2862 | 4,275 / 2,090 | 1,608 / 960 |
+| 2014-15 | 3455 | 1,359 / 622 | 466 / 274 |
+| 2019-20 | 3885 | 2,305 / 1,087 | 389 / 263 |
+| 2020-21 | 5639 | 6,560 / 2,929 | 845 / 581 |
+
+- Short rows by kind (build report): continuing cultivated R1 1,318, R2
+  1,367, R3 1,665, Refresh 1,592, Extended 460; new on 2B 86 / 38 / 27 /
+  16 / 6; new in 3B only 3 / 3 / 0 / 0 / 0; new answered "not cultivated"
+  3 / 6 / 5 / 0 / 0 (all on 2B); 2B plots with no 3B row 2 (R1).
+- Area: 0 plots carry Area on more than one row. Rows with Area / with the
+  estimate key, by member: R1 2A 5,126 / 4,271, 2B 86 / 74; R2 2A 6,031 /
+  1,312, 2B 38 / 22; R3 2A 7,446 / 2,064, 2B 27 / 18; Refresh 2A 4,273 /
+  1,374, 2B 16 / 12; Extended 2A 1,357 / 468, 2B 6 / 5; 2019-20 long 2,030 /
+  750; 2020-21 long 5,602 / 1,873. Short rows from 3B, and modern short
+  rows: no Area.
+- Lasting attributes on short rows come only from a 3B answer: R1 3B-only
+  rows 3 of 1,321 with Tenure (the three new-by-3B plots), R2 3 of 1,370,
+  R3, Refresh, Extended 0. 2019-20 192 of 389 (the attached answers);
+  2020-21 845 of 845.
+- Modern reports: 2019-20 3B answers 215, attached 192, not served 23
+  (roster gate no), selected without an answer 197, masked 197. 2020-21
+  3B answers 845, all attached.
+- Owned / Certificate (long rains, True / False / NA): R1 4,297 / 829 / 2,
+  377 / 4,749 / 2; R2 5,136 / 902 / 0, 639 / 5,399 / 0; R3 6,314 / 1,132 /
+  1, 1,034 / 6,411 / 2; R4 both samples 4,113 / 1,509 / 12, 921 / 4,701 /
+  12. Modern long rows as base, including the pre-existing quirk that
+  Certificate is False where Owned is NA (2019-20: 275 Owned NA, 1
+  Certificate NA; 2020-21: 961 and 0).
+- Gate labels (`pyreadstat` metadata): `ag2a_05a` in both modern rosters,
+  "Has any household member cultivated this field also in the short rainy
+  season?"; 2020-21 `ag3b_00` "Was plot cultivated in short rainy season
+  2019 or 2020?"; 2019-20 3B has no `ag3b_00`.
+- Round-4 parity with `plot_features_for_wave` on the 2862 and 3455
+  members: every column equal on 4,275 and 1,359 plots except Owned and
+  Certificate on 10 and 2 rows, all acquisition code 11 (WB: missing). The
+  reference function's other 1,262 and 367 rows are the no-plot-key lines.
+- Acquisition code 11 in the modern waves (native count): 2019-20 3A 85 of
+  2,030 answers, 3B 2 of 215; 2020-21 3A 51 of 5,599, 3B 6 of 845. Served
+  there as not owned (unchanged); round 4 serves it NA (Q5).
+
+**Joins.** Every served `(t, i)` is in `sample()` (0 outside). `v` NA:
+134 rows (95 long, 39 short) of 50 Extended households in 2014-15;
+`sample()` itself has `v` NA for 59 households in 2014-15 (CONTENTS
+"Region 2014-15 (59)", GH #323), strata 7 (29), 13 (17), 9 (5), 15 (4),
+8 (3), 16 (1). `v` absent from `cluster_features`: 2019-20 only, long 67
+rows / 38 households / 29 ids (unchanged from base), short 13 / 9 / 7
+(split-offs, same CONTENTS entry). `plot_geovariables` keys absent from
+`plot_features`: 5 in 2008-09 (M2/M3 plots the 2A roster lacks, #2113), 0
+in 2010-11 and 2012-13. `derivation_inputs`: `area-farmer-estimate` 33,285
+input rows; all 12,243 keyed rows join (2008-09 4,345, 2010-11 1,334,
+2012-13 2,082, 2014-15 1,859, 2019-20 750, 2020-21 1,873);
+`y3-hhid-upd-correction` 3 input rows, its 1 keyed row joins.
+
+**Read-time screens on the served frame.** Site Q, 2008-09 only: one area
+above the scale (06010120011568 M2, 242.8 ha, 120x the p90) and three
+below (0.0004 and 0.001 ha). Site I: 134 NaN `v` rows (above). Site C:
+`ClusterIdentityWarning` over three boundaries (2010-11 → 2012-13: 82
+cluster ids renumbered, 591 of 2,904 linked households), the boundaries
+Tanzania's `sampling.yml` declares.
+
+**Other Tanzania tables, base `4342a8ebd` vs head** (`compare.py`): all 25
+other tables EQUAL (anthropometry, assets, cluster_features,
+community_cluster_xwalk, community_prices, crop_production, food_acquired,
+food_coping, food_expenditures, food_prices, food_quantities,
+household_characteristics, household_geovariables, household_roster,
+housing, individual_education, interview_date, life_satisfaction,
+livestock, people_last7days, plot_geovariables, plot_inputs, plot_labor,
+sample, shocks). `plot_features`: 8,865 → 40,927 rows; its 2019-20 and
+2020-21 long rows equal base in every base column.
+
+**Plot-grain transforms** (`xf.py`, `cmp_xf.py`): `farm_size`, `yield_kg`
+and `fertilizer_rate` equal base on 2019-20 and 2020-21 (3,897, 5,689 and
+725 rows). `yield_kg` and `fertilizer_rate` are the same with and without
+the four rounds (5,689 and 725 rows); `farm_size` gains them (14,851
+rows). `nb_plots` counts plot-seasons: +389 in 263
+households (2019-20), +845 in 581 (2020-21). Every transform's index is
+unique.
+
+**`Feature('plot_features')`** (`fh.sh`, `cmp_f2.py`). 579,455 → 611,517
+rows; index gains `season`. The other 22 countries' `Country` frames are
+`assert_frame_equal` to base, and their 570,590 `Feature` rows equal base
+once `season` (all `unknown_season`) is dropped. Tanzania: 33,112 long,
+7,815 short. New warnings: the four Tanzania ones above, the canonical
+alignment `UserWarning`, and the population warning counts 41 national
+waves where it counted 37. Warm-gated tests in the same roots: 494 passed,
+24 skipped, base and head, identical skip lists.
+
+**Hashes** (`hashprobe.py` / `hashcmp.py`; `h2base` `4342a8ebd`, `h2head`
+`05af0febd`, `h2pos` = head plus a no-op line in `df_data_grabber`): base
+→ head 27 of 559 table hashes, 162 of 2,345 wave hashes, all Tanzania; 0 of
+45 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`.
+Positive control: 559 / 559, 2,315 / 2,345 (30 `None` both sides), 45 / 45,
+11 / 38.
+
+**Tests and mutants at the head** (`t4.sh`, step `tznps-t4`): the working tree clean at
+`05af0febd`. Config mutants (`mut.py`), each against its own test: all 15
+killed (drop-new-plots, drop-new-but-not-cultivated, copy-3a-attributes,
+area-on-both-seasons, r4-code-11-false, r3-no-title-is-title,
+empty-corrections, no-correction-key, no-area-clamp, no-modern-guard,
+no-unasked-mask, gate-ignored, registration-reverted, checksum-altered,
+tenure-status-code); the unmutated control passes (10 passed). Then 20
+files, `-n 6 --dist=loadfile`, BLAS pinned: the 15 files of the design
+run, plus `test_gh2097_tanzania_nps_plot_features`,
+`test_gh1288_tanzania_plot_features_module`,
+`test_gh1831_tanzania_plot_mixed_upd_publication`, `test_derivations` and
+`test_categorical_mapping_resolution`: **1,136 passed, 12 skipped, 4
+xfailed, 0 failed**. Skips: warm-cache gates (Malawi and Uganda in
+`test_863_transforms`; crop_production, plot_labor and plot_inputs in
+`test_feature_canonical_index`) and `LSMS_EXPECTED_ROOT` unset. The 4
+xfails are the #1831 late-singleton cases (below). The earlier run on the
+uncommitted tree (`tznps-t2`, 1,128 passed) predates the narrowed xfail and
+is superseded.
+
+Served mutants (`smut.py`, `smut2.py`, tests marked `requires_s3`), each
+killed: derivation registration reverted; Extended dropped; Area on both
+season rows; no cover correction; `derivation_inputs` returning long rows
+only. Control: the gh2097 and gh1831 plot tests 20 passed, 4 xfailed (the
+#1831 late-singleton cases, below).
+
+**#1831 publication, measured on its fixture** (`out/tznps-t3`, the four
+late-singleton cases without the xfail): a late singleton call replaces the
+wider same-key `var/plot_features.parquet`, which then covers its own wave
+only (`['2020-21'] != ['2019-20', '2020-21']`). The test now xfails exactly
+that outcome, imperatively, and passes anything else.
+
+## §7 Drafts for the coordinator (not posted)
+
+### Draft PR body
+
+Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
+
+> Addresses #2097, stage 1 of 4 (`plot_features`). Implements maintainer
+> ruling A2 and its follow-ups, and Q1-Q7 (2026-12-21).
+>
+> **What changes**
+> - Tanzania `plot_features` is now served for 2008-09, 2010-11, 2012-13 and
+>   2014-15, from the original NPS agriculture releases (WB 76, 1050, 2252
+>   and 2862, and the Extended Panel 3455). Each member is pinned by its
+>   md5. 2019-20 and 2020-21 are served as before, plus their short rains
+>   and two columns (`Derivation`, `SourceMember`).
+> - A `season` index level, `long rains` / `short rains`, in all six waves.
+>   It is registered in `data_info.yml`, so `Feature('plot_features')` fills
+>   `unknown_season` for the other 22 countries; their rows are unchanged.
+> - `SourceMember` names the release member of each row, so 2014-15 Refresh
+>   (2862) and Extended (3455) stay distinguishable under one `t`.
+> - Short-rains rows: plots cultivated in the short rains, plus new plots
+>   (Q2). In 2019-20, the roster's cultivated plots (389); in 2020-21, 3B's
+>   (845).
+> - `Area` appears once, on the row of the roster that measured the plot.
+>   Lasting attributes on a short row come only from a short-season answer;
+>   otherwise they are NA (Q3).
+> - The GPS-else-farmer-estimate area rule is registered as
+>   `Tanzania::plot_features::area-farmer-estimate`, keyed on the rows that
+>   use the estimate. Values are unchanged (Q4).
+> - Ownership follows the World Bank's harmonized code in each round (Q5);
+>   rounds 1-3 use a new `harmonize_tenure_status` table.
+> - Round 3's two key corrections from the UPD Basic Information Document
+>   (p. 14) are recorded and registered as
+>   `Tanzania::plot_features::y3-hhid-upd-correction`. One plot is served
+>   because of them (Q6).
+>
+> **Measured** (cold, private roots, base `4342a8ebd`, head `05af0febd`)
+>
+> | t | long rains | short rains |
+> |---|---|---|
+> | 2008-09 | 5,128 | 1,407 |
+> | 2010-11 | 6,038 | 1,408 |
+> | 2012-13 | 7,447 | 1,692 |
+> | 2014-15 Refresh | 4,275 | 1,608 |
+> | 2014-15 Extended | 1,359 | 466 |
+> | 2019-20 | 2,305 | 389 |
+> | 2020-21 | 6,560 | 845 |
+>
+> - Every served household is in `sample()`. The index is unique.
+> - The other 25 Tanzania tables are frame-equal, base against head. The
+>   2019-20 and 2020-21 long-rains rows equal base in every existing column.
+> - `farm_size`, `yield_kg` and `fertilizer_rate` are unchanged on
+>   2019-20 and 2020-21. `nb_plots` now counts plot-seasons (+389, +845).
+> - `Feature('plot_features')`: the other 22 countries' 570,590 rows equal
+>   base once `season` is dropped.
+> - Hashes: 27 of 559 table and 162 of 2,345 wave hashes move, all
+>   Tanzania; no build fingerprint moves. Positive control moves all.
+> - Tests: 1,136 passed, 12 skipped (warm-cache gates), 4 xfailed (#1831,
+>   question 4) across 20 files; 15 config mutants and 5 served mutants
+>   each killed.
+>
+> **Questions for review**
+> 1. 2020-21 short-rains gate. The ruling's count (845) is 3B's `ag3b_00`.
+>    The roster asks the 2019-20 question too (`ag2a_05a`) and says yes for
+>    1,491 plots; 763 are in both. Keep 3B's gate, or use the roster's as in
+>    2019-20?
+> 2. Fourteen new plots answer "not cultivated" in the short rains (R1 3,
+>    R2 6, R3 5). All are on the 2B roster, which measured them. They keep
+>    their short row, as the ruled R1 count of 1,407 requires. Drop them,
+>    and their measured area, instead?
+> 3. Acquisition code 11 ("other") is NA in round 4, by the WB code, but
+>    still "not owned" in 2019-20 and 2020-21 (85 and 51 long-rains plots),
+>    because those rows must not change in this PR. Unify in a follow-up?
+> 4. `plot_features` leaves `Independent Wave Leaves`, because the
+>    `2008-15` folder now produces it. #1831's publication protection then
+>    no longer covers this table: on the #1831 fixture, a late single-wave
+>    call replaces the wider file. Re-enrolment needs a `country.py` change
+>    (`_owned_tanzania_upd_absences`).
+>
+> **Residuals** (in the CONTENTS entry): 134 rows of 50 Extended households
+> carry `v` NA, as `sample()` does for them; 80 rows of 2019-20 split-off
+> households carry a `v` not in `cluster_features`; Site Q names four
+> round-1 areas; five round-1 `plot_geovariables` plots are not on the 2A
+> roster (#2113); `make matrix` and the Feature audit harness were not
+> rerun.
+>
+> 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Draft: narrowed #2097 body (replaces "Remaining")
+
+> ## Remaining (ruled 2026-12-21, A2, its follow-ups and Q1-Q7)
+> Serve the long and short rains from the original NPS releases, in all
+> four rounds, keeping 2014-15 Refresh and Extended distinguishable.
+> - [x] `plot_features`: PR #NNNN (`sweep/tanzania-nps-plots-20261221`).
+>   Season index level, short-rains rows, Area once, the area derivation,
+>   WB ownership, the round-3 key corrections.
+> - [ ] `crop_production`, then `plot_inputs`, then `plot_labor`, one PR
+>   each, rounds 2-4 before round 1. The hired-labour gate (A1) and #2116
+>   bind `plot_labor`.
+> - Open from stage 1: the 2020-21 short-rains gate; the 14 new plots
+>   answered "not cultivated"; acquisition code 11 in 2019-20 and 2020-21;
+>   #1831 publication coverage for Tanzania `plot_features`.
+> - The acceptance checklist (#2106-#2121) is tracked in #MMMM.
+
+### Draft: acceptance-checklist issue split from #2097
+
+Title: `Tanzania NPS original releases: acceptance checklist for the plot tables (#2106-#2121)`
+
+> Split from #2097. Each Tanzania plot table built from the original NPS
+> releases (WB 76, 1050, 2252, 2862, 3455) should state how it handles each
+> finding below before it merges. Status after stage 1 (`plot_features`,
+> PR #NNNN):
+>
+> | issue | finding | binds | status |
+> |---|---|---|---|
+> | #2105 | Extended weights differ, UPD vs Extended release | any weighted use | not used by the plot tables |
+> | #2106 | 2008-09 hired-day columns, sex labels reversed | `plot_labor` | open |
+> | #2107 | 2014-15 `ag3b_76` labels name 2011 and 2012 | short-rains crop and input tables | `plot_features` does not read it |
+> | #2111 | 2010-11 organic fertilizer Q42 labelled currency | `plot_inputs` | open |
+> | #2113 | entries outside the plot rosters | every plot table | `plot_features`: rows without a plot key counted and withheld; five round-1 `plot_geovariables` plots are not on 2A |
+> | #2115 | hired labour contradicts or leaves task days | `plot_labor` | open |
+> | #2116 | 2008-09 99-day family responses | `plot_labor` | open |
+> | #2117 | crop shares and extreme harvested areas | `crop_production`; area rule | `plot_features`: GPS-else-estimate registered as a derivation |
+> | #2118 | Refresh chemical fields and seed units | `plot_inputs` | open |
+> | #2119 | 10,579 impossible perennial years | `crop_production` | open |
+> | #2120 | fallow duration and last year | `plot_features` | `Fallow` reads use status only; duration not served |
+> | #2121 | EA offset file keys | geovariables | not read by the plot tables |
+>
+> For each table, the acceptance report also gives: coverage by round,
+> sample and season; key uniqueness; joins to the UPD `i` and `sample()`;
+> agreement with `cluster_features`; other Tanzania tables frame-equal,
+> base against head, measured cold.
+
+### Close comments
+
+None. No issue closes in this stage; #2097 stays open.

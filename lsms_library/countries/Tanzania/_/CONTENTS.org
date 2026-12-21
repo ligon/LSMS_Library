@@ -5111,3 +5111,128 @@ agriculture source on disk"), digest-pinned as =old_answer_compiler=.
 Cost: none beyond the re-warm the 2026-12-20 =plot_labor= change already
 causes. =data_scheme.yml=, =livestock.py= and =categorical_mapping.org= are
 build inputs of every Tanzania table.
+
+* 2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)
+
+*Ruling.* Maintainer A2 and Q1-Q7, 2026-12-21: serve both seasons, from the
+original NPS agriculture releases for rounds 1-4.  Design, counts and the
+questions behind each ruling: =.coder/ledger/sweep-tanzania-nps-plots-20261221.md=.
+
+*Shape.* =plot_features= is indexed =(t, i, plot_id, season)= in every wave,
+with =season= =long rains= or =short rains= (Q7).  The canonical index
+registers the level with the sentinel =unknown_season= for other countries
+(Q1; measured: no other country's =Country= frame or hash moves).  A new column,
+=SourceMember=, names the WB catalogue number and member a row was read from
+(=2862/ag_sec_2a.dta=, =3455/ag_sec_2a.DTA=), so the round-4 Refresh and
+Extended samples stay distinguishable under one =t=.
+
+*Sources.* =2008-15/_/plot_features.py= reads twenty members of WB 76, 1050,
+2252, 2862 and 3455 (2A, 2B, 3A and 3B of each), each pinned by its md5, and
+the UPD round cover =upd4_hh_a.dta=; =tanzania_nps_plots.py= builds them.  A
+household is served only where its round key is in that round's UPD cover;
+the framework then walks it once with =updated_ids.json=.  Extended (3455) is
+read through the =2014-15-EXT= source view, not a registered wave.
+
+| t | season | WB | rows | households |
+|---+--------+----+------+------------|
+| 2008-09 | long rains | 76 | 5,128 | 2,284 |
+| 2008-09 | short rains | 76 | 1,407 | 797 |
+| 2010-11 | long rains | 1050 | 6,038 | 2,630 |
+| 2010-11 | short rains | 1050 | 1,408 | 770 |
+| 2012-13 | long rains | 2252 | 7,447 | 3,300 |
+| 2012-13 | short rains | 2252 | 1,692 | 957 |
+| 2014-15 | long rains | 2862 | 4,275 | 2,090 |
+| 2014-15 | short rains | 2862 | 1,608 | 960 |
+| 2014-15 | long rains | 3455 | 1,359 | 622 |
+| 2014-15 | short rains | 3455 | 466 | 274 |
+| 2019-20 | long rains | 3885 | 2,305 | 1,087 |
+| 2019-20 | short rains | 3885 | 389 | 263 |
+| 2020-21 | long rains | 5639 | 6,560 | 2,929 |
+| 2020-21 | short rains | 5639 | 845 | 581 |
+Cold build at =05af0febd=, 40,927 rows; =(t, i, plot_id, season)= is unique.
+
+*Which plots have a short-rains row (Q2).*  Rounds 1-4: every plot 3B
+records as cultivated in the short rains, and every new plot (on the 2B
+roster, or "not listed in 3A" in 3B).  Short rows: R1 1,318 continuing plus 89
+new (86 on 2B, 3 only in 3B), R2 1,367 plus 41, R3 1,665 plus 27, Refresh
+1,592 plus 16, Extended 460 plus 6.  Fourteen new plots answer "not
+cultivated" in 3B (R1 3, R2 6, R3 5).  All fourteen are on the 2B roster,
+which measured them, so they keep their short row: the ruled R1 count of
+1,407 includes them, and their area can sit nowhere else (Q3).  Eleven say
+"not listed in 3A", three (R1 2, R2 1) say "listed".  2019-20: the
+plots the roster gate =ag2a_05a= marks yes (389).  2020-21: the plots 3B's
+=ag3b_00= marks yes (845), the count of the Q2 table the ruling saw.
+Both waves ask the same roster question, =ag2a_05a= ("Has any household
+member cultivated this field also in the short rainy season?").  In 2020-21
+it says yes for 1,491 plots against 3B's 845, 763 in both; which gate
+2020-21 should use is an open question (ledger).
+
+*What a short-rains row carries (Q3).*  Area once per plot, on the row of
+the roster that measured it: 2A (rounds 1-4) or =AG_SEC_02= (2019-20,
+2020-21) for the long rains, 2B for a new short-rains plot.  A continuing
+plot's short row has no Area.  Rounds 1-4 never ask the lasting questions of
+a continuing plot in 3B (see "Section 3B describes only new plots" above), so
+those attributes are NA, not copied from 3A.  In 2019-20 and 2020-21 3B asks
+them again; a selected plot whose 3B row answers none of them is NA too,
+where =plot_features_for_wave='s coding would have served =Certificate=
+False.  2019-20: 3B answers for 215 plots; 192 are among the
+389 selected and attach, 23 the roster did not select are not served, and
+197 selected plots have no answer.  2020-21: all 845 selected plots answer.
+
+*Area (Q4).*  Unchanged: GPS acres in (0, 2500], else the farmer's estimate in
+that range, in hectares.  Rows whose Area is the estimate carry
+=Tanzania::plot_features::area-farmer-estimate=; the 2019-20 and 2020-21
+wave scripts assert that the registered function reproduces the served Area.
+Rows carrying the key: 4,345, 1,334, 2,082, 1,859, 750 and
+1,873 in 2008-09 to 2020-21 (one also carries the Q6 key).
+=derivation_inputs= returns the raw answers of every keyed row.  The
+2019-20 and 2020-21 long rows equal the previous build in every column; only
+=Derivation= and =SourceMember= are new.
+
+*Ownership (Q5).*  The World Bank's harmonised code per round
+(=TZA_NPS*.do=, plot block).  Rounds 1-3 ask ownership STATUS (=s3aq22=,
+=ag3a_24=, =ag3a_25=), coded by the new =harmonize_tenure_status= table:
+owned is status 1 or 5.  Round 3's certificate is any title type but 9, 10
+or 11 (11 = no title).  Round 4 asks how the plot was acquired: owned is
+1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)=).  The modern
+=plot_features_for_wave= codes 11 as not owned; on the round-4 members it
+would differ from this build on 10 Refresh and 2 Extended long rows, all
+acquisition 11.  A certificate needs ownership: False where Owned is False,
+as answered where Owned is NA.
+
+*Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
+corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
+The original release holds one round-3 plot under 1875-105, now a
+long-rains row of 1877-001; 2431-105 has no plot.  Without the correction
+that household is outside the UPD cover and its plot would be withheld.
+Registered as =Tanzania::plot_features::y3-hhid-upd-correction=.
+
+*Rows withheld, counted.*  Lines with no plot number, rounds 3 and 4 only
+(#2113): R3 2A 1,710, 2B 4,986, 3B 1,699; Refresh 2A 1,262, 2B 3,337, 3B
+1,260; Extended 2A 367, 2B 984, 3B 366 (3A as 2A).  No row is withheld for
+a household outside the cover.
+
+*Joins.*  Every served household is in =sample()= for its =t=.
+134 rows (95 long, 39 short) of 50 Extended households in 2014-15 have =v=
+NA.  They are =sample()='s households with two panel lines in different
+origin EAs ("Region 2014-15 (59)" above), and Site I warns on them.  In
+2019-20, 80 rows (67 long as before, 13 short) carry a =v= that is not in
+=cluster_features=: the split-off households of the same entry.  Five round-1
+=plot_geovariables= keys name a plot the 2A roster lacks (#2113).  Site Q
+names one round-1 area above its wave's scale (household 06010120011568,
+plot M2, 600 acres) and three below it (0.001 and 0.0025 acres).
+
+*Cost.*  Every Tanzania hash moves (27 of 559 tables, 162 of 2,345 wave
+hashes; no other country, no =build_transforms_fingerprint=; positive
+control 559, 2,315 and 45).  The other 25 Tanzania tables are frame-equal,
+cold, base =4342a8ebd= against head.  =farm_size=, =yield_kg= and
+=fertilizer_rate= are equal on 2019-20 and 2020-21; =nb_plots= counts
+plot-seasons, 389 and 845 more rows in 263 and 581 households.
+=Feature('plot_features')=: the other countries' 570,590 rows are equal once
+=season= (all =unknown_season=) is dropped.
+
+=plot_features= leaves =Independent Wave Leaves=: that enrolment (=_owned_tanzania_upd_absences=) requires
+=2008-15= to have no producer.  So #1831's protection no longer covers this
+table: measured on the #1831 fixture, a late singleton call now replaces a
+wider same-key file, which then covers its own wave only.  Re-enrolment needs
+a framework change.
