@@ -64,6 +64,26 @@ def ea(x):
     return format_id(x)
 
 
+def _country_mapping_dirs():
+    """Uganda's ``_/`` as the ``dirs`` of ``get_categorical_mapping``, from ``countries_root()``.
+
+    The cascade's default ``dirs`` (``./``, ``../../_/``) are relative to the
+    WORKING directory, so they find this country's ``categorical_mapping.org``
+    only from a wave's or the country's ``_/`` -- a wave script under
+    ``make``, or a test that changes directory.  ``Country.derivation_inputs``
+    runs from wherever the caller is, and from anywhere else
+    ``inputs_seed_visit_b_repeat`` raised ``KeyError: 'No table harmonize_crop
+    ...'`` (PR #2206 review, finding 2).  No Uganda wave holds a
+    ``categorical_mapping`` of its own (pinned by
+    ``tests/test_gh2206_uganda_inputs_cwd.py``), so naming the country level
+    resolves every table a build reads exactly as the cwd-relative default
+    did; a wave-level table would NOT be consulted.  The cross-country level
+    is still appended last by the cascade.
+    """
+    from lsms_library.paths import countries_root
+    return [f"{countries_root() / 'Uganda' / '_'}/"]
+
+
 def _read_comm_mapping(directory, table, key, value):
     from lsms_library.local_tools import get_categorical_mapping
 
@@ -1061,6 +1081,7 @@ def harmonized_unit_labels(key='Code', value='Preferred Label'):
 
     raw = get_categorical_mapping(tablename='u',
                                   idxvars=key,
+                                  dirs=_country_mapping_dirs(),
                                   **{value: value})
 
     unitlabels = {}
@@ -1102,6 +1123,7 @@ def harmonized_food_labels(fn=None,key='Code',value='Preferred Label'):
 
         raw = get_categorical_mapping(tablename='harmonize_food',
                                       idxvars=key,
+                                      dirs=_country_mapping_dirs(),
                                       **{value: value})
 
         labels = {}
@@ -1544,7 +1566,8 @@ def _harmonized_codes(tablename, key='Code', value='Preferred Label', *, encodin
     options = {value: value}
     if encoding is not None:
         options['encoding'] = encoding
-    raw = get_categorical_mapping(tablename=tablename, idxvars=key, **options)
+    raw = get_categorical_mapping(tablename=tablename, idxvars=key,
+                                  dirs=_country_mapping_dirs(), **options)
     out = {}
     for k, v in raw.items():
         try:

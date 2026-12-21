@@ -7819,6 +7819,20 @@ Measured movement: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U4).
 =tests/test_gh1988_uganda_seed_repeats.py=.
 
+*Recovering the rows works from any directory* (PR #2206 review, finding 2,
+2026-12-21). =Country('Uganda').derivation_inputs(...)= for this key used to
+raise =KeyError: 'No table harmonize_crop ...'= unless the caller's working
+directory was a Uganda =_/=: =uganda._harmonized_codes= looked the crop table
+up with =get_categorical_mapping='s cwd-relative default =dirs=. The Uganda
+loaders (=_harmonized_codes=, =harmonized_unit_labels=,
+=harmonized_food_labels=) now name =countries_root()/Uganda/_/=
+(=uganda._country_mapping_dirs=). No Uganda wave has a =categorical_mapping=
+of its own, so every build resolves the same tables as before. From a neutral
+directory the call returns the 467 rows; every other Uganda =inputs= callable
+already worked, the two =unlocated-identity= entries when given =wave==
+(an entry scoped to all waves whose callable takes a wave is refused a bare
+call by design). =tests/test_gh2206_uganda_inputs_cwd.py=.
+
 * plot_inputs: the 2019-20 purchase quantity and litres (GH #2122, U5, 2026-12-20)
 
 Ruled by the maintainer, 2026-12-19; documentation only, no served value
