@@ -56,6 +56,15 @@ def test_later_waves_refuse_a_number_the_codebook_does_not_list(year, value):
         helpers["_fies_yesno"](value)
 
 
+@pytest.mark.parametrize("year", LATER)
+def test_fies_code_error_subclasses_exception_directly(year):
+    # CLAUDE.md "A Failure Must Not Read as Absence": a subclass is a
+    # statement.  A direct Exception subclass is never one of the builtins a
+    # fallback reads as a failed build (FileNotFoundError, KeyError,
+    # ValueError, RuntimeError), whatever a later handler catches.
+    assert _helpers(year)["FiesCodeError"].__bases__ == (Exception,)
+
+
 @pytest.mark.parametrize("year,labels", [
     ("2016-17", ("yes", "no", "DON'T KNOW", "refused")),
     ("2019-20", ("YES", "NO", "DON'T KNOW", "REFUSED")),
