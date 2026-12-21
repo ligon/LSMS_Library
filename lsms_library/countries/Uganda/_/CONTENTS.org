@@ -7802,6 +7802,7 @@ month and year. The planting columns (=uganda.SEED_PLANTING=):
   "Don't know"; the year is coded, 1 = "2000 or earlier", 2 = 2001, ...
 - 2018-19, 2019-20: =s4aq09_1= / =s4aq09_2=, =s4bq09_1= / =s4bq09_2=; the year
   is written out, and 9998 (no value label) is the year not known.
+
 The crop is matched by its =harmonize_crop= label, not by the raw code
 (=_seed_planting_roster= keys =j= as the builder does). The two differ on one
 pair: 2019-20 AGSEC4B row 7518, crop code 810, repeats an AGSEC4A row coded
@@ -7810,6 +7811,7 @@ code there would be 466 (2019-20 184, not 185). The pair is counted because
 the served rows carry the label, and on the served rows the two plantings are
 the same; the codes themselves were not adjudicated. (PR #2206 review,
 finding 4; recounted in step =ug15-dinp0=.)
+
 A full date is a month of 1 to 12 and a recorded year that is not 9998. The
 three pairs above that match only on "Don't know" (2013-14 cassava, month 99;
 two 2018-19 matoke plots, year 9998) are kept. None of the 467 dropped rows
@@ -8155,28 +8157,6 @@ hold no NaN at all, including the 960 blank lines -- so a 0 there cannot be
 told from a blank; 7B, whose blanks are NaN (28 served rows), has a similar
 share of zeros (779 against 872).
 
-*Measured* (step =ugr-u13pre=, patch on =dcf3add44=, cold, against the same
-build without it): =crop_production= 134,164 -> 156,351 rows; every other
-wave frame-equal; 2005-06 index unique. Totals of =Quantity=,
-=Quantity_sold= and =Value_sold= by household x crop x visit equal the
-source's (9,109 / 9,588 groups, 0 differ).
-=transformations.harvest_kg=: every other wave's rows and kilograms unchanged;
-2005-06 adds 11,689 Farm-level household-crop rows, 7,126,357 kg (factor rungs
-of the 22,187 input rows: reported 20,162, survey_median 571, none 1,454; 83
-reported factors screened implausible). =yield_kg(on='parcel')= gives 2005-06
-no row and is unchanged elsewhere; =yield_kg(on='plot')= gives no row in any
-wave on either head (the plot-key mismatch recorded under GH #1198). Site Q and
-the reported-factor price screen file the same reports before and after: none
-for 2005-06, so =LSMS_QUANTITY_STRICT= raises for no new wave. The screen did
-judge them: each of the 20,508 positive 2005-06 quantities finds a reference
-cell, and the largest is 68.75x its reference (the trigger is 100x).
-=.coder/coverage/latest.csv= still grades the cell =absent=; the next matrix run
-moves it.
-
-The GH #1204 tests used 2005-06 as Uganda's barren crop wave; they now run on a
-copy of this config tree with =2005-06/_/crop_production.py= removed.
-=tests/test_gh2152_uganda_2005_farm_level.py=.
-
 *Q3d is served raw (ruling 2026-12-21).* The review of PR #2206 (finding 3)
 found that 2005-06's Q3d has the defect the 2026-12-20 ruling kept out of
 =KgFactor= for 2009-10's Q6d. Of the 8,040 positive harvests with both a
@@ -8195,19 +8175,45 @@ Measured cold (step =ug16-f23=, the change applied to =3d4b6f0eb=, against
 that commit's build): =crop_production= keeps its 156,351 rows and index;
 2005-06's 20,245 =KgFactor= values (9,677 visit A, 10,568 visit B) move to
 =KgFactor_raw= unchanged, and nothing else in any wave moves. The other 26
-Uganda tables are frame-equal. =harvest_kg= for 2005-06 goes from 11,689 rows
-and 7,126,357 kg to 8,945 rows and 3,894,610 kg; every other wave is
-frame-equal. Rungs of 2005-06's 22,187 input rows: reported 20,162,
-survey_median 571, none 1,454 before; metric 14,266, none 7,921 after
-(=survey_median= is the median of the wave's own reported factors, so it goes
-with them). Of the 20,508 positive quantities, 6,363 now get no kilogram
-(13 before; the other 6,350 were served by =reported= 6,200 and
-=survey_median= 150): units that state no mass, chiefly =Bunch (Small)= 1,599,
-=Bunch (Medium)= 1,500, =Number of Units (General)= 974, =Heap (unspecified)=
-792, =Sack (unspecified)= 522 and =Bundle (Unspecified)= 510 (step
-=ug16-none=). =harvest_kg= and =harvest_kg_factors= are
-frame-equal with and without the =KgFactor_raw= column, attrs included: no
+Uganda tables are frame-equal. =harvest_kg= for 2005-06 is 8,945 rows and
+3,894,610 kg (11,689 rows and 7,126,357 kg while Q3d was =KgFactor=); every
+other wave is frame-equal. Rungs of 2005-06's 22,187 input rows: metric
+14,266, none 7,921 (reported 20,162, survey_median 571, none 1,454 while Q3d
+was =KgFactor=; =survey_median= is the median of the wave's own reported
+factors, so it goes with them). Of the 20,508 positive quantities, 6,363 get
+no kilogram (13 while Q3d was =KgFactor=; the other 6,350 were then served by
+=reported= 6,200 and =survey_median= 150): units that state no mass, chiefly
+=Bunch (Small)= 1,599, =Bunch (Medium)= 1,500, =Number of Units (General)=
+974, =Heap (unspecified)= 792, =Sack (unspecified)= 522 and =Bundle
+(Unspecified)= 510 (step =ug16-none=). =harvest_kg= and =harvest_kg_factors=
+are frame-equal with and without the =KgFactor_raw= column, attrs included: no
 rung reads it.
+
+*Measured on 2026-12-20, while Q3d was =KgFactor=* (step =ugr-u13pre=, patch
+on =dcf3add44=, cold, against the same build without it). Its =harvest_kg=
+kilograms and factor rungs are SUPERSEDED by the 2026-12-21 measurement
+above; its row counts, source totals, =yield_kg= and screen results still
+hold (the 27 tables' build warnings are identical before and after the
+rewire, step =ug16-warn=): =crop_production= 134,164 -> 156,351 rows; every
+other wave frame-equal; 2005-06 index unique. Totals of =Quantity=,
+=Quantity_sold= and =Value_sold= by household x crop x visit equal the
+source's (9,109 / 9,588 groups, 0 differ).
+=transformations.harvest_kg=: every other wave's rows and kilograms unchanged;
+2005-06 adds 11,689 Farm-level household-crop rows, 7,126,357 kg (factor rungs
+of the 22,187 input rows: reported 20,162, survey_median 571, none 1,454; 83
+reported factors screened implausible). =yield_kg(on='parcel')= gives 2005-06
+no row and is unchanged elsewhere; =yield_kg(on='plot')= gives no row in any
+wave on either head (the plot-key mismatch recorded under GH #1198). Site Q and
+the reported-factor price screen file the same reports before and after: none
+for 2005-06, so =LSMS_QUANTITY_STRICT= raises for no new wave. The screen did
+judge them: each of the 20,508 positive 2005-06 quantities finds a reference
+cell, and the largest is 68.75x its reference (the trigger is 100x).
+=.coder/coverage/latest.csv= still grades the cell =absent=; the next matrix run
+moves it.
+
+The GH #1204 tests used 2005-06 as Uganda's barren crop wave; they now run on a
+copy of this config tree with =2005-06/_/crop_production.py= removed.
+=tests/test_gh2152_uganda_2005_farm_level.py=.
 
 * household_roster: 2011-12 ages of 99 (GH #2068, U14, 2026-12-20)
 
