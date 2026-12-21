@@ -361,8 +361,8 @@ There is no =Pakistan/_/Makefile=, so =materialize: make= is served by
 and writes the wave parquet.  The test that checks that parquet's grain
 (=tests/test_pakistan_cluster_features.py::test_extraction_is_cluster_grain=)
 carried an =xfail(strict=False)= and XPASSed silently; it is now a plain test.
-Two checks were added.  A fresh read files no grain report: since GH #161 the
-cluster-grain collapse in ~Wave.cluster_features()~ is audited
+Two checks were added.  A fresh read files no grain report: since GH #323
+site 2 the cluster-grain collapse in ~Wave.cluster_features()~ is audited
 (=GrainCollapseWarning=, stamped and replayed warm), so the check holds cold and
 warm.  And the one YAML path that reads REGIONS.DTA, ~sample~ (F00A.DTA merged
 with REGIONS.DTA on the household id), reduced to clusters gives the same 300

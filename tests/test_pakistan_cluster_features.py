@@ -37,8 +37,8 @@ already be cluster-grain, so the reducer has nothing to collapse.  That, plus
 the semantic content of the columns, is what these tests assert.  All of them
 fail on the pre-fix tree.
 
-Since GH #161 the collapse in `Wave.cluster_features()` is no longer silent:
-`_collapse_to_cluster_grain` audits it with the GH #323 machinery
+Since GH #323 site 2 the collapse in `Wave.cluster_features()` is no longer
+silent: `_collapse_to_cluster_grain` audits it with the GH #323 machinery
 (`GrainCollapseWarning`, stamped into the parquet and replayed on a warm read).
 So "no grain-collapse report" is no longer vacuous, and GH #740 adds it, with a
 cross-check against the one YAML path that reads REGIONS.DTA (`sample`).
