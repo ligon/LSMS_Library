@@ -253,7 +253,34 @@ Mutants (local, synthetic tier; each reverted after):
 
 Every mutant is caught.
 
-TESTRUNS-FOLLOW
+**Suite at `c9374b05d`** (step `ug15-suite`, `-n 4 --dist=loadfile`, BLAS
+pinned, a fresh private data root): 253 test files. They are round 2's two
+lists (Uganda by content, and every file naming `household_characteristics`
+or `roster_to_characteristics`), every test file naming `plot_features`,
+`nb_plots`, `farm_size`, `quantity_audit`, `quantity_reports`,
+`implausible_quantities` or `audit_near_zero`, and the new test (list:
+`scripts-ugr/u15_suite.txt`). Result: **8,809 passed, 1 failed**, 161 skipped,
+5 xfailed. The commits after `c9374b05d` touch only CONTENTS.org and this
+ledger.
+
+**The one failure is #2206's, not U15's.**
+`tests/test_uganda_invariance.py::test_parquet_matches_baseline[var/household_roster.parquet]`
+fails the same way at the base `044fd8dfb` (step `ug15-inv`: the base build's
+own data root, 1 failed, 52 passed).
+- What fails: the baselined roster parquet now has 5 columns, adding
+  `Derivation` (string), with content hash `0bffd6a8...` against the pinned
+  `a9e52fcc...`.
+- Why: U14 (the 2011-12 ages of 99, `fcbbf8cf6` / `50660d694`) added the
+  column and changed 35 `Age` values, and `tests/fixtures/uganda_baseline.json`
+  was not regenerated.
+- Why round 2 missed it, probably: that suite's run passed, most likely
+  because another file's one-wave roster call had left a partial parquet,
+  which the test skips (GH #1113). Here it compared in full.
+- U15 changes no baselined parquet. `plot_features` has no baseline entry,
+  and the other 52 entries match.
+- This branch does not fix it: #2206 takes no more commits, and the fix (a
+  regenerated roster entry) belongs to the PR that changed the roster. Raised
+  with the coordinator.
 
 ## §7 Merge with the other lanes
 
@@ -476,7 +503,11 @@ literals, so the wave hash covers them.
   static and held. Six mutants: every one is caught.
 - `tests/test_gh1288_uganda_seven_plot_wave_sources.py`: the synthetic
   2018-19 fixture gains the size-change column.
-- TESTRUNS-PR
+- Suite at `c9374b05d` (253 files: Uganda, roster, `plot_features` and Site Q
+  tests): 8,809 passed, 1 failed, 161 skipped, 5 xfailed. The one failure,
+  `test_uganda_invariance[var/household_roster.parquet]`, fails identically
+  at #2206's head `044fd8dfb`. It is #2206's U14 roster change against an
+  unregenerated baseline, and U15 touches no baselined parquet.
 
 **Merge.** `git merge-tree` against the a5 (`e43ea2f1a`), input-partial
 (`4a3bcecfc`) and framework (`5f00a1cf1`) lanes is clean, and against
