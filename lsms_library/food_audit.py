@@ -202,8 +202,9 @@ class _Support:
                 self.counts[name][take] = distinct.to_numpy()[take]
 
     def observe_prior(self, held):
-        # GH #2084: donor rows in the chosen cell whose amount is itself an
-        # estimate from other households; NA where provenance is unknown.
+        # GH #2084: purchases withheld from the chosen cell because their
+        # amount is itself an estimate (ruling Q-2084 (b)); NA where
+        # provenance is unknown.
         self.counts["donor_prior_assignments"] = np.where(
             self.eligible & pd.notna(self.level), held, np.nan)
 
@@ -285,10 +286,11 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     rows retains the original index, ValuationSource and valuation_price.
     On imputed acquisitions it also shows valuation_level, donor_prices,
     donor_households and donor_clusters. Counts use known distinct IDs.
-    donor_prior_assignments counts the cell's donor rows whose amount is
-    itself an estimate from other households (a non-donor Derivation
-    class, e.g. Niger's GH #1708 local median); NA when the frame has no
-    Derivation column, so provenance is unknown (GH #2084).
+    donor_prior_assignments counts the purchases withheld from the cell
+    because their amount is itself an estimate (a non-donor Derivation
+    class, e.g. Niger's GH #1708 local median; ruling Q-2084 (b)); they do
+    not donate.  NA when the frame has no Derivation column, so provenance
+    is unknown and nothing is withheld (GH #2084).
     ValuationSource 'reported' means the input already carried an amount,
     which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts

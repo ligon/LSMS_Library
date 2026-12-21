@@ -3716,8 +3716,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         **The same household's own purchase unit value for the same
         ``(t, j, u)``**: the sum of that household's purchased ``value_col``
         over the sum of its purchased ``quantity_col``, in that wave, for that
-        item, in that unit. This step looks only at that household's rows.
-        An input amount may itself depend on other households. This is
+        item, in that unit. This step looks only at that household's rows,
+        and only at those the purchase-gap predicate lets donate: a purchase
+        whose ``Derivation`` marks an amount estimated from other households,
+        a suspect lot or a withheld value is withheld (ruling Q-2084 (b),
+        2026-12-20; see ``purchase_gap_median``). This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3727,7 +3730,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     ``median_price``
         The geographic median-price ladder, run by :func:`median_price_valuation`
         on a price pool built **only from ``s == 'purchased'`` rows**
-        (``value_col / quantity_col``).  The ladder walks *geo* finest ->
+        (``value_col / quantity_col``), less the purchases the purchase-gap
+        predicate withholds (ruling Q-2084 (b), 2026-12-20: a non-purchase is
+        never priced from an amount estimated from other households, a
+        suspect lot or a withheld value).  The ladder walks *geo* finest ->
         coarsest and takes the median of the finest cell with at least
         *threshold* priced observations, with an unconditional national
         fallback.  Cells are ``(geo, t, j, u)``: ``t`` is in the item key
@@ -3874,20 +3880,22 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             it would have filled), ``levels`` (priceable rows by rung) and
             ``by_key``.
         ``valuation_prior_donors``
-            only with ``own_price`` or ``median_price`` (GH #2084, report
-            only): ``provenance`` (``'Derivation'``, or ``'unknown'`` for a
-            frame without that column); ``donor_rows`` (the purchase pool);
-            ``prior_rows`` and ``prior_by_key`` (pool rows whose
-            ``Derivation`` is in a non-donor class of
-            :data:`PURCHASE_GAP_DONOR_CLASSES`, i.e. an amount that is itself
-            an estimate from other households, Niger 2018-19's GH #1708 local
-            median); and per rung ``valued``, ``from_cell_with_prior`` (rows
-            whose cell held at least one such donor), ``all_prior`` (whose
-            every donor was one) and ``amount_from_cell_with_prior``, which
-            are ``None`` when the provenance is unknown.  Those donors still
-            price; nothing is withheld.  ``ValuationSource == 'reported'``
-            means the input already carried an amount, which may itself be
-            such an estimate.
+            only with ``own_price`` or ``median_price`` (GH #2084; ruling
+            Q-2084 (b), 2026-12-20): the purchases those rungs withhold as
+            donors, by the predicate of the purchase-gap rung
+            (:func:`_purchase_gap_donors`).  ``provenance``
+            (``'Derivation'``, or ``'unknown'`` for a frame without that
+            column, where nothing is withheld); ``donor_rows`` (the
+            purchases that donate); ``withheld_rows`` and ``withheld_by_key``
+            (pool rows whose ``Derivation`` is in a non-donor class of
+            :data:`PURCHASE_GAP_DONOR_CLASSES`, e.g. Niger 2018-19's GH #1708
+            local median); and per rung ``valued``,
+            ``from_cell_with_withheld`` (rows priced from a cell that lost at
+            least one withheld purchase) and
+            ``amount_from_cell_with_withheld``, ``None`` when the provenance
+            is unknown.  A row whose every donor was withheld is not priced
+            by that rung.  ``ValuationSource == 'reported'`` means the input
+            already carried an amount, which may itself be such an estimate.
 
     Notes
     -----
@@ -4021,17 +4029,20 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         gap_self = np.zeros(n, dtype=bool)
         gap_levels = []
 
-    # GH #2084 (report only).  A purchase row whose Derivation carries a key
-    # of a non-donor class (PURCHASE_GAP_NON_DONOR_CLASSES; Niger's #1708
-    # local median is the instance) holds an amount that is itself an
-    # estimate.  It still prices non-purchases here; the record below says
-    # how many recipients' cells held one.  No Derivation column: unknown.
+    # GH #2084, ruling Q-2084 (b) (maintainer, 2026-12-20): a purchase row
+    # whose Derivation carries a key of a non-donor class
+    # (PURCHASE_GAP_NON_DONOR_CLASSES; Niger's #1708 local median is the
+    # instance) holds an amount that is itself an estimate, a suspect lot or
+    # a withheld value.  The non-purchase rungs withhold it as a donor, by the
+    # purchase-gap rung's own predicate, so no rung prices from one; *prior*
+    # marks the withheld rows for the record below.  No Derivation column:
+    # provenance unknown, nothing withheld.
     run_prior = any(r in VALUATION_RUNGS for r in rungs)
+    rung_pool = pool
     prior = prior_detail = None
     if run_prior and 'Derivation' in df.columns:
-        prior_donor, prior_detail = _purchase_gap_donors(df, pool)
-        prior = pool & ~prior_donor
-    cell_n = np.full(n, np.nan)
+        rung_pool, prior_detail = _purchase_gap_donors(df, pool)
+        prior = pool & ~rung_pool
     cell_prior = np.full(n, np.nan)
 
     price = np.full(n, np.nan)
@@ -4064,14 +4075,13 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                 geo_levels_used = tuple(x for x in gap_levels if x != 'national')
         else:
             if rung == 'own_price':
-                offered = _own_price_rung(t, df, j, u, value, qty, pool)
-                rung_n, rung_prior = _own_price_cells(t, df, j, u, pool, prior)
+                offered = _own_price_rung(t, df, j, u, value, qty, rung_pool)
+                rung_prior = _own_price_cells(t, df, j, u, prior)
             else:
-                offered, geo_levels_used, (rung_n, rung_prior) = _median_price_rung(
-                    df, t, j, u, value, qty, pool, geo=geo,
+                offered, geo_levels_used, rung_prior = _median_price_rung(
+                    df, t, j, u, value, qty, rung_pool, geo=geo,
                     threshold=threshold, support=_support, prior=prior)
             take = eligible & np.isnan(price) & (~np.isnan(offered))
-            cell_n = np.where(take, rung_n, cell_n)
             cell_prior = np.where(take, rung_prior, cell_prior)
             if _support is not None and rung == 'median_price':
                 _support.observe_prior(np.where(take, rung_prior, np.nan))
@@ -4150,7 +4160,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         }
     if run_prior:
         out.attrs['valuation_prior_donors'] = _prior_donor_record(
-            rungs, source, valued, cell_n, cell_prior, pool, prior, prior_detail)
+            rungs, source, valued, cell_prior, rung_pool, prior, prior_detail)
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
@@ -4165,8 +4175,10 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     ``sum(value) / sum(quantity)`` over that household's pooled purchase rows,
     so a household that bought an item twice contributes one quantity-weighted
     price rather than two.  Returns NaN where the household made no usable
-    purchase of that item in that unit in that wave. The lookup stays
-    within the household even if a purchase value was estimated upstream.
+    purchase of that item in that unit in that wave. *pool* is the purchase
+    pool less the purchases the purchase-gap predicate withholds (ruling
+    Q-2084 (b)), so a household's own purchase whose amount was estimated
+    from other households does not price its own non-purchase.
 
     ``i`` is resolved as an index level OR a column, like every other key, and
     its absence RAISES.  It used to be looked up on ``df.index`` alone, so a
@@ -4196,18 +4208,16 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     return p.reindex(lookup).to_numpy(dtype='float64')
 
 
-def _own_price_cells(t, df, j, u, pool, prior):
-    """GH #2084 (report only): per row, the household's own purchase rows in
-    its ``(t, i, j, u)`` cell (the rows :func:`_own_price_rung` pools) and
-    those of them in *prior*; the prior count is NaN when *prior* is None."""
+def _own_price_cells(t, df, j, u, prior):
+    """GH #2084: per row, the household's own purchases in its
+    ``(t, i, j, u)`` cell that :func:`_own_price_rung` withheld (*prior*,
+    ruling Q-2084 (b)); NaN throughout when *prior* is None."""
+    if prior is None:
+        return np.full(len(df), np.nan)
     i = pd.Series(_key_values(df, 'i')).astype(str).to_numpy()
-    work = pd.DataFrame({'_t': t, '_i': i, '_j': j, '_u': u, '_n': pool,
-                         '_p': pool if prior is None else prior})
-    sums = work.groupby(['_t', '_i', '_j', '_u'], sort=False,
-                        dropna=False)[['_n', '_p']].transform('sum')
-    held = sums['_p'].to_numpy(dtype='float64')
-    return (sums['_n'].to_numpy(dtype='float64'),
-            np.full(len(work), np.nan) if prior is None else held)
+    work = pd.DataFrame({'_t': t, '_i': i, '_j': j, '_u': u, '_p': prior})
+    return (work.groupby(['_t', '_i', '_j', '_u'], sort=False, dropna=False)['_p']
+            .transform('sum').to_numpy(dtype='float64'))
 
 
 def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
@@ -4294,11 +4304,10 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
             ladder.append(f'_g{k}')
             used.append(str(col))
 
-    # GH #2084 (report only): for each row a cell prices, the donor rows in
-    # that cell and those of them whose amount is itself an estimate from
-    # other households (*prior*).  NaN where no cell priced the row; the
-    # prior count is NaN throughout when *prior* is None (provenance unknown).
-    cell_n = np.full(n, np.nan)
+    # GH #2084: for each row a cell prices, the purchases withheld from that
+    # cell (*prior*, ruling Q-2084 (b)), counted on the same cell keys.  NaN
+    # where no cell priced the row, and throughout when *prior* is None
+    # (provenance unknown).
     cell_prior = np.full(n, np.nan)
     prior_s = None if prior is None else pd.Series(prior, index=work.index)
     names = dict(zip(ladder, used))
@@ -4308,15 +4317,12 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         if support is not None:
             support.observe(names[level], keys, usable, count, chosen)
         c = chosen.to_numpy(dtype=bool)
-        if not c.any():
-            return
-        cell_n[c] = count.to_numpy(dtype='float64')[c]
-        if prior_s is None:
+        if prior_s is None or not c.any():
             return
         if not prior_s.any():
             cell_prior[c] = 0.0
             return
-        held = (usable & prior_s).groupby(keys).transform('sum')
+        held = prior_s.groupby(keys).transform('sum')
         cell_prior[c] = held.to_numpy(dtype='float64')[c]
 
     res = median_price_valuation(
@@ -4328,25 +4334,27 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         threshold=threshold,
         price_col='_vp', out_col='_vv', _observe_cells=observe,
     )
-    return res['_vp'].to_numpy(dtype='float64'), used, (cell_n, cell_prior)
+    return res['_vp'].to_numpy(dtype='float64'), used, cell_prior
 
 
-def _prior_donor_record(rungs, source, valued, cell_n, cell_prior, pool, prior,
+def _prior_donor_record(rungs, source, valued, cell_prior, pool, prior,
                         detail):
-    """``attrs['valuation_prior_donors']`` (GH #2084, report only).
+    """``attrs['valuation_prior_donors']`` (GH #2084; ruling Q-2084 (b)).
 
-    Per non-purchase rung that ran: ``valued`` (rows it priced),
-    ``from_cell_with_prior`` (those whose cell held at least one donor row in
-    a non-donor class), ``all_prior`` (those whose every donor row was), and
-    ``amount_from_cell_with_prior``.  Without a ``Derivation`` column the
-    provenance is ``'unknown'`` and those three are ``None``.
+    The purchases the non-purchase rungs withhold as donors.  ``donor_rows``
+    counts the purchases that donate (*pool*), ``withheld_rows`` and
+    ``withheld_by_key`` those withheld (*prior*).  Per non-purchase rung that
+    ran: ``valued`` (rows it priced), ``from_cell_with_withheld`` (those
+    whose cell lost at least one withheld purchase) and
+    ``amount_from_cell_with_withheld``.  Without a ``Derivation`` column the
+    provenance is ``'unknown'``, nothing is withheld, and those are ``None``.
     """
     known = prior is not None
     record = {'provenance': 'Derivation' if known else 'unknown',
               'non_donor_classes': sorted(PURCHASE_GAP_NON_DONOR_CLASSES),
               'donor_rows': int(pool.sum()),
-              'prior_rows': int(prior.sum()) if known else None,
-              'prior_by_key': dict(detail['donors_excluded']) if known else None}
+              'withheld_rows': int(prior.sum()) if known else None,
+              'withheld_by_key': dict(detail['donors_excluded']) if known else None}
     for rung in rungs:
         if rung not in VALUATION_RUNGS:
             continue
@@ -4355,13 +4363,12 @@ def _prior_donor_record(rungs, source, valued, cell_n, cell_prior, pool, prior,
         if known:
             held = rows & (cell_prior > 0)
             entry.update(
-                from_cell_with_prior=int(held.sum()),
-                all_prior=int((held & (cell_prior >= cell_n)).sum()),
-                amount_from_cell_with_prior=float(
+                from_cell_with_withheld=int(held.sum()),
+                amount_from_cell_with_withheld=float(
                     np.nansum(np.where(held, valued, np.nan))))
         else:
-            entry.update(from_cell_with_prior=None, all_prior=None,
-                         amount_from_cell_with_prior=None)
+            entry.update(from_cell_with_withheld=None,
+                         amount_from_cell_with_withheld=None)
         record[rung] = entry
     return record
 
