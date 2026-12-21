@@ -728,6 +728,16 @@ Columns:
     AreaUnit:
       type: str
       note: original survey unit before conversion to hectares
+    MeasuredArea:
+      type: float
+      optional: true
+      note: >-
+        Plot area in hectares as measured by GPS, with no fallback to the
+        farmer's estimate: NA where no reading was recorded or the country's
+        area screen rejects it, and a recorded zero stays zero. `Area` may fill
+        a missing measurement from an estimate; this column never does, so a
+        reported-versus-measured comparison can tell a missing reading from two
+        that agree (GH #2101; Uganda first).
     Derivation:
       type: str
       optional: true
@@ -1764,6 +1774,31 @@ Columns:
         Tree total-equivalent fields are not per-unit factors. The existing
         sold-quantity consumer screens supplied factors and retains its
         Unit_sold/fallback/disagreement policy; wiring does not change it.
+    KgFactor_raw:
+      type: float
+      optional: true
+      note: |
+        Kilograms per ONE unit of the row's harvest `u`, as the instrument
+        reported it (the question `KgFactor` reads), in a wave where the
+        library does NOT trust the reports enough to convert with them.  NO
+        kg rung reads this column: `harvest_kg`, `harvest_kg_factors`, the
+        reported-factor screens and Site Q never name it, so no served
+        kilogram depends on it.  It exists so the answer is not lost while
+        a screen that could vet it is missing.  Like `KgFactor_sold`, it is
+        `KgFactor_` plus what makes it distinct, here that it is unread.
+        Never copied into `KgFactor`, never inferred; a reported 0 is not a
+        weight and is NA.  Two instances.  Uganda 2009-10, UNPS `a5aq6d` /
+        `a5bq6d` (GH #2129, ruling @ligon 2026-12-20): wired as `KgFactor`,
+        138 of its reports are more than 10x from the mass their unit's
+        label states, and the reported-factor screen passes 46 of them (16
+        say 1 kg per 100 kg sack).  Uganda 2005-06, UNHS `a7aq3d` /
+        `a7bq3d` (ruling @ligon 2026-12-21, PR #2206 review): 62 more than
+        10x off, 23 passed.  The screen rule (reject a reported factor more
+        than 10x from a stated mass, in every country) is GH #2216; when it
+        lands both waves are to be wired as `KgFactor`.  A consumer may compute
+        `Quantity * KgFactor_raw` on the same row, at its own risk; summing
+        or averaging the column is the category error `KgFactor`'s note
+        describes.
     Quantity_sold_kg:
       type: float
       optional: true
@@ -2017,6 +2052,24 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+  plot_labor:
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  Three
+        framework entries (`lsms_library/derivations.yml`), each stamped only
+        in the countries its `countries` list names:
+        `::plot_labor::member-day-sum` (`PersonDays` summed over the
+        per-member or per-category day cells of one question; GH #2142 ruling
+        U3), `::plot_labor::gate-zero` (a `PersonDays` of 0 that a gate
+        question's No implies, every day cell it gates being blank: the
+        "did you hire labour?" question, Uganda's family gates and
+        Tanzania's three family task gates all answered No; GH #2115 rulings
+        A1, Q1, Q2, Q5 and Q6) and `::plot_labor::gate-overruled` (a No
+        followed by reported days, which are served).  The `source` index level says
+        which gate.  A row may carry two, joined with `+`.
   plot_inputs:
     Derivation:
       type: str
@@ -2026,6 +2079,17 @@ Columns:
         construction behind a served value, NA on a reported row.  First
         instance here: `Malawi::plot_inputs::cowpea-from-crop-text` (GH #1228),
         a seed row whose `crop` label a crop specify text set.
+    Value_purchased:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        What the household paid for the purchased part of the input on this
+        row, in local currency, as recorded on the same source record as the
+        row's quantities: NA where the survey records no payment, 0 where it
+        records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
+        by nothing the survey pairs it with) only where both refer to one
+        purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,

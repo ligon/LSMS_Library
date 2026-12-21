@@ -100,11 +100,22 @@ def test_family_days_come_from_the_time_file(run_wave):
     out, reads = run_wave()
     assert sorted(reads) == ['AG_SEC_3A.dta', 'AG_SEC_3A_time.dta']
     assert out.index.names == ['t', 'i', 'plot_id', 'source'] and out.index.is_unique
-    assert list(out.columns) == ['PersonDays', 'Wage']
+    assert list(out.columns) == ['PersonDays', 'Wage', 'Derivation']
+    # GH #2115: the hire No over blank day cells is keyed as the gate's zero,
+    # and so (ruling Q5, 2026-12-20) are three family task gates all No over
+    # blank slots; GH #2142 (U3): every other served day count is a
+    # member-day sum.
+    assert out['Derivation'].to_dict() == {
+        ('2019-20', 'H1', '1', 'family'): '::plot_labor::member-day-sum',
+        ('2019-20', 'H1', '1', 'hired'): '::plot_labor::member-day-sum',
+        ('2019-20', 'H1', '2', 'family'): '::plot_labor::gate-zero',
+        ('2019-20', 'H1', '2', 'hired'): '::plot_labor::gate-zero',
+        ('2019-20', 'H2', '1', 'family'): '::plot_labor::member-day-sum'}
     expected = {
         ('2019-20', 'H1', '1', 'family'): (12.0, None),   # 4 + 3 + 5 days; hours not summed
         ('2019-20', 'H1', '1', 'hired'): (5.0, 1000.0),
-        ('2019-20', 'H1', '2', 'hired'): (0.0, 0.0),      # hire No; family gates all No
+        ('2019-20', 'H1', '2', 'family'): (0.0, None),    # family gates all No (Q5)
+        ('2019-20', 'H1', '2', 'hired'): (0.0, 0.0),      # hire No
         ('2019-20', 'H2', '1', 'family'): (0.0, None),    # a recorded zero is served
     }
     assert sorted(out.index) == sorted(expected)
@@ -167,7 +178,9 @@ def _no_workers(t):
     (None, _set('plotid_nps4', 'P-H2-9'), AssertionError, 'plotid_nps4 disagrees'),
     # A blank against a value is a disagreement, from either file (two blanks agree).
     (None, _set('ag3a_72b_1', NAN), AssertionError, 'ag3a_72b_1 disagrees'),
-    (_set('plotid_nps4', NAN), None, AssertionError, 'plotid_nps4 disagrees'),
+    # The files store a blank plotid_nps4 as empty text (1,077 of 2,305 rows),
+    # never as a missing value (#2175 review, finding 5).
+    (_set('plotid_nps4', ''), None, AssertionError, 'plotid_nps4 disagrees'),
     (None, lambda t: t.drop(columns=IDS), AssertionError, 'found 3$'),
     (None, lambda t: t.drop(columns='ag3a_72e'), AssertionError, 'found 32'),
     (None, lambda t: t.drop(columns='ag3a_72k_10'), AssertionError, 'found 29'),
@@ -192,6 +205,75 @@ def test_script_refuses_a_bad_pairing(run_wave, sec3a, time, error, match):
     with pytest.raises(error, match=match):
         run_wave(sec3a=None if sec3a is None else sec3a(_sec3a()),
                  time=None if time is None else time(_time()))
+
+
+# ---------------------------------------------------------------------------
+# Every shared column and every day slot (#2175 review, finding 5)
+# ---------------------------------------------------------------------------
+#
+# The cases above change 4 of the 36 shared columns and day slots 1 and 2.  A
+# guard weakened to those columns or slots, or one that reads a blank gate,
+# an empty-text label, or a blank on either side as agreement, passed them.
+# Here one plot (H1/1) lists a worker in all 30 ID slots with days in all 30
+# day slots, and each shared column and day slot is disturbed in turn.
+
+SHARED = LABELS + GATES + IDS                      # the 36 non-key columns both files carry
+
+
+def _full():
+    """H1/1 with every gate Yes, all 30 worker slots listed and all 30 day
+    slots recorded; the other plots as in ``_sec3a`` / ``_time``."""
+    a, t = _sec3a(), _time()
+    for df in (a, t):
+        hit = (df['sdd_hhid'] == 'H1') & (df['plotnum'].astype(int) == 1)
+        df.loc[hit, GATES] = 1
+        for task in 'bfj':
+            for n in range(1, 11):
+                df.loc[hit, f'ag3a_72{task}_{n}'] = n
+    hit = (t['sdd_hhid'] == 'H1') & (t['plotnum'].astype(int) == 1)
+    t.loc[hit, DAYS] = 1.0
+    return a, t
+
+
+def _disturb(df, col, kind):
+    df = df.copy()
+    hit = (df['sdd_hhid'] == 'H1') & (df['plotnum'].astype(int) == 1)
+    text = col in LABELS
+    if kind == 'changed':
+        value = 'changed' if text else df.loc[hit, col].iloc[0] + 100
+    else:   # blank: what the reader returns for a blank cell of that column
+        value = '' if text else NAN
+    df.loc[hit, col] = value
+    return df
+
+
+def test_the_full_plot_builds(run_wave):
+    a, t = _full()
+    out, _ = run_wave(sec3a=a, time=t)
+    assert out.loc[('2019-20', 'H1', '1', 'family'), 'PersonDays'] == 30.0
+
+
+@pytest.mark.parametrize('kind', ['changed', 'blank'])
+@pytest.mark.parametrize('side', ['sec3a', 'time'])
+@pytest.mark.parametrize('col', SHARED)
+def test_every_shared_column_must_agree(run_wave, col, side, kind):
+    a, t = _full()
+    if side == 'sec3a':
+        a = _disturb(a, col, kind)
+    else:
+        t = _disturb(t, col, kind)
+    with pytest.raises(AssertionError, match=f'{col} disagrees'):
+        run_wave(sec3a=a, time=t)
+
+
+@pytest.mark.parametrize('day', DAYS)
+def test_every_listed_worker_needs_days(run_wave, day):
+    a, t = _full()
+    task, slot = day[len('ag3a_72')], day.rsplit('_', 1)[1]
+    worker = f"ag3a_72{dict(c='b', g='f', k='j')[task]}_{slot}"
+    t = _disturb(t, day, 'blank')
+    with pytest.raises(AssertionError, match=f'1 worker.s. listed in {worker} have no days in {day}$'):
+        run_wave(sec3a=a, time=t)
 
 
 def test_script_reads_both_sources_by_literal_path():
@@ -224,8 +306,14 @@ def served():
 @requires_s3
 def test_served_2019_20_family_rows(served):
     fam = served[served['source'] == 'family']
-    assert len(fam) == 1017 and fam['i'].nunique() == 605
-    assert fam['PersonDays'].sum() == 61246 and (fam['PersonDays'] > 0).all()
+    # 1,017 plots of reported days, and (ruling Q5, 2026-12-20) 14 whose three
+    # task gates all say No over blank slots: a family 0 keyed gate-zero.
+    assert len(fam) == 1031 and fam['i'].nunique() == 608
+    assert fam['PersonDays'].sum() == 61246
+    reported = fam['Derivation'] == '::plot_labor::member-day-sum'
+    gate_zero = fam['Derivation'] == '::plot_labor::gate-zero'
+    assert int(reported.sum()) == 1017 and (fam.loc[reported, 'PersonDays'] > 0).all()
+    assert int(gate_zero.sum()) == 14 and (fam.loc[gate_zero, 'PersonDays'] == 0).all()
     assert fam['Wage'].isna().all()
 
 

@@ -168,6 +168,12 @@ Data Scheme:
     SoilType: str
     Irrigated: bool
     SelfReportedArea: float
+    # The GPS reading alone (hectares; GH #2101, ruling 2026-12-19): NA where
+    # it is blank or screened out, never filled from the farmer estimate.
+    # Optional: many parcels have no reading.
+    MeasuredArea:
+      type: float
+      optional: true
     PlotOwned: bool
     PlotCertificate: bool
     ErosionProtection: bool
@@ -224,9 +230,10 @@ Data Scheme:
     #
     # Columns are REPORTED values only — no harvest_kg / yield /
     # main_crop / value-share (those are transformations).  Missing in a
-    # wave -> NaN.  2005-06 is excluded: its AGSEC5A is a crop-area
-    # allocation matrix with no crop-level harvest quantities, and the
-    # WB LSMS-ISA panel itself starts at wave 1 (2009-10).
+    # wave -> NaN.  2005-06 (UNHS) has no plot-level harvest: its AGSEC5A
+    # is a crop-area allocation matrix.  Its AGSEC7A / 7B record harvests
+    # per household and crop, served on rows with plot_id = 'Farm-level'
+    # and never joined to the plot roster (GH #2152, ruling 2026-12-19, U13).
     index: (t, i, plot_id, j, u, condition, season, production_obs)
     Quantity: float
     Quantity_sold: float
@@ -318,6 +325,29 @@ Data Scheme:
     KgFactor:
       type: float
       optional: true
+    # The SOLD unit's reported kg per unit (Q7d), raw, 2015-16 only (GH
+    # #2146, ruling 2026-12-19, U12).  Never filled from KgFactor.  0 -> NaN.
+    KgFactor_sold:
+      type: float
+      optional: true
+    # 2009-10's harvest q6d (a5aq6d / a5bq6d), served RAW under its own name
+    # so no kg rung reads it (GH #2129, ruling 2026-12-20, U8): 46 of the 138
+    # reports more than 10x from their unit's stated mass pass the
+    # reported-factor screen.  Never copied into KgFactor.  0 -> NaN.
+    # 2005-06's harvest q3d (a7aq3d / a7bq3d) likewise (ruling 2026-12-21,
+    # PR #2206 review; 23 of its 62 such reports pass), until the stated-mass
+    # rule of GH #2216 lands and both waves are wired as KgFactor.
+    KgFactor_raw:
+      type: float
+      optional: true
+    # The crop record's harvest status (GH #2153, ruling 2026-12-19, U10):
+    # Q5.3 (2018-19 on) where recorded -- fully_harvested /
+    # partially_harvested / not_harvested -- else Q5.2 (2011-12 on) --
+    # immature / mature.  On existing rows only: a status with no quantity,
+    # sale or value adds no row.  Optional: 2005-06 to 2010-11 ask neither.
+    harvest_status:
+      type: str
+      optional: true
     materialize: make
   plot_inputs:
     # Item-level agricultural-input module (GAP 2 parity build).  One row
@@ -393,6 +423,14 @@ Data Scheme:
     u: str
     Purchased: bool
     Quantity_purchased: float
+    # What the household paid for the purchase, UGX, on the same record
+    # (GH #2123, ruling 2026-12-19, U11): Q8 / Q18 / Q27 of AGSEC3A/B
+    # (Q8 / Q19 / Q31 in 2009-10 and 2010-11) and seed Q15 of AGSEC4A/B
+    # (Q11).  Served as recorded: a blank is NA, a reported 0 is 0.
+    # Monetary (`currency._DEFAULT_MONETARY`).
+    Value_purchased:
+      type: float
+      optional: true
     Improved: bool
     materialize: make
   livestock:
