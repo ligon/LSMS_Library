@@ -114,6 +114,21 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     # GH #323 (site 4) / GH #627.  This block USED to be a two-sub-frame
     # `dfs:` merge: Region/Rural from `ehcvm_conso_mli2021.dta` and the GPS
@@ -421,18 +436,3 @@ shocks:
 # GH #1483 and #1696: own s16b household inputs and s16a parcel inputs.
 # Household reports are never allocated to or summed with parcel reports.
 plot_inputs:
-
-# GH #2212: the producer's household consumption aggregates, served long by
-# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
-# `i` is `sample`'s own spec, so the v-join matches household for household.
-consumption:
-    file: ehcvm_welfare_mli2021.dta
-    idxvars:
-        i:
-            - grappe
-            - menage
-    myvars:
-        dtot: dtot
-        dali: dali
-        dnal: dnal
-        hhsize: hhsize

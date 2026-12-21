@@ -39,6 +39,21 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_bfa2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 household_roster:
     dfs:
         - df_main
@@ -441,18 +456,3 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
                 Ne sait pas: null
-
-# GH #2212: the producer's household consumption aggregates, served long by
-# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
-# `i` is `sample`'s own spec, so the v-join matches household for household.
-consumption:
-    file: ehcvm_welfare_bfa2018.dta
-    idxvars:
-        i:
-            - grappe
-            - menage
-    myvars:
-        dtot: dtot
-        dali: dali
-        dnal: dnal
-        hhsize: hhsize

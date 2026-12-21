@@ -39,6 +39,21 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_ben2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     dfs:
         - df_main
@@ -390,18 +405,3 @@ shocks:
         # without s14q04f, which is served, so it is never a row's only follow-up.
         Experienced: s14q02
         Rank: s14q03
-
-# GH #2212: the producer's household consumption aggregates, served long by
-# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
-# `i` is `sample`'s own spec, so the v-join matches household for household.
-consumption:
-    file: ehcvm_welfare_ben2018.dta
-    idxvars:
-        i:
-            - grappe
-            - menage
-    myvars:
-        dtot: dtot
-        dali: dali
-        dnal: dnal
-        hhsize: hhsize

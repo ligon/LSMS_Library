@@ -37,6 +37,21 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_sen2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
   file: s00_me_sen2021.dta
   idxvars:
@@ -367,18 +382,3 @@ food_security:
 # panel_ids is constructed at the country level by
 # Senegal/_/panel_ids.py (declared as !make in data_scheme.yml).
 # Do not reintroduce a wave-level block here.
-
-# GH #2212: the producer's household consumption aggregates, served long by
-# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
-# `i` is `sample`'s own spec, so the v-join matches household for household.
-consumption:
-    file: ehcvm_welfare_sen2021.dta
-    idxvars:
-        i:
-            - grappe
-            - menage
-    myvars:
-        dtot: dtot
-        dali: dali
-        dnal: dnal
-        hhsize: hhsize

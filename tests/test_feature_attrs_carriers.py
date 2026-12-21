@@ -97,8 +97,6 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[10].per_country
         assert F._ATTRS_CARRIERS[11].keys == ("missing_codes",)
         assert not F._ATTRS_CARRIERS[11].per_country
-        assert F._ATTRS_CARRIERS[12].keys == ("consumption_harmonised",)
-        assert not F._ATTRS_CARRIERS[12].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -135,9 +133,7 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[10],
                                 sys.modules["lsms_library.metrology._food"].merge_iu_coverage),
                                (F._ATTRS_CARRIERS[11],
-                                sys.modules["lsms_library.missing_codes"].merge_attrs),
-                               (F._ATTRS_CARRIERS[12],
-                                sys.modules["lsms_library.consumption"].merge_attrs)):
+                                sys.modules["lsms_library.missing_codes"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"

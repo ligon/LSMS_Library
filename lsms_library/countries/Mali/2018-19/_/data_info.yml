@@ -119,6 +119,21 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_mli2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     dfs:
         - df_main
@@ -417,18 +432,3 @@ interview_date:
 
 # GH #1483: own s16b household inputs, native use=Oui; not parcel allocated.
 plot_inputs:
-
-# GH #2212: the producer's household consumption aggregates, served long by
-# lsms_library.consumption.ehcvm_welfare (the country's `consumption` hook).
-# `i` is `sample`'s own spec, so the v-join matches household for household.
-consumption:
-    file: ehcvm_welfare_mli2018.dta
-    idxvars:
-        i:
-            - grappe
-            - menage
-    myvars:
-        dtot: dtot
-        dali: dali
-        dnal: dnal
-        hhsize: hhsize

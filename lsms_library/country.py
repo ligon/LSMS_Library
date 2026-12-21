@@ -11885,6 +11885,12 @@ class Country:
                 _assert_label_targets_present(result, map_labels,
                                               country=self.name, table=name)
                 def _finish_legacy_result(value):
+                    if name == 'consumption' and isinstance(value, pd.DataFrame):
+                        # GH #2212 / #2166: Currency, the many-to-many refusal,
+                        # and harmonised=True -- before market= replaces v.
+                        # (`consumption` has no `j`, so it precedes the relabel.)
+                        from .consumption import serve as _serve_consumption
+                        value = _serve_consumption(value, self.name, harmonised=harmonised)
                     if isinstance(value, pd.DataFrame):
                         if name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}:
                             value = self._aggregate_asset_labels(value)
@@ -11903,11 +11909,6 @@ class Country:
                                 if (j_labels is not None
                                         and j_labels.removesuffix(' Label') != 'Preferred'):
                                     value = _preserve_mali_s05_variety(value)
-                    if name == 'consumption':
-                        # GH #2212 / #2166: Currency, the many-to-many refusal,
-                        # and harmonised=True -- before market= replaces v.
-                        from .consumption import serve as _serve_consumption
-                        value = _serve_consumption(value, self.name, harmonised=harmonised)
                     if market is not None and isinstance(value, pd.DataFrame) and not value.empty:
                         value = self._add_market_index(value, column=market, table=name)
                     if numeraire is not None and isinstance(value, pd.DataFrame) and not value.empty:

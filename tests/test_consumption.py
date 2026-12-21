@@ -214,6 +214,14 @@ def test_harmonise_keeps_a_household_with_no_cluster():
     assert out.attrs[K.ATTRS_KEY]["S"]["w"]["served"] == 1
 
 
+def test_serve_and_harmonise_an_empty_frame():
+    """A wave subset with no consumption rows serves 0 rows, not an error."""
+    df = _served([_r("a", "total", "household", "dtot", 5.0, "year")]).iloc[:0]
+    out = K.serve(df.drop(columns="Currency"), "Mali", harmonised=True)
+    assert len(out) == 0 and list(out.index.names) == list(df.index.names)
+    assert out.attrs[K.ATTRS_KEY] == {"Mali": {}}
+
+
 def test_harmonise_week_and_day_factors():
     df = _served([
         _r("a", "total", "household", "wk", 7.0, "week", "nominal"),
@@ -284,8 +292,10 @@ def test_feature_refuses_harmonised_on_another_table_up_front(monkeypatch):
 
 
 def test_feature_carries_the_harmonised_report():
-    names = [c.name for c in F._ATTRS_CARRIERS]
-    assert "consumption_harmonised" in names
+    # By name, not position: other lanes append carriers too.
+    carrier, = [c for c in F._ATTRS_CARRIERS if c.name == "consumption_harmonised"]
+    assert carrier.keys == (K.ATTRS_KEY,) and not carrier.per_country
+    assert K.merge_attrs in {c.cell_contents for c in carrier.attach.__closure__}
     a = {K.ATTRS_KEY: {"Mali": {"2018-19": {"served": 1}}}}
     b = {K.ATTRS_KEY: {"Niger": {"2018-19": {"served": 2}}}}
     assert K.merge_attrs([a, b]) == {"Mali": {"2018-19": {"served": 1}},
