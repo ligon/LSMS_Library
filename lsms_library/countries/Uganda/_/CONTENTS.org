@@ -6337,6 +6337,14 @@ and =slurm_logs/isa_recovery_2026-10-29/Uganda/1287-interview-date-public-checkp
 ** 2026-11-25 -- Gregorian cover-date parsing (GH #1045)
 
 The eight existing household covers record a civil date, not a time or visit ordinal.
+
+/Qualified, 2026-12-21 (GH #2231):/ true of the day, month and year fields
+this build parses, not of the covers.  2009-10's cover also says in which
+visit the full questionnaire was given (=visit=), 2015-16's gives a response
+code for each of two visits, and 2018-19's records a start date and time
+(=s1bq02=).  See "What each household cover's date is the date of (GH #2231)"
+below.
+
 The original 24,362 records contained 24,264 complete valid dates.
 Four 2005-06 records report only a year, and seven 2010-11 records report a year and month but no day.
 Under the shared policy the former use 1 January and the latter the first of
@@ -6363,6 +6371,70 @@ The first-of-month anchors stay internal and do not yield a date, imputation, or
 The report travels in the wave parquet footer under the ordinary datetime audit, and its parser dependency is scoped to this one wave and table.
 Nothing changes in 2015-16 or the public =interview_date= producer.
 
+
+* 2026-12-21 -- What each household cover's date is the date of (GH #2231)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+=interview_date= serves, for every wave, the day, month and year on the
+household cover (=GSEC1= / =gsec1=), and nothing else from it.  The UNPS
+visits a household twice, and some households answer the full questionnaire
+(food included) only at the second visit after a roster-only first, so the
+question is which contact that date records.  The cover fields, read on
+2026-12-21 from the raw files:
+
+| wave    | date fields (label)                                        | visit evidence on the cover                                                    |
+|---------+------------------------------------------------------------+--------------------------------------------------------------------------------|
+| 2005-06 | =h1bq2a/b/c= "Day / Month / Year of interview"             | none                                                                           |
+| 2009-10 | =h1bq2a/b/c= "... of Full Administration of HH Questionnaire" | =visit=: the visit of the full questionnaire (1: 1,499; 2: 1,432; 3, Oct-Dec 2010 in one visit: 44) |
+| 2010-11 | =day/month/year= "... of interview"                        | none                                                                           |
+| 2011-12 | =day/month/year= "... when the interview was completed"    | none                                                                           |
+| 2013-14 | =day/month/year= "... when the interview was completed"    | none (=AGSEC1= has its own visit 1 and 2 dates, below)                          |
+| 2015-16 | =year/month/day= "... of interview"                        | =h1bq6a= / =h1bq7a= response code at visit 1 / 2, =h1bq6b= / =h1bq7b= reasons, =VISITOUTCME= |
+| 2018-19 | =year/month/day= "... of Interview"                        | =s1bq02= "Start Date & Time of Household Interview"; =response_status=           |
+| 2019-20 | =year/month/day= "... of Interview"                        | =response_status= only                                                         |
+
+- *2009-10* answers the question: the date is the full questionnaire's, and
+  =visit= says which visit that was (see "Crop visits: 2009-10 is the two
+  seasons of 2009 (GH #2151, U6)" below for the dates by visit).
+- *2015-16*: the response codes are per survey visit, not per attempt.
+  Visit 1 offers "Completed all of interview" or "Completed Roster & Link to
+  Agriculture only"; visit 2 "Completed all of interview" or "Completed
+  Roster UPDATE".  Of the 3,305 households, 1,542 did the roster at visit 1
+  and the full interview at visit 2, 1,152 the full interview at visit 1
+  and a roster update at visit 2, 389 report the full interview at both, and
+  117 were not interviewed at visit 1 but completed at visit 2.
+  =VISITOUTCME= is 15 "Interview Completed" on 2,775 and 17, a code with no
+  label, on 465.  =interview= ("Hh with food consumption") is 1 on all
+  3,305.  The cover's one date is not labelled with a visit, so it cannot
+  be taken as the food interview's date when one household was fully
+  interviewed at the second visit and another at the first.  (The
+  agricultural cover =AGSEC1= carries the same date on 2,619 of 2,622 shared
+  households: "2015-16 housing: recorded agriculture identity fallback
+  (GH #1290)" above.)
+- *2018-19*: the printed household cover (=2018-19/Documentation/unps_hhq.pdf=,
+  PDF pp. 1-2) asks the type of interview (full or half), the visit type
+  (first or second) and a response code per visit; the release has none of
+  them, only =response_status= ("Completed Full Interview" on all 3,176) and
+  =s1bq02=.  Compared with the served date, =s1bq02='s day is the same on
+  2,514 households, one day earlier on 65 (mostly at 23:00, which suggests a
+  clock several hours behind local time; the same-day times cluster at 01:00
+  to 05:00, implausible as local interview hours), 150 to 210 days later on
+  421 (served date April to August 2018, =s1bq02= November 2018 to
+  February 2019), 150 to 210 days earlier on 101, and otherwise scattered
+  (73).  So on about one household in six the two fields record contacts
+  half a year apart; which is the full interview is not established.
+- *2013-14*: =AGSEC1='s =day_v1= / =month_v1= / =year_v1= and =_v2= date the
+  agricultural visits, and =a1bq7= is the agriculture visit 2 response code.
+  They date the agricultural contacts, not the household questionnaire;
+  keep them apart.
+
+Rule until a visit-level return exists (GH #2231's request): read
+=interview_date= as "the date on the household cover".  Only in 2009-10 is
+it documented to be the full (food) interview's.  Do not place a food recall
+by it in 2015-16 or 2018-19 without the per-visit evidence above, keep the
+agricultural visit dates separate, and keep the uncertainty where the
+release is silent.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * Uganda plot_features: qualified fixed-STORAGE compiler/consumer checkpoint
 
