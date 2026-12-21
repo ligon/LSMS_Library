@@ -7996,16 +7996,18 @@ def _partial_plot_record(df, value, qty, *, share=None, tally=None):
                 by_wave[str(cell[0])] = entry
     record['by_wave'] = by_wave
     # Every plot is named, under each reason it omits a line for.  The lists
-    # are frozen (``sampling._freeze``): pandas deep-copies ``attrs`` on every
-    # propagation, and Uganda's seed lists (43,750 keys) made a
-    # ``reset_index`` of the result 289 ms against 5 ms while they were plain
-    # lists.  A frozen list is still a ``list``: ``json.dumps`` writes it, so
-    # ``to_parquet`` works, and it equals the plain list a round trip returns.
-    from .sampling import _freeze
+    # are frozen (``sampling._FrozenList``, whose deep copy is itself):
+    # pandas deep-copies ``attrs`` on every propagation, and Uganda's seed
+    # lists (43,750 keys) made a ``reset_index`` of the result 289 ms against
+    # 5 ms while they were plain lists.  A frozen list is still a ``list``:
+    # ``json.dumps`` writes it, so ``to_parquet`` works, and it equals the
+    # plain list a round trip returns.  Built directly rather than through
+    # ``sampling._freeze``, whose per-scalar ``Mapping`` check cost 1.1 s here.
+    from .sampling import _FrozenList
     for name, mask in (('partial', partial), ('none', none)):
-        record[name] = {k: _freeze([_json_key(x) for x in
-                                    plots.index[mask & plots[k].to_numpy()]])
-                        for k in reasons}
+        record[name] = {k: _FrozenList(
+            _FrozenList(_json_key(x))
+            for x in plots.index[mask & plots[k].to_numpy()]) for k in reasons}
     return record
 
 

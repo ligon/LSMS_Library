@@ -239,6 +239,13 @@ def test_record_is_json_safe_and_survives_parquet(tmp_path):
     assert back.attrs[SEED] == out.attrs[SEED]
 
 
+def test_json_key_unboxes_numpy_scalars():
+    """An object-dtype level can hold numpy scalars, which json.dumps refuses."""
+    key = T._json_key((np.int64(7), np.float64(1.5), 'p1'))
+    assert key == [7, 1.5, 'p1'] and [type(k) for k in key] == [int, float, str]
+    assert T._json_key('h1') == ['h1']
+
+
 def test_integer_keys_are_plain_python_scalars():
     """A numeric household id must reach attrs as an int, not a numpy scalar."""
     rows = [('2019', 101, 1, 'Seed', 'maize', 'Kg', 1.),
