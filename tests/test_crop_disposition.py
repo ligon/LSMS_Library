@@ -306,6 +306,8 @@ KG_DIFFER = {"Mali": 4, "Burkina_Faso": 13}
 # gate-yes-blank use.  3 in Burkina until crop_production's fix (another lane) lands, 0
 # after; the test holds on both sides of that merge.
 I5_ALLOWED = {"Mali": {0}, "Burkina_Faso": {0, 3}}
+# Rows whose crop was decoded from the roster text (codes 55, 58, 64; registered key).
+DERIVED_ROWS = {"Mali": 0, "Burkina_Faso": 420}
 
 
 def _quiet(fn):
@@ -331,6 +333,13 @@ class TestServedEHCVM2:
         assert got == want
         assert flat.groupby(["t", "i", "crop"]).ngroups == RECORDS[country]
         assert int((flat["Quantity"].fillna(0) > 0).sum()) == POSITIVE[country]
+
+    def test_derivation_key(self, served):
+        country, _, flat, _ = served
+        der = flat["Derivation"].astype("string")
+        key = "Burkina_Faso::crop_disposition::crop-code-from-roster-text"
+        assert int(der.eq(key).sum()) == DERIVED_ROWS[country]
+        assert int(der.notna().sum()) == DERIVED_ROWS[country]
 
     def test_index_and_columns(self, served):
         _, _, flat, _ = served

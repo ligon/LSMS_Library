@@ -101,12 +101,15 @@ None blocks this PR; each is built one way and named here so it can be ruled.
    for `basis` is ruled. #2125 is therefore "Addresses", not "Resolves".
 3. **Kilos plus grams, and the Birr decimal.** W1 (every use) and W2 (sale, stock) record
    kilos and grams; crop_production's sale reads the kilo part only, and W1's sale value
-   reads `ph_s11q04_a` without the decimal `_b`. Built: `Quantity` = kilos, `Quantity_g`
-   = grams, `Value` = Birr, matching crop_production so I3 is exact. (a) keep; (b) serve
-   kilos + grams/1000 (and Birr + decimal/100) in BOTH tables under a registered key.
-   Recommend (b), ruled for both tables at once: the gram part is positive on 230 W1
-   and 182 W2 sale lines, 707 and 297 stocks (2,401 W1 rows over all uses; measured on
-   the served frame, step `cdb-gram`).
+   reads `ph_s11q04_a` without the "BIRR Decimal" `_b`. Built: `Quantity` = kilos,
+   `Quantity_g` = grams, `Value` = Birr, as crop_production, so I3 is exact. The gram
+   part is positive on 230 W1 and 182 W2 sale lines, 707 and 297 stocks (2,401 W1 rows
+   over all uses; step `cdb-gram`). Ethiopia CONTENTS.org ("W1/W2 harvest and sale
+   component authority", 2026-11-09, and "Held W2-W5 sale export cards", 2026-11-26)
+   records the decimal's scale and the blank-component rule as UNRESOLVED (GH #1570):
+   "neither a decimal denominator, blank-as-zero nor a data-rounding rule is selected".
+   (a) keep (built); (b) combine, once GH #1570 rules the scale and the blank rule, in
+   both tables at once. Recommend (a) now, (b) with GH #1570.
 4. **Planned uses in W2/W3.** Their consumption, gift, repayment, feed, seed and loss
    questions ask what "was (or will be)" used; W1 and W4/W5 ask what was. Built: served
    alike, said in CONTENTS and the module. (a) keep; (b) add a column saying what the
@@ -130,11 +133,37 @@ None blocks this PR; each is built one way and named here so it can be ruled.
    not. Recommend a follow-up with question 2.
 10. **Six Ethiopia sales crop_production does not serve.** A section 11 sale with a
    quantity, no positive value, and a unit other than that of the holder-crop's one
-   section 9 line (W2 1, W4 4, W5 1) gets no `Quantity_sold` there (the GH #1457 rule)
-   and, having no value, no row at all. This table serves them. (a) leave
-   crop_production as is (built; I3 pins the 6); (b) put such a sale on a Farm-level
-   row, as a sale no section 9 line holds. Recommend (b), in the crop_production
-   owner's lane. Cost: 6 rows, Ethiopia re-warm.
+   section 9 line (W2 1, W4 4, W5 1). Each has its section 9 row; only the sale cells
+   are empty there, by the rule Ethiopia CONTENTS.org states ("=Quantity_sold= on a §9
+   row stays as it is: only where the sale's unit equals =u= ... Filling those rows
+   would be a separate change", GH #1457). This table serves them. (a) leave
+   crop_production as is (built; I3 pins the 6); (b) that separate change: serve
+   `Quantity_sold` with its own `Unit_sold` on the section 9 row (the same change fills
+   the 2,163 positive quantities I3 counts). Recommend (b), in the crop_production
+   owner's lane. Cost: an Ethiopia re-warm.
+11. **Ethiopia W4/W5 tokens.** W4/W5 Q19 asks in-kind payment "for land, labour, or ...
+   for inputs": W1-W3 split those between `given` (Q10, with gifts) and
+   `input_repayment` (Q11). W4/W5 Q20 asks "other purposes (such as animal feeds, seed,
+   as gift, etc.)", which holds W1-W3's `animal_feed`, `seed` and the gift half of
+   `given`. Built: Q19 `paid_in_kind`, Q20 `other`, so `given`, `input_repayment`,
+   `animal_feed` and `seed` have no W4/W5 rows, and a cross-wave sum of `given` is not
+   comparable. (a) keep (built; the vocabulary does not pretend to a split the form does
+   not make); (b) serve Q19 as `given` (the ruled one token includes in-kind payments)
+   and Q20 as `other`; (c) a `use_group` column mapping each wave's questions to a
+   coarser comparable set (gifts and payments / feed and seed / other). Recommend (a)
+   plus (c) later. Cost of (b): relabels 16,836 W4/W5 rows (9,302 + 7,534); no re-warm beyond Ethiopia.
+12. **Smaller choices, built one way:**
+   - A line that answers no use is dropped (W1 721 lines, W4 5), as `assemble` keeps
+     records answering any use. Alternative: serve them all `blank`.
+   - A line with no crop code is `j = 'unknown_crop'` (144 rows; crop_production drops
+     them). Alternative: drop, as crop_production does.
+   - A sold `gate-no` row serves `Quantity` 0 (the ruling) and `Value` NA (as
+     recorded); crop_production serves `Value_sold` 0 for a "No". Alternative: `Value`
+     0 too. Recommend asking with Q1.
+   - Burkina 2021-22's cross-section `s16d` (`Data/Cross_Section/`, 13,171 records per
+     Burkina CONTENTS.org) is not read, as crop_production does not read it: its 9999s
+     await the R34 ruling ("(c) crop_production: STOPPED, panel only"). Follows that
+     ruling.
 
 ---
 ### Measurements
@@ -196,8 +225,9 @@ full 48). All 10 killed:
 -- the two use x Response count tests (StringDtype NA vs nan in `assert_series_equal`;
 fixed in `5b90012f0`, which compares plain dicts) and
 `test_derivations.py::test_nothing_in_a_data_scheme_names_a_derivation` (a
-`Derivation:` column under the country scheme; removed in `97cc51abe`). Rerun at the
-head: see below.
+`Derivation:` column under the country scheme; removed in `97cc51abe`). Rerun at the head
+`d4e3319ca` (step `cdb-test2`, targeted data tier; step `cdb-cfg2`, the whole config
+tier): see "Final runs" below.
 
 **Ethiopia section 11 (#2125), Country API, at `e5b16f7b2` (step `cdb-eth3`,
 `measure_eth.py`; I3 from the `cdb-efr-head` pickles, `i3_eth.py`, step `cdb-i3e2`):**
@@ -216,8 +246,8 @@ head: see below.
   production_obs, use, currency), no NA index level, plot_id 'Farm-level' on every row.
 - Every existing Ethiopia table frame-equal to base: 24 of 24 (`cdb-efr-base` at
   `8034b77db` vs `cdb-efr-head` at `e5b16f7b2`, step `cdb-ecmp`).
-- Hash (`7abf22ba8`; the later commits touch only Ethiopia's `_/` files and tests): see
-  the footprint above; final head re-probed in step `cdb-hash-f`.
+- Hash: re-probed at `d4e3319ca` (step `cdb-hash-f`), identical to `7abf22ba8`'s figures
+  above (tables 77, waves 186, btf 1, fwimp 1; control 77 / 181 / 0 / 1).
 
 **Merge-tree** (`git merge-tree --write-tree`, head `d4e3319ca`, every `origin/sweep/*`
 branch ahead of the merge base that touches Mali, Burkina, Ethiopia, `data_info.yml` or
