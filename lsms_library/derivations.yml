@@ -259,7 +259,10 @@
     for the EHCVM non-family ("hired") rows of Mali and Niger (2018-19,
     2021-22) and Burkina Faso (2018-19), 16A.39 / 41 / 43, and for every
     source of Mali's EAC-I 2017-18 (11E.05 / 07 / 09 at post-planting, 7E.05
-    to 7E.15 at post-harvest), whose grids share the two-column form.
+    to 7E.15 at post-harvest), whose grids share the two-column form, and
+    for every source of Mali's EAC-I 2014-15 (2B.05 / 07 / 09, 2F.04 to
+    2F.14): a coordinator extension of the ruling (2026-12-21), because the
+    2014-15 forms word the questions as 2017-18's do.
     This CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
     asks the registration to say so).  EHCVM asks b as "le nombre de jours
     total effectue par chaque categorie" (and the EHCVM2 enumerator manual,
@@ -267,16 +270,21 @@
     chaque categorie"); EAC-I 2017-18 heads the column "Nbres Pers-Jours"
     (person-days) in 11E and "Personnes-Jours" in 7E, and asks, for hired
     and mutual-aid labour, "le nombre de jours total effectue par ces
-    personnes".  Read literally b is already the
+    personnes".  EAC-I 2014-15 asks its questions in the same words (2B as
+    11E, 2F as 7E: EACI2014_AGR_LOURD_P1 / P2), but heads the column "Nbr
+    jours" (2B) or "Jours" (2F), and its variable labels read "Nombre de
+    jours que les hommes ont travaille", so there the conflict is with the
+    question alone.  Read literally b is already the
     category's total and a x b counts each worker a times.  The data do not
     follow that reading: b is below a (fewer days than workers, impossible
     for a total) on 6,010 of the 11,970 EHCVM category cells with both in
     Mali 2018-19, 4,789 of 7,932 in 2021-22, 2,072 of 6,524 and 1,857 of
     4,927 in Niger, 6,836 of 11,856 in Burkina Faso; and on 1,578 of 4,091
     and 1,150 of 1,848 of Mali's 2017-18 post-planting hired and mutual-aid
-    cells (2,030 of 56,770 family cells).  Mali's EAC-I masks a cell of 99,
-    999, ... before multiplying, and plot_labor_finalize blanks a summed
-    line equal to one of those codes again; the EHCVM waves mask nothing.
+    cells (2,030 of 56,770 family cells), and on 1,177 of 2,052 and 806 of
+    1,065 of 2014-15's (6,120 of 19,356 family cells).  Mali's EAC-I masks
+    a cell of 99, 999, ... before multiplying, and plot_labor_finalize
+    blanks a summed line equal to one of those codes again; the EHCVM waves mask nothing.
     Inputs carry Mali's EAC-I cells again as summed (<name>_summed).
   function: lsms_library.labor_days:workers_times_days
   inputs: lsms_library.labor_days:plot_labor_inputs
@@ -287,12 +295,15 @@
     - Mali EAC-I 2017-18 eaci17_s11ep1 s11eq{05,07,09}{a,b,c}1 x
       s11eq{05,07,09}{a,b,c}2; eaci17_s7ep2 s7eq{05,07,09,11,13,15}{a,b,c}1
       x s7eq{05,07,09,11,13,15}{a,b,c}2
+    - Mali EAC-I 2014-15 EACIMAINOUVRE_p1 s2bq{05,07,09} a x b, d x e,
+      g x h; EACIS2F_p2 s2fq{04,10} a x b, c x d, e x f and
+      s2fq{06,08,12,14} a x b, d x e, g x h
   assumptions:
     - text: >-
         b is the days each worker of the category gave, not the category's
         total, against the printed question
       basis: modelling-choice
-      evidence: "maintainer ruling Q1 (a), 2026-12-20 (packet DECISIONS.org G9 Q1): serve workers x days for EHCVM hired in Mali, Burkina Faso and Niger and for Mali EAC-I 2017-18, as a registered derivation naming the conflict with the printed form.  The b < a counts are scripts-plk/plk_ab.py (.coder/ledger/sweep-plot-labor-keys-20261221.md); the forms were read for .coder/ledger/sweep-ehcvm-a-20261220.md and sweep-plot-labor-keys-20261221.md"
+      evidence: "maintainer ruling Q1 (a), 2026-12-20 (packet DECISIONS.org G9 Q1): serve workers x days for EHCVM hired in Mali, Burkina Faso and Niger and for Mali EAC-I 2017-18, as a registered derivation naming the conflict with the printed form; extended to Mali EAC-I 2014-15 by the coordinator, 2026-12-21, because the wording is identical (the questions are; the column headings are not, see the rule).  The b < a counts are scripts-plk/plk_ab.py (.coder/ledger/sweep-plot-labor-keys-20261221.md); the forms were read for .coder/ledger/sweep-ehcvm-a-20261220.md and sweep-plot-labor-keys-20261221.md"
     - text: >-
         a category whose worker count or days is blank gave no days to the
         plot; if they are unknown the served total is a lower bound

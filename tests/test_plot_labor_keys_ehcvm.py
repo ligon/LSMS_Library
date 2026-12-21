@@ -49,8 +49,9 @@ L = import_module("lsms_library.labor_days")
 NAN = np.nan
 MDS, GZ, GO = L.MEMBER_DAY_SUM, L.GATE_ZERO, L.GATE_OVERRULED
 WTD = L.WORKERS_TIMES_DAYS
-#: Mali EAC-I waves whose a x b lines carry WTD.
-EACI_WTD_WAVES = ("2017-18",)
+#: Mali EAC-I waves whose a x b lines carry WTD (2014-15: the coordinator's
+#: extension of ruling G9 Q1, 2026-12-21).
+EACI_WTD_WAVES = ("2014-15", "2017-18")
 COUNTRIES = ("Burkina_Faso", "Mali", "Niger")
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3   # registered marker: -m "not requires_s3" deselects
@@ -322,8 +323,9 @@ def test_workers_times_days_is_the_builders_sum():
         L.workers_times_days(a, b[["x"]])
 
 
-def test_mali_2017_script_keys_every_line():
-    text = (ROOT / "Mali" / "2017-18" / "_" / "plot_labor.py").read_text()
+@pytest.mark.parametrize("wave", EACI_WTD_WAVES)
+def test_mali_eaci_script_keys_every_line(wave):
+    text = (ROOT / "Mali" / wave / "_" / "plot_labor.py").read_text()
     assert text.count("'Derivation': _keys(") == 6
     ns = {}
     head = text[text.index("def _keys"):text.index("pieces = []")]
