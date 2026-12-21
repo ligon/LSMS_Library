@@ -282,6 +282,37 @@ own data root, 1 failed, 52 passed).
   regenerated roster entry) belongs to the PR that changed the roster. Raised
   with the coordinator.
 
+**Resolved 2026-12-20 (coordinator's instruction).**
+- The fix is one commit on #2206's branch, `3d4b6f0eb`. It re-pins only
+  `var/household_roster.parquet` in `tests/fixtures/uganda_baseline.json`:
+  shape [147612, 5], `Derivation` (string) added, hash `0bffd6a8...`. The other
+  52 entries are byte-identical (diff: 4 lines in, 2 out).
+- Where the entry came from:
+  - `generate_baseline.fingerprint()` on cold builds at `044fd8dfb` itself:
+    steps `ug15-base` (every table) and `ug15-rost` (roster only, a fresh
+    root). The two builds agree, and each covers all eight waves.
+  - A cold build at `04325397a` (step `ug15-rpre`) gives the old hash, and it
+    differs only in the 108 ages and the column.
+- Why round 2 missed it. The commit message has the full account; in short:
+  - The test never builds. It skips an entry that is missing or partial in the
+    session's data root.
+  - `ugr-suite` and `ugr-suite2` compared 0 of 53 entries. `ugr2-suiteA`
+    compared 8 of 53 (44 missing, 1 partial).
+  - Step `ug15-skip` shows both skips at `044fd8dfb`, and the failure after a
+    full build.
+  - Each footer said "verification NOT PASSED" with rc 0.
+- Merged into this branch as merge commit `915a1255d` (parents `2ba686260`,
+  `3d4b6f0eb`). Step `ug15-merged`, at `915a1255d`, in a fresh private root:
+  - Cold build of all 27 Uganda tables: 27 built, 0 failed.
+  - `test_uganda_invariance`: **53 passed, 0 skipped**. Footer "COMPLETE:
+    53/53 entries, 265/265 required field comparisons; verification PASSED".
+  - `scripts/check_uganda_invariance.py --complete` on the same root: 53/53,
+    PASSED.
+  - The 14 shared U15 test files plus `test_gh2068_uganda_age_99`:
+    **303 passed, 1 skipped**. The skip is `test_quantity_screen.py:699`
+    (warm Tanzania 2020-21 `crop_production` absent), as on the earlier
+    merged trees.
+
 ## §7 Merge with the other lanes
 
 `scripts-ugr/u15_mt.sh` (fresh node clones of the mirror; `git merge-tree
@@ -508,6 +539,10 @@ literals, so the wave hash covers them.
   `test_uganda_invariance[var/household_roster.parquet]`, fails identically
   at #2206's head `044fd8dfb`. It is #2206's U14 roster change against an
   unregenerated baseline, and U15 touches no baselined parquet.
+- #2206's fixture fix (`3d4b6f0eb`, the roster entry only) is merged here as
+  `915a1255d`. On that merge commit, after a cold build of every Uganda table:
+  `test_uganda_invariance` gives 53 passed and 0 skipped ("COMPLETE: 53/53
+  ... verification PASSED"), and the U15 tests give 303 passed, 1 skipped.
 
 **Merge.** `git merge-tree` against the a5 (`e43ea2f1a`), input-partial
 (`4a3bcecfc`) and framework (`5f00a1cf1`) lanes is clean, and against
