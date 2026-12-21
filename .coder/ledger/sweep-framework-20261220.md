@@ -1353,6 +1353,36 @@ taking this branch's side there reproduces this branch's tree exactly,
 provided `development` carries nothing else in those files by then (check
 hunk by hunk at the real merge; whole-file `--ours` only if not).
 
+### The #2213 round-1 review fixes, merged in (2026-12-21)
+
+The review of `5569ab5b8` (REQUEST_CHANGES, documentation only; five
+findings) is answered on a side branch, `sweep/framework-g13-fix-20261221`,
+at `ddb4944b7` (parent `5569ab5b8`, so #2213's branch fast-forwards to it).
+It describes #2213 as of `5569ab5b8`: the guide's Niger figures recounted by
+the review (17,464 / 0 / 5,191 / 214; own_price's 64), the withholding,
+`valuation_prior_donors` and `donor_prior_assignments` on the guide page;
+the `cluster_features` failure sentence in the `food_expenditures`
+doc_parts (data-methods.md regenerated), the guide, AGENTS.md and
+`_valuation_geo`'s docstring; six rounds and 63.9% in the guide (#2162 item
+A); the Site Q difference in `food_acquired_valued`'s docstring and the
+guide; dated ledger notes.  Step `fw-g13fix-5569ab5`: hashes 0 of 559 /
+2,345 / 45 / 38, the food_kg_factors positive control 75 / 503 / 0 / 3,
+docgen `--check` passes, 130 tests passed.
+
+Merged into this branch with a merge commit, no rebase.  Conflicts were
+resolved in favour of this branch's later state: the five files only the
+cherry-picks touched (`transformations.py`, `food_audit.py`, the two test
+files, Niger CONTENTS.org) and this ledger are this branch's text exactly,
+so the side branch's "a purchase Site Q flags still donates" sentences and
+its ledger notes (true at `5569ab5b8`, not here) do not come across.
+AGENTS.md is this branch's line with the side branch's `cluster_features`
+sentence.  In the guide, the own_price and `valuation_support` paragraphs
+describe the full donor rule, keep the review's figures attributed to
+ruling Q-2084 (b), and add the Site Q half's Niger count (203 more
+purchases withheld, no served value moved; `fw-q2084s-5f00a1c`); the
+`cluster_features` and six-round fixes merged without conflict, as did
+`country.py` and the regenerated data-methods.md.
+
 ## Slips (for the coordinator)
 
 - **Closing keywords in two published commit messages**, against the "(issue
