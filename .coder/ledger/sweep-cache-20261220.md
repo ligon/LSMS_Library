@@ -956,7 +956,7 @@ failed (537 s).
 round-1 sentences and counts it names at its end):
 
 > **Round 2** (answers the round-1 review, 32d88829; new commits
-> `09cc4c2f1`, `9c8f32f9c`, `56a57a7bc` and two ledger commits, on
+> `09cc4c2f1`, `9c8f32f9c`, `56a57a7bc` and three ledger commits, on
 > `63ec2458c`; nothing amended).
 > - **F1.** Under `LSMS_NO_CACHE` the check after this process's own build
 >   now asks only for the current key, so a peer process on the same data
@@ -1228,7 +1228,7 @@ parallel runs showed it (`cache-2079-rest`: 15,455 passed at `-n 8`).
 **Round 2 (PR #2225 review).**  On `63ec2458c`, nothing amended:
 `09cc4c2f1` (code, tests, AGENTS.md, caching guide), `ff878d55a` (ledger),
 `9c8f32f9c` (the note's wording, a docstring), `56a57a7bc` (the guide's
-table row), and the ledger commit that records them.
+table row), and the ledger commits `4e1d78b28` and `983369e87`.
 `git diff --check 04325397a...HEAD` clean; no closing keyword in any
 commit message.  Record and measurements: §7.5; decision: §6 item 3.  The
 #2190 lead in the review (wrapping a fingerprinted callable in the parent
