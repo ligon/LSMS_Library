@@ -217,7 +217,7 @@ def test_malawi_2024_retained_panel_prices_from_other_districts():
     # no donor in the recipient's current District (123 households, MWK
     # 351,389.87 at the chosen prices) and 46 with none in its Region (27, MWK
     # 98,682.92) (v0.20.0).  Re-measured on development 9b1978096 (node step
-    # mwf-issue, 2026-12-20).  These are served numbers: a change to Malawi's
+    # mwf-issue2, 2026-12-20).  These are served numbers: a change to Malawi's
     # food_acquired, sample() or the price ladder can move them, and then this
     # pin moves with it, with the reason.
     c = ll.Country('Malawi')
