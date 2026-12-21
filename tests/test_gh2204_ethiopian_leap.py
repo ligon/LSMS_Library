@@ -93,21 +93,55 @@ def test_w2_birth_on_23_tahsas_1936():
     assert _dob(m, day=23, month="Tahsas", yy=36, age=69) == (1944, 1, 2)
 
 
-@pytest.mark.requires_s3
-def test_w2_served_age_that_the_fix_moves():
-    """Measured cold 2026-12-20, development 04325397a against the fix.
+# The 14 W2 served ages that PR #2222 moves, measured cold 2026-12-21,
+# development 04325397a against 32f54045a: pid -> (served before, served now).
+# 12010208880040111401 is the leap-year fix (born 23 Tahsas 1936 EC, which is
+# 2 January 1944: 69.50 years against the nominal 1 July 2013, now 69.49, so
+# the age crossed a half-year).  The other 13 are births spelled Miaziya or
+# Nehassie, undated until then and served their reported age.
+W2_SERVED_AGE_MOVES = {
+    "12010208880040111401": (70, 69),
+    "01030308880060504008": (9, 10),
+    "03011408880081615202": (40, 39),
+    "03020508880190701803": (9, 8),
+    "03050108880150400401": (37, 36),
+    "03050108880150400404": (7, 6),
+    "03052108880080814905": (2, 1),
+    "03090208880250122203": (13, 12),
+    "04140908880050105507": (3, 2),
+    "07011108880040106205": (11, 10),
+    "07061008880090201607": (5, 4),
+    "12010208880040116801": (47, 46),
+    "12030108880010720005": (14, 13),
+    "12040108880160208606": (8, 7),
+}
 
-    605 W2 roster rows carry a complete Ethiopian date of birth; the 169 in
-    an EC year divisible by 4 move one day later, 33 fractional ages fall by
-    0.01, and one served (Int64) Age moves: individual 12010208880040111401,
-    born 23 Tahsas 1936 EC.  Against the nominal 1 July 2013 reference the
-    age was 69.50 years, which rounds half-to-even to 70; it is now 69.49,
-    served as 69.  No household_characteristics bracket moves.
-    """
+
+@pytest.mark.requires_s3
+def test_w2_served_ages_that_pr_2222_moves():
+    """Of 687 W2 roster rows with a day, a month and an EC year, 655 now
+    convert (32 have day 99, a missing code).  Before PR #2222, 605 did: the
+    169 of those in an EC year divisible by 4 move one day later, and 50
+    spelled Miaziya or Nehassie are newly dated.  14 served ages move."""
     from lsms_library import Country
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         roster = Country("Ethiopia").household_roster(waves=["2013-14"])
-    row = roster.xs("12010208880040111401", level="pid")
-    assert row["Age"].tolist() == [69]
+    pid = roster.index.get_level_values("pid")
+    got = {p: roster.loc[pid == p, "Age"].tolist() for p in W2_SERVED_AGE_MOVES}
+    assert got == {p: [now] for p, (_, now) in W2_SERVED_AGE_MOVES.items()}
+
+
+@pytest.mark.requires_s3
+def test_w2_household_characteristics_that_pr_2222_moves():
+    """Two of those ages cross a bracket, both of boys: 9 to 8 and 14 to 13."""
+    from lsms_library import Country
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        hc = Country("Ethiopia").household_characteristics(waves=["2013-14"])
+    hh = hc.index.get_level_values("i")
+    cols = ["M 04-08", "M 09-13", "M 14-18"]
+    assert hc.loc[hh == "03020501907018", cols].values.tolist() == [[1, 0, 0]]
+    assert hc.loc[hh == "12030100107200", cols].values.tolist() == [[0, 2, 0]]

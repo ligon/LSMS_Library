@@ -3678,25 +3678,44 @@ converted one day early.  The rule is =year % 4 == 3=: Pagume has 6 days in
 the tests pinned to a literal New Year table and to a Julian-calendar
 derivation that shares no code with the converter.
 
-*What moved, measured cold* (development =04325397a= against the fix, each in its
-own data root):
+*A second defect, found in review (PR #2222).*  The month lookup
+(=calendars._ETH_MONTH_LOOKUP=) did not know the spellings ESS2 uses for months 8
+and 12, =Miaziya= (33 rows) and =Nehassie= (25 rows), so every ESS2 birth in
+Miyazya or Nehase was treated as undated and served its reported age.  Both
+spellings are now read; every other spelling in =hh_s1q04g_2= already was.  Day
+99 is a missing code and stays undated.
 
-| what                                                    | moved                                         |
-|---------------------------------------------------------+-----------------------------------------------|
-| W2 roster rows with a complete EC date of birth         | 605 of 26,158 (the rest lack a day, month or year) |
-| ... born in an EC year divisible by 4 (1900 to 2004)    | 169, each born one day later                  |
-| ... born in any other EC year                           | 0 of 436                                      |
-| Pagume 6 births                                         | none in the release (4 Pagume births, days 1 and 5) |
-| fractional =Age= in the wave and country parquets       | 33 rows, each -0.01 years                     |
-| served =Age= (Int64)                                    | 1 row (below)                                 |
-| =household_characteristics=                             | frame-equal                                   |
-| the other 22 built Ethiopia tables, 17 EthiopiaRHS     | frame-equal                                   |
-| =panel_ids= (both countries)                            | not built: committed JSON, untouched          |
+*What moved, measured cold* (development =04325397a= against both fixes, each in
+its own data root):
 
-The one served value: individual =12010208880040111401=, born 23 Tahsas 1936 EC,
-which is 2 January 1944, not 1 January.  Against the nominal 1 July 2013 its age
-was 69.50 years, served as 70 because the Int64 cast rounds half to even; it is
-now 69.49, served as 69.  The person stays in the 51+ bracket.
+| what                                                      | moved                                       |
+|-----------------------------------------------------------+---------------------------------------------|
+| W2 roster rows with a day, a month and an EC year         | 687 of 26,158                               |
+| ... convertible before                                    | 605; the other 82 are 50 spelled =Miaziya= or =Nehassie= and 32 with day 99 (7 of them also so spelled) |
+| ... convertible now                                       | 655; the 32 with day 99 stay undated        |
+| ... of the 605, born in an EC year divisible by 4         | 169, each born one day later (EC 1900 to 2004) |
+| ... of the 605, born in any other EC year                 | 0 of 436                                    |
+| ... newly dated (the two spellings)                       | 50, 9 of them in an EC year divisible by 4  |
+| Pagume 6 births                                           | none in the release (4 Pagume births, days 1 and 5) |
+| fractional =Age= in the wave and country parquets         | 70 rows: 33 by -0.01 years (leap year), 37 newly from a date of birth (spellings) |
+| served =Age= (Int64)                                      | 14 rows: 1 from the leap year, 13 from the spellings (below) |
+| =household_characteristics=                               | 2 households (below)                        |
+| the other 22 built Ethiopia tables, 17 EthiopiaRHS        | frame-equal                                 |
+| =panel_ids= (both countries)                              | not built: committed JSON, untouched        |
+
+The leap year moves one served value: individual =12010208880040111401=, born 23
+Tahsas 1936 EC, which is 2 January 1944, not 1 January.  Against the nominal 1
+July 2013 its age was 69.50 years, served as 70; it is now 69.49, served as 69,
+because the age crossed a half-year.  The person stays in the 51+ bracket.
+
+The spellings move 13 served ages by a year, 12 down and 1 up.  The twelve are
+younger measured from the date of birth to the nominal 1 July 2013 than the age
+reported at the February-April 2014 interview, seven to ten months later
+(section above); the conversions themselves are right.
+Two of the 13 cross a =household_characteristics= bracket, both boys: household
+=03020501907018= moves one from =M 09-13= to =M 04-08= (9 to 8), and household
+=12030100107200= one from =M 14-18= to =M 09-13= (14 to 13).  The 14 ages and the
+two households are pinned in =tests/test_gh2204_ethiopian_leap.py=.
 
 *Not affected:* the 2026-11-03 readings of W5's 2014-01, 2014-04 and 2014-07 rows
 as Ethiopian dates (=** Out-of-window dates= below), because 2014 EC is not
