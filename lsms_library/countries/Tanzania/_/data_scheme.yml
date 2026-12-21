@@ -41,13 +41,6 @@ Independent Wave Leaves:
     scripts:
       "2019-20": "05f3646ad7079188e8456e4c1b2999f38d9f96038fa517ab4206cb5c9a19b776"
       "2020-21": "b1a92c84f2b096c23fc78583c32aa39a8daa2a1e5a5ef9e5db82284dc9a0da4e"
-  plot_features:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
-    make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
-    scripts:
-      "2019-20": "da0c5d34d9657c34f467bc5209ec00355f8efb5aaaae429c37fc8246d339e0db"
-      "2020-21": "d7d44ca013c31a9ceb853e6cc900f3d163b9fdef99f6d7ee1676f0e20c0682a8"
 
 Data Scheme:
   sample:
@@ -234,13 +227,15 @@ Data Scheme:
     Floor: str
 
   plot_features:
-    # Lasting plot characteristics (GH #167).  Cross-file merge of
-    # AG_SEC_02 (area) and AG_SEC_3A (soil/irrigation/tenure) per wave;
-    # only 2019-20 and 2020-21 are built.  2008-15 is deferred: the
-    # agriculture sections of its four rounds are held under
-    # 2008-15/Data/NPS-R1..R4/ but not wired.  GPS coordinates are
-    # redacted in the source.
-    index: (t, i, plot_id)
+    # Lasting plot characteristics (GH #167), one row per plot and season
+    # (GH #2097): `long rains` from the area roster and section 3A,
+    # `short rains` from section 3B and its roster.  2008-15/_/plot_features.py
+    # builds the four rounds from the original NPS releases (WB 76, 1050,
+    # 2252, 2862, with the Extended sample from 3455; tanzania_nps_plots.py);
+    # 2019-20 and 2020-21 merge AG_SEC_02 (area) with 3A and 3B.  Area sits
+    # once, on the season whose roster measured the plot.  GPS coordinates
+    # are redacted in the source.
+    index: (t, i, plot_id, season)
     Area: float
     AreaUnit: str
     # SelfReportedArea: farmer-estimated plot area (ha) from ag2a_04, kept
@@ -260,6 +255,9 @@ Data Scheme:
     Certificate: bool
     ErosionProtection: bool
     Fallow: bool
+    # Catalogue number and member of the row: keeps the 2014-15 Refresh
+    # (2862) and Extended (3455) samples apart under one `t`.
+    SourceMember: str
     materialize: make
 
   crop_production:
