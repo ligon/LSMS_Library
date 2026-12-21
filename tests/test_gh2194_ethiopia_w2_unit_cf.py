@@ -173,7 +173,10 @@ def test_candidates_cover_the_other_rows_only(eth):
     # a large disagreement with the field weight is shown, not hidden
     assert c["candidate_over_estimate"].iloc[3] == pytest.approx(25.0)
     assert c["Source"].iloc[0] == "WB Crop_CF Wave 2, national mean_cf_nat"
-    assert pd.isna(c["Source"].iloc[1])
+    # provenance only where a factor is offered
+    offered = (c["candidate_status"] == "candidate").to_numpy()
+    assert c["Source"].notna().to_numpy().tolist() == offered.tolist()
+    assert c["KgFactor_candidate"].notna().to_numpy().tolist() == offered.tolist()
 
 
 def test_the_screen_judges_the_factor_against_the_auxiliary_unit(eth):
@@ -190,6 +193,16 @@ def test_a_unit_label_that_disagrees_with_the_table_is_not_offered(eth):
     c = eth.crop_cf_candidates(cp, table=_table(eth, CF_TABLE))
     assert c["candidate_status"].tolist() == ["unit_label_differs"]
     assert c["KgFactor_candidate"].isna().all()
+
+
+def test_a_missing_code_is_never_matched(eth):
+    """pandas merges a missing key onto a missing key, so a table row with no
+    unit code would otherwise hand its factor to a harvest that records none."""
+    table = _table(eth, CF_TABLE + [(3, None, "Unknown", 9.0)])
+    cp = _served(eth, CF_ROWS[2:3], CF_UNITS[2:3], CF_LABELS[2:3])
+    c = eth.crop_cf_candidates(cp, table=table)
+    assert c["candidate_status"].tolist() == ["no_unit_code"]
+    assert c["KgFactor_candidate"].isna().all() and c["Source"].isna().all()
 
 
 def test_regional_rows_are_never_read(eth):
