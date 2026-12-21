@@ -373,6 +373,11 @@ Runs, output to files under `scripts-mwf/logs/`:
   changed files, `test_gh2077_fies_wave.py`, `test_food_valuation_support.py`,
   `test_no_build_input_in_contents_org.py`, `test_failure_is_not_absence.py`:
   **727 passed**, 0 skipped, 0 failed (141 s).
+- `mwf-ct`, at `7157ac5d0` (the CONTENTS F7 wording), fresh root, `-n 3
+  --dist=loadfile`, data-free: the 27 test files that name both `CONTENTS`
+  and Malawi, `test_no_build_input_in_contents_org.py` and the #2078 file:
+  **1,067 passed**, 6 skipped (sources not cached in a fresh root), 0 failed
+  (642 s).
 - `mwf-mg123` / `mwf-mfw`: `3dd30aca1` merged in the node clone with
   `sweep/framework-g123-20261220` (`5569ab5b8`, PR #2213; tree `652195cd7`)
   and with `sweep/framework-20261220` (`3fb99fdb8`; tree `6e009fbae`) by
@@ -410,7 +415,11 @@ the `requires_s3` test).
 
 `git merge-tree --write-tree <ref> HEAD`, read-only, after `git fetch`; every
 run exit 0 and 0 conflicts. First at `7b32c2e3f` (table), then again at
-`3dd30aca1` against the tips then current (noted where a tip moved). "Shared"
+`3dd30aca1` against the tips then current (noted where a tip moved), and at
+`7157ac5d0`, where ehcvm-b was at `4dc7ebb85`, input-partial `40e8da54c`,
+labor-gate `602b24598` and uganda-u15 `deb3eb757` (their new hunks: an
+`ehcvm_unit_weight_spread` hunk, plot inputs, plot labour; none in
+`_Support`, `_current_areas` or the price ladder). "Shared"
 lists files both this follow-up and the lane change since their merge base.
 
 | ref | tip | merge base | shared files |
