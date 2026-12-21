@@ -1203,6 +1203,9 @@ attribute, and its =Latitude= is full here, where 2018-19's is null on 117 grapp
 21,230 NaN.  15,473 rows report a shock, 7,588 have follow-ups, because the instrument asks them only of the last 12
 months; the framework drops the rest, and the hook drops them first so the grain audit counts real collisions.  2018-19
 serves 13,778 of its 15,762 reported shocks, so a cross-wave incidence reads as a false fall.  With the maintainer.
+[2026-12-20: 2018-19 now serves all 15,762 (GH #1958); this wave still serves its 7,528 followed-up rows, now with
+=Experienced=, =Year= and =Month=, because the occurrence rule refuses the rows it would add here.  See the 2026-12-20
+section "shocks: the occurrence rule, and option 25 registered".]
 | of the 7,588 follow-up rows                                              | rows | what happens |
 |--------------------------------------------------------------------------+------+--------------|
 | no =menage=                                                              |   38 | no household, deleted by core's audited collapse |
@@ -1231,6 +1234,8 @@ Served: 7,528.  168 households have the 22-row block two or more times.  Each re
   =s14q04d=); this file has none.  2018-19 is not changed here.
 - Column 25, =Autre stratégie=, has the Oui/Non label set where the other 25 hold ranks.  All 15 of its rows name no
   other strategy, so it takes the first rank.  46 rows name no strategy at all (=HowCoped0= NA).
+  [2026-12-20: the position now comes from =ehcvm.derive_coping_autre_rank= and a row beside a ranked strategy would
+  carry =CotedIvoire::shocks::code25-rank-inferred= (GH #1731); 0 rows do.]
 
 ** =crop_production=
 
@@ -1795,6 +1800,76 @@ set only) and 2026-11-13 "Coping-strategy implementation, GH1562".  Canonical co
   inferred beside another strategy and nothing is stamped.
 - *Read time.*  "Aucune stratégie" is a "did nothing" answer (=_/coping.yml=); beside a real strategy
   (56 rows in 2021-22) it leaves the set and keeps its position.
+
+* 2026-12-20 -- shocks: the occurrence rule, and option 25 registered (GH #1958, #1731)
+
+The GH #1917 rule (ruling 2026-12-10, A3; 2026-12-11, item 4) is =_/cotedivoire_shocks.py=, Niger's body byte for
+byte below the vocabulary (pinned by =tests/test_gh1958_civ_shocks_occurrence.py=).  New columns, declared in
+=data_scheme.yml=: =Experienced= (bool, required), =Rank=, =Year=, =Month= (int, optional).
+
+*The idiosyncrasy.*  The two waves need different handling, for two different reasons.  2018-19's file is clean: 285,824
+rows, 12,992 households x 22 shocks, complete and unique (household, shock) keys.  2021-22's =s14bq02= has no value
+labels (1 or 0), and its keys are damaged (section "=shocks=: this file's keys are damaged", above).
+
+*2018-19: every reported shock.*  =s14q02= (Oui/Non) is =Experienced=, =s14q03= the severity rank, and =s14q04d= (the
+cheptel in both vagues, GH #1561) is read as =_fu_livestock=, evidence only, as Guinea-Bissau 2018-19 does.  The hook
+marks the coping grid, builds the set, then applies the rule.  Measured cold (private roots, base =04325397a= against
+=d32bafd07=, job 43587494): 13,778 -> *15,762* rows; the 1,984 added are reported shocks that were not ranked and so
+never followed up, and carry only =Experienced=.  =Rank= 1 / 2 / 3 on 8,132 / 3,850 / 1,796 rows.  No row answered
+=Non= or left unanswered carries any follow-up.  The 13,778 rows served before are unchanged in every base column.
+
+*2021-22: the followed-up rows only, provisionally.*  =s14bq02= is decoded in the YAML (=1: Oui=, =0: Non=; all 7,588
+followed-up rows hold 1).  =s14bq03= is one YYYY-MM-DD string, read as =ShockDate= and split as Niger's is.  Under the
+rule this wave would serve 15,473 reported shocks; the rule refuses, because of the 7,885 rows it would add, 31 have no
+complete (i, Shock) key (no =menage=) and 66 share a key with another served row (raw probe, step =ehb-probe-civ=).
+So the hook keeps base's filter (rows with a recorded effect) and runs the rule on those rows: no row is added, and the
+served rows gain =Experienced= (all True), =Year= (2020: 238, 2021: 4,826, 2022: 2,464) and =Month= (all twelve).
+7,528 rows both sides; every base column equal; the =GrainCollapseWarning= is unchanged (44 of 7,588 rows on 23 tuples,
+plus 38 NaN-key rows), and the collapse still keeps the same row of each tuple.  The date report: 7,588 parsed, 0 out of
+range, 0 before 2018.  *Which row of a damaged key is the household's is with the maintainer* (ledger
+=.coder/ledger/sweep-ehcvm-b-20261220.md= §6 Q1).  Until then the cross-wave gap is wider: 2018-19 serves every
+reported shock and 2021-22 only those of the last twelve months.
+
+*Option 25 (GH #1731).*  The 2021-22 hook places =Autre stratégie= with =ehcvm.derive_coping_autre_rank= and stamps
+=CotedIvoire::shocks::code25-rank-inferred= where it sits beside a ranked strategy, as Togo's hook does (including a
+fourth strategy, which has no slot but is keyed; Mali's hook does not key that case).  Registered in
+=_/derivations.yml=.  All 15 option-25 rows are alone, so the key is on 0 rows, no =Derivation= column is written, and
+=attrs['derivations']= lists the key at 0 rows.
+
+*Every other table is frame-equal* (=check_exact=): =assets=, =cluster_features=, =crop_production=, =food_acquired=,
+=food_expenditures=, =food_prices=, =food_quantities=, =food_security=, =household_characteristics=,
+=household_roster=, =housing=, =individual_education=, =interview_date=, =livestock=, =people_last7days=,
+=plot_features=, =plot_inputs=, =plot_labor=, =sample=, =subjective_well_being=.
+
+*Cost.*  The new =_/cotedivoire_shocks.py= moves every Cote d'Ivoire hash: 21 of 21 =Country._table_cache_hash=, 126 of
+126 =Wave._input_hash=, its =framework_imports_fingerprint=; no =build_transforms_fingerprint=.
+
+*2021-22's keys, ruled and not applied (2026-12-20).*  The maintainer ruled the provisional state's question (ledger
+§6 Q1, option (b)): drop the key-less rows, counted; where a household's block repeats, keep the block whose =vague=
+agrees with the household's cover (=s00_me_civ2021.dta=); register both; then serve the rule.  The ruling also says to
+count what the tie-break cannot settle and to stop if anything stays undecided.  It does: measured on the raw file (probes
+=ehb-probe-civ-hh=, =ehb-probe-civ-keys=, 2026-12-20), the cover's =vague= cannot tell the repeated blocks apart.
+- The cover is clean: 13,693 households, one =vague= each (1 or 2), no blank or repeated key.
+- 168 households carry the 22-row block two to nine times.  The tie-break settles 22 of them: exactly one block
+  carries the cover's =vague= and the other has none.  In 128 every row carries the cover's =vague=, in 2 more than
+  one block does, in 14 no row does (the file's =vague= is blank), and 2 have no cover row: 146 undecided.  102 of
+  them report a shock, on 330 rows the rule would serve: 133 collide (60 keys) and 197 do not, but in the 128 nothing
+  but file order says which block a row is from (probe =ehb-probe-civ-q1b=).
+- On the rows the rule would serve (=s14bq02= = 1, a =menage=: 15,404), 61 (household, shock) keys hold 135 rows.
+  One key is settled by the tie-break and 3 because their candidate rows are identical.  *57 keys, 127 rows, in 30
+  households stay undecided*: every row carries the cover's =vague=, and the rows differ, in the date (=s14bq03=, 54
+  keys; the only difference in 10) and in the effect and coping answers.  42 of the 57 involve a reported shock with
+  no follow-up; 15 are followed-up rows only, which core's audited collapse already resolves today.
+- The key-less rows: 69 reported shocks have no =menage= (31 not followed up, which the ruling names, and 38 followed
+  up, which core's collapse already deletes as NaN keys).
+So nothing was changed: 2021-22 keeps the followed-up rows, as above, and the options for the 57 keys are with the
+maintainer again (ledger §6 Q1, "undecided after the tie-break").
+
+*=Non-concerné= is kept* (ruled 2026-12-20, GH #2159, option (a)): the generated tier-A table is the record.
+=_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19; also Stata =.d=, its second spelling, in five
+of the six) and of =s14bq04a= .. =f= (2021-22) as =skip= with =role: keep=, so the decode leaves it to the =Affected*=
+mappings, which serve it =False=.  No curated =_/missing_codes.yml= entry is written: the curated schema has no keep
+decision, and the loader refuses a curated entry on a code the generated table holds.  No hash moves.
 
 * 2026-11-13 -- =plot_inputs=: a missing unit is =Unknown= in both waves (GH #1118)
 

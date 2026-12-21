@@ -152,6 +152,7 @@ interview_date:
 
 shocks:
     file: EACICHOC_p2.dta
+    # Manquant (code 9) is missing, not "unchanged": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - grappe
@@ -165,7 +166,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedAssets:
             - s11q04b
             - mapping:
@@ -173,7 +174,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedProduction:
             - s11q04c
             - mapping:
@@ -181,7 +182,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedFoodStock:
             - s11q04d
             - mapping:
@@ -189,7 +190,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedConsumption:
             - s11q04e
             - mapping:
@@ -197,7 +198,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         HowCoped0: s11q05a
         HowCoped1: s11q05b
         HowCoped2: s11q05c

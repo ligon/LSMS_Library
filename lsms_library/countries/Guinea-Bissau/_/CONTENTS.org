@@ -1360,3 +1360,16 @@ Benin's, is refused, not read as missing.
 - *Cost:* =_/guinea_bissau_shocks.py= is a new country module and =_/data_scheme.yml= changes, so
   every Guinea-Bissau table's =Country._table_cache_hash= and every Guinea-Bissau
   =Wave._input_hash= move (measured in the PR); no other country's.
+
+* 2026-12-20 -- =shocks=: =Não abrangido= is kept, and nothing generated records it (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17) keeps "not concerned" on the shock-effect questions: it means "not affected", a
+substantive answer, and every =Affected*= mapping of both waves serves it =False= (=Não abrangido: False=).  Ruled
+2026-12-20 (GH #2159, option (a)): in the EHCVM countries the written record of that decision is the generated tier-A
+table, =_/missing_codes_tier_a.yml=, which lists the French =Non-concerné= (code 4) as =skip= with =role: keep=.
+
+*This country is the gap.*  Both waves label the answer in Portuguese, =Não abrangido=, and that phrase is not in
+=missing_codes.TIER_A_PHRASES= (which has =non-concerné= and =não aplicável=), so the generated table has no entry for
+=s14q04a= .. =f= (2018-19) or =s14bq04a= .. =f= (2021-22).  The decision is written only in the two waves' mappings
+and here.  Recording it in the generated table would need the phrase in the generator's list and a regenerated table;
+not done here.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build input).

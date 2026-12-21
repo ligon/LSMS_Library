@@ -5251,6 +5251,52 @@ Feature retain all 141 shocks with =Experienced=True=. Of those, 139
 keep one or two earlier coping answers in place. Both shocks with
 an empty =HowCopedSet= still have answers about the effects.
 
+* 2026-12-20 -- ECVMA shock effects and housing: =Manquant= is missing (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17): =Manquant= is missing; =Non-concerné= is kept.  Seven mappings served it as a value:
+2014-15 =shocks= =AffectedIncome= .. =AffectedConsumption= (=MS10Q04A= .. =E=, code 9) as =False=, the same answer as
+=Inchangé=, and 2014-15 =housing= =Roof= / =Floor= (=MS06Q11= / =MS06Q12=, code 9) as =Other=.  With 2011-12's
+=Roof= / =Floor= (=ms06q11= / =ms06q12=, lower-case =manquant=), those are nine of the issue's fourteen; all now serve
+NA, as =MS01Q06A='s =Manquant= already did (#2073).  The generated tier-A table records code 9 as =missing= with
+=role: keep= for =MS10Q04A= .. =C=, 2011-12's =ms11q04a= .. =c= and both waves' =Roof= and =Floor= variables, so the
+decode leaves it to the mapping.  It has no entry for =MS10Q04D= or =E=, which hold no code 9 (review of PR #2208,
+2026-12-21).
+
+*The idiosyncrasy.*  The two ECVMA waves spell the label differently (2011-12's =ecvmamen_p1.dta= labels in lower
+case, 2014-15's =ECVMA2_MS06P1.dta= capitalised), and the ECVMA asks its effects with no =Non-concerné= answer, so
+=Manquant= had been folded into "unchanged".  2014-15 keys are (=GRAPPE=, =MENAGE=, =EXTENSION=), GH #679.
+
+*Measured* (cold, private roots, base =04325397a= against =d32bafd07=, job 43587494).  2014-15 =shocks= 3,781 rows
+both sides; 8 cells =False= -> NA and nothing else (=AffectedIncome= 3, =AffectedAssets= 3, =AffectedProduction= 2;
+=AffectedFoodStock= and =AffectedConsumption= hold no =Manquant=).  With Mali's 789 this is the 797 the #1983 census
+counted.  2014-15 =housing= 3,617 rows both sides; one =Floor= =Other= -> NA, no =Roof= moves, and no row has both
+NA, so the all-null drop removes nothing.  2011-12 =housing= is frame-equal: the file it reads, =ecvmamen_p1.dta=, holds no code 9 in =ms06q11= or
+=ms06q12= (and no blank; nor does =ecvmamen_p1_en.dta=), so the mapping is right and has nothing to move (probe
+=ehb-probe-ner2011-housing=, 2026-12-20).  Every other wave of both tables is frame-equal, and so is every other table: =assets=, =cluster_features=,
+=community_prices=, =crop_production=, =cultivation_records=, =farm_cost_operands=, =food_acquired=,
+=food_expenditures=, =food_prices=, =food_quantities=, =food_security=, =household_characteristics=,
+=household_roster=, =individual_education=, =interview_date=, =livestock=, =people_last7days=, =plot_features=,
+=plot_inputs=, =plot_labor=, =sample=, =subjective_well_being=.  Warnings unchanged.  The coping =Manquant= (code 99,
+above) is a different column and is unchanged.
+
+*The fifteenth instance, ruled 2026-12-20 (GH #2159, ledger §6 Q4 (a)).*  2011-12 =shocks= reads the English file
+=ecvmachoc_p1_en.dta=, where code 9 of =ms11q04a/b/c= has no label; the French file labels it =manquant= (5 rows
+each).  The mappings served =9.0: False=; they now serve NA.  The #2155 census matched on label text and missed it; a
+sweep of every =data_info.yml= for a numeric key mapped to =False= or =Other= finds no other line in the EHCVM / ECVMA
+family.  Measured cold (base =04325397a= against =2489ac5eb=): 2011-12 =shocks= 4,362 rows both sides; 15 cells
+=False= -> NA (5 in each of =AffectedIncome=, =AffectedAssets=, =AffectedProduction=); no row lost; every other wave and
+table as above.
+
+*=Non-concerné= is kept* (ruled 2026-12-20, GH #2159, option (a)): the generated tier-A table is the record.
+=_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22) as =skip= with
+=role: keep=, so the decode leaves it to the =Affected*= mappings, which serve it =False= ("not affected").  No curated
+=_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader refuses a curated entry
+on a code the generated table holds.  No hash moves.
+
+*Cost.*  Two wave =data_info.yml= edits: Niger 25 of 25 =Country._table_cache_hash=, the 50 2011-12 and 2014-15
+=Wave._input_hash= (of 100), no =build_transforms_fingerprint= or =framework_imports_fingerprint=.  The fifteenth
+instance rides the same re-warm (against =d32bafd07= it moves the 25 2011-12 wave hashes again, nothing new).
+
 * 2026-12-16 -- ECVMA food consumption has two seven-day passages (GH #1997)
 
 “No older wave to move” in #1452 and “Niger serves =food_acquired= in

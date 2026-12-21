@@ -5631,6 +5631,38 @@ first position. Those answers stay in their original positions.
 The other 45 have an empty =HowCopedSet=. Three of those now carry
 only =Experienced=.
 
+* 2026-12-20 -- 2014-15 shock effects: =Manquant= is missing (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17): =Manquant= is missing; =Non-concerné= is kept.  The five =Affected*= mappings of
+=2014-15/_/data_info.yml= (=EACICHOC_p2.dta=, =s11q04a= to =e=) served code 9, =Manquant=, as =False=, the same
+answer as =Inchangé= ("unchanged").  They now serve it NA.  The generated tier-A table already records code 9 as
+=missing= with =role: keep= (the variables carry substantive labels, so the decode leaves them to the mapping).
+
+*The idiosyncrasy.*  2014-15 is the EAC-I wave (household ids =EACI14_<grappe><menage>=), and its shocks come from
+passage 2 only (=EACICHOC_p2=); it has five effect columns, not the EHCVM six, and no =Non-concerné= answer, so
+"not affected" and "missing" were the only two non-change answers and the mapping had folded the second into
+=Inchangé=.
+
+*Measured* (cold, private roots, base =04325397a= against =d32bafd07=, job 43587494).  2014-15 =shocks= 6,237 rows both
+sides, same index; 789 cells move =False= -> NA and nothing else: =AffectedIncome= 145, =AffectedAssets= 172,
+=AffectedProduction= 121, =AffectedFoodStock= 171, =AffectedConsumption= 180.  No row is lost: every served row
+answered the occurrence question Yes (=tests/test_gh1917_ehcvm_shocks_occurrence.py=), so a row whose only follow-up
+was =Manquant= is still served under the #1917 rule, and none raised.  The coping =Manquant= (code 99 in =s11q05*=,
+above) is a different column and is unchanged.  2017-18, 2018-19 and 2021-22 =shocks= are frame-equal, and so is
+every other table: =assets=, =cluster_features=, =community_prices=, =crop_production=, =food_acquired=, =food_coping=,
+=food_expenditures=, =food_prices=, =food_quantities=, =food_security=, =household_characteristics=,
+=household_roster=, =housing=, =individual_education=, =interview_date=, =livestock=, =people_last7days=,
+=plot_features=, =plot_inputs=, =plot_labor=, =sample=, =subjective_well_being=.  The warnings are unchanged.
+
+*Where "=Non-concerné= is kept" is written down* (ruled 2026-12-20, GH #2159, option (a)): in the generated tier-A
+table.  =_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22) as
+=skip= with =role: keep=, so the decode leaves it to the =Affected*= mappings, which serve it =False= ("not
+affected").  No curated =_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader
+refuses a curated entry on a code the generated table holds.  This paragraph moves no hash.
+
+*Cost.*  A wave =data_info.yml= edit: Mali 24 of 24 =Country._table_cache_hash=, the 24 2014-15 =Wave._input_hash=
+(of 96), no =build_transforms_fingerprint= or =framework_imports_fingerprint=.
+
 * 2026-12-16 -- 2018-19 food clusters outside the sample cover (GH #2001)
 
 Three households in =s07b_me_mli2018.dta= are absent from the 6,602

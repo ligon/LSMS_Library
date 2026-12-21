@@ -1002,8 +1002,10 @@ Columns:
         in Niger, Burkina Faso and Mali no row answered No, or left
         unanswered, carries any follow-up, served or not, and in Uganda none
         rests on an unserved follow-up alone.
-        Served under THE RULE today (GH1917): Uganda, Nigeria, Ethiopia, Niger,
-        Burkina Faso, Mali, Tanzania and Malawi, each with its rule in
+        Served under THE RULE today (GH1917, GH1958): Uganda, Nigeria,
+        Ethiopia, Niger, Burkina Faso, Mali, Tanzania, Malawi, Togo, Benin,
+        Guinea-Bissau, Senegal and Cote d'Ivoire (2021-22 on its followed-up
+        rows only), each with its rule in
         countries/<C>/_/<country>_shocks.py (e.g. burkina_faso_shocks.py).
         Per-wave counts are in each country's CONTENTS.org (GH1917).
         Uganda: occurrence question 2005-06 h16q3, 2009-10 to 2015-16 h16q01,
