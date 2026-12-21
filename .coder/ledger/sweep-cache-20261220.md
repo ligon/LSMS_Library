@@ -87,7 +87,7 @@ connect this session (CONNECTION_CLOSED); every blast radius below comes from
    rebuild descent (#479) and its `try_script` launches are stamped.
 2. *The offline refusal's message.*  The parent raises make's
    `CalledProcessError`; the missing source is named only in the child's
-   traceback on stderr (measured on #1931's reproduction, recorded with that item).  Same as
+   traceback on stderr (measured on #1931's reproduction, §7.4).  Same as
    #1281's route.  A typed error naming the source would need the parent to
    capture or parse the child's stderr; not built.
 
@@ -416,6 +416,8 @@ Every head output carries `lsms_wave_stamp` after the rebuild; the cold
 outputs did too.  Tanzania 2014-15 at base is the issue's class at its
 starkest: a visit served EMPTY, silently.
 
+**Measured: #1931's own reproduction.**  See §7.4.
+
 **Measured: warm direct-read cost (c).**  `cache-warm2-base` / `-head`, run
 concurrently, each on the full output (rebuilt in-process first), 30 reads
 per cell after one warm-up, builds forbidden:
@@ -623,6 +625,78 @@ block for the table (Senegal 2018-19 and Burkina Faso 2014 / 2018-19 /
 builds and grades those (`lsms_cache_hash`), and the script gate never reads
 them.
 
+### §7.4 GH #1931 — Uganda `plot_features`: closed by #2079's guard, verified
+
+**Ruling.**  Issue status block (2026-12-11): R7 a -- a direct
+`Wave.grab_data` whose first rebuild of an old hashless Uganda
+`plot_features` wave finds its declared sources unavailable refuses and names
+the missing source "as #1281's Uganda crop route does"; never serves the old
+file with a warning; no opt-in lever; the old artifact is left intact; current
+stamped warm reads work without raw inputs.  R8 c + R9 a: post-0.19, the
+framework re-warm lane.  DECISIONS.org 0b (2026-12-20) then made #2079 the
+general guard and names #1931 as its class.
+
+**Reconciled.**  Remaining items in the issue: (1) re-anchor the private
+generation-bound producer on the eight plot leaves; (2) implement R7 a; (3)
+protected verification in the lane's corpus re-warm.  The private donor
+(`21d05bc7`) is not in this repository.  Item 1 is superseded by #2079: the
+parent hands every launch its key and `to_parquet` writes it, so no plot
+script, leaf digest or Country plot publisher changes, and there is no
+enrolment for an ownership change to lose.  Items 2 and 3 are measured below.
+
+**Idiosyncrasy relied on (named).**  Uganda `plot_features` is eight script
+waves whose leaves read two physical parcel roles (AGSEC2A owned, AGSEC2B
+used; 2019-20 under `Data/Agric/`), and the area helper they load,
+`plot_features_for_wave`, sits in `Uganda/_/uganda.py`, which is in every
+Uganda wave's key: a helper edit moves all eight keys
+(`Uganda/_/CONTENTS.org`, 2026-12-09 "Plot-features Wave source binding",
+GH #1288, which also recorded that "fresh Wave reads for 2005-06 and 2019-20
+reuse their existing hashless script outputs" -- the behaviour this item
+ends; a dated note there now says so).
+
+**Measured: the reproduction (`cache-1931-base` / `-head`).**  Real
+Uganda 2019-20 `plot_features`: cold build; then a same-size, same-mtime edit
+to `plot_features_for_wave`'s docstring in `Uganda/_/uganda.py` (the helper the
+script loads), then a direct read.  Base: no build, old bytes served (the
+issue).  Head: refused, `make -B` once, new bytes, new stamp; the next read
+serves without a build; restoring the helper rebuilds once more and returns
+the cold bytes exactly (`2bb6e60a0d63cd71`).  Each physical source role moves
+the Wave key on its own (an `md5` edit to `agsec2a.dta.dvc`, then to
+`agsec2b.dta.dvc`: both moved, both restored).
+*Offline (R7 a)*: `unshare -rn` (no network), a root with an empty L1.  A
+hashless file: refused, `make -B`, the child fails at
+`get_dataframe('../Data/Agric/agsec2a.dta', ...)` (the traceback names it;
+the last exception is botocore's `EndpointConnectionError`), the parent raises
+`CalledProcessError` (make exit 2), and the file's bytes are unchanged
+(`489da884e3f74cb4` before and after).  216 s, nearly all botocore retries.
+A stamped current file under the same conditions: served in 2.1 s, no build,
+no raw input.  This is the same route and the same failure surface as #1281's
+crop route; the parent's exception does not itself name the source (§6).
+
+**Measured: the same surface on #1281's crop route (`cache-1931c-base` /
+`-head`).**  Uganda 2019-20 `crop_production`, a pre-upgrade hashless wave
+file, read directly under `unshare -rn` with an empty L1: base (whose crop
+route is #1281's) and head both force `make -s -B
+../2019-20/_/crop_production.parquet`, the child fails at
+`get_dataframe('../Data/Agric/agsec5a.dta', ...)` (botocore
+`EndpointConnectionError`, named in its traceback), the parent raises
+`CalledProcessError` (exit 2), and the bytes are unchanged
+(`7c074145e0345022`); 200 s and 203 s.  So the plot route's refusal is the
+crop route's, which is what R7 a asks.
+
+**Verification in the corpus re-warm.**  §7.3 (a): every `data_scheme` table
+of all 38 countries through `Country`, cold then warm in private roots, 547 of
+547 frames equal to base on each pass, Uganda's `plot_features` among them;
+the upgrade run (head code over a base-built root) changes no `Country`
+frame.  Tests: `test_gh2079_script_wave_stamp.py::test_every_uganda_plot_wave_refuses_a_hashless_file`
+(all eight plot waves), plus the gate tests listed in §7.3.
+
+**Not done, stated.**  The offline refusal is make's `CalledProcessError`,
+with the source named in the child's traceback, not a typed error naming it
+(§6 item 2; #1281's route is the same).  One stated difference from the
+issue's original acceptance ("do not ... change the generic hashless policy
+for other tables"): ruling 0b changed it for every script-path table.
+
 ---
 ## §8 Drafts (PR body lines and close comments; nothing posted)
 
@@ -643,6 +717,10 @@ them.
   one of the 13 countries without a `_/Makefile` now raises
   `_UnbuildableScriptWave` until one `Country` call per table has run (§6
   item 1).  Hash cost: none beyond #1069's one re-warm.
+- Resolves #1931 -- closed by #2079's guard: the issue's reproduction is
+  refused and rebuilt; offline, the first rebuild refuses as #1281's crop
+  route does (source named in the child's traceback, file left intact);
+  stamped warm reads need no raw input.
 
 **Close comment, #1069** (draft):
 
@@ -663,7 +741,7 @@ them.
 
 **Close comment, #2079** (draft):
 
-> Fixed on `sweep/cache-20261220` (HEAD_2079), by ruling 0b (2026-12-20):
+> Fixed on `sweep/cache-20261220` (`2d7dc0fdb`), by ruling 0b (2026-12-20):
 > the general guard, not the narrow per-producer fix.  Every launch of a wave
 > script now hands the child the key its parent computed (`Wave._input_hash`
 > plus the country `_/Makefile` and `_/data_scheme.yml`, one per visit of the
@@ -696,6 +774,47 @@ them.
 >   fixtures updated in 14 files; the whole suite was run in four parts in
 >   private roots, and every failure was traced (ledger §7.3).  Eight
 >   mutants, all caught.  -- Sue (cache owner)
+
+**Close comment, #1931** (draft):
+
+> Closed by #2079's general guard (ruling 0b, 2026-12-20), on
+> `sweep/cache-20261220` (`2d7dc0fdb`).  The per-producer route this issue
+> planned (re-anchoring the private donor in the eight plot scripts) is
+> superseded: the parent hands every wave-script launch its key and
+> `to_parquet` writes it, so no plot script, digest or Country plot publisher
+> changes.  Against the acceptance list, measured on real Uganda 2019-20
+> `plot_features` in private roots (node steps `cache-1931-base` / `-head`):
+> - **The reproduction.**  Cold build, then a same-size, same-mtime edit to
+>   `plot_features_for_wave`'s docstring in `Uganda/_/uganda.py`, then a
+>   fresh direct `Wave.grab_data`.  Base: no build, the old bytes served.
+>   Head: refused, `make -B` once, a new stamp; the next read serves with no
+>   build; restoring the helper rebuilds once more and returns the cold bytes
+>   exactly.
+> - **Both physical roles.**  An `md5` change in `agsec2a.dta.dvc`, then in
+>   `agsec2b.dta.dvc`, each moves the wave key on its own.
+> - **Same-open validation, warm and after Make**: the gate reads the stamp
+>   from the footer of the file it decodes, and after Make the same opened
+>   file must prove the current key or the read raises.  Exit 0 without
+>   output, a stamp naming other inputs, and inputs that change during the
+>   build are each refused (tests in `tests/test_gh2079_script_wave_stamp.py`,
+>   all eight plot waves parametrized).  There is no enrolment to lose, so
+>   ownership loss cannot make a read permissive.
+> - **R7 a, offline** (`unshare -rn`, empty L1): a pre-upgrade hashless file
+>   is refused, `make -B` fails in the child at
+>   `get_dataframe('../Data/Agric/agsec2a.dta', ...)` (named in its
+>   traceback), the parent raises `CalledProcessError`, and the file's bytes
+>   are unchanged; no warning-and-serve, no lever.  This is the surface
+>   #1281's crop route has: base's crop route on a hashless 2019-20
+>   `crop_production` file, offline, gives the same exception and names
+>   `agsec5a.dta` the same way.  A stamped current file is served offline in
+>   2 s with no raw input.
+> - **Verification in the corpus re-warm**: every table of all 38 countries
+>   through `Country`, cold then warm in private roots, 547 of 547 frames
+>   equal to base on each pass, Uganda `plot_features` among them; the
+>   upgrade (head code over a base-built root) changes no `Country` frame.
+> One stated difference from the original acceptance: the hashless policy now
+> changes for every script-path table, not Uganda plot alone; that is the
+> ruling.  -- Sue (cache owner)
 
 
 ### Phase 3 — verification (fill at task end)
