@@ -6591,3 +6591,33 @@ Makefile itself still moves every Nigeria table (=cmake= in
 build fingerprint, and with it every L2-country and L2-wave hash in the
 corpus: a corpus-wide cold re-warm, best landed with the next planned cache
 refresh.  Counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq15= | 999 | =plot_inputs.Quantity_purchased= | 2010Q3 | 9 |
+| =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq15= | 999 | =plot_inputs.Quantity= | 2010Q3 | 11 |
+| =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq8= | 999 | =plot_inputs.Quantity= | 2010Q3 | 11 |
+| =2010-11/Data/sect7b_plantingw1.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2010Q3 | 1 |
+| =2010-11/Data/sect82_plantingw1.csv= | =s8q4= | 999 | =nonfood_expenditures.Expenditure= | 2010Q3 | 1 |
+| =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq6a= | 999 | =plot_inputs.Quantity= | 2012Q3 | 13 |
+| =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq18a= | 999 | =plot_inputs.Quantity= | 2012Q3 | 13 |
+| =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq18a= | 999 | =plot_inputs.Quantity_purchased= | 2012Q3 | 1 |
+| =2012-13/Data/Post Planting Wave 2/Household/sect5a_plantingw2.dta= | =s5q1= | 99 | =assets.Quantity= | 2012Q3 | 1 |
+| =2012-13/Data/Post Harvest Wave 2/Household/sect4a_harvestw2.dta= | =s4aq52= | 99 | =anthropometry.Weight= | 2013Q1 | 1 |
+| =2012-13/Data/sect7b_plantingw2.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2012-13/Data/sect7b_plantingw2.csv= | =s7bq6a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2012-13/Data/sect7b_plantingw2.csv= | =s7bq7a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+
+- =plot_inputs= 2010Q3 =Quantity= reads two channels (=s11dq8= free, =s11dq15=
+  purchased) and 2012Q3 two (=s11eq6a=, =s11eq18a=); each is decoded where it
+  holds 999.
+- =s4aq52= 99 is an infant's weight in kilograms; =s5q1= 99 an asset count.
