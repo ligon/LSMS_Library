@@ -1761,6 +1761,42 @@ Columns:
         across `condition` mixes states exactly as it does for `Quantity`.  It
         covers what `Quantity` covers, so a registered window or product on
         `Quantity` applies here too.
+    Quantity_kg_estimate:
+      type: float
+      optional: true
+      note: |
+        A field team's estimate of this line's harvest in kilograms, asked
+        beside the harvest in its native unit, served as recorded (a 0 too).
+        NOT `Quantity_kg`: no kilogram rung reads it, and nothing substitutes
+        it for `Quantity` or `Quantity_kg`. First instance: Ethiopia ESS
+        2013-14 to 2021-22, section 9 `ph_s9q05` (W2/W3) and `s9q06` (W4/W5)
+        (GH #2124); it disagrees by more than 2x with a harvest recorded in
+        kilograms on 272 of 9,147 W2 lines. `ethiopia.kg_estimate_receipt`
+        sets it beside the factor `harvest_kg` applies. Site Q screens it in
+        both tails (ruling 2026-12-21), naming rows and changing none.
+    Quantity_kg_estimate_source:
+      type: str
+      optional: true
+      note: |
+        Where `Quantity_kg_estimate` came from, as `<file>:<variable>`
+        (Ethiopia: `sect9_ph_w2.dta:ph_s9q05` ... `sect9_ph_w5.dta:s9q06`).
+        NA wherever the estimate is.
+    Unit_cf_code:
+      type: int
+      optional: true
+      note: |
+        An auxiliary unit code the survey records for merging the harvest with
+        its own shipped conversion table, served as recorded beside the
+        reported unit `u`, which it does not replace. First instance:
+        Ethiopia 2013-14 `ph_s9q04_b_cf`, "Conversion factor unit code (for
+        merging with Crop_CF_Wave2)" (GH #2194). The factor it names is never
+        stored: `ethiopia.crop_cf_candidates` offers it at read time.
+    Unit_cf:
+      type: str
+      optional: true
+      note: |
+        The value label of `Unit_cf_code`, as recorded; NA where the code has
+        no label.
     KgFactor_sold:
       type: float
       optional: true
