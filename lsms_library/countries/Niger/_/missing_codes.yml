@@ -140,3 +140,51 @@ decisions:
     meaning: missing
     tier: B
     evidence: *q9999
+
+  # ECVMA assets, purchase price and resale value (GH #2060, maintainer
+  # ruling 2026-12-21): the wave's all-nine code is missing only where the
+  # purchase and the resale amounts of the same line BOTH carry it.  Each
+  # field's decision names the other in when:, which is read on the source
+  # before any cell is decoded, so the pair is decoded together and a
+  # one-sided code is served.  2011-12 code 99,999,999; 2014-15 code
+  # 9,999,999,999.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta
+    variable: ms07q05
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    when: {variable: ms07q06, equals: 99999999}
+    evidence: &ecvma2011pair
+      - kind: issue
+        locator: "GH #2060, maintainer ruling 2026-12-21: decode 99,999,999 (2011-12 ms07q05/ms07q06) and 9,999,999,999 (2014-15 MS07Q05/MS07Q06) only where purchase and resale on the same line both carry the wave's code"
+      - kind: field-maximum
+        locator: "99,999,999 is the maximum of both fields, on 42 lines across 23 items, every one paired (0 one-sided); the only positive amounts off the five-franc grid in either field; 83.02% of the resale total and 75.76% of the purchase total (GH #2060)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-16 -- ECVMA and EHCVM assets use different amount patterns (GH #1983)' and '2026-12-21 -- ECVMA asset amounts decoded in pairs (GH #2060)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta
+    variable: ms07q06
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    when: {variable: ms07q05, equals: 99999999}
+    evidence: *ecvma2011pair
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta
+    variable: MS07Q05
+    codes: [9999999999]
+    meaning: missing
+    tier: B
+    when: {variable: MS07Q06, equals: 9999999999}
+    evidence: &ecvma2014pair
+      - kind: issue
+        locator: "GH #2060, maintainer ruling 2026-12-21 (as for 2011-12)"
+      - kind: field-maximum
+        locator: "9,999,999,999 is the maximum of both fields, on 2 lines across 2 items, both paired; the only positive amounts off the five-franc grid; 95.94% of the resale total and 93.40% of the purchase total (GH #2060)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- ECVMA asset amounts decoded in pairs (GH #2060)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta
+    variable: MS07Q06
+    codes: [9999999999]
+    meaning: missing
+    tier: B
+    when: {variable: MS07Q05, equals: 9999999999}
+    evidence: *ecvma2014pair

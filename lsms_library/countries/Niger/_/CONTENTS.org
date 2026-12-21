@@ -5682,3 +5682,26 @@ through the Country method first, or clear the country cache
 directly.  The framework remedy (a source rebuild or a proven script stamp
 on the direct Wave route) is tracked in GH #2079 with Mali; Uganda's
 =plot_features= instance is GH #1931.
+
+* 2026-12-21 -- ECVMA asset amounts decoded in pairs (GH #2060)
+
+Maintainer ruling, 2026-12-21: the ECVMA all-nine asset amount is missing
+only where the purchase price and the resale value of the same line BOTH
+carry the wave's code: 99,999,999 in 2011-12 (=ms07q05=, =ms07q06= of
+=ecvmaactif_p1_en.dta=, the file =assets= reads) and 9,999,999,999 in
+2014-15 (=MS07Q05=, =MS07Q06= of =ECVMA2_MS07P1.dta=).
+
+The tier-B format expresses the pair with no extension.  Each field's
+decision in =_/missing_codes.yml= carries =when:= naming the other field
+and the same code.  =missing_codes.decode= reads every =when:= on the
+source before it decodes any cell, so the two decisions do not undo each
+other, and a line where only one field holds the code is served as
+recorded.  The held files have no such line (42 pairs and 0 one-sided in
+2011-12, 2 and 0 in 2014-15), so only a synthetic frame shows the
+one-sided case (=tests/test_gh2060_niger_ecvma_asset_pairs.py=).
+
+The codes are wave-specific and are not carried to EHCVM Section 12
+(GH #2062 is that decision).  The 2011-12 co-occurring quantity
+(=ms07q03= = 99, 21 lines) and age (=ms07q04= = 99) are not decided by
+this ruling.  The French release =ecvmaactif_p1.dta= is not read by any
+table and has no decision.
