@@ -6052,6 +6052,32 @@ c2ed89b3. No later-base runtime/hash claim or inventory increment follows.
 See =.coder/ledger/1287-uganda-livestock-runtime-checkpoint.md= and
 =Uganda/1287-livestock-public-checkpoint/REPORT.md=.
 
+* 2026-12-21 -- 2010-11 livestock rosters for four households with no cover (GH #2189)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+GH #2189 reports 4 household keys and 7 served =livestock= lines in 2010-11
+that are in neither =sample()= nor =household_roster()=.  Counted on
+2026-12-21 from the raw files: the cover =GSEC1= holds 2,716 households and
+the agriculture cover =AGSEC1= 2,208, all of them in =GSEC1=.  =AGSEC6A=
+(large ruminants) has no household outside =GSEC1=; =AGSEC6B= (small
+ruminants) has 4 (40 rows) and =AGSEC6C= (poultry and other) the same 4
+(47 rows).  On those rows the head count is non-null 9 times in =AGSEC6B=
+(1 to 12 head) and 4 times in =AGSEC6C= (0 to 10).  The 4 keys are not in
+=AGSEC1=, the person roster =GSEC2=, the parcel roster =AGSEC2A=, or the
+2009-10 or 2011-12 household covers.  The 7 served lines are reported in
+GH #2189 and not re-measured (=livestock_for_wave= keeps a species row only
+where a measure is positive, then groups by =(t, i, animal)=).
+
+So these are livestock rosters released for households with no cover,
+agriculture cover or person record, in this wave or its neighbours; the
+keys are =HHID= under =format_id= on both sides, as =livestock_for_wave=
+reads them, so no mapping drops a match.  The
+library serves them.  A user joining =livestock= to =sample()= or the
+roster loses them: keep them, count them, and do not read them as
+mismatches to drop.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-10-31 -- Shocks fixed-STORAGE compiler/consumer checkpoint (GH #1287)
 
 The bounded contribution unit is independently and root-qualified accepted.

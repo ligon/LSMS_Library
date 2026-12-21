@@ -4981,6 +4981,36 @@ each unserved follow-up, through the real wave YAML and hook, is served
 refused by the layout guard; the release test asserts 0 not-Yes rows with any
 follow-up).
 
+* 2026-12-21 -- Shock and hardship records with no cover household (GH #2189)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+GH #2189 counts, by wave, the household keys a table serves that are in
+neither =sample()= nor =household_roster()= at the same wave.  For Burkina
+Faso it reports 2014: one key, on =food_coping= (5 lines),
+=months_food_inadequate= (1) and =shocks= (3); and 2018-19: 7 keys on
+=shocks= (13 lines).
+
+- *2014* is already recorded: "What stays" in "2014 =sample= holds the 389
+  (GH #1464)" above names the one passage-3 household with no p1 record and
+  the same 5 / 1 / 3 rows.  Not re-measured here.
+- *2018-19*, counted on 2026-12-21 from the raw files: =s14_me_bfa2018.dta=
+  holds 7,017 households, the =s00_me_bfa2018= cover 7,010.  The 7 keys
+  outside the cover carry 13 rows, every one answered =s14q02= = 1 (Oui),
+  which is the 7 keys and 13 lines of GH #2189 (the issue measured against
+  the served tables, this count against the raw cover).  None of the 7 is
+  in the person roster (=s01=), the food file (=s07b=) or the plot roster
+  (=s16a=), and their 6 =grappe= values are all sampled clusters.  The note
+  under "=shocks=: every reported shock is a row (GH #1917)" names one of
+  them, with 2 ranked rows; the full count is 7 keys and 13 rows.
+
+So these are shock modules released for households with no cover, roster or
+other module record; no mapping drops a match (Burkina's 2018-19 =i= is
+=(grappe, menage)= on both sides).  The library serves them, with no =v=
+because =shocks= carries none.  A user who joins =shocks= to =sample()=
+loses them: keep them, count them, and say so, rather than drop them as
+mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 
 Ruled 2026-12-11 (option (a) of the coordinator's list item R40; maintainer: "defaults").
