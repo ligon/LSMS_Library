@@ -24,8 +24,11 @@ maintainer (2026-12-21):
   `Quantity`, `u` and the kg factor `harvest_kg` applies, with the wave and the
   source question visible. It never enters `Quantity_kg` or any kilogram rung.
 - **#2194.** In W2 (2013-14), section 9 carries `ph_s9q04_b_cf`, "Conversion
-  factor unit code (for merging with Crop_CF_Wave2)", on harvests whose reported
-  unit is Other (Specify). Preserve the code with its label, and offer the
+  factor unit code (for merging with Crop_CF_Wave2)". It is recorded on 22,224
+  §9 lines, not only on Other (Specify) harvests: 2,853 of the 4,321 positive
+  Other harvests carry it, and so do 19,371 lines in other units (measured,
+  §6). On an Other harvest it names the unit the write-in describes. Preserve
+  the code with its label, and offer the
   candidate national Crop_CF factor where (original crop code, that unit code)
   matches a positive factor under the shipped-factor screen, with provenance.
   The reported unit and quantity stay; the candidate factor enters no ladder
@@ -75,7 +78,14 @@ maintainer (2026-12-21):
   §9 estimate.
 - *#2194.* `ph_s9q04_b_cf`'s 30 code-label pairs equal `Crop_CF_Wave2.unit_cd`
   (CONTENTS 2026-11-10, GH #824 note); `ph_s9q04_b_other` is a 40-character
-  write-in (not served). W2's crop codes 9 and 19 mean ROMAN and CACTUS (GH
+  write-in (not served). Outside Other it restates the harvest unit (19,368 of
+  19,371 lines agree after `_clean_unit_label`); the 3 that do not are lines
+  whose harvest unit code has no value label (`u` served `Unknown`): two with
+  code 30 carry 117 KUBAYA/CUP (write-in "KUBAYA"), one with code 20 carries
+  an unlabelled 20. No other wave and no other section carries such a code
+  (inventory of all 79 `*_pp_*` / `*_ph_*` files of W1-W5: no `_cf` or
+  conversion variable; W3-W5 §9 carry only the write-ins `ph_s9qo4_b_other`,
+  `s9q05b_os`). W2's crop codes 9 and 19 mean ROMAN and CACTUS (GH
   #1252), so the crop join is on W2's own codes. KALE and SPINACH fold onto
   Leafy Greens (GH #2133), which is why the join is on the original code.
 - Editing `ethiopia.py`, a wave script or `data_scheme.yml` re-warms every
@@ -91,4 +101,91 @@ maintainer (2026-12-21):
 
 ## §6 Open questions for the human
 
-(Filled after the base measurement.)
+Measured at base `2772e8a67`, cold, private root (node job 43595150, steps
+`ekg-raw2`, `ekg-q0`, `ekg-sq0`; scripts and JSON under
+`sue-compute/scripts-ekg/`). The #2124 and #2194 counts reproduce exactly.
+
+**#2124, base table** (§9 after the #1461 repeat rule; "both in kg" = native
+unit Kg with both positive):
+
+| wave | variable | §9 lines | Q>0 | estimate>0 on Q>0 | 0 on Q>0 | blank on Q>0 | both in kg | equal | differ >2x | quintal pairs | quintal >2x at 100 kg |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2013-14 | `ph_s9q05` | 29,575 (605 repeats dropped) | 26,147 | 26,132 | 4 | 11 | 9,147 | 8,773 | 272 | 5,067 | 275 |
+| 2015-16 | `ph_s9q05` | 30,322 | 25,924 | 25,747 | 49 | 128 | 3,746 | 3,746 | 0 | 3,951 | 210 |
+| 2018-19 | `s9q06` | 16,205 | 14,102 | 14,016 | 80 | 0 | 2,580 | 2,555 | 18 | 2,896 | 160 |
+| 2021-22 | `s9q06` | 13,772 | 11,622 | 11,576 | 6 | 40 | 3,231 | 3,231 | 0 | 2,058 | 0 |
+
+Quintal: 645 of 13,972, the issue's figure. The 2026-12-18 CONTENTS entry
+counted 642 of 13,969 on raw codes 2/3; the difference is three W2 lines with
+unit code 6 `KURBET`, which `_clean_unit_label` serves as `Quintal` ("ESS W2
+alias"), all three off by more than 2x (estimates 30, 30 and 28 kg on 6, 1 and
+1 units). Every served §9 row joins its §9 line on `(t, plot_id,
+production_obs)` (26,521 / 26,003 / 14,270 / 11,897). Two W5 lines carry a
+positive estimate and nothing else (no quantity, unit or sale), so the
+empty-row filter drops them at base and they stay dropped (adding them would
+change the served rows). No estimate carries a value label; W1's §9 has no
+such field (`ph_s9q12_a` is the harvest in kilos).
+
+**Q1 (#2124): columns or a companion table.** One estimate per §9 line, and a
+served §9 row is exactly one §9 line, so the grain matches and the cost is two
+optional columns (`Quantity_kg_estimate`, float, as recorded;
+`Quantity_kg_estimate_source`, `sect9_ph_wN.dta:<variable>`). Columns, per the
+brief. Not a ruling. "The factor applied" is read-time (`harvest_kg_factors`,
+which depends on the caller's `shipped_factors=`), so no stored column can
+carry it: a read-time receipt, `ethiopia.kg_estimate_receipt(cp, **kwargs)`,
+puts the estimate beside `Quantity`, `u`, `kg_per_unit`, `KgFactorSource` and
+the kilograms `harvest_kg` would serve, keyed to the served rows.
+
+**Q2 (#2124): should Site Q screen the estimate?** Not screened in this branch
+(no warning or lever moves) until ruled. If screened in both tails on the
+usual ladder, measured at base:
+
+| | 2013-14 | 2015-16 | 2018-19 | 2021-22 |
+|---|---|---|---|---|
+| upper tail rows named | 7 | 7 | 34 | 1 |
+| lower tail rows named | 0 | 1 | 9 | 3 |
+| Site Q already fires on this wave at base | yes (Quantity 2, Quantity_sold 2) | yes (Quantity 5, Sale_price 1) | yes (Quantity 3) | no |
+
+So screening names 62 rows and makes 2021-22 newly raise under
+`LSMS_QUANTITY_STRICT=1` (W1 has no estimate; W2-W4 already raise). Largest:
+2018-19 mango, 11,740,000 kg on a quintal harvest (ratio 23,480 to its cell);
+lower tail 2018-19 sorghum 5e-8 kg. Caveat: the cells are the generic
+`(t, u, j)` ladder, so a kilogram estimate is judged against other kilogram
+estimates of harvests reported in the same native unit and crop, not against
+`Quantity`. Options: (a) not screened, served as recorded like
+`cycle_area_native`; (b) screened in both tails (`_SCREENED_COLUMNS` and
+`_NEAR_ZERO_COLUMNS`, one line each, plus a test). **Recommendation: (b).** The
+estimate is offered as an alternative kilogram weight, `Quantity_kg` is
+screened for exactly that reason, and Site Q never changes a value. Cost of
+(b): 62 more rows named on an Ethiopia read; 2021-22 newly raises under the
+lever; no served value moves. Cost of (a): an 11.7-million-kg estimate is
+served with no signal.
+
+**Q3 (#2194): where the candidate Crop_CF factor lives.** Every option needs
+the same read-time join (`_crop_cf_table('2013-14')`, national `mean_cf_nat`,
+keyed on the original crop code from `production_obs` and the auxiliary code,
+screened by `_screen_reported_factors` against the auxiliary unit); only
+storage differs. (a) A read-time analyst function keyed to the served rows,
+never stored; (b) a stored optional column; (c) a keyed companion table.
+**Recommendation: (a)**, the #852 convention in force ("never written to this
+table": a stored factor bakes the national-versus-region choice into a
+parquet). Cost of (a): the factor is one call away, not on the frame. (b) costs
+a stored constructed column against that convention; (c) costs a new table
+(registration, `data_scheme.yml`, index declaration) for 2,853 rows.
+
+**Q4 (#2194): serve the code on every line or only on Other.** Measured:
+22,224 W2 lines carry it, 2,853 of them positive Other harvests. Branch default:
+**every line as recorded** (`Unit_cf_code`, int; `Unit_cf`, its value label as
+recorded), because it is a survey field and on the 3 `Unknown` lines it is the
+only unit statement. The candidate function covers rows whose reported unit is
+Other (Specify), the issue's scope. Not a ruling unless you want Other only.
+
+**Observation O1 (not for this release).** Niger 2011-12 and Niger/Mali
+2021-22 serve a field team's "estimation ... en kg" as `Quantity_kg`, which
+`harvest_kg` reads first (`survey_kg`, GH #1436). #2124 forbids that for
+Ethiopia's analogous question. Whether the two should be aligned is a
+cross-country question.
+
+**Observation O2.** `KURBET` (W2 code 6) is served as `Quintal`; its three
+lines' estimates say about 30 kg a unit. Changing `u` changes served values,
+so it is a residual, not part of this lane.
