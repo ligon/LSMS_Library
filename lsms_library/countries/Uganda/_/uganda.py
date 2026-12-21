@@ -4609,37 +4609,49 @@ LABOR_COLMAPS = {
 }
 
 
-def _labor_persondays(df, cols, flag_col=None, flag_zero_code=None):
-    """Sum the REPORTED person-day cells in ``cols`` row-wise (NaN where ALL
-    cells are missing, mirroring Stata ``egen rowtotal(), missing``).  When a
-    ``flag_col`` is given, set the result to 0 where the flag equals
-    ``flag_zero_code`` (the survey "did you use this source? No" branch), again
-    mirroring the WB ``replace ... = 0 if flag==code`` logic.
+def _gated_persondays(df, cols, flag_col, no_code):
+    """Person-days of one gated labour question under rule (c), with the row's key.
 
-    A MISSING flag is not "No" (GH #1250).  Stata's ``flag==code`` is false
-    for a missing flag, so ``replace`` leaves that row alone: its reported cells
-    are served as reported, and a row whose cells are all missing stays NaN
-    (and is not served).  ``_to_int_code`` returns nullable ``Int64``, so
-    ``flag != code`` is ``<NA>`` there, and ``Series.where`` reads ``<NA>`` as
-    False -- which used to zero every missing-flag row, empty stubs and
-    reported days alike.  The zero is therefore applied only where the flag
-    POSITIVELY equals the code.
+    ``labor_days.member_day_sum`` of the REPORTED day cells: NaN where every
+    cell is missing (Stata ``egen rowtotal(), missing``), otherwise their sum.
+    The cells are the survey's own disaggregation of a SINGLE labour question
+    (man / woman / child, or per family worker), so the sum is the reported
+    person-day quantity that question measures, NOT a cross-row or cross-plot
+    aggregate (those stay in transformations).
 
-    The sum is over the survey's own disaggregated cells of a SINGLE labor
-    question (man/woman/child day cells, or per-family-worker day cells); it is
-    the reported person-day quantity that question measures, NOT a cross-row /
-    cross-plot aggregate (those stay in transformations)."""
+    The gate (``flag_col == no_code``: the hire question, 2 = No, in every
+    wave; the 2009-10 / 2010-11 family worker count ``q38``, 0 = nobody)
+    fills 0 only where every day cell is blank; that 0 carries
+    ``::plot_labor::gate-zero``.  A No followed by a positive day count is
+    served at the reported count and keyed ``::plot_labor::gate-overruled``; a
+    No followed by a recorded 0 is served 0 with no gate key.  Hire gate:
+    ruling A1 (c), 2026-12-19, GH #2115 (13 plot-visits, all 2009-10, 144
+    days, were served 0 before).  Family gate: ruling Q1 (b), 2026-12-20 (18
+    plot-visits, all 2009-10, 581 days, were served 0 before).  A missing or
+    off-scheme flag is not No (GH #1250: Stata's ``flag==code`` is false for
+    a missing flag; ``_to_int_code``'s ``<NA>`` is filled False here, never
+    read as No).  Without ``flag_col`` nothing is gated.  The hired Wage is
+    never gated.
+
+    Where the question has more than one day cell (man / woman / child, or
+    the five family-worker cells) a served day count is also keyed
+    ``::plot_labor::member-day-sum`` (GH #2142, ruling U3).  Returns ``(days,
+    derivation)`` aligned to *df*.
+    """
+    from lsms_library.labor_days import derivation_keys, gate_days
     present = [c for c in cols if c in df.columns]
     if not present:
-        return pd.Series([np.nan] * len(df), index=df.index)
+        return (pd.Series([np.nan] * len(df), index=df.index),
+                pd.Series(pd.NA, index=df.index, dtype='string'))
     block = df[present].apply(lambda s: pd.to_numeric(s, errors='coerce'))
-    # rowtotal(..., missing): NaN only when every cell is NaN, else sum.
-    out = block.sum(axis=1, min_count=1)
-    if flag_col is not None and flag_col in df.columns and flag_zero_code is not None:
-        flag = _to_int_code(df[flag_col])
-        said_no = (flag == flag_zero_code).fillna(False).astype(bool)
-        out = out.mask(said_no.to_numpy(), 0.0)
-    return out
+    if flag_col is not None and flag_col in df.columns:
+        said_no = (_to_int_code(df[flag_col]) == no_code).fillna(False).astype(bool)
+    else:
+        said_no = pd.Series(False, index=df.index)
+    days, gate_zero, overruled = gate_days(block, said_no)
+    keys = derivation_keys(days.notna(), summed=len(cols) > 1,
+                           gate_zero=gate_zero, overruled=overruled)
+    return days, keys
 
 
 def _labor_source_reference(source_path, wave):
@@ -4682,14 +4694,26 @@ def _family_roster_days(t, season, roster, rc):
     2019-20 moved the family-labor question out of AGSEC3A / 3B into a roster
     with one row per (plot, household member): gate ``rc['flag']`` ("did this
     member work on the plot?", 1 Yes / 2 No) and days ``rc['days']``.  Each
-    member's value is ``_labor_persondays`` on its own row, so a "No" is a
-    reported 0 and a member with neither a gate answer nor days is missing
+    member's value follows rule (c) (``labor_days.gate_days``, rulings A1 and
+    Q1, GH #2115): a "No" over a blank day cell is a gate-implied 0, a "No"
+    beside a positive day count is served at that count (none in the held
+    release), and a member with neither a gate answer nor days is missing
     (GH #1250).  The plot's value is the SUM over its members with
     ``min_count=1``: the members' cells are the disaggregated cells of ONE
     family-labor question, exactly as the five ``q33a_1 .. q33e_1`` cells of
-    2013-14 / 2015-16 are summed by ``_labor_persondays``.  A plot whose
-    members are all missing is not served; a plot mixing answered and
-    missing members serves the answered members' total.
+    2013-14 / 2015-16 are summed.  A plot whose members are all missing is
+    not served; a plot mixing answered and missing members serves the
+    answered members' total.
+
+    ``Derivation`` (GH #2142 ruling U3; GH #2115 rulings Q2 (b) and Q6,
+    2026-12-20): every served sum is ``::plot_labor::member-day-sum``.  A
+    served plot whose 0 is made of gate-implied zeros alone -- at least one
+    member said "No" over a blank day cell, and no member has a recorded day
+    count -- also carries ``::plot_labor::gate-zero``: the plots whose every
+    member said "No" (158 in visit A, 201 in B; ruling Q2) and those whose
+    "No" members sit beside members with neither a gate answer nor days (2
+    in A, 3 in B; ruling Q6).  A plot with a member's "No" beside positive
+    days carries ``::plot_labor::gate-overruled`` with the sum.
 
     A member who answers "Yes, worked" with no day count is not a zero.  Where
     such a member's plot has no member reporting a day count, this function
@@ -4724,20 +4748,37 @@ def _family_roster_days(t, season, roster, rc):
     if plot_id.eq('unknown_plot').any():
         raise ValueError(f'Uganda {t} family roster {season}: a row has no '
                          f'plot key (GH #2142)')
-    member = _labor_persondays(roster, [rc['days']], rc['flag'], flag_zero_code=2)
+    from lsms_library.derivations import union_keys
+    from lsms_library.labor_days import (GATE_OVERRULED, GATE_ZERO,
+                                         MEMBER_DAY_SUM, gate_days)
     flag = _to_int_code(roster[rc['flag']])
-    said_no = (flag == 2).fillna(False).to_numpy(dtype=bool)
-    has_days = pd.to_numeric(roster[rc['days']], errors='coerce').notna().to_numpy() & ~said_no
+    raw_days = pd.to_numeric(roster[rc['days']], errors='coerce')
+    member, gate_zero, overruled = gate_days(
+        raw_days.to_frame(), (flag == 2).fillna(False).astype(bool))
+    # A recorded day count, whatever the gate says (reported days win).
+    has_days = raw_days.notna().to_numpy()
     # 1 = "Yes, worked": a worker whose days were not recorded.
     yes_no_days = (flag == 1).fillna(False).to_numpy(dtype=bool) & ~has_days
     grouped = pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
                             'PersonDays': member.to_numpy(dtype=float),
-                            'has_days': has_days, 'yes_no_days': yes_no_days}
+                            'has_days': has_days, 'yes_no_days': yes_no_days,
+                            'gate_zero': gate_zero.to_numpy(dtype=bool),
+                            'overruled': overruled.to_numpy(dtype=bool)}
                            ).groupby(['i', 'plot_id'], sort=True)
     total = grouped['PersonDays'].sum(min_count=1)
     unknown = grouped['yes_no_days'].any() & ~grouped['has_days'].any()
-    days = (total.mask(unknown)[total.notna() | unknown]
-            .rename('PersonDays').reset_index())
+    keep = total.notna() | unknown
+    # Rulings Q2 / Q6: a 0 summed from gate zeros alone (no recorded day).
+    plots = pd.DataFrame({'PersonDays': total.mask(unknown),
+                          'gate_only': (grouped['gate_zero'].any()
+                                        & ~grouped['has_days'].any()),
+                          'overruled': grouped['overruled'].any()})[keep]
+    served = plots['PersonDays'].notna()
+    key = pd.Series(pd.NA, index=plots.index, dtype='string')
+    key[served] = MEMBER_DAY_SUM
+    key[served & plots['gate_only']] = union_keys([GATE_ZERO, MEMBER_DAY_SUM])
+    key[served & plots['overruled']] = union_keys([GATE_OVERRULED, MEMBER_DAY_SUM])
+    days = plots.assign(Derivation=key).reset_index()
     return pd.DataFrame({
         't': t,
         'i': days['i'].to_numpy(),
@@ -4747,6 +4788,7 @@ def _family_roster_days(t, season, roster, rc):
         'labor_obs': 'unresolved_observation',
         'PersonDays': days['PersonDays'].to_numpy(),
         'Wage': np.full(len(days), np.nan),
+        'Derivation': pd.array(days['Derivation'].to_numpy(), dtype='string'),
     })
 
 
@@ -4781,7 +4823,8 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
     -------
     pd.DataFrame indexed by ``(t, i, plot_id, source, season, labor_obs)`` with REPORTED
     columns ``PersonDays`` (Float64) and ``Wage`` (Float64, hired rows only;
-    NaN for family/other). Known plots retain one max-reduced row per
+    NaN for family/other), and ``Derivation`` (string: the registry key of a
+    constructed ``PersonDays``, NA on a reported one; GH #2115, #2142). Known plots retain one max-reduced row per
     (plot, source, season), with ``labor_obs=unresolved_observation``. Eligible
     source-missing plots retain each original source observation in ``labor_obs``.
     Eligibility requires reported PersonDays or, for HIRED rows, a reported
@@ -4790,7 +4833,8 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
     GH #1250 follow-up), following Malawi's ``_plot_labor_block``
     (``Malawi/_/malawi.py:3766-3767``), which keeps a hired row on its wage
     alone.  Malawi's rule also drops ``PersonDays == 0`` rows; that half is
-    NOT adopted here, because a "No" flag's zero is a reported value.
+    NOT adopted here: a "No" flag's zero is served (keyed
+    ``::plot_labor::gate-zero`` where every day cell is blank, GH #2115).
     """
     pieces = []
     for season, df3 in (('A', df3a), ('B', df3b)):
@@ -4806,17 +4850,21 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
                 else pd.Series([''] * len(df3), index=df3.index))
         plot_id = _plot_key(hh, parcel, plot)
 
-        # Reported person-days per source (one Series each, aligned to df3).
-        source_days = {}
+        # Reported person-days per source (one Series each, aligned to df3),
+        # and each row's Derivation key (GH #2115, #2142).
+        source_days, source_keys = {}, {}
         if cm.get('family'):
-            source_days['family'] = _labor_persondays(
-                df3, cm['family'], cm.get('family_flag'),
-                flag_zero_code=0 if cm.get('family_flag') else None)
+            # 2009-10 / 2010-11 gate the single family cell q39 on the worker
+            # count q38 (0 = nobody); later waves have no family gate.
+            source_days['family'], source_keys['family'] = _gated_persondays(
+                df3, cm['family'], cm.get('family_flag'), no_code=0)
         if cm.get('hired'):
-            source_days['hired'] = _labor_persondays(
-                df3, cm['hired'], cm.get('hired_flag'), flag_zero_code=2)
+            source_days['hired'], source_keys['hired'] = _gated_persondays(
+                df3, cm['hired'], cm.get('hired_flag'), no_code=2)
         if cm.get('other'):
-            source_days['other'] = _labor_persondays(df3, cm['other'])
+            # 2011-12 exchange labour: three cells, no gate.
+            source_days['other'], source_keys['other'] = _gated_persondays(
+                df3, cm['other'], None, no_code=None)
 
         # Reported hired wage (cash paid to hired labor).
         wage = (pd.to_numeric(df3[cm['wage']], errors='coerce')
@@ -4844,6 +4892,8 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
                 'PersonDays': days.values,
                 'Wage': (wage.values if source == 'hired'
                          else np.full(len(df3), np.nan)),
+                'Derivation': (source_keys[source].values if source in source_keys
+                               else pd.array([pd.NA] * len(df3), dtype='string')),
             })
             # Keep rows with a reported person-day value (drop the
             # question-not-asked NaNs); a plot with 0 reported days for a
@@ -4877,16 +4927,97 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
 
     if not pieces:
         return pd.DataFrame(
-            columns=['PersonDays', 'Wage'],
+            columns=['PersonDays', 'Wage', 'Derivation'],
             index=pd.MultiIndex.from_arrays(
                 [[]] * 6, names=['t', 'i', 'plot_id', 'source', 'season', 'labor_obs']))
 
     out = pd.concat(pieces, ignore_index=True)
     out['PersonDays'] = out['PersonDays'].astype('Float64')
     out['Wage'] = out['Wage'].astype('Float64')
+    out['Derivation'] = out['Derivation'].astype('string')
     # Known plots retain EXACTLY the legacy max policy and sorted key order.
     # Missing plots are source observations, not one shared plot: labor_obs
     # keeps them distinct without asserting a worker or additive plot identity.
-    out = (out.groupby(['t', 'i', 'plot_id', 'source', 'season', 'labor_obs'], dropna=False)
-              .agg({'PersonDays': 'max', 'Wage': 'max'}))
-    return out
+    grouped = out.groupby(['t', 'i', 'plot_id', 'source', 'season', 'labor_obs'],
+                          dropna=False, sort=True)
+    reduced = grouped.agg({'PersonDays': 'max', 'Wage': 'max'})
+    # Derivation follows the served PersonDays: the key(s) of the row(s)
+    # attaining the group's max, their union on a tie, NA where the max is NA.
+    # Stamped after the collapse, as the served value is chosen there.
+    from lsms_library.derivations import union_keys
+    gid = grouped.ngroup()
+    attains = (out['PersonDays'].eq(grouped['PersonDays'].transform('max'))
+               .fillna(False).astype(bool) & out['Derivation'].notna())
+    keys = out.loc[attains, 'Derivation'].groupby(gid[attains]).agg(union_keys)
+    reduced['Derivation'] = pd.array(
+        keys.reindex(range(len(reduced))).to_numpy(), dtype='string')
+    return reduced
+
+
+# The files each wave's plot_labor reads, by visit, relative to the wave dir
+# (the wave scripts' literal paths), and the 2019-20 family rosters.
+_PLOT_LABOR_SOURCES = {
+    '2009-10': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2010-11': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2011-12': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2013-14': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2015-16': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2018-19': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2019-20': {'A': 'Data/Agric/agsec3a.dta', 'B': 'Data/Agric/agsec3b.dta'},
+}
+_PLOT_LABOR_ROSTERS = {'2019-20': {'A': 'Data1/Agric/AGSEC3A_1.dta',
+                                   'B': 'Data1/Agric/AGSEC3B_1.dta'}}
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Uganda (GH #2115, #2142).
+
+    One row per AGSEC3A / AGSEC3B plot row of each wave and visit (or of
+    *wave*), plus, for 2019-20, one row per (plot, member) of the family
+    rosters, indexed ``(t, i, plot_id, season)`` as the served rows are (raw
+    household id; ``derivation_inputs`` walks it).  Columns, by their original
+    names: the ``LABOR_COLMAPS`` cells -- hire and family gates, hired, family
+    and exchange day cells, the hired wage, and the roster's member id, gate
+    and days -- plus ``member`` (the roster member, NA on a plot row).
+    """
+    from lsms_library.paths import countries_root
+    frames = []
+    for t, visits in _PLOT_LABOR_SOURCES.items():
+        if wave is not None and str(wave) != t:
+            continue
+        for season, rel in visits.items():
+            cm = LABOR_COLMAPS.get(t, {}).get(season)
+            if not cm:
+                continue
+            df = get_dataframe(str(countries_root() / 'Uganda' / t / rel),
+                               convert_categoricals=False)
+            cols = [c for c in ([cm.get('family_flag'), cm.get('hired_flag'), cm.get('wage')]
+                                + list(cm.get('family') or []) + list(cm.get('hired') or [])
+                                + list(cm.get('other') or []))
+                    if c and c in df.columns]
+            hh = _format_agsec_hhid(df[cm['hhid']], t)
+            plot = (df[cm['plot']].apply(format_id) if cm.get('plot') and cm['plot'] in df.columns
+                    else pd.Series([''] * len(df), index=df.index))
+            out = df[cols].copy()
+            out.insert(0, 'member', pd.array([pd.NA] * len(df), dtype='string'))
+            out.index = pd.MultiIndex.from_arrays(
+                [[t] * len(df), hh.to_numpy(),
+                 _plot_key(hh, df[cm['parcel']].apply(format_id), plot).to_numpy(),
+                 [season] * len(df)], names=['t', 'i', 'plot_id', 'season'])
+            frames.append(out)
+            rc = cm.get('family_roster')
+            if rc:
+                ro = get_dataframe(str(countries_root() / 'Uganda' / t / _PLOT_LABOR_ROSTERS[t][season]),
+                                   convert_categoricals=False)
+                rh = _format_agsec_hhid(ro[rc['hhid']], t)
+                rout = ro[[rc['flag'], rc['days']]].copy()
+                rout.insert(0, 'member', ro[rc['worker']].apply(format_id).astype('string').to_numpy())
+                rout.index = pd.MultiIndex.from_arrays(
+                    [[t] * len(ro), rh.to_numpy(),
+                     _plot_key(rh, ro[rc['parcel']].apply(format_id),
+                               ro[rc['plot']].apply(format_id)).to_numpy(),
+                     [season] * len(ro)], names=['t', 'i', 'plot_id', 'season'])
+                frames.append(rout)
+    if not frames:
+        raise KeyError(f'Uganda plot_labor has no wave {wave!r}; waves: {sorted(_PLOT_LABOR_SOURCES)}')
+    return pd.concat(frames)

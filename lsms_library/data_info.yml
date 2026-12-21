@@ -2052,6 +2052,24 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+  plot_labor:
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  Three
+        framework entries (`lsms_library/derivations.yml`), each stamped only
+        in the countries its `countries` list names:
+        `::plot_labor::member-day-sum` (`PersonDays` summed over the
+        per-member or per-category day cells of one question; GH #2142 ruling
+        U3), `::plot_labor::gate-zero` (a `PersonDays` of 0 that a gate
+        question's No implies, every day cell it gates being blank: the
+        "did you hire labour?" question, Uganda's family gates and
+        Tanzania's three family task gates all answered No; GH #2115 rulings
+        A1, Q1, Q2, Q5 and Q6) and `::plot_labor::gate-overruled` (a No
+        followed by reported days, which are served).  The `source` index level says
+        which gate.  A row may carry two, joined with `+`.
   plot_inputs:
     Derivation:
       type: str

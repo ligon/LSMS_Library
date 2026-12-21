@@ -134,8 +134,58 @@ def _restore_pre_xwalk_clock(source):
     return source
 
 
+# GH #2115 / #2142 (2026-12-20): plot_labor's hire gate (ruling A1 (c)), its
+# Derivation keys and the plot_labor_inputs reader.  Reviewed inverse: the
+# reviewed current function and added block are pinned by digest and replaced
+# with the frozen pre-change function, so every historical whole-module digest
+# below stays unchanged and an unreviewed edit to either fails here.
+LABOR_GATE_FIXTURE = FIXTURE.with_name('tanzania_plot_labor_pre_2115.txt')
+LABOR_GATE_PRE_SHA256 = '1a29864ffad49ece51568ed3d86c32a7db3916f4f53ceef5ed4aba1f4528427e'
+# Moved in the U3 commit (member-day-sum stamped on hired and family rows),
+# again on 2026-12-20 when the gate keys and gate_days were renamed, and again
+# for ruling Q5 (2026-12-20): plot_labor_for_wave reads the three family task
+# gates and serves an all-No plot with blank slots as a family 0 keyed
+# gate-zero (reviewed: the family block now goes through gate_days, and the
+# docstring says so).  Again for the review of PR 2200, F1 (2026-12-20): a
+# frame with family day slots and any of the three gates missing is refused,
+# and a gate answer that is not a code is refused (a nested _gate_codes reads
+# the hire gate and the three family gates; reviewed, docstring extended).
+LABOR_GATE_SHA256 = '23d2dd305aac5db1026f59c0029c38492284e3e63c65ca7b58209a5ab366d4cf'
+# Moved once, for ruling Q5 (2026-12-20): plot_labor_inputs also returns the
+# family task gates ag3a_72a / ag3a_72e / ag3a_72i, the raw variables of the
+# new family gate zeros (reviewed: one list extended, a local renamed, the
+# docstring extended).  Again for the review of PR 2200, F2 (2026-12-20): it
+# also returns each day cell as summed, <name>_clamped (_clamp_days), beside
+# the as-read cell (reviewed: one list and one concat, docstring extended).
+LABOR_INPUTS_SHA256 = '46a11213be594cbeb4b56cf1c12992fffbcdfccbcbb07a87608cadfea47053d7'
+LABOR_GATE_IMPORTS = ('from lsms_library.labor_days import derivation_keys, gate_days\n'
+                      'from lsms_library.derivations import union_keys\n')
+
+
+def restore_pre_labor_gate(source):
+    """Undo the reviewed #2115 / #2142 plot_labor edits, exact text only."""
+    if LABOR_GATE_IMPORTS not in source:
+        return source
+    assert source.count(LABOR_GATE_IMPORTS) == 1
+    source = source.replace(LABOR_GATE_IMPORTS, '', 1)
+    start, end = "# The files each built wave", '# people_last7days at the natural grain'
+    assert source.count(start) == source.count(end) == 1
+    left, right = source.index(start), source.index(end)
+    assert hashlib.sha256(source[left:right].encode('utf-8')).hexdigest() == LABOR_INPUTS_SHA256
+    source = source[:left] + source[right:]
+    node = next(n for n in ast.parse(source).body
+                if isinstance(n, ast.FunctionDef) and n.name == 'plot_labor_for_wave')
+    lines = source.splitlines(keepends=True)
+    current = ''.join(lines[node.lineno - 1:node.end_lineno])
+    assert hashlib.sha256(current.encode('utf-8')).hexdigest() == LABOR_GATE_SHA256
+    previous = LABOR_GATE_FIXTURE.read_text(encoding='utf-8')
+    assert hashlib.sha256(previous.encode('utf-8')).hexdigest() == LABOR_GATE_PRE_SHA256
+    return ''.join(lines[:node.lineno - 1]) + previous + ''.join(lines[node.end_lineno:])
+
+
 def restore_pre_month_audit(source):
     """Restore pre-#1045 historical date context without repinning digests."""
+    source = restore_pre_labor_gate(source)
     source = _restore_pre_xwalk_clock(source)
     if _MONTH_AUDIT_IMPORT not in source:
         return source

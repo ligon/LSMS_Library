@@ -5112,6 +5112,15 @@ wage-only follow-up moves the same set again: =uganda.py= and
 =slurm_logs/isa_backlog_2026-10-21/1250-uganda-labor-flag/= (follow-up:
 =r2/=); ledger =.coder/ledger/1250-uganda-labor-flag.md=.
 
+/Superseded in part, 2026-12-20 (rulings A1 and Q1 (b), GH #2115):/ a "No"
+no longer zeroes reported days, at the hire question or at the 2009-10 /
+2010-11 family worker count (0 workers). The 13 hired and 18 family rows of
+2009-10 that answer "No" beside a positive day count are served their days
+(144 and 581), and a "No" fills 0 only where every day cell it gates is blank,
+with a =Derivation= key. =_labor_persondays= is replaced by =_gated_persondays=;
+a missing flag is still not "No". See "plot_labor -- reported days win over the
+hire and family gates" below.
+
 * Country plot-feature compiler refuses declared-wave read failures (GH #1287, 2026-10-28)
 
 All eight registered Uganda waves declare =plot_features= through their native
@@ -7674,6 +7683,186 @@ are in no =sample()= wave, so their 22 family rows (332 person-days) are served
 with =v= missing and drop out of any =v= grouping. Whether roster plots absent
 from the visit's plot file are served (as now), dropped with a count, or marked
 is left open: #2142 asked that they get "separate treatment".
+
+/Superseded in part, 2026-12-20 (rulings U3, Q2 (b); GH #2142, #2115):/ the
+member sum is registered (=::plot_labor::member-day-sum=, every served roster
+plot), and =_labor_persondays= is gone. Each member now goes through
+=labor_days.gate_days=: a "No" over a blank cell is the gate's 0, and a "No"
+beside a day count would be served that count (no held row does it). The 359
+all-No plots (158 in A, 201 in B; the "reported zeros" of the table above, less
+two in A and three in B that mix "No" members with unanswered ones) also carry
+=::plot_labor::gate-zero=. Served values are unchanged. See "plot_labor --
+reported days win over the hire and family gates" below.
+[2026-12-20, ruling Q6: the two and three plots carry =gate-zero= too, so all
+364 "reported zeros" (160 in A, 204 in B) do.]
+
+* plot_labor -- three out-of-sample households stay served (ruling U1, 2026-12-20)
+
+The 3 households above whose 16 visit-A roster plots have no AGSEC3A row are in
+no =sample()= wave. Ruling U1 (maintainer, 2026-12-19) keeps them served, and
+keeps the warning. Measured cold at =8e2b15a3b= in a private data root:
+- 22 family rows (16 visit A, 6 visit B), 332 person-days, all 2019-20, are
+  served with =v= missing. Each carries =::plot_labor::member-day-sum=, since
+  each is a roster sum.
+- Site I warns =NullIndexKeyWarning= on level =v= (wave 2019-20, 22 rows), and
+  =null_index_reports(country='Uganda', table='plot_labor')= holds that report.
+- Under =LSMS_READ_STRICT=1=, =Country('Uganda').plot_labor()= raises
+  =NullIndexKeyError=. That is by ruling: the strict lever stays red for this
+  table until the households get a cluster label or the ruling changes.
+- =plot_labor(market='Region')= keeps every row (177,024) and serves 766 of
+  them with =m= NA (measured at =71462cab0=). A household outside =sample()=
+  has no cluster to label it, so the 22 are among those. Any grouping on =v=
+  or =m= then drops them, because pandas' =groupby= drops a NaN key.
+
+* plot_labor -- the visit-B "worked, no days" plot stays dropped (ruling U2, 2026-12-20)
+
+The one roster member who answers "Yes, worked" with no day count (visit-B plot
+2-1 of household =66791e53847547b8be21995e63de09b5=; see the correction in the
+#2142 entry above) builds a family row with =PersonDays= NA and no =Wage=.
+Ruling U2 (maintainer, 2026-12-19) leaves it dropped by
+=Country._finalize_result='s =dropna(how='all')=. Measured cold at =8e2b15a3b=:
+the API serves 177,024 rows and =var/plot_labor.parquet= holds 177,025, and the
+one all-NA row in the parquet is that plot. The member-day-sum key is written
+only on a row with a served =PersonDays= (=labor_days.derivation_keys=), so it
+does not rescue the row: its =Derivation= is NA too. "Worked, days unknown" is
+therefore still not told apart from "nothing recorded" in the served table.
+
+The #2142 entry left =transformations.total_labor_days='s docstring for a
+follow-up; it now says that 2018-19 is hired-only and that 2019-20 family days
+come from the rosters.
+
+* plot_labor -- reported days win over the hire and family gates, and the day sum is keyed (GH #2115, #2142, 2026-12-20)
+
+Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19; Q1 (b), Q2 (b),
+Q6 and the gate-neutral key names, maintainer, 2026-12-20. Ledger:
+=.coder/ledger/labor-gate-20261220.md=.
+
+*The gates.* Until now =_labor_persondays= zeroed =PersonDays= wherever a
+gate question said "No", even beside positive day cells. Three gates:
+- the hire question (2 = No): =a3aq41= / =a3bq41= in 2009-10 and 2010-11,
+  =a3aq34= / =a3bq34= in 2011-12 to 2015-16, =s3aq34= / =s3bq34= in 2018-19
+  and 2019-20;
+- the family worker count, 2009-10 and 2010-11 only: =a3aq38= / =a3bq38=
+  ("how many household members worked on this plot during the first / second
+  season"), whose 0 is the answer No. It gates the single family day cell
+  =a3aq39= / =a3bq39=. The variables carry no value labels;
+- the 2019-20 family rosters: each member's =s3aq33= / =s3bq33= ("did this
+  member work on the plot?", 2 = No) over that member's =s3aq33_1= /
+  =s3bq33_1=.
+Now (=_gated_persondays= and =_family_roster_days=, both calling
+=labor_days.gate_days=; =_labor_persondays= is gone):
+- Reported days win. A "No" fills 0 only where every day cell it gates is
+  blank. That 0 carries =::plot_labor::gate-zero=.
+- A "No" beside a positive count is served the reported days. It carries
+  =::plot_labor::gate-overruled= (with =member-day-sum= where the days are a
+  sum), so =attrs['derivations']= counts these contradictions on every read.
+- A "No" beside recorded zeros is served 0 with no gate key: the 0 is
+  reported (=member-day-sum= where the question has several cells).
+- A 2019-20 roster plot whose 0 is summed from gate zeros alone (at least one
+  member said "No" over a blank cell, and no member has a recorded day
+  count) carries =::plot_labor::gate-zero+::plot_labor::member-day-sum=:
+  the plots whose every member said "No" (ruling Q2 (b)) and those whose
+  "No" members sit beside members with neither an answer nor days (ruling
+  Q6).
+- The hired =Wage= is still never gated, and a missing answer is still not
+  "No" (#1250).
+The keys name no source: the =source= index level says hired or family.
+They were first named =hire-gate-zero= / =hire-gate-overruled=; the
+maintainer made them gate-neutral on 2026-12-20, before any release.
+
+Counted on the raw files first:
+- Hire question: 70,025 "No" rows over the seven waves. 70,008 leave every
+  day cell blank, 4 hold recorded zeros beside blanks, and 13 hold positive
+  days (144 days), all in 2009-10 (7 visit A, 6 visit B; 10 of them also
+  record a wage).
+- Family worker count 0: 2009-10 visit A 1,214 rows (78 blank, 1,130
+  recorded 0, 6 positive with 54 days), visit B 1,024 (72 blank, 940
+  recorded 0, 12 positive with 527 days); 2010-11 visit A 635 and visit B
+  579, all blank. No plot-visit has two such rows tied at the =max=
+  reducer.
+- Rosters: 12,198 member "No" rows in visit A and 12,991 in B, every one
+  over a blank cell, and every member with no answer has a blank cell too
+  (452 in A, 359 in B); 158 plots in A and 201 in B are all-No, and 2 in A
+  and 3 in B mix "No" members with unanswered ones.
+
+Served, cold, base =04325397a= against =1002b7a5c=, in private data roots:
+- =plot_labor= keeps 177,024 rows. 31 =PersonDays= cells move from 0 to the
+  reported days, 725 days in all, every one 2009-10: 13 hired (144 days, 11
+  households) and 18 family (581 days, 8 households). Every =Wage= and every
+  other =PersonDays= is equal, dtype-strict.
+- Keys served: =gate-zero= 71,728 rows (hired 70,005; family 150 in 2009-10
+  and 1,214 in 2010-11; 359 roster plots), =gate-overruled= 31 (13 hired, 18
+  family), =member-day-sum= 62,588 (counting the 13 hired overruled rows and
+  the 359 roster plots). After ruling Q6 (cold, =04281c48d= against the same
+  base): =gate-zero= 71,733 (364 roster plots), the other two unchanged; the
+  values are as above.
+- =total_labor_days= 3,486,652 -> 3,487,377 (19 households move),
+  =total_hired_labor_days= 338,341 -> 338,485 (11),
+  =total_family_labor_days= 3,135,062 -> 3,135,643 (8).
+- The other 26 Uganda tables are frame-equal, with equal =attrs= and
+  warnings.
+
+Left as served, by ruling Q3 (a) (2026-12-20): five hired rows answer "No",
+leave every day cell blank and record a wage (2009-10 B 1, 2010-11 A 1, B 3).
+They are served 0 days, keyed =gate-zero=, with their wage.
+
+Ruling Q6 (maintainer, 2026-12-20), done: five 2019-20 roster plots also sum
+to 0 from gate zeros alone, though not every member row said "No": "No"
+members sit beside members with neither a gate answer nor days (2 plots in
+visit A, 3 in B). Ruling Q2 named the all-No plots (158 and 201), so until
+Q6 these five carried =member-day-sum= only; they now carry
+=gate-zero+member-day-sum= too. Measured cold at =04281c48d=: exactly those
+five rows change key, and no value moves.
+
+*The day sum (U3).* =::plot_labor::member-day-sum= marks every served
+=PersonDays= that sums more than one day cell of one question:
+- hired man / woman / child, every wave;
+- family 2013-14 and 2015-16 (five worker cells =a3aq33a_1= .. =e_1=);
+- the 2011-12 exchange labour (=other=, =A3AQ47= .. =49=);
+- the 2019-20 member rosters.
+A single-cell question is not a sum and is not keyed: family =a3aq39= /
+=a3bq39= in 2009-10 and 2010-11, and =a3aq32= / =a3bq32= in 2011-12. A row
+with =PersonDays= NA is never keyed (the U2 plot above stays dropped). The
+per-plot =max= reducer keys only the rows that attain the served maximum.
+
+Served keys by wave and source (cold, =04281c48d=, after ruling Q6; each row
+counted once, under its full value):
+
+| wave    | source | member-day-sum | gate-zero | gate-zero + sum | overruled | overruled + sum | no key |
+|---------+--------+----------------+-----------+-----------------+-----------+-----------------+--------|
+| 2009-10 | family |              0 |       150 |               0 |        18 |               0 | 16,227 |
+| 2009-10 | hired  |          4,080 |    12,203 |               0 |         0 |              13 |     67 |
+| 2010-11 | family |              0 |     1,214 |               0 |         0 |               0 | 13,520 |
+| 2010-11 | hired  |          3,628 |    11,068 |               0 |         0 |               0 |     18 |
+| 2011-12 | family |              0 |         0 |               0 |         0 |               0 | 13,217 |
+| 2011-12 | hired  |          2,811 |    11,190 |               0 |         0 |               0 |      0 |
+| 2011-12 | other  |          1,022 |         0 |               0 |         0 |               0 |      0 |
+| 2013-14 | family |         13,488 |         0 |               0 |         0 |               0 |      0 |
+| 2013-14 | hired  |          3,248 |    11,044 |               0 |         0 |               0 |      0 |
+| 2015-16 | family |         13,856 |         0 |               0 |         0 |               0 |      0 |
+| 2015-16 | hired  |          3,295 |    11,278 |               0 |         0 |               0 |      0 |
+| 2018-19 | hired  |          1,751 |     4,299 |               0 |         0 |               0 |      0 |
+| 2019-20 | family |         11,837 |         0 |             364 |         0 |               0 |      0 |
+| 2019-20 | hired  |          3,195 |     8,923 |               0 |         0 |               0 |      0 |
+
+(The 85 hired rows with no key are the wage-only rows of #1250, whose
+=PersonDays= is NA. The family rows with no key are single-cell answers,
+among them the 2009-10 rows that answer a worker count of 0 beside a recorded
+0: 2,070 raw rows.)
+
+=Country('Uganda').derivation_inputs(key)= returns the raw gates and day cells
+(155,667 rows, indexed =(t, i, plot_id, season)=, with a =member= column for
+the 2019-20 roster rows); every keyed served row joins. The =attrs= counts are
+the same cold, warm, in a fresh process, for each one-wave request and through
+=Feature('plot_labor')(['Uganda'])=.
+
+*Cost.* =uganda.py= imports =lsms_library.labor_days= and
+=lsms_library.derivations=, so all 28 Uganda tables and 224 wave tables re-warm
+cold, as do Tanzania's; no other country's hash moves (base against
+=1002b7a5c=: 55 tables, 386 wave tables, 2 framework-import fingerprints, 0
+build-transform fingerprints; the same against =04281c48d=). A later edit to =labor_days.py= re-warms both
+countries (a no-op in =gate_days= moved the same 55, 386 and 2). The registry
+entries and the =Derivation= declaration in =data_info.yml= move no hash.
 
 * Code helpers -- no deprecated categorical predicate (GH #2149, 2026-12-18)
 

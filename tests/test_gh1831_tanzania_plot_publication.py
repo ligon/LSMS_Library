@@ -102,6 +102,13 @@ def stock(tmp_path, monkeypatch):
             a.update({"ag3a_72b_1": [51, 52], "ag3a_72f_1": [53, 54],
                       "ag3a_72j_1": [55, 56]})
         else:
+            # The Y5 family block as released: 3 task gates, 30 worker-ID
+            # slots and 30 day slots in the one file (the 2020-21 script
+            # refuses anything else, review of PR 2200, F1).
+            a.update({"ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1]})
+            for task in "bfjcgk":
+                for slot in range(1, 11):
+                    a[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
             a.update({"ag3a_72c_1": [4., float("nan")],
                       "ag3a_72g_2": [2., float("nan")],
                       "ag3a_72k_1": [3., float("nan")]})
@@ -195,15 +202,22 @@ def _answer(frame, table, waves):
                  (250. + k, False, None, None, None)),
             ]
         else:
-            columns = ["PersonDays", "Wage"]
+            # GH #2115, ruling A1 (c) (2026-12-19): the fixture's plot 17
+            # answers the hire question No beside 31 + 32 + 33 recorded days
+            # and 34 + 35 TSH.  Reported days win, so it serves 96 days and
+            # 69 TSH (it served 0 and 0 while the gate won), and Derivation
+            # names the contradiction (GH #2115 / #2142 added the column).
+            columns = ["PersonDays", "Wage", "Derivation"]
             names_tail = ["source"]
-            rows = [((plot, "hired"), (5. + k, 114. + k)),
-                    ((other, "hired"), (0., 0.))]
+            # Every served day count is a member-day sum (GH #2142, U3).
+            mds = "::plot_labor::member-day-sum"
+            rows = [((plot, "hired"), (5. + k, 114. + k, mds)),
+                    ((other, "hired"), (96., 69., "::plot_labor::gate-overruled+" + mds))]
             # 2019-20's family days come from AG_SEC_3A_time (GH #2003).
-            rows.append(((plot, "family"), ((11., 9.)[k], None)))
+            rows.append(((plot, "family"), ((11., 9.)[k], None, mds)))
             if k == 0:
                 # Plot 17's listed members recorded zero days: served as 0.
-                rows.append(((other, "family"), (0., None)))
+                rows.append(((other, "family"), (0., None, mds)))
         cells.extend((prefix + key, values) for key, values in rows)
     assert frame.index.names == names + names_tail and frame.index.is_unique
     assert list(frame.columns) == columns
