@@ -3660,6 +3660,54 @@ Review that release choice separately from the choice of an =Age= reference.
 Neither change has been made, and the other waves' date coverage and sources are unchanged.
 See [[https://github.com/ligon/LSMS_Library/issues/1045][GH #1045]] and the [[file:../../../../.coder/ledger/1045-ethiopia-w2-age-reference.md][ESS2 age-reference ledger]].
 
+** 2026-12-20 -- ESS2 dates of birth and the Ethiopian leap year (GH #2204)
+
+*The idiosyncrasy.*  ESS2 records date of birth in the Ethiopian calendar: a
+day (=hh_s1q04g_1=), an Amharic month name (=hh_s1q04g_2=, 13 months, Pagume
+the last) and a two-digit EC year (=hh_s1q04g_3=).  It is the only Ethiopian
+date the library converts day by day (=2013-14/_/mapping.py= ->
+=lsms_library.calendars=).  ESS3's birth-date triplet mixes an EC year with a
+Gregorian month name and is not read; W4/W5 =interview_date= is a Gregorian
+CAPI timestamp; crop months are relabelled month by month (=_greg_month=), with
+no day arithmetic.
+
+*The defect.*  =calendars.is_ethiopian_leap_year= returned =year % 4 == 0=, and
+the leap-day count agreed with it, so every date in an EC year divisible by 4
+converted one day early.  The rule is =year % 4 == 3=: Pagume has 6 days in
+1999, 2003, 2007 ... EC, and 1 Meskerem 2000 was 12 September 2007.  Fixed, with
+the tests pinned to a literal New Year table and to a Julian-calendar
+derivation that shares no code with the converter.
+
+*What moved, measured cold* (development =04325397a= against the fix, each in its
+own data root):
+
+| what                                                    | moved                                         |
+|---------------------------------------------------------+-----------------------------------------------|
+| W2 roster rows with a complete EC date of birth         | 605 of 26,158 (the rest lack a day, month or year) |
+| ... born in an EC year divisible by 4 (1900 to 2004)    | 169, each born one day later                  |
+| ... born in any other EC year                           | 0 of 436                                      |
+| Pagume 6 births                                         | none in the release (4 Pagume births, days 1 and 5) |
+| fractional =Age= in the wave and country parquets       | 33 rows, each -0.01 years                     |
+| served =Age= (Int64)                                    | 1 row (below)                                 |
+| =household_characteristics=                             | frame-equal                                   |
+| the other 23 Ethiopia tables, all 17 EthiopiaRHS tables | frame-equal                                   |
+
+The one served value: individual =12010208880040111401=, born 23 Tahsas 1936 EC,
+which is 2 January 1944, not 1 January.  Against the nominal 1 July 2013 its age
+was 69.50 years, served as 70 because the Int64 cast rounds half to even; it is
+now 69.49, served as 69.  The person stays in the 51+ bracket.
+
+*Not affected:* the 2026-11-03 readings of W5's 2014-01, 2014-04 and 2014-07 rows
+as Ethiopian dates (=** Out-of-window dates= below), because 2014 EC is not
+divisible by 4; and the ESS3 contact dates (EC 2008) of the GH #2192 research
+(PR #2198), which that research converted with its own converter.
+
+*Cache:* =calendars.py= is in the framework import fingerprint of
+=2013-14/_/mapping.py=, so every Ethiopia table's cache hash moves.  It is also in
+=parse_datetime='s closure, so every country's =interview_date= moves (see the
+ledger =.coder/ledger/sweep-calendar-20261220.md=).  This fix rides the pending
+corpus re-warm (maintainer ruling, 2026-12-20).
+
 ** The placeholder
 
 =##N/A##= is the Survey Solutions export marker for an unrecorded
