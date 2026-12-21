@@ -4014,9 +4014,11 @@ row, 1 of them an explicit Non; 2,405 have none (1,202 in =vague= 1,
 1,203 in =vague= 2).  2021-22 (=s16aq00=, 1 Oui / 2 Non): 3,468 of 6,622,
 no Non; 3,154 have none (1,479 / 1,675).  No 16A household is missing
 from its cover.  Neither released cover has a field named =visite2=.  The
-second visit's start date =s00q24a= is a valid date for every cover
-household in both waves, with or without a 16A row (checked 2026-12-21),
-and for most households it is the same day as the first visit, so it does
+second visit's start date =s00q24a= is non-blank and parses as a date for
+every cover household in both waves, with or without a 16A row (checked
+2026-12-21; a few fall outside the fieldwork window, from 2021-01-31 in
+2021-22), and for most households it is the same day as the first visit,
+so it does
 not identify a household that was never at the programmed second contact.
 
 Section 19's =s19q00= ("Le ménage a-t-il déclaré pratiquer l'agriculture,
