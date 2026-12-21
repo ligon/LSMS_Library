@@ -641,6 +641,24 @@ wider same-key `var/plot_features.parquet`, which then covers its own wave
 only (`['2020-21'] != ['2019-20', '2020-21']`). The test now xfails exactly
 that outcome, imperatively, and passes anything else.
 
+**Merge-tree** (`git merge-tree --write-tree`, read-only, head `4ff2c33fd`).
+GitHub development `8034b77db` (fetched 2026-12-21, PRs to #2229): clean;
+it also edits `data_info.yml` (Ethiopia `crop_production` columns), in
+other hunks. All 44 other `sweep/*` tips on the mirror: clean except
+- `sweep/framework-20261220`, `sweep/framework-g123-20261220`,
+  `sweep/framework-g13-fix-20261221`: one conflict, the signature of
+  `test_actual_plot_features_uses_exact_declared_source` in
+  `tests/test_gh1288_tanzania_plot_features_module.py`. They add the
+  `fresh_process_fingerprints` fixture; this branch drops `amounts`.
+  Resolution: `(fresh_process_fingerprints, stock, tmp_path, monkeypatch,
+  wave, row, names)`. Each is clean against development.
+- `sweep/followups-20261219`, `sweep/review-followups-20261219`: conflicts
+  in metrology docs and Uganda files that they also have against
+  development; none in a file this branch touches.
+`agw-docs`, `framework` and `missing-code-decisions` also edit
+`T/_/CONTENTS.org`; each merges cleanly with this entry.
+`git diff --check`: clean.
+
 ## §7 Drafts for the coordinator (not posted)
 
 ### Draft PR body
