@@ -249,6 +249,11 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   failed, all in `test_niger_ecvma_food.py` and all the ms13q03a record of §6
   item 12 (#1997's known-unit 999); re-pinned in `94c40faa4` (`mcd-t7`, cold:
   42 passed).
+- The merge of this branch (`94c40faa4`) with development `8034b77db`, built as
+  an unpublished commit in the step's own clone (tree `3d5f3f2c0`), cold
+  private root: the 41 test files development added or changed since the base,
+  the issue test files and every test file this branch edits (`mcd-mrg2`, 58
+  files): 1,681 passed, 4 skipped, 0 failed.
 - Mutants (`out/mcd-mut1/mutants.txt`): for each of the 20 countries, dropping
   its first #2161 decision fails the manifest test AND that country's synthetic
   decode; #2059 (code shifted by one), #2060 (`when:` removed) and #2062 (code
