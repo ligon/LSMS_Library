@@ -1,0 +1,284 @@
+"""GH #1559: the OPT-IN price-implied crop kg rung.
+
+Ruling @ligon 2026-12-21 (an override of the recommendation): build it, as a
+new ``KgFactorSource`` layer behind a keyword that defaults off.  The factor is
+the reference the report-only screens already compute
+(``quantity_audit._sale_price_reference``, GH #1559 / #1755) -- the median
+sale price per unit over the median sale price per kilogram, state-matched
+first, at least 5 sales each side, spread at most 10 -- and it is never
+re-implemented in ``transformations``.  Four properties are pinned here:
+
+* OFF IS INERT: with the keyword off (the default) the frames are exactly the
+  frames they were; the only trace of the rung is a ``price_implied: 0`` in
+  the ``kg_factor_sources`` partition, as ``shipped`` has with no table;
+* LAST RESORT: it serves only a row every other layer left on ``none``, so it
+  never serves where a survey total, a reported, shipped, survey-median,
+  metric or declared factor exists;
+* REFUSED EVIDENCE IS NOT REPLACED: a row whose own reported or shipped
+  weight the screen refused is withheld, and counted;
+* THE CEILING HOLDS: an offer above ``KG_FACTOR_MAX`` is refused and counted
+  (#1559 Q5, "Keep 250 kg for now", asked of the rung too);
+* DISCLOSED per row (``kg_price_*``) and in ``attrs['kg_price_implied']``.
+
+The synthetic frames are the #1755 test's Niger shape: a Tiya sells at 500
+where a kilogram sells at 200, so a Tiya weighs 2.5 kg.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import quantity_audit as Q
+from lsms_library.transformations import (
+    KG_FACTOR_LAYERS,
+    KG_FACTOR_MAX,
+    KG_PRICE_IMPLIED_ATTR,
+    harvest_kg,
+    harvest_kg_factors,
+    yield_kg,
+)
+
+INDEX = ["t", "i", "plot_id", "crop", "u", "condition"]
+PRICE_COLUMNS = ["kg_price_implied", "kg_price_rung", "kg_price_n_unit",
+                 "kg_price_n_kg", "kg_price_unit_price", "kg_price_kg_price"]
+
+
+def _row(i, u, *, t="2017-18", crop="Mil", condition="unknown_condition",
+         q=np.nan, factor=np.nan, kg=np.nan, sold=np.nan, value=np.nan,
+         unit_sold=None, plot="1_1", condition_sold=None):
+    return {"t": t, "i": i, "plot_id": plot, "crop": crop, "u": u,
+            "condition": condition, "Quantity": q, "KgFactor": factor,
+            "Quantity_kg": kg, "Quantity_sold": sold, "Value_sold": value,
+            "Unit_sold": unit_sold, "Condition_sold": condition_sold}
+
+
+def _frame(rows):
+    df = pd.DataFrame(rows).set_index(INDEX)
+    for c in ("Quantity", "KgFactor", "Quantity_kg", "Quantity_sold", "Value_sold"):
+        df[c] = df[c].astype("float64")
+    return df
+
+
+def _market(t="2017-18", crop="Mil", *, kg_price=200.0, tiya_price=500.0,
+            n_kg=10, n_tiya=10, condition="unknown_condition"):
+    rows = []
+    for k in range(n_kg):
+        p = kg_price * (1 + 0.01 * (k - n_kg / 2))
+        rows.append(_row(f"mkg{k}", "Kg", t=t, crop=crop, q=10.0, sold=10.0,
+                         value=10.0 * p, unit_sold="Kg", condition=condition,
+                         condition_sold=condition))
+    for k in range(n_tiya):
+        p = tiya_price * (1 + 0.01 * (k - n_tiya / 2))
+        rows.append(_row(f"mti{k}", "Kg", t=t, crop=crop, q=10.0, sold=10.0,
+                         value=10.0 * p, unit_sold="Tiya", condition=condition,
+                         condition_sold=condition))
+    return rows
+
+
+def _harvests(n=6, **kw):
+    return [_row(f"h{k}", "Tiya", q=10.0, **kw) for k in range(n)]
+
+
+def _src(f):
+    return dict(zip(f.index.get_level_values("i"), f["KgFactorSource"]))
+
+
+# ---------------------------------------------------------------------------
+# Off is inert
+# ---------------------------------------------------------------------------
+
+def test_off_by_default_is_exactly_off():
+    df = _frame(_market() + _harvests())
+    default = harvest_kg_factors(df)
+    off = harvest_kg_factors(df, price_implied=False)
+    pd.testing.assert_frame_equal(default, off)
+    assert default.attrs == off.attrs
+    assert not set(PRICE_COLUMNS) & set(default.columns)
+    assert KG_PRICE_IMPLIED_ATTR not in default.attrs
+    assert default.attrs["kg_factor_sources"]["price_implied"] == 0
+    assert set(_src(default)[f"h{k}"] for k in range(6)) == {"none"}
+    hk = harvest_kg(df)
+    pd.testing.assert_frame_equal(hk, harvest_kg(df, price_implied=False))
+    assert KG_PRICE_IMPLIED_ATTR not in hk.attrs
+
+
+def test_off_never_computes_the_reference(monkeypatch):
+    """Off, the reference is not even called: nothing it could do reaches a frame."""
+    def boom(*a, **k):
+        raise AssertionError("the price reference ran with price_implied off")
+    monkeypatch.setattr(Q, "_sale_price_reference", boom)
+    df = _frame(_market() + _harvests())
+    harvest_kg_factors(df)
+    harvest_kg(df)
+
+
+def test_the_keyword_must_be_a_bool():
+    df = _frame(_market() + _harvests())
+    with pytest.raises(TypeError):
+        harvest_kg_factors(df, price_implied="yes")
+
+
+# ---------------------------------------------------------------------------
+# On: what it serves, and from what
+# ---------------------------------------------------------------------------
+
+def test_on_serves_the_screens_own_reference():
+    df = _frame(_market() + _harvests())
+    f = harvest_kg_factors(df, price_implied=True)
+    src = _src(f)
+    for k in range(6):
+        assert src[f"h{k}"] == "price_implied"
+    h = f.xs("h0", level="i")
+    assert h["kg_per_unit"].item() == pytest.approx(2.5, rel=0.02)
+    assert h["kg_price_rung"].item() == "t,j,u"
+    assert h["kg_price_n_unit"].item() == 10 and h["kg_price_n_kg"].item() == 10
+    # the factor IS the reference: one computation, read here and by the screens
+    ref = Q._sale_price_reference(df, np.ones(len(df), dtype=bool))
+    served = (f["KgFactorSource"] == "price_implied").to_numpy()
+    np.testing.assert_array_equal(f["kg_per_unit"].to_numpy()[served],
+                                  ref["implied"][served])
+    np.testing.assert_array_equal(f["kg_price_implied"].to_numpy(),
+                                  np.where(np.isfinite(ref["implied"]),
+                                           ref["implied"], np.nan))
+    # the partition still holds and the record counts what it served
+    counts = f.attrs["kg_factor_sources"]
+    assert sum(counts[layer] for layer in KG_FACTOR_LAYERS) == len(df)
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert rec["rows"] == counts["price_implied"] == 6
+    assert rec["rows_with_quantity"] == 6
+    assert rec["by_rung"] == {"t,j,u": 6}
+    assert rec["by_wave"] == {"2017-18": 6}
+    assert rec["withheld_refused"] == 0 and rec["refused_above_max"] == 0
+    assert rec["max"] == KG_FACTOR_MAX
+    assert (rec["min_reports"], rec["min_baseline"], rec["max_spread"]) == (
+        Q.SURVEY_KG_PRICE_MIN_REPORTS, Q.SURVEY_KG_PRICE_MIN_BASELINE,
+        Q.SURVEY_KG_PRICE_MAX_SPREAD)
+
+
+def test_on_adds_exactly_the_served_kilograms():
+    df = _frame(_market() + _harvests())
+    off = harvest_kg(df)["Harvest_kg"].sum()
+    on = harvest_kg(df, price_implied=True)
+    f = harvest_kg_factors(df, price_implied=True)
+    served = f["KgFactorSource"] == "price_implied"
+    added = (df["Quantity"].to_numpy()[served.to_numpy()]
+             * f["kg_per_unit"].to_numpy()[served.to_numpy()]).sum()
+    assert on["Harvest_kg"].sum() == pytest.approx(off + added)
+    assert on.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 6
+
+
+def test_the_state_matched_rung_comes_first():
+    rows = (_market(condition="shelled", tiya_price=500.0)
+            + _market(condition="unshelled", tiya_price=1000.0)
+            + _harvests(condition="unshelled"))
+    f = harvest_kg_factors(_frame(rows), price_implied=True)
+    h = f.xs("h0", level="i")
+    assert h["kg_price_rung"].item() == "t,j,state,u"
+    assert h["kg_per_unit"].item() == pytest.approx(5.0, rel=0.02)
+
+
+def test_the_reference_gates_apply():
+    """Four Tiya sales are too few; the rung serves nothing and says so."""
+    df = _frame(_market(n_tiya=4) + _harvests())
+    f = harvest_kg_factors(df, price_implied=True)
+    assert set(_src(f)[f"h{k}"] for k in range(6)) == {"none"}
+    assert f.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 0
+    assert f.attrs[KG_PRICE_IMPLIED_ATTR]["offered"] == 0
+
+
+def test_without_sales_it_serves_nothing_and_still_discloses():
+    df = _frame(_harvests()).drop(columns=["Quantity_sold", "Value_sold"])
+    f = harvest_kg_factors(df, price_implied=True)
+    assert set(PRICE_COLUMNS) <= set(f.columns)
+    assert f["kg_price_implied"].isna().all()
+    assert f.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 0
+    assert f.attrs["kg_factor_sources"]["price_implied"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Never where other evidence exists
+# ---------------------------------------------------------------------------
+
+def test_never_over_a_survey_total_a_reported_or_a_metric_factor():
+    rows = _market() + [
+        _row("survey", "Tiya", q=10.0, kg=31.0),          # Quantity_kg
+        _row("reported", "Tiya", q=10.0, factor=3.0),     # an accepted KgFactor
+        _row("metric", "Sac de 100 kg", q=1.0),           # a unit stating its mass
+        _row("open", "Tiya", q=10.0),                     # nothing: the rung's
+        _row("sentinel", "Unknown", q=10.0),              # no unit, no factor
+    ]
+    df = _frame(rows)
+    off = harvest_kg_factors(df)
+    on = harvest_kg_factors(df, price_implied=True)
+    s_off, s_on = _src(off), _src(on)
+    for i in ("survey", "reported", "metric", "sentinel"):
+        assert s_on[i] == s_off[i], i
+        assert on.xs(i, level="i")["kg_per_unit"].item() == pytest.approx(
+            off.xs(i, level="i")["kg_per_unit"].item(), nan_ok=True), i
+    assert (s_off["survey"], s_off["reported"], s_off["metric"]) == (
+        "survey_kg", "reported", "metric")
+    assert s_on["open"] == "price_implied" and s_on["sentinel"] == "none"
+    # the reference may OFFER a factor to a row it does not serve
+    assert np.isfinite(on.xs("reported", level="i")["kg_price_implied"].item())
+    # every row the rung did not serve is exactly what it was without it
+    keep = (on["KgFactorSource"] != "price_implied").to_numpy()
+    pd.testing.assert_frame_equal(on[off.columns][keep], off[keep])
+
+
+def test_never_over_a_shipped_or_declared_factor():
+    table = pd.DataFrame({"u": ["Tiya"], "crop": ["Mil"], "KgFactor": [2.0]}
+                         ).set_index(["u", "crop"])
+    df = _frame(_market() + _harvests())
+    f = harvest_kg_factors(df, price_implied=True, shipped_factors=table)
+    assert set(_src(f)[f"h{k}"] for k in range(6)) == {"shipped"}
+    g = harvest_kg_factors(df, price_implied=True, unit_kg={"tiya": 2.2})
+    assert set(_src(g)[f"h{k}"] for k in range(6)) == {"metric"}
+    assert f.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 0
+    assert g.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 0
+
+
+def test_a_refused_weight_is_withheld_not_replaced():
+    """Malawi's Ox-Cart, Mali's Charretee: refused, and not replaced by prices."""
+    rows = _market() + _harvests() + [
+        _row("cart", "Tiya", q=2.0, factor=1000.0),       # above KG_FACTOR_MAX
+        _row("year", "Tiya", q=2.0, factor=2018.0),       # a year
+    ]
+    f = harvest_kg_factors(_frame(rows), price_implied=True)
+    src = _src(f)
+    assert src["cart"] == src["year"] == "none"
+    assert np.isfinite(f.xs("cart", level="i")["kg_price_implied"].item())
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert rec["withheld_refused"] == 2
+    assert rec["rows"] == 6
+    assert f.attrs["kg_factor_refused"]["reported"]["rows"] == 2
+
+
+def test_an_offer_above_the_ceiling_is_refused_and_counted():
+    """#1559 Q5 asked the 250 kg ceiling of the rung: 400 kg a Tiya is refused."""
+    df = _frame(_market(tiya_price=200.0 * 400) + _harvests())
+    f = harvest_kg_factors(df, price_implied=True)
+    h = f.xs("h0", level="i")
+    assert h["KgFactorSource"].item() == "none"
+    assert np.isnan(h["kg_per_unit"].item())
+    assert h["kg_price_implied"].item() == pytest.approx(400.0, rel=0.02)
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert rec["refused_above_max"] == 6 and rec["rows"] == 0
+    assert harvest_kg(df, price_implied=True)["Harvest_kg"].sum() == pytest.approx(
+        harvest_kg(df)["Harvest_kg"].sum())
+
+
+# ---------------------------------------------------------------------------
+# The keyword reaches yield_kg
+# ---------------------------------------------------------------------------
+
+def test_yield_kg_passes_it_through_and_carries_the_record():
+    df = _frame(_market() + _harvests())
+    plots = pd.DataFrame({"Area": [2.0]}, index=pd.MultiIndex.from_tuples(
+        [("2017-18", "h0", "1_1")], names=["t", "i", "plot_id"]))
+    off = yield_kg(df, plots, on="plot")
+    on = yield_kg(df, plots, on="plot", price_implied=True)
+    assert KG_PRICE_IMPLIED_ATTR not in off.attrs
+    assert on.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 6
+    got = on.xs("h0", level="i")["Yield_kg"].item()
+    assert got == pytest.approx(10.0 * 2.5 / 2.0, rel=0.02)

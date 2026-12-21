@@ -4786,6 +4786,33 @@ jobs 41275992, 41276357, 41276727 and 41279383), nothing served:
   value) are donors with a window mismatch.  Excluding them changes nothing on the screen; the memo
   asks whether a rung should.
 
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Mali').crop_production()=, keyword on): 630 rows
+served, +1,248,345 kg (=harvest_kg= 54.60M -> 55.85M): 2014-15 164, 2018-19 454,
+2021-22 12, and *none in 2017-18*, where =s7fq13d= (GH #1749, above) now serves
+through =reported= and =survey_median=.  Add back the 363 offers the cap refuses
+(below) and these are the 12-12 memo's simulated 218 / 763 / 12 exactly.  45 on the
+state-matched rung, 585 on =t,j,u=;
+units =Cart (donkey)= 261 (median 215 kg), =Sac= 164 (100), =Gerbe= 128 (15.4),
+=Baignoire= 77 (20).  The cap refuses 363 offers, all carts: 2018-19 millet
+=Cart (donkey)= 309 (median 317 kg) and 2014-15 cotton =Charretée= 54 (255).  181 of
+the served rows rest on fewer than 10 unit-side sales.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
 * 2026-11-13 -- crop_production: s7fq13d is served as KgFactor (GH #1749)
 
 *RULED (@ligon, 2026-11-13, "Mali 2017-18 s7fq13d, GH1749"): "Okay, let's wire it."*  Serve

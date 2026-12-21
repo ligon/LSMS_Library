@@ -6149,3 +6149,27 @@ Conversely, a blank flag does not show that Section 5 was answered on that conta
 Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
 If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
 No served value changes.
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Ethiopia').crop_production()=, keyword on):
+11,096 rows served, +1,812,554 kg (=harvest_kg= 9.14M -> 10.96M): 2015-16 7,468,
+2018-19 2,077, 2021-22 1,551, all on =t,j,u=.
+Units: =Madaberia/Nuse/Shera/Cheret Medium= 5,031 (median 53.5 kg), =... Small= 1,441
+(33.8), =... Large= 1,123 (75.0), =Bunch Medium= 519 (6.2).  3,195 rest on fewer than
+10 unit-side sales.  With the shipped conversion table the rung serves 1,600 rows
+and +67,363 kg.  No offer is above the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

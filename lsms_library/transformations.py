@@ -5578,8 +5578,13 @@ KG_FACTOR_DISAGREEMENT_TOLERANCE = 0.10
 #: layer includes recorded totals and registered estimates.  See the input
 #: row's ``Derivation`` for how a particular estimate was made.  Even a
 #: recorded total can be an estimate, as in Niger and Mali 2021-22.
+#:
+#: ``price_implied`` (GH #1559, ruling @ligon 2026-12-21) is OPT-IN
+#: (``price_implied=True``) and the last resort: it serves only a row every
+#: layer above left on ``none``.  Off, it serves nothing and counts 0, as
+#: ``shipped`` does with no table.
 KG_FACTOR_LAYERS = ('survey_kg', 'reported', 'shipped', 'survey_median', 'metric',
-                    'inferred', 'none')
+                    'inferred', 'price_implied', 'none')
 
 
 def _level_or_column(df, name):
@@ -6075,7 +6080,9 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
 #: alongside the input's ``derivations`` metadata when available (GH #1436).
 SURVEY_KG_BY_WAVE_ATTR = 'survey_kg_rows_by_wave'
 SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
-_KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR)
+#: ``kg_price_implied`` (GH #1559) is present only under ``price_implied=True``.
+_KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR,
+                        'kg_price_implied')
 
 #: REPORT ONLY (ruling @ligon 2026-11-05, GH #1436).  A ``Quantity_kg`` whose implied factor
 #: falls outside this multiple of what the unit's own label says it weighs is NAMED, in
@@ -6217,9 +6224,86 @@ def _crop_inferred_kg_factors(df, *, volume_as_mass=True):
     return pd.Series(factors, index=df.index, dtype='float64')
 
 
+#: ``attrs`` key of the opt-in price-implied rung's record (GH #1559).
+KG_PRICE_IMPLIED_ATTR = 'kg_price_implied'
+
+#: Per-row columns :func:`harvest_kg_factors` adds under ``price_implied=True``,
+#: in order; the reference's own names (``quantity_audit._sale_price_reference``).
+_PRICE_IMPLIED_COLUMNS = ('kg_price_implied', 'kg_price_rung', 'kg_price_n_unit',
+                          'kg_price_n_kg', 'kg_price_unit_price',
+                          'kg_price_kg_price')
+
+
+def _price_implied_offer(df):
+    """What the price-implied rung OFFERS each row (GH #1559), or ``None``.
+
+    The reference the report-only screens already compute
+    (``quantity_audit._sale_price_reference``, GH #1559 / #1755), called with
+    every row as a candidate and never re-implemented here: the median price
+    per unit of the same wave's (and season's, and country's) sales of the crop
+    in the row's harvest unit, over the median price per kilogram of its sales
+    in ``Kg`` or a unit stating its mass, state-matched first (``t,j,state,u``,
+    then ``t,j,u``); at least ``SURVEY_KG_PRICE_MIN_REPORTS`` /
+    ``SURVEY_KG_PRICE_MIN_BASELINE`` sales on each side, each side's spread at
+    most ``SURVEY_KG_PRICE_MAX_SPREAD``.  Only a usable harvest unit stating NO
+    mass is offered anything.  ``None`` where the frame carries no sales
+    (``Quantity_sold``, ``Value_sold``) or no ``u`` / ``Unit_sold``.
+
+    Returns ``(offered, columns)``: the offered factor (NaN where none, finite
+    and > 0 elsewhere) and a dict of the per-row disclosure arrays named by
+    :data:`_PRICE_IMPLIED_COLUMNS`.
+    """
+    if any(c not in df.columns for c in ('Quantity_sold', 'Value_sold')):
+        return None
+    from .quantity_audit import _sale_price_reference
+
+    ref = _sale_price_reference(df, np.ones(len(df), dtype=bool))
+    if ref is None:
+        return None
+    offered = _valid_factor(ref['implied'])
+    hit = ~np.isnan(offered)
+    columns = {
+        'kg_price_implied': offered,
+        'kg_price_rung': np.where(hit, ref['rung'], None),
+        'kg_price_n_unit': np.where(hit, ref['n_unit'], np.nan),
+        'kg_price_n_kg': np.where(hit, ref['n_kg'], np.nan),
+        'kg_price_unit_price': np.where(hit, ref['unit_price'], np.nan),
+        'kg_price_kg_price': np.where(hit, ref['kg_price'], np.nan),
+    }
+    return offered, columns
+
+
+def _price_implied_record(df, served, offered, withheld, refused_max, rung):
+    """The count behind the ``price_implied`` rung (GH #1559).  Plain types."""
+    from .quantity_audit import (SURVEY_KG_PRICE_BAND, SURVEY_KG_PRICE_MAX_SPREAD,
+                                 SURVEY_KG_PRICE_MIN_BASELINE,
+                                 SURVEY_KG_PRICE_MIN_REPORTS)
+
+    if 'Quantity' in df.columns:
+        qty = _as_float(df['Quantity'])
+        positive = served & np.isfinite(qty) & (qty > 0)
+    else:
+        positive = np.zeros(len(df), dtype=bool)
+    rungs = pd.Series(np.asarray(rung, dtype=object)[served], dtype=object)
+    return {
+        'rows': int(served.sum()),
+        'rows_with_quantity': int(positive.sum()),
+        'by_rung': {str(k): int(v) for k, v in rungs.value_counts().items()},
+        'by_wave': _survey_kg_rows_by_wave(df, served),
+        'offered': int((~np.isnan(offered)).sum()),
+        'withheld_refused': int(withheld.sum()),
+        'refused_above_max': int(refused_max.sum()),
+        'max': KG_FACTOR_MAX,
+        'band': list(SURVEY_KG_PRICE_BAND),
+        'min_reports': SURVEY_KG_PRICE_MIN_REPORTS,
+        'min_baseline': SURVEY_KG_PRICE_MIN_BASELINE,
+        'max_spread': SURVEY_KG_PRICE_MAX_SPREAD,
+    }
+
+
 def harvest_kg_factors(crop_production, *, volume_as_mass=True,
                        min_reports=SURVEY_MEDIAN_MIN_REPORTS,
-                       shipped_factors=None, unit_kg=None):
+                       shipped_factors=None, unit_kg=None, price_implied=False):
     """Per-row kg-per-unit factor for ``crop_production``, and its PROVENANCE.
 
     The factor half of :func:`harvest_kg`, exposed on its own so the layers
@@ -6295,6 +6379,24 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         declared masses laid over it at the seeds' precedence. Without a
         ``KgFactor`` column only the reported and survey median layers are
         unavailable.
+    ``price_implied``
+        OPT-IN (*price_implied* ``True``; GH #1559, ruling @ligon
+        2026-12-21) and the last resort: a row every layer above left with no
+        factor, whose harvest unit states no mass, gets the kilograms per unit
+        implied by the same wave's sales of the crop -- the median sale price
+        per unit in the row's harvest unit over the median sale price per
+        kilogram (sales in ``Kg`` or a unit stating its mass), state-matched
+        first (``t,j,state,u``, then ``t,j,u``), at least 5 sales on each
+        side, each side's spread at most 10.  That is the reference the
+        report-only ``reported-kg-factor-price`` screen judges against
+        (``quantity_audit._sale_price_reference``), called, not copied.  A
+        row whose own reported or shipped weight a rule REFUSED is withheld
+        (counted ``withheld_refused``): a refused weight is still mass
+        evidence, which a price ratio does not replace.  An offer above
+        :data:`KG_FACTOR_MAX` is refused too (#1559 Q5, which asked it of the
+        rung and of the carts: "Keep 250 kg for now"), and counted
+        ``refused_above_max``; both stay ``none``.  Off (the default), this
+        layer serves nothing, adds no column and counts 0.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.
@@ -6386,6 +6488,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``EPAR_UW_conversionfactors.do:381-390``): inferring one condition's
         factor from the other's is a later, separate layer with its own N
         threshold (LEARNINGS L9, GH #854).  This layer only looks a factor up.
+    price_implied : bool, default False
+        Serve the ``price_implied`` layer (GH #1559).  Needs
+        ``Quantity_sold``, ``Value_sold``, ``u`` and ``Unit_sold``; without
+        them the layer serves nothing and still reports.  Anything but a
+        ``bool`` raises ``TypeError``.
 
     Returns
     -------
@@ -6446,8 +6553,13 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``kg_shipped_refused_source``
             the shipped table's ``Source`` for the refused factor (Malawi's
             names the collection round), missing elsewhere.
+        ``kg_price_implied``, ``kg_price_rung``, ``kg_price_n_unit``, ``kg_price_n_kg``, ``kg_price_unit_price``, ``kg_price_kg_price``
+            only under ``price_implied=True``: the factor the price reference
+            OFFERS each row (whether or not a higher layer won), the rung that
+            produced it, the sales behind each median and the two medians;
+            missing where it offers nothing.
 
-        Six tallies ride on ``.attrs``:
+        Six tallies ride on ``.attrs`` (seven under ``price_implied=True``):
 
         ``kg_factor_sources``
             ``{layer: n_rows}`` over the INPUT rows.  The layers of
@@ -6487,6 +6599,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             each record ``{'rows', 'rows_with_quantity', 'by_reason',
             'by_wave'}`` (:func:`_refused_record`).  ``rows`` equals
             ``reported_implausible`` / ``shipped_implausible``.
+        ``kg_price_implied``
+            only under ``price_implied=True`` (GH #1559):
+            ``{'rows', 'rows_with_quantity', 'by_rung', 'by_wave', 'offered',
+            'withheld_refused', 'refused_above_max', 'max', 'band',
+            'min_reports', 'min_baseline', 'max_spread'}``.  ``rows`` equals the
+            ``price_implied`` count; ``offered`` counts every row the
+            reference offers a factor; ``band`` is the screen's, recorded for
+            the reader (a served row has no other weight to compare with).
         ``kg_factor_disagreement``
             For ``reported_vs_shipped``, ``reported_vs_survey_median`` and
             ``reported_vs_inferred``:
@@ -6653,6 +6773,38 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
                                    np.where(inf_ok, 'inferred', 'none')))))
     source = np.where(from_survey, 'survey_kg', source)
 
+    # GH #1559 (ruling @ligon 2026-12-21): the opt-in, last-resort rung.  Off,
+    # nothing below runs and the frame is the one it always was.
+    if not isinstance(price_implied, bool):
+        raise TypeError("price_implied must be True or False")
+    price_columns = price_record = None
+    if price_implied:
+        offer = _price_implied_offer(df)
+        if offer is None:
+            offered = np.full(len(df), np.nan)
+            price_columns = {c: np.full(len(df), np.nan)
+                             for c in _PRICE_IMPLIED_COLUMNS}
+            price_columns['kg_price_rung'] = np.full(len(df), None, dtype=object)
+        else:
+            offered, price_columns = offer
+        # Only a row every layer above left on `none`; never one whose own
+        # reported or shipped weight a rule refused (GH #1559's standing design
+        # point: never replace mass evidence, refused evidence included); and
+        # never an offer above KG_FACTOR_MAX, which #1559 Q5 asked of the rung
+        # and the carts alike ("Keep 250 kg for now").
+        open_rows = source == 'none'
+        refused_evidence = rejected | shipped_rejected
+        has_offer = ~np.isnan(offered)
+        too_heavy = has_offer & (np.nan_to_num(offered) > KG_FACTOR_MAX)
+        served = open_rows & has_offer & ~refused_evidence & ~too_heavy
+        withheld = open_rows & has_offer & refused_evidence
+        refused_max = open_rows & has_offer & ~refused_evidence & too_heavy
+        resolved = np.where(served, offered, resolved)
+        source = np.where(served, 'price_implied', source)
+        price_record = _price_implied_record(df, served, offered, withheld,
+                                             refused_max,
+                                             price_columns['kg_price_rung'])
+
     out = pd.DataFrame(
         {'kg_per_unit': resolved,
          'KgFactorSource': source,
@@ -6673,6 +6825,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
          'kg_shipped_refused_reason': shipped_reason,
          'kg_shipped_refused_source': shipped_refused_source},
         index=df.index)
+    if price_columns is not None:
+        for name in _PRICE_IMPLIED_COLUMNS:
+            out[name] = price_columns[name]
+        out.attrs[KG_PRICE_IMPLIED_ATTR] = price_record
 
     counts = {layer: int((source == layer).sum()) for layer in KG_FACTOR_LAYERS}
     # NOT layers, and deliberately not part of the partition: a rejected row
@@ -6749,7 +6905,7 @@ def _disagreement(reference, other,
 
 def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
                min_reports=SURVEY_MEDIAN_MIN_REPORTS, shipped_factors=None,
-               unit_kg=None):
+               unit_kg=None, price_implied=False):
     """Total harvested kilograms per (t, i, plot_id, j) from ``crop_production``.
 
     MECHANICAL reduction (GAP 1 → WB ``Plotcrop``/``Plot`` ``harvest_kg``).
@@ -6818,6 +6974,10 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         parity-faithful choice.  ``attrs['unknown_plot_excluded']['kg']`` follows
         the column, so under True it holds native quantities too (Uganda 380 rows
         and 74,397.95 against 304 and 70,277.25).
+    price_implied : bool, default False
+        Forwarded to :func:`harvest_kg_factors`: serve the opt-in
+        ``price_implied`` layer (GH #1559).  Its record rides on
+        ``attrs['kg_price_implied']`` when on.
 
     Returns
     -------
@@ -6916,7 +7076,7 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     factors = harvest_kg_factors(df, volume_as_mass=volume_as_mass,
                                  min_reports=min_reports,
                                  shipped_factors=shipped_factors,
-                                 unit_kg=unit_kg)
+                                 unit_kg=unit_kg, price_implied=price_implied)
     kg_per_unit = factors['kg_per_unit']
     kg = qty * kg_per_unit
     # GH #1436: use the line total directly so a missing or zero native
@@ -6959,6 +7119,8 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         'kg_factor_declared_from']
     res.attrs[SURVEY_KG_BY_WAVE_ATTR] = factors.attrs[SURVEY_KG_BY_WAVE_ATTR]
     res.attrs[SURVEY_KG_OFF_LABEL_ATTR] = factors.attrs[SURVEY_KG_OFF_LABEL_ATTR]
+    if KG_PRICE_IMPLIED_ATTR in factors.attrs:
+        res.attrs[KG_PRICE_IMPLIED_ATTR] = factors.attrs[KG_PRICE_IMPLIED_ATTR]
     if 'derivations' in crop_production.attrs:
         res.attrs['derivations'] = crop_production.attrs['derivations']
     res.attrs['unknown_plot_excluded'] = {
@@ -7147,7 +7309,7 @@ def _area_on_harvest_rounds(pf, area_t):
 def yield_kg(crop_production, plot_features, *, area_col='Area',
              volume_as_mass=True, on='parcel',
              min_reports=SURVEY_MEDIAN_MIN_REPORTS, shipped_factors=None,
-             unit_kg=None, area_t=None):
+             unit_kg=None, area_t=None, price_implied=False):
     """Harvested kilograms per unit plot area (WB ``yield_kg``).
 
     MECHANICAL reduction (GAP 1).  Sums :func:`harvest_kg` and plot area to a
@@ -7187,6 +7349,9 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         A ``t`` it does not name stays as it is.  Refused where a target round
         is already on ``plot_features`` or is named twice, either of which would
         sum two rounds' areas.  The output carries the harvest round.
+    price_implied : bool, default False
+        Forwarded to :func:`harvest_kg` (GH #1559); its record is carried on
+        ``attrs['kg_price_implied']`` when on.
     on : {'parcel', 'plot'}, default 'parcel'
         Land grain to join on.
 
@@ -7257,7 +7422,7 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
     hk = harvest_kg(crop_production, volume_as_mass=volume_as_mass,
                     min_reports=min_reports,
                     shipped_factors=shipped_factors,
-                    unit_kg=unit_kg).reset_index()
+                    unit_kg=unit_kg, price_implied=price_implied).reset_index()
     disclosure = {k: hk.attrs[k] for k in _KG_DISCLOSURE_ATTRS if k in hk.attrs}
     hk_key = _resolve_plot_level(hk.columns)
     if hk_key is None:

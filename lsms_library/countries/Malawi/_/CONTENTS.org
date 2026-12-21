@@ -2516,6 +2516,35 @@ harvest in bags sold by the cart inherits nothing.  The 4,899 replaces the
 the unfenced table hands IHS5's factors to every wave.  Pinned by
 =tests/test_gh2138_refused_kg_candidates.py=.
 
+*** 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Malawi').crop_production()=, keyword on): 25,669
+rows served (25,623 positive harvests), +8,983,418 kg (=harvest_kg= 47.34M -> 56.33M);
+16,437 on the state-matched rung, 9,232 on =t,j,u=; by wave 2010-11 4,459, 2013-14
+1,274, 2016-17 4,912, 2019-20 8,723, 2024-25 6,301.  Most are =Pail (Large)= (16,270
+rows at a median 20 kg), =Basket (Dengu)= (2,975 at 35), =Pail (Small)= (1,835 at
+10) and =Bale= (1,638 at 103).  *The Ox-Cart is this country's case*: the cap refuses
+2,435 offers, every one an =Ox-Cart= (2010-11 maize 1,938 at 425 kg), 2.84M kg offered;
+705 =Ox-Cart= rows priced at or under 250 are served.  With the shipped IHS5 table
+(=with_region=, =crop_conversion_factors()=) the rung serves 6,945 rows and
++2,267,036 kg, and withholds 2,746 =Ox-Cart= rows whose own table factor the screen
+refused above (GH #2138; their offers' median is 425 kg, so the cap would refuse them
+as well); 388 more are refused by the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
 ** Found while doing this, NOT fixed: Cassava is missing from 2016-17 and 2019-20 (GH #869)
 
 =crop_production= has 1,650 Cassava rows in 2010-11 and 387 in 2013-14, and

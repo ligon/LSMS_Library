@@ -1857,3 +1857,26 @@ Two stale comments, recorded above for "the next edit", are corrected with it:
 table's input hash, and =2021-22/_/plot_inputs.py= into every 2021-22 one, so every Togo table
 re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
 Togo already.
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Togo').crop_production()=, keyword on): 3,620
+rows served, all 2021-22 and all on =t,j,u=, +2,693,117 kg (=harvest_kg= 6.72M ->
+9.42M).  Units: =Grand Bol= 2,867 (median 2.5 kg), =Autre à préciser= 372 (66.7),
+=Tête= 254 (1.4), =Petit Bol= 127 (2.2).  The catch-all =Autre à préciser= is priced
+as if it were one unit: 372 rows and 767,897 kg (ledger Q1559-6).  No offer is above
+the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
