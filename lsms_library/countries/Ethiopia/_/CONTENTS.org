@@ -3660,6 +3660,77 @@ Review that release choice separately from the choice of an =Age= reference.
 Neither change has been made, and the other waves' date coverage and sources are unchanged.
 See [[https://github.com/ligon/LSMS_Library/issues/1045][GH #1045]] and the [[file:../../../../.coder/ledger/1045-ethiopia-w2-age-reference.md][ESS2 age-reference ledger]].
 
+** 2026-12-20 -- ESS2 dates of birth and the Ethiopian leap year (GH #2204)
+
+*The idiosyncrasy.*  ESS2 records date of birth in the Ethiopian calendar: a
+day (=hh_s1q04g_1=), an Amharic month name (=hh_s1q04g_2=, 13 months, Pagume
+the last) and a two-digit EC year (=hh_s1q04g_3=).  It is the only Ethiopian
+date the library converts day by day (=2013-14/_/mapping.py= ->
+=lsms_library.calendars=).  ESS3's birth-date triplet mixes an EC year with a
+Gregorian month name and is not read; W4/W5 =interview_date= is a Gregorian
+CAPI timestamp; crop months are relabelled month by month (=_greg_month=), with
+no day arithmetic.
+
+*The defect.*  =calendars.is_ethiopian_leap_year= returned =year % 4 == 0=, and
+the leap-day count agreed with it, so every date in an EC year divisible by 4
+converted one day early.  The rule is =year % 4 == 3=: Pagume has 6 days in
+1999, 2003, 2007 ... EC, and 1 Meskerem 2000 was 12 September 2007.  Fixed, with
+the tests pinned to a literal New Year table and to a Julian-calendar
+derivation that shares no code with the converter.
+
+*A second defect, found in review (PR #2222).*  The month lookup
+(=calendars._ETH_MONTH_LOOKUP=) did not know the spellings ESS2 uses for months 8
+and 12, =Miaziya= (33 rows) and =Nehassie= (25 rows), so every ESS2 birth in
+Miyazya or Nehase was treated as undated and served its reported age.  Both
+spellings are now read; every other spelling in =hh_s1q04g_2= already was.  Day
+99 is a missing code and stays undated.
+
+*What moved, measured cold* (development =04325397a= against both fixes, each in
+its own data root):
+
+| what                                                      | moved                                       |
+|-----------------------------------------------------------+---------------------------------------------|
+| W2 roster rows with a day, a month and an EC year         | 687 of 26,158                               |
+| ... convertible before                                    | 605; the other 82 are 50 spelled =Miaziya= or =Nehassie= and 32 with day 99 (7 of them also so spelled) |
+| ... convertible now                                       | 655; the 32 with day 99 stay undated        |
+| ... of the 605, born in an EC year divisible by 4         | 169, each born one day later (EC 1900 to 2004) |
+| ... of the 605, born in any other EC year                 | 0 of 436                                    |
+| ... newly dated (the two spellings)                       | 50, 9 of them in an EC year divisible by 4  |
+| Pagume 6 births                                           | none in the release (4 Pagume births, days 1 and 5) |
+| fractional =Age= in the wave and country parquets         | 70 rows: 33 by -0.01 years (leap year), 37 newly from a date of birth (spellings) |
+| served =Age= (Int64)                                      | 14 rows: 1 from the leap year, 13 from the spellings (below) |
+| =household_characteristics=                               | 2 households (below)                        |
+| the other 22 built Ethiopia tables, 17 EthiopiaRHS        | frame-equal                                 |
+| =panel_ids= (both countries)                              | not built: committed JSON, untouched        |
+
+The leap year moves one served value: individual =12010208880040111401=, born 23
+Tahsas 1936 EC, which is 2 January 1944, not 1 January.  Against the nominal 1
+July 2013 its age was 69.50 years, served as 70; it is now 69.49, served as 69,
+because the age crossed a half-year.  The person stays in the 51+ bracket.
+
+The spellings move 13 served ages by a year, 12 down and 1 up.  The twelve are
+younger measured from the date of birth to the nominal 1 July 2013 than the age
+reported at the February-April 2014 interview, seven to ten months later
+(section above); the conversions themselves are right.
+Two of the 13 cross a =household_characteristics= bracket, both boys: household
+=03020501907018= moves one from =M 09-13= to =M 04-08= (9 to 8), and household
+=12030100107200= one from =M 14-18= to =M 09-13= (14 to 13).  The 14 ages and the
+two households are pinned in =tests/test_gh2204_ethiopian_leap.py=.
+
+*Not affected:* the 2026-11-03 readings of W5's 2014-01, 2014-04 and 2014-07 rows
+as Ethiopian dates (=** Out-of-window dates= below), because 2014 EC is not
+divisible by 4; and the ESS3 contact dates (EC 2008) of the GH #2192 research
+(PR #2198), which that research converted with its own converter.
+
+*Cache:* =calendars.py= is in the framework import fingerprint of
+=2013-14/_/mapping.py=, so every Ethiopia table's cache hash moves.  It is also in
+=parse_datetime='s closure, so every country's =interview_date= moves, and so do
+the eight internal date and month operand cells that fold that closure
+(Burkina Faso, Mali and Niger =household_roster=; Malawi, Mali, Niger and Tanzania
+=crop_production=; Uganda =shocks=).  Every one of those is frame-equal; see the
+ledger =.coder/ledger/sweep-calendar-20261220.md=.  This fix rides the pending
+corpus re-warm (maintainer ruling, 2026-12-20).
+
 ** The placeholder
 
 =##N/A##= is the Survey Solutions export marker for an unrecorded
@@ -3853,7 +3924,7 @@ The catalog serves =v04_M= ("Dataset updates", produced 2026-11-24; first record
 - An aggregate fasting check points the same way. Orthodox Easter was 24 April 2022.
   - In ESS3, whose covers carry contact dates, Orthodox-headed households first contacted during Lent (14 March-30 April 2016) report meat in the food module at 11.5% (n=192), against 31.3% (n=2,093) for those first contacted before Lent (by 6 March).
     That benchmark pools all areas, and 157 of the 192 in-Lent households are in towns. Rural only, 0 of 35 report meat in Lent, against 20.6% (n=1,283) before.
-  - The ESS3 contact dates were converted with a converter written for this check. =lsms_library.calendars.ethiopian_to_gregorian= returns dates one day early in Ethiopian years divisible by 4, which include ESS3's EC 2008 (reported separately). With it the figures read 10.7% (n=177) and 31.9% (n=2,128). EC 2014, the W5 year, is unaffected.
+  - The ESS3 contact dates were converted with a converter written for this check. =lsms_library.calendars.ethiopian_to_gregorian= returned dates one day early in Ethiopian years divisible by 4 before GH #2204, and those include ESS3's EC 2008. With the old converter the figures read 10.7% (n=177) and 31.9% (n=2,128). EC 2014, the W5 year, is unaffected.
   - In W5, Orthodox-headed rural households whose PH date is on or before 16 April report meat in 6A at 35.9% (n=298). Their recall would lie wholly in Lent if 6A had been asked that day.
     Those dated 17-24 April, also wholly in Lent, report 22.6% (n=62); pooled to 24 April the share is 33.6% (n=360). Those dated 2-15 May report 38.1% (n=63).
   - So for most of them 6A was not asked during Lent, which points to after about 24 April. "Mid-May" rests on the BID alone.
