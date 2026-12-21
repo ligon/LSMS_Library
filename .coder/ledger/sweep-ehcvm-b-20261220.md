@@ -423,7 +423,51 @@ pass `country=` only to an inputs callable that declares it (this lane's
 hashes will not be additive: `ehcvm-a` and `nigeria-niger` also move Cote
 d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 
+### Review round 1 of PR #2208 (df9f5cd4, at `cd7ab42e5`), addressed 2026-12-21
+
+The review asked for changes on one blocking finding and five nits.  The fixes are new commits on
+`sweep/ehcvm-b-main-20261221`, which starts at `cd7ab42e5`.  The coordinator fast-forwards PR #2208's
+GitHub branch to its tip.  The stretch branch merges the tip; nothing is rebased.
+
+| item | done | commit |
+|---|---|---|
+| F1 (blocking): `tests/test_core_shocks_purchases_stock.py` still mapped code 9 (`Manquant`) to `False` | `9: None`, with a comment naming #2159 | `acd3755a9` |
+| nit 2: Côte d'Ivoire 2018-19's coping-grid mark is not pinned (mutant R3 survived) | a `'grid'` case, as the sister waves have: an answered-No shock whose only follow-up is an empty grid is served, `Experienced` False and nothing else | `f712b3c09` |
+| nit 3: the 2021-22 follow-up evidence does nothing under the provisional filter | not done: the stretch (G11 Q1b) removes that filter and rewrites the hook's docstring, so a sentence here would be deleted one PR later and would conflict with that rewrite | -- |
+| nit 4: a stale "section at the end" pointer in Côte d'Ivoire's CONTENTS | the pointer names the section | `747f4ea8a` |
+| nit 5: the shocks skill's "served today" list still names eight countries | left for a follow-up, as directed | -- |
+| nit 6: Niger CONTENTS claims tier-A entries for `MS10Q04D` / `E` | corrected: the entries are `MS10Q04A`-`C`, `ms11q04a`-`c` and the housing variables; D and E hold no code 9 | `747f4ea8a` |
+
+Measured at `747f4ea8a`, cold private roots on the compute node (step `ehb-main-tests-747f4ea`,
+`-n 2`):
+- `tests/test_core_shocks_purchases_stock.py`, S3 cases included: **19 passed** (3 failed at `cd7ab42e5`,
+  per the review).
+- `tests/test_gh1958_civ_shocks_occurrence.py`, S3 cases included: **14 passed**.
+- Mutant R3 (the 2018-19 hook drops `_mark_coping_grid`): **killed**, by the new
+  `test_2018_19_a_coping_grid_with_nothing_chosen_makes_a_row` alone (1 failed, 11 passed, without S3).
+- Hash probe (step `ehb-hash-747f4ea8a`) against `1ec403654`, which differs from `cd7ab42e5` only in
+  docs and a test: 0 / 559 tables, 0 / 2,345 waves, 0 / 45 `build_transforms_fingerprint`, 0 / 38
+  `framework_imports_fingerprint`.  The changes are tests and `CONTENTS.org`, which are not build
+  inputs.  This run had no positive control of its own; the probe's positive controls are the
+  earlier runs above.
+
 ## Drafts
+
+### Residual: tests that read `var/shocks.parquet` off disk race a concurrent single-wave build (Tier A)
+
+**Title:** `test_gh1562_coping_build` reads `var/shocks.parquet` off disk while another xdist worker can rewrite it with a single-wave build
+
+> Seen by the review of PR #2208 (2026-12-21), on a cold root with two xdist workers: `tests/test_gh1562_coping_build.py::test_the_served_2018_sets_are_the_grid_positives[Mali]` and `[Niger]` failed once with `KeyError: 'HowCopedSet'`. Each passes alone, on base and on head.
+>
+> **Cause, as far as it was measured.**
+> - The test calls `shocks(waves=[wave])` and then reads `data_root()/<country>/var/shocks.parquet` straight off disk (line 408) for `HowCopedSet`.
+> - Other test files in the same root make single-wave requests: `test_gh1917_ehcvm_shocks_occurrence.py:653`, `test_core_shocks_purchases_stock.py:76` and `test_gh2159_manquant_is_missing.py:106`, the last added by PR #2208.
+> - A lone cold 2014-15 build writes a `var/shocks.parquet` with no `HowCopedSet` column. The review reproduced that serially, on base and on head.
+> - That the two workers overlapped in time is an inference, not a measurement.
+>
+> **Not a library defect as far as is known.** The library reads the parquet through its coverage manifest (`lsms_cache_waves`) and rebuilds what a request lacks. A test that reads the file directly gets whatever the last writer left.
+>
+> **Fix (Tier A, test-only).** Either read the served frame, if `HowCopedSet` is served, or give the test its own data root (`monkeypatch.setenv('LSMS_DATA_DIR', tmp_path)`) and build the waves it reads there. Until then, a run under `--dist=loadfile` with more than one worker can flake.
 
 ### #1736 close comment
 
@@ -555,7 +599,8 @@ d'Ivoire and Niger, so the merged re-warm is still those countries, once.
 > - A sweep for other pins found 11 more files: 364 passed and 2 skipped.
 > - Round 2 at `8aa7e1b0c` (6 files): 581 passed, 1 skipped.
 > - Ten mutants were run and all ten were killed.
+> - Review round 1 (2026-12-21): `test_core_shocks_purchases_stock`'s oracle now serves code 9 as NA, 19 passed with S3, where it had 3 failures. Côte d'Ivoire 2018-19's coping-grid mark is pinned (mutant R3, which survived the review, is killed). The Côte d'Ivoire shocks file has 14 passed with S3. Hashes: 0 moved.
 >
-> Ledger: `.coder/ledger/sweep-ehcvm-b-20261220.md` (measurements, §6 Q1-Q4, comment drafts).
+> Ledger: `.coder/ledger/sweep-ehcvm-b-20261220.md` (measurements, §6 Q1-Q4, review round 1, comment drafts).
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
