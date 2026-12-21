@@ -80,9 +80,15 @@ def _keyed(served, key):
         lambda ks: isinstance(ks, list) and key in ks).astype(bool)]
 
 
-def _assert_reproduced(served, expected, key, levels):
-    """Every served row carrying *key* has an expected row; values and keys equal."""
+def _assert_reproduced(served, expected, key, levels, *, none_held=False):
+    """Every served row carrying *key* has an expected row; values and keys
+    equal.  With ``none_held`` the country holds no such row (Tanzania's
+    ``gate-overruled``), and the inputs must not produce one either."""
     keyed = _keyed(served, key).reset_index().set_index(levels)
+    if none_held:
+        assert keyed.empty, f"{len(keyed)} served rows carry {key}; none is held"
+        assert _keyed(expected, key).empty, f"the inputs produce a {key} row; none is held"
+        return
     assert len(keyed), f"no served row carries {key}"
     missing = keyed.index.difference(expected.index)
     assert missing.empty, f"{len(missing)} {key} rows do not join the inputs, e.g. {list(missing[:3])}"
@@ -154,8 +160,14 @@ def test_tanzania_inputs_carry_both_waves_the_gates_and_the_clamped_cells(tanzan
 @pytest.mark.parametrize("key", KEYS)
 def test_tanzania_inputs_reproduce_every_keyed_row(tanzania, key):
     served, inp = tanzania
-    _assert_reproduced(served, _tanzania_expected(inp), key,
-                       ["t", "i", "plot_id", "source"])
+    expected = _tanzania_expected(inp)
+    # Tanzania holds no "No" beside a positive day count (CONTENTS.org).
+    _assert_reproduced(served, expected, key, ["t", "i", "plot_id", "source"],
+                       none_held=key == "::plot_labor::gate-overruled")
+    # And the other way: every row the inputs key is served with that key.
+    want = _keyed(expected, key).index
+    got = _keyed(served, key).reset_index().set_index(["t", "i", "plot_id", "source"]).index
+    assert want.difference(got).empty, f"{len(want.difference(got))} {key} rows not served"
 
 
 @requires_s3
