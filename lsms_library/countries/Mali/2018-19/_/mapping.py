@@ -240,14 +240,31 @@ COPING_LABELS = {
 }
 
 
+#: s01q01's code-2 value label exactly as ``s01_me_mli2018.dta`` delivers it
+#: (GH #2168).  The file's label table is ``{1: 'Masculin', 2: 'f',
+#: -999999999: 'missing'}``: ``féminin`` cut at its first non-ASCII
+#: character, the same producer-side truncation as ``_MONTH_MAP``'s ``'f'``
+#: and ``_RELATIONSHIP_FIX`` below (GH #801), and no decoder recovers it.
+#: Matched as spelled, never case-folded or by prefix, so no other text
+#: becomes ``F``.
+_FEMALE_LABEL_AS_DELIVERED = 'f'
+
+
 def Sex(value):
     '''
-    Map numeric sex codes to canonical M/F.
-    Mali s01q01: 1=Masculin, 2=Féminin
+    Map s01q01 to canonical M/F.
+
+    Mali s01q01: 1 = Masculin, 2 = Féminin, read as the file's value labels,
+    ``Masculin`` and ``f`` (see ``_FEMALE_LABEL_AS_DELIVERED``).  Until GH
+    #2168 only ``Féminin`` was accepted, so every one of the 23,357 women and
+    girls in the file was served ``Sex`` NA and dropped out of
+    ``household_characteristics``.  The numeric codes and ``Féminin`` are kept
+    for an unlabelled read.  Any other value is NA, silently, as in every
+    EHCVM ``Sex`` formatter.
     '''
     if value == 1 or value == 'Masculin':
         return 'M'
-    if value == 2 or value == 'Féminin':
+    if value == 2 or value == 'Féminin' or value == _FEMALE_LABEL_AS_DELIVERED:
         return 'F'
 
 
