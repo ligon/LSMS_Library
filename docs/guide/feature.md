@@ -48,6 +48,13 @@ index is `(country, t, i, plot_id)` whenever the input carries a `country`
 index level or column, including one selected country and empty results.
 Country labels must be non-null. Ordinary country-less inputs return
 `(t, i, plot_id)`; `attrs['country']` alone does not add an index level.
+Both drop an input line with no kilograms (no quantity, a missing or
+currency unit, a unit with no kg factor, or for nitrogen a fertilizer with
+no nitrogen share) and serve the sum of the rest, so they report those plots
+in `attrs['seed_partial_plots']` and `attrs['nitrogen_partial_plots']`:
+counts per wave and by reason, and every plot named, under `partial` (a
+total is served and is a lower bound) or `none` (no row is served). The
+served totals are unchanged (ruling G11, 2026-12-20).
 `transformations.fertilizer_rate` also retains country in its numerator,
 area grouping, join and output when both `plot_inputs` and `plot_features`
 carry it. Its output is `(country, t, i, plot_id)` for `on='plot'` and
