@@ -97,6 +97,8 @@ Three maintainer rulings of 2026-12-21, one Nigeria re-warm and one Niger re-war
 
 ## §6 Open questions for the human
 
+(Numbered for the report; 1-5 bear on served values, 6-9 are bookkeeping.)
+
 1. **#2187: the six other `plot_features` attributes are NA in both ECVMA waves.**
    Site B now warns six `NullReadWarning`s on every read that includes an ECVMA
    wave, and under `LSMS_READ_STRICT=1` such a read raises `NullReadError`
@@ -121,12 +123,30 @@ Three maintainer rulings of 2026-12-21, one Nigeria re-warm and one Niger re-war
    p. 71" for the 999999 code. The manual (read 2026-12-21) documents Q1.8 /
    Q1.9 as m^2 areas and prints no code; the decision cites field-maximum,
    mass-point and the issue instead.
+6. **`MeasuredArea` and `GPSMeasured` are NA in Niger's EHCVM waves**, although
+   those waves record a GPS flag and reading (the EHCVM builder already uses
+   them for `Area`). #2187 ruled the ECVMA waves only; serving them for
+   2018-19 / 2021-22 is a separate change (it moves EHCVM rows).
+7. **`GPSMeasured` is declared in Niger's `data_scheme.yml` only**, not in
+   `lsms_library/data_info.yml` (`MeasuredArea` is canonical since #2101).
+   Make it canonical if a second country serves it.
+8. **#2184's Nigeria CONTENTS paragraph** (framework-small lane: "No file of
+   this country changed; the build still writes floats") becomes false once
+   both lanes merge; my #2188 section says the build writes Boolean and how
+   the two relate. Whoever merges second should trim theirs.
+9. **`.coder/coverage/latest.csv`** still grades Niger `plot_features`
+   2011-12 / 2014-15 `absent` ("source not declared for wave"). It is a
+   generated snapshot (`make matrix`), not a verdict; it was not regenerated
+   here (a corpus-wide run). No `absent_verdicts.csv` or `blessed.csv` row
+   names those cells.
 
 ## §7 Measurements (cold, private data roots, node n0228)
 
 ### Nigeria (base `8034b77db`, head `a928a15cc`; P7 touches no Nigeria file)
 
-24 tables built each side. 22 frame-equal (attrs equal on all 24).
+All 24 frame tables built each side (the 25th hashed name is `panel_ids`, a
+dict property from committed JSON).  Nigeria's build inputs are byte-identical
+from `a928a15cc` to the final head (the probe below moved 0 hashes). 22 frame-equal (attrs equal on all 24).
 
 | table | change |
 |-------|--------|
@@ -154,7 +174,9 @@ post-harvest line: 148 (85 households) W4, 43 (21) W5.
 
 ### Niger (base `8034b77db`, head `530a26f76`) -- §7b
 
-27 requests each side (all 25 tables plus subsets). 25 frame-equal, including
+27 requests each side: all 24 frame tables (the 25th hashed name, `panel_ids`,
+is a dict property read from committed JSON, not built) plus three subsets. 25
+frame-equal, including
 `crop_production` (49,042) and `crop_production@2011-12,2014-15` (21,839).
 
 | request | base | head |
@@ -217,10 +239,10 @@ Warnings (captured per request):
 | base -> `530a26f76` | 50 / 559 (Nigeria 25, Niger 25) | 350 / 2,345 | 0 / 45 | 0 / 38 |
 | positive control: base + no-op in `df_data_grabber` | 559 / 559 | 2,315 / 2,345 (30 None both sides) | 45 / 45 | 11 / 38 |
 
-Later commits (`e67ee7636`, `cb60770d6`, `299fed7bc`) edit only CONTENTS.org,
-a test and a `data_info.yml` note, none of which is a build input; the
-`a928a15cc` probe already shows a `data_info.yml` entry moving no hash outside
-the country whose files changed.
+| `530a26f76` -> `d3d26f1b1` (CONTENTS, a test, the `data_info.yml` note, ledger) | 0 / 559 | 0 / 2,345 | 0 / 45 | 0 / 38 |
+| base -> `d3d26f1b1` (measured again) | 50 / 559 (Nigeria 25, Niger 25) | 350 / 2,345 (Nigeria 250, Niger 100) | 0 / 45 | 0 / 38 |
+
+Commits after `d3d26f1b1` edit only this ledger.
 
 ## §9 Tests and mutants
 
@@ -277,6 +299,29 @@ no overlap), `agw-ehcvm-malawi-20261221` (`a8401c8e3`; Niger 2018-19/2021-22
 `tanzania-nps-plots-20261221` (`05af0febd`). The last two conflicted with
 `530a26f76` (Nigeria CONTENTS insertion point; the `MeasuredArea` note's last
 line) and were cleared by `e67ee7636` and `299fed7bc`.
+
+Re-fetched at `d3d26f1b1`: clean against all 45 `origin/sweep/*` branches
+except `followups-20261219` (`9667ebb97`) and `review-followups-20261219`
+(`d1ee0edca`), which conflict with base `8034b77db` itself, in files this lane
+never touches (AGENTS.md, metrology docs and test, Uganda CONTENTS).
+
+Semantic check of each merge (not just textual): for every branch whose diff
+shares a `.py`/`.yml` file with this lane, the merged file was extracted from
+`git merge-tree` and parsed on the node (`scripts-agw-ngne/merged_check.py`):
+see §10b. The Independent Wave Leaves registry pins only the wave scripts and
+the Makefile (`country.py:532`); no other branch touches Niger's Makefile,
+`data_scheme.yml`, any `plot_features.py`, or Nigeria's build files.
+`missing-code-decisions` pins Niger decisions by variable (`ms07q05` /
+`ms07q06`, Section 3E), never a total, so the four added decisions cannot
+break its tests.
+
+### §10b Merged files parsed (node, `merged_check.py`, `BAD 0`)
+
+| merged with | file | result |
+|-------------|------|--------|
+| missing-code-decisions | `Niger/_/missing_codes.yml` | 47 decisions load; 0 duplicate keys; my four Section 1 decisions are the only ones on `as01q08`/`as01q09`/`AS01Q06`/`AS01Q07` |
+| plot-labor-keys | `Niger/_/niger.py` | compiles |
+| 10 branches (agw-consumption, agw-uganda, crop-disposition, ethiopia-followup, framework, framework-g123, framework-g13-fix, framework-small, plot-labor-keys, tanzania-nps-plots) | `lsms_library/data_info.yml` | YAML loads; `MeasuredArea` and `percent_planted` present |
 
 ## Draft PR body (unposted)
 
@@ -346,3 +391,19 @@ missing-code-decisions, framework-small (#2184) and agw-ehcvm-malawi.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+---
+### Phase 3 -- verification
+
+- `_either01`, `_work_flags_boolean`, `people_last7days_from_s4aq` -- OK
+  (anchored on §1, §4): the rule is the ruling's; W1-W4 measured dtype-only.
+- `_align_percent_planted` -- OK (§2, §5): same key and read as
+  `_align_intercropped`; not a reinvention (a different question, a raise on
+  a repeated key that the intercropped aligner does not need).
+- `plot_features_for_ecvma` -- OK (§2, §3, §5): the EHCVM area rule of
+  `plot_features_for_wave`, with the three ruled changes; not merged into it
+  because the instruments' columns and units differ.
+- Four tier-B decisions -- OK (§3): `load_decisions` accepts them; evidence
+  kinds from `EVIDENCE_KINDS`.
+- `percent_planted` / `MeasuredArea` note in `data_info.yml` -- OK (§3).
+- `country.py` absence proof -- not changed; §6 item 3.
