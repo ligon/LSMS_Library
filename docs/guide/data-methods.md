@@ -451,8 +451,9 @@ where the country declares no ``cluster_features`` or a
 source file it needs is not held (``FileNotFoundError``).
 Any other failure to build ``cluster_features`` raises
 (GH #2157), including a source that cannot be fetched
-(offline, for instance) and any failure of a table built
-by a script, which arrives as ``CalledProcessError``.
+(offline, for instance) and a failing script behind a
+table built by one (its ``make`` subprocess raises
+``CalledProcessError``).
 Every step needs the three households, the national one
 included; a gap that no step serves stays unvalued. A gap
 whose quantity Site Q flags as implausibly high or low is

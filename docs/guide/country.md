@@ -328,8 +328,8 @@ passes was measured to cost 0.9 points of accuracy and to complete 2,160
 more bills. If the country declares no `cluster_features`, or a source
 file it needs is not held, the rung warns and uses the cluster and national
 steps only. Any other failure to build `cluster_features` raises (GH #2157),
-including a source that cannot be fetched (offline, for instance) and any
-failure of a table built by a script.
+including a source that cannot be fetched (offline, for instance) and a
+failing script behind a table built by one.
 
 ```python
 niger = ll.Country("Niger")

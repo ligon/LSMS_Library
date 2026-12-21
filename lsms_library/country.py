@@ -4650,9 +4650,10 @@ class Country:
         held (``FileNotFoundError``), runs on ``v`` and the national rung with
         a warning; any other exception from ``cluster_features`` propagates.
         That includes a source that cannot be fetched (Mali offline raises
-        ``EndpointConnectionError``) and any failure of a script-built table,
-        whose ``make`` subprocess fails as ``CalledProcessError`` even when
-        the cause is a missing source (Tanzania offline); PR #2213 review.
+        ``EndpointConnectionError``) and a failing script behind a
+        script-built table: its ``make`` subprocess raises
+        ``CalledProcessError``, even when the cause is a missing source
+        (Tanzania offline); PR #2213 review.
         A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
         ``median_price_valuation`` is unconditional, so every row is still
@@ -12137,8 +12138,9 @@ class Country:
                     "source file it needs is not held (``FileNotFoundError``).\n"
                     "Any other failure to build ``cluster_features`` raises\n"
                     "(GH #2157), including a source that cannot be fetched\n"
-                    "(offline, for instance) and any failure of a table built\n"
-                    "by a script, which arrives as ``CalledProcessError``.\n"
+                    "(offline, for instance) and a failing script behind a\n"
+                    "table built by one (its ``make`` subprocess raises\n"
+                    "``CalledProcessError``).\n"
                     "Every step needs the three households, the national one\n"
                     "included; a gap that no step serves stays unvalued. A gap\n"
                     "whose quantity Site Q flags as implausibly high or low is\n"
