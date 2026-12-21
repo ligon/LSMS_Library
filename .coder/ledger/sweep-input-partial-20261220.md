@@ -625,17 +625,83 @@ Ethiopia's no-quantity seed lines are mostly tree crops (`pp_s4q13` = Yes;
 >
 > Proposal: one shared helper on the `_partial_plot_record` pattern (scope, nil, reasons, partial / none, names). Carry `nitrogen_partial_plots` through `fertilizer_rate`. Each function is its own cache-free read-path change. Refs #1696.
 
-## Draft residual issue 2 (round 1, PR #2223 review F1): carry the seed-use answer
+## Draft residual issue 2: carry Uganda's seed-use answer as `Applied` (ruled 2026-12-21: "ship disclosed; wire it next")
 
-> **`plot_inputs`: a crop grown with no seed is served as a seed line with no quantity (Uganda, Nigeria; Ethiopia to check)**
+**Status:** draft for the coordinator; not filed.  First drafted in round 1
+(PR #2223 review F1); rechecked 2026-12-21 against development `094e4e68c`
+and the open branches.  What the recheck found:
+
+- Still current: no ref wires the answer.  `uganda.plot_inputs_for_wave`
+  (`uganda.py:3035` on development) reads no seed-use column on development,
+  `sweep/uganda-rulings-20261220` (PR #2206), `sweep/nigeria-niger-20261220` or
+  `sweep/malawi-ethiopia-20261220`; Uganda's `plot_inputs` scheme declares no
+  `Applied`.
+- `Applied` on `plot_inputs` is declared by exactly Burkina Faso, Ethiopia,
+  Malawi, Mali and Niger on development (Malawi's form: `type: bool`,
+  `optional: true`).  There is no canonical `Columns: plot_inputs: Applied`.
+- The record reads `Applied` False as nil (`not_applied`) only on the PR #2223
+  branch: the follow-up depends on #2223 merging (neither #2223 nor #2206 is in
+  development yet).
+- New since round 1: PR #2206 (U4, `b0abb9dda` / `64efbf216`) drops 61
+  repeated 2018-19 visit-B seed rows, so the figures below (measured at
+  `40e8da54c`, base `04325397a`) must be re-measured on a base carrying both
+  PRs.
+- New since round 1: GH #872 (closed) is prior art.  `uganda.py:2676-2700`
+  records that the seed-use question is crop-level (10-12% of plots disagree
+  across crop rows), and that 2010-11's AGSEC4A has no `a4aq3`.
+- New since round 1: `Nigeria/_/CONTENTS.org:3505-3517` says a residual on
+  whether the no-quantity seed rows belong in `plot_inputs` was "drafted"
+  2026-10-19.  I found no filed issue for it (searched `s11eq3`,
+  `seed_rows_for_wave`, `5,546`), so Nigeria is offered as an optional second
+  part below rather than left to that draft.
+
+> **Uganda `plot_inputs`: carry the seed-use answer on each seed line as `Applied`**
 >
-> Follow-up to ruling G11 / PR #2223. `seed_kg`'s `attrs['seed_partial_plots']` counts a seed line with no kilograms as omitted (`missing_quantity`), and calls its plot `partial` or `none`. In Uganda most such lines are not seed at all: `uganda.plot_inputs_for_wave` keeps a seed line for every crop on the AGSEC4A/4B roster and does not read the seed-use question "Did you use any seed or seedlings for this crop?" (`a4aq3` 2011-12, `a4aq16` 2013-14 / 2015-16, `s4aq16` 2018-19 / 2019-20; visit B `a4bq3` / `a4bq16` / `s4bq16`; {1 Yes, 2 No}).
+> Follow-up to ruling G11 / PR #2223 (ruled 2026-12-21: "ship disclosed; wire it next").
 >
-> Measured (line by line, each source row keyed as the wave script keys a served seed line, `(t, plot_id, season, j)`): of Uganda's 35,871 served seed lines with no quantity in 2011-12 to 2019-20, 35,075 (97.8%) are answered No, 243 Yes and 552 other or blank. 7,337 of 10,195 partial seed plots and 9,905 of 14,095 `none` seed plots omit only "No" lines. Nigeria's W1-W3 `s11eq3` = no covers about 2,600 of its 5,546 no-quantity seed rows (`Nigeria/_/CONTENTS.org`, "The 5,546 no-quantity rows are not inputs at all"); at most 222 of its 926 partial plots. Ethiopia's no-quantity seed lines are mostly tree crops (`pp_s4q13` = Yes on 1,063 of 1,536 mixed plots in 2013-14, 983 of 1,529 in 2015-16); ESS has no direct seed-use question that the review found, so this needs its own reading.
+> **What is wrong.** From 2011-12 on, `uganda.plot_inputs_for_wave` keeps a seed line for every crop on the AGSEC4A / AGSEC4B roster. It does not read the seed-use question, "Did you use any seed or seedlings for this crop?" ({1 Yes, 2 No}):
+> - 2011-12: `a4aq3`;
+> - 2013-14 and 2015-16: `a4aq16`;
+> - 2018-19 and 2019-20: `s4aq16`;
+> - visit B: `a4bq3` / `a4bq16` / `s4bq16`.
 >
-> Proposal: carry the answer on the seed rows as `Applied` (False for No), as Burkina Faso, Ethiopia, Malawi, Mali and Niger already carry `Applied` on `plot_inputs` (their `data_scheme.yml`). The G11 record reads `Applied` False as nil, so it then reports these lines correctly with no change to `seed_kg`. Alternatively drop a "No" row, if the maintainer prefers `plot_inputs` to hold applications only; that moves served rows.
+> So a crop grown with no seed is served as a seed line with no quantity. `seed_kg`'s G11 record (`attrs['seed_partial_plots']`) then counts it as an omitted line (`missing_quantity`), and calls its plot `partial` or `none`. The answer is crop-level, so it belongs on the seed row (the GH #872 note in `uganda.py`, which un-wired the same column from `crop_production.intercropped`). It rides in `Applied`, as Malawi's per-row answer does. It is not a use-answer row: the GH #1118 `?`-label convention is for a question asked once per plot about a group of inputs.
 >
-> Cost: an edit to `uganda.py` (or a wave script) moves every Uganda table hash; Nigeria's change moves Nigeria's. No served `Seed_kg` moves (a "No" line has no kilograms either way). Acceptance: the Uganda partial / none counts fall by the figures above, give or take the 552 unanswered lines; a test per country.
+> **Measured** (2011-12 to 2019-20; each AGSEC4A / 4B row keyed as the wave script keys a served seed line, `(t, plot_id, season, j)`; at `40e8da54c`, before PR #2206):
+> - Of 35,871 served seed lines with no quantity, 35,075 (97.8%) are answered No, 243 Yes, 552 other or blank, and 1 unjoined.
+> - Partial seed plots: 10,195, of which 7,337 omit only lines answered No.
+> - `none` seed plots: 14,095, of which 9,905 omit only lines answered No.
+> - By wave (partial / only-No; none / only-No):
+>   - 2011-12: 2,335 / 1,789; 2,961 / 2,146.
+>   - 2013-14: 2,281 / 1,649; 3,305 / 2,309.
+>   - 2015-16: 2,272 / 1,726; 3,185 / 2,410.
+>   - 2018-19: 1,595 / 1,180; 2,642 / 1,877.
+>   - 2019-20: 1,712 / 993; 2,002 / 1,163.
+>
+> 2009-10 and 2010-11 are out of scope: they record no seed quantity (`Uganda/_/CONTENTS.org`; their 19,460 `none` plots stay), and 2010-11's AGSEC4A has no seed-use column.
+>
+> **Fix.**
+> - Read the answer per seed line in `plot_inputs_for_wave` and serve it as `Applied`: No → False, Yes → True, anything else → NA.
+> - Non-seed rows get NA.
+> - Declare `Applied: {type: bool, optional: true}` in `Uganda/_/data_scheme.yml`, as Malawi does.
+> - Keep the "No" rows. No `Quantity`, `Seed_kg` or row count moves. `plot_inputs` gains one column.
+> - Dropping the "No" rows instead would change the grain. That would need its own ruling.
+>
+> **Optional second part, Nigeria** (same pattern, its own commit):
+> - W1-W3 `s11eq3` = No is 847 / 840 / 934 raw rows, about 2,600 of the 5,546 served no-quantity seed rows (`Nigeria/_/CONTENTS.org`, "The 5,546 no-quantity rows are not inputs at all"). That is at most 222 of Nigeria's 926 partial seed plots.
+> - W4/W5's 1,088 / 492 no-quantity rows are tree crops whose planting quantity the questionnaire does not ask. They have no No answer and stay counted.
+> - Ethiopia is not in scope. Its no-quantity seed lines are mostly tree crops (`pp_s4q13` Yes on 1,063 of 1,536 mixed plots in 2013-14, 983 of 1,529 in 2015-16). No direct seed-use question has been found there, so it needs its own reading.
+>
+> **Acceptance.**
+> - On a base carrying PRs #2223 and #2206, `seed_kg(...).attrs['seed_partial_plots']` moves those lines from `lines_omitted['missing_quantity']` to `lines_nil['not_applied']`.
+> - Uganda's partial and `none` seed-plot counts fall by the plots that omit only No lines (7,337 and 9,905 at `40e8da54c`; re-measured).
+> - The 243 Yes lines and the 552 unanswered lines stay omitted.
+> - Served `Seed_kg` is frame-equal.
+> - Every other Uganda table is frame-equal.
+> - A test is added per wave family: the column names, and a No line read as nil.
+> - A mutant that reads the answer at plot grain is caught.
+>
+> **Cost.** `plot_inputs_for_wave` and the per-wave colmaps live in `uganda.py`, a country module, so every Uganda table and wave hash moves. That is a Uganda cold re-warm. `data_scheme.yml` is hashed too, but it is in the same set. Nigeria's part re-warms Nigeria. No other country moves.
 
 ## Draft line for `CotedIvoire/_/CONTENTS.org` (EHCVM-A owns the file)
 
