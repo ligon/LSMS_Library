@@ -304,8 +304,9 @@ class TestServedEHCVM2:
 
     def test_I2_derived_totals_are_one_unit_sums(self, served):
         _, _, flat, cp = served
+        # A total withheld (#2202, Quantity NA) is not a sum to check.
         derived = cp[cp["Derivation"].astype("string").str.contains(
-            "harvest-from-dispositions", na=False)]
+            "harvest-from-dispositions", na=False) & cp["Quantity"].notna()]
         pos = flat[flat["Response"].eq("reported") & (flat["Quantity"] > 0)]
         g = pos.groupby(["i", "crop"]).agg(total=("Quantity", "sum"), units=("u", "nunique"),
                                           unit=("u", "first"))
@@ -318,7 +319,7 @@ class TestServedEHCVM2:
     def test_I5_no_derived_total_past_an_unknown_use(self, served):
         country, _, flat, cp = served
         derived = cp[cp["Derivation"].astype("string").str.contains(
-            "harvest-from-dispositions", na=False)]
+            "harvest-from-dispositions", na=False) & cp["Quantity"].notna()]
         unknown = flat.loc[flat["Response"].isin(["coded", "gate-yes-blank"]),
                            ["i", "crop"]].drop_duplicates()
         assert len(derived.merge(unknown, on=["i", "crop"])) in I5_ALLOWED[country]
