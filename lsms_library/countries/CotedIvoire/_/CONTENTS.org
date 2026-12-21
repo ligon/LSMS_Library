@@ -1946,19 +1946,6 @@ because it cannot distinguish an intentional blank from an unavailable
 result without evaluating formulas.  They provide no evidence of missing
 survey responses.
 
-* 1987-88 CILSS header without records (GH #1983, 2026-12-16)
-
-=1987-88/Data/F09D3A.DAT= contains one nonblank line. Its eight
-comma-separated names match =F09D3A.DCT= exactly in order. The library's
-=_read_dat_with_dct= returns those eight columns and zero rows. The native
-field audit now retains the eight names under =metadata_only= and counts
-no examined records from this file. The earlier =no_columns= status arose
-when skipping the header left the audit with no data chunks.
-
-The empty extract cannot establish whether the question was asked,
-whether anyone was eligible or whether records are missing from the
-release. It supplies no responses on which to infer a missing-value code.
-
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -1987,3 +1974,16 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   went from no harvest to 5 =Sac gros=, and E2_439011 =Maïs en grain= to 1 =Sac
   moyen=, totals that leave out the decoded disposition.  =_/derivations.yml=
   still says 9,999 "enters the sum as recorded", which stays true.
+
+* 1987-88 CILSS header without records (GH #1983, 2026-12-16)
+
+=1987-88/Data/F09D3A.DAT= contains one nonblank line. Its eight
+comma-separated names match =F09D3A.DCT= exactly in order. The library's
+=_read_dat_with_dct= returns those eight columns and zero rows. The native
+field audit now retains the eight names under =metadata_only= and counts
+no examined records from this file. The earlier =no_columns= status arose
+when skipping the header left the audit with no data chunks.
+
+The empty extract cannot establish whether the question was asked,
+whether anyone was eligible or whether records are missing from the
+release. It supplies no responses on which to infer a missing-value code.

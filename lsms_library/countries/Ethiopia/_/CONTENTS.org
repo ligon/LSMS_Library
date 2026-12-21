@@ -6001,6 +6001,46 @@ values move, 0 elsewhere (559 tables, 2,345 wave inputs); 0 of 44
 =derivations.yml= and this file are not build inputs.
 
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2015-16/Data/sect10_hh_w3.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2015-16 | 11 |
+| =2013-14/Data/sect10_hh_w2.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2013-14 | 5 |
+| =2011-12/Data/sect3_hh_w1.dta= | =hh_s3q22= | 97 | =anthropometry.Weight= | 2011-12 | 3 |
+| =2015-16/Data/sect3_hh_w3.dta= | =hh_s3q22= | 99 | =anthropometry.Weight= | 2015-16 | 1 |
+| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2011-12 | 1 |
+| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q05= | 98 | =people_last7days.SB_hrs= | 2011-12 | 3 |
+| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2011-12 | 1 |
+| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2013-14 | 2 |
+| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2013-14 | 4 |
+| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2015-16 | 1 |
+| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2015-16 | 1 |
+| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2015-16 | 4 |
+
+- =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
+  one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
+  that column.  The work dummy =ethiopia.py= recodes from those hours (=_dummy=)
+  does NOT become NA: =Series.mask= treats an NA condition as a match, so blank
+  hours serve the dummy False.  That is already so for every blank hours cell
+  (base: 4,187-4,591 per activity and wave, all False); the decode adds 17
+  persons (farm 2, SB 6, wage 9) whose dummy goes from True to False.  Waiting for
+  the maintainer (ledger §6); =_dummy= is not edited here.
+- =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
+  the next values below are 95 and 91.
+- NOT decoded, waiting for the maintainer (ledger §6): =plot_features= elevation
+  =plot_srtm= 999 in the Y2 and Y3 plot geovariables (ranks 194, 195).  It is a
+  World Bank raster value with 997 and 998 next to it, not a survey answer.
+- NOT decoded: =nutrition= values (ranks 125, 130, 175, 182, 185) are computed
+  products (quantities x food composition), with no source cell.
+
 * 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
 
 =Country('Ethiopia').food_expenditures(basis='total')= (and the =Feature=
@@ -6078,43 +6118,3 @@ Conversely, a blank flag does not show that Section 5 was answered on that conta
 Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
 If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
 No served value changes.
-
-* 2026-12-21 -- Code-shaped values decoded under GH #2161
-
-Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
-queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
-missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
-code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served.  Decoded at the read, tier B, in this country's first curated
-file (=_/missing_codes.yml=):
-
-| source file | variable | code | served as | wave | cells |
-|-
-| =2015-16/Data/sect10_hh_w3.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2015-16 | 11 |
-| =2013-14/Data/sect10_hh_w2.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2013-14 | 5 |
-| =2011-12/Data/sect3_hh_w1.dta= | =hh_s3q22= | 97 | =anthropometry.Weight= | 2011-12 | 3 |
-| =2015-16/Data/sect3_hh_w3.dta= | =hh_s3q22= | 99 | =anthropometry.Weight= | 2015-16 | 1 |
-| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2011-12 | 1 |
-| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q05= | 98 | =people_last7days.SB_hrs= | 2011-12 | 3 |
-| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2011-12 | 1 |
-| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2013-14 | 2 |
-| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2013-14 | 4 |
-| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2015-16 | 1 |
-| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2015-16 | 1 |
-| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2015-16 | 4 |
-
-- =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
-  one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
-  that column.  The work dummy =ethiopia.py= recodes from those hours (=_dummy=)
-  does NOT become NA: =Series.mask= treats an NA condition as a match, so blank
-  hours serve the dummy False.  That is already so for every blank hours cell
-  (base: 4,187-4,591 per activity and wave, all False); the decode adds 17
-  persons (farm 2, SB 6, wage 9) whose dummy goes from True to False.  Waiting for
-  the maintainer (ledger §6); =_dummy= is not edited here.
-- =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
-  the next values below are 95 and 91.
-- NOT decoded, waiting for the maintainer (ledger §6): =plot_features= elevation
-  =plot_srtm= 999 in the Y2 and Y3 plot geovariables (ranks 194, 195).  It is a
-  World Bank raster value with 997 and 998 next to it, not a survey answer.
-- NOT decoded: =nutrition= values (ranks 125, 130, 175, 182, 185) are computed
-  products (quantities x food composition), with no source cell.

@@ -7749,26 +7749,6 @@ Recorded, not resolved:
   conflict and the release records no harvest month or year to settle it, so
   =crop_visit_reference('2009-10', ...)= still raises.
 
-* plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
-
-The 2013-14 =plot_features.py= wrapper reads =hh= (correctly), but its comment
-called AGSEC2A's integer =HHID= "an internal section index that does NOT match
-sample's i". It is the same household id stored as an integer: ='H'=, leading
-zeros and dashes removed (=1100401= is =H00110-04-01=), and
-=uganda._format_agsec_hhid= decodes it reversibly, as its docstring says. On the
-held files the decoded =HHID= equals =hh= on all 4,142 AGSEC2A and 1,294 AGSEC2B
-rows, and the conversion round-trips. The comment now says that, and separates
-this within-wave formatting from cross-wave linkage (=updated_ids= / =id_walk=,
-applied by the framework after the build). The wrapper still reads =hh=; its
-output is unchanged.
-
-Editing the script moves its bytes, and =data_scheme.yml='s =Independent Wave
-Leaves= pins each =plot_features.py= by sha256: a stale pin silently stops that
-wave being admitted to the owned publication path (=_OwnedWaveScope.admits=).
-The 2013-14 pin is moved from =1f522d2a...c74548= to =e98b1e69...892b63=, and
-=tests/test_gh2103_uganda_2013_hhid_and_leaf_pins.py= now checks every pin
-against its script.
-
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -7802,3 +7782,23 @@ file (=_/missing_codes.yml=):
 - NOT decoded: =nutrition= values and =shocks.Onset= are computed.
 - =tests/test_nonfood_expenditures_schema.py= pins the 2019-20 non-food total; it
   moves by the decoded 9,999.
+
+* plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
+
+The 2013-14 =plot_features.py= wrapper reads =hh= (correctly), but its comment
+called AGSEC2A's integer =HHID= "an internal section index that does NOT match
+sample's i". It is the same household id stored as an integer: ='H'=, leading
+zeros and dashes removed (=1100401= is =H00110-04-01=), and
+=uganda._format_agsec_hhid= decodes it reversibly, as its docstring says. On the
+held files the decoded =HHID= equals =hh= on all 4,142 AGSEC2A and 1,294 AGSEC2B
+rows, and the conversion round-trips. The comment now says that, and separates
+this within-wave formatting from cross-wave linkage (=updated_ids= / =id_walk=,
+applied by the framework after the build). The wrapper still reads =hh=; its
+output is unchanged.
+
+Editing the script moves its bytes, and =data_scheme.yml='s =Independent Wave
+Leaves= pins each =plot_features.py= by sha256: a stale pin silently stops that
+wave being admitted to the owned publication path (=_OwnedWaveScope.admits=).
+The 2013-14 pin is moved from =1f522d2a...c74548= to =e98b1e69...892b63=, and
+=tests/test_gh2103_uganda_2013_hhid_and_leaf_pins.py= now checks every pin
+against its script.

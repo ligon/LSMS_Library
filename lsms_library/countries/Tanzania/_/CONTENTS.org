@@ -4781,6 +4781,25 @@ and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
 Tanzania fill today (131 fills either way).  The Region labels' own source
 (cluster code prefix or a reported region) was not checked.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2008-15/Data/upd4_hh_v.dta= | =hv_10= | 77 | =anthropometry.MUAC= | 2014-15 | 1 |
+| =2008-15/Data/upd4_hh_j1.dta= | =hj_04= | 999 | =food_acquired.Expenditure= | 2014-15 | 1 |
+
+- =hv_10= 77 is a mid-upper-arm circumference in centimetres; the next value
+  below is 21.
+- NOT decoded, waiting for the maintainer: =HH.Geovariables_Y2= =soil01= 999
+  (=plot_features= elevation), a raster value, not a survey answer.
+
 * 2026-12-18 -- 2019-20 plot_labor: family days from =AG_SEC_3A_time.dta= (GH #2003)
 
 The NPS-SDD release splits the long-rains family-labor block over two
@@ -4863,22 +4882,3 @@ and the docstrings of five country scripts under =_/= (=plot_labor.py=,
 =people_last7days.py=).  A country =_/*.py= is an input to every Tanzania
 wave hash.  The measured hashes are in
 =.coder/ledger/sweep-tanzania-20261218.md=.
-
-* 2026-12-21 -- Code-shaped values decoded under GH #2161
-
-Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
-queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
-missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
-code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served.  Decoded at the read, tier B, in this country's first curated
-file (=_/missing_codes.yml=):
-
-| source file | variable | code | served as | wave | cells |
-|-
-| =2008-15/Data/upd4_hh_v.dta= | =hv_10= | 77 | =anthropometry.MUAC= | 2014-15 | 1 |
-| =2008-15/Data/upd4_hh_j1.dta= | =hj_04= | 999 | =food_acquired.Expenditure= | 2014-15 | 1 |
-
-- =hv_10= 77 is a mid-upper-arm circumference in centimetres; the next value
-  below is 21.
-- NOT decoded, waiting for the maintainer: =HH.Geovariables_Y2= =soil01= 999
-  (=plot_features= elevation), a raster value, not a survey answer.

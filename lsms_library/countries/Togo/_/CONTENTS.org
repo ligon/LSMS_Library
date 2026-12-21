@@ -1835,29 +1835,6 @@ written record of that decision is the generated tier-A table.  =_/missing_codes
 entry on a code the generated table holds.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build
 input).
 
-* 2026-12-18 -- =plot_features= refuses a declared wave with no parquet (GH #1736)
-
-=_/plot_features.py= looped over a hardcoded =WAVES = ['2018', '2021-22']= with =try: ...
-except Exception: continue=, so since 2021-22 was wired (GH #1697) a wave whose script failed or
-never ran was dropped silently and the other served alone.  It now takes Senegal's form (GH
-#1287, =6d4477c9d=): it loops over =Country('Togo').waves=, skips a wave whose metadata declares
-no =plot_features= before any read, and raises =FileNotFoundError= naming a declared wave whose
-parquet is absent under =data_root()=.  A reader error now propagates instead of being read as
-absence.  Pinned by =tests/test_togo_benin_plot_concatenator_refusal.py= (synthetic: the real
-script run under =runpy= with the reader and writer stubbed).  The served table does not change.
-
-Two stale comments, recorded above for "the next edit", are corrected with it:
-- the docstring of =2021-22/_/plot_inputs.py= no longer says 2018 serves the gift question
-  (2018 reads =s16bq08= since 2026-11-13);
-- the note above =harmonize_seed_crop= in =_/categorical_mapping.org= now says grappe 101 /
-  menage 9's 16 Charrette of tuber cuttings were a gift and its 3 Charrette of other seed were
-  bought, as the file records.
-
-*Cost:* =_/plot_features.py= and =_/categorical_mapping.org= are hashed whole into every Togo
-table's input hash, and =2021-22/_/plot_inputs.py= into every 2021-22 one, so every Togo table
-re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
-Togo already.
-
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -1885,3 +1862,26 @@ Added the same day, after the read trace found its source:
 
 =2018/_/nonfood_expenditures.py= serves =s09?q03= directly, one row per
 item, so the decode serves that one amount as NA.
+
+* 2026-12-18 -- =plot_features= refuses a declared wave with no parquet (GH #1736)
+
+=_/plot_features.py= looped over a hardcoded =WAVES = ['2018', '2021-22']= with =try: ...
+except Exception: continue=, so since 2021-22 was wired (GH #1697) a wave whose script failed or
+never ran was dropped silently and the other served alone.  It now takes Senegal's form (GH
+#1287, =6d4477c9d=): it loops over =Country('Togo').waves=, skips a wave whose metadata declares
+no =plot_features= before any read, and raises =FileNotFoundError= naming a declared wave whose
+parquet is absent under =data_root()=.  A reader error now propagates instead of being read as
+absence.  Pinned by =tests/test_togo_benin_plot_concatenator_refusal.py= (synthetic: the real
+script run under =runpy= with the reader and writer stubbed).  The served table does not change.
+
+Two stale comments, recorded above for "the next edit", are corrected with it:
+- the docstring of =2021-22/_/plot_inputs.py= no longer says 2018 serves the gift question
+  (2018 reads =s16bq08= since 2026-11-13);
+- the note above =harmonize_seed_crop= in =_/categorical_mapping.org= now says grappe 101 /
+  menage 9's 16 Charrette of tuber cuttings were a gift and its 3 Charrette of other seed were
+  bought, as the file records.
+
+*Cost:* =_/plot_features.py= and =_/categorical_mapping.org= are hashed whole into every Togo
+table's input hash, and =2021-22/_/plot_inputs.py= into every 2021-22 one, so every Togo table
+re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
+Togo already.
