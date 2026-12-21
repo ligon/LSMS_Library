@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 import importlib.util
 from pathlib import Path
+import numbers
+import re
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as _tools
@@ -45,21 +47,52 @@ def sample(df):
     return _carry_ihps_stratum(df, country_dir=_COUNTRY_SOURCE.parents[1])
 
 # --- FAO FIES (food_security) -------------------------------------------
-# HH_MOD_T carries the FAO Food Insecurity Experience Scale 8-item battery
-# in vars hh_t13..hh_t20 (FAO order).  Value labels: {NO, YES, DON'T KNOW,
-# REFUSED}.  Binarize yes->True, no->False; DON'T KNOW / refused / NaN -> NA.
-# Recall period: last 12 months.
+# Cross_Sectional/HH_MOD_T.dta carries the FAO Food Insecurity Experience Scale
+# 8-item battery in vars hh_t13..hh_t20 (FAO order).  Recall period: last 12
+# months.  Binarize yes->True, no->False; DON'T KNOW / refused / NaN -> NA.
+#
+# The IHS5 codebook (GH #2078).  The released file's value labels are
+# {1: NO, 2: YES, 3: DON'T KNOW, 4: REFUSED}
+# on all eight items (md5 57ae102d45689414646523a389e9331d, read 2026-12-20).  The
+# Wave path reads the labels, so the helper normally sees words.  An
+# UNLABELLED code (1, '1', 1.0, '1.0') is decoded by this codebook, and 1 is
+# NO here.  IHPS 2013 (2013-14/_/mapping.py) codes the same items 1 YES, 2 NO,
+# the reverse, so a digit is never read through the label words.  A number
+# the codebook does not list raises FiesCodeError instead of reading as a
+# missing answer.
+_FIES_CODES = {1: False, 2: True, 3: pd.NA, 4: pd.NA}
+_FIES_NUMERIC = re.compile(r'[+-]?\d+(?:\.\d*)?')
+
+
+class FiesCodeError(Exception):
+    """A numeric FIES answer that the IHS5 codebook does not list (GH #2078)."""
+
+
+def _fies_code(code):
+    """Decode one unlabelled IHS5 code: 1 no, 2 yes, 3 / 4 missing."""
+    if float(code).is_integer() and int(code) in _FIES_CODES:
+        return _FIES_CODES[int(code)]
+    raise FiesCodeError(
+        f"FIES answer {code!r} is not an IHS5 code (1 no, 2 yes, 3 DON'T KNOW, "
+        f"4 refused); see Malawi/_/CONTENTS.org (GH #2077, #2078)")
+
 
 def _fies_yesno(x):
-    """Map a single FIES item (string label) to a nullable boolean."""
+    """Map a single FIES item (label or IHS5 code) to a nullable boolean."""
+    if isinstance(x, (bool, np.bool_)):
+        return bool(x)
     if pd.isna(x):
         return pd.NA
+    if isinstance(x, numbers.Real):
+        return _fies_code(x)
     s = str(x).strip().lower()
-    if s in ('yes', '1', 'true', 'oui'):
+    if s in ('yes', 'true', 'oui'):
         return True
-    if s in ('no', '2', 'false', 'non'):
+    if s in ('no', 'false', 'non'):
         return False
-    # "DON'T KNOW", "refused", and anything unexpected -> missing
+    if _FIES_NUMERIC.fullmatch(s):
+        return _fies_code(float(s))
+    # "DON'T KNOW", "refused", and any other text -> missing
     return pd.NA
 
 def fies_yesno(row):
