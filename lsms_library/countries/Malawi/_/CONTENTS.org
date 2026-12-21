@@ -7408,6 +7408,39 @@ labels say "How much came from own-production? QUANTITY", and its only
 money variable is =hh_g05= "How much did you spend? MK").  A cell takes the
 weaker tier of its files.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in non-purchase rungs =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)=
+(=transformations.food_acquired_valued=) now read Site Q's verdict on a
+quantity, in either tail (=quantity_audit.implausible_quantities=, the
+predicate the purchase-gap rung applies under ruling R11), in two places. A
+purchase whose quantity Site Q flags no longer supplies a price (ruling
+Q-2084, the full donor rule, maintainer 2026-12-20). A produced or gifted
+acquisition whose own quantity Site Q flags is left unvalued and counted
+(ruling Q-2084r, maintainer 2026-12-21, "Blank and count, like R11"): per
+tail in =attrs['valuation_sources']= (=candidates_quantity_implausibly_high=
+and =_low=), in =attrs['valuation_withheld_candidates']= with the amount a
+rung would have filled, and per role in the total-basis coverage. Both are
+read-path rules in the library: no configuration of this country changed
+and no cache hash moved.
+
+Measured in MWK, each rule against its own base. The two overlap (a row the
+donor rule repriced can then be left blank), so they do not add.
+
+- Donor rule (warm private root, the sweep's =5569ab5b8= plus =af1997cd9=
+  against the same plus the rule): 508 purchases withheld. =median_price=
+  reprices 421 rows in all six waves (2024-25 156), none left unvalued,
+  total +37,487.21. =own_price= leaves 2 unvalued in 2024-25 (180,001),
+  which =('own_price', 'median_price')= prices at the median; that tuple
+  moves 404 rows, total -141,211.79.
+- Recipients (cold private root, =ef6d7bbe4= against the same plus the
+  rule): 66 acquisitions withheld (32 high, 34 low; 51 in kind, 15 produced;
+  2004-05 8, 2010-11 8, 2013-14 12, 2016-17 2, 2019-20 14, 2024-25 22).
+  =median_price= had priced 64 of them: its total goes 1,172,989,201.72 ->
+  1,140,616,247.79 (-32,372,953.93, of which 2024-25 -29,518,944.76).
+  =own_price= had priced 6, all 2024-25 (-6,806,850). The tuple loses
+  29,754,802.72.
 
 * 2026-12-11 -- 2024-25 plot_features: Module C area by the older-wave rule (GH #1275, R24 a)
 

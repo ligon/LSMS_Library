@@ -4760,6 +4760,51 @@ The other eight illustrate why a scale comparison adds information.
 These amounts measure exposure.  The release does not establish which
 answer to correct.  No source value is replaced with a total.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in non-purchase rungs =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)=
+(=transformations.food_acquired_valued=) now read Site Q's verdict on a
+quantity, in either tail (=quantity_audit.implausible_quantities=, the
+predicate the purchase-gap rung applies under ruling R11), in two places. A
+purchase whose quantity Site Q flags no longer supplies a price (ruling
+Q-2084, the full donor rule, maintainer 2026-12-20). A produced or gifted
+acquisition whose own quantity Site Q flags is left unvalued and counted
+(ruling Q-2084r, maintainer 2026-12-21, "Blank and count, like R11"): per
+tail in =attrs['valuation_sources']= (=candidates_quantity_implausibly_high=
+and =_low=), in =attrs['valuation_withheld_candidates']= with the amount a
+rung would have filled, and per role in the total-basis coverage. Both are
+read-path rules in the library: no configuration of this country changed
+and no cache hash moved.
+
+Measured in TZS, each rule against its own base. The two overlap (a row the
+donor rule repriced can then be left blank), so they do not add.
+
+- Donor rule (warm private root, the sweep's =5569ab5b8= plus =af1997cd9=
+  against the same plus the rule): 181 purchases withheld. =median_price=
+  reprices 798 rows (2020-21 423, 2014-15 235, ...), none left unvalued,
+  total -264,343.40. =own_price= leaves 2 unvalued (1,800,001; 2012-13 and
+  2019-20), which =('own_price', 'median_price')= prices at the median; that
+  tuple moves 792 rows, total -2,060,478.18.
+- Recipients (cold private root, =ef6d7bbe4= against the same plus the
+  rule): 82 acquisitions withheld (30 high, 52 low; 57 produced, 25 in kind;
+  2008-09 21, 2010-11 4, 2012-13 2, 2014-15 17, 2020-21 38). =median_price=
+  had priced all 82: its total goes 1,063,318,171.96 -> 900,455,260.16
+  (-162,862,911.81, 15.3%; 2012-13's 2 rows -53,833,338.15, 2014-15
+  -42,772,579.40, 2020-21 -38,594,453.24, 2008-09 -19,962,533.97, 2010-11
+  -7,700,007.04). =own_price= had priced 4 (-987,448.33, nearly all
+  2008-09). The tuple loses 162,571,407.47.
+- The #1993 exposure table (the 2026-12-16 entry above, measured there on
+  =ade1c0a45=) moves: 78 of its Kg rows are withheld by the recipient rule,
+  among them the 13 forward rows Site Q flags high and 14 reverse rows.
+  Forward rows 21 -> 8 (2008-09 10 -> 4, 2014-15 6 -> 1, 2020-21 J1A 5 -> 3;
+  kg against g 19 -> 8, mixed dimensions 2 -> 0), reverse 24 -> 10, priced
+  Kg rows 64,349 -> 64,271, and the forward rows' share of the optional wave
+  total 10.81% / 12.93% / 8.22% -> 0.52% / 0.01% / 0.20% (TZS 64.1 million
+  -> 0.95 million; against =ef6d7bbe4=, whose shares differ from the table's
+  in the last digit). =tests/test_gh1993_tanzania_food_totals.py= pins the
+  new counts, and that no Site Q-high forward row is priced.
+
 * 2026-12-18 -- cluster_features District: 2020-21 =Mbozi= under two Region labels (GH #2147)
 
 The PR #2154 review counted Tanzania's =(t, District)= labels in

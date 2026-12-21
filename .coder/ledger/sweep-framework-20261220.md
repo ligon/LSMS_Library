@@ -587,7 +587,9 @@ Per item, below.
   date against 1 July 2013; EthiopiaRHS: not traced, said so).  Niger
   2021-22 declares the same fields as 2018-19 yet holds whole years; not
   traced, said so in its entry.  Placed after each country's roster or
-  Presence section (end of file for Ethiopia and EthiopiaRHS); merge-tree
+  Presence section (end of file for Ethiopia and EthiopiaRHS; Ethiopia's
+  moved on 2026-12-21 to before its #2141 entry, because `ethiopia-kg`
+  appends at the end of that file and the two conflicted); merge-tree
   clean against all twelve other lane tips then on origin (the conflict
   with `framework-g123` is `af1997cd9`'s, in `transformations.py` and
   `food_audit.py`; see "Merge-tree at the end").
@@ -816,14 +818,19 @@ Per item, below.
     and `docs/guide/country.md`'s Niger passage, which described the
     pre-ruling donor groups in the present tense (written at base,
     `e96540ae0`; stale since (b), so #2213 carries it unchanged).
-  - Per-country CONTENTS entries for the eight moving countries are not
-    written: the change is a framework rule on an opt-in `valuation=`,
-    recorded in AGENTS.md like R11 before it; the coordinator asked for the
-    AGENTS.md sentence and the Niger entry.  **Not done, against the
-    common file's "a dated entry per touched country"; needs a call:**
-    served pins did move (Mali, and `mwe-followup`'s Malawi), which is what
-    those entries are for.  The eight: Ethiopia, GhanaSPS, Guatemala,
-    Malawi, Mali, Nigeria, Panama, Tanzania.
+  - Per-country CONTENTS entries for the eight moving countries were not
+    written at first (a framework rule on an opt-in `valuation=`, recorded
+    in AGENTS.md like R11 before it).  **Done 2026-12-21, at the
+    coordinator's call:** one dated entry per country moved by either
+    rule, with both rules' counts (each against its own base; they
+    overlap, so they do not add): Ethiopia, GhanaSPS, Guatemala, Malawi,
+    Mali, Nigeria, Panama, Tanzania, and Cote d'Ivoire (recipient rule
+    only).  Niger's existing entry gained the recipient paragraph in the
+    Q-2084r commit.  Placed after each country's 2026-12-11 #828 entry
+    (Tanzania: after its #1993 entry, whose exposure table the recipient
+    rule moves); GhanaSPS, Guatemala and Panama at the end of the file,
+    which no lane edits; Cote d'Ivoire before its NSU-workbook entry,
+    because `ehcvm-b` appends at its end.
   - **Wider tests, after the commit.**  The run above was the (b) list.  The
     food-valuation files it lacked (`fw-val2-21c7c71`, head `21c7c7172`,
     on the Q-2104 candidate's root: `test_median_price_valuation`,
@@ -1467,6 +1474,39 @@ ruling Q-2084 (b), and add the Site Q half's Niger count (203 more
 purchases withheld, no served value moved; `fw-q2084s-5f00a1c`); the
 `cluster_features` and six-round fixes merged without conflict, as did
 `country.py` and the regenerated data-methods.md.
+
+### Re-scan 2026-12-21, after the #2084 CONTENTS entries (tips fetched then)
+
+Every `sweep/*` branch dated 2026-12-19 to 12-21 on origin, against this
+branch with the nine entries.  Two end-of-file conflicts were found first
+and removed by placement (Cote d'Ivoire against `ehcvm-b`; Ethiopia, the
+Q-2057 entry, against `ethiopia-kg`); the table is the result.
+
+| branch | tip | result |
+|---|---|---|
+| `sweep/a5-sale-screen-20261220` | `e43ea2f1a` | clean |
+| `sweep/cache-20261220` | `63ec2458c` | clean |
+| `sweep/calendar-20261220` | `2b3774cba` | clean |
+| `sweep/ehcvm-a-20261220` | `b95f77bdb` | clean |
+| `sweep/ehcvm-a-followup-20261221` | `eb03a8504` | clean |
+| `sweep/ehcvm-b-20261220` | `b1a72eac7` | clean |
+| `sweep/ehcvm-b-main-20261221` | `028757d9f` | clean |
+| `sweep/ethiopia-2192-20261220` | `8104131fa` | clean |
+| `sweep/ethiopia-kg-20261221` | `816980149` | clean |
+| `sweep/followups-pr-20261219` | `6024393cc` | clean |
+| `sweep/framework-g123-20261220` | `5569ab5b8` | clean |
+| `sweep/framework-g13-fix-20261221` | `ddb4944b7` | clean |
+| `sweep/input-partial-20261220` | `11c04b1c8` | clean |
+| `sweep/labor-gate-20261220` | `286a323c0` | clean |
+| `sweep/malawi-ethiopia-20261220` | `0d47d3c40` | clean |
+| `sweep/merge-queue-20261221` | `b2f476d09` | clean |
+| `sweep/mwe-followup-20261220` | `c88401677` | clean |
+| `sweep/nigeria-niger-20261220` | `ef887cb04` | clean |
+| `sweep/tanzania-followups-20261219` | `f4e2af1f4` | clean |
+| `sweep/trivial-20261221` | `b19d9b3f4` | clean |
+| `sweep/uganda-rulings-20261220` | `341da754e` | clean |
+| `sweep/uganda-u15-20261220` | `753004c2c` | clean |
+| `sweep/followups-20261219`, `sweep/review-followups-20261219` | `9667ebb97`, `d1ee0edca` | conflict in AGENTS.md, the metrology docs, Uganda CONTENTS.org and `test_metrology_reader.py`, already against base `04325397a`; neither is in `development`; not this lane's |
 
 ## Slips (for the coordinator)
 

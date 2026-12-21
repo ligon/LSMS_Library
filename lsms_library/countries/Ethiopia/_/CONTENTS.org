@@ -5892,6 +5892,64 @@ production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
 Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
 record say =not_asked=.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in non-purchase rungs =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)=
+(=transformations.food_acquired_valued=) now read Site Q's verdict on a
+quantity, in either tail (=quantity_audit.implausible_quantities=, the
+predicate the purchase-gap rung applies under ruling R11), in two places. A
+purchase whose quantity Site Q flags no longer supplies a price (ruling
+Q-2084, the full donor rule, maintainer 2026-12-20). A produced or gifted
+acquisition whose own quantity Site Q flags is left unvalued and counted
+(ruling Q-2084r, maintainer 2026-12-21, "Blank and count, like R11"): per
+tail in =attrs['valuation_sources']= (=candidates_quantity_implausibly_high=
+and =_low=), in =attrs['valuation_withheld_candidates']= with the amount a
+rung would have filled, and per role in the total-basis coverage. Both are
+read-path rules in the library: no configuration of this country changed
+and no cache hash moved.
+
+Measured in birr, each rule against its own base. The two overlap (a row the
+donor rule repriced can then be left blank), so they do not add.
+
+- Donor rule (warm private root, the sweep's =5569ab5b8= plus =af1997cd9=
+  against the same plus the rule): 124 purchases withheld. =median_price=
+  reprices 513 rows (2011-12 292, 2013-14 124, 2015-16 71, 2018-19 26), none
+  left unvalued, total +2,560.04. =own_price= leaves 3 unvalued in 2011-12
+  (37.41), which =('own_price', 'median_price')= prices at the median; that
+  tuple moves 508 rows, total +28,835.28.
+- Recipients (cold private root, =ef6d7bbe4= against the same plus the
+  rule): 36 acquisitions withheld (24 high, 12 low; 31 produced, 5 in kind;
+  2011-12 30, 2013-14 2, 2018-19 2, 2021-22 2). =median_price= had priced 32
+  of them: its total goes 21,536,668.97 -> 20,634,634.93 (-902,034.03, of
+  which 2011-12 -832,033.59). =own_price= had priced none. The tuple loses
+  the same 902,034.03.
+
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+ESS2 (2013-14) reads =Age= from the reported age and the Ethiopian-calendar
+birth date, against a nominal 1 July 2013 (=2013-14/_/mapping.py=; see "ESS2
+(2013-14): roster age and the household-cover interview date" above), so
+that wave's parquet holds fractions. The other waves hold whole years at the
+wave stage and do not move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 126,376 people, 533 are served a different =Age= (all in
+2013-14), and every one rounds back to the value served before; the index,
+the null pattern and the dtype are unchanged. In
+=household_characteristics=, 41 people cross an age bracket (12 of them
+across 4) and 5 become under 1; 38 households' age-and-sex counts change,
+none of them in total size, and no household is added. None is removed.
+
 * 2026-12-18 -- ESS1-3 household cover: the Section 5 "missing / incomplete" marks are not interview completion (GH #2141)
 
 The cover of each held household questionnaire (W1 =2_HH_Questionnaire_English.pdf=, W2 =Household_Questionnaire_English_wave2.pdf=, W3 =ESS3 HH Questionnaire_English.pdf=, PDF p. 2 in each) asks, after each of up to three contacts, Q16 / Q20 / Q24 "SECTIONS MISSING/INCOMPLETE AFTER 1ST / 2ND / 3RD INTERVIEW".
@@ -5920,28 +5978,3 @@ Conversely, a blank flag does not show that Section 5 was answered on that conta
 Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
 If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
 No served value changes.
-
-* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
-
-This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
-canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
-GH #2057 the country declaration rounded the served =Age= to a whole year
-before the canonical cast. Since the framework sweep of 2026-12-20
-(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
-correction, ruling Q-2057), a declared =int= on a column the canonical
-schema declares =float= for that table is served as =Float64= without
-rounding. No file of this country changed.
-
-ESS2 (2013-14) reads =Age= from the reported age and the Ethiopian-calendar
-birth date, against a nominal 1 July 2013 (=2013-14/_/mapping.py=; see "ESS2
-(2013-14): roster age and the household-cover interview date" above), so
-that wave's parquet holds fractions. The other waves hold whole years at the
-wave stage and do not move.
-
-Measured cold, development =04325397a= against the change, each in its own
-data root: of 126,376 people, 533 are served a different =Age= (all in
-2013-14), and every one rounds back to the value served before; the index,
-the null pattern and the dtype are unchanged. In
-=household_characteristics=, 41 people cross an age bracket (12 of them
-across 4) and 5 become under 1; 38 households' age-and-sex counts change,
-none of them in total size, and no household is added. None is removed.
