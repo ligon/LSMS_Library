@@ -320,3 +320,26 @@ def test_a_default_frame_does_not_list_the_harmonise_entries():
     assert K.HARMONISED_KEY not in (df.attrs.get("derivations") or {}).get("Mali", {})
     out = K.harmonise(df, "Mali")
     assert out.attrs["derivations"]["Mali"][K.HARMONISED_KEY]["rows"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Registration: canonical and per country
+# ---------------------------------------------------------------------------
+
+def _data_info():
+    return yaml.safe_load((Path(ll.__file__).parent / "data_info.yml").read_text())
+
+
+def _scheme(country):
+    text = (Path(countries_root()) / country / "_" / "data_scheme.yml").read_text()
+    text = re.sub(r"!make", "", text)
+    return yaml.safe_load(text)["Data Scheme"]
+
+
+def test_canonical_registration():
+    info = _data_info()
+    assert info["Index Info"]["index_info"]["consumption"] == "(t, v, i, Component, Basis, Variable)"
+    cols = info["Columns"]["consumption"]
+    assert {"Consumption", "HouseholdSize", "Period", "Prices", "PriceBase"} <= {
+        c for c, m in cols.items() if m.get("required")}
+    assert not any(m.get("monetary") for m in cols.values())
