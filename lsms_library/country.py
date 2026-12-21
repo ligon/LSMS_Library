@@ -4674,8 +4674,10 @@ class Country:
         (Tanzania offline); PR #2213 review.
         A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
-        ``median_price_valuation`` is unconditional, so every row is still
-        priced -- but it means the imputed price comes from a coarser market
+        ``median_price_valuation`` is unconditional, so the missing rungs
+        cost no row its price (rows the donor and Site Q rules withhold are
+        unvalued whatever the ladder, GH #2084) -- but it means the imputed
+        price comes from a coarser market
         than the caller may assume.  Ethiopia is the case in point: it degrades
         to fewer rungs than EPAR's own admin cascade.  So the rungs available
         and the rungs missing are BOTH named in a
@@ -4730,10 +4732,10 @@ class Country:
             full = list(VALUATION_GEO_LEVELS) + ['national']
             if not gap_rung:
                 consequence = (
-                    f"Every row is still priced (the national rung is an "
-                    f"unconditional fallback), but the imputed price is drawn "
-                    f"from a coarser market than the full {full} ladder would "
-                    f"give.")
+                    f"The missing rungs cost no row its price (the national "
+                    f"rung is an unconditional fallback), but the imputed "
+                    f"price is drawn from a coarser market than the full "
+                    f"{full} ladder would give.")
             else:
                 consequence = (
                     f"purchase_gap_median has no unconditional fallback: a gap "
@@ -4743,8 +4745,9 @@ class Country:
                     f"{full} ladder would give.")
                 if 'median_price' in named:
                     consequence = (
-                        "The rows median_price values are still all priced "
-                        "(its national rung is an unconditional fallback); "
+                        "The missing rungs cost no median_price row its "
+                        "price (its national rung is an unconditional "
+                        "fallback); "
                         + consequence)
             warnings.warn(
                 f"{self.name}/food_expenditures(valuation=...): geographic "

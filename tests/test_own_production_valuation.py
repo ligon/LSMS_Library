@@ -601,14 +601,18 @@ class TestDegradedLadder:
     @pytest.mark.parametrize('rungs', [None, 'own_price', 'median_price',
                                        ('own_price', 'median_price')])
     def test_the_wording_is_unchanged_without_the_gap_rung(self, rungs):
-        """GH #2147 changed the wording for purchase-gap calls only."""
+        """GH #2147 changed the wording for purchase-gap calls only.  GH #2084
+        (ruling Q-2084r) reworded the promise: the donor and Site Q rules
+        leave some rows unvalued whatever the ladder, so the warning says the
+        MISSING RUNGS cost no row its price, not that every row is priced."""
         assert self._message(self._stub(), rungs=rungs) == [
             "Nowhere/food_expenditures(valuation=...): geographic price ladder "
             "degraded.  Rungs available: ['v', 'Region', 'national']; not "
-            "available in cluster_features: ['District'].  Every row is still "
-            "priced (the national rung is an unconditional fallback), but the "
-            "imputed price is drawn from a coarser market than the full "
-            "['v', 'District', 'Region', 'national'] ladder would give."]
+            "available in cluster_features: ['District'].  The missing rungs "
+            "cost no row its price (the national rung is an unconditional "
+            "fallback), but the imputed price is drawn from a coarser market "
+            "than the full ['v', 'District', 'Region', 'national'] ladder "
+            "would give."]
         assert self._message(self._stub(fail=True), rungs=rungs) == [
             "Nowhere/food_expenditures(valuation=...): cluster_features is "
             "unavailable (FileNotFoundError('no such table')), so the price ladder "
@@ -624,9 +628,9 @@ class TestDegradedLadder:
         assert "['District']" in degraded
         assert 'purchase_gap_median has no unconditional fallback' in degraded
         assert 'stays blank' in degraded
-        assert ('median_price values are still all priced' in degraded) == (
+        assert ('cost no median_price row its price' in degraded) == (
             'median_price' in rungs)
-        assert 'Every row is still priced' not in degraded
+        assert 'cost no row its price' not in degraded
         [unavailable] = self._message(self._stub(fail=True), rungs=rungs)
         assert 'unavailable' in unavailable and 'national step' in unavailable
 

@@ -486,8 +486,9 @@ step. Check the original price sources before using a count as evidence
 of local coverage or precision.
 
 A cluster can identify the original sampling area even after households
-move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
-have no purchase donor in the recipient’s current district (GH #2085).
+move. In Malawi’s 2024–25 retained panel, 201 of 1,693 cluster valuations
+have no purchase donor in the recipient’s current district (GH #2085; 1,694
+before the Site Q recipient rule withheld one).
 For local price comparisons, check what `v` measures in that survey.
 
 ### EHCVM last purchases before harmonization

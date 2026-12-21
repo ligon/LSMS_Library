@@ -949,6 +949,28 @@ Per item, below.
   - Read-time cost: not timed.  The flags are the ones the donor rule
     already computes on every such call; the added work is one offer per
     withheld row.
+  - **Limit, not like R11: a multi-country `Feature()` does not carry the
+    count for every country.**  R11's counts reach a `Feature` result for
+    every country, through `food_purchase_coverage`'s `after_valuation`
+    block.  The recipient counts ride on `attrs['valuation_sources']` and
+    `attrs['valuation_withheld_candidates']`, which `feature._ATTRS_CARRIERS`
+    does not carry (nor `valuation_prior_donors`, since Group 3), and on the
+    total-basis coverage record, which exists only for the reviewed cells
+    (`_food_expenditure_coverage._REVIEWED_SOURCES`).  Measured on the warm
+    root (`fw-featvis-19c0cfa`, `fw-featvis2-19c0cfa`, at `19c0cfae0`,
+    `basis='total', valuation='median_price'`): a ONE-country `Feature`
+    keeps every attr (a one-frame concat has nothing to disagree with), so
+    Guatemala's `valuation_sources` reads 2 high / 40 low there as on a
+    `Country` call; `Feature(['Guatemala', 'Tanzania'])` drops
+    `valuation_sources`, `valuation_withheld_candidates` and
+    `valuation_prior_donors`, keeps `food_purchase_coverage` for both, and
+    keeps `food_expenditure_coverage` (with the per-role
+    `withheld_quantity_implausibly_*` counts) for Tanzania only.  So on a
+    pooled result the count is visible for the reviewed countries
+    (Ethiopia, Malawi, Mali, Niger, Nigeria, Tanzania) and not for
+    Guatemala, Panama, Cote d'Ivoire, GhanaLSS or Uganda.  Closing it is
+    one `_AttrsCarrier` entry (read path, 0 hashes); not built, for a
+    ruling.
   - Cross-lane: `mwe-followup`'s #2085 pin (Malawi 2024-25 v-level
     valuations) reads 1,693 rows and MWK 2,826,735.48 with this change
     (scratch merge with `c88401677`: that test fails on the pin, 84 others
@@ -1508,6 +1530,55 @@ Q-2057 entry, against `ethiopia-kg`); the table is the result.
 | `sweep/uganda-u15-20261220` | `753004c2c` | clean |
 | `sweep/followups-20261219`, `sweep/review-followups-20261219` | `9667ebb97`, `d1ee0edca` | conflict in AGENTS.md, the metrology docs, Uganda CONTENTS.org and `test_metrology_reader.py`, already against base `04325397a`; neither is in `development`; not this lane's |
 
+### Stale text after Q-2084r, and the softened #2157 sentence (2026-12-21)
+
+A sweep of the lane head for text the recipient rule makes false
+(`1,694`; "every row is still priced"; "unconditional"):
+
+- `docs/guide/country.md`: Malawi 2024-25's "201 of 1,694 cluster
+  valuations" (GH #2085) is 1,693 at this head.  Measured on the lane
+  alone (`fw-x2085l-19c0cfa`, warm root): 1,693 IHPS v-level valuations,
+  889 households, MWK 2,826,735.48; the same tree with `lsms_library` at
+  `ef6d7bbe4` reads 1,694 / 889 / 7,451,735.48.  The 201 is unchanged
+  (the scratch merge with `mwe-followup`, `fw-q2084r-ef6d7be`).
+- `ValuationLadderWarning`'s docstring, `_valuation_geo`'s docstring and
+  its degraded-ladder warning said every row is still priced.  The
+  national rung is still an unconditional fallback, but the donor and
+  Site Q rules now leave some rows unvalued whatever the ladder; the text
+  now says the missing rungs cost no row its price.  The two phrases
+  `test_purchase_gap_valuation.py::TestCountryPathLadderWording` checks
+  ("the national rung is an unconditional fallback", "purchase_gap_median
+  has no unconditional fallback") are kept.
+  `test_own_production_valuation.py::TestDegradedLadder` pinned the old
+  full message and the old "still all priced" phrase; its two tests
+  (five parametrised cases) failed on the reworded text
+  (`fw-lanefix-19c0cfa`: 5 failed, 270 passed, 2 skipped) and are updated
+  to the new wording, with the reason in the docstring.  Re-run on the
+  final tree (`fw-lanefix2-d1f788e`, `d1f788e69` + this commit's code and
+  tests): docgen check passes; 445 passed, 2 skipped over
+  own_production_valuation, purchase_gap_valuation, gh2084,
+  api_discoverability, pr_docs_lane, food_valuation_support and
+  food_expenditure_coverage.
+- Left alone: `transformations.py`'s EPAR comparison ("ours is an
+  unconditional fallback, so no row is left unvalued") describes
+  `median_price_valuation`'s national step, which Q-2084r does not touch
+  (the withholding is in `food_acquired_valued`, its caller).  It was
+  already loose before this lane: under `donor_keys` a row's national
+  cell may hold no donor (GH #1698), and an item with no priced row at
+  all is unvalued too.  Not reworded here; noted for the docs owner.
+
+Advisor's note on `ddb4944b7`: "any failure of a script-built table
+arrives as `CalledProcessError`" generalised from one measured case.
+Side branch `9d9498f89` narrows it to "a failing script behind a
+script-built table makes its `make` subprocess raise
+`CalledProcessError`" (docstring, doc_parts, data-methods.md, AGENTS.md,
+guide), checked on `fw-g13soft-ddb4944`: docgen check passes, hashes 0 of
+559 / 2,345 / 45 / 38, 18 passed.  Merged into the lane as `d1f788e69`
+(one AGENTS.md conflict, resolved to the lane's line with the softened
+clause).  The stale-text commit on top: `fw-lanefix-19c0cfa` (19c0cfae0
++ the same code diff): docgen check passes, hashes 0 of 559 / 2,345 / 45
+/ 38.
+
 ## Slips (for the coordinator)
 
 - **Closing keywords in two published commit messages**, against the "(issue
@@ -1801,7 +1872,8 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 > Framework sweep, 2026-12-20, group 4 (`sweep/framework-20261220`).
 > Groups 1-3 merged as #2213 (with its round-1 review fixes,
 > `sweep/framework-g13-fix-20261221`, merged into this branch at
-> `1a3acc70e`); GitHub `development` is merged into this
+> `1a3acc70e` and, with its narrowed script-failure sentence, at
+> `d1f788e69`); GitHub `development` is merged into this
 > branch at [merge SHA], conflicts resolved to this branch's text (the
 > Q-2084 lines in `transformations.py`, `food_audit.py`,
 > `tests/test_gh2084_prior_donor_report.py`, AGENTS.md and Niger's
@@ -1858,6 +1930,15 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 >   #1983's 2014-15 Feature total (108,528 -> 108,506 rows, XOF
 >   253,256,251.59 -> 223,627,807.30) and Tanzania #1993's exposure table
 >   (forward rows 21 -> 8; no Site Q-high forward row is priced).
+>   The degraded-ladder `ValuationLadderWarning` no longer promises that
+>   every row is priced; it says the missing rungs cost no row its price
+>   (two wording tests updated).  A multi-country `Feature` result
+>   carries the per-role counts only for the reviewed countries (through
+>   `food_expenditure_coverage`); `valuation_sources` and
+>   `valuation_withheld_candidates` are not in `_ATTRS_CARRIERS`, so
+>   Guatemala, Panama, Cote d'Ivoire, GhanaLSS and Uganda show theirs on a
+>   `Country` or one-country `Feature` call only (measured; carrying them
+>   is one entry, not built).
 > - #2012 / #2083: dtypes only (the Wave API's bool and number columns; at
 >   the Country API Senegal `plot_inputs`' `*_unlisted` flags and Mali
 >   `household_roster.MonthsSpent`); values and nulls equal.
@@ -1869,7 +1950,9 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 > (Mali 2014-15's `median_price` total, XOF +961.43, `9607a78bb`).
 > **Cross-lane:** `mwe-followup`'s #2085 test pins Malawi 2024-25's
 > v-level valuations (1,694 rows, MWK 7,450,487.98); with this branch they
-> read 1,693 rows and MWK 2,826,735.48 (the full donor rule +1,247.50, by
+> read 1,693 rows and MWK 2,826,735.48 (also on this branch alone,
+> `fw-x2085l-19c0cfa`; the guide's "201 of 1,694" now reads 1,693) (the
+> full donor rule +1,247.50, by
 > revert; the recipient rule withholds one v-level valuation, -4,625,000;
 > households, District and Region unchanged), so the second of the two PRs
 > to merge moves them; mutants for every item killed except the
