@@ -255,6 +255,36 @@ Every mutant is caught.
 
 TESTRUNS-FOLLOW
 
+## §7 Merge with the other lanes
+
+`scripts-ugr/u15_mt.sh` (fresh node clones of the mirror; `git merge-tree
+--write-tree`), then `scripts-ugr/u15_mtt.sh` (a LOCAL, unpublished merge
+commit in a node clone, and the overlapping tests on that tree).
+
+merge-tree at this branch's `25cbe727c` (the last commit that touches a file
+outside this ledger; step `ug15-mt3`):
+
+| lane | head | files both sides touch (since `04325397a`) | result |
+|---|---|---|---|
+| `sweep/a5-sale-screen-20261220` | `e43ea2f1a` | `Uganda/_/CONTENTS.org`, `quantity_audit.py` | clean, tree `b368f05e5` |
+| `sweep/input-partial-20261220` | `4a3bcecfc` | `transformations.py` | clean, tree `69a405938` |
+| `sweep/framework-20261220` | `5f00a1cf1` | `data_info.yml`, `transformations.py`, `test_crop_kg_factor.py`, both `test_gh1288_uganda_*` | clean, tree `d945525d7` |
+| `development` | `2508f0483` | `.coder/ledger/uganda-rulings-20261219.md` (via #2206's base) | clean, tree `2c148562c` |
+
+The earlier runs at `c9374b05d` (steps `ug15-mt`, `ug15-mt2`) were clean too,
+against a5 `e43ea2f1a`, framework `de7cdc557` and `5f00a1cf1`, and
+input-partial `e45e21910`. Every commit after `25cbe727c` touches only this
+ledger, which no other branch has.
+
+Tests on the merged trees (merge of `c9374b05d` with the lane; the lanes moved
+during the day, so each row names the head it merged):
+
+| lane head merged | step | files | result |
+|---|---|---|---|
+| a5 `e43ea2f1a` | `ug15-mta5` | 15: the new U15 test, both `test_gh1288_uganda_*`, eight Site Q suites, `test_derivations`, the leaf-pin test, `test_crop_kg_factor`, `test_a5_sale_above_harvest` | 345 passed, 1 skipped |
+| framework `5f00a1cf1` | `ug15-mtfw` | the same 14 shared files plus `test_gh1906_feature_audit_harness`, `test_gh1970_feature_audit_routing` | 441 passed, 1 skipped |
+| input-partial `cff6d8509` | `ug15-mtip` | the same 14 plus `test_partial_input_plots`, `test_1696_dap_catchall_nitrogen`, `test_gh1190_selected_farm_carrier` | 413 passed, 1 skipped |
+
 ## §8 Residual issue drafts R9 and R10 (final text)
 
 Asked by the coordinator 2026-12-20: check that both drafts are final and
@@ -262,10 +292,12 @@ write "the maintainer" for the handle. Both texts are below and in
 `/global/scratch/users/ligon/tmp/sue-compute/out/drafts/uganda-R9-R10-final-20261220.md`.
 They are NOT on the rulings branch (#2206 takes no more commits). Changes from
 round 2: R9 now says "Ruled by the maintainer" where round 2 gave the maintainer's GitHub handle; R10 records the G11
-ruling and the count it lacked: of the 1,439 2011-12 people WITH an age
-recorded 'Left permanently', 762 pass the residence filter (747 with `h2q5`
-1-12 months, 15 under a year old), in 413 households (step `ug15-r10`,
-`scripts-ugr/u15_r10.py`, raw `GSEC2`).
+ruling and the count it lacked. On the served 2011-12 roster joined to raw
+`h2q7` by `PID`, 1,501 members with an age left permanently, and 798 of them
+(445 households) pass the residence filter with a sex, so they are counted in
+household size today (step `ug15-r10b`, `scripts-ugr/u15_r10b.py`). On the raw
+file by `h2q8` alone the figures are 1,439 and 762: 747 with `h2q5` 1-12
+months and 15 under a year old (step `ug15-r10`, `scripts-ugr/u15_r10.py`).
 
 ### R10. New issue (cross-country, tier B)
 
@@ -280,12 +312,12 @@ who have left, so the age drop has been filtering out departures.
 Uganda 2011-12 (`GSEC2`):
 - 1,297 blank-age people pass the residence filter (`h2q5` 1-11 months). Of
   them, `h2q7` says 1,165 left permanently and 81 are guests.
-- 1,439 people WITH an age are recorded 'Left permanently' (by the raw `h2q8`,
-  leaving out the 108 ages of 99 with no birth year). Applying the residence
-  filter's rule to the raw file, 762 of them pass it: 747 with `h2q5` 1-12
-  months and 15 under a year old, in 413 households. If the served roster
-  agrees, they are counted today in household size and in an age bracket.
-  That has not been measured on the served roster.
+- Members WITH an age who 'Left permanently' are counted too. On the served
+  `household_roster`, joined to the raw `h2q7` by `PID` (20,947 of 21,487
+  members join; 415 raw rows share a `PID`), 1,501 members with an age are
+  'Left permanently'. 798 of them, in 445 households, pass the residence
+  filter and have a sex, so they are counted today in household size and in
+  an age bracket. (On the raw file by `h2q8` alone: 1,439, of whom 762 pass.)
 
 Nigeria (no residence column):
 - W3 `s1q4` 'still a member?' is NO on exactly the 5,268 blank ages of 2015Q3.
@@ -381,7 +413,9 @@ option (a'): a Farm-level row, with the consumers adjusted. Built on #2206
 - `transformations.farm_size`, 2018-19: 763 -> 1,566 households, 727.3 ->
   2,008.3 ha. Other waves unchanged.
 - `transformations.nb_plots` leaves `Farm-level` rows out in every country,
-  as `data_info.yml` already says a count of plots must. It reports them in
+  as `data_info.yml` already says a count of plots must. By a search of the
+  country configs, only this script writes a `Farm-level` row into
+  `plot_features` today; other countries' served frames were not measured. It reports them in
   `attrs['farm_level_excluded']`. Its counts are unchanged in every Uganda
   wave.
 - Site Q leaves `Farm-level` rows out of the `plot_features.Area` screen in
@@ -394,8 +428,10 @@ option (a'): a Farm-level row, with the consumers adjusted. Built on #2206
 - Every previously held parcel "remained the same".
 - Its count of previously held parcels equals the 2015-16 parcel count.
 - Every 2015-16 parcel has an area.
-- No unchanged parcel is served an area of its own. This sixth condition is
-  this branch's addition to the design; it refuses no household today.
+- No unchanged parcel is served an area of its own. This sixth condition
+  (the seventh gate in the counts below and in CONTENTS) is this branch's
+  addition, not the ruling's. It refuses no household today, and a reviewer
+  may strike it.
 
 Waterfall of the 1,921 households with an unchanged parcel: 37 / 134 / 3 /
 115 / 739 / 1 / 0 refused, 892 carried (the design's counts, reproduced).
@@ -415,6 +451,10 @@ head, private roots):
   cold build, an `UnchangedCarryWarning` on stderr also reports them.
 - They do not reach `Country('Uganda').plot_features()`. The API discloses
   the carry through `Derivation` and `attrs['derivations']` (892 rows).
+
+**Build inputs.** The 2018-19 `plot_features` build now also reads 2018-19
+`GSEC1` and 2015-16 `AGSEC2A` / `AGSEC2B`. The script names them as string
+literals, so the wave hash covers them.
 
 **Cache.**
 - Every Uganda hash moves: 28 of 559 tables and 224 of 2,345 waves. No other
@@ -436,11 +476,11 @@ head, private roots):
   static and held. Six mutants: every one is caught.
 - `tests/test_gh1288_uganda_seven_plot_wave_sources.py`: the synthetic
   2018-19 fixture gains the size-change column.
-- Suite results: TESTRUNS-PR.
+- TESTRUNS-PR
 
-**Merge.** `git merge-tree` against `sweep/a5-sale-screen-20261220`
-(`e43ea2f1a`) and `sweep/framework-20261220` (`de7cdc557`) is clean. The
-overlapping tests pass on each merged tree. `sweep/input-partial-20261220`
-was not yet in the mirror when checked.
+**Merge.** `git merge-tree` against the a5 (`e43ea2f1a`), input-partial
+(`4a3bcecfc`) and framework (`5f00a1cf1`) lanes is clean, and against
+`development`. The overlapping tests pass on each merged tree (a5 345, framework
+441, input-partial 413 passed). Ledger §7 has the trees and the test lists.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
