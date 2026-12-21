@@ -207,6 +207,74 @@ class TestRegistration:
             assert "from lsms_library.crop_disposition import" not in text
 
 
+ETHIOPIA_MODULE = ROOT / "countries" / "Ethiopia" / "_" / "ethiopia_crop_disposition.py"
+ETHIOPIA_WAVES = ("2011-12", "2013-14", "2015-16", "2018-19", "2021-22")
+
+
+def _ethiopia_namespace():
+    import runpy
+    return runpy.run_path(str(ETHIOPIA_MODULE))
+
+
+class TestEthiopiaRegistration:
+    """Ethiopia section 11, what each wave asks (questionnaires, GH #2125)."""
+
+    @pytest.fixture(scope="class")
+    def waves(self):
+        return _ethiopia_namespace()["WAVES"]
+
+    def test_every_wave_is_read(self, waves):
+        assert tuple(waves) == ETHIOPIA_WAVES
+
+    def test_uses_by_wave(self, waves):
+        asked = {w: [u["use"] for u in spec["uses"]] for w, spec in waves.items()}
+        assert asked["2011-12"] == ["sold", "given", "input_repayment", "animal_feed",
+                                    "processed_for_sale", "seed", "lost", "stored"]
+        for w in ("2013-14", "2015-16"):
+            assert asked[w] == ["sold", "consumed", "given", "input_repayment",
+                                "animal_feed", "seed", "lost", "stored"]
+        for w in ("2018-19", "2021-22"):
+            assert asked[w] == ["sold", "consumed", "paid_in_kind", "other", "lost", "stored"]
+        for uses in asked.values():
+            assert set(uses) <= set(cd.USES)
+
+    def test_given_is_the_gifts_question(self, waves):
+        """W1-W3 Q10 is 'gifts or reimbursements for land, labour' (one token, ruling
+        2026-12-21); Q11 is the inputs-on-credit question."""
+        for w in ETHIOPIA_WAVES[:3]:
+            stems = {u["use"]: u["stem"] for u in waves[w]["uses"]}
+            assert stems["given"] == "ph_s11q10"
+            assert stems["input_repayment"] == "ph_s11q11"
+
+    def test_only_sale_and_stock_are_gated(self, waves):
+        for spec in waves.values():
+            gated = {u["use"] for u in spec["uses"] if u["gate"]}
+            assert gated == {"sold", "stored"}
+
+    def test_kilo_gram_questions_fix_the_unit(self, waves):
+        for w, spec in waves.items():
+            for u in spec["uses"]:
+                assert (u["unit"] is None) == (u["g"] is not None), (w, u["use"])
+        assert all(u["unit"] is None for u in waves["2011-12"]["uses"])
+
+    def test_scheme_and_wave_blocks(self):
+        spec = _scheme("Ethiopia")["crop_disposition"]
+        assert _levels(spec["index"]) == ["t", "i", "j", "production_obs", "use"]
+        assert "materialize" not in spec
+        for n, w in enumerate(ETHIOPIA_WAVES, start=1):
+            info = yaml.safe_load((ROOT / "countries" / "Ethiopia" / w / "_" / "data_info.yml")
+                                  .read_text(encoding="utf-8"))
+            assert info["crop_disposition"]["file"] == f"sect11_ph_w{n}.dta"
+
+    def test_country_mapping_binds_the_hook(self):
+        text = (ROOT / "countries" / "Ethiopia" / "_" / "mapping.py").read_text(encoding="utf-8")
+        assert "'ethiopia_crop_disposition.py'), 'crop_disposition')" in text
+
+    def test_no_country_scheme_declares_derivation(self):
+        for country in DECLARING + ("Ethiopia",):
+            assert "Derivation" not in _scheme(country)["crop_disposition"]
+
+
 # ---------------------------------------------------------------------------
 # Data tier
 # ---------------------------------------------------------------------------

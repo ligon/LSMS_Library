@@ -209,8 +209,11 @@ def _answers(spec, lab, num, helpers):
     return out
 
 
-def build(t):
-    """The ``crop_disposition`` frame of wave ``t``, indexed :data:`INDEX`."""
+def build(t, n_rows=None):
+    """The ``crop_disposition`` frame of wave ``t``, indexed :data:`INDEX`.
+
+    ``n_rows``, where given, is the row count of the YAML read of the same file: the
+    hook checks it read the file the block declares, row for row."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     if t not in WAVES:
@@ -222,6 +225,9 @@ def build(t):
     lab = get_dataframe(path, convert_categoricals=True)
     if len(num) != len(lab):
         raise EthiopiaCropDispositionError(f'Ethiopia {t}: labelled and numeric reads differ')
+    if n_rows is not None and n_rows != len(num):
+        raise EthiopiaCropDispositionError(f'Ethiopia {t} crop_disposition: section 11 read '
+                                           f'{len(num)} rows, the YAML block {n_rows}')
     num = num.reset_index(drop=True)
     lab = lab.reset_index(drop=True)
     helpers = _ethiopia()
@@ -233,8 +239,9 @@ def build(t):
 
 def crop_disposition(df):
     """df_edit hook: the wave's section 11 uses (the grabbed frame gives ``t``)."""
-    waves = sorted(set(df['t'].astype(str)))
+    t = df.index.get_level_values('t') if 't' in df.index.names else df['t']
+    waves = sorted(set(pd.Series(t).astype(str)))
     if len(waves) != 1:
         raise EthiopiaCropDispositionError(f'Ethiopia crop_disposition: one wave per '
                                            f'frame, got {waves}')
-    return build(waves[0])
+    return build(waves[0], n_rows=len(df))
