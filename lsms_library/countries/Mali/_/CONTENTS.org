@@ -5765,3 +5765,50 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-21 -- 2021-22 =crop_disposition=: the =s16d= uses (GH #2015)
+
+New table, rulings @ligon 2026-12-21 (design note =SkunkWorks/crop_disposition.org=).
+One row per =s16d= record and per use the form asks of it, indexed =(t, v, i, crop,
+use)=; =u=, =condition= and =Response= are columns.  The hook is
+=crop_disposition= in =2021-22/_/mapping.py=; the shared code is
+=lsms_library/crop_disposition.py=.  Only 2021-22 is wired (EHCVM 2018-19 is ruled
+in scope as a later PR).
+
+Idiosyncrasies of this file, each pinned in =tests/test_crop_disposition.py=:
+
+- =s16d= has no plot: one record per household and crop, 5,068 of them, each
+  unique on (household, crop).  =Feature()= serves them on =plot_id = 'Farm-level'=.
+- Consumed (=s16dq02=) and given (=s16dq03=) have NO gate: the form asks their
+  amount of every crop, so their zeros are recorded zeros (=Response= =reported=,
+  =Quantity= 0: 997 consumed, 3,093 given).  Sold and stored are gated by
+  =s16dq04= and =s16dq12=; a "Non" is served as =Quantity= 0 with =Response=
+  =gate-no= (3,928 sold, 1,797 stored) and no unit or state.
+- No unknown-amount code: no quantity in =s16d= carries 9999 or the like (the
+  largest, =s16dq05c=, is 1,150,000), and no gate contradicts its amount.
+- Each use states its own unit (=s16dq0Xb=) and state (=s16dq0Xc=): the state is
+  served as recorded (=condition_native=) and folded by the same decoder
+  =crop_production= uses (=condition=).
+
+Served, cold, 20,272 rows (4,834 household-crops with a positive use, 10,457
+positive rows):
+
+| use      | reported (> 0) | reported 0 | gate-no |
+|----------+----------------+------------+---------|
+| consumed |          4,071 |        997 |       0 |
+| given    |          1,975 |      3,093 |       0 |
+| sold     |          1,140 |          0 |   3,928 |
+| stored   |          3,271 |          0 |   1,797 |
+
+*Against =crop_production=.*  Every one of its 1,140 2021-22 sales is one sold row
+here, with the same quantity, unit and value (I3).  Its 3,360 =harvest-from-
+dispositions= totals are the one-unit sums of the positive rows (I2).  The
+kilograms of a sale (=s16dq05c=, =Quantity_kg= on =sold=) are served as recorded;
+=crop_production='s =Quantity_sold_kg= is NA on the 4 sales whose recorded kg is 0
+(=ehcvm_sold_kilograms=), the only difference.  #2015's filter reproduces: 4,528
+household-crops, 1,168 of them with uses in more than one unit.
+
+*Cache.*  =2021-22/_/mapping.py= and =data_info.yml= are wave build inputs and
+=data_scheme.yml= a country one: every Mali table re-warms (24 of 24 existing
+=_table_cache_hash=, and 24 of 96 =Wave._input_hash=, all 2021-22), and no other
+country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.
