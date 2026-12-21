@@ -4675,8 +4675,8 @@ class Country:
         A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
         ``median_price_valuation`` is unconditional, so the missing rungs
-        cost no row its price (rows the donor and Site Q rules withhold are
-        unvalued whatever the ladder, GH #2084) -- but it means the imputed
+        cost no row its price (rows the donor and Site Q rules leave
+        unvalued stay so whatever the ladder, GH #2084) -- but it means the imputed
         price comes from a coarser market
         than the caller may assume.  Ethiopia is the case in point: it degrades
         to fewer rungs than EPAR's own admin cascade.  So the rungs available

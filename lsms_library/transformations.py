@@ -99,7 +99,7 @@ class ValuationLadderWarning(UserWarning):
     the frame carries no ``v`` at all), naming which rungs were available.  A
     shorter ladder is not an error -- ``median_price_valuation``'s national
     fallback is unconditional, so the missing rungs cost no row its price
-    (rows the donor and Site Q rules withhold, GH #2084, are unvalued
+    (rows the donor and Site Q rules leave unvalued, GH #2084, stay so
     whatever the ladder) -- but it means the imputed price is drawn from a
     coarser market than the caller may assume, so it is said out loud rather
     than inferred from silence.

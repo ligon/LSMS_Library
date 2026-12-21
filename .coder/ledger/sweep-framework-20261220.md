@@ -970,7 +970,8 @@ Per item, below.
     (Ethiopia, Malawi, Mali, Niger, Nigeria, Tanzania) and not for
     Guatemala, Panama, Cote d'Ivoire, GhanaLSS or Uganda.  Closing it is
     one `_AttrsCarrier` entry (read path, 0 hashes); not built, for a
-    ruling.
+    ruling.  The guide (after the Tanzania snippet) and the AGENTS.md
+    Q-2084r sentence now say so, so neither implies R11's carriage.
   - Cross-lane: `mwe-followup`'s #2085 pin (Malawi 2024-25 v-level
     valuations) reads 1,693 rows and MWK 2,826,735.48 with this change
     (scratch merge with `c88401677`: that test fails on the pin, 84 others
@@ -1578,6 +1579,17 @@ guide), checked on `fw-g13soft-ddb4944`: docgen check passes, hashes 0 of
 clause).  The stale-text commit on top: `fw-lanefix-19c0cfa` (19c0cfae0
 + the same code diff): docgen check passes, hashes 0 of 559 / 2,345 / 45
 / 38.
+
+Follow-up commit on `e489fd4e5` (docs and docstrings only): the guide
+and the AGENTS.md Q-2084r sentence state the `Feature()` limit above;
+the two docstrings say rows the donor and Site Q rules "leave unvalued"
+(the donor rule withholds purchases, not recipients).  `fw-docfix3-e489fd4`:
+docgen check passes; hashes 0 of 559 / 2,345 / 45 / 38 against
+`e489fd4e5`, with a positive control on the same step (a no-op in
+`food_kg_factors`: 75 / 503 / 0 / 3, Ethiopia, GhanaLSS, Uganda).  Left
+as dated: Malawi `CONTENTS.org`'s GH #2085 paragraph says "On v0.20.0,
+1,694 of the 48,067 retained IHPS acquisitions used this price", which
+is true of v0.20.0; today's Malawi entry gives the Q-2084r change.
 
 ## Slips (for the coordinator)
 
