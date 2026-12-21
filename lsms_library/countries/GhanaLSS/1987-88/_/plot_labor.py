@@ -14,8 +14,8 @@ GhanaSPS already declares a six-level ``plot_labor``
 one reused here.  GH #569 registered ``plot_labor`` in the canonical
 ``index_info`` as ``(t, v, i, plot_id, stage, source, worker, season,
 labor_obs)``, with a sentinel where a country lacks a level, so ``Feature()``
-aligns country shapes that run from four index levels to six.  There is still no
-canonical ``Columns`` entry, so the measures are as each country declares them.
+aligns country shapes that run from four index levels to six.  The measure
+columns are as each country declares them in its ``data_scheme.yml``.
 
 TWO SOURCES, both household-grain and both 12-month recall:
 
