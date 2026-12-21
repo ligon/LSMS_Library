@@ -334,6 +334,9 @@ Data Scheme:
     # so no kg rung reads it (GH #2129, ruling 2026-12-20, U8): 46 of the 138
     # reports more than 10x from their unit's stated mass pass the
     # reported-factor screen.  Never copied into KgFactor.  0 -> NaN.
+    # 2005-06's harvest q3d (a7aq3d / a7bq3d) likewise (ruling 2026-12-21,
+    # PR #2206 review; 23 of its 62 such reports pass), until the stated-mass
+    # rule of GH #2216 lands and both waves are wired as KgFactor.
     KgFactor_raw:
       type: float
       optional: true

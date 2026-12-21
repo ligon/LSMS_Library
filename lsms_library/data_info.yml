@@ -1785,13 +1785,15 @@ Columns:
         a screen that could vet it is missing.  Like `KgFactor_sold`, it is
         `KgFactor_` plus what makes it distinct, here that it is unread.
         Never copied into `KgFactor`, never inferred; a reported 0 is not a
-        weight and is NA.  Only instance: Uganda 2009-10, UNPS `a5aq6d` /
-        `a5bq6d` (GH #2129, ruling @ligon 2026-12-20).  Wired as `KgFactor`,
+        weight and is NA.  Two instances.  Uganda 2009-10, UNPS `a5aq6d` /
+        `a5bq6d` (GH #2129, ruling @ligon 2026-12-20): wired as `KgFactor`,
         138 of its reports are more than 10x from the mass their unit's
         label states, and the reported-factor screen passes 46 of them (16
-        say 1 kg per 100 kg sack).  A screen rule for that (reject a
-        reported factor more than 10x from a stated mass, in every country)
-        is a separate issue.  A consumer may compute
+        say 1 kg per 100 kg sack).  Uganda 2005-06, UNHS `a7aq3d` /
+        `a7bq3d` (ruling @ligon 2026-12-21, PR #2206 review): 62 more than
+        10x off, 23 passed.  The screen rule (reject a reported factor more
+        than 10x from a stated mass, in every country) is GH #2216; when it
+        lands both waves are to be wired as `KgFactor`.  A consumer may compute
         `Quantity * KgFactor_raw` on the same row, at its own risk; summing
         or averaging the column is the category error `KgFactor`'s note
         describes.

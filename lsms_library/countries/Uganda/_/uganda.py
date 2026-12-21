@@ -2294,8 +2294,9 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                                 "not recorded" and becomes NaN, because 0 kg
                                 per unit is not a weight.
                 kg_factor_raw — the same question in a wave whose reports
-                                the kg ladder must NOT read (2009-10 only;
-                                U8, GH #2129).  Emitted as ``KgFactor_raw``,
+                                the kg ladder must NOT read (2009-10, U8,
+                                GH #2129; 2005-06's Q3d, ruling
+                                2026-12-21, GH #2216).  Emitted as ``KgFactor_raw``,
                                 with the same 0 -> NaN rule; never copied
                                 into ``KgFactor``.
     intercrop_map : (passed via ``colmap['intercrop']`` for season A and
@@ -2338,8 +2339,9 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         column or the household reported none), ``KgFactor_sold`` (Float64,
         the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
         NaN elsewhere and where 0 or blank), ``KgFactor_raw`` (Float64,
-        the harvest Q6d of a wave whose reports the kg ladder does not read;
-        2009-10 only, GH #2129; NaN elsewhere and where 0 or blank) and
+        the harvest Q6d / Q3d of a wave whose reports the kg ladder does not
+        read; 2009-10, GH #2129, and 2005-06, ruling 2026-12-21; NaN
+        elsewhere and where 0 or blank) and
         ``harvest_status``
         (string: ``immature`` / ``mature`` / ``fully_harvested`` /
         ``partially_harvested`` / ``not_harvested``, the record's own
@@ -2544,7 +2546,8 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             else:
                 kgfs = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
             # The harvest Q6d of a wave whose reports the kg ladder does not
-            # read (U8, GH #2129, ruling 2026-12-20; 2009-10 only).  Served
+            # read (U8, GH #2129, ruling 2026-12-20, 2009-10; 2005-06's Q3d,
+            # ruling 2026-12-21, until GH #2216's rule lands).  Served
             # raw under its own name so that no `harvest_kg` rung sees it;
             # never copied into KgFactor.  0 is not a weight -> NaN, as above.
             if cond.get('kg_factor_raw'):
@@ -2755,10 +2758,12 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # 2015-16 and 2019-20 after GH #1198 preserves native observations. The three
 # 2018-19 bindings are unchanged. 2009-10's q6d is NOT `kg_factor`: it is
 # served as `KgFactor_raw` (`kg_factor_raw`), a column no kg rung reads
-# (U8, GH #2129, ruling 2026-12-20). Wired as `KgFactor`, 46 of its 138
+# (U8, GH #2129, ruling 2026-12-20): wired as `KgFactor`, 46 of its 138
 # reports more than 10x from their unit's stated mass pass the reported-factor
-# screen (16 say 1 kg per 100 kg sack); a stated-mass screen rule is a
-# separate, corpus-wide issue. Reports use
+# screen (16 say 1 kg per 100 kg sack).  2005-06's Q3d is served the same way
+# (FARM_CROP_COLMAPS; ruling 2026-12-21, PR #2206 review): wired as `KgFactor`,
+# 23 of its 62 such reports passed.  Both waves are to be wired as `KgFactor`
+# when the corpus-wide stated-mass screen rule (GH #2216) lands. Reports use
 # the existing builder normalization and downstream screen. Earlier measured
 # non-null / rows: 2009-10 10 137/15 403 + 9 756/15 273; 2010-11 10 934/13 873
 # + 9 403/9 413; 2011-12 7 963/12 361 + 7 125/10 348; 2013-14 6 603/10 774 +
@@ -2890,7 +2895,9 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # unique within a household in both files), crop code (Q2b; Q2a is the written
 # name), unit (Q3a), quantity (Q3b; "IF NONE, WRITE 0"), condition/state
 # (Q3c), kg per ONE unit (Q3d; the factor equals the stated weight of a
-# labelled container, e.g. Sack (100 kgs) median 100), quantity sold (Q4a) and
+# labelled container, e.g. Sack (100 kgs) median 100; served as KgFactor_raw,
+# which no kg rung reads, like 2009-10's Q6d: ruling 2026-12-21 until GH
+# #2216's stated-mass rule lands), quantity sold (Q4a) and
 # its condition (Q4b), and the sale value (Q5, UShs).  The sale has no unit of
 # its own on the form: Unit_sold is NA, and a sold-unit consumer falls back to
 # `u`.  No harvest month, crop stand or status is asked.  The files carry no
@@ -2903,7 +2910,7 @@ FARM_CROP_COLMAPS = {
         s: {'farm_level': True, 'production_id': f'a7{x}q1', 'hhid': 'HHID',
             'parcel': None, 'plot': None, 'crop': f'a7{x}q2b',
             'conditions': [{'qty': f'a7{x}q3b', 'unit': f'a7{x}q3a',
-                            'condition': f'a7{x}q3c', 'kg_factor': f'a7{x}q3d',
+                            'condition': f'a7{x}q3c', 'kg_factor_raw': f'a7{x}q3d',
                             'qty_sold': f'a7{x}q4a', 'unit_sold': None,
                             'condition_sold': f'a7{x}q4b', 'value_sold': f'a7{x}q5',
                             'month': None}]}
