@@ -972,6 +972,8 @@ Per item, below.
     one `_AttrsCarrier` entry (read path, 0 hashes); not built, for a
     ruling.  The guide (after the Tanzania snippet) and the AGENTS.md
     Q-2084r sentence now say so, so neither implies R11's carriage.
+    **Ruled 2026-12-21 (Q-2084r-F, maintainer: "add the carrier"); built,
+    see "Ruling Q-2084r-F" below.**
   - Cross-lane: `mwe-followup`'s #2085 pin (Malawi 2024-25 v-level
     valuations) reads 1,693 rows and MWK 2,826,735.48 with this change
     (scratch merge with `c88401677`: that test fails on the pin, 84 others
@@ -1598,6 +1600,82 @@ and Tanzania pins that failed at `ef6d7bbe4` + the diff now pass, as
 moved in `a0e19368a`).  `9b4cf5c24` after it changes docs and docstrings
 only (0 hashes, above).
 
+### #2213 unit-tests failure: the Mali #1045 test pinned rounded Age (2026-12-21)
+
+CI on #2213 failed one test at `5569ab5b8` (run 50698923672) and at its
+update merge `883264c14` (run 50831143880):
+`test_gh1045_mali_ehcvm_roster_clock.py::test_own_mali_clock_uses_public_grammar_for_age`.
+Its last loop pinned the PUBLIC roster as `np.round` of the DOB-derived
+age, the pre-#2057 value (Mali declares `Age: int`, and
+`_enforce_declared_dtypes` rounded it before the canonical Float64 cast).
+Everything the #1045 test guards (the public interview_date grammar, the
+file read, sentinel and unparsed dates, read counts, the date-parse
+reports, the legacy stated age, Country = Feature) is unchanged, so the
+expectation moved with a dated comment citing ruling Q-2057:
+`ac1e8a881` on `sweep/framework-g13-fix-20261221`, merged into the lane
+as `49945b104`; the coordinator pushed it to #2213 as `fe296216d`.
+
+- CI's own selection, run the CI way on n0226 (`fw-ci-9d9498f`;
+  `9d9498f89` + the fix): data-free (`LSMS_SKIP_AUTH=1`, no AWS
+  variables, `LSMS_S3_CREDS` at a missing file, an empty
+  `XDG_CONFIG_HOME`, a fresh private root; the conftest saw no
+  credentials), `-n 14 --dist=loadfile --timeout=600
+  --timeout-method=thread`: 20,328 passed, 6,445 skipped, 4 xfailed, 0
+  failed (19m58s).  CI's 20,411 + 1 counted the update merge with GitHub
+  `development`, which this tree lacks.
+- Other pinned whole ages: every test that reads `Age`,
+  `household_roster` or `household_characteristics` for the ten countries
+  #2057 moves was read.  The data-free ones ran above.  The credentialed
+  ones CI skips (`test_{benin,civ,togo,gnb}_2021_wave`,
+  `test_gh1063_roster_order`, `test_gh1565_burkina_leavers`,
+  `test_age_dtype_consistency`), with `test_gh2057_fractional_age` and the
+  #1045 / #1288 age files, ran cold in a fresh private root
+  (`fw-agedata-9d9498f`): 329 passed, 4 skipped (Armenia and Nepal: no
+  microdata), 0 failed.  None pins a rounded served age.
+
+### Ruling Q-2084r-F: the valuation records ride `Feature()` (2026-12-21)
+
+Maintainer, 2026-12-21: add the carrier.  `feature._ATTRS_CARRIERS` gains
+`valuation` (keys `transformations.VALUATION_CARRIED_ATTRS` =
+`valuation_sources`, `valuation_withheld_candidates`,
+`valuation_prior_donors`; `per_country=True`), whose attach,
+`feature._attach_valuation`, writes each key through
+`transformations.merge_valuation_attrs`: the union rule lives with the
+module that writes the records (`food_acquired_valued`).  A key no kept
+country carried stays absent.  A one-country `Feature` result is keyed
+too, where it used to keep the flat record (the `labels_unmatched`
+precedent): `test_food_expenditure_coverage.py`'s three Feature-endpoint
+reads and `test_own_production_valuation.py`'s one-country test now read
+the record under `Niger` / `Uganda`.  Not carried, unchanged:
+`valuation`, `valuation_geo_levels`, `valuation_purchase_gaps` (not in
+the ruling; R11's counts reach a pooled result through
+`food_purchase_coverage`).  On the `period=` degrade the carried records
+describe the whole unconverted read, like the kg-factor records
+(`_convert_convertible_waves`' docstring).  Guide and AGENTS.md
+corrected.
+
+- Hashes (`fw-carrier2-49945b1`, `49945b104` + the diff): 0 of 559 /
+  2,345 / 45 / 38; positive control in the same step (a no-op in
+  `food_kg_factors`): 75 / 503 / 0 / 3 (Ethiopia, GhanaLSS, Uganda).
+  docgen check passes.
+- Tests: 870 passed, 2 skipped over feature_attrs_carriers,
+  food_expenditure_coverage, own_production_valuation,
+  purchase_gap_valuation, gh2084_prior_donor_report, population,
+  recall_period, api_discoverability, build_transform_hash,
+  gh1911/1906/1970 (Feature kwargs and audit harness) and derivations
+  (fresh root).  The new tests: the registry pins; a disagreeing synthetic
+  pair (Liberia with all three records, Benin without
+  `valuation_prior_donors`), one country keyed, a country with no record,
+  no `valuation=`; and on real data `Feature('food_expenditures')
+  (['Guatemala', 'Tanzania'], basis='total', valuation='median_price')`
+  carries all three records for both countries, each equal to that
+  country's `Country` record, with non-zero Site Q counts (6 passed on the
+  warm root, none skipped).
+- Mutants, all killed by `TestValuationSurvivesAssembly`: MF1 drops the
+  carrier entry; MF2 `per_country=False`; MF3 the first country's record
+  wins; MF4 drops `valuation_prior_donors` from the keys; MF5 re-attaches
+  only when two or more countries are kept.
+
 ## Slips (for the coordinator)
 
 - **Closing keywords in two published commit messages**, against the "(issue
@@ -1951,13 +2029,14 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 >   (forward rows 21 -> 8; no Site Q-high forward row is priced).
 >   The degraded-ladder `ValuationLadderWarning` no longer promises that
 >   every row is priced; it says the missing rungs cost no row its price
->   (two wording tests updated).  A multi-country `Feature` result
->   carries the per-role counts only for the reviewed countries (through
->   `food_expenditure_coverage`); `valuation_sources` and
->   `valuation_withheld_candidates` are not in `_ATTRS_CARRIERS`, so
->   Guatemala, Panama, Cote d'Ivoire, GhanaLSS and Uganda show theirs on a
->   `Country` or one-country `Feature` call only (measured; carrying them
->   is one entry, not built).
+>   (two wording tests updated).  Ruling Q-2084r-F: a `Feature` result
+>   now carries `valuation_sources`, `valuation_withheld_candidates` and
+>   `valuation_prior_donors` keyed by country for every kept country (a
+>   new `_ATTRS_CARRIERS` entry, merge rule in `transformations`; read
+>   path, 0 hashes); before, a pooled call kept the counts only for the
+>   reviewed countries, through `food_expenditure_coverage`.  A
+>   one-country `Feature` result is keyed too, where it used to carry the
+>   flat record (the `labels_unmatched` precedent).
 > - #2012 / #2083: dtypes only (the Wave API's bool and number columns; at
 >   the Country API Senegal `plot_inputs`' `*_unlisted` flags and Mali
 >   `household_roster.MonthsSpent`); values and nulls equal.

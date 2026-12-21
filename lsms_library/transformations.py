@@ -6190,6 +6190,37 @@ def merge_unit_kg_attrs(frames):
     return out
 
 
+#: The ``food_acquired_valued`` records a pooled ``Feature()`` re-attaches,
+#: keyed by country (ruling Q-2084r-F, maintainer 2026-12-21).  Each is flat
+#: on a ``Country`` frame -- one country, one record -- so ``Feature`` keys it
+#: by country at capture (``feature._ATTRS_CARRIERS``, ``per_country``) and
+#: :func:`merge_valuation_attrs` unions the captured records.
+VALUATION_CARRIED_ATTRS = ('valuation_sources', 'valuation_withheld_candidates',
+                           'valuation_prior_donors')
+
+
+def merge_valuation_attrs(frames, key):
+    """Union one valuation record of several frames, for ``Feature()`` assembly.
+
+    *key* is one of :data:`VALUATION_CARRIED_ATTRS`.  Each element of *frames*
+    is a frame or the bare ``attrs`` mapping captured from one, holding
+    ``{key: {country: record}}`` (``Feature`` keys the flat ``Country`` record
+    by country at capture).  The result is ``{country: record}`` for every
+    country that carried the record; a country without one (no
+    ``valuation=``, or a rung that does not write it) contributes nothing, so
+    an assembly where none carried it holds no key.  The records are counts
+    of one country's rows and are never summed across countries: a total
+    over countries is the reader's choice, in a currency of the reader's
+    choosing.
+    """
+    out = {}
+    for f in frames:
+        got = (getattr(f, 'attrs', f) or {}).get(key)
+        if isinstance(got, Mapping):
+            out.update({str(country): record for country, record in got.items()})
+    return out
+
+
 def _declared_kg_factors(df, unit_kg):
     """Per-row kg-per-unit from a DECLARED unit-mass table (GH #931).
 

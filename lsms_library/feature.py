@@ -60,6 +60,8 @@ from .country import _check_table_kwargs
 from .country import MarketFallbackWarning, _defer_market_fallback_warning
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
+from .transformations import VALUATION_CARRIED_ATTRS as _VALUATION_CARRIED_ATTRS
+from .transformations import merge_valuation_attrs as _valuation_merge_attrs
 from ._food_expenditure_coverage import (
     _attach_coverage, _coverage_handoff, _result_coverage,
 )
@@ -132,6 +134,16 @@ def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
         if merged:
             result.attrs[key] = merged
     return _attach
+
+
+def _attach_valuation(result: pd.DataFrame, sources: list[Mapping[str, Any]]) -> None:
+    """Re-attach each ``food_expenditures(valuation=...)`` record, keyed by
+    country, through ``transformations.merge_valuation_attrs`` (ruling
+    Q-2084r-F).  One key at a time, so a record no kept country carried stays
+    absent rather than becoming an empty dict."""
+    for key in _VALUATION_CARRIED_ATTRS:
+        _merge_into(key, lambda sources, key=key: _valuation_merge_attrs(sources, key))(
+            result, sources)
 
 
 def _attach_market_fallbacks(result: pd.DataFrame, sources: list[Mapping[str, Any]]) -> None:
@@ -222,6 +234,18 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         ("missing_codes",),
         _merge_into("missing_codes", _missing_codes_merge_attrs),
     ),
+    # Ruling Q-2084r-F (maintainer 2026-12-21): the valuation counts
+    # (`valuation_sources`, `valuation_withheld_candidates`,
+    # `valuation_prior_donors`), flat on the Country frame, keyed by country
+    # at capture.  R11's purchase-gap counts already reach every country
+    # through `food_purchase_coverage`; these did not, so a pooled call lost
+    # the Q-2084 and Q-2084r counts for every unreviewed country.
+    _AttrsCarrier(
+        "valuation",
+        _VALUATION_CARRIED_ATTRS,
+        _attach_valuation,
+        per_country=True,
+    ),
 )
 
 def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
@@ -264,16 +288,20 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     records ``food_quantities(units='kgs')`` / ``food_prices`` write
     (``kg_factor_sources``, ``kg_factor_baseline_gate``,
     ``kg_factor_wave_spread``, ``kg_factor_declared_none``; GH #850 / #1042;
-    and ``kg_factor_evidence``, GH #1509).
-    Those partition and count the rows the kg inference RAN OVER, and the
+    and ``kg_factor_evidence``, GH #1509), and the valuation records
+    (``valuation_sources``, ``valuation_withheld_candidates``,
+    ``valuation_prior_donors``; GH #2084), whose counts and amounts were
+    taken over the whole unconverted read.
+    The kg records partition and count the rows the kg inference RAN OVER, and the
     inference pooled over every wave read -- the very reason the slice, not a
     ``waves=`` re-call, is what gets converted -- so on a degraded
     single-country call their row counts exceed the rows served (Uganda
     ``food_quantities``: ~355k rows partitioned, 46,330 served; red team r2
     §5.4).  They are left as the inference's own account of itself; a
-    recount over the slice would describe a run that never happened.  They
-    die at a multi-country concat anyway (no carrier), so only a
-    single-country ``Feature`` call sees them.
+    recount over the slice would describe a run that never happened.  The
+    kg records die at a multi-country concat anyway (no carrier), so only a
+    single-country ``Feature`` call sees them; the valuation records are
+    carried (ruling Q-2084r-F), keyed by country.
 
     Nor is the per-household ask ``shortfall`` measured here (option A,
     @ligon 2026-10-20): it is read off the served ``food_acquired``'s

@@ -321,12 +321,15 @@ held = bills.attrs["valuation_withheld_candidates"]["quantity_implausibly_high"]
 print(held["rows"], held["amount"], held["by_source"])
 ```
 
-These two records are on a `Country` result and on a `Feature()` result
-for one country. A `Feature()` result for several countries drops them.
-It keeps only the per-role `withheld_quantity_implausibly_*` counts in
-`attrs["food_expenditure_coverage"]`, and only for the countries whose
-non-purchase records have been reviewed (Ethiopia, Malawi, Mali, Niger,
-Nigeria and Tanzania).
+On a `Feature()` result these two records, and
+`attrs["valuation_prior_donors"]`, are keyed by country, for every country
+in the result that carried one (ruling Q-2084r-F, 2026-12-21):
+
+```python
+pooled = ll.Feature("food_expenditures")(["Guatemala", "Tanzania"],
+                                         basis="total", valuation="median_price")
+print(pooled.attrs["valuation_sources"]["Guatemala"]["candidates_quantity_implausibly_low"])
+```
 
 ### Filling purchase gaps (opt-in)
 

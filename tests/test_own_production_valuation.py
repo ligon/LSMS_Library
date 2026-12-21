@@ -682,7 +682,9 @@ class TestCountryApi:
         assert 'valuation_sources' in out.attrs
 
     def test_single_country_feature_keeps_the_tallies(self):
-        """One country is a concat of one frame -- nothing to disagree with."""
+        """One country is a concat of one frame -- nothing to disagree with.
+        Since ruling Q-2084r-F (2026-12-21) the carrier re-attaches the
+        record keyed by country, as it does for any number of countries."""
         ll = pytest.importorskip('lsms_library')
         try:
             with warnings.catch_warnings():
@@ -691,7 +693,7 @@ class TestCountryApi:
                     ['Uganda'], basis='total', valuation='own_price')
         except Exception as exc:                      # pragma: no cover
             pytest.skip(f'Feature unavailable: {exc!r}')
-        assert 'valuation_sources' in one.attrs
+        assert set(one.attrs['valuation_sources']) == {'Uganda'}
 
     def test_valuation_rejected_on_another_table(self):
         ll = pytest.importorskip('lsms_library')
