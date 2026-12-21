@@ -1958,3 +1958,28 @@ when skipping the header left the audit with no data chunks.
 The empty extract cannot establish whether the question was asked,
 whether anyone was eligible or whether records are missing from the
 release. It supplies no responses on which to infer a missing-value code.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2018-19/Data/Menage/s16c_me_CIV2018.dta= | =s16cq12a= | 9,999 | =crop_production.Quantity= | 2018-19 | 2 |
+| =2018-19/Data/Menage/s16c_me_CIV2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 14 |
+| =2021-22/Data/s16c_me_civ2021.dta= | =s16cq16a= | 9,999 | =crop_production.Quantity= | 2021-22 | 8 |
+| =2021-22/Data/s16d_me_civ2021.dta= | =s16dq02a= | 9,999 | =crop_production.Quantity= | 2021-22 | 8 |
+| =2021-22/Data/s16d_me_civ2021.dta= | =s16dq05a= | 9,999 | =crop_production.Quantity_sold= | 2021-22 | 3 |
+| =2021-22/Data/s16d_me_civ2021.dta= | =s16dq05a= | 9,999 | =crop_production.Quantity= | 2021-22 | 8 |
+| =2021-22/Data/s16d_me_civ2021.dta= | =s16dq06= | 9,999 | =crop_production.Value_sold= | 2021-22 | 6 |
+| =2021-22/Data/s16d_me_civ2021.dta= | =s16dq13a= | 9,999 | =crop_production.Quantity= | 2021-22 | 8 |
+
+- 2021-22 =s16d= dispositions: 9,999 is in =s16dq02a= (1), =s16dq05a= (3),
+  =s16dq13a= (6) and =s16dq06= (6); =s16dq03a= holds none.  The
+  harvest-from-dispositions derivation sums the positive dispositions, so a
+  decoded disposition drops out of the sum.  =_/derivations.yml= said 9,999
+  "enters the sum as recorded"; this ruling overrides that.
