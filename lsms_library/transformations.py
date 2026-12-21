@@ -7843,6 +7843,190 @@ def _plot_input_country_index(df):
     return df
 
 
+#: Why a plot-input line enters no total although no document says its
+#: kilograms are zero (maintainer ruling 2026-12-20, "Flag them, all
+#: countries").  One reason per line, the FIRST that holds, in the order the
+#: transform loses the line: :func:`nitrogen_kg` drops a line with no
+#: nitrogen share before it looks at the mass, then ``.dropna()`` drops a line
+#: whose mass is missing.  ``refused_organic`` and ``no_share`` apply to
+#: :func:`nitrogen_kg` only, and are the two halves of its
+#: ``NutrientCoverageWarning`` (a share refused by policy, GH #867, and a
+#: fertilizer nobody has keyed).  The unit reasons follow the food ladder's
+#: ``none_by_reason`` spellings where they mean the same thing.
+PARTIAL_INPUT_REASONS = ('refused_organic', 'no_share', 'missing_quantity',
+                         'missing_unit', 'currency_unit', 'no_unit_factor')
+
+
+def _json_key(key):
+    """A plot key as a JSON-safe list of plain Python scalars."""
+    key = key if isinstance(key, tuple) else (key,)
+    return [k.item() if isinstance(k, np.generic) else k for k in key]
+
+
+def _partial_plot_record(df, value, qty, *, share=None, tally=None):
+    """Count and name the plots whose plot-input total omits a line (ruling G11).
+
+    REPORT ONLY: it reads what the transform already built and changes no
+    served value.  ``df`` is the transform's input after its own exclusions,
+    row-aligned with ``value`` (the per-line kilograms the transform hands to
+    ``.dropna()``) and ``qty`` (the numeric ``Quantity``).  For
+    :func:`nitrogen_kg`, ``share`` is each line's nitrogen share and ``tally``
+    its label-match tally; for :func:`seed_kg` both are ``None``.
+
+    A line is IN SCOPE when the transform could count it: every seed line, or
+    a fertilizer line -- one with a share, or an unmatched label that
+    :func:`_warn_nitrogen_coverage` names (refused organic, or a fertilizer
+    stem).  Seed, pesticide and other labels outside the nitrogen map are not
+    omissions from a nitrogen total.  An in-scope line is USED when it enters
+    the total.  A line that does not is NIL, not an omission, when the
+    survey or the map says it adds nothing: ``Applied`` is False, its
+    ``Quantity`` is 0, or its share is 0.0 (TSP, potash, ``Other
+    Fertilizer``).  Every other such line is OMITTED, under the first of
+    :data:`PARTIAL_INPUT_REASONS` that holds.  A plot is PARTIAL when it is
+    served and omits a line, and NONE when it omits a line and no line of it
+    is used, so it has no row.  What an omitted line would add is unknown;
+    nothing here estimates it, and it may be nothing: a seed line with no
+    quantity can be a crop on which no seed was used (Uganda's seed lines,
+    see :func:`seed_kg`), so a PARTIAL total is a lower bound only where an
+    omitted line was an application.  The plot key is the transform's own
+    ``group_by``, so a household-grain frame (an EHCVM ``Country`` frame)
+    names households, and a ``Farm-level`` or ``unknown_plot`` key is a
+    plot.  A line with a null key level enters no total (the transform's
+    ``groupby`` drops it) and no plot: it is counted in ``lines_unkeyed``.
+
+    Returns a JSON-safe dict: ``levels`` (the key's level names, the plot
+    level spelled ``plot_id``); ``lines`` (in scope), ``lines_used``,
+    ``lines_nil`` (``not_applied``, ``zero_quantity`` and, for nitrogen,
+    ``zero_share``), ``lines_omitted`` (per reason) and ``lines_unkeyed``,
+    which partition ``lines``; ``plots_served`` (the rows of the result),
+    ``plots_partial``, ``plots_none``, ``households_partial`` and
+    ``households_none``;
+    ``by_wave`` (those four counts and ``lines_omitted`` per ``t``, nested
+    ``{country: {t: ...}}`` where the frame has a country level); and
+    ``partial`` / ``none``, each ``{reason: [key, ...]}`` naming every such
+    plot under each reason it omits a line for, so a plot with two reasons
+    is named twice.
+    """
+    n = len(df)
+    used = np.array(pd.notna(value), dtype=bool)
+    q = _as_float(qty)
+    reasons = dict.fromkeys(PARTIAL_INPUT_REASONS)
+    if share is not None:
+        s = _as_float(share)
+        labels = pd.Series(_level_or_column(df, 'input')).astype(str).to_numpy()
+        refused = sorted(tally['refused_organic_labels'])
+        gaps = sorted(k for k in tally['unmatched_labels']
+                      if k not in tally['refused_organic_labels']
+                      and any(h in k.lower() for h in _FERTILIZER_LABEL_HINTS))
+        unshared = np.isnan(s)
+        reasons['refused_organic'] = unshared & np.isin(labels, refused)
+        reasons['no_share'] = unshared & np.isin(labels, gaps)
+        scope = (~unshared | reasons['refused_organic'] | reasons['no_share'])
+        used &= ~unshared
+        nil = {'not_applied': None, 'zero_quantity': None, 'zero_share': None}
+    else:
+        s = np.ones(n)
+        del reasons['refused_organic'], reasons['no_share']
+        scope = np.ones(n, dtype=bool)
+        nil = {'not_applied': None, 'zero_quantity': None}
+    # A line whose plot key is null enters no total: the transform's
+    # ``groupby`` drops it.  It is counted apart and is no plot's line.
+    plot_level = _resolve_plot_level(df.index.names)
+    group_by = [k for k in ['country', 't', 'i', plot_level]
+                if k is not None and k in df.index.names]
+    keyed = np.asarray(df.index.to_frame(index=False)[group_by].notna()
+                       .all(axis=1), dtype=bool)
+    unkeyed = scope & ~keyed
+    scope = scope & keyed
+    dropped = scope & ~used
+    applied = _level_or_column(df, 'Applied')
+    nil['not_applied'] = dropped & (
+        np.asarray(pd.Series(applied, dtype=object).eq(False), dtype=bool)
+        if applied is not None else False)
+    nil['zero_quantity'] = dropped & ~nil['not_applied'] & (q == 0)
+    if 'zero_share' in nil:
+        nil['zero_share'] = (dropped & ~nil['not_applied']
+                             & ~nil['zero_quantity'] & (s == 0))
+    omitted = dropped & ~np.any(list(nil.values()), axis=0)
+    shared = omitted & ~np.any([reasons.get('refused_organic', False),
+                                reasons.get('no_share', False)], axis=0)
+    has_q = ~np.isnan(q)
+    sentinel = _unit_sentinel_mask(df)
+    currency = _is_currency_denominated(_level_or_column(df, 'u'))
+    for k in ('refused_organic', 'no_share'):
+        if k in reasons:
+            reasons[k] = reasons[k] & omitted
+    reasons['missing_quantity'] = shared & ~has_q
+    reasons['missing_unit'] = shared & has_q & sentinel
+    reasons['currency_unit'] = shared & has_q & ~sentinel & currency
+    reasons['no_unit_factor'] = shared & has_q & ~sentinel & ~currency
+
+    flags = pd.concat([df.index.to_frame(index=False)[group_by],
+                       pd.DataFrame({'_used': used, **reasons})], axis=1)
+    plots = flags[scope].groupby(group_by, dropna=True, sort=True).any()
+    omits = plots[list(reasons)].any(axis=1).to_numpy()
+    served = plots['_used'].to_numpy()
+    partial, none = served & omits, ~served & omits
+    keys = plots.index.to_frame(index=False)
+    hh = [k for k in group_by if k != plot_level]
+
+    def households(mask):
+        if not hh:
+            return int(mask.sum())
+        return int(len(keys.loc[mask, hh].drop_duplicates()))
+
+    def counts(at):
+        p, z = partial & at, none & at
+        return {'plots_partial': int(p.sum()), 'plots_none': int(z.sum()),
+                'households_partial': households(p),
+                'households_none': households(z)}
+
+    record = {
+        'levels': [_PLOT_CANONICAL if k == plot_level else k for k in group_by],
+        'lines': int((scope | unkeyed).sum()),
+        'lines_used': int((used & scope).sum()),
+        'lines_nil': {k: int(v.sum()) for k, v in nil.items()},
+        'lines_omitted': {k: int(v.sum()) for k, v in reasons.items()},
+        'lines_unkeyed': int(unkeyed.sum()),
+        'plots_served': int(served.sum()),
+        **counts(np.ones(len(plots), dtype=bool)),
+    }
+    # Per wave, nested by country where the frame has one, as
+    # ``survey_kg_rows_by_wave`` is.  Plain strings, so ``to_parquet`` works.
+    cells = [k for k in ('country', 't') if k in group_by]
+    by_wave = {}
+    if 't' in cells:
+        line_cell = pd.DataFrame({k: _level_or_column(df, k) for k in cells})
+        for cell, rows in keys.groupby(cells, sort=True).indices.items():
+            cell = cell if isinstance(cell, tuple) else (cell,)
+            at = np.zeros(len(plots), dtype=bool)
+            at[rows] = True
+            here = scope & np.all([line_cell[k].to_numpy() == v
+                                   for k, v in zip(cells, cell)], axis=0)
+            entry = {**counts(at),
+                     'lines_omitted': {k: int((v & here).sum())
+                                       for k, v in reasons.items()}}
+            if len(cell) == 2:
+                by_wave.setdefault(str(cell[0]), {})[str(cell[1])] = entry
+            else:
+                by_wave[str(cell[0])] = entry
+    record['by_wave'] = by_wave
+    # Every plot is named, under each reason it omits a line for.  The lists
+    # are frozen (``sampling._FrozenList``, whose deep copy is itself):
+    # pandas deep-copies ``attrs`` on every propagation, and Uganda's seed
+    # lists (43,750 keys) made a ``reset_index`` of the result 289 ms against
+    # 5 ms while they were plain lists.  A frozen list is still a ``list``:
+    # ``json.dumps`` writes it, so ``to_parquet`` works, and it equals the
+    # plain list a round trip returns.  Built directly rather than through
+    # ``sampling._freeze``, whose per-scalar ``Mapping`` check cost 1.1 s here.
+    from .sampling import _FrozenList
+    for name, mask in (('partial', partial), ('none', none)):
+        record[name] = {k: _FrozenList(
+            _FrozenList(_json_key(x))
+            for x in plots.index[mask & plots[k].to_numpy()]) for k in reasons}
+    return record
+
+
 def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
                 unit_kg=None):
     """Kilograms of nitrogen applied per plot (WB ``nitrogen_kg``).
@@ -7913,6 +8097,18 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         enters the total), ``nitrogen_kg`` (their sum), and the assumption's
         ``rule`` / ``basis`` / ``evidence``.  Absent means no row rests on an
         assumed share.
+        ``attrs['nitrogen_partial_plots']`` (always present; ruling
+        2026-12-20, "Flag them, all countries") counts and names the plots
+        whose total omits a fertilizer line: ``Nitrogen_kg`` sums the lines
+        that convert and is served unchanged, so a ``partial`` plot's value
+        is the sum of its other lines, and a ``none`` plot, which omits a
+        line and uses none, has no row (its other lines, if any, are nil:
+        not applied, a zero quantity or a zero share).  See
+        :func:`_partial_plot_record` for the fields; an omitted line is
+        counted under one of :data:`PARTIAL_INPUT_REASONS`, and nothing
+        estimates its mass.  Most omitted lines are organic fertilizer,
+        refused a share by policy (GH #867).  The record is in ``attrs``
+        only; :func:`fertilizer_rate` does not carry it.
 
     Notes
     -----
@@ -8021,6 +8217,7 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # GH #1696: rows whose share is an assumption about a mixed bucket are
     # counted here, over the same rows the match tally saw.
     assumed = _assumed_nitrogen_record(inp, n_kg, content)
+    line_n_kg = n_kg
     # Keep only rows with a defined N share (fertilizer rows); seed /
     # pesticide rows map to NaN and drop.
     n_kg = n_kg[n_share.notna()]
@@ -8038,6 +8235,9 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # its input has them: every other result keeps exactly its attrs.
     if assumed:
         res.attrs['nitrogen_assumed_share'] = assumed
+    # Ruling G11 (2026-12-20): name the plots whose total omits a line.
+    res.attrs['nitrogen_partial_plots'] = _partial_plot_record(
+        df, line_n_kg, qty, share=n_share, tally=_match_tally)
     _warn_nitrogen_coverage(_match_tally,
                             float(res['Nitrogen_kg'].sum()) if len(res) else 0.0,
                             len(res), row_conversion=(n_share, mass_kg))
@@ -8072,7 +8272,23 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         input carries ``country`` as an index level or column, the index is
         ``(country, t, i, plot_id)``, including for one country or an empty
         result.  Country labels must be non-null; country metadata alone
-        does not add an axis.
+        does not add an axis.  ``attrs['seed_partial_plots']`` (always
+        present) counts and names the plots whose total omits a seed line
+        with no kilograms, as ``attrs['nitrogen_partial_plots']`` does for
+        :func:`nitrogen_kg`; ``Seed_kg`` itself is unchanged.  A seed line
+        with no quantity is not always seed left out: Uganda's
+        ``plot_inputs`` keeps a seed line for every crop on the plot roster
+        and does not carry the answer to "Did you use any seed or seedlings
+        for this crop?" (``a4aq3`` / ``a4aq16`` / ``s4aq16`` and the visit-B
+        twins).  In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 ``partial``
+        plots and 9,905 of its 14,095 ``none`` plots omit only lines the
+        household answered "No" (measured 2026-12-21, PR #2223 review), so
+        those totals omit nothing.  Nigeria has the same, smaller: about
+        2,600 of its no-quantity seed rows answer "no seed used" (``s11eq3``,
+        ``Nigeria/_/CONTENTS.org``), and at most 222 of its 926 partial
+        plots are named only for such lines (review bound).  A ``partial``
+        total is a lower bound only where an omitted line was an
+        application.
 
     Notes
     -----
@@ -8107,6 +8323,18 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
                 if n is not None and n in out.index.names]
     res = out.groupby(group_by).sum()
     res = _canonicalise_plot_level(res, plot_level)
+    # Ruling G11 (2026-12-20): name the plots whose total omits a seed line.
+    # A Malawi Module H acquisition record (``reported_H_component``,
+    # GH #1190) is not an application, so one with no kilograms is not an
+    # omitted line.  None carries a ``Quantity`` today (all 61,287 Malawi H
+    # seed rows, PR #2223 review); one that did would enter the total above,
+    # so it is then a used line, and ``plots_served`` stays the rows served.
+    lines = np.ones(len(seed), dtype=bool)
+    if 'Carrier_role' in seed.columns:
+        lines = (~seed['Carrier_role'].eq('reported_H_component').fillna(False)
+                 ).to_numpy(dtype=bool) | kg.notna().to_numpy(dtype=bool)
+    res.attrs['seed_partial_plots'] = _partial_plot_record(
+        seed[lines], kg[lines], qty[lines])
     return res
 
 
@@ -9383,7 +9611,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
           ``Nitrogen_kg_per_ha``.  Where the numerator rests on an assumed
           share (the literal EHCVM DAP catch-all, GH #1696), the result
           carries :func:`nitrogen_kg`'s ``attrs['nitrogen_assumed_share']``
-          as is: it counts the numerator's rows, before the land join.
+          as is: it counts the numerator's rows, before the land join.  It
+          does NOT carry ``attrs['nitrogen_partial_plots']`` (ruling G11):
+          a rate whose numerator omits a fertilizer line is not flagged
+          here; read the record off :func:`nitrogen_kg` itself.
         - ``'product'``: numerator is raw fertilizer PRODUCT kg -- the same
           rows, same unit conversion, N-share forced to 1.0.  Output column
           ``Fertilizer_kg_per_ha``.  Note this covers the INORGANIC
