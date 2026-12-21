@@ -832,6 +832,69 @@ anything was sold.  Note that correlation with HeadCount does NOT distinguish
 the two readings; both are near zero.  The sold-nothing conditional plus the
 questionnaire wording are what settle it.
 
+* 2026-12-21 -- The =s16a= cultivation screen: who has an answer (GH #2186)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+16A.00 (=s16Aq00= in 2018-19, =s16aq00= in 2021-22) asks whether a member
+of the household cultivated land in the rainy-season campaign.  It sits in
+the plot roster, so a household has an answer only if it has a 16A row.
+=plot_features=, =plot_labor= and =plot_inputs= read 16A rows; no table
+serves the gate itself (=rg -i s16aq00= over =lsms_library/= at
+=5b50bfdea=).  The same table, for the three countries that share the
+instrument:
+
+Counted on 2026-12-21 from the raw =s16a_me_*= and =s00_me_*= files on
+=(grappe, menage)=, one answer per household (no household gives two);
+Burkina 2021-22 is its Cross_Section (7,176 households, 2,817 No) plus its
+Panel (3,227, 1,117 No), each keyed within its own component.  The counts
+equal GH #2186's.  No 16A household is missing from its cover.
+
+| country      | wave    | gate (card)              | cover households | with a 16A row | explicit No | no 16A row (=vague= 1 / 2) |
+|--------------+---------+--------------------------+------------------+----------------+-------------+----------------------------|
+| Burkina Faso | 2018-19 | =s16Aq00= (1 Oui, 0 Non) |            7,010 |          4,563 |           4 | 2,447 (1,214 / 1,233)      |
+| Burkina Faso | 2021-22 | =s16aq00= (1 Oui, 2 Non) |           10,403 |         10,403 |       3,934 | 0                          |
+| Mali         | 2018-19 | =s16Aq00=                |            6,602 |          3,215 |           0 | 3,387 (1,342 / 2,045)      |
+| Mali         | 2021-22 | =s16aq00=                |            6,143 |          6,143 |       3,286 | 0                          |
+| Niger        | 2018-19 | =s16Aq00=                |            6,024 |          3,619 |           1 | 2,405 (1,202 / 1,203)      |
+| Niger        | 2021-22 | =s16aq00=                |            6,622 |          3,468 |           0 | 3,154 (1,479 / 1,675)      |
+
+Which releases keep the No answers: Burkina 2021-22 and Mali 2021-22 give
+every cover household a 16A row, No included.  The other four cells
+release 16A rows for households that answered (almost all Oui), and the
+households without one are spread over both =vague= values.  The
+programmed gate involves the second household contact, =visite2=: Niger
+2021-22's national Designer enables 16A on it (Niger, GH #1530), and the
+published 2018-19 Designers gate later parts of Section 16 on
+=s16Aq00==1 && visite2==2= (Burkina's Q16B, Niger's Vague 2 16C, GH #1555).
+None of the six released covers has a =visite2= field, so the release
+cannot say which absent households were never at a second contact.
+
+Does another household file keep the answer?  A label sweep of every held
+=.dta= in the six cells found one household-level candidate, Section 19's
+=s19q00=, "Le ménage a-t-il déclaré pratiquer l'agriculture, l'élevage (ou
+la pêche) ...": an enumerator check that summarises the earlier sections
+and is broader than cultivation.  For the households with no 16A row it
+gives:
+
+| cell              | no 16A row | =s19q00= Oui | Non | blank | no s19 row |
+|-------------------+------------+--------------+-----+-------+------------|
+| Burkina 2018-19   |      2,447 |          378 |  21 |   120 |      1,928 |
+| Mali 2018-19      |      3,387 |          738 |   0 |     0 |      2,649 |
+| Niger 2018-19     |      2,405 |          999 |   0 |    22 |      1,384 |
+| Niger 2021-22     |      3,154 |        1,136 |  43 | 1,975 |          0 |
+
+Mali releases Section 19 only for households answering Oui (both waves).
+=s19q00= is not the 16A answer and must not fill one; at most it
+corroborates.  It also disagrees with 16A where both exist: in Burkina 2021-22, 42
+households answer 16A Oui and =s19q00= Non (27 Cross_Section, 15 Panel).
+
+Rule: a household with no 16A row has NO answer.  It is not =Non=, not a
+non-cultivator and not ineligible, and a missing plot record never says
+it did not cultivate.  A participation feature (the household-participation
+packet, GH #2211) must keep unobserved, explicit No, Oui and conflicting
+reports distinct.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * Prices: what each price table actually measures (five-source sweep, 2026-09-08)
 
 Recorded from the cross-country food-price comparison

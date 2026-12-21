@@ -4000,6 +4000,34 @@ Request the deployed questionnaire version and native roster-to-export specifica
 Do not infer that every 16C row should create a 16D row, reassign the released code 55, or infer a national decline from the raw count difference.
 
 
+* 2026-12-21 -- The =s16a= cultivation screen in both EHCVM waves (GH #2186)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  The
+2021-22 counterpart of this note is "Released 16A gate and cover records
+(GH #1530)" above; the six-cell table for Burkina Faso, Mali and Niger is
+in the Burkina Faso and Mali CONTENTS under the same date and issue.
+
+Counted on 2026-12-21 from the raw =s16a_me_ner*= and =s00_me_ner*= files
+on =(grappe, menage)=; the counts equal GH #2186's.  2018-19 (gate
+=s16Aq00=, 1 Oui / 0 Non): 3,619 of the 6,024 cover households have a 16A
+row, 1 of them an explicit Non; 2,405 have none (1,202 in =vague= 1,
+1,203 in =vague= 2).  2021-22 (=s16aq00=, 1 Oui / 2 Non): 3,468 of 6,622,
+no Non; 3,154 have none (1,479 / 1,675).  No 16A household is missing
+from its cover.  Neither released cover has a =visite2= field, so the
+second-contact gate cannot be checked against the absences.
+
+Section 19's =s19q00= ("Le ménage a-t-il déclaré pratiquer l'agriculture,
+l'élevage ou la pêche"), an enumerator check broader than cultivation, is
+the only other household-level candidate a label sweep of every held
+Niger EHCVM =.dta= found.  For the households with no 16A row it reads
+Oui 999, blank 22 and no Section 19 row 1,384 (2018-19), and Oui 1,136,
+Non 43 and blank 1,975 (2021-22).  It is not the 16A answer and must not
+fill one.
+
+Rule: a household with no 16A row has NO answer; it is not =Non=, not a
+non-cultivator and not ineligible.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-11-10 -- Own departure form versus released fields (GH #1565)
 
 Bounded documentary authority only; no native/API read or policy change.
