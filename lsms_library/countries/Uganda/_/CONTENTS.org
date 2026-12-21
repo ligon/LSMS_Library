@@ -8329,3 +8329,85 @@ the unchanged parcels stay =Area= NA, as served.
 Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
 lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
 135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
+
+* plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)
+
+Ruled by the maintainer on 2026-12-20 (G11, option (a')): build the carry
+designed in the entry above, as a =Farm-level= row, and adjust the two
+consumers that would misread it. Branch =sweep/uganda-u15-20261220=, on top
+of the Uganda rulings PR (#2206).
+
+*What is served.* 2018-19 =plot_features= gains one row per qualifying
+household, keyed =plot_id='Farm-level'=. Its =Area= is the total served
+=Area= of the 2015-16 parcels of the household that =GSEC1.t0_hhid= names,
+and =AreaUnit= is =acres= (the unit the parcels' areas were recorded in), as
+on every Uganda row with an area. Every other column is NA.
+The unchanged parcels keep their own rows with =Area= NA, so the total is
+counted once. The row carries
+=Derivation='Uganda::plot_features::unchanged-household-carry'= (registered in
+=_/derivations.yml=). =Country.derivation_inputs= returns the 2015-16
+AGSEC2A/2B rows behind it, raw columns as stored, keyed on the 2018-19
+household. The 2015-16 =Area= rule (GPS first, else the estimate, the
+2,500-acre clamp) is the same function the parcel rows use
+(=uganda._served_area_acres=).
+
+*Which households.* Each 2018-19 household with at least one parcel that
+"remained the same" (=AGSEC2A.s2aq3_1a= / =AGSEC2B.s2aq03_1= = 2) is counted
+under the first condition it fails:
+
+| gate                         | households |
+|------------------------------+------------|
+| =no_tracking_key=            |         37 |
+| =parent_has_no_parcels=      |        134 |
+| =parent_shared=              |          3 |
+| =some_parcel_changed=        |        115 |
+| =count_differs=              |        739 |
+| =parent_parcel_without_area= |          1 |
+| =unchanged_parcel_has_area=  |          0 |
+| carried                      |        892 |
+| total                        |      1,921 |
+
+The first six are the conditions of the design. The seventh is new: a
+household with an unchanged parcel that 2018-19 serves an area of its own is
+refused, because the carried total would count that parcel twice. It refuses
+no household today. A parcel new since 2015-16 (the change question blank)
+does not stop a carry; its own row keeps the area 2018-19 records for it.
+
+*Measured* (cold builds of every Uganda table at the base =044fd8dfb= and at
+=c9374b05d=, private data roots):
+- 2018-19 =plot_features=: 5,799 -> 6,691 rows. The 892 new rows hold
+  1,280.96 ha from 1,648 parcels of 2015-16 (per household: median 0.81 ha,
+  90th percentile 2.62, range 0.008 to 121.4). The 5,799 existing rows are
+  unchanged, and so is every other wave.
+- Every other Uganda table is frame-equal to the base (26 tables).
+- =transformations.farm_size=, 2018-19: 763 -> 1,566 households, 727.3 ->
+  2,008.3 ha. 803 households gain a farm size. The other 89 carriers already
+  had one, from parcels new since 2015-16, and the carry adds to it.
+- =transformations.nb_plots=: unchanged in every wave (2018-19: 5,799 plots
+  in 2,664 households). It now leaves =Farm-level= rows out, as
+  =data_info.yml= says a count of plots must, and reports them in
+  =attrs['farm_level_excluded']= (892 rows, 0 households lost).
+- Site Q (=plot_features.Area=): the screen now leaves =Farm-level= rows out
+  of every cell's reference and verdict, in both tails. On today's data the
+  skip changes nothing: with or without it, the same 11 parcels are named in
+  the upper tail and none in the lower, and no =Farm-level= row would be
+  named.
+- =Feature('plot_features')=: the 892 rows pass through with their
+  =plot_id=; =missing_level_sentinels= declares nothing for =plot_features=.
+  =yield_kg= and =fertilizer_rate= already drop =Farm-level= rows from
+  =plot_features=.
+
+*Where the counts show.* The gate counts are in the 2018-19 wave parquet's
+metadata (=attrs['unchanged_household_carry']=) and in an
+=UnchangedCarryWarning= printed on a cold build's stderr by the =make=
+child. Neither reaches =Country('Uganda').plot_features()=, cold or warm. The
+API discloses the carry through the =Derivation= column and
+=attrs['derivations']= (the key, 892 rows).
+
+*Cost.* The edit to =uganda.py= and the re-pinned 2018-19 leaf move every
+Uganda cache hash (28 tables, 224 wave hashes) and no other country's. That
+is a second Uganda re-warm on top of #2206, or one if both land together. The
+=nb_plots= and Site Q edits move no hash.
+
+Not changed: the parcels that DID change size or are new and lack an area
+(the last paragraph of the entry above) still lack one.
