@@ -5642,3 +5642,24 @@ Senegal's flagged lines include volumes: 12 of 25 in 2018-19 and all 11 in
 2021-22 are bottles marked in litres.  Côte d'Ivoire 2021-22's 112 sack counts (59 at 25 kg, 37
 at 50 kg, 16 at 5 kg; six of them stored as 24.9999995 or 49.999999, which the comparison
 =np.isclose= matches) have not been examined beside their peers.
+
+* 2026-12-21 -- EMC 2014 asset amounts of 9,999,999 (GH #2059)
+
+Maintainer ruling, 2026-12-21: in =2014/Data/emc2014_p1_biensdurables_27022015.dta=,
+exactly 9,999,999 in =pm4= (purchase price) and =pm5= (resale value) is
+missing.  It is decoded at the read, tier B (=_/missing_codes.yml=), so
+=assets= serves those cells as NA and keeps the line, its item and its
+other fields.
+
+The evidence is the issue's.  9,999,999 is the maximum of both fields
+(=pm4= 186 cells over 24 items, =pm5= 306 over 25).  145 and 255 of them
+are at least 100 times the item's positive median without the code.  155
+lines carry it in both fields.  It goes with =pm3= = 99 (22 lines with
+both amounts, six with one) and =pm2= = 999 (three with both, five with
+one).  No value label on either field names a reason.
+
+=pm3= (years) and =pm2= (quantity) are not decided by this ruling and are
+served as recorded.  The shorter all-nine amounts in =pm4= and =pm5=
+(999,999, 9,999 and 999) are a separate decision (GH #2161, below).
+Native reads (=get_dataframe(..., missing_codes=False)=) still return
+9,999,999.

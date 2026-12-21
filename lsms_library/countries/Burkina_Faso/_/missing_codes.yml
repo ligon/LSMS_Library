@@ -35,3 +35,25 @@ decisions:
     meaning: missing
     tier: B
     evidence: *age
+
+  # EMC 2014 durable goods, purchase price (pm4) and resale value (pm5)
+  # (GH #2059, maintainer ruling 2026-12-21): exactly 9,999,999 is missing.
+  # The age (pm3) and the quantity (pm2) are not decided by this ruling.
+  - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
+    variable: pm4
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence: &emc9999999
+      - kind: issue
+        locator: "GH #2059, maintainer ruling 2026-12-21: decode exactly 9,999,999 in pm4 (purchase price) and pm5 (resale value) as missing; leave pm3 and pm2 alone"
+      - kind: field-maximum
+        locator: "9,999,999 is the maximum of pm4 (186 cells, 24 items) and pm5 (306 cells, 25 items); 145 and 255 of them are at least 100 times the same-item positive median excluding the code (GH #2059)"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-16 -- Asset values and years of possession (GH #1983)' and '2026-12-21 -- EMC 2014 asset amounts of 9,999,999 (GH #2059)': they co-occur with pm3 = 99 (22 lines with both amounts, six with one) and pm2 = 999 (three with both, five with one); no value label names a reason"
+  - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
+    variable: pm5
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence: *emc9999999
