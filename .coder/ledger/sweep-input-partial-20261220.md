@@ -85,7 +85,9 @@ idiosyncrasies that move the counts:
 
 **Why attrs only, with the numbers.** The ruling says "in attrs".
 Corpus-wide (table below), **10.1% of served seed plots (24,596 of 244,280)
-and 27.3% of served nitrogen plots (29,136 of 106,750) are partial**. Those
+and 27.3% of served nitrogen plots (29,136 of 106,750) are partial**. Only
+774 of those nitrogen plots (0.7% of served) are partial for a mass reason;
+the rest omit only organic or unkeyed-fertilizer lines. Those
 shares are large, so the brief's default does not settle it alone. Three facts
 do:
 
@@ -113,7 +115,13 @@ Outputs are in `/global/scratch/users/ligon/tmp/sue-compute/out/ip-*`.
 **Frame equality (every plot_inputs country, 14).** `plot_inputs` base vs
 head is equal on values, index, dtypes and attrs. `seed_kg` and `nitrogen_kg`
 base vs head are equal on values, index and dtypes (`check_exact`). Their
-attrs differ only by the new key. Base rows / head rows:
+attrs differ only by the new key. **Other tables were not rebuilt.** Their
+equality rests on two facts. First, no build calls the changed functions: `rg`
+finds `seed_kg` / `nitrogen_kg` called only by `fertilizer_rate`
+(`transformations.py:9710`, `:9716`) and by tests. Second, 0 cache hashes
+moved (§ Hashes). `fertilizer_rate` itself is checked on real data by
+`test_867_nitrogen_content` against the warm head root (§ Tests). Base rows /
+head rows:
 
 | country | plot_inputs | seed_kg | nitrogen_kg |
 |---|---:|---:|---:|
@@ -317,9 +325,14 @@ Partial plots by reason (a plot with two reasons counts under both):
 
 ### Côte d'Ivoire 2018-19: reproducing 115 / 402
 
-EHCVM-A's script `scripts-ehcvma/civ1235b.py` was run **unchanged** on the
-base pickles and on a scratch merge of `sweep/ehcvm-a-20261220`
-(`b95f77bdb`) with this lane's patch (step `ip-civm1`, cold). It prints
+EHCVM-A's script `scripts-ehcvma/civ1235b.py` was run **unchanged** (BEFORE
+= base pickles, AFTER = a cold build of a scratch merge of
+`sweep/ehcvm-a-20261220` `b95f77bdb` with this lane's code as of
+`e45e21910`, step `ip-civm1`). Its 115 / 402 lines are computed from the
+BEFORE `plot_inputs` alone: households with some lines at `Quantity == 350`.
+The merge enters only through this lane's bridge below. The `e45e21910` code
+and the final head give identical records (re-run on the 14 base pickles at
+`9b993500d`: 28 of 28 equal). It prints
 `Seed households 1173 all lines 350 936 some 350 (partial total now) 115` and
 `nitrogen inputs households 2004 all lines 350 977 some 350 (partial total now) 402`.
 Both are **reproduced exactly**.
@@ -409,6 +422,7 @@ script calls them. **No cache moves, and no other lane's country moves.**
   - `tests/test_gh1190_selected_farm_carrier.py::test_nitrogen_exact_old_role_absent_and_other_country_behavior`;
   - `tests/test_1696_dap_catchall_nitrogen.py::test_the_relabelled_dap_path_is_unchanged_and_records_nothing`.
 - Targeted run (every test file naming `seed_kg`, `nitrogen_kg` or `fertilizer_rate`, plus `test_build_transform_hash.py`): `-n 6 --dist=loadfile`, BLAS pinned. At `9b993500d`: **962 passed, 13 skipped, 0 failed** (`out/ip-final1/pytest.txt`). Every skip is a pre-existing "not warm here" gate in `test_863`, `test_867` or `test_nigeria_sold_unit`. This lane's two `requires_s3` tests ran and passed. They built Uganda and Mali cold in the step's private root.
+- **Against a warm root** (step `ip-warm`, at `328beb80a`, `LSMS_DATA_DIR` = the head cold-build root, which no hash has moved since): **966 passed, 9 skipped, 0 failed**. The four `test_867_nitrogen_content` real-data checks (Ethiopia, Malawi `plot_inputs`, including `fertilizer_rate`) now run and pass. The 9 remaining skips need tables this lane did not build (Malawi livestock / food_acquired / plot_features / crop_production, Uganda and Nigeria crop_production).
 - Mutants (`scripts-ip/mutants.py`; each must make the data-free tests fail): **14 of 14 caught** (`out/ip-final1/mutants.txt`):
 
   - a zero-quantity line counted as an omission;
@@ -452,13 +466,16 @@ script calls them. **No cache moves, and no other lane's country moves.**
 | uganda-rulings | 044fd8dfb | `transformations.py` (the `nitrogen_kg` docstring `volume_as_mass` paragraph and `fertilizer_rate`'s; this lane's hunks avoid both) |
 | uganda-u15 | 25cbe727c | `transformations.py` (the same docstring paragraph; `tlu`-area hunks) |
 
-**Combined semantic check** (step `ip-combo`). This lane's head was merged in a throwaway clone with framework `5f00a1cf1`, uganda-rulings `044fd8dfb`, uganda-u15 `25cbe727c` and labor-gate `930989fb7`. Every merge was clean. The seed / nitrogen / fertilizer test files then gave **388 passed, 3 skipped, 0 failed**. The files were: this lane's file, `test_gh1190`, `test_1696`, `test_867`, `test_gh1159`, `test_gh1485`, `test_gh2122` and `test_gh1696_nutrient_coverage_warning`.
+**Combined semantic check, first pass** (step `ip-combo`). This lane's head was merged in a throwaway clone with framework `5f00a1cf1`, uganda-rulings `044fd8dfb`, uganda-u15 `25cbe727c` and labor-gate `930989fb7`. Every merge was clean. The seed / nitrogen / fertilizer test files then gave **388 passed, 3 skipped, 0 failed**. The files were: this lane's file, `test_gh1190`, `test_1696`, `test_867`, `test_gh1159`, `test_gh1485`, `test_gh2122` and `test_gh1696_nutrient_coverage_warning`.
+
+**Combined semantic check, all lanes** (step `ip-combo2`, at `328beb80a`). In a throwaway clone this lane's head was merged with ehcvm-a `b95f77bdb`, ehcvm-b `4f237bc19`, nigeria-niger `191d146ee`, framework `5f00a1cf1`, uganda-rulings `044fd8dfb`, uganda-u15 `25cbe727c`, labor-gate `930989fb7`, ethiopia-2192 `8104131fa`, malawi-ethiopia `0d47d3c40`, mwe-followup `33d80b4cf`, a5-sale-screen `e43ea2f1a`, cache `09ebe74ab` and calendar `2acbc5f4a`, in that order. **All 13 merged clean.** In the MERGED tree, every test file naming `seed_kg`, `nitrogen_kg` or `fertilizer_rate` was selected by grep, plus `tests/test_gh637_uganda_plot_inputs_season.py` (edited by uganda-rulings). That is 29 files: **976 passed, 13 skipped, 0 failed**. No branch touches `lsms_library/sampling.py`, whose private `_FrozenList` this lane imports.
 
 ## §6 Open questions for the human
 
 1. **Warning or attrs only?** This lane chose attrs only (§5, with numbers). The partial share is large (seed 10.1%, nitrogen 27.3% of served plots), but a warning would fire on nearly every call. For nitrogen, 97.3% of partial plots are already covered by `NutrientCoverageWarning`. *Blocks nothing; a warning can follow.*
-2. **Nigeria (and possibly Ethiopia) seed lines that are not inputs.** Nigeria's 5,546 no-quantity seed rows include about 2,600 where the household said it used no seed. The record counts them as omissions. Fixing that belongs to `plot_inputs` (the Nigeria residual drafted 2026-10-19), not to this record.
-3. **Malawi fertilizer lines with `Applied == False` and a quantity** are summed by `nitrogen_kg` today. That is outside G11 and was not changed; it is noted for whoever owns Malawi inputs.
+2. **Should a `refused_organic` line make a plot "partial"?** This lane says yes: the ruling's "a fertilizer whose N share is unknown", and the plot's nitrogen total does omit the manure's nitrogen. The consequence is that most nitrogen `partial` plots are organic ones: 28,362 of 29,136 corpus-wide, and Côte d'Ivoire's base 236 partial households are almost all organic (494 organic lines against 27 no-factor lines). The per-reason lists let a user drop that class. If the maintainer reads "unknown" as excluding a share refused by policy (GH #867), the change is one line: take `refused_organic` out of scope. *Blocks nothing.*
+3. **Nigeria (and possibly Ethiopia) seed lines that are not inputs.** Nigeria's 5,546 no-quantity seed rows include about 2,600 where the household said it used no seed. The record counts them as omissions. Fixing that belongs to `plot_inputs` (the Nigeria residual drafted 2026-10-19), not to this record.
+4. **Malawi fertilizer lines with `Applied == False` and a quantity** are summed by `nitrogen_kg` today. That is outside G11 and was not changed; it is noted for whoever owns Malawi inputs.
 
 ---
 
@@ -471,9 +488,9 @@ script calls them. **No cache moves, and no other lane's country moves.**
 > - plots and households `partial` (a lower-bound total is served) and `none` (no row), per wave;
 > - every such plot named, by reason.
 >
-> **Served frames are unchanged.** Measured cold on all 14 `plot_inputs` countries, base `04325397a` against head: frames are equal on values, index and dtypes, and attrs differ only by the new key. Corpus: 24,596 of 244,280 served seed plots (10.1%) and 29,136 of 106,750 nitrogen plots (27.3%) are partial. 97.3% of the nitrogen ones omit only organic or unkeyed-fertilizer lines, which `NutrientCoverageWarning` already names. No warning is added (ledger §5).
+> **Served frames are unchanged.** Measured cold on all 14 `plot_inputs` countries, base `04325397a` against head: frames are equal on values, index and dtypes, and attrs differ only by the new key. Corpus: 24,596 of 244,280 served seed plots (10.1%) and 29,136 of 106,750 nitrogen plots (27.3%) are partial. Only 774 nitrogen plots (0.7% of served) are partial for a mass reason; 97.3% of the partial nitrogen plots omit only organic or unkeyed-fertilizer lines, which `NutrientCoverageWarning` already names. No warning is added (ledger §5).
 >
-> Côte d'Ivoire 2018-19: EHCVM-A's 115 / 402 are reproduced exactly on a scratch merge with #2205. This record names 100 / 398 partial and 1,003 / 1,166 no-row households after the decode, against 18 / 236 and 51 / 240 on base development. The ledger bridges the two definitions.
+> Côte d'Ivoire 2018-19: EHCVM-A's script reproduces its 115 / 402 exactly (it counts households with some lines at 350, from the base frame). This record names 100 / 398 partial and 1,003 / 1,166 no-row households after the decode, against 18 / 236 and 51 / 240 on base development. The ledger bridges the two definitions.
 >
 > Cache: 0 of 559 / 2,345 / 45 / 38 hashes move; a no-op in the three functions moves none. The positive control (a no-op in `food_kg_factors`) moves Ethiopia, GhanaLSS and Uganda, as documented. Cost: about 0.25–0.3 s per call on Uganda (measured; the other countries are in the ledger). The name lists are frozen, so pandas' attrs copy stays O(1).
 >
@@ -494,11 +511,11 @@ script calls them. **No cache moves, and no other lane's country moves.**
 > | function | where it drops | what is lost | existing disclosure |
 > |---|---|---|---|
 > | `harvest_kg` | `out.replace(0, np.nan).dropna()` before the `(t, i, plot_id, j)` sum | a harvest row with no kg factor (the crop ladder's `none`) | `kg_factor_sources` counts rows by rung, not plots |
-> | `yield_kg` | sums `harvest_kg` per land key, `groupby(...).sum()` skips NaN | inherits `harvest_kg`'s partial numerators | none |
+> | `yield_kg` | sums `harvest_kg` per land key, `groupby(...).sum()` skips NaN | inherits `harvest_kg`'s partial numerators | carries `harvest_kg`'s rung counts (`_KG_DISCLOSURE_ATTRS`) and warns `PlotGrainMismatchWarning` on unjoined waves; nothing per plot |
 > | `fertilizer_rate` | numerator is `nitrogen_kg`; the merge drops `nitrogen_partial_plots` | the G11 record itself (only `nitrogen_assumed_share` is re-attached) | GH #1696 item 2 asks exactly this |
-> | `total_labor_days` | `pd.DataFrame({'_days': days}).dropna()` then sum | a labour line with no person-days | none (labor-gate lane touches this function) |
-> | `farm_size` | `_Area > 0` filter, then sum | a plot with no area | none |
-> | `gross_crop_revenue` | `sum(min_count=1)` | a crop row with no value | none |
+> | `total_labor_days` | via `_labor_days_by_source`: `pd.DataFrame({'_days': days}).dropna()` then sum | a labour line with no person-days | none found (no attrs, no warning; labor-gate lane edits this area) |
+> | `farm_size` | `_Area > 0` filter, then sum | a plot with no area | none found (no attrs, no warning) |
+> | `gross_crop_revenue` | `sum(min_count=1)` | a crop row with no value | none found (no attrs, no warning) |
 > | `tlu` | `.dropna()` then sum | a species with no TLU factor | `tlu_species_coverage` + `TLUCoverageWarning`, label level only |
 >
 > Proposal: one shared helper on the `_partial_plot_record` pattern (scope, nil, reasons, partial / none, names). Carry `nitrogen_partial_plots` through `fertilizer_rate`. Each function is its own cache-free read-path change. Refs #1696.
