@@ -3063,6 +3063,53 @@ HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019") and are served
 unmarked, where W1-W3's §12 sales now carry =sect12-sale-period= (GH #1256;
 now stamped, see the next-but-one section).
 
+*** 2026-12-21 -- 2021-22: unit codes whose labels differ between section 9 and =crop_cf_wave5= (GH #2134)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The 2021-22 harvest unit =s9q05b= (=sect9_ph_w5.dta=) and the shipped factor
+file's =unit_cd= (=crop_cf_wave5.dta=) share numeric codes but not always
+labels.  Comparing the two files' Stata value labels code by code on
+2026-12-21, most differences are punctuation, spacing or a spelling that
+=_clean_unit_label= folds ("Birchiko (Small)" / "Birchiko Small", "Quntal" /
+"Quintal", "Joniya Kysha" / "Joniya/Kasha", ...).  Seven are not:
+
+| code | section 9 label          | =crop_cf_wave5= label          | positive =s9q05a=, raw rows |
+|------+--------------------------+--------------------------------+-----------------------------|
+|   41 | Zelela (Small)           | Bunch Small                    |                          63 |
+|   42 | Zelela (Medium)          | Bunch Medium                   |                         270 |
+|   43 | Zelela (Large)           | Bunch Large                    |                          36 |
+|  113 | Kunna/Mishe/Kefer/Enkib  | Kunna/Mishe/Kefer/Enkib Large  |                          28 |
+|  172 | Sini (Large)             | Sini Medium                    |                          18 |
+|    6 | Box                      | Box/Casa                       |                           2 |
+|    5 | Centilitres              | Mili Liter                     |                    not counted |
+
+The first six are GH #2134's table.  Its counts (57 / 262 / 36 / 21 / 12 / 2
+harvests without a usable physical weight, after the section 9 duplicate
+rule) are reported there and not re-measured; the raw row counts above are
+for context only.  Code 5 is not in the issue and differs by a factor of ten
+in volume.  The same kind of disagreement is recorded for ESS3 food in
+"2015–16 ESS3 food and crop reference factors (GH #833)" below (unit 172 is
+Sini Large in the food module and Sini Medium in the factor lookup).
+
+What the library does, from reading the code, not measured: =_crop_cf_table=
+decodes the factor file's =unit_cd= through its own value labels and
+=_clean_unit_label=, and =crop_production= decodes =s9q05b= the same way, so
+the shipped layer of =harvest_kg= matches on the cleaned LABEL.  None of the
+seven pairs is folded, so those 2021-22 harvests get no shipped factor
+through =crop_conversion_factors()=; they fall to the inferred rung or
+=none=.  That is the safe outcome, and it is why this is a note and not a
+fix: a code-only lookup would give a Zelela harvest a bunch's factor and a
+Sini Large harvest a Sini Medium factor.
+
+Rule: do not add a synonym that folds any of these pairs (Zelela onto Bunch,
+Box onto Box/Casa, Sini Large onto Sini Medium, Centilitres onto Mili Liter,
+an unsized Kunna onto Kunna Large) without the instrument's unit photographs
+or a producer crosswalk naming the size, by crop and wave; leave an
+unsupported size unresolved.  For these rows the field team's own kilogram
+estimate (GH #2124) is the independent weight to compare against.  Counts
+and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 *** 2015–16 ESS3 food and crop reference factors (GH #833)
 
 The [[https://thedocs.worldbank.org/en/doc/de57f32fdf177170d1fe413327b553dd-0050012025/related/Annex-II-Ethiopia.zip][producer's public NSU annex workbook]] has separate =FOOD_CFS= and
