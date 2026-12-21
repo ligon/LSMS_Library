@@ -3329,6 +3329,43 @@ table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240
 38 =framework_imports_fingerprint= move.  The canonical =data_info.yml= entry alone
 moves nothing (0 of 547 / 2,280 / 44 / 38, probed by itself).
 
+** 2026-12-21 -- =percent_planted=: the reported percent of the plot planted to the crop (GH #2179)
+
+*RULED (@ligon, 2026-12-21, P14 (b)).*  The same post-planting roster asks, of
+each field crop, "Approximately what percent of [PLOT] is planted with [CROP]?"
+(W4 =s11fq1=, W5 =s11fq3=; the card prints 25, 33, 50, 66, 75 and 100).  It is
+served as =percent_planted= (float, optional, declared once in
+=lsms_library/data_info.yml=) on the 2019Q1 / 2024Q1 annual lines, joined on the
+key =intercropped= uses, the raw =(hhid, plotid, cropcode)=
+(=_align_percent_planted=).  A roster that repeats a key raises; none does.
+
+- *As reported, never renormalised.*  Every answer is 1-100.  197 of W4's 14,275
+  field-crop answers and 613 of W5's 10,114 are off the card (17, 3, 47 ...) and
+  are served as recorded.
+- *Not an exclusive division of the plot.*  Summed over the field crops of one
+  plot (re-measured on the rosters):
+
+  | | intercropped maize plots | median sum | sum > 102 | pure-stand maize plots, sum |
+  |-+-+-+-+-|
+  | W4 | 1,946 | 200 | 1,575 | 766, all 100 |
+  | W5 | 1,380 | 100 |   639 | 560, all 100 |
+
+  So =Area= times =percent_planted= is not a crop's area, and the two waves read
+  the question differently on intercropped plots.
+- *Where it is NA.*  Tree lines (=secta3iii=; a tree crop is asked a different
+  question, W4 =s11fq4= / W5 =s11fq14=, "Approximately, what percent of [PLOT]
+  was planted with [TREE/PERMANENT CROP]?", not served), Farm-level rows,
+  W1-W3, and the annual lines =intercropped= leaves NA (2019Q1's 20 lines with a
+  tree-crop partner and 35 unmatched).  It is answered on exactly the lines
+  =intercropped= is: 14,127 of 2019Q1's 14,182 annual lines and all 10,057 of
+  2024Q1's.
+- *Not served: planting-only crops.*  A field crop on the roster with no
+  post-harvest line (a failed or abandoned harvest) has no =crop_production=
+  row to carry it: 148 roster lines on 85 households in W4, 43 on 21 in W5
+  (counted against the raw post-harvest annual rows).  Their home, if one is
+  wanted, is a planting-grain table (=plot_cultivation=, #862).
+- Nothing else moves; no library transform reads the column.
+
 ** The planting month, from the post-planting round (A5 "+", 2026-12-11)
 
 *Source.*  The post-planting crop roster =sect11f= asks it of FIELD crops: W4 =s11fq3_1=

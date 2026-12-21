@@ -626,8 +626,9 @@ PH_QUARTER = {
 # fields only -- Quantity (native harvest qty) + u (native unit),
 # Quantity_sold + Value_sold (reported), planting_month, harvest_start_month
 # and harvest_month (item dates, as 'YYYY-MM' text; GH #1045), intercropped +
-# perennial flags.  No yield, no main_crop,
-# no shares -- those are transformations.  The one kg construction is W3's
+# perennial flags, and W4/W5's reported percent of the plot planted to a field
+# crop (percent_planted, GH #2179; as reported, never renormalised).  No yield,
+# no main_crop, no computed shares -- those are transformations.  The one kg construction is W3's
 # Quantity_kg from the shipped ag_conv_w3 table (GH #1518,
 # `crop_conversion_table`).
 #
@@ -1144,6 +1145,11 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              sa3iiiq18a/b
             harv_m, harv_y                   harvest-end month/yr (optional)
             intercropped                     bool Series aligned to df (opt)
+            percent_planted                  float Series aligned to df (opt):
+                                             the post-planting roster's
+                                             reported percent of the plot
+                                             planted to the field crop, W4
+                                             s11fq1 / W5 s11fq3 (GH #2179)
             perennial                        bool flag for the whole frame
             sold_on                          'plot' where the frame carries
                                              the sale on the plot-crop row
@@ -1307,6 +1313,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
 
         if fr.get('intercropped') is not None:
             piece['intercropped'] = fr['intercropped'].reindex(df.index).values
+        if fr.get('percent_planted') is not None:
+            piece['percent_planted'] = fr['percent_planted'].reindex(df.index).values
         piece['perennial'] = bool(fr.get('perennial', False))
 
         pieces.append(piece)
@@ -1338,6 +1346,12 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
         out['Value_harvested'] = np.nan
     out['Value_harvested'] = pd.to_numeric(
         out['Value_harvested'], errors='coerce').astype('float64')
+    # Reported percent of the plot planted to the crop (GH #2179): only the
+    # W4/W5 annual frames carry it; float NaN elsewhere, never renormalised.
+    if 'percent_planted' not in out.columns:
+        out['percent_planted'] = np.nan
+    out['percent_planted'] = pd.to_numeric(
+        out['percent_planted'], errors='coerce').astype('float64')
     # Reported kg per ONE sold unit (GH #843).  Only W4/W5's hh_sales carry it;
     # W1-W3 ship no such factor, so the column is float NaN there.
     out['KgFactor_sold'] = pd.Series(np.nan, index=out.index, dtype='float64')
@@ -1362,7 +1376,7 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     out['Quantity_kg'] = pd.to_numeric(out['Quantity_kg'], errors='coerce').astype('float64')
     out = out[['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'Unit_sold',
                'planting_month', 'harvest_start_month', 'harvest_month',
-               'intercropped', 'perennial',
+               'intercropped', 'percent_planted', 'perennial',
                'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg']]
     # The registry key of a constructed sale (GH #843), NA on a reported row.
     # The canonical schema declares it; a data_scheme.yml may not.
@@ -1726,7 +1740,8 @@ def _attach_hh_crop_sales(t, out, records):
     for col in out.columns.difference(sale_cols):
         farm[col] = pd.Series(pd.NA, index=farm.index, dtype='object')
     farm['u'] = U_UNKNOWN
-    for col in ('Quantity', 'KgFactor', 'Value_harvested', 'Quantity_kg'):
+    for col in ('Quantity', 'KgFactor', 'Value_harvested', 'Quantity_kg',
+                'percent_planted'):
         farm[col] = pd.Series(np.nan, index=farm.index, dtype='float64')
     for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
         farm[col] = farm[col].astype('string')

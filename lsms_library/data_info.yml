@@ -2020,6 +2020,21 @@ Columns:
         ambiguous one or one whose partner records no month, a tree-crop line
         (asked only a planting year) and Nigeria 2010-11 to 2015-16 (whose
         post-planting rosters ask it, not wired) are NA.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot the household reported planting to this crop,
+        in percent (1-100), as reported.  Never renormalised: on an
+        intercropped plot the crops' answers may sum past 100.  The answers
+        are not an exclusive division of the plot's area, so `Area` times
+        this is not the crop's area.  NA where the instrument does not ask
+        it.  Nigeria 2019Q1
+        and 2024Q1 (GH #2179, ruling @ligon 2026-12-21): the post-planting
+        roster's "Approximately what percent of [PLOT] is planted with
+        [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the post-harvest
+        annual line with the same (hhid, plotid, cropcode); tree lines,
+        Farm-level rows and a roster crop with no harvest line are not served.
     harvest_month:
       type: str
       optional: true

@@ -640,6 +640,13 @@ Data Scheme:
       optional: true
     harvest_month: str
     intercropped: bool
+    # The post-planting roster's "Approximately what percent of [PLOT] is
+    # planted with [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the
+    # 2019Q1 / 2024Q1 annual lines, as reported and never renormalised (GH
+    # #2179, ruling 2026-12-21).  NA on tree lines, Farm-level rows and W1-W3.
+    percent_planted:
+      type: float
+      optional: true
     perennial: bool
     # SURVEY-REPORTED kilograms per ONE unit of this row's `u` -- the
     # GHS-Panel "Kg/L conversion factor" (`*_conv`), asked beside the

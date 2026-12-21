@@ -169,6 +169,47 @@ def _align_intercropped(raw, hhid, plot, cropcol, planting_fn, **question):
     return pd.Series(merged['intercropped'].values, index=raw.index, dtype='boolean')
 
 
+
+def _align_percent_planted(raw, hhid, plot, cropcol, planting_fn, *, percent, field):
+    """The post-planting roster's "Approximately what percent of [PLOT] is
+    planted with [CROP]?" (W4 `s11fq1`, W5 `s11fq3`), as a float Series aligned
+    to `raw` rows by joining on the key `_align_intercropped` uses, the wave's
+    raw (hhid, plotid, cropcode) through `format_id` (GH #2179, ruling @ligon
+    2026-12-21).
+
+    Field crops only (W4 `s11fq0`, W5 `s11fq2` == 1); a tree crop is asked a
+    different question (W4 `s11fq4`, W5 `s11fq14`), which is not served.
+    Served as reported, never renormalised: the crops of one intercropped plot
+    may sum past 100.  NA where the line has no roster partner, the partner is
+    a tree crop, or the answer is blank.  A roster that cannot be read, lacks a
+    column, or repeats a key RAISES."""
+    df = get_dataframe(planting_fn, convert_categoricals=False)
+    cols = {c.lower(): c for c in df.columns}
+    missing = [c for c in ('hhid', 'plotid', 'cropcode', percent, field) if c not in cols]
+    if missing:
+        raise KeyError(f'{planting_fn}: no {missing} column(s) for percent_planted')
+    hh, pl, cc, pc, fc = (cols[c] for c in ('hhid', 'plotid', 'cropcode', percent, field))
+    key = pd.DataFrame({
+        'i': df[hh].apply(format_id).values,
+        'plot_id': df[pl].apply(format_id).values,
+        'crop_code': pd.to_numeric(df[cc], errors='coerce').astype('Int64').values,
+        'percent_planted': pd.to_numeric(df[pc], errors='coerce').astype('float64').values,
+    })
+    repeated = key.duplicated(['i', 'plot_id', 'crop_code'])
+    if repeated.any():
+        raise ValueError(f'{planting_fn}: {int(repeated.sum())} repeated (hhid, plotid, '
+                         'cropcode) key(s); percent_planted selects no line')
+    is_field = (pd.to_numeric(df[fc], errors='coerce') == 1).to_numpy()
+    key['percent_planted'] = key['percent_planted'].where(is_field)
+    j = pd.DataFrame({
+        'i': raw[hhid].apply(format_id).values,
+        'plot_id': raw[plot].apply(format_id).values,
+        'crop_code': pd.to_numeric(raw[cropcol], errors='coerce').astype('Int64').values,
+    }, index=raw.index)
+    merged = j.merge(key, on=['i', 'plot_id', 'crop_code'], how='left', validate='m:1')
+    return pd.Series(merged['percent_planted'].values, index=raw.index, dtype='float64')
+
+
 pieces = []
 
 # ----------------------------- W1 2010-11 -----------------------------
@@ -249,13 +290,18 @@ inter_a = _align_intercropped(
 plant_a, _ = _align_pp_planting_month(raw_a, _pp_planting_months(
     get_dataframe('../2018-19/Data/sect11f_plantingw4.dta', convert_categoricals=False),
     month='s11fq3_1', year='s11fq3_2'))
+# GH #2179 (ruling 2026-12-21): the reported percent of the plot planted to the
+# field crop, s11fq1 (s11fq0 == 1), on the same key; never renormalised.
+pct_a = _align_percent_planted(
+    raw_a, 'hhid', 'plotid', 'cropcode',
+    '../2018-19/Data/sect11f_plantingw4.dta', percent='s11fq1', field='s11fq0')
 frames.append(dict(
     df=raw_a, dec=dec_a, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iq6i', unit='sa3iq6ii', kg_factor='sa3iq6_conv',
     value_harvested='sa3iq6a', planting=plant_a,
     harv_start_m='sa3iq4a1', harv_start_y='sa3iq4a2',
     harv_m='sa3iq6c1', harv_y='sa3iq6c2',
-    intercropped=inter_a, perennial=False))
+    intercropped=inter_a, percent_planted=pct_a, perennial=False))
 fp = '../2018-19/Data/secta3iii_harvestw4.dta'
 raw_p = get_dataframe(fp, convert_categoricals=False)
 dec_p = get_dataframe(fp, convert_categoricals=True)
@@ -286,13 +332,18 @@ plant_a, _ = _align_pp_planting_month(raw_a, _pp_planting_months(
     get_dataframe('../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta',
                   convert_categoricals=False),
     month='s11fq11_month', year='s11fq11_year'))
+# GH #2179, as W4: s11fq3 where s11fq2 == 1 (field crop).
+pct_a = _align_percent_planted(
+    raw_a, 'hhid', 'plotid', 'cropcode',
+    '../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta',
+    percent='s11fq3', field='s11fq2')
 frames.append(dict(
     df=raw_a, dec=dec_a, hhid='hhid', plot='plotid', crop='cropcode',
     qty='sa3iq9a', unit='sa3iq9b', kg_factor='sa3iq9_conv',
     value_harvested='sa3iq10', planting=plant_a,
     harv_start_m='sa3iq5a', harv_start_y='sa3iq5b',
     harv_m='sa3iq14a', harv_y='sa3iq14b',
-    intercropped=inter_a, perennial=False))
+    intercropped=inter_a, percent_planted=pct_a, perennial=False))
 fp = '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3iii_harvestw5.dta'
 raw_p = get_dataframe(fp, convert_categoricals=False)
 dec_p = get_dataframe(fp, convert_categoricals=True)
@@ -331,6 +382,9 @@ for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
 # a Farm-level row no cropping answer.
 df['perennial'] = df['perennial'].astype('boolean')
 df['intercropped'] = df['intercropped'].astype('boolean')
+# Reported percent planted (GH #2179): W4/W5 annual lines only; float elsewhere.
+df['percent_planted'] = pd.to_numeric(df['percent_planted'],
+                                      errors='coerce').astype('float64')
 # And for Value_harvested (GH #844), present in every wave but pinned anyway.
 df['Value_harvested'] = pd.to_numeric(df['Value_harvested'],
                                       errors='coerce').astype('float64')
