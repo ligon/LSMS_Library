@@ -887,9 +887,9 @@ Section 19's =s19q00=, "Le ménage a-t-il déclaré pratiquer l'agriculture,
 l'élevage (ou la pêche) ...": an enumerator check that summarises the
 earlier sections and is broader than cultivation.  The producer's
 constructed household file =ehcvm_menage_*= also carries =superf=
-("Superficie agricole") in every cell; that is a land-area aggregate built
-from the plot rows, not an answer to 16A, and a zero or missing area is not
-a No.  For the households with no 16A row =s19q00= gives:
+("Superficie agricole") in every cell; that is a constructed land-area
+variable (how it was built was not checked), not an answer to 16A, and a
+zero or missing area is not a No.  For the households with no 16A row =s19q00= gives:
 
 | cell              | no 16A row | =s19q00= Oui | Non | blank | no s19 row |
 |-------------------+------------+--------------+-----+-------+------------|
