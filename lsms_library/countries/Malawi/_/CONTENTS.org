@@ -49,10 +49,10 @@ purchase any [INPUT] without coupons/ vouchers or purchase any [INPUT] on
 credit?" (No >> 37, the end of the row); F05 "IS THIS A CROSS-SECTIONAL
 HOUSEHOLD?" (No >> 15); F06-F10 the cross-section's sources, quantity,
 transport and value; F15-F19 the first source's quantity, transport and
-value (F19); F24 whether there was a second source.  The release
-dictionary abbreviates F04 as "w/t coupons/vouchers"; the printed form
-reads "without", so F04 is the unsubsidised-or-credit purchase gate the
-reporter took it to be.  The module also notes "CONCERNING PANEL
+value (F19); F24 whether there was a second source.  The panel file's
+label for =ag_f04= abbreviates it as "w/t coupons/vouchers" (the
+cross-section's reads "w/out"); the printed form reads "without", so F04
+is the unsubsidised-or-credit purchase gate the reporter took it to be.  The module also notes "CONCERNING PANEL
 HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1".  The IHPS 2016
 panel questionnaire itself is not held.
 
