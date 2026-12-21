@@ -60,7 +60,8 @@ def _served(country):
     df = ll.Country(country).plot_labor()
     if "v" in df.index.names:
         df = df.droplevel("v")
-    return df
+    # Served as (i, t, ...); the inputs are (t, i, ...).
+    return df.reorder_levels(["t", "i"] + [n for n in df.index.names if n not in ("t", "i")])
 
 
 def _inputs(country):
