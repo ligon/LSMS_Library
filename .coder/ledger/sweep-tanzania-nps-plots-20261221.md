@@ -87,10 +87,13 @@ level canonically.
 
 ## §4 Invariants and idiosyncrasies (named)
 
-Read: all of `T/_/CONTENTS.org` headings, with the sections on #2097,
-survey design, sub-panels, #449, #1831, WB 3455, #2003; the skills
-`multi-round-waves.md`, `tanzania-panel-design.md`, `add-feature/SKILL.md`
-and `add-feature/pp-ph/SKILL.md`; issues #2097, #449, #1514, #2105-#2121.
+Read in full: the `T/_/CONTENTS.org` sections on #2097 (field
+interpretation, season wording, R4 acreage), survey design, sub-panels,
+#449, #1831, WB 3455 and #2003, and the headings of the rest; issue #2097
+with its comments. Searched for `season` only: the skills
+`add-feature/SKILL.md` and `add-feature/pp-ph/SKILL.md`. Skimmed:
+`multi-round-waves.md` and `tanzania-panel-design.md`. Triaged by title and
+opening lines only, not read in full: #1514 and #2105-#2121.
 
 1. **`2008-15/` is one folder, four logical waves** (`wave_folder_map`). A
    2008-15 script must emit distinct `t` per round. Original-release members
@@ -112,17 +115,29 @@ and `add-feature/pp-ph/SKILL.md`; issues #2097, #449, #1514, #2105-#2121.
    "long rainy season 2012/2014") and #2107 records wrong years in R4
    `ag3b_76`. Read section, not label.
 5. **The y3 key corrections.** Two R3 keys are the old sides of corrections
-   (UPD guide p. 14). In the plot files exactly 1 R3 household (1 plot) is
-   outside the round-3 cover; the #449 bridge holds such rows for review as
-   `unmatched_cover_key` and does not guess.
+   (UPD guide p. 14). In the plot files exactly 1 R3 household (1 plot, in
+   2A) is outside the round-3 cover, and it IS one of those two old sides:
+   it is in the original `HH_SEC_A`, not in the UPD round-3 cover and in no
+   other UPD round (`scripts-tznps/counts7_r3key.py`). The #449 bridge holds
+   such rows for review as `unmatched_cover_key` and does not guess (Q6).
 6. **3B asks lasting attributes only of NEW plots (R1-R4, Extended).** For a
    plot already listed in 3A (`s3bq1b` / `ag3b_1b` / `ag3b_01b` = 1), 3B
    records use status, soil, irrigation, erosion, ownership and title ZERO
-   times in every round. It asks only "Did the household cultivate this plot
-   in the short rainy season?" (`s3bq36` / `ag3b_38` / `ag3b_40`) and the
-   short-season input and labour blocks. The modern 3B (2019-20, 2020-21)
-   re-asks everything for each short-season plot. New in this ledger; to be
-   added to `CONTENTS.org` at build.
+   times in every round. It asks whether the household cultivated the plot in
+   the short rains (`s3bq36` / `ag3b_38` / `ag3b_40`) and the short-season
+   input and labour blocks. R1 and R3 3B also carry a short-season "how did
+   you acquire this plot" question, answered almost only for new plots:
+   R1 `s3bq67` 77 new, 2 continuing; R3 `ag3b_78` 18 new, 1 continuing (and
+   the season-year questions R1 `s3bq65` 81 / 3, R3 `ag3b_76` 24 / 1). The
+   modern 3B (2019-20, 2020-21) re-asks everything for each short-season
+   plot. Recorded in `CONTENTS.org` by this branch.
+   "New" has two witnesses that disagree on a few plots: roster membership
+   (2B) and the 3B listed-in-3A answer. R1: 2 2B plots answer "listed", 2 2A
+   plots answer "not listed", 1 2A plot is blank, 1 plot is in neither
+   roster. R2: 3 2B plots answer "listed", 3 2A plots "not listed", 13 2A
+   and 6 2B blank. R3: 4 2A and 1 2B blank. R4 and Extended agree. Proposed:
+   the roster defines "new", because the roster is where the plot's area was
+   measured; the 3B answer is not used to move a plot between rosters.
 7. **`ag3a_25` changes meaning between R3 and R4.** R3 (and R1 `s3aq22`,
    R2 `ag3a_24`) asks OWNERSHIP STATUS (owned / used free of charge / rented
    in / shared-rent / shared-own); R4, Extended and the modern rounds ask HOW
@@ -177,7 +192,7 @@ counted separately as #2097 asks.
   plots, of which 1,133 / 1,098 / 1,255 / 739 / 200 are 2A plots (15-22% of
   2A).
 - Household bridge: every plot household is in its round's cover except R3
-  (1 household, 1 plot). Ambiguous canonical households under `updated_ids`:
+  (1 household, 1 plot; an old side of a p. 14 correction, §4.5). Ambiguous canonical households under `updated_ids`:
   0 in every round. Households renamed by `updated_ids`: R2 2,196, R3 2,500,
   Extended 435, Refresh 0.
 - Area. 2A measures each long-rains plot once; 2B measures only the new
@@ -232,16 +247,36 @@ Base and probe cold in separate private roots.
   countries are EXCLUDED with a divergent-shape warning. Without the
   registration, Tanzania's extra level is the divergent one. So the sentinel
   is required, not optional.
+- `Feature('plot_features')(market='Region')`, warm, base vs probe: 579,455
+  rows both; index `[country, t, i, plot_id, m]` vs `[..., season, m]`;
+  equal per-country counts and dtypes; `assert_frame_equal` after dropping
+  `season`; 8,906 rows with `m` NA on both sides. The same one warning and
+  one attr are added; nothing else differs (`scripts-tznps/cmp_market.py`).
+  Other kwargs (`currency=`, `numeraire=`, `labels=`) were not run.
+- Other readers of the registration (`rg` for `_canonical_index_levels`,
+  `_canonical_index_level_aliases`, `missing_level_sentinels` outside
+  `feature.py`): Site I (`country.py` ~6151) and `bench/null_index_census.py`
+  inspect only levels the frame carries, so nothing changes;
+  `country.py:1324` reads `assets` only; `transformations.py` does not read
+  `index_info`. One reader moves: `bench/feature_audit/scan.py`
+  `_country_rows` returns `canonical=None` when a Country frame lacks a
+  canonical level, so the harness's `row_conservation` check (4) stops
+  running for `plot_features` in all 23 countries until each serves `season`
+  or the harness learns the sentinel. That is already how it treats
+  `crop_production`, `plot_labor` and `plot_inputs` for the countries without
+  a season. Not measured: whether that check fires for `plot_features` on
+  base; `make matrix` grading (not rerun).
 - Targeted tests under the probe: 1,025 passed, 11 skipped, as on base
   (below).
 
 ### Questions that stop the build
 
 **Q1. Registration (the follow-up asked me to stop here).** Measured above:
-no hash and no Country frame moves; `Feature` keeps every country and every
-row, adds a constant `season = unknown_season` level to the 22 other
-countries, and adds one warning and one attr to every call; the 15 targeted
-test files pass unchanged (1,025 tests). Proposed default:
+no hash and no Country frame moves; `Feature` (default and `market=`) keeps
+every country and every row, adds a constant `season = unknown_season` level
+to the 22 other countries, and adds one warning and one attr to every call;
+the audit harness's row-conservation check stops running for this table; the
+15 targeted test files pass unchanged (1,025 tests). Proposed default:
 register `(t, v, i, plot_id, season)` with sentinel `unknown_season`. The
 warning is the existing Contract-B report and fires on every call; say if you
 want it to stay that loud for `plot_features`.
@@ -266,10 +301,12 @@ proposed; this decides the row count of every later plot table too.
 **Q3. What does a short-rains row carry?**
 (i) Area. Each plot is measured once: in 2A for long-rains plots, in 2B for
 new short-rains plots. `farm_size` and `yield_kg` sum `Area` over rows, and
-`nb_plots` counts rows. Repeating Area on both season rows doubles Tanzania's
-`farm_size` for every household with a short-season plot (2020-21: 581
-households, 845 plots) and changes `yield_kg` and `fertilizer_rate`, unless
-those transforms learn about `season` (a `transformations.py` change).
+`nb_plots` counts rows. Repeating Area on both season rows counts the area
+of every plot with a short-rains row twice in `farm_size` (2020-21: 845
+plots in 581 households; it does not double a household's total unless
+every plot has a short row) and changes `yield_kg` and `fertilizer_rate`,
+unless those transforms learn about `season` (a `transformations.py`
+change).
 Proposed default: Area and SelfReportedArea on the row of the roster that
 measured the plot, NA (not asked) on a continuing plot's short row. Then
 `farm_size` and `yield_kg` are unchanged, but `nb_plots` counts plot-seasons
@@ -288,7 +325,12 @@ GPS above 2,500 acres 5 (2020-21). R1 has no gate. Options: (a) one rule in
 all six waves, the modern one, registered as a derivation with a per-row
 `Derivation` key where Area is the farmer estimate; (b) NA Area where the
 gate says measured and GPS is missing or zero, which would change served
-2019-20 / 2020-21 rows (6 and 17 zero-GPS plots). Default: (a).
+2019-20 / 2020-21 Area values (6 and 17 zero-GPS plots). Default: (a).
+Either way the served 2019-20 and 2020-21 frames change beyond the new
+level: (a) adds a `Derivation` column (and its `attrs` summary) to every
+row, (b) changes Area values. So D5's "frame-equal after dropping
+`season`" holds only if Q4 is answered "leave the modern rule unregistered",
+which CLAUDE.md calls a defect.
 
 **Q5. R1-R3 ownership and title.** R1-R3 ask ownership status; R4 on asks how
 acquired (§4.7). Title: R1 `s3aq25` yes/no + `s3aq26` type; R2 `ag3a_27`
@@ -300,13 +342,37 @@ documents). Proposed mapping for R1-R3, following WB prior art:
 11 (R3; WB also treats 9-10 as no title); `TenureSystem` from type 1 →
 granted_right_of_occupancy, 2 → customary, else NA. The R4 rule sets
 `Tenure = rented_out` when the plot was rented or given out (`ag3a_03` 2 or
-3); same rule proposed for R1-R3. Confirm or amend.
+3); same rule proposed for R1-R3. A new short-rains plot in R1 or R3 has
+two candidate Tenure fields in 3B: the ownership-status question (answered
+85 and 26 times) and the short-season acquisition question (`s3bq67` 77,
+`ag3b_78` 18). Proposed: ownership status, the same question as 3A, so a
+round's two seasons are coded alike; the acquisition answer is not served
+in this stage. Confirm or amend.
+
+**Q6. The R3 plot household under a corrected key.** It is one of the two
+old sides of the UPD guide's p. 14 `y3_hhid` corrections (§4.5), with 1 2A
+plot. Holding it for review, as the #449 bridge does, drops a plot whose
+household exists in the UPD under its corrected key. Options: (a) hold it
+for review (the #449 precedent; 1 plot not served); (b) map it to its
+corrected key, which needs the guide's old-to-new pairing recorded in the
+library first (not recorded today; `CONTENTS.org` identifies the two old
+and the two new keys, not which goes with which). Default: (a) in this
+stage, and record (b) as a follow-up.
+
+**Q7. Season spellings (follow-up ruling 1 says reuse existing values).**
+No country serves a long/short-rains season, so there is nothing to reuse
+across countries. Within Tanzania, #2127's `examples/tanzania_nps/seasons.tsv`
+spells them `long` / `short`; GhanaSPS and Uganda use single tokens
+(`major`/`minor`, `A`/`B`). The ruling's words are "long rains" and "short
+rains". These become index keys in six waves and every later plot table.
+Proposed: `long rains` / `short rains` as ruled; confirm, or choose
+`long` / `short` to match #2127.
 
 ### Decisions recorded with precedent (not asked)
 
-- **D1. Season values:** `long rains`, `short rains`, as ruled. Name
-  `season`, reusing the canonical level. NPS uses "long rainy season" also
-  for the single season of unimodal regions; served as the section says.
+- **D1. Season name:** `season`, reusing the canonical level and its
+  sentinel. Values are Q7. NPS uses "long rainy season" also for the single
+  season of unimodal regions; served as the section says.
 - **D2. `t` mapping:** R1 → 2008-09, R2 → 2010-11, R3 → 2012-13, R4 Refresh
   and Extended → 2014-15, emitted by `2008-15/_/plot_features.py` under
   `Logical Table Waves` (precedent `plot_geovariables`).
@@ -315,18 +381,18 @@ granted_right_of_occupancy, 2 → customary, else NA. The R4 rule sets
   `plot_geovariables`). Extended is read through the #2127 source view, not
   a registered wave.
 - **D4. Keys:** `i` = the round's native household key, kept only on exact
-  cover membership; the 1 R3 non-member is held for review as in #449, not
-  guessed; framework `id_walk` after. `plot_id` = native `plotnum` text.
+  cover membership (the 1 R3 non-member is Q6); framework `id_walk` after. `plot_id` = native `plotnum` text.
   No plot linkage across rounds is attempted.
 - **D5. Coverage:** 2008-15 serves no `plot_features` today and has no UPD
   plot rows, so original-release rows cannot collide with UPD rows. The
   modern waves gain the level and short rows by ruling; their existing
-  long-rains rows must be frame-equal after dropping `season`.
-- **D6. Build route:** retire `plot_features` from `Independent Wave Leaves`
-  and add it to `Logical Table Waves` with a `2008-15/_/plot_features.py`
-  (config plus scripts), if measurement shows that route publishes. If it
-  needs `country.py` (`_owned_tanzania_upd_absences`), raise it with the
-  coordinator first.
+  long-rains rows should be frame-equal after dropping `season`, except
+  for what Q4 decides (a `Derivation` column or changed Area values).
+- **D6. Build route (NOT measured):** retire `plot_features` from
+  `Independent Wave Leaves` and add it to `Logical Table Waves` with a
+  `2008-15/_/plot_features.py` (config plus scripts), if measurement shows
+  that route publishes. If it needs `country.py`
+  (`_owned_tanzania_upd_absences`), raise it with the coordinator first.
 - **D7.** Rounds 2-4 before round 1, per the ruling; R1 lacks a GPS gate
   and has one off-roster plot.
 
@@ -345,6 +411,14 @@ Base and probe both: 1,025 passed, 11 skipped (identical skip list: warm-cache
 gates in `test_feature_canonical_index` and `test_863_transforms`), 0 failed.
 No test pins `plot_features`' canonical index or its sentinel set, so the
 registration needs its own test at build (and one mutant).
+
+### Deferred by the stop (not done)
+
+The build itself, the acceptance checks against the served `sample()`,
+tests with mutants, the split-issue / narrowed-#2097 / PR-body drafts and
+the merge-tree check against GitHub development and the `sweep/*` branches
+(PR #2200's `sweep/labor-gate-20261220`, `sweep/framework-20261220`). This
+branch so far changes only this ledger and `T/_/CONTENTS.org`.
 
 ### Findings bearing on later tables (#2106-#2121)
 

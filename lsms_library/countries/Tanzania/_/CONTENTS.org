@@ -128,9 +128,14 @@ erosion protection, ownership or title: 0 answers in every round.  It
 asks only whether the household cultivated the plot in the short rains
 (=s3bq36=, =ag3b_38=, =ag3b_40=; yes / no: R1 1,318 / 3,777, R2
 1,369 / 4,656, R3 1,664 / 5,777, Refresh 1,592 / 2,683, Extended 460 /
-899) and the short-season input and labour questions.  The lasting
-questions are answered only for the new plots (R1 85, R2 31, R3 26,
-Refresh 16, Extended 6 use answers).  Area is measured once per plot,
+899) and the short-season input and labour questions.  R1 and R3 also
+carry a short-season acquisition question, answered almost only for new
+plots (R1 =s3bq67= 77 new, 2 continuing; R3 =ag3b_78= 18 and 1).  The
+lasting questions are answered only for the new plots (R1 85, R2 31, R3
+26, Refresh 16, Extended 6 use answers).  Which plots are new has two
+witnesses that disagree on a few plots: the roster (2B) and the 3B
+"listed in 3A" answer (R1 2 2B plots answer "listed" and 2 2A plots "not
+listed"; R2 3 and 3, plus 19 blank; R3 5 blank; R4 none).  Area is measured once per plot,
 in 2A or, for a new plot, in 2B.  The modern 3B differs: 2019-20 and
 2020-21 re-ask every lasting question for each short-season plot (215
 and 845), and the answers differ from 3A (use status on 89 and 347
