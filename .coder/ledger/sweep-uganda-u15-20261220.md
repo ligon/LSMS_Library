@@ -310,8 +310,24 @@ own data root, 1 failed, 52 passed).
     PASSED.
   - The 14 shared U15 test files plus `test_gh2068_uganda_age_99`:
     **303 passed, 1 skipped**. The skip is `test_quantity_screen.py:699`
-    (warm Tanzania 2020-21 `crop_production` absent), as on the earlier
-    merged trees.
+    (warm Tanzania 2020-21 `crop_production` absent). The earlier
+    merged-tree runs (§7) also had one skip each, but they ran without `-rs`
+    and their logs do not name it, so it is not known to be the same test.
+- The R10 count for #2215 (step `ug15-r10c`). It goes through
+  `roster_to_characteristics` itself rather than a hand-written filter.
+  The 2011-12 members with an age whose raw `h2q7` is 'Left permanently'
+  were dropped from the roster, and household size was compared with and
+  without them:
+  - At `044fd8dfb`: 1,501 such members; household size falls in 445
+    households, by 798 members in all.
+  - On `development` `0729410db` (step `ug15-r10d`): 1,593 members, 457
+    households, 826 members.
+  - The 92 extra members on `development` are U14's ages of 99 that #2206
+    serves as NA.
+  - On both trees, the `log HSize` that `household_characteristics` serves
+    equals the direct call's.
+  - The follow-up comment draft is in
+    `out/drafts/issue-2215-followup-20261220.md`.
 
 ## §7 Merge with the other lanes
 
