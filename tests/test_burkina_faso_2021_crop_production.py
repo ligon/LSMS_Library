@@ -502,6 +502,12 @@ def test_2018_19_has_only_its_own_plate_estimates():
     plate = ((df.index.get_level_values("u") == "Plat yorouba")
              | df["Unit_sold"].eq("Plat yorouba").fillna(False))
     assert int(plate.sum()) == 2178
-    assert df.loc[plate, "Derivation"].dropna().tolist() == [
-        "Burkina_Faso::crop_production::emc-plate-kg"] * 2178
-    assert df.loc[~plate, "Derivation"].isna().all()
+    # GH #2203: an unfinished line also carries harvest-to-date, beside any plate key.
+    from lsms_library.derivations import MULTI_SEP
+    to_date = "Burkina_Faso::crop_production::harvest-to-date"
+    keys = df["Derivation"].map(
+        lambda v: frozenset() if pd.isna(v) else frozenset(str(v).split(MULTI_SEP)))
+    own = keys.map(lambda k: k - {to_date})
+    assert own[plate].tolist() == [frozenset({"Burkina_Faso::crop_production::emc-plate-kg"})] * 2178
+    assert (own[~plate].map(len) == 0).all()
+    assert int(keys.map(lambda k: to_date in k).sum()) > 0
