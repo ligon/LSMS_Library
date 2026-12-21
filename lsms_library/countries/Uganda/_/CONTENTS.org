@@ -8611,44 +8611,6 @@ recommendation (leave it, and fix membership first) are in the ledger
 cross-country issue. So U14's effect on =household_characteristics= stands as
 described in the entry "household_roster: 2011-12 ages of 99".
 
-* plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
-
-2018-19 =AGSEC2A= =s2aq3_1a= / =AGSEC2B= =s2aq03_1= ask whether a parcel's
-size changed "since last wave"; 3,662 parcels "remained the same", and for
-them the size (and location, tenure, soil, topography) was preloaded from
-2015-16 and is not in the release, so they are served with =Area= NA. A
-parcel-ID link to 2015-16 failed its checks (see the =MeasuredArea= entry and
-the round-1 ledger). On 2026-12-20 (G5) the maintainer asked instead for a
-HOUSEHOLD-level carry-forward, designed and counted before it is built.
-
-Designed: a 2018-19 household carries the total served =Area= of its 2015-16
-household's parcels (=GSEC1.t0_hhid=) when every previously held parcel
-"remained the same", no other 2018-19 household names the same parent, the
-number of previously held parcels equals the 2015-16 parcel count, and every
-2015-16 parcel has an area; served as one =plot_id='Farm-level'= row of
-=plot_features= with only =Area= filled. It reaches 892 of the 1,921
-households with an unchanged parcel (1,648 of the 3,662 parcels) and would
-add 1,281 ha to 2018-19 =farm_size= (727 -> 2,008 ha; 803 households gain a
-farm size). Against the household's 2019-20 farm size the carried total is
-within 2x for 67% of 762 households (Spearman 0.70), against 59% (0.60) for a
-2015-16 total of households observed in 2018-19, 76% (0.83) for an
-observation one year apart, and 37% (-0.04) for a random pairing. Without the
-count-match condition the total is 35% too high or 33% too low.
-
-Not built: it would be the first household-grain row in any =plot_features=,
-=transformations.nb_plots= counts it as a plot (+1 in 892 households) although
-=data_info.yml= says a count of plots drops =Farm-level= rows, and Site Q
-would judge household totals against parcel areas. Those are choices the
-ruling does not make, so the options (the row as is; the row plus the
-=nb_plots= / Site Q exclusions; a separate household table; a registered
-derivation served nowhere; leave NA) are with the maintainer, counted in
-=.coder/ledger/sweep-uganda-rulings-20261220.md= (round 2, U15). Until then
-the unchanged parcels stay =Area= NA, as served.
-
-Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
-lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
-135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
-
 * earnings: a blank is not a zero (GH #2182, P3, 2026-12-21)
 
 Until now each wave script summed GSEC8's payment amounts with a plain
@@ -8763,3 +8725,41 @@ on 93; 2018-19 A: December 2017 3,443, January 2018 567; 2019-20 A: December
 2018 4,227, January 2019 713; 2019-20 B: December 2019 387, January 2020 142).
 A January in the season's own year is served as recorded. Tests:
 =tests/test_gh2230_uganda_harvest_year.py=.
+
+* plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
+
+2018-19 =AGSEC2A= =s2aq3_1a= / =AGSEC2B= =s2aq03_1= ask whether a parcel's
+size changed "since last wave"; 3,662 parcels "remained the same", and for
+them the size (and location, tenure, soil, topography) was preloaded from
+2015-16 and is not in the release, so they are served with =Area= NA. A
+parcel-ID link to 2015-16 failed its checks (see the =MeasuredArea= entry and
+the round-1 ledger). On 2026-12-20 (G5) the maintainer asked instead for a
+HOUSEHOLD-level carry-forward, designed and counted before it is built.
+
+Designed: a 2018-19 household carries the total served =Area= of its 2015-16
+household's parcels (=GSEC1.t0_hhid=) when every previously held parcel
+"remained the same", no other 2018-19 household names the same parent, the
+number of previously held parcels equals the 2015-16 parcel count, and every
+2015-16 parcel has an area; served as one =plot_id='Farm-level'= row of
+=plot_features= with only =Area= filled. It reaches 892 of the 1,921
+households with an unchanged parcel (1,648 of the 3,662 parcels) and would
+add 1,281 ha to 2018-19 =farm_size= (727 -> 2,008 ha; 803 households gain a
+farm size). Against the household's 2019-20 farm size the carried total is
+within 2x for 67% of 762 households (Spearman 0.70), against 59% (0.60) for a
+2015-16 total of households observed in 2018-19, 76% (0.83) for an
+observation one year apart, and 37% (-0.04) for a random pairing. Without the
+count-match condition the total is 35% too high or 33% too low.
+
+Not built: it would be the first household-grain row in any =plot_features=,
+=transformations.nb_plots= counts it as a plot (+1 in 892 households) although
+=data_info.yml= says a count of plots drops =Farm-level= rows, and Site Q
+would judge household totals against parcel areas. Those are choices the
+ruling does not make, so the options (the row as is; the row plus the
+=nb_plots= / Site Q exclusions; a separate household table; a registered
+derivation served nowhere; leave NA) are with the maintainer, counted in
+=.coder/ledger/sweep-uganda-rulings-20261220.md= (round 2, U15). Until then
+the unchanged parcels stay =Area= NA, as served.
+
+Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
+lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
+135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
