@@ -3832,6 +3832,29 @@ fully exposed --- =crop_production=, =plot_inputs=, =livestock=, =plot_labor=,
 same failure, since no rule lists =_/nigeria.py= or =_/data_scheme.yml= as a
 prerequisite even though both are in the cache hash.
 
+* 2026-12-21 -- people_last7days: the four work flags are served Boolean (GH #2184)
+
+This country's =data_scheme.yml= declares =farm_work=, =SOB_work=,
+=wage_work= and =working_age= =float= (0/1), and the country script writes
+them so; every other country serving them serves =boolean=.  A
+=Feature('people_last7days')= stack therefore held an =object= column of
+Python floats and Booleans, which =pyarrow= refuses ("Could not convert 0.0
+with type float: tried to convert to boolean"), so the stack could not be
+written to parquet.  Since the ruling on GH #2031 (2026-12-21, "type at the
+source"), =lsms_library/data_info.yml= declares the four =bool=, =optional:
+true=, and the canonical cast, which wins over this country's declaration,
+serves them =boolean= here too.  No file of this country changed; the
+build still writes floats, so neither this country's hashes nor its
+parquets move.
+
+Measured in private roots, base =4eb1cf2ea= against the change: Nigeria's
+read changes in dtype only (=Float64= 0/1 to =boolean= =False= / =True=,
+missing kept), cold and warm.  The eight-country ISA stack (850,934 rows)
+now holds =boolean= flags for every country and serializes; base's raised
+=ArrowInvalid=.  A value other than 0, 1 or a Boolean spelling would fail
+the cast, which =_enforce_canonical_dtypes= swallows, so
+=tests/test_gh2184_work_flag_dtype.py= asserts the served dtype.
+
 * interview_date: each wave records the date differently (GH #1037)
 
 The cover page (=secta_{planting,harvest}wN=) is the source in every wave,

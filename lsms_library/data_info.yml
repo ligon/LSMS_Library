@@ -1290,6 +1290,29 @@ Columns:
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
   people_last7days:
+    # GH #2184 (ruling on #2031, 2026-12-21: type at the source).  The four
+    # flags are Boolean in every country that serves them.  Nigeria's build
+    # writes them float 0/1 (its data_scheme.yml says float); this canonical
+    # cast wins over that and serves them Boolean, so a Feature() stack holds
+    # one dtype and survives a parquet write.  A value other than 0/1 or a
+    # Boolean spelling would fail the cast, which _enforce_canonical_dtypes
+    # swallows; tests/test_gh2184_work_flag_dtype.py asserts the served dtype.
+    farm_work:
+      type: bool
+      optional: true
+      note: did farm work in the last 7 days, as the country defines it (its data_scheme.yml)
+    SOB_work:
+      type: bool
+      optional: true
+      note: worked in a household non-farm business in the last 7 days, as the country defines it
+    wage_work:
+      type: bool
+      optional: true
+      note: did wage work in the last 7 days, as the country defines it (Malawi counts ganyu)
+    working_age:
+      type: bool
+      optional: true
+      note: the country's working-age filter (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true
