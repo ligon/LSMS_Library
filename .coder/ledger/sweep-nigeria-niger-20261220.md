@@ -588,7 +588,7 @@ before committing, also moved 0 (`out/nn-r1f2/p-f2.json`).
 | F2: drop the compiler pin | caught: `test_changed_scope_declines[compiler]` |
 | review R1: proof test as an intersection | caught: `test_every_requested_visit_must_be_certified` |
 | review R2: ECVMA gate as an intersection | caught: `test_every_requested_visit_must_be_certified` |
-| F1: harmonise `District` within `v` to the first household's state | survived, equivalent for this test: the served state is still one household's, and the counts are unchanged ((20, 2, 4, 0), (31, 2, 5, 0)) |
+| F1: harmonise `District` within `v` to the first household's state | survived, equivalent for this test: the served state is still one household's, and the counts are unchanged (round 1 against the old pin (20, 2, 4, 0), (31, 2, 5, 0); re-run in round 2 against the corrected pin, still unchanged at (20, 2, 3, 0), (31, 2, 5, 0)) |
 | F1: within a cluster holding a reused household, serve that household's own state | caught: `test_gh2022` (2024Q1 state count 5 -> 0) |
 | F1: read `District` from the zone variable instead of `state` | caught: `test_gh2022` (state counts fall to the zone's, 2024Q1 5 -> 2) |
 
@@ -612,10 +612,83 @@ decline, which is the earlier raise, not wrong data; renew the literal after
 review.
 
 ---
-### Draft PR body (corrected after review round 1)
+### Review round 2 (PR #2196 at `191d146ee`, REQUEST_CHANGES): responses
 
-This is the live body of PR #2196 with three lines changed: #1944, #2013
-and #2022. The rulings it records are unchanged.
+Review text: `/global/scratch/users/ligon/sucoder-dispatch/acae90f06ae34f79a757bfea372f3408/evidence/review.md`.
+F2-F4 confirmed. One blocking finding, F1, corrected in commit `a42ef29a0`
+(a new commit; nothing amended). Checks ran on Slurm job 43595150
+(n0228.savio3, 4 CPUs, 16G), step `nn-r2`, at `a42ef29a0`; outputs in
+`out/nn-r2`, log `out/nn-logs/nn-r2.log`.
+
+**F1: the 2019Q1 state count is 3 of 20, not 4.** Household 370011
+(cluster `37/3706/156`) is `37. FCT` on its own cover, and its cluster is
+served `FCT Abuja` (`Nigeria/_/categorical_mapping.org:598`): one state,
+code 37. My label comparison (`inv_2022b.py`, and the round-1 test) stripped
+the code prefix and read `fct` against `fct abuja`. The round-1 note that a
+direct Site 2 collapse "selects a different row in one 2019Q1 cluster" was
+also wrong: the direct collapse gave 3 because both its sides carry the
+cover's label. The reviewer found the served and direct frames identical in
+coordinates and in `District` once `FCT` is folded.
+
+Further corrections from the review:
+- One 2019Q1 household changed state within its zone (Lagos -> Ogun), not
+  two. 2024Q1 has three (Imo -> Abia, Ekiti -> Ondo, Kogi -> FCT Abuja). The
+  CONTENTS idiosyncrasy sentence now gives these counts.
+- The round-1 review's F4 wording: 34 of the 2A.42 rows and 94 of the 2A.43
+  rows sit on a repeated key; 21 and 58 share it with another row with days.
+  This ledger's F4 table and the Niger CONTENTS entry already say this.
+
+Changed in `a42ef29a0`:
+- `tests/test_gh2022_nigeria_ph_zone_aggregate.py`: the review's checked
+  patch (fold `FCT Abuja` onto `FCT`; pin (20, 2, 3, 0) and (31, 2, 5, 0)),
+  plus the docstring.
+- `Nigeria/_/CONTENTS.org`: `District` 3 of 20; the "different row" bullet
+  replaced by the `FCT` / `FCT Abuja` fold note, with a dated correction.
+- This ledger: the round-1 F1 table, the round-1 test line and the draft PR
+  body. `derivations.yml` gives no count, so it is unchanged.
+
+**Hashes** (`p-r2.json` against round 1's `p-r1.json` at `3edf6dd38`):
+0 of 559 table / 0 of 2,345 wave (30 `None` both sides) / 0 of 45 btf /
+0 of 38 fwimp. Only docs, a test and this ledger changed.
+
+**Tests at `a42ef29a0`.**
+- Nigeria cache-gated (`test_gh2022`, `test_gh1120`, `test_gh1742`) on the
+  warm root `nn-r1f1`: **48 passed, 0 skipped**, as in the review.
+- The ten targeted files in an empty root (`-n 4 --dist=loadfile`):
+  **230 passed, 2 skipped**, as in round 1.
+
+**Mutants at `a42ef29a0`.** Each Nigeria mutant ran on its own copy of the
+warm root; `var/sample.parquet` and `var/cluster_features.parquet` were
+rebuilt in every one that edits a build input (2 of 2). Each Niger mutant
+ran on its own copy of a root holding the all-waves `plot_features`.
+
+| mutant | result |
+|---|---|
+| Nigeria: none (control) | passes; nothing rebuilt |
+| Nigeria: harmonise `District` within `v` | survives, equivalent: (20, 2, 3, 0), (31, 2, 5, 0) |
+| Nigeria: the reused household's state wins | caught: (20, 2, 1, 0), (31, 2, 0, 0) |
+| Nigeria: `District` read from the zone | caught: (20, 2, 2, 0), (31, 2, 2, 0) |
+| Nigeria: relabel `37. FCT` to `FCT` (the review's) | passes. It moves no household, and the test is no longer sensitive to the label |
+| Niger: none (control) | 19 passed |
+| Niger: drop the compiler pin | caught: `test_changed_scope_declines[compiler]`, `[compiler-link]`, `[compiler-missing]` |
+| Niger: drop the symlink check | caught: `[compiler-link]` |
+| Niger: ignore a missing compiler | caught: `[compiler-missing]` |
+| Niger: R1 and R2 (intersection for subset) | each caught: `test_every_requested_visit_must_be_certified` |
+| Niger: comment in the real compiler, literal not renewed | caught, 6 tests. The review counts 5; its root lacked the all-waves table and skipped the warm test, which fails here too |
+
+**Merge and hygiene.**
+- `git merge-tree --write-tree 9b1978096 a42ef29a0`: clean (rc 0, tree
+  `57d77109c`). Development `9b1978096` is the merge of PR #2199, and it
+  shares no changed file with this branch.
+- `git diff --check 04325397a...a42ef29a0`: clean. No `*.parquet` under
+  `lsms_library/countries`.
+
+---
+### Draft PR body (corrected after review rounds 1 and 2)
+
+This is the live body of PR #2196 with three lines changed in round 1
+(#1944, #2013 and #2022) and, in round 2, the #2022 state count (3 of 20,
+not 4) and the hash line. The rulings it records are unchanged.
 
 Sweep: Nigeria and Niger (lane `sweep/nigeria-niger-20261220`, base `04325397a`).
 
@@ -654,7 +727,7 @@ Hash cost:
 - #2013: Niger only (25 tables).
 - #2037: corpus-wide, once.
 
-The review-round-1 commits move 0 keys.
+The review commits (rounds 1 and 2) move 0 keys.
 
 Measurements, mutants and merge-tree are in
 `.coder/ledger/sweep-nigeria-niger-20261220.md`.
