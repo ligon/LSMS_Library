@@ -45,6 +45,8 @@ colmap = dict(
     parcel_id='parcel_id', field_id='field_id',
     crop_code='crop_code',
     quantity='ph_s9q04_a', unit='ph_s9q04_b',
+    kg_estimate='ph_s9q05',           # §9 field kg estimate, as recorded (GH #2124)
+    kg_estimate_source='sect9_ph_w2.dta:ph_s9q05',
     harvest_month='ph_s9q07_b',
     intercrop='ph_s9q01',
     pl_crop_code='crop_code', pl_month='pp_s4q12_a',

@@ -189,3 +189,21 @@ cross-country question.
 **Observation O2.** `KURBET` (W2 code 6) is served as `Quintal`; its three
 lines' estimates say about 30 kg a unit. Changing `u` changes served values,
 so it is a residual, not part of this lane.
+
+### Rulings (maintainer, relayed by the coordinator, 2026-12-21)
+
+- **Q2: (b).** Site Q screens `Quantity_kg_estimate` in both tails; it names and
+  changes no value. Done in the #2124 commit: one entry in each of
+  `_SCREENED_COLUMNS` and `_NEAR_ZERO_COLUMNS` (`crop_production`), and
+  `test_site_q_screens_the_estimate_in_both_tails` replaces the pin. The relay
+  says "2018-19 newly raises" under `LSMS_QUANTITY_STRICT`. Measured at base
+  (`ekg-sq0`), 2018-19 already raises, on three `Quantity` rows, and 2021-22 is
+  the wave Site Q was silent on (above). The head measurement settles it and is
+  what CONTENTS and the PR body state; the discrepancy goes back to the
+  coordinator.
+- **Q3: (a).** A read-time analyst function only, never stored, under the #852
+  convention, named in its docstring. CONTENTS gives 2,853 / median 1.14 / 2,044
+  within 2x / 235 off by 10x or more, with the date measured.
+- **Q4:** as proposed (the code on every W2 line, as recorded).
+- **O1** (Niger/Mali `survey_kg` against #2124's rule for Ethiopia) and **O2**
+  (`KURBET`, three W2 lines served as `Quintal`): drafted as residuals, not built.

@@ -254,6 +254,16 @@ Data Scheme:
     harvest_month: int
     intercropped: bool
     perennial: bool
+    # W2-W5 only (GH #2124): the §9 field team's estimate of this harvest in
+    # kilograms (W2/W3 Q5 ph_s9q05, W4/W5 Q6 s9q06), as recorded, and the
+    # '<file>:<variable>' it came from.  NA on Farm-level and W1 rows.  Not
+    # Quantity_kg: no kilogram rung reads it (ethiopia.kg_estimate_receipt).
+    Quantity_kg_estimate:
+      type: float
+      optional: true
+    Quantity_kg_estimate_source:
+      type: str
+      optional: true
     materialize: make
 
   plot_inputs:

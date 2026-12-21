@@ -585,8 +585,10 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
     # sale totals can be recorded or derived. Screen each on the generic
     # (t,u,j) ladder without changing its value or provenance (GH #1560).
+    # GH #2124 (ruling 2026-12-21): the field team's kilogram estimate, both
+    # tails, though no rung reads it (Ethiopia W2-W5).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
-                        "Sale_price"),
+                        "Sale_price", "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
@@ -626,7 +628,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
 #: rule already names (1,965 of 5,347,847 rows would fire, 946 of them in Mali).
 _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
     # `Quantity_sold_kg` takes the lower tail as `Quantity_kg` does (GH #1560).
-    "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg"),
+    "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg",
+                        "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     "plot_features": ("Area",),
 }

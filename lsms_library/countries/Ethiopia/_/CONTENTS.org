@@ -5362,6 +5362,10 @@ repeat rule; the three-pair difference is not reconciled.  No Ethiopia
 config reads =s9q06= or =ph_s9q05=.  The =hh_s9q06= in W1-W3
 =data_info.yml= is a =housing= field from =sect9_hh=, not this one.  So the estimate is not served.  Whether to serve it, as
 =Quantity_kg= or as a separate column, awaits a ruling (GH #2124).
+[2026-12-21, GH #2124: now served beside the harvest, not as =Quantity_kg=;
+see "2026-12-21 -- Section 9 field kilogram estimate served" at the end of
+this file.  The three-pair difference is reconciled there: three W2 =KURBET=
+lines served as =Quintal=.]
 
 Manual PDF p98 (printed97) lists section12 "Crop Disposition: Permanent
 and Root Crops", although the held PH book has no section12-named worksheet.
@@ -6007,3 +6011,81 @@ Conversely, a blank flag does not show that Section 5 was answered on that conta
 Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
 If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
 No served value changes.
+
+* 2026-12-21 -- Section 9 field kilogram estimate served (GH #2124)
+
+=crop_production= now carries, on every W2-W5 section 9 row, the field
+team's estimate of that harvest in kilograms (the question the 2026-12-18
+GH #2124 paragraph above identifies), as recorded:
+
+- =Quantity_kg_estimate= (float): =ph_s9q05= in 2013-14 and 2015-16,
+  =s9q06= in 2018-19 and 2021-22;
+- =Quantity_kg_estimate_source= (str): =sect9_ph_w2.dta:ph_s9q05=,
+  =sect9_ph_w3.dta:ph_s9q05=, =sect9_ph_w4.dta:s9q06= or
+  =sect9_ph_w5.dta:s9q06=, NA wherever the estimate is.
+
+Both are NA in 2011-12 (W1 asks no such question; its section 9 records the
+harvest in kilos), on Farm-level sale rows (GH #1457) and on the W1 section
+12 Q3 rows (GH #1570), none of which is a section 9 line.  The builder reads
+the estimate after the GH #1461 repeat rule, so each of W2's 605 repeated
+records contributes one estimate, and a record that differs from another
+only in its estimate is a different record (refused on one W1-W3 line, as
+before).  Nothing else is served differently: the same rows, and every
+pre-existing column frame-equal, in every Ethiopia table (measured below).
+
+*It is not =Quantity_kg=.*  =harvest_kg= reads =Quantity_kg= first
+(=survey_kg=, GH #1436), and #2124 asks that the estimate never be
+substituted into it or into any kilogram rung.  No rung reads it: =harvest_kg=
+and =harvest_kg_factors= are frame-equal to base, with and without
+=crop_conversion_factors()=.  =ethiopia.kg_estimate_receipt(cp, **kwargs)=
+sets it beside =Quantity=, =u=, the =kg_per_unit= and =KgFactorSource=
+=harvest_kg_factors= resolves under the caller's arguments, the kilograms
+=harvest_kg= would serve (=Quantity_kg_applied=) and =estimate_ratio=.  Niger
+and Mali serve their own "Estimation ... en kg" as =Quantity_kg= (the
+=data_info.yml= note); the two conventions now differ, by #2124's request.
+
+Served counts (section 9 rows; "kg" = native unit =Kg=, both positive;
+quintal at 100 kg):
+
+| wave    | estimate > 0 on harvest > 0 | 0 on harvest > 0 | blank on harvest > 0 | kg pairs | equal | > 2x apart | quintal pairs | quintal > 2x |
+|---------+-----------------------------+------------------+----------------------+----------+-------+------------+---------------+--------------|
+| 2013-14 |                      26,132 |                4 |                   11 |    9,147 | 8,773 |        272 |         5,067 |          275 |
+| 2015-16 |                      25,747 |               49 |                  128 |    3,746 | 3,746 |          0 |         3,951 |          210 |
+| 2018-19 |                      14,016 |               80 |                    0 |    2,580 | 2,555 |           18 |         2,896 |          160 |
+| 2021-22 |                      11,576 |                6 |                   40 |    3,231 | 3,231 |          0 |         2,058 |            0 |
+
+These are GH #2124's figures, including its 645 quintal discrepancies on
+13,972 pairs.  The 2026-12-18 count above (642 of 13,969) read raw unit codes
+2 and 3; the served =Quintal= also holds three W2 lines with unit code 6
+=KURBET=, which =_clean_unit_label= folds onto =Quintal= ("ESS W2 alias").
+Their estimates are 30, 30 and 28 kg on 6, 1 and 1 units, so all three are
+more than 2x from 100 kg a unit.  Whether =KURBET= is a quintal at all is
+open; changing =u= would change served values, so it is left to a residual.
+
+Idiosyncrasies recorded for the next reader:
+
+- A 0 is served as 0 (4, 49, 80 and 6 rows on a positive harvest), unlike
+  =Quantity_kg=, where a 0 beside a positive =Quantity= is NA.  The estimate
+  is not a line's kilograms, so nothing reads the 0 as a mass.
+- The W4 form conditions the question on a nonstandard Q5 unit, yet the
+  file carries an estimate on 2,580 kilogram lines (2,555 equal).
+- Two W5 lines carry a positive estimate and nothing else (no quantity, unit
+  or sale).  The empty-row filter drops them, as before; restoring them would
+  add rows.
+- Site Q screens the estimate in both tails (ruling 2026-12-21, GH #2124),
+  on the usual =(t, u, j)= ladder keyed on the HARVEST unit: it names rows
+  and changes none.  Measured 2026-12-21 on the served column, it names 7, 7,
+  34 and 1 high and 0, 1, 9 and 3 low rows in W2-W5 (largest: 2018-19 mango
+  at 11,740,000 kg on a quintal harvest; smallest: 2018-19 sorghum at 5e-8
+  kg).  Under =LSMS_QUANTITY_STRICT=1= a call that serves 2021-22 now raises:
+  Site Q named nothing in that wave before.  2018-19 already raised, on three
+  =Quantity= rows.
+
+Cache cost: =ethiopia.py=, the four wave scripts and =data_scheme.yml= are
+build inputs, so every Ethiopia table re-warms: 25 of 559 =_table_cache_hash=,
+125 of 2,345 =Wave._input_hash=, 1 of 38 =framework_imports_fingerprint=
+(all Ethiopia), 0 of 45 =build_transforms_fingerprint=; the
+=lsms_library/data_info.yml= note and the two =quantity_audit.py= registry
+entries move nothing.  Tests:
+=tests/test_gh2124_ethiopia_kg_estimate.py=.  Ledger:
+=.coder/ledger/sweep-ethiopia-kg-20261221.md=.

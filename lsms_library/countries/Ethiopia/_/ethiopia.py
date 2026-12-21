@@ -2964,6 +2964,39 @@ def inputs_sect12_q3_harvest(wave):
     return out
 
 
+# §9 FIELD KILOGRAM ESTIMATE (GH #2124).
+#
+# Beside the reported harvest in its own unit, ESS §9 asks the enumerator to
+# record an estimate of that harvest in kilograms: W2/W3 Q5 ``ph_s9q05``
+# ("Record estimate of [CROP] harvest given in Q4 in kgs"; W3's label omits the
+# unit), W4/W5 Q6 ``s9q06`` ("RECORD THE ESTIMATE OF [CROP] HARVEST GIVEN IN Q4 IN
+# KILOGRAMS", still citing Q4).  W1's §9 asks no such question: it records the
+# harvest in kilos directly.  No estimate carries a value label.
+#
+# Served AS RECORDED on the §9 line it belongs to, in ``Quantity_kg_estimate``,
+# with ``Quantity_kg_estimate_source`` naming the file and variable (NA where the
+# estimate is).  It is NOT ``Quantity_kg``: that column is a line's kilograms and
+# ``harvest_kg`` reads it first (``survey_kg``), while the estimate disagrees by
+# more than 2x with a harvest recorded in kilograms on 272 of 9,147 W2 lines and
+# with 100 kg a quintal on 645 of 13,972 quintal lines of W2-W5 (CONTENTS.org).
+# No kilogram rung reads it; :func:`kg_estimate_receipt` sets it beside the factor
+# ``harvest_kg`` applies.
+SECT9_KG_ESTIMATE_COLUMNS = {'Quantity_kg_estimate': 'Float64',
+                             'Quantity_kg_estimate_source': 'string'}
+
+#: Columns only a §9 line carries, with their dtypes.  A Farm-level sale row
+#: (GH #1457) and a W1 §12 Q3 row (GH #1570) are not §9 lines: NA there.
+SECT9_LINE_COLUMNS = dict(SECT9_KG_ESTIMATE_COLUMNS)
+
+
+def _pad_sect9_line_columns(frame, out):
+    """*frame* (Farm-level or §12 rows) with *out*'s §9-only columns, all NA."""
+    missing = {col: pd.Series(pd.NA, index=frame.index, dtype=dtype)
+               for col, dtype in SECT9_LINE_COLUMNS.items()
+               if col in out.columns and col not in frame.columns}
+    return frame.assign(**missing) if missing else frame
+
+
 def crop_production_for_wave(t, harvest, planting, sale, colmap,
                              intercrop=None, unit_labels=None,
                              sale_unit_labels=None, sale12=None,
@@ -3013,6 +3046,12 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                               gets a row of its own on its one §4 field,
                               stamped ``SECT12_HARVEST_DERIVATION`` (GH #1570);
                               requires ``planting``
+            kg_estimate     — §9 field kilogram estimate (W2/W3 ``ph_s9q05``,
+                              W4/W5 ``s9q06``), served as recorded in
+                              ``Quantity_kg_estimate`` (GH #2124)
+            kg_estimate_source — the provenance served beside it in
+                              ``Quantity_kg_estimate_source``
+                              (``'<file>:<variable>'``); default the variable
     intercrop : pd.DataFrame or None
         Optional plot-roster (sect3_pp) carrying a plot-level mixed-stand
         flag, used for W1 (which has no §9 stand variable).  When given,
@@ -3051,6 +3090,9 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         the 805 moved sales) or -- only when colmap names
         ``pl_permanent`` -- Derivation (``PERMANENT_CROP_WINDOW_DERIVATION``
         on the permanent-crop rows, NA elsewhere).
+        Then, only when colmap names ``kg_estimate``,
+        ``Quantity_kg_estimate`` (Float64) and ``Quantity_kg_estimate_source``
+        (string), NA on every row that is not a §9 line (GH #2124).
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -3093,6 +3135,16 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     line = pd.to_numeric(h[c.get('production_id') or c['crop_code']],
                          errors='coerce').astype('Int64')
     out['production_obs'] = (f'reported:{line_id}:' + line.astype('string')).values
+
+    # The §9 field kilogram estimate (GH #2124; see SECT9_KG_ESTIMATE_COLUMNS),
+    # as recorded on this line.  A 0 is served as 0.
+    if c.get('kg_estimate'):
+        est = pd.to_numeric(h[c['kg_estimate']], errors='coerce').astype('Float64')
+        out['Quantity_kg_estimate'] = est.values
+        out['Quantity_kg_estimate_source'] = pd.array(
+            np.where(est.notna().to_numpy(dtype=bool),
+                     c.get('kg_estimate_source') or c['kg_estimate'], None),
+            dtype='string')
 
     # Native harvest unit (Preferred Label).  W1 reports kilos directly.
     if unit_labels is not None:
@@ -3395,10 +3447,11 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         h12 = _sect12_harvest_rows(t, lines12, crop_map, perennial_codes,
                                    planting_months=planting_months,
                                    intercrop_flags=intercrop_flags, moved_sales=moved12)
+        h12 = _pad_sect9_line_columns(h12, out)
         assert set(h12.columns) == set(out.columns), \
             (sorted(set(h12.columns) ^ set(out.columns)))
         farm_rows.append(h12)
-    farm_rows = [f for f in farm_rows if len(f)]
+    farm_rows = [_pad_sect9_line_columns(f, out) for f in farm_rows if len(f)]
     if farm_rows:
         # In the §9 frame's dtypes, so adding them moves no existing column's dtype.
         measures = {c: out[c].dtype for c in ('Quantity', 'Quantity_sold', 'Value_sold')}
@@ -3422,8 +3475,53 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             'planting_month', 'harvest_month', 'intercropped', 'perennial']
     if 'Derivation' in out.columns:
         cols.append('Derivation')
+    cols += [col for col in SECT9_LINE_COLUMNS if col in out.columns]
     out = out[cols]
     return out
+
+
+def kg_estimate_receipt(crop_production, **harvest_kg_factors_kwargs):
+    """The §9 field kilogram estimate beside the factor ``harvest_kg`` applies.
+
+    GH #2124.  *crop_production* is the served table
+    (``Country('Ethiopia').crop_production()``, or any frame shaped like it).
+    Returns its rows that carry a ``Quantity_kg_estimate``, on the same index
+    (so ``production_obs`` and the native unit ``u`` are in it), with
+
+    ``Quantity``, ``Quantity_kg_estimate``, ``Quantity_kg_estimate_source``
+        as served;
+    ``kg_per_unit``, ``KgFactorSource``
+        what :func:`lsms_library.transformations.harvest_kg_factors` resolves for
+        the row from *crop_production* and *harvest_kg_factors_kwargs* (pass
+        ``shipped_factors=crop_conversion_factors()`` to apply the WB tables);
+    ``Quantity_kg_applied``
+        ``Quantity * kg_per_unit``, the row's kilograms in ``harvest_kg`` (NaN
+        where no rung serves it);
+    ``estimate_ratio``
+        ``Quantity_kg_estimate / Quantity_kg_applied`` (NaN where the applied
+        kilograms are not positive).
+
+    A receipt, not a rung.  The factors are computed on *crop_production*
+    exactly as ``harvest_kg`` computes them, and no rung reads the estimate.
+    """
+    from lsms_library.transformations import harvest_kg_factors
+
+    cp = crop_production
+    if 'Quantity_kg_estimate' not in cp.columns:
+        raise KeyError("kg_estimate_receipt: no Quantity_kg_estimate column "
+                       "(W2-W5 crop_production carry it; GH #2124)")
+    f = harvest_kg_factors(cp, **harvest_kg_factors_kwargs)
+    out = cp[['Quantity', 'Quantity_kg_estimate', 'Quantity_kg_estimate_source']].copy()
+    out['kg_per_unit'] = f['kg_per_unit'].to_numpy(dtype='float64', na_value=np.nan)
+    out['KgFactorSource'] = f['KgFactorSource'].to_numpy()
+    qty = pd.to_numeric(out['Quantity'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
+    applied = qty * out['kg_per_unit'].to_numpy()
+    est = pd.to_numeric(out['Quantity_kg_estimate'], errors='coerce').to_numpy(
+        dtype='float64', na_value=np.nan)
+    out['Quantity_kg_applied'] = applied
+    with np.errstate(divide='ignore', invalid='ignore'):
+        out['estimate_ratio'] = np.where(applied > 0, est / applied, np.nan)
+    return out[~np.isnan(est)]
 
 
 # plot_inputs (GAP 2 — item-level ag inputs at (t, i, plot, input, j))
