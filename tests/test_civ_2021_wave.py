@@ -554,7 +554,8 @@ class TestServed:
         assert len(plots) == len(s16c) == 21736
         assert cp["Value_sold"].astype(float).sum() == pytest.approx(sales["s16dq06"].sum())
         assert cp["Quantity_sold"].astype(float).sum() == pytest.approx(sales["s16dq05a"].sum())
-        assert cp["Value_sold"].notna().sum() == len(sales)
+        # GH #2161 (2026-12-21): s16dq06 = 9,999 is decoded at the read (6 sales).
+        assert cp["Value_sold"].notna().sum() == sales["s16dq06"].notna().sum() == len(sales) - 6
 
     def test_a_sale_is_on_its_single_row_or_on_one_farm_level_row(self):
         s16c = self._harvest_rows()
@@ -564,7 +565,10 @@ class TestServed:
         count = lines.reindex(pd.MultiIndex.from_frame(
             sales[["grappe", "menage", "s16dq01"]])).fillna(0).to_numpy()
         cp = _served("crop_production").reset_index()
-        farm = cp[(cp["plot_id"] == "Farm-level") & cp["Value_sold"].notna()]
+        # A sale is a positive quantity or value; one Farm-level sale's value is a
+        # decoded 9,999 (GH #2161), so count either.
+        farm = cp[(cp["plot_id"] == "Farm-level")
+                  & (cp["Value_sold"].notna() | cp["Quantity_sold"].notna())]
         assert len(farm) == (count > 1).sum() == 792
         assert _keyed(cp, "hh-crop-sale-single-row").sum() == (count == 1).sum() == 7675
         assert (count == 0).sum() == 0
@@ -572,10 +576,11 @@ class TestServed:
     def test_the_recorded_harvest_is_served_as_recorded_under_the_window_key(self):
         s16c = self._harvest_rows()
         recorded = s16c[s16c["s16cq16a"].notna()]
-        assert len(recorded) == 3595 and (recorded["s16cq11"] == 2).all()
+        # 3,595 recorded before GH #2161 decoded six s16cq16a = 9,999 at the read.
+        assert len(recorded) == 3589 and (recorded["s16cq11"] == 2).all()
         cp = _served("crop_production")
         window = cp[_keyed(cp, "harvest-to-date")]
-        assert len(window) == 3595
+        assert len(window) == 3589
         assert window["Quantity"].astype(float).sum() == pytest.approx(recorded["s16cq16a"].sum())
 
     def test_a_finished_crop_takes_its_dispositions_by_the_rule(self):
