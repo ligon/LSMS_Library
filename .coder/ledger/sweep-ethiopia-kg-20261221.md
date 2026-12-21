@@ -354,3 +354,30 @@ in Niger/Mali, beside it in Ethiopia".**
   moves served kilograms and the `survey_kg` rung there), or to record why
   their question differs.
 - Measure first: rows, kilograms, and the `survey_kg` share per wave.
+
+## §9 Review follow-ups at the final head `816980149`
+
+- **Site Q scope row.** `816980149` adds `crop_production.Quantity_kg_estimate`,
+  both tails, to the `CLAUDE.md`/`AGENTS.md` Site Q scope row (the #1960
+  precedent). The module docstring lists no per-column scope. The #2194
+  CONTENTS entry now gives the measured hash counts.
+- **Hashes.** `fd5515e96` to `816980149`: 0 of 559 / 2,345 / 45 / 38.
+  Base to `816980149`: 25 / 125 / 0 / 1, all Ethiopia (`out/hpz.json`).
+- **Tests at `816980149`, no overlay:**
+  - `test_gh2124` + `test_gh2194` in full: 50 passed;
+  - `test_failure_is_not_absence` + both `test_gh1281` files in full
+    (Ethiopia food routes): 595 passed;
+  - every test file that names `data_info.yml`, `quantity_reports(`,
+    `LSMS_QUANTITY_STRICT`, `_SCREENED_COLUMNS`, `_NEAR_ZERO_COLUMNS` or
+    `check_quantities` (232 files, `not requires_s3`, `-n 6`): 7,503 passed, 10 skipped, 1 failed. The failure was `test_gh1288_zero_exit_freshness.py::…[Beta]`, a `make` subprocess for a synthetic country. Run alone, that file passes at base and at head (132 passed each), so the failure is intermittent under load, not this branch.
+- **Merge-tree at `816980149`:**
+  - clean with GitHub `development` (`2772e8a67`);
+  - clean with all 12 open PR heads, fetched at their GitHub SHAs into a
+    throwaway shared bare clone in scratch;
+  - the mirror's `sweep/*` give the same three conflicts as before: framework
+    (CONTENTS append) and the two followups branches (they conflict with
+    base too).
+- **Not changed.** Site Q prints an estimate offender as `u=Quintal
+  11,740,000`, a kilogram total beside the harvest unit that keys its cell.
+  `_KG_TOTAL_ON_HARVEST_U` relabels that only for `Quantity_sold_kg`, and the
+  ruling did not ask for it.
