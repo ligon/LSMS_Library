@@ -1719,3 +1719,28 @@ in either field and no decision.
 As the 2026-12-16 entry says, the item relabelling of this wave repeats
 1,871 index entries, which the grain collapse resolves; a served cell
 count can therefore differ from the native line count.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2021-22/Data/s16b_me_ben2021.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2021-22 | 3 |
+| =2021-22/Data/s16b_me_ben2021.dta= | =s16bq03a= | 9,998 | =plot_inputs.Quantity= | 2021-22 | 1 |
+| =2018-19/Data/s16b_me_ben2018.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2018-19 | 1 |
+| =2021-22/Data/s16d_me_ben2021.dta= | =s16dq05a= | 9,999 | =crop_production.Quantity_sold= | 2021-22 | 2 |
+| =2021-22/Data/s16a_me_ben2021.dta= | =s16aq39c_1= | 9,999 | =plot_labor.Wage= | 2021-22 | 1 |
+
+- =s16aq39c_1= is the first hired-worker group's wage.  =2021-22/_/plot_labor.py=
+  sums the three groups' wages with blanks read as 0 and serves NA only where no
+  group recorded a wage, so on a plot with another recorded wage group the decode
+  serves that group's wage alone.  Measured at head (ledger
+  =sweep-missing-code-decisions-20261221=).
+- =s16dq05a= also feeds the sale test (=ehcvm.is_crop_sale=: a positive quantity or
+  value) and the harvest-from-dispositions sum, which counts positive dispositions
+  only.  A decoded 9,999 leaves the sale on its value if =s16dq06= is positive.
