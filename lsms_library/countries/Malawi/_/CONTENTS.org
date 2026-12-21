@@ -34,6 +34,49 @@ both ids exist, and keep both answers.  Never drop the blank-=case_id=
 rows, and never read a missing Module X row as NO.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+* 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Malawi table reads Agriculture Module F (other inputs) in any wave: the
+only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
+are DVC sidecars; =plot_inputs= reads Modules D and H.
+
+*The question.*  The printed IHS4 agriculture questionnaire
+(=2016-17/Documentation/fourth_integrated_household_survey_2016_2017_agriculture_questionnaire.pdf=,
+pp. 21-24) asks, per input row: F03 "did all of this [INPUT] come from
+purchases by using coupons / vouchers?" (Yes >> next row); F04 "did you
+purchase any [INPUT] without coupons/ vouchers or purchase any [INPUT] on
+credit?" (No >> 37, the end of the row); F05 "IS THIS A CROSS-SECTIONAL
+HOUSEHOLD?" (No >> 15); F06-F10 the cross-section's sources, quantity,
+transport and value; F15-F19 the first source's quantity, transport and
+value (F19); F24 whether there was a second source.  The release
+dictionary abbreviates F04 as "w/t coupons/vouchers"; the printed form
+reads "without", so F04 is the unsubsidised-or-credit purchase gate the
+reporter took it to be.  The module also notes "CONCERNING PANEL
+HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1".  The IHPS 2016
+panel questionnaire itself is not held.
+
+*What the files hold* (counted on 2026-12-21; the panel counts equal
+GH #2006's).  =Panel/ag_mod_f_16.dta=: =ag_f04= is Yes 787, No 1,752.  Of
+1,668 positive =ag_f19= (MWK 40,312,407), 1,222 follow F04 = No
+(MWK 31,108,555), 1,218 of them with a positive =ag_f16a= quantity;
+second-source =ag_f29= has 31 of 37 positives after a No.  Routing at F03
+is not clean either: 818 rows answer F03 Yes and skip F04 as printed, but
+71 answer F03 Yes and then F04 (36 Yes, 35 No); 1,628 of the positive
+=ag_f19= follow F03 No and 40 follow F03 Yes.
+=Cross_Sectional/ag_mod_f.dta=: F03 Yes skips F04 on all 3,819 rows; F03
+No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
+=ag_f10= (F10, the cross-section's value) follow F04 = No.  Why 73% of the
+panel's first-source amounts follow a No that should have ended the row,
+against 3.8% in the cross-section, is not established.
+
+Rule for a future paid-input reader (GH #2006 asks for one; none exists):
+keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
+recorded after F04 = No as contradicting the printed skip rather than
+choosing between them, and never read F04 = No as a known zero or accept
+every amount without the flag.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)
 
 *Ruling (@ligon, 2026-12-12, "Fix v and stratum").*  In 2019-20 household =312011040112= is served =v= 31201104, its draw EA, and =strata= ='South - Rural'=, as a registered correction.  This supersedes the idiosyncrasy recorded in the entry below, which kept its released =ea_id= (31441389) as a modelling choice, and the GH #1136 notes of 2026-12-09 and 2026-12-11 that it moved "against the baseline-EA rule".

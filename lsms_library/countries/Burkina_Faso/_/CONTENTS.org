@@ -1958,6 +1958,32 @@ The reviewed identity implementation remains unmerged at this writing.
 It preserves all current bindings, units and grain; this documentation
 amendment neither rebinds fields nor chooses a physical-unit representation.
 
+* 2026-12-21 -- 2014 input purchase amounts after a "Non" (GH #2006)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+=emc2014_agri_couts_intrants.dta= (138,242 rows) is read by no table: 2014
+has no =plot_inputs= builder ("=plot_inputs= retains native input-slot
+identities (GH #1123)" above), and the file appears only in
+=missing_codes_tier_a.yml=.
+
+Counted on 2026-12-21 with =get_dataframe= (missing-code decoding on and
+off give the same amounts): the purchase gate =W8= is Oui 10,626, Non
+24,940 and blank 102,676.  10,582 rows have a positive =W9MONTANT=
+(XOF 529,689,634); 10,571 of them follow Oui, 6 a blank =W8= and 5 a Non.
+Those 5 hold XOF 33,317,752, as GH #2006 reports, and almost all of it is
+one row: the amounts are 1,250, 15,000, 20,000, 1,069,500 and 32,212,002.
+The largest, for a quantity of 3 of one input, is about six times the
+next-largest positive amount in the file (5,400,000) and looks like a
+keying error rather than a code: it is not all nines (one positive amount
+elsewhere in the file is).
+4 of the 5 also record a purchase quantity and unit.
+
+Rule for a future reader: keep =W8= and =W9*= as recorded, flag an amount
+after =W8= = Non, and screen =W9MONTANT= for code-shaped and implausible
+values (Site Q applies once a table serves it) before summing; never read
+Non as a known zero.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-10-22 -- seed crop names match the native harvest vocabulary (GH #1119)
 
 Only two =harmonize_seed_crop= Preferred Label cells change: =Semences de maïs= now maps to =Maïs= and =Semences de haricots/niébé= to =Niébé=.
