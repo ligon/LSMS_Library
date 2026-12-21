@@ -42,7 +42,10 @@ def test_eaci_quantity_codes_and_expenditures():
     assert len(purchases) == len(paid) == 90_885
     assert purchases.Expenditure.sum() == paid.Expenditure.sum() == 152_532_260
     assert len(total) == 108_528
-    assert total.Expenditure.sum() == pytest.approx(253_255_290.16240436, abs=.01)
+    # Ruling Q-2084, the full donor rule (2026-12-20): median_price no longer
+    # takes a purchase Site Q flags as a donor; 43 of Mali 2014-15's valued
+    # rows reprice, XOF +961.43 (was 253,255,290.16).
+    assert total.Expenditure.sum() == pytest.approx(253_256_251.59195632, abs=.01)
     assert total.xs("purchased", level="s").Expenditure.sum() == paid.Expenditure.sum()
 
 
