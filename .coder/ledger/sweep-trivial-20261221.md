@@ -362,7 +362,7 @@ Recommend closing.
 >
 > **Cache (559 / 2,345 / 45 / 38 probed, head `2029027a3` against base `2772e8a67`):** batch 114 / 555 / 0 / 3 -- Ethiopia, GhanaLSS, GhanaSPS, Malawi, Uganda; class 1 moves 0, `44856472d` moves 0, and the review round moves only GhanaLSS's 22 / 44, already in the set.  Positive control, a no-op in `food_kg_factors`: 75 / 503 / 0 / 3.  Every moved hash is a re-warm the release pays anyway.
 >
-> **Tests:** at `0b3836c30`, cold in a private root, the touched and neighbouring files with their real-data tiers: 577 passed, 4 skipped, 0 failed; the Pakistan file alone 10 passed cold and warm.  At head `2029027a3`, cold: `test_api_discoverability`, `test_feature_canonical_index`, `test_ghanasps_plot_labor`, `test_pakistan_cluster_features`, `test_build_transform_hash`: 179 passed, 3 skipped, 0 failed; `scripts/api_surface_audit.py` rc 0, `--strict` rc 0.  Mutants caught: FIES message (both waves), `Inteiro` removed, a Pakistan cluster with conflicting `Rural`, swapped province labels.
+> **Tests:** at `0b3836c30`, cold in a private root, the touched and neighbouring files with their real-data tiers: 577 passed, 4 skipped, 0 failed; the Pakistan file alone 10 passed cold and warm.  At head `2029027a3`, cold: `test_api_discoverability`, `test_feature_canonical_index`, `test_ghanasps_plot_labor`, `test_pakistan_cluster_features`, `test_build_transform_hash`: 179 passed, 3 skipped (the warm-cache-gated Feature assembly checks), 0 failed; `scripts/api_surface_audit.py` rc 0, `--strict` rc 0.  No dedicated GhanaLSS labour test exists; the cold frame-equal build is the check on those scripts.  Mutants caught: FIES message (both waves), `Inteiro` removed, a Pakistan cluster with conflicting `Rural`, swapped province labels.
 >
 > **Merge-tree (head `2029027a3`):** clean against GitHub development `5b50bfdea` (it includes PR #2206 and PR #2200).  Against `sweep/*`: conflicts only with `sweep/framework-20261220` (the `AGENTS.md` line above), and with `sweep/followups-20261219` and `sweep/review-followups-20261219`, which conflict with base `2772e8a67` and with development itself on the same five files.
 >
@@ -421,9 +421,26 @@ and 2019-20 (pass the float) both caught by
 
 **At head `2029027a3`, after review round 1** (step `triv-r1`, cold private
 root, `-n 3 --dist=loadfile`): `test_api_discoverability`,
-`test_feature_canonical_index` (it pins GhanaLSS's `plot_labor` shape),
-`test_ghanasps_plot_labor`, `test_pakistan_cluster_features`,
-`test_build_transform_hash`: 179 passed, 3 skipped, 0 failed (5 min 12 s).
+`test_feature_canonical_index`, `test_ghanasps_plot_labor`,
+`test_pakistan_cluster_features`, `test_build_transform_hash`: 179 passed, 3
+skipped, 0 failed (5 min 12 s).  The 3 skips (cold rerun with `-rs`, step
+`triv-r1s`, same counts) are all `test_feature_canonical_index.py:890`, which
+needs at least three warm caches of `crop_production`, `plot_labor` and
+`plot_inputs` respectively; a cold root has none.  **No dedicated GhanaLSS
+labour test exists**, on this branch or on development `5b50bfdea`: a
+recursive `git grep` for `Y09D3B`, `CREXLABD` or `GhanaLSS` together with
+`plot_labor` finds only `test_feature_canonical_index` (GhanaLSS's entry in
+`LABOR_SHAPES` is a declared index shape; it builds nothing),
+`test_gh866_stale_country_parquet_not_laundered` (GhanaLSS `nutrition`) and,
+on development only, `test_derivations` (no line names both).  What exercises
+the two scripts is the cold build: GhanaLSS `plot_labor` 6,042 rows,
+frame-equal to base with attrs.  N2 completeness: a repo-wide `git grep` for
+`stage='unspecified'`, `worker='all'`, the old heading and `Q46` finds no
+other stale mention; `lsms_library/data_info.yml:348` and
+`GhanaLSS/_/CONTENTS.org:5442` already say `Farm-level`, and nothing linked
+to the old heading.  `ca35289b5` changed both waves' scripts (1988-89 too:
+`'unspecified'`/`'all'` -> `FARM_LEVEL`).  `git diff --check 2772e8a67 HEAD`
+clean.
 `scripts/api_surface_audit.py` rc 0, `--strict` rc 0.  Probes: head against
 base 114 / 555 / 0 / 3 (unchanged); head against `0b3836c30` 22 / 44 / 0 / 0,
 GhanaLSS only; `44856472d` against `0b3836c30` 0 / 0 / 0 / 0.
