@@ -476,8 +476,9 @@ script calls them. **No cache moves, and no other lane's country moves.**
 
 The review found the code correct on the corpus and asked for no code change;
 it named one important text error (F1), four smaller items (F2-F5) and a set of
-gaps. Each, with what was done. Code and tests: `774041f74`; text: the commit
-after it.
+gaps. Each, with what was done. Code and tests: `774041f74`; text: `40f210712`
+and the commit after it (the `fertilizer_rate` docstring and Nigeria in the
+guide, which `40f210712` had left out).
 
 | | finding | done |
 |---|---|---|
@@ -487,7 +488,7 @@ after it.
 | F4a | A used line with a null plot-key level is counted used, though the transform's `groupby` drops it from every total | Fixed: such a line is out of scope and counted in a new field, `lines_unkeyed`, which completes the partition (`lines = used + nil + omitted + unkeyed`). 0 such lines in all 28 corpus results (`recmp`, below) |
 | F4b | `seed_kg` excludes every Module H row from the record, but would sum one that had kilograms, so `plots_served` could differ from the rows | Fixed: an H row with kilograms is a used line. None has a quantity today (all 61,287 Malawi H seed rows, review) |
 | F5 | "plots" includes household-grain keys | Guide and `_partial_plot_record` docstring: a "plot" is the transform's key (a household in Benin, Cote d'Ivoire, Guinea-Bissau, Senegal, Togo; `Farm-level` / `unknown_plot` keys count). Review count: 3,321 of 24,596 partial seed and 7,813 of 29,136 partial nitrogen "plots" are such keys |
-| gaps | manure / compost not named; attrs-only not stated; nil lines not in the guide; `fertilizer_rate` drops the record; a join drops both records; Nigeria's non-input seed rows only in the ledger | All stated in the guide; the first four in the docstrings too. Nigeria and Uganda in the guide (Uganda) and the residual (both) |
+| gaps | manure / compost not named; attrs-only not stated; nil lines not in the guide; `fertilizer_rate` drops the record; a join drops both records; Nigeria's non-input seed rows only in the ledger | All stated in the guide. Docstrings: organic and attrs-only in `nitrogen_kg`; nil lines in `_partial_plot_record`; `fertilizer_rate`'s own docstring now says it does not carry the record (third round-1 commit). Nigeria (at most 222 of 926 partial plots, review bound; about 2,600 "no seed" rows, `CONTENTS.org`) in the guide and the `seed_kg` docstring, and the residual |
 | mutants | six of the reviewer's mutants survived | Each now caught by a named test (below), except one that round 1 made equivalent |
 
 ### Uganda: seed lines answered "No seed used" (F1, measured)
@@ -572,17 +573,19 @@ Ethiopia's no-quantity seed lines are mostly tree crops (`pp_s4q13` = Yes;
 > **seed_kg / nitrogen_kg: count and name plots whose total omits a line (ruling G11)**
 >
 > Maintainer ruling G11 (2026-12-20, "Flag them, all countries"). `seed_kg` and `nitrogen_kg` drop every input line with no kilograms and serve the sum of the rest. They now report those plots in `attrs['seed_partial_plots']` and `attrs['nitrogen_partial_plots']`, always present:
-> - lines in scope, partitioned into used, nil (`Applied` False, zero quantity, zero nitrogen share) and omitted. Omitted lines are split by reason: `refused_organic`, `no_share`, `missing_quantity`, `missing_unit`, `currency_unit`, `no_unit_factor`, read in the transform's own order;
+> - lines in scope, partitioned into used, nil (`Applied` False, zero quantity, zero nitrogen share), omitted, and `lines_unkeyed` (a line with a null plot-key level, which the transform's `groupby` drops from every total; 0 such lines in all 28 corpus results). Omitted lines are split by reason: `refused_organic`, `no_share`, `missing_quantity`, `missing_unit`, `currency_unit`, `no_unit_factor`, read in the transform's own order;
 > - plots and households `partial` (a total is served without the omitted lines) and `none` (no row), per wave;
 > - every such plot named, by reason. A "plot" is the transform's own key: a household where a country has no plot level (Benin, Cote d'Ivoire, Guinea-Bissau, Senegal, Togo), and `Farm-level` / `unknown_plot` keys elsewhere. Such keys are 3,321 of the 24,596 partial seed "plots" and 7,813 of the 29,136 partial nitrogen ones (review count).
 >
 > **A partial total is a lower bound only where an omitted line was an application.** A seed line with no quantity can be a crop on which no seed was used. Uganda's `plot_inputs` keeps a seed line per roster crop and does not carry the seed-use answer (`a4aq3` / `a4aq16` / `s4aq16`, and the visit-B twins): in 2011-12 to 2019-20, 7,337 of its 10,195 partial seed plots (29.8% of the corpus's partial seed plots) and 9,905 of its 14,095 `none` seed plots omit only lines answered "No" (measured line by line; the review's plot-level join agrees, 7,337 and 9,904). Nigeria has the same, smaller (at most 222 of 926 partial plots); Ethiopia's no-quantity seed lines are mostly tree crops, which may be the same case (not established). The record reads `Applied` False as nil, so carrying the answer on `plot_inputs` corrects it with no change here: drafted as a residual, not done (it re-warms those countries).
 >
-> **Served frames are unchanged.** Measured cold on all 14 `plot_inputs` countries, base `04325397a` against head: frames are equal on values, index and dtypes, and attrs differ only by the new key. Corpus: 24,596 of 244,280 served seed plots (10.1%) and 29,136 of 106,750 nitrogen plots (27.3%) are partial. Only 774 nitrogen plots (0.7% of served) are partial for a mass reason; 97.3% of the partial nitrogen plots omit only organic (manure, compost: refused a share by policy, GH #867) or unkeyed-fertilizer lines, which `NutrientCoverageWarning` already names. No warning is added (ledger §5): the record is in `attrs` only, and a join of two results with different records (e.g. `seed_kg` with `nitrogen_kg`) drops both, by pandas' rule; `fertilizer_rate` does not carry it (residual).
+> **Served frames are unchanged.** Measured cold on all 14 `plot_inputs` countries, base `04325397a` against `e45e21910` (round 1, below, re-checked every result at its head): frames are equal on values, index and dtypes, and attrs differ only by the new key. Corpus: 24,596 of 244,280 served seed plots (10.1%) and 29,136 of 106,750 nitrogen plots (27.3%) are partial. Only 774 nitrogen plots (0.7% of served) are partial for a mass reason; 97.3% of the partial nitrogen plots omit only organic (manure, compost: refused a share by policy, GH #867) or unkeyed-fertilizer lines, which `NutrientCoverageWarning` already names. No warning is added (ledger §5): the record is in `attrs` only, and a join of two results with different records (e.g. `seed_kg` with `nitrogen_kg`) drops both, by pandas' rule; `fertilizer_rate` does not carry it (residual).
 >
 > Côte d'Ivoire 2018-19: EHCVM-A's script reproduces its 115 / 402 exactly (it counts households with some lines at 350, from the base frame). This record names 100 / 398 partial and 1,003 / 1,166 no-row households after the decode, against 18 / 236 and 51 / 240 on base development. The ledger bridges the two definitions.
 >
 > Cache: 0 of 559 / 2,345 / 45 / 38 hashes move; a no-op in the three functions moves none. The positive control (a no-op in `food_kg_factors`) moves Ethiopia, GhanaLSS and Uganda, as documented. Cost: about 0.25–0.3 s per call on Uganda (measured; the other countries are in the ledger). The name lists are frozen, so pandas' attrs copy stays O(1).
+>
+> **Review round 1 (336de829) changed code, though the review asked for none.** It named two latent miscounts, both fixed in `774041f74`: a used line with a null plot key was counted used (it is now `lines_unkeyed`), and a Module H seed row with kilograms would have entered the total uncounted (it is now a used line; none has a quantity today). Neither moves a served value or a record in the corpus: on all 28 results the frames are equal and the record is equal but for `lines_unkeyed` = 0; 0 of 559 / 2,345 / 45 / 38 hashes.
 >
 > Two existing tests compared `attrs` exactly against the pre-ruling set. Each now sets the new key aside and checks it separately (`test_gh1190_selected_farm_carrier.py`, `test_1696_dap_catchall_nitrogen.py`).
 >

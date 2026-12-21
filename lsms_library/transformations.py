@@ -8273,8 +8273,12 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         twins).  In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 ``partial``
         plots and 9,905 of its 14,095 ``none`` plots omit only lines the
         household answered "No" (measured 2026-12-21, PR #2223 review), so
-        those totals omit nothing.  A ``partial`` total is a lower bound only
-        where an omitted line was an application.
+        those totals omit nothing.  Nigeria has the same, smaller: about
+        2,600 of its no-quantity seed rows answer "no seed used" (``s11eq3``,
+        ``Nigeria/_/CONTENTS.org``), and at most 222 of its 926 partial
+        plots are named only for such lines (review bound).  A ``partial``
+        total is a lower bound only where an omitted line was an
+        application.
 
     Notes
     -----
@@ -9597,7 +9601,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
           ``Nitrogen_kg_per_ha``.  Where the numerator rests on an assumed
           share (the literal EHCVM DAP catch-all, GH #1696), the result
           carries :func:`nitrogen_kg`'s ``attrs['nitrogen_assumed_share']``
-          as is: it counts the numerator's rows, before the land join.
+          as is: it counts the numerator's rows, before the land join.  It
+          does NOT carry ``attrs['nitrogen_partial_plots']`` (ruling G11):
+          a rate whose numerator omits a fertilizer line is not flagged
+          here; read the record off :func:`nitrogen_kg` itself.
         - ``'product'``: numerator is raw fertilizer PRODUCT kg -- the same
           rows, same unit conversion, N-share forced to 1.0.  Output column
           ``Fertilizer_kg_per_ha``.  Note this covers the INORGANIC
