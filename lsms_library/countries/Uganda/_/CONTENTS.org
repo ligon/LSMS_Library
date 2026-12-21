@@ -7802,6 +7802,14 @@ month and year. The planting columns (=uganda.SEED_PLANTING=):
   "Don't know"; the year is coded, 1 = "2000 or earlier", 2 = 2001, ...
 - 2018-19, 2019-20: =s4aq09_1= / =s4aq09_2=, =s4bq09_1= / =s4bq09_2=; the year
   is written out, and 9998 (no value label) is the year not known.
+The crop is matched by its =harmonize_crop= label, not by the raw code
+(=_seed_planting_roster= keys =j= as the builder does). The two differ on one
+pair: 2019-20 AGSEC4B row 7518, crop code 810, repeats an AGSEC4A row coded
+811, and both codes are labelled =Coffee=. By label there are 467 pairs; by raw
+code there would be 466 (2019-20 184, not 185). The pair is counted because
+the served rows carry the label, and on the served rows the two plantings are
+the same; the codes themselves were not adjudicated. (PR #2206 review,
+finding 4; recounted in step =ug15-dinp0=.)
 A full date is a month of 1 to 12 and a recorded year that is not 9998. The
 three pairs above that match only on "Don't know" (2013-14 cassava, month 99;
 two 2018-19 matoke plots, year 9998) are kept. None of the 467 dropped rows
