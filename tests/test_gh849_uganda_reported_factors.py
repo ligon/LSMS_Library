@@ -40,7 +40,8 @@ def source(ug, wave, season, slot=1, factors=(10., 20.), unit=22):
                            ('unit', [unit] * n), ('condition', [20] * n),
                            ('qty_sold', [3.] * n), ('value_sold', [90.] * n),
                            ('unit_sold', [unit] * n),
-                           ('condition_sold', [20] * n), ('month', [6] * n)]:
+                           ('condition_sold', [20] * n), ('month', [6] * n),
+                           ('kg_factor_sold', [np.nan] * n)]:
             if cond.get(key):
                 fields[cond[key]] = value if active else [np.nan] * n
     prefix = ('s5' + season.lower() + 'q06d_') if wave == '2019-20' else None

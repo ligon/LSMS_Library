@@ -239,3 +239,93 @@ Uganda::shocks::year-inferred:
     every row it served (measured cold, 2026-12-10).
   contents: 'Uganda/_/CONTENTS.org, "2026-12-10 -- =shocks=: one rule, =Month=, and the estimated year registered (GH #1917)"'
   since: '2026-12-10'
+
+# GH #1988, ruling 2026-12-19 (U4): one planting reported in both visits is
+# counted once; its visit-B copy leaves plot_inputs.
+Uganda::plot_inputs::seed-visit-b-repeat:
+  waves: ['2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+  columns: [Quantity, u, Purchased, Quantity_purchased, Value_purchased, Improved]
+  rows: 0
+  rule: >-
+    A DELETION.  AGSEC4B, the visit-B plot-crop roster, re-lists some crops that
+    were already in the ground and listed in AGSEC4A.  A visit-B seed row is
+    dropped when its plot and crop were listed once in each visit's roster, both
+    report the same positive seed quantity in the same unit, and both record
+    the same full planting month and year.  A "Don't know" month (99, 2013-14
+    and 2015-16) or year (9998, unlabelled, 2018-19 and 2019-20) is not a full
+    date, so the three pairs that match only on such a code are kept.  The
+    visit-A row is served unchanged.  The dropped rows have nowhere to carry a
+    key; derivation_inputs returns them.  2009-10 and 2010-11 record no seed
+    quantity, so nothing there is dropped.
+  function: lsms_library.countries.Uganda._.uganda:derive_seed_visit_b_repeat
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_seed_visit_b_repeat
+  raw_variables:
+    - AGSEC4A / AGSEC4B plot and crop keys (HHID or hhid, parcelID, plotID or pltid, cropID)
+    - seed quantity and unit (a4aq11a / a4aq11b, a4bq11a or abaq11a / a4bq11b; s4aq11a / s4aq11b, s4bq11a / s4bq11b)
+    - planting month and year (Crop_Planted_Month / Crop_Planted_Year and their 2 twins in 2011-12; a4aq9_1 / a4aq9_2, a4bq9_1 / a4bq9_2; s4aq09_1 / s4aq09_2, s4bq09_1 / s4bq09_2)
+    - the seed payment the dropped row carries since GH #2123 (a4bq15; s4bq15), not part of the rule
+  assumptions:
+    - text: >-
+        a crop listed in both visits' rosters with the same seed quantity, unit and
+        planting month and year is one planting reported twice, not two plantings.
+      basis: derived-from-data
+      evidence: >-
+        The same planting date appears in 271 of 345 identical cassava pairs and 7
+        of 8 sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize:
+        crops already in the ground at the first visit are re-listed in the second
+        (Uganda/_/CONTENTS.org, "plot_inputs -- Visit-B seed from AGSEC4B").
+    - text: >-
+        the visit-B copy is the one dropped, so the seed is counted in the visit
+        whose roster first listed the planting.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-19 (U4), "Drop the visit-B copy, as a registered
+        derivation"; follow-up the same day: the copy leaves plot_inputs itself.
+  validated_against: >-
+    An independent pairing of the served base plot_inputs (04325397a) with the raw
+    planting dates, read through their value labels, finds the same 467 pairs
+    (27 / 111 / 83 / 61 / 185 over 2011-12 ... 2019-20), 184 of which convert to
+    68,357 kg under seed_kg; its 3 "Don't know" matches are not among them.
+    Since GH #2123 (U11) the dropped rows would carry Value_purchased: 48 of the
+    467 record a payment (8 / 21 / 4 / 5 / 10), 43 equal to the visit-A row's, 4
+    different from it and 1 (2019-20) recorded in visit B only; the payment is not
+    part of the rule, and derivation_inputs returns it.
+  contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
+  since: '2026-12-20'
+
+# An UNKNOWN AGE (ruling U14, 2026-12-19, GH #2068): a decode conditional on another
+# column, so a registered derivation in the roster build, not a missing-code entry.
+Uganda::household_roster::age-99-unknown:
+  waves: ['2011-12']
+  columns: [Age]
+  rule: >-
+    A person whose stated age (h2q8) is 99 and whose birth year (h2q9c) is blank or 9999
+    is served with Age NA, and the row carries this key.  108 of GSEC2's 21,487 people
+    (41 with no year, 67 with 9999).  The year is read as _age_helpers.clean_year reads
+    it (blank, 9999, non-numeric or outside 1900-2100 is no year); no age of 99 in this
+    wave has a year of the last two kinds, so the set is the ruling's.  The 8 other ages of 99 have a recorded birth year
+    and are served as before (99, the stated age, which age_handler keeps when the two
+    disagree).  Other waves' ages of 99 (2-4 a wave) are not touched.
+  function: lsms_library.countries.Uganda.2011-12._.mapping:withhold_unknown_age
+  inputs: lsms_library.countries.Uganda.2011-12._.mapping:inputs_age_99_unknown
+  raw_variables: [h2q8, h2q9a, h2q9b, h2q9c]
+  assumptions:
+    - text: >-
+        In this wave 99 in h2q8 is the interviewers' unknown age where no birth year was
+        recorded either.  GSEC2.dta labels neither h2q8 nor h2q9c, and no document names
+        99 as an unknown age (the questionnaire says "IF LESS THAN ONE YEAR, WRITE 0"; the
+        manual, T2Q5, says to estimate an age, never to leave it blank).  The evidence is
+        the distribution: 116 ages of 99 against 0-3 at each of 94-98 and 3 at 100; 67 of
+        the 116 also code the day and month of birth 99; every other wave has 0-4 ages of
+        99.  9999 is the birth-year code _age_helpers.py already drops.
+      basis: derived-from-data
+      evidence: >-
+        Ruling @ligon 2026-12-19, U14 (.coder/ledger/uganda-rulings-20261219.md):
+        "OVERRIDE. Blank (serve NA) the 108 Age-99 rows whose birth year is blank or 9999;
+        keep the 8 with a recorded birth year."  Counts: step ugr-u14cnt (2026-12-20),
+        .coder/ledger/1983-missing-codes-census/tierb_age_candidates.json.
+  validated_against: >-
+    The key is on exactly the 108 rows with Age NA that it adds; the inputs join them at
+    (t, i, pid); the 8 recorded-year rows stay 99 (tests/test_gh2068_uganda_age_99.py).
+  contents: 'Uganda/_/CONTENTS.org, "household_roster: 2011-12 ages of 99"'
+  since: '2026-12-20'

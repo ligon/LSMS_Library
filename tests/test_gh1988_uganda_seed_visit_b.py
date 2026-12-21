@@ -77,7 +77,9 @@ def _pinned(wave, visit):
     v = {'2018-19': 's4', '2019-20': 's4'}.get(wave, 'a4') + visit.lower()
     hhid, parcel, plot, crop = (c.format(v=v) for c in _ID[wave])
     m = {'hhid': hhid, 'parcel': parcel, 'plot': plot, 'crop': crop,
-         'purchased': f'{v}q10', 'seed_type': f'{v}q13'}
+         'purchased': f'{v}q10', 'seed_type': f'{v}q13',
+         # What was paid for the purchased seed (U11, GH #2123).
+         'value': f'{v}q11' if wave in ('2009-10', '2010-11') else f'{v}q15'}
     if wave not in ('2009-10', '2010-11'):
         m.update(qty=f'{v}q11a', unit=f'{v}q11b')
     if (wave, visit) == ('2015-16', 'B'):
@@ -145,12 +147,16 @@ def test_2009_10_and_2010_11_declare_no_seed_quantity():
 # synthetic builds with the real 2011-12 map
 # ---------------------------------------------------------------------------
 
-def _roster(prefix, crop, qty, unit, stype, bought, plots=(1,)):
+def _roster(prefix, crop, qty, unit, stype, bought, plots=(1,), planted=(np.nan, np.nan)):
     n = len(plots)
+    # 2011-12's planting month / year (read by the U4 repeat rule); NaN = not recorded.
+    month, year = ug.SEED_PLANTING['2011-12']['A' if prefix == 'a4a' else 'B']
     return pd.DataFrame({
         'HHID': ['1000000001'] * n, 'parcelID': [1] * n, 'plotID': list(plots),
         'cropID': [crop] * n, f'{prefix}q11a': [qty] * n, f'{prefix}q11b': [unit] * n,
         f'{prefix}q13': [stype] * n, f'{prefix}q10': [bought] * n,
+        f'{prefix}q15': [np.nan] * n,
+        month: [planted[0]] * n, year: [planted[1]] * n,
     })
 
 
@@ -221,7 +227,8 @@ def test_conflicting_units_are_never_summed():
     assert len(row) == 1
     assert pd.isna(row.loc[0, 'Quantity']) and pd.isna(row.loc[0, 'Quantity_purchased'])
     assert row.loc[0, 'u'] == l1
-    assert row.loc[0, 'Purchased'] == True and row.loc[0, 'Improved'] == True  # noqa: E712
+    # One row bought, one not: Purchased is NA (ruling 2026-12-19, U7 (i)).
+    assert pd.isna(row.loc[0, 'Purchased']) and row.loc[0, 'Improved'] == True  # noqa: E712
     assert str(_build(None, b)['Quantity'].dtype) == 'Float64'
     # A quantity whose unit was not recorded is not added to kilograms either.
     unknown = b.copy()
@@ -231,12 +238,14 @@ def test_conflicting_units_are_never_summed():
 
 def test_same_unit_duplicates_are_still_summed():
     """The legacy sum is unchanged where the units agree (or only one row has a
-    quantity): 2011-12 household 4083000206's maize, 50 Kg + 10 Kg -> 60."""
+    quantity): 2011-12 household 4083000206's maize, 50 Kg + 10 Kg -> 60.  Its
+    50 Kg was bought and its 10 Kg not, so Purchased is NA (U7 (i))."""
     crop, _, (u1, l1), (u2, _) = _crop_unit()
     same = pd.concat([_roster('a4b', crop, 50.0, u1, 1, 1), _roster('a4b', crop, 10.0, u1, 1, 2)],
                      ignore_index=True)
     row = _build(None, same).reset_index()
-    assert (row.loc[0, 'Quantity'], row.loc[0, 'u'], row.loc[0, 'Purchased']) == (60.0, l1, True)
+    assert (row.loc[0, 'Quantity'], row.loc[0, 'u']) == (60.0, l1)
+    assert pd.isna(row.loc[0, 'Purchased'])
     one_qty = pd.concat([_roster('a4b', crop, 4.0, u1, 1, 1), _roster('a4b', crop, np.nan, u2, 1, 1)],
                         ignore_index=True)
     assert _build(None, one_qty)['Quantity'].tolist() == [4.0]

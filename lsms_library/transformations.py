@@ -7858,7 +7858,14 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         Override the class→N-share map (lowercased input label → kg N per kg
         product).  Defaults to :data:`_NITROGEN_CONTENT`.
     volume_as_mass : bool, default True
-        Forwarded to the unit→kg conversion.
+        Forwarded to the unit→kg conversion.  The default counts a litre of
+        product as a kilogram (and a millilitre or centilitre in
+        proportion), a specific-gravity-1 approximation, so a liquid
+        fertilizer row enters the total 1:1.  ``False`` removes the volume
+        units from the conversion, and those rows then add no kilograms.
+        The default is kept by ruling (@ligon 2026-12-19, GH #2122 U5 (ii)):
+        Uganda 2019-20 serves 85 fertilizer rows in ``Litre``, and nothing
+        records their density.
     unit_kg : mapping, optional
         Declared unit masses, overriding metric/inferred unit factors.
         Defaults to ``plot_inputs.attrs['unit_kg']``; an explicit empty
@@ -9390,7 +9397,11 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     area_col : str, default 'Area'
         Plot-area column in ``plot_features``.
     volume_as_mass : bool, default True
-        Forwarded to the unit->kg conversion.
+        Forwarded to :func:`nitrogen_kg`'s unit->kg conversion.  By default a
+        litre of product counts as a kilogram, so a liquid fertilizer row
+        enters the rate 1:1; ``False`` leaves volume rows out of the
+        numerator.  The default is kept by ruling (@ligon 2026-12-19, GH #2122
+        U5 (ii)); see :func:`nitrogen_kg`.
     on : {'parcel', 'plot'}, default 'parcel'
         Land-key mode to join the two features on. The default mode NAME
         matches :func:`yield_kg` for compatibility with the original Uganda
