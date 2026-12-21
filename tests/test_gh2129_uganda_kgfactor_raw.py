@@ -7,8 +7,13 @@ reported-factor screen, so the ruling serves the answer under its own name and
 moves no served kilogram.  A reported 0 is not a weight and is NA, as for
 ``KgFactor``; the column admits no row and is never copied into ``KgFactor``.
 
-Tiers: config, static and synthetic (always run); held AGSEC5A/5B (credential
-gated).
+2005-06's harvest Q3d (``a7aq3d`` / ``a7bq3d``, AGSEC7A/7B, the Farm-level rows
+of GH #2152) is served the same way (ruling 2026-12-21, PR #2206 review, until
+GH #2216's stated-mass rule lands): wired as ``KgFactor`` it passed 23 of its
+62 reports more than 10x from the stated weight.
+
+Tiers: config, static and synthetic (always run); held AGSEC5A/5B and 7A/7B
+(credential gated).
 """
 from __future__ import annotations
 
@@ -83,6 +88,19 @@ def test_2009_10_q6d_is_raw_and_not_the_ladder_factor():
                 assert [c.get('kg_factor') for c in conds] == [None], (wave, season)
             else:
                 assert raw == [None] * len(conds), (wave, season)
+
+
+def test_2005_06_q3d_is_raw_and_not_the_ladder_factor():
+    """The mutant this pins: wiring 2005-06's Q3d as ``kg_factor`` again before
+    GH #2216's rule lands (ruling 2026-12-21)."""
+    for season, x in (('A', 'a'), ('B', 'b')):
+        conds = ug.FARM_CROP_COLMAPS['2005-06'][season]['conditions']
+        assert [c.get('kg_factor_raw') for c in conds] == [f'a7{x}q3d'], season
+        assert [c.get('kg_factor') for c in conds] == [None], season
+    raw_waves = {w for w, cm in {**ug.CROP_COLMAPS, **ug.FARM_CROP_COLMAPS}.items()
+                 for s in 'AB' for c in (cm.get(s) or {}).get('conditions', [])
+                 if c.get('kg_factor_raw')}
+    assert raw_waves == {'2005-06', WAVE}
 
 
 def test_no_kg_rung_or_screen_names_the_column():
@@ -187,6 +205,40 @@ def test_held_raw_factor_is_the_only_difference_and_moves_no_kilogram(season):
     assert out['KgFactor'].isna().all()
     assert int(out['KgFactor_raw'].notna().sum()) == HELD[season]
     assert out['KgFactor_raw'].dropna().gt(0).all()
+    k1 = harvest_kg(_harvest_frame(out))
+    k0 = harvest_kg(_harvest_frame(out.drop(columns='KgFactor_raw')))
+    pd.testing.assert_frame_equal(k1, k0)
+    assert k1.attrs.get('kg_factor_sources') == k0.attrs.get('kg_factor_sources')
+
+
+#: 2005-06 Farm-level rows carrying a positive Q3d, by visit (cold, step
+#: ``ug16-f23``, 2026-12-21): the 20,245 that ``KgFactor`` carried before.
+HELD_2005 = {'A': 9677, 'B': 10568}
+
+
+def _raw_2005(season):
+    from lsms_library.local_tools import get_dataframe
+    return get_dataframe(str(countries_root() / 'Uganda' / '2005-06' / 'Data' / f'AGSEC7{season}.dta'),
+                         convert_categoricals=False)
+
+
+@pytest.mark.requires_s3
+@needs_data
+@pytest.mark.parametrize('season', 'AB')
+def test_held_2005_06_raw_factor_moves_no_kilogram(season):
+    raw = _raw_2005(season)
+    a, b = (raw, None) if season == 'A' else (None, raw)
+    cm = ug.FARM_CROP_COLMAPS['2005-06']
+    refs = {'A': 'synthetic:A', 'B': 'synthetic:B'}
+    out = ug.crop_production_for_wave('2005-06', a, b, None, cm, source_refs=refs)
+    bare = copy.deepcopy(cm)
+    bare[season]['conditions'][0].pop('kg_factor_raw')
+    plain = ug.crop_production_for_wave('2005-06', a, b, None, bare, source_refs=refs)
+    assert plain['KgFactor_raw'].isna().all()
+    pd.testing.assert_frame_equal(out.drop(columns='KgFactor_raw'),
+                                  plain.drop(columns='KgFactor_raw'))
+    assert out['KgFactor'].isna().all()
+    assert int(out['KgFactor_raw'].notna().sum()) == HELD_2005[season]
     k1 = harvest_kg(_harvest_frame(out))
     k0 = harvest_kg(_harvest_frame(out.drop(columns='KgFactor_raw')))
     pd.testing.assert_frame_equal(k1, k0)

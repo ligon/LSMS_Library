@@ -92,7 +92,9 @@ def test_household_crop_lines_are_farm_level_rows(season):
     # Two equal maize lines stay two records (GH #1198).
     maize = out[out['j'] == 'Maize']
     assert len(maize) == 2 and maize['Quantity'].tolist() == [2.0, 2.0]
-    assert maize['KgFactor'].tolist() == [100.0, 100.0]
+    # Q3d is served raw, never as the ladder's factor (ruling 2026-12-21, GH #2216).
+    assert maize['KgFactor_raw'].tolist() == [100.0, 100.0]
+    assert out['KgFactor'].isna().all()
     # The form has no sold unit; the sold condition is mapped.
     assert out['Unit_sold'].isna().all()
     assert maize['Condition_sold'].iloc[0] == 'dried_grain'
@@ -101,7 +103,7 @@ def test_household_crop_lines_are_farm_level_rows(season):
     # condition 0 unknown, factor 0 NaN.
     none = out[out['production_obs'] == 'reported:5'].iloc[0]
     assert none['Quantity'] == 0 and none['u'] == 'Unknown'
-    assert none['condition'] == 'unknown_condition' and pd.isna(none['KgFactor'])
+    assert none['condition'] == 'unknown_condition' and pd.isna(none['KgFactor_raw'])
     for col in ('intercropped', 'harvest_month', 'harvest_status', 'KgFactor_sold'):
         assert out[col].isna().all(), col
     assert out.set_index(['t', 'i', 'plot_id', 'j', 'u', 'condition', 'season',
@@ -142,7 +144,7 @@ def test_wiring():
         assert (cm['production_id'], cm['crop']) == (f'a7{x}q1', f'a7{x}q2b')
         assert cm['conditions'] == [{
             'qty': f'a7{x}q3b', 'unit': f'a7{x}q3a', 'condition': f'a7{x}q3c',
-            'kg_factor': f'a7{x}q3d', 'qty_sold': f'a7{x}q4a', 'unit_sold': None,
+            'kg_factor_raw': f'a7{x}q3d', 'qty_sold': f'a7{x}q4a', 'unit_sold': None,
             'condition_sold': f'a7{x}q4b', 'value_sold': f'a7{x}q5', 'month': None}]
     assert ug.crop_visit_reference(WAVE, 'A') == (2004, 2)
     assert ug.crop_visit_reference(WAVE, 'B') == (2005, 1)

@@ -7802,6 +7802,14 @@ month and year. The planting columns (=uganda.SEED_PLANTING=):
   "Don't know"; the year is coded, 1 = "2000 or earlier", 2 = 2001, ...
 - 2018-19, 2019-20: =s4aq09_1= / =s4aq09_2=, =s4bq09_1= / =s4bq09_2=; the year
   is written out, and 9998 (no value label) is the year not known.
+The crop is matched by its =harmonize_crop= label, not by the raw code
+(=_seed_planting_roster= keys =j= as the builder does). The two differ on one
+pair: 2019-20 AGSEC4B row 7518, crop code 810, repeats an AGSEC4A row coded
+811, and both codes are labelled =Coffee=. By label there are 467 pairs; by raw
+code there would be 466 (2019-20 184, not 185). The pair is counted because
+the served rows carry the label, and on the served rows the two plantings are
+the same; the codes themselves were not adjudicated. (PR #2206 review,
+finding 4; recounted in step =ug15-dinp0=.)
 A full date is a month of 1 to 12 and a recorded year that is not 9998. The
 three pairs above that match only on "Don't know" (2013-14 cassava, month 99;
 two 2018-19 matoke plots, year 9998) are kept. None of the 467 dropped rows
@@ -7818,6 +7826,20 @@ one a visit-B Seed row, and =seed_kg= falls by 68,357 kg (3,137 / 8,047 /
 Measured movement: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U4).
 =tests/test_gh1988_uganda_seed_repeats.py=.
+
+*Recovering the rows works from any directory* (PR #2206 review, finding 2,
+2026-12-21). =Country('Uganda').derivation_inputs(...)= for this key used to
+raise =KeyError: 'No table harmonize_crop ...'= unless the caller's working
+directory was a Uganda =_/=: =uganda._harmonized_codes= looked the crop table
+up with =get_categorical_mapping='s cwd-relative default =dirs=. The Uganda
+loaders (=_harmonized_codes=, =harmonized_unit_labels=,
+=harmonized_food_labels=) now name =countries_root()/Uganda/_/=
+(=uganda._country_mapping_dirs=). No Uganda wave has a =categorical_mapping=
+of its own, so every build resolves the same tables as before. From a neutral
+directory the call returns the 467 rows; every other Uganda =inputs= callable
+already worked, the two =unlocated-identity= entries when given =wave==
+(an entry scoped to all waves whose callable takes a wave is refused a bare
+call by design). =tests/test_gh2206_uganda_inputs_cwd.py=.
 
 * plot_inputs: the 2019-20 purchase quantity and litres (GH #2122, U5, 2026-12-20)
 
@@ -8089,7 +8111,8 @@ new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
 4B): =plot_id = 'Farm-level'= on every row; =production_obs = reported:<line>=
 (the line number is unique within a household in both files, so the 187 / 186
 lines that repeat a household-crop-unit-condition stay separate records,
-GH #1198); =u=, =condition=, =Quantity=, =KgFactor=, =Quantity_sold=,
+GH #1198); =u=, =condition=, =Quantity=, =KgFactor_raw= (Q3d; it was
+=KgFactor= until the ruling of 2026-12-21, below), =Quantity_sold=,
 =Condition_sold= and =Value_sold= from Q3a-Q5. =Unit_sold= is NA: the form
 asks the sold quantity with no unit of its own, and a sold-unit consumer falls
 back to =u=. =intercropped=, =harvest_month=, =harvest_status= and
@@ -8153,6 +8176,38 @@ moves it.
 The GH #1204 tests used 2005-06 as Uganda's barren crop wave; they now run on a
 copy of this config tree with =2005-06/_/crop_production.py= removed.
 =tests/test_gh2152_uganda_2005_farm_level.py=.
+
+*Q3d is served raw (ruling 2026-12-21).* The review of PR #2206 (finding 3)
+found that 2005-06's Q3d has the defect the 2026-12-20 ruling kept out of
+=KgFactor= for 2009-10's Q6d. Of the 8,040 positive harvests with both a
+positive Q3d and a unit label that states a mass (=volume_as_mass=False=),
+62 disagree with the stated weight by more than 10x (48 high, 14 low), and
+the reported-factor screen passes 23 of them (9 high, 14 low). Those 23 were
+served at 8,299 kg, against 98,909 kg at the stated weights: =Sack (100 kgs)=
+at 0.5-8 kg a sack (7 rows), =Gram= at 18-50 kg a gram (5), =Basket (5 kg)=
+at 55 and 180 kg (2), and one row each of five other units. The maintainer
+ruled on 2026-12-21: serve 2005-06's Q3d as =KgFactor_raw=, as for 2009-10,
+until the stated-mass screen rule of GH #2216 lands; then both waves are to be
+wired as =KgFactor=. So =FARM_CROP_COLMAPS['2005-06']= maps =kg_factor_raw= to
+=a7aq3d= / =a7bq3d=, and =KgFactor= is NA throughout 2005-06.
+
+Measured cold (step =ug16-f23=, the change applied to =3d4b6f0eb=, against
+that commit's build): =crop_production= keeps its 156,351 rows and index;
+2005-06's 20,245 =KgFactor= values (9,677 visit A, 10,568 visit B) move to
+=KgFactor_raw= unchanged, and nothing else in any wave moves. The other 26
+Uganda tables are frame-equal. =harvest_kg= for 2005-06 goes from 11,689 rows
+and 7,126,357 kg to 8,945 rows and 3,894,610 kg; every other wave is
+frame-equal. Rungs of 2005-06's 22,187 input rows: reported 20,162,
+survey_median 571, none 1,454 before; metric 14,266, none 7,921 after
+(=survey_median= is the median of the wave's own reported factors, so it goes
+with them). Of the 20,508 positive quantities, 6,363 now get no kilogram
+(13 before; the other 6,350 were served by =reported= 6,200 and
+=survey_median= 150): units that state no mass, chiefly =Bunch (Small)= 1,599,
+=Bunch (Medium)= 1,500, =Number of Units (General)= 974, =Heap (unspecified)=
+792, =Sack (unspecified)= 522 and =Bundle (Unspecified)= 510 (step
+=ug16-none=). =harvest_kg= and =harvest_kg_factors= are
+frame-equal with and without the =KgFactor_raw= column, attrs included: no
+rung reads it.
 
 * household_roster: 2011-12 ages of 99 (GH #2068, U14, 2026-12-20)
 
@@ -8250,6 +8305,9 @@ else 0, both ways).
 unit's label states, every country, measured across the corpus before it
 lands) is a new issue, drafted in the ledger. Once it lands, 2009-10's Q6d
 can be wired as =KgFactor= and this column retired.
+Since the ruling of 2026-12-21 (PR #2206 review), 2005-06's Q3d is served in
+this column too (see the U13 entry); the rule is GH #2216, and both waves are
+to be wired as =KgFactor= when it lands.
 
 =tests/test_gh2129_uganda_kgfactor_raw.py=.
 

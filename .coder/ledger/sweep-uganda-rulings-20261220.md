@@ -1056,16 +1056,207 @@ and no hunk reaches it. `git diff --stat 04325397a...HEAD -- lsms_library/deriva
 
 ---
 
+## Review round 1 (review `8dd4720f` of PR #2206 at `044fd8dfb`, 2026-12-21)
+
+Verdict REQUEST_CHANGES; four findings. Fixes are new commits on
+`3d4b6f0eb`, none amended.
+
+### F1 -- the Uganda invariance baseline (commit `3d4b6f0eb`)
+
+U14 moves `var/household_roster.parquet` (108 ages, new `Derivation`), and
+the fixture still held the old hash. Re-pinned: shape [147612, 5], the
+`Derivation` column and dtype, content hash `0bffd6a8...6ee`; the other 52
+entries byte-identical. Round 2 missed it because the invariance test skips
+a missing or partial parquet and its suites ran on roots that never built
+the full roster (step `ug15-skip` shows the three outcomes). The reviewer
+confirms no other entry is stale.
+
+### F2 -- `derivation_inputs` depended on the working directory (commit `317a186ef`)
+
+`Country('Uganda').derivation_inputs('Uganda::plot_inputs::seed-visit-b-repeat')`
+raised `KeyError: 'No table harmonize_crop at level .../lsms_library/.'` from
+any cwd but a Uganda `_/`: `inputs_seed_visit_b_repeat` ->
+`_seed_planting_roster` -> `_harmonized_codes` -> `get_categorical_mapping`
+with its cwd-relative default `dirs` (`./`, `../../_/`). Builds never saw it
+because wave scripts run with cwd = `<wave>/_/`.
+
+Fix: `uganda._country_mapping_dirs()` = `[countries_root()/Uganda/_/]`,
+passed as `dirs` by `_harmonized_codes`, `harmonized_unit_labels` and
+`harmonized_food_labels`. No Uganda wave has a `categorical_mapping` of its
+own (pinned), so builds resolve the same tables; the global level is still
+appended last.
+
+Every Uganda `inputs` callable from a neutral tmp directory (`u15_dinp.py`;
+`ug15-dinp0` at `3d4b6f0eb`, `ug16-f23` with the fix):
+
+| key | before | after |
+|---|---|---|
+| plot_inputs::seed-visit-b-repeat | KeyError, every wave and bare | 467 (27 / 111 / 83 / 61 / 185) |
+| sample / cluster_features::agriculture-cover | 72 | 72 |
+| household_roster::age-99-unknown | 108 | 108 |
+| sample::ea-comm-link / ea-own-comm / ea-same-household / ea-tracking-key | 7,397 / 3,701 / 1,303 / 5,895 | same |
+| shocks::year-inferred | 5,496 | 5,496 |
+| sample / cluster_features::unlocated-identity | bare call refused ("pass wave="), by design (GH #2147); per wave 0 / 76 / 0 / 57 / 1 / 0 / 66 / 1 = 201 | same |
+
+So only the seed key was broken; the two `unlocated-identity` entries work
+when given `wave=`, as the reviewer said.
+
+Test `tests/test_gh2206_uganda_inputs_cwd.py`: no wave mapping; the dirs name
+the country level; six loaders equal from the country `_/`, a wave `_/` and
+`tmp_path` (on the old loaders 7 of 8 config tests fail: the dirs test and
+the six loaders); the seed key through `Country.derivation_inputs` from
+`tmp_path` returns 467 (by wave as above, 2015-16 alone 83); every Uganda
+`inputs` callable from `tmp_path` (first and last wave in scope).
+
+### F3 -- 2005-06 Q3d, ruled 2026-12-21: `KgFactor_raw` until GH #2216 (commit `5d75f0faa`)
+
+The maintainer ruled: serve 2005-06's Q3d as `KgFactor_raw`, like 2009-10,
+until #2216's stated-mass rule lands; then wire both waves as `KgFactor`.
+`FARM_CROP_COLMAPS['2005-06']` maps `kg_factor_raw` to `a7aq3d` / `a7bq3d`.
+
+Stated-mass count, every wave, on `3d4b6f0eb`'s cold build (step
+`ug16-stated`, `u16_stated.py`; positive harvests with a positive factor and a
+unit stating a mass, `volume_as_mass=False`; a raw wave counted as if wired):
+
+| wave | judged | > 10x (high / low) | passing the screen (high / low) |
+|---|---|---|---|
+| 2005-06 (Q3d) | 8,040 | 62 (48 / 14) | 23 (9 / 14) |
+| 2009-10 (Q6d, raw) | 8,533 | 138 (109 / 29) | 46 (17 / 29) |
+| 2010-11 | 9,129 | 76 (51 / 25) | 43 (18 / 25) |
+| 2011-12 | 6,891 | 23 (10 / 13) | 16 (3 / 13) |
+| 2013-14 | 5,455 | 25 (5 / 20) | 21 (1 / 20) |
+| 2015-16 | 8,891 | 20 (6 / 14) | 14 (0 / 14) |
+| 2018-19 | 4,414 | 52 (29 / 23) | 23 (0 / 23) |
+| 2019-20 | 8,577 | 106 (64 / 42) | 44 (2 / 42) |
+
+The reviewer's figures, reproduced; the six wired waves' 161 passing is the
+same count as the #2128 diagnostic's Uganda 161 (count only; rows not
+matched). 2005-06's 23 were served as 8,299 kg against
+98,909 kg at the stated weights (`Sack (100 kgs)` 0.5-8 kg x7, `Gram` 18-50
+x5, `Sack (120 kgs)` 1-10 x3, `Basket (5 kg)` 55 and 180, `Sack (50 kgs)` 1
+x2, one each of four more).
+
+Measured cold, step `ug16-f23` (the F2 + F3 patch on `3d4b6f0eb`, all 27
+tables, against `ug15-base-all` = that code's build):
+- 26 tables frame-equal (so F2 moves no served value); `crop_production`
+  differs in `KgFactor` and `KgFactor_raw` only, on 20,245 rows, all 2005-06:
+  same 156,351-row index, other waves frame-equal, 2005-06 equal on every
+  other column, the new `KgFactor_raw` = the old `KgFactor` (9,677 A /
+  10,568 B), `KgFactor` NA throughout 2005-06.
+- `harvest_kg`, 2005-06: 11,689 rows / 7,126,356.675 kg -> 8,945 /
+  3,894,610.460 kg; other waves frame-equal; total 49,156,063.668 ->
+  45,924,317.453 kg; 97,925 rows (was 100,669).
+- rungs of 2005-06's 22,187 rows: reported 20,162, survey_median 571, none
+  1,454 -> metric 14,266, none 7,921. Corpus partition: reported 116,939 ->
+  96,777, survey_median 5,412 -> 4,841, metric 23,679 -> 37,945, none 10,321
+  -> 16,788, reported_implausible 522 -> 439.
+- 6,363 of 2005-06's 20,508 positive quantities get no kilogram (13 before;
+  the other 6,350 were reported 6,200, survey_median 150; step `ug16-none`):
+  `Bunch (Small)` 1,599, `Bunch (Medium)` 1,500, `Number of Units (General)`
+  974, `Heap (unspecified)` 792, `Sack (unspecified)` 522, `Bundle
+  (Unspecified)` 510, `Bunch (Big)` 276, `Unknown` 121, ...
+- No rung reads `KgFactor_raw`: `harvest_kg` and `harvest_kg_factors` of the
+  new build are frame-equal with and without the column, `kg_factor_sources`
+  equal; the static test (no kg module names the column) passes.
+- The build warnings of all 27 tables are identical, base and F3 (step
+  `ug16-warn`, the recorded `summary.json` warnings), `crop_production`'s 33
+  included: the reported-factor price screen filed nothing for 2005-06 before
+  either (U13 entry).
+- Sold kilograms do not move: `_sold_kg_factors` resolves from `KgFactor_sold`
+  and the unit label, never the harvest `KgFactor`, and its factors and counts
+  on the full `crop_production` are equal, base and F3 (step `ug16-sold`).
+  2005-06's `Unit_sold` is NA, so its sales fall back to the harvest `u`
+  LABEL, as before.
+
+Tests: `test_gh2152` (wiring key, served `KgFactor_raw`, `KgFactor` NA),
+`test_gh2129` (2005-06 Q3d raw and never `kg_factor`; the raw-wave set is
+{2005-06, 2009-10}; held 7A/7B: only difference, no kilogram moves, counts
+9,677 / 10,568), `test_crop_kg_factor::test_uganda_harvest_kg_baseline`
+re-pinned with a dated comment citing the ruling and #2216. Mutant (Q3d wired
+as `kg_factor` again, run locally on the config tier): 4 fail,
+`test_2005_06_q3d_is_raw_and_not_the_ladder_factor`, gh2152's `test_wiring`
+and both `test_household_crop_lines_are_farm_level_rows`; restored, 16 pass.
+
+Docs: U13 entry (served list; a dated paragraph with the counts above), U8
+entry (one sentence), `data_scheme.yml` comment, the canonical `data_info.yml`
+note (two instances, #2216). #2216 follow-up comment drafted with the table
+above (`out/drafts/issue-2216-followup-20261221.md`).
+
+### F4 -- disclosures (commit `25c414970` and the PR body)
+
+- U4 pairs on the crop label: 467 pairs, 466 on raw codes; 2019-20 B row
+  7518 code 810 paired with A code 811, both `Coffee`. Now in the U4 entry.
+- Warnings, from the `ugr2-base-all` (`04325397a`) and `ug15-base`
+  (`044fd8dfb`) builds' recorded warnings: `crop_production` gains a
+  `NullReadWarning` for `intercropped` in 2005-06, and the `harvest_month`
+  one now names 2005-06 as well as 2009-10; `ClusterIdentityWarning` covers
+  four boundaries (2005-06 .. 2019-20) instead of three; `plot_inputs`'
+  implausible-quantity warnings name 3 rows in 2015-16 (was 4) and 13 in
+  2019-20 (was 14), because the dropped seed copies held them.
+- Under `LSMS_READ_STRICT=1`, `crop_production(waves=['2005-06'])` returned 0
+  rows at `04325397a` (step `ug15-strb`) and raises `NullReadError`
+  (`harvest_month` 100% null over 22,187 rows) at `3d4b6f0eb` (`ug15-strh`).
+  The all-waves call already raised at base.
+- U12: `KgFactor_sold` moves `_sold_kg_factors`' output on 2,592 rows of
+  2015-16 (1,118 newly resolved, 1,474 changed); no served table reads it.
+- The branch is not strictly one commit per item: U4, U13 and U14 have
+  follow-ups, and the review fixes are their own commits.
+
+### Verification at the tip (builds and tests at `25c414970`; the ledger commit after it is docs only)
+
+- **Cold, every table** (step `ug16-tip`, a fresh private root; "Uganda root
+  exists at start: False"): 27 of 27 built, all 27 frame-equal to the
+  `ug16-f23` patched build.
+- **Invariance**: `scripts/check_uganda_invariance.py --complete` on that root:
+  "COMPLETE: 53/53 entries, 265/265 required field comparisons; verification
+  PASSED"; `tests/test_uganda_invariance.py` on it: 53 passed, 0 skipped.
+- **`derivation_inputs` from a neutral directory** (`u15_dinp.py`): every
+  Uganda entry works; `seed-visit-b-repeat` 467 bare and by wave; the two
+  `unlocated-identity` entries 201 by wave, bare call refused by design.
+- **Hash probe** (steps `ug16-hpb` at `3d4b6f0eb`, `ug16-hph` at
+  `25c414970`; whole corpus): 28 of 559 `_table_cache_hash` (all Uganda),
+  224 of 2,345 `Wave._input_hash` (all Uganda; 30 None both sides), 0 of 45
+  btf, 0 of 38 fwimp. `uganda.py` and `data_scheme.yml` are build inputs of
+  every Uganda table; the canonical `data_info.yml` note moves nothing. One
+  cold Uganda re-warm, the same one round 2 already costs.
+- **Suite A** (step `ug16-tip`, `-n 4 --dist=loadfile`, BLAS pins, on the warm
+  root): round 2's list plus every `tests/*uganda*.py` at the tip (97 files):
+  **2,428 passed, 0 failed, 15 skipped**, all 15 in
+  `test_uganda_api_vs_replication.py` (replication package not on the node).
+- **The gated tests by name** (step `ug16-named`, `-v`, same root): 59
+  passed, none skipped, among them
+  `test_seed_repeat_inputs_through_country_from_a_neutral_directory`,
+  `test_every_uganda_inputs_callable_from_a_neutral_directory`,
+  `test_held_2005_06_raw_factor_moves_no_kilogram[A/B]`, the 2009-10 held
+  pair, gh2152's three held tests, `test_uganda_harvest_kg_baseline` and
+  gh1988's held tests.
+- **Suite B** (step `ug16-tipB`, `-n 3`, a separate cold private root):
+  round 2's suite B list plus 34 more files that mention Uganda with a crop,
+  kg, `plot_inputs` or derivation term (86 files after removing suite A's;
+  `scripts-ugr/r3_suiteB.txt`): **4,588 passed, 0 failed, 122 skipped, 5
+  xfailed**. The skips are environmental: Nepal / Armenia with no microdata,
+  other countries' caches not warm in that root, and two in
+  `test_panel_attrition` that need a warm Uganda roster that root never built.
+  Slurm recorded one `oom_kill` event in this step (16G cap); pytest reported
+  no lost worker, no error and rc 0, so it hit a child process, which one is
+  not known.
+- `git diff --check` clean; no parquet in the config tree; scope: no change to
+  `derivations.yml`, Uganda `plot_labor` code or the `plot_labor` block of
+  `data_info.yml` (the `data_info.yml` hunk is in `crop_production`'s
+  `KgFactor_raw`).
+
 ## Draft PR body
 
-(Round 2, 2026-12-20; replaces the round-1 draft.)
+(Round 3, 2026-12-21, after review `8dd4720f`; replaces the round-2 draft.)
 
 **Title:** Uganda: the 2026-12-19/20 rulings (U4-U14, U8 as a raw column); U15 and household size stopped on their conditions
 
 Implements the maintainer's Uganda rulings of 2026-12-19 and their
-2026-12-20 follow-ups (G5 of `.coder/ledger/uganda-rulings-20261219.md`), one
-commit per item; record in `.coder/ledger/sweep-uganda-rulings-20261220.md`,
-per-item entries in `Uganda/_/CONTENTS.org`.
+2026-12-20 follow-ups (G5 of `.coder/ledger/uganda-rulings-20261219.md`), and
+the 2026-12-21 ruling on review finding 3. One commit per item, except that U4,
+U13 and U14 have follow-up commits and the review fixes are their own; record
+in `.coder/ledger/sweep-uganda-rulings-20261220.md`, per-item entries in
+`Uganda/_/CONTENTS.org`.
 
 Resolves #2151
 Resolves #1988
@@ -1073,7 +1264,8 @@ Resolves #2122
 Resolves #2101
 Resolves #2152 (its scope, serving AGSEC7A/7B, is done; the code-table gaps found doing it are a new issue, R4)
 Addresses #2068 (the ages of 99 are served NA as ruled; the follow-up to count an age-unknown member in household size was stopped on its condition, question below)
-Addresses #2129 (2009-10 Q6d served as the raw `KgFactor_raw`, read by no kg rung; wiring it waits on the stated-mass screen, new issue R9)
+Addresses #2129 (2009-10 Q6d served as the raw `KgFactor_raw`, read by no kg rung; wiring it waits on the stated-mass screen, #2216)
+Refs #2216 (2005-06 Q3d is served as `KgFactor_raw` too, ruled 2026-12-21; both waves are wired when the rule lands)
 Addresses #2153 (the ruled scope is done; status-only rows were ruled out)
 Addresses #2123 (`Value_purchased` served; the purchase-above-use check belongs to the shared sale/use diagnostic, A5, not here)
 Addresses #2146 (2015-16 `KgFactor_sold` served raw; no sold-above-harvest flag; no other wave's sold factor wired)
@@ -1090,22 +1282,63 @@ Refs #2126 (U15: the household-level carry was designed and counted, and stopped
 | U10 | #2153 | optional `harvest_status` on existing `crop_production` rows | new column |
 | U11 | #2123 | optional monetary `Value_purchased` on `plot_inputs` | new column |
 | U12 | #2146 | 2015-16 Q7d as raw `KgFactor_sold` | new column |
-| U13 | #2152 | 2005-06 AGSEC7A/7B on `plot_id='Farm-level'` rows; visits A = (2004, 2), B = (2005, 1), accepted (G5) | +22,187 rows |
+| U13 | #2152 | 2005-06 AGSEC7A/7B on `plot_id='Farm-level'` rows; visits A = (2004, 2), B = (2005, 1), accepted (G5); Q3d as raw `KgFactor_raw` (ruling 2026-12-21, #2216) | +22,187 rows; `harvest_kg` +8,945 rows, +3,894,610 kg |
 | U14 | #2068 | 2011-12 ages of 99 with no birth year served NA, a registered derivation | 108 `Age`; 28 households' characteristics |
-| U8 | #2129 | 2009-10 Q6d as raw `KgFactor_raw` (`KgFactor_` + the distinguishing fact, as `KgFactor_sold`; the name is the lane's choice) | new column (19,834 values); no kilogram moves |
+| U8 | #2129 | 2009-10 Q6d as raw `KgFactor_raw` (`KgFactor_` + the distinguishing fact, as `KgFactor_sold`; the name is the lane's choice) | new column (19,834 values, and 2005-06's 20,245); no kilogram moves |
 | 13 | -- | a reducer comment dates its counts | none |
 
 Cold, every Uganda table against base: 22 of 27 frame-equal (all `food_*`,
 `nutrition`, `plot_labor` among them); the five that move are attributed cell
 by cell in the ledger. U8 against the commit before it: frame-equal with
-`KgFactor_raw` dropped, `harvest_kg` and its factors frame-equal (sum
-49,156,063.67 kg, the pinned baseline). Hash probe: 28 Uganda tables and 224
-Uganda wave hashes move, nothing else in the corpus, 0 btf, 0 fwimp (positive
-control in `food_kg_factors`: 75 / 503 / 0 / 3). One cold Uganda re-warm.
+`KgFactor_raw` dropped, `harvest_kg` and its factors frame-equal. Hash probe:
+28 Uganda tables and 224 Uganda wave hashes move, nothing else in the corpus,
+0 btf, 0 fwimp (positive control in `food_kg_factors`: 75 / 503 / 0 / 3); the
+review fixes, probed alone (`3d4b6f0eb` -> `25c414970`), move the same 28 /
+224 / 0 / 0, because `uganda.py` is a build input of every Uganda table. One
+cold Uganda re-warm.
 
 Tests: one new file per item, each with a mutant a test catches (in the
 ledger); the Uganda suite, the cross-cutting files and every roster /
 `household_characteristics` test file on the node.
+
+**Review round 1** (`8dd4720f`, 2026-12-21; ledger section "Review round 1"):
+- **F1** (`3d4b6f0eb`): the Uganda invariance baseline re-pinned for U14's
+  `household_roster` (108 ages, new `Derivation`); on a cold all-table root
+  the `--complete` checker matches 53 of 53 entries.
+- **F2** (`317a186ef`): `Country('Uganda').derivation_inputs(...)` for the
+  U4 seed key raised `KeyError: 'No table harmonize_crop ...'` from any
+  working directory but a Uganda `_/`. The Uganda code-table loaders now read
+  `countries_root()/Uganda/_/`; from a neutral directory the call returns the
+  467 rows. Every other Uganda `inputs` callable already worked; the two
+  `unlocated-identity` entries take `wave=` (a bare call is refused by
+  design). No served value moves; `uganda.py` is a build input, so every
+  Uganda hash moves (above).
+- **F3** (`5d75f0faa`), ruled 2026-12-21: 2005-06's Q3d is served as
+  `KgFactor_raw`, as 2009-10's Q6d is, until the stated-mass rule of #2216
+  lands. Wired as `KgFactor`, 62 of its 8,040 judged reports were more than
+  10x from the stated weight and the screen passed 23 (8,299 kg served
+  against 98,909 kg stated). Cost, cold: 2005-06 `harvest_kg` 11,689 rows /
+  7,126,357 kg -> 8,945 / 3,894,610 kg; 6,363 of its 20,508 positive
+  harvests, in units stating no mass (bunches, heaps, `Number of Units
+  (General)`, `Sack (unspecified)`), get no kilogram (13 before). Every other
+  wave and table is unchanged, as are the build warnings and the sold-unit kg
+  factors; no rung reads `KgFactor_raw`.
+- **F4**, disclosed here:
+  - `crop_production` gains a `NullReadWarning` for `intercropped` in
+    2005-06 (not asked), and the `harvest_month` one now names 2005-06 too;
+  - `ClusterIdentityWarning` on `crop_production` covers four wave
+    boundaries instead of three, as 2005-06 joins;
+  - the `plot_inputs` implausible-quantity warnings name 3 rows in 2015-16
+    (was 4) and 13 in 2019-20 (was 14): the dropped seed copies held them;
+  - under `LSMS_READ_STRICT=1`, `crop_production(waves=['2005-06'])`
+    returned 0 rows at base and now raises `NullReadError` (`harvest_month`
+    is 100% null over its 22,187 rows); the all-waves call already raised;
+  - U12's `KgFactor_sold` moves the output of
+    `transformations._sold_kg_factors` on 2,592 rows of 2015-16 (1,118
+    newly resolved, 1,474 changed); no served table reads it;
+  - U4 pairs a visit-B planting with visit A's on the crop LABEL: 467 pairs,
+    466 on raw codes (2019-20 codes 810 and 811, both `Coffee`). In the
+    CONTENTS entry.
 
 **Stopped, with a question each** (counts in the ledger, round 2):
 - **Household size (#2068 follow-up).** Counting an age-unknown member in
@@ -1182,6 +1415,10 @@ than 10x off in each direction and where each row would land (`metric`, else
 import the kg ladder (Ethiopia, GhanaLSS, Uganda via
 `framework_imports_fingerprint`). Then wire Uganda 2009-10 Q6d as `KgFactor`
 and retire `KgFactor_raw`."
+Filed as #2216. Since the 2026-12-21 ruling 2005-06's Q3d is raw too, so
+"six wired waves" above is now six wired plus two raw; a follow-up comment
+with all eight waves' counts (review round 1, F3) is drafted at
+`out/drafts/issue-2216-followup-20261221.md`.
 
 **R1. #2129 (U8), comment:** "2009-10 Q6d is not wired. The ruling's
 condition was that the reported-factor screen and the 250 kg ceiling reject
