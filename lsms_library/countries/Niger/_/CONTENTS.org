@@ -5257,8 +5257,10 @@ Ruling 3 of #1983 (2026-12-17): =Manquant= is missing; =Non-concerné= is kept. 
 2014-15 =shocks= =AffectedIncome= .. =AffectedConsumption= (=MS10Q04A= .. =E=, code 9) as =False=, the same answer as
 =Inchangé=, and 2014-15 =housing= =Roof= / =Floor= (=MS06Q11= / =MS06Q12=, code 9) as =Other=.  With 2011-12's
 =Roof= / =Floor= (=ms06q11= / =ms06q12=, lower-case =manquant=), those are nine of the issue's fourteen; all now serve
-NA, as =MS01Q06A='s =Manquant= already did (#2073).  The generated tier-A table records code 9 of each as =missing=
-with =role: keep=, so the decode leaves it to the mapping.
+NA, as =MS01Q06A='s =Manquant= already did (#2073).  The generated tier-A table records code 9 as =missing= with
+=role: keep= for =MS10Q04A= .. =C=, 2011-12's =ms11q04a= .. =c= and both waves' =Roof= and =Floor= variables, so the
+decode leaves it to the mapping.  It has no entry for =MS10Q04D= or =E=, which hold no code 9 (review of PR #2208,
+2026-12-21).
 
 *The idiosyncrasy.*  The two ECVMA waves spell the label differently (2011-12's =ecvmamen_p1.dta= labels in lower
 case, 2014-15's =ECVMA2_MS06P1.dta= capitalised), and the ECVMA asks its effects with no =Non-concerné= answer, so
