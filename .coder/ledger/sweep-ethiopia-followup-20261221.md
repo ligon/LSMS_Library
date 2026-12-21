@@ -96,7 +96,22 @@ Three Ethiopia items, one commit each.
 
 ## §6 Open questions for the human
 
-(filled below as measured)
+**Q1 (GH #2156, ruling A3 (a)): add the (Region, District) key to
+`median_price` too?**  A3: "only if another country shares codes across
+Regions."  Census (cold, every country whose `cluster_features` serves both
+columns -- Burkina Faso, GhanaAHIES, India, Malawi, Niger, Nigeria, Tanzania,
+Uganda; `scripts-ethfu/district_census.py`, `out/efu-dcen*/`): no country
+shares a District value across Regions in any wave, except Tanzania 2020-21,
+where the one shared value is `Mbozi` (Mbeya and Songwe) -- most likely ONE
+district under two Region labels (Songwe was carved out of Mbeya), which a
+(Region, District) key would split rather than separate.
+- Options: (a) add it in `_median_price_rung` (framework); (b) do not.
+- Recommendation: (b).  The literal condition is met only by a label that a
+  split would make worse; Ethiopia's collisions are removed at source.
+- Cost of (a): a `transformations.py` edit; moves Tanzania 2020-21 Mbozi's
+  District cells (not measured); the purchase-gap rung already splits it "at
+  no fill today" (CLAUDE.md).
+- Not done here.
 
 ---
 ### Measurements
@@ -153,6 +168,37 @@ bare and with the shipped table).  `crop_production` 98,350 rows.
 - Mutants (`mutate.py`, own data root): code not served (all 0) KILLED;
   table label-keyed by default KILLED; `crop_code` not a join level KILLED;
   a Farm-level row's code lost KILLED.
+
+#### GH #2156 (`out/efu-h2156a`, #2133 + the #2156 diff)
+
+- Idiosyncrasy: the served "District" is the cover's `saq02` "Zone Code",
+  numbered within `saq01` (Region): 17 / 19 / 19 / 20 / 20 codes under more
+  than one Region; '1' (W1-W3, int8) vs '01' (W4/W5, str).  The EA id begins
+  with the two codes padded on 100% of covers (3,969 / 5,262 / 4,954 / 6,770 /
+  4,959 households).
+- `cluster_features`: 2,179 rows both sides; only `District` moved (all
+  2,179).  Distinct District 69 / 84 / 84 / 105 / 93; each in one Region.
+- `sample`: frame-equal.
+- `market='District'` (`food_expenditures` 264,091, `food_prices` 263,627,
+  `household_characteristics` 25,528): rows and values equal ignoring `m`;
+  `m` a strict refinement (17 / 19 / 19 / 20 / 20 base labels split, 0
+  merge; distinct 21 / 22 / 22 / 27 / 27 -> 69 / 84 / 84 / 105 / 93).  The
+  head `household_characteristics` call also printed a `RuntimeWarning`
+  ("Issue with categorical mapping: s1q06"): the roster's cold build, which the
+  base run had paid in an earlier call of the same session; not this change.
+- `purchase_gap_median`: frame-equal (264,885).  So
+  `PURCHASE_GAP_QUALIFIED_GEO` is REDUNDANT for Ethiopia now; kept.
+- `median_price` (basis='total'): same rows valued (`valuation_sources`
+  identical), 24,316 Expenditure cells moved (5,486 / 6,502 / 4,019 / 4,926 /
+  3,383); totals -0.84% / -1.68% / -0.83% / -1.30% / -1.33% (Birr in
+  CONTENTS).  `_median_price_rung` keys bare District: it used to pool zones of
+  several Regions.
+- Not a registered derivation: two recorded codes re-spelled, visible as the
+  row's own `v[:4]`; the ruling asked for none.  (A judgement; say so in the
+  PR.)
+- Tests (node, `-n 2 --dist=loadfile`): `test_gh2156_ethiopia_district_zone.py`
+  16 passed; `test_purchase_gap_valuation.py -m "not requires_s3"` 87 passed,
+  2 skipped, 1 xfailed.
 
 ---
 ### Phase 3 — verification (fill at task end)

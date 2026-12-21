@@ -5142,6 +5142,65 @@ def _decode_codes(t, hh, hh_values, col, codes):
             "label to decode it with.")
     return codes.map(lut)
 
+def zone_key(region_code, zone_code):
+    """``'RRZZ'``: the ESS Region code and Zone code, two digits each (GH #2156).
+
+    ``cluster_features.District`` is the cover's ``saq02``, labelled "Zone
+    Code" in all five household covers, and a zone code is numbered WITHIN its
+    Region (``saq01``): measured 2026-12-21, 17 / 19 / 19 / 20 / 20 zone codes
+    occur in more than one region (W1-W5).  The pair is the zone, and its
+    padded form is the first four characters of the wave's EA id in every
+    household of every wave (3,969 / 5,262 / 4,954 / 6,770 / 4,959 of them).
+    Ruling A3 (2026-12-21): namespace it by Region at source, padded.
+
+    Both inputs are codes (numbers, or W4/W5's zero-padded strings), row for
+    row.  NA where either is NA; a code that is not a whole number in 0-99
+    RAISES.  Returns a ``string`` Series on a fresh RangeIndex.
+    """
+    r = pd.to_numeric(pd.Series(region_code).reset_index(drop=True), errors='raise')
+    z = pd.to_numeric(pd.Series(zone_code).reset_index(drop=True), errors='raise')
+    for name, x in (('Region (saq01)', r), ('Zone (saq02)', z)):
+        bad = x.notna() & ((x < 0) | (x > 99) | (x % 1 != 0))
+        if bad.any():
+            raise ValueError(f"zone_key: {int(bad.sum())} {name} code(s) are not a "
+                             f"whole number in 0-99, e.g. {x[bad].head(3).tolist()}")
+    pad = lambda x: x.astype('Int64').astype('string').str.zfill(2)
+    return pad(r) + pad(z)
+
+
+def _namespace_district(t, df, hh, hh_i):
+    """*df* with ``District`` replaced by :func:`zone_key` of each household's
+    cover codes (GH #2156).  ``hh`` is the household cover (codes) and ``hh_i``
+    its formatted household ids, row for row.  A household the cover holds
+    twice with two keys, or one it lacks, RAISES."""
+    key = pd.Series(zone_key(hh['saq01'], hh['saq02']).values, index=hh_i.values)
+    key = key[key.index.notna()]
+    two = key.groupby(level=0).nunique(dropna=False) > 1
+    if two.any():
+        raise ValueError(f"{t}: {int(two.sum())} household(s) carry two Region / Zone "
+                         "codes on the household cover")
+    key = key[~key.index.duplicated()]
+    i = pd.Series(df.index.get_level_values('i'))
+    if not i.isin(key.index).all():
+        raise ValueError(f"{t}: {int((~i.isin(key.index)).sum())} cluster_features "
+                         "household(s) are not on the household cover")
+    out = df.copy()
+    out['District'] = i.map(key).to_numpy(dtype=object, na_value=None)
+    out.attrs = df.attrs.copy()
+    return out
+
+
+def _check_district_is_ea_prefix(t, df):
+    """The zone key is the first four characters of the EA id: asserted on every
+    row, so a release that broke the identity would raise, not be served."""
+    v = pd.Series(df.index.get_level_values('v')).astype('string')
+    d = pd.Series(df['District'].to_numpy()).astype('string')
+    bad = d.notna() & (d != v.str[:4])
+    if bad.any():
+        raise ValueError(f"{t}: {int(bad.sum())} cluster_features row(s) whose "
+                         "Region / Zone key is not the prefix of their EA id")
+
+
 CLUSTER_AGRICULTURE_SOURCES = {
     '2011-12': dict(cover='sect_cover_hh_w1.dta', agri='sect_cover_pp_w1.dta',
                     hhid='household_id', ea='ea_id', rural='rural', weight='pw',
@@ -5179,7 +5238,11 @@ def cluster_features(df):
       so every existing ``(t, v)`` row is unchanged; its agriculture-only
       households would add nothing but projection noise (W5: one sits 120 km
       from its EA's fix).
-    * ``Region`` / ``District`` / ``Rural`` are decoded by CODE through the
+    * ``District`` is the zone keyed by its Region, ``'RRZZ'``
+      (:func:`zone_key`, GH #2156), from the cover's own codes on EVERY row,
+      household cover and agriculture cover alike, and asserted to be the
+      first four characters of the row's EA id.
+    * ``Region`` / ``Rural`` are decoded by CODE through the
       values this very frame's household-cover rows carry -- the household
       cover's labels, after the YAML's own ``mapping:`` -- so a new EA is
       spelled exactly as the YAML spells the others.  A code no household-
@@ -5204,6 +5267,10 @@ def cluster_features(df):
     t = waves.pop()
     spec = CLUSTER_AGRICULTURE_SOURCES.get(t)
     if spec is None:
+        if 'District' in df.columns:
+            # A bare zone code would be served (GH #2156): a wave must name its covers.
+            raise ValueError(f"cluster_features {t}: no CLUSTER_AGRICULTURE_SOURCES "
+                             "entry, so District cannot be keyed by its Region")
         return df
     from lsms_library.paths import countries_root
     root = countries_root() / 'Ethiopia'
@@ -5212,6 +5279,11 @@ def cluster_features(df):
         return get_dataframe(str(root / wave / 'Data' / fn), convert_categoricals=convert)
 
     hh = _read(t, spec['cover'])
+    hh_i = hh[spec['hhid']].apply(format_id)
+    if 'District' in df.columns:
+        # GH #2156 (ruling A3): District is the zone, keyed by its Region.
+        df = _namespace_district(t, df, hh, hh_i)
+        _check_district_is_ea_prefix(t, df)
     xw = (ea_id2_crosswalk(*[_read(w, f) for w, f in spec['crosswalk']])
           if spec.get('crosswalk') else None)
     rural = spec['rural']
@@ -5229,13 +5301,17 @@ def cluster_features(df):
 
     served = df.reset_index()
     served = served[~served['i'].duplicated()].set_index('i')
-    hh_i = hh[spec['hhid']].apply(format_id)
     new = pd.DataFrame({'t': t, 'v': a['v'].astype(object).values,
                         'i': a['i'].astype(object).values})
-    for code, col in (('saq01', 'Region'), ('saq02', 'District'), (rural, 'Rural')):
+    for code, col in (('saq01', 'Region'), (rural, 'Rural')):
         if col in served.columns:
             new[col] = _decode_codes(t, hh, hh_i.map(served[col]).values, code,
                                      a[code]).values
+    if 'District' in served.columns:
+        # From the agriculture cover's own codes (GH #2156): a bare zone code
+        # names a zone only with its Region, so it is not decoded by itself.
+        new['District'] = zone_key(a['saq01'], a['saq02']).to_numpy(dtype=object,
+                                                                     na_value=None)
     fn, lat, lon = spec['geo']
     geo = _read(t, fn)
     gi = geo[spec['hhid']].apply(format_id)
@@ -5249,6 +5325,8 @@ def cluster_features(df):
     new = new.set_index(list(df.index.names))[list(df.columns)]
     result = pd.concat([df, new])
     result.attrs = df.attrs.copy()
+    if 'District' in result.columns:
+        _check_district_is_ea_prefix(t, result)
     return result
 
 # GH #1741: `sample.strata` is a library construction.  Entry: `_/derivations.yml`.

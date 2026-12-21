@@ -3235,6 +3235,9 @@ GH #1497 changed only Tanzania files.  Drivers and counts:
   occur in more than one Region* (one code spans 11).  Its formatting also
   drifts ('1' in W1-W3, '01' in W4-W5).  It is not usable as a geography
   key without namespacing it by Region.
+  /Superseded 2026-12-21 (GH #2156): the served =District= is now the zone
+  keyed by its Region, ='RRZZ'= -- see "District is the zone, keyed by its
+  Region (GH #2156)" below./
 - =Region= carried 21 distinct strings for 11 regions -- Tigray/TIGRAY,
   Somalie/SOMALI, Diredwa/DIRE DAWA, Gambelia/GAMBELA, Benshagul
   Gumuz/BENISHANGUL GUMUZ.  Values are internally consistent *within* a
@@ -3255,7 +3258,7 @@ GH #1497 changed only Tanzania files.  Drivers and counts:
   / 10, the region count), so the site-2 conflict set is untouched --
   verified, the four =GrainCollapseWarning= cells stay at 373 / 454 / 732
   / 1,240 with 2018-19 clean.  =District= is NOT fixed and remains as
-  described above.
+  described above.  /(Fixed 2026-12-21, GH #2156: below.)/
 
 ** The unit axis, by contrast, is in good shape
 
@@ -6352,3 +6355,74 @@ the key the frame lacks.  Pass =by_code=False= there.  =crop_cf_candidates= (GH 
 =tests/test_gh2133_ethiopia_crop_code.py=,
 =tests/test_ethiopia_shipped_factors.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-followup-20261221.md=.
+
+* 2026-12-21 -- District is the zone, keyed by its Region (GH #2156)
+
+*The idiosyncrasy.*  =cluster_features.District= was never a district (a
+woreda): it is the household cover's =saq02=, labelled "Zone Code" in every
+wave, and the ESS numbers zones *within* a Region (=saq01=, "Region Code").
+So a bare zone code names a different zone in each Region that uses it: 17 /
+19 / 19 / 20 / 20 codes (W1-W5) occur under more than one Region, code 1
+under nine to eleven of them.  Its spelling also drifted -- an =int8= read as
+='1'= in W1-W3, the string ='01'= in W4/W5.  The EA id (=ea_id=, W2-W3
+=ea_id2=) begins with the two codes, two digits each, on 100% of covers
+(3,969 / 5,262 / 4,954 / 6,770 / 4,959 households).
+
+*Ruling A3 (2026-12-21)*: "namespace Ethiopia cluster_features.District by
+Region at source (padded); served District labels change."
+
+*What is served.*  =District= is ='RRZZ'=: the Region code and the zone
+code, two digits each (=ethiopia.zone_key=), keyed household by household
+from the cover by the wave's own =cluster_features= hook
+(=ethiopia._namespace_district=; the agriculture-only households appended by
+the same hook take their own cover codes).  It is the first four characters
+of the row's =v=, and the build asserts that
+(=ethiopia._check_district_is_ea_prefix=).  The build refuses, rather than
+serve a bare code: a household not on its wave's cover, a household whose
+cover gives it two keys, a key that is not its EA prefix, a code that is not a
+whole number 0-99, and a wave whose hook has no cover to read.  =Region= is
+unchanged (the #832 harmonized label).  Not a registered derivation: it is two
+recorded codes re-spelled, and the row's own index level =v= shows it; the
+ruling asked for none.
+
+*Measured* (cold, private data roots, base development =8034b77db= + GH
+#2133 vs this change; =scripts-ethfu/cmp_tables.py=, =cmp2156b.py=):
+- =cluster_features=: 2,179 rows both sides; only =District= moved, on every
+  row.  Distinct District per wave: 69 / 84 / 84 / 105 / 93 (the
+  (Region, Zone) pairs on the covers), each in one Region, and its first two
+  digits name that Region.
+- =sample=: frame-equal.
+- =market='District'= (=food_expenditures= 264,091 rows, =food_prices=
+  263,627, =household_characteristics= 25,528): the same rows and values; =m=
+  is a strict refinement -- 17 / 19 / 19 / 20 / 20 base labels split, none
+  merge, distinct =m= 21 -> 69, 22 -> 84, 22 -> 84, 27 -> 105, 27 -> 93.
+  (The base count is higher than the codes because ='1'= and ='01'= were two
+  labels for one code across waves.)
+- =food_expenditures(basis='total', valuation='purchase_gap_median')=:
+  frame-equal (264,885 rows).  =transformations.PURCHASE_GAP_QUALIFIED_GEO=
+  already keyed the District rung on (Region, District); with District
+  carrying its Region the qualification is *redundant for Ethiopia* -- the two
+  keys partition the same households.  It is kept (do not remove): it is
+  framework, and Tanzania 2020-21 names one district under two Regions.
+- =food_expenditures(basis='total', valuation='median_price')=: the same rows
+  valued (=valuation_sources= identical: 60,121 median-price, 2,244 none),
+  24,316 =Expenditure= cells moved (5,486 / 6,502 / 4,019 / 4,926 / 3,383 by
+  wave), because =_median_price_rung= keys the bare District and so used to
+  pool the zones of every Region sharing a code.  Totals by wave: 2,433,021.52
+  -> 2,412,473.46; 1,822,250.53 -> 1,791,691.67; 2,590,397.63 ->
+  2,568,935.51; 5,306,406.40 -> 5,237,460.12; 9,382,032.86 -> 9,257,617.13
+  Birr.
+
+*Ruling A3's (a), the same key in =median_price=, not added.*  A3: "only if
+another country shares codes across Regions."  Census, cold, of every country
+whose =cluster_features= serves both columns (Burkina Faso, GhanaAHIES,
+India, Malawi, Niger, Nigeria, Tanzania, Uganda): none shares a District
+value across Regions in any wave except Tanzania 2020-21, where the one value
+is =Mbozi=, under Mbeya and Songwe -- most likely one district under two
+Region labels (Songwe was carved out of Mbeya), which a (Region, District) key
+would split rather than separate.  Recorded as a question for the maintainer
+in the lane ledger, not decided here.
+
+Cache: every Ethiopia table re-warms (=ethiopia.py= is in every Ethiopia
+hash); no other country's hash moves.  Tests:
+=tests/test_gh2156_ethiopia_district_zone.py=.
