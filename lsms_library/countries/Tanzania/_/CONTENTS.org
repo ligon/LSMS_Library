@@ -120,6 +120,25 @@ same-release household cover nor the same-round UPD cover. Two further
 unmatched UPD keys occur in the original household cover (#449).
 Keep these discrepancies separate when attaching a short-rain year.
 
+** Section 3B describes only new plots, R1-R4 (GH #2097, 2026-12-21)
+In rounds 1-4 and the Extended release, 3B lists the 2A plots again
+(R1 misses 33 roster plots, #2113) and then the 2B additions.  For a plot already in 3A (=s3bq1b=,
+=ag3b_1b=, =ag3b_01b= = 1) it records no use status, soil, irrigation,
+erosion protection, ownership or title: 0 answers in every round.  It
+asks only whether the household cultivated the plot in the short rains
+(=s3bq36=, =ag3b_38=, =ag3b_40=; yes / no: R1 1,318 / 3,777, R2
+1,369 / 4,656, R3 1,664 / 5,777, Refresh 1,592 / 2,683, Extended 460 /
+899) and the short-season input and labour questions.  The lasting
+questions are answered only for the new plots (R1 85, R2 31, R3 26,
+Refresh 16, Extended 6 use answers).  Area is measured once per plot,
+in 2A or, for a new plot, in 2B.  The modern 3B differs: 2019-20 and
+2020-21 re-ask every lasting question for each short-season plot (215
+and 845), and the answers differ from 3A (use status on 89 and 347
+plots).  In 2019-20 the roster gate =ag2a_05a= (389 yes) and the 3B
+answers (215) disagree both ways.  Counts are native reads of the held
+members; the design that uses them is in
+=.coder/ledger/sweep-tanzania-nps-plots-20261221.md=.
+
 ** R4 measurement status and acreage (GH #2117)
 Among 4,275 complete Refresh 2A keys, all have reported acres, including
 six zeros. Q7 has 2,920 affirmative, 1,352 negative and three missing
