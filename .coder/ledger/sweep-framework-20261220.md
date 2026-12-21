@@ -365,6 +365,13 @@ Per item, below.
     before and after (its 28,809 produced rows have no `Expenditure`).
   - Cache: `_normalize_dataframe_index` is in every fingerprint, so every
     hash moves; it rides group 4's re-warm.  Not separately probed.
+  - **Scope, checked statically.**  The mask needs `Price`, `Expenditure`
+    and `Quantity` in one frame on the additive branch, which runs only for
+    a table in `_ADDITIVE_MEASURE_COLUMNS` (`food_acquired`, `assets`).
+    `assets` carries `Value` alone.  Of the country `data_scheme.yml` files,
+    only GhanaLSS, Guatemala, Panama and Uganda declare `Price` beside both
+    on `food_acquired`; Serbia serves one undeclared.  Those are the census's
+    five, so it covers every frame the change can reach.
   - Tests: the candidate's first run (28 files, cold root) failed 20 pins
     in `test_gh1499_numeric_additive.py` (four tests asserting 22 / 5 and
     -22); those, and `test_mali_1594_raw_food_sentinel.py` (16,325 / 3),
@@ -804,6 +811,44 @@ Per item, below.
     written: the change is a framework rule on an opt-in `valuation=`,
     recorded in AGENTS.md like R11 before it; the coordinator asked for the
     AGENTS.md sentence and the Niger entry.  Offered as a follow-up.
+  - **Wider tests, after the commit.**  The run above was the (b) list.  The
+    food-valuation files it lacked (`fw-val2-21c7c71`, head `21c7c7172`,
+    on the Q-2104 candidate's root: `test_median_price_valuation`,
+    `test_own_production_valuation`, `test_gh1993_tanzania_food_totals`,
+    `test_gh1210`, `test_gh1442`, `test_gh1983_mali_food_live`,
+    `test_community_prices_variety`, `test_gh1254`, `test_gh1093`,
+    `test_gh1698`): 415 passed, 1 failed.  The failure is a served-value
+    pin the rule moves as measured: `test_gh1983_mali_food_live` pins Mali
+    2014-15's Feature `median_price` total, 253,255,290.16 ->
+    253,256,251.59, XOF +961.43, the census's Mali change exactly.  Pin
+    moved with the reason (`9607a78bb`); passes (`fw-mali1983-1183a9b`).
+  - **Another lane's pin moves (not on this branch).**  `mwe-followup`'s
+    `tests/test_gh2085_current_area_support.py::test_malawi_2024_retained_panel_prices_from_other_districts`
+    pins Malawi 2024-25's v-level IHPS valuations.  This head merged with
+    that lane's tip `c88401677` (a scratch merge on the node, not
+    published; `fw-x2085-1183a9b`): 84 passed, that test failed, rows 1,694
+    and households 889 still equal, MWK 7,450,487.98 -> 7,451,735.48.
+    Attribution (`fw-x2085b-9607a78`): the same merge with `7a3bf9569`
+    reverted reads 7,450,487.98 again, so the full donor rule is the whole
+    of it (+MWK 1,247.50).  Everything else the test pins is unchanged with
+    and without it: 1,694 rows, 889 households, District 201 elsewhere (123
+    households, MWK 351,389.87), Region 46 (27, MWK 98,682.92).  Whichever
+    of the two PRs merges second moves the one number, 7450487.98 ->
+    7451735.48.
+  - **Read-time cost** (`fw-t2084-21c7c71`, warm root, three runs each, base
+    `5569ab5b8` + `af1997cd9` against the same plus the rule): the Site Q
+    flags now run on every `median_price` / `own_price` call, as they
+    already did on every gap-rung call.  `food_acquired_valued`, seconds:
+
+    | country (rows) | `median_price` | `own_price` | predicate, both tails |
+    |---|---|---|---|
+    | GhanaLSS (5,328,568) | 30-33 -> 43-44 | 16.5-17.0 -> 26.5-26.8 | 6-7 |
+    | Malawi (1,303,269) | 9.9-10.5 -> 12.1-12.5 | 5.1-5.2 -> 6.6-6.7 | 1.5-1.7 |
+    | Uganda (356,836) | 2.5-2.6 -> 3.2-3.3 | 0.9-1.0 -> 1.5 | 0.3 |
+    | Tanzania (319,477) | 2.3 -> 2.7 | 1.0-1.1 -> 1.2-1.3 | 0.25 |
+
+    The added time is larger than the predicate's own (GhanaLSS +12 s and
+    +10 s against 6-7 s); not traced.  Shared node, other steps running.
 
 ### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
 
@@ -1177,9 +1222,12 @@ hold for the whole corpus, not only the censused cells.
 | #2084 Site Q half | fw-q2084s-5f00a1c | 445 passed, 2 skipped (warm root) | M2084s1-s5, g, h killed |
 | head `7a3bf9569` | fw-head2-7a3bf95 | 29 further files (grain collapse and contract, #323 country cases, #1455, Burkina 2014 passages, Niger second entries, kg inference, Tanzania legacy food, Nigeria food sources and conversion, EthiopiaRHS, unit sentinels, currency, panel id collisions, the Feature audit harness, purchase-gap, #2084, valuation support, purchase influence, #2057, derivations, schema consistency), on the Q-2104 candidate's root: 1,365 passed, 19 skipped (Uganda's replication package absent; country-specific cases; one basis case), 0 failed | |
 
-The Q-2057 notes (`5f00a1cf1`) are CONTENTS.org text only; no test reads
-those entries, and the CONTENTS tests in the earlier head runs cover the
-files' parse.
+| CONTENTS text at `7a3bf9569` | fw-notes-7a3bf95 | `test_notes`, `test_no_build_input_in_contents_org`, `test_metric_decimal_comma`, `test_no_c1_controls_in_curated_labels`: 158 passed; the EHCVM `contents_pointer` tests (8) and GhanaLSS 12B's (1) passed | |
+| food valuation, the rest | fw-val2-21c7c71, fw-mali1983-1183a9b | 415 passed, 1 failed (Mali's `median_price` total pin, moved by the full donor rule as measured); with the pin moved (`9607a78bb`), passed | |
+| cross-lane, `mwe-followup` | fw-x2085-1183a9b (scratch merge, unpublished) | 84 passed, 1 failed: #2085's Malawi 2024-25 amount pin (#2084 section) | |
+
+The Q-2057 notes (`5f00a1cf1`) are CONTENTS.org text only.  The tests that
+read CONTENTS.org text for the touched countries pass (row above).
 
 ### #2136 — Metrology anchor counts (Group 2): already resolved at base
 
@@ -1291,6 +1339,17 @@ The simulated merge differs from `7a3bf9569` in those six files only, so
 taking this branch's side there reproduces this branch's tree exactly,
 provided `development` carries nothing else in those files by then (check
 hunk by hunk at the real merge; whole-file `--ours` only if not).
+
+## Slips (for the coordinator)
+
+- **Closing keywords in two published commit messages**, against the "(issue
+  N)" rule: `67d1018da` ("PR body resolves #2084") and `21c7c7172`
+  ("(Resolves #2104, Resolves #2084 (the Site Q half))").  Both quote the
+  draft PR body.  GitHub reads them when the commits reach `development`,
+  so merging the group-4 PR closes #2084 and #2104 by the commits as well
+  as by the PR body; the group-4 PR is meant to resolve both, so the
+  effect matches, but it is not under the PR's control.  Not amended
+  (published).  Every later message was checked for the pattern.
 
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
@@ -1586,7 +1645,13 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 > - #2089: Uganda `nutrition` rebuilds when the declaration changes.
 >
 > [Tests at the merge: N passed.]  Earlier at `7a3bf9569`: 1,365 passed,
-> 19 skipped, 0 failed over 29 files beyond the per-item runs (ledger); mutants for every item killed except the
+> 19 skipped, 0 failed over 29 files beyond the per-item runs (ledger),
+> and the remaining food-valuation files, where one pin moved as measured
+> (Mali 2014-15's `median_price` total, XOF +961.43, `9607a78bb`).
+> **Cross-lane:** `mwe-followup`'s #2085 test pins Malawi 2024-25's
+> v-level amount (MWK 7,450,487.98); with this branch it reads
+> 7,451,735.48 (the full donor rule alone, by revert; nothing else it pins
+> moves), so the second of the two PRs to merge moves it; mutants for every item killed except the
 > equivalent M2084f.  Hash probes, censuses and §6 rulings:
 > `.coder/ledger/sweep-framework-20261220.md`.
 >
