@@ -63,14 +63,15 @@ class TestEthiopianToGregorian:
 
 
 # 1 Meskerem (Enkutatash) of each Ethiopian year, typed as literals, not
-# computed by the code under test.  2000-2017: the independent check in
-# the review that found #2204 (`convertdate`, through the Coptic calendar,
-# EC = Coptic + 276; sucoder evidence `calendar_check.out`), which agrees
-# with the Calendrical Calculations fixed-day formula.  1996-1999: the
-# published rule those agree with -- 12 September in a Gregorian year that
-# precedes a Gregorian leap year, 11 September otherwise.  All 22 also
-# agree with the Julian-calendar derivation in `_independent_new_year`
-# below (checked 2026-12-20 before this table was committed).
+# computed by the code under test.  2000-2017: `convertdate` 2.5.1, through
+# its Coptic calendar (EC = Coptic + 276), as run in the review that found
+# #2204; they agree with the Calendrical Calculations fixed-day formula.
+# 1996-1999: the rule those agree with -- 12 September in a year that
+# precedes a leap year (Julian and Gregorian agree from 1901 to 2099), 11
+# September otherwise.  All 22 also agree with the Julian-calendar
+# derivation in `_independent_new_year` below (checked 2026-12-20 before
+# this table was committed); the PR #2222 review checked all 22 against
+# `convertdate` 2.5.1 and Emacs 26.1's Ethiopic calendar.
 MESKEREM_1 = {
     1996: date(2003, 9, 12),
     1997: date(2004, 9, 11),
@@ -267,6 +268,22 @@ class TestParseEthiopianMonth:
     @pytest.mark.parametrize("name", ["", "  ", "garbage", "January", None])
     def test_unknown_returns_none(self, name):
         assert parse_ethiopian_month(name) is None
+
+    # Every month spelling `hh_s1q04g_2` (Ethiopia 2013-14 roster date of
+    # birth) uses, with its row count in the release.  `Miaziya` and
+    # `Nehassie` were missing until PR #2222, so 58 births read as undated.
+    ESS2_SPELLINGS = {
+        "Meskerem": 1, "Tikimt": 2, "Hidar": 3, "Tahsas": 4, "Tir": 5,
+        "Yekatit": 6, "Megabit": 7, "Miaziya": 8, "Ginbot": 9, "Sene": 10,
+        "Hamle": 11, "Nehassie": 12, "Pagume": 13,
+    }
+
+    @pytest.mark.parametrize("name,expected", sorted(ESS2_SPELLINGS.items()))
+    def test_every_ess2_spelling_is_read(self, name, expected):
+        assert parse_ethiopian_month(name) == expected
+
+    def test_ess2_spellings_cover_all_thirteen_months(self):
+        assert sorted(self.ESS2_SPELLINGS.values()) == list(range(1, 14))
 
     def test_numeric_passthrough(self):
         assert parse_ethiopian_month(7) == 7

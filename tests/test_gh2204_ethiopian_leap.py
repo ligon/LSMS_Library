@@ -69,6 +69,22 @@ def test_w2_years_not_divisible_by_4_do_not_move():
     assert calendars.ethiopian_to_gregorian(2005, 1, 1) == date(2012, 9, 11)
 
 
+def test_w2_miaziya_and_nehassie_births_are_dated():
+    """The release spells months 8 and 12 `Miaziya` and `Nehassie`; until
+    PR #2222 the lookup knew neither, and those births were undated.
+    10 Miyazya 2004 EC (a year divisible by 4) is 18 April 2012; 5 Nehase
+    1990 EC is 11 August 1998."""
+    m = _w2_mapping()
+    assert _dob(m, day=10, month="Miaziya", yy=4, age=2) == (2012, 4, 18)
+    assert _dob(m, day=5, month="Nehassie", yy=90, age=15) == (1998, 8, 11)
+
+
+def test_w2_day_99_stays_undated():
+    """Day 99 is a missing code, not a day: no date of birth is derived."""
+    m = _w2_mapping()
+    assert _dob(m, day=99, month="Miaziya", yy=4, age=2) == (None, None, None)
+
+
 def test_w2_birth_on_23_tahsas_1936():
     """The one W2 birth whose served Age the fix moves (see below):
     1 Meskerem 1936 EC was 12 September 1943 (1935 EC is leap), so

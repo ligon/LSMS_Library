@@ -73,6 +73,10 @@ _ETH_MONTH_LOOKUP: dict[str, int] = {
     "tahesas": 4, "tahisas": 4, "ter": 5, "yekatet": 6,
     "meyazia": 8, "miyaza": 8, "miazia": 8, "ginbo": 9,
     "sine": 10, "senie": 10, "nehasse": 12, "pagumen": 13, "puagme": 13,
+    # The spellings `hh_s1q04g_2` uses for months 8 and 12 (33 and 25
+    # rows).  Until PR #2222 they were missing, so every ESS2 birth in
+    # Miyazya or Nehase was treated as undated.
+    "miaziya": 8, "nehassie": 12,
 }
 
 
@@ -101,12 +105,14 @@ def is_ethiopian_leap_year(year: int) -> bool:
 
     Eth 1999, 2003, 2007, 2011, 2015 are leap: Pagume (the 13th month)
     has 6 days in those years and 5 otherwise.  An Ethiopian leap year
-    is the one that ends in the September before a Gregorian leap year,
-    so the next Ethiopian year begins on 12 September (Meskerem 1 of
-    2000, the Ethiopian Millennium, was 12 September 2007).  The rule is
-    the Coptic one (Ethiopian year = Coptic year + 276), and it has no
-    century exception; the conversion goes through Julian Day Numbers,
-    so the Gregorian century rule needs no special case.
+    is the one that ends in the September before a Julian leap year, so
+    the next Ethiopian year begins a day later than usual: on 12
+    September rather than 11 between 1901 and 2099 (Meskerem 1 of 2000,
+    the Ethiopian Millennium, was 12 September 2007), and on 13 rather
+    than 12 from 2100.  The rule is the Coptic one (Ethiopian year =
+    Coptic year + 276), and it has no century exception; the conversion
+    goes through Julian Day Numbers, so the Gregorian century rule needs
+    no special case.
 
     Until GH #2204 this returned ``year % 4 == 0``, and the leap-day
     count in :func:`ethiopian_to_jdn` agreed with it, so every date in
