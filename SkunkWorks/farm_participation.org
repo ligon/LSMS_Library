@@ -7,7 +7,7 @@
 A design note, not code.
 It answers GH #2211 and its feeders #2185 (Malawi), #2186 (EHCVM), #2167 and #2177 (Nigeria).
 The ruling it serves (maintainer, 2026-12-21): "Design note first, then build a new cross-country table, working name =farm_participation=."
-Nothing here is decided until the maintainer rules on [[*Open questions for the maintainer][the open questions]].
+The maintainer accepted every recommendation on 2026-12-21 ([[*Rulings (2026-12-21)][Rulings]]); stage 1 builds Malawi and Burkina Faso and Mali 2021-22.
 
 Every count was measured cold on 2026-12-21 at =5b50bfdea=, in a private =LSMS_DATA_DIR= on n0226 (job 43588411).
 Sources were read through =get_dataframe(convert_categoricals=False, missing_codes=False)=, so an unlabelled or missing code stays visible.
@@ -28,6 +28,25 @@ Checked with =rg= over =lsms_library/= (=.py=, =.yml=, Makefiles) for =gsec19=, 
 GitNexus was unavailable (connection closed); =rg= was the substitute.
 
 Sue (AgW participation note).
+
+* Rulings (2026-12-21)
+
+The maintainer accepted all fifteen recommendations of [[*Open questions for the maintainer][the open questions]] on 2026-12-21, as relayed by the coordinator:
+1. A sixth =Response=, =unobserved=: no released answer and nothing released that says whether the household was asked.
+2. The spine: rows for every interviewed cover household and every question the wave asks; non-interviewed households have no rows and are counted in =attrs=; screen-file households outside the cover are served and counted.
+3. =reference= is a closed role token, the resolved period goes in =Season=; =visit= stays in the index for Malawi IHPS 2016-17.
+4. An answer released twice is one row, with the copy asserted equal; Malawi 2024-25's 815 take the panel copy's question and season under the =i= =sample()= serves them.
+5. Malawi 2024-25: the cover =hh_mod_a_filt= bridges =HHID= to =case_id= before =cs_i=.
+6. Two instruments that disagree: keep both rows and count the disagreements in =attrs=.
+7. Nigeria W4/W5 PH covers: withheld until the PH form shows whether they are re-asked or preloaded.
+8. Uganda 2010-11 =AGhh=: served as =agriculture= / =cover=, =Question= = =GSEC19.AGhh=.
+9. Retrospective recall: in scope, =Retrospective= = True at the interview =t=.
+10. Malawi 2024-25 X09c: withheld; X09b served alone.
+11. EHCVM 2021-22 livestock: no row outside CotedIvoire; the omission is noted.
+12. Union tokens as proposed.
+13. Agriculture-module and plot-roster gates served as rows beside the cover screens.
+14. Tanzania R2-R4 and 2019-20: the agriculture-form answers, with =unobserved= for households the form never reached.
+15. Order: Malawi plus Burkina Faso and Mali 2021-22 first.
 
 * 1. What each instrument asks
 
@@ -180,7 +199,7 @@ Who is asked:
   Cross-tabbed on =y4_hhid=: every Q5 Yes answers it and every Q5 No is blank, without exception.
   So an =ag_filters= blank is =not-asked=, certified by Q5, where Q5 is released.
 - R2-R4 release no household filter in what we hold.
-  The R2 form prints V-2; the NPS-R2 folder holds only =HH_SEC_A=, =HH_SEC_B= and the agriculture files, and a header probe of all 42 =upd4_hh_*= files (a regex for cultivat, livestock, fish, filter, proceed, agricult, plot or farm over every name and label; every column is labelled) finds only =upd4_hh_e='s person-level work questions.
+  The R2 form prints V-2; the NPS-R2 folder holds only =HH_SEC_A=, =HH_SEC_B= and the agriculture files, and a header probe of all 42 =upd4_hh_*= files (a regex for cultivat, livestock, fish, filter, proceed, agricult, plot or farm over every name and label; every column is labelled except one of =upd4_hh_a='s 60, whose name the regex still covers) finds only =upd4_hh_e='s person-level work questions.
   So the =ag_filters= blanks (1,156; 1,604; 1,256) cannot be certified: =unobserved=, not =no= and not =not-asked=.
   The few Nos (138, 29, 7) are answers inside the agriculture form, by households already routed in.
 - 2019-20 SDD: the form prints U-2 (Q1-Q4, Q6, Q9), but no U-2 file is in the held release.
@@ -215,6 +234,8 @@ Two questions or one answer twice:
 - W4 and W5 PH covers repeat PP with no household switching (Yes / No on both: W4 =ag1a= 3,476 / 1,504; W5 =ag1= 3,402 / 1,369; 8 households the W5 PP cover answered have no PH cover row).
   The W4 PH label even drops "including tree crops".
   I did not read the PH forms, so I cannot tell a re-ask from a carried-forward preload (open question 7).
+- Not checked: the two PH cover files of one round against each other, household by household (W3 =secta_harvestw3= =ag1= 2,897 / 1,694 against =sectaa_harvestw3= 2,898 / 1,693, so at least one household differs; likewise the W4 and W5 =secta= / =sectaa= PH pairs).
+  They are not in the "released twice" list, and the W3 pair is the one candidate for a =conflict=.
 - The same name means different things: =ag3= is routing in W1-W3 covers and livestock in W4/W5 =sect11a=; =ag4= is livestock on the W4 PP cover and fishing on the W4 PH cover.
 - W4 and W5 cover blanks are non-interviews: W4's 210 blank =ag1a= all have =interview_result= 4, 6 or 7 (129 / 58 / 23); W5's 288 blank =ag1= all have 4-8.
 - The W5 recall: =ag1a= = No certifies =ag1b__*= =not-asked= (blank on all five boxes for exactly the =ag1a= No households: 1,662 on the cover, 1,655 in =sect11a=; the 7 are cover households with no =sect11a= row).
@@ -389,15 +410,15 @@ In Nigeria W4 and W5, =sect11a= repeats every PP cover item; agreement was measu
 |------------+---------+-----------------|
 | =yes= | the coded Yes | everywhere |
 | =no= | the coded No | the instruments that release it |
-| =not-asked= | a released routing variable, read against the printed skip, shows the household was not asked | Malawi IHS3 X01 (3,246 / 9,021); IHPS 2013-14 =qx_type= for fishing (1,967 / 2,033); IHS6 X09b (9,733); Nigeria W5 =ag1a= = No for =ag1b= (1,662 on the cover, 1,655 in =sect11a=); Tanzania 2014-15-EXT Q5 for =ag_filters= (362); UNPS Section 19 = No for the agriculture form's gates (a Section 19 Yes household with no =AGSEC1= row is =unobserved=, not =not-asked=) |
+| =not-asked= | a released routing variable, read against the printed skip, shows the household was not asked | Malawi IHS3 X01 (3,246 / 9,021); IHPS 2013-14 =qx_type= for fishing (1,967 / 2,033); IHS6 X09b (9,733); Nigeria W5 =ag1a= = No for =ag1b= (1,662 on the cover, 1,655 in =sect11a=); Tanzania 2014-15-EXT Q5 for =ag_filters= (362); UNPS Section 19 = No for the agriculture form's gates, where the gate is blank (in 2009-10, 5 and 4 Section 19 No households answer 4A / 4B Yes; those are served as answered); a Section 19 Yes household with no =AGSEC1= row is =unobserved=, not =not-asked= |
 | =no-answer= | asked, and the cell is blank: the form asks every household (UNPS Section 19, Malawi Module X, the Nigeria cover, Tanzania U-2) or a released routing variable sends the household to the question | UNPS 2019-20 =s19q01= 21 (every cover household has response status 1); Malawi IHS6 X09b 245; Tanzania 2020-21 U-2 1 |
-| =conflict= | one household, one question, released rows that disagree | measured 0 in every case checked (EHCVM =s16a= parcels; the five "released twice" cases) |
+| =conflict= | one household, one question, released rows that disagree | measured 0 in every case checked (EHCVM =s16a= parcels; the five "released twice" cases); the Nigeria PH =secta= / =sectaa= pairs were not checked (section 1.5) |
 
 A sixth state is needed, and I do not decide it (open question 1).
 A cover household with no released answer, where nothing released says whether it was asked, has no answer: either it has no row in the screen file, or its row is blank in a form whose routing is not released.
 It is not =no=, not =not-asked= and not =no-answer= (CONTENTS, =e92cd6f77=: "Rule: a household with no 16A row has NO answer.").
 Proposed name: =unobserved=.
-Where it occurs: EHCVM 2018-19 16A (all cells) and 2021-22 Benin, Niger, Senegal, Togo (no row); EHCVM 2018-19 17.00 (the No is never released); Tanzania R2-R4 =ag_filters= (blank rows, no household filter released); Uganda 2011-12 (no Section 19 file), 2015-16 (1) and 2018-19 (8) cover households with no Section 19 row; Malawi 2024-25 before the bridge (none after it).
+Where it occurs: EHCVM 2018-19 16A (all cells) and 2021-22 Benin, Niger, Senegal, Togo (no row); EHCVM 2018-19 17.00 (the No is never released); Tanzania R2-R4 =ag_filters= (blank rows, no household filter released); Uganda 2011-12 (no Section 19 file), 2015-16 (1) and 2018-19 (8) cover households with no Section 19 row, and, for the agriculture form's gates, Section 19 Yes households with no =AGSEC1= row (2 in 2013-14, 40 in 2015-16); Malawi 2024-25 before the bridge (none after it).
 
 A non-interviewed household is a different thing again: Nigeria W4 210 and W5 288 cover blanks, CotedIvoire 2021-22's 728.
 Proposed: no rows, counted in =attrs= (open question 2).
@@ -409,6 +430,7 @@ So is a code the file labels missing (Mali 2018-19 labels -999999999 =missing= o
 
 * 5. When two instruments disagree
 
+Open question 6 governs this section (accepted 2026-12-21).
 Keep both rows, each with its own =instrument=, =reference=, =Question= and answer.
 Never overwrite one with the other, never fill a blank from the other, never fill from a retrospective.
 =attrs['farm_participation_disagreements']= counts, per =(t, activity)=, the households whose rows disagree, by pair of instruments; =feature._ATTRS_CARRIERS= carries it through =Feature()=.
@@ -490,7 +512,7 @@ Then Uganda, Nigeria, Tanzania, then EHCVM 2018-19 with =unobserved=.
    And screen-file households outside the cover (Uganda 2018-19 =GSEC19=: 7; Nigeria W2 =sect11a=: 21; Tanzania R3 =FILTERS=: 6): serve them, counted (recommended, as the docs lane ruled for shocks and livestock rows with no cover household, =33e36dfa1=, GH #2189), or drop them?
 3. The index: =reference= as a closed role token with the resolved period in =Season= (recommended), or the season label itself in the index?
    The label cannot be closed: Malawi records it per household, and for 815 households only the panel question's wording gives it.
-   And =visit= in the index for one cell (Malawi IHPS 2016-17, where the file answers fishing at both visits against its form): keep the level (recommended, since dropping it loses 66 households' second answer), or serve only =hh_x16= there and count =hh_x22= in =attrs=?
+   And =visit= in the index for one cell (Malawi IHPS 2016-17, where the file answers fishing at both visits against its form): keep the level (recommended, since dropping it loses 2,502 households' second answer, 66 of which differ from the first), or serve only =hh_x16= there and count =hh_x22= in =attrs=?
 4. An answer released twice (Malawi 2010-11 =Full_Sample= / =Panel=, Nigeria W4/W5 cover / =sect11a=, Uganda 2019-20 =Data= / =Data1=): one row with the copy asserted equal (recommended), or a row per file?
    Malawi 2024-25's 815 refreshed households are the fifth case, and there the copies word two questions differently (panel X14 "cultivate", IHS6 X05 "own or cultivate"; X15 "harvest", X06 "produce").
    For them: the panel copy's question and season, under the =i= =sample()= serves them (recommended, since their X02 / X04 are blank as the panel form leaves them), or the IHS6 copy with =Season= NA?
