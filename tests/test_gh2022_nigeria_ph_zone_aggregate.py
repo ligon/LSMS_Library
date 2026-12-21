@@ -7,10 +7,10 @@ included.  Where either differs from what the reused cluster is served with, a
 ``market='Region'`` or ``market='District'`` join gives the household a value
 its own cover does not record.  Measured 2026-12-20: zone 2 of 20 reused
 households in 2019Q1 and 2 of 31 in 2024Q1 (the four households the issue
-reports); state 4 of 20 and 5 of 31 (review of PR #2196, F1); ``Rural`` 0 in
-both.  This pins the counts so that a change to the rule, to Site 2's
-selection or to the cover labels shows up here.  The synthetic case is in
-``tests/test_gh1120_nigeria_same_location.py``.
+reports); state 3 of 20 and 5 of 31 (review of PR #2196, F1, corrected in
+review round 2); ``Rural`` 0 in both.  This pins the counts so that a change
+to the rule, to Site 2's selection or to the cover labels shows up here.
+The synthetic case is in ``tests/test_gh1120_nigeria_same_location.py``.
 
 Cache-gated: skipped unless the data root holds Nigeria's ``sample`` and
 ``cluster_features``; the household covers are read from their source files.
@@ -27,12 +27,18 @@ from lsms_library.paths import countries_root, data_root
 
 KEY = 'Nigeria::sample::ph-same-location'
 # (reused, zone differs, state differs, sector differs)
-EXPECTED = {'2019Q1': (20, 2, 4, 0), '2024Q1': (31, 2, 5, 0)}
+EXPECTED = {'2019Q1': (20, 2, 3, 0), '2024Q1': (31, 2, 5, 0)}
 
 
 def _label(value):
-    """'2. North East' (cover) and 'North East' (served) name one zone; likewise states."""
-    return re.sub(r'^\s*\d+\.\s*', '', str(value)).strip().casefold()
+    """'2. North East' (cover) and 'North East' (served) name one zone; likewise states.
+
+    The cover's '37. FCT' is served as 'FCT Abuja' (``categorical_mapping.org``),
+    one state, code 37, so the two are folded.  Without the fold the 2019Q1
+    household 370011 counts as a state change that is only a spelling.
+    """
+    s = re.sub(r'^\s*\d+\.\s*', '', str(value)).strip().casefold()
+    return {'fct abuja': 'fct'}.get(s, s)
 
 
 def test_reused_households_whose_zone_or_state_differs_from_the_cluster():

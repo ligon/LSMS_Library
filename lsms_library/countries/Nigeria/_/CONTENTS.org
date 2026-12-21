@@ -6447,7 +6447,8 @@ Site 2 reports the disagreement (=GrainCollapseWarning=) and serves one
 household's row.  A =market='Region'= or =market='District'= join then gives
 that household, or its cluster-mates, a zone or state its own cover does not
 record.  Every zone conflict is also a state conflict (each state lies in
-one zone); some households changed state within one zone.
+one zone); some households changed state within one zone (one in 2019Q1,
+three in 2024Q1).
 
 *Measured* 2026-12-20 on development =04325397a= (cold, private root): of the
 reused households, 2 of 20 in 2019Q1 (cover zones North East and South West,
@@ -6468,11 +6469,14 @@ in more places.  Re-measured on =66c9e9ff3= (cold, private root):
   other round (2010Q3 to 2018Q3, 2023Q3).
 - *Reused households whose own cover value differs from the served cluster
   value*, as =Country('Nigeria').cluster_features()= serves it:
-  - 2019Q1: =Region= 2 of 20, =District= 4 of 20.
+  - 2019Q1: =Region= 2 of 20, =District= 3 of 20.
   - 2024Q1: =Region= 2 of 31, =District= 5 of 31.
-- A direct Site 2 collapse of the household frame, outside the Wave path,
-  selects a different row in one 2019Q1 cluster and gives =District= 3 of
-  20 there.  The served counts are the ones above.
+- The cover's =37. FCT= is served as =FCT Abuja= (=_/categorical_mapping.org=),
+  the same state, code 37, so a comparison by label has to fold the two.
+  /Corrected 2026-12-20 (review of PR #2196, round 2):/ this entry first
+  said =District= 4 of 20 for 2019Q1.  The fourth was household 370011,
+  =37. FCT= on its cover in a cluster served =FCT Abuja=: a spelling, not
+  another state.
 
 *Superseded statements.*  Two earlier measurements in this file say =Region=
 and =District= never disagree within a cluster:

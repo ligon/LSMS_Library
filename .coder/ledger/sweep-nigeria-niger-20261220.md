@@ -456,14 +456,18 @@ the value served by `Country('Nigeria').cluster_features()`:
 
 | visit | reused | `Region` | `District` | `Rural` |
 |---|---|---|---|---|
-| 2019Q1 | 20 | 2 | 4 | 0 |
+| 2019Q1 | 20 | 2 | 3 | 0 |
 | 2024Q1 | 31 | 2 | 5 | 0 |
 
-- These agree with the review.
-- A direct `_collapse_to_cluster_grain` of the household frame, outside the
-  Wave path, gives `District` 3 in 2019Q1. It selects a different row in
-  one cluster. The served counts are the ones above.
-- The state pairs on that direct collapse:
+- *Corrected in review round 2:* round 1 recorded `District` 4 of 20 for
+  2019Q1, as did the round-1 review. The fourth was household 370011,
+  `37. FCT` on its own cover in a cluster served `FCT Abuja`
+  (`Nigeria/_/categorical_mapping.org:598`): the same state, code 37. The
+  label comparison stripped the code prefix and read `fct` against
+  `fct abuja`. The "direct collapse selects a different row" explanation
+  that stood here was also wrong: the served and direct frames have the
+  same coordinates and the same `District` once `FCT` is folded.
+- The state pairs (cover -> served):
   - 2019Q1: Lagos -> Ogun, Taraba -> Anambra, Lagos -> Anambra.
   - 2024Q1: Imo -> Abia, Adamawa -> Abia, Ekiti -> Ondo, Enugu -> Ondo,
     Kogi -> FCT.
@@ -477,8 +481,8 @@ Corrected places:
 - `Nigeria/_/derivations.yml`: the `ph-same-location` assumption names zone
   and state.
 - `tests/test_gh2022_nigeria_ph_zone_aggregate.py` now pins (reused, zone,
-  state, sector) = (20, 2, 4, 0) and (31, 2, 5, 0). It passed against the
-  warm root, with no skips.
+  state, sector) = (20, 2, 3, 0) and (31, 2, 5, 0), folding `FCT Abuja`
+  onto `FCT` (corrected in review round 2; round 1 pinned (20, 2, 4, 0)).
 
 **F2: the country compiler is pinned.** Commit `da4dc9c90`. Inside
 `_niger_ecvma_plot_features_answer` (excluded from every closure), after
@@ -632,7 +636,7 @@ Sweep: Nigeria and Niger (lane `sweep/nigeria-niger-20261220`, base `04325397a`)
 - Resolves #2022: a synthetic test, and a cache-gated aggregate check, of
   reused-PP households whose PH zone or state differs from the cluster's.
   The served cluster `Region` differs for 2 of 20 households in 2019Q1 and
-  2 of 31 in 2024Q1; `District` (the state) for 4 of 20 and 5 of 31;
+  2 of 31 in 2024Q1; `District` (the state) for 3 of 20 and 5 of 31;
   `Rural` for none. Documented in CONTENTS (the earlier "0 groups"
   statements are dated) and in the `ph-same-location` assumption. The
   identity rule is unchanged.
