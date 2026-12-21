@@ -1,0 +1,548 @@
+#+TITLE: farm_participation: one cross-country table of whether a household farmed, kept livestock or fished (Design note)
+#+DATE: 2026-12-21
+#+AUTHOR: Sue
+
+* Status
+
+A design note, not code.
+It answers GH #2211 and its feeders #2185 (Malawi), #2186 (EHCVM), #2167 and #2177 (Nigeria).
+The ruling it serves (maintainer, 2026-12-21): "Design note first, then build a new cross-country table, working name =farm_participation=."
+Nothing here is decided until the maintainer rules on [[*Open questions for the maintainer][the open questions]].
+
+Every count was measured cold on 2026-12-21 at =5b50bfdea=, in a private =LSMS_DATA_DIR= on n0226 (job 43588411).
+Sources were read through =get_dataframe(convert_categoricals=False, missing_codes=False)=, so an unlabelled or missing code stays visible.
+The brief's base, =8034b77db= (GitHub =development=), is not in the shared mirror the compute node clones.
+Between =5b50bfdea= and =8034b77db= the only change a raw read could see is =CotedIvoire/_/missing_codes.yml=, and every read here passes =missing_codes=False=.
+Variable labels and value labels come from a header probe (=pyreadstat=, =metadataonly=) after =get_data_file=; see [[*Evidence and reproduction][Evidence]].
+
+The AgW docs lane (branch =sweep/agw-docs-20261221=, not merged) has written the feeder findings into CONTENTS.org.
+This note cites those commits and does not repeat them:
+- =e823e317c= Nigeria W1/W2 screens (#2167);
+- =b6631db03= Nigeria W4 screen against W5's recall (#2177);
+- =5616b44a1= Malawi 2024-25 blank =case_id= (#2185);
+- =e92cd6f77= EHCVM =s16a= gate, six cells, with Section 19's =s19q00= (#2186).
+I reproduced their household counts independently, except Section 19's =s19q00=, which I did not count; they agree.
+
+No served table reads any of these screens today.
+Checked with =rg= over =lsms_library/= (=.py=, =.yml=, Makefiles) for =gsec19=, =h19q1=, =s19q01=, =hh_mod_x=, =hh_sec_u2=, =ag_filters=, =s11aq1=, =s16aq00= and others: no reader (Malawi's =malawi.py= and =derivations.yml= cite =hh_x02= in a comment and an assumption only).
+GitNexus was unavailable (connection closed); =rg= was the substitute.
+
+Sue (AgW participation note).
+
+* 1. What each instrument asks
+
+Counts are households unless marked "rows".
+"Yes / No / blank" is the stored code as the file's own value label names it.
+Every screen variable is coded 1 Yes / 2 No (in English, French or Portuguese) unless noted.
+The exceptions: 0 / 1 in Uganda 2010-11 =AGhh= (0 "Non-agriculture hh", 1 "Agriculture hh"), Uganda 2015-16 =hh_crp*= (0 No, 1 Yes) and EHCVM 2018-19 =s16Aq00= (0 Non, 1 Oui); no value labels at all in Tanzania R1 =SEC_A_T=; an extra code 11 ".A" in Nigeria W4 =sect11a= (no such value occurs); -999999999 "missing" in Mali 2018-19 (no such value occurs).
+Universe is the wave's household cover file.
+
+** 1.1 UNPS (Uganda): Section 19 and the agriculture cover
+
+Section 19 is in the household questionnaire, asked of every household, and routes the agriculture questionnaire.
+The printed routing (2013-14, 2019-20 forms): only Q1 Yes, crop-farming questionnaire; only Q2 Yes, livestock questionnaire; both No, neither.
+The agriculture form opens each season's crop roster with its own gate ("Did you grow any crops in the last season?", 4A Q1 at visit 1, 4B Q1 at visit 2).
+It also opens the parcel rosters with land gates (2A Q1 owned, 2B Q1 use rights).
+
+| wave | file, variable | as labelled / printed | reference | Yes / No / blank |
+|------+----------------+-----------------------+-----------+------------------|
+| 2009-10 | =GSEC1= =h19q1= | "has any member of your household cultivated crops including..." (label truncated; form not held) | not stated | 2,341 / 615 / 19 of 2,975 |
+| 2009-10 | =GSEC1= =h19q2= | "...raised livestock, poultry, ..." | not stated | 1,974 / 982 / 19 |
+| 2009-10 | =AGSEC1= =a4aq1=, =a4bq1= | 4A / 4B Q1 (wording from the 2010-11 form, same variable names) | season 1 / season 2 | 2,293 / 67 / 68; 2,123 / 179 / 126 (of 2,428) |
+| 2010-11 | =GSEC19= =AGhh= | "HH Engaged in Crop Farming or Raising Livestock" (0 Non-agriculture hh, 1 Agriculture hh); the form prints Q1 crops and Q2 livestock, neither released | none | 2,208 / 508 / 0 of 2,716 |
+| 2010-11 | =AGSEC1= =a4aq1=, =a4bq1= | 4A / 4B Q1 | 1st season 2010 / 2nd season 2010 | 2,109 / 53 / 46; 1,915 / 164 / 129 (of 2,208) |
+| 2011-12 | (no Section 19 file held) | form prints Q1 crops, Q2 livestock, Q3 fishery | Q1 text says "1st Season of 2009" | none |
+| 2013-14 | =GSEC19= =h19q1= / =h19q2= | crops, 1st and 2nd seasons 2013 / livestock, last 12 months | | 2,446 / 673; 1,830 / 1,289 of 3,119 |
+| 2015-16 | =gsec19= =h19q1= / =h19q2= | crops, 2nd season 2014 and 1st season 2015 / livestock 12 months | | 2,613 / 691; 1,915 / 1,389 of 3,304 (cover 3,305) |
+| 2015-16 | =AGSEC1= =hh_crp1=, =hh_crp2= | "Hh grew crops in first / second season", coded 0 No / 1 Yes | season 1 / 2 | 2,442 / 4 / 248; 2,208 / 9 / 477 (of 2,694) |
+| 2018-19 | =GSEC19= =s19q01= / =s19q02= | crops, 2nd season 2017 and 1st season 2018 / livestock 12 months | | 2,622 / 553; 2,008 / 1,119 / 48 of 3,175 (8 cover households have no row; 7 rows are not in the cover) |
+| 2018-19 | =AGSEC1= =culcrp=, =hh_crp1=, =hh_crp2= | "cultivated crops"; "HH grew crops in first / second season" | | 2,634 / 608; 2,152 / 38 / 1,052; 2,237 / 215 / 790 (of 3,242) |
+| 2019-20 | =gsec19= =s19q01= / =s19q02= | crops, 2nd season 2018 and 1st season 2019 / livestock 12 months | | 2,508 / 569 / 21; 1,986 / 1,091 / 21 of 3,098 |
+| 2019-20 | =agsec1= =hh_crp1=, =hh_crp2= | "Did you grow any crops in last season (Jan - Jun 2019)" / "...second cropping season of 2018?" | | 2,379 / 66 / 141; 2,204 / 270 / 112 (of 2,586) |
+
+Who reaches the agriculture form, measured against Section 19's crop answer:
+- 2009-10: all 2,341 Yes are in =AGSEC1=; of the 615 No, the 85 that say livestock Yes are all in, and 529 of the 530 No / No are not.
+- 2013-14: 2,444 of the 2,446 Yes are in =AGSEC1=; of the 673 No, the 51 that say livestock Yes are all in and the 622 No / No all out.
+- 2015-16: 2,573 Yes in, 40 out; of the 51 crops No / livestock Yes, 49 in and 2 out; the 640 No / No all out.
+- 2019-20: 2,508 Yes in; the 78 No in are exactly the 78 crops No / livestock Yes (=hh_crp1= blank on all 78); the 491 No / No all out.
+- 2018-19: =AGSEC1= holds every cover household (3,176) plus the 66 recorded only there (Uganda CONTENTS, GH #1120 D2); all 553 Section 19 No have =hh_crp1= blank.
+  So in 2018-19 presence in =AGSEC1= says nothing: the 477 No / No households are in it too.
+So the routing works as printed, but not perfectly: some Section 19 Yes households have no =AGSEC1= row (2 in 2013-14, 40 in 2015-16), and Section 19 blanks are mostly absent too (18 of the 19 in 2009-10, all 21 in 2019-20).
+Absence from =AGSEC1= is therefore not by itself a No; the No is Section 19's.
+The livestock-only household of #2211's test (crops No, livestock Yes) is common: 85, 51, 51, 72 and 78 households in 2009-10, 2013-14, 2015-16, 2018-19 and 2019-20.
+
+The 2010-11 =AGhh= equals =AGSEC1= membership exactly (508 / 2,208, no off-diagonal cell).
+It is a released variable, but it behaves like a flag built from the agriculture file's presence, which is what this table exists to avoid (open question 8).
+The 2015-16 =hh_crp1= / =hh_crp2= (0/1 coding, "Hh grew crops") also look constructed, not asked; 2019-20's carry the question text.
+2015-16 and 2018-19 =AGSEC1= also carry =lvstck=, =hh_anm= and =hh_plty= livestock flags (0/1 in 2015-16, 1/2 in 2018-19) whose questions I did not find; out of scope until someone does.
+
+The 2019-20 =Data/HH= and =Data1/HH= =gsec19= files are identical: 3,098 households in both, 3,098 identical answer pairs (Uganda CONTENTS: one release, two registrations).
+
+** 1.2 Malawi: Module X ("Filter questions for agriculture and fishery questionnaires")
+
+Module X is the last module of the household questionnaire, asked of every household.
+Cross-sectional households answer X02-X09; panel households answer the panel block (X10 onward), which differs by wave.
+X02 and X04 are ENUMERATOR items: the last completed rainy and dimba season, recorded per household.
+X08 (IHS3-IHS6) and X11_1 / X12 / X16_1 / X20 / X23 are enumerator routing items ("should the agriculture / fishery questionnaire be administered?").
+
+| wave | file | answer variables (Yes / No / blank) | reference |
+|------+------+-------------------------------------+-----------|
+| 2010-11 IHS3 | =Full_Sample/hh_mod_x= (12,271) | X01 panel? 3,246 / 9,021 / 4; X03 own or cultivate 7,487 / 1,537 / 3,247; X05 dimba 1,166 / 7,857; X06 cassava, tea, coffee, fruits 2,271 / 6,752; X07 livestock 4,053 / 4,971; X09 fishing or fish trading 156 / 8,868 | X02: 2009/10 7,420, 2008/09 1,604; X04: 2009 3,960, 2010 5,064 |
+| 2010-11 IHS3 panel | =Panel/hh_mod_x= (3,246) | X10 own or cultivate 2009/2010 rainy 2,611 / 635; X11 livestock 1,514 / 1,732; X13 harvested permanent crops, last 6 months 448 / 2,798; X14 PLAN to harvest, next 6 months 553 / 2,693; X16 fishing or fish trading 78 / 3,168 | named in the question |
+| 2013-14 IHPS | =HH_MOD_X_13= (4,000) | visit 1: X10 (2012/2013 rainy) 3,061 / 939; X11 1,906 / 2,093 / 1; X16 fishing (Panel A) 32 / 2,001, blank 1,967.  Visit 2: X18 cultivate 2013 dimba 807 / 3,190 / 3; X19 harvest permanent crops, 12 months 1,451 / 2,549; X22 fishing (Panel B) 26 / 1,941, blank 2,033 | |
+| 2016-17 IHS4 | =Cross_Sectional/hh_mod_x= (12,447) | X03 9,646 / 2,801; X05 1,076 / 11,371; X06 2,823 / 9,624; X07 5,013 / 7,434; X09 415 / 12,032 | X02: 2014/15 3,681, 2015/16 8,766 |
+| 2016-17 panel | =hh_mod_x_16= (2,508) | X10 1,918 / 590; X11 1,198 / 1,310; X16 76 / 2,426 / 6; X18 dimba 2016 416 / 2,092; X19 706 / 1,802; X22 66 / 2,442 | |
+| 2019-20 IHS5 | =Cross_Sectional/HH_MOD_X= (11,434) | X03 8,798 / 2,636; X05 1,954 / 9,480; X06 4,136 / 7,298; X07 5,187 / 6,247; X09 "fishing, fish processing or fish trading" 383 / 11,051 | X02: 2017/18 3,788, 2018/19 7,646 |
+| 2019-20 panel | =hh_mod_x_19= (3,178) | X10 (2018/2019 rainy) 2,339 / 839; X11 1,388 / 1,790; X14 dimba 345 / 2,811 / 22; X15 permanent crops, 12 months 816 / 2,362; X16 fishing or fish trading 87 / 3,091 | X04: 2018 1,299, 2019 1,379, blank 500 |
+| 2024-25 IHS6 | =Cross_Sectional/hh_mod_x= (12,888 rows) | X03 9,592 / 3,296 (rows); X05 2,326 / 10,562; X06 4,560 / 8,328; X07 5,817 / 7,071; X09 375 / 12,513; X09b own or cultivate in the past 5 rainy or dimba seasons 307 / 2,603 / 9,978 | X02: 2022/23 400, 2023/24 11,673, blank 815 |
+| 2024-25 panel | =hh_mod_x_24= (2,763) | X10 (rainy season; label "...during the 2023...") 2,059 / 704; X11 1,210 / 1,553; X14 (2024 dimba) 442 / 2,321; X15 963 / 1,800; X16 fish capture or farming 66 / 2,697; X19b past 5 seasons 95 / 557 / 2,111 | X04 blank on all 2,763 |
+
+Who is asked, from the released answers:
+- IHS3: X01 = Yes (panel) on 3,246 households, and every one of them has X03 blank; every X01 = No household has X10 blank.
+  So the blank is certified =not-asked= by a released variable.
+- The 2010-11 =Full_Sample= file carries the panel block too, and its answers are the =Panel= file's, household for household (3,246 matched on =case_id=; X10, X11, X13, X14, X16 and =visit= agree on every one).
+  One answer, released twice.
+  =Full_Sample= holds panel answers for one household more (X01 Yes, X10 No: 2,611 / 636 against the =Panel= file's 2,611 / 635), which the =Panel= file does not hold.
+- IHPS 2013-14: =qx_type= 1 (Panel A, 2,033) answers X16 and never X22; =qx_type= 2 (Panel B, 1,967) the reverse, with no exception.
+  That is the printed routing (fishing at visit 1 of Panel A, visit 2 of Panel B), so =qx_type= certifies the other item =not-asked=.
+- IHPS 2016-17: form and file disagree.
+  The 2016 form page I read is the one shared with IHPS 2013 and routes X16 to Panel A and X22 to Panel B.
+  The file answers X16 for all 1,304 =qx_type= 1 and 1,198 of the 1,204 =qx_type= 2 households, and X22 for all 2,508.
+  On the 2,502 that answer both, 66 answers differ (38 Yes then No, 28 No then Yes).
+  Both labels are truncated ("...fishing or fish trading in the", "...on the ..."); that X22 is a second-visit question is inferred from its number.
+- IHS4, IHS5 and IHS6: =ag_mod_a= holds every household, X03 No included (2,801, 2,636 and 3,296).
+  So a missing agriculture record never stands in for a No there; the No is on Module X.
+- IHS6: X09b is asked "if No to X03 and X05" (X9a).
+  Of the 3,155 rows with both No, 2,910 answer (307 Yes, 2,603 No) and 245 are blank; X09b is blank on all 9,733 other rows.
+
+The panel variable numbers move between waves and are not the printed numbers.
+Dimba is =hh_x18= in 2013-14 and 2016-17 and =hh_x14= in 2019-20 and 2024-25; permanent crops is =hh_x19=, then =hh_x15=; fishing is =hh_x16= in 2019-20 although the printed X16 there is an enumerator item.
+In 2010-11 =hh_x14= is a plan to harvest, not a cultivation.
+A builder must map per wave, from labels, never by number.
+The 2024-25 form prints a second fishing question for Panel B (X18, after "ENUMERATOR: IS THIS A PANEL B HOUSEHOLD?"); the panel file holds one fishing variable, =hh_x16=.
+Every printed X06 / X07 / X09 (and the panel's permanent-crop, livestock and fishing items) names "the last 12 months"; the 2010-11 panel X13 names the last 6.
+
+The X03 wording changes in 2024-25: "DO NOT CONSIDER PLOTS WHERE ONLY CASSAVA, TEA, COFFEE OR ANY FRUITS" (printed X03 and X10).
+The fishing wording changes too: IHS3/IHS4 "fishing or fish trading", IHS5 "fishing, fish processing or fish trading", IHS6 printed "FISH HUNTING / CAPTURE or FISH FARMING / AQUACULTURE".
+The 2024-25 cross-section file label still reads "fishing or fish trading"; the panel label reads capture or farming.
+
+** 1.3 Malawi 2024-25: the blank =case_id= (GH #2185) and the bridge
+
+The core finding and the bridge are recorded in Malawi CONTENTS (=5616b44a1=) and reproduced here: 3,296 rows with blank =case_id=, every one X03 = 2; the cover =hh_mod_a_filt= bridges =HHID= to =case_id= one-to-one with full support and agrees on all 9,592 keyed rows.
+What the bridge also recovers, not recorded there:
+- Yes answers to the other activities sit on the blank-key rows: dimba 141, permanent crops 628, livestock 741, fishing 117 (row counts minus keyed-household counts).
+  So dropping the blank keys loses more than the crop No; it loses a livestock-only household's livestock Yes.
+- Every X09b answer (2,910) and every X09c box sits on a blank-key row, because X09b is asked only of X03 = X05 = No.
+- Of the 3,296, 182 are panel-refreshed households (=hh_a05= = 2) and 3,114 cross-section.
+- The 815 panel-refreshed households (=hh_a05= = 2: 633 X03 Yes, 182 No) are released twice: in this file and in the panel's =hh_mod_x_24=, where they are the 815 with blank =y4_hhid=.
+  Matched on =case_id= (all 815), the cross-section's X03, X05, X06, X07 and X09 equal the panel's X10, X14, X15, X11 and X16 on every household.
+  The fishing answers agree too, although the two files label the question differently (section 1.2).
+  The two forms word two of these differently: panel X14 asks "cultivate a plot during the 2024 dry (dimba) season" where IHS6 X05 asks "own or cultivate", and panel X15 "harvest" where X06 asks "produce".
+  Their blank X02 / X04 suggest they answered the panel form; the release does not say which.
+  X02 and X04 are blank on the cross-section copy, and the panel file's X04 is blank on all its rows, so their season is the one the panel question names (=hh_x10= "...during the 2023...", label truncated; =hh_x14= "2024 dry (dimba)").
+- X09c ("in which of the past 5 rainy or dimba seasons") ships six boxes, =hh_x09c__1= to =__6=, while the card prints five options per X02 branch, numbered 1-5 in each.
+  Box 5 is ticked only under X02 = 1 (2 households), box 6 only under X02 = 2 (111).
+  No consistent box-to-season mapping fits both branches; I do not resolve it here (open question 10).
+- 65 of the 307 X09b = Yes households tick no box.
+The IHPS 2024 panel file keys on =y5_hhid=, blank on none of its 2,763 rows.
+
+** 1.4 Tanzania: the U-2 filter and the agriculture filters
+
+The household questionnaire's last page carries the filter (released in R1 as =SEC_A_T=, printed as V-2 in R2, U-2 from Y4 on).
+U-2 as the Y4 and Y5 forms print it (the 2019-20 SDD form prints only Q1-Q4, Q6 and Q9, with no fishing question):
+1. "Does anyone in the household cultivate any plot?";
+2. own a farm plot not cultivated;
+3. own or cultivate during the long rainy season;
+4. own or cultivate during the last completed short rainy season;
+5. PROCEED TO AGRICULTURE MODULE ("mark yes if yes to any question 1-4");
+6. own any livestock, excluding dogs, last 12 months;
+7. fishing or a fish farm, 12 months;
+8. fish trading, 12 months;
+9. PROCEED TO LIVESTOCK/FISHERY MODULE.
+The Y5 (2020-21) form still prints "long rainy season 2014" at Q3, copied from Y4.
+The agriculture questionnaire opens section 2A with its own filter (=ag2a_01= long rainy, =ag2a_11= which short rainy season, =ag2a_12= short rainy).
+From R3 on, =ag2a_12= reads "In addition to the plots above, did you ... own or cultivate any plots in the last completed short rainy season": a roster continuation, so its No means no further plots, not no short-rainy cultivation.
+R2's label has no "in addition".
+
+| wave | file | answers | universe |
+|------+------+---------+----------|
+| R1 2008-09 | =NPS-R1/SEC_A_T= =st2q1=-=st2q7= (no value labels in the file; =st2q7='s variable label reads "YES =1 ; NO=2") | Q1 cultivate 2,314 / 948 / 2 blank, and one stray 4; Q2 not cultivated 543 / 2,720; Q3 LongRainy08 2,263 / 1,000; Q4 ShortRainy08 1,582 / 1,680, one 3; Q5 livestock 1,678 / 1,584, one 7; Q6 fishing 151 / 3,110, a 3 and a 5; Q7 proceed to agriculture 2,429 / 832, a 3 and a 9 | 3,265 |
+| R2 2010-11 | =NPS-R2/AG_FILTERS= | =ag2a_01= 2,630 / 138 / 1,156; =ag2a_12= 33 / 2,735 / 1,156; =ag10a_01= (animals) 1,934 / 834 / 1,156 | 3,924, all in the cover |
+| R3 2012-13 | =NPS-R3/FILTERS= | =ag2a_01= 3,212 / 29 / 1,604; =ag2a_12= 24 / 3,218 / 1,603; =lf08_09= 127 / 1,986 / 2,732 | 4,845; 6 not in the cover (Tanzania CONTENTS, under GH #2097) |
+| R4 2014-15 | =NPS-R4/ag_filters= | =ag2a_01= 2,089 / 7 / 1,256; =ag2a_12= 15 / 2,082 / 1,255 | 3,352 |
+| 2014-15-EXT | =hh_sec_u2= | U-2 Q1 614 / 375; Q2 67 / 922; Q3 622 / 367; Q4 567 / 422; Q5 627 / 362; Q6 377 / 612; Q7 18 / 971; Q8 35 / 954 | 989; not in =Country.waves= |
+| 2019-20 SDD | =ag_filters= | =hh_b1b14= ("use, own or hold use rights for any parcel ... in addition to any listed above") 822 / 362 | 1,184 |
+| 2020-21 | =hh_sec_u2= | Q1 2,765 / 1,943 / 1; Q2 558 / 4,150; Q3 2,575 / 2,133; Q4 1,781 / 2,927; Q6 livestock 2,068 / 2,640; no Q5, Q7, Q8 or Q9 variable | 4,709 |
+| 2020-21 | =ag_filters= | =hh_b1b14= 132 / 35 / 63 | 230 of 4,709 |
+
+Who is asked:
+- In 2014-15-EXT, =ag_filters= answers =ag2a_01= for 627 households, the U-2 Q5 Yes count, and is blank on 362, the Q5 No count.
+  Cross-tabbed on =y4_hhid=: every Q5 Yes answers it and every Q5 No is blank, without exception.
+  So an =ag_filters= blank is =not-asked=, certified by Q5, where Q5 is released.
+- R2-R4 release no household filter in what we hold.
+  The R2 form prints V-2; the NPS-R2 folder holds only =HH_SEC_A=, =HH_SEC_B= and the agriculture files, and a header probe of all 42 =upd4_hh_*= files (a regex for cultivat, livestock, fish, filter, proceed, agricult, plot or farm over every name and label; every column is labelled) finds only =upd4_hh_e='s person-level work questions.
+  So the =ag_filters= blanks (1,156; 1,604; 1,256) cannot be certified: =unobserved=, not =no= and not =not-asked=.
+  The few Nos (138, 29, 7) are answers inside the agriculture form, by households already routed in.
+- 2019-20 SDD: the form prints U-2 (Q1-Q4, Q6, Q9), but no U-2 file is in the held release.
+- 2020-21: =hh_sec_u2= covers every household.
+  =ag_filters= holds 230 households for no reason I can see; =ag_sec_01= holds 2,550 of the 2,575 Q3 Yes and 379 of the 2,133 Q3 No.
+- R2-R4 =ag_filters= keys are round-native (=y2_hhid=, =y3_hhid=, =y4_hhid=); the served =i= comes from the UPD's =r_hhid= / =UPHI= (Tanzania CONTENTS, "Use exact =(round, r_hhid)= membership").
+  I did not test that join.
+
+** 1.5 Nigeria GHS-Panel: the cover AG items and the agriculture form's Section 11A
+
+Each post-planting (PP) round asks on the household cover, and the agriculture form's Section 11A (Flap B, the plot roster) asks again.
+The library serves PP and PH as distinct =t= (=.claude/skills/add-feature/pp-ph/=), so a PH answer is a row at the PH =t=.
+
+| round | cover (household) | 11A (agriculture) |
+|-------+-------------------+-------------------|
+| W1 PP | =ag1= "Did a member of this household cultivate any land?" (no period) 3,173 / 1,799 / 28; =ag2= own land not cultivated; =ag3= agricultural questionnaire required 3,246 / 1,725 / 29 | =s11aq1= "Since the beginning of the year ... cultivate any land?" 3,113 / 83 / 103 of 3,299 |
+| W2 PP | =ag1= "PRACTICE ANY AGRICULTURAL ACTIVITY such as crop, livestock or fish farming" 3,227 / 1,632; =ag2=; =ag3= | =s11aq1= 2,949 / 159 / 2, and code 0 on 2 (no label) of 3,112 |
+| W3 PP | =ag1= any agricultural activity 2,993 / 1,689 / 14; =ag2=; =ag3= | =s11aq1= "CULTIVATE ANY LAND?" 2,830 / 180 / 1,601 of 4,611 |
+| W3 PH | =ag1=, =ag2=, =ag3= on =secta_harvestw3= 2,897 / 1,694 / 1 and =sectaa_harvestw3= 2,898 / 1,693 / 1 | |
+| W4 PP | =ag1a= cultivate any crops including tree crops 3,514 / 1,539 / 210; =ag2a= own or use land not cultivated; =ag4= keep livestock 2,316 / 2,736; =ag5= own livestock kept by others 722 / 4,330 | =ag1=, =ag2=, =ag3= (livestock), =ag4= (livestock not kept), on 5,070 |
+| W4 PH | =ag1a= cultivate any crops 3,476 / 1,504 / 45; =ag2a=; =ag4= FISHING 154 / 4,826 | =sectaa_harvestw4= repeats =ag1a=, =ag2a=, =ag4= |
+| W5 PP | =ag1= cultivate any crops 2023/24 3,404 / 1,375 / 288; =ag1a= any of the past 5 seasons 3,117 / 1,662; =ag1b__1=-=__5= (2022/23 ... 2018/19); =ag1c= reasons; =ag2=; =ag3= keep livestock 1,939 / 2,840; =ag4= livestock not kept 703 / 4,076 | the same variables on 4,771 |
+| W5 PH | =ag1=, =ag2=, =ag5= FISHING 235 / 4,483 / 53 | =sectaa_harvestw5= repeats them |
+
+Two questions or one answer twice:
+- W1-W3: two questions on two forms.
+  W1 cover =ag1= against =s11aq1=: 31 No-then-Yes and 13 Yes-then-No (Nigeria CONTENTS, =e823e317c=).
+  W2: the cover asks the broader "any agricultural activity"; 134 cover Yes answer =s11aq1= No, and 23 cover No answer it No.
+  W3: =sect11a= has a row for 1,594 cover-No households with =s11aq1= blank, and 155 cover Yes answer No.
+- W4 and W5: one answer released twice.
+  W4 cover =ag1a= and =sect11a= =ag1= agree on every household that has both (3,512 Yes, 1,538 No); W5 likewise (3,402, 1,369).
+- W4 and W5 PH covers repeat PP with no household switching (Yes / No on both: W4 =ag1a= 3,476 / 1,504; W5 =ag1= 3,402 / 1,369; 8 households the W5 PP cover answered have no PH cover row).
+  The W4 PH label even drops "including tree crops".
+  I did not read the PH forms, so I cannot tell a re-ask from a carried-forward preload (open question 7).
+- The same name means different things: =ag3= is routing in W1-W3 covers and livestock in W4/W5 =sect11a=; =ag4= is livestock on the W4 PP cover and fishing on the W4 PH cover.
+- W4 and W5 cover blanks are non-interviews: W4's 210 blank =ag1a= all have =interview_result= 4, 6 or 7 (129 / 58 / 23); W5's 288 blank =ag1= all have 4-8.
+- The W5 recall: =ag1a= = No certifies =ag1b__*= =not-asked= (blank on all five boxes for exactly the =ag1a= No households: 1,662 on the cover, 1,655 in =sect11a=; the 7 are cover households with no =sect11a= row).
+  Against W4's contemporaneous 2018/19 answer the table is #2177's, reproduced (=b6631db03=): 2,453 / 890 / 308 / 1,109, one blank; 619 W4 Yes say No to all five seasons.
+  W5 also has 442 households that cultivate in 2023/24 but say No to the past five seasons, and 156 the reverse; the five seasons (2022/23 to 2018/19) exclude 2023/24, so neither is a contradiction.
+
+** 1.6 EHCVM: 16A.00, 17.00 and 18.01
+
+| item | 2018-19 | 2021-22 |
+|------+---------+---------|
+| 16A.00 | =s16Aq00= "Au moins 1 mbr MEN cultivé terres, au cours campagne hivernale 2017/18?", 0 Non / 1 Oui; printed: "...cultivé des terres (y compris les cultures pérennes), lui appartenant ou non..., 1=Oui 2=Non ► Section 17" | =s16aq00=, campagne hivernale 2021/22, 1 Oui / 2 Non |
+| 17.00 | =s17q00= "17.00.12drnrs mois, MEN/Mbr a possédé/élève animaux lui appartiennent ou non?", 1 "Possède des animaux ..." / 2 "Ne possède et n'élève pas d'animaux" (Burkina); ► Section 18 | printed in the Mali and Burkina 2021-22 forms; no 2021-22 file has =s17q00= except CotedIvoire's |
+| 18.01 | =s18q01= "au moins un membre du MEN pêche, à son propre compte?" | as 2018-19 where released |
+
+16A.00 heads the parcel roster, so the gate is repeated on every parcel row.
+No household gives two different 16A.00 answers in any of the 17 =s16a= files counted (16 country-waves; Burkina 2021-22 ships a panel and a cross-section file).
+
+| country, wave | cover | in 16A (explicit No) | no 16A row |
+|---------------+-------+----------------------+------------|
+| Burkina Faso 2018-19 | 7,010 | 4,563 (4) | 2,447 |
+| Burkina Faso 2021-22 | 7,176 XS + 3,227 panel | all (2,817 + 1,117) | 0 |
+| Mali 2018-19 | 6,602 | 3,215 (0) | 3,387 |
+| Mali 2021-22 | 6,143 | all (3,286) | 0 |
+| Niger 2018-19 | 6,024 | 3,619 (1) | 2,405 |
+| Niger 2021-22 | 6,622 | 3,468 (0) | 3,154 |
+| Benin 2018-19 / 2021-22 | 8,012 / 8,032 | 3,775 (0) / 3,687 (0) | 4,237 / 4,345 |
+| Senegal 2018-19 / 2021-22 | 7,156 / 7,120 | 2,923 (31) / 2,650 (0) | 4,233 / 4,470 |
+| Togo 2018 / 2021-22 | 6,171 / 6,462 | 3,495 (0) / 3,772 (0) | 2,676 / 2,690 |
+| CotedIvoire 2018-19 / 2021-22 | 12,992 / 13,693 | 7,063 (0) / 12,965 (5,396) | 5,929 / 728 |
+| Guinea-Bissau 2018-19 / 2021-22 | 5,351 / 5,351 | 3,615 (0) / all (1,771) | 1,736 / 0 |
+
+The first six rows are #2186's and the docs lane's (=e92cd6f77=); the other ten cells are counts only, and I read those countries' CONTENTS by grep for =s16a= / 16A only.
+What I add:
+- The second-visit start date =s00q24a=, which the published Vague 1 Designer uses to gate Section 16C (Niger CONTENTS, GH #1555), is never null and never equal to the first-visit date =s00q23a= for any cover household in Burkina, Mali and Niger 2018-19 and Niger 2021-22.
+  So it does not separate the households without a 16A row, and it is not the =visite2= flag.
+  Interview results do not separate them either: both groups appear under every code of =s00q08=, =s00q27= and =vague=.
+- CotedIvoire 2021-22 is the exception that shows what a clean release looks like: its 728 households without a 16A row are exactly the 728 with =s00q08= = 3 "Non rempli" and blank visit dates.
+- Livestock: every 2018-19 =s17_me= is one row per species and carries only =s17q00= = 1 (Burkina 4,535 households, Mali 3,788, Niger 3,923; Senegal has 3 blank rows).
+  The 17.00 No is not released in 2018-19.
+  In 2021-22 only CotedIvoire releases =s17q00= (2,675 Yes, 10,290 No).
+  Elsewhere =s17= has the per-species =s17q03= only: a row per species (11 or so per household) for every cover household in Burkina, Benin, Senegal and Guinea-Bissau, and for only 3,467 of Mali's 6,143; Niger (3,906 households) and Togo (2,418) release only species answered Oui.
+- Fishing: =s18q01= answers Yes or No for the whole cover in Mali 2018-19 (224 / 6,378), Benin and Guinea-Bissau (both waves), Senegal (both; one blank in 2018-19), Togo 2018 (6,168 of 6,171) and CotedIvoire 2018-19; CotedIvoire 2021-22 answers it for its 12,965 interviewed households.
+  Niger 2018-19's =s18_1= has 0 rows; Burkina 2018-19 holds no =s18_1=; Burkina 2021-22 panel =s18q01= is blank on all 3,227; the Burkina 2021-22 cross-section and Togo 2021-22 =s18_1= have no =s18q01=; Mali and Niger 2021-22 hold no =s18_1=.
+
+* 2. Grain and index
+
+** Proposed index
+
+=(t, i, activity, reference, instrument, visit)=, with =v= joined from =sample()= at read time, never baked in.
+
+| level | values | why it is in the index |
+|-------+--------+-----------------------|
+| =activity= | closed list, section 3 | the question's subject |
+| =reference= | closed role list: =current= (present tense), =unstated= (no period stated), =since_year_start=, =current_season=, =season_pair=, =season_1=, =season_2=, =rainy=, =dimba=, =long_rainy=, =short_rainy=, =campaign=, =12_months=, =6_months=, =past_5_seasons=, =retro_1= to =retro_5= (one per recalled season); section 3 maps every question | Malawi, Tanzania and UNPS ask the same activity for two periods; Nigeria W5 asks one season contemporaneously and five in recall |
+| =instrument= | =cover= (household questionnaire screen), =agriculture-module= (a gate inside the agriculture / livestock / fishery form), =plot-roster= (the gate heading a plot roster: EHCVM 16A.00, Nigeria 11A, Tanzania 2A) | Nigeria W1-W3 and UNPS ask the same activity on two forms |
+| =visit= | =1=, =2=; =1= where the form has one visit | Malawi IHPS 2016-17's file answers the fishing question at both visits (X16, X22) for 2,502 households, against its form |
+
+The resolved season goes in a column (=Season=), not the index.
+In Malawi it is per-household data (X02 / X04); for 2024-25's 815 refreshed households, whose X02 / X04 are blank, it comes from the panel copy's question.
+A role token keeps the index closed while the label stays honest.
+
+Uniqueness holds by construction where each wave's spec maps one =(activity, reference, instrument)= to one source variable, and the source file has one row per household.
+Measured: every household file in section 1 has rows = households, except =s16a= (one row per parcel; no household with two answers) and =s17= (per species; not read as 17.00).
+Four cases need care:
+- Malawi IHPS 2016-17 fishing is answered at both visits by 2,502 households, against its form's routing (section 1.2): two rows, =visit= 1 and 2.
+- Malawi IHPS 2013-14 fishing is asked once, at visit 1 of Panel A (X16) or visit 2 of Panel B (X22): one row, at the visit that asked it.
+- Malawi 2024-25 cross-section has 3,296 blank keys: one row per household only after the #2185 bridge (section 1.3).
+- An answer released twice (Malawi 2010-11 =Full_Sample= and =Panel=; Malawi 2024-25's 815 refreshed households in the cross-section and panel files; Nigeria W4/W5 cover and =sect11a=; Uganda 2019-20 =Data= and =Data1=) is one row from one file; the builder asserts the copy agrees (measured: it does, in all five; for Nigeria, on the crop item only).
+  For the 815, the row takes the panel copy's question and season (their blank X02 / X04 suggest the panel form), under the =i= =sample()= serves them, their IHS6 row (open question 4).
+
+=visit= is a level because of Malawi 2016-17 alone (open question 3); everywhere else it is constant within a household and question.
+Where two visits ask about different periods (UNPS 4A / 4B, Malawi IHPS visit 2's dimba), =reference= already separates them and =visit= records which visit asked.
+Nigeria's PP and PH are already distinct =t=, so they are not visits here.
+
+** Columns
+
+| column | content |
+|--------+---------|
+| =Response= | section 4 |
+| =Code= | the stored code as a string (="1"=, ="2"=, ="0"=, ="4"=, blank), so W2's unlabelled 0 and Tanzania R1's strays stay distinct from blank and from No |
+| =Question= | =file.variable= that answered, e.g. =GSEC19.h19q1= |
+| =Season= | the resolved period, e.g. =2018/19=, =2013 S1+S2=, NA where unrecorded |
+| =Retrospective= | True for recall rows (Nigeria W5 =ag1a= / =ag1b=, Malawi 2024-25 X09b / X19b) |
+| =Routing= | on a =not-asked= row, =file.variable= = code of the released routing answer that certifies the skip, e.g. =hh_mod_x.hh_x01 = 1= |
+
+The ruling's proposal had instrument and reference season as columns.
+I put =instrument= and a =reference= role in the index because one household answers the same activity on two forms (Nigeria W1-W3, UNPS) and for two periods (Malawi, Tanzania, UNPS), and a column cannot hold two answers.
+
+=Response= relabels a code through its value label; it is not a construction.
+=not-asked= is read from a routing answer, which =Routing= names on the row, so the derivation is visible in the frame and exempt from the =Derivation= registry (CLAUDE.md, Derived Values, "Exempt by rule").
+
+Retrospective rows stay at the interview =t=.
+A recalled 2018/19 answer is never moved to the 2018/19 wave and never fills a blank there (#2177's rule, =b6631db03=).
+
+* 3. The =activity= vocabulary
+
+Union tokens where an instrument asks a union.
+Splitting a union into atomic tokens would invent the answers it did not ask.
+
+| token | what the instruments ask | where |
+|-------+--------------------------+-------|
+| =crops= | cultivated crops / any land / grew crops | UNPS Section 19 Q1, 4A/4B Q1; Nigeria W1 cover =ag1=, 11A =s11aq1=, W4/W5 =ag1(a)=; Tanzania U-2 Q1, R1 Q1; Malawi panel dimba "cultivate a plot" (=hh_x18= 2013-14 and 2016-17, =hh_x14= 2019-20 and 2024-25); EHCVM 16A.00 (land "lui appartenant ou non") |
+| =crops_or_land= | OWN OR cultivate a plot | Malawi =hh_x03=, =hh_x05=, =hh_x10=, =hh_x09b=, =hh_x19b=; Tanzania U-2 Q3/Q4, R1 Q3/Q4, =ag2a_01=, R2 =ag2a_12= |
+| =land_not_cultivated= | own (or use) land not cultivated | Tanzania U-2 Q2, R1 Q2; Nigeria =ag2=, W3 =s11aq2=, =ag2a= |
+| =permanent_crops= | produced / harvested cassava, tea, coffee or other fruits | Malawi =hh_x06= (cross-section, 12 months); panel =hh_x13= (2010-11, last 6 months), =hh_x19= (2013-14, 2016-17), =hh_x15= (2019-20, 2024-25) |
+| =livestock= | own / raise / keep livestock | UNPS Q2; Malawi X07/X11; Tanzania U-2 Q6, R1 Q5, R2 =ag10a_01=; Nigeria W4 =ag4=, W5 =ag3=; EHCVM 17.00 |
+| =livestock_not_kept= | own livestock kept by others | Nigeria W4 =ag5=, W5 =ag4= |
+| =fishing= | fishing, fish farming, capture | Tanzania U-2 Q7, R1 Q6; Nigeria W4/W5 PH; EHCVM 18.01; Malawi 2024-25 X09/X16 (printed capture or farming; the cross-section file label still says fish trading) |
+| =fish_trading= | fish trading | Tanzania U-2 Q8 |
+| =fishing_or_fish_trading= | fishing or fish trading (and processing, IHS5) | Malawi X09 / X16 / X22 to 2019-20; Tanzania R3 =lf08_09= |
+| =agriculture= | any agricultural activity: crop, livestock or fish farming | Nigeria W2/W3 cover =ag1=; UNPS 2010-11 =AGhh= (crops or livestock), if served |
+
+Not rows: enumerator routing items (Malawi X01, X08, X11_1, X12, X16_1, X17, X20, X23; Tanzania U-2 Q5, Q9, R1 Q7; Nigeria =ag3= W1-W3).
+They certify =not-asked= for other rows.
+Out of scope for the first PR:
+- reasons for not cultivating (Nigeria =ag1c=, Malawi X09d / X19d);
+- Malawi 2010-11 X14 (a plan to harvest);
+- UNPS land gates 2A/2B Q1 and the livestock-products gate (=a8=);
+- Tanzania SDD =hh_b1b14= and R3-on =ag2a_12= (parcel-roster continuations, "in addition to" the plots already listed);
+- Nigeria W1 and W2 =s11aq2= ("Since beginning of year ... own any land?": ownership, not an activity).
+The wording differences inside a token (own vs keep livestock; Malawi's 2024-25 X03 exclusion of permanent-crop plots) are carried by =Question=, not by new tokens.
+
+** Mapping each question
+
+=activity= / =reference= / =instrument=; =visit= is 1 unless shown.
+Building this table per wave is also the uniqueness check: no two variables a household answers map to the same four values, except the copies released twice (section 2).
+
+| family | variable | activity / reference / instrument |
+|--------+----------+-----------------------------------|
+| UNPS | Section 19 Q1 (=h19q1=, =s19q01=) | crops / season_pair / cover (2009-10: unstated, form not held) |
+| UNPS | Section 19 Q2 (=h19q2=, =s19q02=) | livestock / 12_months / cover (2009-10: unstated) |
+| UNPS | 2010-11 =AGhh= | agriculture / unstated / cover (open question 8) |
+| UNPS | 4A Q1, 4B Q1 (=a4aq1=, =a4bq1= 2009-10 and 2010-11; =hh_crp1=, =hh_crp2= 2019-20) | crops / season_1, season_2 / agriculture-module; 4B at =visit= 2 in 2009-10 and 2010-11 (2019-20: one file, visit not checked) |
+| UNPS | 2015-16 and 2018-19 =hh_crp*=, =culcrp= | held back: no question found for them |
+| Malawi | =hh_x03=, =hh_x10= | crops_or_land / rainy / cover |
+| Malawi | =hh_x05= | crops_or_land / dimba / cover |
+| Malawi | panel dimba (=hh_x18=, =hh_x14=) | crops / dimba / cover |
+| Malawi | =hh_x06=; panel =hh_x19=, =hh_x15= | permanent_crops / 12_months / cover |
+| Malawi | 2010-11 =hh_x13= | permanent_crops / 6_months / cover |
+| Malawi | =hh_x07=, =hh_x11= | livestock / 12_months / cover |
+| Malawi | =hh_x09=, =hh_x16=, =hh_x22= | fishing_or_fish_trading (2024-25: fishing) / 12_months / cover |
+| Malawi | 2024-25 =hh_x09b=, =hh_x19b= | crops_or_land / past_5_seasons / cover, =Retrospective= |
+| Tanzania | U-2 Q1, R1 Q1 | crops / current / cover |
+| Tanzania | U-2 Q2, R1 Q2 | land_not_cultivated / current / cover |
+| Tanzania | U-2 Q3, R1 Q3; =ag2a_01= | crops_or_land / long_rainy / cover; plot-roster |
+| Tanzania | U-2 Q4, R1 Q4; R2 =ag2a_12= | crops_or_land / short_rainy / cover; plot-roster |
+| Tanzania | U-2 Q6, R1 Q5; R2 =ag10a_01= | livestock / 12_months / cover; agriculture-module |
+| Tanzania | U-2 Q7, R1 Q6 | fishing / 12_months / cover |
+| Tanzania | U-2 Q8 | fish_trading / 12_months / cover |
+| Tanzania | R3 =lf08_09= ("REFER TO PAGE 2 Q23; DID ANYONE IN THE HOUSEHOLD ENGAGE IN FISHING, FISH TRADING...") | fishing_or_fish_trading / unstated (label truncated) / agriculture-module; the label says it transcribes a household answer, unverified |
+| Nigeria | W1 cover =ag1=; W2, W3 cover =ag1= | crops; agriculture / unstated / cover |
+| Nigeria | =s11aq1= (W1-W3) | crops / since_year_start (W1, W2: "Since beginning of year"), unstated (W3) / plot-roster |
+| Nigeria | =ag2= (W1-W3) | land_not_cultivated / unstated / cover |
+| Nigeria | W3 =s11aq2= | land_not_cultivated / unstated / plot-roster |
+| Nigeria | W4 =ag1a=, W5 =ag1= (=sect11a= =ag1= is the same answer) | crops / current_season / cover (the label names no period; the round's season, as #2177 reads it; W5's form, 2023/24) |
+| Nigeria | W4 =ag2a=, W5 =ag2= | land_not_cultivated / unstated / cover |
+| Nigeria | W4 PP =ag4=, W5 =ag3= ("involved in keep livestock?") | livestock / unstated / cover |
+| Nigeria | W4 =ag5=, W5 =ag4= ("currently own any livestock that is not kept by members") | livestock_not_kept / current / cover |
+| Nigeria | W5 =ag1a= ; =ag1b__1= to =__5= | crops / past_5_seasons ; retro_1 to retro_5 / cover, =Retrospective= |
+| Nigeria | PH =ag1(a)=, =ag2(a)= | as PP, at the PH =t= (open question 7) |
+| Nigeria | W4 PH =ag4=, W5 PH =ag5= | fishing / unstated / cover (PH forms not read) |
+| EHCVM | 16A.00 | crops / campaign / plot-roster |
+| EHCVM | 17.00; 18.01 | livestock; fishing / 12_months / agriculture-module |
+
+=visit= is 2 for IHPS 2013-14's visit-2 items (=hh_x18=, =hh_x19=, =hh_x22=), 2016-17's =hh_x22= and UNPS 4B Q1 in 2009-10 and 2010-11, and 1 elsewhere.
+Whether the other Malawi panel items sit at a second visit was not checked; no uniqueness depends on it.
+In Nigeria W4 and W5, =sect11a= repeats every PP cover item; agreement was measured for the crop item only.
+
+* 4. =Response= and missingness
+
+| =Response= | meaning | where it occurs |
+|------------+---------+-----------------|
+| =yes= | the coded Yes | everywhere |
+| =no= | the coded No | the instruments that release it |
+| =not-asked= | a released routing variable, read against the printed skip, shows the household was not asked | Malawi IHS3 X01 (3,246 / 9,021); IHPS 2013-14 =qx_type= for fishing (1,967 / 2,033); IHS6 X09b (9,733); Nigeria W5 =ag1a= = No for =ag1b= (1,662 on the cover, 1,655 in =sect11a=); Tanzania 2014-15-EXT Q5 for =ag_filters= (362); UNPS Section 19 = No for the agriculture form's gates (a Section 19 Yes household with no =AGSEC1= row is =unobserved=, not =not-asked=) |
+| =no-answer= | asked, and the cell is blank: the form asks every household (UNPS Section 19, Malawi Module X, the Nigeria cover, Tanzania U-2) or a released routing variable sends the household to the question | UNPS 2019-20 =s19q01= 21 (every cover household has response status 1); Malawi IHS6 X09b 245; Tanzania 2020-21 U-2 1 |
+| =conflict= | one household, one question, released rows that disagree | measured 0 in every case checked (EHCVM =s16a= parcels; the five "released twice" cases) |
+
+A sixth state is needed, and I do not decide it (open question 1).
+A cover household with no released answer, where nothing released says whether it was asked, has no answer: either it has no row in the screen file, or its row is blank in a form whose routing is not released.
+It is not =no=, not =not-asked= and not =no-answer= (CONTENTS, =e92cd6f77=: "Rule: a household with no 16A row has NO answer.").
+Proposed name: =unobserved=.
+Where it occurs: EHCVM 2018-19 16A (all cells) and 2021-22 Benin, Niger, Senegal, Togo (no row); EHCVM 2018-19 17.00 (the No is never released); Tanzania R2-R4 =ag_filters= (blank rows, no household filter released); Uganda 2011-12 (no Section 19 file), 2015-16 (1) and 2018-19 (8) cover households with no Section 19 row; Malawi 2024-25 before the bridge (none after it).
+
+A non-interviewed household is a different thing again: Nigeria W4 210 and W5 288 cover blanks, CotedIvoire 2021-22's 728.
+Proposed: no rows, counted in =attrs= (open question 2).
+
+Codes are mapped only through the file's own value labels.
+Tanzania R1 is the one file with none: its 1 / 2 come from =st2q7='s own variable label ("YES =1 ; NO=2"), and the R1 form, not read, must confirm them before R1 is built.
+An unlabelled code (Nigeria W2 =s11aq1= = 0 on 2; Tanzania R1 strays 3, 4, 5, 7, 9) is =no-answer= with its =Code=, never =no=.
+So is a code the file labels missing (Mali 2018-19 labels -999999999 =missing= on =s17q00= and =s18q01=; no such value occurs in either).
+
+* 5. When two instruments disagree
+
+Keep both rows, each with its own =instrument=, =reference=, =Question= and answer.
+Never overwrite one with the other, never fill a blank from the other, never fill from a retrospective.
+=attrs['farm_participation_disagreements']= counts, per =(t, activity)=, the households whose rows disagree, by pair of instruments; =feature._ATTRS_CARRIERS= carries it through =Feature()=.
+
+Measured (households):
+- Nigeria W1, cover =ag1= vs =s11aq1=: 31 No-Yes, 13 Yes-No (#2167).
+- Nigeria W2, cover "any agricultural activity" Yes vs =s11aq1= No: 134 (different activities: =agriculture= vs =crops=, so not a contradiction).
+- Nigeria W3, the same: 155.
+- Nigeria W4 2018/19 vs W5's recall of it: 890 Yes-No, 308 No-Yes (#2177); these are different =t= and different =reference=, a cross-wave comparison a user makes, not one the table makes.
+- UNPS 2009-10, =h19q1= (both seasons) vs 4A Q1 (season 1): 24 Yes-No, 5 No-Yes; vs 4B Q1: 155 Yes-No, 4 No-Yes.
+- UNPS 2015-16 =h19q1= vs =hh_crp1=: 4 Yes-No, 4 No-Yes.
+- Tanzania 2020-21 U-2 Q1 vs Q3: 62 No-Yes, 252 Yes-No (different questions: present tense vs a named season).
+
+A "long-run classification" (#2211) belongs downstream.
+
+* 6. EHCVM 2018-19 against 2021-22 (GH #2186)
+
+The gate is the same question with different codes (0/1 in 2018-19, 1/2 in 2021-22), and both map to =yes= / =no= through the value labels.
+What differs is the release:
+- 2018-19 releases 16A rows only for households with a parcel row, almost all Oui (Burkina 4, Niger 1, Senegal 31 Non).
+- 2021-22 releases a row with the No for every household in Burkina, Mali, CotedIvoire and Guinea-Bissau; Benin, Niger, Senegal and Togo stay positive-only.
+- 17.00 is released in 2018-19 only as Yes, on species rows; in 2021-22 it is released only by CotedIvoire, though the Burkina and Mali 2021-22 forms print it (the other 2021-22 forms were not read).
+So for crops the table serves =yes= / =unobserved= in 2018-19, plus the few explicit =no= (Burkina 4, Niger 1, Senegal 31), and =yes= / =no= in Burkina and Mali 2021-22.
+For livestock it serves =yes= / =unobserved= in 2018-19 and nothing in 2021-22 unless a per-species derivation is ruled in (open question 11).
+
+* 7. Coverage
+
+Crops, the activity every family asks:
+
+| country | waves whose screen releases a crop No (households without an answer in brackets) | waves with Yes only, a union question only, or households never reached |
+|---------+-----------------------------------------------------------------------------------+---------------------------------------------------------------------------|
+| Uganda | 2009-10 (19 blank), 2013-14, 2015-16 (1 cover household with no row), 2018-19 (8 with no row), 2019-20 (21 blank): Section 19 | 2010-11 (=AGhh=, a union, and the agriculture form's gates for its 2,208); 2011-12 (agriculture form only) |
+| Malawi | all six (Module X); 2024-25 through the bridge | none |
+| Tanzania | 2008-09 (T; its join to the served =i= not tested), 2020-21 (U-2, 1 blank) | 2010-11, 2012-13, 2014-15 (agriculture form only); 2019-20 (no U-2 file) |
+| Nigeria | W1, W4, W5 (cover) | W2, W3: the cover asks =agriculture=; =crops= only inside the agriculture form |
+| EHCVM | Burkina Faso, Mali, Guinea-Bissau 2021-22; CotedIvoire 2021-22 (its 12,965 interviewed) | Burkina Faso, Mali, Niger, Benin, Togo, CotedIvoire, Guinea-Bissau 2018-19; Senegal 2018-19 (31 No); Niger, Benin, Senegal, Togo 2021-22 |
+
+* 8. Options and recommendation
+
+| option | for | against |
+|--------+-----+---------|
+| (a) one long =farm_participation=, index =(t, i, activity, reference, instrument, visit)= | one vocabulary; =Feature()= stacks it; keeps every question, period and code; "missing" states are explicit rows | a new canonical table; one builder spec per wave |
+| (b) one wide household table, a column per activity | easy to read | no room for two periods or two instruments; Malawi alone needs rainy, dimba and recall; forces a choice where instruments disagree |
+| (c) per-country tables | no harmonization | =Feature()= cannot assemble them; violates "harmonize the interface" |
+
+*Recommendation: (a)*, as the ruling's working name proposes.
+
+** Cost (re-warm footprint)
+
+These rules are documented in CLAUDE.md, not re-measured here.
+- Each country added edits its =_/data_scheme.yml=, which every table's hash includes by name: a whole-country cold re-warm, once per country.
+- Shared code goes in a NEW module (e.g. =lsms_library/farm_participation.py=), imported only by participating countries' scripts.
+  Its first landing rides on the re-warm above; every later edit to it re-warms every participating country, through =framework_imports_fingerprint=.
+  Do not edit =ehcvm.py= for this: it would re-warm every EHCVM country whose scripts name it.
+  Reading Malawi's =cs_i= unedited costs nothing.
+- The per-wave spec (which variable is which =(activity, reference, instrument, visit)=) drives the build, so it must sit where a hash sees it: the wave's =data_info.yml=, or a =.py= / =.json= / =.csv= in =_/= (hashed by suffix).
+  Not a sibling =.yml= beside =population.yml=: no hash covers one, so an edit to it would leave a stale table served as fresh.
+- Canonical =data_info.yml= and the =attrs= carrier in =feature.py= are read-path: 0 hashes.
+- This note itself: 0.
+
+** First PR
+
+1. Register =farm_participation= in canonical =data_info.yml=: the index, the closed =activity=, =reference=, =instrument= and =Response= vocabularies, the columns.
+2. The shared builder: per-wave spec (variable -> =(activity, reference, instrument)=, the routing variables that certify =not-asked=, the duplicate copies to assert), the spine and the disagreement =attrs=.
+3. Malawi, all six waves (explicit No everywhere, per-household seasons, the 2024-25 bridge before =cs_i=), and Burkina and Mali 2021-22 16A.
+4. Tests, as #2211 asks:
+   - an explicit No (Malawi X03), a missing instrument (an =unobserved= row), a livestock-only household (Malawi X03 No, X07 Yes);
+   - a join to =sample()= and a two-country =Feature('farm_participation')=;
+   - every 2024-25 blank-=case_id= row present after the bridge;
+   - an unlabelled code never served as =no=.
+Then Uganda, Nigeria, Tanzania, then EHCVM 2018-19 with =unobserved=.
+
+** Open questions for the maintainer
+
+1. A cover household with no released answer and nothing released that says whether it was asked (no row in the screen file, or a blank row in a form whose routing is not released): a sixth =Response= =unobserved= (recommended), =no-answer=, or no row?
+   =unobserved= keeps "the release did not say" apart from "the respondent did not say", which is #2186's whole point.
+2. The spine: rows for every interviewed cover household and every question the wave asks (recommended; it is what makes a missing instrument survive a join), or only households the screen file holds?
+   And non-interviewed households (Nigeria W4 210, W5 288, CotedIvoire 2021-22 728): no rows, counted in =attrs= (recommended), or rows with a seventh state?
+   And screen-file households outside the cover (Uganda 2018-19 =GSEC19=: 7; Nigeria W2 =sect11a=: 21; Tanzania R3 =FILTERS=: 6): serve them, counted (recommended, as the docs lane ruled for shocks and livestock rows with no cover household, =33e36dfa1=, GH #2189), or drop them?
+3. The index: =reference= as a closed role token with the resolved period in =Season= (recommended), or the season label itself in the index?
+   The label cannot be closed: Malawi records it per household, and for 815 households only the panel question's wording gives it.
+   And =visit= in the index for one cell (Malawi IHPS 2016-17, where the file answers fishing at both visits against its form): keep the level (recommended, since dropping it loses 66 households' second answer), or serve only =hh_x16= there and count =hh_x22= in =attrs=?
+4. An answer released twice (Malawi 2010-11 =Full_Sample= / =Panel=, Nigeria W4/W5 cover / =sect11a=, Uganda 2019-20 =Data= / =Data1=): one row with the copy asserted equal (recommended), or a row per file?
+   Malawi 2024-25's 815 refreshed households are the fifth case, and there the copies word two questions differently (panel X14 "cultivate", IHS6 X05 "own or cultivate"; X15 "harvest", X06 "produce").
+   For them: the panel copy's question and season, under the =i= =sample()= serves them (recommended, since their X02 / X04 are blank as the panel form leaves them), or the IHS6 copy with =Season= NA?
+5. Malawi 2024-25: map =HHID= to =case_id= through the cover =hh_mod_a_filt= before =cs_i=, which recovers all 3,296 blank-key households and every answer on their rows (recommended; one-to-one, full support, agrees on all 9,592 keyed rows), or serve the 9,592 keyed households only and count the rest in =attrs=?
+6. Two instruments that disagree for one household (Nigeria W1: 31 + 13; UNPS 2009-10 Section 19 against 4A / 4B; Tanzania 2020-21 Q1 against Q3): keep both rows and count the disagreements in =attrs= (recommended), mark both rows =conflict=, or add a derived household row?
+   I have used =conflict= only for one question released with two answers, which never happens in what was measured; the ruling's vocabulary (yes / no / not-asked / no-answer / conflict) may have meant the cross-instrument case.
+7. Nigeria W4/W5 PH covers repeat PP with no household switching: serve them as PH-=t= rows (they are released answers), withhold them until the PH form shows whether they are re-asked or preloaded (recommended), or serve them flagged?
+   The PH rounds are also the only Nigeria source of =fishing=, which has no PP counterpart, so withholding would cover only the repeated items.
+8. Uganda 2010-11 =AGhh= equals =AGSEC1= membership exactly: serve it as =agriculture= / =cover= (the only statement for its 508 non-agriculture households), or leave 2010-11 to the agriculture form's gates with the 508 =unobserved=?
+   I recommend serving it, with =Question= = =GSEC19.AGhh= so its origin is visible; it is the survey's release, not our construction.
+9. Retrospective recall (Nigeria W5 =ag1a= / =ag1b=, Malawi 2024-25 X09b / X19b): in scope with =Retrospective= = True at the interview =t= (recommended), or out of the table?
+10. Malawi 2024-25 X09c (six boxes, five printed options per branch, no consistent mapping): withhold the boxes and serve X09b alone (recommended), or ask the NSO / World Bank first?
+11. EHCVM 2021-22 livestock: derive a household row from the per-species =s17q03= (a construction, which needs a =Derivation= key and a registry entry), or serve no 2021-22 livestock row outside CotedIvoire and note that Burkina's and Mali's forms print 17.00 but the release omits it (recommended)?
+   A derivation would also have to decide what a household with every species blank means (Burkina 2021-22: 1,164 panel and 2,965 cross-section households), and Mali's =s17= reaches only 3,467 of 6,143 households.
+12. Union tokens (=crops_or_land=, =fishing_or_fish_trading=, =agriculture=) as proposed (recommended), or atomic tokens only, with union answers excluded?
+13. Agriculture-module and plot-roster gates (UNPS 4A/4B Q1, Nigeria =s11aq1=, Tanzania =ag2a_*=, EHCVM 16A.00) as rows beside the cover screens (recommended; for EHCVM 16A.00 is the only crop question), or cover screens only?
+14. Tanzania R2-R4 and 2019-20 hold no household filter: serve the agriculture-form answers with =unobserved= for the households the form never reached (recommended), or seek the missing household sections first?
+15. Order: Malawi plus Burkina and Mali 2021-22 first (recommended: explicit No in two families, and a two-country =Feature()=), or Uganda first, as the cleanest cover screen?
+
+* Idiosyncrasies already recorded that bear on participation
+
+- Malawi :: Module X's X02 reference season per household (CONTENTS, GH #1228 later waves); the 815 refresh interviews on their IHS6 rows; each cross-section wave's =cs_i= builds =i= (=cs-24-= for IHS6; ruling "v follows i", 2026-12-11; GH #1278 for =cs-19-=); the 2024-25 blank =case_id= (=5616b44a1=).
+- Nigeria :: PP and PH as distinct =t=; the W1/W2 two-question entry (=e823e317c=); the W4/W5 recall (=b6631db03=); the panel crosswalk (CONTENTS, GH #1264).
+- Uganda :: the 2019-20 =Data= / =Data1= registrations are one release; the 72 (2015-16, "The design PSU =ea=", GH #689), 66 (2018-19, GH #1120 D2) and 57 (2011-12, the District table, GH #1441) households only =AGSEC1= records; 2010-11 livestock rosters for 4 households with no cover (=33e36dfa1=, GH #2189).
+- Tanzania :: =2008-15/= is the UPD with round-native =r_hhid=; six R3 =FILTERS= households in no cover (recorded under GH #2097; two further UPD keys, GH #449).
+- EHCVM :: the =s16a= gate and Section 19's =s19q00= (=e92cd6f77=); Niger's 16A Designer gate and cover-only records (GH #1530); the Vague 1 / Vague 2 16C gates (GH #1555); Niger 2018-19's =s18_1= has 0 rows (GH #1983); Burkina's visit stamps, including one =##N/A##= in 2018-19 =s00q24a= (GH #1045).
+
+* Idiosyncrasies to add to CONTENTS.org (when the code lands)
+
+Checked by grep: not recorded today.
+- Malawi ::
+  - the panel Module X variable numbers move between waves and differ from the printed numbers (dimba =hh_x18= then =hh_x14=, permanent crops =hh_x19= then =hh_x15=, 2019-20 =hh_x16= is fishing), and 2010-11 =hh_x14= is a plan;
+  - the 2010-11 =Full_Sample= repeats the =Panel= answers and holds one panel household more;
+  - IHPS 2013-14 asks fishing at one visit, by =qx_type=; the 2016-17 file answers it at both, against its form;
+  - the 2024-25 form prints a Panel B fishing question (X18) the panel file does not hold;
+  - IHS6's blank-key rows hold 141 / 628 / 741 / 117 Yes answers to other activities and every X09b answer;
+  - the 815 refreshed households are released twice (IHS6 and panel files, every answer equal, two questions worded differently) and have no X02 / X04;
+  - X09c's six boxes against five printed options;
+  - the 2024-25 X03 exclusion of permanent-crop plots and the fishing wording.
+- Uganda :: Section 19 routing measured against =AGSEC1= membership (Yes households absent: 2 in 2013-14, 40 in 2015-16; in 2018-19 every household is present); 2010-11 prints Section 19 Q1 and Q2 but releases only =AGhh=, which equals =AGSEC1= membership; 2011-12 Section 19 printed but not in the held release; 2015-16 =hh_crp*= coded 0/1; 2015-16 and 2018-19 cover households with no Section 19 row (1 and 8).
+- Tanzania :: 2014-15-EXT =ag_filters= is blank exactly on the 362 U-2 Q5 = No households; R3-on =ag2a_12= is a roster continuation ("In addition to the plots above"), R2's is not; R1 =SEC_A_T= has no value labels; no household filter in the held R2-R4 or UPD files; 2019-20 U-2 printed but not held; Y5 U-2 prints "long rainy season 2014"; 2020-21 =ag_filters= holds 230 households.
+- Nigeria :: W4/W5 cover and =sect11a= are one answer; W1 and W2 =s11aq2= ask land ownership, W3's land not cultivated; PH covers repeat PP with no switches; =ag3= / =ag4= change meaning by round and form; W4/W5 cover blanks are non-interviews.
+- EHCVM :: =s00q24a= does not separate the 2018-19 households with no 16A row; 2018-19 =s17= releases 17.00 only as Yes; 2021-22 releases no 17.00 outside CotedIvoire, and Mali's 2021-22 =s17= reaches 3,467 of 6,143 households; the Burkina 2021-22 cross-section and Togo 2021-22 =s18_1= lack =s18q01=; CotedIvoire 2021-22's 728 non-16A households are its 728 "Non rempli".
+
+* Evidence and reproduction
+
+On =/global/scratch/users/ligon/tmp/sue-compute/=:
+- =scripts-agwp/count_screens.py= -> =out/agwp-count/counts.txt=, =counts.json= (every table in section 1, the routing cross-tabs, the #2185 bridge, the 17 EHCVM =s16a= files with their =s17= and =s18_1=).
+- =scripts-agwp/count_followup.py= -> =out/agwp-follow/followup.txt= (EHCVM visit dates and result codes; Malawi 2024-25 X09b / X09c / X02 and the 2010-11 =Full_Sample= vs =Panel= match; Nigeria PP vs PH and non-interviews).
+- =scripts-agwp/probe_meta.py= -> =out/agwp-meta/meta.json= (labels, value labels, row counts of 209 files) and =scripts-agwp/probe_upd.py= -> =out/agwp-upd/upd_meta.txt= (the =upd4_hh_*= headers).
+  Both read =.dta= headers with =pyreadstat= (=metadataonly=), not =get_dataframe=, after fetching through =get_data_file=.
+- =scripts-agwp/count_followup2.py= -> =out/agwp-follow2/followup2.txt= (Malawi 2024-25's 815 in both files; Tanzania 2014-15-EXT Q5 against =ag_filters=; Malawi IHPS =qx_type= against X16 / X22; Uganda Section 19 against =AGSEC1= presence; the =upd4_hh_*= labels).
+- =scripts-agwp/fetch_docs.py= -> =out/agwp-docs/*.txt=: text of the 41 questionnaires and manuals quoted above, fetched with =get_data_file=; also =out/cropdisp-docs/= for the UNPS agriculture forms.
+=scripts-agwp/showmeta.py= is a local viewer of =meta.json=.
+Not read: the Uganda 2009-10 household form (not held), the Tanzania R1 and R3 household forms, the Nigeria PH forms, the EHCVM 2021-22 forms other than Burkina's and Mali's, and the full CONTENTS.org of each country (read by grep for the screens, the keys and the cited entries; Benin, Senegal, Togo, CotedIvoire and Guinea-Bissau for =s16a= only).
