@@ -238,8 +238,12 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   manifest of (country, file, variable, {code: held count}); each is tier B,
   missing, cites the ruling; none cites an Age row of the queue (the no-age
   test); a synthetic decode per country (config tier); held-file counts per
-  country (`requires_s3`).
-- Lane files at head (`mcd-t3`): 171 passed.  Every test file naming a decoded
+  country (`requires_s3`).  The no-age test is a proxy: it checks that no #2161
+  decision cites an Age row of the queue.  The direct evidence that no age is
+  decoded is measured: `household_roster` (and `household_characteristics`) is
+  frame-equal base vs head in all 19 edited countries that have one (Panama
+  has none), and the 30 Age rows of the queue all remain in the head census.
+- Lane files at `af5d288b3` (`mcd-t3`): 171 passed.  Every test file naming a decoded
   variable, plus the non-food and Tanzania food totals (`mcd-t4`, 81 files):
   2,051 passed, 23 failed, all records the decodes move; re-pinned in
   `902db779d` (`mcd-t5`: 338 passed in those 11 files).
@@ -260,7 +264,7 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   shifted) each fail their issue's tests; a #2161 locator rewritten to cite an
   Age rank fails the no-age test.  Every control run passed.
 
-### Merge-tree (`git merge-tree --write-tree HEAD <other>`)
+### Merge-tree (`git merge-tree --write-tree <other> HEAD`, last run at `90cc5989f`)
 - GitHub development `8034b77db` (fetched to FETCH_HEAD, 2026-12-21): clean;
   so was `5b50bfdea` earlier, once the CONTENTS sections were moved off the end
   of the file (`0fcb17e40`; before that, Tanzania and Uganda conflicted with
@@ -270,7 +274,10 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
 - Every `sweep/*` branch on the mirror (39, including this one): clean, except
   `sweep/followups-20261219` and `sweep/review-followups-20261219`, which
   conflict with development itself in the same files (AGENTS.md, two metrology
-  docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`).
+  docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`).  They
+  conflict with this branch's base `ca9424412` in the same five files, and the
+  one conflict hunk in `Uganda/_/CONTENTS.org` is byte-identical whether the
+  other side is the base or this head, so this branch adds no conflict there.
 
 ## §8 Drafts (not posted)
 
@@ -297,6 +304,9 @@ to 151, in 20 countries:
   decoded: identifiers, computed values, sums that read a blank as 0, a
   classification code, and 11 rows waiting for a decision (ledger
   `sweep-missing-code-decisions-20261221` §6).
+- Guatemala `p14a05` = 999,999 (queue rank 6, `assets.Value` 2000, 138 cells),
+  the cell of #2061, is decoded here under #2161's ruling.  #2061 is not
+  closed by this PR; the maintainer may close it against this one.
 
 Measured cold, base against head, in private roots:
 - Every table that reads a decoded variable: the ruled code cells go to NA,
@@ -304,9 +314,11 @@ Measured cold, base against head, in private roots:
   frame-equal.  Downstream movements are each traced in ledger §7 (derived
   kilograms in Malawi, Nigeria and Niger; GhanaLSS `obs` renumbering; one
   GhanaLSS non-food partial sum).
-- The census at head keeps only the 30 age rows and the 77 listed exceptions
-  of the queue, plus six values that became a column maximum once the code
-  above them was decoded (ledger §6 item 9).
+- The census at head keeps 114 rows: the 30 age rows and the 77 listed
+  exceptions of the queue, six values that became a column maximum once the
+  code above them was decoded (ledger §6 item 9), and Mali 2018-19
+  `plot_labor.PersonDays` 999, a sum of worker groups that was kept at base too
+  but was outside the queue.
 - Hashes: all and only the 20 countries move (394 of 559 tables, 1,770 of
   2,345 waves); 0 of 45 build-transform and 0 of 38 framework fingerprints.
   Positive control: Albania only.
@@ -395,3 +407,19 @@ What the evidence is consistent with:
 
 Each decision edits a country's decision files and re-warms that country's
 tables only.  Bundling decisions by country keeps the cost to one re-warm each.
+
+## §9 Shared-repository footprint and items not done
+- A ref `refs/mcd/dev` was created by mistake in the shared repository
+  (`/local/job43405246/mirrors/LSMS_Library/.git`) and deleted at once
+  (`git update-ref -d`); none remains.
+- `git fetch https://github.com/ligon/LSMS_Library.git development` was run
+  twice, read-only, into this worktree's FETCH_HEAD (`5b50bfdea`, then
+  `8034b77db`); the objects land in the shared store.  `git fetch origin
+  <sha>` fetched the sweep-branch tips that were missing, with no ref updated.
+- Unreferenced scratch commit `73e4e5fb7` (a merge tree of this branch and
+  development) was written to the shared store by `git commit-tree` and is not
+  on any ref; the tested merge was rebuilt inside the compute step's own clone.
+- Not edited (shared files): CLAUDE.md and AGENTS.md line 634 still list tier B
+  as "(Burkina Faso, Mali, Niger)"; CotedIvoire was already curated at base, and
+  this branch adds 17 more countries.  `docs/guide/missing-codes.md` names no
+  list.  Mali `_/derivations.yml`'s "Do not infer a 999998 mask" (§6 item 12).
