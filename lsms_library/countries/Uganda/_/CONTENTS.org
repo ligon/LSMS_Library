@@ -8648,3 +8648,71 @@ the unchanged parcels stay =Area= NA, as served.
 Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
 lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
 135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
+
+* earnings: a blank is not a zero (GH #2182, P3, 2026-12-21)
+
+Until now each wave script summed GSEC8's payment amounts with a plain
+=groupby().sum()=, which reads a blank as 0, so a household whose members left
+every amount blank was served =Earnings= 0 whether or not anyone had been
+asked. Ruled 2026-12-21: a reported amount wins; an all-blank household is
+served 0 only where its members answer an explicit No to the paid-employment
+screen, under the registered key =Uganda::earnings::gate-zero=; every other
+all-blank household is unknown, and its row is dropped
+(=Uganda::earnings::unrecorded-dropped=, a registered deletion). Code:
+=uganda.EARNINGS_SOURCES=, =earnings_household_rule=, =earnings_for_wave=.
+
+The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
+salary, commission or any payment in kind ... even if it was for only one
+hour?" (1 Yes, 2 No): =h8q04= in 2009-10, =h8q4= to 2015-16, =s8q04= in
+2018-19 and 2019-20. A No alone does not keep a member out of the payment
+questions, so the gate also requires that no member was ROUTED to one, and the
+routing differs by wave:
+- main-job pay (Q31 / Q78) follows Q22 = 1, "Working for someone else for
+  pay", in every wave;
+- second-job pay (Q45 / Q80) is asked of EVERY second job in 2009-10 and
+  2010-11 (the 2010-11 form: "IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED,
+  RECORD '0' IN COL 45A & 45B"; amounts are recorded for 86-100% of every Q41
+  code), but only of Q41 = 1 from 2011-12 ("(IF 41=1)" on the 2018-19 and
+  2019-20 forms). That is why 992 members in 2009-10 and 654 in 2010-11 said
+  No to Q4 and still report a payment: their second job.
+Whether an amount was recorded is judged on the file as stored
+(=missing_codes=False=), so a code the missing-code layer decodes (the 9999s)
+never lands a household in the gate.
+
+Idiosyncrasies met on the way:
+- the Section 8 universe is "all household members 5 years and above" in
+  2009-10 to 2011-12 and "10 years and above" from 2013-14. Only 2013-14's
+  =GSEC8_1= holds the younger children, with a blank screen (2,866 of its 2,961
+  blank screens are below 10), so 1,058 of its 2013-14 households fail the
+  literal gate only because of a child below the floor. Served as the ruling
+  reads (dropped); the alternative (judge only members at or above the
+  floor) would serve them 0 and is a question in the ledger.
+- 2005-06's GSEC8 is a roster of wage JOBS reached from Section 7B col 12
+  (=h7bq12=, a 12-month screen in GSEC7B), not of people, and carries no
+  screen: its 11 all-blank households are dropped.
+- 2019-20 records a main-job amount for 278 of the 1,399 members with Q22 = 1
+  (94-100% in every other wave), so 999 of its households are now unknown
+  rather than 0. Drafted as a residual issue in the ledger.
+- In 2009-10 to 2011-12, 276 / 396 / 476 gate-zero households have a roster
+  member of module age who is absent from GSEC8 (mostly people who have left
+  the household, =h2q7=); the gate reads the members GSEC8 holds.
+
+Counts per wave (households; base = the old build, which served every one of
+them):
+
+| wave    | base  | reported | of which 0 | gate-zero (0 -> 0, keyed) | dropped (0 -> gone) |
+|---------+-------+----------+------------+---------------------------+---------------------|
+| 2005-06 | 1,467 |    1,456 |          2 |                         - |                  11 |
+| 2009-10 | 2,889 |    1,587 |        254 |                     1,168 |                 134 |
+| 2010-11 | 2,618 |    1,312 |        190 |                     1,219 |                  87 |
+| 2011-12 | 2,805 |      990 |          9 |                     1,722 |                  93 |
+| 2013-14 | 3,119 |    1,161 |         13 |                       797 |               1,161 |
+| 2015-16 | 3,305 |    1,167 |          5 |                     2,060 |                  78 |
+| 2018-19 | 3,180 |    1,190 |         21 |                     1,953 |                  37 |
+| 2019-20 | 3,064 |      301 |          4 |                     1,764 |                 999 |
+
+Every dropped household was served 0 before; no reported value moves (the sum
+is taken in the old order, so it is the same float). =income= does not move:
+it already dropped a household whose total was 0. Measurements, the hash probe
+and the tests are in =.coder/ledger/sweep-agw-uganda-20261221.md=; tests in
+=tests/test_gh2182_uganda_earnings_gate.py=.

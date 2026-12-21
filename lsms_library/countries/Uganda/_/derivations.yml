@@ -1,3 +1,86 @@
+Uganda::earnings::gate-zero:
+  waves: ['2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+  columns: [Earnings]
+  rows: {}
+  rule: >-
+    A household whose GSEC8 payment amounts are all blank is served Earnings 0
+    when every member GSEC8 holds answered the paid-employment screen (Q4) with
+    an explicit No and no member was routed to an earnings question: main-job
+    status Q22 is not 1 ("Working for someone else for pay"), and second-job
+    status Q41 is not 1 (2011-12 on) or is blank (2009-10 and 2010-11, which ask
+    the payment of every second job).  A member whose screen is blank, a child
+    below the module's age floor included, keeps the household out of the gate.
+    A reported amount, including a reported 0, is served as the sum it always
+    was.  2005-06 has no screen in GSEC8 and is not in scope.
+  function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_gate_zero
+  raw_variables: [h8q04, h8q4, s8q04, h8q22, s8q22, h8q41, s8q41,
+                  h8q31a, h8q31b, h8q45a, h8q45b, s8q78, s8q80]
+  assumptions:
+    - text: >-
+        Q4 is the paid-employment screen: "In the last week, did [NAME] work for
+        a wage, salary, commission or any payment in kind, from work in
+        agriculture or non agriculture, and including doing paid domestic work,
+        even if it was for only one hour?", 1 Yes, 2 No (h8q04 in 2009-10, h8q4
+        to 2015-16, s8q04 in 2018-19 and 2019-20).
+      basis: questionnaire
+      evidence: >-
+        2010-11 household questionnaire, Section 8, Q4; the same wording on the
+        2011-12, 2013-14, 2015-16, 2018-19 and 2019-20 forms and in the
+        GSEC8 variable labels of all seven waves.
+    - text: >-
+        Main-job earnings (Q31 / Q78) are asked only when Q22 is 1; second-job
+        earnings (Q45 / Q80) only when Q41 is 1 from 2011-12, but of every
+        second job in 2009-10 and 2010-11.
+      basis: questionnaire
+      evidence: >-
+        2010-11 form, Q22 "2=An employer? (>>32) 3=An own-account worker? (>>32)
+        ..." and Q45 "IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED, RECORD '0' IN
+        COL 45A & 45B"; 2018-19 and 2019-20 forms "EARNINGS - MAIN JOB (IF
+        22=1)", "EARNINGS - SECOND JOB (IF 41=1)".  In the files a main-job
+        amount is recorded for 94-100% of each wave's Q22 = 1 members (2019-20:
+        278 of 1,399) and for 20 other members in 2009-10 and at most 3 a wave
+        elsewhere; a second-job
+        amount for 86-100% of every Q41 code in 2009-10 and 2010-11, and from
+        2011-12 for Q41 = 1 only (plus 6 other 2011-12 members).
+    - text: >-
+        A household whose members all said No and none of whom was asked an
+        earnings question earned no wage in the reference week: 0, not unknown.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-21 on GH #2182 (P3).
+  contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
+  since: '2026-12-21'
+
+Uganda::earnings::unrecorded-dropped:
+  waves: all
+  rows: 0
+  rule: >-
+    A household whose GSEC8 payment amounts are all blank (or hold only a code
+    the missing-code layer decodes) and that the paid-employment screen does
+    not settle (Uganda::earnings::gate-zero) has unknown earnings.  Its row,
+    which would be NA, is dropped; until GH #2182 it was served 0.  In 2005-06
+    GSEC8 is a roster of wage jobs reached from Section 7B col 12, so every
+    all-blank household there is dropped.
+  function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_unrecorded
+  raw_variables: [h8q8a, h8q8b, h8q04, h8q4, s8q04, h8q22, s8q22, h8q41, s8q41,
+                  h8q31a, h8q31b, h8q45a, h8q45b, s8q78, s8q80]
+  assumptions:
+    - text: >-
+        A blank payment amount is not a 0: the 2010-11 form asks for an explicit
+        '0' where no payment was received (Q45), and a member who said Yes to
+        the screen, or was routed to an earnings question, and left the amount
+        blank has earnings the survey did not record.
+      basis: questionnaire
+      evidence: 2010-11 household questionnaire, Section 8, Q45 instruction.
+    - text: >-
+        An unknown household total is not served; the rows are dropped rather
+        than kept as NA (Country._finalize_result would drop an all-NA row).
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-21 on GH #2182 (P3).
+  contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
+  since: '2026-12-21'
+
 Uganda::sample::agriculture-cover: &agriculture_cover
   waves: ['2015-16']
   columns: [v, ea]

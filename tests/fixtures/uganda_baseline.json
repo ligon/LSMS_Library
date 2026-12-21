@@ -1,18 +1,20 @@
 {
   "2005-06/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "5d1c980b0870543f43913450bb4fe2b6ca47c0d073d118e47f77c6c050c2a944",
+    "content_hash": "b2f93932b602699783870b0aaf757f78c1e9b7d47fbb1c1260223549a271ab48",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      1467,
-      1
+      1456,
+      2
     ]
   },
   "2005-06/_/enterprise_income.parquet": {
@@ -124,18 +126,20 @@
   },
   "2009-10/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "568a879f2a7a3e238839557c7c2c55c19c777642efd76649157afb9aa7aea2b8",
+    "content_hash": "b509bed730ca1942a8a641bfac6ed05914089136ded42f60564bb930365167aa",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      2889,
-      1
+      2755,
+      2
     ]
   },
   "2009-10/_/enterprise_income.parquet": {
@@ -249,18 +253,20 @@
   },
   "2010-11/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "957ffd04b8b76c054f84bc5c077cbf0edaebed417cca7582a78b3ff21f0814b3",
+    "content_hash": "982cb114c5f9b543c8235ab7f4121a9b787d91f27df3249ee64d449971ce7354",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      2618,
-      1
+      2531,
+      2
     ]
   },
   "2010-11/_/enterprise_income.parquet": {
@@ -376,18 +382,20 @@
   },
   "2011-12/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "2ba1309a2b6e2c126e3216f03d6e34018e400d13a846cbe5ff354f721b5851c1",
+    "content_hash": "a25bc1c14f2088f398ce9f69245f969477e575d92d658ab13d24d8f8ce630143",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      2805,
-      1
+      2712,
+      2
     ]
   },
   "2011-12/_/enterprise_income.parquet": {
@@ -501,18 +509,20 @@
   },
   "2013-14/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "6c190bf0132755a48198e55850acead1ebc72618ed802db5eb5d0197211d0176",
+    "content_hash": "a6dfdcd2a313bb12064053704bce6edcdc3c7cb5a537aa246ab146c723dbbd43",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3119,
-      1
+      1958,
+      2
     ]
   },
   "2013-14/_/enterprise_income.parquet": {
@@ -624,18 +634,20 @@
   },
   "2015-16/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "6189ac751e08a1b54d6851ce341a434680828ba48b9ba33b6060432d66929276",
+    "content_hash": "36797468a1af5f7995d4fdd3206722c2862c3461b4dfff749d674822cafe2edc",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3305,
-      1
+      3227,
+      2
     ]
   },
   "2015-16/_/enterprise_income.parquet": {
@@ -747,18 +759,20 @@
   },
   "2018-19/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "fa6212c1437118dd4dce0b19cdc195ee5b80d7d075584e158e8da5443ab98c3a",
+    "content_hash": "515cd65ae8b15e9b96fc25a23419a53ffae555f430e26d7879edffb40de94812",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3180,
-      1
+      3143,
+      2
     ]
   },
   "2018-19/_/enterprise_income.parquet": {
@@ -870,18 +884,20 @@
   },
   "2019-20/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "d1e1b512b4764f0ce7c104660164f31c9b3a61b11a1338b48aeecab03d1fe23c",
+    "content_hash": "e3a3b41a47a5056f1c0a699a64db1bb6aa3a66c44ba681b9b043d1537b8707da",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3064,
-      1
+      2065,
+      2
     ]
   },
   "2019-20/_/enterprise_income.parquet": {
@@ -1020,10 +1036,12 @@
   },
   "var/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "bfc2324ebbf322a519b8b4c6dd14b426a8c08ebb11ec6094d9f9c4b308b70e31",
+    "content_hash": "01e23fc6ce538648950e75c9dad149c3852d7ec00e7ebac7672d0ef3f4956235",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
@@ -1031,8 +1049,8 @@
       "i"
     ],
     "shape": [
-      22447,
-      1
+      19847,
+      2
     ]
   },
   "var/enterprise_income.parquet": {

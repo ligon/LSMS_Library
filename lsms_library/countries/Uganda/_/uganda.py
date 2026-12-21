@@ -5021,3 +5021,166 @@ def plot_labor_inputs(wave=None):
     if not frames:
         raise KeyError(f'Uganda plot_labor has no wave {wave!r}; waves: {sorted(_PLOT_LABOR_SOURCES)}')
     return pd.concat(frames)
+
+
+# ---------------------------------------------------------------------------
+# earnings: a blank is not a zero (GH #2182, ruling 2026-12-21)
+# ---------------------------------------------------------------------------
+#
+# The wave scripts summed GSEC8's payment amounts with a plain groupby-sum,
+# which reads a blank as 0, so a household whose members left every amount
+# blank was served Earnings = 0 whether or not anyone was asked.  The ruling:
+# a reported amount wins; an all-blank household is served 0 under the
+# registered key EARNINGS_GATE_ZERO only where its members answer an explicit
+# No to the paid-employment screen; every other all-blank household is NA, and
+# its row is dropped (registered as a deletion).
+#
+# The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
+# salary, commission or any payment in kind ..." (1 Yes, 2 No): h8q04 in
+# 2009-10, h8q4 to 2015-16, s8q04 in 2018-19 and 2019-20.  A No alone does not
+# keep a member out of the earnings questions, so the gate also requires that
+# no member was ROUTED to one.  Main-job earnings (Q31 / Q78) follow status
+# Q22 == 1 "Working for someone else for pay" in every wave.  Second-job
+# earnings (Q45 / Q80) follow Q41 == 1 from 2011-12 ("(IF 41=1)" on the
+# 2018-19 and 2019-20 forms), but in 2009-10 and 2010-11 they are asked of
+# every second job ("IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED, RECORD '0' IN
+# COL 45A & 45B", 2010-11 form p. 15): there, any recorded Q41 routes.
+# 2005-06 has no screen in GSEC8: its GSEC8 is a roster of wage JOBS, reached
+# from Section 7B col 12 (h7bq12, a 12-month screen in GSEC7B), so every
+# member it holds was routed and an all-blank household there is NA.
+EARNINGS_SOURCES = {
+    '2005-06': {'hhid': 'HHID', 'amounts': ['h8q8a', 'h8q8b'], 'screen': None},
+    '2009-10': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q04', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': True},
+    '2010-11': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': True},
+    '2011-12': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2013-14': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2015-16': {'hhid': 'hhid', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2018-19': {'hhid': 'hhid', 'amounts': ['s8q78', 's8q80'],
+                'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
+                'second_any': False},
+    '2019-20': {'hhid': 'hhid', 'amounts': ['s8q78', 's8q80'],
+                'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
+                'second_any': False},
+}
+
+#: The GSEC8 file each wave's earnings read (relative to the wave's Data/).
+EARNINGS_FILES = {'2005-06': 'GSEC8.dta', '2009-10': 'GSEC8.dta', '2010-11': 'GSEC8.dta',
+                  '2011-12': 'GSEC8.dta', '2013-14': 'GSEC8_1.dta', '2015-16': 'gsec8.dta',
+                  '2018-19': 'GSEC8.dta', '2019-20': 'HH/gsec8.dta'}
+
+#: The registry key on a household served 0 by the screen (``derivations.yml``).
+EARNINGS_GATE_ZERO = 'Uganda::earnings::gate-zero'
+
+
+def _screen_codes(series, where):
+    """GSEC8 Q4 as numeric 1 (Yes) / 2 (No) / NA; any other code is refused."""
+    s = pd.to_numeric(series, errors='raise')
+    bad = s.notna() & ~s.isin([1, 2])
+    if bad.any():
+        raise ValueError(f'Uganda earnings {where}: screen codes outside 1 Yes / 2 No: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return s
+
+
+def earnings_household_rule(df8, wave, native=None):
+    """Classify one wave's GSEC8 households under the GH #2182 rule.
+
+    ``df8`` is the wave's GSEC8 as read (``convert_categoricals=False``);
+    ``native`` the same file read with ``missing_codes=False`` (defaults to
+    ``df8``).  Whether an amount was RECORDED is judged on ``native``, so a
+    code the missing-code layer decodes to NA still counts as an answer and can
+    never land a household in the gate.
+
+    Returns a frame indexed by the household id as the file holds it (named
+    ``i``) with ``Earnings`` (float, the sum of the reported amounts, NaN
+    unless reported) and ``rule``: ``reported`` (some amount is reported;
+    served), ``gate-zero`` (every amount blank, every member answered the
+    screen No and no member was routed to an earnings question; served 0) or
+    ``unrecorded`` (every other household; dropped).
+    """
+    src = EARNINGS_SOURCES[wave]
+    native = df8 if native is None else native
+    if len(native) != len(df8) or not native[src['hhid']].equals(df8[src['hhid']]):
+        raise ValueError(f'Uganda earnings {wave}: the native read is not the same rows')
+    hh = df8[src['hhid']]
+    amounts = df8[src['amounts']].apply(pd.to_numeric, errors='raise')
+    # Column sums then a row sum: the order the wave scripts always used, so a
+    # reported household's float is the same bits as before.
+    earnings = amounts.groupby(hh).sum(min_count=1).sum(axis=1, min_count=1)
+    recorded = (native[src['amounts']].apply(pd.to_numeric, errors='raise')
+                .notna().any(axis=1).groupby(hh).any())
+    rule = pd.Series('unrecorded', index=earnings.index, dtype='object')
+    rule[earnings.notna()] = 'reported'
+    if src['screen'] is not None:
+        screen = _screen_codes(df8[src['screen']], wave)
+        main = pd.to_numeric(df8[src['main_status']], errors='raise')
+        second = pd.to_numeric(df8[src['second_status']], errors='raise')
+        routed = main.eq(1) | (second.notna() if src['second_any'] else second.eq(1))
+        member = pd.DataFrame({'no': screen.eq(2), 'routed': routed})
+        hhs = member.groupby(hh).agg(all_no=('no', 'all'), routed=('routed', 'any'))
+        gate = hhs['all_no'] & ~hhs['routed'] & ~recorded.reindex(hhs.index, fill_value=False)
+        rule[gate.reindex(rule.index, fill_value=False) & earnings.isna()] = 'gate-zero'
+    out = pd.DataFrame({'Earnings': earnings.where(rule != 'gate-zero', 0.0), 'rule': rule})
+    out.index.name = 'i'
+    return out
+
+
+def earnings_for_wave(df8, wave, native=None):
+    """The served wave frame: ``Earnings`` and ``Derivation`` (the gate-zero key
+    or NA), with the ``unrecorded`` households dropped and counted on stderr."""
+    import sys
+    rule = earnings_household_rule(df8, wave, native)
+    counts = rule['rule'].value_counts().to_dict()
+    print(f'Uganda earnings {wave}: {counts}', file=sys.stderr)
+    kept = rule[rule['rule'] != 'unrecorded']
+    deriv = pd.array([EARNINGS_GATE_ZERO if r == 'gate-zero' else pd.NA for r in kept['rule']],
+                     dtype='string')
+    out = pd.DataFrame({'Earnings': kept['Earnings'].astype('float64'), 'Derivation': deriv},
+                       index=kept.index)
+    out.index.name = 'i'
+    return out
+
+
+def _earnings_inputs(wave, which):
+    from lsms_library.paths import countries_root
+    waves = [wave] if wave is not None else list(EARNINGS_SOURCES)
+    frames = []
+    for w in waves:
+        path = str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w])
+        # The registry calls inputs under missing_codes.native(); the build
+        # classified on the DECODED read, so select households the same way
+        # and return the rows as stored.
+        from lsms_library import missing_codes as _mc
+        token = _mc._NATIVE.set(False)
+        try:
+            df8 = get_dataframe(path, convert_categoricals=False)
+        finally:
+            _mc._NATIVE.reset(token)
+        native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        rule = earnings_household_rule(df8, w, native)['rule']
+        keep = set(rule.index[rule == which])
+        rows = native[native[EARNINGS_SOURCES[w]['hhid']].isin(keep)].copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[EARNINGS_SOURCES[w]['hhid']].to_numpy()], names=['t', 'i'])
+        frames.append(rows)
+    return pd.concat(frames) if frames else pd.DataFrame()
+
+
+def inputs_earnings_gate_zero(wave=None):
+    """GSEC8 rows, as the file holds them, of the households served 0 by the screen."""
+    return _earnings_inputs(wave, 'gate-zero')
+
+
+def inputs_earnings_unrecorded(wave=None):
+    """GSEC8 rows, as the file holds them, of the all-blank households dropped as NA."""
+    return _earnings_inputs(wave, 'unrecorded')

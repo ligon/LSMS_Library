@@ -1308,6 +1308,15 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  earnings:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Uganda serves a household whose GSEC8 payment amounts are all
+        blank 0 only through the paid-employment screen, under
+        `Uganda::earnings::gate-zero` (GH #2182).
   panel_ids:
     previous_i:
       type: str
