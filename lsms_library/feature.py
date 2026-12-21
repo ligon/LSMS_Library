@@ -889,9 +889,11 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
                               country: str | None = None) -> pd.DataFrame:
     """Collapse duplicate index tuples left after dropping an extra index level.
 
-    For additive-measure tables (GH #501) sum the additive columns and re-derive
-    any unit-``Price`` column from the summed totals (price is per-unit, NOT
-    additive).  Every other column is SELECTED rather than reduced: GH #871
+    For additive-measure tables (GH #501) sum the additive columns; a
+    unit-``Price`` column is blank on each summed row (price is per-unit, NOT
+    additive, and a sum of quotes is no quote: ruling Q-2104 (c), 2026-12-20)
+    and every other row keeps its own.  Every other column is SELECTED rather
+    than reduced: GH #871
     serves the MOST COMPLETE OBSERVED ROW of the group (``most_complete_row``),
     where this used to serve a per-column ``groupby().first()`` composite that
     existed in no country's data.
@@ -915,8 +917,10 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
     report = _audit_index_collapse(df, list(df.index.names))
     if report is not None and present and not report.get("unauditable"):
         # The additive SUM is lossless over the columns it RECONCILES -- the
-        # measures themselves plus a ``Price`` re-derived from the summed totals --
-        # so re-audit on what it does NOT fix rather than silencing wholesale.
+        # measures themselves plus a ``Price`` that is blank on a summed row by
+        # ruling (Q-2104 (c); the summed rows' quotes are the ruling's loss, not
+        # the audit's) -- so re-audit on what it does NOT fix rather than
+        # silencing wholesale.
         # `assets` carries a per-unit `Age` no reducer preserves at (t, i, j);
         # silencing the whole report would trade a recovered `Value` for a silent
         # `Age` destruction.  Kept identical to country._normalize_dataframe_index
@@ -956,7 +960,7 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
         # country._normalize_dataframe_index (GH #871).
         reduced.add(_DERIVATION_COLUMN)
     if present and "Price" in df.columns and {"Expenditure", "Quantity"} <= set(df.columns):
-        # Re-derived from the summed totals below; excluded for the same reason
+        # Blank on a summed row below (Q-2104 (c)); excluded for the same reason
         # as the additive measures (@ligon, 2026-09-12).
         reduced.add("Price")
     out = most_complete_row(df, levels, exclude=reduced)
@@ -979,9 +983,12 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
     if _DERIVATION_COLUMN in df.columns:
         overlay[_DERIVATION_COLUMN] = union_keys_by_group(
             df[_DERIVATION_COLUMN], levels, out.index)
-    out = out.assign(**overlay)
     if "Price" in out.columns and {"Expenditure", "Quantity"} <= set(out.columns):
-        out["Price"] = out["Expenditure"] / out["Quantity"].where(out["Quantity"] != 0)
+        # Ruling Q-2104 (c): blank on a summed group, a one-row group's own
+        # Price otherwise.  Same rule as country._normalize_dataframe_index.
+        summed = grouped.size().reindex(out.index).to_numpy() > 1
+        overlay["Price"] = out["Price"].mask(summed)
+    out = out.assign(**overlay)
     pairing = _pairing_record(df, levels)
     if pairing is not None:
         out.attrs[PAIRING_ATTR] = pairing

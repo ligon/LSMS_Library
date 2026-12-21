@@ -6,8 +6,9 @@ missing purchase price is back-calculated in ``_finalize_result``.  No such
 fill exists, so the marker told schema readers (and ``diagnostics``'
 absent-column check) that a price would appear when none does.  These tests
 pin the corrected entry, that the finaliser writes no ``Price``, how a
-declared-but-absent ``Price`` is now graded, and the one read-time place a
-``Price`` IS recomputed (the additive collapse), which the note discloses.
+declared-but-absent ``Price`` is now graded, and what the additive collapse
+serves: a summed row's ``Price`` is blank and every other row keeps its own
+(ruling Q-2104 (c), 2026-12-20), which the note discloses.
 """
 from __future__ import annotations
 
@@ -108,15 +109,29 @@ def _collapse(route, df):
 
 
 @pytest.mark.parametrize("route", ["country", "feature"])
-def test_a_duplicate_key_rederives_price_on_every_row_of_the_frame(route):
-    """Pins TODAY's behaviour, which the note discloses (GH #2104 residual,
-    ledger section 6): one duplicate key makes the additive collapse re-derive
-    Price as Expenditure / Quantity for the whole frame.  A ruling on the
-    residual changes this test."""
-    price = _collapse(route, _frame())["Price"].droplevel(["t", "j", "u", "s"])
-    assert price["h1"] == pytest.approx(40.0 / 5.0)  # summed: a unit value
-    assert price["h2"] == pytest.approx(20.0 / 4.0)  # its quote, 7.0, replaced
-    assert price["h3"] == pytest.approx(50.0 / 5.0)  # its blank filled
+def test_a_summed_row_serves_a_blank_price_and_no_other_row_moves(route):
+    """Ruling Q-2104 (c) (maintainer, 2026-12-20): a summed group has no single
+    recorded price, so its Price is blank; every other row of the frame keeps
+    its recorded Price or its blank.  (Until the ruling, one duplicate key made
+    the additive collapse re-derive Price as Expenditure / Quantity on every
+    row of the frame: h1 8.0, h2 5.0, h3 10.0.)"""
+    out = _collapse(route, _frame())
+    price = out["Price"].droplevel(["t", "j", "u", "s"])
+    assert pd.isna(price["h1"])                      # summed: no single quote
+    assert price["h2"] == 7.0                        # its quote, kept
+    assert pd.isna(price["h3"])                      # its blank, kept
+    measures = out[["Quantity", "Expenditure"]].droplevel(["t", "j", "u", "s"])
+    assert measures.loc["h1"].tolist() == [5.0, 40.0]   # the measures still sum
+
+
+@pytest.mark.parametrize("route", ["country", "feature"])
+def test_a_summed_row_is_blank_even_where_its_quotes_agree(route):
+    """The ruling blanks every summed group; two equal quotes are still two
+    observations, not one price for the summed quantity."""
+    df = _frame()
+    df.iloc[1, df.columns.get_loc("Price")] = 6.0
+    price = _collapse(route, df)["Price"].droplevel(["t", "j", "u", "s"])
+    assert pd.isna(price["h1"]) and price["h2"] == 7.0
 
 
 def test_a_frame_with_unique_keys_keeps_its_quotes_and_blanks():

@@ -188,8 +188,10 @@ fa = fa.set_index(['t', 'i', 'j', 'u', 's', 'visit']).sort_index()
 #     path, so LSMS_COUNTRIES_ROOT is honoured (Trap 6 / GH #753);
 #   * ASSERT the index stays unique.  `food_acquired` is in
 #     `_ADDITIVE_MEASURE_COLUMNS`, so a duplicate makes core SUM
-#     Quantity/Expenditure and re-derive `Price = Expenditure/Quantity` on the
-#     WHOLE frame -- destroying every recorded farmgate price (Trap 9).
+#     Quantity/Expenditure and blank the summed row's `Price` (ruling
+#     Q-2104 (c), 2026-12-20; before it, core re-derived `Price =
+#     Expenditure/Quantity` on the WHOLE frame) -- losing that row's
+#     recorded farmgate prices (Trap 9).
 #     Measured before this landed: 0 rows in duplicate groups on the delivered
 #     5,259,320-row table under this exact map.
 _ul = df_from_orgfile(countries_root() / 'GhanaLSS' / '_' / 'unit_labels.org',
@@ -209,8 +211,8 @@ assert not fa.index.duplicated().any(), (
 # GhanaLSS::food_acquired::8h-farmgate; ledger .coder/ledger/ghanalss-produced-qp.md.
 #
 # Stamped AFTER the uniqueness assert (CLAUDE.md "Derived Values", step 3: core
-# SUMs the additive measures and re-derives Price, so a string must not reach
-# the .sum()), and ONLY where BOTH factors exist -- a produced row missing
+# SUMs the additive measures and blanks a summed row's Price, so a string must
+# not reach the .sum()), and ONLY where BOTH factors exist -- a produced row missing
 # either keeps Expenditure NaN and carries NO key, so the labelled rows are
 # exactly the computed ones.
 DERIVATION_8H = 'GhanaLSS::food_acquired::8h-farmgate'

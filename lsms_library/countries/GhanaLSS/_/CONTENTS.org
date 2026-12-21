@@ -3788,7 +3788,7 @@ overlap with =food_acquired().j= /"was checked against the =harmonize_food=
 tables, not a built =food_acquired="/.  That is exactly the gap: the config was
 right and the built table did not match it.
 
-** Trap 9: a duplicate index in =food_acquired= silently REWRITES =Price= table-wide (2026-09-05, GH #782/#323)
+** Trap 9: a duplicate index in =food_acquired= silently REWRITES =Price= table-wide (2026-09-05, GH #782/#323; the rewrite REMOVED 2026-12-20, ruling Q-2104 (c): last subsection)
 
 *This one is armed and waiting at the CORE collapse.*  It did not fire there in
 the shipped data, but only because =2005-06/_/food_acquired.py= now keeps its
@@ -3930,6 +3930,53 @@ pattern from GH #842 -- and it belongs in its own issue.
 =groupby().first()= discarding one price.  That was measured to be wrong: the
 mechanism is the additive re-derivation above, and it is considerably worse than
 =.first()= would have been.
+
+*** 2026-12-20 -- the rewrite is gone: a summed row's =Price= is blank (GH #2104, ruling Q-2104 (c))
+
+/Ruling (maintainer, 2026-12-20, Q-2104 (c)): blank =Price= on the summed
+groups only; every other row keeps its recorded value or its blank./  Both
+additive collapses (=Country._normalize_dataframe_index= and
+=feature._collapse_duplicate_index=) now serve a summed row's =Price= blank,
+since a sum of quotes is no quote, and every other row of the frame its own
+recorded =Price= or blank.  Until then they re-derived
+=Price = Expenditure / Quantity= on every row of a frame holding a duplicate
+key: Victims 1 and 2 above.  The grain audit still counts =Price=
+reconciled, so the blank raises no =GrainCollapseWarning=.  A row that
+stands alone moving back to its recorded quote or blank is the ruling's
+intended outcome, not a regression.
+
+Measured cold, development =de7cdc557= against the change, each in its own
+data root:
+- =Country('GhanaLSS').food_acquired()= is unchanged: 5,328,568 rows, =Price=
+  non-null on 893,800 in both.  Its index is unique, so the core collapse
+  does not run (this trap's "armed and waiting").
+- =food_prices()= is frame-equal in all four =units= modes (=kgvalue= 560,023
+  rows, =unitvalue= 568,130, =unitprice= 190,575, =kgprice= 187,096).
+- =Feature('food_acquired')(['GhanaLSS'])= moves.  Assembly drops =visit=
+  (GH #1008, below), so 4,703,773 rows sum into 1,081,487 (930,882
+  purchased, 150,605 produced) and 624,795 stand alone: 1,706,282 rows, with
+  the index and every other column unchanged.  =Price= changes on 1,638,313
+  of them, and is non-null on 40,017 rather than 1,676,514:
+  - summed rows: 1,052,683 unit values become blank (the other 28,804 were
+    blank already).  150,558 of these rows had at least one recorded quote
+    among their inputs, and for 130,973 every input quoted the same price;
+    the ruling blanks those as well.
+  - rows that stand alone: 584,702 unit values become their recorded blank,
+    40 become their recorded quote, and 888 blanks become their recorded
+    quote.  All 624,795 now serve their own input row's =Price=.
+  - Of the 1,637,385 values blanked, 1,107,464 are Victim 2's fabricated
+    1.0, every =u='Value'= row that carried one (1,063,355 purchased, 44,109
+    produced; 1987-88 71,602, 1988-89 72,649, 1991-92 103,821, 1998-99
+    134,729, 2005-06 231,182, 2012-13 462,186, 2016-17 31,295).  The other
+    529,921 were unit values in a physical unit.  By wave and side, values
+    blanked: 1987-88 20,772
+    produced and 50,830 purchased; 1988-89 23,337 and 49,312; 1991-92 0 and
+    103,821; 1998-99 21,199 and 134,729; 2005-06 26,322 and 231,182; 2012-13
+    42,380 and 462,186; 2016-17 31,900 and 439,415.
+  - 1991-92's recorded farmgate prices (Victim 1) are blank in Feature both
+    before and after: all 28,809 produced rows there have =Expenditure= NaN,
+    so the old re-derivation gave NaN, and no row there serves a =Price=
+    now, so every recorded quote sits on a summed row.
 
 ** One food vocabulary, not seven: the cross-wave drift (2026-09-05, GH #782)
 

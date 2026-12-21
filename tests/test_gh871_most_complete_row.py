@@ -24,8 +24,9 @@ Semantics pinned here:
 - rows come back in group-key order, as ``first()`` returned them;
 - a NaN in a declared index level is still DELETED by groupby's dropna
   (GH #323 §3b -- reported, not fixed, and must not move silently);
-- additive columns keep ``sum(min_count=1)`` (all-NA stays NA, not 0.0) and the
-  ``Price`` re-derivation;
+- additive columns keep ``sum(min_count=1)`` (all-NA stays NA, not 0.0), and a
+  summed row's ``Price`` is blank (ruling Q-2104 (c), 2026-12-20; it used to be
+  re-derived as Expenditure / Quantity);
 - ``Derivation`` is the ``MULTI_SEP``-join of the group's sorted DISTINCT keys on
   the additive branch, and the selected row's own key otherwise.
 
@@ -296,14 +297,14 @@ def _collapse_food(df, via="site1"):
 
 
 @pytest.mark.parametrize("via", ["site1", "site3"])
-def test_additive_columns_are_summed_and_price_re_derived(via):
+def test_additive_columns_are_summed_and_a_summed_price_is_blank(via):
     key = ("2020", "i1", "Rice", "Kg")
     df = _food([(key, 2.0, 100.0, 50.0, "purchase", pd.NA),
                 (key, 3.0, 200.0, 66.7, "purchase", pd.NA)])
     out, _ = _collapse_food(df, via)
     assert out.loc[key, "Quantity"] == 5.0
     assert out.loc[key, "Expenditure"] == 300.0
-    assert out.loc[key, "Price"] == pytest.approx(60.0)
+    assert pd.isna(out.loc[key, "Price"])     # ruling Q-2104 (c): no single quote
 
 
 @pytest.mark.parametrize("via", ["site1", "site3"])
@@ -390,19 +391,20 @@ def test_union_keys_by_group_spells_a_missing_group_as_pd_NA():
 
 def test_a_re_derived_price_does_not_vote_on_which_row_is_served():
     """@ligon, 2026-09-12: for consistency with the measures it is computed
-    from, ``Price`` is excluded from the completeness score wherever it is
-    RE-DERIVED (``Expenditure`` and ``Quantity`` both present on an additive
-    table).  Row 1 here has a ``Price`` and no ``Source``; row 0 the reverse.
-    With ``Price`` scoring, row 1 would win on a column whose served value is
-    overwritten a line later."""
+    from, ``Price`` is excluded from the completeness score wherever the
+    additive branch serves it (``Expenditure`` and ``Quantity`` both present
+    on an additive table).  Row 1 here has a ``Price`` and no ``Source``; row 0
+    the reverse.  With ``Price`` scoring, row 1 would win on a column whose
+    served value is overwritten a line later (re-derived until ruling Q-2104
+    (c), blank on a summed row since)."""
     key = ("2020", "i1", "Rice", "Kg")
     df = _food([(key, 2.0, 100.0, np.nan, "gift", pd.NA),
                 (key, 3.0, 200.0, 66.7, pd.NA, pd.NA)])
     out, _ = _collapse_food(df, "site1")
     assert out.loc[key, "Source"] == "gift", (
         "a re-derived Price decided which survey row was served")
-    # ... and Price is the re-derivation, not either row's reported value
-    assert out.loc[key, "Price"] == pytest.approx(60.0)
+    # ... and Price is blank (Q-2104 (c)), not either row's reported value
+    assert pd.isna(out.loc[key, "Price"])
 
 
 def test_derivation_does_not_vote_on_which_row_is_served():

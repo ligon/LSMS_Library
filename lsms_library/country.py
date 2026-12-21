@@ -14767,9 +14767,10 @@ def most_complete_row(df: pd.DataFrame, levels: list[str],
       is that the served value does not come from the selected row, so the
       column has no standing to choose it:
         * the additive measures (``_ADDITIVE_MEASURE_COLUMNS``), summed;
-        * ``Price`` wherever it is RE-DERIVED from those sums (``Expenditure``
-          and ``Quantity`` both present) -- @ligon, 2026-09-12, for consistency
-          with the measures it is computed from;
+        * ``Price`` wherever ``Expenditure`` and ``Quantity`` are both present
+          -- @ligon, 2026-09-12, for consistency with those measures.  It was
+          then RE-DERIVED from the sums; since ruling Q-2104 (c) (2026-12-20)
+          a summed row's ``Price`` is blank and a one-row group keeps its own;
         * ``Derivation``, on EITHER branch -- it is a LIBRARY-COMPUTED provenance
           flag rather than survey content, so it must never break a tie between
           two SURVEY rows, not even on the selection branch where it rides along
@@ -14967,8 +14968,10 @@ def _normalize_dataframe_index(
         # GH #514/#323: collapsing a non-unique canonical index silently
         # DISCARDS the dropped rows.  For additive-measure tables
         # (food_acquired, whose source legitimately records the same item across
-        # several transactions per (t,v,i,j,u,s)) SUM the additive columns and
-        # re-derive any per-unit Price from the summed totals -- no data lost.
+        # several transactions per (t,v,i,j,u,s)) SUM the additive columns, and
+        # serve a per-unit Price blank on each summed row (ruling Q-2104 (c),
+        # 2026-12-20: a sum of quotes is no quote); every other row keeps the
+        # Price it was recorded with, or its blank.
         # Every other column is SELECTED, not reduced: `most_complete_row` serves
         # one observed row of the group (GH #871).
         # Single source of truth for the additive column map lives in feature.py
@@ -14981,9 +14984,12 @@ def _normalize_dataframe_index(
         report = _audit_index_collapse(df, present_levels)
         if report is not None and present_additive and not report.get("unauditable"):
             # The additive SUM is lossless over the columns it RECONCILES -- the
-            # additive measures themselves, plus a per-unit ``Price`` re-derived
-            # below from the summed totals -- so a disagreement confined to those
-            # is expected and is NOT destruction.  A disagreement in any OTHER
+            # additive measures themselves, plus a per-unit ``Price``, which is
+            # blank on a summed row by ruling (Q-2104 (c)) -- so a disagreement
+            # confined to those is expected and is NOT reported as destruction.
+            # The summed rows' own quotes are not served (before the ruling they
+            # were replaced by Expenditure / Quantity); that loss is the ruling's,
+            # not the audit's to report.  A disagreement in any OTHER
             # column still is, so RE-AUDIT on what the sum does not fix rather than
             # silencing the whole report.
             #
@@ -15020,7 +15026,7 @@ def _normalize_dataframe_index(
         # GH #871: SELECT an observed row for every column core does not reduce.
         # The additive measures are excluded from the completeness score because
         # their served value does not come from the selected row (they are
-        # summed; `Price` is re-derived from those sums).  `Derivation` is
+        # summed; `Price` is blank on a summed row, Q-2104 (c)).  `Derivation` is
         # excluded on BOTH branches, deliberately: it is a library-computed
         # provenance flag rather than survey content, so it must never decide
         # which of two SURVEY rows is served -- not even on the selection branch,
@@ -15030,9 +15036,10 @@ def _normalize_dataframe_index(
             reduced.add(_DERIVATION_COLUMN)
         if present_additive and 'Price' in df.columns and {
                 'Expenditure', 'Quantity'} <= set(df.columns):
-            # Re-derived from the summed totals a few lines below, so its served
-            # value does not come from the selected row either -- the same reason
-            # the additive measures are excluded (@ligon, 2026-09-12).
+            # Blank on a summed row a few lines below (ruling Q-2104 (c)), so its
+            # served value there does not come from the selected row either --
+            # the same reason the additive measures are excluded (@ligon,
+            # 2026-09-12).  A one-row group serves its own row's Price.
             reduced.add('Price')
         selected = most_complete_row(df, present_levels, exclude=reduced)
 
@@ -15073,9 +15080,15 @@ def _normalize_dataframe_index(
                 # provenance is the UNION of the inputs' keys, not one of them.
                 overlay[_DERIVATION_COLUMN] = _union_derivation_keys_by_group(
                     df[_DERIVATION_COLUMN], present_levels, selected.index)
+            if 'Price' in selected.columns and {'Expenditure', 'Quantity'} <= set(selected.columns):
+                # Ruling Q-2104 (c) (maintainer, 2026-12-20): a summed group
+                # has no single recorded price, so its Price is blank; a
+                # one-row group keeps its own recorded Price, or its blank.
+                # (Until then Price = Expenditure / Quantity on EVERY row of a
+                # frame holding a duplicate key.)
+                summed = grouped.size().reindex(selected.index).to_numpy() > 1
+                overlay['Price'] = selected['Price'].mask(summed)
             df = selected.assign(**overlay)
-            if 'Price' in df.columns and {'Expenditure', 'Quantity'} <= set(df.columns):
-                df['Price'] = df['Expenditure'] / df['Quantity'].where(df['Quantity'] != 0)
         else:
             df = selected
 

@@ -2110,13 +2110,14 @@ Columns:
           column.  Do not count a Price as a second observation beside its
           own Expenditure and Quantity unless the country's CONTENTS.org
           says its instrument asked for the price separately.
-        - One exception, in the core: where a frame holds a duplicate key
-          and the additive collapse sums it (`Country.
+        - A summed row is blank: where a frame holds a duplicate key and
+          the additive collapse sums it (`Country.
           _normalize_dataframe_index`, per wave; `Feature`'s
-          `_collapse_duplicate_index`), Price is re-derived as Expenditure /
-          Quantity on EVERY row of that frame, not only the summed ones, so
-          a recorded quote there is replaced by a unit value and a blank
-          one filled with it (GH #2104 residual).
+          `_collapse_duplicate_index`), the summed row's Price is NaN, since
+          a sum of quotes is no quote, and every other row keeps its
+          recorded Price or its blank (ruling Q-2104 (c), 2026-12-20).
+          Until then Price was re-derived as Expenditure / Quantity on
+          EVERY row of such a frame.
     Derivation:
       type: str
       optional: true

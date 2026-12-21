@@ -58,7 +58,9 @@ def test_numeric_text_is_added_before_price(route, price, dtype):
     assert pd.api.types.is_numeric_dtype(out["Quantity"].dtype)
     assert pd.api.types.is_numeric_dtype(out["Expenditure"].dtype)
     if price:
-        assert out["Price"].iloc[0] == 22 / 5
+        # Ruling Q-2104 (c): a summed row's Price is blank (a sum of quotes is
+        # no quote); it used to be re-derived as 22 / 5.
+        assert pd.isna(out["Price"].iloc[0])
     # GH #2032: the Feature route adds its report of the summed pairs.
     assert {k: v for k, v in out.attrs.items() if k != "common_grain_pairing"} == before.attrs
     unchanged(df, before)
@@ -148,7 +150,7 @@ def test_already_numeric_values_and_dtypes_are_preserved(route, dtype):
     out = collapse(df, route)
     assert out["Quantity"].iloc[0] == 5
     assert out["Expenditure"].iloc[0] == 22
-    assert out["Price"].iloc[0] == 22 / 5
+    assert pd.isna(out["Price"].iloc[0])  # summed: blank, ruling Q-2104 (c)
     assert out["Quantity"].dtype == df["Quantity"].dtype
     assert out["Expenditure"].dtype == df["Expenditure"].dtype
     unchanged(df, before)
@@ -181,15 +183,13 @@ def test_nontext_arithmetic_errors_are_not_reclassified_as_parser_errors(route):
 
 
 @pytest.mark.parametrize("route", ROUTES)
-@pytest.mark.parametrize("quantity,expected,price", [(["-2", "1"], -1, -22),
-                                                    (["-2", "2"], 0, None)])
-def test_signed_and_zero_numeric_arithmetic_unchanged(route, quantity, expected, price):
+@pytest.mark.parametrize("quantity,expected", [(["-2", "1"], -1), (["-2", "2"], 0)])
+def test_signed_and_zero_numeric_arithmetic_unchanged(route, quantity, expected):
     out = collapse(frame(quantity, ["10", "12"], price=True), route)
     assert out["Quantity"].iloc[0] == expected
-    if price is None:
-        assert pd.isna(out["Price"].iloc[0])
-    else:
-        assert out["Price"].iloc[0] == price
+    # A summed row's Price is blank (ruling Q-2104 (c)); it used to be
+    # re-derived as -22 and, at a zero quantity, NaN.
+    assert pd.isna(out["Price"].iloc[0])
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -229,7 +229,9 @@ def test_discarded_price_is_not_parsed_and_cannot_vote_on_selection(route):
     df["Note"] = [pd.NA, "other"]
     with pytest.warns(GrainCollapseWarning):
         out = collapse(df, route)
-    assert out["Price"].iloc[0] == 22 / 5
+    # Summed, so blank (ruling Q-2104 (c)): neither "not-a-price" nor a
+    # re-derived 22 / 5 is served.
+    assert pd.isna(out["Price"].iloc[0])
     assert out["Source"].iloc[0] == "observed"
     assert pd.isna(out["Note"].iloc[0])
 

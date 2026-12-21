@@ -74,8 +74,10 @@ def test_paired_legitimate_amount_survives_raw_mask_and_existing_sum(mapping):
     out = collapse(lines.assign(Price=[99_999_999., 8_162.5]))
     assert len(out) == 1 and out.Quantity.iloc[0] == 3.
     assert out.Expenditure.iloc[0] == 16_325.
-    # Existing aggregate-amount / aggregate-quantity rule, not a new policy.
-    assert out.Price.iloc[0] == pytest.approx(16_325. / 3.)
+    # A summed row's Price is blank (ruling Q-2104 (c), 2026-12-20); the
+    # sentinel quote is not served, and no unit value is re-derived either
+    # (it used to be 16,325 / 3).
+    assert pd.isna(out.Price.iloc[0])
 
 
 @pytest.mark.parametrize("quantities", [[2., 3.], [np.nan, np.nan]])
