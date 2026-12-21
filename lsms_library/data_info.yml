@@ -2168,8 +2168,9 @@ Columns:
       type: str
       optional: true
       note: |
-        Where `u` comes from: `recorded` (the use's own unit question).  NA
-        where the row has no unit.
+        Where `u` comes from: `recorded` (the use's own unit question), or
+        `instrument` (the question fixes the unit: Ethiopia's kilo + gram
+        questions).  NA where the row has no unit.
     condition:
       type: str
       optional: true
@@ -2189,7 +2190,8 @@ Columns:
       optional: true
       note: |
         Kilograms the instrument itself records for this use, a TOTAL, as
-        recorded (EHCVM-2: the sale's `s16dq05c`).  Not a conversion the
+        recorded (EHCVM-2: the sale's `s16dq05c`; Ethiopia 2013-14: the
+        "Kgs." column of each quantity-and-unit use).  Not a conversion the
         library computed.
     Quantity_g:
       type: float

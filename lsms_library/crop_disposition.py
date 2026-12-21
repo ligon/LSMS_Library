@@ -53,6 +53,9 @@ RESPONSES = (REPORTED, GATE_NO, GATE_YES_BLANK, CODED, BLANK, CONTRADICTS_GATE)
 
 #: ``u_source``: the use has its own unit question.
 U_RECORDED = 'recorded'
+#: ``u_source`` where the question itself fixes the unit (Ethiopia's kilo + gram
+#: questions): no unit was recorded because none was asked.
+U_INSTRUMENT = 'instrument'
 
 #: Columns every country frame carries, in this order (NA where a country does not
 #: ask: ``condition`` in Ethiopia, ``Percent`` in EHCVM-2, ``Quantity_g`` outside
@@ -91,6 +94,7 @@ class UseAnswers:
     quantity_g: object = None
     value: object = None
     percent: object = None
+    unit_source: str = None  # default U_RECORDED; 'instrument' where the question fixes it
 
 
 def _floats(values, n):
@@ -177,7 +181,8 @@ def use_rows(keys: pd.DataFrame, answers: UseAnswers) -> pd.DataFrame:
     no = response == GATE_NO
     out['u'] = pd.Series(unit).mask(no, pd.NA).to_numpy()
     out['u_native'] = pd.Series(native).mask(no, pd.NA).to_numpy()
-    out['u_source'] = pd.array(np.where(has_unit & ~no, U_RECORDED, None), dtype='string')
+    source = answers.unit_source or U_RECORDED
+    out['u_source'] = pd.array(np.where(has_unit & ~no, source, None), dtype='string')
     out['condition'] = pd.Series(_strings(answers.condition, n)).mask(no, pd.NA).to_numpy()
     out['condition_native'] = pd.Series(_strings(answers.condition_native, n)).mask(
         no, pd.NA).to_numpy()
