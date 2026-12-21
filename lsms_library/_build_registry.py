@@ -367,6 +367,21 @@ _EXCLUDED_CALLABLES = frozenset({
     # source the corpus declares, each candidate it can select carries the md5
     # Wave._input_hash hashes (ruling 2026-12-20).
     "lsms_library.local_tools._dvc_cache_path",
+    # GH #2079 (ruling 2026-12-20): the script-wave launch stamp.  These
+    # compute, hand over, write into the footer, and check the stamp; none
+    # writes a byte of the frame.  The stamp validates itself: an edit that
+    # changes what it says makes old stamps disagree, which refuses and
+    # rebuilds them -- it can never serve stale bytes, so it needs no hash.
+    # Pinned by tests/test_build_transform_hash.py::
+    # test_editing_the_wave_launch_stamp_moves_no_hash.
+    "lsms_library.country._script_wave_key",
+    "lsms_library.country._wave_stamp_json",
+    "lsms_library.country._launch_wave_stamp",
+    "lsms_library.country._stamp_child_env",
+    "lsms_library.country._wave_stamp_refusal",
+    "lsms_library.country._refuse_unbuildable_wave",
+    "lsms_library.country._require_wave_stamp",
+    "lsms_library.local_tools._wave_stamp_for",
     # Wave-parallel dispatch (GH #797): ORCHESTRATION, not transformation.
     # ``prebuild`` moves a wave's DataFrame from a forked worker to the
     # parent and ``relay`` replays the worker's warnings / ledger entries;
@@ -515,7 +530,10 @@ _EXCLUDED_CONSTANTS = frozenset(
      # test_renewing_a_reviewed_make_digest_moves_no_hash.
      "_MALI_CROP_MAKE_DIGEST", "_MALI_CROP_MAKE_SCRIPT_DIGESTS",
      "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
-     "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST"})
+     "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST",
+     # GH #2079: a random per-process token; folded, no key would survive
+     # the process that computed it.
+     "_WAVE_STAMP_SESSION"})
 
 
 def _is_build_callable(obj) -> bool:

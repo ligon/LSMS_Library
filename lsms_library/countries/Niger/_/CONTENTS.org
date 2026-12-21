@@ -2352,6 +2352,18 @@ Native-script cache bypass, stale outputs/#1288, actual-source/default/Make/API
 equality, cache census/re-warm and scientific definitions remain separate gates.
 See ledger 1287-niger-producer-compiler-integration and its unexecuted new tests.
 
+[2026-12-20, GH #2079: =wave_producers.py= re-launches each native wave
+script inside the country recipe (=_build_wave_script_target(..., force=True)=)
+with no launch scope of its own. Since GH #2079 every script-path wave parquet
+must carry the =lsms_wave_stamp= its launching parent computed, so the producer
+now hands its children the stamp the country launch gave it
+(=country._stamp_child_env=). Their outputs then carry the same key and session
+as the prepared ones, and the =LSMS_BUILD_BACKEND=make= transaction's check that
+no prepared wave input changed during the country build still holds. Without
+that hand-on the re-launched outputs were unstamped and the check raised
+(observed for =crop_production= in the =niger_tree= test fixture). Cache lane ledger
+=sweep-cache-20261220.md= section 7.3.]
+
 * 2026-10-30 -- ECVMA recorded input slots (GH #1123, candidate for review)
 
 The two ECVMA producers now retain =input_obs= on the declared index

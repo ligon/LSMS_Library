@@ -296,7 +296,8 @@ def test_site2_absent_runs_make(script_wave):
 
 def test_site2_fresh_is_read_without_make(script_wave):
     w, path, expected, frame, makes = script_wave
-    _plant(path, frame, cache_hash=expected)
+    with C._launch_wave_stamp(w, SCRIPT_TABLE):   # GH #2079: a launched write
+        _plant(path, frame, cache_hash=expected)
     got = w.grab_data(SCRIPT_TABLE)
     assert list(got["Expenditure"]) == [123.0] and makes == []
     assert LT.read_parquet_cache_hash(path) == expected
@@ -310,14 +311,17 @@ def test_site2_stale_runs_make(script_wave):
     assert len(makes) == 1
 
 
-def test_site2_legacy_is_read_and_NOT_stamped(script_wave):
-    """Unlike site 1: script-written wave parquets are hashless by design, and
-    stamping one we merely read would mask staleness and defeat Make's mtime
+def test_site2_legacy_is_refused_and_NOT_stamped(script_wave):
+    """GH #2079 (ruling 2026-12-20) reverses "legacy is read": a script wave
+    parquet without a launch stamp is refused and Make is forced.  It is still
+    never stamped on read: that would mask staleness and defeat Make's mtime
     check (v0.8.0 CRITICAL-2)."""
     w, path, _, frame, makes = script_wave
     _plant(path, frame)
-    assert list(w.grab_data(SCRIPT_TABLE)["Expenditure"]) == [123.0]
-    assert makes == [] and LT.read_parquet_cache_hash(path) is None
+    with pytest.raises(_Rebuilt):
+        w.grab_data(SCRIPT_TABLE)
+    assert len(makes) == 1 and LT.read_parquet_cache_hash(path) is None
+    assert LT._CountryCacheFooter(open(path, "rb"))._wave_stamp() is None
 
 
 def test_site2_unverifiable_is_read_without_make(script_wave, monkeypatch):
@@ -338,14 +342,16 @@ def test_site2_unreadable_old_cache_runs_make(script_wave):
     assert len(makes) == 1 and not path.exists()
 
 
-def test_site2_does_not_grade_degraded_or_honour_no_cache(script_wave, monkeypatch):
-    """Site 2 consults neither the #675 drop record (script parquets carry
-    none) nor ``LSMS_NO_CACHE`` (CLAUDE.md: "soft" for script-path waves)."""
+def test_site2_does_not_grade_degraded(script_wave, monkeypatch):
+    """Site 2 does not consult the #675 drop record (script parquets carry
+    none).  Under ``LSMS_NO_CACHE`` it serves a file this process built
+    (GH #2079; test_gh2079_script_wave_stamp.py pins the refusal)."""
     w, path, expected, frame, makes = script_wave
-    _plant(path, frame, cache_hash=expected, build_drops=[_drop(w.year)])
+    monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    with C._launch_wave_stamp(w, SCRIPT_TABLE):
+        _plant(path, frame, cache_hash=expected, build_drops=[_drop(w.year)])
     probes = []
     monkeypatch.setattr(C, "_probe_source", lambda rel: probes.append(rel) or True)
-    monkeypatch.setenv("LSMS_NO_CACHE", "1")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert list(w.grab_data(SCRIPT_TABLE)["Expenditure"]) == [123.0]

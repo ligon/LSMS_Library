@@ -1156,3 +1156,61 @@ def test_renewing_a_reviewed_make_digest_moves_no_hash(monkeypatch):
             f"{c}/_/Makefile is not in {c}.{t}'s key: a renewal's cause would not invalidate"
         monkeypatch.undo()
     R.clear_caches()
+
+
+# ---------------------------------------------------------------------------
+# GH #2079 (DECISIONS.org 0b, 2026-12-20): the script-wave launch stamp
+# ---------------------------------------------------------------------------
+
+_WAVE_STAMP_HELPERS = (
+    "lsms_library.country._script_wave_key",
+    "lsms_library.country._wave_stamp_json",
+    "lsms_library.country._launch_wave_stamp",
+    "lsms_library.country._stamp_child_env",
+    "lsms_library.country._wave_stamp_refusal",
+    "lsms_library.country._refuse_unbuildable_wave",
+    "lsms_library.country._require_wave_stamp",
+    "lsms_library.local_tools._wave_stamp_for",
+)
+# Reached only through the excluded script read gate, even unexcluded.
+_WAVE_STAMP_GATE_ONLY = {"lsms_library.country._refuse_unbuildable_wave"}
+
+
+def test_wave_launch_stamp_is_reached_and_excluded():
+    """GH #2079, structurally: the build walk reaches the stamp helpers
+    (``grab_data``, ``load_from_waves``' ``build_env`` and ``to_parquet``
+    call them), none is a closure member once excluded, and excluding them
+    drops no other callable.  ``_WAVE_STAMP_SESSION``, a per-process random
+    token, is an excluded constant: folded, no key would outlive its process."""
+    assert "_WAVE_STAMP_SESSION" in R._EXCLUDED_CONSTANTS
+    for qn in _WAVE_STAMP_HELPERS:
+        assert qn in R._EXCLUDED_CALLABLES, qn
+    with_exclusion = _closure_names(R._EXCLUDED_CALLABLES)
+    without = _closure_names(R._EXCLUDED_CALLABLES - set(_WAVE_STAMP_HELPERS))
+    reached = set(_WAVE_STAMP_HELPERS) - _WAVE_STAMP_GATE_ONLY
+    assert reached <= without, sorted(reached - without)
+    assert not set(_WAVE_STAMP_HELPERS) & with_exclusion
+    assert not (without - with_exclusion - set(_WAVE_STAMP_HELPERS))
+
+
+def test_editing_the_wave_launch_stamp_moves_no_hash(monkeypatch):
+    """GH #2079, measured: a no-op edit to each stamp helper moves no
+    fingerprint and no probed table hash (corpus probe: 0 of 559 / 2,345 /
+    45 / 38, ledger sweep-cache-20261220 section 7.3).  The stamp needs no
+    hash of its own: an edit that changes what it says makes old stamps
+    disagree, which refuses and rebuilds them.  Positive control
+    ``Country._union_waves``."""
+    import inspect
+    btf0, tch0 = _gate_probe_hashes()
+    for qn in _WAVE_STAMP_HELPERS:
+        _probe_edit(monkeypatch, inspect.unwrap(_gate_fn(qn)))
+        btf1, tch1 = _gate_probe_hashes()
+        moved = ([t for t in btf0 if btf0[t] != btf1[t]]
+                 + [k for k in tch0 if tch0[k] != tch1[k]])
+        assert not moved, f"editing {qn} moved {moved[:5]}"
+        monkeypatch.undo()
+    _probe_edit(monkeypatch, lsms_library.country.Country._union_waves)
+    btf2, _tch2 = _gate_probe_hashes()
+    assert any(btf0[t] != btf2[t] for t in btf0), "positive control failed"
+    monkeypatch.undo()
+    R.clear_caches()

@@ -4950,6 +4950,15 @@ The 2005-06 barren request, other Uganda tables and other countries retain
 their previous rules.
 This is a generated cache-ownership check, not a result about native
 absence of a season or a change to survey grain or timing.
+[2026-12-20: GH #2079 generalised this check, by ruling.  Every launch of
+any wave script now hands it the key the parent computed, and =to_parquet=
+writes that key into the file as =lsms_wave_stamp=.  A direct Wave read
+refuses a parquet without a current stamp and forces Make.  So "other Uganda
+tables ... retain their previous rules" no longer holds; =plot_features=
+(GH #1931) is one of them.  The seven crop producers are unchanged and still
+write their own key.  The read now also requires that key to agree with the
+stamp.  The per-producer list =_UGANDA_HASHED_CROP_WAVES= is gone.  Ledger
+=.coder/ledger/sweep-cache-20261220.md= section 7.3.]
 
 * Constructed empty crop columns retain declaration order (GH #1215, 2026-10-22)
 

@@ -66,6 +66,31 @@ connect this session (CONNECTION_CLOSED); every blast radius below comes from
 
 (filled per item below)
 
+**#2079 (a decision taken, with its alternative, for review):**
+1. *No-Makefile countries.*  55 script folders in 13 countries (Albania 16,
+   Tajikistan 9, Guinea-Bissau 7, Iraq 4, Timor-Leste 4, India 3,
+   Kazakhstan 3, Kosovo 2, Pakistan 2, Serbia and Montenegro 2, Guyana 1,
+   Liberia 1, South Africa 1) have no `_/Makefile`, and the direct Wave route
+   there has never built anything (a cold read returns `missing`).  A refused
+   pre-upgrade file there now RAISES `_UnbuildableScriptWave` (a subclass of
+   `_UnprovedScriptWave`), naming `Country(...).<table>()` as the route that
+   rebuilds.  Measured on the upgrade event (§7.3): 44 of 73 explicit direct
+   reads in these 13 countries go from served to that error, until one
+   `Country` call per table has run; `_market_lookup` hands the case to the
+   Country loader, so no `market=` call raises.  Taken under
+   CLAUDE.md "A Failure Must Not Read as Absence" and R7 a ("never serve the
+   old file with a warning").  Alternative: let the Wave route run the wave
+   script directly when there is no Makefile (`_build_wave_script_target`
+   already does so when `make` is absent, GH #968): that is new build
+   behaviour on the Wave route, so it was not taken without a ruling.  The
+   Country route is unaffected: it evicts these hashless files before every
+   rebuild descent (#479) and its `try_script` launches are stamped.
+2. *The offline refusal's message.*  The parent raises make's
+   `CalledProcessError`; the missing source is named only in the child's
+   traceback on stderr (measured on #1931's reproduction, recorded with that item).  Same as
+   #1281's route.  A typed error naming the source would need the parent to
+   capture or parse the child's stderr; not built.
+
 ## §7 Item records
 
 ### §7.1 GH #1069 — six cache-mechanism callables
@@ -254,5 +279,423 @@ input"; a dated bracket note now says neither holds since G9 Q2.  CLAUDE.md's
 date-parse table said `_replay_grain_audit` was "Not on this list" of excluded
 read-side callables; it is now, since #1069 (corrected in the same commit).
 
+### §7.3 GH #2079 — the general guard: a parent-supplied stamp on every script-path wave
+
+**Ruling.**  DECISIONS.org 0b (@ligon, 2026-12-20): "OVERRIDE of the
+recommended narrow fix.  The GENERAL guard now: every script-path wave
+carries a parent-supplied stamp, so a direct Wave read cannot serve a
+pre-upgrade hashless script parquet (the #1931 class).  Rides this release."
+
+**Reconciled.**  Issue body: the reproduction (Mali / Niger 2014-15
+`people_last7days`, 73 and 3 people served stale True answers on a first
+direct read), no comments.  Nothing on development addresses it; the only
+stamped producers are Uganda's seven crop leaves (#1281).
+
+**Idiosyncrasies relied on (named).**
+- Tanzania `2008-15/` is ONE folder, FOUR visits (`wave_folder_map`;
+  `Tanzania/_/CONTENTS.org`), and its `household_geovariables` /
+  `plot_geovariables` are "Logical Table Waves" declared for three of them
+  (`LogicalTableWave`, which wraps `_input_hash`).  So the stamp is
+  folder-scoped: one map, one key per declared visit, each computed through
+  `country[visit]`, so a logical visit gets its wrapped key.
+- Nigeria's PP/PH rounds share a folder (`2012Q3` + `2013Q1` -> `2012-13`);
+  same treatment.  Its 21 "other" Make recipes are `(cd ...; python T.py)`
+  with `;`, or carry an extra `:` no-op line (a grouped target); every one
+  still runs exactly one script (census below).
+- Uganda's seven `crop_production` producers compute their own
+  `_input_hash` at start and end and write it as `lsms_cache_hash`
+  (`Uganda/_/CONTENTS.org`, #1281).  They are left as they are; the gate now
+  requires that key to AGREE with the launch stamp, and that key is still what
+  exempts them from the descent eviction (#479), unchanged.
+- Albania, Tajikistan and eleven more countries have no `_/Makefile`; the
+  Country route runs their wave scripts directly (`try_script`).
+
+**Census (node step `cache-census`, base `04325397a`).**
+
+| | count |
+|---|---|
+| script-path wave folder-tables | 523 (680 visits) |
+| ... that write through `to_parquet` once, to their own target | 523 (509 bare `'<table>.parquet'`; 14 by keyword or a helper, all `to_parquet`) |
+| ... that pass their own `cache_hash=` | 7 (Uganda crop) |
+| country scripts writing a wave parquet | 0 |
+| multi-visit folder-tables | 85 (Tanzania 2008-15 x13, Nigeria 4 folders x10 + 2023-24 x8, GhanaAHIES 3 x8) |
+| folders whose country has no `_/Makefile` | 55 (Albania 16, Tajikistan 9, Guinea-Bissau 7, Iraq 4, Timor-Leste 4, India 3, Kazakhstan 3, Kosovo 2, Pakistan 2, Serbia and Montenegro 2, Guyana 1, Liberia 1, South Africa 1) |
+| wave targets with no Make rule | 6 (CotedIvoire `food_expenditures` x5, Togo 2018 `food_expenditures`) |
+| recipes a forced (`-B`) wave target runs | exactly one script for all 462 others (455 one line; 7 Nigeria with an extra `:`) -- no cascade |
+| country `var/` rules with literal wave-parquet prerequisites | 5 (all Mali: `food_coping`, `plot_inputs`, `livestock`, `plot_labor`, `people_last7days`), 11 prerequisites, all the same table |
+
+**Launch routes, all stamped.**  `_build_wave_script_target` and
+`_run_retained_wave_leaf` read the scope `grab_data` opens around its launch
+(`_launch_wave_stamp`, the target folder's visits); `_prove_empty_visits`
+opens the same scope around its retained leaf; `run_make_target`'s
+`build_env()` (both `try_make` and `try_script`, public and private
+`build_root`) hands every folder's map for the table, so a country target
+that rebuilds wave prerequisites stamps them too.  `_script_subprocess_env`
+strips an inherited stamp; the three launchers then hand their child their
+own scope's stamp, else, in a process with no launch scope of its own, the
+stamp that process was itself launched with (`_stamp_child_env`).  The last
+rung exists for Niger's `_/wave_producers.py`, which re-launches each wave
+script inside the country recipe (`_build_wave_script_target(...,
+force=True)`): without it those outputs were unstamped, and on the
+`LSMS_BUILD_BACKEND=make` route they changed the prepared wave inputs in the
+middle of the country transaction (`RuntimeError: prepared wave input
+changed during country Make build`, found by the wider test run below).
+Inheriting keeps the ancestor's key and session, so the re-launched bytes
+equal the prepared ones.  `to_parquet` stamps a write only when its resolved path ends in a name the
+map lists (`<Country>/<folder>/_/<table>.parquet`).
+
+**The stamp's key** (`_script_wave_key`): `Wave._input_hash` plus the
+country `_/Makefile` and `_/data_scheme.yml`.  Measured by reading
+`Wave._input_hash`: neither file is a Wave-key part (`binp:` takes
+`.py/.csv/.json/.txt/.tab/.tsv` only; the Country key has them as `cmake=`
+and `cscheme=`), and `_build_wave_script_target`'s docstring claim that the
+Makefile "is already in `Wave._input_hash`" is false.  Folding them into the
+STAMP (not the Wave key) moves no hash.
+
+**Design choices, and why none is a STOP class.**
+- *A separate footer key*, `lsms_wave_stamp`, not `lsms_cache_hash`:
+  `_evict_hashless_wave_caches` still evicts exactly the files it evicted
+  before (it keys on `lsms_cache_hash`), so the Country descent re-runs the
+  same scripts as before.  What make rebuilds on the Country route does not
+  change.  (Stamping `lsms_cache_hash` would have switched eviction off for
+  all 523 folders.)
+- *A refusal forces `-B`*, and the file built is checked on the same open
+  after Make (`_require_wave_stamp`); unproved -> `_UnprovedScriptWave` (a
+  `WaveInputGenerationError`, so never read as a failed build).  Before, a
+  stale candidate `continue`d without force and the post-Make loop could pick
+  it again after an mtime skip.
+- *No warm-read cost*: the gate already computed `self._input_hash(request)`
+  and read the footer; the stamp check adds two `cached_file_hash` lookups
+  and a dict lookup.  The Country warm read never reaches it.
+- *No-Makefile folders (55) cannot be rebuilt on the Wave route*: a refused
+  file there raises `_UnprovedScriptWave` naming the country route (failure,
+  never absence); a stamped file is served.  The Country route stamps their
+  outputs (`try_script`).  Running the script directly from the Wave route
+  instead is new build behaviour; listed in §6, not taken.  The refusal
+  there is `_UnbuildableScriptWave` (a subclass).  `_market_lookup` is the
+  one internal caller of a direct Wave read (`w.cluster_features()`;
+  searched: every other `self[w]` handle in `country.py` reads config,
+  `_input_hash`, a YAML-only getter, or a file its own request launched, and
+  no other module or country script reads a script-path wave through the
+  Wave API).  It catches `_UnbuildableScriptWave` and takes its existing
+  cold-wave branch (GH #1440): the Country loader, whose rebuild descent
+  evicts the hashless file (#479) and relaunches it stamped.  Without that,
+  `Country('Albania').household_roster(market='Region')` would raise after
+  the upgrade (Albania 2002-2005 `cluster_features`, Pakistan 1991).
+- *The owned-scope sibling read* (`open_ordinary_sibling`, #1748) goes
+  straight to `_require_wave_stamp`, which raises rather than rebuilds.  It
+  opens only `scope.artifacts[folder]`, set only by `scope.record` after a
+  `_run_retained_wave_leaf` inside this request's `_launch_wave_stamp`
+  (`grab_data` and `_prove_empty_visits`, the two call sites), so it never
+  opens a file this request did not launch; it raises only if the inputs
+  moved during the request.
+- *`LSMS_NO_CACHE`*: under it a launch adds the process token to the stamp,
+  and the gate serves only output this process built.  A multi-visit folder
+  is then built once per process, not once per visit (157 extra script runs
+  per all-wave request under Uganda's former rerun-per-read rule); Uganda's
+  pinned rule (a no-cache read after a warm one rebuilds) still holds.
+- *`assume_cache_fresh`*: serves `var/` and never reaches a Wave read; no
+  interaction.
+
+**Measured: the reproduction, base against head (b).**  Node steps
+`cache-plant-base` (0f9dcd51b) and `cache-plant-head` (0f9dcd51b + the
+#2079 patch), private roots, private L1.  Per cell: a cold direct Wave read,
+then the output rewritten as a pre-upgrade file (pandas metadata only, the
+first half of its rows), then a direct read of every visit of the folder;
+at head also a file carrying a stamp that names other inputs.
+
+| cell | base: hashless half-file | head: hashless | head: other-inputs stamp |
+|---|---|---|---|
+| Mali 2014-15 `people_last7days` | served 18,587 of 37,175 rows, no build | rebuilt (`-B`, once), 37,175, frame-equal to cold | same |
+| Niger 2014-15 `people_last7days` | served 13,289 of 26,579, no build | rebuilt once, 26,579, frame-equal | same |
+| Uganda 2019-20 `plot_features` | served 2,682 of 5,365, no build | rebuilt once, 5,365, frame-equal | same |
+| Nigeria 2012-13 `plot_features` (2012Q3, 2013Q1) | served 5,893 + **115** of 6,124, no build | rebuilt once for both visits, frame-equal | same |
+| Tanzania 2008-15 `housing` (4 visits) | served 3,265 / 3,924 / **1,081 of 5,010** / **0 of 4,341**, no build | rebuilt once for four visits, frame-equal | same |
+
+Every head output carries `lsms_wave_stamp` after the rebuild; the cold
+outputs did too.  Tanzania 2014-15 at base is the issue's class at its
+starkest: a visit served EMPTY, silently.
+
+**Measured: warm direct-read cost (c).**  `cache-warm2-base` / `-head`, run
+concurrently, each on the full output (rebuilt in-process first), 30 reads
+per cell after one warm-up, builds forbidden:
+
+| cell | base median ms / visit (p10-p90) | head | stamp check alone (head, median of 200) |
+|---|---|---|---|
+| Mali `people_last7days` | 344.5 (323-396) | 334.8 (317-381) | 0.136 ms |
+| Niger `people_last7days` | 292.6 (267-355) | 289.7 (275-322) | 0.152 ms |
+| Uganda `plot_features` | 108.6 (105-118) | 109.9 (107-127) | 0.180 ms |
+| Nigeria `plot_features` | 107.9 (100-116) | 107.2 (101-118) | 0.190 ms |
+| Tanzania `housing` | 48.2 (45-52) | 48.3 (46-52) | 0.138 ms |
+
+The check costs 0.14-0.19 ms (two small file hashes and a JSON parse; the
+gate already had the Wave key); the read medians move within their own
+spread.  A Country warm read never reaches it.
+
+**Hash probe (`cache-hp-2079`, `cache-hp-2079pos`).**  Head against
+63cc9a82e (0f9dcd51b changed no hash input): tables 559/559, waves
+2,315/2,345 (30 `None` both sides), btf 45/45, fwimp 21/38.  The cause is
+the edits in `grab_data` (the launch scope and the after-build check) and in
+`load_from_waves` (`build_env`), and `to_parquet` for fwimp.  This branch's
+#1069 commit already moves all 559 / 2,315 / 45 and the same 21, so the
+release pays ONE corpus-wide cold re-warm for both; shipped alone, #2079
+would cost the same.  No-op in each of the eight stamp helpers
+(`_script_wave_key`, `_wave_stamp_json`, `_launch_wave_stamp`,
+`_stamp_child_env`, `_wave_stamp_refusal`, `_refuse_unbuildable_wave`,
+`_require_wave_stamp`, `local_tools._wave_stamp_for`): 0/559, 0/2,345, 0/45,
+0/38.  Positive controls on the same patched tree: `_normalize_dataframe_index`
+559, 2,315, 45, 0; `to_parquet` 559, 2,315, 45, 21 -- so an edit to the
+function that calls `_wave_stamp_for` is seen, and `_wave_stamp_for` itself is
+not.
+
+**Tests.**  `tests/test_gh2079_script_wave_stamp.py`, 32 cases: refusal and
+forced rebuild of a hashless and an other-inputs file in the five cells and
+in all eight Uganda plot waves; one build per folder for alternating visits
+(Tanzania `household_roster`, Nigeria `plot_features`, Tanzania's logical
+`household_geovariables`); exit-0-without-output refuses and leaves the bytes;
+a failed rebuild raises and leaves inode and bytes; inputs changed during the
+build are refused; a producer key that disagrees is refused; a no-Makefile
+country refuses loudly and serves a launched file; `_market_lookup` hands that
+refusal to the Country loader and leaves the file; the `LSMS_NO_CACHE`
+session rule; the launcher hands its scope's map, else the stamp its own
+process was launched with, and an unlaunched process hands none; a
+non-launching child of `_script_subprocess_env` gets no stamp; `to_parquet`
+stamps only the named target; the Country launch map covers every folder.
+
+Runs, each in a private root on the node:
+- the 50 files that touch the script-wave machinery (`cache-2079-t3`, patch
+  `p2079e`): 1,065 passed, 2 skipped, 0 failed;
+- every other test file matching `materialize: make|!make|grab_data\(`
+  (202 files, `cache-2079-tx`, `p2079e`): 34 failed.  Three of them fail at
+  `0f9dcd51b` too (`cache-2079-txbase`): `test_gh1906_feature_audit_harness.py::test_cli_timeout_marks_country_incomplete_and_keeps_scanning`
+  (the runner's `--timeout` signal method arms `ITIMER_REAL`, which the test
+  asserts is clear; it passes under `--timeout-method=thread`),
+  `test_table_structure.py::TestCachePopulation::test_at_least_one_country_has_cached_data`
+  (an empty root), and #1069's `test_missing_codes` witness (§7.1).  The
+  other 31 were this item's.  28 were fixtures that wrote a script-path wave
+  parquet outside any launch: `test_gh1039_make_backend_no_country_rule.py`
+  (13) and `test_gh1078_food_producer_provenance.py` (3), whose fake wave
+  scripts now write the handed stamp as `to_parquet` does;
+  `test_gh1696_parcel_country_carrier.py` (6) and
+  `test_gh1696_registered_s16a.py` (5), whose plants now run inside
+  `_launch_wave_stamp`; `test_senegal_1483_s16b.py` (1), whose extracted
+  `to_parquet` namespace needed `_wave_stamp_for`.  3 were a real route,
+  Niger's `wave_producers.py` under the make backend (the hand-on above):
+  `test_niger_concatenator_refusal.py::test_make_backend_serves_every_wave_when_every_wave_builds`
+  and `test_gh1288_make_failed_recipe.py::test_healthy_niger_recipe_replaces_all_old_waves`
+  / `::test_healthy_niger_warm_make_keeps_outputs_and_exact_result`;
+- those ten files plus `test_gh2079_script_wave_stamp.py` and
+  `test_build_transform_hash.py` after the fixes (`cache-2079-tf`, `p2079f`):
+  672 passed, 2,736 skipped, 1 failed (the empty-root test);
+- the remaining 623 test files of the suite (`cache-2079-rest`, `p2079f`):
+  15,455 passed, 149 skipped, 5 xfailed, 2 failed in 48 min.  Both failures
+  are one cold Malawi 2024-25 `food_acquired` build killed by the kernel
+  (`make: *** ... Error 137`, eight workers in a 20G step):
+  `test_gh1228_malawi_cowpea_label.py::test_the_label_joins_food_acquired_in_every_wave`
+  and `test_malawi_sale_basis.py::TestDelivered::test_derived_food_tables_do_not_carry_the_column`.
+  Run alone with 18G (`cache-2079-mw-base` / `-head`): 2 passed at
+  `0f9dcd51b` and 2 passed with the patch.
+
+Pinned tests that flip by ruling, updated in place:
+`test_gh1040_wave_read_gates.py::test_site2_legacy_is_read_and_NOT_stamped`
+(now refused, still never stamped), `..::test_site2_does_not_grade_degraded_or_honour_no_cache`
+(no-cache now serves only this process's build), `test_gh803_..::test_hashless_under_data_root_is_still_trusted`
+(now refused and rebuilt), `test_gh1281_..::test_same_uganda_wave_other_table_keeps_legacy`
+(now guarded the same way).  Fixtures that planted a "current" script output
+now plant it as a launch writes it (inside `_launch_wave_stamp`, or a fake
+script that writes the handed stamp): gh1040, gh1045 footer, gh1045 Malawi
+2016, gh1071, gh1196, gh1281, gh1831, gh803, Mali `plot_inputs`, and the five
+files above.  gh1468's crosswalks: exempt (`_script_wave_key` returns `None`
+for `JSON_CACHE_METHODS`; their publishers are offline, so no launch can
+stamp one).
+
+**Measured: the make backend.**  Niger's five compilers
+(`cache-mkniger-base` at `0f9dcd51b`, `cache-mkniger-head` with `p2079f`;
+`scripts-cache/mk_niger.py`; each a private cold root, `LSMS_BUILD_BACKEND=make`,
+cold then warm `Country('Niger').<table>()`, rows and value fingerprint):
+
+| table | rows | cold s, base / head | frames, cold and warm |
+|---|---|---|---|
+| `crop_production` | 49,042 | 274.0 / 273.8 | equal |
+| `plot_inputs` | 97,353 | 309.4 / 306.2 | equal |
+| `livestock` | 30,230 | 328.9 / 321.1 | equal |
+| `plot_labor` | 53,041 | 345.8 / 341.2 | equal |
+| `people_last7days` | 125,294 | 402.3 / 398.3 | equal |
+
+No `prepared wave input changed` error at head.  On both sides the public
+root holds no script-path wave parquet afterwards (the make route builds them
+in its private transaction root); only the four YAML `sample` wave files.
+
+Three more country-built cells, the same way (`cache-mkc-base` /
+`cache-mkc-head`, `scripts-cache/mk_cells.py`, head = the final code patch
+`p2079g`): Tanzania `livestock` 6,555 rows (cold 59.6 / 60.2 s), Tanzania
+`shocks` 45,656 (86.4 / 87.8 s; the private Tanzania transactions), Mali
+`crop_production` 50,752 (191.0 / 193.1 s; the private crop-month route):
+frames equal to base, cold and warm.  Outside these eight cells the make
+backend is covered by the synthetic tests only.
+
+**Mutants, each on the new file alone, rerun on the final patch
+(`cache-2079-mut5`, `p2079f`; 31 cases):** M1 serve an unproved file -> 26
+failed; M2 refuse without forcing Make -> 22; M3 no after-build check -> 3; M4
+one visit per folder map -> 8; M6 ignore the no-cache session -> 1.  All
+caught.  M5 drop the strip of an inherited stamp in `_script_subprocess_env`
+-> 31 passed on that run: it was caught (1 failed) on the earlier design, in
+which no child inherited (`cache-2079-mut3`), and survived the hand-on (see
+below) until a test pinned the strip itself.
+Inheritance mutants (`cache-2079-mut4`, the new file plus the three Niger
+tests above, 34 cases; a no-op control passes all 34): M7 no hand-on -> 4
+failed (the launcher test and the three Niger tests); M8 an inherited stamp
+beats the launch scope -> 1 failed.  M5 rerun on this design survived (34
+passed): with the hand-on in the three launchers, the strip in
+`_script_subprocess_env` only keeps the non-launching children (make probes,
+the YAML and Other materialisers) from carrying a stamp, and no test looked
+at them.  `test_a_non_launching_child_gets_no_inherited_stamp` now pins the
+strip; with it, M5 -> 1 failed (`cache-2079-mut6`, 32 cases, a no-op control
+passes all 32).  So on the final patch: M1-M8, eight mutants, all caught.
+
+**Measured: the corpus (a).**  `cache-corpus-base` (04325397a) and
+`cache-corpus-head` (0f9dcd51b + the #2079 patch as measured, `p2079c`),
+each a private root built cold then read warm, every `data_scheme` table of
+all 38 countries through `Country` (`scripts-framework/fw_all.py`: rows, index
+levels, dtypes, null counts and a value fingerprint per column):
+
+| pass | tables | equal to base | differ |
+|---|---|---|---|
+| cold | 547 | 547 | 0 |
+| warm | 547 | 547 | 0 |
+
+The 19 tables that fail at base fail identically at head (Armenia, Nepal:
+no microdata; the messages differ only in the clone path).  No head log names
+`_UnprovedScriptWave`; so every producer and route the corpus exercises writes
+the stamp its read requires.  (Wall times are not comparable: the base warm
+pass ran beside two other builds.)  The committed patch (`p2079f`) differs
+from the measured one only in `_UnbuildableScriptWave`, the `_market_lookup`
+branch, the stamp hand-on in `_stamp_child_env`, docstrings and tests; the
+hash probe of the committed code against the measured one moves 0 of 559 /
+2,345 / 45 / 38 (`cache-hp-2079e`, `cache-hp-2079f`).  The branch fires only
+on a refusal, which a fresh root never reaches; the hand-on can only add a
+stamp to an output a re-launching producer writes, and a stamp decides
+whether a file is served or rebuilt by the same script, never what it holds.
+Neither this run nor the upgrade run below was repeated on the final patch;
+that is an argument, not a measurement.  Both ran on the default backend.
+The make backend is measured only where stated: Niger's five compilers, and
+three more cells ("Measured: the make backend", above).
+
+**Measured: the upgrade event.**  The release is head code reading a root
+base code built, which neither corpus pass sees.  `cache-upg-head`
+(0f9dcd51b + the committed patch, `p2079e`) and `cache-upg-base` (04325397a)
+each read their own copy of `cache-corpus-base`'s root
+(`scripts-cache/upgrade_2079.py`), for the 13 no-Makefile countries plus
+Nigeria, Tanzania and GhanaAHIES (multi-visit folders), in this order:
+M = `Country(c).<household table>(market='Region')` (the `_market_lookup`
+route), W1 = every script-path `(visit, table)` read directly
+(`c[visit].grab_data(t)`), C = every `data_scheme` table through `Country`,
+W2 = W1 again, N = an `LSMS_NO_CACHE=1` multi-visit `Country` call with
+`LSMS_BUILD_WORKERS=2` (the fork path; Tanzania `household_roster`, Nigeria
+`plot_features`).  Frames compared by value fingerprint, builds counted
+(`_build_wave_script_target` / `_run_retained_wave_leaf` calls, logged per
+process, so forked workers count):
+
+| | head equal to base | builds base -> head |
+|---|---|---|
+| M (16 calls) | 16 / 16 | Nigeria 10 -> 15, Tanzania 2 -> 3, GhanaAHIES 6 -> 9 (refused hashless `cluster_features`, rebuilt once); Albania and Pakistan: refused, handed to the Country loader (the new branch), served equal |
+| W1, Makefile countries (303 cells) | 303 / 303 (Nigeria's 30 `mapping` / `plots` / `units` / `individual_unit_values` cells fail at both: helper modules, not tables, no Make rule) | Nigeria 30 -> 63, Tanzania 5 -> 41, GhanaAHIES 0 -> 15: each refused folder rebuilt once with `-B` |
+| W1, no-Makefile countries (73 cells) | 29 / 73; the other **44 go from served to `_UnbuildableScriptWave`** (Albania 6, Guinea-Bissau 7, Guyana 1, India 3, Iraq 4, Kazakhstan 3, Kosovo 2, Liberia 1, Pakistan 1, Serbia and Montenegro 2, South Africa 1, Tajikistan 9, Timor-Leste 4) | 0 -> 0 |
+| C (186 tables) | 186 / 186 | Nigeria 38 = 38, Tanzania 37 = 37, GhanaAHIES 18 = 18; 0 elsewhere |
+| W2 (376 cells) | 376 / 376, Nigeria's 30 helper cells failing at both (the 44 serve again: one Country call per table heals its waves) | Tanzania 2 = 2, Nigeria 30 = 30 |
+| N (2 calls) | 2 / 2 | Nigeria 10 = 10, Tanzania 2 = 2 |
+
+So: no ordinary `Country` call changes a frame or a build count, and the
+fork-parallel no-cache path builds what base builds (workers fork, so they
+share the session token; `group_waves_by_target` keeps a folder in one
+worker).  The one behaviour that changes is the explicit direct Wave read of
+a pre-upgrade file in a no-Makefile country: it raises, naming the Country
+call, until that call has run once (§6 item 1).  Without the `_market_lookup`
+branch, M would have raised for Albania and Pakistan: refusals were logged
+inside both M calls.
+
+**What `make` rebuilds, measured directly.**  In the two corpus roots, the
+warm pass rewrote 0 of 1,160 wave parquets and 0 of 433 `var/` parquets at
+base and at head.  At head 517 wave parquets carry the stamp: every
+script-path output in the root except six whose wave also declares a YAML
+block for the table (Senegal 2018-19 and Burkina Faso 2014 / 2018-19 /
+2021-22 `food_acquired`, Tanzania 2019-20 / 2020-21 `shocks`); the YAML route
+builds and grades those (`lsms_cache_hash`), and the script gate never reads
+them.
+
 ---
+## §8 Drafts (PR body lines and close comments; nothing posted)
+
+**PR body lines** (one per issue):
+- Resolves #1069 -- six cache-mechanism callables leave every build
+  fingerprint (`_EXCLUDED_CALLABLES`); `_dvc_cache_path` by the precedence
+  test the 2026-12-20 ruling asked for (0 disagreements over 12,761
+  spellings).  One corpus-wide re-warm, shared with #2079.
+- G9 Q2 (DECISIONS.org, 2026-12-20; no issue) -- the six reviewed Make
+  digest constants leave the all-table fingerprint; a renewal now moves 0 of
+  559 / 2,345 / 45 keys (it moved 559 / 559 before).
+- Resolves #2079 -- every script-path wave launch carries a parent-supplied
+  stamp (`lsms_wave_stamp`); a direct Wave read refuses, and rebuilds with
+  `make -B`, a parquet without one or with another.  Replaces Uganda's
+  per-producer `_UGANDA_HASHED_CROP_WAVES`.  Corpus: 547 / 547 tables equal
+  to base cold and warm; the upgrade (this code over a base-built root)
+  changes no `Country` frame.  A direct Wave read of a pre-upgrade file in
+  one of the 13 countries without a `_/Makefile` now raises
+  `_UnbuildableScriptWave` until one `Country` call per table has run (§6
+  item 1).  Hash cost: none beyond #1069's one re-warm.
+
+**Close comment, #1069** (draft):
+
+> Fixed on `sweep/cache-20261220` (d70c4622f), by ruling R12 a and the
+> 2026-12-20 precedence condition.  The six (`_evict_hashless_wave_caches`,
+> `_evict_stale_country_cache`, `_replay_grain_audit`,
+> `_warm_dvc_cache_for_feature`, `read_parquet_cache_waves`, `_dvc_cache_path`)
+> are in `_EXCLUDED_CALLABLES`.  Without the exclusion the build walk reaches
+> all six; with it, none, and no other callable leaves.  `_dvc_cache_path`'s
+> condition: over every declared spelling (9,802 YAML, 1,965 wave-script,
+> 813 bare, 181 country-script), the sidecar its candidate order selects is
+> one the hash records -- 0 disagreements; the order itself is pinned
+> synthetically.  Hash probe: the change moves 559 / 559 table, 2,315 / 2,345
+> wave, 45 / 45 build and 21 / 38 framework keys once (the same set any
+> `get_dataframe` edit moves); a no-op in any of the six afterwards moves 0.
+> Tests: `tests/test_gh1069_dvc_cache_path_precedence.py`, two pins in
+> `tests/test_build_transform_hash.py`; three mutants caught.  -- Sue (cache owner)
+
+**Close comment, #2079** (draft):
+
+> Fixed on `sweep/cache-20261220` (HEAD_2079), by ruling 0b (2026-12-20):
+> the general guard, not the narrow per-producer fix.  Every launch of a wave
+> script now hands the child the key its parent computed (`Wave._input_hash`
+> plus the country `_/Makefile` and `_/data_scheme.yml`, one per visit of the
+> folder), and `to_parquet` writes it into the file as `lsms_wave_stamp`.  A
+> direct Wave read serves a script-path parquet only when that stamp names
+> the visit's current key; otherwise it refuses, forces `make -B` and checks
+> the file it then opens.  An old file is never stamped on read.  Uganda's
+> #1281 per-producer stamp is folded into it.
+> - The reproduction, as a planted pre-upgrade half-file in private roots:
+>   base serves Mali 2014-15 `people_last7days` 18,587 of 37,175 rows and
+>   Niger 13,289 of 26,579 with no build; head rebuilds once and returns the
+>   cold frame.  Same for Uganda 2019-20 `plot_features`, Nigeria 2012-13
+>   `plot_features` (two visits, one build) and Tanzania 2008-15 `housing`
+>   (four visits, one build; base served the 2014-15 visit empty).  A stamp
+>   naming other inputs is refused the same way.
+> - The corpus, every table of 38 countries through `Country`, cold then
+>   warm: 547 / 547 frames equal to base on each pass.  The upgrade event
+>   (this code reading a base-built root): no `Country` frame changes, and
+>   no `Country` call builds more than base.  What changes: a direct Wave
+>   read of a pre-upgrade file in a country with no `_/Makefile` (13
+>   countries, 44 of 73 such reads) raises `_UnbuildableScriptWave`, naming
+>   the `Country(...)` call that rebuilds, until that call has run once;
+>   `market=` lookups hand that case to the Country loader.
+> - `LSMS_NO_CACHE`: a script-path wave file is served only if this process
+>   built it.  `assume_cache_fresh`: serves `var/` and never reaches the
+>   gate.  Warm cost of the check: 0.14-0.19 ms per visit.
+> - Hash: no move beyond the one corpus re-warm #1069 already pays; a no-op
+>   in any of the eight stamp helpers moves 0 of 559 / 2,345 / 45 / 38.
+> - Tests: `tests/test_gh2079_script_wave_stamp.py` (32), and pins or
+>   fixtures updated in 14 files; the whole suite was run in four parts in
+>   private roots, and every failure was traced (ledger §7.3).  Eight
+>   mutants, all caught.  -- Sue (cache owner)
+
+
 ### Phase 3 — verification (fill at task end)

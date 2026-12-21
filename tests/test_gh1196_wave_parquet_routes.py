@@ -7,6 +7,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from contextlib import nullcontext
 
 from lsms_library import country as C
 from lsms_library import local_tools as lt
@@ -61,10 +62,13 @@ def _native(wave, shape='multi', missing=True, policy=pd.NA):
     return f
 
 
-def _plant(path, frame, expected, stamp):
+def _plant(path, frame, expected, stamp, wave=None, table=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    return lt.to_parquet(frame, path, absolute_path=True,
-                         **({'cache_hash': expected} if stamp else {}))
+    # GH #2079: a script output is served only with its launch stamp, which
+    # a producer writes inside the launch scope (no-op for a YAML table).
+    with (C._launch_wave_stamp(wave, table) if wave is not None else nullcontext()):
+        return lt.to_parquet(frame, path, absolute_path=True,
+                             **({'cache_hash': expected} if stamp else {}))
 
 
 @pytest.mark.parametrize('route,shape', [('yaml', 'plain'), ('yaml', 'multi'), ('script', 'multi')])
@@ -73,7 +77,7 @@ def _plant(path, frame, expected, stamp):
 @pytest.mark.parametrize('stamp', [False, True])
 def test_actual_wave_recorded_policy(private_root, monkeypatch, route, shape, policy, missing, stamp):
     w, table, path, expected = _wave(route, monkeypatch)
-    prepared = _plant(path, _native(w, shape, missing, policy), expected, stamp)
+    prepared = _plant(path, _native(w, shape, missing, policy), expected, stamp, w, table)
     got = w.grab_data(table)
     _exact(prepared, got)
     assert lt.read_parquet_cache_hash(path) == (expected if stamp or route == 'yaml' else None)
@@ -186,11 +190,12 @@ def test_same_stream_survives_actual_atomic_path_replacement(private_root, tmp_p
         path, expected = tmp_path / 'target.parquet', 'synthetic'
         original = _frame()
         invoke = lambda: lt.get_dataframe(path)
+        w = table = None
     else:
         w, table, path, expected = _wave(route, monkeypatch)
         original = _native(w)
         invoke = lambda: w.grab_data(table)
-    prepared = _plant(path, original, expected, True)
+    prepared = _plant(path, original, expected, True, w, table)
     replacement = path.with_name('replacement.parquet')
     other = original.copy(deep=True)
     other.iloc[0, 0] = 9876.
