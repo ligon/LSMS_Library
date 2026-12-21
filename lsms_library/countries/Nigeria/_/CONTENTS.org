@@ -2100,6 +2100,42 @@ not resolve a cover/agriculture disagreement by choosing one; and never
 infer non-cultivation from a missing plot record.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+* 2026-12-21 -- W4 cultivation screen against W5's five-season recall (GH #2177)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Nigeria table reads either answer (see the W1/W2 entry above).
+
+W4 (2018-19) and W5 (2023-24) each open =sect11a_planting= with =ag1=, "Did
+members of this household cultivate any crops including tree crops?", for
+the current season.  W5 adds a retrospective: =ag1a= "...in the last 5 ag
+season?" and, if Yes, =ag1b__1= ... =ag1b__5= for 2022/23 back to 2018/19.
+So the 2018/19 season is answered twice: at the time (W4 =ag1=) and five
+years later (W5 =ag1a= No for all five seasons, else =ag1b__5=).  These are
+different instruments and different recall lengths.
+
+Counted on 2026-12-21 from the raw files on native =hhid=, before any panel
+walk: W4 holds 5,070 households (=ag1= Yes 3,512, No 1,539, blank 19), W5
+4,771 (=ag1a= Yes 3,116, No 1,655), and 4,761 are in both.  The table is
+GH #2177's, reproduced exactly:
+
+| W4 2018/19 answer | W5 recalls 2018/19 Yes | W5 recalls No |
+|-------------------+------------------------+---------------|
+| Yes               |                  2,453 |           890 |
+| No                |                    308 |         1,109 |
+| blank             |                      0 |             1 |
+
+On the full 4,761, 619 households that said Yes in W4 answer =ag1a= No in
+W5, i.e. no cultivation in any of the five seasons.  GH #2177's 606 (and
+its 873 / 303) are on its 4,688 households with both planting and
+post-harvest histories; they are reported there and not re-measured here.
+
+Rule for a future reader: keep the contemporaneous answer and the recall
+as separate variables with their survey round and reference season, never
+use the recall to fill a blank or overwrite a direct W4 report, and treat
+disagreement as a source discrepancy (late planting, household change and
+recall can all produce it), not a reader error.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * plot_features (GH #167)
 
 Lasting plot characteristics from the post-planting Agriculture
