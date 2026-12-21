@@ -6409,21 +6409,24 @@ question is which contact that date records.  The cover fields, read on
   3,305.  The cover's one date is not labelled with a visit, so it cannot
   be taken as the food interview's date when one household was fully
   interviewed at the second visit and another at the first.  (The
-  agricultural cover =AGSEC1= carries the same date on 2,619 of 2,622 shared
-  households: "2015-16 housing: recorded agriculture identity fallback
-  (GH #1290)" above.)
+  agricultural cover =AGSEC1= carries the same date on all 2,619 of the
+  2,622 shared households where both record one: "2015-16 housing: recorded
+  agriculture identity fallback (GH #1290)" above.)
 - *2018-19*: the printed household cover (=2018-19/Documentation/unps_hhq.pdf=,
   PDF pp. 1-2) asks the type of interview (full or half), the visit type
   (first or second) and a response code per visit; the release has none of
-  them, only =response_status= ("Completed Full Interview" on all 3,176) and
-  =s1bq02=.  Compared with the served date, =s1bq02='s day is the same on
-  2,514 households, one day earlier on 65 (mostly at 23:00, which suggests a
-  clock several hours behind local time; the same-day times cluster at 01:00
-  to 05:00, implausible as local interview hours), 150 to 210 days later on
-  421 (served date April to August 2018, =s1bq02= November 2018 to
+  them, only =response_status= ("Completed Full Interview" on all 3,176),
+  =s1bq07b= (a reason the household could not complete the survey, recorded
+  for one household) and =s1bq02=.  Compared with the served date,
+  =s1bq02='s day is the same on 2,514 households, one day earlier on 65
+  (22 of them at 23:00, the rest spread over the day), 150 to 210 days later
+  on 421 (served date April to August 2018, =s1bq02= November 2018 to
   February 2019), 150 to 210 days earlier on 101, and otherwise scattered
-  (73).  So on about one household in six the two fields record contacts
-  half a year apart; which is the full interview is not established.
+  (75).  The same-day times cluster at 01:00 to 05:00 (1,886 of 2,514),
+  implausible as local interview hours, so the time zone of =s1bq02='s
+  clock is not known.  On about one household in six the two fields record
+  contacts half a year apart; which is the full interview is not
+  established.
 - *2013-14*: =AGSEC1='s =day_v1= / =month_v1= / =year_v1= and =_v2= date the
   agricultural visits, and =a1bq7= is the agriculture visit 2 response code.
   They date the agricultural contacts, not the household questionnaire;
