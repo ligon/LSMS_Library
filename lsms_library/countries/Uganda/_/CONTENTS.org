@@ -8726,6 +8726,63 @@ on 93; 2018-19 A: December 2017 3,443, January 2018 567; 2019-20 A: December
 A January in the season's own year is served as recorded. Tests:
 =tests/test_gh2230_uganda_harvest_year.py=.
 
+* people_last7days: seven-day work, person by person; the counts are members_present_last7days (GH #2183, P6, 2026-12-21)
+
+Breaking change ("switch now"). =people_last7days= served household counts of
+people present in the last 7 days (=Men=, =Women=, =Boys=, =Girls=, from
+GSEC14 / GSEC15A / GSEC15) at =(i, t)=. That name is now person-level work,
+as in the other ISA countries: one row per person the activity module holds,
+=(t, i, pid)= (served =(i, t, v, pid)=, =v= from =sample()=), with nullable
+booleans =wage_work= (Q4), =SOB_work= (Q6 runs a business OR Q8 helps unpaid
+in a household business; Malawi's IHS4 =SOB_work= reads the same pair),
+=farm_work= (Q12 the household's farm) and =working_age=. The household
+counts are =members_present_last7days=, built by the same YAML blocks and the
+same hook (renamed =uganda.members_present_last7days=); served frames
+=assert_frame_equal= to the old table with and without =market='Region'=
+(15,382 rows), and its parquet keeps the old content hash.
+
+| wave    | file         | wage / own business / unpaid help / farm     | module floor (form header)   |
+|---------+--------------+----------------------------------------------+------------------------------|
+| 2005-06 | GSEC7 (7A)   | =hh7q2= / =hh7q4= (own account or household business) / -- / =hh7q3= | 5 and older        |
+| 2009-10 | GSEC8        | =h8q04= / =h8q06= / =h8q08= / =h8q12=         | 5 years and above            |
+| 2010-11 | GSEC8        | =h8q4= / =h8q6= / =h8q8= / =h8q12=            | 5 years and above            |
+| 2011-12 | GSEC8        | the same                                     | 5 years and above            |
+| 2013-14 | GSEC8_1      | the same                                     | 10 years and above           |
+| 2015-16 | gsec8        | the same                                     | 10 years and above           |
+| 2018-19 | GSEC8        | =s8q04= / =s8q06= / =s8q08= / =s8q12=         | 10 years and above           |
+| 2019-20 | HH/gsec8     | the same                                     | 10 years and above           |
+
+Idiosyncrasies:
+- A skipped question is NA, never False; a code other than 1 Yes / 2 No is
+  refused. =SOB_work= is True if either question is Yes, False only if both
+  are No.
+- 2005-06 has no GSEC8 activity block (its GSEC8 is a roster of wage jobs, see
+  "earnings: a blank is not a zero"); Section 7A cols 2-4 ask the same three
+  activities and are complete (13,423 rows, no blank).
+- =working_age= is the GSEC2 stated age (=h2q9= in 2005-06, =h2q8= after) at
+  or above the form's floor, NA where the age is unknown. 2011-12's ages of 99
+  with no birth year are unknown (the U14 ruling, "household_roster: 2011-12
+  ages of 99"): 4 people. Against the served =household_roster= =Age= it
+  differs on 28 rows (2010-11 18, 2011-12 10), all where the stated age is
+  blank and =age_handler= derives an age from the birth date; NA here.
+- 2013-14's GSEC8_1 holds every member aged 5 and over although the form is
+  for 10 and over: 2,872 rows aged 5-9, 2,866 of them blank on all four
+  questions, served with NA flags and =working_age= False.
+- 2018-19's GSEC8 holds only members aged 16 and over (minimum roster age 16,
+  8,723 rows for 3,180 households) though its form says 10: 3,252 roster
+  members aged 10 and over have no row (2,612 of them under 15).
+- Elsewhere roster members at or above the floor with no activity row: 2005-06
+  414, 2009-10 1,049, 2010-11 2,106, 2011-12 1,935, 2013-14 0, 2015-16 2,
+  2019-20 46. They are not served (no row, not False).
+- Hours and industry are not served yet.
+
+Measured cold in private roots (=people_last7days()=, head): 99,592 built,
+99,578 served -- =_finalize_result='s =dropna(how='all')= drops the 14 rows
+with every answer blank and no known age (2009-10 1, 2010-11 9, 2011-12 1,
+2013-14 3). Served per wave 13,423 / 13,804 / 12,589 / 13,594 / 14,748 /
+11,504 / 8,723 / 11,193. Every served =(t, i, pid)= is in the served
+=household_roster=. Tests: =tests/test_gh2183_uganda_people_last7days.py=.
+
 * plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
 
 2018-19 =AGSEC2A= =s2aq3_1a= / =AGSEC2B= =s2aq03_1= ask whether a parcel's

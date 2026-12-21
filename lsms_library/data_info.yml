@@ -118,8 +118,9 @@ Index Info:
     food_quantities: (t, v, i, j, u, s)
     # GH #496: register so Feature() assembles a named MultiIndex instead of
     # collapsing to a single object-tuple Index.  livestock is homogeneous
-    # across countries; people_last7days is (t,v,i,pid) for all but Uganda
-    # (reduced to (t,v,i) -- handled as a reduced-index country).  The other
+    # across countries; people_last7days is (t,v,i,pid) everywhere (Uganda
+    # since GH #2183; its household counts are `members_present_last7days`,
+    # a one-country table).  The other
     # plot-level ag features (crop_production, plot_labor, plot_inputs) are
     # registered at the end of this block; their per-country NAME divergence
     # (plot vs plot_id, crop vs j) is handled DECLARATIVELY by `level_aliases`

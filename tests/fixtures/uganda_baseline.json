@@ -86,6 +86,30 @@
       2
     ]
   },
+  "2005-06/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "e92222d05f5aa54566060360a0594fd1ead3e2520d54b7cd844052ff9d292086",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      13423,
+      4
+    ]
+  },
   "2005-06/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -207,6 +231,30 @@
     "shape": [
       2975,
       1
+    ]
+  },
+  "2009-10/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "53cc60f47a30f21398c74dab3f684f1bd91d0ee81d558e255a514b4159ee0ed9",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      13805,
+      4
     ]
   },
   "2009-10/_/shocks.parquet": {
@@ -338,6 +386,30 @@
       2
     ]
   },
+  "2010-11/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "472fd9ea0c6d91f0539b80a2a312d09e70c1d5748275567379d7a7ebe0c9450c",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      12598,
+      4
+    ]
+  },
   "2010-11/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -463,6 +535,30 @@
     "shape": [
       2850,
       1
+    ]
+  },
+  "2011-12/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "9892c98149cdfb7268498011b8869d1cefcd9d456230580c24985b6a522fc80e",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      13595,
+      4
     ]
   },
   "2011-12/_/shocks.parquet": {
@@ -592,6 +688,30 @@
       1
     ]
   },
+  "2013-14/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "d7d8c19c6fc3f0fa985cb4aecb266652fb6bc04514e6cb23f6c66986929ab683",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      14751,
+      4
+    ]
+  },
   "2013-14/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -715,6 +835,30 @@
     "shape": [
       3305,
       1
+    ]
+  },
+  "2015-16/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "168763075764124020f93603b3b055016580ac8196ae82cfb3a33b72f97edea8",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      11504,
+      4
     ]
   },
   "2015-16/_/shocks.parquet": {
@@ -842,6 +986,30 @@
       1
     ]
   },
+  "2018-19/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "5dfd6c39c2f130f154724ffbecf834028a2df94044ce49e1016a1bd07c3def5a",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      8723,
+      4
+    ]
+  },
   "2018-19/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -965,6 +1133,30 @@
     "shape": [
       3098,
       1
+    ]
+  },
+  "2019-20/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "0a0ff6295632c1c855661cf41cb8db044ecd1a4366c03c7e99d02a202fe757a6",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      11193,
+      4
     ]
   },
   "2019-20/_/shocks.parquet": {
@@ -1425,6 +1617,29 @@
       2
     ]
   },
+  "var/members_present_last7days.parquet": {
+    "columns": [
+      "Boys",
+      "Girls",
+      "Men",
+      "Women"
+    ],
+    "content_hash": "44455b3c557f3ecdbd3dd48e31a78f2937f15d379dd7d4a74ba48b3767a6c6f9",
+    "dtypes": {
+      "Boys": "float64",
+      "Girls": "float64",
+      "Men": "float64",
+      "Women": "float64"
+    },
+    "index_names": [
+      "i",
+      "t"
+    ],
+    "shape": [
+      15471,
+      4
+    ]
+  },
   "var/nutrition.parquet": {
     "columns": [
       "Calcium",
@@ -1475,24 +1690,25 @@
   },
   "var/people_last7days.parquet": {
     "columns": [
-      "Boys",
-      "Girls",
-      "Men",
-      "Women"
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
     ],
-    "content_hash": "44455b3c557f3ecdbd3dd48e31a78f2937f15d379dd7d4a74ba48b3767a6c6f9",
+    "content_hash": "5570a851ffd4c98eb1b83cf0ce7fb0ba2129484a8a18fc3047013be58ce1e204",
     "dtypes": {
-      "Boys": "float64",
-      "Girls": "float64",
-      "Men": "float64",
-      "Women": "float64"
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
     },
     "index_names": [
+      "t",
       "i",
-      "t"
+      "pid"
     ],
     "shape": [
-      15471,
+      99592,
       4
     ]
   },

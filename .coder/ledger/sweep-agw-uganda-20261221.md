@@ -248,3 +248,114 @@ year read for slot 2; Y5 column order.
   NA outside a window (e.g. reference year -1 .. +2) and count. Recommend
   (a): a consumer bounding completion dates can apply its own window, and
   12 of 69,512 rows. Cost of (b): a window per wave, one test, one re-warm.
+
+---
+
+## #2183 -- people_last7days becomes person-level work ("switch now")
+
+### Idiosyncrasy named (CONTENTS.org read first)
+
+- The old table is the GH #323 member/visitor case: from 2018-19 GSEC15A is
+  long (two rows per household, `CEA01`), and the `_category` myvar plus the
+  hook select the member rows. Renamed, not touched: the hook is now
+  `uganda.members_present_last7days` (a module function named after a table
+  is applied as that table's hook, so no function may keep the old name).
+- 2005-06's GSEC8 is a roster of wage jobs (#2182), so 2005-06 reads Section
+  7A cols 2-4 of GSEC7 (complete, 13,423 rows).
+- The module floor changes: Section 8 "for all household members 5 years and
+  above" to 2011-12, "10 years and above" from 2013-14 (form headers,
+  `out/agwu-meta/*.pdf.txt`). 2013-14's GSEC8_1 still holds members aged 5-9
+  (2,872, 2,866 all blank). 2018-19's GSEC8 holds only members aged 16+
+  (minimum roster age 16; 3,252 roster members aged 10+ have no row) though
+  its form says 10.
+- 2011-12 ages of 99 with no birth year are unknown (U14 ruling, #2068): 4
+  GSEC8 people get `working_age` NA.
+- 2009-10 spells the questions `h8q04/06/08`; later waves `h8q4/6/8`, then
+  `s8q04/06/08/12` from 2018-19.
+
+### Measured (cold, private roots; base `agwu-b0` at `8034b77db`, head WIP step `agwu-w4`/`agwu-w5`)
+
+- `members_present_last7days()` (head) vs `people_last7days()` (base):
+  `assert_frame_equal`, 15,382 rows, index `(i, t, v)`; with
+  `market='Region'` too (`(i, t, m)`, base read warm in `agwu-b0`).
+  `var/members_present_last7days.parquet` fingerprint = the old
+  `var/people_last7days.parquet` pin (content hash `44455b3c...`, 15,471 x 4).
+- `people_last7days()` (head): 99,592 built, 99,578 served (14 all-blank
+  rows with no age dropped by `_finalize_result`'s `dropna(how='all')`);
+  served index `(i, t, v, pid)`, all four flags `boolean`. Per wave served:
+  13,423 / 13,804 / 12,589 / 13,594 / 14,748 / 11,504 / 8,723 / 11,193.
+- Key join: 100% of served `(t, i, pid)` are in the served
+  `household_roster`, every wave.
+- `working_age` vs served roster `Age >= floor`: 28 rows differ (2010-11 18,
+  2011-12 10), all NA here where `age_handler` derives an age from the birth
+  date; 0 rows where both are set and differ.
+- Tallies (True, False, NA) per wave, helper level, are pinned in
+  `test_held_wave`.
+- `Feature('people_last7days')(['Uganda', 'Tanzania', 'Malawi'])` (step
+  `agwu-w6`): 400,590 rows (Uganda 99,578, Tanzania 29,179, Malawi 271,833),
+  index `(country, t, v, i, pid)`, the four flags `boolean` across all
+  three; `pa.Table.from_pandas` and `to_parquet` succeed and round-trip
+  400,590 rows. Uganda carries no hours, industry or `Derivation`.
+- Fixture: `var/people_last7days.parquet` entry moved unchanged to
+  `var/members_present_last7days.parquet`; the new `var/people_last7days`
+  (99,592 x 4, all `boolean`) and its 8 wave parquets pinned.
+- An earlier WIP wrote the flags with `.to_numpy()`, which hands an object
+  column to the parquet writer as TEXT (`string` dtype in every wave with a
+  blank); caught by the synthetic dtype test, fixed with `.array`, pinned by
+  `test_the_flags_stay_boolean_through_a_parquet`.
+
+### Tests (WIP, step `agwu-w6`)
+
+`test_gh2183` with `test_schema_consistency`, `test_gh2230`, `test_gh2182`,
+`test_feature_vocabulary`, `test_feature_required_index`,
+`test_no_v_join_declarative`, `test_derivations`, `test_gh1204`: 492 passed.
+`test_uganda_323_grain` (moved to `members_present_last7days`): passed.
+
+### §6 questions (#2183)
+
+- **Q4 (2018-19 members aged 10-15).** The 2018-19 GSEC8 release holds only
+  members aged 16 and over (3,252 roster members aged 10+ have no row;
+  2,612 of them under 15), though its form says 10 and above. Options: (a) as
+  committed, no row; (b) serve every roster member at or above the floor,
+  NA flags where the activity file has no row. Recommend (a), plus the
+  residual issue below. Cost of (b): a roster-driven row set in all waves
+  (it would also add 414-2,106 rows per earlier wave), one re-warm.
+- **Q5 (working_age from the stated age).** 28 rows (2010-11 18, 2011-12 10)
+  have a blank stated age but a birth date from which `household_roster`
+  derives an `Age`; `working_age` is NA there. Options: (a) as committed,
+  stated age; (b) reproduce the roster's `age_handler` result in the wave
+  scripts (birth-date columns plus the interview date). Recommend (a) now.
+- **Q6 (2013-14 children aged 5-9).** GSEC8_1 carries 2,872 of them, 2,866
+  blank on all four questions (the form is for 10+). Served with NA flags
+  and `working_age` False. Options: (a) keep (as committed); (b) drop rows
+  below the floor that answer nothing. Recommend (a): the row says who was
+  not asked.
+- **Q7 (SOB_work = Q6 OR Q8 registration).** A disjunction of two survey
+  answers. Malawi's IHS4 `SOB_work` reads the same pair (hh_e08 + hh_e09)
+  and is unregistered; this follows that precedent. Options: register a key
+  `Uganda::people_last7days::sob-q6-or-q8` (and Malawi's twin), or not.
+  Recommend a cross-country decision rather than a one-country key.
+- **Q8 (hours and industry).** Not served; GSEC8's hours and industry
+  questions were not examined in this lane. Recommend a follow-up issue.
+
+### Release note (breaking)
+
+- **Uganda (breaking, #2183).** `Country('Uganda').people_last7days()` now
+  returns person-level seven-day work -- `wage_work`, `SOB_work`, `farm_work`
+  and `working_age`, nullable booleans, one row per person, index
+  `(i, t, v, pid)` -- like the other ISA countries, and
+  `Feature('people_last7days')` now includes Uganda. The household counts it
+  used to return (`Men`, `Women`, `Boys`, `Girls`) are
+  `members_present_last7days()`, with the same values.
+
+### Residual issue drafts (#2183)
+
+- "Uganda 2018-19 GSEC8 holds no member under 16. The 2018-19 labour
+  section's form is for members aged 10 and above, as in 2013-14 to
+  2019-20, but the release's GSEC8 has a row for no one under 16 (minimum
+  roster age 16; 3,252 roster members aged 10+ absent, against 46 in
+  2019-20). Check whether another 2018-19 file holds the 10-15-year-olds, or
+  whether the release dropped them."
+- "Uganda people_last7days: hours and industry. GSEC8 asks hours and the
+  industry of the main and secondary jobs; decide whether and how they map
+  onto `wage_hrs` / `SB_hrs` / `farm_hrs` / `Industry`."

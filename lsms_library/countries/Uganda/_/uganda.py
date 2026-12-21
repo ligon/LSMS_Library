@@ -233,8 +233,11 @@ def _provenance_comm_ea():
 _P7_MEMBER_CATEGORY = 'Household members'
 
 
-def people_last7days(df):
+def members_present_last7days(df):
     """Keep the HOUSEHOLD-MEMBER rows of a long-form GSEC15A (GH #323).
+
+    The table was served as ``people_last7days`` until GH #2183 moved that
+    name to person-level seven-day work; its values are unchanged.
 
     The question ("how many people were present in the last 7 days?") is asked
     separately for household MEMBERS and for VISITORS.  Through 2013-14 the two
@@ -280,7 +283,7 @@ def people_last7days(df):
         keep = cat == _P7_MEMBER_CATEGORY
         if not keep.any():
             raise ValueError(
-                f"people_last7days: no rows with _category == "
+                f"members_present_last7days: no rows with _category == "
                 f"{_P7_MEMBER_CATEGORY!r}; observed categories are "
                 f"{sorted(cat.unique())}.  The source's member/visitor label "
                 f"changed -- fix the filter rather than letting the (i, t) "
@@ -290,7 +293,7 @@ def people_last7days(df):
     if not df.index.is_unique:
         n_dup = int(df.index.duplicated().sum())
         raise ValueError(
-            f"people_last7days: {n_dup} duplicate rows on the declared index "
+            f"members_present_last7days: {n_dup} duplicate rows on the declared index "
             f"{list(df.index.names)}.  Uganda's post-2018 GSEC15A is LONG "
             f"(one row per member/visitor category); declare CEA01 as the "
             f"`_category` myvar so this hook can select the member rows.  "
@@ -298,6 +301,116 @@ def people_last7days(df):
             f"half the households (GH #323)."
         )
     return df
+
+
+
+
+# ---------------------------------------------------------------------------
+# people_last7days: seven-day work, person by person (GH #2183, "switch now")
+# ---------------------------------------------------------------------------
+#
+# One row per person the activity module holds, at (t, i, pid), with the same
+# columns as the other ISA countries: wage_work, SOB_work, farm_work (nullable
+# booleans; a skipped question is NA, never False) and working_age (roster
+# age at or above the module's own floor; NA where the age is unknown).  The
+# household counts of people present in the last 7 days that this table name
+# used to serve are now `members_present_last7days`, unchanged.
+#
+# Sources (questions asked of each member, "even if it was for only one hour"):
+#   2009-10 .. 2015-16  GSEC8 Q4 wage / Q6 own business / Q8 unpaid help in a
+#                       household business / Q12 the household's farm
+#                       (h8q04/06/08/12 in 2009-10, h8q4/6/8/12 after);
+#   2018-19, 2019-20    the same questions, s8q04 / s8q06 / s8q08 / s8q12;
+#   2005-06             GSEC7 (Section 7A) col 2 wage employment (hh7q2),
+#                       col 3 agriculture incl. own farm (hh7q3), col 4
+#                       non-farm self-employment incl. family workers (hh7q4).
+# SOB_work is Q6 OR Q8 (own business, or unpaid help in a household business;
+# Malawi's IHS4 SOB_work reads the same pair, hh_e08 + hh_e09), True if either
+# is Yes, False only if both are No, NA otherwise.
+# The module floor is the questionnaire's: Section 8 "for all household
+# members 5 years and above" in 2009-10 to 2011-12 (2005-06 Section 7: 5 and
+# older), "10 years and above" from 2013-14.  The 2018-19 release holds only
+# members aged 16 and over (CONTENTS.org), so every row it has is of age.
+# 2011-12: a stated age of 99 with no birth year is unknown (GH #2068, U14 --
+# the household_roster ruling), so working_age is NA there.
+PEOPLE_LAST7DAYS_SOURCES = {
+    '2005-06': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['hh7q2'], 'sob': ['hh7q4'],
+                'farm': ['hh7q3'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q9', 'floor': 5},
+    '2009-10': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q04'], 'sob': ['h8q06', 'h8q08'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5},
+    '2010-11': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5},
+    '2011-12': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5,
+                'age_99_year': 'h2q9c'},
+    '2013-14': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 10},
+    '2015-16': {'hhid': 'hhid', 'pid': 'pid', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'hhid', 'r_pid': 'pid', 'age': 'h2q8', 'floor': 10},
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID', 'wage': ['s8q04'], 'sob': ['s8q06', 's8q08'],
+                'farm': ['s8q12'], 'r_hhid': 'hhid', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 10},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid', 'wage': ['s8q04'], 'sob': ['s8q06', 's8q08'],
+                'farm': ['s8q12'], 'r_hhid': 'hhid', 'r_pid': 'pid', 'age': 'h2q8', 'floor': 10},
+}
+
+
+def _yes_no(series, where):
+    """1 Yes / 2 No -> nullable boolean; a blank stays NA; any other code is refused."""
+    s = pd.to_numeric(series, errors='raise')
+    bad = s.notna() & ~s.isin([1, 2])
+    if bad.any():
+        raise ValueError(f'Uganda people_last7days {where}: codes outside 1 Yes / 2 No: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return s.map({1: True, 2: False}).astype('boolean')
+
+
+def _any_yes(frame, cols, where):
+    """Kleene OR of several Yes/No questions: True if any Yes, False if all No."""
+    out = _yes_no(frame[cols[0]], f'{where} {cols[0]}')
+    for c in cols[1:]:
+        out = out | _yes_no(frame[c], f'{where} {c}')
+    return out
+
+
+def people_last7days_for_wave(wave, activity, roster):
+    """One wave of person-level seven-day work (GH #2183).
+
+    ``activity`` is the wave's activity module (GSEC8 / GSEC8_1 / GSEC7) and
+    ``roster`` its GSEC2, both read with ``convert_categoricals=False``.
+    Returns a frame indexed ``(t, i, pid)`` -- the ids formatted as the
+    roster's YAML ``idxvars`` are (``format_id``) -- with ``wage_work``,
+    ``SOB_work``, ``farm_work`` and ``working_age`` (nullable booleans).
+    """
+    src = PEOPLE_LAST7DAYS_SOURCES[wave]
+    i = activity[src['hhid']].map(format_id)
+    pid = activity[src['pid']].map(format_id)
+    if i.isna().any() or pid.isna().any():
+        raise ValueError(f'Uganda people_last7days {wave}: a blank household or person id')
+    out = pd.DataFrame({
+        # `.array` keeps the nullable boolean; `.to_numpy()` would hand an
+        # object column (True / False / NA) to the parquet writer as text.
+        'wage_work': _any_yes(activity, src['wage'], wave).array,
+        'SOB_work': _any_yes(activity, src['sob'], wave).array,
+        'farm_work': _any_yes(activity, src['farm'], wave).array,
+    }, index=pd.MultiIndex.from_arrays([[wave] * len(activity), i.to_numpy(), pid.to_numpy()],
+                                       names=['t', 'i', 'pid']))
+    r_key = pd.MultiIndex.from_arrays([[wave] * len(roster),
+                                       roster[src['r_hhid']].map(format_id).to_numpy(),
+                                       roster[src['r_pid']].map(format_id).to_numpy()])
+    age = pd.to_numeric(roster[src['age']], errors='coerce')
+    if src.get('age_99_year'):
+        year = pd.to_numeric(roster[src['age_99_year']], errors='coerce')
+        no_year = year.isna() | (year == 9999) | ~year.between(1900, 2100)
+        age = age.mask((age == 99) & no_year)
+    age = pd.Series(age.to_numpy(), index=r_key)
+    age = age[~age.index.duplicated(keep=False)]     # an ambiguous roster key gives no age
+    a = age.reindex(out.index)
+    working = (a >= src['floor']).astype('boolean')
+    working[a.isna().to_numpy()] = pd.NA
+    out['working_age'] = working
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda people_last7days {wave}: repeated (i, pid) in the activity file')
+    return out
 
 
 def cluster_features(df):
