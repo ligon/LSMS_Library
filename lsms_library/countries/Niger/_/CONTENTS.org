@@ -5506,3 +5506,133 @@ remainder: Niger 2021-22 2 (1 heap against heap), 2018-19 none, as the issue cou
 price one cut at the other's price.  This country's =u= table keeps the four meat units apart.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-20 -- =plot_features= for the ECVMA visits alone is the declared empty frame (GH #1944)
+
+*Idiosyncrasy.*  =plot_features= is EHCVM-only: 2011-12 and 2014-15 have no
+wave script and no YAML block, and the country compiler =_/plot_features.py=
+skips them and reads the two EHCVM wave outputs (see "Every country
+concatenator refuses a missing wave", above).  So a request for only the
+ECVMA visits has nothing to build, yet before this change it reached that
+compiler: in a fresh data root =Country('Niger').plot_features(waves=['2011-12'])=
+(or =['2014-15']=, or both) raised =CalledProcessError=, because the compiler
+read =2018-19/_/plot_features.parquet= that nothing had built; a root already
+holding the all-waves table answered 0 rows.
+
+*What is served now.*  On the default backend such a request is answered with
+the declared empty frame, =(t, v, i, plot_id)= with the nine declared columns,
+without running the compiler or opening =sample()=.  The proof is the reviewed
+physical-absence check of the GH #1831 mixed route
+(=Country._owned_mixed_wave_absences=), asked of every registered visit, as
+Tanzania's old crop answer asks its own; each requested visit must be one it
+certifies.  The answer is written nowhere and stamps no coverage.  It is called
+from =Country._serve_with_proven_empty_visits=, beside the Nigeria W5
+nonfood answer, outside the fingerprinted orchestrator
+(=Country._niger_ecvma_plot_features_answer= is in =_EXCLUDED_CALLABLES=).
+
+*Not changed.*  A mixed or EHCVM-only request; =assume_cache_fresh=True=; and
+every scope the GH #1831 proof declines -- a changed =Independent Wave Leaves=
+entry, Makefile, wave script, YAML block, =Logical Table Waves= entry or DVC
+stage, an explicit =LSMS_BUILD_BACKEND=make=, =LSMS_NO_CACHE=, or a Make flag
+in the environment.  Those keep the previous route, so an ECVMA-only request
+under =LSMS_NO_CACHE= or the make backend still reaches the compiler.
+Measurements and the hash probe are in
+=.coder/ledger/sweep-nigeria-niger-20261220.md=.  Test:
+=tests/test_gh1944_niger_ecvma_plot_features.py=.
+
+* 2026-12-20 -- 2014-15 =plot_labor= reads the harvest-stage non-family blocks (GH #2013)
+
+*Idiosyncrasy.*  The ECVMA post-harvest agriculture questionnaire
+(=2014-15/Documentation/ecvma2_quest_ag_el_p2.pdf=, Section 2A, read
+2026-12-20) asks plot labour on the same parcel row at two stages of the
+season.  Sowing and upkeep ("Semis et entretien de la parcelle"): family
+days 2A.28-2A.33, mutual aid in Gayya or Bogou 2A.34, other non-family
+labour 2A.35.  Harvest ("Récoltes"): family days 2A.36-2A.41, mutual aid
+2A.42, other non-family labour 2A.43, each "sur cette parcelle pendant la
+période des récoltes", with a yes/no gate (a), days of men, women and
+children (b-d) and the amount paid in cash and in kind (e).  The release's
+labels agree (=AS02AQ42A= and =AS02AQ43A=: 1 Oui, 2 Non, 9 Manquant; code 9
+occurs in neither).  2011-12's script read all four non-family blocks; the
+2014-15 script read the family days of both stages but stopped at 2A.34
+and 2A.35, so it dropped all harvest-stage hired and mutual-aid labour.
+
+*What is served now.*  =2014-15/_/plot_labor.py= reads 2A.43 as =hired=
+(days b-d, =Wage= from e) and 2A.42 as =other= (days b-d), with the
+existing gate and sentinel rules (gate 2 gives 0 days; days 99 and 999 and
+wage 999999 are no answer), summed onto =(t, i, plot_id, source)= with the
+sowing-stage rows.  As in 2011-12, the mutual-aid outlay (34E, 42E: cash or
+food for the helpers) is not a wage and is not read.  From the raw
+=ECVMA2_AS2AP2.dta= under these rules, 2A.43 adds 5,335 hired person-days
+(670 parcel rows, 369 households) and 7,180,403 FCFA of hired wages (624
+rows, 344 households), and 2A.42 adds 2,622 mutual-aid person-days (247
+rows, 139 households).  The largest added day count is 180 and the largest
+wage 180,000 FCFA; no sentinel-sized value occurs in either block.  The
+served counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
+Test: =tests/test_gh2013_niger_2014_ph_harvest_labor.py=.
+
+*Gate convention: here the No wins.*  The ECVMA =_rows= helper (2011-12 and
+2014-15) serves a gate answered 2 (Non) as 0 days even where a day cell
+holds a count (=days.where(gate != 2, 0)=), and that 0 is not registered as
+a derivation.  The labour lane's =::plot_labor::gate-zero= /
+=::plot_labor::gate-overruled= (Tanzania and Uganda, ruling A1/U17 (c),
+2026-12-19) goes the other way: reported days win.  In 2014-15's four
+post-harvest non-family blocks the two rules agree.  No row answered No and
+then recorded days or a wage:
+- 2A.34: 4,463 No rows
+- 2A.35: 3,682 No rows
+- 2A.42: 4,588 No rows
+- 2A.43: 4,165 No rows
+
+The post-planting blocks (2A.23, 2A.24) and 2011-12 are not counted here.
+Whether Niger joins the framework entry is open
+(=.coder/ledger/sweep-nigeria-niger-20261220.md= §6 Q3).
+
+*Repeated post-harvest parcel keys (2026-12-20, review of PR #2196, F4; not
+caused by #2013).*  In =ECVMA2_AS2AP2.dta=, 405 household-field-parcel keys
+=(GRAPPE, MENAGE, EXTENSION, AS02AQ01, AS02AQ03)= appear more than once.
+That is 912 rows in 273 households, and every repeat carries its own
+=AS02AQA= order number:
+- 322 keys appear twice, 67 three times, 14 four times, 1 five times and
+  1 six times.
+- No two rows on one key agree on every answer column.
+- The post-planting file =ECVMA2_AS2AP1.dta= repeats no key. It lists 397
+  of the 405 keys, once each.
+
+The script sums the rows of a key at =(t, i, plot_id, source)=, so their
+days and wages add up. The same was already true of 2A.34/35 before #2013.
+How many rows with days sit on a repeated key:
+
+| block | rows with days | on a repeated key | of those, sharing the key with another row with days |
+|---|---|---|---|
+| 2A.34 | 372 | 83 | 73 |
+| 2A.35 | 1,153 | 234 | 191 |
+| 2A.42 | 247 | 34 | 21 |
+| 2A.43 | 670 | 94 | 58 |
+
+Open: whether these rows are split records of one parcel (then summing is
+right) or distinct parcels that share a key (then they need their own
+=plot_id=). Not adjudicated here; drafted as a residual issue in
+=.coder/ledger/sweep-nigeria-niger-20261220.md=.
+
+*Cost.*  A wave-script edit: the 2014-15 wave hashes of every Niger table
+move with it, and so does every Niger country hash.
+
+* 2026-12-20 -- A direct =Wave= read of a script-built table can serve a pre-upgrade parquet (GH #2079)
+
+*Caveat, no code change.*  Every Niger =people_last7days= wave, like the
+other script-path tables, is written by its wave script with no input hash.
+=Country.people_last7days()= evicts such hashless wave parquets before it
+rebuilds (=Country._evict_hashless_wave_caches=, GH #479), so the ordinary
+read is current.  A direct =Country('Niger')['2014-15'].grab_data('people_last7days')=
+does not take that path: =Wave._fresh_script_parquet= accepts a hashless
+script output as legacy and serves it.  After the #2076 code change, on a
+data root built before it, that first direct read still served the old
+=working_age= True for the three 2014-15 people whose age is a nonresponse
+code (=MS01Q06A= 98 twice, 99 once; see the 2026-12-16 entry above); the
+ordinary Country read, and any direct Wave read after it, agree with a
+fresh build.  So, after a library upgrade, read a script-built table
+through the Country method first, or clear the country cache
+(=lsms-library cache clear --country Niger=), before reading a Wave
+directly.  The framework remedy (a source rebuild or a proven script stamp
+on the direct Wave route) is tracked in GH #2079 with Mali; Uganda's
+=plot_features= instance is GH #1931.

@@ -1457,7 +1457,10 @@ cohort is claimed. Evidence: =slurm_logs/isa_recovery_2026-10-29/Nigeria/978-w5g
 *Historical W2--W4 collapse evidence (unchanged).* Measured 2026-10-14
 on the cover page + geovariables of W2 / W3 / W4, per column, over the real
 (non-=moved=) composite clusters: =zone= / =state= / =sector= take more than
-one value in *0* clusters in every wave, while =Latitude= / =Longitude= do in
+one value in *0* clusters in every wave (/2026-12-20:/ measured before the
+labelled same-location rule; in W4 PH 2019Q1 =zone= and =state= now each
+take two values in some clusters, while =sector= is still clean; see the
+GH #2022 entry), while =Latitude= / =Longitude= do in
 5 / 24 / 50 clusters (the same 5 / 24 / 50 recorded in =data_scheme.yml=) --
 tracked households that kept their original real =ea= in the frame but now
 report different coordinates (NOT the =ea == 0= movers, which are singletons
@@ -1479,7 +1482,10 @@ recorded in each wave's =data_info.yml=).  The W2-W4 shortfall is
 release-side: 96 / 84 / 147 cover-page households are absent from that
 wave's geovariables file (W2 also has 1 present with a null fix).  Per
 column, the household -> cluster projection disagrees ONLY on the
-coordinates (=Region= / =District= / =Rural=: 0 groups in every round);
+coordinates (=Region= / =District= / =Rural=: 0 groups in every round;
+/2026-12-20:/ measured before the labelled same-location rule.  It no
+longer holds for =Region= or =District= (the state) in 2019Q1 and 2024Q1;
+=Rural=, and every other round, are still clean; see the GH #2022 entry);
 groups holding >1 distinct fix (rounded to 6 dp): 6 / 24 / 49, and groups
 mixing a fix with no fix: 65 / 57 / 92.  Those agree with the 5 / 24 / 50
 above: W2's sixth is the null-=v= group of the 39 geovariables-only
@@ -6483,3 +6489,105 @@ W3-W5 have their own counts above, taken on served attached rows rather than raw
 The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
+
+* 2026-12-20 -- A reused post-planting cluster's =Region= and =District= are not always the household's zone and state (GH #2022)
+
+*Idiosyncrasy.*  Nigeria is post-planting/post-harvest, and the approved W4/W5
+same-location rule ("Labelled same-location PH answers", above) gives a PH
+household with =ea=0= and the labelled same-location answer the complete
+=state/lga/ea= of its own PP cover.  Zone is not an operand of the rule
+(=derive_ph_same_location_v= reads =state=, =lga=, =ea= and =hhid=), and the
+household keeps every PH attribute, its zone (=Region=) and state
+(=District=) included.  So where its PH zone or state differs from that of
+the cluster it reuses, =cluster_features= holds two values on one =(t, v)=.
+Site 2 reports the disagreement (=GrainCollapseWarning=) and serves one
+household's row.  A =market='Region'= or =market='District'= join then gives
+that household, or its cluster-mates, a zone or state its own cover does not
+record.  Every zone conflict is also a state conflict (each state lies in
+one zone); some households changed state within one zone (one in 2019Q1,
+three in 2024Q1).
+
+*Measured* 2026-12-20 on development =04325397a= (cold, private root): of the
+reused households, 2 of 20 in 2019Q1 (cover zones North East and South West,
+both served South East) and 2 of 31 in 2024Q1 (North East served South East;
+South East served South West) have a cover zone that differs from the served
+cluster =Region=, labels compared without their code prefix.  These are the
+four households the issue found by matching cover, roster and food zones;
+the issue counts 18 and 42 positive consumption lines on them.
+
+/Corrected 2026-12-20 (review of PR #2196):/ the state disagrees too, and
+in more places.  Re-measured on =66c9e9ff3= (cold, private root):
+- *Clusters with more than one value* at household grain, before Site 2
+  selects a row:
+  - 2019Q1: 2 clusters on =Region= and 3 on =District=.
+  - 2024Q1: 2 on =Region= and 5 on =District=.
+  - Every one of these clusters holds a reused household.
+- *Still clean:* =Rural= in both visits, and all three columns in every
+  other round (2010Q3 to 2018Q3, 2023Q3).
+- *Reused households whose own cover value differs from the served cluster
+  value*, as =Country('Nigeria').cluster_features()= serves it:
+  - 2019Q1: =Region= 2 of 20, =District= 3 of 20.
+  - 2024Q1: =Region= 2 of 31, =District= 5 of 31.
+- The cover's =37. FCT= is served as =FCT Abuja= (=_/categorical_mapping.org=),
+  the same state, code 37, so a comparison by label has to fold the two.
+  /Corrected 2026-12-20 (review of PR #2196, round 2):/ this entry first
+  said =District= 4 of 20 for 2019Q1.  The fourth was household 370011,
+  =37. FCT= on its cover in a cluster served =FCT Abuja=: a spelling, not
+  another state.
+
+*Superseded statements.*  Two earlier measurements in this file say =Region=
+and =District= never disagree within a cluster:
+- "Historical W2--W4 collapse evidence" (2026-10-14): zone and state take
+  more than one value in 0 clusters.
+- The GH #592 re-check (2026-10-23, on =9a0ed5f3c=): =Region= / =District= /
+  =Rural=, 0 groups in every round.
+
+Both were measured before the labelled same-location rule served these
+households in their PP EA.  Neither holds any longer for =Region= or
+=District= in 2019Q1 and 2024Q1: the clusters these households reuse carry
+a second zone or state.  =Rural= is still clean.  Site 2's per-visit
+=GrainCollapseWarning= counts the disagreement.  That warning already fires in both visits
+for coordinates (measured 2026-12-20: 317 of 5,025 rows in 2019Q1 and 371 of
+4,771 in 2024Q1, all columns together).
+Both passages carry a dated pointer here.
+
+*Not changed.*  The approved identity rule is left alone: the zone conflict
+is evidence about the household's answers, not a reason to change its
+cluster on this evidence alone.  The registry's assumption text
+(=_/derivations.yml=, =Nigeria::sample::ph-same-location=) now names zone
+and state.
+A caller matching prices or rainfall by =market='Region'= or
+=market='District'= should check these households' own =Region= and
+=District= on the PH cover.  Tests: the synthetic case in
+=tests/test_gh1120_nigeria_same_location.py=
+(=test_ph_zone_conflict_keeps_identity_and_shows_two_regions=) and the
+cache-gated count in =tests/test_gh2022_nigeria_ph_zone_aggregate.py=.
+
+* 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
+
+*Idiosyncrasy.*  The strict Make route may keep W5's own date columns
+(=int_t=, =InterviewResult=; "Strict Make selected Date shape (GH #1742)",
+above) only when =country._nigeria_w5_date_shape_owner= proves the stock
+graph: the digest of the whole =Nigeria/_/Makefile=, both =interview_date.py=
+producers' digests, no wave Makefile and the interpreter.  It is called from
+=Country._aggregate_wave_data=, the orchestrator every table of every country
+fingerprints, so its literals sat in every build fingerprint: adding any
+Nigeria recipe (a food rule, say) and renewing that Makefile digest moved
+every table's cache key in every country.
+
+*What changed.*  The owner is listed in =_build_registry._EXCLUDED_CALLABLES=
+and folded explicitly into =Country._table_cache_hash= for
+=(Nigeria, interview_date)=, beside the prepared-date collector, through
+=explicit_build_dependency_fingerprint=.  A renewed digest literal now moves
+that key only (pinned by
+=tests/test_gh1742_nigeria_strict_date_shape.py::test_w5_date_owner_moves_only_nigeria_interview_date=).
+The owner's checks are unchanged and stay strict: a changed producer or
+Makefile, a wave Makefile, a Make flag or another interpreter still declines
+ownership, and the stock W5 selection is unchanged.  Note that editing the
+Makefile itself still moves every Nigeria table (=cmake= in
+=Country._table_cache_hash=); what no longer moves is every other country.
+
+*Cost, once.*  Removing the owner from the orchestrator's closure moves every
+build fingerprint, and with it every L2-country and L2-wave hash in the
+corpus: a corpus-wide cold re-warm, best landed with the next planned cache
+refresh.  Counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
