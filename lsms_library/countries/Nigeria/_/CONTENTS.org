@@ -2676,6 +2676,34 @@ W2-only block of undocumented "other miscellaneous foods" sub-codes
 (191x/192x/193x, ~4% of W2 rows) has no authoritative label in the retained
 documentation and is left unresolved rather than guessed (no faked labels).
 
+* 2026-12-21 -- W4/W5 community prices: the price-collection day is not released (GH #2178)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+All four printed W4/W5 community questionnaires ask, at the head of the
+food-price section, question 0d "Date of price data collection", beside the
+market's type, name, description (0a-0c) and GPS (0e):
+=2018-19/Documentation/pp_w4_community_quest.pdf= (C2, PDF p.5),
+=ph_w4_community_quest.pdf= (C8, p.13),
+=2023-24/Documentation/ghs_panel_w5_pp_community_questionnaire.pdf= (C2,
+p.6) and =ghs_panel_w5_ph_community_questionnaire.pdf= (C8, p.18).
+
+None of the released files carries it.  Checked on 2026-12-21 by sweeping
+the variable names and labels of every =.dta= under =2018-19/Data= and
+=2023-24/Data= (205 files) for date, day, month, year, time and 0d: the
+item-price files (=sectc2_plantingw4=, =sectc8_harvestw4=, and W5's C2 and
+C8 files) hold no date at all, and the only community dates are the covers'
+=InterviewDate= ("DATE OF INTERVIEW:" on the W4 and W5 post-planting covers,
+"Start day/time of interview" on the post-harvest ones).  W3's C8 location block,
+which also asks a collection date, is not released either (see "W3 prices
+TWO locations per community" above).
+
+So =community_prices= has no observed price date in any wave.  A user
+comparing a quotation with a household's seven-day recall or with a harvest
+has only the community interview date, which is a different event: do not
+substitute it for 0d, and keep the price date missing.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * crop_production: two reported price fields the build does not carry
 
 Found 2026-09-08 during the five-source price comparison.  Both are in the
