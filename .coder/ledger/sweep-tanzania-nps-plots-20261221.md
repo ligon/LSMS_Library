@@ -207,8 +207,11 @@ Base and probe cold in separate private roots.
 - Hashes (`hashprobe.py`/`hashcmp.py`): 0 of 559 table, 0 of 2,345 wave,
   0 of 45 `build_transforms_fingerprint`, 0 of 38
   `framework_imports_fingerprint` moved. `data_info.yml` is not a build
-  input. No positive control was run on this probe; the 0 is unverified until
-  one is (planned for the build stage with a no-op Tanzania `_/*.py` edit).
+  input. Positive control (the same patch plus one comment line appended to
+  `T/_/plot_features.py`, `scripts-tznps/probe_poscontrol.patch`): 27 of 559
+  table and 162 of 2,345 wave hashes moved, all Tanzania; 0 fingerprints.
+  So the probe sees a Tanzania build input, and the 0 for the registration
+  stands.
 - `Country(c).plot_features()`: frame-equal, base vs probe, for all 23
   countries.
 - `Feature('plot_features')()`: all 23 countries kept, 579,455 rows both
@@ -229,14 +232,16 @@ Base and probe cold in separate private roots.
   countries are EXCLUDED with a divergent-shape warning. Without the
   registration, Tanzania's extra level is the divergent one. So the sentinel
   is required, not optional.
-- Targeted tests under the probe: see below (§6 measurements, tests).
+- Targeted tests under the probe: 1,025 passed, 11 skipped, as on base
+  (below).
 
 ### Questions that stop the build
 
 **Q1. Registration (the follow-up asked me to stop here).** Measured above:
 no hash and no Country frame moves; `Feature` keeps every country and every
 row, adds a constant `season = unknown_season` level to the 22 other
-countries, and adds one warning and one attr to every call. Proposed default:
+countries, and adds one warning and one attr to every call; the 15 targeted
+test files pass unchanged (1,025 tests). Proposed default:
 register `(t, v, i, plot_id, season)` with sentinel `unknown_season`. The
 warning is the existing Contract-B report and fires on every call; say if you
 want it to stay that loud for `plot_features`.
@@ -327,7 +332,19 @@ granted_right_of_occupancy, 2 → customary, else NA. The R4 rule sets
 
 ### Measurements: tests under the probe
 
-PENDING.
+`scripts-tznps/reg_tests.sh`, cold private roots, `-n 1 --dist=loadfile`,
+BLAS pinned, 15 files: `test_feature_canonical_index`, `test_plot_id_canonical`,
+`test_schema_consistency`, `test_feature_vocabulary`, `test_863_transforms`,
+`test_gh1460_yield_area_t`, `test_gh1475_country_crop_transforms`,
+`test_gh1287_tanzania_concatenator_refusal`,
+`test_gh1831_tanzania_plot_features_publication`,
+`test_feature_attrs_carriers`, `test_gh1906_feature_audit_harness`,
+`test_null_index_guard`, `test_gh2097_tanzania_nps_agriculture`,
+`test_feature_required_index`, `test_no_v_join_declarative`.
+Base and probe both: 1,025 passed, 11 skipped (identical skip list: warm-cache
+gates in `test_feature_canonical_index` and `test_863_transforms`), 0 failed.
+No test pins `plot_features`' canonical index or its sentinel set, so the
+registration needs its own test at build (and one mutant).
 
 ### Findings bearing on later tables (#2106-#2121)
 
