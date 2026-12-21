@@ -5400,9 +5400,32 @@ def _screen_reported_factors(df, reported):
     shipped 300 on a ``Kg`` row is exactly as wrong as a reported one.  Its
     rejections are counted separately, under ``shipped_implausible``.
 
-    Returns ``(screened, rejected_mask)``.
+    Returns ``(screened, rejected_mask)``.  Which rule refused a value, and
+    the value itself, are :func:`_refused_factors`' (GH #2138).
     """
-    rep = _valid_factor(reported)
+    rep, rules = _reported_factor_rules(df, reported)
+    rejected = np.logical_or.reduce(list(rules.values()))
+    return np.where(rejected, np.nan, rep), rejected
+
+
+#: Why :func:`_screen_reported_factors` refused a factor (GH #2138), in the
+#: order a row is labelled: a value two rules refuse carries the FIRST.  The
+#: kilogram rule is the most specific (the unit itself says what the factor
+#: must be), and a year on a non-kg unit is also above :data:`KG_FACTOR_MAX`
+#: (the band is subsumed by the ceiling), so ``year_like`` names it before
+#: ``above_max`` does.
+KG_FACTOR_REFUSAL_REASONS = ('kg_unit_not_one', 'year_like', 'above_max')
+
+
+def _reported_factor_rules(df, values):
+    """The three rules of :func:`_screen_reported_factors`, one mask each.
+
+    Returns ``(valid, {reason: mask})``: *values* through :func:`_valid_factor`,
+    and per :data:`KG_FACTOR_REFUSAL_REASONS` the rows that rule refuses.  The
+    one place the rules live, so the screen and the refusal record
+    (:func:`_refused_factors`) cannot disagree.
+    """
+    rep = _valid_factor(values)
     have = ~np.isnan(rep)
 
     u = _level_or_column(df, 'u')
@@ -5413,13 +5436,30 @@ def _screen_reported_factors(df, reported):
         is_kg = np.isin(text, sorted(_KG_UNIT_KEYS))
 
     lo, hi = _KG_FACTOR_YEAR_BAND
-    kg_not_one = have & is_kg & (np.abs(rep - 1.0) > KG_UNIT_TOLERANCE)
-    too_heavy = have & (rep > KG_FACTOR_MAX)
-    year_like = (have & ~is_kg & (rep == np.round(rep))
-                 & (rep >= lo) & (rep <= hi))
+    return rep, {
+        'kg_unit_not_one': have & is_kg & (np.abs(rep - 1.0) > KG_UNIT_TOLERANCE),
+        'year_like': (have & ~is_kg & (rep == np.round(rep))
+                      & (rep >= lo) & (rep <= hi)),
+        'above_max': have & (rep > KG_FACTOR_MAX),
+    }
 
-    rejected = kg_not_one | too_heavy | year_like
-    return np.where(rejected, np.nan, rep), rejected
+
+def _refused_factors(df, values):
+    """The factors :func:`_screen_reported_factors` REFUSES, and why (GH #2138).
+
+    Returns ``(refused, reason)``, aligned positionally to *df*: ``refused``
+    is the valid (finite, > 0) value wherever a rule refused it and NaN
+    elsewhere; ``reason`` is the first of :data:`KG_FACTOR_REFUSAL_REASONS`
+    that refused it, ``None`` elsewhere.  Judged against the unit of *df*, the
+    row being served, exactly as the screen judges.  It refuses nothing
+    itself: the screen does, and a refused value still serves no row.
+    """
+    rep, rules = _reported_factor_rules(df, values)
+    reason = np.full(len(rep), None, dtype=object)
+    for name in reversed(KG_FACTOR_REFUSAL_REASONS):
+        reason[rules[name]] = name
+    refused = np.where(pd.notna(reason), rep, np.nan)
+    return refused, reason
 
 
 #: The canonical ``u`` value meaning "NO UNIT WAS RECORDED".  Uganda mints it
@@ -5785,11 +5825,14 @@ def _shipped_factor_lookup(df, shipped_factors):
     it is explicit and symmetric ("condition not applicable" on both sides),
     not incidental.
 
-    Returns ``(values, source)``: a float ndarray and an object ndarray, both
-    aligned POSITIONALLY to *df* (``crop_production`` indexes repeat, so an
-    index-aligned merge would be wrong as well as slow).  ``source`` is
-    ``pd.NA`` wherever no usable factor was found (pandas 3.0 renders that as
-    NaN when the array becomes a column, so read it with ``pd.isna``).
+    Returns ``(values, source, matched)``: a float ndarray and an object
+    ndarray, both aligned POSITIONALLY to *df* (``crop_production`` indexes
+    repeat, so an index-aligned merge would be wrong as well as slow), and an
+    int.  ``source`` is ``pd.NA`` wherever no usable factor was found (pandas
+    3.0 renders that as NaN when the array becomes a column, so read it with
+    ``pd.isna``).  ``matched`` counts the rows given a finite factor, before
+    the caller's sentinel, screen and rank; :func:`harvest_kg_factors`
+    reports it as ``attrs['kg_factor_sources']['shipped_matched']`` (GH #2138).
     """
     sf = shipped_factors
     if not isinstance(sf, pd.DataFrame):
@@ -6082,6 +6125,35 @@ def _survey_kg_rows_by_wave(df, usable):
     return out
 
 
+#: ``harvest_kg_factors(...).attrs`` key counting the refused candidates (GH #2138).
+KG_FACTOR_REFUSED_ATTR = 'kg_factor_refused'
+
+
+def _refused_record(df, reason):
+    """The count behind one source's refused candidates (GH #2138).
+
+    ``{'rows', 'rows_with_quantity', 'by_reason', 'by_wave'}``: rows whose
+    candidate the screen refused, those of them with a finite positive
+    ``Quantity`` (a harvest the refusal leaves to the layers below), the
+    split over :data:`KG_FACTOR_REFUSAL_REASONS` (every reason present, 0
+    included), and ``by_wave`` shaped like ``survey_kg_rows_by_wave``.  Plain
+    strings and ints.
+    """
+    reason = np.asarray(reason, dtype=object)
+    refused = pd.notna(reason)
+    if 'Quantity' in df.columns:
+        qty = _as_float(df['Quantity'])
+        positive = refused & np.isfinite(qty) & (qty > 0)
+    else:
+        positive = np.zeros(len(df), dtype=bool)
+    return {
+        'rows': int(refused.sum()),
+        'rows_with_quantity': int(positive.sum()),
+        'by_reason': {r: int((reason == r).sum()) for r in KG_FACTOR_REFUSAL_REASONS},
+        'by_wave': _survey_kg_rows_by_wave(df, refused),
+    }
+
+
 def _survey_kg_off_label(df, implied, metric):
     """Rows whose implied factor is outside :data:`SURVEY_KG_LABEL_BAND` of their label.
 
@@ -6356,8 +6428,26 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             rejected it -- read it with ``pd.isna``, since pandas 3.0
             normalises both ``None`` and ``pd.NA`` to NaN in an object
             column.
+        ``kg_reported_refused`` / ``kg_shipped_refused``
+            the candidate the screen REFUSED, NaN wherever it refused nothing
+            (GH #2138, ruling @ligon 2026-12-21, (b)).  Shown, never served:
+            the row is served by the layers below exactly as before, and
+            :data:`KG_FACTOR_MAX` is unchanged.  A candidate for the HARVEST
+            unit ``u``: a sale's own unit (``Unit_sold``) never joins the
+            shipped table, and its reported ``KgFactor_sold`` is screened by
+            the sale resolver, which counts refusals in
+            ``attrs['sold_quantity_conversion']['supplied_factor_rejected']``
+            of :func:`median_price_valuation`.
+        ``kg_reported_refused_reason`` / ``kg_shipped_refused_reason``
+            the rule that refused it, one of :data:`KG_FACTOR_REFUSAL_REASONS`
+            (the first that applies), missing elsewhere (read with ``notna()``).
+            True exactly where ``kg_reported_rejected`` / ``kg_shipped_rejected``
+            is.
+        ``kg_shipped_refused_source``
+            the shipped table's ``Source`` for the refused factor (Malawi's
+            names the collection round), missing elsewhere.
 
-        Five tallies ride on ``.attrs``:
+        Six tallies ride on ``.attrs``:
 
         ``kg_factor_sources``
             ``{layer: n_rows}`` over the INPUT rows.  The layers of
@@ -6391,6 +6481,12 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             ``unit_kg`` record), ``'argument'`` (*unit_kg* passed), or
             ``None`` -- no declaration reached this call, so ``declared`` is 0
             for want of a table rather than for want of a declared unit.
+        ``kg_factor_refused``
+            the count behind the refused columns (GH #2138):
+            ``{'reported': record, 'shipped': record, 'max': KG_FACTOR_MAX}``,
+            each record ``{'rows', 'rows_with_quantity', 'by_reason',
+            'by_wave'}`` (:func:`_refused_record`).  ``rows`` equals
+            ``reported_implausible`` / ``shipped_implausible``.
         ``kg_factor_disagreement``
             For ``reported_vs_shipped``, ``reported_vs_survey_median`` and
             ``reported_vs_inferred``:
@@ -6461,9 +6557,13 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
 
     if 'KgFactor' in df.columns:
         reported, rejected = _screen_reported_factors(df, df['KgFactor'])
+        # GH #2138: what the screen refused, and which rule refused it.
+        reported_refused, reported_reason = _refused_factors(df, df['KgFactor'])
     else:
         reported = np.full(len(df), np.nan)
         rejected = np.zeros(len(df), dtype=bool)
+        reported_refused = np.full(len(df), np.nan)
+        reported_reason = np.full(len(df), None, dtype=object)
 
     sentinel = _unit_sentinel_mask(df)
 
@@ -6487,6 +6587,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         shipped_rejected = np.zeros(len(df), dtype=bool)
         shipped_source = np.full(len(df), pd.NA, dtype=object)
         shipped_matched = 0
+        shipped_refused = np.full(len(df), np.nan)
+        shipped_reason = np.full(len(df), None, dtype=object)
+        shipped_refused_source = np.full(len(df), pd.NA, dtype=object)
     else:
         offered, shipped_source, shipped_matched = _shipped_factor_lookup(
             df, shipped_factors)
@@ -6501,6 +6604,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         offered = np.where(sentinel, np.nan, offered)
         shipped_source = np.where(sentinel, pd.NA, shipped_source)
         shipped, shipped_rejected = _screen_reported_factors(df, offered)
+        # GH #2138: the refused offer keeps its table's Source (vintage,
+        # variety), which `kg_shipped_source` blanks with the factor.
+        shipped_refused, shipped_reason = _refused_factors(df, offered)
+        shipped_refused_source = np.where(np.isnan(shipped_refused), pd.NA,
+                                          shipped_source)
         shipped_source = np.where(np.isnan(shipped), pd.NA, shipped_source)
 
     if np.isnan(reported).all():
@@ -6558,7 +6666,12 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
          'kg_metric': metric,
          'kg_declared': declared,
          'kg_survey_median': survey_median,
-         'kg_inferred': inferred_arr},
+         'kg_inferred': inferred_arr,
+         'kg_reported_refused': reported_refused,
+         'kg_reported_refused_reason': reported_reason,
+         'kg_shipped_refused': shipped_refused,
+         'kg_shipped_refused_reason': shipped_reason,
+         'kg_shipped_refused_source': shipped_refused_source},
         index=df.index)
 
     counts = {layer: int((source == layer).sum()) for layer in KG_FACTOR_LAYERS}
@@ -6593,6 +6706,12 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     # `declared` 0) apart from "no declaration reached this call" (None) --
     # e.g. a frame whose attrs a merge discarded.
     out.attrs['kg_factor_declared_from'] = declared_from
+    # GH #2138: the refused candidates, counted per source (harvest unit only).
+    out.attrs[KG_FACTOR_REFUSED_ATTR] = {
+        'reported': _refused_record(df, reported_reason),
+        'shipped': _refused_record(df, shipped_reason),
+        'max': KG_FACTOR_MAX,
+    }
     # A row with no unit recorded is excluded from the audit as well: there
     # is nothing for its reported factor to be compared against, since no
     # per-unit factor -- inferred or median -- can exist for a non-unit.

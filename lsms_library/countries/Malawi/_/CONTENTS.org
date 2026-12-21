@@ -2486,6 +2486,36 @@ crop/condition/region's 50 kg Bag factor and you get *8.4 to 9.4 bags per
 cartload* for maize, 6.5 for the potatoes -- which is what a two-ox cart
 carries.  Only the 682.00 (15.4 bags) falls outside.
 
+*** 2026-12-21: the refused ox-cart weight is now shown, and still refused (GH #2138)
+
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries the candidate
+the screen refuses, per row, beside the flag it already had --
+=kg_shipped_refused= (the table's own factor), =kg_shipped_refused_reason=
+(=above_max= for every Malawi row) and =kg_shipped_refused_source= (the
+table's =Source=, which =kg_shipped_source= blanks on a refused row) -- and
+counts them in =attrs['kg_factor_refused']= by reason and by wave.
+*Nothing served moves*: =KG_FACTOR_MAX= stays 250 ("Keep 250 kg for now",
+#1559 Q5), the 682.00 factor stays refused, and every refused row is still
+served =none=.  The per-unit override in item 1 above is still not built.
+
+Measured cold 2026-12-21 (=Country('Malawi')=, =with_region=,
+=crop_conversion_factors()=, base =5b50bfdea=):
+
+| join | refused rows (positive harvest) | 682.00 on positive harvest |
+|---|---|---|
+| unfenced table, every wave | 4,899 (4,893) | 3,688 |
+| 2010-11 / 2013-14 / 2016-17 / 2019-20 / 2024-25 | 2,054 / 839 / 1,046 / 714 / 246 | 1,622 / 595 / 827 / 509 / 135 |
+| =waves=['2019-20']= table on the 2019-20 frame (the issue's join) | 714 (714) | 509 |
+
+The fenced join reproduces the issue's 714 refused positive harvests, 648 of
+them maize, 609 unshelled maize, 509 at the 682.00 factor; all 30 table
+entries above 250 kg are =Ox-Cart=, and every refused row is an =Ox-Cart=
+harvest row.  A sale unit (=Unit_sold=) never joins the shipped table, so a
+harvest in bags sold by the cart inherits nothing.  The 4,899 replaces the
+4,639 above, which predates the 2024-25 wave.  Remember the vintage caveat:
+the unfenced table hands IHS5's factors to every wave.  Pinned by
+=tests/test_gh2138_refused_kg_candidates.py=.
+
 ** Found while doing this, NOT fixed: Cassava is missing from 2016-17 and 2019-20 (GH #869)
 
 =crop_production= has 1,650 Cassava rows in 2010-11 and 387 in 2013-14, and

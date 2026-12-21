@@ -5741,3 +5741,18 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-21 -- The refused =s7fq13d= factors are shown per row (GH #2138)
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
+=KgFactor= its screen refuses, with the rule, as =kg_reported_refused= and
+=kg_reported_refused_reason=, and counts them in =attrs['kg_factor_refused']=.
+No served kilogram moves and the 250 kg ceiling stays (#1559 Q5).  Measured
+cold 2026-12-21 (=Country('Mali').crop_production()=, every wave): 2,167
+refused rows, all in 2017-18 and all on a positive harvest -- =Charretée=
+1,581, =Autre= 534, =Sac= 31, =Grenier= 21 -- 2,165 named =above_max= (260 to
+40,000, median 300) and 2 named =year_like= (2,000 on a non-kg unit; the
+reason is the first rule that refuses, and those two are above 250 too).
+=survey_median= still serves all 2,167, at the median accepted factor of the
+unit, as the =s7fq13d= section above describes; the new columns show what the
+survey said beside it.  The red team's 1,576 carts in that entry came from a
+re-join without the crop map; this count is the served frame's.

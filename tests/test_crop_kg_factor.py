@@ -562,7 +562,13 @@ def test_companion_exposes_every_layer_for_auditing():
                                "kg_reported_rejected", "kg_shipped",
                                "kg_shipped_rejected", "kg_shipped_source",
                                "kg_metric", "kg_declared", "kg_survey_median",
-                               "kg_inferred"]
+                               "kg_inferred",
+                               # GH #2138: the refused candidates, shown not served
+                               "kg_reported_refused",
+                               "kg_reported_refused_reason",
+                               "kg_shipped_refused",
+                               "kg_shipped_refused_reason",
+                               "kg_shipped_refused_source"]
     by_unit = f.groupby(f.index.get_level_values("u"))[
         ["kg_reported", "kg_inferred"]].median()
     assert by_unit.loc[POUND, "kg_reported"] == 2.0
