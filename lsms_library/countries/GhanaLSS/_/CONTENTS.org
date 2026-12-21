@@ -5941,3 +5941,54 @@ The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
 times the 90th percentile of 4.04694 hectares. The 999-acre entry is
 99.9 times it, just below the 100-fold warning threshold. Neither
 the warning nor its absence settles how to interpret the response.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =1987-88/Data/Y05B1.DAT= | =EARN= | 7,777 | =labor.Earnings= | 1987-88 | 1 |
+| =1998-99/Data/SEC8B.DTA= | =s8bq4a= | 999 | =plot_features.Area= | 1998-99 | 1 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7price.dta= | =pricea= | 999 | =community_prices.Price= | 2016-17 | 7 |
+| =2016-17/Data/g7price.dta= | =pricec= | 999 | =community_prices.Price= | 2016-17 | 7 |
+| =2016-17/Data/g7price.dta= | =quantityb= | 999 | =community_prices.NumberOfUnits= | 2016-17 | 2 |
+| =2016-17/Data/g7price.dta= | =quantityc= | 999 | =community_prices.NumberOfUnits= | 2016-17 | 2 |
+
+- Each code is one source variable read as recorded.  None of these variables
+  carries a value label (the GLSS1-4 files carry none at all), so tier A cannot
+  reach them.  The =cells= column above is the census row's served cells, shared
+  by the variables that feed it.
+- These decodes override earlier records, quoted rather than rewritten:
+  - 2016-17 non-food: the sentinels were "measured per wave and written
+    literally" (999,999 and longer only), and "The remaining tail is SERVED, not
+    clipped ... screen them in analysis".  The 4- and 5-digit all-nine amounts of
+    =s9aq2= (spent) and =s9aq4= (own produce or gift) are now decoded.  The script
+    sums the two with =min_count=1=; in each queued cell the other term is blank,
+    so the decode serves NA.  One cell the census did not queue, =s9aq4= = 9,999
+    beside =s9aq2= = 17 (household 70969/15, item 144), is served as 17 instead of
+    10,016: the gift part becomes unknown, as for any blank component.
+  - 2016-17 =community_prices=: 999 in =pricea= (5) and =pricec= (2) are appliance
+    prices beside other vendors' 970-1,250, and 999 in =quantityb= / =quantityc=
+    are gram weights beside 950-1,000 g (GH #826: "preserve reported fields").
+    They look like real answers; the ruling decodes them.
+  - 1987-88 =EARN= 7,777 (monthly) sits among dense neighbours (7,750, 7,800).
+  - 1998-99 =s8bq4a= 999 is one farm's area in hectares (the next hectare value is
+    110).
+- NOT decoded: =labor.Occupation= 99 (1987-88, 1988-89; 467 and 547 cells).
+  Occupation is served as a raw classification code ("RAW CODES ... no standard
+  is asserted"), and 99 reads as a category of an ISCO-68-like list
+  ("labourers n.e.c."), not a value.  Waiting for the maintainer (ledger §6).
+- NOT decoded: =nutrition= values and the 1998-99 8H farmgate value (1.8 kg x
+  555 = 999, rank 226) are computed, with no source cell.
