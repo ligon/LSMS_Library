@@ -450,9 +450,10 @@ def _run_forced_note(cmd, cwd, env, niger_cold_month, force, make_dir, wave_targ
         if force:
             failed.add_note(
                 f"{make_dir.parent.name}/{wave_target.as_posix()}: the read gate "
-                f"refused the existing file (no current launch stamp, unreadable, or "
-                f"an in-tree artefact), so the build was forced; it failed, and the "
-                f"refused file was left in place, unserved (GH #2079).")
+                f"refused the existing file (it did not prove its current inputs, "
+                f"was unreadable or an in-tree artefact, or LSMS_NO_CACHE asked for a "
+                f"build in this process), so the build was forced; it failed, and "
+                f"the refused file was left in place, unserved (GH #2079).")
         raise
 
 
@@ -2821,8 +2822,10 @@ class Wave:
         forced (``-B``) so an mtime skip cannot hand it back.  Where the country
         has no ``_/Makefile`` the refusal raises :class:`_UnbuildableScriptWave`
         instead, as the Wave route has nothing to rebuild with.  Under
-        ``LSMS_NO_CACHE`` a candidate is served only if this process built it
-        (the stamp's ``session``).  A producer's own stale ``lsms_cache_hash``
+        ``LSMS_NO_CACHE`` a candidate is served only once this process has run
+        its build under the lever (the stamp's ``session``, or
+        ``_WAVE_STAMP_BUILT``); a country with no ``_/Makefile`` is exempt
+        (PR #2225, F1/F2).  A producer's own stale ``lsms_cache_hash``
         is refused the same way.  The GH #675 drop record is not consulted here.
 
         **MECHANISM, not content (GH #1040)** -- see
