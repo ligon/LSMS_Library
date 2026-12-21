@@ -381,3 +381,32 @@ in Niger/Mali, beside it in Ethiopia".**
   11,740,000`, a kilogram total beside the harvest unit that keys its cell.
   `_KG_TOTAL_ON_HARVEST_U` relabels that only for `Quantity_sold_kg`, and the
   ruling did not ask for it.
+
+## §10 Site Q label for the estimate (coordinator request, 2026-12-21), `23e247bd2`
+
+- **What.** `_KG_TOTAL_ON_HARVEST_U` gains `("crop_production",
+  "Quantity_kg_estimate"): "kg estimated"`. The comparison phrase now reads
+  "TOTAL kilograms <sold|estimated>", and keeps "not the sale's Unit_sold" for
+  `Quantity_sold_kg` only, whose message is byte-identical. The warning reads
+  `harvest_u=Quintal 11,740,000 kg estimated (x… cell's p90 of … kg
+  estimated, cell keyed on t,harvest_u,j)`.
+- **Label only.** The dict is read only by `_format_quantity_report`. The new
+  test, `test_site_q_prints_the_estimate_as_kilograms_not_harvest_units`,
+  requires the structured reports to be identical with and without the entry
+  (cells, reference, `rung` `t,u,j`, `u`).
+- **Tests** (overlay on `bc5648e26`, then committed):
+  - `test_gh2124`, `test_quantity_screen`, mali/niger sold-kg,
+    `crop_survey_kg`, `gh1744`, `gh1825`: 163 passed, 1 skipped. The skip is
+    `test_quantity_screen.py:699`, warm Tanzania only, by design;
+  - `test_gh2124` `requires_s3`: 9 passed.
+- **Mutants.** Both caught: the entry dropped, and the phrase hard-coded to
+  "sold". 18 in all.
+- **Hashes.** `816980149` to `23e247bd2`: 0 of 559 / 2,345 / 45 / 38. Base to
+  `23e247bd2`: 25 / 125 / 0 / 1, all Ethiopia (`out/hprl.json`).
+- **Merge-tree at `23e247bd2`:**
+  - clean with GitHub `development` `33234c920`, with all 13 open PR heads at
+    their GitHub SHAs, and with every mirror `sweep/*` except
+    `followups-20261219` and `review-followups-20261219`, which conflict with
+    base too;
+  - the `framework-20261220` CONTENTS conflict seen at `816980149` no longer
+    appears.
