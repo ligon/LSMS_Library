@@ -24,7 +24,46 @@ was cancelled at the pause).  The gitnexus MCP server did not connect
 | J (a): grappe 2's petrol 999 | built, tested | `af22d35af` | No unlabelled column names the petrol line alone: its price is also grappe 109's rice, a real 999 g reading. One decision on `grappe` = 2 therefore replaces the firewood's price key. It decodes the firewood, the petrol and the electricity line, which the script drops for its missing unit. The served change is the petrol alone: 2011-12 serves 18 gram 999s, down from 19. Checked on a cold build, which also confirms no unit-missing 999 is served. The curated count does not move. 209 passed (census, review_fixes, test_missing_codes, both #1288 files). Keying on either price fails 3 tests. |
 | J (b): grappe 203's Kg sugar served; unit-repair issue | not started | | Draft the issue: title, body, tier. |
 | D: Benin and CotedIvoire refused harvest totals as a `rows: 0` derivation entry | not started | | |
-| C and K: the seven values | evidence gathered, nothing built | | See the table below. Verdicts: serve the four Ethiopia values; decode the three Niger ones. |
+| C and K: the seven values | **ruled 2026-12-22, not built** | | See "Rulings at the pause point" below and the evidence table. |
+
+### Rulings at the pause point (maintainer, 2026-12-22; recorded, not built)
+
+- **Niger C/K: decode all three.** One commit per variable.
+
+  | file | variable | code | meaning | condition | cells |
+  |---|---|---|---|---|---|
+  | `2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta` | `as03bq05` | 98 | `missing` | none | 1 |
+  | `…/ecvmaas2c_p1.dta` | `as02cq05a` | 998 | `unknown` | `when: {variable: hid, equals: 15312}` | 1 |
+  | `…/ecvmaactif_p1_en.dta` | `ms07q04` | 98 | `unknown` | none | 1 |
+
+  - `unknown` is in `missing_codes.MEANINGS`; these are the first shipped decisions to use it.
+  - `hid` must be checked unlabelled on both reads before the `when:` ships. The proposal says it is; `_when_hits` refuses a labelled companion.
+  - Correct the two records the decode contradicts: Niger `CONTENTS.org` ("The one 98 (a simple bed) is served") and the comment in Niger `missing_codes.yml` ("98 … is not decided").
+  - Expected served effect, from the throwaway-clone build:
+
+    | table | effect |
+    |---|---|
+    | `cultivation_records` | stays at 768 rows; the column maximum becomes 31 |
+    | `plot_inputs` 2011-12 | goes from 9,598 to 9,597 rows; the line becomes empty and leaves |
+    | `assets` | stays at 19,485 rows; `Age`'s maximum becomes 60 |
+
+- **Ethiopia hours: serve 98 in every hours field.** Withdraw the six 2026-12-21 decisions whose `codes` is exactly `[98]` (14 cells):
+
+  | file | variable |
+  |---|---|
+  | `2011-12/Data/sect4_hh_w1.dta` | `hh_s4q04`, `hh_s4q05`, `hh_s4q07` |
+  | `2013-14/Data/sect4_hh_w2.dta` | `hh_s4q07` |
+  | `2015-16/Data/sect4_hh_w3.dta` | `hh_s4q04`, `hh_s4q07` |
+
+  - The 99 decisions stay decoded (`hh_s4q05` 2013-14 and 2015-16, and the rest).
+  - In the census test, move their MANIFEST rows to `SERVED_AS_RECORDED`.
+  - Update Ethiopia `CONTENTS.org`'s 2026-12-21 entry.
+  - Ethiopia re-warms.
+- **Ethiopia silver 98 g** (`hh_s10q01` 2013-14 and 2015-16): served as recorded, no entry.
+- **N:** the drop of the 3,781 now-empty seed rows is accepted. The count is already recorded in Nigeria `CONTENTS.org`.
+- D and the J (b) issue draft stay queued as before.
+
+Curated count after these are built: 159 − 6 + 3 = **156** on the branch, and **162** once #2271's 6 merge.
 
 **Not yet done for the branch as a whole:**
 - Final cold base/head arms at the final head, by country and table: Nigeria (E and N together), Uganda, Niger, and Benin and CotedIvoire for D; Ethiopia only if a C value is decoded.
@@ -41,13 +80,20 @@ was cancelled at the pause).  The gitnexus MCP server did not connect
 - #2271 (`refs/pr/2271` = `sweep/agw-nigeria-niger-20261221`) conflicts only in `tests/test_gh1983_review_fixes.py`, on the count pin: theirs is 36 on its old base, and the resolution is 165. Nigeria `CONTENTS.org`, `nigeria.py` and the Niger files auto-merge.
 - Every other conflict reproduces against `dec18ef52` alone: #2247, #2267, `followups-20261219`, `framework-20261220`, `review-followups-20261219`, `uganda-u15-20261220` and `ehcvm-b-20261220`. None is caused by this branch.
 
-**Re-warm cost so far:** Uganda (A), Nigeria (B, I, E, N) and Niger (J (a)). D adds Benin and CotedIvoire. Ethiopia is added only if a C value is decoded, or if the six already-decoded Ethiopia hours 98s are withdrawn (see below).
+**Re-warm cost so far:** Uganda (A), Nigeria (B, I, E, N) and Niger (J (a)). The pause-point rulings add Ethiopia (the six withdrawals); Niger is already re-warmed. D adds Benin and CotedIvoire.
 
-**Next concrete action:** take the maintainer's C/K verdicts first. Then:
-1. Build D, with the `inputs` callable in each wave's `mapping.py`.
-2. Build the three Niger C/K decodes, if approved: one commit per variable.
-3. Write the I served pin.
-4. Run the final arms, mutants, hash probe, wide tests, ledger and PR body.
+**Next session, in order** (as the coordinator set it):
+1. Build C/K: the three Niger decodes, one commit per variable, and the Ethiopia withdrawal, one commit.
+2. Build D, with the `inputs` callable in each wave's `mapping.py`.
+3. Draft J (b)'s issue.
+4. Finish the remaining checks:
+   - the I served pin;
+   - the final base/head arms (Nigeria, Uganda, Niger, Ethiopia, Benin, CotedIvoire), including E's frame equality;
+   - mutants for A, B, I, E, C/K and D;
+   - the hash probe against `dec18ef52`;
+   - the wide tests;
+   - merge-tree, with the count pin resolving to 162;
+   - ledger §6-§8 and the PR body.
 
 ### C and K: per-value evidence (2026-12-22)
 
