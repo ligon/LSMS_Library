@@ -270,7 +270,16 @@ bisect target for Ethiopia `crop_disposition`.
   `test_ethiopia_crop_production_observations`,
   `test_gh1917_ethiopia_shocks_occurrence`: **698 passed, 3 skipped, 0 failed**.
 - `cdb-der` at `547c651f5`: the new Burkina key test and the registration tests, 18 passed.
-- `cdb-cfg2` at `d4e3319ca`: the whole config tier (`-m "not requires_s3"`), CFG2_RESULT.
+- `cdb-cfg2` at `d4e3319ca`: the whole config tier (`-m "not requires_s3"`, `-n 4`):
+  21,110 passed, 43 skipped, 5 xfailed, **1 failed**:
+  `test_feature_vocabulary.py::test_every_declared_source_feature_is_in_the_vocabulary_or_is_a_known_local_table`,
+  the >= 3-declarers ratchet, which this table now meets. Fixed in `b52bff6d1`
+  (`crop_disposition` in `Feature Vocabulary`, with its reason); `cdb-voc` at
+  `b52bff6d1` (after the development merge): `test_feature_vocabulary`,
+  `test_coverage_matrix`, `test_crop_disposition`, `test_schema_consistency`,
+  `test_derivations`, `test_partial_input_plots` config tier, 494 passed. The coverage
+  matrix gains a `crop_disposition` column (other countries `undeclared`);
+  `.coder/coverage/latest.csv` is not regenerated here.
 
 **Merge-tree** (`git merge-tree --write-tree`, head `d4e3319ca`, every `origin/sweep/*`
 branch ahead of the merge base that touches Mali, Burkina, Ethiopia, `data_info.yml` or
@@ -281,7 +290,12 @@ this lane's files):
   landed there, and its Burkina 2018-19 edits touch nothing this table reads),
   `agw-docs`, `agw-nigeria-niger`, `agw-uganda`, `ehcvm-b`, `ethiopia-followup`,
   `framework-small`, `mali-sex-2168`, `plot-labor-keys`, `tanzania-nps-plots`.
-- conflict, all end-of-file appends to a CONTENTS.org (keep both entries):
+- Re-run at `b52bff6d1` (after merging development `386659e7c`): `agw-ehcvm-malawi`,
+  `ethiopia-followup`, `missing-code-decisions` (now clean), `mali-sex-2168` clean;
+  `crop-kg-20261221` conflicts in Burkina CONTENTS.org here, and in AGENTS.md and
+  Ethiopia CONTENTS.org against development itself (not this branch);
+  `framework-g13-fix-20261221` in Burkina CONTENTS.org.
+- conflict at `d4e3319ca`, all end-of-file appends to a CONTENTS.org (keep both entries):
   `crop-kg-20261221` (Mali, Burkina), `framework-20261220`, `framework-g123-20261220`,
   `framework-g13-fix-20261221` (Burkina), `missing-code-decisions-20261221` (Mali).
 - `followups-20261219`, `review-followups-20261219` conflict only in files this branch
