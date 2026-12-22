@@ -108,8 +108,36 @@ def _dimensions(requested, rows, admit):
     return stated.fillna(unique)
 
 
+def _locations(rows, keys, market, hierarchy):
+    """Validate the nesting once, before splitting by good or period."""
+    if (not isinstance(hierarchy, (tuple, list)) or not all(label(h) for h in hierarchy)
+            or len(set(hierarchy)) != len(hierarchy)
+            or set(hierarchy).intersection({"country", market, "t", "i", "j", "u", "s"})
+            or (market == "country" and hierarchy)):
+        raise ValueError("Supply distinct intermediate levels between country and market")
+    levels = ["country", *hierarchy]
+    if market != "country":
+        levels.append(market)
+    names = keys[["country"]].copy()
+    for level in levels[1:]:
+        if level in keys:
+            source = keys
+        elif level in rows:
+            source = pd.concat([keys.country, rows[level]], axis=1)
+        else:
+            raise ValueError(f"Missing hierarchy level {level!r} in the reports")
+        names[level] = _identifiers(source, level)
+        if not all(label(v) for v in names[level].unique()):
+            raise ValueError(f"Supply complete labels for hierarchy level {level!r}")
+    distinct = names.drop_duplicates()
+    if distinct.duplicated(["country", market]).any():
+        raise ValueError("Each market needs one stable geographic path within its country")
+    paths = {(row[0], row[-1]): row[1:] for row in distinct.itertuples(index=False, name=None)}
+    return levels, paths, names
+
+
 def fit_food(food, *, unit, country, currency, market, period, form, stage,
-             scopes, eligible, holdout, groups):
+             scopes, eligible, holdout, groups, hierarchy=(), pooling=None):
     """Prepare the records, feed the solver, and save the actual admission decisions."""
     from . import Metrology
 
@@ -150,7 +178,17 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
                          else _aligned(unit, food.index, "unit"))
     records = requested[UNIT_KEY].assign(Quantity=rows.Quantity, Expenditure=rows.Expenditure,
                                          eligible=admit)
-    prices, conversions, admitted = estimate(records, scopes=scopes)
+    # Both suppliers use exactly the same reports, offsets, anchor counts
+    # and held-out groups (metrology-hierarchy ledger §§2–4).
+    model = None
+    evidence_rows = records
+    if pooling is not None:
+        from ._hierarchical import Hierarchy
+        levels, paths, names = _locations(rows, keys, market, hierarchy)
+        model = Hierarchy(levels, paths, group.to_numpy(), **pooling)
+        evidence_rows = pd.concat([records, names.add_prefix("geo_"), group.rename("group")],
+                                  axis=1)
+    prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model)
     evaluation = pd.Series("unknown", index=rows.index)
     evaluation.loc[admitted] = "in_fit"
     evaluation.loc[held & purchased] = "held_out"
@@ -160,7 +198,7 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     # Preserve the source content separately from the choice of training rows.
     raw = pd.concat([rows.index.to_frame(index=False), rows.reset_index(drop=True)], axis=1)
     source = sha256(_canonical(_raw_table(raw))).hexdigest()
-    evidence = sha256(_canonical(_raw_table(records[admitted]))).hexdigest()
+    evidence = sha256(_canonical(_raw_table(evidence_rows[admitted]))).hexdigest()
     manifest = dict(
         method="capeau_dercon", version="1", evidence_id=evidence,
         lot_rule="constant", native_rule="constant",
@@ -176,6 +214,17 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
         uncertainty="Classical log standard errors conditional on independent report errors",
         validation="Entire dependency groups held out. Only purchase bills used for checks.",
     )
+    if model is not None:
+        manifest.update(
+            method="hierarchical_capeau_dercon",
+            uncertainty="Fitted log standard errors unavailable for penalized estimates",
+            validation=("Hold out whole dependency groups before grouped cross-validation "
+                        f"on the remaining purchases ({pooling['criterion']})"))
+        options = manifest["options"]
+        del options["scopes"]
+        options.update(model.options, solver="Weighted FWL and constrained ridge",
+                       support=("Local price and pair counts, block-wide unit counts, "
+                                "component extents and metric anchor counts"))
     report = dict(rows=rows, targets=targets, quantity="Quantity",
                   value="Expenditure", source_id=source)
     return Metrology.from_tables(manifest, prices=prices, conversions=conversions,

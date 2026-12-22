@@ -132,6 +132,7 @@ survey data. Keep the file and its copies in appropriate private storage.
       members:
         - ladder
         - capeau_dercon
+        - hierarchical_capeau_dercon
         - from_tables
         - save
         - open
