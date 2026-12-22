@@ -2970,6 +2970,10 @@ rather than averaging or =first()=-ing:
      are *DROPPED with a warning*, not picked between: =crop_production=
      no longer records which crop the row was, so there is nothing to
      choose on.  They fall through to =harvest_kg='s other layers.
+     /Superseded 2026-12-21 (GH #2133):/ =crop_production= now serves the
+     code as =crop_code= and the default table keys on it, so both are
+     kept.  =crop_conversion_factors(by_code=False)= is the old table, with
+     this drop.  See "The crop code, served (GH #2133)" at the end.
 
 *Region: the table is served NATIONAL by default, and that is a real
 approximation.*  The file is WIDE -- one factor column per region PLUS
@@ -3281,6 +3285,9 @@ GH #1497 changed only Tanzania files.  Drivers and counts:
   occur in more than one Region* (one code spans 11).  Its formatting also
   drifts ('1' in W1-W3, '01' in W4-W5).  It is not usable as a geography
   key without namespacing it by Region.
+  /Superseded 2026-12-21 (GH #2156): the served =District= is now the zone
+  keyed by its Region, ='RRZZ'= -- see "District is the zone, keyed by its
+  Region (GH #2156)" below./
 - =Region= carried 21 distinct strings for 11 regions -- Tigray/TIGRAY,
   Somalie/SOMALI, Diredwa/DIRE DAWA, Gambelia/GAMBELA, Benshagul
   Gumuz/BENISHANGUL GUMUZ.  Values are internally consistent *within* a
@@ -3301,7 +3308,7 @@ GH #1497 changed only Tanzania files.  Drivers and counts:
   / 10, the region count), so the site-2 conflict set is untouched --
   verified, the four =GrainCollapseWarning= cells stay at 373 / 454 / 732
   / 1,240 with 2018-19 clean.  =District= is NOT fixed and remains as
-  described above.
+  described above.  /(Fixed 2026-12-21, GH #2156: below.)/
 
 ** The unit axis, by contrast, is in good shape
 
@@ -5090,7 +5097,9 @@ harvest is counted =indeterminate= and not judged.  A pair served above is
 above on the recorded answer too, so no flag is false.  The cost is 13
 pairs.  Of them, 1 is above on the issue's rule, Barley 50 kg harvested
 against 50 kg plus grams sold.  The other 12 have grams of 0 or blank, and the
-screen cannot tell those from the one.
+screen cannot tell those from the one.  (Superseded 2026-12-21, GH #1959: the
+grams are read and the declaration is gone -- W2 judges 155, 13 above, none
+indeterminate; see "Unit facts: grams, Birr decimals, sale units, Q7 = 0".)
 
 Measured cold on the served frame at base =04325397a= (node step =a5-m3=):
 
@@ -5642,7 +5651,10 @@ national/regional choice. No factor mean or survey row was read here.
 
 W1/W2 section11 =ph_s11q03_b= remains the unread GRAMS component; W1
 =ph_s11q04_b= remains BIRR Decimal. No denominator, partial-blank completion
-or arithmetic change follows. =i= still comes from the household field
+or arithmetic change follows.  (Superseded 2026-12-21 by ruling A3, GH #1959:
+both are now read, as registered derivations; a blank BIRR still stays blank,
+and since a second ruling of the same day a blank KILOS beside positive GRAMS is
+0 kilos.) =i= still comes from the household field
 (=household_id2= W2/W3); holder/parcel/field still describe plot identity.
 Holder/crop attachment alone does not prove released holder global uniqueness.
 Matched-unit section9 quantities and Farm-level sales with separate
@@ -6190,6 +6202,292 @@ production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
 Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
 record say =not_asked=.
 
+* 2026-12-21 -- The crop code, served (GH #2133)
+
+Ruling A3 (2026-12-21): an optional native crop-code column on
+=crop_production=, so kale and spinach get their own Esir factors.
+
+*The idiosyncrasy.*  =harmonize_crop= folds three ESS codes onto one Preferred
+Label: CABBAGE 52, KALE 56 and SPINACH 69 are all =Leafy Greens=.  The WB
+=Crop_CF= files key on the code, and on the Esir units they give kale and
+spinach different factors.  Keyed on =(t, j, u)=, the loader could only drop
+those 10 keys (the "collision our own decode creates" above).  The code is
+WAVE-SCOPED: 9, 19 and 86 change meaning between waves (GH #1252), so it names
+a crop only with =t=.
+
+*What is served.*  Every =crop_production= row carries =crop_code= (Int64,
+after =Derivation=, before the §9-line columns of GH #2124 / #2194), the code
+its =j= was decoded from: §9 =crop_code= (W1-W3) or
+=s9q00b= (W4/W5), and the §11/§12 code on a Farm-level or §12 Q3 row.  It is
+never null (98,350 of 98,350 rows), and it equals the code in =production_obs=
+on all 60,270 W1-W3 rows that state one.  Rows: Leafy Greens is 52 / 56 / 69 =
+50 / 376 / 5 (W1), 67 / 890 / 16, 84 / 798 / 20, 32 / 473 / 30, 34 / 541 / 8.
+Declared optional in =_/data_scheme.yml= and canonically in
+=lsms_library/data_info.yml=; =crop_code= joins
+=transformations.SHIPPED_FACTOR_JOIN_LEVELS=.
+
+*What the table does.*  =crop_conversion_factors()= now keys on
+=(t, j, crop_code, u)= (4,119 rows; 4,086 under the label key) and drops
+nothing.  Measured cold against base =8034b77db=, with
+=harvest_kg_factors(cp, shipped_factors=crop_conversion_factors())=:
+- 1,813 positive harvests gain a shipped factor: 503 / 650 / 321 / 339 by wave
+  (W2-W5), all kale (1,784) or spinach (29) on the Esir units, 14,227.82 kg.
+  The issue's count at =abfa47f9b= was the same 1,813, by wave.
+- 48 positive harvests LOSE a shipped factor: Leafy Greens rows whose own code
+  has no table row for their unit, which the label key had served another
+  code's factor (41 cabbage, 6 spinach, 1 kale; local containers such as
+  Madaberia and Kerchat), 1,467.65 kg.  That borrowing is the guess from the
+  shared label that the issue asks us to keep out.  Those rows go to =none=.
+- No served factor changes value: the 62,675 positive harvests shipped under
+  both keys agree to the last digit (the issue counted 62,672 at its commit).
+- Total =Harvest_kg= with the table: 13,041,779.67 -> 13,054,539.84 kg.  The
+  bare ladder (no table) is unchanged, and =crop_production= is frame-equal to
+  base on its existing columns.
+
+A frame without the column (a subset, or an older parquet) cannot use the
+default table: it is refused as ambiguous, and the error names =crop_code= as
+the key the frame lacks.  Pass =by_code=False= there.  =crop_cf_candidates= (GH #2194) still reads the W2 code from
+=production_obs=, which agrees with the column.  Tests:
+=tests/test_gh2133_ethiopia_crop_code.py=,
+=tests/test_ethiopia_shipped_factors.py=.  Ledger:
+=.coder/ledger/sweep-ethiopia-followup-20261221.md=.
+
+* 2026-12-21 -- District is the zone, keyed by its Region (GH #2156)
+
+*The idiosyncrasy.*  =cluster_features.District= was never a district (a
+woreda): it is the household cover's =saq02=, labelled "Zone Code" in every
+wave, and the ESS numbers zones *within* a Region (=saq01=, "Region Code").
+So a bare zone code names a different zone in each Region that uses it: 17 /
+19 / 19 / 20 / 20 codes (W1-W5) occur under more than one Region, code 1
+under nine to eleven of them.  Its spelling also drifted -- an =int8= read as
+='1'= in W1-W3, the string ='01'= in W4/W5.  The EA id (=ea_id=, W2-W3
+=ea_id2=) begins with the two codes, two digits each, on 100% of covers
+(3,969 / 5,262 / 4,954 / 6,770 / 4,959 households).
+
+*Ruling A3 (2026-12-21)*: "namespace Ethiopia cluster_features.District by
+Region at source (padded); served District labels change."
+
+*What is served.*  =District= is ='RRZZ'=: the Region code and the zone
+code, two digits each (=ethiopia.zone_key=), keyed household by household
+from the cover by the wave's own =cluster_features= hook
+(=ethiopia._namespace_district=; the agriculture-only households appended by
+the same hook take their own cover codes).  It is the first four characters
+of the row's =v=, and the build asserts that
+(=ethiopia._check_district_is_ea_prefix=).  The build refuses, rather than
+serve a bare code: a household not on its wave's cover, a household whose
+cover gives it two keys, a key that is not its EA prefix, a code that is not a
+whole number 0-99, and a wave whose hook has no cover to read.  =Region= is
+unchanged (the #832 harmonized label).  Not a registered derivation: it is two
+recorded codes re-spelled, and the row's own index level =v= shows it; the
+ruling asked for none.
+
+*Measured* (cold, private data roots, base development =8034b77db= + GH
+#2133 vs this change; =scripts-ethfu/cmp_tables.py=, =cmp2156b.py=):
+- =cluster_features=: 2,179 rows both sides; only =District= moved, on every
+  row.  Distinct District per wave: 69 / 84 / 84 / 105 / 94 (the
+  (Region, Zone) pairs on the covers), each in one Region, and its first two
+  digits name that Region.
+- =sample=: frame-equal.
+- =market='District'= (=food_expenditures= 264,091 rows, =food_prices=
+  263,627, =household_characteristics= 25,528): the same rows and values; =m=
+  is a strict refinement -- 17 / 19 / 19 / 20 / 20 base labels split, none
+  merge, distinct =m= 21 -> 69, 22 -> 84, 22 -> 84, 27 -> 105, 27 -> 93
+  (2021-22 has 94 zones; zone =0415=, Oromia, has one EA, =041502088800405=,
+  whose 9 sample households have no row in these tables).
+  (The base count is higher than the codes because ='1'= and ='01'= were two
+  labels for one code across waves.)
+- =food_expenditures(basis='total', valuation='purchase_gap_median')=:
+  frame-equal (264,885 rows).  =transformations.PURCHASE_GAP_QUALIFIED_GEO=
+  already keyed the District rung on (Region, District); with District
+  carrying its Region the qualification is *redundant for Ethiopia* -- the two
+  keys partition the same households.  It is kept (do not remove): it is
+  framework, and Tanzania 2020-21 names one district under two Regions.
+- =food_expenditures(basis='total', valuation='median_price')=: the same rows
+  valued (=valuation_sources= identical: 60,121 median-price, 2,244 none),
+  24,316 =Expenditure= cells moved (5,486 / 6,502 / 4,019 / 4,926 / 3,383 by
+  wave), because =_median_price_rung= keys the bare District and so used to
+  pool the zones of every Region sharing a code.  Totals by wave: 2,433,021.52
+  -> 2,412,473.46; 1,822,250.53 -> 1,791,691.67; 2,590,397.63 ->
+  2,568,935.51; 5,306,406.40 -> 5,237,460.12; 9,382,032.86 -> 9,257,617.13
+  Birr.
+
+*Ruling A3's (a), the same key in =median_price=, not added.*  A3: "only if
+another country shares codes across Regions."  Census, cold, of every country
+whose =cluster_features= serves both columns (Burkina Faso, GhanaAHIES,
+India, Malawi, Niger, Nigeria, Tanzania, Uganda): none shares a District
+value across Regions in any wave except Tanzania 2020-21, where the one value
+is =Mbozi=, under Mbeya and Songwe -- most likely one district under two
+Region labels (Songwe was carved out of Mbeya), which a (Region, District) key
+would split rather than separate.  Recorded as a question for the maintainer
+in the lane ledger, not decided here.
+
+Cache: every Ethiopia table re-warms (=ethiopia.py= is in every Ethiopia
+hash); no other country's hash moves.  Tests:
+=tests/test_gh2156_ethiopia_district_zone.py=.
+
+* 2026-12-21 -- Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)
+
+*The idiosyncrasy.*  ESS1 and ESS2 write a crop quantity in two boxes, KILOS
+and GRAMS, and ESS1 writes the sale value in two, BIRR and BIRR Decimal:
+W1 section 9 harvest =ph_s9q12_a= / =ph_s9q12_b= ("... KILOS" / "...
+GRAMS"), W1 and W2 section 11 sale =ph_s11q03_a= / =ph_s11q03_b= ((Kilo) /
+(Grams)), W1 section 11 value =ph_s11q04_a= / =ph_s11q04_b= ((BIRR) / (BIRR
+Decimal)).  The library read the first box only.  The same name
+=ph_s11q03_b= is a coded UNIT selector in W3, never a gram count.  Second,
+the sale is recorded in its own unit: W1 / W2 section 11 and W1 / W2
+section 12 Q7 in kilograms by the instrument, W3-W5 with a selector (W3
+=ph_s11q03_b= / =ph_s12q0b=, W4 / W5 =s11q11b=), while the section 9 harvest
+of W2-W5 is in whatever unit the household used.  A sale quantity attached to
+its section 9 row only where the two units agreed, so 2,020 / 736 / 361 / 420
+W2-W5 field rows held the sale's value and no quantity.  Third, section 12
+records a Q7 of 0 kg sold beside a positive Q8 value on 2 W1 and 2 W2 lines.
+
+*Ruling A3 (2026-12-21)*, an override on the unit facts only: "adopt all four
+as registered derivations -- grams/1000, BIRR decimal as hundredths, fill
+section-9 value-only rows, serve Q7=0 as 0 kg."
+
+*What is served.*  Four keys in =_/derivations.yml=, each with its function
+and =inputs= callable in =ethiopia.py=:
+- =Ethiopia::crop_production::kilos-plus-grams=
+  (=derive_kilos_plus_grams=): KILOS + GRAMS / 1000 where GRAMS is positive;
+  KILOS as recorded elsewhere, so both boxes blank stays blank.  A blank KILOS
+  beside a positive GRAMS is read as 0 kilos: W1 section 9 has 12 such lines
+  (3.331 kg), W2 section 11 has 3 (0.054 kg); W1 section 11 has none.  That
+  part is the maintainer's ruling of 2026-12-21 on this lane's stop-question
+  Q2 ("A positive GRAMS box beside a blank KILOS box ... is a sub-kilo
+  quantity.  Serve it under the grams/1000 key: blank kilos = 0, but only when
+  grams > 0.  Both boxes blank stays blank"); until then those 15 lines were
+  served blank.  On =Quantity= of W1 section 9 rows and on =Quantity_sold= of
+  W1 / W2 section 11 sales.  Rows: 829 W1, 182 W2 (817 / 179 before the
+  second ruling).
+- =Ethiopia::crop_production::birr-plus-decimal= (=derive_birr_plus_decimal=):
+  BIRR + DECIMAL / 100 on W1 section 11 =Value_sold=.  239 rows (the 239 raw
+  lines with both; 3 more carry a decimal beside a blank BIRR and stay blank).
+- =Ethiopia::crop_production::sale-quantity-in-sale-unit=
+  (=derive_sale_quantity_in_sale_unit=): the one served section 9 row of a
+  holder-crop whose sale lines state a quantity in ONE recorded unit other
+  than the row's =u= serves that quantity with that unit in =Unit_sold=
+  (=Unit_sold != u= on exactly these rows), beside the sale's value as
+  recorded.  Rows: 2,023 / 739 / 364 / 419 (W2-W5); 1,074 of W2's and 355 of
+  W3's come from section 12 (2,020 / 736 / 360 / 418 before the second
+  rulings, below).
+  Most common pairs, =u= -> =Unit_sold=: W2 =Quintal -> Kg= 667, =Other
+  (Specify) -> Kg= 466, =Esir -> Kg= 224, =Chinet -> Kg= 197; W3-W5 mainly
+  =Quintal -> Kg= and the Madaberia sizes -> =Kg=.  A no-unit harvest row
+  (=u = 'Unknown'=) is among them, and so is one W2 row whose recorded value
+  is 0 Birr (Sorghum, 4 Quintal harvested; §11 "Yes", 2 kg 350 g, 0 Birr): a
+  0 is a recorded value, so the row is filled, and it becomes a sale row.
+- =Ethiopia::crop_production::sect12-q7-zero-sold=
+  (=derive_sect12_q7_zero_sold=): a section 12 Q7 of 0 beside a positive Q8
+  is served as 0 kg sold, =Unit_sold = 'Kg'=.  W1 2 rows (one Farm-level, one
+  W1 section 12 Q3 harvest row), W2 2 rows (both with the sale-unit key too:
+  their harvests are in =Other (Specify)= and =Chinet=).
+
+Not part of the ruling, and unchanged: a Farm-level row's =Unit_sold= beside
+=u = 'Unknown'= (GH #1457) carries no new key.
+
+*Second rulings (2026-12-21)*, on this lane's stop-questions:
+- Q2, grams beside a blank KILOS: served as GRAMS / 1000 kg (the
+  =kilos-plus-grams= bullet above).  The ruling names grams only, so a blank
+  BIRR beside its decimal (3 W1 lines) still stays blank.
+- Q3, "serve these sale quantities in their own unit, with =Value= NA": a
+  sale whose lines record a quantity in another unit and NO value is served on
+  its section 9 row like the rows above, =Value_sold= NA.  Same key,
+  =sale-quantity-in-sale-unit=: the operation is the same, and the blank
+  value is in the frame.  10 rows: W2 section 12 2 (Chat/Kat 40 Kg, Sugar Cane
+  150 Kg), W3 section 12 3 (Berbere 6 Kg, Papaya 20 Bunch Small, Enset 6 Kg),
+  W4 section 11 4 (Rue 2 Esir Large, Enset 3 Madaberia Small, Sorghum 20 Tasa
+  Medium, Banana 45 Bunch Medium), W5 section 11 1 (Coffee 2 Joniya Large); W1
+  none.  The section 12 ones carry =sect12-sale-period= too, and the W4 / W5
+  ones =hh-crop-sale-single-row=, since the row now holds the sale.
+- Q5, the W2 Sorghum row (4 Quintal harvested; section 11 "Yes", 2 kg 350 g
+  sold for 0 Birr) is kept as recorded.  No screen sees it: Site Q's
+  =Sale_price= and the survey kilogram price screen judge only a positive
+  value; Site Q's =Quantity_sold= screens judge its 2.35 Kg and name
+  nothing; A5 counts the row =unit_mismatch= (Quintal
+  harvest, Kg sale) and does not judge it.
+- Q1: no change to =median_price=.  Q7: the =sample()= test failure seen
+  once is recorded as unexplained (lane ledger).
+
+Measured cold for the two rulings, =d6cbc6b5a= against both (node steps
+=efu-q23= / =efu-q23b=, one node, private roots):
+- =crop_production= 98,350 rows both sides.  Cells moved: =Quantity= 12 (W1),
+  =Quantity_sold= 13, =Unit_sold= 13, =Derivation= 25.
+- W1 harvest =Quantity= 997,098.013 -> 997,101.344 (+3.331 kg).
+  =Quantity_sold= (mixed units) W2 1,019,239.51 -> 1,019,429.564 (+190 Kg
+  from Q3, +0.054 from Q2), W3 +32, W4 +70, W5 +2.  Sold kilograms W2
+  +190.054 (rows 7,758 -> 7,763), W3 535,616.888 -> 535,628.888 (+12: the
+  Berbere and Enset, rows 2,025 -> 2,027); W4 / W5 none in Kg.
+- The W2 grams lines: two Farm-level sales (20 g for 416 Birr, 20 g for 170)
+  and one 14 g Sun Flower sale for 0 Birr, which now sits on its Kunna row in
+  Kg (=hh-crop-sale-single-row=, =sale-quantity-in-sale-unit=).  Farm-level
+  rows with a positive value and no quantity, W2: 3 -> 1.
+- =harvest_kg= (bare and shipped): +12 rows, all W1, +3.331 kg; crop factor
+  tables frame-equal.
+- Site Q: W1 =Quantity= low 7 -> 10 (three more of the sub-kilo harvests); W2
+  =Sale_price= high 1 -> 3 (the two Farm-level grams sales, 20,800 and 8,500
+  Birr per kg: probably kilos written in the grams box; served as ruled,
+  flagged).  Flags only; values served as recorded.
+- A5: sale rows +3 / +3 / +4 / +1 (W2-W5), none judged (outside the cereal
+  sets, or W4's Sorghum =unit_mismatch= 68 -> 69).
+
+*Measured* (cold, private data roots; GH #2133's head =857a5ebc2= vs this
+change, node steps =efu-h2133a= / =efu-h1959a=, =scripts-ethfu/cmp_tables.py=,
+=meas1959.py=, =rows1959.py=):
+- =crop_production=: 98,350 rows both sides, none added or dropped.  Cells
+  moved: =Quantity= 608, =Quantity_sold= 3,876, =Value_sold= 239,
+  =Unit_sold= 3,542, =Derivation= 4,650.
+- W1 harvest =Quantity= 996,851 -> 997,098.013 (+247.013 kg on 608 rows, 51
+  of them 0 kg before).  The issue's 250.4 kg also counts the 12 blank-KILOS
+  lines (3.331 kg) and one line with no crop code (0.1 kg), which no crop row
+  serves.  Seven of the 51 are now named by Site Q's lower tail (2 to 120 g of
+  teff, horsebeans, haricot beans, sugar cane, millet): a flag, values served
+  as recorded.
+- =Quantity_sold= sums by wave (mixed units) 450,171.47 -> 450,281.241;
+  616,710 -> 1,019,239.51; 232,182.78 -> 294,845.88; 51,947.1 -> 63,548.2;
+  88,113 -> 120,374.  W1 =Value_sold= 3,598,745.5 -> 3,598,765.68 Birr
+  (+20.18).
+- Sold kilograms (=transformations._sold_kg_factors=, the unit read off
+  =Unit_sold=): 450,171.47 -> 450,281.241; 616,710 -> 1,019,239.51;
+  436,766.55 -> 535,616.888; 338,230.301 -> 353,820.801; 804,636 -> 843,638.5;
+  rows with a sold kilogram 9,232 -> 9,236; 5,737 -> 7,758; 1,561 -> 2,025;
+  982 -> 1,142; 1,230 -> 1,449.
+- Sales served only because the grams are read (KILOS 0, GRAMS positive): W1
+  1 field row and 2 Farm-level rows, W2 71 field rows and 1 Farm-level row.
+  One W1 and two W2 rows that served 0 kg sold now serve the grams (so
+  =test_ethiopia_crop_production_1253_sect11_sales= counts W1 3,144 -> 3,143
+  zero-quantity rows; W2's two are replaced by its two Q7 zeros).
+- Field rows with a positive sale value and no sale quantity: 2,020 / 736 /
+  361 / 420 -> 1 / 0 / 1 / 2 (W1 1, unchanged).  What remains: a sale line
+  whose quantity is blank (W1 linseed, W2 section 12 sugar cane), a 0 with no
+  unit (W4 coffee, W5 kale), or a sale in two units (W5 mangoes,
+  =hh-crop-sale-two-units=).  Farm-level ones: W1 25 -> 22, W2 4 -> 3.
+- =harvest_kg= (with or without the shipped factors): +51 rows, 557 changed,
+  all W1, +247.013 kg; the crop factor tables are frame-equal.
+- Site Q (=quantity_reports=): new, all flags with values served as recorded
+  -- W1 =Quantity= low 7 (above); W2 =Quantity_sold= high 2 -> 3 (a W2
+  section 12 Chat 114,800 kg sold for 5,330 Birr beside a 410 =Other= harvest,
+  the reference falling 224 -> 200); W5 =Quantity_sold= high 1 (Bananas
+  12,000 kg for 500 Birr on a no-unit row); W2 =Sale_price= high 1 (Potato
+  4 kg for 4,000 Birr beside a 5 Quintal harvest, most likely quintals
+  answered in the kilogram box).  Every wave already carried a Site Q report,
+  so none newly raises under =LSMS_QUANTITY_STRICT=1=.
+- A5 sale-above-harvest (=comparable_sets.yml= =ess-w2-cereals-kg= no longer
+  declares =understated_by_up_to=, since the grams are read): W2 judged 142 ->
+  155, above 12 -> 13 (a Barley sale of 50 kg + 1 g beside a 50 kg harvest),
+  indeterminate 13 -> 0.  The "no sale quantity" rows (473 / 185 / 68 / 68)
+  now hold a quantity in another unit and are counted =unit_mismatch=; W2's
+  sale rows 5,079 -> 5,080 and =unit_mismatch= 474 are that 0-Birr Sorghum
+  row.
+
+The earlier entries that call =ph_s11q03_b= "the unread GRAMS component" (A5
+section and the 2026-11-09 component-authority entry) describe the library
+before this change.
+
+Cache: every Ethiopia table re-warms (=ethiopia.py= and two wave scripts);
+no other country's hash moves.  Tests: =tests/test_gh1959_ethiopia_unit_facts.py=
+(rules data-free; raw oracles and measured counts cache-gated).
+
 * 2026-12-18 -- ESS1-3 household cover: the Section 5 "missing / incomplete" marks are not interview completion (GH #2141)
 
 The cover of each held household questionnaire (W1 =2_HH_Questionnaire_English.pdf=, W2 =Household_Questionnaire_English_wave2.pdf=, W3 =ESS3 HH Questionnaire_English.pdf=, PDF p. 2 in each) asks, after each of up to three contacts, Q16 / Q20 / Q24 "SECTIONS MISSING/INCOMPLETE AFTER 1ST / 2ND / 3RD INTERVIEW".
@@ -6429,3 +6727,155 @@ screen and every other layer are unchanged.  Off by default, and nothing served 
 moves (cold, private roots, 0 hashes). Measured: the rung refuses 258 =Other (Specify)= rows
 that it served before, so it serves 11,096 -> 10,838 rows, and with the shipped table 1,600
 -> 1,342. Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)
+
+Rulings @ligon 2026-12-21 (design =SkunkWorks/crop_disposition.org=): one row
+per section 11 line and per use its wave asks; =u= and =condition= are
+columns; =Response= says what the file holds; a "No" is =Quantity= 0
+(=gate-no=).  Built by =_/ethiopia_crop_disposition.py= (bound as the hook of
+each wave's =crop_disposition= block in =_/mapping.py=) on the shared
+=lsms_library/crop_disposition.py=.  =ethiopia.py= is not edited: the crop
+table and unit cleaner are read from it by name.
+
+*The idiosyncrasies.*
+- *A line is (household, holder, crop), not a field.*  Section 11 has no
+  parcel or field, and tree, fruit and root crops are in section 12 in W1-W3
+  (not read here).  The coordinate is crop_production's Farm-level one,
+  =production_obs = reported:s11:<holder>:<code>=.  A key repeats on 150 W2,
+  2 W3, 12 W4 and 666 W5 lines (never an exact repeat; this counts every line,
+  where "W5 §11 lists 84 (holder, crop) pairs twice" in the GH #1457 entry above
+  is counted among sales); those take =:<line>=,
+  the wave's line id (W4/W5 =harvestedcrop_id=) where it tells them apart,
+  else =#<k>=, the line's order among its repeats (W2 always; W3's =obs=
+  repeats within a key).
+- *What is asked changes by wave* (questionnaires in each wave's
+  =Documentation/=, W5 per "Own W5 PH harvest/disposition wording" above):
+
+  | use                | W1 2011-12 | W2 2013-14 | W3 2015-16 | W4/W5 |
+  |--------------------+------------+------------+------------+-------|
+  | sold (gate Q1/Q7)  | Q3 kg+g    | Q3 kg+g    | Q3         | Q11   |
+  | consumed           | --         | Q10a       | Q10a       | Q18   |
+  | given              | Q10 kg+g   | Q10        | Q10        | --    |
+  | input_repayment    | Q11 kg+g   | Q11        | Q11        | --    |
+  | paid_in_kind       | --         | --         | --         | Q19   |
+  | animal_feed        | Q12 kg+g   | Q12        | Q12        | --    |
+  | processed_for_sale | Q13 kg+g   | --         | --         | --    |
+  | seed               | Q14 kg+g   | Q14        | Q14        | --    |
+  | other              | --         | --         | --         | Q20   |
+  | lost               | Q15 kg+g,% | Q15, %     | Q15, %     | Q21, % |
+  | stored (gate Q17/Q23) | Q19 kg+g | Q19 kg+g  | Q19        | Q25   |
+
+  W1-W3 Q10 is "given out as gifts or reimbursements for land, labour?
+  EXCLUDE REIMBURSEMENTS FOR INPUTS": =given=, one token, in-kind payments
+  included (ruling 2026-12-21).  Q11 is the inputs-on-credit repayment.  W4/W5
+  regroup: Q19 is in-kind payment for land, labour OR inputs (no gifts),
+  =paid_in_kind=; Q20 is "other purposes (such as animal feeds, seed, as
+  gift, etc.)", =other=.  Neither is re-cut into W1-W3's tokens.  W1 asks no
+  consumption.
+- *W2 and W3 ask what "was (or will be)" used*: their consumed, given,
+  repayment, feed, seed and loss rows include planned dispositions.  W1 and
+  W4/W5 ask what was.  Served alike; ledger §6 question 4.
+- *Kilos plus grams.*  W1 asks every amount, and W2 the sale and the stock, as
+  kilos plus grams: =Quantity= is KILOS + GRAMS / 1000 with =u = 'Kg'= and
+  =u_source = 'instrument'=, by =derive_kilos_plus_grams=, crop_production's
+  own function (#1959 ruling A3; ruling Q3 (b), 2026-12-21: "both tables at
+  once"): a blank KILOS beside positive GRAMS is a sub-kilo quantity, a
+  GRAMS of 0 beside a blank KILOS stays blank.  =Quantity_g= keeps the
+  recorded GRAMS, already inside =Quantity=.  2,880 rows read a positive
+  GRAMS and carry =Ethiopia::crop_disposition::kilos-plus-grams= (W1: sold
+  230, given 170, input_repayment 27, animal_feed 31, processed_for_sale 43,
+  seed 1,121, lost 72, stored 707; W2: sold 182, stored 297), the sibling
+  of crop_production's key, same function.  633 =reported= rows have no
+  =Quantity=: 539 a loss recorded only as a share, 86 a GRAMS of 0 beside a
+  blank KILOS, 8 both (692 before ruling Q3 (b)).
+- *The enumerator's "Kgs."* (W2's quantity-and-unit uses, =<stem>_3=, served
+  as =Quantity_kg=).  A 0 there is a weight only beside a recorded 0 quantity:
+  beside a positive quantity (55: consumed 22, seed 10, animal_feed 9, lost
+  8, given 4, input_repayment 2) or on a =blank= row (13: animal_feed 8,
+  input_repayment 3, lost 1, seed 1) it is NA, keyed
+  =Ethiopia::crop_disposition::kgs-zero-withheld= (68 rows).  This is the
+  coordinator's reading of ruling Q1 ("apply crop_production's rules", whose
+  #1711 reading of a 0 beside a sale is the same), extended to these columns
+  for consistency in round 2 of PR #2237; crop_production reads none of them.
+  Served as recorded and disclosed here: a positive "Kgs." on 3 =blank= rows
+  (10, 2 and 120 kg) and on 14 =reported= rows whose quantity is a recorded
+  0, and the 402 zeros beside a recorded 0.
+- *A loss can be a percentage* (=Percent=; 553 =reported= rows carry only a
+  percentage).  W4's =s11q21a3= is empty.
+- *Only the sale and the stock are gated*; every other question records a
+  zero ("IF NOTHING, RECORD ZERO" in W4/W5), so those rows are =reported= 0
+  where nothing was used.
+- *Value* is the sale's Birr (W5 Q12 includes in-kind payments).  W1 records
+  BIRR and a BIRR decimal (=ph_s11q04_a= / =_b=): =Value= is BIRR + DECIMAL /
+  100 by =derive_birr_plus_decimal=, crop_production's function (ruling Q3
+  (b)); 239 sold rows carry =Ethiopia::crop_disposition::birr-plus-decimal=,
+  and the 3 decimals beside a blank BIRR stay blank, as there.
+  A sold "No" (=gate-no=) serves =Value= 0 beside its =Quantity= 0 (the
+  coordinator's reading of ruling Q1, 2026-12-21, applied in the shared
+  module to every country; 31,360 rows, the gate-no column of the table
+  below).  crop_production does not: at the 31,084 (t, i, holder, crop) keys
+  of those rows it serves =Value_sold= 0 at 19,093 (one row carries the
+  "No"), NA at 8,352 (8,351 crops with several section 9 rows, none of which
+  carries the "No"; 1 a folded W5 Leafy Greens code; "§11 sale path: no
+  fabricated zeros" above), a
+  positive value at 108 (another section 11 line of the same key sold: W2-W5
+  repeats) and has no row at 3,531 (3,326 of them W1).  So a "No" is a 0 to
+  add here and, in 8,352 + 3,531 places, nothing there.  No other use asks a
+  value.
+- *A line with no crop code* is =j = 'unknown_crop'= (144 rows; 3 records
+  with a positive use).  crop_production does not serve them (W2's 180-Birr
+  sale, above).  I3 leaves them out.
+- *Section 11 Q22 / Q27 shares are not served* (W1-W3 share of production for
+  each use, W4/W5 share of the current stock): ledger §6 question 2.
+
+Measured cold (private roots, =e5b16f7b2=), Country API: 310,184 rows; records
+(lines answering any use; W1 drops 721 all-blank lines, W4 5) 8,505 / 9,474 /
+8,167 / 9,302 / 7,534.  =Response=, gated uses:
+
+| wave    | sold: reported / gate-no / yes-blank / blank / contradicts | stored: same          |
+|---------+------------------------------------------------------------+-----------------------|
+| 2011-12 | 1,749 / 6,709 / 11 / 33 / 3                                 | 6,569 / 1,749 / 50 / 78 / 59 |
+| 2013-14 | 2,483 / 6,978 / 1 / 12 / 0                                  | 7,020 / 2,343 / 14 / 42 / 55 |
+| 2015-16 | 1,986 / 6,181 / 0 / 0 / 0                                   | 6,140 / 2,026 / 0 / 0 / 1   |
+| 2018-19 | 2,577 / 6,724 / 0 / 0 / 1                                   | 5,177 / 4,125 / 0 / 0 / 0   |
+| 2021-22 | 2,760 / 4,768 / 0 / 0 / 6                                   | 2,632 / 4,902 / 0 / 0 / 0   |
+
+The sold gate-no counts are the "No, both blank" column of "§11 sale path: no
+fabricated zeros" above, line for line.  A =contradicts-gate= row is a "Yes"
+with a recorded zero, or a "No" with a positive amount (W1 stock 59, W2 55) or, for the
+sale, a positive value (a price for a sale of nothing; round-2 review finding 5,
+2026-12-22: no served row in any wave changes class under that rule, frame-equal).  Ungated uses are =reported=
+on every answered line (W1 266-910 blank per use, W2 45-132, W4 2, W3 and W5
+none).
+
+*The sold identity (I3), at crop_production's sale grain (t, i, holder,
+crop)*, against the crop_production of #1959 (PR #2244, merged here as
+=824c5e7e8=): 11,415 keys on both sides, none on one side only (6 here were
+not served there before #2244 served an own-unit sale quantity).  The Birr
+agrees on every key (37,165,541.63 both sides, W1's decimals included; 34
+keys are NA on both, a sale quantity with no value).  The quantity agrees on
+all 11,396 (key, unit) cells where crop_production serves one (W1/W2 kilos
+plus grams included; before, 9,277 of 9,278).  58 positive quantities here,
+at 28 W5 keys, have none there: exactly the 28 keys crop_production stamps
+=hh-crop-sale-two-units= (several lines of one holder-crop sold in two or
+more units: it sums the Birr and serves no quantity, Nigeria's ruling B).
+Before #2244 that count was 2,163.
+
+=Feature('crop_disposition')= over Mali, Burkina Faso and Ethiopia: 356,868
+rows, =plot_id = 'Farm-level'= on every row, no NA index level, and the same
+frame back from a parquet file (=TestFeature=).  The per-wave frame
+diagnostics =assemble= writes into =attrs= (=records=, =records_answering=,
+=stray_units_behind_gate_no=, =repeated_lines=) are lost when the framework
+concatenates the five waves (pandas keeps =attrs= only where every input
+agrees); =ethiopia_crop_disposition.build(t)= returns one wave with them.  =v= is joined from =sample= (a =ClusterIdentityWarning= at the
+2013-14 boundary, as for every Ethiopia table).
+
+Cache: =_/mapping.py=, the new =_/*.py= and each wave's =data_info.yml= are build
+inputs, and the module imports =lsms_library.crop_disposition=, so every
+Ethiopia table re-warms: 26 of 562 =_table_cache_hash= (25 existing + new), 130 of
+2,357 =Wave._input_hash= (125 + 5 new) and 1 of 38 =framework_imports_fingerprint=;
+no other country's beyond Mali's and Burkina's (their own tables).  Every
+existing Ethiopia table is frame-equal to base (24 of 24).  Tests:
+=tests/test_crop_disposition.py=.  Ledger:
+=.coder/ledger/sweep-crop-disposition-20261221.md=.

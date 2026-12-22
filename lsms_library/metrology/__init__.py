@@ -344,7 +344,8 @@ class Metrology:
     @staticmethod
     def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
                       period=None, form="as_reported", stage="retail",
-                      scopes=None, eligible=None, holdout=None, groups=None):
+                      scopes=None, eligible=None, holdout=None, groups=None,
+                      validate_non_donors=False):
         """Fit equation (8) to purchases and attach the original food reports.
 
         Pass a native food_acquired frame. By default a local unit takes
@@ -367,11 +368,28 @@ class Metrology:
         out one row excludes its whole dependency group (country and
         household by default, or globally unique names in an aligned groups
         Series). Log standard errors assume independent report errors.
+
+        By default a purchase the #2147 purchase-gap donor rule refuses
+        neither trains the fit nor receives a validation ratio; it stays in
+        the attached reports (GH #2016). The rule has two halves: a
+        ``Derivation`` key of a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an amount
+        estimated from other households, a suspect lot such as Niger
+        2018-19's computed quantities, a withheld value), and a
+        ``Quantity`` Site Q flags in either tail
+        (``quantity_audit.implausible_quantities``, judged within each
+        country on every report passed, held-out ones included). Without a
+        ``Derivation`` column only the second half can apply. The two sides
+        are separate: a supplied ``eligible`` replaces the rule for training
+        only, and ``validate_non_donors=True`` admits these purchases as
+        validation targets. ``manifest['options']['provenance']`` counts
+        them, by key and by tail, whenever the reports hold any.
         """
         from ._fit_food import fit_food
         return fit_food(food, unit=unit, country=country, currency=currency,
                         market=market, period=period, form=form, stage=stage,
-                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                        validate_non_donors=validate_non_donors)
 
     @staticmethod
     def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,

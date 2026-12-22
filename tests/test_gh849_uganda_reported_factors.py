@@ -41,6 +41,7 @@ def source(ug, wave, season, slot=1, factors=(10., 20.), unit=22):
                            ('qty_sold', [3.] * n), ('value_sold', [90.] * n),
                            ('unit_sold', [unit] * n),
                            ('condition_sold', [20] * n), ('month', [6] * n),
+                           ('year', [2014] * n),
                            ('kg_factor_sold', [np.nan] * n)]:
             if cond.get(key):
                 fields[cond[key]] = value if active else [np.nan] * n

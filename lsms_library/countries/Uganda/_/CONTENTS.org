@@ -4998,6 +4998,15 @@ The 2005-06 barren request, other Uganda tables and other countries retain
 their previous rules.
 This is a generated cache-ownership check, not a result about native
 absence of a season or a change to survey grain or timing.
+[2026-12-20: GH #2079 generalised this check, by ruling.  Every launch of
+any wave script now hands it the key the parent computed, and =to_parquet=
+writes that key into the file as =lsms_wave_stamp=.  A direct Wave read
+refuses a parquet without a current stamp and forces Make.  So "other Uganda
+tables ... retain their previous rules" no longer holds; =plot_features=
+(GH #1931) is one of them.  The seven crop producers are unchanged and still
+write their own key.  The read now also requires that key to agree with the
+stamp.  The per-producer list =_UGANDA_HASHED_CROP_WAVES= is gone.  Ledger
+=.coder/ledger/sweep-cache-20261220.md= section 7.3.]
 
 * Constructed empty crop columns retain declaration order (GH #1215, 2026-10-22)
 
@@ -6495,6 +6504,15 @@ The seven Wave recipes other than 2015-16 formerly imported =uganda= by name, so
 Each now executes the declared lexical =Uganda/_/uganda.py= source, as the 2015-16 recipe already does.
 Invented local AGSEC2A and AGSEC2B inputs distinguish stale from clean source in all seven actual Wave builds, including 2013-14's =hh= and 2019-20's separate =Agric/= paths.
 Fresh Wave reads for 2005-06 and 2019-20 reuse their existing hashless script outputs with no local source payloads or Make.
+[2026-12-20, GH #1931, closed by GH #2079: no longer.  A direct Wave read now
+refuses a hashless =plot_features= wave output and rebuilds it with =make -B=;
+offline, that first rebuild fails in the child at =get_dataframe= on the
+missing AGSEC2A (named in its traceback, as #1281's crop route names
+AGSEC5A), the parent raises =CalledProcessError=, and the file is left
+intact.  An output the library launched since carries =lsms_wave_stamp= and is
+served warm without raw inputs.  Measured on 2019-20: a helper edit in
+=uganda.py= and each parcel role's sidecar md5 move the key.  Ledger
+=.coder/ledger/sweep-cache-20261220.md= section 7.4.]
 This adds no Country compiler, Sample, strict, native arithmetic or survey acceptance to the fixed-STORAGE checkpoint above.
 The parcel grain, scientific rules and source roles stay unchanged.
 
@@ -8811,6 +8829,204 @@ recommendation (leave it, and fix membership first) are in the ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, round 2), with a drafted
 cross-country issue. So U14's effect on =household_characteristics= stands as
 described in the entry "household_roster: 2011-12 ages of 99".
+
+* earnings: a blank is not a zero (GH #2182, P3, 2026-12-21)
+
+Until now each wave script summed GSEC8's payment amounts with a plain
+=groupby().sum()=, which reads a blank as 0, so a household whose members left
+every amount blank was served =Earnings= 0 whether or not anyone had been
+asked. Ruled 2026-12-21: a reported amount wins; an all-blank household is
+served 0 only where its members answer an explicit No to the paid-employment
+screen, under the registered key =Uganda::earnings::gate-zero=; every other
+all-blank household is unknown, and its row is dropped
+(=Uganda::earnings::unrecorded-dropped=, a registered deletion). Only members
+at or above Section 8's age floor are judged (ruled 2026-12-21 on the ledger's
+Q1): a member whose screen is blank and whose GSEC2 stated age is below the
+floor was never asked, so the blank is not a non-answer; a member who
+answered, or whose age is unknown, is judged, and the household needs at least
+one explicit No. Code: =uganda.EARNINGS_SOURCES=, =GSEC2_FILES=,
+=earnings_household_rule= (with the wave's GSEC2 as =roster=),
+=earnings_for_wave=; the ages are =_stated_ages=, shared with
+=people_last7days=.
+
+The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
+salary, commission or any payment in kind ... even if it was for only one
+hour?" (1 Yes, 2 No): =h8q04= in 2009-10, =h8q4= to 2015-16, =s8q04= in
+2018-19 and 2019-20. A No alone does not keep a member out of the payment
+questions, so the gate also requires that no member was ROUTED to one, and the
+routing differs by wave:
+- main-job pay (Q31 / Q78) follows Q22 = 1, "Working for someone else for
+  pay", in every wave;
+- second-job pay (Q45 / Q80) is asked of EVERY second job in 2009-10 and
+  2010-11 (the 2010-11 form: "IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED,
+  RECORD '0' IN COL 45A & 45B"; amounts are recorded for 86-100% of every Q41
+  code), but only of Q41 = 1 from 2011-12 ("(IF 41=1)" on the 2018-19 and
+  2019-20 forms). That is why 992 members in 2009-10 and 654 in 2010-11 said
+  No to Q4 and still report a payment: their second job.
+Whether an amount was recorded is judged on the file as stored
+(=missing_codes=False=), so a code the missing-code layer decodes (the 9999s)
+never lands a household in the gate.
+
+Idiosyncrasies met on the way:
+- the Section 8 universe is "all household members 5 years and above" in
+  2009-10 to 2011-12 and "10 years and above" from 2013-14. Only 2013-14's
+  =GSEC8_1= holds the younger children, with a blank screen (2,866 of its 2,961
+  blank screens are below 10), so 1,058 of its 2013-14 households failed the
+  literal gate only because of a child below the floor. Since the Q1 ruling
+  they are served 0 under the key (gate-zero 797 -> 1,855, dropped 1,161 ->
+  103). No other wave moves: 2010-11's 11 blank children below 5 and
+  2011-12's 6 (who answered) sit in households that fail for another reason.
+- 2005-06's GSEC8 is a roster of wage JOBS reached from Section 7B col 12
+  (=h7bq12=, a 12-month screen in GSEC7B), not of people, and carries no
+  screen: its 11 all-blank households are dropped.
+- 2019-20 records a main-job amount for 278 of the 1,399 members with Q22 = 1
+  (94-100% in every other wave), so 999 of its households are now unknown
+  rather than 0. Drafted as a residual issue in the ledger.
+- Some gate-zero households have a roster member of module age who is absent
+  from GSEC8. The gate reads the members GSEC8 holds (ruled 2026-12-21 on Q2:
+  kept). Counting only the absentees GSEC2 calls a usual or regular member
+  (=h2q7= 1-4; the rest left, died or were guests): 276 / 32 / 38 / 0 / 1 /
+  1,095 / 1 households, 2009-10 to 2019-20 (2018-19's are its members aged
+  10-15, whom the release omits). Making those households unknown (the
+  ledger's option (b)) is not built.
+
+Counts per wave (households; base = the old build, which served every one of
+them):
+
+| wave    | base  | reported | of which 0 | gate-zero (0 -> 0, keyed) | dropped (0 -> gone) |
+|---------+-------+----------+------------+---------------------------+---------------------|
+| 2005-06 | 1,467 |    1,456 |          2 |                         - |                  11 |
+| 2009-10 | 2,889 |    1,587 |        254 |                     1,168 |                 134 |
+| 2010-11 | 2,618 |    1,312 |        190 |                     1,219 |                  87 |
+| 2011-12 | 2,805 |      990 |          9 |                     1,722 |                  93 |
+| 2013-14 | 3,119 |    1,161 |         13 |                     1,855 |                 103 |
+| 2015-16 | 3,305 |    1,167 |          5 |                     2,060 |                  78 |
+| 2018-19 | 3,180 |    1,190 |         21 |                     1,953 |                  37 |
+| 2019-20 | 3,064 |      301 |          4 |                     1,764 |                 999 |
+
+Every dropped household was served 0 before; no reported value moves (the sum
+is taken in the old order, so it is the same float). =income= does not move:
+it already dropped a household whose total was 0. Measurements, the hash probe
+and the tests are in =.coder/ledger/sweep-agw-uganda-20261221.md=; tests in
+=tests/test_gh2182_uganda_earnings_gate.py=.
+
+* crop_production: harvest_year, the year the harvest ENDED (GH #2230, P10, 2026-12-21)
+
+=crop_production= gains an optional =harvest_year= (=Int64=), per row and per
+condition slot, beside =harvest_month=: the calendar year the household says
+the harvest ended, read from the same record and slot as the month.
+
+| wave    | visit A                 | visit B                                     | label                                         |
+|---------+-------------------------+---------------------------------------------+-----------------------------------------------|
+| 2013-14 | =a5aq6f_1=              | =a5bq6f_1=                                  | "In what year did the harvest end?"           |
+| 2015-16 | =a5aq6f_1=              | =a5bq6f_1=                                  | the same                                      |
+| 2018-19 | =s5aq06f_1_1=           | =s5bq06f_1_1=, =s5bq06f_1_2=                | "6f_1. In what year did the harvest end? (YY)" |
+| 2019-20 | =s5aq06f_1_1=, =_1_2=   | =s5bq06f_1_1=, =s5bq06f_1_2=                | "6f1. Year harvest ended (..., condition N)"  |
+
+Idiosyncrasies:
+- These are the END-year fields. The START-year fields the visit mapping above
+  cites (=a5?q6e_1=, =s5?q06e_1_<slot>=) are a different question and are not
+  served here.
+- 2005-06, 2009-10, 2010-11 and 2011-12 record no harvest year, so every row
+  of those waves is NA. 2010-11 and 2011-12 record the month alone (#1987).
+- 2015-16's =harvest_month= is a running index (1 = January 2014, #1955),
+  masked to 1-12, so in that wave read the year on its own. Where the index is
+  1-12 the year agrees with it: index 12 (December 2014) carries 2014 on 5,534
+  of 5,587 visit-A rows.
+- 2019-20 visit A's "part harvest" slots (=s5aq06f_1_11=, =_1_21=, 94 and 3
+  records) belong to no wired slot (#647 ruling: PART stays out), so their
+  years are not read.
+- No year field carries a missing-value code. The year is served as recorded,
+  with no range mask: 12 rows hold a value that cannot be a year
+  (2013-14 B: 150, 2041, 2301; 2018-19 B: 201, 1500, 2818 x2; 2019-20 A: 24,
+  100; 2019-20 B: 201, 2819 x2), of 69,512 rows with a year, beside real
+  years far from the season (2001, 2010, 2012). Ruled 2026-12-21 (the
+  ledger's Q3): served as recorded, not masked. A consumer bounding
+  completion dates applies its own window; crop dates are served as recorded
+  (#1955).
+
+Held AGSEC5A / 5B, served cold in private roots
+(=Country('Uganda').crop_production()=, base =8034b77db= against the change):
+156,351 rows on both sides, the same index, every other column frame-equal;
+one new column. Rows with a year (modal year): 2013-14 A 8,752 of 8,759
+(2013), B 8,481 of 8,887 (2013); 2015-16 A 10,674 of 10,676 (2014), B 8,962
+of 8,963 (2015); 2018-19 A 7,138 of 7,153 (2017), B 8,472 of 8,477 (2018);
+2019-20 A 8,358 of 8,367 (2018), B 8,675 of 8,679 (2019).
+
+December-January harvests keep their order: a harvest ending in December
+carries the season's year and one ending in January mostly the next
+(2013-14 B: December 2013 on 4,309 rows, January 2014 on 588 and January 2013
+on 93; 2018-19 A: December 2017 3,443, January 2018 567; 2019-20 A: December
+2018 4,227, January 2019 713; 2019-20 B: December 2019 387, January 2020 142).
+A January in the season's own year is served as recorded. Tests:
+=tests/test_gh2230_uganda_harvest_year.py=.
+
+* people_last7days: seven-day work, person by person; the counts are members_present_last7days (GH #2183, P6, 2026-12-21)
+
+Breaking change ("switch now"). =people_last7days= served household counts of
+people present in the last 7 days (=Men=, =Women=, =Boys=, =Girls=, from
+GSEC14 / GSEC15A / GSEC15) at =(i, t)=. That name is now person-level work,
+as in the other ISA countries: one row per person the activity module holds,
+=(t, i, pid)= (served =(i, t, v, pid)=, =v= from =sample()=), with nullable
+booleans =wage_work= (Q4), =SOB_work= (Q6 runs a business OR Q8 helps unpaid
+in a household business; Malawi's IHS4 =SOB_work= reads the same pair),
+=farm_work= (Q12 the household's farm) and =working_age=. The household
+counts are =members_present_last7days=, built by the same YAML blocks and the
+same hook (renamed =uganda.members_present_last7days=); served frames
+=assert_frame_equal= to the old table with and without =market='Region'=
+(15,382 rows), and its parquet keeps the old content hash.
+
+| wave    | file         | wage / own business / unpaid help / farm     | module floor (form header)   |
+|---------+--------------+----------------------------------------------+------------------------------|
+| 2005-06 | GSEC7 (7A)   | =hh7q2= / =hh7q4= (own account or household business) / -- / =hh7q3= | 5 and older        |
+| 2009-10 | GSEC8        | =h8q04= / =h8q06= / =h8q08= / =h8q12=         | 5 years and above            |
+| 2010-11 | GSEC8        | =h8q4= / =h8q6= / =h8q8= / =h8q12=            | 5 years and above            |
+| 2011-12 | GSEC8        | the same                                     | 5 years and above            |
+| 2013-14 | GSEC8_1      | the same                                     | 10 years and above           |
+| 2015-16 | gsec8        | the same                                     | 10 years and above           |
+| 2018-19 | GSEC8        | =s8q04= / =s8q06= / =s8q08= / =s8q12=         | 10 years and above           |
+| 2019-20 | HH/gsec8     | the same                                     | 10 years and above           |
+
+Idiosyncrasies:
+- A skipped question is NA, never False; a code other than 1 Yes / 2 No is
+  refused. =SOB_work= is True if either question is Yes, False only if both
+  are No.
+- 2005-06 has no GSEC8 activity block (its GSEC8 is a roster of wage jobs, see
+  "earnings: a blank is not a zero"); Section 7A cols 2-4 ask the same three
+  activities and are complete (13,423 rows, no blank).
+- =working_age= is the GSEC2 stated age (=h2q9= in 2005-06, =h2q8= after) at
+  or above the form's floor, NA where the age is unknown. 2011-12's ages of 99
+  with no birth year are unknown (the U14 ruling, "household_roster: 2011-12
+  ages of 99"): 4 people. Against the served =household_roster= =Age= it
+  differs on 28 rows (2010-11 18, 2011-12 10), all where the stated age is
+  blank and =age_handler= derives an age from the birth date; NA here (kept,
+  ruled 2026-12-21). By ruling (2026-12-21) =working_age= means "eligible for
+  this country's module", here the form's floor (5, then 10), as Malawi's is
+  the module's own skip; Mali, Niger and Togo serve Age >= 6. It is not one
+  age across the =Feature= stack.
+- 2013-14's GSEC8_1 holds every member aged 5 and over although the form is
+  for 10 and over: 2,872 rows aged 5-9, 2,866 of them blank on all four
+  questions, served with NA flags and =working_age= False (kept, ruled
+  2026-12-21: the row says who was not asked).
+- 2018-19's GSEC8 holds only members aged 16 and over (minimum roster age 16,
+  8,723 rows for 3,180 households) though its form says 10: 3,252 roster
+  members aged 10 and over have no row (2,612 of them under 15). Ruled
+  2026-12-21: no rows for the members the release omits; a residual issue on
+  the 2018-19 release is drafted in the ledger.
+- Elsewhere roster members at or above the floor with no activity row: 2005-06
+  414, 2009-10 1,049, 2010-11 2,106, 2011-12 1,935, 2013-14 0, 2015-16 2,
+  2019-20 46. They are not served (no row, not False).
+- Hours and industry are not served yet (a follow-up issue is drafted in the
+  ledger). =SOB_work= = Q6 OR Q8 is not a registered derivation, as Malawi's
+  is not; whether such disjunctions should be is a cross-country question
+  (drafted in the ledger).
+
+Measured cold in private roots (=people_last7days()=, head): 99,592 built,
+99,578 served -- =_finalize_result='s =dropna(how='all')= drops the 14 rows
+with every answer blank and no known age (2009-10 1, 2010-11 9, 2011-12 1,
+2013-14 3). Served per wave 13,423 / 13,804 / 12,589 / 13,594 / 14,748 /
+11,504 / 8,723 / 11,193. Every served =(t, i, pid)= is in the served
+=household_roster=. Tests: =tests/test_gh2183_uganda_people_last7days.py=.
 
 * plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
 

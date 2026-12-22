@@ -100,7 +100,7 @@ Index Info:
     cluster_features: (t, v)
     household_roster: (t, v, i, pid)
     household_characteristics: (t, v, i, m)
-    plot_features: (t, v, i, plot_id)
+    plot_features: (t, v, i, plot_id, season)
     # Native seasonal roster/expense operands, not lasting parcels or totals.
     cultivation_records: (t, i, cultivation_obs)
     farm_cost_operands: (t, i, cost_obs)
@@ -118,8 +118,11 @@ Index Info:
     food_quantities: (t, v, i, j, u, s)
     # GH #496: register so Feature() assembles a named MultiIndex instead of
     # collapsing to a single object-tuple Index.  livestock is homogeneous
-    # across countries; people_last7days is (t,v,i,pid) for all but Uganda
-    # (reduced to (t,v,i) -- handled as a reduced-index country).  The other
+    # across countries; people_last7days is (t,v,i,pid) everywhere (Uganda
+    # since GH #2183; its household counts are `members_present_last7days`,
+    # a one-country table).  Its `working_age` means eligible for THIS
+    # country's module (an age floor or the instrument's own skip), not one
+    # age across countries (ruling 2026-12-21).  The other
     # plot-level ag features (crop_production, plot_labor, plot_inputs) are
     # registered at the end of this block; their per-country NAME divergence
     # (plot vs plot_id, crop vs j) is handled DECLARATIVELY by `level_aliases`
@@ -158,6 +161,14 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
+    # one row per source record and per USE asked of it.  `u` and `condition` are
+    # columns, not levels: each use carries its own unit and state.  `use` is a closed
+    # vocabulary (Columns: crop_disposition below).  `production_obs` names the source
+    # record where a country can repeat (holder, crop) (Ethiopia section 11); EHCVM-2's
+    # household x crop record takes the sentinels below, `plot_id: Farm-level`
+    # included.  `v` is kept for crop_production's reason.
+    crop_disposition: (t, v, i, plot_id, j, season, production_obs, use)
     # GH #569 (ruling @ligon, 2026-10-18): "`plot_labor` keeps `stage` and
     # `worker` as index levels, with a sentinel where a country lacks them."
     # Twelve of the fifteen declaring countries emit (t, i, plot_id, source);
@@ -309,6 +320,9 @@ Index Info:
     crop_production:
       plot: plot_id
       crop: j
+    crop_disposition:
+      plot: plot_id
+      crop: j
     plot_inputs:
       crop: j
 
@@ -382,11 +396,17 @@ Index Info:
   #               wired Mali gains a native `obs` and that reading becomes
   #               `obs = 3` -- a served value that will move.
   missing_level_sentinels:
+    plot_features:
+      season: unknown_season
     crop_production:
       production_obs: unresolved_observation
       u: Unknown
       condition: unknown_condition
       season: unknown_season
+    crop_disposition:
+      plot_id: Farm-level
+      season: unknown_season
+      production_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level
@@ -547,6 +567,20 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    MonthsSpent:
+      type: float
+      optional: true
+      note: |
+        Months (0-12) the person lived in the household over the survey's
+        reference year; the residence filter of household_characteristics
+        reads it (AGENTS.md, "MonthsSpent / MonthsAway / WeeksAway").  A
+        country without it may serve MonthsAway or WeeksAway instead.
+        Declared Float64 by ruling (GH #2031, 2026-12-21: type at the
+        source).  Until then it was undeclared and each country served its
+        own dtype (int8, int64, Int64, float32, float64), and Mali an object
+        column that a cached read served as text.  A census of the 14
+        countries serving it at 5b50bfdea found no value pd.to_numeric would
+        blank.
     Departed:
       type: bool
       optional: true
@@ -699,7 +733,9 @@ Columns:
     # (which crop, who farmed it this season, season-specific inputs,
     # crop-share %) belongs in a future plot_cultivation table.  See
     # slurm_logs/DESIGN_erhs_plot_features_2026-05-20.org for the design
-    # rationale; Uganda is the Phase-1 pilot.
+    # rationale; Uganda is the Phase-1 pilot.  The `season` index level
+    # (GH #2097) separates a plot's row per season where a survey describes
+    # the plot once per season; elsewhere it is `unknown_season`.
     PlotSlope:
       type: float
       optional: true
@@ -738,6 +774,13 @@ Columns:
         a missing measurement from an estimate; this column never does, so a
         reported-versus-measured comparison can tell a missing reading from two
         that agree (GH #2101; Uganda first).
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member the row was read from, e.g.
+        `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
+        Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
     Derivation:
       type: str
       optional: true
@@ -1241,7 +1284,14 @@ Columns:
         that carry this level warm (Albania, Benin, Burkina_Faso,
         CotedIvoire, Guinea-Bissau, Malawi, Niger, Senegal, Togo, and
         GhanaLSS on `food_acquired`) already ship it as int64, so the
-        declaration is a statement of what is already true.  Note
+        declaration is a statement of what is already true.  A COLD
+        build served it as nullable Int64 in all ten (GH #2031, measured
+        at 5b50bfdea), so the dtype depended on the cache.  Since the
+        ruling of 2026-12-21 `_finalize_result` casts it LOSSLESSLY:
+        `_cast_declared_int_levels` turns an Int64 level holding no NA
+        into int64 and touches nothing else (a string, object or float
+        level, or one holding NA, is served as built).  That is not the
+        coercion the `food_acquired` entry forbids.  Note
         `interview_date` is in `fabricate_missing_levels` above: a
         single-visit country's rows get `visit = NaN` during Feature()
         assembly, so anything that ever does enforce this must use the
@@ -1269,6 +1319,29 @@ Columns:
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
   people_last7days:
+    # GH #2184 (ruling on #2031, 2026-12-21: type at the source).  The four
+    # flags are Boolean in every country that serves them.  Nigeria's build
+    # writes them float 0/1 (its data_scheme.yml says float); this canonical
+    # cast wins over that and serves them Boolean, so a Feature() stack holds
+    # one dtype and survives a parquet write.  A value other than 0/1 or a
+    # Boolean spelling would fail the cast, which _enforce_canonical_dtypes
+    # swallows; tests/test_gh2184_work_flag_dtype.py asserts the served dtype.
+    farm_work:
+      type: bool
+      optional: true
+      note: did farm work in the last 7 days, as the country defines it (its data_scheme.yml)
+    SOB_work:
+      type: bool
+      optional: true
+      note: worked in a household non-farm business in the last 7 days, as the country defines it
+    wage_work:
+      type: bool
+      optional: true
+      note: did wage work in the last 7 days, as the country defines it (Malawi counts ganyu)
+    working_age:
+      type: bool
+      optional: true
+      note: the country's working-age filter (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true
@@ -1308,6 +1381,15 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  earnings:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Uganda serves a household whose GSEC8 payment amounts are all
+        blank 0 only through the paid-employment screen, under
+        `Uganda::earnings::gate-zero` (GH #2182).
   panel_ids:
     previous_i:
       type: str
@@ -1797,6 +1879,20 @@ Columns:
       note: |
         The value label of `Unit_cf_code`, as recorded; NA where the code has
         no label.
+    crop_code:
+      type: int
+      optional: true
+      note: |
+        The survey's own crop code that `j` decodes, served as recorded beside
+        the folded label, on every row a country serves it. WAVE-SCOPED: it
+        names a crop only with `t` (Ethiopia codes 9, 19 and 86 change meaning
+        between waves, GH #1252). A shipped kg-factor table may key on it
+        (`transformations.SHIPPED_FACTOR_JOIN_LEVELS`). First instance:
+        Ethiopia, every wave (GH #2133, ruling A3): `harmonize_crop` folds
+        KALE 56, SPINACH 69 and CABBAGE 52 onto Leafy Greens, and
+        `ethiopia.crop_conversion_factors()` keys on the code so kale and
+        spinach keep their own Esir factors. Not a crop label: filter or group
+        crops on `j`.
     KgFactor_sold:
       type: float
       optional: true
@@ -2062,6 +2158,18 @@ Columns:
         as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
         held start is served (see `harvest_month`). Native builders and
         cached pre-finalize values retain their original representations.
+    harvest_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year the harvest ENDED, as the instrument records it on
+        the same row as `harvest_month` (GH #2230): Uganda 2013-14 and 2015-16
+        a5aq6f_1 / a5bq6f_1 ("In what year did the harvest end?"), 2018-19 and
+        2019-20 s5aq06f_1_<slot> / s5bq06f_1_<slot>, one per condition slot.
+        Served as recorded, implausible values included; NA where the wave or
+        the slot records none (Uganda 2005-06 to 2011-12). A START year is
+        never served here. In Uganda 2015-16 `harvest_month` is a running
+        index masked to 1-12, so read this year on its own there.
     condition_sold_native:
       type: str
       optional: true
@@ -2088,6 +2196,193 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+  crop_disposition:
+    # GH #2015 / #2125 / #2108 (rulings @ligon 2026-12-21).  Design and invariants:
+    # SkunkWorks/crop_disposition.org.  Builder: lsms_library/crop_disposition.py.
+    use:
+      type: str
+      note: |
+        INDEX level, so not `required` (a column contract), as `condition` is
+        not on crop_production; never NA.  What the household did, or will do, with the crop: one
+        row per source record and per use the instrument asks of it.  A use
+        the wave does not ask is NOT a row ("not asked" is not 0 and not NA;
+        the country's data_scheme.yml and CONTENTS.org say which uses each
+        wave asks).  A record that answers no use gets no row.  The vocabulary
+        is closed and takes a new token by one edit here, when an instrument
+        asks a use that does not fold into these:
+          consumed, given, sold, stored, seed, lost, animal_feed,
+          processed_for_sale -- the design note's eight;
+          input_repayment, paid_in_kind, other -- uses an instrument groups
+          its own way (Ethiopia section 11, GH #2125), served as asked, never
+          re-cut.
+        `given` is one token (ruling 2026-12-21): where an instrument puts
+        in-kind payments in the same question as gifts, they are in `given`,
+        and the country's data_scheme.yml says so.
+        `sold` rows hold the SAME answers crop_production serves as
+        `Quantity_sold` / `Unit_sold` / `Value_sold`: never add the tables.
+      spellings:
+        consumed: []
+        given: []
+        sold: []
+        stored: []
+        seed: []
+        lost: []
+        animal_feed: []
+        processed_for_sale: []
+        input_repayment: []
+        paid_in_kind: []
+        other: []
+    Quantity:
+      type: float
+      required: true
+      note: |
+        The amount of the crop put to this use, as recorded, in the unit `u`.
+        0 where the use's own gate question was answered No (ruling
+        2026-12-21: "No" is 0), and `Response` says so.  NA where the answer
+        is blank, coded unknown, or a gate answered Yes left the amount blank.
+        Also NA on a `reported` row whose answer is not a quantity: Ethiopia
+        has 633, a loss recorded only as a share (`Percent`, 539), a GRAMS box
+        of 0 beside a blank KILOS box (86; blank KILOS is 0 only beside
+        positive GRAMS, #1959) and both (8).  Where an instrument asks kilos
+        plus grams (Ethiopia W1, and W2's sale and stock) `Quantity` is KILOS
+        + GRAMS / 1000, crop_production's rule by its own function (ruling Q3
+        (b), 2026-12-21), keyed `Ethiopia::crop_disposition::kilos-plus-grams`.
+        Not commensurable across `u` or `condition`.
+    u:
+      type: str
+      required: true
+      note: |
+        The unit of `Quantity`, on the country's harmonised `u` vocabulary
+        (the same decoder as its crop_production `u`).  A COLUMN: each use has
+        its own unit question.  NA on a `gate-no` row (the unit question was
+        skipped) and where no unit is recorded.  Open vocabulary, as `u` is
+        everywhere.
+    u_native:
+      type: str
+      optional: true
+      note: |
+        The unit as the file records it: its value label, with an "Autre"
+        text appended after ': ', and `UML=<code>` for a code the file does
+        not label.  No `spellings` block: the labels are the survey's.
+    u_source:
+      type: str
+      optional: true
+      note: |
+        Where `u` comes from: `recorded` (the use's own unit question), or
+        `instrument` (the question fixes the unit: Ethiopia's kilo + gram
+        questions).  NA where the row has no unit.  The rulings' third value,
+        `harvest-record` (a use with no unit question of its own takes the
+        harvest record's: Uganda, ruling Q2), is served by no country yet; it
+        arrives with the Uganda build.
+    condition:
+      type: str
+      optional: true
+      note: |
+        The state of the crop put to this use, folded as crop_production's
+        `condition` level folds it, but a COLUMN, and NA-bearing: NA where no
+        state was recorded or asked (Ethiopia asks none).
+      spellings: *crop_condition_vocabulary
+    condition_native:
+      type: str
+      optional: true
+      note: |
+        The state as recorded, in the survey's words; as
+        `crop_production.condition_native`, with no `spellings` block.
+    Quantity_kg:
+      type: float
+      optional: true
+      note: |
+        Kilograms the instrument itself records for this use, a TOTAL
+        (EHCVM-2: the sale's `s16dq05c`; Ethiopia 2013-14: the "Kgs." column
+        of each quantity-and-unit use).  Never a conversion the library
+        infers.  A 0 is a weight only beside a recorded 0: beside a positive
+        amount, a coded one or none it is NA, as `crop_production.
+        Quantity_sold_kg` reads the same column (#1711).  On a sale that is
+        crop_production's rule by its own functions (ruling Q1, 2026-12-21):
+        Mali and Burkina Faso 2021-22 serve a 0 beside a sale as NA (Burkina's
+        2 coded sales included), and Burkina fills a plate sale with no
+        kilograms from the 2014 EMC; every such value carries its country's
+        `::crop_disposition::sold-kg-estimate` / `::emc-plate-kg` key, the
+        siblings of crop_production's, so `Quantity_kg` on a sale equals
+        `Quantity_sold_kg`.  On Ethiopia W2's other uses the same reading is
+        the coordinator's reading of ruling Q1, extended for consistency (PR
+        #2237 round 2): a "Kgs." 0 beside a positive quantity (55) or on a
+        `blank` row (13) is NA, keyed `Ethiopia::crop_disposition::
+        kgs-zero-withheld`; a positive "Kgs." is served as recorded, on 3
+        `blank` rows and 14 `reported` rows with a quantity of 0 too.
+    Quantity_g:
+      type: float
+      optional: true
+      note: |
+        The GRAM box of an amount an instrument records as kilograms plus
+        grams, as recorded.  `Quantity` already includes it (KILOS + GRAMS /
+        1000; ruling Q3 (b), 2026-12-21): never add the two.
+    Value:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        What the use earned, in local currency, as recorded: the value of a
+        sale, on `sold` rows only.  0 on a sold `gate-no` row, beside its
+        `Quantity` 0 (the coordinator's reading of ruling Q1, 2026-12-21: a
+        "No" is a sale of nothing), where crop_production serves no
+        `Value_sold` at all (EHCVM-2) or only where one row can carry it
+        (Ethiopia); NA on every other use.  A positive value behind a "No"
+        is not a sale of nothing: that row is `contradicts-gate`, served as
+        recorded.  Ethiopia W1 records BIRR and a
+        BIRR decimal: `Value` is BIRR + DECIMAL / 100, crop_production's rule
+        by its own function, keyed `Ethiopia::crop_disposition::
+        birr-plus-decimal`.
+    Percent:
+      type: float
+      optional: true
+      note: |
+        A share of the harvest the instrument records for the use instead of,
+        or beside, a quantity, in percent.
+    Response:
+      type: str
+      required: true
+      note: |
+        What the source holds for this use of this record (ruling 2026-12-21):
+          reported        -- an amount was recorded, 0 included;
+          gate-no         -- the use's gate was answered No and no amount was
+                             recorded; Quantity is 0, and so is Value on a
+                             sold row (a sale of nothing);
+          gate-yes-blank  -- the gate was answered Yes and the amount is blank;
+                             Quantity is NA;
+          coded           -- the amount holds an unknown-amount code; Quantity
+                             is NA, never 0;
+          blank           -- no gate, or an unanswered one, and no amount;
+                             Quantity is NA;
+          contradicts-gate-- a gate No with a positive amount or a positive
+                             value, or a gate Yes with an amount of 0; served
+                             as recorded.
+      spellings:
+        reported: []
+        gate-no: []
+        gate-yes-blank: []
+        coded: []
+        blank: []
+        contradicts-gate: []
+    source_variable:
+      type: str
+      required: true
+      note: |
+        The questionnaire variable (stem) the row's amount comes from, in the
+        file's own spelling, e.g. `s16dq05` (EHCVM-2 sold) or `ph_s11q10`.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  Keys:
+        `Burkina_Faso::crop_disposition::crop-code-from-roster-text` (every
+        use of the record), and a sale's kilograms (ruling Q1, `sold` rows
+        only): `Mali::` and `Burkina_Faso::crop_disposition::sold-kg-estimate`,
+        `Burkina_Faso::crop_disposition::emc-plate-kg`.  Ethiopia (ruling Q3
+        (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
+        `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
+        (`Quantity_kg`).  Two keys on one row are joined by '+'.
   plot_labor:
     Derivation:
       type: str
@@ -2162,7 +2457,11 @@ Columns:
         visit-2 rows, no exception, no warning.
 
         NOTHING COULD SEE IT.  `_enforce_canonical_dtypes` iterates
-        `df.columns` only, so no index level is dtype-policed anywhere;
+        `df.columns` only, so no index level was dtype-policed anywhere
+        (since GH #2031, 2026-12-21, `_cast_declared_int_levels` casts a
+        declared-`int` level, LOSSLESSLY: an Int64 level holding no NA
+        becomes int64, and anything else, 1988-89's sentence included,
+        is served as built; see `Columns > interview_date > visit`);
         and a scan of the warm caches is structurally blind, because
         pyarrow launders a mixed object level to `str` on write (measured
         2026-09-09: 193 warm L2-country parquets, 543 index levels, zero
@@ -2407,11 +2706,19 @@ Columns:
 # "undeclared food_expenditures" is just "undeclared food_acquired" restated.
 # Country-level-only features (`panel_ids`, `updated_ids`) are absent too --
 # they are graded by their own path.
+#
+# `crop_disposition` (GH #2015/#2125, 2026-12-21) joined with its first three
+# declarers (Mali, Burkina Faso, Ethiopia), which the >= 3 ratchet requires.
+# It is cross-country by design (rulings @ligon 2026-12-21: every LSMS-ISA
+# disposition module).  Every other country's cell is therefore `undeclared`,
+# which docs/guide/coverage.md defines as "nobody has looked yet" (an open,
+# un-triaged gap).  Uganda (#2108) is the next to be built.
 Feature Vocabulary:
   - anthropometry
   - assets
   - cluster_features
   - community_prices
+  - crop_disposition
   - crop_production
   - food_acquired
   - food_coping
