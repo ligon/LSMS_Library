@@ -38,8 +38,8 @@ def _plot_key(df):
 
 def _rows(df, source, day_cols, gate_col=None, wage_col=None):
     """One reported (plot, source) row per source-line: PersonDays = sum of
-    the day cells (man/woman/child or per-family-member), gated to NA where
-    the survey's "did you use this source?" gate says No (==2)."""
+    the day cells (man/woman/child or per-family-member); where the survey's
+    "did you use this source?" gate says No (==2) over blank cells, 0."""
     hid, plot = _plot_key(df)
     days = sum(_coerce_days(df[c]).fillna(0) for c in day_cols)
     # Restore NA where every cell was NA (fillna(0) above masked that).
@@ -48,7 +48,9 @@ def _rows(df, source, day_cols, gate_col=None, wage_col=None):
     days = days.where(any_reported, pd.NA)
     if gate_col is not None:
         gate = pd.to_numeric(df[gate_col], errors='coerce')
-        days = days.where(gate != 2, 0)  # gate==No -> zero days, not NA
+        # Rule (c), ruling Q2 (2026-12-21): a No fills 0 only where every
+        # cell is blank (a gate zero); beside recorded days the days are served.
+        days = days.mask(gate.eq(2) & days.isna(), 0)
     wage = _coerce_wage(df[wage_col]) if wage_col is not None else pd.NA
     # GH #2142: the line's registry key (niger.ecvma_labor_line_keys)
     key = ecvma_labor_line_keys([_coerce_days(df[c]) for c in day_cols], days,

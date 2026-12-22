@@ -206,9 +206,10 @@
     members or categories and the two passages, a cell of 99 or 999 left
     out (niger._coerce_days; inputs carry each cell again as summed, under
     <name>_summed).  Where Niger's ECVMA "did you use this labour?" question
-    is answered No, the wave script serves that passage's line 0 whatever
-    its cells hold ("the No wins"): that 0 is not a sum and the line adds no
-    key, so a row served only such lines does not carry this one.
+    is answered No over blank cells, the wave script serves that passage's
+    line 0 (::plot_labor::gate-zero): not a sum, so a row served only such
+    lines does not carry this key.  A No beside a recorded day serves the
+    sum (ruling Q2, 2026-12-21), which carries this key.
   function: lsms_library.labor_days:member_day_sum
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -344,9 +345,8 @@
     Bogou") lines, one per passage, by a "did you use ...?" question (ruling
     G8, 2026-12-20, keys only): a No over blank cells is served 0 and keyed
     here, a row summing only such lines (and blank ones) is keyed here, and
-    the hired Wage is never filled.  There the No still wins over a recorded
-    day (one line, 2011-12 post-planting 2A.26a, 1 day, served 0 with no
-    key: an open question, ledger sweep-plot-labor-keys-20261221 §6 Q2).
+    the hired Wage is never filled.  A No beside a recorded day serves the
+    day (::plot_labor::gate-overruled; ruling Q2, 2026-12-21).
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -415,8 +415,11 @@
     No beside a positive count of its own phase keys the line, which is
     served as before (with ::plot_labor::member-day-sum or
     ::plot_labor::workers-times-days).  None is held: the interview skips a
-    phase's grid after a No.  Niger's ECVMA keeps the No's 0 over its one
-    recorded day (see ::plot_labor::gate-zero).  Mali's EAC-I 2017-18 (GH
+    phase's grid after a No.  Niger's ECVMA (2011-12, 2014-15) gates each
+    hired and mutual-aid line by "did you use ...?"; a No beside a recorded
+    day serves the days, with ::plot_labor::member-day-sum (ruling Q2,
+    2026-12-21: one line, 2011-12 post-planting 2A.26a, 1 day, served 0 by
+    "the No wins" until then).  Mali's EAC-I 2017-18 (GH
     #2007, ruling G9 Q3) gates each 11E / 7E block by "avez-vous utilise ...?"
     (11E.04 / 06 / 08, 7E.04 to 7E.14); where the answer is No and the
     block's own grid holds a positive persons x days product, the grid is
@@ -434,9 +437,11 @@
     - Mali EAC-I 2017-18 eaci17_s11ep1 s11eq04 / 06 / 08 over
       s11eq{05,07,09}{a,b,c}{1,2}; eaci17_s7ep2 s7eq04, 06, 08, 10, 12, 14
       over s7eq{05,07,09,11,13,15}{a,b,c}{1,2}
+    - Niger ECVMA, the gates and day cells listed under
+      ::plot_labor::gate-zero
   assumptions:
     - text: >-
         a recorded positive day count is more likely right than the No that
         precedes it
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md).  Mali EAC-I 2017-18 by ruling G9 Q3, 2026-12-20 (GH #2007): serve the grid AND key the gate-contradicting rows, rule (c) style"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md).  Mali EAC-I 2017-18 by ruling G9 Q3, 2026-12-20 (GH #2007): serve the grid AND key the gate-contradicting rows, rule (c) style.  Niger ECVMA by ruling Q2, 2026-12-21: serve the recorded day beside the No (1 line, 1 day; the only served value the plot_labor keys follow-up changes)"

@@ -5,9 +5,10 @@ The follow-up to PR #2200 (ledger ``sweep-plot-labor-keys-20261221.md``):
 * ruling U3 (#2142): a family row that sums the members' day cells carries
   ``::plot_labor::member-day-sum`` -- the EHCVM waves of all three countries
   (16A.33 / 35 / 37 over three phases) and Niger's ECVMA (per member, and per
-  category of non-family workers, over the two passages).  Niger's ECVMA
-  "the No wins" line (a gate's No served 0 whatever the cells hold) is not a
-  sum and adds no key.
+  category of non-family workers, over the two passages).  A Niger ECVMA
+  line a gate's No sets to 0 over blank cells is not a sum: it carries
+  ``::plot_labor::gate-zero`` alone (ruling G8); a No beside recorded days
+  serves them, keyed ``gate-overruled`` too (ruling Q2, 2026-12-21).
 * ruling G9 Q1: the EHCVM non-family ("hired") rows, and every row of Mali's
   EAC-I 2017-18, are a sum of workers x days against a printed form that
   asks the category's total days; they carry
@@ -318,10 +319,12 @@ def test_niger_ecvma_line_keys_follow_rule_c():
         dict(hid=101, as01q03=1, as01q05=1, as02aq27a=1, as02aq27b=3, as02aq27d=2, as02aq27e=50,
              as02aq20b=4, as02aq21b=5),                              # Yes: a sum
         dict(hid=101, as01q03=1, as01q05=2, as02aq27a=2),            # No, blank: a gate zero
-        dict(hid=101, as01q03=1, as01q05=3, as02aq27a=2, as02aq27c=6),   # No beside a day: 0
+        dict(hid=101, as01q03=1, as01q05=3, as02aq27a=2, as02aq27c=6),   # No beside a day
         dict(hid=101, as01q03=1, as01q05=4, as02aq27a=2, as02aq27b=0),   # No beside a zero
         dict(hid=101, as01q03=1, as01q05=5, as02aq27b=7),            # unanswered: a sum
         dict(hid=101, as01q03=1, as01q05=6, as02aq27a=1, as02aq27b=99),  # 99 is blank
+        dict(hid=101, as01q03=1, as01q05=7, as02aq27a=9),            # 9 (manquant) is not No
+        dict(hid=101, as01q03=1, as01q05=8, as02aq27a=9, as02aq27b=2),
     ])
     hired = ns["_rows"](df, "hired", ["as02aq27b", "as02aq27c", "as02aq27d"],
                         gate_col="as02aq27a", wage_col="as02aq27e")
@@ -329,10 +332,12 @@ def test_niger_ecvma_line_keys_follow_rule_c():
     got = dict(zip(hired["plot_id"], zip(hired["PersonDays"], hired["Derivation"])))
     assert got["1_1"] == (5.0, MDS)
     assert got["1_2"] == (0.0, GZ)                            # ruling G8
-    assert got["1_3"][0] == 0.0 and pd.isna(got["1_3"][1])   # the No still wins (Q2)
+    assert got["1_3"] == (6.0, D.union_keys([GO, MDS]))     # reported days win (Q2)
     assert got["1_4"] == (0.0, MDS)
     assert got["1_5"] == (7.0, MDS)
     assert pd.isna(got["1_6"][0]) and pd.isna(got["1_6"][1])
+    assert pd.isna(got["1_7"][0]) and pd.isna(got["1_7"][1])
+    assert got["1_8"] == (2.0, MDS)
     fam = dict(zip(family["plot_id"], zip(family["PersonDays"], family["Derivation"])))
     assert fam["1_1"] == (9.0, MDS) and pd.isna(fam["1_2"][1])
 
@@ -353,8 +358,18 @@ def test_niger_ecvma_rows_union_their_passages(niger):
     assert keys[("1_1", "hired")] == MDS                     # 0 (No) + 4: a sum
     assert got.xs(("1_1", "hired"), level=["plot_id", "source"])["PersonDays"].iloc[0] == 4.0
     assert keys[("1_2", "hired")] == GZ                      # the No's 0 alone
-    assert keys[("1_3", "hired")] is None                    # a gate zero beside the Q2 line
+    assert keys[("1_3", "hired")] == D.union_keys([GO, MDS])  # a gate zero beside a Q2 line
+    assert got.xs(("1_3", "hired"), level=["plot_id", "source"])["PersonDays"].iloc[0] == 2.0
 
+
+
+@pytest.mark.parametrize("wave", ["2011-12", "2014-15"])
+def test_niger_ecvma_scripts_fill_zero_only_over_blank_cells(wave):
+    """Ruling Q2 (2026-12-21): both ECVMA scripts follow rule (c) -- a No
+    fills 0 only where the line's cells are all blank; "the No wins" is gone."""
+    text = (ROOT / "Niger" / wave / "_" / "plot_labor.py").read_text()
+    assert text.count("days = days.mask(gate.eq(2) & days.isna(), 0)") == 1
+    assert "gate != 2" not in text
 
 def test_workers_times_days_is_the_builders_sum():
     a = pd.DataFrame({"m": [2, NAN, 3, NAN], "f": [1, 4, NAN, NAN]}, index=[9, 9, 8, 7])
@@ -580,11 +595,12 @@ def _niger_ecvma_lines(niger, flat):
                 days = L.member_day_sum(block)
                 no = (pd.to_numeric(g[gate], errors="coerce").eq(2).fillna(False).to_numpy(bool)
                       if gate else np.zeros(len(g), dtype=bool))
-                served = np.where(no, 0.0, days.to_numpy(dtype=float, na_value=NAN))
                 blank = block.isna().all(axis=1).to_numpy()
                 positive = (block > 0).any(axis=1).to_numpy()
-                no_wins = no & (blank | positive)
-                key = np.where(~np.isnan(served) & ~no_wins, MDS, None).astype(object)
+                # rule (c) (ruling Q2): a No fills 0 only over blank cells
+                served = np.where(no & blank, 0.0, days.to_numpy(dtype=float, na_value=NAN))
+                key = np.where(~np.isnan(served), MDS, None).astype(object)
+                key[~np.isnan(served) & no & positive] = D.union_keys([GO, MDS])
                 key[no & blank] = GZ                             # ruling G8
                 pieces.append(g[["t", "i", "plot_id"]].assign(
                     source=source, PersonDays=served, Derivation=key))
@@ -673,7 +689,8 @@ def country_frames(request):
 
 #: (country, key) pairs that must serve rows; every other pair must serve none
 #: and model none (G8: no EHCVM gate's No sits beside a count).
-NONEMPTY = {(c, k) for c in COUNTRIES for k in (MDS, WTD)} | {("Niger", GZ), ("Mali", GO)}
+NONEMPTY = ({(c, k) for c in COUNTRIES for k in (MDS, WTD)}
+            | {("Niger", GZ), ("Niger", GO), ("Mali", GO)})
 
 
 @requires_s3

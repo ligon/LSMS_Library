@@ -1895,14 +1895,15 @@ def ecvma_labor_line_keys(cells, days, gate=None):
     source?" question (None for family labour).  The days are a sum of
     per-member (family) or per-category (men / women / children: "combien de
     jours au total ces personnes", ECVMA 2A.26/27) day cells, so the line
-    carries ``::plot_labor::member-day-sum`` (GH #2142, ruling U3) -- except
-    where the gate's No set it to 0 ("the No wins", ``_rows`` in the wave
-    scripts).  Over blank cells that 0 is rule (c)'s gate zero and carries
-    ``::plot_labor::gate-zero`` (ruling G8, keys only).  Over a recorded day
-    (one line, 2011-12 2A.26a) rule (c) would serve the day; "keys only"
-    keeps the 0, which is neither the cells' sum nor a gate zero, and the line
-    carries no key (ledger ``sweep-plot-labor-keys-20261221`` §6 Q2, open).
-    Over recorded zeros the 0 is their sum (none is held).
+    carries ``::plot_labor::member-day-sum`` (GH #2142, ruling U3; the
+    category totals confirmed 2026-12-21).  The wave scripts' ``_rows`` follow
+    rule (c): where the gate is No over blank cells the line is served 0,
+    rule (c)'s gate zero, and carries ``::plot_labor::gate-zero`` alone
+    (ruling G8).  Where the No sits beside a recorded day the days are served
+    and the line carries ``::plot_labor::gate-overruled`` beside the sum's key
+    (ruling Q2, 2026-12-21: one line, 2011-12 post-planting 2A.26a, 1 day,
+    which "the No wins" used to serve as 0).  Beside recorded zeros the 0 is
+    their sum (none is held).
     """
     block = pd.concat(list(cells), axis=1)
     n = len(block)
@@ -1912,8 +1913,8 @@ def ecvma_labor_line_keys(cells, days, gate=None):
         said_no = np.zeros(n, dtype=bool)
     else:
         said_no = pd.to_numeric(gate, errors='coerce').eq(2).fillna(False).to_numpy(dtype=bool)
-    no_wins = said_no & (blank | positive)
-    return line_keys(pd.Series(days).notna().to_numpy(), {MEMBER_DAY_SUM: ~no_wins},
+    return line_keys(pd.Series(days).notna().to_numpy(),
+                     {MEMBER_DAY_SUM: True, GATE_OVERRULED: said_no & positive},
                      gate_zero=said_no & blank)
 
 

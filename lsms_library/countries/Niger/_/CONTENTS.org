@@ -5616,7 +5616,9 @@ wage 180,000 FCFA; no sentinel-sized value occurs in either block.  The
 served counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
 Test: =tests/test_gh2013_niger_2014_ph_harvest_labor.py=.
 
-*Gate convention: here the No wins.*  The ECVMA =_rows= helper (2011-12 and
+*Gate convention: here the No wins (superseded 2026-12-21: ruling Q2 puts Niger's ECVMA on
+rule (c), reported days win; see the 2026-12-21 =plot_labor= keys section).*  The ECVMA
+=_rows= helper (2011-12 and
 2014-15) serves a gate answered 2 (Non) as 0 days even where a day cell
 holds a count (=days.where(gate != 2, 0)=), and that 0 is not registered as
 a derivation.  The labour lane's =::plot_labor::gate-zero= /
@@ -5680,14 +5682,16 @@ non-family days per category of men, women and children, each category's cell be
 category's TOTAL: "Combien de jours au total ces personnes ont été employées pour cette
 activité sur cette parcelle?" (2011-12 =ECVMA_Quest_AGR_P1_V10.pdf= 2A.26 / 2A.27; the
 2014-15 forms ask the same).  There is no head count to multiply, so those cells are summed
-like member cells.  EHCVM (2018-19, 2021-22) asks =a x b=.  And the ECVMA =_rows= helper serves
-a gate's No as 0 whatever the cells hold ("the No wins", section above).
+like member cells (ruling U3; the maintainer confirmed the category totals as member-day sums,
+2026-12-21).  EHCVM (2018-19, 2021-22) asks =a x b=.  The ECVMA =_rows= helper served a gate's
+No as 0 whatever the cells held ("the No wins", section above) until ruling Q2 (2026-12-21,
+last bullet).
 
 - *Member-day sums (ruling U3, GH #2142).*  Every EHCVM =family= row (=s16aq33b_*=, =35b_*=,
   =37b_*= over members and phases) and every ECVMA row summed from member or category cells
   carries =::plot_labor::member-day-sum=.  A line the No sets to 0 is not a sum and adds no
-  member-day-sum: over blank cells it carries the gate zero (the gate-keys bullet below), and
-  the one line over a recorded day carries no key (ledger §6 Q2).
+  member-day-sum: over blank cells it carries the gate zero (the gate-keys bullet below).  The
+  one line with a No beside a recorded day is served its sum and carries both keys (Q2, below).
 - *Workers x days (ruling G9 Q1).*  Every EHCVM =hired= row with days carries
   =::plot_labor::workers-times-days= (=a x b= over 16A.39 / 41 / 43, against a form that asks
   "le nombre de jours total effectué par chaque catégorie"; =b < a= on 2,072 of the 6,524
@@ -5697,15 +5701,23 @@ a gate's No as 0 whatever the cells hold ("the No wins", section above).
 - *Rule (c) gate keys (ruling G8, keys only).*  ECVMA: a hired or mutual-aid line whose gate
   is No over blank cells is served 0, as before, and now carries =::plot_labor::gate-zero=; a
   row summing only such lines (and blank ones) carries it too, and a row adding recorded days
-  carries the sum's key alone.  The one No beside a recorded day (2011-12 post-planting 2A.26a,
-  "Gayya ou Bogou", 1 day) keeps the No's 0 and no key: rule (c) would serve the day, "keys
-  only" does not (ledger §6 Q2, open).  EHCVM: a phase gate (16A.32 / 34 / 36 family, 16A.38 /
+  carries the sum's key alone.  The one No beside a recorded day: see the Q2 bullet.  EHCVM:
+  a phase gate (16A.32 / 34 / 36 family, 16A.38 /
   40 / 42 non-family) answered No beside a positive count of its own phase's grid keys the
   line =::plot_labor::gate-overruled=; none is held, because the interview skips a phase's
   grid after a No (no No beside any day, worker or pay cell in either wave).  The EHCVM gate
   zero is not stamped: a parcel whose three phases are all No has no row (166 family and
   3,745 non-family parcels in 2018-19, 65 and 3,383 in 2021-22), and serving one 0 is a
-  value change (ledger §6 Q3, open).
+  value change.  The maintainer ruled (Q3, 2026-12-21) that this PR adds no gate-zero rows; a
+  residual issue proposes one decision for EHCVM and ECVMA together (ledger §12).
+- *Rule (c) values in ECVMA (ruling Q2, 2026-12-21).*  The =_rows= helper of both ECVMA
+  scripts now fills 0 for a No only where every day cell of the line is blank
+  (=days.mask(gate.eq(2) & days.isna(), 0)=); beside recorded days the days are served, and
+  the line carries =::plot_labor::gate-overruled+::plot_labor::member-day-sum=.  One line is
+  held: 2011-12 post-planting 2A.26a ("Gayya ou Bogou", mutual aid), a No beside 1 recorded
+  day, served 1 day where "the No wins" served 0.  It is the only served value the plot_labor
+  keys follow-up changes.  2014-15 holds no such line; a No beside recorded zeros is served
+  their sum, 0 (none is held).
 
 * 2026-12-20 -- A direct =Wave= read of a script-built table can serve a pre-upgrade parquet (GH #2079)
 
