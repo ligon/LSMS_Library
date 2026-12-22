@@ -170,6 +170,82 @@ def test_annual_frames_carry_it_and_tree_frames_do_not():
 
 
 # --------------------------------------------------------------------------
+# 2b. the builder, on synthetic frames (data-free; review of PR #2271, F3):
+#     the aligned Series reaches the served column, and a Farm-level row and a
+#     tree frame carry NA.  Before this, both breaks were caught only by the
+#     warm served pin, which skips without a current parquet.
+# --------------------------------------------------------------------------
+
+LABELS = {1010: "Maize", 1080: "Sorghum", 3040: "Cocoa"}
+
+
+@pytest.fixture(scope="module")
+def ng():
+    """``Nigeria/_/nigeria.py`` imported by path (it is not a package; the
+    module runs no data reads at import, unlike the script)."""
+    import importlib.util
+    import sys
+    spec = importlib.util.spec_from_file_location("nigeria", NIGERIA / "_" / "nigeria.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("nigeria", mod)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _frame(rows, percent=None, perennial=False):
+    """One synthetic plot-crop frame; rows are ``(hhid, plotid, cropcode, qty)``."""
+    df = pd.DataFrame(rows, columns=["hhid", "plotid", "cropcode", "qty"])
+    df["unit"] = 1
+    dec = df.copy()
+    dec["unit"] = "1. KILOGRAMS"
+    fr = dict(df=df, dec=dec, hhid="hhid", plot="plotid", crop="cropcode",
+              qty="qty", unit="unit", perennial=perennial)
+    if percent is not None:
+        fr["percent_planted"] = pd.Series(percent, index=df.index, dtype="float64")
+    return fr
+
+
+def _sales(rows):
+    """Household-crop sale records (``_hh_crop_sale_frame``); rows are
+    ``(hhid, cropcode, qty, value)``, sold in kilograms."""
+    raw = pd.DataFrame(rows, columns=["hhid", "cropcode", "q", "v"])
+    raw["sold"], raw["unit"], raw["size"], raw["cond"], raw["conv"] = 1, 1, None, None, np.nan
+    dec = raw.copy()
+    dec["cropcode"] = raw["cropcode"].map(lambda c: f"{c}. A CROP")
+    dec["unit"] = "1. KILOGRAMS"
+    spec = dict(fn="synthetic", sold="sold", qty="q", unit="unit", size="size",
+                condition="cond", conv="conv", value="v")
+    return raw, dec, spec
+
+
+def _build(ng):
+    raw, dec, spec = _sales([("h3", 1010, 2.0, 100.0)])   # h3 has no line: Farm-level
+    records = ng._hh_crop_sale_frame(raw, dec, spec, LABELS)
+    annual = _frame([("h1", "1", 1010, 9.0), ("h1", "1", 1080, 4.0), ("h2", "1", 1010, 5.0)],
+                    percent=[60.0, 70.0, np.nan])
+    tree = _frame([("h1", "2", 3040, 3.0)], perennial=True)
+    out = ng.crop_production_for_wave("2019Q1", [annual, tree], LABELS, hh_sales=records)
+    return out.droplevel("production_obs")
+
+
+def test_the_builder_serves_the_aligned_percent_as_reported(ng):
+    pp = _build(ng)["percent_planted"]
+    assert pp.dtype == "float64"
+    assert pp.loc[("2019Q1", "h1", "1", "Maize")] == 60.0
+    assert pp.loc[("2019Q1", "h1", "1", "Sorghum")] == 70.0, "130 on one plot: not renormalised"
+    assert pd.isna(pp.loc[("2019Q1", "h2", "1", "Maize")]), "an unmatched line stays NA"
+
+
+def test_tree_and_farm_level_rows_carry_no_percent(ng):
+    out = _build(ng)
+    assert pd.isna(out.loc[("2019Q1", "h1", "2", "Cocoa"), "percent_planted"])
+    farm = out.loc[("2019Q1", "h3", "Farm-level", "Maize")]
+    assert farm["Value_sold"] == 100.0, "the sale made its Farm-level row"
+    assert pd.isna(farm["percent_planted"])
+    assert out["percent_planted"].notna().sum() == 2
+
+
+# --------------------------------------------------------------------------
 # 3. identification (data-gated)
 # --------------------------------------------------------------------------
 
