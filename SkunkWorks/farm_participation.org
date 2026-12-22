@@ -100,6 +100,7 @@ The 2019-20 =Data/HH= and =Data1/HH= =gsec19= files are identical: 3,098 househo
 ** 1.2 Malawi: Module X ("Filter questions for agriculture and fishery questionnaires")
 
 Module X is the last module of the household questionnaire, asked of every household.
+IHS2 (2004-05) has no Module X and is not covered here: its agriculture screens are in =Filters.dta= (11,252 households: =o01= rainfed farming, =r01= / =r02= the last dry season and dimba, =t01= tree crops, =u01= livestock, =v01= enterprise), and its =sec_x.dta= is gifts (added 2026-12-21 at the build; stage 2).
 Cross-sectional households answer X02-X09; panel households answer the panel block (X10 onward), which differs by wave.
 X02 and X04 are ENUMERATOR items: the last completed rainy and dimba season, recorded per household.
 X08 (IHS3-IHS6) and X11_1 / X12 / X16_1 / X20 / X23 are enumerator routing items ("should the agriculture / fishery questionnaire be administered?").
@@ -133,6 +134,8 @@ Who is asked, from the released answers:
   So a missing agriculture record never stands in for a No there; the No is on Module X.
 - IHS6: X09b is asked "if No to X03 and X05" (X9a).
   Of the 3,155 rows with both No, 2,910 answer (307 Yes, 2,603 No) and 245 are blank; X09b is blank on all 9,733 other rows.
+  Of the 245, 177 are refreshed households whose answer is on the panel copy as X19b; the other 68 are =no-answer= (measured at the build, 2026-12-21).
+  So 0 rows answer X09b without the routing, and 68 are routed and blank.
 
 The panel variable numbers move between waves and are not the printed numbers.
 Dimba is =hh_x18= in 2013-14 and 2016-17 and =hh_x14= in 2019-20 and 2024-25; permanent crops is =hh_x19=, then =hh_x15=; fishing is =hh_x16= in 2019-20 although the printed X16 there is an enumerator item.
@@ -159,6 +162,7 @@ What the bridge also recovers, not recorded there:
   The two forms word two of these differently: panel X14 asks "cultivate a plot during the 2024 dry (dimba) season" where IHS6 X05 asks "own or cultivate", and panel X15 "harvest" where X06 asks "produce".
   Their blank X02 / X04 suggest they answered the panel form; the release does not say which.
   X02 and X04 are blank on the cross-section copy, and the panel file's X04 is blank on all its rows, so their season is the one the panel question names (=hh_x10= "...during the 2023...", label truncated; =hh_x14= "2024 dry (dimba)").
+  X09b is NOT copied (corrected at the build, 2026-12-21): it is blank on all 815 in the cross-section file, and the panel copy's X19b answers 39 Yes, 130 No, 646 blank; X02 / X04 are blank on all 815 too, so dropping the cross-section copy loses no answer.
 - X09c ("in which of the past 5 rainy or dimba seasons") ships six boxes, =hh_x09c__1= to =__6=, while the card prints five options per X02 branch, numbered 1-5 in each.
   Box 5 is ticked only under X02 = 1 (2 households), box 6 only under X02 = 2 (111).
   No consistent box-to-season mapping fits both branches; I do not resolve it here (open question 10).
@@ -401,7 +405,8 @@ Building this table per wave is also the uniqueness check: no two variables a ho
 | EHCVM | 17.00; 18.01 | livestock; fishing / 12_months / agriculture-module |
 
 =visit= is 2 for IHPS 2013-14's visit-2 items (=hh_x18=, =hh_x19=, =hh_x22=), 2016-17's =hh_x22= and UNPS 4B Q1 in 2009-10 and 2010-11, and 1 elsewhere.
-Whether the other Malawi panel items sit at a second visit was not checked; no uniqueness depends on it.
+Checked at the build (2026-12-21) and extended: the IHPS forms print a PANEL VISIT 1 and a PANEL VISIT 2 column, and the visit-2 column ends with the item that gates the visit-2 agriculture questionnaire on X17-X23 (2013, 2016) or X13-X16 (2019, 2024), and 2024's X19b sits on the PANEL_VISIT 2 page.
+So 2016-17's =hh_x18= and =hh_x19=, 2019-20's and 2024-25's =hh_x14= and =hh_x15=, and 2024-25's =hh_x19b= are served =visit= 2 as well; fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1 (not verified on the page).
 In Nigeria W4 and W5, =sect11a= repeats every PP cover item; agreement was measured for the crop item only.
 
 * 4. =Response= and missingness
@@ -411,7 +416,7 @@ In Nigeria W4 and W5, =sect11a= repeats every PP cover item; agreement was measu
 | =yes= | the coded Yes | everywhere |
 | =no= | the coded No | the instruments that release it |
 | =not-asked= | a released routing variable, read against the printed skip, shows the household was not asked | Malawi IHS3 X01 (3,246 / 9,021); IHPS 2013-14 =qx_type= for fishing (1,967 / 2,033); IHS6 X09b (9,733); Nigeria W5 =ag1a= = No for =ag1b= (1,662 on the cover, 1,655 in =sect11a=); Tanzania 2014-15-EXT Q5 for =ag_filters= (362); UNPS Section 19 = No for the agriculture form's gates, where the gate is blank (in 2009-10, 5 and 4 Section 19 No households answer 4A / 4B Yes; those are served as answered); a Section 19 Yes household with no =AGSEC1= row is =unobserved=, not =not-asked= |
-| =no-answer= | asked, and the cell is blank: the form asks every household (UNPS Section 19, Malawi Module X, the Nigeria cover, Tanzania U-2) or a released routing variable sends the household to the question | UNPS 2019-20 =s19q01= 21 (every cover household has response status 1); Malawi IHS6 X09b 245; Tanzania 2020-21 U-2 1 |
+| =no-answer= | asked, and the cell is blank: the form asks every household (UNPS Section 19, Malawi Module X, the Nigeria cover, Tanzania U-2) or a released routing variable sends the household to the question | UNPS 2019-20 =s19q01= 21 (every cover household has response status 1); Malawi IHS6 X09b 68 (the 245 blank less 177 answered on the panel copy); Tanzania 2020-21 U-2 1 |
 | =conflict= | one household, one question, released rows that disagree | measured 0 in every case checked (EHCVM =s16a= parcels; the five "released twice" cases); the Nigeria PH =secta= / =sectaa= pairs were not checked (section 1.5) |
 
 A sixth state is needed, and I do not decide it (open question 1).
@@ -434,6 +439,9 @@ Open question 6 governs this section (accepted 2026-12-21).
 Keep both rows, each with its own =instrument=, =reference=, =Question= and answer.
 Never overwrite one with the other, never fill a blank from the other, never fill from a retrospective.
 =attrs['farm_participation_disagreements']= counts, per =(t, activity)=, the households whose rows disagree, by pair of instruments; =feature._ATTRS_CARRIERS= carries it through =Feature()=.
+As built (2026-12-21): the count is =attrs['farm_participation'][country][t]['disagreements']=, one carrier for the table's record, keyed ='activity/reference'= and counted only within one reference period, by pair of =instrument@visit=.
+Per =(t, activity)= alone, Malawi 2024-25 counted 95 "disagreements" that are the design: X19b (past 5 seasons) is asked only after a No to X10 (this rainy season).
+The Malawi 2016-17 X16 / X22 pair counts 66, as measured below.
 
 Measured (households):
 - Nigeria W1, cover =ag1= vs =s11aq1=: 31 No-Yes, 13 Yes-No (#2167).
