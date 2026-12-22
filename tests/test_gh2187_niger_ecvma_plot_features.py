@@ -218,7 +218,8 @@ def test_tenure_2014(niger, code, label):
 
 
 @pytest.mark.parametrize("code,certificate,system", [
-    (1, True, "freehold"), (2, True, "customary"), (3, True, None), (4, True, None),
+    (1, True, "freehold"), (2, True, "customary"), (3, True, None),
+    (4, None, None),                # autre document: NA, as EHCVM's Autre (2026-12-22)
     (5, False, None), (9, None, None), (np.nan, None, None)])
 @pytest.mark.parametrize("t", OLD)
 def test_land_document(niger, t, code, certificate, system):
@@ -521,12 +522,12 @@ SERVED = {"2011-12": (6664, 6590, 3142, 6645, 3448),
 #: Section 1 attributes served per ECVMA wave (cold build, second ruling).
 SECTION_1_SERVED = {
     "2011-12": {"Tenure": {"owned": 5371, "use_right": 915, "other_tenure": 240, "rented_in": 138},
-                "PlotCertificate": (457, 4913, 1294),
+                "PlotCertificate": (364, 4913, 1387),
                 "TenureSystem": {"freehold": 182, "customary": 82},
                 "SoilType": {"sandy": 4706, "clay": 1019, "hardpan": 623, "loam": 307, "other": 7},
                 "Irrigated": (583, 6026, 55)},
     "2014-15": {"Tenure": {"owned": 4876, "use_right": 563, "other_tenure": 98, "rented_in": 97},
-                "PlotCertificate": (298, 4578, 758),
+                "PlotCertificate": (240, 4578, 816),
                 "TenureSystem": {"customary": 122, "freehold": 56},
                 "SoilType": {"sandy": 4054, "clay": 783, "loam": 451, "hardpan": 334, "other": 4},
                 "Irrigated": (379, 5179, 76)},

@@ -5877,10 +5877,10 @@ by meaning:
   gratuit -> use_right, Hypothèque (mise en gage) and Autres -> other_tenure
   (EHCVM: Gage -> other_tenure); 9 manquant -> NA.
 - =PlotCertificate= from the land document: titre foncier, certificat
-  coutumier, attestation de vente and "autre document" -> True, aucun
-  document -> False; NA where the question was not asked (non-owners) and on
-  one code 9.  EHCVM's "Autre" (s16aq13 6) is NA; here code 4 says "autre
-  document", so it is a document.
+  coutumier and attestation de vente -> True, aucun document -> False, and
+  "autre document" -> NA (2026-12-22, matching EHCVM's "Autre", =s16aq13= 6;
+  93 and 58 parcels, True until then); NA too where the question was not
+  asked (non-owners) and on one code 9.
 - =TenureSystem=: titre foncier -> freehold, certificat coutumier ->
   customary; an attestation de vente, another document or none implies no
   regime and is NA *although the question was answered*, as in EHCVM
@@ -5900,7 +5900,7 @@ by meaning:
 | | 2011-12 | 2014-15 |
 |-+-+-|
 | =Tenure= owned / use_right / other_tenure / rented_in | 5,371 / 915 / 240 / 138 | 4,876 / 563 / 98 / 97 |
-| =PlotCertificate= True / False / NA | 457 / 4,913 / 1,294 | 298 / 4,578 / 758 |
+| =PlotCertificate= True / False / NA | 364 / 4,913 / 1,387 | 240 / 4,578 / 816 |
 | =TenureSystem= freehold / customary / NA | 182 / 82 / 6,400 | 56 / 122 / 5,456 |
 | =SoilType= sandy / clay / hardpan / loam / other / NA | 4,706 / 1,019 / 623 / 307 / 7 / 2 | 4,054 / 783 / 334 / 451 / 4 / 8 |
 | =Irrigated= True / False / NA | 583 / 6,026 / 55 | 379 / 5,179 / 76 |

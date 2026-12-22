@@ -471,9 +471,12 @@ ECVMA_SECTION_1 = {
 #: The land document (2011-12 as01q18, 2014-15 AS01Q15; same codes), asked of
 #: owned parcels only (2011-12 Propriété, 2014-15 Propriété and Copropriété):
 #: NA on every other parcel, where it was not asked.
-ECVMA_DOCUMENT_CERTIFICATE = {1: True, 2: True, 3: True,   # titre foncier, certificat
-                              4: True,                      # coutumier, attestation de vente,
-                              5: False, 9: None}            # autre document; aucun document
+ECVMA_DOCUMENT_CERTIFICATE = {1: True,    # titre foncier
+                              2: True,    # certificat coutumier
+                              3: True,    # attestation de vente
+                              4: None,    # autre document: NA, as EHCVM's s16aq13 6 Autre
+                              5: False,   # aucun document
+                              9: None}    # manquant
 #: TenureSystem from the document, as Niger's EHCVM harmonize_tenure_system
 #: does: only a document that implies a regime is mapped.  An attestation de
 #: vente, another document or none says nothing about the regime: NA although
