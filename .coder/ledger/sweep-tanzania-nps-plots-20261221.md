@@ -921,8 +921,9 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 > - Tanzania `plot_features` is now served for 2008-09, 2010-11, 2012-13 and
 >   2014-15, from the original NPS agriculture releases (WB 76, 1050, 2252
 >   and 2862, and the Extended Panel 3455). Each member is pinned by its
->   md5. 2019-20 and 2020-21 are served as before, plus their short rains
->   and two columns (`Derivation`, `SourceMember`).
+>   md5. 2019-20 and 2020-21 are served as before except acquisition code
+>   11 (below), plus their short rains and two columns (`Derivation`,
+>   `SourceMember`).
 > - A `season` index level, `long rains` / `short rains`, in all six waves.
 >   It is registered in `data_info.yml`, so `Feature('plot_features')` fills
 >   `unknown_season` for the other 22 countries; their rows are unchanged.
@@ -932,8 +933,11 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   new plots, including the 14 new plots answered "not cultivated" (Q2,
 >   ruling 2). 2019-20 and 2020-21: a plot either the roster (`ag2a_05a`)
 >   or the 3B module says was cultivated in the short rains (ruling 1).
->   `SourceMember` names the instrument that said yes, or both joined by
->   `+`.
+>   2020-21's module asks `ag3b_00`; 2019-20's 3B has no such question, so
+>   a 3B row answering any column this table reads is the module's yes.
+>   On these modern short rows `SourceMember` names the instrument(s) that
+>   said yes, joined by `+` when both did; a roster-only row carries no 3B
+>   answers, so its lasting attributes are NA.
 > - `Area` appears once, on the row of the roster that measured the plot.
 >   Lasting attributes on a short row come only from a short-season answer;
 >   otherwise they are NA (Q3).
@@ -942,8 +946,11 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   use the estimate. Values are unchanged (Q4).
 > - Ownership follows the World Bank's harmonized code in each round (Q5);
 >   rounds 1-3 use a new `harmonize_tenure_status` table. Acquisition code
->   11 ("other") is NA in every round (ruling 3): 136 long-rains plots in
->   2019-20 and 2020-21 move from "not owned" to NA.
+>   11 ("other") is NA in every round (ruling 3). In 2019-20 and 2020-21,
+>   136 long-rains plots (85 + 51) and 8 short-rains rows (2 + 6) are Owned
+>   NA, where the long rows were "not owned". Certificate now keeps the
+>   title answers for them: of the long rows, 9 + 2 move False to True and
+>   76 + 49 False to NA; of the short rows, 1 is True and 7 NA.
 > - Round 3's two key corrections from the UPD Basic Information Document
 >   (p. 14) are recorded and registered as
 >   `Tanzania::plot_features::y3-hhid-upd-correction`. One plot is served
@@ -972,9 +979,9 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >
 > - 41,678 rows. Every served household is in `sample()`. The index is
 >   unique.
-> - Short-rains union: 2019-20 roster 389, module 215, both 192, roster
->   only 197, module only 23; 2020-21 roster 1,491, module 845, both 763,
->   roster only 728, module only 82.
+> - Short-rains union: 2019-20 roster 389, module 215 (any 3B answer), both
+>   192, roster only 197, module only 23; 2020-21 roster 1,491, module 845
+>   (`ag3b_00`), both 763, roster only 728, module only 82.
 > - The other 25 Tanzania tables are frame-equal, base against head. The
 >   2019-20 and 2020-21 long-rains rows equal base in every existing column
 >   except Owned and Certificate on the 136 acquisition-11 rows.
