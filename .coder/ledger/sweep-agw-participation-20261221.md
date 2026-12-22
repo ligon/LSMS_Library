@@ -45,7 +45,7 @@ both rows kept, counted).
 | `mali.ehcvm21_i` | `Mali/_/mali.py` | raw `EHCVM21_` id (GH #1494) | reuse: the Mali 2021-22 `mapping.py` `i` formatter binds the same function |
 | `_wave_leaf_make_digest` pins | `country.py`; `Independent Wave Leaves` in `data_scheme.yml` | operational digest of a reviewed Makefile; a mismatch turns the reviewed route off | respected: no pinned Makefile edited (§6 q10) |
 | `_join_v_from_sample`, `id_walk` | `country.py`, `local_tools.py` | `v` and the panel walk at read time | reuse (not baked) |
-| `feature._ATTRS_CARRIERS` | `feature.py` | re-attach attrs after the concat | extend (13th carrier) |
+| `feature._ATTRS_CARRIERS` | `feature.py` | re-attach attrs after the concat | extend (13th carrier; 14th, after `consumption_harmonised`, since the merge with #2262, Phase 9) |
 | `attach_recall` placement in `_finalize_result` | `country.py` | read-path attrs, excluded from fingerprints | mirrored |
 | `lsms_library/farm_participation.py` | new | builder + read side | new: no existing reader of any screen (note, "Status") |
 
