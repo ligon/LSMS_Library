@@ -76,9 +76,11 @@ Three items, one commit each, AgWelfare priority:
   shape and Malawi's `SOB_work` pair; new `uganda.PEOPLE_LAST7DAYS_SOURCES`
   / `people_last7days_for_wave`. The counts keep their YAML and hook.
 
-## §6 Open questions for the human
+## §6 Open questions for the human -- ruled 2026-12-21
 
-(see below, per item)
+(see below, per item; every question was ruled on 2026-12-21 -- see "Rulings
+on section 6" near the end of this ledger, which governs where it differs from
+the recommendations below)
 
 ---
 
@@ -526,18 +528,45 @@ table compared with the head's build, then the invariance test.
   head's except `plot_features` (42,593 -> 43,485 rows, one column added),
   which is U15's own change. Invariance 62/62 PASSED.
 
+**Warm root at the head (step `agwu-wm3`, `c0b6754d1`).** A copy of the root
+warmed at base, read by the head: (A) as is; (B) with the base wave
+parquets of `people_last7days` and `earnings` touched newer than the
+scripts. In each, two fresh processes read `people_last7days`,
+`members_present_last7days`, `earnings` and `crop_production`, and all four
+are frame-equal to the head's cold build (`agwu-f2`) in all four reads. The
+first read rebuilds (`CacheRebuildWarning`); the second is served from the
+cache. The PR body's "a cache warmed at base serves the new table" is
+measured here, after Q1.
+
+**#2235 head + this branch (step `agwu-m2235`).** GitHub `pull/2235/head`
+(`c0f859afe`) + `c0b6754d1` = `55552b0ab`: clean merge (`AGENTS.md`, Mali
+CONTENTS and `data_info.yml` auto-merged; the Index Info note and #2235's
+`working_age` declaration both present). Uganda was added to
+`ISA_FLAG_COUNTRIES` as an uncommitted local edit. Then
+`test_gh2184_work_flag_dtype.py` (the static tests and
+`test_served_flags_are_boolean[Uganda]`), `test_gh2183`,
+`test_schema_consistency.py` and `test_gh2076_working_age.py`: 314 passed.
+Uganda's four flags are served `boolean` (99,578 rows).
+`Feature('people_last7days')(['Uganda', 'Malawi'])` gives 371,411 rows, all
+four flags `boolean`, and writes to parquet. So the follow-up is one line
+once #2235 merges.
+
 **Merge-tree against the mirror's lane branches** (`origin/sweep/*-2026122[01]`,
 35 branches): clean with every branch except `crop-kg-20261221`, which
 conflicts with base `8034b77db` itself in `AGENTS.md` and Ethiopia's
 CONTENTS. This branch touches neither file. `git diff --check
 8034b77db...HEAD` is clean.
 
-**#2235.** Still OPEN at `c0f859afe` (`gh pr view`, 2026-12-21), so Uganda
-is not added to `ISA_FLAG_COUNTRIES` here. That is a follow-up, with the
-rewording of `working_age`'s note.
+**#2235.** Still OPEN at `c0f859afe` (`gh pr view`, 2026-12-21 18:03 PST;
+GitHub `development` still `d84f5ee6d` at the same time), so Uganda is not
+added to `ISA_FLAG_COUNTRIES` here. That is a follow-up, with the rewording
+of `working_age`'s note; its merged-tree check passed (above).
 
-**Disclosures.** Commit `ad0c56c31`'s message names #2182 and #2230 bare (no
-closing keyword); it is published and was not amended.
+**Disclosures.** Commit `ad0c56c31`'s message names #2182 and #2230 bare, and
+`c0b6754d1`'s names PR #2235 bare (no closing keyword in either). Both are
+published and were not amended. `Uganda/_/data_scheme.yml`'s comment "Hours
+and industry are not served yet (ledger §6)" still points at §6, which
+holds Q8 and its ruling. It was left alone because the file is hashed.
 `.coder/coverage/latest.csv` is not regenerated. Hours and industry are not
 served (Q8 draft).
 
