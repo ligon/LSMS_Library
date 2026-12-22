@@ -743,5 +743,7 @@ def test_tanzania_2020_21_coconut_and_timber_rows_fire():
     assert len(real) == 14, sorted((k[2], k[3]) for k in real)
     assert real <= named_all, "a positive-reference offender stopped firing"
     # GH #1457: a sale no plot holds adds a Farm-level row, which holds no harvest.
+    # GH #2097 (S2-Q2): the short rains add 2020-21's 1,129 4B records
+    # (12,676 -> 13,805); the 14 offenders above do not move.
     plots = df.reset_index()["plot_id"]
-    assert report["rows"] - int((plots == "Farm-level").sum()) == 12_676
+    assert report["rows"] - int((plots == "Farm-level").sum()) == 13_805

@@ -1623,20 +1623,38 @@ Columns:
 
         DELIBERATELY NO `spellings:` BLOCK.  The per-country vocabularies are
         not yet harmonized -- Uganda reports the UNPS `A` / `B` seasons,
-        GhanaSPS reports `major` / `minor` / `annual` -- and
+        GhanaSPS reports `major` / `minor` / `annual`, Tanzania `long rains` /
+        `short rains` / `annual` -- and
         `diagnostics._check_declared_spellings` reads a `spellings` block as a
         CLOSED vocabulary, so declaring one now would grade `fail` on every
         real season value.  Same reasoning, verbatim, as the `u:` comment at
-        the top of this file.  Harmonizing the two vocabularies is a follow-up
+        the top of this file.  Harmonizing the vocabularies is a follow-up
         to GH #569; the LEVEL assembles across countries today, the VALUES do
         not yet compare.
 
+        `annual` is one value across countries: a record whose recall is the
+        past 12 months rather than one cropping season (GhanaSPS's tree crops;
+        Tanzania's tree-crop sections 6A / 6B and their sales 7A / 7B, ruling
+        S2-Q1, GH #2097).  Its window overlaps a season's, so a sum over
+        `season` (which `harvest_kg` takes for each plot-crop) may count one
+        harvest twice where a crop and plot carry both an `annual` and a
+        season's record (Tanzania: 2 to 135 plot-crops per wave).
+
         `unknown_season` is the sentinel for a country whose harvest module
-        records no season at all (every crop_production country except Uganda
-        and GhanaSPS).  It is a real value, never NA, for exactly the reason
+        records no season at all (every crop_production country except Uganda,
+        GhanaSPS and Tanzania).  It is a real value, never NA, for exactly the reason
         `condition` above gives: a null index key is silently dropped by the
         first groupby that touches it.  Applied at cross-country assembly by
         `Index Info > missing_level_sentinels`, not baked into any parquet.
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member of the harvest record, joined by `+` to
+        the sale record's where a sale is served on the row, e.g.
+        `2862/ag_sec_4a.dta+2862/ag_sec_5a.dta`.  Tanzania keeps the 2014-15
+        Refresh (2862) and Extended (3455) samples of NPS round 4 apart under
+        one `t` with it (GH #2097).
     Derivation:
       type: str
       optional: true

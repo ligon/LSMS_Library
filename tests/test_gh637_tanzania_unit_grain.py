@@ -273,10 +273,11 @@ def test_declared_index_carries_u():
     assert levels == KEY7
     assert 'u' not in pi, "u is an index level; it must not also be declared a column"
     # crop_production: u stays a (constant 'kg') column; its grain is the
-    # NATIVE record since the round-3 rulings (production_obs, GH #1198 level)
+    # NATIVE record since the round-3 rulings (production_obs, GH #1198 level),
+    # with the harvest section's season since GH #2097 (ruling S2-Q1).
     cp = scheme['crop_production']
     assert ([x.strip() for x in cp['index'].strip('()').split(',')]
-            == ['t', 'i', 'plot_id', 'j', 'production_obs'])
+            == ['t', 'i', 'plot_id', 'j', 'season', 'production_obs'])
     assert cp['u'] == 'str'
 
 
