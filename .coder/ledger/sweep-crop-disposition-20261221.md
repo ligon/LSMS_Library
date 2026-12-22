@@ -43,7 +43,8 @@ Rulings on §6, 2026-12-21 (relayed by the coordinator after PR #2237 opened at
   `stock`) and a period column (realised vs planned). Settles Q4 (b) and Q9's follow-up.
   Drafted below, not built.
 - **Q10: yes, in the crop_production lane**: crop_production serves `Quantity_sold` with
-  its own `Unit_sold` on the section 9 row. Issue body drafted below.
+  its own `Unit_sold` on the section 9 row. (Superseded the same day: no issue; see the
+  correction below.)
 - Q3, Q5-Q8, Q12 stand as recommended or built (Q12's `Value` item is answered by Q1).
 
 Correction from the coordinator, 2026-12-21 (later the same day), on Q3 and Q10:
@@ -154,7 +155,25 @@ with the Q1 commits.
    both tables at once. Recommend (a) now, (b) with GH #1570.
    **RULED (b) (coordinator's correction, 2026-12-21; #1959 ruling A3, 2026-12-20):**
    pending the merge of `sweep/ethiopia-followup-20261221`, whose registered functions
-   and keys this table will call.
+   and keys this table will call. Not built against the mirror's `d6cbc6b5a`: its
+   `_whole_plus_part` keeps a blank KILOS blank, and the ruling as relayed serves
+   grams/1000 there too, so the functions are about to change. Questions to rule
+   before building (b):
+   - **Key scope.** The registered entries cover crop_production's `Quantity`,
+     `Quantity_sold` and `Value_sold`; here W1 carries grams on every use and W2 on the
+     sale and the stock. Sibling `Ethiopia::crop_disposition::kilos-plus-grams` /
+     `birr-plus-decimal` entries with the same `function:` (as Q13), each `inputs`
+     callable joining the non-sold rows too.
+   - **`Quantity_g`.** Once `Quantity` is kilos + grams/1000, keep `Quantity_g` as the
+     recorded grams (a reader who adds the two double-counts) or drop it to NA
+     (the recorded grams then live only in `derivation_inputs`). Recommend: keep it,
+     with the data_info note saying `Quantity` already includes it.
+   - **Placement.** The combining goes in `Ethiopia/_/ethiopia_crop_disposition.py`,
+     through `UseAnswers`, not in `lsms_library/crop_disposition.py`, so Mali and
+     Burkina do not re-warm again.
+   - **I3 on `Value`.** That branch serves `Value_sold` NA where no value was recorded;
+     this table serves `Value` 0 on a sold No (Q14). Re-check I3's value leg after the
+     merge.
 4. **Planned uses in W2/W3.** Their consumption, gift, repayment, feed, seed and loss
    questions ask what "was (or will be)" used; W1 and W4/W5 ask what was. Built: served
    alike, said in CONTENTS and the module. (a) keep; (b) add a column saying what the
@@ -460,12 +479,26 @@ Ethiopia 310,184 rows).
 
 **Across the #2202 withhold** (`cdb-i5-agw`: `d8442b649` with
 `origin/sweep/agw-ehcvm-malawi-20261221` `c762f6416`, which carries `4b77077b9`, merged
-in the step's clone, built cold): Burkina I5 **0** (the 3 live totals past a blank
-stock are gone; the withheld rows carry `blank-stock-total-withheld`, which
-`i5_merge.py`'s `harvest-from-dispositions` filter does not select, so its "withheld 0"
-line counts nothing), I2 3,952 totals compared, 0 unequal; I3 1,545 positive sales =
-1,545. Mali I5 0, I2 3,360 / 0, I3 1,140 = 1,140. `test_crop_disposition.py` both tiers
-on the merged tree: **68 passed**.
+in the step's clone, built cold): Burkina I5 **0**, I2 3,952 totals compared, 0
+unequal; I3 1,545 positive sales = 1,545. Mali I5 0, I2 3,360 / 0, I3 1,140 = 1,140.
+`test_crop_disposition.py` both tiers on the merged tree: **68 passed**.
+Before and after, measured (`withheld_check.py` + `i5_merge.py`; `cdb-wh-u` at
+`1e8d4c90d` unmerged, `cdb-wh-m` at `1e8d4c90d` with `c762f6416` merged):
+
+| Burkina 2021-22 | unmerged | merged |
+|---|---|---|
+| crop_production rows keyed `harvest-from-dispositions` | 3,955 | 3,952 |
+| rows keyed `blank-stock-total-withheld` (all `Quantity` NA) | 0 | 3 |
+| I5 (live totals past a coded or `gate-yes-blank` use) | 3 | 0 |
+| I2 (totals = this table's positive sums) | 3,955, 0 unequal | 3,952, 0 unequal |
+
+The 3 withheld rows, as served: `227017` Sorgho plot `1_2`, `2350148` Maïs `2_2`,
+`393087` Niébé `2_3` (the AgW commit names them by their raw ids 227034, 235039,
+393096). `i5_merge.py`'s "withheld (Quantity NA) 0" line selects on
+`harvest-from-dispositions`, which the withheld rows do not carry, so it counts nothing
+on either side. The AgW lane's `tests/test_gh2202_burkina_blank_stock.py` on the merged
+tree: **8 passed**. The merge was clean (data_scheme.yml and the 2021-22 `mapping.py`
+auto-merged; the leaf pin serves the withhold).
 
 **Merge-tree** (`988164471`, which contains GitHub development `d84f5ee6d`; the merge's
 one conflict, Burkina CONTENTS.org end-of-file, resolved keeping both; every
@@ -473,7 +506,7 @@ one conflict, Burkina CONTENTS.org end-of-file, resolved keeping both; every
 `data_info.yml`, the registry or this lane's files, fetched 2026-12-21 17:25):
 - clean: `agw-docs`, `agw-ehcvm-malawi` (`f2e8ce709`, which now carries the #2202
   withhold, `4b77077b9`; I5 allows 0 or 3, and I2 skips a withheld (NA) total; the
-  merged tree was not built here), `agw-nigeria-niger`,
+  merged tree is built in `cdb-i5-agw`, above), `agw-nigeria-niger`,
   `agw-participation-note`, `agw-uganda`, `cache-20261220`, `ehcvm-b`,
   `ethiopia-followup`, `missing-code-decisions`, `plot-labor-keys`, `uganda-u15`.
 - conflict, this branch's doing, each by position:
@@ -573,6 +606,8 @@ against `crop_production`'s sales. Shared code in `lsms_library/crop_disposition
   crop_production's at its (holder, crop) grain. Not served yet: the Q22/Q27 shares
   (#2125's intended sales, ruled for a follow-up PR with `basis` and period columns),
   hence "Addresses".
+- Ethiopia's kilos + grams and Birr + decimal (#1959 ruling A3) follow the merge of
+  the Ethiopia unit-facts PR into this branch, as new commits here (§6 Q3).
 - Uganda (#2108) is the next PR, EHCVM 2018-19 the one after.
 
 Cache: Mali, Burkina Faso and Ethiopia re-warm (every table of each: 77 of 562
