@@ -370,7 +370,9 @@ Data Scheme:
     # paid-for question (s11cq12) in 2017-18; organic-fertilizer Purchased is
     # also derivable from the plot-level acquisition mode ('Achat').  2017-18's
     # s7b is served once, on its own plot_id='Farm-level' row per (i, input),
-    # never on plot rows (GH #2214, ruling P8 2026-12-21); 2014-15's s2d is
+    # never on plot rows (GH #2214, ruling P8 2026-12-21), a recorded "did not
+    # buy" included where the input was applied on some plot (ruling
+    # 2026-12-21, Purchased False); 2014-15's s2d is
     # still copied onto each applied plot row.  Improved is set on seed rows
     # (s1eq04 / s11cq10).
     #

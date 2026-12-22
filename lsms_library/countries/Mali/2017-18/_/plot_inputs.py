@@ -244,8 +244,21 @@ assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
 # the plot: its application, and the plot's own paid-for / acquisition answers
 # (seed s11cq12, organic 'Achat').  The Farm-level row carries no application
 # (Quantity NA) and no unit (the purchase unit s7bq09b is not served), and is
-# kept by the finalizer's content rule only where something was bought or a
+# kept by the finalizer's content rule where something was bought or a
 # quantity recorded.
+#
+# Ruling @ligon 2026-12-21: a recorded "did not buy" (s7bq02 Non on every
+# line of the type) is kept too, on its Farm-level row with Purchased False,
+# where the household applied that input on some plot -- the case the
+# pre-P8 copy served on the plot rows (seed kept, none bought).  "Applied" is
+# the gate that copy used: a plot row with a reported application quantity,
+# here net of the finalizer's quantity sentinels, so exactly the plot rows the
+# copy reached are counted.
+_plot_q = pd.to_numeric(df['Quantity'], errors='coerce')
+_applied = df.loc[_plot_q.notna() & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
+_applied = pd.MultiIndex.from_frame(_applied.drop_duplicates())
+_did_not_buy = hh_purch['Purchased'].astype('boolean').eq(False).fillna(False)
+_applied_somewhere = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(_applied)
 farm = pd.DataFrame({
     't': WAVE,
     'i': hh_purch['i'],
@@ -258,6 +271,7 @@ farm = pd.DataFrame({
     'Quantity_purchased': hh_purch['Quantity_purchased'],
     'Value_purchased': hh_purch['Value_purchased'],
     'Improved': pd.NA,
+    '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
 })
 df = pd.concat([df, farm], ignore_index=True)
 

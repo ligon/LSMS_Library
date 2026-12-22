@@ -1768,6 +1768,12 @@ def plot_inputs_finalize(df):
     has_content = (df['Quantity'].notna() | df['Quantity_purchased'].notna()
                    | df['Purchased'].fillna(False).astype('boolean')
                    | df['Improved'].notna() | df['Applied'].notna())
+    # A wave script may mark a row whose recorded answer is itself the content, even a
+    # Purchased == False: Mali 2017-18's s7b "did not buy" for an input the household
+    # applied on some plot (GH #2214, ruling 2026-12-21).  The marker is not served.
+    if '_recorded_answer' in df.columns:
+        has_content = has_content | df['_recorded_answer'].astype('boolean').fillna(False)
+        df = df.drop(columns='_recorded_answer')
     df = df[has_content]
 
     # plot may be NA; carry it as an NA-able string so the index level is not

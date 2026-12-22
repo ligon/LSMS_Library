@@ -4506,8 +4506,8 @@ copied the household total of each input onto every plot row that applied it, so
 on ONE =plot_id='Farm-level'= row per =(i, input)= (=mali.FARM_LEVEL=, the marker the EHCVM s16b
 rows of 2018-19 and 2021-22 use), carrying =Purchased=, =Quantity_purchased= and
 =Value_purchased= (=s7bq09c=, CFA, monetary).  The row has no application (=Quantity= NA) and no
-unit, and the finalizer's content rule keeps it only where something was bought or a quantity
-recorded.  A plot row keeps its application and its own answers (seed =s11cq12=, organic
+unit, and the finalizer's content rule keeps it where something was bought or a quantity
+recorded (and, since the ruling below, for a recorded "did not buy" of an applied input).  A plot row keeps its application and its own answers (seed =s11cq12=, organic
 =Achat=).  Measured cold, 2017-18, before (commit =3503da60c=) and after:
 - 12,816 Farm-level rows added (Manure 3,326, Urea 2,611, Herbicide 1,791, Other inorganic
   1,399, DAP 1,103, Compost 975, Pesticide 796, NPK 441, Fungicide 274, Other organic 58, Other
@@ -4521,18 +4521,38 @@ recorded.  A plot row keeps its application and its own answers (seed =s11cq12=,
 - Residual: =s7bq09b= (the purchase unit) is not served, and 5 =(i, input)= groups sum lines
   recorded in different units.  2014-15's s2d purchase is still copied onto applied plot rows
   (=2014-15/_/plot_inputs.py:223=); P8 names 2017-18 only.
-- *A recorded "did not buy" is no longer served* (measured after the commit above, same
-  builds).  Of the 37,318 plot rows that lose the copied =Purchased=, 17,498 carried =False=,
-  from 7,195 =(i, input)= pairs: the household applied the input and answered =s7bq02= Non.
-  The finalizer keeps a row only with content, and a =False= alone is none, so only 2 of
-  those pairs have a Farm-level row (they record a quantity).  For the other 7,193, "applied
-  but did not buy" now reads like "not asked".  That is #2214's own motivating case (seed
-  kept, none bought).  It is an open question for the maintainer, not decided here.  One
-  option keeps the Farm-level row for a recorded Non where the household applied that input
-  on some plot: exactly the 7,193 pairs, the information served before.
+- *A recorded "did not buy"* (measured after the commit above, same builds).  Of the 37,318
+  plot rows that lost the copied =Purchased=, 17,498 carried =False=, from 7,195 =(i, input)=
+  pairs: the household applied the input and answered =s7bq02= Non.  The finalizer keeps a
+  row only with content, and a =False= alone is none, so only 2 of those pairs kept a
+  Farm-level row (they record a quantity).  For the other 7,193, "applied but did not buy"
+  read like "not asked" -- #2214's own motivating case (seed kept, none bought).
 - The Farm-level rows carry =crop= =(not crop-specific)= like every other non-seed row, with no
-  NA on any index level.  =Feature('plot_inputs')(['Mali'])= serves the same 307,452 rows,
-  with the 12,816 Farm-level rows and their 109,720 / 255,661,555 totals.
+  NA on any index level.
+
+*Ruled* (@ligon 2026-12-21): keep a Farm-level "no" row.  Wherever the household applied an
+input on some plot and answered "did not buy" in s7b, the Farm-level row is served with
+=Purchased= False.  "Applied" is the gate the pre-P8 copy used: a plot row of that input with
+a reported application quantity, net of the finalizer's sentinels (99 ... 99999); a recorded
+tonne quantity that GH #1482 withholds counts, since the application was recorded.  The script
+marks the row (=_recorded_answer=, read and dropped by =mali.plot_inputs_finalize=, which
+counts it as content); nothing else about the finalizer moves.  Measured cold against
+=c762f6416=:
+- 7,597 Farm-level rows are added, all 2017-18, all =Purchased= False, with no quantity, no
+  value, =u= =Unknown= and =crop= =(not crop-specific)=.  No existing row changes.  By input:
+  NPK 1,507, Other phytosanitary 1,233, DAP 1,133, Fungicide 1,091, Other inorganic 960,
+  Pesticide 771, Urea 266, Herbicide 232, Other organic 211, Manure 125, Compost 68.
+- 7,193 of them are exactly the pairs above, now served again (the other 2 already had a
+  Farm-level row).  *The other 404 were never served*: Manure 125, Compost 68 and Other
+  organic 211, whose plot rows answer the plot's own acquisition question (='Achat'=), so the
+  pre-P8 copy never reached them.  Their 875 plot rows record 539 not bought and 336 bought
+  (='Achat'=) beside the household's s7b "did not buy": two questions at two grains, both
+  served as recorded.  Restricting the ruling to the 7,193 would leave the organic inputs'
+  s7b "no" unserved while their s7b "yes" is served.
+- 2017-18 Farm-level rows: 20,413 (12,814 =Purchased= True, 7,599 False), still carrying the
+  109,720 of =Quantity_purchased= and 255,661,555 FCFA of =Value_purchased=.
+- =Feature('plot_inputs')(['Mali'])= serves the same 315,049 rows, the same 20,413 Farm-level
+  rows and the same totals.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
