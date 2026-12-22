@@ -14,7 +14,7 @@ from tests.test_gh1834_tanzania_coping_slots import MODERN, R3, stock_shocks
 
 
 @pytest.fixture
-def rested_legacy(stock_shocks, monkeypatch, request):
+def rested_legacy(fresh_process_fingerprints, stock_shocks, monkeypatch, request):
     modern = MODERN[0]
     c = Country('Tanzania', preload_panel_ids=False)
     with monkeypatch.context() as m:

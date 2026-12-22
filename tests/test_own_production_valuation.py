@@ -520,6 +520,7 @@ class TestDegradedLadder:
                                  threshold=4)
 
     def test_country_path_survives_no_cluster_features(self):
+        """An absent source degrades the ladder (GH #2157)."""
         from lsms_library.country import Country
 
         class _Stub(Country):
@@ -527,10 +528,52 @@ class TestDegradedLadder:
                 self.name = 'Nowhere'
 
             def cluster_features(self, waves=None):
-                raise RuntimeError('no such table')
+                raise FileNotFoundError('no such table')
 
         with pytest.warns(ValuationLadderWarning, match='unavailable'):
             assert _Stub()._valuation_geo() is None
+
+    @pytest.mark.parametrize('exc', [RuntimeError('a failed build'), KeyError('Region'),
+                                     ValueError('strict')])
+    def test_a_refusal_from_cluster_features_propagates(self, exc):
+        """GH #2157: a failure must not read as a coarser price."""
+        from lsms_library.country import Country
+
+        class _Stub(Country):
+            def __init__(self):
+                self.name = 'Nowhere'
+
+            def cluster_features(self, waves=None):
+                raise exc
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', ValuationLadderWarning)
+            with pytest.raises(type(exc)):
+                _Stub()._valuation_geo()
+
+    def test_an_undeclared_cluster_features_degrades_and_a_declared_one_raises(self):
+        """``__getattr__`` raises AttributeError for a table the country does not
+        declare (GhanaSPS, Panama): that is an absence.  An AttributeError from a
+        country that DOES declare it is a bug in the build, and propagates."""
+        from lsms_library.country import Country
+
+        def stub(declared):
+            class _Stub(Country):
+                def __init__(self):
+                    self.name = 'Nowhere'
+
+                @property
+                def data_scheme(self):
+                    return ['food_acquired'] + (['cluster_features'] if declared else [])
+
+                def cluster_features(self, waves=None):
+                    raise AttributeError('cluster_features')
+            return _Stub()
+
+        with pytest.warns(ValuationLadderWarning, match='unavailable'):
+            assert stub(False)._valuation_geo() is None
+        with pytest.raises(AttributeError):
+            stub(True)._valuation_geo()
 
     @staticmethod
     def _stub(fail=False):
@@ -542,7 +585,7 @@ class TestDegradedLadder:
 
             def cluster_features(self, waves=None):
                 if fail:
-                    raise RuntimeError('no such table')
+                    raise FileNotFoundError('no such table')
                 idx = pd.MultiIndex.from_tuples([('20', 'v1')], names=['t', 'v'])
                 return pd.DataFrame({'Region': ['R1']}, index=idx)
         return _Stub()
@@ -568,7 +611,7 @@ class TestDegradedLadder:
             "['v', 'District', 'Region', 'national'] ladder would give."]
         assert self._message(self._stub(fail=True), rungs=rungs) == [
             "Nowhere/food_expenditures(valuation=...): cluster_features is "
-            "unavailable (RuntimeError('no such table')), so the price ladder "
+            "unavailable (FileNotFoundError('no such table')), so the price ladder "
             "runs on 'v' and the national rung only; ['District', 'Region'] "
             "are not available."]
 

@@ -487,8 +487,14 @@ class TestLadder:
         assert r['valuation_price'] == pytest.approx(10.0)
 
     def test_a_null_region_leaves_the_district_step_to_fall_through(self):
+        """Two clusters, v2 and v3, share District D2 and both lose their
+        Region.  Between them they hold three other households, so a ladder
+        that pooled Region-less clusters on their bare District label would
+        serve the gap at 'District' (issue 2162, item C: with one null
+        Region, as this test had it, that variant passed)."""
         df, geo = self._frame()
         geo.loc[('20', 'v2'), 'Region'] = None
+        geo.loc[('20', 'v3'), 'Region'] = None
         with pytest.warns(ValuationLadderWarning, match=r"null 'Region', which qualifies it"):
             out = food_acquired_valued(df, GAP, geo=geo)
         assert _row(out, 'gd')['valuation_level'] == 'national'
@@ -515,14 +521,24 @@ class TestLadder:
         r = out.xs('g', level='i').iloc[0]
         assert r['valuation_price'] == pytest.approx(50.0)  # not 10
 
-    @pytest.mark.xfail(strict=True, reason="GH #2038: '' is not nulled before the "
-                       "geo key, so two clusters with a blank District pool")
     def test_a_blank_geography_does_not_pool(self):
+        """GH #2038: '' is no place, so two clusters with a blank District
+        do not pool at the District step."""
         df, geo = self._frame()
         geo.loc[('20', 'v2'), 'District'] = ''
         geo.loc[('20', 'v3'), 'District'] = ''
-        out = food_acquired_valued(df, GAP, geo=geo)
+        with pytest.warns(ValuationLadderWarning, match="'District' rung resolved to nothing"):
+            out = food_acquired_valued(df, GAP, geo=geo)
         assert _row(out, 'gd')['valuation_level'] != 'District'
+
+    def test_a_blank_region_leaves_the_district_step_to_fall_through(self):
+        """GH #2038: a blank qualifier is treated as a null one."""
+        df, geo = self._frame()
+        geo.loc[('20', 'v2'), 'Region'] = ''
+        geo.loc[('20', 'v3'), 'Region'] = '  '
+        with pytest.warns(ValuationLadderWarning, match=r"null 'Region', which qualifies it"):
+            out = food_acquired_valued(df, GAP, geo=geo)
+        assert _row(out, 'gd')['valuation_level'] == 'national'
 
 
 # ---------------------------------------------------------------------------
@@ -542,6 +558,23 @@ class TestDonors:
             assert _row(out, 'g')['valuation_price'] == pytest.approx(10.0), key
             excluded = out.attrs['valuation_purchase_gaps']['donors_excluded']
             assert sum(excluded.values()) >= 1 and SEVEN_DAY not in excluded
+
+    @pytest.mark.parametrize('key', sorted(
+        k for k, c in PURCHASE_GAP_DONOR_CLASSES.items() if c == 'withheld'))
+    def test_a_withheld_purchase_with_both_values_never_donates(self, key):
+        """A purchase whose key is in the 'withheld' class, served with a
+        positive quantity AND a positive amount, still never donates (issue
+        2162, item G).  Three such purchases at 1000 against three at 10: as
+        donors they would move the median to 505."""
+        rows = _buyers('v1', [10, 10, 10, 1000, 1000, 1000])
+        rows.append(('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan))
+        df = _fa(rows, derivation=[SEVEN_DAY] * 3 + [key] * 3 + [SEVEN_DAY])
+        assert (df['Quantity'].iloc[3:6] > 0).all() and (df['Expenditure'].iloc[3:6] > 0).all()
+        out = food_acquired_valued(df, GAP)
+        g = _row(out, 'g')
+        assert g['valuation_price'] == pytest.approx(10.0)
+        assert g['valuation_households'] == 3
+        assert out.attrs['valuation_purchase_gaps']['donors_excluded'] == {key: 3}
 
     def test_the_own_last_purchase_key_donates(self):
         out = food_acquired_valued(self._frame([SEVEN_DAY] * 4), GAP)
@@ -649,7 +682,11 @@ class TestComposition:
 
 class TestExistingRungsUnchanged:
     """Section 4.1: a call that names no purchase-gap rung returns what it
-    returned before -- no new column, no new attrs key, no new count."""
+    returned before -- no new column, no new attrs key, no new count.  (GH
+    #2084 adds its withheld-donor report, ``valuation_prior_donors``, to
+    every median_price / own_price call; ruling Q-2084 (b) withholds those
+    donors, which moves a value only where a purchase carries a non-donor
+    ``Derivation`` key, and this corpus carries none.)"""
 
     @pytest.mark.parametrize('rungs', ['own_price', 'median_price',
                                        ('own_price', 'median_price')])
@@ -657,7 +694,8 @@ class TestExistingRungsUnchanged:
         df, geo = _mixed_corpus()
         out = food_acquired_valued(df, rungs, geo=geo, threshold=1)
         assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price']
-        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels'}
+        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels',
+                                  'valuation_prior_donors'}
         assert set(VALUATION_SOURCES) <= set(out.attrs['valuation_sources'])
         assert GAP not in out.attrs['valuation_sources']
         assert not any(k.startswith('purchase_gap') for k in out.attrs['valuation_sources'])
@@ -820,6 +858,68 @@ def someland(monkeypatch):
     c = object.__new__(Someland)
     c.name = 'Someland'
     return c
+
+
+@pytest.fixture
+def someland_no_district(monkeypatch):
+    """Someland with the real ``Country._valuation_geo``: its
+    ``cluster_features`` carries a Region and no District, so the ladder
+    degrades and says so in a :class:`ValuationLadderWarning`."""
+    df, geo = _mixed_corpus()
+
+    class Someland(C.Country):
+        @property
+        def data_scheme(self):
+            return {'food_acquired': {}, 'cluster_features': {}}
+
+        def cluster_features(self, waves=None):
+            return geo[['Region']].copy()
+
+    def finalize(self, frame, scheme_entry, method_name, **kwargs):
+        C._attach_table_derivations(frame, self.name, method_name)
+        return frame
+
+    monkeypatch.setattr(C.Country, '_aggregate_wave_data',
+                        lambda self, waves, table, *a, **k: df.copy())
+    monkeypatch.setattr(C.Country, '_finalize_result', finalize)
+    monkeypatch.setattr(C.Country, '_relabel_j',
+                        lambda self, frame, labels, reaggregate: frame)
+    monkeypatch.setattr(C, '_recover_food_expenditure_clusters', lambda d, fa: d)
+    monkeypatch.setattr(FC, '_reviewed_sources', lambda *a, **k: {})
+    c = object.__new__(Someland)
+    c.name = 'Someland'
+    return c
+
+
+class TestCountryPathLadderWording:
+    """``Country.food_expenditures`` hands the call's ``valuation=`` to
+    ``_valuation_geo`` (``rungs=valuation``), which words the degraded-ladder
+    warning for it (issue 2162, item B: no test went through that call)."""
+
+    def _messages(self, c, **kw):
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter('always')
+            c.food_expenditures(**kw)
+        return [str(x.message) for x in w
+                if issubclass(x.category, ValuationLadderWarning)
+                and 'degraded' in str(x.message)]
+
+    def test_a_gap_call_is_told_there_is_no_unconditional_fallback(
+            self, someland_no_district):
+        msgs = self._messages(someland_no_district, valuation=GAP)
+        assert msgs, 'no degraded-ladder warning'
+        assert all('purchase_gap_median has no unconditional fallback' in m
+                   for m in msgs), msgs
+        assert not any('the national rung is an unconditional fallback' in m
+                       for m in msgs), msgs
+
+    def test_a_median_price_call_keeps_its_wording(self, someland_no_district):
+        msgs = self._messages(someland_no_district, basis='total',
+                              valuation='median_price')
+        assert msgs, 'no degraded-ladder warning'
+        assert all('the national rung is an unconditional fallback' in m
+                   for m in msgs), msgs
+        assert not any('purchase_gap_median' in m for m in msgs), msgs
 
 
 class TestCountryPath:

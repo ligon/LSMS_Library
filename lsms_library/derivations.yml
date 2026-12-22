@@ -132,11 +132,13 @@
         the prices are per native unit u, unconverted; a cell pools only rows
         whose unit labels are identical, and the item j is the served
         (harmonized) label, with no survey pass or component key.  Above the
-        cluster a cell therefore pools the passes and components: in Burkina
-        Faso 2018-19, Mali and Niger 2018-19 and 2021-22, 55,294 of 89,706
-        fills (61.6%) use a cell holding donors from both passes, and in
-        Burkina Faso 2021-22 17,005 of 22,555 fills (75.4%) use one mixing the
-        panel and the cross-section; in Niger 2011-12 and 2014-15, where the
+        cluster a cell therefore pools the passes and components: in the six
+        two-pass EHCVM rounds (Burkina Faso 2018-19 and 2021-22, Mali and Niger
+        2018-19 and 2021-22), 71,727 of 112,261 fills (63.9%) use a cell
+        holding donors from both passes (Burkina Faso 2021-22 alone: 16,433 of
+        22,555, 72.9%), and in Burkina Faso 2021-22 17,005 of 22,555 fills
+        (75.4%) use one mixing the panel and the cross-section; in Niger
+        2011-12 and 2014-15, where the
         pass is a served index level, the cluster step pools it too.  Before
         the build, pooling the passes was measured to cost 0.9 percentage
         point of accuracy on the shared holdout tests and to complete 2,160
