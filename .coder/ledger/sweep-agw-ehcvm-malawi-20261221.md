@@ -1037,9 +1037,10 @@ Each mutant dies on a data test as well as on the source check.  Unmutated: the 
   the current inputs: its launch stamp names other inputs`, on a cold build in the shared
   private root while other Malawi files built the same table.  Rerun alone, cold, serial, in
   fresh roots (steps `agwem-1228-m504`, `agwem-1228-e4b8`): **79 passed** at `504135fb7` merged
-  with `e4b80dc3b`, and 79 passed at `e4b80dc3b` itself.  So it fails only beside the other
-  files in one shared root; not caused by this PR, and not investigated further (a residual
-  for whoever owns the #1040 read gates).
+  with `e4b80dc3b`, and 79 passed at `e4b80dc3b` itself.  It failed only in the concurrent
+  run, in one shared root; it is not reproduced alone, and its cause is not established.
+  `_UnprovedScriptWave` (`2d7dc0fdb`, GH #2079) was already in `8f3f710b0`, where the same set
+  had 0 failures, so its arrival does not explain the difference.
 - `504135fb7` (the unit label): the patch on `2ebb79595`, cold (step `agwem-u2214`): the Mali
   `plot_inputs` files with gh2214 and gh905, 84 passed.  `504135fb7` merged with `e4b80dc3b`,
   no credentials, the two gh2214 files: 19 passed, 24 skipped (step `agwem-unitsub-m504`).
@@ -1234,7 +1235,7 @@ Hashes (stash-probe, `Country._table_cache_hash`, `Wave._input_hash`, `build_tra
 
 Tests (on the head merged with `e4b80dc3b`; the merge is ephemeral, made in the step clone and never pushed):
 - The whole unit tier as CI runs it, no credentials (`LSMS_SKIP_AUTH=1`, empty config and data roots), at `2ebb79595`: 21,445 passed, 6,787 skipped, 4 xfailed, 0 failed.
-- With credentials, 361 files (the broad country set, `test_gh1190*`, the Mali `plot_inputs` files, and every test this PR adds), at `2ebb79595`: 9,255 passed, 7 skipped, 1 failed.  The failure is `test_gh1228_malawi_cowpea_label.py::test_the_served_rows_are_the_source_lines`, an `_UnprovedScriptWave` on Malawi 2019-20 `crop_production` in the shared private root.  Rerun alone and cold, the file passes at the head merged with `e4b80dc3b` (79 passed) and at `e4b80dc3b` itself (79 passed).
+- With credentials, 361 files (the broad country set, `test_gh1190*`, the Mali `plot_inputs` files, and every test this PR adds), at `2ebb79595`: 9,255 passed, 7 skipped, 1 failed.  The failure is `test_gh1228_malawi_cowpea_label.py::test_the_served_rows_are_the_source_lines`, an `_UnprovedScriptWave` on Malawi 2019-20 `crop_production` in the shared private root.  Rerun alone and cold, the file passes at the head merged with `e4b80dc3b` (79 passed) and at `e4b80dc3b` itself (79 passed).  It is not reproduced alone, and its cause is not established; the same set had 0 failures at `8f3f710b0`.
 - `504135fb7` (the unit label only): the Mali `plot_inputs` test files with the gh2214 and gh905 files, cold, 84 passed; the gh2214 files without credentials, 19 passed, 24 skipped.
 - Ruling (c)'s mutants are each killed by a data test as well as a source check: line-level quantity blanking off (4 failed), a plot copy kept (3 failed), value-code blanking off (2 failed).
 - Earlier rounds' tests and mutants are listed in the ledger.
