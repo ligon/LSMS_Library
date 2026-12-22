@@ -1297,6 +1297,12 @@ touched files data-free, 242 passed, 3 skipped (the warm pins).
 At the head `103dba46c` (docstring and CONTENTS only over the merge), step
 `agwn-r5probe-103dba46c`: the four touched files data-free, 170 passed,
 5 skipped (the warm pins).
+At `f8dab5240` (CONTENTS wording and ledger over `103dba46c`), step
+`agwn-r5cont-f8dab5240` (`contents5.sh`, empty root, 3.8 GB, deleted): the
+files that open a CONTENTS.org or pin the curated count (`contents_r5.txt`:
+round 4's twelve plus `test_gh2179`), served tests deselected: **612
+passed, 1 skipped** (the opt-in `LSMS_EXPECTED_ROOT` import check), 0
+failed.  The same list at `a466f59db`: 612 passed, 1 skipped.
 
 ### §14d Hashes, development `eae55b123` -> head `103dba46c`
 
@@ -1344,7 +1350,9 @@ table.  The second-source "autre" (1 parcel) and 2011-12's 31 rainy-season
 ### §14f Disk and compute
 
 Steps this round: `agwn-r5unit` (4 CPUs), `agwn-r5fw` (4), `agwn-r5chk`
-(2), `agwn-r5probe` (4); at most 10 CPUs at once.  Every data root under
+(2), `agwn-r5probe` (4), `agwn-r5cont` twice (4 each); at most 10 CPUs at
+once.  Clean-up after the two `agwn-r5cont` steps: `agwn-clean5c`, no
+`agwn-*` dir left, `/local` 55% used.  Every data root under
 10 GB and deleted at its step's end (3.1 GB, 3.5 GB, 19 MB, 3.1 GB); work
 clones and scratch dirs removed after (`clean5.sh`, step `agwn-clean5b`:
 four clones of 1.3 GB; no `agwn-*` dir left; `/local` 55% used, 386 GB
@@ -1556,6 +1564,10 @@ BLAS pinned, --dist=loadfile):
   people_last7days 129,817, crop_production 66,090.
 - At the head 103dba46c (docstring and CONTENTS only over the merge), the
   four touched test files data-free: 170 passed, 5 skipped (warm pins).
+- At f8dab5240 (CONTENTS wording and ledger over 103dba46c), the files that
+  open a CONTENTS.org or pin the curated count, with #2184's, #2188's and
+  #2179's tests, served tests deselected: 612 passed, 1 skipped (an opt-in
+  import check).
 
 Count pin: #2248 merged first, so the merge sets
 tests/test_gh1983_review_fixes.py's curated-decision count to 162 (#2248's
