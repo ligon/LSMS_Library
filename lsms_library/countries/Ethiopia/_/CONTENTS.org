@@ -6726,7 +6726,10 @@ unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harv
 screen and every other layer are unchanged.  Off by default, and nothing served by default
 moves (cold, private roots, 0 hashes). Measured: the rung refuses 258 =Other (Specify)= rows
 that it served before, so it serves 11,096 -> 10,838 rows, and with the shipped table 1,600
--> 1,342. Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+-> 1,342. [2026-12-22, on the merge with development =e4b80dc3b=: 251 refused, 11,019 ->
+10,768, and with the table 893 -> 642: keyed on =crop_code= (GH #2133), the table now
+serves 1,813 =Leafy Greens= rows it left open, and the rung's =Leafy Greens= rows fall 709
+-> 41.] Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
 * 2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)
 

@@ -545,7 +545,9 @@ The round-1 questions further down (Q2138-1, Q2210-2, -3, -6, Q1559-1, -3,
   refuse a catch-all label, named per country as a list (as the 12-13 Q5
   ruling names its exempt units).  Recommendation (b), as a follow-up ruling:
   a price per "other" unit averages unlike containers.  Cost: one list per
-  country and one mask; 0 hashes.
+  country and one mask; 0 hashes.  [2026-12-22: on the merge with
+  development `e4b80dc3b`, Ethiopia's share is 251 and the total 1,297;
+  §7, "Development `e4b80dc3b` merged".]
 - **Q1559-5. The 12-12 design's stricter gates were not built.**  The ruling
   fixes the reference's gates (5 sales each side, spread at most 10), so
   RUNG_DESIGN's Q3 (window-mismatched donors), Q4 (cross-wave), Q8 (a
@@ -776,7 +778,9 @@ everywhere.
 | Nigeria | 100 -> 100 | 0 | 0 |
 
 The rows refused that were served before sum to the ruling's 1,304
-(639 + 372 + 258 + 14 + 12 + 9).  Every label on both lists occurs in its
+(639 + 372 + 258 + 14 + 12 + 9).  On the merge with development
+`e4b80dc3b`: 1,297, Ethiopia's share being 251 and every other country's
+the same (below, "Development `e4b80dc3b` merged").  Every label on both lists occurs in its
 country's cold `crop_production` (Benin `Autres` 27 rows up to Malawi `Ox-Cart`
 6,164; CotedIvoire `Charretée asine` 1).  Uganda's `Sack (unspecified)` (322
 rows served) and `Heap (unspecified)` (39) name a container of unstated size,
@@ -1040,6 +1044,91 @@ Whichever of the two merges second keeps both sides' entries.  The
 Ethiopia follow-up (PR #2244, head `59a212741`): `git merge-tree` with
 `02bee0a40` is clean.
 
+**Development `e4b80dc3b` merged (2026-12-22, after #2237).**  A scratch
+merge first: development `dd2ed12a0` (#2244) with `8d40ea702`, as
+`5f2b6c7f8` in a GitHub clone (not published), passed 133 test files
+(below, less `test_gh2016_metrology_provenance.py`): 4,679 passed, 5
+skipped, 0 failed.  Then, once #2237 had merged, GitHub `development`
+`e4b80dc3b` (#2235, #2237, #2245, #2243) was merged into `8d40ea702` on the
+branch: merge commit `5b94145c3` (parents `8d40ea702`, `e4b80dc3b`),
+published to the mirror by the hook, not pushed to GitHub.  Conflicts only
+in Burkina Faso, Ethiopia and Mali `CONTENTS.org`, each two 2026-12-21
+appends at the end of the file: both kept, this branch's entry first, then
+#2237's.  Every line either side added since the merge base is in the
+merged file.  `git merge-tree --write-tree e4b80dc3b 5b94145c3`: clean.
+
+Tests on `5b94145c3` (`ckg-mt7`; fresh clone by SHA on the node, warm
+private root `ckg-mt1`, `-n 6 --dist=loadfile`, BLAS pinned,
+`LSMS_BUILD_WORKERS=1`, `-rs`): 134 files, regenerated on the merged tree
+(every test file naming the crop kg ladder, `quantity_audit`, Metrology or
+`capeau_dercon`, Ethiopia's test files, `test_gh1959*`, `test_gh2133*`,
+`test_gh2156*`, `test_gh1457*`, `test_derivations.py`,
+`test_schema_consistency.py`, `test_feature_attrs_carriers.py`,
+`test_build_transform_hash.py`, `test_shipped_factors.py`); the one file new
+since the scratch merge is `test_gh2016_metrology_provenance.py` (#2235).
+4,704 passed, 4 skipped, 0 failed, in 15.2 min.  Skips:
+`test_ethiopian_calendar.py:161` (no `convertdate` in the image),
+`test_purchase_gap_valuation.py:784` (2, "a non-purchase rung needs
+basis=total"), `test_gh1038_ethiopia_interview_date_na.py:138` (Ethiopia
+`interview_date` not cached in that root).
+
+Hashes, development `e4b80dc3b` against `5b94145c3` (`ckg-hp-dev7`,
+`ckg-hp-m7`): Ethiopia only, 26 of 563 table (#2237 adds Ethiopia's
+`crop_disposition`), 130 of 2,365 wave and 1 of 38 framework-import
+fingerprints; 0 of 47 btf.  The cause is the one found at `02bee0a40`.
+
+Served by default, cold, each arm in its own private root: Ethiopia's seven
+default frames at `e4b80dc3b` (`ckg-d7m`) and at `5b94145c3` (`ckg-m7m`) are
+equal (`crop_production` 98,350 x 14, `harvest_kg_factors` less the five
+#2138 columns, `harvest_kg`, `yield_kg` at both grains, both shipped-table
+calls), and every Ethiopia table built cold at each (`ckg-eD7`, `ckg-eM7`,
+`frames_dump.py`, `assert_frame_equal` exact) is equal: 25 of 25, including
+#2237's `crop_disposition` (310,184 rows).  So are the other 14 countries' default frames (`ckg-e7A`,
+`ckg-e7B` at `e4b80dc3b`; `ckg-n7A`, `ckg-n7B` at `5b94145c3`): 77 frames in
+15 countries, exact after dropping the five #2138 columns from
+`harvest_kg_factors`; the attrs differ only by #2138's `kg_factor_refused`
+and a `price_implied` tally of 0.
+
+The opt-in rung on `5b94145c3`, cold (`ckg-m7m`, `ckg-n7A`, `ckg-n7B`):
+every other country's counts are those measured at `2c3105e3d` on base
+`5b50bfdea` (`ckg-dA`, `ckg-dB`): served rows, kilograms added, rows offered, every refusal count
+and by-unit tally, with and without Malawi's table.  Ethiopia's move:
+
+| Ethiopia, rung on | at `5b50bfdea` | on the merge with `e4b80dc3b` |
+|---|---|---|
+| served (before the catch-all rule -> after) | 11,096 -> 10,838 | 11,019 -> 10,768 |
+| catch-alls refused (`Other (Specify)`) | 258 | 251 (2015-16 2, 2018-19 149, 2021-22 100) |
+| offered | 17,562 | 17,644 |
+| with the shipped table, served | 1,600 -> 1,342 | 893 -> 642 |
+
+"Before" on the merge is the served count plus the catch-alls: none of the
+251 has its own refused evidence or an offer above 250 kg, so each would be
+served without the rule (`eth_catch.py`, `eth_catch2.py`, on the saved
+frame; the same with the shipped table).
+
+- Without the table: with the rung off, the rows left open are the same
+  54,583 at both bases (no row changes layer), so what moved is the offers,
+  which are priced from sales.  Development's Ethiopia `crop_production`
+  changes since `5b50bfdea` (among them #1959's grams, Birr decimals and
+  sale quantities in their own unit) change 3,889 sold quantities, 3,555
+  sold units and 239 sale values between the two frames (and 620 harvest
+  quantities).  By crop, served: Coffee 822
+  -> 128, Leafy Greens 774 -> 641, Wheat 672 -> 605, Garlic 48 -> 0;
+  Sorghum 1,686 -> 1,971, Maize 1,547 -> 1,697, Teff 1,656 -> 1,749; net -70.
+- With the table: #2244 (issue 2133) keys Ethiopia's WB table on
+  `crop_code`, so kale, spinach and cabbage keep their own factors under
+  `Leafy Greens` where the old table dropped the 10 disagreeing keys.  With
+  the rung off, 1,813 `Leafy Greens` rows move from open to `shipped`
+  (2013-14 503, 2015-16 650, 2018-19 321, 2021-22 339; the 1,813 #2244's
+  commit names) and 48 move back.  The rung serves only rows the table leaves
+  open: `Leafy Greens` 709 -> 41, `Cardamon` 26 -> 0, `Hops (gesho)` 87 ->
+  81, together the 700 rows (`eth_shift.py`, `ckg-dA` against `ckg-m7m`).
+
+`Metrology` and #2016: `4eb1cf2ea` (#2235) lands #2016's donor rule for
+purchases in `capeau_dercon`, so on the merged tree the guide's "as for
+purchases" for sales (review finding 2, whose premise was that #2016 had not
+landed) is to be re-read against it in step 2, not corrected as planned.
+
 ### Phase 3 — verification
 
 - `git diff --check 5b50bfdea...HEAD`: clean.
@@ -1180,8 +1269,9 @@ Malawi's and Ethiopia's shipped-table calls) in 16 countries are equal at
 559 table / 2,345 wave / 45 btf / 38 framework-import fingerprints;
 positive control (a no-op in `food_kg_factors`) 75 / 503 / 0 / 3.  The rung is opt-in and the sale fit is
 read path; against `5b50bfdea` no country re-warms.  On the merge with
-current development Ethiopia re-warms once, with every table unchanged
-(Merging, below).
+development `e4b80dc3b` (`5b94145c3`), the same default frames (77 in 15
+countries) are equal to development's, and Ethiopia re-warms once with
+every table unchanged (Merging, below).
 
 ## #2138: refused crop kg candidates shown -- `b1401168b`; the sold side -- `6cc00271a`
 
@@ -1274,12 +1364,14 @@ side keeps 250).  A cart is bounded instead at 682 kg
 Malawi's shipped IHS5 conversion table, the only published cart weight in
 the corpus; an offer above it is refused (`above_cart_max`, counted in
 `refused_above_cart_max`).  A granary (Mali's `Grenier`) keeps no bound.
-Cold, keyword on, rows served before -> after:
+Cold, keyword on, rows served before -> after, measured against
+`5b50bfdea`.  On the merge with development `e4b80dc3b` (`5b94145c3`) every
+row is the same except Ethiopia's, which is given on the merge:
 
 | country | served | catch-alls refused | admitted above 250 |
 |---|---|---|---|
 | Malawi | 25,669 -> 27,440 | 639 | 2,410 `Ox-Cart` (3,115 served: median 425 kg, max 465; 25 refused above 682) |
-| Ethiopia | 11,096 -> 10,838 | 258 | 0 |
+| Ethiopia | 11,019 -> 10,768 | 251 | 0 |
 | Burkina Faso | 10,438 -> 10,424 | 451 (14 served before) | 0 |
 | Cote d'Ivoire | 5,280 -> 5,271 | 76 (9) | 0 |
 | Togo | 3,620 -> 3,248 | 372 | 0 |
@@ -1293,6 +1385,23 @@ With Malawi's table: 6,945 -> 6,670 (364 `Ox-Cart` above 250, 24 refused
 above 682; the 682.00 factor stays refused and its 2,746 rows withheld).
 Vehicles stay capped (Nigeria `Pick-up` 92, Benin `Bâchée` 14, `Tricycle`
 47).
+
+Ethiopia moved with development.  At `5b50bfdea` it read 11,096 -> 10,838
+(258 catch-alls refused) and, with its shipped table, 1,600 -> 1,342; on the
+merge, with the table, 893 -> 642 (the same 251 refused).  Every one of the
+251 would be served without the catch-all rule (no refused evidence of its
+own, no offer above 250 kg).  The drop with the table is #2244's (issue
+2133): keyed on `crop_code`, Ethiopia's WB table keeps kale, spinach and
+cabbage apart under `Leafy Greens` instead of dropping their 10 disagreeing
+keys, so it serves 1,813 `Leafy Greens` rows it used to leave open (48 go
+the other way), and the rung serves only open rows: `Leafy Greens` 709 ->
+41, `Cardamon` 26 -> 0, `Hops (gesho)` 87 -> 81, the 700.  Without the
+table the open rows are the same 54,583 at both bases; development's
+Ethiopia `crop_production` changes (#1959's grams and sale quantities in
+their own unit among them) change 3,889 sold quantities and 3,555 sold
+units, and so the offers, which are priced from sales: 70 fewer rows net.
+The catch-all rows refused that were served before now total 1,297 (1,304
+at `5b50bfdea`).
 
 The cart bound refuses only those Malawi rows: 2013-14 Cassava (17, offered
 708 kg) and 2010-11 Citrus (8, offered 1,050), each priced from a reference
@@ -1318,7 +1427,15 @@ touches, 146 passed; two new tests; 9 mutants of the bound, all killed (55
 in all).  With the Ethiopia follow-up merged (`9e1e3481f`): the lane tests
 and the Ethiopia crop tests, 210 passed.
 
-On the merge with fresh development (`59f7a04f2`, below), the 73 test files
+On the merge with development `e4b80dc3b` (`5b94145c3`, below): 134 test
+files (every file naming the crop kg ladder, `quantity_audit`, Metrology or
+`capeau_dercon`; Ethiopia's test files; the derivation, schema, attrs-carrier
+and build-hash tests), 4,704 passed, 4 skipped, 0 failed (no `convertdate`
+in the image; two need `basis='total'`; Ethiopia `interview_date` not cached
+in that root).  A scratch merge with `dd2ed12a0` (#2244) before it: 133 of
+those files, 4,679 passed, 5 skipped, 0 failed.
+
+On an earlier merge with development (`59f7a04f2`), the 73 test files
 that name the crop kg ladder, `quantity_audit` or Metrology there, on a
 re-warmed data root: 3,038 passed, 4 skipped, 0 failed.  Three skips are
 the earlier run's (two need `basis='total'`; Tanzania 2020-21 absent from
@@ -1329,10 +1446,18 @@ skipped (cache-gated); warm, 3,035 passed, 3 skipped.
 
 ## Merging
 
-Development is merged into this branch: `02bee0a40` merges GitHub
-`development` `31eea084a` into `386ad8bdc` (one merge commit, no rebase);
-`git merge-tree --write-tree 31eea084a <head>` is clean.  Conflicts, the
-same five files as at every earlier merge: `transformations.py` (four
+Development is merged into this branch twice, each time as one merge
+commit, never a rebase: `02bee0a40` merged `31eea084a` into `386ad8bdc`, and
+`5b94145c3` merges `e4b80dc3b` (#2235, #2237, #2245, #2243) into
+`8d40ea702`.  `git merge-tree --write-tree e4b80dc3b <head>` is clean.
+
+At `5b94145c3` the only conflicts were Burkina Faso, Ethiopia and Mali
+`CONTENTS.org`, each two 2026-12-21 entries appended at the end of the file,
+this branch's and #2237's: both kept, this branch's first.  Every line either
+side added is in the merged file.
+
+At `02bee0a40` the conflicts were the same five files as at every earlier
+merge: `transformations.py` (four
 hunks): the #1559 block goes BEFORE #2128's `kg_used_off_label` report, so
 that report judges a price-implied factor too; the frame keeps #2128's
 label columns, then #2138's refused columns (`test_crop_kg_factor.py`'s
@@ -1343,34 +1468,32 @@ sentences.  Burkina Faso and Ethiopia `CONTENTS.org`: both sides' entries.
 The resolution replays the local verification merges (`93228056c` into
 `d84f5ee6d`; `59f7a04f2` and `a3f7f7367` into `7b85e5e52`; none pushed).
 
-On the merge, warm private root: the 73 crop-kg test files, 3,039 passed,
-3 skipped (two need `basis='total'`; one needs a Tanzania 2020-21 crop
-table the root lacks), 0 failed; the five lane files, 146 passed.
+On `02bee0a40`, warm private root: the 73 crop-kg test files, 3,039
+passed, 3 skipped (two need `basis='total'`; one needs a Tanzania 2020-21
+crop table the root lacks), 0 failed; the five lane files, 146 passed.  On
+`5b94145c3`: the 134 files above, 4,704 passed.
 
 **One cache cost appears only on the merge: Ethiopia re-warms once.**
-Hashes, development `31eea084a` against the merge: Ethiopia 25 of 559 table,
-125 of 2,345 wave and 1 of 38 framework-import fingerprints; no other
-country, 0 btf.  Since #2228 (#2124, #2194), `Ethiopia/_/ethiopia.py`
+Hashes, development `e4b80dc3b` against `5b94145c3`: Ethiopia 26 of 563
+table, 130 of 2,365 wave and 1 of 38 framework-import fingerprints; no other
+country, 0 of 47 btf (against `31eea084a` and `02bee0a40`: 25 of 559, 125
+of 2,345, 1 of 38; #2237 adds Ethiopia's `crop_disposition`).  Since #2228 (#2124, #2194), `Ethiopia/_/ethiopia.py`
 imports `harvest_kg_factors` and `_screen_reported_factors` in two analyst
 helpers (`kg_estimate_receipt`, `crop_cf_candidates`) that no build calls,
 and the framework-import fingerprint folds them into every Ethiopia hash;
 this branch edits both.  Every Ethiopia table built cold at development and
-at the merge is equal (24 of 24), so nothing served moves.  Any later edit
-to the crop kg ladder will re-warm Ethiopia the same way.  The rung's
-counts above are against `5b50bfdea`; development's Ethiopia changes may
-move Ethiopia's rung counts on the merged tree (not measured; the rung is
-off by default).
+at the merge is equal (`31eea084a` / `02bee0a40`: 24 of 24; `e4b80dc3b` / `5b94145c3`: 25 of
+25, `crop_disposition` included), so
+nothing served moves.  Any later edit to the crop kg ladder will re-warm
+Ethiopia the same way.
 
-`CONTENTS.org` and #2237: the crop-disposition branch also appends entries
-to Mali's file, and `git merge-tree` of its mirror head (`79d073d93`) with
-this head conflicts in Burkina Faso, Ethiopia and Mali `CONTENTS.org`.
-Whichever of this PR and #2237 merges second keeps both entries in each.
+#2237 and #2244 (issue 1959) are on development and so in this merge.  This
+PR carries #2244's four `crop_production` keys in its reviewed list.
 
-Merge order with the Ethiopia follow-up (PR #2244, issue 1959): either
-order.  This PR carries that branch's four `crop_production` keys in its
-reviewed list; the combination with its `9e1e3481f` passed the lane and
-Ethiopia crop tests (210), and `git merge-tree` of `02bee0a40` with its
-head `59a212741` is clean (not tested at that head).
+`Metrology`: #2235 (`4eb1cf2ea`) lands #2016's donor rule for purchases in
+`capeau_dercon`, so the guide's "as for purchases" for crop sales now has a
+landed rule to be read against; that is checked in the follow-up (review
+findings 1-7), not in this merge.
 
 ## Rulings on this branch's findings, and what stands (ledger section 6)
 
