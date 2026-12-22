@@ -312,6 +312,13 @@ held-out prices, native bills and recovery of a masked 100 kg code.
 Inferred equivalents can reflect quality and discounts. A test against
 a coded size still needs independent weighings to establish actual mass.
 
+For a comparison beyond the maize example, see
+`bench/research/metrology_race.md`. Run
+`PYTHONPATH=. python bench/research/metrology_race.py --survey erhs`
+for district prices and held-out purchases, or choose `--survey niger`
+for prices and market weights. The script reports coverage separately
+from accuracy on common targets.
+
 ### Uncertainty and validation
 
 `price_se_log`, `native_price_se_log`, `factor_se_log` and
