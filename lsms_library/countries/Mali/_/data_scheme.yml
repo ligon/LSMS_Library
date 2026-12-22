@@ -406,6 +406,12 @@ Data Scheme:
     Unit_purchased:
       type: str
       optional: true
+    # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
+    # column): 2017-18 seed rows only, s11cq13 "Montant payé pour ces semences".
+    # Served as recorded; monetary (`currency._DEFAULT_MONETARY`).
+    Value_purchased:
+      type: float
+      optional: true
     Received_as_gift:
       type: bool
       optional: true

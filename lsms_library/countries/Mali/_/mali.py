@@ -1745,6 +1745,12 @@ def plot_inputs_finalize(df):
     # kg-conversion sum.
     for c in ('Quantity', 'Quantity_purchased'):
         df.loc[df[c].isin([99, 999, 9999, 99999]), c] = pd.NA
+    # GH #2214: an amount paid, where a wave reads one, rides beside the quantities.  It
+    # is money, so the quantity sentinels above are not applied, and it is never content
+    # (it admits no row).
+    money = [c for c in ('Value_purchased',) if c in df.columns]
+    for c in money:
+        df[c] = pd.to_numeric(df[c], errors='coerce').astype('float64')
     df['Purchased'] = df['Purchased'].astype('boolean')
     df['Improved'] = df['Improved'].astype('boolean')
     # Applied: the survey's plot-level GROUP use answer (inorganic fertilizer /
@@ -1788,8 +1794,10 @@ def plot_inputs_finalize(df):
         'Improved':           g['Improved'].max(),
         'Applied':            g['Applied'].max(),
     })
+    for c in money:
+        out[c] = g[c].sum(min_count=1)
     out = out[['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved',
-               'Applied']]
+               'Applied'] + money]
     # GH #1118 under the #1041 ruling: a retained record with no unit carries
     # the canonical sentinel, never NaN.  Filled AFTER the collapse so a blank
     # duplicate cannot displace a real unit via g['u'].first().  Measured on

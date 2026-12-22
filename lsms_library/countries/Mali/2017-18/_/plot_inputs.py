@@ -23,7 +23,8 @@ flags / fertilizer totals.
 
 Variable map traced from MLI_EACI2.do (WB harmonised input section):
   seed: crop=s11cq03 improved=s11cq10 qty=s11cq11a unit=s11cq11b
-        paid?=s11cq12 amount=s11cq13  (purchase IS asked here)
+        paid?=s11cq12 amount=s11cq13  (purchase IS asked here; the amount is
+        Value_purchased, GH #2214)
   inorganic fert: flag=s7dq22; Urea qty/unit=s7dq26a1/a2, DAP=s7dq26b1/b2,
         NPK=s7dq26c1/c2, other=s7dq26d1/d2
   organic fert: manure flag=s7dq05 acq=s7dq08 qty/unit=s7dq09a/b;
@@ -80,10 +81,13 @@ seed = pd.DataFrame({
     'u': s11c['s11cq11b'],
     'Quantity': pd.to_numeric(s11c['s11cq11a'], errors='coerce'),
     'Purchased': paid,
-    # s11cq13 is the AMOUNT PAID (value, CFA), not a quantity — do not put it
-    # in Quantity_purchased (which is a kg/native-unit quantity).  Left NA;
-    # seed purchase value is recoverable from the raw module if needed.
+    # s11cq13 is the AMOUNT PAID (value, CFA), not a quantity — so not
+    # Quantity_purchased (a kg/native-unit quantity), which stays NA: the seed
+    # module asks no purchased quantity.  It is Value_purchased (GH #2214, ruling
+    # U11 2026-12-21, Uganda's column), as recorded: monetary, and no row is
+    # served for it (mali.plot_inputs_finalize).
     'Quantity_purchased': pd.NA,
+    'Value_purchased': pd.to_numeric(s11c['s11cq13'], errors='coerce'),
     'Improved': improved,
 })
 pieces.append(seed)

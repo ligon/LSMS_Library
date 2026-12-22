@@ -4476,6 +4476,24 @@ nothing else: 0 of the other 2,321 wave-table hashes, 0 of 44 =build_transforms_
 =get_dataframe= at function scope, so a later edit to any of them re-warms Mali (its 2017-18
 wave tables, and through them every Mali table).
 
+* 2026-12-21 -- 2017-18 =plot_inputs=: the seed payment is =Value_purchased= (GH #2214, ruling U11)
+
+*The idiosyncrasy.*  The EAC-I 2017-18 seed roster (=eaci17_s11cp1.dta=) asks "Avez vous payé
+pour ces semences?" (=s11cq12=) and then "Montant payé pour ces semences" (=s11cq13=), an AMOUNT
+in CFA, and no purchased quantity.  The script had deliberately kept =s11cq13= out of
+=Quantity_purchased= (a quantity column) and served it nowhere.
+
+*What changed* (ruling U11, @ligon 2026-12-21, on #2214: Uganda's optional =Value_purchased=,
+PR #2206).  =s11cq13= is served as =Value_purchased= on the seed rows, as recorded: monetary,
+and =mali.plot_inputs_finalize= neither masks it with the EAC-I quantity sentinels
+(99/999/9999) nor counts it as content, so it serves no row of its own; the de-duplicating
+collapse sums it over the same rows as the quantities (no seed key repeats in this release).
+2,897 values, one on every line answering =s11cq12= Oui (108 of them 0) and none on a Non line;
+sum 38,615,975 CFA, max 420,000.  Other waves and other inputs carry no column through the
+finalizer; the household input roster's value =s7bq09c= is a separate ruling (P8, same issue).
+=Quantity_purchased= stays NA on seed rows.
+
+
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 
 Source-only trace at =c8e378920968fde414767855186e64f5e36f54bb=; no data,
