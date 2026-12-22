@@ -6237,8 +6237,12 @@ _PRICE_IMPLIED_COLUMNS = ('kg_price_implied', 'kg_price_rung', 'kg_price_n_unit'
 #: Why the ``price_implied`` rung refused an OFFER on a row it could otherwise
 #: serve, in precedence order (the first that applies is recorded): the unit is
 #: a country's catch-all (Q1559-6), the row's own weight was refused (GH #1559
-#: standing design point), or the offer is above the row's ceiling (Q1559-1).
-PRICE_IMPLIED_REFUSAL_REASONS = ('catch_all', 'refused_evidence', 'above_max')
+#: standing design point), the offer is above the container ceiling on a unit
+#: that keeps it (Q1559-1), or the offer is above the cart bound on a cart
+#: (:data:`PRICE_IMPLIED_CART_MAX_KG`, ruling 2026-12-21).  The last two never
+#: meet on one row: a cart is exempt from the container ceiling.
+PRICE_IMPLIED_REFUSAL_REASONS = ('catch_all', 'refused_evidence', 'above_max',
+                                 'above_cart_max')
 
 #: Catch-all harvest units the ``price_implied`` rung refuses, per country
 #: (Q1559-6, ruling @ligon 2026-12-21: "refuse catch-all units (Autre (a
@@ -6265,23 +6269,53 @@ PRICE_IMPLIED_CATCH_ALL_UNITS = {
     'Uganda': ('Others specify',),
 }
 
-#: Harvest units exempt from :data:`KG_FACTOR_MAX` on the ``price_implied``
-#: rung, per country: carts and granaries, units "with no physical bound near
-#: 250 kg" (Q5(b), ruling @ligon 2026-12-13, built for this rung only by
-#: Q1559-1, 2026-12-21).  The 12-13 list also names an ``Autre`` used as a
-#: tonne; on this rung a catch-all is refused first
-#: (:data:`PRICE_IMPLIED_CATCH_ALL_UNITS`), so the list is carts and
-#: granaries.  Every other unit keeps the 250 kg cap, a container's, including
-#: the vehicles the ruling does not name (Nigeria's ``Pick-up``, Benin's
-#: ``Tricycle`` and ``Bâchée``, Mali's ``Chargement camion``).  Labels matched
-#: as for the catch-alls.  The harvest side's reported-factor ceiling is NOT
-#: changed by this list.
-PRICE_IMPLIED_UNCAPPED_UNITS = {
+#: Carts, per country: exempt from :data:`KG_FACTOR_MAX` on the
+#: ``price_implied`` rung and bounded instead by
+#: :data:`PRICE_IMPLIED_CART_MAX_KG` (Q5(b), ruling @ligon 2026-12-13, built
+#: for this rung only by Q1559-1, 2026-12-21; the bound, ruling 2026-12-21).
+#: Labels matched as for the catch-alls.
+PRICE_IMPLIED_CART_UNITS = {
     'Benin': ('Charrette',),
     'CotedIvoire': ('Charretée asine',),
     'Malawi': ('Ox-Cart',),
-    'Mali': ('Cart (donkey)', 'Cart (ox)', 'Charretée', 'Grenier'),
+    'Mali': ('Cart (donkey)', 'Cart (ox)', 'Charretée'),
 }
+
+#: Granaries, per country: exempt from :data:`KG_FACTOR_MAX` on the
+#: ``price_implied`` rung, with no upper bound (the cart bound's ruling names
+#: carts; no granary weight is published in the corpus).
+PRICE_IMPLIED_GRANARY_UNITS = {
+    'Mali': ('Grenier',),
+}
+
+#: Harvest units exempt from :data:`KG_FACTOR_MAX` on the ``price_implied``
+#: rung, per country: the carts and the granaries above, units "with no
+#: physical bound near 250 kg" (Q5(b), 2026-12-13).  The 12-13 list also names
+#: an ``Autre`` used as a tonne; on this rung a catch-all is refused first
+#: (:data:`PRICE_IMPLIED_CATCH_ALL_UNITS`, accepted 2026-12-21), so the list is
+#: carts and granaries.  Every other unit keeps the 250 kg cap, a
+#: container's, including the vehicles the ruling does not name (Nigeria's
+#: ``Pick-up``, Benin's ``Tricycle`` and ``Bâchée``, Mali's ``Chargement
+#: camion``).  The harvest side's reported-factor ceiling is NOT changed by
+#: these lists.
+PRICE_IMPLIED_UNCAPPED_UNITS = {
+    c: PRICE_IMPLIED_CART_UNITS.get(c, ()) + PRICE_IMPLIED_GRANARY_UNITS.get(c, ())
+    for c in sorted(set(PRICE_IMPLIED_CART_UNITS) | set(PRICE_IMPLIED_GRANARY_UNITS))
+}
+
+#: The upper bound on a cart's offer on the ``price_implied`` rung (ruling
+#: @ligon 2026-12-21: carts stay exempt from the 250 kg container cap, "but
+#: give them an upper bound"); an offer above it is refused
+#: (``above_cart_max``).  682 kg is the largest ``Ox-Cart`` weight in Malawi's
+#: shipped IHS5 crop conversion table (Maize / unshelled / Central, 682.00;
+#: ``Malawi/2019-20/Data/Cross_Sectional/ihs_seasonalcropconversion_factor_2020.dta``,
+#: read by ``malawi.crop_conversion_factors``), the only published source of
+#: cart weights in the corpus.  The table's other ``Ox-Cart`` weights run 358
+#: to 631 kg, and ``Malawi/_/CONTENTS.org`` calls the 682.00 "the one factor
+#: not to defend", so this is the published maximum, not a typical cart.  The
+#: harvest side still refuses that 682.00 (:data:`KG_FACTOR_MAX`); the rung
+#: only.  Carts only (:data:`PRICE_IMPLIED_CART_UNITS`), not granaries.
+PRICE_IMPLIED_CART_MAX_KG = 682.0
 
 
 def _country_unit_mask(df, lists, unknown):
@@ -6360,12 +6394,13 @@ def _price_implied_offer(df):
 
 
 def _price_implied_record(df, served, offered, withheld, refused_max, rung,
-                          catch_all, uncapped):
+                          catch_all, uncapped, refused_cart):
     """The count behind the ``price_implied`` rung (GH #1559).  Plain types.
 
-    *catch_all*, *withheld* and *refused_max* are the open rows with an offer
-    that the rung refused, disjoint, in that precedence; *uncapped* marks the
-    rows on a unit exempt from :data:`KG_FACTOR_MAX` (carts and granaries).
+    *catch_all*, *withheld*, *refused_max* and *refused_cart* are the open rows
+    with an offer that the rung refused, disjoint, in that precedence;
+    *uncapped* marks the rows on a unit exempt from :data:`KG_FACTOR_MAX`
+    (carts and granaries).
     """
     from .quantity_audit import (SURVEY_KG_PRICE_BAND, SURVEY_KG_PRICE_MAX_SPREAD,
                                  SURVEY_KG_PRICE_MIN_BASELINE,
@@ -6397,11 +6432,16 @@ def _price_implied_record(df, served, offered, withheld, refused_max, rung,
         'withheld_refused': int(withheld.sum()),
         'refused_above_max': int(refused_max.sum()),
         'above_max_by_unit': by_unit(refused_max),
+        'refused_above_cart_max': int(refused_cart.sum()),
+        'above_cart_max_by_unit': by_unit(refused_cart),
         'uncapped_served': int((served & uncapped).sum()),
+        'uncapped_served_by_unit': by_unit(served & uncapped),
         'uncapped_above_max': int(heavy.sum()),
         'uncapped_above_max_by_unit': by_unit(heavy),
         'max': KG_FACTOR_MAX,
-        'uncapped': 'carts and granaries, per country (PRICE_IMPLIED_UNCAPPED_UNITS)',
+        'cart_max': PRICE_IMPLIED_CART_MAX_KG,
+        'uncapped': ('carts (PRICE_IMPLIED_CART_UNITS, bounded by cart_max) and '
+                     'granaries (PRICE_IMPLIED_GRANARY_UNITS), per country'),
         'band': list(SURVEY_KG_PRICE_BAND),
         'min_reports': SURVEY_KG_PRICE_MIN_REPORTS,
         'min_baseline': SURVEY_KG_PRICE_MIN_BASELINE,
@@ -6507,7 +6547,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         :data:`KG_FACTOR_MAX` (``refused_above_max``), except on a cart or a
         granary (:data:`PRICE_IMPLIED_UNCAPPED_UNITS`: the 2026-12-13
         unit-class ceiling, built for this rung only by Q1559-1, 2026-12-21;
-        the reported-factor screen keeps its flat 250 kg).  Every refused row
+        the reported-factor screen keeps its flat 250 kg); and, on a cart,
+        above :data:`PRICE_IMPLIED_CART_MAX_KG` (682 kg,
+        ``refused_above_cart_max``, ruling 2026-12-21).  Every refused row
         stays ``none``.  Off (the default), this layer serves nothing, adds no
         column and counts 0.
     ``none``
@@ -6721,12 +6763,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             only under ``price_implied=True`` (GH #1559):
             ``{'rows', 'rows_with_quantity', 'by_rung', 'by_wave', 'offered',
             'refused_catch_all', 'catch_all_by_unit', 'withheld_refused',
-            'refused_above_max', 'above_max_by_unit', 'uncapped_served',
+            'refused_above_max', 'above_max_by_unit',
+            'refused_above_cart_max', 'above_cart_max_by_unit',
+            'uncapped_served', 'uncapped_served_by_unit',
             'uncapped_above_max', 'uncapped_above_max_by_unit', 'max',
-            'uncapped', 'band', 'min_reports', 'min_baseline',
+            'cart_max', 'uncapped', 'band', 'min_reports', 'min_baseline',
             'max_spread'}``.  ``rows`` equals the ``price_implied`` count;
             ``offered`` counts every row the reference offers a factor; the
-            three refusals are disjoint, each counting rows no layer above
+            four refusals are disjoint, each counting rows no layer above
             served; ``uncapped_above_max`` counts the served cart and granary
             rows the flat cap would have refused; ``band`` is the screen's,
             recorded for the reader (a served row has no other weight to
@@ -6919,30 +6963,38 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         # standing design point: never replace mass evidence, refused evidence
         # included); an offer above KG_FACTOR_MAX, except on a cart or a
         # granary (Q1559-1, building the 2026-12-13 unit-class ceiling for
-        # this rung only; the harvest side keeps its flat 250 kg).
+        # this rung only; the harvest side keeps its flat 250 kg); on a cart,
+        # an offer above PRICE_IMPLIED_CART_MAX_KG (ruling 2026-12-21).
         open_rows = source == 'none'
         refused_evidence = rejected | shipped_rejected
         has_offer = ~np.isnan(offered)
         catch_all_unit = _country_unit_mask(df, PRICE_IMPLIED_CATCH_ALL_UNITS, 'any')
         uncapped = _country_unit_mask(df, PRICE_IMPLIED_UNCAPPED_UNITS, 'none')
+        cart = _country_unit_mask(df, PRICE_IMPLIED_CART_UNITS, 'none')
         too_heavy = (has_offer & (np.nan_to_num(offered) > KG_FACTOR_MAX)
                      & ~uncapped)
+        too_heavy_cart = (has_offer & cart
+                          & (np.nan_to_num(offered) > PRICE_IMPLIED_CART_MAX_KG))
         candidate = open_rows & has_offer
         catch_all = candidate & catch_all_unit
         withheld = candidate & ~catch_all_unit & refused_evidence
         refused_max = candidate & ~catch_all_unit & ~refused_evidence & too_heavy
-        served = candidate & ~catch_all & ~withheld & ~refused_max
+        refused_cart = (candidate & ~catch_all_unit & ~refused_evidence
+                        & too_heavy_cart)
+        served = (candidate & ~catch_all & ~withheld & ~refused_max
+                  & ~refused_cart)
         resolved = np.where(served, offered, resolved)
         source = np.where(served, 'price_implied', source)
         reason = np.full(len(df), None, dtype=object)
         reason[catch_all] = 'catch_all'
         reason[withheld] = 'refused_evidence'
         reason[refused_max] = 'above_max'
+        reason[refused_cart] = 'above_cart_max'
         price_columns['kg_price_refused_reason'] = reason
         price_record = _price_implied_record(df, served, offered, withheld,
                                              refused_max,
                                              price_columns['kg_price_rung'],
-                                             catch_all, uncapped)
+                                             catch_all, uncapped, refused_cart)
 
     out = pd.DataFrame(
         {'kg_per_unit': resolved,

@@ -37,6 +37,7 @@ from lsms_library.transformations import (
     KG_FACTOR_LAYERS,
     KG_FACTOR_MAX,
     KG_PRICE_IMPLIED_ATTR,
+    PRICE_IMPLIED_CART_MAX_KG,
     harvest_kg,
     harvest_kg_factors,
     yield_kg,
@@ -414,6 +415,51 @@ def test_every_other_guard_stays_on_a_cart():
     r = f["kg_price_refused_reason"]
     assert set(r.xs("own", level="i")) == set(r.xs("year", level="i")) == {"refused_evidence"}
     assert f.attrs[KG_PRICE_IMPLIED_ATTR]["withheld_refused"] == 2
+
+
+def test_a_cart_offer_above_the_cart_bound_is_refused():
+    """Ruling 2026-12-21: a cart is exempt from the 250 kg cap but bounded at
+    682 kg, Malawi's published Ox-Cart maximum; a granary is not bounded."""
+    assert PRICE_IMPLIED_CART_MAX_KG == 682.0
+    df = _frame(_unit_market("Ox-Cart", 700.0) + _unit_harvests("Ox-Cart"), country="Malawi")
+    f = harvest_kg_factors(df, price_implied=True)
+    h = f.xs("Ox-Cart", level="u")
+    assert set(h["KgFactorSource"]) == {"none"}
+    assert set(h["kg_price_refused_reason"]) == {"above_cart_max"}
+    assert h["kg_price_implied"].to_numpy() == pytest.approx(700.0, rel=0.02)
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (rec["rows"], rec["refused_above_cart_max"], rec["refused_above_max"]) == (0, 6, 0)
+    assert rec["above_cart_max_by_unit"] == {"Ox-Cart": 6}
+    assert rec["cart_max"] == 682.0 and rec["uncapped_served"] == 0
+    # a cart below the bound and above 250 is served, and counted by unit
+    ok = harvest_kg_factors(_frame(_unit_market("Ox-Cart", 425.0)
+                                   + _unit_harvests("Ox-Cart"), country="Malawi"),
+                            price_implied=True)
+    rok = ok.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (rok["rows"], rok["refused_above_cart_max"]) == (6, 0)
+    assert rok["uncapped_served_by_unit"] == {"Ox-Cart": 6}
+    # a granary has no upper bound
+    g = harvest_kg_factors(_frame(_unit_market("Grenier", 1000.0)
+                                  + _unit_harvests("Grenier"), country="Mali"),
+                           price_implied=True)
+    rg = g.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (rg["rows"], rg["refused_above_cart_max"], rg["refused_above_max"]) == (6, 0, 0)
+    assert rg["uncapped_above_max_by_unit"] == {"Grenier": 6}
+
+
+def test_the_cart_bound_is_inclusive(monkeypatch):
+    """An offer equal to the bound is served; one just above it is refused."""
+    import lsms_library.transformations as T
+    df = _frame(_unit_market("Charretée", 500.0) + _unit_harvests("Charretée"), country="Mali")
+    offer = harvest_kg_factors(df, price_implied=True)["kg_price_implied"].dropna()
+    x = float(offer.iloc[0])
+    assert (offer == x).all()
+    monkeypatch.setattr(T, "PRICE_IMPLIED_CART_MAX_KG", x)
+    at = harvest_kg_factors(df, price_implied=True).attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (at["rows"], at["refused_above_cart_max"]) == (6, 0)
+    monkeypatch.setattr(T, "PRICE_IMPLIED_CART_MAX_KG", float(np.nextafter(x, 0.0)))
+    below = harvest_kg_factors(df, price_implied=True).attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (below["rows"], below["refused_above_cart_max"]) == (0, 6)
 
 
 # ---------------------------------------------------------------------------
