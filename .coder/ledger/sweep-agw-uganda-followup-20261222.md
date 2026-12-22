@@ -270,7 +270,7 @@ Step `agwu-b0c`, `partb4.py`.
     - Day and Week only (368): median 0.933, within x1.25 47.6%, within x2
       79.4%.
     - Without the 14 valued rows whose amount repeats the rate: pooled
-      within x2 92.5%, aggregate 0.989. Day and Week only (354): within
+      within x2 92.5%, aggregate 0.988 (0.98845; 0.989 here before 2026-12-22 was a double rounding). Day and Week only (354): within
       x1.25 49.2%, within x2 82.2%, aggregate 0.964.
   - Households: 860 affected and 835 valued. Ratio: median 1.000, within
     x1.25 79.3%, within x2 92.5%. Summed, 495M against 358M recorded; the

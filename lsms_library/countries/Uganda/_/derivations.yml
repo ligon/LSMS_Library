@@ -138,19 +138,19 @@ Uganda::earnings::unrecorded-dropped:
         manual_training.pdf), Section 8, "Questions 31A - 31C: Amount paid and
         periodicity" and "Question 78: Earnings in the last month".
     - text: >-
-        So the 2019-20 drop is systematic and the rows that remain are a
-        selected sample. Of the 1,399 members with Q22 = 1, the 1,120 paid a set
-        rate have no s8q78 and all 1,120 have a rate s8q31a. The 279 others have
-        278 amounts. 168 set-rate second jobs have no s8q80, and 163 of them have
-        a rate s8q45b. 838 of the 999 dropped households have a set-rate worker
-        with a recorded rate. In 106 more, the only routed worker is a set-rate
-        second job, and the other 55 have no routed member. Of the 2,065
-        served rows, 1,764 are gate-zero
-        households, none of whose members worked for pay in the last 7 days. 51
-        of the 301 reported households have a set-rate worker (67 members)
-        whose pay is missing from their sum.
-        2018-19, on the same form, asked Q78 of the set-rate group as well: 1,057
-        of 1,065 have s8q78.
+        So the 2019-20 drop was systematic. Of the 1,399 members with Q22 = 1,
+        the 1,120 paid a set rate have no s8q78 and all 1,120 have a rate
+        s8q31a. The 279 others have 278 amounts. 168 set-rate second jobs have
+        no s8q80, and 163 of them have a rate s8q45b. Before the set-rate
+        estimate (Uganda::earnings::set-rate-estimate, 2026-12-22) 999
+        households were dropped: 838 with a set-rate worker with a recorded
+        rate, 106 whose only routed worker is a set-rate second job, and 55 with
+        no routed member. The estimate serves 814 of the 838. The 185 still
+        dropped are the 106 (second jobs are not estimated), the 55, and 24
+        whose set-rate workers' pay the estimate leaves unvalued (period Other
+        9, Hour 7, a Day rate with no hours last week 8). 2018-19, on the same
+        form, asked Q78 of the set-rate group as well: 1,057 of 1,065 have
+        s8q78.
       basis: derived-from-data
       evidence: >-
         Held GSEC8 (HH/gsec8.dta 2019-20, GSEC8.dta 2018-19), read as stored
@@ -158,6 +158,170 @@ Uganda::earnings::unrecorded-dropped:
         sweep-agw-uganda-followup-20261222.
   contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
   since: '2026-12-21'
+
+Uganda::earnings::set-rate-estimate:
+  waves: ['2019-20']
+  columns: [Earnings]
+  rows: {}
+  rule: >-
+    An employee paid a set rate (main-job status Q22 = 1, Q77 = 1 a set rate
+    or 2 a set rate plus commission) was not asked last month's earnings (Q78),
+    so that pay is estimated from the rate (Q31A) and its period (Q31C): a
+    Month rate as recorded; a Week rate times the weeks worked per month
+    (Q30B, as recorded); a Day rate times the days with hours in the last 7
+    days (Q36A-G above 0) times Q30B.  Unvalued: a rate not above 0, Hour,
+    Other, a Day rate with no hours last week, and a Week or Day rate with
+    Q30B blank or 0; an estimate is never 0.  A recorded Q78 wins over the
+    estimate.  Second jobs are not estimated.  A household's Earnings is the
+    sum of its recorded amounts and its members' estimates, and the row
+    carries this key when any part of it is estimated (with
+    Uganda::earnings::partial-sum where a set-rate job is still unvalued).
+  function: lsms_library.countries.Uganda._.uganda:derive_set_rate_earnings
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_set_rate
+  raw_variables: [s8q22, s8q77, s8q31a, s8q31c, s8q30b, s8q36a, s8q36b, s8q36c,
+                  s8q36d, s8q36e, s8q36f, s8q36g, s8q78, s8q80]
+  assumptions:
+    - text: >-
+        In 2019-20 Q78 is asked only of employees paid other than at a set rate
+        (Q77 = 3, 4, 96); a set-rate employee gives the rate (Q31A, "What is the
+        set rate you are paid? ... before taxes or other deductions") and its
+        periodicity (Q31C: 1 Hour, 2 Day, 3 Week, 4 Month, 96 Other) instead.
+      basis: questionnaire
+      evidence: >-
+        2019-20 interviewer manual (Documentation/unps_wave_viii_interviewers_
+        manual_training.pdf), Section 8, "Questions 31A - 31C" and "Question
+        78"; 2019-20 household questionnaire, Section 8, Q77, Q31A, Q31C, Q78.
+        In the file all 1,120 set-rate members have s8q31a and s8q31c and none
+        has s8q78; 278 of the 279 others have s8q78.
+    - text: >-
+        Q30B is the weeks per month the member worked in this job over the last
+        12 months (1-4 in the file, median 4) and Q36A-G the hours worked on each
+        of the last 7 days in the main job.  Q30B is in the release but not on
+        the paper form's column list.
+      basis: variable-label
+      evidence: >-
+        GSEC8 labels (2019-20): s8q30b "30b. During the last 12 months, for how
+        many weeks per month did [NAME] work?"; s8q36a-g "Hours worked by
+        [NAME] on: Monday ... Sunday. MAIN JOB".  Q30 / Q30B are recorded for
+        every Q22 = 1 member (1,399) and no one else.
+    - text: >-
+        The weeks per month are Q30B as recorded, not 52/12, and the last 7
+        days' days with hours stand for a week of the month.  On the 2018-19
+        Day and Week rows Q30B gives median ratios 0.933 / 1.000 to the
+        recorded Q78, against 1.083 / 1.387 for 52/12.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B1 "both", B2 "Q30B as
+        recorded"); ledger sweep-agw-uganda-followup-20261222 section 5.
+    - text: >-
+        Large and tiny rates are valued as recorded (2019-20: 3 Day rates of
+        100,000 UGX or more and 8 of 50,000 or more are valued; a Day rate of
+        1, a Day rate of 500 and a Week rate of 7 are valued).  Hour rates (11
+        members), Other (14), the monthly rate of 0 (1) and Day rates with no
+        hours last week (13) are left unvalued.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B3, B4, B6).
+    - text: >-
+        Second jobs are not estimated: there is no weeks-per-month question for
+        them, Q43A-G pools every job but the main one, and 2018-19 offers no
+        validation sample (its Q45B is the older in-kind value).  Their rate
+        and period are served as recorded in `labor`.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B7).
+    - text: >-
+        2018-19 asked Q78 of the set-rate group as well, so it validates the
+        construction.  Of the 1,040 set-rate members with a positive rate and
+        a positive Q78, 1,005 are valued: median ratio to Q78 1.000, within
+        x1.25 78.0%, within x2 91.3%, aggregate 1.41.  On the Day and Week
+        rows (368): median 0.933, within x1.25 47.6%, within x2 79.4%.  563
+        of the 637 Month rows record Q78 equal to the rate, so Month validates
+        no time construction.  The aggregate's excess comes from 14 valued
+        Day and Week rows whose Q78 repeats the rate; without them the
+        aggregate is 0.988 (Day and Week only: 0.964).  Households (as if
+        2018-19 were routed like 2019-20): 860 affected, 835 valued, median
+        ratio 1.000, within x1.25 79.3%, within x2 92.5%.
+      basis: derived-from-data
+      evidence: >-
+        Held 2018-19 GSEC8, step agwu-er2, 2026-12-22; pinned in
+        tests/test_gh2182_uganda_earnings_set_rate.py.
+  validated_against: >-
+    2018-19 GSEC8, whose set-rate members answered both Q31A / Q31C and Q78
+    (tests/test_gh2182_uganda_earnings_set_rate.py, held tier).
+  contents: 'Uganda/_/CONTENTS.org, "earnings stage 2: the 2019-20 set-rate employees"'
+  since: '2026-12-22'
+
+Uganda::earnings::partial-sum:
+  waves: ['2019-20']
+  columns: [Earnings]
+  rows: {}
+  rule: >-
+    A served 2019-20 household whose Earnings still omits the pay of a
+    set-rate job: a main job paid a set rate (Q77 = 1 or 2) with neither a Q78
+    nor a set-rate estimate (period Hour or Other, a rate of 0, a Day rate with
+    no hours last week), or a second job paid a set rate (Q41 = 1, Q79 = 1 or
+    2), which has no Q80 and is not estimated.  The sum is served; it is a
+    lower bound.  An ordinary blank (Q77 = 3, 4 or 96 with Q78 left blank) is
+    not this key: it is item nonresponse, not the routing.
+  function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_partial
+  raw_variables: [s8q22, s8q77, s8q31a, s8q31c, s8q30b, s8q36a, s8q36b, s8q36c,
+                  s8q36d, s8q36e, s8q36f, s8q36g, s8q78, s8q41, s8q79, s8q80]
+  assumptions:
+    - text: >-
+        A set-rate job routed past Q78 / Q80 and left unvalued is missing from
+        the household's sum by the survey's routing, so the sum is partial.
+      basis: questionnaire
+      evidence: >-
+        2019-20 interviewer manual, "Questions 31A - 31C", "Question 78"; the
+        form's "EARNINGS - SECOND JOB (IF 41=1)" block (Q79, Q45B, Q45C, Q80).
+    - text: >-
+        A sum that is still partial is served under this key rather than
+        dropped or left unmarked.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B5).
+    - text: >-
+        48 served households carry it: 42 that also carry the set-rate estimate
+        (38 newly served, 4 of the 48 raised) and 6 reported ones (3 of the 51
+        reported households with a set-rate main job that the estimate does not
+        reach, and 3 whose set-rate job is a second job).  Counting every
+        routed job left blank, ordinary nonresponse included, would add 1.
+      basis: derived-from-data
+      evidence: Held 2019-20 GSEC8, step agwu-er2, 2026-12-22.
+  contents: 'Uganda/_/CONTENTS.org, "earnings stage 2: the 2019-20 set-rate employees"'
+  since: '2026-12-22'
+
+Uganda::labor::last-week-hours:
+  waves: ['2018-19', '2019-20']
+  columns: [HoursLastWeek, DaysLastWeek]
+  rows: {}
+  rule: >-
+    HoursLastWeek is the sum of the main job's seven daily hour cells (Q36A-G,
+    "During the last 7 days, how many hours did [NAME] work on each day?") and
+    DaysLastWeek the number of those cells above 0.  A recorded 0 counts; a row
+    with every cell blank is NA in both.  Keyed on every row that carries them,
+    complete or partial (2018-19 has 2 rows with fewer than 7 cells recorded;
+    2019-20 none).
+  function: lsms_library.countries.Uganda._.uganda:derive_last_week_hours
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_labor_hours
+  raw_variables: [s8q36a, s8q36b, s8q36c, s8q36d, s8q36e, s8q36f, s8q36g]
+  assumptions:
+    - text: >-
+        The seven cells are the hours worked on each of the last 7 days in the
+        main job, so their sum is the week's hours and the cells above 0 are
+        the days worked.
+      basis: questionnaire
+      evidence: >-
+        2018-19 and 2019-20 forms, Section 8, Q36A-G ("ACTUAL NUMBER OF HOURS
+        WORKED STARTING FROM THE PREVIOUS DAY AND GOING BACKWARDS ON MAIN JOB");
+        labels "36a. Sunday" ... (2018-19), "Hours worked by [NAME] on: Monday.
+        MAIN JOB" ... (2019-20).
+    - text: >-
+        The last-week hours are served as pay terms in `labor` beside the rate
+        (ruling B1).  They describe the reference week, not a usual week.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B1).
+  contents: 'Uganda/_/CONTENTS.org, "earnings stage 2: the 2019-20 set-rate employees"'
+  since: '2026-12-22'
 
 Uganda::sample::agriculture-cover: &agriculture_cover
   waves: ['2015-16']
