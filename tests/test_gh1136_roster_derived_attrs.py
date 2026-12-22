@@ -54,6 +54,9 @@ NOT_CARRIED = {
     "crop_disposition_uses": (
         "the uses each wave's crop-disposition section asks (GH #2264), attached "
         "only to crop_disposition"),
+    "consumption_harmonised": (
+        "the report of consumption(harmonised=True) (GH #2212), written only "
+        "on the consumption table; the roster is never harmonised"),
 }
 
 

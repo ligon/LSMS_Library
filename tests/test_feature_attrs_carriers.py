@@ -65,13 +65,14 @@ class TestTheRegistry:
         # `coordinates_withheld` for GH #1943; `labels_ambiguous` for GH #787
         # item 1 (ruling R15 (a)); `missing_codes` for GH #1983;
         # `crop_disposition_valuation` (GH #2015 stage 2) and
-        # `crop_disposition_uses` (GH #2264).
+        # `crop_disposition_uses` (GH #2264); `consumption_harmonised` for
+        # GH #2212.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
              "coordinates_withheld", "labels_ambiguous", "iu_coverage",
              "missing_codes", "crop_disposition_valuation",
-             "crop_disposition_uses"]
+             "crop_disposition_uses", "consumption_harmonised"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -112,7 +113,7 @@ class TestTheRegistry:
             S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback",
             "coordinates_withheld", "labels_ambiguous", "iu_coverage",
             "missing_codes", "crop_disposition_valuation",
-            "crop_disposition_uses"}
+            "crop_disposition_uses", "consumption_harmonised"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.

@@ -49,6 +49,58 @@ yes/no answer. Of the 7,120 later forms, five are wholly refused, five are
 wholly unknown and one is blank. Those 11 have no score or country row.
 Of the 2,686 later zero scores, 79 come from partial batteries.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_sen2018.dta= | 7,156 | 7,156 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_sen2021.dta= | 7,120 | 7,120 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 14,276 of 14,276
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- The 7B salt rule (2026-11-12, below) stopped =food_acquired= from reading
+  the welfare file, because a welfare file that could not be fetched made
+  the food tables raise.  =consumption= reads the file for itself, and no
+  other table's build depends on it.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does

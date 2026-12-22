@@ -105,11 +105,29 @@ def test_anything_short_of_an_unrouted_no_is_dropped(member):
     assert 'a' not in _served(_gsec8(rows), '2011-12').index
 
 
-def test_second_job_routing_differs_by_wave():
-    """2009-10 / 2010-11 ask Q45 of every second job; 2011-12 on only of Q41 == 1."""
-    rows = [('a', 2, NA, 3, NA, NA, NA, NA)]
-    assert _rule(rows, '2010-11') == {'a': 'unrecorded'}
-    assert _rule(rows, '2011-12') == {'a': 'gate-zero'}
+#: Who is routed to second-job pay (Q45 / Q80): 2009-10 and 2010-11 ask it of
+#: every second job, 2011-12 on only of Q41 == 1 (paid employee).  2005-06
+#: has no screen.  A static pin for every wave: the review of PR #2243 (F4,
+#: mutant B) flipped 2009-10 to Q41 == 1 only and no credential-free test failed.
+SECOND_ANY = {'2005-06': None, '2009-10': True, '2010-11': True, '2011-12': False,
+              '2013-14': False, '2015-16': False, '2018-19': False, '2019-20': False}
+
+
+def test_second_job_routing_is_pinned_for_every_wave():
+    assert {w: s.get('second_any') for w, s in ug.EARNINGS_SOURCES.items()} == SECOND_ANY
+
+
+@pytest.mark.parametrize('wave', [w for w, any_job in SECOND_ANY.items() if any_job is not None])
+def test_second_job_routing_differs_by_wave(wave):
+    """2009-10 / 2010-11 ask Q45 of every second job; 2011-12 on only of Q41 == 1.
+
+    A member who said No and whose second job is own-account work (Q41 = 3)
+    was routed to second-job pay in the first two waves, so the household
+    is unrecorded there and gate-zero after."""
+    n_amounts = len(ug.EARNINGS_SOURCES[wave]['amounts'])
+    rows = [('a', 2, NA, 3) + (NA,) * n_amounts]
+    expected = 'unrecorded' if SECOND_ANY[wave] else 'gate-zero'
+    assert _rule(rows, wave) == {'a': expected}
 
 
 def test_a_decoded_code_is_recorded_not_blank():

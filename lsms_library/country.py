@@ -1096,7 +1096,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True, metrology=None, allow_inferred=True,
-                        shipped_factors=None) -> dict:
+                        shipped_factors=None, harmonised=False) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1236,10 +1236,21 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             f"{name}() got an unexpected keyword argument 'volume_as_mass'; "
             "only 'food_prices' and 'food_quantities' accept it."
         )
+    if harmonised is not False and harmonised is not None:
+        # GH #2212: the read-time harmonised household total (consumption.harmonise).
+        if name != 'consumption':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'harmonised'; "
+                "only 'consumption' accepts it."
+            )
+        if harmonised is not True:
+            raise ValueError(
+                f"consumption() harmonised= must be True or False; got {harmonised!r}")
     return dict(labels=labels, age_cuts=age_cuts, units=units, basis=basis,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
-                volume_as_mass=volume_as_mass, shipped_factors=shipped_factors)
+                volume_as_mass=volume_as_mass, shipped_factors=shipped_factors,
+                harmonised=harmonised)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -3781,6 +3792,10 @@ def _attach_table_derivations(df, country, method_name):
     """
     prior = df.attrs.get('derivations')
     attach_derivations(df, country, method_name)
+    if method_name == 'consumption':
+        # GH #2212: only harmonised=True stamps these; it re-attaches them.
+        from .consumption import unlist_harmonise_entries
+        unlist_harmonise_entries(df, country, prior)
     if method_name == 'food_expenditures':
         from ._food_expenditure_coverage import _unlist_purchase_gap_entry
         _unlist_purchase_gap_entry(df, country, prior)
@@ -11531,7 +11546,8 @@ class Country:
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
-                       metrology=None, allow_inferred=True, shipped_factors=None):
+                       metrology=None, allow_inferred=True, shipped_factors=None,
+                       harmonised=False):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11541,7 +11557,8 @@ class Country:
                     name, labels=labels, age_cuts=age_cuts, units=units,
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
-                    allow_inferred=allow_inferred, shipped_factors=shipped_factors)
+                    allow_inferred=allow_inferred, shipped_factors=shipped_factors,
+                    harmonised=harmonised)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
@@ -12003,6 +12020,12 @@ class Country:
                 _assert_label_targets_present(result, map_labels,
                                               country=self.name, table=name)
                 def _finish_legacy_result(value):
+                    if name == 'consumption' and isinstance(value, pd.DataFrame):
+                        # GH #2212 / #2166: Currency, the many-to-many refusal,
+                        # and harmonised=True -- before market= replaces v.
+                        # (`consumption` has no `j`, so it precedes the relabel.)
+                        from .consumption import serve as _serve_consumption
+                        value = _serve_consumption(value, self.name, harmonised=harmonised)
                     if isinstance(value, pd.DataFrame):
                         if name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}:
                             value = self._aggregate_asset_labels(value)
@@ -12123,6 +12146,14 @@ class Country:
                     "    aggregate labels or an unavailable Value make the\n"
                     "    request unavailable. A missing required Value is a\n"
                     "    structural error.\n")
+            if name == 'consumption':
+                doc_parts.append(
+                    "harmonised : bool, optional\n"
+                    "    ``True`` returns one annual household total in local\n"
+                    "    currency per household, chosen from the producer's\n"
+                    "    series and registered as derivations; see\n"
+                    "    :func:`lsms_library.consumption.harmonise` (GH #2212).\n"
+                )
             if name == 'food_acquired':
                 doc_parts.append(
                     "units : {'iu'}, optional\n"

@@ -139,6 +139,9 @@ Index Info:
     # `_join_v_from_sample` (the table is household-grain and must NOT emit v
     # itself); no `skip_extra` entry is therefore needed below.
     nonfood_expenditures: (t, v, i, j)
+    # GH #2212: producers' household consumption aggregates, one row per
+    # household and producer series (`Variable`); see `Columns: consumption`.
+    consumption: (t, v, i, Component, Basis, Variable)
     # GH #569/#775.  The canonical crop grain is the one the `KgFactor` note
     # under `Columns:` already states -- "(t, i, plot_id, j, u, condition,
     # season) and are never summed across `u` or `condition`" -- plus `v`, which
@@ -1341,7 +1344,7 @@ Columns:
     working_age:
       type: bool
       optional: true
-      note: the country's working-age filter (an age cutoff or the instrument's own skip)
+      note: eligible for this country's module (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true
@@ -2726,6 +2729,57 @@ Columns:
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+  consumption:
+    # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
+    # producer's OWN household consumption aggregate, served natively and long:
+    # one row per household and producer series, indexed (t, v, i, Component,
+    # Basis, Variable), `Variable` the producer's variable name.  A convention
+    # the producer does not state is NA.  Vocabularies and the read-time
+    # `consumption(harmonised=True)` total: lsms_library/consumption.py.
+    # Not monetary: a long frame mixes nominal and deflated rows, so
+    # `numeraire=` must not scale it; `Currency` states the unit instead.
+    Consumption:
+      type: float
+      required: true
+      note: The producer's amount for the row's Component, Basis and Period, as shipped.
+    HouseholdSize:
+      type: float
+      required: true
+      note: The producer's household size, from the same file.
+    # Period, Prices and PriceBase are optional, as every country scheme
+    # declares them: an unstated convention is NA by ruling (S1 (b)), and a
+    # required column wholly NA in a wave would be reported by Site B as a
+    # null read.  `Feature` keeps them even when a country's are all NA
+    # (consumption.CONVENTION_COLUMNS).
+    Period:
+      type: str
+      optional: true
+      note: |
+        The period the amount covers: day, week, month or year (the keys of
+        recall.PERIOD_DAYS).  NA where the producer does not state it.
+    Prices:
+      type: str
+      optional: true
+      note: |
+        nominal, spatially adjusted, temporally adjusted, spatially and
+        temporally adjusted, or real (a stated constant-price base, named in
+        PriceBase).  NA where the producer does not state it.
+    PriceBase:
+      type: str
+      optional: true
+      note: The base period the producer names, as written; NA where none is stated.
+    Currency:
+      type: str
+      optional: true
+      note: ISO 4217, added at read time from the `Currency` section below.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        Only under consumption(harmonised=True): `::consumption::harmonised-total`
+        on every row, plus `::consumption::annualised` and
+        `::consumption::per-capita-to-household` where they applied
+        (lsms_library/derivations.yml).
 
 # Spellings that must never appear in column names.  Key is the rejected
 # spelling; value is the canonical replacement.
@@ -2794,6 +2848,12 @@ Feature Vocabulary:
   - anthropometry
   - assets
   - cluster_features
+  # `consumption` (GH #2212): the survey producers' own household consumption
+  # aggregates.  Nine countries declare it at stage 1 (the eight EHCVM
+  # countries and EthiopiaRHS), and stage 2 adds the ISA panels.  Each other
+  # country grades `undeclared`, about 29 cells, which is the intended reading:
+  # most producers ship an aggregate, and it is unwired, not inapplicable.
+  - consumption
   - community_prices
   - crop_disposition
   - crop_production

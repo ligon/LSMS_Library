@@ -246,6 +246,27 @@ class TestMembersPresentLast7Days:
         with pytest.raises(ValueError, match='duplicate rows'):
             mod.members_present_last7days(df)
 
+    def test_the_member_rows_are_kept_not_the_visitor_rows(self):
+        """Credential-free: of the two long-form rows per household, the hook
+        keeps the one labelled ``Household members``.  The review of PR #2243
+        (F4, mutant F) made it keep ``Visitors`` and only the credentialed
+        tests above failed."""
+        import importlib.util
+        from lsms_library.paths import countries_root
+        path = countries_root() / 'Uganda' / '_' / 'uganda.py'
+        spec = importlib.util.spec_from_file_location('_uganda_hooks', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        idx = pd.MultiIndex.from_tuples(
+            [('2018-19', 'h1'), ('2018-19', 'h1'), ('2018-19', 'h2'), ('2018-19', 'h2')],
+            names=['t', 'i'])
+        df = pd.DataFrame({'_category': ['Visitors', 'Household members',
+                                         'Household members', 'Visitors'],
+                           'Men': [9, 1, 2, 8]}, index=idx)
+        out = mod.members_present_last7days(df)
+        assert out['Men'].to_dict() == {('2018-19', 'h1'): 1, ('2018-19', 'h2'): 2}
+        assert '_category' not in out.columns
+
 
 # ---------------------------------------------------------------- B ---------
 class TestClusterFeatures:
