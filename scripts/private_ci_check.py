@@ -6,7 +6,11 @@ from other processes running as the same user (ledger #1294, sections 3-4).
 
 Public output is a fixed stage label and exit status, plus three opt-in
 classes: numeric JUnit counts (--junit), checked-in test file/function
-locators (--public-test-failures), and, for the Windows script build only,
+locators (--public-test-failures; GH #2145 adds, per failing case, the line
+in that checked-in file where it failed and the exception's class name, each
+published only when validated against the checked-in source: a line number
+within the blob, a builtin exception or a class the revision's Python
+sources define), and, for the Windows script build only,
 pin results (--public-pins, GH #1716; ledger 1294 addendum). A pin line
 repeats an entry of the workflow's own EXPECT variable, which is checked in
 and already public, and adds two things about the child's RESULT line for
@@ -50,6 +54,10 @@ _MAX_PUBLIC_LOCATIONS = 32
 _PUBLIC_TEST_PATH = re.compile(r"tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py")
 _PUBLIC_NAME = re.compile(r"test[A-Za-z0-9_]*")
 _CLASSNAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+# GH #2145: an exception's (possibly module-qualified) class name as pytest
+# prints it, read from the private JUnit text only to be validated.
+_EXCEPTION_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}(?:\.[A-Za-z_][A-Za-z0-9_]{0,127}){0,15}")
+_MAX_EXCEPTION_LOOKUPS = 8
 # GH #1716 pins: EXPECT="Country:table=rows:digest,..." and the child's line
 # f"RESULT {spec} rows=... cols=... waves=... digest={digest:012x} ({secs:.0f}s)".
 _PIN_STAGE = "windows-script-build"
@@ -144,6 +152,12 @@ def _source_head(root: Path) -> str | None:
 
 def _checked_in_tests(root: Path, revision: str, path: str):
     """Only regular committed test blobs supply printable names, never imports."""
+    source = _checked_in_source(root, revision, path)
+    return None if source is None else source[0]
+
+
+def _checked_in_source(root: Path, revision: str, path: str):
+    """``(declared test names, line count)`` of a regular committed test blob."""
     if not _PUBLIC_TEST_PATH.fullmatch(path) or len(path) > 240:
         return None
     entry = _git(root, "ls-tree", "-z", revision, "--", path)
@@ -180,7 +194,67 @@ def _checked_in_tests(root: Path, revision: str, path: str):
             elif isinstance(item, ast.ClassDef):
                 collect(item.body, (*classes, item.name))
     collect(module.body)
-    return declared
+    return declared, content.count(b"\n") + (0 if content.endswith(b"\n") else 1)
+
+
+#: pytest's own outcome for ``pytest.fail`` / ``pytest.raises`` / pytest-timeout.
+_PYTEST_FAILURES = frozenset({"Failed"})
+
+
+def _known_exception(name: str) -> bool:
+    """A builtin exception, pytest's ``Failed``, or ``module.Name`` of the
+    standard library (imported here, never from the checkout)."""
+    import builtins
+    import importlib
+    module, _, bare = name.rpartition(".")
+    if bare in _PYTEST_FAILURES and module.split(".")[0] in ("", "_pytest", "pytest"):
+        return True
+    if not module:
+        value = getattr(builtins, bare, None)
+    elif module.split(".")[0] in getattr(sys, "stdlib_module_names", ()):
+        try:
+            value = getattr(importlib.import_module(module), bare, None)
+        except Exception:                               # noqa: BLE001
+            return False
+    else:
+        return False
+    return isinstance(value, type) and issubclass(value, BaseException)
+
+
+def _defined_class(root: Path, revision: str, name: str) -> bool:
+    """Whether the revision's checked-in Python sources define class *name*."""
+    pattern = rf"^[[:space:]]*class[[:space:]]+{name}[[:space:]]*[(:]"
+    return _git(root, "grep", "-q", "-E", pattern, revision, "--", "*.py") is not None
+
+
+def _failure_line(text: str, path: str, n_lines: int) -> int | None:
+    """The deepest frame of the checked-in test file in a private trace: a
+    line number, checked against the blob's length, and nothing else."""
+    found = re.findall(r"(?:^|[/\\])" + re.escape(path) + r":([0-9]{1,7}):", text, re.M)
+    line = int(found[-1]) if found else None
+    return line if line is not None and 1 <= line <= n_lines else None
+
+
+def _failure_exception_name(node) -> str | None:
+    """The failing exception's (dotted) class name as pytest printed it, unvalidated.
+
+    Long tracebacks end with ``path:line: Name``; ``--tb=short`` traces give it
+    at the head of the last ``E`` block; otherwise the JUnit ``message`` leads
+    with ``Name:``.  Only a bare identifier survives (validated by the caller).
+    """
+    text = node.text or ""
+    candidates = re.findall(r"^\S+:[0-9]{1,7}: ([^\s:]+)$", text, re.M)
+    if not candidates:
+        blocks = re.split(r"^\S+:[0-9]{1,7}: in \S+$", text, flags=re.M)
+        head = re.search(r"^E +([^\s:]+)(?::|$)", blocks[-1], re.M)
+        candidates = [head.group(1)] if head else []
+    if not candidates:
+        head = re.match(r"([^\s:]+)(?::|$)", node.get("message", ""))
+        candidates = [head.group(1)] if head else []
+    name = candidates[-1] if candidates else None
+    if name is None or len(name) > 512 or not _EXCEPTION_NAME.fullmatch(name):
+        return None
+    return name
 
 
 def _junit_failure_locations(path: Path, root: Path, revision: str | None):
@@ -189,10 +263,21 @@ def _junit_failure_locations(path: Path, root: Path, revision: str | None):
     Parameter IDs, classnames and all XML text are lookup inputs only. Missing,
     ambiguous, dynamic, oversized or uncommitted identities are count-only.
     """
+    report = _junit_failure_report(path, root, revision)
+    return None if report is None else report[:2]
+
+
+def _junit_failure_report(path: Path, root: Path, revision: str | None):
+    """``(locations, unmapped, details)``: :func:`_junit_failure_locations` plus,
+    per mapped failing case, ``(outcome, file, function, line, exception)``
+    counts (GH #2145).  ``line`` is a number within the checked-in blob,
+    ``exception`` a builtin exception or a class the revision's Python sources
+    define, ``None`` otherwise; the trace and message are lookup inputs only.
+    """
     document = _junit_root(path)
     if document is None:
         return None
-    cache, locations = {}, {}
+    cache, locations, details, exceptions = {}, {}, {}, {}
     unmapped = {"failures": 0, "errors": 0}
     for case in document.iter("testcase"):
         outcome = "errors" if case.find("error") is not None else (
@@ -220,15 +305,28 @@ def _junit_failure_locations(path: Path, root: Path, revision: str | None):
                     continue
                 classes = tuple(components[len(module):]) if components else ()
                 if candidate not in cache and len(cache) < _MAX_PUBLIC_LOCATIONS:
-                    cache[candidate] = _checked_in_tests(root, revision, candidate)
-                if (classes, name) in (cache.get(candidate) or ()):
+                    cache[candidate] = _checked_in_source(root, revision, candidate)
+                if (classes, name) in (cache.get(candidate) or ((), 0))[0]:
                     matched = (outcome, candidate, name)
                     break
         if matched is None or (matched not in locations and len(locations) >= _MAX_PUBLIC_LOCATIONS):
             unmapped[outcome] += 1
         else:
             locations[matched] = locations.get(matched, 0) + 1
-    return locations, unmapped
+            node = case.find("error" if outcome == "errors" else "failure")
+            line = _failure_line(node.text or "", matched[1], cache[matched[1]][1])
+            exception = _failure_exception_name(node)
+            if exception is not None and not _known_exception(exception):
+                bare = exception.rpartition(".")[2]
+                if bare not in exceptions and len(exceptions) < _MAX_EXCEPTION_LOOKUPS:
+                    exceptions[bare] = _defined_class(root, revision, bare)
+                exception = exception if exceptions.get(bare) else None
+            if exception is not None:
+                exception = exception.rpartition(".")[2]
+            key = (*matched, line, exception)
+            if key in details or len(details) < _MAX_PUBLIC_LOCATIONS:
+                details[key] = details.get(key, 0) + 1
+    return locations, unmapped, details
 
 
 def _expected_pins(text: str) -> dict[str, tuple[int, str]] | None:
@@ -439,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
                     junit.chmod(0o600)
                 counts = _junit_counts(junit)
                 if wants_locations:
-                    diagnostics = _junit_failure_locations(junit, source_root, source_head)
+                    diagnostics = _junit_failure_report(junit, source_root, source_head)
     except KeyboardInterrupt:
         status = 130
     except Exception:
@@ -454,9 +552,15 @@ def main(argv: list[str] | None = None) -> int:
     elif wants_junit:
         summary.append("junit unavailable")
     if diagnostics is not None:
-        locations, unmapped = diagnostics
+        locations, unmapped, details = diagnostics
         for (outcome, path, function), count in sorted(locations.items()):
             summary.append(f"junit {outcome} {path}::{function} count={count}")
+        # GH #2145: where in the checked-in file, and which exception class.
+        for (outcome, path, function, line, exception), count in sorted(
+                details.items(), key=lambda item: tuple(map(str, item[0]))):
+            if line is not None or exception is not None:
+                summary.append(f"junit {outcome} {path}::{function} line={line or '?'} "
+                               f"exception={exception or '?'} count={count}")
         summary.append("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
     print("\n".join(summary))
     if (wants_locations and stage == "data-tests" and status != 0

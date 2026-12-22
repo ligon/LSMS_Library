@@ -176,7 +176,13 @@ def crop_production() -> pd.DataFrame:
     """
     try:
         import lsms_library as ll
+        from lsms_library import _build_registry
 
+        # GH #1966 (hypothesis, not reproduced): the build grades wave
+        # parquets a make child stamped against keys this worker computes;
+        # start from fresh fingerprint memos, as `fresh_process_fingerprints`
+        # does for function-scoped tests (it cannot serve a module fixture).
+        _build_registry.clear_caches()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             df = ll.Country("Uganda", preload_panel_ids=False,

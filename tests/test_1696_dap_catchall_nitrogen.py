@@ -159,8 +159,9 @@ def test_the_relabelled_dap_path_is_unchanged_and_records_nothing():
                           _row('h2', 'Urea', 'Kilogramme', 10.0)])
     out, cov = _run(frame)
     assert out['Nitrogen_kg'].tolist() == pytest.approx([18.0, 4.6])
-    assert set(out.attrs) == {'nitrogen_input_match'}
+    assert set(out.attrs) == {'nitrogen_input_match', 'nitrogen_partial_plots'}
     assert out.attrs['nitrogen_input_match']['matched_labels'] == ['DAP', 'Urea']
+    assert out.attrs['nitrogen_partial_plots']['plots_partial'] == 0   # ruling G11
     assert cov == []
 
 

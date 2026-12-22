@@ -59,6 +59,7 @@ from .local_tools import (
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
     _read_script_wave_parquet,
+    _WAVE_STAMP_ENV, _WAVE_STAMP_SCOPE,
     _read_open_country_parquet_cache,
     _NIGERIA_W5_DATE_COLUMNS_KEY,
     _CountryCacheFooter,
@@ -125,6 +126,7 @@ from .derivations import (attach as attach_derivations, records_for as _derivati
                           union_keys_by_group as _union_derivation_keys_by_group)
 import importlib.util
 import hashlib
+import secrets
 import inspect
 import logging
 from enum import Enum
@@ -259,6 +261,7 @@ def _script_subprocess_env(*extra_pythonpath: str | Path) -> dict[str, str]:
     env.pop(_WAVE_RESULT, None)
     env.pop(_WAVE_RESULT_PARENT, None)
     env.pop(_datetime_parse._DATE_SCRIPT_RECEIPTS, None)
+    env.pop(_WAVE_STAMP_ENV, None)  # GH #2079: a launcher sets its own
 
     env.setdefault("PYTHON", sys.executable)
     env["LSMS_DATA_DIR"] = str(data_root())
@@ -385,8 +388,10 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
     **Why this is excluded from the build fingerprint**
     (``_build_registry._EXCLUDED_CALLABLES``).  It decides only WHICH runner
     executes the wave script; the bytes written are the script's.  The script
-    text, the country ``_/Makefile`` and the wave's other inputs are already
-    in ``Wave._input_hash``.  Keeping the invocation out of the fingerprint
+    text and the wave's other inputs are already in ``Wave._input_hash``; the
+    country ``_/Makefile`` is not (it is the Country key's ``cmake=``), and
+    GH #2079's launch stamp (:func:`_script_wave_key`) adds it.  Keeping the
+    invocation out of the fingerprint
     means a later change to it -- a platform fix, a flag -- does not
     cold-rebuild the corpus, as the #964 ``as_posix`` fix did when this code
     still sat inline in ``grab_data``.
@@ -394,6 +399,7 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
     global _NO_MAKE_WARNED
     env = _script_subprocess_env()
     env.pop(_NIGER_COLD_MONTH_ERROR, None)
+    _stamp_child_env(env)  # GH #2079
     _date_script_receipts(env, make_dir.parent.name, wave_target.stem,
                           wave_target.parent.parent.name)
     niger_cold_month = (
@@ -416,7 +422,7 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
         # matches the rule, but its recipe's `cd $(@D)` runs in sh, which
         # reads the backslashes as escapes (GH #964).
         cmd.append("../" + wave_target.as_posix())
-        _run_wave_script_command(cmd, make_dir, env, niger_cold_month=niger_cold_month)
+        _run_forced_note(cmd, make_dir, env, niger_cold_month, force, make_dir, wave_target)
         return
 
     script = (make_dir.parent / wave_target).with_suffix(".py")
@@ -431,8 +437,44 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
             "wave's script directly (equivalent for wave targets; GH #968). "
             "Install GNU make (on Windows: environment-windows.yml) for "
             "country-level targets.", RuntimeWarning, stacklevel=3)
-    _run_wave_script_command([sys.executable, f"./{script.name}"], script.parent,
-                             env, niger_cold_month=niger_cold_month)
+    _run_forced_note([sys.executable, f"./{script.name}"], script.parent,
+                     env, niger_cold_month, force, make_dir, wave_target)
+
+
+def _run_forced_note(cmd, cwd, env, niger_cold_month, force, make_dir, wave_target):
+    """Run one wave-script command; when the read gate forced the build, say
+    why on the failure (PR #2225, F4: a Makefile with no rule for the target
+    used to fail with no mention of it).
+
+    The cause is the gate's own record (``_WAVE_GATE_REFUSAL``), passed
+    separately from *force*, and consumed here: a caller whose *force* does
+    not come from the gate (Niger's ``wave_producers.py``, which always
+    forces its leaves) finds no record for its target and gets no note
+    (PR #2225 round-2 review, N1)."""
+    record = _WAVE_GATE_REFUSAL.get()
+    _WAVE_GATE_REFUSAL.set(None)
+    refused = (record[1] if force and record is not None
+               and record[0] == os.path.abspath(make_dir.parent / wave_target) else None)
+    try:
+        _run_wave_script_command(cmd, cwd, env, niger_cold_month=niger_cold_month)
+    except subprocess.CalledProcessError as failed:
+        if refused is not None:
+            failed.add_note(
+                f"{make_dir.parent.name}/{wave_target.as_posix()}: the read gate "
+                f"forced this build ({refused}); it failed, and any refused file "
+                f"was left in place, unserved (GH #2079).")
+        raise
+
+
+# PR #2225 round-2 review, N1: why the script-path read gate left grab_data to force
+# a build -- (absolute in-tree Make target, causes) -- set by the excluded gate
+# (Wave._fresh_script_parquet) on every call and consumed by the next
+# _build_wave_script_target, whose failure note names the causes.  Kept apart
+# from ``force``, which Niger's wave_producers.py sets on every leaf it builds,
+# so only a build the gate forced says the gate forced it.  Out of band, like
+# _PROVEN_WAVE_OUTPUTS: the call between the two is in the fingerprinted
+# Wave.grab_data, which must not change.
+_WAVE_GATE_REFUSAL: ContextVar = ContextVar("lsms_wave_gate_refusal", default=None)
 
 
 # GH #1829 (ruling 2026-12-01, option B): the wave outputs one public table
@@ -630,6 +672,7 @@ def _run_retained_wave_leaf(script, retained, config_root=None):
     _date_script_receipts(env, script.parent.parent.parent.name, script.stem,
                           script.parent.parent.name)
     env.update({_WAVE_RESULT: str(retained), _WAVE_RESULT_PARENT: str(os.getpid())})
+    _stamp_child_env(env)  # GH #2079
     subprocess.run([sys.executable or "python3", str(script)], cwd=script.parent,
                    check=True, env=env)
 
@@ -2695,10 +2738,10 @@ class Wave:
         a candidate.  It is only the *name* of the Makefile target (the
         ``../%/_/<table>.parquet`` pattern rules are written with in-tree
         names); the script that rule runs writes through ``to_parquet`` ->
-        ``_resolve_data_path`` and lands under ``data_root()``.  A hashless
-        parquet under ``data_root()`` ordinarily grades ``legacy`` and can be
-        served. The Uganda crop producers require an original key instead.
-        Nothing inside ``countries_root()`` is an input.
+        ``_resolve_data_path`` and lands under ``data_root()``.  A parquet
+        there is served only if its launch stamp names the visit's current
+        inputs (GH #2079, :meth:`_fresh_script_parquet`); a hashless one is
+        refused and rebuilt.  Nothing inside ``countries_root()`` is an input.
         """
         return [
             data_root(self.country.name) / self.wave_folder / "_" / f"{request}.parquet",
@@ -2787,18 +2830,23 @@ class Wave:
         An unreadable old cache is rejected once; the fresh output is read
         strictly by grab_data. Returning the decoded hit avoids a second read,
         and its audits are replayed from the same opened file.
-        A missing path sends ``grab_data`` to Make.  A hashless candidate grades
-        ``legacy`` and is selected -- the v0.8.0 upgrade path for parquets
-        under ``data_root`` and exactly why an in-tree file must never be a
-        candidate (GH #803) -- and it is NOT stamped: most script-written
-        wave parquets are hashless, and stamping one merely read would mask
-        staleness and defeat Make's mtime check (v0.8.0 CRITICAL-2).
-        GH #1281: the seven Uganda crop producers publish their own input key.
-        They require it from the same open and honor the no-cache rebuild.
-        Skipping a STALE candidate makes a script/source edit force Make to
-        rebuild it.  The GH #675 drop record is not consulted here.
-        Outside the seven Uganda crop leaves this gate does not honor
-        ``LSMS_NO_CACHE``.
+        A missing path sends ``grab_data`` to Make.  An existing candidate is
+        served only if its ``lsms_wave_stamp`` -- written by the producer's
+        ``to_parquet`` from the key its LAUNCHING parent computed
+        (:func:`_wave_stamp_json`) -- names this visit's current
+        :func:`_script_wave_key` (GH #2079, ruling 2026-12-20; it replaced
+        #1281's seven Uganda crop leaves, which proved their own key).  A
+        candidate without one (written before the upgrade, or by a run outside
+        the library) or with another is refused: never served, never stamped
+        (stamping on read would mask staleness, v0.8.0 CRITICAL-2), and Make is
+        forced (``-B``) so an mtime skip cannot hand it back.  Where the country
+        has no ``_/Makefile`` the refusal raises :class:`_UnbuildableScriptWave`
+        instead, as the Wave route has nothing to rebuild with.  Under
+        ``LSMS_NO_CACHE`` a candidate is served only once this process has run
+        its build under the lever (the stamp's ``session``, or
+        ``_WAVE_STAMP_BUILT``); a country with no ``_/Makefile`` is exempt
+        (PR #2225, F1/F2).  A producer's own stale ``lsms_cache_hash``
+        is refused the same way.  The GH #675 drop record is not consulted here.
 
         **MECHANISM, not content (GH #1040)** -- see
         :meth:`_read_l2_wave_cache`.  *candidates* is computed by the caller:
@@ -2811,21 +2859,22 @@ class Wave:
         script a second time.  This selects which invocation's bytes are read;
         the bytes are the script's own.
         """
+        _WAVE_GATE_REFUSAL.set(None)
         handed = _handed_wave_output(self.country.name, request, candidates)
         if handed is not None:
             return handed
-        uganda_crop = _requires_uganda_crop_wave_stamp(self.country.name, request, self.year)
-        if uganda_crop and _no_cache():
-            return None, None, True
         expected_wave_hash = self._input_hash(request)
         force = False
+        causes = []
         for candidate in candidates:
             if candidate.exists():
-                if not uganda_crop and cache_freshness(candidate, expected_wave_hash) == "stale":
-                    logger.debug(
-                        f"v0.8.0 wave cache STALE: {request} at {candidate}; "
-                        f"will rebuild via Make"
-                    )
+                if cache_freshness(candidate, expected_wave_hash) == "stale":
+                    # A producer's own stale key (Uganda crop): refuse, and
+                    # force Make so an mtime skip cannot hand it back.
+                    _refuse_unbuildable_wave(self, request, candidate,
+                                             "its own lsms_cache_hash is stale")
+                    force = True
+                    causes.append(f"refused {candidate}: its own lsms_cache_hash is stale")
                     continue
                 frame, error, observed, footer = _read_script_wave_parquet(
                     candidate, recover=True)
@@ -2833,18 +2882,27 @@ class Wave:
                     if observed is not None:
                         _reject_unreadable_cache(candidate, observed, error)
                         force = True
+                        causes.append(f"refused {candidate}: it is unreadable")
                     continue
-                try:
-                    _replay_wave_stamp(
-                        candidate, self.country.name, request, self.year, footer=footer,
-                        physical_rows=len(frame),
-                        **({"_wave_input_hash": expected_wave_hash} if uganda_crop else {}),
-                    )
-                except _UnprovedUgandaCropWave:
-                    # Force the corrected producer, not a mtime-based reuse.
+                refused = _wave_stamp_refusal(footer, self, request, expected_wave_hash,
+                                              path=candidate)
+                if refused is not None:
+                    # GH #2079: never serve, never re-stamp; rebuild with -B.
+                    _refuse_unbuildable_wave(self, request, candidate, refused)
                     force = True
+                    causes.append(f"refused {candidate}: {refused}")
                     continue
+                _replay_wave_stamp(candidate, self.country.name, request, self.year,
+                                   footer=footer, physical_rows=len(frame))
                 return candidate, frame, force
+        # PR #2225 round-2 review, N1: say why the build grab_data is about to force,
+        # for the failure note (_build_wave_script_target).  grab_data also
+        # forces for a GH #803 artefact at the Make target name.
+        target = self.file_path / "_" / f"{request}.parquet"
+        if target.exists():
+            causes.append(f"an in-tree file sits at the Make target name {target} (GH #803)")
+        if causes:
+            _WAVE_GATE_REFUSAL.set((os.path.abspath(target), "; ".join(causes)))
         return None, None, force
 
     @build_transform()  # body is build-path: check_adding_t, >1e99 sentinel, dfs merge, map_index (#522)
@@ -3356,6 +3414,7 @@ class Wave:
                     cwd_path = self.file_path.parent / '_'
                     relative_parquet_path = make_target_intree.relative_to(cwd_path.parent)
                     script = make_target_intree.with_suffix('.py')
+                    held.enter_context(_launch_wave_stamp(self, request))  # GH #2079
                     if (scope is not None and candidates and not intree_artefact
                             and self.wave_folder not in scope.artifacts
                             and scope.admits(self, request, script)):
@@ -3391,9 +3450,10 @@ class Wave:
                     df, _ = _read_parquet_with_index_policy(parquet_file)
                     if scope is not None:
                         owned_artifact = scope.consumed(self, request, parquet_fn, parquet_file)
+                    footer = _CountryCacheFooter(parquet_file)
+                    _require_wave_stamp(self, request, parquet_fn, footer)  # GH #2079
                     _replay_wave_stamp(parquet_fn, self.country.name, request,
-                                       self.year, footer=_CountryCacheFooter(parquet_file),
-                                       physical_rows=len(df))
+                                       self.year, footer=footer, physical_rows=len(df))
                 origin = 'parquet'
             # Never stamp a script parquet merely because we read it.
             # That would mask staleness and can defeat Make's timestamp
@@ -4446,6 +4506,12 @@ class Country:
                     break
                 if not c.empty:
                     cf_parts.append(c.reset_index())
+            except _UnbuildableScriptWave:
+                # GH #2079: a refused wave file (written before the upgrade)
+                # the Wave route cannot rebuild; the Country loader evicts and
+                # rebuilds it (#479), as for a cold wave above.
+                needs_country_loader = True
+                break
             except (FileNotFoundError, KeyError, ValueError) as exc:
                 wave_failure = exc
                 # Surface as a warning rather than an info-level log so that
@@ -4646,7 +4712,16 @@ class Country:
         country's ``cluster_features`` actually carries, ordered finest ->
         coarsest, indexed on ``(t, v)``.
 
-        **Degrade loudly.**  A country with no ``District`` column gets a
+        **Degrade loudly, and only for an absence** (GH #2157).  A country
+        that declares no ``cluster_features``, or whose source file is not
+        held (``FileNotFoundError``), runs on ``v`` and the national rung with
+        a warning; any other exception from ``cluster_features`` propagates.
+        That includes a source that cannot be fetched (Mali offline raises
+        ``EndpointConnectionError``) and a failing script behind a
+        script-built table: its ``make`` subprocess raises
+        ``CalledProcessError``, even when the cause is a missing source
+        (Tanzania offline); PR #2213 review.
+        A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
         ``median_price_valuation`` is unconditional, so every row is still
         priced -- but it means the imputed price comes from a coarser market
@@ -4673,7 +4748,16 @@ class Country:
         have, missing = [], list(coarse)
         try:
             cf = self.cluster_features(waves=waves)
-        except Exception as exc:                      # noqa: BLE001
+        except (FileNotFoundError, AttributeError) as exc:
+            # GH #2157: a failure must not read as absence.  Degrade only
+            # where the country declares no cluster_features (``__getattr__``
+            # raises AttributeError: GhanaSPS, Panama) or a source file is not
+            # held (FileNotFoundError, as ``_join_v_from_sample`` does).  A
+            # refusal -- a strict lever's error, a GrainConflict, a failed
+            # build -- used to be caught here too and became a coarser price.
+            if (isinstance(exc, AttributeError)
+                    and 'cluster_features' in (self.data_scheme or ())):
+                raise
             gap_note = (
                 "  purchase_gap_median therefore prices the gaps those steps "
                 "would have served at the national step, the least accurate "
@@ -5894,7 +5978,8 @@ class Country:
                                          table=method_name)
 
             # Enforce canonical dtypes from data_info.yml (wins over country-level
-            # declarations; e.g. Albania's Age: float → Int64 per canonical schema)
+            # declarations; e.g. household_roster Age is Float64 per the canonical
+            # schema, and a country's ``Age: int`` no longer rounds it first, GH #2057)
             if method_name:
                 _enforce_canonical_dtypes(df, method_name, country=self.name)
 
@@ -8458,7 +8543,8 @@ class Country:
             # for scripts that do not admit a new Country publication proof.
             scope = _OWNED_WAVE_SCOPE.get()
             admitted = scope is not None and scope.admits(owner, method_name, script)
-            _run_retained_wave_leaf(script, retained, self.file_path.parent)
+            with _launch_wave_stamp(owner, method_name):  # GH #2079
+                _run_retained_wave_leaf(script, retained, self.file_path.parent)
             if not retained.is_file():
                 continue
             if admitted:
@@ -8851,6 +8937,8 @@ class Country:
                 # have always had it on the path) but lead with the package
                 # parent, which is what actually fixes import identity.
                 env = _script_subprocess_env(repo_root)
+                if method_name not in JSON_CACHE_METHODS:
+                    _stamp_child_env(env, _wave_stamp_json(self, method_name))  # GH #2079
                 if build_root is not None:
                     env.update(LSMS_DATA_DIR=str(build_root),
                                LSMS_DATA_ROOT=str(build_root),
@@ -12179,9 +12267,15 @@ class Country:
                     "tries the cluster ``v``, then ``District`` (keyed with its\n"
                     "``Region``) and ``Region`` where ``cluster_features``\n"
                     "carries them, then the country. Above the cluster a cell\n"
-                    "pools the survey's passes and components. If\n"
-                    "``cluster_features`` fails, the rung runs on the steps\n"
-                    "that remain, with a warning.\n"
+                    "pools the survey's passes and components. The rung runs\n"
+                    "on ``v`` and the national step, with a warning, only\n"
+                    "where the country declares no ``cluster_features`` or a\n"
+                    "source file it needs is not held (``FileNotFoundError``).\n"
+                    "Any other failure to build ``cluster_features`` raises\n"
+                    "(GH #2157), including a source that cannot be fetched\n"
+                    "(offline, for instance) and a failing script behind a\n"
+                    "table built by one (its ``make`` subprocess raises\n"
+                    "``CalledProcessError``).\n"
                     "Every step needs the three households, the national one\n"
                     "included; a gap that no step serves stays unvalued. A gap\n"
                     "whose quantity Site Q flags as implausibly high or low is\n"
@@ -12880,6 +12974,15 @@ def _enforce_declared_dtypes(df: pd.DataFrame, scheme_entry: dict[str, Any], *,
                 if target == 'to_datetime':
                     df[col] = _coerce_datetime_column(
                         df[col], country=country, table=table, column=col)
+                elif (target == pd.Int64Dtype()
+                      and _load_canonical_dtypes().get(table or '', {}).get(col) == 'float'):
+                    # GH #2057: a country's ``int`` must not round a column the
+                    # canonical schema declares ``float`` (household_roster
+                    # ``Age``: 29 countries declare ``Age: int``, and rounding
+                    # here destroyed the DOB-derived fractions before the
+                    # canonical Float64 cast).  Keyed on the TABLE, so an
+                    # ``int`` column of the same name elsewhere still rounds.
+                    df[col] = pd.to_numeric(df[col], errors='coerce').astype(pd.Float64Dtype())
                 elif target == pd.Int64Dtype():
                     # Round before casting so float values (e.g. 59.41 from
                     # age_handler) survive the safe-cast check.
@@ -12926,8 +13029,9 @@ def _enforce_canonical_dtypes(df: pd.DataFrame, method_name: str, *,
 
     Modifies *df* in place.  This runs after ``_enforce_declared_dtypes`` so
     the canonical schema (data_info.yml) wins over any country-level override
-    (e.g. ``Age: float`` in Albania's data_scheme.yml is overridden to Int64
-    because data_info.yml declares ``Age: type: int``).
+    (e.g. ``Age: int`` in 29 countries' data_scheme.yml is served Float64
+    because data_info.yml declares ``Age: type: float``; since GH #2057 the
+    first pass no longer rounds such a column, so the fractions survive).
 
     Non-numeric strings in int/float columns are coerced to ``pd.NA`` via
     ``pd.to_numeric(..., errors='coerce')`` before the dtype cast.
@@ -14100,21 +14204,185 @@ def _owned_crop_month_wave_dates(footer, country, table, wave):
     return dates
 
 
-_UGANDA_HASHED_CROP_WAVES = frozenset({
-    "2009-10", "2010-11", "2011-12", "2013-14", "2015-16", "2018-19", "2019-20",
-})
+class _UnprovedScriptWave(WaveInputGenerationError):
+    """An opened script-path wave parquet does not prove its current inputs (GH #2079)."""
 
 
-class _UnprovedUgandaCropWave(WaveInputGenerationError):
-    """The descriptor does not prove a current, complete leaf invocation."""
+class _UnbuildableScriptWave(_UnprovedScriptWave):
+    """A refused wave parquet in a country with no ``_/Makefile`` (GH #2079):
+    the Wave route cannot rebuild it, the Country loader can."""
 
 
-def _requires_uganda_crop_wave_stamp(country, table, wave):
-    return (country, table) == ("Uganda", "crop_production") and wave in _UGANDA_HASHED_CROP_WAVES
+# GH #2079: one token per process.  Under LSMS_NO_CACHE a launch adds it to
+# the stamp, and the warm gate serves a script-path wave file only once this
+# process has run its build under the lever: the file carries this token, or
+# this process accepted it after its own launch (_WAVE_STAMP_BUILT).
+_WAVE_STAMP_SESSION = secrets.token_hex(8)
+
+# (absolute path, visit, key) of each script-path wave file this process
+# accepted after its own launch under LSMS_NO_CACHE (PR #2225 review, F1), one
+# entry for every visit the accepted stamp names.  Another process on the
+# same data root may publish the same wave, with the same key and its own
+# token, while this one builds; the check after the build accepts that file,
+# and this record keeps the warm gate from rebuilding it again in this
+# process, for any visit of its folder.  Read only under LSMS_NO_CACHE.
+_WAVE_STAMP_BUILT: set[tuple[str, str, str]] = set()
+
+
+def _script_wave_key(wave, table: str, input_hash=None) -> str | None:
+    """The key a script-path wave parquet must carry for *wave* (GH #2079).
+
+    ``Wave._input_hash`` plus the two country files the Wave key leaves out
+    and the Country key hashes (``cmake=``, ``cscheme=``): ``_/Makefile``,
+    whose wave rule is the recipe, and ``_/data_scheme.yml``.  ``None`` when
+    the Wave key is ``None`` (nothing to verify: the read stays as before),
+    and for the crosswalks, whose publishers are offline (GH #1468): no
+    launch can ever stamp one, so a readable one stays readable.
+    """
+    if table in JSON_CACHE_METHODS:
+        return None
+    key = wave._input_hash(table) if input_hash is None else input_hash
+    if key is None:
+        return None
+    cdir = wave.country.file_path / "_"
+    return hashlib.sha256(json.dumps([
+        key, cached_file_hash(cdir / "Makefile"),
+        cached_file_hash(cdir / "data_scheme.yml")]).encode()).hexdigest()
+
+
+def _wave_stamp_json(country, table: str, folders=None) -> str | None:
+    """The stamp map a launch hands its child, for every visit of *table*'s
+    script folders (or only *folders*).  A folder's one output serves all its
+    visits (Tanzania 2008-15, Nigeria rounds), so each visit has its own key."""
+    stamps = {}
+    for visit in country.waves:
+        wave = country[visit]
+        if folders is not None and wave.wave_folder not in folders:
+            continue
+        if (table not in wave.data_scheme
+                or not (wave.file_path / "_" / f"{table}.py").is_file()):
+            continue
+        key = _script_wave_key(wave, table)
+        if key is not None:
+            entry = stamps.setdefault(f"{country.name}/{wave.wave_folder}/{table}", {"visits": {}})
+            entry["visits"][str(visit)] = key
+    if not stamps:
+        return None
+    if _no_cache():
+        for entry in stamps.values():
+            entry["session"] = _WAVE_STAMP_SESSION
+    return json.dumps(stamps, sort_keys=True)
+
+
+@contextmanager
+def _launch_wave_stamp(wave, table: str):
+    """Scope a launch of *wave*'s *table* producer: its child gets the stamp."""
+    token = _WAVE_STAMP_SCOPE.set(
+        _wave_stamp_json(wave.country, table, folders={wave.wave_folder}))
+    try:
+        yield
+    finally:
+        _WAVE_STAMP_SCOPE.reset(token)
+
+
+def _stamp_child_env(env, stamp=None) -> None:
+    """Hand a launched child its stamp: *stamp*, else this process's launch
+    scope, else the stamp this process was itself launched with.  The last
+    covers a producer that re-launches its own wave leaves (Niger's
+    ``wave_producers.py`` inside a country recipe): its children build on the
+    ancestor's behalf, so they carry the ancestor's key and session, and the
+    bytes match what that ancestor's own launch wrote."""
+    stamp = stamp or _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
+    if stamp:
+        env[_WAVE_STAMP_ENV] = stamp
+
+
+def _wave_stamp_refusal(footer, wave, table: str, input_hash=None, *,
+                        path=None, after_build: bool = False) -> str | None:
+    """``None`` if *footer* proves *wave*'s current inputs, else the reason.
+
+    The key is required everywhere: a file whose stamp does not name the
+    visit's current :func:`_script_wave_key` is never served.  Under
+    ``LSMS_NO_CACHE`` the warm gate (*after_build* false) also requires that
+    this process has run the build under the lever: the stamp carries this
+    process's token, or this process accepted the file at *path* after its
+    own launch (``_WAVE_STAMP_BUILT``).  Two cases ask only for the key.  The check
+    after this process's own build (*after_build*): another process on the
+    same root may have published the same wave meanwhile, and a file with
+    the current key is current whoever wrote it (PR #2225 review, F1).  And
+    a country with no ``_/Makefile``, where the Wave route cannot rebuild
+    (F2): under the lever the Country call rebuilds there, as it evicts
+    every unhashed wave file (#479).
+    """
+    input_hash = wave._input_hash(table) if input_hash is None else input_hash
+    want = _script_wave_key(wave, table, input_hash)
+    if want is None:
+        return None
+    try:
+        own = footer._country_hash_grade(input_hash) if footer is not None else "legacy"
+    except UnicodeDecodeError:
+        own = "stale"
+    if own == "stale":
+        # A producer that also writes its own key (Uganda crop) must agree.
+        return "its own lsms_cache_hash names other inputs"
+    stamp = footer._wave_stamp() if footer is not None else None
+    if stamp is None:
+        return "it carries no launch stamp (written before GH #2079, or outside the library)"
+    visits = stamp.get("visits")
+    if not isinstance(visits, dict) or visits.get(str(wave.year)) != want:
+        return "its launch stamp names other inputs"
+    if (not after_build and _no_cache() and stamp.get("session") != _WAVE_STAMP_SESSION
+            and (path is None
+                 or (os.path.abspath(path), str(wave.year), want) not in _WAVE_STAMP_BUILT)
+            and (wave.country.file_path / "_" / "Makefile").exists()):
+        return "LSMS_NO_CACHE is set and this process has not built it"
+    return None
+
+
+def _refuse_unbuildable_wave(wave, table: str, path, reason: str) -> None:
+    """A refused output the Wave route cannot rebuild raises; never absence."""
+    if not (wave.country.file_path / "_" / "Makefile").exists():
+        # A warm Country call serves its var/ parquet and never reaches the
+        # wave file, so the remedy clears the table first (PR #2225, F2).
+        raise _UnbuildableScriptWave(
+            f"{wave.country.name}/{wave.year}/{table}: refusing {path}: {reason}. "
+            f"{wave.country.name} has no _/Makefile, so a direct Wave read cannot "
+            f"rebuild it.  To rebuild it, run `lsms-library cache clear --country "
+            f"{wave.country.name!r} --method {table}`, then "
+            f"Country({wave.country.name!r}).{table}() (GH #2079).")
+
+
+def _require_wave_stamp(wave, table: str, path, footer) -> None:
+    """After a build, the same opened file must prove the current inputs.
+
+    Only the key: under ``LSMS_NO_CACHE`` a file another process published
+    with the current key while this one built is accepted, and recorded, for
+    every visit its stamp names, so the warm gate does not rebuild it again
+    in this process (PR #2225, F1; round-2 review, ruling 2026-12-21).
+    """
+    input_hash = wave._input_hash(table)
+    reason = _wave_stamp_refusal(footer, wave, table, input_hash, after_build=True)
+    if reason is not None:
+        raise _UnprovedScriptWave(
+            f"{wave.country.name}/{wave.year}/{table}: opened Wave parquet {path} "
+            f"does not prove the current inputs: {reason}")
+    want = _script_wave_key(wave, table, input_hash)
+    if want is not None and _no_cache():  # as the token: only under the lever
+        # The launch built the folder's one output, which serves every visit
+        # its stamp names (Tanzania 2008-15, Nigeria's rounds): record them
+        # all, so this process does not launch again for the folder's other
+        # visits.  The warm gate checks a visit's key before this record, so
+        # an entry whose key is no longer current never serves (PR #2225
+        # round-2 review; ruling 2026-12-21).
+        where = os.path.abspath(path)
+        visits = (footer._wave_stamp() or {}).get("visits") or {}
+        for visit, key in {**visits, str(wave.year): want}.items():
+            if isinstance(key, str):
+                _WAVE_STAMP_BUILT.add((where, str(visit), key))
 
 
 def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | None,
-                       *, footer=None, physical_rows=None, _wave_input_hash=None) -> None:
+                       *, footer=None, physical_rows=None) -> None:
     """Replay the ``lsms_grain_audit`` stamp of a WAVE-level parquet (GH #868).
 
     Called at every place a wave parquet is read back instead of rebuilt --
@@ -14123,22 +14391,9 @@ def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | N
     build (a ``df_edit`` hook's ``reduce_to_agreed``, or an out-of-process
     wave script's) exists in no other process and is re-detectable from no
     other frame. Script Wave readers supply their already-opened snapshot
-    of the footer. For Uganda crop that snapshot also proves the producer
-    key. Other callers retain the path-based audit replay, which does not
-    attest same-open Uganda crop ownership.
+    of the footer. Their GH #2079 launch stamp is checked by the readers
+    themselves (``_wave_stamp_refusal``), not here.
     """
-    if footer is not None and _requires_uganda_crop_wave_stamp(country, table, wave):
-        # The cold parent path has not yet checked the newly opened artifact.
-        # The warm gate supplies the already-computed current key.
-        expected = _wave_input_hash or Country(country)[wave]._input_hash(table)
-        try:
-            fresh = footer._country_hash_grade(expected) == "fresh"
-        except UnicodeDecodeError:
-            fresh = False
-        if not fresh:
-            raise _UnprovedUgandaCropWave(
-                f"{country}/{wave}/{table}: opened Wave parquet does not "
-                "prove the current declared harvest and roster inputs")
     grain = read_parquet_grain_audit(path) if footer is None else footer._country_grain_stamp()
     _replay_grain_audit(grain, country, table, wave=wave)
     # GH #1045: the build-time date-parse report rides in the same parquet.

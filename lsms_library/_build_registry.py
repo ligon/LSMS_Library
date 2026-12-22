@@ -369,6 +369,42 @@ _EXCLUDED_CALLABLES = frozenset({
     # Preserve the caller's raise/admission policy in the build fingerprint,
     # not the terminal diagnostic text. This does not exclude any selector.
     "lsms_library.country._rebuild_failure_error",
+    # GH #1069 (ruling R12 a): the rest of the cache MECHANISM.  Each decides
+    # whether an existing artefact is served, deleted, fetched or reported;
+    # none writes a byte of a build's output, and the content callees they
+    # share (get_dataframe, data_root, to_parquet) stay fingerprinted through
+    # their build-path callers.  Pinned by tests/test_build_transform_hash.py::
+    # test_editing_a_cache_mechanism_callable_moves_no_hash.
+    # Deletes hashless L2-wave parquets so the descent re-runs their producer.
+    "lsms_library.country.Country._evict_hashless_wave_caches",
+    # Deletes var/<table>.parquet before the country fallback (GH #866).
+    "lsms_library.country.Country._evict_stale_country_cache",
+    # Re-files a stamped grain report; the strict raise is a refusal, not content.
+    "lsms_library.country._replay_grain_audit",
+    # Pre-fetches L1 blobs; the bytes are named by the sidecar md5 either way.
+    "lsms_library.local_tools._warm_dvc_cache_for_feature",
+    # Footer reader for the #891 coverage manifest; reads, never writes.
+    "lsms_library.local_tools.read_parquet_cache_waves",
+    # Picks the sidecar whose blob get_dataframe opens.  Excluded only because
+    # tests/test_gh1069_dvc_cache_path_precedence.py pins that, for every
+    # source the corpus declares, each candidate it can select carries the md5
+    # Wave._input_hash hashes (ruling 2026-12-20).
+    "lsms_library.local_tools._dvc_cache_path",
+    # GH #2079 (ruling 2026-12-20): the script-wave launch stamp.  These
+    # compute, hand over, write into the footer, and check the stamp; none
+    # writes a byte of the frame.  The stamp validates itself: an edit that
+    # changes what it says makes old stamps disagree, which refuses and
+    # rebuilds them -- it can never serve stale bytes, so it needs no hash.
+    # Pinned by tests/test_build_transform_hash.py::
+    # test_editing_the_wave_launch_stamp_moves_no_hash.
+    "lsms_library.country._script_wave_key",
+    "lsms_library.country._wave_stamp_json",
+    "lsms_library.country._launch_wave_stamp",
+    "lsms_library.country._stamp_child_env",
+    "lsms_library.country._wave_stamp_refusal",
+    "lsms_library.country._refuse_unbuildable_wave",
+    "lsms_library.country._require_wave_stamp",
+    "lsms_library.local_tools._wave_stamp_for",
     # Wave-parallel dispatch (GH #797): ORCHESTRATION, not transformation.
     # ``prebuild`` moves a wave's DataFrame from a forked worker to the
     # parent and ``relay`` replays the worker's warnings / ledger entries;
@@ -510,7 +546,26 @@ _EXCLUDED_CONSTANTS = frozenset(
      # the guard and its actual build inputs.
      "_STOCK_EXPLICIT_YAML_WRAPPERS",
      # GH #1983: the missing-code log, pending reads and call scope.
-     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE"})
+     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE",
+     # G9 Q2 (2026-12-20): reviewed Make digests.  Each only admits a route
+     # against the live Makefile / scripts, whose bytes every owner key
+     # already hashes (cmake=, script:), so a renewal moved 559 of 559
+     # tables while deciding no cached byte.  Mali / Ethiopia admit the
+     # strict prepared crop Make route (refused -> DatetimeParseError);
+     # Malawi shapes a served cluster_features AFTER the write, cold and
+     # warm; Niger relays a cold month error (and is in no closure today).
+     # Pinned by tests/test_build_transform_hash.py::
+     # test_renewing_a_reviewed_make_digest_moves_no_hash.
+     "_MALI_CROP_MAKE_DIGEST", "_MALI_CROP_MAKE_SCRIPT_DIGESTS",
+     "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
+     "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST",
+     # GH #2079: a random per-process token; folded, no key would survive
+     # the process that computed it.  The record of files this process
+     # accepted after its own launch (PR #2225, F1) is per-process too.
+     "_WAVE_STAMP_SESSION", "_WAVE_STAMP_BUILT",
+     # PR #2225 round-2 review, N1: the read gate's record of why it forced a build,
+     # read only by the failure note of the excluded wave-script runner.
+     "_WAVE_GATE_REFUSAL"})
 
 
 def _is_build_callable(obj) -> bool:

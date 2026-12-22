@@ -145,6 +145,12 @@ def test_own_mali_clock_uses_public_grammar_for_age(tmp_path, monkeypatch, reque
     assert _values(public_roster.xs(LEGACY, level="t").Age) == [33.0]
     for wave in MODERN:
         selected = public_roster.xs(wave, level="t").sort_index(level="i")
-        assert _values(selected.Age) == [
-            None if a is None else float(np.round(a)) for a in expected[wave]
-        ]
+        # 2026-12-21, GH #2057 (ruling Q-2057, maintainer 2026-12-20: a
+        # correction, "ship it"): the public roster serves the DOB-derived
+        # age unrounded, the value grab_data returns above.  This line used
+        # to expect np.round(a), because Mali's data_scheme declares
+        # ``Age: int`` and _enforce_declared_dtypes rounded it before the
+        # canonical Float64 cast.  What #1045 pins here (the public clock
+        # grammar, and which file supplies the interview date) is unchanged;
+        # only that rounding step is gone.
+        assert _values(selected.Age) == expected[wave]

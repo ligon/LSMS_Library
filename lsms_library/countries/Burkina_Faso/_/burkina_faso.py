@@ -616,3 +616,46 @@ def ehcvm_plot_inputs_with_parcels(household, parcels):
         raise ValueError('Burkina household and parcel plot_inputs rows collide')
     out.attrs = attrs
     return out
+
+
+# ---------------------------------------------------------------------------
+# plot_labor registry inputs (GH #2142; G9 Q1)
+# ---------------------------------------------------------------------------
+
+_PLOT_LABOR_GATES = ('s16aq32', 's16aq34', 's16aq36', 's16aq38', 's16aq40', 's16aq42')
+_PLOT_LABOR_CELLS = tuple(f's16aq{q}{x}_' for q in ('33', '35', '37') for x in 'ab') + \
+    tuple(f's16aq{q}{x}_' for q in ('39', '41', '43') for x in 'abc')
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Burkina Faso (GH #2142; G9 Q1).
+
+    ``plot_labor`` is built for 2018-19 only (``2018-19/_/plot_labor.py``, a
+    self-contained script).  One row per s16a parcel row with a household and
+    a plot, indexed ``(t, i, plot_id)``: the raw household id as the script
+    builds it (:func:`ehcvm_i`; ``derivation_inputs`` walks it through
+    ``updated_ids``) and ``"{s16aq02}_{s16aq03}"``.  Columns by their original
+    names, as read, which is how the script sums them: the six phase gates
+    (16A.32 / 34 / 36 family, 16A.38 / 40 / 42 non-family), the member id and
+    day cells of 16A.33 / 35 / 37, and the worker (``a``), day (``b``) and pay
+    (``c``) cells of 16A.39 / 41 / 43.
+    """
+    from pathlib import Path
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    t = '2018-19'
+    if wave is not None and str(wave) != t:
+        raise KeyError(f'Burkina Faso plot_labor is built for 2018-19 only, not {wave!r}')
+    src = get_dataframe(str(Path(countries_root()) / 'Burkina_Faso' / t / 'Data'
+                            / 's16a_me_bfa2018.dta'), convert_categoricals=False)
+    hh = src.apply(lambda r: ehcvm_i(r['grappe'], r['menage']), axis=1)
+    plot = (src['s16aq02'].apply(tools.format_id).astype('string') + '_'
+            + src['s16aq03'].apply(tools.format_id).astype('string'))
+    keep = (hh.notna() & plot.notna()).to_numpy()
+    cols = [c for c in src.columns
+            if c in _PLOT_LABOR_GATES or c.startswith(_PLOT_LABOR_CELLS)]
+    out = src.loc[keep, cols].copy()
+    out.insert(0, 'plot_id', plot[keep].to_numpy())
+    out.insert(0, 'i', hh[keep].to_numpy())
+    out.insert(0, 't', t)
+    return out.set_index(['t', 'i', 'plot_id'])
