@@ -5313,6 +5313,11 @@ A separately authorized actual backend retry is required after pure graph checks
 
 * 2026-11-10 -- W1–W3 nonfood source declarations are anchored beside their scripts (GH #1288)
 
+[Superseded 2026-12-22 (GH #2161, item E): the three scripts read their
+sources through =../Data/= and the declarations and guards are gone, as in
+2010-11 since 2026-12-21; see "2026-12-21 -- Code-shaped values decoded under
+GH #2161".]
+
 The W1/W2/W3 =nonfood_expenditures.py= loops already contain all 10/10/8
 countries-root CSV path literals. A variable =get_dataframe(fn)= does not hide
 those literals from =scan_script_data_refs=. However, private Make preparation
@@ -6806,11 +6811,17 @@ file (=_/missing_codes.yml=):
   recorded, by item 10's rule (a value inside its peers' range is served; GH
   #2161), so the decision is removed and the row is back.  The =../Data/= read
   stays.  The other 1,019 positive =s8q4= amounts of item 312 run 5 to 12,000
-  naira (median 350), and 20% of them are 999 or more.  The other three waves'
-  =nonfood_expenditures.py= (2012-13, 2015-16, 2018-19) still read
-  countries-root paths beside checked =../Data/= declarations (GH #1288), so a
-  decision on one of their source files would not reach the table either; none
-  is shipped.
+  naira (median 350), and 20% of them are 999 or more.
+- The other three waves' =nonfood_expenditures.py= (2012-13, 2015-16, 2018-19)
+  read countries-root paths beside checked =../Data/= declarations (GH #1288),
+  so a decision on one of their source files would not have reached the table.
+  On the maintainer's ruling of 2026-12-22 (GH #2161, item E) they read
+  =../Data/= too; the declarations and their guards are gone, and the W5
+  non-food proof (=Country._nigeria_w5_nonfood_answer=) re-pins the four leaf
+  digests (2010-11's comment moved too).  No decision is shipped on those
+  files, so the table should not move; the follow-up PR's cold arms check it
+  frame-equal, base against head (ledger
+  =.coder/ledger/sweep-missing-code-decisions-20261221.md= §7).
 - Asset ages, =s5q3= = 99 (=assets.Age=; queue ranks 93, 92 and 68: 2010Q3 3
   cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6) were first kept.
   The asset ages of the queue were ruled separately on 2026-12-22 ("check
