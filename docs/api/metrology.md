@@ -1,10 +1,16 @@
 # Metrology
 
 The [guide to prices and international units](../guide/metrology.md)
-introduces the live ladder, the Capéau–Dercon estimator and the two food
-views. To compare two saved results, use the same target DataFrame with
-each fit, or call `Metrology.compare`. The method-specific estimates stay
-separate.
+covers the live ladder, the two food views and two purchase estimators.
+Both estimators fit a separate price in each observed market and period.
+
+| Specification | `Metrology` method and saved `method` identifier | Unit equivalents |
+| --- | --- | --- |
+| Capéau–Dercon (CD) | `capeau_dercon` | Local by default, with optional fixed sharing scopes |
+| Hierarchical Capéau–Dercon (HCD) | `hierarchical_capeau_dercon` | Partial pooling across nested places and periods |
+
+To compare saved results, pass the same target DataFrame to each fit
+or call `Metrology.compare`.
 
 ## Supplying results from another method
 

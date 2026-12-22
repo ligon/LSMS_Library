@@ -1,9 +1,9 @@
 # Do pooled units improve local prices and physical quantities?
 
 **Pooling helps most with coverage.** In the Ethiopian Rural Household
-Survey the hierarchy prices 370 of 385 district–good–rounds with
-purchases, compared with 227 for local Capéau–Dercon (CD). Where both
-work, the hierarchy improves agreement with district quotes but has
+Survey, Hierarchical Capéau–Dercon (HCD) prices 370 of 385 district–good–rounds
+with purchases, compared with 227 for local Capéau–Dercon (CD). Where both
+work, HCD improves agreement with district quotes but has
 little effect on the typical error for a new buyer. In Niger it gets
 closer to market weights on the small overlap. A simpler CD specification
 with one national size per good and unit is a strong competitor,
@@ -27,7 +27,7 @@ treatment of unknown units changes.
 | Local CD, library default | None across markets or rounds |
 | Market CD | One coefficient per market, shared across rounds |
 | National CD | One coefficient per country, shared across markets and rounds |
-| Hierarchy | National level plus penalized local and time deviations, including interactions |
+| HCD | National level plus penalized local and time deviations, including interactions |
 
 The hierarchy uses the [constrained regression](../../docs/guide/metrology.md#pooling-units-on-an-unbalanced-panel)
 with observed support. The tuning criterion is median absolute log error on
@@ -79,7 +79,7 @@ region → woreda → village hierarchy and cover 292, 358, 449 and 449 of
 | Local CD | 227 | 227 | .213 | .335 | .019 | .201 | .782 |
 | Market CD | 288 | 227 | .199 | .296 | .018 | .189 | .676 |
 | National CD | 370 | 227 | .186 | .256 | .029 | .192 | .541 |
-| Hierarchy | 370 | 227 | .200 | .293 | .018 | .201 | .638 |
+| HCD | 370 | 227 | .200 | .293 | .018 | .201 | .638 |
 
 The hierarchy beats local CD on MedAE in 10 of 15 districts. Omitting
 one district at a time moves the difference (hierarchy minus local CD)
@@ -105,7 +105,7 @@ quote, and buyers of salt, coffee and sugar account for 2,878 of the
 | Local CD | 3,537 | 3,537 | .09697 | .19889 | −.00134 | .09665 | .43581 |
 | Market CD | 3,584 | 3,537 | .10578 | .20010 | −.00627 | .10378 | .43941 |
 | National CD | 3,615 | 3,537 | .10972 | .20978 | .00073 | .10944 | .48019 |
-| Hierarchy | 3,615 | 3,537 | .09753 | .19776 | −.00406 | .09730 | .41939 |
+| HCD | 3,615 | 3,537 | .09753 | .19776 | −.00406 | .09730 | .41939 |
 
 - With one local metric training report (104 predictions), MedAE goes
   from .156 to .179 and MAE from .331 to .322 for local CD and the hierarchy.
@@ -118,7 +118,7 @@ quote, and buyers of salt, coffee and sugar account for 2,878 of the
 
 The five seeds reuse households. These are split sensitivity checks.
 
-| Outer seed | Paired metric reports | Local CD MedAE | Hierarchy MedAE | Local CD MAE | Hierarchy MAE |
+| Outer seed | Paired metric reports | Local CD MedAE | HCD MedAE | Local CD MAE | HCD MAE |
 |---|---:|---:|---:|---:|---:|
 | 2026 | 3,537 | .09697 | .09753 | .19889 | .19776 |
 | 2027 | 3,543 | .09649 | .09994 | .19952 | .20018 |
@@ -175,7 +175,7 @@ whether the household and vendor used comparable containers.
 | Local CD | 28 | 28 | .259 | .455 | .043 | .272 | .242 | .464 |
 | Market CD | 34 | 28 | .253 | .402 | −.036 | .252 | .222 | .404 |
 | National CD | 131 | 28 | .350 | .387 | −.226 | .278 | .181 | .345 |
-| Hierarchy | 131 | 28 | .230 | .370 | .045 | .231 | .217 | .389 |
+| HCD | 131 | 28 | .230 | .370 | .045 | .231 | .217 | .389 |
 
 Only 13 of 28 goods provided scorable inner validation prices. The
 remaining 15 triggered the national fallback. Having a single metric
@@ -206,7 +206,7 @@ The national schedule cannot validate geographic variation.
 | Local CD | 90 | 90 | .285 | .486 | .274 |
 | Market CD | 113 | 90 | .255 | .427 | .269 |
 | National CD | 156 | 90 | .316 | .403 | .310 |
-| Hierarchy | 156 | 90 | .268 | .417 | .260 |
+| HCD | 156 | 90 | .268 | .417 | .260 |
 
 ## What do the other rounds contribute?
 
@@ -216,7 +216,7 @@ panel counterpart. For Ethiopia we fit each of the three rounds in
 isolation. For Niger we predict 2021–22 with and without 2018–19.
 Price effects remain unrestricted in both cases.
 
-| Target | Scored in both | Coverage, separate → panel | Hierarchy MedAE | Hierarchy 90th pct. absolute | National CD MedAE |
+| Target | Scored in both | Coverage, separate → panel | HCD MedAE | HCD 90th pct. absolute | National CD MedAE |
 |---|---:|---:|---:|---:|---:|
 | Ethiopian district price | 336 | 336 → 370 | .257 → .249 | .932 → .857 | .271 → .246 |
 | Niger tiya weight | 120 | 120 → 131 | .319 → .305 | 1.253 → .936 | .270 → .303 |

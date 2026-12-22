@@ -345,7 +345,7 @@ class Metrology:
     def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
                       period=None, form="as_reported", stage="retail",
                       scopes=None, eligible=None, holdout=None, groups=None):
-        """Fit equation (8) to purchases and attach the original food reports.
+        """Fit Capéau–Dercon (CD) equation (8) and attach the original food reports.
 
         Pass a native food_acquired frame. By default a local unit takes
         the dimension of eligible metric purchases of that good, form and
@@ -379,7 +379,9 @@ class Metrology:
                                    unit=None, country=None, currency=None, market=None,
                                    period=None, form="as_reported", stage="retail",
                                    eligible=None, holdout=None, groups=None):
-        """Pool native unit equivalents across places and periods, leaving prices free.
+        """Fit Hierarchical Capéau–Dercon (HCD) with unrestricted local prices.
+
+        HCD partially pools unit equivalents across places and periods.
 
         Use the same native reports, market, period and dependency groups as
         in ``capeau_dercon``. List intermediate index levels or columns from

@@ -89,6 +89,10 @@ def test_country_limit_matches_existing_scope_and_retains_pinned_views(unbalance
     path = tmp_path / "panel.json"
     fit.save(path)
     pinned = Metrology.open(path, expected_id=fit.fit_id)
+    # Matching point estimates must still identify the two specifications.
+    assert old.manifest["method"] == "capeau_dercon"
+    assert pinned.manifest["method"] == "hierarchical_capeau_dercon"
+    assert pinned.prices().method.eq("hierarchical_capeau_dercon").all()
     check = pinned.measurements("food_acquired", role="acquisition")
     assert check.physical_quantity.isna().all()
     assert check.equivalent_quantity.notna().sum() == 9

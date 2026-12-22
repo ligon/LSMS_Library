@@ -115,7 +115,7 @@ view uses the country's index order. A bound Feature keeps the fit's
 country and report keys.
 Use `currency="column"` for a currency column on the report view.
 
-The initial estimator follows equation (8) of
+The Capéau–Dercon (CD) estimator follows equation (8) of
 [Capéau and Dercon (2006)](https://doi.org/10.1093/jae/eji028).
 It regresses the log bill less the log count on a local log price and a
 log conversion for the native unit. Stated units enter with fixed
@@ -200,9 +200,10 @@ reads 0.
 
 ### Pooling units on an unbalanced panel
 
-`Metrology.hierarchical_capeau_dercon` fits the same purchase reports with
-partial pooling of unit sizes. Prices remain free in each observed
-market and period. Use this method only where a native label can plausibly
+**Hierarchical Capéau–Dercon (HCD)** extends CD by partially pooling
+unit equivalents across nested places and periods. Prices remain free
+in each observed market and period. Fit HCD with
+`Metrology.hierarchical_capeau_dercon` where a native label can plausibly
 refer to a comparable package across places and rounds. A catch-all label
 such as "Other" is a poor candidate.
 
@@ -215,7 +216,7 @@ import lsms_library as ll
 from bench.research.metrology_panel import purchases
 
 food = purchases()
-fit = ll.Metrology.hierarchical_capeau_dercon(
+hcd = ll.Metrology.hierarchical_capeau_dercon(
     food, country="EthiopiaRHS", currency="ETB", unit="kg", market="v",
     hierarchy=["Region", "Woreda"],
     penalties=[
@@ -225,8 +226,8 @@ fit = ll.Metrology.hierarchical_capeau_dercon(
     ],
     criterion="metric_prices", loss="medae", folds=5,
 )
-print(fit.manifest["options"]["selection"])
-print(fit.prices()[["market", "period", "price", "price_n", "price_anchor_n"]])
+print(hcd.manifest["options"]["selection"])
+print(hcd.prices()[["market", "period", "price", "price_n", "price_anchor_n"]])
 ```
 
 Supply intermediate index levels or columns in geographic order. A
