@@ -507,7 +507,8 @@ Commits on `sweep/agw-consumption-20261221` (base `8034b77db`):
 | `de45e4258` | test: the nine-country `Feature('consumption')` call native as well as harmonised |
 | `f6e9de04b` | this ledger: final measurements |
 | `a8d1220b0` | two hunks moved clear of `crop-disposition` and `framework-small` (merge-tree), no behaviour change |
-| (last) | this ledger: the `a8d1220b0` checks (hashes 0 moved, 163 tests passed) |
+| `895757a38` | this ledger: the `a8d1220b0` checks (hashes 0 moved, 163 tests passed) |
+| (last) | this ledger: the head run (861 passed) and labels by commit |
 
 
 ### What changed from the design above, and why
@@ -593,7 +594,7 @@ names the commit it was measured at. Scripts are in
 `/global/scratch/users/ligon/tmp/sue-compute/scripts-agwcons/`, and outputs
 in `.../out/agwc-*`.
 
-**Served table at the final code (`04bb4dcfb`, root `agwc-fin`,
+**Served table at `04bb4dcfb`, the last commit that changes a build input or the served frame (root `agwc-fin`,
 `coverage.py`).** Every wired wave joins one-to-one to `sample()`:
 - 0 households are unmatched on either side;
 - 0 rows have `v` NA;
@@ -647,7 +648,7 @@ in `.../out/agwc-*`.
 | `dc2305c43` -> `0a8d5b53f` (EthiopiaRHS migration) | 18, all EthiopiaRHS | 144, all EthiopiaRHS | 0 | 1 (EthiopiaRHS) |
 | `0a8d5b53f` -> `ae8eab13a` (EHCVM wiring) | 193, the 8 EHCVM countries | 602 | 0 | 8 |
 | `ae8eab13a` -> `04bb4dcfb` | 193, the 8 EHCVM countries | 364 | 0 | 0 |
-| **base -> `04bb4dcfb` (final code)** | **211 of 567** | **746 of 2,370** | **0 of 45** | **9 of 38** |
+| **base -> `04bb4dcfb` (the last build-input change; = base -> head)** | **211 of 567** | **746 of 2,370** | **0 of 45** | **9 of 38** |
 | `04bb4dcfb` -> `6ce8a5208` (the CONTENTS entries, the ledger, the `harmonise` guard) | 0 | 0 | 0 | 0 |
 | `6ce8a5208` -> `a8d1220b0` (the two hunks moved for merge-tree) | 0 of 567 | 0 of 2,370 | 0 of 45 | 0 of 38 |
 | positive control: no-op statement in `melt_aggregates` at `ae8eab13a` | 211 | 746 | 0 | 9 |
@@ -661,9 +662,13 @@ in `.../out/agwc-*`.
   - `04bb4dcfb` is the vocabulary list in `data_info.yml`;
   - `d24c10008` and the ledger are documentation;
   - `6ce8a5208` is read-time `harmonise`;
-  - `de45e4258` is a test.
+  - `de45e4258` is a test;
+  - `a8d1220b0` makes the consumption branch of `_attach_table_derivations`
+    its own `if` ahead of `food_expenditures`, and lists `consumption` one
+    line earlier in the vocabulary.
 
-  The `04bb4dcfb` -> `6ce8a5208` probe measures this: 0 of every kind.
+  The `04bb4dcfb` -> `6ce8a5208` and `6ce8a5208` -> `a8d1220b0` probes
+  measure this: 0 of every kind.
 - At base -> final, every table and every wave-table of the nine countries
   moves, and nothing else does. That includes 8 new tables (`consumption`
   in the 8 EHCVM countries) and 25 new wave-tables. So the re-warm is cold
@@ -695,10 +700,11 @@ dtypes and a hash of the values.
 
 All 196 other tables are frame-equal, and none fails on either side. The
 heads sit at three commits because the queues started as the lane
-advanced. The comparison still holds for the final code, for two reasons:
+advanced; none is at `a8d1220b0` or later. The comparison still holds for the head, for two reasons:
 - every later commit either moves a wave block within its `data_info.yml`,
-  which leaves its content unchanged, or touches only code gated on
-  `consumption` or `Feature`;
+  which leaves its content unchanged, or touches only read-time code gated
+  on `consumption` or `Feature` (`a8d1220b0`'s `if` included), and no hash
+  moves after `04bb4dcfb`;
 - the three countries built at `04bb4dcfb` are frame-equal too.
 
 ### Tests and mutants
@@ -707,7 +713,15 @@ All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
 `LSMS_BUILD_WORKERS=1`, on node n0228, with output to files under
 `.../out/agwc-dev7/` and `.../out/agwc-fin/`.
 
-- **Final count, at `de45e4258`, the last commit touching code or tests**
+- **Final count, at the head `895757a38`** (`agwc-fin/final-head.log`,
+  `-n 6`, warm root): 861 passed, 2 skipped, 1 xfailed, 0 failed. The run covers the eight files of the `de45e4258` run below,
+  plus `test_purchase_gap_valuation`, `test_plot_labor_derivations` and
+  `test_own_production_valuation`, which `rg` selects for
+  `_attach_table_derivations` / the purchase-gap unlisting that
+  `a8d1220b0` touched. `test_coverage_matrix` and
+  `test_feature_vocabulary` (`-m "not requires_s3"`) at the same head
+  (`agwc-dev7/covmat-head.log`): 89 passed.
+- **At `de45e4258`**
   (`agwc-fin/final-de45.log`, `-n 4`): 616 passed, 0 failed, 0 skipped.
   The run covers `test_consumption`, `test_consumption_data`,
   `test_feature_attrs_carriers`, `test_gh1911_feature_gated_kwargs`,
@@ -741,8 +755,10 @@ All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
   with a parquet round-trip; and the registry's `inputs` callables for
   Mali and EthiopiaRHS**, at `de45e4258` on the warm `agwc-fin` root: 4
   passed.
-- **Mutants**, rerun at the final code (`04bb4dcfb`, step `agwc-mut2`,
-  `mutants.py`). Each mutant replaces one line, runs only the tests it
+- **Mutants**, run at `04bb4dcfb` (step `agwc-mut2`, `mutants.py`); the
+  eight `harmonise` / serve mutants were re-run at `6ce8a5208`.
+  `mutants.py` predates `a8d1220b0`, but none of its anchors is on a line
+  that commit moved. Each mutant replaces one line, runs only the tests it
   names, and must fail them:
 
 | mutant | result at `04bb4dcfb` |
@@ -798,7 +814,9 @@ All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
 `git merge-tree --write-tree <branch> HEAD` was run against
 `origin/development` and against every `origin/sweep/*` branch touching a
 file this lane touches. It was rerun after each commit that could add a
-conflict. Conflicts found and removed:
+conflict. The last sweep is a snapshot at `895757a38`, after a fetch on
+2026-12-21 at about 18:00. Sibling branches keep moving after that.
+Conflicts found and removed:
 - `crop-disposition`: end of file in the Burkina Faso and Mali 2021-22
   `data_info.yml`. Fixed by placing each wave block after `sample:`.
 - `framework-small`: the generated method's finisher in `country.py`.
@@ -889,7 +907,7 @@ files wired here. It follows the maintainer's rulings S1-S6 of
 
 ## Measured (cold, private data roots)
 
-All builds are cold, in private data roots, at the final code (`04bb4dcfb`):
+All builds are cold, in private data roots, at `04bb4dcfb`, the last commit that changes a build input (no hash moves after it):
 - **Join to `sample()`.** 17 of 17 wired waves join one-to-one: 0
   households are unmatched on either side, and 0 rows have `v` NA.
 - **EHCVM.** 109,424 households and 328,272 rows, the same households as
@@ -908,7 +926,7 @@ All builds are cold, in private data roots, at the final code (`04bb4dcfb`):
 
 Per-wave counts are in the ledger and in each country's CONTENTS entry.
 
-Tests (616 passed at `de45e4258`, the last commit touching code or tests):
+Tests (861 passed, 2 skipped, 1 xfailed, 0 failed at the head `895757a38`, with the purchase-gap and derivation suites that share the edited unlisting step):
 - `tests/test_consumption.py` is data-free, and
   `tests/test_consumption_data.py` is `requires_s3`.
 - Mutants: 22 of 24 are killed at `04bb4dcfb`. One survivor exposed a dead guard, removed in `6ce8a5208`; the eight `harmonise` / serve mutants were rerun there, and all 8 are killed. The other survivor is equivalent on the served values, for the reason given in the ledger.
@@ -920,7 +938,7 @@ Tests (616 passed at `de45e4258`, the last commit touching code or tests):
 
 ## Cache cost
 
-Measured by a stash-probe, base -> final code:
+Measured by a stash-probe, base -> `04bb4dcfb`; every later commit moves 0 of every kind:
 
 | | moved |
 |---|---|
@@ -979,8 +997,10 @@ therefore conflicts on those lines.
 - This lane looks its carrier up by name, so `consumption_harmonised` can
   go last in any order.
 
-No other branch conflicts with this one (`git merge-tree`, every
-`origin/sweep/*` touching a file touched here).
+No other branch conflicts with this one (`git merge-tree` at `895757a38`,
+every `origin/sweep/*` touching a file touched here, 2026-12-21 about
+18:00). `crop-kg` conflicts in `AGENTS.md` and the Ethiopia CONTENTS, but
+it conflicts with this lane's base `8034b77db` alone in the same files.
 
 Ledger: `.coder/ledger/sweep-agw-consumption-20261221.md`.
 
