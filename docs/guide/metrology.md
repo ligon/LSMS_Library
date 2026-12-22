@@ -310,8 +310,9 @@ ways:
 - Passing `eligible=` replaces the rule for training and for validation. The
   flagged sales your mask admits train the fit (`admitted_by_eligible`) and
   the flagged held-out sales are checked (`validation_targets`). An all-true
-  mask puts Malawi's 106 back (`observations` 38,855 to 38,961). To narrow
-  the fit and keep the rule, leave those sales out of your mask too.
+  mask puts Malawi's 106 back (`observations` 38,855 to 38,961). Leaving
+  those sales out of your mask keeps them out of training, but under any
+  `eligible=` the flagged held-out sales are still checked.
 - There is no `validate_non_donors`.
 
 `manifest["options"]["provenance"]` counts every keyed sale
@@ -324,8 +325,9 @@ tree crops, mostly mango, cashew and orange: 331 sales, 321 in the fit,
 89.5% of those crops' sales) and
 `Niger::crop_production::dry-season-sale-window` (2011-12: 438 sales, 418
 in the fit, 8.9%). Leaving them out costs Mali the price in 414 of the 502
-cells of those crops (the other 88 do not move), and Niger 509 of 2,992
-(the others move by 0.13 to 7.8 times, median 1.0). To leave them out, pass
+cells of those crops (the other 88 do not move), and Niger 509 of 2,992;
+most of Niger's other cells do not move (10th to 90th percentile of the
+ratio 1.0), and the extremes are 0.13 and 7.8 times. To leave them out, pass
 `eligible=` without them; neither country has a flagged sale, so nothing
 else changes.
 

@@ -77,11 +77,16 @@ differs in three ways: (a) it has no Site Q half; (b) a supplied `eligible=`
 replaces the rule for training AND validation; (c) it has no
 `validate_non_donors`.  This branch only documents the difference.
 
-Sizing (cold, private roots, `b2b59c8f1`, 15 countries with sales, 217,443
-sales in the default fits).  Site Q's crop-sale screen judges a sale in its
+Sizing (cold, private roots, `b2b59c8f1`; the 15 countries whose
+`crop_production` records sales, 217,443 sales in the default fits; the 16th,
+EthiopiaRHS, has no sale fields and the fit refuses it).  Site Q's crop-sale screen judges a sale in its
 own `Unit_sold` cell; `implausible_quantities` refuses the sale columns, so
 (a) needs a sale predicate in `quantity_audit` built from `_audit_crop_sales`.
-`Quantity_sold` has an upper tail only (`_NEAR_ZERO_COLUMNS` does not list it).
+`Quantity_sold` has an upper tail only (`_NEAR_ZERO_COLUMNS` does not list
+it), where the purchase half screens both tails: a lower tail for sales would
+be new screening, not parity.  Called directly with `tails=('low',)`,
+`_audit_crop_sales` names 26 sales, 25 in the fit (Burkina Faso 12, Uganda 4,
+Mali 3, Ethiopia 3, Benin 2, CotedIvoire 2).
 
 | Site Q upper tail on | sales named | of them in the default fit | countries |
 |---|---|---|---|
@@ -117,12 +122,14 @@ Scripts `scripts-ckg2/s2_measure.py`, `s2_extra.py`; results
   other 88 unchanged (`observations` 4,775 -> 4,454).  Niger
   `dry-season-sale-window` 438 sales (2011-12), 418 in the fit, 8.9%; 509 of
   2,992 cells lose their price, the rest move 0.134 to 7.806 (median 1.0).
-  The review, at #2261's head before its merge with development, counted 322
-  and 417 of 505 for Mali; Niger agrees.
+  The review counted 322 and 417 of 505 for Mali (Niger agrees), at #2261's
+  head before its merge with development, which is a plausible cause; the
+  difference is not traced.
 - Finding 3: Malawi default `observations` 38,855, `excluded_from_eligible`
   106 (`contradiction-price-harvest` 102, `sale-basis-from-price-overrule` 4);
   an all-true `eligible` 38,961, `admitted_by_eligible` 106.  (The review:
-  38,856 -> 38,962, at the pre-merge head.)
+  38,856 -> 38,962, at the pre-merge head; the one-sale difference is not
+  traced.)
 - Finding 5: Mali, keyword on, 993 rows served; `Cart (donkey)` 2018-19 Mil
   309 at 317.31 kg and Maïs 261 at 215.0; `Charretée` 2014-15 Coton 54 at
   255.32.
@@ -132,7 +139,14 @@ Scripts `scripts-ckg2/s2_measure.py`, `s2_extra.py`; results
   Mali 993 -> 630 (`refused_above_max` 363: Mil 309, Charretée 54);
   `uncapped_served` 0, `uncapped` text unchanged.
 - Finding 7: Malawi's cart-bound refusals are 2013-14 Cassava 17 at 708.33 kg
-  and 2010-11 Citrus 8 at 1,050.
+  and 2010-11 Citrus 8 at 1,050.  The first price-implied entry of each of the
+  ten countries carries "An offer above 250 kg is refused", which the later
+  rulings changed for carts and granaries; each gets a dated note.  Nigeria
+  and Uganda record no later rung entry, so their note says what was measured
+  at `b2b59c8f1`: Nigeria 100 served, 92 `Pick-up` refused above the cap, no
+  catch-all offer; Uganda 1,692 served, none refused.
+- EthiopiaRHS: no `Quantity_sold` / `Value_sold`; `capeau_dercon_sales`
+  refuses the frame (the 16th `crop_production` country).
 - Q-S2-1 sizing: the table in §6.
 
 ### Phase 3 — verification
@@ -180,14 +194,15 @@ not built.
   `Mali::crop_production::tree-sale-window` (331 sales, 321 in the fit, 89.5%
   of those crops' sales; leaving them out costs the price in 414 of 502
   cells) and `Niger::crop_production::dry-season-sale-window` (438, 418,
-  8.9%; 509 of 2,992 cells lose their price, the rest move 0.13 to 7.8 times,
-  median 1.0).  Disclose only, as the review suggested; excluding them by
+  8.9%; 509 of 2,992 cells lose their price, most others do not move, the
+  extremes are 0.13 and 7.8 times).  Disclose only, as the review suggested; excluding them by
   default would need a ruling.
 - **Findings 2 and 3, corrected.** "As for purchases" is replaced by what the
   sale fit does against #2016's landed rule: the `Derivation` half only (no
   Site Q half), `eligible=` replacing the rule for training and validation,
   no `validate_non_donors`.  The guide says an all-true `eligible` puts
-  Malawi's 106 overruled sales back (`observations` 38,855 -> 38,961).
+  Malawi's 106 overruled sales back (`observations` 38,855 -> 38,961), and
+  that under any `eligible` the flagged held-out sales are still checked.
 - **Finding 4, tested.** Holding out every Kg seller on the test frame sends
   the sacks to litres; the review's mutant (held-out sales vote) and a second
   one are killed by the new test.
@@ -199,9 +214,10 @@ not built.
   refused and carts and granaries are capped at 250 kg again (Malawi 25,030
   rows instead of 27,440, Mali 630 instead of 993); the record's `uncapped`
   text is unchanged (changing it would re-warm Ethiopia).
-- **Finding 7, marked.** Pre-ruling sentences in Uganda, Ethiopia and
-  Nigeria carry a dated "superseded" note; Malawi's 1,050 kg cart offer is
-  the citrus, the cassava's is 708 kg.
+- **Finding 7, marked.** Pre-ruling sale-fit sentences in Uganda, Ethiopia
+  and Nigeria, and the "An offer above 250 kg is refused" sentence of the
+  first price-implied entry in all ten countries, carry a dated note;
+  Malawi's 1,050 kg cart offer is the citrus, the cassava's is 708 kg.
 
 Measured cold in private roots at `b2b59c8f1` (ledger §7).  Hashes: 0 moved
 of 563 / 2,365 / 47 / 38 (positive control: Ethiopia 26 / 130 / 0 / 1).
