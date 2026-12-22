@@ -41,6 +41,15 @@ Independent Wave Leaves:
     scripts:
       "2019-20": "05f3646ad7079188e8456e4c1b2999f38d9f96038fa517ab4206cb5c9a19b776"
       "2020-21": "b1a92c84f2b096c23fc78583c32aa39a8daa2a1e5a5ef9e5db82284dc9a0da4e"
+  # GH #2097: every physical folder produces plot_features, 2008-15 included
+  # (one script, four NPS rounds).  All three leaves are owned, so a narrower
+  # request cannot replace a wider country file (#1831).
+  plot_features:
+    make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
+    scripts:
+      "2008-15": "f901e8614613a016fe1f283c74cdd40363565af3a845c45f4ad62d10fdc8c1c0"
+      "2019-20": "f0834d9e2adf1754e384f8392c055802c413acebaa33bb5a919ea2c07b9dce05"
+      "2020-21": "a170bb148a6d56d0c4ca1a57c683ec575dcabae2f3c2e78af5619c39752f7324"
 
 Data Scheme:
   sample:

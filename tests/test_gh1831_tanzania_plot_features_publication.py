@@ -14,6 +14,7 @@ import pytest
 
 from lsms_library import _country_publication, country, local_tools
 from lsms_library.paths import countries_root, data_root
+from lsms_library.yaml_utils import load_yaml
 from tests.test_gh1196_parquet_index_policy import _exact
 from tests.test_gh1831_tanzania_livestock_publication import _receipt
 from tests.test_gh1831_tanzania_plot_publication import (
@@ -285,15 +286,6 @@ def test_late_singleton_preserves_exact_wider_stock_file(
             "wide_rows": len(cold_wide), "incumbent": _record(incumbent), "after": _record(after),
             "identical_bytes": after[3] == incumbent[3], "trace": trace, "warm_failure": warm_failure,
         }, sort_keys=True))
-        if after[:2] != incumbent[:2] and not first[2]:
-            # GH #2097 withdrew plot_features from `Independent Wave Leaves`:
-            # the 2008-15 folder now produces it, and the reviewed Tanzania
-            # enrolment (`_owned_tanzania_upd_absences`) requires that folder
-            # to have no producer.  Measured 2026-12-21, all four cases: the
-            # late singleton replaces the wider file, which then covers only
-            # its own wave.  Everything above still holds; re-enrolment makes
-            # this test pass again.
-            pytest.xfail("GH #2097 residual: a late singleton replaces wider plot_features coverage")
         assert after[:2] == incumbent[:2], "late singleton discarded same-key wider coverage"
         assert after == incumbent and warm_failure is None and first[2]
 
@@ -331,10 +323,7 @@ def test_failed_declared_leaf_is_not_credited(stock, tmp_path, monkeypatch):
         trace = _trace(target, monkeypatch)
         with pytest.raises(subprocess.CalledProcessError):
             _call(TABLE, MODERN)
-        # GH #2097: plot_features builds through make, not an owned leaf; the
-        # failed producer is still credited with nothing.
-        assert trace == {"owned": [], "leaf": [], "make": ["../2019-20/_/plot_features.parquet"],
-                         "writes": []}
+        assert trace == {"owned": [], "leaf": [MODERN[0]], "make": [], "writes": []}
         assert not target.exists()
         print("failed-leaf", json.dumps({"trace": trace, "country_file": target.exists()}))
 
@@ -357,3 +346,91 @@ def test_direct_make_keeps_stock_country_collector(stock, tmp_path, monkeypatch)
         public = model._finalize_result(raw, model._materialization_entry(TABLE), TABLE, currency=None)
         _answer(public, MODERN)
         print("direct-make", make.stdout, json.dumps(_record(_receipt(target))))
+
+
+# GH #2097: plot_features is an independent leaf in all three physical folders,
+# 2008-15 included, where one script produces four logical rounds.  The real
+# 2008-15 leaf reads checksum-pinned release members, so these tests pin a
+# generated stand-in for it in place of the real script's digest.
+DTYPES = dict(zip(COLUMNS, ["Float64", "string", "Float64", "string", "string", "string", "boolean",
+                            "boolean", "boolean", "boolean", "boolean", "string", "string"]))
+UPD_LEAF = f'''"""Generated stand-in for the four-round 2008-15 plot_features leaf."""
+import pandas as pd
+from lsms_library.local_tools import to_parquet
+
+keys = [(t, f"fixture-upd-{{k}}", "1", s) for k, t in enumerate({OLD!r}, 1)
+        for s in ("long rains", "short rains")]
+values = dict(Area=1.0, AreaUnit="acres", SelfReportedArea=1.0, Tenure="owned", TenureSystem=None,
+              SoilType="loam", Irrigated=False, Owned=True, Certificate=False,
+              ErosionProtection=False, Fallow=False, SourceMember="3814/fixture.dta", Derivation=None)
+df = pd.DataFrame({{c: [values[c]] * len(keys) for c in {COLUMNS!r}}},
+                  index=pd.MultiIndex.from_tuples(keys, names={INDEX!r})).astype({DTYPES!r})
+to_parquet(df, "{TABLE}.parquet")
+'''
+
+
+def _upd_leaf(tz):
+    script = tz / "2008-15" / "_" / f"{TABLE}.py"
+    script.write_text(UPD_LEAF)
+    scheme = tz / "_" / "data_scheme.yml"
+    text = scheme.read_text()
+    # Re-pin the shipped 2008-15 leaf to the stand-in.  Without a shipped pin
+    # nothing is re-pinned, and the stand-in is an unadmitted producer.
+    shipped = load_yaml(scheme)["Independent Wave Leaves"][TABLE]["scripts"].get("2008-15")
+    if shipped is not None:
+        assert text.count(shipped) == 1
+        scheme.write_text(text.replace(shipped, hashlib.sha256(script.read_bytes()).hexdigest()))
+
+
+def test_shipped_leaves_pin_every_plot_features_script():
+    registry = load_yaml(SOURCE / "_/data_scheme.yml")
+    entry = registry["Independent Wave Leaves"][TABLE]
+    assert "absent_alias_groups" not in entry
+    assert entry["make"] == registry["Independent Wave Leaves"]["plot_inputs"]["make"]
+    assert entry["make"] == country._wave_leaf_make_digest(SOURCE / "_/Makefile")
+    assert entry["scripts"] == {
+        folder: hashlib.sha256((SOURCE / folder / "_" / f"{TABLE}.py").read_bytes()).hexdigest()
+        for folder in ("2008-15", *MODERN)}
+
+
+@pytest.mark.parametrize("narrow", [OLD[:1], [OLD[0], MODERN[0]]], ids=["old", "mixed"])
+def test_late_request_keeps_wider_file_with_the_upd_leaf(stock, tmp_path, monkeypatch, narrow):
+    assert _country_publication.supports_cooperative_publication()
+    _, tz = stock
+    _upd_leaf(tz)
+    every = OLD + MODERN
+    model = _fresh()
+    assert [w for w in model.waves if TABLE in model[w].data_scheme] == every
+    with _managed(tmp_path, monkeypatch, TABLE, "upd-narrow"):
+        cold_narrow = _call(TABLE, narrow)
+    with _managed(tmp_path, monkeypatch, TABLE, "upd-wide") as cold_target:
+        cold_wide = _call(TABLE, every)
+        assert _receipt(cold_target)[1] == every
+    assert sorted(set(cold_wide.index.get_level_values("t"))) == every
+    assert sorted(set(cold_narrow.index.get_level_values("t"))) == narrow
+
+    with _managed(tmp_path, monkeypatch, TABLE, "upd-race") as target:
+        caller = _fresh()
+        key = caller._table_cache_hash(TABLE, narrow)
+        assert key and key == caller._table_cache_hash(TABLE, every)
+        incumbent = None
+
+        def checkpoint(attempt):
+            nonlocal incumbent
+            # Hold the narrower request at its write; publish the wider one.
+            if attempt[1] == narrow:
+                assert not target.exists() and incumbent is None
+                _exact(Context().run(_call, TABLE, every), cold_wide)
+                incumbent = _receipt(target)
+                assert incumbent[:2] == (key, every)
+
+        trace = _trace(target, monkeypatch, checkpoint)
+        _exact(_call(TABLE, narrow, caller), cold_narrow)
+        assert [w[1:] for w in trace["writes"]] == [(narrow, True), (every, True)]
+        # The 2008-15 leaf ran as an owned leaf, never through make.
+        assert "2008-15" in trace["leaf"] and not trace["make"]
+        assert ("2008-15", key) in trace["owned"]
+        after = _receipt(target)
+        print("upd-leaf", json.dumps({"narrow": narrow, "incumbent": _record(incumbent),
+                                      "after": _record(after), "trace": trace}, sort_keys=True))
+        assert after == incumbent, "late request discarded the wider plot_features file"

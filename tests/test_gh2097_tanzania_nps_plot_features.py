@@ -45,8 +45,11 @@ def test_season_is_a_registered_index_level():
     scheme = load_yaml(TZ / "_/data_scheme.yml")
     assert scheme["Data Scheme"]["plot_features"]["index"] == "(t, i, plot_id, season)"
     assert "Derivation" not in scheme["Data Scheme"]["plot_features"]
-    # The plain make route: no owned-leaf enrolment, no logical-wave filter.
-    assert "plot_features" not in scheme["Independent Wave Leaves"]
+    # Every physical folder is an owned leaf (#1831), 2008-15 included, with
+    # no absent alias and no logical-wave filter.
+    leaves = scheme["Independent Wave Leaves"]["plot_features"]
+    assert set(leaves["scripts"]) == {"2008-15", "2019-20", "2020-21"}
+    assert "absent_alias_groups" not in leaves
     assert "plot_features" not in scheme["Logical Table Waves"]
     assert T.SEASONS == ("long rains", "short rains")
 
