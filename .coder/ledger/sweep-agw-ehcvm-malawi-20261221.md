@@ -19,9 +19,10 @@ were used instead (CLAUDE.md "Code intelligence" substitutes).
    (`s16dq12 == 1`) with a blank amount (`s16dq13a`).  Ruled 2026-12-21:
    withhold them, served NA under a registered `withheld` key, as a 9999 is
    withheld (#1722, ruling 2026-12-01).
-3. **#2214** (U11 part only) — `plot_inputs.Value_purchased` (optional,
+3. **#2214** (U11 part) — `plot_inputs.Value_purchased` (optional,
    monetary, canonical since #2123) for Niger EHCVM `s16bq09c` and Mali 2017-18
-   seed `s11cq13`.  Mali `s7bq09c` is NOT ruled (packet P8): left alone.
+   seed `s11cq13`.  Mali `s7bq09c` was not ruled when the brief was written; it
+   is the P8 item (5), a separate commit.
 4. **#2195** — Malawi Module P (and, through the shared block, every G / P
    half): a harvest line with a recorded quantity and a blank crop code is
    dropped by `malawi._harvest_block`.  Serve it under the #1120 epistemic
@@ -129,10 +130,18 @@ offered for review:
    purchase, and the content rule is the finalizer's.
 5. **P8, Mali 2014-15.**  `Mali/2014-15/_/plot_inputs.py:223` copies the s2d household
    purchase onto each applied plot row in the same way.  Reported, not fixed (P8
-   names 2017-18 only).  No other country builder copies a household purchase across
-   plots: Malawi (`malawi.py:5058`) and Ethiopia (`ethiopia.py:3694`) attach a household
-   seed purchase only where the crop's seed is on exactly one plot; Niger, Tanzania,
-   Nigeria and Uganda merge no purchase onto plot rows; no YAML-path `plot_inputs` reads one.
+   names 2017-18 only).  Every country with a `plot_inputs` builder was read (15).
+   None other copies a household purchase across plots.
+   - Malawi (`malawi.py:5058`) and Ethiopia (`ethiopia.py:3694`) attach a household
+     seed purchase only where the crop's seed is on exactly one plot.
+   - Niger, Tanzania, Nigeria and Uganda merge no purchase onto plot rows.
+   - The EHCVM builders read the household `s16b` grid alone, at household grain
+     (Benin, Burkina Faso 2018-19, CotedIvoire, Guinea-Bissau, Senegal, Togo).  So does
+     Mali 2018-19 / 2021-22.
+   - Burkina 2021-22 reports the parcel `s16a` slots beside the `s16b` Farm-level row,
+     neither allocated nor summed.
+   - GhanaLSS 1987-88 / 1988-89 places each answer at its own structural grain.
+   - No YAML-path `plot_inputs` reads a purchase.
 6. **U11 reach.**  Burkina Faso's and Mali's EHCVM `s16bq09c` are not in U11 and
    stay unread.
 7. **#2193, a group whose lines disagree.**  A served row whose source lines answer
@@ -243,6 +252,9 @@ All other tables are frame-equal.
   - 1,295 Farm-level rows match no applied plot row (525 with a quantity).
   - 5 `(i, input)` groups mix units.
   - 0 groups are lost to the code mask (99 ... 99999).
+  - On the Farm-level rows, `crop` is `(not crop-specific)` and no index level is NA.
+    `Feature('plot_inputs')(['Mali'])` serves 307,452 rows, the same as Country.  It
+    includes the 12,816 Farm-level rows, at 109,720 and 255,661,555 FCFA.
 - **#2195** `crop_code_missing` (2016-17): served positive 54, dropped zero 72,
   dropped with no quantity 797.  The largest quantity on an `unknown_crop` row is
   55.  The 2016-17 999999 is not on an `unknown_crop` row: it has a crop code.
@@ -257,7 +269,7 @@ All other tables are frame-equal.
 | fingerprint | moved | by country |
 |---|---|---|
 | `Country._table_cache_hash` | 100 of 559 | Burkina Faso 25, Malawi 26, Mali 24, Niger 25 (every table of the four) |
-| `Wave._input_hash` | 352 of 2,345 (30 `None` both sides) | Burkina Faso 50 (2018-19, 2021-22), Malawi 156, Mali 96, Niger 50 (2018-19, 2021-22; not ECVMA) |
+| `Wave._input_hash` | 352 of 2,345 (30 `None` both sides) | listed by wave from the two JSONs: Burkina Faso 2018-19 25 and 2021-22 25 (2014: 0 of 25); Malawi 26 in each of its 6 waves; Mali 24 in each of its 4; Niger 2018-19 25 and 2021-22 25 (2011-12 and 2014-15: 0 of 25 each) |
 | `build_transforms_fingerprint` | 0 of 45 | |
 | `framework_imports_fingerprint` | 0 of 38 | |
 
@@ -289,7 +301,7 @@ Two positive controls were run on the same head:
   | #2193 | first answer wins on a disagreeing group | 1 |
   | #2193 | 2019-20 answer not read | 1 |
 
-### Merge-tree (read-only; `git merge-tree --write-tree <other> HEAD` at `f2e8ce709`)
+### Merge-tree (read-only; `git merge-tree --write-tree <other> HEAD`, at `f2e8ce709` and again at the final head; see the report)
 
 Clean (rc 0) against:
 
@@ -358,7 +370,7 @@ Tests: the broad country set gives 6,970 passed and 0 failed (base 6,884 passed)
   - A recorded "Non" is no longer served for 7,193 `(i, input)` pairs: the finalizer keeps no content-free row.
   - Mali 2014-15 still copies its `s2d` purchase onto applied plot rows.
   - Burkina Faso and Mali EHCVM `s16bq09c` are unread.
-- #2195: the 2016-17 `ag_p09a` 999999 is owned by `sweep/missing-code-decisions-20261221`.  The combined run passes.
+- #2195: the 2016-17 `ag_p09a` 999999 is owned by `sweep/missing-code-decisions-20261221`.  The combined run passes.  Blank-code lines recording a zero (72 in 2016-17) are still not served (§6 item 1).
 - #2193: by ruling, a blank answer and a wave that did not ask are both NA.  The waves that did not ask are documented in `Malawi/_/CONTENTS.org`.
 
 Open choices are listed in `.coder/ledger/sweep-agw-ehcvm-malawi-20261221.md` §6.
