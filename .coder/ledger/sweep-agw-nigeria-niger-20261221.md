@@ -1205,15 +1205,158 @@ the end, 982 MB): the nine files of round 3's CONTENTS check
 tests deselected (`-k 'not served'`; they ran warm on `a97ea944e`, §13c):
 **600 passed, 1 skipped** (the opt-in `LSMS_EXPECTED_ROOT` import check).
 
+## §14 Fifth round: the review of PR #2271 (dispatch `f6343218`, REQUEST_CHANGES) and #2248
+
+The coordinator's message (2026-12-22): address every finding; the
+maintainer's ruling on "autre" is "only where the routing shows it, as
+built" (34 parcels stay NA, `autre_all_true.patch` not applied); merge
+GitHub development `eae55b123` (#2248), write the count pin as 162 after a
+`load_decisions` recount, check #2248's `missing_codes.yml` edits against
+this lane's; rerun the lane's tests and #2248's `test_missing_codes.py`
+warm on the merge (private root under 10 GB) and probe the hashes against
+`eae55b123`.
+
+### §14a Findings, one commit each
+
+| finding | what was wrong | fix | commit |
+|---------|----------------|-----|--------|
+| F1 (medium) | nothing failed with `SoilFertility: {type: str, optional: true}` in Niger's scheme | `test_soil_fertility_stays_required`, through `country._required_scheme_columns` | `fa1838f13` |
+| F3 (low) | two `percent_planted` mutants (the builder dropping the column; 100 on Farm-level rows) were killed only by the warm served pin | two synthetic tests through `crop_production_for_wave` (annual lines 60 / 70 / unmatched NA, a tree frame and a Farm-level sale row NA) | `e97a7f92d` |
+| F2 (low) | Nigeria CONTENTS said `s4aq8` is skipped where `s4aq6` is Yes | only the farm pair is skipped; corrected in place (this lane's own entry, dated) | `ee29a9da6` |
+| F4 (low) | Niger CONTENTS "94 of 4,296"; "(64 and 105)" | 92 of 4,296 (Farm-level rows excluded); 64 and 67, 38 of the 105 being the 999 m^2 code now decoded | `2b4e4918b` |
+| F5 (low) | the `_ecvma_irrigated` docstring left out 2014-15's printed route of a main-source "autre" to Q1.34 | docstring and CONTENTS cite the printed routing and the ruling; served values unchanged | `103dba46c` |
+| F6 (note) | Nigeria's four flags declared `float` change nothing | no change asked; none made | -- |
+
+Measured for the fixes (raw files, `verify_r5.py` / `chk_r5.py`, private
+roots, deleted at the end):
+- F2, `sect4a_harvestw5`: `s4aq6` Yes -> `s4aq8` 51 Yes, 3,252 No, 0 blank;
+  `s4aq6` No -> 377 Yes, 19,500 No, 0 blank; `s4aq10` Yes -> `s4aq11` blank
+  4,133 of 4,133; `s4aq10` No -> 729 Yes, 18,318 No, 0 blank.
+- F4, served tables at `ee29a9da6`, Farm-level rows excluded: 2011-12 5 of
+  5,897, 2014-15 92 of 4,296 `crop_production` plot keys have no
+  `plot_features` row (with Farm-level rows: 276 of 6,168 and 490 of 4,694,
+  `final_warm5.sh`, which did not exclude them).  Positive GPS readings on
+  parcels flagged unmeasured, passage 1: 2011-12 64 decoded (1,635 native,
+  1,571 of them 999,999); 2014-15 67 decoded (356 native: 251 at 999,999,
+  38 at 999).
+- F5, the printed routing (`ecvma2_quest_agr_p1.pdf`, pypdf, pp. 7-8):
+  Q1.31 "5= Eau de pluie ►1.35", "6=Autre ►1.34", "7=Non concerné►1.38";
+  Q1.34 "Avec la source d'eau de 1.31, avez-vous eu suffisamment d'eau pour
+  l'irrigation de cette parcelle au cours cette campagne? 1=Oui ►1.38
+  2=Non"; Q1.35 "2=Non ►1.38"; Q1.36 "5=Autre ►1.38".  Data, by AS01Q31
+  code: the four named sources (337 parcels) answer AS01Q32, AS01Q33A and
+  AS01Q34; rain (5,222) none of the three; "autre" (2) AS01Q34 only, both
+  1 (yes), so both skip AS01Q35 as the printed "1=Oui ►1.38" says; "non
+  concerné" (71) none.  AS01Q36 5 (2 parcels): AS01Q37 0 of 2.
+
+Mutants (`mutants5.py`, empty root, so the warm pins skip, as in the
+credential-free unit tier): **3 of 3 killed** -- `soil-fertility-optional`
+(1 failed), `percent-builder-drops-column` (2 failed),
+`percent-100-on-farm-level` (1 failed).  Total for the lane: 51 of 51.
+
+### §14b The merge (`25ad9f3fd`)
+
+`eae55b123` is #2248 on top of `83c602e7f`.  One conflict, the count line in
+`tests/test_gh1983_review_fixes.py`: written **162**, with the provenance
+(44, + 111 for #2161, - 5 for item 10 in Niger, + 6 asset ages, + 6 for
+#2187).  Recount on the merge with `missing_codes.load_decisions` over every
+`*/_/missing_codes.yml`: **162** (Niger 46, Nigeria 11, ... ; `verify_r5.py`).
+Niger and Nigeria `missing_codes.yml` and `CONTENTS.org` auto-merged.
+Overlap: #2248 adds 22 Niger decisions (`ecvmaactif`, `ecvmaas2c/3b/3d/3e`,
+`ecvmacoms07`, `ECVMA2_AS02CP1`, `ECVMA2_MS07P1`, `comprixcs07`, 2018-19
+`s12`, 2021-22 `s16c`) and 11 Nigeria ones (W1-W2 sections 4a, 5a, 7b, 8,
+11d, 11e) and removes none; none names a (file, variable) of this lane's
+six (`ecvmaas1_p1_en` `as01q08`/`as01q09`, `ECVMA2_AS1P1`
+`AS01Q06`/`AS01Q07`).  This lane adds no Nigeria decision.
+GitHub development has since moved to `b2b59c8f1` (#2261, crop-kg; it
+touches Niger and Nigeria `CONTENTS.org` and `transformations.py`):
+`git merge-tree` with the head is clean.  Not merged (not asked).
+
+### §14c Tests on the merge (warm, private root)
+
+Step `agwn-r5fw-25ad9f3fd` (`final_warm5.sh`, 4 CPUs, root 3.5 GB at most,
+deleted at the end): Niger `plot_features` 24,711, Nigeria
+`people_last7days` 129,817, Nigeria `crop_production` 66,090, Niger
+`people_last7days` 125,294 and Niger `crop_production` 49,042 rows,
+built in the root first, so every warm-gated pin runs.
+- the lane's 34 files (`lane_r4.txt`, which holds `test_missing_codes.py`
+  and `test_gh1983_review_fixes.py`): **1,288 passed, 2 skipped**, 0 failed
+  (the 1,285 of round 4 plus the three new tests).  `test_missing_codes`
+  83 passed, `test_gh1983_review_fixes` 41, `test_gh2187` 107,
+  `test_gh2179` 14, `test_gh2188` 13.  The two skips are
+  `test_feature_canonical_index.py:890` (fewer than three countries'
+  `crop_production` / `plot_inputs` caches warm), as in round 4.
+- #2248's tests that name Niger or Nigeria (`merged_r5.txt`:
+  `test_gh1529_niger_3e_cycle_area`, `test_gh2060_niger_ecvma_asset_pairs`,
+  `test_niger_crop_survey_kg`, `test_gh1288_nigeria_nonfood_sources`):
+  **90 passed**, 0 skipped.
+- Niger `plot_features` under `LSMS_BUILD_BACKEND=make` in a fresh root:
+  24,711 rows, **MAKE == DEFAULT**.
+Step `agwn-r5unit-25ad9f3fd` (empty root, 3.1 GB, deleted): the four
+touched files data-free, 242 passed, 3 skipped (the warm pins).
+At the head `103dba46c` (docstring and CONTENTS only over the merge), step
+`agwn-r5probe-103dba46c`: the four touched files data-free, 170 passed,
+5 skipped (the warm pins).
+
+### §14d Hashes, development `eae55b123` -> head `103dba46c`
+
+Step `agwn-r5probe-103dba46c` (`probe_r5.sh`, `hashprobe.py` over the whole
+corpus; empty root, 3.1 GB, deleted):
+
+| comparison | `_table_cache_hash` | `Wave._input_hash` | btf | fwimp |
+|------------|--------------------|--------------------|-----|-------|
+| development `eae55b123` -> head `103dba46c` | 50 of 563 (Niger 25, Nigeria 25) | 350 of 2,365 (Niger 100, Nigeria 250; 30 `None` both sides) | 0 of 47 | 0 of 38 |
+| head -> head + no-op in `niger.plot_features_for_ecvma` (positive control) | 25 of 563 (Niger) | 100 of 2,365 (Niger) | 0 | 0 |
+
+The same 50 / 350 / 0 / 0 as against every earlier development base (§12h,
+§13), and as the review measured `e4b80dc3b` -> `c7b313166`.  The F5
+docstring edit moves every Niger hash against `c7b313166`, but not against
+development: every Niger hash already moves there.  0 errors either side.
+
+### §14e Question for the coordinator (F5; not acted on)
+
+The ruling "only where the routing shows it, as built" may have been given
+before the review's F5: the 2014-15 questionnaire PRINTS the route of a
+main-source "autre" to Q1.34, "enough water for irrigation?", which rain
+skips and every named source answers; both parcels answer yes.  Does that
+printed route count as "the routing shows it" for those 2 parcels?
+Recommendation: yes, for the 2 main-source parcels only.  Q1.34 is about
+irrigation and is reached only from an irrigation source or "autre"; that
+the method and count questions are skipped is the same jump, not a separate
+signal.  The second-source "autre" (Q1.36 "5=Autre ►1.38", nothing asked)
+and 2011-12's 31 rainy-season "autre" stay NA.  Effect: `Irrigated`
+2014-15 379 / 5,250 / 5 -> 381 / 5,250 / 3; one line
+(`main.isin(water + [6])`), one test row, the served pin, docstring and
+CONTENTS.  As built until answered.
+
+### §14f Disk and compute
+
+Steps this round: `agwn-r5unit` (4 CPUs), `agwn-r5fw` (4), `agwn-r5chk`
+(2), `agwn-r5probe` (4); at most 10 CPUs at once.  Every data root under
+10 GB and deleted at its step's end (3.1 GB, 3.5 GB, 19 MB, 3.1 GB); work
+clones and scratch dirs removed after (`clean5.sh`, step `agwn-clean5b`:
+four clones of 1.3 GB; no `agwn-*` dir left; `/local` 55% used, 386 GB
+free).  No wide run.  One failed step (`agwn-clean5`, `bash -c` not found
+by `execve` under nsrun) ran nothing.  The merge-tree sweep below wrote one
+temporary file under `/tmp` on the coordinator machine, removed at once.
+
+Merge-tree (read-only, no fetch: the mirror's refs as they were) of the
+head against the 51 `origin/sweep/*` branches committed since 2026-12-19:
+conflicts only with `framework-20261220`, `review-followups-20261219` and
+`followups-20261219`, each of which conflicts with development `eae55b123`
+itself.  `missing-code-decisions` has merged; `agw-participation-note` no
+longer conflicts.
+
 ## Draft PR body (unposted)
 
 Title: AgW Nigeria-Niger: W5 work flags and helper hours, percent_planted, Niger ECVMA plot_features
 
 ```
 Addresses #2188, #2179 and #2187 (maintainer rulings of 2026-12-21 and
-2026-12-22, three rounds). One commit per ruled item plus small follow-ups,
-and three merges of GitHub development (05f3ea86f, 568143654, then
-e4b80dc3b); no closing keywords.
+2026-12-22, three rounds), with the fixes for this PR's first review. One
+commit per ruled item or review finding plus small follow-ups, and four
+merges of GitHub development (05f3ea86f, 568143654, e4b80dc3b, then
+eae55b123 with #2248); no closing keywords.
 
 ### #2188 -- Nigeria W5 people_last7days (f73b7b5fa, e67ee7636, 0a2c2d5c9)
 2024Q1's flags come from the seven-day questions: wage_work = s4aq4;
@@ -1285,9 +1428,10 @@ Third-round rulings (2026-12-22):
   irrigation-method and count questions as rain does, but answers "enough
   water for irrigation?" (AS01Q34: 2 of 2, both yes), which rain is never
   asked (0 of 5,222); as a second source (2 parcels) it skips the method
-  question.  Not shown to be irrigation, so they stay NA unless another
-  answer is a source (3 parcels).  EHCVM serves its own "Wetland" as False.
-  The split is the open question below.
+  question.  The questionnaire prints these skips (pp. 7-8): Q1.31
+  "6=Autre ►1.34", rain "►1.35", non concerné "►1.38"; Q1.36 "5=Autre
+  ►1.38".  EHCVM serves its own "Wetland" as False.  By ruling (below) they
+  stay NA unless another answer is a source (3 parcels).
 - SoilFertility stays required (78a5a4b17).  Neither ECVMA questionnaire asks
   soil quality, so every read that includes an ECVMA wave warns once
   (NullReadWarning, SoilFertility), and an ECVMA-only read under
@@ -1326,20 +1470,30 @@ framework_imports_fingerprint):
 - Positive controls: a no-op in df_data_grabber moved 559 / 2,315 / 45 / 11
   (round 1); a no-op in niger.plot_features_for_ecvma moves 25 / 100 / 0 / 0
   (round 3).
-Commits after 78a5a4b17: the two development merges, ledger edits, Niger
-CONTENTS edits and a dated correction in Nigeria CONTENTS (CONTENTS.org is
-not a build input).
+Commits after 78a5a4b17: four development merges, ledger edits, Niger and
+Nigeria CONTENTS edits (not a build input), three tests and, after the
+review, a docstring in niger.py (F5).
 On the merged tree, development 568143654 -> merge 2674e2434: the same
 50 / 350 / 0 / 0, Niger and Nigeria only (positive control on the merge:
 25 / 100 / 0 / 0, Niger).  Not re-probed on the later merge of
 development e4b80dc3b (a97ea944e).
+On the head 103dba46c (after the merge of eae55b123): development eae55b123
+-> head moves 50 / 350 / 0 / 0 of 563 / 2,365 / 47 / 38, Niger 25 + 100 and
+Nigeria 25 + 250, nothing else; positive control (a no-op in
+niger.plot_features_for_ecvma): 25 / 100 / 0 / 0, Niger.  The F5 docstring
+edit in niger.py moves no hash that development does not already see moved.
 
 ### Tests
 New: test_gh2188_nigeria_w5_work_flags.py, test_gh2179_nigeria_percent_planted.py,
 test_gh2187_niger_ecvma_plot_features.py.  Changed: test_gh1944,
 test_gh1831_niger_mixed_ecvma_guard, test_gh1831_niger_plot_leaf_enrollment,
 test_gh1983_review_fixes (the shipped-decision count).
-Mutants: 48 of 48 killed (14 first round, 17 second, 17 third).
+New after review: test_soil_fertility_stays_required (F1) and two
+synthetic crop_production_for_wave tests for percent_planted (F3).
+Mutants: 51 of 51 killed (14 first round, 17 second, 17 third, 3 from the
+review: SoilFertility optional; the builder dropping percent_planted; 100 on
+Farm-level rows; the last three killed on an empty root, without the warm
+pins).
 On the merged tree 2674e2434 (development 568143654; node, private roots,
 BLAS pinned, --dist=loadfile):
 - The lane's 13 files on a root where Niger plot_features and Nigeria
@@ -1376,29 +1530,53 @@ BLAS pinned, --dist=loadfile):
   the files that open a CONTENTS.org or pin the curated count, with #2184's
   and #2188's tests, served tests deselected: 600 passed, 1 skipped (an
   opt-in import check).
+- On the merge 25ad9f3fd (development eae55b123, #2248), warm, private
+  root under 10 GB, targeted:
+  - the lane's 34 files, which hold #2248's test_missing_codes.py (83
+    passed) and the count pin: 1,288 passed, 2 skipped (the same Feature
+    test as before), 0 failed;
+  - #2248's tests naming Niger or Nigeria (test_gh1529_niger_3e_cycle_area,
+    test_gh2060_niger_ecvma_asset_pairs, test_niger_crop_survey_kg,
+    test_gh1288_nigeria_nonfood_sources): 90 passed;
+  - Niger plot_features under LSMS_BUILD_BACKEND=make equals the default
+    build (24,711 rows).
+  Served frames unchanged: Niger plot_features 24,711, Nigeria
+  people_last7days 129,817, crop_production 66,090.
+- At the head 103dba46c (docstring and CONTENTS only over the merge), the
+  four touched test files data-free: 170 passed, 5 skipped (warm pins).
 
-Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
-decisions) is 36 here (30 + 6) and stays 36.  #2248 (missing-code
-decisions) sets 156.  The counts add: whichever of #2248 and this PR merges
-second sets the line to 162.
+Count pin: #2248 merged first, so the merge sets
+tests/test_gh1983_review_fixes.py's curated-decision count to 162 (#2248's
+156 + this PR's 6), recounted on the merge with missing_codes.load_decisions
+over every country's missing_codes.yml: 162 (Niger 46, Nigeria 11).  None of
+#2248's 22 Niger and 11 Nigeria decisions names a (file, variable) of this
+PR's six.
 
-### Open question (with the maintainer)
-"autre" water sources.  The ruling serves an "autre" irrigation source as
-True after checking it is one.  Pending the maintainer's answer, this PR
-keeps the stricter reading as built: it serves True only where the wave's
-own routing shows it (2011-12 contre-saison "autre": 18 parcels, 16 of
-them newly True) and keeps NA for
-34 parcels where it does not: 31 2011-12 rainy-season "autre" (no follow-up
-asked) and 3 in 2014-15 (2 main-source "autre", which answer the
-irrigation-sufficiency question, yes, but skip the method and count
-questions; 1 rain parcel with an "autre" second source).  Reading every
-"autre" as a water source other than rain, all 34 flip NA -> True:
-Irrigated 2011-12 599 / 6,034 / 31 -> 630 / 6,034 / 0, 2014-15
-379 / 5,250 / 5 -> 382 / 5,250 / 2.  That is one line per wave in
-_ecvma_irrigated (rain.isin(water + [6]); main.isin(water + [6]) and
-second.isin(water + [5])) plus three test rows and the two served pins,
-ready if the ruling is "all of them": applied in a node clone of a97ea944e,
-it serves exactly those counts and the #2187 test file passes (106).
+### By ruling: "autre" water sources
+The maintainer ruled (2026-12-22) "only where the routing shows it, as
+built".  True only where the wave's own routing shows an irrigation source:
+2011-12's contre-saison "autre" (18 parcels, 16 of them newly True).  NA for
+34 parcels: 31 2011-12 rainy-season "autre" (no follow-up asked) and 3 in
+2014-15 (2 main-source "autre", routed to the irrigation-sufficiency
+question, yes, but past the method and count questions; 1 rain parcel with
+an "autre" second source, routed past everything).  Irrigated 2011-12
+599 / 6,034 / 31, 2014-15 379 / 5,250 / 5.
+
+### Review fixes (dispatch f6343218)
+- F1: a test that Niger's scheme keeps SoilFertility required (fa1838f13).
+- F3: percent_planted through crop_production_for_wave on synthetic frames:
+  annual lines as reported, an unmatched line NA, tree and Farm-level rows
+  NA (e97a7f92d).
+- F2: Nigeria CONTENTS.org: in W5 only the farm pair is skipped (s4aq11
+  blank for all 4,133 members with s4aq10 Yes); s4aq8 is answered by every
+  member with s4aq6 Yes (51 Yes, 3,252 No) (ee29a9da6).
+- F4: Niger CONTENTS.org counts: 92 (not 94) of 4,296 2014-15 plot keys
+  without a plot_features row; 67 (not 105) positive readings on unmeasured
+  parcels once the 999 m^2 code is decoded (2b4e4918b).
+- F5: the _ecvma_irrigated docstring and Niger CONTENTS.org cite the
+  printed 2014-15 routing and the ruling; served values unchanged
+  (103dba46c).
+- F6: no change asked; none made.
 
 ### Not changed here (residuals)
 - country.py's Niger ECVMA absence proof (_owned_mixed_wave_absences's
@@ -1414,11 +1592,11 @@ it serves exactly those counts and the #2187 test file passes (106).
 - .coder/coverage/latest.csv still grades the ECVMA cells absent (a
   generated snapshot).
 
-Merge-tree (read-only) of the merge a97ea944e against the 48 other sweep
-branches committed since 2026-12-19: clean except missing-code-decisions
-(the count line above) and followups-20261219, review-followups-20261219,
-framework-20261220 and agw-participation-note-20261221, which conflict with
-development e4b80dc3b itself.
+Merge-tree (read-only) of the head 103dba46c against the 51 sweep branches
+committed since 2026-12-19: clean except followups-20261219,
+review-followups-20261219 and framework-20261220, which conflict with
+development eae55b123 itself.  GitHub development has since moved to
+b2b59c8f1 (#2261); merge-tree with it is clean.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
