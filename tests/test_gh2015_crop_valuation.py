@@ -930,3 +930,186 @@ def test_a_one_wave_valued_call_is_the_slice_of_the_all_waves_call():
     sl = full[full.index.get_level_values('t') == '2015-16']
     pd.testing.assert_frame_equal(one[cols].sort_index(), sl[cols].sort_index())
     assert list(one.attrs[V.ATTRS_KEY]['Ethiopia']['waves']) == ['2015-16']
+
+# ---------------------------------------------------------------------------
+# pinned (the post-#2261 head, warm root, 2026-12-22; ledger section 9)
+# ---------------------------------------------------------------------------
+
+#: Per wave, the positive reported non-sale uses: how many, how many valued,
+#: where their kilograms come from and why the rest are not valued.  Pinned so
+#: that any change is seen; re-measure and re-pin with the ledger.
+PINNED_COVERAGE = {
+    'Mali': {
+        '2021-22': {
+            'recipients': 9317,
+            'valued': 7663,
+            'kg': {'metric': 7620, 'none': 1697},
+            'withheld': {'no_sale_in_state': 705, 'no_sale_of_crop': 15, 'sale_in_state_other_unit_no_kg': 879, 'unit_catch_all_no_kg': 55},
+        },
+    },
+    'Burkina_Faso': {
+        '2021-22': {
+            'recipients': 12212,
+            'valued': 10321,
+            'kg': {'metric': 987, 'none': 5014, 'price_implied': 6211},
+            'withheld': {'no_sale_in_state': 203, 'no_sale_of_crop': 38, 'quantity_implausibly_high': 1, 'sale_in_state_other_unit_no_kg': 766, 'unit_catch_all_no_kg': 883},
+        },
+    },
+    'Ethiopia': {
+        '2011-12': {
+            'recipients': 14709,
+            'valued': 14652,
+            'kg': {'metric': 14709},
+            'withheld': {'no_sale_of_crop': 18, 'quantity_implausibly_low': 39},
+        },
+        '2013-14': {
+            'recipients': 23312,
+            'valued': 23226,
+            'kg': {'metric': 7061, 'none': 79, 'survey_kg': 16172},
+            'withheld': {'quantity_implausibly_high': 1, 'quantity_implausibly_low': 6, 'sale_in_state_other_unit_no_kg': 15, 'unit_catch_all_no_kg': 1, 'unit_unusable_no_kg': 63},
+        },
+        '2015-16': {
+            'recipients': 19540,
+            'valued': 17769,
+            'kg': {'metric': 9022, 'none': 4549, 'price_implied': 5969},
+            'withheld': {'kg_no_kg_sale_in_state': 33, 'no_sale_of_crop': 65, 'quantity_implausibly_high': 6, 'sale_in_state_other_unit_no_kg': 1290, 'unit_catch_all_no_kg': 375, 'unit_unusable_no_kg': 2},
+        },
+        '2018-19': {
+            'recipients': 15117,
+            'valued': 12579,
+            'kg': {'metric': 6933, 'none': 6570, 'price_implied': 1614},
+            'withheld': {'kg_no_kg_sale_in_state': 43, 'no_sale_of_crop': 49, 'quantity_implausibly_high': 6, 'sale_in_state_other_unit_no_kg': 1886, 'unit_catch_all_no_kg': 554},
+        },
+        '2021-22': {
+            'recipients': 11342,
+            'valued': 9775,
+            'kg': {'metric': 6457, 'none': 3563, 'price_implied': 1322},
+            'withheld': {'kg_no_kg_sale_in_state': 18, 'no_sale_of_crop': 32, 'sale_in_state_other_unit_no_kg': 1165, 'unit_catch_all_no_kg': 352},
+        },
+    },
+}
+
+#: ``attrs[ATTRS_KEY][country]['price_implied_kg']['waves']`` (ruling Q2 (a)).
+PINNED_PRICE_IMPLIED = {
+    'Mali': {
+        '2021-22': {
+            'asked': 1697,
+            'served': {},
+            'refused': {'state_pooled': 63},
+            'no_offer': 1634,
+        },
+    },
+    'Burkina_Faso': {
+        '2021-22': {
+            'asked': 11225,
+            'served': {'t,j,state,u': 6211},
+            'refused': {'state_pooled': 753},
+            'no_offer': 4261,
+        },
+    },
+    'Ethiopia': {
+        '2013-14': {
+            'asked': 79,
+            'served': {},
+            'refused': {},
+            'no_offer': 79,
+        },
+        '2015-16': {
+            'asked': 10518,
+            'served': {'t,j,u': 5969},
+            'refused': {'catch_all': 79},
+            'no_offer': 4470,
+        },
+        '2018-19': {
+            'asked': 8184,
+            'served': {'t,j,u': 1614},
+            'refused': {'catch_all': 92},
+            'no_offer': 6478,
+        },
+        '2021-22': {
+            'asked': 4885,
+            'served': {'t,j,u': 1322},
+            'refused': {'catch_all': 65},
+            'no_offer': 3498,
+        },
+    },
+}
+
+#: ``gross_output_check``, 2021-22, #2015's two populations (ruling Q7 (a)/(i)).
+PINNED_GROSS = {
+    'Mali': {
+        'one-unit': {
+            'crops': 3360,
+            'value_class': {'full': 2796, 'none': 552, 'partial': 12},
+            'kg_class': {'full': 2795, 'none': 537, 'partial': 28},
+            'parts': 6756,
+            'parts_valued': 5631,
+            'parts_kg': 5621,
+            'parts_unvalued': 1125,
+        },
+        'multi-unit': {
+            'crops': 1168,
+            'value_class': {'full': 852, 'none': 55, 'partial': 261},
+            'kg_class': {'full': 823, 'none': 47, 'partial': 298},
+            'parts': 3103,
+            'parts_valued': 2647,
+            'parts_kg': 2612,
+            'parts_unvalued': 456,
+        },
+    },
+    'Burkina_Faso': {
+        'one-unit': {
+            'crops': 3952,
+            'value_class': {'full': 3372, 'none': 525, 'partial': 55},
+            'kg_class': {'full': 2441, 'none': 1291, 'partial': 220},
+            'parts': 7573,
+            'parts_valued': 6780,
+            'parts_kg': 5184,
+            'parts_unvalued': 793,
+        },
+        'multi-unit': {
+            'crops': 2257,
+            'value_class': {'full': 1508, 'none': 119, 'partial': 630},
+            'kg_class': {'full': 830, 'none': 590, 'partial': 837},
+            'parts': 5854,
+            'parts_valued': 4823,
+            'parts_kg': 3347,
+            'parts_unvalued': 1031,
+        },
+    },
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
+def test_coverage_price_implied_kilograms_and_the_gap_are_pinned(country):
+    from collections import Counter
+    import lsms_library as ll
+    c = ll.Country(country)
+    try:
+        valued = c.crop_disposition(valuation='sale_price')
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'{country} not buildable here: {exc}')
+    f = valued.reset_index()
+    f['t'] = f['t'].astype(str)
+    q = pd.to_numeric(f['Quantity'], errors='coerce')
+    uses = f[(f['use'].astype(str) != 'sold') & (f['Response'].astype(str) == 'reported') & (q > 0)]
+    got = {}
+    for w, g in uses.groupby('t'):
+        got[w] = {'recipients': len(g),
+                  'valued': int((g['ValuationSource'].astype(str) != 'none').sum()),
+                  'kg': dict(sorted(Counter(g['KgSource'].astype(str)).items())),
+                  'withheld': dict(sorted(Counter(
+                      g['valuation_withheld'].dropna().astype(str)).items()))}
+    assert got == PINNED_COVERAGE[country]
+    record = valued.attrs[V.ATTRS_KEY][country]['price_implied_kg']['waves']
+    assert record == PINNED_PRICE_IMPLIED[country]
+    if country == 'Ethiopia':                     # not applicable (ruling Q8-5)
+        return
+    cp = c.crop_production(waves=['2021-22'])
+    summary = V.gross_output_check(valued, cp).attrs[V.GROSS_OUTPUT_ATTRS_KEY]
+    for pop, want in PINNED_GROSS[country].items():
+        s = summary[country]['2021-22'][pop]
+        assert {**{k: s[k] for k in ('crops', 'value_class', 'kg_class', 'parts',
+                                     'parts_valued', 'parts_kg')},
+                'parts_unvalued': s['gap']['parts_unvalued']} == want, pop
