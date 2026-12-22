@@ -582,8 +582,7 @@
     As value-median-sale-price-unit where no cell, the national one included,
     holds 10 sales: the national median of the fewer than 10 sales of the crop
     in the same wave, state and unit.  It ranks below every 10-sale cell, per
-    kilogram ones included (the order is the implementation's choice, not a
-    ruling's).
+    kilogram ones included (ruled as built, @ligon 2026-12-22).
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw

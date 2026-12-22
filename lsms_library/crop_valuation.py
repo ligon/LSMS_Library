@@ -38,8 +38,8 @@ What a valued call adds, per row
     (``median_sale_kg``); then the national median of fewer than 10 sales,
     per unit and per kilogram, each under its own key
     (``median_sale_unit_thin``, ``median_sale_kg_thin``; ruling Q4 (a) gives
-    them their own keys, and placing them after every 10-sale cell is this
-    module's choice).  States are never pooled: a sale prices only a use in
+    them their own keys, and their place after every 10-sale cell, the
+    per-kilogram ones included, is ruled too, 2026-12-22).  States are never pooled: a sale prices only a use in
     the state it was sold in.  NA with a reason (``valuation_withheld``) where
     nothing prices the row.
 ``KgSource``, ``ValuationSource``, ``valuation_level``, ``valuation_withheld``
@@ -54,8 +54,8 @@ positive value.  Ethiopia's section 12 sales of W1-W3 (tree and root crops,
 served by ``crop_production`` on its ``reported:s12:`` rows) donate too
 (ruling Q8-4, 2026-12-22): donors only, they add no use rows
 (:data:`EXTRA_SALE_DONORS`).  A ``contradicts-gate`` row (an amount beside a gate No, or a 0
-beside a Yes) neither donates nor is valued: no ruling says which answer to
-believe, so it is counted (``contradicts_gate``; not ruled).  A sale Site Q
+beside a Yes) neither donates nor is valued, since nothing says which answer
+to believe; it is counted (``contradicts_gate``; by ruling, 2026-12-22).  A sale Site Q
 flags on ``Quantity``, ``Quantity_kg`` (either tail) or ``Value`` (upper tail)
 never donates (GH #2263).  A per-unit donor
 needs a usable unit (``quantity_audit._usable_units``) that is not the
@@ -76,7 +76,9 @@ is the sale's price (Q8-2).
 :func:`gross_output_check` (ruling Q7 (a) with (i)) adds a valued frame up per
 household-crop, puts each in #2015's population from the served
 ``harvest_finished`` / ``harvest_recorded`` flags, and reports the unvalued
-remainder.  It changes nothing.
+remainder.  It changes nothing.  It covers Mali and Burkina Faso; Ethiopia is
+reported not applicable, with its reasons (ruling Q8-5,
+:data:`GROSS_OUTPUT_NOT_APPLICABLE`).
 """
 from __future__ import annotations
 
@@ -111,7 +113,7 @@ VALUATION_SOURCES = ('reported', 'zero', 'own_sale_unit', 'own_sale_kg',
 #: Why a row is not valued (``valuation_withheld``); partitions the ``none`` rows.
 WITHHELD_REASONS = (
     'not_reported',            # coded, gate-yes-blank, blank: no amount is known
-    'contradicts_gate',        # an amount that contradicts its gate (not ruled; not valued)
+    'contradicts_gate',        # an amount that contradicts its gate (by ruling, not valued)
     'quantity_zero_kg_positive',  # a recorded 0 beside positive instrument kilograms
     'no_quantity',             # reported, but no quantity (a loss as a share only)
     'sale_value_missing',      # a sold quantity with no value
@@ -1001,9 +1003,9 @@ def settle_derivations(result: pd.DataFrame, country: str, counts: Mapping[str, 
 GROSS_OUTPUT_ATTRS_KEY = 'crop_gross_output'
 
 #: Responses whose amount is not known.  ``coded`` and ``gate-yes-blank`` by
-#: ruling Q7 (2026-12-22); ``blank`` (no amount, no gate) and
-#: ``contradicts-gate`` (an amount its own gate denies) by this module's
-#: reading of the same rule: an unknown part makes a total unknown.
+#: ruling Q7; ``blank`` (no amount, no gate) and ``contradicts-gate`` (an
+#: amount its own gate denies) by the same rule, ruled for these two as well
+#: (2026-12-22): an unknown part makes a total unknown.
 UNKNOWN_RESPONSES = ('coded', 'gate-yes-blank', 'blank', 'contradicts-gate')
 
 #: #2015's filter excludes these (stage 1, ``test_2015_filter_from_the_served_frame``).
@@ -1013,8 +1015,56 @@ _FILTER_EXCLUDES = ('coded', 'gate-yes-blank', 'contradicts-gate')
 _DERIVED_HARVEST = 'harvest-from-dispositions'
 
 
+#: ``attrs`` key of :func:`gross_output_check`'s not-applicable records.
+GROSS_OUTPUT_NOT_APPLICABLE_KEY = 'crop_gross_output_not_applicable'
+
+#: Countries the gross-output check does not apply to, and why (ruling Q8-5,
+#: @ligon 2026-12-22).  The check is #2015's: do the uses add up to the
+#: harvest?  Each reason is one the survey gives; ``waves`` are those it holds
+#: for.  :func:`gross_output_check` returns these as a structured record, not
+#: an error.
+GROSS_OUTPUT_NOT_APPLICABLE: dict[str, dict[str, Any]] = {
+    'Ethiopia': {
+        'ruling': 'Q8-5 (@ligon 2026-12-22)',
+        'reasons': (
+            {'code': 'no_consumption_asked', 'waves': ('2011-12',),
+             'text': 'W1 (2011-12) asks no consumption, so its uses cannot add up '
+                     'to the harvest'},
+            {'code': 'planned_uses', 'waves': ('2013-14', '2015-16'),
+             'text': 'W2/W3 (2013-14, 2015-16) uses include planned ones: the '
+                     'questions ask what "was (or will be)" used'},
+            {'code': 'no_harvest_finished_record', 'waves': 'all',
+             'text': "no wave records whether the household's harvest of the crop "
+                     "was finished, so no crop can be put in #2015's population"},
+        ),
+    },
+}
+
+
 class GrossOutputCheckError(ValueError):
     """A frame :func:`gross_output_check` cannot judge."""
+
+
+class GrossOutputNotApplicableWarning(UserWarning):
+    """The frame holds a country the gross-output check does not apply to.
+
+    Not an error: the country's rows are left out of the result, and the
+    record (:data:`GROSS_OUTPUT_NOT_APPLICABLE`) is in
+    ``attrs[GROSS_OUTPUT_NOT_APPLICABLE_KEY]``.
+    """
+
+
+def _not_applicable_record(country: str, flat: pd.DataFrame) -> dict[str, Any]:
+    spec = GROSS_OUTPUT_NOT_APPLICABLE[country]
+    return {
+        'applicable': False,
+        'ruling': spec['ruling'],
+        'reasons': [{'code': r['code'], 'text': r['text'],
+                     'waves': r['waves'] if isinstance(r['waves'], str) else list(r['waves'])}
+                    for r in spec['reasons']],
+        'waves': sorted(str(w) for w in flat['t'].dropna().unique()),
+        'rows': int(len(flat)),
+    }
 
 
 def _group_keys(flat: pd.DataFrame) -> list[str]:
@@ -1062,29 +1112,61 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     with the class counts and, per population, the gap (ruling Q7 (i)): the
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
+
+    A country in :data:`GROSS_OUTPUT_NOT_APPLICABLE` (Ethiopia, ruling Q8-5)
+    is not an error.  Its rows are left out of the result, and
+    ``attrs['crop_gross_output_not_applicable']`` =
+    ``{country: {'applicable': False, 'ruling', 'reasons', 'waves', 'rows'}}``
+    gives the reasons (``code``, ``text`` and the ``waves`` each holds for),
+    the waves the frame served and its row count.  One
+    :class:`GrossOutputNotApplicableWarning` names them.  A frame holding
+    only such countries gives a result with no rows and the usual columns.
     """
     df = crop_disposition
     if 'ValuationSource' not in df.columns:
         raise GrossOutputCheckError(
             "gross_output_check needs a valued frame: "
             "crop_disposition(valuation='sale_price')")
-    if not {'harvest_finished', 'harvest_recorded'} <= set(df.columns):
-        raise GrossOutputCheckError(
-            "gross_output_check needs crop_disposition's harvest_finished / "
-            "harvest_recorded (ruling Q7 (a): Mali and Burkina Faso 2021-22); "
-            "Ethiopia waits for ruling Q8-5")
     flat = df.reset_index()
+    not_applicable: dict[str, Any] = {}
     if 'country' in flat.columns:
-        empty = [str(c) for c, g in flat.groupby('country', observed=True)
-                 if g['harvest_finished'].isna().all() and g['harvest_recorded'].isna().all()]
-        if empty:
-            raise GrossOutputCheckError(
-                f"gross_output_check: {empty} carry no harvest_finished / "
-                f"harvest_recorded; Ethiopia waits for ruling Q8-5")
+        country = flat['country'].astype(str)
+        for c in sorted(set(country) & set(GROSS_OUTPUT_NOT_APPLICABLE)):
+            not_applicable[c] = _not_applicable_record(c, flat[country == c])
+        flat = flat[~country.isin(list(not_applicable))]
         names = None
     else:
         record = df.attrs.get(ATTRS_KEY)
         names = next(iter(record)) if isinstance(record, Mapping) and len(record) == 1 else None
+        if names in GROSS_OUTPUT_NOT_APPLICABLE:
+            not_applicable[names] = _not_applicable_record(names, flat)
+            flat = flat.iloc[0:0]
+    if not_applicable:
+        warnings.warn(
+            "gross_output_check: not applicable to " + "; ".join(
+                f"{c} (ruling {r['ruling']}: " + ", ".join(x['code'] for x in r['reasons']) + ")"
+                for c, r in not_applicable.items())
+            + f".  Their rows are left out; the reasons are in "
+              f"attrs['{GROSS_OUTPUT_NOT_APPLICABLE_KEY}'].",
+            GrossOutputNotApplicableWarning, stacklevel=2)
+    if len(flat) or not not_applicable:
+        missing = {'harvest_finished', 'harvest_recorded'} - set(flat.columns)
+        if missing:
+            raise GrossOutputCheckError(
+                f"gross_output_check needs crop_disposition's harvest_finished / "
+                f"harvest_recorded (ruling Q7 (a): Mali and Burkina Faso 2021-22); "
+                f"{names or 'this frame'} carries no {sorted(missing)}")
+        if 'country' in flat.columns:
+            empty = [str(c) for c, g in flat.groupby('country', observed=True)
+                     if g['harvest_finished'].isna().all() and g['harvest_recorded'].isna().all()]
+            if empty:
+                raise GrossOutputCheckError(
+                    f"gross_output_check: {empty} carry no harvest_finished / "
+                    f"harvest_recorded (ruling Q7 (a): Mali and Burkina Faso 2021-22)")
+    else:
+        # Only not-applicable countries: the usual columns, no rows.
+        flat = flat.assign(harvest_finished=pd.array([], dtype='boolean'),
+                           harvest_recorded=pd.array([], dtype='boolean'))
     keys = _group_keys(flat)
     resp = _strings(flat['Response'])
     q = _floats(flat, 'Quantity')
@@ -1144,11 +1226,18 @@ def gross_output_check(crop_disposition: pd.DataFrame,
                                      dtype='Float64')
     out['u_total'] = pd.array(np.where(one, out['unit'], None), dtype='string')
     gap = {'unvalued_q': g['_unvalued_q'].sum(), 'unvalued_kg': g['_unvalued_kg'].sum()}
-    if crop_production is not None:
+    if crop_production is not None and len(flat):
         out = _join_derived(out, crop_production, keys)
-    summary = _gross_output_summary(out, work, keys, gap, names)
+    elif crop_production is not None:
+        out = out.assign(derived_Quantity=pd.array([], dtype='Float64'),
+                         derived_u=pd.array([], dtype='string'),
+                         derived_Quantity_kg=pd.array([], dtype='float64'),
+                         matches_derived=pd.array([], dtype='boolean'))
+    summary = _gross_output_summary(out, work, keys, gap, names) if len(flat) else {}
     out = out.drop(columns=['unit', 'Quantity_positive', 'done', 'recorded', 'pos', 'bad'])
     out.attrs[GROSS_OUTPUT_ATTRS_KEY] = summary
+    if not_applicable:
+        out.attrs[GROSS_OUTPUT_NOT_APPLICABLE_KEY] = not_applicable
     return out
 
 

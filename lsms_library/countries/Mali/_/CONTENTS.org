@@ -6094,6 +6094,11 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   - Q5: no food-purchase price.  Purchases run 1.75x the farm-gate price per unit (n 161) and
     2.29x per kilogram (n 731), against Uganda's +23%.  A purchase price would value 2 of the 15
     uses of a crop never sold, so those 15 stay =no_sale_of_crop=.
+- *Ruled as built* (@ligon 2026-12-22).  The thin national rungs rank below every 10-sale
+  cell, per-kilogram ones included.  A =contradicts-gate= use is neither valued nor a donor
+  (none in this wave).  In the gross-output check, a =blank= or =contradicts-gate= use leaves
+  the totals NA, as a coded one does.  The check covers this country; Ethiopia is reported
+  not applicable (ruling Q8-5).
 - *Shipped factors* (ruling Q8-1): Mali ships no conversion table, and a
   =crop_disposition(valuation=..., shipped_factors=...)= call uses only a table the caller
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali

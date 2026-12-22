@@ -6888,8 +6888,19 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   processed form) and the catch-all labels were refused.  That is the design's count, before
   the section 12 donors; with them, 164 uses of a crop never sold remain.  Ethiopia has no crop state, so the
   state-conversion ruling (Q3) does not apply.
-- *Gross output* is not checked: Ethiopia asks no harvest-finished question, and
-  =gross_output_check= refuses it until ruling Q8-5.
+- *Gross output is not applicable* (ruling Q8-5, @ligon 2026-12-22).
+  =gross_output_check= returns no Ethiopia rows and a structured record in
+  =attrs['crop_gross_output_not_applicable']=, with a =GrossOutputNotApplicableWarning=.  It
+  does not raise.  The record gives three reasons:
+  - W1 asks no consumption (=no_consumption_asked=);
+  - W2/W3 uses include planned ones (=planned_uses=);
+  - no wave records whether the harvest was finished (=no_harvest_finished_record=).
+  In a =Feature= frame, Mali's and Burkina Faso's crops are checked and Ethiopia's rows are
+  left out.
+- *Ruled as built* (@ligon 2026-12-22):
+  - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
+  - a =contradicts-gate= use (116 here) is neither valued nor a donor;
+  - in the gross-output check, a =blank= or =contradicts-gate= use leaves the totals NA.
 - *W1 donors are inert*: no crop has both a W1 section 12 sale (Coffee, Chat/Kat, Banana,
   Hops, ...) and a W1 use row, so W1 serves the same values with or without them.
 - *Failures and strict levers.*  A valued call serving W1-W3 reads =crop_production=, and a

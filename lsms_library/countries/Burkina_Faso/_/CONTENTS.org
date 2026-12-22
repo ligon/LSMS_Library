@@ -5933,5 +5933,10 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
     1.88x per kilogram (n 396).  Only 13.4% of the per-kilogram prices fall within x1.25.  A
     purchase price would value 1 of the 38 uses of a crop never sold (=Gingembre=), so those
     38 stay =no_sale_of_crop=.
+- *Ruled as built* (@ligon 2026-12-22).  The thin national rungs rank below every 10-sale
+  cell, per-kilogram ones included.  A =contradicts-gate= use is neither valued nor a donor
+  (none in this wave).  In the gross-output check, a =blank= or =contradicts-gate= use leaves
+  the totals NA, as a coded one does.  The check covers this country; Ethiopia is reported
+  not applicable (ruling Q8-5).
 - *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
   =shipped_factors=, passed by the caller, is used as for Mali.

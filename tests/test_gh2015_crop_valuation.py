@@ -9,6 +9,8 @@ food-purchase rung is refused (Q5).  Q8-1: kilograms from a factor table only
 the caller passes (``shipped_factors=``); Q8-4: Ethiopia's section 12 sales of
 W1-W3 donate, and add no rows.
 """
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -615,8 +617,70 @@ def test_the_check_refuses_what_it_cannot_judge():
     with pytest.raises(V.GrossOutputCheckError, match='valued frame'):
         V.gross_output_check(plain)
     no_flags = valued(rows).drop(columns=['harvest_finished', 'harvest_recorded'])
-    with pytest.raises(V.GrossOutputCheckError, match='Q8-5'):
+    with pytest.raises(V.GrossOutputCheckError, match='harvest_finished'):
         V.gross_output_check(no_flags)
+
+
+def cp_for_check(rows):
+    """A crop_production carrying each record's derived harvest."""
+    crop = 'crop'
+    return pd.DataFrame([
+        dict(t=r['t'], i=r['i'], crop=r[crop], plot_id='P1', Quantity=r['Quantity'], u=r['u'],
+             Quantity_kg=None, Derivation='x::crop_production::harvest-from-dispositions')
+        for r in rows]).set_index(['t', 'i', 'crop', 'plot_id'])
+
+
+def ethiopia_valued(rows):
+    df = valued(rows).drop(columns=['harvest_finished', 'harvest_recorded'])
+    df.attrs[V.ATTRS_KEY] = {'Ethiopia': {}}
+    return df
+
+
+def test_ethiopia_is_not_applicable_with_its_three_reasons():
+    """Ruling Q8-5: a structured N/A, not an error, naming the three reasons."""
+    rows = [use('a', 'Maize', 'consumed', 1.0, value=1.0)]
+    mali = V.gross_output_check(valued(rows), cp_for_check(rows))
+    with pytest.warns(V.GrossOutputNotApplicableWarning, match='Ethiopia'):
+        out = V.gross_output_check(ethiopia_valued(rows), cp_for_check(rows))
+    assert len(out) == 0 and list(out.columns) == list(mali.columns)
+    assert out.attrs[V.GROSS_OUTPUT_ATTRS_KEY] == {}
+    rec = out.attrs[V.GROSS_OUTPUT_NOT_APPLICABLE_KEY]['Ethiopia']
+    assert rec['applicable'] is False and rec['ruling'].startswith('Q8-5')
+    assert [r['code'] for r in rec['reasons']] == [
+        'no_consumption_asked', 'planned_uses', 'no_harvest_finished_record']
+    assert rec['reasons'][0]['waves'] == ['2011-12']
+    assert rec['reasons'][1]['waves'] == ['2013-14', '2015-16']
+    assert rec['reasons'][2]['waves'] == 'all'
+    assert (rec['waves'], rec['rows']) == ([W], 1)
+    json.dumps(out.attrs)                         # parquet-safe
+    # Without crop_production too.
+    with pytest.warns(V.GrossOutputNotApplicableWarning):
+        bare = V.gross_output_check(ethiopia_valued(rows))
+    assert list(bare.columns) == list(V.gross_output_check(valued(rows)).columns)
+    # Not applicable is not a licence: an unvalued frame is still refused.
+    with pytest.raises(V.GrossOutputCheckError, match='valued frame'):
+        V.gross_output_check(ethiopia_valued(rows).drop(columns='ValuationSource'))
+
+
+def test_a_feature_frame_checks_mali_and_reports_ethiopia():
+    rows = [use('a', 'Mais', 'consumed', 1.0, value=1.0),
+            use('b', 'Mais', 'stored', 2.0, value=3.0)]
+    mali = valued(rows)
+    eth = valued([use('e', 'Maize', 'consumed', 4.0, value=5.0, finished=None,
+                      recorded=None)])
+    both = pd.concat({'Mali': mali, 'Ethiopia': eth}, names=['country'])
+    with pytest.warns(V.GrossOutputNotApplicableWarning):
+        out = V.gross_output_check(both)
+    assert set(out.index.get_level_values('country')) == {'Mali'}
+    alone = V.gross_output_check(pd.concat({'Mali': mali}, names=['country']))
+    pd.testing.assert_frame_equal(out, alone)
+    assert list(out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]) == ['Mali']
+    rec = out.attrs[V.GROSS_OUTPUT_NOT_APPLICABLE_KEY]['Ethiopia']
+    assert rec['rows'] == 1 and len(rec['reasons']) == 3
+    # A country with no flags and no ruling is still refused.
+    other = pd.concat({'Mali': mali, 'Burkina_Faso': eth}, names=['country'])
+    with pytest.raises(V.GrossOutputCheckError, match='Burkina_Faso'):
+        V.gross_output_check(other)
 
 
 def test_a_gate_no_use_contributes_zero_and_never_makes_a_crop_partial():
@@ -723,8 +787,11 @@ def test_the_check_on_the_served_frames(country):
         rec = summary[name]
         assert sum(rec['value_class'].values()) == rec['crops']
         assert rec['gap']['parts_unvalued'] == rec['parts'] - rec['parts_valued']
-    with pytest.raises(V.GrossOutputCheckError):
-        V.gross_output_check(ll.Country('Ethiopia').crop_disposition(valuation='sale_price'))
+    with pytest.warns(V.GrossOutputNotApplicableWarning):
+        eth = V.gross_output_check(ll.Country('Ethiopia').crop_disposition(valuation='sale_price'))
+    rec = eth.attrs[V.GROSS_OUTPUT_NOT_APPLICABLE_KEY]['Ethiopia']
+    assert len(eth) == 0 and rec['applicable'] is False and len(rec['reasons']) == 3
+    assert rec['waves'] == ['2011-12', '2013-14', '2015-16', '2018-19', '2021-22']
 
 
 @pytest.mark.requires_s3
