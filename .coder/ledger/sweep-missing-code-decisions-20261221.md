@@ -309,8 +309,12 @@ Notes on the "other cells moved" column, each traced:
   0 of 45; `framework_imports_fingerprint` 0 of 38.
 - `8012e0484` vs `8b9ee3507` (the Nigeria non-food pin and the Benin
   `derivations.yml` repair; `out/mcd-hp4/cmp.txt`): 0 of 559, 0 of 2,345, 0 of
-  45, 0 of 38.  Base vs `8b9ee3507` is the same 389 / 1,755 / 0 / 0.  The
-  commits after `8b9ee3507` touch only this ledger.
+  45, 0 of 38.  Base vs `8b9ee3507` is the same 389 / 1,755 / 0 / 0.  After
+  `8b9ee3507` only `77151c9f0` touches the library tree, and only two
+  `CONTENTS.org` files (GhanaLSS, Senegal), which are not build inputs: the
+  probe already measured that: `h2` (`f7704b042`) -> `8012e0484` edits the
+  CONTENTS of Benin, CIV, Ethiopia, GhanaLSS, Niger and Tanzania and moved
+  Ethiopia alone (its `ethiopia.py`).  The other later commits touch only this ledger.
 - `1f07913fc` (before the two relays) vs head: Benin, Burkina, CIV, Ethiopia,
   GhanaLSS, Nigeria, Panama, Uganda only (174 tables, 1,015 waves).  The
   `ehcvm.py` edit moves no hash of the other EHCVM countries (Mali, Niger,
@@ -420,6 +424,15 @@ Notes on the "other cells moved" column, each traced:
   The 15 files holding the 31 failures, rerun at `8b9ee3507` (`out/mcd-tC`, the
   same assembled root): 1,265 passed, 1 skipped, 0 failed.  The three timed-out
   tests run alone (`-p no:cacheprovider -rs`): 7 passed, none skipped.
+  At `24d4f68f1` (after the CONTENTS move; `out/mcd-tE`, the same root, `-rs`):
+  the lane's 7 test files, `test_derivations`, `test_gh1983_review_fixes`,
+  `test_missing_codes` and the 7 tests that open a CONTENTS file (cache-hash
+  invalidation, catalog, `test_ehcvm_7day`, `test_ghanalss_12b`, metric
+  decimal comma, Senegal paquet, notes): 724 passed, 0 skipped, 0 failed, so
+  the `@requires_s3` served tests ran.  A strict duplicate-key load of the
+  22 YAML files the branch changes: 0 duplicates (`missing_codes.py` reads
+  decision files with `yaml.safe_load`, which would keep the last of two
+  keys silently, so this is checked here rather than by the loader).
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
 Run at `8012e0484` (`scripts-mcd/mt3.txt`), at `687f5b840` (`mt4.txt`) and at
@@ -547,7 +560,8 @@ Measured cold, base `ca9424412` against head, in private roots:
   its reason in #2161's narrowed body), the six values that became a column
   maximum once the code above them was decoded (left to tier C by ruling),
   and Mali 2018-19 `plot_labor.PersonDays` 999, a sum kept at base too.
-- Hashes, base against head: all and only the 19 countries move (389 of 559
+- Hashes, base against `8b9ee3507` (later commits change only CONTENTS and
+  the ledger, neither a build input): all and only the 19 countries move (389 of 559
   tables, 1,755 of 2,345 waves); 0 of 45 build-transform and 0 of 38
   framework fingerprints.  The `ehcvm.py` edit moves no hash of another
   EHCVM country.  Alone, the Mali text commit moves nothing, item 4 moves
@@ -560,6 +574,9 @@ Measured cold, base `ca9424412` against head, in private roots:
   repaired in `8b9ee3507`; 1 was the Nigeria 2010Q3 non-food total, moved by
   exactly the decoded 999 and re-pinned; 3 were subprocess timeouts under load.
   The 15 files holding them, rerun at `8b9ee3507`: 1,265 passed, 0 failed.
+  At the final code head, the lane's files, the registry and
+  count-pin tests and every test that opens a CONTENTS file: 724 passed, 0
+  skipped.  A strict duplicate-key load of the 22 changed YAML files: none.
   Mutants: each ruling's decision or code path, removed or reverted, fails its
   tests (ledger §7).
 
