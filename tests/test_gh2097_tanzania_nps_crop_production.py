@@ -445,3 +445,43 @@ def test_served_short_rains_records_without_a_short_rains_plot(served):
     missing = anywhere[anywhere["_merge"] == "left_only"]
     assert missing.groupby(["t", "season"]).size().to_dict() == {
         ("2008-09", "annual"): 10, ("2008-09", "short rains"): 2, ("2014-15", "annual"): 1}
+
+
+# S2-Q4 on the releases: rows whose end-month code is masked, per section, from
+# the build report of the cold build (2026-12-22).  Rounds 1-2 code the tree-crop
+# month 0, rounds 3-4 and Extended 99; 4A and 4B use 0 in every round.
+MASKED = {
+    ("2008-09", 76): {"4A": {"0": 84}, "4B": {"0": 87}, "6A": {"0": 1159}, "6B": {"0": 1232}},
+    ("2010-11", 1050): {"4A": {"0": 34}, "4B": {"0": 6}, "6A": {"0": 1643}, "6B": {"0": 2236}},
+    ("2012-13", 2252): {"4A": {"0": 32}, "4B": {"0": 15}, "6A": {"99": 1563}, "6B": {"99": 2226}},
+    ("2014-15", 2862): {"4A": {"0": 23}, "4B": {"0": 29}, "6A": {"99": 851}, "6B": {"99": 1218}},
+    ("2014-15", 3455): {"4A": {"0": 11}, "4B": {"0": 6}, "6A": {"99": 238}, "6B": {"99": 342}},
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("wave", ["2008-09", "2010-11", "2012-13", "2014-15"])
+def test_release_month_codes_are_masked_before_parsing(wave):
+    from lsms_library.datetime_parse import DatetimeParseWarning
+    sources, country, cover, updated_ids = C._original_sources(wave)
+    for source in sources:
+        frames, cover_keys, ambiguous = C._round_frames(source, country, cover, updated_ids)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            out, report = C.round_crop_production(source, frames, cover_keys, C.crop_labels(), ambiguous)
+        assert not [w for w in caught if issubclass(w.category, DatetimeParseWarning)]
+        got = {s: report["sections"][s]["month_masked"] for s in ("4A", "4B", "6A", "6B")}
+        assert got == MASKED[(wave, source.catalog)]
+        assert out["harvest_month"].dropna().between(1, 12).all()
+
+
+@pytest.mark.requires_s3
+def test_served_strict_warm_read_passes(served, monkeypatch):
+    # S2-Q4: no date report warns, so a warm read under LSMS_DATE_STRICT=1
+    # (which replays the build's date reports) serves the same frame.
+    frame, _ = served
+    monkeypatch.setenv("LSMS_DATE_STRICT", "1")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        strict = ll.Country("Tanzania").crop_production()
+    pd.testing.assert_frame_equal(strict, frame)

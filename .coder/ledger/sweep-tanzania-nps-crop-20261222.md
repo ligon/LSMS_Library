@@ -894,8 +894,27 @@ Scripts `scripts-tzcrop/b1.py`-`b9.py`, `tgt5.sh`, `suite7.sh`,
 `fertilizer_rate` equal on every wave (`out/tzcrop-cmp-xf.json`); `yield_kg`
 moves with `crop_production`.
 
+**Other countries (`data_info.yml`).** The hash probe cannot see that file,
+so `xc.py` builds `crop_production` cold for Uganda, GhanaSPS (which already
+serves `annual`) and Malawi (no season level), and
+`Feature('crop_production')` over the three plus Tanzania, at base and at
+`8edf89b3f` (`xc-6b61`, `xc-8edf`, compared by `cmp_xc.py`): the three
+Country frames are EQUAL (156,351, 25,109, 196,947 rows). In the Feature
+frame the other countries' 378,407 rows are equal in every value; the new
+`SourceMember` column is NA on all of them, and the assembled `season`
+level's dtype is `string` (NA) where it was `str` (NaN), because Tanzania now
+contributes the level. `test_feature_canonical_index.py`, which skipped in
+the suites ("fewer than three crop_production caches are warm"), run against
+the warm `xc-8edf` root: `fci`.
+
+**`LSMS_BUILD_BACKEND=make`** (`mk.py`, cold, all waves): base serves 16,978
+rows, head 89,177, and head's frame equals the default backend's (`b9`)
+exactly (`cmp_mk.py`).
+
 **Merge-tree** (8edf89b3f, `git merge-tree --write-tree`, mirror refs fetched
-2026-12-22): clean against `origin/development` (`094e4e68c`) and every
+2026-12-22): clean against GitHub development `98a72e59d` (via
+`dev98a7.bundle`; `gh api` gives the same SHA), against the mirror's
+`origin/development` (`094e4e68c`) and every
 `origin/sweep/*` branch touching Tanzania or `data_info.yml` except two.
 `sweep/framework-20261220` conflicts in its own ledger and `AGENTS.md`,
 already against stage 1 (`dfcf0b048`); stage 2 does not touch either.
@@ -929,6 +948,20 @@ file only. Rejected alternative (probe `hdp`): registering the round months
 in `_INTERNAL_MONTH_OPERANDS` moves 86/559 and 389/2,345 across 29 countries
 (every `interview_date`, all Tanzania, Ethiopia via `fwimp`) and `btf` for
 `<all>` and `interview_date`.
+
+**Tests at `8edf89b3f`** (`t8`, `suite7.sh`, 50 files): 2,213 passed, 24
+skipped (warm-cache gates), 0 failed. The Tanzania test in
+`test_quantity_screen.py` skipped there (no warm 2020-21 parquet); it ran
+warm in `qs` on the same content and passed.
+
+**Month masks on real data (advisor review).** Added after `8edf89b3f`:
+`test_release_month_codes_are_masked_before_parsing` (each release rebuilt
+from its members: the per-section masked counts of the table in CONTENTS,
+no `DatetimeParseWarning`, every served month 1-12) and
+`test_served_strict_warm_read_passes` (a warm read under
+`LSMS_DATE_STRICT=1` equals the served frame). Head: 23 passed (`md-head`).
+The month-mask mutant now fails 7 (both new tests, every wave), the rounds
+3-4 code mutant 5 (rounds 3 and 4, and the strict read): `md-*`.
 
 **Tests.** `tgt5.sh` (gh2097 crop, the three #1831 crop files, gh1287,
 gh1045 parse_datetime, gh637, gh1457), `t6`: 392 passed, 2 skipped.
@@ -1154,7 +1187,8 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > build report. Buyer kilograms (`s5bq5`, `s5bq7`) are not served; the 42
 > sales whose buyer kilograms are 100 times their total are untouched.
 >
-> Ships with PR #NNNN; this issue can close when it merges. CONTENTS:
+> Ships with PR #NNNN; whether that closes this issue is left to the
+> coordinator. CONTENTS:
 > "crop_production: both seasons, NPS rounds 1-4 (GH #2097)" and the
 > dated note on the #2201 entry.
 >
