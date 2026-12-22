@@ -134,7 +134,7 @@ Who is asked, from the released answers:
   So a missing agriculture record never stands in for a No there; the No is on Module X.
 - IHS6: X09b is asked "if No to X03 and X05" (X9a).
   Of the 3,155 rows with both No, 2,910 answer (307 Yes, 2,603 No) and 245 are blank; X09b is blank on all 9,733 other rows.
-  Of the 245, 177 are refreshed households whose answer is on the panel copy as X19b; the other 68 are =no-answer= (measured at the build, 2026-12-21).
+  Of the 245, 177 are refreshed households, whose X09b is blank in this file: on the panel copy 169 of them answer X19b and 8 are routed there and blank; the other 68 are =no-answer= (measured at the build, 2026-12-21).
   So 0 rows answer X09b without the routing, and 68 are routed and blank.
 
 The panel variable numbers move between waves and are not the printed numbers.
@@ -416,7 +416,7 @@ In Nigeria W4 and W5, =sect11a= repeats every PP cover item; agreement was measu
 | =yes= | the coded Yes | everywhere |
 | =no= | the coded No | the instruments that release it |
 | =not-asked= | a released routing variable, read against the printed skip, shows the household was not asked | Malawi IHS3 X01 (3,246 / 9,021); IHPS 2013-14 =qx_type= for fishing (1,967 / 2,033); IHS6 X09b (9,733); Nigeria W5 =ag1a= = No for =ag1b= (1,662 on the cover, 1,655 in =sect11a=); Tanzania 2014-15-EXT Q5 for =ag_filters= (362); UNPS Section 19 = No for the agriculture form's gates, where the gate is blank (in 2009-10, 5 and 4 Section 19 No households answer 4A / 4B Yes; those are served as answered); a Section 19 Yes household with no =AGSEC1= row is =unobserved=, not =not-asked= |
-| =no-answer= | asked, and the cell is blank: the form asks every household (UNPS Section 19, Malawi Module X, the Nigeria cover, Tanzania U-2) or a released routing variable sends the household to the question | UNPS 2019-20 =s19q01= 21 (every cover household has response status 1); Malawi IHS6 X09b 68 (the 245 blank less 177 answered on the panel copy); Tanzania 2020-21 U-2 1 |
+| =no-answer= | asked, and the cell is blank: the form asks every household (UNPS Section 19, Malawi Module X, the Nigeria cover, Tanzania U-2) or a released routing variable sends the household to the question | UNPS 2019-20 =s19q01= 21 (every cover household has response status 1); Malawi IHS6 X09b 68 (the 245 blank less the 177 refreshed households, served from the panel copy); Tanzania 2020-21 U-2 1 |
 | =conflict= | one household, one question, released rows that disagree | measured 0 in every case checked (EHCVM =s16a= parcels; the five "released twice" cases); the Nigeria PH =secta= / =sectaa= pairs were not checked (section 1.5) |
 
 A sixth state is needed, and I do not decide it (open question 1).

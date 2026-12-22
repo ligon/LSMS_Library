@@ -879,7 +879,8 @@ livestock), not in a Module X, and =sec_x.dta= there is gifts.
   so their dimba rows have no =Season=.  2024-25 panel =hh_x04= is blank on all 2,763 (the
   build asserts it), and the season is read from X14's wording, 2024.
 - *2024-25 blank keys.*  The 3,296 =hh_mod_x= rows with blank =case_id= (every one X03 = 2) are
-  bridged through the cover's =HHID= exactly as recorded in this file at =5616b44a1= (GH #2185;
+  bridged through the cover's =HHID= exactly as PR #2233 records it for GH #2185 (branch
+  =sweep/agw-docs-20261221=, commit =5616b44a1=, not merged at this writing;
   =farm_participation.bridge_ids= refuses an unreached row, a shared id and a disagreement
   with a keyed row).  They hold 141 / 628 / 741 / 117 Yes answers to X05 / X06 / X07 / X09 and
   every X09b answer, so dropping them would have dropped every past-5-seasons answer.
@@ -893,15 +894,16 @@ livestock), not in a Module X, and =sec_x.dta= there is gifts.
   or dimba seasons", asked if No to X03 and X05 / X10 and X14), served =Retrospective= True at
   =t= 2024-25 with =reference= =past_5_seasons=.  X09b: 307 Yes, 2,603 No, 68 routed and blank
   (=no-answer=), 0 answered without the routing.  X19b: 95 Yes, 557 No, 26 routed and blank.
-  The note's "245 blank" for X09b is these 68 plus 177 of the 815, whose answer is on the panel
-  copy.  X09c / X19c (which of the five seasons; six boxes against five printed options) are
+  The note's "245 blank" for X09b is these 68 plus 177 of the 815, served from the panel copy
+  (169 of them answer X19b; 8 are routed there and blank).  X09c / X19c (which of the five seasons; six boxes against five printed options) are
   withheld (ruling 10).
-- Not built and recorded for stage 2: the 2024-25 form prints a Panel B fishing question (X18)
-  the panel file does not hold; the 2024-25 X03 wording excludes permanent-crop plots; the
-  fishing wording changes (=fishing= in 2024-25, "fishing, fish processing or fish trading"
-  in 2019-20, =fishing_or_fish_trading= elsewhere).
+- The fishing wording changes: "fishing or fish trading" (IHS3, IHS4), "fishing, fish
+  processing or fish trading" (IHS5), both served =fishing_or_fish_trading= (the note's union
+  token, ruling 12), and IHS6's "fish hunting / capture or fish farming", served =fishing=.
+- Not built, for stage 2: the 2024-25 form prints a Panel B fishing question (X18) the panel
+  file does not hold; the 2024-25 X03 wording excludes permanent-crop plots.
 
-*Counts.*  Every per-question Yes / No / blank count of the design note's section 1.3 table is
+*Counts.*  Every per-question Yes / No / blank count of the design note's section 1.2 table is
 reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=);
 no household of any cover is out of the spine (=_/farm_participation_spine.json=: the covers
 are the =_filt= files, interviewed households only, and IHPS =interview_status= holds only

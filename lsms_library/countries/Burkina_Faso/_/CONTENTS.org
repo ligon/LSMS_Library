@@ -868,8 +868,9 @@ hivernale 2021/22?"): =activity= =crops=, =reference= =campaign=, =instrument= =
 =Season= 2021/22.  Built by =2021-22/_/farm_participation.py= from =s16a_me_bfa2021= in BOTH
 folders: the panel (=Data/Panel=, 3,227 households, =i= the country =i=) and the cross-section
 (=Data/Cross_Section=, WB 6277, 7,176 households, =CS_= ids).  Cold build: 6,469 Yes, 3,934
-No (2,817 cross-section + 1,117 panel, the explicit No of the six-cell table recorded in this
-file at =e92cd6f77=, GH #2186), 10,403 households, each with a =v=.  Every interviewed cover
+No (2,817 cross-section + 1,117 panel, the explicit No of the six-cell table PR #2233 adds to
+this file for GH #2186: branch =sweep/agw-docs-20261221=, commit =e92cd6f77=, not merged at
+this writing), 10,403 households, each with a =v=.  Every interviewed cover
 household (=s00q08= 1 or 2; none is 3 "Non rempli") has an =s16a= row, so none is
 =unobserved= and the spine has no household outside the cover
 (=_/farm_participation_spine.json=, asserted by the build).
