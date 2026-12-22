@@ -6030,3 +6030,34 @@ row, of which 716 carry the crop's sale, so the row must never be dropped.
 =data_scheme.yml= a country one: every Mali table re-warms (24 of 24 existing
 =_table_cache_hash=, and 24 of 96 =Wave._input_hash=, all 2021-22), and no other
 country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.
+
+* 2026-12-22 -- 2021-22 =crop_disposition=: harvest flags, Site Q, valuation (GH #2015, #2263, #2264)
+
+Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-20261222.md=.
+
+- *Harvest flags* (ruling Q7 (a)).  =harvest_finished= (every =s16c= line of the household
+  and crop answers =s16cq11= "Oui") and =harvest_recorded= (some line records =s16cq16a= or
+  =s16cq16c=) are repeated on each use row.  #2015's filter now reads from the served frame:
+  4,528 household-crops, 3,360 with one unit and 1,168 with more.  Every Mali table re-warmed
+  for the two columns (25 of 562 =_table_cache_hash=).
+- *The uses asked* (#2264): =_/crop_disposition_uses.yml= records, per wave, each use's
+  question and gate; =attrs['crop_disposition_uses']= serves it for the waves served.
+- *Site Q* (#2263) names six rows on a default read, all of them sales, served as recorded:
+  two sales of 7,500 =Sac (100 Kg)= (potato and sweet potato, 240x the sold-sack p90 of 31.2),
+  a 5 kg cotton sale (160x below the p10 of 800), and three sale kilograms (1,150,000 kg of
+  groundnut, 437,500 and 400,000 kg of rice).  Under =LSMS_QUANTITY_STRICT=1= the wave raises.
+- *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=).  Mali's
+  =cluster_features= has no =District=, so the ladder is =v= -> =Region= -> national, with a
+  =ValuationLadderWarning=.  Of 9,317 positive consumed, given and stored uses, 7,673 are
+  valued (82.4%): 1,342 at the household's own sale and 481 at a national median of fewer than
+  10 sales.  Of the other 1,644, 924 are a crop sold in the use's state but in another unit,
+  on a use with no kilograms (#2261's price-implied kilograms are aimed at these); 705 are a
+  crop never sold in the use's state; 15 are a crop never sold.  41 sales bear the F4 sack
+  signature (15 one sack's weight, 30 the count typed as kilograms, 4 both), and none
+  donates a price per kilogram (ruling Q6 (b)).  The 6 priced sales Site Q names donate
+  nothing.
+- *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit
+  crops equal =crop_production='s =harvest-from-dispositions= harvest.  Of the 1,168
+  multi-unit crops, 854 are fully valued, 259 partly and 55 not at all.  Their 451 unvalued
+  uses hold, in native units, mostly =Unité= (3,214), =Cart (donkey)= (595), =Baignoire= (344)
+  and =Panier= (336.5).

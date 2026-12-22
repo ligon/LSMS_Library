@@ -5883,3 +5883,34 @@ the row must never be dropped.
 =data_scheme.yml= a country one: every Burkina Faso table re-warms (25 of 25
 existing =_table_cache_hash=, and 25 of 75 =Wave._input_hash=, all 2021-22), and
 no other country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.
+
+* 2026-12-22 -- 2021-22 =crop_disposition=: harvest flags, Site Q, valuation (GH #2015, #2263, #2264)
+
+Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-20261222.md=.
+
+- *Harvest flags* (ruling Q7 (a)).  =harvest_finished= (every =s16c= line of the household
+  and crop answers =s16cq11= "Oui") and =harvest_recorded= (some line records =s16cq16a= or
+  =s16cq16c=) are repeated on each use row.  #2015's filter now reads from the served frame:
+  6,209 household-crops, 3,952 with one unit and 2,257 with more.  Every Burkina Faso table
+  re-warmed for the two columns (26 of 562 =_table_cache_hash=).
+- *The uses asked* (#2264): =_/crop_disposition_uses.yml= records, per wave, each use's
+  question and gate; =attrs['crop_disposition_uses']= serves it for the waves served.
+- *Site Q* (#2263) names, on a default read, served as recorded: a stock of 1,500 =Sac gros=
+  of groundnut (214x the stored p90 of 7); a 0.5 kg cotton sale (976x below the p10 of 488);
+  sesame sale kilograms of 44,000 in =Plat yorouba= (204x); three 1 kg cotton sales
+  (464x below).  Under =LSMS_QUANTITY_STRICT=1= the wave raises.
+- *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=), ladder =v= ->
+  =District= -> =Region= -> national.  Of 12,212 positive consumed, given and stored uses,
+  10,321 are valued (84.5%): 1,678 at the household's own sale and 1,742 (14.3%) at a national
+  median of fewer than 10 sales.  Of the other 1,891, 1,649 are a crop sold in the use's state
+  but in another unit, on a use with no kilograms; 203 a crop never sold in the use's state; 38
+  a crop never sold; 1 the stock Site Q names.  The 19 =coded= and 8 =gate-yes-blank= uses are
+  not valued (=not_reported=).  No sale bears the F4 sack signature (its sacks state no mass);
+  the 4 priced sales Site Q names donate nothing.
+- *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,952 one-unit
+  crops equal =crop_production='s =harvest-from-dispositions= harvest; the #2202 three, which
+  =crop_production= derives over an unknown stock, are outside the filter and have no total
+  here.  Of the 2,257 multi-unit crops, 1,508 are fully valued, 630 partly and 119 not at all.
+  Their 1,031 unvalued uses hold, in native units, mostly =Autres (à préciser)= (3,702), =Sac
+  gros= (1,780) and =Unité= (1,665).  Only 853 of these crops' 5,854 uses that are not a known
+  zero carry kilograms.

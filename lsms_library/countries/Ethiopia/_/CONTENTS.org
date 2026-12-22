@@ -6813,3 +6813,32 @@ no other country's beyond Mali's and Burkina's (their own tables).  Every
 existing Ethiopia table is frame-equal to base (24 of 24).  Tests:
 =tests/test_crop_disposition.py=.  Ledger:
 =.coder/ledger/sweep-crop-disposition-20261221.md=.
+
+* 2026-12-22 -- =crop_disposition=: Site Q and valuation (GH #2015, #2263, #2264)
+
+Rulings @ligon 2026-12-22 (Q8: value Ethiopia too).  Ledger:
+=.coder/ledger/sweep-crop-disposition-value-20261222.md=.
+
+- *The uses asked* (#2264): =_/crop_disposition_uses.yml= records, per wave, each use's
+  question and gate (a test holds it equal to =ethiopia_crop_disposition.WAVES=);
+  =attrs['crop_disposition_uses']= serves it for the waves served.  The per-wave build
+  diagnostics (=records=, =stray_units_behind_gate_no=, ...) are still lost in the
+  concatenation: carrying them would move every Ethiopia hash.
+- *Site Q* (#2263) on a default read, served as recorded.  Lower tail, =Quantity=: 39 rows in
+  2011-12 and 9 in 2013-14, kilograms of 0.001 to 0.02 (stored barley 0.001 kg against a p10
+  of 15).  Upper tail, =Quantity=: 6 in 2015-16 (consumption of 1,280 quintals of sorghum and
+  750 of wheat), 6 in 2018-19 (8,190 medium =Madaberia= of maize consumed), 2 in 2021-22
+  (12,000 kg of bananas and 3,225 quintals of coffee sold).  =Quantity_kg=: 1 in 2013-14
+  (8,500 kg of maize seed in =Kunna=).  Every wave raises under =LSMS_QUANTITY_STRICT=1=.
+- *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=), ladder =v= ->
+  =District= -> =Region= -> national.  Positive non-sale uses valued: 2011-12 14,652 of 14,709
+  (99.6%), 2013-14 23,210 of 23,312 (99.6%), 2015-16 18,007 of 19,540 (92.2%), 2018-19 13,048
+  of 15,117 (86.3%), 2021-22 10,046 of 11,342 (88.6%).  W1 and W2 record kilograms on almost
+  every use, so the per-kilogram ladder reaches them; from W3 the largest unvalued class is a
+  crop sold in the use's state but in another unit, on a use with no kilograms (1,246 to 1,971
+  per wave).  A national median of fewer than 10 sales values 18-25% of the uses from W3, 1.4%
+  before.  The 116 =contradicts-gate= uses (60, 55, 1) are neither valued nor donors.
+- *Gross output* is not checked: Ethiopia asks no harvest-finished question, and
+  =gross_output_check= refuses it until ruling Q8-5.
+- *Cost*, warm: a valued call adds 5.6 s to a 3.5 s read; Site Q adds about 0.33 s to every
+  read of the table.
