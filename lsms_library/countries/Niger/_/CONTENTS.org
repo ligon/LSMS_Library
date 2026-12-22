@@ -1194,7 +1194,24 @@ measured, under =Area='s GH #327 clamp, so a recorded 0 or a reading above
 1,000 ha is NA there, as =Area= is.  It never takes the estimate, and where it
 is served it equals =Area=.  =Area= itself does not move.  Both columns are
 declared for Niger only (optional); the canonical schema declares
-=MeasuredArea= and not =GPSMeasured=.  Counts are in the GH #2187 section.]
+=MeasuredArea= and not =GPSMeasured=.  Served (cold, private root):
+
+| | 2018-19 | 2021-22 |
+|-+-+-|
+| =GPSMeasured= True / False / NA | 6,026 / 658 / 0 | 4,594 / 1,133 / 2 |
+| =MeasuredArea= served | 6,004 | 4,590 |
+| flagged, =MeasuredArea= NA, =Area= from the estimate (no reading) | 2 | 4 |
+| flagged, =MeasuredArea= and =Area= NA (5 zeros, 8 above 1,000 ha, 7 no reading and no estimate) | 20 | 0 |
+| =MeasuredArea= median, max (ha) | 1.21, 776.29 | 1.23, 37.73 |
+
+/Not adjudicated: the scale of some 2018-19 readings./  Of the 2018-19
+readings on parcels flagged measured, 22 exceed 100 ha (8 exceed 1,000 and are
+NA), and 26 at or under 1,000 ha are more than 1,000 times the farmer's
+estimate; in 2021-22 none exceeds 100 ha and one is over 1,000 times the
+estimate.  That is the pattern Benin records as square metres in a hectare
+field (=Benin/_/CONTENTS.org=, "=s16aq47= holds two scales").  =Area= has
+served these readings since GH #167; =MeasuredArea= now serves the same
+values.  Open question in the lane ledger.]
 
 NIGER-SPECIFIC: the 2021-22 instrument adds =s16aq10= code 7 =
 Co-propriétaire (co-ownership), mapped to =owned=; 2018-19 has codes
@@ -1202,7 +1219,8 @@ Co-propriétaire (co-ownership), mapped to =owned=; 2018-19 has codes
 EHCVM s16a records no decimal-degree parcel GPS.  Pre-EHCVM ECVMA waves
 (2011-12, 2014-15) use a different agriculture instrument and are out of
 scope for this recipe; since 2026-12-21 they serve Section 1's parcel areas
-under the same rule (GH #2187, below).
+under the same rule, and its tenure, soil and water answers through their
+own code maps (GH #2187, below).
 
 * Prices: what Niger can and cannot compare (2026-09-08)
 
@@ -5857,16 +5875,18 @@ by meaning:
 - =TenureSystem=: titre foncier -> freehold, certificat coutumier ->
   customary; an attestation de vente, another document or none implies no
   regime and is NA *although the question was answered*, as in EHCVM
-  (=harmonize_tenure_system=).  This is the one place the rule is not "NA
-  only where not asked".
+  (=harmonize_tenure_system=).  This is one of two places where an answered
+  question is served NA; =Irrigated= is the other.
 - =SoilType=: sableux, limoneux, argileux, glacis, autre -> sandy, loam, clay,
   hardpan, other (the EHCVM =s16aq18= categories); 9 manquant -> NA.
 - =Irrigated=: True if any water source the wave asks is a cours d'eau, puits,
   forage or barrage; False if the rainy-season (2014-15: main) source is rain
   and there is no other (2011-12: contre-saison "non concerné"; 2014-15: no
   other source used).  An "autre" source, non concerné and manquant do not say
-  whether the parcel is irrigated: NA.  All 71 2014-15 "non concerné" parcels
-  are not worked this season (=AS01Q38= 2).
+  whether the parcel is irrigated: NA (55 and 76 answered parcels, below;
+  EHCVM's =s16aq17= has no "autre" code, and serves False for every
+  non-irrigation answer).  All 71 2014-15 "non concerné" parcels are not
+  worked this season (=AS01Q38= 2).
 
 | | 2011-12 | 2014-15 |
 |-+-+-|
@@ -5889,11 +5909,11 @@ source.  2014-15's: 71 non concerné, 2 "autre", 2 manquant, 1 rain with an
 |-+-+-|
 | Section 1 parcels (households) | 6,664 (2,339) | 5,634 (2,168) |
 | rows served | 6,664 | 5,634 (5,630 before the Section 1 attributes) |
-| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,708 / 1,818 / 104 |
-| flagged measured with no reading (code + zero) | 136 (39 + 97) | 207 (35 + 172) |
+| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,707 / 1,819 / 108 |
+| flagged measured with no reading (code + zero) | 136 (39 + 97) | 208 (36 + 172) |
 | =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 19 (15 of 5,630 before) |
 | =AreaSelfReported= | 6,499 | 5,460 |
-| =Area= median, max (ha) | 1.00, 98.40 | 1.17, 99.9998 |
+| =Area= median, max (ha) | 1.00, 98.40 | 1.17, 98.99 |
 
 2014-15 served 5,630 of 5,634 parcels until the Section 1 attributes were
 mapped: four carry flag code 9 and no area, so every column was NA and the
@@ -5920,11 +5940,14 @@ spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
 Site C's =ClusterIdentityWarning=.
 
 *What a consumer now sees* (cold, private roots, base =8034b77db= against
-=530a26f76=).  Every other Niger table is frame-equal, and the EHCVM rows of
-=plot_features= are equal on base's columns.  =farm_size= gains 2011-12
-(2,302 households, median 3.94 ha) and 2014-15 (2,140, 3.64 ha);
-=yield_kg(crop_production, plot_features)= gains 5,070 and 4,062 rows
-(median 108.8 and 252.0 kg/ha); the EHCVM values are unchanged.
+=530a26f76=, and again against =81a9bb5ec= after the second rulings).  Every
+other Niger table is frame-equal, and the EHCVM rows of =plot_features= are
+equal on base's columns (they add =MeasuredArea= and =GPSMeasured=).
+=farm_size= gains 2011-12 (2,302 households, median 3.94 ha) and 2014-15
+(2,140, 3.64 ha; total 13,697.70 ha, 92.00 ha less than at =530a26f76=, the
+999,998 parcel); =yield_kg(crop_production, plot_features)= gains 5,070 and
+4,062 rows (median 108.8 and 252.0 kg/ha); the EHCVM values are unchanged.
+Site Q's lower-tail counts (10 and 8) did not move.
 
 *Not changed.*  =country.py='s ECVMA absence proof (=_owned_mixed_wave_absences='s
 Niger branch, =_niger_ecvma_plot_features_answer=) and the country compiler
