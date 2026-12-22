@@ -9020,8 +9020,12 @@ def farm_size(plot_features, *, area_col='Area'):
 def nb_plots(plot_features):
     """Number of plots per household (WB ``nb_plots``).
 
-    MECHANICAL reduction (GAP 6 below-the-line).  Counts ``plot_features``
-    rows per household.
+    MECHANICAL reduction (GAP 6 below-the-line).  Counts the distinct
+    ``plot_id`` (or ``plot``) values per household and wave, so a plot
+    described once per season (Tanzania's ``season`` level, GH #2097) counts
+    once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
+    still counted once, as each such row was before; without a plot level
+    the count is of rows.
 
     Parameters
     ----------
@@ -9041,10 +9045,19 @@ def nb_plots(plot_features):
     countries populate ``nb_plots`` directly.
     """
     df = plot_features
-    group_by = [n for n in ['t', 'i'] if n in (df.index.names or [])]
+    names = list(df.index.names or [])
+    group_by = [n for n in ['t', 'i'] if n in names]
     if not group_by:
         raise ValueError("plot_features must have 't' and/or 'i' levels")
-    count = df.groupby(group_by).size()
+    plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    if plot is None:
+        count = df.groupby(group_by).size()
+    else:
+        keys = df.index.to_frame(index=False)[group_by + [plot]]
+        unkeyed = keys[plot].isna()
+        count = keys[~unkeyed].drop_duplicates().groupby(group_by).size()
+        if unkeyed.any():
+            count = count.add(keys[unkeyed].groupby(group_by).size(), fill_value=0).astype('int64')
     return count.to_frame('Nb_plots').sort_index()
 
 

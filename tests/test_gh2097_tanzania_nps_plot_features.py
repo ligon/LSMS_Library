@@ -17,6 +17,7 @@ import yaml
 import lsms_library as ll
 from lsms_library.derivations import derivation_records, resolve_callable
 from lsms_library.paths import countries_root
+from lsms_library.transformations import nb_plots
 from lsms_library.yaml_utils import load_yaml
 from lsms_library.countries.Tanzania._ import tanzania_nps_plots as T
 
@@ -429,6 +430,39 @@ def test_served_tenure_by_wave(served):
     # Ownership comes from the code, not the label: part_owned is owned, use_right is not.
     assert f.loc[f["Tenure"] == "part_owned", "Owned"].astype("boolean").eq(True).all()
     assert f.loc[f["Tenure"] == "use_right", "Owned"].astype("boolean").eq(False).all()
+
+
+def test_nb_plots_counts_a_plot_once_per_household_and_wave():
+    # Ruling S2-Q10 (2026-12-22): distinct plot_id per (t, i), so a plot described
+    # in both seasons counts once.  A row with no plot key still counts once.
+    idx = pd.MultiIndex.from_tuples([
+        ("h1", "2008-09", "1", "long rains"), ("h1", "2008-09", "1", "short rains"),
+        ("h1", "2008-09", "2", "long rains"), ("h2", "2008-09", "1", "short rains"),
+        ("h2", "2010-11", "1", "long rains"), ("h3", "2010-11", None, "long rains"),
+        ("h3", "2010-11", None, "short rains")], names=["i", "t", "plot_id", "season"])
+    got = nb_plots(pd.DataFrame({"Area": range(7)}, index=idx))
+    assert got.index.names == ["t", "i"] and str(got["Nb_plots"].dtype) == "int64"
+    assert got["Nb_plots"].to_dict() == {
+        ("2008-09", "h1"): 2, ("2008-09", "h2"): 1, ("2010-11", "h2"): 1, ("2010-11", "h3"): 2}
+    # Without a plot level the count is of rows, as before.
+    flat = pd.DataFrame({"Area": range(3)}, index=pd.MultiIndex.from_tuples(
+        [("h1", "2008-09"), ("h1", "2008-09"), ("h2", "2008-09")], names=["i", "t"]))
+    assert nb_plots(flat)["Nb_plots"].tolist() == [2, 1]
+
+
+# Sum of nb_plots by wave over served plot_features, cold build 2026-12-22 (S2-Q9
+# and S2-Q10): 40,753 plot-seasons, 33,286 plots.  Counting rows gave 6,535,
+# 7,446, 9,139, 7,708, 2,520 and 7,405.
+NB_PLOTS = {"2008-09": 5215, "2010-11": 6076, "2012-13": 7474, "2014-15": 5656,
+            "2019-20": 2305, "2020-21": 6560}
+
+
+@pytest.mark.requires_s3
+def test_served_nb_plots_counts_each_plot_once(served):
+    frame, _ = served
+    got = nb_plots(frame)
+    assert len(got) == 14974
+    assert got.groupby(level="t")["Nb_plots"].sum().to_dict() == NB_PLOTS
 
 
 @pytest.mark.requires_s3
