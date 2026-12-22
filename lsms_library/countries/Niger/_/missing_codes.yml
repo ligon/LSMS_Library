@@ -343,7 +343,7 @@ decisions:
       - kind: issue
         locator: "GH #2161, maintainer ruling 2026-12-21, item 10 (values that read as real are served), applied to the Niger 999 g community-price readings on 2026-12-22: serve them as recorded; keep the two non-gram 2011-12 passage-1 reading-1 cells decoded, the Kg sugar and the Unite firewood"
       - kind: impossible
-        locator: "grappe 203 holds the only passage-1 cs07q04 = 999 in grappe 203: sucre en poudre vendu au kilo (7931), price 550 FCFA, unit Kilogramme (cs07q05 = 1), siblings 1,002 and 962; 999 kg of sugar for 550 FCFA.  The keyed column is grappe because cs07q05 is value labels on the label read"
+        locator: "the only passage-1 cs07q04 = 999 in grappe 203 is sucre en poudre vendu au kilo (7931), price 550 FCFA, unit Kilogramme (cs07q05 = 1), siblings 1,002 and 962: 999 kg of sugar for 550 FCFA.  The keyed column is grappe because cs07q05 is value labels on the label read"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (the peer table)"
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta

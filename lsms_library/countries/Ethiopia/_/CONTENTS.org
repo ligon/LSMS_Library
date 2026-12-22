@@ -6025,6 +6025,18 @@ file (=_/missing_codes.yml=):
 | =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2015-16 | 1 |
 | =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2015-16 | 4 |
 
+- =assets=: the 16 decoded =hh_s10q01= cells are not served as NA; their rows
+  disappear (5 in 2013-14, 11 in 2015-16; e.g. household =01010300106028=,
+  2013-14, =Silver=, 99).  The table serves one column, =Quantity=, on a
+  complete item grid (zeros for items not owned, no NA at base), so a decoded
+  line has no non-index data and =_finalize_result='s =dropna(how='all')=
+  drops it.  A user reading the grid as complete sees no row for a household
+  that reported owning the item.  These are the only Ethiopia rows the
+  decisions remove (cold rebuilds, base =ca9424412= against the head, review
+  of PR #2248, 2026-12-22); every other decoded Ethiopia cell is served NA in
+  a row that stays.  The rows that disappear in the other countries, by
+  table, are listed in the lane ledger
+  (=.coder/ledger/sweep-missing-code-decisions-20261221.md=, §7).
 - =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
   one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
   that column.
