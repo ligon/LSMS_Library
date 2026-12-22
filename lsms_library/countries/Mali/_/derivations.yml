@@ -206,12 +206,17 @@ Mali::crop_production::tree-sale-window:
         total versus monthly-label contradiction.
     - text: >-
         retain quantity codes 99 / 9999 / 9999.9 and the baseline tree-only
-        value code 999999. Do not infer a 999998 mask or a field-value mask;
-        recorded 999998 and field values retain their existing treatment.
+        value code 999999. Do not infer a field-value mask here. The recorded
+        tree sale value 999998 (2014-15 s3bq14, 1 cell) is decoded upstream,
+        at the read, by a tier-B decision (Mali/_/missing_codes.yml,
+        2014-15/Data/EACIS3B_p2.dta s3bq14 [999998], GH #2161), so it reaches
+        this function as NA; this function masks nothing more.
       basis: modelling-choice
       evidence: >-
         baseline public d65/57d255585 mask and the scoped recovery ruling;
-        ordinary raw oracle verifies the retained 999998 tree value.
+        GH #2161 maintainer ruling 2026-12-21 (census rank 40) for the
+        upstream 999998 decode, which replaced "Do not infer a 999998 mask";
+        derivation_inputs reads natively and still returns the stored 999998.
   validated_against: >-
     independent pre-fold numeric/membership checks and the existing native
     duplicate fold on cached sources; 627 final tree rows, unchanged field

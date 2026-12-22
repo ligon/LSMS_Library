@@ -5750,9 +5750,12 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
 
 - The =cells= column is the census row's served cells, repeated beside each
   variable that feeds that row; it is not a per-variable count.
-- =s3bq14= 999,998 (tree sale value): =_/derivations.yml= records "Do not infer a
+- =s3bq14= 999,998 (tree sale value): =_/derivations.yml= recorded "Do not infer a
   999998 mask ... recorded 999998 and field values retain their existing
-  treatment."  This ruling decodes it; that assumption is overridden.
+  treatment."  This ruling decodes it; that assumption is overridden.  On the
+  maintainer's ruling of 2026-12-21 the assumption in
+  =Mali::crop_production::tree-sale-window= now says the code is decoded upstream,
+  tier B, and cites this decision.
 - =EACIS04_p1= prices: 999,999 is in =s04q05= (13 cells), =s04q08= (12) and
   =s04q11= (1), 26 in all, of which 3 reach =community_prices.Price= at base;
   99,999 in =s04q08= (1).  The other cells are not served: at the branch head
