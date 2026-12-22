@@ -190,6 +190,23 @@ opening lines only, not read in full: #1514 and #2105-#2121.
   guide or the data, stop and report; do not guess.
 - **Q7.** Season values are `long rains` / `short rains`.
 
+#### Rulings on the four review questions (maintainer, 2026-12-21, relayed by the coordinator)
+
+These answer the four "Questions for review" of the stage-1 PR body and are
+implemented in `b2ef6f40e` (1-3) and `9779cb440` (4).
+
+1. **Short-rains gate: union, with the source named.** In 2019-20 and
+   2020-21 a plot gets a short-rains row when EITHER the roster's
+   `ag2a_05a` OR the module's gate (`ag3b_00`) says yes. `SourceMember`
+   names which instrument(s) said yes. Count the disagreements per wave.
+   Supersedes the modern-wave part of Q2.
+2. **Keep the 14 new plots answered "not cultivated"** (R1 3, R2 6, R3 5),
+   as built: the ruling's "cultivated + new plots" includes them.
+3. **Acquisition code 11 is NA in every round**, following the WB code.
+   The 2019-20 and 2020-21 rows move from "not owned" to NA.
+4. **Fix the #1831 protection in this PR**, for this script-path table; stop
+   if the change moves hashes outside Tanzania.
+
 Reading of Q2 against the counts. The ruled R1 figure of 1,407 is option (b)
 of the table under Q2: cultivated in the short rains, UNION every new plot
 (2B roster, or 3B "not listed in 3A"). That union includes the new plots
@@ -695,6 +712,165 @@ other hunks. All 44 other `sweep/*` tips on the mirror: clean except
 `T/_/CONTENTS.org`; each merges cleanly with this entry.
 `git diff --check`: clean.
 
+### Phase 4: the four review rulings (`b2ef6f40e`, `9779cb440`), merge `53494d065`
+
+**Implementation.**
+- Ruling 1 (`tanzania_nps_plots.modern_plot_features`, `gates=(roster_var,
+  module_var)`): the short rows are the ordered union of the roster's
+  `ag2a_05a == 1` and the module's yes. 2020-21's module yes is
+  `ag3b_00 == 1`. 2019-20's 3B has no `ag3b_00`, so a 3B row with any
+  answer to the columns this table reads is the module's yes (in 2020-21
+  that reading and `ag3b_00` select the same 845 plots). `SourceMember`
+  names the roster member, the 3B member, or both joined by
+  `derivations.MULTI_SEP` (`+`), so one column holds both (no companion
+  column). New report keys: `roster_yes`, `module_yes`, `module_rule`,
+  `both`, `roster_only`, `module_only`.
+- Ruling 2: no code change; the module docstring and CONTENTS say the 14
+  plots are included in "cultivated + new".
+- Ruling 3 (`tanzania.plot_features_for_wave`, used only by Tanzania's two
+  modern wave scripts and `modern_plot_features`): acquisition 11 gives Owned
+  NA; Certificate keeps its title answers; it is still forced False where
+  Owned is False, and where the acquisition answer is blank (kept from
+  before; the WB code leaves that missing, listed as a residual).
+- Ruling 4, the mechanism extended (read first: `_country_publication.publish`,
+  `Country._aggregate_wave_data.finish_ordinary_waves`, `_OwnedWaveScope`,
+  `_owned_tanzania_upd_absences`, and `tests/test_gh1831_*`). `publish()`
+  admits a write only when it grows the country file's wave coverage in the
+  same generation, or heals a degraded file; it is reached only from
+  `finish_ordinary_waves` for cooperative provenance (`YAML_WAVES`,
+  `OWNED_STANDALONE`, `OWNED_WAVE_LEAVES`, `OWNED_WITH_PHYSICAL_ABSENCES`).
+  `OWNED_WAVE_LEAVES` needs every attempted wave to be an owned leaf:
+  `_OwnedWaveScope.admits()` checks an `Independent Wave Leaves` entry whose
+  `make` equals `_wave_leaf_make_digest(Makefile)` and whose
+  `scripts[folder]` equals the wave script's sha256 (plus no MAKEFLAGS
+  variables, Linux, GNU make, no `Wave` method for the table). A folder with
+  several logical visits is handled by `hold_shared_slots` /
+  `open_ordinary_sibling`, as for Nigeria's two-visit `2023-24`. Stage 1 had
+  left the registry because the reviewed Tanzania enrolment
+  (`_owned_tanzania_upd_absences`) proves that `2008-15` produces NOTHING
+  (`absent_alias_groups`), which is no longer true. The fix enrols
+  `plot_features` with all three physical folders as owned leaves and no
+  absent alias; `_owned_tanzania_upd_absences` then returns the empty set
+  for it (its `absent_alias_groups` check fails), which is what we want.
+  Config only (`data_scheme.yml`); no `country.py` edit. The alternative, a
+  generic script-path guard in `finish_ordinary_waves`, is a corpus re-warm
+  (control below), so it was not built. Scope: Tanzania `plot_features`
+  only.
+
+**Hashes** (`hashprobe.py` / `hashcmp.py`, fresh probes).
+
+| comparison | tables | waves | btf | fwimp |
+|---|---|---|---|---|
+| base `4342a8ebd` -> head `9779cb440` (`h4base`, `h4head`) | 27 / 559, Tanzania | 162 / 2,345, Tanzania | 0 / 45 | 0 / 38 |
+| `261386124` -> + rulings 1-3 (`h3base`, `h3rul`) | 27, Tanzania | 162, Tanzania | 0 | 0 |
+| + rulings -> + #1831 entry (`h3rul`, `h3iwl`) | 27, Tanzania | 0 | 0 | 0 |
+| head -> head + no-op in `finish_ordinary_waves` (`h4pos`) | 559 / 559 | 2,315 / 2,345 | 45 / 45 | 0 / 38 |
+| head -> head + no-op in `df_data_grabber` (`h4pdg`) | 559 / 559 | 2,315 / 2,345 | 45 / 45 | 11 / 38 |
+
+The #1831 change is Tanzania-only; no stop. A generic fix in
+`finish_ordinary_waves` would move every table, wave and build fingerprint.
+
+**#1831 on real data** (`route1831.py`; steps `tznps-rpatch` /
+`tznps-rnopatch`, both at `261386124` with the rulings applied, with and
+without the entry; each case a fresh process and a cold root).
+
+| case | with the entry | without |
+|---|---|---|
+| cold all waves (40,927 rows at that commit) | owned 2008-15, 2019-20, 2020-21; one leaf run each; no `make`; one write, admitted | `make` for all three folders; write not through `publish` |
+| cold `['2008-09']` | owned 2008-15; write admitted | leaf run, not owned; not through `publish` |
+| cold `['2010-11', '2020-21']` (14,851) | owned; admitted | `make` |
+| race: `['2008-09']` held at its write while all waves publish | six-wave file KEPT | file narrowed to `['2008-09']` |
+| race: `['2020-21']` held likewise | KEPT | narrowed to `['2020-21']` |
+
+On the #1831 fixture the four late-singleton cases now pass (xfail
+removed), `test_failed_declared_leaf_is_not_credited` is back to its base
+expectation, and two new cases (`[old]`, `[mixed]`) race a four-round
+`2008-15` stub leaf against an all-waves build. A pin test,
+`test_shipped_leaves_pin_every_plot_features_script`, asserts the entry's
+digests equal the shipped Makefile and the three scripts.
+
+**Served frame at `9779cb440`** (`meas.sh` + `acc4.py`, step `tznps-m2head`,
+cold): 41,678 rows (+751 against `05af0febd`: 23 module-only rows in
+2019-20, 728 roster-only in 2020-21); index unique; every household in
+`sample()`. Short rows 2019-20 412 / 277 households, 2020-21 1,573 /
+1,014; all other cells unchanged.
+
+| t | roster yes | module yes | both | roster only | module only | served |
+|---|---|---|---|---|---|---|
+| 2019-20 | 389 | 215 (any 3B answer) | 192 | 197 | 23 | 412 |
+| 2020-21 | 1,491 | 845 (`ag3b_00 == 1`) | 763 | 728 | 82 | 1,573 |
+
+By `SourceMember`: 2019-20 roster 197 rows / 137 households, both 192 /
+139, 3B 23 / 19; 2020-21 roster 728 / 525, both 763 / 528, 3B 82 / 78.
+Disagreements: 220 (2019-20) and 810 (2020-21). Module-only plots: roster
+`ag2a_05a` 2 for all; `ag3b_03` 1 (cultivated) for all 23 in 2019-20
+(whose label reads "during the long rainy season 2018" in a short-rains
+module) and 78 of 82 in 2020-21 (4: 3, 3: 1). Roster-only: 2019-20's 197
+have a 3B row with no answer; 2020-21's 728 answer `ag3b_00` 2 and none of
+the columns read. Both waves: `3b_answers_not_served` 0, and the
+roster-only rows are the masked rows (197 and 728).
+
+Code 11 (served rows, by the raw acquisition answer): long 2019-20 85
+(Owned NA; Certificate 9 True, 76 NA), 2020-21 51 (NA; 2 True, 49 NA);
+short 2019-20 2 (NA; NA), 2020-21 6 (NA; 1 True, 5 NA). All were Owned
+False and Certificate False before. Against base, the 8,865 modern long
+rows differ ONLY in Owned and Certificate, on exactly 136 rows, all
+acquisition 11. Blank acquisition: 275 and 961 long rows, Certificate False
+(kept). Round-4 parity with `plot_features_for_wave` on 2862 and 3455: 0
+differences in every column on 4,275 and 1,359 plots (was 10 + 2, all code
+11). Against `05af0febd`: Owned and Certificate change on 85 + 51 long and
+1 + 6 short rows; `SourceMember` on 192 and 763 short rows (now naming both).
+
+Unchanged from Phase 3: Area once per plot (0 plots with two Areas);
+`area-farmer-estimate` keyed rows 12,243, all joined by `derivation_inputs`;
+`y3-hhid-upd-correction` 1; `v` NA 134 rows of 50 Extended households;
+`v` not in `cluster_features` 2019-20 67 long rows (as base) and 14 short
+(13 before); five round-1 `plot_geovariables` plots not on 2A.
+
+**Other tables** (`compare.py` against `tznps-mbase`, the base build
+reused: same commit): all 25 other Tanzania tables EQUAL. Transforms
+(`cmp_xf.py`): `farm_size`, `yield_kg`, `fertilizer_rate` EQUAL on
+2019-20 / 2020-21; `nb_plots` +412 in 277 households and +1,573 in 1,014.
+
+**`Feature('plot_features')`** (`fh.sh` step `tznps-f3head`, `cmp_f2.py`
+against `tznps-f2base`): 579,455 -> 612,268 rows. The other 22 countries'
+`Country` frames EQUAL (570,590 rows) and their `Feature` rows EQUAL once
+`season` is dropped. Tanzania 41,678 (33,112 long, 8,566 short); modern long
+rows differ from base only in Owned / Certificate (code 11). Warm-gated
+tests in the same roots: 495 passed, 23 skipped (base 494 / 24: one
+`test_gh866` Nigeria `crop_production` warm gate ran here, a test-order
+effect; the other skips are the same gates).
+
+**Subset and ordering** (`subset.py`, step `tznps-sub2`, reference the
+`9779cb440` all-waves frame): six cold single-wave roots each equal their
+slice (6,535, 7,446, 9,139, 7,708, 2,717, 8,133 rows); the sequence
+2012-13, 2008-09, 2014-15, 2010-11, 2019-20, 2020-21, all, 2010-11 and the
+sequence all, 2014-15, 2019-20 are EQUAL at every step. The union rebuilds
+after the first singleton now take 22-31 s (the first cold one 175 s),
+because the owned wave leaves are reused.
+
+**Tests at `9779cb440`** (step `tznps-t7`, tree clean): mutants
+(`mut2.py`), each against its own test, 24 of 24 killed: the 14 kept from
+`mut.py` (its `gate-ignored` target no longer exists) plus union roster
+only, union module only, one member for both, module gate ignored, code 11
+not owned, code-11 Certificate forced False (the old `where`), blank
+acquisition no longer forced False, entry removed, 2008-15 leaf dropped,
+stale 2019-20 digest; the unmutated control passes (11 passed). Then 23
+files (the 20 of Phase 3 plus the three other `test_gh1831_tanzania_*`),
+`-n 5 --dist=loadfile`, BLAS pinned: **1,172 passed, 12 skipped, 0
+xfailed, 0 failed** (skips: warm-cache gates and `LSMS_EXPECTED_ROOT`).
+
+**Merge** (`53494d065`): GitHub development `d84f5ee6d`, cloned from
+GitHub into `/local/job43405246/gh-dev-20261221` (not the mirror) and
+fetched from there; 57 commits past `8034b77db` (#2213, #2223, #2228,
+#2229, #2232). One conflict, as predicted: the signature of
+`test_actual_plot_features_uses_exact_declared_source`
+(`tests/test_gh1288_tanzania_plot_features_module.py`), resolved as
+`(fresh_process_fingerprints, stock, tmp_path, monkeypatch, wave, row,
+names)`. Development touches no Tanzania file, Makefile or publication code;
+the three script digests and the Makefile digest are unchanged after the
+merge. Tests on the merged tree: running at the time of this commit (steps `tznps-t8`, `tznps-t9`).
+
 ## §7 Drafts for the coordinator (not posted)
 
 ### Draft PR body
@@ -702,7 +878,8 @@ other hunks. All 44 other `sweep/*` tips on the mirror: clean except
 Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 
 > Addresses #2097, stage 1 of 4 (`plot_features`). Implements maintainer
-> ruling A2 and its follow-ups, and Q1-Q7 (2026-12-21).
+> ruling A2 and its follow-ups, Q1-Q7, and the four rulings on this PR's
+> review questions (all 2026-12-21).
 >
 > **What changes**
 > - Tanzania `plot_features` is now served for 2008-09, 2010-11, 2012-13 and
@@ -715,9 +892,12 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   `unknown_season` for the other 22 countries; their rows are unchanged.
 > - `SourceMember` names the release member of each row, so 2014-15 Refresh
 >   (2862) and Extended (3455) stay distinguishable under one `t`.
-> - Short-rains rows: plots cultivated in the short rains, plus new plots
->   (Q2). In 2019-20, the roster's cultivated plots (389); in 2020-21, 3B's
->   (845).
+> - Short-rains rows, rounds 1-4: plots cultivated in the short rains, plus
+>   new plots, including the 14 new plots answered "not cultivated" (Q2,
+>   ruling 2). 2019-20 and 2020-21: a plot either the roster (`ag2a_05a`)
+>   or the 3B module says was cultivated in the short rains (ruling 1).
+>   `SourceMember` names the instrument that said yes, or both joined by
+>   `+`.
 > - `Area` appears once, on the row of the roster that measured the plot.
 >   Lasting attributes on a short row come only from a short-season answer;
 >   otherwise they are NA (Q3).
@@ -725,13 +905,21 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   `Tanzania::plot_features::area-farmer-estimate`, keyed on the rows that
 >   use the estimate. Values are unchanged (Q4).
 > - Ownership follows the World Bank's harmonized code in each round (Q5);
->   rounds 1-3 use a new `harmonize_tenure_status` table.
+>   rounds 1-3 use a new `harmonize_tenure_status` table. Acquisition code
+>   11 ("other") is NA in every round (ruling 3): 136 long-rains plots in
+>   2019-20 and 2020-21 move from "not owned" to NA.
 > - Round 3's two key corrections from the UPD Basic Information Document
 >   (p. 14) are recorded and registered as
 >   `Tanzania::plot_features::y3-hhid-upd-correction`. One plot is served
 >   because of them (Q6).
+> - #1831's protection covers this table again (ruling 4): `plot_features`
+>   is enrolled in `Independent Wave Leaves` with all three physical
+>   folders, `2008-15` included, as owned leaves pinned by sha256. Config
+>   only. A single-wave call that finishes after a wider build no longer
+>   replaces the wider country file. This protects Tanzania `plot_features`,
+>   not script-path tables in general.
 >
-> **Measured** (cold, private roots, base `4342a8ebd`, head `05af0febd`)
+> **Measured** (cold, private roots, base `4342a8ebd`, head `9779cb440`)
 >
 > | t | long rains | short rains |
 > |---|---|---|
@@ -740,74 +928,64 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 > | 2012-13 | 7,447 | 1,692 |
 > | 2014-15 Refresh | 4,275 | 1,608 |
 > | 2014-15 Extended | 1,359 | 466 |
-> | 2019-20 | 2,305 | 389 |
-> | 2020-21 | 6,560 | 845 |
+> | 2019-20 | 2,305 | 412 |
+> | 2020-21 | 6,560 | 1,573 |
 >
-> - Every served household is in `sample()`. The index is unique.
+> - 41,678 rows. Every served household is in `sample()`. The index is
+>   unique.
+> - Short-rains union: 2019-20 roster 389, module 215, both 192, roster
+>   only 197, module only 23; 2020-21 roster 1,491, module 845, both 763,
+>   roster only 728, module only 82.
 > - The other 25 Tanzania tables are frame-equal, base against head. The
->   2019-20 and 2020-21 long-rains rows equal base in every existing column.
+>   2019-20 and 2020-21 long-rains rows equal base in every existing column
+>   except Owned and Certificate on the 136 acquisition-11 rows.
 > - `farm_size`, `yield_kg` and `fertilizer_rate` are unchanged on
->   2019-20 and 2020-21. `nb_plots` now counts plot-seasons (+389, +845).
+>   2019-20 and 2020-21. `nb_plots` now counts plot-seasons (+412, +1,573).
 > - `Feature('plot_features')`: the other 22 countries' 570,590 rows equal
 >   base once `season` is dropped.
 > - Hashes: 27 of 559 table and 162 of 2,345 wave hashes move, all
->   Tanzania; no build fingerprint moves. Positive control moves all.
-> - Tests: 1,136 passed, 12 skipped (warm-cache gates), 4 xfailed (#1831,
->   question 4) across 20 files, and 6,292 passed, 106 skipped (warm-cache
->   gates), 4 xfailed (countries without weights) across the 185 other test
->   files that name `plot_features`, the leaf registry, the canonical index
->   or Tanzania; 15 config mutants and 5 served mutants each killed.
+>   Tanzania; no `build_transforms_fingerprint` or
+>   `framework_imports_fingerprint` moves. The #1831 entry alone moves the
+>   27 Tanzania table hashes and nothing else. Positive control (no-op in
+>   `df_data_grabber`): 559, 2,315, 45 and 11 of 38.
+> - #1831 on real data: a `['2008-09']` or `['2020-21']` request held at
+>   its write while an all-waves request publishes leaves the six-wave file
+>   in place; without the entry, the file narrows to one wave.
 > - Single-wave and all-wave requests, cold and warm, in either order, each
 >   equal the all-waves frame's slice.
+> - Tests: 1,172 passed, 12 skipped (warm-cache gates), 0 xfailed across 23
+>   files; 24 mutants each killed. On the tree merged with development:
+>   (running)
 >
-> **Questions for review**
-> 1. 2020-21 short-rains gate. The ruling's count (845) is 3B's `ag3b_00`.
->    The roster asks the 2019-20 question too (`ag2a_05a`) and says yes for
->    1,491 plots; 763 are in both. Keep 3B's gate, or use the roster's as in
->    2019-20?
->    In 2019-20, as ruled, the roster's gate selects 389 plots; 3B also
->    answers for 23 plots the roster marks "no", which are not served.
-> 2. Fourteen new plots answer "not cultivated" in the short rains (R1 3,
->    R2 6, R3 5). All are on the 2B roster, which measured them. They keep
->    their short row, as the ruled R1 count of 1,407 requires. Drop them,
->    and their measured area, instead?
-> 3. Acquisition code 11 ("other") is NA in round 4, by the WB code; those
->    12 plots also skip both title questions, so Certificate is NA. 2019-20
->    and 2020-21 still serve code 11 as "not owned": 85 and 51 long-rains
->    plots, which this PR keeps unchanged, and 1 and 6 of the new
->    short-rains rows, which follow their wave's coding. Unify in a
->    follow-up, and in which direction?
-> 4. `plot_features` leaves `Independent Wave Leaves`, because the
->    `2008-15` folder now produces it. #1831's publication protection then
->    no longer covers this table: on the #1831 fixture, a single-wave call
->    that finishes after a wider build replaces the wider file, so the next
->    wider request rebuilds. On real data, single-wave and all-wave requests
->    in either order serve exactly the reference rows. Re-enrolment needs a
->    `country.py` change (`_owned_tanzania_upd_absences`).
->
-> **Residuals** (in the CONTENTS entry): 134 rows of 50 Extended households
-> carry `v` NA, as `sample()` does for them; 80 rows of 2019-20 split-off
-> households carry a `v` not in `cluster_features`; Site Q names four
-> round-1 areas; five round-1 `plot_geovariables` plots are not on the 2A
-> roster (#2113); `make matrix` and the Feature audit harness were not
-> rerun.
+> **Residuals** (in the CONTENTS entry): in 2019-20 and 2020-21 a plot with
+> no acquisition answer (275 and 961 long rows) is still served Certificate
+> False, as before; the WB code leaves it missing. 134 rows of 50 Extended
+> households carry `v` NA, as `sample()` does for them; 81 rows of 2019-20
+> split-off households carry a `v` not in `cluster_features`; Site Q names
+> four round-1 areas; five round-1 `plot_geovariables` plots are not on the
+> 2A roster (#2113); 2019-20's 3B use question is labelled "long rainy
+> season 2018"; `make matrix` and the Feature audit harness were not rerun.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 ### Draft: narrowed #2097 body (replaces "Remaining")
 
-> ## Remaining (ruled 2026-12-21, A2, its follow-ups and Q1-Q7)
+> ## Remaining (ruled 2026-12-21: A2, its follow-ups, Q1-Q7 and the four stage-1 review rulings)
 > Serve the long and short rains from the original NPS releases, in all
 > four rounds, keeping 2014-15 Refresh and Extended distinguishable.
 > - [x] `plot_features`: PR #NNNN (`sweep/tanzania-nps-plots-20261221`).
->   Season index level, short-rains rows, Area once, the area derivation,
->   WB ownership, the round-3 key corrections.
+>   Season index level, short-rains rows (union of roster and module in
+>   2019-20 and 2020-21), Area once, the area derivation, WB ownership with
+>   acquisition 11 NA in every round, the round-3 key corrections, and
+>   #1831's publication protection (owned leaves in all three folders).
 > - [ ] `crop_production`, then `plot_inputs`, then `plot_labor`, one PR
 >   each, rounds 2-4 before round 1. The hired-labour gate (A1) and #2116
->   bind `plot_labor`.
-> - Open from stage 1: the 2020-21 short-rains gate; the 14 new plots
->   answered "not cultivated"; acquisition code 11 in 2019-20 and 2020-21;
->   #1831 publication coverage for Tanzania `plot_features`.
+>   bind `plot_labor`. Each needs its own #1831 enrolment once `2008-15`
+>   produces it (today all three are enrolled with `2008-15` as an absent
+>   alias).
+> - Open from stage 1: a modern-wave plot with no acquisition answer is
+>   served Certificate False (275 and 961 long rows), where the WB code
+>   leaves it missing.
 > - The acceptance checklist (#2106-#2121) is tracked in #MMMM.
 
 ### Draft: acceptance-checklist issue split from #2097

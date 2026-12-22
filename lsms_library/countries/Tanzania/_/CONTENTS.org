@@ -5115,7 +5115,10 @@ build inputs of every Tanzania table.
 * 2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)
 
 *Ruling.* Maintainer A2 and Q1-Q7, 2026-12-21: serve both seasons, from the
-original NPS agriculture releases for rounds 1-4.  Design, counts and the
+original NPS agriculture releases for rounds 1-4.  Four further rulings the
+same day settled the stage-1 review questions: the short-rains union in
+2019-20 and 2020-21, the fourteen new plots kept, acquisition code 11 NA in
+every round, and #1831's protection for this table.  Design, counts and the
 questions behind each ruling: =.coder/ledger/sweep-tanzania-nps-plots-20261221.md=.
 
 *Shape.* =plot_features= is indexed =(t, i, plot_id, season)= in every wave,
@@ -5146,10 +5149,10 @@ read through the =2014-15-EXT= source view, not a registered wave.
 | 2014-15 | long rains | 3455 | 1,359 | 622 |
 | 2014-15 | short rains | 3455 | 466 | 274 |
 | 2019-20 | long rains | 3885 | 2,305 | 1,087 |
-| 2019-20 | short rains | 3885 | 389 | 263 |
+| 2019-20 | short rains | 3885 | 412 | 277 |
 | 2020-21 | long rains | 5639 | 6,560 | 2,929 |
-| 2020-21 | short rains | 5639 | 845 | 581 |
-Cold build at =05af0febd=, 40,927 rows; =(t, i, plot_id, season)= is unique.
+| 2020-21 | short rains | 5639 | 1,573 | 1,014 |
+Cold build at =9779cb440=, 41,678 rows; =(t, i, plot_id, season)= is unique.
 
 *Which plots have a short-rains row (Q2).*  Rounds 1-4: every plot 3B
 records as cultivated in the short rains, and every new plot (on the 2B
@@ -5158,14 +5161,34 @@ new (86 on 2B, 3 only in 3B), R2 1,367 plus 41, R3 1,665 plus 27, Refresh
 1,592 plus 16, Extended 460 plus 6.  Fourteen new plots answer "not
 cultivated" in 3B (R1 3, R2 6, R3 5).  All fourteen are on the 2B roster,
 which measured them, so they keep their short row: the ruled R1 count of
-1,407 includes them, and their area can sit nowhere else (Q3).  Eleven say
-"not listed in 3A", three (R1 2, R2 1) say "listed".  2019-20: the
-plots the roster gate =ag2a_05a= marks yes (389).  2020-21: the plots 3B's
-=ag3b_00= marks yes (845), the count of the Q2 table the ruling saw.
-Both waves ask the same roster question, =ag2a_05a= ("Has any household
-member cultivated this field also in the short rainy season?").  In 2020-21
-it says yes for 1,491 plots against 3B's 845, 763 in both; which gate
-2020-21 should use is an open question (ledger).
+1,407 includes them, and their area can sit nowhere else (Q3).  The ruling
+of 2026-12-21 keeps them: "cultivated plus new plots" includes a new plot
+answered "not cultivated".  Eleven say "not listed in 3A", three (R1 2, R2
+1) say "listed".
+
+2019-20 and 2020-21 (ruling of 2026-12-21): a plot gets a short-rains row
+when EITHER instrument says it was cultivated in the short rains.  The
+roster asks =ag2a_05a= in both waves ("Has any household member cultivated
+this field also in the short rainy season?").  2020-21's 3B asks =ag3b_00=
+("Was plot cultivated in short rainy season 2019 or 2020?").  2019-20's 3B
+has no such question, so a 3B row with any answer counts as the module's
+yes; in 2020-21 that reading and =ag3b_00= pick the same 845 plots.
+=SourceMember= on a short row names the instrument that said yes, or both
+joined by =+= (=3885/AG_SEC_02.dta+3885/AG_SEC_3B.dta=).
+
+| t | roster yes | module yes | both | roster only | module only | served |
+|---+------------+------------+------+-------------+-------------+--------|
+| 2019-20 | 389 | 215 | 192 | 197 | 23 | 412 |
+| 2020-21 | 1,491 | 845 | 763 | 728 | 82 | 1,573 |
+
+The instruments disagree on 220 plots in 2019-20 and 810 in 2020-21.  The
+roster says no for every module-only plot.  3B's use question (=ag3b_03=)
+says cultivated for all 23 in 2019-20 (its label there reads "during the
+long rainy season 2018", in a short-rains module) and for 78 of 82 in
+2020-21.  In 2019-20 the 197 roster-only plots have a 3B row with no
+answer; in 2020-21 the 728 answer =ag3b_00= 2 (no) and none of the
+questions this table reads (use, soil, irrigation, erosion, acquisition,
+title).
 
 *What a short-rains row carries (Q3).*  Area once per plot, on the row of
 the roster that measured it: 2A (rounds 1-4) or =AG_SEC_02= (2019-20,
@@ -5175,9 +5198,10 @@ a continuing plot in 3B (see "Section 3B describes only new plots" above), so
 those attributes are NA, not copied from 3A.  In 2019-20 and 2020-21 3B asks
 them again; a selected plot whose 3B row answers none of them is NA too,
 where =plot_features_for_wave='s coding would have served =Certificate=
-False.  2019-20: 3B answers for 215 plots; 192 are among the
-389 selected and attach, 23 the roster did not select are not served, and
-197 selected plots have no answer.  2020-21: all 845 selected plots answer.
+False.  2019-20: all 215 plots 3B answers for are served with their
+answers; the 197 roster-only plots have none.  2020-21: the 845 module-yes
+plots answer; the 728 roster-only plots answer none of those questions,
+so those attributes are NA.
 
 *Area (Q4).*  Unchanged: GPS acres in (0, 2500], else the farmer's estimate in
 that range, in hectares.  Rows whose Area is the estimate carry
@@ -5194,16 +5218,22 @@ Rows carrying the key: 4,345, 1,334, 2,082, 1,859, 750 and
 =ag3a_24=, =ag3a_25=), coded by the new =harmonize_tenure_status= table:
 owned is status 1 or 5.  Round 3's certificate is any title type but 9, 10
 or 11 (11 = no title).  Round 4 asks how the plot was acquired: owned is
-1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)=).  The modern
-=plot_features_for_wave= codes 11 as not owned; on the round-4 members it
-would differ from this build on 10 Refresh and 2 Extended long rows, all
-acquisition 11.  Those twelve plots skip both title questions (=ag3a_28a=
-and =ag3a_28d= blank), so their Certificate is NA here, False there.  A
-certificate needs ownership: False where Owned is False, as answered where
-Owned is NA.  2019-20 and 2020-21 keep that function's coding, so code 11
-is still served as not owned there: 85 and 51 long-rains plots (unchanged)
-and 1 and 6 of the new short-rains rows.  Which way to unify is an open
-question (ledger).
+1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)=).  A certificate needs
+ownership: False where Owned is False, as answered where Owned is NA.
+
+Code 11 is NA in every round (ruling of 2026-12-21, following the WB code).
+=plot_features_for_wave=, which builds 2019-20 and 2020-21, used to serve it
+as not owned; now Owned is NA there too, and Certificate keeps the title
+answers.  Long-rains rows moved from Owned False to NA: 85 in 2019-20 and 51
+in 2020-21.  Their Certificate: 2019-20 9 True and 76 NA, 2020-21 2 True and
+49 NA, all False before.  Short-rains rows with code 11: 2 in 2019-20 and 6
+in 2020-21, Owned NA (Certificate NA, except 1 True in 2020-21).  The
+round-4 members now match =plot_features_for_wave= in Owned and Certificate
+on every long row.  The round-4 code-11 plots (10 Refresh, 2 Extended) skip
+both title questions, so their Certificate is NA.  Kept from before: in
+2019-20 and 2020-21 a plot with no acquisition answer (275 and 961 long
+rows; both title questions blank) is served Certificate False; the WB code
+leaves it missing.
 
 *Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
 corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
@@ -5221,25 +5251,50 @@ a household outside the cover.
 134 rows (95 long, 39 short) of 50 Extended households in 2014-15 have =v=
 NA.  They are =sample()='s households with two panel lines in different
 origin EAs ("Region 2014-15 (59)" above), and Site I warns on them.  In
-2019-20, 80 rows (67 long as before, 13 short) carry a =v= that is not in
+2019-20, 81 rows (67 long as before, 14 short) carry a =v= that is not in
 =cluster_features=: the split-off households of the same entry.  Five round-1
 =plot_geovariables= keys name a plot the 2A roster lacks (#2113).  Site Q
 names one round-1 area above its wave's scale (household 06010120011568,
 plot M2, 600 acres) and three below it (0.001 and 0.0025 acres).
 
-*Cost.*  Every Tanzania hash moves (27 of 559 tables, 162 of 2,345 wave
-hashes; no other country, no =build_transforms_fingerprint=; positive
-control 559, 2,315 and 45).  The other 25 Tanzania tables are frame-equal,
-cold, base =4342a8ebd= against head.  =farm_size=, =yield_kg= and
-=fertilizer_rate= are equal on 2019-20 and 2020-21; =nb_plots= counts
-plot-seasons, 389 and 845 more rows in 263 and 581 households.
-=Feature('plot_features')=: the other countries' 570,590 rows are equal once
-=season= (all =unknown_season=) is dropped.
+*Publication (#1831; ruling of 2026-12-21).* =plot_features= is in
+=Independent Wave Leaves= with all three physical folders as owned leaves:
+=2008-15= (one script, four NPS rounds, the shape of Nigeria's two-visit
+=2023-24= leaf), =2019-20= and =2020-21=, each pinned by the sha256 of its
+wave script, with the Makefile digest and no =absent_alias_groups=.  The
+mechanism is #1831's cooperative publication:
+=_country_publication.publish=, reached from =finish_ordinary_waves= only
+for owned or YAML provenance, admits a write only when it widens the country
+file's wave coverage in the same build generation, or heals a degraded file;
+otherwise the file on disk is kept.  Before this, stage 1 had left the
+registry, because the earlier enrolment (=_owned_tanzania_upd_absences=)
+requires =2008-15= to produce nothing; every build then went through =make=
+and replaced the country file without that check.  Measured on real data at
+=261386124= plus the entry: a =['2008-09']= request held at its write while
+an all-waves request publishes leaves the six-wave file in place, and so
+does a =['2020-21']= request; without the entry both narrow the file to
+their own wave.  Cold builds take the owned route, one leaf run per folder
+and no =make=.  This protects Tanzania =plot_features= only, not script-path
+tables in general: a framework-wide change in =finish_ordinary_waves= moves
+every table hash in the corpus (no-op probe: 559 of 559).
 
-=plot_features= leaves =Independent Wave Leaves=: that enrolment (=_owned_tanzania_upd_absences=) requires
-=2008-15= to have no producer.  So #1831's protection no longer covers this
-table: measured on the #1831 fixture, a single-wave call that finishes
-after a wider build replaces the wider file, which then covers its own wave
-only, so the next wider request rebuilds.  Measured on real data, cold and
-warm, single-wave and all-wave requests in either order serve the same rows.
-Re-enrolment needs a framework change.
+*Editing a plot_features wave script or the Makefile now needs its digest
+updated in =data_scheme.yml=.* A stale digest does not fail a build: the
+leaf is no longer owned, so the table quietly falls back to =make= and loses
+the protection.  =test_shipped_leaves_pin_every_plot_features_script= fails
+instead.
+
+*Cost.*  Base =4342a8ebd= against head =9779cb440=, cold: every Tanzania
+hash moves (27 of 559 tables, 162 of 2,345 wave hashes) and nothing outside
+Tanzania; no =build_transforms_fingerprint= (0 of 45) or
+=framework_imports_fingerprint= (0 of 38).  The #1831 entry alone moves the
+27 Tanzania table hashes and no wave hash.  Positive control, a no-op in
+=df_data_grabber=: 559, 2,315, 45 and 11.  The other 25 Tanzania tables are
+frame-equal.  The 2019-20 and 2020-21 long rows equal base in every base
+column except Owned and Certificate on the 136 code-11 rows.  =farm_size=,
+=yield_kg= and =fertilizer_rate= are equal on 2019-20 and 2020-21;
+=nb_plots= counts plot-seasons, 412 and 1,573 more in 277 and 1,014
+households.  =Feature('plot_features')=: the other countries' 570,590 rows
+are equal once =season= (all =unknown_season=) is dropped.  Single-wave
+requests, cold, and sequences of single-wave and all-wave requests in
+either order each equal the all-waves frame's slice.
