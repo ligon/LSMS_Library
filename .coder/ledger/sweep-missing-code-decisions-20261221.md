@@ -311,7 +311,11 @@ M. **F6, Tanzania MUAC** (new issue drafted in §8, for the maintainer to
 
 N. **Nigeria seed `Purchased` fill** (review N1 of PR #2248): every seed row
    with no purchase quantity is served False (56,043 rows); new issue drafted
-   in §8, for approval.
+   in §8, for approval.  Seen in the same count, not traced: Nigeria 2012Q3
+   non-seed inputs serve no `Purchased` True and no purchase quantity at all
+   (3,884 rows, all NA), where 2010Q3 and 2015Q3 serve 2,042 and 2,041 True.
+   It may be a second defect (2012Q3 fertilizer goes through the same
+   `fert_rows_long_typed` as 2010Q3's); not adjudicated.
 
 ### The open items as questions for the maintainer (after the merge, 2026-12-22)
 
@@ -399,7 +403,10 @@ its two sibling readings, 1,002 and 962, served as kilograms although they
 read as grams (grappe 202's gram line at the same price reads 999 / 1,002 /
 962).  Neither (b) nor the petrol unit is a missing code: the unit is wrong.
 *Recommendation:* (a) decode grappe 2's petrol 999, in the same `when:`
-form as its firewood, as the same fill value; (b) serve as recorded and
+form as its firewood, as the same fill value.  It is one of the 19 gram
+999s of 2011-12 that F1 serves, so the test that pins 19 + 8 served gram
+999s (`tests/test_gh2161_census_code_values.py`) moves to 18 + 8.  (b) Serve
+as recorded and
 leave unit repairs to their own issue, since the library has no
 unit-correction record and a missing-code decision would discard two real
 readings.  Cost of (a): Niger re-warms.
@@ -1331,7 +1338,8 @@ commit `9151fe966`), per the maintainer's ruling of 2026-12-21: `pm4` and `pm5` 
 9,999,999 (tier B; evidence: the ruling, the field maximum and the mass share).
 Measured cold, base against the branch: Burkina 2014 `assets.Value` 306 cells and
 `Purchase Price` 186 cells hold the code at base and are no longer served:
-303 cells of each are served NA, and three lines (households `EMC_431011`,
+303 of the `Value` cells and 183 of the `Purchase Price` cells are served NA,
+and three lines (households `EMC_431011`,
 `EMC_556011`, `EMC_884012`) no longer appear in `assets` at all, because
 their quantity (999) and years of possession (99) are decoded too (the
 rulings below), which leaves the row empty.  Every other cell that moves in
@@ -1491,17 +1499,22 @@ What the source says in 2010-11 to 2015-16, where the seed module asks
 `s11eq14`, "Did you purchase any seed that you used on [PLOT]?" (seed rows
 rebuilt with `seed_rows_for_wave` as `plot_inputs.py` calls it, one per
 source line, before the assembly step, which drops a few hundred of them:
-30,751 lines against 30,385 served rows):
+the table counts the 30,751 source lines whose False rests on a missing
+purchase quantity, against 30,385 such served rows; these waves have 36,840
+seed lines in all):
 
 | wave | `s11eq14` = no | `s11eq14` = yes | `s11eq14` blank (use question `s11eq3` blank / seed not used / seed used) |
 |---|---|---|---|
-| 2010-11 | 8,572 | 53 (23 with a positive purchase value) | 1,324 (345 / 847 / 132) |
+| 2010-11 | 8,572 | 53 (see below) | 1,324 (345 / 847 / 132) |
 | 2012-13 | 9,820 | 17 (9 with a positive purchase value) | 970 (117 / 839 / 14) |
 | 2015-16 | 9,932 | 4 (value not checked) | 59 (10 / 35 / 14) |
 
-So in these waves an explicit "no" supports the False on 28,324 lines, the
-household said it bought seed on 74, and the question is unanswered on
-2,353.  The row the review found is one of the 74: household 220066, 2012Q3,
+So in these waves an explicit "no" supports the False on 28,324 source
+lines, the household said it bought seed on 74, and the question is
+unanswered on 2,353.  Of the 2010-11 "yes" lines with a False flag, 55 in
+all (the 53 with no purchase quantity and 2 with a quantity of 0), 23 carry
+a positive purchase value (`s11eq20` + `s11eq31`); in 2012-13, 9 of the 17
+do (`s11eq21` + `s11eq33`).  The row the review found is one of the 74: household 220066, 2012Q3,
 plot 1, `Yam--roots`: `s11eq14` = 1, purchased quantity `s11eq18a` = 999 in
 unit 51 (decoded as a code since PR #2248), and 12,000 naira paid
 (`s11eq21`).  In 2018-19 and 2023-24 (25,658 served rows) nothing at this
@@ -1516,12 +1529,14 @@ False.
 1. Keep, and document it in `Nigeria/_/CONTENTS.org` (it is noted there as
    unadjudicated today).
 2. NA wherever the purchased quantity is NA, the fertilizer rule: all 56,043
-   False values become NA, including the 28,324 an explicit "no" supports.
+   served False values become NA, including those on the 28,324 source lines
+   an explicit "no" supports.
 3. Read the screen, the #1183 rule: in 2010-11 to 2015-16, True where
    `s11eq14` = yes or the purchased quantity is positive, False where it is
-   no, NA where it is blank; in 2018-19 and 2023-24, NA.  About 28,300 False
-   values stay, about 74 become True, and about 2,350 (2010-11 to 2015-16)
-   plus 25,658 (2018-19, 2023-24) become NA.
+   no, NA where it is blank; in 2018-19 and 2023-24, NA.  Counted in source
+   lines for 2010-11 to 2015-16 (the served rows are about 1% fewer): about
+   28,300 False stay, about 74 become True and about 2,350 become NA; in
+   2018-19 and 2023-24, all 25,658 served False rows become NA.
 4. Option 3, and fill 2018-19 and 2023-24 from `sect11e1` / `sect11e2` where
    those join to the plot-crop grain (not checked).
 
@@ -1552,8 +1567,8 @@ ruling, with its reason (queue ranks in brackets):
 - **Asset ages kept** (4): Nigeria `assets.Age` (`s5q3`, years owned) 99 in
   2015Q3, 2012Q3 and 2010Q3 [68, 92, 93] are kept under the 2026-12-22 ruling
   ("check each, decode if code"): 98 lies beside 99 and is the larger heap in
-  two waves, and in 2012Q3 28 of 99's 31 lines carry 98 in the owner question
-  `s5q2`, where W1-W2 print "IF THE ITEM IS OWNED BY THE HOUSEHOLD IN COMMON,
+  two waves, and in 2012Q3 28 of the 31 lines at 98 carry 98 in the owner
+  question `s5q2`, where W1-W2 print "IF THE ITEM IS OWNED BY THE HOUSEHOLD IN COMMON,
   WRITE 98"; a code there would be 98 as much as 99 (PR #2248; ledger
   `.coder/ledger/sweep-missing-code-decisions-20261221.md` §6 I).
   Burkina Faso 2021-22 `assets.Age` -1 [202] stays served as unresolved under
