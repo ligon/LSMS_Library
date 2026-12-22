@@ -1,7 +1,9 @@
 # Prior-Art Ledger — sweep-agw-ehcvm-malawi-20261221 (issues 2203, 2202, 2214, 2195, 2193)
 
 Lane: AgW EHCVM-Malawi (Sue).  Branch `sweep/agw-ehcvm-malawi-20261221`, base
-`5b50bfdea`.  One commit per issue.  Nothing pushed, nothing written to GitHub.
+`5b50bfdea`.  One commit per issue.  Commits are published to the mirror by the
+post-commit hook; the coordinator opened PR #2260 from it.  This lane writes nothing
+to GitHub.
 
 **Search tier used:** ripgrep + git floor.  The gitnexus MCP server did not
 connect in this session (CONNECTION_CLOSED); `rg` / `grep` across call sites
@@ -138,8 +140,9 @@ offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12
    **Ruled 2026-12-21: keep a Farm-level "no" row; narrowed 2026-12-22:** `Purchased`
    reads `s7bq08`, and the "no" row is served where some plot records a POSITIVE
    quantity of the input (a recorded 0 is not an application), a #1482-withheld
-   quantity counting as applied (its raw amount is positive; all 37 withheld pairs also
-   hold a positive raw quantity, so this changes no count).  Served: **6,386** False
+   quantity counting as applied (the gate reads the quantity before the withholding;
+   it decides 2 rows, whose only positive plot quantity is withheld: 6,384 on the served
+   quantity alone, the review's figure).  Served: **6,386** False
    (of 7,755 "did not buy" pairs: 767 have no plot quantity, 602 only zeros) and 5,061
    True.  A 2017-18 Farm-level False now means "used, not bought", as in 2018-19 /
    2021-22 (s16b rows are `s16bq02` Oui, `Purchased` = `s16bq08`); 2017-18 serves a
@@ -149,7 +152,11 @@ offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12
 5. **P8, Mali 2014-15.**  `Mali/2014-15/_/plot_inputs.py` copies the s2d household
    purchase onto each applied plot row in the same way.  Reported, not fixed (P8
    names 2017-18 only).  **Ruled 2026-12-22:** its `Purchased` reads `s2dq08` (A
-   acheté), not `s2dq02` (A utilisé); the copy stays a residual (round 2, below).  Every country with a `plot_inputs` builder was read (15).
+   acheté), not `s2dq02` (A utilisé); the copy stays a residual (round 2, below).
+   **Open question:** the copy still lands on 1,586 inorganic plot rows recording a
+   quantity of 0.  Under ruling 2's principle (a 0 is not an application) that is a
+   one-line gate change in the 2014-15 script (`applied = df['Quantity'].gt(0)`);
+   not made without a ruling.  Every country with a `plot_inputs` builder was read (15).
    None other copies a household purchase across plots.
    - Malawi (`malawi.py:5058`) and Ethiopia (`ethiopia.py:3694`) attach a household
      seed purchase only where the crop's seed is on exactly one plot.
@@ -372,8 +379,8 @@ Two positive controls were run on the same head:
   | P8 | no Farm-level rows | 3 |
   | P8 | `s7bq09a` read as the value | 2 |
   | ruling 1 | finalizer ignores the marker | 2 |
-  | ruling 1 | every "did not buy" marked (applied or not) | 2 |
-  | ruling 1 | no "did not buy" marked | 2 |
+  | ruling 1 | every "did not buy" marked (applied or not) | 2 (on the s7bq02 oracle; rerun in round 2) |
+  | ruling 1 | no "did not buy" marked | 2 (on the s7bq02 oracle; rerun in round 2) |
   | round 2 | see "Round 2" below | |
   | ruling 2 | not applicable served | 11 |
   | ruling 2 | case not folded | 4 |
@@ -465,11 +472,15 @@ here too.  The rulings supersede "keep all 7,597".
   served True; Other inorganic Non/Non, zero plot quantity, not served).
 - 2017-18, `(i, input)` pairs answering "did not buy" (`s7bq08` Non, no Oui): 7,755.
   Plot quantity (s7d, raw): positive 6,386, only zeros 602, none 767, sentinel only 0.
-  #1482-withheld pairs: 37, every one also positive in raw.  Expected False rows:
-  **6,386**.  Expected True rows (any `s7bq08` Oui): 5,061.
+  #1482-withheld pairs served: 37 (48 plot rows); 36 have an s7b line and are positive in
+  raw, the 37th (`EACI17_217009` DAP) has no s7b line.  9 of the "did not buy" pairs
+  have a withheld plot row, and for 2 it is their only positive one (`probe15.py`):
+  counting withheld as applied decides those 2.  Expected False rows: **6,386**
+  (6,384 on the served quantity alone).  Expected True rows (any `s7bq08` Oui): 5,061.
 - F3 (review): after the fix, 0 `(i, input)` groups have an `s7bq08` Oui line without
-  `s7bq09c`, and 0 without `s7bq09a`.  The review's `EACI17_233007` example's blank
-  line answers `s7bq08` Non.
+  `s7bq09c`, and 0 without `s7bq09a`.  The review's `EACI17_233007` example, read
+  (`probe15.py`): its two used Other-inorganic lines answer `s7bq08` Oui (25,000 FCFA)
+  and Non (no amount).
 - Organic, pairs with a positive plot quantity, `s7bq08` answer x plot acquisition
   (`s7dq08` / `s7dq14` / `s7dq20`): "did not buy" 3,991 pairs, 67 with some plot
   `'Achat'` (90 of 9,417 answered plot rows); "bought" 124, 84 with some `'Achat'`;
@@ -493,7 +504,10 @@ comments and tests only beyond `agwem-r2`) is frame-equal to `agwem-r2`.
   unchanged).  Columns unchanged.
 - 2017-18 Farm-level: **11,447 = 5,061 True + 6,386 False**.  Against `17fc3692f`:
   8,966 rows leave (the 7,597 first-ruling False rows and 1,369 "True" rows that were
-  "used" with no positive plot quantity), 6,386 True -> False, 2 False -> True (649004).
+  "used": 1,368 used, not bought, with no positive plot quantity, and 1 used with the
+  purchase unanswered), 6,386 True -> False, 2 False -> True (649004).  The 1,369 match
+  the 1,369 unserved "did not buy" pairs only by coincidence: those include 649004's
+  Other inorganic, a False row before.
   True by input: Urea 1,524, Herbicide 1,203, Other inorganic 719, DAP 715, Pesticide
   316, NPK 304, Fungicide 120, Manure 58, Compost 44, Other organic 35, Other
   phytosanitary 23; 1,193 match no plot with a positive quantity (524 no recorded plot
@@ -517,7 +531,9 @@ comments and tests only beyond `agwem-r2`) is frame-equal to `agwem-r2`.
   7,626 (True / False).
 - Cross-wave: 2018-19 / 2021-22 s16b rows are the types answered `s16bq02` Oui, with
   `Purchased` = `s16bq08` (`s16b_header_adapter.s16b_plot_inputs_for_wave`), so a False
-  there is "used, not bought" for every used type.  A 2017-18 False is "used, not
+  there is "used, not bought" for every used type.  Raw Mali s16b, `s16bq02` x
+  `s16bq08`: 2018-19 1/1 5,366, 1/2 7,141; 2021-22 1/1 4,790, 1/2 7,626; no line bought
+  and not used (`probe15.py`), and those are exactly the served True / False counts.  A 2017-18 False is "used, not
   bought, and some plot records a positive quantity": a subset (1,369 pairs not served).
   `test_a_served_false_was_used` pins that every served 2017-18 False is `s7bq02` Oui.
 
@@ -546,6 +562,8 @@ comments and tests only beyond `agwem-r2`) is frame-equal to `agwem-r2`.
   | 2014-15 reads `s2dq02` again | 2 (script, 2014 oracle) |
   | the gate is `notna()` again (zero counts as applied) | 3 (script, recorded-no, served-False-was-used) |
   | the finalizer ignores the marker | 4 |
+  | every "did not buy" marked, applied or not (rerun at `3791e0ef1`, step `agwem-mut3`) | 3 |
+  | no "did not buy" marked (rerun at `3791e0ef1`) | 4 |
 
 ### Round 2 hashes (`scripts-agwem/runhashq.sh`, `hashcmp.py`)
 
@@ -596,6 +614,12 @@ from GitHub into `/local/job43405246/gh-dev-agwem` and merged: merge commit
   `test_gh1190`, this PR's tests and the Mali / Malawi / Niger crop tests (41 files,
   step `agwem-c2244`): 1,264 passed, 3 skipped (cache warmth), 0 failed.  Not merged in:
   the instruction named `568143654`.
+- **`3791e0ef1`** (after the merge): `bcdff3b0f`'s 2014-15 docstring said every s2d line
+  answers `s2dq02` Oui; 32,986 answer Non.  Docstring only.  Hash, `568143654` ->
+  `3791e0ef1`: table 100 of 559 and wave 352 of 2,345 in the same four countries, btf 0,
+  fwimp 0; `5690a689d` -> `3791e0ef1`: Mali only (24 tables, 24 waves).  The P8 /
+  #905 / script-route test files at that head: 40 passed (step `agwem-final`).
+  `git diff --check 568143654...HEAD` is clean.
 
 ## Draft PR body (unposted)
 
@@ -615,10 +639,10 @@ The review of this PR (`75c0bd95`) found that Mali's EAC-I waves read `Purchased
 Maintainer rulings 2026-12-22, applied in `bcdff3b0f`:
 
 1. `Purchased` reads `s7bq08`.  The four variable labels are pinned in a test.
-2. A recorded plot quantity of 0 is not "applied".  A Farm-level "did not buy" row is served only where some plot records a POSITIVE quantity of the input.  A quantity GH #1482 withholds counts as applied: the withholding runs after the gate, on a recorded positive amount, so the application was recorded and only its amount is withheld.  All 37 withheld pairs also hold a positive raw quantity, so this changes no count.
+2. A recorded plot quantity of 0 is not "applied".  A Farm-level "did not buy" row is served only where some plot records a POSITIVE quantity of the input.  A quantity GH #1482 withholds counts as applied: the withholding runs after the gate, on a recorded positive amount, so the application was recorded and only its amount is withheld.  That decides 2 rows, whose only positive plot quantity is withheld: 6,386 served, 6,384 on the served quantity alone (the review's figure).
 3. Mali 2014-15 reads `s2dq08` too.  Its copy of the household answer onto applied plot rows stays as it is (a residual): fixing it the way 2017-18 was fixed needs Farm-level rows, the marker, the value column and tests of its own, so it is not the same one-line fix.
 
-A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 2021-22.  In those waves the s16b rows are the types answered `s16bq02` Oui, with `Purchased` from `s16bq08`.  2017-18 serves a subset: only the used-not-bought types that some plot records a positive quantity of.  That leaves out 1,369 pairs: 767 with no plot quantity and 602 with only zeros.
+A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 2021-22.  In those waves the s16b rows are the types answered `s16bq02` Oui, with `Purchased` from `s16bq08`; Mali's raw s16b has no line bought and not used, and its `s16bq08` Oui / Non counts are the served True / False counts.  A test pins that every served 2017-18 False answered the use question `s7bq02` Oui.  2017-18 serves a subset: only the used-not-bought types that some plot records a positive quantity of.  That leaves out 1,369 pairs: 767 with no plot quantity and 602 with only zeros.
 
 ## What changes
 
@@ -678,6 +702,7 @@ Hashes:
 Tests:
 - On the merged tree (`5690a689d`): 8,864 passed, 7 skipped, 0 failed (343 files).  The set is the broad country set, every test development changed since `7b85e5e52`, and the new ones.  All 7 skips are named in the ledger.
 - There are new tests for every item and ruling, including the round-2 label pins and the oracles on `s7bq08` / `s2dq08`.  Each mutant listed in the ledger is killed, including `s7bq08` -> `s7bq02`, `s2dq08` -> `s2dq02`, and "a zero counts as applied".
+- After the merge, `3791e0ef1` corrects a docstring line of `bcdff3b0f` (Mali 2014-15).  It moves Mali's hashes only, and the P8 test files pass at that head (40 passed).
 - `development` has since moved to `dd2ed12a0` (#2244, Ethiopia).  `git merge-tree` against it is clean.  Combined with it, without committing: 1,264 passed, 3 skipped, 0 failed.
 
 ## Merge note: PR #2235 conflicts in `tests/test_gh1190_selected_farm_carrier.py`

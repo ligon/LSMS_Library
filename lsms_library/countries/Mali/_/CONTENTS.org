@@ -4754,8 +4754,9 @@ records a POSITIVE quantity of that input, net of the finalizer's sentinels (99 
 Farm-level row is served with =Purchased= False.  A recorded 0 is not an application (ruling
 2026-12-22).  A quantity GH #1482 withholds counts as applied: the withholding runs after the
 gate (=_apply_tonne_code_rules=), on a recorded positive amount whose unit code reads as an
-implausible tonnage, so the application was recorded and only its amount is not served (all 37
-withheld =(i, input)= pairs also hold a positive raw quantity, so this changes no count).  The
+implausible tonnage, so the application was recorded and only its amount is not served.  That
+decides 2 of the 6,386 "no" rows below: pairs whose only positive plot quantity is withheld
+(served =Quantity= NA).  Gated on the served quantity alone, the count would be 6,384.  The
 script marks the row (=_recorded_answer=, read and dropped by =mali.plot_inputs_finalize=, which
 counts it as content).
 
@@ -4785,7 +4786,9 @@ agrees: 306,083 rows, the same Farm-level rows and totals):
 as in 2018-19 and 2021-22, whose s16b rows are the types answered =s16bq02= Oui (used) with
 =Purchased= from =s16bq08= (=s16b_header_adapter.s16b_plot_inputs_for_wave=).  It is a SUBSET
 in 2017-18: s16b serves every used type, 2017-18 only those with a positive plot quantity (the
-1,369 above are the difference).  True is served for every bought type in all three waves.
+1,369 above are the difference).  True is served for every bought type in all three waves: in
+s16b every =s16bq08= Oui line is also =s16bq02= Oui (5,366 in 2018-19, 4,790 in 2021-22, the
+served True counts), and 2017-18 serves all 5,061 =s7bq08= Oui pairs.
 
 *Organic inputs: two questions at two grains* (redone on =s7bq08=, 2026-12-22).  Manure,
 compost and other organic answer the plot's own acquisition question (=s7dq08= / =s7dq14= /
