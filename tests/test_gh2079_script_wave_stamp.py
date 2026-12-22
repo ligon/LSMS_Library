@@ -355,9 +355,9 @@ def test_a_folder_built_without_the_lever_is_rebuilt_under_it(root, monkeypatch)
         assert c[v].grab_data(table).x.tolist() == [2.0]
     assert calls == [False] and 'session' not in _stamp(path)
     monkeypatch.setenv('LSMS_NO_CACHE', '1')
-    for v in declared[::-1] + declared:
+    for v in declared[::-1] + declared:      # from a visit other than the one that launched
         assert c[v].grab_data(table).x.tolist() == [2.0]
-    assert calls == [False, True]
+        assert calls == [False, True], f'{v}: the first read under the lever rebuilds, then none'
 
 
 def test_no_cache_still_refuses_another_process_with_other_inputs(root, monkeypatch):
