@@ -117,7 +117,15 @@ implemented is below.  The items still open follow the list.
 12. **Mali `derivations.yml`:** the assumption now says 999998 is decoded
     upstream by tier B, citing the decision (`922c4118b`); 0 hashes (§7).
 13. **Native derivation inputs:** accepted; `derivation_inputs` stays native.
-14. **Flags that follow a decoded quantity:** accepted.
+14. **Flags that follow a decoded quantity:** accepted.  *Correction after
+    the merge (review N1, 2026-12-22):* the ruling was made on a description
+    that said Nigeria's `Purchased` turns NA on the 10 rows whose purchased
+    quantity was 999.  9 are NA (2010Q3 fertilizer); one seed row (household
+    220066, 2012Q3, plot 1, `Yam--roots`, `Tuber`) is False, through the
+    older seed fill (`seed_rows_for_wave`'s `purchased.where(~(pq == 0),
+    False)` fills False where the purchased quantity is NA).  Corrected in
+    `Nigeria/_/CONTENTS.org` on `sweep/missing-code-followup-20261222`; the
+    fill is drafted as its own issue (§8, open item N).
 - **#2061** (Guatemala `p14a05`): decoded here; "Resolves #2061" in the PR body.
 
 ### Round 2 of the #2248 review, and the rulings of 2026-12-22 (commits after `124512f18`)
@@ -444,7 +452,9 @@ Notes on the "other cells moved" column, each traced:
   merged cleanly in a step clone, `out/mcd-eth3`), through
   `Country('Ethiopia').people_last7days()`.  `boolean` in every wave.
 - Nigeria `Purchased`, Malawi gift flags, CIV and Niger `Derivation`: §6
-  item 14.
+  item 14.  Nigeria's `Purchased` 10 are 9 True -> NA (2010Q3 fertilizer) and
+  1 True -> False (the seed row of household 220066, 2012Q3; review N1, §6
+  item 14), not 10 to NA as first written.
 - Benin / CIV harvest totals (item 2, `scripts-mcd/disp_meas.py`,
   `out/mcd-dm1/disp.json`): Benin 2 records with a decoded operand
   (`E2_139005` `Ananas`, `E2_503124` `Maïs en grain`), 0 pairs refused, 5,237

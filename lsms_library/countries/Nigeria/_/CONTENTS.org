@@ -6777,8 +6777,14 @@ file (=_/missing_codes.yml=):
 - =s4aq52= 99 is an infant's weight in kilograms; =s5q1= 99 an asset count.
 - The =cells= column is the census row's served cells, shared by the variables
   that feed it (2012Q3 =food_acquired.Quantity=: 5 + 2 + 2 = 9).
-- =plot_inputs.Purchased= follows its quantity: on the 10 rows whose purchased
-  quantity was 999 it is now NA (it was True).
+- =plot_inputs.Purchased= on the 10 rows whose purchased quantity was 999
+  (it was True): 9 are NA (2010Q3 fertilizer, whose path tests for an NA
+  quantity); one seed row (household 220066, 2012Q3, plot 1, =Yam--roots=,
+  =Tuber=) is False, through the older seed fill: =seed_rows_for_wave= runs
+  =purchased.where(~(pq == 0), False)=, which fills False wherever the
+  purchased quantity is NA.  The source line records a purchase (=s11eq14= =
+  1, =s11eq21= = 12,000).  Found by the review of PR #2248 (N1, 2026-12-22);
+  the fill itself is older and is drafted as its own issue.
 - The kilogram factors move with the decoded food rows, which were evidence for
   the price-ratio inference: at head 1,271 =food_prices= and 1,296
   =food_quantities= rows change value (=Bread= per =piece=: 0.900 -> 0.905 kg).
