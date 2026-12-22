@@ -84,7 +84,8 @@ _VALID_MODES = frozenset({"index", "column"})
 #: tables (``food_expenditures`` / ``food_prices``) are not in any
 #: ``data_scheme.yml``, so the seed is the only place they can be declared
 #: monetary.  Deflated / real columns are deliberately omitted (e.g.
-#: EthiopiaRHS ``consumption.RealConsumptionPC``).
+#: ``consumption``, whose long frame mixes nominal and deflated rows and so is
+#: not monetary at all; its ``Currency`` column states the unit, GH #2212).
 _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     "food_acquired": frozenset({"Expenditure", "Price"}),
     "food_expenditures": frozenset({"Expenditure"}),

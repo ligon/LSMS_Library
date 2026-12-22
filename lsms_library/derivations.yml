@@ -57,6 +57,105 @@
       basis: modelling-choice
       evidence: "GH #1045 decision 3 (@ligon, 2026-10-18)"
 
+# GH #2212: consumption(harmonised=True), the read-time annual household total
+# in local currency built from each producer's own aggregates (maintainer
+# rulings S1-S6, 2026-12-21; lsms_library/consumption.py:harmonise).  Stamped
+# only by that call: a default consumption() frame does not list them
+# (consumption.unlist_harmonise_entries).
+::consumption::harmonised-total:
+  countries: [Benin, Burkina_Faso, CotedIvoire, EthiopiaRHS, Guinea-Bissau, Mali, Niger, Senegal, Togo]
+  columns: [Consumption]
+  rule: >-
+    Only under consumption(harmonised=True).  For each household, one row is
+    chosen from the producer's own total series and served as an annual
+    household total, Basis 'household' and Period 'year'.  Eligible are the
+    (total, household) and (total, per capita) rows whose Prices is 'nominal'
+    or not stated.  The first rung with a row wins: a household total for a
+    year, served as is; a household total for another stated period,
+    annualised (::consumption::annualised); a per-capita total for a stated
+    period with a positive household size, times that size
+    (::consumption::per-capita-to-household).  Within the winning rung a
+    stated nominal row is preferred to one whose price basis is not stated; a
+    nominal row in a later rung never displaces an eligible row in an earlier
+    one.  Two rows still equal raise ConsumptionHarmoniseError.  The served row keeps the source's
+    Variable, Prices, PriceBase, HouseholdSize and Currency.  A household with
+    no eligible row is not served and is counted in
+    attrs['consumption_harmonised'] (period not stated, household size
+    invalid, or no eligible total).
+  function: lsms_library.consumption:harmonise
+  inputs: lsms_library.consumption:harmonised_inputs
+  raw_variables:
+    - the served consumption rows of Component 'total' (t, v, i, Component,
+      Basis, Variable; Consumption, HouseholdSize, Period, Prices) -- EHCVM
+      ehcvm_welfare dtot and hhsize; EthiopiaRHS cons6 / hhsize6 (2004) and
+      cons7 / hhsize (2009)
+  assumptions:
+    - text: >-
+        a total the producer does not mark as deflated is eligible, whether it
+        is stated nominal or its price basis is not stated; it is served with
+        the source's Prices, so an unstated basis stays NA on the served row
+        (every EHCVM wave: no held document states whether dtot is nominal)
+      basis: modelling-choice
+      evidence: "maintainer ruling S1 (b), 2026-12-21: 'A total the producer does not mark real is eligible ... an NA stays visible as NA'"
+    - text: >-
+        no deflator is applied or removed: a total is in the producer's prices
+        and the wave's local currency (data_info.yml Currency), so totals of
+        different waves or countries are not comparable in real terms
+      basis: modelling-choice
+      evidence: "GH #2212: 'No new common deflator or poverty line is needed'; ruling S1 (b)"
+    - text: >-
+        a household total is preferred to a per-capita one, and a stated
+        nominal series to one whose price basis is not stated
+      basis: modelling-choice
+      evidence: "ledger .coder/ledger/sweep-agw-consumption-20261221.md, design; rulings 2026-12-21"
+
+::consumption::annualised:
+  countries: [EthiopiaRHS]
+  columns: [Consumption, Period]
+  rule: >-
+    Only under consumption(harmonised=True), on a chosen household total whose
+    stated Period is not a year: Consumption times PERIOD_DAYS['year'] /
+    PERIOD_DAYS[Period] (recall.PERIOD_DAYS: a month is 365.25/12 days, a week
+    7, a day 1), and Period becomes 'year'.  EthiopiaRHS 2004 cons6, a month.
+  function: lsms_library.consumption:harmonise
+  inputs: lsms_library.consumption:annualised_inputs
+  raw_variables:
+    - the served native rows harmonise chose and annualised, with Period --
+      EthiopiaRHS 2004 cons6
+  assumptions:
+    - text: >-
+        a producer's month is one twelfth of a year.  The ERHS states its
+        month as the last week's food consumption scaled by 4.28 (29.96 days),
+        so its annual total is 1.6% shorter than 365.25 days of consumption
+        at the same rate; the factor 12 is applied all the same
+      basis: modelling-choice
+      evidence: "ERHS 'Overview and Acknowledgements and Data Description', footnote 17 (EthiopiaRHS/2004/Documentation): 'all food consumption in the last week, scaled to a month (by 4.28)'"
+
+::consumption::per-capita-to-household:
+  countries: []
+  columns: [Consumption]
+  rule: >-
+    Only under consumption(harmonised=True), on a chosen (total, per capita)
+    row: Consumption times the producer's HouseholdSize from the same file,
+    annualised as ::consumption::annualised when its Period is not a year, and
+    Basis becomes 'household'.  A missing, zero or negative household size
+    serves no row and is counted.  No country stamps it yet: every stage-1
+    household has a household total (EHCVM dtot, EthiopiaRHS cons6 / cons7),
+    and EthiopiaRHS's per-capita series is deflated, so not eligible.  A
+    country joins the list in the change that stamps its rows.
+  function: lsms_library.consumption:harmonise
+  inputs: lsms_library.consumption:per_capita_inputs
+  raw_variables:
+    - the served native (total, per capita) rows harmonise chose, with
+      HouseholdSize
+  assumptions:
+    - text: >-
+        the producer's per-capita amount is its household total divided by the
+        household size in the same file, so multiplying by that size recovers
+        the household total
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-21 (per capita to household uses the producer's own household size); ledger design"
+
 # GH #2147: the opt-in purchase-gap valuation of food_expenditures.  Keyed per
 # TABLE for the reason given above for the date paddings.  A framework entry
 # because the rung is generic (ruling R5); its accuracy is measured on EHCVM
