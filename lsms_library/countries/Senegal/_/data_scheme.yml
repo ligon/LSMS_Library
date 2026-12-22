@@ -126,6 +126,18 @@ Data Scheme:
     strata: str
     Rural: str
 
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
+
   panel_ids: !make
 
   plot_features:

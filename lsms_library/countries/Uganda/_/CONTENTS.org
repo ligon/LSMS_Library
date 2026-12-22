@@ -7429,6 +7429,29 @@ Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported
 2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
 Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.
 
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Uganda').crop_production()=, keyword on): 1,692
+rows served, all in 2009-10, +2,039,620 kg (=harvest_kg= 45.92M -> 47.94M); 1,514 on
+the state-matched rung, 178 on =t,j,u=.  Units: =Bunch (Medium)= 682 and
+=Bunch (Small)= 488 (both a median 25 kg), =Sack (unspecified)= 322 (100),
+=Bunch (Big)= 161 (33.3).  No offer is above the cap and no row is withheld; no
+other wave is served.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
 * 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2144)
 
 The 2026-12-20 ruling on backlog item A5 adds a report-only screen,
@@ -8900,7 +8923,35 @@ Idiosyncrasies met on the way:
   screen: its 11 all-blank households are dropped.
 - 2019-20 records a main-job amount for 278 of the 1,399 members with Q22 = 1
   (94-100% in every other wave), so 999 of its households are now unknown
-  rather than 0. Drafted as a residual issue in the ledger.
+  rather than 0. This is the manual's routing, not a lost column. The
+  interviewer manual (2019-20 Documentation, "Questions 31A - 31C" and
+  "Question 78") asks Q78 "In the last month, how much did you earn?" only
+  of employees paid other than at a set rate (=s8q77= 3 commission, 4 in
+  kind, 96 other). An employee paid a set rate (=s8q77= 1, or 2 set rate
+  plus commission) gives the rate (=s8q31a=) and its period (=s8q31c=:
+  hour, day, week, month, other) instead. The 2019-20 split:
+
+  | =s8q77=             | members | with =s8q78= | with rate =s8q31a= |
+  |---------------------+---------+--------------+--------------------|
+  | 1 or 2 (set rate)   |   1,120 |            0 |              1,120 |
+  | 3, 4 or 96 (other)  |     279 |          278 |                  0 |
+
+  The second job follows the same routing. Of the members with Q41 = 1, the
+  168 paid a set rate (=s8q79= 1 or 2) have no =s8q80=; 163 of them have a
+  rate (=s8q45b=). 2018-19 uses the same form but asked Q78 of the set-rate
+  group as well (1,057 of 1,065 have =s8q78=).
+
+  The loss is systematic, so the 2019-20 rows that remain are a selected
+  sample. 838 of the 999 dropped households have a set-rate worker with a
+  recorded rate. In 106 more, the only routed worker is a set-rate second
+  job. The remaining 55 have no routed member. Of the 2,065 served rows, the
+  1,764 gate-zero households had no member working for pay in the last 7
+  days. The 301 reported households are valued from commission, in-kind or
+  other pay, or from a second job. 51 of those 301 also have a set-rate
+  worker (67 members in all) whose pay is missing from the sum. A
+  rate-based estimate is under investigation (#2182 stage 2, ledger
+  =sweep-agw-uganda-followup-20261222=); nothing is served from the rates
+  today. Measured on held GSEC8 (step =agwu-b0c=, 2026-12-22).
 - Some gate-zero households have a roster member of module age who is absent
   from GSEC8. The gate reads the members GSEC8 holds (ruled 2026-12-21 on Q2:
   kept). Counting only the absentees GSEC2 calls a usual or regular member
@@ -9084,3 +9135,73 @@ the unchanged parcels stay =Area= NA, as served.
 Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
 lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
 135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
+
+* 2026-12-21 -- Crop sale prices in Metrology: what the sale fit leaves out (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production=.  Measured cold 2026-12-21,
+every wave: 53,861 positive sales, 35,654 admitted, from 3,787 sellers.  Of the
+18,207 left out:
+- 9,702 have no =Unit_sold= and enter no fit (counted =without_unit=): 2005-06
+  6,867 (the coverage table above starts in 2009-10), 2010-11 1,643 (probably
+  mostly the =a5aq7c= defect above; not split by season here), 2018-19 414,
+  the rest a few hundred or fewer per wave.  The fit does not borrow the
+  harvest =u=.
+- 8,386 are in a unit that states no size for a crop whose sized sales state
+  both a mass and a volume (Matoke 6,134, Banana Beer 674, Sweet Bananas 585,
+  Sugarcane 240, Cassava 134, ...; 1,651 in 2009-10, 913-1,341 in each later
+  wave).  The dimension rule is the food entry point's, which names none in
+  that case, so they fit nothing, not even a price per reported unit;
+  =unit== lets a caller choose.  Here the volume side is real: those crops'
+  admitted sized sales are 24,782 by mass and 7,226 by volume, mostly
+  =Plastic Basin (15 lts)= 4,410 and =Tin (Debe) (20 lts)= 2,650 (Cassava
+  1,918 / 401, Ground Nuts 1,464 / 535, Matoke 90 / 20).  Of the eight
+  countries fitted, Nigeria is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).
+- 66 have no positive value and 53 no positive quantity.
+Nothing served changes.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension and the borrowed unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+*This overrides, for the sale fit, the 2010-11 caution above* ("a consumer must never read
+the NA as "sold in the harvest unit""). The evidence on both sides is below; the ruling
+stands, and Q2210-2b in the ledger asks whether the borrowed sales should train or only be
+priced.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 53,861 sales; priced
+(a native price per reported unit) 35,734 -> 52,937 (+17,411, -208); admitted 35,654 ->
+52,808. The majority rule alone adds 11,259 priced sales in 93 crop-form cells (=Matoke=
+fresh 6,487 to kg, =Banana Beer= fresh 1,202 to kg, =Sweet Bananas= fresh 826 to *litres*:
+its sized sales are 1 in kg and 3 =Tin (Debe) (20 lts)=, one of them borrowed), borrowing
+alone 8,820. Ties: 4 cells, 236 sales.  One is =Banana Beer= =unknown_condition=, where a
+recorded =Sack (100 kgs)= now ties with a borrowed =Jerrican (10 lts)=, so 208 of its
+unsized sales lose the kg price base gave them.
+
+Borrowed: 9,121 sales, 8,983 admitted.  2005-06 6,834 of the wave's 6,867 sales (the other
+33 have no harvest unit either), because its form asks the sale in no unit of its own
+(=FARM_CROP_COLMAPS=: "Unit_sold is NA, and a sold-unit consumer falls back to =u=");
+2010-11 1,605 (the season-A gap in the coverage table above); 2013-14 211, 2018-19 206,
+2009-10 170, 2015-16 70, 2011-12 24, 2019-20 1. 581 sales have no unit to borrow.
+
+The borrowed unit against prices: each borrowed sale's own price per unit over the fit's
+price for that unit with every borrowed sale kept out of training.  1,138 compare (2005-06's
+cannot: without them that wave has no fit): median ratio 0.86, 28.7% within 1.25x, 68%
+within 2x; 2010-11 alone (938) 0.80, 26.5%, 67%. In the fit under the rulings a seeded 10%
+household holdout puts 38.6% of 3,178 held-out recorded sales and 37.7% of 552 held-out
+borrowed ones within 1.25x (38.9% of 2,576 before the rulings), but there the borrowed sales
+are judged against a fit they help train.  Against a fit without them a borrowed unit prices
+worse than a recorded one, and low in 2010-11, as it would if some of those sales were in a
+smaller unit than the harvest.  The section above found =Unit_sold == u= on 96.1% of the
+rows that know both, which is the case for borrowing.
+
+The sold side (Q2138-1): =transformations.sold_kg_factors= shows the refused =KgFactor_sold=
+per row: 11, all 2015-16 and =above_max= (=Sack (100 kgs)= 5, =Sack (50 kgs)= 3, =Sack (120
+kgs)= 2, =Bunch (Big)= 1; 328 to 150,000). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

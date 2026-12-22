@@ -644,6 +644,58 @@ each of seven existing households, five in =F 51+= and two in =M 51+=.
 The public roster still has 22,671 people and the derived table still
 has 3,616 households.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_ner2018.dta= | 6,024 | 6,024 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_ner2021.dta= | 6,622 | 6,622 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 12,646 of 12,646
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- 2011-12 and 2014-15 (ECVMA) are not wired.  Their welfare files are what
+  =sample= already reads, and they are not EHCVM files.  Stage 2 or later.
+- 2021-22 =hhid= is a 3-5 digit id, unlike 2018-19's.  =i= is read from
+  =(grappe, menage)= as =sample= reads it, not from =hhid=.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -4678,6 +4730,43 @@ total keyed against a small unit's label; that is not established.  Served as re
 
 *Cost.*  47 ms of a 659 ms warm read.  Cache: none (=quantity_audit= is excluded from every
 fingerprint; census 0 of 555 / 2,321 / 42 / 38).
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Niger').crop_production()=, keyword on): 251 rows
+served, +59,923 kg (=harvest_kg= 7.81M -> 7.87M): 2011-12 24, 2014-15 66, 2018-19
+161; 22 on the state-matched rung, 229 on =t,j,u=.  Units: =Tiya= 98 (median 1.3 kg),
+=Gros sac= 63 (21.0), =Botte= 37 (10.2), =Sac Moyen= 19 (27.8).  40 rest on fewer than
+10 unit-side sales.  These are the 12-12 memo's simulated 24 / 66 / 161.  Its caveats
+were not made gates (the ruling fixes the gates): its 2018-19 roselle cells rest on 5
+=Kg= sales from 2 households (memo Q8), and here too a =Gros sac= reads lighter than a
+=Sac Moyen= (median 21.0 against 27.8 kg, all crops).
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Catch-all units off the price-implied rung (GH #1559)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured: 12 =Autre= rows the rung served are
+refused, so it serves 251 -> 239 rows.  Sale fit (Q2210-2): 9 sales borrow the harvest unit
+(2011-12), none admitted.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
 * shocks: coping strategies, the set and the positions (GH #1562, 2026-11-13)
 

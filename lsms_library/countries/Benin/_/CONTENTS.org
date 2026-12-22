@@ -536,6 +536,57 @@ no yes/no response and drop out at country level. The other 16,028 match
 the documented row count after re-keying and keep all 57,742 negative answers.
 Of the 2,616 zero =FIES_score= values, 142 come from incomplete forms.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_ben2018.dta= | 8,012 | 8,012 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_ben2021.dta= | 8,032 | 8,032 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 16,044 of 16,044
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- The welfare file's =hhid= in 2021-22 is a 2021-22 id.  The block reads
+  =i= as =sample= does, from =(grappe, menage)=, so the panel link is
+  =sample='s own.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 wave) does NOT ask
@@ -1754,3 +1805,63 @@ unchanged.
 *Cost:* =_/plot_features.py= is hashed whole into every Benin table's input hash, so every Benin
 table re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
 Benin already.
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Benin').crop_production()=, keyword on): 654 rows
+served, all 2021-22 and all on =t,j,u=, +365,064 kg (=harvest_kg= 78.83M -> 79.20M).
+Units: =Bassine grand= 375 (median 35.0 kg), =Tohoungolo= 94 (1.2), =Bassine moyen= 70
+(37.5), =Charrette= 24 (250.0).  The cap refuses 61 offers: =Tricycle= yam 25 (275
+kg) and cassava 22 (306), =Bâchée= cassava 14 (827).  57 of the served rows rest on
+fewer than 10 unit-side sales.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Charrette uncapped on the rung; 2018-19 sales take the harvest unit (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured cold: =Charrette= is served on 24 rows
+(2021-22 yams, at 250 kg), none above 250, so nothing new is admitted; the rung's 654 rows
+are unchanged.  =Bâchée= (14) and =Tricycle= (47) stay refused above 250: the ruling names
+carts and granaries, not vehicles (a question in the ledger).
+
+Cart bound (ruling 2026-12-21): a cart's offer above 682 kg
+(=transformations.PRICE_IMPLIED_CART_MAX_KG=, Malawi's published =Ox-Cart= maximum) is
+refused on the rung.  =Charrette='s offers are 250 kg, so nothing here moves (cold: 654
+rows, 24 of them =Charrette=).
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root: 4,881 of 2018-19's 4,882 sales have no
+=Unit_sold= and borrow the harvest unit; 4,881 are admitted, so priced sales go 5,064 ->
+9,945. They can be checked: the file records the sold unit =s16cq16b= on all 4,881 sales,
+and this script does not read it. =s16cq16b= mixes two code lists: 2,016 sales carry its own
+labelled codes (1 =Agoua= to 44 =Autres=), and 2,865 carry unlabelled codes that are the
+harvest unit's (=s16cq12b=: 100 =Kg=, 135 =Sac (100 Kg)=, 105 =Bassine=, ...). Decoded by
+the list each code belongs to, the sold unit differs from the harvest unit on 307 sales
+(6.3%: 169 and 138), which the fit prices in a unit the seller did not use (read at
+=ec910d112=). Reading =s16cq16b= as =Unit_sold= is the follow-up, and it needs both lists
+(ledger question Q2210-11). A seeded 10% household holdout of the fit puts 44.0% of 357
+held-out borrowed sales within 1.25x, against 58.1% of 415 recorded ones (2021-22). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

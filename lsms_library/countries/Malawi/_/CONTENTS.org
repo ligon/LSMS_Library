@@ -2569,6 +2569,107 @@ crop/condition/region's 50 kg Bag factor and you get *8.4 to 9.4 bags per
 cartload* for maize, 6.5 for the potatoes -- which is what a two-ox cart
 carries.  Only the 682.00 (15.4 bags) falls outside.
 
+*** 2026-12-21: the refused ox-cart weight is now shown, and still refused (GH #2138)
+
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries the candidate
+the screen refuses, per row, beside the flag it already had --
+=kg_shipped_refused= (the table's own factor), =kg_shipped_refused_reason=
+(=above_max= for every Malawi row) and =kg_shipped_refused_source= (the
+table's =Source=, which =kg_shipped_source= blanks on a refused row) -- and
+counts them in =attrs['kg_factor_refused']= by reason and by wave.
+*Nothing served moves*: =KG_FACTOR_MAX= stays 250 ("Keep 250 kg for now",
+#1559 Q5), the 682.00 factor stays refused, and every refused row is still
+served =none=.  The per-unit override in item 1 above is still not built.
+
+Measured cold 2026-12-21 (=Country('Malawi')=, =with_region=,
+=crop_conversion_factors()=, base =5b50bfdea=):
+
+| join | refused rows (positive harvest) | 682.00 on positive harvest |
+|---|---|---|
+| unfenced table, every wave | 4,899 (4,893) | 3,688 |
+| 2010-11 / 2013-14 / 2016-17 / 2019-20 / 2024-25 | 2,054 / 839 / 1,046 / 714 / 246 | 1,622 / 595 / 827 / 509 / 135 |
+| =waves=['2019-20']= table on the 2019-20 frame (the issue's join) | 714 (714) | 509 |
+
+The fenced join reproduces the issue's 714 refused positive harvests, 648 of
+them maize, 609 unshelled maize, 509 at the 682.00 factor; all 30 table
+entries above 250 kg are =Ox-Cart=, and every refused row is an =Ox-Cart=
+harvest row.  A sale unit (=Unit_sold=) never joins the shipped table, so a
+harvest in bags sold by the cart inherits nothing.  The 4,899 replaces the
+4,639 above, which predates the 2024-25 wave.  Remember the vintage caveat:
+the unfenced table hands IHS5's factors to every wave.  Pinned by
+=tests/test_gh2138_refused_kg_candidates.py=.
+
+*** 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Malawi').crop_production()=, keyword on): 25,669
+rows served (25,623 positive harvests), +8,983,418 kg (=harvest_kg= 47.34M -> 56.33M);
+16,437 on the state-matched rung, 9,232 on =t,j,u=; by wave 2010-11 4,459, 2013-14
+1,274, 2016-17 4,912, 2019-20 8,723, 2024-25 6,301.  Most are =Pail (Large)= (16,270
+rows at a median 20 kg), =Basket (Dengu)= (2,975 at 35), =Pail (Small)= (1,835 at
+10) and =Bale= (1,638 at 103).  *The Ox-Cart is this country's case*: the cap refuses
+2,435 offers, every one an =Ox-Cart= (2010-11 maize 1,938 at 425 kg), 2.84M kg offered;
+705 =Ox-Cart= rows priced at or under 250 are served.  With the shipped IHS5 table
+(=with_region=, =crop_conversion_factors()=) the rung serves 6,945 rows and
++2,267,036 kg, and withholds 2,746 =Ox-Cart= rows whose own table factor the screen
+refused above (GH #2138; their offers' median is 425 kg, so the cap would refuse them
+as well); 388 more are refused by the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+*** 2026-12-21 (cart bound) -- An Ox-Cart offer above 682 kg is refused on the rung (GH #1559)
+
+Ruling @ligon 2026-12-21: carts stay exempt from the 250 kg cap on the opt-in rung, with an
+upper bound, =transformations.PRICE_IMPLIED_CART_MAX_KG= = 682 kg: the largest =Ox-Cart=
+weight in this country's IHS5 table (Maize / unshelled / Central, which the entry on the
+table above calls "the one factor not to defend"), the only published cart weight in the
+corpus.  An offer above it on a cart is refused (reason =above_cart_max=, counted
+=refused_above_cart_max=); 682 itself is served.  Measured cold (keyword on, private
+roots): the rung serves 27,465 -> 27,440 rows, -41,567 kg.  The 25 refused are 2013-14
+Cassava (17 rows, offered 708 kg) and 2010-11 Citrus (8, offered 1,050 kg), each priced
+from a =t,j,u= reference cell resting on 5 =Ox-Cart= sales.  3,115 =Ox-Cart= rows stay
+served (median 425 kg, max 465).  With the IHS5 table: 6,694 -> 6,670 (24 refused, the
+same two cells; 369 served, median 460).  Off by default, nothing served by default moves,
+0 hashes; the harvest side is unchanged.
+
+*** 2026-12-21 (later) -- Ox-carts uncapped on the rung, catch-alls refused; sales that train (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). =Ox-Cart= is on the uncapped list as a cart.
+Measured (keyword on): the rung serves 25,669 -> 27,465 rows: 639 =Other (Specify)= rows
+leave, 2,435 =Ox-Cart= rows the cap refused arrive.  The rung now serves 3,140 =Ox-Cart=
+rows at a median of 425 kg (p90 425, max 1,050), +3.25M kg (=Maize= 2,609 rows; 2010-11
+2,172 rows); 25 rows lie above 682 (2013-14 cassava 17 at up to 1,050, 2010-11 citrus 8).
+425 kg sits inside the 8.4 to 9.4 bags per two-ox cart that the entry above reads off the
+table's own bag factors.  With the shipped table: 6,945 -> 6,694 rows; 388 =Ox-Cart= rows
+above 250 arrive (393 served, median 460 kg), and the 2,746 rows whose table factor the
+screen refuses (the 682.00) stay withheld, as #2138 keeps that factor refused (DECISIONS
+A9). The harvest side still refuses every =Ox-Cart= factor above 250.
+
+The sale fit (Q2210-3, ruling 2026-12-21): the 106 sales whose own shelled/unshelled answer
+other households' prices overrule (=sale-basis-from-price-overrule= 4,
+=contradiction-price-harvest= 102) are classified =suspect-lot= for this fit only
+(=_fit_sales.SALE_DONOR_CLASSES=) and train nothing.  Admitted sales 38,962 -> 38,856; 71 of
+them (=Groundnut= shelled, mostly =50 kg Bag=) lose their price, because nothing else
+supports their cell.  No sale here lacks a unit to borrow (4 have none at all). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
 ** Found while doing this, NOT fixed: Cassava is missing from 2016-17 and 2019-20 (GH #869)
 
 =crop_production= has 1,650 Cassava rows in 2010-11 and 387 in 2013-14, and
