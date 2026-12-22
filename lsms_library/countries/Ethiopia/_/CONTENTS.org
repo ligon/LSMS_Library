@@ -6850,12 +6850,14 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   The record counts them under =extra_sale_donors=.  Measured warm against the same code with
   the donors switched off:
   - W1: no row changes.
-  - W2: 16 of the 17 uses of a never-sold crop are now valued; the 17th is sold in another
-    unit.  57 thin-national values move to a 10-sale cell.  24 more values change at the same
-    rung.
+  - W2: 16 of the 17 uses of a never-sold crop are now valued, 5 of them at a thin national
+    median; the 17th is sold in another unit.  57 thin-national values move to a 10-sale
+    cell.  24 more values change at the same rung.
   - W3: 56 of the 121 never-sold uses gain a sale.  33 of them are valued and 23 are sold in
     another unit with no kilograms.  A further 23 uses, sold in another unit or holding
-    kilograms with no per-kg sale, are valued.  10 thin values move to a 10-sale cell.
+    kilograms with no per-kg sale, are valued.  Of the 56 newly valued, 26 are at a thin
+    national median, so the thin rung grows from 4,586 to 4,602 although 10 thin values move
+    to a 10-sale cell.
   - Coverage: W2 23,210 -> 23,226, W3 18,007 -> 18,063.  W4/W5 are frame-equal.
   The design counted 91 / 49 recipients "on thin crops" lifted to 10 sales.  That counted
   sales per crop and wave, while the ladder's cells are crop x state x unit (or kg) x
@@ -6882,8 +6884,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   scope it.
 - *Not built, by ruling* (@ligon 2026-12-22): no food-purchase price (Q5).  Ethiopia's
   purchases run 1.33x the farm-gate price per unit (n 6,392), with 30.9% within x1.25.  A
-  purchase price would value 12 of the 237 uses of a crop never sold, once Berbere (a
-  processed form) and the catch-all labels are refused.  Ethiopia has no crop state, so the
+  purchase price would have valued 12 of the 237 uses of a crop never sold, once Berbere (a
+  processed form) and the catch-all labels were refused.  That is the design's count, before
+  the section 12 donors; with them, 164 uses of a crop never sold remain.  Ethiopia has no crop state, so the
   state-conversion ruling (Q3) does not apply.
 - *Gross output* is not checked: Ethiopia asks no harvest-finished question, and
   =gross_output_check= refuses it until ruling Q8-5.

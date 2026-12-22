@@ -202,9 +202,12 @@ def test_a_shipped_table_that_cannot_join_is_refused_or_named():
     mine = elsewhere.assign(country='Mali')
     out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=mine)
     assert value(out, 'h1', 'stored')['KgSource'] == 'shipped'
-    # A table keyed on j (Ethiopia's spelling) joins Mali's crop axis too.
-    as_j = pd.DataFrame({'j': ['Mais'], 'u': ['Tas'], 'KgFactor': [2.5]})
-    out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=as_j)
+    # A table keyed on j (Ethiopia's spelling) joins Mali's crop axis too: on
+    # the crop, not on the unit alone (another crop's Tas weighs 9 kg).
+    as_j = pd.DataFrame({'j': ['Mais', 'Riz'], 'u': ['Tas', 'Tas'], 'KgFactor': [2.5, 9.0]})
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', ShippedFactorWarning)
+        out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=as_j)
     assert value(out, 'h1', 'stored')['Quantity_kg'] == 10.0
 
 

@@ -6078,10 +6078,11 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   and =Panier= (336.5).
 - *Not built, by ruling* (@ligon 2026-12-22).  Neither refusal is a gap, and neither has a
   residual issue.
-  - Q3: no state conversion.  The 704 uses of a crop the wave never sells in that state (670
-    of them unshelled =Mil=, which the wave sells only shelled) and the 879 sold in that state
-    but in another unit with no kilograms stay unvalued.  They are counted as
-    =no_sale_in_state= / =sale_in_state_other_unit_no_kg=.  The reason, from the design
+  - Q3: no state conversion.  The 705 uses of a crop the wave never sells in that state and
+    the 924 sold in that state but in another unit, with no kilograms, stay unvalued.  They
+    are counted as =no_sale_in_state= / =sale_in_state_other_unit_no_kg=.  The design
+    counted them with catch-all units set aside: 704 and 879.  670 of the 704 are unshelled
+    =Mil=, which the wave sells only shelled.  The reason, from the design
     measurements (each sale priced with its own household left out, scored by the share
     within x1.25 of its own price, Coton excluded):
     - A per-crop ratio of per-kilogram prices across states (E1) scores 30.1% against 25.4%
