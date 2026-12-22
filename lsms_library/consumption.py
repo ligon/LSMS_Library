@@ -363,16 +363,13 @@ def harmonise(df, country):
     cand = flat.loc[rung >= 0].copy()
     cand["_rung"] = rung[rung >= 0]
     cand["_unstated"] = (~nominal[rung >= 0]).astype(int)
-    if len(cand):
-        best = cand.groupby(household, dropna=False, sort=False)[["_rung", "_unstated"]].transform("min")
-        top = cand[(cand["_rung"] == best["_rung"]) & (cand["_unstated"] == best["_unstated"])]
-        tied = top.duplicated(subset=household, keep=False)
-        if tied.any():
-            raise ConsumptionHarmoniseError(
-                f"{country} consumption: series {sorted(top.loc[tied, 'Variable'].unique())} "
-                "are equally eligible for one household's harmonised total")
-    else:
-        top = cand
+    best = cand.groupby(household, dropna=False, sort=False)[["_rung", "_unstated"]].transform("min")
+    top = cand[(cand["_rung"] == best["_rung"]) & (cand["_unstated"] == best["_unstated"])]
+    tied = top.duplicated(subset=household, keep=False)
+    if tied.any():
+        raise ConsumptionHarmoniseError(
+            f"{country} consumption: series {sorted(top.loc[tied, 'Variable'].unique())} "
+            "are equally eligible for one household's harmonised total")
 
     days = top["Period"].astype(str).map(PERIOD_DAYS).astype("float64").to_numpy()
     factor = PERIOD_DAYS["year"] / days
