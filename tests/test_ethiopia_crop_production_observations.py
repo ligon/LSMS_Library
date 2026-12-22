@@ -297,8 +297,10 @@ def _lines(wave):
     })
     if wave in GRAMS:
         grams = pd.to_numeric(raw[GRAMS[wave]], errors="coerce")
-        on = out["qty"].notna() & (grams > 0)
-        out.loc[on, "qty"] = out.loc[on, "qty"] + grams[on] / 1000
+        # GH #1959: KILOS + GRAMS / 1000, a blank KILOS beside grams read as 0
+        # (ruling 2026-12-21).
+        on = grams > 0
+        out.loc[on, "qty"] = out.loc[on, "qty"].fillna(0) + grams[on] / 1000
     out = out.dropna(subset=["i", "code", "line"])
     out["production_obs"] = f"reported:{line}:" + out["line"].astype("string")
     return out
