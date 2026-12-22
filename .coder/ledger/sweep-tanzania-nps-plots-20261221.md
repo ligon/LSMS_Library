@@ -635,6 +635,17 @@ xfails are the #1831 late-singleton cases (below). The earlier run on the
 uncommitted tree (`tznps-t2`, 1,128 passed) predates the narrowed xfail and
 is superseded.
 
+Wider sweep (`t5.sh`, step `tznps-t5` at `7e701c466`, tree clean, `-n 10
+--dist=loadfile`): every other test file that names `plot_features`,
+`Independent Wave Leaves`, `OWNED_WAVE_LEAVES`, `tanzania_nps_plots`,
+`missing_level_sentinels`, `index_info`, `SourceMember` or Tanzania, 185
+files (`scripts-tznps/extra_tests.txt`): **6,292 passed, 106 skipped, 4
+xfailed, 0 failed** in 47 minutes. Skips are cache-warm gates (35 lines in
+`test_sample`, 9 in `test_gh866`, Tanzania `interview_date` and 2020-21
+`crop_production` not warm, and others); the xfails are `test_sample`'s
+four countries without weights. `7e701c466` differs from `05af0febd` only
+in `CONTENTS.org` and this ledger.
+
 Served mutants (`smut.py`, `smut2.py`, tests marked `requires_s3`), each
 killed: derivation registration reverted; Extended dropped; Area on both
 season rows; no cover correction; `derivation_inputs` returning long rows
@@ -742,8 +753,12 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 > - Hashes: 27 of 559 table and 162 of 2,345 wave hashes move, all
 >   Tanzania; no build fingerprint moves. Positive control moves all.
 > - Tests: 1,136 passed, 12 skipped (warm-cache gates), 4 xfailed (#1831,
->   question 4) across 20 files; 15 config mutants and 5 served mutants
->   each killed.
+>   question 4) across 20 files, and 6,292 passed, 106 skipped (warm-cache
+>   gates), 4 xfailed (countries without weights) across the 185 other test
+>   files that name `plot_features`, the leaf registry, the canonical index
+>   or Tanzania; 15 config mutants and 5 served mutants each killed.
+> - Single-wave and all-wave requests, cold and warm, in either order, each
+>   equal the all-waves frame's slice.
 >
 > **Questions for review**
 > 1. 2020-21 short-rains gate. The ruling's count (845) is 3B's `ag3b_00`.
