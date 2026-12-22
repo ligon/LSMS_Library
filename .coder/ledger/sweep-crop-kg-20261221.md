@@ -157,18 +157,26 @@ Commit `2c3105e3d` (the cart bound), then documentation.
   `above_cart_max` (fourth in `PRICE_IMPLIED_REFUSAL_REASONS`, after
   `above_max`, which a cart never meets); 682 itself is served.  The record
   gains `refused_above_cart_max`, `above_cart_max_by_unit`,
-  `uncapped_served_by_unit` and `cart_max`.  A granary keeps no upper bound:
-  the ruling names carts, and no granary weight is published in the corpus
-  (a question only if the bound was meant for both).  Harvest side, sold
-  side and every default unchanged.
+  `uncapped_served_by_unit` and `cart_max`.  Harvest side, sold side and
+  every default unchanged.
+  **A choice made here, not ruled: a granary keeps no upper bound.**  The
+  ruling says "a cart-class offer", and I read that as carts only (and no
+  granary weight is published in the corpus).  It moves nothing today: no
+  `Grenier` row is offered on the rung.  Mali's own `Grenier` factors (67
+  reported) have a median of 100 kg and a p90 of 500, with 5 above 682 (up
+  to 3,000); sold side 30, median 100, max 500.  If the bound was meant for
+  granaries too, it is one line (`cart = uncapped`; mutant `cart-c` shows
+  the tests catch the difference).
   Measured (§7, round 3): the bound refuses 25 Malawi `Ox-Cart` rows (24
   with the IHS5 table) and nothing anywhere else.  No country's own
   evidence plainly puts its carts above 682: Mali's reported `Charretée`
-  factors (3,729) have a median of 250 kg and a p90 of 300, 30 above 682;
-  Malawi, Benin and Cote d'Ivoire report no cart factor of their own (the
-  `Cart (donkey)`/`Cart (ox)` labels report none either); Burkina Faso
-  serves no cart label (15 of its 2021-22 units and one 2014 unit are
-  undecoded `UML` codes, so a cart there cannot be ruled out).
+  factors (3,729) have a median of 250 kg and a p90 of 300, 30 above 682
+  (max 3,000); its sold-side `KgFactor_sold` on `Charretée` (122) a median
+  of 200, 4 above 682 (max 1,000).  Malawi, Benin and Cote d'Ivoire report
+  no cart factor of their own, nor do Mali's `Cart (donkey)` and `Cart
+  (ox)`.  No other country serves a cart label (searched by pattern, §7
+  round 3); Burkina Faso's 15 undecoded 2021-22 `UML` codes and one 2014
+  code could hide one.
 - **Q2210-11 -> a separate lane.**  A new lane reads `Unit_sold` for Benin,
   Cote d'Ivoire, Senegal and Guinea-Bissau 2018-19 and Togo 2018.  This PR
   proceeds as built; its body states the 29,110 borrowed sales and the 6.4%
@@ -914,6 +922,19 @@ rounds 1 and 2.  GhanaLSS's `harvest_kg_factors` raises the same
 | Cote d'Ivoire | 5,271 -> 5,271 | 0 | `Charretée asine` 0 (no offer) |
 | Burkina Faso, Ethiopia (both calls), Niger, Nigeria, Tanzania, Uganda, EthiopiaRHS, GhanaSPS, Guinea-Bissau, Senegal, Togo | unchanged | 0 | no cart label |
 
+Which countries have a cart at all: the distinct `u` and `Unit_sold`
+labels of the 16 cold `crop_production` frames, searched with
+`charr|charet|cart|carro|carroç|\box|boi|âne|ane\b|asin|grenier|celeiro|wagon|wheelbar|brouette|tracteur|tractor|camion|truck|pick`
+(French, English, Portuguese).  Hits: Malawi `Ox-Cart`; Mali `Charretée`,
+`Cart (donkey)`, `Grenier`, `Cart (ox)`, `Chargement camion` (16, a
+vehicle); Benin `Charrette`; Cote d'Ivoire `Charretée asine` (1), `Carton`,
+`Bois`, `Brouette` (sold only, 1); Nigeria `Wheelbarrow`, `Pick-up`
+(vehicles), `Basin`; Uganda `Plastic Basin (15 lts)`; Togo `Carton`.  None
+in Burkina Faso, Ethiopia, EthiopiaRHS, GhanaLSS, GhanaSPS, Guinea-Bissau,
+Niger, Senegal, Tanzania.  So no cart is missing from the cart list; the
+vehicles stay capped (Q1559-9).  Burkina Faso's 15 undecoded 2021-22 `UML`
+codes and one 2014 code could hide a cart.
+
 Each refused Malawi cell is priced from a `t,j,u` reference resting on 5
 `Ox-Cart` sales (and 15 or 28 kg sales).  The record's
 `uncapped_served_by_unit` matches the table's cart column.  Scripts:
@@ -930,6 +951,40 @@ baseline 72 passed), all killed: no cart bound; `>=` for `>`; granaries
 bounded too; the bound at 250; a refused cart still served; the reason
 recorded as `above_max`; the refusal not counted; the bound on every unit;
 the bound read from `KG_FACTOR_MAX`.  (55 in all.)
+
+**The merge with fresh GitHub `development` (round 3).**  A fresh clone of
+`https://github.com/ligon/LSMS_Library` at `7b85e5e52` (`ckg-merge3`),
+branch `merge-crop-kg-3`, `git merge --no-ff 2c3105e3d`: conflicts in the same
+five files as the first merge (`AGENTS.md`, Burkina Faso and Ethiopia
+`CONTENTS.org`, `transformations.py`, `tests/test_crop_kg_factor.py`).
+Resolved by replaying the first merge's resolution (`71f559ec7`) with
+`git merge-file`, once for development's changes since `d84f5ee6d` and once
+for this branch's since `72866aad3`: no residual conflict in any file, and
+the merged tree's diff from `71f559ec7` is exactly the union of those two
+diffs, file by file.  Merge commit `59f7a04f2` (parents `7b85e5e52`,
+`2c3105e3d`), not pushed; bundle `$S/bundles/ckg-merge3.bundle`.
+Development's one change in a conflicted file outside documentation,
+`'Inteiro'` in the unit-size words, is kept.
+
+Tests on it (`ckg-mt3`, a fresh GitHub clone checked out by SHA on the
+node, `-n 3 --dist=loadfile`, BLAS pinned): the 73 test files that name the
+crop kg ladder, `quantity_audit` or Metrology on the merged tree (the same
+73 as before), on the `ckg-mt1` data root, re-warmed (development's changes
+graded most of it stale, so much of it rebuilt): 3,038 passed, 4 skipped, 0
+failed, in 40 min.  Skips: `test_purchase_gap_valuation.py:784` (2, needs
+`basis='total'`) and `test_quantity_screen.py:699` (Tanzania 2020-21
+`crop_production` absent from the root), as in the earlier warm run, and
+`test_food_kg_size_pool.py:486` ("Malawi food_acquired not buildable here":
+`make ../2024-25/_/food_acquired.parquet` exited 2).  Rerun alone on the
+same root (`ckg-mt3sp2`) that file passes, 95 of 95; two `food_acquired.py`
+builds of a 2024-25 wave were running at once during the parallel run, so I
+read the skip as a build race (not established).
+
+GitHub development has since moved to `05f3ea86f` (#2239, `plot_labor`
+keys).  `git merge-tree` of `59f7a04f2` with it: no conflict.  Not tested.
+The Ethiopia follow-up (PR #2244, head `59a212741`, which contains the
+`9e1e3481f` combined earlier) is not in development; `git merge-tree` of
+`59f7a04f2` with it: no conflict.  Not tested at that head.
 
 ### Phase 3 — verification
 
@@ -1191,7 +1246,9 @@ Benin's `Charrette` 24 at 250; Cote d'Ivoire's `Charretée asine` and Mali's
 `Cart (ox)` get no offer, and Burkina Faso serves no cart label.  No
 country's own evidence plainly puts its carts above 682: Mali's reported
 `Charretée` factors (3,729) have a median of 250 kg and a p90 of 300, with
-30 above 682; no other cart label carries a reported factor.
+30 above 682 (its sold-side factors: 4 of 122, max 1,000); no other cart
+label carries a reported factor, and no other country serves a cart label
+(Burkina Faso's undecoded `UML` codes could hide one).
 
 ## Tests and mutants
 
@@ -1200,19 +1257,28 @@ ladder, `quantity_audit` or Metrology (69 files): 2,944 passed, 2 skipped,
 1 xfailed, 0 failed; 25 mutants, all killed.  Round 2: 21 mutants of the
 new rules, all killed, each against tests that pass unmutated; one (a
 listed country judged by every country's list) needed a new test,
-`9eb621346`.  With
-the Ethiopia follow-up merged (`9e1e3481f`): the lane tests and the
-Ethiopia crop tests, 210 passed.  On the merged tree (below), the 73 test files that name the crop kg ladder,
-`quantity_audit` or Metrology there: cold, 3,001 passed, 37 skipped
-(cache-gated), 0 failed; on the warmed root, 3,035 passed, 3 skipped (none
-a crop kg or Metrology test), 0 failed.  With the branch head merged on top
-(`71f559ec7`, which adds one test), the five test files this branch touches:
-144 passed.
+`9eb621346`.  Round 3 (the cart bound): the five test files this branch
+touches, 146 passed; two new tests; 9 mutants of the bound, all killed (55
+in all).  With the Ethiopia follow-up merged (`9e1e3481f`): the lane tests
+and the Ethiopia crop tests, 210 passed.
+
+On the merge with fresh development (`59f7a04f2`, below), the 73 test files
+that name the crop kg ladder, `quantity_audit` or Metrology there, on a
+re-warmed data root: 3,038 passed, 4 skipped, 0 failed.  Three skips are
+the earlier run's (two need `basis='total'`; Tanzania 2020-21 absent from
+the root); the fourth, a Malawi `food_acquired` build that exited 2 in the
+parallel run, passes when its file is rerun alone (95 passed).  On the
+first merge (`93228056c`, development `d84f5ee6d`): cold, 3,001 passed, 37
+skipped (cache-gated); warm, 3,035 passed, 3 skipped.
 
 ## Merging
 
-A local merge commit of this branch into `development` (`d84f5ee6d`, which
-carries #2213/#2128) in a fresh GitHub clone, not pushed.  Conflicts:
+A local merge commit of this branch into `development` in a fresh GitHub
+clone, not pushed: `59f7a04f2` (development `7b85e5e52` + `2c3105e3d`), and
+the later documentation and ledger commits merged on top in a second merge
+commit (its SHA is recorded by the ledger commit after it).  The first
+merge, into `d84f5ee6d` (#2213/#2128), was `93228056c`.  Conflicts, the same
+five files both times:
 `transformations.py` (four hunks): the #1559 block goes BEFORE #2128's
 `kg_used_off_label` report, so that report judges a price-implied factor
 too; the frame keeps #2128's label columns, then #2138's refused columns
@@ -1220,25 +1286,35 @@ too; the frame keeps #2128's label columns, then #2138's refused columns
 counts seven tallies (eight under `price_implied=True`).  `AGENTS.md`: this
 branch's reported-`KgFactor` row, development's scope row.  Burkina Faso and
 Ethiopia `CONTENTS.org`: both sides' entries.  The rung's counts above are
-against `5b50bfdea`; development's Ethiopia changes (#2124, #2194) may move
-Ethiopia's on the merged tree (not measured).
+against `5b50bfdea`; development's Ethiopia changes (#2124, #2194, #2228)
+may move Ethiopia's on the merged tree (not measured).  Development has
+since moved to `05f3ea86f` (#2239); `git merge-tree` with it shows no
+conflict (not tested).
 
-Merge order with the Ethiopia follow-up PR (#1959): either order.  This PR
-carries that branch's four `crop_production` keys in its reviewed list, and
-the two branches conflict only in `AGENTS.md` and Ethiopia `CONTENTS.org`.
+Merge order with the Ethiopia follow-up (PR #2244, issue 1959): either
+order.  This PR carries that branch's four `crop_production` keys in its
+reviewed list; the combination with its `9e1e3481f` passed the lane and
+Ethiopia crop tests (210), and `git merge-tree` of `59f7a04f2` with its
+head `59a212741` shows no conflict (not tested at that head).
 
 ## Rulings on this branch's findings, and what stands (ledger section 6)
 
 Ruled 2026-12-21: Q1559-8, carts bounded at 682 kg on the rung (above);
 Q2210-11, the sold unit goes to a follow-up lane (above); Q1559-11, `Autre`
-refused on the rung as a catch-all (Niger's 12 rows), accepted.  These stand
-as built:
+refused on the rung as a catch-all (Niger's 12 rows), accepted.
+
+One choice made this round, not ruled: **a granary keeps no upper bound.**
+The ruling says "a cart-class offer"; I read it as carts, so Mali's
+`Grenier` stays uncapped with no bound.  It moves nothing today (no
+`Grenier` row is offered on the rung).  Mali's own `Grenier` factors (67)
+have a median of 100 kg and a p90 of 500, 5 above 682.  Bounding granaries
+too is one line.
+
+These stand as built:
 
 - Q1559-10: the harvest side keeps its flat 250 kg (Mali's 1,581 reported
   `Charretée` factors above it, median 300, max 3,000, stay refused).
 - Q1559-9: vehicles stay capped; the rulings name carts and granaries.
-- Q1559-1: a granary (Mali's `Grenier`) is uncapped with no upper bound; the
-  cart bound's ruling names carts.  It is offered nowhere today.
 - Q2210-7: `harvest-record` names where a borrowed unit came from; the
   token is kept as built, the vocabulary being shared with #2237.
 - Q2210-8: borrowed sales train, as ruled; they price worse than recorded
