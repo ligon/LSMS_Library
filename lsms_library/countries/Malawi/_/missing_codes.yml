@@ -251,3 +251,20 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 230: assets.Value 2024-25, 999 on 2 of 66,526 served cells (column maximum 100,000,000, next below 950, 0.00% of the column-wave total); 2 in the source variable"
       - kind: documentation
         locator: "Malawi/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  # IHS2 asset age m04a: 99 is missing (maintainer ruling 2026-12-22 on the
+  # asset ages of the #1983 queue: check each, decode 99 where it is a code).
+  # One cell, an isolated maximum; the weakest of the six decided.
+  - file: 2004-05/Data/sec_m1.dta
+    variable: m04a
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 on the asset ages of the #1983 tier-B queue: check each, decode 99 where it is a code (an isolated maximum, a label or questionnaire wording), keep it where it is plausible in a continuum"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 119: assets.Age 2004-05, 99 on 1 of 32,425 served cells (column maximum 99, next below 75); no cell from 76 to 98.  The line is a mortar/pestle (mtondo, 501), quantity 1, value 50 MK; the item's maximum below 97 is 65"
+      - kind: questionnaire
+        locator: "Malawi/2004-05/Documentation/IHS-2 HH questionnaire final draft.pdf, Module M, M04 'What is the age of this [ITEM]? IF MORE THAN ONE ITEM, AVERAGE AGE.', YEARS; no code is printed"
+      - kind: documentation
+        locator: "Malawi/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22)"

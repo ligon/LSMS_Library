@@ -7819,7 +7819,7 @@ Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
 queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
 missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
 code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served.  Decoded at the read, tier B, in this country's first curated
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
 file (=_/missing_codes.yml=):
 
 | source file | variable | code | served as | wave | cells |
@@ -7857,4 +7857,17 @@ file (=_/missing_codes.yml=):
 - NOT decoded: =crop_production.Value_sold= (=ag_i03=, 2010-11 9,999,999 and
   2016-17 9,999).  =_sale_block= sums lines with blanks read as 0 on a harvest
   row (=malawi.py=), so a decode would serve 0, not NA.
-- NOT decoded: =Source_row= is a row position the library writes; ages.
+- NOT decoded: =Source_row= is a row position the library writes; ages,
+  except the asset age below.
+- =m04a= = 99 (=assets.Age= 2004-05, queue rank 119, 1 cell) is decoded, tier
+  B.  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  The evidence here is
+  the isolated maximum alone: 99 is the only value above 75 in 32,425 cells.
+  The line is a mortar/pestle (=mtondo=, 501; quantity 1, value 50 MK), whose
+  item maximum below 97 is 65; M04 ("What is the age of this [ITEM]? IF MORE
+  THAN ONE ITEM, AVERAGE AGE.", =2004-05/Documentation/IHS-2 HH questionnaire
+  final draft.pdf=) prints no code.  A wooden mortar of 99 years is not
+  impossible, so this is the weakest of the six asset-age decisions.  The row
+  keeps =Quantity= and =Value=.

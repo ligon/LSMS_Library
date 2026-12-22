@@ -6569,7 +6569,7 @@ Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
 queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
 missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
 code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served.  Decoded at the read, tier B, in this country's first curated
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
 file (=_/missing_codes.yml=):
 
 | source file | variable | code | served as | wave | cells |
@@ -6614,6 +6614,28 @@ file (=_/missing_codes.yml=):
 - The =s8q4= 999 reads as an amount: the other 1,019 positive =s8q4= amounts of
   item 312 run 5 to 12,000 naira (median 350), and 20% of them are 999 or more.
   Decoded as ruled.
+- Asset ages, =s5q3= = 99 (=assets.Age=; queue ranks 93, 92 and 68: 2010Q3 3
+  cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6), are NOT decoded.
+  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  Nigeria meets none of the three code tests, so 99 stays served,
+  and the question is raised with the maintainer (the ledger's open items):
+  - not isolated: 98 lies directly below and is the larger heap in two waves
+    (2010Q3: 97 3, 98 13, 99 3; 2012Q3: 98 31, 99 5; 2015Q3: 98 2, 99 6);
+  - no label: =s5q3= carries no value labels;
+  - no wording: "How long ago was [ITEM] acquired? (IF LESS THAN ONE YEAR
+    ENTER 0)", YEARS, in all three post-planting questionnaires
+    (=Documentation/=); no code is printed.
+  Neither is 99 plausible as a continuum: the 99-year items include a cassette
+  recorder and a radio (item maxima below 97: 40 and 42), and in 2015Q3 five of
+  the six are consecutive lines (chairs, table, mattress, bed, kerosene stove),
+  "IF MORE THAN ONE, REFER TO NEWEST".  The 98 heap has its own shape: in 2012Q3
+  28 of its 31 lines also carry 98 in the owner question =s5q2=, where W1-W2
+  print "IF THE ITEM IS OWNED BY THE HOUSEHOLD IN COMMON, WRITE 98" (24 of them
+  are consecutive lines of the file: computers, a microwave, satellite dishes).  So
+  98 in =s5q3= looks like the owner code copied into the years column, and
+  decoding 99 alone would leave that larger heap served.
 
 * 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
 

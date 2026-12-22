@@ -689,8 +689,24 @@ exact maximum 999,999 is listed.  It is below 2^24, so the float32 field
 stores it exactly and the decode adds no float32 alternate: the 141
 cells at 10,000 and the ten at 100,000, which the fractional all-nine
 screen patterns round to, are not touched and stay as round amounts, as
-#2061 asks.  The ages of 99 (=p14a03=, and the roster) are ages and are
-not decided.
+#2061 asks.  The roster ages of 99 are ages and are not decided.
+
+=p14a03= = 99 (=assets.Age= 2000, queue rank 54, 12 cells) is decoded, tier
+B.  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+each, decode if code": decode 99 where it is a code, an isolated maximum, a
+label or questionnaire wording; keep it where it is plausible in a
+continuum).  Here it is a code:
+
+- 12 cells at 99; 97 and 98 hold none, and no value from 81 to 98 holds more
+  than 3 cells (96 once, 90 three times).
+- The question is "How old is the (......)?", the newest if more than one
+  (=2000/Documentation/SecondRound.pdf=, chapter XIV), with no code printed.
+  The 99-year-old pieces include a beeper (item maximum below 97: 10), a video
+  camera (15), a CD component (30) and two telephones (50).
+- 5 of the 12 lines also carry the decoded value 999,999 and the value 9 in
+  =p14a04= (new or used, answered 1 or 2): code on every field of the line.
+
+Every one of the 12 lines keeps =Quantity=, so no row disappears.
 
 * 2026-12-16 -- ENCOVI 2000 asset resale values (GH #1983, #2061)
 

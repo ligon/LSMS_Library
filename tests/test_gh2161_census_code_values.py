@@ -3,7 +3,12 @@
 Maintainer ruling 2026-12-21: every non-age candidate of
 ``.coder/ledger/1983-missing-codes-census/tierb_queue.json`` is missing,
 with the evidence "maintainer ruling 2026-12-21 (#2161), code-shaped value
-per the #1983 census".  Ages of 97-99 are excluded and stay served.  Each
+per the #1983 census".  Ages of 97-99 are excluded and stay served, except
+the asset ages, ruled on 2026-12-22 ("check each, decode if code"): 99 is
+decoded in six country-waves and kept in Nigeria's three.  Item 10 of the
+2026-12-21 rulings serves values that read as real; applied to Niger's
+community prices on 2026-12-22, a 999 g reading is served and only two
+non-gram cells keep a (conditional) decode.  Each
 candidate was traced to one source variable; the decision is keyed there.
 Candidates that are not one source variable (computed values, sums that
 read a blank as 0, row positions) are listed in each country's CONTENTS
@@ -13,6 +18,7 @@ Tiers, as the other missing-code tests: the manifest, the evidence and a
 synthetic decode per country are data-free; the held-file counts need the
 source files (``requires_s3``).
 """
+import dataclasses
 import json
 import re
 from collections import defaultdict
@@ -62,15 +68,8 @@ MANIFEST = [
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta', 'as03dq04', {99: 1}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta', 'as03eq08', {999: 41}),
     ('Niger', '2021-22/Data/s16c_me_ner2021.dta', 's16cq16c', {999: 1}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta', 'cs07q04', {999: 8, 9998: 2}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta', 'cs07q07', {999: 2}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta', 'cs07q10', {999: 3}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta', 'cs07q04', {999: 2}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta', 'cs07q07', {999: 6}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta', 'cs07q10', {999: 4}),
-    ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta', 'cs07q05', {999: 6, 9997: 1}),
-    ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta', 'cs07q07', {999: 2}),
-    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta', 'ms13q03a', {999: 1}),
+    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta', 'cs07q04', {9998: 2}),
+    ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta', 'cs07q05', {9997: 1}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta', 'ms07q03', {99: 21}),
     ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta', 'MS07Q03', {99: 2}),
     ('Mali', '2014-15/Data/EACIS3A_p2.dta', 's3aq24', {999999: 12}),
@@ -139,7 +138,48 @@ MANIFEST = [
     ('GhanaSPS', '2017-18/Data/11a_foodconsumption_prod_purch.dta', 'producedquant', {999: 1}),
     # GH #1997's P2 purchase-count entry, made unconditional by this ruling.
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p2.dta', 'ms13q03a', {999: 71}),
+    # Asset ages, maintainer ruling 2026-12-22 ("check each, decode if code").
+    ('Burkina_Faso', '2014/Data/emc2014_p1_biensdurables_27022015.dta', 'pm3', {99: 85}),
+    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta', 'ms07q04', {99: 25}),
+    ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta', 'MS07Q04', {99: 6}),
+    ('Guatemala', '2000/Data/ECV17E14.DTA', 'p14a03', {99: 12}),
+    ('Serbia', '2007/Data/m2_durables.dta', 's28', {99: 5}),
+    ('Malawi', '2004-05/Data/sec_m1.dta', 'm04a', {99: 1}),
 ]
+
+_COMS_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta'
+_COMS_P2 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta'
+_COMS_14 = '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta'
+_ALI_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta'
+
+# Item 10 applied to Niger (2026-12-22): 999 stays decoded on two non-gram
+# 2011-12 P1 reading-1 cells only, each named by a when: on an UNLABELLED
+# column, because the unit cs07q05 is value labels on the wave script's
+# label read and _when_hits refuses a labelled companion whose code is not
+# tier A.  (country, file, variable, code, when variable, when code)
+CONDITIONAL = [
+    ('Niger', _COMS_P1, 'cs07q04', 999, 'grappe', 203),     # Kg sugar, 550 FCFA
+    ('Niger', _COMS_P1, 'cs07q04', 999, 'cs07q03', 250),    # Unite firewood
+]
+
+# 999 readings served as recorded (item 10): (file, variable, held cells at
+# 999, of which served as 999 on the decoded read).
+SERVED_999 = [
+    (_COMS_P1, 'cs07q04', 8, 6),
+    (_COMS_P1, 'cs07q07', 2, 2),
+    (_COMS_P1, 'cs07q10', 3, 3),
+    (_COMS_P2, 'cs07q04', 2, 2),
+    (_COMS_P2, 'cs07q07', 6, 6),
+    (_COMS_P2, 'cs07q10', 4, 4),
+    (_COMS_14, 'cs07q05', 6, 6),
+    (_COMS_14, 'cs07q07', 2, 2),
+    (_ALI_P1, 'ms13q03a', 1, 1),
+]
+
+# Asset-age rows of the census queue (rank: country) and the ruling's outcome.
+ASSET_AGE_DECODED = {30: 'Burkina_Faso', 33: 'Niger', 51: 'Niger', 54: 'Guatemala',
+                     104: 'Serbia', 119: 'Malawi'}
+ASSET_AGE_KEPT = {68: 'Nigeria', 92: 'Nigeria', 93: 'Nigeria'}
 
 AGE_COLUMNS = {'Age', 'age', 'Age_months'}
 
@@ -169,32 +209,66 @@ def _queue():
     return {r['rank']: r for r in json.loads(path.read_text())}
 
 
+def _when(d):
+    return None if d.when is None else (d.when['variable'], d.when['equals'])
+
+
 def test_the_shipped_decisions_are_the_manifest():
-    got = sorted((c, d.file, d.variable, tuple(sorted(d.codes))) for c, d in _ruled())
-    want = sorted((c, f, v, tuple(sorted(n))) for c, f, v, n in MANIFEST)
+    got = sorted(((c, d.file, d.variable, tuple(sorted(d.codes)), _when(d)) for c, d in _ruled()),
+                 key=repr)
+    want = sorted([(c, f, v, tuple(sorted(n)), None) for c, f, v, n in MANIFEST]
+                  + [(c, f, v, (code,), (wv, we)) for c, f, v, code, wv, we in CONDITIONAL],
+                  key=repr)
     assert got == want
 
 
 def test_each_decision_is_tier_b_missing_and_names_the_ruling():
     for country, d in _ruled():
         assert d.tier == 'B' and set(d.meanings) == {'missing'}, (country, d.variable)
-        assert any(e['kind'] == 'issue' and 'maintainer ruling 2026-12-21' in e['locator']
+        assert any(e['kind'] == 'issue' and ('maintainer ruling 2026-12-21' in e['locator']
+                                             or 'maintainer ruling 2026-12-22' in e['locator'])
                    for e in d.evidence), (country, d.variable)
         assert len(d.evidence) >= 2, (country, d.variable)
 
 
-def test_no_decision_of_this_ruling_decodes_an_age():
-    """The ruling excludes ages of 97-99: no #2161 decision cites an Age row of
-    the census queue, and every Age row of the queue is cited by none."""
+def _cited(d):
+    return {int(k) for e in d.evidence for k in re.findall(r'rank (\d+):', e['locator'])}
+
+
+def test_ages_are_decoded_only_by_the_asset_age_ruling():
+    """The 2026-12-21 ruling excludes ages of 97-99.  The asset ages were ruled
+    on 2026-12-22: 99 is decoded where it is a code (six country-waves) and
+    kept in Nigeria.  So the only Age rows of the queue that any #2161
+    decision cites are the six decoded asset ages, each by a decision whose
+    issue names the 2026-12-22 ruling, on assets.Age."""
     queue = _queue()
     cited = set()
     for country, d in _ruled():
-        for e in d.evidence:
-            cited |= {int(k) for k in re.findall(r'rank (\d+):', e['locator'])}
+        ranks = _cited(d)
+        cited |= ranks
+        ages = {k for k in ranks if queue[k]['column'] in AGE_COLUMNS}
+        if ages:
+            assert {queue[k]['table'] for k in ages} == {'assets'}, (country, d.variable)
+            assert any(e['kind'] == 'issue' and 'maintainer ruling 2026-12-22' in e['locator']
+                       for e in d.evidence), (country, d.variable)
     assert cited, 'the decisions cite no census rank'
     ages = {k for k, r in queue.items() if r['column'] in AGE_COLUMNS}
-    assert ages and not cited & ages
-    assert all(queue[k]['column'] not in AGE_COLUMNS for k in cited)
+    assert cited & ages == set(ASSET_AGE_DECODED)
+    for rank, country in {**ASSET_AGE_DECODED, **ASSET_AGE_KEPT}.items():
+        assert queue[rank]['country'] == country and queue[rank]['table'] == 'assets', rank
+        assert queue[rank]['column'] == 'Age' and queue[rank]['code'] == 99, rank
+    assert not cited & set(ASSET_AGE_KEPT)
+
+
+def test_nigeria_asset_age_is_not_decoded():
+    """Nigeria's s5q3 = 99 stays served (no code test met; raised with the
+    maintainer): no decision on the three post-planting asset files lists it."""
+    files = {'2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta',
+             '2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta',
+             '2015-16/Data/sect5_plantingw3.dta'}
+    specs = mc.country_specs('Nigeria')
+    for f in files:
+        assert f not in specs or not [d for d in specs[f].decisions if d.variable == 's5q3'], f
 
 
 def _frame(country, file):
@@ -257,3 +331,127 @@ def test_held_file_counts(country):
             hit = native[col].eq(code)
             assert int(hit.sum()) == n, (country, file, var, code)
             assert served[col][hit].isna().all(), (country, file, var, code)
+
+
+def _coms_p1(labelled):
+    """A P1 CS07 grid as the wave script reads it: the code read, or the
+    label read (units as text).  Rows: the Kg sugar (grappe 203), the Unite
+    firewood (grappe 2, 250 FCFA), the gram petrol of grappe 2 (500 FCFA),
+    the gram sugar of grappe 202 (550 FCFA), the missing-unit electricity of
+    grappe 2, 9,998, and two neighbours."""
+    rows = [  # grappe, price, reading 1, unit code, readings 2 and 3
+        (203, 550.0, 999.0, 1, 1002.0, 962.0),
+        (2, 250.0, 999.0, 7, None, None),
+        (2, 500.0, 999.0, 2, None, None),
+        (202, 550.0, 999.0, 2, 1002.0, 962.0),
+        (2, 79.0, 999.0, 9, None, None),
+        (5, 300.0, 9998.0, 2, None, None),
+        (203, 550.0, 1000.0, 1, 999.0, 999.0),
+        (7, 250.0, 998.0, 7, None, None),
+    ]
+    df = pd.DataFrame(rows, columns=['grappe', 'cs07q03', 'cs07q04', 'cs07q05',
+                                     'cs07q07', 'cs07q10'])
+    df['grappe'] = df['grappe'].astype('int16')
+    for c in ('cs07q07', 'cs07q10'):
+        df[c] = df[c].astype(float)
+    if labelled:
+        df['cs07q05'] = df['cs07q05'].map({1: 'Kilogramme', 2: 'Gramme', 7: 'Unité',
+                                           9: 'Manquant'}).astype(object)
+    else:
+        df['cs07q05'] = df['cs07q05'].astype(float)
+    return df
+
+
+@pytest.mark.parametrize('labelled', [False, True])
+def test_niger_coms_p1_decodes_only_the_two_non_gram_cells(labelled):
+    """Item 10, applied 2026-12-22: on both of the script's reads, cs07q04 =
+    999 is decoded on the Kg sugar and the Unite firewood only; the gram 999s
+    (including grappe 2's petrol and grappe 202's sugar at the same price) are
+    served, 9,998 is decoded, and readings 2 and 3 keep their 999s."""
+    raw = _coms_p1(labelled)
+    out, _, reports = mc.decode(raw, 'Niger', _COMS_P1)
+    assert out['cs07q04'].isna().tolist() == [True, True, False, False, False, True, False, False]
+    assert out['cs07q04'].dropna().tolist() == [999.0, 999.0, 999.0, 1000.0, 998.0]
+    assert out['cs07q07'].tolist()[6] == 999.0 and out['cs07q10'].tolist()[6] == 999.0
+    hits = sorted((r['variable'], r['code'], r['cells']) for r in reports
+                  if r['variable'] == 'cs07q04')
+    # One report per decision: the two conditional 999s, then 9,998.
+    assert hits == [('cs07q04', 999, 1), ('cs07q04', 999, 1), ('cs07q04', 9998, 1)]
+
+
+def test_niger_unit_keyed_when_would_be_refused():
+    """Why the two decisions are not keyed on the unit: on the label read,
+    cs07q05 holds text, and a when: on a labelled companion whose code is not
+    tier A is refused (missing_codes._when_hits)."""
+    spec = mc.country_specs('Niger')[_COMS_P1]
+    d = next(d for d in spec.decisions if d.when and d.when['variable'] == 'grappe')
+    unit_keyed = dataclasses.replace(d, when={'variable': 'cs07q05', 'equals': 1})
+    with pytest.raises(mc.MissingCodeConfigError, match='value labels'):
+        mc._when_hits(_coms_p1(True), spec, unit_keyed, 'Niger', _COMS_P1)
+    assert mc._when_hits(_coms_p1(False), spec, unit_keyed, 'Niger', _COMS_P1).tolist() == \
+        [True, False, False, False, False, False, True, False]
+
+
+@pytest.mark.parametrize('file', [_COMS_P2, _COMS_14, _ALI_P1])
+def test_niger_999_readings_are_served(file):
+    """Item 10: a 999 reading on these files is served (the P2 and 2014-15
+    community prices in grams, and P1's 999 g purchase count); 9,997 is still
+    decoded in 2014-15."""
+    spec = mc.country_specs('Niger').get(file)
+    decisions = () if spec is None else spec.decisions
+    assert not [d for d in decisions if 999 in d.codes and d.variable in
+                ('cs07q04', 'cs07q05', 'cs07q07', 'cs07q10', 'ms13q03a')], file
+    cols = {d.variable for d in decisions} | {d.when['variable'] for d in decisions if d.when}
+    var = {_COMS_P2: 'cs07q04', _COMS_14: 'cs07q05', _ALI_P1: 'ms13q03a'}[file]
+    others = {_COMS_P2: ['cs07q07', 'cs07q10'], _COMS_14: ['cs07q07'], _ALI_P1: []}[file]
+    raw = pd.DataFrame({c: [1.0, 1.0] for c in cols | {var, *others}})
+    raw[var] = [999.0, 9997.0]
+    for o in others:
+        raw[o] = [999.0, 999.0]
+    out, _, _ = mc.decode(raw, 'Niger', file)
+    assert out[var].tolist()[0] == 999.0
+    assert pd.isna(out[var].tolist()[1]) == (file == _COMS_14)
+    for o in others:
+        assert out[o].tolist() == [999.0, 999.0]
+
+
+@pytest.mark.requires_s3
+def test_niger_held_999_cells_served_and_conditional():
+    """On the held files: each 999 count, the cells still 999 after the
+    decode, and the two conditional cells decoded on BOTH reads (the label
+    read must not raise)."""
+    from lsms_library.local_tools import get_dataframe
+    for file, var, held, served in SERVED_999:
+        path = countries_root() / 'Niger' / file
+        native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        col = mc._column(native, var)
+        assert int(native[col].eq(999).sum()) == held, (file, var)
+        for cats in (False, True):
+            got = get_dataframe(path, convert_categoricals=cats)
+            assert int(got[col].eq(999).sum()) == served, (file, var, cats)
+    path = countries_root() / 'Niger' / _COMS_P1
+    native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    want = native['cs07q04'].eq(999) & (native['grappe'].eq(203) | native['cs07q03'].eq(250))
+    assert int(want.sum()) == 2
+    assert sorted(native.loc[want, 'cs07q05'].tolist()) == [1.0, 7.0]   # Kilogramme, Unite
+    for cats in (False, True):
+        got = get_dataframe(path, convert_categoricals=cats)
+        assert got.loc[want, 'cs07q04'].isna().all()
+        assert int(got['cs07q04'].isna().sum() - native['cs07q04'].isna().sum()) == 2 + 2  # + 9,998
+
+
+@pytest.mark.requires_s3
+def test_niger_community_prices_serve_999_grams():
+    """The built table: 999 g readings are served (2011-12 19, one fewer than
+    the 20 native gram cells because P2 rows 13540 and 13541 are the same
+    line; 2014-15 8), and no Kg or Unite reading of 999 is served."""
+    import warnings
+    import lsms_library as ll
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        df = ll.Country('Niger').community_prices(waves=['2011-12', '2014-15'])
+    flat = df.reset_index()
+    at = flat[flat['Quantity'].eq(999)]
+    got = at.groupby(['t', 'u']).size().to_dict()
+    assert got == {('2011-12', 'Gramme'): 19, ('2014-15', 'Gramme'): 8}, got
+    assert not flat['Quantity'].isin([9998, 9997]).any()

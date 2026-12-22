@@ -39,7 +39,8 @@ decisions:
   # EMC 2014 durable goods, purchase price (pm4) and resale value (pm5)
   # (GH #2059, maintainer ruling 2026-12-21): exactly 9,999,999 is missing.
   # The age (pm3) and the quantity (pm2) are not decided by this ruling
-  # (pm2 is decoded below, under GH #2161; pm3 stays served).
+  # (both are decoded below: pm2 under GH #2161, pm3 = 99 under the
+  # maintainer's asset-age ruling of 2026-12-22).
   - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
     variable: pm4
     codes: [9999999]
@@ -146,7 +147,7 @@ decisions:
       - kind: documentation
         locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
   # pm2 (quantity): the GH #2059 ruling said to leave pm2 alone; the
-  # maintainer ruled 2026-12-21 that #2161 governs pm2.  pm3 (age) stays served.
+  # maintainer ruled 2026-12-21 that #2161 governs pm2.
   - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
     variable: pm2
     codes: [999]
@@ -154,11 +155,30 @@ decisions:
     tier: B
     evidence:
       - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 that #2161 governs pm2, overriding GH #2059's 'leave pm3/pm2 alone' for pm2 (pm3 stays served)"
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 that #2161 governs pm2, overriding GH #2059's 'leave pm3/pm2 alone' for pm2 (pm3 is decided separately, by the asset-age ruling of 2026-12-22)"
       - kind: field-maximum
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 12: assets.Quantity 2014, 999 on 40 of 50,419 served cells (column maximum 999, next below 500, 30.24% of the column-wave total); 40 in the source variable"
       - kind: documentation
         locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  # pm3 (years of possession): 99 is missing (maintainer ruling 2026-12-22
+  # on the asset ages of the #1983 queue: check each, decode 99 where it is
+  # a code).  CONTENTS.org, 2026-12-21 entry.
+  - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
+    variable: pm3
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 on the asset ages of the #1983 tier-B queue: check each, decode 99 where it is a code (an isolated maximum, a label or questionnaire wording), keep it where it is plausible in a continuum"
+      - kind: mass-point
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 30: assets.Age 2014, 99 on 85 of 50,413 served cells (column maximum 99, next below 85); no cell from 86 to 98, and no value from 61 to 98 holds more than 4 cells"
+      - kind: impossible
+        locator: "the age of the newest piece (PM3: si plusieurs, considerer l'age du dernier) is 99 years for 9 mobile phones (211; item maximum below 97 is 80, its 99th percentile 8), 6 solar panels (204), 3 antennas with decoder (210; item maximum below 97 is 17) and 1 video recorder / DVD player (206)"
+      - kind: questionnaire
+        locator: "Burkina_Faso/2014/Documentation/Questionnaire_EMC_2014_Passage_1.pdf, section PM: PM3 'Depuis combien d'annees etes-vous en possession de ? (si plusieurs, considerer l'age du dernier)', a two-digit ANS box; no code is printed"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22); 28 of the 85 lines carry a 9,999,999 amount (GH #2059)"
   - file: 2018-19/Data/s12_me_bfa2018.dta
     variable: s12q08
     codes: [9999]

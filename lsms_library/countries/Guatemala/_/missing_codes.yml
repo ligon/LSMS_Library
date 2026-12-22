@@ -22,3 +22,22 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 6: assets.Value 2000, 999,999 on 138 of 37,995 served cells (column maximum 999,999, next below 260,000, 71.61% of the column-wave total); 138 in the source variable"
       - kind: documentation
         locator: "Guatemala/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'; GH #2061: only the exact maximum; 10,000 and 100,000 are not listed and stay"
+  # ENCOVI 2000 asset age p14a03 ("How old is the (...)?", the newest if
+  # more than one): 99 is missing (maintainer ruling 2026-12-22 on the asset
+  # ages of the #1983 queue: check each, decode 99 where it is a code).
+  - file: 2000/Data/ECV17E14.DTA
+    variable: p14a03
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 on the asset ages of the #1983 tier-B queue: check each, decode 99 where it is a code (an isolated maximum, a label or questionnaire wording), keep it where it is plausible in a continuum"
+      - kind: mass-point
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 54: assets.Age 2000, 99 on 12 of 37,995 served cells (column maximum 99, next below 96 on 1 cell); 97 and 98 hold none, and no value from 81 to 98 holds more than 3 cells"
+      - kind: impossible
+        locator: "the newest beeper (item maximum below 97: 10), video camera (15), CD component (30) and two telephones (50) are each 99 years old; 5 of the 12 lines also carry the decoded value 999,999 (GH #2061) and the code 9 in p14a04, whose answers are new (1) or used (2)"
+      - kind: questionnaire
+        locator: "Guatemala/2000/Documentation/SecondRound.pdf, Chapter XIV 'Household equipment': 'How old is the (......)? Less than 1 = 00; if more than 1 refer to the newest'; no code is printed"
+      - kind: documentation
+        locator: "Guatemala/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22)"

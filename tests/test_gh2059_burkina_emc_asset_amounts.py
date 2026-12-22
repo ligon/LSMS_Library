@@ -3,8 +3,9 @@
 Maintainer ruling 2026-12-21: exactly 9,999,999 in ``pm4`` (purchase price)
 and ``pm5`` (resale value) is missing, tier B; ``pm3`` (years) and ``pm2``
 (quantity) are left alone.  Burkina_Faso/_/missing_codes.yml.  A later ruling
-the same day put ``pm2`` under GH #2161, which decodes its 999 (40 cells);
-``pm3`` stays served.
+the same day put ``pm2`` under GH #2161, which decodes its 999 (40 cells).
+``pm3`` = 99 is decoded by the asset-age ruling of 2026-12-22 (85 cells;
+tests/test_gh2161_census_code_values.py).
 """
 import numpy as np
 import pandas as pd
@@ -40,17 +41,19 @@ def test_exactly_9999999_in_the_two_amounts_is_decoded():
     # 9,999 is not a listed code and stays.
     assert out.pm4.isna().tolist() == [True, True, True, False, False, True]
     assert out.pm5.isna().tolist() == [True, False, True, False, True, False]
-    # Neighbours and the age stay.  The quantity's 999 is GH #2161's
-    # (maintainer ruling 2026-12-21: #2161 governs pm2); its other values stay.
+    # Neighbours stay.  The quantity's 999 is GH #2161's (maintainer ruling
+    # 2026-12-21: #2161 governs pm2); the age's 99 is the asset-age ruling's
+    # (2026-12-22).  Their other values stay.
     assert out.pm4[3:5].tolist() == [9999998., 10000000.]
     assert out.pm5[3] == 9999.
-    for col in ('pm1', 'pm3'):
-        pd.testing.assert_series_equal(out[col], raw[col])
+    pd.testing.assert_series_equal(out['pm1'], raw['pm1'])
+    assert out.pm3.isna().tolist() == [True, True, False, False, True, False]
+    assert out.pm3[~out.pm3.isna()].tolist() == [3., 5., 2.]
     assert out.pm2.isna().tolist() == [True, False, True, False, False, False]
     assert out.pm2[~out.pm2.isna()].tolist() == [1., 2., 1., 3.]
     got = sorted((r['variable'], r['code'], r['cells'], r['tier']) for r in reports)
-    assert got == [('pm2', 999, 2, 'B'), ('pm4', 999999, 1, 'B'), ('pm4', 9999999, 3, 'B'),
-                   ('pm5', 9999999, 2, 'B')]
+    assert got == [('pm2', 999, 2, 'B'), ('pm3', 99, 3, 'B'), ('pm4', 999999, 1, 'B'),
+                   ('pm4', 9999999, 3, 'B'), ('pm5', 9999999, 2, 'B')]
     pd.testing.assert_frame_equal(raw, _items())
 
 
@@ -84,7 +87,12 @@ def test_held_file_counts():
         other = ~hit & ~native[col].isin(shorter[col])
         pd.testing.assert_series_equal(served[col][other], native[col][other])
     assert int((native.pm4.eq(9999999) & native.pm5.eq(9999999)).sum()) == 155
-    pd.testing.assert_series_equal(served['pm3'], native['pm3'])
+    # pm3 = 99 is the asset-age ruling's (2026-12-22, 85 cells); every other
+    # age is served as stored.
+    aged = native['pm3'].eq(99)
+    assert int(aged.sum()) == 85
+    assert served['pm3'][aged].isna().all()
+    pd.testing.assert_series_equal(served['pm3'][~aged], native['pm3'][~aged])
     # pm2 = 999 is GH #2161's (40 cells); every other quantity is served as stored.
     coded = native['pm2'].eq(999)
     assert int(coded.sum()) == 40

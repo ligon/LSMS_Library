@@ -5520,7 +5520,7 @@ Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
 queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
 missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
 code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in =_/missing_codes.yml=:
 
 | source file | variable | code | served as | wave | cells |
 |-
@@ -5542,8 +5542,25 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   maximum, next below 500) is decoded.  The GH #2059 ruling said to leave =pm3= and
   =pm2= alone, and this ruling decodes every non-age candidate; the maintainer ruled
   on 2026-12-21 that the #2161 ruling governs =pm2=, overriding #2059's "leave
-  pm3/pm2 alone" for =pm2=.  =pm3= (years of possession, an age of the good) stays
-  served, as recorded.
+  pm3/pm2 alone" for =pm2=.  =pm3= (years of possession, an age of the good)
+  was left served by both 2026-12-21 rulings; it is decided by the next bullet.
+- =pm3= = 99 (=assets.Age= 2014, queue rank 30, 85 cells) is decoded, tier B.
+  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  Here it is a code:
+  - 85 cells at 99, none from 86 to 98, and no value from 61 to 98 holds more
+    than 4 cells: a mass point at the top of a two-digit box.
+  - PM3 asks "Depuis combien d'annees etes-vous en possession de ?", the
+    newest piece if several (=2014/Documentation/Questionnaire_EMC_2014_Passage_1.pdf=,
+    section PM), and prints no code.  The newest mobile phone is 99 years old
+    on 9 lines (item 211, whose 99th percentile is 8), a solar panel on 6, an
+    antenna with decoder on 3 (item maximum below 97: 17).
+  - 28 of the 85 lines carry a 9,999,999 amount (GH #2059 above).
+  Three lines (articles 203, 204 and 207) carry =pm2= = 999 and both amounts
+  9,999,999 as well, so all four served columns are decoded and the rows
+  disappear from =assets= (=_finalize_result='s =dropna(how='all')=), rather
+  than serving NA.
 - =SourceRow= (ranks 218-222, 229) is a row position the library writes, not a
   survey value.  Not decoded.
 - 2018-19 =s12q08= 9,999 is the "control" of GH #2062 (the entry above says it is
