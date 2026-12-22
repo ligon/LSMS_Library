@@ -962,13 +962,42 @@ join):
   `Other (Specify)` go 1,033 -> 1,034 with the section 12 donors (W3 293 -> 294).  Mali stays
   at 10 (`Autre`) and Burkina at 0.
 
-**Cost, warm (Ethiopia):**
-- Default call: 2.3-2.7 s.
-- Valued call: 6.6-7.1 s, against 5.5 s with the donors cleared.  The difference is the
-  W1-W3 `crop_production` read (4.2 s warm alone; part of it is shared).
-- With the shipped table: 6.9 s.
-- A cold valued call also builds `crop_production` W1-W3 where it is not cached.
-- Mali and Burkina are unchanged: no extra donors are declared for them.
+**Cost, warm (Ethiopia).**  Each first call is in a fresh process, and the second is in the
+same process (`cdb-s3-tm` at `c42addb15`, two runs each):
+- Default call: first 5.6 s, second 2.4 s.
+- Valued call: first 10.3-10.5 s, second 6.5 s.
+- Valued call with the donors cleared: first 8.9-9.0 s, second 5.2-5.3 s.
+So the W1-W3 `crop_production` read adds 1.2-1.5 s.  The earlier 4.2 s for that read was a
+first call in its process, and most of it is per-process start-up, which a valued call pays
+anyway.  With the shipped table, a second call takes 6.9 s (`cdb-s3-meas`).  A cold valued
+call also builds `crop_production` W1-W3 where it is not cached.  Mali and Burkina are
+unchanged: no extra donors are declared for them.
+
+**Strict levers** (`scripts-cdb/s3_strict.sh`, `cdb-s3-st` at `debfae87b`; Ethiopia, one
+wave per call):
+
+| lever | 2013-14 default | 2013-14 valued | 2018-19 default | 2018-19 valued |
+|---|---|---|---|---|
+| `LSMS_DATE_STRICT` | ok | `DatetimeParseError` | ok | ok |
+| `LSMS_QUANTITY_STRICT` | raises | raises | raises | raises |
+| `LSMS_READ_STRICT` | ok | ok | ok | ok |
+| `LSMS_GRAIN_STRICT` | ok | `GrainCollapseError` | ok | ok |
+
+- The date error is new with the section 12 donors.  It comes from `crop_production`
+  2013-14 `ph_s9q07_b`, a month with 2 out-of-range values, which is a planting date and not
+  a sale.  A strict lever is the caller's request to fail on any defect in what was read, so
+  the nested read is not shielded from it.
+- The grain error predates this round.  It is the geography ladder's read of
+  `cluster_features` 2013-14, which has a destructive cluster-grain projection.
+- Site Q already makes every `crop_disposition` read raise under `LSMS_QUANTITY_STRICT`.
+- A failed donor read fails the valued call (unit test
+  `test_a_failed_donor_read_raises_and_is_not_read_as_no_donors`), as GH #1546 requires.
+
+**W1: 1,780 section 12 donors, no row changed** (`cdb-s3-w1`).  No crop has both a W1 section
+12 sale and a W1 use row, so the shared set is empty.  Section 12's crops are Coffee 413,
+Chat/Kat 285, Banana 161, Hops 95, Leafy Greens 95 and so on.  W1's `crop_disposition`
+(section 11) lists none of them.  Both sides are in `Kg`, so no label or key mismatch
+hides a match.  The donors are inert in W1 by construction.
 
 **Routes** (`scripts-cdb/s2_routes.py`, `cdb-s3-chk`): `assume_cache_fresh=True`,
 `market='Region'` and `LSMS_BUILD_BACKEND=make` all serve `ValuationSource` on every row,
@@ -1015,6 +1044,15 @@ with the plain valued call's values, for all three countries.  `labels=` dict an
     crops sharing a unit and treats a `ShippedFactorWarning` as an error.
   - The first round's 25 unit mutants (`mutants_s2.sh unit`) were re-run at `88089180e`:
     every anchor still applies once, and all 25 are killed (step `cdb-s3-mo`).
+  - Its 8 data mutants were re-run at `debfae87b` on the warm root (`cdb-s3-md2`): 7 killed
+    as the script selects them.
+    - D4 (states pooled) passed under the script's `-k "derivation_inputs and Mali"`.  That
+      test never held the same-state assertion; the first round killed D4 with
+      `test_a_valued_call_changes_no_default_value[Mali]`, run by hand.
+    - Re-run against that test (`scripts-cdb/mut_d4.sh`, `cdb-s3-d4`), D4 is killed.  The
+      script now selects it.
+- `test_a_failed_donor_read_raises_and_is_not_read_as_no_donors` (`debfae87b`): the
+  synthetic tier passes, 27 passed (`cdb-s3-u5`).
 
 ### Draft PR body (unposted; revised after the Q3 / Q5 / Q8 rulings)
 
@@ -1079,8 +1117,9 @@ unchanged, frame for frame.  The new module `lsms_library/crop_valuation.py` run
 - Cost, warm, valued call against a repeated default call:
   - Mali: 0.85 s against 0.34-0.47 s.
   - Burkina: 0.76 s against 0.38-0.48 s.
-  - Ethiopia: 6.6-7.1 s against 2.3-2.7 s.  This includes the W1-W3 `crop_production` read
-    for the section 12 donors; it is 5.5 s without them.
+  - Ethiopia: 6.5 s against 2.4 s, repeated in one process.  In a fresh process the first
+    calls take 10.3-10.5 s and 5.6 s.  The W1-W3 `crop_production` read for the section 12
+    donors adds 1.2-1.5 s of that.
 
 **Shipped factors (ruling Q8-1).**  `crop_disposition(valuation='sale_price',
 shipped_factors=table)` takes a table as `harvest_kg(shipped_factors=)` does.  The gate
@@ -1134,7 +1173,16 @@ is report-only; on default reads it names:
 
 **Under `LSMS_QUANTITY_STRICT=1`, every `crop_disposition` wave now raises
 `QuantityImplausibleError`** (Mali 2021-22, Burkina Faso 2021-22, Ethiopia x5).  No test,
-Makefile or bench script sets the lever on this table.  Cost: 25-36 ms per Mali or Burkina
+Makefile or bench script sets the lever on this table.
+
+A valued call reads other tables, and their strict levers apply to it:
+- Under `LSMS_DATE_STRICT=1`, a valued Ethiopia call serving 2013-14 raises
+  `DatetimeParseError`.  The error comes from the section 12 donors' `crop_production` read
+  (a planting month with 2 out-of-range values).
+- Under `LSMS_GRAIN_STRICT=1`, the same call raises `GrainCollapseError` from the geography
+  ladder's `cluster_features` read.
+- Default calls, and a valued 2018-19 call, do not raise under either lever.
+- A failed donor read fails the call; it is never read as "no donors".  Cost: 25-36 ms per Mali or Burkina
 read, about 0.33 s per Ethiopia read (310,184 rows).
 
 **The uses each wave asks (#2264).**  `countries/{Mali,Burkina_Faso,Ethiopia}/_/
@@ -1161,8 +1209,8 @@ and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and 
 - The whole config tier passes: 21,715 passed, 43 skipped, 4 xfailed.
 - Mutants: 33 in the first round (25 unit, 8 data), all killed (D4 after a same-state
   assertion was added).  15 more for `shipped_factors=` and the section 12 donors (13 unit,
-  2 data), all killed.  The first round's 25 unit mutants were re-run at the head, and all 25
-  are still killed.
+  2 data), all killed.  The first round's 33 were re-run at the head, and all are still
+  killed (D4 by the test that holds its same-state assertion).
 - `valuation=` works under `assume_cache_fresh`, `market=` and the make backend, and it
   prices before `labels=` renames `j`.
 
@@ -1201,6 +1249,17 @@ Rows in a catch-all unit priced per kilogram (Ethiopia W2, 239) are not counted 
   EHCVM).
 - In the gross-output check, a `blank` or `contradicts-gate` use leaves the totals NA, as a
   coded one does.
+- A `shipped_factors` table keyed on `country` serves only the countries it lists.  A table
+  with no `country` key is offered to every country in a `Feature` call, and a country it
+  matches nothing in is warned.
+- The section 12 donors are screened by `crop_production`'s own Site Q columns:
+  `Quantity_sold` and `Sale_price` upper, and `Quantity_sold_kg` both tails where it is
+  served.  The nested read's warnings are counted in the record by class and not re-issued;
+  they are about rows this call does not serve.  A strict lever still raises, and a failed
+  read fails the valued call (it is not read as "no donors").
+- A household's own section 12 sale is a sale like any other.  It can serve that
+  household's own-sale rung for the crop.  The rung keys on household, crop, state and unit,
+  not on the section the sale came from.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

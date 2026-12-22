@@ -6890,9 +6890,18 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   state-conversion ruling (Q3) does not apply.
 - *Gross output* is not checked: Ethiopia asks no harvest-finished question, and
   =gross_output_check= refuses it until ruling Q8-5.
+- *W1 donors are inert*: no crop has both a W1 section 12 sale (Coffee, Chat/Kat, Banana,
+  Hops, ...) and a W1 use row, so W1 serves the same values with or without them.
+- *Failures and strict levers.*  A valued call serving W1-W3 reads =crop_production=, and a
+  failure of that read fails the call; it is not read as "no section 12 sales".  Under
+  =LSMS_DATE_STRICT=1=, a valued 2013-14 call raises =DatetimeParseError= from
+  =crop_production='s planting month =ph_s9q07_b= (2 values out of range).  Under
+  =LSMS_GRAIN_STRICT=1=, it raises =GrainCollapseError= from =cluster_features= 2013-14
+  (the geography ladder).  Default calls do not raise under either lever.
 - *Cost*, warm.
-  - A repeated default call takes 2.3-2.7 s, and Site Q adds about 0.33 s to every read of
-    the table.
-  - A valued call takes 6.6-7.1 s, including its read of =crop_production='s W1-W3 donors,
-    against 5.5 s with the donors switched off.  With the shipped table it takes 6.9 s.
+  - Site Q adds about 0.33 s to every read of the table.
+  - Repeated in one process: a default call takes 2.4 s, a valued call 6.5 s, and a valued
+    call with the donors switched off 5.2-5.3 s.  With the shipped table, 6.9 s.
+  - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
+    8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
