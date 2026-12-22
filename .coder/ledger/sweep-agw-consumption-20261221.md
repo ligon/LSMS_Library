@@ -7,14 +7,22 @@ consumption owner).
 connect in this session (CONNECTION_CLOSED); per CLAUDE.md the substitutes are
 `rg` call-site sweeps and `git diff --stat`, and this ledger says so.
 
-**Status (2026-12-21, evening): stage 1 BUILT on the branch, verification
-in progress.**  The maintainer ruled S1-S6 on 2026-12-21, accepting every
-recommendation; the rulings and what was built follow in "Stage 1 as built"
-at the end of this ledger.  The sections from §1 to the stage-2 inventory
-are the pre-build design and are kept as written; where the build departed
-from them, "What changed from the design above" says so.  The design-time
-measurements were cold reads in `/local/job43595150/data/agwc-inv1` (node
-n0228, commit `8034b77db`); logs in `.../out/agwc-logs/`.
+**Status (2026-12-21, evening): stage 1 is BUILT and VERIFIED on the lane
+branch.**  The commit hook publishes each commit to the branch.  No PR is
+open and nothing is posted.
+- **Rulings.**  The maintainer ruled S1-S6 on 2026-12-21, accepting every
+  recommendation.  The rulings and what was built are in "Stage 1 as built",
+  at the end of this ledger.  It holds the measurements, tests, mutants,
+  merge-tree, and the drafted PR body and issue comments.
+- **Open.**  Ruling S1 (d), the EHCVM price basis, is still open: no held
+  document has been read that settles it.  Stage 2 is inventoried, not
+  built.
+- **This ledger's earlier sections.**  From §1 to the stage-2 inventory,
+  they are the pre-build design, kept as written.  Where the build
+  departed from them, "What changed from the design above" says so.
+- **Where the design-time measurements came from.**  They are cold reads
+  in `/local/job43595150/data/agwc-inv1` (node n0228, commit `8034b77db`),
+  with logs in `.../out/agwc-logs/`.
 
 ## §1 Task, restated
 
@@ -495,6 +503,9 @@ Commits on `sweep/agw-consumption-20261221` (base `8034b77db`):
 | `d24c10008` | dated CONTENTS entries, nine countries |
 | `085fb1b40` | this ledger, interim |
 | `6ce8a5208` | `harmonise`: the dead empty-frame guard removed (a surviving mutant) |
+| `e486cd2ec` | this ledger: tests, mutants, merge-tree, drafts |
+| `de45e4258` | test: the nine-country `Feature('consumption')` call native as well as harmonised |
+| (final) | this ledger: final measurements |
 
 
 ### What changed from the design above, and why
@@ -609,15 +620,20 @@ in `.../out/agwc-*`.
 
 - **EHCVM:** 109,424 households and 328,272 rows, three per household. The
   household count equals the inventory's count of rows in the 16 files.
-- **EthiopiaRHS:** 8,175 rows, the same households as the old wide table
-  (1,368 and 1,357).
+- **EthiopiaRHS:** 8,175 rows for the same 1,368 and 1,357 households. Keyed
+  on `(t, i, v)` and pivoted back to the old wide columns, the head frame
+  equals the base build's `consumption()` exactly: 2,725 households x 6
+  columns, `assert_frame_equal(check_exact=True)`. The base frame came from
+  the cold `agwc-tb-b3-ERH` root at `8034b77db` and the head frame from
+  `agwc-tb-h3-ERH` at `04bb4dcfb` (`erh_keyed.py`).
 - **Harmonised:** 110,792 of 112,149 households are served. The 1,357 not
   served are EthiopiaRHS 2009, all `period_not_stated`.
 - **Warnings:** the consumption calls raise none, with one exception. Mali's
   raise a `NullReadWarning` and a `UnicodeWarning`. The `NullReadWarning`
   says `sample.strata` is empty in 2014-15; it comes from the nested
   `sample()` that the v-join reads, and the table it names is unchanged by
-  this lane. The source of the `UnicodeWarning` was not traced.
+  this lane. The `UnicodeWarning` is pre-existing too: the base build's cold
+  `sample()` raises it (`tables-Mali.json`, base and head alike).
 
 **Cache cost (stash-probe, `scripts-ugr/hashprobe.py` / `hashcmp.py`;
 "tables" is `Country._table_cache_hash`, "wave-tables" is
@@ -630,6 +646,7 @@ in `.../out/agwc-*`.
 | `0a8d5b53f` -> `ae8eab13a` (EHCVM wiring) | 193, the 8 EHCVM countries | 602 | 0 | 8 |
 | `ae8eab13a` -> `04bb4dcfb` | 193, the 8 EHCVM countries | 364 | 0 | 0 |
 | **base -> `04bb4dcfb` (final code)** | **211 of 567** | **746 of 2,370** | **0 of 45** | **9 of 38** |
+| `04bb4dcfb` -> `6ce8a5208` (the CONTENTS entries, the ledger, the `harmonise` guard) | 0 | 0 | 0 | 0 |
 | positive control: no-op statement in `melt_aggregates` at `ae8eab13a` | 211 | 746 | 0 | 9 |
 | negative control: no-op statement in `harmonise` at `ae8eab13a` | 0 | 0 | 0 | 0 |
 
@@ -639,7 +656,11 @@ in `.../out/agwc-*`.
   - `7b73971d2` moves the entries inside `derivations.yml`;
   - `def134f0e` is read-time `feature.py` and `consumption.py`;
   - `04bb4dcfb` is the vocabulary list in `data_info.yml`;
-  - `d24c10008` and the ledger are documentation.
+  - `d24c10008` and the ledger are documentation;
+  - `6ce8a5208` is read-time `harmonise`;
+  - `de45e4258` is a test.
+
+  The `04bb4dcfb` -> `6ce8a5208` probe measures this: 0 of every kind.
 - At base -> final, every table and every wave-table of the nine countries
   moves, and nothing else does. That includes 8 new tables (`consumption`
   in the 8 EHCVM countries) and 25 new wave-tables. So the re-warm is cold
@@ -652,10 +673,30 @@ in `.../out/agwc-*`.
   which the positive control confirms. An edit to the read-time half
   (`serve`, `harmonise`) moves nothing, which the negative control confirms.
 
-**Other tables, base vs head.** Each country's tables were all built cold,
-by `tables.py` and compared with `cmp_tables.py`:
-(in progress: queue 1 (Burkina Faso, Mali, Niger, Senegal; head side at `ae8eab13a`) and queue 2 (Benin, Togo, Cote d'Ivoire, Guinea-Bissau, EthiopiaRHS; head side at `7b73971d2`) are still building.)
+**Other tables, base vs head.** Every table of each country was built cold
+in its own private root by `tables.py`, once at base `8034b77db` and once at
+a head commit. `cmp_tables.py` then compared shape, index names, columns,
+dtypes and a hash of the values.
 
+| country | head built at | other tables frame-equal to base | same error both sides | `consumption` |
+|---|---|---|---|---|
+| Benin | `7b73971d2` | 22 of 22 | 0 | new, 48,132 rows |
+| Burkina_Faso | `ae8eab13a` | 24 of 24 | 0 | new, 52,239 rows |
+| CotedIvoire | `04bb4dcfb` | 21 of 21 | 0 | new, 38,895 rows |
+| Guinea-Bissau | `04bb4dcfb` | 22 of 22 | 0 | new, 32,106 rows |
+| Mali | `ae8eab13a` | 23 of 23 | 0 | new, 38,235 rows |
+| Niger | `ae8eab13a` | 24 of 24 | 0 | new, 37,938 rows |
+| Senegal | `ae8eab13a` | 22 of 22 | 0 | new, 42,828 rows |
+| Togo | `7b73971d2` | 22 of 22 | 0 | new, 37,899 rows |
+| EthiopiaRHS | `04bb4dcfb` | 16 of 16 | 0 | long, 2,725 -> 8,175 rows |
+
+All 196 other tables are frame-equal, and none fails on either side. The
+heads sit at three commits because the queues started as the lane
+advanced. The comparison still holds for the final code, for two reasons:
+- every later commit either moves a wave block within its `data_info.yml`,
+  which leaves its content unchanged, or touches only code gated on
+  `consumption` or `Feature`;
+- the three countries built at `04bb4dcfb` are frame-equal too.
 
 ### Tests and mutants
 
@@ -663,6 +704,12 @@ All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
 `LSMS_BUILD_WORKERS=1`, on node n0228, with output to files under
 `.../out/agwc-dev7/` and `.../out/agwc-fin/`.
 
+- **Final count, at `de45e4258`, the last commit touching code or tests**
+  (`agwc-fin/final-de45.log`, `-n 4`): 616 passed, 0 failed, 0 skipped.
+  The run covers `test_consumption`, `test_consumption_data`,
+  `test_feature_attrs_carriers`, `test_gh1911_feature_gated_kwargs`,
+  `test_schema_consistency`, `test_currency`, `test_derivations` (with its
+  `requires_s3` tests) and `test_feature_vocabulary`.
 - **The lane's suites, at `def134f0e`** (`mine-d13.log`): 558 passed, 0
   skipped. The suites are `test_consumption`, `test_consumption_data`
   (`requires_s3`, 9 countries), `test_feature_attrs_carriers`,
@@ -683,6 +730,10 @@ All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
     `agwc-fin` root): 54 of 54. That covers the nine cached parquets, the
     declared columns, no all-null non-optional column, and
     `is_this_feature_sane`.
+- **`Feature('consumption')`, all nine countries, native and harmonised,
+  with a parquet round-trip; and the registry's `inputs` callables for
+  Mali and EthiopiaRHS**, at `de45e4258` on the warm `agwc-fin` root: 4
+  passed.
 - **Mutants**, rerun at the final code (`04bb4dcfb`, step `agwc-mut2`,
   `mutants.py`). Each mutant replaces one line, runs only the tests it
   names, and must fail them:
@@ -829,19 +880,19 @@ All builds are cold, in private data roots, at the final code (`04bb4dcfb`):
   the 16 files hold. The served `dtot = dali + dnal` holds to 6e-8
   relative.
 - **EthiopiaRHS.** 8,175 rows for the same 1,368 and 1,357 households.
-  Pivoted back to the old wide columns, they equal the source file's
-  values exactly, which are the values the old table served.
+  Keyed on `(t, i, v)` and pivoted back to the old wide columns, they
+  equal the base build's table exactly (2,725 households x 6 columns).
 - **`harmonised=True`.** 110,792 of 112,149 households are served. The
   other 1,357 are EthiopiaRHS 2009, `period_not_stated`.
 - **`Feature('consumption')`.** It assembles all nine countries, native
   and harmonised, keeps `Prices` / `PriceBase` (NA where unstated), and
   round-trips through parquet.
-- **Other tables.** In every country built so far, every other table is
-  frame-equal to base: {{OTHER}}.  [interim: cold base-vs-head builds still running at this commit]
+- **Other tables.** Every other table of the nine countries, built cold, is
+  frame-equal to base: 196 of 196 across the nine countries, none failing on either side. The per-country table is in the ledger.
 
 Per-wave counts are in the ledger and in each country's CONTENTS entry.
 
-Tests:
+Tests (616 passed at `de45e4258`, the last commit touching code or tests):
 - `tests/test_consumption.py` is data-free, and
   `tests/test_consumption_data.py` is `requires_s3`.
 - Mutants: 22 of 24 are killed at `04bb4dcfb`. One survivor exposed a dead guard, removed in `6ce8a5208`; the eight `harmonise` / serve mutants were rerun there, and all 8 are killed. The other survivor is equivalent on the served values, for the reason given in the ledger.
@@ -870,6 +921,8 @@ Measured by a stash-probe, base -> final code:
   hash of the country. So merging this is a cold re-warm of every wave of
   those nine countries, not only the wired EHCVM waves; Cote d'Ivoire alone
   is 132 wave-tables.
+- **No commit after `04bb4dcfb` touches a build input:** `04bb4dcfb` ->
+  `6ce8a5208` moves 0 of every kind.
 - **The framework commit alone** (module, gate, hook, carrier,
   `data_info.yml` / `derivations.yml` registrations) moves 0 of every kind.
 - **Controls.**
@@ -877,6 +930,14 @@ Measured by a stash-probe, base -> final code:
   - Negative: a no-op in the read-time `harmonise` moves nothing.
   - So a later edit to `serve` / `harmonise` costs no cache; an edit to the
     melt or the EHCVM spec re-warms the nine countries.
+
+## Coverage matrix
+
+`consumption` joins the `Feature Vocabulary`, because
+`test_feature_vocabulary` requires it of any feature three or more
+countries declare. Each of the other countries then grades `undeclared`
+for it, about 29 cells, which moves every country's denominator.
+`.coder/coverage/latest.csv` was not refreshed; `make matrix` was not run.
 
 ## Not in this PR
 
