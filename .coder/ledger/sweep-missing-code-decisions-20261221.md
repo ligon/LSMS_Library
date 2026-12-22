@@ -264,7 +264,8 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   (9,020 -> 9,019), GhanaSPS `food_quantities` kilograms and `unit` rung
   (1,438,671.82 -> 1,438,581.19; 281,085 -> 281,084), Panama 2008
   `food_prices` `kgprice` / `unitvalue` rows (483,661 -> 483,660).  Re-pinned
-  in `f425c6609` (`mcd-t9`, those three files: 60 passed).  With t6 this
+  in `f425c6609` (`mcd-t9`, those three files: 60 passed; on the merge with
+  development `8034b77db`, `mcd-mrg3`: 60 passed).  With t6 this
   covers every `tests/test_*.py` (889 files).
 - Mutants (`out/mcd-mut1/mutants.txt`): for each of the 20 countries, dropping
   its first #2161 decision fails the manifest test AND that country's synthetic
@@ -272,7 +273,7 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   shifted) each fail their issue's tests; a #2161 locator rewritten to cite an
   Age rank fails the no-age test.  Every control run passed.
 
-### Merge-tree (`git merge-tree --write-tree <other> HEAD`, last run at `90cc5989f`)
+### Merge-tree (`git merge-tree --write-tree <other> HEAD`, run at `90cc5989f` and again at the branch's last commit, which only adds this line's ledger edit)
 - GitHub development `8034b77db` (fetched to FETCH_HEAD, 2026-12-21): clean;
   so was `5b50bfdea` earlier, once the CONTENTS sections were moved off the end
   of the file (`0fcb17e40`; before that, Tanzania and Uganda conflicted with
