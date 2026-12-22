@@ -4380,8 +4380,11 @@ each flag from a direct seven-day question; W5 mirrored the World Bank's
 | =SOB_work=  | =s4aq6= OR =s4aq8=   | operate / help in a non-farm business                          |
 
 Any Yes is Yes; a No needs both answers No; anything else is NA
-(=nigeria._either01=).  =s4aq11= is skipped where =s4aq10= is Yes, and =s4aq8=
-where =s4aq6= is Yes: no row has a No in the first question and a blank second.
+(=nigeria._either01=).  =s4aq11= is skipped where =s4aq10= is Yes (blank for
+all 4,133 such members); =s4aq8= is not skipped: every member with =s4aq6= Yes
+answers it (51 Yes, 3,252 No).  No row has a No in the first question and a
+blank second.  (Corrected 2026-12-22, review of PR #2271: this entry first said
+=s4aq8= was skipped too.)
 The do-file indicator is no longer served: =wage_work= was a main-occupation
 code (=s4aq40_code= > 0), zeroed only where =s4aq32= ("wants a paid job") is
 No; =farm_work= let a No in =s4aq10= overwrite a Yes in =s4aq11=; =SOB_work=
