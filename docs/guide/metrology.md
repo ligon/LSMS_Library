@@ -258,6 +258,48 @@ respondent used kilograms. Only a supported positive held-out or external
 bill receives a ratio. The example above fits all eligible purchases, so
 its in-sample bills have no ratio. No check silently changes a report.
 
+### Crop sales
+
+`Metrology.capeau_dercon_sales` fits the same equation to crop sales. Pass
+the native `crop_production` frame. Each row recording a sale (a positive
+`Quantity_sold` or `Value_sold`) is one report of the
+`("crop_production", "sale")` role: its `Quantity_sold` in its own
+`Unit_sold`, its `Value_sold`, and its `Condition_sold` as the form. The good
+is the crop and the stage is `"farmgate"`. No harvest field enters the fit
+but one: a sale with no `Unit_sold` takes its row's harvest unit `u`, where
+that names a unit. The report's `u_source` column says which rows did
+(`"harvest-record"`, else `"recorded"`; missing where neither names a unit),
+and `manifest["options"]["unit_source"]` counts them. A row recording no
+sale, a 0 sold for 0 included, is not a report. A sale whose index has a
+missing value cannot be linked back to its row: it is left out and counted
+in `manifest["options"]["incomplete_keys"]`.
+
+```python
+crop = ll.Country("Malawi").crop_production()
+sales = ll.Metrology.capeau_dercon_sales(crop, country="Malawi")
+per_unit = sales.conversions()[["t", "good", "form", "u", "native_price",
+                                "native_status", "factor_status"]]
+checks = sales.measurements("crop_production", role="sale")
+```
+
+A sale unit that states no size takes the dimension of most of the crop's
+sales that do state one, within its form and stage. On an exact tie it takes
+neither and fits nothing; `manifest["options"]["dimension_ties"]` counts
+those cells and sales. A sale that states a size keeps its own dimension, so
+a few sales in litres beside many in kilograms are priced per litre and
+never converted to mass. (Purchases keep the stricter rule: a unit gets a
+dimension only when all sized purchases agree.) A crop that no sale reports
+in a stated mass still gets a price per reported unit (`native_price`). Its
+price per kilogram and its unit factors stay `unanchored`. A sale with no
+unit at all stays in the report and enters no fit (`without_unit`).
+`eligible`, `holdout` and `groups` work as for purchases. Holding out any
+row of a household, a harvest row included, withholds every one of its
+sales. A sale whose value is not the seller's own evidence trains nothing,
+as for purchases; for crop sales this also covers Malawi's sales whose own
+shelled or unshelled answer other households' prices overrule.
+`manifest["options"]` counts the admitted sales (`observations`) and their
+distinct `sellers`.
+
 ## Compare methods and save a fit
 
 Run `PYTHONPATH=. python examples/metrology.py` from the checkout for a

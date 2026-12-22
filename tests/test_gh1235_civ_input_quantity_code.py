@@ -34,7 +34,10 @@ def _fresh_specs():
 
 def test_the_decision_is_one_code_on_one_variable():
     path = countries_root() / 'CotedIvoire' / '_' / mc.CURATED_FILE
-    decisions = mc.load_decisions(path)
+    # GH #2161 (2026-12-21) added decisions of its own to this file; this
+    # test is about the #1235 decision alone.
+    decisions = [d for d in mc.load_decisions(path)
+                 if not any('#2161' in ev['locator'] for ev in d.evidence)]
     assert [(d.file, d.variable, d.codes, d.meanings, d.tier) for d in decisions] == [
         (FILE, 's16bq03a', (350,), ('missing',), 'B')]
     kinds = {ev['kind'] for ev in decisions[0].evidence}

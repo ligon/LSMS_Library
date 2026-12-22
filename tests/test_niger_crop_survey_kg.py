@@ -391,6 +391,10 @@ class TestServed:
     def test_the_registered_inputs_join_to_the_served_rows(self, built):
         country, _ = built
         raw = country.derivation_inputs(ESTIMATE).reset_index()
+        # The inputs are read natively; GH #2161 (maintainer ruling 2026-12-21)
+        # decodes s16cq16c = 999 at the read, so that row serves no kilograms.
+        assert "s16cq16c" in raw
+        raw = raw[~raw["s16cq16c"].eq(999)]
         got = _wave(built, "2021-22")
         got = got[got["Quantity_kg"].notna()]
         on = ["i", "plot_id", "production_obs"]

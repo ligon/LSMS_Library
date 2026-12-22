@@ -127,7 +127,7 @@ def test_only_the_bottom_layers_act_without_reports():
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: it has no `Quantity_kg`.
     assert f.attrs["kg_factor_sources"] == {
         "survey_kg": 0, "reported": 0, "shipped": 0, "survey_median": 0, "metric": 2,
-        "inferred": 0, "none": 2, "reported_implausible": 0,
+        "inferred": 0, "price_implied": 0, "none": 2, "reported_implausible": 0,
         "shipped_implausible": 0, "shipped_matched": 0, "declared": 0,
         "survey_kg_zero": 0}
 
@@ -390,7 +390,7 @@ def test_the_screen_count_rides_beside_a_partition_that_still_sums():
     # ... and the rejected row is served by one of them, not lost
     # `survey_kg` and `survey_kg_zero`: GH #1436, 0 with no `Quantity_kg`.
     assert counts == {"survey_kg": 0, "survey_kg_zero": 0, "reported": 1, "shipped": 0, "survey_median": 0,
-                      "metric": 1, "inferred": 0, "none": 2,
+                      "metric": 1, "inferred": 0, "price_implied": 0, "none": 2,
                       "reported_implausible": 1,
                       "shipped_implausible": 0, "shipped_matched": 0,
                       "declared": 0}
@@ -494,7 +494,7 @@ def test_provenance_counts_sum_to_the_input_row_count():
                                                    "survey_kg_zero"}
     assert sum(counts[layer] for layer in KG_FACTOR_LAYERS) == len(df)
     assert counts == {"survey_kg": 0, "reported": 2, "shipped": 0, "survey_median": 0,
-                      "metric": 1, "inferred": 0, "none": 1,
+                      "metric": 1, "inferred": 0, "price_implied": 0, "none": 1,
                       "reported_implausible": 0,
                       "shipped_implausible": 0, "shipped_matched": 0,
                       "declared": 0, "survey_kg_zero": 0}
@@ -563,7 +563,13 @@ def test_companion_exposes_every_layer_for_auditing():
                                "kg_shipped_rejected", "kg_shipped_source",
                                "kg_metric", "kg_declared", "kg_survey_median",
                                "kg_inferred", "kg_label", "kg_label_ratio",
-                               "kg_used_off_label"]
+                               "kg_used_off_label",
+                               # GH #2138: the refused candidates, shown not served
+                               "kg_reported_refused",
+                               "kg_reported_refused_reason",
+                               "kg_shipped_refused",
+                               "kg_shipped_refused_reason",
+                               "kg_shipped_refused_source"]
     by_unit = f.groupby(f.index.get_level_values("u"))[
         ["kg_reported", "kg_inferred"]].median()
     assert by_unit.loc[POUND, "kg_reported"] == 2.0
@@ -690,6 +696,7 @@ def test_uganda_harvest_kg_baseline():
     assert res.attrs["unknown_plot_excluded"] == {
         "rows": 403, "rows_with_kg": 304, "kg": pytest.approx(70_277.25)}
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: Uganda has no `Quantity_kg`.
+    # GH #1559 (2026-12-21): `price_implied` joins at 0, off by default; no number moves.
     # GH #2152: the 22,187 2005-06 rows added reported 20,162, survey_median 571,
     # none 1,454 and reported_implausible 83 (was 96,777 / 4,841 / 8,867 / 439).
     # Ruling 2026-12-21 (GH #2216): with Q3d raw they add metric 14,266 and
@@ -697,7 +704,7 @@ def test_uganda_harvest_kg_baseline():
     # 10,321 / 522 with Q3d as `KgFactor`).
     assert res.attrs["kg_factor_sources"] == {
         "survey_kg": 0, "reported": 96_777, "shipped": 0, "survey_median": 4_841,
-        "metric": 37_945, "inferred": 0, "none": 16_788,
+        "metric": 37_945, "inferred": 0, "price_implied": 0, "none": 16_788,
         "reported_implausible": 439, "shipped_implausible": 0,
         "shipped_matched": 0, "declared": 0, "survey_kg_zero": 0}
     # GH #931 (2026-10-19): `declared` joins the dict and NO NUMBER MOVES.
