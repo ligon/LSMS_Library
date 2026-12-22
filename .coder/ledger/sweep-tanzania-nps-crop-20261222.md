@@ -7,7 +7,11 @@ connect this session (CONNECTION_CLOSED), so `rg` call-site sweeps replace
 and the [GH #2097 acquisition ledger](2097-tanzania-nps-agriculture.md).
 Paths under `T/` are relative to `lsms_library/countries/Tanzania/`.
 
-**Status: design. Stopped on S2-Q1 to S2-Q10 (§6).** Nothing is built.
+**Status: S2-Q1 to S2-Q10 ruled (§6); S2-Q7 is back with the maintainer as a
+question built on the unit investigation (§6, "S2-Q7 evidence").** Landed on
+the branch: tenure ruling 1, F2 and F4 (`793012dfc`), S2-Q9 (`bb1862bbb`),
+S2-Q10 (`55887c4b0`) and S2-Q8 (`041951863`). The `crop_production`
+build is next; nothing is built on round-1 5B kilograms until S2-Q7 is ruled.
 Questions are numbered S2-Q*n* so they do not collide with stage 1's Q1-Q7,
 which this ledger cites as "stage-1 Q*n*".
 
@@ -385,7 +389,113 @@ Second batch:
   question with numbers. Nothing is built on round-1 5B kilograms until it
   is ruled.
 
-Still open: S2-Q8 (code 212, vanilla), S2-Q10 (`nb_plots`).
+Third batch:
+- **S2-Q8:** correct crop code 212 to crop "Vanilla", group `Spices (crop)`,
+  in every Tanzania wave, in stage 2's PR; measure the 13 modern rows and 2
+  sale records that change `j`; PR body and CONTENTS. **Done**: 13 rows (1 in
+  2019-20, 12 in 2020-21, all `reported:6A:212`), 2 with a sale (3 kg, 2 kg);
+  every other row and column of `crop_production` (16,978), `plot_inputs`
+  (9,815) and `community_prices` (17,699) equal; 27/559 table and 162/2,345
+  wave hashes, all Tanzania; 0 `btf`, 0 `fwimp` (`tzcrop-tabs-base`,
+  `tzcrop-tabs-q8`, `tzcrop-hq8`). The `(t, i, plot_id, j)` keys go 3,001 ->
+  3,002 and 11,125 -> 11,133 (1 and 8 vanilla rows had shared a key with
+  another `Other Fruits` code), so the GH #637 pin in
+  `test_gh637_tanzania_unit_grain.py` was renewed. Commit `041951863`; tests:
+  the Tanzania crop and categorical-mapping set (`suite3.sh`, 18 files) 373
+  passed, 1 skipped (`tzcrop-suite3-d`; before the re-pin it failed exactly
+  those two cases, `tzcrop-suite-c`).
+- **S2-Q10:** `nb_plots` counts distinct `plot_id` per household and wave;
+  hash probe; no other country's served value moves; fix the docstring.
+  **Done**: on served `plot_features` of 23 countries, only Tanzania moves
+  (4,428 of 14,974 household-waves; 40,753 -> 33,286); the other 22 equal
+  household by household. A row with no plot key still counts once per row
+  (own choice, so EthiopiaRHS's 18 such rows do not move). 0/559, 0/2,345,
+  0/45, 0/38 hashes (`tzcrop-nbp1`-`5`, `tzcrop-hq10`). Mutants (`mut_nbp.sh`):
+  rows count, keyless rows dropped, keyless rows de-duplicated: all killed
+  (2, 1, 1 failed; head 2 passed). Commit `55887c4b0`; the 22-file targeted
+  set with both edits applied: 1,245 passed, 21 skipped (`tzcrop-suite-c`).
+
+S2-Q9 **done** in `bb1862bbb` (CONTENTS entry of 2026-12-22; 925 rows, every
+other row equal; 27/162 hashes, Tanzania only).
+
+### S2-Q7 evidence: round 1's short-rains sale kilograms (2026-12-22)
+
+Native reads (`get_data_file` + `pyreadstat`, raw codes) of 4A/4B/5A/5B in
+rounds 1-4 and the Extended panel. A sale: answered Yes, positive kg and
+value. Its harvest: the household-crop sum of kg and value over the plots of
+the same season answered harvested with positive kg. R1 short rains: 238
+sales, 234 with a harvest. (CONTENTS' count of 2026-12-21 summed every plot,
+236 matched, 86 above the harvest; GH #2201's 219 adds its named-crop,
+completed-harvest and conflict rules, 78 above.) Scripts `q7.py`, `q7b.py`
+to `q7e.py`, `q7_qx.py`; outputs `out/tzcrop-q7a` to `q7e`.
+
+1. **Instrument.** The R1 agriculture questionnaire (WB 76, resource 11559,
+   an `.xls`; read with xlrd, `python -I`): sheet "5. CROPS - HOUSEHOLD
+   TOTALS", Q2 "What was the quantity sold?" with "KGs" printed under it in
+   5A and 5B, buyer quantities Q5 and Q7 "KGs". 5B alone prints "CONVERT
+   LOCAL UNITS INTO KILOGRAMS" under Q2. No unit code exists in 5A or 5B in
+   any round; the release labels `s5bq2` "Quantity sold: KGs" (float64), as
+   `s5aq2`. Harvest Q15 prints "Convert local unts to kilograms", "KGs".
+2. **A record rule, tested everywhere.** Sold kg above the harvest, sold
+   kg / k within the harvest, and the price at kg / k within 0.5-2x of the
+   household's own harvest value per kg:
+
+   | | R1 short | R1 long | R2-R4, Extended (8 round-seasons, 7,690 sales) |
+   |---|---|---|---|
+   | k = 100 | **76 of 234** | 2 of 1,526 | long 2, 2, 1, 0; short 0, 0, 0, 0 |
+   | k = 10 | 1 | 3 | 0-6 |
+   | k = 1000 | 0 | 0 | 0-4 |
+
+   Sold kg above 10x the harvest: R1 short 80, R1 long 5, every other
+   round-season 0-6. Divided by 100, 77 of the 80 fit the harvest, 77 price
+   within 2x, 74 both. 79 of the 80 are multiples of 100 (what integer kg
+   times 100 gives; not independent evidence).
+3. **Prices.** Sale TSh per recorded kg, median: R1 short 200 (p25 4.6, p10
+   2.2), R1 long 320, R2-R4 short 374-600. On the 76: 3.3 as recorded, 333
+   after /100, against the same households' harvest value 327. By crop
+   (rule rows as recorded -> /100; R1 long; other R1 short; harvest value):
+   maize 2.4 -> 236; 222; 250; 250. Paddy 3.3 -> 333; 400; 400; 333. Sweet
+   potato 1.7 -> 171; 143; 118; 180. Cotton 4.5 -> 445; 450; 400; 412.
+   Tomato 2.3 -> 229; 300; 50; 317. 26 crop codes among the 76: not
+   crop-specific.
+4. **Only the sale fields.** R1 short harvest value per kg, median 300
+   (maize 250), against R1 long 250 (200) and R2 short 300 (250): the
+   harvest is not scaled. Storage kg (`s5bq19`) is above 10x the harvest on
+   0 of 256 records.
+5. **Buyer kg (not served).** Buyer kg sum to exactly 100x the total on 42 R1
+   short sales, 0-1 in every other round-season; those 42 have totals that
+   fit the harvest (price on the total 400, harvest value 400). Disjoint
+   from the 80. On the 76 rule rows the buyer kg equal the total (76 of 76).
+6. **Record-level, not a batch.** The 80 sit in 35 of 62 districts and 42
+   of 89 EAs with a sale; of the 44 households with two or more sales, 11
+   have all their sales above 10x, 14 some, 19 none; 18 of 20 regions.
+7. **Mechanism not identified.** Integer kg times 100 and two implied
+   decimals keyed without a point both fit (29,550 on a 295 kg harvest is
+   295.5 kg). Grams would be 1000x (the k = 1000 rule fires 0 times); counts
+   of 100 kg bags would make the number smaller, not larger.
+8. **Existing screens and machinery.** Site Q's crop-sales screen (#1569,
+   `quantity_audit._audit_crop_sales`, cells t x season x unit x crop) names
+   0 of the 85 R1 sales above 10x their harvest, as recorded: they set their
+   own cell's p90. `Sale_price` has no lower-tail screen. The metrology
+   service (`docs/guide/metrology.md`) is the food IU conversion;
+   `harvest_kg_factors` reads `kg` as metric (factor 1, `KNOWN_METRIC`);
+   #1755's screen is for a reported KgFactor in a unit that states no mass.
+   None applies to a kilogram answer.
+9. **Other harmonisations.** EPAR W1 (`EPAR_UW_Tanzania_NPS_W1.do:405-440`)
+   sums `s5aq2` and `s5bq2` as recorded into "Kgs sold" and pools seasons
+   for its crop price, weighted by kg sold, so the 76 carry 100 times their
+   weight there. The WB `TZA_NPS1.do:263-282` reads 5A only.
+10. **Size.** R1 short sold kg as recorded 2,663,830; the 76 rows 2,276,800
+    -> 22,768; R1 short after the rule 409,798 (6.5 times less). Their value,
+    TSh 7.79M of 30.38M, is the same under every option.
+11. **Residuals the rule leaves.** 9 sales above the harvest outside it: two
+    small excesses at normal prices (1.07x, 1.14x); 29,550 kg on a 295 kg
+    harvest (/100 is 295.5, outside by 0.17%); 136x and 119x, which price
+    right at /100 but exceed the harvest by 36% and 19%; four that fail the
+    price at /100. 4 sales with no harvest record, three of them priced
+    0.9-5 TSh/kg. 11 sales priced under TSh 30/kg are outside the rule.
+12. **Served today: nothing.** `2008-15/` builds no `crop_production`; stage
+    2 would serve these as new rows.
 
 ### Recorded rulings that bind
 
@@ -512,7 +622,21 @@ withholds and counts any household outside the cover. Options: (a) withhold
 and count, as `plot_features` does; (b) serve them as farm-level sale rows
 under the native household key, with `v` NA. Default (a).
 
-**S2-Q7. Form of #2201's report-only check.** CONTENTS records a rule for
+**S2-Q7 (reopened 2026-12-22, put back to the maintainer).** Round 1's
+short-rains sale kilograms (`SEC_5B.dta` `s5bq2`): correct by 100 as a
+registered derivation, withhold, or serve as recorded? Evidence: "S2-Q7
+evidence" above. Options: (a) a registered derivation
+`Tanzania::crop_production::r1-short-sale-kg-hundredfold` serves
+`Quantity_sold` / 100 on the 76 sales the record rule names, `Derivation` on
+the row, `derivation_inputs` returns the recorded kg; the 13 the rule does
+not reach (9 above the harvest, 4 without one) are served as recorded and
+named in the build report and CONTENTS; (b) `Quantity_sold` NA on the same
+76, value served, counted and named; the 13 as in (a); (c) serve as
+recorded (the #2201 note), with a pinned build-report count of the 85 above
+10x their harvest and no read-time warning. Recommended (a). `Value_sold` is
+the same under every option. The question as first put follows.
+
+*First form (superseded):* **S2-Q7. Form of #2201's report-only check.** CONTENTS records a rule for
 round 1's short-rains sales, whose kilograms look 100 times too large: serve
 as recorded, flag a sale above its harvest (and buyer kilograms at 100 times
 the total) in a report-only check, never divide by 100. Options: (a) count at
@@ -666,7 +790,8 @@ both mean plots, and (a) restores the modern waves' numbers.
 ### Rulings of 2026-12-22 and the stage-1 review: planned work (no question)
 
 Status: ruling 1, F2, F4, the code-11 text in CONTENTS and the two CONTENTS
-findings landed in `793012dfc` (measurements in CONTENTS, entry of
+findings landed in `793012dfc`; ruling 2 became S2-Q9 (`bb1862bbb`) and F5
+became S2-Q10 (measurements in CONTENTS, entry of
 2026-12-22). Acquisition codes 6 and 9 are the same in all four releases
 (3A and 3B). The `tanzania.py` code-11 comment is still pending: it is fixed
 only in an edit stage 2 makes to that file anyway (one inverse).
@@ -721,7 +846,7 @@ gains only a note edit (to be probed). No framework file is planned.
 |---|---|---|
 | #2107 | short-rains crop and input tables | `crop_production`: season from the section (4B, 5B), never from label text; `ag3b_76` not read |
 | #2113 | every plot table | `crop_production`: rows without a crop code counted and dropped; households outside the cover withheld and counted (R1 5B: 25 records of 12 households, S2-Q6); 11 sales with no harvest row in their module on Farm-level rows |
-| #2117 | `crop_production`; area rule | awaiting S2-Q5 (default: neither share nor area served) |
+| #2117 | `crop_production`; area rule | not read by `crop_production` (S2-Q5: neither area harvested nor planted share served) |
 | #2119 | `crop_production` | `harvest_month` from the 6A/6B Q7 end month only, no year served; codes 0 / 99 per S2-Q4, extending #2119's rule to Extended |
 
 Not on #2266 but bound to this table by #2258: #2201 (S2-Q7).
