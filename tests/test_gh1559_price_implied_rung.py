@@ -16,8 +16,11 @@ re-implemented in ``transformations``.  Four properties are pinned here:
   metric or declared factor exists;
 * REFUSED EVIDENCE IS NOT REPLACED: a row whose own reported or shipped
   weight the screen refused is withheld, and counted;
-* THE CEILING HOLDS: an offer above ``KG_FACTOR_MAX`` is refused and counted
-  (#1559 Q5, "Keep 250 kg for now", asked of the rung too);
+* CATCH-ALLS ARE REFUSED: a country's "other, specify" unit is never priced
+  (Q1559-6, ruling 2026-12-21, a per-country list);
+* THE CEILING IS THE UNIT CLASS'S: an offer above ``KG_FACTOR_MAX`` is refused
+  and counted, except on a cart or a granary (Q1559-1, ruling 2026-12-21,
+  building the 2026-12-13 unit-class ceiling for this rung only);
 * DISCLOSED per row (``kg_price_*``) and in ``attrs['kg_price_implied']``.
 
 The synthetic frames are the #1755 test's Niger shape: a Tiya sells at 500
@@ -41,7 +44,8 @@ from lsms_library.transformations import (
 
 INDEX = ["t", "i", "plot_id", "crop", "u", "condition"]
 PRICE_COLUMNS = ["kg_price_implied", "kg_price_rung", "kg_price_n_unit",
-                 "kg_price_n_kg", "kg_price_unit_price", "kg_price_kg_price"]
+                 "kg_price_n_kg", "kg_price_unit_price", "kg_price_kg_price",
+                 "kg_price_refused_reason"]
 
 
 def _row(i, u, *, t="2017-18", crop="Mil", condition="unknown_condition",
@@ -53,10 +57,12 @@ def _row(i, u, *, t="2017-18", crop="Mil", condition="unknown_condition",
             "Unit_sold": unit_sold, "Condition_sold": condition_sold}
 
 
-def _frame(rows):
+def _frame(rows, country=None):
     df = pd.DataFrame(rows).set_index(INDEX)
     for c in ("Quantity", "KgFactor", "Quantity_kg", "Quantity_sold", "Value_sold"):
         df[c] = df[c].astype("float64")
+    if country is not None:
+        df.attrs["country"] = country
     return df
 
 
@@ -150,6 +156,8 @@ def test_on_serves_the_screens_own_reference():
     assert rec["by_rung"] == {"t,j,u": 6}
     assert rec["by_wave"] == {"2017-18": 6}
     assert rec["withheld_refused"] == 0 and rec["refused_above_max"] == 0
+    assert rec["refused_catch_all"] == 0 and rec["uncapped_served"] == 0
+    assert f["kg_price_refused_reason"].isna().all()
     assert rec["max"] == KG_FACTOR_MAX
     assert (rec["min_reports"], rec["min_baseline"], rec["max_spread"]) == (
         Q.SURVEY_KG_PRICE_MIN_REPORTS, Q.SURVEY_KG_PRICE_MIN_BASELINE,
@@ -285,6 +293,106 @@ def test_an_offer_above_the_ceiling_is_refused_and_counted():
     assert rec["refused_above_max"] == 6 and rec["rows"] == 0
     assert harvest_kg(df, price_implied=True)["Harvest_kg"].sum() == pytest.approx(
         harvest_kg(df)["Harvest_kg"].sum())
+
+
+def _unit_market(unit, kg_per_unit, crop="Mil", n=10):
+    """Sales in *unit* priced at *kg_per_unit* kilograms of the kg price."""
+    rows = _market(crop=crop, tiya_price=200.0 * kg_per_unit, n_tiya=n)
+    for r in rows:
+        if r["Unit_sold"] == "Tiya":
+            r["Unit_sold"] = unit
+    return rows
+
+
+def _unit_harvests(unit, n=6, crop="Mil", **kw):
+    return [_row(f"h{k}", unit, q=2.0, crop=crop, **kw) for k in range(n)]
+
+
+def test_a_catch_all_unit_is_never_priced():
+    """Q1559-6: Malawi's ``Other (Specify)`` names no container."""
+    df = _frame(_unit_market("Other (Specify)", 3.0) + _unit_harvests("Other (Specify)"),
+                country="Malawi")
+    f = harvest_kg_factors(df, price_implied=True)
+    h = f.xs("Other (Specify)", level="u")
+    assert set(h["KgFactorSource"]) == {"none"}
+    assert h["kg_price_implied"].notna().all()            # offered, and refused
+    assert set(h["kg_price_refused_reason"]) == {"catch_all"}
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert rec["rows"] == 0 and rec["refused_catch_all"] == 6
+    assert rec["catch_all_by_unit"] == {"Other (Specify)": 6}
+    # the list is per country: Tanzania names no catch-all, so it is priced
+    t = harvest_kg_factors(_frame(_unit_market("Other (Specify)", 3.0)
+                                  + _unit_harvests("Other (Specify)"),
+                                  country="Tanzania"), price_implied=True)
+    assert t.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 6
+    # a frame naming no country is judged by every country's list
+    n = harvest_kg_factors(_frame(_unit_market("Autre", 3.0) + _unit_harvests("Autre")),
+                           price_implied=True)
+    assert n.attrs[KG_PRICE_IMPLIED_ATTR]["refused_catch_all"] == 6
+    # a Feature frame: each row is judged by its own country's list
+    feat = pd.concat({"Malawi": _frame(_unit_market("Other (Specify)", 3.0)
+                                       + _unit_harvests("Other (Specify)")),
+                      "Tanzania": _frame(_unit_market("Other (Specify)", 3.0)
+                                         + _unit_harvests("Other (Specify)"))},
+                     names=["country"])
+    g = harvest_kg_factors(feat, price_implied=True)
+    by = g["KgFactorSource"].groupby(level="country").agg(lambda x: (x == "price_implied").sum())
+    assert by.to_dict() == {"Malawi": 0, "Tanzania": 6}
+
+
+def test_a_catch_all_is_refused_before_its_refused_weight():
+    rows = _unit_market("Autre", 3.0) + [
+        _row("bad", "Autre", q=2.0, factor=1000.0), _row("ok", "Autre", q=2.0)]
+    f = harvest_kg_factors(_frame(rows, country="Mali"), price_implied=True)
+    r = f["kg_price_refused_reason"]
+    assert r.xs("bad", level="i").item() == r.xs("ok", level="i").item() == "catch_all"
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (rec["refused_catch_all"], rec["withheld_refused"]) == (2, 0)
+
+
+def test_carts_and_granaries_carry_no_250_kg_cap_on_the_rung():
+    """Q1559-1: Mali's Charretee at 400 kg is served; a container is not."""
+    df = _frame(_unit_market("Charretée", 400.0) + _unit_harvests("Charretée"),
+                country="Mali")
+    f = harvest_kg_factors(df, price_implied=True)
+    h = f.xs("Charretée", level="u")
+    assert set(h["KgFactorSource"]) == {"price_implied"}
+    assert h["kg_per_unit"].to_numpy() == pytest.approx(400.0, rel=0.02)
+    assert h["kg_price_refused_reason"].isna().all()
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (rec["rows"], rec["uncapped_served"], rec["uncapped_above_max"]) == (6, 6, 6)
+    assert rec["uncapped_above_max_by_unit"] == {"Charretée": 6}
+    assert rec["refused_above_max"] == 0
+    # Benin's cart label is not Mali's: in Mali it keeps the container cap
+    b = harvest_kg_factors(_frame(_unit_market("Charrette", 400.0)
+                                  + _unit_harvests("Charrette"), country="Mali"),
+                           price_implied=True)
+    rb = b.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert (rb["rows"], rb["refused_above_max"]) == (0, 6)
+    assert rb["above_max_by_unit"] == {"Charrette": 6}
+    assert set(b["kg_price_refused_reason"].dropna()) == {"above_max"}
+    # no country named: no exemption is granted on a guess
+    n = harvest_kg_factors(_frame(_unit_market("Charretée", 400.0)
+                                  + _unit_harvests("Charretée")), price_implied=True)
+    assert n.attrs[KG_PRICE_IMPLIED_ATTR]["refused_above_max"] == 6
+
+
+def test_every_other_guard_stays_on_a_cart():
+    """A cart's own refused weight is still withheld, and the harvest side's
+    reported-factor screen keeps its flat 250 kg (not changed by this rung)."""
+    rows = _unit_market("Charretée", 400.0) + [
+        _row("own", "Charretée", q=2.0, factor=400.0),     # above 250: refused
+        _row("year", "Charretée", q=2.0, factor=2018.0),   # a year
+        _row("open", "Charretée", q=2.0)]
+    f = harvest_kg_factors(_frame(rows, country="Mali"), price_implied=True)
+    src = _src(f)
+    assert src["own"] == src["year"] == "none" and src["open"] == "price_implied"
+    reason = f["kg_reported_refused_reason"]
+    assert reason.xs("own", level="i").item() == "above_max"
+    assert reason.xs("year", level="i").item() == "year_like"
+    r = f["kg_price_refused_reason"]
+    assert set(r.xs("own", level="i")) == set(r.xs("year", level="i")) == {"refused_evidence"}
+    assert f.attrs[KG_PRICE_IMPLIED_ATTR]["withheld_refused"] == 2
 
 
 # ---------------------------------------------------------------------------
