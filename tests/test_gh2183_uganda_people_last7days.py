@@ -99,6 +99,25 @@ def test_2005_06_reads_section_7_columns():
     assert _vals(out.iloc[0]) == [True, False, True, True]
 
 
+#: The Section 8 question each flag reads, by question NUMBER, 2009-10 on:
+#: Q4 worked for pay, Q6 ran a business, Q8 helped without pay in a household
+#: business, Q12 worked on the household's farm (CONTENTS.org, the
+#: people_last7days table).  The variable names differ by wave only in prefix
+#: and zero padding.  A static pin for every wave: the review of PR #2243 (F4,
+#: mutant D) swapped 2018-19's Q8 and Q12 and no credential-free test failed.
+QUESTION_NUMBERS = {'wage': [4], 'sob': [6, 8], 'farm': [12]}
+
+
+@pytest.mark.parametrize('wave', WAVES[1:])
+def test_each_flag_reads_its_question_number(wave):
+    src = ug.PEOPLE_LAST7DAYS_SOURCES[wave]
+    prefix = 'h8q' if wave < '2018-19' else 's8q'
+    for flag, numbers in QUESTION_NUMBERS.items():
+        cols = src[flag]
+        assert all(c.startswith(prefix) for c in cols), (wave, flag, cols)
+        assert [int(c[len(prefix):]) for c in cols] == numbers, (wave, flag, cols)
+
+
 def test_an_unexpected_code_is_refused():
     with pytest.raises(ValueError, match='codes outside 1 Yes / 2 No'):
         _build('2019-20', [[3, 2, 2, 1]], [30])

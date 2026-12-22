@@ -8662,7 +8662,34 @@ Idiosyncrasies met on the way:
   screen: its 11 all-blank households are dropped.
 - 2019-20 records a main-job amount for 278 of the 1,399 members with Q22 = 1
   (94-100% in every other wave), so 999 of its households are now unknown
-  rather than 0. Drafted as a residual issue in the ledger.
+  rather than 0. This is the manual's routing, not a lost column. The
+  interviewer manual (2019-20 Documentation, "Questions 31A - 31C" and
+  "Question 78") asks Q78 "In the last month, how much did you earn?" only
+  of employees paid other than at a set rate (=s8q77= 3 commission, 4 in
+  kind, 96 other). An employee paid a set rate (=s8q77= 1, or 2 set rate
+  plus commission) gives the rate (=s8q31a=) and its period (=s8q31c=:
+  hour, day, week, month, other) instead. The 2019-20 split:
+
+  | =s8q77=             | members | with =s8q78= | with rate =s8q31a= |
+  |---------------------+---------+--------------+--------------------|
+  | 1 or 2 (set rate)   |   1,120 |            0 |              1,120 |
+  | 3, 4 or 96 (other)  |     279 |          278 |                  0 |
+
+  The second job follows the same routing. Of the members with Q41 = 1, the
+  168 paid a set rate (=s8q79= 1 or 2) have no =s8q80=; 163 of them have a
+  rate (=s8q45b=). 2018-19 uses the same form but asked Q78 of the set-rate
+  group as well (1,057 of 1,065 have =s8q78=).
+
+  The loss is systematic, so the 2019-20 rows that remain are a selected
+  sample. 838 of the 999 dropped households have a set-rate worker with a
+  recorded rate. Of the 2,065 served rows, the 1,764 gate-zero households
+  have no employee. The 301 reported households are valued from commission,
+  in-kind or other pay, or from a second job. 51 of those 301 also have a
+  set-rate worker (67 members in all) whose pay is missing from the sum. A
+  rate-based estimate
+  is under investigation (#2182 stage 2, ledger
+  =sweep-agw-uganda-followup-20261222=); nothing is served from the rates
+  today. Measured on held GSEC8 (step =agwu-b0c=, 2026-12-22).
 - Some gate-zero households have a roster member of module age who is absent
   from GSEC8. The gate reads the members GSEC8 holds (ruled 2026-12-21 on Q2:
   kept). Counting only the absentees GSEC2 calls a usual or regular member

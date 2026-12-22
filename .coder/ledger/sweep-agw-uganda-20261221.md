@@ -823,6 +823,18 @@ already has it)" -> "built to the World Bank's individual labour construct
 (Uganda's table of this name counted people present until GH #2183 made it
 person-level too)".
 
+The same stale description is in Malawi (review of PR #2243, F5; added on
+`sweep/agw-uganda-followup-20261222`, not edited, for the same reason: a
+comment in `data_scheme.yml` moves every Malawi table hash). Carry into the
+next Malawi re-warm: `lsms_library/countries/Malawi/_/data_scheme.yml`, the
+`people_last7days` comment, lines 649-652, "Mirrors Uganda's
+people_last7days at the per-individual grain GAP_RANKING.org specifies
+(Uganda's existing feature is an HH-level Men/Women/Boys/Girls count; the
+parity target is the per-individual activity record)" -> "Built at the
+per-individual grain GAP_RANKING.org specifies, as Uganda's people_last7days
+is since GH #2183 (its household Men/Women/Boys/Girls counts are now
+members_present_last7days)".
+
 ### Q3 (#2230): impossible years served as recorded -- done
 
 No code change. CONTENTS now records the ruling beside the 12 values
