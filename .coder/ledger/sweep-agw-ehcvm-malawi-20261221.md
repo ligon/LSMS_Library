@@ -153,10 +153,10 @@ offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12
    purchase onto each applied plot row in the same way.  Reported, not fixed (P8
    names 2017-18 only).  **Ruled 2026-12-22:** its `Purchased` reads `s2dq08` (A
    acheté), not `s2dq02` (A utilisé); the copy stays a residual (round 2, below).
-   **Open question:** the copy still lands on 1,586 inorganic plot rows recording a
-   quantity of 0.  Under ruling 2's principle (a 0 is not an application) that is a
-   one-line gate change in the 2014-15 script (`applied = df['Quantity'].gt(0)`);
-   not made without a ruling.  Every country with a `plot_inputs` builder was read (15).
+   **Ruled 2026-12-22 (second ruling):** the 2017-18 rule for 2014-15 too.  A plot
+   row recording 0 carries no copy; the gate is `Quantity > 0` (was: not NA).  Done in
+   `aea77a67b` (round 2b, below).  The copy itself (onto each positive plot row) stays
+   a residual.  Every country with a `plot_inputs` builder was read (15).
    None other copies a household purchase across plots.
    - Malawi (`malawi.py:5058`) and Ethiopia (`ethiopia.py:3694`) attach a household
      seed purchase only where the crop's seed is on exactly one plot.
@@ -525,7 +525,8 @@ comments and tests only beyond `agwem-r2`) is frame-equal to `agwem-r2`.
   236 / 57 / 632).  Inorganic rows now True 4,033, False 1,634, NA 5,649.  Zero-quantity
   inorganic plot rows still carrying the copied answer: 1,586 (Other inorganic 826,
   Urea 380, DAP 208, NPK 172).  Not the P8 fix (that needs Farm-level rows, the marker,
-  the value column and tests), so the copy stays a residual.
+  the value column and tests), so the copy stays a residual.  (The zero rows were
+  then ruled on and gated out: round 2b, below.)
 - `Feature('plot_inputs')(['Mali'])`: 306,083 rows, the same totals; Farm-level
   `Purchased` by wave: 2017-18 5,061 / 6,386, 2018-19 5,366 / 7,141, 2021-22 4,790 /
   7,626 (True / False).
@@ -621,6 +622,53 @@ from GitHub into `/local/job43405246/gh-dev-agwem` and merged: merge commit
   #905 / script-route test files at that head: 40 passed (step `agwem-final`).
   `git diff --check 568143654...HEAD` is clean.
 
+## Round 2b (2026-12-22): Mali 2014-15, a recorded 0 carries no copy (`aea77a67b`)
+
+Ruling @ligon 2026-12-22, relayed by the coordinator: "yes, the same rule for Mali
+2014-15.  A plot row whose recorded quantity is 0 does not carry the purchase answer."
+
+- Change: `Mali/2014-15/_/plot_inputs.py`, the gate on the s2d copy,
+  `applied = df['Quantity'].notna()` -> `applied = pd.to_numeric(df['Quantity'],
+  errors='coerce').gt(0)`.  Comment, `Mali/_/CONTENTS.org` (2014-15 entry),
+  `data_scheme.yml` comment and the P8 test docstring follow.
+- **Why not also net of the sentinels** (as 2017-18's Farm-level gate is): tried first
+  (step `agwem-r3`).  It loses 3 rows: Urea on `EACI14_382003` 1_1, `EACI14_550003` 1_3
+  and `EACI14_694009` 2_1, each with a sentinel quantity (served NA by
+  `plot_inputs_finalize`) and held only by the copied `Purchased` True and
+  `Quantity_purchased`.  The ruling is about zeros, so the sentinel behaviour is kept as
+  it was; the CONTENTS entry says so.
+- Measured cold (steps `agwem-r3b`, `agwem-mr3b`, `agwem-mr3c`; `scripts-agwem/runr3.sh`,
+  `mr3.py`, `mr3b.py`, `mr3c.py`), `9e90ba410` + the patch against `agwem-r2` (the
+  `9e90ba410` data; the merge did not move Mali `plot_inputs`):
+  - 306,083 rows both sides, by wave identical, the same index; only `Purchased` and
+    `Quantity_purchased` move, only in 2014-15.
+  - `Purchased` -> NA on 1,586 inorganic rows recording 0: DAP 130 True + 78 False, NPK
+    81 + 91, Other inorganic 581 + 245, Urea 287 + 93 (1,079 True, 507 False).
+    Inorganic rows now True 2,954, False 1,127, NA 7,235.  0 inorganic rows recording 0
+    carry a copy.
+  - `Quantity_purchased` -> NA on 1,127 rows recording 0: Other inorganic 591, Urea 277,
+    DAP 130, NPK 80, Manure 28, Compost 11, Other organic 10.  The organic rows keep
+    their own acquisition `Purchased`; only the copied quantity goes.
+  - 2 positive rows change `Quantity_purchased`: `EACI14_326009` plot `1_1`, DAP 10,000
+    -> 2,000 and Urea 8,750 -> 7,000.  Several source lines collapse onto that plot key
+    (one recording 50 or 250, the others 0) and `plot_inputs_finalize` summed their
+    copies; now only the positive line's copy is summed.
+  - 2014-15 `Quantity_purchased` total 1,726,275.6 -> 985,163.6 (still a household total
+    copied per positive plot, so not summable over plots).
+- At the committed head (step `agwem-r3v`): Mali `plot_inputs` rebuilt cold is EQUAL to
+  the patched build (306,083 rows).  Tests: P8, #905, script-route, input-use flags,
+  #1118, crop marker, #1287, schema consistency and #1482 (9 files): 629 passed.
+- Tests: `TestScript::test_2014_copy_needs_a_positive_quantity` (the gate string, and the
+  notna form absent) and `TestOracle2014::test_a_recorded_zero_carries_no_copy` (served:
+  every inorganic row recording 0 has `Purchased` and `Quantity_purchased` NA); the
+  applied-row check in `test_copied_purchased_is_the_purchase_answer` now uses
+  `Quantity > 0`.  Mutants (step `agwem-r3b`): gate back to `notna()` 2 failed; gate
+  `ge(0)` 2 failed.  Both killed.
+- Hashes (`agwem-r3v`): `3791e0ef1` -> `aea77a67b` moves Mali only, 24 of 559 tables and
+  24 of 2,345 waves (the 2014-15 wave script is a build input of every 2014-15 table);
+  btf 0 of 45, fwimp 0 of 38.  `568143654` -> `aea77a67b`: 100 tables / 352 waves, the
+  same four countries as before, btf 0, fwimp 0.
+
 ## Draft PR body (unposted)
 
 ````markdown
@@ -640,7 +688,8 @@ Maintainer rulings 2026-12-22, applied in `bcdff3b0f`:
 
 1. `Purchased` reads `s7bq08`.  The four variable labels are pinned in a test.
 2. A recorded plot quantity of 0 is not "applied".  A Farm-level "did not buy" row is served only where some plot records a POSITIVE quantity of the input.  A quantity GH #1482 withholds counts as applied: the withholding runs after the gate, on a recorded positive amount, so the application was recorded and only its amount is withheld.  That decides 2 rows, whose only positive plot quantity is withheld: 6,386 served, 6,384 on the served quantity alone (the review's figure).
-3. Mali 2014-15 reads `s2dq08` too.  Its copy of the household answer onto applied plot rows stays as it is (a residual): fixing it the way 2017-18 was fixed needs Farm-level rows, the marker, the value column and tests of its own, so it is not the same one-line fix.
+3. Mali 2014-15 reads `s2dq08` too.  Its copy of the household answer onto applied plot rows stays (a residual): fixing it the way 2017-18 was fixed needs Farm-level rows, the marker, the value column and tests of its own, so it is not the same one-line fix.
+4. Second ruling, applied in `aea77a67b`: the 2017-18 rule for 2014-15 too.  A plot row whose recorded quantity is 0 does not carry the copied purchase answer (the gate is `Quantity > 0`, was "not NA").  A quantity sentinel, served NA, still carries the copy as before (3 Urea rows are held by it alone).
 
 A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 2021-22.  In those waves the s16b rows are the types answered `s16bq02` Oui, with `Purchased` from `s16bq08`; Mali's raw s16b has no line bought and not used, and its `s16bq08` Oui / Non counts are the served True / False counts.  A test pins that every served 2017-18 False answered the use question `s7bq02` Oui.  2017-18 serves a subset: only the used-not-bought types that some plot records a positive quantity of.  That leaves out 1,369 pairs: 767 with no plot quantity and 602 with only zeros.
 
@@ -668,6 +717,11 @@ A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 202
   | False -> NA | 5,466 | the household said it did not use the type |
   | True -> NA | 183 | `Manquant` |
   | True -> False | 1,634 | used, not bought |
+- **#2214, round 2b** (`aea77a67b`): in Mali 2014-15 the copy lands only on a plot row recording a positive quantity.  No row is added or lost; only 2014-15 `Purchased` and `Quantity_purchased` move:
+  - `Purchased` -> NA on the 1,586 inorganic rows recording 0 (Other inorganic 826, Urea 380, DAP 208, NPK 172; 1,079 were True, 507 False).  Inorganic rows now: 2,954 True, 1,127 False, 7,235 NA.
+  - `Quantity_purchased` -> NA on 1,127 rows recording 0 (inorganic 1,078, and 49 organic rows, which keep their own acquisition `Purchased`).
+  - On 2 positive rows (`EACI14_326009` plot `1_1`, where several source lines collapse onto one plot key and their copies were summed) it falls: DAP 10,000 -> 2,000, Urea 8,750 -> 7,000.
+  - The 2014-15 `Quantity_purchased` total goes from 1,726,275.6 to 985,163.6.
 - **#2195**: Malawi Modules G / P.  A positive harvest line with a blank crop code is now served as `unknown_crop` (the #1119 sentinel), with `production_obs` `missing-id:row:<dvc:file:sidecar>:<row>`.  It was dropped before.
   - That is 61 rows: 2010-11 6, 2013-14 1, 2016-17 54.
   - Ruling 2026-12-21 (`bb34f7ce3`): the 72 blank-code lines recording 0 stay unserved and are counted in `Malawi/_/CONTENTS.org`.  All 72 are 2016-17: 47 cross-section, 25 panel.
@@ -689,7 +743,7 @@ Cold, in private roots, every table of Burkina Faso, Niger, Mali and Malawi.  **
 | Burkina Faso | 23 of 24 | `crop_production` (3 rows re-keyed, `Derivation` on 103) |
 
 Mali `plot_inputs` round 2, cold:
-- Rows: base `5b50bfdea` 294,636; pre-round-2 head `17fc3692f` 315,049; now 306,083.
+- Rows: base `5b50bfdea` 294,636; pre-round-2 head `17fc3692f` 315,049; now 306,083 (round 2b moves no row).
 - 2014-15 keeps 51,504 rows; 2017-18 has 139,760.
 - `Feature('plot_inputs')(['Mali'])` agrees with Country: the same 306,083 rows and the same totals.
 - Farm-level `Purchased` True / False by wave: 2017-18 5,061 / 6,386, 2018-19 5,366 / 7,141, 2021-22 4,790 / 7,626.
@@ -703,6 +757,7 @@ Tests:
 - On the merged tree (`5690a689d`): 8,864 passed, 7 skipped, 0 failed (343 files).  The set is the broad country set, every test development changed since `7b85e5e52`, and the new ones.  All 7 skips are named in the ledger.
 - There are new tests for every item and ruling, including the round-2 label pins and the oracles on `s7bq08` / `s2dq08`.  Each mutant listed in the ledger is killed, including `s7bq08` -> `s7bq02`, `s2dq08` -> `s2dq02`, and "a zero counts as applied".
 - After the merge, `3791e0ef1` corrects a docstring line of `bcdff3b0f` (Mali 2014-15).  It moves Mali's hashes only, and the P8 test files pass at that head (40 passed).
+- Round 2b (`aea77a67b`): two new tests (the gate, and a served oracle that no inorganic row recording 0 carries a copy).  The mutants "gate back to not-NA" and "`>= 0`" are each killed (2 failed).  At that head the Mali `plot_inputs` test files (9) pass: 629 passed.  Hashes, `3791e0ef1` -> `aea77a67b`: Mali only, 24 tables and 24 waves; btf and fwimp 0.  Against `568143654` the totals are unchanged: 100 tables / 352 waves in the same four countries.
 - `development` has since moved to `dd2ed12a0` (#2244, Ethiopia).  `git merge-tree` against it is clean.  Combined with it, without committing: 1,264 passed, 3 skipped, 0 failed.
 
 ## Merge note: PR #2235 conflicts in `tests/test_gh1190_selected_farm_carrier.py`
@@ -731,7 +786,7 @@ Whichever PR merges second applies it.  Checked at `17fc3692f`: #2235's mirror h
 - #2203: the raw "finished?" status is not served on rows without a quantity.  The 8 Niger 2021-22 lines that answer code 3 "Récolte nulle" with a positive quantity are served as recorded and not distinguished.
 - #2214:
   - `s7bq09b`, the purchase unit, is not served; 5 `(i, input)` groups sum mixed units.
-  - Mali 2014-15 still copies its `s2d` answer onto applied plot rows, zeros included: 1,586 inorganic plot rows have a recorded quantity of 0.
+  - Mali 2014-15 still copies its `s2d` household answer onto each plot row of the type recording a positive quantity (zeros no longer, round 2b), so its `Quantity_purchased` is not summable over plots.  No Farm-level row as in 2017-18.
   - In 2017-18, s7d and s7b disagree on use.  Of 11,968 `(i, input)` pairs with a positive plot quantity, s7b answers "not used" for 1,663 and nothing for 53.  Those pairs' purchase was not asked, and 1,714 of them get no Farm-level row.
     - The other 2 are `EACI17_649004`'s DAP and Herbicide.  That household answers `s7bq02` Non and `s7bq08` Oui, with amounts; they are served True as recorded.
   - Burkina Faso and Mali EHCVM `s16bq09c` are unread.  By ruling (2026-12-21) they go in a follow-up PR from this lane, drafted after this one opens.
