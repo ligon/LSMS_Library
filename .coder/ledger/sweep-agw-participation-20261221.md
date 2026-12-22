@@ -727,6 +727,77 @@ byte-identical to the committed tree: `cmp` of the diff) and step
 "cannot be applied" in 2024-25 for want of `interview_status`; under G1
 there is nothing to apply it to.
 
+### Phase 9 -- merged with development `dec18ef52` (PR #2262 landed)
+
+GitHub `development` was `dec18ef52` (`git ls-remote`, 2026-12-22): PR
+#2262 (`consumption`, GH #2212) plus #2268, #2248, #2261 and #2269, 155
+commits since `e4b80dc3b`.  Merged as `2b18cb515` on top of `1cd1a417c`;
+concluding the merge ran the post-commit hook, so it is on the shared
+mirror's branch, not on GitHub.
+
+**Three conflicts, the three the PR body predicted**, each resolved by
+keeping both sides, development's entry first and ours after it:
+- `lsms_library/feature.py`: `_ATTRS_CARRIERS` ends `...,
+  "missing_codes", "consumption_harmonised", "farm_participation"`.  The
+  two carriers attach disjoint keys (`consumption_harmonised`,
+  `farm_participation`), each through its own module's `merge_attrs`, so
+  their order changes no served frame or attrs.
+- `tests/test_feature_attrs_carriers.py`: the pinned carrier list and key
+  set hold both.  **Order does matter to this file**: it pins carriers by
+  position, and our two assertions that auto-merged without a conflict
+  (`_ATTRS_CARRIERS[12].keys == ("farm_participation",)` and the
+  delegation check) still named index 12, which is now
+  `consumption_harmonised`.  Moved to index 13 in the merge commit.  Every
+  other test that reads a carrier (`test_consumption`,
+  `test_farm_participation`, `test_gh1943`, `test_missing_codes`,
+  `test_sampling`) looks it up by name.
+- `tests/test_gh1136_roster_derived_attrs.py`: `NOT_CARRIED` holds both.
+
+Everything else auto-merged (`country.py`, `data_info.yml`, the Burkina
+Faso, Malawi and Mali `CONTENTS.org`, Burkina Faso's and Mali's
+`data_scheme.yml`, Mali 2021-22's `data_info.yml` and `mapping.py`).
+Against `dec18ef52` the branch's diff is its own 27 files.
+
+**Measured on the merge** (step `agwp-merge4`, at `2b18cb515`, private
+roots):
+- `tests/test_farm_participation.py`, `test_feature_attrs_carriers.py`,
+  `test_gh1136_roster_derived_attrs.py` and `test_consumption.py`, cold in
+  one root: 191 passed, 0 skipped.
+- `Feature('farm_participation')()`: 439,948 rows (Burkina Faso 10,403,
+  Malawi 423,402, Mali 6,143), as before the merge; its attrs hold
+  `farm_participation` (the three countries) and no
+  `consumption_harmonised`.  `Feature('consumption')(harmonised=True)`:
+  110,792 rows over nine countries; attrs hold `consumption_harmonised`
+  (the nine) and no `farm_participation`.  `Feature('consumption')()`
+  (336,447 rows) holds neither, as on development.
+- Consumption against development, each cold in its own root:
+  `Feature('consumption')()` and `(harmonised=True)` are frame-equal and
+  every attrs key is equal.
+- `farm_participation` for Malawi, Burkina Faso and Mali at the merge
+  equals the pre-merge tree (`agwp-g1a`'s frames, the tree of
+  `b5812b3eb` / `1cd1a417c`), frames and attrs, both through a parquet
+  round trip (step `agwp-merge4b`; the in-process comparison in
+  `agwp-merge4` reported `index level [2] are different`, the same
+  `string` / `str` dtype artefact on `v` as in Phase 8).  The enrolment
+  tests (`-k "farm_participation or consumption"` over
+  `test_schema_consistency`, `test_feature` and `test_table_structure`)
+  on the merge's warm root: 86 passed, 0 skipped.  (On the four-file
+  test root the same selection skipped 54 consumption table-structure
+  tests for want of a `var/consumption.parquet`: `test_consumption.py`
+  writes none.)
+- Cache, development `dec18ef52` against the merge: 79 of 571 tables
+  (Burkina Faso 27, Malawi 26, Mali 26: every existing table of the three,
+  now including Burkina Faso's and Mali's `consumption`) + 3 new; 341 of
+  2,390 waves (81 / 156 / 104) + 13 new; 0 of 47
+  `build_transforms_fingerprint` + 1 new; 0 of 38
+  `framework_imports_fingerprint`.  So a root warmed on development
+  rebuilds Burkina Faso's and Mali's `consumption` once, to the same
+  frame.
+- Unit tier at `2b18cb515` (`-m "not requires_s3" -n 8 --dist=loadfile`,
+  run last in its step): 21,934 passed, 43 skipped, 4 xfailed, 0 failed
+  (32 min 5 s); the same Uganda "coverage INCOMPLETE ... deselected=62"
+  footer as in Phase 8, exit 0.
+
 ### PR body (draft, unposted)
 
 **farm_participation, stage 1: Malawi Module X, and the 16A.00 gate of Burkina Faso and Mali 2021-22 (issue 2211)**
@@ -791,15 +862,15 @@ section 6a).
   the F1 households, and 2024-25 at visit 1 only); 35 of 35 unit mutants
   killed, and the data mutants of the Malawi scripts (five in round 2, two
   more for G1) each fail.  A failed build fails;
-  only absent microdata skips.  Unit tier at `b5812b3eb` (this branch
-  merged with development `e4b80dc3b`, plus G1): 21,742 passed, 43
-  skipped, 4 xfailed, 0 failed.  (Round 2's run on the earlier merge had
+  only absent microdata skips.  Unit tier on the merge with development
+  `dec18ef52` (`2b18cb515`): 21,934 passed, 43 skipped, 4 xfailed, 0
+  failed.  (Round 2's run on the earlier merge had
   one failure, a child-process abort in the unrelated
   `test_gh1071_private_make_recovery`, which passed on every re-run.)
-- **Cache** (measured at `b5812b3eb`): against development `e4b80dc3b`,
-  every table of Burkina Faso, Malawi and Mali moves (77 of 563, + 3 new;
-  waves 334 of 2,365, + 13 new) and nothing else; 0 of 47 build-transform
-  and 0 of 38 framework-import fingerprints.
+- **Cache** (measured at the merge `2b18cb515`): against development
+  `dec18ef52`, every table of Burkina Faso, Malawi and Mali moves (79 of
+  571, + 3 new; waves 341 of 2,390, + 13 new) and nothing else; 0 of 47
+  build-transform and 0 of 38 framework-import fingerprints.
 
 Addresses #2211 (stage 1 only; the issue stays open for stage 2).  It
 serves the screens #2185 (the Malawi 2024-25 blank keys, bridged) and
@@ -840,15 +911,26 @@ Malawi 2010-11 Panel copy (Q6 option (c)).
   (every answered row of the old frame is in the new).  Other waves,
   Burkina Faso and Mali frame-equal; `Feature` 439,948 rows.
 - G2: resolved by the merge `3a06699ac` (round 2).
-- Unit tier on the final code commit `b5812b3eb`: 21,742 passed, 43
-  skipped, 4 xfailed, 0 failed.
+- Unit tier on `b5812b3eb`: 21,742 passed, 43 skipped, 4 xfailed, 0
+  failed.
+- Merged with development `dec18ef52` (PR #2262 `consumption` landed) as
+  `2b18cb515`: the three predicted conflicts, both sides kept, plus one
+  git did not flag (below).  On the merge the four affected test files
+  pass cold (191), `Feature('farm_participation')` and
+  `Feature('consumption')(harmonised=True)` each carry their own attrs
+  and not the other's, consumption is frame- and attrs-equal to
+  development, and the unit tier passes: 21,934 passed, 43 skipped, 4
+  xfailed, 0 failed.
 
-**Merging.**  PR #2237's conflict is resolved in `3a06699ac`.  PR #2262
-(`consumption`) conflicts in `lsms_library/feature.py`,
-`tests/test_feature_attrs_carriers.py` and
-`tests/test_gh1136_roster_derived_attrs.py`: both branches append a
-carrier (`_ATTRS_CARRIERS`) and its test entries at the same places; keep
-both.
+**Merging.**  The branch is merged with development `dec18ef52`
+(`2b18cb515`); PR #2237's conflict was resolved in `3a06699ac` and PR
+#2262's in `2b18cb515`.  `_ATTRS_CARRIERS` ends with
+`consumption_harmonised` then `farm_participation`; the two attach
+disjoint keys, so the order changes nothing served, but
+`tests/test_feature_attrs_carriers.py` pins carriers by position, and the
+merge moved this PR's two index assertions from 12 to 13 (they had merged
+without a conflict, still naming 12).  A carrier added by another PR
+before this one merges shifts that index again.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
