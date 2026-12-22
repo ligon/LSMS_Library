@@ -6563,35 +6563,6 @@ A caller matching prices or rainfall by =market='Region'= or
 (=test_ph_zone_conflict_keeps_identity_and_shows_two_regions=) and the
 cache-gated count in =tests/test_gh2022_nigeria_ph_zone_aggregate.py=.
 
-* 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
-
-*Idiosyncrasy.*  The strict Make route may keep W5's own date columns
-(=int_t=, =InterviewResult=; "Strict Make selected Date shape (GH #1742)",
-above) only when =country._nigeria_w5_date_shape_owner= proves the stock
-graph: the digest of the whole =Nigeria/_/Makefile=, both =interview_date.py=
-producers' digests, no wave Makefile and the interpreter.  It is called from
-=Country._aggregate_wave_data=, the orchestrator every table of every country
-fingerprints, so its literals sat in every build fingerprint: adding any
-Nigeria recipe (a food rule, say) and renewing that Makefile digest moved
-every table's cache key in every country.
-
-*What changed.*  The owner is listed in =_build_registry._EXCLUDED_CALLABLES=
-and folded explicitly into =Country._table_cache_hash= for
-=(Nigeria, interview_date)=, beside the prepared-date collector, through
-=explicit_build_dependency_fingerprint=.  A renewed digest literal now moves
-that key only (pinned by
-=tests/test_gh1742_nigeria_strict_date_shape.py::test_w5_date_owner_moves_only_nigeria_interview_date=).
-The owner's checks are unchanged and stay strict: a changed producer or
-Makefile, a wave Makefile, a Make flag or another interpreter still declines
-ownership, and the stock W5 selection is unchanged.  Note that editing the
-Makefile itself still moves every Nigeria table (=cmake= in
-=Country._table_cache_hash=); what no longer moves is every other country.
-
-*Cost, once.*  Removing the owner from the orchestrator's closure moves every
-build fingerprint, and with it every L2-country and L2-wave hash in the
-corpus: a corpus-wide cold re-warm, best landed with the next planned cache
-refresh.  Counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
-
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -6633,3 +6604,32 @@ file (=_/missing_codes.yml=):
   the decode keys as =2010-11/_/Nigeria/2010-11/Data/sect82_plantingw1.csv=, so
   no decision on the source file reaches the read.  Waiting for the maintainer
   (ledger §6).
+
+* 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
+
+*Idiosyncrasy.*  The strict Make route may keep W5's own date columns
+(=int_t=, =InterviewResult=; "Strict Make selected Date shape (GH #1742)",
+above) only when =country._nigeria_w5_date_shape_owner= proves the stock
+graph: the digest of the whole =Nigeria/_/Makefile=, both =interview_date.py=
+producers' digests, no wave Makefile and the interpreter.  It is called from
+=Country._aggregate_wave_data=, the orchestrator every table of every country
+fingerprints, so its literals sat in every build fingerprint: adding any
+Nigeria recipe (a food rule, say) and renewing that Makefile digest moved
+every table's cache key in every country.
+
+*What changed.*  The owner is listed in =_build_registry._EXCLUDED_CALLABLES=
+and folded explicitly into =Country._table_cache_hash= for
+=(Nigeria, interview_date)=, beside the prepared-date collector, through
+=explicit_build_dependency_fingerprint=.  A renewed digest literal now moves
+that key only (pinned by
+=tests/test_gh1742_nigeria_strict_date_shape.py::test_w5_date_owner_moves_only_nigeria_interview_date=).
+The owner's checks are unchanged and stay strict: a changed producer or
+Makefile, a wave Makefile, a Make flag or another interpreter still declines
+ownership, and the stock W5 selection is unchanged.  Note that editing the
+Makefile itself still moves every Nigeria table (=cmake= in
+=Country._table_cache_hash=); what no longer moves is every other country.
+
+*Cost, once.*  Removing the owner from the orchestrator's closure moves every
+build fingerprint, and with it every L2-country and L2-wave hash in the
+corpus: a corpus-wide cold re-warm, best landed with the next planned cache
+refresh.  Counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.

@@ -5731,17 +5731,6 @@ they served nothing.  Pinned by
 =tests/test_gh1983_mali_food_live.py::test_the_21_zero_bill_coded_purchases_are_kept=.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
-* 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
-
-*Classification: flag, no value changed.*  =food_audit.last_purchase_screen= marks a paid last
-purchase and a consumption on opposite sides of the shared codes 103/104 (bone-in) and 140/141
-(boneless) (=cut_switch=, with =both_heaps= for 104 against 141).  With a positive purchased
-remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the issue counts.  #876 values none of them, because
-=ehcvm.unit_match= reads the two cuts as different units; a cross-unit valuation (#1985) would
-price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
-=tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
-=CONTENTS.org= (2026-12-17).
-
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -5770,3 +5759,14 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   no other =community_prices= row differs from base.
 - NOT decoded: =plot_labor.PersonDays= 999 (rank 155, and 2018-19 at base) is a
   sum of worker groups; =nutrition= is computed.
+
+* 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
+
+*Classification: flag, no value changed.*  =food_audit.last_purchase_screen= marks a paid last
+purchase and a consumption on opposite sides of the shared codes 103/104 (bone-in) and 140/141
+(boneless) (=cut_switch=, with =both_heaps= for 104 against 141).  With a positive purchased
+remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the issue counts.  #876 values none of them, because
+=ehcvm.unit_match= reads the two cuts as different units; a cross-unit valuation (#1985) would
+price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
+=tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
+=CONTENTS.org= (2026-12-17).
