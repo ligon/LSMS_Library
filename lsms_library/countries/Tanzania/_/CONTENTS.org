@@ -3606,6 +3606,9 @@ keyed =hh-crop-sale-single-row=, or else ONE =plot_id = 'Farm-level'= row with n
   crop code on one plot in one module (553 rows in 240 groups; see the finding under "Native records: =production_obs=" above), so a build of
   those rounds needs a coordinate for the repeat rather than a refusal.]
 - *Four rounds in one folder.*  =2008-15/= builds no =crop_production=, so sales cannot cross a round here.  Each wave reads only its own sale modules.
+  [2026-12-22, GH #2097: =2008-15/= now builds =crop_production= from the original releases, and the modern waves add 4B / 5B.  Neither
+  reaches this script: =tanzania_nps_crops.py= attaches their sales record by record, under the same key, within one round.  The modern
+  totals above gain 5B: 2019-20 851 sales, 330,031,400 TSh; 2020-21 3,324 sales, 1,469,180,570 TSh.  See the entry of that date.]
 
 Key on the 617 + 2,345 rows that already held a sale: =Derivation= and =Unit_sold= are new columns, and nothing else on those rows moves.
 
@@ -3616,6 +3619,9 @@ original Round 1 agriculture files are held under =2008-15/Data/NPS-R1/=
 and read by no table: =2008-15/= builds no =crop_production= (see
 =_hh_crop_sales.py= and "multi-plot sales (GH #1457)" above).  So nothing
 served is affected today; the note is for the reader GH #2097 would add.
+[2026-12-22, GH #2097: =2008-15/= now builds =crop_production=, and the
+rule at the end of this entry is reversed for 76 sales by maintainer
+ruling S2-Q7 (a).  See the note there.]
 
 =SEC_5B.dta= (1,029 rows) records short-rains crop sales per household and
 crop: =s5bq2= "Quantity sold: KGs", =s5bq3= the total value, and the
@@ -3653,6 +3659,24 @@ above its harvest (and buyer kilograms at 100 times the total) in a
 report-only check, and never divide by 100 without a documented edit or
 producer correction.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
+
+[2026-12-22, GH #2097, maintainer ruling S2-Q7 (a): the "never divide by
+100" rule above is reversed for 76 sales.  A record-level rule, rather
+than the uniform rescaling this entry warned against, settles which
+quantity is wrong: the sold kilograms exceed the household's harvest of the
+crop, divided by 100 they do not, and the price at that scale is within
+0.5-2 times the household's own harvest value per kilogram.  It names 76 of
+round 1's 234 short-rains sales with a harvest and at most 2 in any other
+round-season; with 10 or 1,000 in place of 100 it names 1 and 0.  After
+the division the 76 price as the long rains and the harvest do, crop by
+crop (paddy 333 TSh/kg against 400 in the long rains, cotton 445 against
+450), and the harvest values themselves are not scaled.  =crop_production=
+serves their =Quantity_sold= divided by 100, keyed
+=Tanzania::crop_production::r1-short-sale-kg-hundredfold=, with
+=derivation_inputs= returning the recorded kilograms.  The short-rains
+sales the rule does not reach, including those above their harvest, are
+served as recorded; buyer kilograms are not served.  See "crop_production:
+both seasons, NPS rounds 1-4 (GH #2097)".]
 
 * 2026-11-08 -- GH #1497: household continuation is distinct from parent-cluster inheritance
 
@@ -4959,6 +4983,8 @@ Not done here:
   are held under =2008-15/Data/NPS-R1..R4/= and no script reads them.  The
   file is digest-pinned in =data_scheme.yml= (=old_answer_compiler=), so
   that correction is left for a change that already re-pins it too.
+  [2026-12-22, GH #2097: corrected; =2008-15/_/crop_production.py= reads
+  those sections now, and the =old_answer_compiler= pin is gone.]
 - The family-day sum is the same unregistered reducer that 2020-21 and the
   hired rows use; registering it is a separate decision.
 
@@ -5184,6 +5210,7 @@ the 30 day slots in turn; no build code changed.
 
 Still stale: the country =crop_production.py= docstring ("2008-15 has no
 agriculture source on disk"), digest-pinned as =old_answer_compiler=.
+[2026-12-22, GH #2097: corrected.]
 
 Cost: none beyond the re-warm the 2026-12-20 =plot_labor= change already
 causes. =data_scheme.yml=, =livestock.py= and =categorical_mapping.org= are
@@ -5567,3 +5594,267 @@ are served from stage 2's =crop_production= with the same reading.
 Tanzania hash moves: 27 of 559 table and 162 of 2,345 wave hashes, all
 Tanzania; 0 of 45 =btf= and 0 of 38 =framework_imports_fingerprint=.  Pinned:
 =tests/test_gh2097_tanzania_nps_crop_production.py=.
+
+* 2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)
+
+*Rulings.*  Maintainer A2 (2026-12-21) and S2-Q1 to S2-Q7 (2026-12-22):
+serve =crop_production= for both seasons in every wave, building rounds 1-4
+from the original NPS agriculture releases, as =plot_features= is (entry of
+2026-12-21).  S2-Q1: the tree-crop records (6A, 6B and their sales 7A, 7B)
+carry =season= =annual=, a value registered in =lsms_library/data_info.yml=.
+S2-Q2: in 2019-20 and 2020-21 sections 4B and 5B become =short rains= rows;
+the rows served before keep their values and gain the level.  S2-Q3:
+short-rains crop records on plots with no short-rains =plot_features= row
+are served and counted.  S2-Q4: end-month codes are masked before the
+parser sees them.  S2-Q5: neither area harvested nor planted share is
+served.  S2-Q6: round 1's short-rains sales of households outside the round
+covers are withheld and counted.  S2-Q7 (a): round 1's short-rains sold
+kilograms are divided by 100 on 76 records.  Design, counts and the question
+behind each ruling: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md=.
+
+*Shape.*  Index =(t, i, plot_id, j, season, production_obs)= in every wave.
+=season= is =long rains= (4A, 5A), =short rains= (4B, 5B) or =annual= (6A,
+6B, 7A, 7B), from the section and never from label text: round 1's =s5bq1=,
+round 2's =ag4b_06=, rounds 3-4's =ag4b_19= and =ag4b_21=, and 2019-20's 4B
+gate all name the long rainy season (#2107).  A new optional column,
+=SourceMember=, names the WB catalogue and member of the harvest record,
+with the sale's member after =+= where a sale is served on the row
+(=76/NPS-R1/SEC_4B.dta+76/NPS-R1/SEC_5B.dta=); a Farm-level row names its
+sale member.  =v= is NA on 363 rows, those of the 50 Extended households
+with two origin EAs, as in =plot_features=.
+
+*Sources.*  =2008-15/_/crop_production.py= reads sections 4A, 4B, 5A, 5B,
+6A, 6B, 7A and 7B of WB 76, 1050, 2252, 2862 and 3455 (40 members, each
+pinned by its md5) and the UPD round cover; =_/tanzania_nps_crops.py= builds
+them, with =plot_features='s cover rule, round-3 key pairing and Extended
+source view.  The question numbers move between rounds (harvest gate / end
+month / kilograms): round 1 =s4aq1= / =s4aq11_2= / =s4aq15=, round 2
+=ag4a_06= / =ag4a_11_2= / =ag4a_15=, rounds 3-4 =ag4a_19= / =ag4a_24_2= /
+=ag4a_28=; tree-crop kilograms are Q8 in rounds 1-2 and Q9 in rounds 3-4.
+The modern column map is not reused: it reads quantity from =ag4a_27=,
+which in rounds 3 and 4 is "What fraction of the crop remains to be
+harvested".
+
+| t       | season      |   WB |  rows | households |
+|---------+-------------+------+-------+------------|
+| 2008-09 | long rains  |   76 | 6,047 |      1,961 |
+| 2008-09 | short rains |   76 | 2,078 |        724 |
+| 2008-09 | annual      |   76 | 5,993 |      1,581 |
+| 2010-11 | long rains  | 1050 | 6,458 |      2,173 |
+| 2010-11 | short rains | 1050 | 1,920 |        681 |
+| 2010-11 | annual      | 1050 | 9,150 |      1,973 |
+| 2012-13 | long rains  | 2252 | 8,492 |      2,761 |
+| 2012-13 | short rains | 2252 | 2,368 |        785 |
+| 2012-13 | annual      | 2252 |10,833 |      2,396 |
+| 2014-15 | long rains  | 2862 | 6,027 |      1,812 |
+| 2014-15 | short rains | 2862 | 1,384 |        504 |
+| 2014-15 | annual      | 2862 | 6,026 |      1,404 |
+| 2014-15 | long rains  | 3455 | 1,684 |        537 |
+| 2014-15 | short rains | 3455 |   348 |        138 |
+| 2014-15 | annual      | 3455 | 1,891 |        437 |
+| 2019-20 | long rains  | 3885 | 1,463 |        586 |
+| 2019-20 | short rains | 3885 |   302 |        138 |
+| 2019-20 | annual      | 3885 | 2,119 |        528 |
+| 2020-21 | long rains  | 5639 | 6,043 |      2,215 |
+| 2020-21 | short rains | 5639 | 1,198 |        543 |
+| 2020-21 | annual      | 5639 | 7,353 |      1,822 |
+Cold build of the stage-2 change on =6b61afcb8=, 89,177 rows (16,978
+before, 2019-20 and 2020-21 only); the index is unique.  The counts include
+the Farm-level sale rows (below).
+
+*The modern waves (S2-Q2).*  Every row served before is served unchanged
+with its =season=: measured, the base frame with the level added equals the
+head's 4A, 5A, 6A, 6B, 7A and 7B rows in every column.  New are the short
+rains: 302 rows in 2019-20 and 1,198 in 2020-21 (4B records and 5B
+Farm-level rows).  A 4B end month 0 is masked as the 4A rule does (3 and 24
+rows; every one says the harvest was not finished).  Sales gain 5B:
+2019-20 806 -> 851 sales and 325,444,900 -> 330,031,400 TSh; 2020-21 3,065
+-> 3,324 and 1,355,000,320 -> 1,469,180,570 TSh.
+
+*Harvest records.*  Every harvest record with a crop code is a row, and a
+record answered "not harvested" serves 0 kg with =u= =kg= (#637).  The
+original forms have no "harvested?" gate for tree crops and record 0 kg
+directly; served as recorded.
+
+| round (WB)        |    4A |    4B |    6A |    6B | dropped: no crop code | Farm-level rows |
+|-------------------+-------+-------+-------+-------+-----------------------+-----------------|
+| 1 (76)            | 5,703 | 2,026 | 3,273 | 2,435 |                     3 |             681 |
+| 2 (1050)          | 6,001 | 1,791 | 4,796 | 3,990 |                 7,156 |             950 |
+| 3 (2252)          | 7,934 | 2,225 | 5,669 | 4,675 |                12,651 |           1,190 |
+| 4 Refresh (2862)  | 5,585 | 1,287 | 3,301 | 2,487 |                 8,868 |             777 |
+| 4 Extended (3455) | 1,562 |   326 | 1,015 |   796 |                 2,606 |             224 |
+
+The dropped rows are padding in the harvest sections: they carry a plot and
+no crop code.  Two answer anything this table reads: round 3's 6A has one
+with kilograms (=ag6a_09=), and Refresh 4A one that answers only the
+harvest gate.  Both are dropped and counted in the build report: with no
+crop code there is nothing to put in =production_obs= and no sale to attach.
+The canonical alternative, =j= =unknown_crop=, was not used.
+
+*Repeated records.*  The original releases repeat a =(household, plot,
+section, crop code)=; the modern ones never do.  Every record is kept, and
+every occurrence of a repeated key carries =/row:<n>= after its
+=production_obs= (=n= the zero-based release order).  Rows so suffixed:
+2008-09 6, 2010-11 357, 2012-13 147 (7 of them sale rows), 2014-15 56 (6
+sale rows).  Nothing is summed.
+
+*Harvest month (S2-Q4).*  =harvest_month= is the end month of the harvest.
+Code 0 in 4A and 4B means the harvest was not finished: labelled "HARVEST
+NOT YET COMP" in rounds 3-4, unlabelled in rounds 1-2, where the
+finished-harvest answer settles it.  The tree crops code the end month of
+the last production period 0 in rounds 1-2 and 99 in rounds 3-4 and
+Extended (#2119; most mark trees with no harvest, not all).  All are masked
+before parsing, so they reach no date report and =LSMS_DATE_STRICT=1= reads
+pass.  Rows masked (4A / 4B / 6A / 6B): round 1 84 / 87 / 1,159 / 1,232;
+round 2 34 / 6 / 1,643 / 2,236; round 3 32 / 15 / 1,563 / 2,226; Refresh 23
+/ 29 / 851 / 1,218; Extended 11 / 6 / 238 / 342.  The months are parsed by
+=tanzania._months_to_int=, the one Tanzania crop-month call the GH #1045
+scope test admits; it takes no folder, so a round's date report names its
+logical wave (=2010-11=) as its folder.  Cold, all waves, under
+=LSMS_DATE_STRICT=1=: 28 date reports, none warns.
+
+*Sales.*  A sale record attaches to a harvest record only where its crop
+code has exactly one record in its harvest section and the household
+records the code once in the sale section; it is keyed
+=Tanzania::crop_production::hh-crop-sale-single-row=.  Every other sale
+goes on a Farm-level row, as in #1457.  The 11 sales with no harvest record
+in their own section (round 1 1, round 2 5, round 3 1, Refresh 1, Extended
+3) are among them.
+
+| t       | keyed | Farm-level | TSh keyed   | TSh Farm-level | kg keyed   | kg Farm-level |
+|---------+-------+------------+-------------+----------------+------------+---------------|
+| 2008-09 | 2,368 |        681 | 285,368,382 |    109,720,506 |  1,169,982 |       705,172 |
+| 2010-11 | 2,807 |        950 | 467,125,674 |    279,059,896 |  2,009,375 |       796,908 |
+| 2012-13 | 3,426 |      1,190 | 869,713,908 |    573,517,582 |  2,413,558 |     1,556,759 |
+| 2014-15 | 2,878 |      1,001 | 714,441,717 |    440,350,510 |  1,378,454 |       777,364 |
+| 2019-20 |   650 |        201 | 195,542,750 |    134,488,650 |  1,426,609 |       228,282 |
+| 2020-21 | 2,535 |        789 | 943,830,350 |    525,350,220 | 12,184,724 |     1,211,797 |
+Round 1's kilograms are after the S2-Q7 division.  Buyer quantities are not
+served.
+
+*Round 1's short-rains sold kilograms (S2-Q7 (a)).*  On 76 round-1 5B sale
+records, =Quantity_sold= is the recorded kilograms divided by 100 (2,276,800
+-> 22,768 kg), keyed
+=Tanzania::crop_production::r1-short-sale-kg-hundredfold= on each row;
+=derivation_inputs= returns the recorded kilograms.  The rule names a sale
+whose kilograms exceed the household's harvest of the crop that season,
+whose kilograms divided by 100 do not, and whose price at that scale is
+within 0.5-2 times the household's own harvest value per kilogram.  It
+names 76 of round 1's 234 short-rains sales with a harvest, and at most 2 in
+any other round-season (round 1's long rains 2 of 1,526; rounds 2-4 and
+Extended 0 to 2 each, 7,690 sales).  The same rule with 10 names 1 round-1
+short-rains sale and with 1,000 none.  By crop, the price after the division
+matches the long rains and the harvest value (TSh per kg as recorded ->
+divided, against round 1's long rains: maize 2.4 -> 236 against 222, paddy
+3.3 -> 333 against 400, cotton 4.5 -> 445 against 450).  61 of the 76
+are on the crop's 4B row and 15 on Farm-level rows.  The build stops unless
+the rule names exactly these 76 (61 + 15), as Uganda's #829 guard does, so
+a re-release at the right scale cannot be divided again.  This reverses
+the "never divide by 100" note of the #2201 entry above.
+
+Eleven served round-1 short-rains sales sit above or outside their harvest
+and the rule does not reach them; they are served as recorded and named
+in the build report (=s2q7=):
+
+| household      | crop | sold kg | TSh     | harvest kg | row                      |
+|----------------+------+---------+---------+------------+--------------------------|
+| 03010060030193 |   71 |   1,200 | 300,000 |      1,120 | =M1=                     |
+| 04030090030399 |   21 |   4,000 |   6,000 |        500 | =M2=                     |
+| 05040070020025 |   43 |     160 |  80,000 |        140 | =M2=                     |
+| 08040010030300 |   87 | 150,000 | 450,000 |      1,100 | Farm-level               |
+| 19020260050317 |   50 |  29,550 | 130,000 |        295 | =V1=                     |
+| 20020010030155 |   12 |  21,000 |  98,000 |      1,425 | =M1=                     |
+| 20040200010427 |   11 |   3,000 |  20,000 |        154 | =M1=                     |
+| 51020160120036 |   71 |   5,000 |  70,000 |         42 | =M1=                     |
+| 51020220120072 |   21 |  28,000 |   9,500 |        300 | =M2=                     |
+| 51020160120044 |   22 |  75,000 |  70,000 |       none | Farm-level               |
+| 51020160120059 |   87 |     200 |  10,000 |          0 | =M3=                     |
+The first nine exceed their harvest; 29,550 kg on a 295 kg harvest misses
+the rule by 0.17% (295.5 kg after division).  The last two have no positive
+harvest.
+
+*Withheld (S2-Q6).*  25 round-1 5B records of 12 households that are in
+neither the round's panel cover nor its household cover (#2113) are
+withheld and counted (=not_in_cover=), as =plot_features= withholds such
+households.  Two of the records are sales (sold, with kilograms and value);
+neither household has a harvest record.
+
+*Records with no matching plot row (S2-Q3).*  60 short-rains crop records
+name a plot that =plot_features= has no short-rains row for (2008-09 55,
+2010-11 4, 2014-15 1).  They are served as recorded; =plot_features= is
+unchanged.  13 records name a plot =plot_features= has in no season
+(2008-09 10 tree-crop and 2 short-rains records, 2014-15 1 tree-crop
+record): served under their native plot key and counted.
+
+*Round-3 keys.*  The round-3 key correction of =plot_features= reaches one
+crop row (a 4A record with its 5A sale), registered as
+=Tanzania::crop_production::y3-hhid-upd-correction=, same function as the
+=plot_features= entry and its own inputs callable (the =plot_features= one
+returns plot rows, which do not join to crop rows).
+
+*Crop codes.*  =harmonize_crop= gains 213 "Soursop" (=Other Fruits=, 88
+round-2 rows) and 995 / 996 / 997 (=Other Crop=, as 998).  Code 102 (1 row,
+no label in the release) stays unmapped and is served =crop_102=.  212 is
+vanilla (S2-Q8, entry above).
+
+*Not served (S2-Q5).*  Area harvested and planted share (#2117: round 1's
+coded share holds two literal 0.25; area harvested exceeds 10x the plot
+area on 11 to 60 4A rows per release), the planting year and the production
+period's years (#2119), harvest value, losses, storage and buyer
+quantities.
+
+*Values as recorded.*  Round 2's 6,000,000 kg 4A harvest and the two 9999
+quantities (one 6B harvest and one 7B sale in round 2) are served; Site Q
+names what it names.
+
+*The annual and season windows overlap.*  A tree-crop record covers 12
+months, so a plot-crop can carry both an =annual= and a season's record:
+135 in 2008-09, 50 in 2010-11, 31 in 2012-13, 17 in 2014-15, 2 in 2019-20
+and 19 in 2020-21.  =transformations.harvest_kg= sums over =season= within
+a plot-crop, so it may count one harvest twice there.  Its total by wave:
+2019-20 1,917,600 -> 1,963,030 kg and 2020-21 24,679,822 -> 25,116,605 kg
+(the short rains added); new 2008-09 5,494,106, 2010-11 16,414,920 (with
+round 2's 6,000,000 kg record), 2012-13 6,659,378, 2014-15 5,626,395.
+=yield_kg= (non-missing rows / median kg per hectare): 2019-20 1,161 / 847
+-> 1,195 / 875, 2020-21 4,528 / 1,059 -> 4,714 / 1,112; new 2008-09 4,410 /
+791, 2010-11 5,204 / 842, 2012-13 6,334 / 804, 2014-15 5,053 / 1,036.
+
+*Publication (#1831).*  The =Independent Wave Leaves= entry for
+=crop_production= now pins the Makefile digest and the sha256 of
+=2008-15=, =2019-20= and =2020-21='s scripts, and drops
+=absent_alias_groups= and =old_answer_compiler=: each folder builds as an
+owned leaf and no =make= target runs.  Measured cold on real data, a
+one-wave request (=2008-09=, then =2020-21=) held at its write while an
+all-waves request published: with the entry the all-waves file (89,177
+rows, six waves) is kept; with the entry removed the late one-wave write
+replaced it, leaving one wave's coverage.
+
+*Cache.*  Against =6b61afcb8=: 27 of 559 table and 162 of 2,345 wave
+hashes move, all Tanzania; 0 of 45 =build_transforms_fingerprint=; 1 of 38
+=framework_imports_fingerprint= (Tanzania).  The other 25 Tanzania tables are
+frame-equal, base against head, each built cold in its own root;
+=farm_size=, =nb_plots= and =fertilizer_rate= are equal.
+
+*Open: the original rounds' months carry no parser token.*  The modern
+4A, 6A and 6B month columns are registered in
+=datetime_parse._INTERNAL_MONTH_OPERANDS=, which folds a parser-version
+token into their waves' hashes and makes a strict build require a receipt.
+Rounds 1-4's month columns and the modern =ag4b_24_2= are not: a later edit
+to the parser does not invalidate those caches, and a strict build demands
+no receipt for them (a warning-worthy report still fails a strict read).
+Registering them closes this, measured: 86 of 559 table and 389 of 2,345
+wave hashes move across 29 countries (every country's =interview_date=, all
+of Tanzania, and Ethiopia's 25 tables through
+=framework_imports_fingerprint=), and =build_transforms_fingerprint= for
+=interview_date= and the registry-wide probe.  Not done here; it needs a
+ruling.
+
+*Residuals.*  The =tanzania.py= comment on acquisition code 11 is still
+wrong (see the entry "used free of charge" above); =tanzania.py= is
+digest-pinned and was not edited.  =country.py='s #1831 old-answer and
+alias routes are dead code for this table and were not removed.  2019-20's
+4B gate label is copied from the long rains (#2107).
+
+Pinned: =tests/test_gh2097_tanzania_nps_crop_production.py=; the three
+#1831 crop test files, reworked as stage 1 reworked the =plot_features=
+one; =tests/test_gh1457_tanzania_multi_plot_sales.py= (5B in its oracle).
