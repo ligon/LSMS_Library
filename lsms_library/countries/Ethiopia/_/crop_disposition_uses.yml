@@ -1,0 +1,70 @@
+# GH #2264: the uses each wave's crop_disposition asks, and whether the
+# released file carries them.  A use the instrument does not ask has no row;
+# this record is how a user tells "not asked" from "nobody answered".  Served as
+# attrs['crop_disposition_uses'] (lsms_library/crop_disposition_uses.py).
+# source: the questionnaire held in the wave's Documentation/ and the section
+# its variable prefix names (s16d -> 16D, s11 -> 11); pages not recorded.
+# question / gate: the file's own variable stems (crop_disposition.source_variable),
+# as _/ethiopia_crop_disposition.py WAVES reads them (a test holds the two equal).
+# Section 11 (CROP DISPOSITION) of each wave's post-harvest questionnaire;
+# tree, fruit and root crops are in section 12 and are not read.
+'2011-12':
+  instrument: ESS W1 post-harvest section 11, one line per household, holder and crop; kilos plus grams
+  source: Documentation/2b_Post_Harvest_English.pdf, section 11
+  uses:
+    sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
+    given: {question: ph_s11q10, shipped: true}
+    input_repayment: {question: ph_s11q11, shipped: true}
+    animal_feed: {question: ph_s11q12, shipped: true}
+    processed_for_sale: {question: ph_s11q13, shipped: true}
+    seed: {question: ph_s11q14, shipped: true}
+    lost: {question: ph_s11q15, shipped: true}
+    stored: {question: ph_s11q19, gate: ph_s11q17, shipped: true}
+'2013-14':
+  instrument: ESS W2 post-harvest section 11, one line per household, holder and crop
+  source: Documentation/Post_Harvest_Questionnaire_English_wave2.pdf, section 11
+  note: given, consumed and animal feed are what "was (or will be)" put to the use
+  uses:
+    sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
+    consumed: {question: ph_s11q10a, shipped: true}
+    given: {question: ph_s11q10, shipped: true}
+    input_repayment: {question: ph_s11q11, shipped: true}
+    animal_feed: {question: ph_s11q12, shipped: true}
+    seed: {question: ph_s11q14, shipped: true}
+    lost: {question: ph_s11q15, shipped: true}
+    stored: {question: ph_s11q19, gate: ph_s11q17, shipped: true}
+'2015-16':
+  instrument: ESS W3 post-harvest section 11, one line per household, holder and crop
+  source: Documentation/ESS3 Post Harvest Questionnaire_English.pdf, section 11
+  note: given, consumed and animal feed are what "was (or will be)" put to the use
+  uses:
+    sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
+    consumed: {question: ph_s11q10a, shipped: true}
+    given: {question: ph_s11q10, shipped: true}
+    input_repayment: {question: ph_s11q11, shipped: true}
+    animal_feed: {question: ph_s11q12, shipped: true}
+    seed: {question: ph_s11q14, shipped: true}
+    lost: {question: ph_s11q15, shipped: true}
+    stored: {question: ph_s11q19, gate: ph_s11q17, shipped: true}
+'2018-19':
+  instrument: ESS W4 post-harvest section 11, one line per household, holder and crop
+  source: Documentation/2018_19_ethiopian_socioeconomic_survey_post_harvest_agricultural_questionnaire.pdf, section 11
+  note: paid_in_kind is land, labour or inputs (no gifts); other is feed, seed, gifts and the rest
+  uses:
+    sold: {question: s11q11, gate: s11q07, shipped: true}
+    consumed: {question: s11q18, shipped: true}
+    paid_in_kind: {question: s11q19, shipped: true}
+    other: {question: s11q20, shipped: true}
+    lost: {question: s11q21, shipped: true}
+    stored: {question: s11q25, gate: s11q23, shipped: true}
+'2021-22':
+  instrument: ESS W5 post-harvest section 11, one line per household, holder and crop
+  source: Documentation/esps_w5_post_harvest_questionnaire_english_final.xls, section 11
+  note: paid_in_kind is land, labour or inputs (no gifts); other is feed, seed, gifts and the rest
+  uses:
+    sold: {question: s11q11, gate: s11q07, shipped: true}
+    consumed: {question: s11q18, shipped: true}
+    paid_in_kind: {question: s11q19, shipped: true}
+    other: {question: s11q20, shipped: true}
+    lost: {question: s11q21, shipped: true}
+    stored: {question: s11q25, gate: s11q23, shipped: true}

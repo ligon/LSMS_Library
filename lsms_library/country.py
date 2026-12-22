@@ -6143,6 +6143,13 @@ class Country:
             # script that made the derivation, never here.
             _attach_table_derivations(df, self.name, method_name)
 
+            # GH #2264: which uses each wave of crop_disposition asks and
+            # ships (countries/{C}/_/crop_disposition_uses.yml).  Same
+            # placement and the same two reasons as the records above.
+            if method_name == 'crop_disposition':
+                from .crop_disposition_uses import attach as _attach_crop_uses
+                _attach_crop_uses(df, self.name)
+
             # GH #1487: the four audits below describe the waves being served.
             audit_scope = _READ_AUDIT_WAVES.get()
             # GH #1983: the cells decoded as missing-value codes in the source
