@@ -286,7 +286,7 @@ def union_line_keys(lines: pd.DataFrame, by) -> pd.Series:
 
 
 def plot_labor_inputs(country: str, wave: str | None = None) -> pd.DataFrame:
-    """``inputs`` callable of the three ``plot_labor`` framework entries.
+    """``inputs`` callable of the four ``plot_labor`` framework entries.
 
     Dispatches to ``plot_labor_inputs(wave=None)`` in *country*'s own module
     (``countries/<C>/_/<c>.py``), which returns the raw rows the served

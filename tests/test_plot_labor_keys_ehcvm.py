@@ -414,6 +414,30 @@ def test_mali_2017_ph_blocks_each_answer_to_their_own_gate():
     assert go.tolist() == [True, False]   # 7E.12's No sits over a blank product
 
 
+def test_mali_2017_each_piece_checks_the_gates_of_its_own_grids():
+    """At the call sites: every (gate, grid) pair is a question and the grid
+    that follows it, and each piece is checked against exactly the gates of
+    the grids it sums -- 11E.04/06/08 and 7E.04 to 7E.14."""
+    import re
+    text = (ROOT / "Mali" / "2017-18" / "_" / "plot_labor.py").read_text()
+    calls = re.findall(r"_keys\((\w+), _overruled\(\s*(\w+_codes), (\w+),((?:\s*\('\w+', '\w+'\),?)+)\)\)",
+                       text)
+    assert len(calls) == 6, len(calls)
+    seen = []
+    for var, codes, frame, blocks in calls:
+        assert codes == f"{frame}_codes", (var, codes, frame)
+        pairs = re.findall(r"\('(s(?:11|7)eq)(\d\d)', '(s(?:11|7)eq)(\d\d)'\)", blocks)
+        for p1, g, p2, q in pairs:
+            assert p1 == p2 and int(q) == int(g) + 1, (var, g, q)
+        assignment = re.search(rf"\n{var} = _sumcols\((.*?)\)\n", text, re.S).group(1)
+        summed = set(re.findall(r"'(s(?:11|7)eq\d\d)[abc]1'", assignment))
+        assert {p + q for p, _g, _p, q in pairs} == summed, (var, summed, pairs)
+        seen += [p + g for p, g, _p, _q in pairs]
+    assert sorted(seen) == sorted(["s11eq04", "s11eq06", "s11eq08"]
+                                  + [f"s7eq{q:02d}" for q in range(4, 15, 2)])
+
+
+
 def test_niger_2014_script_keys_its_lines_too():
     text = (ROOT / "Niger" / "2014-15" / "_" / "plot_labor.py").read_text()
     assert "ecvma_labor_line_keys(" in text and "'Derivation': key" in text
