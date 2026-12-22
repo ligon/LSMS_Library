@@ -1958,6 +1958,32 @@ The reviewed identity implementation remains unmerged at this writing.
 It preserves all current bindings, units and grain; this documentation
 amendment neither rebinds fields nor chooses a physical-unit representation.
 
+* 2026-12-21 -- 2014 input purchase amounts after a "Non" (GH #2006)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+=emc2014_agri_couts_intrants.dta= (138,242 rows) is read by no table: 2014
+has no =plot_inputs= builder ("=plot_inputs= retains native input-slot
+identities (GH #1123)" above), and the file appears only in
+=missing_codes_tier_a.yml=.
+
+Counted on 2026-12-21 with =get_dataframe= (missing-code decoding on and
+off give the same amounts): the purchase gate =W8= is Oui 10,626, Non
+24,940 and blank 102,676.  10,582 rows have a positive =W9MONTANT=
+(XOF 529,689,634); 10,571 of them follow Oui, 6 a blank =W8= and 5 a Non.
+Those 5 hold XOF 33,317,752, as GH #2006 reports, and almost all of it is
+one row: the amounts are 1,250, 15,000, 20,000, 1,069,500 and 32,212,002.
+The largest, for a quantity of 3 of one input, is about six times the
+next-largest positive amount in the file (5,400,000) and looks like a
+keying error rather than a code: it is not all nines (one positive amount
+elsewhere in the file is).
+4 of the 5 also record a purchase quantity and unit.
+
+Rule for a future reader: keep =W8= and =W9*= as recorded, flag an amount
+after =W8= = Non, and screen =W9MONTANT= for code-shaped and implausible
+values (Site Q applies once a table serves it) before summing; never read
+Non as a known zero.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-10-22 -- seed crop names match the native harvest vocabulary (GH #1119)
 
 Only two =harmonize_seed_crop= Preferred Label cells change: =Semences de maïs= now maps to =Maïs= and =Semences de haricots/niébé= to =Niébé=.
@@ -3616,6 +3642,86 @@ unit-specific entry instructions, and any changes before release before
 interpreting the magnitudes. Keep existing quantities and units and the
 report-only Site Q diagnostic. This check read no household records.
 
+* 2026-12-21 -- The =s16a= cultivation screen: who has an answer (GH #2186)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+16A.00 (=s16Aq00= in 2018-19, =s16aq00= in 2021-22) asks whether a member
+of the household cultivated land in the rainy-season campaign.  It sits in
+the plot roster, so a household has an answer only if it has a 16A row.
+=plot_features=, =plot_labor= and =plot_inputs= read 16A rows; no table
+serves the gate itself (=rg -i s16aq00= over =lsms_library/= at
+=5b50bfdea=).  The same table, for the three countries that share the
+instrument:
+
+Counted on 2026-12-21 from the raw =s16a_me_*= and =s00_me_*= files on
+=(grappe, menage)=, one answer per household (no household gives two);
+Burkina 2021-22 is its Cross_Section (7,176 households, 2,817 No) plus its
+Panel (3,227, 1,117 No), each keyed within its own component.  The counts
+equal GH #2186's.  No 16A household is missing from its cover.
+
+| country      | wave    | gate (card)              | cover households | with a 16A row | explicit No | no 16A row (=vague= 1 / 2) |
+|--------------+---------+--------------------------+------------------+----------------+-------------+----------------------------|
+| Burkina Faso | 2018-19 | =s16Aq00= (1 Oui, 0 Non) |            7,010 |          4,563 |           4 | 2,447 (1,214 / 1,233)      |
+| Burkina Faso | 2021-22 | =s16aq00= (1 Oui, 2 Non) |           10,403 |         10,403 |       3,934 | 0                          |
+| Mali         | 2018-19 | =s16Aq00=                |            6,602 |          3,215 |           0 | 3,387 (1,342 / 2,045)      |
+| Mali         | 2021-22 | =s16aq00=                |            6,143 |          6,143 |       3,286 | 0                          |
+| Niger        | 2018-19 | =s16Aq00=                |            6,024 |          3,619 |           1 | 2,405 (1,202 / 1,203)      |
+| Niger        | 2021-22 | =s16aq00=                |            6,622 |          3,468 |           0 | 3,154 (1,479 / 1,675)      |
+
+Which releases keep the No answers: Burkina 2021-22 and Mali 2021-22 give
+every cover household a 16A row, No included.  The other four cells
+release 16A rows for households that answered (almost all Oui), and the
+households without one are spread over both =vague= values.  The
+programmed gate involves the second household contact, =visite2=: Niger
+2021-22's national Designer enables 16A on it (Niger, GH #1530), and the
+published 2018-19 Designers gate later parts of Section 16 on
+=s16Aq00==1 && visite2==2= (Burkina's Q16B2, "Published household-input
+form validation and campaign wording (GH #1482)"; Niger's Section 16C,
+"Published Designer menus and distinct market weights (GH #1555)", whose
+other export gates it on =s00q24a!=null= instead).  No released cover has a
+field named =visite2=.  Each carries =s00q22=, the number of visits needed
+to administer the questionnaire, and start and end dates for three visits
+(=s00q23a= to =s00q25b=).  Checked on 2026-12-21, the second visit's start
+date =s00q24a= is non-blank and parses as a date for every cover household
+in all six cells except one =##N/A##= in Burkina 2018-19, with or without a
+16A row (a few fall outside the fieldwork window, e.g. Mali 2018-19 from
+2017-01-01), and for most households it is the same day as the first
+visit.  So it does not
+separate the households with no 16A row, and the release cannot say which
+of them were never at the programmed second contact.
+
+Does another household file keep the answer?  A label sweep of every held
+=.dta= in the six cells (three needed a Latin-1 reading of their labels:
+Burkina 2021-22's two =ehcvm_nsu_bfa2021.dta= unit-size tables and Mali
+2018-19's =s06_me_mli2018.dta=, a person-level bank-account module; none
+matched) found one household-level original answer,
+Section 19's =s19q00=, "Le ménage a-t-il déclaré pratiquer l'agriculture,
+l'élevage (ou la pêche) ...": an enumerator check that summarises the
+earlier sections and is broader than cultivation.  The producer's
+constructed household file =ehcvm_menage_*= also carries =superf=
+("Superficie agricole") in every cell; that is a constructed land-area
+variable (how it was built was not checked), not an answer to 16A, and a
+zero or missing area is not a No.  For the households with no 16A row =s19q00= gives:
+
+| cell              | no 16A row | =s19q00= Oui | Non | blank | no s19 row |
+|-------------------+------------+--------------+-----+-------+------------|
+| Burkina 2018-19   |      2,447 |          378 |  21 |   120 |      1,928 |
+| Mali 2018-19      |      3,387 |          738 |   0 |     0 |      2,649 |
+| Niger 2018-19     |      2,405 |          999 |   0 |    22 |      1,384 |
+| Niger 2021-22     |      3,154 |        1,136 |  43 | 1,975 |          0 |
+
+Mali releases Section 19 only for households answering Oui (both waves).
+=s19q00= is not the 16A answer and must not fill one; at most it
+corroborates.  It also disagrees with 16A where both exist: in Burkina 2021-22, 42
+households answer 16A Oui and =s19q00= Non (27 Cross_Section, 15 Panel).
+
+Rule: a household with no 16A row has NO answer.  It is not =Non=, not a
+non-cultivator and not ineligible, and a missing plot record never says
+it did not cultivate.  A participation feature (the household-participation
+packet, GH #2211) must keep unobserved, explicit No, Oui and conflicting
+reports distinct.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-11-09 -- GH #1437: own2021 printed finished-harvest route confirmed
 
 Both own forms =2021-22/Documentation/Questionnaire/bfa_ehcvm2_vague1.pdf=
@@ -4918,6 +5024,36 @@ each unserved follow-up, through the real wave YAML and hook, is served
 refused by the layout guard; the release test asserts 0 not-Yes rows with any
 follow-up).
 
+* 2026-12-21 -- Shock and hardship records with no cover household (GH #2189)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+GH #2189 counts, by wave, the household keys a table serves that are in
+neither =sample()= nor =household_roster()= at the same wave.  For Burkina
+Faso it reports 2014: one key, on =food_coping= (5 lines),
+=months_food_inadequate= (1) and =shocks= (3); and 2018-19: 7 keys on
+=shocks= (13 lines).
+
+- *2014* is already recorded: "What stays" in "2014 =sample= holds the 389
+  (GH #1464)" above names the one passage-3 household with no p1 record and
+  the same 5 / 1 / 3 rows.  Not re-measured here.
+- *2018-19*, counted on 2026-12-21 from the raw files: =s14_me_bfa2018.dta=
+  holds 7,017 households, the =s00_me_bfa2018= cover 7,010.  The 7 keys
+  outside the cover carry 13 rows, every one answered =s14q02= = 1 (Oui),
+  which is the 7 keys and 13 lines of GH #2189 (the issue measured against
+  the served tables, this count against the raw cover).  None of the 7 is
+  in the person roster (=s01=), the food file (=s07b=) or the plot roster
+  (=s16a=), and their 6 =grappe= values are all sampled clusters.  The note
+  under "=shocks=: every reported shock is a row (GH #1917)" names one of
+  them, with 2 ranked rows; the full count is 7 keys and 13 rows.
+
+So these are shock modules released for households with no cover, roster or
+other module record; no mapping drops a match (Burkina's 2018-19 =i= is
+=(grappe, menage)= on both sides).  The library serves them, with no =v=
+because =shocks= carries none.  A user who joins =shocks= to =sample()=
+loses them: keep them, count them, and say so, rather than drop them as
+mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 
 Ruled 2026-12-11 (option (a) of the coordinator's list item R40; maintainer: "defaults").
@@ -5453,6 +5589,29 @@ price it as missing.  =derivation_inputs= still serve the stored 9,999
 stored, so its counts still see the two panel bills, as it sees the
 file before any later country rule.
 Native reads: =get_dataframe(..., missing_codes=False)=.
+
+* 2026-12-21 -- =plot_labor= registry keys (GH #2142, #2009; ruling G9)
+
+The "plot_labor keys" follow-up the next section names
+(=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No served value moves; only
+=Derivation= and =attrs['derivations']= do.  =2018-19/_/plot_labor.py= keys the lines it
+sums (=labor_days.line_keys=) and its =_finish_plot_labor= gives each summed row the union of
+its served lines' keys (=labor_days.union_line_keys=), after the sum.  The registry's =inputs=
+is =burkina_faso.plot_labor_inputs(wave=None)=: 2018-19 only, the one wave =plot_labor= is
+built for; one row per s16a parcel row with the raw household id (=ehcvm_i=) and the s16a gates
+and cells as read.
+
+*Idiosyncrasies.*  The script is a self-contained copy of Niger's EHCVM builder (it imports
+nothing from =niger=), so every key is stamped in it separately.  Burkina is not in ruling G8,
+so it gets no gate keys.
+
+- *Member-day sums (ruling U3 / Q5).*  Every =family= row carries
+  =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
+  members and the phases, as read.
+- *Workers x days (ruling G9 Q1).*  Every =hired= row with days carries
+  =::plot_labor::workers-times-days=, whose rule names the conflict with the printed form
+  (next section); =b < a= on 6,836 of the 11,856 category cells with both
+  (=scripts-plk/plk_ab.py=).
 
 * 2026-12-20 -- =plot_labor= 2018-19: the form's "Jours" is a total, the script reads days each (GH #2009)
 

@@ -537,8 +537,9 @@ def test_the_country_replays_are_out_of_every_build_fingerprint():
     helpers = ('_replay_missing_code_stamp', '_replay_prepared_missing_codes')
     agg = inspect.unwrap(C.Country._aggregate_wave_data)
     names = {p.split('=', 1)[0] for p in br._closure_parts(agg, set())}
-    # Non-vacuity: the walk reaches the fingerprinted grain replay beside it.
-    assert 'lsms_library.country._replay_grain_audit' in names
+    # Non-vacuity: the walk reaches a fingerprinted callee beside them.  (It
+    # named the grain replay until GH #1069 excluded that, 2026-12-20.)
+    assert 'lsms_library.country._normalize_dataframe_index' in names
     for fn in helpers:
         assert f'lsms_library.country.{fn}' in br._EXCLUDED_CALLABLES
         assert f'lsms_library.country.{fn}' not in names
