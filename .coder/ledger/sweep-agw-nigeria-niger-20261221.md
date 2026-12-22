@@ -267,6 +267,37 @@ Runs on the node (n0228, private roots, BLAS pinned, `--dist=loadfile`):
 - Warm, head `299fed7bc` against the head build roots: Nigeria 6 files **116
   passed, 0 skipped**; Niger 6 files **86 passed, 0 skipped**.
 
+- §9d, widened (advisor's request): every test file naming Niger or
+  Nigeria, or `missing_codes`, `people_last7days`, `plot_features`,
+  `crop_production`, `percent_planted`, `MeasuredArea`, `GPSMeasured`,
+  `absent_physical_waves`, the Independent Wave Leaves registry,
+  `data_info.yml`, `yield_kg` or `farm_size` (551 files), head `d3d26f1b1`,
+  empty root, `-n 10`: **17,286 passed, 2,956 skipped, 9 xfailed, 4 failed**
+  in 83 min. Two failures were this lane's and are fixed:
+  - `test_gh1518_nigeria_w2_release_kg.py` (2 tests): its harness runs the
+    real country `crop_production.py` on invented frames, and the invented W4
+    / W5 planting rosters lacked the percent questions, so the aligner raised
+    `KeyError` (as designed). Fixed in `089ffa1c1` (fixture columns).
+  - `test_gh1983_review_fixes.py::test_every_curated_decision_names_a_file_the_library_can_fetch`
+    pins the corpus count of curated decisions (30); the four Niger
+    decisions make it 34. Fixed in `2fbf2c5fc`. **This line conflicts with
+    `missing-code-decisions-20261221`** (which sets 155 on the same line);
+    the counts add (159), and whichever lane merges second sets the sum. A
+    green-at-both-heads edit that merges cleanly does not exist: any edit to
+    the asserted number touches their line.
+  - `test_table_structure.py::TestCachePopulation::test_at_least_one_country_has_cached_data`
+    needs a warm root; it fails on an empty root at base too (§9e).
+  - (the fourth is the second `test_gh1518` test above.)
+- §9e, after the fixes, head `2fbf2c5fc` against base `8034b77db` (empty
+  roots): `test_gh1518_nigeria_w2_release_kg.py`, `test_gh1983_review_fixes.py`,
+  `test_table_structure.py` (+ `test_gh1518_nigeria_w1_release_kg.py` at head):
+  head 135 passed, base 116 passed; the one failure on each side is
+  `TestCachePopulation::test_at_least_one_country_has_cached_data`, which
+  needs a warm root.
+- A full-suite base/head pair (`-n 5` each, empty roots) was started and
+  stopped at 19% (both at 1 failure) because the shared node made it a
+  >3 h run; the widened selection above replaced it.
+
 §9c mutants (`scripts-agw-ngne/mutants.py`, each an exact edit, the item's
 test file, restore): **14 of 14 killed**.
 
