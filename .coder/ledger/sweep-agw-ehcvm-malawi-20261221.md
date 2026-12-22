@@ -388,6 +388,17 @@ does not run it).  `git diff --check 7b85e5e52...HEAD` is clean.
   - `sweep/crop-kg-20261221` (`a1538fa06`) and `sweep/framework-20261220`
     (`e87340a2c`): they conflict with `7b85e5e52` itself in the same files, and are
     clean against `bb34f7ce3` (`scripts-agwem/runmt4.sh`).  Not this branch's.
+- **At `a57c9ff27`** (merged head plus a docstring fix): Mali `plot_inputs` and Malawi
+  `crop_production` rebuilt cold (step `agwem-mmeas`) are frame-equal to the ruling
+  builds above (315,049 and 197,008 rows), so the merge moved neither.
+- **GitHub `development` moved to `05f3ea86f` after the merge** (#2239, plot_labor
+  registry keys for Mali, Burkina Faso and Niger; it shares `mali.py` and three
+  `CONTENTS.org` with this branch).  `git merge-tree` against it is clean; #2239's head
+  `2d9753060` merged into `a57c9ff27` without committing, with the Mali / Niger /
+  Burkina tests, #2239's three test files and `test_gh1190` (step `agwem-c2239`): 614
+  passed.  Not merged in: the ruling named `7b85e5e52`.
+- The 7 skips of the merged-tree run are not named (`-rfE`); base and the pre-merge head
+  skipped 5 and 4 of the 294-file set, all cache-warmth skips where named.
 
 ### Merge-tree (read-only; `git merge-tree --write-tree <other> HEAD`, at `f2e8ce709` and again at `c762f6416`)
 
