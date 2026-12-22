@@ -876,9 +876,11 @@ no-commit merge): conflicts in `AGENTS.md` and Ethiopia `CONTENTS.org` only;
 the lane tests, `test_crop_kg_factor.py`, `test_a5_sale_above_harvest.py`,
 the two Ethiopia crop tests and `test_gh1959_ethiopia_unit_facts.py`: 210
 passed.
-The merge holds `035294515`.  The commits after it (`75aeeba9c` and this
-one, the ledger; `9eb621346`, one test) change no library code, so the
-merge was not redone.
+The merge holds `035294515`.  The commits after it (`75aeeba9c`,
+`0cd1ecd14` and this one, the ledger; `9eb621346`, one test; `4f33ee312`,
+five `CONTENTS.org` entries) change no library code, so the merge was not
+redone.  `git merge-tree` of `4f33ee312` against `d84f5ee6d` (still
+GitHub's `development`) conflicts in the same five files and no others.
 
 **merge-tree** (`git merge-tree --write-tree`, first at head `a3b7a06e0`,
 again at `3289bf812`, refs re-fetched 2026-12-21): clean against
