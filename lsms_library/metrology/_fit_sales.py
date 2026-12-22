@@ -239,7 +239,8 @@ def _provenance(rows, held, candidate, supplied, validate):
     donor, seen = _purchase_gap_donors(rows, every)
     keyed = ("Derivation" in rows) and rows.Derivation.notna().any()
     if not keyed:
-        return np.zeros(len(rows), dtype=bool), None
+        none = np.zeros(len(rows), dtype=bool)
+        return none, none, None
     col = rows.Derivation.to_numpy(dtype=object, na_value=None)
     keys = [[] if v is None else [p.strip() for p in str(v).split(MULTI_SEP) if p.strip()]
             for v in col]
