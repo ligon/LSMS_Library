@@ -399,4 +399,8 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     # map read s07bq07b's `paquet (250 g)` as `paquet`; `food_acquired` is unchanged.
     # Re-pinned 2026-12-18 for issue 1958: the `shocks` hook applies the occurrence
     # rule (`_/senegal_shocks.py`, loaded by path); no food hook changed.
-    assert hashlib.sha256(protected).hexdigest() == 'cd3206402208eccb07fef39036ed16eaf71fabb9493d7b46721414becf85c85c'
+    # Re-pinned 2026-12-22 for issue 2212 (PR #2262 review): one import after the
+    # local_tools import binds the `consumption` hook
+    # (lsms_library.consumption.ehcvm_welfare), with a two-line comment; no other
+    # line of the protected text changed (measured against development 568143654).
+    assert hashlib.sha256(protected).hexdigest() == '692ec1a22b3069f02fe81543d0218a3889b6551e287f42e7d0db9e35fbcd4da1'
