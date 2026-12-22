@@ -13,7 +13,8 @@ its application and its own paid-for / acquisition answers only.
 answer s7bq02 from 8d6aa0feb until then).  A recorded "did not buy" is served on its
 Farm-level row with ``Purchased`` False where the household applied that input on some
 plot: a plot row with a POSITIVE quantity (rulings 2026-12-21 / 2026-12-22; a recorded 0
-is not an application).  Mali 2014-15's s2d copy reads its purchase answer, s2dq08, too.
+is not an application).  Mali 2014-15's s2d copy reads its purchase answer, s2dq08, too,
+and lands only on a plot row recording a positive quantity (ruling 2026-12-22).
 
 ``TestScript`` reads the build scripts only.  ``TestLabels``, ``TestOracle`` and
 ``TestOracle2014`` (``requires_s3``) read the released files; they pin no count.
@@ -59,6 +60,11 @@ class TestScript:
     def test_applied_needs_a_positive_quantity(self):
         src = SCRIPT.read_text(encoding="utf-8")
         assert "_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999])" in src
+
+    def test_2014_copy_needs_a_positive_quantity(self):
+        src = SCRIPT_2014.read_text(encoding="utf-8")
+        assert "applied = pd.to_numeric(df['Quantity'], errors='coerce').gt(0)" in src
+        assert "applied = df['Quantity'].notna()" not in src
 
     def test_it_reads_the_value_paid(self):
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
@@ -337,6 +343,16 @@ class TestOracle2014:
         assert got["Purchased"].eq(True).any() and got["Purchased"].eq(False).any()
         assert got["want"].notna().all()
         assert (got["Purchased"].astype(bool) == got["want"].astype(bool)).all()
-        # An applied plot row (a served quantity) of an answered type carries the answer.
-        applied = rows[rows["Quantity"].notna() & rows["want"].notna()]
-        assert applied["Purchased"].notna().all()
+        # An applied plot row (a positive served quantity) of an answered type carries
+        # the answer.
+        applied = rows[rows["Quantity"].gt(0).fillna(False) & rows["want"].notna()]
+        assert len(applied) and applied["Purchased"].notna().all()
+
+    def test_a_recorded_zero_carries_no_copy(self, frames):
+        """A plot row recording 0 is not an application: no copied answer or quantity."""
+        served, pair = frames
+        rows = served[served["input"].isin(self.INORGANIC)]
+        zero = rows[rows["Quantity"].eq(0).fillna(False)]
+        assert len(zero)
+        assert zero["Purchased"].isna().all()
+        assert zero["Quantity_purchased"].isna().all()

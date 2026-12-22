@@ -4816,16 +4816,31 @@ Oui/Non 1,968, Oui/Manquant 85, Non/blank 32,986.
 
 *What changed* (ruling @ligon 2026-12-22, GH #2214 review of PR #2260).  =Purchased= read
 =s2dq02=, the use answer, since =8d6aa0feb=; it now reads =s2dq08= (=Manquant= -> NA).  The
-household answer is still copied onto each plot row of the type with a recorded quantity
-(=Quantity= not NA, zeros included); that copy is a GH #2214 residual, not changed here, because
-the 2017-18 Farm-level fix needs its own rows, marker and tests.  Measured cold, base
+household answer is still copied onto the plot rows of the type (no Farm-level row as in
+2017-18: that fix needs its own rows, marker and tests; a GH #2214 residual), but since the
+ruling below only onto a row recording a POSITIVE quantity.  Measured cold, base
 =5b50bfdea= against head, 2014-15: 51,504 rows, no row added or lost, only =Purchased= moves, on
 7,283 inorganic plot rows: 5,466 False -> NA (the household said it did NOT use the type, so the
 purchase was not asked, though a plot records a quantity), 183 True -> NA (=Manquant=), 1,634
-True -> False (used, not bought).  Inorganic plot rows now: 4,033 True, 1,634 False, 5,649 NA.
-1,586 inorganic plot rows with a recorded quantity of 0 still carry the copied answer (Other
-inorganic 826, Urea 380, DAP 208, NPK 172).  Organic rows keep their own plot acquisition
-answer.  Tested in =tests/test_gh2214_mali_farm_level_purchase.py::TestOracle2014=.
+True -> False (used, not bought).  Organic rows keep their own plot acquisition answer.  Tested
+in =tests/test_gh2214_mali_farm_level_purchase.py::TestOracle2014=.
+
+*Ruled* (@ligon 2026-12-22): the 2017-18 rule for 2014-15 too.  A plot row whose recorded
+quantity is 0 does not carry the purchase answer: the copy is gated on =Quantity= > 0 (was: not
+NA).  A quantity sentinel (99 ... 99999, which =plot_inputs_finalize= serves as NA) still carries
+the copy, as before: 3 inorganic rows (Urea) are held by it alone, and gating them out would drop
+them.  Measured cold, 2014-15, the head before against after (no other wave moves, no row added
+or lost, no other column moves):
+- =Purchased= -> NA on the 1,586 inorganic plot rows recording 0 (Other inorganic 826, Urea 380,
+  DAP 208, NPK 172): 1,079 were True, 507 False.  Inorganic plot rows now: 2,954 True, 1,127
+  False, 7,235 NA.
+- =Quantity_purchased= -> NA on 1,127 rows recording 0 (Other inorganic 591, Urea 277, DAP 130,
+  NPK 80, Manure 28, Compost 11, Other organic 10; an organic row keeps its own acquisition
+  answer as =Purchased=).  It also falls on 2 positive rows, both =EACI14_326009= plot =1_1=,
+  whose several source lines collapse onto one plot key and whose copies were summed there: DAP
+  10,000 -> 2,000 and Urea 8,750 -> 7,000.  The 2014-15 =Quantity_purchased= total goes from
+  1,726,275.6 to 985,163.6.  It is still a household total copied onto each applied plot, so it
+  is not summable over plots (the residual above).
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)

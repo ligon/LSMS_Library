@@ -224,12 +224,15 @@ df = pd.concat(pieces, ignore_index=True)
 # Join the household-grain purchase signal (s2d) onto input rows by
 # (i, input).  The HH purchase ANNOTATES a plot APPLICATION row — it does not
 # create one: gate the merged Purchased / Quantity_purchased on the row having
-# a reported plot-level application Quantity (so a fertilizer a household
-# bought but whose plot-level application went unrecorded does not manufacture
-# a content-free row on every plot).  Organic Purchased already set from the
-# plot acquisition mode is kept where present.
+# a reported POSITIVE plot-level application Quantity (so a fertilizer a
+# household bought but whose plot-level application went unrecorded does not
+# manufacture a content-free row on every plot).  A recorded 0 is not an
+# application (ruling @ligon 2026-12-22, GH #2214, the 2017-18 rule).  A
+# quantity sentinel (99 ... 99999, masked by plot_inputs_finalize) still
+# carries the copy, as before.  Organic Purchased already set from the plot
+# acquisition mode is kept where present.
 df = df.merge(hh_purch, on=['i', 'input'], how='left', suffixes=('', '_hh'))
-applied = df['Quantity'].notna()
+applied = pd.to_numeric(df['Quantity'], errors='coerce').gt(0)
 df['Purchased'] = df['Purchased'].astype('boolean').where(
     df['Purchased'].notna(),
     df['Purchased_hh'].astype('boolean').where(applied, pd.NA))

@@ -376,8 +376,9 @@ Data Scheme:
     # never on plot rows (GH #2214, ruling P8 2026-12-21), a recorded "did not
     # buy" included where some plot records a positive quantity of the input
     # (rulings 2026-12-21 / 2026-12-22, Purchased False: used, not bought, as
-    # in 2018-19 / 2021-22); 2014-15's s2d is still copied onto each applied
-    # plot row.  Improved is set on seed rows (s1eq04 / s11cq10).
+    # in 2018-19 / 2021-22); 2014-15's s2d is still copied onto each plot row
+    # recording a positive quantity (a 0 carries no copy, ruling 2026-12-22).
+    # Improved is set on seed rows (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
