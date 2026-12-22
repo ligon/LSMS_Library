@@ -139,15 +139,24 @@ D. **`attrs` counts of refused totals do not reach the Country API.**
    in each country's `derivations.yml` assumption and CONTENTS.  The existing
    route to `attrs['derivations']` is a registry deletion entry (`rows: 0`, an
    `inputs` callable returning the refused pairs); offered, not built.
+E. **Nigeria's other three non-food waves** still read their sources through
+   countries-root paths (guarded by `_DECLARED_NONFOOD_SOURCES`); no decision is
+   shipped on those files, so nothing is lost today, but a future decision
+   there would not reach them.
 F. **EthiopiaRHS 1997 `anthropometry.Age_months` = 999** (queue rank 78, 5
    cells) stays served under this lane's reading of "age" as any served `Age`
    / `Age_months` column (§4).  999 months is not an age of 97-99, so the
    ruling's age exclusion may not cover it, and on a child-anthropometry
    table it reads as a code.  Not decoded; a decision is wanted.
-E. **Nigeria's other three non-food waves** still read their sources through
-   countries-root paths (guarded by `_DECLARED_NONFOOD_SOURCES`); no decision is
-   shipped on those files, so nothing is lost today, but a future decision
-   there would not reach them.
+G. **Ethiopia W4-W5 (item 3) is this lane's reading, in its own commit.**
+   The relay's example was a blank hours answer (W1-W3).  W4-W5 have no hours
+   question behind the dummy: they read a per-activity screen, whose blank was
+   served False.  Reading item 3's "False only where a gate or screen question
+   says no such work" as covering that screen, `4f4b75c0f` serves the blank
+   NA: 6,334 cells per activity in 2018-19 and 3,668 in 2021-22, about 30,000
+   in all, False -> NA.  It reverts alone (its test edits are in the same
+   commit; `git revert 4f4b75c0f` applies cleanly on `77151c9f0`, checked by
+   a three-way merge in the scratch clone) if the ruling meant hours only.
 
 ## §7 Work log
 - 2026-12-21: #2059 committed (`9151fe966`), #2060 (`72ad6f93f`), #2062
@@ -413,38 +422,47 @@ Notes on the "other cells moved" column, each traced:
   tests run alone (`-p no:cacheprovider -rs`): 7 passed, none skipped.
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
-Run at `8012e0484` and again at the final head {MTHEAD} (the commits after
-`8012e0484` touch only this file).  GitHub development `d84f5ee6d` and the open PR heads were fetched from
-GitHub; the 45 `sweep/*` branches from the origin mirror's `refs/heads`
-(`git ls-remote` lists 45 there, `sweep/agw-uganda-20261221` among them); the
-branch tip fetched equals this worktree's HEAD.
+Run at `8012e0484` (`scripts-mcd/mt3.txt`), at `687f5b840` (`mt4.txt`) and at
+`77151c9f0` (`mt5.txt`); the commit after `77151c9f0` touches only this
+ledger, a file no other branch has.  GitHub development and the open PR heads
+were fetched from GitHub; the 45 `sweep/*` branches from the origin mirror's
+`refs/heads`; the branch tip fetched equals this worktree's HEAD.  At
+`77151c9f0`:
 - GitHub development `d84f5ee6d`: clean.
 - PR #2235 (`c0f859afe`, still its head), #2233 (`137388b12`), #2227
   (`047ef6acf`), #2225 (`9216dd35f`), #2213 (`6e3ea2a68`): clean.  The merge
   with #2235 was also built in a step clone and measured (Ethiopia work
   dummies, §7).
-- `sweep/agw-uganda-20261221` (`c0b6754d1`): clean.
+- `sweep/agw-uganda-20261221` (`281fe4d21`; `c0b6754d1` at `mt3`): clean.
+- `sweep/crop-kg-20261221` (`4c8b5c6b6`) conflicted at `687f5b840` in
+  `GhanaLSS/_/CONTENTS.org` and `Senegal/_/CONTENTS.org`: both branches
+  appended an entry at the end of each file.  `77151c9f0` moves this branch's
+  two entries above each file's last entry at base, text unchanged; clean
+  since.
 - Every other `sweep/*` branch: clean, except three:
   - `sweep/followups-20261219` and `sweep/review-followups-20261219` conflict
     with development itself in the same five files (AGENTS.md, two metrology
     docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`); against
     this branch's base `ca9424412` they conflict in the same five, with the
     same `Uganda/_/CONTENTS.org` hunk, so this branch adds no conflict there.
-  - `sweep/agw-nigeria-niger-20261221` (`2fbf2c5fc`) conflicts in one line,
-    the shipped-decision count pin in `tests/test_gh1983_review_fixes.py`:
-    that branch sets it to 34 (30 plus four Niger Section 1 decisions, GH
-    #2187) and this one to 155.  Both bump the same literal.  This branch
-    could avoid it only by restructuring that shared test (splitting the pin
-    so that the `== 30` line stays untouched, with each branch's decisions
-    counted apart), which was not done unasked; the conflict stands, and it
-    is the one brief condition this branch does not meet.  The resolution is
-    `assert len(shipped) == 159` (30, plus 4 for GH #2187, plus 125 for GH
-    #2059, #2060, #2062 and #2161).  The two branches' decisions
-    do not overlap (different Niger files and variables), the other
-    conflicting candidates auto-merge (Niger and CIV `missing_codes.yml`,
-    Ethiopia `ethiopia.py`, `country.py`, the Uganda fixture), and this
-    branch's #2161 manifest test selects only decisions that cite #2161, so
-    the four #2187 decisions do not disturb it.
+  - `sweep/agw-nigeria-niger-20261221` (`2d42e020c`; `2fbf2c5fc` at `mt3`)
+    conflicts in one line, the shipped-decision count pin in
+    `tests/test_gh1983_review_fixes.py`: that branch sets it to 34 (30 plus
+    four Niger Section 1 decisions, GH #2187) and this one to 155.  Both bump
+    the same literal.  This branch could avoid it only by restructuring that
+    shared test (splitting the pin so that the `== 30` line stays untouched,
+    with each branch's decisions counted apart), which was not done unasked;
+    the conflict stands, and it is the one brief condition this branch does
+    not meet.  The resolution is `assert len(shipped) == 159` (30, plus 4 for
+    GH #2187, plus 125 for GH #2059, #2060, #2062 and #2161).  The two
+    branches' decisions do not overlap (different Niger files and variables;
+    that branch's CIV edit is a comment and a corrected locator, no new
+    decision), the other files both touch auto-merge (Niger and CIV
+    `missing_codes.yml`; the CONTENTS of CIV, Ethiopia, Mali, Niger, Nigeria,
+    Tanzania and Uganda; Ethiopia `ethiopia.py`; `country.py`; the Uganda
+    fixture), and this branch's #2161 manifest test
+    selects only decisions that cite #2161, so the four #2187 decisions do not
+    disturb it.
 
 ## §8 Drafts (not posted)
 
@@ -568,8 +586,10 @@ Merge conflict, unresolved on this branch: `sweep/agw-nigeria-niger-20261221`
 conflicts in one line, the shipped-decision count pin in
 `tests/test_gh1983_review_fixes.py` (34 there, 155 here).  Whichever merges
 second sets it to 159 (30, plus 4 for #2187, plus 125 here).  Against GitHub
-development `d84f5ee6d`, PR #2235 (`c0f859afe`), #2233, #2227, #2225, #2213
-and `sweep/agw-uganda-20261221` the merge is clean.
+development `d84f5ee6d`, PR #2235 (`c0f859afe`), #2233, #2227, #2225, #2213,
+`sweep/agw-uganda-20261221` and every other open sweep branch the merge is
+clean, apart from two older branches that already conflict with development
+in files this one does not change in those hunks.
 
 The gitnexus MCP server did not connect (CONNECTION_CLOSED); call sites were
 swept with `rg`, and GitHub was read with `gh`.
@@ -722,7 +742,7 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   shared repository (`/local/job43405246/mcd-mt.git`, blobless: development,
   the five PR heads), the origin mirror's `sweep/*` heads were fetched into
   it, and merge-tree ran there.  Branch commits reached the compute node as
-  bundles (`sue-compute/mcd{2..5}.bundle`); merges for measurement (with
+  bundles (`sue-compute/mcd{2..6}.bundle`); merges for measurement (with
   development, with PR #2235) were made only inside step clones on the node,
   never published.  The hash probe used `git worktree` inside its own step
   clone on the node.
