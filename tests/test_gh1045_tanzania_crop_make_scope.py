@@ -13,7 +13,7 @@ from lsms_library.paths import countries_root
 
 TABLE = 'crop_production'
 WAVES = ('2019-20', '2020-21')
-OPERANDS = ('ag4a_24_2', 'ag6a_07_4', 'ag6b_07_4')
+OPERANDS = ('ag4a_24_2', 'ag6a_07_4', 'ag6b_07_4', 'ag4b_24_2')  # 4B: GH #2097
 FLAG = 'LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE'
 
 
@@ -71,7 +71,9 @@ def test_empty_module_and_deferral_are_bounded(monkeypatch):
     a, b = WAVES
     column = OPERANDS[1]
     D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), a, column)
-    D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), '2014-15', column)
+    # GH #2097: 2014-15 is a registered logical wave now; the physical
+    # folder 2008-15 that holds it is not an owner.
+    D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), '2008-15', column)
     D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), a, 'not_a_source_operand')
     report, = D.datetime_reports('Tanzania', TABLE)
     assert report == audit(a, column, n=0)
@@ -87,7 +89,9 @@ def test_empty_module_and_deferral_are_bounded(monkeypatch):
     assert not D._date_report_is_deferred(audit(b, 'not_an_operand', bad=1))
     assert not D._date_report_is_deferred({**audit(b, column, bad=1), 'from_cache': True})
     assert D._DATE_SCRIPT_RECEIPTS not in C._script_subprocess_env()
-    with D._strict_date_consumer('Tanzania', TABLE, ['2014-15'], {}):
+    # The Country request maps the logical round to its folder, which names
+    # no receipt column, so a strict read of 2014-15 demands no receipt.
+    with D._strict_date_consumer('Tanzania', TABLE, ['2014-15'], {'2014-15': '2008-15'}):
         D._require_scoped_date_reports([], 'Tanzania', TABLE, {'2014-15'})
 
 

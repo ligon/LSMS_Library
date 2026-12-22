@@ -5711,7 +5711,9 @@ round 2 34 / 6 / 1,643 / 2,236; round 3 32 / 15 / 1,563 / 2,226; Refresh 23
 =tanzania._months_to_int=, the one Tanzania crop-month call the GH #1045
 scope test admits; it takes no folder, so a round's date report names its
 logical wave (=2010-11=) as its folder.  Cold, all waves, under
-=LSMS_DATE_STRICT=1=: 28 date reports, none warns.
+=LSMS_DATE_STRICT=1=: 28 date reports, none warns.  Each round's month
+columns carry the parser-version token (ruling of 2026-12-22; "Parser
+token" below).
 
 *Sales.*  A sale record attaches to a harvest record only where its crop
 code has exactly one record in its harvest section and the household
@@ -5831,23 +5833,49 @@ replaced it, leaving one wave's coverage.
 
 *Cache.*  Against =6b61afcb8=: 27 of 559 table and 162 of 2,345 wave
 hashes move, all Tanzania; 0 of 45 =build_transforms_fingerprint=; 1 of 38
-=framework_imports_fingerprint= (Tanzania).  The other 25 Tanzania tables are
+=framework_imports_fingerprint= (Tanzania).  The parser token, below, adds
+a one-time re-warm in 29 countries.  The other 25 Tanzania tables are
 frame-equal, base against head, each built cold in its own root;
 =farm_size=, =nb_plots= and =fertilizer_rate= are equal.
 
-*Open: the original rounds' months carry no parser token.*  The modern
-4A, 6A and 6B month columns are registered in
-=datetime_parse._INTERNAL_MONTH_OPERANDS=, which folds a parser-version
-token into their waves' hashes and makes a strict build require a receipt.
-Rounds 1-4's month columns and the modern =ag4b_24_2= are not: a later edit
-to the parser does not invalidate those caches, and a strict build demands
-no receipt for them (a warning-worthy report still fails a strict read).
-Registering them closes this, measured: 86 of 559 table and 389 of 2,345
-wave hashes move across 29 countries (every country's =interview_date=, all
-of Tanzania, and Ethiopia's 25 tables through
-=framework_imports_fingerprint=), and =build_transforms_fingerprint= for
-=interview_date= and the registry-wide probe.  Left as built (coordinator,
-2026-12-22); the question is with the maintainer.
+*Parser token (ruling, maintainer, 2026-12-22: register it).*  The month
+columns of the four rounds are registered in
+=datetime_parse._INTERNAL_MONTH_OPERANDS=, as the modern 4A, 6A and 6B
+columns already were (GH #1045): =2008-09= =s4aq11_2=, =s4bq11_2=,
+=s6aq7_mthend=, =s6bq7_mthend=; =2010-11= =ag4a_11_2=, =ag4b_11_2=,
+=ag6a_07_4=, =ag6b_07_4=; =2012-13= and =2014-15= =ag4a_24_2=,
+=ag4b_24_2=, =ag6a_07_4=, =ag6b_07_4=.  The modern waves gain =ag4b_24_2=.
+The registry keys the LOGICAL wave, which is what =Wave._input_hash= hashes,
+so each round's =crop_production= wave hash carries the token, and an edit to
+=parse_datetime= now invalidates those caches.  Pinned by a no-op parser edit:
+the six crop wave hashes and the country hash move, while =plot_features= and
+=sample= do not (=interview_date=, a calendar table, moves as it always
+has); a no-op edit to =assign_datetime= moves no =crop_production= hash
+(=tests/test_gh1045_tanzania_harvest_month.py=).  The
+GH #1045 scope test checks the registry against each round's columns in
+=tanzania_nps_crops._round_columns= and the modern scripts' 4B call
+(=tests/test_gh1045_parse_datetime.py=).
+
+What it does not do: a strict build still demands no receipt for rounds 1-4.
+Strict receipts are keyed by the PHYSICAL folder (=wave_folder_map=), and
+=2008-15= names no entry; and 2014-15 files two reports per column (Refresh
+and Extended), where a receipt demands exactly one.  A warning-worthy
+report still fails a strict read.  The modern =ag4b_24_2= is now a strict
+receipt like 4A, 6A and 6B.
+
+*Cost of the token.*  The registry is a constant inside the parser's
+fingerprint, so every hash that carries that fingerprint moves.  Against
+development =e4b80dc3b= (this whole change, stage 2 included): 87 of 563 table
+and 394 of 2,365 wave hashes, 29 countries.  They are every country's
+=interview_date= (28 countries); all 27 Tanzania and all 26 Ethiopia tables
+(Ethiopia through =framework_imports_fingerprint=); =household_roster= of
+Burkina Faso, Mali and Niger; =crop_production= of Malawi, Mali and Niger;
+and Uganda =shocks=.  =build_transforms_fingerprint= moves for
+=interview_date= and the registry-wide probe; =framework_imports_fingerprint=
+for Ethiopia and Tanzania.  The token alone (against =7bf0ff3ae=, stage 2
+without it): 62 tables and 244 wave hashes in the same 29 countries.  The
+estimate before the ruling, 86 of 559, was measured before development added
+Ethiopia's =crop_disposition= (one table, five waves).
 
 *Residuals.*  The =tanzania.py= comment on acquisition code 11 is still
 wrong (see the entry "used free of charge" above); =tanzania.py= is
@@ -5857,4 +5885,7 @@ alias routes are dead code for this table and were not removed.  2019-20's
 
 Pinned: =tests/test_gh2097_tanzania_nps_crop_production.py=; the three
 #1831 crop test files, reworked as stage 1 reworked the =plot_features=
-one; =tests/test_gh1457_tanzania_multi_plot_sales.py= (5B in its oracle).
+one; =tests/test_gh1457_tanzania_multi_plot_sales.py= (5B in its oracle);
+the parser token in =tests/test_gh1045_parse_datetime.py=,
+=tests/test_gh1045_tanzania_harvest_month.py= and
+=tests/test_gh1045_tanzania_crop_make_scope.py=.

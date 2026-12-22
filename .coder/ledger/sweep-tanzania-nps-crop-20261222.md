@@ -11,8 +11,9 @@ Paths under `T/` are relative to `lsms_library/countries/Tanzania/`.
 `crop_production` build is done and verified (§6, "Stage-2 build:
 verification").** Landed on the branch: tenure ruling 1, F2 and F4
 (`793012dfc`), S2-Q9 (`bb1862bbb`), S2-Q10 (`55887c4b0`) and S2-Q8
-(`041951863`); the build follows them. One question is open for the
-maintainer: the month-parser token for the original rounds (§6, "Open").
+(`041951863`); the build follows them. The month-parser token for the
+original rounds was ruled on 2026-12-22 (register it) and is built (§6,
+"Parser token: ruled and built").
 Questions are numbered S2-Q*n* so they do not collide with stage 1's Q1-Q7,
 which this ledger cites as "stage-1 Q*n*".
 
@@ -1052,7 +1053,64 @@ offenders it names do not move. Re-pinned in `s2f`; rerun `qs`.
 | cover check removed | 3 failed | `test_a_round_serves_every_harvest_record_and_sale`, the two served pins |
 | S2-Q7 price bounds removed | 2 failed, 4 errors | `test_q7_rule_names_...`; the served build stops at the guard |
 
-### Open (for the maintainer): the original rounds' months carry no parser token
+### Parser token: ruled and built (2026-12-22)
+
+**Ruling (maintainer, 2026-12-22, relayed by the coordinator after PR #2270
+opened at `1def960b5`): register it in #2270**, option (b) below; the
+86-table, 29-country one-time re-warm is accepted. Built on `1def960b5`.
+
+- **Precedent followed:** the GH #1045 internal-month registry
+  `datetime_parse._INTERNAL_MONTH_OPERANDS` ("internal operands for
+  script-path features with no canonical calendar type ... keep these at
+  the exact country, logical wave and table, not CALENDAR_TABLES"), where
+  Tanzania 2019-20 and 2020-21 (4A, 6A, 6B), Malawi 2016-17, Mali, Niger,
+  Ethiopia `crop_production` and Uganda `shocks` are already registered.
+  Not the `CALENDAR_TABLES` / `@build_transform(tables=...)` route: that is
+  for tables with a canonical calendar column, and `harvest_month` is a
+  month code. `internal_month_operand_fingerprint` is unchanged.
+- **Entries:** `2008-09` (`s4aq11_2`, `s4bq11_2`, `s6aq7_mthend`,
+  `s6bq7_mthend`), `2010-11` (`ag4a_11_2`, `ag4b_11_2`, `ag6a_07_4`,
+  `ag6b_07_4`), `2012-13` and `2014-15` (`ag4a_24_2`, `ag4b_24_2`,
+  `ag6a_07_4`, `ag6b_07_4`); the modern two gain `ag4b_24_2` (appended).
+  Keyed by LOGICAL wave, because `Wave._input_hash` passes `self.year`.
+- **Strict receipts, unchanged for rounds 1-4:** `_strict_date_consumer`
+  maps a request's waves through `wave_folder_map` to `2008-15`, which no
+  entry names, so no receipt is demanded; 2014-15 files two reports per
+  column (Refresh, Extended), and a receipt demands exactly one.
+  `_prepared_crop_month_reports` keys on the physical folder too. The
+  modern `ag4b_24_2` becomes a strict receipt.
+- **Tests:** `test_gh1045_parse_datetime.py::TestScopedTag::
+  test_every_spec_and_script_call_is_on_the_tables_list` (the registry pin;
+  the four rounds map to the one `2008-15` script, checked against
+  `_round_columns`; the modern 4B month against each script's
+  `modern_crop_production` call). `test_gh1045_tanzania_harvest_month.py`:
+  a no-op `parse_datetime` edit moves exactly the six Tanzania crop wave
+  hashes, the Tanzania crop country hash, Malawi 2016-17's crop owner and
+  aggregate, and `btf('interview_date')`, while Tanzania `plot_features` and
+  `sample`, Malawi 2019-20 crop and `plot_features` and `btf('crop_production')` stay;
+  a no-op `assign_datetime` edit moves only `btf('interview_date')`. The
+  empty-receipt-writer test now expects 2014-15 crop to move as well
+  (`internal_month_operand_fingerprint` folds the writer into every
+  registered Tanzania crop wave; conservative). `test_gh1045_tanzania_crop_make_scope.py`:
+  the modern operand tuple gains 4B; the bounded-writer case uses the
+  physical folder `2008-15`, and the strict case passes the real folder map.
+- **Hash probe** (`htok`, `1def960b5` + the change, against `hdev` at
+  development `e4b80dc3b`): 87 of 563 table and 394 of 2,365 wave hashes,
+  29 countries; `btf` 2 of 47 (`interview_date`, `<all>`); `fwimp` 2 of 38
+  (Ethiopia, Tanzania). Per country: `interview_date` in Albania,
+  Azerbaijan, Benin, Burkina Faso, Cambodia, CotedIvoire, Ethiopia,
+  GhanaLSS, Guinea-Bissau, Guyana, India, Iraq, Kosovo, Liberia, Malawi,
+  Mali, Nepal, Niger, Nigeria, Pakistan, Peru, Senegal, Serbia, South
+  Africa, Tajikistan, Tanzania, Timor-Leste, Togo and Uganda; plus
+  `household_roster` in Burkina Faso, Mali and Niger; `crop_production` in
+  Malawi, Mali and Niger; Uganda `shocks`; all 27 Tanzania tables; all 26
+  Ethiopia tables. The token alone (`hmrg` at `7bf0ff3ae` against `htok`):
+  62 tables, 244 waves, the same 29 countries (Tanzania 2 tables, 12
+  waves). Against the prediction (86 of 559, 389 of 2,345, at `hs2b`):
+  +1 table and +5 waves, all Ethiopia `crop_disposition`, which development
+  added (#2237).
+
+The question as it was put:
 
 The modern 4A, 6A and 6B month columns are listed in
 `datetime_parse._INTERNAL_MONTH_OPERANDS`, which folds a parser-version
@@ -1220,10 +1278,20 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   absent), 0 failed.
 > - Under `LSMS_BUILD_BACKEND=make` the build serves the same 89,177-row
 >   frame as the default backend.
-> - Hashes, development `e4b80dc3b` against the merged head `7bf0ff3ae`:
->   27 of 563 table and 162 of 2,365 wave hashes move, all Tanzania; 0 of
->   47 `build_transforms_fingerprint`; 1 of 38
->   `framework_imports_fingerprint` (Tanzania).
+> - **Cost, cache hashes, against development `e4b80dc3b`:** 87 of 563
+>   table and 394 of 2,365 wave hashes move, in 29 countries, a one-time
+>   re-warm when this merges. Without the parser token, stage 2 alone moves
+>   27 tables and 162 wave hashes, all Tanzania. The token (its own effect:
+>   62 tables, 244 waves) adds every country's `interview_date` (28
+>   countries), all 26 Ethiopia tables (through
+>   `framework_imports_fingerprint`), `household_roster` in Burkina Faso,
+>   Mali and Niger, `crop_production` in Malawi, Mali and Niger, and Uganda
+>   `shocks`: each carries the parser's fingerprint, and the registry is a
+>   constant inside it. `build_transforms_fingerprint` 2 of 47
+>   (`interview_date` and the registry-wide probe);
+>   `framework_imports_fingerprint` 2 of 38 (Ethiopia, Tanzania). The
+>   prediction was 86 of 559; the extra table is Ethiopia's
+>   `crop_disposition` (five waves), new on development.
 > - #1831 on real data, merged head: a `['2008-09']` or `['2020-21']`
 >   request held at its write while an all-waves request publishes leaves
 >   the six-wave file (89,177 rows) in place; each folder builds as an
@@ -1245,10 +1313,14 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > S2-Q10 counts distinct `plot_id`. Whichever lands second must keep both
 > (count distinct plots among the rows that are not Farm-level).
 >
-> **Open question (for the maintainer; left as built):** the original
-> rounds' month columns and the modern `ag4b_24_2` carry no
-> parser-version token and no strict receipt. Registering them moves 86
-> tables' hashes across 29 countries (measured). Named in CONTENTS.
+> **Parser token (maintainer ruling, 2026-12-22: register it).** The
+> four rounds' month columns, and the modern `ag4b_24_2`, are registered in
+> `datetime_parse._INTERNAL_MONTH_OPERANDS`, the GH #1045 internal-month
+> registry where the modern 4A, 6A and 6B months already are. An edit to the
+> month parser now invalidates their caches. Rounds 1-4 still demand no
+> strict receipt: receipts are keyed by the physical folder `2008-15`, and
+> 2014-15 has two reports per column (Refresh, Extended). The modern
+> `ag4b_24_2` becomes a strict receipt.
 >
 > **Residuals** (in CONTENTS): the `tanzania.py` comment on acquisition
 > code 11 (the file is digest-pinned and not edited); the dead #1831 routes

@@ -136,6 +136,11 @@ def internal_date_operand_fingerprint(country: str, wave: str, table: str) -> st
 #: Internal operands for script-path features with no canonical calendar type.
 #: This includes survey-specific text carriers (Tanzania harvest months).
 #: Keep these at the exact country, logical wave and table, not CALENDAR_TABLES.
+#: Tanzania 2008-09 to 2014-15 are the four logical rounds of the one folder
+#: 2008-15 (GH #2097, ruling 2026-12-22): ``Wave._input_hash`` keys on the
+#: logical wave, so each round's crop hash carries the parser token.  Strict
+#: receipts are demanded by physical folder (``wave_folder_map``), which no
+#: entry names, so these four entries add the token and demand no receipt.
 _INTERNAL_MONTH_OPERANDS = {
     ("Ethiopia", "2011-12", "crop_production"): ("ph_s9q13_b", "pp_s4q12_a"),
     ("Ethiopia", "2013-14", "crop_production"): ("ph_s9q07_b", "pp_s4q12_a"),
@@ -153,8 +158,13 @@ _INTERNAL_MONTH_OPERANDS = {
     ("Mali", "2014-15", "crop_production"): ("s3aq07b", "s1cq11b"),
     ("Mali", "2017-18", "crop_production"): ("s7fq12b", "s11cq14b"),
     ("Niger", "2014-15", "crop_production"): ("AS02EQ06A",),
-    ("Tanzania", "2019-20", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4"),
-    ("Tanzania", "2020-21", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4"),
+    ("Tanzania", "2008-09", "crop_production"):
+        ("s4aq11_2", "s4bq11_2", "s6aq7_mthend", "s6bq7_mthend"),
+    ("Tanzania", "2010-11", "crop_production"): ("ag4a_11_2", "ag4b_11_2", "ag6a_07_4", "ag6b_07_4"),
+    ("Tanzania", "2012-13", "crop_production"): ("ag4a_24_2", "ag4b_24_2", "ag6a_07_4", "ag6b_07_4"),
+    ("Tanzania", "2014-15", "crop_production"): ("ag4a_24_2", "ag4b_24_2", "ag6a_07_4", "ag6b_07_4"),
+    ("Tanzania", "2019-20", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4", "ag4b_24_2"),
+    ("Tanzania", "2020-21", "crop_production"): ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4", "ag4b_24_2"),
     ("Uganda", "2009-10", "shocks"): ("h16q02a",),
     ("Uganda", "2010-11", "shocks"): ("h16q02a",),
     ("Uganda", "2011-12", "shocks"): ("h16q02a",),
