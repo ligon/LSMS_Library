@@ -317,10 +317,15 @@ decisions:
   # as recorded wherever the reading is in grams (item 10 of the maintainer's
   # 2026-12-21 rulings, applied here on 2026-12-22, as for Panama): the served gram readings run through 995-1003
   # with no gap at 999.  Two 2011-12 passage-1 reading-1 cells that are not
-  # in grams stay decoded, each named by a when: on an unlabelled column,
-  # because the unit cs07q05 is read as value labels by the wave script's
-  # second read and missing_codes._when_hits refuses a labelled companion
-  # whose code is not tier A.  CONTENTS.org, 2026-12-21 entry.
+  # in grams stay decoded (the Kg sugar of grappe 203, the Unite firewood of
+  # grappe 2), and since 2026-12-22 (item J (a)) grappe 2's gram petrol too,
+  # each named by a when: on an unlabelled column, because the unit cs07q05
+  # is read as value labels by the wave script's second read and
+  # missing_codes._when_hits refuses a labelled companion whose code is not
+  # tier A.  No unlabelled column names the petrol line alone among the 999s
+  # (its price, 500, is also grappe 109's rice, a gram reading beside 1,000),
+  # so grappe 2's three no-sibling 999s are one decision keyed on grappe.
+  # CONTENTS.org, 2026-12-21 entry.
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta
     variable: cs07q04
     codes: [9998]
@@ -351,14 +356,16 @@ decisions:
     codes: [999]
     meaning: missing
     tier: B
-    when: {variable: cs07q03, equals: 250}
+    when: {variable: grappe, equals: 2}
     evidence:
       - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21, item 10 (values that read as real are served), applied to the Niger 999 g community-price readings on 2026-12-22: serve them as recorded; keep the two non-gram 2011-12 passage-1 reading-1 cells decoded, the Kg sugar and the Unite firewood"
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item J (a): decode grappe 2's petrol 999 in the same when: form as its firewood, as the same fill value.  Until then the firewood alone was decoded, keyed on its price (cs07q03 = 250)"
+      - kind: mass-point
+        locator: "grappe 2 records reading-1 cs07q04 = 999 with no sibling reading on three passage-1 lines, and on no other: bois de chauffe vendu au tas (1021), 250 FCFA, unit Unite (cs07q05 = 7); essence ordinaire vendu en litre dans l'informel (2021), 500 FCFA, unit Gramme (cs07q05 = 2) although sold by the litre; electricite, prix du kwh (2271), 79 FCFA, unit missing (cs07q05 = 9).  One enumerator's fill value.  The electricity line is dropped by the wave script's missing-unit rule, so only the firewood and the petrol reach community_prices"
       - kind: impossible
-        locator: "the only passage-1 cs07q04 = 999 with price cs07q03 = 250: grappe 2, bois de chauffe vendu au tas (1021), unit Unite (cs07q05 = 7), no sibling reading; 999 heaps of firewood for 250 FCFA.  Keyed on the price because grappe 2 also holds a gram 999 (essence ordinaire, served) and cs07q05 is value labels on the label read"
+        locator: "999 heaps of firewood for 250 FCFA; 999 g of petrol for a litre price of 500 FCFA"
       - kind: documentation
-        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (the peer table)"
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (the peer table, and the 2026-12-22 J (a) note)"
   - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
     variable: cs07q05
     codes: [9997]

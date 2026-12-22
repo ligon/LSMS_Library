@@ -162,13 +162,17 @@ _COMS_14 = '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta'
 _ALI_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta'
 
 # Item 10 applied to Niger (2026-12-22): 999 stays decoded on two non-gram
-# 2011-12 P1 reading-1 cells only, each named by a when: on an UNLABELLED
-# column, because the unit cs07q05 is value labels on the wave script's
-# label read and _when_hits refuses a labelled companion whose code is not
-# tier A.  (country, file, variable, code, when variable, when code)
+# 2011-12 P1 reading-1 cells, each named by a when: on an UNLABELLED column,
+# because the unit cs07q05 is value labels on the wave script's label read
+# and _when_hits refuses a labelled companion whose code is not tier A.  Item
+# J (a), 2026-12-22 (evening): grappe 2's gram petrol 999 is decoded too, as
+# the same fill value as its firewood; no unlabelled column names it alone
+# (its price is also grappe 109's rice), so grappe 2's three no-sibling 999s
+# (firewood, petrol, and an electricity line the script drops) are one
+# decision on grappe.  (country, file, variable, code, when variable, when code)
 CONDITIONAL = [
     ('Niger', _COMS_P1, 'cs07q04', 999, 'grappe', 203),     # Kg sugar, 550 FCFA
-    ('Niger', _COMS_P1, 'cs07q04', 999, 'cs07q03', 250),    # Unite firewood
+    ('Niger', _COMS_P1, 'cs07q04', 999, 'grappe', 2),       # firewood, petrol, electricity
     # Nigeria asset ages (item I, 2026-12-22): 98 where the owner question
     # s5q2 holds its "owned in common" code 98.  s5q2 is unlabelled in all
     # three files, so the companion reads as a number on both reads.
@@ -180,7 +184,7 @@ CONDITIONAL = [
 # 999 readings served as recorded (item 10): (file, variable, held cells at
 # 999, of which served as 999 on the decoded read).
 SERVED_999 = [
-    (_COMS_P1, 'cs07q04', 8, 6),
+    (_COMS_P1, 'cs07q04', 8, 4),   # grappe 203's Kg sugar and grappe 2's three decoded
     (_COMS_P1, 'cs07q07', 2, 2),
     (_COMS_P1, 'cs07q10', 3, 3),
     (_COMS_P2, 'cs07q04', 2, 2),
@@ -358,7 +362,8 @@ def _coms_p1(labelled):
     label read (units as text).  Rows: the Kg sugar (grappe 203), the Unite
     firewood (grappe 2, 250 FCFA), the gram petrol of grappe 2 (500 FCFA),
     the gram sugar of grappe 202 (550 FCFA), the missing-unit electricity of
-    grappe 2, 9,998, and two neighbours."""
+    grappe 2, 9,998, two neighbours, and grappe 109's gram rice at the
+    petrol's price (500 FCFA), with a sibling reading of 1,000 g."""
     rows = [  # grappe, price, reading 1, unit code, readings 2 and 3
         (203, 550.0, 999.0, 1, 1002.0, 962.0),
         (2, 250.0, 999.0, 7, None, None),
@@ -368,6 +373,7 @@ def _coms_p1(labelled):
         (5, 300.0, 9998.0, 2, None, None),
         (203, 550.0, 1000.0, 1, 999.0, 999.0),
         (7, 250.0, 998.0, 7, None, None),
+        (109, 500.0, 999.0, 2, 1000.0, None),
     ]
     df = pd.DataFrame(rows, columns=['grappe', 'cs07q03', 'cs07q04', 'cs07q05',
                                      'cs07q07', 'cs07q10'])
@@ -383,20 +389,23 @@ def _coms_p1(labelled):
 
 
 @pytest.mark.parametrize('labelled', [False, True])
-def test_niger_coms_p1_decodes_only_the_two_non_gram_cells(labelled):
-    """Item 10, applied 2026-12-22: on both of the script's reads, cs07q04 =
-    999 is decoded on the Kg sugar and the Unite firewood only; the gram 999s
-    (including grappe 2's petrol and grappe 202's sugar at the same price) are
-    served, 9,998 is decoded, and readings 2 and 3 keep their 999s."""
+def test_niger_coms_p1_decodes_the_kg_sugar_and_grappe_2(labelled):
+    """Item 10, applied 2026-12-22, and item J (a) that evening: on both of
+    the script's reads, cs07q04 = 999 is decoded on the Kg sugar and on
+    grappe 2's three no-sibling lines (firewood, petrol, electricity); the
+    other gram 999s (grappe 202's sugar at the same price as grappe 203's,
+    grappe 109's rice at the petrol's price) are served, 9,998 is decoded,
+    and readings 2 and 3 keep their 999s."""
     raw = _coms_p1(labelled)
     out, _, reports = mc.decode(raw, 'Niger', _COMS_P1)
-    assert out['cs07q04'].isna().tolist() == [True, True, False, False, False, True, False, False]
-    assert out['cs07q04'].dropna().tolist() == [999.0, 999.0, 999.0, 1000.0, 998.0]
+    assert out['cs07q04'].isna().tolist() == [True, True, True, False, True, True,
+                                              False, False, False]
+    assert out['cs07q04'].dropna().tolist() == [999.0, 1000.0, 998.0, 999.0]
     assert out['cs07q07'].tolist()[6] == 999.0 and out['cs07q10'].tolist()[6] == 999.0
     hits = sorted((r['variable'], r['code'], r['cells']) for r in reports
                   if r['variable'] == 'cs07q04')
-    # One report per decision: the two conditional 999s, then 9,998.
-    assert hits == [('cs07q04', 999, 1), ('cs07q04', 999, 1), ('cs07q04', 9998, 1)]
+    # One report per decision: grappe 203's 999, grappe 2's three, then 9,998.
+    assert hits == [('cs07q04', 999, 1), ('cs07q04', 999, 3), ('cs07q04', 9998, 1)]
 
 
 def test_niger_unit_keyed_when_would_be_refused():
@@ -409,7 +418,7 @@ def test_niger_unit_keyed_when_would_be_refused():
     with pytest.raises(mc.MissingCodeConfigError, match='value labels'):
         mc._when_hits(_coms_p1(True), spec, unit_keyed, 'Niger', _COMS_P1)
     assert mc._when_hits(_coms_p1(False), spec, unit_keyed, 'Niger', _COMS_P1).tolist() == \
-        [True, False, False, False, False, False, True, False]
+        [True, False, False, False, False, False, True, False, False]
 
 
 @pytest.mark.parametrize('file', [_COMS_P2, _COMS_14, _ALI_P1])
@@ -438,8 +447,9 @@ def test_niger_999_readings_are_served(file):
 @pytest.mark.requires_s3
 def test_niger_held_999_cells_served_and_conditional():
     """On the held files: each 999 count, the cells still 999 after the
-    decode, and the two conditional cells decoded on BOTH reads (the label
-    read must not raise)."""
+    decode, and the conditional cells (grappe 203's Kg sugar; grappe 2's
+    firewood, petrol and electricity) decoded on BOTH reads (the label read
+    must not raise)."""
     from lsms_library.local_tools import get_dataframe
     for file, var, held, served in SERVED_999:
         path = countries_root() / 'Niger' / file
@@ -451,20 +461,26 @@ def test_niger_held_999_cells_served_and_conditional():
             assert int(got[col].eq(999).sum()) == served, (file, var, cats)
     path = countries_root() / 'Niger' / _COMS_P1
     native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
-    want = native['cs07q04'].eq(999) & (native['grappe'].eq(203) | native['cs07q03'].eq(250))
-    assert int(want.sum()) == 2
-    assert sorted(native.loc[want, 'cs07q05'].tolist()) == [1.0, 7.0]   # Kilogramme, Unite
+    want = native['cs07q04'].eq(999) & (native['grappe'].eq(203) | native['grappe'].eq(2))
+    assert int(want.sum()) == 4
+    # Kilogramme; Gramme (petrol); Unite (firewood); missing (electricity)
+    assert sorted(native.loc[want, 'cs07q05'].tolist()) == [1.0, 2.0, 7.0, 9.0]
+    # The petrol's price names one other 999, a served gram reading (rice).
+    rice = native['cs07q04'].eq(999) & native['cs07q03'].eq(500) & ~native['grappe'].eq(2)
+    assert native.loc[rice, ['grappe', 'cs07q05', 'cs07q07']].values.tolist() == [[109, 2.0, 1000.0]]
     for cats in (False, True):
         got = get_dataframe(path, convert_categoricals=cats)
         assert got.loc[want, 'cs07q04'].isna().all()
-        assert int(got['cs07q04'].isna().sum() - native['cs07q04'].isna().sum()) == 2 + 2  # + 9,998
+        assert (got.loc[rice, 'cs07q04'] == 999).all()
+        assert int(got['cs07q04'].isna().sum() - native['cs07q04'].isna().sum()) == 4 + 2  # + 9,998
 
 
 @pytest.mark.requires_s3
 def test_niger_community_prices_serve_999_grams():
-    """The built table: 999 g readings are served (2011-12 19, one fewer than
-    the 20 native gram cells because P2 rows 13540 and 13541 are the same
-    line; 2014-15 8), and no Kg or Unite reading of 999 is served."""
+    """The built table: 999 g readings are served (2011-12 18: the 20 native
+    gram cells, less P2 rows 13540 and 13541, which are the same line, and
+    less grappe 2's petrol, decoded under item J (a) on 2026-12-22; 2014-15
+    8), and no Kg or Unite reading of 999 is served."""
     import warnings
     import lsms_library as ll
     with warnings.catch_warnings():
@@ -473,7 +489,8 @@ def test_niger_community_prices_serve_999_grams():
     flat = df.reset_index()
     at = flat[flat['Quantity'].eq(999)]
     got = at.groupby(['t', 'u']).size().to_dict()
-    assert got == {('2011-12', 'Gramme'): 19, ('2014-15', 'Gramme'): 8}, got
+    assert got == {('2011-12', 'Gramme'): 18, ('2014-15', 'Gramme'): 8}, got
+    assert not at['u'].isna().any()   # the missing-unit electricity 999 is not served
     assert not flat['Quantity'].isin([9998, 9997]).any()
 
 

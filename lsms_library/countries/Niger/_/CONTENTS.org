@@ -6043,7 +6043,7 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
 | =2021-22/Data/s16c_me_ner2021.dta= | =s16cq16c= | 999 | =crop_production.Quantity_kg= | 2021-22 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 9,998 | =community_prices.Quantity= | 2011-12 | 2 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =grappe= = 203 | =community_prices.Quantity= | 2011-12 | 1 |
-| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =cs07q03= = 250 | =community_prices.Quantity= | 2011-12 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =grappe= = 2 | =community_prices.Quantity= | 2011-12 | 2 (3 source lines) |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q05= | 9,997 | =community_prices.Quantity= | 2014-15 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q03= | 99 | =assets.Quantity= | 2011-12 | 21 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta= | =MS07Q03= | 99 | =assets.Quantity= | 2014-15 | 2 |
@@ -6109,6 +6109,17 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   (grappe 2 also holds the gram 999 of =essence ordinaire=, which is served).
   The 999 cells with the unit missing (3: =electricite=, =huile d'arachide=,
   =mil=) are dropped by the script's missing-unit rule either way.
+  [Changed 2026-12-22 (evening), maintainer ruling on GH #2161 item J (a):
+  grappe 2's petrol is decoded too, as the same fill value.  No unlabelled
+  column names it alone among the 999s: its price (500 FCFA) is also grappe
+  109's =riz thailandais=, 999 g beside a sibling 1,000 g, a real reading,
+  and the labelled item, variety and unit codes are refused on the label
+  read.  So the firewood's price key is replaced by one decision on =grappe=
+  = 2, which names exactly grappe 2's three no-sibling 999s: the firewood,
+  the petrol and the electricity.  The electricity line is dropped by the
+  missing-unit rule, so the served change is the petrol alone: 2011-12 serves
+  18 readings of 999 g, not 19 (=tests/test_gh2161_census_code_values.py=).
+  The curated decision count does not move (one decision replaces one).]
 
   The peer table.  Native 999 cells, 33: 28 in grams, 1 =Kilogramme=, 1
   =Unite=, 3 unit missing.  20 of the 28 gram cells have a sibling reading of
@@ -6130,8 +6141,11 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   13541 are the same line.  Open, not decided: grappe 2 records reading-1 999
   with no sibling on three lines (firewood, =essence ordinaire= by the litre
   priced in grams, =electricite= per kWh), which looks like one enumerator's
-  fill value; the gram one is served under the ruling's letter.  And the
-  grappe-203 sugar line still serves 1,002 and 962 as =Kg=.
+  fill value; the gram one is served under the ruling's letter.  [Decoded
+  since 2026-12-22 (evening), GH #2161 item J (a); see the note above.]  And
+  the grappe-203 sugar line still serves 1,002 and 962 as =Kg= (item J (b):
+  served as recorded; the unit repair is its own issue, drafted in the
+  ledger).
 
 - =food_acquired= P1 =ms13q03a= 999 (the neighbourhood test the ruling asked
   for): the cell is 999 g of tourteaux d'arachides for 300 FCFA.  The P1 gram
