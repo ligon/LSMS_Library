@@ -2364,7 +2364,9 @@ Columns:
       optional: true
       note: |
         Valued calls only.  Why a row has no `Value`, the first that
-        applies: `not_reported` (the Response is not `reported`),
+        applies: `contradicts_gate` (the amount contradicts its gate; no
+        ruling says which to believe, so it neither is valued nor donates),
+        `not_reported` (coded, gate-yes-blank or blank: no amount),
         `quantity_zero_kg_positive` (a 0 beside positive instrument
         kilograms), `no_quantity`, `sale_value_missing`,
         `quantity_implausibly_high` / `quantity_implausibly_low` (Site Q

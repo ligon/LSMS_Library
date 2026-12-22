@@ -46,8 +46,11 @@ What a valued call adds, per row
 Donors (rulings Q6 (a) and (b))
 -------------------------------
 A donor is a sold row with ``Response = 'reported'``, a positive quantity and a
-positive value.  A sale Site Q flags on ``Quantity``, ``Quantity_kg`` (either
-tail) or ``Value`` (upper tail) never donates (GH #2263).  A per-unit donor
+positive value.  A ``contradicts-gate`` row (an amount beside a gate No, or a 0
+beside a Yes) neither donates nor is valued: no ruling says which answer to
+believe, so it is counted (``contradicts_gate``; not ruled).  A sale Site Q
+flags on ``Quantity``, ``Quantity_kg`` (either tail) or ``Value`` (upper tail)
+never donates (GH #2263).  A per-unit donor
 needs a usable unit (``quantity_audit._usable_units``) that is not the
 country's catch-all (#2261's ``PRICE_IMPLIED_CATCH_ALL_UNITS``, read once it
 exists, never copied).  A per-kilogram donor needs kilograms and must not carry
@@ -58,6 +61,11 @@ the F4 sack signature (:func:`f4_signature`).  A use row whose ``Quantity`` or
 Not built here, by ruling: the state-conversion rung (Q3, design returned for a
 ruling; its rows are counted under ``no_sale_in_state``) and the food-purchase
 rung (Q5, design points returned for a ruling).
+
+:func:`gross_output_check` (ruling Q7 (a) with (i)) adds a valued frame up per
+household-crop, puts each in #2015's population from the served
+``harvest_finished`` / ``harvest_recorded`` flags, and reports the unvalued
+remainder.  It changes nothing.
 """
 from __future__ import annotations
 
@@ -87,7 +95,8 @@ VALUATION_SOURCES = ('reported', 'zero', 'own_sale_unit', 'own_sale_kg',
 
 #: Why a row is not valued (``valuation_withheld``); partitions the ``none`` rows.
 WITHHELD_REASONS = (
-    'not_reported',            # coded, gate-yes-blank, blank, contradicts-gate
+    'not_reported',            # coded, gate-yes-blank, blank: no amount is known
+    'contradicts_gate',        # an amount that contradicts its gate (not ruled; not valued)
     'quantity_zero_kg_positive',  # a recorded 0 beside positive instrument kilograms
     'no_quantity',             # reported, but no quantity (a loss as a share only)
     'sale_value_missing',      # a sold quantity with no value
@@ -510,7 +519,9 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     sold_crop = set(zip(t[donor], crop[donor]))
     sold_state = set(zip(t[donor], crop[donor], state[donor]))
     for k in np.flatnonzero(unvalued):
-        if not reported[k]:
+        if resp[k] == 'contradicts-gate':
+            why = 'contradicts_gate'
+        elif not reported[k]:
             why = 'not_reported'
         elif zero_kg_positive[k]:
             why = 'quantity_zero_kg_positive'
@@ -549,12 +560,13 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     record = _record(
         valuation, t, use, vsource, value, withheld, kg_source, fill_kg,
         donors={'sales_priced': priced_sale, 'per_unit': donor_u, 'per_kg': donor_k,
+                'f4_signature': priced_sale & f4,
                 'excluded_site_q': priced_sale & ~donor,
                 'excluded_catch_all_unit': donor & catch_all,
                 'excluded_f4_kg': donor & has_kg & f4},
         catch_labels=catch_labels, catch_known=catch_known, rungs=list(geo))
     out.attrs[ATTRS_KEY] = {name: record}
-    _file_inputs(name, flat, crop_col, q, kg, kg_source, value, vsource, vlevel,
+    _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
                  price, basis, ncell)
     counts = {key: int(np.sum(vsource == src)) for src, key in DERIVATION_KEYS.items()
               if src != 'metric'}
@@ -618,51 +630,54 @@ def merge_attrs(frames: Iterable[Any]) -> dict[str, Any]:
 
 _INPUTS: dict[tuple[str, str], pd.DataFrame] = {}
 
-_INPUT_COLUMNS = ('country', 't', 'i', 'crop', 'use', 'u', 'condition', 'Quantity',
-                  'Quantity_kg', 'KgSource', 'Value', 'ValuationSource', 'valuation_level',
-                  'valuation_price', 'valuation_basis', 'valuation_sales')
+_INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Value',
+                  'ValuationSource', 'valuation_level', 'valuation_price',
+                  'valuation_basis', 'valuation_sales')
 
 
-def _file_inputs(country, flat, crop_col, q, kg, kg_source, value, vsource, vlevel,
+def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
                  price, basis, ncell):
     derived = kg_source == 'metric'
     for src in DERIVATION_KEYS:
         if src != 'metric':
             derived = derived | (vsource == src)
     pos = np.flatnonzero(derived)
-    frame = pd.DataFrame({
-        'country': country,
-        't': flat['t'].to_numpy(dtype=object)[pos],
-        'i': flat['i'].to_numpy(dtype=object)[pos],
-        'crop': flat[crop_col].to_numpy(dtype=object)[pos],
-        'use': flat['use'].to_numpy(dtype=object)[pos],
-        'u': (flat['u'].to_numpy(dtype=object)[pos] if 'u' in flat else None),
-        'condition': (flat['condition'].to_numpy(dtype=object)[pos]
-                      if 'condition' in flat else None),
+    keys = [name for name in df.index.names if name is not None]
+    data = {'country': country}
+    for name in keys:
+        data[name] = flat[name].to_numpy(dtype=object)[pos]
+    for name in ('u', 'condition'):
+        data[name] = flat[name].to_numpy(dtype=object)[pos] if name in flat else None
+    data.update({
         'Quantity': q[pos], 'Quantity_kg': kg[pos], 'KgSource': kg_source[pos],
         'Value': value[pos], 'ValuationSource': vsource[pos], 'valuation_level': vlevel[pos],
         'valuation_price': price[pos], 'valuation_basis': basis[pos],
-        'valuation_sales': ncell[pos]}, columns=list(_INPUT_COLUMNS))
+        'valuation_sales': ncell[pos]})
+    frame = pd.DataFrame(data, columns=['country'] + keys + list(_INPUT_COLUMNS))
     for wave in pd.unique(flat['t'].astype(str)):
         _INPUTS[(country, str(wave))] = frame[frame['t'].astype(str) == str(wave)].reset_index(drop=True)
 
 
-def valuation_inputs(wave=None) -> pd.DataFrame:
+def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
     """``inputs`` callable of every ``::crop_disposition::value-*`` / ``kg-*`` entry.
 
     One row per use row the latest ``crop_disposition(valuation=...)`` call of
-    this process valued or gave kilograms, for each country and wave -- every
-    country, so filter on ``country`` (and on ``ValuationSource`` / ``KgSource``
-    for one entry).  The frame holds the served keys, the quantity, the
+    this process valued or gave kilograms, for *country* (every country when
+    called directly without one; ``Country.derivation_inputs`` passes its own)
+    and *wave*.  The rows carry the served frame's own index levels (``(t, v, i,
+    crop, use)`` in EHCVM, ``(i, t, v, j, production_obs, use)`` in Ethiopia),
+    so they join to the served rows; then the unit and state, the quantity, the
     kilograms and where they came from, the value, the rung, its geography, the
     unit or kilogram price applied and the number of sales in the serving cell
     (NA for a household's own price).  The donors are the served sold rows of
     the same wave (module docstring).  Household ids are the served, walked
-    ids, so the frame is flagged ``id_converted``.
+    ids, so the frame is flagged ``id_converted``.  Empty before a valued call.
     """
-    frames = [f for (_, w), f in sorted(_INPUTS.items()) if wave is None or str(w) == str(wave)]
+    frames = [f for (c, w), f in sorted(_INPUTS.items())
+              if (wave is None or str(w) == str(wave))
+              and (country is None or str(c) == str(country))]
     out = (pd.concat(frames, ignore_index=True) if frames
-           else pd.DataFrame(columns=list(_INPUT_COLUMNS)))
+           else pd.DataFrame(columns=['country', 't', 'i', 'use'] + list(_INPUT_COLUMNS)))
     out.attrs['id_converted'] = True
     return out
 
@@ -719,3 +734,235 @@ def settle_derivations(result: pd.DataFrame, country: str, counts: Mapping[str, 
     else:
         result.attrs.pop(DERIVATIONS_KEY, None)
     return result
+
+
+# ---------------------------------------------------------------------------
+# the gross-output check (GH #2015; ruling Q7 (a) with (i), 2026-12-22)
+# ---------------------------------------------------------------------------
+
+#: ``attrs`` key of :func:`gross_output_check`'s summary.
+GROSS_OUTPUT_ATTRS_KEY = 'crop_gross_output'
+
+#: Responses whose amount is not known.  ``coded`` and ``gate-yes-blank`` by
+#: ruling Q7 (2026-12-22); ``blank`` (no amount, no gate) and
+#: ``contradicts-gate`` (an amount its own gate denies) by this module's
+#: reading of the same rule: an unknown part makes a total unknown.
+UNKNOWN_RESPONSES = ('coded', 'gate-yes-blank', 'blank', 'contradicts-gate')
+
+#: #2015's filter excludes these (stage 1, ``test_2015_filter_from_the_served_frame``).
+_FILTER_EXCLUDES = ('coded', 'gate-yes-blank', 'contradicts-gate')
+
+#: ``crop_production``'s key on a harvest derived from the uses (stage 1, I2).
+_DERIVED_HARVEST = 'harvest-from-dispositions'
+
+
+class GrossOutputCheckError(ValueError):
+    """A frame :func:`gross_output_check` cannot judge."""
+
+
+def _group_keys(flat: pd.DataFrame) -> list[str]:
+    return (['country'] if 'country' in flat.columns else []) + ['t', 'i', _crop_axis(flat)]
+
+
+def gross_output_check(crop_disposition: pd.DataFrame,
+                       crop_production: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per ``(t, i, crop)``: what the valued uses add up to, and the gap.
+
+    *crop_disposition* is a ``crop_disposition(valuation='sale_price')`` frame
+    (a Country frame, or a Feature frame with its ``country`` level) carrying
+    the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
+    EHCVM-2 Mali and Burkina Faso).  A frame without them is refused: Ethiopia
+    waits for ruling Q8-5, and its crops cannot be put in #2015's population.
+
+    ``population``
+        #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
+        where every s16c line of the record is finished, none records a harvest
+        quantity, a use is positive and none is coded, gate-yes-blank or
+        contradicts its gate; the positive uses are in one unit or in several.
+        ``other`` otherwise.
+    ``parts`` / ``parts_valued`` / ``parts_kg``
+        The use rows that are not a known zero (a ``gate-no``, or a reported 0
+        with no kilograms) and, of those, the ones carrying a ``Value`` /
+        ``Quantity_kg`` the survey or a valuation rung gave a reported use.  A
+        known zero contributes 0 and never makes a crop partial.  A use whose
+        amount is unknown (:data:`UNKNOWN_RESPONSES`) is a part that is never
+        valued.
+    ``value_class`` / ``kg_class``
+        ``full`` (every part valued), ``partial`` or ``none``.
+    ``Value_total`` / ``Quantity_kg_total``
+        The sum over the uses where the class is ``full``; NA otherwise.
+        ``Value_known`` / ``Quantity_kg_known`` are the sums over the valued
+        parts, a lower bound, never NA.
+    ``Quantity_total`` / ``u_total``
+        The native sum where every positive use is in one unit and no amount is
+        unknown (stage 1's I2 sum), else NA.
+    ``derived_Quantity`` / ``derived_u`` / ``derived_Quantity_kg`` / ``matches_derived``
+        With *crop_production*: its harvest derived from the uses
+        (``harvest-from-dispositions``), a comparator only, and whether the
+        one-unit sum equals it.
+
+    ``attrs['crop_gross_output']`` = ``{country: {wave: {population: summary}}}``
+    with the class counts and, per population, the gap (ruling Q7 (i)): the
+    parts not valued, their native quantities by unit, and the share of the
+    parts' kilograms that sits on unvalued parts.  Nothing is changed.
+    """
+    df = crop_disposition
+    if 'ValuationSource' not in df.columns:
+        raise GrossOutputCheckError(
+            "gross_output_check needs a valued frame: "
+            "crop_disposition(valuation='sale_price')")
+    if not {'harvest_finished', 'harvest_recorded'} <= set(df.columns):
+        raise GrossOutputCheckError(
+            "gross_output_check needs crop_disposition's harvest_finished / "
+            "harvest_recorded (ruling Q7 (a): Mali and Burkina Faso 2021-22); "
+            "Ethiopia waits for ruling Q8-5")
+    flat = df.reset_index()
+    if 'country' in flat.columns:
+        empty = [str(c) for c, g in flat.groupby('country', observed=True)
+                 if g['harvest_finished'].isna().all() and g['harvest_recorded'].isna().all()]
+        if empty:
+            raise GrossOutputCheckError(
+                f"gross_output_check: {empty} carry no harvest_finished / "
+                f"harvest_recorded; Ethiopia waits for ruling Q8-5")
+        names = None
+    else:
+        record = df.attrs.get(ATTRS_KEY)
+        names = next(iter(record)) if isinstance(record, Mapping) and len(record) == 1 else None
+    keys = _group_keys(flat)
+    resp = _strings(flat['Response'])
+    q = _floats(flat, 'Quantity')
+    kg = _floats(flat, 'Quantity_kg')
+    value = _floats(flat, 'Value')
+    reported = resp == 'reported'
+    unknown = np.isin(resp, UNKNOWN_RESPONSES)
+    known_zero = (resp == 'gate-no') | (reported & (q == 0) & ~(np.isfinite(kg) & (kg > 0)))
+    part = ~known_zero
+    valued = part & reported & np.isfinite(value)
+    with_kg = part & reported & np.isfinite(kg)
+    positive = reported & np.isfinite(q) & (q > 0)
+    u = _strings(flat['u']) if 'u' in flat else np.full(len(flat), '', dtype=object)
+    work = flat[keys].copy()
+    work = work.assign(
+        _part=part, _valued=valued, _kg=with_kg, _unknown=unknown,
+        _value=np.where(valued, value, 0.0), _kgv=np.where(with_kg, kg, 0.0),
+        _q=np.where(positive, q, 0.0), _u=np.where(positive, u, None),
+        _pos_any=np.nan_to_num(q, nan=0.0) > 0,
+        _bad=np.isin(resp, _FILTER_EXCLUDES),
+        _done=flat['harvest_finished'].astype('boolean').eq(True).fillna(False).to_numpy(dtype=bool),
+        _rec=flat['harvest_recorded'].astype('boolean').fillna(True).to_numpy(dtype=bool),
+        _unvalued_q=np.where(part & ~valued & positive, q, 0.0),
+        _unvalued_kg=np.where(part & ~valued & with_kg, kg, 0.0))
+    g = work.groupby(keys, observed=True, sort=True, dropna=False)
+    out = pd.DataFrame({
+        'uses': g.size(),
+        'parts': g['_part'].sum(),
+        'parts_valued': g['_valued'].sum(),
+        'parts_kg': g['_kg'].sum(),
+        'unknown': g['_unknown'].sum(),
+        'units': g['_u'].nunique(),
+        'unit': g['_u'].first(),
+        'Value_known': g['_value'].sum(),
+        'Quantity_kg_known': g['_kgv'].sum(),
+        'Quantity_positive': g['_q'].sum(),
+        'done': g['_done'].all(),
+        'recorded': g['_rec'].any(),
+        'pos': g['_pos_any'].any(),
+        'bad': g['_bad'].any(),
+    })
+    def klass(n_ok):
+        return np.where(n_ok == out['parts'], 'full', np.where(n_ok == 0, 'none', 'partial'))
+    out['value_class'] = pd.array(klass(out['parts_valued']), dtype='string')
+    out['kg_class'] = pd.array(klass(out['parts_kg']), dtype='string')
+    filt = out['done'] & ~out['recorded'] & out['pos'] & ~out['bad']
+    out['population'] = pd.array(
+        np.where(filt & (out['units'] == 1), 'one-unit',
+                 np.where(filt & (out['units'] > 1), 'multi-unit', 'other')), dtype='string')
+    full_v = out['value_class'] == 'full'
+    full_k = out['kg_class'] == 'full'
+    out['Value_total'] = pd.array(np.where(full_v, out['Value_known'], np.nan), dtype='Float64')
+    out['Quantity_kg_total'] = pd.array(np.where(full_k, out['Quantity_kg_known'], np.nan),
+                                        dtype='Float64')
+    one = (out['units'] == 1) & (out['unknown'] == 0)
+    out['Quantity_total'] = pd.array(np.where(one, out['Quantity_positive'], np.nan),
+                                     dtype='Float64')
+    out['u_total'] = pd.array(np.where(one, out['unit'], None), dtype='string')
+    gap = {'unvalued_q': g['_unvalued_q'].sum(), 'unvalued_kg': g['_unvalued_kg'].sum()}
+    if crop_production is not None:
+        out = _join_derived(out, crop_production, keys)
+    summary = _gross_output_summary(out, work, keys, gap, names)
+    out = out.drop(columns=['unit', 'Quantity_positive', 'done', 'recorded', 'pos', 'bad'])
+    out.attrs[GROSS_OUTPUT_ATTRS_KEY] = summary
+    return out
+
+
+def _join_derived(out: pd.DataFrame, cp: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+    flat = cp.reset_index()
+    if 'Derivation' not in flat.columns:
+        raise GrossOutputCheckError("crop_production carries no Derivation column")
+    crop = _crop_axis(flat)
+    derived = flat[flat['Derivation'].astype('string')
+                   .str.contains(_DERIVED_HARVEST, regex=False).fillna(False)]
+    cp_keys = [k if k != keys[-1] else crop for k in keys]
+    d = derived.groupby(cp_keys, observed=True, dropna=False).agg(
+        derived_Quantity=('Quantity', 'first'), derived_u=('u', 'first'),
+        **({'derived_Quantity_kg': ('Quantity_kg', 'first')} if 'Quantity_kg' in derived else {}))
+    d.index = d.index.set_names(keys)
+    out = out.join(d, how='left')
+    dq = pd.to_numeric(out['derived_Quantity'], errors='coerce').astype('Float64')
+    out['derived_Quantity'] = dq
+    out['derived_u'] = out['derived_u'].astype('string')
+    tot = out['Quantity_total']
+    close = (dq - tot).abs() <= 1e-9 * dq.abs().clip(lower=1.0)
+    out['matches_derived'] = (close & (out['derived_u'] == out['u_total'])).astype('boolean')
+    return out
+
+
+def _gross_output_summary(out, work, keys, gap, name) -> dict[str, Any]:
+    summary: dict[str, Any] = {}
+    flat = out.reset_index()
+    flat['_unvalued_q'] = gap['unvalued_q'].to_numpy()
+    flat['_unvalued_kg'] = gap['unvalued_kg'].to_numpy()
+    # native quantities of unvalued positive parts, by unit, per crop's population
+    pop_of = flat.set_index(keys)['population']
+    rows = work[work['_part'] & ~work['_valued'] & (work['_q'] > 0)]
+    by_unit = rows.assign(population=pop_of.reindex(
+        pd.MultiIndex.from_frame(rows[keys])).to_numpy())
+    countries = (flat['country'].astype(str).unique() if 'country' in flat else [name or '?'])
+    for c in countries:
+        fc = flat[flat['country'].astype(str) == c] if 'country' in flat else flat
+        bc = by_unit[by_unit['country'].astype(str) == c] if 'country' in by_unit else by_unit
+        waves: dict[str, Any] = {}
+        for w in sorted(fc['t'].astype(str).unique()):
+            fw = fc[fc['t'].astype(str) == w]
+            bw = bc[bc['t'].astype(str) == w]
+            pops = {}
+            for pop in ('one-unit', 'multi-unit', 'other'):
+                fp = fw[fw['population'] == pop]
+                bp = bw[bw['population'] == pop]
+                kg_parts = float(fp['Quantity_kg_known'].sum())
+                rec = {
+                    'crops': int(len(fp)),
+                    'value_class': {k: int(n) for k, n in fp['value_class'].value_counts().items()},
+                    'kg_class': {k: int(n) for k, n in fp['kg_class'].value_counts().items()},
+                    'parts': int(fp['parts'].sum()),
+                    'parts_valued': int(fp['parts_valued'].sum()),
+                    'parts_kg': int(fp['parts_kg'].sum()),
+                    'Value_known': float(fp['Value_known'].sum()),
+                    'Value_total_full': float(fp['Value_total'].sum(skipna=True)),
+                    'gap': {
+                        'parts_unvalued': int(fp['parts'].sum() - fp['parts_valued'].sum()),
+                        'unvalued_quantity_by_unit': {
+                            str(k): float(v) for k, v in
+                            bp.groupby('_u', dropna=False)['_q'].sum().items()},
+                        'unvalued_kg': float(fp['_unvalued_kg'].sum()),
+                        'unvalued_kg_share': (float(fp['_unvalued_kg'].sum()) / kg_parts
+                                              if kg_parts > 0 else None),
+                    },
+                }
+                if 'matches_derived' in fp:
+                    rec['derived'] = int(fp['derived_Quantity'].notna().sum())
+                    rec['matches_derived'] = int(fp['matches_derived'].fillna(False).sum())
+                pops[pop] = rec
+            waves[w] = pops
+        summary[c] = waves
+    return summary

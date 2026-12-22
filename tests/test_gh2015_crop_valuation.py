@@ -51,7 +51,8 @@ def frame(rows):
     for col in ('Quantity', 'Quantity_kg', 'Value'):
         df[col] = df[col].astype('Float64')
     for col in ('u', 'condition', 'Response', 'source_variable'):
-        df[col] = df[col].astype('string')
+        if col in df:
+            df[col] = df[col].astype('string')
     return df.set_index(INDEX)
 
 
@@ -186,7 +187,10 @@ def test_served_values_are_never_changed_and_zeros_are_zeros():
         row('c', 'sold', 3.0, 'Tas', value=70.0, response='contradicts-gate'),
         row('b', 'sold', None, None, value=55.0, response='blank'),
         row('z', 'consumed', 0.0, 'Kg', kg=4.0),          # a 0 beside positive kilograms
-        row('k', 'consumed', None, None, response='coded')]
+        row('k', 'consumed', None, None, response='coded'),
+        row('x', 'stored', 4.0, 'Tas', response='contradicts-gate'),
+        row('x', 'sold', 2.0, 'Tas', value=1e6, response='contradicts-gate'),
+        row('y', 'stored', 1.0, 'Tas')]
     df = frame(rows)
     out = V.value_disposition(FakeCountry(), df)
     for col in df.columns:
@@ -203,6 +207,10 @@ def test_served_values_are_never_changed_and_zeros_are_zeros():
     assert pd.isna(z['Value']) and z['valuation_withheld'] == 'quantity_zero_kg_positive'
     assert z['KgSource'] == 'survey_kg'
     assert value(out, 'k', 'consumed')['valuation_withheld'] == 'not_reported'
+    # An amount beside a contradicting gate is neither valued nor a donor.
+    assert value(out, 'x', 'stored')['valuation_withheld'] == 'contradicts_gate'
+    assert value(out, 'y', 'stored')['Value'] == 5.0
+    assert out.attrs[V.ATTRS_KEY]['Mali']['waves'][W]['donors']['sales_priced'] == 12
 
 
 def test_every_row_has_a_source_and_only_unvalued_rows_a_reason():
@@ -234,14 +242,18 @@ def test_the_registry_entries_are_stated_on_a_valued_call_only():
     assert ATTRS_KEY not in default.attrs
 
 
-def test_valuation_inputs_returns_the_derived_rows():
+def test_valuation_inputs_returns_the_derived_rows_on_the_served_keys():
     rows = sellers(12, price=5.0) + [row('h', 'consumed', 2.0, 'Tas')]
-    V.value_disposition(FakeCountry(name='Testland'), frame(rows))
-    got = V.valuation_inputs()
-    mine = got[got['country'] == 'Testland']
-    assert len(mine) == 1 and mine['ValuationSource'].iloc[0] == 'median_sale_unit'
-    assert mine['valuation_price'].iloc[0] == 5.0 and mine['valuation_sales'].iloc[0] == 12
+    out = V.value_disposition(FakeCountry(name='Testland'), frame(rows))
+    got = V.valuation_inputs(country='Testland')
+    assert set(got['country']) == {'Testland'}
+    assert len(got) == 1 and got['ValuationSource'].iloc[0] == 'median_sale_unit'
+    assert got['valuation_price'].iloc[0] == 5.0 and got['valuation_sales'].iloc[0] == 12
     assert got.attrs['id_converted'] is True
+    keyed = got.set_index(INDEX)
+    assert keyed.index.isin(out.index).all()
+    assert (out.loc[keyed.index, 'Value'].to_numpy() == keyed['Value'].to_numpy()).all()
+    assert V.valuation_inputs(country='Nowhere').empty
 
 
 # ---------------------------------------------------------------------------
@@ -297,3 +309,181 @@ def test_feature_forwards_valuation_and_carries_both_records():
     plain = ll.Feature('crop_disposition')(['Mali'])
     assert V.ATTRS_KEY not in plain.attrs and 'ValuationSource' not in plain.columns
     assert sorted(plain.attrs[U.ATTRS_KEY]) == ['Mali']
+
+
+# ---------------------------------------------------------------------------
+# the gross-output check (ruling Q7 (a) with (i))
+# ---------------------------------------------------------------------------
+
+def use(i, crop, use_, q, u='Tas', *, value=None, kg=None, response='reported',
+        finished=True, recorded=False):
+    return dict(t=W, v='A', i=i, crop=crop, use=use_, Quantity=q, u=u, Quantity_kg=kg,
+                Value=value, Response=response, harvest_finished=finished,
+                harvest_recorded=recorded, ValuationSource='x')
+
+
+def valued(rows):
+    df = frame(rows)
+    for col in ('harvest_finished', 'harvest_recorded'):
+        df[col] = df[col].astype('boolean')
+    df.attrs[V.ATTRS_KEY] = {'Mali': {}}
+    return df
+
+
+def test_the_check_refuses_what_it_cannot_judge():
+    rows = [use('a', 'Mais', 'consumed', 1.0, value=1.0)]
+    plain = valued(rows).drop(columns='ValuationSource')
+    with pytest.raises(V.GrossOutputCheckError, match='valued frame'):
+        V.gross_output_check(plain)
+    no_flags = valued(rows).drop(columns=['harvest_finished', 'harvest_recorded'])
+    with pytest.raises(V.GrossOutputCheckError, match='Q8-5'):
+        V.gross_output_check(no_flags)
+
+
+def test_a_gate_no_use_contributes_zero_and_never_makes_a_crop_partial():
+    rows = [use('a', 'Mais', 'consumed', 5.0, value=50.0, kg=5.0),
+            use('a', 'Mais', 'sold', 0.0, None, value=0.0, response='gate-no'),
+            use('a', 'Mais', 'stored', 0.0, None, response='gate-no')]   # no Value: still 0
+    got = V.gross_output_check(valued(rows)).loc[(W, 'a', 'Mais')]
+    assert (got['parts'], got['parts_valued'], got['value_class']) == (1, 1, 'full')
+    assert got['Value_total'] == 50.0 and got['Quantity_kg_total'] == 5.0
+    assert got['Quantity_total'] == 5.0 and got['u_total'] == 'Tas'
+    assert got['population'] == 'one-unit'
+
+
+@pytest.mark.parametrize('response', ['coded', 'gate-yes-blank'])
+def test_an_unknown_use_makes_the_totals_na_and_the_crop_never_full(response):
+    rows = [use('a', 'Mais', 'consumed', 5.0, value=50.0, kg=5.0),
+            use('a', 'Mais', 'sold', None, None, value=70.0, kg=3.0, response=response),
+            use('a', 'Mais', 'stored', None, None, response=response)]
+    got = V.gross_output_check(valued(rows)).loc[(W, 'a', 'Mais')]
+    assert got['value_class'] == 'partial' and got['kg_class'] == 'partial'
+    assert pd.isna(got['Value_total']) and pd.isna(got['Quantity_kg_total'])
+    assert pd.isna(got['Quantity_total'])
+    assert got['Value_known'] == 50.0          # the known part, a lower bound
+    assert got['population'] == 'other'        # #2015's filter excludes it
+
+
+def test_population_and_classes_from_the_served_flags():
+    rows = [
+        # one unit, valued
+        use('one', 'Mais', 'consumed', 2.0, value=20.0), use('one', 'Mais', 'stored', 1.0, value=10.0),
+        # two units: one valued, one not -> partial; the gap is 3 Kg
+        use('multi', 'Mais', 'consumed', 2.0, value=20.0), use('multi', 'Mais', 'stored', 3.0, 'Kg'),
+        # two units, nothing valued -> none
+        use('none', 'Mais', 'consumed', 2.0), use('none', 'Mais', 'stored', 3.0, 'Kg', kg=3.0),
+        use('rec', 'Mais', 'consumed', 2.0, value=1.0, recorded=True),
+        use('unfin', 'Mais', 'consumed', 2.0, value=1.0, finished=False),
+        use('blank', 'Mais', 'consumed', 2.0, value=1.0, finished=None),
+        use('noline', 'Mais', 'consumed', 2.0, value=1.0, finished=None, recorded=None),
+        use('contra', 'Mais', 'consumed', 2.0, value=1.0),
+        use('contra', 'Mais', 'stored', 4.0, response='contradicts-gate'),
+        use('zero', 'Mais', 'consumed', 0.0, None, value=0.0),
+    ]
+    out = V.gross_output_check(valued(rows)).droplevel(['t', 'crop'])
+    assert out['population'].to_dict() == {
+        'blank': 'other', 'contra': 'other', 'multi': 'multi-unit', 'none': 'multi-unit',
+        'noline': 'other', 'one': 'one-unit', 'rec': 'other', 'unfin': 'other', 'zero': 'other'}
+    assert out.loc['one', 'value_class'] == 'full' and out.loc['one', 'Value_total'] == 30.0
+    assert out.loc['multi', 'value_class'] == 'partial' and pd.isna(out.loc['multi', 'Value_total'])
+    assert out.loc['none', 'value_class'] == 'none' and out.loc['none', 'kg_class'] == 'partial'
+    assert pd.isna(out.loc['contra', 'Value_total'])
+    assert out.loc['zero', 'value_class'] == 'full' and out.loc['zero', 'Value_total'] == 0
+    summary = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Mali'][W]
+    multi = summary['multi-unit']
+    assert multi['crops'] == 2 and multi['value_class'] == {'partial': 1, 'none': 1}
+    assert multi['gap']['parts_unvalued'] == 3
+    assert multi['gap']['unvalued_quantity_by_unit'] == {'Kg': 6.0, 'Tas': 2.0}
+    assert multi['gap']['unvalued_kg'] == 3.0 and multi['gap']['unvalued_kg_share'] == 1.0
+    assert summary['one-unit']['crops'] == 1
+
+
+def test_the_one_unit_sum_is_compared_with_crop_productions_derived_harvest():
+    rows = [use('a', 'Mais', 'consumed', 2.0, value=20.0), use('a', 'Mais', 'stored', 1.0, value=10.0),
+            use('b', 'Mil', 'consumed', 2.0, value=20.0)]
+    cp = pd.DataFrame([
+        dict(t=W, i='a', crop='Mais', plot_id='P1', Quantity=3.0, u='Tas', Quantity_kg=None,
+             Derivation='Mali::crop_production::harvest-from-dispositions'),
+        dict(t=W, i='a', crop='Mais', plot_id='P2', Quantity=9.0, u='Tas', Quantity_kg=None,
+             Derivation=None),
+        dict(t=W, i='b', crop='Mil', plot_id='P1', Quantity=5.0, u='Tas', Quantity_kg=None,
+             Derivation='Mali::crop_production::harvest-from-dispositions')]
+    ).set_index(['t', 'i', 'crop', 'plot_id'])
+    out = V.gross_output_check(valued(rows), cp).droplevel(['t', 'crop'])
+    assert out.loc['a', 'derived_Quantity'] == 3.0 and bool(out.loc['a', 'matches_derived'])
+    assert out.loc['b', 'derived_Quantity'] == 5.0 and not bool(out.loc['b', 'matches_derived'])
+    one = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Mali'][W]['one-unit']
+    assert (one['derived'], one['matches_derived']) == (2, 1)
+
+
+FILTER_2015 = {"Mali": (4528, 1168, 3360), "Burkina_Faso": (6209, 2257, 3952)}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso'])
+def test_the_check_on_the_served_frames(country):
+    """#2015's population from the served flags; every one-unit crop's use sum
+    is crop_production's derived harvest; the classes partition each population."""
+    import lsms_library as ll
+    c = ll.Country(country)
+    try:
+        cd = c.crop_disposition(valuation='sale_price')
+        cp = c.crop_production(waves=['2021-22'])
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'{country} not buildable here: {exc}')
+    out = V.gross_output_check(cd, cp)
+    pop = out['population'].value_counts()
+    total, multi, one = FILTER_2015[country]
+    assert (int(pop['multi-unit']) + int(pop['one-unit']), int(pop['multi-unit']),
+            int(pop['one-unit'])) == (total, multi, one)
+    ones = out[out['population'] == 'one-unit']
+    assert ones['derived_Quantity'].notna().all()
+    assert ones['matches_derived'].fillna(False).all()
+    summary = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY][country]['2021-22']
+    for name in ('one-unit', 'multi-unit', 'other'):
+        rec = summary[name]
+        assert sum(rec['value_class'].values()) == rec['crops']
+        assert rec['gap']['parts_unvalued'] == rec['parts'] - rec['parts_valued']
+    with pytest.raises(V.GrossOutputCheckError):
+        V.gross_output_check(ll.Country('Ethiopia').crop_disposition(valuation='sale_price'))
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
+def test_derivation_inputs_join_to_the_served_rows(country):
+    """Through the public route, the inputs of every valuation entry are exactly
+    the served rows that entry stated, on the served frame's own index."""
+    import lsms_library as ll
+    c = ll.Country(country)
+    try:
+        valued = c.crop_disposition(valuation='sale_price')
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'{country} not buildable here: {exc}')
+    names = list(valued.index.names)
+    stated = valued.attrs['derivations'][country]
+    for source, key in V.DERIVATION_KEYS.items():
+        got = c.derivation_inputs(key)
+        column = 'KgSource' if source == 'metric' else 'ValuationSource'
+        mine = got[got[column] == source].set_index(names)
+        assert mine.index.is_unique, key
+        assert len(mine) == stated.get(key, {}).get('rows', 0), key
+        served = valued.loc[mine.index]
+        assert (served[column] == source).all(), key
+        np.testing.assert_allclose(served['Value'].to_numpy(dtype=float, na_value=np.nan),
+                                   mine['Value'].to_numpy(dtype=float), equal_nan=True)
+
+
+@pytest.mark.requires_s3
+def test_a_one_wave_valued_call_is_the_slice_of_the_all_waves_call():
+    import lsms_library as ll
+    c = ll.Country('Ethiopia')
+    try:
+        full = c.crop_disposition(valuation='sale_price')
+        one = c.crop_disposition(waves=['2015-16'], valuation='sale_price')
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'Ethiopia not buildable here: {exc}')
+    cols = ['Quantity_kg', 'Value', 'KgSource', 'ValuationSource', 'valuation_level',
+            'valuation_withheld']
+    sl = full[full.index.get_level_values('t') == '2015-16']
+    pd.testing.assert_frame_equal(one[cols].sort_index(), sl[cols].sort_index())
+    assert list(one.attrs[V.ATTRS_KEY]['Ethiopia']['waves']) == ['2015-16']
