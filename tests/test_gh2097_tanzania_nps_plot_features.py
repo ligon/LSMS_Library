@@ -238,7 +238,7 @@ COLMAP3B = {**{k: v.replace("ag3a", "ag3b") for k, v in COLMAP.items() if k not 
 
 def _modern():
     nan = float("nan")
-    # Plot 2: selected, no 3B row.  Plot 4: selected, a 3B row with no answer.
+    # Plot 2: roster yes, no 3B row.  Plot 4: roster yes, a 3B row with no answer.
     sec02 = pd.DataFrame({"sdd_hhid": ["s1"] * 4, "plotnum": [1, 2, 3, 4], "ag2a_04": [2.0, 3.0, 4.0, 1.0],
                           "ag2a_09": [1.0, nan, nan, nan], "ag2a_05a": [1, 1, 2, 1]})
     sec3a = pd.DataFrame({"sdd_hhid": ["s1"] * 4, "plotnum": [1, 2, 3, 4], "ag3a_03": [1, 1, 4, 1],
@@ -265,22 +265,20 @@ def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
     pd.testing.assert_frame_equal(long.drop(columns=["SourceMember", "Derivation"]), base,
                                   check_dtype=False)
     assert long["Derivation"].tolist() == [pd.NA, AREA, AREA, AREA]
-    # Union (ruling 2026-12-21): roster yes on 1, 2, 4; 3B answers on 1 and 3.
-    assert sorted(short.index) == [("s1", "1"), ("s1", "2"), ("s1", "3"), ("s1", "4")]
+    # 3B decides (ruling S2-Q9, 2026-12-22): 3B answers on 1 and 3.  The roster's
+    # yes on 2 and 4 serves nothing (it was the union of 2026-12-21).
+    assert sorted(short.index) == [("s1", "1"), ("s1", "3")]
     assert short["Area"].isna().all() and short["SelfReportedArea"].isna().all()
-    assert short["SourceMember"].to_dict() == {
-        ("s1", "1"): f"{RB}+{MB}", ("s1", "2"): RB, ("s1", "3"): MB, ("s1", "4"): RB}
+    assert short["SourceMember"].to_dict() == {("s1", "1"): f"{RB}+{MB}", ("s1", "3"): MB}
     for plot in ("1", "3"):
         assert short.loc[("s1", plot), "Tenure"] == "rented_in"
         assert short.loc[("s1", plot), "Irrigated"] == True  # noqa: E712
-    # Unasked is NA: the coding alone would serve plot 4 Certificate False.
-    assert short.loc[[("s1", "2"), ("s1", "4")], list(T.ATTRIBUTES)].isna().all().all()
     assert {k: report[k] for k in ("roster_yes", "module_yes", "both", "roster_only", "module_only",
                                    "short_rows", "3b_answers_not_served", "short_rows_without_3b_answer",
                                    "short_rows_masked_unanswered", "module_rule")} == {
         "roster_yes": 3, "module_yes": 2, "both": 1, "roster_only": 2, "module_only": 1,
-        "short_rows": 4, "3b_answers_not_served": 0, "short_rows_without_3b_answer": 2,
-        "short_rows_masked_unanswered": 2, "module_rule": "any 3B answer"}
+        "short_rows": 2, "3b_answers_not_served": 0, "short_rows_without_3b_answer": 0,
+        "short_rows_masked_unanswered": 0, "module_rule": "any 3B answer"}
 
     def drifted(*args):
         frame = plot_features_for_wave(*args)
@@ -291,7 +289,7 @@ def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
                                ("ag2a_05a", None), drifted, MEMBERS)
 
 
-def test_modern_union_names_the_instruments_that_said_yes(plot_features_for_wave):
+def test_modern_3b_gate_decides_and_names_the_roster(plot_features_for_wave):
     sec02, sec3a, sec3b = _modern()
     nan = float("nan")
     # Plot 5: the roster says no, the module's gate says yes.
@@ -299,18 +297,22 @@ def test_modern_union_names_the_instruments_that_said_yes(plot_features_for_wave
                                             "ag2a_09": [nan], "ag2a_05a": [2]})], ignore_index=True)
     sec3a = pd.concat([sec3a, sec3a.iloc[[0]].assign(plotnum=5)], ignore_index=True)
     sec3b = pd.concat([sec3b, sec3b.iloc[[0]].assign(plotnum=5)], ignore_index=True)
-    # Plot 3 answers 3B but both instruments say no: not served.
-    sec3b = sec3b.assign(ag3b_00=[1, 2, nan, 1])
+    # Plot 3 answers 3B but its gate says no: not served.  Plot 4's gate says yes
+    # and its 3B row answers nothing: served, attributes NA.  Plot 2 (roster yes,
+    # no 3B row) is not served (ruling S2-Q9, 2026-12-22: 3B decides).
+    sec3b = sec3b.assign(ag3b_00=[1, 2, 1, 1])
     out, report = T.modern_plot_features("2020-21", 3885, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
                                          ("ag2a_05a", "ag3b_00"), plot_features_for_wave, MEMBERS)
     short = out.xs("short rains", level="season").droplevel("t")
     assert short["SourceMember"].to_dict() == {
-        ("s1", "1"): f"{RB}+{MB}", ("s1", "2"): RB, ("s1", "4"): RB, ("s1", "5"): MB}
+        ("s1", "1"): f"{RB}+{MB}", ("s1", "4"): f"{RB}+{MB}", ("s1", "5"): MB}
     assert short.loc[("s1", "5"), "Tenure"] == "rented_in"
+    # Unasked is NA: the coding alone would serve plot 4 Certificate False.
+    assert short.loc[("s1", "4"), list(T.ATTRIBUTES)].isna().all()
     assert {k: report[k] for k in ("both", "roster_only", "module_only", "3b_answers_not_served",
-                                   "module_rule")} == {
-        "both": 1, "roster_only": 2, "module_only": 1, "3b_answers_not_served": 1,
-        "module_rule": "ag3b_00 == 1"}
+                                   "short_rows_masked_unanswered", "module_rule")} == {
+        "both": 2, "roster_only": 1, "module_only": 1, "3b_answers_not_served": 1,
+        "short_rows_masked_unanswered": 1, "module_rule": "ag3b_00 == 1"}
 
 
 def test_modern_acquisition_code_11_is_unknown_ownership(plot_features_for_wave):
@@ -334,14 +336,14 @@ def test_modern_acquisition_code_11_is_unknown_ownership(plot_features_for_wave)
 
 # --- served (S3) -------------------------------------------------------------------
 
-SERVED = {  # (t, season, catalog): (rows, households), cold build 2026-12-21 (union gate)
+SERVED = {  # (t, season, catalog): (rows, households), cold build 2026-12-22 (3B decides, S2-Q9)
     ("2008-09", "long rains", "76"): (5128, 2284), ("2008-09", "short rains", "76"): (1407, 797),
     ("2010-11", "long rains", "1050"): (6038, 2630), ("2010-11", "short rains", "1050"): (1408, 770),
     ("2012-13", "long rains", "2252"): (7447, 3300), ("2012-13", "short rains", "2252"): (1692, 957),
     ("2014-15", "long rains", "2862"): (4275, 2090), ("2014-15", "short rains", "2862"): (1608, 960),
     ("2014-15", "long rains", "3455"): (1359, 622), ("2014-15", "short rains", "3455"): (466, 274),
-    ("2019-20", "long rains", "3885"): (2305, 1087), ("2019-20", "short rains", "3885"): (412, 277),
-    ("2020-21", "long rains", "5639"): (6560, 2929), ("2020-21", "short rains", "5639"): (1573, 1014),
+    ("2019-20", "long rains", "3885"): (2305, 1087), ("2019-20", "short rains", "3885"): (215, 156),
+    ("2020-21", "long rains", "5639"): (6560, 2929), ("2020-21", "short rains", "5639"): (845, 581),
 }
 
 
@@ -380,9 +382,9 @@ SERVED_FLAGS = {
     ("2014-15", "short rains", "2862"): ((1, 15, 1592), (3, 13, 1592), (0, 16, 1592), 0),
     ("2014-15", "short rains", "3455"): ((0, 6, 460), (2, 4, 460), (0, 6, 460), 0),
     ("2019-20", "long rains", "3885"): ((10, 1062, 1233), (55, 1017, 1233), (216, 1814, 275), 41),
-    ("2019-20", "short rains", "3885"): ((0, 212, 200), (6, 206, 200), (2, 213, 197), 0),
+    ("2019-20", "short rains", "3885"): ((0, 212, 3), (6, 206, 3), (2, 213, 0), 0),
     ("2020-21", "long rains", "5639"): ((65, 3922, 2573), (324, 3663, 2573), (848, 4755, 957), 150),
-    ("2020-21", "short rains", "5639"): ((35, 795, 743), (41, 789, 743), (7, 838, 728), 1),
+    ("2020-21", "short rains", "5639"): ((35, 795, 15), (41, 789, 15), (7, 838, 0), 1),
 }
 
 
@@ -400,7 +402,7 @@ def test_served_flags_and_rented_out_by_round_sample_and_season(served):
     assert got == SERVED_FLAGS
 
 
-# Served Tenure by wave, cold build 2026-12-22, after the ruling of that day
+# Served Tenure by wave, cold build 2026-12-22, after the rulings of that day
 # (round 4 to 2020-21: 6 USED FREE OF CHARGE -> use_right, 9 SHARED - OWN ->
 # part_owned; 1,338 rows were other_tenure and 30 sharecropped_out).
 SERVED_TENURE = {
@@ -413,9 +415,9 @@ SERVED_TENURE = {
     "2014-15": {"communal": 299, "inherited": 2360, "other_tenure": 96, "owned": 1651, "part_owned": 22,
                 "rented_in": 471, "rented_out": 99, "use_right": 658, "<NA>": 2052},
     "2019-20": {"communal": 96, "inherited": 812, "other_tenure": 173, "owned": 720, "part_owned": 4,
-                "rented_in": 197, "rented_out": 41, "use_right": 202, "<NA>": 472},
+                "rented_in": 197, "rented_out": 41, "use_right": 202, "<NA>": 275},
     "2020-21": {"communal": 404, "inherited": 2342, "other_tenure": 314, "owned": 2177, "part_owned": 4,
-                "rented_in": 573, "rented_out": 151, "sharecropped_in": 2, "use_right": 478, "<NA>": 1688},
+                "rented_in": 573, "rented_out": 151, "sharecropped_in": 2, "use_right": 478, "<NA>": 960},
 }
 
 

@@ -5229,6 +5229,9 @@ read through the =2014-15-EXT= source view, not a registered wave.
 | 2020-21 | long rains | 5639 | 6,560 | 2,929 |
 | 2020-21 | short rains | 5639 | 1,573 | 1,014 |
 Cold build at =9779cb440=, 41,678 rows; =(t, i, plot_id, season)= is unique.
+[2026-12-22, ruling S2-Q9: the 2019-20 and 2020-21 short-rains cells are now
+215 rows (156 households) and 845 (581); 40,753 rows in all.  See the entry
+"section 3B decides a modern short-rains row" of that date.]
 
 *Which plots have a short-rains row (Q2).*  Rounds 1-4: every plot 3B
 records as cultivated in the short rains, and every new plot (on the 2B
@@ -5266,6 +5269,11 @@ answer; in 2020-21 the 728 answer =ag3b_00= 2 (no) and none of the
 questions this table reads (use, soil, irrigation, erosion, acquisition,
 title).
 
+[2026-12-22, ruling S2-Q9: the union is replaced.  Section 3B decides a
+short-rains plot in every wave, so the 925 roster-only plots (197 + 728) no
+longer get a short-rains row; the roster's =ag2a_05a= only names itself in
+=SourceMember= where 3B also says yes.]
+
 *What a short-rains row carries (Q3).*  Area once per plot, on the row of
 the roster that measured it: 2A (rounds 1-4) or =AG_SEC_02= (2019-20,
 2020-21) for the long rains, 2B for a new short-rains plot.  A continuing
@@ -5277,7 +5285,8 @@ where =plot_features_for_wave='s coding would have served =Certificate=
 False.  2019-20: all 215 plots 3B answers for are served with their
 answers; the 197 roster-only plots have none.  2020-21: the 845 module-yes
 plots answer; the 728 roster-only plots answer none of those questions,
-so those attributes are NA.
+so those attributes are NA.  [2026-12-22: those 925 rows are no longer
+served (S2-Q9).]
 
 *Area (Q4).*  Unchanged: GPS acres in (0, 2500], else the farmer's estimate in
 that range, in hectares.  Rows whose Area is the estimate carry
@@ -5399,7 +5408,8 @@ other 25 Tanzania tables are frame-equal.  The 2019-20 and 2020-21 long rows
 equal base in every base column except Owned and Certificate on the 136
 code-11 rows.  =farm_size=, =yield_kg= and =fertilizer_rate= are equal on
 2019-20 and 2020-21; =nb_plots= counts plot-seasons, 412 and 1,573 more in
-277 and 1,014 households.  =Feature('plot_features')=: the other countries'
+277 and 1,014 households.  [2026-12-22: after S2-Q9 the short rows are 215
+and 845; =nb_plots= is changed by ruling S2-Q10 the same day.]  =Feature('plot_features')=: the other countries'
 570,590 rows are equal once =season= (all =unknown_season=) is dropped.
 Single-wave requests, cold, and sequences of single-wave and all-wave
 requests in either order each equal the all-waves frame's slice.
@@ -5459,3 +5469,37 @@ module.  Both now carry a dated finding beside them.
 table hashes and 162 of 2,345 wave hashes move, all Tanzania (=categorical_mapping.org=
 is in every Tanzania hash); 0 of 45 =build_transforms_fingerprint=, 0 of 38
 =framework_imports_fingerprint=.
+
+* 2026-12-22 -- plot_features: section 3B decides a modern short-rains row (GH #2097, S2-Q9)
+
+*Ruling (maintainer, 2026-12-22, S2-Q9).*  Section 3B decides a
+short-rains plot in every wave.  In 2019-20 and 2020-21 the roster's
+=ag2a_05a= ("Has any household member cultivated this field also in the
+short rainy season?") no longer adds a row: 2020-21 reads =ag3b_00 == 1=,
+2019-20 (no gate question) reads a 3B row that answers any lasting question.
+This replaces the union of 2026-12-21.
+
+*Measured, cold* (served =plot_features=, the edit against =793012dfc='s
+content, private =LSMS_DATA_DIR=s): 41,678 -> 40,753 rows.  925 rows go,
+all short-rains rows of plots only the roster selected: 197 in 2019-20 and
+728 in 2020-21, every attribute NA on all of them.  Every other row is
+equal in every column, =SourceMember= included: a kept plot the roster also
+selected still reads =3885/AG_SEC_02.dta+3885/AG_SEC_3B.dta= (192 in
+2019-20, 763 in 2020-21), so the roster's yes stays visible.
+
+| t       | short rows before | after | households before | after |
+|---------+-------------------+-------+-------------------+-------|
+| 2019-20 |               412 |   215 |               277 |   156 |
+| 2020-21 |             1,573 |   845 |             1,014 |   581 |
+
+=Irrigated= / =ErosionProtection= NA on those cells 200 -> 3 and 743 -> 15,
+=Fallow= NA 197 -> 0 and 728 -> 0, =Tenure= NA (whole wave) 472 -> 275 and
+1,688 -> 960; no True, False or Tenure label count moves.  =farm_size= does
+not move (a continuing plot's short row has no Area).
+
+*Crop records still link.*  Every 2019-20 and 2020-21 4B record has a
+short-rains plot row after the change: 290 records on 186 plots and 1,129
+on 784, none without.
+
+*Digests.*  The two modern wave scripts' comments changed, so their sha256
+pins in =data_scheme.yml= (=Independent Wave Leaves=) were renewed with them.
