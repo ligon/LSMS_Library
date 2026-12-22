@@ -107,6 +107,12 @@ Index Info:
     food_acquired: (t, v, i, j, u, s)
     interview_date: (t, v, i, visit)
     shocks: (t, i, Shock)
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org): one row
+    # per household, wave and screen question asking whether it farmed, kept
+    # livestock or fished.  `v` is here so _join_v_from_sample joins it from
+    # sample() (the countries declare (t, i, ...)); the levels' vocabularies
+    # are under `Columns: farm_participation`.
+    farm_participation: (t, v, i, activity, reference, instrument, visit)
     # GH #449: GPS-derived covariates keep their interviewed geovar grain.
     # Survey cluster linkage is a separate explicit join to sample().
     household_geovariables: (t, i)
@@ -841,6 +847,114 @@ Columns:
     Longitude:
       type: float
       note: As `cluster_features.Longitude` (GH #1943).
+  farm_participation:
+    # GH #2211.  Design, mapping per question and the rulings: SkunkWorks/
+    # farm_participation.org.  Builder: lsms_library/farm_participation.py.
+    # The index levels `activity`, `reference` and `instrument` are declared
+    # here for their vocabularies (closed lists; the sanity check fails a
+    # value outside them).  `visit` is 1 or 2, 1 where the form has one visit.
+    Response:
+      type: str
+      required: true
+      note: |
+        The household's answer to the screen question, read only through the
+        file's own value labels.  yes / no: the code the label calls Yes / No
+        (Oui, Sim; Non, Nao).  not-asked: blank, and the household's released
+        routing shows it was not asked (`Routing` names the routing answer, or
+        the file of the form the household answered where a wave releases its
+        forms as separate files).  no-answer: asked (the form asks every
+        household, or its routing sends it there), and blank, or a code the
+        label does not call Yes or No (`Code` keeps it).  conflict: one
+        household, one question, released rows that disagree.  unobserved: no
+        released answer and nothing released says whether it was asked.
+        Interviewed cover households, and screen households outside the
+        cover, all have rows; households not interviewed have none and are
+        counted in attrs['farm_participation'] (ruling 2).  Two instruments
+        or visits answering one activity for one period are both served and
+        their Yes/No disagreements counted there (ruling 6).
+      spellings:
+        'yes': []
+        'no': []
+        not-asked: []
+        no-answer: []
+        conflict: []
+        unobserved: []
+    Question:
+      type: str
+      required: true
+      note: The released `file.variable` that answered (or, unanswered, that asks it).
+    Retrospective:
+      type: bool
+      required: true
+      note: |
+        True for a recall question about earlier seasons (Malawi 2024-25 X09b /
+        X19b), served at the interview `t`, never moved to the recalled wave.
+    Code:
+      type: str
+      optional: true
+      note: The stored code as a string ("1", "2", ...); NA where blank.
+    Season:
+      type: str
+      optional: true
+      note: |
+        The resolved period: the household's recorded season (Malawi X02 / X04
+        labels) or the one the question names; NA where the reference is a
+        window (12_months) or nothing records it.
+    Routing:
+      type: str
+      optional: true
+      note: On a not-asked row, what certifies the skip ("file.variable = code", or a form's file).
+    activity:
+      type: str
+      note: |
+        The question's subject.  Union tokens where an instrument asks a union
+        (crops_or_land "own or cultivate"; fishing_or_fish_trading); splitting
+        one would invent answers it did not ask.
+      spellings:
+        crops: []
+        crops_or_land: []
+        land_not_cultivated: []
+        permanent_crops: []
+        livestock: []
+        livestock_not_kept: []
+        fishing: []
+        fish_trading: []
+        fishing_or_fish_trading: []
+        agriculture: []
+    reference:
+      type: str
+      note: The question's period, as a role; the resolved period is in `Season`.
+      spellings:
+        current: []
+        unstated: []
+        since_year_start: []
+        current_season: []
+        season_pair: []
+        season_1: []
+        season_2: []
+        rainy: []
+        dimba: []
+        long_rainy: []
+        short_rainy: []
+        campaign: []
+        12_months: []
+        6_months: []
+        past_5_seasons: []
+        retro_1: []
+        retro_2: []
+        retro_3: []
+        retro_4: []
+        retro_5: []
+    instrument:
+      type: str
+      note: |
+        cover: a household-questionnaire screen.  agriculture-module: a gate
+        inside the agriculture, livestock or fishery form.  plot-roster: the
+        gate heading a plot roster (EHCVM 16A.00).
+      spellings:
+        cover: []
+        agriculture-module: []
+        plot-roster: []
   shocks:
     AffectedIncome:
       type: bool
@@ -2390,6 +2504,7 @@ Feature Vocabulary:
   - cluster_features
   - community_prices
   - crop_production
+  - farm_participation
   - food_acquired
   - food_coping
   - food_security
