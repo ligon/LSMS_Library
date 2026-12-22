@@ -7021,9 +7021,10 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     kg); =Tasa/Tanika/Shember/Selemon= Medium 778 (0.93 kg), Large 462 (2.67 kg).
   - Against =crop_production='s own price-implied rung: of 110 cells (8,905 rows), 91 give
     the same factor (8,356 rows), 11 differ (ratio 0.82-1.52, 286 rows) and in 8 (263 rows)
-    =crop_production= offers none.  16 of the 19 are W5.  The two read different sales: this
-    table's sold rows (W5: 2,742 priced, Q12's Birr including sales paid in goods, ruling
-    Q8-2), and =crop_production='s own sale columns (W5: 2,587).
+    =crop_production= offers none (its rows there are all on =none=).  16 of the 19 are W5.
+    The two tables count different sales in those cells.  In W5 this table has 2,742 priced
+    sale rows on 2,596 household-crops, =crop_production= 2,587 on 2,570; all 2,570 are
+    shared, and 26 are only here (Coffee 8, Avocado 5, ...).  Why is not established.
   - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
     ruled order puts a 10-sale median per kilogram before a thin median per unit, and the
     household's own price per kilogram before a median per unit.  Valued uses that move,

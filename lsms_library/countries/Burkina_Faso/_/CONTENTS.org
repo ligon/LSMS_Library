@@ -6079,8 +6079,8 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
     Of 11,225 uses without kilograms, 6,211 get them, all in a cell of their own crop, state
     and unit (=t,j,state,u=): =Plat yorouba= 2,923 rows (median 2.78 kg, 2.08-4.18 by crop),
     =Sac gros= 2,560 (111.1 kg), =Tine= 422 (20.8 kg), =Sac moyen= 306 (56.25 kg).  753 are
-    refused because their cell would pool crop states (=state_pooled=, ruling Q3 (a)); 4,261
-    have no cell.
+    refused because their cell would pool crop states (=state_pooled=, ruling Q3 (a)); the
+    rung offers the other 4,261 nothing.
   - The factors equal =crop_production='s own price-implied rung in all 16 cells where that
     rung offers one (5,987 rows).  In the other 3 (=Sésame= and =Soja= shelled in =Plat
     yorouba=, =Soja= shelled in =Sac moyen=; 224 rows) =crop_production= has no harvest row.

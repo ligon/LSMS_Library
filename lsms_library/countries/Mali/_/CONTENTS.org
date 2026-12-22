@@ -6189,9 +6189,8 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   - A use in a unit that states no mass may take =price_implied= kilograms from
     =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
     None of Mali's 1,697 uses without kilograms gets them.  63 are refused because the only
-    cell would pool crop states (=state_pooled=, ruling Q3 (a)).  For the other 1,634, no cell
-    of the crop, state and unit has 5 priced sales in the unit beside 5 priced per kilogram.
-    Mali's valued frame does not change.
+    cell would pool crop states (=state_pooled=, ruling Q3 (a)), and the rung offers the
+    other 1,634 nothing.  Mali's valued frame does not change.
   - The 41 F4 sales never inform the rung's price per kilogram.  Mali is the only country with
     F4 sales, and the rung serves no row here with or without them.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit

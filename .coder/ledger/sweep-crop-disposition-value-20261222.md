@@ -1082,6 +1082,13 @@ with the plain valued call's values, for all three countries.  `labels=` dict an
 | `2ad14d193` | `price_implied` kilograms for uses (below) | 2015 |
 | `a6eeb264e` | delivered test pinning coverage, the price-implied record and the gross-output gap | 2015 |
 | `a92c079e2` | test: a sale read only for its price joins no shipped table | 2015 |
+| `48965d190` | CONTENTS.org (Mali, Burkina, Ethiopia); this section; the PR body | 2015 |
+| (next) | test, hash and cross-check results; unverified causes softened | 2015 |
+
+**A closing keyword in a published message.**  `48965d190`'s body says the draft PR body
+"now resolves #2015, #2263 and #2264".  The brief forbids closing keywords in commit
+messages; GitHub may read it as one when the commit reaches the default branch.  It is
+published, so it is not amended; flagged to the coordinator.
 
 **How `price_implied` is wired** (`crop_valuation._stated_kilograms`):
 - It calls `transformations.harvest_kg_factors(price_implied=True)`, once, with the ruled
@@ -1151,9 +1158,9 @@ So the Q3 counts "sold in the state, another unit" are now the design's: Mali 87
 - Ethiopia's largest: `Madaberia/Nuse/Shera/Cheret` Medium 4,501 rows (median 54 kg,
   5-100 by crop), Small 1,205 (42.5 kg), Large 868 (85.6 kg); `Tasa/Tanika/Shember/Selemon`
   Medium 778 (0.93 kg), Large 462 (2.67 kg).
-- Mali gets none: no Mali use unit without a stated mass has 5 sales in its own crop and
-  state beside 5 kilogram-priced ones.  The 63 refused are the design's count for the pooled
-  cell (§6 Q3).
+- Mali gets none.  63 are refused as `state_pooled`, the design's count for the pooled cell
+  (§6 Q3); the rung offers the other 1,634 nothing.  Why, row by row (sale counts or spread),
+  was not tabulated.
 - The kilograms of no other row change (`kg_changed_rows` equals the rows served).
 - With Ethiopia's WB table passed, the shipped record is unchanged (57,424 offered, 0
   rejected, 57,424 served, 2,077 section 12 donors) and `price_implied` serves 535 rows
@@ -1165,10 +1172,18 @@ So the Q3 counts "sold in the state, another unit" are now the design's: Mali 87
     `Plat yorouba`, `Soja` shelled `Sac moyen`; 224 rows), so it offers nothing there.
   - Ethiopia: 110 cells, 8,905 rows.  crop_production offers in 102 (8,642 rows); 91 are
     equal (8,356 rows).  11 differ (286 rows; ratio 0.82-1.52) and in 8 (263 rows) it offers
-    nothing.  In all 19 the two sides read a different number of kilogram-priced sales: the
-    donors are crop_disposition's own sold rows less Site Q flags (W5: 2,742 priced, Q12
-    Birr including sales paid in goods, Q8-2), and crop_production's are its own
-    `Quantity_sold` / `Value_sold` (W5: 2,587).  16 of the 19 cells are W5.
+    nothing.  16 of the 19 cells are W5.
+    - In the 11, the two sides count a different number of kilogram-priced sales in every
+      cell, and of unit sales in 7.
+    - In the 8, every `crop_production` row is on `none`, so no other layer serves it; its
+      rung has fewer sales there (W5 Enset: 4 kilogram-priced against 7 here; W5 Coffee
+      `Joniya/Kasha` Medium: 1 sale in the unit against 14 here).
+    - W5's sales (`scripts-cdb/s5_xc3.py`, step `cdb-s5-xc3b`): `crop_disposition` has 2,742
+      priced sale rows on 2,596 household-crops, `crop_production` 2,587 on 2,570.  All 2,570
+      are shared; 26 household-crops are only here (Coffee 8, Avocado 5, Leafy Greens 3, Red
+      Kidney Beans 3, ...) and none only there, and this table has more sale rows per
+      household-crop.  **Why the two tables carry different W5 sales is not established.**
+      A finding for the coordinator; it does not change a served value here.
 - **F4:** only Mali has F4 sales (41), and Mali gets no price-implied kilograms with or
   without them (0 and 0, toggled).  The exclusion moves nothing today.
 
@@ -1246,8 +1261,9 @@ figures (1.3-3.6 s) were taken with other steps running and are withdrawn.  Defa
 not run it.
 
 **Hashes** (hashprobe, 563 tables / 2,365 waves / 47 btf / 38 fwimp):
-- `b2b59c8f1` (GitHub development) -> `2ad14d193`: 51 tables and 51 waves move, Mali 25 and
-  Burkina 26: the Q7 (a) harvest columns accepted in §7.  0 btf, 0 fwimp.
+- `b2b59c8f1` (GitHub development) -> `2ad14d193`, and again -> `48965d190` (step
+  `cdb-s5-hp`): 51 tables and 51 waves move, Mali 25 and Burkina 26: the Q7 (a) harvest
+  columns accepted in §7.  0 btf, 0 fwimp.  Later commits touch only the ledger.
 - `5f7e0a070` (the merge) -> `2ad14d193`: 0 / 0 / 0 / 0.  The wiring is read-path only.
 
 **Tests and mutants:**
@@ -1271,8 +1287,15 @@ not run it.
   wired, killed by the Burkina pin; PD2: the catch-all names not read, killed by the Mali and
   Ethiopia pins).  Its baseline, the pinned test on all three countries at `a92c079e2`, passes
   (3 passed).
-- Delivered and listed tests on root `cdb-s5-root` (step `cdb-s5-del` at `a6eeb264e`): FILLDEL
-- Config tier (`-m 'not requires_s3'`, step `cdb-s5-cfg` at `a6eeb264e`): FILLCFG.
+- Delivered and listed tests on root `cdb-s5-root` (step `cdb-s5-del` at `a6eeb264e`; the
+  three crop_disposition test files, `test_crop_disposition.py`, `test_gh1911`,
+  `test_api_discoverability`, both `test_gh1136*`, `test_derivations`,
+  `test_feature_attrs_carriers`, `test_gh1559_price_implied_rung`,
+  `test_purchase_gap_valuation`): 499 passed, 2 skipped.  The four crop_disposition files
+  alone, with `-rs`, at `48965d190` (step `cdb-s5-own`): 179 passed, 0 skipped, so the
+  pinned test runs on all three countries; the 2 skips are in the other files.
+- Config tier (`-m 'not requires_s3'`, step `cdb-s5-cfg` at `a6eeb264e`): 21,823 passed, 43
+  skipped, 4 xfailed.
   `api_surface_audit --kwargs --strict` rc 0 and `gen_data_method_docs.py --check` rc 0.
 
 ### Draft PR body (unposted; revised after #2261 merged and Q8-5)
@@ -1406,9 +1429,10 @@ kilograms from the instrument, a stated mass or a caller's table, may take kilog
 - Burkina's factors equal `crop_production`'s own rung in all 16 cells where it offers one
   (5,987 rows).  In the other 3 cells (224 rows) `crop_production` has no harvest row.
 - Ethiopia: 91 of 110 cells are equal (8,356 of 8,905 rows).  11 differ (ratio 0.82-1.52,
-  286 rows) and 8 have no `crop_production` offer (263 rows).  The two read different
-  sales: `crop_disposition`'s sold rows (W5: Q12, sales paid in goods included, Q8-2) and
-  `crop_production`'s own sale columns.  16 of the 19 cells are W5.
+  286 rows) and 8 have no `crop_production` offer (263 rows); 16 of the 19 are W5.  The two
+  tables count different sales in those cells.  In W5, `crop_disposition` has 2,742 priced
+  sale rows on 2,596 household-crops and `crop_production` 2,587 on 2,570, all shared.  Why
+  they differ is not established.
 - No use is newly valued, and none loses a value.
 
 **The catch-all units are in effect.**  Uses in `Autre` (Mali), `Autre` / `Autres (à
@@ -1420,7 +1444,8 @@ préciser)` (Burkina) and `Other (Specify)` (Ethiopia) are no longer priced per 
   "other unit" to `unit_catch_all_no_kg`: Mali 45, Burkina 883, Ethiopia 248.
 - Ethiopia W2's 239 catch-all uses carry kilograms and are still priced per kilogram.
 
-**Review: price-implied kilograms move values on 3,157 rows that were already valued.**  A
+**Review: price-implied kilograms move 3,157 already-valued rows to another rung, and the
+value changes on 1,951 of them.**  A
 use with kilograms becomes eligible for the per-kilogram rungs.  The ruled order (Q4) puts
 the household's own price per kilogram before a median per unit, and a 10-sale median per
 kilogram before a thin median per unit.
@@ -1527,15 +1552,23 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
   `build_transforms_fingerprint` and 0 of 38 `framework_imports_fingerprint`.  This is the
   two harvest columns in Mali's and Burkina's 2021-22 `mapping.py`, which Q7 (a) accepted.
 - Everything else (Site Q, the uses record, the valuation, `shipped_factors=`, the section
-  12 donors, Q8-5 and price-implied kilograms) moves nothing: 0 / 0 / 0 / 0 at the head
-  against this branch's merge of `b2b59c8f1`.
+  12 donors, Q8-5 and price-implied kilograms) moves nothing: 0 / 0 / 0 / 0 at `2ad14d193`
+  against this branch's merge of `b2b59c8f1`.  At `48965d190` the probe against `b2b59c8f1`
+  is still 51 / 51 / 0 / 0; later commits touch only the ledger.
 - Cold, every other Mali, Burkina and Ethiopia table is frame-equal to base.
 
 **Tests.**  `tests/test_gh2015_crop_valuation.py`, `tests/test_gh2263_crop_disposition_site_q.py`
 and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and delivered tests
 (`requires_s3`) on the three countries.  A delivered test pins coverage, the price-implied
 record and the gross-output gap.
-- RESULTS_PLACEHOLDER
+- Unit tier of `test_gh2015_crop_valuation.py` at `a92c079e2`: 35 passed.
+- Delivered and listed tests on a warm root at `a6eeb264e` (the three test files above,
+  `test_crop_disposition`, `test_gh1911_feature_gated_kwargs`, `test_api_discoverability`,
+  `test_gh1136*`, `test_derivations`, `test_feature_attrs_carriers`,
+  `test_gh1559_price_implied_rung`, `test_purchase_gap_valuation`): 499 passed, 2 skipped.
+  The four crop_disposition files alone at `48965d190`: 179 passed, 0 skipped.
+- Config tier at `a6eeb264e`: 21,823 passed, 43 skipped, 4 xfailed.
+  `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass.
 - Mutants: 33 in the first round, 15 for `shipped_factors=` and the section 12 donors, and 16
   for price-implied kilograms (14 unit, 2 data), all killed.
 - `valuation=` works under `assume_cache_fresh`, `market=` and the make backend, and it
@@ -1566,7 +1599,8 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
     of Q3 (a)); Mali and Burkina refuse it (63 and 753 uses).
   - The reference sales are the valuation's donors less the F4 sales.
   - A sale never takes price-implied kilograms.
-  - They open the per-kilogram rungs, which moves values on 3,157 already-valued rows (the
+  - They open the per-kilogram rungs, which moves 3,157 already-valued rows to another rung
+    and changes the value of 1,951 (the
     review section above).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
@@ -1585,8 +1619,8 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
 4. **Done (§9): #2261 merged and wired.**  Price-implied kilograms serve uses (Burkina 6,211,
    Ethiopia 8,905, Mali 0); the catch-all names took effect (Mali 10, Ethiopia 1,034 rows
    unvalued; Burkina 0); coverage and the gap are re-measured and pinned; the rung ranks
-   below `shipped` and `metric`.  Open for review: the 3,157 already-valued rows whose value
-   moves because price-implied kilograms open the per-kilogram rungs.
+   below `shipped` and `metric`.  Open for review: the 3,157 already-valued rows that change rung (1,951 change value)
+   because price-implied kilograms open the per-kilogram rungs.
 5. **Ruled (Q8-5), built (§9):** Ethiopia is reported not applicable by `gross_output_check`.
 6. **Ruled (accepted as built, 2026-12-22):** the thin rungs' order, `contradicts-gate`
    neither valued nor a donor, and `blank` / `contradicts-gate` leaving gross totals NA.
