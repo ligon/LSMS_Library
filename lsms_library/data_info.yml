@@ -2438,6 +2438,12 @@ Feature Vocabulary:
   - assets
   - cluster_features
   - community_prices
+  # `consumption` (GH #2212): the survey producers' own household consumption
+  # aggregates.  Nine countries declare it at stage 1 (the eight EHCVM
+  # countries and EthiopiaRHS), and stage 2 adds the ISA panels.  Each other
+  # country grades `undeclared`, about 29 cells, which is the intended reading:
+  # most producers ship an aggregate, and it is unwired, not inapplicable.
+  - consumption
   - crop_production
   - food_acquired
   - food_coping
