@@ -993,6 +993,25 @@ framework edits are `_cast_declared_int_levels` in `_finalize_result`
   2010-11 7,446 / 6,076 / 753; 2012-13 9,139 / 7,474 / 939; 2014-15
   7,708 / 5,656 / 1,228; 2019-20 2,717 / 2,305 / 277; 2020-21 8,133 /
   6,560 / 1,014.
+- Cross-country, cold, `xc.py` at `e4b80dc3b` (`xc-dev`) and at
+  `7bf0ff3ae` (`xc-mrg`), `cmp_xc.py` (`cxc3`): development's #2243 and
+  #2237 do not change the earlier result. Uganda 156,351, GhanaSPS 25,109
+  and Malawi 196,947 rows, each frame-equal; `Feature('crop_production')`
+  395,385 -> 467,584 rows, the other countries' 378,407 equal ignoring
+  index dtypes, `season` dtype `str` -> `string`, `SourceMember` all NA
+  outside Tanzania.
+- `fci2` (`test_feature_canonical_index.py` against the warm `xc-mrg`
+  root): 83 passed, 2 skipped (the `plot_labor` and `plot_inputs` gates);
+  the `crop_production` case ran.
+- Development's own changed test files (`devt2`: the 30 `tests/test_*.py`
+  development changed between `dfcf0b048` and `e4b80dc3b`; only
+  `test_a5_sale_above_harvest.py` is also in `suite7.sh`): 781 passed, 15
+  skipped (`test_uganda_api_vs_replication.py`, no replication directory),
+  0 failed.
+- Small checks: development changes no country's `plot_features`
+  declaration (`data_scheme.yml`, `data_info.yml`) since `dfcf0b048`, so
+  S2-Q10's "the other 22 countries are equal" (measured at `bb1862bbb`)
+  stands; no test reads the `CONTENTS.org` lines edited after `t10`.
 - Merge-tree, `7bf0ff3ae` against every mirror `origin/sweep/*` branch that
   touches Tanzania, `data_info.yml`, `transformations.py` or
   `test_quantity_screen.py`: three conflict. `sweep/uganda-u15-20261220`
@@ -1190,8 +1209,15 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   already carries them: the other 25 Tanzania tables are frame-equal,
 >   and `farm_size`, `nb_plots` and `fertilizer_rate` are equal.
 > - Other countries (`data_info.yml` gains `annual`, a Tanzania note and
->   `SourceMember`): Uganda, GhanaSPS and Malawi `crop_production` are
->   frame-equal.
+>   `SourceMember`), development `e4b80dc3b` against the merged head:
+>   Uganda (156,351 rows), GhanaSPS (25,109) and Malawi (196,947)
+>   `crop_production` are frame-equal, and so are `Feature('crop_production')`'s
+>   378,407 rows outside Tanzania apart from the `season` dtype above;
+>   `SourceMember` is NA on all of them. `test_feature_canonical_index.py`
+>   passes against that warm root, its `crop_production` case included.
+> - Development's own changed test files (30, since stage 1) pass on the
+>   merged head: 781 passed, 15 skipped (Uganda replication directory
+>   absent), 0 failed.
 > - Under `LSMS_BUILD_BACKEND=make` the build serves the same 89,177-row
 >   frame as the default backend.
 > - Hashes, development `e4b80dc3b` against the merged head `7bf0ff3ae`:
