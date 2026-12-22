@@ -1016,7 +1016,10 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
   =Cross_Sectional/...hh_mod_x= and an IHPS household =Panel/hh_mod_x_YY=; the release has no
   =hh_x01=.  So a household's rows for the other form's questions are =not-asked=, with
   =Routing= naming the file it answered (12,447 cross-section and 2,508 panel rows per such
-  question in 2016-17); kept (ruling Q2 (a), 2026-12-22).
+  question in 2016-17); kept (ruling Q2 (a), 2026-12-22).  Where both forms ask the same
+  question it is one question with two sources, and each household answers it from its own
+  file; in 2024-25 that is every question but dimba (X05 "own or cultivate", X14 "cultivate"),
+  since ruling G1 merged X06 / X15 and X09b / X19b.
 - =Season= read from a question's wording (X10 "2015/16", X14 "2024") and =not-asked= read
   from =qx_type= or from the file a household answered are not registered derivations: each is
   visible in its own row, =Question= naming the variable and =Routing= the variable and value

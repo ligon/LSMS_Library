@@ -87,6 +87,7 @@ both rows kept, counted).
    outside the household's form.  Recommend (a).
 3. **Visits beyond the note.**  From the forms' PANEL VISIT 2 column:
    2016-17 X18 / X19, 2019-20 and 2024-25 X14 / X15, 2024-25 X19b are visit 2.
+   [Ruling Q3 confirmed this; ruling G1 (Phase 8) later put 2024-25 at visit 1.]
    Fishing `hh_x16` in 2019-20 and 2024-25 is served visit 1 without the page
    being checked.  Confirm, or point to the page.
 4. **Disagreements per `(t, activity, reference)`**, not the note's
@@ -186,7 +187,11 @@ recorded where it applies: the country `CONTENTS.org` named below, and
 
 Q3 is replaced for Malawi 2024-25 by ruling **G1** (2026-12-22, round 2 of
 the PR review, Phase 8): the 2024 IHPS made one visit, so every 2024-25
-question is visit 1.  Q3 stands for 2013-14, 2016-17 and 2019-20.
+question is visit 1.  Q3 stands for 2013-14, 2016-17 and 2019-20.  G1 also
+narrows what Q2 (a) kept in 2024-25: where the two forms ask the same
+question it is one question with two sources, so the other form's
+`not-asked` row remains only for dimba (X05 "own or cultivate", X14
+"cultivate"), 29,672 rows fewer.
 
 ---
 ### Phase 3 -- verification
@@ -235,7 +240,8 @@ is the served count:
 Disagreements (ruling 6), read off `attrs` at the final head: Malawi
 2016-17 fishing_or_fish_trading/12_months `cover@1|cover@2` 66 (note: 38 +
 28); every other Malawi wave, Burkina and Mali `{}`.
-The 815 refreshed households of 2024-25 (`cs-24-` ids, X19b at visit 2):
+The 815 refreshed households of 2024-25 (`cs-24-` ids, X19b at visit 2
+until ruling G1, Phase 8):
 39 Yes, 130 No, 8 no-answer, 638 not-asked by routing (X10 = 1: 633, X14 =
 1: 5), so 177 routed = 169 + 8, as the corrected note says.
 
@@ -475,7 +481,9 @@ copy of `interview_status` equals the cover's on 4,000 / 4,000 and 3,178 /
 Module X, 2 and 4 on the cover, `qx_type` 2), neither code 5; the scripts
 read the cover's and refuse a household whose code is not 1-5.  2024-25's
 panel cover has no `interview_status` (only `interviewDate`), so the rule
-cannot be applied there; recorded in CONTENTS and in the residual.
+cannot be applied there; recorded in CONTENTS and in the residual.  [Wrong,
+corrected in Phase 8: the 2024 IHPS made one visit, so there is nothing to
+apply it to.]
 
 Served, against the reviewed build (`out/agwp-merge`, step `agwp-r2b`,
 `f1_cmp.txt`): Malawi 453,074 rows, same index, **exactly 144 rows differ,

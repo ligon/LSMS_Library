@@ -52,7 +52,7 @@ The maintainer accepted all fifteen recommendations of [[*Open questions for the
 
 On the ten stop-questions the build raised (ledger =sweep-agw-participation-20261221=, section 6), the maintainer accepted the nine recommendations of Q1-Q9 and chose option (d) for Q10:
 1. Malawi 2016-17: the 6 Panel B households with X16 blank are =unobserved=.
-2. The other form's questions in separate-file waves stay =not-asked=, =Routing= naming the file the household answered.
+2. The other form's questions in separate-file waves stay =not-asked=, =Routing= naming the file the household answered.  A question both forms ask is one question with two sources, answered from the household's own file; in Malawi 2024-25 that is every question but dimba since ruling G1 (below).
 3. The visits are confirmed as read (fishing =hh_x16= in 2019-20 and 2024-25 at visit 1).  For 2024-25, replaced by ruling G1 (below): that wave had one visit.
 4. Disagreements are counted per =(t, activity, reference)=, nested in =attrs['farm_participation']=.
 5. =not_interviewed= counts released non-interviews only.
