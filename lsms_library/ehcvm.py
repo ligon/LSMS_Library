@@ -1554,6 +1554,11 @@ def stamp_harvest_to_date(frame: pd.DataFrame, key: str) -> pd.DataFrame:
 #: What s16d records of a crop, each with its own quantity <var>a and unit <var>b:
 #: consumed, given away, sold, in stock.
 DISPOSITIONS = ("s16dq02", "s16dq03", "s16dq05", "s16dq13")
+#: Optional boolean column of ``dispositions``: True where one of the record's <var>a
+#: held a missing-value code that the read decoded (GH #2161).  Its pair gets no total.
+CODED_OPERAND = "coded_operand"
+#: ``attrs`` key of the counts of pairs refused for a decoded operand (GH #2161).
+HARVEST_REFUSED_ATTR = "harvest_from_dispositions_refused"
 
 
 def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFrame:
@@ -1570,10 +1575,16 @@ def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFr
       what is harvested so far, and an unanswered row has not said so;
     - no row of it records a quantity: a recorded harvest is never overridden, and a total
       beside it on a Farm-level row would count it twice;
-    - its positive dispositions all state one unit: no factor between units exists.
+    - its positive dispositions all state one unit: no factor between units exists;
+    - none of its dispositions was decoded from a missing-value code (column
+      :data:`CODED_OPERAND`, when ``dispositions`` has it): the sum of the others would
+      leave out a part the household reported (maintainer ruling 2026-12-21, GH #2161).
 
     Returns ``Quantity``, ``u`` (the dispositions' own unit label) and ``lines`` (how many
-    s16c rows the pair has), indexed by (i, crop).
+    s16c rows the pair has), indexed by (i, crop).  With :data:`CODED_OPERAND` given,
+    ``attrs[HARVEST_REFUSED_ATTR]`` counts the records with a decoded operand and, of
+    them, the pairs refused that every other rule admits (each would have served a
+    partial total on its one s16c row or on a Farm-level row).
     """
     if dispositions.duplicated(_SALE_KEYS).any():
         raise ValueError("crop_production: more than one s16d record for a (i, crop)")
@@ -1594,7 +1605,19 @@ def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFr
                                           recorded=("recorded", "any"))
     pairs = stated.join(facts, how="inner")
     keep = pairs["units"].eq(1) & ~pairs["unitless"] & ~pairs["open"] & ~pairs["recorded"]
-    return pairs.loc[keep, ["Quantity", "u", "lines"]]
+    if CODED_OPERAND not in dispositions.columns:
+        return pairs.loc[keep, ["Quantity", "u", "lines"]]
+    coded = dispositions[CODED_OPERAND].astype("boolean").fillna(False).to_numpy(dtype=bool)
+    coded = pd.MultiIndex.from_frame(dispositions.loc[coded, _SALE_KEYS])
+    refused = keep & pairs.index.isin(coded)
+    out = pairs.loc[keep & ~refused, ["Quantity", "u", "lines"]]
+    out.attrs[HARVEST_REFUSED_ATTR] = {
+        "records_with_decoded_operand": int(len(coded)),
+        "refused": int(refused.sum()),
+        "refused_single_line": int((refused & pairs["lines"].eq(1)).sum()),
+        "refused_farm_level": int((refused & pairs["lines"].gt(1)).sum()),
+    }
+    return out
 
 
 def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFrame,
@@ -1606,7 +1629,9 @@ def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFram
     given, sold and in stock, and ``u`` their unit.  It goes where the sale of that pair
     goes: on the single s16c row, or, for two or more rows, on the pair's one Farm-level
     row, created if no sale already made it.  That row carries ``key``.  It is never split
-    among plots, and every other row keeps what it had.
+    among plots, and every other row keeps what it had.  A pair refused for a decoded
+    operand keeps what it had, and the counts ride on the result's ``attrs``
+    (:data:`HARVEST_REFUSED_ATTR`).
     """
     plots = served["plot_id"].ne(FARM_LEVEL).fillna(True).astype(bool)
     totals = harvest_totals(served[plots], dispositions)
@@ -1628,7 +1653,10 @@ def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFram
     new = several[~several.index.isin(pair[~plots])].reset_index()[_SALE_KEYS + ["Quantity", "u"]]
     new["plot_id"] = FARM_LEVEL
     new[DERIVATION_COLUMN] = key
-    return pd.concat([out, new], ignore_index=True)
+    result = pd.concat([out, new], ignore_index=True)
+    if HARVEST_REFUSED_ATTR in totals.attrs:
+        result.attrs[HARVEST_REFUSED_ATTR] = dict(totals.attrs[HARVEST_REFUSED_ATTR])
+    return result
 
 
 # ---------------------------------------------------------------------------
