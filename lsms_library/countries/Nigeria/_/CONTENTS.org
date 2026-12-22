@@ -2059,6 +2059,83 @@ Practical consequences for anyone pooling Nigeria:
   diplomatic-household populations, in either direction.  This is silence, not a
   finding.
 
+* 2026-12-21 -- W1 and W2 cultivation screens: two questions, kept apart (GH #2167)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Nigeria table serves either screen (=rg -i "s11aq1|\bag1\b"= over
+=lsms_library/= at =5b50bfdea=); =plot_features= and the crop tables read
+plot and crop rows, which exist only for households the screen let in.
+
+Two questions screen for cultivation in the post-planting round, on
+different forms:
+- the household cover, =Household/secta_planting*.dta= =ag1=.  W1
+  (2010-11): "did a member of this household cultivate any land?" (the
+  printed =Panel_Household_Questionnaire_FINAL.pdf= reads "AG1. Did a member
+  of this household cultivate any land?", no reference period).  W2
+  (2012-13): "DID A HH MBR PRACTICE ANY AGRICULTURAL ACTIVITY?", a broader
+  question, with =ag3= "AGRICULTURAL QUESTIONNARE REQUIRED";
+- the agriculture form, =Agriculture/sect11a_planting*.dta= =s11aq1=:
+  "Since beginning of year did you or any mbr of hh cultivate any land?"
+  (W2's =GHS_Panel_PP_Agriculture.pdf=, PDF p.24, Flap B Q1, in the same
+  words; Q1 = 2 and Q2 = 2 skip to Section 11i).
+
+Counted on 2026-12-21 from the raw files on native =hhid=, before any
+panel walk; the counts equal GH #2167's.
+- *W1*: the cover holds 5,000 households (=ag1= Yes 3,173, No 1,799,
+  blank 28), =sect11a= 3,299 (=s11aq1= Yes 3,113, No 83, blank 103).  Of
+  the 3,175 households coded 1 or 2 on both, 3,062 answer Yes / Yes and 69
+  No / No; 31 answer No on the cover and Yes on the agriculture form, and
+  13 the reverse.
+- *W2*: =sect11a= holds 3,112 households; =s11aq1= is Yes 2,949, No 159,
+  blank 2, and =0= on 2, a code with no value label.  The shipped
+  =2012-13/Data/sect11a_plantingw2.csv= gives the same counts.  Both
+  zero households answer =ag1= = 1 (some agricultural activity) on the
+  cover, with =ag3= = 1.
+
+Rule for a reader of either screen (none exists; the household-participation
+packet, GH #2211, would add one): keep the cover and agriculture answers
+as two variables with their own wording and reference period; keep the
+two unlabelled W2 zeros as recorded, distinct from No and from blank; do
+not resolve a cover/agriculture disagreement by choosing one; and never
+infer non-cultivation from a missing plot record.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-21 -- W4 cultivation screen against W5's five-season recall (GH #2177)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Nigeria table reads either answer (see the W1/W2 entry above).
+
+W4 (2018-19) and W5 (2023-24) each open =sect11a_planting= with =ag1=, "Did
+members of this household cultivate any crops including tree crops?", for
+the current season.  W5 adds a retrospective: =ag1a= "...in the last 5 ag
+season?" and, if Yes, =ag1b__1= ... =ag1b__5= for 2022/23 back to 2018/19.
+So the 2018/19 season is answered twice: at the time (W4 =ag1=) and five
+years later (W5 =ag1a= No for all five seasons, else =ag1b__5=).  These are
+different instruments and different recall lengths.
+
+Counted on 2026-12-21 from the raw files on native =hhid=, before any panel
+walk: W4 holds 5,070 households (=ag1= Yes 3,512, No 1,539, blank 19), W5
+4,771 (=ag1a= Yes 3,116, No 1,655), and 4,761 are in both.  The table is
+GH #2177's, reproduced exactly:
+
+| W4 2018/19 answer | W5 recalls 2018/19 Yes | W5 recalls No |
+|-------------------+------------------------+---------------|
+| Yes               |                  2,453 |           890 |
+| No                |                    308 |         1,109 |
+| blank             |                      0 |             1 |
+
+On the full 4,761, 619 households that said Yes in W4 answer =ag1a= No in
+W5, i.e. no cultivation in any of the five seasons.  GH #2177's 606 (and
+its 873 / 303) are on its 4,688 households with both planting and
+post-harvest histories; they are reported there and not re-measured here.
+
+Rule for a future reader: keep the contemporaneous answer and the recall
+as separate variables with their survey round and reference season, never
+use the recall to fill a blank or overwrite a direct W4 report, and treat
+disagreement as a source discrepancy (late planting, household change and
+recall can all produce it), not a reader error.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * plot_features (GH #167)
 
 Lasting plot characteristics from the post-planting Agriculture
@@ -2598,6 +2675,89 @@ non-food).  W2 94.7% resolve: in addition to the same tobacco drop, a small
 W2-only block of undocumented "other miscellaneous foods" sub-codes
 (191x/192x/193x, ~4% of W2 rows) has no authoritative label in the retained
 documentation and is left unresolved rather than guessed (no faked labels).
+
+* 2026-12-21 -- W4/W5 community prices: the price-collection day is not released (GH #2178)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+All four printed W4/W5 community questionnaires ask, at the head of the
+food-price section, question 0d "Date of price data collection", beside the
+market's type, name, description (0a-0c) and GPS (0e):
+=2018-19/Documentation/pp_w4_community_quest.pdf= (C2, PDF p.5),
+=ph_w4_community_quest.pdf= (C8, p.13),
+=2023-24/Documentation/ghs_panel_w5_pp_community_questionnaire.pdf= (C2,
+p.6) and =ghs_panel_w5_ph_community_questionnaire.pdf= (C8, p.18).
+
+None of the released files carries it.  Checked on 2026-12-21 by sweeping
+the variable names and labels of every =.dta= under =2018-19/Data= and
+=2023-24/Data= (205 files) for date, day, month, year, time and 0d: the
+item-price files (=sectc2_plantingw4=, =sectc8_harvestw4=, and W5's C2 and
+C8 files) hold no date at all, and the only community dates are the covers'
+=InterviewDate= ("DATE OF INTERVIEW:" on the W4 and W5 post-planting covers,
+"Start day/time of interview" on the post-harvest ones).  W3's C8 location block,
+which also asks a collection date, is not released either (see "W3 prices
+TWO locations per community" above).
+
+The W1-W3 item-price files =community_prices= reads (=sectc2_plantingw1=,
+=sectc2_plantingw2=, =sectc2a= / =sectc2b_plantingw3=, =sectc8_harvestw1=,
+=sectc8_harvestw2=, =sectc8a= / =sectc8b_harvestw3=) hold no date either:
+checked on 2026-12-21, their columns are the location keys, =item_cd= and
+the price answers.  Whether the W1 and W2 printed forms asked a collection
+date was not checked.  So no file =community_prices= reads carries an
+observed price date, in any wave.  A user
+comparing a quotation with a household's seven-day recall or with a harvest
+has only the community interview date, which is a different event: do not
+substitute it for 0d, and keep the price date missing.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-21 -- W3 C8 container codes: community card and household card disagree (GH #2176)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The two printed W3 post-harvest questionnaires number the non-metric units
+differently.  Checked on 2026-12-21 in the held PDFs:
+
+| code    | =PH_W3_Community_Quest.pdf= (PDF p.30) | =PH_W3_Household_Quest.pdf= (PDF p.53) |
+|---------+----------------------------------------+----------------------------------------|
+| 1-4     | Kg, g, l, cl                           | Kg, g, l, cl                           |
+| 10      | Bin/basket                             | Bin/basket                             |
+| 11      | Congo                                  | Paint Rubber                           |
+| 12      | Paint Rubber                           | Milk cup                               |
+| 13      | Milk cup                               | Cigarette cup                          |
+| 14      | Cigarette cup                          | Tin                                    |
+| 15      | Tin                                    | --                                     |
+| 20-22   | Mudu Small / Medium / Large            | Congo small / large (20-21)            |
+| 30-33   | Derica Small / Medium / Large / V.L.   | Mudu Small / Large (30-31)             |
+| 40-43   | Tiya Small / Medium / Large (40-42)    | Derica Small / Medium / Large / V.L.   |
+| 50-52   | Kobiowu Small / Medium / Large         | Tiya Small / Medium / Large            |
+| 60-62   | Bowl                                   | Kobiowu                                |
+| 70-72   | Piece                                  | Bowl                                   |
+| 80-82   | Heap                                   | Piece                                  |
+| 90-92   | Bunch                                  | Heap                                   |
+| 100-102 | Stalk                                  | Bunch                                  |
+| 110-112 | Bunch (printed a second time)          | Stalk                                  |
+| 120-122 | Packet/sachet                          | Packet/sachet                          |
+| 900     | Other (specify)                        | Other (specify)                        |
+
+So every container and count code from 11 to 112 means a different unit
+on the two cards; only the metric codes, 10, 120-122 and 900 agree.  The
+value labels of =c8q2= in both =sectc8a_harvestw3.dta= and
+=sectc8b_harvestw3.dta= follow the community card (checked for codes 10 to
+42: 11 Congo, 20 Mudu Small, 30 Derica Small, ...), and =community_prices=
+serves =u= from those labels.  GH #2176 finds that, for
+shelled maize (item 22), the C8 prices agree with household purchase unit
+values when matched by NUMBER on the household card (96 bills, median log
+difference 0, 93 within a factor of two) and match nothing by printed
+package name; that comparison is reported in GH #2176 and not re-measured
+here.  It suggests, and does not establish, that the deployed C8 choice
+list was the household card's.  The other W3 card note is in "Post-planting
+community prices (GH #587)" ("W3's native unit card lacks 31 and 42").
+
+Until the producer's CAPI choice list or a crosswalk settles it: keep the
+recorded =c8q2= code and its label as served, treat the W3 C8 container
+units as uncertain for any cross-module price comparison, and never
+re-map a code to the household card by number alone.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * crop_production: two reported price fields the build does not carry
 

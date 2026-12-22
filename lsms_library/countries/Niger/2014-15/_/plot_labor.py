@@ -26,7 +26,7 @@ import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from niger import (i as niger_i, _coerce_days, _coerce_wage,
-                   _finish_plot_labor, LABOR_SOURCE_FAMILY,
+                   _finish_plot_labor, ecvma_labor_line_keys, LABOR_SOURCE_FAMILY,
                    LABOR_SOURCE_HIRED, LABOR_SOURCE_OTHER)
 
 
@@ -48,14 +48,20 @@ def _rows(df, source, field_col, parcel_col, day_cols,
     days = days.where(any_reported, pd.NA)
     if gate_col is not None:
         gate = pd.to_numeric(df[gate_col], errors='coerce')
-        days = days.where(gate != 2, 0)
+        # Rule (c), ruling Q2 (2026-12-21): a No fills 0 only where every
+        # cell is blank (a gate zero); beside recorded days the days are served.
+        days = days.mask(gate.eq(2) & days.isna(), 0)
     wage = _coerce_wage(df[wage_col]) if wage_col is not None else pd.NA
+    # GH #2142: the line's registry key (niger.ecvma_labor_line_keys)
+    key = ecvma_labor_line_keys([_coerce_days(df[c]) for c in day_cols], days,
+                                df[gate_col] if gate_col is not None else None)
     return pd.DataFrame({
         'i': hid.values,
         'plot_id': plot.values,
         'source': source,
         'PersonDays': days.values,
         'Wage': wage.values if wage_col is not None else pd.NA,
+        'Derivation': key.to_numpy(),
     })
 
 

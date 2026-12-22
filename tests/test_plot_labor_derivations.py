@@ -207,10 +207,16 @@ def test_the_dispatcher_names_the_country_module(monkeypatch):
 
 def test_the_gate_keys_are_scoped_to_the_countries_that_stamp_them():
     fr = D.framework_records()
-    for key in (L.GATE_ZERO, L.GATE_OVERRULED):
-        assert list(fr[key].countries) == ["Tanzania", "Uganda"]
-        assert key in D.records_for("Tanzania") and key in D.records_for("Uganda")
+    # Niger and Mali EHCVM by ruling G8 (keys only): Niger's ECVMA stamps the
+    # gate zero, the EHCVM builders and Mali's EAC-I the overruled No.
+    expected = {L.GATE_ZERO: ["Niger", "Tanzania", "Uganda"],
+                L.GATE_OVERRULED: ["Mali", "Niger", "Tanzania", "Uganda"]}
+    for key, countries in expected.items():
+        assert list(fr[key].countries) == countries
+        for country in countries:
+            assert key in D.records_for(country)
         assert key not in D.records_for("Malawi")
+        assert key not in D.records_for("Burkina_Faso")
 
 
 def _tanzania_helper():

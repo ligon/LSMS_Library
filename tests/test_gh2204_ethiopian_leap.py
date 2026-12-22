@@ -86,34 +86,50 @@ def test_w2_day_99_stays_undated():
 
 
 def test_w2_birth_on_23_tahsas_1936():
-    """The one W2 birth whose served Age the fix moves (see below):
-    1 Meskerem 1936 EC was 12 September 1943 (1935 EC is leap), so
-    23 Tahsas is 2 January 1944 -- not 1 January."""
+    """The one W2 birth whose served Age the fix moved when Age was served
+    rounded (see below): 1 Meskerem 1936 EC was 12 September 1943 (1935 EC
+    is leap), so 23 Tahsas is 2 January 1944 -- not 1 January.
+
+    2026-12-21, GH #2057: served unrounded, the leap year moves 33 W2 ages,
+    each by -0.01 years; this one is served 69.49, where it was 69.50."""
     m = _w2_mapping()
     assert _dob(m, day=23, month="Tahsas", yy=36, age=69) == (1944, 1, 2)
 
 
-# The 14 W2 served ages that PR #2222 moves, measured cold 2026-12-21,
-# development 04325397a against 32f54045a: pid -> (served before, served now).
+# The 14 W2 served ages that PR #2222 moved while Age was served rounded,
+# measured cold 2026-12-21, development 04325397a against 32f54045a.
 # 12010208880040111401 is the leap-year fix (born 23 Tahsas 1936 EC, which is
 # 2 January 1944: 69.50 years against the nominal 1 July 2013, now 69.49, so
-# the age crossed a half-year).  The other 13 are births spelled Miaziya or
-# Nehassie, undated until then and served their reported age.
+# the rounded age crossed a half-year, 70 to 69).  The other 13 are births
+# spelled Miaziya or Nehassie, undated until then and served their reported
+# age.
+#
+# 2026-12-21, GH #2057 (ruling Q-2057, maintainer 2026-12-20: a correction,
+# "ship it"): a country's ``Age: int`` declaration no longer rounds the served
+# Age, so these are served to the hundredth.  pid -> (served before PR #2222,
+# served now), both unrounded, measured cold on 60c25cebb (development
+# 5b50bfdea merged into PR #2213), with "before" the same tree with
+# calendars.py as it was before PR #2222.  PR #2222 measured these pairs
+# rounded: (70, 69), (9, 10), (40, 39), (9, 8), (37, 36), (7, 6), (2, 1),
+# (13, 12), (3, 2), (11, 10), (5, 4), (47, 46), (14, 13), (8, 7).  Served
+# unrounded, PR #2222 moves 70 W2 ages, not 14: 33 by -0.01 years (the leap
+# year) and 37 newly from a date of birth (the spellings).  These 14 are the
+# ones whose rounded age moves, kept as the pin.
 W2_SERVED_AGE_MOVES = {
-    "12010208880040111401": (70, 69),
-    "01030308880060504008": (9, 10),
-    "03011408880081615202": (40, 39),
-    "03020508880190701803": (9, 8),
-    "03050108880150400401": (37, 36),
-    "03050108880150400404": (7, 6),
-    "03052108880080814905": (2, 1),
-    "03090208880250122203": (13, 12),
-    "04140908880050105507": (3, 2),
-    "07011108880040106205": (11, 10),
-    "07061008880090201607": (5, 4),
-    "12010208880040116801": (47, 46),
-    "12030108880010720005": (14, 13),
-    "12040108880160208606": (8, 7),
+    "12010208880040111401": (69.5, 69.49),
+    "01030308880060504008": (9.0, 9.87),
+    "03011408880081615202": (40.0, 39.22),
+    "03020508880190701803": (9.0, 8.16),
+    "03050108880150400401": (37.0, 36.19),
+    "03050108880150400404": (7.0, 6.2),
+    "03052108880080814905": (2.0, 1.21),
+    "03090208880250122203": (13.0, 12.16),
+    "04140908880050105507": (3.0, 2.15),
+    "07011108880040106205": (11.0, 10.18),
+    "07061008880090201607": (5.0, 4.18),
+    "12010208880040116801": (47.0, 46.19),
+    "12030108880010720005": (14.0, 13.18),
+    "12040108880160208606": (8.0, 7.2),
 }
 
 
@@ -122,7 +138,12 @@ def test_w2_served_ages_that_pr_2222_moves():
     """Of 687 W2 roster rows with a day, a month and an EC year, 655 now
     convert (32 have day 99, a missing code).  Before PR #2222, 605 did: the
     169 of those in an EC year divisible by 4 move one day later, and 50
-    spelled Miaziya or Nehassie are newly dated.  14 served ages move."""
+    spelled Miaziya or Nehassie are newly dated.  14 served ages moved
+    while Age was served rounded.
+
+    2026-12-21, GH #2057: served unrounded, 70 ages move (33 by -0.01
+    years, 37 newly dated); the 14 above are pinned at their unrounded
+    values."""
     from lsms_library import Country
 
     with warnings.catch_warnings():
@@ -135,7 +156,11 @@ def test_w2_served_ages_that_pr_2222_moves():
 
 @pytest.mark.requires_s3
 def test_w2_household_characteristics_that_pr_2222_moves():
-    """Two of those ages cross a bracket, both of boys: 9 to 8 and 14 to 13."""
+    """Two of those ages cross a bracket, both of boys: 9 to 8 and 14 to 13.
+
+    2026-12-21, GH #2057: served unrounded, a third household moves.  In
+    07120102802002 a girl newly dated by the spellings goes from 9 to 8.88,
+    so from F 09-13 to F 04-08; rounded, she stayed 9."""
     from lsms_library import Country
 
     with warnings.catch_warnings():
@@ -145,3 +170,5 @@ def test_w2_household_characteristics_that_pr_2222_moves():
     cols = ["M 04-08", "M 09-13", "M 14-18"]
     assert hc.loc[hh == "03020501907018", cols].values.tolist() == [[1, 0, 0]]
     assert hc.loc[hh == "12030100107200", cols].values.tolist() == [[0, 2, 0]]
+    girls = ["F 04-08", "F 09-13", "F 14-18"]
+    assert hc.loc[hh == "07120102802002", girls].values.tolist() == [[2, 1, 0]]

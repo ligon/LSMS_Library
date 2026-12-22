@@ -3553,6 +3553,51 @@ keyed =hh-crop-sale-single-row=, or else ONE =plot_id = 'Farm-level'= row with n
 
 Key on the 617 + 2,345 rows that already held a sale: =Derivation= and =Unit_sold= are new columns, and nothing else on those rows moves.
 
+* 2026-12-21 -- Round 1 short-rains sales (5B): kilograms that look 100 times too large (GH #2201)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  The
+original Round 1 agriculture files are held under =2008-15/Data/NPS-R1/=
+and read by no table: =2008-15/= builds no =crop_production= (see
+=_hh_crop_sales.py= and "multi-plot sales (GH #1457)" above).  So nothing
+served is affected today; the note is for the reader GH #2097 would add.
+
+=SEC_5B.dta= (1,029 rows) records short-rains crop sales per household and
+crop: =s5bq2= "Quantity sold: KGs", =s5bq3= the total value, and the
+quantities and values sold to the two main customers (=s5bq5= / =s5bq6=,
+=s5bq7= / =s5bq8=).  =SEC_4B.dta= (2,028 rows) holds the short-rains
+harvest (=s4bq15= quantity, =s4bq16= estimated value).  The long-rains pair
+=SEC_5A= / =SEC_4A= is the control.  The sidecar MD5s of =SEC_4B= and
+=SEC_5B= equal those GH #2201 cites.  One label oddity: =s5bq1= reads
+"Did you sell any of the [CROP] produced in LongRainy08?", the same words as
+=s5aq1=, although 5B is the short-rains module (=s4bq1= says "last
+ShortRainy").
+
+GH #2201's counts (219 eligible short-rains sales, 78 above the whole
+harvest, 74 above ten times it, buyer kilograms exactly 100 times the sold
+total on 36 of 141 sales within the harvest, none of 1,462 in the long
+rains) use its own eligibility rules and are reported there, not
+re-measured.  A cruder count on 2026-12-21 points the same way: taking
+every sale answered Yes with positive kilograms and value, and the
+household-crop harvest summed over all its plots,
+
+|                                     | short rains (5B) | long rains (5A) |
+|-------------------------------------+------------------+-----------------|
+| sales                               |              238 |           1,529 |
+| buyer kg = 100 x sold kg            |               42 |               0 |
+| buyer kg = sold kg                  |              191 |           1,490 |
+| median TZS per sold kg              |              200 |             320 |
+| matched to a harvest                |              236 |           1,528 |
+| sold kg above the harvest           |               86 |              32 |
+| sold kg above 10 x the harvest      |               81 |               6 |
+
+Which quantity is wrong is not established, and a uniform rescaling would
+damage the many short-rains sales that fit their harvest.  Rule for a
+future reader: serve the sold and buyer kilograms as recorded, flag a sale
+above its harvest (and buyer kilograms at 100 times the total) in a
+report-only check, and never divide by 100 without a documented edit or
+producer correction.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-11-08 -- GH #1497: household continuation is distinct from parent-cluster inheritance
 
 Read-only diagnosis on development =c780562b299bb100cdd006037ba424c8ad3264e9=;
