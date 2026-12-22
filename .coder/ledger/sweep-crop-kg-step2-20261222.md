@@ -174,7 +174,17 @@ Scripts `scripts-ckg2/s2_measure.py`, `s2_extra.py`; results
   report spells it `kg`.  Fixed in `cde79b78f` (that commit also carried this
   ledger's first full draft, which its message does not say); there the file
   passes 23 of 23 and both mutants fail only the new test.  Re-run of the
-  tier at `cde79b78f`: UNIT_TIER_RERUN.
+  tier at `cde79b78f`: 4,708 passed, 4 skipped (the same four), 0 failed (`-n 8`).  The
+  commits after `cde79b78f` touch only `docs/`, `CONTENTS.org` and `.coder/`.
+- Tests that read the edited documents and are not in the 134-file list (42
+  files found by `rg` for a country `CONTENTS.org`, a `docs/guide` path or
+  `metrology.md`, plus four checks over every `CONTENTS.org`:
+  `test_no_build_input_in_contents_org`, `test_no_c1_controls_in_curated_labels`,
+  `test_metric_decimal_comma`, `test_notes`; list in
+  `scripts-ckg2/docs_tests.txt`), at `3e84be78e`: 2,196 passed, 131 skipped
+  (data-gated), 4 xfailed, 0 failed.
+- Hash probe repeated at `3e84be78e` (after the CONTENTS notes on all ten
+  countries): 0 of 563 / 2,365 / 47 / 38 against `b2b59c8f1`..
 - Data roots: every measurement root under 330 MB; the test root 6.0 GB.
 
 ## §8 Draft PR body (unposted)
@@ -220,8 +230,12 @@ not built.
   Malawi's 1,050 kg cart offer is the citrus, the cassava's is 708 kg.
 
 Measured cold in private roots at `b2b59c8f1` (ledger §7).  Hashes: 0 moved
-of 563 / 2,365 / 47 / 38 (positive control: Ethiopia 26 / 130 / 0 / 1).
-Unit tier: UNIT_TIER_LINE
+of 563 / 2,365 / 47 / 38 at `ae5831ded` and at `3e84be78e` (positive control:
+a no-op in `harvest_kg_factors` moves Ethiopia 26 / 130 / 0 / 1).
+Unit tier (134 files): 4,708 passed, 4 skipped, 0 failed at `cde79b78f`;
+the 46 tests outside it that read `CONTENTS.org` or the guide: 2,196 passed,
+131 skipped, 4 xfailed, 0 failed at `3e84be78e`.  Mutants: 2 of 2 killed by
+the new test (finding 4 is the only finding with a rule to mutate).
 
 Ledger: `.coder/ledger/sweep-crop-kg-step2-20261222.md`.
 
