@@ -11,6 +11,14 @@ and every warm read returned text while ``LSMS_NO_CACHE`` returned floats
 The reader is replaced by a frame of the post-decode shape (numbers and NA in
 an ``object`` column), so no survey file is needed.  Removing either wave's
 hook fails ``test_wave_gps_is_numeric_on_every_read`` for that wave.
+
+A value that is not a number raises the hook's own ``ClusterGpsError``, an
+``Exception`` subclass (review of PR #2205, F6, 2026-12-21).  The ``ValueError``
+it used to be was caught by ``Country._market_lookup``, which skipped the wave,
+so a ``market=`` request served that wave's rows with ``m`` NA and only a
+warning.  ``test_market_lookup_raises_rather_than_skipping_the_wave`` fails if
+the class subclasses ``ValueError`` again (measured, ledger
+``sweep-ehcvm-a-followup-20261221.md``).
 """
 import os
 from unittest.mock import patch
@@ -75,9 +83,57 @@ def test_wave_gps_is_numeric_on_every_read(wave, private_root, monkeypatch):
     pd.testing.assert_frame_equal(frames['cold'], frames['bypass'])
 
 
+_BAD_LAT = [12.5, 'missing', 13.75, 14.0]
+#: What a failed-build or absent-source handler catches somewhere in the
+#: library; the refusal must be none of them (GH #1546).
+_BUILTIN_FAILURES = (ValueError, TypeError, KeyError, RuntimeError, OSError)
+
+
+def _assert_refusal(exc):
+    assert type(exc).__name__ == 'ClusterGpsError', repr(exc)
+    assert type(exc).__bases__ == (Exception,), type(exc).__mro__
+    assert not isinstance(exc, _BUILTIN_FAILURES), type(exc).__mro__
+    assert 'not a number' in str(exc)
+
+
 @pytest.mark.parametrize('wave', sorted(_COLUMNS))
 def test_an_undecoded_label_raises(wave, private_root):
-    raw = _raw(wave, lat=[12.5, 'missing', 13.75, 14.0])
+    raw = _raw(wave, lat=_BAD_LAT)
     with patch.object(local_tools, 'get_dataframe', side_effect=lambda *a, **k: raw.copy()):
-        with pytest.raises(ValueError, match='not a number'):
+        with pytest.raises(Exception) as info:
             _read(wave)
+    _assert_refusal(info.value)
+
+
+class _EhcvmWaves(ll.Country):
+    """Mali with its two EHCVM waves only, so no EAC-I source is read."""
+
+    @property
+    def waves(self):
+        return sorted(_COLUMNS)
+
+
+def _by_wave(bad):
+    """A reader that answers each wave's cover with that wave's frame."""
+    frames = {w: _raw(w, lat=_BAD_LAT if w in bad else _LAT) for w in _COLUMNS}
+
+    def read(*a, **k):
+        name = str(a[0] if a else k.get('fn'))
+        return frames['2021-22' if 'mli2021' in name else '2018-19'].copy()
+    return read
+
+
+def test_market_lookup_serves_both_waves_when_both_are_numbers(private_root):
+    with patch.object(local_tools, 'get_dataframe', side_effect=_by_wave(bad=())):
+        lookup = _EhcvmWaves('Mali', preload_panel_ids=False)._market_lookup('Region')
+    assert sorted(lookup['t'].unique()) == sorted(_COLUMNS)
+    assert len(lookup) == 8 and lookup['m'].notna().all()
+
+
+@pytest.mark.parametrize('wave', sorted(_COLUMNS))
+def test_market_lookup_raises_rather_than_skipping_the_wave(wave, private_root):
+    """``_market_lookup`` skips a wave on ``ValueError``; the refusal is not one."""
+    with patch.object(local_tools, 'get_dataframe', side_effect=_by_wave(bad=(wave,))):
+        with pytest.raises(Exception) as info:
+            _EhcvmWaves('Mali', preload_panel_ids=False)._market_lookup('Region')
+    _assert_refusal(info.value)

@@ -57,9 +57,12 @@ def sample(df):
 # Wave path reads the labels, so the helper normally sees words.  An
 # UNLABELLED code (1, '1', 1.0, '1.0') is decoded by this codebook, and 1 is
 # NO here.  IHPS 2013 (2013-14/_/mapping.py) codes the same items 1 YES, 2 NO,
-# the reverse, so a digit is never read through the label words.  A number
-# the codebook does not list raises FiesCodeError instead of reading as a
-# missing answer.
+# the reverse, so a digit is never read through the label words.  A real
+# number the codebook does not list raises FiesCodeError instead of reading as
+# a missing answer, and so does text spelling one in decimal digits
+# (_FIES_NUMERIC: '9', '-1', '0.5'; any Unicode digit).  Other numeric
+# spellings ('5e0', '.5', 'inf', '1,0') and a complex number read as missing.
+# No served path delivers text digits: the Wave path reads the labels.
 _FIES_CODES = {1: False, 2: True, 3: pd.NA, 4: pd.NA}
 _FIES_NUMERIC = re.compile(r'[+-]?\d+(?:\.\d*)?')
 
@@ -68,12 +71,16 @@ class FiesCodeError(Exception):
     """A numeric FIES answer that the IHS4 codebook does not list (GH #2078)."""
 
 
-def _fies_code(code):
-    """Decode one unlabelled IHS4 code: 1 no, 2 yes, 3 / 4 missing."""
+def _fies_code(code, raw=None):
+    """Decode one unlabelled IHS4 code: 1 no, 2 yes, 3 / 4 missing.
+
+    ``raw`` is the value as read, quoted in the error ('9', not 9.0).
+    """
     if float(code).is_integer() and int(code) in _FIES_CODES:
         return _FIES_CODES[int(code)]
+    shown = code if raw is None else raw
     raise FiesCodeError(
-        f"FIES answer {code!r} is not an IHS4 code (1 no, 2 yes, 3 DON'T KNOW, "
+        f"FIES answer {shown!r} is not an IHS4 code (1 no, 2 yes, 3 DON'T KNOW, "
         f"4 refused); see Malawi/_/CONTENTS.org (GH #2077, #2078)")
 
 
@@ -91,7 +98,7 @@ def _fies_yesno(x):
     if s in ('no', 'false', 'non'):
         return False
     if _FIES_NUMERIC.fullmatch(s):
-        return _fies_code(float(s))
+        return _fies_code(float(s), x)
     # "DON'T KNOW", "refused", and any other text -> missing
     return pd.NA
 

@@ -3681,6 +3681,41 @@ and the own sold-kg ONE-UML/TOTAL disagreement remain in force. Whole GH
 #1530 remains open; the finite residual is own16A inclusion and executed
 collection/export handling, not a demonstrated crop decoder or mapper defect.
 
+* 2026-12-21 -- 2021-22 stock units 100 and 128 are on no card (GH #2137)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+=s16d_me_ner2021.dta= asks, per household and crop, whether part of this
+campaign's production is in stock (16D.12, =s16dq12=), how much (16D.13a,
+=s16dq13a=), in which unit (16D.13b, =s16dq13b=) and in what state (16D.13c,
+=s16dq13c=).  No Niger table reads these columns (=rg -i 's16dq1[23]'= over
+=lsms_library/= at =5b50bfdea=), so the codes below reach nothing served.
+
+Reproduced on 2026-12-21 as GH #2137 counts them: numeric read, then exact
+duplicates dropped on all columns (the sale-repeat rule of the section
+above), 12,232 rows to 8,903.  4,407 have a positive =s16dq13a=.  Their
+=s16dq13b=: 1 Kg 224, 2 Botte 1,873, 3 tiya 1,528, 4 tongolo 2, 5 sac de
+50kg 212, 6 sac de 100kg 346, 7 panier 211, and two codes with no value
+label, =128= on 10 records and =100= on 1.  The released card labels 1-7
+and 9 (Autres).  All 11 answer 16D.12 Oui, are unique by household and
+crop, hold 1 to 76 units (median 8), and are 8 sorghum, 2 millet and
+1 cowpea records; 16D.13c is épis/coques/panicules on 10 and grains on 1.
+
+Questionnaire check: both printed household questionnaires
+(=ner_ehcvm2_qnr_men_excel_vague1.pdf= and =..._vague2.pdf=, PDF p.84)
+list the 16D.13 units as 1 Kg, 2 Botte, 3 tiya, 4 tongolo, 5 sac de 50kg,
+6 sac de 100kg and 7 panier, with no 9, 100 or 128.  In the printed
+questionnaire 128 appears only as an equipment code (Faucheuse, p.96),
+which says nothing about a stock unit.  The meaning of 100 and 128 is not
+established; the producer's CAPI choice list for 16D.13b is the missing
+evidence.
+
+A reader of the stock component (none exists; the crop_disposition
+design's Niger stage would be the first) must keep the raw code, keep an
+unresolved unit distinct from a zero stock and from a missing answer, and
+never give it a mass, another question's unit, or 0 on the number alone.
+Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-11-09 -- Recorded onion planting months and module provenance (GH #1554)
 
 Bounded own-source diagnosis =a7536cfa330e16c6330f2107234ab324ebead2aa=,
@@ -3964,6 +3999,41 @@ No published Designer snapshot authenticates the door-to-door version, the expor
 Request the deployed questionnaire version and native roster-to-export specification for each field window, independently of the Table 21 aggregation and weighting question.
 Do not infer that every 16C row should create a 16D row, reassign the released code 55, or infer a national decline from the raw count difference.
 
+
+* 2026-12-21 -- The =s16a= cultivation screen in both EHCVM waves (GH #2186)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  The
+2021-22 counterpart of this note is "Released 16A gate and cover records
+(GH #1530)" above; the six-cell table for Burkina Faso, Mali and Niger is
+in the Burkina Faso and Mali CONTENTS under the same date and issue.
+
+Counted on 2026-12-21 from the raw =s16a_me_ner*= and =s00_me_ner*= files
+on =(grappe, menage)=; the counts equal GH #2186's.  2018-19 (gate
+=s16Aq00=, 1 Oui / 0 Non): 3,619 of the 6,024 cover households have a 16A
+row, 1 of them an explicit Non; 2,405 have none (1,202 in =vague= 1,
+1,203 in =vague= 2).  2021-22 (=s16aq00=, 1 Oui / 2 Non): 3,468 of 6,622,
+no Non; 3,154 have none (1,479 / 1,675).  No 16A household is missing
+from its cover.  Neither released cover has a field named =visite2=.  The
+second visit's start date =s00q24a= is non-blank and parses as a date for
+every cover household in both waves, with or without a 16A row (checked
+2026-12-21; a few fall outside the fieldwork window, from 2021-01-31 in
+2021-22), and for most households it is the same day as the first visit,
+so it does
+not identify a household that was never at the programmed second contact.
+
+Section 19's =s19q00= ("Le ménage a-t-il déclaré pratiquer l'agriculture,
+l'élevage ou la pêche"), an enumerator check broader than cultivation, is
+the only other household-level original answer a label sweep of every
+held Niger EHCVM =.dta= found (=ehcvm_menage_ner*='s =superf=, "Superficie
+agricole", is the producer's constructed land area, not an answer).  For
+the households with no 16A row it reads
+Oui 999, blank 22 and no Section 19 row 1,384 (2018-19), and Oui 1,136,
+Non 43 and blank 1,975 (2021-22).  It is not the 16A answer and must not
+fill one.
+
+Rule: a household with no 16A row has NO answer; it is not =Non=, not a
+non-cultivator and not ineligible.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2026-11-10 -- Own departure form versus released fields (GH #1565)
 
@@ -4504,6 +4574,37 @@ three-report floor. The direct amounts stay fixed in that exercise.
 This is an analyst diagnostic. The available evidence does not establish
 a replacement amount or justify an automatic exclusion. All served values,
 eligibility rules, flags and registered inputs remain unchanged.
+
+* 2026-12-20 -- the #1708 revaluations no longer price non-purchases (GH #2084, ruling Q-2084 (b))
+
+/Ruling (maintainer, 2026-12-20, Q-2084 (b)): withhold the estimated donors in every rung./
+The 9,355 2018-19 purchases that carry both
+=Niger::food_acquired::computed-last-purchase-quantity= (class =suspect-lot=)
+and =Niger::food_acquired::flagged-purchase-local-median=
+(=estimated-from-others=) were already kept out of the purchase-gap rung's
+donors (GH #2147).  The =median_price= and =own_price= rungs of
+=food_expenditures(valuation=...)= now withhold them too, by the same
+predicate (=transformations._purchase_gap_donors=), and
+=attrs['valuation_prior_donors']= counts them (=withheld_rows=,
+=withheld_by_key=).  The purchases themselves are served as before; only
+the non-purchases priced from them move.  A purchase Site Q flags still
+donates to these two rungs; the purchase-gap rung alone excludes it (R11).
+
+Measured on a warm private root, base =0cf0cb1c0= + =7045ca0a7= against the
+same plus this change; every moved row is in 2018-19:
+- =median_price=: 1,224 of 32,550 valued rows move, 1,220 to another
+  cell's median (median |log ratio| 0.105) and 4 left unvalued.
+  =food_expenditures(basis='total')=: 428,638 -> 428,634 rows,
+  XOF 480,650,241 -> 480,475,428.
+- =own_price=: the 64 rows (of 1,305) whose household's purchases of the
+  item in that unit were all #1708 revaluations are left unvalued:
+  397,404 -> 397,340 rows, XOF 432,023,069 -> 431,779,644.
+- =('own_price', 'median_price')=: 1,212 rows move.  The 64 fall to
+  =median_price= (16 at another price; by the counts, 48 at the same one,
+  as a #1708 revaluation is itself a local median), and 4 are left
+  unvalued: XOF 481,209,489 -> 480,836,674.
+No other food country serves a purchase in a non-donor class, and none
+moves (19 measured; Nepal and Peru build no =food_acquired=).
 
 * 2026-11-13 -- crop_production: survey kilograms against their sale prices (GH #1559)
 
@@ -5536,6 +5637,54 @@ remain available. With =basis='total', valuation='median_price'=,
 seven such high-quantity lines add 5,845,000 XOF in 2011-12 and one
 adds 906,300 XOF in 2014-15. Those imputations do not enter default
 purchased consumption.
+
+* 2026-12-21 -- 2014-15 passage-2 cover holds 2,142 households, food holds 3,143 (GH #2191)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The ECVMA-II release has one household cover per passage:
+=ECVMA2_MS00P1.dta= (3,617 records) and =ECVMA2_0P2.dta= (2,142).  Both
+carry =PASSAGE=, the key =(GRAPPE, MENAGE, EXTENSION)= and the collection
+dates =MS00Q03A= (début) and =MS00Q04A= (fin).  No Niger code reads
+=ECVMA2_0P2=, and the ECVMA waves wire no =interview_date=, so nothing is
+lost today.  The food side is in "Passage coverage and value
+reconciliation" above (the 3,143 P2 grids are a subset of P1).
+
+Reproduced on 2026-12-21 from the raw files, as GH #2191 counts them: a
+household is "with food" in a passage when any =MS12Q03C= / =MS12Q04C= /
+=MS12Q05C= value in that passage's =ECVMA2_MS12P1= / =MS12P2= is positive.
+
+| 2014-15 | cover | positive food value | both | food only | cover only |
+|---------+-------+---------------------+------+-----------+------------|
+| P1      | 3,617 |               3,617 | 3,617|         0 |          0 |
+| P2      | 2,142 |               3,143 | 2,076|     1,067 |         66 |
+
+Every =0P2= key is also a =MS00P1= key.  All 66 cover-only households
+have a P2 food record, with no positive value (81 households have such an
+empty record).  The reporter's 2011-12 figure (3,968 in both covers and in
+both food passages) is reported in GH #2191 and not re-measured here; the
+food half matches the table above.  The ECVMA-II DDI held in
+=Documentation/= describes the second-visit questionnaire as a reduced
+version of the first; a text search of it found no subsample defined for
+the second cover.  Why 1,475 of the P1 households have no second cover is
+not established.
+
+Is there a second household date source?  No, on a label sweep on
+2026-12-21 of all 74 held =.dta= files in =2014-15/Data= for date, day,
+month, year, hour and collection: the only household collection dates are
+the two covers' =MS00Q03A= / =MS00Q04A= (with =MS00Q07= "Date de correction
+sur le terrain" and =MS00Q09= "Date de controle final sur le terrain").  The
+passage-2 food, agriculture and livestock files carry months of harvest,
+months of production and similar recall fields, but no date of their own
+interview, so a P2 food household with no =0P2= record has no released
+interview date.
+
+Rule for any future ECVMA =interview_date= or visit-dated food table: never
+inner-join food to =0P2=.  That join would drop 1,067 of the 3,143
+households with a positive passage-2 report (34%).  Keep a food row whose
+passage-2 date is missing, with the date NA, and keep "no cover record"
+distinct from "no food report".  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2018-19 EHCVM fishing module has no observations (GH #1983, 2026-12-16)
 
