@@ -31,6 +31,9 @@ Data Scheme:
   cluster_features:
     index: (t, v)
     Region: str
+    # GH #2156 (ruling A3): the ESS ZONE keyed by its Region, 'RRZZ' (saq01 and
+    # saq02, two digits each), which is the first four characters of the EA id.
+    # A zone code alone repeats across Regions.  Not a woreda (saq03).
     District: str
     Rural: str
     Latitude: float
@@ -272,6 +275,13 @@ Data Scheme:
       optional: true
     Unit_cf:
       type: str
+      optional: true
+    # Every wave and row (GH #2133, ruling A3): the wave's own crop code that j
+    # decodes (§9 crop_code / s9q00b, §11/§12 for a Farm-level row).  KALE 56 and
+    # SPINACH 69 are both Leafy Greens in j; ethiopia.crop_conversion_factors()
+    # keys on this column, so each keeps its own WB Esir factor.
+    crop_code:
+      type: int
       optional: true
     materialize: make
 

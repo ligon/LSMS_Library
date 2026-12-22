@@ -8,8 +8,12 @@ mixed-stand flag from §3 (sect3_pp_w1), and reported sale qty/value from
 (sect12_ph_w1; GH #820).
 
 W1 specifics: the §9 harvest quantity is reported directly in KILOS
-(ph_s9q12_a; grams residual ph_s9q12_b is dropped — median 0), so u='Kg'
-and no unit code exists.  §9 has no pure/mixed-stand item variable, so
+(ph_s9q12_a) plus GRAMS (ph_s9q12_b), so u='Kg' and no unit code exists.
+Since GH #1959 (ruling A3, 2026-12-21) the served kilograms are KILOS +
+GRAMS / 1000 where GRAMS is positive (a blank KILOS read as 0); the §11 sale quantity likewise
+(ph_s11q03_a + ph_s11q03_b / 1000), and the §11 sale value is BIRR + BIRR
+DECIMAL / 100 (ph_s11q04_a + ph_s11q04_b / 100).  Registered derivations
+kilos-plus-grams and birr-plus-decimal (Ethiopia/_/derivations.yml).  §9 has no pure/mixed-stand item variable, so
 intercropped comes from the §3 plot roster (pp_s3q03: 1=No, 2=Yes).
 i = household_id (matches sample().i for W1).
 
@@ -55,6 +59,7 @@ colmap = dict(
     parcel_id='parcel_id', field_id='field_id',
     crop_code='crop_code',
     quantity='ph_s9q12_a',         # reported harvest, KILOS (u = 'Kg')
+    quantity_grams='ph_s9q12_b',   # ... plus GRAMS (GH #1959, kilos-plus-grams)
     harvest_month='ph_s9q13_b',    # harvest-end month
     # intercrop: §9 has none in W1 -> plot-roster fallback
     ic_holder_id='holder_id', ic_parcel_id='parcel_id',
@@ -62,6 +67,8 @@ colmap = dict(
     pl_crop_code='crop_code', pl_month='pp_s4q12_a',
     s_crop_code='crop_code', s_sold_flag='ph_s11q01',
     s_qty='ph_s11q03_a', s_value='ph_s11q04_a',   # sale qty kilos, value Birr
+    s_qty_grams='ph_s11q03_b',                     # + grams (GH #1959, kilos-plus-grams)
+    s_value_decimal='ph_s11q04_b',                 # + Birr decimal (GH #1959, birr-plus-decimal)
     s12_crop_code='crop_code', s12_sold_flag='ph_s12q06',
     s12_qty='ph_s12q07', s12_value='ph_s12q08',     # §12 qty KG, value Birr
     s12_harvest='ph_s12q03',                         # §12 Q3 harvest, KG, past 12 months (GH #1570)
