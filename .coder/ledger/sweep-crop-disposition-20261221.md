@@ -249,10 +249,34 @@ tier): see "Final runs" below.
 - Hash: re-probed at `d4e3319ca` (step `cdb-hash-f`), identical to `7abf22ba8`'s figures
   above (tables 77, waves 186, btf 1, fwimp 1; control 77 / 181 / 0 / 1).
 
+**Ethiopia mutants** (`mutants_eth.sh`, step `cdb-emut` at `d4e3319ca`): baseline 12
+passed; all 7 killed. Config: `eth-given-is-q11`, `eth-stock-ungated`,
+`eth-w1-asks-consumed` (1 failed each). Data (`LSMS_NO_CACHE=1`): `eth-grams-added`,
+`eth-w45-value-wrong-var`, `eth-household-not-holder` (1 failed each, in I3);
+`eth-line-suffix-dropped` is stopped by the builder's own refusal of a repeated (record,
+use), an error in the fixture rather than a test assertion. With the EHCVM-2 ten: 17
+mutants, 16 killed by an assertion and 1 by the builder's refusal.
+
+**Intermediate commits.** `0e0c1834f` and `7abf22ba8` raise on an Ethiopia build (`t`
+read as a column; a W3 repeated line); fixed in `7abf22ba8` and `e5b16f7b2`. Not a
+bisect target for Ethiopia `crop_disposition`.
+
+**Final runs:**
+- `cdb-test2` at `d4e3319ca` (`-n 4 --dist=loadfile`): `test_crop_disposition.py` (both
+  tiers), `test_schema_consistency`, `test_derivations`, `test_feature_canonical_index`,
+  `test_feature_required_index`, `test_burkina_faso_2021_crop_production`,
+  `test_gh1437_mali_harvest_total`, `test_no_v_join_declarative`,
+  `test_ethiopia_crop_production_1253_sect11_sales`,
+  `test_ethiopia_crop_production_observations`,
+  `test_gh1917_ethiopia_shocks_occurrence`: **698 passed, 3 skipped, 0 failed**.
+- `cdb-der` at `547c651f5`: the new Burkina key test and the registration tests, 18 passed.
+- `cdb-cfg2` at `d4e3319ca`: the whole config tier (`-m "not requires_s3"`), CFG2_RESULT.
+
 **Merge-tree** (`git merge-tree --write-tree`, head `d4e3319ca`, every `origin/sweep/*`
 branch ahead of the merge base that touches Mali, Burkina, Ethiopia, `data_info.yml` or
 this lane's files):
-- clean: github/development `8034b77db` (the branch already contains it),
+- clean: github/development, merged in at `175a584de` (`386659e7c`, PR #2223:
+  `transformations.py`, docs, tests; no file of this branch),
   `agw-ehcvm-malawi-20261221` (`a8401c8e3`: #2203 only; the #2202 withhold has not
   landed there, and its Burkina 2018-19 edits touch nothing this table reads),
   `agw-docs`, `agw-nigeria-niger`, `agw-uganda`, `ehcvm-b`, `ethiopia-followup`,
@@ -289,10 +313,13 @@ against `crop_production`'s sales. Shared code in `lsms_library/crop_disposition
 - Uganda (#2108) is the next PR, EHCVM 2018-19 the one after.
 
 Cache: Mali, Burkina Faso and Ethiopia re-warm (every table of each); no other country.
+`lsms_library/crop_disposition.py` is in every table's fingerprint of all three (the
+positive control), so a later edit to it (the Uganda and EHCVM 2018-19 PRs) re-warms
+them again.
 Every existing table of the three is frame-equal to base (71 of 71).
 Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`); 17 mutants
-killed. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: 10 questions,
-none blocking).
+killed (one by the builder's refusal of a repeated record). Ledger:
+`.coder/ledger/sweep-crop-disposition-20261221.md` (§6: 12 questions, none blocking).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

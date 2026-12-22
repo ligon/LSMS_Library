@@ -2545,11 +2545,17 @@ Columns:
 # "undeclared food_expenditures" is just "undeclared food_acquired" restated.
 # Country-level-only features (`panel_ids`, `updated_ids`) are absent too --
 # they are graded by their own path.
+#
+# `crop_disposition` (GH #2015/#2125, 2026-12-21) joined with its first three
+# declarers (Mali, Burkina Faso, Ethiopia), which the >= 3 ratchet requires.
+# It is cross-country by design (rulings @ligon 2026-12-21: every LSMS-ISA
+# disposition module), so `undeclared` elsewhere means not built yet.
 Feature Vocabulary:
   - anthropometry
   - assets
   - cluster_features
   - community_prices
+  - crop_disposition
   - crop_production
   - food_acquired
   - food_coping
