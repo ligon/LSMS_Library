@@ -137,6 +137,8 @@ X08 (IHS3-IHS6) and X11_1 / X12 / X16_1 / X20 / X23 are enumerator routing items
 | 2024-25 IHS6 | =Cross_Sectional/hh_mod_x= (12,888 rows) | X03 9,592 / 3,296 (rows); X05 2,326 / 10,562; X06 4,560 / 8,328; X07 5,817 / 7,071; X09 375 / 12,513; X09b own or cultivate in the past 5 rainy or dimba seasons 307 / 2,603 / 9,978 | X02: 2022/23 400, 2023/24 11,673, blank 815 |
 | 2024-25 panel | =hh_mod_x_24= (2,763) | X10 (rainy season; label "...during the 2023...") 2,059 / 704; X11 1,210 / 1,553; X14 (2024 dimba) 442 / 2,321; X15 963 / 1,800; X16 fish capture or farming 66 / 2,697; X19b past 5 seasons 95 / 557 / 2,111 | X04 blank on all 2,763 |
 
+These are the release's counts.  As served since ruling F1 (2026-12-22, below), the visit-2 items of the 61 =interview_status= 5 households ("Panel A - Only Visit 1") are =unobserved=, 144 rows: 2013-14 X18 14 No and 3 blank, X19 17 No; 2016-17 X18, X19 and X22 22 No each; 2019-20 X14 22 blank, X15 22 No.  2013-14's X22 rows of those households stay =not-asked= (Panel A).
+
 Who is asked, from the released answers:
 - IHS3: X01 = Yes (panel) on 3,246 households, and every one of them has X03 blank; every X01 = No household has X10 blank.
   So the blank is certified =not-asked= by a released variable.

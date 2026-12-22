@@ -543,13 +543,15 @@ running the post-commit hook.  On the merge (step `agwp-merge2`):
   `test_gh1071_private_make_recovery.py::test_real_native_owner_recovery_copy_once_literal_17_29_and_warm[owned-private-wave-Alpha]`:
   the Python child of its `make` recipe, on the test's synthetic country
   `Alpha`, aborted (`terminate called without an active exception`,
-  `Aborted (core dumped)`), with the node's load average at 35 on 40 cores.
-  Re-run alone on the merge (step `agwp-flake`): 28 passed three times, 28
+  `Aborted (core dumped)`).  The node's load at that moment was not
+  measured; two other agents' steps (`agwu-mfu`, `agwu-m35`) were running
+  on it when this one was launched.  Re-run alone on the merge (step `agwp-flake`): 28 passed three times, 28
   passed under `-n 8 --dist=loadfile`, and 28 passed on development
   `98a72e59d`.  The branch's edits to `country.py` and `_build_registry.py`
   are the `farm_participation` attrs call and five `_EXCLUDED_CALLABLES`
-  entries, nothing the make-recovery path reads.  So it is an abort under
-  load, not this branch; the review's run of the same tier on the merge
+  entries, nothing the make-recovery path reads.  So it does not reproduce
+  and does not touch this branch's code; a full re-run of the tier is the
+  coordinator's call; the review's run of the same tier on the merge
   with `dd2ed12a0` had 21,556 passed, 0 failed.
 
 **Merge-tree against the open PRs** (their GitHub heads, 2026-12-22): a
@@ -604,8 +606,10 @@ section 6a).
   (ruling F1);
   Burkina Faso 10,403 households, 6,469 Yes / 3,934 No; Mali 6,143, 2,857
   Yes / 3,286 No; every row has a `v`.  Every per-question count of the
-  note's Malawi table and the EHCVM explicit-No counts of PR #2233 are
-  reproduced, and every frame is equal under the make backend.
+  note's Malawi table (the release's counts; the 2013-14, 2016-17 and
+  2019-20 visit-2 items served less the 144 F1 rows) and the EHCVM
+  explicit-No counts of PR #2233 are reproduced, and every frame is equal
+  under the make backend.
 - **Rulings applied**: Malawi 2016-17's 6 blank Panel B X16 are
   `unobserved` (Q1).  The other nine are recorded in the three countries'
   `CONTENTS.org` and the note.  F1 (2026-12-22, round 2): no visit-2 answer
@@ -622,9 +626,9 @@ section 6a).
   and the F1 households); 35 of 35 unit mutants killed, and five data
   mutants of the Malawi scripts each fail a count.  A failed build fails;
   only absent microdata skips.  Unit tier on the merge with development
-  `98a72e59d`: 21,604 passed, 43 skipped, 4 xfailed, and one failure
-  that is a child-process abort under load in an unrelated make-recovery
-  test (`test_gh1071_private_make_recovery`, synthetic country); that file
+  `98a72e59d`: 21,604 passed, 43 skipped, 4 xfailed, and one failure,
+  a child-process abort (`Aborted (core dumped)`) in an unrelated
+  make-recovery test (`test_gh1071_private_make_recovery`, synthetic country); that file
   passes alone, three times and under `-n 8`, on the merge and on
   development.
 - **Cache**: against development `98a72e59d`, every table of Burkina Faso,

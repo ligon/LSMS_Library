@@ -1040,8 +1040,10 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
   file does not hold; the 2024-25 X03 wording excludes permanent-crop plots.
 
 *Counts.*  Every per-question Yes / No / blank count of the design note's section 1.2 table is
-reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=);
-no household of any cover is out of the spine (=_/farm_participation_spine.json=: the covers
+reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=).
+Those are the release's counts: since ruling F1 (2026-12-22) the visit-2 items of 2013-14,
+2016-17 and 2019-20 are served less the 144 rows of the =interview_status= 5 households, which
+are =unobserved= (bullet "No visit 2" above).  No household of any cover is out of the spine (=_/farm_participation_spine.json=: the covers
 are the =_filt= files, interviewed households only, and IHPS =interview_status= holds only
 codes 1-5).  So =not_interviewed= is 0 in every wave: it counts released non-interviews only
 (ruling Q5, 2026-12-22).
