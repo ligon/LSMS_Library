@@ -6,7 +6,7 @@ import sys
 
 import pandas as pd
 
-from lsms_library import local_tools
+from lsms_library import local_tools, missing_codes
 from lsms_library.paths import countries_root, data_root
 from tests.test_gh1696_burkina_s16a import wide_s16a
 
@@ -56,6 +56,15 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
 
     monkeypatch.setattr(local_tools, 'get_dataframe', invented_leaf)
     monkeypatch.setattr(pd.DataFrame, 'to_parquet', parquet_leaf)
+    # Outside a table call, to_parquet stamps the missing-code reports this
+    # PROCESS has filed for (Burkina_Faso, plot_inputs) or holds pending for
+    # Burkina_Faso (GH #1983), and a stamped write goes through pyarrow, past
+    # the leaf spy.  The reads here are invented and file none, but an
+    # earlier test in the same worker that builds Burkina 2021-22 plot_inputs
+    # files the GH #2161 s16bq03a / s16bq07a decodes, and this test then saw
+    # no write (CI run 50984540685).  A private ledger, restored afterwards.
+    monkeypatch.setattr(missing_codes, '_MISSING_CODE_LEDGER', {})
+    monkeypatch.setattr(missing_codes, '_PENDING', [])
     monkeypatch.chdir(wave)
     # Wave imports are actual country/helper source, scoped to this test.
     monkeypatch.syspath_prepend(str(country / '_'))
