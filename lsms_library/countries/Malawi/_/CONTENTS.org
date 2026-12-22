@@ -2157,7 +2157,10 @@ uses it) and the constructed =production_obs= =missing-id:row:<dvc:file:sidecar>
 the zero-based row of the file as read (=crop_source_fingerprint=; the canonical grammar in
 =lsms_library/data_info.yml=).  It is never named from the roster text and never reaches a
 sale (sales are joined on the crop code).  A blank-code line with a
-zero or blank quantity is no harvest and is still not served.  The counts ride on
+zero or blank quantity is no harvest and is still not served (*ruled*, @ligon 2026-12-21:
+the zero-quantity lines are not served).  They are 72 lines, all in 2016-17: 47 in
+=Cross_Sectional/ag_mod_p.dta= and 25 in =Panel/ag_mod_p_16.dta=; no other wave's G or P file
+holds a blank-code line recording 0.  The counts ride on
 =attrs['crop_code_missing']= (served / dropped zero / dropped blank).  2010-11, 2013-14 and
 2016-17 pass their source to the block; 2019-20 and 2024-25 hold no positive blank-code line
 and the block refuses one that appears without a source.  The 2016-17 cross-section's
