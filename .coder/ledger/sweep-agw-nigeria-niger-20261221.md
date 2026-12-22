@@ -496,7 +496,7 @@ clamp (a 0 or a reading above 1,000 ha is NA), never the estimate. Cold:
 | `GPSMeasured` True / False / NA | 6,026 / 658 / 0 | 4,594 / 1,133 / 2 |
 | `MeasuredArea` served | 6,004 | 4,590 |
 | flagged; `MeasuredArea` NA, `Area` from the estimate (no reading) | 2 | 4 |
-| flagged; both NA (5 zeros, 8 > 1,000 ha, 7 no reading and no estimate) | 20 | 0 |
+| flagged; both NA (5 zeros, 8 > 1,000 ha, 7 no reading and no estimate: checked on the raw file) | 20 | 0 |
 | `MeasuredArea` median, max (ha) | 1.21, 776.29 | 1.23, 37.73 |
 
 The EHCVM rows are `assert_frame_equal` to base on base's nine columns;
@@ -811,3 +811,23 @@ transformations.py, their own files); the files crop-kg shares with this PR
   kinds from `EVIDENCE_KINDS`.
 - `percent_planted` / `MeasuredArea` note in `data_info.yml` -- OK (§3).
 - `country.py` absence proof -- not changed; §6 item 3.
+
+Second round (§11):
+- `people_last7days_from_s4aq`'s helper branch -- OK (§11a): the ruling's rule
+  (a helper is `s4aq6` No and `s4aq8` Yes); the 377 moved cells are exactly the
+  raw helper set.
+- Fifth tier-B decision (999998) and `ECVMA_AREA_CODES` -- OK (§3, §11b):
+  `load_decisions` accepts it; evidence kinds `issue`, `field-maximum`,
+  `documentation` from `EVIDENCE_KINDS`; the builder still raises on either code.
+- `plot_features_for_wave`'s `MeasuredArea` / `GPSMeasured` -- OK (§2, §11c):
+  reuses the wave's own `gps_flag` / `area_gps` and `Area`'s clamp; served
+  equal to `Area` wherever it is served.
+- `ECVMA_SECTION_1` and siblings, `_ecvma_codes`, `_ecvma_map`,
+  `_ecvma_irrigated` -- OK (§11d): one map per question per wave on the wave's
+  own codes (the ruling), targets by meaning from Niger's EHCVM `harmonize_*`
+  tables, not those tables themselves (their codes differ). Served values are
+  in the canonical vocabulary (`data_info.yml` `Tenure` / `TenureSystem`
+  spellings) and, for `Tenure` and `SoilType`, a subset of what the EHCVM
+  waves serve; `TenureSystem` `customary` is canonical but not served by
+  Niger's EHCVM waves (checked on the cold `81a9bb5ec` frame,
+  `scripts-agw-ngne/vocab_chk.py`).
