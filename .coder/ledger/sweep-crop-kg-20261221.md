@@ -454,8 +454,9 @@ a warm cache).
   `capeau_dercon` or `metrology`, plus `test_feature_attrs_carriers.py` and
   `test_build_transform_hash.py`, against `4bc2c3f63` + a draft of the
   follow-up: 2,943 passed, 2 skipped, 1 xfailed, 1 failed -- the draft
-  sentinel test, whose premise was wrong (Q1559-7).  Rerun at the final head:
-  WIDE_RESULT.
+  sentinel test, whose premise was wrong (Q1559-7).  Rerun at `3289bf812`
+  with no patch (`ckg-twide2`, private root `ckg-hA`, `-n 6
+  --dist=loadfile`): 2,944 passed, 2 skipped, 1 xfailed, 0 failed.
 - Search: GitNexus did not connect (connection closed); call sites swept with
   `rg` (`harvest_kg_factors`, `harvest_kg`, `yield_kg`, `KG_FACTOR_LAYERS`,
   `_KG_DISCLOSURE_ATTRS`, `_sale_price_reference`, `capeau_dercon`).  No
@@ -463,10 +464,12 @@ a warm cache).
   caller, `nigeria_harvest.native_w3_harvest_kg`, calls `harvest_kg_factors`
   without the keyword and so is unchanged.
 
-**merge-tree** (`git merge-tree --write-tree`, head `a3b7a06e0`, refs fetched
-2026-12-21): clean against `origin/development` (`094e4e68c`),
-`input-partial-20261220` (#2223), `framework-small-20261221` (#2016),
-`trivial-20261221`, `uganda-u15-20261220`, `uganda-rulings-20261220`,
+**merge-tree** (`git merge-tree --write-tree`, first at head `a3b7a06e0`,
+again at `3289bf812`, refs re-fetched 2026-12-21): clean against
+`origin/development` (`094e4e68c`), `input-partial-20261220` (#2223),
+`framework-small-20261221` (#2016), `missing-code-decisions-20261221` (it
+conflicted at the first fetch, on Mali and Nigeria `CONTENTS.org`; the branch
+has moved), `trivial-20261221`, `uganda-rulings-20261220`,
 `cache-20261220`, `labor-gate-20261220`, `a5-sale-screen-20261220`,
 `tanzania-nps-plots-20261221`, `agw-docs-20261221`,
 `agw-ehcvm-malawi-20261221` and the rest not named below.  Conflicts, all
@@ -489,12 +492,15 @@ textual, none semantic except the first:
    Site Q table (this branch edits the reported-`KgFactor` row, they edit the
    `scope` row below it): keep both rows as each side wrote them.
 3. `CONTENTS.org` end-of-file appends (both sides add a dated entry):
-   `missing-code-decisions-20261221` (Mali, Nigeria), `crop-disposition`
+   `uganda-u15-20261220` (Uganda, since this branch's #2210 entry),
+   `crop-disposition`
    (Burkina Faso, Ethiopia, Mali), `ehcvm-b-20261220` (Benin, CotedIvoire,
    Togo), the framework branches (Burkina Faso), the Ethiopia/agw branches
    (Ethiopia): keep both entries.
 4. `followups-20261219` and `review-followups-20261219` already conflict
-   with `origin/development` on the same files; not this branch's.
+   with `origin/development` on the same files (`AGENTS.md`, both Metrology
+   docs pages, Uganda `CONTENTS.org`, `tests/test_metrology_reader.py`); not
+   this branch's.
 
 ## §8 Draft PR body (unposted)
 
@@ -578,7 +584,7 @@ and one cocoa `Tine` at 1,000 kg.  Niger's and Mali's counts reproduce the
 `test_gh1559_price_implied_rung.py`; and every test file that names the crop
 kg ladder, `quantity_audit` or Metrology (69 files, with
 `test_feature_attrs_carriers.py` and `test_build_transform_hash.py`):
-WIDE_RESULT.  25 mutants, all killed, each against tests that pass unmutated.
+2,944 passed, 2 skipped, 1 xfailed, 0 failed.  25 mutants, all killed, each against tests that pass unmutated.
 
 ## Merging
 
