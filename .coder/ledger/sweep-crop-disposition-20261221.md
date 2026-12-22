@@ -837,6 +837,21 @@ every failure below is the new test's own `AssertionError`, not a build or merge
 | mB (Burkina inputs `.iloc[:-100]`) | 1 failed, 141 passed | `test_inputs_join_the_keyed_records[Burkina_Faso]`: `sold-kg-estimate`, 0 inputs not keyed, 100 keyed records not in the inputs |
 | mC (no "Autre" text) | 3 failed, 92 passed | `test_native_units` (`'Autre' != 'Autre: calebasse'`); `test_u_native_is_the_file_s_unit[Mali]`, `[Burkina_Faso]` |
 
+**The round-2 mutants after finding 5** (`mutants_r3.sh`, at `e02aba559`): finding 5
+changed the two lines mut2 rewrites (`also_positive=...` now ends in a comma, since
+`positive_value=` follows), so the reviewer's `mut2.patch` no longer applies; mut1, mut3,
+mA, mB and mC still `git apply --check`. Re-based mut2 (same edit, new context): killed
+at the config tier (`cdb-r3-mcfg`, 1 failed) and the data tier (`cdb-r3-mr2d`,
+`ServedEthiopia and counts`, 1 failed). The other 22 config mutants: 21 killed. One
+SURVIVES: `value0-overwrites-recorded` (`np.where(no, 0.0, value)` for
+`np.where(no & np.isnan(value), 0.0, value)`). Finding 5 made it nearly equivalent: a
+`gate-no` row can no longer hold a positive value (that row is now `contradicts-gate`), so
+the mutant differs from the code only on a NEGATIVE value behind a "No", which nothing
+rules on and no test pins (none is added: pinning an unruled behaviour to kill a
+near-equivalent mutant would be a rule made by a test). The test that killed it in round 2
+(`test_value_zero_only_behind_a_no`, row "a": a "No" with 50) now pins that row as
+`contradicts-gate` with its 50 kept, which the mutant also serves.
+
 **No served value changed** (`r3_cdcmp.py`, step `cdb-r3-data` at `bd3bd97e3`, on a
 copy of the round-2 root `cdb-r2-fhead`): `crop_disposition` `assert_frame_equal` to
 the round-2 frames (`30dd5eef1`) in all three countries, `Response` included: Mali
@@ -867,6 +882,14 @@ that module does, and nothing else.
   `test_gh2202_burkina_blank_stock.py`: 110 passed, 0 failed.
 - `cdb-r3-unit` at `c9c8c6b97`: the whole config tier (`-m 'not requires_s3'`, `-n 8
   --dist=loadfile`): 21,554 passed, 43 skipped, 4 xfailed, 0 failed, in 21 min.
+- At `e02aba559` (after the Ethiopia CONTENTS.org clause and the PR body edit; no code
+  since `c1a5377e3`): `cdb-r3-unit2`, the whole config tier again (`-n 14
+  --dist=loadfile`), 21,554 passed, 43 skipped, 4 xfailed, 0 failed; `cdb-r3-eth3`,
+  `test_crop_disposition.py` and every `tests/*ethiopia*.py`, both tiers, `-n 4
+  --dist=loadfile`, 1,378 passed, 1 skipped, 0 failed. CONTENTS.org is no build input,
+  so a later test can only see that text by reading it; every config-tier reader ran.
+  `test_gh2202_burkina_blank_stock.py` is on neither this branch nor development: it ran
+  only on the head merged with #2260 (`cdb-r3-2202`, above).
 
 ### Uganda #2108: orientation (measured 2026-12-21; nothing built, by the coordinator's order)
 
@@ -1049,7 +1072,12 @@ Ethiopia test file, both tiers, 1,378 passed, 1 skipped; this file and
 `test_gh2202_burkina_blank_stock.py` with #2260 merged, 110 passed; the whole config tier, 21,554 passed, 0 failed.
 Round 2: with the related Mali, Burkina and Ethiopia files, 279 passed on a cold-built
 root.
-Mutants: 44 (47 runs), every one killed, the reviewer's six included. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1-Q3,
+Mutants: the reviewer's six (round 1's three, re-based where finding 5 moved the
+context, and round 2's mA, mB, mC) all killed. After finding 5 the 23 config-tier
+mutants and the data-tier mut2 were re-run: all killed but one,
+`value0-overwrites-recorded`, which finding 5 made near-equivalent (it differs only on a
+negative value behind a "No"; ledger, round 3). The other round-2 data-tier mutants were
+not re-run: finding 5 touches none of the lines they edit. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1-Q3,
 Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
