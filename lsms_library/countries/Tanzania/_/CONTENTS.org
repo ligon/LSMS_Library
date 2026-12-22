@@ -2487,7 +2487,7 @@ Like Uganda's, the coordinate is not a panel entity: a code's token is stable ac
 [2026-12-22, GH #2097 (finding): the uniqueness above is true of the 2019-20 and 2020-21 releases this entry built.
 The original NPS releases of rounds 1-4, which no table read then, repeat =(household, plot, crop code)= within one harvest module:
 553 rows in 240 groups (R1 6B 6 rows; R2 6B 357; R3 4A 11, 6A 24, 6B 105; Refresh 4A 12, 4B 2, 6A 10, 6B 20; Extended 6A 2, 6B 4), mostly codes 304 Timber and 303 Firewood/Fodder.
-No group is a byte-identical duplicate: the crop-name text differs in 151 of R2's 152 groups (several tree species under one code), and Refresh 4A's six maize groups differ in quantity.
+No group is a byte-identical duplicate: the crop-name text differs in 151 of R2's 152 groups (several tree species under one code), and Refresh 4A's six groups (three of them maize, code 11) all differ in quantity.
 Sales repeat on =(household, crop code)= in the originals too.
 Counts and the build's handling: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= (I3).]
 

@@ -355,6 +355,38 @@ or the tests (`rg`).
 
 ## §6 Design
 
+### Stage-2 rulings (maintainer, 2026-12-22, relayed by the coordinator)
+
+First batch, all four the defaults:
+- **S2-Q1:** tree-crop records (6A/6B/7A/7B) carry `season` = `annual`;
+  register `annual` as a canonical season value (GhanaSPS serves it).
+- **S2-Q2:** yes. The 2019-20 and 2020-21 4B/5B records become `short rains`
+  rows; today's rows keep their values and gain the level.
+- **S2-Q3:** serve and count the 60 round 1-4 short-rains crop records with
+  no short-rains plot row; `plot_features` unchanged for them.
+- **S2-Q9:** drop the 925. Section 3B decides a short-rains plot in every
+  wave: modern short rows 1,985 -> 1,060; the any-3B-answer reading in
+  2019-20 (215 plots). A served-value change to stage-1 rows, measured in the
+  PR body and CONTENTS.
+
+Second batch:
+- **S2-Q4:** mask before parsing. Tree-crop end-month 0 (rounds 1-2) and 99
+  (rounds 3-4) are masked before the parser sees them; counted in the build
+  report, CONTENTS and a pinned test; no date report, so strict reads pass.
+- **S2-Q5:** serve neither area harvested nor planted share; #2117 is "not
+  read by `crop_production`" in the #2266 draft.
+- **S2-Q6:** withhold and count the 25 round-1 5B sales of the 12 households
+  outside both covers, as `plot_features` does.
+- **S2-Q7 (reopened):** the earlier #2201 ruling ("serve as recorded, never
+  divide by 100") is second-guessed. Investigate whether round 1's 5B sale
+  kilograms have a unit problem (questionnaire, labels, metrology, unit
+  values against 5A and rounds 2-4, sale kg against the same record's
+  harvest kg, exactly 100x or crop-specific), then put one standing-alone
+  question with numbers. Nothing is built on round-1 5B kilograms until it
+  is ruled.
+
+Still open: S2-Q8 (code 212, vanilla), S2-Q10 (`nb_plots`).
+
 ### Recorded rulings that bind
 
 A2; stage-1 Q1 (season level; sentinel), Q4 (registered derivations), Q6
@@ -633,6 +665,12 @@ both mean plots, and (a) restores the modern waves' numbers.
 
 ### Rulings of 2026-12-22 and the stage-1 review: planned work (no question)
 
+Status: ruling 1, F2, F4, the code-11 text in CONTENTS and the two CONTENTS
+findings landed in `793012dfc` (measurements in CONTENTS, entry of
+2026-12-22). Acquisition codes 6 and 9 are the same in all four releases
+(3A and 3B). The `tanzania.py` code-11 comment is still pending: it is fixed
+only in an edit stage 2 makes to that file anyway (one inverse).
+
 The stage-1 review (dispatch `30635873`, APPROVE for `dfcf0b048`) and the
 maintainer's rulings of 2026-12-22 put these into stage 2's branch and PR;
 the stage-1 branch is not touched.
@@ -687,3 +725,24 @@ gains only a note edit (to be probed). No framework file is planned.
 | #2119 | `crop_production` | `harvest_month` from the 6A/6B Q7 end month only, no year served; codes 0 / 99 per S2-Q4, extending #2119's rule to Extended |
 
 Not on #2266 but bound to this table by #2258: #2201 (S2-Q7).
+
+### Stage-1 review F2: kill table (`tests/test_gh2097_tanzania_nps_plot_features.py`)
+
+The reviewer's six mutants of `tanzania_nps_plots.py`, the same text
+replacements (`scripts/mut.py` in dispatch `30635873`), each run on a cold
+private root over the test file at `793012dfc`.
+
+| mutant | at `dfcf0b048` (reviewer) | at `793012dfc` | killed by |
+|---|---|---|---|
+| none (head) | - | 20 passed | - |
+| 1 GIVEN OUT (use 3) not overriding to `rented_out` | survived (30 passed, `t-m1`) | 2 failed | flags/`rented_out` pin (rounds 2-4 long rows: e.g. 2012-13 132 -> 54); `SERVED_TENURE` |
+| 2 FOREST (use 5) read as `Fallow` | survived (30 passed, `t-m2`) | 1 failed | flags pin (`Fallow` True 524 -> 606 in 2008-09 long, 864 -> 968 in 2010-11 long, ...) |
+| 4 round 2 3B `ag3b_14`/`ag3b_17` swapped | survived (20 passed, `t-m4`) | 1 failed | flags pin, one cell by a margin of one: 2010-11 short, `Irrigated` True 3 -> 4 and `ErosionProtection` True 4 -> 3 |
+| 3 Extended catalogue 3455 -> 2862 | caught | 3 failed | manifest test, `SERVED`, flags pin |
+| 5 round 1 GPS replaced by the estimate | caught | 9 errors (the build fails) | served fixture |
+| 6 unanswered-row mask disabled | caught | 1 failed | `test_modern_short_rows_take_3b_answers_and_no_area` |
+
+Mutant 4 is killed by a single cell by one count each way, because round 2's
+short rows answer 3B for only 25 plots; the pin holds the full (True,
+False, NA) triple, so any swap with unequal True counts fails. Logs:
+`sue-compute/out/tzcrop-mut{head,1,2,3,4,5,6}-a/pytest.log`.
