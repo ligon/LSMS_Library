@@ -46,6 +46,24 @@ Rulings on §6, 2026-12-21 (relayed by the coordinator after PR #2237 opened at
   its own `Unit_sold` on the section 9 row. Issue body drafted below.
 - Q3, Q5-Q8, Q12 stand as recommended or built (Q12's `Value` item is answered by Q1).
 
+Correction from the coordinator, 2026-12-21 (later the same day), on Q3 and Q10:
+- **#1959 was already ruled (ruling A3, 2026-12-20)**: Ethiopia's unit facts are
+  registered derivations (grams / 1000, also where the kilos box is blank beside
+  positive grams; the BIRR decimal as hundredths; a sale quantity served in its own unit
+  on the section 9 row, with `Value` NA where no value was recorded; Q7=0 as 0 kg).
+  Built on `sweep/ethiopia-followup-20261221` (head `d6cbc6b5a`, more to come), to be
+  opened as a PR.
+- **Q10: no issue.** That branch IS the crop_production change. Its lane reports that
+  after both branches merge, `test_I3_sold_identity` fails its first assertion (5 vs 6)
+  and probably its Birr and kg checks.
+- **Q3: (b), both tables at once.** crop_disposition's Ethiopia rows combine kilos +
+  grams and Birr + decimal with the same registered keys, by the same functions.
+- **Order:** finish Q1; when the Ethiopia PR is on GitHub, merge it into this branch
+  (merge commit), apply Q3 (b), rebase I3 on the new crop_production (the 6 should go to
+  0 or near it; report the residual). #2237 merges after the Ethiopia PR. The Uganda PR
+  (#2108) starts after that: its orientation measurements are below ("Uganda #2108:
+  orientation"), and nothing is built.
+
 ## §2 Existing machinery (this task's area)
 The design ledger's §2 table stands (`crop-disposition-note-20261221.md`). Added or
 leaned on here:
@@ -134,6 +152,9 @@ with the Q1 commits.
    "neither a decimal denominator, blank-as-zero nor a data-rounding rule is selected".
    (a) keep (built); (b) combine, once GH #1570 rules the scale and the blank rule, in
    both tables at once. Recommend (a) now, (b) with GH #1570.
+   **RULED (b) (coordinator's correction, 2026-12-21; #1959 ruling A3, 2026-12-20):**
+   pending the merge of `sweep/ethiopia-followup-20261221`, whose registered functions
+   and keys this table will call.
 4. **Planned uses in W2/W3.** Their consumption, gift, repayment, feed, seed and loss
    questions ask what "was (or will be)" used; W1 and W4/W5 ask what was. Built: served
    alike, said in CONTENTS and the module. (a) keep; (b) add a column saying what the
@@ -155,7 +176,8 @@ with the Q1 commits.
    have their own module (section 12), not read; W4/W5 permanent crops answer section 11
    over a 12-month window (GH #1256), which crop_production stamps and this table does
    not. Recommend a follow-up with question 2.
-10. **RULED (b), in the crop_production lane** (issue body drafted below). **Six Ethiopia sales crop_production does not serve.** A section 11 sale with a
+10. **RULED (b), and already built** on `sweep/ethiopia-followup-20261221` (#1959 ruling
+   A3; no issue to file, coordinator 2026-12-21). **Six Ethiopia sales crop_production does not serve.** A section 11 sale with a
    quantity, no positive value, and a unit other than that of the holder-crop's one
    section 9 line (W2 1, W4 4, W5 1). Each has its section 9 row; only the sale cells
    are empty there, by the rule Ethiopia CONTENTS.org states ("=Quantity_sold= on a §9
@@ -423,7 +445,21 @@ touch only CONTENTS.org, the canonical `data_info.yml`, SkunkWorks and this ledg
 | bf-sold-kg-unmasked (`_s16d_quantity` in place of `derive_sold_kg_estimate`) | data | 1 failed |
 
 **Tests**: `cdb-q1-test` at `13d93674d`, `test_crop_disposition.py` (both tiers) and
-`test_derivations.py`: **115 passed**. At the merge head `988164471`: see below.
+`test_derivations.py`: **115 passed**. At the merge head `988164471`:
+`cdb-q1-mtest` (`test_crop_disposition`, `test_derivations`, `test_feature_vocabulary`,
+`test_burkina_faso_2021_crop_kg`, `test_mali_crop_sold_kg`): **168 passed**;
+`cdb-q1-cfg` (the whole config tier, `-m 'not requires_s3'`, `-n 8 --dist=loadfile`):
+**21,368 passed, 43 skipped, 4 xfailed, 0 failed** (the
+`test_feature_vocabulary` failure of the `d4e3319ca` run is gone).
+
+**Across the #2202 withhold** (`cdb-i5-agw`: `d8442b649` with
+`origin/sweep/agw-ehcvm-malawi-20261221` `c762f6416`, which carries `4b77077b9`, merged
+in the step's clone, built cold): Burkina I5 **0** (the 3 live totals past a blank
+stock are gone; the withheld rows carry `blank-stock-total-withheld`, which
+`i5_merge.py`'s `harvest-from-dispositions` filter does not select, so its "withheld 0"
+line counts nothing), I2 3,952 totals compared, 0 unequal; I3 1,545 positive sales =
+1,545. Mali I5 0, I2 3,360 / 0, I3 1,140 = 1,140. `test_crop_disposition.py` both tiers
+on the merged tree: **68 passed**.
 
 **Merge-tree** (`988164471`, which contains GitHub development `d84f5ee6d`; the merge's
 one conflict, Burkina CONTENTS.org end-of-file, resolved keeping both; every
@@ -444,6 +480,57 @@ one conflict, Burkina CONTENTS.org end-of-file, resolved keeping both; every
 - conflict with development itself, in files this branch does not touch:
   `followups-20261219`, `review-followups-20261219` (Uganda CONTENTS, metrology),
   `framework-20261220` (its ledger), `tanzania-nps-plots` (a Tanzania test).
+
+### Uganda #2108: orientation (measured 2026-12-21; nothing built, by the coordinator's order)
+
+Cold, private roots, at `d8442b649`: `ug_probe.py` (step `cdb-ug-probe`) and `ug_dup.py`
+(`cdb-ug-dup3`) in `scripts-cdb/`. Uganda CONTENTS.org read in full; it names no
+disposition variable (only "Q3e and Q6-Q12 are not served (U16, #2108)").
+
+- **Served crop_production keys without `u` and `condition`:** unique in every wave x
+  season (2005-06 to 2019-20) except **2019-20 B: 6 rows**. No `production_obs` carries
+  a `/row:` suffix anywhere.
+- **The 6 are three pairs of 2019-20 `agsec5b` slot-1 records**, each one household x
+  parcel x plot reporting crop codes 811 and 812, which `harmonize_crop` folds onto one
+  `Coffee`; the pairs differ in harvest unit (`s5bq06b_1` 10 vs 12, 10 vs 22, 10 vs 12;
+  condition `s5bq06c_1` 44 on all six). crop_production tells them apart only by `u`.
+  Rows 1068/1069 (household `1d2ab5a3...`, parcel 5), 3256/3263 (`58cb595b...`, parcel
+  5), 3260/3266 (same household, parcel 3). In crop_disposition `u` is a column, so the
+  index repeats and `assemble` refuses. **A stop-question for the Uganda PR** (not
+  patched): (a) crop_production's own rule on this table's key, the `/row:<ref>:<n>`
+  suffix on the repeated records only (6 keys then differ from crop_production's; I3
+  joins them on the bare token); (b) crop_production's `production_obs` made unique
+  without `u` / `condition` (its lane; 6 keys move there); (c) keep the crop code
+  apart in `j` for these (a `harmonize_crop` change). Recommend (a).
+- **Every measured, crop-bearing record** (Q6 after the 2009-10 99999 sentinel, Q7a or
+  Q8) of every wave, visit and slot is in served crop_production under
+  (t, plot_id, j, season, production_obs) built from `uganda.py`'s own helpers
+  (kept = found: 134,164 records, every served row of 2009-10 to 2019-20).
+- **Use columns** (no tier-A decode on any): consumed Q13, given Q12, processed Q14a,
+  feed Q14b (`a5?q114b` in 2011-12 A and 2015-16 A and B), seed Q15, lost % Q16.
+  **Stored is Q22 in 2009-10 and 2010-11** (their Q21 is a code, max 4: the main purpose
+  of storing, 1-4, by the 2010-11 form), and **Q21 from 2011-12** (Q22 is then the
+  reason for no harvest, codes 1-6; 2019-20 A max 96). 2015-16 ships Q22 all blank.
+  2018-19 A ships only Q12 of the uses (asked-not-distributed); 2018-19 B and 2019-20
+  ship two slots each (`_1`, `_2`), the `_11` / `_21` PART slots excluded (#647).
+- **Codes in the use columns:** 98 or 99 in Q13 consumed in every wave (1-6 cells),
+  98/99 in a few Q14a/Q16/Q21 cells; **99999 in 2010-11 A Q15 seed, 28 cells** (Q7,
+  unruled). Large given values: 2009-10 A Q12 max 80,000.
+- **Crop-less records answering something** (crop_production drops a NA `j`; the same
+  rule is proposed): 2009-10 A 13, B 5; 2013-14 A 6, B 8; 2015-16 A 2, B 8.
+- **Use-only records** (a use answered, no Q6/Q7a/Q8; not in crop_production): provisional
+  2009-10 A 27, B 20; 2010-11 A 186; 2011-12 B 1; 0 elsewhere (the 2009-10/2010-11
+  figures counted the Q21 purpose code as a use; to re-measure at build).
+- **Value-only sales** (Q8 with Q7a blank; all in crop_production as `Value_sold`):
+  2009-10 A 1, B 3; 2010-11 A 5; 2013-14 B 29; 2015-16 B 12. `responses()` reads a value
+  as no amount, so the sold row would be `blank` with `Value` served; a record answering
+  nothing else would get no row (to count at build). A question for the Uganda PR.
+- **The seven `crop_production.py` wave scripts** differ only in paths, `status=`
+  (absent in 2009-10 and 2010-11) and **2015-16's x100 of `a5aq8` / `a5bq8` (#829),
+  which lives in the script**: a disposition builder must apply it through one function
+  both call (`test_gh1281_uganda_legacy_crop_wave` stubs `a5aq8`/`a5bq8` for it).
+- **Pins:** Uganda's `Independent Wave Leaves` pins `_/Makefile` and the `plot_features`
+  scripts, not crop_production: a YAML-path table with a hook leaves it alone.
 
 ### Draft PR body (unposted)
 
@@ -504,9 +591,9 @@ new, none blocking).
    (PR ...). Not yet: the shares (W1-W3 Q22 of production, W4/W5 Q27 of the current
    stock), the section 12 dispositions of W1-W3 tree and root crops, and a column
    for the W2/W3 'was (or will be)' wording. Proposal in the ledger §6 Q2, Q4, Q9."
-2. **New issue (for the coordinator to file; ruling Q10, 2026-12-21, crop_production
-   lane): Ethiopia crop_production: serve a section 11 sale's quantity in its own unit on
-   the section 9 row.**
+2. **WITHDRAWN (coordinator, 2026-12-21): do not file.** The change is #1959 ruling A3,
+   built on `sweep/ethiopia-followup-20261221`. Kept below only as the record of what I3
+   measured before that branch.
 
    > Title: Ethiopia crop_production: a §11 sale in another unit than its §9 row loses
    > its quantity
