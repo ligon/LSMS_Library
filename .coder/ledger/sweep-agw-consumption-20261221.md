@@ -493,6 +493,8 @@ Commits on `sweep/agw-consumption-20261221` (base `8034b77db`):
 | `def134f0e` | `Feature` keeps the all-NA convention columns (S1 b); registry-inputs and empty-wave tests |
 | `04bb4dcfb` | `consumption` added to the `Feature Vocabulary` (the >= 3 declarers ratchet) |
 | `d24c10008` | dated CONTENTS entries, nine countries |
+| `085fb1b40` | this ledger, interim |
+| `6ce8a5208` | `harmonise`: the dead empty-frame guard removed (a surviving mutant) |
 
 
 ### What changed from the design above, and why
@@ -657,8 +659,275 @@ by `tables.py` and compared with `cmp_tables.py`:
 
 ### Tests and mutants
 
-(in progress)
+All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
+`LSMS_BUILD_WORKERS=1`, on node n0228, with output to files under
+`.../out/agwc-dev7/` and `.../out/agwc-fin/`.
+
+- **The lane's suites, at `def134f0e`** (`mine-d13.log`): 558 passed, 0
+  skipped. The suites are `test_consumption`, `test_consumption_data`
+  (`requires_s3`, 9 countries), `test_feature_attrs_carriers`,
+  `test_gh1911_feature_gated_kwargs`, `test_schema_consistency` and
+  `test_currency`. Earlier, at `7b73971d2`, the same set plus
+  `test_derivations` gave 598 passed.
+- **Registry-wide suites, selected by `rg` on what the lane touches**
+  (`index_info`, `_check_table_kwargs`, `_ATTRS_CARRIERS`, `_no_v_join`,
+  `framework_imports_fingerprint`, the scheme and registry enumerators;
+  `-m "not requires_s3"`, `broad-d13.log`): 27 files, 1,468 passed, 2
+  skipped, 1 xfailed and 1 failed. The failure was
+  `test_feature_vocabulary`'s three-declarer ratchet, which `04bb4dcfb`
+  fixes. At `04bb4dcfb`:
+  - `test_feature_vocabulary` + `test_nonfood_expenditures_schema`: 34
+    passed, 1 skipped;
+  - `test_coverage_matrix` (`not requires_s3`): 79 passed;
+  - `test_table_structure -k consumption` (`requires_s3`, on the warm
+    `agwc-fin` root): 54 of 54. That covers the nine cached parquets, the
+    declared columns, no all-null non-optional column, and
+    `is_this_feature_sane`.
+- **Mutants**, rerun at the final code (`04bb4dcfb`, step `agwc-mut2`,
+  `mutants.py`). Each mutant replaces one line, runs only the tests it
+  names, and must fail them:
+
+| mutant | result at `04bb4dcfb` |
+|---|---|
+| `rule1-keep-repeats` | KILLED |
+| `rule2-no-raise` | KILLED |
+| `spec-real-without-base` | KILLED |
+| `harmonise-real-eligible` | KILLED |
+| `harmonise-pc-first` | KILLED |
+| `harmonise-no-tie-raise` | KILLED |
+| `harmonise-no-annualise` | KILLED |
+| `harmonise-dtype` | KILLED |
+| `rule4-no-check` | KILLED |
+| `currency-wrong` | KILLED |
+| `unlist-noop` | KILLED |
+| `gate-open` | KILLED |
+| `gate-any-table` | KILLED |
+| `carrier-dropped` | KILLED |
+| `ehcvm-pcexp` | KILLED |
+| `registry-scope` | KILLED |
+| `wave-key` | KILLED |
+| `feature-drops-conventions` | KILLED |
+| `serve-empty-crash` | SURVIVED rc=0 |
+| `inputs-wrong-component` | KILLED |
+| `serve-hook-removed` | KILLED |
+| `erhs-rconspc-nominal` | KILLED |
+| `erhs-keep-out-of-round` | SURVIVED rc=0 |
+| `ehcvm-dali-as-dtot` | KILLED |
+
+  22 of 24 are killed. The two survivors:
+  - `serve-empty-crash` forced `harmonise`'s grouped branch on an empty
+    candidate frame, and the empty-frame test still passed: pandas groups
+    an empty frame without error. So the `if len(cand):` guard was dead.
+    `6ce8a5208` removes it, the mutant is retired with it, and the
+    `harmonise` mutants were rerun at `6ce8a5208`: 8 of 8 killed: `harmonise-real-eligible`, `harmonise-pc-first`, `harmonise-no-tie-raise` (re-anchored to the new indentation), `harmonise-no-annualise`, `harmonise-dtype`, `rule4-no-check`, `currency-wrong` and `unlist-noop`. The remaining data-free `test_consumption.py` suite and the empty-wave, EthiopiaRHS-harmonised and EHCVM-`Feature` data tests give 60 passed at `6ce8a5208`.
+
+  - `erhs-keep-out-of-round` survives, as it did at `ae8eab13a`. It removes
+    the `_drop_all_nan_value_rows` call before the EthiopiaRHS melt. It is
+    **equivalent on the served values**, for two reasons:
+    - `melt_aggregates` keeps only rows whose `Consumption` is not NA, and
+      an out-of-round household of the pooled R1-R6 file is NA in every
+      series;
+    - the pooled file's `i` is unique across all 1,598 rows, so rules 1 and
+      2 see no repeat either way.
+
+    The call is kept, not deleted. It scopes rules 1 and 2 to the round's
+    own 1,368 households, which matters if a future pooled file repeats a
+    key outside the round. It is also the documented R6-population filter
+    the other EthiopiaRHS aggregate tables use.
 
 ### Merge-tree
 
-(in progress)
+`git merge-tree --write-tree <branch> HEAD` was run against
+`origin/development` and against every `origin/sweep/*` branch touching a
+file this lane touches. It was rerun after each commit that could add a
+conflict. Conflicts found and removed:
+- `crop-disposition`: end of file in the Burkina Faso and Mali 2021-22
+  `data_info.yml`. Fixed by placing each wave block after `sample:`.
+- `framework-small`: the generated method's finisher in `country.py`.
+  Fixed by moving the serve hook to the top of the finisher.
+- `plot-labor-keys`: end of file in `derivations.yml`. Fixed by moving
+  the entries.
+
+What remains cannot be avoided:
+- **`framework-20261220`** and **`agw-participation-note-20261221`** both
+  append a carrier at the end of `feature._ATTRS_CARRIERS`, as this lane
+  does. They also extend the two literals in
+  `tests/test_feature_attrs_carriers.py`.
+  - Resolution: keep every entry.
+  - Each of those two branches asserts its own carrier at index 12, so they
+    also conflict with each other, and whichever lands second must move its
+    index.
+  - This lane finds its carrier by name, so `consumption_harmonised` can
+    go last.
+- **`crop-kg-20261221`** reports conflicts in `AGENTS.md` and
+  `Ethiopia/_/CONTENTS.org`. Neither file is touched here: the same
+  conflicts appear between that branch and this lane's base `8034b77db`
+  alone. Against current `origin/development` it merges cleanly.
+
+## PR body and issue comments (drafts, NOT posted)
+
+### PR body
+
+**Title:** consumption: the producers' household consumption aggregates, served long (stage 1: EHCVM, EthiopiaRHS)
+
+Part of #2212 (stage 1 of 2). It implements the #2166 reader rules for the
+files wired here. It follows the maintainer's rulings S1-S6 of
+2026-12-21.
+
+## What this adds
+
+- **A new table, `consumption`.** It serves each survey producer's own
+  household consumption aggregate, read from the producer's file and
+  served long. The index is `(t, v, i, Component, Basis, Variable)`, one row
+  per household and producer series. `Variable` is the producer's own name
+  for the series, so a nominal total and a deflated total are both served.
+  The producer's conventions are columns:
+  - `Period` (`day` / `week` / `month` / `year`);
+  - `Prices` (`nominal`, `spatially adjusted`, `temporally adjusted`,
+    `spatially and temporally adjusted`, `real`);
+  - `PriceBase`;
+  - `HouseholdSize`.
+
+  A convention the producer does not state is NA. `Currency` (ISO 4217) is
+  added at read time. The table is not monetary, so `numeraire=` / `currency=`
+  do not rescale it.
+- **Stage 1 wires 16 files and migrates one table.** The files are all 16
+  held EHCVM `ehcvm_welfare` files: Benin, Burkina Faso, Cote d'Ivoire,
+  Guinea-Bissau, Mali, Niger, Senegal, Togo; 2018-19 (Togo 2018) and
+  2021-22. Cote d'Ivoire has only 2021-22. They serve `dtot` / `dali` /
+  `dnal`: annual, household, `Prices` NA, `pcexp` omitted (S2 a). The
+  migration is EthiopiaRHS's existing wide `consumption` table: no value
+  changes, and the "total real consumption" label was wrong (S5).
+- **`consumption(harmonised=True)`.** It returns one annual household total
+  in local currency per household, from the producer's own total.
+  - Rung order: household before per capita. Within a rung, stated
+    `nominal` before unstated.
+  - A deflated total is never used.
+  - A total with no stated price basis is used, and keeps `Prices` NA
+    (S1 b).
+  - Three registered derivations: `::consumption::harmonised-total` on every
+    row, plus `::consumption::annualised` and
+    `::consumption::per-capita-to-household` where they apply.
+  - A per-wave report of who was not served, and why, is in
+    `attrs['consumption_harmonised']`. `Feature` carries it.
+- **The #2166 reader rules.**
+  1. An exact repeated source row is dropped and counted.
+  2. Two different rows on one household key are refused
+     (`ConsumptionKeyError`).
+  3. Unmatched keys are kept and measured.
+  4. A many-to-many join to `sample()` is refused (`ConsumptionJoinError`).
+
+  Every error subclasses `Exception` directly, so a refusal is never read as
+  a failed build (#1546).
+
+## Measured (cold, private data roots)
+
+All builds are cold, in private data roots, at the final code (`04bb4dcfb`):
+- **Join to `sample()`.** 17 of 17 wired waves join one-to-one: 0
+  households are unmatched on either side, and 0 rows have `v` NA.
+- **EHCVM.** 109,424 households and 328,272 rows, the same households as
+  the 16 files hold. The served `dtot = dali + dnal` holds to 6e-8
+  relative.
+- **EthiopiaRHS.** 8,175 rows for the same 1,368 and 1,357 households.
+  Pivoted back to the old wide columns, they equal the source file's
+  values exactly, which are the values the old table served.
+- **`harmonised=True`.** 110,792 of 112,149 households are served. The
+  other 1,357 are EthiopiaRHS 2009, `period_not_stated`.
+- **`Feature('consumption')`.** It assembles all nine countries, native
+  and harmonised, keeps `Prices` / `PriceBase` (NA where unstated), and
+  round-trips through parquet.
+- **Other tables.** In every country built so far, every other table is
+  frame-equal to base: {{OTHER}}.  [interim: cold base-vs-head builds still running at this commit]
+
+Per-wave counts are in the ledger and in each country's CONTENTS entry.
+
+Tests:
+- `tests/test_consumption.py` is data-free, and
+  `tests/test_consumption_data.py` is `requires_s3`.
+- Mutants: 22 of 24 are killed at `04bb4dcfb`. One survivor exposed a dead guard, removed in `6ce8a5208`; the eight `harmonise` / serve mutants were rerun there, and all 8 are killed. The other survivor is equivalent on the served values, for the reason given in the ledger.
+- Registry-wide suites (`-m "not requires_s3"`) pass:
+  - schema, carriers, gated kwargs, canonical and required index, build
+    fingerprints, `_no_v_join`, vocabulary, coverage matrix, derivations,
+    currency;
+  - `test_table_structure -k consumption`: 54 of 54.
+
+## Cache cost
+
+Measured by a stash-probe, base -> final code:
+
+| | moved |
+|---|---|
+| `_table_cache_hash` | 211 of 567 |
+| `Wave._input_hash` | 746 of 2,370 |
+| `build_transforms_fingerprint` | 0 of 45 |
+| `framework_imports_fingerprint` | 9 of 38 |
+
+- **What moves.** Exactly every table and every wave-table of the nine
+  countries, 8 of the tables and 25 of the wave-tables new. Nothing
+  outside them moves.
+- **Why.** Each of the nine country modules now imports the build-time
+  melt, and `framework_imports_fingerprint` folds that import into every
+  hash of the country. So merging this is a cold re-warm of every wave of
+  those nine countries, not only the wired EHCVM waves; Cote d'Ivoire alone
+  is 132 wave-tables.
+- **The framework commit alone** (module, gate, hook, carrier,
+  `data_info.yml` / `derivations.yml` registrations) moves 0 of every kind.
+- **Controls.**
+  - Positive: a no-op in `melt_aggregates` moves the same 211 / 746 / 9.
+  - Negative: a no-op in the read-time `harmonise` moves nothing.
+  - So a later edit to `serve` / `harmonise` costs no cache; an edit to the
+    melt or the EHCVM spec re-warms the nine countries.
+
+## Not in this PR
+
+- Stage 2: Ethiopia ESS, Malawi, Nigeria, Tanzania, Uganda. Their
+  inventory is in the ledger.
+- The EHCVM price basis, ruling S1 (d). The files cannot settle whether
+  `dtot` carries the temporal deflator, and no held document says. The
+  ledger names the two documents that would settle it.
+
+## Merge note
+
+This lane appends a carrier to the end of `feature._ATTRS_CARRIERS` and
+extends the two literals in `tests/test_feature_attrs_carriers.py` (the
+ordered name list and the captured-key set). Two sibling lanes do the
+same: `sweep/framework-20261220` (`valuation`) and
+`sweep/agw-participation-note-20261221` (`farm_participation`). Each pair
+therefore conflicts on those lines.
+- To resolve, keep every entry.
+- Each sibling asserts its own carrier at index 12, so the two siblings
+  also conflict with each other: whichever lands second must move its
+  index assertion.
+- This lane looks its carrier up by name, so `consumption_harmonised` can
+  go last in any order.
+
+No other branch conflicts with this one (`git merge-tree`, every
+`origin/sweep/*` touching a file touched here).
+
+Ledger: `.coder/ledger/sweep-agw-consumption-20261221.md`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Draft comment for #2212 (do not close: stage 2 remains)
+
+Stage 1 is on `sweep/agw-consumption-20261221` and follows the 2026-12-21
+rulings S1-S6. `consumption` now serves the producer's aggregates long:
+the 16 EHCVM `ehcvm_welfare` files and EthiopiaRHS. EthiopiaRHS's values
+are unchanged, and its `cons` is now labelled nominal, which it is.
+`consumption(harmonised=True)` serves one annual household total in local
+currency. It serves 110,792 of 112,149 households. The other 1,357 are EthiopiaRHS 2009, which states no recall period. Every wired wave joins one-to-one to `sample()`. Stage 2 (Ethiopia ESS, Malawi, Nigeria W1-W5,
+Tanzania, Uganda) is inventoried in the ledger and not built. S4 is
+recorded for it: Nigeria W1-W3 visits are separate `t`, and W1-W2 `totcons`
+is per capita. The EHCVM price basis remains open, ruling S1 (d).
+
+### Draft comment for #2166 (recommend keeping open until stage 2)
+
+Rules 1, 2 and 4 are implemented, and rule 3 is measured, in
+`lsms_library/consumption.py`. Each has a mutant-killing test. On the 18
+files wired in stage 1 (16 EHCVM, 2 EthiopiaRHS):
+- rule 1 drops nothing (no exact repeats);
+- rule 2 refuses nothing (no duplicate household keys);
+- rule 4 does not fire.
+Rule 3: 0 households are unmatched against `sample()` in any of the 17 wired waves. Stage 2's files are where these rules have work to do. The
+Malawi IHS4 and Nigeria visit files are listed in the ledger's inventory.
+I suggest closing this issue when stage 2 lands.
