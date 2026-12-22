@@ -242,8 +242,16 @@ rule test and by `KEYED[BPD]` = 239).
 - Recommendation: (a) unless the maintainer meant the Q2 rule for both
   boxes.  A decimal alone is a sale of under one Birr, which is less
   plausible than a sub-kilo quantity.
-- Cost of (b): flip one keyword at two sites (the build and the inputs);
-  3 lines, under 1 Birr each; a rebuild.
+- Cost of (b): flip one keyword at the four Birr sites (the rule function,
+  the section 11 build, and the two inputs callables); 3 lines, under 1 Birr
+  each; an Ethiopia re-warm.
+
+**Observation for the maintainer (Q2, no question).**  Two of the 15 lines
+the Q2 ruling serves are W2 Farm-level sales of 20 g for 416 Birr (Sorghum)
+and 20 g for 170 Birr (Teff), both household `01040101204081`.  Site Q names
+both (`Sale_price` high, 20,800 and 8,500 Birr per kg, ratios 2,189.5 and
+607.1).  My reading, not tested: 20 kg written in the GRAMS box.  Served as
+ruled; Site Q's report is the disclosure.
 
 **Q4 (GH #1959 (d)): the issue names one W1 Q7 = 0 line; the file has two.**
 Both are served as 0 kg (one Farm-level, one W1 section 12 Q3 harvest row),
@@ -461,11 +469,13 @@ it is the first round's, at `acc34554f`.
 
 - **Base.**  The coordinator named `094e4e68c` (sucoder development).  It is
   not an ancestor of this branch's base `8034b77db` (merge-base `04325397a`;
-  214 commits of `8034b77db` are not in it, #2228 among them), and it is
-  behind GitHub development: built cold (`efu-b094`), it lacks the #2124 /
+  214 commits of `8034b77db` are not in it, #2228 among them), and it has
+  diverged from GitHub development (449 of its commits, sucoder handoffs,
+  are not in `d84f5ee6d`; 271 of `d84f5ee6d`'s are not in it): built cold (`efu-b094`), it lacks the #2124 /
   #2194 `crop_production` columns and the A5 module, and its
-  `household_roster` differs from the head in 570 `Age` cells (#2222 /
-  #2213).  So the attributable base is GitHub development `d84f5ee6d`, the
+  `household_roster` differs from the head in 570 `Age` cells (GH #2057 via
+  PR #2213, `f730b0ab7`, and GH #2204 via PR #2222; both reach the head
+  through `d84f5ee6d`, whose roster equals the head's).  So the attributable base is GitHub development `d84f5ee6d`, the
   merge target (`efu-bdev`); the `094e4e68c` comparison is kept in
   `out/efu-mhb/cmp_vs_b094.json`.  On the per-wave `crop_production`
   measures below, `094e4e68c` and `d84f5ee6d` are identical.
@@ -507,6 +517,16 @@ it is the first round's, at `acc34554f`.
   btf 0 / 45, fwimp 1 / 38 -- all Ethiopia.  Positive control (a no-op in
   `local_tools.df_data_grabber`, in the step's clone only): 559 / 559, 2,315 /
   2,345 (30 `None` both sides), 45 / 45, 11 / 38.
+- **Mutants at the merged head** (`efu-mhm`, `42d61ab8e`, whose code equals
+  `ff3bfa570`'s): every round-1 spec re-applied; `mutate.py` does not run a
+  pattern that no longer occurs exactly once and reports it `BAD SPEC`
+  (only `mut2133.py`'s m4, replaced by `mut2133b.py`'s as in round 1).  #1959 (`mut1959h.py`, round 1
+  adapted to the `blank_whole_is_zero` signature): 13 / 13 killed.  `g3`
+  (blank KILOS read as 0) is dropped, since Q2 made it the rule; `s6` (the
+  SQU inputs drop the grams), equivalent in round 1, is now killed, because
+  the Sun Flower 14 g line with a blank KILOS reaches the inputs only
+  through its grams.  #2133 (`mut2133.py` m1-m3 + `mut2133b.py` m4): 4 / 4.
+  #2156 (`mut2156.py`): 6 / 6 (n3 and n4 by the build's own prefix check).
 - **Mutants of the second rulings** (`mutq23.py`, at `4a9a76768`): 10 / 10
   killed.  Q2: the old blank-KILOS rule, both boxes blank read as 0, the Birr
   rule given the grams reading (rule tests); the W1 harvest site, the W2 sale
@@ -533,10 +553,14 @@ it is the first round's, at `acc34554f`.
   own: framework-20261220 `e87340a2c` (GH #2084 group 4) conflicts in
   Ethiopia `CONTENTS.org` only, because both insert a dated 2026-12-21
   section at the same point; keeping both sections resolves it.
+  crop-disposition on GitHub (`7cdf5c480`, PR #2237; fetched into the
+  private GitHub clone) conflicts with the head in
+  `Burkina_Faso/_/CONTENTS.org` only, and `d84f5ee6d` has the same conflict
+  with it: inherited, none of this branch's.
 
-Cold build, table comparison and base-vs-head hash probe ran at `4c4b38ae6`
-(the #1959 commit), which is the last commit to touch code.  Seven commits
-in all: one per issue (`857a5ebc2` #2133, `207218c73` #2156, `4c4b38ae6`
+Round 1: cold build, table comparison and base-vs-head hash probe ran at
+`4c4b38ae6` (the #1959 commit), then the last commit to touch code.  Seven
+commits in round 1: one per issue (`857a5ebc2` #2133, `207218c73` #2156, `4c4b38ae6`
 #1959), then four corrections.  Each correction is a new commit because a
 published commit is never amended:
 - `601590370` moves this lane's three CONTENTS entries off the end of the file
@@ -691,10 +715,9 @@ Site Q names new rows, all flags with values served as recorded: W1
 `Quantity` low 10 (sub-kilo harvests now served), W2 `Quantity_sold` high +1
 (a section 12 Chat 114,800 kg for 5,330 Birr), W5 `Quantity_sold` high 1
 (Bananas 12,000 kg for 500 Birr), W2 `Sale_price` high 3 (Potato 4 kg for
-4,000 Birr; two 20 g sales for 416 and 170 Birr, probably kilos written in
-the grams box).  No wave newly raises under `LSMS_QUANTITY_STRICT=1`.  A5
-Ethiopia W2 (checked, above, above 2x, indeterminate) (142, 12, 10, 13) ->
-(155, 13, 10, 0).
+4,000 Birr; two 20 g sales for 416 and 170 Birr, served as ruled).  No wave
+newly raises under `LSMS_QUANTITY_STRICT=1`.  A5 Ethiopia W2 (checked, above,
+above 2x, indeterminate) (142, 12, 10, 13) -> (155, 13, 10, 0).
 
 **Cost.** Ethiopia only: 25 / 559 `_table_cache_hash`, 125 / 2,345
 `Wave._input_hash`, 0 / 45 btf, 1 / 38 fwimp (positive control moves 559,
@@ -704,9 +727,10 @@ Ethiopia W2 (checked, above, above 2x, indeterminate) (142, 12, 10, 13) ->
 `test_gh2156_ethiopia_district_zone.py`, `test_gh1959_ethiopia_unit_facts.py`.
 Re-pinned with measured values: shipped-factor totals, A5 Ethiopia W2, the
 section 11 / 12 counts, synthetic H1 / H4 / H9, the 1120 fixture's EA ids.
-On the merged tree, the Ethiopia set and the
-derivation drift tests: 1,888 passed, 4 skipped; A5 50 passed.  Mutants: #2133 4 / 4, #2156 6 / 6,
-#1959 24 / 25 killed (`s6` survives and is equivalent).
+On the merged tree, the Ethiopia set and the derivation drift tests: 1,888
+passed, 4 skipped; A5 50 passed.  Mutants at the merged head: #2133 4 / 4,
+#2156 6 / 6, #1959 13 / 13 (round 1's set, its blank-KILOS mutant now the
+rule), plus 10 / 10 for the 2026-12-21 rulings.
 
 **Open.**
 - Q8 (#1959): a BIRR Decimal beside a blank BIRR (3 W1 lines) stays blank;
