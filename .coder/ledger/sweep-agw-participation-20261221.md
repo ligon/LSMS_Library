@@ -445,6 +445,126 @@ resolution parses, and the two share no name (`_MALI`, `_contextlib`,
 merges second re-warms Mali once more (both move Mali's hashes).
 
 ---
+### Phase 6 -- round 2: the review of PR #2267, findings F1-F5
+
+The independent review (`41e824ea`, head `afeef9060`) reproduced every
+count, hash and equality the PR claimed and re-derived `Response` from raw
+on all 469,620 rows (0 differences); it returned REQUEST_CHANGES for F1.
+Evidence: `/global/scratch/users/ligon/sucoder-dispatch/41e824ea42144cbb9a865df093f70789/evidence/`
+(`review.md`, `logs/five.txt`, `scripts/mut.py`, `scripts/dmut.py`).  The
+maintainer ruled F1 the same day.  Fixed with new commits, no rebase:
+
+| finding | commit | what changed | evidence (cold, private roots) |
+|---|---|---|---|
+| F5 stale CONTENTS sentences | `e5c2c55da` | Malawi #2185 ("no Malawi table reads Module X", "not checked for blank keys"), Burkina Faso and Mali #2186 ("no table serves the gate"), the three entries' and the note's "PR #2233 ... not merged" -- each dated and amended, not deleted | IHPS 2024 Module X: 0 of 2,763 rows have a blank `y5_hhid` (2,763 distinct; step `agwp-r2`).  PR #2233 merged as `32b947f76`, which reached this branch through the merge of `568143654`, not through the original base `8034b77db` |
+| F2 a failed build skipped | `732c5748c` | `test_delivered` skips only on `FileNotFoundError` | spine edits in the clone, each in a fresh root (step `agwp-r2b`): Mali cover 6143 -> 6142: `1 failed`, `ValueError: ... spine counts ... differ`; Malawi 2013-14 cover 4000 -> 3999: `1 failed`, `subprocess.CalledProcessError` (make exit 2), the child's `ValueError` the same spine message.  The review measured `1 skipped` for the Mali edit before |
+| F3 routing not pinned | `732c5748c` | `DELIVERED`: each wave's whole attrs record (spine counts, households, every question's `Response` counts, disagreements), matched exactly | the pins are the review's `cold_*.txt`; the file at `a85e3e4ca` (these pins plus F4's four tests) passed cold on the reviewed scripts `afeef9060`: 73 passed (step `agwp-r2`).  The review's three Malawi script mutants, verbatim from `scripts/dmut.py`, against the final file, each cold in its own root: D1 2024-25 X09b skip dropped, D2 2010-11 X01 routes swapped, D3 the IHS6 copy of the 815 kept -- all three die on a count assertion of `test_delivered[Malawi]` (`AssertionError: ('2024-25', 'crops_or_land/past_5_seasons/cover/1')`, `('2010-11', 'crops_or_land/dimba/cover/1')`, `('2024-25', 'crops_or_land/dimba/cover/1')`), not on a crash |
+| F4 four builder mutants survived | `a85e3e4ca` | four synthetic tests: `ask` needs every variable; not-asked only when every source routes past; two seasons give none; Mali s00q08 = 3 has no row (hook run on a synthetic cover, labels and spine stubbed, `check_spine` running) | 35 of 35 unit-tier mutants killed (the lane's 29 and the review's R1-R6 verbatim; step `agwp-r2b`, `out/agwp-r2b/mutants.txt`).  R1 dies on `'no-answer' == 'unobserved'`, R3 on `'not-asked' == 'unobserved'`, R4 on `test_two_seasons_give_no_season`, R6 on `check_spine`'s refusal |
+| F1 visit-2 answers without a visit 2 | `0d3b481b3` | ruling (b): the three wave scripts blank the visit-2 items of `interview_status` 5 households and route them with `ask` = codes 1-4, so they are `unobserved`; `DELIVERED` re-pinned; a data-gated test of every code-5 household; Malawi CONTENTS and the note | below |
+
+**F1, measured.**  The covers' value labels (step `agwp-f1p`): 1 / 2 "Panel
+A / B - 2 Visits", 3 / 4 "Combined Visit", 5 "Panel A - Only Visit 1", 6
+"Panel B - Only Visit 1", 7 / 8 refusals; the covers hold only 1-5.  Code 5:
+17 (2013-14), 22 (2016-17), 22 (2019-20), all `qx_type` 1.  Module X's own
+copy of `interview_status` equals the cover's on 4,000 / 4,000 and 3,178 /
+3,178, and on 2,506 / 2,508 in 2016-17 (`0603-001`, `1525-001`: 1 and 3 in
+Module X, 2 and 4 on the cover, `qx_type` 2), neither code 5; the scripts
+read the cover's and refuse a household whose code is not 1-5.  2024-25's
+panel cover has no `interview_status` (only `interviewDate`), so the rule
+cannot be applied there; recorded in CONTENTS and in the residual.
+
+Served, against the reviewed build (`out/agwp-merge`, step `agwp-r2b`,
+`f1_cmp.txt`): Malawi 453,074 rows, same index, **exactly 144 rows differ,
+in `Response` and `Code` only**, all at `visit` 2, on 17 / 22 / 22
+households:
+
+| t | item | before | after |
+|---|---|---|---|
+| 2013-14 | X18 dimba | 14 `no`, 3 `no-answer` | 17 `unobserved` |
+| 2013-14 | X19 permanent crops | 17 `no` | 17 `unobserved` |
+| 2016-17 | X18, X19, X22 | 22 `no` each | 22 `unobserved` each |
+| 2019-20 | X14 dimba | 22 `no-answer` | 22 `unobserved` |
+| 2019-20 | X15 permanent crops | 22 `no` | 22 `unobserved` |
+
+2013-14's 17 X22 rows of these households stay `not-asked` (Panel A,
+`HH_MOD_X_13.qx_type = 1`).  2016-17's fishing disagreements 66 -> 65 (one
+code-5 household answers X16 Yes and X22 No; the file's 38 Yes-then-No
+become 37 served).  Burkina Faso and Mali: equal on the index and every
+column, attrs included.  Two further script mutants die on both data-gated
+tests: D4 the 2016-17 withholding dropped, D5 the 2019-20 X14 routing on
+`interview_status` dropped (its blanks read `no-answer`).
+
+*Attrs.*  The ruling asked for the count in attrs "if the table already
+reports per-reason counts there".  It does not: `attrs['farm_participation']`
+counts `Response` per question, plus the spine and disagreement counts, and
+no state is broken down by reason.  So the 144 are among the `unobserved`
+there and are not counted separately; CONTENTS states the number, and the
+data-gated test pins it.  A per-reason count would be a new attrs field
+(`farm_participation.attach_attrs`, read-path, no hash), left for the
+maintainer.
+
+*Cache* (step `agwp-r2b`, the round-2 tree -- `afeef9060` plus the round-2
+patch -- against the merge `47e1f564f`):
+27 of 562 tables move, Malawi only (every Malawi table: the three wave
+scripts are `binp:` inputs of every table of their wave); 81 of 2,358
+waves, Malawi only; 0 of 46 `build_transforms_fingerprint`, 0 of 38
+`framework_imports_fingerprint`.  The builder is unchanged, so Burkina Faso
+and Mali do not move.
+
+**Merge with GitHub development** `98a72e59d` (`git ls-remote`, 2026-12-22;
+25 commits since `568143654`, including `malawi.py`, `country.py` and
+`data_info.yml` edits): no conflict, merged as `32b58cb19` and published by
+running the post-commit hook.  On the merge (step `agwp-merge2`):
+- `tests/test_farm_participation.py`, cold in a fresh root: 74 passed, 0
+  skipped (1 min 55 s).
+- The `-k farm_participation` enrolment tests of `test_feature.py`,
+  `test_schema_consistency.py` and `test_table_structure.py`: 22 passed on
+  the root the slice below warmed (step `agwp-flake`).  Run first on the
+  empty root they gave 4 passed, 18 skipped: `test_table_structure` skips a
+  table with no `var/` parquet.
+- Cache, development `98a72e59d` against the merge `32b58cb19`
+  (`scripts-ugr/hashprobe.py`): 75 of 559 tables move (Burkina 25, Malawi
+  26, Mali 24: every existing table of the three) + 3 new; 327 of 2,345
+  waves (75 / 156 / 96) + 13 new; 0 of 45 `build_transforms_fingerprint` +
+  1 new; 0 of 38 `framework_imports_fingerprint` -- the same footprint as
+  Phase 5's.  Positive control (a no-op in `farm_participation.build` at
+  the merge): 78 of 562 tables, 186 of 2,358 waves, the three countries
+  only.
+- Cold slice on the merge (a fresh root): Malawi 453,074 rows (64.8 s),
+  Burkina Faso 10,403 (21.1 s), Mali 6,143 (12.9 s), each equal on the
+  index and every column to the round-2 build before the merge
+  (`out/agwp-r2b/cold_*.parquet`, step `agwp-r2b`), and under the make
+  backend too; so development's 25 commits change nothing served here.
+  Warm 10.8 s / 1.1 s / 3.4 s; `Feature('farm_participation')` 469,620
+  rows, parquet round trip equal.
+- Unit tier (`-m "not requires_s3"`, `-n 8 --dist=loadfile`, BLAS 1,
+  `LSMS_BUILD_WORKERS=1`, output to `out/agwp-merge2/suite.txt`): 21,604
+  passed, 43 skipped, 4 xfailed, **1 failed** (34 min 20 s).  The failure is
+  `test_gh1071_private_make_recovery.py::test_real_native_owner_recovery_copy_once_literal_17_29_and_warm[owned-private-wave-Alpha]`:
+  the Python child of its `make` recipe, on the test's synthetic country
+  `Alpha`, aborted (`terminate called without an active exception`,
+  `Aborted (core dumped)`), with the node's load average at 35 on 40 cores.
+  Re-run alone on the merge (step `agwp-flake`): 28 passed three times, 28
+  passed under `-n 8 --dist=loadfile`, and 28 passed on development
+  `98a72e59d`.  The branch's edits to `country.py` and `_build_registry.py`
+  are the `farm_participation` attrs call and five `_EXCLUDED_CALLABLES`
+  entries, nothing the make-recovery path reads.  So it is an abort under
+  load, not this branch; the review's run of the same tier on the merge
+  with `dd2ed12a0` had 21,556 passed, 0 failed.
+
+**Merge-tree against the open PRs** (their GitHub heads, 2026-12-22): a
+conflict our branch adds only with #2237 (`6b8caa711`, `Mali/2021-22/_/mapping.py`,
+as before: keep both appended hooks) and #2262 (`d359bd74c`,
+`sweep/agw-consumption`): `lsms_library/feature.py` and
+`tests/test_feature_attrs_carriers.py`, where both append an entry to the
+end of `feature._ATTRS_CARRIERS` (ours `farm_participation`, theirs
+`consumption_harmonised`) -- keep both.  #2260 and #2247 conflict with
+development itself, not with this branch.  Clean against #2261, #2248,
+#2245, #2243, #2165.
+
+GitNexus was unavailable (MCP `CONNECTION_CLOSED`); call sites were swept
+with `rg` / `grep` and `git diff`.
+
 ### PR body (draft, unposted)
 
 **farm_participation, stage 1: Malawi Module X, and the 16A.00 gate of Burkina Faso and Mali 2021-22 (issue 2211)**
@@ -479,22 +599,35 @@ section 6a).
   column, to the wave-script build of `d77c649fb` (withdrawn at
   `b08d6f0ee`).
 - **Served** (cold, private root): Malawi 453,074 rows over 12,271 /
-  4,000 / 14,955 / 14,612 / 14,836 households (= `sample()` per wave);
+  4,000 / 14,955 / 14,612 / 14,836 households (= `sample()` per wave), the
+  144 visit-2 rows of its 61 `interview_status` 5 households `unobserved`
+  (ruling F1);
   Burkina Faso 10,403 households, 6,469 Yes / 3,934 No; Mali 6,143, 2,857
   Yes / 3,286 No; every row has a `v`.  Every per-question count of the
   note's Malawi table and the EHCVM explicit-No counts of PR #2233 are
   reproduced, and every frame is equal under the make backend.
 - **Rulings applied**: Malawi 2016-17's 6 blank Panel B X16 are
   `unobserved` (Q1).  The other nine are recorded in the three countries'
-  `CONTENTS.org` and the note.  Under `LSMS_READ_STRICT=1` the cold Malawi
+  `CONTENTS.org` and the note.  F1 (2026-12-22, round 2): no visit-2 answer
+  is served for a Malawi household with no visit 2 (`interview_status` 5,
+  "Panel A - Only Visit 1": 17 / 22 / 22 households in 2013-14 / 2016-17 /
+  2019-20); the release fills 119 No and 25 blanks for them, none Yes, and
+  all 144 rows are `unobserved`.  Under `LSMS_READ_STRICT=1` the cold Malawi
   build fails at 2010-11's Site R warning, which Q6 accepts for now (the
   warning is on a correct read: the Panel copy's cross-section block is
   blank by the X01 routing); documented in Malawi's `CONTENTS.org`.
-- **Tests**: `tests/test_farm_participation.py` (69: every state, the
+- **Tests**: `tests/test_farm_participation.py` (74: every state, the
   bridge, copies, disagreements, attrs, registration both ways, the Mali
-  hook's refusals, the delivered counts); 29 of 29 mutants killed.  Unit
-  tier on the merge with development: 21,530 passed, 0 failed.
-- **Cache**: against development `568143654`, every table of Burkina Faso,
+  hook's refusals, every count the delivered attrs record, matched exactly,
+  and the F1 households); 35 of 35 unit mutants killed, and five data
+  mutants of the Malawi scripts each fail a count.  A failed build fails;
+  only absent microdata skips.  Unit tier on the merge with development
+  `98a72e59d`: 21,604 passed, 43 skipped, 4 xfailed, and one failure
+  that is a child-process abort under load in an unrelated make-recovery
+  test (`test_gh1071_private_make_recovery`, synthetic country); that file
+  passes alone, three times and under `-n 8`, on the merge and on
+  development.
+- **Cache**: against development `98a72e59d`, every table of Burkina Faso,
   Malawi and Mali moves (75 of 559, + 3 new) and nothing else; 0 of 45
   build-transform fingerprints.
 
@@ -511,9 +644,25 @@ Q8); the 2024-25 Panel B fishing item (X18) the panel file does not hold;
 and, if `LSMS_READ_STRICT` is turned on in CI, a per-read opt-out for the
 Malawi 2010-11 Panel copy (Q6 option (c)).
 
+**Round 2** (the review of this PR; new commits, no rebase):
+- F5 `e5c2c55da`: stale CONTENTS sentences dated and amended (Malawi #2185
+  -- 0 of 2,763 `y5_hhid` blank, counted; Burkina Faso and Mali #2186; PR
+  #2233 now merged as `32b947f76`).
+- F2 + F3 `732c5748c`: `test_delivered` skips only on `FileNotFoundError`
+  (the review's spine edit now fails, as `ValueError` for Mali and as
+  `CalledProcessError` for Malawi), and pins each wave's whole attrs record;
+  the review's three Malawi script mutants die on a count.
+- F4 `a85e3e4ca`: four unit tests kill the review's surviving builder
+  mutants R1, R3, R4 and R6.
+- F1 `0d3b481b3`: the maintainer's ruling, above; exactly 144 Malawi rows
+  change, in `Response` and `Code`; Burkina Faso and Mali equal.
+- Merged with development `98a72e59d` as `32b58cb19`, no conflict.
+
 **Merging.**  Conflicts with PR #2237 (`crop_disposition`) in
-`Mali/2021-22/_/mapping.py`: both append a hook at the end of the file;
-keep both blocks.
+`Mali/2021-22/_/mapping.py` and with PR #2262 (`consumption`) in
+`lsms_library/feature.py` and `tests/test_feature_attrs_carriers.py`: in
+each, both branches append an entry at the same place (a hook; an
+`_ATTRS_CARRIERS` entry and its test); keep both.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
@@ -550,3 +699,9 @@ of ruling 15:
    the panel file does not hold; Site R on the Malawi 2010-11 Panel copy,
    accepted for now (Q6 (a)), with a per-read opt-out (option (c)) if
    `LSMS_READ_STRICT` is turned on in CI.
+7. Left open by ruling F1 (round 2): Malawi 2024-25's panel cover releases
+   no `interview_status` (only `interviewDate`), so a 2024-25 household with
+   no visit 2 cannot be told apart and its visit-2 items are served as
+   released; and `attrs['farm_participation']` counts `Response` per
+   question, not per reason, so the 144 withheld rows are not counted apart
+   there (a read-path field, no hash, if wanted).
