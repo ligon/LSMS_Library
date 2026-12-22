@@ -4813,6 +4813,18 @@ the served rows rest on fewer than 10 unit-side sales.
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+* 2026-12-21 (cart bound) -- Carts bounded at 682 kg on the rung, granaries not (GH #1559)
+
+Ruling @ligon 2026-12-21: on the opt-in rung a cart's offer above
+=transformations.PRICE_IMPLIED_CART_MAX_KG= (682 kg, Malawi's published =Ox-Cart= maximum)
+is refused (=above_cart_max=).  Mali's carts are =Cart (donkey)=, =Cart (ox)= and
+=Charretée=; =Grenier= is a granary and keeps no upper bound (the ruling names carts).
+Measured cold: nothing here is refused, and the rung still serves 993 rows, =Cart (donkey)=
+570 at 317 kg and =Charretée= 54 at 255.  Mali's own evidence does not put a cart above the
+bound: its reported =Charretée= factors (3,729 rows) have a median of 250 kg and a p90 of
+300, with 30 above 682 (up to 3,000).  Those stay refused on the harvest side, which is
+unchanged.
+
 * 2026-12-21 (later) -- Carts and granaries uncapped on the rung (GH #1559, #2138)
 
 Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all

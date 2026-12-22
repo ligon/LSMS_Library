@@ -1994,6 +1994,10 @@ moves (cold, private roots, 0 hashes). Measured cold: =refused_catch_all= 76 =Au
 9 of them served before, so the rung serves 5,280 -> 5,271 rows.  =Charretée asine= is
 uncapped but gets no offer; =Tine= (9 rows) stays refused above 250.
 
+Cart bound (ruling 2026-12-21): a cart's offer above 682 kg
+(=transformations.PRICE_IMPLIED_CART_MAX_KG=) is refused on the rung; =Charretée asine= has
+no offer, so nothing here moves (cold: 5,271 rows).
+
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
 changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
 cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a

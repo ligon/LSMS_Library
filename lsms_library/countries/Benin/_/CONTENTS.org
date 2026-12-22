@@ -1737,6 +1737,11 @@ moves (cold, private roots, 0 hashes). Measured cold: =Charrette= is served on 2
 are unchanged.  =Bâchée= (14) and =Tricycle= (47) stay refused above 250: the ruling names
 carts and granaries, not vehicles (a question in the ledger).
 
+Cart bound (ruling 2026-12-21): a cart's offer above 682 kg
+(=transformations.PRICE_IMPLIED_CART_MAX_KG=, Malawi's published =Ox-Cart= maximum) is
+refused on the rung.  =Charrette='s offers are 250 kg, so nothing here moves (cold: 654
+rows, 24 of them =Charrette=).
+
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
 changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
 cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a

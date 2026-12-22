@@ -2545,6 +2545,21 @@ as well); 388 more are refused by the cap.
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+*** 2026-12-21 (cart bound) -- An Ox-Cart offer above 682 kg is refused on the rung (GH #1559)
+
+Ruling @ligon 2026-12-21: carts stay exempt from the 250 kg cap on the opt-in rung, with an
+upper bound, =transformations.PRICE_IMPLIED_CART_MAX_KG= = 682 kg: the largest =Ox-Cart=
+weight in this country's IHS5 table (Maize / unshelled / Central, which the entry on the
+table above calls "the one factor not to defend"), the only published cart weight in the
+corpus.  An offer above it on a cart is refused (reason =above_cart_max=, counted
+=refused_above_cart_max=); 682 itself is served.  Measured cold (keyword on, private
+roots): the rung serves 27,465 -> 27,440 rows, -41,567 kg.  The 25 refused are 2013-14
+Cassava (17 rows, offered 708 kg) and 2010-11 Citrus (8, offered 1,050 kg), each priced
+from a =t,j,u= reference cell resting on 5 =Ox-Cart= sales.  3,115 =Ox-Cart= rows stay
+served (median 425 kg, max 465).  With the IHS5 table: 6,694 -> 6,670 (24 refused, the
+same two cells; 369 served, median 460).  Off by default, nothing served by default moves,
+0 hashes; the harvest side is unchanged.
+
 *** 2026-12-21 (later) -- Ox-carts uncapped on the rung, catch-alls refused; sales that train (GH #1559, #2210)
 
 Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
