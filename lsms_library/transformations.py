@@ -2267,7 +2267,7 @@ _UNIT_SIZE_WORDS = frozenset({
     'Très petit', 'Très petite', 'Très grand', 'Autre taille',
     'Sans brassée', 'Avec 1 brassée', 'Avec 2 brassées',
     'A 2 doigts', 'A 3 doigts', 'A 5 doigts',
-    'Pequeno', 'Medio', 'Grande',
+    'Pequeno', 'Medio', 'Grande', 'Inteiro',
     '98',       # Togo 2018's size code with no value label (GH #1224)
 })
 _UNIT_SIZE_SUFFIX = re.compile(r'^(.+) \(([^()]*)\)$')

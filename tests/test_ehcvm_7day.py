@@ -155,8 +155,7 @@ SIZES = {
     'Burkina_Faso': {'Petit', 'Moyen', 'Grand'},
     'CotedIvoire': {'Petit', 'Moyen', 'Grand', 'Quart', 'Demi', 'Entier', 'Très petit',
                     'Très grand'},
-    # 2021-22 (gnb stream) adds `Inteiro`, which the vocabulary does not yet name: see
-    # tests/test_food_kg_size_pool.py SIZES_NOT_YET_IN_THE_VOCABULARY.
+    # 2021-22 (gnb stream) adds `Inteiro`; in the kg size vocabulary since issue 1726.
     'Guinea-Bissau': {'Pequeno', 'Medio', 'Grande', 'Inteiro'},
     'Mali': {'Petit', 'Moyen', 'Grand'},
     'Niger': {'Petit', 'Moyen', 'Grand', 'Quart', 'Demi', 'Entier'},
