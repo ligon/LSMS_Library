@@ -13,8 +13,13 @@ its application and its own paid-for / acquisition answers only.
 answer s7bq02 from 8d6aa0feb until then).  A recorded "did not buy" is served on its
 Farm-level row with ``Purchased`` False where the household applied that input on some
 plot: a plot row with a POSITIVE quantity (rulings 2026-12-21 / 2026-12-22; a recorded 0
-is not an application).  Mali 2014-15's s2d copy reads its purchase answer, s2dq08, too,
-and lands only on a plot row recording a positive quantity (ruling 2026-12-22).
+is not an application).
+
+Mali 2014-15's s2d ("EACIS2D_p2.dta") is served the same way (ruling (c), @ligon
+2026-12-22): one Farm-level row per ``(i, input)`` carrying the purchase answer s2dq08,
+the quantity s2dq09a, the unit s2dq09b (``Unit_purchased``) and the value s2dq09c, with
+each line's missing-value code blanked BEFORE the lines are summed.  Until then the
+answer and quantity were copied onto the plot rows of the type.
 
 ``TestScript`` reads the build scripts only.  ``TestLabels``, ``TestOracle`` and
 ``TestOracle2014`` (``requires_s3``) read the released files; they pin no count.
@@ -36,6 +41,7 @@ SCRIPT = ROOT / "2017-18" / "_" / "plot_inputs.py"
 SCRIPT_2014 = ROOT / "2014-15" / "_" / "plot_inputs.py"
 FARM = "Farm-level"
 CODES = [99, 999, 9999, 99999]     # plot_inputs_finalize's quantity sentinels
+VALUE_CODES_2014 = [99999, 999999]  # s2dq09c's own missing-value codes
 
 
 class TestScript:
@@ -61,16 +67,29 @@ class TestScript:
         src = SCRIPT.read_text(encoding="utf-8")
         assert "_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999])" in src
 
-    def test_2014_copy_needs_a_positive_quantity(self):
+    def test_2014_purchase_is_not_merged_onto_plot_rows(self):
         src = SCRIPT_2014.read_text(encoding="utf-8")
-        assert "applied = pd.to_numeric(df['Quantity'], errors='coerce').gt(0)" in src
-        assert "applied = df['Quantity'].notna()" not in src
+        assert "Purchased_hh" not in src and "Quantity_purchased_hh" not in src
+        assert "df.merge(hh_purch" not in src
+        assert "'_recorded_answer': (_did_not_buy & _applied_somewhere)" in src
+        # The same "applied" rule as 2017-18: positive, net of the quantity sentinels.
+        assert "_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999])" in src
+
+    def test_2014_masks_each_line_before_the_sum(self):
+        src = SCRIPT_2014.read_text(encoding="utf-8")
+        total = src.index("hh_purch = _purchase_totals(purch)")
+        assert -1 < src.find("purch['qty'] = qty.mask(qty.isin(_QTY_CODES))") < total
+        assert -1 < src.find("purch['value'] = value.mask(value.isin(_VALUE_CODES))") < total
 
     def test_it_reads_the_value_paid(self):
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
         literals = {n.value for n in ast.walk(tree)
                     if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         assert "s7bq09c" in literals
+        tree = ast.parse(SCRIPT_2014.read_text(encoding="utf-8"))
+        literals = {n.value for n in ast.walk(tree)
+                    if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        assert {"s2dq09a", "s2dq09b", "s2dq09c"} <= literals
 
 
 class TestFinalize:
@@ -290,16 +309,41 @@ class TestLabels:
         labels = self._labels("2014-15/Data/EACIS2D_p2.dta")
         assert "utilis" in labels["s2dq02"] and "achet" not in labels["s2dq02"]
         assert "achet" in labels["s2dq08"] and "utilis" not in labels["s2dq08"]
+        assert "quantit" in labels["s2dq09a"] and "unit" in labels["s2dq09b"]
+        assert "valeur" in labels["s2dq09c"]
+
+
+def _achat_by_plot(s2c, eaci14_i):
+    """Organic plot rows' own acquisition answer ('Achat' -> True), per (i, plot, input).
+
+    Over the s2c lines the finalizer keeps (a non-sentinel quantity, or an 'Achat'), then
+    the finalizer's collapse of lines sharing a plot key (the any-True max)."""
+    s2c = s2c.copy()
+    s2c["i"] = [eaci14_i(pd.Series([g, m])) for g, m in zip(s2c["grappe"], s2c["menage"])]
+    f = s2c["s2cq01"].astype("Int64").astype("string")
+    p = s2c["s2cq02"].astype("Int64").astype("string")
+    s2c["plot_id"] = (f + "_" + p).where(f.notna() & p.notna(), pd.NA)
+    out = []
+    for label, col, qcol in (("Manure", "s2cq07", "s2cq08a"), ("Compost", "s2cq13", "s2cq14a"),
+                             ("Other organic", "s2cq19", "s2cq20a")):
+        answer = s2c[col].astype("string").str.strip()
+        achat = answer.eq("Achat").astype("boolean").where(s2c[col].notna(), pd.NA)
+        qty = pd.to_numeric(s2c[qcol], errors="coerce")
+        kept = (qty.notna() & ~qty.isin(CODES)) | achat.eq(True).fillna(False)
+        out.append(pd.DataFrame({"i": s2c["i"].astype(str), "plot_id": s2c["plot_id"],
+                                 "input": label, "achat": achat})[kept.to_numpy()])
+    frame = pd.concat(out, ignore_index=True).dropna(subset=["plot_id"])
+    frame["plot_id"] = frame["plot_id"].astype(str)
+    return frame.groupby(["i", "plot_id", "input"])["achat"].max()
 
 
 @pytest.mark.requires_s3
 class TestOracle2014:
-    """Mali 2014-15: the s2d answer copied onto an applied plot row is the PURCHASE answer.
-
-    The copy onto plot rows is unchanged (a GH #2214 residual); an organic row keeps its
-    own plot acquisition answer, so only the inorganic types are compared."""
+    """Mali 2014-15 (ruling (c), 2026-12-22): s2d served once per (household, input), on a
+    Farm-level row, from the raw lines with each line's missing-value code blanked."""
 
     INORGANIC = ("Urea", "DAP", "NPK", "Other inorganic")
+    ORGANIC = ("Manure", "Compost", "Other organic")
 
     @pytest.fixture(scope="class")
     def frames(self):
@@ -318,7 +362,7 @@ class TestOracle2014:
         raw = raw[raw["input"].notna()].copy()
         sys.path.insert(0, str(ROOT / "_"))
         try:
-            from mali import eaci14_i, _input_labels
+            from mali import eaci14_i, _input_labels, _unit_labels
         finally:
             sys.path.remove(str(ROOT / "_"))
         raw["i"] = [eaci14_i(pd.Series([g, m])) for g, m in zip(raw["grappe"], raw["menage"])]
@@ -326,33 +370,134 @@ class TestOracle2014:
         os.chdir(ROOT / "_")
         try:
             raw["input"] = _input_labels(raw["input"])
+            raw["unit"] = _unit_labels(raw["s2dq09b"])
         finally:
             os.chdir(here)
+        # Each LINE's code blanked, then summed (the ruling); the finalizer's own
+        # pair-level sentinel mask applies after the sum, so it is emulated in _slots'
+        # callers, and test_no_pair_sum_is_itself_a_code shows it changes nothing here.
+        qty = pd.to_numeric(raw["s2dq09a"], errors="coerce")
+        raw["qty"] = qty.where(~qty.isin(CODES))
+        value = pd.to_numeric(raw["s2dq09c"], errors="coerce")
+        raw["value"] = value.where(~value.isin(VALUE_CODES_2014))
+        used = raw["s2dq02"].astype("string").str.strip()
         answer = raw["s2dq08"].astype("string").str.strip()
-        raw["bought"] = answer.map({"Oui": True, "Non": False}).astype("boolean")
-        pair = raw.groupby(["i", "input"])["bought"].max()
-        pair.index = pd.Index([f"{i}|{k}" for i, k in pair.index])
-        return served, pair
+        raw["used"] = used.eq("Oui").fillna(False).astype(bool)
+        raw["oui"] = answer.eq("Oui").fillna(False).astype(bool)
+        raw["non"] = answer.eq("Non").fillna(False).astype(bool)
+        s2c = get_dataframe(str(ROOT / "2014-15" / "Data" / "EACIS2C_p2.dta"))
+        return served, raw, _achat_by_plot(s2c, eaci14_i)
 
-    def test_copied_purchased_is_the_purchase_answer(self, frames):
-        served, pair = frames
-        rows = served[served["input"].isin(self.INORGANIC)].copy()
-        rows["key"] = rows["i"].astype(str) + "|" + rows["input"].astype(str)
-        rows["want"] = rows["key"].map(pair)
-        got = rows[rows["Purchased"].notna()]
-        assert got["Purchased"].eq(True).any() and got["Purchased"].eq(False).any()
-        assert got["want"].notna().all()
-        assert (got["Purchased"].astype(bool) == got["want"].astype(bool)).all()
-        # An applied plot row (a positive served quantity) of an answered type carries
-        # the answer.
-        applied = rows[rows["Quantity"].gt(0).fillna(False) & rows["want"].notna()]
-        assert len(applied) and applied["Purchased"].notna().all()
+    @staticmethod
+    def _slots(served, raw):
+        if "Derivation" not in served.columns:
+            served = served.assign(Derivation=pd.NA)
+        return _slots(served, raw)
 
-    def test_a_recorded_zero_carries_no_copy(self, frames):
-        """A plot row recording 0 is not an application: no copied answer or quantity."""
-        served, pair = frames
-        rows = served[served["input"].isin(self.INORGANIC)]
-        zero = rows[rows["Quantity"].eq(0).fillna(False)]
-        assert len(zero)
-        assert zero["Purchased"].isna().all()
-        assert zero["Quantity_purchased"].isna().all()
+    def test_one_farm_level_row_per_household_input(self, frames):
+        served, _, _ = frames
+        farm = served[served["plot_id"].eq(FARM)]
+        assert len(farm) > 0
+        assert not farm.duplicated(["i", "input"]).any()
+        assert farm["Quantity"].isna().all()
+        assert set(farm["input"]) <= set(self.INORGANIC + self.ORGANIC)
+
+    def test_no_plot_row_carries_the_household_purchase(self, frames):
+        served, _, achat = frames
+        plots = served[served["plot_id"].ne(FARM) & served["input"].ne("Seed")]
+        assert plots["Quantity_purchased"].isna().all()
+        assert plots["Value_purchased"].isna().all()
+        assert plots["Unit_purchased"].isna().all()
+        assert plots.loc[plots["input"].isin(self.INORGANIC), "Purchased"].isna().all()
+        # An organic plot row's Purchased is its own acquisition answer, nothing else.
+        organic = plots[plots["input"].isin(self.ORGANIC)]
+        key = pd.MultiIndex.from_frame(organic[["i", "plot_id", "input"]].astype(str))
+        want = achat.reindex(key)
+        got = organic["Purchased"].astype("boolean").to_numpy()
+        assert len(organic) and (pd.isna(got) == want.isna().to_numpy()).all()
+        both = ~pd.isna(got)
+        assert (got[both] == want.to_numpy()[both].astype(bool)).all()
+
+    def test_no_pair_sum_is_itself_a_code(self, frames):
+        _, raw, _ = frames
+        per = raw.groupby(["i", "input"])["qty"].sum(min_count=1)
+        assert not per.isin(CODES).any()
+
+    def test_the_household_purchase_is_counted_once(self, frames):
+        served, raw, _ = frames
+        per = raw.groupby(["i", "input"])["qty"].sum(min_count=1)
+        per = per.where(~per.isin(CODES))
+        want = per.groupby(level="i").sum(min_count=1).dropna()
+        plots = served[served["input"].ne("Seed")]
+        got = plots.groupby("i")["Quantity_purchased"].sum(min_count=1).dropna()
+        pd.testing.assert_series_equal(got.sort_index().astype(float), want.sort_index(),
+                                       check_names=False, check_index_type=False)
+
+    def test_each_purchase_is_its_line_masked_total(self, frames):
+        served, raw, _ = frames
+        slot = _keyed(self._slots(served, raw))
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        bought = slot.index[slot["oui"].to_numpy()]
+        # Every purchase is served, once, with the lines' total.
+        assert set(bought) <= set(farm.index)
+        want = slot.loc[bought, "qty"].where(~slot.loc[bought, "qty"].isin(CODES))
+        got = farm.loc[bought, "Quantity_purchased"].astype(float)
+        assert ((got == want) | (got.isna() & want.isna())).all()
+
+    def test_the_value_paid_is_the_line_masked_total(self, frames):
+        served, raw, _ = frames
+        slot = _keyed(self._slots(served, raw))
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        want = slot.loc[farm.index, "value"]
+        got = farm["Value_purchased"].astype(float)
+        assert ((got == want) | (got.isna() & want.isna())).all()
+        assert not got.isin(VALUE_CODES_2014).any()
+
+    def test_the_unit_is_the_one_the_amount_lines_agree_on(self, frames):
+        served, raw, _ = frames
+        lines = raw[raw["qty"].notna()]
+        agreed = lines.groupby(["i", "input"])["unit"].agg(
+            lambda u: u.iloc[0] if u.notna().all() and u.nunique() == 1 else pd.NA)
+        agreed.index = pd.Index([f"{i}|{k}" for i, k in agreed.index])
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        want = agreed.reindex(farm.index)
+        got = farm["Unit_purchased"]
+        assert got.notna().any()
+        assert (got.isna().to_numpy() == want.isna().to_numpy()).all()
+        both = got.notna().to_numpy()
+        assert (got[both].astype(str).to_numpy() == want[both].astype(str).to_numpy()).all()
+
+    def test_served_purchased_is_the_purchase_answer(self, frames):
+        served, raw, _ = frames
+        slot = _keyed(self._slots(served, raw))
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm["key"] = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        joined = farm.merge(slot, left_on="key", right_index=True, how="left",
+                            validate="one_to_one")
+        assert joined["oui"].notna().all()
+        purchased = joined["Purchased"]
+        true, false = purchased.eq(True).fillna(False).to_numpy(), purchased.eq(False).fillna(False).to_numpy()
+        assert true.any() and false.any()
+        assert joined.loc[true, "oui"].all()
+        assert (joined.loc[false, "non"] & ~joined.loc[false, "oui"]).all()
+        # No purchase answer: served only where the lines record an amount.
+        unanswered = purchased.isna().to_numpy()
+        assert (~joined.loc[unanswered, "oui"] & ~joined.loc[unanswered, "non"]).all()
+        assert joined.loc[unanswered, "Quantity_purchased"].notna().all()
+
+    def test_a_recorded_no_is_served_where_the_input_was_applied(self, frames):
+        served, raw, _ = frames
+        slot = self._slots(served, raw)
+        farm = served[served["plot_id"].eq(FARM)]
+        no = farm[farm["Purchased"].eq(False).fillna(False)]
+        got = set(map(tuple, no[["i", "input"]].astype(str).values))
+        quantity = slot["qty"].where(~slot["qty"].isin(CODES)).notna()
+        keep = slot["recorded_no"] | (slot["non"] & ~slot["oui"] & quantity)
+        want = {(str(i), str(k)) for i, k in slot.index[keep.to_numpy()]}
+        assert got == want and slot["recorded_no"].sum() > 0
+        unapplied = slot["non"] & ~slot["oui"] & ~slot["applied"] & ~quantity
+        keys = {(str(i), str(k)) for i, k in slot.index[unapplied.to_numpy()]}
+        assert unapplied.sum() > 0 and not keys & got

@@ -8,6 +8,10 @@ Sources (post-harvest passage 2; cultivation passage 1):
                      with separate Urea/DAP/NPK/other-inorganic and
                      manure/compost/other-organic and pesticide/fungicide/
                      herbicide/other-phytosanitary slots)
+  - EACIS2D_p2.dta   household input-purchase roster (type, qty, unit, value;
+                     NO plot grain) -> Purchased / Quantity_purchased /
+                     Unit_purchased / Value_purchased on ONE plot_id='Farm-level'
+                     row per (i, input) (GH #2214, ruling 2026-12-22)
 
 plot = "{field}_{parcel}" (s1eq01_s1eq02 for seed; s2cq01_s2cq02 for
 fertilizer) — the SAME plot id as crop_production / plot_features.
@@ -30,10 +34,11 @@ Variable map traced from MLI_EACI1.do (WB harmonised input section):
         herbicide=s2cq29e/f, other=s2cq29g/h
   Purchased (organic): acquisition mode == 'Achat'.
   household purchases (s2d): type=s2dq01 used?=s2dq02 bought?=s2dq08
-        qty=s2dq09a.  s2dq02 is "A utilisé [INTRANT]" and s2dq08 "A acheté
-        certains intrants"; Purchased reads s2dq08 (GH #2214 review, ruling
-        @ligon 2026-12-22).  It read s2dq02, so a copied True meant "used" and
-        a False "not used" (5,466 applied plot rows carried that False).
+        qty=s2dq09a unit=s2dq09b value=s2dq09c.  s2dq02 is "A utilisé
+        [INTRANT]" and s2dq08 "A acheté certains intrants"; Purchased reads
+        s2dq08 (GH #2214 review, ruling @ligon 2026-12-22).  It read s2dq02, so
+        a copied True meant "used" and a False "not used".  Until ruling (c)
+        (2026-12-22) the s2d answer and quantity were copied onto plot rows.
 """
 import sys
 
@@ -41,7 +46,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import eaci14_i as mali_i, plot_inputs_finalize
+from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i,
+                  plot_inputs_finalize)
 
 WAVE = '2014-15'
 
@@ -143,8 +149,9 @@ pieces.append(_fert_slot('other_phytosanitary', 's2cq29g', 's2cq29h'))
 # always: a 'Manquant' answer drops (below), so a type row under it -- zero
 # OR positive -- has no answer row (2014-15 only; counts in Mali CONTENTS.org).
 # No quantity, no unit (u -> Unknown in plot_inputs_finalize), no crop
-# (crop -> CROP_NA there), no purchase join (the s2d/s7b join is keyed on
-# type codes).  A missing answer carries no content and drops.
+# (crop -> CROP_NA there), no purchase (s2d is keyed on type codes, and is
+# served on its own Farm-level rows).  A missing answer carries no content and
+# drops.
 def _use_slot(code, flag_col):
     return pd.DataFrame({
         't': WAVE,
@@ -164,15 +171,7 @@ def _use_slot(code, flag_col):
 pieces.append(_use_slot('inorganic_fertilizer', 's2cq21'))
 pieces.append(_use_slot('phytosanitary', 's2cq26'))
 
-# --- household inorganic-fertilizer purchases (s2d): qty/value per type ---
-# s2d records purchases at the HOUSEHOLD grain (no plot/parcel).  We use it
-# only to set Purchased (s2dq08: True bought, False not bought, NA missing) and
-# Quantity_purchased on the matching input rows — joined at (i, input).  Still
-# copied onto each plot row of the type recording a positive quantity (the
-# 2017-18 P8 fix is not applied here; GH #2214 residual).  We do NOT fabricate a
-# plot allocation: the purchased quantity is broadcast as a household-level
-# signal onto those plot rows (a transformations.py rollup can recover the exact
-# HH total).
+# --- household input purchases (s2d): qty / unit / value per type; HOUSEHOLD grain ---
 s2d = get_dataframe('../Data/EACIS2D_p2.dta').copy()
 s2d['i'] = _hhid(s2d)
 # Map the (truncated) s2dq01 fertilizer-type label -> harmonize_input Code.
@@ -195,7 +194,22 @@ s2d['input'] = s2d['s2dq01'].astype('string').str.strip().map(_S2D_TYPE)
 bought = _yes(s2d['s2dq08'])
 purch = s2d[s2d['input'].notna()].copy()
 purch['bought'] = bought.loc[purch.index]
-purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')
+# Missing-value codes are blanked on each s2d LINE, before the sum (ruling @ligon
+# 2026-12-22, GH #2214 option (c)).  Other inorganic pools six lines per household
+# (the two truncated 'Co' types, PN, KC, Ni, 'Autres'), so a pair-level mask let
+# two 9,999 lines through as 19,998 and 9,999 + 150 as 10,149.  The quantity codes
+# are plot_inputs_finalize's (only 9,999 occurs in s2dq09a: 71 lines).  The value
+# s2dq09c has its own: 999,999 (50 lines) and 99,999 (2), every one on a line
+# whose answer is 'Manquant', whose quantity is 9,999, or beside a quantity it
+# cannot have paid for (999,999 FCFA for 10 kg of manure); the largest other
+# value is 831,251.
+_QTY_CODES = [99, 999, 9999, 99999]
+_VALUE_CODES = [99999, 999999]
+qty = pd.to_numeric(purch['s2dq09a'], errors='coerce')
+purch['qty'] = qty.mask(qty.isin(_QTY_CODES))
+value = pd.to_numeric(purch['s2dq09c'], errors='coerce')
+purch['value'] = value.mask(value.isin(_VALUE_CODES))
+purch['unit'] = _unit_labels(purch['s2dq09b'])     # 'Manquant' -> NA
 # collapse to (i, input): any purchase -> True; sum reported purchased qty.
 def _purchase_totals(purch):
     # GH #905: use the grouped result only for float64 singleton keys.
@@ -219,30 +233,73 @@ def _purchase_totals(purch):
 
 
 hh_purch = _purchase_totals(purch)
+# The amount paid, summed per (i, input) as the quantity is (min_count=1: an
+# all-blank group stays NA).  Beside _purchase_totals, not in it (GH #905 pins it).
+paid = (purch.groupby(['i', 'input'])['value'].sum(min_count=1)
+        .rename('Value_purchased').reset_index())
+hh_purch = hh_purch.merge(paid, on=['i', 'input'], how='left', validate='one_to_one')
+# The purchase unit: the one label every line carrying an amount gives; NA where
+# they disagree or give none.  Two pairs disagree (Other inorganic: one Kilogramme
+# + Litre, one Kilogramme + a line with no unit); their quantity is still the sum
+# of the lines, as recorded.
+_amount = purch[purch['qty'].notna()]
+_pair_unit = _amount.groupby(['i', 'input'])['unit'].agg(
+    lambda u: u.iloc[0] if u.notna().all() and u.nunique() == 1 else pd.NA)
+hh_purch = hh_purch.merge(_pair_unit.rename('Unit_purchased').reset_index(),
+                          on=['i', 'input'], how='left', validate='one_to_one')
 
 df = pd.concat(pieces, ignore_index=True)
-
-# Join the household-grain purchase signal (s2d) onto input rows by
-# (i, input).  The HH purchase ANNOTATES a plot APPLICATION row — it does not
-# create one: gate the merged Purchased / Quantity_purchased on the row having
-# a reported POSITIVE plot-level application Quantity (so a fertilizer a
-# household bought but whose plot-level application went unrecorded does not
-# manufacture a content-free row on every plot).  A recorded 0 is not an
-# application (ruling @ligon 2026-12-22, GH #2214, the 2017-18 rule).  A
-# quantity sentinel (99 ... 99999, masked by plot_inputs_finalize) still
-# carries the copy, as before.  Organic Purchased already set from the plot
-# acquisition mode is kept where present.
-df = df.merge(hh_purch, on=['i', 'input'], how='left', suffixes=('', '_hh'))
-applied = pd.to_numeric(df['Quantity'], errors='coerce').gt(0)
-df['Purchased'] = df['Purchased'].astype('boolean').where(
-    df['Purchased'].notna(),
-    df['Purchased_hh'].astype('boolean').where(applied, pd.NA))
-df['Quantity_purchased'] = df['Quantity_purchased'].where(
-    df['Quantity_purchased'].notna(),
-    df['Quantity_purchased_hh'].where(applied))
-df = df.drop(columns=['Purchased_hh', 'Quantity_purchased_hh'])
+assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
+    f'an EAC-I plot key spells {FARM_LEVEL!r}'
+# GH #2214, ruling (c) (@ligon 2026-12-22): the s2d purchase is HOUSEHOLD grain,
+# so it is served once, on its own plot_id='Farm-level' row per (i, input), the
+# 2017-18 design (ruling P8, bcdff3b0f), and never copied onto plot rows.  Until
+# then it was merged onto the plot rows of the type (from 2026-12-22 only those
+# recording a positive quantity), so a sum over plots counted one purchase once
+# per plot, and a purchase whose plots all recorded 0 was served nowhere.  A plot
+# row keeps what was asked about the plot: its application, and an organic row
+# its own acquisition answer ('Achat').  The Farm-level row carries no application
+# (Quantity NA), and is kept by the finalizer's content rule where something was
+# bought or a quantity recorded.
+#
+# A recorded "did not buy" (s2dq08 Non, and no Oui, on the type's lines) is kept
+# too, on its Farm-level row with Purchased False, where the household applied
+# that input on some plot: a plot row recording a POSITIVE quantity, net of the
+# finalizer's quantity sentinels -- the 2017-18 rule (rulings 2026-12-21 /
+# 2026-12-22).
+_plot_q = pd.to_numeric(df['Quantity'], errors='coerce')
+_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
+_applied = pd.MultiIndex.from_frame(_applied.drop_duplicates())
+_did_not_buy = hh_purch['Purchased'].astype('boolean').eq(False).fillna(False)
+_applied_somewhere = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(_applied)
+farm = pd.DataFrame({
+    't': WAVE,
+    'i': hh_purch['i'],
+    'plot_id': FARM_LEVEL,
+    'input': hh_purch['input'],
+    'crop': pd.NA,
+    'u': pd.NA,
+    'Quantity': pd.NA,
+    'Purchased': hh_purch['Purchased'].astype('boolean'),
+    'Quantity_purchased': hh_purch['Quantity_purchased'],
+    'Value_purchased': hh_purch['Value_purchased'],
+    'Improved': pd.NA,
+    '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
+})
+df = pd.concat([df, farm], ignore_index=True)
 
 df = plot_inputs_finalize(df)
+
+# Unit_purchased (Mali data_scheme.yml, optional) on the Farm-level rows only,
+# attached after the finalizer, which does not carry it.
+_units = pd.DataFrame({'i': hh_purch['i'].astype(str),
+                       'input': _input_labels(hh_purch['input']).astype(str),
+                       'Unit_purchased': hh_purch['Unit_purchased']})
+_keys = df.index.to_frame(index=False)
+_on_farm = _keys['plot_id'].eq(FARM_LEVEL).to_numpy()
+_unit = _keys[['i', 'input']].astype(str).merge(
+    _units, on=['i', 'input'], how='left', validate='many_to_one')['Unit_purchased']
+df['Unit_purchased'] = _unit.where(_on_farm).astype('string').to_numpy()
 
 assert len(df) > 0, "plot_inputs 2014-15 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,input,crop) in plot_inputs 2014-15"

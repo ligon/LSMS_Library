@@ -4822,42 +4822,121 @@ were types s7b says were NOT used; their purchase was not asked, and they are no
   other 1,714 get no Farm-level row.  The plot application is served either way.
 - One line answers =s7bq02= Oui and leaves =s7bq08= blank: =Purchased= NA, no row.
 
-* 2026-12-22 -- 2014-15 =plot_inputs=: =Purchased= reads the purchase question =s2dq08= (GH #2214)
+* 2026-12-22 -- 2014-15 =plot_inputs=: the s2d purchase on its own Farm-level row (GH #2214, ruling (c))
 
-*The idiosyncrasy.*  EAC-I 2014-15's household input roster =EACIS2D_p2.dta= (s2d) asks
-=s2dq02= ("A utilisé [INTRANT]") and, for a type used, =s2dq08= ("A acheté certains intrants"),
-then the purchased quantity =s2dq09a=.  Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401,
-Oui/Non 1,968, Oui/Manquant 85, Non/blank 32,986.
+*The idiosyncrasy.*  EAC-I 2014-15's household input roster =EACIS2D_p2.dta= (s2d; section 2D
+"Coût des Intrants", =EACI2014_AGR_LOURD_P2_11082014.pdf= printed p. 12) asks =s2dq02= ("A
+utilisé [INTRANT]") and, for a type used, =s2dq08= ("A acheté certains intrants"), then the
+quantity, unit and value bought (=s2dq09a= / =s2dq09b= / =s2dq09c=, F CFA).  It records no plot.
+Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 85, Non/blank
+32,986.  Four more things about the file, measured cold:
+- =s2dq01= is cut at 25 characters, so codes 4 and 5 ("Complexe céréale", "Complexe coton")
+  both read =Engrais inorganiques - Co=.  No variable separates them: =s2dq00= is 2D.00, the
+  respondent ID (constant within a household), and the line order differs from household to
+  household.  Both are served as =Other inorganic=, with PNT, KCL, Nieleni and "Autres", so that
+  pair pools six lines per household.  Every other type has one line.
+- Missing-value codes are recorded per LINE.  =s2dq09a= carries 9,999 on 71 lines (34
+  =Manquant=, 37 Oui).  The value =s2dq09c= has its own codes, 999,999 on 50 lines and 99,999
+  on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or beside a quantity it cannot
+  have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg of urea).  The largest other
+  value is 831,251 (350 kg of Other inorganic).  36 Oui lines record a value of 0.
+- 22 =(i, input)= pairs leave =s2dq08= unanswered on every line but record an amount.  19 are
+  0, and 3 are positive: =EACI14_234009= Compost 8, and =EACI14_337003= Compost 305 and Manure
+  220 in tonnes.  All three are valued at 0.
+- The amount lines of a pair give one unit, except in 2 pairs (Other inorganic: one Kilogramme
+  + Litre, one Kilogramme + a line with no unit).  35 pairs give no unit at all.
 
-*What changed* (ruling @ligon 2026-12-22, GH #2214 review of PR #2260).  =Purchased= read
-=s2dq02=, the use answer, since =8d6aa0feb=; it now reads =s2dq08= (=Manquant= -> NA).  The
-household answer is still copied onto the plot rows of the type (no Farm-level row as in
-2017-18: that fix needs its own rows, marker and tests; a GH #2214 residual), but since the
-ruling below only onto a row recording a POSITIVE quantity.  Measured cold, base
-=5b50bfdea= against head, 2014-15: 51,504 rows, no row added or lost, only =Purchased= moves, on
-7,283 inorganic plot rows: 5,466 False -> NA (the household said it did NOT use the type, so the
-purchase was not asked, though a plot records a quantity), 183 True -> NA (=Manquant=), 1,634
-True -> False (used, not bought).  Organic rows keep their own plot acquisition answer.  Tested
-in =tests/test_gh2214_mali_farm_level_purchase.py::TestOracle2014=.
+*History.*  =Purchased= read =s2dq02=, the USE answer, from =8d6aa0feb=.  It has read =s2dq08=
+since =bcdff3b0f= (ruling @ligon 2026-12-22, GH #2214 review of PR #2260).  Until ruling (c), the
+household answer and quantity were copied onto the plot rows of the type.  At first that was
+every row; from =aea77a67b= (ruling 2026-12-22) it was only rows recording a positive quantity
+or a quantity code.  Both copies are superseded, and their measurements are not repeated here.
 
-*Ruled* (@ligon 2026-12-22): the 2017-18 rule for 2014-15 too.  A plot row whose recorded
-quantity is 0 does not carry the purchase answer: the copy is gated on =Quantity= > 0 (was: not
-NA).  A quantity sentinel (99 ... 99999, which =plot_inputs_finalize= serves as NA) still carries
-the copy, as before: 3 inorganic rows (Urea) are held by it alone, and gating them out would drop
-them.  Measured cold, 2014-15, the head before against after (no other wave moves, no row added
-or lost, no other column moves):
-- =Purchased= -> NA on the 1,586 inorganic plot rows recording 0 (Other inorganic 826, Urea 380,
-  DAP 208, NPK 172): 1,079 were True, 507 False.  Inorganic plot rows now: 2,954 True, 1,127
-  False, 7,235 NA.
-- =Quantity_purchased= -> NA on 1,127 rows recording 0 (Other inorganic 591, Urea 277, DAP 130,
-  NPK 80, Manure 28, Compost 11, Other organic 10; an organic row keeps its own acquisition
-  answer as =Purchased=).  It also falls on 2 positive rows, both =EACI14_326009= plot =1_1=,
-  where five lines of each input collapse onto one plot key and their copies were summed (the
-  household's copy is 2,000 DAP and 1,750 Urea on its other plots): DAP 10,000 -> 2,000 and Urea
-  8,750 -> 7,000, the lines recording 0 no longer adding one.  The 2014-15
-  =Quantity_purchased= total goes from 1,726,275.6 to 985,163.6.  It is still a household total
-  copied onto each plot recording a positive quantity, so it is not summable over plots (the
-  residual above).
+*What changed* (ruling (c), @ligon 2026-12-22, on #2214).  This is the 2017-18 design (ruling P8,
+=bcdff3b0f=).  The s2d purchase is served once per =(i, input)=, on ONE =plot_id='Farm-level'=
+row.  That row carries:
+- =Purchased= (=s2dq08=: True on any Oui line, False on a Non with no Oui, NA otherwise);
+- =Quantity_purchased= (=s2dq09a=, summed over the pair's lines);
+- =Value_purchased= (=s2dq09c=, F CFA, summed the same way; monetary);
+- =Unit_purchased= (=s2dq09b=: the one unit every line with an amount gives, NA where the
+  lines disagree or give none).
+The row has no application (=Quantity= NA, =u= =Unknown=), and =crop= is =(not
+crop-specific)=.  Plot rows lose the copied =Purchased= and =Quantity_purchased=.  An organic
+plot row keeps its own acquisition answer (='Achat'=).
+
+The codes are blanked on each line BEFORE the sum: quantities 99 ... 99999 (the list
+=plot_inputs_finalize= uses), values 99,999 and 999,999.  Masking the pair's sum instead let
+codes through as sums, on 6 Other inorganic pairs: 9,999 + 9,999 = 19,998 (4 pairs, 3 of them
+unanswered), 9,999 + 150 = 10,149 and 9,999 + 7,125 = 17,124.
+
+A recorded "did not buy" is served (=Purchased= False) only where the household applied the
+input on some plot.  That means a positive quantity, net of the codes, as in 2017-18 (rulings
+2026-12-21 / 2026-12-22).
+
+Measured cold, 2014-15.  Raw =EACIS2D_p2.dta=, lines masked as above, gives 16,380
+=(i, input)= pairs:
+- True 1,624, of which 1,589 have an amount, summing to 324,077.5;
+- False 1,689;
+- unanswered 13,067, of which 22 have an amount (above).
+
+The served table:
+- 3,237 Farm-level rows, one for each pair served:
+  - True 1,624: Urea 674, DAP 339, Other inorganic 281, Manure 138, NPK 108, Compost 52, Other
+    organic 32.
+  - False 1,591: the 1,689 less 98 pairs with no positive plot quantity.
+  - NA 22.
+- =Quantity_purchased= is 324,077.5 on the 1,589 True rows with an amount, plus 533 on the 22
+  NA rows, so 324,610.5 in all.  That is s2d's own total, matched pair by pair and household by
+  household (862 households).
+- =Value_purchased= is 73,570,211 CFA on 1,582 rows.  With the 19 value codes on True pairs
+  left in, it would be 92,570,192.
+- =Unit_purchased=: Kg 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
+- 231 of the 1,624 purchases match no plot row recording a positive quantity (Other inorganic
+  147).  80 of them match no plot row of that input at all.  Before (c), such a purchase was
+  served at most on a plot row recording only a quantity code.
+
+Against the previous head (=b70d4d2fe=), rows go from 51,504 to 54,738: 3,237 Farm-level rows
+added and 3 plot rows gone.
+- The 3 rows are the Urea rows of =EACI14_382003= plot =1_1=, =EACI14_550003= =1_3= and
+  =EACI14_694009= =2_1=.  Each recorded only a quantity code and was kept by the copy alone.
+  Their purchases (150 kg, 0.5 t and 15 kg) are now on Farm-level rows.
+- On the 51,501 plot rows that remain, =Purchased= goes to NA on 4,078 inorganic rows (2,951
+  True, 1,127 False; Urea 2,152, DAP 902, Other inorganic 548, NPK 476).  =Quantity_purchased=
+  goes to NA on 3,420 rows.
+- No inorganic plot row now carries =Purchased= (11,313 rows).  Organic plot rows keep their
+  own answer (3,600 False, 419 True).
+- No other column or index moves.  2017-18, 2018-19 and 2021-22 are frame-equal.
+
+Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= goes from
+1,726,275.6 on 4,550 plot rows to 324,610.5 on 1,611 Farm-level rows.  =Purchased= moves on all
+11,313 inorganic plot rows.  These are tested in
+=tests/test_gh2214_mali_farm_level_purchase.py::TestOracle2014=.
+
+*Review findings (round 2 of PR #2260, dispatch =754b7807=).*
+- The quantity-code asymmetry (F2) went with the copy.  No plot row carries a purchase, so a
+  plot's quantity code now decides only whether a "did not buy" row is served, and that gate is
+  2017-18's.  7 "did not buy" pairs have only a code on their plots (Manure 6, Other organic 1).
+  They are not served, as in 2017-18.  The three Urea purchases the copy held are served on
+  their Farm-level rows.
+- =EACI14_326006= and =EACI14_326009= (F3): each purchase is now served once, at its recorded
+  amount.
+  - 326006: Urea 900 kg (270,000 CFA) and Other inorganic 1,750 kg (525,000).  Its DAP line
+    records the 9,999 and 999,999 codes and no =s2dq08= answer, so it has no row.
+  - 326009: Urea 1,750 kg and DAP 2,000 kg, with values recorded as 0.
+  Their plot applications still sum several =s2c= lines on one plot key (326006 =1_1= DAP 401.5,
+  over six lines).  That is the repeated-key collapse recorded in the =s2c= repeats paragraph
+  above (=s2cq00= differs), not a copy, and it is not touched here.
+
+*Residuals.*
+- The 22 unanswered pairs with an amount are served with =Purchased= NA; 19 of them have
+  =Quantity_purchased= 0.  They are served as recorded; a ruling could drop the zeros.
+- The value codes 99,999 and 999,999 are masked as missing-value codes on the evidence above.
+  That reading is flagged for the maintainer.
+- 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
+- Mapping =Co= to NPK is a follow-up: read the questionnaire, then propose (ruling 2026-12-22).
+- With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases.
+  Measured, it files no new report.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the
+  53 =Quantity= offenders it already had.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
