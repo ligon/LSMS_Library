@@ -41,8 +41,16 @@ def plant(path, marker, *, audits=True):
                    'out_of_range': int(q == PH and marker == 'original')}
                   for q in (PP, PH)]
     grain_stamp = [{'wave': PH, 'marker': marker}]
-    return _plant(path, frame, datetime_audit=date_stamp if audits else None,
-                  grain_audit=grain_stamp if audits else None)
+    # GH #2079: a producer writes the public name inside its launch scope; a
+    # retained handoff is that same file (see local_tools._publish_parquet).
+    public = path if path.parent.name == '_' else path.parent.parent / path.name
+    with C._launch_wave_stamp(C.Country('Nigeria', preload_panel_ids=False)[PH], TABLE):
+        _plant(public, frame, datetime_audit=date_stamp if audits else None,
+               grain_audit=grain_stamp if audits else None)
+    if public != path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(public, path)
+    return path
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='Windows may disallow unlink or replacement of an open file')
