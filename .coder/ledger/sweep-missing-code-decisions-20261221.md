@@ -474,7 +474,11 @@ Notes on the "other cells moved" column, each traced:
 ### Round 2, measured cold (`eaf2b704f`, arm `mcd-r2h`; base `mcd-base3`)
 The round's build inputs are the decision files of Niger, Burkina Faso,
 Guatemala, Malawi and Serbia; those five were rebuilt cold at `eaf2b704f`
-(Malawi and Burkina Faso a second time, into a fresh root, after a full
+(Niger, Guatemala and Serbia in step `mcd-r2h`, whose clone was `124512f18`
+plus the round's working patch `scripts-mcd/r2wip1.patch`: its tree equals
+`eaf2b704f`'s in every file but Ethiopia's `CONTENTS.org`, documentation
+and not a build input, checked with `git apply --cached` on a scratch index;
+Malawi and Burkina Faso a second time, into a fresh root, after a full
 `/local` stopped the first build of some of their tables;
 `scripts-mcd/r2b_step.sh`) and compared with base (`scripts-mcd/compare.py`,
 `out/mcd-r2c-cmp1` for Niger, Guatemala and Serbia, `out/mcd-r2c` for
@@ -748,13 +752,16 @@ Round 1 (`out/mcd-hp3/cmp.txt`; `scripts-ugr/hashprobe.py`, one worktree per com
   the two `test_niger_ecvma_food` reconciliations); Serbia's `s28` dropped
   (5); Burkina `pm3`'s code shifted to 98 (5); Nigeria `s5q3` 99 decoded (2:
   the manifest and the Nigeria asset-age test).
-- One defect of round 2, found on the merges with development (below):
-  `tests/test_gh2061_guatemala_asset_value.py::test_only_the_exact_maximum_is_listed`
+- One defect of round 2, found by the merge runs below but not caused by the
+  merge: `tests/test_gh2061_guatemala_asset_value.py::test_only_the_exact_maximum_is_listed`
   listed every decision of `ECV17E14.DTA` and decoded a frame holding only
-  `p14a05`, so the new `p14a03` asset-age decision failed it.  The round-2
-  targeted run left that file out (it named the files of F1 and the Burkina
-  and Niger asset decisions, not Guatemala's).  Fixed in `f55c05b95` (the
-  test lists both decisions and decodes both columns).
+  `p14a05`, so the new `p14a03` asset-age decision failed it.  The test
+  carries no `requires_s3` mark, so it fails on the branch alone from
+  `eaf2b704f` to `b143e16f0`, and CI on the pushed `b143e16f0` will report
+  it.  The round-2 targeted run left that file out (it named the files of F1
+  and the Burkina and Niger asset decisions, not Guatemala's): a file list
+  built by grep is the kind of selection that misses such a test.  Fixed in
+  `f55c05b95` (the test lists both decisions and decodes both columns).
 - After the fix (`f55c05b95`, `out/mcd-r2x`, `scripts-mcd/r2x_step.sh`): every
   test file that reads `assets` and names one of the five round-2 countries,
   every one naming Serbia or Guatemala, every one reading Niger community
@@ -774,8 +781,13 @@ since `dd2ed12a0`), the fourteen PR heads fetched (#2267 `afeef9060`, #2262
 `sweep/agw-nigeria-niger-20261221` (`bee6d4424`) in the count pin of
 `tests/test_gh1983_review_fixes.py` only (that lane 36, this one 156), and
 `sweep/followups-20261219` / `sweep/review-followups-20261219` in their
-five files against development itself.  The commits after `b143e16f0` touch
-only this ledger and its directory, which no other branch has.
+five files against development itself.  At `3d9e51a67` (`scripts-mcd/mt10.txt`;
+`f55c05b95` adds the Guatemala test fix, `3d9e51a67` this ledger), against
+development `98a72e59d` (unchanged), 14 PR heads (#2262 refetched, now
+`e38379295`) and the 49 other sweep branches of the mirror: 61 of 64 clean,
+and the same three conflicts in the same files.  The new PR #2268
+(`1c0216013`, `sweep/framework-small-fu-20261222`, fetched from GitHub by
+hand) is clean too, as its sweep branch.
 
 Round 1: run at `8012e0484` (`scripts-mcd/mt3.txt`), `687f5b840` (`mt4`), `77151c9f0`
 (`mt5`), `e03fba41c` (`mt6`) and `d81bbf2a3` (`mt7`, after the second relay);
@@ -932,7 +944,9 @@ gram 999, which is served).  A test pins the refusal.  P1 `ms13q03a` 999 g
 (tourteaux, 300 FCFA) is in a continuum too (grappe 67 itself records 996 g
 three times and 1,000 g twice; its price per gram, 0.300, sits beside peers
 at 0.338) and is served; P2's 71 cells, 70 with the unit missing, stay
-decoded.  Measured cold at head:
+decoded.  Measured cold, base against `eaf2b704f` (`b143e16f0` changes only
+the evidence wording of one Niger decision, which moves Niger's hashes and
+no served value):
 `community_prices` keeps every row (130,457) and moves 5 cells, all to NA
 (9,998 x2, the two `when:` cells, 9,997 x1); the 27 gram 999s are served as
 at base.  The P1 `Tourteaux d'arachide` row and its kilogram factor are back
@@ -950,9 +964,9 @@ prints a code; each decision quotes its question.  Nigeria `s5q3` (ranks 68,
 92, 93) stays served: 98 lies beside 99 and is the larger heap in two waves,
 and in 2012Q3 28 of its 31 lines carry 98 in the owner question too, where
 W1-W2 print "IF THE ITEM IS OWNED BY THE HOUSEHOLD IN COMMON, WRITE 98".  It
-is an open question for the maintainer (ledger §6 I).  Measured cold at head: `assets.Age` cells to NA,
-Burkina 82, Niger 10, Guatemala 12, Serbia 5, Malawi 1; and rows that
-go because every column of the line is now a code: Burkina 3 (2014), Niger 21
+is an open question for the maintainer (ledger §6 I).  Measured cold, base
+against `eaf2b704f`: `assets.Age` cells to NA, Burkina 82, Niger 10,
+Guatemala 12, Serbia 5, Malawi 1; and rows that go because every column of the line is now a code: Burkina 3 (2014), Niger 21
 (2011-12, all of household 24009's lines but two).  The asset ages move no
 other table.
 
@@ -1022,7 +1036,12 @@ longer derived stay, with `Quantity` NA (their `u` becomes `Unknown`).  No
 other country loses a row.  Waves, households and items: ledger §7, "Rows
 that disappear".
 
-Measured cold, base `ca9424412` against head, in private roots:
+Measured cold, base `ca9424412` against the branch, in private roots.  Round
+1's arms were built at the commits named in ledger §7, each licensed by the
+hash probe (none of its countries' hashes moves from the arm's commit to
+`8012e0484`); round 2's five countries at `eaf2b704f`.  After that,
+`b143e16f0` changes one Niger decision's evidence text (Niger's hashes move,
+no served value can) and the later commits change tests and this ledger:
 - In every table that reads a decoded variable, the ruled code cells go to NA
   and no code becomes another value.  Every other table of the 20 countries
   is frame-equal.  Each downstream movement is traced in ledger §7: derived
@@ -1041,7 +1060,7 @@ Measured cold, base `ca9424412` against head, in private roots:
 - Uganda: `food_acquired.Expenditure` 2 cells (one per wave, Eggs, 999) go to
   NA; `food_expenditures` and `food_prices` lose those 2 rows.
   `food_quantities` and `nutrition` are frame-equal.
-- The census at head keeps 108 rows (2,390 candidates): 100 of the 230
+- The census at `eaf2b704f` keeps 108 rows (2,390 candidates): 100 of the 230
   queue rows and 8 outside it.  The 100: the 19 `household_roster` `Age`
   rows (#2161's narrowed body); four asset-age rows (Nigeria's three, kept
   with a reason; Burkina 2021-22 -1, under #2058); EthiopiaRHS rank 78,
@@ -1095,13 +1114,17 @@ Measured cold, base `ca9424412` against head, in private roots:
   42 files (development's newer tests and this branch's): 978 passed, 1
   failed, 1 skipped.  The one failure, in both, was this branch's: the #2061
   test listed every decision of Guatemala's asset file, and the asset-age
-  ruling added `p14a03` to it.  Fixed in `f55c05b95`; on the merge with
+  ruling added `p14a03` to it.  It is not a merge effect: the test needs no
+  data, so it fails on this branch alone from `eaf2b704f`, and CI on
+  `b143e16f0` reports it.  Fixed in `f55c05b95`; on the merge with
   `98a72e59d`, that test with the lane's asset and count tests and the
   Burkina writer test: 101 passed, 0 failed, 0 skipped.  After the fix, the
   97 test files that read `assets` in one of the five round-2 countries, name Serbia or Guatemala, or
-  read Niger community prices or food: TBD-R2X.  The skips are a missing
-  optional module, two cases by design, two uncached tables and GhanaLSS's
-  unpinned totals.
+  read Niger community prices or food: TBD-R2X.  The skips of the 135-file
+  run are a missing optional module, two cases by design, two uncached
+  tables and GhanaLSS's unpinned totals.  Round 2 did not re-run the full
+  suite: these merge runs and the 97-file run stand in for it, and both are
+  selections built by grep, the kind that missed the #2061 test.
 
 Uganda baseline fixture (`tests/fixtures/uganda_baseline.json`, its own
 commit): regenerated on a cold head root and diffed against the same
@@ -1129,7 +1152,8 @@ curated decisions.  This branch sets it to 156 (30 at base, plus 126 here).
 The Nigeria/Niger lane (`sweep/agw-nigeria-niger-20261221`, `bee6d4424`)
 sets the same line to 36 (30 plus 6 for #2187).  The two branches conflict
 in that one line only.  Whichever PR merges second sets the sum: 30 + that
-lane's additions + 126 (162 at today's 6).  Against GitHub development
+lane's additions + 126 (162 at today's 6: arithmetic, not measured on a
+merge of both lanes).  Against GitHub development
 `98a72e59d`, every open PR head and every other sweep branch, the merge is
 clean, apart from that one line and two older branches
 (`sweep/followups-20261219`, `sweep/review-followups-20261219`) that already
@@ -1154,9 +1178,13 @@ swept with `rg`, and GitHub was read with `gh`.
 Done on `sweep/missing-code-decisions-20261221` (commit `9151fe966`), per the
 2026-12-21 ruling: `pm4` and `pm5` of the EMC 2014 asset file decode exactly
 9,999,999 (tier B; evidence: the ruling, the field maximum and the mass share).
-Measured cold at the branch head: Burkina 2014 `assets.Value` 306 cells and
-`Purchase Price` 186 cells go to NA; every other cell that moves in the table
-is another ruling's code, and no code becomes another value.  This
+Measured cold, base against the branch: Burkina 2014 `assets.Value` 306 cells and
+`Purchase Price` 186 cells hold the code at base and are no longer served:
+303 cells of each are served NA, and three lines (households `EMC_431011`,
+`EMC_556011`, `EMC_884012`) no longer appear in `assets` at all, because
+their quantity (999) and years of possession (99) are decoded too (the
+rulings below), which leaves the row empty.  Every other cell that moves in
+the table is another ruling's code, and no code becomes another value.  This
 issue's ruling left `pm3` and `pm2` alone; both are decided by later rulings,
 below.  Separately, #2161's ruling decodes the shorter code-shaped values
 the census found in `pm4` / `pm5` (999,999, 9,999, 999), and, by the
@@ -1180,7 +1208,7 @@ it exactly and no float32 alternate is listed; the 141 cells at 10,000 and the
 10 at 100,000 are not touched.  The asset ages of 99 (`p14a03`, 12 cells,
 5 of them on lines carrying 999,999, as this issue noted) are decoded
 separately, by the maintainer's asset-age ruling of 2026-12-22 (commit
-`eaf2b704f`).  Measured cold, base against head: Guatemala `assets.Value`
+`eaf2b704f`).  Measured cold, base against `eaf2b704f`: Guatemala `assets.Value`
 138 cells and `assets.Age` 12 cells go to NA, every row and the (household,
 item) key stay, and every other table is frame-equal.  Tests
 (`tests/test_gh2061_guatemala_asset_value.py`): the decision lists the exact
@@ -1195,11 +1223,12 @@ Done on `sweep/missing-code-decisions-20261221` (commit `72ad6f93f`), per the
 of a line carry the wave's code.  The format expresses the pair as two
 symmetric `when:` decisions (each evaluated on the raw frame before any mask).
 2011-12 `ms07q05` / `ms07q06` = 99,999,999: 42 lines, every one paired;
-2014-15 `MS07Q05` / `MS07Q06` = 9,999,999,999: 2 lines.  Measured cold at the
-branch head, base against head: of the 44 lines, 23 keep their row with
+2014-15 `MS07Q05` / `MS07Q06` = 9,999,999,999: 2 lines.  Measured cold, base
+against `eaf2b704f`: of the 44 lines, 23 keep their row with
 `Purchase Price` and `Value` NA, and 21 (2011-12, household 24009) no longer
 appear in `assets`, because the #2161 rulings decode their quantity and their
-years of possession (99) too, which leaves the row empty.  A one-sided code
+years of possession (99) too, which leaves the row empty (each of the 21
+carried 99,999,999 in both amounts at base).  A one-sided code
 stays served (synthetic test).  Tests:
 `tests/test_gh2060_niger_ecvma_asset_pairs.py`.
 
@@ -1208,7 +1237,8 @@ stays served (synthetic test).  Tests:
 Done on `sweep/missing-code-decisions-20261221` (commit `17e8c651b`), per the
 2026-12-21 ruling: `s12q08` / `s12q09` = 9,999 decode in Benin 2021-22, Burkina
 Faso 2021-22 (both catalog entries) and Niger 2018-19, each field on its own.
-Measured cold at the branch head: Benin `assets` `Purchase Price` 65 and
+Measured cold, base against the branch (round 2 moves none of these cells):
+Benin `assets` `Purchase Price` 65 and
 `Value` 23 cells; Burkina 2021-22 248 and 318; Niger 2018-19 7 and 5.  Every
 other cell that moves in those tables is another ruling's code, and no code
 becomes another value.  Tests:
