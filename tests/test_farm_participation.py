@@ -442,9 +442,11 @@ EXPECTED = {
             'yes': 32, 'no': 2001, 'not-asked': 1967},
         ('2013-14', 'fishing_or_fish_trading', '12_months', 'cover', 2): {
             'yes': 26, 'no': 1941, 'not-asked': 2033},
-        # X16 answered by 1,198 of 1,204 Panel B households; 6 blank
+        # X16 answered by 1,198 of 1,204 Panel B households; the 6 blank are
+        # unobserved (ruling Q1 (b)), not routed past it
         ('2016-17', 'fishing_or_fish_trading', '12_months', 'cover', 1): {
-            'yes': 415 + 76, 'no': 12032 + 2426, 'not-asked': 6},
+            'yes': 415 + 76, 'no': 12032 + 2426, 'unobserved': 6, 'not-asked': 0,
+            'no-answer': 0},
         ('2019-20', 'crops', 'dimba', 'cover', 2): {'yes': 345, 'no': 2811, 'no-answer': 22},
         ('2024-25', 'crops_or_land', 'past_5_seasons', 'cover', 1): {'yes': 307, 'no': 2603},
         ('2024-25', 'crops_or_land', 'past_5_seasons', 'cover', 2): {'yes': 95, 'no': 557},

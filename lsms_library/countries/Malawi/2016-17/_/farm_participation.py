@@ -13,7 +13,10 @@ the form of its file; the other form's questions are ``not-asked``, with
 Against the form, the file answers X16 for 1,198 of the 1,204 Panel B
 households and X22 for all 2,508; both rows are served (ruling 3) and the 66
 households whose two answers differ are counted in attrs (ruling 6).  The 6
-blank Panel B X16 are ``not-asked`` by ``qx_type``, the form's routing.
+blank Panel B X16 are ``unobserved`` (ruling Q1 (b), 2026-12-22): the form
+routes Panel B past X16, but 1,198 of its 1,204 households answer it, so a
+blank there is not evidence the question was skipped.  A blank Panel A X16 is
+``no-answer``.
 ``interview_status`` takes only interviewed codes (1-5).
 
 Mapping and rulings: SkunkWorks/farm_participation.org.
@@ -56,7 +59,7 @@ def build_wave():
         Question('livestock', '12_months', 'cover', (Source(XS, 'hh_x07'), Source(PN, 'hh_x11'))),
         Question('fishing_or_fish_trading', '12_months', 'cover',
                  (Source(XS, 'hh_x09'),
-                  Source(PN, 'hh_x16', skip=route(('qx_type', [2])), ask=route(('qx_type', [1]))))),
+                  Source(PN, 'hh_x16', ask=route(('qx_type', [1]))))),
         Question('crops', 'dimba', 'cover', (Source(PN, 'hh_x18', season='2016'),), visit=2),
         Question('permanent_crops', '12_months', 'cover', (Source(PN, 'hh_x19'),), visit=2),
         Question('fishing_or_fish_trading', '12_months', 'cover', (Source(PN, 'hh_x22'),), visit=2),
