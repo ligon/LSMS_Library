@@ -423,8 +423,8 @@ Notes on the "other cells moved" column, each traced:
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
 Run at `8012e0484` (`scripts-mcd/mt3.txt`), at `687f5b840` (`mt4.txt`) and at
-`77151c9f0` (`mt5.txt`); the commit after `77151c9f0` touches only this
-ledger, a file no other branch has.  GitHub development and the open PR heads
+`77151c9f0` (`mt5.txt`) and at `e03fba41c` (`mt6.txt`, same result); the
+commits after `77151c9f0` touch only this ledger, a file no other branch has.  GitHub development and the open PR heads
 were fetched from GitHub; the 45 `sweep/*` branches from the origin mirror's
 `refs/heads`; the branch tip fetched equals this worktree's HEAD.  At
 `77151c9f0`:
@@ -445,7 +445,8 @@ were fetched from GitHub; the 45 `sweep/*` branches from the origin mirror's
     docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`); against
     this branch's base `ca9424412` they conflict in the same five, with the
     same `Uganda/_/CONTENTS.org` hunk, so this branch adds no conflict there.
-  - `sweep/agw-nigeria-niger-20261221` (`2d42e020c`; `2fbf2c5fc` at `mt3`)
+  - `sweep/agw-nigeria-niger-20261221` (`107c44110` at `e03fba41c`, `mt6.txt`;
+    `2d42e020c` at `mt5`, `2fbf2c5fc` at `mt3`; the same one line each time)
     conflicts in one line, the shipped-decision count pin in
     `tests/test_gh1983_review_fixes.py`: that branch sets it to 34 (30 plus
     four Niger Section 1 decisions, GH #2187) and this one to 155.  Both bump
