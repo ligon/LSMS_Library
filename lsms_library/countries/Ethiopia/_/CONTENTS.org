@@ -6299,12 +6299,13 @@ and =inputs= callable in =ethiopia.py=:
   BIRR + DECIMAL / 100 on W1 section 11 =Value_sold=.  239 rows (the 239 raw
   lines with both; 3 more carry a decimal beside a blank BIRR and stay blank).
 - =Ethiopia::crop_production::sale-quantity-in-sale-unit=
-  (=derive_sale_quantity_in_sale_unit=): a section 9 row that holds its
-  holder-crop's sale value and no sale quantity, whose holder-crop has one
-  served section 9 line and whose sale lines state a quantity in ONE recorded
-  unit other than the row's =u=, serves that quantity with that unit in
-  =Unit_sold= (=Unit_sold != u= on exactly these rows).  Rows: 2,020 / 736 /
-  360 / 418 (W2-W5); 1,074 of W2's and 355 of W3's come from section 12.
+  (=derive_sale_quantity_in_sale_unit=): the one served section 9 row of a
+  holder-crop whose sale lines state a quantity in ONE recorded unit other
+  than the row's =u= serves that quantity with that unit in =Unit_sold=
+  (=Unit_sold != u= on exactly these rows), beside the sale's value as
+  recorded.  Rows: 2,023 / 739 / 364 / 419 (W2-W5); 1,074 of W2's and 355 of
+  W3's come from section 12 (2,020 / 736 / 360 / 418 before the second
+  rulings, below).
   Most common pairs, =u= -> =Unit_sold=: W2 =Quintal -> Kg= 667, =Other
   (Specify) -> Kg= 466, =Esir -> Kg= 224, =Chinet -> Kg= 197; W3-W5 mainly
   =Quintal -> Kg= and the Madaberia sizes -> =Kg=.  A no-unit harvest row
@@ -6319,6 +6320,51 @@ and =inputs= callable in =ethiopia.py=:
 
 Not part of the ruling, and unchanged: a Farm-level row's =Unit_sold= beside
 =u = 'Unknown'= (GH #1457) carries no new key.
+
+*Second rulings (2026-12-21)*, on this lane's stop-questions:
+- Q2, grams beside a blank KILOS: served as GRAMS / 1000 kg (the
+  =kilos-plus-grams= bullet above).  The ruling names grams only, so a blank
+  BIRR beside its decimal (3 W1 lines) still stays blank.
+- Q3, "serve these sale quantities in their own unit, with =Value= NA": a
+  sale whose lines record a quantity in another unit and NO value is served on
+  its section 9 row like the rows above, =Value_sold= NA.  Same key,
+  =sale-quantity-in-sale-unit=: the operation is the same, and the blank
+  value is in the frame.  10 rows: W2 section 12 2 (Chat/Kat 40 Kg, Sugar Cane
+  150 Kg), W3 section 12 3 (Berbere 6 Kg, Papaya 20 Bunch Small, Enset 6 Kg),
+  W4 section 11 4 (Rue 2 Esir Large, Enset 3 Madaberia Small, Sorghum 20 Tasa
+  Medium, Banana 45 Bunch Medium), W5 section 11 1 (Coffee 2 Joniya Large); W1
+  none.  The section 12 ones carry =sect12-sale-period= too, and the W4 / W5
+  ones =hh-crop-sale-single-row=, since the row now holds the sale.
+- Q5, the W2 Sorghum row (4 Quintal harvested; section 11 "Yes", 2 kg 350 g
+  sold for 0 Birr) is kept as recorded.  No screen sees it: Site Q's
+  =Sale_price= and the survey kilogram price screen judge only a positive
+  value; Site Q's =Quantity_sold= screens judge its 2.35 Kg and name
+  nothing; A5 counts the row =unit_mismatch= (Quintal
+  harvest, Kg sale) and does not judge it.
+- Q1: no change to =median_price=.  Q7: the =sample()= test failure seen
+  once is recorded as unexplained (lane ledger).
+
+Measured cold for the two rulings, =d6cbc6b5a= against both (node steps
+=efu-q23= / =efu-q23b=, one node, private roots):
+- =crop_production= 98,350 rows both sides.  Cells moved: =Quantity= 12 (W1),
+  =Quantity_sold= 13, =Unit_sold= 13, =Derivation= 25.
+- W1 harvest =Quantity= 997,098.013 -> 997,101.344 (+3.331 kg).
+  =Quantity_sold= (mixed units) W2 1,019,239.51 -> 1,019,429.564 (+190 Kg
+  from Q3, +0.054 from Q2), W3 +32, W4 +70, W5 +2.  Sold kilograms W2
+  +190.054 (rows 7,758 -> 7,763), W3 535,616.888 -> 535,628.888 (+12: the
+  Berbere and Enset, rows 2,025 -> 2,027); W4 / W5 none in Kg.
+- The W2 grams lines: two Farm-level sales (20 g for 416 Birr, 20 g for 170)
+  and one 14 g Sun Flower sale for 0 Birr, which now sits on its Kunna row in
+  Kg (=hh-crop-sale-single-row=, =sale-quantity-in-sale-unit=).  Farm-level
+  rows with a positive value and no quantity, W2: 3 -> 1.
+- =harvest_kg= (bare and shipped): +12 rows, all W1, +3.331 kg; crop factor
+  tables frame-equal.
+- Site Q: W1 =Quantity= low 7 -> 10 (three more of the sub-kilo harvests); W2
+  =Sale_price= high 1 -> 3 (the two Farm-level grams sales, 20,800 and 8,500
+  Birr per kg: probably kilos written in the grams box; served as ruled,
+  flagged).  Flags only; values served as recorded.
+- A5: sale rows +3 / +3 / +4 / +1 (W2-W5), none judged (outside the cereal
+  sets, or W4's Sorghum =unit_mismatch= 68 -> 69).
 
 *Measured* (cold, private data roots; GH #2133's head =857a5ebc2= vs this
 change, node steps =efu-h2133a= / =efu-h1959a=, =scripts-ethfu/cmp_tables.py=,

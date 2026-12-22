@@ -5,9 +5,10 @@ constructions of Ethiopia ``crop_production`` harvest and sale cells.
   KILOS + GRAMS / 1000 where GRAMS is positive, a blank KILOS read as 0 (the
   maintainer's ruling of 2026-12-21: a sub-kilo quantity).
 - ``birr-plus-decimal``: W1 section 11 value is BIRR + DECIMAL / 100.
-- ``sale-quantity-in-sale-unit``: a section 9 row holding its holder-crop's
-  sale value, whose sale quantity is in one other unit, serves that quantity
-  in its own ``Unit_sold``.
+- ``sale-quantity-in-sale-unit``: the one served section 9 row of a
+  holder-crop whose sale quantity is in one other unit serves that quantity in
+  its own ``Unit_sold``, beside the sale value or its blank (the ruling of
+  2026-12-21 on a sale with no value).
 - ``sect12-q7-zero-sold``: a section 12 Q7 = 0 beside a positive Q8 is 0 kg.
 
 ``TestRules`` needs no data.  The ``requires_s3`` oracles read the source
@@ -81,12 +82,13 @@ class TestRules:
         assert pd.isna(got.iloc[1])                 # the grams ruling does not reach a blank BIRR
 
     def test_sale_quantity_in_sale_unit(self, eth):
+        # No value enters: the row's sale value, recorded or blank, rides beside it.
         got = eth.derive_sale_quantity_in_sale_unit(
-            pd.Series([np.nan, np.nan, 3.0, np.nan]), pd.Series([100.0, np.nan, 50.0, 20.0]),
-            pd.Series([4.0, 4.0, 5.0, np.nan]), pd.Series(["Kg", "Kg", "Kg", None]))
+            pd.Series([np.nan, 3.0, np.nan, np.nan]),
+            pd.Series([4.0, 5.0, np.nan, 4.0]), pd.Series(["Kg", "Kg", "Kg", None]))
         assert got["filled"].tolist() == [True, False, False, False]
-        assert got["Quantity_sold"].iloc[0] == 4.0 and got["Quantity_sold"].iloc[2] == 3.0
-        assert pd.isna(got["Quantity_sold"].iloc[1]) and pd.isna(got["Quantity_sold"].iloc[3])
+        assert got["Quantity_sold"].iloc[0] == 4.0 and got["Quantity_sold"].iloc[1] == 3.0
+        assert got["Quantity_sold"].iloc[2:].isna().all()
         assert got["Unit_sold"].iloc[0] == "Kg" and got["Unit_sold"].iloc[1:].isna().all()
 
     def test_q7_zero_beside_a_value(self, eth):
@@ -220,10 +222,32 @@ def test_a_sale_in_another_unit_says_its_unit(served, wave):
     assert (g.loc[q & ~k, "Unit_sold"] == g.loc[q & ~k, "u"]).all()
     f = g[k]
     assert (f.Unit_sold.astype("string") != f.u.astype("string")).all()
-    assert f.Value_sold.notna().all() and (f.Quantity_sold.astype(float) >= 0).all()
+    assert (f.Quantity_sold.astype(float) >= 0).all()
+    # A blank value beside the quantity is a sale recorded with no value (ruling
+    # 2026-12-21): its quantity is positive.
+    assert (f.loc[f.Value_sold.isna(), "Quantity_sold"].astype(float) > 0).all()
     # A 0 in the sale unit is served only where section 12 records Q7 = 0 (GH #1959 (d)).
     zero = f.Quantity_sold.astype(float) == 0
     assert f.loc[zero, "Derivation"].str.contains(Q7Z, regex=False).all()
+
+
+#: Ruling of 2026-12-21 on stop-question Q3: a sale recording a quantity in another unit
+#: and no value is served on its section 9 row in its own unit, Value_sold NA, under
+#: sale-quantity-in-sale-unit.  Measured cold (node step efu-q23b): W2 section 12 2, W3
+#: section 12 3, W4 section 11 4, W5 section 11 1; W1 none (its sale is in Kg).
+NO_VALUE = {"2013-14": 2, "2015-16": 3, "2018-19": 4, "2021-22": 1}
+
+
+@pytest.mark.requires_s3
+def test_a_sale_with_no_value_serves_its_quantity(served):
+    f = _keyed(served, SQU)
+    f = f[f.Value_sold.isna()]
+    assert {str(t): int(n) for t, n in f.groupby("t").size().items()} == NO_VALUE
+    assert (f.plot_id != FARM).all() and (f.Quantity_sold.astype(float) > 0).all()
+    assert (f.Unit_sold.astype("string") != f.u.astype("string")).all()
+    # A section 12 sale's row carries the section 12 stamp as well as the key.
+    s12 = f[f.t.isin(["2013-14", "2015-16"])]
+    assert s12.Derivation.str.contains("Ethiopia::crop_production::sect12-sale-period", regex=False).all()
 
 
 @pytest.mark.requires_s3
@@ -252,11 +276,12 @@ def test_inputs_return_the_lines_of_the_keyed_rows(served, key, wave):
 #: Measured cold 2026-12-21 (node step efu-h1959a, base 857a5ebc2): rows carrying each key,
 #: per wave.  A movement is a data change to explain, not a pin to bump.  The grams ruling
 #: of 2026-12-21 (a blank KILOS beside GRAMS is 0 kilos) adds 12 W1 field rows and 3 W2
-#: rows to KPG, one of them a Sun Flower sale of 14 g in Kg on a Kunna row (SQU too).
+#: rows to KPG, one of them a Sun Flower sale of 14 g in Kg on a Kunna row (SQU too).  The
+#: no-value ruling of the same day adds NO_VALUE's 2 / 3 / 4 / 1 rows to SQU.
 KEYED = {
     KPG: {"2011-12": 829, "2013-14": 182},
     BPD: {"2011-12": 239},
-    SQU: {"2013-14": 2021, "2015-16": 736, "2018-19": 360, "2021-22": 418},
+    SQU: {"2013-14": 2023, "2015-16": 739, "2018-19": 364, "2021-22": 419},
     Q7Z: {"2011-12": 2, "2013-14": 2},
 }
 

@@ -1942,8 +1942,9 @@ def _no_sale_reading(sold_flag, quantity_sold, value_sold):
 KILOS_PLUS_GRAMS = 'Ethiopia::crop_production::kilos-plus-grams'
 #: W1 §11 sale value: BIRR plus BIRR DECIMAL / 100.
 BIRR_PLUS_DECIMAL = 'Ethiopia::crop_production::birr-plus-decimal'
-#: A §9 row holding its holder-crop's sale value, whose sale quantity is in a
-#: unit other than the row's ``u``: the quantity, in ``Unit_sold``.
+#: The one served §9 row of a holder-crop whose sale quantity is in a unit other
+#: than the row's ``u``: the quantity, in ``Unit_sold`` (its value as recorded,
+#: a blank included).
 SALE_QUANTITY_IN_SALE_UNIT = 'Ethiopia::crop_production::sale-quantity-in-sale-unit'
 #: A §12 line with Q7 = 0 recorded beside a positive Q8: 0 kg sold.
 SECT12_Q7_ZERO_SOLD = 'Ethiopia::crop_production::sect12-q7-zero-sold'
@@ -1996,26 +1997,26 @@ def derive_birr_plus_decimal(birr, decimal):
     return _whole_plus_part(birr, decimal, 100.0, blank_whole_is_zero=False)[0]
 
 
-def derive_sale_quantity_in_sale_unit(quantity_sold, value_sold, sale_quantity, sale_unit):
-    """The sale quantity on a §9 row that holds its holder-crop's sale VALUE but
-    no quantity, because the sale was recorded in a unit other than the row's
-    harvest ``u`` (GH #1959 (c)).
+def derive_sale_quantity_in_sale_unit(quantity_sold, sale_quantity, sale_unit):
+    """The sale quantity on the one served §9 row of a holder-crop whose sale was
+    recorded in a unit other than the row's harvest ``u`` (GH #1959 (c)).
 
-    ``quantity_sold`` / ``value_sold`` are the row's cells after the
-    unit-matched attach; ``sale_quantity`` / ``sale_unit`` the holder-crop
-    sale's quantity and unit where it has ONE unit (the Farm-level reading,
-    :func:`derive_hh_crop_sale_attachment`), all row for row.  A row with a
-    value, no quantity, and a sale quantity in one recorded unit gets that
-    quantity, and ``Unit_sold`` says the unit, as a Farm-level row's does.
-    Nothing is converted.  Returns a DataFrame (positional): ``Quantity_sold``
-    (Float64), ``Unit_sold`` (string, NA where not filled) and ``filled``
-    (bool).
+    ``quantity_sold`` is the row's cell after the unit-matched attach;
+    ``sale_quantity`` / ``sale_unit`` the holder-crop sale's quantity and unit
+    where it has ONE unit (the Farm-level reading,
+    :func:`derive_hh_crop_sale_attachment`), all row for row, on the rows the
+    sale is attached to.  A row with no quantity and a sale quantity in one
+    recorded unit gets that quantity, and ``Unit_sold`` says the unit, as a
+    Farm-level row's does.  Nothing is converted.  The row's sale VALUE does
+    not enter: a recorded value rides beside the quantity, and a blank one stays
+    blank (ruling A3, 2026-12-21, and the 2026-12-21 ruling on a sale with no
+    value).  Returns a DataFrame (positional): ``Quantity_sold`` (Float64),
+    ``Unit_sold`` (string, NA where not filled) and ``filled`` (bool).
     """
     q = pd.to_numeric(pd.Series(quantity_sold).reset_index(drop=True), errors='coerce').astype('Float64')
-    v = pd.to_numeric(pd.Series(value_sold).reset_index(drop=True), errors='coerce').astype('Float64')
     sq = pd.to_numeric(pd.Series(sale_quantity).reset_index(drop=True), errors='coerce').astype('Float64')
     su = pd.Series(sale_unit).reset_index(drop=True).astype('string')
-    fill = (q.isna() & v.notna() & sq.notna() & su.notna()).fillna(False).to_numpy(dtype=bool)
+    fill = (q.isna() & sq.notna() & su.notna()).fillna(False).to_numpy(dtype=bool)
     return pd.DataFrame({'Quantity_sold': q.mask(fill, sq),
                          'Unit_sold': su.where(fill, pd.NA),
                          'filled': fill})
@@ -2521,9 +2522,9 @@ def inputs_sale_quantity_in_sale_unit(wave):
     quantity (W2 §11: kilos plus grams, GH #1959 (a)) in a recorded unit other
     than that §9 line's harvest unit -- under their own names, at ``(t, i, j)``.
     The rows carrying the key are among these: the build fills only a row whose
-    sale lines are in ONE unit and that also holds the sale's value and no
-    quantity in its own unit, and a 0 only where §12 records Q7 = 0 beside a
-    positive Q8, so this is a superset by those conditions (the
+    sale lines are in ONE unit and that holds no quantity in its own unit (its
+    value as recorded, a blank included), and a 0 only where §12 records Q7 = 0
+    beside a positive Q8, so this is a superset by those conditions (the
     ``inputs_sect12_sale`` precedent: the lines, unfiltered by what the row then
     holds).  Units are compared as the build compares them, decoded labels
     through :func:`_clean_unit_label`.  Re-reads the sources.
@@ -2806,15 +2807,16 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
         out.loc[hit_v, 'Value_sold'] = work.loc[hit_v, '_v12'].astype(float).to_numpy()
     if hit_q.any():
         out.loc[hit_q, 'Quantity_sold'] = work.loc[hit_q, '_q12'].astype(float).to_numpy()
-    # GH #1959 (c): a row holding the line's value whose quantity is in another
-    # unit serves that quantity in its own Unit_sold; (d): a recorded Q7 = 0 beside
-    # a positive Q8 is served as 0, in the line's unit (Kg), on either path.
+    # GH #1959 (c): the line's one served row, if the line's quantity is in another
+    # unit, serves that quantity in its own Unit_sold, beside the line's value or
+    # its blank; (d): a recorded Q7 = 0 beside a positive Q8 is served as 0, in the
+    # line's unit (Kg), on either path.
     lz = work['_lz'].fillna(False).to_numpy(dtype=bool)
     lq = pd.to_numeric(work['_lq'], errors='coerce').astype('Float64')
     stated = (lq.gt(0).fillna(False).to_numpy(dtype=bool) | lz)
-    r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'], out['Value_sold'],
+    r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'],
                                           lq.where(stated, pd.NA), work['_lu'])
-    fill12 = r['filled'].to_numpy(dtype=bool) & hit_v
+    fill12 = r['filled'].to_numpy(dtype=bool) & served_line
     if fill12.any():
         out.loc[fill12, 'Quantity_sold'] = r.loc[fill12, 'Quantity_sold'].astype(float).to_numpy()
     zero12 = lz & (hit_q | fill12)
@@ -2829,7 +2831,7 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
     out['_k_zero'] = zero12
     # The registered stamp, on exactly the rows whose sale columns §12 filled.
     stamp = pd.Series(pd.NA, index=out.index, dtype='string')
-    stamp[hit_v | hit_q] = SECT12_SALE_DERIVATION
+    stamp[hit_v | hit_q | fill12] = SECT12_SALE_DERIVATION
     out['Derivation'] = stamp
     assert (out[['i', 'plot_id', '_holder', '_code', 'u']].astype('string')
             .equals(keys0.reset_index(drop=True).astype('string'))), \
@@ -2841,7 +2843,7 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
     rep['rows_quantity_filled'] = int(hit_q.sum())
     rep['rows_quantity_in_sale_unit'] = int(fill12.sum())
     rep['rows_q7_zero_sold'] = int(zero12.sum())
-    rep['rows_stamped'] = int((hit_v | hit_q).sum())
+    rep['rows_stamped'] = int((hit_v | hit_q | fill12).sum())
     return out, rep
 
 
@@ -3781,16 +3783,16 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             on=['_holder', '_code', 'u'], how='left')
         # The one served line takes it, not a line the filter below removes (GH #1457).
         out.loc[~_s9_line_is_served(out), ['Quantity_sold', 'Value_sold']] = np.nan
-        # GH #1959 (c): a row holding the sale's value, whose sale quantity is in
-        # another unit, serves that quantity in its own Unit_sold (registered).
+        # GH #1959 (c): the holder-crop's one served row, if its sale quantity is in
+        # another unit, serves that quantity in its own Unit_sold, beside the sale's
+        # value or its blank (registered).
         on_row = (placed11.loc[placed11['attached'], ['_holder', '_code', 'Quantity_sold', 'Unit_sold']]
                   .drop_duplicates(['_holder', '_code'])
                   .rename(columns={'Quantity_sold': '_sq', 'Unit_sold': '_su'}))
         out = out.reset_index(drop=True)
         fq = out[['_holder', '_code']].merge(on_row, on=['_holder', '_code'], how='left')
         assert len(fq) == len(out), f"{t}: the §11 fill join changed the row count"
-        r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'], out['Value_sold'],
-                                              fq['_sq'], fq['_su'])
+        r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'], fq['_sq'], fq['_su'])
         fill = r['filled'].to_numpy(dtype=bool) & np.asarray(_s9_line_is_served(out), dtype=bool)
         if fill.any():
             out.loc[fill, 'Quantity_sold'] = r.loc[fill, 'Quantity_sold'].astype(float).to_numpy()
@@ -3887,8 +3889,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         have = (out['Derivation'].astype('string') if 'Derivation' in out.columns
                 else pd.Series(pd.NA, index=out.index, dtype='string')).reset_index(drop=True)
         from lsms_library.derivations import union_keys
-        # A quantity-only sale in another unit stays unserved on its row (no fabricated
-        # conversion), so the row holds nothing and takes no key.
+        # A row holds its sale when it serves a positive quantity or value; a quantity
+        # in another unit is served in its own Unit_sold (GH #1959 (c)), unconverted.
         holds = _is_sale(out).to_numpy(dtype=bool)
         out['Derivation'] = pd.array(
             [union_keys((a, b)) if on and pd.notna(b) else a

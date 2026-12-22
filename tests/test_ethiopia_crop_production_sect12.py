@@ -430,9 +430,11 @@ def test_the_stamp_rides_to_the_served_table(cp):
     # classes 4 and 5, and 546 / 5,138 / 5,002 on §9 rows, up from 546 / 4,672 / 4,563
     # because a line now counts only if it is served.  GH #1570 (ruling @ligon
     # 2026-12-11, R31(iv)): + 2,397 W1 §12 Q3 harvest rows whose recorded Q6 = No is
-    # served as 0 sold, under this key beside sect12-q3-harvest.
-    assert got == {"2011-12": 546 + 1811 + 2397, "2013-14": 5138 + 1049,
-                   "2015-16": 5002 + 1206, "2018-19": 0, "2021-22": 0}, got
+    # served as 0 sold, under this key beside sect12-q3-harvest.  GH #1959 (ruling
+    # 2026-12-21 on a sale with no value): + 2 / 3 W2 / W3 §9 rows that serve a
+    # line's quantity in its own unit beside its blank value.
+    assert got == {"2011-12": 546 + 1811 + 2397, "2013-14": 5138 + 2 + 1049,
+                   "2015-16": 5002 + 3 + 1206, "2018-19": 0, "2021-22": 0}, got
     stamped = on
     assert (cp.loc[stamped, ["Quantity_sold", "Value_sold"]].notna().any(axis=1)).all()
     # GH #1256 adds a second key, on W4/W5 rows only; no row carries both.
