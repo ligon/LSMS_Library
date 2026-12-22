@@ -7,7 +7,7 @@ connect this session (CONNECTION_CLOSED), so `rg` call-site sweeps replace
 and the [GH #2097 acquisition ledger](2097-tanzania-nps-agriculture.md).
 Paths under `T/` are relative to `lsms_library/countries/Tanzania/`.
 
-**Status: design. Stopped on S2-Q1 to S2-Q7 (§6).** Nothing is built.
+**Status: design. Stopped on S2-Q1 to S2-Q10 (§6).** Nothing is built.
 Questions are numbered S2-Q*n* so they do not collide with stage 1's Q1-Q7,
 which this ledger cites as "stage-1 Q*n*".
 
@@ -28,9 +28,10 @@ raw household keys: 30,828 rows (R1 5,128 long / 1,407 short; R2 6,038 /
 1,408; R3 7,447 / 1,692; 2014-15 5,634 / 2,074).
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-tzcrop/`
-(`inv.py`, `m1.py`, `m2.py`, `m3.py`, `m4.py`, `m5.py`, `stub.py`). Outputs:
-`.../out/tzcrop-{inv,m1,m2,m3,m4,m5,stub2,stub3}/`. `m4`/`m5` and the stubs were
-added after the first ledger commit `b2f6b1b8f`, on review; `stub*` run at
+(`inv.py`, `m1.py`-`m9.py`, `stub.py`, `qx.py`). Outputs:
+`.../out/tzcrop-{inv,m1,...,m9,stub2,stub3,stub4,qx2}/`; questionnaire text
+extracted with pypdf into the session scratchpad. `m4`-`m9`, `qx` and the stubs
+were added after the first ledger commit `b2f6b1b8f`, on review; `stub*` run at
 `b2f6b1b8f` (content-identical to `dfcf0b048` outside this ledger).
 
 ## §1 Task, restated
@@ -111,9 +112,12 @@ Q9 in R3-R4 (`fields.md`; `ag6a_08` R2 "harvested in the past 12 months").
 (4B). Measured (`m4`): none carries a crop name, and none answers a served
 field, except three rows: R3 6A 1 (quantity `ag6a_09` and `ag6a_10`), R3 5A 1
 (`ag5a_23`, `ag5a_29`, `ag5a_33_1`; no quantity sold) and R4 4A 1 (the harvest
-gate `ag4a_19` only). R4 6B has 1 row with a crop name and no answer. These
-rows are counted and dropped (stage-1 precedent: rows without a plot key,
-CONTENTS:5290); the three are named in the build report and CONTENTS.
+gate `ag4a_19` only). R4 6B has 1 row with a crop name and no answer. In the sale sections, R4 7A
+1 and R4 7B 3 uncoded rows answer side questions (`ag7a_08`/`_13`,
+`ag7b_02`/`_08`/`_09`/`_13`), but no uncoded sale row carries sold kilograms
+or value. These rows are counted and dropped (stage-1 precedent: rows
+without a plot key, CONTENTS:5290; D14); they are named in the build report
+and CONTENTS.
 
 **I3. Repeated native records, which the modern code cannot represent.**
 `(household, plot, crop code)` repeats within one module. Rows in repeated
@@ -139,7 +143,9 @@ of one crop on one plot cannot happen here. A module has one row per
 (household, plot, crop code), a repeat raises.") That holds for 2019-20 and
 2020-21; it does not hold for the original releases. CONTENTS:24-26 already
 says `(y3_hhid, occ)` repeats in R3 6B/7B; `occ` exists only in R3, R4 and
-Extended.
+Extended. In R2 7B, 3 of the 6 repeated `(household, code)` sale groups differ
+in `memid` ("roster ID of tracking target from NPS year 1"), so some repeats
+are records of different tracked members; D4 keeps them apart either way.
 
 **I4. Season wording in labels is copied (CONTENTS:108-121, #2107).** R2 4B
 `ag4b_06`, R3/R4 4B `ag4b_19`/`ag4b_21` and R4 5B `ag5b_01` name the long rainy
@@ -233,18 +239,27 @@ sale above its harvest (and buyer kilograms at 100 times the total) in a
 report-only check, never divide by 100. #2201 points to checklist #2258, which
 overlaps #2266.
 
-**I13. Four R2 crop codes are not in `harmonize_crop`.** 4A 102 (1 row, no
-value label), 6A 213 ("Soursop") and 997 ("Other"), 6B 995/996/997 ("Other").
-Every harvest code of R1, R3, R4 and Extended is mapped. The modern builder serves an
-unmapped code as `crop_<code>`. Every release value label of `zaocode`, in
-every round and module, was compared with `harmonize_crop`'s `Crop` column:
-no code names a different crop. The 22 differences are spellings
-("Sweet Potatos", "Cardammon"), R2's Swahili names (18 "Pilipili manga",
-65 "Kungumanga", 66 "Mkarafuu", 68 "Mbalungi", 69 "Fenesi", 38 "Matofaa"),
-998 "OTHER (SPECIFY)", and two I cannot confirm: R2's 39
-"Embe ng'on'go (Sakua)" (table: Star Fruit) and Extended's label for 212,
-"VANILLA" (table: Other Fruit), which no Extended row carries. Both codes map
-to `Other Fruits`, so no served `j` depends on them.
+**I13. Crop codes against `harmonize_crop`: four unmapped, one mislabelled.**
+Every release value label of `zaocode` (R1-R4, Extended) and `cropid`
+(2020-21; 2019-20 labels its codes with list positions, e.g. 212 = "93") was
+compared with `harmonize_crop`'s `Crop` column (`m8`, full print).
+- Unmapped codes that carry rows, all R2: 4A 102 (1 row, no value label);
+  6A 213 "Soursop" (88 harvest rows, 83 sale rows in 7A); 6A 997 and 6B
+  995/996/997 "Other". 85 "Lime/lemon" (R1, R2) is unmapped and carries no
+  row.
+- **Code 212 is vanilla, not "Other Fruit".** Every release that labels it
+  says vanilla ("Vanilla" R1, R2; "VANILLA" R3, Extended; "vanilla" R4,
+  2020-21). `harmonize_crop` has `212 | Other Fruits | Other Fruit`. Rows:
+  R1 6A 1 / 7A 1, R2 6A 1 / 7A 1, R4 6A 1 / 7A 1 (crop name "VANILLA"),
+  2019-20 6A 1, 2020-21 6A 12 / 7A 2. So the modern waves serve 13 vanilla
+  harvest rows as `Other Fruits` today. The table's other spices (18, 27,
+  61, 64, 65, 66) are `Spices (crop)`.
+- Every other difference is a spelling ("Sweet Potatos", "Cardammon",
+  "Graptefruit") or a Swahili name in R2 (18 "Pilipili manga", 63 "Ukwaju",
+  64 "Mdalasini", 65 "Kungumanga", 66 "Mkarafuu", 68 "Mbalungi", 69
+  "Fenesi", 38 "Matofaa") for the same crop, plus 998 "OTHER (SPECIFY)". I
+  cannot confirm R2's 39 "Embe ng'on'go (Sakua)" (table: Star Fruit); it maps
+  to `Other Fruits` either way.
 
 **I14. Extreme and literal values.** R2 4A has a 6,000,000 kg harvest; one R2
 6B quantity and one R2 7B sold quantity are literally 9999 (#2119's "two R2
@@ -285,6 +300,44 @@ harvested), `ag_sec_5b` 784 (259 sold). The modern crop code column is
 `cropid`, and the 4B quantity is `ag4b_28` (2019-20's 4B gate label says "long
 rainy season 2018"; 2020-21's says "last short rainy season").
 
+**I21. The modern roster's short-rains "yes" is a use question in the
+printed instrument and a cultivation question in the release label.** Both
+modern agriculture questionnaires (2019-20 `nps_sdd_agriculture_qx`, 2020-21
+`nps_agriculture_qx_y5`, Section 2A column A) print "DID YOU ALSO USE THIS PLOT
+IN THE SHORT RAINY SEASON?"; the release labels `ag2a_05a` "Has any household
+member cultivated this field also in the short rainy season?". Section 3B Q2
+asks "How did you use this plot during the last completed short rainy season?"
+(CULTIVATED 1, RENTED OUT 2, GIVEN OUT 3, FALLOW 4, FOREST 5, OTHER 6), so in
+the instrument's own vocabulary "use" includes renting out, fallow and forest.
+Section 4B says "PLEASE LIST ALL PLOTS CULTIVATED DURING THE LAST COMPLETED
+SHORT RAINY SEASON"; the paper form names no filter, but in the data 4B holds
+records only on plots 3B took up. On the 925 plots that only the roster
+puts in the short rains (`m6`, `m7`, at `3052d06b9`):
+
+| | 2019-20 | 2020-21 |
+|---|---|---|
+| roster-only short rows | 197 (137 households) | 728 (525 households) |
+| their 3B row | present, every answer blank | `ag3b_00` "Was plot cultivated in short rainy season 2019 or 2020?" = **No** on all 728 |
+| 4B records on them | 0 | 0 |
+| 4A (long rains) records on the same plots | 225 | 686 |
+| 6A / 6B (12-month) records on the same plots | 206 / 182 | 662 / 378 |
+| households with any 5B record (any crop, any plot) | 8 of 137 | 73 of 525 |
+
+So nothing in `crop_production` joins to these rows on
+`season = 'short rains'`; their plots' long-rains and tree-crop records join
+on `(t, i, plot_id)` only. 2019-20's 3B labels are copied from 3A ("long
+rainy season 2018") as #2107 records for other variables.
+
+**I22. `transformations.nb_plots` counts plot-season rows since stage 1.**
+Served `plot_features` at `3052d06b9`, rows / distinct `(t, i, plot_id)`:
+2008-09 6,535 / 5,215; 2010-11 7,446 / 6,076; 2012-13 9,139 / 7,474;
+2014-15 7,708 / 5,656; 2019-20 2,717 / 2,305; 2020-21 8,133 / 6,560 (total
+41,678 / 33,286). Distinct plots in 2019-20 and 2020-21 total 8,865, which is
+development's `nb_plots` before stage 1. No other country's `plot_features`
+declares a level beyond `(t, i, plot_id)` (every `data_scheme.yml` read), so
+for them rows equal distinct plots. `nb_plots` has no caller in the library
+or the tests (`rg`).
+
 ## §5 Reuse decision
 
 | need | decision |
@@ -322,7 +375,7 @@ Farm-level rows.
 
 ### Questions that stop the build (each stands alone)
 
-Context shared by all seven: Tanzania `crop_production` is being extended to
+Context shared by all ten: Tanzania `crop_production` is being extended to
 the four original NPS rounds (2008-09, 2010-11, 2012-13, 2014-15 Refresh and
 Extended) from the original World Bank releases, with a `season` index level
 whose ruled values are `long rains` and `short rains` (sentinel
@@ -339,7 +392,8 @@ waves. That is 32,437 harvest records in the four original rounds, plus the
 than "a 12-month recall";
 (c) `long rains`: the tree-crop intercropping question asks about "the past
 long rainy season", but the quantity is a 12-month figure.
-Default (a).
+Only (c) lets a tree-crop row join a `plot_features` row on `season`; under
+(a) or (b) a user joins on `(t, i, plot_id)`. Default (a).
 
 **S2-Q2. Do 2019-20 and 2020-21 gain short-rains crop rows?** Both waves hold
 a short-rains harvest section (4B) and sale section (5B) that the table does
@@ -357,38 +411,46 @@ were not cultivated in the short rains.** For rounds 1-4, `plot_features`
 (PR #2245) gives a plot a short-rains row when Section 3B says it was
 cultivated in the short rains, or when the plot is new in 3B. Section 4B
 nevertheless lists short-rains crops on 60 plot-crop records with no such row:
-58 on plots whose 3B row answers "not cultivated in the short rains" (round 1
-53, round 2 4, round 4 Refresh 1) and 2 in round 1 on plots absent from 3B
-that have no `plot_features` row in either season. 23 of round 1's 55
+58 records on 48 plots whose 3B row answers "not cultivated in the short
+rains" (round 1 53 records on 45 plots, round 2 4 on 2, round 4 Refresh 1 on
+1) and 2 records in round 1 on 2 plots absent from 3B that have no
+`plot_features` row in either season. 23 of round 1's 55
 report positive kilograms; round 2's 4 all answer that they harvested. 2019-20 and 2020-21 have none (their gate already counts
 4B). Options: (a) serve the 60 crop records as recorded, leave
 `plot_features` unchanged, and count them in the build report and CONTENTS;
-(b) also add a short-rains `plot_features` row for the 58 plots, i.e. make
+(b) also add a short-rains `plot_features` row for the 48 plots, i.e. make
 the round 1-4 gate the union of 3B and 4B as ruling 1 did for 2019-20 and
 2020-21 (a change to PR #2245, made there first and merged forward); (c)
 withhold the 60 and count them. Default (a).
 
 **S2-Q4. Tree-crop end-month codes 0 and 99.** The tree-crop `harvest_month`
 is the end month of the last completed production period. Rounds 1 and 2
-record 0 on 6,270 records (unlabelled; the year fields beside it carry 0 or
-"***Undefined Label"); rounds 3, 4 and Extended record 99 on 6,438, of which
-6,320 have end year 9999 and 118 a calendar year (#2119 counts the R3 and R4
-Refresh cells; Extended's are outside its count). Most are records with no
-harvest, but 3,333 report positive kilograms. Every option serves
-`harvest_month` as NA on these records, serves no year, and assigns no reason.
-How are they reported?
+record 0 on 6,270 records (unlabelled; round 1's end-year field beside it is
+blank, round 2's is 0, which the release labels "***Undefined Label"); rounds
+3, 4 and Extended record 99 on 6,438, of which 6,320 have end year 9999 and
+118 a calendar year (#2119 counts the R3 and R4 Refresh cells; Extended's are
+outside its count). Most are records with no harvest, but 3,333 report
+positive kilograms. Every option serves `harvest_month` as NA on these
+records, serves no year, and assigns no reason. How are they reported?
 (a) declared as sentinels to the build-time date parser: counted as
-`sentinel` in the date report, which is a warning category, so a
-`DatetimeParseWarning` on every read that includes these rounds, and under
-`LSMS_DATE_STRICT=1` such reads fail;
+`sentinel` in the date report, which the library treats as a warning
+category, so a `DatetimeParseWarning` on every read that includes these
+rounds, and under `LSMS_DATE_STRICT=1` such reads fail;
 (b) masked before parsing, as the seasonal section's unfinished-harvest 0
 already is in 2019-20 and 2020-21: no date report, counted only in the build
 report, CONTENTS and a pinned test; strict reads pass;
 (c) left to the parser: counted `out_of_range`, with the same warning and
 strict failure as (a) under a less accurate name.
-Measured with a stub leaf parsing a code-99 month: the warning is replayed on
-warm reads, a strict cold build fails, and strict requests for 2019-20 or
-2020-21 alone are unaffected. Default (a).
+Measured with a stub leaf parsing a code-99 month, both as a declared
+sentinel and as out-of-range: each warns on cold and warm reads, scoped to
+the round read; under strict a cold build fails (the leaf script's
+`CalledProcessError`) and a warm read raises `DatetimeParseError`; strict
+requests for 2019-20 or 2020-21 alone pass cold and warm. **Cost of (a) and
+(c):** the default all-waves `crop_production()` under `LSMS_DATE_STRICT=1`
+returns 16,978 rows today and would raise. Default (a): `sentinel` is a
+warning category by design (a code in a date column is information a user
+of the column needs), and Tanzania's `interview_date` already warns on every
+read and fails strict for one recorded 31 February.
 
 **S2-Q5. #2117: harvested area and planted share.** #2266 binds #2117 (crop
 shares, extreme harvested areas) to `crop_production`. Today the table serves
@@ -417,6 +479,55 @@ the total) in a report-only check, never divide by 100. Options: (a) count at
 build time, in the build report, CONTENTS and a test that pins the count, no
 runtime warning; (b) also a warning on every read that serves 2008-09
 short-rains sales, which needs new read-path code. Default (a).
+
+**S2-Q8. Crop code 212: vanilla or "Other Fruit"?** Every NPS release that
+labels code 212 calls it vanilla (rounds 1-4, Extended, 2020-21; 2019-20
+labels codes by list position). The library's crop table maps 212 to crop
+"Other Fruit", group `Other Fruits`. 2019-20 and 2020-21 serve 13 vanilla
+harvest rows (1 + 12) and 2 sale records as `Other Fruits` today; the
+original rounds add 3 harvest and 3 sale records. The table's other spices
+(black pepper, ginger, cardamom, cinnamon, nutmeg, clove) are `Spices (crop)`.
+Options: (a) correct the code to crop "Vanilla", group `Spices (crop)`, in
+every wave; 13 served modern rows change `j`; (b) leave the table; the
+original rounds' 3 vanilla records are served as `Other Fruits` too.
+Default (a).
+
+**S2-Q9. Short-rains `plot_features` rows that only the modern roster
+supports.** The 2026-12-21 ruling made a 2019-20 / 2020-21 plot's short-rains
+row the union of the plot roster's short-rains answer (`ag2a_05a`) and
+Section 3B, and the 2026-12-22 ruling kept the 925 rows only the roster
+supports (197 in 2019-20, 728 in 2020-21), asking whether the routing shows
+the roster's yes is a cultivation answer. It does not, on the evidence:
+- the printed questionnaires (both waves, Section 2A column A) ask "DID YOU
+  ALSO USE THIS PLOT IN THE SHORT RAINY SEASON?", and the same instrument's
+  3B lists renting out, giving out, fallow and forest as uses; only the
+  release's variable label says "cultivated";
+- in 2020-21 all 728 plots answer **No** to 3B's own gate `ag3b_00` "Was
+  plot cultivated in short rainy season 2019 or 2020?"; in 2019-20 the 197
+  have a 3B row with every answer blank;
+- Section 4B ("list all plots cultivated during the last completed short
+  rainy season") has no record on any of the 925.
+What sits on those plots is long-rains crops (225 / 686 records) and
+12-month tree crops (388 / 1,040). Options: (a) keep the 925 rows, as ruled;
+`SourceMember` names the roster as their only source; (b) make the modern
+short row the 3B answer alone (2019-20 any 3B answer, 2020-21 `ag3b_00`),
+dropping the 925 rows: `plot_features` goes from 1,985 to 1,060 modern short
+rows, a served-value change made in this stage's PR; (c) keep the rows and
+blank or flag something on them (the maintainer would name what). Default
+(b).
+
+**S2-Q10. `transformations.nb_plots`: count plots or plot-season rows?**
+It is documented as "Number of plots per household (WB `nb_plots`)" and
+counts `plot_features` rows. Since `plot_features` gained a `season` level
+(Tanzania only; no other country's `plot_features` has a level beyond
+`(t, i, plot_id)`), it counts plot-season rows: Tanzania's total is 41,678
+rows against 33,286 distinct plots. Options: (a) count distinct `plot_id`
+per household and wave: Tanzania 2019-20 and 2020-21 return to their
+pre-stage-1 totals (2,305 and 6,560, together 8,865), and the four original
+rounds read 5,215 / 6,076 / 7,474 / 5,656; no other country moves; (b) keep
+the count and say "plot-season rows" in the docstring. Nothing in the
+library or tests calls it. Default (a): the docstring and the WB variable
+both mean plots, and (a) restores the modern waves' numbers.
 
 ### Decisions recorded with precedent (not asked)
 
@@ -448,9 +559,11 @@ short-rains sales, which needs new read-path code. Default (a).
 - **D7. Keys:** stage-1 D4 and stage-1 Q6. The round-3 correction is registered for
   `crop_production` as `Tanzania::crop_production::y3-hhid-upd-correction`,
   same function and inputs callable as the `plot_features` entry.
-- **D8. `harmonize_crop`:** add 213 -> `Other Fruits`, 995/996/997 ->
-  `Other Crop` (as 998, same R2 label "Other"). Code 102 (1 row, no label in
-  the release) stays unmapped and is served `crop_102`.
+- **D8. `harmonize_crop`:** add 213 "Soursop" -> `Other Fruits` (88 R2
+  harvest rows), 995/996/997 -> `Other Crop` (as 998, same R2 label
+  "Other"). Code 102 (1 row, no label in the release) stays unmapped and is
+  served `crop_102`; 85 "Lime/lemon" carries no row and is not added. Code
+  212 per S2-Q8.
 - **D9. Values as recorded:** the 6,000,000 kg harvest and the two 9999
   quantities (I14) are served; Site Q names what it names. Recorded 0 kg keeps
   `u='kg'`.
@@ -477,10 +590,55 @@ short-rains sales, which needs new read-path code. Default (a).
   and single-wave reads pass. A report is attributed to its logical wave and
   replayed only to reads of that wave. A modern 4B month parse
   (`ag4b_24_2`, a column not in the 2019-20 operand list) also passes strict
-  cold and warm. A warning-worthy report (code 99) fails a strict cold build
-  as the leaf's `CalledProcessError`: that is S2-Q4.
+  cold and warm. A warning-worthy report (code 99, as `sentinel` or
+  `out_of_range`) fails a strict cold build as the leaf's
+  `CalledProcessError` and a strict warm read as `DatetimeParseError`, while
+  strict 2020-21-only requests pass cold and warm and a warm 2010-11-only
+  read is told only about 2010-11 (`stub4`): that is S2-Q4.
+- **D13. Records on plots with no `plot_features` row in any season** (the
+  11 tree-crop records of I9 and S2-Q3's 2 short-rains records): served as
+  recorded under their native plot key and counted in the build report and
+  CONTENTS. `plot_features` is not changed for them (no 2A/2B/3A/3B row
+  exists to build one from).
+- **D14. Rows with no crop code are dropped and counted (I2).** One of them,
+  R3 6A, carries kilograms. The canonical alternative is to serve it with
+  `j = unknown_crop` (the `crop_production` sentinel for an unrecorded crop);
+  not done, because the row has no crop code to put in `production_obs` and
+  no sale or name to attach. Named in the build report and CONTENTS.
 - **D12. Not served:** planting year (6A/6B Q3) and the production-period
   years (#2119), seed (stage 3), value of harvest, losses, storage.
+
+### Rulings of 2026-12-22 and the stage-1 review: planned work (no question)
+
+The stage-1 review (dispatch `30635873`, APPROVE for `dfcf0b048`) and the
+maintainer's rulings of 2026-12-22 put these into stage 2's branch and PR;
+the stage-1 branch is not touched.
+- **Ruling 1, Tenure.** Edit `harmonize_tenure` in `T/_/categorical_mapping.org`,
+  where it is defined and the only table round 4, 2019-20 and 2020-21 read
+  (`tanzania_nps_plots.py:185`, `tanzania.plot_features_for_wave`): "USED
+  FREE OF CHARGE" -> `use_right`, "SHARED - OWN" -> `part_owned`, matching
+  `harmonize_tenure_status` (rounds 1-3). The table's header comment is
+  corrected with it. `Owned` is computed from the acquisition CODE
+  (`tanzania.py:1065-1072`, codes {1, 2, 5, 9} -> True), not from the Tenure
+  label, so the 30 former `sharecropped_out` rows should stay `Owned` True;
+  measured, not assumed. Served Tenure counts per wave before and after go in
+  the PR body; CONTENTS gets a dated entry. This moves Tanzania
+  `plot_features` only.
+- **Ruling 3, code 11.** The stated reason is corrected: the WB do-files code
+  acquisition 11 as missing in rounds 1-4 (`TZA_NPS4.do:804`,
+  `TZA_NPS4_refresh.do:922`) and as 0 "No" in 2019-20 and 2020-21
+  (`TZA_NPS5.do:740`, `TZA_NPS5_refresh.do:744`); the library serves NA in
+  every round by ruling. Fixed in CONTENTS and in the `tanzania.py` comment,
+  since stage 2 edits that file and re-pins the oracle anyway.
+- **F2.** One served-count pin per round for `Irrigated`,
+  `ErosionProtection`, `Fallow` and `rented_out`, with a kill table for the
+  reviewer's three surviving mutants (round 2 `ag3b_14`/`ag3b_17` swapped;
+  GIVEN OUT not overriding to `rented_out`; FOREST counted as `Fallow`).
+- **F4.** CONTENTS: the old "plot_features (GH #167)" section (index, "2 of
+  6", "deferred"); the #1831 "no producer" line; "Area (Q4)"'s "equal in
+  every column" against the 136 Owned/Certificate changes.
+- **F5.** S2-Q10.
+- **Ruling 2.** S2-Q9; the measurement is I21.
 
 ### Expected cost
 
