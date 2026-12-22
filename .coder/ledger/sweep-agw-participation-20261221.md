@@ -184,6 +184,10 @@ recorded where it applies: the country `CONTENTS.org` named below, and
 | 9 | (a) the visible-in-frame exemption, no registry entries | unchanged | Malawi |
 | 10 | (d) the YAML path, no Makefile | Mali 2021-22 served from a `data_info.yml` entry and a `mapping.py` hook (Phase 4) | Mali |
 
+Q3 is replaced for Malawi 2024-25 by ruling **G1** (2026-12-22, round 2 of
+the PR review, Phase 8): the 2024 IHPS made one visit, so every 2024-25
+question is visit 1.  Q3 stands for 2013-14, 2016-17 and 2019-20.
+
 ---
 ### Phase 3 -- verification
 
@@ -619,6 +623,102 @@ and 29 MB):
 `tests/test_gh1136_roster_derived_attrs.py` (each side appends a carrier
 and its test entries); keep both.
 
+### Phase 8 -- round 3: ruling G1, Malawi 2024-25 at visit 1
+
+The second review of PR #2267 (dispatch `96759ad9`) confirmed F1-F5 fixed
+and returned REQUEST_CHANGES on G1 and G2.  G2 was the conflict with
+#2237, resolved in `3a06699ac` (Phase 7).  G1: 2024-25's X14, X15 and X19b
+were served `visit` 2 (ruling Q3, read off the form's PANEL VISIT 2
+column), but the 2024 IHPS made one visit: "in 2024, households were each
+visited once" (`2024-25/Documentation/ihps_bid.pdf`, PDF p. 35, already
+quoted in `Malawi/_/recall.yml`).  The reviewer also found one Module X
+start and end per household in `Panel/hh_meta_24` and `interview_date`
+serving 2024-25 at visit 1 only; I did not re-measure those two.  The
+review counted 44,508 rows mislabelled.
+
+**Ruling G1 (maintainer, 2026-12-22): option (a), serve 2024-25 at
+`visit=1`.**  The printed column does not make a second visit.
+
+**As built** (`b5812b3eb`, one wave script; the builder is unchanged):
+- X14 (dimba 2024, "cultivate") is its own question at visit 1, beside X05
+  (`crops_or_land`, "own or cultivate"): a different activity, so no key is
+  shared.
+- X15 joins X06 (`permanent_crops/12_months/cover/1`) and X19b joins X09b
+  (`crops_or_land/past_5_seasons/cover/1`, `Retrospective` True) as the
+  second source of one question each, each source keeping its own
+  routing.  This is the pattern the wave's rainy, livestock and fishing
+  questions already use: a household held by one file is answered there
+  and is `not-asked` for nothing, so merging drops the other file's
+  `not-asked` half of each pair.
+- Docs: Malawi `CONTENTS.org` ("Visits." now says `visit` records the
+  visit that asked and that 2024-25 had one; the F1 bullet's sentence that
+  a 2024-25 household with no visit 2 "cannot be told apart" is corrected,
+  since none had a visit 2; the X09b / X19b bullet; Counts; the dated
+  453,074), the note (ruling 3 annotated, a G1 paragraph, the `visit` row
+  of the index table, the served-visit sentence), the `visit` comment in
+  `Malawi/_/data_scheme.yml` and in `lsms_library/data_info.yml`.
+
+**Measured.**  Step `agwp-g1a` (the patch on `48ea67206`, which is
+byte-identical to the committed tree: `cmp` of the diff) and step
+`agwp-g1b` (at `b5812b3eb`); private roots of 24-85 MB each.
+- Malawi cold: 453,074 -> **423,402** rows; 2024-25 133,524 -> **103,852**,
+  every row `visit` 1 (old: 89,016 at visit 1, 44,508 at visit 2).
+- **No answer lost.**  In the old 2024-25 frame exactly 29,672 index keys
+  `(t, i, activity, reference, instrument)` held two rows (one at each
+  visit), all in `permanent_crops/12_months` and
+  `crops_or_land/past_5_seasons` (14,836 households x 2 questions); in
+  each such pair exactly one row is `not-asked` for an item on the other
+  form, `Routing` naming the household's own file.  Those 29,672 rows are
+  the rows gone: all `not-asked`; Routing `Cross_Sectional/hh_mod_x`
+  24,146 (the 12,073 cross-section households' rows of the panel items X15
+  and X19b, old visit 2) and `Panel/hh_mod_x_24` 5,526 (the 2,763 panel
+  households' rows of X06 and X09b, old visit 1).  Every other old 2024-25 row equals the new frame on all six
+  columns once `visit` is ignored, and all 77,836 old rows that were not
+  `not-asked` are in the new frame.
+- The other four Malawi waves are frame-equal, attrs included.  Burkina
+  Faso and Mali equal the merge `3a06699ac` (frames and attrs).  The warm
+  read and `waves=['2024-25']` equal the cold frame (8.3 s warm).
+  `Feature('farm_participation')` 469,620 -> **439,948** rows (Burkina Faso
+  10,403, Malawi 423,402, Mali 6,143).  Disagreements: 2024-25 `{}`, as
+  before.
+- Make backend: Malawi under `LSMS_BUILD_BACKEND=make` equals the default
+  backend (`assert_frame_equal`, both through the same parquet round trip),
+  at `b5812b3eb` and at `48ea67206`.  `agwp-g1a`'s first check of this
+  reported `index level [2] are different`: it compared an in-process frame
+  (`v` dtype `string`) against a parquet round trip (`str`); same values.
+- 2024-25 attrs: `crops/dimba/cover/1` 442 Yes / 2,321 No / 12,073
+  not-asked; `permanent_crops/12_months/cover/1` 5,206 / 9,630 (X06 4,243 /
+  7,830 + X15 963 / 1,800), no `not-asked`;
+  `crops_or_land/past_5_seasons/cover/1` 402 / 3,160 / 94 no-answer /
+  11,180 not-asked (X09b 307 / 2,603 / 68 / 9,095 + X19b 95 / 557 / 26 /
+  2,085).  No `/2` key in 2024-25.
+- Tests: `tests/test_farm_participation.py` cold, 74 passed (at the patch
+  and at `b5812b3eb`).  `test_delivered[Malawi]` pins the new counts and
+  asserts 2024-25 serves `visit` 1 only.  The enrolment tests (`-k
+  farm_participation` over the carriers, #1136, schema, feature and
+  table-structure files) on that root warm: 22 passed.
+- Mutants, each cold in its own root, against `test_delivered[Malawi]`:
+  G1a (X14 back at `visit=2`) and G1b (the round-2 question block
+  restored: X14, X15, X19b at visit 2, unpaired) both fail on
+  `assert {1, 2} == {1}`; D1 (X09b's skip routing dropped) and D3 (the
+  IHS6 copy of the 815 kept), re-anchored on the new script, fail on the
+  past-5-seasons and dimba counts.
+- Cache, development `e4b80dc3b` against `b5812b3eb`: 77 of 563 tables
+  (Burkina Faso 26, Malawi 26, Mali 25) + 3 new; 334 of 2,365 waves (78 /
+  156 / 100) + 13 new; 0 of 47 `build_transforms_fingerprint` + 1 new; 0 of
+  38 `framework_imports_fingerprint`.  Identical to Phase 7's figures: the
+  G1 edit moves only Malawi hashes, which the branch already moved.
+- Unit tier at `b5812b3eb` (`-m "not requires_s3" -n 8 --dist=loadfile`,
+  run last, alone in its step): 21,742 passed, 43 skipped, 4 xfailed, 0
+  failed (27 min 43 s).  Its session footer prints "Uganda invariance
+  coverage INCOMPLETE ... verification NOT PASSED" with all 62 entries
+  `deselected` by the marker; the same footer is in round 2's
+  `agwp-merge2` run, and pytest exits 0.
+
+**Not amended** (published): `0d3b481b3`'s message says the F1 rule
+"cannot be applied" in 2024-25 for want of `interview_status`; under G1
+there is nothing to apply it to.
+
 ### PR body (draft, unposted)
 
 **farm_participation, stage 1: Malawi Module X, and the 16A.00 gate of Burkina Faso and Mali 2021-22 (issue 2211)**
@@ -652,14 +752,15 @@ section 6a).
   Makefile and digest pins are untouched.  Equal, on the index and every
   column, to the wave-script build of `d77c649fb` (withdrawn at
   `b08d6f0ee`).
-- **Served** (cold, private root): Malawi 453,074 rows over 12,271 /
+- **Served** (cold, private root): Malawi 423,402 rows over 12,271 /
   4,000 / 14,955 / 14,612 / 14,836 households (= `sample()` per wave), the
   144 visit-2 rows of its 61 `interview_status` 5 households `unobserved`
-  (ruling F1);
+  (ruling F1), and every 2024-25 question at visit 1 (ruling G1);
   Burkina Faso 10,403 households, 6,469 Yes / 3,934 No; Mali 6,143, 2,857
   Yes / 3,286 No; every row has a `v`.  Every per-question count of the
   note's Malawi table (the release's counts; the 2013-14, 2016-17 and
-  2019-20 visit-2 items served less the 144 F1 rows) and the EHCVM
+  2019-20 visit-2 items served less the 144 F1 rows; 2024-25's X06 / X15
+  and X09b / X19b summed, one question each) and the EHCVM
   explicit-No counts of PR #2233 are reproduced, and every frame is equal
   under the make backend.
 - **Rulings applied**: Malawi 2016-17's 6 blank Panel B X16 are
@@ -668,24 +769,29 @@ section 6a).
   is served for a Malawi household with no visit 2 (`interview_status` 5,
   "Panel A - Only Visit 1": 17 / 22 / 22 households in 2013-14 / 2016-17 /
   2019-20); the release fills 119 No and 25 blanks for them, none Yes, and
-  all 144 rows are `unobserved`.  Under `LSMS_READ_STRICT=1` the cold Malawi
+  all 144 rows are `unobserved`.  G1 (2026-12-22, round 3): the 2024 IHPS
+  made one visit ("in 2024, households were each visited once", BID p.
+  35), so 2024-25's X14, X15 and X19b are visit 1, not the visit 2 the
+  form's printed column suggested; X15 and X19b are the second sources of
+  X06's and X09b's questions.  Under `LSMS_READ_STRICT=1` the cold Malawi
   build fails at 2010-11's Site R warning, which Q6 accepts for now (the
   warning is on a correct read: the Panel copy's cross-section block is
   blank by the X01 routing); documented in Malawi's `CONTENTS.org`.
 - **Tests**: `tests/test_farm_participation.py` (74: every state, the
   bridge, copies, disagreements, attrs, registration both ways, the Mali
   hook's refusals, every count the delivered attrs record, matched exactly,
-  and the F1 households); 35 of 35 unit mutants killed, and five data
-  mutants of the Malawi scripts each fail a count.  A failed build fails;
-  only absent microdata skips.  Unit tier on the merge with development
-  `98a72e59d`: 21,604 passed, 43 skipped, 4 xfailed, and one failure,
-  a child-process abort (`Aborted (core dumped)`) in an unrelated
-  make-recovery test (`test_gh1071_private_make_recovery`, synthetic country); that file
-  passes alone, three times and under `-n 8`, on the merge and on
-  development.
-- **Cache**: against development `e4b80dc3b`, every table of Burkina Faso,
-  Malawi and Mali moves (77 of 563, + 3 new) and nothing else; 0 of 47
-  build-transform fingerprints.
+  the F1 households, and 2024-25 at visit 1 only); 35 of 35 unit mutants
+  killed, and the data mutants of the Malawi scripts (five in round 2, two
+  more for G1) each fail.  A failed build fails;
+  only absent microdata skips.  Unit tier at `b5812b3eb` (this branch
+  merged with development `e4b80dc3b`, plus G1): 21,742 passed, 43
+  skipped, 4 xfailed, 0 failed.  (Round 2's run on the earlier merge had
+  one failure, a child-process abort in the unrelated
+  `test_gh1071_private_make_recovery`, which passed on every re-run.)
+- **Cache** (measured at `b5812b3eb`): against development `e4b80dc3b`,
+  every table of Burkina Faso, Malawi and Mali moves (77 of 563, + 3 new;
+  waves 334 of 2,365, + 13 new) and nothing else; 0 of 47 build-transform
+  and 0 of 38 framework-import fingerprints.
 
 Addresses #2211 (stage 1 only; the issue stays open for stage 2).  It
 serves the screens #2185 (the Malawi 2024-25 blank keys, bridged) and
@@ -718,6 +824,16 @@ Malawi 2010-11 Panel copy (Q6 option (c)).
   this file's tests and #2237's `test_crop_disposition.py` pass cold (74,
   102), and Mali's and Burkina Faso's `farm_participation` and
   `crop_disposition` are frame-equal to each side.
+
+**Round 3** (G1 and G2 of the second review):
+- G1 `b5812b3eb`: the maintainer's ruling, above.  Malawi 2024-25 goes
+  133,524 -> 103,852 rows, all at visit 1; the 29,672 rows gone are the
+  other file's `not-asked` half of each merged pair, and no answer is lost
+  (every answered row of the old frame is in the new).  Other waves,
+  Burkina Faso and Mali frame-equal; `Feature` 439,948 rows.
+- G2: resolved by the merge `3a06699ac` (round 2).
+- Unit tier on the final code commit `b5812b3eb`: 21,742 passed, 43
+  skipped, 4 xfailed, 0 failed.
 
 **Merging.**  PR #2237's conflict is resolved in `3a06699ac`.  PR #2262
 (`consumption`) conflicts in `lsms_library/feature.py`,
@@ -761,9 +877,10 @@ of ruling 15:
    the panel file does not hold; Site R on the Malawi 2010-11 Panel copy,
    accepted for now (Q6 (a)), with a per-read opt-out (option (c)) if
    `LSMS_READ_STRICT` is turned on in CI.
-7. Left open by ruling F1 (round 2): Malawi 2024-25's panel cover releases
-   no `interview_status` (only `interviewDate`), so a 2024-25 household with
-   no visit 2 cannot be told apart and its visit-2 items are served as
-   released; and `attrs['farm_participation']` counts `Response` per
-   question, not per reason, so the 144 withheld rows are not counted apart
-   there (a read-path field, no hash, if wanted).
+7. Left open by ruling F1 (round 2): `attrs['farm_participation']` counts
+   `Response` per question, not per reason, so the 144 withheld rows are not
+   counted apart there (a read-path field, no hash, if wanted).  (An earlier
+   draft also listed Malawi 2024-25, whose panel cover releases no
+   `interview_status`, as a wave where a household with no visit 2 "cannot
+   be told apart".  That was wrong: the 2024 IHPS made one visit, so no
+   household had a visit 2, and ruling G1 serves the wave at visit 1.)
