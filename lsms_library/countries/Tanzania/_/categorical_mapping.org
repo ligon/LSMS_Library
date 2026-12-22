@@ -452,7 +452,8 @@
 * plot_features (GH #167)
 
 # Code -> canonical-label tables consumed by
-# tanzania.plot_features_for_wave (see Tanzania/_/tanzania.py).  Both
+# tanzania.plot_features_for_wave (see Tanzania/_/tanzania.py) and, for NPS
+# rounds 1-4, by tanzania_nps_plots.plot_codes (GH #2097).  Both
 # NPS waves with an agriculture roster (2019-20 NPS-SDD Extended
 # Panel, 2020-21 NPS Y5 Refresh Panel) share an IDENTICAL integer
 # code scheme for the AG_SEC_3A categorical variables (verified by
@@ -461,9 +462,14 @@
 # never on the label string -- 2020-21 lowercases several labels
 # ('loam' vs 'LOAM', 'inheritance' vs 'INHERITANCE').
 
-# harmonize_tenure -- ag3a_25 "How did you acquire this plot?" codes to
-# canonical Tenure spellings.  An override is applied in code from
-# ag3a_03 use-status (2 RENTED OUT / 3 GIVEN OUT -> rented_out).
+# harmonize_tenure -- ag3a_25 / ag3b_25 "How was this plot acquired?" codes
+# to canonical Tenure spellings, for NPS round 4 (Refresh and Extended),
+# 2019-20 and 2020-21; the eleven codes and labels are the same in all four
+# releases.  An override is applied in code from ag3a_03 use-status
+# (2 RENTED OUT / 3 GIVEN OUT -> rented_out).  6 USED FREE OF CHARGE is
+# use_right and 9 SHARED - OWN is part_owned, as the same answers are in
+# harmonize_tenure_status (ruling of 2026-12-22, GH #2097; they were
+# other_tenure and sharecropped_out before).
 #+name: harmonize_tenure
 | Code | Preferred Label  |
 |------+------------------|
@@ -472,10 +478,10 @@
 |    3 | other_tenure     |
 |    4 | communal         |
 |    5 | owned            |
-|    6 | other_tenure     |
+|    6 | use_right        |
 |    7 | rented_in        |
 |    8 | sharecropped_in  |
-|    9 | sharecropped_out |
+|    9 | part_owned       |
 |   10 | communal         |
 |   11 | other_tenure     |
 

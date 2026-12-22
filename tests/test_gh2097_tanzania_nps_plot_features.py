@@ -80,6 +80,11 @@ def test_sources_match_the_release_member_manifest():
 def test_tenure_status_codes_map_to_canonical_spellings(codes):
     assert codes["harmonize_tenure_status"] == {
         1: "owned", 2: "use_right", 3: "rented_in", 4: "sharecropped_in", 5: "part_owned"}
+    # Round 4 to 2020-21 ask how the plot was acquired.  6 USED FREE OF CHARGE and
+    # 9 SHARED - OWN read as rounds 1-3 read the same answers (ruling of 2026-12-22).
+    assert codes["harmonize_tenure"] == {
+        1: "inherited", 2: "inherited", 3: "other_tenure", 4: "communal", 5: "owned", 6: "use_right",
+        7: "rented_in", 8: "sharecropped_in", 9: "part_owned", 10: "communal", 11: "other_tenure"}
     allowed = set(_canonical()["Columns"]["plot_features"]["Tenure"]["spellings"])
     for table in ("harmonize_tenure", "harmonize_tenure_status"):
         assert set(codes[table].values()) <= allowed, table
@@ -184,7 +189,8 @@ def test_ownership_follows_each_rounds_world_bank_code(codes):
     # TZA_NPS4.do: recode ag3a_25 (1 2 5 9 = 1)(11=.)(.=.)(else=0).
     assert got["Owned"].tolist() == [True, True, pd.NA, False, True, pd.NA]
     assert got["Certificate"].tolist() == [True, True, True, False, False, pd.NA]
-    assert got["Tenure"].tolist() == ["inherited", "sharecropped_out", "other_tenure", "rented_in", "inherited", pd.NA]
+    # Ruling of 2026-12-22: 9 SHARED - OWN is part_owned, as status 5 in rounds 1-3.
+    assert got["Tenure"].tolist() == ["inherited", "part_owned", "other_tenure", "rented_in", "inherited", pd.NA]
 
 
 def test_round3_rows_under_an_old_key_are_served_under_the_corrected_key(codes):
@@ -317,7 +323,8 @@ def test_modern_acquisition_code_11_is_unknown_ownership(plot_features_for_wave)
                           "ag3a_25": [11, 11, 7, nan, 1], "ag3a_28a": [nan, nan, 3, nan, 1],
                           "ag3a_28d": [8, 4, nan, nan, nan]})
     got = plot_features_for_wave("2019-20", sec02, sec3a, COLMAP)
-    # Ruling 2026-12-21: 11 (other) is NA in every round, as TZA_NPS4.do.  A
+    # Ruling 2026-12-21: 11 (other) is NA in every round.  That follows TZA_NPS4.do;
+    # TZA_NPS5.do and TZA_NPS5_refresh.do code it 0 (not owned).  A
     # code-11 plot keeps its title answers (28d in 1-5 is a document).  A blank
     # acquisition answer is still served Certificate False (kept; residual).
     assert got["Owned"].tolist() == [pd.NA, pd.NA, False, pd.NA, True]
@@ -354,6 +361,72 @@ def test_served_rows_by_round_sample_and_season(served):
     assert frame.index.names == ["i", "t", "v", "plot_id", "season"] and frame.index.is_unique
     got = {k: (len(g), g["i"].nunique()) for k, g in f.groupby(["t", "season", "catalog"])}
     assert got == SERVED
+
+
+# (Irrigated, ErosionProtection, Fallow) as (True, False, NA), then rows served
+# rented_out; cold build 2026-12-22.  Each round's use, irrigation and erosion
+# columns are its own (stage-1 review F2: a swap of round 2's 3B erosion and
+# irrigation columns, GIVEN OUT not overriding to rented_out, and FOREST read as
+# fallow all passed the tests before these pins).
+SERVED_FLAGS = {
+    ("2008-09", "long rains", "76"): ((108, 4144, 876), (659, 3593, 876), (524, 4602, 2), 68),
+    ("2008-09", "short rains", "76"): ((6, 78, 1323), (12, 72, 1323), (1, 84, 1322), 0),
+    ("2010-11", "long rains", "1050"): ((103, 4886, 1049), (511, 4477, 1050), (864, 5174, 0), 116),
+    ("2010-11", "short rains", "1050"): ((3, 22, 1383), (4, 21, 1383), (1, 30, 1377), 0),
+    ("2012-13", "long rains", "2252"): ((117, 6195, 1135), (478, 5836, 1133), (779, 6668, 0), 132),
+    ("2012-13", "short rains", "2252"): ((2, 19, 1671), (1, 20, 1671), (0, 26, 1666), 0),
+    ("2014-15", "long rains", "2862"): ((80, 3912, 283), (481, 3510, 284), (204, 4071, 0), 62),
+    ("2014-15", "long rains", "3455"): ((16, 1212, 131), (110, 1118, 131), (114, 1245, 0), 37),
+    ("2014-15", "short rains", "2862"): ((1, 15, 1592), (3, 13, 1592), (0, 16, 1592), 0),
+    ("2014-15", "short rains", "3455"): ((0, 6, 460), (2, 4, 460), (0, 6, 460), 0),
+    ("2019-20", "long rains", "3885"): ((10, 1062, 1233), (55, 1017, 1233), (216, 1814, 275), 41),
+    ("2019-20", "short rains", "3885"): ((0, 212, 200), (6, 206, 200), (2, 213, 197), 0),
+    ("2020-21", "long rains", "5639"): ((65, 3922, 2573), (324, 3663, 2573), (848, 4755, 957), 150),
+    ("2020-21", "short rains", "5639"): ((35, 795, 743), (41, 789, 743), (7, 838, 728), 1),
+}
+
+
+@pytest.mark.requires_s3
+def test_served_flags_and_rented_out_by_round_sample_and_season(served):
+    _, f = served
+
+    def tri(x):
+        x = x.astype("boolean")
+        return int((x == True).sum()), int((x == False).sum()), int(x.isna().sum())  # noqa: E712
+
+    got = {k: (tri(g["Irrigated"]), tri(g["ErosionProtection"]), tri(g["Fallow"]),
+               int((g["Tenure"] == "rented_out").sum()))
+           for k, g in f.groupby(["t", "season", "catalog"])}
+    assert got == SERVED_FLAGS
+
+
+# Served Tenure by wave, cold build 2026-12-22, after the ruling of that day
+# (round 4 to 2020-21: 6 USED FREE OF CHARGE -> use_right, 9 SHARED - OWN ->
+# part_owned; 1,338 rows were other_tenure and 30 sharecropped_out).
+SERVED_TENURE = {
+    "2008-09": {"owned": 4232, "part_owned": 30, "rented_in": 296, "rented_out": 68, "sharecropped_in": 6,
+                "use_right": 579, "<NA>": 1324},
+    "2010-11": {"owned": 4992, "part_owned": 48, "rented_in": 218, "rented_out": 116, "sharecropped_in": 3,
+                "use_right": 692, "<NA>": 1377},
+    "2012-13": {"owned": 6156, "part_owned": 40, "rented_in": 303, "rented_out": 132, "sharecropped_in": 4,
+                "use_right": 837, "<NA>": 1667},
+    "2014-15": {"communal": 299, "inherited": 2360, "other_tenure": 96, "owned": 1651, "part_owned": 22,
+                "rented_in": 471, "rented_out": 99, "use_right": 658, "<NA>": 2052},
+    "2019-20": {"communal": 96, "inherited": 812, "other_tenure": 173, "owned": 720, "part_owned": 4,
+                "rented_in": 197, "rented_out": 41, "use_right": 202, "<NA>": 472},
+    "2020-21": {"communal": 404, "inherited": 2342, "other_tenure": 314, "owned": 2177, "part_owned": 4,
+                "rented_in": 573, "rented_out": 151, "sharecropped_in": 2, "use_right": 478, "<NA>": 1688},
+}
+
+
+@pytest.mark.requires_s3
+def test_served_tenure_by_wave(served):
+    _, f = served
+    got = {t: g["Tenure"].astype("string").fillna("<NA>").value_counts().to_dict() for t, g in f.groupby("t")}
+    assert got == SERVED_TENURE
+    # Ownership comes from the code, not the label: part_owned is owned, use_right is not.
+    assert f.loc[f["Tenure"] == "part_owned", "Owned"].astype("boolean").eq(True).all()
+    assert f.loc[f["Tenure"] == "use_right", "Owned"].astype("boolean").eq(False).all()
 
 
 @pytest.mark.requires_s3

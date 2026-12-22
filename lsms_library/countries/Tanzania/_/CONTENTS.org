@@ -2197,10 +2197,11 @@ CLOSED: [2023-03-23 Thu 15:59]
 
 * plot_features (GH #167)
 
-Lasting plot characteristics, index =(t, i, plot_id)=, columns Area
-(hectares, float), AreaUnit, Tenure, TenureSystem, SoilType, Irrigated.
-Built via =materialize: make= as a cross-file merge of two NPS
-agriculture modules per wave:
+Lasting plot characteristics, first built for the 2019-20 and 2020-21
+long rains, index =(t, i, plot_id)=, columns Area (hectares, float),
+AreaUnit, Tenure, TenureSystem, SoilType, Irrigated.  Built via
+=materialize: make= as a cross-file merge of two NPS agriculture modules
+per wave:
 
 - =AG_SEC_02= :: plot area --- farmer estimate =ag2a_04= (acres) and
   GPS-measured =ag2a_09= (acres).  GPS is preferred where present,
@@ -2216,7 +2217,15 @@ agriculture modules per wave:
 The merge is on (hhid, plot) and is a clean 1:1 in both waves (2305/2305
 and 6560/6560 rows; zero unmatched).
 
-** Buildable waves (2 of 6)
+[2026-12-22, GH #2097 stage-1 review F4: this section describes the first
+build.  Since the entry of 2026-12-21 ("plot_features: both seasons, NPS
+rounds 1-4") all six waves are built, both seasons, at index
+=(t, i, plot_id, season)=, with further columns (=SelfReportedArea=,
+=Owned=, =Certificate=, =ErosionProtection=, =Fallow=, =SourceMember=,
+=Derivation=).  This section used to say two of six waves were buildable
+and the rounds 1-4 mapping remained deferred.]
+
+** Modern waves (2019-20, 2020-21)
 
 - 2019-20 (NPS-SDD, Extended Panel) :: key =(sdd_hhid, plotnum)=; 2305 plots.
 - 2020-21 (NPS Y5, Refresh Panel)   :: key =(y5_hhid, plot_id)=; 6560 plots.
@@ -2226,12 +2235,13 @@ and 6560/6560 rows; zero unmatched).
 These two waves track disjoint sub-panels by design (see the panel
 design note above), so they share no household IDs.
 
-** Deferred
+** Rounds 1-4
 
 - 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: The original
   survey agriculture files are now held alongside the UPD ([[#nps-agriculture-2097][#2097]]).
-  The =plot_features= mapping remains deferred. The native questionnaires
-  differ in sample, season, manager slots and skip patterns.
+  Built from them since 2026-12-21, both seasons (see the entry of that
+  date).  The native questionnaires differ in sample, season, manager slots
+  and skip patterns.
 
 ** Harmonization
 
@@ -2474,6 +2484,13 @@ The source is unique on =(hhid, plot, cropid)= within each module and no key is 
 The collapse is gone: a repeated native record or a quantity without a crop code now raises instead of being reduced.
 Like Uganda's, the coordinate is not a panel entity: a code's token is stable across waves only because the crop-code list is.
 
+[2026-12-22, GH #2097 (finding): the uniqueness above is true of the 2019-20 and 2020-21 releases this entry built.
+The original NPS releases of rounds 1-4, which no table read then, repeat =(household, plot, crop code)= within one harvest module:
+553 rows in 240 groups (R1 6B 6 rows; R2 6B 357; R3 4A 11, 6A 24, 6B 105; Refresh 4A 12, 4B 2, 6A 10, 6B 20; Extended 6A 2, 6B 4), mostly codes 304 Timber and 303 Firewood/Fodder.
+No group is a byte-identical duplicate: the crop-name text differs in 151 of R2's 152 groups (several tree species under one code), and Refresh 4A's six maize groups differ in quantity.
+Sales repeat on =(household, crop code)= in the originals too.
+Counts and the build's handling: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= (I3).]
+
 *Reported end-month codes (GH #1045).*  The two modern producers audit the numeric month in =ag4a_24_2=, =ag6a_07_4=, and =ag6b_07_4= separately.
 Only 4A defines 0 as an unfinished harvest, so it remains a missing end month even in strict mode.
 It is not a parse error, and it is distinct from a reported quantity of zero.
@@ -2484,6 +2501,10 @@ The seasonal routing is documented by the [[https://microdata.worldbank.org/cata
 Sales follow the module.  =5A= asks about =4A='s crops, =7A= about =6A='s and =7B= about =6B='s, so each sale module attaches only to its own harvest module's rows, and the single-plot rule is applied within that module.
 Without this, a sale would be stamped on both rows of a code recorded in two modules.
 In the held sources every sale has a harvest row in its own module (0 orphans).
+
+[2026-12-22, GH #2097 (finding): true of 2019-20 and 2020-21, the sources this entry measured.
+The original releases of rounds 1-4 hold 11 sale records whose crop code has no harvest row in their own module: R1 5A 1, R2 5A 4 and 7A 1, R3 5A 1, Refresh 5A 1, Extended 5A 3.
+Count: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= (I10).]
 
 Measured, cold builds of development =9a0ed5f3c=, the PR head before the rulings =5239daecd= and the new head, private =LSMS_DATA_DIR=s (=slurm_logs/isa_backlog_2026-10-21/637-tanzania-unit-grain/round3/=):
 | wave    | rows before | rows after | added | split =(t,i,plot_id,j)= keys | sales recovered                 |
@@ -3307,6 +3328,13 @@ The UPD Sample cover and distinct =plot_geovariables= path remain available
 for their own declared roles. No UPD plot, panel or household key is
 inferred, and old-only or explicit Make routes are unchanged.
 
+[2026-12-22, GH #2097 stage-1 review F4: no longer true of =plot_features=.
+Since 2026-12-21 the shared directory =2008-15/= produces =plot_features=
+for rounds 1-4, so this check does not apply to it; the table is protected
+instead as three owned leaves in =Independent Wave Leaves= ("Publication"
+in the entry "plot_features: both seasons, NPS rounds 1-4").  It still
+describes =plot_inputs= and =plot_labor=, which =2008-15/= does not build.]
+
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
 At exact runtime source =64dd533394e27bd9c0d4ea7bada042a9a43b6eca=,
@@ -3573,6 +3601,9 @@ keyed =hh-crop-sale-single-row=, or else ONE =plot_id = 'Farm-level'= row with n
 - *One plot stating a harvest is not attached.*  =ag4a_19 == 2= serves a recorded 0, and a plot of that kind still counts as a row, so 30 + 91 sales
   with one harvesting plot sit on Farm-level (61.5M TSh).  Nigeria's ruling A was not extended.  Largest in this lane; see the report.
 - *Two lines of one crop on one plot cannot happen here.*  A module has one row per (household, plot, crop code), a repeat raises.
+  [2026-12-22, GH #2097 (finding): true of 2019-20 and 2020-21.  The original releases of rounds 1-4 do hold two or more lines of one
+  crop code on one plot in one module (553 rows in 240 groups; see the finding under "Native records: =production_obs=" above), so a build of
+  those rounds needs a coordinate for the repeat rather than a refusal.]
 - *Four rounds in one folder.*  =2008-15/= builds no =crop_production=, so sales cannot cross a round here.  Each wave reads only its own sale modules.
 
 Key on the 617 + 2,345 rows that already held a sale: =Derivation= and =Unit_sold= are new columns, and nothing else on those rows moves.
@@ -5255,18 +5286,27 @@ wave scripts assert that the registered function reproduces the served Area.
 Rows carrying the key: 4,345, 1,334, 2,082, 1,859, 750 and
 1,873 in 2008-09 to 2020-21 (one also carries the Q6 key).
 =derivation_inputs= returns the raw answers of every keyed row.  The
-2019-20 and 2020-21 long rows equal the previous build in every column; only
-=Derivation= and =SourceMember= are new.
+2019-20 and 2020-21 long rows equal the previous build in every column
+except =Owned= and =Certificate= on the 136 acquisition code-11 rows (85 in
+2019-20, 51 in 2020-21; "Ownership (Q5)" below); =Derivation= and
+=SourceMember= are new.  [Corrected 2026-12-22, stage-1 review F4: this
+said "in every column".]
 
 *Ownership (Q5).*  The World Bank's harmonised code per round
 (=TZA_NPS*.do=, plot block).  Rounds 1-3 ask ownership STATUS (=s3aq22=,
 =ag3a_24=, =ag3a_25=), coded by the new =harmonize_tenure_status= table:
 owned is status 1 or 5.  Round 3's certificate is any title type but 9, 10
 or 11 (11 = no title).  Round 4 asks how the plot was acquired: owned is
-1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)=).  A certificate needs
-ownership: False where Owned is False, as answered where Owned is NA.
+1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)= in =TZA_NPS4.do:804= and
+=TZA_NPS4_refresh.do:922=).  A certificate needs ownership: False where
+Owned is False, as answered where Owned is NA.
 
-Code 11 is NA in every round (ruling of 2026-12-21, following the WB code).
+Code 11 is NA in every round (ruling of 2026-12-21).  For round 4 that is the
+WB code.  For 2019-20 and 2020-21 it is not: =TZA_NPS5.do:740= and
+=TZA_NPS5_refresh.do:744= recode =ag3a_25= =(1 2 5 9 = 1) (.=.) (else = 0)=,
+so the WB code serves 11 as not owned there.  The library keeps 11 NA in
+those waves by the ruling, not by the WB code.  [Corrected 2026-12-22,
+stage-1 review: this said "following the WB code" for every round.]
 =plot_features_for_wave=, which builds 2019-20 and 2020-21, used to serve it
 as not owned; now Owned is NA there too, and Certificate keeps the title
 answers.  Long-rains rows moved from Owned False to NA: 85 in 2019-20 and 51
@@ -5363,3 +5403,59 @@ code-11 rows.  =farm_size=, =yield_kg= and =fertilizer_rate= are equal on
 570,590 rows are equal once =season= (all =unknown_season=) is dropped.
 Single-wave requests, cold, and sequences of single-wave and all-wave
 requests in either order each equal the all-waves frame's slice.
+
+* 2026-12-22 -- plot_features: "used free of charge" and "shared - own" read as in rounds 1-3 (GH #2097)
+
+*Ruling (maintainer, 2026-12-22).*  Round 4, 2019-20 and 2020-21 ask how a
+plot was acquired (=ag3a_25= / =ag3b_25=); rounds 1-3 ask its ownership
+status.  The same two answers now get the same =Tenure= in every round: 6
+"USED FREE OF CHARGE" is =use_right= (status 2 in rounds 1-3) and 9 "SHARED -
+OWN" is =part_owned= (status 5).  They were =other_tenure= and
+=sharecropped_out=.  The eleven acquisition codes and their labels are the
+same in the four releases that ask it (Refresh, Extended, 2019-20, 2020-21;
+3A and 3B), read from the Stata value labels.  Code 3 "BORROWING FROM
+FAMILY MEMBER" stays =other_tenure=; the ruling did not cover it.
+
+*Where.*  =harmonize_tenure= in =categorical_mapping.org=, the one table both
+builders read: =tanzania_nps_plots.plot_codes= for round 4 and
+=tanzania.plot_features_for_wave= for 2019-20 and 2020-21.  =tanzania.py=
+did not change, so the #905 / #1119 oracles keep their pins.
+
+*Served Tenure, cold, base =dd74fe21f= against the edit* (=dd74fe21f= differs from
+=dfcf0b048= only in the ledger; private =LSMS_DATA_DIR=s):
+
+| t       | other_tenure before | after | use_right before | after | sharecropped_out before | part_owned after |
+|---------+---------------------+-------+------------------+-------+-------------------------+------------------|
+| 2014-15 |                 754 |    96 |                0 |   658 |                      22 |               22 |
+| 2019-20 |                 375 |   173 |                0 |   202 |                       4 |                4 |
+| 2020-21 |                 792 |   314 |                0 |   478 |                       4 |                4 |
+
+1,368 rows change =Tenure= (1,338 =other_tenure= to =use_right=, 30
+=sharecropped_out= to =part_owned=), and nothing else: same index, and every
+other column equal, =Owned= included.  =Owned= is computed from the code
+(1, 2, 5, 9 owned), so the 30 =part_owned= rows stay owned and the 1,338
+=use_right= rows stay not owned.  Rounds 1-3 do not move.  =rented_out= does
+not move either: the use-status override is applied after the table.
+
+*Stage-1 review F2.*  =tests/test_gh2097_tanzania_nps_plot_features.py=
+now pins, per =(t, season, catalogue)=, the served counts of =Irrigated=,
+=ErosionProtection= and =Fallow= (True, False, NA) and of =rented_out=, and
+the served =Tenure= by wave.  Three mutants of =tanzania_nps_plots.py=
+passed every test before (round 2's 3B erosion and irrigation columns
+swapped; GIVEN OUT not overriding to =rented_out=; FOREST read as fallow).
+Kill table: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= §7.
+
+*Stage-1 review F4 and the code-11 reason.*  Corrected in place, each
+marked with this date: the "plot_features (GH #167)" section, the #1831
+line about the UPD directory having no producer, "Area (Q4)" (the 136
+code-11 rows), and "Ownership (Q5)" (the WB code keeps 11 missing in round 4
+only; =TZA_NPS5.do:740= and =TZA_NPS5_refresh.do:744= code it not owned).
+Two statements about =crop_production= hold for 2019-20 and 2020-21 but not
+for the original releases of rounds 1-4: one row per (household, plot,
+crop code) within a module, and every sale having a harvest row in its own
+module.  Both now carry a dated finding beside them.
+
+*Cost.*  Base =dd74fe21f= against the edit, corpus hash probe: 27 of 559
+table hashes and 162 of 2,345 wave hashes move, all Tanzania (=categorical_mapping.org=
+is in every Tanzania hash); 0 of 45 =build_transforms_fingerprint=, 0 of 38
+=framework_imports_fingerprint=.
