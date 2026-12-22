@@ -1979,6 +1979,45 @@ because it cannot distinguish an intentional blank from an unavailable
 result without evaluating formulas.  They provide no evidence of missing
 survey responses.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2018-19/Data/Menage/s16c_me_CIV2018.dta= | =s16cq12a= | 9,999 | =crop_production.Quantity= | 2018-19 | 2 |
+| =2018-19/Data/Menage/s16c_me_CIV2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 14 |
+| =2021-22/Data/s16c_me_civ2021.dta= | =s16cq16a= | 9,999 | =crop_production.Quantity= | 2021-22 | 8 |
+| =2021-22/Data/s16d_me_civ2021.dta= | =s16dq06= | 9,999 | =crop_production.Value_sold= | 2021-22 | 6 |
+
+- The =cells= column is the census row's served cells, shared by the variables
+  that feed it: rank 48 (=Quantity= 2021-22, 8 cells) is 6 =s16cq16a= cells and 2
+  harvest totals derived from =s16d= dispositions.
+- 2021-22 =s16dq06= (sale value) is decoded.  It feeds the sale test
+  (=ehcvm.is_crop_sale=: a positive quantity or value) but no sum.
+- =s16d= dispositions, maintainer ruling 2026-12-21 (ledger §6 item 2, "decode
+  them and refuse partial totals"): =s16dq02a= (1 cell), =s16dq05a= (3;
+  =Quantity_sold=, rank 61) and =s16dq13a= (6) = 9,999 are decoded, 9 records in
+  all.  =ehcvm.harvest_totals= refuses a pair with a decoded operand (the column
+  =coded_operand=, marked in =2021-22/_/crop_production.py= from the read's decode
+  mask) and counts it in =attrs=.  Measured cold, base against head:
+  - 3 pairs refused, each on a single =s16c= row: they would have served
+    E2_439011 =Maïs en grain= 1 =Sac moyen=, E2_996003 =Igname= 5 =Sac gros= and
+    E2_996008 =Autre= 8 =Sac gros=, totals that leave out the decoded disposition.
+    No new partial total is served.
+  - The 2 derived totals of exactly 9,999 at base (rank 48: E2_703007 =Coton=,
+    E2_1006012 =Hévéa=) are gone; the code was their only positive disposition.
+    Derived rows 8,932 -> 8,930, and no served =Quantity= is 9,999 (8 at base).
+  - E2_703007's cotton sale (=s16dq05a= and =s16dq06= both 9,999) is no longer a
+    sale: 8,467 -> 8,466 sales.
+  - The count reaches the wave parquet's =attrs=, not the Country API's (the wave
+    concat drops it).  =_/derivations.yml= now states the refusal; its former
+    "enters the sum as recorded" is gone.
+
 * 1987-88 CILSS header without records (GH #1983, 2026-12-16)
 
 =1987-88/Data/F09D3A.DAT= contains one nonblank line. Its eight
