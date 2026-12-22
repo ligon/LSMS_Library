@@ -1218,10 +1218,11 @@ P_CONDITION_NATIVE = 'ag_p09_1'
 def p_condition_labels(path):
     """The value labels of ``ag_p09_1`` in one Module P file, spelled as that file spells them.
 
-    ``None`` where the file does not carry the question (2010-11, 2013-14).  The spelling is
-    the file's own and is served as recorded, stripped: the 2016-17 cross-section labels 1
-    and 2 ``fresh`` / ``dry``, every other file ``FRESH`` / ``DRY``; 3 is ``NOT APPLICABLE.``
-    everywhere (GH #2193)."""
+    ``None`` where the file does not carry the question (2010-11, 2013-14).  The labels are
+    returned as the file spells them, stripped: the 2016-17 cross-section labels 1 and 2
+    ``fresh`` / ``dry``, every other file ``FRESH`` / ``DRY``; 3 is ``NOT APPLICABLE.``
+    everywhere.  What is served is ``_condition_word`` of each: upper case, and NA for the
+    not-applicable code (ruling @ligon 2026-12-21, GH #2193)."""
     from lsms_library.local_tools import get_dataframe
     cats = get_dataframe(str(path), categories_only=True)
     if P_CONDITION_NATIVE not in cats:
