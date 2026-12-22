@@ -1083,10 +1083,14 @@ equal (`crop_production` 98,350 x 14, `harvest_kg_factors` less the five
 #2138 columns, `harvest_kg`, `yield_kg` at both grains, both shipped-table
 calls), and every Ethiopia table built cold at each (`ckg-eD7`, `ckg-eM7`,
 `frames_dump.py`, `assert_frame_equal` exact) is equal: 25 of 25, including
-#2237's `crop_disposition` (310,184 rows).  So are the other 14 countries' default frames (`ckg-e7A`,
-`ckg-e7B` at `e4b80dc3b`; `ckg-n7A`, `ckg-n7B` at `5b94145c3`): 77 frames in
-15 countries, exact after dropping the five #2138 columns from
-`harvest_kg_factors`; the attrs differ only by #2138's `kg_factor_refused`
+#2237's `crop_disposition` (310,184 rows).  So are the other 15 countries'
+default frames (`ckg-e7A`, `ckg-e7B`, `ckg-g7d` at `e4b80dc3b`; `ckg-n7A`,
+`ckg-n7B`, `ckg-g7m` at `5b94145c3`): with Ethiopia's, 78 frames in 16
+countries, the set
+compared against `5b50bfdea`, exact after dropping the five #2138 columns
+from `harvest_kg_factors` (GhanaLSS gives `crop_production` only; its
+`harvest_kg_factors` raises "expected a 'u' unit level or column" on both
+arms, as at base); the attrs differ only by #2138's `kg_factor_refused`
 and a `price_implied` tally of 0.
 
 The opt-in rung on `5b94145c3`, cold (`ckg-m7m`, `ckg-n7A`, `ckg-n7B`):
@@ -1101,10 +1105,10 @@ and by-unit tally, with and without Malawi's table.  Ethiopia's move:
 | offered | 17,562 | 17,644 |
 | with the shipped table, served | 1,600 -> 1,342 | 893 -> 642 |
 
-"Before" on the merge is the served count plus the catch-alls: none of the
-251 has its own refused evidence or an offer above 250 kg, so each would be
-served without the rule (`eth_catch.py`, `eth_catch2.py`, on the saved
-frame; the same with the shipped table).
+"Before" on the merge is measured directly, on the saved merged frame with
+Ethiopia's entry in `PRICE_IMPLIED_CATCH_ALL_UNITS` emptied in-process
+(`eth_split.py`, `ckg-esplit`): 11,019 served, and 893 with the table, the
+served count plus the 251 in each case.
 
 - Without the table: with the rung off, the rows left open are the same
   54,583 at both bases (no row changes layer), so what moved is the offers,
@@ -1112,7 +1116,8 @@ frame; the same with the shipped table).
   changes since `5b50bfdea` (among them #1959's grams, Birr decimals and
   sale quantities in their own unit) change 3,889 sold quantities, 3,555
   sold units and 239 sale values between the two frames (and 620 harvest
-  quantities).  By crop, served: Coffee 822
+  quantities), compared as numbers; 3,552 of the sold quantities and all
+  3,555 sold units go from blank to a value.  By crop, served: Coffee 822
   -> 128, Leafy Greens 774 -> 641, Wheat 672 -> 605, Garlic 48 -> 0;
   Sorghum 1,686 -> 1,971, Maize 1,547 -> 1,697, Teff 1,656 -> 1,749; net -70.
 - With the table: #2244 (issue 2133) keys Ethiopia's WB table on
@@ -1120,9 +1125,15 @@ frame; the same with the shipped table).
   `Leafy Greens` where the old table dropped the 10 disagreeing keys.  With
   the rung off, 1,813 `Leafy Greens` rows move from open to `shipped`
   (2013-14 503, 2015-16 650, 2018-19 321, 2021-22 339; the 1,813 #2244's
-  commit names) and 48 move back.  The rung serves only rows the table leaves
-  open: `Leafy Greens` 709 -> 41, `Cardamon` 26 -> 0, `Hops (gesho)` 87 ->
-  81, together the 700 rows (`eth_shift.py`, `ckg-dA` against `ckg-m7m`).
+  commit names) and 48 move back (`eth_shift.py`, `ckg-dA` against
+  `ckg-m7m`).  The 700 fewer rows (1,342 -> 642) split in two, measured on
+  the merged frame with each table (`eth_split.py`): with the `(t, j, u)`
+  table (`crop_conversion_factors(by_code=False)`, which serves the same
+  62,727 rows `shipped` as the table at `5b50bfdea`) the rung serves 1,216,
+  so 126 are the offers (`Leafy Greens` 709 -> 615, `Cardamon` 26 -> 0,
+  `Hops (gesho)` 87 -> 81); the `crop_code` table takes the other 574, all
+  `Leafy Greens` (615 -> 41), because the rung serves only rows the table
+  leaves open.
 
 `Metrology` and #2016: `4eb1cf2ea` (#2235) lands #2016's donor rule for
 purchases in `capeau_dercon`, so on the merged tree the guide's "as for
@@ -1269,8 +1280,8 @@ Malawi's and Ethiopia's shipped-table calls) in 16 countries are equal at
 559 table / 2,345 wave / 45 btf / 38 framework-import fingerprints;
 positive control (a no-op in `food_kg_factors`) 75 / 503 / 0 / 3.  The rung is opt-in and the sale fit is
 read path; against `5b50bfdea` no country re-warms.  On the merge with
-development `e4b80dc3b` (`5b94145c3`), the same default frames (77 in 15
-countries) are equal to development's, and Ethiopia re-warms once with
+development `e4b80dc3b` (`5b94145c3`), the same 78 default frames in 16
+countries are equal to development's, and Ethiopia re-warms once with
 every table unchanged (Merging, below).
 
 ## #2138: refused crop kg candidates shown -- `b1401168b`; the sold side -- `6cc00271a`
@@ -1388,14 +1399,17 @@ Vehicles stay capped (Nigeria `Pick-up` 92, Benin `Bâchée` 14, `Tricycle`
 
 Ethiopia moved with development.  At `5b50bfdea` it read 11,096 -> 10,838
 (258 catch-alls refused) and, with its shipped table, 1,600 -> 1,342; on the
-merge, with the table, 893 -> 642 (the same 251 refused).  Every one of the
-251 would be served without the catch-all rule (no refused evidence of its
-own, no offer above 250 kg).  The drop with the table is #2244's (issue
-2133): keyed on `crop_code`, Ethiopia's WB table keeps kale, spinach and
-cabbage apart under `Leafy Greens` instead of dropping their 10 disagreeing
-keys, so it serves 1,813 `Leafy Greens` rows it used to leave open (48 go
-the other way), and the rung serves only open rows: `Leafy Greens` 709 ->
-41, `Cardamon` 26 -> 0, `Hops (gesho)` 87 -> 81, the 700.  Without the
+merge, with the table, 893 -> 642 (the same 251 refused).  Emptying
+Ethiopia's catch-all entry in-process serves all 251 (11,019; 893 with the
+table).  Of the 700 fewer rows with the table, 574
+are #2244's (issue 2133): keyed on `crop_code`, Ethiopia's WB table keeps
+kale, spinach and cabbage apart under `Leafy Greens` instead of dropping
+their 10 disagreeing keys, so it serves 1,813 `Leafy Greens` rows it used to
+leave open (48 go the other way), and the rung, which serves only open rows,
+loses 574 `Leafy Greens` rows (615 -> 41, the old `(t, j, u)` table against
+the new one on the same merged frame).  The other 126 are the offers:
+`Leafy Greens` 709 -> 615, `Cardamon` 26 -> 0, `Hops (gesho)` 87 -> 81.
+Without the
 table the open rows are the same 54,583 at both bases; development's
 Ethiopia `crop_production` changes (#1959's grams and sale quantities in
 their own unit among them) change 3,889 sold quantities and 3,555 sold
