@@ -126,10 +126,15 @@ notes were not found; the rulings were read from the issue threads.
   crops that cannot be converted to kilograms", and (b) fits nothing for
   them.  Cost 0 (read path).
 - **Q2210-2. A sale with no `Unit_sold`.**  Done: kept in the attached report,
-  enters no fit, counted (`options['without_unit']`: Malawi 5,748, Nigeria 162,
-  Niger 46).  Option: #824's harvest-`u` fallback (`median_price_valuation`
-  uses it for an NA `Unit_sold`).  Recommendation: no -- "never touch
-  harvest"; mutant 2210-M4 pins it.
+  enters no fit, counted (`options['without_unit']`, after Q2210-5's fix:
+  Uganda 9,702 of 53,861 sales, Ethiopia 3,602 of 18,604, Nigeria 150, Mali
+  41, Burkina Faso 18, Niger 14, Malawi 4, Tanzania 1).  Option: #824's
+  harvest-`u` fallback (`median_price_valuation` uses it for an NA
+  `Unit_sold`).  Recommendation: no -- "never touch harvest"; mutant 2210-M4
+  pins it.  But Uganda's and Ethiopia's shares (18% and 19%) put it beside
+  Q2210-6 as the largest losses, so it is worth a ruling.  Where they fall:
+  Uganda 2005-06 6,867 and 2010-11 1,643 (the `a5aq7c` defect in
+  `Uganda/_/CONTENTS.org`); Ethiopia 2013-14 2,026, 2015-16 736.
 - **Q2210-3. Malawi's attachment keys that overrule a stated sale basis.**
   `sale-basis-from-price-overrule` and `contradiction-price-harvest` decide a
   sale's shelled/unshelled basis from OTHER households' prices; the amount is
@@ -137,14 +142,19 @@ notes were not found; the rulings were read from the issue threads.
   sales train today, as every reviewed crop sale key does
   (`REVIEWED_OWN_SALE_KEYS` in the test, 27 keys).  Options: (a) keep (done);
   (b) classify the two keys `suspect-lot` for this fit.  Measured on the
-  Malawi fit: 4 sales carry `sale-basis-from-price-overrule` and 102
-  `contradiction-price-harvest`, of 44,731 sales.  Recommendation (a): the
+  Malawi fit (`ckg-fs4`): 4 sales carry `sale-basis-from-price-overrule` and
+  102 `contradiction-price-harvest`, of 38,987 sales (the other keys:
+  `sale-basis-unknown-wildcard` 4,166, `sale-other-unit-single-row` 3,773,
+  `sale-basis-unresolved` 341, `sale-basis-no-reference` 296,
+  `contradiction-price-sale` 215, `cowpea-from-crop-text` 137,
+  `sale-basis-not-applicable` 114, `sale-basis-from-price` 38).  Recommendation (a): the
   form, not the value, is at stake, on 106 sales.  Cost of (b):
   a one-line map entry plus a test; 0 hashes.
 - **Q2210-4. `unclassified_by_key` is noisy.**  `Derivation` is row-level, so
   a sale's row also carries harvest keys (Niger `survey-kg-estimate` 1,265,
   `tia-grain-nsu` 748); `_purchase_gap_donors` lists every unlisted key as
-  unclassified, exactly as for purchases (#2016).  Left as is (one helper, one
+  unclassified, exactly as for purchases (#2016); Malawi's
+  `cowpea-from-crop-text` (137, which names the crop) is another.  Left as is (one helper, one
   meaning); the drift test is restricted to keys whose `columns` include
   `Value_sold`.
 - **Q2210-5. What counts as a sale (changed after the first measurement).**
@@ -164,16 +174,24 @@ notes were not found; the rulings were read from the issue threads.
 - **Q2210-6. A crop whose metric sales state two dimensions.**  The
   dimension rule is the food entry point's (`_fit_food._dimensions`): a
   non-metric unit takes the one dimension the crop's admitted metric sales
-  state; where they state a mass AND a volume, it gets none and fits nothing.
-  `CROP_DIMENSION` (`kg`) fills only a crop with NO metric sale.  Measured:
-  Nigeria leaves 7,722 of 18,481 sales out this way (Maize 2,751, Yam 1,869,
-  Cassava 1,186, ...); every other country fitted admits all but a handful.
+  state (a unit stating a size, `Kg` or `Tin (20 lts)`, is metric here); where
+  they state a mass AND a volume, it gets none and fits nothing.
+  `CROP_DIMENSION` (`kg`) fills only a crop with NO metric sale.  Measured
+  (`ckg-gap4`, every sale left out classified): Nigeria 7,632 of 18,481 sales
+  (Maize 2,735, Yam 1,816, Cassava 1,181, ...) and Uganda 8,386 of 53,861
+  (Matoke 6,134, Banana Beer 674, Sweet Bananas 585, ...).  None in Ethiopia,
+  Mali, Burkina Faso (`ckg-gap4`) or Malawi, Niger, Tanzania (`ckg-gap2`: every
+  sale with a unit, a positive quantity and a positive value is admitted).
+  Every other exclusion is Q2210-2's or a sale with no positive quantity or
+  no positive value (Uganda 119, Mali 87, Nigeria 45, Ethiopia 41, Burkina
+  Faso 37, Niger 27, Malawi 25, Tanzania 1).
   Options: (a) as food (done; a caller can pass `unit=`); (b) for crops, prefer
   `kg` whenever any admitted sale states a mass; (c) a majority rule.
   Recommendation (a): one rule for both entry points; (b) would put every
   non-metric unit of such a crop on kilograms although the survey measures
   some of its sales by volume (a metric sale keeps its own dimension under
-  either rule).  But Nigeria's loss is large, so it is the human's call.  Cost of
+  either rule).  But Nigeria's and Uganda's losses are large, so it is the
+  human's call.  Cost of
   (b): a few lines in `_fit_sales`, read path, 0 hashes.
 
 ### #1559
@@ -211,6 +229,16 @@ notes were not found; the rulings were read from the issue threads.
   (§7); the attrs dict differs by that one zero key.  Options: (a) keep (done);
   (b) add the key only when on, which breaks the partition-sum contract for
   every caller.  Recommendation (a).
+- **Q1559-7. A row that recorded no unit (checked, not a question).**  The
+  advisor asked whether the rung prices a row whose `u` is the missing-unit
+  sentinel (`Unknown`, `Manquant`, NA).  It cannot: the reference refuses the
+  sentinel on both the sale and the harvest side
+  (`quantity_audit._usable_units`, through `_unit_sentinel_mask`), so such a row
+  is never offered, as the declared and shipped layers refuse it.  Measured:
+  0 of the served rows in every country carry a sentinel-like `u`.  A first
+  follow-up added a second mask in `harvest_kg_factors`; it could never fire,
+  so it was dropped before commit, and a test now pins the reference's refusal
+  (mutant 1559-M8, the reference admits the sentinel).
 - **Q1559-6. Catch-all unit labels.**  The reference treats a label such as
   `Autre à préciser` or `Other (Specify)` as one unit, so the rung prices it:
   1,304 served rows (Malawi 639 at a median 20 kg, Togo 372 at 66.7 and
@@ -389,6 +417,13 @@ default -- KILLED; M2 refused evidence replaced -- KILLED; M3 serves over every
 layer below `survey_kg` -- KILLED; M4 `harvest_kg` drops the keyword -- KILLED;
 M5 `yield_kg` drops the keyword -- KILLED; M6 the offer differs from the
 screen's reference -- KILLED; M7 the cap not applied to the rung -- KILLED.
+Follow-up (`ckg-mu1559d`; the runner now runs the mutated files' tests
+unmutated first, and that baseline passed, 14 of 14): M8 the reference admits
+the missing-unit sentinel (`quantity_audit._usable_units`) -- KILLED.  A first
+pair (`ckg-mu1559b`, for the dropped second mask, Q1559-7) is void: its test
+failed unmutated, which the runner did not then check.  Every other mutant
+above was run against test files that passed unmutated in their own step
+(`ckg-t2138a`, `ckg-t2210a`-`e`, `ckg-t1559a`).
 
 **Tests** (`ckg-t1559a`, cold private root, `-n 2 --dist=loadfile`):
 `test_gh1559_price_implied_rung.py`, `test_crop_kg_factor.py`,
@@ -403,12 +438,24 @@ a warm cache).
 
 - `git diff --check 5b50bfdea...HEAD`: clean.
 - Commits: `b1401168b` (#2138), `4e3981b2a` and `33d47ed10` (#2210),
-  `a3b7a06e0` (#1559), `TESTS_SHA` (#2210, Feature-frame tests).
+  `a3b7a06e0` (#1559), `4bc2c3f63` (#2210, Feature-frame tests, ledger), and
+  one after it (#1559 sentinel test, #2210 `CONTENTS.org` entries and API
+  page, ledger).  `transformations.py` and `quantity_audit.py` are unchanged
+  since `a3b7a06e0`.
 - Hashes at the full head: 0 of 559 / 2,345 / 45 / 38; positive control 75 /
   503 / 0 / 3.  No country re-warms.  `CONTENTS.org` and the ledger are not
   build inputs.
 - Default frames: 78 artifacts in 16 countries equal to base (above).
-- Mutants: #2138 5 of 5, #2210 12 of 12, #1559 7 of 7 killed.
+- Mutants: #2138 5 of 5, #2210 12 of 12, #1559 8 of 8 killed (25).
+- Hashes again at `4bc2c3f63` (`ckg-hp1559b`, with an edit inside
+  `harvest_kg_factors` applied): 0 of 559 / 2,345 / 45 / 38.
+- Wide test run (`ckg-twide`): the 69 test files that name `harvest_kg`,
+  `yield_kg`, `KG_FACTOR_LAYERS`, `_sale_price_reference`, `quantity_audit`,
+  `capeau_dercon` or `metrology`, plus `test_feature_attrs_carriers.py` and
+  `test_build_transform_hash.py`, against `4bc2c3f63` + a draft of the
+  follow-up: 2,943 passed, 2 skipped, 1 xfailed, 1 failed -- the draft
+  sentinel test, whose premise was wrong (Q1559-7).  Rerun at the final head:
+  WIDE_RESULT.
 - Search: GitNexus did not connect (connection closed); call sites swept with
   `rg` (`harvest_kg_factors`, `harvest_kg`, `yield_kg`, `KG_FACTOR_LAYERS`,
   `_KG_DISCLOSURE_ATTRS`, `_sale_price_reference`, `capeau_dercon`).  No
@@ -481,7 +528,7 @@ Refused, cold: Malawi with the IHS5 table 4,899 (all `above_max`, all
 682.00, as the issue says); Mali 2,167; Burkina Faso 1,130; Uganda 439;
 Nigeria 11; every other crop country 0.
 
-## #2210: `Metrology.capeau_dercon_sales` (P5) -- `4e3981b2a`, `33d47ed10`, TESTS_SHA
+## #2210: `Metrology.capeau_dercon_sales` (P5) -- `4e3981b2a`, `33d47ed10`, `4bc2c3f63`
 
 A sibling of `capeau_dercon` for the `('crop_production', 'sale')` role: a
 Country or Feature `crop_production` frame in, each row with a positive
@@ -513,8 +560,9 @@ layer `price_implied`, at the reference the #1755 screen already computes
 (`quantity_audit._sale_price_reference`, called, not copied).  It never serves
 where a survey, reported, shipped, survey-median, metric or declared factor
 exists; it withholds a row whose own factor a rule refused; it refuses an
-offer above 250 kg.  Per-row `kg_price_*` columns and
-`attrs['kg_price_implied']`.
+offer above 250 kg.  A row that recorded no unit is never offered (the
+reference refuses the missing-unit sentinel).  Per-row
+`kg_price_*` columns and `attrs['kg_price_implied']`.
 
 Keyword on, cold: Malawi 25,669 rows (+8.98M kg), Ethiopia 11,096 (+1.81M),
 Burkina Faso 10,438 (+7.57M), CotedIvoire 5,280 (+9.47M), Togo 3,620
@@ -527,12 +575,10 @@ and one cocoa `Tine` at 1,000 kg.  Niger's and Mali's counts reproduce the
 ## Tests and mutants
 
 `test_gh2138_refused_kg_candidates.py`, `test_gh2210_metrology_sales.py`,
-`test_gh1559_price_implied_rung.py`, plus `test_crop_kg_factor.py`,
-`test_shipped_factors.py`, `test_crop_survey_kg.py`,
-`test_gh1755_reported_kg_factor_price_screen.py`,
-`test_gh1559_survey_kg_price_screen.py`, `test_quantity_screen.py`,
-`test_capeau_dercon.py`, `test_metrology_*`, `test_food_iu_api.py`; the
-real-data tests ran cold.  24 mutants, all killed.
+`test_gh1559_price_implied_rung.py`; and every test file that names the crop
+kg ladder, `quantity_audit` or Metrology (69 files, with
+`test_feature_attrs_carriers.py` and `test_build_transform_hash.py`):
+WIDE_RESULT.  25 mutants, all killed, each against tests that pass unmutated.
 
 ## Merging
 
@@ -548,9 +594,12 @@ branches, keep both column sets and put the #1559 block before #2128's
   priced as one unit, 1,304 rows; recommend refusing them by a per-country list.
 - #1559 Q1559-5: the memo's stricter gates (household floor, window donors,
   Site Q rows, state-blind crops) were not built, per the ruling.
-- #2210 Q2210-6: Nigeria leaves 7,722 sales unfitted because its crops'
-  metric sales state both a mass and a volume (the food rule); a crop-only
-  rule is the human's call.
+- #2210 Q2210-6: Nigeria leaves 7,632 of 18,481 sales and Uganda 8,386 of
+  53,861 unfitted because the crop's sized sales state both a mass and a
+  volume (the food rule names no dimension then); a crop-only rule is the
+  human's call.
+- #2210 Q2210-2: a sale with no `Unit_sold` fits nothing (Uganda 9,702,
+  Ethiopia 3,602); the harvest unit is not borrowed.
 - #2138 Q2138-1: the sold side's refused factor stays counted in
   `median_price_valuation`, not shown per row.
 

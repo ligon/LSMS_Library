@@ -6613,3 +6613,19 @@ nearly all 2016Q1 (95), all on =t,j,u=; units =Sack/Bag= 82 (median 79.4 kg),
 444 kg and yam 29 at 1,625; 2024Q1 cassava 17 at 1,071).
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 -- Crop sale prices in Metrology: crops sold by both a mass and a volume (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production=.  Its dimension rule is the
+food entry point's: a sale in a unit that states no size (a =Sack/Bag=, a
+=Basin=) is priced per kilogram or per litre according to the one dimension the
+crop's sized sales state.  Where a crop's sized sales state both a mass and a
+volume, the rule names none and those sales fit nothing; =unit== lets a caller choose.  Measured cold 2026-12-21, all
+five waves: 18,481 positive sales, 10,654 admitted; of the 7,827 left out, 7,632
+are this case (Maize 2,735, Yam 1,816, Cassava 1,181, Guinea corn/sorghum 893,
+Soya beans 496, Kola nut 251, Palm oil 194, Onions 66; 2024Q1 2,001, 2019Q1
+1,788, 2016Q1 1,748, 2013Q1 1,404, 2011Q1 691), 150 have no =Unit_sold=, 36 no
+positive value and 9 no positive quantity.  Of the eight countries fitted,
+Uganda is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).  Nothing served changes.
+Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

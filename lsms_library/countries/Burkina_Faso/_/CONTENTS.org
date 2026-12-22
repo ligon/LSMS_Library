@@ -5680,3 +5680,15 @@ on =t,j,u=.  Units: =Sac gros= 8,219 rows (median 95.2 kg), =Sac moyen= 1,552 (6
 (millet 345 at 261 kg, cotton 92 at 918), 1.27M kg offered.
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 -- Crop sale prices in Metrology: the 2014 sales with no =v= (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production= (=Quantity_sold=,
+=Value_sold=, =Unit_sold=, =Condition_sold=).  It needs a complete key, so a sale
+on one of the 69 2014 lines with an NA =v= (20 households with no =sample()=
+household, above) is left out of the fit and counted in the manifest
+(=options['incomplete_keys']=), rather than refusing the frame.  Measured cold
+2026-12-21: 8 such sales, all 2014, of 9,294 positive sales; 9,231 sales
+admitted, from 4,519 sellers.  Nothing served changes.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

@@ -6173,3 +6173,14 @@ Units: =Madaberia/Nuse/Shera/Cheret Medium= 5,031 (median 53.5 kg), =... Small= 
 and +67,363 kg.  No offer is above the cap.
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 -- Crop sale prices in Metrology: sales with no unit (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production=.  Measured cold 2026-12-21,
+every wave: 18,604 positive sales, 14,961 admitted, from 4,095 sellers.  3,602
+of the 3,643 left out have no =Unit_sold= (2013-14 2,026, 2015-16 736, 2021-22
+445, 2018-19 361, 2011-12 34) and are counted =without_unit=; the fit does not
+borrow the harvest =u=.  Why 2013-14 holds most of them is not examined here.
+The other 41 have no positive value.  Nothing served changes.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
