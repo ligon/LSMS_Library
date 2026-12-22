@@ -9,12 +9,12 @@ decoded in six country-waves and kept in Nigeria's three.  Item 10 of the
 2026-12-21 rulings serves values that read as real; applied to Niger's
 community prices on 2026-12-22, a 999 g reading is served and only two
 non-gram cells keep a (conditional) decode.  The same rule, ruled on the
-evening of 2026-12-22, serves Uganda's two food ``CEB07`` 999s as recorded
-(``SERVED_AS_RECORDED``).  Each
-candidate was traced to one source variable; the decision is keyed there.
-Candidates that are not one source variable (computed values, sums that
-read a blank as 0, row positions) are listed in each country's CONTENTS
-entry and not decoded.
+evening of 2026-12-22, serves Uganda's two food ``CEB07`` 999s and
+Nigeria's 2010-11 non-food ``s8q4`` 999 as recorded
+(``SERVED_AS_RECORDED``).  Each candidate was traced to one source
+variable; the decision is keyed there.  Candidates that are not one source
+variable (computed values, sums that read a blank as 0, row positions) are
+listed in each country's CONTENTS entry and not decoded.
 
 Tiers, as the other missing-code tests: the manifest, the evidence and a
 synthetic decode per country are data-free; the held-file counts need the
@@ -121,7 +121,6 @@ MANIFEST = [
     ('Nigeria', '2012-13/Data/sect7b_plantingw2.csv', 's7bq3a', {999: 5}),
     ('Nigeria', '2012-13/Data/sect7b_plantingw2.csv', 's7bq6a', {999: 2}),
     ('Nigeria', '2012-13/Data/sect7b_plantingw2.csv', 's7bq7a', {999: 2}),
-    ('Nigeria', '2010-11/Data/sect82_plantingw1.csv', 's8q4', {999: 1}),
     ('Tanzania', '2008-15/Data/upd4_hh_v.dta', 'hv_10', {77: 1}),
     ('Tanzania', '2008-15/Data/upd4_hh_j1.dta', 'hj_04', {999: 1}),
     ('Guatemala', '2000/Data/ECV17E14.DTA', 'p14a05', {999999: 138}),
@@ -464,6 +463,7 @@ def test_niger_community_prices_serve_999_grams():
 SERVED_AS_RECORDED = [
     ('Uganda', '2018-19/Data/GSEC15B.dta', 'CEB07', 999, 1),
     ('Uganda', '2019-20/Data/HH/gsec15b.dta', 'CEB07', 999, 1),
+    ('Nigeria', '2010-11/Data/sect82_plantingw1.csv', 's8q4', 999, 1),
 ]
 
 

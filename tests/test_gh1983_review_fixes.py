@@ -388,8 +388,9 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     shipped = list(_shipped())
     # 44, plus 111 for GH #2161 (2026-12-21); less 5 where item 10 was applied
     # to Niger (2026-12-22: 9 removed, 4 added), plus 6 asset ages (2026-12-22);
-    # less 2 Uganda CEB07 decisions served as recorded (2026-12-22, evening).
-    assert len(shipped) == 154
+    # less 2 Uganda CEB07 decisions and Nigeria's s8q4, served as recorded
+    # (2026-12-22, evening).
+    assert len(shipped) == 153
     for country, path, d in shipped:
         sidecar = path.with_name(path.name + '.dvc')
         assert path.exists() or sidecar.exists(), (country, d.file)
