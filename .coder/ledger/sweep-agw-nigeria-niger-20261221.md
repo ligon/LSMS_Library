@@ -399,6 +399,26 @@ every `origin/sweep/*` branch except:
 | plot-labor-keys | `Niger/_/niger.py` | compiles |
 | 10 branches (agw-consumption, agw-uganda, crop-disposition, ethiopia-followup, framework, framework-g123, framework-g13-fix, framework-small, plot-labor-keys, tanzania-nps-plots) | `lsms_library/data_info.yml` | YAML loads; `MeasuredArea` and `percent_planted` present |
 
+## §11 Second round: the maintainer's rulings of 2026-12-21 (on `107c44110`)
+
+Four rulings, relayed by the coordinator, each a new commit on `107c44110`
+(no rebase):
+
+| item | ruling | commit |
+|------|--------|--------|
+| #2188 | read `s4aq9`: serve a business helper's own hours in `SB_hrs` | `0a2c2d5c9` |
+| #2187 | decode the 2014-15 GPS area of 999,998 m^2 as missing (tier B) | `32dbef641` |
+| #2187 | wire `GPSMeasured` / `MeasuredArea` in the EHCVM waves | `30e7aa42a` |
+| #2187 | map tenure, soil and irrigation from ECVMA Section 1, each wave's own codes | `81a9bb5ec` |
+| -- | merge GitHub development `05f3ea86f` (merge commit, no conflicts) | `41d9b6e7b` |
+
+Count pin: this lane's `tests/test_gh1983_review_fixes.py` line is now **35**
+(30 + 5: the 999,998 decision is the fifth). The coordinator's 159 for the
+second-merging PR becomes **160** (missing-code-decisions' 155 + 5).
+
+(Measurements, hashes, mutants and the merged-tree tests follow below as
+they complete.)
+
 ## Draft PR body (unposted)
 
 Title: AgW Nigeria-Niger: W5 work flags, percent_planted, Niger ECVMA plot_features
