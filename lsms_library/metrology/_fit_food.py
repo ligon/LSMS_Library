@@ -110,58 +110,94 @@ def _dimensions(requested, rows, admit):
     return stated.fillna(unique)
 
 
-def _provenance(rows, purchased, held, candidate, eligible):
-    """GH #2016: the #2147 donor rule, applied to the fit's evidence.
+def _implausible_quantity(rows):
+    """Site Q's verdict on each report's ``Quantity``, by tail, within its country.
 
-    A purchase whose ``Derivation`` carries a key of a class in
-    ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an amount estimated
-    from other households, a suspect lot, a withheld value) is not the
-    household's own price evidence.  By default it neither trains the fit nor
-    receives a validation ratio; it stays in the attached reports.  The
-    registry and its matching are ``transformations._purchase_gap_donors``,
-    reused, not copied.  A supplied ``eligible`` mask replaces this default for
-    training and validation alike; the rows it admits that the rule would
-    have excluded are counted.
-
-    Returns the per-row mask the rule removes (all False when ``eligible`` is
-    supplied) and the manifest record, or ``None`` when the frame holds no
-    such purchase, so a fit without one keeps the manifest, and the fit ID, it
-    had before the rule.  The record counts rows, by key: every such purchase;
-    those the rule removes from the eligible set handed to the estimator
-    (``excluded_from_eligible``; the estimator would still have dropped any
-    without a positive amount, quantity and complete key, so compare
-    ``observations`` for the effect on the fit); and the held-out ones it
-    keeps from validation (``excluded_from_validation``).  Under a supplied
-    ``eligible``: ``admitted_by_eligible`` and ``validation_targets``.
+    The predicate the #2147 purchase-gap rung calls (ruling R11,
+    ``quantity_audit.implausible_quantities``, ``food_acquired``), in both
+    tails, on every report passed, whatever its source ``s``, as that rung and
+    the read-time audit judge a country's frame.  Its cells (``t``, ``u``,
+    ``j``) have no country axis, so a stacked frame is judged one country at a
+    time.  Held-out reports enter the reference like any other.
     """
-    nondonor = purchased & ~_purchase_gap_donors(rows, purchased)[0]
-    if not nondonor.any():
-        return np.zeros(len(rows), dtype=bool), None
+    from ..quantity_audit import implausible_quantities
+    from ..transformations import PURCHASE_GAP_WITHHELD
+    flags = {tail: np.zeros(len(rows), dtype=bool) for tail in PURCHASE_GAP_WITHHELD}
+    country = rows.index.get_level_values("country")
+    for c in pd.unique(country):
+        pos = np.flatnonzero(country == c)
+        frame = rows if len(pos) == len(rows) else rows.iloc[pos]
+        for tail, flag in flags.items():
+            flag[pos] = implausible_quantities(frame, "Quantity", table="food_acquired",
+                                               tail=tail)
+    return flags
 
-    def by_key(mask):
-        return _purchase_gap_donors(rows, mask)[1]["donors_excluded"]
+
+def _provenance(rows, purchased, held, candidate, eligible, validate):
+    """GH #2016: the #2147 purchase-gap donor rule, applied to the fit's evidence.
+
+    A purchase is not the household's own price evidence when either half of
+    that rule says so: its ``Derivation`` carries a key of a class in
+    ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an amount estimated
+    from other households, a suspect lot, a withheld value), or Site Q flags
+    its ``Quantity`` in either tail (ruling R11; ``_implausible_quantity``).
+    The registry and its matching are ``transformations._purchase_gap_donors``
+    and the verdict is ``quantity_audit.implausible_quantities``, both called,
+    not copied.  By default such a purchase neither trains the fit nor
+    receives a validation ratio; it stays in the attached reports.  The two
+    sides are governed separately (ruling 2026-12-21): a supplied ``eligible``
+    mask replaces the rule for TRAINING only, and ``validate`` (the
+    ``validate_non_donors`` argument) admits these purchases as VALIDATION
+    targets.
+
+    Returns the per-row masks the rule removes from training and from
+    validation (all False on the side the caller governs) and the manifest
+    record, or ``None`` when the frame holds no such purchase, so a fit
+    without one keeps the manifest, and the fit ID, it had before the rule.
+    Each count of rows comes with ``<name>_by_key`` (the ``Derivation`` keys,
+    a multi-key row once under each) and ``<name>_by_quantity_tail`` (Site
+    Q's ``high`` and ``low``); a row flagged by both halves is counted once in
+    the total and once in each breakdown.  ``purchases``: every such purchase.
+    Training: ``excluded_from_eligible`` (removed from the set handed to the
+    estimator, which would still have dropped any without a positive amount,
+    quantity and complete key, so compare ``observations`` for the effect on
+    the fit), or under a supplied ``eligible`` the ``admitted_by_eligible``.
+    Validation: ``excluded_from_validation`` (held out, kept from the
+    checks), or under ``validate`` the ``validation_targets``.
+    """
+    by_class = purchased & ~_purchase_gap_donors(rows, purchased)[0]
+    tails = {tail: purchased & flag for tail, flag in _implausible_quantity(rows).items()}
+    nondonor = by_class | np.logical_or.reduce(list(tails.values()))
+    none = np.zeros(len(rows), dtype=bool)
+    if not nondonor.any():
+        return none, none, None
+
+    def counts(name, mask):
+        return {name: int((mask & nondonor).sum()),
+                f"{name}_by_key": _purchase_gap_donors(rows, mask)[1]["donors_excluded"],
+                f"{name}_by_quantity_tail": {t: int((mask & f).sum()) for t, f in tails.items()}}
 
     validation = held & purchased
     record = dict(rule="GH 2147 purchase-gap donor rule",
                   classes=sorted(PURCHASE_GAP_NON_DONOR_CLASSES),
-                  applied=eligible is None,
-                  purchases=int(nondonor.sum()), purchases_by_key=by_key(purchased))
+                  quantity_screen=("quantity_audit.implausible_quantities, food_acquired "
+                                   "Quantity, tails high and low, within each country"),
+                  applied_to_training=eligible is None, applied_to_validation=not validate,
+                  **counts("purchases", purchased))
     if eligible is None:
-        record.update(excluded_from_eligible=int((candidate & nondonor).sum()),
-                      excluded_from_eligible_by_key=by_key(candidate),
-                      excluded_from_validation=int((validation & nondonor).sum()),
-                      excluded_from_validation_by_key=by_key(validation))
-        return nondonor, record
-    # The caller's mask governs; say how many of these purchases it admits.
-    admitted = candidate & eligible
-    record.update(admitted_by_eligible=int((admitted & nondonor).sum()),
-                  admitted_by_eligible_by_key=by_key(admitted),
-                  validation_targets=int((validation & nondonor).sum()))
-    return np.zeros(len(rows), dtype=bool), record
+        record.update(counts("excluded_from_eligible", candidate))
+    else:   # the caller's mask governs; say how many of these purchases it admits
+        record.update(counts("admitted_by_eligible", candidate & eligible))
+    if validate:
+        record.update(counts("validation_targets", validation))
+    else:
+        record.update(counts("excluded_from_validation", validation))
+    return (nondonor if eligible is None else none,
+            none if validate else nondonor, record)
 
 
 def fit_food(food, *, unit, country, currency, market, period, form, stage,
-             scopes, eligible, holdout, groups):
+             scopes, eligible, holdout, groups, validate_non_donors=False):
     """Prepare the records, feed the solver, and save the actual admission decisions."""
     from . import Metrology
 
@@ -198,12 +234,16 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     admit = purchased & ~held & reported.valid & ~reported.blocked & ~reported.conflict
     supplied = None if eligible is None else _aligned(eligible, food.index, "eligible",
                                                       boolean=True)
-    # GH #2016: by default an amount estimated from other households (the
-    # #2147 donor rule) neither trains the fit nor is checked against it.
-    excluded, provenance = _provenance(
+    if not isinstance(validate_non_donors, bool):
+        raise TypeError("validate_non_donors must be True or False")
+    # GH #2016: by default a purchase the #2147 donor rule refuses (an amount
+    # not the household's own, or a quantity Site Q flags) neither trains the
+    # fit nor is checked against it.  eligible= governs training only;
+    # validate_non_donors= governs validation.
+    untrained, unchecked, provenance = _provenance(
         rows, *(x.to_numpy(dtype=bool, na_value=False) for x in (purchased, held, admit)),
-        supplied)
-    admit &= ~excluded
+        supplied, validate_non_donors)
+    admit &= ~untrained
     if supplied is not None:
         admit &= supplied
     requested["unit"] = (_dimensions(requested, rows, admit) if unit is None
@@ -213,7 +253,7 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     prices, conversions, admitted = estimate(records, scopes=scopes)
     evaluation = pd.Series("unknown", index=rows.index)
     evaluation.loc[admitted] = "in_fit"
-    evaluation.loc[held & purchased & ~excluded] = "held_out"
+    evaluation.loc[held & purchased & ~unchecked] = "held_out"
     targets = requested.drop(columns=["country", "t"]).assign(
         lot=1, group=group, evaluation=evaluation)
 

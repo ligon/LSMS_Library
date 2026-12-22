@@ -1,16 +1,23 @@
 """GH #2016: Metrology.capeau_dercon applies the #2147 donor rule by default.
 
-Ruling (maintainer, 2026-12-21): a purchase whose amount was estimated from
-other households -- any ``Derivation`` key of a class in
-``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` -- neither trains the fit
-nor receives a validation ratio, by default.  ``eligible=`` overrides; the
-manifest counts the exclusions.  Synthetic reports only; no survey data.
+Rulings (maintainer, 2026-12-21): a purchase whose ``Derivation`` carries a
+key of a class in ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an
+amount estimated from other households, a suspect lot, a withheld value)
+neither trains the fit nor receives a validation ratio, by default; the
+manifest counts the exclusions.  On review of PR #2235: the Site Q half of
+the rule is carried too (a purchase whose ``Quantity``
+``quantity_audit.implausible_quantities`` flags in either tail, the predicate
+the #2147 rung calls), and the two sides are separate -- ``eligible=``
+governs training only, as at base, and ``validate_non_donors=True`` admits
+the flagged purchases as validation targets.  Synthetic reports only; no
+survey data.
 """
 import numpy as np
 import pandas as pd
 import pytest
 
 import lsms_library as ll
+from lsms_library.quantity_audit import implausible_quantities
 from lsms_library.transformations import (PURCHASE_GAP_DONOR_CLASSES,
                                           PURCHASE_GAP_NON_DONOR_CLASSES)
 
@@ -79,7 +86,8 @@ def test_adding_one_median_valued_purchase_moves_neither_the_fit_nor_validation(
     assert checks.check_ratio.notna().sum() == \
         before.measurements("food_acquired", role="acquisition").check_ratio.notna().sum() == 1
     record = after.manifest["options"]["provenance"]
-    assert record["applied"] is True
+    assert record["applied_to_training"] is True
+    assert record["applied_to_validation"] is True
     assert record["purchases"] == 2
     assert record["excluded_from_eligible"] == 1
     assert record["excluded_from_eligible_by_key"] == {MEDIAN: 1}
@@ -105,7 +113,15 @@ def test_an_unregistered_or_own_evidence_key_still_trains():
     assert "provenance" not in f.manifest["options"]
 
 
-def test_eligible_overrides_the_default_and_is_counted():
+def checks_of(f):
+    m = f.measurements("food_acquired", role="acquisition")
+    flagged = m.Derivation.eq(MEDIAN).fillna(False).to_numpy()
+    return m.reset_index().assign(flagged=flagged).set_index(["i", "flagged"])
+
+
+def test_eligible_governs_training_only():
+    """eligible= replaces the rule for training; validation keeps it (base's
+    division of labour: eligible= never reached validation)."""
     rows = reports(extra=[("m", 1e4, MEDIAN), ("h", 7., MEDIAN)])
     everyone = pd.Series(True, index=rows.index)
     f = fit(rows, eligible=everyone)
@@ -113,17 +129,176 @@ def test_eligible_overrides_the_default_and_is_counted():
     assert f.manifest["options"]["observations"] == 3
     assert price(f) == pytest.approx(price(unflagged))
     record = f.manifest["options"]["provenance"]
-    assert record["applied"] is False
+    assert record["applied_to_training"] is False
+    assert record["applied_to_validation"] is True
     assert record["admitted_by_eligible"] == 1
     assert record["admitted_by_eligible_by_key"] == {MEDIAN: 1}
-    assert record["validation_targets"] == 1
-    checks = f.measurements("food_acquired", role="acquisition")
-    assert checks.evaluation.eq("held_out").sum() == 2
-    # A narrowing mask that drops the flagged row admits none of them.
-    narrow = everyone & ~rows.Derivation.eq(MEDIAN).fillna(False)
+    assert record["excluded_from_validation"] == 1
+    assert "excluded_from_eligible" not in record and "validation_targets" not in record
+    checks = checks_of(f)
+    assert checks.loc[("h", True), "evaluation"] == "unknown"
+    assert pd.isna(checks.loc[("h", True), "check_ratio"])
+    assert checks.loc[("h", False), "evaluation"] == "held_out"
+    assert checks.evaluation.eq("held_out").sum() == 1
+
+
+def test_a_narrowing_mask_keeps_the_rule_for_validation():
+    """The review's narrow.py case: a mask that drops the flagged rows trains
+    as the default does, and the flagged held-out row is still not checked."""
+    rows = reports(extra=[("m", 1e4, MEDIAN), ("h", 7., MEDIAN)])
+    narrow = pd.Series(True, index=rows.index) & ~rows.Derivation.eq(MEDIAN).fillna(False)
     g = fit(rows, eligible=narrow)
-    assert g.manifest["options"]["provenance"]["admitted_by_eligible"] == 0
+    record = g.manifest["options"]["provenance"]
     assert g.manifest["options"]["observations"] == 2
+    assert record["admitted_by_eligible"] == 0
+    assert record["excluded_from_validation"] == 1
+    checks = checks_of(g)
+    assert checks.loc[("h", True), "evaluation"] == "unknown"
+    assert pd.isna(checks.loc[("h", True), "check_ratio"])
+    default = checks_of(fit(rows))
+    pd.testing.assert_series_equal(checks.check_ratio, default.check_ratio)
+    pd.testing.assert_series_equal(checks.evaluation, default.evaluation)
+
+
+def test_validate_non_donors_admits_them_as_validation_targets_only():
+    rows = reports(extra=[("m", 1e4, MEDIAN), ("h", 7., MEDIAN)])
+    f = fit(rows, validate_non_donors=True)
+    assert f.manifest["options"]["observations"] == 2   # training keeps the rule
+    assert price(f) == pytest.approx(price(fit(reports())))
+    record = f.manifest["options"]["provenance"]
+    assert record["applied_to_training"] is True
+    assert record["applied_to_validation"] is False
+    assert record["excluded_from_eligible"] == 1
+    assert record["validation_targets"] == 1
+    assert record["validation_targets_by_key"] == {MEDIAN: 1}
+    assert "excluded_from_validation" not in record
+    checks = checks_of(f)
+    assert checks.loc[("h", True), "evaluation"] == "held_out"
+    assert checks.loc[("h", True), "check_ratio"] == pytest.approx(0.07)
+    assert checks.loc[("m", True), "evaluation"] == "unknown"
+
+
+def test_both_switches_fit_and_check_as_before_the_rule():
+    rows = reports(extra=[("m", 1e4, MEDIAN), ("h", 7., MEDIAN)])
+    f = fit(rows, eligible=pd.Series(True, index=rows.index), validate_non_donors=True)
+    before = fit(rows.assign(Derivation=pd.NA).astype({"Derivation": "string"}))
+    assert "provenance" not in before.manifest["options"]
+    assert f.manifest["options"]["observations"] == before.manifest["options"]["observations"] == 3
+    for table in ("prices", "conversions"):
+        pd.testing.assert_frame_equal(getattr(f, table)().drop(columns=["fit_id"]),
+                                      getattr(before, table)().drop(columns=["fit_id"]))
+    a = f.measurements("food_acquired", role="acquisition")
+    b = before.measurements("food_acquired", role="acquisition")
+    pd.testing.assert_series_equal(a.evaluation, b.evaluation)
+    pd.testing.assert_series_equal(a.check_ratio, b.check_ratio)
+    assert f.fit_id != before.fit_id
+
+
+@pytest.mark.parametrize("value", [1, "yes", None, np.bool_(True)])
+def test_validate_non_donors_must_be_a_bool(value):
+    with pytest.raises(TypeError, match="validate_non_donors"):
+        fit(reports(), validate_non_donors=value)
+
+
+def test_flagged_purchases_do_not_vote_on_a_native_unit_dimension():
+    """unit=None: a local unit takes the dimension of the eligible metric
+    purchases of its good only when they agree.  A flagged litre purchase must
+    not make the kilogram purchases disagree (review finding 4, M2016-r1)."""
+    rows = pd.DataFrame(dict(
+        i=["a", "b", "m", "c"], t="2018-19", v="A", s="purchased", j="millet",
+        u=["Bag (50 kg)", "Kg", "Cup (0.5lt)", "basket"],
+        Quantity=[2., 3., 4., 1.], Expenditure=[10000., 300., 150., 300.],
+        Derivation=[None, None, MEDIAN, None], visit=1,
+    )).set_index(["i", "t", "v", "j", "u", "s", "visit"]).astype(
+        {"Derivation": "string", "Quantity": "Float64", "Expenditure": "Float64"})
+    rows.attrs["country"] = "Niger"
+    default = ll.Metrology.capeau_dercon(rows, currency="XOF")
+    unit = default.measurements("food_acquired", role="acquisition").unit
+    assert unit.tolist()[:2] == ["kg", "kg"] and unit.iloc[3] == "kg"
+    assert default.manifest["options"]["dimensions"] == "unique purchase dimension"
+    # Admitting the flagged litre purchase makes the dimensions disagree.
+    admitted = ll.Metrology.capeau_dercon(rows, currency="XOF",
+                                          eligible=pd.Series(True, index=rows.index))
+    assert pd.isna(admitted.measurements("food_acquired", role="acquisition").unit.iloc[3])
+
+
+def kilograms(country="Niger", n=40, scale=1., extra=()):
+    """*n* kilogram purchases near *scale* kg at 100 per kg, plus *extra*
+    (i, s, Quantity, Expenditure) rows: enough for a Site Q cell (30)."""
+    q = scale * (1 + np.arange(n) / n)
+    records = [(f"p{k:02d}", "purchased", q[k], 100 * q[k]) for k in range(n)]
+    records += list(extra)
+    rows = pd.DataFrame(records, columns=["i", "s", "Quantity", "Expenditure"])
+    rows = rows.assign(t="2018-19", v="A", j="millet", u="Kg", visit=1, country=country)
+    return rows.set_index(["country", "i", "t", "v", "j", "u", "s", "visit"]).astype(
+        {"Quantity": "Float64", "Expenditure": "Float64"})
+
+
+def site_q(frame):
+    return {tail: implausible_quantities(frame, "Quantity", table="food_acquired", tail=tail)
+            for tail in ("high", "low")}
+
+
+def test_a_quantity_site_q_flags_is_kept_out_of_training_and_validation():
+    rows = kilograms(extra=[("x", "purchased", 1e4, 1e4),       # high tail, held out
+                            ("y", "purchased", 1e-4, 0.05),     # low tail
+                            ("z", "produced", 1e5, np.nan)])    # flagged, not a purchase
+    held = pd.Series(rows.index.get_level_values("i").isin(["x", "p00"]), index=rows.index)
+    f = ll.Metrology.capeau_dercon(rows, currency="XOF", unit="kg", holdout=held)
+    flags = site_q(rows)
+    purchased = rows.index.get_level_values("s") == "purchased"
+    assert {t: int((v & purchased).sum()) for t, v in flags.items()} == {"high": 1, "low": 1}
+    assert flags["high"][rows.index.get_level_values("i") == "z"].all()
+    record = f.manifest["options"]["provenance"]
+    assert record["purchases"] == 2
+    assert record["purchases_by_key"] == {}
+    assert record["purchases_by_quantity_tail"] == {"high": 1, "low": 1}
+    assert record["excluded_from_eligible"] == 1
+    assert record["excluded_from_eligible_by_quantity_tail"] == {"high": 0, "low": 1}
+    assert record["excluded_from_validation"] == 1
+    assert record["excluded_from_validation_by_quantity_tail"] == {"high": 1, "low": 0}
+    assert f.manifest["options"]["observations"] == 39   # 40 less the held-out p00
+    clean = kilograms()
+    clean_held = pd.Series(clean.index.get_level_values("i") == "p00", index=clean.index)
+    assert price(f) == pytest.approx(price(ll.Metrology.capeau_dercon(
+        clean, currency="XOF", unit="kg", holdout=clean_held)))
+    m = f.measurements("food_acquired", role="acquisition")
+    ev = m.evaluation.groupby(level="i").first()
+    assert ev["x"] == ev["y"] == "unknown"
+    assert ev["p00"] == "held_out"
+    # The switches restore each side.
+    g = ll.Metrology.capeau_dercon(rows, currency="XOF", unit="kg", holdout=held,
+                                   eligible=pd.Series(True, index=rows.index),
+                                   validate_non_donors=True)
+    assert g.manifest["options"]["observations"] == 40
+    ev = g.measurements("food_acquired", role="acquisition").evaluation.groupby(level="i").first()
+    assert ev["x"] == "held_out" and ev["y"] == "in_fit"
+    assert g.manifest["options"]["provenance"]["validation_targets_by_quantity_tail"] == \
+        {"high": 1, "low": 0}
+
+
+def test_without_a_derivation_column_the_site_q_half_still_applies():
+    rows = kilograms(extra=[("x", "purchased", 1e4, 1e4)])
+    assert "Derivation" not in rows
+    f = ll.Metrology.capeau_dercon(rows, currency="XOF", unit="kg")
+    assert f.manifest["options"]["observations"] == 40
+    assert f.manifest["options"]["provenance"]["purchases_by_quantity_tail"] == \
+        {"high": 1, "low": 0}
+
+
+def test_site_q_judges_each_country_on_its_own():
+    """The food cells (t, u, j) have no country axis.  Pooled with a country
+    whose purchases run near 1,000 kg, Niger's 500 kg purchase looks ordinary;
+    within Niger it is more than 100 times the 90th percentile."""
+    niger = kilograms("Niger", extra=[("x", "purchased", 500., 5e4)])
+    mali = kilograms("Mali", scale=1000.)
+    rows = pd.concat([niger, mali])
+    assert not site_q(rows.droplevel("country"))["high"].any()     # pooled: silent
+    assert site_q(niger)["high"].sum() == 1
+    f = ll.Metrology.capeau_dercon(rows, currency="XOF", unit="kg")
+    record = f.manifest["options"]["provenance"]
+    assert record["purchases_by_quantity_tail"] == {"high": 1, "low": 0}
+    assert f.manifest["options"]["observations"] == 80
 
 
 def test_the_rule_reads_the_registry_not_a_copy(monkeypatch):
