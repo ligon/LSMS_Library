@@ -403,6 +403,19 @@ def test_registry_enrolls_every_visit_and_declares_no_absence():
     assert pf["GPSMeasured"] == {"type": "bool", "optional": True}
 
 
+def test_soil_fertility_stays_required():
+    """Ruling 2026-12-22: SoilFertility stays REQUIRED although neither ECVMA
+    questionnaire asks soil quality, so every read with an ECVMA wave warns
+    (NullReadWarning) and an ECVMA-only read under LSMS_READ_STRICT=1 raises.
+    Read through the framework's own reading of "required" (the one Site B and
+    the built-column guard use), so a scheme edit to ``optional: true`` fails
+    here (review of PR #2271, F1)."""
+    from lsms_library.country import _required_scheme_columns
+    with (NIGER / "_" / "data_scheme.yml").open() as fh:
+        pf = load_yaml(fh)["Data Scheme"]["plot_features"]
+    assert "SoilFertility" in _required_scheme_columns(pf)
+
+
 def _section_1_area_decisions():
     from lsms_library.missing_codes import load_decisions
     decisions = load_decisions(NIGER / "_" / "missing_codes.yml")
