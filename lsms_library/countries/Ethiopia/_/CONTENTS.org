@@ -6217,14 +6217,16 @@ ruling asked for none.
 *Measured* (cold, private data roots, base development =8034b77db= + GH
 #2133 vs this change; =scripts-ethfu/cmp_tables.py=, =cmp2156b.py=):
 - =cluster_features=: 2,179 rows both sides; only =District= moved, on every
-  row.  Distinct District per wave: 69 / 84 / 84 / 105 / 93 (the
+  row.  Distinct District per wave: 69 / 84 / 84 / 105 / 94 (the
   (Region, Zone) pairs on the covers), each in one Region, and its first two
   digits name that Region.
 - =sample=: frame-equal.
 - =market='District'= (=food_expenditures= 264,091 rows, =food_prices=
   263,627, =household_characteristics= 25,528): the same rows and values; =m=
   is a strict refinement -- 17 / 19 / 19 / 20 / 20 base labels split, none
-  merge, distinct =m= 21 -> 69, 22 -> 84, 22 -> 84, 27 -> 105, 27 -> 93.
+  merge, distinct =m= 21 -> 69, 22 -> 84, 22 -> 84, 27 -> 105, 27 -> 93
+  (2021-22 has 94 zones; zone =0415=, Oromia, has one EA, =041502088800405=,
+  whose 9 sample households have no row in these tables).
   (The base count is higher than the codes because ='1'= and ='01'= were two
   labels for one code across waves.)
 - =food_expenditures(basis='total', valuation='purchase_gap_median')=:

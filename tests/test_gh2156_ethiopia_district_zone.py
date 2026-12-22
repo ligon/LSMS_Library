@@ -121,7 +121,9 @@ def test_a_district_lies_in_one_region(served, wave):
 #: District per wave after namespacing -- the (Region, Zone) pairs on the
 #: covers -- and the bare zone codes that occurred under more than one Region
 #: before it (the collisions the key removes).
-DISTRICTS = {"2011-12": 69, "2013-14": 84, "2015-16": 84, "2018-19": 105, "2021-22": 93}
+# 2021-22: 94 zones hold an EA; the market='District' tables carry 93, because
+# zone 0415's one EA (9 sample households) has no household row in them.
+DISTRICTS = {"2011-12": 69, "2013-14": 84, "2015-16": 84, "2018-19": 105, "2021-22": 94}
 SHARED_BARE_CODES = {"2011-12": 17, "2013-14": 19, "2015-16": 19, "2018-19": 20, "2021-22": 20}
 
 
