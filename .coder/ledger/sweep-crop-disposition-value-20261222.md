@@ -1054,48 +1054,293 @@ with the plain valued call's values, for all three countries.  `labels=` dict an
 - `test_a_failed_donor_read_raises_and_is_not_read_as_no_donors` (`debfae87b`): the
   synthetic tier passes, 27 passed (`cdb-s3-u5`).
 
-### Draft PR body (unposted; revised after the Q3 / Q5 / Q8 rulings)
+## §9 Q8-5, the three choices ruled, #2261 merged: price-implied kilograms (2026-12-22, later)
+
+### Rulings (@ligon, 2026-12-22, relayed by the coordinator)
+
+- **Q8-5: `gross_output_check` covers Mali and Burkina and reports Ethiopia as not
+  applicable**, with three reasons: W1 asks no consumption; W2/W3 uses include planned ones;
+  there is no harvest-finished record.  It is a structured N/A, not an error, pinned in a test.
+- **The three choices are accepted as built:**
+  - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
+  - a `contradicts-gate` use is neither valued nor a donor;
+  - a `blank` or `contradicts-gate` use leaves the gross totals NA.
+- **After #2261 merges** (merged 2026-12-22 as `b2b59c8f1`, with #2268 and #2248):
+  1. merge development;
+  2. wire `price_implied` for use rows in a unit that states no mass (Q2 (a));
+  3. let the catch-all names take effect;
+  4. re-measure coverage and the gross-output gap, and pin them;
+  5. rank `price_implied` below a caller's `shipped`, as in `harvest_kg`, unless there is a
+     reason not to.
+
+### Built
+
+| commit | what | issue |
+|---|---|---|
+| `d93d8fdb1` | Q8-5: `GROSS_OUTPUT_NOT_APPLICABLE['Ethiopia']` (three coded reasons, the waves each covers), `GrossOutputNotApplicableWarning`, `attrs['crop_gross_output_not_applicable']`; a Feature frame checks Mali and Burkina and reports Ethiopia; the three choices moved to "ruled" in docs, registry text and CONTENTS.org | 2015 |
+| `5f7e0a070` | merge GitHub development `b2b59c8f1` (#2261, #2268, #2248); no conflict | 2015 |
+| `2ad14d193` | `price_implied` kilograms for uses (below) | 2015 |
+| `a6eeb264e` | delivered test pinning coverage, the price-implied record and the gross-output gap | 2015 |
+| `a92c079e2` | test: a sale read only for its price joins no shipped table | 2015 |
+
+**How `price_implied` is wired** (`crop_valuation._stated_kilograms`):
+- It calls `transformations.harvest_kg_factors(price_implied=True)`, once, with the ruled
+  guards that come with it (catch-all units, the 250 kg cap, carts to 682 kg, granaries
+  uncapped, a refused weight never replaced).  Nothing of #2261 is copied.
+- The frame holds the rows that want kilograms (as before) plus the wave's donating sales,
+  which carry `Quantity_sold`, `Value_sold`, `Unit_sold` and `Condition_sold`.  A sale that
+  wants no kilograms enters with no harvest unit, so no layer serves it and no shipped table
+  joins it (pinned by `test_a_sale_read_only_for_its_price_joins_no_shipped_table`).
+- **Rank: below `shipped` and `metric`, as in `harvest_kg`.**  This holds by construction:
+  the rung serves only rows every layer above left on `none`, and a shipped offer the screen
+  rejected refuses it (`refused_evidence`).  No reason was found to differ.
+- Only a use row (`use != 'sold'`, positive, reported, no served value) takes the rung.  A
+  sale never does: it would then donate a price per kilogram computed from the price per
+  unit it already donates.
+- Reference sales are the valuation's donors (Q6: reported, positive quantity and value,
+  not flagged by Site Q; Ethiopia W1-W3's section 12 sales included, Q8-4), less the F4
+  sacks.  F4 is Q6 (b)'s bar on a per-kilogram price, and the rung's kilogram side is a
+  price per kilogram.
+- **States (Q3 (a)).**  The rung's first cell is `t,j,state,u`.  Its second, `t,j,u`, pools
+  states.  It is accepted only where neither the use nor any of the wave's sales of the crop
+  records a state, which is Ethiopia, where no state is recorded.  Elsewhere it is refused
+  and counted `state_pooled`.
+- New `KgSource` `price_implied`; registry key `::crop_disposition::kg-price-implied`;
+  `attrs[...]['price_implied_kg']`, per wave: `asked` (use rows with no kilograms and no
+  shipped or stated factor) = `served` (by rung) + `refused` (by reason) + `no_offer`.
+  `valuation_inputs` gains `kg_price_rung`, `kg_price_implied`, `kg_price_unit_price`,
+  `kg_price_kg_price`, `kg_price_n_unit`, `kg_price_n_kg` on the rows it served.
+- The catch-all names now take effect without a code change: `_catch_all_units` reads
+  `PRICE_IMPLIED_CATCH_ALL_UNITS`, which exists since the merge.
+
+### Measured (warm root `cdb-s5-root`, a copy of `cdb-s2-fhead`; steps `cdb-s5-va` at `5f7e0a070`, `cdb-s5-mb` / `cdb-s5-xc` / `cdb-s5-xc2` at `2ad14d193`)
+
+**The catch-all names** (the valued frame at `b95803c56` against the merge `5f7e0a070`;
+`scripts-cdb/s5_cmp.py`).  Exactly the rows predicted move, all to `none`
+(`unit_catch_all_no_kg`), and nothing else in any frame moves:
+
+| | rows | from | value no longer served |
+|---|---|---|---|
+| Mali 2021-22 | 10 | own sale 7, thin national 3 | 35,073 FCFA |
+| Burkina Faso | 0 | | |
+| Ethiopia 2015-16 | 294 | thin 197, own 57, median 40 | 215,789 Birr |
+| Ethiopia 2018-19 | 469 | thin 246, median 119, own 104 | 484,803 Birr |
+| Ethiopia 2021-22 | 271 | thin 186, own 72, median 13 | 903,924 Birr |
+
+Ethiopia W2's 239 catch-all rows priced per kilogram do not move.  The withheld class also
+moves, on rows that were unvalued already (`valuation_withheld`, which `s5_cmp.py` leaves
+out; `scripts-cdb/s5_wh.py`, step `cdb-s5-wh`): `sale_in_state_other_unit_no_kg` ->
+`unit_catch_all_no_kg` on Mali 45, Burkina 883 and Ethiopia 248 (W2 1, W3 81, W4 85, W5 81).
+So the Q3 counts "sold in the state, another unit" are now the design's: Mali 879, Burkina
+766.
+
+**Price-implied kilograms** (`5f7e0a070` against `2ad14d193`):
+
+| | asked | served | refused | no offer |
+|---|---|---|---|---|
+| Mali 2021-22 | 1,697 | 0 | `state_pooled` 63 | 1,634 |
+| Burkina Faso 2021-22 | 11,225 | 6,211 (`t,j,state,u`) | `state_pooled` 753 | 4,261 |
+| Ethiopia 2013-14 | 79 | 0 | | 79 |
+| Ethiopia 2015-16 | 10,518 | 5,969 (`t,j,u`) | `catch_all` 79 | 4,470 |
+| Ethiopia 2018-19 | 8,184 | 1,614 (`t,j,u`) | `catch_all` 92 | 6,478 |
+| Ethiopia 2021-22 | 4,885 | 1,322 (`t,j,u`) | `catch_all` 65 | 3,498 |
+
+- Burkina's units: `Plat yorouba` 2,923 rows (median 2.78 kg, 2.08-4.18 by crop), `Sac gros`
+  2,560 (111.1 kg, 70-134), `Tine` 422 (20.8 kg), `Sac moyen` 306 (56.25 kg).  These are
+  the design's 6,211 and its sale-own medians (§6 Q2 (c): 100 / 3.0 / 20 / 50 kg).
+- Ethiopia's largest: `Madaberia/Nuse/Shera/Cheret` Medium 4,501 rows (median 54 kg,
+  5-100 by crop), Small 1,205 (42.5 kg), Large 868 (85.6 kg); `Tasa/Tanika/Shember/Selemon`
+  Medium 778 (0.93 kg), Large 462 (2.67 kg).
+- Mali gets none: no Mali use unit without a stated mass has 5 sales in its own crop and
+  state beside 5 kilogram-priced ones.  The 63 refused are the design's count for the pooled
+  cell (§6 Q3).
+- The kilograms of no other row change (`kg_changed_rows` equals the rows served).
+- With Ethiopia's WB table passed, the shipped record is unchanged (57,424 offered, 0
+  rejected, 57,424 served, 2,077 section 12 donors) and `price_implied` serves 535 rows
+  below it.
+- **Cross-check against crop_production's own rung** (`harvest_kg_factors(cp,
+  price_implied=True)`, the same cells; `scripts-cdb/s5_xc.py`, `s5_xc2.py`):
+  - Burkina: 19 cells, 6,211 rows.  crop_production offers a factor in 16 (5,987 rows), and
+    all 16 are equal.  It has no harvest row in the other 3 (`Sésame` / `Soja` shelled
+    `Plat yorouba`, `Soja` shelled `Sac moyen`; 224 rows), so it offers nothing there.
+  - Ethiopia: 110 cells, 8,905 rows.  crop_production offers in 102 (8,642 rows); 91 are
+    equal (8,356 rows).  11 differ (286 rows; ratio 0.82-1.52) and in 8 (263 rows) it offers
+    nothing.  In all 19 the two sides read a different number of kilogram-priced sales: the
+    donors are crop_disposition's own sold rows less Site Q flags (W5: 2,742 priced, Q12
+    Birr including sales paid in goods, Q8-2), and crop_production's are its own
+    `Quantity_sold` / `Value_sold` (W5: 2,587).  16 of the 19 cells are W5.
+- **F4:** only Mali has F4 sales (41), and Mali gets no price-implied kilograms with or
+  without them (0 and 0, toggled).  The exclusion moves nothing today.
+
+**Values move on rows already valued** (the same comparison).  Price-implied kilograms value
+no new row and unvalue none.  But a use that now has kilograms is eligible for the
+per-kilogram rungs, and the ruled order (Q4 (a), with the thin rungs last, ruled as built)
+puts `own_sale_kg` before `median_sale_unit` and a 10-sale `median_sale_kg` before the thin
+unit rung:
+
+| | rung moves | of which | values changed | their sum, before -> after |
+|---|---|---|---|---|
+| Burkina Faso | 523 | `median_sale_unit` -> `own_sale_kg` 393; thin unit -> `median_sale_kg` 106; thin unit -> `own_sale_kg` 24 | 514 | 17.13M -> 25.29M FCFA (+47.6%; country total +1.0%, 790.1M -> 798.3M) |
+| Ethiopia 2015-16 | 1,832 | thin unit -> `median_sale_kg` 1,666; `median_sale_unit` -> `own_sale_kg` 145; thin -> own kg 21 | 1,030 | 693,222 -> 683,729 Birr (-1.4%) |
+| Ethiopia 2018-19 | 541 | thin -> `median_sale_kg` 524; `median_sale_unit` -> `own_sale_kg` 11; thin -> own kg 6 | 194 | 162,867 -> 152,472 (-6.4%) |
+| Ethiopia 2021-22 | 261 | thin -> `median_sale_kg` 228; `median_sale_unit` -> `own_sale_kg` 17; thin -> own kg 16 | 213 | 1,116,978 -> 946,620 (-15.3%) |
+
+Per move, the ratio of new to old value (`scripts-cdb/s5_mv.py`, step `cdb-s5-mv`):
+- Burkina, median per unit -> own per kg (393): median 1.04, p10-p90 0.52-2.29; 56 rows more
+  than doubled, 29 more than halved; 7.43M -> 12.22M FCFA, so the rise is the upper tail.
+- Burkina, thin per unit -> 10-sale median per kg (106): every one up, 1.07-1.57x, median
+  1.33; 9.11M -> 12.30M FCFA.
+- Ethiopia, thin per unit -> median per kg: W3 (1,666) median 1.00, p10-p90 0.89-1.13; W4
+  (524) median 1.00, 18 more than halved; W5 (228) median 0.88, p10 0.59.
+
+This follows the ruled order and is built as such; it is reported for review, not
+reordered.  The alternative is that a price-implied kilogram serves kilograms only and
+never opens a per-kilogram rung, which would leave these rows on their per-unit values.
+
+**Coverage after** (positive reported non-sale uses; pinned in
+`test_coverage_price_implied_kilograms_and_the_gap_are_pinned`):
+
+| | valued | kilograms | largest unvalued classes |
+|---|---|---|---|
+| Mali 2021-22 | 7,663 of 9,317 (82.2%) | 7,620 (81.8%) | other unit, no kg 879; no sale in state 705; catch-all 55 |
+| Burkina Faso 2021-22 | 10,321 of 12,212 (84.5%) | 7,198 (58.9%; was 987) | catch-all 883; other unit, no kg 766; no sale in state 203 |
+| Ethiopia 2011-12 | 14,652 of 14,709 (99.6%) | 14,709 (100%) | low Site Q 39; never sold 18 |
+| Ethiopia 2013-14 | 23,226 of 23,312 (99.6%) | 23,233 (99.7%) | unusable unit 63; other unit 15 |
+| Ethiopia 2015-16 | 17,769 of 19,540 (90.9%) | 14,991 (76.7%) | other unit, no kg 1,290; catch-all 375 |
+| Ethiopia 2018-19 | 12,579 of 15,117 (83.2%) | 8,547 (56.5%) | other unit, no kg 1,886; catch-all 554 |
+| Ethiopia 2021-22 | 9,775 of 11,342 (86.2%) | 7,779 (68.6%) | other unit, no kg 1,165; catch-all 352 |
+
+Thin national rungs: Mali 478, Burkina 1,612, Ethiopia 208 / 268 / 2,718 / 2,983 / 1,629.
+
+**The gross-output gap after** (2021-22; pinned):
+
+| | population | crops | value full / partial / none | kg full / partial / none | parts unvalued |
+|---|---|---|---|---|---|
+| Mali | one-unit | 3,360 | 2,796 / 12 / 552 | 2,795 / 28 / 537 | 1,125 of 6,756 |
+| Mali | multi-unit | 1,168 | 852 / 261 / 55 | 823 / 298 / 47 | 456 of 3,103 |
+| Burkina | one-unit | 3,952 | 3,372 / 55 / 525 | 2,441 / 220 / 1,291 | 793 of 7,573 |
+| Burkina | multi-unit | 2,257 | 1,508 / 630 / 119 | 830 / 837 / 590 | 1,031 of 5,854 |
+
+- Mali's multi-unit crops were 854 / 259 / 55 before the merge: the 10 catch-all rows move 2
+  crops from full to partial (451 -> 456 unvalued parts).  All 3,360 one-unit crops still
+  equal crop_production's derived harvest, and Burkina's 3,952 too.
+- Burkina's value classes do not move: price-implied kilograms value no new row.  Its
+  multi-unit parts with kilograms go 853 -> 3,347 of 5,854.
+- The kilograms on unvalued multi-unit parts are 0.77% of the parts' kilograms in Mali and
+  8.98% in Burkina (0.01% before).  105,208 of Burkina's 105,258 kg are one use: household
+  345035 stored 1,500 `Sac gros` of groundnut, which Site Q flags (`quantity_implausibly_high`),
+  so it is not valued; its kilograms are served, as Site Q changes no served value.
+
+**Cost.**
+Process CPU time, three repeats in one process after a first call (`scripts-cdb/s5_time.py`,
+steps `cdb-s5-c5f7e` at the merge and `cdb-s5-ca92c` at `a92c079e2`, run one after the other):
+
+| | valued, merge | valued, head | default |
+|---|---|---|---|
+| Mali | 0.63-0.78 s | 0.74-0.89 s | 0.26-0.27 s |
+| Burkina Faso | 0.82-0.91 s | 0.93-1.04 s | 0.31 s |
+| Ethiopia | 7.51-7.58 s | 7.95-8.09 s | 2.60-2.78 s |
+
+So the rung adds about 0.1 s in Mali and Burkina and 0.45 s in Ethiopia.  Earlier wall-clock
+figures (1.3-3.6 s) were taken with other steps running and are withdrawn.  Default calls do
+not run it.
+
+**Hashes** (hashprobe, 563 tables / 2,365 waves / 47 btf / 38 fwimp):
+- `b2b59c8f1` (GitHub development) -> `2ad14d193`: 51 tables and 51 waves move, Mali 25 and
+  Burkina 26: the Q7 (a) harvest columns accepted in §7.  0 btf, 0 fwimp.
+- `5f7e0a070` (the merge) -> `2ad14d193`: 0 / 0 / 0 / 0.  The wiring is read-path only.
+
+**Tests and mutants:**
+- Unit tier of `tests/test_gh2015_crop_valuation.py` at `a92c079e2`: 35 passed.  Five
+  price-implied tests and the shipped-join test are new.
+- Unit mutants (`scripts-cdb/mutants_s5.sh unit`, step `cdb-s5-mu`): 14 of 14 killed.
+  - P1: sales take the rung.
+  - P2: states pooled.
+  - P3: F4 sales donate.
+  - P4: the rung ranks above a shipped table.
+  - P5: reference sales keep their unit.
+  - P6: pooling is judged on the use's own state only.
+  - P7: `no_offer` counts refused rows.
+  - P8: the inputs' numbers are crossed.
+  - P9: the sale value is not read.
+  - P10: no country for the guards.
+  - P11: the sale's state is dropped.
+  - P12: `price_implied` is not accepted.
+  - S1 and S4 (the shipped mutants of §8, re-pointed at the new code).
+- Data mutants (`mutants_s5.sh data`, step `cdb-s5-md`): 2 of 2 killed (PD1: the rung not
+  wired, killed by the Burkina pin; PD2: the catch-all names not read, killed by the Mali and
+  Ethiopia pins).  Its baseline, the pinned test on all three countries at `a92c079e2`, passes
+  (3 passed).
+- Delivered and listed tests on root `cdb-s5-root` (step `cdb-s5-del` at `a6eeb264e`): FILLDEL
+- Config tier (`-m 'not requires_s3'`, step `cdb-s5-cfg` at `a6eeb264e`): FILLCFG.
+  `api_surface_audit --kwargs --strict` rc 0 and `gen_data_method_docs.py --check` rc 0.
+
+### Draft PR body (unposted; revised after #2261 merged and Q8-5)
 
 Title: crop_disposition: value every use at its own sale prices, check gross output, screen it with Site Q, record the uses asked
 
-Resolves #2015, resolves #2263, resolves #2264.
+Resolves #2015, #2263, #2264.
 
 Stage 1 (#2237, the uses exposed) merged as `e697fc21f`.  This branch carries GitHub
-development `e4b80dc3b`.  Merge it after #2261 (ruling Q2 (a)); it then reads #2261's
-catch-all list by name.  Rulings @ligon 2026-12-22: Q1-Q8, of which Q3, Q5 and Q8-1 to
-Q8-4 came later the same day (Q8-5 open).  Ledger:
-`.coder/ledger/sweep-crop-disposition-value-20261222.md`, §6 (design), §7 (build) and §8
-(rulings Q3 / Q5 / Q8 and the second build).
+development `b2b59c8f1` (#2261, #2268, #2248), merged with no conflict, and reads #2261's
+price-implied rung and catch-all units by name.  Ledger:
+`.coder/ledger/sweep-crop-disposition-value-20261222.md`: §6 design, §7 first build, §8
+rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied kilograms.
+
+**Rulings** (@ligon, 2026-12-22):
+- Q1 (a): opt-in `crop_disposition(valuation='sale_price')`, at read time, on `Country` and
+  `Feature`.
+- Q2 (a): #2261's price-implied kilograms for uses in a unit that states no mass.
+- Q3 (a): no state-conversion rung.
+- Q4 (a): `v` -> `District` -> `Region` -> national at 10 sales.  A national median of fewer
+  than 10 serves under its own key.
+- Q5: no food-purchase rung.
+- Q6 (a)+(b): a use Site Q flags is not valued, and is counted.  A sale flagged on
+  `Quantity`, `Quantity_kg` or `Value` never donates.  An F4 sack sale donates no price per
+  kilogram.
+- Q7 (a)+(i): record-level harvest flags.  The gross-output gap is the unvalued remainder.
+- Q8: Ethiopia is valued too.  Site Q screens `Quantity`, `Quantity_kg` and `Value` (upper
+  tail) and `Quantity`, `Quantity_kg` (lower tail), never `Percent`.
+  - Q8-1: the caller passes shipped factors.
+  - Q8-2: W5's Q12 Birr over the quantity sold is the sale price.
+  - Q8-3: W2/W3 planned uses are valued as recorded.
+  - Q8-4: section 12 sales donate in W1-W3.
+  - Q8-5: `gross_output_check` covers Mali and Burkina and reports Ethiopia as not
+    applicable.
+- Accepted as built:
+  - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
+  - a `contradicts-gate` use is neither valued nor a donor;
+  - a `blank` or `contradicts-gate` use leaves the gross totals NA.
 
 **Valuation (#2015), opt-in.**  `Country(c).crop_disposition(valuation='sale_price')`, and
 `Feature('crop_disposition')(valuation='sale_price')`, serve a kilogram and a value on
-every use row the survey's own crop sales can price (ruling Q1 (a)).  The default call is
-unchanged, frame for frame.  The new module `lsms_library/crop_valuation.py` runs after
-`_finalize_result`, so it is in no build fingerprint.
+every use row the survey's own crop sales can price.  The default call is unchanged, frame
+for frame.  The new module `lsms_library/crop_valuation.py` runs after `_finalize_result`,
+so it is in no build fingerprint.
 
 - Kilograms, in order:
   - the instrument's own (`survey_kg`);
   - with `shipped_factors=`, a factor table the caller passes (`shipped`,
-    `::crop_disposition::kg-shipped-factor`, ruling Q8-1; never by default);
+    `::crop_disposition::kg-shipped-factor`; never by default);
   - the mass the unit states, or the country's `u_kg`, through `harvest_kg_factors`'
     `metric` layer (`::crop_disposition::kg-stated-mass`);
+  - on a use only, the price-implied mass from #2261's rung (`price_implied`,
+    `::crop_disposition::kg-price-implied`; below);
   - `0` beside a recorded 0;
   - else none.
-  #2261's price-implied kilograms are wired once #2261 merges (Q2 (a)).  Until then such
-  rows are counted.
 - Value, in order:
   - the served value, where there is one;
   - the household's own sales of the crop in the same state, per unit, then per kilogram;
   - the median price of sales of the crop in the same state, per unit and then per
     kilogram, at the finest of `v` -> `District` -> `Region` -> national holding 10 sales
-    (Q4 (a), through `median_price_valuation`);
+    (through `median_price_valuation`);
   - a national median of fewer than 10 sales, under its own key.
   States are never pooled.
-- Six value keys and two kilogram keys are registered as framework derivations.  They are
+- Six value keys and three kilogram keys are registered as framework derivations.  They are
   listed in `attrs['derivations']` on valued calls only.  Per row: `KgSource`,
   `ValuationSource`, `valuation_level` and `valuation_withheld` (the reason a row stays NA).
   Per call: `attrs['crop_disposition_valuation']`, carried through `Feature()`.
-- Donors (Q6, Q8-4):
+- Donors:
   - A sale Site Q flags on `Quantity`, `Quantity_kg` or `Value` never donates, and a use
     Site Q flags is not valued (counted).
   - A sale with the F4 sack signature donates no price per kilogram (Mali: 41 sales; 15
@@ -1103,25 +1348,101 @@ unchanged, frame for frame.  The new module `lsms_library/crop_valuation.py` run
   - In Ethiopia W1-W3, the section 12 sales `crop_production` serves (`reported:s12:`)
     donate too: 1,780 / 1,047 / 1,205 priced.  They add no use rows, and a sale
     `crop_production`'s Site Q flags donates nothing (0 / 2 / 1).
-- Coverage, positive consumed / given / stored uses valued:
-  - Mali 2021-22: 7,673 of 9,317 (82.4%).
-  - Burkina Faso 2021-22: 10,321 of 12,212 (84.5%).
-  - Ethiopia W1-W5: 99.6%, 99.6%, 92.4%, 86.3%, 88.6%.
-  The largest unvalued class everywhere is a crop sold in the use's state but not in its
-  unit, on a use with no kilograms: Mali 924, Burkina 1,649, Ethiopia 1,246-1,971 per wave
-  from W3.  These are #2261's rows.  The share valued at a national median of fewer than 10
-  sales is Mali 5.2%, Burkina 14.3%, Ethiopia 1.4% / 1.1% (W1 / W2) and 18-25% (W3-W5).
-  That rung's hold-out accuracy is the lowest (Mali 31%, Burkina 42%, Ethiopia 40% within
-  x1.25), which is why it has its own keys.  Per-wave and per-use counts are in each
-  country's CONTENTS.org.
-- Cost, warm, valued call against a repeated default call:
-  - Mali: 0.85 s against 0.34-0.47 s.
-  - Burkina: 0.76 s against 0.38-0.48 s.
-  - Ethiopia: 6.5 s against 2.4 s, repeated in one process.  In a fresh process the first
-    calls take 10.3-10.5 s and 5.6 s.  The W1-W3 `crop_production` read for the section 12
-    donors adds 1.2-1.5 s of that.
+- Coverage, positive consumed / given / stored uses valued (pinned in
+  `test_coverage_price_implied_kilograms_and_the_gap_are_pinned`):
 
-**Shipped factors (ruling Q8-1).**  `crop_disposition(valuation='sale_price',
+  | | valued | own sale | thin national | largest unvalued classes |
+  |---|---|---|---|---|
+  | Mali 2021-22 | 7,663 of 9,317 (82.2%) | 1,335 | 478 | other unit, no kg 879; never sold in the state 705; catch-all 55 |
+  | Burkina Faso 2021-22 | 10,321 of 12,212 (84.5%) | 2,095 | 1,612 | catch-all 883; other unit, no kg 766; never sold in the state 203 |
+  | Ethiopia 2011-12 | 14,652 of 14,709 (99.6%) | 3,487 | 208 | Site Q low 39 |
+  | Ethiopia 2013-14 | 23,226 of 23,312 (99.6%) | 6,640 | 268 | unusable unit 63 |
+  | Ethiopia 2015-16 | 17,769 of 19,540 (90.9%) | 3,882 | 2,718 | other unit, no kg 1,290; catch-all 375 |
+  | Ethiopia 2018-19 | 12,579 of 15,117 (83.2%) | 2,992 | 2,983 | other unit, no kg 1,886; catch-all 554 |
+  | Ethiopia 2021-22 | 9,775 of 11,342 (86.2%) | 3,658 | 1,629 | other unit, no kg 1,165; catch-all 352 |
+
+  The thin national rung has the lowest hold-out accuracy (Mali 31%, Burkina 42%, Ethiopia
+  40% within x1.25), which is why it has its own keys.  Per-wave and per-use counts are in
+  each country's CONTENTS.org.
+- Cost, warm, process CPU time over three repeats in one process (node shared; compare
+  within a row):
+
+  | | valued | default |
+  |---|---|---|
+  | Mali | 0.74-0.89 s | 0.26 s |
+  | Burkina Faso | 0.93-1.04 s | 0.31 s |
+  | Ethiopia | 7.95-8.09 s | 2.60-2.78 s |
+
+  Price-implied kilograms are about 0.1 s of that in Mali and Burkina and 0.45 s in
+  Ethiopia.  Ethiopia's W1-W3 `crop_production` read for the section 12 donors is about
+  1.2-1.5 s of a first call.
+
+**Price-implied kilograms (Q2 (a), #2261).**  A use in a unit that states no mass, with no
+kilograms from the instrument, a stated mass or a caller's table, may take kilograms from
+`harvest_kg_factors(price_implied=True)`.  The kilograms are then valued like any others.
+- One call to #2261's rung, with its ruled guards: catch-all units, the 250 kg cap, carts to
+  682 kg, granaries uncapped, and a refused weight never replaced.  Nothing is copied.
+- Rank: below `shipped` and `metric`, as in `harvest_kg`.  The rung serves only rows every
+  layer above left without kilograms, and a shipped offer the screen rejected refuses it
+  (`refused_evidence`).  No reason was found to rank it otherwise.
+- The reference sales are the valuation's donors, less the F4 sales.  A sale never takes
+  the rung, so it never donates a price per kilogram computed from its own price per unit.
+- States: the first cell is crop, state and unit (`t,j,state,u`).  The second, `t,j,u`,
+  pools states.  It is accepted only where neither the use nor any of the wave's sales of the
+  crop records a state, which means Ethiopia.  Elsewhere it is refused and counted
+  (`state_pooled`).
+- Per wave, `attrs[...]['price_implied_kg']`: `asked` = `served` (by cell) + `refused` (by
+  reason) + `no_offer`.  `valuation_inputs` gains the rung's numbers on the rows it served.
+
+| | asked | served | refused | no offer |
+|---|---|---|---|---|
+| Mali 2021-22 | 1,697 | 0 | `state_pooled` 63 | 1,634 |
+| Burkina Faso 2021-22 | 11,225 | 6,211 (`t,j,state,u`) | `state_pooled` 753 | 4,261 |
+| Ethiopia 2013-14 | 79 | 0 | | 79 |
+| Ethiopia 2015-16 | 10,518 | 5,969 (`t,j,u`) | `catch_all` 79 | 4,470 |
+| Ethiopia 2018-19 | 8,184 | 1,614 (`t,j,u`) | `catch_all` 92 | 6,478 |
+| Ethiopia 2021-22 | 4,885 | 1,322 (`t,j,u`) | `catch_all` 65 | 3,498 |
+
+- Burkina's factors equal `crop_production`'s own rung in all 16 cells where it offers one
+  (5,987 rows).  In the other 3 cells (224 rows) `crop_production` has no harvest row.
+- Ethiopia: 91 of 110 cells are equal (8,356 of 8,905 rows).  11 differ (ratio 0.82-1.52,
+  286 rows) and 8 have no `crop_production` offer (263 rows).  The two read different
+  sales: `crop_disposition`'s sold rows (W5: Q12, sales paid in goods included, Q8-2) and
+  `crop_production`'s own sale columns.  16 of the 19 cells are W5.
+- No use is newly valued, and none loses a value.
+
+**The catch-all units are in effect.**  Uses in `Autre` (Mali), `Autre` / `Autres (à
+préciser)` (Burkina) and `Other (Specify)` (Ethiopia) are no longer priced per unit.
+- Mali: 10 uses valued before are now unvalued (7 own sale, 3 thin; 35,073 FCFA).
+- Ethiopia: 1,034 (W3 294, W4 469, W5 271; 629 on the thin rung; 1.60M Birr).
+- Burkina: 0.
+- No other value or kilogram moves.  The withheld class of rows already unvalued moves from
+  "other unit" to `unit_catch_all_no_kg`: Mali 45, Burkina 883, Ethiopia 248.
+- Ethiopia W2's 239 catch-all uses carry kilograms and are still priced per kilogram.
+
+**Review: price-implied kilograms move values on 3,157 rows that were already valued.**  A
+use with kilograms becomes eligible for the per-kilogram rungs.  The ruled order (Q4) puts
+the household's own price per kilogram before a median per unit, and a 10-sale median per
+kilogram before a thin median per unit.
+
+| | rows that change rung | values changed | their total, before -> after |
+|---|---|---|---|
+| Burkina Faso | 523 | 514 | 17.13M -> 25.29M FCFA (wave total +1.0%) |
+| Ethiopia 2015-16 | 1,832 | 1,030 | 693,222 -> 683,729 Birr |
+| Ethiopia 2018-19 | 541 | 194 | 162,867 -> 152,472 Birr |
+| Ethiopia 2021-22 | 261 | 213 | 1,116,978 -> 946,620 Birr |
+
+- Burkina, thin per unit -> 10-sale median per kilogram (106 rows): every value rises,
+  1.07-1.57x, median 1.33.
+- Burkina, median per unit -> own sale per kilogram (393): median 1.04, but 56 more than
+  double, so the total rises 64%.
+- In Ethiopia the median ratio is 1.00 in W3 and W4 and 0.88 in W5.
+
+This is the ruled order, built as ruled.  The alternative is to let price-implied kilograms
+serve kilograms only and never open a per-kilogram rung, which would leave these rows on
+their per-unit values.  That is not built.
+
+**Shipped factors (Q8-1).**  `crop_disposition(valuation='sale_price',
 shipped_factors=table)` takes a table as `harvest_kg(shipped_factors=)` does.  The gate
 refuses it:
 - on any other table (`TypeError`);
@@ -1130,38 +1451,45 @@ refuses it:
 The table joins on the keys it names among `t`, `j` / `crop`, `u` and `condition`.  A table
 keyed on `country` serves only the countries it lists, so through `Feature` one table can be
 passed for all.  A table with no `country` key is joined to every country, and a country it
-matches nothing in is warned (`ShippedFactorWarning`).
+matches nothing in is warned (`ShippedFactorWarning`).  A sale read only for its price
+joins no table.
 
 With Ethiopia's WB tables, `ethiopia.crop_conversion_factors(by_code=False)`:
 - 57,424 rows take `shipped` kilograms (W2-W5).
 - 35,495 of them had a stated mass, whose kilograms are unchanged (116 `Gram` rows move by
   5e-8).  21,929 had none.
-- "Sold in another unit, no kilograms" falls 4,604 -> 1,238.
-- W3-W5 coverage is 98.6% / 95.3% / 96.0%.
+- `price_implied` serves 535 rows the table leaves without kilograms.
 - Per-kg hold-out accuracy falls (Region 59.2% -> 50.8%), because sales whose kilograms come
   from the table become donors.  This is why the factors are the caller's choice and not a
   default.
 
-**Gross-output check (#2015).**  `crop_valuation.gross_output_check(valued,
-crop_production=None)` adds the valued uses up per household-crop.  It classes each as
+**Gross-output check (#2015, Q7, Q8-5).**  `crop_valuation.gross_output_check(valued,
+crop_production=None)` adds up the valued uses per household-crop.  It classes each crop as
 fully, partly or not valued, in kilograms and in value.  It reads #2015's population from
-two new record-level columns, `harvest_finished` and `harvest_recorded` (Q7 (a), from
-`s16c`).  Its tests pin the cases: a gate-no use gives 0, and a coded or gate-yes-blank use
-leaves the totals NA.
+two new record-level columns, `harvest_finished` and `harvest_recorded` (from `s16c`).  A
+gate-no use gives 0.  A coded, gate-yes-blank, `blank` or `contradicts-gate` use leaves the
+totals NA.
 
-| | one-unit crops | equal to crop_production's derived harvest | multi-unit crops | full / partial / none |
-|---|---|---|---|---|
-| Mali 2021-22 | 3,360 | 3,360 | 1,168 | 854 / 259 / 55 |
-| Burkina Faso 2021-22 | 3,952 | 3,952 | 2,257 | 1,508 / 630 / 119 |
+| 2021-22 | one-unit crops | equal to crop_production's derived harvest | multi-unit crops | value full / partial / none | uses unvalued |
+|---|---|---|---|---|---|
+| Mali | 3,360 | 3,360 | 1,168 | 852 / 261 / 55 | 456 of 3,103 |
+| Burkina Faso | 3,952 | 3,952 | 2,257 | 1,508 / 630 / 119 | 1,031 of 5,854 |
 
-The gap for the multi-unit crops is the unvalued remainder (Q7 (i)): Mali 451 of 3,103
-uses, Burkina 1,031 of 5,854, by native unit in each CONTENTS.org.  Ethiopia has no
-harvest-finished question, and the check refuses it pending ruling Q8-5.
+- The kilograms on unvalued uses are 0.77% of the multi-unit crops' kilograms in Mali and
+  8.98% in Burkina.  In Burkina, 105,208 of the 105,258 kg are one stock Site Q names (1,500
+  `Sac gros` of groundnut).
+- Burkina's multi-unit uses with kilograms go 853 -> 3,347 with price-implied kilograms.
+- Mali's 10 catch-all uses move 2 crops from full to partial.
+- **Ethiopia is not applicable (Q8-5).**  The check returns no Ethiopia rows, warns
+  `GrossOutputNotApplicableWarning` and records three reasons in
+  `attrs['crop_gross_output_not_applicable']`: W1 asks no consumption, W2/W3 uses include
+  planned ones, and no wave records whether the harvest was finished.  It does not raise.
+  A `Feature` frame checks Mali and Burkina and reports Ethiopia.
 
 **Site Q (#2263).**  `crop_disposition` joins `quantity_audit`'s screen:
 - upper tail: `Quantity`, `Quantity_kg` and `Value`;
 - lower tail: `Quantity` and `Quantity_kg`;
-- never `Percent` (Q8).
+- never `Percent`.
 Its ladder is `(t, use, u, j)` -> `(t, use, u)` -> `(t, use)`, so uses are never pooled.  It
 is report-only; on default reads it names:
 
@@ -1182,8 +1510,9 @@ A valued call reads other tables, and their strict levers apply to it:
 - Under `LSMS_GRAIN_STRICT=1`, the same call raises `GrainCollapseError` from the geography
   ladder's `cluster_features` read.
 - Default calls, and a valued 2018-19 call, do not raise under either lever.
-- A failed donor read fails the call; it is never read as "no donors".  Cost: 25-36 ms per Mali or Burkina
-read, about 0.33 s per Ethiopia read (310,184 rows).
+- A failed donor read fails the call; it is never read as "no donors".
+Site Q costs 25-36 ms per Mali or Burkina read and about 0.33 s per Ethiopia read (310,184
+rows).
 
 **The uses each wave asks (#2264).**  `countries/{Mali,Burkina_Faso,Ethiopia}/_/
 crop_disposition_uses.yml` record each use's question and gate per wave, from the
@@ -1193,24 +1522,22 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 `crop_disposition.EHCVM2_USES`) and to the served `(t, use)`.
 
 **Cache.**
-- The two harvest columns are a build change in Mali's and Burkina's 2021-22 `mapping.py`,
-  so both countries re-warm: 51 of 562 `_table_cache_hash` (Mali 25, Burkina 26, every table
-  of each) and 51 of 2,357 `Wave._input_hash`.  0 of 46 `build_transforms_fingerprint` and
-  0 of 38 `framework_imports_fingerprint` move (Q7 (a) accepted this).
-- Site Q, the uses record, the valuation, `shipped_factors=` and the section 12 donors move
-  nothing: 0 of 563, 0 of 2,365, 0 of 47 and 0 of 38 at the head against the development
-  merge.
+- Against GitHub development `b2b59c8f1`: 51 of 563 `_table_cache_hash` move (Mali 25,
+  Burkina 26, every table of each) and 51 of 2,365 `Wave._input_hash`.  0 of 47
+  `build_transforms_fingerprint` and 0 of 38 `framework_imports_fingerprint`.  This is the
+  two harvest columns in Mali's and Burkina's 2021-22 `mapping.py`, which Q7 (a) accepted.
+- Everything else (Site Q, the uses record, the valuation, `shipped_factors=`, the section
+  12 donors, Q8-5 and price-implied kilograms) moves nothing: 0 / 0 / 0 / 0 at the head
+  against this branch's merge of `b2b59c8f1`.
 - Cold, every other Mali, Burkina and Ethiopia table is frame-equal to base.
 
 **Tests.**  `tests/test_gh2015_crop_valuation.py`, `tests/test_gh2263_crop_disposition_site_q.py`
 and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and delivered tests
-(`requires_s3`) on the three countries.
-- The delivered tiers pass on a warm root.
-- The whole config tier passes: 21,715 passed, 43 skipped, 4 xfailed.
-- Mutants: 33 in the first round (25 unit, 8 data), all killed (D4 after a same-state
-  assertion was added).  15 more for `shipped_factors=` and the section 12 donors (13 unit,
-  2 data), all killed.  The first round's 33 were re-run at the head, and all are still
-  killed (D4 by the test that holds its same-state assertion).
+(`requires_s3`) on the three countries.  A delivered test pins coverage, the price-implied
+record and the gross-output gap.
+- RESULTS_PLACEHOLDER
+- Mutants: 33 in the first round, 15 for `shipped_factors=` and the section 12 donors, and 16
+  for price-implied kilograms (14 unit, 2 data), all killed.
 - `valuation=` works under `assume_cache_fresh`, `market=` and the make backend, and it
   prices before `labels=` renames `j`.
 
@@ -1222,33 +1549,7 @@ and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and 
 Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit_no_kg`,
 `no_sale_of_crop`.
 
-**Still to come:** #2261's price-implied kilograms and catch-all units (Q2 (a)), and
-Ethiopia's gross-output check (Q8-5).
-
-**Catch-all units are priced per unit until #2261 merges.**  #2261 defines the list
-(`PRICE_IMPLIED_CATCH_ALL_UNITS`).  This branch reads it by name and does not copy it, so
-today a use in `Autre` / `Other (Specify)` is priced from other households' sales in the
-same catch-all label.  These rows are valued that way now and become unvalued
-(`unit_catch_all_no_kg`) when #2261 merges:
-- Mali: 10 (`Autre`; 7 own sale, 3 thin national).
-- Burkina: 0 (no sale in a catch-all unit).
-- Ethiopia: 1,034 (`Other (Specify)`; W3 294, W4 469, W5 271; 629 of them on the thin
-  national rung).
-Rows in a catch-all unit priced per kilogram (Ethiopia W2, 239) are not counted here.
-
-**Ethiopia, by ruling Q8-2 to Q8-4:**
-- W5's Q12 Birr (in-kind sales included) over the quantity sold is the sale price, and
-  `paid_in_kind` is valued like any other use.
-- W2/W3 uses, worded "was (or will be)", are valued as recorded; the assumption says so.
-- Section 12 sales donate in W1-W3.  W2 gains 16 valued uses and W3 56, and 57 / 10 thin
-  values move to a 10-sale cell; W4/W5 are unchanged.
-
 **Choices made here, for review.**
-- The thin national rungs rank below every 10-sale cell, the per-kilogram ones included.
-- A `contradicts-gate` use is neither valued nor a donor (Ethiopia 116 rows; none in
-  EHCVM).
-- In the gross-output check, a `blank` or `contradicts-gate` use leaves the totals NA, as a
-  coded one does.
 - A `shipped_factors` table keyed on `country` serves only the countries it lists.  A table
   with no `country` key is offered to every country in a `Feature` call, and a country it
   matches nothing in is warned.
@@ -1260,6 +1561,13 @@ Rows in a catch-all unit priced per kilogram (Ethiopia W2, 239) are not counted 
 - A household's own section 12 sale is a sale like any other.  It can serve that
   household's own-sale rung for the crop.  The rung keys on household, crop, state and unit,
   not on the section the sale came from.
+- Price-implied kilograms:
+  - The state-pooling `t,j,u` cell is accepted only where no state is recorded (my reading
+    of Q3 (a)); Mali and Burkina refuse it (63 and 753 uses).
+  - The reference sales are the valuation's donors less the F4 sales.
+  - A sale never takes price-implied kilograms.
+  - They open the per-kilogram rungs, which moves values on 3,157 already-valued rows (the
+    review section above).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
@@ -1274,24 +1582,14 @@ Rows in a catch-all unit priced per kilogram (Ethiopia W2, 239) are not counted 
    belongs in `cluster_features` is a Mali question, not this lane's.
 3. **Site Q's cost on Ethiopia** (0.33 s, 10-14% of a warm read).  Acceptable by the Uganda
    `crop_production` precedent (7%); noted in case it matters.
-4. **When #2261 merges:**
-   - Merge it here.
-   - Wire its `price_implied` rung for use rows in a unit that states no mass (Q2 (a)).
-   - The catch-all units take effect by name: Mali 10 and Ethiopia 1,034 rows stop being
-     valued per unit; Burkina 0.
-   - Re-measure coverage and the gross-output gap, which are not pinned in tests for that
-     reason.
-   - Decide where price-implied ranks against a caller's `shipped`: `harvest_kg`'s order
-     puts `shipped` first.
-5. **Ethiopia's gross-output check (Q8-5, with the maintainer).**  `gross_output_check`
-   refuses Ethiopia.  The proposal is to report it as not applicable: W1 asks no
-   consumption, W2/W3 uses include planned ones, and there is no harvest-finished record.
-6. **The three choices made here** (PR body, "Choices made here"):
-   - the thin rungs' order (rows on a thin rung: Mali 481, Burkina 1,742, Ethiopia 208 /
-     268 / 4,602 / 3,759 / 2,059);
-   - `contradicts-gate` neither valued nor a donor (Ethiopia 116 rows, EHCVM 0);
-   - `blank` and `contradicts-gate` leave gross totals NA (0 EHCVM crops today: no EHCVM use
-     is either; it matters only once Q8-5 rules).
+4. **Done (§9): #2261 merged and wired.**  Price-implied kilograms serve uses (Burkina 6,211,
+   Ethiopia 8,905, Mali 0); the catch-all names took effect (Mali 10, Ethiopia 1,034 rows
+   unvalued; Burkina 0); coverage and the gap are re-measured and pinned; the rung ranks
+   below `shipped` and `metric`.  Open for review: the 3,157 already-valued rows whose value
+   moves because price-implied kilograms open the per-kilogram rungs.
+5. **Ruled (Q8-5), built (§9):** Ethiopia is reported not applicable by `gross_output_check`.
+6. **Ruled (accepted as built, 2026-12-22):** the thin rungs' order, `contradicts-gate`
+   neither valued nor a donor, and `blank` / `contradicts-gate` leaving gross totals NA.
 7. **`crop_code` is not served on `crop_disposition`,** so Ethiopia's by-code WB table
    (`crop_conversion_factors()`'s default) cannot join it.  The caller passes
    `by_code=False`, and the error says so.  Serving `crop_code` would be a build change to

@@ -6996,13 +6996,41 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   (12,000 kg of bananas and 3,225 quintals of coffee sold).  =Quantity_kg=: 1 in 2013-14
   (8,500 kg of maize seed in =Kunna=).  Every wave raises under =LSMS_QUANTITY_STRICT=1=.
 - *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=), ladder =v= ->
-  =District= -> =Region= -> national.  Positive non-sale uses valued: 2011-12 14,652 of 14,709
-  (99.6%), 2013-14 23,210 of 23,312 (99.6%), 2015-16 18,007 of 19,540 (92.2%), 2018-19 13,048
-  of 15,117 (86.3%), 2021-22 10,046 of 11,342 (88.6%).  W1 and W2 record kilograms on almost
-  every use, so the per-kilogram ladder reaches them; from W3 the largest unvalued class is a
-  crop sold in the use's state but in another unit, on a use with no kilograms (1,246 to 1,971
-  per wave).  A national median of fewer than 10 sales values 18-25% of the uses from W3, 1.4%
-  before.  The 116 =contradicts-gate= uses (60, 55, 1) are neither valued nor donors.
+  =District= -> =Region= -> national.  Positive non-sale uses valued, with the section 12
+  donors and #2261's catch-all name: 2011-12 14,652 of 14,709 (99.6%), 2013-14 23,226 of
+  23,312 (99.6%), 2015-16 17,769 of 19,540 (90.9%), 2018-19 12,579 of 15,117 (83.2%), 2021-22
+  9,775 of 11,342 (86.2%).  W1 and W2 record kilograms on almost every use, so the
+  per-kilogram ladder reaches them; from W3 the largest unvalued class is a crop sold in the
+  use's state but in another unit, on a use with no kilograms (1,165 to 1,886 per wave), then
+  the catch-all unit (352 to 554).  A national median of fewer than 10 sales values 14-20% of
+  the uses from W3 (2,718 / 2,983 / 1,629), 1.1-1.4% before.  The 116 =contradicts-gate= uses
+  (60, 55, 1) are neither valued nor donors.
+- *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
+  - #2261 names =Other (Specify)= this country's catch-all unit, and the valuation reads that
+    name.  An =Other (Specify)= use is no longer priced per unit: 1,034 uses valued before are
+    now unvalued, 294 / 469 / 271 in W3-W5 (215,789 / 484,803 / 903,924 Birr; 629 of
+    them at a thin national median).  248 more move from "another unit" to the
+    catch-all class (W2 1, W3 81, W4 85, W5 81).  W2's catch-all uses carry kilograms and are
+    priced per kilogram, as before.
+  - A use in a unit that states no mass may take =price_implied= kilograms from
+    =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
+    Ethiopia records no crop state, so the cell is the crop and unit (=t,j,u=).  Served: W3
+    5,969 of 10,518 uses without kilograms, W4 1,614 of 8,184, W5 1,322 of 4,885 (W2 0 of 79).
+    Refused as the catch-all: 79 / 92 / 65.  Largest units: =Madaberia/Nuse/Shera/Cheret=
+    Medium 4,501 rows (median 54 kg, 5-100 by crop), Small 1,205 (42.5 kg), Large 868 (85.6
+    kg); =Tasa/Tanika/Shember/Selemon= Medium 778 (0.93 kg), Large 462 (2.67 kg).
+  - Against =crop_production='s own price-implied rung: of 110 cells (8,905 rows), 91 give
+    the same factor (8,356 rows), 11 differ (ratio 0.82-1.52, 286 rows) and in 8 (263 rows)
+    =crop_production= offers none.  16 of the 19 are W5.  The two read different sales: this
+    table's sold rows (W5: 2,742 priced, Q12's Birr including sales paid in goods, ruling
+    Q8-2), and =crop_production='s own sale columns (W5: 2,587).
+  - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
+    ruled order puts a 10-sale median per kilogram before a thin median per unit, and the
+    household's own price per kilogram before a median per unit.  Valued uses that move,
+    W3 / W4 / W5: thin per unit -> median per kilogram 1,666 / 524 / 228; median per unit ->
+    own per kilogram 145 / 11 / 17; thin per unit -> own per kilogram 21 / 6 / 16.  Values
+    change on 1,030 / 194 / 213 of them: 693,222 -> 683,729, 162,867 -> 152,472 and 1,116,978
+    -> 946,620 Birr.  On the W5 thin -> median per kilogram moves the median ratio is 0.88.
 - *Q8 rulings* (@ligon 2026-12-22).  W5's Q12 value over the quantity sold is the sale's
   price, sales paid in goods included, and =paid_in_kind= (Q19) is valued like any other use
   (Q8-2).  W2/W3's uses, asked as what "was (or will be)" used, are valued as recorded; the
@@ -7040,7 +7068,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     and 2,615 sales.
   - "Sold in another unit, no kilograms" falls from 4,604 to 1,238.
   - Coverage: W3 98.6%, W4 95.3%, W5 96.0% (from 92.4 / 86.3 / 88.6%).  The thin national
-    rung falls to 498 / 1,179 / 944.
+    rung falls to 498 / 1,179 / 944.  (Measured before #2261's catch-all name.)
+  - With the table, =price_implied= serves the 535 rows it leaves without kilograms (W3 92, W4
+    51, W5 392); the table's counts above do not change.
   - Caveat from the design: sales that take their kilograms from the table join the per-kg
     donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
     62.3%).
@@ -7078,6 +7108,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - Site Q adds about 0.33 s to every read of the table.
   - Repeated in one process: a default call takes 2.4 s, a valued call 6.5 s, and a valued
     call with the donors switched off 5.2-5.3 s.  With the shipped table, 6.9 s.
+  - Re-measured after #2261 merged, as process CPU time over three repeats in one process: a
+    valued call takes 7.5-7.6 s at the merge and 8.0-8.1 s with price-implied kilograms; a
+    default call 2.6-2.8 s.  The node is shared, so compare within a run, not across.
   - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.

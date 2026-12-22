@@ -6063,25 +6063,52 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   (464x below).  Under =LSMS_QUANTITY_STRICT=1= the wave raises.
 - *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=), ladder =v= ->
   =District= -> =Region= -> national.  Of 12,212 positive consumed, given and stored uses,
-  10,321 are valued (84.5%): 1,678 at the household's own sale and 1,742 (14.3%) at a national
-  median of fewer than 10 sales.  Of the other 1,891, 1,649 are a crop sold in the use's state
-  but in another unit, on a use with no kilograms; 203 a crop never sold in the use's state; 38
-  a crop never sold; 1 the stock Site Q names.  The 19 =coded= and 8 =gate-yes-blank= uses are
-  not valued (=not_reported=).  No sale bears the F4 sack signature (its sacks state no mass);
-  the 4 priced sales Site Q names donate nothing.
+  10,321 are valued (84.5%): 2,095 at the household's own sale and 1,612 (13.2%) at a national
+  median of fewer than 10 sales.  Of the other 1,891, 766 are a crop sold in the use's state
+  but in another unit, on a use with no kilograms; 883 are in a catch-all unit (=Autre=,
+  =Autres (à préciser)=); 203 a crop never sold in the use's state; 38 a crop never sold; 1
+  the stock Site Q names.  The 19 =coded= and 8 =gate-yes-blank= uses are not valued
+  (=not_reported=).  No sale bears the F4 sack signature (its sacks state no mass); the 4
+  priced sales Site Q names donate nothing.
+- *Catch-all units and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
+  - #2261 names =Autre= and =Autres (à préciser)= this country's catch-all units, and the
+    valuation reads those names.  No value moves: none of the 883 uses in them was valued.
+    They move from "another unit" to the catch-all class (=unit_catch_all_no_kg=).
+  - A use in a unit that states no mass may take =price_implied= kilograms from
+    =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
+    Of 11,225 uses without kilograms, 6,211 get them, all in a cell of their own crop, state
+    and unit (=t,j,state,u=): =Plat yorouba= 2,923 rows (median 2.78 kg, 2.08-4.18 by crop),
+    =Sac gros= 2,560 (111.1 kg), =Tine= 422 (20.8 kg), =Sac moyen= 306 (56.25 kg).  753 are
+    refused because their cell would pool crop states (=state_pooled=, ruling Q3 (a)); 4,261
+    have no cell.
+  - The factors equal =crop_production='s own price-implied rung in all 16 cells where that
+    rung offers one (5,987 rows).  In the other 3 (=Sésame= and =Soja= shelled in =Plat
+    yorouba=, =Soja= shelled in =Sac moyen=; 224 rows) =crop_production= has no harvest row.
+  - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
+    ruled order puts the household's own price per kilogram before a median per unit, and a
+    10-sale median per kilogram before a thin one per unit.  523 valued uses move:
+    - 393 from the median per unit to the own sale per kilogram: 7.43M -> 12.22M FCFA, median
+      ratio 1.04, 56 more than doubled and 29 more than halved;
+    - 106 from a thin median per unit to a 10-sale median per kilogram: 9.11M -> 12.30M FCFA,
+      every one up 1.07-1.57x (median 1.33);
+    - 24 from a thin median per unit to the own sale per kilogram: 0.72M -> 0.90M FCFA.
+    The wave's valued total goes 790.1M -> 798.3M FCFA (+1.0%).
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,952 one-unit
   crops equal =crop_production='s =harvest-from-dispositions= harvest; the #2202 three, which
   =crop_production= derives over an unknown stock, are outside the filter and have no total
   here.  Of the 2,257 multi-unit crops, 1,508 are fully valued, 630 partly and 119 not at all.
   Their 1,031 unvalued uses hold, in native units, mostly =Autres (à préciser)= (3,702), =Sac
-  gros= (1,780) and =Unité= (1,665).  Only 853 of these crops' 5,854 uses that are not a known
-  zero carry kilograms.
+  gros= (1,780) and =Unité= (1,665).  3,347 of these crops' 5,854 uses that are not a known
+  zero carry kilograms (853 before price-implied kilograms).  The kilograms on unvalued uses
+  are 8.98% of the multi-unit crops' kilograms, and 105,208 of their 105,258 kg are one stock:
+  household 345035's 1,500 =Sac gros= of groundnut, which Site Q names, so it is not valued.
+  Its kilograms are served, since Site Q changes no served value.
 - *Not built, by ruling* (@ligon 2026-12-22).  Neither refusal is a gap, and neither has a
   residual issue.
   - Q3: no state conversion.  The 203 uses of a crop the wave never sells in that state and
-    the 1,649 sold in that state but in another unit, with no kilograms, stay unvalued.  They
+    the 766 sold in that state but in another unit, with no kilograms, stay unvalued.  They
     are counted as =no_sale_in_state= / =sale_in_state_other_unit_no_kg=.  The design counted
-    them with catch-all units set aside: 152 and 766.  In 103 of the 152 one side is
+    them with catch-all units set aside, as they now are: 152 and 766.  In 103 of the 152 one side is
     =shell_not_applicable= (=Gombo=, =Niébé=, =Maïs=, =Mil=).
     The reason, from the design measurements (each sale priced with its own household left
     out, scored by the share within x1.25 of its own price, Coton excluded):

@@ -6173,25 +6173,39 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   groundnut, 437,500 and 400,000 kg of rice).  Under =LSMS_QUANTITY_STRICT=1= the wave raises.
 - *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=).  Mali's
   =cluster_features= has no =District=, so the ladder is =v= -> =Region= -> national, with a
-  =ValuationLadderWarning=.  Of 9,317 positive consumed, given and stored uses, 7,673 are
-  valued (82.4%): 1,342 at the household's own sale and 481 at a national median of fewer than
-  10 sales.  Of the other 1,644, 924 are a crop sold in the use's state but in another unit,
-  on a use with no kilograms (#2261's price-implied kilograms are aimed at these); 705 are a
-  crop never sold in the use's state; 15 are a crop never sold.  41 sales bear the F4 sack
-  signature (15 one sack's weight, 30 the count typed as kilograms, 4 both), and none
-  donates a price per kilogram (ruling Q6 (b)).  The 6 priced sales Site Q names donate
-  nothing.
+  =ValuationLadderWarning=.  Of 9,317 positive consumed, given and stored uses, 7,663 are
+  valued (82.2%): 1,335 at the household's own sale and 478 at a national median of fewer than
+  10 sales.  Of the other 1,654, 879 are a crop sold in the use's state but in another unit,
+  on a use with no kilograms; 55 are in the catch-all unit =Autre=; 705 are a crop never sold
+  in the use's state; 15 are a crop never sold.  41 sales bear the F4 sack signature (15 one
+  sack's weight, 30 the count typed as kilograms, 4 both), and none donates a price per
+  kilogram (ruling Q6 (b)).  The 6 priced sales Site Q names donate nothing.
+- *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
+  - #2261 names =Autre= Mali's catch-all unit, and the valuation reads that name
+    (=transformations.PRICE_IMPLIED_CATCH_ALL_UNITS=).  An =Autre= use is no longer priced per
+    unit: 10 uses valued before (7 at the household's own sale, 3 at a thin national median;
+    35,073 FCFA) are now unvalued, and 45 move from "another unit" to the catch-all class
+    (=unit_catch_all_no_kg=).
+  - A use in a unit that states no mass may take =price_implied= kilograms from
+    =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
+    None of Mali's 1,697 uses without kilograms gets them.  63 are refused because the only
+    cell would pool crop states (=state_pooled=, ruling Q3 (a)).  For the other 1,634, no cell
+    of the crop, state and unit has 5 priced sales in the unit beside 5 priced per kilogram.
+    Mali's valued frame does not change.
+  - The 41 F4 sales never inform the rung's price per kilogram.  Mali is the only country with
+    F4 sales, and the rung serves no row here with or without them.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit
   crops equal =crop_production='s =harvest-from-dispositions= harvest.  Of the 1,168
-  multi-unit crops, 854 are fully valued, 259 partly and 55 not at all.  Their 451 unvalued
-  uses hold, in native units, mostly =Unité= (3,214), =Cart (donkey)= (595), =Baignoire= (344)
-  and =Panier= (336.5).
+  multi-unit crops, 852 are fully valued, 261 partly and 55 not at all (854 / 259 / 55 before
+  the catch-all name).  Their 456 unvalued uses hold, in native units, mostly =Unité= (3,214),
+  =Cart (donkey)= (595), =Baignoire= (344), =Panier= (336.5) and =Autre= (175).  Where they
+  carry kilograms, these are 0.77% of the kilograms of the multi-unit crops' uses.
 - *Not built, by ruling* (@ligon 2026-12-22).  Neither refusal is a gap, and neither has a
   residual issue.
   - Q3: no state conversion.  The 705 uses of a crop the wave never sells in that state and
-    the 924 sold in that state but in another unit, with no kilograms, stay unvalued.  They
+    the 879 sold in that state but in another unit, with no kilograms, stay unvalued.  They
     are counted as =no_sale_in_state= / =sale_in_state_other_unit_no_kg=.  The design
-    counted them with catch-all units set aside: 704 and 879.  670 of the 704 are unshelled
+    counted them with catch-all units set aside, as they now are: 704 and 879.  670 of the 704 are unshelled
     =Mil=, which the wave sells only shelled.  The reason, from the design
     measurements (each sale priced with its own household left out, scored by the share
     within x1.25 of its own price, Coton excluded):
