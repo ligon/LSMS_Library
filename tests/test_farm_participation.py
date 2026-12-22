@@ -9,8 +9,9 @@ Three tiers:
   (ruling 6) and the attrs a frame carries;
 * config -- the canonical registration in ``data_info.yml`` agrees with the
   module's vocabularies in both directions, the three countries declare the
-  table, the reviewed spine files name exactly the waves that build it, and
-  the read side moves no build fingerprint;
+  table on their route, the reviewed spine files name exactly the waves that
+  build it, the read side moves no build fingerprint, and Mali's mapping.py
+  hook refuses a row it cannot place before it reads anything;
 * data-gated (``requires_s3``) -- the delivered counts of the design note
   (SkunkWorks/farm_participation.org), cold or warm.
 """
@@ -27,8 +28,11 @@ import yaml
 from lsms_library import farm_participation as fp
 from lsms_library.paths import countries_root
 
-# Mali 2021-22 was built and withdrawn pending the Makefile-pin ruling (ledger section 6).
-COUNTRIES = ('Malawi', 'Burkina_Faso')
+COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali')
+# How each country builds its waves: a wave script under `materialize: make`,
+# or (Mali, ruling Q10 (d) of 2026-12-22) a data_info.yml entry and a
+# mapping.py hook, which leaves Mali's Makefile and its digest pins alone.
+ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml'}
 YES_NO = {'1': 'Yes', '2': 'No'}
 
 
@@ -296,6 +300,12 @@ def _data_info():
     return yaml.safe_load((Path(fp.__file__).parent / 'data_info.yml').read_text())
 
 
+def _wave_info(path):
+    loader = type('L', (yaml.SafeLoader,), {})
+    loader.add_multi_constructor('!', lambda l, s, n: None)
+    return yaml.load(Path(path).read_text(), Loader=loader)
+
+
 def _scheme(country):
     text = (countries_root() / country / '_' / 'data_scheme.yml').read_text()
     # data_scheme.yml may carry !make tags; the farm_participation block does not.
@@ -322,15 +332,22 @@ class TestRegistration:
     def test_country_declares_the_table(self, country):
         entry = _scheme(country)['Data Scheme']['farm_participation']
         assert entry['index'].replace(' ', '') == '(t,i,activity,reference,instrument,visit)'
-        assert entry['materialize'] == 'make'
+        assert entry.get('materialize') == ('make' if ROUTE[country] == 'make' else None)
         assert set(c for c in entry if c not in ('index', 'materialize')) == set(fp.COLUMNS)
 
     @pytest.mark.parametrize('country', COUNTRIES)
     def test_spine_names_exactly_the_waves_that_build(self, country):
         root = countries_root() / country
         scripts = {p.parent.parent.name for p in root.glob('*/_/farm_participation.py')}
+        entries = {p.parent.parent.name for p in root.glob('*/_/data_info.yml')
+                   if 'farm_participation' in (_wave_info(p) or {})}
+        # one route per country, never both
+        if ROUTE[country] == 'make':
+            assert entries == set()
+        else:
+            assert scripts == set()
         spine = fp._load_spine.__wrapped__(str(root / '_' / fp.SPINE_FILE))
-        assert set(spine) == scripts
+        assert set(spine) == scripts | entries
         for counts in spine.values():
             assert set(counts) == {'cover', 'outside_cover', 'not_interviewed'}
 
@@ -342,6 +359,71 @@ class TestRegistration:
     def test_feature_carries_the_attrs(self):
         from lsms_library import feature
         assert any(c.name == 'farm_participation' for c in feature._ATTRS_CARRIERS)
+
+
+MALI_2021 = countries_root() / 'Mali' / '2021-22' / '_'
+
+
+@pytest.fixture(scope='module')
+def mali_hook():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        '_mali2211_mapping', MALI_2021 / 'mapping.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _mali_rows(cover=((1, 1, 1),), screen=((1, 1, 1),)):
+    """The frame grab_data hands the hook: ``(t, i)`` rows of both files."""
+    rows = [{'t': '2021-22', 'i': f'EHCVM21_{g}00{m}', '_fp_file': 'cover',
+             's00q08': q, 's16aq00': np.nan} for g, m, q in cover]
+    rows += [{'t': '2021-22', 'i': f'EHCVM21_{g}00{m}', '_fp_file': 'screen',
+              's00q08': np.nan, 's16aq00': a} for g, m, a in screen]
+    return pd.DataFrame(rows).set_index(['t', 'i'])
+
+
+class TestMaliYamlRoute:
+    """Ruling Q10 (d): Mali 2021-22 on the YAML path (no data is read here)."""
+
+    def test_the_entry_stacks_the_two_files_and_marks_each(self):
+        entry = _wave_info(MALI_2021 / 'data_info.yml')['farm_participation']
+        assert entry['converted_categoricals'] is False
+        assert 'dfs' not in entry
+        cover, screen = entry['file']
+        assert cover == 's00_me_mli2021.dta'
+        assert list(screen) == ['s16a_me_mli2021.dta']
+        assert screen['s16a_me_mli2021.dta']['_fp_file'][-1] == {'mappings': '_fp_screen_row'}
+        assert entry['myvars']['_fp_file'][-1] == {'mappings': '_fp_cover_row'}
+        assert entry['idxvars'] == {'i': ['grappe', 'menage']}
+        assert {k: v for k, v in entry['myvars'].items() if k != '_fp_file'} == {
+            's00q08': 's00q08', 's16aq00': 's16aq00'}
+
+    def test_markers_and_id(self, mali_hook):
+        row = pd.Series([12, 3])
+        assert mali_hook._fp_cover_row(row) == 'cover'
+        assert mali_hook._fp_screen_row(row) == 'screen'
+        # the raw EHCVM21_ id every 2021-22 table uses (GH #1494)
+        assert mali_hook.i(row) == 'EHCVM21_12003'
+
+    def test_the_builder_names_no_formatting_function(self, mali_hook):
+        import lsms_library.local_tools as tools
+        names = set(tools.get_formatting_functions(MALI_2021 / 'mapping.py', '_mali2211_ff'))
+        assert {'build', 'Question', 'Source', 'read_screen', 'check_spine'}.isdisjoint(names)
+
+    @pytest.mark.parametrize('frame,match', [
+        (lambda: _mali_rows().assign(_fp_file=['cover', 'other']), 'no known file'),
+        (lambda: _mali_rows(screen=()), 'no screen rows'),
+        (lambda: _mali_rows(cover=()), 'no cover rows'),
+        (lambda: _mali_rows().assign(s00q08=[1, 1]), 's00q08 on a screen row'),
+        (lambda: _mali_rows(cover=((1, 1, np.nan),)), 's00q08 blank'),
+        (lambda: _mali_rows(screen=((1, 1, np.nan),)), 's16aq00 blank on every'),
+        (lambda: _mali_rows().assign(s16aq00=[1, 1]), 's16aq00 on a cover row'),
+        (lambda: _mali_rows().rename(index={'2021-22': '2018-19'}, level='t'), 'another wave'),
+    ])
+    def test_the_hook_refuses_a_row_it_cannot_place(self, mali_hook, frame, match):
+        with pytest.raises(ValueError, match=match):
+            mali_hook.farm_participation(frame())
 
 
 # ---------------------------------------------------------------------------
@@ -369,6 +451,7 @@ EXPECTED = {
     },
     # the explicit No of the e92cd6f77 table
     'Burkina_Faso': {('2021-22', 'crops', 'campaign', 'plot-roster', 1): {'no': 2817 + 1117}},
+    'Mali': {('2021-22', 'crops', 'campaign', 'plot-roster', 1): {'yes': 2857, 'no': 3286}},
 }
 EXPECTED_DISAGREEMENTS = {
     ('Malawi', '2016-17', 'fishing_or_fish_trading/12_months', 'cover@1|cover@2'): 66,
