@@ -427,6 +427,10 @@ if wave == '2024-25':
             # `v` correction of one 2019-20 row and its registration.
             'IHPS_V_KEY','IHPS_CASE_ID','IHPS_V_CORRECTIONS',
             'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea'}
+    # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
+    # and the sidecar reference its production_obs names.  Read only by _harvest_block
+    # (already exempt below) and the wave scripts.
+    added|={'UNKNOWN_CROP','crop_source_fingerprint'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

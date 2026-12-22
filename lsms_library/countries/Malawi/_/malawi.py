@@ -1202,6 +1202,10 @@ def _crop_codes(series, perennial=False):
 # which is the survey's own answer 3 ("this crop has no shell").
 _CONDITION_UNKNOWN = 'unknown_condition'
 
+#: The epistemic crop sentinel (GH #1119/#1120): a harvest line the file gives no crop
+#: code, served under it since GH #2195; the seed table's missing crop uses the same word.
+UNKNOWN_CROP = 'unknown_crop'
+
 _CONDITION_TABLE = 'harmonize_crop_condition'
 
 #: Code -> un-collapsed crop VARIETY label; see `categorical_mapping.org`.
@@ -1609,7 +1613,7 @@ def _recovered_counts(recovered_to):
 def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
                    plant_m=None, plant_y=None, harv_m=None, intercrop=None,
                    perennial=False, t=None, unit_text=None, crop_text=None,
-                   crop_text_reason=None):
+                   crop_text_reason=None, source_ref=None):
     """Reshape one harvest module (G or P) to canonical long rows.
 
     All keyword args are RAW column names in ``df`` (or None when the
@@ -1645,6 +1649,15 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     by reason on ``attrs['crop_text_left_other']`` (``crop_text_reason`` names a
     column of `module_d_other_crop_text` reasons; without it a line with no text
     is ``no_text``, one whose text is not on the list ``text_not_recoded``).
+
+    ``source_ref`` is :func:`crop_source_fingerprint` of the file ``df`` was read from,
+    which ``df`` must still be indexed as read (rows may be dropped, never renumbered).  A
+    line with no crop code and a POSITIVE quantity is a harvest whose crop the file does
+    not record (GH #2195): it is served as ``unknown_crop`` (GH #1119) with the constructed
+    ``production_obs`` ``missing-id:row:<source_ref>:<row>``, never named from the plot's
+    roster text, and is refused if no ``source_ref`` is given.  A line with no code and a
+    blank or zero quantity is no harvest and is still not served.  Counts ride on
+    ``attrs['crop_code_missing']``.
     """
     unit_map = _malawi_code_map('harmonize_crop_unit')
 
@@ -1678,6 +1691,24 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     quantity = (pd.to_numeric(df[qty], errors='coerce').astype('Float64')
                 if qty is not None and qty in df.columns
                 else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+
+    # GH #2195: a positive harvest on a line with no crop code keeps its row.
+    no_code = (pd.isna(np.asarray(crop_label, dtype=object))
+               & pd.isna(np.asarray(crop_code_int, dtype=object)))
+    positive = quantity.gt(0).fillna(False).to_numpy(dtype=bool)
+    unknown = no_code & positive
+    if unknown.any():
+        if not (isinstance(source_ref, str) and source_ref.startswith('dvc:')):
+            raise ValueError(f'Malawi crop_production {t}: {int(unknown.sum())} positive '
+                             'harvest line(s) with no crop code need a source_ref')
+        if not (pd.api.types.is_integer_dtype(df.index) and df.index.is_unique
+                and (df.index >= 0).all()):
+            raise ValueError(f'Malawi crop_production {t}: the harvest file is not indexed '
+                             'by its rows as read')
+        row = pd.Series(df.index, index=df.index).astype('string')
+        crop_label = crop_label.mask(pd.Series(unknown, index=crop_label.index), UNKNOWN_CROP)
+        production_obs = production_obs.where(
+            ~unknown, 'missing-id:row:' + source_ref + ':' + row)
 
     def _month(col):
         if col is None or col not in df.columns:
@@ -1727,6 +1758,11 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     # harvest yet"/refused are legitimately item rows).
     keep = (out['crop'].notna() | out['_crop_code'].notna()).to_numpy()
     out = out[keep]
+    zero = quantity.eq(0).fillna(False).to_numpy(dtype=bool)
+    out.attrs['crop_code_missing'] = {
+        'served_positive': int(unknown.sum()),
+        'dropped_zero': int((no_code & zero).sum()),
+        'dropped_no_quantity': int((no_code & ~positive & ~zero).sum())}
     out.attrs['unit_text_recovered'] = _recovered_counts(
         recovered_to[keep])
     out.attrs['crop_text_recovered'] = int(crop_named[keep].sum())
@@ -2839,7 +2875,27 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
         for k, n in piece.attrs.get('crop_text_left_other', {}).items():
             left[k] = left.get(k, 0) + int(n)
     out.attrs['crop_text_left_other'] = dict(sorted(left.items()))
+    missing = {}
+    for piece in harvest_pieces:
+        for k, n in piece.attrs.get('crop_code_missing', {}).items():
+            missing[k] = missing.get(k, 0) + int(n)
+    out.attrs['crop_code_missing'] = missing
     return out
+
+
+def crop_source_fingerprint(data_path, *, script_path):
+    """The ``source_ref`` of :func:`_harvest_block`: ``local_tools.source_fingerprint``
+    of the literal file a wave script reads (GH #2195).  Sidecar only, as the canonical
+    ``production_obs`` grammar requires (``lsms_library/data_info.yml``)."""
+    from pathlib import Path
+    from lsms_library.local_tools import source_fingerprint
+    path = Path(data_path)
+    if not path.is_absolute():
+        path = Path(script_path).resolve().parent / path
+    reference = source_fingerprint(path.resolve())
+    if not reference.startswith('dvc:'):
+        raise ValueError(f'Malawi crop source has no declared sidecar: {data_path}')
+    return reference
 
 
 # --- the inputs behind the ladder's keys ------------------------------------
@@ -3095,11 +3151,13 @@ def _crop_pieces(wave):
                            plant_m='ag_g05a', plant_y='ag_g05b', harv_m='ag_g12b',
                            intercrop='ag_g01', perennial=False, t=wave,
                            unit_text=h.get('gtext'), crop_text=crop_text,
-                           crop_text_reason=crop_reason),
+                           crop_text_reason=crop_reason,
+                           source_ref=crop_source_fingerprint(d / h['g'], script_path=__file__)),
             _harvest_block(p, hhid='hhid', plotkey=h['pplot'], cropcode=pcrop,
                            qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
                            harv_m='ag_p06c', perennial=True, t=wave,
-                           unit_text=h.get('ptext')),
+                           unit_text=h.get('ptext'),
+                           source_ref=crop_source_fingerprint(d / h['p'], script_path=__file__)),
         ]
         for mod, df, cropcol, perennial, utext in (
                 ('I', i_mod, h['icrop'], False, h.get('itext')),

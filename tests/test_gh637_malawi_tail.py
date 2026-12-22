@@ -332,7 +332,11 @@ class TestDelivered:
         # All 66 report an amount. The raw-module oracle checks the values
         # and recorded zeros of the added cohort independently.
         assert q[restored].notna().all()
-        legacy = q[~restored]
+        # GH #2195: a positive harvest line with no crop code is served as `unknown_crop`
+        # (positive by construction; test_gh2195_malawi_blank_crop_code.py derives them).
+        unknown = np.asarray(q.index.get_level_values('crop') == 'unknown_crop', dtype=bool)
+        assert (q[unknown] > 0).all()
+        legacy = q[~restored & ~unknown]
         assert int(legacy.isna().sum()) == HARVEST_NA[wave]
         assert int((legacy == 0).sum()) == HARVEST_ZERO[wave]
         assert float(legacy.sum()) == pytest.approx(HARVEST_SUM[wave], abs=1e-6)
@@ -436,7 +440,7 @@ class TestRawOracle:
 
     @pytest.mark.parametrize('wave', WAVES)
     def test_harvest_blanks_from_raw_modules(self, crop_production, wave):
-        from lsms_library.local_tools import format_id
+        from lsms_library.local_tools import format_id, source_fingerprint
         crop, unit, cond = (_org_codes(t) for t in
                             ('harmonize_crop', 'harmonize_crop_unit', 'harmonize_crop_condition'))
         parts = []
@@ -455,6 +459,16 @@ class TestRawOracle:
                      if mod == 'g' else pd.Series(UNK, index=df.index))
                 u = pd.to_numeric(df['ag_g13b' if mod == 'g' else 'ag_p09b'], errors='coerce').map(unit)
                 label = code.map(crop)
+                qty = pd.to_numeric(df['ag_g13a' if mod == 'g' else 'ag_p09a'], errors='coerce')
+                # GH #2195: a positive line with no crop code is `unknown_crop`, its
+                # production_obs naming the file and the row as read.
+                no_code = native.isna() & qty.gt(0)
+                obs = f'reported:{mod.upper()}:' + native.astype('Int64').astype('string')
+                if no_code.any():
+                    ref = source_fingerprint((countries_root() / 'Malawi' / half[mod]).resolve())
+                    rows = pd.Series(df.index, index=df.index).astype('string')
+                    obs = obs.mask(no_code, 'missing-id:row:' + ref + ':' + rows)
+                    label = label.mask(no_code, 'unknown_crop')
                 # Only the IHS5 cross-sectional G source admits unnamed
                 # native 49. It is not a general crop-label mapping.
                 if (wave == '2019-20' and mod == 'g'
@@ -465,9 +479,8 @@ class TestRawOracle:
                     'plot_id': half['plot' if mod == 'g' else 'pplot'](df, format_id),
                     'crop': label, 'u': u.fillna('<NA>'), 'condition': c,
                     # The module and its code before the perennial offset (#1373).
-                    'production_obs': f'reported:{mod.upper()}:' + native.astype('Int64').astype('string'),
-                    'Quantity': pd.to_numeric(df['ag_g13a' if mod == 'g' else 'ag_p09a'],
-                                              errors='coerce')}))
+                    'production_obs': obs,
+                    'Quantity': qty}))
         R = pd.concat(parts, ignore_index=True)
         R = R[R['crop'].notna()]
         R['plot_id'] = R['plot_id'].fillna('<NA>')
