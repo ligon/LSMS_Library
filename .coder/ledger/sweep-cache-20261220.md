@@ -1086,6 +1086,25 @@ On the node, a GitHub clone merged with `d84f5ee6d`
 | the same | `test_gh1204` under `LSMS_NO_CACHE=1` / without | 17 passed / 17 passed |
 | `5abec01e8` + `d84f5ee6d` = `153e0218d` (step `r3-merge2`) | `test_gh2079_script_wave_stamp.py`; `test_gh1204` under the lever / without | 51 passed; 17 passed / 17 passed |
 
+**Corrections to published messages.**  `9d3dea82c`'s body says the
+fourteen test doubles are "written `(cwd, target, *, force)`".  At
+`9216dd35f` there are fourteen, in seven files, each taking `force` as its
+only keyword with no `**kwargs`; their positional names vary
+(`make_dir, target`, `cwd, relative`) and two default it (`force=False`).
+`d4990fd3a`'s body states the failure and the fix; the passing runs, with
+and without the lever, are the ones above.
+
+**Operations: the 40G cap was exceeded again this round, and the 16-CPU
+cap for 44 seconds.**  Reservations on job 43588411 (`sacct`, steps
+`r3-*` only; another lane's `fws-*` steps share the node and are not
+counted): `r3-merge` 20G/6, `r3-hp` 8G/2, `r3-race-head` 12G/5 and
+`r3-off` 8G/2 together reserved 48G (15 CPUs) from 18:09 to 18:16;
+`r3-mut` (10G/4) started at 18:17:34 while `r3-off` was still running,
+50G and 17 CPUs until 18:18:18, then 42G until 18:23:50; with `r3-head`
+(16G/6) 46G from 18:24:45 to 18:26:37; with `r3-tf` (12G/4), `r3-merge2`
+(8G/2) and `r3-mut2` (10G/4), 46G from 18:28:26 to 18:32:35.  No step was
+killed or cancelled.  These are reservations, not use.
+
 ## §8 Drafts (PR body lines and close comments; nothing posted)
 
 **PR body lines** (one per issue):
@@ -1153,7 +1172,8 @@ updated, and the merge paragraph moved to fresh development:
 >   `test_gh1281_uganda_legacy_crop_wave.py`.
 > - **F4.** A failed forced build says the read gate refused the existing
 >   file (naming the lever among the reasons); the stale docstrings and
->   AGENTS.md sentence are corrected.
+>   AGENTS.md sentence are corrected.  (Round 3, N1: only a build the gate
+>   forced carries the note, and it quotes the gate's reason.)
 > - **Stated, not changed.** Offline, under the lever, when L1 lacks the
 >   source blob, a direct read of a current stamped script file raises (its
 >   forced build cannot fetch the source), where base served it; without
@@ -1183,8 +1203,10 @@ updated, and the merge paragraph moved to fresh development:
 >   ledger): 0 of 559 / 2,345 / 45 / 38 move against `63ec2458c`; base to
 >   head is still the one re-warm (559 / 2,315 / 45 / 21).
 > - **Merge:** see round 3 (fresh development `d84f5ee6d`).  Round 2's
->   figures were against `a361a5d80`: clean, and 1,972 passed, 5 skipped on
->   the merge of `09cc4c2f1`.
+>   own figures were against `a361a5d80`, since stale: clean, and 1,972
+>   passed, 5 skipped on the merge of `09cc4c2f1`.  The round-2 review
+>   merged `9216dd35f` with `8034b77db`: clean, and the PR's 18 test files
+>   plus the 57 development had changed, 2,808 passed, 5 skipped.
 > - Not done here, as asked: the stale #2079 caveat in `Mali/_/CONTENTS.org`
 >   (the EHCVM-A lane's, after merge) and the Mali 2017-18 / Ethiopia 2011-12
 >   crop digest pins.
@@ -1239,9 +1261,10 @@ round-2 section, which is corrected above):
 >   build rewrites `var/` with its own coverage by design (GH #891's
 >   caveat), so under `LSMS_NO_CACHE` the test now asserts the coverage
 >   manifest (`['2018-19']`, 3 rows) and, without it, the unchanged bytes
->   as before.  It passes both ways at head and on the merge with
->   development (17 passed each); before, it failed under the lever at base,
->   `9216dd35f` and development.
+>   as before.  It passes both ways at `5abec01e8` (14 passed each) and on
+>   the merge with development (17 passed each; development added three
+>   cases); before, it failed under the lever at base, `9216dd35f` and
+>   development.
 > - **Tests** (at `5abec01e8`): the PR's 19 test files,
 >   `test_gh1455_no_cache_reducer.py` and the 34 that read the edited docs:
 >   1,614 passed, 29 skipped.  `test_gh1204`, `test_gh2079`, `test_gh1040`
@@ -1250,9 +1273,14 @@ round-2 section, which is corrected above):
 >   Uganda files: 275 passed, 4 skipped, 0 failed (the review: 1 failed,
 >   `test_gh1204`).  The new test file offline (`unshare -rn`, no L1): 51
 >   passed.
-> - **Mutants:** 13 new, 6 on the record and 7 on N1; all caught at
->   `5abec01e8`.  One, recording the folder's other visits outside the lever,
->   survived on `d4990fd3a` and is caught by the pin `5abec01e8` tightened.
+> - **Mutants:** 13 new, 6 on the record and 7 on N1.  Twelve are caught at
+>   `d4990fd3a`.  The thirteenth, recording the folder's other visits
+>   outside the lever, survived there and is caught at `5abec01e8` by the
+>   pin that commit tightened.
+> - **Which commit each figure is from:** the races, the offline runs, the
+>   hash probe and twelve mutants ran at `d4990fd3a`; the tests, the
+>   `make test-full` recipe and the thirteenth mutant at `5abec01e8`.  The
+>   commits after `d4990fd3a` change one test and the ledger.
 > - **Hashes:** 0 of 559 / 2,345 / 45 / 38 move against `9216dd35f`; a
 >   no-op in each of the three changed callables (`_run_forced_note`,
 >   `_require_wave_stamp`, `Wave._fresh_script_parquet`) and in
