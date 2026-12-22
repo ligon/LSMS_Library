@@ -1949,17 +1949,19 @@ SALE_QUANTITY_IN_SALE_UNIT = 'Ethiopia::crop_production::sale-quantity-in-sale-u
 SECT12_Q7_ZERO_SOLD = 'Ethiopia::crop_production::sect12-q7-zero-sold'
 
 
-def _whole_plus_part(whole, part, per):
-    """``whole + part / per`` where ``whole`` is recorded and ``part`` positive;
-    ``whole`` as recorded elsewhere.  A blank ``whole`` stays blank whatever
-    ``part`` holds: storage tells a recorded 0 from a blank, and nothing
-    says a blank is 0 (GH #1959).  Returns ``(value Float64 Series on a
+def _whole_plus_part(whole, part, per, *, blank_whole_is_zero):
+    """``whole + part / per`` where ``part`` is positive; ``whole`` as recorded
+    elsewhere (GH #1959).  Where ``whole`` is blank beside a positive ``part``:
+    ``part / per`` if ``blank_whole_is_zero`` (KILOS beside GRAMS, the
+    maintainer's ruling of 2026-12-21: a sub-kilo quantity), else blank (BIRR
+    beside its DECIMAL, not ruled).  A blank ``whole`` beside a blank or zero
+    ``part`` stays blank either way.  Returns ``(value Float64 Series on a
     RangeIndex, used ndarray[bool])``."""
     w = pd.to_numeric(pd.Series(whole).reset_index(drop=True), errors='coerce').astype('Float64')
     p = pd.to_numeric(pd.Series(part).reset_index(drop=True), errors='coerce').astype('Float64')
-    used = (w.notna() & p.gt(0)).fillna(False).to_numpy(dtype=bool)
+    used = (p.gt(0) & (w.notna() | bool(blank_whole_is_zero))).fillna(False).to_numpy(dtype=bool)
     out = w.copy()
-    out[used] = w[used] + p[used] / per
+    out[used] = w[used].fillna(0) + p[used] / per
     return out, used
 
 
@@ -1969,13 +1971,15 @@ def derive_kilos_plus_grams(kilos, grams):
 
     The questionnaire records each as two boxes, KILOS and GRAMS, and the
     released gram columns hold whole numbers below 1,000 (W1 §9 max 970, W1
-    §11 970, W2 §11 990).  Where KILOS is recorded (a 0 included) and GRAMS is
-    positive the served kilograms are the sum; elsewhere KILOS as recorded.  A
-    blank KILOS stays blank (W1 §9 12 lines, W2 §11 3, carry grams beside one).
-    W3's ``ph_s11q03_b`` is a UNIT selector, not grams: never passed here.
-    Returns a Float64 Series, positional.  No options, by rule.
+    §11 970, W2 §11 990).  Where GRAMS is positive the served kilograms are
+    KILOS + GRAMS / 1000, a blank KILOS read as 0 (W1 §9 12 lines and W2 §11 3
+    carry grams beside a blank KILOS, 3.385 kg: a sub-kilo quantity, by the
+    maintainer's ruling of 2026-12-21); elsewhere KILOS as recorded, so both
+    boxes blank stays blank.  W3's ``ph_s11q03_b`` is a UNIT selector, not
+    grams: never passed here.  Returns a Float64 Series, positional.  No
+    options, by rule.
     """
-    return _whole_plus_part(kilos, grams, 1000.0)[0]
+    return _whole_plus_part(kilos, grams, 1000.0, blank_whole_is_zero=True)[0]
 
 
 def derive_birr_plus_decimal(birr, decimal):
@@ -1986,9 +1990,10 @@ def derive_birr_plus_decimal(birr, decimal):
     numbers 1-94; 184 of its 242 positive answers are 1, which as hundredths
     is 0.01 Birr.  The range does not establish the denominator, so this is a
     modelling choice (ruling A3).  A blank BIRR stays blank (3 lines carry a
-    decimal beside one).  Returns a Float64 Series, positional.
+    decimal beside one; the 2026-12-21 ruling that reads a blank KILOS beside
+    GRAMS as 0 names grams only).  Returns a Float64 Series, positional.
     """
-    return _whole_plus_part(birr, decimal, 100.0)[0]
+    return _whole_plus_part(birr, decimal, 100.0, blank_whole_is_zero=False)[0]
 
 
 def derive_sale_quantity_in_sale_unit(quantity_sold, value_sold, sale_quantity, sale_unit):
@@ -2376,8 +2381,10 @@ def _inputs_hh_crop_sale(wave, key):
         '_code': pd.to_numeric(s9[spec['s9_code']], errors='coerce').astype('Int64').values,
         'u': unit.values,
         'Quantity': pd.to_numeric(s9[spec['s9_qty']], errors='coerce').values}))
-    qty, grams = _raw_whole_plus_part(raw, spec['qty'], spec.get('qty_grams'), 1000.0)
-    value, decimal = _raw_whole_plus_part(raw, spec['value'], spec.get('value_decimal'), 100.0)
+    qty, grams = _raw_whole_plus_part(raw, spec['qty'], spec.get('qty_grams'), 1000.0,
+                                      blank_whole_is_zero=True)
+    value, decimal = _raw_whole_plus_part(raw, spec['value'], spec.get('value_decimal'), 100.0,
+                                          blank_whole_is_zero=False)
     lines = pd.DataFrame({
         '_hh': raw[spec['hh']].apply(format_id).astype('string').values,
         '_holder': raw['holder_id'].apply(format_id).astype('string').values,
@@ -2420,13 +2427,14 @@ def inputs_hh_crop_sale_two_units(wave):
     return _inputs_hh_crop_sale(wave, HH_CROP_SALE_TWO_UNITS)
 
 
-def _raw_whole_plus_part(raw, whole, part, per):
+def _raw_whole_plus_part(raw, whole, part, per, *, blank_whole_is_zero):
     """``raw[whole] + raw[part] / per`` by :func:`_whole_plus_part`, on ``raw``'s
     index; ``raw[whole]`` as read where ``part`` is None (GH #1959)."""
     if not part:
         w = pd.to_numeric(raw[whole], errors='coerce').astype('Float64')
         return w, np.zeros(len(raw), dtype=bool)
-    value, used = _whole_plus_part(raw[whole], raw[part], per)
+    value, used = _whole_plus_part(raw[whole], raw[part], per,
+                                   blank_whole_is_zero=blank_whole_is_zero)
     value.index = raw.index
     return value, used
 
@@ -2456,9 +2464,9 @@ _GRAMS_SOURCES = {
 
 def inputs_kilos_plus_grams(wave):
     """Registry ``inputs`` of ``kilos-plus-grams`` (GH #1959): every raw line whose
-    served kilograms read its GRAMS -- KILOS recorded (a 0 included) and GRAMS
-    positive -- in W1 §9 (harvest) and W1 / W2 §11 (sale), under their own names,
-    at ``(t, i, j)`` with a ``section`` column.  A W1 §9 line names its plot
+    served kilograms read its GRAMS -- GRAMS positive, a blank KILOS read as 0 --
+    in W1 §9 (harvest) and W1 / W2 §11 (sale), under their own names, at
+    ``(t, i, j)`` with a ``section`` column.  A W1 §9 line names its plot
     (``holder_id`` / ``parcel_id`` / ``field_id``: the served ``plot_id``); a §11
     line its ``holder_id`` (its sale sits on the holder-crop's one row, or on a
     Farm-level row).  Re-reads the sources; nothing is cached."""
@@ -2471,7 +2479,7 @@ def inputs_kilos_plus_grams(wave):
                             convert_categoricals=False)
         if section == 's9':
             raw = raw[~raw.duplicated(keep='first').to_numpy()]
-        _, used = _whole_plus_part(raw[kilos], raw[grams], 1000.0)
+        _, used = _whole_plus_part(raw[kilos], raw[grams], 1000.0, blank_whole_is_zero=True)
         got = raw.loc[used, list(keys) + [code, kilos, grams]].copy()
         got.insert(0, 'section', section)
         got.index = _inputs_index(wave, raw.loc[used], hh, code)
@@ -2488,7 +2496,8 @@ def inputs_birr_plus_decimal(wave):
         raise ValueError(f'birr-plus-decimal is on 2011-12, not {wave!r}')
     raw = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / 'sect11_ph_w1.dta'),
                         convert_categoricals=False)
-    _, used = _whole_plus_part(raw['ph_s11q04_a'], raw['ph_s11q04_b'], 100.0)
+    _, used = _whole_plus_part(raw['ph_s11q04_a'], raw['ph_s11q04_b'], 100.0,
+                               blank_whole_is_zero=False)
     got = raw.loc[used, ['holder_id', 'crop_code', 'ph_s11q01', 'ph_s11q04_a', 'ph_s11q04_b']].copy()
     got.index = _inputs_index(wave, raw.loc[used], 'household_id', 'crop_code')
     return got
@@ -2557,7 +2566,8 @@ def inputs_sale_quantity_in_sale_unit(wave):
         L = pd.DataFrame({
             '_holder': raw['holder_id'].apply(format_id).astype('string'),
             '_code': pd.to_numeric(raw[code], errors='coerce').astype('Int64'),
-            '_su': su, '_q': _raw_whole_plus_part(raw, qty, part, 1000)[0]}, index=raw.index)
+            '_su': su, '_q': _raw_whole_plus_part(raw, qty, part, 1000,
+                                                  blank_whole_is_zero=True)[0]}, index=raw.index)
         stated = L[L['_q'].notna().to_numpy() & L['_su'].notna().to_numpy()]
         pairs = stated.merge(one.reset_index(), on=['_holder', '_code'], how='inner')
         pairs = pairs[(pairs['_u9'].astype('string').fillna('<NA>')
@@ -3528,7 +3538,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     code = pd.to_numeric(h[c['crop_code']], errors='coerce').astype('Int64')
     # GH #1959 (a): W1 records the harvest as KILOS + GRAMS (registered).
     if c.get('quantity_grams'):
-        quantity, harvest_grams = _whole_plus_part(h[c['quantity']], h[c['quantity_grams']], 1000.0)
+        quantity, harvest_grams = _whole_plus_part(h[c['quantity']], h[c['quantity_grams']], 1000.0,
+                                                   blank_whole_is_zero=True)
     else:
         quantity = pd.to_numeric(h[c['quantity']], errors='coerce').astype('Float64')
         harvest_grams = np.zeros(len(h), dtype=bool)
@@ -3687,9 +3698,11 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         grams = np.zeros(len(s), dtype=bool)
         decimal = np.zeros(len(s), dtype=bool)
         if c.get('s_qty_grams'):
-            qty, grams = _whole_plus_part(s[c['s_qty']], s[c['s_qty_grams']], 1000.0)
+            qty, grams = _whole_plus_part(s[c['s_qty']], s[c['s_qty_grams']], 1000.0,
+                                          blank_whole_is_zero=True)
         if c.get('s_value_decimal'):
-            val, decimal = _whole_plus_part(s[c['s_value']], s[c['s_value_decimal']], 100.0)
+            val, decimal = _whole_plus_part(s[c['s_value']], s[c['s_value_decimal']], 100.0,
+                                            blank_whole_is_zero=False)
         # sale unit label: pre-decoded labels (s_unit_labels) where the
         # sale unit is a coded column (W3-W5), else 'Kg' (W1/W2: the
         # instrument fixes the sale quantity in kilos).

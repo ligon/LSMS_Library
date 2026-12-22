@@ -5587,7 +5587,9 @@ national/regional choice. No factor mean or survey row was read here.
 W1/W2 section11 =ph_s11q03_b= remains the unread GRAMS component; W1
 =ph_s11q04_b= remains BIRR Decimal. No denominator, partial-blank completion
 or arithmetic change follows.  (Superseded 2026-12-21 by ruling A3, GH #1959:
-both are now read, as registered derivations; a blank whole still stays blank.) =i= still comes from the household field
+both are now read, as registered derivations; a blank BIRR still stays blank,
+and since a second ruling of the same day a blank KILOS beside positive GRAMS is
+0 kilos.) =i= still comes from the household field
 (=household_id2= W2/W3); holder/parcel/field still describe plot identity.
 Holder/crop attachment alone does not prove released holder global uniqueness.
 Matched-unit section9 quantities and Farm-level sales with separate
@@ -6282,12 +6284,17 @@ section-9 value-only rows, serve Q7=0 as 0 kg."
 *What is served.*  Four keys in =_/derivations.yml=, each with its function
 and =inputs= callable in =ethiopia.py=:
 - =Ethiopia::crop_production::kilos-plus-grams=
-  (=derive_kilos_plus_grams=): KILOS + GRAMS / 1000 where KILOS is recorded (a
-  0 included) and GRAMS is positive; KILOS as recorded elsewhere.  A blank
-  KILOS stays blank whatever GRAMS holds: W1 section 9 has 12 such lines
-  (3.331 kg of grams), W2 section 11 has 3 (0.054 kg); W1 section 11 has none.
-  On =Quantity= of W1 section 9 rows and on =Quantity_sold= of W1 / W2
-  section 11 sales.  Rows: 817 W1, 179 W2.
+  (=derive_kilos_plus_grams=): KILOS + GRAMS / 1000 where GRAMS is positive;
+  KILOS as recorded elsewhere, so both boxes blank stays blank.  A blank KILOS
+  beside a positive GRAMS is read as 0 kilos: W1 section 9 has 12 such lines
+  (3.331 kg), W2 section 11 has 3 (0.054 kg); W1 section 11 has none.  That
+  part is the maintainer's ruling of 2026-12-21 on this lane's stop-question
+  Q2 ("A positive GRAMS box beside a blank KILOS box ... is a sub-kilo
+  quantity.  Serve it under the grams/1000 key: blank kilos = 0, but only when
+  grams > 0.  Both boxes blank stays blank"); until then those 15 lines were
+  served blank.  On =Quantity= of W1 section 9 rows and on =Quantity_sold= of
+  W1 / W2 section 11 sales.  Rows: 829 W1, 182 W2 (817 / 179 before the
+  second ruling).
 - =Ethiopia::crop_production::birr-plus-decimal= (=derive_birr_plus_decimal=):
   BIRR + DECIMAL / 100 on W1 section 11 =Value_sold=.  239 rows (the 239 raw
   lines with both; 3 more carry a decimal beside a blank BIRR and stay blank).

@@ -11,7 +11,7 @@ W2 specifics: §9 harvest qty ph_s9q04_a is in a NATIVE unit (code
 ph_s9q04_b) — we carry the reported quantity and the native unit label
 (no kg conversion).  intercropped from §9 ph_s9q01 (1=Pure->False,
 2=Mixed->True).  §11 sale qty ph_s11q03_a is in KILOS (ph_s11q03_b is the
-grams residual, added as GRAMS / 1000 where KILOS is recorded since GH #1959:
+grams residual, added as GRAMS / 1000 since GH #1959, a blank KILOS read as 0:
 registered derivation kilos-plus-grams), so the sale unit is 'Kg'; sale value
 is ph_s11q04.
 i = household_id2 (matches sample().i / plot_features for W2).

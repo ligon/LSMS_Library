@@ -402,9 +402,9 @@ Ethiopia::crop_production::kilos-plus-grams:
   columns: [Quantity, Quantity_sold]
   rule: >-
     W1 records the section-9 harvest of a field, and W1 and W2 the section-11 quantity sold,
-    in two boxes, KILOS and GRAMS.  Where KILOS is recorded (a 0 included) and GRAMS is
-    positive the served kilograms are KILOS + GRAMS / 1000; elsewhere KILOS as recorded.  A
-    blank KILOS stays blank whatever GRAMS holds (W1 section 9 12 lines, W2 section 11 3).
+    in two boxes, KILOS and GRAMS.  Where GRAMS is positive the served kilograms are KILOS +
+    GRAMS / 1000, a blank KILOS read as 0 (W1 section 9 12 lines, W2 section 11 3, 3.385 kg);
+    elsewhere KILOS as recorded, so both boxes blank stays blank.
     Applied to every line before anything else reads it, so a section-11 line with 0 kilos
     and some grams is a sale with a quantity.  The key is on every row whose served
     Quantity or Quantity_sold read a GRAMS answer (a section-11 sale's row through its
@@ -425,10 +425,13 @@ Ethiopia::crop_production::kilos-plus-grams:
         [Crop] was sold in total? (Grams)".  The released values are whole numbers below
         1,000 (max 970 / 970 / 990).
     - text: >-
-        a blank KILOS beside a positive GRAMS is not read as 0 kilos: storage tells a
-        recorded 0 from a blank, and nothing says the blank is 0
+        a blank KILOS beside a positive GRAMS is 0 kilos: the answer is a sub-kilo quantity
+        (until 2026-12-21 such a line was served blank)
       basis: modelling-choice
-      evidence: GH #1959 ("gives no reason to fill blanks"); ruling A3, 2026-12-21.
+      evidence: >-
+        ruling on stop-question Q2 of the GH #1959 lane, 2026-12-21 ("A positive GRAMS box
+        beside a blank KILOS box is a sub-kilo quantity ... blank kilos = 0, but only when
+        grams > 0.  Both boxes blank stays blank").
   validated_against: >-
     tests/test_gh1959_ethiopia_unit_facts.py re-derives the added kilograms from the raw files
     (the issue's 250.4 kg W1 section-9 harvest, 109.8 kg W1 and 79.6 kg W2 section-11 sales).

@@ -2,7 +2,8 @@
 constructions of Ethiopia ``crop_production`` harvest and sale cells.
 
 - ``kilos-plus-grams``: W1 section 9 harvest and W1 / W2 section 11 sale are
-  KILOS + GRAMS / 1000 where KILOS is recorded.
+  KILOS + GRAMS / 1000 where GRAMS is positive, a blank KILOS read as 0 (the
+  maintainer's ruling of 2026-12-21: a sub-kilo quantity).
 - ``birr-plus-decimal``: W1 section 11 value is BIRR + DECIMAL / 100.
 - ``sale-quantity-in-sale-unit``: a section 9 row holding its holder-crop's
   sale value, whose sale quantity is in one other unit, serves that quantity
@@ -70,13 +71,14 @@ class TestRules:
     def test_kilos_plus_grams(self, eth):
         got = eth.derive_kilos_plus_grams(pd.Series([5, 0, np.nan, 3, 2, np.nan, np.nan]),
                                           pd.Series([500, 250, 300, np.nan, 0, np.nan, 0]))
-        assert got.iloc[[0, 1, 3, 4]].tolist() == [5.5, 0.25, 3.0, 2.0]
-        assert got.iloc[[2, 5, 6]].isna().all()     # a blank KILOS stays blank, grams or not
+        # A blank KILOS beside positive GRAMS is a sub-kilo quantity (ruling 2026-12-21).
+        assert got.iloc[[0, 1, 2, 3, 4]].tolist() == [5.5, 0.25, 0.3, 3.0, 2.0]
+        assert got.iloc[[5, 6]].isna().all()        # both blank, or GRAMS 0: stays blank
 
     def test_birr_plus_decimal_is_hundredths(self, eth):
         got = eth.derive_birr_plus_decimal(pd.Series([10, np.nan, 7, 0]), pd.Series([50, 1, 0, 1]))
         assert got.iloc[[0, 2, 3]].tolist() == [10.5, 7.0, 0.01]
-        assert pd.isna(got.iloc[1])
+        assert pd.isna(got.iloc[1])                 # the grams ruling does not reach a blank BIRR
 
     def test_sale_quantity_in_sale_unit(self, eth):
         got = eth.derive_sale_quantity_in_sale_unit(
@@ -148,16 +150,17 @@ def _keyed(served, key, wave=None):
 
 @pytest.mark.requires_s3
 def test_w1_section_9_harvest_reads_its_grams(served):
-    """Raw oracle: every W1 section 9 line with a crop code, KILOS recorded and GRAMS
-    positive is served at KILOS + GRAMS / 1000 on its field row, and carries the key.
-    (A line with no crop code is served on no crop row; none carries the key.)"""
+    """Raw oracle: every W1 section 9 line with a crop code and GRAMS positive is
+    served at KILOS + GRAMS / 1000 on its field row, a blank KILOS read as 0, and
+    carries the key.  (A line with no crop code is served on no crop row; none
+    carries the key.)"""
     s9 = _raw("2011-12", "sect9_ph_w1.dta").drop_duplicates()
     k, g = _num(s9["ph_s9q12_a"]), _num(s9["ph_s9q12_b"])
-    on = k.notna() & (g > 0) & _num(s9["crop_code"]).notna()
+    on = (g > 0) & _num(s9["crop_code"]).notna()
     plot = (s9["holder_id"].map(format_id).astype(str) + "_" + s9["parcel_id"].map(format_id).astype(str)
             + "_" + s9["field_id"].map(format_id).astype(str))
     obs = "reported:crop_code:" + _num(s9["crop_code"]).astype("Int64").astype("string")
-    want = pd.Series((k + g / 1000)[on].values, index=pd.MultiIndex.from_arrays(
+    want = pd.Series((k.fillna(0) + g / 1000)[on].values, index=pd.MultiIndex.from_arrays(
         [plot[on].values, obs[on].values]))
     w1 = served[(served.t == "2011-12") & (served.plot_id != FARM)
                 & ~served.production_obs.str.startswith("reported:s12:")].set_index(
@@ -170,6 +173,40 @@ def test_w1_section_9_harvest_reads_its_grams(served):
     # The other keyed field rows carry the key with their section 11 sale's grams.
     other = ~pd.Series([p in set(want.index) for p in pairs], index=keyed.index)
     assert keyed.loc[other, "Quantity_sold"].notna().all()
+
+
+@pytest.mark.requires_s3
+def test_grams_beside_a_blank_kilos_are_a_sub_kilo_quantity(served):
+    """Ruling 2026-12-21: a positive GRAMS beside a blank KILOS is GRAMS / 1000 kg,
+    under the key.  The 15 lines: W1 section 9, 12 lines (3.331 kg), each on its
+    field row; W2 section 11, 3 lines (0.054 kg), each on the row serving its
+    holder-crop's sale (its one section 9 row, or a Farm-level row)."""
+    s9 = _raw("2011-12", "sect9_ph_w1.dta").drop_duplicates()
+    k, g = _num(s9["ph_s9q12_a"]), _num(s9["ph_s9q12_b"])
+    on = k.isna() & (g > 0)
+    assert int(on.sum()) == 12 and round(float(g[on].sum()) / 1000, 3) == 3.331
+    assert _num(s9.loc[on, "crop_code"]).notna().all()
+    plot = (s9["holder_id"].map(format_id).astype(str) + "_" + s9["parcel_id"].map(format_id).astype(str)
+            + "_" + s9["field_id"].map(format_id).astype(str))
+    obs = "reported:crop_code:" + _num(s9["crop_code"]).astype("Int64").astype("string")
+    w1 = served[served.t == "2011-12"].set_index(["plot_id", "production_obs"])
+    got = w1.loc[pd.MultiIndex.from_arrays([plot[on].values, obs[on].values])]
+    np.testing.assert_allclose(got.Quantity.astype(float).values, (g[on] / 1000).values, rtol=0, atol=1e-12)
+    assert got.Derivation.astype("string").str.contains(KPG, regex=False).all()
+    s11 = _raw("2013-14", "sect11_ph_w2.dta")
+    k, g = _num(s11["ph_s11q03_a"]), _num(s11["ph_s11q03_b"])
+    on = k.isna() & (g > 0)
+    assert int(on.sum()) == 3 and round(float(g[on].sum()) / 1000, 3) == 0.054
+    w2 = served[served.t == "2013-14"]
+    w2 = w2[w2.Derivation.astype("string").str.contains(KPG, regex=False).fillna(False)]
+    for holder, code, grams in zip(s11.loc[on, "holder_id"].map(format_id).astype(str),
+                                   _num(s11.loc[on, "crop_code"]).astype("Int64"), g[on]):
+        row = w2[(w2.crop_code.astype("Int64") == code).fillna(False)
+                 & (w2.plot_id.str.startswith(holder + "_")
+                    | (w2.production_obs == f"reported:s11:{holder}:{code}"))]
+        assert len(row) == 1, (holder, code)
+        assert float(row.Quantity_sold.iloc[0]) == pytest.approx(grams / 1000, abs=1e-12)
+        assert row.Unit_sold.iloc[0] == "Kg"
 
 
 @pytest.mark.requires_s3
@@ -213,11 +250,13 @@ def test_inputs_return_the_lines_of_the_keyed_rows(served, key, wave):
 
 
 #: Measured cold 2026-12-21 (node step efu-h1959a, base 857a5ebc2): rows carrying each key,
-#: per wave.  A movement is a data change to explain, not a pin to bump.
+#: per wave.  A movement is a data change to explain, not a pin to bump.  The grams ruling
+#: of 2026-12-21 (a blank KILOS beside GRAMS is 0 kilos) adds 12 W1 field rows and 3 W2
+#: rows to KPG, one of them a Sun Flower sale of 14 g in Kg on a Kunna row (SQU too).
 KEYED = {
-    KPG: {"2011-12": 817, "2013-14": 179},
+    KPG: {"2011-12": 829, "2013-14": 182},
     BPD: {"2011-12": 239},
-    SQU: {"2013-14": 2020, "2015-16": 736, "2018-19": 360, "2021-22": 418},
+    SQU: {"2013-14": 2021, "2015-16": 736, "2018-19": 360, "2021-22": 418},
     Q7Z: {"2011-12": 2, "2013-14": 2},
 }
 

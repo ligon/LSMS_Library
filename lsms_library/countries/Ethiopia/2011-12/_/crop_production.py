@@ -10,7 +10,7 @@ mixed-stand flag from §3 (sect3_pp_w1), and reported sale qty/value from
 W1 specifics: the §9 harvest quantity is reported directly in KILOS
 (ph_s9q12_a) plus GRAMS (ph_s9q12_b), so u='Kg' and no unit code exists.
 Since GH #1959 (ruling A3, 2026-12-21) the served kilograms are KILOS +
-GRAMS / 1000 where KILOS is recorded; the §11 sale quantity likewise
+GRAMS / 1000 where GRAMS is positive (a blank KILOS read as 0); the §11 sale quantity likewise
 (ph_s11q03_a + ph_s11q03_b / 1000), and the §11 sale value is BIRR + BIRR
 DECIMAL / 100 (ph_s11q04_a + ph_s11q04_b / 100).  Registered derivations
 kilos-plus-grams and birr-plus-decimal (Ethiopia/_/derivations.yml).  §9 has no pure/mixed-stand item variable, so
