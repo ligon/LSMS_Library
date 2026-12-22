@@ -5,6 +5,101 @@
 > `lane-country-common-20261220.md`.  Branch
 > `sweep/missing-code-decisions-20261221`, base GitHub development `ca9424412`.
 
+## Status at the pause point (2026-12-22, follow-up branch head `af22d35af`)
+
+Branch `sweep/missing-code-followup-20261222`, with GitHub development
+`dec18ef52` merged first (`df8f85946`).  Every commit is published to the
+mirror; nothing is pushed to GitHub and no PR is open.  No cold build is left
+running (the base arm `mcd-fu6b` for Niger, Benin, CotedIvoire and Ethiopia
+was cancelled at the pause).  The gitnexus MCP server did not connect
+(CONNECTION_CLOSED); `rg`, `git` and `gh` (read-only) stood in.
+
+| ruling | state | commit | what was run |
+|---|---|---|---|
+| A: Uganda `CEB07` = 999 served as recorded | built, tested | `3a72d827a` | Census tests passed on a cold root (232 passed at `bc31cd4ec`). The cold arms (base `dec18ef52`, head `bc31cd4ec` + N) measured Uganda `food_acquired` 356,836 rows on both sides, with 2 rows back at Expenditure 999 (one each in 2018-19 and 2019-20); `food_expenditures` +2 rows (+1,998 UGX); `food_prices` +2 rows; `food_quantities` unchanged. `check_uganda_invariance --complete` against the head cold root passed 62/62, so the hand-restored fixture hashes are right. |
+| B: Nigeria 2010-11 `s8q4` = 999 served as recorded | built, tested | `a7d491f24` | `nonfood_expenditures` 2010Q3 went from 56,411 to 56,412 rows and from 124,488,780.1 to 124,489,779.1 naira (household 260004, Water, 999). |
+| I: Nigeria asset age `s5q3`, 99, and 98 where `s5q2` = 98 | built, tested | `bc31cd4ec` | **The loader accepted the `s5q2` companion** (it is unlabelled numeric in all three files), so both the 99s and the conditional 98s shipped. `assets` has 432,659 rows on both sides, and `Quantity` and `Value` are unchanged. `Age` changed on 27 rows. 21 became NA: 2010Q3 2, 2012Q3 12, 2015Q3 7. 6 took another unit's age: 2010Q3 3, 2012Q3 3. The W1/W2 detail roster is per unit, and the collapse to (t, i, j) sums `Value` and keeps the most complete unit's `Age`. Served `Age` in {97, 98, 99}: base 2010Q3 1/10/3, 2012Q3 0/15/3, 2015Q3 0/2/6; head 1/8/0, 0/3/0, 0/1/0. **Still to do:** a served pin for these counts, and the config mutants. |
+| N (#2273): seed `Purchased` reads `s11eq14` | built, tested | `5f5f71fa3` | 51 passed. Three mutants die: the old where-chain, the rule without its yes line, and `plot_inputs.py` without the screen argument. Cold: False -> True on 74 rows, False -> NA on 24,203. **3,781 seed rows whose only payload was the fabricated False leave the table** (2010Q3 1,213, 2012Q3 949, 2015Q3 41, 2018Q3 1,086, 2023Q3 492). These rows have no quantity, unit or improved flag, so they are hollow and removed by `dropna(how='all')`. No keep-alive was added. Served counts are pinned, and the Nigeria `CONTENTS.org` entry is written. A `feature.py` docstring still quotes the dated 2026-10-23 measurement "96,620 rows in"; it was left alone. |
+| E: Nigeria 2012-13, 2015-16, 2018-19 `nonfood_expenditures.py` read `../Data/` | built, statically tested | `a23d906c8` | Both #1288 files passed (in the 209 below). The W5 proof's four leaf digests are re-pinned. No open branch edits those leaves. **Still to do:** the base-vs-head frame-equality check. The head arm predates E. |
+| J (a): grappe 2's petrol 999 | built, tested | `af22d35af` | No unlabelled column names the petrol line alone: its price is also grappe 109's rice, a real 999 g reading. One decision on `grappe` = 2 therefore replaces the firewood's price key. It decodes the firewood, the petrol and the electricity line, which the script drops for its missing unit. The served change is the petrol alone: 2011-12 serves 18 gram 999s, down from 19. Checked on a cold build, which also confirms no unit-missing 999 is served. The curated count does not move. 209 passed (census, review_fixes, test_missing_codes, both #1288 files). Keying on either price fails 3 tests. |
+| J (b): grappe 203's Kg sugar served; unit-repair issue | not started | | Draft the issue: title, body, tier. |
+| D: Benin and CotedIvoire refused harvest totals as a `rows: 0` derivation entry | not started | | |
+| C and K: the seven values | evidence gathered, nothing built | | See the table below. Verdicts: serve the four Ethiopia values; decode the three Niger ones. |
+
+**Not yet done for the branch as a whole:**
+- Final cold base/head arms at the final head, by country and table: Nigeria (E and N together), Uganda, Niger, and Benin and CotedIvoire for D; Ethiopia only if a C value is decoded.
+- Mutants for A, B, I and E.
+- Hash probe against `dec18ef52`.
+- Wide test run.
+- §6-§8 entries for this round.
+- PR body.
+
+**Curated decision count:** 159 on this branch. Development `dec18ef52` has 156; A -2, B -1, I +6, J (a) +-0. #2271 is now at `cb922c9fd`, not `c7b313166`, and adds 6, so after both merge the count is **165**.
+
+**Merge-tree at `af22d35af`:**
+- 52 refs merge cleanly.
+- #2271 (`refs/pr/2271` = `sweep/agw-nigeria-niger-20261221`) conflicts only in `tests/test_gh1983_review_fixes.py`, on the count pin: theirs is 36 on its old base, and the resolution is 165. Nigeria `CONTENTS.org`, `nigeria.py` and the Niger files auto-merge.
+- Every other conflict reproduces against `dec18ef52` alone: #2247, #2267, `followups-20261219`, `framework-20261220`, `review-followups-20261219`, `uganda-u15-20261220` and `ehcvm-b-20261220`. None is caused by this branch.
+
+**Re-warm cost so far:** Uganda (A), Nigeria (B, I, E, N) and Niger (J (a)). D adds Benin and CotedIvoire. Ethiopia is added only if a C value is decoded, or if the six already-decoded Ethiopia hours 98s are withdrawn (see below).
+
+**Next concrete action:** take the maintainer's C/K verdicts first. Then:
+1. Build D, with the `inputs` callable in each wave's `mapping.py`.
+2. Build the three Niger C/K decodes, if approved: one commit per variable.
+3. Write the I served pin.
+4. Run the final arms, mutants, hash probe, wide tests, ledger and PR body.
+
+### C and K: per-value evidence (2026-12-22)
+
+**Method.** Probed on the held files at `dec18ef52`. Questionnaire page numbers are PDF pages. The three Niger decodes were also tried in a throwaway clone, built cold.
+
+**Rule applied.** Decode a value that reads as a code: a code family with its decoded neighbour, a printed code, or an implausible value with no peer near it. Serve a value whose peers make it plausible (item 10).
+
+**Sources.** Probe scripts `sue-compute/scripts-mcd/ck_probe*.py` and `ck_arm.py`. Outputs: `sue-compute/out/mcd-ck1/ck_report.md` (full report), `mcd-ck2/pdf/` (extracted questionnaire text) and `mcd-ck3/{base,head}.json`.
+
+| value | variable label | value labels | questionnaire (PDF page) | decoded neighbour, and why | next value down, gap | item, cells | peers | verdict |
+|---|---|---|---|---|---|---|---|---|
+| Ethiopia 2013-14 `SB_hrs` 98 (`sect4_hh_w2` `hh_s4q05`) | "How many hours in the last 7 days did you run or help with any kind of non-agric…" | none, on this or any hours sibling (`q01`-`q08`) | `Household_Questionnaire_English_wave2.pdf` p.14, Q5: "How many hours in the last seven days did [NAME] run or help with any kind of non-agricultural or non-fishing household business… RECORD ZERO IF NO PARTICIPATION". No code printed. The ESS3 field manual (p.34) says to ask hours in one day and days, and multiply. | 99 on 2 cells (rank 65), decoded by the blanket 2026-12-21 ruling, not judged on its own | 96 (1 cell), gap 2 | 10 people in 9 households, across regions; each reports 0 hours on every other activity | n = 1,712 positive values; p50 30, p90 70. Values heap at multiples of 7: 70 x79, 77 x18, 84 x54, 91 x9, 98 x10 | **SERVE**: 98 = 14 h x 7 days, the manual's own calculation, and it heaps like 91 |
+| Ethiopia 2015-16 `SB_hrs` 98 (`sect4_hh_w3` `hh_s4q05`) | same | none | `ESS3 HH Questionnaire_English.pdf` p.16, the same Q5; manual p.34 | 99 on 1 cell (rank 76), blanket ruling | 96 (1 cell), gap 2 | 8 people. Weekly totals across all activities: one of 152 h, one of 128, one of 105, and five of exactly 98 | n = 1,542; p50 28. 84 x39, 91 x3, 98 x8 | **SERVE**, for the same reason. The 152-hour week is implausible as a total, not because of the 98 |
+| Ethiopia 2013-14 `assets.Quantity` 98 (`sect10_hh_w2` `hh_s10q01`) | "How many of this [item] does your household own?" | none (the item variable is labelled) | wave 2 questionnaire p.28: "How many of this [ITEM] does your household own? IF NONE RECORD 0…". The item is printed "36 Silver(in grams)" | 99 on 5 cells (rank 55), blanket ruling; 3 of the 5 are in one enumeration area | 97 (1 cell, also silver), gap 1 | silver, 1 cell, household `030902088803201111` | silver holders n = 1,041; p50 7 g, p90 32, max 97. In the same enumeration area, holdings of 60 g and 84 g. The household reports 90 g in 2015-16 | **SERVE**: grams, inside a continuum, and the household's next answer agrees |
+| Ethiopia 2015-16 `assets.Quantity` 98 (`sect10_hh_w3` `hh_s10q01`) | same | none | ESS3 questionnaire pp.37-38: "24b Jewels - Silver (in grams)" | 99 on 11 cells (rank 38). 8 of the 11 sit in one enumeration area (`03090101202`) and look like a fill. The 98 is in another zone | 96 (3 cells), gap 2 | silver, 1 cell, household `030710088801703166` | n = 979; p90 30. In its own enumeration area the median is 45 g, with 60 g and 80 g present. Weaker panel match: 4 g in 2013-14 | **SERVE** (weaker): plausible grams for that enumeration area, and nothing code-like about it |
+| Niger 2011-12 `as03bq05` 98 (`ecvmaas3b_p1`, `cultivation_records`) | "numéro d'ordre de la sous parcelle" | none. Siblings use 9 = manquant; no 97/98/99 in any sibling | AGR P1 English p.23, Q3B.5: "ID number of the sub-parcel (compared to rainy season plots)"; manual p.86. No code is printed for 3B.5, but the same questionnaire prints 98 as a code elsewhere. p.6: "Write 98 if the household has always been in possession of this land". p.12: "…worked by several members of the household, write 98". | 99 on 4 lines, every line of household 27006 (rank 16) | 31 (1 cell), gap 67 | household 6201's only dry-season line (field 1, parcel 1, cassava); its parcels also carry the printed 98 "always held" code | It is a sequence number: 1 x388, 2 x89, 3 x55. No household has more than 12 lines | **DECODE**: not a sub-parcel number but a code, with the decoded 99 above it |
+| Niger 2011-12 `plot_inputs.Quantity` 998 (`ecvmaas2c_p1` `as02cq05a`, traced through `2011-12/_/plot_inputs.py`) | "quantité de cet intrant utilisé durant la saison des pluies 2010/2011" | none. The unit `as02cq05b` has 10 = charette asine, 99 = manquant | AGR P1 English p.20, Q2C.5a: "Can you remember the amount of the input used during the 2011/12 rainy season?" No code printed. The questionnaire's don't-know codes end in 98: 9998 (pp.8, 12), 9999998 (p.7). | 999 on 35 lines (`q05a`) and 19 (`q08a`); most have the unit missing or coded purchase fields | 900 (1 cell), gap 98 | manure in donkey carts, household 15312, 1 cell. On the same line, purchased = 9 (manquant), purchased quantity 999 and amount 999999 | manure in donkey carts: n = 212, p90 50, max 300. The neighbouring households (15311, 15313) report 98 carts each, inside the range, and are not proposed | **DECODE**: 3.3 x the highest peer, on a line whose other fields are all codes |
+| Niger 2011-12 `assets.Age` 98 (`ecvmaactif_p1_en` `ms07q04`) | "How long have you been in possession of [ARTICLE](YEARS)?" | none | MEN P1 English p.39, Q7.04, in years, no code printed. The roster (p.6) prints "98 98 9998" for an unknown birth day, month and year; manual p.20: "Si l'enquêté ne connaît pas le jour… marquer 98" | 99 on 25 cells (rank 33), decoded under the 2026-12-22 ruling | 60 (1 cell), gap 38; nothing from 61 to 97 | a simple bed, bought for 8,000 FCFA, now worth 2,000; household 15416; 1 cell. The oldest member is 70; the spouse's birth day and month are recorded 98/98 | simple beds: n = 1,918, p90 20, max 60 | **DECODE**: an isolated maximum next to the decoded 99, longer than anyone in the household has lived, and the instrument's printed don't-know code |
+
+**Contradictions with the records.** The K verdict contradicts Niger `CONTENTS.org` ("The one 98 (a simple bed) is served") and the comment in Niger `missing_codes.yml` ("98 … is not decided"). Both would change with the decode.
+
+**Consistency issue raised by serving the Ethiopia hours.** The multiples-of-7 evidence also covers 98s the blanket 2026-12-21 ruling already decoded:
+
+| wave | variable | cells |
+|---|---|---|
+| 2011-12 | `hh_s4q04` | 1 |
+| 2011-12 | `hh_s4q05` | 3 |
+| 2011-12 | `hh_s4q07` | 1 |
+| 2013-14 | `hh_s4q07` | 4 |
+| 2015-16 | `hh_s4q04` | 1 |
+| 2015-16 | `hh_s4q07` | 4 |
+
+Serving `SB_hrs` 98 leaves 98 decoded in some hours fields and served in others. The maintainer chooses one of:
+- withdraw those 6 decisions (14 cells; Ethiopia re-warms);
+- decode `SB_hrs` 98 too (the fallback below).
+
+**Decisions that would ship.** Each is a new entry with no `when:`, because each code occurs once in its field:
+- `2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta` `as03bq05` [98]. Measured in the throwaway clone: `cultivation_records` keeps 768 rows; the line serves NA; the maximum becomes 31.
+- `…/ecvmaas2c_p1.dta` `as02cq05a` [998]. `plot_inputs` 2011-12 goes from 9,598 to 9,597 rows, because every value on the line becomes NA; the maximum becomes 900. To confine it, condition on `hid` = 15312, not on `as02cq07` / `as02cq05b`, which are labelled.
+- `…/ecvmaactif_p1_en.dta` `ms07q04` [98]. `assets` keeps 19,485 rows; the bed's Age becomes NA; the maximum becomes 60.
+
+The research proposes `meaning: unknown` for the two whose questionnaire 98-codes mean don't-know. All 159 shipped decisions use `missing`, so that choice is open.
+
+**Fallbacks if the Ethiopia serve verdicts are overruled:**
+- `2013-14/Data/sect4_hh_w2.dta` `hh_s4q05` [98]: 10 cells.
+- `2015-16/Data/sect4_hh_w3.dta` `hh_s4q05` [98]: 8 cells.
+- `hh_s10q01` [98] in `sect10_hh_w2.dta` and `sect10_hh_w3.dta`: 1 cell each. Following the 99 precedent, those rows would leave the table rather than serve NA.
+
+Ethiopia re-warms only if one of these is taken.
+
+**Noticed, not examined.** In the dry-season inputs file (`ecvmaas3c_p1`), `as03cq05a` and `as03cq08a` each hold 99 on 13 lines. That is the top value of each, and neither is decoded.
+
 **Search tier used:** ripgrep + git floor.  The gitnexus MCP server did not
 connect this session (connection closed), so `rg` call-site sweeps stand in
 for `gitnexus_impact`, and `gh` (read-only) for the github server.
