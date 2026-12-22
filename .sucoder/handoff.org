@@ -521,6 +521,19 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - *New lanes*: =wt2/ethiopia-kg= (#2124/#2194), =wt2/trivial= (fast-track batch: #2122, #740, #1122, #1454 prose, Malawi FIES comment, #1726, #1965, #2163 close; #2162 dropped, #2213 resolves it), =wt2/ehcvm-a-followup= (#2205 F1/F2/F5/F6), =wt2/merge-queue= (calendar agent: merge_group support + stale-base fix in pr-data-validation + settings note; maintainer flips settings).
         - *CI defect*: pr-data-validation "Verify synthetic merge and both event parents" exits 128 when the PR's base sha is stale (depth-2 checkout); an update-branch avoids it.  Fixed in the merge-queue lane.
         - *Login expiry*: dispatched workers die when ~/.claude/.credentials.json refreshes (15:40 12-20); a long-lived worker token is the maintainer's call.
+      - 12-21 evening to 12-22 (Sue, Claude Opus 5.5, job 43405246):
+        - *Merged* (GitHub development is =dec18ef52=): #2244, #2235, #2237, #2245, #2243, #2268, #2248, #2261, #2269, #2262. Merge comments are scratchpad =merge-<N>.md=; the findings carried in them (#2268 X1 mutant; #2248 N1 seed row; #2262 stage-2 notes) go to the follow-ups.
+        - *Open PRs*:
+          | PR | branch / head | state |
+          | #2267 farm_participation | =sweep/agw-participation-note-20261221= =1cd1a417c= (local) | G1 ruled visit=1 and built; lane merging =dec18ef52=; then narrow round 3 |
+          | #2260 EHCVM+Malawi | =sweep/agw-ehcvm-malawi-20261221= | r2 APPROVE of =d53ab8b32=, HELD for the Mali 2014-15 option (c) build (Farm-level row per HH x fertilizer; codes blanked per s2d line; 324,077.5); Co->NPK: questionnaire first |
+          | #2270 Tanzania stage 2 | =sweep/tanzania-nps-crop-20261222= =ce0c778d2= | token reverted (=59afe1198=, deferred by ruling, cherry-pick range in ledger §6); review r2 =286688a7= |
+          | #2271 Nigeria-Niger | =sweep/agw-nigeria-niger-20261221= =cb922c9fd= | F1-F5 fixed, #2248 merged in, count pin 162; review r2 =4adea5cd= |
+        - *Building*: crop_disposition stage 2 (=sweep/crop-disposition-value-20261222=; PR to say "Resolves #2015, #2263, #2264"); Uganda #2182 stage 2 (=sweep/agw-uganda-earnings-rate-20261222=); crop-kg Step 2 (=sweep/crop-kg-step2-20261222=); missing-code follow-up (=sweep/missing-code-followup-20261222=: A, B, I, N); framework-small PR B (rulings below).
+        - *Rulings 12-22* (all in =DECISIONS.org=): #2267 G1 visit=1; #2271 "autre" as built; #2270 token deferred; #2260 option (c); #2015 Q8-5 N/A with reasons, three choices accepted; Uganda B1-B7; missing codes A/B serve as recorded, I decode 99 and 98 where s5q2=98, N option 3; PR B sum identical groups, Area_ha additive after a GhanaLSS check.
+        - *Tracker posted (approved)*: closed #2059-#2062; narrowed #2161; filed #2272 (TZ MUAC), #2273 (NG seed Purchased), #2274 (non-ISA residuals). Log: =sue-compute/tracker/post-20261222.log=.
+        - *Still owed to the user*: missing-code C, D, E, J, K, L; agw-ngne §12d/§12e issue drafts; Tanzania #2201/#2097/#2266 drafts; post-merge closes (#2183 by #2243, #2212/#2166 from the #2262 ledger, #2211 residual).
+        - *Compute*: sue-compute nodes 43588411 (n0226), 43595150 (n0228), 43569066 (n0168), 43638242 (n0175), 43636818 (n0092). Release them as lanes finish.
       - Not yet in a lane: the cross-ISA framework / food queue (triage =cross-ISA-framework.jsonl=, =cross-ISA-food.jsonl=: about 39 open tier-A/B items), Tanzania #2158 (missing-code table regeneration), Uganda's framework items (#2089, #2092, #2095, #1931). Start a framework lane when a slot frees.
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
