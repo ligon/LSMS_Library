@@ -184,15 +184,35 @@ notes were not found; the rulings were read from the issue threads.
   sale with a unit, a positive quantity and a positive value is admitted).
   Every other exclusion is Q2210-2's or a sale with no positive quantity or
   no positive value (Uganda 119, Mali 87, Nigeria 45, Ethiopia 41, Burkina
-  Faso 37, Niger 27, Malawi 25, Tanzania 1).
-  Options: (a) as food (done; a caller can pass `unit=`); (b) for crops, prefer
-  `kg` whenever any admitted sale states a mass; (c) a majority rule.
-  Recommendation (a): one rule for both entry points; (b) would put every
-  non-metric unit of such a crop on kilograms although the survey measures
-  some of its sales by volume (a metric sale keeps its own dimension under
-  either rule).  But Nigeria's and Uganda's losses are large, so it is the
-  human's call.  Cost of
-  (b): a few lines in `_fit_sales`, read path, 0 hashes.
+  Faso 37, Niger 27, Malawi 25, Tanzania 1).  The last three come from
+  `ckg-gap2`, which classified quantity and value before the unit, so they
+  include those countries' few sales with no unit (Niger leaves out 27 sales
+  in all, 14 of them also without a unit); the first five are `ckg-gap4`'s,
+  unit first.
+  **What it costs, and why this is the lead #2210 question.**  A sale left out
+  this way gets no price at all, not even a price per reported unit, so the
+  P5 promise that a crop "that cannot be converted to kilograms" still gets
+  monetary prices fails for these crops' `Sack/Bag`, bunch and basin sales:
+  41% of Nigeria's sales (maize, yam, cassava, sorghum) and 16% of Uganda's
+  (matoke above all).  **The volume side is often a handful of sales**
+  (`ckg-dims`, the admitted sized sales of the affected crop-form cells):
+  Nigeria 1,391 in a mass against 49 in a volume -- Maize 441 kg / 2 L, Yam
+  351 / 1, Cassava 243 / 2, Sorghum 219 / 1, Soya 84 / 1, Kola 25 / 1, Onions
+  17 / 1, and Palm oil the exception, 11 / 40 -- so a single litre sale of
+  yam removes 1,816 yam sales from the fit.  Uganda: 24,782 against 7,226, the
+  volume side real measures (`Plastic Basin (15 lts)` 4,410, `Tin (Debe) (20
+  lts)` 2,650): Cassava 1,918 / 401, Ground Nuts 1,464 / 535, Sweet Potatoes
+  932 / 375, Matoke 90 / 20, Sweet Bananas 1 / 2.
+  Options: (a) the food rule (done; a caller can pass `unit=`); (b) for crops,
+  `kg` whenever any admitted sale states a mass (Nigeria's palm oil would go
+  to kilograms against 40 litre sales); (c) the dimension most of the crop's
+  admitted sized sales state (every listed crop to `kg` except palm oil and
+  Uganda's sweet bananas, to litres); (d) (c) with a floor, say the minority
+  side under a stated share.  No recommendation from me: (a) keeps one rule
+  for both entry points but contradicts the P5 promise for these crops; (c)
+  fits what the data show.  Under (b)-(d) a sized sale keeps its own
+  dimension; only units stating no size are assigned.  Cost of any: a few
+  lines in `_fit_sales`, read path, 0 hashes.
 
 ### #1559
 - **Q1559-1. The 250 kg ceiling on the rung.**  Done: an offer above
@@ -319,7 +339,7 @@ superseded (Q2210-5); Burkina Faso raised there on its incomplete keys.
 unit and no kilogram anchor: the "crops that cannot be converted to
 kilograms" of the ruling.  `nondonor` is 0 in every country: no crop sale key
 is classified as another household's amount today.  "admitted" < "sales"
-where a sale lacks a positive quantity AND a positive value, a unit, or a
+where a sale lacks a positive quantity or a positive value, a unit, or a
 target dimension.  The non-null/positive columns show what Q2210-5 changed:
 Uganda's 150,282 non-null rows hold 53,861 sales, Mali's 23,244 hold 4,904,
 Ethiopia's 47,683 hold 18,604.  Nigeria's gap is different: 18,286 of its 18,481 sales carry a
@@ -328,7 +348,13 @@ the 7,827 left out have no target dimension (`ckg-gap3`: Maize 2,751, Yam
 1,869, Cassava 1,186, Guinea corn 900, Soya beans 502, Kola nut 252, Palm oil
 194, Onions 68), because their crop's admitted metric sales state both a mass
 and a volume, so `_dimensions` (the food entry point's rule) leaves the
-target missing (Q2210-6).  "held out = flagged households' sales" checks the
+target missing (Q2210-6).  Classified (`ckg-gap4`, `scripts-cropkg/sale_gap4.py`,
+on the warm `ckg-hA` root at `4bc2c3f63`; every sale left out, unit first,
+then quantity, value, dimension): Uganda 9,702 no unit / 8,386 dimension / 66
+no value / 53 no quantity; Nigeria 150 / 7,632 / 36 / 9; Ethiopia 3,602 / 0 /
+41 / 0; Mali 41 / 0 / 78 / 9; Burkina Faso 18 / 0 / 22 / 15.  The dimension
+cells' admitted sized sales by dimension (`ckg-dims`,
+`scripts-cropkg/sale_dims.py`, at `28b534b3d`): Q2210-6.  "held out = flagged households' sales" checks the
 holdout rule: every sale of a flagged household is withheld, including those
 flagged only through a harvest row.
 
@@ -438,10 +464,14 @@ a warm cache).
 
 - `git diff --check 5b50bfdea...HEAD`: clean.
 - Commits: `b1401168b` (#2138), `4e3981b2a` and `33d47ed10` (#2210),
-  `a3b7a06e0` (#1559), `4bc2c3f63` (#2210, Feature-frame tests, ledger), and
-  one after it (#1559 sentinel test, #2210 `CONTENTS.org` entries and API
-  page, ledger).  `transformations.py` and `quantity_audit.py` are unchanged
-  since `a3b7a06e0`.
+  `a3b7a06e0` (#1559), `4bc2c3f63` (#2210, Feature-frame tests, ledger),
+  `8eb5ec998` (#1559, sentinel test), `3289bf812` (#2210, `CONTENTS.org`
+  entries, API page, ledger), `28b534b3d` and the ledger commit after it.
+  Follow-ups are new commits because a published commit is never amended.
+  Since `a3b7a06e0` only tests, docs, `CONTENTS.org` and the ledger changed:
+  `git diff --stat a3b7a06e0..HEAD -- '*.py'` lists only
+  `tests/test_gh1559_price_implied_rung.py` and
+  `tests/test_gh2210_metrology_sales.py`.
 - Hashes at the full head: 0 of 559 / 2,345 / 45 / 38; positive control 75 /
   503 / 0 / 3.  No country re-warms.  `CONTENTS.org` and the ledger are not
   build inputs.
@@ -511,7 +541,8 @@ candidates shown, an opt-in price-implied rung; Metrology crop sales (#2138,
 ```markdown
 Resolves #2138.  Addresses #2210 and #1559 (residuals at the end).
 
-Three rulings of 2026-12-21, one commit (or two) per issue.  Nothing served by
+Three rulings of 2026-12-21, each in its own commits (a follow-up is a new
+commit, never an amendment).  Nothing served by
 default moves: 78 default frames (`crop_production`, `harvest_kg_factors`,
 `harvest_kg`, `yield_kg` at both grains, and Malawi's and Ethiopia's
 shipped-table calls) in 16 crop countries are equal to base `5b50bfdea`, cold,
@@ -534,7 +565,7 @@ Refused, cold: Malawi with the IHS5 table 4,899 (all `above_max`, all
 682.00, as the issue says); Mali 2,167; Burkina Faso 1,130; Uganda 439;
 Nigeria 11; every other crop country 0.
 
-## #2210: `Metrology.capeau_dercon_sales` (P5) -- `4e3981b2a`, `33d47ed10`, `4bc2c3f63`
+## #2210: `Metrology.capeau_dercon_sales` (P5) -- `4e3981b2a`, `33d47ed10`, `4bc2c3f63`, `3289bf812`
 
 A sibling of `capeau_dercon` for the `('crop_production', 'sale')` role: a
 Country or Feature `crop_production` frame in, each row with a positive
@@ -542,7 +573,9 @@ Country or Feature `crop_production` frame in, each row with a positive
 `Condition_sold` as the form, the crop as the good, `stage='farmgate'`),
 linked back to its row.  No harvest field enters a record; a crop no sale
 weighs still gets a price per reported unit (`native_price`) while its price
-per kilogram stays `unanchored`.  `eligible` / `holdout` / `groups` as for
+per kilogram stays `unanchored`.  **But** a crop whose sized sales state both
+a mass and a volume gets NO price for its sales in units stating no size
+(Q2210-6 below): 41% of Nigeria's sales and 16% of Uganda's.  `eligible` / `holdout` / `groups` as for
 purchases: holding out any row of a household, a harvest row included,
 withholds every one of its sales.  The manifest counts sales, admitted sales
 and sellers, sales with no unit, and sales on an incomplete key.  The donor
@@ -558,7 +591,7 @@ check): Malawi 38,987 sales / 38,962 admitted / 22,352 sellers; Uganda 53,861 /
 the flagged households' sales in every country; the fit is unchanged when
 every harvest field is perturbed.
 
-## #1559: an opt-in price-implied crop kg rung -- `a3b7a06e0`
+## #1559: an opt-in price-implied crop kg rung -- `a3b7a06e0`, `8eb5ec998`
 
 `harvest_kg_factors(price_implied=False)` (passed through `harvest_kg` and
 `yield_kg`).  On, a row every other layer left `none` is served, as the new
@@ -600,10 +633,12 @@ branches, keep both column sets and put the #1559 block before #2128's
   priced as one unit, 1,304 rows; recommend refusing them by a per-country list.
 - #1559 Q1559-5: the memo's stricter gates (household floor, window donors,
   Site Q rows, state-blind crops) were not built, per the ruling.
-- #2210 Q2210-6: Nigeria leaves 7,632 of 18,481 sales and Uganda 8,386 of
-  53,861 unfitted because the crop's sized sales state both a mass and a
-  volume (the food rule names no dimension then); a crop-only rule is the
-  human's call.
+- #2210 Q2210-6 (the lead question): Nigeria leaves 7,632 of 18,481 sales
+  and Uganda 8,386 of 53,861 with no price at all, because the crop's sized
+  sales state both a mass and a volume and the food rule then names no
+  dimension.  In Nigeria the volume side is one or two sales per crop (Yam
+  351 kg / 1 L, Maize 441 / 2); palm oil is the exception.  Options: the food
+  rule, `kg` wherever a mass is stated, or the majority dimension.
 - #2210 Q2210-2: a sale with no `Unit_sold` fits nothing (Uganda 9,702,
   Ethiopia 3,602); the harvest unit is not borrowed.
 - #2138 Q2138-1: the sold side's refused factor stays counted in
