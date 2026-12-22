@@ -836,6 +836,48 @@ refusals. The 17 and 47 that remain on partially answered forms are missing
 in the Boolean items. The score counts the affirmative answers available.
 The one excluded 2018-19 form has eight blank items.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_bfa2018.dta= | 7,010 | 7,010 | 0 | 0 |
+| 2021-22 | =Data/Panel/ehcvm_welfare_2b_bfa2021.dta= and =Data/Cross_Section/ehcvm_welfare_2b_bfa2021.dta= | 10,403 | 10,403 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question; the EHCVM aggregate methodology note would.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 17,413 of 17,413
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- 2021-22 is two files with one name: the EHCVM-2 panel half (3,227
+  households) in =Data/Panel/= and the cross-section (7,176) in
+  =Data/Cross_Section/=.  The wave block lists both.
+  The cross-section's =i= is =CS_=-prefixed (=burkina_faso.cs_i=,
+  GH #1276), as in =sample=, so the two halves cannot collide.
+- 2014 (EMC) is not wired.  =emc2014_welfare.dta= is not an EHCVM file, and it
+  holds 10,411 of the 10,800 households =sample= serves (GH #1464).  It is
+  the only welfare file in reach that labels its total nominal
+  (=deptotnd=, "Dépense totale du ménage, nominale").  Stage 2 or later.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
