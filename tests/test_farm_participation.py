@@ -12,8 +12,8 @@ Three tiers:
   table on their route, the reviewed spine files name exactly the waves that
   build it, the read side moves no build fingerprint, and Mali's mapping.py
   hook refuses a row it cannot place before it reads anything;
-* data-gated (``requires_s3``) -- the delivered counts of the design note
-  (SkunkWorks/farm_participation.org), cold or warm.
+* data-gated (``requires_s3``) -- every count the delivered attrs record, matched
+  exactly, cold or warm.  Only absent microdata skips.
 """
 from __future__ import annotations
 
@@ -427,61 +427,115 @@ class TestMaliYamlRoute:
 
 
 # ---------------------------------------------------------------------------
-# data-gated: the design note's counts
+# data-gated: every count the build serves
 # ---------------------------------------------------------------------------
 
-# (t, activity, reference, instrument, visit) -> {Response: rows}, from the
-# design note's section 1 tables (SkunkWorks/farm_participation.org); the cold
-# build of 2026-12-21 reproduces every one (ledger sweep-agw-participation).
-EXPECTED = {
+def _wave(cover, outside, not_interviewed, responses, disagreements=None):
+    return {'cover': cover, 'outside_cover': outside, 'not_interviewed': not_interviewed,
+            'households': cover + outside, 'responses': responses,
+            'disagreements': disagreements or {}}
+
+
+# Each wave's full attrs record: the spine counts, the Response count of every
+# question (only non-zero counts are recorded) and the disagreement counts.
+# Matched exactly, so a routing change that moves rows between two states fails
+# here (review of PR #2267, F3).  The counts are those of the cold build the
+# review re-derived from raw on every row.  Where a count is the design note's
+# (SkunkWorks/farm_participation.org, section 1), the comment says so.
+DELIVERED = {
     'Malawi': {
-        # X03 7,487 / 1,537 + Full_Sample X10 2,611 / 636
-        ('2010-11', 'crops_or_land', 'rainy', 'cover', 1): {'yes': 10098, 'no': 2173},
-        # X16 blank on Panel B, X22 blank on Panel A
-        ('2013-14', 'fishing_or_fish_trading', '12_months', 'cover', 1): {
-            'yes': 32, 'no': 2001, 'not-asked': 1967},
-        ('2013-14', 'fishing_or_fish_trading', '12_months', 'cover', 2): {
-            'yes': 26, 'no': 1941, 'not-asked': 2033},
-        # X16 answered by 1,198 of 1,204 Panel B households; the 6 blank are
-        # unobserved (ruling Q1 (b)), not routed past it
-        ('2016-17', 'fishing_or_fish_trading', '12_months', 'cover', 1): {
-            'yes': 415 + 76, 'no': 12032 + 2426, 'unobserved': 6, 'not-asked': 0,
-            'no-answer': 0},
-        ('2019-20', 'crops', 'dimba', 'cover', 2): {'yes': 345, 'no': 2811, 'no-answer': 22},
-        ('2024-25', 'crops_or_land', 'past_5_seasons', 'cover', 1): {'yes': 307, 'no': 2603},
-        ('2024-25', 'crops_or_land', 'past_5_seasons', 'cover', 2): {'yes': 95, 'no': 557},
+        '2010-11': _wave(12271, 0, 0, {
+            'crops_or_land/dimba/cover/1': {
+                'no': 7857, 'no-answer': 1, 'not-asked': 3246, 'unobserved': 1, 'yes': 1166},
+            # the note: X03 7,487 / 1,537 + Full_Sample X10 2,611 / 636
+            'crops_or_land/rainy/cover/1': {'no': 2173, 'yes': 10098},
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 12037, 'yes': 234},
+            'livestock/12_months/cover/1': {'no': 6704, 'yes': 5567},
+            'permanent_crops/12_months/cover/1': {
+                'no': 6752, 'no-answer': 1, 'not-asked': 3246, 'unobserved': 1, 'yes': 2271},
+            'permanent_crops/6_months/cover/1': {
+                'no': 2799, 'not-asked': 9021, 'unobserved': 3, 'yes': 448},
+        }),
+        '2013-14': _wave(4000, 0, 0, {
+            'crops/dimba/cover/2': {'no': 3190, 'no-answer': 3, 'yes': 807},
+            'crops_or_land/rainy/cover/1': {'no': 939, 'yes': 3061},
+            # the note: X16 blank on Panel B, X22 blank on Panel A
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 2001, 'not-asked': 1967, 'yes': 32},
+            'fishing_or_fish_trading/12_months/cover/2': {'no': 1941, 'not-asked': 2033, 'yes': 26},
+            'livestock/12_months/cover/1': {'no': 2093, 'no-answer': 1, 'yes': 1906},
+            'permanent_crops/12_months/cover/2': {'no': 2549, 'yes': 1451},
+        }),
+        '2016-17': _wave(14955, 0, 0, {
+            'crops/dimba/cover/2': {'no': 2092, 'not-asked': 12447, 'yes': 416},
+            'crops_or_land/dimba/cover/1': {'no': 11371, 'not-asked': 2508, 'yes': 1076},
+            'crops_or_land/rainy/cover/1': {'no': 3391, 'yes': 11564},
+            # the note: IHS4 X09 415 / 12,032, panel X16 76 / 2,426; the 6
+            # blank Panel B X16 unobserved (ruling Q1 (b))
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 14458, 'unobserved': 6, 'yes': 491},
+            'fishing_or_fish_trading/12_months/cover/2': {'no': 2442, 'not-asked': 12447, 'yes': 66},
+            'livestock/12_months/cover/1': {'no': 8744, 'yes': 6211},
+            'permanent_crops/12_months/cover/1': {'no': 9624, 'not-asked': 2508, 'yes': 2823},
+            'permanent_crops/12_months/cover/2': {'no': 1802, 'not-asked': 12447, 'yes': 706},
+        }, {'fishing_or_fish_trading/12_months': {'cover@1|cover@2': 66}}),
+        '2019-20': _wave(14612, 0, 0, {
+            'crops/dimba/cover/2': {'no': 2811, 'no-answer': 22, 'not-asked': 11434, 'yes': 345},
+            'crops_or_land/dimba/cover/1': {'no': 9480, 'not-asked': 3178, 'yes': 1954},
+            'crops_or_land/rainy/cover/1': {'no': 3475, 'yes': 11137},
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 14142, 'yes': 470},
+            'livestock/12_months/cover/1': {'no': 8037, 'yes': 6575},
+            'permanent_crops/12_months/cover/1': {'no': 7298, 'not-asked': 3178, 'yes': 4136},
+            'permanent_crops/12_months/cover/2': {'no': 2362, 'not-asked': 11434, 'yes': 816},
+        }),
+        # X19b follows a No to X10 by design: no disagreement (ruling 6)
+        '2024-25': _wave(14836, 0, 0, {
+            'crops/dimba/cover/2': {'no': 2321, 'not-asked': 12073, 'yes': 442},
+            'crops_or_land/dimba/cover/1': {'no': 9919, 'not-asked': 2763, 'yes': 2154},
+            # the note: X09b 307 / 2,603, 68 routed and blank
+            'crops_or_land/past_5_seasons/cover/1': {
+                'no': 2603, 'no-answer': 68, 'not-asked': 11858, 'yes': 307},
+            'crops_or_land/past_5_seasons/cover/2': {
+                'no': 557, 'no-answer': 26, 'not-asked': 14158, 'yes': 95},
+            'crops_or_land/rainy/cover/1': {'no': 3818, 'yes': 11018},
+            'fishing/12_months/cover/1': {'no': 14423, 'yes': 413},
+            'livestock/12_months/cover/1': {'no': 8166, 'yes': 6670},
+            'permanent_crops/12_months/cover/1': {'no': 7830, 'not-asked': 2763, 'yes': 4243},
+            'permanent_crops/12_months/cover/2': {'no': 1800, 'not-asked': 12073, 'yes': 963},
+        }),
     },
-    # the explicit No of the e92cd6f77 table
-    'Burkina_Faso': {('2021-22', 'crops', 'campaign', 'plot-roster', 1): {'no': 2817 + 1117}},
-    'Mali': {('2021-22', 'crops', 'campaign', 'plot-roster', 1): {'yes': 2857, 'no': 3286}},
+    # the explicit No of the e92cd6f77 table: 2,817 cross-section + 1,117 panel
+    'Burkina_Faso': {'2021-22': _wave(10403, 0, 0, {
+        'crops/campaign/plot-roster/1': {'no': 2817 + 1117, 'yes': 6469}})},
+    'Mali': {'2021-22': _wave(6143, 0, 0, {
+        'crops/campaign/plot-roster/1': {'no': 3286, 'yes': 2857}})},
 }
-EXPECTED_DISAGREEMENTS = {
-    ('Malawi', '2016-17', 'fishing_or_fish_trading/12_months', 'cover@1|cover@2'): 66,
-}
+
+
+def _delivered(country):
+    """The served table.  Skip ONLY where the microdata is absent.
+
+    A refusal (a spine count, a copy or bridge check, a Mali marker) raises
+    ``ValueError`` and a failed wave script arrives as ``CalledProcessError``;
+    both must fail the test, never skip it (review of PR #2267, F2).
+    """
+    import lsms_library as ll
+    try:
+        return ll.Country(country).farm_participation()
+    except FileNotFoundError as e:               # pragma: no cover - no microdata
+        pytest.skip(f'{country} farm_participation: microdata not here: {e}')
 
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('country', COUNTRIES)
 def test_delivered(country):
-    import lsms_library as ll
-    try:
-        df = ll.Country(country).farm_participation()
-    except Exception as e:                       # pragma: no cover - no microdata
-        pytest.skip(f'{country} farm_participation not buildable here: {e}')
+    df = _delivered(country)
     rec = df.attrs[fp.ATTRS_KEY][country]
+    want = DELIVERED[country]
     flat = df.reset_index()
     assert flat['v'].notna().all()
     assert set(flat['Response']) <= set(fp.RESPONSES)
-    for t, r in rec.items():
-        assert r['households'] == r['cover'] + r['outside_cover']
-    for key, want in EXPECTED.get(country, {}).items():
-        t, activity, reference, instrument, visit = key
-        got = rec[t]['responses'][f'{activity}/{reference}/{instrument}/{visit}']
-        for response, n in want.items():
-            assert got.get(response, 0) == n, (key, response, got)
-    for (c, t, cell, pair), n in EXPECTED_DISAGREEMENTS.items():
-        if c == country:
-            assert rec[t]['disagreements'][cell][pair] == n
-    if country == 'Malawi':
-        # X19b follows a No to X10 by design: not a disagreement (ruling 6)
-        assert rec['2024-25']['disagreements'] == {}
+    assert set(rec) == set(want)
+    for t in want:
+        assert set(rec[t]['responses']) == set(want[t]['responses']), t
+        for question, counts in want[t]['responses'].items():
+            assert rec[t]['responses'][question] == counts, (t, question)
+        assert rec[t] == want[t], t
