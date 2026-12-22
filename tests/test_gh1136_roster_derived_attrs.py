@@ -48,6 +48,9 @@ NOT_CARRIED = {
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
         "the roster carries neither"),
+    "farm_participation": (
+        "screen-question counts, attached only when the table served is "
+        "farm_participation (GH #2211)"),
 }
 
 
