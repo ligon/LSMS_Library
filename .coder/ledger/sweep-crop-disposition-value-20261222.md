@@ -599,7 +599,9 @@ Donors: Mali 1,139 priced sales, 6 excluded by Site Q, 41 with the F4 signature 
 donors); the brief's 15 + 30 overlap in 4 rows (one-sack 15, count 30, both 4, union 41).
 Burkina 1,545 priced sales, 4 excluded by Site Q, 0 F4 (its sacks state no mass).
 
-Cost, warm: Mali 3.2 s default, +0.9 s valued; Burkina 1.0 s, +0.8 s; Ethiopia 3.5 s, +5.6 s.
+Cost, warm, the valued call made second in one process: Mali 0.85 s, Burkina 0.76 s,
+Ethiopia 5.7 s, against 0.34-0.47 s, 0.38-0.48 s and 2.4-2.6 s for a repeated default call
+(the first call of a process, which loads the table, takes 3.1 s, 1.0 s and 3.5 s).
 
 ### The gross-output check (warm, `137e4ad80`)
 
@@ -631,3 +633,157 @@ moves them.
   survived its delivered test, which checked the inputs join and not the state.  The delivered
   default-unchanged test now also asserts that every priced use has a priced sale of its crop in its
   own state and wave.
+
+### Cold check and final measurements (`137e4ad80` cold; `fd164c03b` warm)
+
+- Cold, private root `cdb-s2-cold` at `137e4ad80`: every table of Mali, Burkina Faso and
+  Ethiopia dumped and compared with `cdb-s2-fhead` (`503dcea97`, Mali and Burkina) and
+  `cdb-s2-ethbase` (`6b8caa711`, Ethiopia), both cold too: Mali and Burkina 49 of 49 equal,
+  Ethiopia 25 of 25 equal (step `cdb-s2-ccmp`).  With `2918d3ee9` -> `503dcea97` (47 of 49
+  equal; only Mali's and Burkina's `crop_disposition` differ, by the two harvest columns), the
+  stage-2 default frames differ from base in those two columns only.  Later commits change
+  only `crop_valuation.py` (valued calls), tests, this ledger and CONTENTS.org, which no
+  default frame reads.  (`2918d3ee9` itself, on this branch and not on #2237's head, changes
+  only stage 1's test and ledger wording.)
+- Hashes `852277f5b` -> `fd164c03b`: 0 of 562 / 0 of 2,357 / 0 of 46 / 0 of 38.
+- Tests at `fd164c03b` (warm root): `test_gh2015_crop_valuation`, `test_gh2264_*`,
+  `test_gh2263_*`, `test_crop_disposition`, `test_feature_attrs_carriers`,
+  `test_gh1911_feature_gated_kwargs`, `test_derivations`: 302 passed.
+- Mutant D4 (states pooled) re-run at `fd164c03b`: killed by the new same-state assertion.
+- Site Q's cost on a warm default read (spy in `check_quantities`): Mali 25-32 ms of
+  0.34-3.2 s, Burkina 32-36 ms of 0.38-0.93 s, Ethiopia 327-361 ms of 2.4-3.6 s (310,184
+  rows; 10-14%).
+
+### Merge state (2026-12-22, GitHub `development` at `98a72e59d`)
+
+`git merge-tree` against GitHub development: clean.  Neither #2237 nor #2261 has merged.
+Against the open PRs that share files:
+- #2261 (`sweep/crop-kg-20261221`): CONTENTS.org of Mali, Burkina Faso and Ethiopia, from
+  stage 1's entries (both append at the end of the file).
+- #2262 (`agw-consumption`) and #2267 (`agw-participation-note`): `feature._ATTRS_CARRIERS`
+  and `tests/test_feature_attrs_carriers.py`, both branches appending a carrier; #2267 also
+  the tail of `Mali/2021-22/_/mapping.py` (stage 1's hook and its own both appended there).
+All are append-against-append; whichever merges second keeps both sides.
+
+### Draft PR body (unposted)
+
+Title: crop_disposition: value every use at its own sale prices, check gross output, screen it with Site Q, record the uses asked
+
+Resolves #2015, resolves #2263, resolves #2264.
+
+Stacked on #2237 (stage 1, the uses exposed): merge that first.  Rulings @ligon
+2026-12-22 (Q1-Q8); ledger `.coder/ledger/sweep-crop-disposition-value-20261222.md` §6
+(design) and §7 (build and measurements).
+
+**Valuation (#2015), opt-in.** `Country(c).crop_disposition(valuation='sale_price')`, and
+`Feature('crop_disposition')(valuation='sale_price')`, serve a kilogram and a value on
+every use row the survey's own crop sales can price (ruling Q1 (a)).  The default call
+is unchanged, frame for frame.  New module `lsms_library/crop_valuation.py`, run after
+`_finalize_result`, so it is in no build fingerprint.
+
+- Kilograms: the instrument's own (`survey_kg`); else the mass the unit states or the
+  country's `u_kg`, through `harvest_kg_factors`' `metric` layer
+  (`::crop_disposition::kg-stated-mass`); `0` beside a recorded 0; else none.
+  #2261's price-implied kilograms are wired once #2261 merges (Q2 (a)); until then such
+  rows are counted.
+- Value: the served value where there is one, then the household's own sales of the
+  crop in the same state, per unit, then per kilogram; then the median price of sales
+  of the crop in the same state, per unit and then per kilogram, at the finest of
+  `v` -> `District` -> `Region` -> national holding 10 sales (Q4 (a), through
+  `median_price_valuation`); then a national median of fewer than 10 sales, under its
+  own key.  States are never pooled.
+- Six value keys and one kilogram key, registered as framework derivations and listed
+  in `attrs['derivations']` on valued calls only.  Per row: `KgSource`,
+  `ValuationSource`, `valuation_level`, `valuation_withheld` (the reason a row stays
+  NA); per call, `attrs['crop_disposition_valuation']`, carried through `Feature()`.
+- Donors (Q6): a sale Site Q flags on `Quantity`, `Quantity_kg` or `Value` never
+  donates, and a use Site Q flags is not valued (counted).  A sale with the F4 sack
+  signature donates no price per kilogram (Mali: 41 sales, 15 one sack's weight, 30
+  the count as kilograms, 4 both).
+- Coverage, positive consumed / given / stored uses valued: Mali 2021-22 7,673 of
+  9,317 (82.4%), Burkina Faso 2021-22 10,321 of 12,212 (84.5%), Ethiopia 99.6%,
+  99.6%, 92.2%, 86.3%, 88.6% (W1-W5).  The largest unvalued class everywhere is a crop
+  sold in the use's state but not in its unit, on a use with no kilograms (Mali 924,
+  Burkina 1,649, Ethiopia 1,246-1,971 per wave from W3): #2261's rows.  Per-wave and
+  per-use counts are in each country's CONTENTS.org.
+- Cost, warm: a valued call takes 0.85 s (Mali), 0.76 s (Burkina) and 5.7 s (Ethiopia),
+  against 0.34-0.47 s, 0.38-0.48 s and 2.4-2.6 s for a repeated default call.
+
+**Gross-output check (#2015).** `crop_valuation.gross_output_check(valued,
+crop_production=None)` adds the valued uses up per household-crop and classes each as
+fully, partly or not valued, in kilograms and in value.  It reads #2015's population
+from two new record-level columns, `harvest_finished` and `harvest_recorded` (Q7 (a),
+from `s16c`).  Its tests pin the cases: a gate-no use gives 0, and a coded or gate-yes-
+blank use leaves the totals NA.
+
+| | one-unit crops | equal to crop_production's derived harvest | multi-unit crops | full / partial / none |
+|---|---|---|---|---|
+| Mali 2021-22 | 3,360 | 3,360 | 1,168 | 854 / 259 / 55 |
+| Burkina Faso 2021-22 | 3,952 | 3,952 | 2,257 | 1,508 / 630 / 119 |
+
+The gap for the multi-unit crops is the unvalued remainder (Q7 (i)): Mali 451 of 3,103
+uses, Burkina 1,031 of 5,854, by native unit in each CONTENTS.org.  Ethiopia has no
+harvest-finished question and the check refuses it, pending ruling Q8-5.
+
+**Site Q (#2263).** `crop_disposition` joins `quantity_audit`'s screen: `Quantity`,
+`Quantity_kg` and `Value` on the upper tail, `Quantity` and `Quantity_kg` on the lower,
+never `Percent` (Q8).  Its ladder is `(t, use, u, j)` -> `(t, use, u)` -> `(t, use)`:
+uses are never pooled.  Report-only; on default reads it names:
+
+| | Quantity high / low | Quantity_kg high / low | Value |
+|---|---|---|---|
+| Mali 2021-22 | 2 / 1 | 3 / 1 | 0 |
+| Burkina Faso 2021-22 | 1 / 1 | 1 / 3 | 0 |
+| Ethiopia 2011-12, 13-14, 15-16, 18-19, 21-22 | 0/39, 0/9, 6/0, 6/0, 2/0 | 13-14: 1 / 0 | 0 |
+
+**Under `LSMS_QUANTITY_STRICT=1`, every `crop_disposition` wave now raises
+`QuantityImplausibleError`** (Mali 2021-22, Burkina Faso 2021-22, Ethiopia x5).  No
+test, Makefile or bench script sets the lever on this table.  Cost: 25-36 ms per
+Mali or Burkina read, about 0.33 s per Ethiopia read (310,184 rows).
+
+**The uses each wave asks (#2264).** `countries/{Mali,Burkina_Faso,Ethiopia}/_/
+crop_disposition_uses.yml` record each use's question and gate per wave, from the
+questionnaire (pages not recorded).  `attrs['crop_disposition_uses']` serves the record
+for the waves served, and `Feature()` carries it (`feature._ATTRS_CARRIERS`).  Tests
+hold the records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
+`crop_disposition.EHCVM2_USES`) and to the served `(t, use)`.
+
+**Cache.** The two harvest columns are a build change in Mali's and Burkina's 2021-22
+`mapping.py`, so both countries re-warm: 51 of 562 `_table_cache_hash` (Mali 25,
+Burkina 26, every table of each) and 51 of 2,357 `Wave._input_hash`; 0 of 46
+`build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint` (Q7 (a)
+accepted this).  Site Q, the uses record and the valuation move 0 of 562, 0 of 2,357,
+0 of 46 and 0 of 38.  Cold, every other Mali, Burkina and Ethiopia table is frame-equal
+to base.
+
+**Tests.** `tests/test_gh2015_crop_valuation.py`, `tests/test_gh2263_crop_disposition_site_q.py`,
+`tests/test_gh2264_crop_disposition_uses.py`: synthetic tiers, plus delivered tests
+(`requires_s3`) on the three countries.  302 passed with the neighbouring suites.
+33 mutants (25 unit, 8 data): all killed, D4 after a same-state assertion was added.
+
+**Not built, by ruling.** The state-conversion rung (Q3 (c): design only; its rows are
+`no_sale_in_state`); the food-purchase rung (Q5 (b), points 1-3 pending); #2261's
+price-implied kilograms and catch-all units (Q2 (a); the catch-all list is read by name
+once #2261 defines it); Ethiopia's gross-output check (Q8-5).
+
+**Choices made here, for review.** The thin national rungs rank below every 10-sale
+cell, the per-kilogram ones included.  A `contradicts-gate` use is neither valued nor a
+donor (Ethiopia 116 rows; none in EHCVM).  In the gross-output check, a `blank` or
+`contradicts-gate` use leaves the totals NA, as a coded one does.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Residual drafts (unposted)
+
+1. **Ethiopia's per-wave build diagnostics** (`records`, `records_answering`,
+   `stray_units_behind_gate_no`, `repeated_lines`) are still lost when the waves are
+   concatenated.  Carrying them means writing them where the build runs, which moves
+   every Ethiopia hash.  Not filed; a comment on #2264 if the coordinator wants one.
+2. **Mali `cluster_features` has no `District`**, so every Mali valuation ladder skips a
+   rung (`ValuationLadderWarning`).  The EHCVM cover page carries a commune; whether it
+   belongs in `cluster_features` is a Mali question, not this lane's.
+3. **Site Q's cost on Ethiopia** (0.33 s, 10-14% of a warm read).  Acceptable by the
+   Uganda `crop_production` precedent (7%); noted in case it matters.
+4. **When #2261 merges:** merge it here; wire its `price_implied` rung for use rows in a
+   unit that states no mass (Q2 (a)); the catch-all units take effect by name; re-measure
+   coverage and the gross-output gap, which are not pinned in tests for that reason.
