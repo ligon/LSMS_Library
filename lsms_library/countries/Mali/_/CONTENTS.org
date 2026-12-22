@@ -5983,3 +5983,65 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-21 -- 2021-22 =crop_disposition=: the =s16d= uses (GH #2015)
+
+New table, rulings @ligon 2026-12-21 (design note =SkunkWorks/crop_disposition.org=).
+One row per =s16d= record and per use the form asks of it, indexed =(t, v, i, crop,
+use)=; =u=, =condition= and =Response= are columns.  The hook is
+=crop_disposition= in =2021-22/_/mapping.py=; the shared code is
+=lsms_library/crop_disposition.py=.  Only 2021-22 is wired (EHCVM 2018-19 is ruled
+in scope as a later PR).
+
+Idiosyncrasies of this file, each pinned in =tests/test_crop_disposition.py=:
+
+- =s16d= has no plot: one record per household and crop, 5,068 of them, each
+  unique on (household, crop).  =Feature()= serves them on =plot_id = 'Farm-level'=.
+- Consumed (=s16dq02=) and given (=s16dq03=) have NO gate: the form asks their
+  amount of every crop, so their zeros are recorded zeros (=Response= =reported=,
+  =Quantity= 0: 997 consumed, 3,093 given).  Sold and stored are gated by
+  =s16dq04= and =s16dq12=; a "Non" is served as =Quantity= 0 with =Response=
+  =gate-no= (3,928 sold, 1,797 stored) and no unit or state.  A sold "Non" also
+  serves =Value= 0 (the coordinator's reading of ruling Q1, 2026-12-21; the file
+  holds no value there).
+- No unknown-amount code: no quantity in =s16d= carries 9999 or the like (the
+  largest, =s16dq05c=, is 1,150,000), and no gate contradicts its amount.
+- Each use states its own unit (=s16dq0Xb=) and state (=s16dq0Xc=): the state is
+  served as recorded (=condition_native=) and folded by the same decoder
+  =crop_production= uses (=condition=).
+
+Served, cold, 20,272 rows (4,834 household-crops with a positive use, 10,457
+positive rows):
+
+| use      | reported (> 0) | reported 0 | gate-no |
+|----------+----------------+------------+---------|
+| consumed |          4,071 |        997 |       0 |
+| given    |          1,975 |      3,093 |       0 |
+| sold     |          1,140 |          0 |   3,928 |
+| stored   |          3,271 |          0 |   1,797 |
+
+*Against =crop_production=.*  Every one of its 1,140 2021-22 sales is one sold row
+here, with the same quantity, unit, value and crop state (I3: =Condition_sold= /
+=condition_sold_native= are the sold row's =condition= / =condition_native=, both
+from =s16dq05d=).  At a sold "Non" it serves no sale (=Value_sold= NA on all
+3,928); here that row is worth 0.  Its 3,360 =harvest-from-
+dispositions= totals are the one-unit sums of the positive rows (I2).  The
+kilograms of a sale (=s16dq05c=, =Quantity_kg= on =sold=) are =crop_production='s
+(ruling Q1, 2026-12-21, "apply crop_production's rules"): the same function,
+=mali.ehcvm_sold_kilograms=, serves a 0 beside a sale NA (4 sales), and each of the
+1,136 sold rows with kilograms carries =Mali::crop_disposition::sold-kg-estimate=,
+the sibling of =crop_production='s key (one key per table, same function).  So the
+kilograms equal =Quantity_sold_kg= on every sale, key for key (I3 exact; before Q1
+they differed on those 4).  #2015's filter reproduces: 4,528 household-crops, 1,168
+of them with uses in more than one unit.  A crop with an unfinished =s16c= line
+(=s16cq11= not "Oui"; 1,623 household-crops, 332 of them with an =s16d= record here,
+577 positive rows) or with several lines of which some record a quantity and some
+not (37, all here, 82 positive rows) is served use by use and never derived there.
+The section 4 recipe of the design note (=overwrite_derived_total= in the tests):
+a caller's own total for a derived crop overwrites =Quantity= on its one keyed
+row, of which 716 carry the crop's sale, so the row must never be dropped.
+
+*Cache.*  =2021-22/_/mapping.py= and =data_info.yml= are wave build inputs and
+=data_scheme.yml= a country one: every Mali table re-warms (24 of 24 existing
+=_table_cache_hash=, and 24 of 96 =Wave._input_hash=, all 2021-22), and no other
+country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.
