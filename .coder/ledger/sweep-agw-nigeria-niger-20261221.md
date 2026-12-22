@@ -294,6 +294,16 @@ Runs on the node (n0228, private roots, BLAS pinned, `--dist=loadfile`):
   head 135 passed, base 116 passed; the one failure on each side is
   `TestCachePopulation::test_at_least_one_country_has_cached_data`, which
   needs a warm root.
+- §9f, warm widened: the 260 test files naming Niger or Nigeria, head
+  `2fbf2c5fc`, a root whose `Nigeria/` and `Niger/` are the cold-built head
+  roots, `-n 10`: **9,902 passed, 124 skipped, 9 xfailed, 0 failed** (93
+  min). Two of the skips were this lane's warm `plot_features` tests
+  (`test_gh2187::test_served_ecvma_parcels`,
+  `test_gh1944::test_warm_ecvma_only_request_is_the_ordinary_slice`): some
+  test in the run rewrote the shared warm `Niger/var/plot_features.parquet`
+  under another hash (19:01; not identified, a test-isolation hazard, not a
+  served-value change), so they skipped as stale. After a rebuild at head
+  (24,707 rows, graded fresh) both files: **42 passed, 0 skipped**.
 - A full-suite base/head pair (`-n 5` each, empty roots) was started and
   stopped at 19% (both at 1 failure) because the shared node made it a
   >3 h run; the widened selection above replaced it.
@@ -408,17 +418,27 @@ test_gh2187_niger_ecvma_plot_features.py.  Changed: test_gh1944 (pinned that
 an ECVMA-only request is the declared empty frame; now pins that the shipped
 config declines that answer, with the proof's own tests on a restored
 pre-#2187 copy), test_gh1831_niger_mixed_ecvma_guard, test_gh1831_niger_plot_leaf_enrollment.
-26 touched-area files at head: 883 passed, 84 skipped (cache gates); the
-warm-gated ones against cold-built head roots: 116 + 86 passed, 0 skipped.
-14 mutants, 14 killed.
+Widened run (551 files naming Niger/Nigeria or the touched tables and
+modules, empty root): 17,286 passed, 4 failed; two failing tests were this
+lane's harness fixture and the shipped-decision count, both fixed (089ffa1c1,
+2fbf2c5fc), the others need a warm root and fail at base too.  Warm run of
+the 260 Niger/Nigeria files against cold-built head roots: 9,902 passed, 0
+failed.  14 mutants, 14 killed.
+
+Known conflict: tests/test_gh1983_review_fixes.py:389 (the corpus count of
+curated missing-code decisions) is edited by this PR (34) and by the
+missing-code-decisions lane (155); the counts add, so the second to merge
+sets 159.
 
 ### Open questions (ledger section 6)
 NA tenure/soil attributes on the ECVMA waves now warn (Site B) and fail under
 LSMS_READ_STRICT; one 999,998 GPS area; dead Niger absence code in
 country.py; the 377 W5 business helpers' hours (s4aq9).
 
-Merge-tree clean against development and every sweep branch, including
-missing-code-decisions, framework-small (#2184) and agw-ehcvm-malawi.
+Merge-tree clean against GitHub development (d84f5ee6d) and every sweep
+branch except missing-code-decisions (the one count line above), and two
+branches that conflict with base itself in files this PR does not touch
+(crop-kg-20261221: AGENTS.md; the 20261219 follow-ups).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
