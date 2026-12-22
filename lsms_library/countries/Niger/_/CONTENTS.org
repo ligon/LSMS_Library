@@ -5975,8 +5975,9 @@ joins for every row.  2E correspondence (raw files): 5 of 2011-12's 6,011 2E
 parcel keys and 97 of 2014-15's 4,378 have no Section 1 row; of the 51 keys
 of 2014-15's split-off households (EXTENSION 2) in 2E, 47 are in Section 1.  On
 the served tables, 5 of 5,897 and 92 of 4,296 =crop_production= plot keys
-(Farm-level rows excluded) have no =plot_features= row (94 before the four
-flag-9 parcels were served; corrected 2026-12-22, review of PR #2271).
+(Farm-level rows excluded) have no =plot_features= row (measured at
+=ee29a9da6=; this entry said 94, which the review of PR #2271 attributes to
+the count before the four flag-9 parcels were served; corrected 2026-12-22).
 
 *Warnings every read of an ECVMA wave now carries.*  Site B: one
 =NullReadWarning=, =SoilFertility=, naming [2011-12, 2014-15]; it was six (=Tenure=,
