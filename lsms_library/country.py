@@ -3712,13 +3712,13 @@ def _attach_table_derivations(df, country, method_name):
     """
     prior = df.attrs.get('derivations')
     attach_derivations(df, country, method_name)
-    if method_name == 'food_expenditures':
-        from ._food_expenditure_coverage import _unlist_purchase_gap_entry
-        _unlist_purchase_gap_entry(df, country, prior)
-    elif method_name == 'consumption':
+    if method_name == 'consumption':
         # GH #2212: only harmonised=True stamps these; it re-attaches them.
         from .consumption import unlist_harmonise_entries
         unlist_harmonise_entries(df, country, prior)
+    if method_name == 'food_expenditures':
+        from ._food_expenditure_coverage import _unlist_purchase_gap_entry
+        _unlist_purchase_gap_entry(df, country, prior)
 
 
 class Country:
