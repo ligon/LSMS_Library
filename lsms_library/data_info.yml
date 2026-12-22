@@ -2325,6 +2325,55 @@ Columns:
         quantity or its kilograms (EHCVM-2 `s16cq16a` / `s16cq16c`).  NA
         where the record has no harvest line.  Ruling Q7 (a), @ligon
         2026-12-22; Mali and Burkina Faso 2021-22.
+    # GH #2015 stage 2 (rulings Q1 (a), Q2 (a), Q4 (a), Q6, @ligon
+    # 2026-12-22): served ONLY by crop_disposition(valuation='sale_price'),
+    # which also fills `Quantity_kg` and `Value` on the rows it serves.  The
+    # default call carries none of the four.  lsms_library/crop_valuation.py.
+    KgSource:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Where the row's `Quantity_kg` comes from:
+        `survey_kg` (the instrument's own kilograms, as on the default
+        call), `metric` (`Quantity` times the mass its unit's label states,
+        or the country's declared `u_kg`; filled, keyed
+        `::crop_disposition::kg-stated-mass`), `zero` (a zero quantity), or
+        `none` (no kilograms; #2261's price-implied kilograms are not read
+        until it merges).
+    ValuationSource:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Where the row's `Value` comes from: `reported`
+        (a sale's own amount), `zero` (a zero quantity), `own_sale_unit` /
+        `own_sale_kg` (the household's own sales of the crop, same state and
+        unit, or per kilogram), `median_sale_unit` / `median_sale_kg` (the
+        median of other sales of the crop in the same state, at the finest
+        of v, District, Region, national holding 10 sales), the
+        `_thin` siblings (a national median of fewer than 10 sales), or
+        `none` (`valuation_withheld` says why).  Each derived source is a
+        framework derivation `::crop_disposition::value-*`.
+    valuation_level:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  The geography of the price that valued the row:
+        `own`, `v`, `District`, `Region` or `national`.  NA otherwise.
+    valuation_withheld:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Why a row has no `Value`, the first that
+        applies: `not_reported` (the Response is not `reported`),
+        `quantity_zero_kg_positive` (a 0 beside positive instrument
+        kilograms), `no_quantity`, `sale_value_missing`,
+        `quantity_implausibly_high` / `quantity_implausibly_low` (Site Q
+        flags its Quantity or Quantity_kg, ruling Q6 (a)),
+        `no_sale_of_crop` (no priced sale of the crop in the wave),
+        `no_sale_in_state` (none in its state; no state conversion is
+        ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
+        `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
+        every valued row.
   plot_labor:
     Derivation:
       type: str

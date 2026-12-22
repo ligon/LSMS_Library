@@ -1172,11 +1172,17 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 f"food_expenditures() basis= must be 'purchased' or "
                 f"'total'; got {basis!r}"
             )
-    if valuation is not None:
+    if valuation is not None and name == 'crop_disposition':
+        # GH #2015 stage 2 (ruling Q1 (a)): the opt-in read-time valuation of
+        # the use rows.  Its own vocabulary, validated here, before any read.
+        from .crop_valuation import check_valuation
+        check_valuation(valuation)
+    elif valuation is not None:
         if name != 'food_expenditures':
             raise TypeError(
                 f"{name}() got an unexpected keyword argument "
-                "'valuation'; only 'food_expenditures' accepts it."
+                "'valuation'; only 'food_expenditures' and 'crop_disposition' "
+                "accept it."
             )
         # Validated EARLY for the same reason basis= is (#575).
         from .transformations import (_normalize_valuation_arg,
@@ -3764,6 +3770,11 @@ def _attach_table_derivations(df, country, method_name):
     if method_name == 'food_expenditures':
         from ._food_expenditure_coverage import _unlist_purchase_gap_entry
         _unlist_purchase_gap_entry(df, country, prior)
+    elif method_name == 'crop_disposition':
+        # GH #2015 stage 2: the valuation entries are stated only by a call
+        # that ran them (crop_valuation.settle_derivations).
+        from .crop_valuation import unlist_derivations
+        unlist_derivations(df, country, prior)
 
 
 class Country:
@@ -4702,8 +4713,11 @@ class Country:
         result.attrs = dict(df.attrs)
         return result
 
-    def _valuation_geo(self, waves=None, rungs=None):
+    def _valuation_geo(self, waves=None, rungs=None, table='food_expenditures'):
         """Coarser geographic rungs for ``food_expenditures(valuation=...)``.
+
+        *table* names the call in the warnings only:
+        ``crop_disposition(valuation=...)`` reads the same rungs (GH #2015).
 
         The finest rung, ``v``, rides on ``food_acquired``'s own index and
         needs no lookup.  This assembles whatever coarser rungs of
@@ -4763,7 +4777,7 @@ class Country:
                 "one, where three other households bought the food; any "
                 "other gap stays blank." if gap_rung else "")
             warnings.warn(
-                f"{self.name}/food_expenditures(valuation=...): "
+                f"{self.name}/{table}(valuation=...): "
                 f"cluster_features is unavailable ({exc!r}), so the price "
                 f"ladder runs on 'v' and the national rung only; "
                 f"{coarse} are not available.{gap_note}",
@@ -4776,7 +4790,16 @@ class Country:
                 geo = cf[have]
         if missing:
             full = list(VALUATION_GEO_LEVELS) + ['national']
-            if not gap_rung:
+            if table == 'crop_disposition':
+                # GH #2015 stage 2: a use is priced only by sales of its crop
+                # in its own state, so "every row is still priced" is false.
+                consequence = (
+                    f"A use whose crop sold in its state anywhere in the wave "
+                    f"is still priced (at worst by the national median, under "
+                    f"its own key below 10 sales), but the price may be drawn "
+                    f"from a coarser market than the full {full} ladder would "
+                    f"give.")
+            elif not gap_rung:
                 consequence = (
                     f"Every row is still priced (the national rung is an "
                     f"unconditional fallback), but the imputed price is drawn "
@@ -4795,7 +4818,7 @@ class Country:
                         "(its national rung is an unconditional fallback); "
                         + consequence)
             warnings.warn(
-                f"{self.name}/food_expenditures(valuation=...): geographic "
+                f"{self.name}/{table}(valuation=...): geographic "
                 f"price ladder degraded.  Rungs available: "
                 f"{['v'] + have + ['national']}; not available in "
                 f"cluster_features: {missing}.  {consequence}",
@@ -12008,6 +12031,13 @@ class Country:
                             lambda frame=result, finish=_finish_legacy_result:
                                 finish(frame))
                         raise
+                if (name == 'crop_disposition' and valuation is not None
+                        and isinstance(result, pd.DataFrame) and not result.empty):
+                    # GH #2015 stage 2: before market= replaces v, which the
+                    # price ladder reads.
+                    from .crop_valuation import value_disposition
+                    result = value_disposition(self, result, valuation=valuation,
+                                               waves=waves)
                 return _finish_legacy_result(result)
             doc_parts = [
                 f"Return {name} as a DataFrame, aggregated across *waves*.\n\n",

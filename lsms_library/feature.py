@@ -117,6 +117,8 @@ class _AttrsCarrier(NamedTuple):
 
 
 from .missing_codes import merge_attrs as _missing_codes_merge_attrs  # noqa: E402
+from .crop_valuation import ATTRS_KEY as _CROP_VALUATION_ATTRS_KEY  # noqa: E402
+from .crop_valuation import merge_attrs as _crop_valuation_merge_attrs  # noqa: E402
 from .crop_disposition_uses import ATTRS_KEY as _CROP_USES_ATTRS_KEY  # noqa: E402
 from .crop_disposition_uses import merge_attrs as _crop_uses_merge_attrs  # noqa: E402
 
@@ -223,6 +225,13 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "missing_codes",
         ("missing_codes",),
         _merge_into("missing_codes", _missing_codes_merge_attrs),
+    ),
+    # GH #2015 stage 2: the per-wave counts of a crop_disposition(valuation=)
+    # call, keyed {country: record} on the Country frame.
+    _AttrsCarrier(
+        "crop_disposition_valuation",
+        (_CROP_VALUATION_ATTRS_KEY,),
+        _merge_into(_CROP_VALUATION_ATTRS_KEY, _crop_valuation_merge_attrs),
     ),
     # GH #2264: the uses each wave of crop_disposition asks and ships,
     # {country: {wave: record}} on the Country frame.

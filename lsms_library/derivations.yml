@@ -447,3 +447,150 @@
         precedes it
       basis: modelling-choice
       evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md).  Mali EAC-I 2017-18 by ruling G9 Q3, 2026-12-20 (GH #2007): serve the grid AND key the gate-contradicting rows, rule (c) style.  Niger ECVMA by ruling Q2, 2026-12-21: serve the recorded day beside the No (1 line, 1 day; the only served value the plot_labor keys follow-up changes)"
+
+# crop_disposition: the opt-in read-time valuation of its use rows (GH #2015
+# stage 2; maintainer rulings Q1 (a), Q2 (a), Q4 (a) and Q6 (a)/(b),
+# 2026-12-22).  Listed only on a crop_disposition(valuation='sale_price') call
+# that ran the branch (crop_valuation.settle_derivations); a default call gets
+# the attrs it had before these entries existed (crop_valuation.
+# unlist_derivations).  The per-row carriers are KgSource and ValuationSource,
+# so the Derivation column carries none of these keys (one carrier per row).
+# One key per branch, so the path a row took is countable.  Not built, by
+# ruling: a state conversion (Q3) and a food-purchase price (Q5).
+
+::crop_disposition::kg-stated-mass:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Quantity_kg]
+  rule: >-
+    Only under crop_disposition(valuation=...).  A reported use with a positive
+    Quantity and no kilograms of the instrument's own is given Quantity times
+    the kilograms its unit states: the country's declared u_kg, else
+    KNOWN_METRIC or a mass the label states (Sac (50 Kg)).  The factors are
+    crop_production's (transformations.harvest_kg_factors, its metric layer
+    only, volume_as_mass=False: a litre or a tin is not read as a mass); its
+    price-ratio inference is not read, nor #2261's price-implied kilograms
+    until #2261 merges.
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables:
+    - the served crop_disposition Quantity, u and Quantity_kg of the row
+    - the country's u_kg categorical table (Country._unit_kg_factors)
+  assumptions:
+    - text: >-
+        a unit whose label or declared table states a mass weighs that mass,
+        whatever the crop and its state
+      basis: modelling-choice
+      evidence: "GH #2015 stage 2, ruling Q2 (a), 2026-12-22; the same layers crop_production's harvest_kg serves"
+
+::crop_disposition::value-own-sale-price-unit:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Value]
+  rule: >-
+    Only under crop_disposition(valuation='sale_price').  A reported non-sale
+    use with a positive Quantity is valued at Quantity times the household's
+    own price per unit: the summed Value over the summed Quantity of its own
+    priced sales of the same crop in the same wave, the same state
+    (condition) and the same unit u.
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables: &crop_value_raw
+    - the served crop_disposition Quantity, u, condition, Quantity_kg, Value and Response of the use and of the sale rows
+    - District and Region of the cluster, from the served cluster_features
+  assumptions:
+    - &crop_value_farmgate
+      text: >-
+        a crop put to a use is worth what the household, or households selling
+        the same crop in the same state, got for it at the farm gate in the
+        same wave; a state is never priced from another state's sales
+      basis: modelling-choice
+      evidence: "GH #2015 stage 2, maintainer ruling Q1 (a), Q4 (a), 2026-12-22"
+    - &crop_value_donors
+      text: >-
+        a sale whose Quantity, Quantity_kg or Value Site Q flags (either tail
+        on quantities, the upper on Value) prices nothing, and a use whose
+        Quantity or Quantity_kg Site Q flags is not valued and is counted; a
+        sale carrying the F4 sack signature (several sized sacks with the
+        kilograms of one, or kilograms equal to the sack count) donates no
+        price per kilogram
+      basis: modelling-choice
+      evidence: "maintainer ruling Q6 (a) and (b), 2026-12-22; F4: Mali/_/CONTENTS.org, crop_production Quantity_sold_kg"
+
+::crop_disposition::value-own-sale-price-kg:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Value]
+  rule: >-
+    As value-own-sale-price-unit, per kilogram: a use with kilograms whose
+    household sold the crop in the same state but not in its unit is valued
+    at its kilograms times the household's summed Value over the summed
+    kilograms of those sales.
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables: *crop_value_raw
+  assumptions: [*crop_value_farmgate, *crop_value_donors]
+
+::crop_disposition::value-median-sale-price-unit:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Value]
+  rule: >-
+    A use no own price serves is valued at Quantity times the median price
+    per unit of the priced sales of the crop in the same wave, state and
+    unit, taken in the finest of v, District (keyed with its Region), Region
+    and the nation holding at least 10 such sales
+    (transformations.median_price_valuation, the WB ladder).
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables: *crop_value_raw
+  assumptions: [*crop_value_farmgate, *crop_value_donors]
+
+::crop_disposition::value-thin-national-sale-price-unit:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Value]
+  rule: >-
+    As value-median-sale-price-unit where no cell, the national one included,
+    holds 10 sales: the national median of the fewer than 10 sales of the crop
+    in the same wave, state and unit.  It ranks below every 10-sale cell, per
+    kilogram ones included (the order is the implementation's choice, not a
+    ruling's).
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables: *crop_value_raw
+  assumptions:
+    - *crop_value_farmgate
+    - *crop_value_donors
+    - text: >-
+        a national median of fewer than 10 sales is served under its own key
+        so a user can drop it; the cell's count rides in valuation_inputs
+        (valuation_sales)
+      basis: modelling-choice
+      evidence: "maintainer ruling Q4 (a), 2026-12-22"
+
+::crop_disposition::value-median-sale-price-kg:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Value]
+  rule: >-
+    A use with kilograms that no own price and no 10-sale cell per unit
+    serves is valued at its kilograms times the median price per kilogram of
+    the priced sales of the crop in the same wave and state, on the same
+    ladder, at 10 sales.
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables: *crop_value_raw
+  assumptions: [*crop_value_farmgate, *crop_value_donors]
+
+::crop_disposition::value-thin-national-sale-price-kg:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Value]
+  rule: >-
+    As value-median-sale-price-kg where no cell holds 10 sales: the national
+    median of the fewer than 10, below value-thin-national-sale-price-unit.
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables: *crop_value_raw
+  assumptions:
+    - *crop_value_farmgate
+    - *crop_value_donors
+    - text: >-
+        a national median of fewer than 10 sales is served under its own key
+        so a user can drop it
+      basis: modelling-choice
+      evidence: "maintainer ruling Q4 (a), 2026-12-22"
