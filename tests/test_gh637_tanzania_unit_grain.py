@@ -705,8 +705,8 @@ class TestHeldSources:
         assert int(q.isna().sum()) == unrecorded
 
     # keys: 3,001 / 11,125 until code 212 was read as vanilla (S2-Q8, GH #2097,
-    # 2026-12-22); the 1 / 8 vanilla rows that shared a key with another
-    # "Other Fruits" code now have their own.
+    # 2026-12-22): 12 of the 13 vanilla rows shared a key under "Other Fruits",
+    # 3 share one under "Spices (crop)", so the distinct keys rise by 1 and 8.
     @pytest.mark.parametrize('wave,keys,module_pairs', [('2019-20', 3002, 0),
                                                         ('2020-21', 11133, 3)])
     def test_crop_production_native_rows_and_module_pairs(self, built, wave, keys,

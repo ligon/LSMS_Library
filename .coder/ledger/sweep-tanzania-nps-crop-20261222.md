@@ -398,8 +398,9 @@ Third batch:
   (9,815) and `community_prices` (17,699) equal; 27/559 table and 162/2,345
   wave hashes, all Tanzania; 0 `btf`, 0 `fwimp` (`tzcrop-tabs-base`,
   `tzcrop-tabs-q8`, `tzcrop-hq8`). The `(t, i, plot_id, j)` keys go 3,001 ->
-  3,002 and 11,125 -> 11,133 (1 and 8 vanilla rows had shared a key with
-  another `Other Fruits` code), so the GH #637 pin in
+  3,002 and 11,125 -> 11,133 (12 of the 13 vanilla rows shared a key with
+  another row under `Other Fruits`; under `Spices (crop)` 3 share one with
+  another spice of the same plot: `tzcrop-q7f`), so the GH #637 pin in
   `test_gh637_tanzania_unit_grain.py` was renewed. Commit `041951863`; tests:
   the Tanzania crop and categorical-mapping set (`suite3.sh`, 18 files) 373
   passed, 1 skipped (`tzcrop-suite3-d`; before the re-pin it failed exactly
@@ -466,17 +467,29 @@ to `q7e.py`, `q7_qx.py`; outputs `out/tzcrop-q7a` to `q7e`.
    short sales, 0-1 in every other round-season; those 42 have totals that
    fit the harvest (price on the total 400, harvest value 400). Disjoint
    from the 80. On the 76 rule rows the buyer kg equal the total (76 of 76).
-6. **Record-level, not a batch.** The 80 sit in 35 of 62 districts and 42
-   of 89 EAs with a sale; of the 44 households with two or more sales, 11
-   have all their sales above 10x, 14 some, 19 none; 18 of 20 regions.
+6. **Record-level, not a batch.** The 80 sit in 16 of the 20 regions with
+   a sale, 35 of 62 districts and 42 of 89 EAs; the 76 in 15 regions and 33
+   districts. Of the 44 households with two or more sales, 11 have all their
+   sales above 10x, 14 some, 19 none. (An earlier draft said "18 of 20
+   regions": that counted the 80 together with the 42 of item 5.)
 7. **Mechanism not identified.** Integer kg times 100 and two implied
    decimals keyed without a point both fit (29,550 on a 295 kg harvest is
    295.5 kg). Grams would be 1000x (the k = 1000 rule fires 0 times); counts
    of 100 kg bags would make the number smaller, not larger.
 8. **Existing screens and machinery.** Site Q's crop-sales screen (#1569,
    `quantity_audit._audit_crop_sales`, cells t x season x unit x crop) names
-   0 of the 85 R1 sales above 10x their harvest, as recorded: they set their
-   own cell's p90. `Sale_price` has no lower-tail screen. The metrology
+   0 of the 85 round-1 sales above 10x their harvest (80 short rains, 5
+   long), as recorded: they set their own cell's p90. `Sale_price` has no
+   lower-tail screen. Ruling A5's sale-above-harvest screen
+   (`comparable_sets.py`, report-only, read path, declared per country in
+   `_/comparable_sets.yml`) is not declared for Tanzania; it judges a sale on
+   its own plot row and counts a Farm-level one as not judged, so declared
+   for 2008-09 it would name the 69 served short-rains sales above their
+   harvest that sit on a plot row and count the 16 Farm-level ones. Uganda
+   2015-16's sale value (`a5aq8`, GH #829) is multiplied by 100 in the wave
+   script: a whole-column defect (storage type int32 -> double, 100% of
+   values), guarded by an assertion that the defect is still in the file, and
+   not registered as a derivation. Tanzania's is record-level. The metrology
    service (`docs/guide/metrology.md`) is the food IU conversion;
    `harvest_kg_factors` reads `kg` as metric (factor 1, `KNOWN_METRIC`);
    #1755's screen is for a reported KgFactor in a unit that states no mass.
@@ -496,6 +509,11 @@ to `q7e.py`, `q7_qx.py`; outputs `out/tzcrop-q7a` to `q7e`.
     0.9-5 TSh/kg. 11 sales priced under TSh 30/kg are outside the rule.
 12. **Served today: nothing.** `2008-15/` builds no `crop_production`; stage
     2 would serve these as new rows.
+13. **Served counts under S2-Q6.** 2 of the 238 sales are of households
+    outside the cover; both have no harvest record and are withheld. None of
+    the 76 or of the 9 above-harvest residuals is. So 236 sales are served;
+    of the 76, 61 sit on a plot row (their crop has one 4B record) and 15 on
+    Farm-level rows (D5); of the 85 above the harvest, 69 and 16.
 
 ### Recorded rulings that bind
 
@@ -628,13 +646,21 @@ registered derivation, withhold, or serve as recorded? Evidence: "S2-Q7
 evidence" above. Options: (a) a registered derivation
 `Tanzania::crop_production::r1-short-sale-kg-hundredfold` serves
 `Quantity_sold` / 100 on the 76 sales the record rule names, `Derivation` on
-the row, `derivation_inputs` returns the recorded kg; the 13 the rule does
-not reach (9 above the harvest, 4 without one) are served as recorded and
-named in the build report and CONTENTS; (b) `Quantity_sold` NA on the same
-76, value served, counted and named; the 13 as in (a); (c) serve as
-recorded (the #2201 note), with a pinned build-report count of the 85 above
-10x their harvest and no read-time warning. Recommended (a). `Value_sold` is
-the same under every option. The question as first put follows.
+the row, `derivation_inputs` returns the recorded kg, and a build guard (as
+Uganda #829's) asserts the rule still names 76 records, so a re-release at
+the right scale stops the build; the 11 served sales the rule does not reach
+(9 above the harvest, 2 without one) are served as recorded and named in the
+build report and CONTENTS. It reverses the #2201 note ("never divide by 100
+without a documented edit or producer correction"): none was found; only the
+questionnaire, the release labels and the data were read, and the mechanism
+is unidentified. Assumption bases: `derived-from-data` (the factor),
+`modelling-choice` (the rule's bounds). (b) `Quantity_sold` NA on the same
+76, value served, counted and named; the 11 as in (a). (c) Serve as
+recorded (the #2201 note); declare a Tanzania `comparable_sets.yml` set for
+2008-09 so ruling A5's screen names, on every read, the 69 above-harvest
+sales on a plot row (16 Farm-level ones counted, not judged); a pinned
+build-report count of the 85. Recommended (a). `Value_sold` is the same
+under every option. The question as first put follows.
 
 *First form (superseded):* **S2-Q7. Form of #2201's report-only check.** CONTENTS records a rule for
 round 1's short-rains sales, whose kilograms look 100 times too large: serve

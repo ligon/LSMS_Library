@@ -5555,8 +5555,9 @@ rows): 13 rows change =j= from =Other Fruits= to =Spices (crop)=, all
 permanent-crop harvest records (=production_obs= =reported:6A:212=): 1 in
 2019-20, 12 in 2020-21.  Two of them carry a sale (2020-21, 3 kg and 2 kg).
 Every other row and column is equal.  The =(t, i, plot_id, j)= keys go
-3,001 -> 3,002 and 11,125 -> 11,133: 1 and 8 vanilla rows shared a key with
-another =Other Fruits= code and now have their own (the GH #637 pin in
+3,001 -> 3,002 and 11,125 -> 11,133: 12 of the 13 vanilla rows shared a key
+with another row under =Other Fruits=, and under =Spices (crop)= 3 share one
+with another spice of the same plot (the GH #637 pin in
 =tests/test_gh637_tanzania_unit_grain.py= moves with them).  =plot_inputs=
 (9,815 rows) and =community_prices= (17,699) are unchanged.  The original rounds hold three
 vanilla harvest and three sale records (rounds 1, 2 and 4, one each); they
