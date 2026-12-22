@@ -96,6 +96,17 @@ Three Ethiopia items, one commit each.
 
 ## §6 Open questions for the human
 
+**Rulings of 2026-12-21** (maintainer, relayed by the coordinator): Q1 "no
+change to `median_price`"; Q2 "serve grams/1000 ... blank kilos = 0, but only
+when grams > 0.  Both boxes blank stays blank"; Q3 "serve these sale
+quantities in their own unit, with `Value` NA ... key that entry or a
+sibling, your call; say which.  Count them per wave"; Q5 "keep the W2 sorghum
+row as recorded (2.35 kg, 0 Birr).  Note it in CONTENTS, and say whether Site
+Q or a price screen sees it"; Q7 "record the `sample()` race observation in
+the ledger as unexplained.  No action"; Q6 the coordinator's, after the PR is
+open.  Each entry below keeps its question as asked and says what was done.
+Q8 is new and open.
+
 **Q1 (GH #2156, ruling A3 (a)): add the (Region, District) key to
 `median_price` too?**  A3: "only if another country shares codes across
 Regions."  Census (cold, every country whose `cluster_features` serves both
@@ -112,6 +123,7 @@ district under two Region labels (Songwe was carved out of Mbeya), which a
   District cells (not measured); the purchase-gap rung already splits it "at
   no fill today" (CLAUDE.md).
 - Not done here.
+- **RULED (b), 2026-12-21: no change.**
 
 **Q2 (GH #1959 (a)): a GRAMS box beside a BLANK KILOS box.**  W1 section 9
 has 12 such lines (3.331 kg), W2 section 11 has 3 (0.054 kg), W1 section 11
@@ -124,6 +136,14 @@ what a blank KILOS means.
   blank, and nothing in the instrument says a blank KILOS is 0.
 - Cost of (b): +3.385 kg over 15 lines and 3 Birr values; a one-line change
   in `_whole_plus_part`.
+- **RULED (b) for grams, 2026-12-21; done in `9e1e3481f`.**  `_whole_plus_part`
+  takes a required `blank_whole_is_zero`: True at every grams site, False at
+  every Birr site (the ruling names grams only; Q8).  The 15 lines are served
+  under `kilos-plus-grams` and pinned by
+  `test_grams_beside_a_blank_kilos_are_a_sub_kilo_quantity`: W1 section 9, 12
+  field rows (3.331 kg); W2 section 11, 3 sales (0.054 kg), two Farm-level and
+  one 14 g Sun Flower sale for 0 Birr that now sits on its Kunna row in Kg
+  (`sale-quantity-in-sale-unit` too, since its value is a recorded 0).
 
 **Q3 (GH #1959 (c)): a sale quantity in another unit with NO sale value.**
 The fill is "section-9 value-only rows", so it needs the row to hold the
@@ -134,6 +154,19 @@ value -- W2 0 (§11) + 2 (§12), W3 0 + 3, W4 4, W5 1; at most 10 rows.
 - Options: (a) leave (built); (b) serve the quantity there too.
 - Recommendation: (a), within the ruling's words.
 - Cost of (b): a second fill condition and a measurement.
+- **RULED (b), 2026-12-21; done in the Q3 commit.**  Same key,
+  `sale-quantity-in-sale-unit`, not a sibling: the operation is the same (the
+  sale's own quantity and unit on the holder-crop's one served row), and the
+  blank value is visible in the frame, so a second key would split one
+  operation by row shape (CLAUDE.md: "A key names an OPERATION, not a row
+  shape").  `derive_sale_quantity_in_sale_unit` loses its `value_sold`
+  argument; the section 12 fill takes the line's one served row instead of
+  the row holding its value, and those rows carry the section 12 stamp.  Per
+  wave (cold, `efu-q23b`): W2 2 (section 12: Chat/Kat 40 Kg, Sugar Cane 150
+  Kg), W3 3 (section 12: Berbere 6 Kg, Papaya 20 Bunch Small, Enset 6 Kg), W4
+  4 (section 11: Rue, Enset, Sorghum, Banana), W5 1 (section 11: Coffee); W1
+  0.  The count matches `q3count.py`'s line count exactly.  Pinned by
+  `NO_VALUE` in `test_a_sale_with_no_value_serves_its_quantity`.
 
 **Q5 (GH #1959 (c)): a fill beside a recorded 0 value.**  One W2 row (Sorghum
 `12030100704038`, §11 "Yes", 2 kg 350 g, 0 Birr, beside a 4 Quintal harvest)
@@ -144,6 +177,12 @@ recorded value and the row held it.  It now counts as a sale row (A5 W2
 - Recommendation: (a); the line says it sold 2.35 kg.
 - Cost of (b): one row; `& value > 0` in `derive_sale_quantity_in_sale_unit`,
   a rebuild, and the W2 counts re-pinned (2,020 -> 2,019).
+- **RULED (a), 2026-12-21: kept as recorded.**  Noted in CONTENTS.  No screen
+  sees it: Site Q's `Sale_price` (`quantity_audit.py`, `value > 0` in the
+  eligibility) and the survey kilogram price screen (a sale is
+  `Value_sold > 0`) judge only a positive value; Site Q's `Quantity_sold`
+  screens judge its 2.35 Kg and no report names the household (probe
+  `efu-tq3`, `probe_siteq.json`); A5 counts it `unit_mismatch`.
 
 **Q6 (coordination, not a ruling): two open branches pin what #1959 moves.**
 `git merge-tree` is clean against both, but their tests fail after merge
@@ -191,6 +230,20 @@ so that is not shown.
   root would not be this branch's.
 - Cost of (b): a loop of the same sequence at `-n 3` until it fails, then
   `-n 1`; about 25 minutes per run on a loaded node.
+- **RULED (a), 2026-12-21: recorded here as UNEXPLAINED; no action.**
+
+**Q8 (GH #1959 (b), NEW, open): a BIRR Decimal beside a blank BIRR.**  W1
+section 11 has 3 lines with a positive decimal and a blank BIRR.  The Q2
+ruling reads a blank KILOS beside grams as 0 and names grams only, so these
+stay blank (`blank_whole_is_zero=False` at every Birr site; pinned by the
+rule test and by `KEYED[BPD]` = 239).
+- Options: (a) keep blank (built); (b) read the blank BIRR as 0 and serve
+  the hundredths, under `birr-plus-decimal`.
+- Recommendation: (a) unless the maintainer meant the Q2 rule for both
+  boxes.  A decimal alone is a sale of under one Birr, which is less
+  plausible than a sub-kilo quantity.
+- Cost of (b): flip one keyword at two sites (the build and the inputs);
+  3 lines, under 1 Birr each; a rebuild.
 
 **Q4 (GH #1959 (d)): the issue names one W1 Q7 = 0 line; the file has two.**
 Both are served as 0 kg (one Farm-level, one W1 section 12 Q3 harvest row),
@@ -361,6 +414,16 @@ Base for the crop tables is `out/efu-h2133a` (`crop_production` does not read
 
 ---
 ### Phase 3 — verification (fill at task end)
+
+**Second rulings and the development merge (2026-12-21, evening).**  On
+`d6cbc6b5a`, as new commits: `9e1e3481f` (Q2, grams beside a blank KILOS),
+`3408f0f8c` (the two pins outside the 1959 file that Q2 moves), `4a9a76768`
+(Q3, no-value sales; Q5 noted), then `33f41bde1`, a merge of GitHub
+development `d84f5ee6d` (cloned from GitHub into
+`/local/job43405246/gh-ethfu-dev`; no conflicts).  The merge commit is
+published with the next commit (the post-commit hook does not run on a
+merge).  Verification of the merged head is below; the record that follows
+this paragraph is the first round's, at `acc34554f`.
 
 Cold build, table comparison and base-vs-head hash probe ran at `4c4b38ae6`
 (the #1959 commit), which is the last commit to touch code.  Seven commits
