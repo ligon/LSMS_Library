@@ -452,7 +452,7 @@ byte-identical to `git diff e2eea5d07 9a63a125a`.
   `LSMS_BUILD_WORKERS=1`: **21,287 passed, 6,650 skipped, 4 xfailed, 0
   failed** (1,010 s). Step `agwu-mfu`.
 
-## §7 The #2235 follow-up (coordinator, 2026-12-22): prepared, waiting for the development merge
+## §7 The #2235 follow-up (coordinator, 2026-12-22): done after the development merge
 
 #2235 merged as `98a72e59d`. The PR #2243 body promised two things:
 - add Uganda to `ISA_FLAG_COUNTRIES` in `tests/test_gh2184_work_flag_dtype.py`;
@@ -497,3 +497,124 @@ Rerun with the venv first on `PATH`, both files give 45 passed, 0 failed.
 `39ccd333e` came after this run and touches only `CONTENTS.org`,
 `derivations.yml` and this ledger. `test_derivations.py` and `test_gh2182`
 pass on it (85 passed, step `agwu-fu2`).
+
+**Committed after the merge.** PR #2243 merged as `e4b80dc3b`, after #2235.
+On the coordinator's go-ahead, development `e4b80dc3b` was merged into this
+branch with no conflict (`f4969f1c1`; the objects were already in the local
+store, so nothing was fetched). The held patch is committed as `1a8bc463c`.
+
+## §8 Final checks at `1a8bc463c` (development `e4b80dc3b` + this branch)
+
+- **Hash probe**, `e4b80dc3b` against `1a8bc463c` (steps `agwu-fubase`,
+  `agwu-fuaff`): 0 of 563 `_table_cache_hash`, 0 of 2,365 `Wave._input_hash`,
+  0 of 47 `build_transforms_fingerprint`, 0 of 38
+  `framework_imports_fingerprint`. The positive control is §6's.
+- **Whole unit tier**, step `agwu-fuunit`. CI-faithful: `LSMS_SKIP_AUTH=1`,
+  empty `LSMS_CONFIG_DIR`, `aws_creds_available False`, the venv's Python
+  first on `PATH` (the step's own), `-n 12 --dist=loadfile --timeout=600`,
+  BLAS 1, `LSMS_BUILD_WORKERS=1`. Result: **21,417 passed, 6,723 skipped, 4
+  xfailed, 0 failed** (929 s).
+- **Affected tests**, ten files: `test_gh2184`, `test_gh2182`, `test_gh2183`,
+  `test_uganda_323_grain`, `test_gh2230`, `test_schema_consistency`,
+  `test_gh2076_working_age`, `test_derivations`, `test_gh849`, `test_gh2146`.
+  - Without credentials: 446 passed, 55 skipped.
+  - With credentials (`-n 4`): 501 passed, including
+    `test_served_flags_are_boolean[Uganda]`.
+- **`git diff --check e4b80dc3b...HEAD`**: clean.
+- **Merge-tree** against the 30 most recently updated `sweep/*` lanes: clean
+  except two branches, which already conflict with development `e4b80dc3b`
+  itself, in files this branch does not touch. Both were clean against the
+  pre-merge head `211a74bb6`.
+  - `agw-participation-note-20261221`: Mali `2021-22/_/mapping.py`.
+  - `framework-20261220`: `AGENTS.md`, Ethiopia `CONTENTS.org`, its ledger.
+- **Mutants B, D, F**: §6, run at `9a63a125a`. The three test files are
+  unchanged since.
+
+## §9 PR body (Part A + the #2235 follow-up; Part B ships after its rulings)
+
+```markdown
+Follow-up to #2243 (merged as `e4b80dc3b`) and #2235: the review findings of
+#2243 and the Uganda line #2235 left for after both merged. Text, tests and
+one schema note; **no served value moves**. Refs #2182, #2183.
+
+## Uganda earnings (#2182): why 2019-20 lost its amounts, and what a gate-zero 0 means
+
+Text only, in `Uganda/_/CONTENTS.org` and `Uganda/_/derivations.yml`.
+
+- **`unrecorded-dropped`.** The 2019-20 release follows the interviewer
+  manual. Q78 ("In the last month, how much did you earn?") goes only to
+  employees paid other than at a set rate. An employee paid a set rate gives
+  the rate (Q31A) and its period (Q31C) instead. 2018-19 uses the same form
+  but asked Q78 of everyone (1,057 of 1,065 set-rate members have `s8q78`).
+
+  | 2019-20, Q22 = 1, by `s8q77` | members | with `s8q78` | with rate `s8q31a` |
+  |---|---|---|---|
+  | 1 or 2 (set rate) | 1,120 | 0 | 1,120 |
+  | 3, 4 or 96 (other) | 279 | 278 | 0 |
+
+  - The second job is routed the same way: 168 set-rate second jobs, none
+    with `s8q80`.
+  - The 999 dropped households split exactly:
+    - 838 have a set-rate main-job worker with a recorded rate;
+    - 106 have a set-rate second job as their only routed worker;
+    - 55 have no routed member.
+  - So the 2,065 served rows are a selected sample. 51 of the 301 reported
+    households are served a sum missing a set-rate worker's pay (67
+    members).
+- **`gate-zero`.** The screen and the amounts have different reference
+  periods. Q4 asks about the last 7 days.
+  - In 2018-19 and 2019-20 the amounts ask about the last month (3,717
+    gate-zero rows).
+  - In 2009-10 to 2015-16 the amount is the last cash payment, over its own
+    period. There, 933 of 8,024 gate-zero households have a member who did
+    such work in the last 12 months.
+  - The 0 stands, by the 2026-12-21 ruling.
+
+## Tests: the review's surviving mutants now fail without credentials
+
+| mutant (from the #2243 review) | killed by |
+|---|---|
+| B: 2009-10 second-job pay routed by Q41 = 1 only | `test_second_job_routing_is_pinned_for_every_wave`, `test_second_job_routing_differs_by_wave[2009-10]` (now parametrized over all seven screened waves) |
+| D: 2018-19 farm and unpaid-help questions swapped | `test_each_flag_reads_its_question_number[2018-19]` (each flag pinned to its Section 8 question number, every wave from 2009-10) |
+| F: visitor rows kept instead of members | `test_the_member_rows_are_kept_not_the_visitor_rows` (synthetic long-form GSEC15A) |
+
+All three survive the tests at `e2eea5d07` and fail the new ones, with
+`LSMS_SKIP_AUTH=1` and no credentials.
+
+## The #2235 follow-up
+
+- `tests/test_gh2184_work_flag_dtype.py`: Uganda joins `ISA_FLAG_COUNTRIES`.
+  Its four `people_last7days` flags are asserted boolean as served, and the
+  test passes. The stale comment "(Uganda serves none)" is updated.
+- `lsms_library/data_info.yml`: the `working_age` note reads "eligible for
+  this country's module (an age cutoff or the instrument's own skip)", per
+  the 2026-12-21 ruling on its meaning.
+
+## Ledgers
+
+- The #2243 ledger's re-warm note now also carries Malawi's stale
+  `people_last7days` comment in `Malawi/_/data_scheme.yml`. Malawi is not
+  edited, because that file is hashed and a comment would re-warm every
+  Malawi table.
+- New ledger `.coder/ledger/sweep-agw-uganda-followup-20261222.md`. It also
+  records the stage-2 investigation for #2182, which builds nothing; that
+  work ships separately after its rulings.
+
+## Verification (head `1a8bc463c`, development `e4b80dc3b` merged in)
+
+- **No cache moves.** Hash probe `e4b80dc3b` -> `1a8bc463c`: 0 of 563
+  L2-country hashes, 0 of 2,365 L2-wave, 0 of 47 build-transform and 0 of 38
+  framework-import fingerprints. A no-op positive control in
+  `df_data_grabber` moved 560 / 2,323 / 46 / 11.
+- **Whole unit tier.** CI-faithful (no credentials, the venv's Python first
+  on `PATH`), `-n 12 --dist=loadfile`: 21,417 passed, 6,723 skipped, 4
+  xfailed, 0 failed.
+- **The ten affected test files.** 446 passed without credentials; 501
+  passed with them, including `test_served_flags_are_boolean[Uganda]`.
+- **Merges.** `git diff --check` is clean. Merge-tree against the 30 most
+  recent lane branches is clean, except two that already conflict with
+  development itself in files this PR does not touch
+  (`agw-participation-note-20261221`, `framework-20261220`).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
