@@ -91,3 +91,45 @@ def test_the_count_is_on_harvest_totals_too():
     totals = harvest_totals(_lines(), _dispositions())
     assert list(totals.index) == [("e", "x")]
     assert totals.attrs[HARVEST_REFUSED_ATTR]["refused"] == 3
+
+
+def _benin_mapping():
+    import importlib.util
+    import sys
+
+    from lsms_library.paths import countries_root
+    path = countries_root() / "Benin" / "2021-22" / "_" / "mapping.py"
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec = importlib.util.spec_from_file_location("benin_2021_mapping_gh2161", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(path.parent))
+    return module
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("native", [False, True], ids=["build", "native"])
+def test_benin_marks_the_records_whose_disposition_was_decoded(native):
+    """The mark is judged on the stored values, so a native read
+    (derivation_inputs) marks the same two records as the build."""
+    from contextlib import nullcontext
+
+    from lsms_library import missing_codes as mc
+    from lsms_library.ehcvm import CODED_OPERAND
+
+    mapping = _benin_mapping()
+    with warnings.catch_warnings(), (mc.native() if native else nullcontext()):
+        warnings.simplefilter("ignore")
+        records = mapping.sale_records("2021-22")
+        marked = records[records[CODED_OPERAND]]
+        assert set(zip(marked["i"], marked["crop"])) == {
+            ("E2_139005", "Ananas"), ("E2_503124", "Maïs en grain")}
+        assert mapping.dispositions(records)[CODED_OPERAND].sum() == 2
+        pineapple = marked[marked["i"] == "E2_139005"].iloc[0]
+        stored = pd.to_numeric(pineapple[["s16dq02a", "s16dq05a"]])
+        if native:
+            assert stored.tolist() == [9999.0, 9999.0]
+        else:
+            assert stored.isna().all()
