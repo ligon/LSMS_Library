@@ -302,13 +302,15 @@ class TestCopingHook:
 
 @pytest.mark.requires_s3
 def test_a_two_wave_roster_keeps_2018s_whole_months():
-    """The served 2021-22 leavers carry MonthsSpent NA, so the column is nullable whole
-    numbers (Int64), never float; 2018-19's values are unchanged, and only 2021-22 has
-    Departed."""
+    """The served 2021-22 leavers carry MonthsSpent NA, and the column is served Float64,
+    the canonical type of every country's MonthsSpent (GH #2031, ruling 2026-12-21: type
+    at the source; it was nullable Int64 here before).  Its values are still whole
+    months, 2018-19's are unchanged, and only 2021-22 has Departed."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         r = ll.Country(COUNTRY).household_roster(waves=[OLD, WAVE])
-    assert str(r["MonthsSpent"].dtype) == "Int64"
+    assert str(r["MonthsSpent"].dtype) == "Float64"
+    assert (r["MonthsSpent"].dropna() % 1 == 0).all()
     old = r.xs(OLD, level="t")
     assert old["MonthsSpent"].notna().all() and set(old["MonthsSpent"].unique()) <= {0, 12}
     assert old["Departed"].isna().all()

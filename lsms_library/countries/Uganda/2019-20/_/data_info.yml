@@ -32,13 +32,13 @@ individual_education:
             - s4q07
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
-people_last7days:
+members_present_last7days:
     file: HH/gsec15a.dta
     # GH #323 -- see 2018-19's data_info.yml for the full rationale.  Same
     # LONG-format gsec15a: two rows per hhid keyed by CEA01, which collided on
     # the declared (i, t) index and were reduced with groupby().first(),
     # destroying 3,038 of 6,156 rows.  `_category` carries CEA01 so the
-    # country-level hook uganda.people_last7days() can select the member rows.
+    # country-level hook uganda.members_present_last7days() can select the member rows.
     idxvars:
         i: hhid
     myvars:

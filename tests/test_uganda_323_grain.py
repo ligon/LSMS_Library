@@ -3,7 +3,9 @@
 Two independent sites, both fixed with configuration only (no core change; see
 ``slurm_logs/DESIGN_grain_collapse_sites_2026-07-13.org``, decision D1).
 
-**A. ``people_last7days`` (2018-19, 2019-20) -- silently WRONG.**
+**A. ``members_present_last7days`` (2018-19, 2019-20) -- silently WRONG.**
+(Served as ``people_last7days`` until GH #2183 gave that name to person-level
+work; the values are unchanged.)
 From 2018-19 the questionnaire went LONG: ``GSEC15A`` carries two rows per
 household discriminated by ``CEA01`` in {'Household members', 'Visitors'}, and
 ``CEA01A-D`` are the counts *for the selected category*.  The declared index is
@@ -160,7 +162,7 @@ def built(uga):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         out = {
-            'people_last7days': uga.people_last7days(),
+            'members_present_last7days': uga.members_present_last7days(),
             'cluster_features': uga.cluster_features(),
             'sample': uga.sample(),
         }
@@ -169,23 +171,23 @@ def built(uga):
 
 
 # ---------------------------------------------------------------- A ---------
-class TestPeopleLast7Days:
+class TestMembersPresentLast7Days:
     """The member/visitor collapse: silently WRONG for ~half the households."""
 
     @requires_s3
     def test_declared_index_is_unique(self, built):
         """``(i, t)`` must be genuinely unique, so the collapse never fires."""
-        df = built['people_last7days']
+        df = built['members_present_last7days']
         assert int(df.index.duplicated().sum()) == 0
 
     @requires_s3
     def test_no_grain_collapse_report(self, uga):
         """The #323 audit must file nothing for this table."""
         from lsms_library.country import grain_reports
-        uga.people_last7days()
-        reports = [r for r in grain_reports('Uganda', 'people_last7days')
+        uga.members_present_last7days()
+        reports = [r for r in grain_reports('Uganda', 'members_present_last7days')
                    if r.get('destroyed') or r.get('nan_key_rows')]
-        assert not reports, f"people_last7days still destroys rows: {reports}"
+        assert not reports, f"members_present_last7days still destroys rows: {reports}"
 
     @pytest.mark.parametrize('wave,expected', [('2018-19', 4.60), ('2019-20', 4.55)])
     @requires_s3
@@ -193,7 +195,7 @@ class TestPeopleLast7Days:
         """Pre-fix this was 2.81 / 2.77 -- the mean of a coin-flipped mix of
         member and visitor rows.  Members-only restores ~4.6 people/HH, in line
         with the 5.0-5.4 of the earlier waves."""
-        f = built['people_last7days'].reset_index()
+        f = built['members_present_last7days'].reset_index()
         tot = f[f.t == wave][COUNT_COLS].sum(axis=1)
         assert tot.mean() == pytest.approx(expected, abs=0.2), (
             f"{wave}: mean people/HH is {tot.mean():.2f}; expected ~{expected} "
@@ -207,7 +209,7 @@ class TestPeopleLast7Days:
         the collapse.  A zero-person household is only legitimate where its own
         MEMBER row is all-zero, which is true of 64 and 16 source rows; after
         the panel-id walk 3 and 4 survive into the API."""
-        f = built['people_last7days'].reset_index()
+        f = built['members_present_last7days'].reset_index()
         s = f[f.t == wave]
         n_zero = int((s[COUNT_COLS].sum(axis=1) == 0).sum())
         assert n_zero <= cap, (
@@ -221,7 +223,7 @@ class TestPeopleLast7Days:
         household -- the member row.  Asserted PRE-collapse, because after the
         ``(i, t)`` collapse uniqueness holds by construction and the check would
         be vacuous (it passed on the broken code)."""
-        df = uga[wave].grab_data('people_last7days')
+        df = uga[wave].grab_data('members_present_last7days')
         assert len(df) == n_hh, (
             f"{wave}: {len(df)} rows for {n_hh} households -- the long-form "
             f"member/visitor rows are not being filtered")
@@ -242,7 +244,7 @@ class TestPeopleLast7Days:
                           index=pd.MultiIndex.from_tuples(
                               [('2018-19', 'h1'), ('2018-19', 'h1')], names=['t', 'i']))
         with pytest.raises(ValueError, match='duplicate rows'):
-            mod.people_last7days(df)
+            mod.members_present_last7days(df)
 
 
 # ---------------------------------------------------------------- B ---------

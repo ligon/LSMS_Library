@@ -100,7 +100,7 @@ Index Info:
     cluster_features: (t, v)
     household_roster: (t, v, i, pid)
     household_characteristics: (t, v, i, m)
-    plot_features: (t, v, i, plot_id)
+    plot_features: (t, v, i, plot_id, season)
     # Native seasonal roster/expense operands, not lasting parcels or totals.
     cultivation_records: (t, i, cultivation_obs)
     farm_cost_operands: (t, i, cost_obs)
@@ -118,8 +118,11 @@ Index Info:
     food_quantities: (t, v, i, j, u, s)
     # GH #496: register so Feature() assembles a named MultiIndex instead of
     # collapsing to a single object-tuple Index.  livestock is homogeneous
-    # across countries; people_last7days is (t,v,i,pid) for all but Uganda
-    # (reduced to (t,v,i) -- handled as a reduced-index country).  The other
+    # across countries; people_last7days is (t,v,i,pid) everywhere (Uganda
+    # since GH #2183; its household counts are `members_present_last7days`,
+    # a one-country table).  Its `working_age` means eligible for THIS
+    # country's module (an age floor or the instrument's own skip), not one
+    # age across countries (ruling 2026-12-21).  The other
     # plot-level ag features (crop_production, plot_labor, plot_inputs) are
     # registered at the end of this block; their per-country NAME divergence
     # (plot vs plot_id, crop vs j) is handled DECLARATIVELY by `level_aliases`
@@ -393,6 +396,8 @@ Index Info:
   #               wired Mali gains a native `obs` and that reading becomes
   #               `obs = 3` -- a served value that will move.
   missing_level_sentinels:
+    plot_features:
+      season: unknown_season
     crop_production:
       production_obs: unresolved_observation
       u: Unknown
@@ -562,6 +567,20 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    MonthsSpent:
+      type: float
+      optional: true
+      note: |
+        Months (0-12) the person lived in the household over the survey's
+        reference year; the residence filter of household_characteristics
+        reads it (AGENTS.md, "MonthsSpent / MonthsAway / WeeksAway").  A
+        country without it may serve MonthsAway or WeeksAway instead.
+        Declared Float64 by ruling (GH #2031, 2026-12-21: type at the
+        source).  Until then it was undeclared and each country served its
+        own dtype (int8, int64, Int64, float32, float64), and Mali an object
+        column that a cached read served as text.  A census of the 14
+        countries serving it at 5b50bfdea found no value pd.to_numeric would
+        blank.
     Departed:
       type: bool
       optional: true
@@ -714,7 +733,9 @@ Columns:
     # (which crop, who farmed it this season, season-specific inputs,
     # crop-share %) belongs in a future plot_cultivation table.  See
     # slurm_logs/DESIGN_erhs_plot_features_2026-05-20.org for the design
-    # rationale; Uganda is the Phase-1 pilot.
+    # rationale; Uganda is the Phase-1 pilot.  The `season` index level
+    # (GH #2097) separates a plot's row per season where a survey describes
+    # the plot once per season; elsewhere it is `unknown_season`.
     PlotSlope:
       type: float
       optional: true
@@ -753,6 +774,13 @@ Columns:
         a missing measurement from an estimate; this column never does, so a
         reported-versus-measured comparison can tell a missing reading from two
         that agree (GH #2101; Uganda first).
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member the row was read from, e.g.
+        `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
+        Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
     Derivation:
       type: str
       optional: true
@@ -1256,7 +1284,14 @@ Columns:
         that carry this level warm (Albania, Benin, Burkina_Faso,
         CotedIvoire, Guinea-Bissau, Malawi, Niger, Senegal, Togo, and
         GhanaLSS on `food_acquired`) already ship it as int64, so the
-        declaration is a statement of what is already true.  Note
+        declaration is a statement of what is already true.  A COLD
+        build served it as nullable Int64 in all ten (GH #2031, measured
+        at 5b50bfdea), so the dtype depended on the cache.  Since the
+        ruling of 2026-12-21 `_finalize_result` casts it LOSSLESSLY:
+        `_cast_declared_int_levels` turns an Int64 level holding no NA
+        into int64 and touches nothing else (a string, object or float
+        level, or one holding NA, is served as built).  That is not the
+        coercion the `food_acquired` entry forbids.  Note
         `interview_date` is in `fabricate_missing_levels` above: a
         single-visit country's rows get `visit = NaN` during Feature()
         assembly, so anything that ever does enforce this must use the
@@ -1284,6 +1319,29 @@ Columns:
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
   people_last7days:
+    # GH #2184 (ruling on #2031, 2026-12-21: type at the source).  The four
+    # flags are Boolean in every country that serves them.  Nigeria's build
+    # writes them float 0/1 (its data_scheme.yml says float); this canonical
+    # cast wins over that and serves them Boolean, so a Feature() stack holds
+    # one dtype and survives a parquet write.  A value other than 0/1 or a
+    # Boolean spelling would fail the cast, which _enforce_canonical_dtypes
+    # swallows; tests/test_gh2184_work_flag_dtype.py asserts the served dtype.
+    farm_work:
+      type: bool
+      optional: true
+      note: did farm work in the last 7 days, as the country defines it (its data_scheme.yml)
+    SOB_work:
+      type: bool
+      optional: true
+      note: worked in a household non-farm business in the last 7 days, as the country defines it
+    wage_work:
+      type: bool
+      optional: true
+      note: did wage work in the last 7 days, as the country defines it (Malawi counts ganyu)
+    working_age:
+      type: bool
+      optional: true
+      note: the country's working-age filter (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true
@@ -1323,6 +1381,15 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  earnings:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Uganda serves a household whose GSEC8 payment amounts are all
+        blank 0 only through the paid-employment screen, under
+        `Uganda::earnings::gate-zero` (GH #2182).
   panel_ids:
     previous_i:
       type: str
@@ -2091,6 +2158,18 @@ Columns:
         as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
         held start is served (see `harvest_month`). Native builders and
         cached pre-finalize values retain their original representations.
+    harvest_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year the harvest ENDED, as the instrument records it on
+        the same row as `harvest_month` (GH #2230): Uganda 2013-14 and 2015-16
+        a5aq6f_1 / a5bq6f_1 ("In what year did the harvest end?"), 2018-19 and
+        2019-20 s5aq06f_1_<slot> / s5bq06f_1_<slot>, one per condition slot.
+        Served as recorded, implausible values included; NA where the wave or
+        the slot records none (Uganda 2005-06 to 2011-12). A START year is
+        never served here. In Uganda 2015-16 `harvest_month` is a running
+        index masked to 1-12, so read this year on its own there.
     condition_sold_native:
       type: str
       optional: true
@@ -2450,7 +2529,11 @@ Columns:
         visit-2 rows, no exception, no warning.
 
         NOTHING COULD SEE IT.  `_enforce_canonical_dtypes` iterates
-        `df.columns` only, so no index level is dtype-policed anywhere;
+        `df.columns` only, so no index level was dtype-policed anywhere
+        (since GH #2031, 2026-12-21, `_cast_declared_int_levels` casts a
+        declared-`int` level, LOSSLESSLY: an Int64 level holding no NA
+        becomes int64, and anything else, 1988-89's sentence included,
+        is served as built; see `Columns > interview_date > visit`);
         and a scan of the warm caches is structurally blind, because
         pyarrow launders a mixed object level to `str` on write (measured
         2026-09-09: 193 warm L2-country parquets, 543 index levels, zero
