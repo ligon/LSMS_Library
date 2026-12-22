@@ -4,7 +4,10 @@ Rulings of 2026-12-22: Q1 (a) an opt-in read-time valuation, the default frame
 unchanged; Q2 (a) no price-implied kilograms until #2261; Q4 (a) the ladder
 v -> District -> Region -> national at 10 sales, a thinner national median
 under its own key; Q6 (a)/(b) a flagged use is not valued, a flagged sale and
-an F4 sack sale do not donate.  States are never pooled (Q3 pending).
+an F4 sack sale do not donate.  States are never pooled (Q3 refused); a
+food-purchase rung is refused (Q5).  Q8-1: kilograms from a factor table only
+the caller passes (``shipped_factors=``); Q8-4: Ethiopia's section 12 sales of
+W1-W3 donate, and add no rows.
 """
 import numpy as np
 import pandas as pd
@@ -129,6 +132,145 @@ def test_a_thin_national_unit_price_ranks_below_a_ten_sale_kilogram_cell():
     assert got['KgSource'] == 'metric' and got['Quantity_kg'] == 100.0
     assert (got['ValuationSource'], got['valuation_level']) == ('median_sale_kg', 'v')
     assert got['Value'] == pytest.approx(200.0)
+
+
+def test_the_shipped_factors_gate():
+    table = pd.DataFrame({'u': ['Tas'], 'KgFactor': [2.5]}).set_index('u')
+    got = _check_table_kwargs('crop_disposition', valuation='sale_price', shipped_factors=table)
+    assert got['shipped_factors'] is table
+    assert _check_table_kwargs('crop_disposition')['shipped_factors'] is None
+    with pytest.raises(TypeError, match="valuation="):
+        _check_table_kwargs('crop_disposition', shipped_factors=table)
+    with pytest.raises(TypeError, match="only 'crop_disposition'"):
+        _check_table_kwargs('crop_production', shipped_factors=table)
+    with pytest.raises(V.CropValuationError, match='KgFactor'):
+        _check_table_kwargs('crop_disposition', valuation='sale_price',
+                            shipped_factors={'Tas': 2.5})
+
+
+def test_a_shipped_factor_serves_kilograms_only_when_passed():
+    """Ruling Q8-1: the caller's table, under its own KgSource, never by default.
+    It outranks a stated mass, as in harvest_kg."""
+    rows = (sellers(12, price=2.0, u='Kg', kg_each=1.0)
+            + [row('h1', 'stored', 4.0, 'Tas'), row('h2', 'stored', 1.0, 'Sac (50 Kg)')])
+    geo = _geo({'A': ('R1', 'D1')})
+    plain = V.value_disposition(FakeCountry(geo=geo), frame(rows))
+    assert value(plain, 'h1', 'stored')['KgSource'] == 'none'
+    assert value(plain, 'h2', 'stored')['KgSource'] == 'metric'
+    assert plain.attrs[V.ATTRS_KEY]['Mali']['shipped_factors'].startswith('not passed')
+    table = pd.DataFrame({'crop': ['Mais', 'Mais'], 'u': ['Tas', 'Sac (50 Kg)'],
+                          'KgFactor': [2.5, 45.0], 'Source': ['WB', 'WB']}
+                         ).set_index(['crop', 'u'])
+    out = V.value_disposition(FakeCountry(geo=geo), frame(rows), shipped_factors=table)
+    h1 = value(out, 'h1', 'stored')
+    assert h1['KgSource'] == 'shipped' and h1['Quantity_kg'] == 10.0
+    assert (h1['ValuationSource'], h1['Value']) == ('median_sale_kg', 20.0)
+    h2 = value(out, 'h2', 'stored')
+    assert h2['KgSource'] == 'shipped' and h2['Quantity_kg'] == 45.0
+    record = out.attrs[V.ATTRS_KEY]['Mali']
+    assert record['shipped_factors'] == {'rows_offered': 2, 'rows_served': 2}
+    assert record['waves'][W]['kg']['shipped'] == 2
+    from lsms_library.derivations import ATTRS_KEY
+    assert out.attrs[ATTRS_KEY]['Mali'][V.DERIVATION_KEYS['shipped']]['rows'] == 2
+    inputs = V.valuation_inputs(country='Mali')
+    assert set(inputs.loc[inputs['KgSource'] == 'shipped', 'i']) == {'h1', 'h2'}
+
+
+def test_a_shipped_table_that_cannot_join_is_refused_or_named():
+    rows = sellers(12, price=2.0, u='Kg', kg_each=1.0) + [row('h1', 'stored', 4.0, 'Tas')]
+    no_unit = pd.DataFrame({'crop': ['Mais'], 'KgFactor': [2.5]}).set_index('crop')
+    with pytest.raises(V.CropValuationError, match="'u'"):
+        V.value_disposition(FakeCountry(), frame(rows), shipped_factors=no_unit)
+    from lsms_library.transformations import ShippedFactorWarning
+    other = pd.DataFrame({'u': ['Calabash'], 'KgFactor': [2.5]}).set_index('u')
+    with pytest.warns(ShippedFactorWarning, match='matched 0'):
+        out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=other)
+    assert value(out, 'h1', 'stored')['KgSource'] == 'none'
+    assert out.attrs[V.ATTRS_KEY]['Mali']['shipped_factors']['rows_offered'] == 0
+
+
+class EthiopiaLike(FakeCountry):
+    """A FakeCountry whose crop_production serves section 12 sales (Q8-4)."""
+
+    def __init__(self, crop_production, **kw):
+        super().__init__(name='Ethiopia', **kw)
+        self._cp = crop_production
+        self.asked = []
+
+    def crop_production(self, waves=None):
+        self.asked.append(waves)
+        return self._cp
+
+
+E1 = '2013-14'
+
+
+def eth_row(i, use, q, u='Kg', *, crop='Avocado', v='A', value=None, t=E1):
+    return dict(t=t, v=v, i=i, crop=crop, use=use, Quantity=q, u=u, condition=None,
+                Quantity_kg=None, Value=value, Response='reported',
+                source_variable='x')
+
+
+def s12(n, *, price, crop='Avocado', u='Kg', start=0, t=E1, obs='reported:s12:1:', v='A'):
+    return [dict(t=t, i=f'p{start + k}', v=v, plot_id='Farm-level', j=crop, u=u,
+                 production_obs=f'{obs}{start + k}', Quantity=1.0, Quantity_sold=1.0,
+                 Unit_sold=u, Value_sold=price) for k in range(n)]
+
+
+def cp_frame(rows):
+    df = pd.DataFrame(rows)
+    for col in ('Quantity', 'Quantity_sold', 'Value_sold'):
+        df[col] = df[col].astype('Float64')
+    return df.set_index(['i', 't', 'v', 'plot_id', 'j', 'u', 'production_obs'])
+
+
+def eth_frame(rows):
+    df = pd.DataFrame(rows)
+    for col in ('Quantity', 'Quantity_kg', 'Value'):
+        df[col] = df[col].astype('Float64')
+    for col in ('u', 'condition', 'Response', 'source_variable'):
+        df[col] = df[col].astype('string')
+    return df.set_index(INDEX)
+
+
+def test_section_12_sales_donate_and_add_no_rows():
+    """Ruling Q8-4.  A crop section 11 never sold is priced from section 12's
+    sales; a section 11 line in crop_production is not read twice; the served
+    index is the table's own."""
+    cp = cp_frame(s12(12, price=4.0) + s12(5, price=999.0, obs='reported:s11:1:', start=50))
+    country = EthiopiaLike(cp, geo=pd.DataFrame(
+        [dict(t=E1, v='A', Region='R1', District='D1')]).set_index(['t', 'v']))
+    rows = [eth_row('h1', 'consumed', 3.0), eth_row('h2', 'stored', 2.0, t='2018-19')]
+    df = eth_frame(rows)
+    out = V.value_disposition(country, df)
+    assert out.index.equals(df.index)
+    assert country.asked == [[E1]]                  # donor waves the call serves only
+    h1 = value(out, 'h1', 'consumed', crop='Avocado')
+    assert (h1['ValuationSource'], h1['valuation_level'], h1['Value']) == (
+        'median_sale_unit', 'v', 12.0)
+    assert value(out, 'h2', 'stored', crop='Avocado')['valuation_withheld'] == 'no_sale_of_crop'
+    rec = out.attrs[V.ATTRS_KEY]['Ethiopia']
+    extra = rec['extra_sale_donors']
+    assert extra['name'] == 'section_12_sales' and extra['waves_read'] == [E1]
+    assert extra['waves'][E1]['sales_priced'] == 12 and extra['waves'][E1]['per_unit'] == 12
+    assert rec['waves'][E1]['donors']['sales_priced'] == 0   # the table's own sales
+    # Without them, the crop was never sold.
+    alone = V.value_disposition(EthiopiaLike(cp_frame(s12(1, price=1.0, obs='x:')), geo=None),
+                                df)
+    assert value(alone, 'h1', 'consumed', crop='Avocado')['valuation_withheld'] == 'no_sale_of_crop'
+
+
+def test_a_section_12_sale_site_q_flags_donates_nothing():
+    cp = cp_frame(s12(35, price=10.0) + [dict(
+        t=E1, i='hx', v='A', plot_id='Farm-level', j='Avocado', u='Kg',
+        production_obs='reported:s12:9:9', Quantity=1.0, Quantity_sold=1.0,
+        Unit_sold='Kg', Value_sold=1e12)])
+    rows = [eth_row('hx', 'consumed', 1.0)]
+    out = V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+    hx = value(out, 'hx', 'consumed', crop='Avocado')
+    assert hx['ValuationSource'] == 'median_sale_unit' and hx['Value'] == 10.0
+    extra = out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors']['waves'][E1]
+    assert extra['excluded_site_q'] == 1 and extra['sales_priced'] == 36
 
 
 def test_a_thin_national_median_serves_under_its_own_key():
@@ -286,20 +428,83 @@ def test_a_valued_call_changes_no_default_value(country):
     assert keys & set(valued.attrs[ATTRS_KEY][country])
     none = valued['ValuationSource'] == 'none'
     assert (valued['valuation_withheld'].notna() == none).all()
-    # A use is priced only by sales of its crop in its own state (never pooled).
+    # A use is priced only by sales of its crop in its own state (never pooled):
+    # the table's own sales, and in Ethiopia W1-W3 section 12's (ruling Q8-4).
     flat = valued.reset_index()
     crop = 'crop' if 'crop' in flat else 'j'
-    key = lambda f: list(zip(f['t'].astype(str), f[crop].astype(str),
-                             f['condition'].astype(str)))
+
+    def key(f, c=crop):
+        state = (f['condition'].astype('string').fillna('NA') if 'condition' in f
+                 else pd.Series('NA', index=f.index))
+        return list(zip(f['t'].astype(str), f[c].astype(str), state.astype(str)))
     sales = flat[flat['use'].eq('sold') & flat['Response'].eq('reported')
                  & (flat['Value'] > 0) & (flat['Quantity'] > 0)]
-    priced = flat[flat['ValuationSource'].isin([s for s in V.DERIVATION_KEYS if s != 'metric'])]
-    assert len(priced) and set(key(priced)) <= set(key(sales))
+    sale_keys = set(key(sales))
+    if country == 'Ethiopia':
+        cp = c.crop_production(waves=['2011-12', '2013-14', '2015-16']).reset_index()
+        s12 = cp[cp['production_obs'].astype(str).str.startswith('reported:s12:')
+                 & (cp['Quantity_sold'] > 0) & (cp['Value_sold'] > 0)]
+        sale_keys |= set(key(s12, 'j'))
+        extra = valued.attrs[V.ATTRS_KEY][country]['extra_sale_donors']
+        assert extra['waves_read'] == ['2011-12', '2013-14', '2015-16']
+        assert all(w['sales_priced'] > 0 for w in extra['waves'].values())
+    priced = flat[flat['ValuationSource'].isin([s for s in V.DERIVATION_KEYS
+                                                if s not in V._KG_DERIVED])]
+    assert len(priced) and set(key(priced)) <= sale_keys
     record = valued.attrs[V.ATTRS_KEY][country]
     # Counts are provisional until #2261 merges: say which state this is.
     from lsms_library import transformations
     if not hasattr(transformations, 'PRICE_IMPLIED_CATCH_ALL_UNITS'):
         assert '#2261' in record['catch_all_units']
+
+
+@pytest.fixture(scope='module')
+def ethiopia_module():
+    """``Ethiopia/_/ethiopia.py``, imported as test_ethiopia_shipped_factors does."""
+    import importlib.util
+    import sys
+    from lsms_library.paths import countries_root
+    path = countries_root() / 'Ethiopia' / '_' / 'ethiopia.py'
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec = importlib.util.spec_from_file_location('ethiopia_under_test_2015', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.remove(str(path.parent))
+    return mod
+
+
+@pytest.mark.requires_s3
+def test_ethiopias_shipped_factors_through_country_and_feature(ethiopia_module):
+    """Ruling Q8-1 delivered: the WB table, passed by the caller, serves only
+    rows the instrument gives no kilograms, under KgSource 'shipped'."""
+    import warnings
+    import lsms_library as ll
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='.*DISAGREE on.*')
+        table = ethiopia_module.crop_conversion_factors(by_code=False)
+    c = ll.Country('Ethiopia')
+    try:
+        plain = c.crop_disposition(valuation='sale_price')
+        shipped = c.crop_disposition(valuation='sale_price', shipped_factors=table)
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'Ethiopia crop_disposition not buildable here: {exc}')
+    assert shipped.index.equals(plain.index)
+    got = shipped['KgSource'] == 'shipped'
+    assert got.sum() > 0
+    assert set(shipped.index.get_level_values('t')[got]) <= set(ethiopia_module.CROP_CF_FILES)
+    survey = plain['KgSource'] == 'survey_kg'
+    pd.testing.assert_series_equal(shipped.loc[survey, 'Quantity_kg'],
+                                   plain.loc[survey, 'Quantity_kg'])
+    assert (plain.loc[got, 'KgSource'].isin(['none', 'metric'])).all()
+    rec = shipped.attrs[V.ATTRS_KEY]['Ethiopia']['shipped_factors']
+    assert rec['rows_served'] == int(got.sum()) and rec['rows_offered'] >= rec['rows_served']
+    # the default is never the table
+    assert (plain['KgSource'] != 'shipped').all()
+    feat = ll.Feature('crop_disposition')(['Ethiopia'], valuation='sale_price',
+                                          shipped_factors=table)
+    assert int((feat['KgSource'] == 'shipped').sum()) == int(got.sum())
 
 
 @pytest.mark.requires_s3
@@ -472,7 +677,7 @@ def test_derivation_inputs_join_to_the_served_rows(country):
     stated = valued.attrs['derivations'][country]
     for source, key in V.DERIVATION_KEYS.items():
         got = c.derivation_inputs(key)
-        column = 'KgSource' if source == 'metric' else 'ValuationSource'
+        column = 'KgSource' if source in V._KG_DERIVED else 'ValuationSource'
         mine = got[got[column] == source].set_index(names)
         assert mine.index.is_unique, key
         assert len(mine) == stated.get(key, {}).get('rows', 0), key

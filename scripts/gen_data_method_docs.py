@@ -79,7 +79,8 @@ Use the dictionary form to target other mapped columns or index levels.
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
+| `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices |
+| `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
 

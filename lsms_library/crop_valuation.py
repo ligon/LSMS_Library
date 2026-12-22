@@ -15,13 +15,17 @@ What a valued call adds, per row
 --------------------------------
 ``Quantity_kg``
     The instrument's own kilograms, as served (``KgSource = 'survey_kg'``).
-    Where there are none: ``Quantity`` times the mass the unit's label states,
-    or the country's declared ``u_kg`` (``'metric'``,
-    ``::crop_disposition::kg-stated-mass``; crop_production's
-    ``harvest_kg_factors``, its ``metric`` layer only, volumes not read as
-    masses); ``0`` beside a zero quantity (``'zero'``); else ``'none'``.
-    #2261's price-implied kilograms are wired only once #2261 merges (ruling
-    Q2 (a)); until then such a row stays ``'none'`` and is counted.
+    Where there are none: ``Quantity`` times the factor of a table the CALLER
+    passes as ``shipped_factors=`` (``'shipped'``,
+    ``::crop_disposition::kg-shipped-factor``; ruling Q8-1, 2026-12-22: never
+    by default), else the mass the unit's label states or the country's
+    declared ``u_kg`` (``'metric'``, ``::crop_disposition::kg-stated-mass``).
+    Both are crop_production's ``harvest_kg_factors``, its ``shipped`` and
+    ``metric`` layers only and in its order, as ``harvest_kg(shipped_factors=)``
+    serves them; volumes are not read as masses.  ``0`` beside a zero quantity
+    (``'zero'``); else ``'none'``.  #2261's price-implied kilograms are wired
+    only once #2261 merges (ruling Q2 (a)); until then such a row stays
+    ``'none'`` and is counted.
 ``Value``
     The value the default call serves (a sale's own amount, ``0`` on a sold
     ``gate-no``): ``ValuationSource = 'reported'``.  ``0`` beside a zero
@@ -46,7 +50,10 @@ What a valued call adds, per row
 Donors (rulings Q6 (a) and (b))
 -------------------------------
 A donor is a sold row with ``Response = 'reported'``, a positive quantity and a
-positive value.  A ``contradicts-gate`` row (an amount beside a gate No, or a 0
+positive value.  Ethiopia's section 12 sales of W1-W3 (tree and root crops,
+served by ``crop_production`` on its ``reported:s12:`` rows) donate too
+(ruling Q8-4, 2026-12-22): donors only, they add no use rows
+(:data:`EXTRA_SALE_DONORS`).  A ``contradicts-gate`` row (an amount beside a gate No, or a 0
 beside a Yes) neither donates nor is valued: no ruling says which answer to
 believe, so it is counted (``contradicts_gate``; not ruled).  A sale Site Q
 flags on ``Quantity``, ``Quantity_kg`` (either tail) or ``Value`` (upper tail)
@@ -58,9 +65,13 @@ the F4 sack signature (:func:`f4_signature`).  A use row whose ``Quantity`` or
 ``Quantity_kg`` Site Q flags is not valued and is counted
 (``quantity_implausibly_high`` / ``_low``).
 
-Not built here, by ruling: the state-conversion rung (Q3, design returned for a
-ruling; its rows are counted under ``no_sale_in_state``) and the food-purchase
-rung (Q5, design points returned for a ruling).
+Refused by ruling (2026-12-22): a state-conversion rung (Q3; its rows stay
+``no_sale_in_state`` / ``sale_in_state_other_unit_no_kg``: no estimator both
+reached a use with no sale in its state and beat the unconverted price) and a
+food-purchase rung (Q5; purchase prices run 1.3-2.3x farm gate, and it would
+value about 15 rows).  Ethiopia's W2/W3 uses, asked as "was (or will be)", are
+valued as recorded (Q8-3), and W5's sale value, sales paid in goods included,
+is the sale's price (Q8-2).
 
 :func:`gross_output_check` (ruling Q7 (a) with (i)) adds a valued frame up per
 household-crop, puts each in #2015's population from the served
@@ -86,7 +97,11 @@ ATTRS_KEY = 'crop_disposition_valuation'
 THRESHOLD = 10
 
 #: Where a row's kilograms come from.
-KG_SOURCES = ('survey_kg', 'metric', 'zero', 'none')
+KG_SOURCES = ('survey_kg', 'shipped', 'metric', 'zero', 'none')
+
+#: The ``KgSource`` values that are registered derivations (``harvest_kg_factors``
+#: layers, in its precedence).
+_KG_DERIVED = ('shipped', 'metric')
 
 #: Where a row's value comes from, in precedence order.
 VALUATION_SOURCES = ('reported', 'zero', 'own_sale_unit', 'own_sale_kg',
@@ -118,7 +133,19 @@ DERIVATION_KEYS = {
     'median_sale_unit_thin': '::crop_disposition::value-thin-national-sale-price-unit',
     'median_sale_kg': '::crop_disposition::value-median-sale-price-kg',
     'median_sale_kg_thin': '::crop_disposition::value-thin-national-sale-price-kg',
+    'shipped': '::crop_disposition::kg-shipped-factor',
     'metric': '::crop_disposition::kg-stated-mass',
+}
+
+#: Sales OUTSIDE ``crop_disposition`` that donate prices to its uses.  Ethiopia
+#: W1-W3: section 12 sales of tree and root crops, which section 11 lists only
+#: as exceptions; ``crop_production`` serves them on its ``reported:s12:``
+#: Farm-level rows (``Quantity_sold``, ``Unit_sold``, ``Value_sold``).  Donors
+#: only: they add no use rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
+#: flags in ``crop_production`` donates nothing, as for the table's own sales.
+EXTRA_SALE_DONORS = {
+    'Ethiopia': {'table': 'crop_production', 'production_obs_prefix': 'reported:s12:',
+                 'waves': ('2011-12', '2013-14', '2015-16'), 'name': 'section_12_sales'},
 }
 
 #: The geography rungs above ``v``, finest first; ``District`` is keyed with
@@ -128,6 +155,26 @@ _GEO_RUNGS = ('v', 'District', 'Region')
 
 class CropValuationError(ValueError):
     """An invalid ``crop_disposition(valuation=...)`` request."""
+
+
+def check_shipped_factors(shipped_factors: Any, valuation: Any) -> None:
+    """Refuse a ``shipped_factors=`` that cannot be a factor table, before any read.
+
+    The join itself is ``transformations._shipped_factor_lookup``'s, which
+    refuses an ambiguous or unit-less table when the rows are known.
+    """
+    if shipped_factors is None:
+        return
+    if valuation is None:
+        raise TypeError(
+            "crop_disposition() shipped_factors= gives kilograms to use rows "
+            "only under valuation=; pass valuation='sale_price' as well")
+    if not isinstance(shipped_factors, pd.DataFrame) or 'KgFactor' not in shipped_factors.columns:
+        raise CropValuationError(
+            "crop_disposition() shipped_factors= must be a DataFrame with a "
+            "'KgFactor' column (kg per ONE unit of the row's u), keyed on 'u' and "
+            "any of t, j / crop, condition, country, as harvest_kg takes it; got "
+            f"{type(shipped_factors).__name__}")
 
 
 def check_valuation(valuation: Any) -> str:
@@ -194,28 +241,39 @@ def f4_signature(units: Any, quantity: Any, kilograms: Any) -> np.ndarray:
 # kilograms
 # ---------------------------------------------------------------------------
 
-def _stated_kilograms(country, units, quantity, condition, rows):
-    """``(kg, ok)`` on *rows*: ``Quantity`` times the mass the unit states.
+def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop=None,
+                      crop_col='j', shipped_factors=None):
+    """``(kg, layer, shipped_matched)`` on *rows*: ``Quantity`` times a factor.
 
     crop_production's own ladder, ``transformations.harvest_kg_factors``, run
     on the rows shaped as crop_production rows with no kilograms of their own,
-    and only its ``metric`` layer accepted: the country's declared ``u_kg``,
-    else ``KNOWN_METRIC`` or a mass the label states.  Volumes are not read as
-    masses (``volume_as_mass=False``): a litre of grain is not a kilogram.  The
+    and only its ``shipped`` and ``metric`` layers accepted, in its order: a
+    factor from the caller's *shipped_factors* table (ruling Q8-1, 2026-12-22:
+    only when the caller passes one, as ``harvest_kg(shipped_factors=)``
+    takes it), else the country's declared ``u_kg``, ``KNOWN_METRIC`` or a mass
+    the label states.  Volumes are not read as masses
+    (``volume_as_mass=False``): a litre of grain is not a kilogram.  The
     price-ratio ``inferred`` layer is not ruled for uses, and #2261's
-    ``price_implied`` waits for #2261 (ruling Q2 (a)).
+    ``price_implied`` waits for #2261 (ruling Q2 (a)).  *layer* is
+    ``'shipped'`` / ``'metric'`` where one served, else None;
+    *shipped_matched* counts the rows the table offered a factor for.
     """
-    from .transformations import harvest_kg_factors
+    from .transformations import ShippedFactorWarning, harvest_kg_factors
     n = len(quantity)
     kg = np.full(n, np.nan)
-    ok = np.zeros(n, dtype=bool)
+    layer_out = np.full(n, None, dtype=object)
     if not len(rows):
-        return kg, ok
+        return kg, layer_out, 0
     frame = pd.DataFrame({
         'u': pd.array(units[rows], dtype='object'),
         'Quantity': quantity[rows],
         'condition': pd.array(condition[rows], dtype='object'),
     })
+    if shipped_factors is not None:
+        # The levels a caller's table may key on, as crop_production carries them.
+        frame['country'] = country.name
+        frame['t'] = pd.array(t[rows], dtype='object')
+        frame[crop_col] = pd.array(crop[rows], dtype='object')
     try:
         unit_kg = country._unit_kg_factors()
     except Exception as exc:                                   # noqa: BLE001
@@ -224,17 +282,33 @@ def _stated_kilograms(country, units, quantity, condition, rows):
                       f"only masses the unit labels state serve kilograms.",
                       RuntimeWarning, stacklevel=3)
         unit_kg = {}
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(record=True) as caught:
         # The ladder's inferred layer, which is discarded here, warns about
-        # price-ratio cells this frame cannot form.
-        warnings.simplefilter('ignore')
-        got = harvest_kg_factors(frame, volume_as_mass=False, unit_kg=unit_kg)
+        # price-ratio cells this frame cannot form; a shipped table's own
+        # warnings (a dropped key, no match) are the caller's and are re-issued.
+        warnings.simplefilter('always')
+        try:
+            got = harvest_kg_factors(frame, volume_as_mass=False, unit_kg=unit_kg,
+                                     shipped_factors=shipped_factors)
+        except ValueError as exc:
+            if shipped_factors is None:
+                raise
+            raise CropValuationError(
+                f"{country.name}/crop_disposition(shipped_factors=...): {exc}  (The "
+                "use rows carry t, the crop, u, condition and country; crop_code is "
+                "not served, so key an Ethiopia table with by_code=False.)") from exc
+    for item in caught:
+        if issubclass(item.category, ShippedFactorWarning):
+            warnings.warn(f"{country.name}/crop_disposition(shipped_factors=...): "
+                          f"{item.message}", ShippedFactorWarning, stacklevel=3)
     layer = got['KgFactorSource'].to_numpy(dtype=object)
     factor = got['kg_per_unit'].to_numpy(dtype=float)
-    metric = (layer == 'metric') & np.isfinite(factor) & (factor > 0)
-    kg[rows[metric]] = quantity[rows][metric] * factor[metric]
-    ok[rows[metric]] = True
-    return kg, ok
+    take = np.isin(layer, _KG_DERIVED) & np.isfinite(factor) & (factor > 0)
+    kg[rows[take]] = quantity[rows][take] * factor[take]
+    layer_out[rows[take]] = layer[take]
+    matched = int(got.attrs.get('kg_factor_sources', {}).get('shipped_matched', 0) or 0) \
+        if shipped_factors is not None else 0
+    return kg, layer_out, matched
 
 
 # ---------------------------------------------------------------------------
@@ -384,17 +458,85 @@ def _strings(values, missing='') -> np.ndarray:
     return out
 
 
+def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
+    """The sales :data:`EXTRA_SALE_DONORS` adds for *country*, on *served_waves*.
+
+    Read from the served table (``crop_production``) for the donor waves the
+    call serves; prices are same-wave only, so no other wave is read.  The
+    sale's own Site Q verdicts are the ones that table's read-time screen
+    gives (``audit_quantities`` on ``Quantity_sold`` and ``Sale_price``, and
+    on ``Quantity_sold_kg`` where it is served), and a flagged sale donates
+    nothing.  The nested read's warnings are about rows this call does not
+    serve; they are counted in the record by class, not re-issued (a strict
+    lever still raises).  None when the country has none or no donor wave is
+    served.
+    """
+    from collections import Counter
+    from . import quantity_audit as qa
+    spec = EXTRA_SALE_DONORS.get(country.name)
+    if spec is None:
+        return None
+    served = {str(w) for w in served_waves}
+    want = [w for w in spec['waves'] if w in served]
+    if not want:
+        return None
+    table = spec['table']
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        frame = getattr(country, table)(waves=want)
+    read_warnings = dict(Counter(type(w.message).__name__ for w in caught))
+    flat = frame.reset_index()
+    n = len(flat)
+    flagged = np.zeros(n, dtype=bool)
+    for column in ('Quantity_sold', 'Sale_price'):
+        # Sale_price is Value_sold / Quantity_sold per Unit_sold, as Site Q names it.
+        for report in qa.audit_quantities(frame, column, country=country.name,
+                                          table=table, tails=('high',)):
+            for offender in report.get('offenders', ()):
+                flagged[int(offender['row_position'])] = True
+    if 'Quantity_sold_kg' in frame.columns:
+        for tail in ('high', 'low'):
+            flagged |= np.asarray(qa.implausible_quantities(
+                frame, 'Quantity_sold_kg', table=table, tail=tail), dtype=bool)
+    obs = _strings(flat['production_obs']) if 'production_obs' in flat else \
+        np.full(n, '', dtype=object)
+    prefix = spec['production_obs_prefix']
+    mine = np.array([x.startswith(prefix) for x in obs], dtype=bool)
+    t = _strings(flat['t'])
+    q = _floats(flat, 'Quantity_sold')
+    value = _floats(flat, 'Value_sold')
+    sale = (mine & np.isin(t, want) & np.isfinite(q) & (q > 0)
+            & np.isfinite(value) & (value > 0))
+    rows = np.flatnonzero(sale)
+    unit = (flat['Unit_sold'].to_numpy(dtype=object) if 'Unit_sold' in flat
+            else np.full(n, None, dtype=object))
+    state = (_strings(flat['Condition_sold'], missing='NA') if 'Condition_sold' in flat
+             else np.full(n, 'NA', dtype=object))
+    v = flat['v'].to_numpy(dtype=object) if 'v' in flat else np.full(n, None, dtype=object)
+    return {
+        'name': spec['name'], 'table': table, 'prefix': prefix, 'waves': want,
+        't': t[rows], 'i': _strings(flat['i'])[rows],
+        'crop': _strings(flat[_crop_axis(flat)])[rows], 'u': unit[rows],
+        'state': state[rows], 'Quantity': q[rows], 'Value': value[rows], 'v': v[rows],
+        'flagged': flagged[rows], 'read_warnings': read_warnings,
+    }
+
+
 def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price',
-                      waves=None) -> pd.DataFrame:
+                      waves=None, shipped_factors=None) -> pd.DataFrame:
     """Serve *df* (a finalised ``crop_disposition`` frame) with kilograms and values.
 
     Returns a copy of *df* on the same index, with ``Quantity_kg`` and ``Value``
     filled where a rung serves the row and four carrier columns added (module
     docstring).  ``attrs[ATTRS_KEY]`` holds the counts, ``{country: record}``,
     and ``attrs['derivations']`` lists each registry entry that served a row.
+    *shipped_factors* is the caller's kilogram table (ruling Q8-1), never a
+    default.  Donor sales from outside the table (:data:`EXTRA_SALE_DONORS`)
+    are appended to the arrays below as sold rows that are never served.
     """
     from . import quantity_audit as qa
     check_valuation(valuation)
+    check_shipped_factors(shipped_factors, valuation)
     name = country.name
     out = df.copy()
     out.attrs = dict(df.attrs)
@@ -415,6 +557,26 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     resp = _strings(flat['Response'])
     v = flat['v'].to_numpy(dtype=object) if 'v' in flat else np.full(n, None, dtype=object)
 
+    # Donor sales from outside the table (ruling Q8-4): appended as reported
+    # sold rows, positions n..N-1, never recipients and never served.
+    extra = _extra_sale_donors(country, pd.unique(t))
+    m = 0 if extra is None else len(extra['t'])
+    if m:
+        t = np.concatenate([t, extra['t']])
+        hh = np.concatenate([hh, extra['i']])
+        crop = np.concatenate([crop, extra['crop']])
+        use = np.concatenate([use, np.full(m, 'sold', dtype=object)])
+        u_raw = np.concatenate([np.asarray(u_raw, dtype=object), extra['u']])
+        u = _strings(u_raw)
+        state = np.concatenate([state, extra['state']])
+        q = np.concatenate([q, extra['Quantity']])
+        kg0 = np.concatenate([kg0, np.full(m, np.nan)])
+        value0 = np.concatenate([value0, extra['Value']])
+        resp = np.concatenate([resp, np.full(m, 'reported', dtype=object)])
+        v = np.concatenate([np.asarray(v, dtype=object), extra['v']])
+    N = n + m
+    from_extra = np.r_[np.zeros(n, dtype=bool), np.ones(m, dtype=bool)]
+
     sold = use == 'sold'
     reported = resp == 'reported'
     survey_kg = np.isfinite(kg0)
@@ -425,14 +587,18 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     zero_kg_positive = reported & (q == 0) & kg0_pos
     zero = ((resp == 'gate-no') | reported) & (q == 0) & ~kg0_pos
 
-    # kilograms: the served ones first, then a stated mass, then 0 beside a 0
+    # kilograms: the served ones first, then a shipped factor the caller
+    # passed, then a stated mass, then 0 beside a 0
     kg = kg0.copy()
-    kg_source = np.full(n, None, dtype=object)
+    kg_source = np.full(N, None, dtype=object)
     kg_source[survey_kg] = 'survey_kg'
     need_kg = positive & ~survey_kg
-    stated, stated_ok = _stated_kilograms(country, u_raw, q, state, np.flatnonzero(need_kg))
+    stated, stated_layer, shipped_matched = _stated_kilograms(
+        country, u_raw, q, state, np.flatnonzero(need_kg), t=t, crop=crop,
+        crop_col=crop_col, shipped_factors=shipped_factors)
+    stated_ok = stated_layer != None                                    # noqa: E711
     kg[stated_ok] = stated[stated_ok]
-    kg_source[stated_ok] = 'metric'
+    kg_source[stated_ok] = stated_layer[stated_ok]
     kg_source[need_kg & ~stated_ok] = 'none'
     fill_zero = zero & ~survey_kg
     kg[fill_zero] = 0.0
@@ -442,12 +608,16 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     # Site Q (GH #2263): the verdicts the read-time screen gives these rows
     def flags(column, tail):
         if column not in df.columns:
-            return np.zeros(n, dtype=bool)
-        return np.asarray(qa.implausible_quantities(df, column, table='crop_disposition',
-                                                    tail=tail), dtype=bool)
+            return np.zeros(N, dtype=bool)
+        got = np.asarray(qa.implausible_quantities(df, column, table='crop_disposition',
+                                                   tail=tail), dtype=bool)
+        return np.r_[got, np.zeros(m, dtype=bool)]
     flag_high = flags('Quantity', 'high') | flags('Quantity_kg', 'high')
     flag_low = flags('Quantity', 'low') | flags('Quantity_kg', 'low')
     flag_value = flags('Value', 'high')
+    if m:
+        # the extra sales' own table's verdicts (_extra_sale_donors)
+        flag_value = flag_value | np.r_[np.zeros(n, dtype=bool), extra['flagged']]
 
     # units
     catch_labels, catch_known = _catch_all_units(name)
@@ -462,15 +632,15 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     donor_k = donor & has_kg & ~f4
 
     # recipients: a non-sale use with a positive quantity and no served value
-    use_row = positive & ~sold & ~np.isfinite(value0)
+    use_row = positive & ~sold & ~np.isfinite(value0) & ~from_extra
     flagged_use = use_row & (flag_high | flag_low)
     recipient = use_row & ~flagged_use
 
-    price = np.full(n, np.nan)
-    basis = np.full(n, None, dtype=object)   # 'unit' or 'kg'
-    vsource = np.full(n, None, dtype=object)
-    vlevel = np.full(n, None, dtype=object)
-    ncell = np.full(n, np.nan)
+    price = np.full(N, np.nan)
+    basis = np.full(N, None, dtype=object)   # 'unit' or 'kg'
+    vsource = np.full(N, None, dtype=object)
+    vlevel = np.full(N, None, dtype=object)
+    ncell = np.full(N, np.nan)
 
     def take(mask, got, src, lvl=None, cnt=None, per='unit'):
         hit = mask & (vsource == None) & np.isfinite(got) & (got > 0)   # noqa: E711
@@ -497,7 +667,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     pk, lk, ck = _median_ladder(geo, kg_keys, donor_k, value0, kg, open_(recipient) & has_kg)
     take(open_(recipient) & has_kg & (lk != 'national<10'), pk, 'median_sale_kg', lk, ck,
          per='kg')
-    national = np.full(n, 'national', dtype=object)
+    national = np.full(N, 'national', dtype=object)
     take(open_(recipient) & usable & (lu == 'national<10'), pu, 'median_sale_unit_thin',
          national, cu)
     take(open_(recipient) & has_kg & (lk == 'national<10'), pk, 'median_sale_kg_thin',
@@ -515,8 +685,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     vlevel[fill_zero_value] = None
 
     # why the rest are not valued
-    withheld = np.full(n, None, dtype=object)
-    unvalued = vsource == None                                          # noqa: E711
+    withheld = np.full(N, None, dtype=object)
+    unvalued = (vsource == None) & ~from_extra                          # noqa: E711
     sold_crop = set(zip(t[donor], crop[donor]))
     sold_state = set(zip(t[donor], crop[donor], state[donor]))
     for k in np.flatnonzero(unvalued):
@@ -549,6 +719,17 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         withheld[k] = why
     vsource[unvalued] = 'none'
 
+    # the extra donors' counts, then back to the served rows
+    extra_record = None
+    if extra is not None:
+        extra_record = _extra_record(extra, t[n:], priced_sale[n:], donor[n:], donor_u[n:],
+                                     donor_k[n:], catch_all[n:])
+    (t, use, q, kg, kg_source, survey_kg, value, vsource, vlevel, withheld, price, basis,
+     ncell, priced_sale, donor, donor_u, donor_k, f4, catch_all, has_kg) = (
+        a[:n] for a in (t, use, q, kg, kg_source, survey_kg, value, vsource, vlevel,
+                        withheld, price, basis, ncell, priced_sale, donor, donor_u,
+                        donor_k, f4, catch_all, has_kg))
+
     # serve: fill only where the default call serves NA
     fill_kg = ~survey_kg & np.isfinite(kg)
     out['Quantity_kg'] = _like(df, 'Quantity_kg', kg)
@@ -565,19 +746,47 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
                 'excluded_site_q': priced_sale & ~donor,
                 'excluded_catch_all_unit': donor & catch_all,
                 'excluded_f4_kg': donor & has_kg & f4},
-        catch_labels=catch_labels, catch_known=catch_known, rungs=list(geo))
+        catch_labels=catch_labels, catch_known=catch_known, rungs=list(geo),
+        shipped=(None if shipped_factors is None else
+                 {'rows_offered': shipped_matched,
+                  'rows_served': int(np.sum(kg_source == 'shipped'))}),
+        extra=extra_record)
     out.attrs[ATTRS_KEY] = {name: record}
     _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
                  price, basis, ncell)
     counts = {key: int(np.sum(vsource == src)) for src, key in DERIVATION_KEYS.items()
-              if src != 'metric'}
-    counts[DERIVATION_KEYS['metric']] = int(np.sum(kg_source == 'metric'))
+              if src not in _KG_DERIVED}
+    for src in _KG_DERIVED:
+        counts[DERIVATION_KEYS[src]] = int(np.sum(kg_source == src))
     settle_derivations(out, name, counts)
     return out
 
 
+def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all) -> dict[str, Any]:
+    """Per wave: the extra sales read, priced, Site Q-excluded and donating."""
+    waves: dict[str, Any] = {}
+    for w in sorted(set(t)):
+        at = t == w
+        waves[str(w)] = {
+            'sales_priced': int(np.sum(priced & at)),
+            'excluded_site_q': int(np.sum(priced & ~donor & at)),
+            'per_unit': int(np.sum(per_unit & at)),
+            'per_kg': int(np.sum(per_kg & at)),
+            'excluded_catch_all_unit': int(np.sum(donor & catch_all & at)),
+        }
+    return {
+        'name': extra['name'],
+        'source': f"{extra['table']} rows {extra['prefix']}*",
+        'waves_read': list(extra['waves']),
+        'role': 'donors only: no use rows (ruling Q8-4)',
+        'read_warnings': extra['read_warnings'],
+        'waves': waves,
+    }
+
+
 def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
-            donors, catch_labels, catch_known, rungs) -> dict[str, Any]:
+            donors, catch_labels, catch_known, rungs, shipped=None,
+            extra=None) -> dict[str, Any]:
     frame = pd.DataFrame({'t': t, 'use': use, 'src': vsource, 'why': withheld,
                           'kg': kg_source, 'value': value, 'fill': fill_kg})
     for name, mask in donors.items():
@@ -609,9 +818,14 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
         'geography': rungs + ['national'],
         'catch_all_units': (list(catch_labels) if catch_known
                             else 'not read: PRICE_IMPLIED_CATCH_ALL_UNITS arrives with #2261'),
-        'state_conversion': 'not built: ruling Q3 pending; such rows are no_sale_in_state',
-        'food_purchase_rung': 'not built: ruling Q5 design pending',
+        'state_conversion': ('refused, ruling Q3 (2026-12-22): such rows are '
+                             'no_sale_in_state / sale_in_state_other_unit_no_kg'),
+        'food_purchase_rung': ('refused, ruling Q5 (2026-12-22): purchase prices run '
+                               '1.3-2.3x farm gate'),
         'price_implied_kg': 'not built: waits for #2261 (ruling Q2 (a))',
+        'shipped_factors': (shipped if shipped is not None
+                            else 'not passed (ruling Q8-1: only a table the caller passes)'),
+        'extra_sale_donors': extra,
         'waves': waves,
     }
 
@@ -640,9 +854,9 @@ _INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Valu
 
 def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
                  price, basis, ncell):
-    derived = kg_source == 'metric'
+    derived = np.isin(kg_source, _KG_DERIVED)
     for src in DERIVATION_KEYS:
-        if src != 'metric':
+        if src not in _KG_DERIVED:
             derived = derived | (vsource == src)
     pos = np.flatnonzero(derived)
     keys = [name for name in df.index.names if name is not None]

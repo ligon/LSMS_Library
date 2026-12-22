@@ -1095,7 +1095,8 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
-                        volume_as_mass=True, metrology=None, allow_inferred=True) -> dict:
+                        volume_as_mass=True, metrology=None, allow_inferred=True,
+                        shipped_factors=None) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1209,6 +1210,19 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 "rows and run under either basis: name them alone, or "
                 "pass basis='total'."
             )
+    if shipped_factors is not None:
+        # GH #2015 stage 2, ruling Q8-1 (2026-12-22): a factor table the
+        # CALLER passes, as harvest_kg(shipped_factors=) takes it; never a
+        # default.  It gives kilograms to the valued use rows only.
+        if name != 'crop_disposition':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument "
+                "'shipped_factors'; only 'crop_disposition' accepts it, with "
+                "valuation=.  For crop_production's kilograms pass it to "
+                "transformations.harvest_kg(shipped_factors=)."
+            )
+        from .crop_valuation import check_shipped_factors
+        check_shipped_factors(shipped_factors, valuation)
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
         # not a flow); the message lives in recall.py.
@@ -1225,7 +1239,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     return dict(labels=labels, age_cuts=age_cuts, units=units, basis=basis,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
-                volume_as_mass=volume_as_mass)
+                volume_as_mass=volume_as_mass, shipped_factors=shipped_factors)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -11517,7 +11531,7 @@ class Country:
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
-                       metrology=None, allow_inferred=True):
+                       metrology=None, allow_inferred=True, shipped_factors=None):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11527,7 +11541,7 @@ class Country:
                     name, labels=labels, age_cuts=age_cuts, units=units,
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
-                    allow_inferred=allow_inferred)
+                    allow_inferred=allow_inferred, shipped_factors=shipped_factors)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
@@ -12038,7 +12052,8 @@ class Country:
                     # price ladder reads.
                     from .crop_valuation import value_disposition
                     result = value_disposition(self, result, valuation=valuation,
-                                               waves=waves)
+                                               waves=waves,
+                                               shipped_factors=shipped_factors)
                 return _finish_legacy_result(result)
             doc_parts = [
                 f"Return {name} as a DataFrame, aggregated across *waves*.\n\n",
@@ -12114,6 +12129,24 @@ class Country:
                     "    Keep the reports and append Quantity_iu, iu (kg or L),\n"
                     "    Quantity_iu_se, iu_source and iu_rung. Unconverted rows\n"
                     "    stay present with missing quantities in international units.\n"
+                )
+            if name == 'crop_disposition':
+                doc_parts.append(
+                    "valuation : {'sale_price'}, optional\n"
+                    "    Value each reported use with a positive quantity at the\n"
+                    "    farm-gate sale prices of the same crop, state and wave:\n"
+                    "    the household's own, then the median over households at\n"
+                    "    v, District, Region and national (10 sales), per unit and\n"
+                    "    per kilogram.  Adds KgSource, ValuationSource,\n"
+                    "    valuation_level and valuation_withheld, and counts in\n"
+                    "    attrs['crop_disposition_valuation'].  Off by default\n"
+                    "    (GH #2015).  See lsms_library.crop_valuation.\n"
+                    "shipped_factors : DataFrame, optional\n"
+                    "    With valuation=, kilograms for use rows the instrument\n"
+                    "    gives none, from a factor table YOU pass (KgFactor, keyed\n"
+                    "    on u and any of t, j / crop, condition, country), as\n"
+                    "    transformations.harvest_kg(shipped_factors=) takes it;\n"
+                    "    served as KgSource='shipped'.  Never used by default.\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(
