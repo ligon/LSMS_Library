@@ -454,16 +454,17 @@ an ECVMA-only request is the declared empty frame; now pins that the shipped
 config declines that answer, with the proof's own tests on a restored
 pre-#2187 copy), test_gh1831_niger_mixed_ecvma_guard, test_gh1831_niger_plot_leaf_enrollment.
 Widened run (551 files naming Niger/Nigeria or the touched tables and
-modules, empty root): 17,286 passed, 4 failed; two failing tests were this
-lane's harness fixture and the shipped-decision count, both fixed (089ffa1c1,
-2fbf2c5fc), the others need a warm root and fail at base too.  Warm run of
+modules, empty root): 17,286 passed, 4 failed; three of the failures, in two
+files, were this lane's (a harness fixture and the shipped-decision count),
+fixed in 089ffa1c1 and 2fbf2c5fc; the fourth needs a warm root and fails at
+base too.  Warm run of
 the 260 Niger/Nigeria files against cold-built head roots: 9,902 passed, 0
 failed.  14 mutants, 14 killed.
 
 Known conflict: tests/test_gh1983_review_fixes.py:389 (the corpus count of
 curated missing-code decisions) is edited by this PR (34) and by the
 missing-code-decisions lane (155); the counts add, so the second to merge
-sets 159.
+sets their count + 4.
 
 ### Open questions (ledger section 6)
 NA tenure/soil attributes on the ECVMA waves now warn (Site B) and fail under
