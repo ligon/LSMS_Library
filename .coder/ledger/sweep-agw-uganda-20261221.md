@@ -301,7 +301,17 @@ year read for slot 2; Y5 column order.
   `agwu-w6`): 400,590 rows (Uganda 99,578, Tanzania 29,179, Malawi 271,833),
   index `(country, t, v, i, pid)`, the four flags `boolean` across all
   three; `pa.Table.from_pandas` and `to_parquet` succeed and round-trip
-  400,590 rows. Uganda carries no hours, industry or `Derivation`.
+  400,590 rows. Uganda carries no hours, industry or `Derivation`. The
+  issue's check, "cross-country assembly against person counts at country
+  level": Uganda's Feature rows (99,578) equal `Country('Uganda')`'s served
+  rows (99,578); none dropped at assembly.
+- Coverage inventory (the issue's "two concepts distinguishable"): the two
+  tables have different names, so the matrix will grade them separately;
+  `.coder/coverage/latest.csv` is a generated snapshot and was NOT
+  regenerated here (it still lists Uganda `people_last7days` from base).
+- Wave scripts import the helper as 60 of Uganda's wave scripts do
+  (`sys.path.append('../../_/')`, `from uganda import ...`); the lexical
+  `_exec_declared_source_module` form is plot_features' alone (#1288).
 - Fixture: `var/people_last7days.parquet` entry moved unchanged to
   `var/members_present_last7days.parquet`; the new `var/people_last7days`
   (99,592 x 4, all `boolean`) and its 8 wave parquets pinned.
@@ -335,12 +345,24 @@ year read for slot 2; Y5 column order.
   blank on all four questions (the form is for 10+). Served with NA flags
   and `working_age` False. Options: (a) keep (as committed); (b) drop rows
   below the floor that answer nothing. Recommend (a): the row says who was
-  not asked.
+  not asked. Related: 14 built rows (blank on all four questions AND with no
+  stated age) are dropped by `_finalize_result`'s `dropna(how='all')`
+  (99,592 built, 99,578 served); a person-level row with nothing at all is
+  the framework's to drop, so left as is.
 - **Q7 (SOB_work = Q6 OR Q8 registration).** A disjunction of two survey
   answers. Malawi's IHS4 `SOB_work` reads the same pair (hh_e08 + hh_e09)
   and is unregistered; this follows that precedent. Options: register a key
   `Uganda::people_last7days::sob-q6-or-q8` (and Malawi's twin), or not.
   Recommend a cross-country decision rather than a one-country key.
+  `working_age` is the same kind of question: here it is the stated age at
+  or above the FORM's floor (5 to 2011-12, 10 after), i.e. module
+  eligibility, as Malawi's is (`hh_e02 != "X"`); Mali, Niger and Togo serve
+  the WB floor, Age >= 6. So the column means "eligible for this country's
+  module", not one age, across the stack. Options: (a) as committed; (b)
+  Age >= 6 everywhere (Uganda 2013-14 onward would then flag 6-9-year-olds
+  the module never asked). Recommend (a), stated in data_info.yml's note when
+  the column is declared there (framework-small's #2184 declares the flags,
+  not `working_age`).
 - **Q8 (hours and industry).** Not served; GSEC8's hours and industry
   questions were not examined in this lane. Recommend a follow-up issue.
 
@@ -395,6 +417,36 @@ the old name; N11 duplicate keys allowed. Restored: 12 passed.
   feature vocabulary / required index, no-v-join): 659 passed. Invariance
   COMPLETE, 62 of 62 entries matched.
 
+## Warm-root reads and scanner tests (head `2635288dc`, step `agwu-wm1`)
+
+The consumer upgrades over a root warmed at base: base wrote the counts as
+`var/people_last7days.parquet` and as five stamped YAML-path wave parquets
+`{2005-06,2009-10,2013-14,2018-19,2019-20}/_/people_last7days.parquet`, at
+the paths the new wave scripts write.
+
+- (A) a copy of the base root `agwu-b0`, read at head in a fresh process:
+  `people_last7days`, `members_present_last7days`, `earnings`,
+  `crop_production` each `assert_frame_equal` to the cold head build
+  (`agwu-f1`); `people_last7days` rebuilds (`CacheRebuildWarning`, STALE)
+  rather than serving the counts. A second fresh process: all four equal,
+  no rebuild.
+- (B) the same, with the five base wave parquets `touch`ed newer than the
+  scripts (the order in which make could skip): all four equal, both
+  passes. No "clear the cache" step is needed in the release note.
+- The one `RuntimeWarning` on the rebuild is `sample`'s (`Issue with
+  categorical mapping: h1bq1 / h1bq3`), base behaviour.
+- Scanner tests: `test_build_transform_hash`,
+  `test_gh1509_build_time_food_api_dependency`,
+  `test_gh1287_uganda_plot_declarations`, `test_gh1455_no_cache_reducer`,
+  `test_coverage_matrix`, `test_gh1906_feature_audit_harness`,
+  `test_gh2076_working_age`, `test_feature_required_index`: 406 passed.
+  `test_uganda_api_vs_replication.py` skips without the replication tree;
+  `--collect-only` collects `test_api_matches_replication[members_present_last7days]`
+  (15 tests). No other test keys Uganda's `people_last7days` by name.
+- `development` moved to `386659e7c` (PR #2223, partial inputs); nothing
+  since base touches `lsms_library/data_info.yml`, `countries/Uganda`, the
+  fixture or `test_gh2184*`; #2184 has not landed.
+
 ---
 
 ## Hashes (all three commits; stash-probe, base `8034b77db` vs head `8b05e58d6`)
@@ -418,8 +470,8 @@ fwimp moved. Cost: one Uganda cold re-warm and a Tanzania L2-country re-warm
 ## PR body (draft -- not posted)
 
 ```
-Resolves #2182
-Resolves #2230
+Addresses #2182
+Addresses #2230
 Resolves #2183
 
 AgWelfare Uganda lane (branch sweep/agw-uganda-20261221, base development
@@ -451,6 +503,11 @@ Release note: see the ledger's "Release note (breaking)".
 Measurements, hashes, tests and mutants:
 .coder/ledger/sweep-agw-uganda-20261221.md. Open questions: its §6 items
 Q1-Q8.
+
+#2182 is "Addresses": ledger §6 Q1 recommends changing the committed rule
+for 2013-14 children. #2230 is "Addresses": the 2019-20 5A part-harvest
+slots (`_11` / `_21`) stay unread under the #647 ruling, so a part-harvest's
+year is not served.
 
 Follow-up once framework-small (#2184) lands: add Uganda to
 `ISA_FLAG_COUNTRIES` in tests/test_gh2184_work_flag_dtype.py (its comment
