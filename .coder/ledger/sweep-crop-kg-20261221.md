@@ -312,14 +312,17 @@ M6 harvest rows become reports -- KILLED; M7 held-out sales train -- KILLED.
 
 Follow-up mutants (`ckg-mu2210b`): M8 a recorded 0-for-0 is a sale --
 KILLED; M9 incomplete keys not left out -- KILLED; M10 incomplete keys not
-counted -- KILLED.
+counted -- KILLED.  Feature-frame mutants (`ckg-mu2210c`, the issue asks for "a
+Country or Feature crop_production frame"): M11 groups ignore the country --
+KILLED; M12 the crop alias `j` is not read -- KILLED.
 
 Tests: `ckg-t2210b` (first commit): `test_gh2210_metrology_sales.py` (13,
 including the cache-gated Malawi 2019-20 fit, run cold),
 `test_capeau_dercon.py`, `test_metrology_provider.py`,
 `test_metrology_reader.py`, `test_food_iu_api.py`: 143 passed.  `ckg-t2210d`
 (follow-up): `test_gh2210_metrology_sales.py` (15), `test_capeau_dercon.py`,
-`test_metrology_provider.py`: 62 passed.
+`test_metrology_provider.py`: 62 passed.  `ckg-t2210e` (Feature-frame tests,
+on `a3b7a06e0`): `test_gh2210_metrology_sales.py` 17 passed.
 
 ### #1559 (cold, private roots, 2026-12-21)
 
@@ -398,4 +401,160 @@ a warm cache).
 ---
 ### Phase 3 — verification
 
-(filled at the end)
+- `git diff --check 5b50bfdea...HEAD`: clean.
+- Commits: `b1401168b` (#2138), `4e3981b2a` and `33d47ed10` (#2210),
+  `a3b7a06e0` (#1559), `TESTS_SHA` (#2210, Feature-frame tests).
+- Hashes at the full head: 0 of 559 / 2,345 / 45 / 38; positive control 75 /
+  503 / 0 / 3.  No country re-warms.  `CONTENTS.org` and the ledger are not
+  build inputs.
+- Default frames: 78 artifacts in 16 countries equal to base (above).
+- Mutants: #2138 5 of 5, #2210 12 of 12, #1559 7 of 7 killed.
+- Search: GitNexus did not connect (connection closed); call sites swept with
+  `rg` (`harvest_kg_factors`, `harvest_kg`, `yield_kg`, `KG_FACTOR_LAYERS`,
+  `_KG_DISCLOSURE_ATTRS`, `_sale_price_reference`, `capeau_dercon`).  No
+  country script imports a crop-kg function or Metrology; the one read-time
+  caller, `nigeria_harvest.native_w3_harvest_kg`, calls `harvest_kg_factors`
+  without the keyword and so is unchanged.
+
+**merge-tree** (`git merge-tree --write-tree`, head `a3b7a06e0`, refs fetched
+2026-12-21): clean against `origin/development` (`094e4e68c`),
+`input-partial-20261220` (#2223), `framework-small-20261221` (#2016),
+`trivial-20261221`, `uganda-u15-20261220`, `uganda-rulings-20261220`,
+`cache-20261220`, `labor-gate-20261220`, `a5-sale-screen-20261220`,
+`tanzania-nps-plots-20261221`, `agw-docs-20261221`,
+`agw-ehcvm-malawi-20261221` and the rest not named below.  Conflicts, all
+textual, none semantic except the first:
+
+1. `framework-20261220`, `framework-g123-20261220`,
+   `framework-g13-fix-20261221` (#2128): `transformations.py` (four hunks) and
+   `tests/test_crop_kg_factor.py`.  Both sides add columns to
+   `harvest_kg_factors`' output and its column-list test, and both add to the
+   `_KG_DISCLOSURE_ATTRS` block: keep both.  **Order matters in one hunk**:
+   #2128's report-only `kg_used_off_label` judges the SERVED factor
+   (`resolved`, `source`).  Put this branch's #1559 block BEFORE it, so that
+   under `price_implied=True` the price-implied factor is judged like any
+   other served factor; with the keyword off the order makes no difference.
+   The attrs docstring count ("Six tallies ... seven under
+   `price_implied=True`") must be recounted after #2128's attr joins.
+2. `ethiopia-kg-20261221`, `ethiopia-followup-20261221`, `agw-consumption`,
+   `agw-nigeria-niger`, `agw-participation-note`, `agw-uganda`,
+   `plot-labor-keys`, `crop-disposition`: `AGENTS.md`, adjacent lines of the
+   Site Q table (this branch edits the reported-`KgFactor` row, they edit the
+   `scope` row below it): keep both rows as each side wrote them.
+3. `CONTENTS.org` end-of-file appends (both sides add a dated entry):
+   `missing-code-decisions-20261221` (Mali, Nigeria), `crop-disposition`
+   (Burkina Faso, Ethiopia, Mali), `ehcvm-b-20261220` (Benin, CotedIvoire,
+   Togo), the framework branches (Burkina Faso), the Ethiopia/agw branches
+   (Ethiopia): keep both entries.
+4. `followups-20261219` and `review-followups-20261219` already conflict
+   with `origin/development` on the same files; not this branch's.
+
+## §8 Draft PR body (unposted)
+
+Base `development`, head `sweep/crop-kg-20261221`.  Title: "Crop kg: refused
+candidates shown, an opt-in price-implied rung; Metrology crop sales (#2138,
+#2210, #1559)".
+
+```markdown
+Resolves #2138.  Addresses #2210 and #1559 (residuals at the end).
+
+Three rulings of 2026-12-21, one commit (or two) per issue.  Nothing served by
+default moves: 78 default frames (`crop_production`, `harvest_kg_factors`,
+`harvest_kg`, `yield_kg` at both grains, and Malawi's and Ethiopia's
+shipped-table calls) in 16 crop countries are equal to base `5b50bfdea`, cold,
+in private data roots.  Hashes: 0 of 559 table / 2,345 wave / 45 btf / 38
+framework-import fingerprints (positive control, a no-op in
+`food_kg_factors`: 75 / 503 / 0 / 3).  No country re-warms.
+
+## #2138: show the refused crop kg candidate (ruling (b)) -- `b1401168b`
+
+`harvest_kg_factors` now carries, per row, the reported or shipped kg-per-unit
+factor its screen refuses and why: `kg_reported_refused(_reason)`,
+`kg_shipped_refused(_reason)` and `kg_shipped_refused_source` (the table's
+`Source`), plus `attrs['kg_factor_refused']` by reason and wave.  The rules
+are factored into one helper, so the screen and the disclosure cannot
+disagree.  Served kilograms, the 250 kg ceiling and the refusal of Malawi's
+682 kg Maize/unshelled/Central Ox-Cart factor do not change.
+
+Refused, cold: Malawi with the IHS5 table 4,899 (all `above_max`, all
+`Ox-Cart`; on the issue's 2019-20 join 714, 648 maize, 609 unshelled, 509 at
+682.00, as the issue says); Mali 2,167; Burkina Faso 1,130; Uganda 439;
+Nigeria 11; every other crop country 0.
+
+## #2210: `Metrology.capeau_dercon_sales` (P5) -- `4e3981b2a`, `33d47ed10`, TESTS_SHA
+
+A sibling of `capeau_dercon` for the `('crop_production', 'sale')` role: a
+Country or Feature `crop_production` frame in, each row with a positive
+`Quantity_sold` or `Value_sold` one report (its own `Unit_sold`,
+`Condition_sold` as the form, the crop as the good, `stage='farmgate'`),
+linked back to its row.  No harvest field enters a record; a crop no sale
+weighs still gets a price per reported unit (`native_price`) while its price
+per kilogram stays `unanchored`.  `eligible` / `holdout` / `groups` as for
+purchases: holding out any row of a household, a harvest row included,
+withholds every one of its sales.  The manifest counts sales, admitted sales
+and sellers, sales with no unit, and sales on an incomplete key.  The donor
+rule of #2147/#2016 applies: a sale value a `Derivation` key marks as
+estimated from other households trains nothing (none does today; the 27 crop
+sale keys are reviewed in the test).
+
+Cold fits (market `v`, a seeded 10% household holdout, harvest-invariance
+check): Malawi 38,987 sales / 38,962 admitted / 22,352 sellers; Uganda 53,861 /
+35,654 / 3,787; Ethiopia 18,604 / 14,961 / 4,095; Nigeria 18,481 / 10,654 /
+3,937; Burkina Faso 9,286 / 9,231 / 4,519; Niger 7,857 / 7,830 / 3,631; Mali
+4,904 / 4,776 / 2,528; Tanzania 3,871 / 3,870 / 2,184.  Held-out sales equal
+the flagged households' sales in every country; the fit is unchanged when
+every harvest field is perturbed.
+
+## #1559: an opt-in price-implied crop kg rung -- `a3b7a06e0`
+
+`harvest_kg_factors(price_implied=False)` (passed through `harvest_kg` and
+`yield_kg`).  On, a row every other layer left `none` is served, as the new
+layer `price_implied`, at the reference the #1755 screen already computes
+(`quantity_audit._sale_price_reference`, called, not copied).  It never serves
+where a survey, reported, shipped, survey-median, metric or declared factor
+exists; it withholds a row whose own factor a rule refused; it refuses an
+offer above 250 kg.  Per-row `kg_price_*` columns and
+`attrs['kg_price_implied']`.
+
+Keyword on, cold: Malawi 25,669 rows (+8.98M kg), Ethiopia 11,096 (+1.81M),
+Burkina Faso 10,438 (+7.57M), CotedIvoire 5,280 (+9.47M), Togo 3,620
+(+2.69M), Uganda 1,692 (+2.04M), Benin 654, Mali 630, Niger 251, Nigeria 100;
+Tanzania, EthiopiaRHS, GhanaSPS, Guinea-Bissau, Senegal 0.  The cap refuses
+only carts, pick-ups, tricycles and catch-all units (Malawi 2,435 `Ox-Cart`)
+and one cocoa `Tine` at 1,000 kg.  Niger's and Mali's counts reproduce the
+12-12 design memo's simulation exactly once the cap's refusals are added back.
+
+## Tests and mutants
+
+`test_gh2138_refused_kg_candidates.py`, `test_gh2210_metrology_sales.py`,
+`test_gh1559_price_implied_rung.py`, plus `test_crop_kg_factor.py`,
+`test_shipped_factors.py`, `test_crop_survey_kg.py`,
+`test_gh1755_reported_kg_factor_price_screen.py`,
+`test_gh1559_survey_kg_price_screen.py`, `test_quantity_screen.py`,
+`test_capeau_dercon.py`, `test_metrology_*`, `test_food_iu_api.py`; the
+real-data tests ran cold.  24 mutants, all killed.
+
+## Merging
+
+Textual conflicts only, listed in the ledger (Phase 3): with the framework
+branches, keep both column sets and put the #1559 block before #2128's
+`kg_used_off_label` report so that report judges a price-implied factor too.
+
+## Residuals (ledger section 6)
+
+- #1559 Q1559-1: the 250 kg cap on the rung (applied); the 12-13 unit-class
+  ceiling, when built, should decide the rung's carts too.
+- #1559 Q1559-6: catch-all units (`Autre à préciser`, `Other (Specify)`) are
+  priced as one unit, 1,304 rows; recommend refusing them by a per-country list.
+- #1559 Q1559-5: the memo's stricter gates (household floor, window donors,
+  Site Q rows, state-blind crops) were not built, per the ruling.
+- #2210 Q2210-6: Nigeria leaves 7,722 sales unfitted because its crops'
+  metric sales state both a mass and a volume (the food rule); a crop-only
+  rule is the human's call.
+- #2138 Q2138-1: the sold side's refused factor stays counted in
+  `median_price_valuation`, not shown per row.
+
+Sue (crop-kg owner)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```

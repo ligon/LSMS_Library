@@ -248,6 +248,42 @@ def test_a_sale_on_an_incomplete_key_is_left_out_and_counted():
     assert _fit(_crop()).manifest["options"]["incomplete_keys"] == 0
 
 
+def _feature(**countries):
+    """A Feature()-shaped frame: a leading `country` level and the crop as `j`."""
+    return pd.concat(countries, names=["country"]).rename_axis(index={"crop": "j"})
+
+
+def test_a_feature_frame_fits_as_its_country_frame():
+    """#2210 asks for "a Country or Feature crop_production frame"."""
+    df = _crop()
+    one, feat = _fit(df), _fit(_feature(Testland=df), country=None)
+    pd.testing.assert_frame_equal(_catalogue(one), _catalogue(feat))
+    drop = ["fit_id", "method", "version"]
+    pd.testing.assert_frame_equal(
+        one.prices().drop(columns=drop, errors="ignore"),
+        feat.prices().drop(columns=drop, errors="ignore"))
+    m = feat.measurements(SALE[0], role=SALE[1])
+    assert {"country", "j"} <= set(m.index.names)
+    with pytest.raises(ValueError, match="already specified"):
+        _fit(_feature(Testland=df))                # the country named twice
+
+
+def test_a_feature_frame_keeps_countries_apart():
+    """The same household id in two countries is two sellers and two groups."""
+    df = _crop()
+    feat = _feature(Aland=df, Bland=df)
+    hold = pd.Series((feat.index.get_level_values("country") == "Aland")
+                     & (feat.index.get_level_values("i") == "x"), index=feat.index)
+    fit = _fit(feat, country=None, holdout=hold)
+    o = fit.manifest["options"]
+    base = _fit(df).manifest["options"]
+    assert o["sellers"] == 2 * base["sellers"] - 1
+    assert o["held_out"] == 2 and o["held_out_sellers"] == 1
+    m = fit.measurements(SALE[0], role=SALE[1]).reset_index()
+    held = m[m.evaluation.eq("held_out")]
+    assert set(held.country) == {"Aland"} and set(held.i) == {"x"}
+
+
 def test_misaligned_arguments_are_refused():
     df = _crop()
     with pytest.raises(ValueError):
