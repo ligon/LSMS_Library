@@ -1062,8 +1062,10 @@ GhanaAHIES leave them out), so =Departed= is a proposal: one optional bool in th
 answers are mostly blank and stay so.  227 of the 341 leavers are in households =PanelHH= flags =Ménage non-panel=,
 and only 258 non-panel members were asked =s01q00aa= at all (red team, 2026-11-13); why a non-panel
 household carries a prior roster is not established.  *Benin 2021-22 still drops its 6,138 leavers*, so the two
-countries' rosters differ until GH #1565 settles the family.  =MonthsSpent= is nullable =Int64= (blank
-on every leaver, below), so a two-wave read serves 2018-19's values unchanged as =Int64=.
+countries' rosters differ until GH #1565 settles the family.  =MonthsSpent= is blank on every leaver
+(below) and is served =Float64=, as in every country: the ruling of 2026-12-21 on GH #2031 ("type at
+the source") declared it =float= in =data_info.yml=, and that closes the =Int64= this passage used to
+record.  A two-wave read serves 2018-19's values unchanged (0 or 12, whole months) as =Float64=.
 *A leaver's =MonthsSpent= is served NA* (ruling 2026-11-13, "Exclude from HH size"), so
 =household_characteristics=, which skips a member whose =MonthsSpent= is NA, counts the household the
 survey counts.  12 of the 341 had an answered =s01q12= (all =Sim=, 12), in 3 households; that answer
@@ -1237,10 +1239,16 @@ want the user's eye: =Chá= -> =Thé= (916 rows) while =Chá tipo 2= (788) stays
 =Saquinho/carteira= bundle 2018-19's =Lata= / =Caneca= and =Saquinho= / =Carteira=).  =s07bq07b= labels codes
 107 (=Lata=), 122 (=Rede de cebola, alho=) and 126 (=Pedaço (25 F)=) otherwise than =s07bq03b=;
 =mapping.LastPurchaseUnitCode= puts them on =s07bq03b='s spelling, as Togo 2021-22 does.  *Size
-=Inteiro= is not in =transformations._UNIT_SIZE_WORDS=*: adding it re-warms GhanaLSS, Uganda and
-Ethiopia, which the ruling forbids here, so an =X (Inteiro)= label (26 raw rows; =Carcaça (Inteiro)= is the only served label) is read as a unit
-of its own: it neither pools with bare =X= nor is size-pooled.  The test pins name it
-(=SIZES_NOT_YET_IN_THE_VOCABULARY=); a residual is drafted, on the precedent of Benin's =Très grand=.
+=Inteiro=* was at first left out of =transformations._UNIT_SIZE_WORDS=, because adding it re-warms
+GhanaLSS, Uganda and Ethiopia, which the 2026-11-13 ruling forbade; an =X (Inteiro)= label was read
+as a unit of its own.  It joined the vocabulary on 2026-12-21 (issue 1726, on the precedent of Benin's
+=Très grand=), so =X (Inteiro)= is now a sized label: it reads its own cell, and an unsized =X= pools
+it.  Measured cold in private roots, base =b19d9b3f4= against the edit: =food_acquired=,
+=food_quantities(units='kgs')=, =food_prices()= and =food_expenditures()= are frame-equal, =attrs=
+included.  The served =Inteiro= rows are 28, all =Carcaça (Inteiro)= in 2021-22 (12 purchased, 7
+produced, 9 in kind), and they carry the same kilograms before and after.  The cost is the edit's:
+75 of 559 table and 503 of 2,345 wave hashes, all GhanaLSS, Uganda and Ethiopia, and 3 of 38
+framework fingerprints.
 
 *Kilograms.*  No own-country NSU weights (#1598): wiring =ehcvm_nsu_gnb2021.dta= (4,419 rows, region x
 milieu x product x unit x size -> =poids=; the BID: "collected in 2018 and updated in 2021") needs =ehcvm.NSU_COUNTRIES= / =NSU_TABLES=, and that edit,

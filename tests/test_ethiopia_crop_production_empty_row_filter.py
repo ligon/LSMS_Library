@@ -81,7 +81,10 @@ def test_a_row_with_a_sect11_sale_value_is_kept(eth):
     r = _row(df, "H1")
     assert r["Value_sold"].tolist() == [300.0]
     assert list(r.index.get_level_values("u")) == ["Unknown"]
-    assert r["Quantity"].isna().all() and r["Quantity_sold"].isna().all()
+    assert r["Quantity"].isna().all()
+    # GH #1959 (c): its 20 kg sale is served in its own unit beside the unit-less harvest.
+    assert r["Quantity_sold"].tolist() == [20.0] and r["Unit_sold"].tolist() == ["Kg"]
+    assert r["Derivation"].str.contains("sale-quantity-in-sale-unit", regex=False).all()
 
 
 def test_a_recorded_no_sale_is_a_sale_value_too(eth):
@@ -99,7 +102,11 @@ def test_a_sect12_sale_keeps_its_row_and_no_line_is_attached_then_dropped(eth):
     df, msgs = _build(eth)
     r = _row(df, "H4")
     assert r["Value_sold"].tolist() == [80.0]
-    assert list(r["Derivation"]) == ["Ethiopia::crop_production::sect12-sale-period"]
+    # GH #1959 (c): and its 4 kg, in Unit_sold, beside the unit-less harvest.
+    assert r["Quantity_sold"].tolist() == [4.0] and r["Unit_sold"].tolist() == ["Kg"]
+    assert list(r["Derivation"]) == [
+        "Ethiopia::crop_production::sale-quantity-in-sale-unit"
+        "+Ethiopia::crop_production::sect12-sale-period"]
     assert "attached_then_dropped 0/0/0" in msgs[0]
 
 
@@ -125,7 +132,10 @@ def test_served_rows_whose_only_number_is_a_sale_value(cp):
     the core collapse keeps one, +1 GrainCollapseWarning row).  §12: 29
     positive lines / 11,339 Birr, all now served.  GH #1461: W5 276 -> 274, a
     Gishita and a Pumpkin (holder, crop) on several §9 lines of one plot, whose
-    no-unit rows carried only a sale the rule no longer attaches."""
+    no-unit rows carried only a sale the rule no longer attaches.  GH #1959 (c),
+    2026-12-21: W2-W5 361 / 79 / 168 / 274 -> 338 / 70 / 141 / 245, the
+    no-unit rows whose sale line states a quantity in a recorded unit, now
+    served in Unit_sold (sale-quantity-in-sale-unit); none dropped."""
     cp = cp[cp.index.get_level_values("plot_id") != "Farm-level"]  # GH #1457: a sale's own row has its own oracle
     t = np.asarray(cp.index.get_level_values("t"), dtype=object)
     u = np.asarray(cp.index.get_level_values("u"), dtype=object)
@@ -134,8 +144,8 @@ def test_served_rows_whose_only_number_is_a_sale_value(cp):
                   & cp["Quantity_sold"].isna().to_numpy())
     got = {w: int((only_value & cp["Value_sold"].notna().to_numpy() & (t == w)).sum())
            for w in sorted(set(t))}
-    assert got == {"2011-12": 0, "2013-14": 361, "2015-16": 79,
-                   "2018-19": 168, "2021-22": 274}, got
+    assert got == {"2011-12": 0, "2013-14": 338, "2015-16": 70,
+                   "2018-19": 141, "2021-22": 245}, got
     # and the filter still drops the genuinely empty rows
     assert not (only_value & cp["Value_sold"].isna().to_numpy()).any()
     # GH #1461, from 86,403: 37 lines back, 3 rows left empty.  GH #1570: + 2,418 W1

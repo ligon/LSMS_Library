@@ -146,3 +146,21 @@ def test_wave_path_refuses_an_unlisted_code(monkeypatch, tmp_path, year):
     with pytest.raises(Exception, match="not an IHS") as exc:
         Country("Malawi")[year].food_security()
     assert type(exc.value).__name__ == "FiesCodeError"
+
+
+@pytest.mark.parametrize("year", LATER)
+@pytest.mark.parametrize("value,shown", [("9", "'9'"), (" -1 ", "' -1 '"), ("0.5", "'0.5'"),
+                                         (9, "9"), (9.0, "9.0")])
+def test_the_error_quotes_the_value_as_read(year, value, shown):
+    """A text code is quoted as read ('9'), not as the float it parsed to (9.0)."""
+    helpers = _helpers(year)
+    with pytest.raises(helpers["FiesCodeError"]) as exc:
+        helpers["_fies_yesno"](value)
+    assert str(exc.value).startswith(f"FIES answer {shown} is not an IHS")
+
+
+@pytest.mark.parametrize("year", LATER)
+@pytest.mark.parametrize("value", ["5e0", ".5", "inf", "1,0", 1 + 0j])
+def test_other_numeric_spellings_read_as_missing(year, value):
+    """The comment's rule: only decimal-digit text is parsed; these read as missing."""
+    assert _is_na(_helpers(year)["_fies_yesno"](value))

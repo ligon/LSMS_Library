@@ -1,6 +1,89 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Malawi table reads Module X (=rg -i hh_mod_x= over =lsms_library/= at
+=5b50bfdea=); its =hh_x02= reference-season note is in "GH #1228 later
+waves" below.
+
+=2024-25/Data/Cross_Sectional/hh_mod_x.dta= (the IHS6 farm filter) has
+12,888 rows, one per =HHID=.  Reproduced on 2026-12-21 as GH #2185 counts
+it: =case_id= is blank on 3,296 rows and every one of them answers
+=hh_x03= (owned or cultivated a plot in the last completed rainy season)
+=2= NO; all 9,592 rows with a =case_id= answer =1= YES.  So the release
+drops the household key exactly on the negative answers, and a join on
+=case_id= (the IHS6 key, built as =cs-24-= + =format_id(case_id)= by
+=cs_i=, GH #1278) would remove every "No".
+
+The release carries its own repair.  =Cross_Sectional/hh_mod_a_filt.dta=
+(the cover) and =hh_mod_x.dta= hold the same 12,888 distinct =HHID=
+values; the cover has a usable =case_id= on all 12,888 and is unique on
+=HHID=; on the 9,592 rows where Module X has a =case_id= the two agree;
+and the bridge recovers a =case_id= for all 3,296 blank rows, 2,126 of
+which also answer NO to =hh_x05= (dimba plot), =hh_x06= (cassava, tea,
+coffee or other permanent crop) and =hh_x07= (livestock).  The IHPS 2024
+panel's Module X (2,763 rows) keys on =y5_hhid= instead; it was not checked
+for blank keys.
+
+Rule for any reader of Module X (the household-participation packet,
+GH #2211, would add one): map =HHID= to =case_id= through the cover BEFORE
+=cs_i=, check the bridge is one-to-one with full support and agrees where
+both ids exist, and keep both answers.  Never drop the blank-=case_id=
+rows, and never read a missing Module X row as NO.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Malawi table reads Agriculture Module F (other inputs) in any wave: the
+only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
+are DVC sidecars; =plot_inputs= reads Modules D and H.
+
+*The question.*  The printed IHS4 agriculture questionnaire
+(=2016-17/Documentation/fourth_integrated_household_survey_2016_2017_agriculture_questionnaire.pdf=,
+pp. 21-24) asks, per input row: F03 "did all of this [INPUT] come from
+purchases by using coupons / vouchers?" (Yes >> next row); F04 "did you
+purchase any [INPUT] without coupons/ vouchers or purchase any [INPUT] on
+credit?" (No >> 37; F37, p. 26, is "Did you receive any of the [INPUT] for
+free ...?", the first question of the free-input block, so a No skips every
+purchase question); F05 "IS THIS A CROSS-SECTIONAL
+HOUSEHOLD?" (No >> 15); F06-F10 the cross-section's sources, quantity,
+transport and value; F15-F19 the first source's quantity, transport and
+value (F19); F24 whether there was a second source.  The panel file's
+label for =ag_f04= abbreviates it as "w/t coupons/vouchers" (the
+cross-section's reads "w/out"); the printed form reads "without", which
+settles the cross-section's F04 as the unsubsidised-or-credit purchase gate
+the reporter took it to be.  The module also notes "CONCERNING PANEL
+HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1", and F05 routes a
+non-cross-sectional household to F15-F19, the branch the panel file's
+=ag_f16a= / =ag_f19= fill.  But the panel was fielded under the IHPS 2016
+questionnaire, which is not held, so that the panel's F04 was worded and
+routed as printed is an inference, not a reading; a panel F04 fielded
+differently is one live explanation of the 73% below.
+
+*What the files hold* (counted on 2026-12-21; the panel counts equal
+GH #2006's).  =Panel/ag_mod_f_16.dta=: =ag_f04= is Yes 787, No 1,752.  Of
+1,668 positive =ag_f19= (MWK 40,312,407), 1,222 follow F04 = No
+(MWK 31,108,555), 1,218 of them with a positive =ag_f16a= quantity;
+second-source =ag_f29= has 31 of 37 positives after a No.  Routing at F03
+is not clean either: 818 rows answer F03 Yes and skip F04 as printed, but
+71 answer F03 Yes and then F04 (36 Yes, 35 No); 1,628 of the positive
+=ag_f19= follow F03 No and 40 follow F03 Yes.
+=Cross_Sectional/ag_mod_f.dta=: F03 Yes skips F04 on all 3,819 rows; F03
+No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
+=ag_f10= (F10, the cross-section's value) follow F04 = No.  Why 73% of the
+panel's first-source amounts follow a No that should have ended the row,
+against 3.8% in the cross-section, is not established.
+
+Rule for a future paid-input reader (GH #2006 asks for one; none exists):
+keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
+recorded after F04 = No as contradicting the printed skip rather than
+choosing between them, and never read F04 = No as a known zero or accept
+every amount without the flag.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)
 
 *Ruling (@ligon, 2026-12-12, "Fix v and stratum").*  In 2019-20 household =312011040112= is served =v= 31201104, its draw EA, and =strata= ='South - Rural'=, as a registered correction.  This supersedes the idiosyncrasy recorded in the entry below, which kept its released =ea_id= (31441389) as a modelling choice, and the GH #1136 notes of 2026-12-09 and 2026-12-11 that it moved "against the baseline-EA rule".
@@ -71,7 +154,7 @@ So the lone-wave frame equals the all-waves slice only on its own three columns.
 *An empty 2024-25 answer raises, as an empty 2004-05 answer does* (GH #1742; measured by emptying the wave's =cluster_features= read in pool run =mw24r23-empty-head-3=, never with real data).  The 2024-25 YAML wires no =Latitude= / =Longitude=, so its empty frame lacks two required columns.  =cluster_features(waves=['2024-25'])= then takes =_constructed_wave_empty= cold and warm, and both raise the same =RuntimeError= ("successful empty YAML result is missing required declared column(s) ['Latitude', 'Longitude']").  With a stale digest the receipt is false, and a warm read serves 0 rows with five columns where the cold read raises.  That is measured for 2004-05 at =27ac106da= (=mw24r23-empty-base-2=), a true warm read that reads no source.  Overriding the constant in-process at head also serves 2024-25 as 0 rows with five columns, but that call rebuilt rather than read warm, because the constant is a hash input.  An empty source file never gets that far: with 0 rows, =df_data_grabber= fails on the =cs_i= index mapping (=ValueError: If using all scalar values, you must pass an index=), on every request.
 
 Cache (hash probe, the commit before against this one): every Malawi L2-country hash moves (25 of 25), and the L2-wave hashes of 2024-25 only (25 of Malawi's 150).  No other country moves, and =build_transforms_fingerprint= and =framework_imports_fingerprint= do not move.
-The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.
+The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.  [2026-12-20: no longer.  Under ruling G9 Q2 =_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST= is in =_build_registry._EXCLUDED_CONSTANTS=: the digest only shapes the served 2024-25 slice, after the write and on every warm read, so a renewal moves no hash (=tests/test_build_transform_hash.py::test_renewing_a_reviewed_make_digest_moves_no_hash=), and "the constant is a hash input" above no longer holds.  The Makefile edit that forces a renewal still moves every Malawi key through =cmake=.  The stale-digest consequence above (0 rows served warm where the cold read raises) is unchanged.  Ledger =.coder/ledger/sweep-cache-20261220.md= section 7.2.]
 
 * 2026-12-11 -- v follows i; the IHPS design stratum (GH #1136, GH #1577)
 
@@ -7305,6 +7388,36 @@ The historical seven-group/zero-attachment evidence retains its original scope;
 it is not an added-row target or a current native acceptance claim. Integration
 owns independent review, final metadata footprint and any separately admitted
 actual validation. Ledger: =.coder/ledger/1190-selected-farm-carrier.md=.
+
+* 2026-12-21 -- plot_inputs: nine native H answers are text, cold and warm (GH #2031)
+
+Ruling 2026-12-21 ("type at the source"), on the /Cache caveat for native
+Module H answers/ above.  =ag_h06a=, =ag_h06b=, =ag_h14a=, =ag_h14b=,
+=ag_h15=, =ag_h23=, =ag_h25=, =ag_h39a= and =ag_h39b= are recorded as TEXT
+in 2010-11 and 2013-14 (codes such as =N03=, and blank text) and as NUMBERS
+in 2016-17 and 2019-20; =ag_h39b= 2019-20 is already text (=.= on 3,527
+rows, and numeric strings).  One column then held strings and floats: a
+fresh build served it =object= and a cached read =string=.  The producer
+(=malawi._seed_acquisition_block=, through =_as_recorded_text=) now writes
+them as text in every wave, in the form the cached read already served: a
+number as its =str()= (='3.0'=), blank text as itself, a missing cell as
+=<NA>=.  Every other native H column holds one type in every wave and is
+untouched (=malawi._H_TEXT_ACROSS_WAVES=).
+
+Measured in private roots, base =4eb1cf2ea= against the change: the change's
+cold =plot_inputs()= equals base's WARM read exactly (frame, dtypes and
+values), and its cold and warm reads are equal: the float cells the caveat
+counts (30,237) are text on both reads now, and no value, key or missing
+cell moved.  A consumer
+comparing these columns with a number must convert them (=pd.to_numeric=);
+the caveat above described that for cached reads, and it now holds for
+every read.  That includes a request for one late wave alone
+(=plot_inputs(waves=['2019-20'])=), whose eight numeric columns base served
+=float64= in a fresh root and =string= in a root already holding the
+all-waves parquet; they are now =string= on both (review of PR #2235,
+finding 5), and =pd.to_numeric= recovers every base number exactly.  Cost: =malawi.py= is in every Malawi hash, so Malawi re-warms
+(26 of 26 tables, 156 of 156 wave tables); no other country moves.
+Tests: =tests/test_gh2031_malawi_h_text.py=.
 
 * shocks: coping fillers and the set (GH #1562, 2026-11-13)
 
