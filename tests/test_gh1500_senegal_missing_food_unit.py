@@ -314,20 +314,29 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # new 2018-19 formatter; no binding changed (asserted below).
         # Re-pinned 2026-12-18 (issue 1958): the shocks block reads s14q02 / s14q03 as
         # Experienced / Rank; no food_acquired line changed (asserted below).
-        '2018-19/_/data_info.yml': 'fed5bb73b42e1f64ab33095e83626176100cf342e96e38ba5ae81ee86cfe2dd4',
+        # Re-pinned 2026-12-22 (issue 2212): a new `consumption` block (ehcvm_welfare
+        # dtot / dali / dnal / hhsize, i from grappe and menage) and its comment are
+        # added; no other line changed, food_acquired included (asserted below).
+        '2018-19/_/data_info.yml': '6f70e1605dc0e2d3a9dbfdef7d1a725d6724e37da05a35bed98edabf7bc0c83d',
         # Re-pinned 2026-11-12: the salt-per-capita rule (ruling @ligon 2026-11-12)
         # adds its hook to the 2021-22 wave.  Its selector reads s07b alone (red team
         # F1), so 2021-22's data_info.yml is development's again, byte for byte.
         # Re-pinned 2026-12-18 (issue 1958): the shocks block reads s14bq02, s14bq03a/b
         # and two membership-only columns; no food_acquired line changed.
-        '2021-22/_/data_info.yml': '666ffec4058f858c8b613f723111a1a1d83e029b469693ee59c6ab6f75fd3199',
+        # Re-pinned 2026-12-22 (issue 2212): a new `consumption` block and its comment
+        # are added, as in 2018-19; no other line changed.
+        '2021-22/_/data_info.yml': 'eb28324361af00153cf00af75e6bc6d1df136ea077410633259f79adc521517b',
         # GH #2074 changes only food_security's docstring and nullable item
         # assignment in both waves. Keep the entire 2021-22 module pinned.
         # Re-pinned 2026-12-18 (issues 1958, 1731): only the shocks hook and the
         # loaders above it changed (the occurrence rule, the shared option-25 rank
         # and its registered key); no food hook changed.  Re-pinned 2026-12-19
         # (PR #2172 review): the shocks hook writes Derivation only where a row is keyed.
-        '2021-22/_/mapping.py': 'adb663742a4bfb9d646e4abfbe69ef6f50185b31f140ec2c16f3f7882c08cac5',
+        # Re-pinned 2026-12-22 (issue 2212, PR #2262 review): one import after the
+        # local_tools import binds the `consumption` hook
+        # (lsms_library.consumption.ehcvm_welfare), with a two-line comment; no
+        # function in the module changed, food hooks included.
+        '2021-22/_/mapping.py': 'eb897709f6be921d51cccba8d348c1272923a58b1326656483d3dd79fc960b7c',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -337,7 +346,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # 2018-19 began reading the purchase (ruling "Extend to all four now").
         # Re-pinned 2026-12-18 (issue 1958): shocks declares Experienced, Rank, Year
         # and Month; food_acquired's entry is unchanged.
-        '_/data_scheme.yml': '87e48a6ef1dac80fb4e59adb9983725199cc0671b4916f3e1954b945d2f88429',
+        # Re-pinned 2026-12-22 (issue 2212): a new `consumption` entry and its comment;
+        # food_acquired's entry is unchanged.
+        '_/data_scheme.yml': '47a8ded720524314153bd81be83557c3ec634bef7a6db5309802b7d348b30a44',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
