@@ -73,7 +73,12 @@ def test_successful_recipe_cannot_be_followed_by_unproved_name(root, monkeypatch
     def replace_after_build(cwd, target, *, force):
         calls.append(force)
         _write(path, year, 2, key)
-        _write(path, year, 3, incumbent)
+        # Another writer, outside the launch: no GH #2079 stamp either.
+        token = LT._WAVE_STAMP_SCOPE.set(None)
+        try:
+            _write(path, year, 3, incumbent)
+        finally:
+            LT._WAVE_STAMP_SCOPE.reset(token)
 
     monkeypatch.setattr(C, '_build_wave_script_target', replace_after_build)
     with pytest.raises(WaveInputGenerationError, match='does not prove'):
@@ -85,7 +90,8 @@ def test_warm_use_is_bound_to_the_opened_descriptor(root, monkeypatch):
     year = '2019-20'
     wave = C.Country('Uganda')[year]
     path = root / 'Uganda' / year / '_' / f'{TABLE}.parquet'
-    _write(path, year, 2, wave._input_hash(TABLE))
+    with C._launch_wave_stamp(wave, TABLE):   # GH #2079: a launched write
+        _write(path, year, 2, wave._input_hash(TABLE))
     original = C._read_script_wave_parquet
 
     def replace_after_open(*args, **kwargs):
@@ -102,16 +108,23 @@ def test_warm_use_is_bound_to_the_opened_descriptor(root, monkeypatch):
     assert LT.read_parquet_cache_hash(path) is None
 
 
-def test_same_uganda_wave_other_table_keeps_legacy(root, monkeypatch):
+def test_same_uganda_wave_other_table_is_guarded_the_same_way(root, monkeypatch):
+    """GH #2079 (ruling 2026-12-20) generalised this issue's guard: one
+    mechanism for every script wave, so the other table's hashless parquet is
+    refused and forced too (this test used to pin that it was read)."""
     year = '2019-20'
     wave = C.Country('Uganda')[year]
     table = 'food_acquired'
     path = root / 'Uganda' / year / '_' / f'{table}.parquet'
     _write(path, year, 4)
-    monkeypatch.setattr(C, '_build_wave_script_target',
-                        lambda *a, **k: pytest.fail('unrelated legacy semantics changed'))
-    assert wave.grab_data(table).Quantity.tolist() == [4]
-    assert LT.read_parquet_cache_hash(path) is None
+    calls = []
+
+    def build(cwd, target, *, force):
+        calls.append(force)
+        _write(path, year, 5)
+    monkeypatch.setattr(C, '_build_wave_script_target', build)
+    assert wave.grab_data(table).Quantity.tolist() == [5]
+    assert calls == [True] and LT.read_parquet_cache_hash(path) is None
 
 
 @pytest.mark.parametrize('year', PRODUCERS)
