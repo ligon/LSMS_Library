@@ -587,6 +587,17 @@ The question is whether `dtot` is in the survey's current prices or carries
 waves. That is a config edit in `consumption.EHCVM_WELFARE` and a country
 re-warm for eight countries.
 
+**Round 2 (2026-12-22): still open.** The coordinator extracted and read the
+Burkina Faso *rapport général* (171 pages) and the Basic Information
+Document. Neither states the price basis of `dtot`. The BID says only that
+the welfare file includes "a spatial deflator, and a temporal deflator". The
+Senegal, Mali and Niger catalog pages list no methodology note. The reading
+is the coordinator's, not this lane's; it is recorded in
+`consumption.EHCVM_WELFARE_EVIDENCE['dtot']['Prices']`, the eight EHCVM
+CONTENTS entries and `docs/guide/consumption.md`. `Prices` stays NA, and
+`dtot` stays eligible for the harmonised total (S1 b). Only the methodology
+note named in item 1 above would settle it.
+
 ### Measurements (cold, private data roots, node n0228)
 
 All builds are cold, in private data roots on node n0228. Each figure
@@ -848,6 +859,72 @@ What remains cannot be avoided:
   `Ethiopia/_/CONTENTS.org`. Neither file is touched here: the same
   conflicts appear between that branch and this lane's base `8034b77db`
   alone. Against current `origin/development` it merges cleanly.
+
+## Round 2 (PR #2262 review `083c702c`, 2026-12-22)
+
+The independent review returned REQUEST_CHANGES and every number it gave
+reproduced. Fixed with new commits on the branch, no rebase:
+
+| finding | what was wrong | fix |
+|---|---|---|
+| F1 | `derivations.call_inputs` runs an inputs callable with missing-value decoding off (`missing_codes.native()`, GH #1983). These callables read the served table through the Country API, so on a cold root they built and cached `consumption` and `sample` undecoded, under the ordinary hash: Mali's `sample` lost 6 missing-code reports and Niger's 5, for good | `consumption._native` resets the flag to its default for its own call and restores it after |
+| F2 | `harmonise` took the rung minimum and the unstated-price minimum apart, so they could fall on different rows: `(household, year, NA)` beside `(household, month, nominal)` served the household nothing | one rank, `2 * rung + unstated`: the first rung with a row wins, `nominal` preferred within it |
+| F3 | the ineligible case was tested for `real` only; the reviewer's two mutants (`spatially adjusted`, `spatially and temporally adjusted` made eligible) survived | the test is parametrised over every value of `PRICES` but `nominal`, on both Bases, alone and beside an eligible row |
+| F4 | the hook import in each EHCVM country module folded `melt_aggregates` into every hash of the country, unwired waves included (336 wave-tables of other waves) | coordinator decision: the import moved into each of the 15 wired waves' `mapping.py`; the eight country modules are byte-identical to base. EthiopiaRHS is left as built: it has no `mapping.py`, and its spec lives in its module |
+| F5 a | `annualised_inputs` returned 2,736 EthiopiaRHS rows (`cons6` and the ineligible `rconspc6`) for 1,368 annualised totals | `annualised_inputs` / `per_capita_inputs` return exactly the native rows `harmonise` chose and stamped with that key (`_select` is shared by both) |
+| F5 b | rule 1's repeat count is a build-time warning and does not survive the cache | stated as a stage-2 prerequisite (residuals, below); no stamp now, per the coordinator |
+| F5 c | rule 3 was described as "kept and measured" | chosen: **no call reports a `sample()` household with no aggregate.** The other half (an aggregate with no `sample()` household) is served with `v` NA and reported by Site I. Stated in `serve`'s docstring, the guide, the CONTENTS entries and here |
+| F5 d | `cons7` had no `Basis` entry; `food6` / `food7` `Basis` cited an inequality as `derived-from-data`; a comment named the wrong test file | `cons7` `Basis` rests on `conspc7 = cons7 / hhsize`, exact; `food6` / `food7` are labelled kind `inequality`; `consumption.EVIDENCE_KINDS`; an `ast` test requires an entry for every stated convention and never counts an inequality as an identity; the comment names both test files |
+| F5 e | `Period`, `Prices`, `PriceBase` were `required` canonically but NA by ruling | `optional: true` in `lsms_library/data_info.yml`, as every country scheme already had them |
+| F5 f | no user guide | `docs/guide/consumption.md`, in the mkdocs nav |
+| F5 g | the merge note named carriers on mirror-only branches | refreshed against the `sweep/*` branches on GitHub (below) |
+
+**`cons6`'s `Basis` changed kind too.** It cited "Overview fn 17:
+household consumption aggregates", a documentation claim this lane cannot
+re-check (the extracted Overview text in the session outputs does not hold
+it). It now rests on the exact identity `rconspc6 = cons6 / hhsize6 /
+(fpi6/100)`, which `test_erhs_identities` checks at rtol 1e-12. The `Period`
+entries citing footnote 17 are unchanged and not extended.
+
+### F4: where the hook lives, and the hash probe
+
+The wave's formatting functions are its country's updated with its own
+`mapping.py` (`Wave.formatting_functions`), and a callable named after the
+table is its `df_edit` hook, so `from lsms_library.consumption import
+ehcvm_welfare as consumption` in a wave's `mapping.py` is the hook for that
+wave alone. Each import sits right after the wave's `import
+lsms_library.local_tools as tools` line, clear of every sibling hunk.
+
+Stash-probe, base `8034b77db` -> `546a69756` (`scripts-ugr/hashprobe.py`):
+
+| | round 1 (`04bb4dcfb`) | round 2 (`546a69756`) |
+|---|---|---|
+| `_table_cache_hash` | 211 of 567 | 211 of 567 |
+| `Wave._input_hash` | 746 of 2,370 | **518 of 2,370** |
+| `build_transforms_fingerprint` | 0 of 45 | 0 of 45 |
+| `framework_imports_fingerprint` | 9 of 38 | **1 of 38** (EthiopiaRHS) |
+
+Wave-tables by country at `546a69756`: Benin 48, Burkina Faso 53, Cote
+d'Ivoire **27** (of 132; the reviewer's arm 3 measured the same), EthiopiaRHS
+144, Guinea-Bissau 46, Mali 52, Niger 54, Senegal 48, Togo 46. In each EHCVM
+country that is every table of each wired wave, plus the new `consumption`
+wave-table of each unwired wave (10, its scheme entry being new). Every
+country-level table of the nine still moves, because a country table folds
+every wave.
+
+**Positive control** (a no-op statement in `melt_aggregates`, against
+`546a69756`): 211 tables, 508 wave-tables, 1 `framework_imports_fingerprint`.
+All 9 country `consumption` tables move, and 23 of the 33 `consumption`
+wave-tables: the 15 wired EHCVM waves and EthiopiaRHS's 8. The 10 that do not
+move are the unwired waves (Burkina Faso 2014, Cote d'Ivoire 1985-86 to
+1988-89 and 2018-19, Mali 2014-15 and 2017-18, Niger 2011-12 and 2014-15),
+which do not run the hook. So an edit to the melt re-warms the wired waves,
+every EthiopiaRHS wave and the nine countries' country-level tables, and
+nothing else.
+
+Round 1's docstring and the cache-cost text said the closure "folds into
+every hash of the country". That is now true of EthiopiaRHS only; both are
+corrected.
 
 ## PR body and issue comments (drafts, NOT posted)
 
