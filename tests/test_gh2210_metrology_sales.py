@@ -565,7 +565,7 @@ def test_a_held_out_household_casts_no_vote_on_the_dimension():
     assert kg_sellers.sum() == 6
     fit = _fit(df, holdout=kg_sellers)
     m = fit.measurements(SALE[0], role=SALE[1])
-    assert set(m[m.native_unit.eq("Kg")].evaluation) == {"held_out"}
+    assert set(m[m.native_unit.eq("kg")].evaluation) == {"held_out"}   # the six Kg sales
     sac = m[m.native_unit.eq("Sac")]
     assert set(sac.unit) == {"L"} and set(sac.evaluation) == {"in_fit"}
     assert set(m[m.native_unit.eq("Tin (20 lts)")].unit) == {"L"}
