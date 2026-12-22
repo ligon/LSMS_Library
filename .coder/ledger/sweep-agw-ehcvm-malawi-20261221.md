@@ -671,10 +671,61 @@ Ruling @ligon 2026-12-22, relayed by the coordinator: "yes, the same rule for Ma
   btf 0 of 45, fwimp 0 of 38.  `568143654` -> `aea77a67b`: 100 tables / 352 waves, the
   same four countries as before, btf 0, fwimp 0.
 
+## Round 2b follow-ups (`e65bbf04b`) and Site Q
+
+- `e65bbf04b`: the comment above the s2d read said the copy lands on "every plot row of that
+  input type"; it now says each plot row of the type recording a positive quantity.  The
+  `EACI14_326009` note gives the arithmetic.  Comments and docs only.  Mali `plot_inputs`
+  rebuilt cold at `aea77a67b` is EQUAL to the patched build (`agwem-r3v`); `aea77a67b` ->
+  `e65bbf04b` moves Mali only, 24 tables and 24 waves, btf and fwimp 0 (`agwem-sq-post`).
+- Site Q (`quantity_reports(country='Mali', table='plot_inputs')`, cold builds at
+  `9e90ba410` (`agwem-sq-pre`) and `e65bbf04b` (`agwem-sq-post`), `scripts-agwem/sq.py`,
+  `sqcmp.py`): identical.  Two reports either side, both on `Quantity` (2014-15: 53 of
+  51,504, max ratio 1,000; 2018-19: 3 of 59,608, max 159.1), the same offenders.  No
+  `Quantity_purchased` report before or after, so removing 1,127 copies from its 2014-15
+  cells named and un-named nothing.  `tests/test_quantity_screen.py`,
+  `test_gh1482_mali_tonne_rows.py` and the P8 file at `e65bbf04b`: 78 passed, 1 skipped
+  (warm Tanzania cache).
+- Net, 2014-15 against development `568143654` (`agwem-net568b`, `scripts-agwem/net568.py`;
+  base pickle `agwem-mb568-Mali`, head `agwem-r3b`): 51,504 rows both sides, the same index;
+  `Value_purchased` is a new column (all NA in 2014-15); only `Purchased` and
+  `Quantity_purchased` move.  `Purchased` on 8,362 rows: False -> NA 5,466, True -> NA 1,769
+  (183 `Manquant` + 1,586 recording 0), True -> False 1,127.  `Quantity_purchased` on 1,129:
+  1,127 -> NA, 2 lower; total 1,726,275.6 -> 985,163.6.
+
+## Development merged a third time (2026-12-22): `98a72e59d`, merge `8f3f710b0`
+
+- `98a72e59d` (GitHub development after #2244 and #2235) fetched into
+  `/local/job43405246/gh-dev-agwem`.  One conflict, `tests/test_gh1190_selected_farm_carrier.py`,
+  resolved keep-both as planned: #2235's #2031 names close the `added` set, then this
+  branch's #2195 and #2193 `added|=` lines.  Auto-merged: Malawi and Mali `CONTENTS.org`,
+  `malawi.py`.  Published by hand (the hook).  `git diff --check 98a72e59d...HEAD` clean.
+- Hashes (`agwem-hq-98a72`, `agwem-hq-8f3f`): `98a72e59d` -> `8f3f710b0` moves 100 of 559
+  tables and 352 of 2,345 waves, all in Burkina Faso 25 / 50, Malawi 26 / 156, Mali 24 / 96,
+  Niger 25 / 50; btf 0 of 45, fwimp 0 of 38.  The same counts as against `568143654`.
+  (`568143654` -> `98a72e59d` itself moves Ethiopia 25 and Malawi 26 tables.)
+- Lane tests on the merged tree (`agwem-broad5-8f3f`, `scripts-agwem/runbroad5.sh`,
+  `broad5_tests.txt`, 361 files: broad4, `test_gh1190*`, every test file development
+  added or changed since `568143654`, and this branch's), credentials on, `-n 12`:
+  **9,246 passed, 7 skipped, 0 failed.**  Skips: `test_purchase_gap_valuation.py:784` x2
+  (needs `basis=total`), `test_feature_canonical_index.py:890` x3 (crop_production,
+  plot_labor, plot_inputs caches not warm), `test_gh1917_ehcvm_shocks_occurrence.py:536`
+  (no "not ranked" answer), `test_quantity_screen.py:699` (warm Tanzania cache absent).
+- The whole unit tier as CI runs it (`agwem-ci-8f3f`, `scripts-agwem/unittier.sh`: all of
+  `tests/`, `LSMS_SKIP_AUTH=1`, AWS variables unset, empty config / XDG / data roots, no
+  reader credentials (`conftest.aws_creds_available()` False), `--dist=loadfile
+  --timeout=600`, `-n 14`, run beside the lane run on the same node): **21,304 passed, 6,677
+  skipped, 4 xfailed, 3 failed.**  The 3 are synthetic `Alpha` / `Beta` fixtures in
+  `test_gh1288_native_original_contract.py` (2) and `test_gh1288_zero_exit_freshness.py`
+  (1): each `make` subprocess aborted with "terminate called without an active exception"
+  (core dumped).  Rerun alone, no credentials (`agwem-1288-head` at `8f3f710b0`,
+  `agwem-1288-dev` at `98a72e59d`, `scripts-agwem/unit1288.sh`): both files, 156 tests, passed 3 times serially and once at `-n 4` at each SHA, with no abort.  Neither file
+  touches a country this branch changes.
+
 ## Draft PR body (unposted)
 
 ````markdown
-AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 and 2026-12-22 as new commits and GitHub `development` `568143654` merged in (merge commits `1e83f8f7f` for `7b85e5e52` and `5690a689d` for `568143654`, no conflicts).
+AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 and 2026-12-22 as new commits and GitHub `development` `98a72e59d` merged in (merge commits `1e83f8f7f` for `7b85e5e52` and `5690a689d` for `568143654`, no conflicts; `8f3f710b0` for `98a72e59d`, one conflict resolved, below).
 
 Resolves #2202
 Addresses #2203
@@ -724,6 +775,8 @@ A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 202
   - `Quantity_purchased` -> NA on 1,127 rows recording 0 (inorganic 1,078, and 49 organic rows, which keep their own acquisition `Purchased`).
   - On 2 positive rows (`EACI14_326009` plot `1_1`, where several source lines collapse onto one plot key and their copies were summed) it falls: DAP 10,000 -> 2,000, Urea 8,750 -> 7,000.
   - The 2014-15 `Quantity_purchased` total goes from 1,726,275.6 to 985,163.6.
+  - Net of both rounds, 2014-15 against `568143654`: `Purchased` moves on 8,362 rows (False -> NA 5,466, True -> NA 1,769, True -> False 1,127), `Quantity_purchased` on 1,129; no row is added or lost.
+  - Site Q's `plot_inputs` reports for Mali are identical before and after (two `Quantity` reports, the same offenders; no `Quantity_purchased` report either side).
 - **#2195**: Malawi Modules G / P.  A positive harvest line with a blank crop code is now served as `unknown_crop` (the #1119 sentinel), with `production_obs` `missing-id:row:<dvc:file:sidecar>:<row>`.  It was dropped before.
   - That is 61 rows: 2010-11 6, 2013-14 1, 2016-17 54.
   - Ruling 2026-12-21 (`bb34f7ce3`): the 72 blank-code lines recording 0 stay unserved and are counted in `Malawi/_/CONTENTS.org`.  All 72 are 2016-17: 47 cross-section, 25 panel.
@@ -735,7 +788,7 @@ A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 202
 
 ## Measured
 
-Cold, in private roots, every table of Burkina Faso, Niger, Mali and Malawi.  **The frame-equality base is `568143654`**, the `development` merged in: against `5b50bfdea`, tables that development itself changed (for example `household_roster`) differ for that reason only.  Against `568143654`, only the rows and columns above move:
+Cold, in private roots, every table of Burkina Faso, Niger, Mali and Malawi.  **The frame-equality base is `568143654`**, the `development` merged in at `5690a689d`: against `5b50bfdea`, tables that development itself changed (for example `household_roster`) differ for that reason only.  Against `568143654`, only the rows and columns above move.  It was not re-measured against `98a72e59d` (#2244 and #2235, which change Ethiopia and Malawi); the hash counts against it are the same as against `568143654` (below):
 
 | country | tables equal | differs |
 |---|---|---|
@@ -751,20 +804,20 @@ Mali `plot_inputs` round 2, cold:
 - Farm-level `Purchased` True / False by wave: 2017-18 5,061 / 6,386, 2018-19 5,366 / 7,141, 2021-22 4,790 / 7,626.
 
 Hashes:
-- Against `568143654`, `5690a689d` moves 100 of 559 `Country._table_cache_hash` and 352 of 2,345 `Wave._input_hash`, all in Burkina Faso, Niger, Mali and Malawi.  `build_transforms_fingerprint` moves 0 of 45 and `framework_imports_fingerprint` 0 of 38.
+- Against `98a72e59d`, the head `8f3f710b0` moves 100 of 559 `Country._table_cache_hash` and 352 of 2,345 `Wave._input_hash`, all in Burkina Faso, Niger, Mali and Malawi.  `build_transforms_fingerprint` moves 0 of 45 and `framework_imports_fingerprint` 0 of 38.  The counts against `568143654` were the same.
 - The round-2 commits move Mali and Malawi only (50 tables, 252 waves).  Malawi moves only because of the F4 comment in `malawi.py`.
 - At the earlier heads, the positive controls moved the expected sets.
 
 Tests:
-- On the merged tree (`5690a689d`): 8,864 passed, 7 skipped, 0 failed (343 files).  The set is the broad country set, every test development changed since `7b85e5e52`, and the new ones.  All 7 skips are named in the ledger.
+- On the merged tree (`8f3f710b0`), with credentials: 9,246 passed, 7 skipped, 0 failed (361 files).  The set is the broad country set, `test_gh1190*`, every test development changed since `7b85e5e52`, and the new ones.  All 7 skips are named in the ledger.
+- The whole unit tier as CI runs it, no credentials (`LSMS_SKIP_AUTH=1`, empty config and data roots): 21,304 passed, 6,677 skipped, 4 xfailed, 3 failed.  The 3 failures are synthetic `Alpha` / `Beta` fixtures in two `test_gh1288_*` files, whose `make` subprocess aborted ("terminate called without an active exception") while a second test run shared the node.  Rerun alone, no credentials, the two files pass (156 tests, 3 serial runs and one `-n 4` run) at this head and at `98a72e59d`; they test synthetic fixtures, not a country this PR changes.
 - There are new tests for every item and ruling, including the round-2 label pins and the oracles on `s7bq08` / `s2dq08`.  Each mutant listed in the ledger is killed, including `s7bq08` -> `s7bq02`, `s2dq08` -> `s2dq02`, and "a zero counts as applied".
 - After the merge, `3791e0ef1` corrects a docstring line of `bcdff3b0f` (Mali 2014-15).  It moves Mali's hashes only, and the P8 test files pass at that head (40 passed).
 - Round 2b (`aea77a67b`): two new tests (the gate, and a served oracle that no inorganic row recording 0 carries a copy).  The mutants "gate back to not-NA" and "`>= 0`" are each killed (2 failed).  At that head the Mali `plot_inputs` test files (9) pass: 629 passed.  Hashes, `3791e0ef1` -> `aea77a67b`: Mali only, 24 tables and 24 waves; btf and fwimp 0.  Against `568143654` the totals are unchanged: 100 tables / 352 waves in the same four countries.
-- `development` has since moved to `dd2ed12a0` (#2244, Ethiopia).  `git merge-tree` against it is clean.  Combined with it, without committing: 1,264 passed, 3 skipped, 0 failed.
 
-## Merge note: PR #2235 conflicts in `tests/test_gh1190_selected_farm_carrier.py`
+## Merge note: the PR #2235 conflict in `tests/test_gh1190_selected_farm_carrier.py` is resolved here
 
-Keep both.  Close the `added|=` set with #2235's #2031 names, then add this PR's two `added|=` lines after it:
+#2235 has merged, and `8f3f710b0` resolves its conflict by keeping both: #2235's #2031 names close the `added` set, and this PR's two `added|=` lines follow it:
 
 ```python
             'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea',
@@ -781,7 +834,7 @@ Keep both.  Close the `added|=` set with #2235's #2031 names, then add this PR's
     added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions','_condition_word'}
 ```
 
-Whichever PR merges second applies it.  Checked at `17fc3692f`: #2235's mirror head `fc15025b2` was merged into this branch without committing and resolved this way.  Then `test_gh1190_selected_farm_carrier.py`, the four #2031 / #2184 / #2016 test files and this PR's #2193 / #2195 / #2214 / #1724 tests ran: 208 passed.  `sweep/framework-small-20261221` (`c6ec464b2`) has the same conflict, with the same resolution.
+Checked earlier at `17fc3692f`: #2235's mirror head `fc15025b2` was merged into this branch without committing and resolved this way.  Then `test_gh1190_selected_farm_carrier.py`, the four #2031 / #2184 / #2016 test files and this PR's #2193 / #2195 / #2214 / #1724 tests ran: 208 passed.  `sweep/framework-small-20261221` (`c6ec464b2`) has the same conflict, with the same resolution.
 
 ## Residual (not in this PR)
 
