@@ -766,7 +766,20 @@ Round 1 (`out/mcd-hp3/cmp.txt`; `scripts-ugr/hashprobe.py`, one worktree per com
   test file that reads `assets` and names one of the five round-2 countries,
   every one naming Serbia or Guatemala, every one reading Niger community
   prices or Niger food (`scripts-mcd/r2_extra2.txt`, 97 files), on a root
-  seeded with the round-2 arm's caches of the five countries: TBD-R2X.
+  seeded with the round-2 arm's caches of the five countries, `-n 6`: 4,913
+  passed, 0 failed, 101 skipped, 9 xfailed (45 min).  The skips (`-rs`):
+  Nepal has no microdata (16); `test_sample` cases with nothing to compare,
+  or no raw sample parquet in a cold root; ten `test_gh866` cells not warm
+  here; Uganda `food_acquired` and Mali / Tanzania `interview_date` not
+  cached; two cases skipped by design (`basis=total`, the Nigeria
+  uniqueness contract).  None is in a test of this branch's decisions.  The
+  9 xfails are marked in `test_canonical_shape_via_cache_miss`,
+  `test_gh1454_code_prefixed_units`, `test_purchase_gap_valuation` and
+  `test_sample`.  The run rebuilt Niger at `f55c05b95` (the seeded caches
+  were stale from `b143e16f0`'s evidence edit): all 20 Niger country
+  parquets it rebuilt are frame-equal to the `eaf2b704f` arm's
+  (`scripts-mcd/r2x_eq.py`, `r2x_eq.txt`), which confirms at the head the
+  Niger counts measured at `eaf2b704f`.
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
 Round 2: at `eaf2b704f` (`scripts-mcd/mt8.txt`, development `dd2ed12a0`:
@@ -1040,8 +1053,10 @@ Measured cold, base `ca9424412` against the branch, in private roots.  Round
 1's arms were built at the commits named in ledger §7, each licensed by the
 hash probe (none of its countries' hashes moves from the arm's commit to
 `8012e0484`); round 2's five countries at `eaf2b704f`.  After that,
-`b143e16f0` changes one Niger decision's evidence text (Niger's hashes move,
-no served value can) and the later commits change tests and this ledger:
+`b143e16f0` changes one Niger decision's evidence text (Niger's hashes move;
+a rebuild of Niger at `f55c05b95` is frame-equal to the `eaf2b704f` arm in
+all 20 of its country tables) and the later commits change tests and this
+ledger:
 - In every table that reads a decoded variable, the ruled code cells go to NA
   and no code becomes another value.  Every other table of the 20 countries
   is frame-equal.  Each downstream movement is traced in ledger §7: derived
@@ -1120,7 +1135,12 @@ no served value can) and the later commits change tests and this ledger:
   `98a72e59d`, that test with the lane's asset and count tests and the
   Burkina writer test: 101 passed, 0 failed, 0 skipped.  After the fix, the
   97 test files that read `assets` in one of the five round-2 countries, name Serbia or Guatemala, or
-  read Niger community prices or food: TBD-R2X.  The skips of the 135-file
+  read Niger community prices or food, on a root seeded with the round-2
+  caches: 4,913 passed, 0 failed, 101 skipped (no microdata, nothing to
+  compare, uncached or not-warm cells, two by design; none in a test of this
+  branch's decisions), 9 xfailed (marked).  That run rebuilt Niger at
+  `f55c05b95`: its 20 country tables are frame-equal to the `eaf2b704f`
+  arm's.  The skips of the 135-file
   run are a missing optional module, two cases by design, two uncached
   tables and GhanaLSS's unpinned totals.  Round 2 did not re-run the full
   suite: these merge runs and the 97-file run stand in for it, and both are
