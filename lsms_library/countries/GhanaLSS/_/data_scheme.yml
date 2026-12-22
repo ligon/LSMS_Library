@@ -543,10 +543,11 @@ Data Scheme:
   # because the corpus models categorical dimensions that way everywhere else
   # (source, input, stage), and GhanaSPS's are rates attached to a record.
   #
-  # Q46 has neither a stage nor a worker type, so those rows carry the
-  # sentinels stage='unspecified' and worker='all' (the landed Niger 'Unknown'
-  # pattern, GH #842).  A NaN on a declared index level would be deleted by the
-  # first groupby (Site I).  They are sentinels, not measurements.
+  # Q46 has neither a stage nor a worker type, so those rows carry
+  # stage='Farm-level' and worker='Farm-level': the exchange labour is recorded
+  # at farm grain, not attributable to a stage or a worker type.  STRUCTURAL,
+  # not epistemic: not Niger's u='Unknown' (GH #842).  A NaN on a declared
+  # index level would be deleted by the first groupby (Site I).
   #
   # STILL UNWIRED from Part D: Q43-44, other production expenses (renting
   # animals, renting equipment or machinery, maintenance and repair,

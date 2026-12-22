@@ -48,6 +48,36 @@ index is `(country, t, i, plot_id)` whenever the input carries a `country`
 index level or column, including one selected country and empty results.
 Country labels must be non-null. Ordinary country-less inputs return
 `(t, i, plot_id)`; `attrs['country']` alone does not add an index level.
+Both drop an input line with no kilograms (no quantity, a missing or
+currency unit, a unit with no kg factor, or for nitrogen a fertilizer with
+no nitrogen share) and serve the sum of the rest, so they report those plots
+in `attrs['seed_partial_plots']` and `attrs['nitrogen_partial_plots']`:
+counts per wave and by reason, and every plot named, under `partial` (a
+total is served without the omitted lines) or `none` (no row is served). The
+served totals are unchanged (ruling G11, 2026-12-20). The report is in
+`attrs` only; neither function warns about it.
+A line the survey says adds nothing is nil, not omitted: `Applied` False,
+a zero quantity, or for nitrogen a zero share (TSP, potash).
+Most nitrogen omissions are organic fertilizer (manure, compost), which is
+refused a nitrogen share by policy (GH #867): in the 14 `plot_inputs`
+countries, 27,942 of 29,136 partial nitrogen plots omit an organic line, and
+774 omit a line for a mass reason.
+**A `partial` total is a lower bound only where an omitted line was an
+application.** A seed line with no quantity can be a crop on which no seed
+was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
+roster and does not carry the answer to "Did you use any seed or seedlings
+for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
+plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
+household answered "No". Nigeria has the same, smaller: at most 222 of its
+926 partial seed plots are named only for lines the household said used no
+seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
+enset, chat, banana), which may be the same case; that is not established.
+A "plot" is the transform's own key. Where a country has no plot level
+(Benin, Cote d'Ivoire, Guinea-Bissau, Senegal and Togo) it is a household,
+and a `Farm-level` or `unknown_plot` key counts as a plot.
+The record does not survive a join: pandas keeps `attrs` only when every
+input agrees, so merging `seed_kg` with `nitrogen_kg` loses both records, and
+`fertilizer_rate` does not carry the nitrogen record.
 `transformations.fertilizer_rate` also retains country in its numerator,
 area grouping, join and output when both `plot_inputs` and `plot_features`
 carry it. Its output is `(country, t, i, plot_id)` for `on='plot'` and

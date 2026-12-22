@@ -5361,12 +5361,16 @@ labour -- more than every =plot_inputs= category combined -- and 17,309 /
 15,952 exchange man-days.  Three quarters of the spend is one cell,
 =clearing_and_land_preparation= x =male= (8,362,690 in 1987-88).
 
-*** The sentinels on Q46 are sentinels, not measurements
+*** Q46 is marked =Farm-level= on =stage= and =worker=, not imputed
 
 Q46 has neither a stage nor a worker type, but both are DECLARED INDEX LEVELS,
 and a NaN on one is deleted by the first =groupby= (Site I).  Those rows
-therefore carry =stage='unspecified'= and =worker='all'= -- the landed Niger
-='Unknown'= pattern (GH #842).  The survey did not ask; nothing is imputed.
+therefore carry =stage='Farm-level'= and =worker='Farm-level'=: exchange labour
+arrives at the household, not at a stage or a worker type.  This is the
+=Farm-level= convention below, STRUCTURAL rather than epistemic, so it is not
+Niger's =u='Unknown'= (GH #842).  Nothing is imputed.  (Corrected 2026-12-21,
+issue 1122 review: this entry used to say ='unspecified'= and ='all'=, which
+the scripts have not written since the convention landed, =ca35289b5=.)
 
 *** =source='exchange'= is not asserted to equal GhanaSPS's ='communal'=
 

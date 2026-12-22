@@ -562,7 +562,8 @@ def test_companion_exposes_every_layer_for_auditing():
                                "kg_reported_rejected", "kg_shipped",
                                "kg_shipped_rejected", "kg_shipped_source",
                                "kg_metric", "kg_declared", "kg_survey_median",
-                               "kg_inferred",
+                               "kg_inferred", "kg_label", "kg_label_ratio",
+                               "kg_used_off_label",
                                # GH #2138: the refused candidates, shown not served
                                "kg_reported_refused",
                                "kg_reported_refused_reason",

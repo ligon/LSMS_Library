@@ -3063,6 +3063,56 @@ HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019") and are served
 unmarked, where W1-W3's §12 sales now carry =sect12-sale-period= (GH #1256;
 now stamped, see the next-but-one section).
 
+*** 2026-12-21 -- 2021-22: unit codes whose labels differ between section 9 and =crop_cf_wave5= (GH #2134)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The 2021-22 harvest unit =s9q05b= (=sect9_ph_w5.dta=) and the shipped factor
+file's =unit_cd= (=crop_cf_wave5.dta=) share numeric codes but not always
+labels.  Both files label the same 62 codes, and on 2026-12-21 the two
+Stata value labels differ as written on 56 of them.  Put through
+=_clean_unit_label= (both label sets, run on the node at =5b50bfdea=), 49
+of the 56 fold: punctuation, spacing, a parenthesised size or a listed
+synonym ("Birchiko (Small)" / "Birchiko Small", "Quntal" / "Quintal",
+"Joniya Kysha" / "Joniya/Kasha", ...).  Seven do not:
+
+| code | section 9 label          | =crop_cf_wave5= label          | positive =s9q05a=, raw rows |
+|------+--------------------------+--------------------------------+-----------------------------|
+|   41 | Zelela (Small)           | Bunch Small                    |                          63 |
+|   42 | Zelela (Medium)          | Bunch Medium                   |                         270 |
+|   43 | Zelela (Large)           | Bunch Large                    |                          36 |
+|  113 | Kunna/Mishe/Kefer/Enkib  | Kunna/Mishe/Kefer/Enkib Large  |                          28 |
+|  172 | Sini (Large)             | Sini Medium                    |                          18 |
+|    6 | Box                      | Box/Casa                       |                           2 |
+|    5 | Centilitres              | Mili Liter                     |                    not counted |
+
+The first six are GH #2134's table.  Its counts (57 / 262 / 36 / 21 / 12 / 2
+harvests without a usable physical weight, after the section 9 duplicate
+rule) are reported there and not re-measured; the raw row counts above are
+for context only.  Code 5 is not in the issue and differs by a factor of ten
+in volume.  The same kind of disagreement is recorded for ESS3 food in
+"2015–16 ESS3 food and crop reference factors (GH #833)" below (unit 172 is
+Sini Large in the food module and Sini Medium in the factor lookup).
+
+What the library does, from reading the code (the seven-label count above
+is measured; the match on served rows is not): =_crop_cf_table=
+decodes the factor file's =unit_cd= through its own value labels and
+=_clean_unit_label=, and =crop_production= decodes =s9q05b= the same way, so
+the shipped layer of =harvest_kg= matches on the cleaned LABEL.  None of the
+seven pairs is folded, so those 2021-22 harvests get no shipped factor
+through =crop_conversion_factors()=; they fall to the inferred rung or
+=none=.  That is the safe outcome, and it is why this is a note and not a
+fix: a code-only lookup would give a Zelela harvest a bunch's factor and a
+Sini Large harvest a Sini Medium factor.
+
+Rule: do not add a synonym that folds any of these pairs (Zelela onto Bunch,
+Box onto Box/Casa, Sini Large onto Sini Medium, Centilitres onto Mili Liter,
+an unsized Kunna onto Kunna Large) without the instrument's unit photographs
+or a producer crosswalk naming the size, by crop and wave; leave an
+unsupported size unresolved.  For these rows the field team's own kilogram
+estimate (GH #2124) is the independent weight to compare against.  Counts
+and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 *** 2015–16 ESS3 food and crop reference factors (GH #833)
 
 The [[https://thedocs.worldbank.org/en/doc/de57f32fdf177170d1fe413327b553dd-0050012025/related/Annex-II-Ethiopia.zip][producer's public NSU annex workbook]] has separate =FOOD_CFS= and
@@ -3716,6 +3766,21 @@ Two of the 13 cross a =household_characteristics= bracket, both boys: household
 =03020501907018= moves one from =M 09-13= to =M 04-08= (9 to 8), and household
 =12030100107200= one from =M 14-18= to =M 09-13= (14 to 13).  The 14 ages and the
 two households are pinned in =tests/test_gh2204_ethiopian_leap.py=.
+
+*2026-12-21, GH #2057 (ruling Q-2057, maintainer 2026-12-20: a correction, "ship
+it"; PR #2213).*  The table row "served =Age= (Int64) 14 rows" and the three
+paragraphs above describe the age served while Ethiopia's =Age: int=
+declaration rounded it.  The served =Age= is now the unrounded value the
+parquets hold, so with both PRs in, PR #2222 moves the served column exactly as
+the parquets row says: 70 rows, 33 by -0.01 years (the leap year) and 37 newly
+from a date of birth (the spellings).  The 14 above are the ones whose rounded
+age moves; individual =12010208880040111401= is served 69.49, where it was
+69.50.  =household_characteristics= moves in three households, not two: also
+=07120102802002=, where a girl newly dated by the spellings goes from 9 to 8.88,
+from =F 09-13= to =F 04-08= (rounded, she stayed 9).  Measured cold on PR
+#2213's merge with development =5b50bfdea= (=60c25cebb=), against the same tree
+with =calendars.py= as it was before PR #2222.  The test pins the 14 ages at
+their unrounded values and all three households.
 
 *Not affected:* the 2026-11-03 readings of W5's 2014-01, 2014-04 and 2014-07 rows
 as Ethiopian dates (=** Out-of-window dates= below), because 2014 EC is not
@@ -5504,6 +5569,10 @@ repeat rule; the three-pair difference is not reconciled.  No Ethiopia
 config reads =s9q06= or =ph_s9q05=.  The =hh_s9q06= in W1-W3
 =data_info.yml= is a =housing= field from =sect9_hh=, not this one.  So the estimate is not served.  Whether to serve it, as
 =Quantity_kg= or as a separate column, awaits a ruling (GH #2124).
+[2026-12-21, GH #2124: now served beside the harvest, not as =Quantity_kg=;
+see "2026-12-21 -- Section 9 field kilogram estimate served" at the end of
+this file.  The three-pair difference is reconciled there: three W2 =KURBET=
+lines served as =Quintal=.]
 
 Manual PDF p98 (printed97) lists section12 "Crop Disposition: Permanent
 and Root Crops", although the held PH book has no section12-named worksheet.
@@ -6149,6 +6218,151 @@ Conversely, a blank flag does not show that Section 5 was answered on that conta
 Nothing in the library reads these flags, and W1-W3 declare no =interview_date= (above).
 If date support is extended to these waves, keep the flags apart from =hh_saq33_a=, and do not read a contact date as the date of the food questions.
 No served value changes.
+
+* 2026-12-21 -- Section 9 field kilogram estimate served (GH #2124)
+
+=crop_production= now carries, on every W2-W5 section 9 row, the field
+team's estimate of that harvest in kilograms (the question the 2026-12-18
+GH #2124 paragraph above identifies), as recorded:
+
+- =Quantity_kg_estimate= (float): =ph_s9q05= in 2013-14 and 2015-16,
+  =s9q06= in 2018-19 and 2021-22;
+- =Quantity_kg_estimate_source= (str): =sect9_ph_w2.dta:ph_s9q05=,
+  =sect9_ph_w3.dta:ph_s9q05=, =sect9_ph_w4.dta:s9q06= or
+  =sect9_ph_w5.dta:s9q06=, NA wherever the estimate is.
+
+Both are NA in 2011-12 (W1 asks no such question; its section 9 records the
+harvest in kilos), on Farm-level sale rows (GH #1457) and on the W1 section
+12 Q3 rows (GH #1570), none of which is a section 9 line.  The builder reads
+the estimate after the GH #1461 repeat rule, so each of W2's 605 repeated
+records contributes one estimate, and a record that differs from another
+only in its estimate is a different record (refused on one W1-W3 line, as
+before).  Nothing else is served differently: the same rows, and every
+pre-existing column frame-equal, in every Ethiopia table (measured below).
+
+*It is not =Quantity_kg=.*  =harvest_kg= reads =Quantity_kg= first
+(=survey_kg=, GH #1436), and #2124 asks that the estimate never be
+substituted into it or into any kilogram rung.  No rung reads it: =harvest_kg=
+and =harvest_kg_factors= are frame-equal to base, with and without
+=crop_conversion_factors()=.  =ethiopia.kg_estimate_receipt(cp, **kwargs)=
+sets it beside =Quantity=, =u=, the =kg_per_unit= and =KgFactorSource=
+=harvest_kg_factors= resolves under the caller's arguments, the kilograms
+=harvest_kg= would serve (=Quantity_kg_applied=) and =estimate_ratio=.  Niger
+and Mali serve their own "Estimation ... en kg" as =Quantity_kg= (the
+=data_info.yml= note); the two conventions now differ, by #2124's request.
+
+Served counts (section 9 rows; "kg" = native unit =Kg=, both positive;
+quintal at 100 kg):
+
+| wave    | estimate > 0 on harvest > 0 | 0 on harvest > 0 | blank on harvest > 0 | kg pairs | equal | > 2x apart | quintal pairs | quintal > 2x |
+|---------+-----------------------------+------------------+----------------------+----------+-------+------------+---------------+--------------|
+| 2013-14 |                      26,132 |                4 |                   11 |    9,147 | 8,773 |        272 |         5,067 |          275 |
+| 2015-16 |                      25,747 |               49 |                  128 |    3,746 | 3,746 |          0 |         3,951 |          210 |
+| 2018-19 |                      14,016 |               80 |                    0 |    2,580 | 2,555 |           18 |         2,896 |          160 |
+| 2021-22 |                      11,576 |                6 |                   40 |    3,231 | 3,231 |          0 |         2,058 |            0 |
+
+These are GH #2124's figures, including its 645 quintal discrepancies on
+13,972 pairs.  The 2026-12-18 count above (642 of 13,969) read raw unit codes
+2 and 3; the served =Quintal= also holds three W2 lines with unit code 6
+=KURBET=, which =_clean_unit_label= folds onto =Quintal= ("ESS W2 alias").
+Their estimates are 30, 30 and 28 kg on 6, 1 and 1 units, so all three are
+more than 2x from 100 kg a unit.  Whether =KURBET= is a quintal at all is
+open; changing =u= would change served values, so it is left to a residual.
+
+Idiosyncrasies recorded for the next reader:
+
+- A 0 is served as 0 (4, 49, 80 and 6 rows on a positive harvest), unlike
+  =Quantity_kg=, where a 0 beside a positive =Quantity= is NA.  The estimate
+  is not a line's kilograms, so nothing reads the 0 as a mass.
+- The W4 form conditions the question on a nonstandard Q5 unit, yet the
+  file carries an estimate on 2,580 kilogram lines (2,555 equal).
+- Two W5 lines carry a positive estimate and nothing else (no quantity, unit
+  or sale).  The empty-row filter drops them, as before; restoring them would
+  add rows.
+- Site Q screens the estimate in both tails (ruling 2026-12-21, GH #2124),
+  on the usual =(t, u, j)= ladder keyed on the HARVEST unit: it names rows
+  and changes none.  Measured 2026-12-21 on the served column, it names 7, 7,
+  34 and 1 high and 0, 1, 9 and 3 low rows in W2-W5 (largest: 2018-19 mango
+  at 11,740,000 kg on a quintal harvest; smallest: 2018-19 sorghum at 5e-8
+  kg).  Under =LSMS_QUANTITY_STRICT=1= a call that serves 2021-22 now raises:
+  Site Q named nothing in that wave before.  2018-19 already raised, on three
+  =Quantity= rows.
+
+Cache cost: =ethiopia.py=, the four wave scripts and =data_scheme.yml= are
+build inputs, so every Ethiopia table re-warms: 25 of 559 =_table_cache_hash=,
+125 of 2,345 =Wave._input_hash=, 1 of 38 =framework_imports_fingerprint=
+(all Ethiopia), 0 of 45 =build_transforms_fingerprint=; the
+=lsms_library/data_info.yml= note and the two =quantity_audit.py= registry
+entries move nothing.  Tests:
+=tests/test_gh2124_ethiopia_kg_estimate.py=.  Ledger:
+=.coder/ledger/sweep-ethiopia-kg-20261221.md=.
+
+* 2026-12-21 -- W2 auxiliary conversion-table unit code served (GH #2194)
+
+=sect9_ph_w2= carries =ph_s9q04_b_cf=, "Conversion factor unit code (for
+merging with Crop_CF_Wave2)".  Its 30 code-label pairs are exactly
+=Crop_CF_Wave2.unit_cd='s.  =crop_production= now serves it, as recorded,
+on every 2013-14 section 9 row that records it (22,224 lines; ruling Q4,
+2026-12-21):
+
+- =Unit_cf_code= (int): the code;
+- =Unit_cf= (str): its value label as the file records it, NA where the code
+  has none.
+
+Both are NA in every other wave, on Farm-level sale rows and on W1 section
+12 rows.  The reported unit =u= and =Quantity= are unchanged, and so is the
+sale, which W2 records in kilos (=Unit_sold= =Kg=).
+
+What the code says, measured 2026-12-21 at base =2772e8a67=:
+
+- Outside Other (Specify) (19,371 lines) it restates the harvest unit:
+  19,368 agree after =_clean_unit_label=.  The other three are on harvest
+  unit codes with no value label (30 twice, 20 once), served =Unknown=: two
+  carry code 117 =KUBAYA/CUP= with the write-in "KUBAYA", one carries code
+  20, itself unlabelled.  On those three lines it is the only unit
+  statement.
+- On an Other (Specify) harvest it names the unit the write-in describes.
+  2,853 of the 4,321 positive Other harvests carry one; the other 1,468
+  carry none, and nothing is imputed for them.
+- No other wave, and no other section of any wave, carries such a code (all
+  79 post-planting and post-harvest files of W1-W5 inspected).  Positive
+  Other harvests in later waves have none: 111 in 2015-16, 666 in 2018-19,
+  381 in 2021-22.
+
+*The candidate factor is offered at read time, never stored* (ruling Q3 (a),
+2026-12-21, the GH #852 convention of =crop_conversion_factors=).
+=ethiopia.crop_cf_candidates(cp)= returns the 2013-14 rows whose =u= is
+Other (Specify), with the national =mean_cf_nat= factor =_crop_cf_table=
+reads for (original crop code, =Unit_cf_code=).  The crop code is the one
+=production_obs= records (=reported:crop_code:<n>=), not =j=, so KALE and
+SPINACH, which =j= folds onto =Leafy Greens=, keep their own rows (the
+problem GH #2133 raises for the shipped layer).  A row is offered a factor
+(=candidate_status= =candidate=) only when the pair has a table row, the
+factor is positive, the served label matches the table's label for that
+code, and =_screen_reported_factors= accepts it judged against the
+AUXILIARY unit, which is the unit the factor converts.  Otherwise the status
+says why (=no_unit_code=, =no_factor=, =factor_not_positive=,
+=unit_label_differs=, =screened=) and the factor is NaN.  Provenance:
+=Source= =WB Crop_CF Wave 2, national mean_cf_nat=.  The function also gives
+=Quantity_kg_candidate= and its ratio to the field estimate
+(=candidate_over_estimate=, GH #2124).  No kilogram rung reads any of this;
+=harvest_kg= and =harvest_kg_factors= are unchanged.
+
+Against the field estimate, measured 2026-12-21 at base: all 2,853 coded
+positive Other harvests get a candidate, crop and unit labels agree between
+=sect9_ph_w2= and =Crop_CF_Wave2= on every one, and none is screened out.
+The median ratio of candidate kilograms to the field estimate is 1.14.  2,044
+are within 2x of it, and 235 are off by a factor of 10 or more.  The issue's
+figures, reproduced.  Which weight to use stays the analyst's choice.
+
+Cache cost, measured 2026-12-21 against base =2772e8a67= with both changes:
+=ethiopia.py=, the W2 script and =data_scheme.yml= are build inputs, so every
+Ethiopia table re-warms.  25 of 559 =_table_cache_hash=, 125 of 2,345
+=Wave._input_hash= and 1 of 38 =framework_imports_fingerprint= move, all of
+them Ethiopia's; 0 of 45 =build_transforms_fingerprint= move.  Every Ethiopia
+table is frame-equal to base on its existing columns.  Tests:
+=tests/test_gh2194_ethiopia_w2_unit_cf.py=.  Ledger:
+=.coder/ledger/sweep-ethiopia-kg-20261221.md=.
 
 * 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
 

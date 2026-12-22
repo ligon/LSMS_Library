@@ -59,7 +59,8 @@ def test_numeric_text_is_added_before_price(route, price, dtype):
     assert pd.api.types.is_numeric_dtype(out["Expenditure"].dtype)
     if price:
         assert out["Price"].iloc[0] == 22 / 5
-    assert out.attrs == before.attrs
+    # GH #2032: the Feature route adds its report of the summed pairs.
+    assert {k: v for k, v in out.attrs.items() if k != "common_grain_pairing"} == before.attrs
     unchanged(df, before)
 
 
