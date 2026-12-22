@@ -1002,7 +1002,7 @@ collection and every `requires_s3` test skips), BLAS pinned to 1,
   errors** in 35.6 minutes. The three CI files: 43, 22 and 13 passed.
 - Development `568143654` (step `tzunit-dev`, `-n 12`, same recipe):
   21,194 passed, 6,572 skipped, 4 xfailed, 0 failed, in 34.5 minutes. Its
-  own `unit-tests` check was still in progress when read.
+  own `unit-tests` check on GitHub: completed, success.
 - Test by test (junit): the head adds 18 `test_gh2097_tanzania_nps_plot_features`
   tests (11 passed, 7 skipped as `requires_s3`), 3
   `test_gh1831_tanzania_plot_features_publication` tests and 4
@@ -1010,12 +1010,15 @@ collection and every `requires_s3` test skips), BLAS pinned to 1,
   folder; it drops `test_late_mixed_keeps_six_visit_file[features-manual]`,
   which this PR replaced by the owned-leaf tests (Phase 4). The other change
   is 9 `test_uganda_plot_labor_flag` cases, skipped on development and passed
-  on the head. Not the branch (it touches no Uganda file): in both runs a test
-  wrote the S3 reader credentials into the `LSMS_S3_CREDS` file during the
-  session (116 bytes, present after both), and those 9 check for credentials
-  at run time, not at collection, so which side ran them depends on worker
-  order. The data-free premise therefore holds only for tests gated at
-  collection.
+  on the head. Not the branch (it touches no Uganda file). Observed: after
+  both runs the `LSMS_S3_CREDS` file existed (116 bytes), so something wrote
+  the S3 reader credentials during the session, and those 9 tests check for
+  credentials at run time (`_aws_creds_available()` inside the test), not at
+  collection. Likely, not established: the writer is
+  `data_access._auto_unlock_s3`, which runs when a valid WB API key is
+  present, and this node's user config holds one (CI has none); which side
+  ran the 9 then depends on worker order. Either way the data-free premise
+  here holds only for tests gated at collection.
 - The first attempt at the merged head (steps `tzunit-head`, `tznps-h6merge`,
   `tznps-h6pos`, `tznps-rship6`) never started: the merge was not yet on the
   mirror. Each was rerun under a new step name.
@@ -1088,8 +1091,9 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   `plot_features` wave script or the Makefile now needs its digest
 >   updated, or the table silently loses the protection (a pin test fails).
 > - Tests only: the #905 / #1119 source oracles freeze the whole of
->   `tanzania.py` by digest, and the code-11 edit failed 64 of their tests
->   (CI run 50979352075). `tests/tanzania_crop_marker_oracle.py` gains a
+>   `tanzania.py` by digest, and the code-11 edit failed them: CI run
+>   50979352075 reported 65 errors; on the compute node, 14 failures and 64
+>   errors of 131 tests in the five files that use the oracle. `tests/tanzania_crop_marker_oracle.py` gains a
 >   reviewed exact-text inverse of that edit, as for #1045 and #2115: the
 >   current `plot_features_for_wave` is pinned, its three hunks are
 >   reversed, and the result must equal the pre-#2097 function. No

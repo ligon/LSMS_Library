@@ -5335,8 +5335,9 @@ instead.
 
 *Editing =plot_features_for_wave= in =tanzania.py= needs a reviewed inverse.*
 The #905 / #1119 source oracles hash the whole of =tanzania.py= (see the
-#2003 entry), so this entry's code-11 edit failed 64 of their tests in CI
-until =restore_pre_plot_features_2097= (=tests/tanzania_crop_marker_oracle.py=,
+#2003 entry), so this entry's code-11 edit failed them (CI run 50979352075
+reported 65 errors; on the compute node 14 failures and 64 errors of 131 tests
+in the five files that use the oracle) until =restore_pre_plot_features_2097= (=tests/tanzania_crop_marker_oracle.py=,
 PR #2245) undid it exactly: the current function is pinned
 (=PLOT_FEATURES_2097_SHA256=), its three hunks are reversed, and the result
 must equal the pre-#2097 function (=PLOT_FEATURES_PRE_2097_SHA256=).  The
