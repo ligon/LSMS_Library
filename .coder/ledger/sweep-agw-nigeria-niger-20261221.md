@@ -97,7 +97,14 @@ Three maintainer rulings of 2026-12-21, one Nigeria re-warm and one Niger re-war
 
 ## §6 Open questions for the human
 
-(Numbered for the report; 1-5 bear on served values, 6-9 are bookkeeping.)
+(Numbered for the report; 0 is a merge-order fact, 1-5 bear on served values,
+6-10 are bookkeeping.)
+
+0. **A one-line conflict with `missing-code-decisions-20261221` that this lane
+   cannot remove.** `tests/test_gh1983_review_fixes.py:389` pins the corpus
+   count of curated missing-code decisions; this lane adds four (30 -> 34),
+   that lane 125 (-> 155 at `8012e0484`). Whichever merges second sets their
+   count + 4. See §10.
 
 1. **#2187: the six other `plot_features` attributes are NA in both ECVMA waves.**
    Site B now warns six `NullReadWarning`s on every read that includes an ECVMA
@@ -139,6 +146,16 @@ Three maintainer rulings of 2026-12-21, one Nigeria re-warm and one Niger re-war
    generated snapshot (`make matrix`), not a verdict; it was not regenerated
    here (a corpus-wide run). No `absent_verdicts.csv` or `blessed.csv` row
    names those cells.
+10. **A test in the warm Niger/Nigeria run rewrote the shared
+   `Niger/var/plot_features.parquet` under another hash** (§9f). Not this
+   lane's files: the six Niger plot files rerun on the rebuilt root (86
+   passed) leave it fresh, as does a `Feature()` stack. Candidates are the
+   other files that build Niger `plot_features`: `test_benin_2021_wave.py`,
+   `test_gh1460_crop_level.py`, `test_gh1696_fertilizer_literal_ehcvm.py`,
+   `test_gh1696_niger_parcel_inputs.py`, `test_gh1696_parcel_country_carrier.py`,
+   `test_gh1696_registered_s16a.py`, `test_niger_crop_survey_kg.py`,
+   `test_null_index_guard.py`. A served-value-neutral test-isolation hazard,
+   but it can make warm tests skip as stale.
 
 ## §7 Measurements (cold, private data roots, node n0228)
 
@@ -242,7 +259,8 @@ Warnings (captured per request):
 | `530a26f76` -> `d3d26f1b1` (CONTENTS, a test, the `data_info.yml` note, ledger) | 0 / 559 | 0 / 2,345 | 0 / 45 | 0 / 38 |
 | base -> `d3d26f1b1` (measured again) | 50 / 559 (Nigeria 25, Niger 25) | 350 / 2,345 (Nigeria 250, Niger 100) | 0 / 45 | 0 / 38 |
 
-Commits after `d3d26f1b1` edit only this ledger.
+Commits after `d3d26f1b1` edit this ledger and two test files
+(`089ffa1c1`, `2fbf2c5fc`); neither tests/ nor the ledger is a build input.
 
 ## §9 Tests and mutants
 
@@ -273,7 +291,7 @@ Runs on the node (n0228, private roots, BLAS pinned, `--dist=loadfile`):
   `absent_physical_waves`, the Independent Wave Leaves registry,
   `data_info.yml`, `yield_kg` or `farm_size` (551 files), head `d3d26f1b1`,
   empty root, `-n 10`: **17,286 passed, 2,956 skipped, 9 xfailed, 4 failed**
-  in 83 min. Two failures were this lane's and are fixed:
+  in 83 min. Three failures, in two files, were this lane's and are fixed:
   - `test_gh1518_nigeria_w2_release_kg.py` (2 tests): its harness runs the
     real country `crop_production.py` on invented frames, and the invented W4
     / W5 planting rosters lacked the percent questions, so the aligner raised
@@ -281,19 +299,26 @@ Runs on the node (n0228, private roots, BLAS pinned, `--dist=loadfile`):
   - `test_gh1983_review_fixes.py::test_every_curated_decision_names_a_file_the_library_can_fetch`
     pins the corpus count of curated decisions (30); the four Niger
     decisions make it 34. Fixed in `2fbf2c5fc`. **This line conflicts with
-    `missing-code-decisions-20261221`** (which sets 155 on the same line);
-    the counts add (159), and whichever lane merges second sets the sum. A
-    green-at-both-heads edit that merges cleanly does not exist: any edit to
-    the asserted number touches their line.
+    `missing-code-decisions-20261221`** (which sets 155 on the same line at
+    `8012e0484`); the counts add, so whichever lane merges second sets
+    their count + 4. A green-at-both-heads edit that merges cleanly does not
+    exist: any edit to the asserted number touches their line.
   - `test_table_structure.py::TestCachePopulation::test_at_least_one_country_has_cached_data`
     needs a warm root; it fails on an empty root at base too (§9e).
-  - (the fourth is the second `test_gh1518` test above.)
+  - (the fourth failure is the second `test_gh1518` test above: three of the
+    four are this lane's.)
 - §9e, after the fixes, head `2fbf2c5fc` against base `8034b77db` (empty
   roots): `test_gh1518_nigeria_w2_release_kg.py`, `test_gh1983_review_fixes.py`,
   `test_table_structure.py` (+ `test_gh1518_nigeria_w1_release_kg.py` at head):
   head 135 passed, base 116 passed; the one failure on each side is
   `TestCachePopulation::test_at_least_one_country_has_cached_data`, which
   needs a warm root.
+- §9g, the ISA stack (advisor's check), combo root at head: `Feature(T)(['Niger',
+  'Nigeria'])` for `people_last7days` (255,111 rows; the four flags
+  `boolean` in both countries), `plot_features` (82,176; `MeasuredArea`
+  `Float64`, `GPSMeasured` `boolean`, Niger only) and `crop_production`
+  (115,132; `percent_planted` `Float64`, Nigeria only): all three write to
+  parquet.
 - §9f, warm widened: the 260 test files naming Niger or Nigeria, head
   `2fbf2c5fc`, a root whose `Nigeria/` and `Niger/` are the cold-built head
   roots, `-n 10`: **9,902 passed, 124 skipped, 9 xfailed, 0 failed** (93
@@ -352,9 +377,19 @@ shares a `.py`/`.yml` file with this lane, the merged file was extracted from
 see §10b. The Independent Wave Leaves registry pins only the wave scripts and
 the Makefile (`country.py:532`); no other branch touches Niger's Makefile,
 `data_scheme.yml`, any `plot_features.py`, or Nigeria's build files.
-`missing-code-decisions` pins Niger decisions by variable (`ms07q05` /
-`ms07q06`, Section 3E), never a total, so the four added decisions cannot
-break its tests.
+`missing-code-decisions` also pins Niger decisions by variable (`ms07q05` /
+`ms07q06`, Section 3E), which the four added decisions cannot break; but see
+below for the corpus total.
+
+**Final state (fetched after `2fbf2c5fc`).** Clean against GitHub development
+`d84f5ee6d` (`github/development`, the PR target; its pin is still 30) and
+every `origin/sweep/*` branch except:
+
+| branch (head) | conflict | cause |
+|---------------|----------|-------|
+| `missing-code-decisions-20261221` (`8012e0484`) | `tests/test_gh1983_review_fixes.py:389` | both lanes edit the corpus count of curated decisions (theirs 155, this lane 34 = 30 + 4). Resolution: their count + 4. Not removable from this side: leaving the line alone keeps this branch red (34 != 30), and any edit to the number touches their line |
+| `crop-kg-20261221` (`57ce711af`) | `AGENTS.md` | conflicts with base `8034b77db` itself; this lane does not touch `AGENTS.md` |
+| `followups-20261219`, `review-followups-20261219` | AGENTS.md, metrology, Uganda CONTENTS | conflict with base itself |
 
 ### §10b Merged files parsed (node, `merged_check.py`, `BAD 0`)
 
