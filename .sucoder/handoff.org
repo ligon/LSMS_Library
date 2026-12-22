@@ -534,6 +534,18 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - *Tracker posted (approved)*: closed #2059-#2062; narrowed #2161; filed #2272 (TZ MUAC), #2273 (NG seed Purchased), #2274 (non-ISA residuals). Log: =sue-compute/tracker/post-20261222.log=.
         - *Still owed to the user*: missing-code C, D, E, J, K, L; agw-ngne §12d/§12e issue drafts; Tanzania #2201/#2097/#2266 drafts; post-merge closes (#2183 by #2243, #2212/#2166 from the #2262 ledger, #2211 residual).
         - *Compute*: sue-compute nodes 43588411 (n0226), 43595150 (n0228), 43569066 (n0168), 43638242 (n0175), 43636818 (n0092). Release them as lanes finish.
+        - *Restart safety (12-22 late)*: lanes are Agent subagents inside this session; a session exit interrupts them. Committed work is on the mirror; uncommitted WIP stays in =/local/job43405246/wt2/<lane>=. After =claude --continue=, resume each with SendMessage to its id and "continue from your ledger":
+          | agent id | lane / branch | state at 12-22 late |
+          | ac34d19c337f67e20 | #2267 =sweep/agw-participation-note-20261221= | merging =dec18ef52=; then narrow r3 |
+          | a0400d0f7a6c7e670 | #2260 =sweep/agw-ehcvm-malawi-20261221= | Mali 2014-15 option (c) build |
+          | ad3a736a2a23266c0 | Uganda #2182 stage 2 =sweep/agw-uganda-earnings-rate-20261222= | merged-tree tests |
+          | acc4bc839661156f6 | crop_disposition =sweep/crop-disposition-value-20261222= =7cf07369a= | merging =dec18ef52=; W5 26 extra sales; then open PR "Resolves #2015, #2263, #2264" |
+          | aba9e4300cc663191 | crop-kg Step 2 =sweep/crop-kg-step2-20261222= =cfbe9a10f= | done; Q-S2-1 (sale fit vs purchase donor rule) to the user |
+          | a46a14d25ee74ba1c | missing-code follow-up =sweep/missing-code-followup-20261222= | building A, B, I, N, D, E, J; C/K per-value table |
+          | adff02005442a83e6 | framework PR B | sum identical groups; Area_ha additive after GhanaLSS check |
+          | abf6fd489142579a2 | #2271 Nigeria-Niger | idle; review r2 =4adea5cd= |
+          | a311d968fc01f2967 | #2270 Tanzania | idle; review r2 =286688a7= |
+          Watch script =scratchpad/watch.sh= (IDS 4adea5cd 286688a7; PRS 2270 2271); re-arm Monitor after restart.
       - Not yet in a lane: the cross-ISA framework / food queue (triage =cross-ISA-framework.jsonl=, =cross-ISA-food.jsonl=: about 39 open tier-A/B items), Tanzania #2158 (missing-code table regeneration), Uganda's framework items (#2089, #2092, #2095, #1931). Start a framework lane when a slot frees.
     - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
       - Then a focused round-3 review of the delta.
