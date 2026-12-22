@@ -31,18 +31,27 @@ from lsms_library.yaml_utils import load_yaml
 NIGER = countries_root() / "Niger"
 OLD = ("2011-12", "2014-15")
 COLMAP = dict(passage="passage", field_no="f", parcel_no="p",
-              area_est="est", area_gps="gps", gps_measured="flag")
+              area_est="est", area_gps="gps", gps_measured="flag",
+              tenure="ten", document="doc", soil="soil",
+              water_rain="rain", water_dry="dry", water_dry2="dry2")
+#: Section 1 attribute answers for a synthetic 2011-12 parcel: owned, no
+#: document, sandy, rain-fed with no contre-saison source.
+ATTRS = dict(ten=1, doc=5, soil=1, rain=5, dry=6, dry2=np.nan)
 
 #: Per wave: Section 1 roster, its colmap, section 2E (crop_production's plot
 #: key), 2E's field / parcel columns.
 SOURCES = {
     "2011-12": ("Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta",
                 dict(passage="passage", field_no="as01q03", parcel_no="as01q05",
-                     area_est="as01q08", area_gps="as01q09", gps_measured="as01q13"),
+                     area_est="as01q08", area_gps="as01q09", gps_measured="as01q13",
+                     tenure="as01q16", document="as01q18", soil="as01q23",
+                     water_rain="as01q39", water_dry="as01q34a", water_dry2="as01q38a"),
                 "Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta", ("as02eq01", "as02eq03")),
     "2014-15": ("Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta",
                 dict(passage="PASSAGE", field_no="AS01Q01", parcel_no="AS01Q03",
-                     area_est="AS01Q06", area_gps="AS01Q07", gps_measured="AS01Q11"),
+                     area_est="AS01Q06", area_gps="AS01Q07", gps_measured="AS01Q11",
+                     tenure="AS01Q14", document="AS01Q15", soil="AS01Q23",
+                     water_main="AS01Q31", water_other_used="AS01Q35", water_second="AS01Q36"),
                 "Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta", ("AS02EQ01", "AS02EQ03")),
 }
 
@@ -59,12 +68,25 @@ def niger():
     return _niger()
 
 
-def _build(niger, rows, t="2011-12"):
-    """rows: (hh, passage, field, parcel, estimate m2, gps m2, flag)."""
-    src = pd.DataFrame([r[1:] for r in rows], columns=list(COLMAP.values()),
+COLMAP_2014 = {**{k: v for k, v in COLMAP.items() if not k.startswith("water_")},
+               "water_main": "main", "water_other_used": "other", "water_second": "second"}
+ATTRS_2014 = dict(ten=1, doc=5, soil=1, main=5, other=2, second=np.nan)
+
+
+def _build(niger, rows, t="2011-12", **attrs):
+    """rows: (hh, passage, field, parcel, estimate m2, gps m2, flag); every
+    parcel gets the Section 1 answers ATTRS (2014-15: ATTRS_2014), as
+    overridden by ``attrs`` (scalars or one value per row)."""
+    colmap = COLMAP if t == "2011-12" else COLMAP_2014
+    base = ATTRS if t == "2011-12" else ATTRS_2014
+    area_cols = [colmap[k] for k in ("passage", "field_no", "parcel_no", "area_est",
+                                     "area_gps", "gps_measured")]
+    src = pd.DataFrame([r[1:] for r in rows], columns=area_cols,
                        index=range(100, 100 + len(rows)))
+    for col, value in {**base, **attrs}.items():
+        src[col] = value
     hh = pd.Series([r[0] for r in rows], index=src.index)
-    return niger.plot_features_for_ecvma(t, src, hh, COLMAP)
+    return niger.plot_features_for_ecvma(t, src, hh, colmap)
 
 
 def _row(df, i, plot):
@@ -139,21 +161,116 @@ def test_a_repeated_parcel_raises(niger):
         _build(niger, [("1", 1, 1, 1, 5000, 8000, 1), ("1", 1, 1, 1, 6000, 9000, 1)])
 
 
-def test_other_attributes_are_NA_with_declared_dtypes(niger):
+def test_declared_dtypes_and_soil_fertility_NA(niger):
     df = _build(niger, [("1", 1, 1, 1, 5000, 8000, 1), ("2", 1, 3, 2, 7000, 0, 2)], t="2014-15")
     assert list(df.index.names) == ["t", "i", "plot_id"]
     assert df.index.get_level_values("plot_id").tolist() == ["1_1", "3_2"]
     for col in ("Tenure", "TenureSystem", "SoilType", "SoilFertility"):
-        assert df[col].isna().all() and str(df[col].dtype) == "string"
+        assert str(df[col].dtype) == "string"
+    assert df["SoilFertility"].isna().all()  # neither ECVMA wave asks it
     for col in ("PlotCertificate", "Irrigated", "GPSMeasured"):
         assert str(df[col].dtype) == "boolean"
     for col in ("Area", "AreaSelfReported", "MeasuredArea"):
         assert str(df[col].dtype) == "float64"
 
 
+# --------------------------------------------------------------------------
+# 1b. Section 1 attributes (data-free; second ruling 2026-12-21)
+# --------------------------------------------------------------------------
+
+ONE = [("1", 1, 1, 1, 5000, 8000, 1)]
+
+
+def _one(niger, t="2011-12", **attrs):
+    return _build(niger, ONE, t=t, **attrs).iloc[0]
+
+
+@pytest.mark.parametrize("code,label", [(1, "owned"), (2, "rented_in"), (3, "other_tenure"),
+                                        (4, "use_right"), (5, "other_tenure")])
+def test_tenure_2011_uses_the_questionnaire_codes_not_the_french_labels(niger, code, label):
+    # 2 is Location and 4 Pret gratuit (questionnaire, English labels, the
+    # Q1.22 skip); the French release's labels swap them.
+    assert _one(niger, ten=code)["Tenure"] == label
+
+
+@pytest.mark.parametrize("code,label", [(1, "owned"), (2, "owned"), (3, "rented_in"),
+                                        (4, "other_tenure"), (5, "use_right"), (6, "other_tenure")])
+def test_tenure_2014(niger, code, label):
+    assert _one(niger, t="2014-15", ten=code)["Tenure"] == label
+
+
+@pytest.mark.parametrize("code,certificate,system", [
+    (1, True, "freehold"), (2, True, "customary"), (3, True, None), (4, True, None),
+    (5, False, None), (9, None, None), (np.nan, None, None)])
+@pytest.mark.parametrize("t", OLD)
+def test_land_document(niger, t, code, certificate, system):
+    r = _one(niger, t=t, doc=code)
+    assert (None if pd.isna(r["PlotCertificate"]) else bool(r["PlotCertificate"])) == certificate
+    assert (None if pd.isna(r["TenureSystem"]) else r["TenureSystem"]) == system
+
+
+@pytest.mark.parametrize("code,label", [(1, "sandy"), (2, "loam"), (3, "clay"),
+                                        (4, "hardpan"), (5, "other"), (9, None)])
+@pytest.mark.parametrize("t", OLD)
+def test_soil(niger, t, code, label):
+    r = _one(niger, t=t, soil=code)
+    assert (None if pd.isna(r["SoilType"]) else r["SoilType"]) == label
+
+
+@pytest.mark.parametrize("rain,dry,dry2,expected", [
+    (5, 6, np.nan, False),          # rain-fed, no contre-saison source
+    (2, 6, np.nan, True),           # a well in the rainy season
+    (5, 1, np.nan, True),           # a river in the contre-saison
+    (7, 4, 2, True),                # contre-saison only, from a dam
+    (5, 5, 3, True),                # second contre-saison source a borehole
+    (5, 5, np.nan, None),           # "autre" contre-saison source: does not say
+    (6, 6, np.nan, None),           # "autre" rainy-season source
+    (7, 6, np.nan, None),           # non concerne in both seasons
+    (9, 6, np.nan, None),
+])
+def test_irrigated_2011(niger, rain, dry, dry2, expected):
+    r = _one(niger, rain=rain, dry=dry, dry2=dry2)
+    assert (None if pd.isna(r["Irrigated"]) else bool(r["Irrigated"])) is expected
+
+
+@pytest.mark.parametrize("main,other,second,expected", [
+    (5, 2, np.nan, False),          # rain, no other source
+    (1, np.nan, np.nan, True),      # a river
+    (4, 2, np.nan, True),           # a dam
+    (5, 1, 3, True),                # rain, and a borehole as well
+    (5, 1, 5, None),                # rain, and an "autre" source
+    (6, np.nan, np.nan, None),      # "autre"
+    (7, np.nan, np.nan, None),      # non concerne (parcel not worked)
+    (9, 9, 9, None),
+])
+def test_irrigated_2014(niger, main, other, second, expected):
+    r = _one(niger, t="2014-15", main=main, other=other, second=second)
+    assert (None if pd.isna(r["Irrigated"]) else bool(r["Irrigated"])) is expected
+
+
+@pytest.mark.parametrize("t,column,code", [
+    ("2011-12", "ten", 6), ("2014-15", "ten", 7), ("2011-12", "doc", 6), ("2014-15", "soil", 6),
+    ("2011-12", "rain", 8), ("2011-12", "dry", 7), ("2011-12", "dry2", 6),
+    ("2014-15", "main", 8), ("2014-15", "other", 3), ("2014-15", "second", 6),
+    ("2011-12", "ten", 1.5)])
+def test_a_code_outside_its_map_raises(niger, t, column, code):
+    with pytest.raises(ValueError, match="outside its map"):
+        _build(niger, ONE, t=t, **{column: code})
+
+
+def test_a_wave_without_maps_raises(niger):
+    src = pd.DataFrame([(1, 1, 1, 5000, 8000, 1)],
+                       columns=["passage", "f", "p", "est", "gps", "flag"], index=[100])
+    for col, value in ATTRS.items():
+        src[col] = value
+    with pytest.raises(ValueError, match="no ECVMA Section 1 code maps"):
+        niger.plot_features_for_ecvma("2018-19", src, pd.Series(["1"], index=[100]), COLMAP)
+
+
 def test_ecvma_and_ehcvm_frames_concat_and_round_trip_through_parquet(niger, tmp_path):
-    """GPSMeasured and MeasuredArea exist in two of four waves: the compiler's
-    concat must still serialise (pyarrow) with a Boolean flag."""
+    """A frame without GPSMeasured / MeasuredArea (the EHCVM waves until the
+    second ruling) concatenated with one that has them must still serialise
+    (pyarrow) with a Boolean flag."""
     old = _build(niger, [("1", 1, 1, 1, 5000, 8000, 1), ("2", 1, 1, 1, 5000, 8000, 9)])
     new = old.drop(columns=["MeasuredArea", "GPSMeasured"]).rename(
         index={"2011-12": "2018-19"}, level="t")
@@ -360,11 +477,25 @@ def test_section_2e_plot_key_corresponds_to_section_1(niger, wave):
 # --------------------------------------------------------------------------
 
 #: Served per ECVMA wave (cold build): rows; Area, MeasuredArea, GPSMeasured
-#: non-null; Area from the estimate.  2014-15 serves 5,630 of 5,634 parcels:
-#: four have no area and flag code 9, so every column is NA and the read's
-#: dropna(how='all') removes them.
+#: non-null; Area from the estimate.  All 5,634 2014-15 parcels are served
+#: since the Section 1 attributes (four with no area and flag code 9 carried
+#: no content before and were dropped by the read's dropna(how='all')).
 SERVED = {"2011-12": (6664, 6590, 3142, 6645, 3448),
-          "2014-15": (5630, 5526, 3708, 5615, 1818)}
+          "2014-15": (5634, 5526, 3708, 5615, 1818)}
+
+#: Section 1 attributes served per ECVMA wave (cold build, second ruling).
+SECTION_1_SERVED = {
+    "2011-12": {"Tenure": {"owned": 5371, "use_right": 915, "other_tenure": 240, "rented_in": 138},
+                "PlotCertificate": (457, 4913, 1294),
+                "TenureSystem": {"freehold": 182, "customary": 82},
+                "SoilType": {"sandy": 4706, "clay": 1019, "hardpan": 623, "loam": 307, "other": 7},
+                "Irrigated": (583, 6026, 55)},
+    "2014-15": {"Tenure": {"owned": 4876, "use_right": 563, "other_tenure": 98, "rented_in": 97},
+                "PlotCertificate": (298, 4578, 758),
+                "TenureSystem": {"customary": 122, "freehold": 56},
+                "SoilType": {"sandy": 4054, "clay": 783, "loam": 451, "hardpan": 334, "other": 4},
+                "Irrigated": (379, 5179, 76)},
+}
 
 
 def _warm_frame():
@@ -403,3 +534,21 @@ def test_served_ecvma_parcels():
     assert int(m.sum()) > 0 and new["GPSMeasured"].notna().any()
     assert (new.loc[m, "Area"] == new.loc[m, "MeasuredArea"]).all()
     assert new.loc[m, "GPSMeasured"].fillna(False).all()
+
+
+def _true_false_na(series):
+    return (int((series == True).sum()), int((series == False).sum()),  # noqa: E712
+            int(series.isna().sum()))
+
+
+@pytest.mark.requires_s3
+def test_served_section_1_attributes():
+    df = _warm_frame()
+    t = np.asarray(df.index.get_level_values("t"))
+    for wave, expected in SECTION_1_SERVED.items():
+        s = df.loc[t == wave]
+        for col in ("Tenure", "TenureSystem", "SoilType"):
+            assert s[col].value_counts().to_dict() == expected[col], (wave, col)
+        for col in ("PlotCertificate", "Irrigated"):
+            assert _true_false_na(s[col]) == expected[col], (wave, col)
+        assert s["SoilFertility"].isna().all()

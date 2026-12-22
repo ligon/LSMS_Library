@@ -5655,6 +5655,30 @@ which no longer declares =absent_physical_waves=.
   38 of the 39 are flagged unmeasured, so the rule never reads them; one is
   flagged measured and is served as a 0.0999 ha reading.  Not ruled; served
   as recorded (open question in the lane ledger).
+- *The 2011-12 French release swaps two tenure codes.*  =ecvmaas1_p1.dta='s
+  value labels on =as01q16= read 2 "prêt (gratuit)" and 4 "location".  The
+  French and English questionnaires (Q1.16: 1 Propriété, 2 Location, 3
+  Hypothèque (mise en gage), 4 Prêt (gratuit), 5 Autres), the English
+  release's labels (2 Rent, 4 Loan) and the data's own skip all say 2 is
+  rent and 4 a free loan: Q1.22, "En cas de location [ou d'hypothèque], quel
+  est le montant?", is answered by all 138 code-2 and 149 code-3 parcels and
+  by none of the 915 code-4 parcels (median 10,500 and 30,000 FCFA).  The
+  code map follows the questionnaire.  2014-15 renumbers (=AS01Q14=: 1
+  Propriété, 2 Copropriété, 3 Location, 4 Hypothèque, 5 Prêt, 6 Autres), and
+  there too only Location and Hypothèque answer the amount (=AS01Q22=).
+- *The land document is asked of owners only*: =as01q18= of Propriété (5,371
+  parcels; NA on the other 1,293 and one code 9), =AS01Q15= of Propriété and
+  Copropriété (4,876; NA on 758).
+- *The water questions differ between the waves.*  2011-12 asks the main
+  source in the rainy season (=as01q39=) and the main and second source in the
+  contre-saison (=as01q34a=, =as01q38a=); 2014-15 asks one main source
+  (=AS01Q31=, labelled "pendant l'hivernage"), whether another was used in the
+  campaign (=AS01Q35=) and which (=AS01Q36=).  A contre-saison-only garden is
+  seen as irrigated in 2011-12 through =as01q34a=; in 2014-15 only if its
+  source is named.  =Irrigated= is not comparable across the two waves.
+- *No soil-quality question in either wave.*  Neither ECVMA questionnaire
+  asks one (Section 1 asks soil type, topography and erosion), so
+  =SoilFertility= is NA in both.
 
 *The rule* is EHCVM's (=niger.py:plot_features_for_wave=) with the three
 ruled changes: =Area= is the GPS reading where the parcel is flagged measured
@@ -5664,35 +5688,84 @@ flagged measured, a 0 or decoded reading, or a clamped one); =GPSMeasured= is th
 flag (code 9 NA).  Both are optional and declared for Niger only; since the
 second ruling the EHCVM waves serve them from =s16aq45= / =s16aq47= (see
 "plot_features (GH #167)").
-=AreaSelfReported= is the clamped estimate.  Section 1 is not mapped to Tenure,
-TenureSystem, PlotCertificate, SoilType, SoilFertility or Irrigated: they are NA
-in both waves (open question: Section 1 asks tenure, soil and water, on codes
-that differ from EHCVM's =harmonize_*= tables).
+=AreaSelfReported= is the clamped estimate.
+
+*Section 1 attributes (ruled @ligon 2026-12-21: "map tenure, soil and
+irrigation from ECVMA Section 1. Use each wave's own codes and a code map,
+with NA only where the question was not asked").*  The maps are in =niger.py=
+(=ECVMA_SECTION_1= and the =ECVMA_*= maps beside it), one per question per
+wave on the wave's own codes, never the EHCVM =harmonize_*= tables, whose codes
+differ.  A code a map does not list raises.  Targets follow Niger's EHCVM maps
+by meaning:
+- =Tenure=: Propriété and Copropriété -> owned, Location -> rented_in, Prêt
+  gratuit -> use_right, Hypothèque (mise en gage) and Autres -> other_tenure
+  (EHCVM: Gage -> other_tenure); 9 manquant -> NA.
+- =PlotCertificate= from the land document: titre foncier, certificat
+  coutumier, attestation de vente and "autre document" -> True, aucun
+  document -> False; NA where the question was not asked (non-owners) and on
+  one code 9.  EHCVM's "Autre" (s16aq13 6) is NA; here code 4 says "autre
+  document", so it is a document.
+- =TenureSystem=: titre foncier -> freehold, certificat coutumier ->
+  customary; an attestation de vente, another document or none implies no
+  regime and is NA *although the question was answered*, as in EHCVM
+  (=harmonize_tenure_system=).  This is the one place the rule is not "NA
+  only where not asked".
+- =SoilType=: sableux, limoneux, argileux, glacis, autre -> sandy, loam, clay,
+  hardpan, other (the EHCVM =s16aq18= categories); 9 manquant -> NA.
+- =Irrigated=: True if any water source the wave asks is a cours d'eau, puits,
+  forage or barrage; False if the rainy-season (2014-15: main) source is rain
+  and there is no other (2011-12: contre-saison "non concerné"; 2014-15: no
+  other source used).  An "autre" source, non concerné and manquant do not say
+  whether the parcel is irrigated: NA.  All 71 2014-15 "non concerné" parcels
+  are not worked this season (=AS01Q38= 2).
+
+| | 2011-12 | 2014-15 |
+|-+-+-|
+| =Tenure= owned / use_right / other_tenure / rented_in | 5,371 / 915 / 240 / 138 | 4,876 / 563 / 98 / 97 |
+| =PlotCertificate= True / False / NA | 457 / 4,913 / 1,294 | 298 / 4,578 / 758 |
+| =TenureSystem= freehold / customary / NA | 182 / 82 / 6,400 | 56 / 122 / 5,456 |
+| =SoilType= sandy / clay / hardpan / loam / other / NA | 4,706 / 1,019 / 623 / 307 / 7 / 2 | 4,054 / 783 / 334 / 451 / 4 / 8 |
+| =Irrigated= True / False / NA | 583 / 6,026 / 55 | 379 / 5,179 / 76 |
+| =SoilFertility= | NA (not asked) | NA (not asked) |
+
+2011-12's NA =Irrigated= rows: 31 "autre" rainy-season source with no
+contre-saison one, 14 rain with an "autre" contre-saison source, 8 non
+concerné in both seasons, 2 "non concerné" with an "autre" contre-saison
+source.  2014-15's: 71 non concerné, 2 "autre", 2 manquant, 1 rain with an
+"autre" second source.
 
 *Served (cold build, private root):*
 
 | | 2011-12 | 2014-15 |
 |-+-+-|
 | Section 1 parcels (households) | 6,664 (2,339) | 5,634 (2,168) |
-| rows served | 6,664 | 5,630 |
+| rows served | 6,664 | 5,634 (5,630 before the Section 1 attributes) |
 | =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,708 / 1,818 / 104 |
 | flagged measured with no reading (code + zero) | 136 (39 + 97) | 207 (35 + 172) |
-| =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 15 |
+| =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 19 (15 of 5,630 before) |
 | =AreaSelfReported= | 6,499 | 5,460 |
 | =Area= median, max (ha) | 1.00, 98.40 | 1.17, 99.9998 |
 
-2014-15 serves 5,630 of 5,634 parcels: four carry flag code 9 and no area, so
-every column is NA and the read's =dropna(how='all')= removes them (as it
-removes one content-free 2018-19 parcel, before and after this change).  =v=
+2014-15 served 5,630 of 5,634 parcels until the Section 1 attributes were
+mapped: four carry flag code 9 and no area, so every column was NA and the
+read's =dropna(how='all')= removed them (as it removes one content-free
+2018-19 parcel).  They now carry tenure and soil, and all 5,634 are served.  =v=
 joins for every row.  2E correspondence (raw files): 5 of 2011-12's 6,011 2E
 parcel keys and 97 of 2014-15's 4,378 have no Section 1 row; of the 51 keys
 of 2014-15's split-off households (EXTENSION 2) in 2E, 47 are in Section 1.  On
 the served tables, 5 of 5,897 and 94 of 4,296 =crop_production= plot keys have
 no =plot_features= row.
 
-*Warnings every read of an ECVMA wave now carries.*  Site B: six
-=NullReadWarning=s, one per NA attribute above, naming [2011-12, 2014-15]
-(fatal under =LSMS_READ_STRICT=1=).  Site Q (lower tail of =Area=): 10 rows in
+*Warnings every read of an ECVMA wave now carries.*  Site B: one
+=NullReadWarning=, =SoilFertility=, naming [2011-12, 2014-15]; it was six (=Tenure=,
+=TenureSystem=, =PlotCertificate=, =SoilType=, =SoilFertility=, =Irrigated=)
+before the Section 1 attributes were mapped.  Under =LSMS_READ_STRICT=1= an
+ECVMA-only read (=plot_features(waves=['2011-12', '2014-15'])=, cold, private
+root) still raises =NullReadError=, now on =SoilFertility= (at =107c44110= it
+raised on =Tenure=); with =SoilFertility= declared =optional: true= it passes.
+That declaration is not made here: =optional:= is country-grain and would
+disarm Site B for the EHCVM waves, which do ask the question (=s16aq20=).
+Open question in the lane ledger.  Site Q (lower tail of =Area=): 10 rows in
 2011-12 and 8 in 2014-15; no upper-tail ECVMA row.  An all-waves frame now
 spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
 Site C's =ClusterIdentityWarning=.

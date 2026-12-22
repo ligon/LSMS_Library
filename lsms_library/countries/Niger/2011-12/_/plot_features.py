@@ -4,7 +4,8 @@ Source: the passage-1 parcel roster ecvmaas1_p1_en.dta (the English-labelled
 release of ecvmaas1_p1.dta; the data are identical, and 2011-12 plot_labor
 reads the French file).  One row per parcel; plot_id = "{as01q03}_{as01q05}",
 the key crop_production reads from section 2E.  hid is grappe*100+menage.
-The area rule, and 999999 decoded at the read, are in
+The area rule, the codes decoded at the read, and the code maps for tenure,
+the land document, soil and water source are in
 Niger/_/niger.py:plot_features_for_ecvma.
 """
 from pathlib import Path
@@ -25,7 +26,9 @@ hh = src['hid'].apply(lambda x: niger_i(x) if pd.notna(x) else pd.NA)
 
 df = plot_features_for_ecvma('2011-12', src, hh, dict(
     passage='passage', field_no='as01q03', parcel_no='as01q05',
-    area_est='as01q08', area_gps='as01q09', gps_measured='as01q13'))
+    area_est='as01q08', area_gps='as01q09', gps_measured='as01q13',
+    tenure='as01q16', document='as01q18', soil='as01q23',
+    water_rain='as01q39', water_dry='as01q34a', water_dry2='as01q38a'))
 
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2011-12"
 assert len(df) > 0, "plot_features 2011-12 produced no rows"

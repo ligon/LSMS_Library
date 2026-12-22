@@ -434,6 +434,107 @@ ECVMA_AREA_CODES = (999999, 999998)
 ECVMA_AREA_UNIT = 'square metres'
 
 
+#: Section 1 parcel attributes in the ECVMA waves (GH #2187; ruling @ligon
+#: 2026-12-21, "map tenure, soil and irrigation from ECVMA Section 1. Use each
+#: wave's own codes and a code map, with NA only where the question was not
+#: asked").  One map per question per wave, on the wave's own codes, never the
+#: EHCVM harmonize_* tables (whose codes differ).  A code a map does not list
+#: RAISES; a code mapped to None is served NA ("manquant", or an answer that
+#: does not say: the reason is beside each).  Targets follow Niger's EHCVM
+#: maps by meaning (categorical_mapping.org harmonize_tenure, harmonize_soil,
+#: harmonize_tenure_system).
+ECVMA_SECTION_1 = {
+    '2011-12': {
+        # as01q16.  The French release's value labels (ecvmaas1_p1.dta) read 2
+        # "prêt (gratuit)" and 4 "location": they are swapped.  The French and
+        # English questionnaires (Q1.16: 2 Location, 4 Prêt gratuit), the
+        # English labels of ecvmaas1_p1_en.dta (2 Rent, 4 Loan) and the data's
+        # own skip agree: Q1.22, the rent or pledge amount, is answered by all
+        # 138 code-2 and 149 code-3 parcels and by none of the 915 code 4.
+        'tenure': {1: 'owned', 2: 'rented_in', 3: 'other_tenure',   # 3 hypothèque (mise en gage)
+                   4: 'use_right', 5: 'other_tenure', 9: None},
+    },
+    '2014-15': {
+        # AS01Q14: 2 Copropriété -> owned (EHCVM 2021-22's 7 Co-propriétaire).
+        'tenure': {1: 'owned', 2: 'owned', 3: 'rented_in', 4: 'other_tenure',
+                   5: 'use_right', 6: 'other_tenure', 9: None},
+    },
+}
+#: The land document (2011-12 as01q18, 2014-15 AS01Q15; same codes), asked of
+#: owned parcels only (2011-12 Propriété, 2014-15 Propriété and Copropriété):
+#: NA on every other parcel, where it was not asked.
+ECVMA_DOCUMENT_CERTIFICATE = {1: True, 2: True, 3: True,   # titre foncier, certificat
+                              4: True,                      # coutumier, attestation de vente,
+                              5: False, 9: None}            # autre document; aucun document
+#: TenureSystem from the document, as Niger's EHCVM harmonize_tenure_system
+#: does: only a document that implies a regime is mapped.  An attestation de
+#: vente, another document or none says nothing about the regime: NA although
+#: the question was answered.
+ECVMA_DOCUMENT_TENURE_SYSTEM = {1: 'freehold', 2: 'customary', 3: None, 4: None,
+                                5: None, 9: None}
+#: Soil (2011-12 as01q23, 2014-15 AS01Q23; same codes): sableux, limoneux,
+#: argileux, glacis, autre -- the EHCVM s16aq18 categories.
+ECVMA_SOIL = {1: 'sandy', 2: 'loam', 3: 'clay', 4: 'hardpan', 5: 'other', 9: None}
+#: Water source codes that are an irrigation source: cours d'eau, puits,
+#: forage, barrage / retenue d'eau.
+ECVMA_IRRIGATION_SOURCES = (1, 2, 3, 4)
+
+
+def _ecvma_codes(t, src, column, allowed):
+    """``src[column]`` as nullable integer codes; a code outside ``allowed`` RAISES."""
+    codes = pd.to_numeric(src[column], errors='coerce')
+    bad = codes.notna() & ~codes.isin(list(allowed))
+    if bad.any():
+        raise ValueError(f'{t} plot_features: {column} holds code(s) '
+                         f'{sorted(set(codes[bad].tolist()))} outside its map')
+    return codes.astype('Int64')
+
+
+def _ecvma_map(t, src, column, code_map, dtype):
+    codes = _ecvma_codes(t, src, column, code_map)
+    kept = {k: v for k, v in code_map.items() if v is not None}
+    return codes.map(kept).astype(dtype)
+
+
+def _ecvma_irrigated(t, src, c):
+    """Irrigated from the wave's water-source questions; the two waves ask
+    different questions, so they are not comparable.
+
+    2011-12 asks the rainy-season main source (as01q39: 1-4 sources, 5 rain,
+    6 other, 7 non concerné, 9) and the contre-saison main and second sources
+    (as01q34a: 1-4, 5 other, 6 non concerné, 9; as01q38a: 1-4, 5 other, 9).
+    True if any is a source in ECVMA_IRRIGATION_SOURCES; False if the
+    rainy-season source is rain and the contre-saison one non concerné.
+    2014-15 asks one main source for the campaign (AS01Q31, the codes of
+    as01q39), whether another was used (AS01Q35: 1 yes, 2 no, 9) and which
+    (AS01Q36, the codes of as01q38a).  True if the main or second source is
+    an irrigation source; False if the main source is rain and no other was
+    used.  Every other answer (an "autre" source, non concerné, manquant)
+    does not say: NA.
+    """
+    water = list(ECVMA_IRRIGATION_SOURCES)
+    if t == '2011-12':
+        rain = _ecvma_codes(t, src, c['water_rain'], (1, 2, 3, 4, 5, 6, 7, 9))
+        dry = _ecvma_codes(t, src, c['water_dry'], (1, 2, 3, 4, 5, 6, 9))
+        dry2 = _ecvma_codes(t, src, c['water_dry2'], (1, 2, 3, 4, 5, 9))
+        true = rain.isin(water) | dry.isin(water) | dry2.isin(water)
+        false = (rain == 5) & (dry == 6)
+    elif t == '2014-15':
+        main = _ecvma_codes(t, src, c['water_main'], (1, 2, 3, 4, 5, 6, 7, 9))
+        other = _ecvma_codes(t, src, c['water_other_used'], (1, 2, 9))
+        second = _ecvma_codes(t, src, c['water_second'], (1, 2, 3, 4, 5, 9))
+        true = main.isin(water) | second.isin(water)
+        false = (main == 5) & (other == 2)
+    else:
+        raise ValueError(f'{t} plot_features: no ECVMA irrigation rule for this wave')
+    true = true.fillna(False).astype(bool)
+    false = false.fillna(False).astype(bool) & ~true
+    out = pd.Series(pd.NA, index=src.index, dtype='boolean')
+    out[false] = False
+    out[true] = True
+    return out
+
+
 def plot_features_for_ecvma(t, src, hh, colmap):
     """Build ``plot_features`` for one Niger ECVMA wave from Section 1 (GH #2187).
 
@@ -441,8 +542,10 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     2014-15 ``ECVMA2_AS1P1``), one row per parcel; ``hh`` is the household id
     already built from it with :func:`i` (2014-15 passes EXTENSION, GH #679).
     ``colmap`` names ``passage``, ``field_no``, ``parcel_no``, ``area_est``
-    (the farmer's estimate, m^2), ``area_gps`` (the GPS reading, m^2) and
-    ``gps_measured`` (was the parcel measured: 1 yes, 2 no, 9 missing).
+    (the farmer's estimate, m^2), ``area_gps`` (the GPS reading, m^2),
+    ``gps_measured`` (was the parcel measured: 1 yes, 2 no, 9 missing),
+    ``tenure``, ``document`` (the land document), ``soil`` and the wave's
+    water-source questions (:func:`_ecvma_irrigated`).
 
     Niger's EHCVM area rule (:func:`plot_features_for_wave`), with the three
     changes ruled for #2187 (@ligon 2026-12-21, option (a)):
@@ -461,8 +564,12 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     then the GH #327 clamp to (0, 1000] ha.  A positive reading on a parcel
     flagged unmeasured is not used, as in EHCVM.  ``AreaSelfReported`` is the
     clamped estimate.  ``AreaUnit`` is 'square metres' wherever ``Area`` is
-    served.  Section 1 is not mapped to Tenure, TenureSystem, PlotCertificate,
-    SoilType, SoilFertility or Irrigated: those are NA.
+    served.
+
+    Tenure, TenureSystem, PlotCertificate, SoilType and Irrigated come from
+    Section 1 through the wave's code maps (``ECVMA_SECTION_1`` and the
+    ``ECVMA_*`` maps beside it; second ruling 2026-12-21).  SoilFertility
+    stays NA: neither ECVMA questionnaire asks about soil quality.
 
     Passage 1 only (the roster is the passage-1 file; a row of another passage
     RAISES).  One row per parcel: a repeated ``(i, plot_id)`` RAISES.
@@ -501,8 +608,14 @@ def plot_features_for_ecvma(t, src, hh, colmap):
 
     plot_id = (src[c['field_no']].apply(tools.format_id).astype(str) + '_'
                + src[c['parcel_no']].apply(tools.format_id).astype(str))
+    if t not in ECVMA_SECTION_1:
+        raise ValueError(f'{t} plot_features: no ECVMA Section 1 code maps for this wave')
+    tenure = _ecvma_map(t, src, c['tenure'], ECVMA_SECTION_1[t]['tenure'], 'string')
+    tenure_system = _ecvma_map(t, src, c['document'], ECVMA_DOCUMENT_TENURE_SYSTEM, 'string')
+    certificate = _ecvma_map(t, src, c['document'], ECVMA_DOCUMENT_CERTIFICATE, 'boolean')
+    soil = _ecvma_map(t, src, c['soil'], ECVMA_SOIL, 'string')
+    irrigated = _ecvma_irrigated(t, src, c)
     na_str = pd.Series(pd.NA, index=src.index, dtype='string')
-    na_bool = pd.Series(pd.NA, index=src.index, dtype='boolean')
     df = pd.DataFrame({
         't':                t,
         'i':                hh.values,
@@ -512,12 +625,12 @@ def plot_features_for_ecvma(t, src, hh, colmap):
         'AreaSelfReported': clamp(est_ha).astype('float64').values,
         'MeasuredArea':     measured.astype('float64').values,
         'GPSMeasured':      gps_measured.values,
-        'Tenure':           na_str.values,
-        'TenureSystem':     na_str.values,
-        'PlotCertificate':  na_bool.values,
-        'SoilType':         na_str.values,
-        'SoilFertility':    na_str.values,
-        'Irrigated':        na_bool.values,
+        'Tenure':           tenure.values,
+        'TenureSystem':     tenure_system.values,
+        'PlotCertificate':  certificate.values,
+        'SoilType':         soil.values,
+        'SoilFertility':    na_str.values,     # not asked in either ECVMA wave
+        'Irrigated':        irrigated.values,
     }).set_index(['t', 'i', 'plot_id'])
     if not df.index.is_unique:
         raise ValueError(f'{t} plot_features: {int(df.index.duplicated().sum())} repeated '
