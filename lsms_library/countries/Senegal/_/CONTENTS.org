@@ -1789,7 +1789,11 @@ fit in its row's harvest unit =u=, where that names a unit, flagged
 =u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
 stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 3,479
 sales; 3,472 borrow their row's harvest unit (no sale has a =Unit_sold=) and 3,457 are
-admitted, so the sale fit prices 0 -> 3,463 sales.  7 have no unit to borrow.  They cannot
-be checked against a recorded sale unit.  A seeded 10% household holdout of the fit puts
+admitted, so the sale fit prices 0 -> 3,463 sales.  7 have no unit to borrow.  The file
+records the sold unit =s16cq16b= on all 3,470 sales with =s16cq16a= > 0, and this script
+does not read it.  It differs from the harvest unit on 2,512 of the 3,463 sales that carry
+both (72.5%), which the fit prices in a unit the seller did not use (read at =9eb621346=,
+unit codes compared; one code list serves both questions). Reading =s16cq16b= as =Unit_sold=
+is the follow-up (ledger question Q2210-11).  A seeded 10% household holdout of the fit puts
 47.8% of 251 held-out borrowed sales within 1.25x.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
