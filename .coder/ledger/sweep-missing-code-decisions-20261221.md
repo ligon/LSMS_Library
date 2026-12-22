@@ -258,6 +258,14 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   private root: the 41 test files development added or changed since the base,
   the issue test files and every test file this branch edits (`mcd-mrg2`, 58
   files): 1,681 passed, 4 skipped, 0 failed.
+- Every other test file (`mcd-t8`, the 350 files not in t6, at `90cc5989f`,
+  warm root): 13,823 passed, 946 skipped, 9 xfailed, 1 xpassed, 3 failed, all
+  data pins the decodes move: Niger 2021-22 survey-kg screen rows judged
+  (9,020 -> 9,019), GhanaSPS `food_quantities` kilograms and `unit` rung
+  (1,438,671.82 -> 1,438,581.19; 281,085 -> 281,084), Panama 2008
+  `food_prices` `kgprice` / `unitvalue` rows (483,661 -> 483,660).  Re-pinned
+  in `f425c6609` (`mcd-t9`, those three files: 60 passed).  With t6 this
+  covers every `tests/test_*.py` (889 files).
 - Mutants (`out/mcd-mut1/mutants.txt`): for each of the 20 countries, dropping
   its first #2161 decision fails the manifest test AND that country's synthetic
   decode; #2059 (code shifted by one), #2060 (`when:` removed) and #2062 (code
