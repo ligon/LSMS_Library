@@ -8198,16 +8198,15 @@ file (=_/missing_codes.yml=):
   =enterprise_income.profits= 9,998 are arithmetic with no source cell.
 - =food_acquired.Expenditure= 999 (=CEB07=, the purchased value at home, 2018-19
   =GSEC15B.dta= and 2019-20 =HH/gsec15b.dta=, census ranks 216 and 217, 1 cell
-  each): decoded on the maintainer's ruling of 2026-12-21, which also approved
-  regenerating =tests/fixtures/uganda_baseline.json= (the food tables' pin).  The
-  purchase is =CEB07= + =CEB09= summed with =min_count=1=; =CEB09= is blank on both
-  rows, so the purchase =Expenditure= is NA and the row stays on its quantity (3).
-- The two =CEB07= 999s read as real values: both are item 124, unit 85, quantity
-  3, so 333 a unit, while the other households' purchases of that item and unit
-  run 350-500 (2018-19, 10th to 90th percentile, median 500, 321 rows) and
-  330-500 (2019-20, 333 rows).  By the rule the maintainer applied to Panama and
-  GhanaLSS (a 999 inside its peers' range is served as recorded) they would be
-  served.  Decoded as ruled, and flagged for confirmation.
+  each) is served as recorded.  PR #2248 decoded it on the ruling of 2026-12-21;
+  the maintainer reversed that on 2026-12-22 (GH #2161, "served as recorded, by
+  item 10's rule": a value inside its peers' range is served), and the two
+  decisions are removed.  Both cells are item 124, unit 85, quantity 3, so 333 a
+  unit, while the other households' purchases of that item and unit run 350-500
+  (2018-19, 10th to 90th percentile, median 500, 321 rows) and 330-500 (2019-20,
+  333 rows).  =tests/fixtures/uganda_baseline.json= returns to the content hashes
+  it held before the decode (=2018-19/_/food_acquired=, =2019-20/_/food_acquired=,
+  =var/food_acquired=).
 - NOT decoded: =nutrition= values and =shocks.Onset= are computed.
 - =tests/test_nonfood_expenditures_schema.py= pins the 2019-20 non-food total; it
   moves by the decoded 9,999.

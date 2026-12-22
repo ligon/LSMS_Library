@@ -8,7 +8,9 @@ the asset ages, ruled on 2026-12-22 ("check each, decode if code"): 99 is
 decoded in six country-waves and kept in Nigeria's three.  Item 10 of the
 2026-12-21 rulings serves values that read as real; applied to Niger's
 community prices on 2026-12-22, a 999 g reading is served and only two
-non-gram cells keep a (conditional) decode.  Each
+non-gram cells keep a (conditional) decode.  The same rule, ruled on the
+evening of 2026-12-22, serves Uganda's two food ``CEB07`` 999s as recorded
+(``SERVED_AS_RECORDED``).  Each
 candidate was traced to one source variable; the decision is keyed there.
 Candidates that are not one source variable (computed values, sums that
 read a blank as 0, row positions) are listed in each country's CONTENTS
@@ -89,8 +91,6 @@ MANIFEST = [
     ('Uganda', '2011-12/Data/AGSEC3A.dta', 'a3aq36', {9999: 1}),
     ('Uganda', '2009-10/Data/AGSEC3A.dta', 'a3aq39', {999: 1}),
     ('Uganda', '2019-20/Data/HH/gsec15c.dta', 'CEC05', {9999: 1}),
-    ('Uganda', '2018-19/Data/GSEC15B.dta', 'CEB07', {999: 1}),
-    ('Uganda', '2019-20/Data/HH/gsec15b.dta', 'CEB07', {999: 1}),
     ('Malawi', '2004-05/Data/sec_i.dta', 'i07a', {999: 1}),
     ('Malawi', '2004-05/Data/sec_m1.dta', 'm05a', {999999: 6}),
     ('Malawi', '2010-11/Data/Full_Sample/Household/hh_mod_l.dta', 'hh_l05', {999999: 34}),
@@ -455,3 +455,43 @@ def test_niger_community_prices_serve_999_grams():
     got = at.groupby(['t', 'u']).size().to_dict()
     assert got == {('2011-12', 'Gramme'): 19, ('2014-15', 'Gramme'): 8}, got
     assert not flat['Quantity'].isin([9998, 9997]).any()
+
+
+# Served as recorded by the maintainer's ruling of 2026-12-22 on #2161 (item
+# 10's rule: a value inside its peers' range is served).  PR #2248 had shipped
+# a decision for each; they are removed.  (country, file, variable, code,
+# cells holding the code in the held file)
+SERVED_AS_RECORDED = [
+    ('Uganda', '2018-19/Data/GSEC15B.dta', 'CEB07', 999, 1),
+    ('Uganda', '2019-20/Data/HH/gsec15b.dta', 'CEB07', 999, 1),
+]
+
+
+@pytest.mark.parametrize('country,file,var,code,cells', SERVED_AS_RECORDED)
+def test_served_as_recorded_has_no_decision(country, file, var, code, cells):
+    """No shipped decision lists the code on the variable, and the decode
+    returns it unchanged."""
+    spec = mc.country_specs(country).get(file)
+    decisions = () if spec is None else spec.decisions
+    assert not [d for d in decisions
+                if d.variable.casefold() == var.casefold() and code in d.codes], (country, file, var)
+    if spec is None:
+        return
+    cols = {d.variable for d in decisions} | {d.when['variable'] for d in decisions if d.when}
+    raw = pd.DataFrame({c: [1.0] for c in cols | {var}})
+    raw[var] = [float(code)]
+    out, _, _ = mc.decode(raw, country, file)
+    assert out[var].tolist() == [float(code)]
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country,file,var,code,cells', SERVED_AS_RECORDED)
+def test_served_as_recorded_held_cells(country, file, var, code, cells):
+    from lsms_library.local_tools import get_dataframe
+    path = countries_root() / country / file
+    native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    served = get_dataframe(path, convert_categoricals=False)
+    col = mc._column(native, var)
+    hit = native[col].eq(code)
+    assert int(hit.sum()) == cells, (country, file, var)
+    assert served[col][hit].eq(code).all(), (country, file, var)
