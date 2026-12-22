@@ -147,10 +147,15 @@ recorded value and the row held it.  It now counts as a sale row (A5 W2
 
 **Q6 (coordination, not a ruling): two open branches pin what #1959 moves.**
 `git merge-tree` is clean against both, but their tests fail after merge
-(MEASURED at this head `b9e2d145d`, step `efu-tcd`: crop-disposition's diff
-applied, `test_crop_disposition.py -k Ethiopia` 1 failed
-(`test_I3_sold_identity`), 11 passed; crop-kg's key scan, its reviewed list
-read from `3289bf812`, finds exactly `birr-plus-decimal` unreviewed):
+(measured at `b9e2d145d`, step `efu-tcd`, with crop-disposition's diff
+applied: `test_crop_disposition.py -k Ethiopia` gives 1 failed
+(`test_I3_sold_identity`) and 11 passed.  The first assertion fails:
+`len(missing) == ETHIOPIA_SALES_NOT_IN_CP`, 5 against 6, with no W2 key
+left, so the W2 sale it no longer finds is the 0-Birr Sorghum.  The later
+Birr and kilogram comparisons were not reached.  Their failure, below, is
+expected from reading the code and was not measured.  Crop-kg's key scan,
+using the reviewed list read from `3289bf812`, finds exactly
+`birr-plus-decimal` unreviewed):
 - `sweep/crop-disposition-20261221` (`b1523456b`, still so at `547c651f5`),
   `tests/test_crop_disposition.py::TestServedEthiopia::test_I3_sold_identity`
   compares crop_disposition's section 11 sale with crop_production's.
@@ -170,6 +175,22 @@ read from `3289bf812`, finds exactly `birr-plus-decimal` unreviewed):
   seller's own answer, BIRR plus its decimal, not an estimate from other
   households.  `sale-quantity-in-sale-unit` and `sect12-q7-zero-sold` do not
   list `Value_sold`, so the scan does not see them.
+
+**Q7 (unexplained test failure, not a ruling): `test_sample.py` lost
+Ethiopia's 2018-19 once.**  In one of three full-sequence sweeps at head
+(`efu-sweep`, `30f62d970`), `TestSample::test_covers_all_waves_Ethiopia` and
+`test_covers_all_waves_Ethiopia_2018_19` saw a `sample()` frame without
+2018-19.  Two more full sweeps at `acc34554f`, a fresh-root rerun of the
+`requires_s3` part, and the file alone all passed; base ran once and passed.
+This branch does not change `sample` (frame-equal), and the root's parquet is
+complete afterwards.  The likely cause is concurrent xdist workers
+cold-building `sample` in one root, but the transient frame was not caught,
+so that is not shown.
+- Options: (a) ship, with the record; (b) hold for a `-n 1` reproduction.
+- Recommendation: (a).  The failure did not recur, and a race on the shared
+  root would not be this branch's.
+- Cost of (b): a loop of the same sequence at `-n 3` until it fails, then
+  `-n 1`; about 25 minutes per run on a loaded node.
 
 **Q4 (GH #1959 (d)): the issue names one W1 Q7 = 0 line; the file has two.**
 Both are served as 0 kg (one Farm-level, one W1 section 12 Q3 harvest row),
@@ -268,7 +289,14 @@ bare and with the shipped table).  `crop_production` 98,350 rows.
 - Mutants (`mut2156.py`, step `efu-m2156` at `207218c73`): unpadded codes,
   zone code alone, hook skips namespacing, agriculture-only rows keep the bare
   code, EA-prefix check silent, a household with two keys kept -- 6 / 6
-  KILLED.
+  KILLED.  Four by a data-free test that passes unmutated (`n1`, `n2`
+  `test_zone_key_pads_both_codes`; `n5`
+  `test_a_key_that_is_not_the_ea_prefix_raises`; `n6`
+  `test_a_household_with_two_keys_raises`).  The other two, `n3` and `n4`, by
+  the build's own EA-prefix guard: the `served` fixture raises
+  `ValueError` (2013-14: 5,262 and 1 rows), so the data tests error.
+  Neither kill rests on the two tests that were red at that commit (the
+  2021-22 pin and test_1120, fixed in `b9e2d145d`).
 
 #### GH #1959 (`out/efu-h1959a` / `efu-h1959b`, #2133 + #2156 + the #1959 diff)
 
@@ -334,12 +362,22 @@ Base for the crop tables is `out/efu-h2133a` (`crop_production` does not read
 ---
 ### Phase 3 — verification (fill at task end)
 
-Head built and tested: `4c4b38ae6` (the #1959 commit).  The two later commits,
-`601590370` (CONTENTS entries moved off the end of the file) and `30f62d970`
-(a data-free test case, CONTENTS and ledger text), move no hash: 0 / 559
-`_table_cache_hash`, 0 / 2,345 `Wave._input_hash`, 0 / 45 btf, 0 / 38 fwimp
-(`efu-hhead` vs `efu-hh3`).  Four commits, not three: the CONTENTS move and the
-blank-KILOS test are corrections made after the #1959 commit was published.
+Cold build, table comparison and base-vs-head hash probe ran at `4c4b38ae6`
+(the #1959 commit), which is the last commit to touch code.  Seven commits
+in all: one per issue (`857a5ebc2` #2133, `207218c73` #2156, `4c4b38ae6`
+#1959), then four corrections.  Each correction is a new commit because a
+published commit is never amended:
+- `601590370` moves this lane's three CONTENTS entries off the end of the file
+  (a merge conflict with crop-disposition).
+- `30f62d970` adds a blank-KILOS case to the rules test (mutant `g3`) and
+  names the 0-Birr fill and the Q3 counts.
+- `b9e2d145d` sets the 2021-22 District pin to 94 and gives the 1120 fixture
+  EA ids that begin with their zone.
+- `acc34554f` is this ledger.
+No hash moves after `4c4b38ae6`: 0 / 559 `_table_cache_hash`, 0 / 2,345
+`Wave._input_hash`, 0 / 45 btf and 0 / 38 fwimp, `4c4b38ae6` -> `30f62d970`
+(`efu-hhead` vs `efu-hh3`) and `30f62d970` -> `acc34554f` (`efu-hh3` vs
+`efu-hh4`).
 
 - **Full cold build, base `8034b77db` vs head** (`efu-base` vs `efu-final`,
   `cmp_tables.py`, 35 tables and calls): 24 frame-equal (every other
@@ -366,7 +404,9 @@ blank-KILOS test are corrections made after the #1959 commit was published.
   rules test and it and a second form (`g3b`) are KILLED there
   (`mut1959b.py`); `s6_inputs_drop_grams` SURVIVED and is equivalent: the
   `inputs` selection keeps any line with KILOS recorded, so the grams cannot
-  change membership (a blank KILOS stays blank either way).  A mutant
+  change membership (a blank KILOS stays blank either way).  So the grams
+  read in `inputs_sale_quantity_in_sale_unit` is dead for membership; it
+  only makes `_q` the quantity the build fills.  A mutant
   removing the served-line mask from the §11 fill was not run: equivalent
   (an unserved line's value is already blanked, so nothing is filled there).
 - **Tests**:
@@ -382,17 +422,27 @@ blank-KILOS test are corrections made after the #1959 commit was published.
     (pin 94; fixture ids `'0401E'` / `'0401N'`, District asserted as
     `'0401'`); those two files then 46 passed (`efu-tfix`).  The #2156 commit
     had run its own file data-free only, which is how the pin went unmeasured.
-  - `test_a5_sale_above_harvest.py` whole file: 50 passed.
+  - **Green at `acc34554f`** (step `efu-final2`, the same selection, COLD
+    private root, `-n 4 --dist=loadfile`): 1,876 passed, 4 skipped, 1
+    xfailed, 0 failed.  The fourth skip is
+    `test_gh1038_ethiopia_interview_date_na.py::test_warm_interview_date_has_no_placeholder`,
+    which skips when no `var/interview_date.parquet` is cached (the root was
+    cold; `efu-final` had built first).
+  - `test_a5_sale_above_harvest.py` whole file: 50 passed at `4c4b38ae6` and
+    again at `acc34554f`.
   - Content sweep, files not named for Ethiopia that read Ethiopia or the sale
     columns (`rg -l Ethiopia tests | xargs rg -l 'Quantity_sold|...'`, 23
     files; `tsweep.sh`) at `30f62d970`: data-free 2,012 passed, 2 skipped;
     `requires_s3 -k Ethiopia` 61 passed, 3 skipped.  The first `requires_s3`
-    run failed twice in `test_sample.py` (Ethiopia's `sample()` frame lacked
-    2018-19); NOT reproduced: rerun in a fresh root passed, `test_sample.py -k
-    Ethiopia` alone passed at head and base, the base sweep passed (2,003 / 40
-    passed), the flaked root's `var/sample.parquet` holds all five waves with
-    a five-wave manifest, and `sample` is frame-equal base vs head.  Recorded,
-    not explained.
+    run (`efu-sweep`) failed twice in `test_sample.py`: Ethiopia's `sample()`
+    frame lacked 2018-19.  Full sequence (data-free part, then `requires_s3`,
+    one root): head failed 1 of 3 runs (`efu-sweep` at `30f62d970`;
+    `efu-sweep2` and `efu-sweep3` at `acc34554f` passed, 2,012 + 61 each);
+    base failed 0 of 1 (`efu-sweep-b`, 2,003 + 40).  The `requires_s3` part
+    alone in a fresh root passed at head (61) and base (40), and so did
+    `test_sample.py -k Ethiopia` alone at both.  The failed root's
+    `var/sample.parquet` holds all five waves under a five-wave manifest, and
+    `sample` is frame-equal base vs head.  Unexplained: see Q7.
   - `rg -l CONTENTS.org tests`: `test_no_build_input_in_contents_org.py`,
     `test_notes.py`, `test_pr_docs_lane.py` ran in the sweep's data-free part.
 - **Merge-tree at `b9e2d145d`**: clean against development `094e4e68c` (the
@@ -464,7 +514,9 @@ condition is met only by Tanzania 2020-21's `Mbozi`, recommend not.  Q2 a blank
 KILOS beside GRAMS stays blank (15 lines, 3.385 kg).  Q3 a sale quantity in
 another unit with no value is not served (at most 10 lines).  Q5 one W2 row is
 filled beside a recorded 0 Birr.  Q6 crop-disposition's `test_I3_sold_identity`
-and crop-kg's reviewed-key scan fail after merge with this branch.
+and crop-kg's reviewed-key scan fail after merge with this branch.  Q7
+`test_sample.py` lost Ethiopia 2018-19 in 1 of 3 full sweeps at head (0 of 1
+at base); unexplained.
 
 ### Draft close comments (NOT posted)
 
