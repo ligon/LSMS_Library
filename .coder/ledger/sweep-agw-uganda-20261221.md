@@ -635,24 +635,47 @@ colmap. The whole unit tier was not run until this round.
   `test_coverage_matrix.py::test_ghanalss_food_prices_grades_against_its_verdicts`;
   at 43% with `-n 10`, gw9 running
   `test_purchase_gap_valuation.py::TestQuantityRuleDelivered::test_the_ehcvm_rounds[Burkina_Faso-2018-19]`.
-  The kernel log shows no OOM kill in either run. The second test, run
+  The kernel log shows no OOM kill in either run. The Burkina test, run
   alone with credentials and the same `--timeout=600 --timeout-method=thread`,
   hit the timeout at 10:04 wall time (peak RSS 2.1 GB): pytest-timeout's
   thread method ends the process, which xdist reports as a crashed node.
-  Those are cold credentialed builds of Burkina Faso and GhanaLSS, tables
-  this branch does not touch (its hash moves are Uganda only); CI's unit
-  tier skips them. Logs: `out/agwu-mdev2/unit-run1-oom.log` (misnamed: not
-  an OOM), `unit-run2-creds.log`, `unit.log`.
+  Only that one of the four lost workers was probed; the GhanaLSS one and
+  the two whose test xdist did not name are inferred to be the same. Both
+  named tests are cold credentialed builds of countries this branch does
+  not touch (its hash moves are Uganda only). The credential-free unit tier
+  skips them; `pr-data-validation` runs them and passed them at
+  `281fe4d21`; `test_purchase_gap_valuation.py` passed with credentials
+  and no timeout flag in the `d84f5ee6d` merged tree, and again in the run
+  below. Logs: `out/agwu-mdev2/unit-run1-oom.log` (misnamed: not an OOM),
+  `unit-run2-creds.log`, `unit.log`.
 - Same merged code (a second clone, `6795340e3`, same parents), with
   credentials (step `agwu-mdev2bb`): a cold build of all 28 Uganda tables
   is frame-equal to the head's (`agwu-f2`); `test_uganda_invariance`,
   `test_gh849`, `test_gh2146`, `test_gh2230`, `test_gh2182` and `test_gh2183`
   170 passed (their data-gated tests included); invariance 62/62 PASSED.
+- Credentialed, every `tests/test_*uganda*.py` (87 files: the colmap
+  consumers gh1198, gh1204 -- edited on both sides and auto-merged --,
+  gh1281 x2, gh2151, gh842, `uganda_99999`, `uganda_intercropped`,
+  `uganda_sold_unit` among them) plus `test_schema_consistency`,
+  `test_derivations`, `test_feature_vocabulary`,
+  `test_feature_required_index`, `test_no_v_join_declarative`,
+  `test_build_transform_hash`, `test_gh2076_working_age`,
+  `test_coverage_matrix` and the whole of `test_purchase_gap_valuation.py`,
+  on the `6795340e3` clone (warm Uganda root), `-n 12 --dist=loadfile`, no
+  `--timeout`, nothing else on the hold: **2,326 passed, 17 skipped, 0
+  failed** in 15.9 min; invariance 62/62 PASSED. The Burkina EHCVM test that
+  lost a worker above passed here.
 - No hashed file moved (tests only), so the hash probe at `c0b6754d1`
   stands.
-- `git merge-tree` against GitHub `development` `568143654` and every lane
-  branch `origin/sweep/*-2026122[012]`: clean. `git diff --check
+- `git merge-tree` against GitHub `development` `568143654` (still the tip
+  at 2026-12-22 07:10 PST) and every lane branch
+  `origin/sweep/*-2026122[012]`: clean. `git diff --check
   8034b77db...HEAD`: clean.
+- Disclosure: `81a235d73`'s message names PR #2243 and "the #2230 commit"
+  bare (no closing keyword); published, not amended. A commit in this round
+  printed git's gc warning for the shared clone ("run 'git prune'", remove
+  `.git/worktrees/agw-uganda/gc.log`); not acted on, as it touches the
+  shared object store.
 
 ## PR body (final draft, after the rulings of 2026-12-21 -- not posted)
 
@@ -720,7 +743,8 @@ column, so the fixtures now synthesize it and the rule is unchanged (no
 assertion relaxed). The gh1590, yield_kg and _get_kg_factors lines in the
 log were warnings, not failures. Whole unit tier on this branch merged with
 development 568143654, no credentials as on CI: 21,246 passed, 6,612
-skipped, 0 failed. Details: the ledger's "Round 1 CI".
+skipped, 0 failed; with credentials, every Uganda test file plus the lane's
+list: 2,326 passed, 0 failed. Details: the ledger's "Round 1 CI".
 
 Follow-ups: once #2235 merges, add Uganda to `ISA_FLAG_COUNTRIES` in
 tests/test_gh2184_work_flag_dtype.py and reword that PR's `working_age`
