@@ -4,7 +4,8 @@ Uganda's optional ``plot_inputs.Value_purchased`` (PR #2206, monetary) is extend
 more payments the files record beside a purchase: Niger EHCVM s16bq09c ("16B.09c", the CFA
 paid for the input bought, both waves) and Mali 2017-18 s11cq13 ("Montant payé pour ces
 semences", seed rows).  Served as recorded: monetary, never masked with the quantity
-sentinels, and never a reason to serve a row.
+sentinels, and never a reason to serve a row.  Ruling P8 adds Mali 2017-18 s7bq09c, on the
+s7b purchase's own Farm-level rows (tests/test_gh2214_mali_farm_level_purchase.py).
 
 ``TestConfig`` and ``TestFinalize`` read no survey file.  ``TestOracle`` (``requires_s3``)
 compares the served column with the source files; it pins no count.
@@ -111,6 +112,8 @@ class TestOracle:
                                 convert_categoricals=False)
             value = pd.to_numeric(raw["s11cq13"], errors="coerce")
             gate = pd.Series(True, index=raw.index)
+            # Ruling P8: the s7b value rides on Farm-level rows, oracled in its own file.
+            served = served[served.index.get_level_values("plot_id") != "Farm-level"]
         return dict(country=country, wave=wave, served=served, value=value, gate=gate)
 
     def test_the_served_total_is_the_recorded_total(self, cell):

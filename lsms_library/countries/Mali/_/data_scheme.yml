@@ -368,8 +368,11 @@ Data Scheme:
     # Purchased / Quantity_purchased come from the household input-purchase
     # roster (s2d / s7b, HH grain) for fertilizers, and from the seed module's
     # paid-for question (s11cq12) in 2017-18; organic-fertilizer Purchased is
-    # also derivable from the plot-level acquisition mode ('Achat').  Improved
-    # is set on seed rows (s1eq04 / s11cq10).
+    # also derivable from the plot-level acquisition mode ('Achat').  2017-18's
+    # s7b is served once, on its own plot_id='Farm-level' row per (i, input),
+    # never on plot rows (GH #2214, ruling P8 2026-12-21); 2014-15's s2d is
+    # still copied onto each applied plot row.  Improved is set on seed rows
+    # (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
@@ -407,7 +410,8 @@ Data Scheme:
       type: str
       optional: true
     # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
-    # column): 2017-18 seed rows only, s11cq13 "Montant payé pour ces semences".
+    # column): 2017-18 seed rows, s11cq13 "Montant payé pour ces semences", and
+    # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8).
     # Served as recorded; monetary (`currency._DEFAULT_MONETARY`).
     Value_purchased:
       type: float

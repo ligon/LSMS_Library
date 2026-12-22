@@ -4494,6 +4494,35 @@ finalizer; the household input roster's value =s7bq09c= is a separate ruling (P8
 =Quantity_purchased= stays NA on seed rows.
 
 
+* 2026-12-21 -- 2017-18 =plot_inputs=: the s7b purchase on its own Farm-level row (GH #2214, ruling P8)
+
+*The idiosyncrasy.*  EAC-I 2017-18 asks the input purchase once per household and TYPE, in
+=eaci17_s07bp2.dta= (s7b): bought? (=s7bq02=), quantity and unit (=s7bq09a= / =s7bq09b=) and
+value (=s7bq09c=).  It records no plot; applications are asked per plot in s7d.  The script
+copied the household total of each input onto every plot row that applied it, so a sum of
+=Quantity_purchased= over plots counted one purchase once per plot.
+
+*What changed* (ruling P8, coordinator 2026-12-21, on #2214).  The s7b purchase is served once,
+on ONE =plot_id='Farm-level'= row per =(i, input)= (=mali.FARM_LEVEL=, the marker the EHCVM s16b
+rows of 2018-19 and 2021-22 use), carrying =Purchased=, =Quantity_purchased= and
+=Value_purchased= (=s7bq09c=, CFA, monetary).  The row has no application (=Quantity= NA) and no
+unit, and the finalizer's content rule keeps it only where something was bought or a quantity
+recorded.  A plot row keeps its application and its own answers (seed =s11cq12=, organic
+=Achat=).  Measured cold, 2017-18, before (commit =3503da60c=) and after:
+- 12,816 Farm-level rows added (Manure 3,326, Urea 2,611, Herbicide 1,791, Other inorganic
+  1,399, DAP 1,103, Compost 975, Pesticide 796, NPK 441, Fungicide 274, Other organic 58, Other
+  phytosanitary 42); rows 128,313 -> 141,129.  1,295 of them match no applied plot row (525
+  with a quantity): purchases applied on no plot, which were not served before.
+- The 128,313 plot rows keep their index; 37,318 lose the copied =Purchased= and 11,226 the
+  copied =Quantity_purchased= (37,602 either).  No other cell moves.
+- =Quantity_purchased= summed: 266,461 over 2,070 households before, 109,720 over 2,273 after.
+  109,720 is s7b's own total, and each of the 2,273 households matches its s7b total.
+- =Value_purchased= on the Farm-level rows: 255,661,555 CFA, s7b's total.
+- Residual: =s7bq09b= (the purchase unit) is not served, and 5 =(i, input)= groups sum lines
+  recorded in different units.  2014-15's s2d purchase is still copied onto applied plot rows
+  (=2014-15/_/plot_inputs.py:223=); P8 names 2017-18 only.
+
+
 * 2026-11-10 -- current served-strata source trace (GH #1577)
 
 Source-only trace at =c8e378920968fde414767855186e64f5e36f54bb=; no data,
@@ -5127,8 +5156,8 @@ question, then a quantity per type -- so the rows follow the EAC-I convention (#
   plot_features' 2018-19 keys, in 3,215 households.  =crop= is =(not crop-specific)=.
 - =Purchased=, =Quantity_purchased=, the gift carriers, =Improved=, =Input_native= and
   =input_code_native= are NA on these rows: s16a asks no purchase, and nothing from s16b is
-  joined (the 2017-18 EAC-I script does join its household s7b purchase onto plot rows; that
-  is not copied).
+  joined (the 2017-18 EAC-I household s7b purchase is on its own Farm-level rows since GH #2214
+  P8, above; that is not copied).
 
 Built by =mali.ehcvm_parcel_inorganic_inputs= and =mali.ehcvm_plot_inputs_with_parcels=, called
 from =2018-19/_/plot_inputs.py=; =plot_inputs_finalize= is not used (EAC-I missing codes,
