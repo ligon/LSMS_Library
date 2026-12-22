@@ -6039,8 +6039,35 @@ file (=_/missing_codes.yml=):
   =Series.mask= treats an NA condition as a match, so the former
   =mask(h > 0, True).mask(h == 0, False)= served every blank as False (base:
   4,187-4,591 persons per activity and wave, most of them members under 7).
-  W4-W5 read their own yes/no dummies (=s4q05=, =s4q08=, =s4q12=) through
-  =_yesno_bool=, unchanged here.
+  W4-W5 ask a per-activity screen (=s4q05=, =s4q08=, =s4q12=, 1 = yes, 2 = no),
+  so there False is its "no" alone and a blank screen serves NA; it used to
+  serve False through =_yesno_bool= (the same =mask= reading), and now reads
+  =_yesno_bool_col=.  The dummies are =boolean= (nullable) throughout.
+  Measured cold, base against head (True / False / NA; NA equals the blank or
+  decoded answers in every cell):
+
+  | dummy | wave | base | head |
+  |-
+  | =farm_work= | 2011-12 | 7,502 / 11,362 / 0 | 7,501 / 6,841 / 4,522 |
+  | | 2013-14 | 7,079 / 16,706 / 0 | 7,079 / 12,171 / 4,535 |
+  | | 2015-16 | 7,136 / 16,257 / 0 | 7,135 / 12,070 / 4,188 |
+  | | 2018-19 | 6,837 / 22,666 / 0 | 6,837 / 16,332 / 6,334 |
+  | | 2021-22 | 4,886 / 17,802 / 0 | 4,886 / 14,134 / 3,668 |
+  | =SOB_work= | 2011-12 | 3,160 / 15,704 / 0 | 3,157 / 11,113 / 4,594 |
+  | | 2013-14 | 1,712 / 22,073 / 0 | 1,710 / 17,582 / 4,493 |
+  | | 2015-16 | 1,542 / 21,851 / 0 | 1,541 / 17,664 / 4,188 |
+  | | 2018-19 | 1,723 / 27,780 / 0 | 1,723 / 21,446 / 6,334 |
+  | | 2021-22 | 1,422 / 21,266 / 0 | 1,422 / 17,598 / 3,668 |
+  | =wage_work= | 2011-12 | 317 / 18,547 / 0 | 316 / 13,960 / 4,588 |
+  | | 2013-14 | 1,173 / 22,612 / 0 | 1,169 / 18,131 / 4,485 |
+  | | 2015-16 | 1,005 / 22,388 / 0 | 1,001 / 18,201 / 4,191 |
+  | | 2018-19 | 1,992 / 27,511 / 0 | 1,992 / 21,177 / 6,334 |
+  | | 2021-22 | 1,647 / 21,041 / 0 | 1,647 / 17,373 / 3,668 |
+
+  W1-W3 True falls by the decoded hours codes (98 / 99 are hours > 0 at base);
+  W1-W3 NA is the source's blank hours plus those codes; W4-W5 NA is the
+  screen's blanks (6,334 and 3,668 per activity, the members the module did
+  not reach).
 - =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
   the next values below are 95 and 91.
 - NOT decoded, by the maintainer's ruling of 2026-12-21 (an exception in GH

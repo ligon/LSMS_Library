@@ -76,18 +76,43 @@ def test_a_decoded_hours_code_serves_na(eth):
 
 
 def test_a_wave_with_its_own_dummy_reads_it(eth):
-    """W4-W5 read the yes/no dummy (1 / 2), not the hours; unchanged here."""
-    lab = pd.DataFrame({'household_id': ['1', '2'], 'individual_id': ['1', '1'],
-                        's4q05': [1, 2], 's4q06': [np.nan, np.nan],
-                        's4q08': [2, 1], 's4q09': [np.nan, 4.0],
-                        's4q12': [2, 2], 's4q13': [np.nan, np.nan]})
+    """W4-W5 read the per-activity screen (1 / 2), not the hours: False is its
+    "no" alone, and a blank screen serves NA (it used to serve False)."""
+    nan = np.nan
+    lab = pd.DataFrame({'household_id': ['1', '2', '3'], 'individual_id': ['1', '1', '1'],
+                        's4q05': [1, 2, nan], 's4q06': [nan, nan, nan],
+                        's4q08': [2, 1, nan], 's4q09': [nan, 4.0, nan],
+                        's4q12': [2, 2, nan], 's4q13': [nan, nan, nan]})
     colmap = dict(hhid='household_id', pid='individual_id',
                   farm_work='s4q05', sob_work='s4q08', wage_work='s4q12',
                   farm_hrs='s4q06', sb_hrs='s4q09', wage_hrs='s4q13')
     out = eth.people_last7days_for_wave('2018-19', lab, colmap)
-    assert out['farm_work'].tolist() == [True, False]
-    assert out['SOB_work'].tolist() == [False, True]
-    assert out['wage_work'].tolist() == [False, False]
+    for col in ('farm_work', 'SOB_work', 'wage_work'):
+        assert str(out[col].dtype) == 'boolean', col
+    got = {col: out[col].astype(object).where(out[col].notna(), None).tolist()
+           for col in ('farm_work', 'SOB_work', 'wage_work')}
+    assert got == {'farm_work': [True, False, None],
+                   'SOB_work': [False, True, None],
+                   'wage_work': [False, False, None]}
+
+
+@pytest.mark.requires_s3
+def test_served_w4_w5_dummies_are_the_screen():
+    """Served W4-W5: True / False / NA are the screen's 1 / 2 / blank,
+    counted in the source (2018-19: 6,334 blanks per activity; 2021-22: 3,668)."""
+    import lsms_library as ll
+    from lsms_library.local_tools import get_dataframe
+    df = ll.Country('Ethiopia').people_last7days(waves=['2018-19', '2021-22'])
+    t = df.index.get_level_values('t')
+    for wave, name, blanks in (('2018-19', 'sect4_hh_w4.dta', 6334), ('2021-22', 'sect4_hh_w5.dta', 3668)):
+        src = get_dataframe(ROOT / wave / 'Data' / name, convert_categoricals=False)
+        for var, work in (('s4q05', 'farm_work'), ('s4q08', 'SOB_work'), ('s4q12', 'wage_work')):
+            code = pd.to_numeric(src[var], errors='coerce')
+            served = df.loc[t == wave, work]
+            assert str(served.dtype) == 'boolean', work
+            assert int(code.isna().sum()) == int(served.isna().sum()) == blanks, (wave, work)
+            assert int((served == True).sum()) == int((code == 1).sum()), (wave, work)  # noqa: E712
+            assert int((served == False).sum()) == int((code == 2).sum()), (wave, work)  # noqa: E712
 
 
 @pytest.mark.requires_s3
