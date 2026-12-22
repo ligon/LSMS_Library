@@ -943,7 +943,38 @@ On the merged tree (node, private roots, BLAS pinned, `LSMS_BUILD_WORKERS=1`):
   second fresh root equals the default build (`assert_frame_equal`, 24,711
   rows). Development's #2079 requires a parent-supplied stamp on every
   script-path wave parquet; the two ECVMA wave scripts build under it.
-- The widened list (556 files: round 2's 552 plus four of development's cache-lane tests), empty root: running at this commit; result in the next ledger commit.
+- The widened list (556 files: round 2's 552 plus four of development's
+  cache-lane tests `test_gh2079_script_wave_stamp.py`,
+  `test_gh1069_dvc_cache_path_precedence.py`, `test_gh1040_wave_read_gates.py`,
+  `test_gh1196_wave_parquet_routes.py`), empty root, twice (`wide.sh`; steps
+  `agwn-r3wide-2674e2434`, 4 workers, 3 h 53 min, and
+  `agwn-r3wide8-2674e2434`, 8 workers, 2 h 06 min, run in parallel on a busy
+  node):
+
+  | run | passed | failed | errors | skipped | xfailed |
+  |-----|-------:|-------:|-------:|--------:|--------:|
+  | 4 workers | 17,765 | 5 | 4 | 2,964 | 8 |
+  | 8 workers | 17,750 | 7 | 18 | 2,963 | 8 |
+
+  `/local` on n0228 (901 GB, shared by every lane on the node) filled during
+  both runs: every failure and error other than `TestCachePopulation` shows
+  `[Errno 28] No space left on device`, `sqlite3.OperationalError: database
+  or disk is full`, a missing blob that could not be written, or a 180 s
+  subprocess timeout, in `test_purchase_gap_valuation` (18 errors),
+  `test_ehcvm_crop_production_condition` (Benin, Togo, Senegal, Burkina,
+  CotedIvoire), `test_country_cache_dependencies` (stage-consolidation),
+  `test_gh1455_no_cache_reducer` (Togo), `test_togo_2021_wave`,
+  `test_gh1707_served_corrections` (Mali) and `test_a5_sale_above_harvest`
+  (Nigeria: `crop_production.py` died on ENOSPC writing its DVC runtime
+  state). The two runs' failure sets do not overlap except
+  `TestCachePopulation`. Rerun of those eight files on the merge, empty
+  roots, after space returned (steps `agwn-r3rerun-2674e2434`,
+  `agwn-r3rerunb-2674e2434`): **499 passed, 1 failed** (293 + 206); the one is
+  `TestCachePopulation::test_at_least_one_country_has_cached_data`, which
+  needs a warm root and fails identically at development `568143654` (step
+  `agwn-r3rerun-568143654`: 293 passed, the same 1 failed). Afterwards I
+  removed my three finished wide-run data roots (19 GB each; `/local` 80%
+  used, 172 GB free).
 
 Merge-tree (read-only, `git merge-tree --write-tree`) of `2674e2434` against
 the 44 other `origin/sweep/*` branches committed since 2026-12-19: clean
@@ -1068,9 +1099,8 @@ Third-round rulings (2026-12-22):
   (NullReadWarning, SoilFertility), and an ECVMA-only read under
   LSMS_READ_STRICT=1 raises NullReadError: a known, documented failure
   (re-measured at 78a5a4b17 in a private root, after that step's cold
-  build).  Recorded in
-  Niger/_/CONTENTS.org.  A follow-up issue for a per-wave "not asked" record
-  is drafted for the coordinator.
+  build).  Recorded in Niger/_/CONTENTS.org.  A follow-up issue for a
+  per-wave "not asked" record is drafted for the coordinator.
 Served now (cold, private root, 78a5a4b17):
 
 |                                   | 2011-12               | 2014-15               |
@@ -1084,7 +1114,8 @@ Round 3 against round 2 (81a9bb5ec), plot_features: exactly 1 Area, 1
 MeasuredArea, 151 PlotCertificate (93 + 58) and 95 Irrigated (24 + 71)
 cells move; the EHCVM rows are equal; index and columns unchanged.
 farm_size 2014-15 total 13,697.70 -> 13,699.10 ha (households and median
-unchanged); yield_kg rows and medians per wave unchanged.  Tenure / TenureSystem / SoilType counts are in Niger/_/CONTENTS.org.
+unchanged); yield_kg rows and medians per wave unchanged.  Tenure /
+TenureSystem / SoilType counts are in Niger/_/CONTENTS.org.
 Against development 05f3ea86f (cold, the lane alone): every other Niger
 table is frame-equal; plot_features adds the ECVMA rows and two columns,
 and its EHCVM rows equal development's on development's columns.  (Base
@@ -1122,7 +1153,13 @@ BLAS pinned, --dist=loadfile):
   the default build (24,711 rows), with development's GH #2079 script-wave
   stamp in force.
 - The widened list (556 files naming Niger / Nigeria or a touched table or
-  module), empty root: (running).
+  module), empty root: 17,765 passed, 5 failed, 4 errors, 2,964 skipped,
+  8 xfailed.  The node's shared /local disk filled during the run; every
+  failure and error but one shows ENOSPC, "database or disk is full" or a
+  subprocess timeout.  Those eight files rerun on the merge once space
+  returned: 499 passed, 1 failed.  The one (test_table_structure
+  TestCachePopulation, "at least one country has cached data") needs a warm
+  root and fails identically at development 568143654.
 
 Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
 decisions) is 36 here (30 + 6).  The missing-code-decisions lane sets 155
@@ -1132,7 +1169,8 @@ This PR leaves its line at its own count.
 ### Open question (the coordinator's call)
 "autre" water sources.  The ruling serves an "autre" irrigation source as
 True after checking it is one.  This PR serves True only where the wave's
-own routing shows it (2011-12 contre-saison, 16 parcels) and keeps NA for
+own routing shows it (2011-12 contre-saison "autre": 18 parcels, 16 of
+them newly True) and keeps NA for
 34 parcels where it does not: 31 2011-12 rainy-season "autre" (no follow-up
 asked) and 3 in 2014-15 (2 main-source "autre", which answer the
 irrigation-sufficiency question, yes, but skip the method and count
