@@ -207,6 +207,7 @@ Mali EAC-I (persons x days positive under a No):
 | C. rule (c) gate keys, Niger + Mali EHCVM (G8, keys only) | `28c0fa0eb` | 120 passed (`plk-tC1`) | 24 passed (`plk-sC1`, incl. gh2009) |
 | D. #2007 gate-overruled keys, Mali 2017-18 (G9 Q3) | `df28e3595` | 122 passed (`plk-tD2`) | 23 passed + the gate-label test 2 passed after a fix (`plk-sD1`, `plk-sD3`; 7E.04 / 7E.10 hold no No, so the label test now pins code 2 per file, not per gate) |
 | D'. call-site pins for D (a surviving mutant) + one docstring | `f503a0a60` | 26 passed in `test_plot_labor_keys_ehcvm.py` (`plk-mutD`) | -- |
+| final, at `d88019be8` | -- | **123 passed** (`plk-tF`) | **24 passed** (`plk-sF`) |
 
 The served tier reproduces, from `derivation_inputs` alone, every served row
 carrying each key (both directions, values to 1e-9) and checks every served
@@ -371,7 +372,14 @@ diff: agw-consumption, agw-docs, agw-ehcvm-malawi, agw-nigeria-niger,
 agw-uganda, cache-20261220, crop-disposition, crop-kg, ehcvm-b-20261220,
 ethiopia-followup, framework-20261220, framework-g123, framework-g13-fix,
 framework-small, mali-sex-2168, missing-code-decisions,
-tanzania-nps-plots. Re-run at the ledger commit (below).
+tanzania-nps-plots.
+
+Re-run at `d88019be8` (19 refs): clean except `crop-kg-20261221`, which moved
+at 16:03 and now conflicts in `AGENTS.md` and `Ethiopia/_/CONTENTS.org`, files
+this branch does not touch. It conflicts identically with this branch's base
+`8034b77db` and with development `386659e7c`: the conflict is between crop-kg
+and development, not this branch. Every file this branch shares with crop-kg
+(Burkina Faso, Mali and Niger CONTENTS) auto-merges.
 
 ## §12 Draft PR body (NOT posted; the coordinator opens the PR)
 
@@ -413,9 +421,11 @@ the three countries (74 of 559 table hashes, all theirs).
   0 of 45, `framework_imports_fingerprint` 2 of 38 (Mali, Niger). Tanzania and
   Uganda do not move: no existing `labor_days` name changed. Positive control
   (a no-op in `labor_days.line_keys`) moves the same three countries only.
-- Tests: data-free tier 122 passed; served tier passed per item (ledger §7).
-  23 mutants, all killed (ledger §10).
-- Merge-tree clean against development `386659e7c` and 17 open sweep branches.
+- Tests at head: data-free tier 123 passed, served tier 24 passed. 23
+  mutants, all killed (ledger §10).
+- Merge-tree clean against development `386659e7c` and the open sweep
+  branches touching these files; `crop-kg-20261221` conflicts with
+  development itself (`AGENTS.md`, Ethiopia CONTENTS), not with this branch.
 
 ### Open for the maintainer
 
