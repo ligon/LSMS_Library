@@ -593,3 +593,20 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
                 Ne sait pas: null
+
+# GH #2015 (rulings @ligon 2026-12-21): what the household did with each crop of the
+# PANEL's s16d (the cross-section's is not wired, as crop_production's is not).  Built
+# by mapping.py's crop_disposition hook from crop_production's own reads and decoders;
+# the read below declares the file, so its DVC sidecar is in this table's input hash.
+crop_disposition:
+    file: Panel/s16d_me_bfa2021.dta
+    # Read by the hook (_raw_crop_frames builds the crop and unit code tables from
+    # both files), not by the grabber; declared so its sidecar is hashed too.
+    crop_lines:
+        file: Panel/s16c_me_bfa2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

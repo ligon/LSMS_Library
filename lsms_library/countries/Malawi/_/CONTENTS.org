@@ -7389,6 +7389,36 @@ it is not an added-row target or a current native acceptance claim. Integration
 owns independent review, final metadata footprint and any separately admitted
 actual validation. Ledger: =.coder/ledger/1190-selected-farm-carrier.md=.
 
+* 2026-12-21 -- plot_inputs: nine native H answers are text, cold and warm (GH #2031)
+
+Ruling 2026-12-21 ("type at the source"), on the /Cache caveat for native
+Module H answers/ above.  =ag_h06a=, =ag_h06b=, =ag_h14a=, =ag_h14b=,
+=ag_h15=, =ag_h23=, =ag_h25=, =ag_h39a= and =ag_h39b= are recorded as TEXT
+in 2010-11 and 2013-14 (codes such as =N03=, and blank text) and as NUMBERS
+in 2016-17 and 2019-20; =ag_h39b= 2019-20 is already text (=.= on 3,527
+rows, and numeric strings).  One column then held strings and floats: a
+fresh build served it =object= and a cached read =string=.  The producer
+(=malawi._seed_acquisition_block=, through =_as_recorded_text=) now writes
+them as text in every wave, in the form the cached read already served: a
+number as its =str()= (='3.0'=), blank text as itself, a missing cell as
+=<NA>=.  Every other native H column holds one type in every wave and is
+untouched (=malawi._H_TEXT_ACROSS_WAVES=).
+
+Measured in private roots, base =4eb1cf2ea= against the change: the change's
+cold =plot_inputs()= equals base's WARM read exactly (frame, dtypes and
+values), and its cold and warm reads are equal: the float cells the caveat
+counts (30,237) are text on both reads now, and no value, key or missing
+cell moved.  A consumer
+comparing these columns with a number must convert them (=pd.to_numeric=);
+the caveat above described that for cached reads, and it now holds for
+every read.  That includes a request for one late wave alone
+(=plot_inputs(waves=['2019-20'])=), whose eight numeric columns base served
+=float64= in a fresh root and =string= in a root already holding the
+all-waves parquet; they are now =string= on both (review of PR #2235,
+finding 5), and =pd.to_numeric= recovers every base number exactly.  Cost: =malawi.py= is in every Malawi hash, so Malawi re-warms
+(26 of 26 tables, 156 of 156 wave tables); no other country moves.
+Tests: =tests/test_gh2031_malawi_h_text.py=.
+
 * shocks: coping fillers and the set (GH #1562, 2026-11-13)
 
 Rulings (=isa-decisions.org=): 2026-11-12 and 2026-11-13 "Coping-strategy ... GH1562".  Every held

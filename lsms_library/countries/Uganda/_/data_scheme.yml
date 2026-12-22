@@ -20,12 +20,31 @@ Independent Wave Leaves:
       '2019-20': 'a3e28068936f7921573b9b3af68f399d2e10f25925cc64591366bf5c2454dcf0'
 
 Data Scheme:
-  people_last7days:
+  # GH #2183 ("switch now", 2026-12-21): `people_last7days` is person-level
+  # seven-day work, as in the other ISA countries.  The household counts of
+  # people present in the last 7 days that it used to serve are
+  # `members_present_last7days`, unchanged (same sources, same hook).
+  members_present_last7days:
     index: (i, t)
     Men : int
     Women : int
     Boys : int
     Girls : int
+
+  people_last7days:
+    # One row per person the activity module holds: GSEC8 Q4 wage / Q6 own
+    # business / Q8 unpaid help in a household business / Q12 the household's
+    # farm (2009-10 on), GSEC7 cols 2-4 in 2005-06.  SOB_work = Q6 OR Q8.  A
+    # skipped question is NA, never False.  working_age: roster age at or above
+    # the module's floor (5 to 2011-12, 10 from 2013-14), NA where the age is
+    # unknown.  Hours and industry are not served yet (ledger §6).  See
+    # uganda.people_last7days_for_wave and CONTENTS.org.
+    index: (t, i, pid)
+    farm_work: bool
+    SOB_work: bool
+    wage_work: bool
+    working_age: bool
+    materialize: make
 
   sample:
     index: (i, t)
@@ -289,6 +308,12 @@ Data Scheme:
       type: str
       optional: true
     harvest_month: int
+    # The year the harvest ENDED, as recorded beside harvest_month (GH #2230):
+    # 2013-14 / 2015-16 a5?q6f_1, 2018-19 / 2019-20 s5?q06f_1_<slot>, per
+    # condition slot.  Optional: 2005-06 to 2011-12 record no harvest year.
+    harvest_year:
+      type: int
+      optional: true
     # The plot's CROPPING SYSTEM in THIS ROW'S SEASON.  Read from that
     # season's own plot-crop roster -- AGSEC4A for season A, AGSEC4B for
     # season B: `a4aq7`/`a4bq7` "Cropping system" {1 Pure Stand, 2 Inter

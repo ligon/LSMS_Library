@@ -341,7 +341,9 @@ def test_a_casefold_collision_is_refused_not_resolved():
 
 def test_a_table_keyed_on_nothing_joinable_raises():
     rows = [("2019-20", "h1", "h1-1-1", "Maize", "sack", "dried", "A", 1.0)]
-    table = pd.DataFrame({"crop_code": [74], "unit_code": [62],
+    # Raw WB column names that are not join levels.  (`crop_code` itself is one
+    # since GH #2133: Ethiopia serves the wave's crop code under that name.)
+    table = pd.DataFrame({"crop_cd": [74], "unit_code": [62],
                           "KgFactor": [4.34]})
     with pytest.raises(ValueError, match="keyed on none of"):
         harvest_kg_factors(_cp(rows), shipped_factors=table)

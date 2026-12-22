@@ -31,7 +31,8 @@ S12 = "Ethiopia::crop_production::sect12-sale-period"
 PERMANENT = "Ethiopia::crop_production::permanent-crop-12-month-window"
 
 SOURCE = {
-    "2011-12": dict(s11="sect11_ph_w1.dta", code="crop_code", q="ph_s11q03_a", v="ph_s11q04_a", s12="sect12_ph_w1.dta"),
+    "2011-12": dict(s11="sect11_ph_w1.dta", code="crop_code", q="ph_s11q03_a", v="ph_s11q04_a", s12="sect12_ph_w1.dta",
+                    v_decimal="ph_s11q04_b"),   # GH #1959: BIRR + DECIMAL / 100
     "2013-14": dict(s11="sect11_ph_w2.dta", code="crop_code", q="ph_s11q03_a", v="ph_s11q04", s12="sect12_ph_w2.dta"),
     "2015-16": dict(s11="sect11_ph_w3.dta", code="crop_code", q="ph_s11q03_a", v="ph_s11q04", s12="sect12_ph_w3.dta"),
     "2018-19": dict(s11="sect11_ph_w4.dta", code="s11q01", q="s11q11a", v="s11q12", s12=None),
@@ -126,6 +127,10 @@ def _source(wave):
     d = get_dataframe(str(ETHIOPIA / wave / "Data" / spec["s11"]), convert_categoricals=False)
     x = pd.DataFrame({"h": d["holder_id"].map(format_id), "c": _num(d[spec["code"]]),
                       "q": _num(d[spec["q"]]), "v": _num(d[spec["v"]])})
+    if spec.get("v_decimal"):
+        dec = _num(d[spec["v_decimal"]])
+        on = x.v.notna() & (dec > 0)
+        x.loc[on, "v"] = x.loc[on, "v"] + dec[on] / 100
     x = x.dropna(subset=["c"])    # W2: one line with no crop code stays unserved
     value = float(x.v.sum())
     if spec["s12"]:
@@ -180,7 +185,11 @@ class TestOracle:
     def test_a_row_with_a_sold_quantity_says_its_unit(self, served, wave):
         g = served[(served.t == wave) & (served.plot_id != FARM)]
         q = g.Quantity_sold.astype(float).gt(0)
-        assert g.loc[q, "Unit_sold"].notna().all() and (g.loc[q, "Unit_sold"] == g.loc[q, "u"]).all()
+        # GH #1959: a sale in another unit is served in that unit, under its key.
+        other = g.Derivation.astype("string").str.contains(
+            "sale-quantity-in-sale-unit", regex=False).fillna(False)
+        assert g.loc[q, "Unit_sold"].notna().all()
+        assert (g.loc[q & ~other, "Unit_sold"] == g.loc[q & ~other, "u"]).all()
 
 
 @pytest.mark.requires_s3

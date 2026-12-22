@@ -7,6 +7,9 @@ binds the hooks and nothing else callable; helpers live in their own modules.
 
 - ``shocks``: the GH #1917 occurrence/rank rule (``ethiopia_shocks.py``), the
   hook of every wave's shocks block.
+- ``crop_disposition``: the section 11 uses (GH #2125,
+  ``ethiopia_crop_disposition.py``), the hook of every wave's crop_disposition
+  block.
 """
 import pathlib as _pathlib
 
@@ -14,3 +17,6 @@ import lsms_library._formatting_leaf as _leaf
 
 shocks = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('ethiopia_shocks.py'), 'experienced_shocks')
+
+crop_disposition = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('ethiopia_crop_disposition.py'), 'crop_disposition')

@@ -1,18 +1,20 @@
 {
   "2005-06/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "5d1c980b0870543f43913450bb4fe2b6ca47c0d073d118e47f77c6c050c2a944",
+    "content_hash": "b2f93932b602699783870b0aaf757f78c1e9b7d47fbb1c1260223549a271ab48",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      1467,
-      1
+      1456,
+      2
     ]
   },
   "2005-06/_/enterprise_income.parquet": {
@@ -84,6 +86,30 @@
       2
     ]
   },
+  "2005-06/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "e92222d05f5aa54566060360a0594fd1ead3e2520d54b7cd844052ff9d292086",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      13423,
+      4
+    ]
+  },
   "2005-06/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -124,18 +150,20 @@
   },
   "2009-10/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "568a879f2a7a3e238839557c7c2c55c19c777642efd76649157afb9aa7aea2b8",
+    "content_hash": "b509bed730ca1942a8a641bfac6ed05914089136ded42f60564bb930365167aa",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      2889,
-      1
+      2755,
+      2
     ]
   },
   "2009-10/_/enterprise_income.parquet": {
@@ -205,6 +233,30 @@
       1
     ]
   },
+  "2009-10/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "53cc60f47a30f21398c74dab3f684f1bd91d0ee81d558e255a514b4159ee0ed9",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      13805,
+      4
+    ]
+  },
   "2009-10/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -249,18 +301,20 @@
   },
   "2010-11/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "957ffd04b8b76c054f84bc5c077cbf0edaebed417cca7582a78b3ff21f0814b3",
+    "content_hash": "982cb114c5f9b543c8235ab7f4121a9b787d91f27df3249ee64d449971ce7354",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      2618,
-      1
+      2531,
+      2
     ]
   },
   "2010-11/_/enterprise_income.parquet": {
@@ -332,6 +386,30 @@
       2
     ]
   },
+  "2010-11/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "472fd9ea0c6d91f0539b80a2a312d09e70c1d5748275567379d7a7ebe0c9450c",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      12598,
+      4
+    ]
+  },
   "2010-11/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -376,18 +454,20 @@
   },
   "2011-12/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "2ba1309a2b6e2c126e3216f03d6e34018e400d13a846cbe5ff354f721b5851c1",
+    "content_hash": "a25bc1c14f2088f398ce9f69245f969477e575d92d658ab13d24d8f8ce630143",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      2805,
-      1
+      2712,
+      2
     ]
   },
   "2011-12/_/enterprise_income.parquet": {
@@ -457,6 +537,30 @@
       1
     ]
   },
+  "2011-12/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "9892c98149cdfb7268498011b8869d1cefcd9d456230580c24985b6a522fc80e",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      13595,
+      4
+    ]
+  },
   "2011-12/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -501,18 +605,20 @@
   },
   "2013-14/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "6c190bf0132755a48198e55850acead1ebc72618ed802db5eb5d0197211d0176",
+    "content_hash": "cbc418772d01f7783d78c56ee71fd05c666a724c6daa624a52ef73667a78bcf0",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3119,
-      1
+      3016,
+      2
     ]
   },
   "2013-14/_/enterprise_income.parquet": {
@@ -582,6 +688,30 @@
       1
     ]
   },
+  "2013-14/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "d7d8c19c6fc3f0fa985cb4aecb266652fb6bc04514e6cb23f6c66986929ab683",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      14751,
+      4
+    ]
+  },
   "2013-14/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -624,18 +754,20 @@
   },
   "2015-16/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "6189ac751e08a1b54d6851ce341a434680828ba48b9ba33b6060432d66929276",
+    "content_hash": "36797468a1af5f7995d4fdd3206722c2862c3461b4dfff749d674822cafe2edc",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3305,
-      1
+      3227,
+      2
     ]
   },
   "2015-16/_/enterprise_income.parquet": {
@@ -705,6 +837,30 @@
       1
     ]
   },
+  "2015-16/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "168763075764124020f93603b3b055016580ac8196ae82cfb3a33b72f97edea8",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      11504,
+      4
+    ]
+  },
   "2015-16/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -747,18 +903,20 @@
   },
   "2018-19/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "fa6212c1437118dd4dce0b19cdc195ee5b80d7d075584e158e8da5443ab98c3a",
+    "content_hash": "515cd65ae8b15e9b96fc25a23419a53ffae555f430e26d7879edffb40de94812",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3180,
-      1
+      3143,
+      2
     ]
   },
   "2018-19/_/enterprise_income.parquet": {
@@ -828,6 +986,30 @@
       1
     ]
   },
+  "2018-19/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "5dfd6c39c2f130f154724ffbecf834028a2df94044ce49e1016a1bd07c3def5a",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      8723,
+      4
+    ]
+  },
   "2018-19/_/shocks.parquet": {
     "columns": [
       "AffectedAssets",
@@ -870,18 +1052,20 @@
   },
   "2019-20/_/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "d1e1b512b4764f0ce7c104660164f31c9b3a61b11a1338b48aeecab03d1fe23c",
+    "content_hash": "e3a3b41a47a5056f1c0a699a64db1bb6aa3a66c44ba681b9b043d1537b8707da",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
       "i"
     ],
     "shape": [
-      3064,
-      1
+      2065,
+      2
     ]
   },
   "2019-20/_/enterprise_income.parquet": {
@@ -949,6 +1133,30 @@
     "shape": [
       3098,
       1
+    ]
+  },
+  "2019-20/_/people_last7days.parquet": {
+    "columns": [
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
+    ],
+    "content_hash": "0a0ff6295632c1c855661cf41cb8db044ecd1a4366c03c7e99d02a202fe757a6",
+    "dtypes": {
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid"
+    ],
+    "shape": [
+      11193,
+      4
     ]
   },
   "2019-20/_/shocks.parquet": {
@@ -1020,10 +1228,12 @@
   },
   "var/earnings.parquet": {
     "columns": [
+      "Derivation",
       "Earnings"
     ],
-    "content_hash": "bfc2324ebbf322a519b8b4c6dd14b426a8c08ebb11ec6094d9f9c4b308b70e31",
+    "content_hash": "d9dfa1201f4c1e53de428e6f345428df34fa8f0313bd5b32a63dd2d1ca2a8506",
     "dtypes": {
+      "Derivation": "string",
       "Earnings": "float64"
     },
     "index_names": [
@@ -1031,8 +1241,8 @@
       "i"
     ],
     "shape": [
-      22447,
-      1
+      20905,
+      2
     ]
   },
   "var/enterprise_income.parquet": {
@@ -1407,6 +1617,29 @@
       2
     ]
   },
+  "var/members_present_last7days.parquet": {
+    "columns": [
+      "Boys",
+      "Girls",
+      "Men",
+      "Women"
+    ],
+    "content_hash": "44455b3c557f3ecdbd3dd48e31a78f2937f15d379dd7d4a74ba48b3767a6c6f9",
+    "dtypes": {
+      "Boys": "float64",
+      "Girls": "float64",
+      "Men": "float64",
+      "Women": "float64"
+    },
+    "index_names": [
+      "i",
+      "t"
+    ],
+    "shape": [
+      15471,
+      4
+    ]
+  },
   "var/nutrition.parquet": {
     "columns": [
       "Calcium",
@@ -1457,24 +1690,25 @@
   },
   "var/people_last7days.parquet": {
     "columns": [
-      "Boys",
-      "Girls",
-      "Men",
-      "Women"
+      "SOB_work",
+      "farm_work",
+      "wage_work",
+      "working_age"
     ],
-    "content_hash": "44455b3c557f3ecdbd3dd48e31a78f2937f15d379dd7d4a74ba48b3767a6c6f9",
+    "content_hash": "5570a851ffd4c98eb1b83cf0ce7fb0ba2129484a8a18fc3047013be58ce1e204",
     "dtypes": {
-      "Boys": "float64",
-      "Girls": "float64",
-      "Men": "float64",
-      "Women": "float64"
+      "SOB_work": "boolean",
+      "farm_work": "boolean",
+      "wage_work": "boolean",
+      "working_age": "boolean"
     },
     "index_names": [
+      "t",
       "i",
-      "t"
+      "pid"
     ],
     "shape": [
-      15471,
+      99592,
       4
     ]
   },
