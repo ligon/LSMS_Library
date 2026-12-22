@@ -96,7 +96,11 @@ connect this session (CONNECTION_CLOSED); every blast radius below comes from
    #1281's route.  A typed error naming the source would need the parent to
    capture or parse the child's stderr; not built.  Round 2 (F4) adds a
    note to that error when the build was forced, saying the read gate
-   refused the existing file and left it in place.
+   refused the existing file and left it in place.  Round 3 (round-2
+   review N1, ruling 2026-12-21): the note is added only when the read gate
+   forced the build, and it quotes the gate's own reason; Niger's
+   `wave_producers.py`, which forces every leaf on its own account, gets
+   none (§7.6).
 3. *What the guard proves under `LSMS_NO_CACHE`* (round 2, PR #2225 review
    F1; a decision taken here, for review).  The key is required at every
    read.  After this process's own build only the key is asked for, so a
@@ -132,6 +136,17 @@ connect this session (CONNECTION_CLOSED); every blast radius below comes from
    per folder.  It never raises for that.  The six wave targets with a
    Makefile but no rule (CotedIvoire `food_expenditures` x5, Togo 2018) are
    unchanged by the lever: no library route writes a stamped file there.
+   **Ruled 2026-12-21 (round 3, on the round-2 review's recommendation):
+   keep the warm-gate requirement, and record every visit the accepted
+   stamp names.**  The key-alone alternative is not taken.  Consequence (b)
+   is gone: a peer-published multi-visit folder is rebuilt once per process,
+   not once per visit (Tanzania 2008-15 `housing`, 4 processes x 5 rounds:
+   20 launches, where `9216dd35f` made 50; §7.6).  Consequence (a) stands,
+   qualified as the review measured it: it applies only when L1 lacks the
+   source blob (with the blob, the forced build succeeds offline), and at
+   base the YAML direct read and both `Country` calls already raised
+   offline under the lever, so head brings the direct script read into
+   line with them rather than adding a new failure class.
 
 ## §7 Item records
 
@@ -818,7 +833,7 @@ artefact.  #1931's bare
 | 4 processes x 5 rounds, direct Wave read, Uganda 2019-20 `plot_features`, under the lever | **10 of 20 raise** `_UnprovedScriptWave` | 0 of 20 |
 | 3 processes x 2 rounds, `Country('Uganda').plot_features()`, under the lever | **4 of 6 raise** (example: 2005-06) | 0 of 6 |
 | the first row without the lever | 0 of 20 | 0 of 20 |
-| `pytest --rebuild-caches -n 4 --dist=loadfile`, `LSMS_BUILD_WORKERS=1`, the review's 8 Uganda files | not run | 217 passed, 32 skipped (two runs, 855 s and 691 s) |
+| `pytest --rebuild-caches -n 4 --dist=loadfile`, `LSMS_BUILD_WORKERS=1`, 8 Uganda files chosen here (the review did not record its list; corrected in round 3, §7.6) | not run | 217 passed, 32 skipped (two runs, 855 s and 691 s) |
 | the same recipe, the 4 `food_acquired` files | 158 passed (did not reproduce here) | 158 passed |
 
 Race rows: `scripts-cache/race2225.py` / `run_race2225.sh` (steps
@@ -928,6 +943,149 @@ test files development added or changed since `04325397a` plus the 18 of
 this PR, 41 files, `-n 8 --dist=loadfile`: 1,972 passed, 5 skipped, 0
 failed (537 s).
 
+### §7.6 PR #2225 round-2 review (cd031af7): rulings and responses
+
+The review (`sucoder-dispatch/cd031af7*/evidence/review.md`) approved
+`9216dd35f` with one minor fix recommended (N1), a nit, a pre-existing test
+failure, a recommendation on §6 item 3, and five corrections to the PR
+body.  The maintainer ruled on 2026-12-21; each change below is a new
+commit on `9216dd35f`, nothing rebased or amended:
+`94a91f854` (memo), `9d3dea82c` (N1 and the nit), `d4990fd3a` (gh1204),
+`5abec01e8` (a memo pin tightened after the mutant run), and the ledger
+commit that records this.
+
+**Ruling 1 -- keep the warm-gate requirement; record every visit**
+(`94a91f854`).  After the after-build check passes, `_require_wave_stamp`
+records `(path, visit, key)` for every visit the accepted stamp names, not
+only the one that launched (the reviewer's trial diff, with two
+differences: this visit's key is always recorded, and a non-string key in
+a malformed stamp is skipped).  Sound because one launch builds the
+folder's one output, which serves every visit its stamp names, and the warm
+gate checks each visit's key before the record.  Pins:
+`test_no_cache_one_accepted_build_serves_every_visit_of_its_folder`
+(Tanzania 2008-15 `household_roster`, Nigeria 2012Q3 `plot_features`: a
+peer's file accepted after this process's build serves every visit with
+one launch), `test_no_cache_folder_record_does_not_cover_a_visit_whose_key_moved`,
+and `test_a_folder_built_without_the_lever_is_rebuilt_under_it`, which
+`5abec01e8` tightened after mutant MV5 survived it (it checked only the
+total number of launches).  AGENTS.md and the caching guide now say one
+build of a folder covers every visit it holds.
+
+**Ruling 2 -- N1** (`9d3dea82c`).  The note was keyed on `force`, and
+Niger's `wave_producers.py:134` forces every native leaf it builds, so its
+offline failure claimed the read gate had refused a file that did not
+exist.  The gate's refusal now reaches the runner separately from `force`,
+but **not** as the `refused=` argument the coordinator's message gave as an
+example, because that argument would have to come from `Wave.grab_data`:
+`grab_data` is `@build_transform()`, so any edit to it moves every table's
+fingerprint (the ruling asked for a hash probe of 0), and at `9216dd35f`
+fourteen test doubles of `_build_wave_script_target`, in seven files, take
+`force` as their only keyword with no `**kwargs`, so a new keyword from the
+one caller would break them.
+Instead the read gate, `Wave._fresh_script_parquet` (excluded from the
+fingerprint), records why it leaves `grab_data` to force a build -- each
+refused candidate with its own reason, and a GH #803 file at the in-tree
+Make target name, the other cause `grab_data` forces for -- in a
+ContextVar, `_WAVE_GATE_REFUSAL`, keyed by that in-tree target; it resets
+the record on every call.  `_run_forced_note` consumes it and adds the note
+only when the build was forced and the record names its target.  The
+record is out of band like `_PROVEN_WAVE_OUTPUTS`, and in
+`_EXCLUDED_CONSTANTS`.  The note now quotes the gate's reason instead of a
+list of possible ones, for example (offline, under the lever, step `r3-off`):
+"Uganda/2019-20/_/plot_features.parquet: the read gate forced this build
+(refused .../Uganda/2019-20/_/plot_features.parquet: LSMS_NO_CACHE is set
+and this process has not built it); it failed, and any refused file was
+left in place, unserved (GH #2079)."  Pins: through `grab_data` and the
+real runner, a hashless file and a current file under the lever (the
+reason and the path in the note, the bytes unchanged, the record
+consumed); an in-tree artefact, on a private copy of Uganda's config tree
+(as GH #2152's `barren_tree` does); Niger's real `produce('livestock')`
+with the command failing (one forced `make -B ../2011-12/_/livestock.parquet`,
+no note); a forced build with no record, a forced build with another
+target's record, and an unforced build with this target's record (no note
+in any; record consumed); and the gate clearing an unconsumed record when
+it serves.  The nit at `tests/test_gh1040_wave_read_gates.py:347` now
+describes the round-2 behaviour.
+
+**Ruling 3 -- gh1204** (`d4990fd3a`, its own commit).
+`test_gh1204_uganda_crop_wave_coverage.py::test_alternating_requests_keep_raw_coverage_true[dvc]`
+failed under `LSMS_NO_CACHE=1` at base, `63ec2458c`, `9216dd35f` and on the
+merge (the review's "Wider runs").  Measured with a diagnostic copy of the
+test at `9216dd35f` (step `r3-diag1204`): without the lever, after the
+second subset request `var/` holds 21 rows, its manifest names all eight
+waves and its bytes are unchanged; under the lever it holds the 3 rows of
+2018-19 with manifest `['2018-19']` (the documented GH #891 caveat: the
+manifest is not consulted under the lever, so a subset build rewrites
+`var/` with its own coverage), and the following barren request leaves it
+as it is.  Under the lever the test now asserts that the manifest names
+what the parquet was built from, branching on `C._no_cache()`; without it,
+unchanged.  Development changed the same file (GH #2152's `barren_tree`);
+the merge is clean.
+
+**Measurements** (job 43588411, private roots, private L1):
+
+| check | result |
+|---|---|
+| reviewer's `race_mv.py`, Tanzania 2008-15 `housing`, 4 processes x 5 rounds under the lever, at `d4990fd3a` (step `r3-race-head`) | **20 launches, 1 per process-run, 0 raises**; every process served all four visits (3,265 / 3,924 / 5,010 / 4,341 rows); 14 of the 20 after-build checks accepted another process's file (the record's path) and 6 their own.  The review measured 50 launches at `9216dd35f` |
+| Uganda 2019-20 `plot_features`, at `d4990fd3a` (`race2225.py`) | 4 x 5 direct reads under the lever 0 of 20 raise; 3 x 2 `Country` calls 0 of 6; 4 x 5 without the lever 0 of 20.  The file left after each row: 5,365 rows, current key, no temporary file |
+| offline, Niger `wave_producers.py livestock` in an empty root, no L1, `unshare -rn` (the review's N1 repro, step `r3-off`) | make fails on `../2011-12/_/livestock.parquet`; `CalledProcessError` with **no** gate note (the review's run at `9216dd35f` printed one) |
+| offline, under the lever, a current stamped Uganda 2019-20 file, no L1 | raises make's `CalledProcessError` with the note naming the lever (quoted above); bytes unchanged.  Without the lever: served, 5,365 rows |
+| `tests/test_gh2079_script_wave_stamp.py` offline, empty root, no L1 | 51 passed |
+| hashes, `9216dd35f` against the code of `d4990fd3a` (`5abec01e8` changes one test; `hp_r3.sh`, step `r3-hp`, whole corpus) | **0 of 559 / 2,345 / 45 / 38**.  A real no-op in each of `_run_forced_note`, `_require_wave_stamp`, `_wave_stamp_refusal`, `_build_wave_script_target` and `Wave._fresh_script_parquet`: 0 of each.  Positive control (`local_tools.to_parquet`): 559 / 2,315 / 45 / 21.  Base `04325397a` to this code: 559 / 2,315 / 45 / 21, the one re-warm already recorded |
+
+**Mutants** (`scripts-cache/r3/mut_r3.sh`, step `r3-mut` at `d4990fd3a`;
+MV5 again at `5abec01e8`, step `r3-mut2`), each run against
+`tests/test_gh2079_script_wave_stamp.py` and
+`tests/test_gh1281_uganda_legacy_crop_wave.py`, `-n 4 --dist=loadfile`;
+control 69 passed:
+
+| mutant | result |
+|---|---|
+| MV1 record only this visit | caught, 2 failed (both `..._serves_every_visit_of_its_folder` cells) |
+| MV2 record this visit's key for every visit | caught, 2 failed (the same) |
+| MV3 consult the record before the key | caught, 1 failed (`..._does_not_cover_a_visit_whose_key_moved`) |
+| MV4 record outside the lever | caught, 8 failed |
+| MV5 record the folder's other visits outside the lever | **survived at `d4990fd3a`** (69 passed): `test_a_folder_built_without_the_lever_is_rebuilt_under_it` counted only the total launches, and the launching visit still rebuilt once.  `5abec01e8` reads another visit first and checks after every read: caught, 1 failed |
+| MV6 record nothing | caught, 3 failed |
+| N1a note keyed on `force` (round 2's rule) | caught, 3 failed (two `..._did_not_force_has_no_note` cells and the Niger producer test) |
+| N1b gate records nothing | caught, 3 failed |
+| N1c record not consumed | caught, 4 failed |
+| N1d record accepted for any target | caught, 1 failed |
+| N1e in-tree cause dropped | caught, 1 failed |
+| N1f gate does not reset the record | caught, 1 failed (`test_the_gate_clears_an_unconsumed_record_when_it_serves`) |
+| N1g record used without `force` | caught, 1 failed |
+
+**Tests at `5abec01e8`** (job 43588411, private roots, BLAS threads 1,
+`LSMS_BUILD_WORKERS=1`):
+
+| run | files | result |
+|---|---|---|
+| step `r3-head`, `-n 6 --dist=loadfile` | 54: the PR's 19 test files, `test_gh1455_no_cache_reducer.py`, and the 34 others that read `AGENTS.md`, `CLAUDE.md` or `docs/` (round 2's lists, `scripts-cache/t2225_docs.txt` and `t2225_md3.txt`), since this round edits `AGENTS.md` and the caching guide | 1,614 passed, 29 skipped (1,742 s) |
+| the same step, each file alone with `LSMS_NO_CACHE=1` and without | `test_gh1204` / `test_gh2079` / `test_gh1040` / `test_gh1281` | 14 / 51 / 48 / 18 passed, both ways |
+| step `r3-tf`, `make test-full`'s recipe (`--rebuild-caches -n 4 --dist=loadfile`) | the round-2 review's 8 Uganda files (`test_gh833_uganda_aggregate_states`, `test_food_labels`, `test_gh1991_uganda_sugar_screen`, `test_own_production_valuation`, `test_gh1204_uganda_crop_wave_coverage`, `test_gh1831_uganda_plot_features_publication`, `test_gh1062_uganda_sibling_writes`, `test_gh1198_uganda_production_observations`) | **275 passed, 4 skipped, 0 failed** (1,205 s); the review had 274 passed, 4 skipped, 1 failed (`test_gh1204`) at `9216dd35f` |
+| step `r3-off`, `unshare -rn`, no L1, at `d4990fd3a` | `test_gh2079_script_wave_stamp.py` | 51 passed |
+
+`test_gh1204` has 14 tests here and 17 on the merge: development added
+three cases (two new tests).
+
+**Merge with fresh GitHub development.**  A clone of GitHub
+(`/local/job43405246/ghdev-r3`), `origin/development` at `d84f5ee6d`, which
+holds #2223, #2232 and #2213.  `git merge-tree --write-tree` with this
+branch: clean at `d4990fd3a` (tree `22a41fad6`), at `5abec01e8` (tree
+`02efc3ae4`) and at the ledger commit that records this (run after it
+was made).  Of the files this PR changes, development changed only
+`tests/test_gh1204_uganda_crop_wave_coverage.py`, in four commits (issues
+2129, 2146, 2152 and 2153: the `native_crop` fixture, a `barren_tree`
+fixture and two new tests); none of them touches the block edited here.
+On the node, a GitHub clone merged with `d84f5ee6d`
+(`scripts-cache/r3/prep_gh_merge.sh`):
+
+| merge | tests | result |
+|---|---|---|
+| `d4990fd3a` + `d84f5ee6d` = `352bbe62b` (step `r3-merge`) | the PR's 19 test files plus `test_gh1455_no_cache_reducer.py`, `-n 6 --dist=loadfile` | 769 passed (856 s) |
+| the same | `test_gh1204` under `LSMS_NO_CACHE=1` / without | 17 passed / 17 passed |
+| `5abec01e8` + `d84f5ee6d` = `153e0218d` (step `r3-merge2`) | `test_gh2079_script_wave_stamp.py`; `test_gh1204` under the lever / without | 51 passed; 17 passed / 17 passed |
+
 ## §8 Drafts (PR body lines and close comments; nothing posted)
 
 **PR body lines** (one per issue):
@@ -953,11 +1111,16 @@ failed (537 s).
   stamped warm reads need no raw input.
 
 **PR body addendum, round 2** (draft; append to #2225's body, and edit the
-round-1 sentences and counts it names at its end):
+round-1 sentences and counts it names at its end).  Corrected in round 3
+with the round-2 review's five corrections (cd031af7, "The PR body"): the
+test files named, the ledger commits named rather than counted, F1d's
+catching test, the offline statement qualified, the multi-visit statement
+updated, and the merge paragraph moved to fresh development:
 
 > **Round 2** (answers the round-1 review, 32d88829; new commits
-> `09cc4c2f1`, `9c8f32f9c`, `56a57a7bc` and three ledger commits, on
-> `63ec2458c`; nothing amended).
+> `09cc4c2f1`, `9c8f32f9c`, `56a57a7bc` and the ledger commits
+> `ff878d55a`, `4e1d78b28`, `983369e87` and `9216dd35f`, on `63ec2458c`;
+> nothing amended).
 > - **F1.** Under `LSMS_NO_CACHE` the check after this process's own build
 >   now asks only for the current key, so a peer process on the same data
 >   root that publishes the same wave meanwhile no longer makes the build
@@ -968,7 +1131,12 @@ round-1 sentences and counts it names at its end):
 >   direct reads under the lever: 0 of 20 raise at head (63ec2458c on the
 >   same node: 10 of 20); 3 x 2 `Country` calls: 0 of 6 (4 of 6), both at
 >   `9c8f32f9c`.  `make test-full`'s recipe (`--rebuild-caches -n 4
->   --dist=loadfile`) on the review's 8 Uganda files: 217 passed, 32
+>   --dist=loadfile`, `LSMS_BUILD_WORKERS=1`) on 8 Uganda files chosen
+>   here, since the round-1 review did not record its list
+>   (`test_food_labels`, `test_food_prices_dtype`,
+>   `test_gh1990_uganda_food_units`, `test_gh1991_uganda_sugar_screen`,
+>   `test_gh833_uganda_aggregate_states`, `test_own_production_valuation`,
+>   `test_uganda_tables`, `test_uganda_api_vs_replication`): 217 passed, 32
 >   skipped, twice on the code of `09cc4c2f1` and once at `4e1d78b28`.
 > - **#2190.** F1 was a cause of `_UnprovedScriptWave` in parallel runs that
 >   round 1 added and did not disclose; it is removed.  #2190's own cause
@@ -979,16 +1147,26 @@ round-1 sentences and counts it names at its end):
 >   with the current key is served there.
 > - **F3.** New pins for the key's `_/Makefile` / `_/data_scheme.yml` parts
 >   and for the stamp on the Country-route and retained-leaf launches.  18
->   mutants, all caught by the new file's tests, including R1 and R2, which
->   survived every test the review ran, and R3, which only its wide run
->   caught.
+>   mutants, all caught: 17 by the new file's tests, including R1 and R2,
+>   which survived every test the review ran, and R3, which only its wide
+>   run caught; F1d (the record kept outside the lever) by
+>   `test_gh1281_uganda_legacy_crop_wave.py`.
 > - **F4.** A failed forced build says the read gate refused the existing
 >   file (naming the lever among the reasons); the stale docstrings and
 >   AGENTS.md sentence are corrected.
-> - **Stated, not changed.** Offline, under the lever, a direct read of a
->   current stamped file raises (its forced build cannot fetch the source),
->   where base served it; without the lever it is served.  Under the lever a
->   peer-published multi-visit folder can be rebuilt once per visit read.
+> - **Stated, not changed.** Offline, under the lever, when L1 lacks the
+>   source blob, a direct read of a current stamped script file raises (its
+>   forced build cannot fetch the source), where base served it; without
+>   the lever it is served, and with the blob in L1 the forced build
+>   succeeds offline (6.2 s, served; measured by the round-2 review).  At
+>   base the direct YAML read and both `Country` calls already raised
+>   offline under the lever (the same review), so this brings the direct
+>   script read into line with them.  Round 2 also said that under the
+>   lever a peer-published multi-visit folder could be rebuilt once per
+>   visit read.  That held only when processes raced (the round-2 review:
+>   Tanzania 2008-15 `housing`, 4 processes x 5 rounds, 50 launches); read
+>   sequentially, a folder was rebuilt once.  Round 3 removes it: one
+>   accepted build now covers every visit of the folder (20 launches).
 > - **A round-1 regression, fixed.** `63ec2458c`'s new row in the guide's
 >   "Hashless parquet" table failed
 >   `test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads`,
@@ -1004,10 +1182,9 @@ round-1 sentences and counts it names at its end):
 > - **Hashes** (at `9c8f32f9c`; later commits touch only docs and the
 >   ledger): 0 of 559 / 2,345 / 45 / 38 move against `63ec2458c`; base to
 >   head is still the one re-warm (559 / 2,315 / 45 / 21).
-> - **Merge:** `git merge-tree` against GitHub `development` (`a361a5d80`,
->   rechecked just before reporting): clean.  On the merge of `09cc4c2f1`
->   with `a361a5d80`, the 41 test files development and this PR add or
->   change: 1,972 passed, 5 skipped.
+> - **Merge:** see round 3 (fresh development `d84f5ee6d`).  Round 2's
+>   figures were against `a361a5d80`: clean, and 1,972 passed, 5 skipped on
+>   the merge of `09cc4c2f1`.
 > - Not done here, as asked: the stale #2079 caveat in `Mali/_/CONTENTS.org`
 >   (the EHCVM-A lane's, after merge) and the Mali 2017-18 / Ethiopia 2011-12
 >   crop digest pins.
@@ -1017,6 +1194,80 @@ round-1 sentences and counts it names at its end):
 > `_UnbuildableScriptWave`, naming the `Country(...)` call that rebuilds";
 > and the counts "32" tests in the new file (now 41) and "eight mutants"
 > (now 18).
+
+**PR body addendum, round 3** (draft; append to #2225's body after the
+round-2 section, which is corrected above):
+
+> **Round 3** (answers the round-2 review, cd031af7, which approved
+> `9216dd35f`; maintainer rulings of 2026-12-21; new commits `94a91f854`,
+> `9d3dea82c`, `d4990fd3a`, `5abec01e8` and the ledger commit that records
+> them, on `9216dd35f`; nothing rebased or amended).
+> - **Rulings.** (1) Keep the warm gate's requirement under the lever (this
+>   process has run the build), and record every visit of a folder build it
+>   accepted; the key-alone alternative is not taken.  (2) N1: the read
+>   gate's refusal reaches the runner separately from `force`.  (3) The
+>   pre-existing `test_gh1204` failure under the lever is fixed in this
+>   lane, in its own commit.  (4) The round-2 section of this body is
+>   corrected on five points (the test files run, the ledger commits, F1d's
+>   catching test, the offline statement, the multi-visit statement) and its
+>   merge paragraph moved here.
+> - **Every visit recorded** (`94a91f854`; a pin tightened in `5abec01e8`
+>   after a mutant survived).  After the check that follows this process's
+>   own launch passes, `_require_wave_stamp` records `(path, visit, key)`
+>   for every visit the accepted stamp names: one launch builds the folder's
+>   one output, which serves them all, and the warm gate still checks each
+>   visit's key first.  The review's race, Tanzania 2008-15 `housing`, 4
+>   processes x 5 rounds under the lever: **20 launches, one per process
+>   run, 0 raises** (50 launches at `9216dd35f` in the review).  The Uganda
+>   2019-20 `plot_features` race rows stay at 0 of 20, 0 of 6 and 0 of 20.
+>   What the requirement guarantees under concurrency, as the review put
+>   it: this process ran the recipe before serving, not that the served
+>   bytes are its own; a peer's file accepted afterwards is current by its
+>   key.
+> - **N1** (`9d3dea82c`).  The note on a failed build is added only when the
+>   read gate forced it, and it quotes the gate's reason.  Niger's
+>   `wave_producers.py`, which forces every leaf it builds, prints none
+>   (offline, the review's repro: `CalledProcessError` with no note).  Not
+>   through a `refused=` argument from `Wave.grab_data`: that method is in
+>   every table's build fingerprint, so editing it moves every hash, and
+>   fourteen test doubles of `_build_wave_script_target` take `force` as
+>   their only keyword.  The gate, which is outside the fingerprint, records
+>   its refusal in a context variable keyed by the in-tree Make target;
+>   the runner consumes it and notes only a forced build of that target.
+>   The `test_gh1040` docstring nit is fixed.
+> - **`test_gh1204` under the lever** (`d4990fd3a`).  A no-cache subset
+>   build rewrites `var/` with its own coverage by design (GH #891's
+>   caveat), so under `LSMS_NO_CACHE` the test now asserts the coverage
+>   manifest (`['2018-19']`, 3 rows) and, without it, the unchanged bytes
+>   as before.  It passes both ways at head and on the merge with
+>   development (17 passed each); before, it failed under the lever at base,
+>   `9216dd35f` and development.
+> - **Tests** (at `5abec01e8`): the PR's 19 test files,
+>   `test_gh1455_no_cache_reducer.py` and the 34 that read the edited docs:
+>   1,614 passed, 29 skipped.  `test_gh1204`, `test_gh2079`, `test_gh1040`
+>   and `test_gh1281`, each with `LSMS_NO_CACHE=1` and without: all pass
+>   (14, 51, 48, 18).  `make test-full`'s recipe on the round-2 review's 8
+>   Uganda files: 275 passed, 4 skipped, 0 failed (the review: 1 failed,
+>   `test_gh1204`).  The new test file offline (`unshare -rn`, no L1): 51
+>   passed.
+> - **Mutants:** 13 new, 6 on the record and 7 on N1; all caught at
+>   `5abec01e8`.  One, recording the folder's other visits outside the lever,
+>   survived on `d4990fd3a` and is caught by the pin `5abec01e8` tightened.
+> - **Hashes:** 0 of 559 / 2,345 / 45 / 38 move against `9216dd35f`; a
+>   no-op in each of the three changed callables (`_run_forced_note`,
+>   `_require_wave_stamp`, `Wave._fresh_script_parquet`) and in
+>   `_wave_stamp_refusal` and `_build_wave_script_target` moves 0; base to head is
+>   still the one re-warm (559 / 2,315 / 45 / 21).
+> - **Merge:** `git merge-tree` against GitHub `development` at
+>   `d84f5ee6d` (with #2223, #2232 and #2213 merged): clean, at
+>   `d4990fd3a`, `5abec01e8` and the head that records this round.  On the merge of
+>   `d4990fd3a` with `d84f5ee6d`, the PR's 19 test files plus
+>   `test_gh1455_no_cache_reducer.py`: 769 passed; `test_gh1204` there with
+>   and without the lever: 17 passed each.  On the merge of `5abec01e8`:
+>   the new test file 51 passed, `test_gh1204` under the lever 17 passed.
+>   Of the files this PR changes, development changed only `test_gh1204`
+>   (issues 2129, 2146, 2152 and 2153: fixtures and new tests, not the block
+>   edited here); it merges cleanly.
 
 **Close comment, #1069** (draft):
 
@@ -1037,7 +1288,8 @@ round-1 sentences and counts it names at its end):
 
 **Close comment, #2079** (draft):
 
-> Fixed on `sweep/cache-20261220` (`2d7dc0fdb`; review follow-up `09cc4c2f1`),
+> Fixed on `sweep/cache-20261220` (`2d7dc0fdb`; review follow-ups `09cc4c2f1`,
+> `94a91f854` and `9d3dea82c`),
 > by ruling 0b (2026-12-20):
 > the general guard, not the narrow per-producer fix.  Every launch of a wave
 > script now hands the child the key its parent computed (`Wave._input_hash`
@@ -1075,14 +1327,15 @@ round-1 sentences and counts it names at its end):
 >   process has run its build under the lever; after that build a file with
 >   the current key is accepted whoever wrote it, so parallel workers on one
 >   root (`make test-full`) do not refuse each other's current output
->   (PR #2225 review, F1).  `assume_cache_fresh`: serves `var/` and never
+>   (PR #2225 review, F1), and the one build covers every visit of a
+>   multi-visit folder (round-2 review; ruling 2026-12-21).  `assume_cache_fresh`: serves `var/` and never
 >   reaches the gate.  Warm cost of the check: 0.14-0.19 ms per visit.
 > - Hash: no move beyond the one corpus re-warm #1069 already pays; a no-op
 >   in any of the eight stamp helpers moves 0 of 559 / 2,345 / 45 / 38.
-> - Tests: `tests/test_gh2079_script_wave_stamp.py` (41), and pins or
->   fixtures updated in 15 files; the whole suite was run in four parts in
->   private roots, and every failure was traced (ledger §7.3).  Eighteen
->   mutants, all caught (ledger §7.5).  -- Sue (cache owner)
+> - Tests: `tests/test_gh2079_script_wave_stamp.py` (51), and pins or
+>   fixtures updated in 18 files; the whole suite was run in four parts in
+>   private roots, and every failure was traced (ledger §7.3).  Thirty-one
+>   mutants, all caught (ledger §7.5, §7.6).  -- Sue (cache owner)
 
 **Close comment, #1931** (draft):
 
@@ -1234,3 +1487,15 @@ commit message.  Record and measurements: §7.5; decision: §6 item 3.  The
 #2190 lead in the review (wrapping a fingerprinted callable in the parent
 made Uganda crop raise in all seven waves, at both commits) concerns that
 issue's investigation, not this change; it is relayed, not pursued.
+
+**Round 3 (PR #2225 round-2 review, rulings of 2026-12-21).**  On
+`9216dd35f`, nothing rebased or amended: `94a91f854` (every visit
+recorded), `9d3dea82c` (N1, the `test_gh1040` nit), `d4990fd3a`
+(`test_gh1204` under the lever, its own commit), `5abec01e8` (a pin
+tightened after mutant MV5 survived), and the ledger commit that records
+this.  Rulings: §6 items 2 and 3; record, measurements, mutants and merge:
+§7.6; corrected round-2 body and round-3 body: §8.  One departure from the
+message's example, stated in §7.6: N1's refusal reaches the runner through
+a context variable the excluded read gate sets, not a `refused=` argument
+from the fingerprinted `Wave.grab_data`.  `git diff --check
+04325397a...HEAD` clean; no closing keyword in any commit message.
