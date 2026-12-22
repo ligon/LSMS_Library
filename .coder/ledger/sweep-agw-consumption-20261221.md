@@ -7,16 +7,14 @@ consumption owner).
 connect in this session (CONNECTION_CLOSED); per CLAUDE.md the substitutes are
 `rg` call-site sweeps and `git diff --stat`, and this ledger says so.
 
-**Status (2026-12-21): STOPPED at the design, before any code.**  The design
-below is settled where the ruling settles it.  §6 lists six questions
-(S1-S6) the ruling does not settle; three of them (S1, S3, S6) change what
-stage 1 builds or registers, and S5 blocks the EthiopiaRHS migration, so per
-the brief nothing is built until they are answered.  All
-measurements quoted here are cold reads through `get_dataframe` in a private
-data root (`/local/job43595150/data/agwc-inv1`, node n0228, commit `8034b77db`);
-scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts-agwcons/`,
-logs in `.../out/agwc-logs/` (`inv1b.log`, `inv2.log`, `inv2b.log`,
-`docs2.log`, and the `pcexp` sweep run as step `agwc-pcx`).
+**Status (2026-12-21, evening): stage 1 BUILT on the branch, verification
+in progress.**  The maintainer ruled S1-S6 on 2026-12-21, accepting every
+recommendation; the rulings and what was built follow in "Stage 1 as built"
+at the end of this ledger.  The sections from §1 to the stage-2 inventory
+are the pre-build design and are kept as written; where the build departed
+from them, "What changed from the design above" says so.  The design-time
+measurements were cold reads in `/local/job43595150/data/agwc-inv1` (node
+n0228, commit `8034b77db`); logs in `.../out/agwc-logs/`.
 
 ## §1 Task, restated
 
@@ -436,7 +434,16 @@ Pre-EHCVM files reachable later: Burkina Faso 2014 `emc2014_welfare.dta`
 
 ## Reads not yet completed
 
-Read only in part, and to be read in full before the build:
+Read only in part.  This was written before the build, and the build went
+ahead on the ruling, so it stays as a record of what was not read.  During
+the build, these were added:
+- every `TODO` / `WAITING` heading and open checkbox in the nine
+  `CONTENTS.org`, by grep;
+- every passage naming a welfare file, by grep;
+- the Senegal 7B salt passage in full;
+- EthiopiaRHS's `* Status` section in full.
+
+The list as written before the build:
 - `CONTENTS.org` of every wired country -- Mali, Niger, Burkina Faso,
   Senegal, Benin, Togo, Guinea-Bissau, Cote d'Ivoire and EthiopiaRHS.  What
   was read: the sections that grep for welfare / consumption aggregate /
@@ -450,6 +457,208 @@ Read only in part, and to be read in full before the build:
   read in full.
 
 ---
-### Phase 3 -- verification
 
-Not reached: nothing was built.
+## Rulings (maintainer, 2026-12-21, relayed by the coordinator)
+
+Every recommendation in §6 was accepted:
+
+- **S1 (b).** A total whose price basis the producer does not state is
+  eligible for the harmonised total. The row carries the source's `Prices`,
+  so an NA stays NA. The rule is stated in the derivation's assumptions.
+  **(d)**, in parallel and low priority: look for an EHCVM producer
+  statement on the welfare aggregate's price basis (status below).
+- **S2 (a).** `pcexp` is omitted from stage 1.
+- **S3 (c).** The index is `(t, v, i, Component, Basis, Variable)`. The
+  `Component` vocabulary is extended per producer as series need it.
+- **S4.** Confirmed: Nigeria W1-W3 visits are separate `t`, and W1-W2
+  `totcons` is per capita. Stage 2 only.
+- **S5 (b).** An exact identity in the producer's own file is admitted as
+  `derived-from-data` evidence, recorded per variable and tested. The
+  wrong "total real consumption" comment in EthiopiaRHS is corrected.
+- **S6 (b).** `Prices` takes `nominal`, `spatially adjusted`, `temporally
+  adjusted`, `spatially and temporally adjusted` and `real` (a stated
+  constant-price base), plus `PriceBase`.
+
+## Stage 1 as built
+
+Commits on `sweep/agw-consumption-20261221` (base `8034b77db`):
+
+| commit | step |
+|---|---|
+| `dc2305c43` | the table: `lsms_library/consumption.py`, the `harmonised=` gate, the serve hook, the `Feature` carrier, the canonical registration, the three framework derivations, tests |
+| `0a8d5b53f` | EthiopiaRHS migrated to the long table; scheme comment corrected (S5) |
+| `ae8eab13a` | EHCVM: 16 files, 15 wave blocks, 8 country modules and schemes |
+| `6a37bf838` | wave blocks and serve hook moved clear of sibling lanes (merge-tree) |
+| `7b73971d2` | the three registry entries moved off the end of `derivations.yml` (merge-tree) |
+| `def134f0e` | `Feature` keeps the all-NA convention columns (S1 b); registry-inputs and empty-wave tests |
+| `04bb4dcfb` | `consumption` added to the `Feature Vocabulary` (the >= 3 declarers ratchet) |
+| `d24c10008` | dated CONTENTS entries, nine countries |
+
+
+### What changed from the design above, and why
+
+- **Index.** S3 (c) adds `Variable` as the last index level. Country frames
+  come back `(i, t, v, Component, Basis, Variable)`, because
+  `_finalize_result` puts `i, t, v` first for every table. `Feature`
+  reorders them to the canonical order.
+- **Every harmonised row carries `::consumption::harmonised-total`.** The
+  design said a row served as-is would carry no key. But S1 (b) puts a rule
+  in the derivation's assumptions, namely that an unstated price basis is
+  eligible, and a rule needs a key on the rows it governs. The design's two
+  other keys are joined to it with `+` where they apply. So an EHCVM
+  harmonised row is `::consumption::harmonised-total`, and an EthiopiaRHS
+  2004 row is `...harmonised-total+::consumption::annualised`.
+- **Preference inside a rung.** A stated `nominal` row beats one whose
+  `Prices` is not stated, and a household row beats a per capita one. Two
+  rows still tied raise `ConsumptionHarmoniseError`. Neither tiebreak fires
+  in stage 1, because every household has exactly one eligible total.
+- **Where the code lives.** Both halves are in `lsms_library/consumption.py`.
+  The build fingerprint folds only the closure of the imported callable
+  (`framework_imports_fingerprint` walks `ehcvm_welfare` / `melt_aggregates`
+  and their references), so a read-time edit costs no hash. The hash probe
+  below measures this rather than assuming it.
+- **The serve hook sits first in the generated method's
+  `_finish_legacy_result`.** That is before the `j` relabel, which
+  `consumption` lacks, and before `market=`. It was first written after the
+  Mali block. A sibling lane (`framework-small`) appends there, so it was
+  moved to remove the merge conflict.
+- **The wave `consumption:` blocks sit right after each wave's `sample:`
+  block, not at end of file.** `crop-disposition` appends at end of file in
+  Burkina Faso and Mali 2021-22, and both lanes appending there conflicted.
+- **Guinea-Bissau's hook module is `guinea-bissau.py`.** The framework loads
+  `{name.lower()}.py`, and a helper `guinea_bissau.py` sits beside it. The
+  first wiring went into the helper, and the hook never ran: the build
+  narrowed the index and the grain collapse warned. The registration test
+  now reads the file the framework loads.
+
+- **`Feature` keeps the convention columns** (`def134f0e`).  Before the
+  concat, `Feature` drops every column that is all NA for a country.  So a
+  pooled frame lost `Prices` on the EHCVM countries and lost `PriceBase`
+  everywhere, against S1 (b)'s "an NA stays visible as NA".
+  `consumption.CONVENTION_COLUMNS` (`Period`, `Prices`, `PriceBase`) is now
+  exempt from that drop for this table, and only for it.
+- **`consumption` is in the coverage matrix's `Feature Vocabulary`**
+  (`04bb4dcfb`).  `tests/test_feature_vocabulary.py` requires every feature
+  declared by three or more countries to be listed there.  Each other
+  country now grades `undeclared` for it, about 29 cells.
+
+### (d) The EHCVM price basis: status
+
+Not settled. The node has no PDF text tool (`pdftotext`, `gs`, `mutool`,
+`qpdf`: none), and the session's PDF reader needs `pdftoppm`, which is also
+absent. The Burkina Faso *rapport général*
+(`Burkina_Faso/2018-19/Documentation/ehcvm_2018_rapport_general.pdf`, copied
+to `.../out/agwc-docs/pdf/`) is therefore unread. Its fonts defeat a stream
+parser. What the files show:
+
+- `pcexp = dtot / (hhsize x def_spa)` holds exactly in all 16 files.
+- Every file also ships `def_temp`, and no variant using it reproduces
+  `pcexp`.
+
+So `pcexp` applies only the spatial deflator. That is consistent with two
+readings: `dtot` is undeflated, or `dtot` already carries the temporal
+adjustment. The file cannot tell them apart. Either of two documents would
+settle it:
+
+1. The EHCVM consumption-aggregate methodology note, "Note méthodologique
+   sur le calcul des agrégats de consommation et de pauvreté". Not held in
+   any wave's `Documentation/`.
+2. The welfare chapter of a country *rapport général*. The Burkina Faso one
+   is held but unread.
+
+The question is whether `dtot` is in the survey's current prices or carries
+`def_temp`. If it is current prices, `Prices` becomes `nominal` on all 16
+waves. That is a config edit in `consumption.EHCVM_WELFARE` and a country
+re-warm for eight countries.
+
+### Measurements (cold, private data roots, node n0228)
+
+All builds are cold, in private data roots on node n0228. Each figure
+names the commit it was measured at. Scripts are in
+`/global/scratch/users/ligon/tmp/sue-compute/scripts-agwcons/`, and outputs
+in `.../out/agwc-*`.
+
+**Served table at the final code (`04bb4dcfb`, root `agwc-fin`,
+`coverage.py`).** Every wired wave joins one-to-one to `sample()`:
+- 0 households are unmatched on either side;
+- 0 rows have `v` NA;
+- rule 4 (many-to-many) does not fire.
+
+| country | wave | households | in `sample()` | consumption only | `sample()` only | `v` NA rows | harmonised served | not served (reason) |
+|---|---|---|---|---|---|---|---|---|
+| Benin | 2018-19 | 8,012 | 8,012 | 0 | 0 | 0 | 8,012 of 8,012 | - |
+| Benin | 2021-22 | 8,032 | 8,032 | 0 | 0 | 0 | 8,032 of 8,032 | - |
+| Burkina_Faso | 2018-19 | 7,010 | 7,010 | 0 | 0 | 0 | 7,010 of 7,010 | - |
+| Burkina_Faso | 2021-22 | 10,403 | 10,403 | 0 | 0 | 0 | 10,403 of 10,403 | - |
+| CotedIvoire | 2021-22 | 12,965 | 12,965 | 0 | 0 | 0 | 12,965 of 12,965 | - |
+| Guinea-Bissau | 2018-19 | 5,351 | 5,351 | 0 | 0 | 0 | 5,351 of 5,351 | - |
+| Guinea-Bissau | 2021-22 | 5,351 | 5,351 | 0 | 0 | 0 | 5,351 of 5,351 | - |
+| Mali | 2018-19 | 6,602 | 6,602 | 0 | 0 | 0 | 6,602 of 6,602 | - |
+| Mali | 2021-22 | 6,143 | 6,143 | 0 | 0 | 0 | 6,143 of 6,143 | - |
+| Mali | warnings: NullReadWarning, UnicodeWarning |||||||
+| Niger | 2018-19 | 6,024 | 6,024 | 0 | 0 | 0 | 6,024 of 6,024 | - |
+| Niger | 2021-22 | 6,622 | 6,622 | 0 | 0 | 0 | 6,622 of 6,622 | - |
+| Senegal | 2018-19 | 7,156 | 7,156 | 0 | 0 | 0 | 7,156 of 7,156 | - |
+| Senegal | 2021-22 | 7,120 | 7,120 | 0 | 0 | 0 | 7,120 of 7,120 | - |
+| Togo | 2018 | 6,171 | 6,171 | 0 | 0 | 0 | 6,171 of 6,171 | - |
+| Togo | 2021-22 | 6,462 | 6,462 | 0 | 0 | 0 | 6,462 of 6,462 | - |
+| EthiopiaRHS | 2004 | 1,368 | 1,368 | 0 | 0 | 0 | 1,368 of 1,368 | - |
+| EthiopiaRHS | 2009 | 1,357 | 1,357 | 0 | 0 | 0 | 0 of 1,357 | period_not_stated 1,357 |
+
+- **EHCVM:** 109,424 households and 328,272 rows, three per household. The
+  household count equals the inventory's count of rows in the 16 files.
+- **EthiopiaRHS:** 8,175 rows, the same households as the old wide table
+  (1,368 and 1,357).
+- **Harmonised:** 110,792 of 112,149 households are served. The 1,357 not
+  served are EthiopiaRHS 2009, all `period_not_stated`.
+- **Warnings:** the consumption calls raise none, with one exception. Mali's
+  raise a `NullReadWarning` and a `UnicodeWarning`. The `NullReadWarning`
+  says `sample.strata` is empty in 2014-15; it comes from the nested
+  `sample()` that the v-join reads, and the table it names is unchanged by
+  this lane. The source of the `UnicodeWarning` was not traced.
+
+**Cache cost (stash-probe, `scripts-ugr/hashprobe.py` / `hashcmp.py`;
+"tables" is `Country._table_cache_hash`, "wave-tables" is
+`Wave._input_hash`).**
+
+| from -> to | tables | wave-tables | `build_transforms_fingerprint` | `framework_imports_fingerprint` |
+|---|---|---|---|---|
+| base `8034b77db` -> `dc2305c43` (framework: module, gate, hook, carrier, registrations) | 0 of 559 | 0 of 2,345 | 0 of 45 | 0 of 38 |
+| `dc2305c43` -> `0a8d5b53f` (EthiopiaRHS migration) | 18, all EthiopiaRHS | 144, all EthiopiaRHS | 0 | 1 (EthiopiaRHS) |
+| `0a8d5b53f` -> `ae8eab13a` (EHCVM wiring) | 193, the 8 EHCVM countries | 602 | 0 | 8 |
+| `ae8eab13a` -> `04bb4dcfb` | 193, the 8 EHCVM countries | 364 | 0 | 0 |
+| **base -> `04bb4dcfb` (final code)** | **211 of 567** | **746 of 2,370** | **0 of 45** | **9 of 38** |
+| positive control: no-op statement in `melt_aggregates` at `ae8eab13a` | 211 | 746 | 0 | 9 |
+| negative control: no-op statement in `harmonise` at `ae8eab13a` | 0 | 0 | 0 | 0 |
+
+- The `ae8eab13a` -> `04bb4dcfb` row comes from `6a37bf838`, which moved each
+  EHCVM wave block inside its `data_info.yml`, a build input. No commit after
+  that touches a build input:
+  - `7b73971d2` moves the entries inside `derivations.yml`;
+  - `def134f0e` is read-time `feature.py` and `consumption.py`;
+  - `04bb4dcfb` is the vocabulary list in `data_info.yml`;
+  - `d24c10008` and the ledger are documentation.
+- At base -> final, every table and every wave-table of the nine countries
+  moves, and nothing else does. That includes 8 new tables (`consumption`
+  in the 8 EHCVM countries) and 25 new wave-tables. So the re-warm is cold
+  and covers every wave of all nine countries, not only the wired EHCVM
+  waves; Cote d'Ivoire alone is 132 wave-tables.
+- The cause is that the nine country modules import `ehcvm_welfare` /
+  `melt_aggregates`, and `framework_imports_fingerprint` folds that import
+  into every hash of the country. An edit to the build-time half of
+  `consumption.py` is therefore a cold re-warm of these nine countries,
+  which the positive control confirms. An edit to the read-time half
+  (`serve`, `harmonise`) moves nothing, which the negative control confirms.
+
+**Other tables, base vs head.** Each country's tables were all built cold,
+by `tables.py` and compared with `cmp_tables.py`:
+(in progress: queue 1 (Burkina Faso, Mali, Niger, Senegal; head side at `ae8eab13a`) and queue 2 (Benin, Togo, Cote d'Ivoire, Guinea-Bissau, EthiopiaRHS; head side at `7b73971d2`) are still building.)
+
+
+### Tests and mutants
+
+(in progress)
+
+### Merge-tree
+
+(in progress)
