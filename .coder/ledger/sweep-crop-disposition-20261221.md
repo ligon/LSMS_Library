@@ -444,6 +444,12 @@ touch only CONTENTS.org, the canonical `data_info.yml`, SkunkWorks and this ledg
 | key-on-every-use (sale key on all four uses) | data | 1 failed |
 | bf-sold-kg-unmasked (`_s16d_quantity` in place of `derive_sold_kg_estimate`) | data | 1 failed |
 
+**Every other table, re-measured at the Q1 head** (`cdb-q1-fr`: `frames_dump.py` at
+`a04efc4fa`, cold, compared by `frames_cmp.py` with the `8034b77db` base dumps
+`cdb-fr2-base` and `cdb-efr-base`): Mali and Burkina 47 of 47 existing tables equal,
+Ethiopia 24 of 24; `crop_disposition` new in each (Mali 20,272, Burkina 26,412,
+Ethiopia 310,184 rows).
+
 **Tests**: `cdb-q1-test` at `13d93674d`, `test_crop_disposition.py` (both tiers) and
 `test_derivations.py`: **115 passed**. At the merge head `988164471`:
 `cdb-q1-mtest` (`test_crop_disposition`, `test_derivations`, `test_feature_vocabulary`,
@@ -574,9 +580,10 @@ Cache: Mali, Burkina Faso and Ethiopia re-warm (every table of each: 77 of 562
 `framework_imports_fingerprint`); no other country.
 `lsms_library/crop_disposition.py` is in every table's fingerprint of all three (the
 positive control), so a later edit to it (the Uganda and EHCVM 2018-19 PRs) re-warms
-them again. Every existing table of the three is frame-equal to base (71 of 71), and
-the Q1 commits move only `sold` rows' `Quantity_kg`, `Value` and `Derivation`
-(crop_production frame-equal in all three).
+them again. Every existing table of the three is frame-equal to base (71 of 71,
+re-measured at the Q1 head `a04efc4fa` against `8034b77db`), and the Q1 commits move
+only `sold` rows' `Quantity_kg`, `Value` and `Derivation` (crop_production frame-equal
+in all three).
 Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`); 28 mutants
 killed (one by the builder's refusal of a repeated record). Ledger:
 `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1, Q2, Q10, Q11 ruled; Q13-Q16
