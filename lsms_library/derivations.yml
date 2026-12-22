@@ -466,10 +466,10 @@
     Quantity and no kilograms of the instrument's own is given Quantity times
     the kilograms its unit states: the country's declared u_kg, else
     KNOWN_METRIC or a mass the label states (Sac (50 Kg)).  The factors are
-    crop_production's (transformations.harvest_kg_factors, its metric layer
-    only, volume_as_mass=False: a litre or a tin is not read as a mass); its
-    price-ratio inference is not read, nor #2261's price-implied kilograms
-    until #2261 merges.
+    crop_production's (transformations.harvest_kg_factors, its metric layer,
+    volume_as_mass=False: a litre or a tin is not read as a mass); its
+    price-ratio inference is not read.  #2261's price-implied kilograms are
+    ::crop_disposition::kg-price-implied.
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables:
@@ -506,6 +506,45 @@
         that crop in that unit as it converts a harvest
       basis: modelling-choice
       evidence: "GH #2015 stage 2, maintainer ruling Q8-1, 2026-12-22: the caller passes the factors, under their own KgSource; never used by default"
+
+::crop_disposition::kg-price-implied:
+  countries: [Burkina_Faso, Ethiopia, Mali]
+  columns: [Quantity_kg]
+  rule: >-
+    Only under crop_disposition(valuation=...).  A reported use (not a sale)
+    with a positive Quantity, no kilograms of the instrument's own and no
+    shipped or stated factor, in a unit that states no mass, is given Quantity
+    times the kilograms per unit the same wave's sales of the crop imply: the
+    median sale price per unit in the use's unit over the median sale price
+    per kilogram (sales in Kg or a unit stating its mass), at least 5 sales on
+    each side, each side's spread at most 10.  This is crop_production's rung
+    (transformations.harvest_kg_factors(price_implied=True), GH #1559 / #2261),
+    called with its guards: a country's catch-all unit, a factor above 250 kg
+    (carts to 682 kg, granaries uncapped) and a row whose own weight was
+    refused are not served.  The sales are the valuation's donors (reported,
+    positive quantity and value, not flagged by Site Q), less F4 sacks; in
+    Ethiopia W1-W3 the section 12 sales too.  State-matched (t,j,state,u); the
+    rung's t,j,u cell, which pools states, is accepted only where neither the
+    use nor any sale of the crop in the wave records a state.  Ranked below a
+    caller's shipped factor and a stated mass, as in harvest_kg.
+  function: lsms_library.crop_valuation:value_disposition
+  inputs: lsms_library.crop_valuation:valuation_inputs
+  raw_variables:
+    - the served crop_disposition Quantity, u, condition and Quantity_kg of the use row
+    - the served crop_disposition Quantity, u, condition, Value and Response of the wave's sale rows
+    - Ethiopia W1-W3, the section 12 sales crop_production serves (reported:s12:) - Quantity_sold, Unit_sold, Value_sold
+  assumptions:
+    - text: >-
+        a unit that states no mass weighs, in a household's use of a crop, what
+        the wave's sales of that crop in that unit and state imply: its median
+        price per unit over the median price per kilogram
+      basis: modelling-choice
+      evidence: "GH #2015 stage 2, maintainer ruling Q2 (a), 2026-12-22: #2261's harvest_kg_factors(price_implied=True), with its guards, once #2261 merged"
+    - text: >-
+        sales in another state of the crop do not weigh a use's unit (no state
+        pooling)
+      basis: modelling-choice
+      evidence: "GH #2015 stage 2, maintainer ruling Q3 (a), 2026-12-22"
 
 ::crop_disposition::value-own-sale-price-unit:
   countries: [Burkina_Faso, Ethiopia, Mali]

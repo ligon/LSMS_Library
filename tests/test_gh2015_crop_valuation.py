@@ -1,7 +1,8 @@
 """``crop_disposition(valuation='sale_price')`` (issue 2015 stage 2).
 
 Rulings of 2026-12-22: Q1 (a) an opt-in read-time valuation, the default frame
-unchanged; Q2 (a) no price-implied kilograms until #2261; Q4 (a) the ladder
+unchanged; Q2 (a) a use in a unit stating no mass gets #2261's price-implied
+kilograms, state-matched and below a shipped or stated factor; Q4 (a) the ladder
 v -> District -> Region -> national at 10 sales, a thinner national median
 under its own key; Q6 (a)/(b) a flagged use is not valued, a flagged sale and
 an F4 sack sale do not donate.  States are never pooled (Q3 refused); a
@@ -386,6 +387,100 @@ def test_an_f4_sale_donates_no_price_per_kilogram():
     assert record['donors']['excluded_f4_kg'] == 10
 
 
+def _implied(use_unit='Tas', use_state='Grain', *, kg_state='Grain', tas_state='Grain',
+             tas_unit='Tas'):
+    """Six sales at 100 a kilogram, six at 250 a Tas: a Tas weighs 2.5 kg."""
+    return (sellers(6, price=100.0, u='Kg', condition=kg_state)
+            + sellers(6, price=250.0, u=tas_unit, condition=tas_state, start=6)
+            + [row('h1', 'consumed', 4.0, use_unit, condition=use_state)])
+
+
+def _implied_record(out, name='Mali'):
+    return out.attrs[V.ATTRS_KEY][name]['price_implied_kg']['waves'].get(W, {})
+
+
+def test_a_use_in_a_massless_unit_gets_price_implied_kilograms():
+    """Ruling Q2 (a): #2261's rung, state-matched, on a use only."""
+    rows = _implied() + [row('h2', 'sold', 2.0, 'Kg', value=240.0),
+                         row('h2', 'consumed', 4.0, 'Tas')]
+    out = V.value_disposition(FakeCountry(), frame(rows))
+    h1 = value(out, 'h1', 'consumed')
+    assert h1['KgSource'] == 'price_implied' and h1['Quantity_kg'] == pytest.approx(10.0)
+    # its value is still the per-unit one (no 10-sale cell, so the thin rung)
+    assert (h1['ValuationSource'], h1['Value']) == ('median_sale_unit_thin', 1000.0)
+    # the kilograms open the household's own price per kilogram (Q4's order)
+    h2 = value(out, 'h2', 'consumed')
+    assert h2['KgSource'] == 'price_implied'
+    assert (h2['ValuationSource'], h2['Value']) == ('own_sale_kg', pytest.approx(1200.0))
+    # a sale is never given price-implied kilograms
+    assert (out.xs('sold', level='use').loc[lambda d: d['u'] == 'Tas', 'KgSource']
+            == 'none').all()
+    assert _implied_record(out) == {'asked': 2, 'served': {'t,j,state,u': 2},
+                                    'refused': {}, 'no_offer': 0}
+    json.dumps(out.attrs[V.ATTRS_KEY])
+    from lsms_library.derivations import ATTRS_KEY
+    assert out.attrs[ATTRS_KEY]['Mali'][V.DERIVATION_KEYS['price_implied']]['rows'] == 2
+    got = V.valuation_inputs(country='Mali').set_index('i').loc['h1']
+    assert got['kg_price_rung'] == 't,j,state,u'
+    assert (got['kg_price_implied'], got['kg_price_unit_price'], got['kg_price_kg_price'],
+            got['kg_price_n_unit']) == (2.5, 250.0, 100.0, 6)
+    assert got['kg_price_n_kg'] == 7
+
+
+def test_price_implied_ranks_below_a_shipped_factor_and_a_stated_mass():
+    rows = _implied() + [row('h3', 'consumed', 4.0, 'Sac (50 Kg)')]
+    table = pd.DataFrame({'u': ['Tas'], 'KgFactor': [3.0]}).set_index('u')
+    out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=table)
+    h1 = value(out, 'h1', 'consumed')
+    assert h1['KgSource'] == 'shipped' and h1['Quantity_kg'] == 12.0
+    assert value(out, 'h3', 'consumed')['KgSource'] == 'metric'
+    assert _implied_record(out) == {}                 # nothing was left to ask about
+    # a shipped offer the screen refused is mass evidence: never replaced
+    table = pd.DataFrame({'u': ['Tas'], 'KgFactor': [1000.0]}).set_index('u')
+    out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=table)
+    assert value(out, 'h1', 'consumed')['KgSource'] == 'none'
+    assert _implied_record(out) == {'asked': 1, 'served': {},
+                                    'refused': {'refused_evidence': 1}, 'no_offer': 0}
+
+
+def test_price_implied_kilograms_never_pool_crop_states():
+    """Ruling Q3 (a): the rung's t,j,u cell pools states, so it serves only a
+    crop whose use and sales record none."""
+    rows = _implied('Tas', 'Epi', kg_state='Epi') + [
+        row('h2', 'consumed', 4.0, 'Tas', condition='Grain'),
+        row('h3', 'consumed', 4.0, 'Tas', condition=None)]
+    out = V.value_disposition(FakeCountry(), frame(rows))
+    for i in ('h1', 'h2', 'h3'):
+        assert value(out, i, 'consumed')['KgSource'] == 'none'
+    assert _implied_record(out) == {'asked': 3, 'served': {},
+                                    'refused': {'state_pooled': 3}, 'no_offer': 0}
+    stateless = [{**r, 'condition': None} for r in _implied()]
+    out = V.value_disposition(FakeCountry(), frame(stateless))
+    h1 = value(out, 'h1', 'consumed')
+    assert h1['KgSource'] == 'price_implied' and h1['Quantity_kg'] == pytest.approx(10.0)
+    assert _implied_record(out)['served'] == {'t,j,u': 1}
+
+
+def test_price_implied_refuses_the_catch_all_unit():
+    out = V.value_disposition(FakeCountry(), frame(_implied('Autre', tas_unit='Autre')))
+    h1 = value(out, 'h1', 'consumed')
+    assert h1['KgSource'] == 'none'
+    assert h1['valuation_withheld'] == 'unit_catch_all_no_kg'
+    assert _implied_record(out)['refused'] == {'catch_all': 1}
+
+
+def test_an_f4_sale_weighs_no_unit():
+    """The F4 sacks' price per kilogram (barred as a donor, Q6 (b)) is not the
+    rung's kilogram price either: without them there is no kilogram side."""
+    rows = [row(f'f{k}', 'sold', 6.0, 'Sac (100 Kg)', value=1200.0, kg=100.0)
+            for k in range(10)]
+    rows += sellers(6, price=250.0, u='Tas', start=20)
+    rows += [row('h1', 'consumed', 4.0, 'Tas')]
+    out = V.value_disposition(FakeCountry(), frame(rows))
+    assert value(out, 'h1', 'consumed')['KgSource'] == 'none'
+    assert _implied_record(out) == {'asked': 1, 'served': {}, 'refused': {}, 'no_offer': 1}
+
+
 def test_served_values_are_never_changed_and_zeros_are_zeros():
     rows = sellers(12, price=5.0) + [
         row('g', 'sold', 0.0, None, value=0.0, response='gate-no'),
@@ -564,7 +659,9 @@ def test_ethiopias_shipped_factors_through_country_and_feature(ethiopia_module):
     survey = plain['KgSource'] == 'survey_kg'
     pd.testing.assert_series_equal(shipped.loc[survey, 'Quantity_kg'],
                                    plain.loc[survey, 'Quantity_kg'])
-    assert (plain.loc[got, 'KgSource'].isin(['none', 'metric'])).all()
+    # without the table, those rows have a stated mass, price-implied kilograms
+    # (ranked below a shipped factor, as in harvest_kg) or none
+    assert (plain.loc[got, 'KgSource'].isin(['none', 'metric', 'price_implied'])).all()
     rec = shipped.attrs[V.ATTRS_KEY]['Ethiopia']['shipped_factors']
     assert rec['rows_served'] == int(got.sum()) and rec['rows_offered'] >= rec['rows_served']
     # the default is never the table

@@ -2419,8 +2419,11 @@ Columns:
         `::crop_disposition::kg-shipped-factor`, ruling Q8-1), `metric`
         (`Quantity` times the mass its unit's label states, or the country's
         declared `u_kg`; filled, keyed `::crop_disposition::kg-stated-mass`),
-        `zero` (a zero quantity), or `none` (no kilograms; #2261's
-        price-implied kilograms are not read until it merges).
+        `price_implied` (a use, not a sale, in a unit stating no mass:
+        `Quantity` times the kilograms per unit the wave's sales of the crop
+        imply in its state, #2261's rung with its guards; filled, keyed
+        `::crop_disposition::kg-price-implied`, ruling Q2 (a)), `zero` (a
+        zero quantity), or `none` (no kilograms).
     ValuationSource:
       type: str
       optional: true
