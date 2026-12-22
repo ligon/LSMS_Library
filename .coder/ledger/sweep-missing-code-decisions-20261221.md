@@ -280,7 +280,12 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   labor-gate's merged appends).  Development's only edit to a file of this
   branch's decisions is a comment and an evidence locator in
   `CotedIvoire/_/missing_codes.yml` (#1235), which merges cleanly.
-- Every `sweep/*` branch on the mirror (39, including this one): clean, except
+- At the final run (45 `sweep/*` branches on the mirror), `crop-disposition`
+  and `crop-kg` had appended to the end of `Mali` / `Nigeria` CONTENTS since
+  the earlier run and conflicted with this branch's sections there; the two
+  sections now sit before a later heading (as the other eleven do), and both
+  branches merge cleanly.
+- Every `sweep/*` branch on the mirror: clean, except
   `sweep/followups-20261219` and `sweep/review-followups-20261219`, which
   conflict with development itself in the same files (AGENTS.md, two metrology
   docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`).  They
@@ -425,9 +430,10 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   twice, read-only, into this worktree's FETCH_HEAD (`5b50bfdea`, then
   `8034b77db`); the objects land in the shared store.  `git fetch origin
   <sha>` fetched the sweep-branch tips that were missing, with no ref updated.
-- Unreferenced scratch commit `73e4e5fb7` (a merge tree of this branch and
-  development) was written to the shared store by `git commit-tree` and is not
-  on any ref; the tested merge was rebuilt inside the compute step's own clone.
+- Unreferenced scratch commits (`73e4e5fb7`, a merge of this branch and
+  development, and one candidate tree for the CONTENTS move below) were written
+  to the shared store by `git commit-tree` and are on no ref; the tested merge
+  was rebuilt inside the compute step's own clone.
 - Not edited (shared files): CLAUDE.md and AGENTS.md line 634 still list tier B
   as "(Burkina Faso, Mali, Niger)"; CotedIvoire was already curated at base, and
   this branch adds 17 more countries.  `docs/guide/missing-codes.md` names no
