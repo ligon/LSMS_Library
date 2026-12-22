@@ -612,3 +612,89 @@ Ethiopia::sample::region-rural-stratum:
     gives an allocation by these cells.
   contents: 'Ethiopia/_/CONTENTS.org, "2026-11-25 -- sample.strata is a registered construction (GH #1741)"'
   since: '2026-11-25'
+
+# GH #2125, ruling Q3 (b) @ligon 2026-12-21 ("both tables at once"): crop_disposition reads
+# the kilo + gram and Birr + decimal boxes by crop_production's own functions, under these
+# sibling keys (the key grammar ties a key to one table; ledger Q13).
+Ethiopia::crop_disposition::kilos-plus-grams:
+  waves: ['2011-12', '2013-14']
+  columns: [Quantity]
+  rule: >-
+    Ethiopia::crop_production::kilos-plus-grams's rule on every section-11 use asked in KILOS
+    and GRAMS: W1 the sale, gift, input repayment, feed, processing, seed, loss and stock;
+    W2 the sale and the stock.  Where GRAMS is positive Quantity is KILOS + GRAMS / 1000, a
+    blank KILOS read as 0; elsewhere KILOS as recorded, both blank stay blank.  Quantity_g
+    keeps the recorded GRAMS, already inside Quantity.  The key is on every row whose
+    Quantity read a positive GRAMS answer, joined with any other key by sorted '+'.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_kilos_plus_grams
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_kilos_plus_grams
+  raw_variables:
+    - sect11_ph_w1 ph_s11q03, q10, q11, q12, q13, q14, q15, q19 _a / _b (KILOS / GRAMS)
+    - sect11_ph_w2 ph_s11q03, ph_s11q19 _a / _b (KILOS / GRAMS)
+  assumptions:
+    - text: >-
+        the second box is grams of the same answer, and a blank KILOS beside positive GRAMS
+        is a sub-kilo quantity, as under Ethiopia::crop_production::kilos-plus-grams, whose
+        evidence and ruling this entry shares
+      basis: variable-label
+      evidence: >-
+        sect11_ph_w1 ph_s11q10_b "How much [Crop] given out as gifts ... (Grams)" and the
+        other _b labels; Ethiopia::crop_production::kilos-plus-grams; ruling Q3 (b) of the
+        crop_disposition lane, 2026-12-21.
+  validated_against: >-
+    tests/test_crop_disposition.py (the sale's kilograms equal crop_production's on every
+    section-11 sale; the keyed rows are those with positive grams).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_disposition::birr-plus-decimal:
+  waves: ['2011-12']
+  columns: [Value]
+  rule: >-
+    Ethiopia::crop_production::birr-plus-decimal's rule on the W1 sold row: where BIRR is
+    recorded and the decimal positive, Value is BIRR + DECIMAL / 100; elsewhere BIRR as
+    recorded, a blank BIRR blank.  The key is on every sold row whose Value read a decimal.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_birr_plus_decimal
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_birr_plus_decimal
+  raw_variables:
+    - sect11_ph_w1.ph_s11q04_a / ph_s11q04_b (value of all sales, BIRR / BIRR Decimal)
+  assumptions:
+    - text: >-
+        the decimal box is hundredths of a Birr, as under
+        Ethiopia::crop_production::birr-plus-decimal, whose evidence and ruling this entry
+        shares
+      basis: modelling-choice
+      evidence: GH #1959 ruling A3, 2026-12-21 ("BIRR decimal as hundredths"); ruling Q3 (b).
+  validated_against: >-
+    tests/test_crop_disposition.py (the Birr of every section-11 sale equals
+    crop_production's at its (holder, crop) grain).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_disposition::kgs-zero-withheld:
+  waves: ['2013-14']
+  columns: [Quantity_kg]
+  rule: >-
+    W2 asks each section-11 use other than the sale and the stock as a quantity, a unit and
+    the enumerator's "Kgs.".  A "Kgs." of 0 beside a positive quantity, or beside no
+    quantity, is served NA; beside a recorded 0 quantity it is served 0.  A positive "Kgs."
+    is served as recorded, on a blank row too.  The key is on every row whose Quantity_kg
+    was withheld.
+  function: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:derive_kgs_zero_withheld
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_kgs_zero_withheld
+  raw_variables:
+    - sect11_ph_w2 ph_s11q10a, q10, q11, q12, q14, q15 _1 / _2 / _3 (quantity / unit / Kgs.)
+  assumptions:
+    - text: >-
+        a 0 kilograms beside a positive or a blank quantity is not a weight, as crop_production
+        reads a 0 beside a sale (#1711, Quantity_sold_kg)
+      basis: modelling-choice
+      evidence: >-
+        the coordinator's reading of ruling Q1 (2026-12-21, "apply crop_production's
+        rules"), extended to these columns for consistency in round 2 of PR #2237; the
+        canonical data_info.yml note on Quantity_sold_kg.
+  validated_against: >-
+    tests/test_crop_disposition.py (the withheld rows are exactly the keyed rows; counts by
+    use).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
+  since: '2026-12-21'

@@ -32,13 +32,28 @@ What each wave asks (post-harvest questionnaires, each wave's ``Documentation/``
 - W2 and W3 ask what "was (or will be)" given, consumed or fed: those uses include
   planned dispositions.  W1 and W4/W5 ask what was.
 - W1 asks every amount in kilos plus grams, W2 the sale and the stock: ``Quantity``
-  is the kilo part with ``u = 'Kg'`` (``u_source = 'instrument'``), ``Quantity_g``
-  the gram part, never added.  W2's other uses record quantity, unit and the
-  enumerator's kilograms (``Quantity_kg``, as recorded).
+  is KILOS + GRAMS / 1000 with ``u = 'Kg'`` (``u_source = 'instrument'``), by
+  ``ethiopia.derive_kilos_plus_grams``, crop_production's own function (#1959 ruling
+  A3; ruling Q3 (b), 2026-12-21: both tables at once): a blank KILOS beside positive
+  GRAMS is a sub-kilo quantity, both blank stay blank.  ``Quantity_g`` keeps the
+  recorded GRAMS, already inside ``Quantity``: never add the two.  A row whose
+  ``Quantity`` read its grams carries :data:`KEY_KILOS_PLUS_GRAMS`.
+- W2's other uses record quantity, unit and the enumerator's kilograms
+  (``Quantity_kg``).  A 0 there is not a weight unless the quantity is a recorded 0
+  too: beside a positive or a blank quantity it is NA (#1711's reading of a sale's
+  kilograms, extended by the coordinator's reading of ruling Q1, 2026-12-21), keyed
+  :data:`KEY_KGS_ZERO_WITHHELD` (:func:`derive_kgs_zero_withheld`).  A positive
+  "Kgs." is served as recorded, on a ``blank`` row too.
 - Only the sale and the stock are gated; every other question records a zero.
 - A loss can be recorded as a quantity or as a percentage (``Percent``).
-- ``Value`` is the sale's Birr (W1 ``ph_s11q04_a``; its decimal ``_b`` is not served,
-  as ``crop_production`` does not serve it).
+- ``Value`` is the sale's Birr: W1 BIRR + BIRR DECIMAL / 100 (``ph_s11q04_a`` /
+  ``_b``) by ``ethiopia.derive_birr_plus_decimal``, keyed
+  :data:`KEY_BIRR_PLUS_DECIMAL` where the decimal was read; a blank BIRR stays blank.
+- The frame diagnostics :func:`lsms_library.crop_disposition.assemble` writes into
+  ``attrs`` (``records``, ``records_answering``, ``stray_units_behind_gate_no``, and
+  here ``repeated_lines``) are per wave, and are LOST when the framework concatenates
+  the five waves (pandas keeps ``attrs`` only where every input agrees).  A one-wave
+  build (:func:`build`) carries them.
 
 Keys: ``i`` the wave's household id (W2/W3 ``household_id2``), ``j`` the crop through
 the wave's crop table (a code the table lacks passes as the code, a blank code is
@@ -63,16 +78,26 @@ class EthiopiaCropDispositionError(Exception):
 
 _KG = 'Kg'
 
+#: The sibling of ``Ethiopia::crop_production::kilos-plus-grams`` (same function): a
+#: row whose ``Quantity`` read its GRAMS box (W1 every use, W2 sale and stock).
+KEY_KILOS_PLUS_GRAMS = 'Ethiopia::crop_disposition::kilos-plus-grams'
+#: The sibling of ``Ethiopia::crop_production::birr-plus-decimal``: a W1 sold row
+#: whose ``Value`` read its BIRR DECIMAL.
+KEY_BIRR_PLUS_DECIMAL = 'Ethiopia::crop_disposition::birr-plus-decimal'
+#: A W2 "Kgs." 0 served NA: beside a positive or a blank quantity it is no weight.
+KEY_KGS_ZERO_WITHHELD = 'Ethiopia::crop_disposition::kgs-zero-withheld'
+
 
 def _u(use, stem, qty, *, unit=None, kg=None, g=None, pct=None, gate=None, value=None,
-       other=None):
+       other=None, value_decimal=None):
     return dict(use=use, stem=stem, qty=qty, unit=unit, kg=kg, g=g, pct=pct, gate=gate,
-                value=value, other=other)
+                value=value, other=other, value_decimal=value_decimal)
 
 
-def _kg_g(use, stem, *, pct=None, gate=None, value=None):
+def _kg_g(use, stem, *, pct=None, gate=None, value=None, value_decimal=None):
     """A W1-style kilo + gram question: ``<stem>_a`` kilos, ``<stem>_b`` grams."""
-    return _u(use, stem, f'{stem}_a', g=f'{stem}_b', pct=pct, gate=gate, value=value)
+    return _u(use, stem, f'{stem}_a', g=f'{stem}_b', pct=pct, gate=gate, value=value,
+              value_decimal=value_decimal)
 
 
 def _w23(use, stem, *, kg=False, pct=False):
@@ -89,7 +114,8 @@ WAVES = {
     '2011-12': dict(
         file='sect11_ph_w1.dta', hh='household_id', code='crop_code', yes='Yes', no='No',
         line=None,
-        uses=(_kg_g('sold', 'ph_s11q03', gate='ph_s11q01', value='ph_s11q04_a'),
+        uses=(_kg_g('sold', 'ph_s11q03', gate='ph_s11q01', value='ph_s11q04_a',
+                    value_decimal='ph_s11q04_b'),
               _kg_g('given', 'ph_s11q10'),
               _kg_g('input_repayment', 'ph_s11q11'),
               _kg_g('animal_feed', 'ph_s11q12'),
@@ -190,13 +216,59 @@ def _keys(t, spec, lab, num, helpers):
                          'production_obs': obs.to_numpy()}), int(repeated.sum())
 
 
+def derive_kgs_zero_withheld(quantity, kgs):
+    """The enumerator's "Kgs." of a W2 section 11 use, a 0 that is no weight NA
+    (GH #2015 round 2; the coordinator's reading of ruling Q1, 2026-12-21).
+
+    W2 records each non-sale use as a quantity, a unit and "Kgs." (``<stem>_3``).  A
+    "Kgs." of 0 beside a positive quantity, or beside none, does not say the amount
+    weighed nothing: it is served NA, as crop_production serves a 0 beside a sale
+    (#1711, ``Quantity_sold_kg``).  A 0 beside a recorded 0 is served as recorded, and
+    so is every positive "Kgs.", a blank row's included.  Returns ``(served float64
+    ndarray, withheld bool ndarray)``, positional.  No options, by rule.
+    """
+    q = pd.to_numeric(pd.Series(np.asarray(quantity, dtype=object)),
+                      errors='coerce').to_numpy(dtype='float64')
+    k = pd.to_numeric(pd.Series(np.asarray(kgs, dtype=object)),
+                      errors='coerce').to_numpy(dtype='float64')
+    withheld = (k == 0) & ~(q == 0)
+    return np.where(withheld, np.nan, k), withheld
+
+
+def _keys_on(n, flags):
+    """One registry key string per row: the keys of ``flags`` (``(key, mask)``) that
+    are on, joined by :func:`lsms_library.derivations.union_keys`; NA where none is."""
+    from lsms_library.derivations import union_keys
+    on = [(key, np.asarray(mask, dtype=bool)) for key, mask in flags]
+    return pd.array([union_keys([k for k, m in on if m[r]]) if any(m[r] for _, m in on)
+                     else None for r in range(n)], dtype='string')
+
+
 def _answers(spec, lab, num, helpers):
     clean = helpers['_clean_unit_label']
     yes_no = lambda col: _cd.yes_no(lab[col], spec['yes'], spec['no'])
     out = []
+    n = len(num)
     for u in spec['uses']:
         q = _floats(num, u['qty'])
         g = _floats(num, u['g'])
+        flags = []
+        if g is not None:
+            # Ruling Q3 (b): crop_production's own function, so both tables add alike.
+            q = pd.to_numeric(helpers['derive_kilos_plus_grams'](num[u['qty']], num[u['g']]),
+                              errors='coerce').to_numpy(dtype='float64')
+            flags.append((KEY_KILOS_PLUS_GRAMS, np.nan_to_num(g) > 0))
+        value = _floats(num, u['value'])
+        if u.get('value_decimal'):
+            decimal = _floats(num, u['value_decimal'])
+            flags.append((KEY_BIRR_PLUS_DECIMAL, ~np.isnan(value) & (np.nan_to_num(decimal) > 0)))
+            value = pd.to_numeric(
+                helpers['derive_birr_plus_decimal'](num[u['value']], num[u['value_decimal']]),
+                errors='coerce').to_numpy(dtype='float64')
+        kg = _floats(num, u['kg'])
+        if kg is not None:
+            kg, withheld = derive_kgs_zero_withheld(_floats(num, u['qty']), kg)
+            flags.append((KEY_KGS_ZERO_WITHHELD, withheld))
         if u['unit']:
             native = _native(lab, u['unit'], u['other'])
             unit = clean(lab[u['unit']].astype('string')).to_numpy()
@@ -211,16 +283,15 @@ def _answers(spec, lab, num, helpers):
             use=u['use'], source_variable=u['stem'], quantity=q,
             gate=yes_no(u['gate']) if u['gate'] else None,
             unit=unit, unit_native=native.to_numpy(), unit_source=unit_source,
-            quantity_kg=_floats(num, u['kg']), quantity_g=g,
-            value=_floats(num, u['value']), percent=_floats(num, u['pct'])))
+            quantity_kg=kg, quantity_g=g,
+            value=value, percent=_floats(num, u['pct']),
+            derivation=_keys_on(n, flags) if flags else None))
     return out
 
 
-def build(t, n_rows=None):
-    """The ``crop_disposition`` frame of wave ``t``, indexed :data:`INDEX`.
-
-    ``n_rows``, where given, is the row count of the YAML read of the same file: the
-    hook checks it read the file the block declares, row for row."""
+def _read(t, n_rows=None):
+    """``(spec, lab, num)`` of wave ``t``'s section 11 file, read with and without value
+    labels, row for row, on a RangeIndex."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     if t not in WAVES:
@@ -235,13 +306,78 @@ def build(t, n_rows=None):
     if n_rows is not None and n_rows != len(num):
         raise EthiopiaCropDispositionError(f'Ethiopia {t} crop_disposition: section 11 read '
                                            f'{len(num)} rows, the YAML block {n_rows}')
-    num = num.reset_index(drop=True)
-    lab = lab.reset_index(drop=True)
+    return spec, lab.reset_index(drop=True), num.reset_index(drop=True)
+
+
+def build(t, n_rows=None):
+    """The ``crop_disposition`` frame of wave ``t``, indexed :data:`INDEX`.
+
+    ``n_rows``, where given, is the row count of the YAML read of the same file: the
+    hook checks it read the file the block declares, row for row."""
+    spec, lab, num = _read(t, n_rows)
     helpers = _ethiopia()
     keys, n_repeated = _keys(t, spec, lab, num, helpers)
     df = _cd.assemble(keys, _answers(spec, lab, num, helpers), INDEX)
     df.attrs['repeated_lines'] = n_repeated
     return df
+
+
+def _inputs(t, columns, used):
+    """Registry ``inputs``: the section 11 lines where ``used(spec, num)`` is True, under
+    their own variable names, at this table's record keys ``(t, i, j, production_obs)``
+    (raw household ids; the framework walks them), so they join every use row of the
+    record.  Re-reads the source; nothing is cached."""
+    spec, lab, num = _read(t)
+    keys, _ = _keys(t, spec, lab, num, _ethiopia())
+    mask = np.asarray(used(spec, num), dtype=bool)
+    cols = ['holder_id', spec['code']] + [c for c in columns(spec) if c in num.columns]
+    out = num.loc[mask, cols].copy()
+    out.index = pd.MultiIndex.from_frame(keys.loc[mask, ['t', 'i', 'j', 'production_obs']])
+    return out
+
+
+def _kg_g_uses(spec):
+    return [u for u in spec['uses'] if u['g']]
+
+
+def inputs_kilos_plus_grams(wave):
+    """Registry ``inputs`` of :data:`KEY_KILOS_PLUS_GRAMS`: every W1 / W2 section 11
+    line with a positive GRAMS box in a kilo + gram use, with each such use's KILOS and
+    GRAMS (``<stem>_a`` / ``_b``)."""
+    if wave not in ('2011-12', '2013-14'):
+        raise ValueError(f'{KEY_KILOS_PLUS_GRAMS} is on 2011-12 and 2013-14, not {wave!r}')
+    return _inputs(
+        wave, lambda spec: [c for u in _kg_g_uses(spec) for c in (u['qty'], u['g'])],
+        lambda spec, num: np.column_stack(
+            [np.nan_to_num(_floats(num, u['g'])) > 0 for u in _kg_g_uses(spec)]).any(axis=1))
+
+
+def inputs_birr_plus_decimal(wave):
+    """Registry ``inputs`` of :data:`KEY_BIRR_PLUS_DECIMAL`: every W1 section 11 line
+    whose BIRR is recorded and whose BIRR DECIMAL is positive."""
+    if wave != '2011-12':
+        raise ValueError(f'{KEY_BIRR_PLUS_DECIMAL} is on 2011-12, not {wave!r}')
+    return _inputs(
+        wave, lambda spec: ['ph_s11q01', 'ph_s11q04_a', 'ph_s11q04_b'],
+        lambda spec, num: (~np.isnan(_floats(num, 'ph_s11q04_a'))
+                           & (np.nan_to_num(_floats(num, 'ph_s11q04_b')) > 0)))
+
+
+def _kgs_uses(spec):
+    return [u for u in spec['uses'] if u['kg']]
+
+
+def inputs_kgs_zero_withheld(wave):
+    """Registry ``inputs`` of :data:`KEY_KGS_ZERO_WITHHELD`: every W2 section 11 line
+    with a "Kgs." 0 beside a positive or a blank quantity in some use, with each use's
+    quantity, unit and "Kgs." (``<stem>_1`` / ``_2`` / ``_3``)."""
+    if wave != '2013-14':
+        raise ValueError(f'{KEY_KGS_ZERO_WITHHELD} is on 2013-14, not {wave!r}')
+    return _inputs(
+        wave, lambda spec: [c for u in _kgs_uses(spec) for c in (u['qty'], u['unit'], u['kg'])],
+        lambda spec, num: np.column_stack(
+            [derive_kgs_zero_withheld(_floats(num, u['qty']), _floats(num, u['kg']))[1]
+             for u in _kgs_uses(spec)]).any(axis=1))
 
 
 def crop_disposition(df):
