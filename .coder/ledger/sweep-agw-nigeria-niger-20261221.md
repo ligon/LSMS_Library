@@ -1068,6 +1068,121 @@ other three still conflict with development `568143654` itself.
    09:32 may be my disk use; I ran 13 CPUs for 31 minutes against a cap of
    12.
 
+## §13 Fourth round: the coordinator's message of 2026-12-22 (after `52035832f`)
+
+1. Merge GitHub development `e4b80dc3b` (#2244, #2235, #2237, #2245,
+   #2243); rerun the Nigeria and Niger lane tests on the merge, warm, in a
+   private root, as a targeted list, with the make-backend check.
+2. The "autre" split goes to the maintainer; keep the stricter reading as
+   built, with the one-line change ready.
+3. The count line stays 36; whichever of #2248 and this PR merges second
+   sets 162 (PR body).
+4. Disk: remove my old data roots and work clones on n0228 (keep the
+   measurement files); keep each step's data root under ~10 GB and delete
+   it at the step's end; never point a wide run at the shared `/local`;
+   record the window.
+5. Report the head and the PR body with title, ready to post.
+
+### §13a Disk: the incident window, and the cleanup
+
+**Window: 2026-12-22, 07:25 to 10:21 PST, node n0228.** From 07:25 (my
+8-worker wide run `agwn-r3wide8-2674e2434` starting beside the 4-worker
+`agwn-r3wide-2674e2434`, which had run since 06:13) until 10:21 (when I
+removed their roots), my steps were writing up to about 19 GB each into
+`/local/job43595150/data/`, and `/local` filled. A failure of another lane's
+step on n0228 in that window showing `[Errno 28] No space left on device`,
+`sqlite3.OperationalError: database or disk is full`, a missing blob that
+could not be written, or a subprocess timeout should be read as possibly
+caused by this, not by that lane's code; rerun it before attributing it.
+Details and step times: §12j.
+
+Cleanup (step `agwn-clean2`, 11:46 to 11:59): every directory of mine under
+`/local/job43595150/{data,work,xdg,tmp,mpl}/agwn-*` removed, 331 in all
+(every earlier round's data roots, about 56 GB, and the work clones); kept
+`/local/job43595150/meas-agwn/` (1.5 GB), whose pickles the ledger cites.
+`/local` afterwards: 55% used, 388 GB free.
+
+From here on: targeted lists only; each step prints its root size and
+deletes its root(s) at the end (`final_warm3.sh`, `autre_check.sh`).
+
+### §13b The merge (`a97ea944e`)
+
+`a97ea944e` merges GitHub development `e4b80dc3b` (the commit already in the
+mirror; full hash `e4b80dc3b25a13f81072b9b7e94f74005cb04a21`, equal to
+`git ls-remote` of GitHub `development` on 2026-12-22). No textual
+conflicts; `Nigeria/_/CONTENTS.org` and `lsms_library/data_info.yml`
+auto-merged. What it brings that touches this lane:
+- `data_info.yml`: `plot_features` index gains `season` (GH #2097), with
+  sentinel `unknown_season` at `Feature()` assembly; `Country` frames keep
+  their native index, so Niger's served frame is unchanged by it.
+- `data_info.yml`: the `people_last7days` work flags are `bool` (GH #2184,
+  a canonical cast; Nigeria's own scheme already declares them `bool` here,
+  #2188).
+- `tests/test_a5_sale_above_harvest.py` pins Nigeria `crop_production`
+  sale-above-harvest counts (2011Q1, 2013Q1).
+- `country.py`, `transformations.py` (crop disposition, metrology).
+The count line in `tests/test_gh1983_review_fixes.py` stays 36.
+
+### §13c Tests on the merge (targeted, warm, private root)
+
+Step `agwn-r4fw-a97ea944e` (`final_warm3.sh`; node n0228, 4 CPUs, private
+root, BLAS pinned, `LSMS_BUILD_WORKERS=1`, `--dist=loadfile`):
+
+- Built first, default backend, in the step's root: Niger `plot_features`
+  24,711 rows, index `(i, t, v, plot_id)` (unchanged: #2097's `season` is a
+  `Feature()` sentinel, not a Country level); Nigeria `people_last7days`
+  129,817 and `crop_production` 66,090 (both as at `2674e2434`); Niger
+  `people_last7days` 125,294 (for #2184's served test).
+- The lane's targeted list, `scripts-agw-ngne/lane_r4.txt` (34 files: the
+  31 of round 3's focus list plus `test_gh1045_nigeria_crop_months`,
+  `test_gh844_nigeria_harvest_value`, `test_gh1433_nigeria_crop_lines`):
+  **1,285 passed, 2 skipped, 0 failed**. Both skips are
+  `test_feature_canonical_index.py:890`, which needs three countries'
+  `crop_production` / `plot_inputs` caches warm (only Nigeria's is).
+- The merged-in tests that touch Niger or Nigeria,
+  `test_a5_sale_above_harvest`, `test_gh2184_work_flag_dtype` and
+  `test_gh2016_metrology_provenance`, with `-k 'not served or Niger'`
+  (other countries' served parameters deselected, to keep the root small):
+  **70 passed, 0 skipped**, including `TestServed::test_the_counts_are_pinned[Nigeria]`,
+  `test_the_screen_ran_and_every_declaration_matches[Nigeria]` and
+  `test_served_flags_are_boolean[Niger]` / `[Nigeria]`.
+- Make backend: Niger `plot_features` under `LSMS_BUILD_BACKEND=make` in a
+  second fresh root, 24,711 rows, `assert_frame_equal` to the default
+  build: **MAKE == DEFAULT**.
+- Root sizes: 260 MB after the builds, 709 MB at the end; the make root
+  13 MB. Both deleted at the step's end (`roots removed: yes`).
+
+Merge-tree (read-only) of `a97ea944e` against the 48 other
+`origin/sweep/*` branches committed since 2026-12-19 (remote-tracking refs
+refreshed with `git fetch origin`, the mirror): conflicts only with
+- `missing-code-decisions-20261221` (`ac162985a`): the count line (theirs
+  156, ours 36; the second of #2248 and this PR sets 162);
+- `followups-20261219`, `review-followups-20261219`, `framework-20261220`
+  and `agw-participation-note-20261221`, which conflict with development
+  `e4b80dc3b` itself (rc 1 against it; the last in
+  `Mali/2021-22/_/mapping.py`).
+Commits after `a97ea944e` touch only this ledger.
+Not re-measured this round (not asked): the hash stash-probe and the cold
+base-vs-head counts; the code under test is the lane's `78a5a4b17` code on
+development `e4b80dc3b`.
+
+### §13d The "autre" patch, ready (not committed)
+
+`scripts-agw-ngne/autre_all_true.patch` (applies cleanly at `a97ea944e`):
+`_ecvma_irrigated` reads 2011-12 rainy-season "autre" (as01q39 6), 2014-15
+main-source "autre" (AS01Q31 6) and 2014-15 second-source "autre" (AS01Q36
+5) as True; the three test rows that pin NA flip to True, and the served
+pins move to `Irrigated` 2011-12 (630, 6,034, 0) and 2014-15 (382, 5,250,
+2). The docstring and `Niger/_/CONTENTS.org` would need their "autre"
+paragraphs rewritten in the same commit.
+
+Verified (step `agwn-r4autre-a97ea944e`, `autre_check.sh`: the patch applied
+in that step's own clone of `a97ea944e`, Niger `plot_features` cold-built in
+a private root, root deleted at the end, 22 MB): `Irrigated` 2011-12 True /
+False / NA 630 / 6,034 / 0, 2014-15 382 / 5,250 / 2, the counts the
+stop-question gave; `tests/test_gh2187_niger_ecvma_plot_features.py` with
+the patch: 106 passed, 0 skipped (its served pins ran on that build).
+
 ## Draft PR body (unposted)
 
 Title: AgW Nigeria-Niger: W5 work flags and helper hours, percent_planted, Niger ECVMA plot_features
@@ -1075,8 +1190,8 @@ Title: AgW Nigeria-Niger: W5 work flags and helper hours, percent_planted, Niger
 ```
 Addresses #2188, #2179 and #2187 (maintainer rulings of 2026-12-21 and
 2026-12-22, three rounds). One commit per ruled item plus small follow-ups,
-and two merges of GitHub development (05f3ea86f, then 568143654); no
-closing keywords.
+and three merges of GitHub development (05f3ea86f, 568143654, then
+e4b80dc3b); no closing keywords.
 
 ### #2188 -- Nigeria W5 people_last7days (f73b7b5fa, e67ee7636, 0a2c2d5c9)
 2024Q1's flags come from the seven-day questions: wage_work = s4aq4;
@@ -1190,7 +1305,8 @@ Commits after 78a5a4b17: the development merge, ledger edits and Niger
 CONTENTS edits (CONTENTS.org is not a build input).
 On the merged tree, development 568143654 -> merge 2674e2434: the same
 50 / 350 / 0 / 0, Niger and Nigeria only (positive control on the merge:
-25 / 100 / 0 / 0, Niger).
+25 / 100 / 0 / 0, Niger).  Not re-probed on the later merge of
+development e4b80dc3b (a97ea944e).
 
 ### Tests
 New: test_gh2188_nigeria_w5_work_flags.py, test_gh2179_nigeria_percent_planted.py,
@@ -1212,22 +1328,34 @@ BLAS pinned, --dist=loadfile):
   failure and error but one shows ENOSPC, "database or disk is full" or a
   subprocess timeout.  Those eight files rerun on the merge once space
   returned: 499 passed, 1 failed, 2,738 skipped; by test id, each of the 33
-  ids that failed or errored in either wide run passed, except the one.
-- At the final head (ledger and CONTENTS text only over the merge), the nine
+  ids that failed or errored in either wide run passed, except the one
+  (test_table_structure TestCachePopulation, "at least one country has
+  cached data"), which needs a warm root and fails identically at
+  development 568143654.
+- At 52035832f (ledger and CONTENTS text only over 2674e2434), the nine
   files that read a CONTENTS.org or pin the curated count: 513 passed,
-  3 skipped (the two warm-gated served tests and an opt-in import check).  The one (test_table_structure
-  TestCachePopulation, "at least one country has cached data") needs a warm
-  root and fails identically at development 568143654.
+  3 skipped (the two warm-gated served tests and an opt-in import check).
+- On the merge a97ea944e (development e4b80dc3b; #2244, #2235, #2237,
+  #2245, #2243), warm, private root, targeted:
+  - the lane's 34 files: 1,285 passed, 2 skipped (a Feature test that
+    needs three countries' caches warm), 0 failed;
+  - the merged-in tests touching Niger or Nigeria (#2237's sale screen with
+    Nigeria's pinned counts, #2184's served flags, #2016's metrology),
+    other countries' served parameters deselected: 70 passed;
+  - Niger plot_features under LSMS_BUILD_BACKEND=make equals the default
+    build (24,711 rows).
+  Served frames as before the merge: Niger plot_features 24,711, Nigeria
+  people_last7days 129,817, crop_production 66,090.
 
 Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
-decisions) is 36 here (30 + 6).  The missing-code-decisions lane sets 156
-(at 39b0ff367) and has not landed; the counts add, so whichever merges
-second sets 162.
-This PR leaves its line at its own count.
+decisions) is 36 here (30 + 6) and stays 36.  #2248 (missing-code
+decisions) sets 156.  The counts add: whichever of #2248 and this PR merges
+second sets the line to 162.
 
-### Open question (the coordinator's call)
+### Open question (with the maintainer)
 "autre" water sources.  The ruling serves an "autre" irrigation source as
-True after checking it is one.  This PR serves True only where the wave's
+True after checking it is one.  Pending the maintainer's answer, this PR
+keeps the stricter reading as built: it serves True only where the wave's
 own routing shows it (2011-12 contre-saison "autre": 18 parcels, 16 of
 them newly True) and keeps NA for
 34 parcels where it does not: 31 2011-12 rainy-season "autre" (no follow-up
@@ -1236,7 +1364,10 @@ irrigation-sufficiency question, yes, but skip the method and count
 questions; 1 rain parcel with an "autre" second source).  Reading every
 "autre" as a water source other than rain, all 34 flip NA -> True:
 Irrigated 2011-12 599 / 6,034 / 31 -> 630 / 6,034 / 0, 2014-15
-379 / 5,250 / 5 -> 382 / 5,250 / 2.
+379 / 5,250 / 5 -> 382 / 5,250 / 2.  That is a one-line change in
+_ecvma_irrigated (rain.isin(water + [6]), main.isin(water + [6]),
+second.isin(water + [5])) plus three test rows, ready if the ruling is
+"all of them".
 
 ### Not changed here (residuals)
 - country.py's Niger ECVMA absence proof (_owned_mixed_wave_absences's
@@ -1253,10 +1384,11 @@ Irrigated 2011-12 599 / 6,034 / 31 -> 630 / 6,034 / 0, 2014-15
   generated snapshot); #2184's Nigeria CONTENTS paragraph needs trimming by
   whichever merges second.
 
-Merge-tree (read-only) of the final head against the 48 other sweep
+Merge-tree (read-only) of the merge a97ea944e against the 48 other sweep
 branches committed since 2026-12-19: clean except missing-code-decisions
-(the count line above) and followups-20261219, review-followups-20261219 and
-framework-20261220, which conflict with development 568143654 itself.
+(the count line above) and followups-20261219, review-followups-20261219,
+framework-20261220 and agw-participation-note-20261221, which conflict with
+development e4b80dc3b itself.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
