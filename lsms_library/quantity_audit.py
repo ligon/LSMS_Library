@@ -590,8 +590,10 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
     # sale totals can be recorded or derived. Screen each on the generic
     # (t,u,j) ladder without changing its value or provenance (GH #1560).
+    # GH #2124 (ruling 2026-12-21): the field team's kilogram estimate, both
+    # tails, though no rung reads it (Ethiopia W2-W5).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
-                        "Sale_price"),
+                        "Sale_price", "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
@@ -631,7 +633,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
 #: rule already names (1,965 of 5,347,847 rows would fire, 946 of them in Mali).
 _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
     # `Quantity_sold_kg` takes the lower tail as `Quantity_kg` does (GH #1560).
-    "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg"),
+    "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg",
+                        "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     "plot_features": ("Area",),
 }
@@ -2011,9 +2014,11 @@ def audit_reported_kg_factor_prices(df: Any, *, country: str,
 #: The unit stays in the message because the reference IS that harvest-unit
 #: cell's.  Wording only: which rows are named, and the structured report
 #: (``u``, ``rung``, ``value``), do not depend on it.  ``Quantity_kg`` reads the
-#: same way and is left as it was.
+#: same way and is left as it was.  The field team's kilogram estimate (GH #2124)
+#: is the same kind of value in the same harvest-unit cell.
 _KG_TOTAL_ON_HARVEST_U: dict[tuple[str, str], str] = {
     ("crop_production", "Quantity_sold_kg"): "kg sold",
+    ("crop_production", "Quantity_kg_estimate"): "kg estimated",
 }
 
 
@@ -2231,10 +2236,13 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
                    "not per harvest u or per kg; disagreeing unit labels "
                    "remain unreliable, and no sentinel or source correction is inferred")
     if kg_total is not None:
+        unit_axis = ("harvest_u, not the sale's Unit_sold"
+                     if report["column"] == "Quantity_sold_kg" else "harvest_u")
         comparison = (
-            "each value is the TOTAL kilograms sold on its row, not a count of "
+            f"each value is the TOTAL kilograms {kg_total.removeprefix('kg ')} "
+            "on its row, not a count of "
             "any unit; comparable rows share the wave, the row's HARVEST unit "
-            "(harvest_u, not the sale's Unit_sold) and the crop where at least "
+            f"({unit_axis}) and the crop where at least "
             f"{report['min_cell']} such rows exist; zeros never set the scale")
     return (
         f"{where}: {report['n_implausible']:,} of {report['rows']:,} row(s) "

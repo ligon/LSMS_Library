@@ -240,14 +240,31 @@ COPING_LABELS = {
 }
 
 
+#: s01q01's code-2 value label exactly as ``s01_me_mli2018.dta`` delivers it
+#: (GH #2168).  The file's label table is ``{1: 'Masculin', 2: 'f',
+#: -999999999: 'missing'}``: ``féminin`` cut at its first non-ASCII
+#: character, the same producer-side truncation as ``_MONTH_MAP``'s ``'f'``
+#: and ``_RELATIONSHIP_FIX`` below (GH #801), and no decoder recovers it.
+#: Matched as spelled, never case-folded or by prefix, so no other text
+#: becomes ``F``.
+_FEMALE_LABEL_AS_DELIVERED = 'f'
+
+
 def Sex(value):
     '''
-    Map numeric sex codes to canonical M/F.
-    Mali s01q01: 1=Masculin, 2=Féminin
+    Map s01q01 to canonical M/F.
+
+    Mali s01q01: 1 = Masculin, 2 = Féminin, read as the file's value labels,
+    ``Masculin`` and ``f`` (see ``_FEMALE_LABEL_AS_DELIVERED``).  Until GH
+    #2168 only ``Féminin`` was accepted, so every one of the 23,357 women and
+    girls in the file was served ``Sex`` NA and dropped out of
+    ``household_characteristics``.  The numeric codes (an unlabelled read)
+    and the full ``Féminin`` label stay accepted.  Any other value is NA,
+    silently, as in every EHCVM ``Sex`` formatter.
     '''
     if value == 1 or value == 'Masculin':
         return 'M'
-    if value == 2 or value == 'Féminin':
+    if value == 2 or value == 'Féminin' or value == _FEMALE_LABEL_AS_DELIVERED:
         return 'F'
 
 
@@ -548,6 +565,21 @@ def community_prices_s05(codes, labels):
         ['Price', 'Quantity', 'Description', 'SourceProductCode']].sort_index()
 
 
+class ClusterGpsError(Exception):
+    """A Mali cluster coordinate is not a number (GH #2083).
+
+    Subclasses ``Exception``, as ``IdWalkError``, Burkina's ``EmcSampleError``
+    and Tanzania's ``SplitOffClusterError`` do.  ``Country._market_lookup``
+    catches ``ValueError``, ``KeyError`` and ``FileNotFoundError`` and skips
+    the wave with a warning, so the ``ValueError`` this used to be served a
+    ``market=`` request every row of the wave with ``m`` NA (review of PR
+    #2205, F6).  With parallel build workers a class in a by-path
+    ``mapping.py`` does not pickle, so it reaches the parent as
+    ``errors.WaveWorkerError``, also an ``Exception`` subclass.  The held
+    files give it nothing to refuse.
+    """
+
+
 def cluster_features(df):
     """Serve the cluster GPS as numbers at the Wave API too (GH #2083).
 
@@ -557,7 +589,7 @@ def cluster_features(df):
     ordinary read and every warm read returned strings, only
     ``LSMS_NO_CACHE`` floats.  Casting here, before the write, gives the same
     floats on all three reads.  A value that is not a number (an undecoded
-    label) raises rather than becoming NA.
+    label) raises ``ClusterGpsError`` rather than becoming NA.
     """
     df = df.copy()
     for col in ('Latitude', 'Longitude'):
@@ -565,5 +597,5 @@ def cluster_features(df):
             try:
                 df[col] = pd.to_numeric(df[col], errors='raise').astype('float64')
             except (ValueError, TypeError) as exc:
-                raise ValueError(f'Mali cluster_features {col}: not a number ({exc})') from exc
+                raise ClusterGpsError(f'Mali cluster_features {col}: not a number ({exc})') from exc
     return df

@@ -483,6 +483,58 @@ nothing else touched.  The seven artefact keys (=Chef de m=, =Fr=, =p=,
 carries them, so a regression surfaces as an =Unknown relationship
 labels= warning instead of resolving silently.  See GH #801 / #797.
 
+** household_roster 2018-19: the female label is =f= IN THE FILE (GH #2168, 2026-12-21)
+
+=s01_me_mli2018.dta= labels =s01q01= ={1: Masculin, 2: f, -999999999: missing}=.
+=f= is =féminin= cut at its first non-ASCII character, the same
+producer-side truncation as the Relationship labels above and as the
+month labels =f=, =Ao= and =d= in =_MONTH_MAP=.  The file holds 22,657
+code-1 and 23,357 code-2 rows and no blank.  The wave formatter
+(=2018-19/_/mapping.py::Sex=) accepted only =1=, =2=, =Masculin= and
+=Féminin=, so every woman and girl in the wave was served =Sex= NA.  The
+female share was 0, against 0.505, 0.490 and 0.504 in the other three waves.
+=roster_to_characteristics= drops a member whose =Sex= is NA, so each
+household's size shrank and the 122 households with only female members
+left =household_characteristics=.  The country-level =mali.Sex=
+(first letter, upper case) would have served =F=; the wave override is
+what lost them.
+
+Fix: the formatter also accepts =f=, matched as the file spells it (no
+case-fold, no prefix).  The numeric codes and =Féminin= stay accepted, and
+any other value is still NA, with no warning, as in every EHCVM =Sex=
+formatter.  Measured cold, base =ca9424412= against the fix (steps
+=ms-b-meas= / =ms-h1-meas=, scripts in
+=sue-compute/scripts-malisex/=):
+
+| 2018-19                                  | base                | fix                 |
+|------------------------------------------+---------------------+---------------------|
+| roster =Sex= F / M / NA                  | 0 / 22,657 / 23,357 | 23,357 / 22,657 / 0 |
+| =household_characteristics= households   | 6,476               | 6,598               |
+| members counted (of them F)              | 22,408 (0)          | 45,467 (23,059)     |
+| households with per-capita food spending | 6,200               | 6,318               |
+| median per-capita food spending (FCFA)   | 3,610               | 1,762               |
+
+All 122 new households are female-only (293 members); 6,369 of the other
+6,476 change size.  Per-capita food spending halves at the median for
+households present in both.  =food_expenditures= is frame-equal (it is
+derived from =food_acquired=, not the roster), as are the other 20 Mali
+tables, and no other wave moves.  A copied base root read with the fix
+rebuilds =household_roster= and =sample= (graded stale) and then serves
+warm.  Cost: =mapping.py= is a build input of every 2018-19 table, so
+all 24 Mali table hashes and the 24 Mali 2018-19 wave hashes move, and no
+other country's (one Mali re-warm).
+
+Two files no table reads carry the same label set: =sexe= in
+=ehcvm_individu_mli2018.dta= (the same 22,657 / 23,357) and =hgender= in
+=ehcvm_welfare_mli2018.dta= (5,964 male and 638 female heads).  Anyone
+wiring either must accept =f=.  The 2021-22 and EAC-I files label code 2
+=Féminin= in full.  The GH #1494 member-match table below is consistent
+with a comparison on codes, so it is not understated.  Reconstructed here on
+codes, the 2018-19 / 2021-22 =PanelHH= =Oui= score is 0.529 (share >= 0.5:
+0.612), against 0.528 / 0.609 as published.  On labels, where =f= never
+equals =Féminin=, it would be 0.273 / 0.176.  A re-measurement must compare
+codes.
+
 ** food_acquired 2018-19: two food labels served with a C1 control until GH #805 (2026-10-19)
 
 The 2018-19 EHCVM-1 food files are Stata format 115 and Windows-1252; the
@@ -696,6 +748,30 @@ build input of each wave's hash, so it grades stale and is rebuilt.
 The generic case (any all-number =object= column through =to_parquet=) is
 left to the framework (draft residual in
 =.coder/ledger/sweep-ehcvm-a-20261220.md=).
+
+*** 2026-12-21 -- the refusal is its own class (review of PR #2205, F6)
+
+The raise above was a =ValueError=, and =Country._market_lookup= catches
+=ValueError= (with =KeyError= and =FileNotFoundError=) and skips the wave
+with a =RuntimeWarning=.  With one 2018-19 latitude replaced by text through
+the real reader, =food_security(waves=['2018-19'], market='Region')= served
+all 6,596 rows with =m= NA (measured cold at base =b85278367=, step
+=efu-gps-b=, =scripts-ehcvma/efu_gps.py=, as the review found).  Each wave's
+hook now raises =ClusterGpsError=, defined in its =mapping.py= and
+subclassing =Exception= directly, as =IdWalkError=, Burkina's
+=EmcSampleError= and Tanzania's =SplitOffClusterError= do.  Same text, after
+(step =efu-gps-h=): that call raises =ClusterGpsError=; the Wave read, the
+all-wave =cluster_features()= and its 2018-19 form raise it as before; the
+2021-22 form, which does not read the 2018-19 cover, serves its 513 rows.
+Two degrades are unchanged and documented: =valuation='purchase_gap_median'=
+prices the gaps at the =v= and national rungs with a
+=ValuationLadderWarning= (=_valuation_geo= catches every exception), and
+=Feature('cluster_features')= drops Mali with a warning, as it drops any
+country.  Under parallel build workers the class does not pickle (a by-path
+module), so it reaches the parent as =errors.WaveWorkerError=, also an
+=Exception=.  The held files contain no such value: every Mali table is
+frame-equal to base.  Cost: both waves' =mapping.py= are build inputs, so
+every Mali hash moves (one Mali re-warm) and no other country's.
 
 * EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
 

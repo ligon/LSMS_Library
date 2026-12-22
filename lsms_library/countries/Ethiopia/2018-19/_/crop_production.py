@@ -44,6 +44,8 @@ colmap = dict(
     crop_code='s9q00b',
     production_id='crop_id',       # "Unique Crop Identifier" (GH #1461)
     quantity='s9q05a', unit='s9q05b',
+    kg_estimate='s9q06',           # §9 field kg estimate, as recorded (GH #2124)
+    kg_estimate_source='sect9_ph_w4.dta:s9q06',
     harvest_month='s9q08b',
     intercrop='s9q02',
     pl_crop_code='s4q01b', pl_month='s4q13a',

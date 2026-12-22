@@ -20,6 +20,16 @@ Mutants this file kills (measured, ledger ``sweep-ehcvm-a-20261220.md``):
 serving ``b`` alone or ``a`` alone as hired PersonDays; treating a blank ``b``
 as 0 days; dropping Wage-0 rows; reusing the EAC-I sentinel mask; keeping the
 2021-22 placeholder rows; a stale digest pin.
+
+The delivered table is pinned too (``requires_s3``; review of PR #2205, F2,
+2026-12-21): rows, households, days and pay per EHCVM wave and source, and each
+one-wave request against its slice.  Nothing else ran a wave script, so a
+script that builds the wrong wave (``Mali/2021-22/_/plot_labor.py`` calling the
+builder with ``'2018-19'``) served 2021-22 with no rows and no warning: the
+framework's ``t`` filter discards rows labelled with another wave.  That mutant
+fails ``test_delivered_ehcvm_plot_labor`` and
+``test_a_one_wave_request_serves_its_slice`` (ledger
+``sweep-ehcvm-a-followup-20261221.md``).
 """
 import importlib.util
 from pathlib import Path
@@ -130,3 +140,50 @@ def test_every_wave_declares_plot_labor_and_the_rule_needs_all_four():
     assert len(rule) == 1
     for w in waves:
         assert f'../{w}/_/plot_labor.parquet' in rule[0], w
+
+
+#: Mali EHCVM ``plot_labor`` as served, per (wave, source): rows, households,
+#: PersonDays and Wage (FCFA; family rows carry none).  Cold builds of this
+#: branch (ledger ``sweep-ehcvm-a-followup-20261221.md``), equal to the
+#: independent recount from raw s16a in the review of PR #2205.  A movement
+#: here is a data change to explain, not a pin to bump.
+_DELIVERED = {
+    ('2018-19', 'family'): (7_003, 3_057, 625_376, None),
+    ('2018-19', 'hired'): (4_567, 2_390, 369_759, 103_035_575),
+    ('2021-22', 'family'): (6_343, 2_691, 568_549, None),
+    ('2021-22', 'hired'): (3_495, 1_965, 219_333, 77_741_780),
+}
+_EHCVM_WAVES = sorted({w for w, _ in _DELIVERED})
+
+
+@pytest.fixture(scope='module')
+def delivered():
+    return ll.Country('Mali').plot_labor()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', _EHCVM_WAVES)
+def test_delivered_ehcvm_plot_labor(delivered, wave):
+    assert wave in set(delivered.index.get_level_values('t')), f'{wave}: no rows served'
+    got = delivered.xs(wave, level='t')
+    assert set(got.index.get_level_values('source')) == {'family', 'hired'}
+    for source in ('family', 'hired'):
+        rows, households, days, wage = _DELIVERED[(wave, source)]
+        part = got.xs(source, level='source')
+        assert len(part) == rows, (wave, source)
+        assert part.index.get_level_values('i').nunique() == households, (wave, source)
+        assert part['PersonDays'].notna().all(), (wave, source)
+        assert part['PersonDays'].sum() == days, (wave, source)
+        if wage is None:
+            assert part['Wage'].isna().all(), (wave, source)
+        else:
+            assert part['Wage'].sum() == wage, (wave, source)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', _EHCVM_WAVES)
+def test_a_one_wave_request_serves_its_slice(delivered, wave):
+    one = ll.Country('Mali').plot_labor(waves=[wave])
+    assert len(one) == sum(rows for (w, _), (rows, *_rest) in _DELIVERED.items() if w == wave)
+    whole = delivered[delivered.index.get_level_values('t') == wave]
+    pd.testing.assert_frame_equal(one.sort_index(), whole.sort_index())
