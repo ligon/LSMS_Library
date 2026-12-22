@@ -912,8 +912,10 @@ def _join_derived(out: pd.DataFrame, cp: pd.DataFrame, keys: list[str]) -> pd.Da
     out['derived_Quantity'] = dq
     out['derived_u'] = out['derived_u'].astype('string')
     tot = out['Quantity_total']
-    close = (dq - tot).abs() <= 1e-9 * dq.abs().clip(lower=1.0)
-    out['matches_derived'] = (close & (out['derived_u'] == out['u_total'])).astype('boolean')
+    close = ((dq - tot).abs() <= 1e-9 * dq.abs().clip(lower=1.0)).astype('boolean')
+    same_u = (out['derived_u'].astype(object) == out['u_total'].astype(object))
+    same_u = same_u.astype('boolean').mask(out['derived_u'].isna() | out['u_total'].isna())
+    out['matches_derived'] = close & same_u
     return out
 
 

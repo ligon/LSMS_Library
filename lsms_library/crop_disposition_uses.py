@@ -139,8 +139,9 @@ def attach(df: Any, country: str) -> None:
     """``df.attrs[ATTRS_KEY] = {country: {wave: record}}`` for the frame's waves.
 
     Never raises (the rule ``population.attach`` follows): a refused file warns,
-    and the data are served unannotated.  ``tests/test_crop_disposition.py``
-    loads every file, so a refusal fails there first.
+    and the data are served unannotated.
+    ``tests/test_gh2264_crop_disposition_uses.py`` loads every file, so a
+    refusal fails there first.
     """
     try:
         records = uses_records(country)
