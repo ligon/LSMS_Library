@@ -5982,6 +5982,7 @@ class Country:
             # schema, and a country's ``Age: int`` no longer rounds it first, GH #2057)
             if method_name:
                 _enforce_canonical_dtypes(df, method_name, country=self.name)
+                df = _cast_declared_int_levels(df, method_name)
 
             # Defensive: drop any row where every non-index column is NaN.
             # Wave-level scripts can leak hollow rows (e.g. survey questionnaire
@@ -13021,6 +13022,49 @@ def _load_canonical_dtypes() -> dict[str, dict[str, str]]:
             if type_decl and isinstance(type_decl, str):
                 result.setdefault(table, {})[col] = type_decl
     return result
+
+
+def _cast_declared_int_levels(df: pd.DataFrame, method_name: str) -> pd.DataFrame:
+    """Serve an index level declared ``type: int`` as ``int64`` where lossless.
+
+    GH #2031 (iii), ruling 2026-12-21.  ``data_info.yml`` declares the
+    ``visit`` level ``int`` on ``interview_date`` and ``food_acquired``.  A
+    cold read served ``interview_date``'s ``visit`` as nullable ``Int64``
+    (``local_tools.melt_visit_intervals`` casts it so) while the parquet
+    round trip serves ``int64``, so a country's first read and its repeat
+    read differed in dtype.  This casts a nullable-integer level holding no
+    missing value to ``int64``, the warm form; values are unchanged.  Any
+    other level is left alone: one with a missing value keeps ``Int64``
+    (NaN is not a violation of the contract, see the ``visit`` note in
+    ``data_info.yml``), and a float, string or object level is not
+    reinterpreted.  Read path only (called from ``_finalize_result``, which
+    is in ``_build_registry._EXCLUDED_CALLABLES``), so no cache hash moves.
+    """
+    declared = {c for c, t in _load_canonical_dtypes().get(method_name, {}).items()
+                if t == 'int'}
+    names = list(df.index.names or [])
+    targets = [k for k, n in enumerate(names) if n in declared]
+    if not targets:
+        return df
+    index = df.index
+    for k in targets:
+        level = index.levels[k] if isinstance(index, pd.MultiIndex) else index
+        if not (isinstance(level.dtype, pd.api.extensions.ExtensionDtype)
+                and pd.api.types.is_integer_dtype(level.dtype)):
+            continue
+        if isinstance(index, pd.MultiIndex):
+            if (index.codes[k] < 0).any():
+                continue
+            index = index.set_levels(level.astype('int64'), level=k)
+        else:
+            if index.hasnans:
+                continue
+            index = index.astype('int64')
+    if index is df.index:
+        return df
+    out = df.set_axis(index, axis=0)
+    out.attrs = dict(df.attrs)
+    return out
 
 
 def _enforce_canonical_dtypes(df: pd.DataFrame, method_name: str, *,
