@@ -287,7 +287,7 @@ def test_q7_derive_divides_only_the_named_records():
     assert got.tolist() == [200, 50, pd.NA, 300]
 
 
-def test_round1_build_stops_unless_the_rule_names_76():
+def _round1_frames():
     harvest, sales = _q7_frames()
     cols = C._round_columns(1)
     frames = {}
@@ -300,8 +300,70 @@ def test_round1_build_stops_unless_the_rule_names_76():
     frames["4B"]["zaocode"] = frames["4B"]["zaocode"].astype(float)
     frames["4B"]["plotnum"] = ["M1", "M2", "M1", "M1", "M1", "M1"]
     frames["5B"] = sales.rename(columns={"i": "hhid", "_code": "zaocode"}).astype({"zaocode": float})
+    return frames
+
+
+def test_round1_build_stops_unless_the_rule_names_76():
     with pytest.raises(ValueError, match=r"S2-Q7 rule names \(1, 0, 1\), not \(76, 61, 15\)"):
-        C.round_crop_production(R1, frames, {"h1", "h2", "h3"}, LABELS)
+        C.round_crop_production(R1, _round1_frames(), {"h1", "h2", "h3"}, LABELS)
+
+
+def test_round1_named_sale_is_divided_and_keyed(monkeypatch):
+    # #2270 review F4: the S2-Q7 key was pinned only by the served (S3) tier.
+    # With the guard set to what these invented frames name, the one named
+    # sale (h1's maize: two 4B records, so Farm-level) is served at 1/100 and
+    # carries the key; no other row does.
+    monkeypatch.setattr(C, "R1_SHORT_SALE_NAMED", (1, 0, 1))
+    out, report = C.round_crop_production(R1, _round1_frames(), {"h1", "h2", "h3"}, LABELS)
+    f = out.reset_index()
+    d = f["Derivation"].astype("string")
+    q7 = d.str.contains(Q7, regex=False).fillna(False).to_numpy(dtype=bool)
+    assert q7.sum() == 1 and report["s2q7"]["named"] == 1
+    r = f[q7].iloc[0]
+    assert (r["t"], r["i"], r["plot_id"], r["j"], r["season"]) == (
+        "2008-09", "h1", "Farm-level", "Maize (grain)", "short rains")
+    assert (r["Quantity_sold"], r["Value_sold"]) == (200, 20000)
+    assert r["production_obs"] == "reported:5B:11"
+    # Every other sale keeps its recorded kilograms.
+    assert set(f.loc[~q7, "Quantity_sold"].dropna()) <= set(_q7_frames()[1]["s5bq2"])
+
+
+def test_build_serves_short_rains_records_with_no_plot_elsewhere(monkeypatch):
+    # #2270 review F4 / S2-Q3: a short-rains record whose plot no other
+    # section (and no plot roster) names is served, not dropped.  Pinned
+    # until now only by the served (S3) tier.  The whole-build entry point
+    # runs on invented round-2 frames: its reads are replaced, nothing else.
+    import lsms_library.country as country_module
+    from types import SimpleNamespace
+
+    frames = _round2()
+    frames["4B"] = pd.concat([frames["4B"], _frame(
+        y2_hhid=["h2"], plotnum=["M9"], zaocode=[31], ag4b_06=[1], ag4b_15=[12],
+        ag4b_11_2=[1], ag4b_04=[1])], ignore_index=True)
+
+    class _Country:
+        def __init__(self, *args, **kwargs):
+            self.updated_ids = {}
+
+        def __getitem__(self, wave):
+            return SimpleNamespace(sources=SimpleNamespace(
+                read=lambda *a, **k: pd.DataFrame({"round": [], "r_hhid": []})))
+
+    monkeypatch.setattr(country_module, "Country", _Country)
+    monkeypatch.setattr(C, "SOURCES", (R2,))
+    monkeypatch.setattr(C, "_round_frames", lambda *a: (frames, {"h1", "h2"}, frozenset()))
+    members = tuple(m.path for m in C.members(R2).values())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", C.CropProductionBridgeWarning)
+        out = C.build_round_crop_production(members, C.COVER.path)
+    f = out.reset_index()
+    on_m9 = f[(f["i"] == "h2") & (f["plot_id"] == "M9")]
+    assert len(on_m9) == 1
+    r = on_m9.iloc[0]
+    assert (r["t"], r["season"], r["production_obs"], r["Quantity"]) == (
+        "2010-11", "short rains", "reported:4B:31", 12)
+    assert not ((f["i"] == "h2") & (f["plot_id"] == "M9") & (f["season"] != "short rains")).any()
+    assert out.attrs["crop_production_report"]["2010-11/1050"]["sections"]["4B"]["served"] == 2
 
 
 # --- the modern short rains (S2-Q2) --------------------------------------------------

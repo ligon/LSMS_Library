@@ -5623,6 +5623,18 @@ with the sale's member after =+= where a sale is served on the row
 sale member.  =v= is NA on 363 rows, those of the 50 Extended households
 with two origin EAs, as in =plot_features=.
 
+*Strict levers refuse the all-waves table* (#2270 review F2).  Under
+=LSMS_READ_STRICT=1= an all-waves =crop_production()= raises
+=NullIndexKeyError= (=v= NA on those 363 rows of 2014-15); under
+=LSMS_CLUSTER_STRICT=1= it raises =ClusterIdentityError= (=v= is renumbered
+at the 2010-11 -> 2012-13, 2012-13 -> 2014-15 and 2014-15 -> 2019-20
+boundaries, =sampling.yml=).  Before this entry the table held 2019-20 and
+2020-21 only and was served under both (16,978 rows); =plot_features=
+already raised the same way.  A =['2020-21']= request passes both (14,594
+rows).  =Feature('crop_production')= drops Tanzania, with a warning, under
+either lever.  Both refusals are what the levers are for, and nothing is
+changed to avoid them.
+
 *Sources.*  =2008-15/_/crop_production.py= reads sections 4A, 4B, 5A, 5B,
 6A, 6B, 7A and 7B of WB 76, 1050, 2252, 2862 and 3455 (40 members, each
 pinned by its md5) and the UPD round cover; =_/tanzania_nps_crops.py= builds
@@ -5835,19 +5847,24 @@ hashes move, all Tanzania; 0 of 45 =build_transforms_fingerprint=; 1 of 38
 frame-equal, base against head, each built cold in its own root;
 =farm_size=, =nb_plots= and =fertilizer_rate= are equal.
 
-*Open: the original rounds' months carry no parser token.*  The modern
-4A, 6A and 6B month columns are registered in
+*Parser token for rounds 1-4: deferred (ruling, maintainer, 2026-12-22).*
+The modern 4A, 6A and 6B month columns are registered in
 =datetime_parse._INTERNAL_MONTH_OPERANDS=, which folds a parser-version
 token into their waves' hashes and makes a strict build require a receipt.
-Rounds 1-4's month columns and the modern =ag4b_24_2= are not: a later edit
-to the parser does not invalidate those caches, and a strict build demands
-no receipt for them (a warning-worthy report still fails a strict read).
-Registering them closes this, measured: 86 of 559 table and 389 of 2,345
-wave hashes move across 29 countries (every country's =interview_date=, all
-of Tanzania, and Ethiopia's 25 tables through
-=framework_imports_fingerprint=), and =build_transforms_fingerprint= for
-=interview_date= and the registry-wide probe.  Left as built (coordinator,
-2026-12-22); the question is with the maintainer.
+Rounds 1-4's month columns and the modern =ag4b_24_2= are not.  The exposure
+is narrow (measured by the #2270 review): after an edit to the parser,
+=Country('Tanzania').crop_production()=, for all waves or for
+=waves=['2008-09']=, still rebuilds the rounds' file, because the country
+hash folds every wave and 2019-20 and 2020-21 carry the token.  Only a
+direct Wave read, =Country('Tanzania')['2008-09'].crop_production()=, serves
+the file the old parser built.  A strict build demands no receipt for the
+rounds' months, but a warning-worthy report still fails a strict read.
+Registering them was built and measured on the PR branch (=61959df87= to
+=b72b86153=, reverted in =59afe1198=): 87 of 563 table and 394 of 2,345 wave
+hashes in 29 countries, no served value moved.  It is deferred to the next
+corpus-wide re-warm; the stage-2 ledger
+(=.coder/ledger/sweep-tanzania-nps-crop-20261222.md=) names what to
+cherry-pick.
 
 *Residuals.*  The =tanzania.py= comment on acquisition code 11 is still
 wrong (see the entry "used free of charge" above); =tanzania.py= is

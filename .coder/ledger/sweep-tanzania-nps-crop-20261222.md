@@ -11,8 +11,11 @@ Paths under `T/` are relative to `lsms_library/countries/Tanzania/`.
 `crop_production` build is done and verified (§6, "Stage-2 build:
 verification").** Landed on the branch: tenure ruling 1, F2 and F4
 (`793012dfc`), S2-Q9 (`bb1862bbb`), S2-Q10 (`55887c4b0`) and S2-Q8
-(`041951863`); the build follows them. One question is open for the
-maintainer: the month-parser token for the original rounds (§6, "Open").
+(`041951863`); the build follows them. PR #2270 (opened at `1def960b5`,
+review `bac7367e`: APPROVE). The month-parser token for the original rounds
+was ruled "register" on 2026-12-22, built, and then deferred by the
+maintainer the same day; it is reverted on the branch (§6, "Parser token:
+built, then deferred"). The review's findings are in §6, "#2270 review".
 Questions are numbered S2-Q*n* so they do not collide with stage 1's Q1-Q7,
 which this ledger cites as "stage-1 Q*n*".
 
@@ -1052,7 +1055,51 @@ offenders it names do not move. Re-pinned in `s2f`; rerun `qs`.
 | cover check removed | 3 failed | `test_a_round_serves_every_harvest_record_and_sale`, the two served pins |
 | S2-Q7 price bounds removed | 2 failed, 4 errors | `test_q7_rule_names_...`; the served build stops at the guard |
 
-### Open (for the maintainer): the original rounds' months carry no parser token
+### Parser token: built, then deferred (rulings of 2026-12-22)
+
+**Deferred (maintainer, 2026-12-22, reversing the same day's "register it"
+ruling):** the #2270 review (F1) measured that the gap is narrower than the
+question below said. After a parser edit, `Country('Tanzania').crop_production()`
+(all waves, or `waves=['2008-09']`) rebuilds the rounds 1-4 file anyway,
+because the country hash folds every wave and 2019-20 and 2020-21 carry the
+token. Only a direct Wave read, `Country('Tanzania')['2008-09'].crop_production()`,
+serves the file the old parser built. An 87-table re-warm is not worth that;
+the token waits for the next corpus-wide re-warm.
+
+**Built and reverted.** `61959df87` (registry, three test files), `22c54dc33`
+(the 4B strict-receipt test), `b72b86153` (the swept hash pin, the deferral
+bound) and `259e0ffe0` (ledger only) were reverted together in `59afe1198`;
+`git diff 1def960b5 59afe1198` is empty. Measured while built (the full
+record is in the ledger as it stood at `259e0ffe0`, `git show 259e0ffe0:<this file>`):
+87 of 563 table and 394 of 2,365 wave hashes in 29 countries against
+`e4b80dc3b` (27 Tanzania + 26 Ethiopia through `fwimp` + `interview_date`
+in 27 other countries + `household_roster` in Burkina Faso, Mali and Niger
++ `crop_production` in Malawi, Mali and Niger + Uganda `shocks`); `btf` 2
+of 47 (`interview_date`, `<all>`); `fwimp` 2 of 38; the served frame equal
+under `LSMS_DATE_STRICT=1`, cold, warm and one-wave; stage-2 list 2,223
+passed; unit tier 21,415 passed, 0 failed.
+
+**To cherry-pick at the re-warm** (code and tests only; CONTENTS and this
+ledger conflict and are rewritten by hand):
+
+```sh
+git diff 1def960b5 b72b86153 -- lsms_library/datetime_parse.py \
+    tests/test_gh1045_parse_datetime.py tests/test_gh1045_tanzania_harvest_month.py \
+    tests/test_gh1045_tanzania_crop_make_scope.py | git apply
+```
+
+That is: the four round entries in `_INTERNAL_MONTH_OPERANDS`; the modern
+`ag4b_24_2` addition (2019-20, 2020-21); the scope test's registry pin,
+2008-15 script branch and modern 4B check; the swept parser-edit pin and
+`assign_datetime` negative control; the empty-writer expectation (2014-15
+crop moves too); the make-scope `OPERANDS`, physical-folder cases,
+`test_short_rains_month_is_a_strict_receipt` and the deferral bound. To take
+the rounds without `ag4b_24_2`, drop the two modern tuples' 4B entry, the
+scope test's `crop_fields` 4B and modern `modern_crop_production` check, and
+`test_short_rains_month_is_a_strict_receipt`, and restore `OPERANDS` to
+three columns. Re-measure the hashes then: the 87 is against `e4b80dc3b`.
+
+The question as it was put:
 
 The modern 4A, 6A and 6B month columns are listed in
 `datetime_parse._INTERNAL_MONTH_OPERANDS`, which folds a parser-version
@@ -1067,6 +1114,45 @@ register them: 86/559 table and 389/2,345 wave hashes across 29 countries
 `fwimp`), `btf` for `interview_date` and `<all>` (`hdp`); (c) a
 Tanzania-scoped token, which needs a framework change not designed here.
 Default (a).
+
+### #2270 review (dispatch `bac7367e`, APPROVE of `1def960b5`)
+
+Review: `/global/scratch/users/ligon/sucoder-dispatch/bac7367e*/evidence/review.md`.
+No blocking finding; 20 of 20 mutants killed; the rulings checked against
+raw files.
+
+- **F1 (text): done.** CONTENTS and the section above say that only a
+  direct Wave read of rounds 1-4 is exposed and that the token is deferred.
+- **F2 (disclosure): done, and re-measured** (step `tzcrop-lev`, at
+  `59afe1198`, tree = `1def960b5`, cold then warm): all-waves
+  `crop_production` raises `NullIndexKeyError` under `LSMS_READ_STRICT=1`
+  (`v` NA on 363 rows of 2014-15) and `ClusterIdentityError` under
+  `LSMS_CLUSTER_STRICT=1` (3 boundaries: 2010-11 -> 2012-13, 2012-13 ->
+  2014-15, 2014-15 -> 2019-20); `waves=['2020-21']` passes both (14,594
+  rows). `Feature('crop_production')(['Tanzania', 'GhanaSPS'])`: without a
+  lever 89,177 + 25,109 rows; under `LSMS_CLUSTER_STRICT` GhanaSPS only
+  (25,109); under `LSMS_READ_STRICT` no rows (GhanaSPS, which this PR does
+  not touch, is dropped too). The review's base figure (16,978 rows served
+  under both) is not re-measured. In CONTENTS ("Strict levers refuse the
+  all-waves table") and the PR body.
+- **F3 (note, no change):** the S2-Q7 guard compares the counts (76, 61,
+  15), not the records' identities, so one corrected record plus one other
+  broken one passes it. Accepted: each member's md5 is checked before the
+  rule runs, so such an input cannot arrive by accident; the guard is the
+  second barrier.
+- **F4 (tests): done.** Two synthetic, credential-free tests in
+  `tests/test_gh2097_tanzania_nps_crop_production.py`:
+  `test_build_serves_short_rains_records_with_no_plot_elsewhere` (S2-Q3,
+  through `build_round_crop_production` with its reads replaced: a 4B record
+  on a plot no other section names is served) and
+  `test_round1_named_sale_is_divided_and_keyed` (S2-Q7: with the guard set
+  to the invented frames' (1, 0, 1), the named sale is served at 1/100 with
+  the key, and no other row carries it). Credential-free tier as CI (no
+  reader credentials visible), step `tzcrop-f4`: head 16 passed, 9
+  skipped; the review's `q3_drop` mutant fails the first, its `q7_nokey`
+  mutant fails the second (1 failed each). With credentials the file is 25
+  passed. Both mutants passed the credential-free tier before (review
+  `mut-unit.txt`).
 
 ## §7 #2266 status column, crop_production rows (draft, not posted)
 
@@ -1106,7 +1192,7 @@ False, NA) triple, so any swap with unequal True counts fails. Logs:
 
 The #2201 status comment, the #2097 checklist line and the §7 #2266 status
 rows go to the maintainer for approval once the PR is up (coordinator,
-2026-12-22); `PR #NNNN` in them is that PR.
+2026-12-22); the PR is #2270, opened at `1def960b5`.
 
 ### Draft PR body
 
@@ -1197,6 +1283,12 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >
 > - 89,177 rows; the index is unique. `v` is NA on 363 rows of the 50
 >   Extended households with two origin EAs, as in `plot_features`.
+> - **Strict levers now refuse the all-waves table** (as `plot_features`
+>   already does): `LSMS_READ_STRICT=1` raises `NullIndexKeyError` (those
+>   363 rows) and `LSMS_CLUSTER_STRICT=1` raises `ClusterIdentityError`
+>   (`v` renumbered at three wave boundaries), where the 16,978-row table
+>   was served under both. A `['2020-21']` request passes both, and
+>   `Feature('crop_production')` drops Tanzania under either lever.
 > - Sales, keyed / Farm-level: 2,368 / 681, 2,807 / 950, 3,426 / 1,190,
 >   2,878 / 1,001, 650 / 201, 2,535 / 789.
 > - `harvest_kg` 2019-20 1,917,600 -> 1,963,030 kg, 2020-21 24,679,822 ->
@@ -1239,16 +1331,25 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   attachment, cover check, S2-Q7 price bounds) are each killed by a unit
 >   test; the two month mutants are also killed on real data (the masked
 >   counts of each release, and a warm read under `LSMS_DATE_STRICT=1`).
+>   Two behaviours the review found pinned only by credentialed tests now
+>   have credential-free tests, each killing its mutant there: serving a
+>   short-rains record whose plot no other section names (S2-Q3), and the
+>   S2-Q7 key on the divided sale.
 >
 > **Conflict to expect:** `sweep/uganda-u15-20261220` (no PR yet) also
 > edits `transformations.nb_plots`: it excludes Farm-level rows, while
 > S2-Q10 counts distinct `plot_id`. Whichever lands second must keep both
 > (count distinct plots among the rows that are not Farm-level).
 >
-> **Open question (for the maintainer; left as built):** the original
-> rounds' month columns and the modern `ag4b_24_2` carry no
-> parser-version token and no strict receipt. Registering them moves 86
-> tables' hashes across 29 countries (measured). Named in CONTENTS.
+> **Parser-version token for rounds 1-4: deferred by ruling** (maintainer,
+> 2026-12-22). The original rounds' month columns and the modern
+> `ag4b_24_2` carry no parser-version token and no strict receipt. Only a
+> direct Wave read of rounds 1-4 is exposed: a `Country` read rebuilds
+> their file after a parser edit, because the country hash folds every wave.
+> Registering them was built on this branch and reverted (`61959df87` to
+> `b72b86153`, reverted in `59afe1198`; it would move 87 table and 394 wave
+> hashes in 29 countries); it waits for the next corpus-wide re-warm, and
+> the ledger names what to cherry-pick. Named in CONTENTS.
 >
 > **Residuals** (in CONTENTS): the `tanzania.py` comment on acquisition
 > code 11 (the file is digest-pinned and not edited); the dead #1831 routes
@@ -1261,7 +1362,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 
 > Maintainer ruling S2-Q7 (a), 2026-12-22, reverses the "never divide by
 > 100" note in `Tanzania/_/CONTENTS.org` for 76 records. The stage-2
-> `crop_production` PR for #2097 (PR #NNNN) serves round 1's short-rains
+> `crop_production` PR for #2097 (PR #2270) serves round 1's short-rains
 > (5B) sold kilograms divided by 100 on those 76 records only, keyed
 > `Tanzania::crop_production::r1-short-sale-kg-hundredfold`;
 > `derivation_inputs` returns the recorded kilograms.
@@ -1285,7 +1386,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > build report. Buyer kilograms (`s5bq5`, `s5bq7`) are not served; the 42
 > sales whose buyer kilograms are 100 times their total are untouched.
 >
-> Ships with PR #NNNN; whether that closes this issue is left to the
+> Ships with PR #2270; whether that closes this issue is left to the
 > coordinator. CONTENTS:
 > "crop_production: both seasons, NPS rounds 1-4 (GH #2097)" and the
 > dated note on the #2201 entry.
@@ -1294,7 +1395,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 
 ### Draft: #2097 checklist line (replaces the `crop_production` item)
 
-> - [x] `crop_production`: PR #NNNN (`sweep/tanzania-nps-crop-20261222`).
+> - [x] `crop_production`: PR #2270 (`sweep/tanzania-nps-crop-20261222`).
 >   Season level (`long rains` / `short rains` / `annual`), the modern
 >   short rains, every release record kept (`/row:<n>` for repeats),
 >   month codes masked, round 1's 76 short-rains sales divided by 100
