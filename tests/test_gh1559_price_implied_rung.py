@@ -254,6 +254,25 @@ def test_a_refused_weight_is_withheld_not_replaced():
     assert f.attrs["kg_factor_refused"]["reported"]["rows"] == 2
 
 
+def test_a_row_that_recorded_no_unit_is_never_priced():
+    """No unit, nothing to be per: the reference refuses the missing-unit
+    sentinel on both sides (``quantity_audit._usable_units``), as the declared
+    and shipped layers refuse it, so the rung never offers such a row."""
+    served = harvest_kg_factors(_frame(_market() + _harvests()), price_implied=True)
+    assert set(_src(served.xs("Tiya", level="u", drop_level=False)).values()) == {"price_implied"}
+    rows = _market()
+    for r in rows:
+        if r["Unit_sold"] == "Tiya":
+            r["Unit_sold"] = "Unknown"
+    df = _frame(rows + _harvests()).rename(index={"Tiya": "Unknown"}, level="u")
+    f = harvest_kg_factors(df, price_implied=True)
+    h = f.xs("Unknown", level="u")
+    assert h["kg_price_implied"].isna().all()
+    assert set(h["KgFactorSource"]) == {"none"}
+    rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
+    assert rec["rows"] == 0 and rec["offered"] == 0
+
+
 def test_an_offer_above_the_ceiling_is_refused_and_counted():
     """#1559 Q5 asked the 250 kg ceiling of the rung: 400 kg a Tiya is refused."""
     df = _frame(_market(tiya_price=200.0 * 400) + _harvests())
