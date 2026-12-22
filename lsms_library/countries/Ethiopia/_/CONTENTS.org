@@ -6360,6 +6360,10 @@ table and unit cleaner are read from it by name.
   where nothing was used.
 - *Value* is the sale's Birr (W1 =ph_s11q04_a=, its decimal =_b= not served,
   as crop_production does not serve it; W5 Q12 includes in-kind payments).
+  A sold "No" (=gate-no=) serves =Value= 0 beside its =Quantity= 0 (the
+  coordinator's reading of ruling Q1, 2026-12-21, applied in the shared
+  module to every country; 31,360 rows, the gate-no column of the table
+  below).  No other use asks a value.
 - *A line with no crop code* is =j = 'unknown_crop'= (144 rows; 3 records
   with a positive use).  crop_production does not serve them (W2's 180-Birr
   sale, above).  I3 leaves them out.

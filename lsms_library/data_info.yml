@@ -2189,10 +2189,16 @@ Columns:
       type: float
       optional: true
       note: |
-        Kilograms the instrument itself records for this use, a TOTAL, as
-        recorded (EHCVM-2: the sale's `s16dq05c`; Ethiopia 2013-14: the
-        "Kgs." column of each quantity-and-unit use).  Not a conversion the
-        library computed.
+        Kilograms the instrument itself records for this use, a TOTAL
+        (EHCVM-2: the sale's `s16dq05c`; Ethiopia 2013-14: the "Kgs." column
+        of each quantity-and-unit use).  Never a conversion the library
+        infers.  A sale's kilograms follow crop_production's rules, by its
+        own functions (ruling Q1, 2026-12-21): Mali and Burkina Faso 2021-22
+        serve a 0 beside a sale as NA, and Burkina fills a plate sale with no
+        kilograms from the 2014 EMC; every such value carries its country's
+        `::crop_disposition::sold-kg-estimate` / `::emc-plate-kg` key, the
+        siblings of crop_production's, so `Quantity_kg` on a sale equals
+        crop_production's `Quantity_sold_kg`.
     Quantity_g:
       type: float
       optional: true
@@ -2206,7 +2212,9 @@ Columns:
       monetary: true
       note: |
         What the use earned, in local currency, as recorded: the value of a
-        sale, on `sold` rows only.
+        sale, on `sold` rows only.  0 on a sold `gate-no` row, beside its
+        `Quantity` 0 (the coordinator's reading of ruling Q1, 2026-12-21: a
+        "No" is a sale of nothing); NA on every other use.
     Percent:
       type: float
       optional: true
@@ -2247,8 +2255,12 @@ Columns:
       optional: true
       note: |
         As under `food_acquired.Derivation`: the registry key of the
-        construction behind a served value, NA on a reported row.  First
-        instance: `Burkina_Faso::crop_disposition::crop-code-from-roster-text`.
+        construction behind a served value, NA on a reported row.  Keys:
+        `Burkina_Faso::crop_disposition::crop-code-from-roster-text` (every
+        use of the record), and a sale's kilograms (ruling Q1, `sold` rows
+        only): `Mali::` and `Burkina_Faso::crop_disposition::sold-kg-estimate`,
+        `Burkina_Faso::crop_disposition::emc-plate-kg`.  Two keys on one row
+        are joined by '+'.
   plot_labor:
     Derivation:
       type: str

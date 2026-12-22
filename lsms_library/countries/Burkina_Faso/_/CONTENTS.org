@@ -5662,12 +5662,14 @@ Idiosyncrasies of this file, each pinned in =tests/test_crop_disposition.py=:
 - The crop is decoded by CODE through the =s16c= roster, as =crop_production='s
   is; codes 55, 58 and 64 take the label the roster's own text gives them, and
   those rows carry =Burkina_Faso::crop_disposition::crop-code-from-roster-text=
-  (420 rows).
+  (420 rows; on a sold row with kilograms it is joined with the kilograms' key).
 - 9999 is an unknown amount (ruling 2026-12-01, #1722, the =s16d= mask): served
   =Response= =coded= with =Quantity= NA, never 0 -- 17 consumed, 2 given, 3 sold
   (each of the 3 with a recorded value, so the sale is served, unquantified).
 - Consumed and given have no gate (their zeros are recorded: 1,389 and 4,715);
-  sold and stored are gated (=gate-no=, =Quantity= 0: 5,055 and 1,466).
+  sold and stored are gated (=gate-no=, =Quantity= 0: 5,055 and 1,466).  A sold
+  "Non" also serves =Value= 0 (the coordinator's reading of ruling Q1, 2026-12-21;
+  the file holds no value there).
 - 8 stocks were answered Yes with no amount: =Response= =gate-yes-blank=,
   =Quantity= NA.  3 of those crops have a =crop_production= =harvest-from-
   dispositions= total that sums past that stock (GH #2202).  Ruling 2026-12-21:
@@ -5690,12 +5692,18 @@ positive rows):
 *Against =crop_production=.*  Its 1,548 2021-22 sales (the 1,545 quantified and the
 3 coded with a value) are each one sold row here, with the same quantity, unit and
 value (I3).  Its 3,955 =harvest-from-dispositions= totals are the one-unit sums of
-the positive rows (I2).  The sale's kilograms (=s16dq05c=) are served as recorded,
-9999 masked; =crop_production='s =Quantity_sold_kg= differs on 13 sales, each
-explained by its own registered rules (a 0 kg beside a sale served NA, or the
-=emc-plate-kg= fill).  #2015's filter reproduces: 6,209 household-crops, 2,257 of
-them with uses in more than one unit; 3,952 one-unit, 3 fewer than the served
-totals, the #2202 three.
+the positive rows (I2).  The sale's kilograms are =crop_production='s (ruling Q1,
+2026-12-21, "apply crop_production's rules"), by its two functions in its order:
+=derive_sold_kg_estimate= (=s16dq05c=, 9999 and a 0 on a sale NA; 1,533 sold rows,
+keyed =Burkina_Faso::crop_disposition::sold-kg-estimate=), then, for a plate sale
+left without kilograms, =burkina_faso.derive_emc_plate_kg= (the 2014 EMC kilograms
+per plate, on the served crop label; 4 sold rows, keyed
+=Burkina_Faso::crop_disposition::emc-plate-kg=).  The keys are the siblings of
+=crop_production='s (one key per table, same function).  So the kilograms equal
+=Quantity_sold_kg= on every sale, key for key (I3 exact; before Q1 they differed on
+13: 9 zeros or codes now NA, and the 4 plate fills, two of them over a recorded 0).
+#2015's filter reproduces: 6,209 household-crops, 2,257 of them with uses in more
+than one unit; 3,952 one-unit, 3 fewer than the served totals, the #2202 three.
 
 *Cache.*  =2021-22/_/mapping.py= and =data_info.yml= are wave build inputs and
 =data_scheme.yml= a country one: every Burkina Faso table re-warms (25 of 25

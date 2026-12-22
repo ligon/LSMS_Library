@@ -5783,7 +5783,9 @@ Idiosyncrasies of this file, each pinned in =tests/test_crop_disposition.py=:
   amount of every crop, so their zeros are recorded zeros (=Response= =reported=,
   =Quantity= 0: 997 consumed, 3,093 given).  Sold and stored are gated by
   =s16dq04= and =s16dq12=; a "Non" is served as =Quantity= 0 with =Response=
-  =gate-no= (3,928 sold, 1,797 stored) and no unit or state.
+  =gate-no= (3,928 sold, 1,797 stored) and no unit or state.  A sold "Non" also
+  serves =Value= 0 (the coordinator's reading of ruling Q1, 2026-12-21; the file
+  holds no value there).
 - No unknown-amount code: no quantity in =s16d= carries 9999 or the like (the
   largest, =s16dq05c=, is 1,150,000), and no gate contradicts its amount.
 - Each use states its own unit (=s16dq0Xb=) and state (=s16dq0Xc=): the state is
@@ -5803,10 +5805,14 @@ positive rows):
 *Against =crop_production=.*  Every one of its 1,140 2021-22 sales is one sold row
 here, with the same quantity, unit and value (I3).  Its 3,360 =harvest-from-
 dispositions= totals are the one-unit sums of the positive rows (I2).  The
-kilograms of a sale (=s16dq05c=, =Quantity_kg= on =sold=) are served as recorded;
-=crop_production='s =Quantity_sold_kg= is NA on the 4 sales whose recorded kg is 0
-(=ehcvm_sold_kilograms=), the only difference.  #2015's filter reproduces: 4,528
-household-crops, 1,168 of them with uses in more than one unit.
+kilograms of a sale (=s16dq05c=, =Quantity_kg= on =sold=) are =crop_production='s
+(ruling Q1, 2026-12-21, "apply crop_production's rules"): the same function,
+=mali.ehcvm_sold_kilograms=, serves a 0 beside a sale NA (4 sales), and each of the
+1,136 sold rows with kilograms carries =Mali::crop_disposition::sold-kg-estimate=,
+the sibling of =crop_production='s key (one key per table, same function).  So the
+kilograms equal =Quantity_sold_kg= on every sale, key for key (I3 exact; before Q1
+they differed on those 4).  #2015's filter reproduces: 4,528 household-crops, 1,168
+of them with uses in more than one unit.
 
 *Cache.*  =2021-22/_/mapping.py= and =data_info.yml= are wave build inputs and
 =data_scheme.yml= a country one: every Mali table re-warms (24 of 24 existing

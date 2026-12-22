@@ -150,7 +150,10 @@ a small read-time helper, in a later PR, with the one-unit rule untouched.
 UNPS Q6d (=KgFactor=) is the record's factor for its harvest unit.
 Carrying it to the uses rides on the read-across above, so it is not copied onto use rows.
 EHCVM-2 =s16dq05c= is the reported kg of the sale, so it goes to =Quantity_kg= on =sold= rows.
-Burkina's =sold-kg-estimate= and =survey-kg-estimate= derivations stay with =crop_production=.
+Ruling Q1 (@ligon 2026-12-21, "apply crop_production's rules"): it is served by =crop_production='s own
+functions (Mali =ehcvm_sold_kilograms=; Burkina =derive_sold_kg_estimate=, then =derive_emc_plate_kg=
+for a plate sale with none), under sibling =::crop_disposition::= keys, so it equals =Quantity_sold_kg=.
+The harvest's =survey-kg-estimate= stays with =crop_production=.
 
 ** Sales: one answer, two views, never added
 
