@@ -1085,6 +1085,11 @@ that way; the unit tier at the head is the net for them.
 
 ### Tests at the head
 
+- **CI on `e38379295`** (pushed to GitHub by the coordinator; read
+  2026-12-22 about 10:25): `unit-tests` and `docs-check` passed,
+  `windows-smoke` passed, `pr-data-validation` still running. `e38379295`
+  contains `289463e6e`.
+
 - `make docs-check` at `9f7f5112c` (`289463e6e` changes one test file
   only): its pytest half, 7 passed (`test_api_discoverability.py` and
   `test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads`,
@@ -1098,9 +1103,14 @@ that way; the unit tier at the head is the net for them.
   `9f7f5112c`: **21,270 passed, 6,673 skipped, 4 xfailed, 1 failed**
   (2 h 06 m; no `blas_thread_init` or lost worker). The one failure is
   the fourth pin above, renewed in `289463e6e`, where the gh1500 file
-  passes (previous bullet). CI's other two tests and every test touching
-  the 15 wired waves' `mapping.py` pass. Since `9f7f5112c` the branch
-  changes one test file (`289463e6e`) and this ledger, and no library or
+  passes (previous bullet). CI's other two tests pass, and so does every
+  test touching the 15 wired waves' `mapping.py` that runs without
+  credentials. The 6,673 skips are mostly tests that need credentials or
+  data (not counted by reason); at the head those run only in CI's
+  `pr-data-validation` (the five-file suite above ran with credentials, on
+  the merge). The tier was not rerun whole after
+  `289463e6e`. Since `9f7f5112c` the branch changes one test file
+  (`289463e6e`) and this ledger, and no library or
   config file. The coordinator pushed `e38379295` to GitHub for CI.
 
 **Node disk.** On 2026-12-22 about 07:55 the node's `/local` (901 GB,
@@ -1109,7 +1119,8 @@ follow-up queue died at `git clone` ("No space left on device"). This lane
 removed its own finished step clones and data roots there (all `agwc-*`
 except the running unit tier; outputs on scratch are kept), after which
 87 GB were free, and the later steps delete their data roots when they
-end.
+end. At the end of round 2 (about 10:30) it removed every remaining
+`agwc-*` clone and data root there, with no `agwc` step running.
 
 ### Residuals and questions after round 2
 
@@ -1180,7 +1191,9 @@ New commits on the branch, then a merge of GitHub `development`
 
 No served value changed: on the merge, all nine countries' served
 `consumption` records (counts, joins, harmonised report, per-wave totals)
-equal round 1's, and Togo's other 22 tables equal `development`'s. S1 (d) is
+equal round 1's, and the other 180 tables of the eight EHCVM countries
+equal `development`'s (Togo and Cote d'Ivoire on the merge, the other six
+at `db5fdbff3`). S1 (d) is
 still open: the coordinator's reading of the Burkina Faso report and the
 BID is recorded in the evidence, the CONTENTS entries and the guide.
 
@@ -1239,8 +1252,10 @@ BID is recorded in the evidence, the CONTENTS entries and the guide.
 All builds are cold, in private data roots. Round 1 measured at
 `04bb4dcfb`. Round 2 re-measured the join, the EHCVM and EthiopiaRHS
 counts, `harmonised=True` and `Feature` on the merge `e9da6d382`, each
-unchanged, and re-checked the other tables for Togo (22 of 22 equal to `development`)
-and Cote d'Ivoire (21 of 21) only:
+unchanged, and re-checked every other table of the eight EHCVM countries
+against `development` (180 of 180 equal; Togo and Cote d'Ivoire on the
+merge, the other six at `db5fdbff3`). EthiopiaRHS's other tables were not
+rebuilt in round 2:
 - **Join to `sample()`.** 17 of 17 wired waves join one-to-one: 0
   households are unmatched on either side, and 0 rows have `v` NA.
 - **EHCVM.** 109,424 households and 328,272 rows, the same households as
@@ -1268,7 +1283,9 @@ Tests on the merge `e9da6d382` (round 2):
 - The unit tier, all of `tests/` as the CI `unit-tests` job runs it
   (credentials hidden), at `9f7f5112c`: 21,270 passed, 6,673 skipped,
   4 xfailed, 1 failed. The failure is the fourth Senegal pin below,
-  renewed in `289463e6e`, where its file passes.
+  renewed in `289463e6e`, where its file passes. CI on `e38379295`
+  (which contains it): `unit-tests` and `docs-check` passed;
+  `pr-data-validation` was still running when this was written.
 - Vocabulary and coverage matrix: 115 passed, 1 skipped.
   `make docs-check` at `9f7f5112c`: 7 passed, and `mkdocs build --strict`
   clean.
