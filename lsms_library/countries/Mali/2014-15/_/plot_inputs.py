@@ -46,8 +46,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i,
-                  plot_inputs_finalize)
+from mali import FARM_LEVEL, _input_labels, eaci14_i as mali_i, plot_inputs_finalize
 
 WAVE = '2014-15'
 
@@ -209,7 +208,10 @@ qty = pd.to_numeric(purch['s2dq09a'], errors='coerce')
 purch['qty'] = qty.mask(qty.isin(_QTY_CODES))
 value = pd.to_numeric(purch['s2dq09c'], errors='coerce')
 purch['value'] = value.mask(value.isin(_VALUE_CODES))
-purch['unit'] = _unit_labels(purch['s2dq09b'])     # 'Manquant' -> NA
+# The unit as recorded ('Kilogramme', 'Charretée', ...), as the EHCVM s16b rows of
+# 2018-19 / 2021-22 serve s16bq09b; 'Manquant' -> NA.
+_unit = purch['s2dq09b'].astype('string').str.strip()
+purch['unit'] = _unit.mask(_unit.isin(['Manquant', '']))
 # collapse to (i, input): any purchase -> True; sum reported purchased qty.
 def _purchase_totals(purch):
     # GH #905: use the grouped result only for float64 singleton keys.

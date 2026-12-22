@@ -362,7 +362,7 @@ class TestOracle2014:
         raw = raw[raw["input"].notna()].copy()
         sys.path.insert(0, str(ROOT / "_"))
         try:
-            from mali import eaci14_i, _input_labels, _unit_labels
+            from mali import eaci14_i, _input_labels
         finally:
             sys.path.remove(str(ROOT / "_"))
         raw["i"] = [eaci14_i(pd.Series([g, m])) for g, m in zip(raw["grappe"], raw["menage"])]
@@ -370,7 +370,9 @@ class TestOracle2014:
         os.chdir(ROOT / "_")
         try:
             raw["input"] = _input_labels(raw["input"])
-            raw["unit"] = _unit_labels(raw["s2dq09b"])
+            # The unit as recorded, as the EHCVM s16b rows serve theirs; 'Manquant' -> NA.
+            unit = raw["s2dq09b"].astype("string").str.strip()
+            raw["unit"] = unit.mask(unit.isin(["Manquant", ""]))
         finally:
             os.chdir(here)
         # Each LINE's code blanked, then summed (the ruling); the finalizer's own
@@ -466,6 +468,8 @@ class TestOracle2014:
         want = agreed.reindex(farm.index)
         got = farm["Unit_purchased"]
         assert got.notna().any()
+        # In the file's own words: 'Kilogramme', as 2018-19 / 2021-22 serve it, not 'Kg'.
+        assert "Kilogramme" in set(got.dropna()) and "Kg" not in set(got.dropna())
         assert (got.isna().to_numpy() == want.isna().to_numpy()).all()
         both = got.notna().to_numpy()
         assert (got[both].astype(str).to_numpy() == want[both].astype(str).to_numpy()).all()

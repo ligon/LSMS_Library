@@ -413,9 +413,10 @@ Data Scheme:
     # EHCVM s16b Applied is the per-type Oui answer; EACI and the 2018-19 s16a
     # parcel rows keep the group-only interpretation above. Improved is NA in
     # s16b and s16a and remains REQUIRED/loud.
-    # The purchase unit: EHCVM s16b rows, and 2014-15 Farm-level rows, s2dq09b,
-    # the one unit the pair's lines with an amount agree on (GH #2214, ruling
-    # (c) 2026-12-22).  2017-18's s7bq09b is not served.
+    # The purchase unit, as recorded (not through the u table): EHCVM s16b rows,
+    # and 2014-15 Farm-level rows, s2dq09b, the one unit the pair's lines with an
+    # amount agree on (GH #2214, ruling (c) 2026-12-22).  2017-18's s7bq09b is
+    # not served.
     Unit_purchased:
       type: str
       optional: true

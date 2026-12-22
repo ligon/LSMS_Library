@@ -4859,7 +4859,10 @@ row.  That row carries:
 - =Quantity_purchased= (=s2dq09a=, summed over the pair's lines);
 - =Value_purchased= (=s2dq09c=, F CFA, summed the same way; monetary);
 - =Unit_purchased= (=s2dq09b=: the one unit every line with an amount gives, NA where the
-  lines disagree or give none).
+  lines disagree or give none).  It is served in the file's own words (=Kilogramme=,
+  =Charretée=, ...), as the 2018-19 / 2021-22 s16b rows serve =s16bq09b= (=Kilogramme=,
+  =Charrette=, ...).  It is not mapped through the =u= table, as the plot =u= is (=Kg=,
+  =Cart (donkey)=).
 The row has no application (=Quantity= NA, =u= =Unknown=), and =crop= is =(not
 crop-specific)=.  Plot rows lose the copied =Purchased= and =Quantity_purchased=.  An organic
 plot row keeps its own acquisition answer (='Achat'=).
@@ -4890,7 +4893,7 @@ The served table:
   household (862 households).
 - =Value_purchased= is 73,570,211 CFA on 1,582 rows.  With the 19 value codes on True pairs
   left in, it would be 92,570,192.
-- =Unit_purchased=: Kg 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
+- =Unit_purchased=: Kilogramme 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
 - 231 of the 1,624 purchases match no plot row recording a positive quantity (Other inorganic
   147).  80 of them match no plot row of that input at all.  Before (c), such a purchase was
   served at most on a plot row recording only a quantity code.
@@ -4931,12 +4934,18 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
 - The 22 unanswered pairs with an amount are served with =Purchased= NA; 19 of them have
   =Quantity_purchased= 0.  They are served as recorded; a ruling could drop the zeros.
 - The value codes 99,999 and 999,999 are masked as missing-value codes on the evidence above.
-  That reading is flagged for the maintainer.
+  That reading is flagged for the maintainer.  Both masks are in the script.  The library's
+  home for a hand-adjudicated code is tier B (=_/missing_codes.yml=, GH #1983), which lists
+  neither =s2dq09a= nor =s2dq09c=; moved there, the codes would be decoded at the read, for
+  every reader of the file.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
 - Mapping =Co= to NPK is a follow-up: read the questionnaire, then propose (ruling 2026-12-22).
-- With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases.
-  Measured, it files no new report.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the
-  53 =Quantity= offenders it already had.
+- With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases:
+  1,574 rows, in six cells of at least 30 (=Kilogramme= Urea 630, DAP 308, Other inorganic 254,
+  NPK 96, Manure 32; =Charretée= Manure 89).  It files no report on the served data.  As a
+  positive control, one =Kilogramme= Urea purchase set to 1,000 times its cell's p90 (400 kg)
+  is named.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the 53 =Quantity= offenders
+  it already had.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
