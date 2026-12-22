@@ -643,10 +643,11 @@ Tests on the merged tree (node, private roots, BLAS pinned, `--dist=loadfile`):
   closing `grep -c ^SKIPPED`, which exits 1 on a count of 0.)
 - WIDE_PLACEHOLDER
 
-Merge-tree (read-only) of the merged head against the 37 `origin/sweep/*`
-2026-12-20/21 branches: clean except `missing-code-decisions-20261221`
+Merge-tree (read-only) of the merged head (`41d9b6e7b`, and again at
+`b50f5bb7f`) against the other 36 `origin/sweep/*` 2026-12-20/21 branches:
+clean except `missing-code-decisions-20261221`
 (`af2de5718`: the count line, theirs 155; resolution their count + 5 = 160),
-and `crop-kg-20261221` (`a1538fa06`) and `framework-20261220` (`e87340a2c`),
+and `crop-kg-20261221` (`a1538fa06`, then `386ad8bdc`) and `framework-20261220` (`e87340a2c`),
 which conflict with development `05f3ea86f` itself (AGENTS.md, Burkina and
 Ethiopia CONTENTS, `transformations.py`, their own ledger), not with this lane.
 The merged Niger `missing_codes.yml` with missing-code-decisions holds 48
@@ -773,7 +774,12 @@ Also: .coder/coverage/latest.csv still grades the ECVMA cells absent (a
 generated snapshot); #2184's Nigeria CONTENTS paragraph needs trimming by
 whichever merges second.
 
-MERGE_TREE_PLACEHOLDER
+Merge-tree (read-only) of this head against the 36 other 2026-12-20/21
+sweep branches: clean except missing-code-decisions (the count line above),
+and crop-kg-20261221 and framework-20261220, which conflict with
+development 05f3ea86f itself (AGENTS.md, Burkina and Ethiopia CONTENTS,
+transformations.py, their own files); the files crop-kg shares with this PR
+(niger.py, Niger and Nigeria CONTENTS, data_info.yml) merge cleanly.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
