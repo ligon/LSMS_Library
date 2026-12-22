@@ -168,10 +168,11 @@ pieces.append(_use_slot('phytosanitary', 's2cq26'))
 # s2d records purchases at the HOUSEHOLD grain (no plot/parcel).  We use it
 # only to set Purchased (s2dq08: True bought, False not bought, NA missing) and
 # Quantity_purchased on the matching input rows — joined at (i, input).  Still
-# copied onto each applied plot row (the 2017-18 P8 fix is not applied here;
-# GH #2214 residual).  We do NOT fabricate a plot allocation: the purchased quantity
-# is broadcast as a household-level signal onto every plot row of that input
-# type (a transformations.py rollup can recover the exact HH total).
+# copied onto each plot row of the type recording a positive quantity (the
+# 2017-18 P8 fix is not applied here; GH #2214 residual).  We do NOT fabricate a
+# plot allocation: the purchased quantity is broadcast as a household-level
+# signal onto those plot rows (a transformations.py rollup can recover the exact
+# HH total).
 s2d = get_dataframe('../Data/EACIS2D_p2.dta').copy()
 s2d['i'] = _hhid(s2d)
 # Map the (truncated) s2dq01 fertilizer-type label -> harmonize_input Code.

@@ -650,9 +650,11 @@ Ruling @ligon 2026-12-22, relayed by the coordinator: "yes, the same rule for Ma
     DAP 130, NPK 80, Manure 28, Compost 11, Other organic 10.  The organic rows keep
     their own acquisition `Purchased`; only the copied quantity goes.
   - 2 positive rows change `Quantity_purchased`: `EACI14_326009` plot `1_1`, DAP 10,000
-    -> 2,000 and Urea 8,750 -> 7,000.  Several source lines collapse onto that plot key
-    (one recording 50 or 250, the others 0) and `plot_inputs_finalize` summed their
-    copies; now only the positive line's copy is summed.
+    -> 2,000 and Urea 8,750 -> 7,000.  The household's copy on its other plots is 2,000
+    DAP and 1,750 Urea, so five lines of each input collapse onto that plot key and
+    `plot_inputs_finalize` summed their copies (5 x 2,000, 5 x 1,750); the lines
+    recording 0 no longer add one, leaving 1 DAP and 4 Urea copies.  (Inferred from the
+    served copies, step `agwem-mr3c`; the raw lines were not read.)
   - 2014-15 `Quantity_purchased` total 1,726,275.6 -> 985,163.6 (still a household total
     copied per positive plot, so not summable over plots).
 - At the committed head (step `agwem-r3v`): Mali `plot_inputs` rebuilt cold is EQUAL to
