@@ -900,8 +900,15 @@ passed.
 The merge holds `035294515`.  The commits after it (`75aeeba9c`,
 `0cd1ecd14` and this one, the ledger; `9eb621346`, one test; `4f33ee312`,
 five `CONTENTS.org` entries) change no library code, so the merge was not
-redone.  `git merge-tree` of `4f33ee312` against `d84f5ee6d` (still
+redone then.  `git merge-tree` of `4f33ee312` against `d84f5ee6d` (still
 GitHub's `development`) conflicts in the same five files and no others.
+Because `9eb621346` adds a crop kg test, the branch at `72866aad3` was then
+merged into the merge branch as well (`71f559ec7`, parents `93228056c` and
+`72866aad3`, clean; not pushed; bundle `ckg-merge2.bundle`), and in a second
+fresh GitHub clone checked by SHA the five test files this branch touches
+(`test_crop_kg_factor.py`, `test_gh1559_price_implied_rung.py`,
+`test_gh2138_refused_kg_candidates.py`, `test_gh2210_metrology_sales.py`,
+`test_shipped_factors.py`) gave 144 passed (`ckg-mt2`).
 
 **merge-tree** (`git merge-tree --write-tree`, first at head `a3b7a06e0`,
 again at `3289bf812`, refs re-fetched 2026-12-21): clean against
@@ -1073,7 +1080,9 @@ the Ethiopia follow-up merged (`9e1e3481f`): the lane tests and the
 Ethiopia crop tests, 210 passed.  On the merged tree (below), the 73 test files that name the crop kg ladder,
 `quantity_audit` or Metrology there: cold, 3,001 passed, 37 skipped
 (cache-gated), 0 failed; on the warmed root, 3,035 passed, 3 skipped (none
-a crop kg or Metrology test), 0 failed.
+a crop kg or Metrology test), 0 failed.  With the branch head merged on top
+(`71f559ec7`, which adds one test), the five test files this branch touches:
+144 passed.
 
 ## Merging
 
