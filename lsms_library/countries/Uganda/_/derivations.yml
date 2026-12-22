@@ -233,7 +233,7 @@ Uganda::earnings::set-rate-estimate:
         construction.  Of the 1,040 set-rate members with a positive rate and
         a positive Q78, 1,005 are valued: median ratio to Q78 1.000, within
         x1.25 78.0%, within x2 91.3%, aggregate 1.41.  On the Day and Week
-        rows (368): median 0.933, within x1.25 47.6%, within x2 79.4%.  563
+        rows (368): median 0.933, within x1.25 47.6%, within x2 79.3%.  563
         of the 637 Month rows record Q78 equal to the rate, so Month validates
         no time construction.  The aggregate's excess comes from 14 valued
         Day and Week rows whose Q78 repeats the rate; without them the

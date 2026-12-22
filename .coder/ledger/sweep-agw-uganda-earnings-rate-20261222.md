@@ -176,17 +176,21 @@ one extra is a Q77 = 3 member with Q78 blank).
 
 **2018-19 validation** (unchanged from the follow-up ledger §5, now pinned):
 1,040 eligible, 1,005 valued; median 1.000; within x1.25 78.0%, within x2
-91.3%; aggregate 1.41. Day + Week (368): median 0.933, 47.6%, 79.4%. Without
+91.3%; aggregate 1.41. Day + Week (368): median 0.933, 47.6%, 79.3%. Without
 the 14 Day/Week rows whose Q78 repeats the rate: aggregate 0.988 (0.98845;
 the follow-up ledger said 0.989, corrected there). Households: 860 affected,
 835 valued, median 1.000, 79.3%, 92.5%. 2018-19's rule is unchanged
 (reported 1,190, gate-zero 1,953, unrecorded 37).
 
 **income** (the movement the advisor flagged; reported to the coordinator):
-2019-20 1,124 -> 1,759 rows: 635 new (newly served earnings, no enterprise
-income), 227 raised (179 enterprise-only before, plus the 48), 0 lowered.
-The rise, 392,368,218 UGX, is exactly the estimates (378,186,218 +
-14,182,000). Other waves frame-equal. `income` carries no `Derivation`
+2019-20 1,124 -> 1,759 rows, measured household by household (step
+`agwu-erinc`, joining the base and tip `earnings` and `income` frames): 635
+new, every one newly served in `earnings` and without an `income` row
+before; 227 raised, 179 of them newly served in `earnings` with an `income`
+row before (enterprise income) and 48 the raised `earnings` households; 0
+lowered. Every moved household's `income` rise equals its `earnings` rise,
+and no `earnings` movement is missing from `income`; in all 392,368,218 UGX,
+the estimates (378,186,218 + 14,182,000). Other waves frame-equal. `income` carries no `Derivation`
 column, and no key is stamped into it (advisor (c)): a user who needs to
 separate the estimate reads `earnings`. `rg` sweep (GitNexus unavailable):
 the only reader of `var/earnings` is `Uganda/_/income.py`; no framework or
@@ -415,7 +419,7 @@ against the follow-up branch is clean.
 | set-rate members with a positive rate and Q78 | valued | median ratio | within x1.25 | within x2 |
 |---|---|---|---|---|
 | all (1,040) | 1,005 | 1.000 | 78.0% | 91.3% |
-| Day and Week only | 368 | 0.933 | 47.6% | 79.4% |
+| Day and Week only | 368 | 0.933 | 47.6% | 79.3% |
 
 - The aggregate ratio is 1.41 because of 14 Day and Week rows whose Q78
   repeats the rate. Without them it is 0.988.

@@ -558,3 +558,26 @@ def test_held_inputs_return_the_households_of_each_key():
     assert set(dropped.index.get_level_values('i')).isdisjoint(est.index.get_level_values('i'))
     hours = uga.derivation_inputs(HOURS, wave='2019-20')
     assert len(hours) == 7_687
+
+
+def _keys_of(frame, levels):
+    return set(zip(*(frame.index.get_level_values(n).astype(str) for n in levels)))
+
+
+@pytest.mark.requires_s3
+@needs_data
+def test_held_inputs_join_the_served_rows():
+    """Each key's inputs are exactly the served rows that carry it, after the
+    framework re-keys ``i`` through ``updated_ids`` on both sides."""
+    from lsms_library import Country
+    uga = Country('Uganda', preload_panel_ids=False)
+    earn = uga.earnings()
+    earn = earn[earn.index.get_level_values('t') == '2019-20']
+    deriv = earn['Derivation'].astype(object).fillna('')
+    for key in (EST, PART):
+        served = _keys_of(earn[deriv.str.split('+').map(lambda ks: key in ks).to_numpy()], ['t', 'i'])
+        assert served and _keys_of(uga.derivation_inputs(key, wave='2019-20'), ['t', 'i']) == served
+    lab = uga.labor()
+    keyed = lab[(lab['Derivation'] == HOURS).fillna(False).to_numpy()]
+    assert set(keyed.index.get_level_values('job')) == {'main'}
+    assert _keys_of(uga.derivation_inputs(HOURS), ['t', 'i', 'pid']) == _keys_of(keyed, ['t', 'i', 'pid'])

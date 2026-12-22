@@ -268,7 +268,7 @@ Step `agwu-b0c`, `partb4.py`.
     - Pooled: median 1.000, within x1.25 78.0%, within x2 91.3%; aggregate
       1.41.
     - Day and Week only (368): median 0.933, within x1.25 47.6%, within x2
-      79.4%.
+      79.3% (292 of 368; 79.4% here before 2026-12-22 was a double rounding).
     - Without the 14 valued rows whose amount repeats the rate: pooled
       within x2 92.5%, aggregate 0.988 (0.98845; 0.989 here before 2026-12-22 was a double rounding). Day and Week only (354): within
       x1.25 49.2%, within x2 82.2%, aggregate 0.964.
@@ -351,7 +351,7 @@ construct their own estimate. No new derivation; a new table, so a Uganda
     - (c) both.
   - On 2018-19, where the same group answered both, the recommended
     configuration (B2-B7) is within x2 of the recorded last-month pay for
-    91.3% of members. That falls to 79.4% once the monthly-paid are set
+    91.3% of members. That falls to 79.3% once the monthly-paid are set
     aside, since 88% of them simply repeat the rate. At the household level,
     92.5% of households fall within x2.
   - Under that configuration, (a) adds 814 households to 2019-20 (776 fully

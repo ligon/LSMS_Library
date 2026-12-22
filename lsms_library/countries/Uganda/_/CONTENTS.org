@@ -8981,10 +8981,9 @@ A sum that still omits a set-rate job is served under
 estimate key and 6 reported ones (3 with a set-rate main job the estimate
 does not reach, 3 with a set-rate second job). Only the routing gap is keyed.
 An ordinary blank (Q77 = 3, 4 or 96 with Q78 left blank) is item nonresponse
-and would add 1 household. Ordinary partial sums of that kind are in every
-wave and are not keyed: households with a reported amount and a routed job
-left blank number 77 / 16 / 3 / 3 / 0 / 5 from 2009-10 to 2018-19, and 1 in
-2019-20.
+and would add 1 household. Ordinary partial sums of that kind are keyed in no
+wave: households with a reported amount and a routed job left blank number
+77 / 16 / 3 / 3 / 0 / 5 from 2009-10 to 2018-19, and 1 in 2019-20.
 
 =Derivation= on the 2,879 served 2019-20 rows: gate-zero 1,764,
 set-rate-estimate 820, partial-sum+set-rate-estimate 42, partial-sum 6, none
@@ -8996,7 +8995,7 @@ both the rate and Q78, so the construction is checked against Q78. Of the
 1,040 with a positive rate and a positive Q78, 1,005 are valued. Their ratio
 to Q78 has median 1.000, 78.0% are within x1.25 and 91.3% within x2, and the
 aggregate ratio is 1.41. On the Day and Week rows (368): median 0.933, 47.6%
-within x1.25 and 79.4% within x2. 563 of the 637 Month rows record Q78 equal
+within x1.25 and 79.3% within x2. 563 of the 637 Month rows record Q78 equal
 to the rate, so Month validates no time construction. The aggregate's excess
 comes from 14 valued Day and Week rows whose Q78 repeats the rate (a daily
 or weekly rate entered as the month's pay). Without them the aggregate is
@@ -9007,11 +9006,12 @@ within x1.25 and 92.5% within x2.
 *=income= moves in 2019-20.* =_/income.py= adds =var/earnings= to
 enterprise income, so the households earnings newly serves gain an income row
 or a larger one. Measured cold (base =62ab9ce84=): 2019-20 =income= goes
-from 1,124 to 1,759 rows. 635 households are new (newly served in =earnings=,
-with no enterprise income); 227 rise (179 that had enterprise income only,
-and the 48 raised), and nothing falls. The rise is 392,368,218 UGX in all,
-exactly the estimates (378,186,218 + 14,182,000). Every other wave is
-frame-equal. =income= carries no =Derivation= column, so its rows do not show
+from 1,124 to 1,759 rows, measured household by household. 635 households
+are new: all are newly served in =earnings= and had no =income= row before.
+227 rise: 179 newly served in =earnings= that had an =income= row (their
+enterprise income), and the 48 raised. Nothing falls, and each household's
+=income= rises by exactly its =earnings= rise: 392,368,218 UGX in all, the
+estimates (378,186,218 + 14,182,000). Every other wave is frame-equal. =income= carries no =Derivation= column, so its rows do not show
 which part of the sum is estimated; read =earnings= for that.
 
 * labor: the recorded pay terms and last-week hours, per job (GH #2182, B1, 2026-12-22)
