@@ -45,6 +45,11 @@ KEY = "Testland::crop_production::sale-value-from-neighbours"
 #: quantity in the sale's own unit, which Unit_sold names (nothing converted);
 #: a recorded Q7 = 0 served as 0 kg beside a positive value (a report, never
 #: an observation: the fit admits only a positive quantity and value).
+#:
+#: Own evidence is not the same window: Mali's tree-sale-window and Niger's
+#: dry-season-sale-window are the seller's own answers whose quantity and
+#: value may cover different periods, and they train the fit (review of
+#: #2261, finding 1; disclosed in docs/guide/metrology.md, "Crop sales").
 REVIEWED_OWN_SALE_KEYS = frozenset({
     "Benin::crop_production::hh-crop-sale-single-row",
     "Burkina_Faso::crop_production::hh-crop-sale-single-row",
@@ -544,6 +549,27 @@ def test_an_exact_tie_converts_to_neither_dimension_and_is_counted():
     m3 = fit3.measurements(SALE[0], role=SALE[1])
     assert set(m3[m3.native_unit.eq("Bunch")].unit) == {"kg"}
     assert fit3.manifest["options"]["dimension_ties"] == {"cells": 0, "sales": 0}
+
+
+def test_a_held_out_household_casts_no_vote_on_the_dimension():
+    """The majority is counted over the ADMITTED sized sales (review of #2261,
+    finding 4).  Six Kg sales and two 20-litre tins send the sacks to kg; hold
+    out every Kg seller and only the tins vote, so the sacks go to litres.  A
+    held-out sale must not choose the dimension of the cell it is checked
+    against."""
+    df = _crop(extra=_tins(2))
+    assert set(_fit(df).measurements(SALE[0], role=SALE[1])
+               .loc[lambda m: m.native_unit.eq("Sac")].unit) == {"kg"}
+    kg_sellers = pd.Series(df.index.get_level_values("i").str.fullmatch(r"k\d"),
+                           index=df.index)
+    assert kg_sellers.sum() == 6
+    fit = _fit(df, holdout=kg_sellers)
+    m = fit.measurements(SALE[0], role=SALE[1])
+    assert set(m[m.native_unit.eq("Kg")].evaluation) == {"held_out"}
+    sac = m[m.native_unit.eq("Sac")]
+    assert set(sac.unit) == {"L"} and set(sac.evaluation) == {"in_fit"}
+    assert set(m[m.native_unit.eq("Tin (20 lts)")].unit) == {"L"}
+    assert fit.manifest["options"]["dimension_ties"] == {"cells": 0, "sales": 0}
 
 
 def test_the_food_entry_point_keeps_the_unique_rule():

@@ -292,13 +292,42 @@ dimension only when all sized purchases agree.) A crop that no sale reports
 in a stated mass still gets a price per reported unit (`native_price`). Its
 price per kilogram and its unit factors stay `unanchored`. A sale with no
 unit at all stays in the report and enters no fit (`without_unit`).
-`eligible`, `holdout` and `groups` work as for purchases. Holding out any
-row of a household, a harvest row included, withholds every one of its
-sales. A sale whose value is not the seller's own evidence trains nothing,
-as for purchases; for crop sales this also covers Malawi's sales whose own
-shelled or unshelled answer other households' prices overrule.
+`holdout` and `groups` work as for purchases. Holding out any row of a
+household, a harvest row included, withholds every one of its sales, and a
+held-out sale casts no vote on its cell's dimension.
 `manifest["options"]` counts the admitted sales (`observations`) and their
 distinct `sellers`.
+
+The donor rule for sales is narrower than the purchase rule above, in three
+ways:
+
+- Only the `Derivation` half applies. A sale whose key is in one of the
+  three classes trains nothing and is not checked, and so is a sale whose own
+  shelled or unshelled answer other households' prices overrule (Malawi's
+  `contradiction-price-harvest` and `sale-basis-from-price-overrule`, class
+  `suspect-lot` in `_fit_sales.SALE_DONOR_CLASSES`; 106 sales). Site Q does
+  not judge a sale here: none is left out for its `Quantity_sold`.
+- Passing `eligible=` replaces the rule for training and for validation. The
+  flagged sales your mask admits train the fit (`admitted_by_eligible`) and
+  the flagged held-out sales are checked (`validation_targets`). An all-true
+  mask puts Malawi's 106 back (`observations` 38,855 to 38,961). To narrow
+  the fit and keep the rule, leave those sales out of your mask too.
+- There is no `validate_non_donors`.
+
+`manifest["options"]["provenance"]` counts every keyed sale
+(`sales_by_key`) and the flagged ones (`nondonor_by_key`).
+
+A sale that is the seller's own answer can still pair a quantity and a value
+from different windows. Two registered keys mark such sales, and both train
+the fit: `Mali::crop_production::tree-sale-window` (2014-15 and 2017-18
+tree crops, mostly mango, cashew and orange: 331 sales, 321 in the fit,
+89.5% of those crops' sales) and
+`Niger::crop_production::dry-season-sale-window` (2011-12: 438 sales, 418
+in the fit, 8.9%). Leaving them out costs Mali the price in 414 of the 502
+cells of those crops (the other 88 do not move), and Niger 509 of 2,992
+(the others move by 0.13 to 7.8 times, median 1.0). To leave them out, pass
+`eligible=` without them; neither country has a flagged sale, so nothing
+else changes.
 
 ## Compare methods and save a fit
 

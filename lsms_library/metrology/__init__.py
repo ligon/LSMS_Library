@@ -423,17 +423,29 @@ class Metrology:
         for a crop that cannot be converted to kilograms. A sale with no unit
         at all is kept in the report and enters no fit (``without_unit``).
 
-        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
-        passed. Holding out one row, a harvest row included, withholds every
-        sale of its dependency group (country and household by default). As
-        for purchases (GH #2016), a sale whose ``Derivation`` names an amount
-        not the seller's own (a class in
-        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``, or, for this fit
-        only, ``_fit_sales.SALE_DONOR_CLASSES``: Malawi's sales whose own
-        shelled/unshelled answer other households' prices overrule) neither
-        trains the fit nor receives a validation ratio unless ``eligible`` is
-        supplied. ``manifest['options']`` counts the admitted sales
-        (``observations``), their distinct ``sellers`` and the held-out ones.
+        Arguments are those of :meth:`capeau_dercon` but
+        ``validate_non_donors``, aligned to the frame passed. Holding out one
+        row, a harvest row included, withholds every sale of its dependency
+        group (country and household by default), and a held-out sale casts
+        no vote on its cell's dimension. The purchase donor rule (GH #2016)
+        applies here in part. Only its ``Derivation`` half: a sale whose key
+        is in a class of ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``,
+        or, for this fit only, of ``_fit_sales.SALE_DONOR_CLASSES`` (Malawi's
+        sales whose own shelled/unshelled answer other households' prices
+        overrule), neither trains the fit nor receives a validation ratio;
+        Site Q does not judge ``Quantity_sold`` here. And a supplied
+        ``eligible`` replaces the rule for training AND validation (for
+        purchases it governs training only): the flagged sales it admits
+        train (``admitted_by_eligible``), and every flagged held-out sale is
+        checked (``validation_targets``). ``manifest['options']`` counts the
+        admitted sales (``observations``), their distinct ``sellers`` and the
+        held-out ones.
+
+        Own evidence may pair different windows, and still trains: the sales
+        keyed ``Mali::crop_production::tree-sale-window`` and
+        ``Niger::crop_production::dry-season-sale-window`` may record a
+        quantity and a value from different periods (review of #2261,
+        finding 1). Pass an ``eligible`` without them to leave them out.
         """
         from ._fit_sales import fit_sales
         return fit_sales(crop, unit=unit, country=country, currency=currency,

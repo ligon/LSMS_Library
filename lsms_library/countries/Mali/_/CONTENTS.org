@@ -5062,7 +5062,9 @@ Ruling @ligon 2026-12-21: on the opt-in rung a cart's offer above
 is refused (=above_cart_max=).  Mali's carts are =Cart (donkey)=, =Cart (ox)= and
 =Charretée=; =Grenier= is a granary and keeps no upper bound (the ruling names carts).
 Measured cold: nothing here is refused, and the rung still serves 993 rows, =Cart (donkey)=
-570 at 317 kg and =Charretée= 54 at 255.  Mali's own evidence does not put a cart above the
+570 at 317 kg and =Charretée= 54 at 255.  [Corrected 2026-12-22, review of #2261 finding 5,
+measured cold at =b2b59c8f1=: the 570 are 2018-19 millet 309 at 317.3 kg and maize 261 at
+215.0 kg.]  Mali's own evidence does not put a cart above the
 bound: its reported =Charretée= factors (3,729 rows) have a median of 250 kg and a p90 of
 300, with 30 above 682 (up to 3,000).  Those stay refused on the harvest side, which is
 unchanged.
@@ -5079,7 +5081,9 @@ moves (cold, private roots, 0 hashes). Mali's list: =Cart (donkey)=, =Cart (ox)=
 =Charretée=, =Grenier=; its catch-all =Autre= is refused.  Measured (keyword on): the rung
 serves 630 -> 993 rows, the 363 carts the cap refused: =Cart (donkey)= 570 rows served (309
 above 250), all 2018-19 millet and maize at 317 kg, and =Charretée= 54 (2014-15 cotton at
-255 kg); =Grenier= and =Cart (ox)= get no offer, and no =Autre= row had one.  This is the
+255 kg); =Grenier= and =Cart (ox)= get no offer, and no =Autre= row had one.  [Corrected
+2026-12-22, review of #2261 finding 5, measured cold at =b2b59c8f1=: the 309 above 250 are
+the millet, at 317.3 kg; the other 261 are maize at 215.0 kg, served under the cap too.]  This is the
 gate the 2026-12-13 ruling asked for: nothing heavier than 317.3 kg is admitted on the rung.
 The harvest side is unchanged: the reported =Charretée= (1,581 rows, median 300 kg, up to
 3,000), =Grenier= (19, median 400) and =Autre= (534, median 1,000) factors stay refused
