@@ -552,9 +552,15 @@ season)` unique. Rows / households:
   members: every column equal on 4,275 and 1,359 plots except Owned and
   Certificate on 10 and 2 rows, all acquisition code 11 (WB: missing). The
   reference function's other 1,262 and 367 rows are the no-plot-key lines.
-- Acquisition code 11 in the modern waves (native count): 2019-20 3A 85 of
-  2,030 answers, 3B 2 of 215; 2020-21 3A 51 of 5,599, 3B 6 of 845. Served
-  there as not owned (unchanged); round 4 serves it NA (Q5).
+- Acquisition code 11 (native, `chk11b.py`). Round 4: 10 Refresh and 2
+  Extended 3A plots, none in 3B; all 12 leave both title questions blank
+  (`ag3a_28a`, `ag3a_28d`), so Certificate is NA because unanswered, and
+  the reference's False comes from forcing it where Owned is False. Modern
+  waves: 2019-20 3A 85 of 2,030 answers (28a blank, 28d answered for 84),
+  3B 2 of 215 (one gate yes, served; one gate no); 2020-21 3A 51 of 5,599
+  (28d answered for all 51), 3B 6 of 845 (all served). Served there as not
+  owned: 85 and 51 long rows (unchanged), 1 and 6 short rows (new); round 4
+  serves it NA (Q5).
 
 **Joins.** Every served `(t, i)` is in `sample()` (0 outside). `v` NA:
 134 rows (95 long, 39 short) of 50 Extended households in 2014-15;
@@ -635,11 +641,30 @@ season rows; no cover correction; `derivation_inputs` returning long rows
 only. Control: the gh2097 and gh1831 plot tests 20 passed, 4 xfailed (the
 #1831 late-singleton cases, below).
 
+**Subset and ordering requests on real data** (`subset.py`, step
+`tznps-sub` at `7e701c466`, every call a fresh process, each frame compared
+with the cold all-waves frame above):
+- Six cold roots, one `plot_features(waves=[w])` each: every one equals
+  its wave's slice (6,535, 7,446, 9,139, 7,708, 2,694 and 7,405 rows; only
+  its own `t`). The four logical waves of `2008-15` included.
+- One root, singletons in sequence (2012-13, 2008-09, 2014-15, 2010-11,
+  2019-20, 2020-21), then all waves, then 2010-11 again: every frame equal.
+  Each new singleton warns `CacheRebuildWarning` and rebuilds the union of
+  the cached and requested waves (the #891 manifest); the all-waves call
+  then reads the cache (3.4 s, 40,927 rows, equal), and so does the last
+  singleton.
+- One root, all waves first (40,927, equal), then 2014-15 and 2019-20:
+  each equal, only its own `t`, read from the cache.
+
 **#1831 publication, measured on its fixture** (`out/tznps-t3`, the four
 late-singleton cases without the xfail): a late singleton call replaces the
 wider same-key `var/plot_features.parquet`, which then covers its own wave
 only (`['2020-21'] != ['2019-20', '2020-21']`). The test now xfails exactly
-that outcome, imperatively, and passes anything else.
+that outcome, imperatively, and passes anything else. With the coverage
+manifest, a narrowed file makes the next wider request rebuild; sequential
+requests on real data (above) serve the right rows in either order. The
+fixture's race (a single-wave call finishing after a wider build) was not
+reproduced on real data.
 
 **Merge-tree** (`git merge-tree --write-tree`, read-only, head `4ff2c33fd`).
 GitHub development `8034b77db` (fetched 2026-12-21, PRs to #2229): clean;
@@ -725,18 +750,25 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >    The roster asks the 2019-20 question too (`ag2a_05a`) and says yes for
 >    1,491 plots; 763 are in both. Keep 3B's gate, or use the roster's as in
 >    2019-20?
+>    In 2019-20, as ruled, the roster's gate selects 389 plots; 3B also
+>    answers for 23 plots the roster marks "no", which are not served.
 > 2. Fourteen new plots answer "not cultivated" in the short rains (R1 3,
 >    R2 6, R3 5). All are on the 2B roster, which measured them. They keep
 >    their short row, as the ruled R1 count of 1,407 requires. Drop them,
 >    and their measured area, instead?
-> 3. Acquisition code 11 ("other") is NA in round 4, by the WB code, but
->    still "not owned" in 2019-20 and 2020-21 (85 and 51 long-rains plots),
->    because those rows must not change in this PR. Unify in a follow-up?
+> 3. Acquisition code 11 ("other") is NA in round 4, by the WB code; those
+>    12 plots also skip both title questions, so Certificate is NA. 2019-20
+>    and 2020-21 still serve code 11 as "not owned": 85 and 51 long-rains
+>    plots, which this PR keeps unchanged, and 1 and 6 of the new
+>    short-rains rows, which follow their wave's coding. Unify in a
+>    follow-up, and in which direction?
 > 4. `plot_features` leaves `Independent Wave Leaves`, because the
 >    `2008-15` folder now produces it. #1831's publication protection then
->    no longer covers this table: on the #1831 fixture, a late single-wave
->    call replaces the wider file. Re-enrolment needs a `country.py` change
->    (`_owned_tanzania_upd_absences`).
+>    no longer covers this table: on the #1831 fixture, a single-wave call
+>    that finishes after a wider build replaces the wider file, so the next
+>    wider request rebuilds. On real data, single-wave and all-wave requests
+>    in either order serve exactly the reference rows. Re-enrolment needs a
+>    `country.py` change (`_owned_tanzania_upd_absences`).
 >
 > **Residuals** (in the CONTENTS entry): 134 rows of 50 Extended households
 > carry `v` NA, as `sample()` does for them; 80 rows of 2019-20 split-off

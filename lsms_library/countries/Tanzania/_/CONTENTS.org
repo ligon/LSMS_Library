@@ -5197,8 +5197,13 @@ or 11 (11 = no title).  Round 4 asks how the plot was acquired: owned is
 1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)=).  The modern
 =plot_features_for_wave= codes 11 as not owned; on the round-4 members it
 would differ from this build on 10 Refresh and 2 Extended long rows, all
-acquisition 11.  A certificate needs ownership: False where Owned is False,
-as answered where Owned is NA.
+acquisition 11.  Those twelve plots skip both title questions (=ag3a_28a=
+and =ag3a_28d= blank), so their Certificate is NA here, False there.  A
+certificate needs ownership: False where Owned is False, as answered where
+Owned is NA.  2019-20 and 2020-21 keep that function's coding, so code 11
+is still served as not owned there: 85 and 51 long-rains plots (unchanged)
+and 1 and 6 of the new short-rains rows.  Which way to unify is an open
+question (ledger).
 
 *Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
 corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
@@ -5233,6 +5238,8 @@ plot-seasons, 389 and 845 more rows in 263 and 581 households.
 
 =plot_features= leaves =Independent Wave Leaves=: that enrolment (=_owned_tanzania_upd_absences=) requires
 =2008-15= to have no producer.  So #1831's protection no longer covers this
-table: measured on the #1831 fixture, a late singleton call now replaces a
-wider same-key file, which then covers its own wave only.  Re-enrolment needs
-a framework change.
+table: measured on the #1831 fixture, a single-wave call that finishes
+after a wider build replaces the wider file, which then covers its own wave
+only, so the next wider request rebuilds.  Measured on real data, cold and
+warm, single-wave and all-wave requests in either order serve the same rows.
+Re-enrolment needs a framework change.
