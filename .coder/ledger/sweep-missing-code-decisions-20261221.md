@@ -106,8 +106,12 @@ implemented is below.  The items still open follow the list.
     GhanaLSS 2016-17 `g7price` prices and grams) and served as recorded; GhanaLSS
     1987-88 `EARN` 7,777 and Ethiopia W1 `Weight` 97 stay decoded
     (`b635d4179`).  `missing_codes.yml` has no record for "not decoded" (a
-    decision is a code to decode, tier B or C), so the reversed cells and their
-    peers' ranges are in a YAML comment, in CONTENTS and in #2161's residual.
+    decision is a code to decode, tier B or C), so the reversed cells are
+    exceptions in #2161's residual, with their peers' ranges in CONTENTS.
+    GhanaLSS's peers are also in a comment in its decision file.  Panama's only
+    decision was this one, so Panama has no decision file at head and its
+    peers are in CONTENTS only: a comment-only file would move every Panama
+    hash, since the decision files are hashed into `Wave._input_hash`.
 11. **GhanaLSS non-food partial sum:** accepted as recorded.
 12. **Mali `derivations.yml`:** the assumption now says 999998 is decoded
     upstream by tier B, citing the decision (`922c4118b`); 0 hashes (§7).
@@ -135,6 +139,11 @@ D. **`attrs` counts of refused totals do not reach the Country API.**
    in each country's `derivations.yml` assumption and CONTENTS.  The existing
    route to `attrs['derivations']` is a registry deletion entry (`rows: 0`, an
    `inputs` callable returning the refused pairs); offered, not built.
+F. **EthiopiaRHS 1997 `anthropometry.Age_months` = 999** (queue rank 78, 5
+   cells) stays served under this lane's reading of "age" as any served `Age`
+   / `Age_months` column (§4).  999 months is not an age of 97-99, so the
+   ruling's age exclusion may not cover it, and on a child-anthropometry
+   table it reads as a code.  Not decoded; a decision is wanted.
 E. **Nigeria's other three non-food waves** still read their sources through
    countries-root paths (guarded by `_DECLARED_NONFOOD_SOURCES`); no decision is
    shipped on those files, so nothing is lost today, but a future decision
@@ -165,8 +174,10 @@ E. **Nigeria's other three non-food waves** still read their sources through
   `e7fc31659` the Nigeria 2010-11 digest re-pin; `19967df99` CIV pins;
   `68e3cf905` #2061 tests; `5833b0f44` Benin / CIV `derivations.yml` and
   CONTENTS; `cb348872b` Benin marking test; `4f4b75c0f` Ethiopia W4-W5
-  dummies; `8012e0484` Uganda baseline fixture (last, so it reverts alone with
-  `f7704b042`).  Reverting `8012e0484` and then `f7704b042` on the head applies
+  dummies; `8012e0484` Uganda baseline fixture (its own commit, so it reverts
+  with `f7704b042` alone); then, from the full suite, `8a4e8f4f4` the Nigeria
+  2010Q3 non-food total pin and `8b9ee3507` the Benin `derivations.yml` repair
+  (below).  Reverting `8012e0484` and then `f7704b042` on the head applies
   cleanly (three-way merges in the scratch clone): 5 files, the count pin back
   to 153, the manifest without the two entries, and the fixture and Uganda's
   CONTENTS as they were before `f7704b042`.
@@ -189,9 +200,9 @@ cell, decoded here under #2161.
   (a sum; exception).
 - Head `8012e0484` (every country from the arm its hashes license, §7 hash
   probe): 2,393 candidates, 110 kept.  Of the 230 queue rows 127 are gone and
-  103 remain: the 30 age rows (29 `Age`, EthiopiaRHS `Age_months`) and 73
-  non-age exceptions, each listed with its reason in the narrowed #2161 body
-  (§8).  The 7 kept rows outside the queue are Mali 2018-19
+  103 remain: the 29 `household_roster` `Age` rows, EthiopiaRHS
+  `Age_months` 999 (rank 78, §6 open item F) and 73 non-age exceptions, each
+  listed with its reason in the narrowed #2161 body (§8).  The 7 kept rows outside the queue are Mali 2018-19
   `plot_labor.PersonDays` 999 (a sum, kept at base too) and the six values that
   became a column maximum once the code above them was decoded (§6 item 9:
   Ethiopia `SB_hrs` 98 in 2013-14 and 2015-16, Ethiopia `assets.Quantity` 98 in
@@ -287,6 +298,10 @@ Notes on the "other cells moved" column, each traced:
   2,345, all and only the 19 countries with a decision or script change (every
   table and wave of each; Panama is back to base); `build_transforms_fingerprint`
   0 of 45; `framework_imports_fingerprint` 0 of 38.
+- `8012e0484` vs `8b9ee3507` (the Nigeria non-food pin and the Benin
+  `derivations.yml` repair; `out/mcd-hp4/cmp.txt`): 0 of 559, 0 of 2,345, 0 of
+  45, 0 of 38.  Base vs `8b9ee3507` is the same 389 / 1,755 / 0 / 0.  The
+  commits after `8b9ee3507` touch only this ledger.
 - `1f07913fc` (before the two relays) vs head: Benin, Burkina, CIV, Ethiopia,
   GhanaLSS, Nigeria, Panama, Uganda only (174 tables, 1,015 waves).  The
   `ehcvm.py` edit moves no hash of the other EHCVM countries (Mali, Niger,
@@ -371,11 +386,35 @@ Notes on the "other cells moved" column, each traced:
   dropped (manifest).
 - Full suite at head `8012e0484` (every `tests/test_*.py`, 892 files, split in
   two, `-n` 9 and 6, `--dist=loadfile`, BLAS pinned, a warm root assembled
-  from the head arms' roots): {SUITE}
+  from the head arms' roots): tA (539 files, `-n` 9): 18 failed, 12,025 passed, 24 skipped
+  (1 h 21 min); tB (353 files, `-n` 6): 13 failed, 14,079 passed, 693 skipped,
+  9 xfailed, 1 xpassed (1 h 20 min).  The 31 failures were three things:
+  - 27 were one defect of this branch.  `5833b0f44` inserted the Benin
+    decoded-operand assumption between another assumption's `basis:` and its
+    `evidence:` line, so that line became a duplicate `evidence:` key and
+    Benin's `derivations.yml` stopped loading (yaml `ConstructorError`).  Every
+    test that loads the registry failed (`test_derivations`, `test_sampling`'s
+    strata-registry checks, `test_ehcvm_7day`, Benin's wave, panel-id, strata
+    and community-price tests, `test_gh1562_coping_build`,
+    `test_gh1045_parse_datetime`, `test_malawi_sale_basis`).  Repaired in
+    `8b9ee3507`.  The focused runs and mutants after `5833b0f44` did not load
+    the registry, so they missed it.  The cold measurements did not see it:
+    Benin's head frames were built at `f7704b042`, before the break, and the
+    file is not a build input.
+  - 1 was a data pin the decodes move: `test_reshaping_moved_no_money[Nigeria]`,
+    2010Q3 total 124,489,779.07 -> 124,488,780.07, exactly the decoded `s8q4`
+    999.  Re-pinned in `8a4e8f4f4`.
+  - 3 were subprocess timeouts under load (`test_gh1480_uganda_invariance_coverage`
+    xdist transport, 90 s; `test_gh1275_malawi_assets`
+    `test_default_make_and_warm_public_assets`;
+    `test_gh1062_uganda_sibling_writes` income make backend).
+  The 15 files holding the 31 failures, rerun at `8b9ee3507` (`out/mcd-tC`, the
+  same assembled root): 1,265 passed, 1 skipped, 0 failed.  The three timed-out
+  tests run alone (`-p no:cacheprovider -rs`): 7 passed, none skipped.
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
-Run at `8012e0484` (and again at the ledger commit, which touches only this
-file).  GitHub development `d84f5ee6d` and the open PR heads were fetched from
+Run at `8012e0484` and again at the final head {MTHEAD} (the commits after
+`8012e0484` touch only this file).  GitHub development `d84f5ee6d` and the open PR heads were fetched from
 GitHub; the 45 `sweep/*` branches from the origin mirror's `refs/heads`
 (`git ls-remote` lists 45 there, `sweep/agw-uganda-20261221` among them); the
 branch tip fetched equals this worktree's HEAD.
@@ -394,10 +433,13 @@ branch tip fetched equals this worktree's HEAD.
   - `sweep/agw-nigeria-niger-20261221` (`2fbf2c5fc`) conflicts in one line,
     the shipped-decision count pin in `tests/test_gh1983_review_fixes.py`:
     that branch sets it to 34 (30 plus four Niger Section 1 decisions, GH
-    #2187) and this one to 155.  Both bump the same literal, so no edit on
-    one side alone removes the conflict without weakening the pin.  The
-    resolution is `assert len(shipped) == 159` (30, plus 4 for GH #2187, plus
-    125 for GH #2059, #2060, #2062 and #2161).  The two branches' decisions
+    #2187) and this one to 155.  Both bump the same literal.  This branch
+    could avoid it only by restructuring that shared test (splitting the pin
+    so that the `== 30` line stays untouched, with each branch's decisions
+    counted apart), which was not done unasked; the conflict stands, and it
+    is the one brief condition this branch does not meet.  The resolution is
+    `assert len(shipped) == 159` (30, plus 4 for GH #2187, plus 125 for GH
+    #2059, #2060, #2062 and #2161).  The two branches' decisions
     do not overlap (different Niger files and variables), the other
     conflicting candidates auto-merge (Niger and CIV `missing_codes.yml`,
     Ethiopia `ethiopia.py`, `country.py`, the Uganda fixture), and this
@@ -480,11 +522,12 @@ Measured cold, base `ca9424412` against head, in private roots:
 - Uganda: `food_acquired.Expenditure` 2 cells (one per wave, Eggs, 999) go to
   NA; `food_expenditures` and `food_prices` lose those 2 rows.
   `food_quantities` and `nutrition` are frame-equal.
-- The census at head keeps 110 rows: the 30 age rows and 73 non-age
-  exceptions of the queue (each with its reason in #2161's narrowed body),
-  the six values that became a column maximum once the code above them was
-  decoded (left to tier C by ruling), and Mali 2018-19 `plot_labor.PersonDays`
-  999, a sum kept at base too.
+- The census at head keeps 110 rows: the 29 age rows, EthiopiaRHS 1997
+  `anthropometry.Age_months` 999 (5 cells, awaiting a decision: 999 months
+  is not an age of 97-99) and 73 non-age exceptions of the queue (each with
+  its reason in #2161's narrowed body), the six values that became a column
+  maximum once the code above them was decoded (left to tier C by ruling),
+  and Mali 2018-19 `plot_labor.PersonDays` 999, a sum kept at base too.
 - Hashes, base against head: all and only the 19 countries move (389 of 559
   tables, 1,755 of 2,345 waves); 0 of 45 build-transform and 0 of 38
   framework fingerprints.  The `ehcvm.py` edit moves no hash of another
@@ -492,7 +535,14 @@ Measured cold, base `ca9424412` against head, in private roots:
   Nigeria only (25 tables, 250 waves) and the `country.py` digest line moves
   nothing.  Positive control (a comment in Albania's tier-A file): Albania
   only (11 tables, 66 waves).
-- Tests: {SUITE}
+- Tests: the full suite at `8012e0484`, split in two (539 and 353 files):
+  26,104 passed, 31 failed.  27 failures were one defect of this branch (a
+  split entry in Benin's `derivations.yml` stopped the registry loading),
+  repaired in `8b9ee3507`; 1 was the Nigeria 2010Q3 non-food total, moved by
+  exactly the decoded 999 and re-pinned; 3 were subprocess timeouts under load.
+  The 15 files holding them, rerun at `8b9ee3507`: 1,265 passed, 0 failed.
+  Mutants: each ruling's decision or code path, removed or reverted, fails its
+  tests (ledger §7).
 
 Uganda baseline fixture (`tests/fixtures/uganda_baseline.json`, its own last
 commit): regenerated on a cold head root and diffed against the same
@@ -514,11 +564,12 @@ Overridden records (quoted, not rewritten, in each CONTENTS): Niger R37 (a)
 `derivations.yml` 999998; Malawi asset, livestock and `-5` notes; #2059's
 "leave `pm2` alone".
 
-Merge: clean against GitHub development `d84f5ee6d`, PR #2235 (`c0f859afe`),
-#2233, #2227, #2225, #2213 and `sweep/agw-uganda-20261221`.  One one-line
-conflict with `sweep/agw-nigeria-niger-20261221`: both branches bump the
-shipped-decision count pin in `tests/test_gh1983_review_fixes.py` (34 there,
-155 here); the resolution is 159 (30, plus 4 for #2187, plus 125 here).
+Merge conflict, unresolved on this branch: `sweep/agw-nigeria-niger-20261221`
+conflicts in one line, the shipped-decision count pin in
+`tests/test_gh1983_review_fixes.py` (34 there, 155 here).  Whichever merges
+second sets it to 159 (30, plus 4 for #2187, plus 125 here).  Against GitHub
+development `d84f5ee6d`, PR #2235 (`c0f859afe`), #2233, #2227, #2225, #2213
+and `sweep/agw-uganda-20261221` the merge is clean.
 
 The gitnexus MCP server did not connect (CONNECTION_CLOSED); call sites were
 swept with `rg`, and GitHub was read with `gh`.
@@ -586,9 +637,14 @@ Title: Decide ages 97-99 in household_roster
 Follow-up to #1983 and PR #2155.  The non-age rows of the tier-B queue were
 decided on 2026-12-21 and are implemented on
 `sweep/missing-code-decisions-20261221`: 127 of the 230 queue rows no longer
-reach the census at that branch's head.  The other 103 are the 30 age rows
-(below) and 73 non-age rows that stay served, each an exception by ruling,
-with its reason (queue ranks in brackets):
+reach the census at that branch's head.  The other 103 are the 29 age rows
+(below), one row awaiting a decision, and 73 non-age rows that stay served,
+each an exception by ruling, with its reason (queue ranks in brackets):
+
+- **Awaiting a decision** (1): EthiopiaRHS 1997 `anthropometry.Age_months` =
+  999 [78], 5 cells.  It was kept as an "age" under the 97-99 exclusion, but
+  999 months is not an age of 97-99, and on a child-anthropometry table it
+  reads as a code.
 
 - **Identifiers, not amounts** (17): Malawi `plot_inputs.Source_row` [162,
   166, 168, 170-173, 177, 203, 206, 210]; Burkina Faso
@@ -610,8 +666,8 @@ with its reason (queue ranks in brackets):
   2008 `food_acquired.Quantity` 999 g [191] and GhanaLSS 2016-17
   `community_prices` `Price` and `NumberOfUnits` 999 [128, 187], whose peers'
   ranges contain 999 (item 10).  `missing_codes.yml` has no record for "not
-  decoded", so these are recorded in each country's CONTENTS (and the Panama /
-  GhanaLSS peers in a comment in the decision file).
+  decoded", so these are recorded in each country's CONTENTS (GhanaLSS's peers
+  also in a comment in its decision file; Panama has no decision file).
 - Not in the queue: six values that became a column maximum once the code
   above them was decoded (Ethiopia `SB_hrs` 98 in 2013-14 and 2015-16,
   Ethiopia `assets.Quantity` 98 in 2013-14 and 2015-16, Niger 2011-12
@@ -629,7 +685,7 @@ What remains here is the ages.
 ## Ages 97-99
 
 Served `household_roster` `Age` takes 97, 98 or 99 in 30 countries and 100
-country-waves (`tierb_age_candidates.json`; 30 rows of the tier-B queue).  None
+country-waves (`tierb_age_candidates.json`; 29 rows of the tier-B queue).  None
 of the source variables is decoded: where they carry nonresponse labels they
 also carry answer labels, so they are `keep`.
 
