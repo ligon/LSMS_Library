@@ -4408,6 +4408,32 @@ country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 
 and no other country's (hash census over 38 countries, 2,879 hashes).  One Burkina re-warm.
 Ledger: =.coder/ledger/1722-burkina-2021-crop-kg.md=.
 
+* 2026-12-21 -- 2021-22 crop_production: a stock answered Oui with no amount withholds the total (GH #2202)
+
+*The idiosyncrasy.*  Section 16D asks the stock in two steps: "16D.12" (is any of it in stock?
+1 Oui, 2 Non) and then the amount, =s16dq13a= / =s16dq13b=.  8 Panel crop records answer Oui
+and leave the amount blank (blank in the released file, with and without the missing-code
+decoding; all 8 state a stock unit).  harvest-from-dispositions sums only the positive
+dispositions, so a record with a blank stock summed to a total that silently omits a part the
+household said it holds.  (=Cross_Section/s16d= has 11 such records; this table reads the Panel
+files only.)  Mali's 2021-22 s16d, the one Mali file these totals are derived from, has none:
+0 stocks answered Oui with a blank amount, and 0 sales answered Oui with a blank quantity
+(measured 2026-12-21).
+
+*Ruled* (@ligon 2026-12-21, GH #2202): withhold, as a 9999 is withheld (2026-12-01 above, GH
+#1722).  =mapping._dispositions= now leaves such a record out, so 3 totals are not derived:
+3,955 become 3,952 (3,415 on a single line, 537 Farm-level).  The 3 were each on a single line,
+finished, with no recorded quantity and no sale: household 227034 Sorgho (1.0 Plat yorouba),
+235039 Maïs (15.0 Plat yorouba), 393096 Niébé (4.0 Kg).  The row stays, with Quantity NA and
+its own u, and carries =Burkina_Faso::crop_production::blank-stock-total-withheld=
+(=mapping.derive_blank_stock_total_withheld=; the released dispositions are its
+=derivation_inputs=).  The other 5 records would have given no total in any case (227024 Coton
+has a 9999 disposition; four have no positive disposition) and carry no key.  The two Plat
+yorouba totals also lose the =emc-plate-kg= kilograms they carried (3 and 45 kg).  The build
+refuses a withheld total that would have needed a Farm-level row with nothing to carry the key
+(none today).  The crop_disposition note's I5 counts the same 8 records, 3 inside served totals.
+
+
 * 2026-12-02 -- 2021-22 household_roster: the panel leavers, served and flagged (GH #1565)
 
 *Ruling (@ligon, 2026-12-01), Burkina Faso 2021-22 panel:* serve the leavers as flagged

@@ -696,7 +696,9 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
     single s16c row, or for two or more rows on the crop's one plot_id = 'Farm-level' row,
     created if no sale made it, and is never split among plots.  A crop whose dispositions
     span units, a crop with none, a crop with a recorded quantity, a crop with an
-    unfinished row and a crop with a disposition quantity coded 9999 all stay as recorded.
+    unfinished row, a crop with a disposition quantity coded 9999 and a crop whose stock
+    s16dq12 is answered Oui with no s16dq13a (blank-stock-total-withheld) all stay as
+    recorded.
     It extends Mali's ruled derivation,
     Mali::crop_production::harvest-from-dispositions, to this wave (ruling @ligon
     2026-11-13, "Extend Mali's rule"), through the same shared function as Benin and Cote
@@ -776,11 +778,57 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
         ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d", the treatment of
         Niger's ruled 9999 (Niger/_/CONTENTS.org, 2026-11-12); measured 2026-12-01 on the held
         s16d; Burkina_Faso/_/CONTENTS.org, 2026-12-01.
+    - text: >-
+        a stock answered Oui (s16dq12 = 1) with no amount (s16dq13a blank) is a part the
+        household said it holds and did not size, so the sum of the others is not its
+        harvest, as with a 9999.  That removes 3 more totals, each on a single line, so 3,952
+        are served (blank-stock-total-withheld).
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-21 on GH #2202 ("withhold ... as a 9999 is withheld");
+        Burkina_Faso/_/CONTENTS.org, 2026-12-21.
   validated_against: >-
     tests/test_burkina_faso_2021_crop_production.py, whose oracle reads s16c and s16d
     directly.  Not validated against an external total: no document here reports one.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"'
   since: '2026-11-13'
+
+Burkina_Faso::crop_production::blank-stock-total-withheld:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rule: >-
+    A household-crop that harvest-from-dispositions would otherwise total (every s16c line
+    finished, none recording s16cq16a, its positive dispositions in one unit) and whose s16d
+    record answers s16dq12 ("stock?") Oui, code 1, with s16dq13a (the amount in stock) blank
+    gets no total: the row where the total would have gone keeps what it had, Quantity NA
+    and its own u, and carries this key.  The row is the crop's single s16c line, or its
+    Farm-level row for two or more lines; all 3 today are on a single line (households
+    227034 Sorgho, 235039 Maïs, 393096 Niébé, which would have summed to 1.0 and 15.0 Plat
+    yorouba and 4.0 Kg).  The other 5 of the 8 records with a blank stock would give no
+    total anyway (one has a 9999 disposition; four have no positive disposition) and carry
+    no key.  The released dispositions are in derivation_inputs.  A withheld total with no
+    row to carry the key is refused in the build.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_blank_stock_total_withheld
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_blank_stock_total_withheld
+  raw_variables: [s16cq04, s16cq11, s16cq16a, s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b,
+                  s16dq05a, s16dq05b, s16dq12, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        a stock the household said it holds and did not size is an unknown part of the
+        harvest, so the sum of the others is not the harvest and is withheld, as a 9999 in
+        a disposition is.  The 8 records are blank in the released file (read with and
+        without the missing-code decoding); none holds a code.
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-21 on GH #2202: "WITHHOLD the 3 Burkina 2021-22 panel derived
+        harvest totals that skip a stock answered Yes with a blank amount.  Serve them NA
+        under a registered withheld key, as a 9999 is withheld (ruling 2026-12-01, #1722)";
+        the 8 records are the crop_disposition note's I5.  Measured 2026-12-21 on the held
+        Panel s16d (Cross_Section's 11 such records are not read by this table).
+  validated_against: >-
+    tests/test_gh2202_burkina_blank_stock.py, whose oracle reads s16d directly.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-21 -- 2021-22 crop_production: a stock answered Oui with no amount withholds the total (GH #2202)"'
+  since: '2026-12-21'
 
 Burkina_Faso::crop_production::crop-code-from-roster-text:
   waves: ['2021-22']

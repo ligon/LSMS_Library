@@ -127,6 +127,7 @@ class TestRules:
             "s16dq03a": [np.nan, np.nan, np.nan], "s16dq03b": [np.nan] * 3,
             "s16dq05a": [3.0, 9999.0, 1.0], "s16dq05b": [2, 2, 2],
             "s16dq05c": [np.nan, np.nan, 9999.0],
+            "s16dq12": [2, 2, 2],   # no stock (GH #2202 reads it)
             "s16dq13a": [np.nan] * 3, "s16dq13b": [np.nan] * 3})
         got = mapping._dispositions(records, records, {2: "Unit\u00e9"})
         # The two records with a coded disposition are left out; a coded sold kg is not one.
@@ -258,7 +259,8 @@ class TestServed:
         plate = np.asarray(got.index.get_level_values("u") == PLATE)
         assert (has & plate).sum() == 23
         totals = _keyed(got, KEY_DISP) & plate
-        assert totals.sum() == 1231 and _keyed(got, KEY_PLATE)[totals].all()
+        # 1231 until GH #2202 withheld two Plat yorouba totals with a blank stock.
+        assert totals.sum() == 1229 and _keyed(got, KEY_PLATE)[totals].all()
         assert np.array_equal(got["Quantity_kg"].notna(), has | totals)
         assert _keyed(got, KEY_TO_DATE)[has].all()
         assert not (_keyed(got, KEY_DISP) & has).any()
@@ -383,9 +385,9 @@ class TestServed:
         assert list(inp.index.names) == levels + ["role"] and inp.index.is_unique
         assert inp.groupby(level=["t", "role"]).size().to_dict() == {
             (EARLY, "harvest"): 1968, (EARLY, "sale"): 783,
-            (WAVE, "harvest"): 1231, (WAVE, "sale"): 4}
-        assert len(inp) == 3986
-        assert df.attrs["derivations"][COUNTRY][KEY_PLATE]["rows"] == 3410
+            (WAVE, "harvest"): 1229, (WAVE, "sale"): 4}   # 1231 before GH #2202
+        assert len(inp) == 3984   # 3986 before GH #2202
+        assert df.attrs["derivations"][COUNTRY][KEY_PLATE]["rows"] == 3408   # 3410 before GH #2202
         rows = df.reset_index()
         estimated = np.zeros(len(rows), dtype=bool)
         for role, unit, field, recorded in [("harvest", "u", "Quantity", KEY_SURVEY),
@@ -429,7 +431,7 @@ class TestServed:
         source = factors["KgFactorSource"].groupby(factors.index.get_level_values("t")).agg(
             lambda s: int((s == "survey_kg").sum()))
         # 2014 (GH #824 (a)) asks a factor per unit, never the line's total kilograms.
-        assert source.to_dict() == {"2014": 0, EARLY: 1968, WAVE: 108 + 1231}
+        assert source.to_dict() == {"2014": 0, EARLY: 1968, WAVE: 108 + 1229}   # GH #2202
         assert np.array_equal(factors["KgFactorSource"].eq("survey_kg"), df["Quantity_kg"].notna())
 
     @pytest.mark.parametrize("key", [KEY_SURVEY, KEY_SOLD])

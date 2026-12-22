@@ -52,7 +52,8 @@ KEY_SALE = "Burkina_Faso::crop_production::hh-crop-sale-single-row"
 KEY_TO_DATE = "Burkina_Faso::crop_production::harvest-to-date"
 KEY_DISP = "Burkina_Faso::crop_production::harvest-from-dispositions"
 KEY_TEXT = "Burkina_Faso::crop_production::crop-code-from-roster-text"
-KEYS = [KEY_SALE, KEY_TO_DATE, KEY_DISP, KEY_TEXT]
+KEY_BLANK = "Burkina_Faso::crop_production::blank-stock-total-withheld"
+KEYS = [KEY_SALE, KEY_TO_DATE, KEY_DISP, KEY_TEXT, KEY_BLANK]
 OBS_NA = "unresolved_observation"
 DISPOSITIONS = ("s16dq02", "s16dq03", "s16dq05", "s16dq13")
 
@@ -356,7 +357,8 @@ def test_recorded_harvest_is_partial_and_keyed(served, raw):
 def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     """A finished crop with no recorded quantity and one disposition unit (by code) gets
     the sum of its dispositions, on its single line or on its one Farm-level row.  A crop
-    with a disposition quantity coded 9999 gets none (ruling 2026-12-01, GH #1722)."""
+    with a disposition quantity coded 9999 gets none (ruling 2026-12-01, GH #1722), nor
+    does one whose stock is answered Oui with no amount (ruling 2026-12-21, GH #2202)."""
     c, d = raw
     lines = c.assign(fin=pd.to_numeric(c["s16cq11"], errors="coerce").eq(1),
                      rec=pd.to_numeric(c["s16cq16a"], errors="coerce").notna())
@@ -375,6 +377,12 @@ def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     want = j[j["fin"] & ~j["rec"] & j["units"].eq(1) & ~j["unitless"]]
     assert int(want.index.isin(list(coded)).sum()) == 3
     want = want[~want.index.isin(list(coded))]
+    blank = d[pd.to_numeric(d["s16dq12"], errors="coerce").eq(1)
+              & pd.to_numeric(d["s16dq13a"], errors="coerce").isna()]
+    blank = set(zip(blank["hh"], blank["s16dq01"]))
+    assert len(blank) == 8
+    assert int(want.index.isin(list(blank)).sum()) == 3
+    want = want[~want.index.isin(list(blank))]
     keyed = _keyed(served, KEY_DISP)
     assert len(keyed) == len(want)
     assert int((keyed["plot_id"] == "Farm-level").sum()) == int(want["n"].gt(1).sum())
