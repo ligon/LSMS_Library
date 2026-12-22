@@ -120,7 +120,9 @@ Index Info:
     # collapsing to a single object-tuple Index.  livestock is homogeneous
     # across countries; people_last7days is (t,v,i,pid) everywhere (Uganda
     # since GH #2183; its household counts are `members_present_last7days`,
-    # a one-country table).  The other
+    # a one-country table).  Its `working_age` means eligible for THIS
+    # country's module (an age floor or the instrument's own skip), not one
+    # age across countries (ruling 2026-12-21).  The other
     # plot-level ag features (crop_production, plot_labor, plot_inputs) are
     # registered at the end of this block; their per-country NAME divergence
     # (plot vs plot_id, crop vs j) is handled DECLARATIVELY by `level_aliases`

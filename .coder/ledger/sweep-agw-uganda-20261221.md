@@ -595,3 +595,93 @@ person-level too)".
 No code change. CONTENTS now records the ruling beside the 12 values
 (2013-14 B 150, 2041, 2301; 2018-19 B 201, 1500, 2818 x2; 2019-20 A 24, 100;
 2019-20 B 201, 2819 x2), of 69,512 rows with a year.
+
+### Q2 (#2182): the "members absent from GSEC8" rule kept -- option (b) measured
+
+Kept as committed: the gate reads the members GSEC8 holds. Option (b), not
+built, would make a gate-zero household unknown where a roster member of
+module age is absent from GSEC8. Measured under the head rule (step
+`agwu-q2b`, GSEC2 `h2q7` residential status; codes 1-4 are usual or regular
+members present or absent, 5 guest, 6 usual member gone over 6 months, 7
+left permanently, 10 deceased):
+
+| wave | gate-zero | households with an absentee of module age, h2q7 1-4 (members) | of which present, h2q7 1 or 3 |
+|---|---|---|---|
+| 2009-10 | 1,168 | 276 (392) | 252 (344) |
+| 2010-11 | 1,219 | 32 (43) | 23 (29) |
+| 2011-12 | 1,722 | 38 (75) | 30 (58) |
+| 2013-14 | 1,855 | 0 | 0 |
+| 2015-16 | 2,060 | 1 (1) | 1 (1) |
+| 2018-19 | 1,953 | 1,095 (1,930) | 978 (1,639) |
+| 2019-20 | 1,764 | 1 (1) | 1 (1) |
+
+Without the residence filter (any absentee of module age, step `agwu-q1`):
+276 / 396 / 456 / 0 / 1 / 1,095 / 1; 2010-11's and 2011-12's are mostly
+"Left permanently" (588, 761 members) and guests. 2018-19's are its members
+aged 10-15, whom the release omits (Q4). The 2019-20 `s8q78` residual draft
+stands as written (#2182 section above).
+
+**Residual issue draft (Q2).** "Uganda earnings: gate-zero households with a
+resident member absent from GSEC8. The #2182 gate judges the members GSEC8
+holds. In 2009-10, 276 of 1,168 gate-zero households have a roster member of
+module age whom GSEC2 calls a usual or regular member (`h2q7` 1-4) and who has
+no GSEC8 row (252 of them present); 32 in 2010-11, 38 in 2011-12, 1,095 in
+2018-19 (the release's missing 10-15-year-olds), 1 elsewhere. Decide whether
+such a household's earnings are unknown rather than 0 (residence defined per
+wave from `h2q7`)."
+
+### Q4 (#2183): no rows for the members the 2018-19 release omits -- kept
+
+**Residual issue draft (filed in this ledger, not on GitHub).** "Uganda
+2018-19 GSEC8 holds no member under 16. Section 8 of the 2018-19 form is for
+members aged 10 and above, as in 2013-14 to 2019-20, but the released
+`GSEC8.dta` has a row for no one under 16: its minimum GSEC2 stated age is
+16, and 3,252 roster members aged 10 and over have no row (2,612 of them
+under 15), against 46 in 2019-20. `people_last7days` serves no row for them
+and the #2182 earnings gate does not see them (1,095 gate-zero households
+hold one). Check whether another 2018-19 file holds the 10-15-year-olds, or
+whether the release dropped them."
+
+### Q5, Q6 (#2183): as recommended -- kept
+
+`working_age` stays the stated age (28 rows NA where `household_roster`
+derives an age from a birth date); 2013-14's 2,872 children aged 5-9 stay,
+NA flags and `working_age` False. CONTENTS records both rulings.
+
+### Q7 (#2183): `working_age` means "eligible for this country's module"
+
+- `lsms_library/data_info.yml`: the Index Info comment on
+  `people_last7days` now says so. On this branch `working_age` is declared
+  nowhere in `data_info.yml`; PR #2235 (head `c0f859afe`) declares it with the
+  note "the country's working-age filter (an age cutoff or the instrument's
+  own skip)". The Index Info edit merges cleanly with `c0f859afe`
+  (`git merge-tree`, rc 0); editing #2235's declaration from here would
+  conflict, so **follow-up once #2235 merges**: reword that note to "eligible
+  for this country's module (an age floor or the instrument's own skip), not
+  one age across countries".
+- CONTENTS (#2183 entry) records the ruling and the cross-country contrast
+  (Malawi the module's skip; Mali, Niger, Togo Age >= 6; Uganda 5, then 10).
+- `SOB_work = Q6 OR Q8` stays unregistered, as Malawi's.
+
+**Cross-country issue draft.** "Should disjunctions of survey answers
+(SOB_work) be registered derivations? Uganda (GH #2183) and Malawi IHS4
+serve `SOB_work` as the OR of two questions (own business; unpaid help in a
+household business: Uganda Q6 / Q8, Malawi hh_e08 / hh_e09), True if either
+is Yes, False only if both are No. Neither is registered in
+`derivations.yml`, although a served value built from two answers is a
+construction under the fit rule (AGENTS.md, Derived Values). Decide: register
+one framework-level key for the disjunction (`::people_last7days::sob-or`)
+with each country's pair as raw variables, or record that a Kleene OR of
+answers to one concept is exempt, and say which. The same question applies to
+`working_age` where it is computed from an age (Uganda, Mali, Niger, Togo)
+rather than read from a skip (Malawi)."
+
+### Q8 (#2183): hours and industry -- follow-up issue draft
+
+"Uganda people_last7days: hours and industry. GH #2183 serves the four
+seven-day flags only. GSEC8 also asks the hours worked and the industry of
+the main and secondary jobs (2009-10 to 2019-20), and 2005-06's GSEC7 asks
+hours per day of the week (`hh7q10a`-`hh7q16a`, not per activity). Decide
+how they map onto `farm_hrs` / `SB_hrs` / `wage_hrs`, `industry` and
+`wage_industry` (Malawi's and Tanzania's construction), per wave, and whether
+2005-06's day totals can be served at all."

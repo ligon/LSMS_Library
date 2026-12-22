@@ -8780,17 +8780,27 @@ Idiosyncrasies:
   with no birth year are unknown (the U14 ruling, "household_roster: 2011-12
   ages of 99"): 4 people. Against the served =household_roster= =Age= it
   differs on 28 rows (2010-11 18, 2011-12 10), all where the stated age is
-  blank and =age_handler= derives an age from the birth date; NA here.
+  blank and =age_handler= derives an age from the birth date; NA here (kept,
+  ruled 2026-12-21). By ruling (2026-12-21) =working_age= means "eligible for
+  this country's module", here the form's floor (5, then 10), as Malawi's is
+  the module's own skip; Mali, Niger and Togo serve Age >= 6. It is not one
+  age across the =Feature= stack.
 - 2013-14's GSEC8_1 holds every member aged 5 and over although the form is
   for 10 and over: 2,872 rows aged 5-9, 2,866 of them blank on all four
-  questions, served with NA flags and =working_age= False.
+  questions, served with NA flags and =working_age= False (kept, ruled
+  2026-12-21: the row says who was not asked).
 - 2018-19's GSEC8 holds only members aged 16 and over (minimum roster age 16,
   8,723 rows for 3,180 households) though its form says 10: 3,252 roster
-  members aged 10 and over have no row (2,612 of them under 15).
+  members aged 10 and over have no row (2,612 of them under 15). Ruled
+  2026-12-21: no rows for the members the release omits; a residual issue on
+  the 2018-19 release is drafted in the ledger.
 - Elsewhere roster members at or above the floor with no activity row: 2005-06
   414, 2009-10 1,049, 2010-11 2,106, 2011-12 1,935, 2013-14 0, 2015-16 2,
   2019-20 46. They are not served (no row, not False).
-- Hours and industry are not served yet.
+- Hours and industry are not served yet (a follow-up issue is drafted in the
+  ledger). =SOB_work= = Q6 OR Q8 is not a registered derivation, as Malawi's
+  is not; whether such disjunctions should be is a cross-country question
+  (drafted in the ledger).
 
 Measured cold in private roots (=people_last7days()=, head): 99,592 built,
 99,578 served -- =_finalize_result='s =dropna(how='all')= drops the 14 rows
