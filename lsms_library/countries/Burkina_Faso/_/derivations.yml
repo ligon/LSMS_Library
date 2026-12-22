@@ -849,6 +849,62 @@ Burkina_Faso::crop_disposition::crop-code-from-roster-text:
   contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
   since: '2026-12-21'
 
+# GH #2015, ruling Q1 @ligon 2026-12-21 ("apply crop_production's rules"): crop_disposition
+# serves a sale's kilograms by crop_production's two functions, in its order, under sibling
+# keys (the key grammar ties a key to one table).
+Burkina_Faso::crop_disposition::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Burkina_Faso::crop_production::sold-kg-estimate's rule on the 2021-22 sold row of a
+    panel s16d record: s16dq05c served as recorded as the TOTAL kilograms of the sale, with
+    the module's code 9999 and a 0 on a sale NA, by the same function.  Every sold row with
+    a recorded Quantity_kg carries the key, joined with any other key by sorted '+'.  No
+    other use carries kilograms.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_sold_kg_estimate
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_crop_disposition_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        s16dq05c is the sale's total in kilograms, and 9999 the module's "don't know" code,
+        as under Burkina_Faso::crop_production::sold-kg-estimate, whose evidence this entry
+        shares.
+      basis: variable-label
+      evidence: >-
+        s16d_me_bfa2021.dta s16dq05c; see Burkina_Faso::crop_production::sold-kg-estimate.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every crop_production sale, the sold row's
+    Quantity_kg equals crop_production's Quantity_sold_kg, key for key).
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
+  since: '2026-12-21'
+
+Burkina_Faso::crop_disposition::emc-plate-kg:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Burkina_Faso::crop_production::emc-plate-kg's sale role on the 2021-22 sold row of a
+    panel s16d record: where the sale is in plates (s16dq05b code 3, Plat yorouba) and
+    sold-kg-estimate leaves Quantity_kg NA, the positive number of plates times the crop's
+    2014 EMC kilograms per plate (3 kg below 30 reports), by the same function on the
+    served crop label.  A recorded total takes priority.
+  function: lsms_library.countries.Burkina_Faso._.burkina_faso:derive_emc_plate_kg
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_crop_disposition_emc_plate_kg
+  raw_variables: [s16dq01, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        the rates and their basis are Burkina_Faso::crop_production::emc-plate-kg's (the
+        frozen 2014 EMC medians, one rate per crop across roles and states), whose
+        evidence this entry shares.
+      basis: modelling-choice
+      evidence: >-
+        GH #1963 option (b), ruling @ligon 2026-12-13; see
+        Burkina_Faso::crop_production::emc-plate-kg.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every plate sale crop_production fills, the
+    sold row's Quantity_kg is the same estimate under this key).
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
+  since: '2026-12-21'
+
 # GH #1722, ruling @ligon 2026-12-01 ("serve both kilogram fields"): Mali's and Niger's two
 # estimate keys (GH #1436; GH #1560 "Sold-kg details" (c)) for this wave's s16c and s16d.
 Burkina_Faso::crop_production::emc-plate-kg:

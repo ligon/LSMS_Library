@@ -348,6 +348,11 @@ import contextlib as _contextlib  # noqa: E402
 
 import lsms_library.crop_disposition as _crop_disposition  # noqa: E402
 
+#: A sale's kilograms are crop_production's (ruling Q1, 2026-12-21): mali.py's
+#: ``ehcvm_sold_kilograms``, a 0 beside a sale NA.  Each one served carries this key,
+#: the sibling of ``Mali::crop_production::sold-kg-estimate`` (same function).
+KEY_DISPOSITION_SOLD_KG = 'Mali::crop_disposition::sold-kg-estimate'
+
 
 def crop_disposition(df):
     """Every use of every s16d record; *df* (the YAML read of the same file) is used
@@ -365,10 +370,13 @@ def crop_disposition(df):
             'i': _MALI['ehcvm_household_ids'](lab, wave='2021-22').astype('string').to_numpy(),
             'crop': _MALI['ehcvm_crop_labels'](lab['s16dq01']).to_numpy(),
         })
+        kg = _MALI['ehcvm_sold_kilograms'](num['s16dq05c'], num['s16dq05a'])
         answers = _crop_disposition.ehcvm2_answers(
             lab, num,
             quantity=lambda f: pd.to_numeric(num[f], errors='coerce').to_numpy(),
             units=lambda f: _MALI['ehcvm_unit_labels'](lab[f]).to_numpy(),
             conditions=lambda f: _MALI['ehcvm_crop_sold_conditions'](num[f]).to_numpy(),
-            condition_labels=lambda f: _MALI['ehcvm_crop_condition_labels'](lab[f]).to_numpy())
+            condition_labels=lambda f: _MALI['ehcvm_crop_condition_labels'](lab[f]).to_numpy(),
+            sold_kg=kg.to_numpy(),
+            sold_derivation=_crop_disposition.keyed(kg.notna(), KEY_DISPOSITION_SOLD_KG))
         return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])

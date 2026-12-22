@@ -10,8 +10,13 @@ One row per SOURCE RECORD and per USE the instrument asked of it.  The design is
 2. A gate answered "No" is served as ``Quantity`` 0; ``Response = 'gate-no'`` keeps it
    apart from a reported zero.  That column is the per-row disclosure, so no
    ``Derivation`` key is added (one carrier per row, CLAUDE.md "Derived Values").
+   A use with a value question serves ``Value`` 0 there too (the coordinator's
+   reading of ruling Q1, 2026-12-21: crop_production's rules for a sale).
 3. ``sold`` rows are included.  They are the SAME answers ``crop_production`` serves as
-   ``Quantity_sold`` / ``Value_sold``: never add the two.
+   ``Quantity_sold`` / ``Value_sold``: never add the two.  A sale's kilograms follow
+   crop_production's rules, through the same functions (ruling Q1, 2026-12-21): each
+   country passes them in, with the registry key of each value they construct
+   (:attr:`UseAnswers.derivation`).
 
 This module holds the parts every country shares: the closed ``use`` and ``Response``
 vocabularies, :func:`use_rows` (one use of every record, with its ``Response``), and
@@ -30,6 +35,8 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+
+from lsms_library.derivations import union_keys
 
 #: The closed ``use`` vocabulary (canonical ``data_info.yml``, ``Columns:
 #: crop_disposition: use``).  ``use`` is never NA.  The first eight are the design
@@ -95,6 +102,10 @@ class UseAnswers:
     value: object = None
     percent: object = None
     unit_source: str = None  # default U_RECORDED; 'instrument' where the question fixes it
+    #: A registry key per record for a value of THIS use the country constructed (a
+    #: sale's kilograms under crop_production's rules), NA elsewhere; joined with the
+    #: record's own key (``keys['Derivation']``) by :func:`derivations.union_keys`.
+    derivation: object = None
 
 
 def _floats(values, n):
@@ -188,10 +199,21 @@ def use_rows(keys: pd.DataFrame, answers: UseAnswers) -> pd.DataFrame:
         no, pd.NA).to_numpy()
     out['Quantity_kg'] = _floats(answers.quantity_kg, n)
     out['Quantity_g'] = g
-    out['Value'] = _floats(answers.value, n)
+    value = _floats(answers.value, n)
+    if answers.value is not None:
+        # A "No" is a sale of nothing: Value 0, as Quantity (the coordinator's reading
+        # of ruling Q1, 2026-12-21).  Only where the use asks a value; a value recorded
+        # behind the No stays as recorded.
+        value = np.where(no & np.isnan(value), 0.0, value)
+    out['Value'] = value
     out['Percent'] = p
     out['Response'] = response
     out['source_variable'] = answers.source_variable
+    if answers.derivation is not None:
+        own = _strings(answers.derivation, n)
+        base = out['Derivation'] if 'Derivation' in out.columns else [pd.NA] * n
+        out['Derivation'] = pd.array([union_keys((a, b)) for a, b in zip(base, own)],
+                                     dtype='string')
     out.attrs['stray_units_behind_gate_no'] = int((has_unit & no).sum())
     return out
 
@@ -281,7 +303,14 @@ def native_units(labels, codes, autre=None):
     return pd.array(out, dtype='string')
 
 
-def ehcvm2_answers(lab, num, *, quantity, units, conditions, condition_labels, coded=None):
+def keyed(mask, key):
+    """``key`` where *mask* is True, NA elsewhere: a :attr:`UseAnswers.derivation`."""
+    m = pd.Series(np.asarray(mask, dtype=object)).astype('boolean').fillna(False)
+    return pd.array(np.where(m.to_numpy(dtype=bool), key, None), dtype='string')
+
+
+def ehcvm2_answers(lab, num, *, quantity, units, conditions, condition_labels, coded=None,
+                   sold_kg=None, sold_derivation=None):
     """The four :data:`EHCVM2_USES` of an EHCVM-2 ``s16d`` frame.
 
     ``lab`` / ``num`` are the file read with and without value labels, row for row.
@@ -289,7 +318,11 @@ def ehcvm2_answers(lab, num, *, quantity, units, conditions, condition_labels, c
     ``quantity(field)`` (float, NA on any unknown-amount code), ``units(field)`` (the
     served ``u``), ``conditions(field)`` (the state fold, NA-bearing),
     ``condition_labels(field)`` (the state as recorded) and ``coded(field)`` (True on
-    an unknown-amount code; ``None`` where the module has none).
+    an unknown-amount code; ``None`` where the module has none).  ``sold_kg`` is the
+    sale's kilograms per record under crop_production's rules (ruling Q1, 2026-12-21),
+    computed by the country's own crop_production functions; ``None`` serves
+    ``quantity('s16dq05c')``.  ``sold_derivation`` is the registry key of each
+    constructed kilogram (:func:`keyed`), NA elsewhere.
     """
     if not lab.index.equals(num.index):
         raise CropDispositionError('crop_disposition: labelled and numeric reads differ')
@@ -298,8 +331,9 @@ def ehcvm2_answers(lab, num, *, quantity, units, conditions, condition_labels, c
         unit, qty = f'{stem}b', f'{stem}a'
         kw = {}
         if use == 'sold':
-            kw = dict(quantity_kg=quantity('s16dq05c'),
-                      value=pd.to_numeric(num['s16dq06'], errors='coerce').to_numpy())
+            kw = dict(quantity_kg=quantity('s16dq05c') if sold_kg is None else sold_kg,
+                      value=pd.to_numeric(num['s16dq06'], errors='coerce').to_numpy(),
+                      derivation=sold_derivation)
         out.append(UseAnswers(
             use=use, source_variable=stem,
             quantity=quantity(qty),
