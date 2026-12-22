@@ -641,7 +641,12 @@ Tests on the merged tree (node, private roots, BLAS pinned, `--dist=loadfile`):
   `SERVED`, `SB_POSITIVE_2024Q1`, the gh1944 warm slice) with `-rs`:
   **317 passed, 0 skipped, 0 failed**. (The step's `rc=1` is the script's
   closing `grep -c ^SKIPPED`, which exits 1 on a count of 0.)
-- WIDE_PLACEHOLDER
+- `23ed12bbf`, empty private root, the widened list of 552 files (every test
+  file naming Niger / Nigeria or a touched table or module, as in §9;
+  `scripts-agw-ngne/wide_files_merged.txt`, step `agwn-wide-23ed12bbf`, `-n 7`):
+  **17,578 passed, 1 failed, 2,957 skipped, 8 xfailed** in 54 min. The one
+  failure is `test_table_structure.py::TestCachePopulation::test_at_least_one_country_has_cached_data`,
+  which needs a warm root and fails on an empty root at base too (§9e).
 
 Merge-tree (read-only) of the merged head (`41d9b6e7b`, and again at
 `b50f5bb7f`) against the other 36 `origin/sweep/*` 2026-12-20/21 branches:
@@ -744,7 +749,14 @@ test_gh1831_niger_mixed_ecvma_guard, test_gh1831_niger_plot_leaf_enrollment,
 test_gh1983_review_fixes (the shipped-decision count).
 Mutants: 31 of 31 killed (14 first round, 17 second).
 On the merged tree (node, private roots, BLAS pinned, --dist=loadfile):
-MERGED_TESTS_PLACEHOLDER
+- 26 neighbouring files, empty root: 975 passed, 12 skipped, 0 failed.
+- The lane's 13 files on a root where Niger plot_features and Nigeria
+  people_last7days / crop_production were cold-built at this head, so the
+  warm-gated served-count pins run: 317 passed, 0 skipped, 0 failed.
+- The widened list (552 files naming Niger / Nigeria or a touched table or
+  module), empty root: 17,578 passed, 1 failed, 2,957 skipped, 8 xfailed.
+  The failure (test_table_structure TestCachePopulation, "at least one
+  country has cached data") needs a warm root and fails at base too.
 
 Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
 decisions) is 35 here (30 + 5).  The missing-code-decisions lane sets 155;
