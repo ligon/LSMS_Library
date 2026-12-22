@@ -1878,6 +1878,8 @@ GROUNDNUT / RICE (SPECIFY)") name the crop and are not counted as Other.
   condition question" as written in the #833 and #854 entries and in
   =categorical_mapping.org=; it does not contradict "P never asks S/U".
   Not part of #856; read into =condition_native= since GH #2193 (below).
+  The four files counted are IHS4 and IHS5 only: IHS6 (2024-25) asks =ag_p09_1= too,
+  and its answers are served since GH #2193 (counts in that entry).
 - Small: 2016-17 XS P =ag_p09a= holds one =999999= (a sentinel served as a
   quantity); off-scheme unit codes 50 (2010-11 G), 3/18/25 (2013-14 G), 0
   (2013-14 P), one to three rows each.

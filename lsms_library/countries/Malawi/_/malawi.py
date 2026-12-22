@@ -1196,7 +1196,7 @@ def _crop_codes(series, perennial=False):
 
 # Sentinel for a harvest record whose condition code is NULL or outside the
 # instrument's own 1/2/3 scheme, and for the perennial Module P, which asks
-# no shelled/unshelled question.  (IHS4/IHS5 Module P asks FRESH / DRY,
+# no shelled/unshelled question.  (IHS4 / IHS5 / IHS6 Module P asks FRESH / DRY,
 # `ag_p09_1`; that answer is served in the `condition_native` column, not on
 # this level, GH #2193.)  A real value, never NA: a null index key is
 # silently dropped by a duplicate collapse (GH #323 §3b), and `condition` is
@@ -1684,9 +1684,9 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     (perennial) asks no S/U question and passes None, which sentinels its
     rows to ``unknown_condition``.
 
-    ``condition_native`` is IHS4/IHS5 Module P's own FRESH / DRY question, ``ag_p09_1``
-    (GH #856 found it; GH #2193 reads it), with ``condition_native_labels`` the file's own
-    value labels (:func:`p_condition_labels`).  It is served in the ``condition_native``
+    ``condition_native`` is IHS4 / IHS5 / IHS6 Module P's own FRESH / DRY question,
+    ``ag_p09_1`` (GH #856 found it; GH #2193 reads it), with ``condition_native_labels`` the
+    file's own value labels (:func:`p_condition_labels`).  It is served in the ``condition_native``
     COLUMN as the file's label, never on the ``condition`` level, which stays
     ``unknown_condition`` for every P row.  A blank answer, a Module G row and a wave that
     did not ask (2010-11, 2013-14) are NA.
