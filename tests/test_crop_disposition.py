@@ -775,6 +775,55 @@ class TestServedEHCVM2:
         assert (len(ok), int((ok["units"] > 1).sum()), int((ok["units"] == 1).sum())) \
             == FILTER_2015[country]
 
+    def test_harvest_flags_are_the_s16c_lines(self, served):
+        """Ruling Q7 (a), 2026-12-22: ``harvest_finished`` / ``harvest_recorded`` are the
+        record's s16c lines, read from the file here with the test's own reader: True
+        where every line is "Oui" (any other answer False, a blank with none other NA),
+        and any line recording s16cq16a / s16cq16c; NA on a record with no line."""
+        country, c, flat, _ = served
+        lines = _s16c_lines(country, c)
+        lines["i"] = lines["i"].astype(str)
+        lines["crop"] = lines["crop"].astype(str)
+        fin = lines["finished"]
+        g = lines.assign(oui=fin.eq("Oui").fillna(False),
+                         other=fin.notna() & fin.ne("Oui")).groupby(["i", "crop"])
+        want = pd.DataFrame({
+            "harvest_finished": pd.array(np.where(g["other"].any(), False,
+                                                  np.where(g["oui"].all(), True, None)),
+                                         dtype="boolean"),
+            "harvest_recorded": pd.array(g["recorded"].any(), dtype="boolean")},
+            index=g["other"].any().index)
+        rec = flat.assign(i=flat["i"].astype(str), crop=flat["crop"].astype(str)) \
+            .drop_duplicates(["i", "crop"]).set_index(["i", "crop"])
+        got = rec[["harvest_finished", "harvest_recorded"]]
+        exp = want.reindex(got.index)
+        for col in got.columns:
+            assert str(got[col].dtype) == "boolean"
+            same = (got[col] == exp[col]).fillna(False) | (got[col].isna() & exp[col].isna())
+            assert same.all(), (col, got.loc[~same, col].head(), exp.loc[~same, col].head())
+        # one value per record: every use row repeats the record's flags
+        per = flat.groupby(["i", "crop"])[["harvest_finished", "harvest_recorded"]] \
+            .nunique(dropna=False)
+        assert (per <= 1).all().all()
+        # the record classes are all present
+        assert got["harvest_finished"].eq(False).any() and got["harvest_recorded"].any()
+
+    def test_2015_filter_from_the_served_frame(self, served):
+        """#2015's filter from the served frame alone (ruling Q7 (a)): finished, nothing
+        recorded, a positive use, no code, gate-yes-blank or contradiction."""
+        country, c, flat, _ = served
+        rec = flat.groupby(["i", "crop"]).agg(
+            done=("harvest_finished", lambda s: bool(s.eq(True).all())),
+            recorded=("harvest_recorded", lambda s: bool(s.fillna(True).any())),
+            pos=("Quantity", lambda s: bool((s.fillna(0) > 0).any())),
+            bad=("Response", lambda s: bool(s.isin(["coded", "gate-yes-blank",
+                                                    "contradicts-gate"]).any())))
+        pos = flat[flat["Response"].eq("reported") & (flat["Quantity"] > 0)]
+        rec["units"] = pos.groupby(["i", "crop"])["u"].nunique().reindex(rec.index).fillna(0)
+        ok = rec[rec["done"] & ~rec["recorded"] & rec["pos"] & ~rec["bad"]]
+        assert (len(ok), int((ok["units"] > 1).sum()), int((ok["units"] == 1).sum())) \
+            == FILTER_2015[country]
+
     def test_each_use_serves_its_own_state(self, served):
         """#2015: "The state is suffix c except for sales where it is d."  Each use's
         ``condition_native`` is the label of ITS OWN state question in the file, record

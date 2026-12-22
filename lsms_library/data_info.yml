@@ -2304,6 +2304,27 @@ Columns:
         (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
         `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
         (`Quantity_kg`).  Two keys on one row are joined by '+'.
+    harvest_finished:
+      type: bool
+      optional: true
+      note: |
+        A RECORD-level flag, repeated on each use row of the record: whether
+        the household's harvest of this crop is finished, by its harvest lines
+        (EHCVM-2 `s16c`, `s16cq11`).  True where every line answers "Oui",
+        False where any line answers otherwise, NA where some line is blank
+        and none answers otherwise, or the record has no harvest line.  With
+        `harvest_recorded` False it is #2015's filter population, which the
+        gross-output check reads (ruling Q7 (a), @ligon 2026-12-22).  Mali
+        and Burkina Faso 2021-22; Ethiopia has no such question.
+    harvest_recorded:
+      type: bool
+      optional: true
+      note: |
+        A RECORD-level flag, repeated on each use row of the record: whether
+        any harvest line of this household and crop records a harvested
+        quantity or its kilograms (EHCVM-2 `s16cq16a` / `s16cq16c`).  NA
+        where the record has no harvest line.  Ruling Q7 (a), @ligon
+        2026-12-22; Mali and Burkina Faso 2021-22.
   plot_labor:
     Derivation:
       type: str

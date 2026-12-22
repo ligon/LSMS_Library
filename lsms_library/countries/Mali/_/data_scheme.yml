@@ -364,6 +364,9 @@ Data Scheme:
       optional: true
     Response: str
     source_variable: str
+    # Record-level harvest flags from s16c (#2015's filter; ruling Q7 (a), 2026-12-22).
+    harvest_finished: bool
+    harvest_recorded: bool
   plot_inputs:
     # EACI: reported plot applications and separate group-use answer rows.
     # EHCVM (GH #1483): own s16b household input slots, q02=1 only, on
