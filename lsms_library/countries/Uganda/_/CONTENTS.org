@@ -8620,8 +8620,15 @@ asked. Ruled 2026-12-21: a reported amount wins; an all-blank household is
 served 0 only where its members answer an explicit No to the paid-employment
 screen, under the registered key =Uganda::earnings::gate-zero=; every other
 all-blank household is unknown, and its row is dropped
-(=Uganda::earnings::unrecorded-dropped=, a registered deletion). Code:
-=uganda.EARNINGS_SOURCES=, =earnings_household_rule=, =earnings_for_wave=.
+(=Uganda::earnings::unrecorded-dropped=, a registered deletion). Only members
+at or above Section 8's age floor are judged (ruled 2026-12-21 on the ledger's
+Q1): a member whose screen is blank and whose GSEC2 stated age is below the
+floor was never asked, so the blank is not a non-answer; a member who
+answered, or whose age is unknown, is judged, and the household needs at least
+one explicit No. Code: =uganda.EARNINGS_SOURCES=, =GSEC2_FILES=,
+=earnings_household_rule= (with the wave's GSEC2 as =roster=),
+=earnings_for_wave=; the ages are =_stated_ages=, shared with
+=people_last7days=.
 
 The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
 salary, commission or any payment in kind ... even if it was for only one
@@ -8645,19 +8652,24 @@ Idiosyncrasies met on the way:
 - the Section 8 universe is "all household members 5 years and above" in
   2009-10 to 2011-12 and "10 years and above" from 2013-14. Only 2013-14's
   =GSEC8_1= holds the younger children, with a blank screen (2,866 of its 2,961
-  blank screens are below 10), so 1,058 of its 2013-14 households fail the
-  literal gate only because of a child below the floor. Served as the ruling
-  reads (dropped); the alternative (judge only members at or above the
-  floor) would serve them 0 and is a question in the ledger.
+  blank screens are below 10), so 1,058 of its 2013-14 households failed the
+  literal gate only because of a child below the floor. Since the Q1 ruling
+  they are served 0 under the key (gate-zero 797 -> 1,855, dropped 1,161 ->
+  103). No other wave moves: 2010-11's 11 blank children below 5 and
+  2011-12's 6 (who answered) sit in households that fail for another reason.
 - 2005-06's GSEC8 is a roster of wage JOBS reached from Section 7B col 12
   (=h7bq12=, a 12-month screen in GSEC7B), not of people, and carries no
   screen: its 11 all-blank households are dropped.
 - 2019-20 records a main-job amount for 278 of the 1,399 members with Q22 = 1
   (94-100% in every other wave), so 999 of its households are now unknown
   rather than 0. Drafted as a residual issue in the ledger.
-- In 2009-10 to 2011-12, 276 / 396 / 476 gate-zero households have a roster
-  member of module age who is absent from GSEC8 (mostly people who have left
-  the household, =h2q7=); the gate reads the members GSEC8 holds.
+- Some gate-zero households have a roster member of module age who is absent
+  from GSEC8. The gate reads the members GSEC8 holds (ruled 2026-12-21 on Q2:
+  kept). Counting only the absentees GSEC2 calls a usual or regular member
+  (=h2q7= 1-4; the rest left, died or were guests): 276 / 32 / 38 / 0 / 1 /
+  1,095 / 1 households, 2009-10 to 2019-20 (2018-19's are its members aged
+  10-15, whom the release omits). Making those households unknown (the
+  ledger's option (b)) is not built.
 
 Counts per wave (households; base = the old build, which served every one of
 them):
@@ -8668,7 +8680,7 @@ them):
 | 2009-10 | 2,889 |    1,587 |        254 |                     1,168 |                 134 |
 | 2010-11 | 2,618 |    1,312 |        190 |                     1,219 |                  87 |
 | 2011-12 | 2,805 |      990 |          9 |                     1,722 |                  93 |
-| 2013-14 | 3,119 |    1,161 |         13 |                       797 |               1,161 |
+| 2013-14 | 3,119 |    1,161 |         13 |                     1,855 |                 103 |
 | 2015-16 | 3,305 |    1,167 |          5 |                     2,060 |                  78 |
 | 2018-19 | 3,180 |    1,190 |         21 |                     1,953 |                  37 |
 | 2019-20 | 3,064 |      301 |          4 |                     1,764 |                 999 |

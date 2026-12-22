@@ -608,7 +608,7 @@
       "Derivation",
       "Earnings"
     ],
-    "content_hash": "a6dfdcd2a313bb12064053704bce6edcdc3c7cb5a537aa246ab146c723dbbd43",
+    "content_hash": "cbc418772d01f7783d78c56ee71fd05c666a724c6daa624a52ef73667a78bcf0",
     "dtypes": {
       "Derivation": "string",
       "Earnings": "float64"
@@ -617,7 +617,7 @@
       "i"
     ],
     "shape": [
-      1958,
+      3016,
       2
     ]
   },
@@ -1231,7 +1231,7 @@
       "Derivation",
       "Earnings"
     ],
-    "content_hash": "01e23fc6ce538648950e75c9dad149c3852d7ec00e7ebac7672d0ef3f4956235",
+    "content_hash": "d9dfa1201f4c1e53de428e6f345428df34fa8f0313bd5b32a63dd2d1ca2a8506",
     "dtypes": {
       "Derivation": "string",
       "Earnings": "float64"
@@ -1241,7 +1241,7 @@
       "i"
     ],
     "shape": [
-      19847,
+      20905,
       2
     ]
   },

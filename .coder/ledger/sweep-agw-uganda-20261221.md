@@ -522,3 +522,55 @@ says Uganda serves no flags).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+---
+
+## Rulings on section 6 (maintainer, 2026-12-21, relayed by the coordinator)
+
+New commits on top of `5cadcaf80`, no rebase.
+
+### Q1 (#2182): judge only members at or above the module's age floor -- done
+
+- Rule (`earnings_household_rule`, new `roster=` argument, required where the
+  wave has a screen): a member is skipped when the screen is blank AND the
+  GSEC2 stated age is below Section 8's floor (5 to 2011-12, 10 after). A
+  member who answered, or whose age is unknown, is judged; the household needs
+  at least one explicit No. The ages are `_stated_ages` (GSEC2, the 2011-12
+  U14 rule), factored out of `people_last7days_for_wave`, which now calls it
+  (its output is unchanged: its held tallies and 11 mutants still pass). The
+  seven screened wave scripts read their GSEC2 (`GSEC2_FILES`) and pass it;
+  `inputs_earnings_*` do the same, so `derivation_inputs` selects the same
+  households.
+- Helper counts, held files (step `agwu-q1`, `out/agwu-q1/cntq1.json`):
+
+| wave | literal rule (reported / gate-zero / dropped) | head | members below floor (answered) | age unknown |
+|---|---|---|---|---|
+| 2005-06 | 1,456 / - / 11 | same (no screen) | - | - |
+| 2009-10 | 1,587 / 1,168 / 134 | same | 0 | 2 |
+| 2010-11 | 1,312 / 1,219 / 87 | same | 23 (12) | 41 |
+| 2011-12 | 990 / 1,722 / 93 | same | 6 (6) | 64 |
+| 2013-14 | 1,161 / 797 / 1,161 | **1,161 / 1,855 / 103** (1,058 dropped -> gate-zero) | 2,872 (6) | 4 |
+| 2015-16 | 1,167 / 2,060 / 78 | same | 0 | 0 |
+| 2018-19 | 1,190 / 1,953 / 37 | same | 0 | 0 |
+| 2019-20 | 301 / 1,764 / 999 | same | 0 | 0 |
+
+- Served, cold private root (`Country('Uganda')`, step `agwu-q1`):
+  `earnings()` 20,905 rows (base 22,447; previous head `8b05e58d6` 19,847);
+  2013-14 1,958 -> 3,016, every other wave frame-equal to the previous head;
+  0 value differences on rows common with base. `income()` frame-equal to base
+  and to the previous head (14,740 rows): it drops a zero total.
+- Fixture: `2013-14/_/earnings.parquet` (3,016 x 2) and
+  `var/earnings.parquet` (20,905 x 2) re-pinned; the other 7 wave pins and
+  `var/income` unchanged.
+- Tests (step `agwu-q1m`, synthetic + wiring): `test_gh2182` and `test_gh2183`
+  44 passed. New: a blank screen below the floor is not judged (7 cases over
+  three floors), a child who answered or was routed is judged, a household
+  with no explicit No stays out, a member absent from the roster is judged,
+  a screened wave needs the roster; the wiring test now requires the GSEC2
+  read and `roster` passed; `HELD_COUNTS` 2013-14 updated. Mutants Q1a-Q1f
+  (floor ignored, no explicit No needed, an answered child skipped, unknown
+  age skipped, roster optional, literal rule back): 6 of 6 killed.
+- Registry: `Uganda::earnings::gate-zero` rule text, `raw_variables`
+  (`h2q8`, `h2q9c`), a questionnaire assumption (the floors), a
+  derived-from-data one (only 2013-14 holds children below its floor) and the
+  ruling as a modelling-choice assumption.

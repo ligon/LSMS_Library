@@ -8,14 +8,16 @@ Uganda::earnings::gate-zero:
     an explicit No and no member was routed to an earnings question: main-job
     status Q22 is not 1 ("Working for someone else for pay"), and second-job
     status Q41 is not 1 (2011-12 on) or is blank (2009-10 and 2010-11, which ask
-    the payment of every second job).  A member whose screen is blank, a child
-    below the module's age floor included, keeps the household out of the gate.
-    A reported amount, including a reported 0, is served as the sum it always
+    the payment of every second job).  Only members at or above Section 8's age
+    floor are judged: a member whose screen is blank and whose GSEC2 stated age
+    is below the floor (5 to 2011-12, 10 from 2013-14) was never asked and does
+    not count; any other blank screen keeps the household out of the gate, and
+    the household needs at least one explicit No.  A reported amount, including a reported 0, is served as the sum it always
     was.  2005-06 has no screen in GSEC8 and is not in scope.
   function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
   inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_gate_zero
   raw_variables: [h8q04, h8q4, s8q04, h8q22, s8q22, h8q41, s8q41,
-                  h8q31a, h8q31b, h8q45a, h8q45b, s8q78, s8q80]
+                  h8q31a, h8q31b, h8q45a, h8q45b, s8q78, s8q80, h2q8, h2q9c]
   assumptions:
     - text: >-
         Q4 is the paid-employment screen: "In the last week, did [NAME] work for
@@ -44,10 +46,29 @@ Uganda::earnings::gate-zero:
         amount for 86-100% of every Q41 code in 2009-10 and 2010-11, and from
         2011-12 for Q41 = 1 only (plus 6 other 2011-12 members).
     - text: >-
+        Section 8 is asked of members 5 years and above in 2009-10 to 2011-12
+        and 10 years and above from 2013-14, so a member below that floor with
+        a blank screen was not asked.  The age is GSEC2's stated age (h2q8;
+        2011-12 an age of 99 with no birth year h2q9c is unknown and judged).
+      basis: questionnaire
+      evidence: >-
+        Section 8 headers, 2009-10 DDI, 2013-14 form l.1930, 2015-16 l.1809,
+        2018-19 l.5425, 2019-20 l.5387.
+    - text: >-
+        Only 2013-14's GSEC8_1 holds members below its floor: 2,872 aged 5-9,
+        2,866 of them with a blank screen.
+      basis: derived-from-data
+      evidence: GSEC8_1 joined to GSEC2 on (HHID, PID); ledger sweep-agw-uganda-20261221.
+    - text: >-
         A household whose members all said No and none of whom was asked an
         earnings question earned no wage in the reference week: 0, not unknown.
       basis: modelling-choice
       evidence: Ruling @ligon 2026-12-21 on GH #2182 (P3).
+    - text: >-
+        A member below Section 8's floor with a blank screen is not judged: the
+        blank is not a non-answer.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-21 on GH #2182, section 6 Q1.
   contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
   since: '2026-12-21'
 

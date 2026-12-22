@@ -372,6 +372,27 @@ def _any_yes(frame, cols, where):
     return out
 
 
+def _stated_ages(wave, roster):
+    """The GSEC2 stated age by ``(i, pid)``, ids as ``format_id`` gives them.
+
+    Shared by people_last7days (``working_age``) and earnings (who is below
+    Section 8's floor).  2011-12: an age of 99 with no birth year is unknown
+    (GH #2068, U14).  A key the roster repeats gives no age.
+    """
+    src = PEOPLE_LAST7DAYS_SOURCES[wave]
+    r_key = pd.MultiIndex.from_arrays([roster[src['r_hhid']].map(format_id).to_numpy(),
+                                       roster[src['r_pid']].map(format_id).to_numpy()],
+                                      names=['i', 'pid'])
+    age = pd.to_numeric(roster[src['age']], errors='coerce')
+    if src.get('age_99_year'):
+        year = pd.to_numeric(roster[src['age_99_year']], errors='coerce')
+        no_year = year.isna() | (year == 9999) | ~year.between(1900, 2100)
+        age = age.mask((age == 99) & no_year)
+    age = pd.Series(age.to_numpy(), index=r_key)
+    age = age[~age.index.duplicated(keep=False)]     # an ambiguous roster key gives no age
+    return age
+
+
 def people_last7days_for_wave(wave, activity, roster):
     """One wave of person-level seven-day work (GH #2183).
 
@@ -394,17 +415,8 @@ def people_last7days_for_wave(wave, activity, roster):
         'farm_work': _any_yes(activity, src['farm'], wave).array,
     }, index=pd.MultiIndex.from_arrays([[wave] * len(activity), i.to_numpy(), pid.to_numpy()],
                                        names=['t', 'i', 'pid']))
-    r_key = pd.MultiIndex.from_arrays([[wave] * len(roster),
-                                       roster[src['r_hhid']].map(format_id).to_numpy(),
-                                       roster[src['r_pid']].map(format_id).to_numpy()])
-    age = pd.to_numeric(roster[src['age']], errors='coerce')
-    if src.get('age_99_year'):
-        year = pd.to_numeric(roster[src['age_99_year']], errors='coerce')
-        no_year = year.isna() | (year == 9999) | ~year.between(1900, 2100)
-        age = age.mask((age == 99) & no_year)
-    age = pd.Series(age.to_numpy(), index=r_key)
-    age = age[~age.index.duplicated(keep=False)]     # an ambiguous roster key gives no age
-    a = age.reindex(out.index)
+    a = _stated_ages(wave, roster).reindex(out.index.droplevel('t'))
+    a.index = out.index
     working = (a >= src['floor']).astype('boolean')
     working[a.isna().to_numpy()] = pd.NA
     out['working_age'] = working
@@ -5184,27 +5196,34 @@ def plot_labor_inputs(wave=None):
 # 2005-06 has no screen in GSEC8: its GSEC8 is a roster of wage JOBS, reached
 # from Section 7B col 12 (h7bq12, a 12-month screen in GSEC7B), so every
 # member it holds was routed and an all-blank household there is NA.
+# Only members at or above Section 8's age floor are judged (ruling Q1,
+# 2026-12-21): 2013-14's GSEC8_1 also holds children aged 5-9, below that
+# wave's floor of 10, each with a blank screen.  They were never asked, so
+# their blank is not a non-answer.  A member is skipped when the screen is
+# blank AND the GSEC2 stated age (``_stated_ages``) is below the floor; a
+# member who answered, or whose age is unknown, is judged.  The household
+# still needs at least one explicit No.
 EARNINGS_SOURCES = {
     '2005-06': {'hhid': 'HHID', 'amounts': ['h8q8a', 'h8q8b'], 'screen': None},
-    '2009-10': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+    '2009-10': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
                 'screen': 'h8q04', 'main_status': 'h8q22', 'second_status': 'h8q41',
                 'second_any': True},
-    '2010-11': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+    '2010-11': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
                 'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
                 'second_any': True},
-    '2011-12': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+    '2011-12': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
                 'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
                 'second_any': False},
-    '2013-14': {'hhid': 'HHID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+    '2013-14': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
                 'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
                 'second_any': False},
-    '2015-16': {'hhid': 'hhid', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+    '2015-16': {'hhid': 'hhid', 'pid': 'pid', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
                 'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
                 'second_any': False},
-    '2018-19': {'hhid': 'hhid', 'amounts': ['s8q78', 's8q80'],
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID', 'amounts': ['s8q78', 's8q80'],
                 'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
                 'second_any': False},
-    '2019-20': {'hhid': 'hhid', 'amounts': ['s8q78', 's8q80'],
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid', 'amounts': ['s8q78', 's8q80'],
                 'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
                 'second_any': False},
 }
@@ -5213,6 +5232,12 @@ EARNINGS_SOURCES = {
 EARNINGS_FILES = {'2005-06': 'GSEC8.dta', '2009-10': 'GSEC8.dta', '2010-11': 'GSEC8.dta',
                   '2011-12': 'GSEC8.dta', '2013-14': 'GSEC8_1.dta', '2015-16': 'gsec8.dta',
                   '2018-19': 'GSEC8.dta', '2019-20': 'HH/gsec8.dta'}
+
+#: Each wave's GSEC2 (relative to the wave's Data/): the stated ages that
+#: decide who is below Section 8's floor.
+GSEC2_FILES = {'2005-06': 'GSEC2.dta', '2009-10': 'GSEC2.dta', '2010-11': 'GSEC2.dta',
+               '2011-12': 'GSEC2.dta', '2013-14': 'GSEC2.dta', '2015-16': 'gsec2.dta',
+               '2018-19': 'GSEC2.dta', '2019-20': 'HH/gsec2.dta'}
 
 #: The registry key on a household served 0 by the screen (``derivations.yml``).
 EARNINGS_GATE_ZERO = 'Uganda::earnings::gate-zero'
@@ -5228,20 +5253,23 @@ def _screen_codes(series, where):
     return s
 
 
-def earnings_household_rule(df8, wave, native=None):
+def earnings_household_rule(df8, wave, native=None, roster=None):
     """Classify one wave's GSEC8 households under the GH #2182 rule.
 
     ``df8`` is the wave's GSEC8 as read (``convert_categoricals=False``);
     ``native`` the same file read with ``missing_codes=False`` (defaults to
-    ``df8``).  Whether an amount was RECORDED is judged on ``native``, so a
+    ``df8``); ``roster`` the wave's GSEC2, read like ``df8``, required where
+    the wave has a screen (it gives the ages that skip a member below the
+    floor).  Whether an amount was RECORDED is judged on ``native``, so a
     code the missing-code layer decodes to NA still counts as an answer and can
     never land a household in the gate.
 
     Returns a frame indexed by the household id as the file holds it (named
     ``i``) with ``Earnings`` (float, the sum of the reported amounts, NaN
     unless reported) and ``rule``: ``reported`` (some amount is reported;
-    served), ``gate-zero`` (every amount blank, every member answered the
-    screen No and no member was routed to an earnings question; served 0) or
+    served), ``gate-zero`` (every amount blank, every member at or above the
+    floor answered the screen No, at least one did, and no member was routed
+    to an earnings question; served 0) or
     ``unrecorded`` (every other household; dropped).
     """
     src = EARNINGS_SOURCES[wave]
@@ -5258,24 +5286,34 @@ def earnings_household_rule(df8, wave, native=None):
     rule = pd.Series('unrecorded', index=earnings.index, dtype='object')
     rule[earnings.notna()] = 'reported'
     if src['screen'] is not None:
+        if roster is None:
+            raise ValueError(f'Uganda earnings {wave}: the screen is judged with the GSEC2 '
+                             f'ages (who is below the floor); pass roster=')
         screen = _screen_codes(df8[src['screen']], wave)
         main = pd.to_numeric(df8[src['main_status']], errors='raise')
         second = pd.to_numeric(df8[src['second_status']], errors='raise')
         routed = main.eq(1) | (second.notna() if src['second_any'] else second.eq(1))
-        member = pd.DataFrame({'no': screen.eq(2), 'routed': routed})
-        hhs = member.groupby(hh).agg(all_no=('no', 'all'), routed=('routed', 'any'))
-        gate = hhs['all_no'] & ~hhs['routed'] & ~recorded.reindex(hhs.index, fill_value=False)
+        age = _stated_ages(wave, roster).reindex(pd.MultiIndex.from_arrays(
+            [df8[src['hhid']].map(format_id).to_numpy(), df8[src['pid']].map(format_id).to_numpy()]))
+        floor = PEOPLE_LAST7DAYS_SOURCES[wave]['floor']      # Section 8's floor
+        unasked = screen.isna().to_numpy() & (age < floor).fillna(False).to_numpy(dtype=bool)
+        no = screen.eq(2)
+        member = pd.DataFrame({'ok': no | unasked, 'no': no, 'routed': routed})
+        hhs = member.groupby(hh).agg(all_no=('ok', 'all'), any_no=('no', 'any'),
+                                     routed=('routed', 'any'))
+        gate = (hhs['all_no'] & hhs['any_no'] & ~hhs['routed']
+                & ~recorded.reindex(hhs.index, fill_value=False))
         rule[gate.reindex(rule.index, fill_value=False) & earnings.isna()] = 'gate-zero'
     out = pd.DataFrame({'Earnings': earnings.where(rule != 'gate-zero', 0.0), 'rule': rule})
     out.index.name = 'i'
     return out
 
 
-def earnings_for_wave(df8, wave, native=None):
+def earnings_for_wave(df8, wave, native=None, roster=None):
     """The served wave frame: ``Earnings`` and ``Derivation`` (the gate-zero key
     or NA), with the ``unrecorded`` households dropped and counted on stderr."""
     import sys
-    rule = earnings_household_rule(df8, wave, native)
+    rule = earnings_household_rule(df8, wave, native, roster)
     counts = rule['rule'].value_counts().to_dict()
     print(f'Uganda earnings {wave}: {counts}', file=sys.stderr)
     kept = rule[rule['rule'] != 'unrecorded']
@@ -5300,10 +5338,13 @@ def _earnings_inputs(wave, which):
         token = _mc._NATIVE.set(False)
         try:
             df8 = get_dataframe(path, convert_categoricals=False)
+            roster = (get_dataframe(str(countries_root() / 'Uganda' / w / 'Data' / GSEC2_FILES[w]),
+                                    convert_categoricals=False)
+                      if EARNINGS_SOURCES[w]['screen'] is not None else None)
         finally:
             _mc._NATIVE.reset(token)
         native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
-        rule = earnings_household_rule(df8, w, native)['rule']
+        rule = earnings_household_rule(df8, w, native, roster)['rule']
         keep = set(rule.index[rule == which])
         rows = native[native[EARNINGS_SOURCES[w]['hhid']].isin(keep)].copy()
         rows.index = pd.MultiIndex.from_arrays(
