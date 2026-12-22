@@ -65,6 +65,27 @@ Correction from the coordinator, 2026-12-21 (later the same day), on Q3 and Q10:
   (#2108) starts after that: its orientation measurements are below ("Uganda #2108:
   orientation"), and nothing is built.
 
+Coordinator, 2026-12-21, after the Ethiopia PR #2244 opened (head `59a212741`):
+- **Q3 (b): go ahead.** Merge `59a212741`, then sibling `Ethiopia::crop_disposition::`
+  entries calling the same functions, their `inputs` joining the non-sold rows too;
+  `Quantity_g` stays the recorded grams; the combining code in
+  `ethiopia_crop_disposition.py`. Re-base I3 (the 6 to 0, or name the residual); check
+  the Value 0 vs `Value_sold` NA leg. Built: round 2 below.
+- **Q13-Q16 accepted as proposed.** Q16 (`additive:` flags) waits on framework-small's
+  PR B; a note there, nothing here.
+- **Uganda (#2108) stop-question: (a).** crop_production's own `/row:` suffix on just
+  its 6 records (2019-20 visit B, codes 811/812 to `Coffee`), said in CONTENTS and the
+  PR body. Not started: the Uganda PR waits until #2237's round 2 is pushed.
+
+Review round 1 (`ad48e421`, REQUEST_CHANGES on `7cdf5c480`), folded into round 2 with
+Q1 and Q3 (b) by the coordinator's order: merge-tree; I3 pins the crop state (and the
+reviewer's mutant dies); a two-country Feature test with a parquet round trip, a
+mixed-plots / unfinished-crops test and the §4 recipe as a tested helper, keeping
+"Resolves #2015" with Site Q and the attrs carrier listed as deferred; `Quantity_kg`
+zeros by the coordinator's reading (Burkina's 2 coded sales NA, Ethiopia W2 "Kgs." 0
+NA beside a positive quantity or on a blank row, the rest disclosed); the minor items.
+Mapped finding by finding in "Round 2" below.
+
 ## §2 Existing machinery (this task's area)
 The design ledger's §2 table stands (`crop-disposition-note-20261221.md`). Added or
 leaned on here:
@@ -123,8 +144,10 @@ leaned on here:
 
 ## §6 Open questions for the human
 None blocks this PR; each is built one way and named here so it can be ruled.
-Q1, Q2, Q10, Q11 and Q12's `Value` item were RULED on 2026-12-21 (§1); Q13-Q16 are new
-with the Q1 commits.
+Q1, Q2, Q3, Q10, Q11 and Q12's `Value` item were RULED on 2026-12-21 (§1); Q13-Q16,
+new with the Q1 commits, were accepted as proposed the same day (Q16 waits on
+framework-small's PR B). Still open: Q5; Q4 and Q9 ride with Q2's follow-up; Q6 and Q7
+are listed as deferred under #2015 in the PR body; Q8 is a statement.
 
 1. **RULED (b), built in `796886a7a`.** **A sale's kilograms: as recorded, or crop_production's rules?**
    `crop_disposition.Quantity_kg` (EHCVM-2 `s16dq05c`) is served as recorded, Burkina's
@@ -153,6 +176,10 @@ with the Q1 commits.
    "neither a decimal denominator, blank-as-zero nor a data-rounding rule is selected".
    (a) keep (built); (b) combine, once GH #1570 rules the scale and the blank rule, in
    both tables at once. Recommend (a) now, (b) with GH #1570.
+   **BUILT in round 2 (`8d7db5ec5`), as the four bullets below propose (accepted
+   2026-12-21): sibling keys, `Quantity_g` kept, the code in the Ethiopia module, I3
+   re-based (6 -> 0; the 58 residual cells are crop_production's own
+   `hh-crop-sale-two-units`).**
    **RULED (b) (coordinator's correction, 2026-12-21; #1959 ruling A3, 2026-12-20):**
    pending the merge of `sweep/ethiopia-followup-20261221`, whose registered functions
    and keys this table will call. Not built against the mirror's `d6cbc6b5a`: its
@@ -231,7 +258,7 @@ with the Q1 commits.
      await the R34 ruling ("(c) crop_production: STOPPED, panel only"). Follows that
      ruling.
 
-13. **Q1's keys: sibling entries, not the literal crop_production keys.** The ruling
+13. **ACCEPTED (a), 2026-12-21.** **Q1's keys: sibling entries, not the literal crop_production keys.** The ruling
    says "the same registered keys, extending each entry's table scope to
    `crop_disposition` if needed". The registry has no table-scope field: the table is
    the key's middle slot (`country::table::name`) and `records_for(country, table)`
@@ -252,7 +279,7 @@ with the Q1 commits.
    15 lines in `derivations.py` plus tests; hash cost unmeasured, expected 0); (c) the
    literal keys with no loader change, accepting `columns: []`. Recommend (a); (b) if
    one key per construction across tables is wanted corpus-wide.
-14. **The sold "No" `Value` 0 is applied in the shared module, so Ethiopia too.** The
+14. **ACCEPTED (a), 2026-12-21.** **The sold "No" `Value` 0 is applied in the shared module, so Ethiopia too.** The
    coordinator's reading arrived inside Q1 (EHCVM-2), but the rule is stated for "a sold
    `gate-no` row" and the table is one contract: `use_rows` serves `Value` 0 behind a
    No on every use that asks a value (only `sold`, in all three countries). Ethiopia:
@@ -260,11 +287,11 @@ with the Q1 commits.
    serves a recorded No as 0 sold on its W1 section 12 rows (R31, GH #1570: "the 2,397
    recorded Q6=No part-A rows are served as 0 sold"), and nowhere in EHCVM-2. (a) keep
    (built); (b) EHCVM-2 only. Recommend (a).
-15. **`Quantity_kg` on a sold "No" stays NA**, not 0: no file holds kilograms there
+15. **ACCEPTED (a), 2026-12-21.** **`Quantity_kg` on a sold "No" stays NA**, not 0: no file holds kilograms there
    (measured: 0 of 3,928 / 5,055 / 31,360) and crop_production serves no kilograms on a
    non-sale. (a) keep (built); (b) 0, by the same reading as `Value`. Recommend (a):
    `Quantity` 0 already says "nothing sold".
-16. **#1964's `additive:` flags.** `sweep/framework-small-20261221` (#1964, ruled
+16. **ACCEPTED: waits on framework-small's PR B (2026-12-21); nothing here.** **#1964's `additive:` flags.** `sweep/framework-small-20261221` (#1964, ruled
    2026-12-21) declares the columns `labels=` may SUM when a relabel gives two crops one
    key, for crop_production and plot_inputs. `crop_disposition` has a crop level and
    accepts `labels=`, but declares no `additive:` flag, so after #1964 a relabel that
@@ -520,6 +547,187 @@ one conflict, Burkina CONTENTS.org end-of-file, resolved keeping both; every
   `followups-20261219`, `review-followups-20261219` (Uganda CONTENTS, metrology),
   `framework-20261220` (its ledger), `tanzania-nps-plots` (a Tanzania test).
 
+### Round 2: review `ad48e421` (REQUEST_CHANGES on `7cdf5c480`), rulings Q1 and Q3 (b)
+
+New commits on the published branch, no rebase: the merge of the Ethiopia unit-facts
+PR #2244 head `59a212741` (`824c5e7e8`), the merge of GitHub development `7b85e5e52`
+(`3d68ca8c2`), then `8d7db5ec5`, `6cee688b8`, `46f5e65f5`, `1bb13e02d`, `30dd5eef1`,
+`9344dd4b2`, `f49b1d8fb` and this ledger. Every measurement below: n0168.savio4 (job 43569066), a private data root
+per step, BLAS pinned to 1, `LSMS_BUILD_WORKERS=1`. The base of every before/after is
+GitHub development `7b85e5e52` with `59a212741` merged in the step's own clone (local
+`72d057e85` / `382a5af1c`, one tree): development as it will be once #2244 merges,
+which the coordinator merges first.
+
+**Review finding -> commit.**
+
+| finding | done | commit |
+|---|---|---|
+| 1. conflicts with development | `git merge-tree` against GitHub development `05f3ea86f` (fetched 2026-12-21 after #2239 merged at 21:21) exits 0; nothing to resolve. `7b85e5e52` is merged | `3d68ca8c2` |
+| 2. sale's state unpinned | I3 compares `condition` with `Condition_sold` and `condition_native` with `condition_sold_native` on every sale, and that some sale carries a state: Mali 1,140 of 1,140 equal on both, Burkina 1,548 of 1,548. The reviewer's mutant (`s16dq05d` -> `s16dq02c`) is killed by I3 in both countries | `6cee688b8` |
+| 3. "Resolves #2015" | `TestFeature` (`requires_s3`): `Feature('crop_disposition')(['Mali', 'Burkina_Faso', 'Ethiopia'])` on the canonical index plus `currency` (XOF, XOF, ETB), 20,272 / 26,412 / 310,184 rows, unique, no NA on any level, `plot_id` all `Farm-level`; units and states distinguishable (a crop with more than one `u`; Mali and Burkina more than one `condition`); a parquet round trip equal in values, columns, dtypes and index names | `6cee688b8`, `46f5e65f5`, `30dd5eef1` |
+| | mixed plots and unfinished crops present and never derived (`plot_class_counts`, pinned per country) | `6cee688b8`, `46f5e65f5` |
+| | the section 4 recipe as a documented helper, `overwrite_derived_total(cp, totals)`, with a test: it reproduces crop_production, doubling moves only `Quantity` on the derived rows, a kilogram total moves only `Quantity_kg`, a partial set of totals moves only those rows | `6cee688b8` |
+| | deferred, listed in the PR body under #2015: Site Q coverage (§6 Q7) and the `attrs` carrier (§6 Q6) | this ledger |
+| 4 (a). 2 coded Burkina sales with 0 kg | NA since Q1 (`derive_sold_kg_estimate`, `796886a7a`). I4 now pins `Quantity_kg` on coded rows: none is 0; Burkina has one coded sale with kilograms (30 kg aubergine, 90,000 CFA, keyed `sold-kg-estimate`), Mali none. Verified values of the two: 46,000 and 75,000 CFA, both `Unité` tomato | `6cee688b8`; CONTENTS `1bb13e02d` |
+| 4 (b). 68 Ethiopia W2 "Kgs." cells | `derive_kgs_zero_withheld`, key `Ethiopia::crop_disposition::kgs-zero-withheld`: a 0 beside a positive quantity is NA (55), a 0 on a blank row is NA (13); the 3 blank rows with a positive "Kgs." and the 14 recorded-0 rows with a positive "Kgs." are served and disclosed; the 402 zeros beside a recorded 0 are weights and served. The coordinator's reading of the ruling | `8d7db5ec5`; pinned `46f5e65f5`; CONTENTS `1bb13e02d` |
+| 4 (c). the `Quantity_kg` note | rewritten: "0 is a weight only beside a recorded 0", cross-referencing `Quantity_sold_kg` (#1711), with the Ethiopia counts | `46f5e65f5` |
+| 5. Ethiopia diagnostics lost | documented, not carried: the module docstring and CONTENTS say the five-wave concat drops them and `build(t)` returns one wave with them | `8d7db5ec5`, `1bb13e02d` |
+| 5. gate-no Value vs Value_sold | a CONTENTS sentence per country, with crop_production's `Value_sold` at every sold "No", by class; pinned by `test_a_sold_no_against_crop_production` and I4 | `1bb13e02d`, `46f5e65f5`, `30dd5eef1` |
+| 5. 31,360 / 3,928 / 5,055 re-checked | below ("A sold No against crop_production") | measured |
+| 5. `harvest-record` unreachable | the `u_source` note says so; it arrives with Uganda | `46f5e65f5` |
+| 5. the `Quantity` note's NA rows | 633 now (539 percent only, 86 a grams 0 beside a blank kilos box, 8 both), not the 692 of round 1: kilos + grams moved 59 | `46f5e65f5` |
+| 5. `undeclared` | the Feature Vocabulary comment uses coverage.md's "nobody has looked yet" | `46f5e65f5` |
+| 5. guide feature count | `docs/guide/coverage.md` "22 features" -> 25 | `46f5e65f5` |
+| 5. broken intermediates | `0e0c1834f`, `7abf22ba8` named in the PR body | this ledger |
+| (mut2, config tier) | the reviewer's mut2 was caught only by the data tier; a config test now drives a share-only and a grams-only answer through `use_rows` | `1bb13e02d` |
+
+**Ruling Q3 (b), built.** Ethiopia's rows combine KILOS + GRAMS / 1000 and BIRR + the
+decimal by crop_production's own registered functions (`ethiopia.derive_kilos_plus_grams`,
+`ethiopia.derive_birr_plus_decimal`, read through the hook's helpers, so the two tables
+cannot drift; a config test pins the registry `function:` equality), under sibling keys
+`Ethiopia::crop_disposition::kilos-plus-grams` (W1 every use, W2 sale and stock) and
+`::birr-plus-decimal` (W1 sale), whose `inputs` are exactly the section 11 lines each
+keys, sold or not (`test_inputs_join_the_keyed_records`, `f49b1d8fb`; passed on the
+head's root in `cdb-r2-inp`, and a mutant that admits a decimal beside a blank BIRR
+adds 3 lines and is killed).
+`Quantity_g` stays the recorded grams (already inside `Quantity`; the data_info note
+says so). The combining sits in `ethiopia_crop_disposition.py`, so Mali and Burkina do
+not re-warm for it.
+
+**Cold re-measure** (`cdb-r2-dump`, `r2_dump.py` at `8d7db5ec5`; the later commits
+change no served value): rows and `Response` counts unchanged from round 1 (Mali 20,272,
+Burkina 26,412, Ethiopia 310,184; `EXPECTED` / `ETHIOPIA_EXPECTED` hold). Moved, in
+Ethiopia only:
+
+| key (rows) | 2011-12 | 2013-14 |
+|---|---|---|
+| `kilos-plus-grams` | 2,401 (sold 230, given 170, input_repayment 27, animal_feed 31, processed_for_sale 43, seed 1,121, lost 72, stored 707) | 479 (sold 182, stored 297) |
+| `birr-plus-decimal` | sold 239 (3 decimals beside a blank BIRR stay blank) | |
+| `kgs-zero-withheld` | | 68 (consumed 22, given 4, input_repayment 5, animal_feed 17, seed 11, lost 9) |
+
+Every row with `Quantity_g` > 0 (2,880) carries `kilos-plus-grams`; a `reported` row
+with NA `Quantity` is 633 (539 percent only, 86 grams 0 beside a blank kilos box, 8
+both). "Kgs.": exactly the reviewer's table (55 / 13 / 3 / 14), and 402 zeros beside a
+recorded 0.
+
+**I3 re-based on #2244** (Ethiopia, at (t, i, holder, crop)): 11,415 sale keys in this
+table = 11,415 in crop_production, 0 missing either way (`ETHIOPIA_SALES_NOT_IN_CP` 6
+-> 0). Birr equal on every key (34 NA on both sides; total 37,165,541.63). Quantity:
+crop_production serves a quantity at 11,396 cells, 0 differ; 58 positive quantities
+here have none there (2,163 in round 1), all 2021-22, at 28 keys, every one of which
+carries crop_production's `hh-crop-sale-two-units` (several §11 lines of one
+holder-crop sold in two units: summed `Value_sold`, NA `Quantity_sold`, by #1959's
+design). The residual is named, not a defect (`ETHIOPIA_TWO_UNIT_CELLS = (58, 28)`).
+
+**A sold "No" against crop_production** (finding 5; `cdb-r2-gn`). Mali: 3,928 gate-no
+rows, 3,928 keys, all in crop_production, where `Value_sold` and `Quantity_sold` are NA
+on every one (crop_production serves no `Value_sold` 0 anywhere). Burkina: 5,055, the
+same. Ethiopia: 31,360 rows at 31,084 (t, i, holder, crop) keys:
+
+| crop_production at the key | keys (rows) |
+|---|---|
+| `Value_sold` 0 | 19,093 (19,126) |
+| NA, several §9 rows of the holder-crop | 8,351 (8,550) |
+| NA, one §9 row (2021-22 `Leafy Greens`, two codes folded onto one crop) | 1 (1) |
+| positive: another §11 line of the key sold | 108 (147) |
+| no crop_production row (3,326 of them 2011-12) | 3,531 (3,536) |
+
+**Plot classes and the recipe** (`cdb-r2-plot`, at `6cee688b8`; household-crops, of
+them with an `s16d` record here, their positive use rows): Mali unfinished crops (an
+`s16c` line not "Oui" at `s16cq11`) 1,623 / 332 / 577 and mixed plots (several lines,
+some recording a quantity and some not) 37 / 37 / 82, none derived in crop_production;
+Burkina 739 / 206 / 307 and 22 / 22 / 38, none derived. Derived totals
+3,360 (Mali; 716 carry a sale, 0 kilograms) and 3,955 (Burkina; 866 sales, 1,231
+kilograms; none of the #2202 three carries a sale). The helper reproduces
+crop_production exactly and moves only the cells named.
+
+**Every other table, frame-equal to base** (`frames_dump.py`, base `cdb-r2-fbase`, head
+`cdb-r2-fhead` at `30dd5eef1`, both cold; `frames_cmp.py`, step `cdb-r2-fcmp`): 71 of
+71 existing tables `assert_frame_equal` (Mali 23, Burkina 24, Ethiopia 24, derived ones
+included; no build error on either side); `crop_disposition` new in each (20,272 /
+26,412 / 310,184). And `crop_disposition` at the head equals the `cdb-r2-dump` frames
+built at `8d7db5ec5`, in all three countries: `6cee688b8` (`_as_floats`) and the later
+commits change no served value.
+
+**Hash footprint** (`hashprobe.py`, base `cdb-r2-hb`, head and control `cdb-r2-hh` at
+`1bb13e02d`; `30dd5eef1` and this ledger touch only tests and docs): every table of the
+three countries and no other: tables 74 of 559 existing changed + 3 new (Mali 24 + 1,
+Burkina 25 + 1, Ethiopia 25 + 1); waves 174 of 2,345 existing changed (Mali 24 and
+Burkina 25, all 2021-22; Ethiopia 125, every wave) + 12 new (`crop_disposition` in every
+wave of the three); `build_transforms_fingerprint` 0 of 45 existing (+ the new table's);
+`framework_imports_fingerprint` 1 of 38 (Ethiopia). Positive control (a no-op in
+`crop_disposition.assemble` at `1bb13e02d`): 77 / 181 / 0 / 1, a superset of every
+changed key. No other country moves.
+
+**Tests** (BLAS pinned, `LSMS_BUILD_WORKERS=1`, `--dist=loadfile`, output to a file):
+- `cdb-r2-ftest` at `9344dd4b2`, on the head's cold-built root (`cdb-r2-fhead`), `-n 3`:
+  `test_crop_disposition` (both tiers), `test_derivations`,
+  `test_gh1959_ethiopia_unit_facts`, `test_mali_crop_sold_kg`,
+  `test_burkina_faso_2021_crop_kg`, `test_feature_vocabulary`,
+  `test_ethiopia_crop_production_1253_sect11_sales`, `test_gh1457_ethiopia_multi_plot_sales`:
+  **279 passed, 0 failed**. `f49b1d8fb` adds one data test, passed on the same root
+  (`cdb-r2-inp`).
+- `cdb-r2-cfgall`: the whole config tier (`-m 'not requires_s3'`, `-n 4`) on
+  `30dd5eef1` merged with `2d9753060` in the step's clone, i.e. this branch merged with
+  GitHub development `05f3ea86f` (`05f3ea86f` = `7b85e5e52` + `2d9753060`; the merge
+  was clean): **21,448 passed, 43 skipped, 4 xfailed, 0 failed** in 46 min.
+- On the way: `cdb-r2-dtest` at `46f5e65f5` found 2 failures, both in new tests
+  (`TestFeature` expected no `currency` level; the gate-no classifier coerced a masked
+  boolean and read §9 rows only), fixed in `30dd5eef1` and re-run (`cdb-r2-dt2`, 4
+  passed); the other 81 passed. `cdb-r2-cfg` at `6cee688b8`: `test_crop_disposition` +
+  `test_derivations` config tier, 98 passed.
+
+**Mutants** (`mutants_r2.sh`, steps `cdb-r2-mcfg` at `1bb13e02d`, `cdb-r2-mehcvm` and
+`cdb-r2-meth` at `30dd5eef1`, each on its own copy of a warm root; a mutated build input
+moves the hash, so the mutant is built; N11 in `cdb-r2-inp` at `f49b1d8fb`): 41
+mutations, 44 runs (three run in both tiers), **every one killed**; baselines green
+(config 53 at `1bb13e02d`; EHCVM and Feature 25, Ethiopia 6, at `30dd5eef1`; the inputs
+test 1 at `f49b1d8fb`).
+
+| mutant | tier | killed by |
+|---|---|---|
+| **reviewer mut1**: the sale's state from `s16dq02c` (consumption) | data | I3, Mali and Burkina (2 failed) |
+| **reviewer mut2**: a percent no longer counts as recorded | config / data | `test_use_rows_reads_a_share_and_a_gram_part_as_recorded` (1) / Ethiopia counts (1) |
+| **reviewer mut3**: `crop_disposition` in `Join v from sample: skip_extra` | data | `test_index_and_columns`, Mali and Burkina (2) |
+| N1 grams not added (KILOS only) | config / data | W1 `_answers` and hook tests (2) / Ethiopia I3 and keys (2) |
+| N2 the Birr decimal dropped | config | 2 |
+| N3 a "Kgs." 0 served beside a positive quantity | config / data | truth table (1) / Ethiopia I4 (1) |
+| N4 a "Kgs." 0 withheld beside a recorded 0 too | config | 1 |
+| N5 the `kilos-plus-grams` key dropped | config | 1 |
+| N6 registry drift (`birr-plus-decimal` names `Value_sold`) | config | 1 |
+| N7 Burkina: a 0 kg beside a coded sale with a value served | data | I4 Burkina (1) |
+| N8 Mali: unfinished crops derived (`~open` removed) | data | the mixed-plots / unfinished test (38 derived; 1) |
+| N9 Mali: a recorded harvest overridden by a derived total | data | the build refuses (crop_production's own "a recorded harvest moved"; fixture error) |
+| N10 Feature: the `season` sentinel dropped | data | `TestFeature` (2) |
+| N11 `birr-plus-decimal` inputs admit a decimal beside a blank BIRR | data | `test_inputs_join_the_keyed_records` (3 lines inputs-only; 1) |
+| round 1, config (16): drop-use, gate-no-as-na, unit-in-index, coded-as-zero, no-record-filter, gate-no-as-blank, gate-ignored, eth-given-is-q11, eth-stock-ungated, eth-w1-asks-consumed, value0-dropped, value0-to-gate-yes-blank, value0-to-every-use, value0-overwrites-recorded, use-key-replaces-record-key, registry-columns-drift | config | 1-9 each |
+| round 1, EHCVM data (8): bf-9999-not-coded, mali-stored-dropped, sold-value-wrong-var, mali-kg-mask-removed, bf-plate-skipped, bf-plate-overwrites-recorded, key-on-every-use, bf-sold-kg-unmasked | data | 1-2 each |
+| round 1, Ethiopia data (3): eth-line-suffix-dropped, eth-w45-value-wrong-var, eth-household-not-holder | data | the builder's refusal of a repeated (record, use) / I3 (1) / I3 (1) |
+
+Round 1's `eth-grams-added` is retired: adding the grams is now the rule (N1 is its
+inverse).
+
+**Merge-tree** (head, against GitHub development `05f3ea86f` and every `origin/sweep/*`
+not in it, last commit 2026-12-15 or later, fetched 2026-12-21 after 21:21): **development
+clean** (`git merge-tree --write-tree` exits 0; development has moved past `7b85e5e52`
+by #2239, plot_labor keys, which touches Mali and Burkina Faso CONTENTS, `mali.py`,
+`burkina_faso.py`, `data_info.yml` and `derivations.yml`: all auto-merge). The full
+config tier runs on that merge (above). Sweep branches:
+- clean: `agw-consumption`, `agw-ehcvm-malawi`, `agw-framework-small`,
+  `agw-nigeria-niger`, `agw-participation-note`, `agw-uganda`, `cache-20261220`,
+  `crop-disposition-note`, `ehcvm-b`, `ethiopia-followup` (#2244, merged here),
+  `framework-small` (round 1's positional `data_info.yml` conflict is gone),
+  `merge-queue`, `missing-code-decisions`, `plot-labor-keys`, `tanzania-nps-plots`,
+  `uganda-u15`.
+- conflict, this branch's doing: `crop-kg-20261221`, Mali CONTENTS.org end-of-file (both
+  append a 2026-12-21 entry; keep both). Its other five conflicts (AGENTS.md, Burkina
+  and Ethiopia CONTENTS.org, `transformations.py`, `test_crop_kg_factor.py`) are with
+  development itself.
+- conflict with development itself or with #2244, in files this branch does not
+  otherwise touch: `followups-20261219`, `review-followups-20261219` (Uganda CONTENTS,
+  metrology), `framework-20261220` (its ledger and AGENTS.md against development; its
+  Ethiopia CONTENTS.org against #2244's entries, not this branch's).
+
 ### Uganda #2108: orientation (measured 2026-12-21; nothing built, by the coordinator's order)
 
 Cold, private roots, at `d8442b649`: `ug_probe.py` (step `cdb-ug-probe`) and `ug_dup.py`
@@ -571,58 +779,101 @@ disposition variable (only "Q3e and Q6-Q12 are not served (U16, #2108)").
 - **Pins:** Uganda's `Independent Wave Leaves` pins `_/Makefile` and the `plot_features`
   scripts, not crop_production: a YAML-path table with a hook leaves it alone.
 
-### Draft PR body (unposted)
+### Draft PR body, round 2 (unposted; replaces the round-1 body)
 
 Title: crop_disposition: a cross-country table of what households did with their harvest
 
 Resolves #2015. Addresses #2125. Addresses #2108.
 
+(The base is `development` and the default branch is `master`, so the keyword closes
+nothing on merge; #2015 is closed by hand once this merges. The deferrals below are
+what "Resolves" does not cover.)
+
 Registers `crop_disposition` (rulings @ligon 2026-12-21): one row per source record
 and per use the instrument asks of it; `u` and `condition` are columns; `Response`
-says what the file holds (`reported`, `gate-no` served as Quantity 0,
-`gate-yes-blank`, `coded`, `blank`, `contradicts-gate`); sold rows included and tested
-against `crop_production`'s sales. Shared code in `lsms_library/crop_disposition.py`.
+says what the file holds (`reported`, `gate-no` served as Quantity 0, `gate-yes-blank`,
+`coded`, `blank`, `contradicts-gate`); sold rows included and tested against
+`crop_production`'s sales. Shared code in `lsms_library/crop_disposition.py`.
 
 - **Mali and Burkina Faso 2021-22** (`s16d`, #2015): consumed, given, sold, stored.
   Reproduces #2015's filter (Mali 4,528 / 1,168; Burkina 6,209 / 2,257). Sold rows
-  equal crop_production's sales one to one (Mali 1,140, Burkina 1,548): quantity,
-  unit, value and kilograms, key for key. Burkina's 8 stocks answered Yes with no
-  amount are `gate-yes-blank`, Quantity NA (#2202 is withheld in crop_production in
-  another lane; the tests hold on both sides).
-- **A sale's kilograms follow crop_production's rules** (ruling Q1, 2026-12-21), by
-  crop_production's own functions: Mali `ehcvm_sold_kilograms` (a 0 beside a sale is
-  NA); Burkina `derive_sold_kg_estimate` (9999 and a 0 on a sale NA), then
-  `derive_emc_plate_kg` for a plate sale left without kilograms. Each value carries a
-  `::crop_disposition::` key, the sibling of crop_production's
-  (`sold-kg-estimate`, `emc-plate-kg`) with the same registered function: the key
-  grammar ties a key to one table (ledger §6 Q13). Before this, 4 Mali and 13 Burkina
-  kilograms differed from `Quantity_sold_kg`; now 0.
+  equal crop_production's sales one to one (Mali 1,140, Burkina 1,548): quantity, unit,
+  crop state (`condition` = `Condition_sold`, `condition_native` =
+  `condition_sold_native`), value and kilograms, key for key. Mixed plots and
+  unfinished crops are served use by use wherever `s16d` records them and are never
+  derived (Mali: 1,623 household-crops with an unfinished line, 332 of them with
+  records here, and 37 mixed, all here; Burkina 739 / 206 and 22 / 22). Burkina's 8 stocks answered Yes with no amount
+  are `gate-yes-blank`, Quantity NA (#2202 is withheld in crop_production in another
+  lane; the tests hold on both sides).
+- **A sale's kilograms follow crop_production's rules** (ruling Q1), by
+  crop_production's own functions: Mali `ehcvm_sold_kilograms`; Burkina
+  `derive_sold_kg_estimate` (9999 and a 0 on a sale NA), then `derive_emc_plate_kg`.
+  Each value carries a `::crop_disposition::` sibling of crop_production's key, with
+  the same registered function (the key grammar ties a key to one table; ledger §6
+  Q13). Burkina's 2 coded sales with `s16dq05c` = 0 (46,000 and 75,000 CFA) are NA;
+  no coded row carries 0 kg.
 - **A sold "No" is worth 0.** Beside its `Quantity` 0, a `gate-no` sold row serves
-  `Value` 0. This is the coordinator's reading of ruling Q1 ("crop_production's
-  rules" cover `Value_sold` 0 for a "No"), applied in the shared module, so in every
-  country: Mali 3,928, Burkina 5,055, Ethiopia 31,360 rows. No other use asks a value.
+  `Value` 0: the coordinator's reading of ruling Q1, applied in the shared module, so in
+  every country (Mali 3,928, Burkina 5,055, Ethiopia 31,360 rows). crop_production
+  serves no `Value_sold` at any of Mali's or Burkina's; Ethiopia's, by class, is in
+  Ethiopia CONTENTS.
 - **Ethiopia section 11, all five waves** (#2125): every use each wave asks, by its
-  questionnaire (table in Ethiopia CONTENTS). The Birr of every sale equals
-  crop_production's at its (holder, crop) grain. Not served yet: the Q22/Q27 shares
-  (#2125's intended sales, ruled for a follow-up PR with `basis` and period columns),
-  hence "Addresses".
-- Ethiopia's kilos + grams and Birr + decimal (#1959 ruling A3) follow the merge of
-  the Ethiopia unit-facts PR into this branch, as new commits here (§6 Q3).
-- Uganda (#2108) is the next PR, EHCVM 2018-19 the one after.
+  questionnaire. KILOS + GRAMS / 1000 and BIRR + its decimal are combined by
+  crop_production's own #1959 functions, with sibling keys (ruling Q3 (b)); `Quantity_g`
+  keeps the recorded grams. Every sale equals crop_production's at (holder, crop): 11,415
+  keys each side, Birr equal on all, quantity equal on all 11,396 cells crop_production
+  quantifies; the 58 cells it leaves NA are its own `hh-crop-sale-two-units` rows (28
+  keys). Not served yet: the Q22/Q27 shares (#2125's intended sales, ruled for a
+  follow-up PR with `basis` and period columns), hence "Addresses".
+- **`Quantity_kg` zeros** (the coordinator's reading of the ruling, said here as such):
+  a 0 is a weight only beside a recorded 0 quantity. Ethiopia 2013-14's "Kgs." 0 is NA
+  beside a positive quantity (55) and on a blank row (13), keyed
+  `Ethiopia::crop_disposition::kgs-zero-withheld`; the 3 blank rows with a positive
+  "Kgs." and the 14 recorded-0 rows with a positive "Kgs." are served and counted in
+  Ethiopia CONTENTS; the `Quantity_kg` note cross-references `Quantity_sold_kg` (#1711).
+- Uganda (#2108) is the next PR (its stop-question ruled (a): crop_production's `/row:`
+  suffix on its 6 records, said in CONTENTS and that PR's body); EHCVM 2018-19 the one
+  after.
 
-Cache: Mali, Burkina Faso and Ethiopia re-warm (every table of each: 77 of 562
-`_table_cache_hash`, 181 of 2,357 `Wave._input_hash`, Ethiopia's
-`framework_imports_fingerprint`); no other country.
-`lsms_library/crop_disposition.py` is in every table's fingerprint of all three (the
-positive control), so a later edit to it (the Uganda and EHCVM 2018-19 PRs) re-warms
-them again. Every existing table of the three is frame-equal to base (71 of 71,
-re-measured at the Q1 head `a04efc4fa` against `8034b77db`), and the Q1 commits move
-only `sold` rows' `Quantity_kg`, `Value` and `Derivation` (crop_production frame-equal
-in all three).
-Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`); 28 mutants
-killed (one by the builder's refusal of a repeated record). Ledger:
-`.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1, Q2, Q10, Q11 ruled; Q13-Q16
-new, none blocking).
+**Deferred under #2015** (not in this PR, each with its ledger question):
+- Site Q coverage of `crop_disposition.Quantity` (§6 Q7: `quantity_audit._SCREENED_COLUMNS`
+  on a `(t, use, u, j)` ladder; read path, 0 hashes).
+- An `attrs` carrier through `Feature()` for which uses a wave asks (§6 Q6). Ethiopia's
+  per-wave diagnostics (`records`, `records_answering`, `stray_units_behind_gate_no`,
+  `repeated_lines`) are lost at its five-wave concat, as documented in the module and
+  CONTENTS.
+
+**Round 2** (review `ad48e421`, REQUEST_CHANGES on `7cdf5c480`):
+
+| finding | commit |
+|---|---|
+| 1. merge with development | `3d68ca8c2` merges `7b85e5e52`; merge-tree against `05f3ea86f` is clean |
+| 2. the sale's crop state unpinned | `6cee688b8` (I3 compares both state columns; your mutant is killed in both countries) |
+| 3. Feature test; mixed plots and unfinished crops; the §4 recipe | `6cee688b8`, `46f5e65f5`, `30dd5eef1` (`TestFeature`, parquet round trip; `overwrite_derived_total` helper and test); Site Q and the attrs carrier deferred above |
+| 4 (a) coded sales' kilograms | `796886a7a` (Q1), pinned in I4 by `6cee688b8` |
+| 4 (b) Ethiopia "Kgs." | `8d7db5ec5` (rule and key), `46f5e65f5` (pins), `1bb13e02d` (counts) |
+| 4 (c) the `Quantity_kg` note | `46f5e65f5` |
+| 5. diagnostics, gate-no value, recounts, `harvest-record`, notes, `undeclared`, guide count | `8d7db5ec5`, `46f5e65f5`, `1bb13e02d` |
+| mut2 caught only by the data tier | `1bb13e02d` (a config test through `use_rows`) |
+| ruling Q3 (b): kilos + grams and the Birr decimal, sibling keys whose `inputs` join the non-sold rows too | `8d7db5ec5`, `f49b1d8fb` (the join, tested) |
+| ruling Q1 (round 1's open question): sale kilograms by crop_production's functions, Value 0 on a sold "No" | `796886a7a`, `13d93674d`, `a04efc4fa` |
+| CONTENTS: round 2 counts in all three countries | `1bb13e02d`, `9344dd4b2` |
+
+Broken intermediates: `0e0c1834f` and `7abf22ba8` (round 1) raise on an Ethiopia build;
+they matter only to `git bisect`.
+
+Cache: Mali, Burkina Faso and Ethiopia re-warm, every table of each and no other
+country (74 of 559 existing `_table_cache_hash` + 3 new; 174 of 2,345 existing
+`Wave._input_hash` + 12 new; 0 existing `build_transforms_fingerprint`; Ethiopia's
+`framework_imports_fingerprint`). `lsms_library/crop_disposition.py` is in every table's
+fingerprint of all three (the positive control), so the Uganda and EHCVM 2018-19 PRs
+re-warm them again. Every existing table of the three is frame-equal to base (71 of 71:
+Mali 23, Burkina 24, Ethiopia 24; base `7b85e5e52` with #2244 merged, both cold).
+Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`): with the related
+Mali, Burkina and Ethiopia files, 279 passed on a cold-built root; the whole config tier
+merged with development `05f3ea86f`, 21,448 passed, 0 failed.
+Mutants: 41 (44 runs), every one killed, the reviewer's three included. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1-Q3,
+Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
