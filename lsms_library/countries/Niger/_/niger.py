@@ -432,6 +432,11 @@ def plot_features_for_wave(t, source, colmap):
 #: Decoded to NA at the read as tier-B decisions (missing_codes.yml); reaching
 #: the builder means a decision did not fire.
 ECVMA_AREA_CODES = (999999, 999998)
+#: A code in one wave's GPS field only: 2014-15 writes 999 m^2 on 39 parcels,
+#: 38 of them flagged unmeasured (ruling @ligon 2026-12-22; tier B in
+#: missing_codes.yml).  Not a code in the estimate fields, where a 999 m^2
+#: estimate would be an area, so it is checked on the GPS field alone.
+ECVMA_GPS_CODES = {'2014-15': (999,)}
 
 #: AreaUnit for an ECVMA parcel: both Section 1 areas are asked in m^2.
 ECVMA_AREA_UNIT = 'square metres'
@@ -553,8 +558,9 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     Niger's EHCVM area rule (:func:`plot_features_for_wave`), with the three
     changes ruled for #2187 (@ligon 2026-12-21, option (a)):
 
-    - 999999 in either area is missing, as is 2014-15's one GPS 999998.  The
-      read decodes them (tier B); either code reaching this function RAISES.
+    - 999999 in either area is missing, as are 2014-15's one GPS 999998 and
+      its 39 GPS 999s.  The read decodes them (tier B); a code reaching this
+      function RAISES.
     - A GPS reading of 0 on a parcel flagged measured is no reading, so
       ``Area`` falls back to the farmer's estimate there.
     - ``MeasuredArea`` (the GPS reading alone, hectares; NA where the parcel is
@@ -589,7 +595,8 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
     gps = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
     for name, values in (('area_est', est), ('area_gps', gps)):
-        for code in ECVMA_AREA_CODES:
+        codes = ECVMA_AREA_CODES + (ECVMA_GPS_CODES.get(t, ()) if name == 'area_gps' else ())
+        for code in codes:
             if (values == code).any():
                 raise ValueError(f'{t} plot_features: {c[name]} still holds the code '
                                  f'{code}; the tier-B decision did not fire')

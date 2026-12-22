@@ -3,7 +3,8 @@
 Ruling @ligon 2026-12-21 (P7 (a)): Niger's EHCVM area rule -- GPS where the
 parcel is flagged measured, else the farmer's estimate, then the (0, 1000] ha
 clamp -- with three changes: 999999 in either area (and 2014-15's one GPS
-999998, ruled the same day) is decoded as missing at the read (tier B,
+999998, ruled the same day, and its 39 GPS 999s, ruled 2026-12-22) is
+decoded as missing at the read (tier B,
 ``Niger/_/missing_codes.yml``); a GPS 0 on a parcel flagged
 measured is no reading; ``MeasuredArea`` and ``GPSMeasured`` are served beside
 ``Area``.  Passage 1 only, one row per parcel.
@@ -149,6 +150,23 @@ def test_an_undecoded_code_raises(niger, column, code):
     row[column] = code
     with pytest.raises(ValueError, match="did not fire"):
         _build(niger, [("1", 1, 1, 1, row["est"], row["gps"], 1)])
+
+
+@pytest.mark.parametrize("t,column,raises", [
+    ("2014-15", "gps", True),       # the 2014-15 GPS field's code (ruling 2026-12-22)
+    ("2014-15", "est", False),      # a 999 m^2 estimate is an area
+    ("2011-12", "gps", False),      # 2011-12's GPS field has no such code
+    ("2011-12", "est", False)])
+def test_999_is_a_code_in_the_2014_gps_field_only(niger, t, column, raises):
+    row = {"est": 5000, "gps": 8000}
+    row[column] = 999
+    rows = [("1", 1, 1, 1, row["est"], row["gps"], 1)]
+    if raises:
+        with pytest.raises(ValueError, match="did not fire"):
+            _build(niger, rows, t=t)
+    else:
+        r = _build(niger, rows, t=t).iloc[0]
+        assert r["Area"] == pytest.approx(0.0999 if column == "gps" else 0.8)
 
 
 def test_a_row_outside_passage_1_raises(niger):
@@ -402,8 +420,20 @@ def test_tier_b_decision_decodes_the_one_999998():
     assert d.meanings == ("missing",)
     kinds = {e["kind"] for e in d.evidence}
     assert {"issue", "field-maximum", "documentation"} <= kinds and "mass-point" not in kinds
-    # The decisions on these four fields are exactly five.
-    assert len(decisions) == 5
+    # The decisions on these four fields are exactly six.
+    assert len(decisions) == 6
+
+
+def test_tier_b_decision_decodes_999_in_the_2014_gps_field_only():
+    """Ruling 2026-12-22: 2014-15 AS01Q07's 999 m^2 is missing, decoded only
+    because it spikes against its neighbours (mass-point evidence); no other
+    Section 1 area field carries a 999 decision."""
+    _, decisions = _section_1_area_decisions()
+    (d,) = [d for d in decisions if 999 in d.codes]
+    assert (d.file, d.variable) == (f"2014-15/{SOURCES['2014-15'][0]}", "AS01Q07")
+    assert d.codes == (999,) and d.tier == "B" and d.when is None
+    assert d.meanings == ("missing",)
+    assert {"issue", "mass-point"} <= {e["kind"] for e in d.evidence}
 
 
 # --------------------------------------------------------------------------
@@ -412,7 +442,10 @@ def test_tier_b_decision_decodes_the_one_999998():
 
 #: Raw counts on the held files (native read), per field and code.
 NATIVE_CODES = {"as01q08": {999999: 114, 999998: 0}, "as01q09": {999999: 1610, 999998: 0},
-                "AS01Q06": {999999: 29, 999998: 0}, "AS01Q07": {999999: 286, 999998: 1}}
+                "AS01Q06": {999999: 29, 999998: 0},
+                "AS01Q07": {999999: 286, 999998: 1, 999: 39}}
+#: A 999 that is not a code: counted native and kept by the decode.
+NATIVE_KEPT_999 = {"as01q08": 0, "as01q09": 0, "AS01Q06": 0}
 
 #: Section 2E keys (crop_production's plot key) and how many Section 1 lacks.
 #: 2014-15 adds the split-off households (EXTENSION 2, GH #679).
@@ -446,6 +479,8 @@ def test_the_code_is_decoded_at_the_read(wave):
         for code, n in NATIVE_CODES[col].items():
             assert int((pd.to_numeric(native[col]) == code).sum()) == n, (col, code)
             assert int((pd.to_numeric(decoded[col]) == code).sum()) == 0, (col, code)
+        if col in NATIVE_KEPT_999:
+            assert int((pd.to_numeric(native[col]) == 999).sum()) == NATIVE_KEPT_999[col]
         # The decode touches nothing else in the field.
         kept = ~pd.to_numeric(native[col]).isin(list(NATIVE_CODES[col]))
         assert pd.to_numeric(native[col])[kept].astype("float64").equals(
@@ -481,7 +516,7 @@ def test_section_2e_plot_key_corresponds_to_section_1(niger, wave):
 #: since the Section 1 attributes (four with no area and flag code 9 carried
 #: no content before and were dropped by the read's dropna(how='all')).
 SERVED = {"2011-12": (6664, 6590, 3142, 6645, 3448),
-          "2014-15": (5634, 5526, 3707, 5615, 1819)}  # the 999,998 parcel: estimate
+          "2014-15": (5634, 5526, 3706, 5615, 1820)}  # the 999,998 and 999 parcels: estimate
 
 #: Section 1 attributes served per ECVMA wave (cold build, second ruling).
 SECTION_1_SERVED = {

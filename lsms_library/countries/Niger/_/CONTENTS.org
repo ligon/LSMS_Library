@@ -5817,11 +5817,20 @@ which no longer declares =absent_physical_waves=.
   carries a value near it: below 999,998 the GPS fields' next values are
   989,862 (2014-15) and 983,989 (2011-12), each once, and neither estimate
   field holds 999,998.
-- *999 m^2 in 2014-15 =AS01Q07=, 39 parcels*: a mass point (values 980 to
-  1,020 otherwise occur at most once each; 2011-12's GPS field holds no 999).
-  38 of the 39 are flagged unmeasured, so the rule never reads them; one is
-  flagged measured and is served as a 0.0999 ha reading.  Not ruled; served
-  as recorded (open question in the lane ledger).
+- *999 m^2 in 2014-15 =AS01Q07= is a code (ruled @ligon 2026-12-22, decoded
+  tier B).*  The ruling: decode it only if it spikes against its neighbours
+  or a label or questionnaire says so.  It spikes: 39 of 5,634 parcels, the
+  field's third most frequent value after 0 (1,535) and 999,999 (286), where
+  998, 1,000 and 1,001 hold none and 990-1,010 otherwise holds four values
+  once each.  No label or questionnaire names it (=AS01Q07= has no value
+  labels).  38 of the 39 are flagged unmeasured, where the field otherwise
+  holds 0 (1,348) or 999,999 (251), and all 39 are in three grappes (75: 25,
+  71: 10, 73: 4): a "no reading" filler.  The one flagged measured (GRAPPE
+  75, MENAGE 10, field 6, parcel 2) was served as a 0.0999 ha reading; it now
+  takes its estimate, 1.5 ha, and =MeasuredArea= is NA.  The 38 others never
+  reached a served value.  The decision is on the 2014-15 GPS field only: no
+  estimate field holds 999, nor does 2011-12's GPS field, and the builder
+  raises on a 999 only there (=ECVMA_GPS_CODES=).
 - *The 2011-12 French release swaps two tenure codes.*  =ecvmaas1_p1.dta='s
   value labels on =as01q16= read 2 "prêt (gratuit)" and 4 "location".  The
   French and English questionnaires (Q1.16: 1 Propriété, 2 Location, 3
@@ -5909,8 +5918,8 @@ source.  2014-15's: 71 non concerné, 2 "autre", 2 manquant, 1 rain with an
 |-+-+-|
 | Section 1 parcels (households) | 6,664 (2,339) | 5,634 (2,168) |
 | rows served | 6,664 | 5,634 (5,630 before the Section 1 attributes) |
-| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,707 / 1,819 / 108 |
-| flagged measured with no reading (code + zero) | 136 (39 + 97) | 208 (36 + 172) |
+| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,706 / 1,820 / 108 |
+| flagged measured with no reading (code + zero) | 136 (39 + 97) | 209 (37 + 172) |
 | =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 19 (15 of 5,630 before) |
 | =AreaSelfReported= | 6,499 | 5,460 |
 | =Area= median, max (ha) | 1.00, 98.40 | 1.17, 98.99 |
