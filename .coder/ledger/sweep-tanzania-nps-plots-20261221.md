@@ -1023,6 +1023,19 @@ collection and every `requires_s3` test skips), BLAS pinned to 1,
   `tznps-h6pos`, `tznps-rship6`) never started: the merge was not yet on the
   mirror. Each was rerun under a new step name.
 
+**Credentialed, on the final code head `ad49b290a`** (differs from
+`f15384dbf` only in `CONTENTS.org` and this ledger; tree clean, fresh data
+root, so every table built cold):
+- step `tznps-t10` (`t7.sh`, `-n 8 --dist=loadfile`, BLAS pinned): the 24
+  build mutants (`mut2.py`) each killed, the control passes; the 28
+  targeted files (the 23 of Phase 4 plus the five oracle files) **1,304
+  passed, 12 skipped, 0 failed** (= 1,173 + 131; skips are warm-cache gates
+  and `LSMS_EXPECTED_ROOT`). This is the tier `pr-data-validation` covers for
+  this table, run after #2225, including the seven
+  `test_gh2097_tanzania_nps_plot_features` tests the data-free tier skips.
+- step `tznps-tdoc6` (`tdoc2.sh`, the 21 files that read `CONTENTS.org` or
+  the docs, data-free): 710 passed, 778 skipped, 0 failed.
+
 **Not rerun in Phase 5**: the served-frame comparisons (`acc4`, Feature,
 subset) and the 24 build mutants (`mut2.py`). The fix changes no build
 input and no served byte (the hashes above move exactly as at `53494d065`);
@@ -1158,6 +1171,9 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   development `568143654` (`f15384dbf`): 21,220 passed, 6,570 skipped, 4
 >   xfailed, 0 failed. Development alone: 21,194 passed, 6,572 skipped, 4
 >   xfailed.
+> - Credentialed and cold, at `ad49b290a` (after #2225): the 23 targeted
+>   files plus the five that use the `tanzania.py` oracle, 1,304 passed, 12
+>   skipped (warm-cache gates), 0 failed; the 24 mutants killed again.
 >
 > **Residuals** (in the CONTENTS entry): in 2019-20 and 2020-21 a plot with
 > no acquisition answer (275 and 961 long rows) is still served Certificate
