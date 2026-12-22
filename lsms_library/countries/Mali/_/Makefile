@@ -112,6 +112,16 @@ $(VAR_DIR)/people_last7days.parquet: people_last7days.py ../2014-15/_/people_las
 ../%/_/community_prices.parquet: ../%/_/community_prices.py
 	(cd $(@D) && python community_prices.py)
 
+# farm_participation (GH #2211): no country concatenator; the framework stacks
+# the wave parquets.  The wave target (Wave.grab_data's) and the data-root
+# target (run_make_target's first, so a legacy build never falls through to a
+# var/ parquet, GH #866) run the same script.
+../%/_/farm_participation.parquet: ../%/_/farm_participation.py mali.py farm_participation_spine.json
+	(cd $(@D) && python farm_participation.py)
+
+$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/farm_participation.parquet: ../%/_/farm_participation.py mali.py farm_participation_spine.json
+	(cd ../$(*)/_/ && python farm_participation.py)
+
 clean:
 	@echo "nothing to clean: panel_ids.json / updated_ids.json are committed"
 	@echo "sources, not build products (GH #914).  Regenerate: make panel-ids"

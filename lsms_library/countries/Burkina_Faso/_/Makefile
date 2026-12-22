@@ -40,6 +40,13 @@ $(VAR_DIR)/food_acquired.parquet: food_acquired.py $(food_acquired_parquet)
 $(VAR_DIR)/fct.parquet $(VAR_DIR)/nutrition.parquet: nutrition.py food_items.org
 	python nutrition.py
 
+# farm_participation (GH #2211): no country concatenator; the framework stacks
+# the wave parquets.  Wave.grab_data's target is the generic rule below; this
+# is run_make_target's first target, so a legacy build never falls through to
+# a var/ parquet (GH #866).
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2021-22/_/farm_participation.parquet: ../2021-22/_/farm_participation.py burkina_faso.py farm_participation_spine.json
+	(cd ../2021-22/_/ && python farm_participation.py)
+
 %.parquet: %.py burkina_faso.py
 	(cd $(@D) && python ./$(<F))
 
