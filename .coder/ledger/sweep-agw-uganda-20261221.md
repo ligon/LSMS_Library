@@ -589,3 +589,9 @@ comment, "mirroring Uganda's people_last7days construct (the one country that
 already has it)" -> "built to the World Bank's individual labour construct
 (Uganda's table of this name counted people present until GH #2183 made it
 person-level too)".
+
+### Q3 (#2230): impossible years served as recorded -- done
+
+No code change. CONTENTS now records the ruling beside the 12 values
+(2013-14 B 150, 2041, 2301; 2018-19 B 201, 1500, 2818 x2; 2019-20 A 24, 100;
+2019-20 B 201, 2819 x2), of 69,512 rows with a year.

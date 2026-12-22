@@ -8720,7 +8720,11 @@ Idiosyncrasies:
 - No year field carries a missing-value code. The year is served as recorded,
   with no range mask: 12 rows hold a value that cannot be a year
   (2013-14 B: 150, 2041, 2301; 2018-19 B: 201, 1500, 2818 x2; 2019-20 A: 24,
-  100; 2019-20 B: 201, 2819 x2). See the ledger's §6.
+  100; 2019-20 B: 201, 2819 x2), of 69,512 rows with a year, beside real
+  years far from the season (2001, 2010, 2012). Ruled 2026-12-21 (the
+  ledger's Q3): served as recorded, not masked. A consumer bounding
+  completion dates applies its own window; crop dates are served as recorded
+  (#1955).
 
 Held AGSEC5A / 5B, served cold in private roots
 (=Country('Uganda').crop_production()=, base =8034b77db= against the change):
