@@ -691,6 +691,10 @@ in `.../out/agwc-*`.
   `consumption.py` is therefore a cold re-warm of these nine countries,
   which the positive control confirms. An edit to the read-time half
   (`serve`, `harmonise`) moves nothing, which the negative control confirms.
+- *Superseded in round 2* (review finding 4): the EHCVM import moved into
+  the wired waves' `mapping.py`, so only those waves, EthiopiaRHS and the
+  country-level tables fold it now (518 of 2,370 wave-tables). See
+  "Round 2", below. The round-1 figures here describe `04bb4dcfb`.
 
 **Other tables, base vs head.** Every table of each country was built cold
 in its own private root by `tables.py`, once at base `8034b77db` and once at
@@ -878,6 +882,9 @@ reproduced. Fixed with new commits on the branch, no rebase:
 | F5 e | `Period`, `Prices`, `PriceBase` were `required` canonically but NA by ruling | `optional: true` in `lsms_library/data_info.yml`, as every country scheme already had them |
 | F5 f | no user guide | `docs/guide/consumption.md`, in the mkdocs nav |
 | F5 g | the merge note named carriers on mirror-only branches | refreshed against the `sweep/*` branches on GitHub (below) |
+| CI 1 | CI on `d359bd74c`: `test_api_discoverability::test_dispatcher_kwargs_are_discoverable`, "Undocumented data-method kwarg(s): harmonised" | the round-2 guide already satisfied it (the test looks for `harmonised=` anywhere under `docs/`); `harmonised=` is also a row of the generated kwarg table (`scripts/gen_data_method_docs.py` and `docs/guide/data-methods.md`, the same row, so `--check` stays current), linking the guide |
+| CI 2 | CI: `test_gh1136_roster_derived_attrs::test_two_waves_carry_what_the_roster_carries`, the new carrier `consumption_harmonised` is on neither side | **listed in `NOT_CARRIED`**, with the reason: it is the report of `consumption(harmonised=True)`, written only on the `consumption` table, and the roster is never harmonised, so the roster-derived path has nothing to attach |
+| CI 3 | CI: `test_gh1500_senegal_missing_food_unit::test_live_yaml_and_2021_binding_remain_source_exact` pins four Senegal files whole, and this lane adds to each | the test guards Senegal's `food_acquired` `u` path (GH #1500): the 2018-19 binding of `s07bq03b`, the 2021-22 module's food hooks, the scheme's `food_acquired` entry. The additions cannot be kept out of the pinned files (a wired wave's block and its hook import live there), so each pin is renewed as the test's earlier renewals were, with a dated comment naming what was added and that no guarded line changed: 2018-19 and 2021-22 `data_info.yml` (a `consumption` block), 2021-22 `mapping.py` (the hook import, from F4), `data_scheme.yml` (the `consumption` entry). `categorical_mapping.org` is untouched; the test's `food_acquired` substring assertions are unchanged and pass |
 
 **`cons6`'s `Basis` changed kind too.** It cited "Overview fn 17:
 household consumption aggregates", a documentation claim this lane cannot
@@ -895,6 +902,9 @@ entries citing footnote 17 are unchanged and not extended.
 | `c8311ba8b` | F5 f: `docs/guide/consumption.md`; the nine CONTENTS entries |
 | `e9ed1cae9` | this ledger, interim |
 | `2a8bcbfd3` | merge of GitHub `development` `568143654` (no conflicts; `git diff --check 568143654 HEAD` clean) |
+| `e9da6d382`, `5d538c6af` | this ledger (`e9da6d382` also published the merge, which the post-commit hook does not) |
+| `db5fdbff3` | F5 c: a data-free test of rule 3's reported half (Site I names an aggregate household `sample()` lacks); the 15 wired waves' `data_info.yml` comments now name the wave's `mapping.py` |
+| `9f7f5112c` | CI 1-3: the `harmonised=` kwarg row, `NOT_CARRIED`, the four Senegal pins |
 
 ### F4: where the hook lives, and the hash probe
 
@@ -933,10 +943,27 @@ every EthiopiaRHS wave and the nine countries' country-level tables, and
 nothing else.
 
 Round 1's docstring and the cache-cost text said the closure "folds into
-every hash of the country". That is now true of EthiopiaRHS only; both are
-corrected.
+every hash of the country". That is now true of EthiopiaRHS only. Both
+are corrected, the round-1 measurement section carries a pointer here, and
+the 15 wave `data_info.yml` comments that called the hook "the country's"
+now name the wave's `mapping.py`.
 
 ### Round-2 measurements on the merge (`e9da6d382`, node n0228, cold private roots)
+
+`e9da6d382` is the merge `2a8bcbfd3` plus one ledger-only commit, so
+every code and config input is the merge's. Later commits: `db5fdbff3`
+adds a data-free test and changes comments in the 15 wired waves'
+`data_info.yml` (build inputs, so it is re-probed below); `9f7f5112c`
+changes tests, a docs page and the docs generator only (no build input,
+no served value).
+
+**Hashes at `db5fdbff3`** (the comment edits): `development` `568143654`
+-> `db5fdbff3`, 211 of 567 tables, 518 of 2,370 wave-tables, 0 of 45
+`build_transforms_fingerprint`, 1 of 38 `framework_imports_fingerprint`:
+the same counts and the same countries as the merge. Against the merge
+itself, 193 tables and 364 wave-tables move, all in the eight EHCVM
+countries (EthiopiaRHS none), and no fingerprint: the comment edits re-warm the eight
+EHCVM countries once more, which the merge's figures already include.
 
 **Hashes.** `development` `568143654` -> `e9da6d382`: 211 of 567 tables,
 518 of 2,370 wave-tables, 0 of 45 `build_transforms_fingerprint`, 1 of 38
@@ -979,8 +1006,11 @@ equals the base build's table exactly, 2,725 households x 6 columns
   `-n 2 --dist=loadfile`: **502 passed**, 0 failed, 0 skipped (18 m 46 s).
 - The unit tier: all of `tests/`, as the CI `unit-tests` job runs it
   (credentials hidden: `LSMS_SKIP_AUTH=1`, no S3 credentials file, an empty
-  config dir; `conftest.aws_creds_available()` False), `-n 3
-  --dist=loadfile --timeout=600`: @@UNIT@@
+  config dir; `conftest.aws_creds_available()` False). Started on
+  `e9da6d382` (`-n 3`) and cancelled at 59% when CI's three failures
+  arrived; it had shown 2 F and 10 E, none identified, part of it while the
+  node's `/local` was full (below). Not cited. Run again at the head: see
+  "Tests at the head", below.
 - Vocabulary and coverage-matrix suites (`test_feature_vocabulary.py`,
   `test_coverage_matrix.py`, `test_nonfood_expenditures_schema.py`), with
   credentials: 115 passed, 1 skipped.
@@ -988,15 +1018,71 @@ equals the base build's table exactly, 2,725 households x 6 columns
   passed; `mkdocs build --strict`, clean (the node's venv has no `mkdocs`, so
   the `docs` group, `mkdocs-material` and `mkdocstrings[python]`, was
   installed into a temporary directory for this one build).
-- Before the merge, on `660509907` plus nothing else: the data-free tests
-  and carriers, 105 passed; **33 of 33 mutants killed** (18 from round 1,
-  15 new: the two rank orders, the reviewer's two price mutants and the
-  other two non-nominal values, the flag reset, both inputs filters, three
-  evidence mutants, `Prices` required again, the hook back in a country
-  module, the hook missing from a wired wave); the F1 stamp test passed in
-  43 s, and failed on the mutant without the reset (the Niger `sample`
-  parquets of both tiers lose their `lsms_missing_code_audit`, with the same
-  `lsms_cache_hash`).
+- Before the merge, on the tree committed as `660509907`: the data-free
+  tests and carriers, 105 passed; **33 of 33 data-free mutants killed**
+  (round 1's 18, and 15 new: the two rank orders, the reviewer's two price
+  mutants and the other two non-nominal values, the flag reset, both
+  inputs filters, three evidence mutants, `Prices` required again, the hook
+  back in a country module, the hook missing from a wired wave); the F1
+  stamp test passed in 43 s, and failed on the mutant without the reset
+  (the Niger `sample` parquets of both tiers lose their
+  `lsms_missing_code_audit`, with the same `lsms_cache_hash`).
+- Round 1's five data mutants, rerun on `db5fdbff3` (F5 a rewrote the
+  code the first targets, and F4 moved what the hook ones exercise):
+  4 of 5 killed (`inputs-wrong-component`, `serve-hook-removed`,
+  `erhs-rconspc-nominal`, `ehcvm-dali-as-dtot`). `erhs-keep-out-of-round`
+  survives, as it did in round 1, and is equivalent on the served values
+  for the reason given under "Tests and mutants" (the melt keeps only rows
+  with a `Consumption`, and an out-of-round household is NA in every
+  series). `tests/test_consumption.py` on `db5fdbff3`: 67 passed.
+
+### CI's three failures, and why the earlier runs missed them
+
+CI on `d359bd74c` (round 1's head) failed the same three tests in
+`unit-tests`, `pr-data-validation` (25,006 passed, 3 failed) and
+`docs-check` (findings CI 1-3 above). None of this lane's earlier runs was
+the whole tier: round 1's 861 were the eight files touched plus three
+`rg` selected, and round 2's suites were the five named files. The gh1136
+and gh1500 tests are in neither selection. `test_api_discoverability`
+already passed at the round-2 merge (6 passed above), because the guide
+names `harmonised=`; the kwarg row is added anyway.
+
+A fourth pin, which CI could not see: `test_gh1500_senegal_missing_food_unit::
+test_all_other_mapping_symbols_and_imports_keep_the_base_source` pins
+Senegal 2018-19's `mapping.py` (all but the `food_acquired` hook), and the
+F4 hook import is new since CI's run. It failed when the gh1500 file ran at
+`9f7f5112c` (1 failed, 63 passed); the protected text differs from
+`development`'s by the three import lines only, and the pin is renewed in
+`289463e6e` the same way.
+
+A search for other whole-file pins: the sha256, md5 and sha1 of the
+`568143654` version of every file this lane changes, and each file's git
+blob id and CR-stripped md5, searched across `tests/`, `lsms_library/`,
+`bench/`, `scripts/` and `.coder/`: no hit (the four Senegal pins had
+already been renewed). Partial-text pins like the fourth cannot be found
+that way; the unit tier at the head is the net for them.
+
+### Tests at the head
+
+- `make docs-check` at `9f7f5112c` (`289463e6e` changes one test file
+  only): its pytest half, 7 passed (`test_api_discoverability.py` and
+  `test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads`,
+  `LSMS_SKIP_AUTH=1`); `mkdocs build --strict`, clean, with the `docs`
+  group installed into a temporary directory as before.
+- The three CI files (gh1500, gh1136, `test_api_discoverability`) at
+  `9f7f5112c`: 63 passed, 1 failed, the fourth pin above; at `289463e6e`:
+  64 passed, 0 failed.
+- The unit tier, all of `tests/`, CI's environment as above, `-n 4
+  --dist=loadfile --timeout=600`, BLAS pinned, `LSMS_BUILD_WORKERS=1`, at
+  `9f7f5112c`: @@UNIT@@
+
+**Node disk.** On 2026-12-22 about 07:55 the node's `/local` (901 GB,
+shared with other agents) was full, and every step of the first
+follow-up queue died at `git clone` ("No space left on device"). This lane
+removed its own finished step clones and data roots there (all `agwc-*`
+except the running unit tier; outputs on scratch are kept), after which
+87 GB were free, and the later steps delete their data roots when they
+end.
 
 ### Residuals and questions after round 2
 
@@ -1026,7 +1112,12 @@ equals the base build's table exactly, 2,725 households x 6 columns
    set.
 6. **Pre-EHCVM aggregate files are not wired** (Mali 2014-15 EACI, and the
    other countries' earlier waves); stage 2 or later.
-7. **Carrier conflicts are on mirror-only branches** (Merge note).
+7. **Carrier conflicts.** `agw-participation-note` (GitHub, `afeef9060`,
+   GH #2211) conflicts with this lane in three files, the third being the
+   gh1136 test's `NOT_CARRIED`, which both add to; two mirror-only
+   branches conflict in two. Keep both entries in each (Merge note).
+8. **`development` moved to `dd2ed12a0`** after the ordered merge; merge-tree
+   is clean, not merged, not tested here.
 
 ## PR body and issue comments (drafts, NOT posted)
 
@@ -1056,6 +1147,9 @@ New commits on the branch, then a merge of GitHub `development`
 | F5 e: conventions `required` canonically | `optional` | a mutant restoring `required` killed |
 | F5 f: no guide | `docs/guide/consumption.md`, in the nav | |
 | F5 g: stale merge note | refreshed against GitHub | "Merge note" |
+| CI on `d359bd74c`: `test_dispatcher_kwargs_are_discoverable` ("Undocumented data-method kwarg(s): harmonised") | `harmonised=` is a row of the generated kwarg table (generator and page), linking the new guide, which already documents it | the test and `gen_data_method_docs.py --check` pass at the head |
+| CI: `test_two_waves_carry_what_the_roster_carries` (`consumption_harmonised` on neither side) | listed in `NOT_CARRIED`: the report is written only on `consumption(harmonised=True)`, and the roster is never harmonised | the test passes at the head |
+| CI: `test_live_yaml_and_2021_binding_remain_source_exact` (Senegal 2018-19 `data_info.yml`) | the test pins four Senegal files whole to guard the `food_acquired` `u` path (GH #1500); this lane adds a block or an import to each (both waves' `data_info.yml`, 2021-22 `mapping.py`, `data_scheme.yml`). Each pin is renewed as the test's earlier renewals were, with a dated comment naming the addition and that no guarded line changed | the test's `food_acquired` assertions are unchanged and pass |
 
 No served value changed: on the merge, all nine countries' served
 `consumption` records (counts, joins, harmonised report, per-wave totals)
@@ -1134,7 +1228,7 @@ and Cote d'Ivoire (21 of 21) only:
   and harmonised, keeps `Prices` / `PriceBase` (NA where unstated), and
   round-trips through parquet.
 - **Other tables.** Every other table of the nine countries, built cold, is
-  frame-equal to base: 196 of 196 across the nine countries, none failing on either side. The per-country table is in the ledger.
+  frame-equal to base: 196 of 196 across the nine countries, none failing on either side (round 1, with the hook in the country modules). Round 2, with the hook in the waves' `mapping.py`: @@OTHER6@@. The per-country table is in the ledger.
 
 Per-wave counts are in the ledger and in each country's CONTENTS entry.
 
@@ -1145,10 +1239,16 @@ Tests on the merge `e9da6d382` (round 2):
   `tests/test_schema_consistency.py`), with credentials, cold: 502 passed,
   0 failed.
 - The unit tier, all of `tests/` as the CI `unit-tests` job runs it
-  (credentials hidden): @@UNIT@@
+  (credentials hidden), at `9f7f5112c`: @@UNIT@@
 - Vocabulary and coverage matrix: 115 passed, 1 skipped.
-  `make docs-check`: 6 passed, and `mkdocs build --strict` clean.
-- Mutants: 33 of 33 killed (round 1's 18 that remain, and 15 for round 2).
+  `make docs-check` at `9f7f5112c`: 7 passed, and `mkdocs build --strict`
+  clean.
+- CI's three tests pass at the head. A fourth Senegal pin CI could not
+  see (2018-19 `mapping.py`, where the hook import now sits) is renewed
+  too. Round 1's runs were file selections, not the tier, which is why they
+  missed these.
+- Mutants: 33 of 33 data-free mutants killed (round 1's 18, and 15 for
+  round 2); round 1's five data mutants, rerun on the head: 4 of 5 killed, the fifth the equivalent mutant round 1 reported.
   `tests/test_consumption.py` is data-free; `tests/test_consumption_data.py`
   is `requires_s3`.
 
@@ -1209,34 +1309,44 @@ for it, about 29 cells, which moves every country's denominator.
 
 ## Merge note
 
-Merged with GitHub `development` at `568143654` (no conflicts). `git
-merge-tree --write-tree` of the head against every `sweep/*` branch on
-GitHub (2026-12-22, about 07:30): no conflicts with any of them.
+Merged with GitHub `development` at `568143654` (no conflicts). Since
+then `development` has moved to `dd2ed12a0` (PR #2244,
+`ethiopia-followup`). `git merge-tree --write-tree` of this head with it
+is clean; the one file both sides change is `lsms_library/data_info.yml`
+(#2244 adds `crop_code` under `crop_production`; this lane makes three
+`consumption` columns optional). Not merged here, and nothing was run on
+that combination. `git merge-tree` of the head against every `sweep/*`
+branch on GitHub (2026-12-22, about 08:30):
 
 | branch | head | files shared with this lane | conflicts |
 |---|---|---|---|
 | `agw-ehcvm-malawi` | `17fc3692f` | 9 | none |
 | `agw-framework-small` (#2235) | `fd40ed6ab` | 4 | none |
-| `agw-uganda` | `281fe4d21` | 1 | none |
+| `agw-participation-note` | `afeef9060` | 11 | **3**: `lsms_library/feature.py`, `tests/test_feature_attrs_carriers.py`, `tests/test_gh1136_roster_derived_attrs.py` |
+| `agw-uganda` | `e2eea5d07` | 1 | none |
 | `crop-disposition` | `79d073d93` | 9 | none |
 | `crop-kg` | `8d40ea702` | 8 | none |
-| `ethiopia-followup` | `59a212741` | 1 | none |
 | `missing-code-decisions` | `af2de5718` | 11 | none |
-| `tanzania-nps-plots` | `a6138b3a9` | 1 | none |
+| `tanzania-nps-plots` | `dfcf0b048` | 1 | none |
 
+- **`agw-participation-note` (GH #2211) adds the `farm_participation`
+  carrier.** It appends to the end of `feature._ATTRS_CARRIERS`, extends
+  the literals in `tests/test_feature_attrs_carriers.py`, and lists its key
+  in the gh1136 test's `NOT_CARRIED`, all at the anchors this lane uses
+  (the third file conflicts because of this lane's `NOT_CARRIED` entry for
+  CI 2). Resolution: **keep both entries in all three files.** This lane
+  looks its carrier up by name, so `consumption_harmonised` and
+  `farm_participation` can go in either order; the registry tests' list
+  literals and index assertions must then follow the order chosen.
 - **#2235 adds no carrier.** Its diff does not touch `feature.py`; the
   round-1 note was wrong to list it, and the review was right.
-- The carrier conflicts named in round 1 are on branches that are on the
-  shared mirror only, not on GitHub: `sweep/framework-20261220`
-  (`e87340a2c`, `valuation`), `sweep/framework-small-20261221`
-  (`ce831b4be`, `labels_collisions`) and
-  `sweep/agw-participation-note-20261221` (`47e1f564f`,
-  `farm_participation`). Each appends a carrier to the end of
-  `feature._ATTRS_CARRIERS` and extends the two literals in
-  `tests/test_feature_attrs_carriers.py`, as this lane does, so each still
-  conflicts with this lane in those two files. If one reaches GitHub: keep
-  every entry. This lane looks its carrier up by name, so
-  `consumption_harmonised` can go last in any order.
+- `ethiopia-followup` (`59a212741`) is merged into `development`
+  (#2244) and is dropped from the table.
+- Two branches carrying a carrier remain on the shared mirror only, not
+  on GitHub: `sweep/framework-20261220` (`e87340a2c`, `valuation`) and
+  `sweep/framework-small-20261221` (`ce831b4be`, `labels_collisions`).
+  Each conflicts with this lane in `feature.py` and
+  `tests/test_feature_attrs_carriers.py`, resolved the same way.
 
 Ledger: `.coder/ledger/sweep-agw-consumption-20261221.md`.
 
