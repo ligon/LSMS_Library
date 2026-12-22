@@ -170,10 +170,14 @@ def _ethiopia():
                                           '_ethiopia_crop_disposition_helpers')
 
 
+def _as_floats(series):
+    return pd.to_numeric(series, errors='coerce').astype('float64').to_numpy()
+
+
 def _floats(frame, col):
     if col is None:
         return None
-    return pd.to_numeric(frame[col], errors='coerce').astype('float64').to_numpy()
+    return _as_floats(frame[col])
 
 
 def _native(lab, col, other):
@@ -255,16 +259,14 @@ def _answers(spec, lab, num, helpers):
         flags = []
         if g is not None:
             # Ruling Q3 (b): crop_production's own function, so both tables add alike.
-            q = pd.to_numeric(helpers['derive_kilos_plus_grams'](num[u['qty']], num[u['g']]),
-                              errors='coerce').to_numpy(dtype='float64')
+            q = _as_floats(helpers['derive_kilos_plus_grams'](num[u['qty']], num[u['g']]))
             flags.append((KEY_KILOS_PLUS_GRAMS, np.nan_to_num(g) > 0))
         value = _floats(num, u['value'])
         if u.get('value_decimal'):
             decimal = _floats(num, u['value_decimal'])
             flags.append((KEY_BIRR_PLUS_DECIMAL, ~np.isnan(value) & (np.nan_to_num(decimal) > 0)))
-            value = pd.to_numeric(
-                helpers['derive_birr_plus_decimal'](num[u['value']], num[u['value_decimal']]),
-                errors='coerce').to_numpy(dtype='float64')
+            value = _as_floats(
+                helpers['derive_birr_plus_decimal'](num[u['value']], num[u['value_decimal']]))
         kg = _floats(num, u['kg'])
         if kg is not None:
             kg, withheld = derive_kgs_zero_withheld(_floats(num, u['qty']), kg)

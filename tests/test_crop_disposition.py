@@ -6,14 +6,19 @@ answered No (served as ``Quantity`` 0), a gate answered Yes with a blank amount,
 unknown-amount code, a blank and an answer that contradicts its gate.  Design:
 ``SkunkWorks/crop_disposition.org``.
 
-``TestResponses``, ``TestAssemble`` and ``TestRegistration`` need no microdata.
-``TestServedEHCVM2`` builds Mali and Burkina Faso 2021-22 (``requires_s3``) and pins the
-design note's counts, the sold identity against ``crop_production`` (I3), the
-unknown-is-never-zero rule (I4), the derived totals (I2) and #2015's filter counts.
+``TestResponses``, ``TestAssemble``, ``TestRegistration``, ``TestEthiopiaRegistration``
+and ``TestEthiopiaUnitFacts`` need no microdata.  ``TestServedEHCVM2`` builds Mali and
+Burkina Faso 2021-22 (``requires_s3``) and pins the design note's counts, the sold
+identity against ``crop_production`` (I3, the sale's crop state included), the
+unknown-is-never-zero rule (I4), the derived totals (I1, I2), #2015's filter counts, the
+section 4 overwrite recipe, and that mixed plots and unfinished crops are served and
+not derived.  ``TestServedEthiopia`` does the same for section 11, and ``TestFeature``
+assembles all three through ``Feature()`` and a parquet round trip.
 """
 from __future__ import annotations
 
 import warnings
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -345,6 +350,81 @@ class TestEthiopiaRegistration:
             assert "Derivation" not in _scheme(country)["crop_disposition"]
 
 
+ETHIOPIA_REGISTRY = ROOT / "countries" / "Ethiopia" / "_" / "derivations.yml"
+
+
+class TestEthiopiaUnitFacts:
+    """Ruling Q3 (b), 2026-12-21: section 11's kilos + grams and Birr + decimal are read
+    by crop_production's own functions (#1959 ruling A3), under sibling keys.  Round-1
+    finding 4 (b): a W2 "Kgs." 0 beside a positive or a blank quantity is no weight."""
+
+    @pytest.fixture(scope="class")
+    def ns(self):
+        return _ethiopia_namespace()
+
+    @pytest.fixture(scope="class")
+    def helpers(self):
+        from lsms_library import local_tools as tools
+        return tools.get_formatting_functions(
+            ROOT / "countries" / "Ethiopia" / "_" / "ethiopia.py", "_test_cd_ethiopia")
+
+    def test_keys_name_crop_productions_functions(self):
+        reg = yaml.safe_load(ETHIOPIA_REGISTRY.read_text(encoding="utf-8"))
+        for name, cols in (("kilos-plus-grams", ["Quantity"]), ("birr-plus-decimal", ["Value"])):
+            ours = reg[f"Ethiopia::crop_disposition::{name}"]
+            theirs = reg[f"Ethiopia::crop_production::{name}"]
+            assert ours["function"] == theirs["function"], name
+            assert ours["columns"] == cols
+            assert set(ours["waves"]) <= set(theirs["waves"])
+        kz = reg["Ethiopia::crop_disposition::kgs-zero-withheld"]
+        assert kz["columns"] == ["Quantity_kg"] and kz["waves"] == ["2013-14"]
+        assert kz["function"].endswith(".ethiopia_crop_disposition:derive_kgs_zero_withheld")
+        for name in ("kilos-plus-grams", "birr-plus-decimal", "kgs-zero-withheld"):
+            assert reg[f"Ethiopia::crop_disposition::{name}"]["inputs"].endswith(
+                f".ethiopia_crop_disposition:inputs_{name.replace('-', '_')}")
+
+    def test_a_kgs_zero_is_no_weight_beside_a_positive_or_blank_quantity(self, ns):
+        q = [5, np.nan, 0, 5, np.nan, 0, 0, np.nan]
+        k = [0, 0, 0, 2.5, 3, np.nan, 4, np.nan]
+        served, withheld = ns["derive_kgs_zero_withheld"](q, k)
+        assert withheld.tolist() == [True, True, False, False, False, False, False, False]
+        np.testing.assert_array_equal(served, [np.nan, np.nan, 0, 2.5, 3, np.nan, 4, np.nan])
+
+    def test_w1_answers_add_grams_and_the_birr_decimal(self, ns, helpers):
+        spec = ns["WAVES"]["2011-12"]
+        cols = {c for u in spec["uses"] for c in (u["qty"], u["g"], u["pct"], u["value"],
+                                                   u.get("value_decimal")) if c}
+        gates = {u["gate"] for u in spec["uses"] if u["gate"]}
+        num = pd.DataFrame({c: [np.nan] * 4 for c in sorted(cols)})
+        # sold: grams only; kilos and grams; kilos, a decimal beside a blank Birr; a "No".
+        num["ph_s11q03_a"] = [np.nan, 3.0, 7.0, np.nan]
+        num["ph_s11q03_b"] = [250.0, 500.0, 0.0, np.nan]
+        num["ph_s11q04_a"] = [100.0, 40.0, np.nan, np.nan]
+        num["ph_s11q04_b"] = [50.0, 0.0, 40.0, np.nan]
+        num["ph_s11q14_a"] = [np.nan, 0.0, 2.0, 1.0]
+        num["ph_s11q14_b"] = [0.0, 0.0, 300.0, np.nan]
+        lab = pd.DataFrame({g: [spec["yes"], spec["yes"], spec["yes"], spec["no"]]
+                            for g in sorted(gates)})
+        got = {a.use: a for a in ns["_answers"](spec, lab, num, helpers)}
+        sold, seed = got["sold"], got["seed"]
+        np.testing.assert_allclose(sold.quantity, [0.25, 3.5, 7.0, np.nan])
+        np.testing.assert_allclose(sold.quantity_g, [250.0, 500.0, 0.0, np.nan])
+        np.testing.assert_allclose(sold.value, [100.5, 40.0, np.nan, np.nan])
+        kpg, bpd = ns["KEY_KILOS_PLUS_GRAMS"], ns["KEY_BIRR_PLUS_DECIMAL"]
+        keys = [set(str(d).split("+")) if pd.notna(d) else set() for d in sold.derivation]
+        assert keys == [{kpg, bpd}, {kpg}, set(), set()]
+        # A grams box of 0 beside a blank kilos box stays blank (#1959: blank kilos is 0
+        # only beside positive grams).
+        np.testing.assert_allclose(seed.quantity, [np.nan, 0.0, 2.3, 1.0])
+        assert [pd.notna(d) for d in seed.derivation] == [False, False, True, False]
+
+    def test_the_hook_calls_the_functions(self):
+        text = ETHIOPIA_MODULE.read_text(encoding="utf-8")
+        assert "helpers['derive_kilos_plus_grams'](num[u['qty']], num[u['g']])" in text
+        assert ("helpers['derive_birr_plus_decimal'](num[u['value']], num[u['value_decimal']])"
+                in text)
+
+
 # ---------------------------------------------------------------------------
 # Data tier
 # ---------------------------------------------------------------------------
@@ -384,6 +464,19 @@ KEYED_ROWS = {
                      "Burkina_Faso::crop_disposition::emc-plate-kg": 4},
 }
 SALE_KG_KEYS = ("::crop_disposition::sold-kg-estimate", "::crop_disposition::emc-plate-kg")
+# Round-1 finding 4 (a): a coded sale's kilograms follow crop_production's (#1711): a 0 is
+# NA (Burkina's 2 beside a sold 9999); a positive recorded kilogram stays, keyed.
+CODED_WITH_KG = {"Mali": 0, "Burkina_Faso": 1}
+# Section 4: derived rows (harvest-from-dispositions) that carry the crop's sale, which
+# dropping the row would drop.  Burkina's set holds on both sides of #2202's withhold.
+SALES_ON_DERIVED = {"Mali": {716}, "Burkina_Faso": {866}}
+# (household-crops with such s16c lines, of them served here, their positive use rows):
+# unfinished = a line not finished; mixed = several lines, some recording a quantity and
+# some not.  Neither is ever derived.
+PLOT_CLASSES = {
+    "Mali": {"unfinished": None, "mixed": None},
+    "Burkina_Faso": {"unfinished": None, "mixed": None},
+}
 
 
 def _key_counts(series):
@@ -436,7 +529,7 @@ class TestServedEHCVM2:
         assert set(flat["t"]) == {"2021-22"}
 
     def test_I4_unknown_never_a_number(self, served):
-        _, _, flat, _ = served
+        country, _, flat, cp = served
         unknown = flat["Response"].isin(["coded", "gate-yes-blank", "blank"])
         assert flat.loc[unknown, "Quantity"].isna().all()
         gate_no = flat["Response"].eq("gate-no")
@@ -447,6 +540,16 @@ class TestServedEHCVM2:
         assert (flat.loc[gate_no & sold, "Value"] == 0).all()
         assert flat.loc[gate_no, "Quantity_kg"].isna().all()
         assert flat.loc[~sold, ["Value", "Quantity_kg"]].isna().all().all()
+        coded = flat["Response"].eq("coded")
+        assert not (flat.loc[coded, "Quantity_kg"] == 0).any()
+        assert int(flat.loc[coded, "Quantity_kg"].notna().sum()) == CODED_WITH_KG[country]
+        with_kg = coded & flat["Quantity_kg"].notna()
+        assert flat.loc[with_kg, "Derivation"].astype("string").str.contains(
+            "::crop_disposition::sold-kg-estimate", regex=False).all()
+        # crop_production serves no sale at a "No" (Value_sold NA); here it is worth 0.
+        at = flat.loc[gate_no & sold, ["i", "crop"]].merge(cp, on=["i", "crop"])
+        assert at[["Value_sold", "Quantity_sold"]].isna().all().all()
+        assert at[["i", "crop"]].drop_duplicates().shape[0] == int((gate_no & sold).sum())
 
     def test_I3_sold_identity(self, served):
         country, _, flat, cp = served
@@ -465,6 +568,13 @@ class TestServedEHCVM2:
         assert same(m["Value_sold"], m["Value"])
         ua, ub = m["Unit_sold"].astype("string"), m["u_cd"].astype("string")
         assert ((ua == ub).fillna(False) | (ua.isna() & ub.isna())).all()
+        # The sale's crop state is the sale's own (s16dq05d), as crop_production serves it.
+        for a, b in (("Condition_sold", "condition_cd"),
+                     ("condition_sold_native", "condition_native_cd")):
+            sa, sb = m[a].astype("string"), m[b].astype("string")
+            assert ((sa == sb).fillna(False) | (sa.isna() & sb.isna())).all(), \
+                m.loc[~((sa == sb).fillna(False) | (sa.isna() & sb.isna())), ["i", "crop", a, b]]
+        assert m["condition_cd"].notna().any()
         # Ruling Q1: the sale's kilograms are crop_production's, exactly.
         assert same(m["Quantity_sold_kg"], m["Quantity_kg_cd"]), \
             m[["i", "crop", "Quantity_sold_kg", "Quantity_kg_cd"]]
@@ -508,6 +618,40 @@ class TestServedEHCVM2:
         # Whatever crop_production does, the unknown stock is never a zero here.
         stock = flat[flat["use"].eq("stored") & flat["Response"].eq("gate-yes-blank")]
         assert stock["Quantity"].isna().all()
+
+    def test_I1_one_derived_row_and_one_sale_per_crop(self, served):
+        _, _, _, cp = served
+        derived = _derived(cp)
+        assert not cp.loc[derived].duplicated(["t", "i", "crop"]).any()
+        assert not cp.loc[cp["Quantity_sold"].notna()].duplicated(["t", "i", "crop"]).any()
+
+    def test_section_4_overwrite_recipe(self, served):
+        """A caller's own one-unit sum, written by the recipe, reproduces the served
+        totals; a different total moves Quantity on the derived rows only, once each,
+        and no sale.  Dropping those rows instead would drop the sales they carry."""
+        country, _, flat, cp = served
+        derived = _derived(cp)
+        pos = flat[flat["Response"].eq("reported") & (flat["Quantity"] > 0)]
+        totals = pos.groupby(["t", "i", "crop"])[["Quantity"]].sum()
+        pd.testing.assert_frame_equal(overwrite_derived_total(cp, totals), cp,
+                                      check_exact=False)
+        moved = _moved_cells(overwrite_derived_total(cp, totals * 2), cp)
+        assert moved == {"Quantity": int((derived & cp["Quantity"].notna()).sum())}
+        assert int((derived & cp["Quantity_sold"].notna()).sum()) in SALES_ON_DERIVED[country]
+        # A crop the caller has no total for keeps its served total.
+        some = totals.iloc[: len(totals) // 2]
+        moved = _moved_cells(overwrite_derived_total(cp, some * 2), cp)
+        assert moved["Quantity"] < int(derived.sum())
+
+    def test_mixed_plots_and_unfinished_crops_are_present_and_not_derived(self, served):
+        """#2015's acceptance: a crop with an unfinished s16c line, or with several lines
+        some of which record a quantity, is served here use by use, and crop_production
+        never derives its harvest from these uses."""
+        country, c, flat, cp = served
+        got = plot_class_counts(_s16c_lines(country, c), flat, cp)
+        assert all(v[1] > 0 and v[2] > 0 for v in got.values()), got
+        assert {k: v[3] for k, v in got.items()} == {"unfinished": 0, "mixed": 0}
+        assert {k: v[:3] for k, v in got.items()} == PLOT_CLASSES[country]
 
     def test_2015_filter_counts(self, served):
         country, c, flat, _ = served
@@ -701,4 +845,67 @@ def _s16c_lines(country, c):
             os.chdir(cwd)
     walk = c.updated_ids.get("2021-22", {})
     out["i"] = out["i"].map(lambda x: walk.get(x, x))
+    return out
+
+
+def _derived(cp):
+    return cp["Derivation"].astype("string").str.contains(
+        "harvest-from-dispositions", regex=False).fillna(False).to_numpy(dtype=bool)
+
+
+def overwrite_derived_total(cp, totals):
+    """SkunkWorks/crop_disposition.org section 4, the recipe for a caller's own total of
+    a crop that crop_production derives from these dispositions (EHCVM-2):
+
+    1. select the ONE row of the (t, i, crop) whose ``Derivation`` carries
+       ``harvest-from-dispositions``;
+    2. overwrite its ``Quantity`` there (and ``Quantity_kg``, where ``totals`` has it);
+    3. leave the sale columns as they are.
+
+    Never drop the row: it carries the crop's sale wherever there is one (Mali 716,
+    Burkina Faso 866 rows).  ``cp`` is ``crop_production`` with its index reset;
+    ``totals`` is indexed (t, i, crop).  A crop with no total keeps its served one."""
+    derived = _derived(cp)
+    key = pd.MultiIndex.from_frame(cp[["t", "i", "crop"]].astype("string"))
+    if pd.Index(key[derived]).duplicated().any():
+        raise ValueError("more than one derived row for a crop (I1)")
+    totals = totals.copy()
+    totals.index = pd.MultiIndex.from_frame(
+        totals.index.to_frame(index=False).astype("string"))
+    hit = derived & np.asarray(key.isin(totals.index))
+    out = cp.copy()
+    new = totals.reindex(key[hit])
+    for col in totals.columns:
+        out.loc[hit, col] = new[col].to_numpy()
+    return out
+
+
+def _moved_cells(a, b):
+    out = {}
+    for col in b.columns:
+        x, y = a[col], b[col]
+        same = (x == y).fillna(False).to_numpy(dtype=bool) | (x.isna() & y.isna()).to_numpy()
+        if (~same).any():
+            out[col] = int((~same).sum())
+    return out
+
+
+def plot_class_counts(lines, flat, cp):
+    """{class: (household-crops, of them served here, their positive use rows, of them
+    derived in crop_production)} for #2015's unfinished crops (an s16c line not finished)
+    and mixed plots (several s16c lines, some recording a quantity and some not)."""
+    g = lines.groupby(["i", "crop"]).agg(
+        n=("recorded", "size"),
+        done=("finished", lambda s: bool((s == "Oui").all())),
+        some=("recorded", "any"), every=("recorded", "all"))
+    kinds = {"unfinished": ~g["done"], "mixed": (g["n"] > 1) & g["some"] & ~g["every"]}
+    records = flat.groupby(["i", "crop"]).size().index
+    pos = flat[(flat["Quantity"].fillna(0) > 0)].groupby(["i", "crop"]).size()
+    derived = pd.MultiIndex.from_frame(cp.loc[_derived(cp), ["i", "crop"]])
+    out = {}
+    for kind, mask in kinds.items():
+        pairs = g.index[mask.to_numpy(dtype=bool)]
+        present = pairs.intersection(records)
+        out[kind] = (len(pairs), len(present), int(pos.reindex(present).fillna(0).sum()),
+                     int(present.isin(derived).sum()))
     return out

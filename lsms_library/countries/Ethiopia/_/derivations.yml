@@ -638,8 +638,12 @@ Ethiopia::crop_disposition::kilos-plus-grams:
         evidence and ruling this entry shares
       basis: variable-label
       evidence: >-
-        sect11_ph_w1 ph_s11q10_b "How much [Crop] given out as gifts ... (Grams)" and the
-        other _b labels; Ethiopia::crop_production::kilos-plus-grams; ruling Q3 (b) of the
+        sect11_ph_w1 ph_s11q12_b "How much of the harvest [Crop] was used for animal feed?
+        (Grams)", ph_s11q14_b "How much of the harvested [Crop] was saved for seed?
+        (Grams)", ph_s11q19_b "How much of the harvested [Crop] is being stored by your
+        HH? (Grams)" (the other W1 _b labels end alike); sect11_ph_w2 ph_s11q19_b "Amt. of
+        harvest [CROP] being stored by your household- grams".  Released values whole
+        numbers below 1,000 (W1 max 600-980, W2 990).  Ruling Q3 (b) of the
         crop_disposition lane, 2026-12-21.
   validated_against: >-
     tests/test_crop_disposition.py (the sale's kilograms equal crop_production's on every
