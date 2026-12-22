@@ -699,7 +699,8 @@ MENAGE 10, field 6, parcel 2; estimate 15,000 m^2), served until now as a
 others never reached a served value (the rule does not read GPS on an
 unmeasured parcel). The builder raises on a 999 in the 2014-15 GPS field only
 (`ECVMA_GPS_CODES`). **Curated decisions in the corpus: 36** (30 + 6); with
-missing-code-decisions' 155 the second merger sets **161**.
+missing-code-decisions' 155 the second merger sets **161** (their count is
+156 at `39b0ff367`, re-read later on 2026-12-22, so **162**: §12k).
 
 ### §12b `PlotCertificate` (`0782580e1`)
 
@@ -969,20 +970,57 @@ On the merged tree (node, private roots, BLAS pinned, `LSMS_BUILD_WORKERS=1`):
   state). The two runs' failure sets do not overlap except
   `TestCachePopulation`. Rerun of those eight files on the merge, empty
   roots, after space returned (steps `agwn-r3rerun-2674e2434`,
-  `agwn-r3rerunb-2674e2434`): **499 passed, 1 failed** (293 + 206); the one is
+  `agwn-r3rerunb-2674e2434`): **499 passed, 1 failed, 2,738 skipped** (293 +
+  206 passed; every skip is in the first set, and the same 2,738 skip at
+  development); the one is
   `TestCachePopulation::test_at_least_one_country_has_cached_data`, which
   needs a warm root and fails identically at development `568143654` (step
-  `agwn-r3rerun-568143654`: 293 passed, the same 1 failed). Afterwards I
-  removed my three finished wide-run data roots (19 GB each; `/local` 80%
-  used, 172 GB free).
+  `agwn-r3rerun-568143654`: 293 passed, 2,738 skipped, the same 1 failed).
+  Checked by test id from the three `junit.xml` files, not by totals: 33 ids
+  failed or errored in either wide run; in the reruns 32 of them passed (none
+  skipped) and the 33rd is `TestCachePopulation`.
+
+  The final head `bb31771e7` changes only ledger and Niger `CONTENTS.org`
+  text over the tested merge. Nine files that open a country's
+  `CONTENTS.org` or carry this lane's curated count, run at `bb31771e7`,
+  empty root (step `agwn-r3cont-bb31771e7`: `test_ehcvm_7day`,
+  `test_no_build_input_in_contents_org`, `test_no_c1_controls_in_curated_labels`,
+  `test_categorical_mapping_resolution`, `test_cache_hash_invalidation`,
+  `test_catalog`, `test_niger_2014_15_extension_key`,
+  `test_gh2187_niger_ecvma_plot_features`, `test_gh1983_review_fixes`):
+  **513 passed, 3 skipped** (the two warm-gated #2187 served tests, which
+  passed warm at the merge, and the import-root assertion that needs
+  `LSMS_EXPECTED_ROOT`).
+
+  **Node incident, for the other lanes on n0228.** My two wide runs wrote
+  about 19 GB each into `/local/job43595150/data/` while other lanes were
+  building, and `/local` filled. Step times (`sacct`): `agwn-r3wide` 06:13 to
+  10:07, `agwn-r3wide8` 07:25 to 09:32 (2026-12-22, PST). A step of another
+  lane on n0228 that failed with ENOSPC, "database or disk is full" or a
+  timeout between about 07:25 and 09:32 (at the outside 06:13 to 10:21) may
+  owe it to this, not to its code. At 10:21 I removed the two roots and an
+  older one of mine (`agwn-wide-23ed12bbf`, 19 GB): `/local` 80% used, 172 GB
+  free. My older roots still on the node: about 56 GB of data roots
+  (`agwn-fs-*`, `agwn-tf-*`, `agwn-ws-*-combo`), about 1.3 GB per work
+  clone, and the 1.5 GB of measurement pickles in `meas-agwn/`.
+
+  **CPU cap.** From 09:36 to 10:07, and for 13 s at 10:09, my steps held 13
+  CPUs against the lane's 12: `agwn-r3wide` (4), the two reruns (4 + 4) and a
+  1-CPU `df`/`du` step I had started at 09:33 and stopped at 10:09.
 
 Merge-tree (read-only, `git merge-tree --write-tree`) of `2674e2434` against
 the 44 other `origin/sweep/*` branches committed since 2026-12-19: clean
 except
-- `missing-code-decisions-20261221` (`af2de5718`): `tests/test_gh1983_review_fixes.py`,
-  the count line only (theirs 155, ours 36; the second merger sets 161);
+- `missing-code-decisions-20261221` (`124512f18` at that time):
+  `tests/test_gh1983_review_fixes.py`, the count line only (theirs 155,
+  ours 36);
 - `followups-20261219`, `review-followups-20261219` and `framework-20261220`,
   which conflict with development `568143654` itself (rc 1 against it too).
+
+Re-run at `bb31771e7` (the final head) against the 48 other sweep branches
+committed since 2026-12-19: the same four, and nothing else.
+missing-code-decisions is now `39b0ff367` (count line 156, line 391); the
+other three still conflict with development `568143654` itself.
 
 
 ### §12k Stop-questions for the coordinator (round 3)
@@ -1003,8 +1041,10 @@ except
    [6])`, `main.isin(water + [6])`, `second.isin(water + [5])`) plus the three
    test rows the mutants `irr-2011-rain-autre-true`,
    `irr-2014-main-autre-true` and `irr-2014-second-autre-true` pin.
-2. **Count pin.** 36 here; missing-code-decisions (`124512f18`, re-read
-   2026-12-22) has 155 and has not landed; the second merger sets 161.
+2. **Count pin.** 36 here; missing-code-decisions has not landed. Its count
+   line moved during the session: 155 at `af2de5718` and `124512f18`, **156 at
+   `39b0ff367`** (`tests/test_gh1983_review_fixes.py:391`, re-read at the end
+   of round 3), so the second merger sets **162** (156 + 6), not 161.
 3. **The two issue drafts** (§12d tier C, §12e tier B) are for the
    coordinator to file; neither duplicates an open issue (read-only searches,
    2026-12-22: #1531 covers EHCVM GPS units in Togo, Benin and Guinea-Bissau
@@ -1013,6 +1053,20 @@ except
    `s16aq47`, `s16aq09a/b`); the `MeasuredArea` maxima (776.29, 37.73) from
    `out/agwn-m2-ner/ner_extra2.json` (round 2; the EHCVM rows are unchanged
    since).
+4. **Development has moved.** GitHub `development` is `98a72e59d` (`git
+   ls-remote`, 2026-12-22 about 10:20; PRs #2244 Ethiopia follow-up and #2235
+   AgW framework-small, 25 commits); the merge commit `2674e2434` is of
+   `568143654`. `git merge-tree --write-tree 98a72e59d bb31771e7`: clean.
+   It touches this lane's tables: #2184 serves Nigeria's
+   `people_last7days` work flags `boolean` by a canonical cast in
+   `data_info.yml` (no Nigeria file changes), and it edits
+   `tests/test_a5_sale_above_harvest.py` (Nigeria `crop_production`),
+   `country.py` and `transformations.py`. Not re-merged and not tested
+   together: the brief asked for one merge of `31eea084a` or later, and that
+   is done. Say if a second merge and a Nigeria rerun are wanted.
+5. **Node incident**: §12j. Other lanes' n0228 failures between 07:25 and
+   09:32 may be my disk use; I ran 13 CPUs for 31 minutes against a cap of
+   12.
 
 ## Draft PR body (unposted)
 
@@ -1157,13 +1211,18 @@ BLAS pinned, --dist=loadfile):
   8 xfailed.  The node's shared /local disk filled during the run; every
   failure and error but one shows ENOSPC, "database or disk is full" or a
   subprocess timeout.  Those eight files rerun on the merge once space
-  returned: 499 passed, 1 failed.  The one (test_table_structure
+  returned: 499 passed, 1 failed, 2,738 skipped; by test id, each of the 33
+  ids that failed or errored in either wide run passed, except the one.
+- At the final head (ledger and CONTENTS text only over the merge), the nine
+  files that read a CONTENTS.org or pin the curated count: 513 passed,
+  3 skipped (the two warm-gated served tests and an opt-in import check).  The one (test_table_structure
   TestCachePopulation, "at least one country has cached data") needs a warm
   root and fails identically at development 568143654.
 
 Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
-decisions) is 36 here (30 + 6).  The missing-code-decisions lane sets 155
-and has not landed; the counts add, so whichever merges second sets 161.
+decisions) is 36 here (30 + 6).  The missing-code-decisions lane sets 156
+(at 39b0ff367) and has not landed; the counts add, so whichever merges
+second sets 162.
 This PR leaves its line at its own count.
 
 ### Open question (the coordinator's call)
@@ -1194,7 +1253,7 @@ Irrigated 2011-12 599 / 6,034 / 31 -> 630 / 6,034 / 0, 2014-15
   generated snapshot); #2184's Nigeria CONTENTS paragraph needs trimming by
   whichever merges second.
 
-Merge-tree (read-only) of the merged head against the 44 other sweep
+Merge-tree (read-only) of the final head against the 48 other sweep
 branches committed since 2026-12-19: clean except missing-code-decisions
 (the count line above) and followups-20261219, review-followups-20261219 and
 framework-20261220, which conflict with development 568143654 itself.
