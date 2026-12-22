@@ -5772,6 +5772,6 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   9,997 / 9,998 "unrelated values"; the ruling decides them.
 - Exposed, not decoded: with the maxima decoded, 98 becomes the maximum of
   2011-12 =cultivation_records.as03bq05= (1 cell) and 998 of 2011-12
-  =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them;
-  the ruling named the 2026-12-21 queue, which does not (ledger
-  =sweep-missing-code-decisions-20261221= §6).
+  =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them.
+  The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
+  decodes them, and they are an exception in GH #2161's residual.
