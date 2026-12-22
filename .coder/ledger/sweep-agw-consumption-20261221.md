@@ -505,7 +505,9 @@ Commits on `sweep/agw-consumption-20261221` (base `8034b77db`):
 | `6ce8a5208` | `harmonise`: the dead empty-frame guard removed (a surviving mutant) |
 | `e486cd2ec` | this ledger: tests, mutants, merge-tree, drafts |
 | `de45e4258` | test: the nine-country `Feature('consumption')` call native as well as harmonised |
-| (final) | this ledger: final measurements |
+| `f6e9de04b` | this ledger: final measurements |
+| `a8d1220b0` | two hunks moved clear of `crop-disposition` and `framework-small` (merge-tree), no behaviour change |
+| (last) | this ledger: the `a8d1220b0` checks (hashes 0 moved, 163 tests passed) |
 
 
 ### What changed from the design above, and why
@@ -647,6 +649,7 @@ in `.../out/agwc-*`.
 | `ae8eab13a` -> `04bb4dcfb` | 193, the 8 EHCVM countries | 364 | 0 | 0 |
 | **base -> `04bb4dcfb` (final code)** | **211 of 567** | **746 of 2,370** | **0 of 45** | **9 of 38** |
 | `04bb4dcfb` -> `6ce8a5208` (the CONTENTS entries, the ledger, the `harmonise` guard) | 0 | 0 | 0 | 0 |
+| `6ce8a5208` -> `a8d1220b0` (the two hunks moved for merge-tree) | 0 of 567 | 0 of 2,370 | 0 of 45 | 0 of 38 |
 | positive control: no-op statement in `melt_aggregates` at `ae8eab13a` | 211 | 746 | 0 | 9 |
 | negative control: no-op statement in `harmonise` at `ae8eab13a` | 0 | 0 | 0 | 0 |
 
@@ -710,6 +713,10 @@ All runs used `--dist=loadfile` with an explicit `-n`, BLAS pinned and
   `test_feature_attrs_carriers`, `test_gh1911_feature_gated_kwargs`,
   `test_schema_consistency`, `test_currency`, `test_derivations` (with its
   `requires_s3` tests) and `test_feature_vocabulary`.
+- **At `a8d1220b0`, after the two hunks moved for merge-tree**
+  (`agwc-mut2/t-a8d1220b0.log`, `-n 3`): `test_consumption`,
+  `test_consumption_data`, `test_feature_vocabulary` and `test_derivations`
+  give 163 passed, 0 failed.
 - **The lane's suites, at `def134f0e`** (`mine-d13.log`): 558 passed, 0
   skipped. The suites are `test_consumption`, `test_consumption_data`
   (`requires_s3`, 9 countries), `test_feature_attrs_carriers`,
@@ -798,16 +805,25 @@ conflict. Conflicts found and removed:
   Fixed by moving the serve hook to the top of the finisher.
 - `plot-labor-keys`: end of file in `derivations.yml`. Fixed by moving
   the entries.
+- `crop-disposition` (after a fetch late in the session): the
+  `Feature Vocabulary` line after `community_prices`. Fixed by listing
+  `consumption` before it (`a8d1220b0`).
+- `framework-small` (the same fetch): the branch after `food_expenditures`
+  in `_attach_table_derivations`. Fixed by making the consumption branch
+  its own `if`, ahead of it (`a8d1220b0`).
 
 What remains cannot be avoided:
-- **`framework-20261220`** and **`agw-participation-note-20261221`** both
-  append a carrier at the end of `feature._ATTRS_CARRIERS`, as this lane
-  does. They also extend the two literals in
-  `tests/test_feature_attrs_carriers.py`.
+- **`framework-20261220`**, **`framework-small-20261221`** and
+  **`agw-participation-note-20261221`** each append a carrier at the end of
+  `feature._ATTRS_CARRIERS`, as this lane does (`valuation`,
+  `labels_collisions` and `farm_participation`). Each also extends the two
+  literals in `tests/test_feature_attrs_carriers.py`.
   - Resolution: keep every entry.
-  - Each of those two branches asserts its own carrier at index 12, so they
-    also conflict with each other, and whichever lands second must move its
-    index.
+  - Each of those three branches asserts its own carrier at index 12, so
+    they also conflict with one another, and every one that lands after the
+    first must move its index.
+  - Moving this lane's carrier off the end would not help: it would
+    shift theirs past index 12 with no textual conflict to say so.
   - This lane finds its carrier by name, so `consumption_harmonised` can
     go last.
 - **`crop-kg-20261221`** reports conflicts in `AGENTS.md` and
@@ -952,13 +968,14 @@ for it, about 29 cells, which moves every country's denominator.
 This lane appends a carrier to the end of `feature._ATTRS_CARRIERS` and
 extends the two literals in `tests/test_feature_attrs_carriers.py` (the
 ordered name list and the captured-key set). Two sibling lanes do the
-same: `sweep/framework-20261220` (`valuation`) and
+same: `sweep/framework-20261220` (`valuation`),
+`sweep/framework-small-20261221` (`labels_collisions`) and
 `sweep/agw-participation-note-20261221` (`farm_participation`). Each pair
 therefore conflicts on those lines.
 - To resolve, keep every entry.
-- Each sibling asserts its own carrier at index 12, so the two siblings
-  also conflict with each other: whichever lands second must move its
-  index assertion.
+- Each sibling asserts its own carrier at index 12, so the siblings also
+  conflict with one another: every one that lands after the first must
+  move its index assertion.
 - This lane looks its carrier up by name, so `consumption_harmonised` can
   go last in any order.
 
