@@ -33,6 +33,7 @@ MANIFEST = [
     ('Burkina_Faso', '2021-22/Data/Panel/s16b_me_bfa2021.dta', 's16bq03a', {9999: 5}),
     ('Burkina_Faso', '2014/Data/emc2014_p1_biensdurables_27022015.dta', 'pm4', {999999: 1, 9999: 1, 999: 2}),
     ('Burkina_Faso', '2014/Data/emc2014_p1_biensdurables_27022015.dta', 'pm5', {999999: 1, 999: 3}),
+    ('Burkina_Faso', '2014/Data/emc2014_p1_biensdurables_27022015.dta', 'pm2', {999: 40}),
     ('Burkina_Faso', '2018-19/Data/s12_me_bfa2018.dta', 's12q08', {9999: 1}),
     ('Togo', '2021-22/Data/s12_me_tgo2021.dta', 's12q09', {9999: 1}),
     ('Senegal', '2021-22/Data/s16b_me_sen2021.dta', 's16bq07a', {9999: 4}),

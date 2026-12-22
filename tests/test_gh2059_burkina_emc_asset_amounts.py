@@ -2,7 +2,9 @@
 
 Maintainer ruling 2026-12-21: exactly 9,999,999 in ``pm4`` (purchase price)
 and ``pm5`` (resale value) is missing, tier B; ``pm3`` (years) and ``pm2``
-(quantity) are left alone.  Burkina_Faso/_/missing_codes.yml.
+(quantity) are left alone.  Burkina_Faso/_/missing_codes.yml.  A later ruling
+the same day put ``pm2`` under GH #2161, which decodes its 999 (40 cells);
+``pm3`` stays served.
 """
 import numpy as np
 import pandas as pd
@@ -38,13 +40,17 @@ def test_exactly_9999999_in_the_two_amounts_is_decoded():
     # 9,999 is not a listed code and stays.
     assert out.pm4.isna().tolist() == [True, True, True, False, False, True]
     assert out.pm5.isna().tolist() == [True, False, True, False, True, False]
-    # Neighbours, the quantity and the age stay.
+    # Neighbours and the age stay.  The quantity's 999 is GH #2161's
+    # (maintainer ruling 2026-12-21: #2161 governs pm2); its other values stay.
     assert out.pm4[3:5].tolist() == [9999998., 10000000.]
     assert out.pm5[3] == 9999.
-    for col in ('pm1', 'pm2', 'pm3'):
+    for col in ('pm1', 'pm3'):
         pd.testing.assert_series_equal(out[col], raw[col])
+    assert out.pm2.isna().tolist() == [True, False, True, False, False, False]
+    assert out.pm2[~out.pm2.isna()].tolist() == [1., 2., 1., 3.]
     got = sorted((r['variable'], r['code'], r['cells'], r['tier']) for r in reports)
-    assert got == [('pm4', 999999, 1, 'B'), ('pm4', 9999999, 3, 'B'), ('pm5', 9999999, 2, 'B')]
+    assert got == [('pm2', 999, 2, 'B'), ('pm4', 999999, 1, 'B'), ('pm4', 9999999, 3, 'B'),
+                   ('pm5', 9999999, 2, 'B')]
     pd.testing.assert_frame_equal(raw, _items())
 
 
@@ -78,5 +84,9 @@ def test_held_file_counts():
         other = ~hit & ~native[col].isin(shorter[col])
         pd.testing.assert_series_equal(served[col][other], native[col][other])
     assert int((native.pm4.eq(9999999) & native.pm5.eq(9999999)).sum()) == 155
-    for col in ('pm2', 'pm3'):
-        pd.testing.assert_series_equal(served[col], native[col])
+    pd.testing.assert_series_equal(served['pm3'], native['pm3'])
+    # pm2 = 999 is GH #2161's (40 cells); every other quantity is served as stored.
+    coded = native['pm2'].eq(999)
+    assert int(coded.sum()) == 40
+    assert served['pm2'][coded].isna().all()
+    pd.testing.assert_series_equal(served['pm2'][~coded], native['pm2'][~coded])

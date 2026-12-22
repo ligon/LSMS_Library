@@ -5491,8 +5491,9 @@ lines carry it in both fields.  It goes with =pm3= = 99 (22 lines with
 both amounts, six with one) and =pm2= = 999 (three with both, five with
 one).  No value label on either field names a reason.
 
-=pm3= (years) and =pm2= (quantity) are not decided by this ruling and are
-served as recorded.  The shorter all-nine amounts in =pm4= and =pm5=
+=pm3= (years) and =pm2= (quantity) are not decided by this ruling.  =pm3=
+is served as recorded; =pm2= = 999 is decoded under GH #2161 (below), which the
+maintainer ruled on 2026-12-21 governs =pm2=.  The shorter all-nine amounts in =pm4= and =pm5=
 (999,999, 9,999 and 999) are a separate decision (GH #2161, below).
 Native reads (=get_dataframe(..., missing_codes=False)=) still return
 9,999,999.
@@ -5531,14 +5532,18 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
 | =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm4= | 999 | =assets.Purchase Price= | 2014 | 2 |
 | =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm5= | 999,999 | =assets.Value= | 2014 | 1 |
 | =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm5= | 999 | =assets.Value= | 2014 | 3 |
+| =2014/Data/emc2014_p1_biensdurables_27022015.dta= | =pm2= | 999 | =assets.Quantity= | 2014 | 40 |
 | =2018-19/Data/s12_me_bfa2018.dta= | =s12q08= | 9,999 | =assets.Purchase Price= | 2018-19 | 1 |
 
 - =pm4= / =pm5= (EMC 2014): these are the shorter all-nine values (999,999,
   9,999 and 999 in =pm4=; 999,999 and 999 in =pm5=), beside the 9,999,999 of
   GH #2059 above.  =pm5= 9,999 is not in the queue and is not decoded.
-- =pm2= 999 (queue rank 12, =assets.Quantity= 2014) is NOT decoded: the GH #2059
-  ruling says to leave =pm2= alone, and this ruling would decode it.  It waits for
-  the maintainer (ledger §6).
+- =pm2= 999 (queue rank 12, =assets.Quantity= 2014; 40 cells, the variable's
+  maximum, next below 500) is decoded.  The GH #2059 ruling said to leave =pm3= and
+  =pm2= alone, and this ruling decodes every non-age candidate; the maintainer ruled
+  on 2026-12-21 that the #2161 ruling governs =pm2=, overriding #2059's "leave
+  pm3/pm2 alone" for =pm2=.  =pm3= (years of possession, an age of the good) stays
+  served, as recorded.
 - =SourceRow= (ranks 218-222, 229) is a row position the library writes, not a
   survey value.  Not decoded.
 - 2018-19 =s12q08= 9,999 is the "control" of GH #2062 (the entry above says it is

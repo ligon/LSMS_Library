@@ -38,7 +38,8 @@ decisions:
 
   # EMC 2014 durable goods, purchase price (pm4) and resale value (pm5)
   # (GH #2059, maintainer ruling 2026-12-21): exactly 9,999,999 is missing.
-  # The age (pm3) and the quantity (pm2) are not decided by this ruling.
+  # The age (pm3) and the quantity (pm2) are not decided by this ruling
+  # (pm2 is decoded below, under GH #2161; pm3 stays served).
   - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
     variable: pm4
     codes: [9999999]
@@ -142,6 +143,20 @@ decisions:
         locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
       - kind: documentation
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 146: assets.Value 2014, 999,999 on 1 of 50,382 served cells (column maximum 9,999,999, next below 975,000, 0.02% of the column-wave total); 1 in the source variable; rank 223: assets.Value 2014, 999 on 3 of 50,382 served cells (column maximum 9,999,999, next below 800, 0.00% of the column-wave total); 3 in the source variable"
+      - kind: documentation
+        locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  # pm2 (quantity): the GH #2059 ruling said to leave pm2 alone; the
+  # maintainer ruled 2026-12-21 that #2161 governs pm2.  pm3 (age) stays served.
+  - file: 2014/Data/emc2014_p1_biensdurables_27022015.dta
+    variable: pm2
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 that #2161 governs pm2, overriding GH #2059's 'leave pm3/pm2 alone' for pm2 (pm3 stays served)"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 12: assets.Quantity 2014, 999 on 40 of 50,419 served cells (column maximum 999, next below 500, 30.24% of the column-wave total); 40 in the source variable"
       - kind: documentation
         locator: "Burkina_Faso/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
   - file: 2018-19/Data/s12_me_bfa2018.dta
