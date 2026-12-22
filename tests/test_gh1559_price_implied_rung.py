@@ -340,6 +340,27 @@ def test_a_catch_all_unit_is_never_priced():
     assert by.to_dict() == {"Malawi": 0, "Tanzania": 6}
 
 
+def test_a_listed_country_is_judged_by_its_own_list_only():
+    """In a Feature frame a country on the list is judged by ITS labels, not
+    by every country's: Mali's catch-all ``Autre`` names a unit in Malawi's
+    vocabulary only by coincidence, and Mali's cart ``Charretée`` is no
+    exemption for Malawi."""
+    def pair(unit, kg):
+        return _frame(_unit_market(unit, kg) + _unit_harvests(unit))
+    feat = pd.concat({"Malawi": pair("Autre", 3.0), "Mali": pair("Autre", 3.0)},
+                     names=["country"])
+    g = harvest_kg_factors(feat, price_implied=True)
+    by = g["KgFactorSource"].groupby(level="country").agg(lambda x: (x == "price_implied").sum())
+    assert by.to_dict() == {"Malawi": 6, "Mali": 0}
+    carts = pd.concat({"Malawi": pair("Charretée", 400.0), "Mali": pair("Charretée", 400.0)},
+                      names=["country"])
+    c = harvest_kg_factors(carts, price_implied=True)
+    by = c["KgFactorSource"].groupby(level="country").agg(lambda x: (x == "price_implied").sum())
+    assert by.to_dict() == {"Malawi": 0, "Mali": 6}
+    r = c["kg_price_refused_reason"].xs("Malawi", level="country").dropna()
+    assert set(r) == {"above_max"} and len(r) == 6
+
+
 def test_a_catch_all_is_refused_before_its_refused_weight():
     rows = _unit_market("Autre", 3.0) + [
         _row("bad", "Autre", q=2.0, factor=1000.0), _row("ok", "Autre", q=2.0)]
