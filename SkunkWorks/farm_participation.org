@@ -7,7 +7,7 @@
 A design note, not code.
 It answers GH #2211 and its feeders #2185 (Malawi), #2186 (EHCVM), #2167 and #2177 (Nigeria).
 The ruling it serves (maintainer, 2026-12-21): "Design note first, then build a new cross-country table, working name =farm_participation=."
-The maintainer accepted every recommendation on 2026-12-21 ([[*Rulings (2026-12-21)][Rulings]]); stage 1 builds Malawi and Burkina Faso and Mali 2021-22.
+The maintainer accepted every recommendation on 2026-12-21 ([[*Rulings (2026-12-21)][Rulings]]); stage 1 builds Malawi and Burkina Faso 2021-22.  Mali 2021-22 was built and withdrawn: its Makefile has no generic rule, and a rule of its own needs a renewal of =country._MALI_CROP_MAKE_DIGEST=, which moves every build fingerprint (ledger =sweep-agw-participation-20261221=, section 6).
 
 Every count was measured cold on 2026-12-21 at =5b50bfdea=, in a private =LSMS_DATA_DIR= on n0226 (job 43588411).
 Sources were read through =get_dataframe(convert_categoricals=False, missing_codes=False)=, so an unlabelled or missing code stays visible.
