@@ -5926,9 +5926,13 @@ by meaning:
     both yes), which rain never does (0 of 5,222) and every named source does
     (337 of 337).  As a second source it skips the method question
     (=AS01Q37=: 0 of 2; named sources 48 of 48) and nothing else is asked of
-    it.  NA where no other answer is a source (3); whether the two
-    main-source parcels count as irrigated is an open question in the lane
-    ledger (2026-12-22).
+    it.  The routing is printed (=ecvma2_quest_agr_p1.pdf=, pp. 7-8): on Q1.31
+    "5= Eau de pluie ►1.35", "6=Autre ►1.34", "7=Non concerné ►1.38", where
+    Q1.34 is "Avec la source d'eau de 1.31, avez-vous eu suffisamment d'eau
+    pour l'irrigation de cette parcelle ...?"; on Q1.36 "5=Autre ►1.38".  NA
+    where no other answer is a source (3), by ruling (@ligon 2026-12-22,
+    "only where the routing shows it, as built": the 34 "autre" parcels of
+    both waves stay NA).
   EHCVM serves its own "Wetland" answer as False, so an unverified "autre"
   is not served True.  All 71 2014-15 "non concerné" parcels are not worked
   this season (=AS01Q38= 2).

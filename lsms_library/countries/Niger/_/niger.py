@@ -530,11 +530,16 @@ def _ecvma_irrigated(t, src, c):
 
     2014-15 asks one main source for the campaign (AS01Q31, the codes of
     as01q39), whether another was used (AS01Q35: 1 yes, 2 no, 9) and which
-    (AS01Q36, the codes of as01q38a).  Its routing sends "autre" past the
-    irrigation-method question (AS01Q32 for the main source, 0 of 2; AS01Q37
-    for the second, 0 of 2), as it does rain, so an "autre" here is NA unless
-    the other answer is a source.  True if the main or second source is 1-4;
-    False if the main source is rain or non concerné and no other was used.
+    (AS01Q36, the codes of as01q38a).  The questionnaire prints the routing
+    (ecvma2_quest_agr_p1.pdf, pp. 7-8): on Q1.31 rain skips to Q1.35 (another
+    source?), "autre" to Q1.34 ("enough water for irrigation?", which both
+    such parcels answer yes) and non concerné to Q1.38; on Q1.36 "autre"
+    skips to Q1.38.  So "autre" skips the irrigation-method and count
+    questions (AS01Q32, AS01Q33, AS01Q37), as rain does, and is NA here
+    unless the other answer is a source (ruling @ligon 2026-12-22, "only
+    where the routing shows it, as built").  True if the main or second
+    source is 1-4; False if the main source is rain or non concerné and no
+    other was used.
     """
     water = list(ECVMA_IRRIGATION_SOURCES)
     if t == '2011-12':
