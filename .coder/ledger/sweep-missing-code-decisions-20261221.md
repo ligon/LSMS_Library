@@ -1035,6 +1035,28 @@ Round 1:
   comparisons, PASSED; `test_uganda_invariance` on that root: 53 passed, 0
   skipped.  (#2239, the later development, touches no Uganda file.)
 
+### Follow-up branch `sweep/missing-code-followup-20261222` (from development `eae55b123`)
+After PR #2248 merged.  Review N1's text correction (`Nigeria/_/CONTENTS.org`,
+§6 item 14, §7) and the seed `Purchased` issue draft (§8, open item N),
+counted cold at `eae55b123` (step `mcd-fu1`, `scripts-mcd/fu_seed.py`,
+`fu_seed2.py`); the open items restated as questions with recommendations
+(§6); the tracker drafts reworded for the merge (§8).  No code change; no
+build input changes (`CONTENTS.org` and this ledger are not hashed).
+- Tests at `2f8433769` (`out/mcd-fu2`, `scripts-mcd/fu2_step.sh`): the 27
+  test files that read a `CONTENTS.org` and name Nigeria, or glob the
+  CONTENTS files, plus `test_gh1983_review_fixes`,
+  `test_gh2161_census_code_values`, `test_nigeria_crop_markers` and
+  `test_gh1118_nigeria_retained_units` (`scripts-mcd/fu_tests2.txt`):
+  1,947 passed, 0 failed, 96 skipped (`test_sample` cases with nothing to
+  compare, Nepal's absent microdata, uncached tables), 4 xfailed.
+- Merge-tree at `2f8433769` (`scripts-mcd/mt_fu2.txt`): clean against
+  development `b2b59c8f1` (PR #2261 merged since `eae55b123`); 54 refs
+  clean; 6 conflicts (#2247, #2267, #2271, `sweep/followups-20261219`,
+  `sweep/review-followups-20261219`, `sweep/framework-20261220`), each of
+  which conflicts with development itself in the same or more files, none
+  in a file this branch touches.  #2271 is the Nigeria/Niger lane's count
+  pin, which now needs 162.
+
 ## §8 Drafts (not posted)
 
 ### PR body
@@ -1510,7 +1532,7 @@ seed lines in all):
 | 2015-16 | 9,932 | 4 (value not checked) | 59 (10 / 35 / 14) |
 
 So in these waves an explicit "no" supports the False on 28,324 source
-lines, the household said it bought seed on 74, and the question is
+lines, the household said it bought seed on 74 lines, and the question is
 unanswered on 2,353.  Of the 2010-11 "yes" lines with a False flag, 55 in
 all (the 53 with no purchase quantity and 2 with a quantity of 0), 23 carry
 a positive purchase value (`s11eq20` + `s11eq31`); in 2012-13, 9 of the 17
@@ -1548,8 +1570,8 @@ the 2,353 blank-screen lines are the no-quantity seed rows whose place in
 `plot_inputs` is itself an open question (`Nigeria/_/CONTENTS.org`,
 2026-10-19 residual).
 
-Measured with `scripts-mcd/fu_seed.py` and `fu_seed2.py` (step `mcd-fu1`,
-`out/mcd-fu1/`).
+Measured cold, in a private data root, by two probe scripts kept with the
+lane's compute notes (`sue-compute/scripts-mcd/fu_seed.py`, `fu_seed2.py`).
 
 ### Narrowed #2161 body
 
