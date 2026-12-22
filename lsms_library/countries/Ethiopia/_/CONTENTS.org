@@ -6153,6 +6153,101 @@ values move, 0 elsewhere (559 tables, 2,345 wave inputs); 0 of 44
 =derivations.yml= and this file are not build inputs.
 
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2015-16/Data/sect10_hh_w3.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2015-16 | 11 |
+| =2013-14/Data/sect10_hh_w2.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2013-14 | 5 |
+| =2011-12/Data/sect3_hh_w1.dta= | =hh_s3q22= | 97 | =anthropometry.Weight= | 2011-12 | 3 |
+| =2015-16/Data/sect3_hh_w3.dta= | =hh_s3q22= | 99 | =anthropometry.Weight= | 2015-16 | 1 |
+| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2011-12 | 1 |
+| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q05= | 98 | =people_last7days.SB_hrs= | 2011-12 | 3 |
+| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2011-12 | 1 |
+| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2013-14 | 2 |
+| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2013-14 | 4 |
+| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2015-16 | 1 |
+| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2015-16 | 1 |
+| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2015-16 | 4 |
+
+- =assets=: the 16 decoded =hh_s10q01= cells are not served as NA; their rows
+  disappear (5 in 2013-14, 11 in 2015-16; e.g. household =01010300106028=,
+  2013-14, =Silver=, 99).  The table serves one column, =Quantity=, on a
+  complete item grid (zeros for items not owned, no NA at base), so a decoded
+  line has no non-index data and =_finalize_result='s =dropna(how='all')=
+  drops it.  A user reading the grid as complete sees no row for a household
+  that reported owning the item.  These are the only Ethiopia rows the
+  decisions remove (cold rebuilds, base =ca9424412= against the head, review
+  of PR #2248, 2026-12-22); every other decoded Ethiopia cell is served NA in
+  a row that stays.  The rows that disappear in the other countries, by
+  table, are listed in the lane ledger
+  (=.coder/ledger/sweep-missing-code-decisions-20261221.md=, §7).
+- =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
+  one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
+  that column.
+- Work dummies (=farm_work=, =SOB_work=, =wage_work=, W1-W3), maintainer ruling
+  2026-12-21 (ledger §6 item 3): a blank hours answer serves the dummy NA; it
+  serves False only where a gate or screen question says the person did no such
+  work.  W1-W3 ask hours only, and the module puts no per-activity gate before
+  them, wave by wave: =hh_s4q01= marks members aged 7 or more (the module's
+  eligibility, not an answer about work) and =hh_s4q09= asks about employment
+  over the last 12 months.  So False comes from hours == 0 alone, and a blank or
+  decoded hours answer is NA.  =ethiopia.py= =_dummy= takes an explicit NA path:
+  =Series.mask= treats an NA condition as a match, so the former
+  =mask(h > 0, True).mask(h == 0, False)= served every blank as False (base:
+  4,187-4,591 persons per activity and wave, most of them members under 7).
+  W4-W5 ask a per-activity screen (=s4q05=, =s4q08=, =s4q12=, 1 = yes, 2 = no),
+  so there False is its "no" alone and a blank screen serves NA; it used to
+  serve False through =_yesno_bool= (the same =mask= reading), and now reads
+  =_yesno_bool_col=.  The dummies are =boolean= (nullable) throughout.
+  Measured cold, base against head (True / False / NA; NA equals the blank or
+  decoded answers in every cell):
+
+  | dummy | wave | base | head |
+  |-
+  | =farm_work= | 2011-12 | 7,502 / 11,362 / 0 | 7,501 / 6,841 / 4,522 |
+  | | 2013-14 | 7,079 / 16,706 / 0 | 7,079 / 12,171 / 4,535 |
+  | | 2015-16 | 7,136 / 16,257 / 0 | 7,135 / 12,070 / 4,188 |
+  | | 2018-19 | 6,837 / 22,666 / 0 | 6,837 / 16,332 / 6,334 |
+  | | 2021-22 | 4,886 / 17,802 / 0 | 4,886 / 14,134 / 3,668 |
+  | =SOB_work= | 2011-12 | 3,160 / 15,704 / 0 | 3,157 / 11,113 / 4,594 |
+  | | 2013-14 | 1,712 / 22,073 / 0 | 1,710 / 17,582 / 4,493 |
+  | | 2015-16 | 1,542 / 21,851 / 0 | 1,541 / 17,664 / 4,188 |
+  | | 2018-19 | 1,723 / 27,780 / 0 | 1,723 / 21,446 / 6,334 |
+  | | 2021-22 | 1,422 / 21,266 / 0 | 1,422 / 17,598 / 3,668 |
+  | =wage_work= | 2011-12 | 317 / 18,547 / 0 | 316 / 13,960 / 4,588 |
+  | | 2013-14 | 1,173 / 22,612 / 0 | 1,169 / 18,131 / 4,485 |
+  | | 2015-16 | 1,005 / 22,388 / 0 | 1,001 / 18,201 / 4,191 |
+  | | 2018-19 | 1,992 / 27,511 / 0 | 1,992 / 21,177 / 6,334 |
+  | | 2021-22 | 1,647 / 21,041 / 0 | 1,647 / 17,373 / 3,668 |
+
+  W1-W3 True falls by the decoded hours codes (98 / 99 are hours > 0 at base);
+  W1-W3 NA is the source's blank hours plus those codes; W4-W5 NA is the
+  screen's blanks (6,334 and 3,668 per activity, the members the module did
+  not reach).  The maintainer confirmed the W4-W5 reading on 2026-12-21: a
+  blank screen answer serves NA, not False.
+- =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
+  the next values below are 95 and 91.
+- NOT decoded, by the maintainer's ruling of 2026-12-21 (an exception in GH
+  #2161's residual): =plot_features= elevation =plot_srtm= 999 in the Y2 and Y3
+  plot geovariables (ranks 194, 195).  It is a World Bank raster value with 997
+  and 998 next to it, not a survey answer, and 999 m is a plausible elevation.
+- NOT decoded: =nutrition= values (ranks 125, 130, 175, 182, 185) are computed
+  products (quantities x food composition), with no source cell.
+- Exposed, not decoded: with 99 decoded, 98 becomes the column maximum of
+  =assets.Quantity= (2013-14 and 2015-16, 1 cell each) and of
+  =people_last7days.SB_hrs= (2013-14 10 cells, 2015-16 8).  The census at the
+  branch head lists them.  The maintainer ruled on 2026-12-21 to leave them to
+  tier C: no decision decodes them, and they are an exception in GH #2161's
+  residual.
+
 * 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
 
 =Country('Ethiopia').food_expenditures(basis='total')= (and the =Feature=
@@ -6661,6 +6756,76 @@ them Ethiopia's; 0 of 45 =build_transforms_fingerprint= move.  Every Ethiopia
 table is frame-equal to base on its existing columns.  Tests:
 =tests/test_gh2194_ethiopia_w2_unit_cf.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-kg-20261221.md=.
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Ethiopia').crop_production()=, keyword on):
+11,096 rows served, +1,812,554 kg (=harvest_kg= 9.14M -> 10.96M): 2015-16 7,468,
+2018-19 2,077, 2021-22 1,551, all on =t,j,u=.
+Units: =Madaberia/Nuse/Shera/Cheret Medium= 5,031 (median 53.5 kg), =... Small= 1,441
+(33.8), =... Large= 1,123 (75.0), =Bunch Medium= 519 (6.2).  3,195 rest on fewer than
+10 unit-side sales.  With the shipped conversion table the rung serves 1,600 rows
+and +67,363 kg.  No offer is above the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 -- Crop sale prices in Metrology: sales with no unit (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production=.  Measured cold 2026-12-21,
+every wave: 18,604 positive sales, 14,961 admitted, from 4,095 sellers.  3,602
+of the 3,643 left out have no =Unit_sold= (2013-14 2,026, 2015-16 736, 2021-22
+445, 2018-19 361, 2011-12 34) and are counted =without_unit=; the fit does not
+borrow the harvest =u=.  Why 2013-14 holds most of them is not examined here.
+The other 41 have no positive value.  Nothing served changes.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the borrowed unit; catch-all units off the rung (GH #2210, #1559)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): of the 3,602 sales
+with no unit above, 3,458 borrow their row's harvest unit (2013-14 1,998, 2015-16 727,
+2021-22 390, 2018-19 334, 2011-12 9) and 144 have none to borrow.  *None of the 3,458 is
+admitted*: each has a value and no positive quantity, so it trains nothing; 429 of them now
+get a price per reported unit for the unit they borrowed.  Admitted sales stay 14,961; no
+majority cell, no tie.  With the Ethiopia follow-up (issue 1959, branch
+=sweep/ethiopia-followup-20261221=) merged, which serves the sale's own quantity in its own
+unit (=sale-quantity-in-sale-unit=), the borrowed sales fall to 10 and 18,498 sales enter
+the fit as observations; its four new sale keys are reviewed own evidence in the sale fit's
+drift test.
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured: the rung refuses 258 =Other (Specify)= rows
+that it served before, so it serves 11,096 -> 10,838 rows, and with the shipped table 1,600
+-> 1,342. [2026-12-22, on the merge with development =e4b80dc3b=: 251 refused, 11,019 ->
+10,768, and with the table 893 -> 642.  Of the 700 rows fewer with the table, 574 (all
+=Leafy Greens=) are the table keyed on =crop_code= (GH #2133), which now serves 1,813
+=Leafy Greens= rows it left open; 126 are offers moved by the new sale fields (GH #1959).]
+Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
 * 2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)
 

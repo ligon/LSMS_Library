@@ -42,10 +42,12 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.ehcvm import (derive_hh_crop_harvest_total, derive_hh_crop_sale_attachment,
+from lsms_library.ehcvm import (CODED_OPERAND, derive_hh_crop_harvest_total,
+                                derive_hh_crop_sale_attachment,
                                 DISPOSITIONS as DISPOSITION_VARIABLES, is_crop_sale,
                                 served_unit_labels,
                                 stamp_harvest_to_date)
+from lsms_library import missing_codes
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mapping import (KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE, KEY_HH_CROP_SALE, crop_labels,
@@ -93,9 +95,19 @@ harvest = pd.DataFrame({
 })
 
 records = get_dataframe('../Data/s16d_me_civ2021.dta', convert_categoricals=True)
-record_codes = get_dataframe('../Data/s16d_me_civ2021.dta', convert_categoricals=False)
+with missing_codes.collect_masks() as masks:
+    record_codes = get_dataframe('../Data/s16d_me_civ2021.dta', convert_categoricals=False)
+# A record one of whose disposition quantities held a missing-value code the read decoded
+# (_/missing_codes.yml: s16dq02a, s16dq05a, s16dq13a = 9999) gets no harvest-from-
+# dispositions total: the sum of the others would leave out a part the household
+# reported (maintainer ruling 2026-12-21, GH #2161).
+coded = pd.Series(False, index=record_codes.index)
+for mask in masks:
+    operands = [f'{var}a' for var in DISPOSITION_VARIABLES if f'{var}a' in mask.columns]
+    if operands:
+        coded |= mask[operands].any(axis=1).reindex(record_codes.index, fill_value=False)
 keep = record_codes['s16dq01'].notna().values
-records, record_codes = records[keep], record_codes[keep]
+records, record_codes, coded = records[keep], record_codes[keep], coded[keep]
 assert not record_codes.duplicated(['grappe', 'menage', 's16dq01']).any(), 's16d: two records of a crop'
 record_ids = household_ids(record_codes).astype('string').values
 record_crops = crop_labels(records['s16dq01']).values
@@ -124,6 +136,7 @@ dispositions = pd.DataFrame({'i': record_ids, 'crop': record_crops})
 for var in DISPOSITION_VARIABLES:
     dispositions[f'{var}a'] = pd.to_numeric(record_codes[f'{var}a'], errors='coerce').values
     dispositions[f'{var}b'] = s16d_units(record_codes[f'{var}b']).values
+dispositions[CODED_OPERAND] = coded.to_numpy(dtype=bool)
 df = derive_hh_crop_harvest_total(df, dispositions, KEY_HARVEST_DISPOSITIONS).drop(columns='finished')
 
 # Nothing recorded moved: every other Quantity is the file's.

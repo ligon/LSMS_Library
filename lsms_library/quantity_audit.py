@@ -397,8 +397,9 @@ Site Q's ledger, accessor and lever, so its rows are never counted with the surv
 screen's.  It READS ``transformations._screen_reported_factors`` to say whether each
 judged factor passes the existing reported-factor rules (``accepted``) or is already
 refused by them (``rejected``), and whether the row's served kilograms come from
-``Quantity_kg`` instead; it never applies, changes or refuses a factor, and builds no
-price-implied rung (GH #1559's opt-in rung was not ruled for 0.19).
+``Quantity_kg`` instead; it never applies, changes or refuses a factor.  The opt-in
+rung of GH #1559 (``transformations.harvest_kg_factors(price_implied=True)``) serves this
+reference; this screen does not.
 
 PLOT LABOUR PERSON-DAYS (GH #1960).  ``plot_labor.PersonDays`` takes the upper
 screen.  Family, hired and other labour are separate questions on separate

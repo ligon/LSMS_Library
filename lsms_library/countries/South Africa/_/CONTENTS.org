@@ -221,3 +221,23 @@ is an ISA/EHCVM-specific module.  PSLSD 1993 carries no such roster.  Verified
 this round by full variable-label inspection of the source =.dta= files:
 all 72 files keyword-scanned; the crime-victimization items (§9 Perceived Quality of Life) and a single "drought relief" subsidy line are not a shocks-and-coping roster.  Not implementable from current data; revisit only if a coping roster
 is later identified.  Tracked in GitHub issue #352.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, the negatives in otherwise non-negative columns included.
+Decoded at the read, tier B, in this country's first curated file
+(=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =1993/Data/M2_NFS4.dta= | =dura_n= | -4 | =assets.Quantity= | 1993 | 8 |
+| =1993/Data/M2_NFS4.dta= | =dura_n= | -3 | =assets.Quantity= | 1993 | 1 |
+
+- =1993/_/data_info.yml= said of =dura_n=: "~10 rows carry dura_n<=0
+  (data artifacts; left as-is)".  The ruling overrides "left as-is" for -4
+  and -3; a zero is not a code and is served.
+- The same wave already nulls -4/-3/-1 through YAML mappings in other
+  files (age, =educ_c=, housing rooms), so the convention is the release's,
+  not a guess; =dura_n= itself carries no value label.

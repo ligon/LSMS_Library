@@ -2569,6 +2569,107 @@ crop/condition/region's 50 kg Bag factor and you get *8.4 to 9.4 bags per
 cartload* for maize, 6.5 for the potatoes -- which is what a two-ox cart
 carries.  Only the 682.00 (15.4 bags) falls outside.
 
+*** 2026-12-21: the refused ox-cart weight is now shown, and still refused (GH #2138)
+
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries the candidate
+the screen refuses, per row, beside the flag it already had --
+=kg_shipped_refused= (the table's own factor), =kg_shipped_refused_reason=
+(=above_max= for every Malawi row) and =kg_shipped_refused_source= (the
+table's =Source=, which =kg_shipped_source= blanks on a refused row) -- and
+counts them in =attrs['kg_factor_refused']= by reason and by wave.
+*Nothing served moves*: =KG_FACTOR_MAX= stays 250 ("Keep 250 kg for now",
+#1559 Q5), the 682.00 factor stays refused, and every refused row is still
+served =none=.  The per-unit override in item 1 above is still not built.
+
+Measured cold 2026-12-21 (=Country('Malawi')=, =with_region=,
+=crop_conversion_factors()=, base =5b50bfdea=):
+
+| join | refused rows (positive harvest) | 682.00 on positive harvest |
+|---|---|---|
+| unfenced table, every wave | 4,899 (4,893) | 3,688 |
+| 2010-11 / 2013-14 / 2016-17 / 2019-20 / 2024-25 | 2,054 / 839 / 1,046 / 714 / 246 | 1,622 / 595 / 827 / 509 / 135 |
+| =waves=['2019-20']= table on the 2019-20 frame (the issue's join) | 714 (714) | 509 |
+
+The fenced join reproduces the issue's 714 refused positive harvests, 648 of
+them maize, 609 unshelled maize, 509 at the 682.00 factor; all 30 table
+entries above 250 kg are =Ox-Cart=, and every refused row is an =Ox-Cart=
+harvest row.  A sale unit (=Unit_sold=) never joins the shipped table, so a
+harvest in bags sold by the cart inherits nothing.  The 4,899 replaces the
+4,639 above, which predates the 2024-25 wave.  Remember the vintage caveat:
+the unfenced table hands IHS5's factors to every wave.  Pinned by
+=tests/test_gh2138_refused_kg_candidates.py=.
+
+*** 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Malawi').crop_production()=, keyword on): 25,669
+rows served (25,623 positive harvests), +8,983,418 kg (=harvest_kg= 47.34M -> 56.33M);
+16,437 on the state-matched rung, 9,232 on =t,j,u=; by wave 2010-11 4,459, 2013-14
+1,274, 2016-17 4,912, 2019-20 8,723, 2024-25 6,301.  Most are =Pail (Large)= (16,270
+rows at a median 20 kg), =Basket (Dengu)= (2,975 at 35), =Pail (Small)= (1,835 at
+10) and =Bale= (1,638 at 103).  *The Ox-Cart is this country's case*: the cap refuses
+2,435 offers, every one an =Ox-Cart= (2010-11 maize 1,938 at 425 kg), 2.84M kg offered;
+705 =Ox-Cart= rows priced at or under 250 are served.  With the shipped IHS5 table
+(=with_region=, =crop_conversion_factors()=) the rung serves 6,945 rows and
++2,267,036 kg, and withholds 2,746 =Ox-Cart= rows whose own table factor the screen
+refused above (GH #2138; their offers' median is 425 kg, so the cap would refuse them
+as well); 388 more are refused by the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+*** 2026-12-21 (cart bound) -- An Ox-Cart offer above 682 kg is refused on the rung (GH #1559)
+
+Ruling @ligon 2026-12-21: carts stay exempt from the 250 kg cap on the opt-in rung, with an
+upper bound, =transformations.PRICE_IMPLIED_CART_MAX_KG= = 682 kg: the largest =Ox-Cart=
+weight in this country's IHS5 table (Maize / unshelled / Central, which the entry on the
+table above calls "the one factor not to defend"), the only published cart weight in the
+corpus.  An offer above it on a cart is refused (reason =above_cart_max=, counted
+=refused_above_cart_max=); 682 itself is served.  Measured cold (keyword on, private
+roots): the rung serves 27,465 -> 27,440 rows, -41,567 kg.  The 25 refused are 2013-14
+Cassava (17 rows, offered 708 kg) and 2010-11 Citrus (8, offered 1,050 kg), each priced
+from a =t,j,u= reference cell resting on 5 =Ox-Cart= sales.  3,115 =Ox-Cart= rows stay
+served (median 425 kg, max 465).  With the IHS5 table: 6,694 -> 6,670 (24 refused, the
+same two cells; 369 served, median 460).  Off by default, nothing served by default moves,
+0 hashes; the harvest side is unchanged.
+
+*** 2026-12-21 (later) -- Ox-carts uncapped on the rung, catch-alls refused; sales that train (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). =Ox-Cart= is on the uncapped list as a cart.
+Measured (keyword on): the rung serves 25,669 -> 27,465 rows: 639 =Other (Specify)= rows
+leave, 2,435 =Ox-Cart= rows the cap refused arrive.  The rung now serves 3,140 =Ox-Cart=
+rows at a median of 425 kg (p90 425, max 1,050), +3.25M kg (=Maize= 2,609 rows; 2010-11
+2,172 rows); 25 rows lie above 682 (2013-14 cassava 17 at up to 1,050, 2010-11 citrus 8).
+425 kg sits inside the 8.4 to 9.4 bags per two-ox cart that the entry above reads off the
+table's own bag factors.  With the shipped table: 6,945 -> 6,694 rows; 388 =Ox-Cart= rows
+above 250 arrive (393 served, median 460 kg), and the 2,746 rows whose table factor the
+screen refuses (the 682.00) stay withheld, as #2138 keeps that factor refused (DECISIONS
+A9). The harvest side still refuses every =Ox-Cart= factor above 250.
+
+The sale fit (Q2210-3, ruling 2026-12-21): the 106 sales whose own shelled/unshelled answer
+other households' prices overrule (=sale-basis-from-price-overrule= 4,
+=contradiction-price-harvest= 102) are classified =suspect-lot= for this fit only
+(=_fit_sales.SALE_DONOR_CLASSES=) and train nothing.  Admitted sales 38,962 -> 38,856; 71 of
+them (=Groundnut= shelled, mostly =50 kg Bag=) lose their price, because nothing else
+supports their cell.  No sale here lacks a unit to borrow (4 have none at all). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
 ** Found while doing this, NOT fixed: Cassava is missing from 2016-17 and 2019-20 (GH #869)
 
 =crop_production= has 1,650 Cassava rows in 2010-11 and 387 in 2013-14, and
@@ -7925,3 +8026,62 @@ A label that is missing, blank or differs between a household's copies counts as
 *Measured on 2024-25* (node step =mwe-a2085=, this change on top of the #2078 commit; the issue's own script run beside it in the same process): the issue's script gives 48,067 retained acquisitions, 9,355 imputed, 1,694 priced at =v= (889 households), 201 of them (123 households, MWK 351,389.87 at the chosen prices, 393,492.71 at national prices) with no donor in the recipient's current District, and 46 (27 households, MWK 98,682.92 and 116,144.50) with none in its Region.  That is the issue's table exactly.  The diagnostic's =v=-level retained rows are the same 1,694 acquisitions, and its =elsewhere= rows are the same 201 and 46, row for row.  No 2024-25 household lacks a cover label, so =unknown= is empty here.  Over every imputed acquisition of the wave (both sample components): at the =Region= step 1,708 of 16,335 have no donor in the recipient's District, which a Region cell allows; at the national step 3,115 of 12,389 have none in its District and 403 none in its Region.  Cost: 12.3 s for a warm one-wave =valuation_support= call, 17.8 s with =current==.  No table and no cache hash moves.
 
 *What the labels are, by wave* (node step =mwe-dist=, =check2085b.json=).  The cover labels are not current everywhere.  In 2016-17 the panel cover records =district= / =region= at baseline ("IHPS-2016 records =district= / =region= at *baseline*", under "Cluster (PSU)" above): =sample()= serves every one of the 2,508 panel households the District and Region of its own =v=, so there =current== measures the baseline area and a =v=-step donor is =same= by construction.  In 2013-14 and 2019-20 the served District differs from its =v='s served =cluster_features= District for 519 of 4,000 and 839 of 3,178 panel households.  Those references are not the ones behind the 588 and 747 quoted above (the district coded in =ea_id=, and the EA's modal district).  In 2024-25 the 1,948 retained households have no =cluster_features= row at all (R23 a).  A city and its district are separate labels (=Lilongwe City= / =Lilongwe=, likewise Blantyre and Zomba; =Mzuzu City= lies in Mzimba district), and stayers already disagree on that split ("mostly city vs. district", above).  Of the 201 =v=-step acquisitions with no donor in the recipient's District, 19 (13 households) have one in the recipient's city or district twin.  The Mzuzu / Mzimba pairing is this entry's, not the survey's, and the audit merges no labels.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2004-05/Data/sec_i.dta= | =i07a= | 999 | =food_acquired.Quantity= | 2004-05 | 1 |
+| =2004-05/Data/sec_m1.dta= | =m05a= | 999,999 | =assets.Value= | 2004-05 | 6 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l05= | 999,999 | =assets.Value= | 2010-11 | 34 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l07= | 9,999,999 | =assets.Purchase Price= | 2010-11 | 3 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l07= | 999,999 | =assets.Purchase Price= | 2010-11 | 2 |
+| =2013-14/Data/HH_MOD_G1_13.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2013-14 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.Quantity_received_as_gift= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.ag_h38a= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.Acquisition_quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999,999 | =crop_production.Quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999 | =crop_production.Quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/hh_mod_g1.dta= | =hh_g05= | 9,999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Cross_Sectional/hh_mod_g1.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Panel/hh_mod_g1_16.dta= | =hh_g05= | 9,999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Cross_Sectional/hh_mod_l.dta= | =hh_l07= | 9,999 | =assets.Purchase Price= | 2016-17 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r02= | 999 | =livestock.HeadCount= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 9,999 | =livestock.HeadCount12MonthsAgo= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 999 | =livestock.HeadCount12MonthsAgo= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/HH_MOD_G1.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/HH_MOD_L.dta= | =hh_l05= | 9,999 | =assets.Value= | 2019-20 | 3 |
+| =2019-20/Data/Panel/ag_mod_g_19.dta= | =ag_g04a= | 9,999 | =plot_inputs.Quantity= | 2019-20 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999 | =crop_production.Quantity= | 2024-25 | 2 |
+| =2024-25/Data/Cross_Sectional/ag_mod_q.dta= | =ag_q02a= | 999 | =crop_production.Quantity_sold= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r02= | 99,999 | =livestock.HeadCount= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 99,999 | =livestock.HeadCount12MonthsAgo= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/hh_mod_l.dta= | =hh_l05= | 999 | =assets.Value= | 2024-25 | 2 |
+
+- These decodes override earlier notes in this file, quoted rather than
+  rewritten: asset maxima "may be upper-censoring"; livestock "no 9999
+  convention"; and the gift quantity -5, "keep exact recorded".
+- NOT decoded: =crop_production.Value_sold= (=ag_i03=, 2010-11 9,999,999 and
+  2016-17 9,999).  =_sale_block= sums lines with blanks read as 0 on a harvest
+  row (=malawi.py=), so a decode would serve 0, not NA.
+- NOT decoded: =Source_row= is a row position the library writes; ages,
+  except the asset age below.
+- =m04a= = 99 (=assets.Age= 2004-05, queue rank 119, 1 cell) is decoded, tier
+  B.  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  The evidence here is
+  the isolated maximum alone: 99 is the only value above 75 in 32,425 cells.
+  The line is a mortar/pestle (=mtondo=, 501; quantity 1, value 50 MK), whose
+  item maximum below 97 is 65; M04 ("What is the age of this [ITEM]? IF MORE
+  THAN ONE ITEM, AVERAGE AGE.", =2004-05/Documentation/IHS-2 HH questionnaire
+  final draft.pdf=) prints no code.  A wooden mortar of 99 years is not
+  impossible, so this is the weakest of the six asset-age decisions.  The row
+  keeps =Quantity= and =Value=.

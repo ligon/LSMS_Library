@@ -1684,6 +1684,60 @@ written record of that decision is the generated tier-A table.  =_/missing_codes
 entry on a code the generated table holds.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build
 input).
 
+* 2026-12-21 -- Section 12 asset amounts of 9,999 (GH #2062)
+
+Maintainer ruling, 2026-12-21, overriding the recommendation to keep
+them: in =2021-22/Data/s12_me_ben2021.dta=, an acquisition amount
+(=s12q08=) or a resale amount (=s12q09=) of exactly 9,999 is missing.  It
+is decoded at the read, tier B, each field on its own
+(=_/missing_codes.yml=, this country's first curated decision), so
+=assets= serves that cell as NA and keeps the line, its item, its quantity
+and its other amount.
+
+The counts are the issue's and the 2026-12-16 entry's: 9,999 alone in
+=s12q08= on 47 lines, alone in =s12q09= on 5, in both on 18.  The amount
+10,000 is common in both fields and is not touched.  2018-19 has no 9,999
+in either field and no decision.
+
+As the 2026-12-16 entry says, the item relabelling of this wave repeats
+1,871 index entries, which the grain collapse resolves; a served cell
+count can therefore differ from the native line count.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2021-22/Data/s16b_me_ben2021.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2021-22 | 3 |
+| =2021-22/Data/s16b_me_ben2021.dta= | =s16bq03a= | 9,998 | =plot_inputs.Quantity= | 2021-22 | 1 |
+| =2018-19/Data/s16b_me_ben2018.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2018-19 | 1 |
+| =2021-22/Data/s16a_me_ben2021.dta= | =s16aq39c_1= | 9,999 | =plot_labor.Wage= | 2021-22 | 1 |
+
+- =s16aq39c_1= is the first hired-worker group's wage.  =2021-22/_/plot_labor.py=
+  sums the three groups' wages with blanks read as 0 and serves NA only where no
+  group recorded a wage.  Measured at head: the one 9,999 is its plot's only
+  recorded wage, so it is served NA (ledger =sweep-missing-code-decisions-20261221=).
+- =s16d= dispositions, maintainer ruling 2026-12-21 (ledger §6 item 2, "decode
+  them and refuse partial totals"): =s16dq05a= 9,999 (sold quantity, 2 cells,
+  rank 45) and =s16dq02a= 9,999 (consumed quantity, 1 cell, the variable's
+  maximum) are decoded.  The second is the operand that, when only =s16dq05a=
+  was decoded, let the harvest-from-dispositions sum serve 139005 =Ananas= a
+  9,999 Kg harvest (=s16dq02a= 9,999 Kg beside =s16dq05a= 9,999 Tonne); the census
+  had not queued it because it was not served.  =ehcvm.harvest_totals= now
+  refuses a pair with a decoded operand (the column =coded_operand=, marked in
+  =2021-22/_/mapping.py= =coded_operands= from the decode of the stored values,
+  so =derivation_inputs= lists the same pairs) and counts it in =attrs=.  Measured
+  cold, base against head: 2 records with a decoded operand, 0 pairs refused
+  (the pineapple has no positive disposition left; 503124 =Maïs en grain= is held
+  out by the rule's other conditions); 5,237 derived rows before and after;
+  the 2 sales keep their value and serve =Quantity_sold= NA.  The count reaches
+  the wave parquet's =attrs=, not the Country API's (the wave concat drops it).
+
 * 2026-12-18 -- =plot_features= refuses a declared wave with no parquet (GH #1736)
 
 =_/plot_features.py= looped over a hardcoded =WAVES = ['2018-19', '2021-22']= with =try: ...
@@ -1700,3 +1754,63 @@ unchanged.
 *Cost:* =_/plot_features.py= is hashed whole into every Benin table's input hash, so every Benin
 table re-warms.  It lands in the same pull request as the GH #1958 shocks change, which re-warms
 Benin already.
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Benin').crop_production()=, keyword on): 654 rows
+served, all 2021-22 and all on =t,j,u=, +365,064 kg (=harvest_kg= 78.83M -> 79.20M).
+Units: =Bassine grand= 375 (median 35.0 kg), =Tohoungolo= 94 (1.2), =Bassine moyen= 70
+(37.5), =Charrette= 24 (250.0).  The cap refuses 61 offers: =Tricycle= yam 25 (275
+kg) and cassava 22 (306), =Bâchée= cassava 14 (827).  57 of the served rows rest on
+fewer than 10 unit-side sales.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Charrette uncapped on the rung; 2018-19 sales take the harvest unit (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured cold: =Charrette= is served on 24 rows
+(2021-22 yams, at 250 kg), none above 250, so nothing new is admitted; the rung's 654 rows
+are unchanged.  =Bâchée= (14) and =Tricycle= (47) stay refused above 250: the ruling names
+carts and granaries, not vehicles (a question in the ledger).
+
+Cart bound (ruling 2026-12-21): a cart's offer above 682 kg
+(=transformations.PRICE_IMPLIED_CART_MAX_KG=, Malawi's published =Ox-Cart= maximum) is
+refused on the rung.  =Charrette='s offers are 250 kg, so nothing here moves (cold: 654
+rows, 24 of them =Charrette=).
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root: 4,881 of 2018-19's 4,882 sales have no
+=Unit_sold= and borrow the harvest unit; 4,881 are admitted, so priced sales go 5,064 ->
+9,945. They can be checked: the file records the sold unit =s16cq16b= on all 4,881 sales,
+and this script does not read it. =s16cq16b= mixes two code lists: 2,016 sales carry its own
+labelled codes (1 =Agoua= to 44 =Autres=), and 2,865 carry unlabelled codes that are the
+harvest unit's (=s16cq12b=: 100 =Kg=, 135 =Sac (100 Kg)=, 105 =Bassine=, ...). Decoded by
+the list each code belongs to, the sold unit differs from the harvest unit on 307 sales
+(6.3%: 169 and 138), which the fit prices in a unit the seller did not use (read at
+=ec910d112=). Reading =s16cq16b= as =Unit_sold= is the follow-up, and it needs both lists
+(ledger question Q2210-11). A seeded 10% household holdout of the fit puts 44.0% of 357
+held-out borrowed sales within 1.25x, against 58.1% of 415 recorded ones (2021-22). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

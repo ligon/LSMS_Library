@@ -1769,6 +1769,26 @@ recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14
   Senegal table's =Country._table_cache_hash= and every Senegal =Wave._input_hash= move
   (measured in the PR); no other country's.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2021-22/Data/s16b_me_sen2021.dta= | =s16bq07a= | 9,999 | =plot_inputs.Quantity_received_as_gift= | 2021-22 | 4 |
+| =2021-22/Data/s16b_me_sen2021.dta= | =s16bq09c= | 9,999 | =plot_inputs.s16bq09c= | 2021-22 | 16 |
+| =2018-19/Data/s16b_me_sen2018.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2018-19 | 1 |
+| =2018-19/Data/s16c_me_sen2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 9 |
+
+- 2021-22 =s16bq07a= is the gift quantity; its unit =s16bq07b= 1 is grams for
+  some of the four cells.  9,999 g is a plausible quantity; the ruling decides it.
+- =s16bq09c= is the purchase value; 16 cells.
+
 * 2026-12-20 -- =shocks=: =Non-concerné= is kept, and the generated table is its record (GH #2159)
 
 Ruling 3 of #1983 (2026-12-17) keeps =Non-concerné= on the shock-effect questions: it means "not affected", a
@@ -1778,3 +1798,26 @@ written record of that decision is the generated tier-A table.  =_/missing_codes
 =_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader refuses a curated
 entry on a code the generated table holds.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build
 input).
+
+* 2026-12-21 -- Crop sale prices in Metrology: the 2018-19 sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 3,479
+sales; 3,472 borrow their row's harvest unit (no sale has a =Unit_sold=) and 3,457 are
+admitted, so the sale fit prices 0 -> 3,463 sales. 7 have no unit to borrow. The file
+records the sold unit =s16cq16b= on all 3,470 sales with =s16cq16a= > 0, and this script
+does not read it. Its code list is not the harvest unit's (=s16cq12b=): code 2 is =Unité=
+for the harvest and =Sac (25 Kg)= for the sale, and the sale list names sized sacks where
+the harvest list has =Sac moyen= and =Sac gros=. So whether a borrowed unit is the one the
+seller used is not established. The labels coincide on 12 of the 3,463 sales that carry
+both; the largest pairs are =Sac gros= sold as =Sac (100 Kg)= (793), =Sac moyen= as
+=Sac (50 Kg)= (538), =Sac gros= as =Sac (50 Kg)= (235), =Sac gros= as =Autre (à préciser)=
+(193) and =Sac gros= as =Kg= (113) (read at =ec910d112=). Reading =s16cq16b= as =Unit_sold=
+is the follow-up (ledger question Q2210-11). A seeded 10% household holdout of the fit puts
+47.8% of 251 held-out borrowed sales within 1.25x. Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

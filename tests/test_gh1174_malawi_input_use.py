@@ -274,5 +274,10 @@ def test_the_registered_inputs_are_the_excluded_lines(wave):
     for rel, _ in _G_SOURCES[wave]:
         g = get_dataframe(str(MALAWI / rel), convert_categoricals=False)
         keep = ~g.duplicated().to_numpy() if wave == '2010-11' else np.ones(len(g), dtype=bool)
+        # A line whose ag_g04a is a code decoded at the read (GH #2161, 2026-12-21)
+        # leaves no served row either, but the registered inputs read natively
+        # and do not list it: the decode reports it (missing_code_reports).
+        native = get_dataframe(str(MALAWI / rel), convert_categoricals=False, missing_codes=False)
+        keep &= ~(g['ag_g04a'].isna() & native['ag_g04a'].notna()).to_numpy()
         expected |= {(rel, int(p)) for p in np.arange(len(g))[keep]} - held
     assert _lines(obs) == expected
