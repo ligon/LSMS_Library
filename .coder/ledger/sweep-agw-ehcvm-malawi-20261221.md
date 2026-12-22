@@ -722,6 +722,115 @@ Ruling @ligon 2026-12-22, relayed by the coordinator: "yes, the same rule for Ma
   `agwem-1288-dev` at `98a72e59d`, `scripts-agwem/unit1288.sh`): both files, 156 tests, passed 3 times serially and once at `-n 4` at each SHA, with no abort.  Neither file
   touches a country this branch changes.
 
+## Hold (2026-12-22): where Mali 2014-15's `Quantity_purchased` drop goes
+
+The maintainer held #2260 for one measurement: the gate (`aea77a67b`) moves 2014-15's
+served `Quantity_purchased` total from 1,726,275.6 to 985,163.6 (-741,112, -43%).  How much
+is double counting going away, and how much is whole purchases lost?
+
+Method (step `agwem-q2214`, `scripts-agwem/runq2214.sh`, `build_pi.py`, `q2214.py`; follow-ups
+`agwem-q2214b/c/d`, same script): at `d53ab8b32`, Mali `plot_inputs` built cold in a private
+root twice, once as is ("head") and once with only the gate line reverted to
+`df['Quantity'].notna()` ("pre"); both 306,083 rows.  Raw `EACIS2D_p2.dta` (s2d) read with
+`get_dataframe`, mapped with the script's own `_S2D_TYPE`, `eaci14_i` and `_input_labels`, and
+collapsed per (household, input) as the script does: bought = any `s2dq08` Oui, amount A = sum
+of `s2dq09a`.  A "usable purchase" is bought = Oui with A > 0 and A not itself a sentinel:
+1,590 (household, input) pairs, total 364,073.5.  (34 more answer Oui with a sentinel amount;
+they are served NA either side.)  Amounts are in the household's own unit (`s2dq09b`, not
+served): of the 1,590, Kilogramme 1,372, Charretée 115, Gramme 62, Litre 13, Tonne 11,
+Manquant 15, mixed 2.  Every sum below mixes those units, as the served column does.
+
+**The copy is the household total.**  Every carried row's `Quantity_purchased` is a whole
+multiple of its pair's s2d amount (1x on 3,363 of 3,366 rows at head; the 3 others are plot
+keys where several source lines collapse and the copies were summed).  The 57 rows that are
+not multiples are unanswered purchases with amount 0.
+
+**The 741,112, decomposed** (exact; by pair):
+
+| part | pairs | households | rows | quantity |
+|---|---:|---:|---:|---:|
+| 1. duplicates removed: copies dropped from zero plots of a purchase still carried on a positive plot | 261 | 178 | 545 | 220,579 |
+| 2. purchases no row carries any more: the amount once | 146 | 141 | | 73,681 |
+| 2'. ... and their extra copies (several zero plots each) | | | | 266,870 |
+| 3. one pair with no purchase answer (`s2dq08` Manquant) and two 9,999 "Manquant" amounts summed to 19,998, copied on 9 zero plots | 1 | 1 | 9 | 179,982 |
+| total | | | 1,127 (by subtraction, 573 rows in 2 / 2') | 741,112 |
+
+So 73,681 of the drop (10%) is purchase quantity no row carries any more; 487,449 (66%)
+is double counting removed (1 + 2'); 179,982 (24%) is one summed sentinel.
+
+1. **Duplicates removed**, by input (pairs = households here; rows; quantity): Urea 112, 237
+   rows, 47,301; DAP 57, 100, 26,478; NPK 36, 76, 20,326; Other inorganic 50, 115, 109,656;
+   Manure 5, 10, 7,018; Other organic 1, 7, 9,800.  50,745 of the 220,579 is one pair whose
+   amount 10,149 is a sentinel 9,999 summed with 150 (`EACI14_329003`, Other inorganic).
+   Without it: 260 pairs, 169,834; kilogram pairs only, 241 pairs, 149,940.
+2. **Purchases lost by the gate:** 146 pairs, 141 households, amount 73,681.  **Every one
+   recorded 0 on every plot row of that input** (no NA-only, no mixed, no no-row case).  By
+   input: Other inorganic 124 (71,294), DAP 7 (1,202), Urea 7 (903), Manure 4 (240), Compost 2
+   (34), NPK 1 (5), Other organic 1 (3).  37,122 of the 73,681 is two pairs with summed
+   sentinels (19,998 = 2 x 9,999 kg; 17,124 g with a sentinel line); without them, 144 pairs,
+   139 households, 36,559 (kilogram pairs, 130, 35,148).
+   - **Most are a type mismatch, not a non-application.**  133 of the s2d lines behind the
+     lost pairs are `Engrais inorganiques - Co` (the questionnaire's "complexe" fertilizer),
+     which the script maps to Other inorganic; 133 of the 299 bought `Co` lines are lost
+     (44%), against 7 of 666 Urea and 7 of 334 DAP.  Of the 124 lost Other inorganic pairs, 62
+     households record a positive NPK plot, 58 another positive inorganic type (Urea or DAP),
+     3 only organic inputs and 1 nothing positive.  The plot module has slots for Urea, DAP, NPK and "other" only, so a household
+     that bought a "complexe" (an NPK compound) and applied it on a plot probably wrote it in
+     the NPK slot and 0 in "other".  Not verified against the questionnaire.
+   - Lost before the gate as well (not caused by it): 78 pairs, 55 households, 8,506, with
+     **no plot row of that input at all**.  One pair (150) is carried only by a sentinel plot.
+3. **Double counting still in the head.**  On usable pairs the head serves 903,530.6 where
+   the pairs it carries amount to 281,886.5 once: **621,644.1 is still double counted**,
+   on 780 pairs / 483 households with 2 or more copies (up to 14).  By input: Urea 319,157,
+   Other inorganic 113,448, DAP 114,646, NPK 44,180, Manure 15,996.6, Other organic 9,580,
+   Compost 4,636.5.  Before the gate it was 1,109,093.1 (serving 1,464,660.6 for 355,567.5).
+   The head also carries 81,633 on 5 pairs with no purchase answer, two of them
+   (`EACI14_336009`, `EACI14_341003`, Other inorganic) 2 x 19,998 each, summed sentinels again.
+   Coverage of the true total 364,073.5: before the gate 355,567.5 (97.7%) carried, with
+   1.11M of duplicates; at head 281,886.5 (77.4%), with 0.62M.
+4. **2017-18** (head, Farm-level design): 5,061 bought pairs with an amount (2,273
+   households, 109,720), **all 5,061 served once** on a Farm-level row whose
+   `Quantity_purchased` equals the raw amount; no non-seed plot row carries one; lost 0.  669
+   of them (567 households, 22,250) record 0 on every plot, 524 (375, 8,105.5) have no plot
+   row, 3 zero and NA, 1 NA only, and are served all the same.  Its gate (positive,
+   sentinels excluded) decides only the "did not buy" rows.  So 2017-18 neither double
+   counts nor loses a purchase.
+
+**A pre-existing defect the measurement turned up** (not caused by the gate, not fixed): the
+2014-15 script sums s2d lines per (household, input) BEFORE `plot_inputs_finalize` masks
+sentinels, so two 9,999 "Manquant" lines become 19,998 and 9,999 + 150 becomes 10,149, and
+neither is masked.  Five Other inorganic pairs are affected (3 answered Oui, 47,271; 2
+unanswered, 79,992 at head).  Masking each line before the sum would fix it.
+
+**Options**, served effect on 2014-15 (counts from `option_effects_2014`):
+- (a) As built: 2014-15 total 985,163.6; 146 purchases (73,681) and the 78 never carried
+  (8,506) served nowhere; 621,644 still double counted.
+- (a') Revert the gate (notna): 1,726,275.6; 146 purchases come back, 1,109,093 double
+  counted; contradicts the 2026-12-22 ruling.
+- (b) Keep the plot copies; add a Farm-level row (`Purchased` True, the household amount) for
+  each usable purchase no plot carries: +224 rows (146 lost by the gate, 78 never carried),
+  total 1,067,350.6.  No purchase lost; 621,644 still double counted; and a wave in which a
+  purchase sits on plots for some households and on a Farm-level row for others.
+- (c) Carry the household amount once per (household, input): the 2017-18 P8 design.  It is
+  expressible on the plot-grain table, because `plot_id='Farm-level'` is the canonical marker
+  for an input fact with no plot (Index Info `missing_level_sentinels`), and Mali 2017-18,
+  2018-19 and 2021-22 already serve it.  Effect: one Farm-level row per bought pair, 1,624
+  True (1,590 with an amount), plus a "did not buy" False row where some plot records a
+  positive quantity, 1,591 (of 1,689 Non); 4,081 inorganic plot rows lose the copied
+  `Purchased` and 3,423 plot rows the copied `Quantity_purchased`; the total becomes 364,073.5
+  (316,802.5 with the summed sentinels masked), each purchase counted once and none lost.
+  `Value_purchased` (`s2dq09c`, "Valeur totale de la quantité achetée") and the unit
+  (`s2dq09b`) are there to serve beside it, as 2017-18 serves its value.
+- (c') Put the household amount on exactly one plot row: no double counting, but the choice
+  of plot is invented; not recommended.
+
+**Recommendation: (c), with the line-level sentinel mask.**  It is the only option that
+neither loses a purchase nor double counts, and it makes every Mali wave serve the
+household purchase the same way.  Cost: a commit shaped like `bcdff3b0f` for 2014-15 (Farm-level
+rows, the `_recorded_answer` marker, value, tests, oracle on s2d), Mali hashes only.  The
+"complexe" type mismatch is a separate question (should s2d `Co` map to NPK?) and (c)
+serves those purchases correctly whatever the answer.
+
 ## Draft PR body (unposted)
 
 ````markdown
@@ -777,6 +886,7 @@ A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 202
   - The 2014-15 `Quantity_purchased` total goes from 1,726,275.6 to 985,163.6.
   - Net of both rounds, 2014-15 against `568143654`: `Purchased` moves on 8,362 rows (False -> NA 5,466, True -> NA 1,769, True -> False 1,127), `Quantity_purchased` on 1,129; no row is added or lost.
   - Site Q's `plot_inputs` reports for Mali are identical before and after (two `Quantity` reports, the same offenders; no `Quantity_purchased` report either side).
+  - **On hold (maintainer):** of the 741,112 drop, 73,681 is the amount of 146 purchases (141 households) that recorded 0 on every plot and so are carried by no row now; 487,449 is double counting removed; 179,982 is one unanswered purchase whose two 9,999 sentinels were summed.  621,644 is still double counted at the head.  Options and a recommendation (serve the 2014-15 purchase once per household and input on a Farm-level row, as 2017-18 does) are in the ledger.
 - **#2195**: Malawi Modules G / P.  A positive harvest line with a blank crop code is now served as `unknown_crop` (the #1119 sentinel), with `production_obs` `missing-id:row:<dvc:file:sidecar>:<row>`.  It was dropped before.
   - That is 61 rows: 2010-11 6, 2013-14 1, 2016-17 54.
   - Ruling 2026-12-21 (`bb34f7ce3`): the 72 blank-code lines recording 0 stay unserved and are counted in `Malawi/_/CONTENTS.org`.  All 72 are 2016-17: 47 cross-section, 25 panel.
