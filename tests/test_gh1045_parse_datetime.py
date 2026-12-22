@@ -553,17 +553,11 @@ class TestScopedTag:
             roots / "Malawi/_/_malawi_interview_dates.py":
                 ("interview_date", "parsed_interview_dates"),
         }
-        # GH #2097: Tanzania's four NPS rounds are logical waves of the one
-        # folder 2008-15, so their entries share that folder's script.
-        tz_rounds = {("Tanzania", w, "crop_production")
-                     for w in ("2008-09", "2010-11", "2012-13", "2014-15")}
         internal = {
             roots / c / w / "_" / f"{t}.py": ((c, w, t), operands)
             for (c, w, t), operands in DP._INTERNAL_MONTH_OPERANDS.items()
-            if (c, w, t) not in tz_rounds
         }
-        tz_round_script = roots / "Tanzania/2008-15/_/crop_production.py"
-        crop_fields = ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4", "ag4b_24_2")
+        crop_fields = ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4")
         crop_helper = roots / "Tanzania/_/tanzania.py"
         mali_helper = roots / "Mali/_/eaci_crop_month.py"
         ethiopia_helper = roots / "Ethiopia/_/ethiopia.py"
@@ -584,14 +578,6 @@ class TestScopedTag:
             ("Mali", "2014-15", "crop_production"): ("s3aq07b", "s1cq11b"),
             ("Mali", "2017-18", "crop_production"): ("s7fq12b", "s11cq14b"),
             ("Niger", "2014-15", "crop_production"): ("AS02EQ06A",),
-            ("Tanzania", "2008-09", "crop_production"):
-                ("s4aq11_2", "s4bq11_2", "s6aq7_mthend", "s6bq7_mthend"),
-            ("Tanzania", "2010-11", "crop_production"):
-                ("ag4a_11_2", "ag4b_11_2", "ag6a_07_4", "ag6b_07_4"),
-            ("Tanzania", "2012-13", "crop_production"):
-                ("ag4a_24_2", "ag4b_24_2", "ag6a_07_4", "ag6b_07_4"),
-            ("Tanzania", "2014-15", "crop_production"):
-                ("ag4a_24_2", "ag4b_24_2", "ag6a_07_4", "ag6b_07_4"),
             ("Tanzania", "2019-20", "crop_production"): crop_fields,
             ("Tanzania", "2020-21", "crop_production"): crop_fields,
             ("Uganda", "2009-10", "shocks"): ("h16q02a",),
@@ -603,10 +589,6 @@ class TestScopedTag:
             ("Uganda", "2019-20", "shocks"): ("s16q02a",),
         }
         assert set(internal) <= set(modules)
-        assert tz_round_script in modules
-        tz_folders = C.Country("Tanzania", preload_panel_ids=False).wave_folder_map
-        assert {w: tz_folders.get(w) for _, w, _ in tz_rounds} == dict.fromkeys(
-            (w for _, w, _ in tz_rounds), "2008-15")
         mali_consumers = {p for p, (key, _) in internal.items() if key[0] == "Mali"}
         ethiopia_consumers = {p for p, (key, _) in internal.items() if key[0] == "Ethiopia"}
         for p in modules:
@@ -669,28 +651,6 @@ class TestScopedTag:
                 assert keywords == dict(calendar="'gregorian'", kind="'month'",
                     country="'Tanzania'", table="'crop_production'",
                     wave="wave", column="column")
-                continue
-            if p == tz_round_script:
-                # GH #2097: one script builds the four logical rounds; the
-                # shared crop module parses each harvest section's end month
-                # through tanzania._months_to_int (crop_helper, above).  The
-                # registry names exactly those columns, round by round.
-                assert not calls
-                builds = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call)
-                          and isinstance(n.func, ast.Name)
-                          and n.func.id == "build_round_crop_production"]
-                assert len(builds) == 1
-                import importlib
-                nps = importlib.import_module(
-                    "lsms_library.countries.Tanzania._.tanzania_nps_crops")
-                plots = importlib.import_module(
-                    "lsms_library.countries.Tanzania._.tanzania_nps_plots")
-                assert {("Tanzania", s.wave, "crop_production")
-                        for s in plots.SOURCES} == tz_rounds
-                for s in plots.SOURCES:
-                    cols = nps._round_columns(s.round)
-                    assert DP._INTERNAL_MONTH_OPERANDS[("Tanzania", s.wave, "crop_production")] \
-                        == tuple(cols[x].month for x in nps.HARVEST_SECTIONS)
                 continue
             if p in internal:
                 (country, wave, table), fields = internal[p]
@@ -773,20 +733,11 @@ class TestScopedTag:
                                   for k in kw.value.keywords if k.arg == "harvest_month")
                                   for kw in mapping.keywords
                                   if kw.arg in ("seasonal", "fruit", "perennial")}
-                    assert tuple(month_keys[k] for k in ("seasonal", "fruit", "perennial")) == fields[:3]
+                    assert tuple(month_keys[k] for k in ("seasonal", "fruit", "perennial")) == fields
                     builds = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
                               and isinstance(n.func, ast.Name)
                               and n.func.id == "crop_production_for_wave"]
                     assert [ast.literal_eval(n.args[0]) for n in builds] == [wave]
-                    # GH #2097: the short rains (4B) month, parsed by the
-                    # shared crop module through tanzania._months_to_int.
-                    short, = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
-                              and isinstance(n.func, ast.Name)
-                              and n.func.id == "modern_crop_production"]
-                    assert ast.literal_eval(short.args[1]) == wave
-                    short_month, = [ast.literal_eval(k.value) for k in short.args[5].keywords
-                                    if k.arg == "month"]
-                    assert (short_month,) == fields[3:]
                 else:
                     _assert_internal_script_call(calls, *internal[p])
                 continue

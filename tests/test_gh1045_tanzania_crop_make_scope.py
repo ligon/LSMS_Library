@@ -13,7 +13,7 @@ from lsms_library.paths import countries_root
 
 TABLE = 'crop_production'
 WAVES = ('2019-20', '2020-21')
-OPERANDS = ('ag4a_24_2', 'ag6a_07_4', 'ag6b_07_4', 'ag4b_24_2')  # 4B: GH #2097
+OPERANDS = ('ag4a_24_2', 'ag6a_07_4', 'ag6b_07_4')
 FLAG = 'LSMS_TANZANIA_CROP_MONTH_PRIVATE_MAKE'
 
 
@@ -65,36 +65,13 @@ def test_prepared_month_reports_must_come_from_the_naming_wave(tmp_path, monkeyp
                 assert empty['column'] == 'ag6a_07_4'
 
 
-@pytest.mark.parametrize('wave', WAVES)
-def test_short_rains_month_is_a_strict_receipt(tmp_path, monkeypatch, wave):
-    """GH #2097 (ruling 2026-12-22): the modern short rains' month, ag4b_24_2,
-    is a receipt column like 4A, 6A and 6B; a wave that files no report for
-    it fails a strict read."""
-    monkeypatch.setenv('LSMS_DATE_STRICT', '1')
-    monkeypatch.setattr(D, '_DATETIME_LEDGER', {})
-    owners = {Path('Tanzania') / w / '_' / (TABLE + '.parquet'): ([w], False)
-              for w in WAVES}
-    prepared = [tmp_path / path for path in owners]
-    for path, w in zip(prepared, WAVES):
-        path.parent.mkdir(parents=True)
-        reports = [audit(w, column) for column in OPERANDS
-                   if not (w == wave and column == 'ag4b_24_2')]
-        L.to_parquet(pd.DataFrame({'fixture': [1]}), path, absolute_path=True,
-                     datetime_audit=reports)
-    with D._strict_date_consumer('Tanzania', TABLE, [wave], {}):
-        with pytest.raises(D.DatetimeParseError, match=f'{wave}/ag4b_24_2'):
-            C._tanzania_prepared_crop_month_reports(tmp_path, prepared, owners)
-
-
 def test_empty_module_and_deferral_are_bounded(monkeypatch):
     monkeypatch.setenv('LSMS_DATE_STRICT', '1')
     monkeypatch.setattr(D, '_DATETIME_LEDGER', {})
     a, b = WAVES
     column = OPERANDS[1]
     D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), a, column)
-    # GH #2097: 2014-15 is a registered logical wave now; the physical
-    # folder 2008-15 that holds it is not an owner.
-    D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), '2008-15', column)
+    D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), '2014-15', column)
     D._record_empty_tanzania_crop_month(pd.Series([], dtype='Int64'), a, 'not_a_source_operand')
     report, = D.datetime_reports('Tanzania', TABLE)
     assert report == audit(a, column, n=0)
@@ -110,24 +87,8 @@ def test_empty_module_and_deferral_are_bounded(monkeypatch):
     assert not D._date_report_is_deferred(audit(b, 'not_an_operand', bad=1))
     assert not D._date_report_is_deferred({**audit(b, column, bad=1), 'from_cache': True})
     assert D._DATE_SCRIPT_RECEIPTS not in C._script_subprocess_env()
-    # The Country request maps the logical round to its folder, which names
-    # no receipt column, so a strict read of 2014-15 demands no receipt.
-    with D._strict_date_consumer('Tanzania', TABLE, ['2014-15'], {'2014-15': '2008-15'}):
+    with D._strict_date_consumer('Tanzania', TABLE, ['2014-15'], {}):
         D._require_scoped_date_reports([], 'Tanzania', TABLE, {'2014-15'})
-    # Receipt handoff is named by physical folder, and the round folder
-    # 2008-15 names no receipt column: its child gets no handoff, so a
-    # registered round's bad report is never deferred to a reader and fails
-    # where it is filed (control: 2019-20 gets one).
-    monkeypatch.delenv(D._DATE_SCRIPT_RECEIPTS)
-    with D._strict_date_consumer('Tanzania', TABLE, [a, '2014-15'], {'2014-15': '2008-15'}):
-        env = {}
-        D._date_script_receipts(env, 'Tanzania', TABLE, '2008-15')
-        assert D._DATE_SCRIPT_RECEIPTS not in env
-        D._date_script_receipts(env, 'Tanzania', TABLE, a)
-        assert env[D._DATE_SCRIPT_RECEIPTS] == f'Tanzania/{TABLE}/{a}'
-        monkeypatch.setenv(D._DATE_SCRIPT_RECEIPTS, f'Tanzania/{TABLE}/2008-15')
-        for c in ('ag4a_24_2', 'ag4b_24_2', 'ag6a_07_4', 'ag6b_07_4'):
-            assert not D._date_report_is_deferred(audit('2014-15', c, bad=1))
 
 
 @pytest.mark.skipif(shutil.which('make') is None, reason='requires GNU Make')

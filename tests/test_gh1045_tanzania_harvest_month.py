@@ -58,103 +58,37 @@ def test_fractional_code_remains_a_failed_numeric_cast(tz):
                           column="ag4a_24_2")
 
 
-def _crop_month_readers():
+def test_parser_edit_reaches_only_the_scoped_crop_consumers(monkeypatch):
     t = Country("Tanzania", preload_panel_ids=False)
     m = Country("Malawi", preload_panel_ids=False)
-    return {
-        # GH #2097 (ruling 2026-12-22): the four NPS rounds, logical waves of
-        # the folder 2008-15, carry the parser token like the modern waves.
-        "R1": lambda: t["2008-09"]._input_hash("crop_production"),
-        "R2": lambda: t["2010-11"]._input_hash("crop_production"),
-        "R3": lambda: t["2012-13"]._input_hash("crop_production"),
-        "UPD": lambda: t["2014-15"]._input_hash("crop_production"),
+    readers = {
         "SDD": lambda: t["2019-20"]._input_hash("crop_production"),
         "W5": lambda: t["2020-21"]._input_hash("crop_production"),
         "TZA": lambda: t._table_cache_hash("crop_production", t.waves),
+        "UPD": lambda: t["2014-15"]._input_hash("crop_production"),
         "other table": lambda: t["2019-20"]._input_hash("plot_features"),
-        "round other table": lambda: t["2014-15"]._input_hash("plot_features"),
-        "round sample": lambda: t["2008-09"]._input_hash("sample"),
         "other country": lambda: m["2019-20"]._input_hash("crop_production"),
         "Malawi 2016 owner": lambda: m["2016-17"]._input_hash("crop_production"),
         "Malawi 2016 Other": lambda: m["2016-17"]._input_hash("plot_features"),
         "other country aggregate": lambda: m._table_cache_hash("crop_production", m.waves),
         "global crop": lambda: registry.build_transforms_fingerprint("crop_production"),
-        "global dates": lambda: registry.build_transforms_fingerprint("interview_date"),
     }
-
-
-def _moved_by_noop_edit(monkeypatch, edited):
-    readers = _crop_month_readers()
     registry.clear_caches()
     before = {name: read() for name, read in readers.items()}
     norm = registry._norm
     monkeypatch.setattr(registry, "_norm",
-        lambda fn: norm(fn) + ("# edited" if fn is edited else ""))
+        lambda fn: norm(fn) + ("# edited" if fn is dates.parse_datetime else ""))
     registry.build_transforms_fingerprint.cache_clear()
     registry.explicit_build_dependency_fingerprint.cache_clear()
-    registry.framework_imports_fingerprint.cache_clear()
     try:
         after = {name: read() for name, read in readers.items()}
         assert all(before.values())
-        return {name for name in before if before[name] != after[name]}
+        assert {name for name in before if before[name] != after[name]} == {
+            "SDD", "W5", "TZA", "Malawi 2016 owner", "other country aggregate",
+        }
     finally:
         monkeypatch.undo()
         registry.clear_caches()
-
-
-def test_parser_edit_reaches_only_the_scoped_crop_consumers(monkeypatch):
-    assert _moved_by_noop_edit(monkeypatch, dates.parse_datetime) == {
-        "R1", "R2", "R3", "UPD", "SDD", "W5", "TZA",
-        "Malawi 2016 owner", "other country aggregate", "global dates",
-    }
-
-
-def test_a_noop_edit_elsewhere_moves_no_crop_month_consumer(monkeypatch):
-    """Negative control (GH #2097): a no-op edit to the YAML-path date writer
-    moves the calendar tables' fingerprint and no crop_production hash."""
-    assert _moved_by_noop_edit(monkeypatch, dates.assign_datetime) == {"global dates"}
-
-
-def _tanzania_moves(monkeypatch, edited):
-    """Every Tanzania table and wave hash, before and after a no-op edit."""
-    t = Country("Tanzania", preload_panel_ids=False)
-    tables, waves = list(t.data_scheme), list(t.waves)
-
-    def read():
-        return ({tab: t._table_cache_hash(tab, waves) for tab in tables},
-                {(w, tab): t[w]._input_hash(tab) for w in waves for tab in tables})
-
-    registry.clear_caches()
-    before = read()
-    norm = registry._norm
-    monkeypatch.setattr(registry, "_norm",
-        lambda fn: norm(fn) + ("# edited" if fn is edited else ""))
-    registry.build_transforms_fingerprint.cache_clear()
-    registry.explicit_build_dependency_fingerprint.cache_clear()
-    registry.framework_imports_fingerprint.cache_clear()
-    try:
-        after = read()
-    finally:
-        monkeypatch.undo()
-        registry.clear_caches()
-    assert all(before[0].values()) and len(before[0]) > 20
-    return ({k for k in before[0] if before[0][k] != after[0][k]},
-            {k for k in before[1] if before[1][k] != after[1][k]})
-
-
-def test_parser_edit_moves_exactly_crop_and_calendar_tables(monkeypatch):
-    """GH #2097 (ruling 2026-12-22): swept over every Tanzania table, a no-op
-    parser edit moves crop_production (the registered month operands, all six
-    waves) and interview_date (a calendar table, as before), and nothing
-    else; a no-op edit to the YAML-path writer moves only interview_date."""
-    tables, waves = _tanzania_moves(monkeypatch, dates.parse_datetime)
-    assert tables == {"crop_production", "interview_date"}
-    assert {tab for _, tab in waves} == tables
-    assert {w for w, tab in waves if tab == "crop_production"} == {
-        "2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"}
-    tables, waves = _tanzania_moves(monkeypatch, dates.assign_datetime)
-    assert tables == {"interview_date"}
-    assert {tab for _, tab in waves} == {"interview_date"}
 
 
 def test_edit_to_empty_receipt_writer_keeps_other_tanzania_hashes(monkeypatch):
@@ -182,11 +116,6 @@ def test_edit_to_empty_receipt_writer_keeps_other_tanzania_hashes(monkeypatch):
             R.framework_imports_fingerprint.cache_clear()
             changed = {key for key, reader in readers.items() if reader() != original[key]}
         assert all(original.values())
-        # GH #2097: internal_month_operand_fingerprint folds the writer into
-        # every registered Tanzania crop wave, the four NPS rounds included,
-        # though only the modern builder calls it (conservative; no other
-        # table moves).
-        assert changed == {"crop Country", "2014-15 crop_production",
-                           "2019-20 crop_production", "2020-21 crop_production"}
+        assert changed == {"crop Country", "2019-20 crop_production", "2020-21 crop_production"}
     finally:
         R.clear_caches()
