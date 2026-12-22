@@ -100,7 +100,7 @@ Index Info:
     cluster_features: (t, v)
     household_roster: (t, v, i, pid)
     household_characteristics: (t, v, i, m)
-    plot_features: (t, v, i, plot_id)
+    plot_features: (t, v, i, plot_id, season)
     # Native seasonal roster/expense operands, not lasting parcels or totals.
     cultivation_records: (t, i, cultivation_obs)
     farm_cost_operands: (t, i, cost_obs)
@@ -393,6 +393,8 @@ Index Info:
   #               wired Mali gains a native `obs` and that reading becomes
   #               `obs = 3` -- a served value that will move.
   missing_level_sentinels:
+    plot_features:
+      season: unknown_season
     crop_production:
       production_obs: unresolved_observation
       u: Unknown
@@ -728,7 +730,9 @@ Columns:
     # (which crop, who farmed it this season, season-specific inputs,
     # crop-share %) belongs in a future plot_cultivation table.  See
     # slurm_logs/DESIGN_erhs_plot_features_2026-05-20.org for the design
-    # rationale; Uganda is the Phase-1 pilot.
+    # rationale; Uganda is the Phase-1 pilot.  The `season` index level
+    # (GH #2097) separates a plot's row per season where a survey describes
+    # the plot once per season; elsewhere it is `unknown_season`.
     PlotSlope:
       type: float
       optional: true
@@ -767,6 +771,13 @@ Columns:
         a missing measurement from an estimate; this column never does, so a
         reported-versus-measured comparison can tell a missing reading from two
         that agree (GH #2101; Uganda first).
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member the row was read from, e.g.
+        `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
+        Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
     Derivation:
       type: str
       optional: true
