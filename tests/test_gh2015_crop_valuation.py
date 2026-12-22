@@ -469,6 +469,20 @@ def test_price_implied_refuses_the_catch_all_unit():
     assert _implied_record(out)['refused'] == {'catch_all': 1}
 
 
+def test_a_sale_read_only_for_its_price_joins_no_shipped_table():
+    """A sale with its own kilograms enters the price-implied frame as a sale
+    only: a shipped table matching only such sales still matches nothing."""
+    from lsms_library.transformations import ShippedFactorWarning
+    rows = (sellers(6, price=100.0, u='Kg', kg_each=1.0)
+            + sellers(6, price=250.0, u='Tas', kg_each=2.5, start=6)
+            + [row('h1', 'consumed', 4.0, 'Panier')])
+    table = pd.DataFrame({'u': ['Tas'], 'KgFactor': [2.5]}).set_index('u')
+    with pytest.warns(ShippedFactorWarning, match='matched 0'):
+        out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=table)
+    assert out.attrs[V.ATTRS_KEY]['Mali']['shipped_factors']['rows_offered'] == 0
+    assert _implied_record(out) == {'asked': 1, 'served': {}, 'refused': {}, 'no_offer': 1}
+
+
 def test_an_f4_sale_weighs_no_unit():
     """The F4 sacks' price per kilogram (barred as a donor, Q6 (b)) is not the
     rung's kilogram price either: without them there is no kilogram side."""
