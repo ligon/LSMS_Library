@@ -433,9 +433,8 @@ Data Scheme:
   people_last7days:
     # Per-INDIVIDUAL 7-day activity (parity-loop GAP 3, second of TWO labor
     # grains) at the natural grain (t, i, pid) -- one row per household member.
-    # NEW feature for Tanzania, built to the World Bank's individual labour
-    # construct (Uganda's table of this name counted people present until GH
-    # #2183 made it person-level too).  Source HH_SEC_E1, following the WB
+    # NEW feature for Tanzania, mirroring Uganda's people_last7days construct
+    # (the one country that already has it).  Source HH_SEC_E1, following the WB
     # NPS5.do labor block but using the LABEL-CORRECT dummy<->hours pairing (the
     # .do swaps farm_hrs/wage_hrs relative to its own dummies; we pair each hours
     # item with the activity it actually times, per the questionnaire labels).

@@ -574,3 +574,18 @@ New commits on top of `5cadcaf80`, no rebase.
   (`h2q8`, `h2q9c`), a questionnaire assumption (the floors), a
   derived-from-data one (only 2013-14 holds children below its floor) and the
   ruling as a modelling-choice assumption.
+
+### Tanzania comment hunk dropped (ruling item 7) -- done
+
+The comment-only fix at `Tanzania/_/data_scheme.yml:436` (it still says
+Uganda's `people_last7days` is the household-count construct Tanzania
+mirrors) is reverted on this branch: `data_scheme.yml` is hashed by name,
+so the comment alone moved 27 of 27 Tanzania table hashes, an L2-country
+re-warm for no served change.
+
+**Re-warm bundle note.** Carry into the next Tanzania re-warm:
+`lsms_library/countries/Tanzania/_/data_scheme.yml`, the `people_last7days`
+comment, "mirroring Uganda's people_last7days construct (the one country that
+already has it)" -> "built to the World Bank's individual labour construct
+(Uganda's table of this name counted people present until GH #2183 made it
+person-level too)".
