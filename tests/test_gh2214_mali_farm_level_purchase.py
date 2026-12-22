@@ -1,17 +1,22 @@
 """GH #2214, ruling P8 (2026-12-21): Mali 2017-18's s7b purchase on its own Farm-level row.
 
-s7b ("eaci17_s07bp2.dta") records the household's input purchases by TYPE, with no plot:
-bought? (s7bq02), quantity (s7bq09a), unit (s7bq09b) and value (s7bq09c).  Until P8 the
-type total was copied onto every plot row that applied the input, so a sum of
+s7b ("eaci17_s07bp2.dta") records the household's inputs by TYPE, with no plot: used?
+(s7bq02, "Avez vous utilisé ..."), then, for a type used, bought? (s7bq08, "Avez-vous
+acheté ..."), quantity (s7bq09a), unit (s7bq09b) and value (s7bq09c).  Until P8 the type
+total was copied onto every plot row that applied the input, so a sum of
 ``Quantity_purchased`` over plots counted one purchase once per plot.  It is now served
 once, on ONE ``plot_id='Farm-level'`` row per ``(i, input)`` (the EHCVM s16b convention),
 carrying ``Purchased``, ``Quantity_purchased`` and ``Value_purchased``; a plot row keeps
-its application and its own paid-for / acquisition answers only.  Ruling @ligon 2026-12-21:
-a recorded "did not buy" (s7bq02 Non) is served too, on its Farm-level row with
-``Purchased`` False, where the household applied that input on some plot.
+its application and its own paid-for / acquisition answers only.
 
-``TestScript`` reads the build script only.  ``TestOracle`` (``requires_s3``) compares the
-served rows with s7b through ``get_dataframe``; it pins no count.
+``Purchased`` is the PURCHASE answer, s7bq08 (ruling @ligon 2026-12-22; it read the use
+answer s7bq02 from 8d6aa0feb until then).  A recorded "did not buy" is served on its
+Farm-level row with ``Purchased`` False where the household applied that input on some
+plot: a plot row with a POSITIVE quantity (rulings 2026-12-21 / 2026-12-22; a recorded 0
+is not an application).  Mali 2014-15's s2d copy reads its purchase answer, s2dq08, too.
+
+``TestScript`` reads the build scripts only.  ``TestLabels``, ``TestOracle`` and
+``TestOracle2014`` (``requires_s3``) read the released files; they pin no count.
 """
 from __future__ import annotations
 
@@ -27,6 +32,7 @@ from lsms_library.paths import countries_root
 
 ROOT = countries_root() / "Mali"
 SCRIPT = ROOT / "2017-18" / "_" / "plot_inputs.py"
+SCRIPT_2014 = ROOT / "2014-15" / "_" / "plot_inputs.py"
 FARM = "Farm-level"
 CODES = [99, 999, 9999, 99999]     # plot_inputs_finalize's quantity sentinels
 
@@ -41,6 +47,18 @@ class TestScript:
     def test_a_recorded_no_is_marked_as_content(self):
         src = SCRIPT.read_text(encoding="utf-8")
         assert "'_recorded_answer': (_did_not_buy & _applied_somewhere)" in src
+
+    def test_purchased_reads_the_purchase_question(self):
+        src = SCRIPT.read_text(encoding="utf-8")
+        assert "purch['bought'] = _yes(purch['s7bq08'])" in src
+        assert "_yes(purch['s7bq02'])" not in src
+        src = SCRIPT_2014.read_text(encoding="utf-8")
+        assert "bought = _yes(s2d['s2dq08'])" in src
+        assert "_yes(s2d['s2dq02'])" not in src
+
+    def test_applied_needs_a_positive_quantity(self):
+        src = SCRIPT.read_text(encoding="utf-8")
+        assert "_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999])" in src
 
     def test_it_reads_the_value_paid(self):
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
@@ -102,21 +120,30 @@ def _s7b_type():
 
 
 def _slots(served, raw):
-    """Per (i, input): bought?, recorded no?, quantity, value, applied on a served plot row?"""
-    slot = raw.groupby(["i", "input"]).agg(oui=("oui", "max"), non=("non", "max"),
+    """Per (i, input): used?, bought?, recorded no?, quantity, value, applied on a plot?"""
+    slot = raw.groupby(["i", "input"]).agg(used=("used", "max"), oui=("oui", "max"),
+                                           non=("non", "max"),
                                            qty=("qty", lambda s: s.sum(min_count=1)),
                                            value=("value", lambda s: s.sum(min_count=1)))
-    # Applied: a served plot row of the input with a quantity (the finalizer serves a
-    # sentinel quantity as NA), or one whose recorded tonne quantity is withheld (GH #1482:
-    # the application was recorded; only its amount is not served).
+    # Applied: a served plot row of the input with a POSITIVE quantity (the finalizer
+    # serves a sentinel quantity as NA; a recorded 0 is not an application, ruling
+    # 2026-12-22), or one whose recorded tonne quantity is withheld (GH #1482: the
+    # application was recorded; only its amount is not served).
     withheld = served["Derivation"].astype("string").str.contains("tonne-code-withheld")
     plots = served[served["plot_id"].ne(FARM) & served["input"].ne("Seed")
-                   & (served["Quantity"].notna() | withheld.fillna(False))]
+                   & (served["Quantity"].gt(0).fillna(False) | withheld.fillna(False))]
     applied = pd.MultiIndex.from_frame(plots[["i", "input"]].astype(str).drop_duplicates())
     key = pd.MultiIndex.from_arrays([slot.index.get_level_values(0).astype(str),
                                      slot.index.get_level_values(1).astype(str)])
     slot["applied"] = key.isin(applied)
     slot["recorded_no"] = slot["non"] & ~slot["oui"] & slot["applied"]
+    return slot
+
+
+def _keyed(slot):
+    """``_slots`` re-indexed on one string key, ``"i|input"``."""
+    slot = slot.copy()
+    slot.index = pd.Index([f"{i}|{k}" for i, k in slot.index])
     return slot
 
 
@@ -147,7 +174,9 @@ class TestOracle:
             os.chdir(here)
         raw["qty"] = pd.to_numeric(raw["s7bq09a"], errors="coerce")
         raw["value"] = pd.to_numeric(raw["s7bq09c"], errors="coerce")
-        answer = raw["s7bq02"].astype("string").str.strip()
+        used = raw["s7bq02"].astype("string").str.strip()
+        answer = raw["s7bq08"].astype("string").str.strip()      # the PURCHASE answer
+        raw["used"] = used.eq("Oui").fillna(False).astype(bool)
         raw["oui"] = answer.eq("Oui").fillna(False).astype(bool)
         raw["non"] = answer.eq("Non").fillna(False).astype(bool)
         return served, raw
@@ -206,3 +235,108 @@ class TestOracle:
         unapplied = slot["non"] & ~slot["oui"] & ~slot["applied"] & ~quantity
         keys = {(str(i), str(k)) for i, k in slot.index[unapplied.to_numpy()]}
         assert unapplied.sum() > 0 and not keys & got
+
+    def test_served_purchased_is_the_purchase_answer(self, frames):
+        """Served Farm-level ``Purchased`` against raw s7bq08, by (i, input): the diagonal."""
+        served, raw = frames
+        slot = _keyed(_slots(served, raw))
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm["key"] = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        joined = farm.merge(slot, left_on="key", right_index=True, how="left",
+                            validate="one_to_one")
+        assert joined["oui"].notna().all()          # every Farm-level row has an s7b slot
+        purchased = joined["Purchased"]
+        assert purchased.notna().all()
+        true, false = purchased.eq(True).to_numpy(), purchased.eq(False).to_numpy()
+        assert true.any() and false.any()
+        assert joined.loc[true, "oui"].all()                         # True <=> bought Oui
+        assert (joined.loc[false, "non"] & ~joined.loc[false, "oui"]).all()
+        bought = {k for k, v in slot["oui"].items() if v}
+        assert bought == set(joined.loc[true, "key"])                # every purchase served
+
+    def test_a_served_false_was_used(self, frames):
+        """s7bq08 is asked only of a type the household used, so a served False is
+        "used, not bought" -- the meaning of a Farm-level False in 2018-19 / 2021-22."""
+        served, raw = frames
+        slot = _keyed(_slots(served, raw))
+        farm = served[served["plot_id"].eq(FARM) & served["Purchased"].eq(False).fillna(False)]
+        keys = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        assert len(keys) and slot.loc[keys, "used"].astype(bool).all()
+
+
+@pytest.mark.requires_s3
+class TestLabels:
+    """The released variable labels: 02 asks about USE, 08 about PURCHASE, in both waves."""
+
+    @staticmethod
+    def _labels(rel):
+        from lsms_library.data_access import get_data_file
+        path = get_data_file(f"Mali/{rel}")
+        with pd.io.stata.StataReader(str(path)) as reader:
+            return {k: v.lower() for k, v in reader.variable_labels().items()}
+
+    def test_2017_18(self):
+        labels = self._labels("2017-18/Data/eaci17_s07bp2.dta")
+        assert "utilis" in labels["s7bq02"] and "achet" not in labels["s7bq02"]
+        assert "achet" in labels["s7bq08"] and "utilis" not in labels["s7bq08"]
+
+    def test_2014_15(self):
+        labels = self._labels("2014-15/Data/EACIS2D_p2.dta")
+        assert "utilis" in labels["s2dq02"] and "achet" not in labels["s2dq02"]
+        assert "achet" in labels["s2dq08"] and "utilis" not in labels["s2dq08"]
+
+
+@pytest.mark.requires_s3
+class TestOracle2014:
+    """Mali 2014-15: the s2d answer copied onto an applied plot row is the PURCHASE answer.
+
+    The copy onto plot rows is unchanged (a GH #2214 residual); an organic row keeps its
+    own plot acquisition answer, so only the inorganic types are compared."""
+
+    INORGANIC = ("Urea", "DAP", "NPK", "Other inorganic")
+
+    @pytest.fixture(scope="class")
+    def frames(self):
+        import lsms_library as ll
+        from lsms_library.local_tools import get_dataframe
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            served = ll.Country("Mali").plot_inputs(waves=["2014-15"]).reset_index()
+        src = SCRIPT_2014.read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        node, = [n for n in tree.body if isinstance(n, ast.Assign)
+                 and any(getattr(t, "id", None) == "_S2D_TYPE" for t in n.targets)]
+        types = ast.literal_eval(node.value)
+        raw = get_dataframe(str(ROOT / "2014-15" / "Data" / "EACIS2D_p2.dta"))
+        raw["input"] = raw["s2dq01"].astype("string").str.strip().map(types)
+        raw = raw[raw["input"].notna()].copy()
+        sys.path.insert(0, str(ROOT / "_"))
+        try:
+            from mali import eaci14_i, _input_labels
+        finally:
+            sys.path.remove(str(ROOT / "_"))
+        raw["i"] = [eaci14_i(pd.Series([g, m])) for g, m in zip(raw["grappe"], raw["menage"])]
+        here = os.getcwd()
+        os.chdir(ROOT / "_")
+        try:
+            raw["input"] = _input_labels(raw["input"])
+        finally:
+            os.chdir(here)
+        answer = raw["s2dq08"].astype("string").str.strip()
+        raw["bought"] = answer.map({"Oui": True, "Non": False}).astype("boolean")
+        pair = raw.groupby(["i", "input"])["bought"].max()
+        pair.index = pd.Index([f"{i}|{k}" for i, k in pair.index])
+        return served, pair
+
+    def test_copied_purchased_is_the_purchase_answer(self, frames):
+        served, pair = frames
+        rows = served[served["input"].isin(self.INORGANIC)].copy()
+        rows["key"] = rows["i"].astype(str) + "|" + rows["input"].astype(str)
+        rows["want"] = rows["key"].map(pair)
+        got = rows[rows["Purchased"].notna()]
+        assert got["Purchased"].eq(True).any() and got["Purchased"].eq(False).any()
+        assert got["want"].notna().all()
+        assert (got["Purchased"].astype(bool) == got["want"].astype(bool)).all()
+        # An applied plot row (a served quantity) of an answered type carries the answer.
+        applied = rows[rows["Quantity"].notna() & rows["want"].notna()]
+        assert applied["Purchased"].notna().all()

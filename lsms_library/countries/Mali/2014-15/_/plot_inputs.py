@@ -29,6 +29,11 @@ Variable map traced from MLI_EACI1.do (WB harmonised input section):
   pesticide: flag=s2cq26; pesticide qty/unit=s2cq29a/b, fungicide=s2cq29c/d,
         herbicide=s2cq29e/f, other=s2cq29g/h
   Purchased (organic): acquisition mode == 'Achat'.
+  household purchases (s2d): type=s2dq01 used?=s2dq02 bought?=s2dq08
+        qty=s2dq09a.  s2dq02 is "A utilisé [INTRANT]" and s2dq08 "A acheté
+        certains intrants"; Purchased reads s2dq08 (GH #2214 review, ruling
+        @ligon 2026-12-22).  It read s2dq02, which every released line answers
+        Oui, so the copied Purchased was True on every applied plot row.
 """
 import sys
 
@@ -161,9 +166,10 @@ pieces.append(_use_slot('phytosanitary', 's2cq26'))
 
 # --- household inorganic-fertilizer purchases (s2d): qty/value per type ---
 # s2d records purchases at the HOUSEHOLD grain (no plot/parcel).  We use it
-# only to set Purchased=True and Quantity_purchased on the matching inorganic
-# input rows for households that report a purchase of that type — joined at
-# (i, input).  We do NOT fabricate a plot allocation: the purchased quantity
+# only to set Purchased (s2dq08: True bought, False not bought, NA missing) and
+# Quantity_purchased on the matching input rows — joined at (i, input).  Still
+# copied onto each applied plot row (the 2017-18 P8 fix is not applied here;
+# GH #2214 residual).  We do NOT fabricate a plot allocation: the purchased quantity
 # is broadcast as a household-level signal onto every plot row of that input
 # type (a transformations.py rollup can recover the exact HH total).
 s2d = get_dataframe('../Data/EACIS2D_p2.dta').copy()
@@ -183,7 +189,9 @@ _S2D_TYPE = {
     'Engrais organiques - Sabu': 'other_organic',
 }
 s2d['input'] = s2d['s2dq01'].astype('string').str.strip().map(_S2D_TYPE)
-bought = _yes(s2d['s2dq02'])
+# The PURCHASE question, s2dq08 ("A acheté certains intrants"), not the USE
+# question s2dq02 (ruling @ligon 2026-12-22, GH #2214).  'Manquant' -> NA.
+bought = _yes(s2d['s2dq08'])
 purch = s2d[s2d['input'].notna()].copy()
 purch['bought'] = bought.loc[purch.index]
 purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')

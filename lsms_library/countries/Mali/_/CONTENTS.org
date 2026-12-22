@@ -4652,63 +4652,106 @@ finalizer; the household input roster's value =s7bq09c= is a separate ruling (P8
 
 * 2026-12-21 -- 2017-18 =plot_inputs=: the s7b purchase on its own Farm-level row (GH #2214, ruling P8)
 
-*The idiosyncrasy.*  EAC-I 2017-18 asks the input purchase once per household and TYPE, in
-=eaci17_s07bp2.dta= (s7b): bought? (=s7bq02=), quantity and unit (=s7bq09a= / =s7bq09b=) and
-value (=s7bq09c=).  It records no plot; applications are asked per plot in s7d.  The script
-copied the household total of each input onto every plot row that applied it, so a sum of
-=Quantity_purchased= over plots counted one purchase once per plot.
+*The idiosyncrasy.*  EAC-I 2017-18 asks about inputs once per household and TYPE, in
+=eaci17_s07bp2.dta= (s7b): used? (=s7bq02=, "Avez vous utilisé un intrant de ce type?"), then,
+for a type used, bought? (=s7bq08=, "Avez-vous acheté certains des intrants de ce type?"),
+quantity and unit (=s7bq09a= / =s7bq09b=) and value (=s7bq09c=).  It records no plot;
+applications are asked per plot in s7d.  The script copied the household total of each input
+onto every plot row that applied it, so a sum of =Quantity_purchased= over plots counted one
+purchase once per plot.
+
+*Read the purchase question, not the use question* (GH #2214 review of PR #2260, ruling @ligon
+2026-12-22).  From =8d6aa0feb= until 2026-12-22 the script read =Purchased= from =s7bq02=, the
+USE answer, so a served True meant "used" and a False "did not use"; the first versions of this
+entry (=1f68b051d=, =ccb1d5232=) measured that reading and are superseded by the one below.
+=s7bq08= is asked only after =s7bq02= Oui (lines of a served type, =s7bq02= x =s7bq08=: Oui/Oui 5,255,
+Oui/Non 8,223, Oui/blank 1, Non/blank 57,437, blank/blank 6,912).  Three lines break the skip:
+household =EACI17_649004= answers =s7bq02= Non and =s7bq08= Oui, with an amount, for DAP and
+Herbicide (served True, as recorded), and Non/Non for Other inorganic (no plot records a
+positive quantity of it, so not served).  The labels are pinned in
+=tests/test_gh2214_mali_farm_level_purchase.py::TestLabels=.
 
 *What changed* (ruling P8, coordinator 2026-12-21, on #2214).  The s7b purchase is served once,
 on ONE =plot_id='Farm-level'= row per =(i, input)= (=mali.FARM_LEVEL=, the marker the EHCVM s16b
-rows of 2018-19 and 2021-22 use), carrying =Purchased=, =Quantity_purchased= and
+rows of 2018-19 and 2021-22 use), carrying =Purchased= (=s7bq08=), =Quantity_purchased= and
 =Value_purchased= (=s7bq09c=, CFA, monetary).  The row has no application (=Quantity= NA) and no
-unit, and the finalizer's content rule keeps it where something was bought or a quantity
-recorded (and, since the ruling below, for a recorded "did not buy" of an applied input).  A plot row keeps its application and its own answers (seed =s11cq12=, organic
-=Achat=).  Measured cold, 2017-18, before (commit =3503da60c=) and after:
-- 12,816 Farm-level rows added (Manure 3,326, Urea 2,611, Herbicide 1,791, Other inorganic
-  1,399, DAP 1,103, Compost 975, Pesticide 796, NPK 441, Fungicide 274, Other organic 58, Other
-  phytosanitary 42); rows 128,313 -> 141,129.  1,295 of them match no applied plot row (525
-  with a quantity): purchases applied on no plot, which were not served before.
-- The 128,313 plot rows keep their index; 37,318 lose the copied =Purchased= and 11,226 the
-  copied =Quantity_purchased= (37,602 either).  No other cell moves.
-- =Quantity_purchased= summed: 266,461 over 2,070 households before, 109,720 over 2,273 after.
-  109,720 is s7b's own total, and each of the 2,273 households matches its s7b total.
-- =Value_purchased= on the Farm-level rows: 255,661,555 CFA, s7b's total.
-- Residual: =s7bq09b= (the purchase unit) is not served, and 5 =(i, input)= groups sum lines
-  recorded in different units.  2014-15's s2d purchase is still copied onto applied plot rows
-  (=2014-15/_/plot_inputs.py:223=); P8 names 2017-18 only.
-- *A recorded "did not buy"* (measured after the commit above, same builds).  Of the 37,318
-  plot rows that lost the copied =Purchased=, 17,498 carried =False=, from 7,195 =(i, input)=
-  pairs: the household applied the input and answered =s7bq02= Non.  The finalizer keeps a
-  row only with content, and a =False= alone is none, so only 2 of those pairs kept a
-  Farm-level row (they record a quantity).  For the other 7,193, "applied but did not buy"
-  read like "not asked" -- #2214's own motivating case (seed kept, none bought).
+unit.  A plot row keeps its application and its own answers (seed =s11cq12=, organic =Achat=).
+
+*Ruled* (@ligon 2026-12-21, narrowed 2026-12-22): keep a Farm-level "no" row.  Where the
+household answered "did not buy" (=s7bq08= Non, and no Oui, on the type's lines) and some plot
+records a POSITIVE quantity of that input, net of the finalizer's sentinels (99 ... 99999), the
+Farm-level row is served with =Purchased= False.  A recorded 0 is not an application (ruling
+2026-12-22).  A quantity GH #1482 withholds counts as applied: the withholding runs after the
+gate (=_apply_tonne_code_rules=), on a recorded positive amount whose unit code reads as an
+implausible tonnage, so the application was recorded and only its amount is not served (all 37
+withheld =(i, input)= pairs also hold a positive raw quantity, so this changes no count).  The
+script marks the row (=_recorded_answer=, read and dropped by =mali.plot_inputs_finalize=, which
+counts it as content).
+
+Measured cold, 2017-18, base =5b50bfdea= against the corrected head (=Feature('plot_inputs')(['Mali'])=
+agrees: 306,083 rows, the same Farm-level rows and totals):
+- 11,447 Farm-level rows are added; rows 128,313 -> 139,760.  =Purchased= True on 5,061 (every
+  =(i, input)= with an =s7bq08= Oui: Urea 1,524, Herbicide 1,203, Other inorganic 719, DAP 715,
+  Pesticide 316, NPK 304, Fungicide 120, Manure 58, Compost 44, Other organic 35, Other
+  phytosanitary 23), each with its quantity and value.  1,193 of them match no plot row with a
+  positive quantity (524 no recorded plot quantity at all): purchases applied on no plot, not
+  served before.
+- =Purchased= False on 6,386 (Manure 3,158, Urea 923, Compost 823, Herbicide 420, Pesticide 389,
+  DAP 318, Other inorganic 149, Fungicide 102, NPK 90, Other organic 10, Other phytosanitary 4),
+  with no quantity, no value, =u= =Unknown=.  Of the 7,755 pairs answering "did not buy", 1,369
+  are not served: 767 have no plot quantity of the input, 602 only zeros.
+- The 128,313 plot rows keep their index; 37,318 lose the copied =Purchased= (17,498 False and
+  19,820 True, both the copied USE answer) and 11,226 the copied =Quantity_purchased=.  No other
+  cell moves.
+- =Quantity_purchased= summed: 266,461 over 2,070 households before, 109,720 over 2,273 after,
+  s7b's own total, matched household by household.  =Value_purchased= on the Farm-level rows:
+  255,661,555 CFA, s7b's total.  No bought type lacks an amount (F3 of the review: after the fix
+  no =(i, input)= has an =s7bq08= Oui line without =s7bq09c= or =s7bq09a=).
 - The Farm-level rows carry =crop= =(not crop-specific)= like every other non-seed row, with no
   NA on any index level.
 
-*Ruled* (@ligon 2026-12-21): keep a Farm-level "no" row.  Wherever the household applied an
-input on some plot and answered "did not buy" in s7b, the Farm-level row is served with
-=Purchased= False.  "Applied" is the gate the pre-P8 copy used: a plot row of that input with
-a reported application quantity, net of the finalizer's sentinels (99 ... 99999); a recorded
-tonne quantity that GH #1482 withholds counts, since the application was recorded.  The script
-marks the row (=_recorded_answer=, read and dropped by =mali.plot_inputs_finalize=, which
-counts it as content); nothing else about the finalizer moves.  Measured cold against
-=c762f6416=:
-- 7,597 Farm-level rows are added, all 2017-18, all =Purchased= False, with no quantity, no
-  value, =u= =Unknown= and =crop= =(not crop-specific)=.  No existing row changes.  By input:
-  NPK 1,507, Other phytosanitary 1,233, DAP 1,133, Fungicide 1,091, Other inorganic 960,
-  Pesticide 771, Urea 266, Herbicide 232, Other organic 211, Manure 125, Compost 68.
-- 7,193 of them are exactly the pairs above, now served again (the other 2 already had a
-  Farm-level row).  *The other 404 were never served*: Manure 125, Compost 68 and Other
-  organic 211, whose plot rows answer the plot's own acquisition question (='Achat'=), so the
-  pre-P8 copy never reached them.  Their 875 plot rows record 539 not bought and 336 bought
-  (='Achat'=) beside the household's s7b "did not buy": two questions at two grains, both
-  served as recorded.  Restricting the ruling to the 7,193 would leave the organic inputs'
-  s7b "no" unserved while their s7b "yes" is served.
-- 2017-18 Farm-level rows: 20,413 (12,814 =Purchased= True, 7,599 False), still carrying the
-  109,720 of =Quantity_purchased= and 255,661,555 FCFA of =Value_purchased=.
-- =Feature('plot_inputs')(['Mali'])= serves the same 315,049 rows, the same 20,413 Farm-level
-  rows and the same totals.
+*Cross-wave meaning.*  A Farm-level =Purchased= False now means "used, not bought" in 2017-18
+as in 2018-19 and 2021-22, whose s16b rows are the types answered =s16bq02= Oui (used) with
+=Purchased= from =s16bq08= (=s16b_header_adapter.s16b_plot_inputs_for_wave=).  It is a SUBSET
+in 2017-18: s16b serves every used type, 2017-18 only those with a positive plot quantity (the
+1,369 above are the difference).  True is served for every bought type in all three waves.
+
+*Organic inputs: two questions at two grains* (redone on =s7bq08=, 2026-12-22).  Manure,
+compost and other organic answer the plot's own acquisition question (=s7dq08= / =s7dq14= /
+=s7dq20=, ='Achat'= = bought) beside the household's =s7bq08=.  Over pairs with a positive plot
+quantity: of 3,991 "did not buy" pairs, 3,924 have no plot answering ='Achat'= and 67 have some
+(90 of their 9,417 plot rows); of 124 "bought" pairs, 84 have a plot answering ='Achat'= and 40
+none.  Both are served as recorded.  (The 404 organic pairs reported under the =s7bq02= reading
+were types s7b says were NOT used; their purchase was not asked, and they are not served.)
+
+*Residuals.*
+- =s7bq09b= (the purchase unit) is not served, and 5 =(i, input)= groups sum lines recorded in
+  different units.
+- s7d and s7b disagree on use: of 11,968 =(i, input)= pairs with a positive plot quantity, s7b
+  answers "used" for 10,252, "not used" for 1,663 (so =s7bq08= was not asked) and nothing for
+  53.  Of those 1,716, two are =EACI17_649004='s DAP and Herbicide (served True, above); the
+  other 1,714 get no Farm-level row.  The plot application is served either way.
+- One line answers =s7bq02= Oui and leaves =s7bq08= blank: =Purchased= NA, no row.
+
+* 2026-12-22 -- 2014-15 =plot_inputs=: =Purchased= reads the purchase question =s2dq08= (GH #2214)
+
+*The idiosyncrasy.*  EAC-I 2014-15's household input roster =EACIS2D_p2.dta= (s2d) asks
+=s2dq02= ("A utilisé [INTRANT]") and, for a type used, =s2dq08= ("A acheté certains intrants"),
+then the purchased quantity =s2dq09a=.  Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401,
+Oui/Non 1,968, Oui/Manquant 85, Non/blank 32,986.
+
+*What changed* (ruling @ligon 2026-12-22, GH #2214 review of PR #2260).  =Purchased= read
+=s2dq02=, the use answer, since =8d6aa0feb=; it now reads =s2dq08= (=Manquant= -> NA).  The
+household answer is still copied onto each plot row of the type with a recorded quantity
+(=Quantity= not NA, zeros included); that copy is a GH #2214 residual, not changed here, because
+the 2017-18 Farm-level fix needs its own rows, marker and tests.  Measured cold, base
+=5b50bfdea= against head, 2014-15: 51,504 rows, no row added or lost, only =Purchased= moves, on
+7,283 inorganic plot rows: 5,466 False -> NA (the household said it did NOT use the type, so the
+purchase was not asked, though a plot records a quantity), 183 True -> NA (=Manquant=), 1,634
+True -> False (used, not bought).  Inorganic plot rows now: 4,033 True, 1,634 False, 5,649 NA.
+1,586 inorganic plot rows with a recorded quantity of 0 still carry the copied answer (Other
+inorganic 826, Urea 380, DAP 208, NPK 172).  Organic rows keep their own plot acquisition
+answer.  Tested in =tests/test_gh2214_mali_farm_level_purchase.py::TestOracle2014=.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)

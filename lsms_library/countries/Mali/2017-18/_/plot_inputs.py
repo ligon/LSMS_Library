@@ -34,8 +34,12 @@ Variable map traced from MLI_EACI2.do (WB harmonised input section):
         other-org flag=s7dq16 acq=s7dq20 qty/unit=s7dq21a/b
   pesticide: flag=s7dq27; pesticide qty/unit=s7dq30a1/a2, fungicide=
         s7dq30b1/b2, herbicide=s7dq30c1/c2, other=s7dq30d1/d2
-  purchases (s7b): type=s7bq01 bought?=s7bq02 qty=s7bq09a value=s7bq09c
-        (s7bq09b, the purchase unit, is not served)
+  purchases (s7b): type=s7bq01 used?=s7bq02 bought?=s7bq08 qty=s7bq09a
+        value=s7bq09c (s7bq09b, the purchase unit, is not served).  s7bq02 is
+        "Avez vous utilisé ..." and s7bq08 "Avez-vous acheté ..."; s7bq03a-
+        s7bq09c are asked only after s7bq02 Oui.  Purchased reads s7bq08 (GH
+        #2214 review, ruling @ligon 2026-12-22); it read s7bq02 from 8d6aa0feb
+        until then.
 """
 import sys
 
@@ -202,7 +206,9 @@ def _s7b_type(label):
 
 s7b['input'] = s7b['s7bq01'].astype('string').map(_s7b_type)
 purch = s7b[s7b['input'].notna()].copy()
-purch['bought'] = _yes(purch['s7bq02']).loc[purch.index]
+# The PURCHASE question, s7bq08 ("Avez-vous acheté certains des intrants de ce
+# type?"), not the USE question s7bq02 (ruling @ligon 2026-12-22, GH #2214).
+purch['bought'] = _yes(purch['s7bq08']).loc[purch.index]
 purch['qty'] = pd.to_numeric(purch['s7bq09a'], errors='coerce')
 purch['value'] = pd.to_numeric(purch['s7bq09c'], errors='coerce')
 def _purchase_totals(purch):
@@ -247,15 +253,17 @@ assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
 # kept by the finalizer's content rule where something was bought or a
 # quantity recorded.
 #
-# Ruling @ligon 2026-12-21: a recorded "did not buy" (s7bq02 Non on every
-# line of the type) is kept too, on its Farm-level row with Purchased False,
-# where the household applied that input on some plot -- the case the
-# pre-P8 copy served on the plot rows (seed kept, none bought).  "Applied" is
-# the gate that copy used: a plot row with a reported application quantity,
-# here net of the finalizer's quantity sentinels, so exactly the plot rows the
-# copy reached are counted.
+# Rulings @ligon 2026-12-21 / 2026-12-22: a recorded "did not buy" (s7bq08 Non,
+# and no Oui, on the type's lines; asked only of a type the household used) is
+# kept too, on its Farm-level row with Purchased False, where the household
+# applied that input on some plot: a plot row recording a POSITIVE quantity,
+# net of the finalizer's quantity sentinels.  A recorded 0 is not an
+# application (ruling 2026-12-22).  A quantity GH #1482 withholds counts: it is
+# withheld after this point (_apply_tonne_code_rules, below), from a recorded
+# positive amount whose unit code reads as an implausible tonnage, so the
+# application was recorded and only its amount is not served.
 _plot_q = pd.to_numeric(df['Quantity'], errors='coerce')
-_applied = df.loc[_plot_q.notna() & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
+_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
 _applied = pd.MultiIndex.from_frame(_applied.drop_duplicates())
 _did_not_buy = hh_purch['Purchased'].astype('boolean').eq(False).fillna(False)
 _applied_somewhere = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(_applied)

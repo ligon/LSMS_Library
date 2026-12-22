@@ -368,13 +368,16 @@ Data Scheme:
     # Purchased / Quantity_purchased come from the household input-purchase
     # roster (s2d / s7b, HH grain) for fertilizers, and from the seed module's
     # paid-for question (s11cq12) in 2017-18; organic-fertilizer Purchased is
-    # also derivable from the plot-level acquisition mode ('Achat').  2017-18's
+    # also derivable from the plot-level acquisition mode ('Achat').  The
+    # roster's Purchased is its PURCHASE question (s2dq08 / s7bq08, "A acheté"),
+    # asked only of a type the household used (s2dq02 / s7bq02, "A utilisé");
+    # it read the use question until GH #2214 (ruling 2026-12-22).  2017-18's
     # s7b is served once, on its own plot_id='Farm-level' row per (i, input),
     # never on plot rows (GH #2214, ruling P8 2026-12-21), a recorded "did not
-    # buy" included where the input was applied on some plot (ruling
-    # 2026-12-21, Purchased False); 2014-15's s2d is
-    # still copied onto each applied plot row.  Improved is set on seed rows
-    # (s1eq04 / s11cq10).
+    # buy" included where some plot records a positive quantity of the input
+    # (rulings 2026-12-21 / 2026-12-22, Purchased False: used, not bought, as
+    # in 2018-19 / 2021-22); 2014-15's s2d is still copied onto each applied
+    # plot row.  Improved is set on seed rows (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
