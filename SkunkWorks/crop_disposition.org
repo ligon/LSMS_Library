@@ -187,7 +187,7 @@ That costs 0-1% more rows than answered-only (section 5).
 | =gate-yes-blank= | the gate said Yes, the amount is blank | NA |
 | =coded= | the amount is an unknown-amount code (9999 in Burkina =s16d=, GH #1722) | NA, never 0 |
 | =blank= | no gate, nothing recorded | NA |
-| =contradicts-gate= | gate No with an amount, or gate Yes with 0 | as recorded (reported wins), counted |
+| =contradicts-gate= | gate No with an amount or a positive value, or gate Yes with 0 | as recorded (reported wins), counted |
 
 Measured, by use, on the source records (C = consumed, G = given, S = sold, K = stored):
 

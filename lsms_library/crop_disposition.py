@@ -129,17 +129,21 @@ def _mask(values, n):
         .to_numpy(dtype=bool)
 
 
-def responses(quantity, *, gate=None, coded=None, also_recorded=None, also_positive=None):
+def responses(quantity, *, gate=None, coded=None, also_recorded=None, also_positive=None,
+              positive_value=None):
     """``Response`` of each record for one use, and the ``Quantity`` it serves.
 
     ``quantity`` is float64 with NA for a blank (and for a coded cell).  An amount is
     RECORDED where ``quantity`` is not NA or ``also_recorded`` is True (a share, or the
     gram half of a kilo/gram pair), and POSITIVE where either is above zero.
+    ``positive_value`` is True where the use's VALUE question holds a positive amount
+    (a sale's price); it bears on a gate No only.
 
     - ``coded``: an unknown-amount code; ``Quantity`` NA, never 0.
     - gate No: nothing recorded -> ``gate-no``, ``Quantity`` 0 (ruling 2026-12-21);
-      a recorded 0 -> ``reported``; a positive amount -> ``contradicts-gate``, as
-      recorded.
+      a recorded 0 -> ``reported``; a positive amount, or a positive value (a price
+      for a sale of nothing), -> ``contradicts-gate``, as recorded (round-2 review
+      58da7e3b, finding 5).
     - gate Yes: positive -> ``reported``; a recorded 0 -> ``contradicts-gate``;
       nothing recorded -> ``gate-yes-blank``, ``Quantity`` NA.
     - no gate, or the gate unanswered: recorded -> ``reported``; else ``blank``.
@@ -159,7 +163,7 @@ def responses(quantity, *, gate=None, coded=None, also_recorded=None, also_posit
     out[yes & ~recorded] = GATE_YES_BLANK
     out[yes & recorded & ~positive] = CONTRADICTS_GATE
     out[no & ~recorded] = GATE_NO
-    out[no & positive] = CONTRADICTS_GATE
+    out[no & (positive | _mask(positive_value, n))] = CONTRADICTS_GATE
     out[coded] = CODED
     served = q.copy()
     served[out == GATE_NO] = 0.0
@@ -179,10 +183,12 @@ def use_rows(keys: pd.DataFrame, answers: UseAnswers) -> pd.DataFrame:
     quantity = _floats(answers.quantity, n)
     g = _floats(answers.quantity_g, n)
     p = _floats(answers.percent, n)
+    value = _floats(answers.value, n)
     response, served = responses(
         quantity, gate=answers.gate, coded=answers.coded,
         also_recorded=~np.isnan(g) | ~np.isnan(p),
-        also_positive=(np.nan_to_num(g) > 0) | (np.nan_to_num(p) > 0))
+        also_positive=(np.nan_to_num(g) > 0) | (np.nan_to_num(p) > 0),
+        positive_value=np.nan_to_num(value) > 0)
     out = keys.reset_index(drop=True).copy()
     out['use'] = answers.use
     out['Quantity'] = served
@@ -199,11 +205,11 @@ def use_rows(keys: pd.DataFrame, answers: UseAnswers) -> pd.DataFrame:
         no, pd.NA).to_numpy()
     out['Quantity_kg'] = _floats(answers.quantity_kg, n)
     out['Quantity_g'] = g
-    value = _floats(answers.value, n)
     if answers.value is not None:
         # A "No" is a sale of nothing: Value 0, as Quantity (the coordinator's reading
-        # of ruling Q1, 2026-12-21).  Only where the use asks a value; a value recorded
-        # behind the No stays as recorded.
+        # of ruling Q1, 2026-12-21).  Only where the use asks a value.  A positive value
+        # behind a No is not ``gate-no`` but ``contradicts-gate`` (:func:`responses`), and
+        # is served as recorded; a recorded 0 stays 0.
         value = np.where(no & np.isnan(value), 0.0, value)
     out['Value'] = value
     out['Percent'] = p

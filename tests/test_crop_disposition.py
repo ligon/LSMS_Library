@@ -9,10 +9,11 @@ unknown-amount code, a blank and an answer that contradicts its gate.  Design:
 ``TestResponses``, ``TestAssemble``, ``TestRegistration``, ``TestEthiopiaRegistration``
 and ``TestEthiopiaUnitFacts`` need no microdata.  ``TestServedEHCVM2`` builds Mali and
 Burkina Faso 2021-22 (``requires_s3``) and pins the design note's counts, the sold
-identity against ``crop_production`` (I3, the sale's crop state included), the
-unknown-is-never-zero rule (I4), the derived totals (I1, I2), #2015's filter counts, the
-section 4 overwrite recipe, and that mixed plots and unfinished crops are served and
-not derived.  ``TestServedEthiopia`` does the same for section 11, and ``TestFeature``
+identity against ``crop_production`` (I3, the sale's crop state included), each use's
+state and native unit against the raw ``s16d`` labels, the unknown-is-never-zero rule
+(I4), the derived totals (I1, I2), that every key's ``inputs`` join the rows it keys,
+#2015's filter counts, the section 4 overwrite recipe, and that mixed plots and
+unfinished crops are served and not derived.  ``TestServedEthiopia`` does the same for section 11, and ``TestFeature``
 assembles all three through ``Feature()`` and a parquet round trip.
 """
 from __future__ import annotations
@@ -29,6 +30,13 @@ import yaml
 import lsms_library.crop_disposition as cd
 
 ROOT = Path(__file__).resolve().parent.parent / "lsms_library"
+# #2015's acceptance check, written out rather than read from the module: each EHCVM-2
+# use's state question, and its unit question (``<stem>b``, "Autre" text in
+# ``<stem>b_autre``).
+EHCVM2_STATE = {"consumed": "s16dq02c", "given": "s16dq03c", "sold": "s16dq05d",
+                "stored": "s16dq13c"}
+EHCVM2_UNIT = {"consumed": "s16dq02b", "given": "s16dq03b", "sold": "s16dq05b",
+               "stored": "s16dq13b"}
 DATA_INFO = yaml.safe_load((ROOT / "data_info.yml").read_text(encoding="utf-8"))
 DECLARING = ("Mali", "Burkina_Faso")
 
@@ -89,6 +97,28 @@ class TestResponses:
         r, _ = cd.responses(np.array([np.nan]), gate=[True], also_recorded=[True],
                             also_positive=[True])
         assert r[0] == cd.REPORTED
+
+    @pytest.mark.parametrize("q,gate,value,want", [
+        (np.nan, False, 50.0, cd.CONTRADICTS_GATE),   # a price for a sale of nothing
+        (0.0, False, 50.0, cd.CONTRADICTS_GATE),
+        (np.nan, False, 0.0, cd.GATE_NO),
+        (np.nan, False, np.nan, cd.GATE_NO),
+        (0.0, False, 0.0, cd.REPORTED),
+        (np.nan, True, 50.0, cd.GATE_YES_BLANK),       # a value bears on a No only
+        (0.0, True, 50.0, cd.CONTRADICTS_GATE),
+        (4.0, True, 50.0, cd.REPORTED),
+    ])
+    def test_a_positive_value_contradicts_a_no(self, q, gate, value, want):
+        """Round-2 review 58da7e3b, finding 5: a sold "Non" with a positive value is not
+        a sale of nothing.  It is ``contradicts-gate``, served as recorded, not
+        ``gate-no`` with a Quantity 0 beside the price."""
+        r, served = cd.responses(np.array([q], dtype="float64"), gate=[gate],
+                                 positive_value=[np.nan_to_num(value) > 0])
+        assert r[0] == want
+        if want == cd.GATE_NO:
+            assert served[0] == 0.0
+        else:
+            assert np.isnan(served[0]) if np.isnan(q) else served[0] == q
 
     def test_use_rows_reads_a_share_and_a_gram_part_as_recorded(self):
         """The wiring, not just the rule: a loss recorded only as a share, or only as a
@@ -176,9 +206,30 @@ class TestAssemble:
         f = cd.assemble(keys, [sold], ["t", "i", "crop", "use"])
         got = dict(zip(f.index.get_level_values("i"), f["Value"].astype("float64")))
         assert got["a"] == 50.0                    # a value recorded behind a No stays
+        # ... and the row is not a sale of nothing (finding 5): no Quantity 0 beside it.
+        a = f.xs("a", level="i").iloc[0]
+        assert a["Response"] == cd.CONTRADICTS_GATE and pd.isna(a["Quantity"])
         assert np.isnan(got["b"])                  # gate-yes-blank: unknown, not 0
         assert got["c"] == 7.0                     # gate unanswered: as recorded
         assert np.isnan(got["d"])                  # a sale with no value: NA, not 0
+
+    def test_a_sold_no_with_a_value_keeps_its_unit_and_is_not_a_stray(self):
+        """Finding 5 on a synthetic row, through use_rows: a "Non" with a recorded price
+        is contradicts-gate, so its unit and state are served (not masked as a gate-no
+        row's are) and it is not counted as a stray unit behind a No."""
+        keys = pd.DataFrame({"t": "x", "i": ["a", "b"], "crop": "Mil"})
+        rows = cd.use_rows(keys, cd.UseAnswers(
+            "sold", "s16dq05", quantity=[np.nan, np.nan],
+            gate=np.array([False, False], dtype=object),
+            unit=["Kg", None], unit_native=["Kilogramme", None],
+            condition=["shelled", None], condition_native=["Grain", None],
+            value=[1500.0, np.nan]))
+        assert rows["Response"].tolist() == [cd.CONTRADICTS_GATE, cd.GATE_NO]
+        assert pd.isna(rows.loc[0, "Quantity"]) and rows.loc[0, "Value"] == 1500.0
+        assert (rows.loc[0, "u"], rows.loc[0, "u_native"], rows.loc[0, "condition"]) == \
+            ("Kg", "Kilogramme", "shelled")
+        assert rows.loc[1, "Quantity"] == 0 and rows.loc[1, "Value"] == 0
+        assert rows.attrs["stray_units_behind_gate_no"] == 0
 
     def test_a_use_key_joins_the_record_key(self):
         keys = pd.DataFrame({"t": "x", "i": ["a", "b"], "crop": "Mil",
@@ -222,6 +273,26 @@ class TestRegistration:
         assert [u for u, *_ in cd.EHCVM2_USES] == ["consumed", "given", "sold", "stored"]
         gates = {u: g for u, _, g, _ in cd.EHCVM2_USES}
         assert gates == {"consumed": None, "given": None, "sold": "s16dq04", "stored": "s16dq12"}
+
+    def test_ehcvm2_state_is_suffix_c_except_the_sale(self):
+        """#2015: "The state is suffix c except for sales where it is d"."""
+        assert {u: s for u, _, _, s in cd.EHCVM2_USES} == EHCVM2_STATE
+        for use, stem, _, state in cd.EHCVM2_USES:
+            assert state == f"{stem}{'d' if use == 'sold' else 'c'}", use
+
+    def test_native_units(self):
+        """#2015: "Preserve ... original ... unit": the value label as recorded, the
+        "Autre" text appended after ': ', ``UML=<code>`` for a code the file does not
+        label (with its text too), and a blank text appended nowhere."""
+        got = cd.native_units(
+            ["Kg", "Autre", "12", None, "Sac", None, "Tine "],
+            [1, 99, 12, 30, 5, None, 7],
+            ["", "calebasse", " boîte ", None, "  ", "x", None])
+        assert list(pd.Series(got).fillna("<NA>")) == [
+            "Kg", "Autre: calebasse", "UML=12: boîte", "UML=30", "Sac", "<NA>", "Tine"]
+        assert str(got.dtype) == "string"
+        bare = cd.native_units(["Autre", "8"], [99, 8], None)
+        assert list(bare) == ["Autre", "UML=8"]
 
     def test_vocabularies_match_data_info(self):
         cols = DATA_INFO["Columns"]["crop_disposition"]
@@ -494,6 +565,13 @@ PLOT_CLASSES = {
 KG_ON_DERIVED = {"Mali": {(3360, 0)}, "Burkina_Faso": {(3955, 1231), (3952, 1229)}}
 
 
+# Served rows (not gate-no) whose u_native carries the file's "Autre" text, by use.
+AUTRE_TEXT_ROWS = {
+    "Mali": {"consumed": 31, "given": 18, "sold": 5, "stored": 6},
+    "Burkina_Faso": {"consumed": 416, "given": 135, "sold": 91, "stored": 623},
+}
+
+
 def _key_counts(series):
     out = {}
     for v in series.astype("string").dropna():
@@ -693,6 +771,60 @@ class TestServedEHCVM2:
         ok = ok[ok["pos"] & ~ok["bad"]]
         assert (len(ok), int((ok["units"] > 1).sum()), int((ok["units"] == 1).sum())) \
             == FILTER_2015[country]
+
+    def test_each_use_serves_its_own_state(self, served):
+        """#2015: "The state is suffix c except for sales where it is d."  Each use's
+        ``condition_native`` is the label of ITS OWN state question in the file, record
+        for record (round-2 review 58da7e3b, mutant mA: given read from s16dq02c)."""
+        country, c, flat, _ = served
+        for use, state in EHCVM2_STATE.items():
+            m = _against_s16d(country, c, flat, use)
+            want = m[state].mask(m["Response"].eq("gate-no"), pd.NA)
+            got = m["condition_native"]
+            same = (got == want).fillna(False) | (got.isna() & want.isna())
+            assert same.all(), (use, m.loc[~same, ["i", "crop", "condition_native", state]]
+                                .head())
+            assert want.notna().any(), use
+
+    def test_u_native_is_the_file_s_unit(self, served):
+        """#2015: "Preserve quantity, original and harmonized unit".  ``u_native`` is the
+        unit question's value label, with the "Autre" text appended after ': ' and
+        ``UML=<code>`` for a code the file does not label (mutant mC: no text appended)."""
+        country, c, flat, _ = served
+        texts = {}
+        for use, unit in EHCVM2_UNIT.items():
+            m = _against_s16d(country, c, flat, use)
+            code = m[f"{unit}#"]
+            label = m[unit]
+            bare = code.notna() & (label.isna() | (pd.to_numeric(label, errors="coerce")
+                                                   == code).fillna(False))
+            want = label.mask(bare, "UML=" + code.astype("Int64").astype("string"))
+            text = m[f"{unit}_autre"]
+            add = want.notna() & text.notna()
+            want = want.mask(add, want + ": " + text).mask(m["Response"].eq("gate-no"), pd.NA)
+            got = m["u_native"]
+            same = (got == want).fillna(False) | (got.isna() & want.isna())
+            assert same.all(), (use, m.loc[~same, ["i", "crop", "u_native", unit]].head())
+            texts[use] = int((add & m["Response"].ne("gate-no")).sum())
+        assert texts == AUTRE_TEXT_ROWS[country]
+
+    def test_inputs_join_the_keyed_records(self, served):
+        """Each EHCVM-2 key's registry ``inputs`` are exactly the records it keys, at the
+        served (t, i, crop) (the framework walks ``i``): the twin of
+        ``TestServedEthiopia``'s and of ``test_ehcvm_7day.py``'s
+        ``test_inputs_join_to_the_served_rows``, so a key on a rewritten index (Burkina's
+        crop from roster text) cannot silently unjoin (mutant mB: 100 records cut)."""
+        country, c, flat, _ = served
+        rec = ["t", "i", "crop"]
+        for key in KEYED_ROWS[country]:
+            keyed = flat[flat["Derivation"].astype("string")
+                         .str.contains(key, regex=False).fillna(False).to_numpy(dtype=bool)]
+            want = set(map(tuple, keyed[rec].astype(str).drop_duplicates().to_numpy()))
+            inp = _quiet(lambda: c.derivation_inputs(key, wave="2021-22"))
+            assert inp.index.is_unique, key
+            got = set(map(tuple, inp.reset_index()[rec].astype(str).to_numpy()))
+            assert want and got == want, (key, len(got - want), len(want - got))
+            assert len(inp) == len(want), key
 
 
 ETHIOPIA_EXPECTED = {
@@ -1013,6 +1145,66 @@ def _s16c_lines(country, c):
     walk = c.updated_ids.get("2021-22", {})
     out["i"] = out["i"].map(lambda x: walk.get(x, x))
     return out
+
+
+def _s16d_records(country, c):
+    """The s16d records the hook reads, one row each: (i, crop) decoded as
+    crop_production decodes them and walked to the served id, beside every state and
+    unit question as labelled (stripped, blank NA), each unit's code (``<unit>#``) and
+    its "Autre" text."""
+    import os
+
+    from lsms_library import local_tools as tools
+    from lsms_library.paths import countries_root
+    wave_dir = countries_root() / country / "2021-22" / "_"
+    if country == "Burkina_Faso":
+        fns = tools.get_formatting_functions(wave_dir / "mapping.py", "_test_cd_bf_d")
+        _, _, lab, num, _ = fns["_raw_crop_frames"]()
+        i, crop = lab["i"].astype(str), lab["crop"].astype(str)
+    else:
+        fns = tools.get_formatting_functions(countries_root() / country / "_" / "mali.py",
+                                             "_test_cd_mali_d")
+        cwd = os.getcwd()
+        os.chdir(wave_dir)
+        try:
+            lab = tools.get_dataframe("../Data/s16d_me_mli2021.dta")
+            num = tools.get_dataframe("../Data/s16d_me_mli2021.dta",
+                                      convert_categoricals=False)
+            i = fns["ehcvm_household_ids"](lab, wave="2021-22").astype(str)
+            crop = fns["ehcvm_crop_labels"](lab["s16dq01"]).astype("string")
+        finally:
+            os.chdir(cwd)
+
+    def text(col):
+        out = pd.Series(lab[col].to_numpy(dtype=object)).astype("string").str.strip()
+        return out.where(out.ne(""), pd.NA)
+    out = pd.DataFrame({"i": pd.Series(np.asarray(i, dtype=object)).astype("string"),
+                        "crop": pd.Series(np.asarray(crop, dtype=object)).astype("string")})
+    for col in list(EHCVM2_STATE.values()) + list(EHCVM2_UNIT.values()):
+        out[col] = text(col).to_numpy()
+    for col in EHCVM2_UNIT.values():
+        out[f"{col}#"] = pd.to_numeric(num[col], errors="coerce").to_numpy()
+        out[f"{col}_autre"] = text(f"{col}_autre").to_numpy()
+    walk = c.updated_ids.get("2021-22", {})
+    out["i"] = out["i"].map(lambda x: walk.get(x, x)).astype("string")
+    return out[out["crop"].notna()]
+
+
+_S16D = {}
+
+
+def _against_s16d(country, c, flat, use):
+    """The served rows of one use, each beside its own s16d record (one to one)."""
+    if country not in _S16D:
+        _S16D[country] = _s16d_records(country, c)
+    rows = flat[flat["use"].eq(use)][["i", "crop", "Response", "u_native",
+                                      "condition_native"]].copy()
+    rows["i"], rows["crop"] = rows["i"].astype("string"), rows["crop"].astype("string")
+    m = rows.merge(_S16D[country], on=["i", "crop"], how="left", validate="one_to_one",
+                   indicator=True)
+    assert m["_merge"].eq("both").all(), (use, int(m["_merge"].ne("both").sum()))
+    assert len(m) == len(rows)
+    return m
 
 
 def _derived(cp):

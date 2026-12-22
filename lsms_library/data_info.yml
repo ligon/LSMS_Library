@@ -2248,7 +2248,9 @@ Columns:
         `Quantity` 0 (the coordinator's reading of ruling Q1, 2026-12-21: a
         "No" is a sale of nothing), where crop_production serves no
         `Value_sold` at all (EHCVM-2) or only where one row can carry it
-        (Ethiopia); NA on every other use.  Ethiopia W1 records BIRR and a
+        (Ethiopia); NA on every other use.  A positive value behind a "No"
+        is not a sale of nothing: that row is `contradicts-gate`, served as
+        recorded.  Ethiopia W1 records BIRR and a
         BIRR decimal: `Value` is BIRR + DECIMAL / 100, crop_production's rule
         by its own function, keyed `Ethiopia::crop_disposition::
         birr-plus-decimal`.
@@ -2265,15 +2267,17 @@ Columns:
         What the source holds for this use of this record (ruling 2026-12-21):
           reported        -- an amount was recorded, 0 included;
           gate-no         -- the use's gate was answered No and no amount was
-                             recorded; Quantity is 0;
+                             recorded; Quantity is 0, and so is Value on a
+                             sold row (a sale of nothing);
           gate-yes-blank  -- the gate was answered Yes and the amount is blank;
                              Quantity is NA;
           coded           -- the amount holds an unknown-amount code; Quantity
                              is NA, never 0;
           blank           -- no gate, or an unanswered one, and no amount;
                              Quantity is NA;
-          contradicts-gate-- a gate No with a positive amount, or a gate Yes
-                             with an amount of 0; served as recorded.
+          contradicts-gate-- a gate No with a positive amount or a positive
+                             value, or a gate Yes with an amount of 0; served
+                             as recorded.
       spellings:
         reported: []
         gate-no: []
