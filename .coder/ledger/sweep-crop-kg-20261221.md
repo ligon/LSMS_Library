@@ -37,6 +37,24 @@ Order of work, per the coordinator: #2138 (AgWelfare), then #2210
    shipped, survey-median or metric factor exists, disclosed per row; default
    frames byte-identical.
 
+4. **The maintainer's rulings of 2026-12-21 (later), on this ledger's
+   questions** (coordinator message; new commits on `234c5a224`, no rebase).
+   Q2210-6: the crop sale fit takes the majority dimension per crop-form
+   cell, minority sizes kept in their own dimension and priced per unit, an
+   exact tie converting to neither and counted -- a parameter on the shared
+   rule, the food default unchanged.  Q2210-2: a sale with no `Unit_sold`
+   enters the fit in the harvest record's unit, flagged
+   `u_source='harvest-record'`, counted.  Q2210-3: Malawi's 106
+   overruled-basis sales train nothing (#2016 donor rule).  Q1559-6: the rung
+   refuses catch-all units by a per-country list.  Q1559-1: the 12-13
+   unit-class ceiling on the rung only (carts and granaries uncapped; the
+   catch-all `Autre` is refused by Q1559-6 instead), harvest side unchanged.
+   Q1559-3: keep.  Q2138-1: show the refused sold-side factor per row.
+   Constraints: 0 hashes, nothing served by default changes, both rung and
+   fit opt-in or read-path.  Then: the Ethiopia follow-up's (#1959) new
+   `crop_production` keys classified in this branch's reviewed-key list, and
+   the combination tested.
+
 ## §2 Existing machinery (this task's area)
 
 | symbol | path:line (base) | what it does | tested? | reuse / extend / new |
@@ -105,6 +123,134 @@ notes were not found; the rulings were read from the issue threads.
 | donor rule | reuse `_purchase_gap_donors` | carries #2016 |
 
 ## §6 Open questions for the human
+
+### Rulings of 2026-12-21 (later), as built
+
+Commits `0eb0ccbe6` (Q2210-6, Q2210-2, Q2210-3), `5e7fb8676` (Q1559-6,
+Q1559-1), `6cc00271a` (Q2138-1), `57ce711af` (the Ethiopia follow-up's keys),
+`a75c889af` (docs), `035294515` (`CONTENTS.org`).
+
+- **Q2210-6 (majority dimension).**  `_fit_food._dimensions` gains
+  `rule='unique'|'majority'` (`DIMENSION_RULES`); the food entry point keeps
+  `'unique'` by default, the sale fit passes `'majority'`.  A unit stating a
+  size keeps its own dimension (`stated.fillna(chosen)`), so a minority
+  litre sale beside kilogram sales is priced per litre, never converted.  An
+  exact tie gives no dimension (`idxmax(...).where(alone)`), and
+  `options['dimension_ties']` counts the cells and sales.
+- **Q2210-2 (borrowed unit).**  `_fit_sales._harvest_units` reads each sale
+  row's harvest `u`; `_sale_units` lends it to a sale with no `Unit_sold`
+  where `u` names a unit (not the missing-unit sentinel, not a currency).
+  The report gains `u_source` (`recorded` / `harvest-record` / NA) and the
+  manifest `options['unit_source']`; `Unit_sold` itself is never written.
+  `without_unit` now counts only sales with no unit at all.
+- **Q2210-3.**  `_fit_sales.SALE_DONOR_CLASSES` classifies
+  `Malawi::crop_production::sale-basis-from-price-overrule` and
+  `::contradiction-price-harvest` `suspect-lot` for the sale fit only.
+- **Q1559-6.**  `transformations.PRICE_IMPLIED_CATCH_ALL_UNITS` (13
+  countries, 15 labels, as served): the rung refuses those rows first (reason
+  `catch_all`, `refused_catch_all`).  A row whose country cannot be read
+  (no `country` level, column or attr) is matched against the union.
+- **Q1559-1.**  `transformations.PRICE_IMPLIED_UNCAPPED_UNITS`: Benin
+  `Charrette`; CotedIvoire `Charretée asine`; Malawi `Ox-Cart`; Mali `Cart
+  (donkey)`, `Cart (ox)`, `Charretée`, `Grenier`.  On the rung only, those
+  labels carry no 250 kg cap; every other guard stays (refused evidence is
+  still withheld, Q1559-3).  With no readable country nothing is uncapped.
+  The ruling (#1559 comment, 2026-12-13): "**(b), a unit-class ceiling,
+  gated on a measurement first.** ... Containers keep the 250 kg cap
+  (`transformations.KG_FACTOR_MAX`): sacks, basins, plates, tins, bundles.
+  Units with no physical bound near 250 kg are exempt: an `Autre`/other used
+  as a tonne, carts (`Charretée`) and granaries (`Grenier`).  They are named
+  per country as a list of labels, not matched by a regex."  The gate it
+  asks for is in §7 (round 2).
+- **Q1559-3.**  Kept: refused evidence is withheld.
+- **Q2138-1.**  `transformations.sold_kg_factors(crop_production)`: per row
+  `kg_per_sold_unit`, `KgFactorSoldSource` (`supplied` / `sold_unit` /
+  `harvest_fallback` / `none`), `kg_sold_supplied`, `kg_sold_refused` and
+  `kg_sold_refused_reason`; attrs `sold_quantity_conversion` and
+  `kg_sold_refused`.  The refusal rules are `_refused_factors`, the same
+  helper the harvest side uses.
+- **The Ethiopia follow-up (#1959, branch `sweep/ethiopia-followup-20261221`,
+  head `9e1e3481f`).**  Its four new `crop_production` keys are in
+  `REVIEWED_OWN_SALE_KEYS`: `kilos-plus-grams` (grams / 1000 added to
+  kilograms), `birr-plus-decimal` (Birr plus its decimal field),
+  `sale-quantity-in-sale-unit` (the sale's own quantity in its own unit) and
+  `sect12-q7-zero-sold` (Q7 = 0 served as 0 sold).  Each is the seller's own
+  answer, re-expressed; none estimates a value from other households.  The
+  drift test now scans every sale column (`Quantity_sold`, `Value_sold`,
+  `Unit_sold`, `Condition_sold`), not `Value_sold` alone, so a key on any of
+  them must be classified or reviewed; widening it adds no key on this
+  branch or on `development`.  Merge order: this PR carries the entries
+  itself, so either order passes; textual conflicts with that branch are in
+  `AGENTS.md` and Ethiopia's `CONTENTS.org` only.
+
+### Questions the 2026-12-21 rulings leave
+
+- **Q2210-7. The `harvest-record` label.**  The ruling says "vocabulary of
+  PR #2237"; #2237's code defines `U_RECORDED = 'recorded'` and
+  `U_INSTRUMENT = 'instrument'` only, so `harvest-record` is a new value
+  (`_fit_sales.U_HARVEST_RECORD`).  `instrument` would say the questionnaire
+  fixes the sale's unit.  That holds for Uganda 2005-06, whose form asks the
+  sale in no unit of its own (`FARM_CROP_COLMAPS`), and not for Togo 2018,
+  whose sold unit exists but is not read (`Togo/_/CONTENTS.org`: "=Unit_sold=
+  is NA on 2018, whose sold unit =s16cq16b= is not read").  Options: (a)
+  `harvest-record` for every borrowed sale (done); (b) `instrument` where the
+  form has no sale unit, `harvest-record` elsewhere.  Recommendation (a): it
+  says where the unit came from, which is the same in both cases.
+- **Q2210-8. Borrowed sales train.**  Built as ruled.  Where both kinds exist,
+  a borrowed unit prices worse than a recorded one.  Each borrowed sale's own
+  price per unit against the fit with every borrowed sale kept out: Uganda
+  1,138 compare, median ratio 0.86, 28.7% within 1.25x (2010-11, 938 sales:
+  0.80, 26.5%); Nigeria 30, 1.00, 30%; Burkina 5, 1.00, 40%.  Held-out
+  recorded sales under the rulings: Uganda 38.6% of 3,178, Nigeria 48.8% of
+  1,230.  In Benin, Cote d'Ivoire and Togo 2018-19, and in Senegal,
+  Guinea-Bissau and GhanaSPS, every sale in the wave borrows, so that wave's
+  sale prices rest entirely on the harvest unit.  A household holdout there
+  judges borrowed sales against a fit trained on other borrowed sales: 44.0%
+  (Benin), 50.2% (Cote d'Ivoire), 47.3% (Togo) within 1.25x, against 58.1%,
+  57.3% and 51.3% for the recorded sales of 2021-22.  Options: (a) train
+  (done); (b) price them, train nothing (a `suspect-lot`-like class).  No
+  recommendation against the ruling.  Togo 2018 is a follow-up for the
+  country: reading its sold unit would replace 6,284 borrowed units.
+- **Q2210-9. Togo's dash labels.**  1,761 of Togo 2018's borrowed sales carry
+  `Sac - 100 Kg` (1,458), `Sac - 50 Kg` (300) or `... au Kg`, which the unit
+  grammar shared with food marks ambiguous (`_Reports.ambiguous`;
+  `Sac (100 Kg)` is not), so they get no native unit and are not admitted.
+  This is the shared grammar, whose food behaviour must not move here.
+  Recommendation: a separate issue for the grammar.
+- **Q2210-10. The majority on thin support.**  Uganda's `Sweet Bananas` fresh
+  (826 unsized sales) are priced per litre because 3 sized sales are in
+  `Tin (Debe) (20 lts)` (one borrowed) and 1 in kg.  Uganda's `Banana Beer`
+  `unknown_condition` becomes a tie because one borrowed `Jerrican (10 lts)`
+  now stands beside one recorded `Sack (100 kgs)`, and 208 of its unsized
+  sales lose the kg price base gave them.  Option (d) of Q2210-6 (a floor
+  on the majority) would change both.  No recommendation: the ruling is
+  explicit; these are the cases it decides narrowly.
+- **Q1559-8. Malawi's `Ox-Cart` and DECISIONS A9.**  A9: "Malawi's 682 kg
+  Ox-Cart factor is refused today and stays refused.  If Q5(b) is ever
+  built, it goes on the refuse list."  As built, the 682.00 table factor
+  stays refused on the harvest side and withheld on the rung (2,746 rows
+  with the table), but the rung's own offer for an `Ox-Cart` row with no
+  refused factor is uncapped: 3,140 rows served at a median 425 kg (p90
+  425), 2,435 of them above 250, 25 above 682 (max 1,050).  425 kg sits in
+  the 8.4 to 9.4 bags per two-ox cart that Malawi's table implies (about
+  420-470 kg).  Options: (a) as built; (b) take `Ox-Cart` off the uncapped
+  list (the rung then serves 25,030 rows, not 27,465); (c) exempt it under a
+  cart-specific bound.  Recommendation (a), with (c) if the 25 rows above 682
+  matter.
+- **Q1559-9. Vehicles stay capped.**  The ruling names carts and granaries,
+  so `Pick-up` (Nigeria, 92 rows above 250), `Bâchée` (Benin, 14) and
+  `Tricycle` (Benin, 47) stay refused on the rung.  A question only if the
+  ruling meant every cart-like unit.
+- **Q1559-10. Should the harvest side follow the unit-class ceiling?**  Not
+  changed, as instructed.  What it would admit (harvest-side `above_max`
+  refusals on the exempt labels, warm, `6cc00271a`): Mali `Charretée` 1,581
+  reported factors (median 300 kg, max 3,000), `Grenier` 19 (median 400,
+  max 3,000); Malawi's table `Ox-Cart` 4,899 rows at 682 (A9 keeps these
+  refused).  On the sold side, Mali's refused `KgFactor_sold` includes
+  `Charretée` 25 and `Grenier` 10.  Recommendation: not yet.  The reported
+  cart factors run to 3,000 kg and Malawi's include the 682 kg A9 keeps
+  refused, so following needs an upper bound per label first, measured as
+  the 12-13 gate asks.
 
 ### #2138
 - **Q2138-1. The sold side.**  A refused `KgFactor_sold` is not exposed per
@@ -460,6 +606,146 @@ passed, 1 skipped (`test_quantity_screen.py`'s warm-Tanzania test, which needs
 a warm cache).
 
 ---
+### Round 2: the 2026-12-21 (later) rulings (private roots)
+
+**Nothing served by default changes, cold.**  Default frames at `6cc00271a`
+(cold arms `ckg-cA`, `ckg-cB`) against base `5b50bfdea` (`ckg-bA`, `ckg-bB`):
+77 of 77 artifacts equal in 15 countries (`crop_production`,
+`harvest_kg_factors` after dropping the five #2138 columns, `harvest_kg`,
+`yield_kg` at both grains, Malawi's and Ethiopia's shipped-table calls).  The
+attrs differ only as in round 1 (`kg_factor_refused`; `price_implied: 0` in
+`kg_factor_sources`).  GhanaLSS's cold head arm was not built in `ckg-cB`;
+GhanaLSS has no rung row and its round-1 frames are equal.
+**Hashes** at `6cc00271a` (`ckg-hp-r2`) against `5b50bfdea`: 0 of 559 table /
+2,345 wave / 45 btf / 38 framework-import fingerprints; positive control (a
+no-op in `food_kg_factors`) 75 / 503 / 0 / 3.  `57ce711af`, `a75c889af` and
+`035294515` touch only a test, docs and `CONTENTS.org`.
+
+**The rung (Q1559-6, Q1559-1), keyword on.**  Cold (`ckg-cA`/`ckg-cB`)
+equals warm (`ckg-hA2`) in every country.  The identity old served - old
+served catch-alls + exempt rows newly admitted above 250 = new served holds
+everywhere.
+
+| country | served before -> after | catch-alls refused (served before) | exempt admitted above 250 |
+|---|---|---|---|
+| Malawi | 25,669 -> 27,465 | 639 `Other (Specify)` (639) | 2,435 `Ox-Cart` |
+| Malawi, IHS5 table | 6,945 -> 6,694 | 639 (639) | 388 `Ox-Cart` |
+| Ethiopia | 11,096 -> 10,838 | 258 `Other (Specify)` (258) | 0 |
+| Ethiopia, table | 1,600 -> 1,342 | 258 (258) | 0 |
+| Burkina Faso | 10,438 -> 10,424 | 451 `Autres (à préciser)` (14) | 0 |
+| CotedIvoire | 5,280 -> 5,271 | 76 `Autres` (9) | 0 |
+| Togo | 3,620 -> 3,248 | 372 `Autre à préciser` (372) | 0 |
+| Uganda | 1,692 -> 1,692 | 0 | 0 |
+| Mali | 630 -> 993 | 0 | 363 (`Cart (donkey)` 309, `Charretée` 54) |
+| Benin | 654 -> 654 | 0 | 0 (`Charrette` 24 rows at 250) |
+| Niger | 251 -> 239 | 12 `Autre` (12) | 0 |
+| Nigeria | 100 -> 100 | 0 | 0 |
+
+The 12-13 gate, per exempt label (rows the rung serves on it): Malawi
+`Ox-Cart` 3,140 (2,435 above 250), median 425, p90 425, max 1,050, +3.25M
+kg; Maize 2,609, Cassava 279, Sweet Potato 168; by wave 2010-11 2,172,
+2019-20 767; 25 rows above 682 (Cassava 2013-14 17, Citrus 2010-11 8).  With
+the table: 393 rows (388 above 250), median 460, max 1,050; the 2,746 rows
+whose table factor (682.00) the screen refuses stay withheld.  Mali `Cart
+(donkey)` 570 (309 above 250), every one 317.3 kg, 2018-19 Mil 309 and Maïs
+261; `Charretée` 54, every one 255.3 kg, 2014-15 cotton; `Cart (ox)` and
+`Grenier` 0.  Benin `Charrette` 24 at 250 (2021-22 Igname).  CotedIvoire
+`Charretée asine` 0.  Vehicles left capped: Nigeria `Pick-up` 92, Benin
+`Bâchée` 14 and `Tricycle` 47.  Harvest-side `above_max` refusals on the
+exempt labels (unchanged; Q1559-10): Mali `Charretée` 1,581 (median 300, max
+3,000), `Grenier` 19 (400, 3,000); Malawi table `Ox-Cart` 4,899 at 682.
+
+**The sold side (Q2138-1)**, `sold_kg_factors` at `6cc00271a`, warm:
+refused rows Burkina Faso 164 (all 2014: `above_max` 129 = `Autre` 95,
+`Sac gros (100kg)` 22, `Plat yorouba` 11, `Tine` 1; `kg_unit_not_one` 27,
+`Kg`; `year_like` 8, `Autre`); Mali 116 (2014-15 31, 2017-18 85: `Tonne` 58,
+`Charretée` 25, `Autre` 14, `Grenier` 10, `Sac` 2, all `above_max`;
+`kg_unit_not_one` 7); Uganda 11 (2015-16, all `above_max`: `Sack (100 kgs)`
+5, `Sack (50 kgs)` 3, `Sack (120 kgs)` 2, `Bunch (Big)` 1; 328 to 150,000);
+Nigeria 1 (2019Q1, `Kg` at 0.7).  Niger, Malawi, Tanzania, Ethiopia have no
+`KgFactor_sold`.  In every country the source partition equals
+`median_price_valuation`'s counts and the refused rows equal its
+`supplied_factor_rejected`.
+
+**The sale fit (Q2210-6, -2, -3)**, warm private roots (`ckg-sr1/2/3`,
+base `234c5a224` against head `0eb0ccbe6`; `ckg-sre*` reran the
+without-borrowing variant at `57ce711af` after its eligibility mask was fixed:
+the first run excluded nothing).  "Priced" = a native price per reported unit;
+"majority adds" = head minus head under `rule='unique'`; "borrowing adds" =
+head minus head with no borrowing.
+
+| country | sales | priced base -> head | newly / lost | admitted base -> head | borrowed (admitted) | no unit | ties (cells / sales) | majority adds | borrowing adds |
+|---|---|---|---|---|---|---|---|---|---|
+| Burkina_Faso | 9,286 | 9,247 -> 9,252 | +5 / -0 | 9,231 -> 9,236 | 18 (5) | 0 | 0 / 0 | 0 | 5 |
+| Malawi | 38,987 | 38,970 -> 38,899 | +0 / -71 | 38,962 -> 38,856 | 0 (0) | 4 | 0 / 0 | 0 | 0 |
+| Niger | 7,857 | 7,838 -> 7,845 | +7 / -0 | 7,830 -> 7,830 | 9 (0) | 5 | 0 / 0 | 0 | 7 |
+| Nigeria | 18,481 | 10,668 -> 18,414 | +7,746 / -0 | 10,654 -> 18,335 | 114 (49) | 36 | 0 / 0 | 7,666 | 98 |
+| Tanzania | 3,871 | 3,870 -> 3,870 | +0 / -0 | 3,870 -> 3,870 | 0 (0) | 1 | 0 / 0 | 0 | 0 |
+| Ethiopia | 18,604 | 14,988 -> 15,417 | +429 / -0 | 14,961 -> 14,961 | 3,458 (0) | 144 | 0 / 0 | 0 | 429 |
+| Mali | 4,904 | 4,820 -> 4,825 | +5 / -0 | 4,776 -> 4,778 | 33 (2) | 8 | 0 / 0 | 0 | 5 |
+| Uganda | 53,861 | 35,734 -> 52,937 | +17,411 / -208 | 35,654 -> 52,808 | 9,121 (8,983) | 581 | 4 / 236 | 11,259 | 8,820 |
+| Benin | 9,946 | 5,064 -> 9,945 | +4,881 / -0 | 5,064 -> 9,945 | 4,881 (4,881) | 1 | 0 / 0 | 0 | 4,881 |
+| CotedIvoire | 17,846 | 8,434 -> 17,846 | +9,412 / -0 | 8,434 -> 17,846 | 9,379 (9,379) | 0 | 0 / 0 | 96 | 9,379 |
+| GhanaLSS | 13,717 | 13,053 -> 13,576 | +523 / -0 | 12,910 -> 13,426 | 0 (0) | 22 | 0 / 0 | 523 | 0 |
+| GhanaSPS | 10,344 | 0 -> 3,206 | +3,206 / -0 | 0 -> 3,002 | 10,239 (3,002) | 105 | 0 / 0 | 0 | 3,206 |
+| Guinea-Bissau | 5,101 | 0 -> 5,094 | +5,094 / -0 | 0 -> 5,094 | 5,094 (5,094) | 7 | 0 / 0 | 0 | 5,094 |
+| Senegal | 3,479 | 0 -> 3,463 | +3,463 / -0 | 0 -> 3,457 | 3,472 (3,457) | 7 | 0 / 0 | 0 | 3,463 |
+| Togo | 12,260 | 5,976 -> 10,499 | +4,523 / -0 | 5,976 -> 10,494 | 6,284 (4,518) | 0 | 0 / 0 | 0 | 4,523 |
+
+- Majority, the dimension chosen (cells the unique rule left with none):
+  Nigeria 8 cells, 7,702 sales: Maize 2,743, Yam 1,866, Cassava 1,185,
+  Sorghum 896, Soya 499, Kola 252, Onions 67 to kg; Palm oil 194 to L (11
+  sized sales in kg, 40 in litres).  Uganda 93 cells, 11,852 sales: Matoke
+  fresh 6,487 kg, Banana Beer fresh 1,202 kg, Matoke unknown 956 kg, Sweet
+  Bananas fresh 826 L, Sugarcane 366 kg, Coffee (three forms) 636 kg, ...
+  CotedIvoire Oil palm 96 kg; GhanaLSS Beans and Peas 530 kg.  The full list
+  is in `out/ckg-sale-compare.json` (`isolated.unique.majority_cells`).
+- Ties: Uganda only, 4 cells, 236 sales; Banana Beer `unknown_condition`
+  (one borrowed `Jerrican (10 lts)` beside one recorded `Sack (100 kgs)`)
+  costs 208 sales their kg price (2011-12 199, 2009-10 9), priced again
+  without borrowing.
+- Borrowed by wave: Uganda 2005-06 6,834 (of 6,867; the form asks no sale
+  unit), 2010-11 1,605, 2013-14 211, 2018-19 206, 2009-10 170, 2015-16 70,
+  2011-12 24, 2019-20 1.  Ethiopia 2013-14 1,998, 2015-16 727, 2021-22 390,
+  2018-19 334, 2011-12 9, none admitted (value-only sales).  Nigeria 2011Q1
+  94, 2013Q1 19, 2016Q1 1.  Togo 2018 6,284 (all), Benin 2018-19 4,881 (of
+  4,882), CotedIvoire 2018-19 9,379 (all), GhanaSPS 2009-10 6,739 (value
+  only) and 2017-18 3,500, Senegal 3,472, Guinea-Bissau 5,094, Mali 2014-15
+  33, Burkina 2018-19 12 and 2014 6, Niger 2011-12 9.
+- Price movement with against without the borrowed rows (same sales priced
+  both ways): Uganda 2,754 of 45,059 move, 97.6% within 1.25x, 99.5% within
+  2x, median ratio 1.00; Nigeria 148 of 18,395 move (99.8% within 1.25x);
+  Burkina 37 of 9,252 (99.96%); every other country 0.  The borrowed own
+  price against the fit without them is under Q2210-8.
+- Malawi (Q2210-3): admitted 38,962 -> 38,856 (106 excluded); 71 sales lose
+  their price (Groundnut shelled, mostly `50 kg Bag`), priced when the
+  classes are ignored.
+- Holdout under the rulings (`ckg-fh1/2/3`, head `57ce711af`, the seeded 10%
+  household holdout), held-out sales within 1.25x of the fit: Nigeria 48.7%
+  of 1,235 (46.9% of 661 at round 1), Uganda 38.5% of 3,730 (38.9% of
+  2,576), Malawi 42.4% of 2,638 (42.3% of 2,648), Burkina 60.0% of 547
+  (60.2% of 545), Niger 57.3% of 553, Ethiopia 59.2% of 1,083, Mali 44.9% of
+  272, Tanzania 39.6% of 283 (these four as round 1), GhanaLSS 39.4% of 1,045; by unit source
+  under Q2210-8.  The fit is unchanged when every harvest field is perturbed,
+  in all 15 countries.
+- Ethiopia with the follow-up merged (`ckg-combo1`, `57ce711af` +
+  `d6cbc6b5a`): 18,605 sales, 18,498 observations, `unit_source` recorded
+  18,544 / harvest-record 10 / none 51, 0 ties, 0 non-donor; holdout 58.8%
+  within 1.25x; the four new keys appear in `unclassified_by_key` (as every
+  own key does): birr 239, kilos-plus-grams 464, sale-quantity-in-sale-unit
+  3,534, q7-zero 4.
+
+**Tests and mutants (round 2).**  At `57ce711af`: the three lane test files,
+55 passed.  18 mutants of the new rules, each against tests that pass
+unmutated, all killed: food default to majority; sale fit back to unique; a
+tie to the first dimension; a minority size converted; ties uncounted; never
+borrow; borrow a sentinel or a currency; a borrowed sale labelled recorded;
+borrow over a recorded unit; the sale classes ignored; a confirmed key
+classified; catch-alls not refused; refused evidence outranking a catch-all;
+no country refusing nothing; carts capped; the exemption granted with no
+country; every unit uncapped; the sold refusal not shown.  (Round 1: 25 of
+25.)
+
 ### Phase 3 — verification
 
 - `git diff --check 5b50bfdea...HEAD`: clean.
@@ -493,6 +779,34 @@ a warm cache).
   country script imports a crop-kg function or Metrology; the one read-time
   caller, `nigeria_harvest.native_w3_harvest_kg`, calls `harvest_kg_factors`
   without the keyword and so is unchanged.
+
+**Merge commit, round 2** (2026-12-21, coordinator's instruction): a fresh
+clone of GitHub (`/local/job43405246/ckg-merge`, `development` at
+`d84f5ee6d`, which carries #2213 and #2128's `kg_used_off_label`), this branch
+fetched from the mirror at `035294515` and merged with `--no-ff`: merge commit
+`93228056c` (not pushed; bundle `sue-compute/bundles/ckg-merge.bundle`).
+Conflicts and their resolution: `transformations.py` four hunks (the #1559
+block before #2128's report; `KG_USED_OFF_LABEL_ATTR` kept beside this
+branch's `_KG_DISCLOSURE_ATTRS`; the frame keeps #2128's `kg_label`,
+`kg_label_ratio`, `kg_used_off_label` and then #2138's five refused columns;
+the attrs docstring recounted to seven, eight under `price_implied=True`);
+`tests/test_crop_kg_factor.py` (that column list); `AGENTS.md` (this
+branch's reported-`KgFactor` row, development's scope row with
+`.Quantity_kg_estimate`); Burkina Faso and Ethiopia `CONTENTS.org` (both
+sides' entries).  On the compute node: a second fresh GitHub clone, the
+bundle fetched, the SHA checked (`93228056c5f8...`, parents `d84f5ee6d` and
+`035294515`), then the 73 test files naming `harvest_kg`, `yield_kg`,
+`KG_FACTOR_LAYERS`, `_sale_price_reference`, `quantity_audit`,
+`capeau_dercon` or `metrology`, plus `test_feature_attrs_carriers.py` and
+`test_build_transform_hash.py` (`ckg-mt1`, cold private root, `-n 6
+--dist=loadfile`): 3,001 passed, 37 skipped, 0 failed.  Not measured on the
+merged tree: the rung's per-country counts, which development's Ethiopia
+changes (#2124, #2194) may move.
+With the Ethiopia follow-up (`ckg-combo2`: `035294515` + `9e1e3481f`, a
+no-commit merge): conflicts in `AGENTS.md` and Ethiopia `CONTENTS.org` only;
+the lane tests, `test_crop_kg_factor.py`, `test_a5_sale_above_harvest.py`,
+the two Ethiopia crop tests and `test_gh1959_ethiopia_unit_facts.py`: 210
+passed.
 
 **merge-tree** (`git merge-tree --write-tree`, first at head `a3b7a06e0`,
 again at `3289bf812`, refs re-fetched 2026-12-21): clean against
@@ -539,110 +853,167 @@ candidates shown, an opt-in price-implied rung; Metrology crop sales (#2138,
 #2210, #1559)".
 
 ```markdown
-Resolves #2138.  Addresses #2210 and #1559 (residuals at the end).
+Resolves #2138.  Addresses #2210 and #1559 (questions at the end).
 
-Three rulings of 2026-12-21, each in its own commits (a follow-up is a new
-commit, never an amendment).  Nothing served by
-default moves: 78 default frames (`crop_production`, `harvest_kg_factors`,
-`harvest_kg`, `yield_kg` at both grains, and Malawi's and Ethiopia's
-shipped-table calls) in 16 crop countries are equal to base `5b50bfdea`, cold,
-in private data roots.  Hashes: 0 of 559 table / 2,345 wave / 45 btf / 38
-framework-import fingerprints (positive control, a no-op in
-`food_kg_factors`: 75 / 503 / 0 / 3).  No country re-warms.
+Built to the rulings of 2026-12-21: the three lane rulings, then the
+maintainer's rulings on this branch's questions (Q2210-2, -3, -6; Q1559-1,
+-3, -6; Q2138-1).  Each sits in its own commits; a follow-up is a new commit,
+never an amendment.
 
-## #2138: show the refused crop kg candidate (ruling (b)) -- `b1401168b`
+**Nothing served by default moves.**  Cold, in private data roots, against
+base `5b50bfdea`: 77 default frames (`crop_production`, `harvest_kg_factors`
+less the five #2138 columns, `harvest_kg`, `yield_kg` at both grains,
+Malawi's and Ethiopia's shipped-table calls) in 15 countries are equal at
+`6cc00271a` (78 in 16 at round 1).  Hashes: 0 of 559 table / 2,345 wave / 45
+btf / 38 framework-import fingerprints; positive control (a no-op in
+`food_kg_factors`) 75 / 503 / 0 / 3.  The rung is opt-in and the sale fit is
+read path; no country re-warms.
 
-`harvest_kg_factors` now carries, per row, the reported or shipped kg-per-unit
+## #2138: refused crop kg candidates shown -- `b1401168b`; the sold side -- `6cc00271a`
+
+`harvest_kg_factors` carries, per row, the reported or shipped kg-per-unit
 factor its screen refuses and why: `kg_reported_refused(_reason)`,
-`kg_shipped_refused(_reason)` and `kg_shipped_refused_source` (the table's
-`Source`), plus `attrs['kg_factor_refused']` by reason and wave.  The rules
-are factored into one helper, so the screen and the disclosure cannot
-disagree.  Served kilograms, the 250 kg ceiling and the refusal of Malawi's
-682 kg Maize/unshelled/Central Ox-Cart factor do not change.
+`kg_shipped_refused(_reason)`, `kg_shipped_refused_source`, and
+`attrs['kg_factor_refused']`.  Refused, cold: Malawi with the IHS5 table
+4,899 (all `Ox-Cart` at 682, `above_max`), Mali 2,167, Burkina Faso 1,130,
+Uganda 439, Nigeria 11.
 
-Refused, cold: Malawi with the IHS5 table 4,899 (all `above_max`, all
-`Ox-Cart`; on the issue's 2019-20 join 714, 648 maize, 609 unshelled, 509 at
-682.00, as the issue says); Mali 2,167; Burkina Faso 1,130; Uganda 439;
-Nigeria 11; every other crop country 0.
+Q2138-1 (ruled: show it): `transformations.sold_kg_factors(crop_production)`
+gives the sold side per row (`kg_per_sold_unit`, `KgFactorSoldSource`,
+`kg_sold_supplied`, `kg_sold_refused`, `kg_sold_refused_reason`; attrs
+`sold_quantity_conversion`, `kg_sold_refused`), with the harvest side's
+refusal helper.  Refused: Burkina Faso 164 (2014), Mali 116, Uganda 11,
+Nigeria 1; each equals `median_price_valuation`'s `supplied_factor_rejected`.
 
-## #2210: `Metrology.capeau_dercon_sales` (P5) -- `4e3981b2a`, `33d47ed10`, `4bc2c3f63`, `3289bf812`
+## #2210: `Metrology.capeau_dercon_sales` -- `4e3981b2a`, `33d47ed10`, `4bc2c3f63`, `3289bf812`; rulings -- `0eb0ccbe6`, `57ce711af`
 
-A sibling of `capeau_dercon` for the `('crop_production', 'sale')` role: a
-Country or Feature `crop_production` frame in, each row with a positive
-`Quantity_sold` or `Value_sold` one report (its own `Unit_sold`,
-`Condition_sold` as the form, the crop as the good, `stage='farmgate'`),
-linked back to its row.  No harvest field enters a record; a crop no sale
-weighs still gets a price per reported unit (`native_price`) while its price
-per kilogram stays `unanchored`.  **But** a crop whose sized sales state both
-a mass and a volume gets NO price for its sales in units stating no size
-(Q2210-6 below): 41% of Nigeria's sales and 16% of Uganda's.  `eligible` / `holdout` / `groups` as for
-purchases: holding out any row of a household, a harvest row included,
-withholds every one of its sales.  The manifest counts sales, admitted sales
-and sellers, sales with no unit, and sales on an incomplete key.  The donor
-rule of #2147/#2016 applies: a sale value a `Derivation` key marks as
-estimated from other households trains nothing (none does today; the 27 crop
-sale keys are reviewed in the test).
+A sibling of `capeau_dercon` for the `('crop_production', 'sale')` role
+(each positive sale one report: `Quantity_sold` in `Unit_sold`,
+`Value_sold`, `Condition_sold` as the form, `stage='farmgate'`); `eligible`
+/ `holdout` / `groups` as for purchases; #2016's donor rule.  Under the
+2026-12-21 rulings:
 
-Cold fits (market `v`, a seeded 10% household holdout, harvest-invariance
-check): Malawi 38,987 sales / 38,962 admitted / 22,352 sellers; Uganda 53,861 /
-35,654 / 3,787; Ethiopia 18,604 / 14,961 / 4,095; Nigeria 18,481 / 10,654 /
-3,937; Burkina Faso 9,286 / 9,231 / 4,519; Niger 7,857 / 7,830 / 3,631; Mali
-4,904 / 4,776 / 2,528; Tanzania 3,871 / 3,870 / 2,184.  Held-out sales equal
-the flagged households' sales in every country; the fit is unchanged when
-every harvest field is perturbed.
+- **Q2210-6.** A sale unit stating no size takes the dimension most of its
+  crop-form cell's admitted sized sales state; a sized sale keeps its own
+  dimension (priced per unit, never converted); an exact tie takes neither
+  and is counted (`options['dimension_ties']`).  A parameter on the shared
+  rule (`_fit_food._dimensions(rule=)`); purchases keep the strict rule.
+- **Q2210-2.** A sale with no `Unit_sold` enters the fit in its row's harvest
+  unit, flagged `u_source='harvest-record'` and counted
+  (`options['unit_source']`); `Unit_sold` is never written.
+- **Q2210-3.** Malawi's 106 sales whose basis other households' prices
+  overrule are `suspect-lot` for this fit (`SALE_DONOR_CLASSES`) and train
+  nothing.
 
-## #1559: an opt-in price-implied crop kg rung -- `a3b7a06e0`, `8eb5ec998`
+Warm private roots, base `234c5a224` -> head `0eb0ccbe6`, sales with a
+price per reported unit:
 
-`harvest_kg_factors(price_implied=False)` (passed through `harvest_kg` and
-`yield_kg`).  On, a row every other layer left `none` is served, as the new
-layer `price_implied`, at the reference the #1755 screen already computes
-(`quantity_audit._sale_price_reference`, called, not copied).  It never serves
-where a survey, reported, shipped, survey-median, metric or declared factor
-exists; it withholds a row whose own factor a rule refused; it refuses an
-offer above 250 kg.  A row that recorded no unit is never offered (the
-reference refuses the missing-unit sentinel).  Per-row
-`kg_price_*` columns and `attrs['kg_price_implied']`.
+| country | sales | priced | borrowed (admitted) | ties |
+|---|---|---|---|---|
+| Uganda | 53,861 | 35,734 -> 52,937 (+17,411, -208) | 9,121 (8,983) | 4 cells, 236 |
+| Nigeria | 18,481 | 10,668 -> 18,414 | 114 (49) | 0 |
+| Cote d'Ivoire | 17,846 | 8,434 -> 17,846 | 9,379 (9,379) | 0 |
+| Togo | 12,260 | 5,976 -> 10,499 | 6,284 (4,518) | 0 |
+| Benin | 9,946 | 5,064 -> 9,945 | 4,881 (4,881) | 0 |
+| Guinea-Bissau | 5,101 | 0 -> 5,094 | 5,094 (5,094) | 0 |
+| Senegal | 3,479 | 0 -> 3,463 | 3,472 (3,457) | 0 |
+| GhanaSPS | 10,344 | 0 -> 3,206 | 10,239 (3,002) | 0 |
+| GhanaLSS | 13,717 | 13,053 -> 13,576 | 0 | 0 |
+| Ethiopia | 18,604 | 14,988 -> 15,417 | 3,458 (0; value-only) | 0 |
+| Malawi | 38,987 | 38,970 -> 38,899 (-71, Q2210-3) | 0 | 0 |
+| Burkina Faso, Niger, Mali, Tanzania | | +5, +7, +5, 0 | 18, 9, 33, 0 | 0 |
 
-Keyword on, cold: Malawi 25,669 rows (+8.98M kg), Ethiopia 11,096 (+1.81M),
-Burkina Faso 10,438 (+7.57M), CotedIvoire 5,280 (+9.47M), Togo 3,620
-(+2.69M), Uganda 1,692 (+2.04M), Benin 654, Mali 630, Niger 251, Nigeria 100;
-Tanzania, EthiopiaRHS, GhanaSPS, Guinea-Bissau, Senegal 0.  The cap refuses
-only carts, pick-ups, tricycles and catch-all units (Malawi 2,435 `Ox-Cart`)
-and one cocoa `Tine` at 1,000 kg.  Niger's and Mali's counts reproduce the
-12-12 design memo's simulation exactly once the cap's refusals are added back.
+The majority rule assigns kg to Nigeria's maize, yam, cassava, sorghum, soya,
+kola and onions (7,508 sales) and litres to its palm oil (194); in Uganda,
+93 cells (Matoke 7,443 sales to kg; Sweet Bananas 826 to litres).  Uganda's
+208 lost prices are one tie a borrowed unit creates (Banana Beer).  Moving
+the borrowed rows in or out changes few prices (Uganda: 2,754 of 45,059 move,
+97.6% within 1.25x).  The fit is unchanged when every harvest field is
+perturbed, in all 15 countries.  The Ethiopia follow-up's (#1959) four new
+sale keys are reviewed here, and the drift test now scans every sale column.
+
+## #1559: an opt-in price-implied crop kg rung -- `a3b7a06e0`, `8eb5ec998`; rulings -- `5e7fb8676`
+
+`harvest_kg_factors(price_implied=False)` (through `harvest_kg`, `yield_kg`):
+on, a row every other layer left `none` is served, as layer `price_implied`,
+at the #1755 reference (`quantity_audit._sale_price_reference`).  It never
+serves where a survey, reported, shipped, survey-median, metric or declared
+factor exists, and withholds a row whose own factor a rule refused
+(Q1559-3, kept).  Under the 2026-12-21 rulings it refuses each country's
+catch-all unit (`PRICE_IMPLIED_CATCH_ALL_UNITS`, Q1559-6) and lifts the
+250 kg cap for carts and granaries only (`PRICE_IMPLIED_UNCAPPED_UNITS`,
+Q1559-1, the 12-13 unit-class ceiling built for the rung alone; the harvest
+side keeps 250).  Cold, keyword on, rows served before -> after:
+
+| country | served | catch-alls refused | admitted above 250 |
+|---|---|---|---|
+| Malawi | 25,669 -> 27,465 | 639 | 2,435 `Ox-Cart` (all 3,140 served: median 425 kg, max 1,050) |
+| Ethiopia | 11,096 -> 10,838 | 258 | 0 |
+| Burkina Faso | 10,438 -> 10,424 | 451 (14 served before) | 0 |
+| Cote d'Ivoire | 5,280 -> 5,271 | 76 (9) | 0 |
+| Togo | 3,620 -> 3,248 | 372 | 0 |
+| Uganda | 1,692 -> 1,692 | 0 | 0 |
+| Mali | 630 -> 993 | 0 | 363 (`Cart (donkey)` 309 at 317 kg, `Charretée` 54 at 255) |
+| Benin | 654 -> 654 | 0 | 0 |
+| Niger | 251 -> 239 | 12 | 0 |
+| Nigeria | 100 -> 100 | 0 | 0 |
+
+With Malawi's table: 6,945 -> 6,694 (388 `Ox-Cart` above 250; the 682.00
+factor stays refused and its 2,746 rows withheld).  Vehicles stay capped
+(Nigeria `Pick-up` 92, Benin `Bâchée` 14, `Tricycle` 47).
 
 ## Tests and mutants
 
-`test_gh2138_refused_kg_candidates.py`, `test_gh2210_metrology_sales.py`,
-`test_gh1559_price_implied_rung.py`; and every test file that names the crop
-kg ladder, `quantity_audit` or Metrology (69 files, with
-`test_feature_attrs_carriers.py` and `test_build_transform_hash.py`):
-2,944 passed, 2 skipped, 1 xfailed, 0 failed.  25 mutants, all killed, each against tests that pass unmutated.
+Round 1: the three lane test files and every test file naming the crop kg
+ladder, `quantity_audit` or Metrology (69 files): 2,944 passed, 2 skipped,
+1 xfailed, 0 failed; 25 mutants, all killed.  Round 2: 18 mutants of the
+new rules, all killed, each against tests that pass unmutated (55).  With
+the Ethiopia follow-up merged (`9e1e3481f`): the lane tests and the
+Ethiopia crop tests, 210 passed.  On the merged tree (below), the 73 test files that name the crop kg ladder,
+`quantity_audit` or Metrology there, in a cold private root: 3,001 passed,
+37 skipped, 0 failed.
 
 ## Merging
 
-Textual conflicts only, listed in the ledger (Phase 3): with the framework
-branches, keep both column sets and put the #1559 block before #2128's
-`kg_used_off_label` report so that report judges a price-implied factor too.
+A local merge commit of this branch into `development` (`d84f5ee6d`, which
+carries #2213/#2128) in a fresh GitHub clone, not pushed.  Conflicts:
+`transformations.py` (four hunks): the #1559 block goes BEFORE #2128's
+`kg_used_off_label` report, so that report judges a price-implied factor
+too; the frame keeps #2128's label columns, then #2138's refused columns
+(`test_crop_kg_factor.py`'s column list likewise); the attrs docstring
+counts seven tallies (eight under `price_implied=True`).  `AGENTS.md`: this
+branch's reported-`KgFactor` row, development's scope row.  Burkina Faso and
+Ethiopia `CONTENTS.org`: both sides' entries.  The rung's counts above are
+against `5b50bfdea`; development's Ethiopia changes (#2124, #2194) may move
+Ethiopia's on the merged tree (not measured).
 
-## Residuals (ledger section 6)
+Merge order with the Ethiopia follow-up PR (#1959): either order.  This PR
+carries that branch's four `crop_production` keys in its reviewed list, and
+the two branches conflict only in `AGENTS.md` and Ethiopia `CONTENTS.org`.
 
-- #1559 Q1559-1: the 250 kg cap on the rung (applied); the 12-13 unit-class
-  ceiling, when built, should decide the rung's carts too.
-- #1559 Q1559-6: catch-all units (`Autre à préciser`, `Other (Specify)`) are
-  priced as one unit, 1,304 rows; recommend refusing them by a per-country list.
-- #1559 Q1559-5: the memo's stricter gates (household floor, window donors,
-  Site Q rows, state-blind crops) were not built, per the ruling.
-- #2210 Q2210-6 (the lead question): Nigeria leaves 7,632 of 18,481 sales
-  and Uganda 8,386 of 53,861 with no price at all, because the crop's sized
-  sales state both a mass and a volume and the food rule then names no
-  dimension.  In Nigeria the volume side is one or two sales per crop (Yam
-  351 kg / 1 L, Maize 441 / 2); palm oil is the exception.  Options: the food
-  rule, `kg` wherever a mass is stated, or the majority dimension.
-- #2210 Q2210-2: a sale with no `Unit_sold` fits nothing (Uganda 9,702,
-  Ethiopia 3,602); the harvest unit is not borrowed.
-- #2138 Q2138-1: the sold side's refused factor stays counted in
-  `median_price_valuation`, not shown per row.
+## Questions for the maintainer (ledger section 6)
+
+- Q1559-8: Malawi `Ox-Cart` is uncapped on the rung as a cart, while
+  DECISIONS A9 puts the 682 kg factor "on the refuse list" if Q5(b) is
+  built.  The 682 stays refused; the rung's own offer serves 3,140 rows at a
+  median 425 kg, 25 above 682.  Keep, drop from the list, or bound?
+- Q1559-10: should the harvest side follow the unit-class ceiling?  Not
+  changed.  It would admit Mali's 1,581 reported `Charretée` factors (median
+  300, max 3,000) and 19 `Grenier`; I recommend a per-label bound first.
+- Q1559-9: vehicles stay capped; the ruling names carts and granaries only.
+- Q2210-7: `harvest-record` is new vocabulary (#2237 defines `recorded` and
+  `instrument`).  Kept, since it says where the unit came from.
+- Q2210-8: borrowed sales train, as ruled.  Against a fit without them they
+  price worse than recorded ones (Uganda 28.7% within 1.25x against 38.6%
+  for held-out recorded sales; 2010-11 26.5%).  In Benin, Cote d'Ivoire and
+  Togo 2018-19, Senegal, Guinea-Bissau and GhanaSPS nearly every sale
+  borrows, so those prices rest on the harvest unit alone; Togo 2018's sold
+  unit exists but is not read.
+- Q2210-9: 1,761 of Togo 2018's borrowed labels (`Sac - 100 Kg`) are
+  ambiguous to the shared unit grammar; an issue for the grammar.
+- Q2210-10: the majority rule decides on thin support in a few cells
+  (Uganda's sweet bananas per litre on 3 sized sales against 1).
+- Q1559-5 (unchanged): the 12-12 memo's stricter gates were not built.
 
 Sue (crop-kg owner)
 
