@@ -122,29 +122,48 @@ both rows kept, counted).
    exemption.  Options: (a) the exemption, as built; (b) register
    `Malawi::farm_participation::season-from-wording` and a framework
    `::farm_participation::not-asked-by-routing`.  Recommend (a).
-10. **Mali 2021-22 and the Makefile pins.**  Mali's Makefile has no generic
-   `%.parquet` rule, so its wave script needs a rule of its own.  Measured
-   (steps `agwp-renew`, `agwp-split`, against `abe287e72`):
-   - left unrenewed, the edited digest turns off Mali's reviewed plot leaves
-     and crop month (and, for the data-root rules this branch first added to
-     Malawi and Burkina, those countries' leaves and the Malawi
-     cluster-empty receipt): 27 config-suite failures at `abe287e72`;
+10. **Mali 2021-22 is withdrawn: a ruling is needed.**  It is a named
+   stage-1 deliverable, built at `d77c649fb` (2,857 Yes / 3,286 No, 6,143
+   households, step `agwp-b2`, before the bridge and attrs refactors) and
+   withdrawn at `b08d6f0ee`.  Mali's Makefile has no generic `%.parquet`
+   rule, so a wave script needs a rule of its own, and the Makefile is
+   digest-pinned.  Measured:
+   - left unrenewed, the edited digests turn off the reviewed routes: 27
+     config-suite failures at patch 3 (`agwp-t3`), which also carried the
+     Malawi and Burkina data-root rules (their plot / crop / labour leaves
+     and the Malawi cluster-empty receipt), Mali's plot leaves and crop month;
    - renewing `_MALI_CROP_MAKE_DIGEST` alone moves 562 of 562 table hashes,
      2,328 of 2,358 wave hashes and 46 of 46 build-transform fingerprints
-     (so does `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` alone): both are in every
+     (steps `agwp-renew`, `agwp-split`, against `abe287e72`; so does
+     `_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST` alone): both constants are in every
      build fingerprint.
    So Malawi and Burkina use their stock generic rule (Makefiles back at
-   base, `942553a22`) and Mali is withdrawn (`b08d6f0ee`; the build is
-   `d77c649fb`, its counts are below and in Mali's CONTENTS).  Options:
+   base, `942553a22`).  Options for Mali:
    (a) renew `_MALI_CROP_MAKE_DIGEST` and the Mali `make:` pin with Mali's
    rule (revert `b08d6f0ee`), paying one corpus-wide cold re-warm;
    (b) first exclude the digest constants from the fingerprint (add them to
    `_build_registry._EXCLUDED_CONSTANTS`, as `_STOCK_EXPLICIT_YAML_WRAPPERS`
-   is for #1742), which costs the same re-warm once and makes every later
-   Makefile renewal free, then (a); (c) bundle (a) with the next corpus-wide
-   re-warm.  Recommend (c), or (b) if a re-warm is already planned.
-   Whoever merges a branch that edits any of these three Makefiles must
-   recompute the pins after the merge, not pick a side.
+   is for #1742), expected (not measured) to cost the same re-warm once and
+   to make every later Makefile renewal free, then (a);
+   (c) bundle (a) with the next corpus-wide re-warm;
+   (d) **no Makefile at all** -- serve Mali on the YAML path: a
+   `farm_participation` entry in `Mali/2021-22/_/data_info.yml` declaring
+   both source files (`s00_me_mli2021`, `s16a_me_mli2021`; codes read, as
+   `converted_categoricals` allows) and a `farm_participation` table hook in
+   the wave's `mapping.py` that separates the cover rows from the screen
+   rows and calls the shared builder, as Burkina 2014's `sample` hook
+   reshapes its file list.  Expected to move Mali's hashes only (the wave's
+   `mapping.py` and `data_info.yml`, Mali's `data_scheme.yml`).  **Unverified**:
+   not built, not probed; it departs from the note's one-script-per-wave
+   design, and the hook must tell a cover row from a screen row in a
+   concatenated frame.
+   Recommend (d) if a YAML-path table is acceptable for this one cell,
+   otherwise (c), or (b) if a re-warm is already planned.  **Rule before the
+   branch merges, or keep the branch**: the Mali build lives only at
+   `d77c649fb`, which a squash merge and branch delete would orphan (Mali's
+   CONTENTS and this file cite it).  Whoever merges a branch that edits any
+   of these three Makefiles must recompute the pins after the merge, not
+   pick a side.
 
 ---
 ### Phase 3 -- verification
@@ -213,7 +232,17 @@ break an unpack), the attrs.  Config-tier suite (`-m "not requires_s3"`,
   attached only to its own table), 1 `test_no_hashed_build_input_is_untracked`
   (the patch's files were untracked in that clone; passes on committed
   trees, `agwp-renew`);
-- at the final head (`agwp-suite2`): running when this file was first committed; result in the next commit.
+- at the final code head `b08d6f0ee` (`agwp-suite2`): SUITE_RESULT;
+- the tests that enrol a declared table by parametrization, collected with
+  `-k farm_participation` and no marker filter at `bd9d53f5d` (15 besides
+  this table's own: `test_feature::test_column_table_has_countries`,
+  `test_schema_consistency` required columns for both countries, and
+  `test_table_structure`'s readable / index levels / declared columns / no
+  fully-null columns / no duplicate rows / feature sanity for both): 15
+  passed against the warm `agwp-final2` root (cold, the structure tests
+  skip for want of a cache: 3 passed, 12 skipped);
+- the 35 test files that read `.coder/ledger` or `SkunkWorks` at
+  `bd9d53f5d` (`-m "not requires_s3"`): 1,131 passed.
 
 **Cache (stash-probe, `scripts-ugr/hashprobe.py`).**
 

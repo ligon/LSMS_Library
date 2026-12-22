@@ -764,8 +764,8 @@ needs a rule of its own, and the Makefile is pinned by operational digest
 (=country._MALI_CROP_MAKE_DIGEST= and the =Independent Wave Leaves= =make:= line).  An
 unrenewed edit turns off the reviewed plot leaves and crop month; renewing the constant moves
 every build fingerprint in the corpus (measured 2026-12-21: 562 of 562 table hashes).  The
-table was therefore built (commit =d77c649fb=, reverted by the next commit on the branch) and
-withdrawn pending that ruling.  What follows is what the build served.
+table was built (commit =d77c649fb=, branch =sweep/agw-participation-note-20261221=) and
+withdrawn at =b08d6f0ee= pending that ruling.  What follows is what the build served.
 
 *What the build served.*  =farm_participation= (design and rulings:
 =SkunkWorks/farm_participation.org=) has one row per household for 16A.00 ("Au moins 1 mbr MEN cultive terres, au cours campagne
