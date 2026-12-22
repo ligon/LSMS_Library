@@ -986,6 +986,15 @@ The Ethiopia follow-up (PR #2244, head `59a212741`, which contains the
 `9e1e3481f` combined earlier) is not in development; `git merge-tree` of
 `59f7a04f2` with it: no conflict.  Not tested at that head.
 
+The documentation and ledger commits after `2c3105e3d` merged on top:
+`a3f7f7367` (`59f7a04f2` + `9715107f3`), bundle
+`$S/bundles/ckg-merge3b.bundle`.  `AGENTS.md` conflicted on the
+reported-`KgFactor` row (development's #2124 scope row beside it); resolved
+as development's lines plus this branch's cart-bound sentence.  Each file's
+diff from `59f7a04f2` equals the branch's own diff from `2c3105e3d`.  The
+five lane test files, on a fresh GitHub clone at `a3f7f7367` (`ckg-mt4`):
+146 passed.  This ledger commit is not in that merge.
+
 ### Phase 3 — verification
 
 - `git diff --check 5b50bfdea...HEAD`: clean.
@@ -1275,8 +1284,11 @@ skipped (cache-gated); warm, 3,035 passed, 3 skipped.
 
 A local merge commit of this branch into `development` in a fresh GitHub
 clone, not pushed: `59f7a04f2` (development `7b85e5e52` + `2c3105e3d`), and
-the later documentation and ledger commits merged on top in a second merge
-commit (its SHA is recorded by the ledger commit after it).  The first
+the later documentation and ledger commits merged on top: `a3f7f7367`
+(`59f7a04f2` + `9715107f3`; `AGENTS.md` conflicted again and took
+development's row plus this branch's sentence; the ledger commit that
+records it is not in it).  The five test files this branch touches, on
+`a3f7f7367`: 146 passed.  The first
 merge, into `d84f5ee6d` (#2213/#2128), was `93228056c`.  Conflicts, the same
 five files both times:
 `transformations.py` (four hunks): the #1559 block goes BEFORE #2128's
