@@ -136,7 +136,77 @@ Scripts `scripts-ckg2/s2_measure.py`, `s2_extra.py`; results
 - Q-S2-1 sizing: the table in §6.
 
 ### Phase 3 — verification
-(filled below at the head)
+- `Metrology.capeau_dercon_sales` docstring — OK (anchored on §2, §3): states
+  the sale rule as `_fit_sales._provenance` implements it, against the purchase
+  rule as `_fit_food._provenance` implements it.
+- `harvest_kg_factors` docstring, `price_implied` — OK (§2): the country-less
+  behaviour is `_country_unit_mask`'s documented `'any'` / `'none'`, measured
+  in §7.
+- `test_a_held_out_household_casts_no_vote_on_the_dimension` — OK (§2): passes
+  at the head; kills the review's mutant m1 (`admit | held`) and a second
+  (`valid` reports, held or not), each failing only this test (-x).
+- Guide and CONTENTS prose — OK (§7): every number re-measured cold at
+  `b2b59c8f1`.
+- Hash probe, base `b2b59c8f1` against head `ae5831ded`: 0 of 563
+  `_table_cache_hash`, 0 of 2,365 `Wave._input_hash` (30 `None` on both sides),
+  0 of 47 `build_transforms_fingerprint`, 0 of 38
+  `framework_imports_fingerprint`.  Positive control (a no-op statement in
+  `harvest_kg_factors` at the head): 26 / 130 / 0 / 1, all Ethiopia, so the
+  probe sees that function and its docstring edit is excluded.
+- Unit tier (134 files, `merged_tests7.txt`, `-n 6 --dist=loadfile`, BLAS
+  pinned, warm private root `ckg-mt1`) at `ae5831ded`: 4,707 passed, 4 skipped
+  (convertdate; purchase_gap x2; Ethiopia interview_date not cached), 1
+  failed: the new test, which asked for `native_unit == "Kg"` where the
+  report spells it `kg`.  Fixed in `cde79b78f` (that commit also carried this
+  ledger's first full draft, which its message does not say); there the file
+  passes 23 of 23 and both mutants fail only the new test.  Re-run of the
+  tier at `cde79b78f`: UNIT_TIER_RERUN.
+- Data roots: every measurement root under 330 MB; the test root 6.0 GB.
 
 ## §8 Draft PR body (unposted)
-(filled below)
+
+Addresses #2210
+Addresses #1559
+
+Findings 1 and 3-7 of the first review of #2261 (`4ec2b986`), on top of
+development `b2b59c8f1`.  Docs, one test, and dated corrections; no behaviour
+changes and no served frame moves.  Finding 2 is answered in prose here; the
+behaviour question it raises is a ruling question (ledger §6, Q-S2-1) and is
+not built.
+
+- **Finding 1, disclosed.** The guide's "Crop sales" section and the
+  `capeau_dercon_sales` docstring name the two window keys that train the sale
+  fit though their quantity and value may cover different windows:
+  `Mali::crop_production::tree-sale-window` (331 sales, 321 in the fit, 89.5%
+  of those crops' sales; leaving them out costs the price in 414 of 502
+  cells) and `Niger::crop_production::dry-season-sale-window` (438, 418,
+  8.9%; 509 of 2,992 cells lose their price, the rest move 0.13 to 7.8 times,
+  median 1.0).  Disclose only, as the review suggested; excluding them by
+  default would need a ruling.
+- **Findings 2 and 3, corrected.** "As for purchases" is replaced by what the
+  sale fit does against #2016's landed rule: the `Derivation` half only (no
+  Site Q half), `eligible=` replacing the rule for training and validation,
+  no `validate_non_donors`.  The guide says an all-true `eligible` puts
+  Malawi's 106 overruled sales back (`observations` 38,855 -> 38,961).
+- **Finding 4, tested.** Holding out every Kg seller on the test frame sends
+  the sacks to litres; the review's mutant (held-out sales vote) and a second
+  one are killed by the new test.
+- **Finding 5, corrected.** Mali's 570 `Cart (donkey)` rows are 309 millet at
+  317.3 kg and 261 maize at 215.0 kg; dated notes in `Mali/_/CONTENTS.org`
+  and the step-1 ledger.  #2261's PR body carries the old number and is not
+  edited.
+- **Finding 6, documented.** On a frame naming no country, every catch-all is
+  refused and carts and granaries are capped at 250 kg again (Malawi 25,030
+  rows instead of 27,440, Mali 630 instead of 993); the record's `uncapped`
+  text is unchanged (changing it would re-warm Ethiopia).
+- **Finding 7, marked.** Pre-ruling sentences in Uganda, Ethiopia and
+  Nigeria carry a dated "superseded" note; Malawi's 1,050 kg cart offer is
+  the citrus, the cassava's is 708 kg.
+
+Measured cold in private roots at `b2b59c8f1` (ledger §7).  Hashes: 0 moved
+of 563 / 2,365 / 47 / 38 (positive control: Ethiopia 26 / 130 / 0 / 1).
+Unit tier: UNIT_TIER_LINE
+
+Ledger: `.coder/ledger/sweep-crop-kg-step2-20261222.md`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
