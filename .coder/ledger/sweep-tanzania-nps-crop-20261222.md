@@ -18,7 +18,10 @@ which this ledger cites as "stage-1 Q*n*".
 
 Stacked on stage 1: branch `sweep/tanzania-nps-crop-20261222` from
 `dfcf0b048`, the head of PR #2245 (`sweep/tanzania-nps-plots-20261221`), in a
-new clone at `/local/job43405246/tz-crop-20261222`. The clone is on the
+new clone at `/local/job43405246/tz-crop-20261222`. [2026-12-22: #2245 is
+merged (`0723ee08b`); this branch merges GitHub development `e4b80dc3b` at
+`7bf0ff3ae` (no conflicts), so the diff against development is stage 2
+only. Checks on that tree: §6, "Stage-2 build: verification".] The clone is on the
 coordinator's slice (n4255), where editing happens. Every build, read and test
 runs on the compute node (job 43638242, n0175) through `step.sh` from the
 mirror, in private roots `/local/job43638242/data/tzcrop-*`.
@@ -960,6 +963,45 @@ patch `mdev98a7b`, not committed; `t9m`, `r2m`): `suite7.sh` 2,218 passed,
 six-wave file, each folder an owned leaf, no `make`. No hash probe on the
 merged tree.
 
+**Merged with GitHub development `e4b80dc3b`** (2026-12-22, after #2245
+landed as `0723ee08b`; merge commit `7bf0ff3ae`, no conflicts). Development
+gained #2237 (`crop_disposition`, a new table Tanzania does not declare),
+#2243 and stage 1 since `98a72e59d`; it touches no Tanzania file. Its
+framework edits are `_cast_declared_int_levels` in `_finalize_result`
+(read path), `crop_code` in `SHIPPED_FACTOR_JOIN_LEVELS`, `metrology` and
+`crop_disposition.py`; `data_info.yml` merges without conflict.
+
+- Tests (`t10`, `suite7.sh`, the same 50 files): 2,222 passed, 23
+  skipped (warm-cache gates), 0 failed. The `test_quantity_screen.py`
+  Tanzania test ran (its 2020-21 parquet was warm by then); it skipped in
+  `t8` and `t9m`.
+- `qs10` (warms Tanzania `crop_production`, 89,177 rows, then
+  `test_quantity_screen.py`): 44 passed, none skipped, so the Tanzania
+  pin ran warm.
+- #1831 races (`r3n`, `route1831c.py shipped`): cold all-waves 89,177 rows,
+  each folder an owned leaf, no `make`; `race-old` (`['2008-09']`) and
+  `race-modern` (`['2020-21']`) keep the six-wave file.
+- Hash probe, base development `e4b80dc3b` (`hdev`) against `7bf0ff3ae`
+  (`hmrg`): 27 of 563 table and 162 of 2,365 wave hashes move, all
+  Tanzania; 0 of 47 `build_transforms_fingerprint`; 1 of 38
+  `framework_imports_fingerprint` (Tanzania). The same counts as `hs2e`
+  against `hb6b`; development's added tables and waves do not move.
+- `nb_plots` against development (`nbd` at `e4b80dc3b`, `nbm` at
+  `7bf0ff3ae`, cold): 4,982 of 14,974 household-waves move, sum 41,678 ->
+  33,286. That is S2-Q9 and S2-Q10 together; S2-Q10 alone moved 4,428
+  (CONTENTS). By wave, old / new / moved: 2008-09 6,535 / 5,215 / 771;
+  2010-11 7,446 / 6,076 / 753; 2012-13 9,139 / 7,474 / 939; 2014-15
+  7,708 / 5,656 / 1,228; 2019-20 2,717 / 2,305 / 277; 2020-21 8,133 /
+  6,560 / 1,014.
+- Merge-tree, `7bf0ff3ae` against every mirror `origin/sweep/*` branch that
+  touches Tanzania, `data_info.yml`, `transformations.py` or
+  `test_quantity_screen.py`: three conflict. `sweep/uganda-u15-20261220`
+  conflicts in `transformations.nb_plots` because of S2-Q10 (as above).
+  `sweep/agw-participation-note-20261221` (Mali `2021-22/_/mapping.py`) and
+  `sweep/framework-20261220` (its ledger, `AGENTS.md`, Ethiopia
+  `CONTENTS.org`) conflict with development `e4b80dc3b` itself, not with
+  stage 2.
+
 **Month masks on real data (advisor review).** Added after `8edf89b3f`:
 `test_release_month_codes_are_masked_before_parsing` (each release rebuilt
 from its members: the per-section masked counts of the table in CONTENTS,
@@ -1043,26 +1085,49 @@ False, NA) triple, so any swap with unequal True counts fails. Logs:
 
 ## §8 Drafts for the coordinator (not posted)
 
+The #2201 status comment, the #2097 checklist line and the §7 #2266 status
+rows go to the maintainer for approval once the PR is up (coordinator,
+2026-12-22); `PR #NNNN` in them is that PR.
+
 ### Draft PR body
 
 Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 
-> Addresses #2097, stage 2 of 4 (`crop_production`). Stacked on #2245
-> (stage 1, `plot_features`). Implements the maintainer's rulings of
-> 2026-12-22 on stage 2 (S2-Q1 to S2-Q10), tenure ruling 1, ruling 3 and
-> the stage-1 review's F2 and F4. Addresses #2201 (ruling S2-Q7 (a)).
+> Addresses #2097, stage 2 of 4 (`crop_production`). Stage 1 (#2245,
+> `plot_features`) is on `development`, and this branch merges
+> `development` at `e4b80dc3b`, so the diff is stage 2 only. Implements the
+> maintainer's rulings of 2026-12-22 on stage 2 (S2-Q1 to S2-Q10), tenure
+> rulings 1 and 3, and the stage-1 review's F2 and F4. Addresses #2201
+> (ruling S2-Q7 (a)).
 >
-> **What changes: `crop_production`**
-> - Rounds 1-4 are served from the original NPS agriculture releases
->   (WB 76, 1050, 2252, 2862 and the Extended Panel 3455): sections 4A, 4B,
->   5A, 5B, 6A, 6B, 7A and 7B, 40 members each pinned by its md5, read by a
->   new `2008-15/_/crop_production.py` and `_/tanzania_nps_crops.py`, with
+> **Served values that change**
+>
+> | table | change | rows | ruling |
+> |---|---|---|---|
+> | `crop_production` | rounds 1-4 served from the original releases; a `season` level in every wave; 2019-20 and 2020-21 gain their short rains | 16,978 -> 89,177 | S2-Q1 to S2-Q6 |
+> | `crop_production` | round 1's short-rains `Quantity_sold` is the recorded kilograms / 100 on the 76 records a record rule names | 76 rows (new in this PR): 2,276,800 kg recorded, 22,768 kg served | S2-Q7 (a) |
+> | `crop_production` | code 212 is vanilla: `j` goes `Other Fruits` -> `Spices (crop)` | 13 rows served before (1 in 2019-20, 12 in 2020-21; 2 carry a sale, 3 kg and 2 kg) | S2-Q8 |
+> | `plot_features` | `Tenure`: acquisition code 6 "used free of charge" is `use_right`, 9 "shared - own" is `part_owned`, as rounds 1-3 read the same answers | 1,368 rows: 1,338 `other_tenure` -> `use_right` (2014-15 658, 2019-20 202, 2020-21 478), 30 `sharecropped_out` -> `part_owned` (22, 4, 4); `Owned` and every other column unchanged | tenure ruling 1 |
+> | `plot_features` | section 3B decides a modern short-rains plot; the roster (`ag2a_05a`) no longer adds a row | 41,678 -> 40,753: 925 short-rains rows dropped (197 in 2019-20, 728 in 2020-21), every attribute NA on all of them; every other row equal | S2-Q9 |
+> | `nb_plots` | counts distinct `plot_id` per household and wave, not plot-season rows | Tanzania sum 41,678 -> 33,286; 4,982 of 14,974 household-waves move (S2-Q9 and S2-Q10 together; S2-Q10 alone, 4,428). The other 22 countries with `plot_features` are equal | S2-Q10 |
+> | `Feature('crop_production')` | the assembled `season` level's dtype is `string` (NA) where it was `str` (NaN), because Tanzania now contributes the level; the other countries' 378,407 rows are equal in every value | - | follows from S2-Q1 |
+>
+> Tenure ruling 3 (acquisition code 11) changes no served value: CONTENTS
+> now gives the right reason. The WB do-files code it missing in rounds 1-4
+> and 0 "No" in 2019-20 and 2020-21; the library serves `Owned` NA in every
+> round, by ruling.
+>
+> **The `crop_production` build**
+> - Rounds 1-4 come from the original NPS agriculture releases (WB 76,
+>   1050, 2252, 2862 and the Extended Panel 3455): sections 4A, 4B, 5A, 5B,
+>   6A, 6B, 7A and 7B, 40 members each pinned by its md5, read by a new
+>   `2008-15/_/crop_production.py` and `_/tanzania_nps_crops.py`, with
 >   `plot_features`' cover rule and round-3 key pairing.
-> - A `season` level in every wave, from the section: `long rains` (4A,
->   5A), `short rains` (4B, 5B), `annual` (6A, 6B, 7A, 7B; S2-Q1).
->   `annual` is registered in `data_info.yml`; the index is `(t, i,
->   plot_id, j, season, production_obs)`. A new optional `SourceMember`
->   column names the release member(s) of each row.
+> - The `season` level comes from the section: `long rains` (4A, 5A),
+>   `short rains` (4B, 5B), `annual` (6A, 6B, 7A, 7B; S2-Q1). `annual` is
+>   registered in `data_info.yml`; the index is `(t, i, plot_id, j, season,
+>   production_obs)`. A new optional `SourceMember` column names the
+>   release member(s) of each row.
 > - 2019-20 and 2020-21 (S2-Q2): every row served before is unchanged
 >   apart from the new level and column, and the short rains are added
 >   (4B records, 5B sales): 302 and 1,198 rows. Sales go 806 -> 851 and
@@ -1077,14 +1142,14 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   unfinished harvest) in every round; the tree crops' 0 (rounds 1-2) and
 >   99 (rounds 3-4, Extended). Counted per round; no date report fires,
 >   and a cold all-waves build under `LSMS_DATE_STRICT=1` passes.
-> - Round 1's short-rains sold kilograms (S2-Q7 (a)): on the 76 records a
->   record rule names, `Quantity_sold` is the recorded kilograms / 100,
->   keyed `Tanzania::crop_production::r1-short-sale-kg-hundredfold`;
->   `derivation_inputs` returns the recorded kilograms. The build stops
->   unless the rule names exactly 76 (61 on a plot row, 15 Farm-level), as
->   Uganda's #829 guard does. The 11 round-1 short-rains sales above or
->   without their harvest that the rule does not reach are served as
->   recorded and named in CONTENTS and the build report.
+> - S2-Q7 (a): the build stops unless the record rule names exactly 76
+>   records (61 on a plot row, 15 Farm-level), as Uganda's #829 guard
+>   does; the key is
+>   `Tanzania::crop_production::r1-short-sale-kg-hundredfold`, and
+>   `derivation_inputs` returns the recorded kilograms. The 11 round-1
+>   short-rains sales above or without their harvest that the rule does
+>   not reach are served as recorded and named in CONTENTS and the build
+>   report.
 > - Withheld and counted: 25 round-1 5B records of 12 households outside
 >   both covers (S2-Q6). Served and counted: 60 short-rains records on
 >   plots with no short-rains `plot_features` row (S2-Q3), 13 records on
@@ -1093,27 +1158,14 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > - Not served (S2-Q5): area harvested, planted share (#2117), the
 >   production-period years (#2119), harvest value, losses, storage, buyer
 >   quantities.
-> - `harmonize_crop` gains 213 "Soursop" and 995-997 (round-2 "Other");
->   code 212 is vanilla in every wave (S2-Q8, `041951863`).
+> - `harmonize_crop` gains 213 "Soursop" and 995-997 (round-2 "Other").
 > - #1831: the `crop_production` entry in `Independent Wave Leaves` pins
 >   the Makefile and the three folders' scripts (`2008-15`, `2019-20`,
 >   `2020-21`) by sha256 and drops `absent_alias_groups` and
 >   `old_answer_compiler`. Config only; the old-answer and alias routes in
 >   `country.py` are now dead code for this table (not removed).
 >
-> **Also on this branch (earlier commits, each with its CONTENTS entry)**
-> - `793012dfc`: tenure ruling 1 (acquisition codes 6 and 9 read as rounds
->   1-3 read them: 1,368 `plot_features` rows change `Tenure`, nothing
->   else), the stage-1 review's F2 flag pins and F4 CONTENTS corrections.
-> - `bb1862bbb` (S2-Q9): section 3B decides a modern short-rains plot;
->   `plot_features` 41,678 -> 40,753 rows (197 + 728 roster-only short rows
->   go, every attribute NA on them); every other row equal.
-> - `55887c4b0` (S2-Q10): `nb_plots` counts distinct `plot_id`; of 23
->   countries only Tanzania moves (4,428 of 14,974 household-waves).
-> - `041951863` (S2-Q8): code 212 is vanilla; 13 modern rows change `j`.
->
-> **Measured** (cold, private roots, base `6b61afcb8`, head `8edf89b3f`;
-> the later commits add tests and documentation only)
+> **Measured** (cold, private roots)
 >
 > | t | long rains | short rains | annual | of which Farm-level |
 > |---|---|---|---|---|
@@ -1124,9 +1176,8 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > | 2019-20 | 1,463 | 302 | 2,119 | 201 |
 > | 2020-21 | 6,043 | 1,198 | 7,353 | 789 |
 >
-> - 89,177 rows (16,978 before); the index is unique. `v` is NA on 363
->   rows of the 50 Extended households with two origin EAs, as in
->   `plot_features`.
+> - 89,177 rows; the index is unique. `v` is NA on 363 rows of the 50
+>   Extended households with two origin EAs, as in `plot_features`.
 > - Sales, keyed / Farm-level: 2,368 / 681, 2,807 / 950, 3,426 / 1,190,
 >   2,878 / 1,001, 650 / 201, 2,535 / 789.
 > - `harvest_kg` 2019-20 1,917,600 -> 1,963,030 kg, 2020-21 24,679,822 ->
@@ -1134,44 +1185,44 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   A plot-crop with both an `annual` and a season's record (2 to 135 per
 >   wave) is summed over `season` by `harvest_kg`, which may count one
 >   harvest twice; stated in `data_info.yml` and CONTENTS.
-> - The other 25 Tanzania tables are frame-equal, base against head, cold
->   (`plot_features` 40,753 rows included). `farm_size`, `nb_plots` and
->   `fertilizer_rate` are equal.
+> - Each ruling commit was measured against its parent (CONTENTS, one
+>   entry each). The crop build was measured against `6b61afcb8`, which
+>   already carries them: the other 25 Tanzania tables are frame-equal,
+>   and `farm_size`, `nb_plots` and `fertilizer_rate` are equal.
 > - Other countries (`data_info.yml` gains `annual`, a Tanzania note and
 >   `SourceMember`): Uganda, GhanaSPS and Malawi `crop_production` are
->   frame-equal. In `Feature('crop_production')` over the four, the other
->   countries' 378,407 rows are equal in every value and `SourceMember` is
->   NA on them; the assembled `season` level's dtype is now `string` where
->   it was `str`, because Tanzania contributes the level.
-> - Under `LSMS_BUILD_BACKEND=make` the head serves the same 89,177-row
+>   frame-equal.
+> - Under `LSMS_BUILD_BACKEND=make` the build serves the same 89,177-row
 >   frame as the default backend.
-> - Hashes: 27 of 559 table and 162 of 2,345 wave hashes move, all
->   Tanzania; 0 of 45 `build_transforms_fingerprint`; 1 of 38
+> - Hashes, development `e4b80dc3b` against the merged head `7bf0ff3ae`:
+>   27 of 563 table and 162 of 2,365 wave hashes move, all Tanzania; 0 of
+>   47 `build_transforms_fingerprint`; 1 of 38
 >   `framework_imports_fingerprint` (Tanzania).
-> - #1831 on real data: a `['2008-09']` or `['2020-21']` request held at
->   its write while an all-waves request publishes leaves the six-wave file
->   (89,177 rows) in place; each folder builds as an owned leaf and no
->   `make` runs. With the entry removed, the same races narrow the file to
->   one wave.
-> - Tests, credentialed and cold, at `8edf89b3f`: 50 files (Tanzania
->   crop, plot, leaf, category, datetime and transform tests), 2,213
->   passed, 24 skipped (warm-cache gates), 0 failed.
+> - #1831 on real data, merged head: a `['2008-09']` or `['2020-21']`
+>   request held at its write while an all-waves request publishes leaves
+>   the six-wave file (89,177 rows) in place; each folder builds as an
+>   owned leaf and no `make` runs. With the entry removed (measured before
+>   the merge), the same races narrow the file to one wave.
+> - Tests on the merged head `7bf0ff3ae`, credentialed and cold: 50 files
+>   (Tanzania crop, plot, leaf, category, datetime and transform tests),
+>   2,222 passed, 23 skipped (warm-cache gates), 0 failed.
 >   `test_quantity_screen.py`'s Tanzania pin moves with 4B (Site Q judges
->   1,129 more 2020-21 rows; its 14 offenders do not move) and passes warm;
->   `test_feature_canonical_index.py` passes against a root with four
->   warm `crop_production` caches. On `f0c9ea087` merged with GitHub
->   development `98a72e59d` (clean merge, not committed): the same files,
->   2,218 passed, 24 skipped, 0 failed, and the #1831 races keep the
->   six-wave file with no `make`. Seven build mutants (S2-Q7 guard, month mask,
->   rounds 3-4 tree-crop code, `/row:` suffix, repeated-sale attachment,
->   cover check, S2-Q7 price bounds), each killed by a unit test; the two
->   month mutants are also killed on real data (the masked counts of each
->   release, and a warm read under `LSMS_DATE_STRICT=1`).
+>   1,129 more 2020-21 rows; its 14 offenders do not move); it ran warm
+>   and passed. Seven build mutants (S2-Q7 guard, month
+>   mask, rounds 3-4 tree-crop code, `/row:` suffix, repeated-sale
+>   attachment, cover check, S2-Q7 price bounds) are each killed by a unit
+>   test; the two month mutants are also killed on real data (the masked
+>   counts of each release, and a warm read under `LSMS_DATE_STRICT=1`).
 >
-> **Open question:** the original rounds' month columns and the modern
-> `ag4b_24_2` carry no parser-version token and no strict receipt;
-> registering them moves 86 tables' hashes across 29 countries
-> (measured). Left as is, named in CONTENTS; a ruling is asked for.
+> **Conflict to expect:** `sweep/uganda-u15-20261220` (no PR yet) also
+> edits `transformations.nb_plots`: it excludes Farm-level rows, while
+> S2-Q10 counts distinct `plot_id`. Whichever lands second must keep both
+> (count distinct plots among the rows that are not Farm-level).
+>
+> **Open question (for the maintainer; left as built):** the original
+> rounds' month columns and the modern `ag4b_24_2` carry no
+> parser-version token and no strict receipt. Registering them moves 86
+> tables' hashes across 29 countries (measured). Named in CONTENTS.
 >
 > **Residuals** (in CONTENTS): the `tanzania.py` comment on acquisition
 > code 11 (the file is digest-pinned and not edited); the dead #1831 routes
@@ -1222,5 +1273,5 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   short rains, every release record kept (`/row:<n>` for repeats),
 >   month codes masked, round 1's 76 short-rains sales divided by 100
 >   (S2-Q7 (a)), and #1831's protection with all three folders as owned
->   leaves. Also on that branch: tenure ruling 1, S2-Q8, S2-Q9, S2-Q10.
+>   leaves. Also in that PR: tenure ruling 1, S2-Q8, S2-Q9, S2-Q10.
 > - [ ] `plot_inputs`, then `plot_labor`, one PR each.

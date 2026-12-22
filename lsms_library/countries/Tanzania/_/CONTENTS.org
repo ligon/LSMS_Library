@@ -5846,8 +5846,8 @@ Registering them closes this, measured: 86 of 559 table and 389 of 2,345
 wave hashes move across 29 countries (every country's =interview_date=, all
 of Tanzania, and Ethiopia's 25 tables through
 =framework_imports_fingerprint=), and =build_transforms_fingerprint= for
-=interview_date= and the registry-wide probe.  Not done here; it needs a
-ruling.
+=interview_date= and the registry-wide probe.  Left as built (coordinator,
+2026-12-22); the question is with the maintainer.
 
 *Residuals.*  The =tanzania.py= comment on acquisition code 11 is still
 wrong (see the entry "used free of charge" above); =tanzania.py= is
