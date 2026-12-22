@@ -1294,7 +1294,7 @@ Third-round rulings (2026-12-22):
   LSMS_READ_STRICT=1 raises NullReadError: a known, documented failure
   (re-measured at 78a5a4b17 in a private root, after that step's cold
   build).  Recorded in Niger/_/CONTENTS.org.  A follow-up issue for a
-  per-wave "not asked" record is drafted for the coordinator.
+  per-wave "not asked" record is drafted, for the maintainer's approval.
 Served now (cold, private root, 78a5a4b17):
 
 |                                   | 2011-12               | 2014-15               |
@@ -1394,10 +1394,11 @@ irrigation-sufficiency question, yes, but skip the method and count
 questions; 1 rain parcel with an "autre" second source).  Reading every
 "autre" as a water source other than rain, all 34 flip NA -> True:
 Irrigated 2011-12 599 / 6,034 / 31 -> 630 / 6,034 / 0, 2014-15
-379 / 5,250 / 5 -> 382 / 5,250 / 2.  That is a one-line change in
-_ecvma_irrigated (rain.isin(water + [6]), main.isin(water + [6]),
-second.isin(water + [5])) plus three test rows, ready if the ruling is
-"all of them".
+379 / 5,250 / 5 -> 382 / 5,250 / 2.  That is one line per wave in
+_ecvma_irrigated (rain.isin(water + [6]); main.isin(water + [6]) and
+second.isin(water + [5])) plus three test rows and the two served pins,
+ready if the ruling is "all of them": applied in a node clone of a97ea944e,
+it serves exactly those counts and the #2187 test file passes (106).
 
 ### Not changed here (residuals)
 - country.py's Niger ECVMA absence proof (_owned_mixed_wave_absences's
