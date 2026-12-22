@@ -7328,7 +7328,11 @@ counts (30,237) are text on both reads now, and no value, key or missing
 cell moved.  A consumer
 comparing these columns with a number must convert them (=pd.to_numeric=);
 the caveat above described that for cached reads, and it now holds for
-every read.  Cost: =malawi.py= is in every Malawi hash, so Malawi re-warms
+every read.  That includes a request for one late wave alone
+(=plot_inputs(waves=['2019-20'])=), whose eight numeric columns base served
+=float64= in a fresh root and =string= in a root already holding the
+all-waves parquet; they are now =string= on both (review of PR #2235,
+finding 5), and =pd.to_numeric= recovers every base number exactly.  Cost: =malawi.py= is in every Malawi hash, so Malawi re-warms
 (26 of 26 tables, 156 of 156 wave tables); no other country moves.
 Tests: =tests/test_gh2031_malawi_h_text.py=.
 
