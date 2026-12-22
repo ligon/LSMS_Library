@@ -886,6 +886,16 @@ it). It now rests on the exact identity `rconspc6 = cons6 / hhsize6 /
 (fpi6/100)`, which `test_erhs_identities` checks at rtol 1e-12. The `Period`
 entries citing footnote 17 are unchanged and not extended.
 
+### Round-2 commits
+
+| commit | step |
+|---|---|
+| `546a69756` | F4: the EHCVM hook moved into the 15 wired waves' `mapping.py`; the 8 country modules byte-identical to base |
+| `660509907` | F1, F2, F3, F5 a/c/d/e: code, registry text, evidence, tests |
+| `c8311ba8b` | F5 f: `docs/guide/consumption.md`; the nine CONTENTS entries |
+| `e9ed1cae9` | this ledger, interim |
+| `2a8bcbfd3` | merge of GitHub `development` `568143654` (no conflicts; `git diff --check 568143654 HEAD` clean) |
+
 ### F4: where the hook lives, and the hash probe
 
 The wave's formatting functions are its country's updated with its own
