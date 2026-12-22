@@ -241,8 +241,29 @@ def f4_signature(units: Any, quantity: Any, kilograms: Any) -> np.ndarray:
 # kilograms
 # ---------------------------------------------------------------------------
 
+def _scoped_shipped_factors(shipped_factors, country_name):
+    """``(table, note)``: None and a note when the table's ``country`` key omits us.
+
+    A table keyed on ``country`` that names no row for this country offers it
+    nothing, which is not a failed join: a ``Feature`` call hands every country
+    the same table.  Any other table is joined (and warns, if nothing matches).
+    """
+    if shipped_factors is None:
+        return None, None
+    names = [n for n in (shipped_factors.index.names or []) if n is not None]
+    if 'country' in names:
+        listed = shipped_factors.index.get_level_values('country')
+    elif 'country' in shipped_factors.columns:
+        listed = shipped_factors['country']
+    else:
+        return shipped_factors, None
+    if str(country_name) in {str(x) for x in pd.unique(listed) if not pd.isna(x)}:
+        return shipped_factors, None
+    return None, f'the table has no row for country {country_name!r}'
+
+
 def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop=None,
-                      crop_col='j', shipped_factors=None):
+                      shipped_factors=None):
     """``(kg, layer, shipped_matched)`` on *rows*: ``Quantity`` times a factor.
 
     crop_production's own ladder, ``transformations.harvest_kg_factors``, run
@@ -270,10 +291,13 @@ def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop
         'condition': pd.array(condition[rows], dtype='object'),
     })
     if shipped_factors is not None:
-        # The levels a caller's table may key on, as crop_production carries them.
+        # The levels a caller's table may key on.  The crop goes under both
+        # names, so a table keyed as crop_production is in either country
+        # (Ethiopia's j, Mali's crop) joins.
         frame['country'] = country.name
         frame['t'] = pd.array(t[rows], dtype='object')
-        frame[crop_col] = pd.array(crop[rows], dtype='object')
+        frame['j'] = pd.array(crop[rows], dtype='object')
+        frame['crop'] = frame['j']
     try:
         unit_kg = country._unit_kg_factors()
     except Exception as exc:                                   # noqa: BLE001
@@ -593,9 +617,10 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     kg_source = np.full(N, None, dtype=object)
     kg_source[survey_kg] = 'survey_kg'
     need_kg = positive & ~survey_kg
+    shipped_table, shipped_note = _scoped_shipped_factors(shipped_factors, name)
     stated, stated_layer, shipped_matched = _stated_kilograms(
         country, u_raw, q, state, np.flatnonzero(need_kg), t=t, crop=crop,
-        crop_col=crop_col, shipped_factors=shipped_factors)
+        shipped_factors=shipped_table)
     stated_ok = stated_layer != None                                    # noqa: E711
     kg[stated_ok] = stated[stated_ok]
     kg_source[stated_ok] = stated_layer[stated_ok]
@@ -749,7 +774,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         catch_labels=catch_labels, catch_known=catch_known, rungs=list(geo),
         shipped=(None if shipped_factors is None else
                  {'rows_offered': shipped_matched,
-                  'rows_served': int(np.sum(kg_source == 'shipped'))}),
+                  'rows_served': int(np.sum(kg_source == 'shipped')),
+                  **({'note': shipped_note} if shipped_note else {})}),
         extra=extra_record)
     out.attrs[ATTRS_KEY] = {name: record}
     _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
