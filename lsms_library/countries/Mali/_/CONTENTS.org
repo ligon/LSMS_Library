@@ -4521,6 +4521,18 @@ recorded.  A plot row keeps its application and its own answers (seed =s11cq12=,
 - Residual: =s7bq09b= (the purchase unit) is not served, and 5 =(i, input)= groups sum lines
   recorded in different units.  2014-15's s2d purchase is still copied onto applied plot rows
   (=2014-15/_/plot_inputs.py:223=); P8 names 2017-18 only.
+- *A recorded "did not buy" is no longer served* (measured after the commit above, same
+  builds).  Of the 37,318 plot rows that lose the copied =Purchased=, 17,498 carried =False=,
+  from 7,195 =(i, input)= pairs: the household applied the input and answered =s7bq02= Non.
+  The finalizer keeps a row only with content, and a =False= alone is none, so only 2 of
+  those pairs have a Farm-level row (they record a quantity).  For the other 7,193, "applied
+  but did not buy" now reads like "not asked".  That is #2214's own motivating case (seed
+  kept, none bought).  It is an open question for the maintainer, not decided here.  One
+  option keeps the Farm-level row for a recorded Non where the household applied that input
+  on some plot: exactly the 7,193 pairs, the information served before.
+- The Farm-level rows carry =crop= =(not crop-specific)= like every other non-seed row, with no
+  NA on any index level.  =Feature('plot_inputs')(['Mali'])= serves the same 307,452 rows,
+  with the 12,816 Farm-level rows and their 109,720 / 255,661,555 totals.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
