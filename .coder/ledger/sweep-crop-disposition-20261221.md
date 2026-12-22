@@ -923,11 +923,15 @@ disposition variable (only "Q3e and Q6-Q12 are not served (U16, #2108)").
 
 Title: crop_disposition: a cross-country table of what households did with their harvest
 
-Resolves #2015. Addresses #2125. Addresses #2108.
+Addresses #2015 (stage 1: the uses exposed). Addresses #2125. Addresses #2108.
 
-(The base is `development` and the default branch is `master`, so the keyword closes
-nothing on merge; #2015 is closed by hand once this merges. The deferrals below are
-what "Resolves" does not cover.)
+#2015 stays open after this merges (the maintainer, 2026-12-22). Its point is a check of
+gross output that values each `s16d` use in its own unit and crop state; this PR exposes
+the uses, but only a sale carries kilograms and a value, so the check cannot yet be run
+on the household-crops whose uses are in more than one unit (Mali 1,168, Burkina
+2,257). Stage 2 closes #2015: every use row valued in its own unit and state as
+registered derivations, a tested gross-output check, and #2263 and #2264 folded in
+(branch `sweep/crop-disposition-value-20261222`, stacked on this one).
 
 Registers `crop_disposition` (rulings @ligon 2026-12-21): one row per source record
 and per use the instrument asks of it; `u` and `condition` are columns; `Response`
@@ -975,7 +979,8 @@ says what the file holds (`reported`, `gate-no` served as Quantity 0, `gate-yes-
   suffix on its 6 records, said in CONTENTS and that PR's body); EHCVM 2018-19 the one
   after.
 
-**Deferred under #2015** (not in this PR; each filed):
+**Deferred to stage 2 of #2015** (not in this PR; each filed, and stage 2 resolves
+both):
 - #2263: Site Q coverage of `crop_disposition.Quantity` (`quantity_audit._SCREENED_COLUMNS`
   on a `(t, use, u, j)` ladder; read path, 0 hashes).
 - #2264: an `attrs` carrier through `Feature()` for which uses a wave asks. Ethiopia's
