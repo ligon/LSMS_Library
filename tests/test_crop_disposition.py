@@ -474,9 +474,12 @@ SALES_ON_DERIVED = {"Mali": {716}, "Burkina_Faso": {866}}
 # unfinished = a line not finished; mixed = several lines, some recording a quantity and
 # some not.  Neither is ever derived.
 PLOT_CLASSES = {
-    "Mali": {"unfinished": None, "mixed": None},
-    "Burkina_Faso": {"unfinished": None, "mixed": None},
+    "Mali": {"unfinished": (1623, 332, 577), "mixed": (37, 37, 82)},
+    "Burkina_Faso": {"unfinished": (739, 206, 307), "mixed": (22, 22, 38)},
 }
+# Derived rows carrying kilograms (crop_production's harvest kg), which the recipe
+# overwrites too when the caller has them.
+KG_ON_DERIVED = {"Mali": 0, "Burkina_Faso": 1231}
 
 
 def _key_counts(series):
@@ -638,6 +641,13 @@ class TestServedEHCVM2:
         moved = _moved_cells(overwrite_derived_total(cp, totals * 2), cp)
         assert moved == {"Quantity": int((derived & cp["Quantity"].notna()).sum())}
         assert int((derived & cp["Quantity_sold"].notna()).sum()) in SALES_ON_DERIVED[country]
+        # The caller's kilograms go on the same row (the served total kept here, so only
+        # Quantity_kg moves, on every derived row).
+        assert int((derived & cp["Quantity_kg"].notna()).sum()) == KG_ON_DERIVED[country]
+        own = cp.loc[derived, ["t", "i", "crop", "Quantity"]].set_index(["t", "i", "crop"])
+        own["Quantity_kg"] = own["Quantity"].astype("float64") * 1000
+        moved = _moved_cells(overwrite_derived_total(cp, own), cp)
+        assert moved == {"Quantity_kg": int(derived.sum())}
         # A crop the caller has no total for keeps its served total.
         some = totals.iloc[: len(totals) // 2]
         moved = _moved_cells(overwrite_derived_total(cp, some * 2), cp)
@@ -726,9 +736,30 @@ ETHIOPIA_EXPECTED = {
 # Section 11 lines answering at least one use (W1 drops 721 all-blank lines, W4 5).
 ETHIOPIA_RECORDS = {"2011-12": 8505, "2013-14": 9474, "2015-16": 8167, "2018-19": 9302,
                     "2021-22": 7534}
-# Sales crop_production does not serve: a quantity in a unit other than the one
-# section 9 line's, with no positive value (W2 1, W4 4, W5 1; CONTENTS.org).
-ETHIOPIA_SALES_NOT_IN_CP = 6
+# Sales crop_production does not serve: none since #1959's ruling Q3 (PR #2244) serves an
+# own-unit sale quantity (6 before: W2 1, W4 4, W5 1).
+ETHIOPIA_SALES_NOT_IN_CP = 0
+# Sale quantities beside which crop_production serves none, (cells, (holder, crop) keys):
+# W5 holder-crops whose several section 11 lines sold in two or more units, where it sums
+# the Birr and serves no quantity (Ethiopia::crop_production::hh-crop-sale-two-units).
+ETHIOPIA_TWO_UNIT_CELLS = (58, 28)
+# A sold "No" (Value 0 here) against crop_production's Value_sold at its (t, i, holder,
+# crop): 0 where one row carries the "No", NA where the crop has several section 9 rows
+# and none carries it, positive where another line of the key sold, no row at all.
+ETHIOPIA_GATE_NO_VS_CP = {"0": 19093, "NA": 8352, "positive": 108, "absent": 3531}
+# Rows by registered key, by wave and use (ruling Q3 (b); round-1 finding 4 (b)).
+_KPG, _BPD, _KZ = ("Ethiopia::crop_disposition::" + k for k in
+                   ("kilos-plus-grams", "birr-plus-decimal", "kgs-zero-withheld"))
+ETHIOPIA_KEYED = {
+    **{(_KPG, "2011-12", u): n for u, n in (
+        ("sold", 230), ("given", 170), ("input_repayment", 27), ("animal_feed", 31),
+        ("processed_for_sale", 43), ("seed", 1121), ("lost", 72), ("stored", 707))},
+    (_KPG, "2013-14", "sold"): 182, (_KPG, "2013-14", "stored"): 297,
+    (_BPD, "2011-12", "sold"): 239,
+    **{(_KZ, "2013-14", u): n for u, n in (
+        ("consumed", 22), ("given", 4), ("input_repayment", 5), ("animal_feed", 17),
+        ("seed", 11), ("lost", 9))},
+}
 
 
 @pytest.mark.requires_s3
@@ -774,42 +805,135 @@ class TestServedEthiopia:
         assert (flat.loc[gate_no & sold, "Value"] == 0).all()
         assert int((gate_no & sold).sum()) == 31360
         assert flat.loc[~sold, "Value"].isna().all()
+        # Round-1 finding 4 (b): a W2 "Kgs." 0 beside a positive or a blank quantity is no
+        # weight (NA, keyed); a 0 beside a recorded 0 and every positive "Kgs." stay.
+        q, k = flat["Quantity"], flat["Quantity_kg"]
+        kz = flat["Derivation"].astype("string").str.contains(_KZ, regex=False).fillna(False)
+        assert flat.loc[kz, "Quantity_kg"].isna().all()
+        assert not ((k == 0).fillna(False) & ~(q == 0).fillna(False)).any()
+        resp = flat["Response"]
+        assert (int((kz & resp.eq("reported")).sum()), int((kz & resp.eq("blank")).sum())) \
+            == (55, 13)
+        pos_kg = (k > 0).fillna(False)
+        assert int((pos_kg & resp.eq("blank")).sum()) == 3
+        assert int((pos_kg & (q == 0).fillna(False)).sum()) == 14
+        assert int((k == 0).fillna(False).sum()) > 0
+
+    def test_derivation_keys(self, served):
+        flat, _ = served
+        got = Counter((k, str(t), str(u))
+                      for d, t, u in zip(flat["Derivation"].astype("string"), flat["t"],
+                                         flat["use"]) if pd.notna(d) for k in str(d).split("+"))
+        assert dict(got) == ETHIOPIA_KEYED
+        # Kilos plus grams: keyed exactly where a positive GRAMS answer was read, and the
+        # GRAMS box is kept as recorded beside the combined Quantity.
+        kpg = flat["Derivation"].astype("string").str.contains(_KPG, regex=False).fillna(False)
+        assert kpg.to_numpy(dtype=bool).tolist() == (flat["Quantity_g"].fillna(0) > 0).tolist()
+        assert (flat.loc[kpg, "Quantity"] >= flat.loc[kpg, "Quantity_g"] / 1000 - 1e-9).all()
 
     def test_I3_sold_identity(self, served):
         """Every section 11 sale is crop_production's, at its grain (t, i, holder, crop):
-        the same Birr; the same quantity wherever crop_production serves one."""
+        the same Birr (W1's decimal included); the same quantity wherever crop_production
+        serves one (W1/W2 kilos plus grams included)."""
         flat, cp = served
         key = ["t", "i", "holder", "j"]
-        sold = flat[flat["use"].eq("sold") & ~flat["j"].eq("unknown_crop")].copy()
-        sold["holder"] = sold["production_obs"].str.split(":").str[2]
+        sold = _eth_sold(flat)
         pos = (sold["Quantity"].fillna(0) > 0) | (sold["Value"].fillna(0) > 0)
         cdv = sold[pos].groupby(key)["Value"].sum(min_count=1).astype("float64")
-        farm = cp["plot_id"].eq("Farm-level")
-        cp = cp.assign(holder=np.where(
-            farm, cp["production_obs"].astype(str).str.split(":").str[2],
-            cp["plot_id"].astype(str).str.split("_").str[0]))
-        s12 = (cp["production_obs"].astype(str).str.startswith("reported:s12")
-               | cp["Derivation"].astype("string").str.contains("sect12", na=False))
+        cp, s12 = _eth_cp(cp)
         cps = cp[~s12 & ((cp["Value_sold"].fillna(0) > 0) | (cp["Quantity_sold"].fillna(0) > 0))]
         cpv = cps.groupby(key)["Value_sold"].sum(min_count=1).astype("float64")
         assert cpv.index.difference(cdv.index).empty
         missing = cdv.index.difference(cpv.index)
         assert len(missing) == ETHIOPIA_SALES_NOT_IN_CP
-        assert (cdv.loc[missing].fillna(0) <= 0).all()
         common = cdv.index.intersection(cpv.index)
-        assert np.allclose(cdv.loc[common].fillna(-1), cpv.loc[common].fillna(-1))
+        a, b = cdv.loc[common], cpv.loc[common]
+        assert (a.isna() == b.isna()).all()
+        assert np.allclose(a.fillna(-1), b.fillna(-1))
         # Quantity, by (key, unit), wherever crop_production serves one.
         q = sold[sold["Quantity"].notna()].assign(unit=lambda d: d["u"].astype("string"))
         q_cd = q.groupby(key + ["unit"])["Quantity"].sum().astype("float64")
         p = cp[~s12 & cp["Quantity_sold"].notna()].assign(
             unit=lambda d: d["Unit_sold"].astype("string"))
         q_cp = p.groupby(key + ["unit"])["Quantity_sold"].sum().astype("float64")
-        both = pd.concat([q_cd.rename("cd"), q_cp.rename("cp")], axis=1).dropna(subset=["cp"])
-        differ = both[~np.isclose(both["cd"].fillna(-1), both["cp"])]
-        # One: two codes crop_production folds onto Leafy Greens, one of whose sales
-        # sits on a section 9 row of another unit (so crop_production serves 15, not 16).
-        assert len(differ) <= 1, differ
-        assert set(differ.index.get_level_values("j")) <= {"Leafy Greens"}
+        both = pd.concat([q_cd.rename("cd"), q_cp.rename("cp")], axis=1)
+        served_q = both.dropna(subset=["cp"])
+        assert np.isclose(served_q["cd"].fillna(-1), served_q["cp"]).all(), \
+            served_q[~np.isclose(served_q["cd"].fillna(-1), served_q["cp"])]
+        # Where it serves none beside a positive quantity here: its two-unit sales.
+        rest = both[(both["cd"] > 0) & both["cp"].isna()].reset_index()
+        keys = pd.MultiIndex.from_frame(rest[key]).unique()
+        assert (len(rest), len(keys)) == ETHIOPIA_TWO_UNIT_CELLS
+        two = cp["Derivation"].astype("string").str.contains(
+            "::crop_production::hh-crop-sale-two-units", regex=False).fillna(False)
+        assert keys.isin(pd.MultiIndex.from_frame(cp.loc[two, key])).all()
+
+    def test_a_sold_no_against_crop_production(self, served):
+        """Value 0 on every sold "No" here (the coordinator's reading of ruling Q1);
+        crop_production's Value_sold at the same (t, i, holder, crop), by class."""
+        flat, cp = served
+        key = ["t", "i", "holder", "j"]
+        sold = _eth_sold(flat)
+        no = sold[sold["Response"].eq("gate-no")].groupby(key).size().index
+        cp, s12 = _eth_cp(cp)
+        v = cp[~s12].groupby(key)["Value_sold"].agg(
+            pos=lambda s: bool((s > 0).any()), zero=lambda s: bool((s == 0).any()))
+        v = v.reindex(no)
+        cls = np.select([v["pos"].isna(), v["pos"].astype(bool), v["zero"].astype(bool)],
+                        ["absent", "positive", "0"], "NA")
+        assert dict(Counter(cls)) == ETHIOPIA_GATE_NO_VS_CP
+        # A positive Value_sold at a "No" is another line of the same key that sold.
+        cd_pos = sold[(sold["Value"].fillna(0) > 0)].groupby(key).size().index
+        assert no[cls == "positive"].isin(cd_pos).all()
+
+
+FEATURE_ROWS = {"Mali": 20272, "Burkina_Faso": 26412, "Ethiopia": 310184}
+
+
+@pytest.mark.requires_s3
+class TestFeature:
+    """#2015's acceptance: both EHCVM-2 countries, and Ethiopia, through the Feature
+    stack, and through a parquet file."""
+
+    @pytest.fixture(scope="class")
+    def assembled(self):
+        import lsms_library as ll
+        return _quiet(lambda: ll.Feature("crop_disposition")(list(FEATURE_ROWS)))
+
+    def test_every_row_on_the_canonical_index(self, assembled):
+        df = assembled
+        levels = _levels(DATA_INFO["Index Info"]["index_info"]["crop_disposition"])
+        assert list(df.index.names) == ["country"] + levels
+        assert df.groupby(level="country").size().to_dict() == FEATURE_ROWS
+        assert df.index.is_unique
+        for name in df.index.names:
+            assert not df.index.get_level_values(name).isna().any(), name
+        assert set(df.index.get_level_values("plot_id")) == {"Farm-level"}
+        assert df["Response"].isin(cd.RESPONSES).all()
+        assert df.index.get_level_values("use").isin(cd.USES).all()
+        unknown = df["Response"].isin(["coded", "gate-yes-blank", "blank"])
+        assert df.loc[unknown, "Quantity"].isna().all()
+        no = df["Response"].eq("gate-no")
+        assert (df.loc[no, "Quantity"] == 0).all()
+
+    def test_units_and_states_stay_distinguishable(self, assembled):
+        """Different units and crop states are columns, never summed into one row."""
+        df = assembled[assembled["Quantity"].fillna(0) > 0]
+        crop = ["country", "t", "i", "j"]
+        units = df.groupby(level=crop)["u"].nunique()
+        assert all(units.loc[c].gt(1).any() for c in FEATURE_ROWS)
+        states = df.groupby(level=crop)["condition"].nunique()
+        assert all(states.loc[c].gt(1).any() for c in ("Mali", "Burkina_Faso"))
+        assert df.loc["Ethiopia", "condition"].isna().all()
+
+    def test_parquet_round_trip(self, assembled, tmp_path):
+        path = tmp_path / "crop_disposition.parquet"
+        assembled.to_parquet(path)
+        back = pd.read_parquet(path)
+        assert back.equals(assembled)
+        assert list(back.columns) == list(assembled.columns)
+        assert list(back.dtypes) == list(assembled.dtypes)
+        assert list(back.index.names) == list(assembled.index.names)
 
 
 def _s16c_lines(country, c):
@@ -909,3 +1033,20 @@ def plot_class_counts(lines, flat, cp):
         out[kind] = (len(pairs), len(present), int(pos.reindex(present).fillna(0).sum()),
                      int(present.isin(derived).sum()))
     return out
+
+
+def _eth_sold(flat):
+    sold = flat[flat["use"].eq("sold") & ~flat["j"].eq("unknown_crop")].copy()
+    sold["holder"] = sold["production_obs"].str.split(":").str[2]
+    return sold
+
+
+def _eth_cp(cp):
+    """crop_production with the section 11 holder of each row, and its section 12 rows."""
+    farm = cp["plot_id"].eq("Farm-level")
+    cp = cp.assign(holder=np.where(
+        farm, cp["production_obs"].astype(str).str.split(":").str[2],
+        cp["plot_id"].astype(str).str.split("_").str[0]))
+    s12 = (cp["production_obs"].astype(str).str.startswith("reported:s12")
+           | cp["Derivation"].astype("string").str.contains("sect12", na=False))
+    return cp, s12.to_numpy(dtype=bool)
