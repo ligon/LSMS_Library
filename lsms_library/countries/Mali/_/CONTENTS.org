@@ -1736,7 +1736,8 @@ defect, not changed here); a blanked line adds no key.
   count served as before.  None is held: the interview skips a phase's grid after a No.  The
   gate zero is not stamped: a parcel whose three phases are all No has no row (306 family and
   2,756 non-family parcels in 2018-19, 288 and 3,143 in 2021-22), and serving one 0 is a value
-  change (ledger §6 Q3, open).
+  change.  The maintainer ruled (Q3, 2026-12-21) that this PR adds no gate-zero rows; a
+  residual issue proposes one decision for EHCVM and ECVMA together (ledger §12).
 - *#2007: the 2017-18 grids a No contradicts (ruling G9 Q3).*  The 11E.09 mutual-aid grid
   stays served where 11E.08 says No (the override of "serve and document"), and so do the other
   blocks; a line whose block gate (11E.04 / 06 / 08, 7E.04 to 7E.14) is No beside a positive

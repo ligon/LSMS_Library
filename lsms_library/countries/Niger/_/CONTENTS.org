@@ -5667,8 +5667,9 @@ move with it, and so does every Niger country hash.
 
 * 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
 
-The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No
-served value moves; only =Derivation= and =attrs['derivations']= do.  Each builder keys the
+The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  One
+served value moves (ruling Q2, last bullet); otherwise only =Derivation= and
+=attrs['derivations']= do.  Each builder keys the
 lines it sums (=labor_days.line_keys=; the ECVMA scripts through
 =niger.ecvma_labor_line_keys=) and =_finish_plot_labor= gives each summed row the union of
 its served lines' keys (=labor_days.union_line_keys=), after the sum.  The registry's
