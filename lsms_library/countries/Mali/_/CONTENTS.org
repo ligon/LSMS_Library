@@ -5948,7 +5948,7 @@ the sibling of =crop_production='s key (one key per table, same function).  So t
 kilograms equal =Quantity_sold_kg= on every sale, key for key (I3 exact; before Q1
 they differed on those 4).  #2015's filter reproduces: 4,528 household-crops, 1,168
 of them with uses in more than one unit.  A crop with an unfinished =s16c= line
-(=s16cq11= "Non"; 1,623 household-crops, 332 of them with an =s16d= record here,
+(=s16cq11= not "Oui"; 1,623 household-crops, 332 of them with an =s16d= record here,
 577 positive rows) or with several lines of which some record a quantity and some
 not (37, all here, 82 positive rows) is served use by use and never derived there.
 The section 4 recipe of the design note (=overwrite_derived_total= in the tests):

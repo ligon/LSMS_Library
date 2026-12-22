@@ -5847,7 +5847,7 @@ per plate, on the served crop label; 4 sold rows, keyed
 13: 9 zeros or codes now NA, and the 4 plate fills, two of them over a recorded 0).
 #2015's filter reproduces: 6,209 household-crops, 2,257 of them with uses in more
 than one unit; 3,952 one-unit, 3 fewer than the served totals, the #2202 three.
-A crop with an unfinished =s16c= line (=s16cq11= "Non"; 739 household-crops, 206
+A crop with an unfinished =s16c= line (=s16cq11= not "Oui"; 739 household-crops, 206
 of them with an =s16d= record here, 307 positive rows) or with several lines of
 which some record a quantity and some not (22, all here, 38 positive rows) is
 served use by use and never derived there.  The section 4 recipe of the design
