@@ -24,7 +24,8 @@ only) and Niger (ECVMA 2011-12 and 2014-15, EHCVM 2018-19 and 2021-22), index
 `plot_labor` in `lsms_library/derivations.yml` (`::plot_labor::member-day-sum`,
 `::plot_labor::gate-zero`, `::plot_labor::gate-overruled`), scoped by
 `countries:` to Tanzania and Uganda. This PR stamps the three countries, with
-no served value moving:
+no served value moving (superseded by §15: ruling Q2 moves one Niger value,
+0 -> 1 day):
 
 1. **a x b (G9 Q1).** EHCVM non-family `PersonDays` is Σ workers x days
    (16A.39/41/43 `a_k` x `b_k`) in all three countries, and Mali EAC-I builds
@@ -571,7 +572,9 @@ Disclosures for the report:
   cells: this lane's reading of U3 ("summed from per-member or per-category
   day cells"), stated in the entry's rule and Niger CONTENTS.
 - Niger is listed under gate-overruled with 0 rows; the one row where rule
-  (c) would apply it (Q2) is served 0 with no key.
+  (c) would apply it (Q2) is served 0 with no key. (Superseded by §15: after
+  ruling Q2 that row serves 1 day keyed gate-overruled, and Niger has 1
+  gate-overruled row.)
 
 ## §14 Final state before ruling Q2, and which SHA each measurement is at
 

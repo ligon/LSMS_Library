@@ -2381,6 +2381,18 @@ Native-script cache bypass, stale outputs/#1288, actual-source/default/Make/API
 equality, cache census/re-warm and scientific definitions remain separate gates.
 See ledger 1287-niger-producer-compiler-integration and its unexecuted new tests.
 
+[2026-12-20, GH #2079: =wave_producers.py= re-launches each native wave
+script inside the country recipe (=_build_wave_script_target(..., force=True)=)
+with no launch scope of its own. Since GH #2079 every script-path wave parquet
+must carry the =lsms_wave_stamp= its launching parent computed, so the producer
+now hands its children the stamp the country launch gave it
+(=country._stamp_child_env=). Their outputs then carry the same key and session
+as the prepared ones, and the =LSMS_BUILD_BACKEND=make= transaction's check that
+no prepared wave input changed during the country build still holds. Without
+that hand-on the re-launched outputs were unstamped and the check raised
+(observed for =crop_production= in the =niger_tree= test fixture). Cache lane ledger
+=sweep-cache-20261220.md= section 7.3.]
+
 * 2026-10-30 -- ECVMA recorded input slots (GH #1123, candidate for review)
 
 The two ECVMA producers now retain =input_obs= on the declared index
@@ -6072,8 +6084,9 @@ move with it, and so does every Niger country hash.
 
 * 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
 
-The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No
-served value moves; only =Derivation= and =attrs['derivations']= do.  Each builder keys the
+The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  One
+served value moves (ruling Q2, last bullet); otherwise only =Derivation= and
+=attrs['derivations']= do.  Each builder keys the
 lines it sums (=labor_days.line_keys=; the ECVMA scripts through
 =niger.ecvma_labor_line_keys=) and =_finish_plot_labor= gives each summed row the union of
 its served lines' keys (=labor_days.union_line_keys=), after the sum.  The registry's

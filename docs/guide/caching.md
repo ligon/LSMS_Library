@@ -135,10 +135,19 @@ and, at Country level, the publication path:
       rebuilt rows.
     - **L2-wave, YAML producer.** A valid hit is trusted once and stamped with
       the expected hash, so the next read can compare it.
-    - **L2-wave, script producer.** The gate can reuse a readable hashless
-      parquet but does not stamp it. Before a default country rebuild descends
-      into wave loading, it evicts existing hashless wave parquets for that
-      table (GH #479). Stamped wave parquets retain their own freshness checks.
+    - **L2-wave, script producer.** Since GH #2079 the gate serves a script
+      output only when its `lsms_wave_stamp` names the visit's current
+      inputs. The producer's `to_parquet` writes that stamp from the key its
+      launching parent computed. A parquet without one (written before the
+      upgrade, or by a run outside the library) or with another is refused,
+      never stamped on read, and rebuilt with `make -B`. In a country with no
+      `_/Makefile` a direct `Wave` read raises `_UnbuildableScriptWave`,
+      naming the remedy: `lsms-library cache clear --country C --method T`,
+      then the `Country(...)` call (a warm `Country` call serves `var/` and
+      does not touch the wave file). Before a default
+      country rebuild descends into wave loading, it still evicts existing
+      hashless wave parquets for that table (GH #479). A producer that writes
+      its own `lsms_cache_hash` (Uganda crop) is checked against it as well.
 - **No computable expected hash.** The gate treats freshness as unverifiable,
   not as a hash mismatch. Other eligibility and read checks still apply.
 
@@ -163,7 +172,14 @@ the `_/{table}.py`) are covered only by hashing the script text, not the
 source content — an out-of-band edit to such a source still needs a
 manual `cache clear`. (2) `assume_cache_fresh=True` deliberately skips
 the country hash check on an eligible cached read ("I promise the cache is current").
-(3) `LSMS_NO_CACHE=1` does not affect L1 or the script-path wave read gate.
+(3) `LSMS_NO_CACHE=1` does not affect L1. At the script-path wave read
+gate it serves a file only once this process has run its build under the
+lever (GH #2079); one build of a folder covers every visit it holds
+(Tanzania 2008-15, Nigeria's rounds). After that build it accepts any file whose stamp names
+the current inputs, since another process on the same data root may have
+published the same wave meanwhile. In a country with no `_/Makefile` it
+serves a file whose stamp names the current inputs, because the Wave
+route cannot rebuild there.
 
 You can still invalidate manually:
 
