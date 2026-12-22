@@ -1210,8 +1210,9 @@ UNKNOWN_CROP = 'unknown_crop'
 
 _CONDITION_TABLE = 'harmonize_crop_condition'
 
-#: Module P's own question on the state of the harvest, IHS4 / IHS5 only: "What was the
-#: condition of [TREE/PERM CROP]?" 1 FRESH, 2 DRY, 3 NOT APPLICABLE (GH #2193).
+#: Module P's own question on the state of the harvest, IHS4 / IHS5 / IHS6 (2016-17,
+#: 2019-20, 2024-25): "What was the condition of [TREE/PERM CROP]?" 1 FRESH, 2 DRY,
+#: 3 NOT APPLICABLE (GH #2193).
 P_CONDITION_NATIVE = 'ag_p09_1'
 
 
