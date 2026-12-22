@@ -883,17 +883,21 @@ class TestServedEthiopia:
         crop_production's Value_sold at the same (t, i, holder, crop), by class."""
         flat, cp = served
         key = ["t", "i", "holder", "j"]
-        sold = _eth_sold(flat)
+        sold = flat[flat["use"].eq("sold")].copy()  # unknown_crop too: absent from cp
+        sold["holder"] = sold["production_obs"].str.split(":").str[2]
         no = sold[sold["Response"].eq("gate-no")].groupby(key).size().index
-        cp, s12 = _eth_cp(cp)
-        v = cp[~s12].groupby(key)["Value_sold"].agg(
+        cp, _ = _eth_cp(cp)  # every row, section 12 included
+        v = cp.groupby(key)["Value_sold"].agg(
             pos=lambda s: bool((s > 0).any()), zero=lambda s: bool((s == 0).any()))
         v = v.reindex(no)
-        cls = np.select([v["pos"].isna(), v["pos"].astype(bool), v["zero"].astype(bool)],
-                        ["absent", "positive", "0"], "NA")
+        absent = v["pos"].isna().to_numpy()
+        pos = v["pos"].fillna(False).astype(bool).to_numpy()
+        zero = v["zero"].fillna(False).astype(bool).to_numpy()
+        cls = np.select([absent, pos, zero], ["absent", "positive", "0"], "NA")
         assert dict(Counter(cls)) == ETHIOPIA_GATE_NO_VS_CP
         # A positive Value_sold at a "No" is another line of the same key that sold.
-        cd_pos = sold[(sold["Value"].fillna(0) > 0)].groupby(key).size().index
+        cd_pos = sold[(sold["Value"].fillna(0) > 0)
+                      | (sold["Quantity"].fillna(0) > 0)].groupby(key).size().index
         assert no[cls == "positive"].isin(cd_pos).all()
 
 
@@ -913,8 +917,12 @@ class TestFeature:
     def test_every_row_on_the_canonical_index(self, assembled):
         df = assembled
         levels = _levels(DATA_INFO["Index Info"]["index_info"]["crop_disposition"])
-        assert list(df.index.names) == ["country"] + levels
+        # Value is monetary, so Feature() appends its `currency` level (ledger §6 Q8).
+        assert list(df.index.names) == ["country"] + levels + ["currency"]
         assert df.groupby(level="country").size().to_dict() == FEATURE_ROWS
+        currency = df.index.to_frame(index=False).groupby("country")["currency"].unique()
+        assert {c: sorted(u) for c, u in currency.items()} == {
+            "Burkina_Faso": ["XOF"], "Ethiopia": ["ETB"], "Mali": ["XOF"]}
         assert df.index.is_unique
         for name in df.index.names:
             assert not df.index.get_level_values(name).isna().any(), name
