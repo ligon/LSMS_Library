@@ -309,6 +309,127 @@ L. **Non-ISA trace** (`sue-compute/tasks/nonisa-trace-20261222.md`): traced
 M. **F6, Tanzania MUAC** (new issue drafted in §8, for the maintainer to
    approve before filing).
 
+N. **Nigeria seed `Purchased` fill** (review N1 of PR #2248): every seed row
+   with no purchase quantity is served False (56,043 rows); new issue drafted
+   in §8, for approval.
+
+### The open items as questions for the maintainer (after the merge, 2026-12-22)
+
+Each question stands alone; the recommendation follows it.
+
+**A. Uganda `CEB07` = 999: keep it decoded, or serve it as recorded?**
+Uganda `food_acquired.Expenditure` holds 999 once in 2018-19 and once in
+2019-20, both item 124 (Eggs), unit 85, quantity 3, so 333 shillings a unit.
+Other households' purchases of that item and unit run 350-500 in 2018-19
+(p10-p90, median 500, 321 rows) and 330-500 in 2019-20 (333 rows).  The
+2026-12-21 ruling (item 7) decoded them, and PR #2248 does.  Under item 10's
+rule (a value inside its peers' range is served, as for Panama, GhanaLSS and
+Niger) they would be served.
+*Recommendation:* serve as recorded (remove the decision), for consistency
+with item 10.  Cost: Uganda re-warms; the three `food_acquired` entries of
+`tests/fixtures/uganda_baseline.json` move back; `food_expenditures` and
+`food_prices` regain the 2 rows.
+
+**B. Nigeria 2010-11 `s8q4` = 999: keep it decoded, or serve it as recorded?**
+One non-food expenditure (household 260004, item 312 `Water`, 2010Q3) of 999
+naira.  Item 312 holds 1,019 other positive amounts, 5-12,000 naira, median
+350, 20% at 999 or more.  Decoded by the 2026-12-21 ruling (item 4).
+*Recommendation:* serve as recorded, for the reason in A.  Cost: Nigeria
+re-warms; the row returns, and the pinned 2010Q3 non-food total moves back
+by exactly 999.
+
+**C. Seven values that became a column maximum once the code above them was
+decoded: add `tier: C` entries, or leave them?**  Ethiopia `SB_hrs` 98
+(2013-14, 2015-16), Ethiopia `assets.Quantity` 98 (2013-14, 2015-16), Niger
+2011-12 `as03bq05` 98 and `plot_inputs.Quantity` 998, and Niger 2011-12
+`assets.Age` 98 (K).  Ruled "left to tier C" (item 9); no `tier: C` entry
+was written, so none is decoded or warned.  A `tier: C` entry counts the
+value and warns `SuspectCodeWarning` on every read (`LSMS_CODES_STRICT=1`
+raises).
+*Recommendation:* leave them, with no entry.  Each is a single value, not a
+mass point, and a warning on every Ethiopia and Niger read would be noise;
+they are listed in #2161's residual.  Cost of the alternative: one re-warm
+each of Ethiopia and Niger.
+
+**D. Should refused harvest totals be visible through the Country API?**
+Where a crop-disposition operand is decoded, `ehcvm.harvest_totals` refuses
+the total (item 2) and counts it in `attrs['harvest_from_dispositions_refused']`.
+The wave parquet keeps the count, but the country concat drops `attrs`, so
+`Country(...).crop_production().attrs` shows nothing (CotedIvoire 2021-22:
+3 pairs refused, on one s16c line; Benin 0).  The counts are stated in each
+country's `derivations.yml` assumption and CONTENTS.
+*Recommendation:* register the refusals as a derivation deletion entry
+(`rows: 0`, an `inputs` callable returning the refused pairs), the
+registry's existing route for deletions, so `ll.derivations()` and
+`attrs['derivations']` name them.  Small; cost: Benin and CotedIvoire
+re-warm (the callable lives in a wave-level module).
+
+**E. Switch Nigeria's other three non-food scripts to `../Data/` paths now?**
+`2012-13`, `2015-16` and `2018-19` `_/nonfood_expenditures.py` read their
+sources through countries-root paths (`Nigeria/<wave>/Data/...`), which the
+missing-code decoder keys differently, so a decision on those files would
+not reach the read.  PR #2248 switched 2010-11 for exactly this reason.  No
+decision exists on those files, so nothing is lost today.
+*Recommendation:* switch them with the next Nigeria re-warm (for instance
+with I or N), checked frame-equal.  Cost: Nigeria re-warms; no served value
+should move.
+
+**I. Nigeria asset ages of 97-99 (`assets.Age`, `s5q3`, queue ranks 68, 92,
+93): what to decode?**  2010Q3 holds 97 x3, 98 x13, 99 x3; 2012Q3 98 x31,
+99 x5; 2015Q3 98 x2, 99 x6 (then 90, 65).  No value labels; the question
+("How long ago was [ITEM] acquired? (IF LESS THAN ONE YEAR ENTER 0)", in
+years) prints no code.  99 is not plausible (a cassette recorder or a radio
+held 99 years).  In 2012Q3, 28 of the 31 lines at 98 carry 98 in the owner
+question `s5q2` too, where the W1-W2 questionnaires print "IF THE ITEM IS
+OWNED BY THE HOUSEHOLD IN COMMON, WRITE 98": the owner code copied into the
+years column.  Kept served under the 2026-12-22 asset-age ruling, because no
+code test held.  Options: (a) keep all served (today); (b) decode 99 only;
+(c) decode 99, and 98 where `s5q2` = 98 (a `when:` decision).
+*Recommendation:* (c), if the loader accepts the `when:` (it refuses a
+companion whose code is labelled and not tier A; `s5q2` is to be checked);
+otherwise (b), with the 98s recorded in CONTENTS.  Cost: Nigeria re-warms.
+
+**J. Niger 2011-12 community prices, two leftovers of F1: decode or serve?**
+(a) Grappe 2 records a reading-1 999 with no sibling reading on three
+lines, which looks like one enumerator's fill value: firewood in `Unite`
+(decoded by F1), `essence ordinaire` in `Gramme` although petrol is sold by
+the litre (served, by the ruling's letter), and `electricite` (unit
+missing; the wave script drops it).  (b) Grappe 203's Kg sugar line keeps
+its two sibling readings, 1,002 and 962, served as kilograms although they
+read as grams (grappe 202's gram line at the same price reads 999 / 1,002 /
+962).  Neither (b) nor the petrol unit is a missing code: the unit is wrong.
+*Recommendation:* (a) decode grappe 2's petrol 999, in the same `when:`
+form as its firewood, as the same fill value; (b) serve as recorded and
+leave unit repairs to their own issue, since the library has no
+unit-correction record and a missing-code decision would discard two real
+readings.  Cost of (a): Niger re-warms.
+
+**K. Niger 2011-12 `assets.Age` 98 (one simple bed): decode, warn, or
+serve?**  It became the column maximum once 99 was decoded, like C's values.
+*Recommendation:* serve, with no entry, as in C.
+
+**L. The non-ISA trace's residual questions: file them?**  Guyana's served
+asset values can be sums of detail rows, so a code may sit in a detail cell
+rather than in a served value; Panama's 999 may sit in `s11a6c` through the
+value-only rule; South Africa's questionnaire (`za94hh85_V2.pdf`) is
+unread.  None changes a cell ruled so far
+(`sue-compute/tasks/nonisa-trace-20261222.md`).
+*Recommendation:* file one low-priority issue for a later non-ISA pass; no
+action now.
+
+**M. File the Tanzania MUAC issue (§8)?**  2010-11 MUAC is served in
+millimetres (2,775 of 2,776 values above 30, median 148), and 2019-20 and
+2020-21 hold MUAC of 51-165.
+*Recommendation:* file it, tier B.
+
+**N. File the Nigeria seed `Purchased` issue (§8), and which option?**
+56,043 seed rows are served `Purchased = False` because their purchase
+quantity is missing; in 2010-11 to 2015-16 an explicit "no" supports about
+28,300 of them, 74 contradict a "yes", and about 2,350 have no answer;
+2018-19 and 2023-24 ask nothing at that grain.
+*Recommendation:* file it, tier B, and rule option 3 (read the purchase
+screen; a blank is NA), as GH #1183 ruled for Ethiopia.
+
 ## §7 Work log
 - 2026-12-21: #2059 committed (`9151fe966`), #2060 (`72ad6f93f`), #2062
   (`17e8c651b`).
@@ -1205,8 +1326,8 @@ swept with `rg`, and GitHub was read with `gh`.
 
 ### Close comment, #2059
 
-Done on `sweep/missing-code-decisions-20261221` (commit `9151fe966`), per the
-2026-12-21 ruling: `pm4` and `pm5` of the EMC 2014 asset file decode exactly
+Fixed by PR #2248, merged into `development` as `eae55b123` (the decision is
+commit `9151fe966`), per the maintainer's ruling of 2026-12-21: `pm4` and `pm5` of the EMC 2014 asset file decode exactly
 9,999,999 (tier B; evidence: the ruling, the field maximum and the mass share).
 Measured cold, base against the branch: Burkina 2014 `assets.Value` 306 cells and
 `Purchase Price` 186 cells hold the code at base and are no longer served:
@@ -1230,8 +1351,9 @@ and the newest mobile phone is 99 years old on 9 lines.  Tests:
 
 ### Close comment, #2061
 
-Done on `sweep/missing-code-decisions-20261221` (commit `344e77d37`; tests
-`68e3cf905`) under #2161's ruling of 2026-12-21: `Guatemala/_/missing_codes.yml` decodes `2000/Data/ECV17E14.DTA`
+Fixed by PR #2248, merged into `development` as `eae55b123` (commit
+`344e77d37`; tests `68e3cf905` and `f55c05b95`), under #2161's ruling of
+2026-12-21: `Guatemala/_/missing_codes.yml` decodes `2000/Data/ECV17E14.DTA`
 `p14a05` = 999,999 exactly (tier B, missing; evidence: the ruling, census rank
 6 and the CONTENTS entry).  999,999 is below 2^24, so the float32 field stores
 it exactly and no float32 alternate is listed; the 141 cells at 10,000 and the
@@ -1241,15 +1363,15 @@ separately, by the maintainer's asset-age ruling of 2026-12-22 (commit
 `eaf2b704f`).  Measured cold, base against `eaf2b704f`: Guatemala `assets.Value`
 138 cells and `assets.Age` 12 cells go to NA, every row and the (household,
 item) key stay, and every other table is frame-equal.  Tests
-(`tests/test_gh2061_guatemala_asset_value.py`): the decision lists the exact
-maximum only; the held file decodes the 138 and keeps 10,000 / 100,000; cold
+(`tests/test_gh2061_guatemala_asset_value.py`): the `p14a05` decision lists
+the exact maximum only (the file's other decision is `p14a03` = 99); the held file decodes the 138 and keeps 10,000 / 100,000; cold
 and warm `Country('Guatemala').assets()` and `Feature('assets')(['Guatemala'])`
 serve 37,995 rows, a unique key and no 999,999.
 
 ### Close comment, #2060
 
-Done on `sweep/missing-code-decisions-20261221` (commit `72ad6f93f`), per the
-2026-12-21 ruling: purchase and resale decode together, only where both fields
+Fixed by PR #2248, merged into `development` as `eae55b123` (commit
+`72ad6f93f`), per the maintainer's ruling of 2026-12-21: purchase and resale decode together, only where both fields
 of a line carry the wave's code.  The format expresses the pair as two
 symmetric `when:` decisions (each evaluated on the raw frame before any mask).
 2011-12 `ms07q05` / `ms07q06` = 99,999,999: 42 lines, every one paired;
@@ -1264,8 +1386,8 @@ stays served (synthetic test).  Tests:
 
 ### Close comment, #2062
 
-Done on `sweep/missing-code-decisions-20261221` (commit `17e8c651b`), per the
-2026-12-21 ruling: `s12q08` / `s12q09` = 9,999 decode in Benin 2021-22, Burkina
+Fixed by PR #2248, merged into `development` as `eae55b123` (commit
+`17e8c651b`), per the maintainer's ruling of 2026-12-21: `s12q08` / `s12q09` = 9,999 decode in Benin 2021-22, Burkina
 Faso 2021-22 (both catalog entries) and Niger 2018-19, each field on its own.
 Measured cold, base against the branch (round 2 moves none of these cells):
 Benin `assets` `Purchase Price` 65 and
@@ -1304,8 +1426,8 @@ Served, measured by the review at the PR head (a cold build of
 | 2019-20 | 1,005 | 15.1 | 18.5 | 94.9 | 4 (31.1, 31.6, 51.1, 94.9) |
 | 2020-21 | 3,262 | 14.9 | 18.5 | 165.0 | 7 (32.6, 71.2, 99.0, 137, 138, 163, 165) |
 
-Round 4's source maximum is 77.0, a single cell that PR #2248 decodes as a
-code (GH #2161, `hv_10` = 77); its served maximum is 21.0.
+Round 4's source maximum is 77.0, a single cell decoded as a code since PR
+#2248 (GH #2161, `hv_10` = 77); its served maximum is 21.0.
 
 - 2010-11 is ten times every other wave: 2,775 of 2,776 values exceed 30,
   median 148.  That is the distribution of MUAC in millimetres.
@@ -1322,14 +1444,107 @@ To decide, then fix (not done in PR #2248):
 3. Consider adding `anthropometry` `MUAC` (and `Weight` / `Height`) to Site Q's
    screened columns, which would have named all of these.
 
+### New issue draft (review N1 of PR #2248; for the maintainer to approve, then the coordinator files it)
+
+Tier: **B** (silent data defect: a served flag says "not purchased" where the
+survey recorded no answer, or a purchase; no error and no warning).
+
+Title: Nigeria plot_inputs: seed `Purchased` is False wherever the purchased quantity is missing (56,043 rows, every seed row of 2018-19 and 2023-24)
+
+Found by the review of PR #2248 (finding N1).  The behaviour is older than
+that PR, which exposed one more row to it.
+
+**What it does.**  `seed_rows_for_wave` (`lsms_library/countries/Nigeria/_/nigeria.py`)
+builds `Purchased` from `pq`, the summed quantity of the purchase channels:
+
+```python
+purchased = pd.Series(pd.NA, index=df.index, dtype='boolean')
+purchased = purchased.where(~(pq > 0), True)
+purchased = purchased.where(~(pq == 0), False)
+```
+
+Where `pq` is NA both conditions are NA, `Series.where` counts an NA
+condition as False and replaces the value, and the second line leaves False.
+So every seed row with no purchase quantity is served `Purchased = False`.
+The fertilizer and chemical rows (`fert_rows_long_typed`, `chem_rows`) test
+for an NA quantity and serve NA.  In 2018-19 and 2023-24 the seed rows come
+from the plot-crop planting roster (`sect11f`), which has no purchase
+channel, so `pq` is NA on every row.
+
+**Measured cold at `development` `eae55b123`** (`Country('Nigeria').plot_inputs()`,
+`input == 'Seed'`):
+
+| wave | False, `Quantity_purchased` NA | False, `Quantity_purchased` 0 | True | NA |
+|---|---|---|---|---|
+| 2010Q3 | 9,798 | 2 | 2,408 | 0 |
+| 2012Q3 | 10,682 | 0 | 1,718 | 0 |
+| 2015Q3 | 9,905 | 0 | 1,808 | 0 |
+| 2018Q3 | 15,177 | 0 | 0 | 0 |
+| 2023Q3 | 10,481 | 0 | 0 | 0 |
+| all | 56,043 | 2 | 5,934 | 0 |
+
+56,043 of the 56,045 served False values rest on a missing purchase
+quantity, and no seed row is served NA.  The other inputs serve NA in the
+same situation (30,558 rows) and never False.
+
+What the source says in 2010-11 to 2015-16, where the seed module asks
+`s11eq14`, "Did you purchase any seed that you used on [PLOT]?" (seed rows
+rebuilt with `seed_rows_for_wave` as `plot_inputs.py` calls it, one per
+source line, before the assembly step, which drops a few hundred of them:
+30,751 lines against 30,385 served rows):
+
+| wave | `s11eq14` = no | `s11eq14` = yes | `s11eq14` blank (use question `s11eq3` blank / seed not used / seed used) |
+|---|---|---|---|
+| 2010-11 | 8,572 | 53 (23 with a positive purchase value) | 1,324 (345 / 847 / 132) |
+| 2012-13 | 9,820 | 17 (9 with a positive purchase value) | 970 (117 / 839 / 14) |
+| 2015-16 | 9,932 | 4 (value not checked) | 59 (10 / 35 / 14) |
+
+So in these waves an explicit "no" supports the False on 28,324 lines, the
+household said it bought seed on 74, and the question is unanswered on
+2,353.  The row the review found is one of the 74: household 220066, 2012Q3,
+plot 1, `Yam--roots`: `s11eq14` = 1, purchased quantity `s11eq18a` = 999 in
+unit 51 (decoded as a code since PR #2248), and 12,000 naira paid
+(`s11eq21`).  In 2018-19 and 2023-24 (25,658 served rows) nothing at this
+grain records a purchase; seed acquisition is in `sect11e1` / `sect11e2`, at
+another grain.
+
+**Precedent.**  GH #1183 (Ethiopia, ruled by @ligon 2026-11-03, option 2): a
+blank purchase answer is not an observed "No"; only an explicit No gives
+False.
+
+**Options** (none implemented):
+1. Keep, and document it in `Nigeria/_/CONTENTS.org` (it is noted there as
+   unadjudicated today).
+2. NA wherever the purchased quantity is NA, the fertilizer rule: all 56,043
+   False values become NA, including the 28,324 an explicit "no" supports.
+3. Read the screen, the #1183 rule: in 2010-11 to 2015-16, True where
+   `s11eq14` = yes or the purchased quantity is positive, False where it is
+   no, NA where it is blank; in 2018-19 and 2023-24, NA.  About 28,300 False
+   values stay, about 74 become True, and about 2,350 (2010-11 to 2015-16)
+   plus 25,658 (2018-19, 2023-24) become NA.
+4. Option 3, and fill 2018-19 and 2023-24 from `sect11e1` / `sect11e2` where
+   those join to the plot-crop grain (not checked).
+
+Recommendation: option 3.  Cost: `nigeria.py` is Nigeria's country module, so
+every Nigeria table re-warms (one country); tests that read Nigeria
+`Purchased` (`tests/test_nigeria_crop_markers.py`,
+`tests/test_gh1118_nigeria_retained_units.py`) need review.  Related: most of
+the 2,353 blank-screen lines are the no-quantity seed rows whose place in
+`plot_inputs` is itself an open question (`Nigeria/_/CONTENTS.org`,
+2026-10-19 residual).
+
+Measured with `scripts-mcd/fu_seed.py` and `fu_seed2.py` (step `mcd-fu1`,
+`out/mcd-fu1/`).
+
 ### Narrowed #2161 body
 
 Title: Decide ages 97-99 in household_roster
 
 Follow-up to #1983 and PR #2155.  The non-age rows of the tier-B queue were
 decided on 2026-12-21 and the asset ages on 2026-12-22; both are implemented
-on `sweep/missing-code-decisions-20261221` (PR #2248): 130 of the 230
-queue rows no longer reach the census at that branch's head.  The other
+by PR #2248, merged into `development` as `eae55b123`: 130 of the 230 queue
+rows no longer reach the census (measured at `eaf2b704f`, whose decisions
+are the ones merged).  The other
 100 are the 19 `household_roster` `Age` rows (below), four asset-age rows
 kept with a reason, and 77 other rows that stay served, each an exception by
 ruling, with its reason (queue ranks in brackets):
@@ -1339,7 +1554,8 @@ ruling, with its reason (queue ranks in brackets):
   ("check each, decode if code"): 98 lies beside 99 and is the larger heap in
   two waves, and in 2012Q3 28 of 99's 31 lines carry 98 in the owner question
   `s5q2`, where W1-W2 print "IF THE ITEM IS OWNED BY THE HOUSEHOLD IN COMMON,
-  WRITE 98"; a code there would be 98 as much as 99 (PR #2248, ledger §6 I).
+  WRITE 98"; a code there would be 98 as much as 99 (PR #2248; ledger
+  `.coder/ledger/sweep-missing-code-decisions-20261221.md` §6 I).
   Burkina Faso 2021-22 `assets.Age` -1 [202] stays served as unresolved under
   GH #2058 (`Burkina_Faso/_/CONTENTS.org`).
 
@@ -1380,8 +1596,8 @@ ruling, with its reason (queue ranks in brackets):
   `as03bq05` 98 and `plot_inputs.Quantity` 998) are left to tier C by ruling
   (item 9); no tier-C entry was added, so they are neither decoded nor warned.
   A seventh arrived with the asset ages: Niger 2011-12 `assets.Age` 98 (one
-  line, a simple bed), now the column maximum; it is not decoded (PR #2248,
-  ledger §6 K).  Mali 2018-19 `plot_labor.PersonDays` 999 is a sum, as above.
+  line, a simple bed), now the column maximum; it is not decoded (PR #2248;
+  the same ledger, §6 K).  Mali 2018-19 `plot_labor.PersonDays` 999 is a sum, as above.
 
 Decoded although they read as real, by ruling: Uganda `CEB07` = 999 in
 2018-19 and 2019-20 (one cell each: Eggs, quantity 3, so 333 a unit against
