@@ -895,7 +895,9 @@ Columns:
     # farm_participation.org.  Builder: lsms_library/farm_participation.py.
     # The index levels `activity`, `reference` and `instrument` are declared
     # here for their vocabularies (closed lists; the sanity check fails a
-    # value outside them).  `visit` is 1 or 2, 1 where the form has one visit.
+    # value outside them).  `visit` is the visit that asked, 1 or 2; 1 where the
+    # survey made one visit, whatever columns its form prints (Malawi 2024-25,
+    # ruling G1 on PR #2267).
     Response:
       type: str
       required: true

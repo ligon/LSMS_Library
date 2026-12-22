@@ -53,7 +53,7 @@ The maintainer accepted all fifteen recommendations of [[*Open questions for the
 On the ten stop-questions the build raised (ledger =sweep-agw-participation-20261221=, section 6), the maintainer accepted the nine recommendations of Q1-Q9 and chose option (d) for Q10:
 1. Malawi 2016-17: the 6 Panel B households with X16 blank are =unobserved=.
 2. The other form's questions in separate-file waves stay =not-asked=, =Routing= naming the file the household answered.
-3. The visits are confirmed as read (fishing =hh_x16= in 2019-20 and 2024-25 at visit 1).
+3. The visits are confirmed as read (fishing =hh_x16= in 2019-20 and 2024-25 at visit 1).  For 2024-25, replaced by ruling G1 (below): that wave had one visit.
 4. Disagreements are counted per =(t, activity, reference)=, nested in =attrs['farm_participation']=.
 5. =not_interviewed= counts released non-interviews only.
 6. Malawi 2010-11: the Site R =NullReadWarning= on =Panel/Household/hh_mod_x= is accepted for now; under =LSMS_READ_STRICT=1= the cold build of that wave fails (measured; Malawi =CONTENTS.org=).
@@ -67,6 +67,16 @@ On the review of PR #2267 (finding F1), the maintainer ruled the same day:
   All 144 such rows (119 released No, 25 blank) are served =unobserved=, with no =Code=; their visit-1 answers are served as released, and 2013-14's X22 stays =not-asked= (Panel A).
   The reviewer's options were (a) =unobserved= on the 25 blanks only, (b) on all 144 (ruled), (c) =not-asked= on all 144; (c) was not taken because a release that fills some of these cells and leaves others blank does not certify a skip, the reason of Q1.
   Evidence and counts: Malawi =CONTENTS.org=, entry "farm_participation: Module X".
+
+On the second review of PR #2267 (finding G1), the maintainer ruled the same day:
+- G1. Malawi 2024-25 is served at =visit= 1.  The 2024 IHPS made one visit: "In contrast to previous rounds of the panel component where households were visited twice, in 2024, households were each visited once" (=2024-25/Documentation/ihps_bid.pdf=, PDF p. 35, already quoted in =Malawi/_/recall.yml=).
+  The review found one Module X start and one end per household in =Panel/hh_meta_24.dta= and =interview_date= serving 2024-25 at =visit= 1 only.
+  The form's printed PANEL VISIT 2 column (X13-X19b) does not make a second visit; ruling Q3 read the visits from those columns, and this sentence of the BID was in neither Q3 nor this note.
+  So X14 (dimba 2024) is served at visit 1 as its own question, and X15 and X19b join X06 and X09b as the second source of one question each (as 2024-25's rainy, livestock and fishing questions already pair the two files).
+  A household answers in its own file only, so the merge drops the other file's =not-asked= half of each pair, 29,672 rows, and no answer.
+  The paired items are worded differently (X15 "harvest", X06 "produce"; section 1.3) but already shared the activity =permanent_crops=, and their copies are asserted equal on the 815 households released in both files; =Question= names the variable that answered.
+  The reviewer's options were (a) visit 1 (ruled) and (b) keeping the label and defining =visit= as the form's printed column.
+  2013-14, 2016-17 and 2019-20 keep their visit-2 items: those waves made two visits.
 
 * 1. What each instrument asks
 
@@ -319,7 +329,7 @@ What I add:
 | =activity= | closed list, section 3 | the question's subject |
 | =reference= | closed role list: =current= (present tense), =unstated= (no period stated), =since_year_start=, =current_season=, =season_pair=, =season_1=, =season_2=, =rainy=, =dimba=, =long_rainy=, =short_rainy=, =campaign=, =12_months=, =6_months=, =past_5_seasons=, =retro_1= to =retro_5= (one per recalled season); section 3 maps every question | Malawi, Tanzania and UNPS ask the same activity for two periods; Nigeria W5 asks one season contemporaneously and five in recall |
 | =instrument= | =cover= (household questionnaire screen), =agriculture-module= (a gate inside the agriculture / livestock / fishery form), =plot-roster= (the gate heading a plot roster: EHCVM 16A.00, Nigeria 11A, Tanzania 2A) | Nigeria W1-W3 and UNPS ask the same activity on two forms |
-| =visit= | =1=, =2=; =1= where the form has one visit | Malawi IHPS 2016-17's file answers the fishing question at both visits (X16, X22) for 2,502 households, against its form |
+| =visit= | the visit that asked: =1=, =2=; =1= where the survey made one visit (Malawi 2024-25, whose form still prints a PANEL VISIT 2 column; ruling G1) | Malawi IHPS 2016-17's file answers the fishing question at both visits (X16, X22) for 2,502 households, against its form |
 
 The resolved season goes in a column (=Season=), not the index.
 In Malawi it is per-household data (X02 / X04); for 2024-25's 815 refreshed households, whose X02 / X04 are blank, it comes from the panel copy's question.
@@ -336,6 +346,7 @@ Four cases need care:
 
 =visit= is a level because of Malawi 2016-17 alone (open question 3); everywhere else it is constant within a household and question.
 Where two visits ask about different periods (UNPS 4A / 4B, Malawi IHPS visit 2's dimba), =reference= already separates them and =visit= records which visit asked.
+A wave whose survey made one visit is =visit= 1 throughout, whatever columns its form prints (Malawi 2024-25, ruling G1).
 Nigeria's PP and PH are already distinct =t=, so they are not visits here.
 
 ** Columns
@@ -430,7 +441,8 @@ Building this table per wave is also the uniqueness check: no two variables a ho
 
 =visit= is 2 for IHPS 2013-14's visit-2 items (=hh_x18=, =hh_x19=, =hh_x22=), 2016-17's =hh_x22= and UNPS 4B Q1 in 2009-10 and 2010-11, and 1 elsewhere.
 Checked at the build (2026-12-21) and extended: the IHPS forms print a PANEL VISIT 1 and a PANEL VISIT 2 column, and the visit-2 column ends with the item that gates the visit-2 agriculture questionnaire on X17-X23 (2013, 2016) or X13-X16 (2019, 2024), and 2024's X19b sits on the PANEL_VISIT 2 page.
-So 2016-17's =hh_x18= and =hh_x19=, 2019-20's and 2024-25's =hh_x14= and =hh_x15=, and 2024-25's =hh_x19b= are served =visit= 2 as well; fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1 (not verified on the page).
+So 2016-17's =hh_x18= and =hh_x19= and 2019-20's =hh_x14= and =hh_x15= are served =visit= 2 as well; fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1 (not verified on the page).
+2024-25's =hh_x14=, =hh_x15= and =hh_x19b= were served =visit= 2 too until ruling G1 (2026-12-22): the 2024 IHPS made one visit, so they are visit 1, a printed column notwithstanding.
 In Nigeria W4 and W5, =sect11a= repeats every PP cover item; agreement was measured for the crop item only.
 
 * 4. =Response= and missingness

@@ -6,8 +6,15 @@ fishing, X09b own or cultivate in the past 5 rainy or dimba seasons, asked if
 No to X03 and X05; X02 / X04 the household's last completed seasons) and
 ``Panel/hh_mod_x_24`` (2,763 IHPS households: X10 rainy 2023/24, X11
 livestock, X14 dimba 2024, X15 permanent crops, X16 fish capture or farming,
-X19b past 5 seasons, asked if No to X10 and X14).  The form's PANEL VISIT 2
-column holds X13-X19b, so dimba, permanent crops and X19b are visit 2.
+X19b past 5 seasons, asked if No to X10 and X14).  The form still prints a
+PANEL VISIT 2 column (X13-X19b), but the 2024 IHPS made one visit ("in 2024,
+households were each visited once", ``ihps_bid.pdf`` p. 35, quoted in
+``_/recall.yml``), so every question is served at ``visit`` 1 (ruling G1 on PR
+#2267, 2026-12-22).  X15 and X19b then ask what X06 and X09b ask, so each pair
+is one question with two sources, as rainy, livestock and fishing already are;
+a household answers in its own file only, so no answer is lost.  X14
+("cultivate", dimba 2024) stays its own question beside X05 ("own or
+cultivate").
 
 Two idiosyncrasies (SkunkWorks/farm_participation.org section 1.3):
 
@@ -82,17 +89,15 @@ def build_wave():
         Question('crops_or_land', 'rainy', 'cover',
                  (Source(XS, 'hh_x03', season_var='hh_x02'), Source(PN, 'hh_x10', season='2023/24'))),
         Question('crops_or_land', 'dimba', 'cover', (Source(XS, 'hh_x05', season_var='hh_x04'),)),
-        Question('permanent_crops', '12_months', 'cover', (Source(XS, 'hh_x06'),)),
+        Question('permanent_crops', '12_months', 'cover', (Source(XS, 'hh_x06'), Source(PN, 'hh_x15'))),
         Question('livestock', '12_months', 'cover', (Source(XS, 'hh_x07'), Source(PN, 'hh_x11'))),
         Question('fishing', '12_months', 'cover', (Source(XS, 'hh_x09'), Source(PN, 'hh_x16'))),
         Question('crops_or_land', 'past_5_seasons', 'cover',
                  (Source(XS, 'hh_x09b', skip=route(('hh_x03', [1]), ('hh_x05', [1])),
-                         ask=route(('hh_x03', [2]), ('hh_x05', [2]))),), retrospective=True),
-        Question('crops', 'dimba', 'cover', (Source(PN, 'hh_x14', season='2024'),), visit=2),
-        Question('permanent_crops', '12_months', 'cover', (Source(PN, 'hh_x15'),), visit=2),
-        Question('crops_or_land', 'past_5_seasons', 'cover',
-                 (Source(PN, 'hh_x19b', skip=route(('hh_x10', [1]), ('hh_x14', [1])),
-                         ask=route(('hh_x10', [2]), ('hh_x14', [2]))),), visit=2, retrospective=True),
+                         ask=route(('hh_x03', [2]), ('hh_x05', [2]))),
+                  Source(PN, 'hh_x19b', skip=route(('hh_x10', [1]), ('hh_x14', [1])),
+                         ask=route(('hh_x10', [2]), ('hh_x14', [2])))), retrospective=True),
+        Question('crops', 'dimba', 'cover', (Source(PN, 'hh_x14', season='2024'),)),
     ]
     spine = list(CS_24 + xs_ids) + list(pn_ids[~pn_ids.isin(list(refresh))])
     df, counts = build(T, spine, {XS: xs, PN: pn}, questions)

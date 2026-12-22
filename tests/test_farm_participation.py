@@ -545,19 +545,20 @@ DELIVERED = {
                 'no': 2340, 'not-asked': 11434, 'unobserved': 22, 'yes': 816},
         }),
         # X19b follows a No to X10 by design: no disagreement (ruling 6)
+        # One visit in 2024 (ruling G1, 2026-12-22): every question at visit 1;
+        # X06 + X15 and X09b + X19b are one question each, two sources.
         '2024-25': _wave(14836, 0, 0, {
-            'crops/dimba/cover/2': {'no': 2321, 'not-asked': 12073, 'yes': 442},
+            'crops/dimba/cover/1': {'no': 2321, 'not-asked': 12073, 'yes': 442},
             'crops_or_land/dimba/cover/1': {'no': 9919, 'not-asked': 2763, 'yes': 2154},
-            # the note: X09b 307 / 2,603, 68 routed and blank
+            # the note: X09b 307 / 2,603, 68 routed and blank (9,095 routed past);
+            # X19b 95 / 557, 26 routed and blank (2,085 routed past)
             'crops_or_land/past_5_seasons/cover/1': {
-                'no': 2603, 'no-answer': 68, 'not-asked': 11858, 'yes': 307},
-            'crops_or_land/past_5_seasons/cover/2': {
-                'no': 557, 'no-answer': 26, 'not-asked': 14158, 'yes': 95},
+                'no': 2603 + 557, 'no-answer': 68 + 26, 'not-asked': 9095 + 2085, 'yes': 307 + 95},
             'crops_or_land/rainy/cover/1': {'no': 3818, 'yes': 11018},
             'fishing/12_months/cover/1': {'no': 14423, 'yes': 413},
             'livestock/12_months/cover/1': {'no': 8166, 'yes': 6670},
-            'permanent_crops/12_months/cover/1': {'no': 7830, 'not-asked': 2763, 'yes': 4243},
-            'permanent_crops/12_months/cover/2': {'no': 1800, 'not-asked': 12073, 'yes': 963},
+            # X06 7,830 / 4,243 and X15 1,800 / 963
+            'permanent_crops/12_months/cover/1': {'no': 7830 + 1800, 'yes': 4243 + 963},
         }),
     },
     # the explicit No of the e92cd6f77 table: 2,817 cross-section + 1,117 panel
@@ -592,6 +593,9 @@ def test_delivered(country):
     assert flat['v'].notna().all()
     assert set(flat['Response']) <= set(fp.RESPONSES)
     assert set(rec) == set(want)
+    if country == 'Malawi':
+        # the 2024 IHPS made one visit: nothing in 2024-25 is visit 2 (ruling G1)
+        assert set(flat.loc[flat['t'].eq('2024-25'), 'visit']) == {1}
     for t in want:
         assert set(rec[t]['responses']) == set(want[t]['responses']), t
         for question, counts in want[t]['responses'].items():
