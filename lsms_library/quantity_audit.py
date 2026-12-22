@@ -417,6 +417,17 @@ Uganda 2, GhanaSPS 1).  Every served frame is equal to base.  Malawi 2019-20's
 largest frame (272,925 rows).  A flag, not a verdict: whether a large total is
 real is a separate decision.
 
+CROP DISPOSITION (GH #2263, ruling Q8 of 2026-12-22).  ``crop_disposition``
+takes the upper screen on ``Quantity``, ``Quantity_kg`` and ``Value`` and the
+lower on ``Quantity`` and ``Quantity_kg``; ``Percent`` is never screened.  A use
+(consumed, given, sold, stored ...) is its own question on its own scale, so no
+cell pools uses, countries or waves: the ladder is ``(t, use, u, j)`` ->
+``(t, use, u)`` -> ``(t, use)`` (:func:`_screen_cells`), the crop and then the
+unit dropped where the finer cell is thin.  Report-only, like every screen here;
+``crop_valuation`` (GH #2015 stage 2) reads the same verdicts through
+:func:`implausible_quantities` to decline to value or to price from a flagged
+row.
+
 CACHE.  Like ``null_read_audit`` this is pure reporting -- it provably returns
 its input unchanged -- so its entry points are listed in
 ``_build_registry._EXCLUDED_CALLABLES`` and its ledger in
@@ -595,6 +606,12 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
                         "Sale_price", "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
+    # GH #2263 (ruling Q8, 2026-12-22): every use of a harvest -- consumed,
+    # given, sold, stored, seed, lost ... -- on its own ladder
+    # (t,use,u,j) -> (t,use,u) -> (t,use), never pooling uses, as plot_labor
+    # never pools labour sources.  Value is the sale's own amount (the only
+    # use that records one).  Percent, a share of the harvest, is not screened.
+    "crop_disposition": ("Quantity", "Quantity_kg", "Value"),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
     # the native unit instead, and no framework code reads AreaUnit, so
@@ -637,6 +654,8 @@ _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
                         "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     "plot_features": ("Area",),
+    # GH #2263: a use's quantity and its kilograms, both tails (ruling Q8).
+    "crop_disposition": ("Quantity", "Quantity_kg"),
 }
 
 #: Alternate spellings of the identifying axes, in preference order.  All of
@@ -1126,6 +1145,23 @@ def _screen_cells(df: Any, column: str, *, table: str,
             name = ",".join(cols) or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
+    elif table == "crop_disposition":
+        # GH #2263.  A use is its own question on its own scale (a household's
+        # seed is not its stock), so no rung pools uses, countries or waves.
+        # The crop, then the unit, is dropped where the finer cell is too
+        # thin.  Missing labels are their own group, as everywhere.
+        for axis in ("country", "use"):
+            named[axis] = _axis(df, axis)
+        q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in ("country", "t", "use", "u", "j")
+                if named[axis] is not None}
+        base = [a for a in ("country", "t", "use") if a in keys]
+        rungs = []
+        for cols in (base + [a for a in ("u", "j") if a in keys],
+                     base + [a for a in ("u",) if a in keys], base):
+            name = ",".join(cols) or "whole-frame"
+            if name not in [seen for seen, _ in rungs]:
+                rungs.append((name, cols))
     elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
         # native unit, country or recall occasion's scale.  No conversion or
@@ -1287,7 +1323,7 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "ratio": round(float(ratio[pos]), 1),
             "rung": None if rung[pos] is None else str(rung[pos]),
         }
-        for axis in ("animal", "input", "period", "season", "visit", "pid"):
+        for axis in ("animal", "input", "period", "season", "visit", "pid", "use"):
             if named.get(axis) is not None:
                 offender[axis] = _label(named[axis], pos)
         if table == "plot_labor":
@@ -2032,7 +2068,7 @@ def _format_offender(offender: dict[str, Any], direction: str = "high",
         parts.append(f"animal={offender['animal']}")
     elif offender["j"] is not None:
         parts.append(offender["j"])
-    for axis in ("pid", "input", "period", "season", "visit"):
+    for axis in ("pid", "input", "period", "season", "visit", "use"):
         if axis in offender:
             parts.append(f"{axis}={offender[axis]}")
     if table == "plot_labor":
@@ -2211,6 +2247,13 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         answers = ("check whether the questionnaire asked for days, workers or "
                    "their product, and its recall period; whether a large total "
                    "is real is a separate decision")
+    elif report["table"] == "crop_disposition":
+        comparison = (
+            "same country, wave, use, unit and crop where that cell holds at "
+            f"least {report['min_cell']} positive rows, else the same use and "
+            "unit, else the same use; uses are never pooled; zeros never set "
+            "the scale")
+        source = "use's own question and its unit label"
     elif report["table"] == "plot_features" and direction == "low":
         comparison = (f"same wave, at least {report['min_cell']} positive areas "
                       "in hectares, zeros excluded")
