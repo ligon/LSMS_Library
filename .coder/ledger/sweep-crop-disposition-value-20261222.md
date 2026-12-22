@@ -783,6 +783,23 @@ Q8-5, the gross-output check. W1 asks no consumption, W2/W3 uses include planned
   `test_gh2263_*`, `test_crop_disposition`, `test_feature_attrs_carriers`,
   `test_gh1911_feature_gated_kwargs`, `test_derivations`: 302 passed.
 - Mutant D4 (states pooled) re-run at `fd164c03b`: killed by the new same-state assertion.
+- The vectorisation (`f257217a3`) is value-neutral: the valued frames of all three
+  countries and their `crop_disposition_valuation` / `derivations` records at
+  `137e4ad80` and `3c5d59bf8` are equal (`assert_frame_equal`; records to 1e-12), steps
+  `cdb-s2-vold`, `cdb-s2-vnew`, `cdb-s2-vcmp`.
+- `valuation=` on every route (`cdb-s2-rt2`, `cdb-s2-vnew`, `cdb-s2-lab`):
+  `Country(c, assume_cache_fresh=True)`, `market='Region'` (the `m` level added after
+  pricing) and `LSMS_BUILD_BACKEND=make` (cold root, Mali and Ethiopia) all serve
+  `ValuationSource` on every row, with the plain valued call's values.  `labels=` renames
+  `j` after pricing (Ethiopia `labels='2015-16'`: 14,046 rows renamed, every value
+  unchanged); the dict form and `'Aggregate'` raise `LabelUnavailableError` on this table.
+- Config tier at `3c5d59bf8` (`-m 'not requires_s3'`, `-n 12 --dist=loadfile`, fresh root):
+  21,594 passed, 43 skipped, 4 xfailed, 1 failed:
+  `test_gh1136_roster_derived_attrs.py::test_two_waves_carry_what_the_roster_carries`,
+  which enumerates every `_ATTRS_CARRIERS` key and needed the two new ones listed as not
+  carried by the roster (fixed in `b406c095c`; that file and the five other files that
+  enumerate the carriers, 574 passed, step `cdb-s2-r1136`).  `scripts/gen_data_method_docs.py` leaves
+  `docs/` unchanged; `scripts/api_surface_audit.py --strict` exits 0.
 - Site Q's cost on a warm default read (spy in `check_quantities`): Mali 25-32 ms of
   0.34-3.2 s, Burkina 32-36 ms of 0.38-0.93 s, Ethiopia 327-361 ms of 2.4-3.6 s (310,184
   rows; 10-14%).
@@ -899,8 +916,11 @@ to base.
 
 **Tests.** `tests/test_gh2015_crop_valuation.py`, `tests/test_gh2263_crop_disposition_site_q.py`,
 `tests/test_gh2264_crop_disposition_uses.py`: synthetic tiers, plus delivered tests
-(`requires_s3`) on the three countries.  302 passed with the neighbouring suites.
-33 mutants (25 unit, 8 data): all killed, D4 after a same-state assertion was added.
+(`requires_s3`) on the three countries.  302 passed with the neighbouring suites on a
+warm root; the whole config tier, 21,595 passed after one carrier-enumerating test was
+taught the two new keys.  33 mutants (25 unit, 8 data): all killed, D4 after a
+same-state assertion was added.  `valuation=` works under `assume_cache_fresh`,
+`market=` and the make backend, and prices before `labels=` renames `j`.
 
 **Not built, by ruling.** The state-conversion rung (Q3 (c): design only; its rows are
 `no_sale_in_state`); the food-purchase rung (Q5 (b), points 1-3 pending); #2261's
