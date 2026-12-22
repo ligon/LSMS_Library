@@ -267,7 +267,14 @@ year read for slot 2; Y5 column order.
   `uganda.members_present_last7days` (a module function named after a table
   is applied as that table's hook, so no function may keep the old name).
 - 2005-06's GSEC8 is a roster of wage jobs (#2182), so 2005-06 reads Section
-  7A cols 2-4 of GSEC7 (complete, 13,423 rows).
+  7A cols 2-4 of GSEC7 (complete, 13,423 rows). Labels (`out/agwu-meta/
+  gsec7_2005.txt`): `hh7q2` "during the past 7days have you worked for pay
+  ...", `hh7q3` "... worked on a land owned or occ[upied]...", `hh7q4` "...
+  worked on your own account or [household business]": the same seven days.
+  There is no unpaid-help question (`hh7q5` is the any-yes check, `hh7q6`
+  temporary absence, `hh7q7`-`hh7q9` job search), so 2005-06's `SOB_work`
+  is one question where later waves use Q6 OR Q8. Its hours are per day,
+  not per activity (`hh7q10a`-`hh7q16a`), relevant to Q8.
 - The module floor changes: Section 8 "for all household members 5 years and
   above" to 2011-12, "10 years and above" from 2013-14 (form headers,
   `out/agwu-meta/*.pdf.txt`). 2013-14's GSEC8_1 still holds members aged 5-9
@@ -279,7 +286,7 @@ year read for slot 2; Y5 column order.
 - 2009-10 spells the questions `h8q04/06/08`; later waves `h8q4/6/8`, then
   `s8q04/06/08/12` from 2018-19.
 
-### Measured (cold, private roots; base `agwu-b0` at `8034b77db`, head WIP step `agwu-w4`/`agwu-w5`)
+### Measured (cold, private roots; base `agwu-b0` at `8034b77db`, head WIP steps `agwu-w4` and `agwu-w6`; `agwu-w5` failed at clone)
 
 - `members_present_last7days()` (head) vs `people_last7days()` (base):
   `assert_frame_equal`, 15,382 rows, index `(i, t, v)`; with
@@ -320,7 +327,7 @@ year read for slot 2; Y5 column order.
   blank); caught by the synthetic dtype test, fixed with `.array`, pinned by
   `test_the_flags_stay_boolean_through_a_parquet`.
 
-### Tests (WIP, step `agwu-w6`)
+### Tests (WIP, step `agwu-w6`; superseded by "Final head checks" below)
 
 `test_gh2183` with `test_schema_consistency`, `test_gh2230`, `test_gh2182`,
 `test_feature_vocabulary`, `test_feature_required_index`,
