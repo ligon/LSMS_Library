@@ -64,77 +64,81 @@ a candidate that cannot be traced to one variable is listed, not decoded.
 
 ## §6 Open questions for the human
 
-Each item is a candidate this lane did NOT decode, or a side effect of a decode
-that no ruling settles.  Census rank numbers are those of `tierb_queue.json`.
+The fourteen items this lane raised were all ruled by the maintainer on
+2026-12-21 (two relays); what each ruling settled and where it was
+implemented is below.  The items still open follow the list.
 
-1. **Burkina Faso `pm2` = 999 (rank 12, `assets.Quantity` 2014, 40 cells).**
-   #2059's ruling says "Leave `pm3`/`pm2` alone"; #2161's says decode every
-   non-age candidate.  Not decoded.  Which ruling governs `pm2`?
-2. **Benin and Côte d'Ivoire crop dispositions (ranks 45, 61, and 2 of rank 48's 8
-   cells).**  Benin `s16dq05a` 9,999 (2 cells); CIV `s16dq02a` (1), `s16dq05a` (3),
-   `s16dq13a` (6).  Decoded at first (`e5aec9175`), then withdrawn (`3b971c60f`):
-   a decoded disposition drops out of the harvest-from-dispositions sum, so the
-   derivation fired on the other dispositions and served new partial totals
-   (CIV E2_996003 `Igname` 5 `Sac gros`, E2_439011 `Maïs` 1 `Sac moyen`).  In Benin
-   139005 `Ananas` it went from no harvest to a SERVED 9,999 Kg: a second 9,999 in
-   another `s16d` disposition, which the census did not queue because it was not
-   served.  Decode the dispositions AND refuse the derivation when any operand is
-   decoded (a script change), or leave them served?
-3. **Ethiopia work dummies.**  `ethiopia.py` `_dummy` uses `Series.mask`, which
-   treats an NA condition as a match, so blank hours serve the dummy False; on
-   base that is already 4,187-4,591 persons per activity and wave.  The hours
-   decodes add 17 (farm 2, SB 6, wage 9), each True -> False.  Should blank hours
-   serve the dummy NA?  `_dummy` is not edited here.
-4. **Nigeria `s8q4` = 999 (rank 211, `nonfood_expenditures` 2010Q3, 1 cell) is
-   unreachable.**  `2010-11/_/nonfood_expenditures.py` reads
-   `sect82_plantingw1.csv` through the countries-root path
-   `Nigeria/2010-11/Data/...`, which the decode keys as
-   `2010-11/_/Nigeria/2010-11/Data/sect82_plantingw1.csv`, so no decision on the
-   source file reaches it (the table was frame-equal with the entry shipped;
-   entry withdrawn).  Fix the script's path, or the decode's keying (a
-   `missing_codes.py` edit, which re-warms the corpus)?
-5. **Geovariables, raster values rather than answers.**  Ethiopia
-   `plot_features.PlotElevation` 999 (ranks 194, 195); Tanzania
-   `household_geovariables.HouseholdElevation` 999 (rank 127, `HH.Geovariables_Y2`
-   `soil01`).  Decode?
-6. **EthiopiaRHS `income.LivestockIncome` 999 (rank 35).**  The source is the file
-   `EthiopiaRHS/_/CONTENTS.org` holds as WAITING (wrong-wave file); not traced
-   to one variable with confidence.  Not decoded.
-7. **Uganda `food_acquired.Expenditure` 999 (ranks 216, 217; `CEB07`).**
-   Decoding moves the content hashes pinned in `tests/fixtures/uganda_baseline.json`
-   (`food_acquired` per wave).  Regenerate the baseline fixture?
-8. **GhanaLSS `labor.Occupation` 99 (ranks 27, 29; 547 + 467 cells).**  A
-   classification code, not an amount; decoding deletes a category.  Not decoded.
-9. **Newly exposed maxima** (census at head, not in the queue): Ethiopia
-   `assets.Quantity` 98 (2013-14, 2015-16, 1 cell each), Ethiopia
-   `people_last7days.SB_hrs` 98 (2013-14 10, 2015-16 8), Niger
-   `cultivation_records.as03bq05` 98 (2011-12, 1), Niger `plot_inputs.Quantity`
-   998 (2011-12, 1).  With 99 / 999 decoded, these are the new maxima.  Decode?
-10. **Values the ruling decodes that read as real** (decoded, as ruled; confirm or
-    reverse): Panama 999 g of `Pastas De Tomate` at B/.3.13; GhanaLSS 2016-17
-    `g7price` prices of 999 (a washing machine among 970-1,430) and grams;
-    GhanaLSS 1987-88 `EARN` 7,777; Ethiopia W1 `Weight` 97 kg (3 cells).
-11. **GhanaLSS non-food partial sum** (accepted): household 70969/15 `Plastic
-    street sandals`, `s9aq4` 9,999 beside `s9aq2` 17, now serves 17 (was 10,016).
-12. **Records this ruling overrides** (quoted, not rewritten, in each CONTENTS):
-    Niger R37 (a) "literal 999 served as recorded" for `as03eq08` (41 cells),
-    the Section 2C "as served until someone reads the questionnaire", the
-    `as03dq04` "literal count99 stays recorded", GH #1997's known-unit 999 on
-    `ms13q03a` (2011-12 P2; P1's 999 is decoded too, 2 purchase rows in all), and the GH #1088 "unrelated values" 9,997 / 9,998; Mali
-    `_/derivations.yml` "Do not infer a 999998 mask" (left as text: the decode
-    happens before `mali.py`, so the assumption no longer describes the served
-    value; edit the derivation text?); Malawi's asset upper-censoring,
-    livestock and `-5` notes (see `Malawi/_/CONTENTS.org`).
-13. **Native derivation inputs and decoded rows.**  `derivation_inputs` reads
-    natively (by design), so it returns rows a decode removed from the served
-    table (Mali `gram-centilitre-poids` 1 row, Niger `survey-kg-estimate` 1 row),
-    and a registered deletion's inputs do not list a row the decode emptied
-    (Malawi `plot_inputs` 2019-20 Module G line 4438).  The three tests now say
-    so; is that the intended contract?
-14. **Flags that follow a decoded quantity.**  Nigeria `plot_inputs.Purchased`
-    True -> NA on 10 rows; Malawi `Received_as_gift` / `Unit_received_as_gift`
-    on 1 row; CIV `Derivation` `harvest-to-date` and Niger `survey-kg-estimate`
-    dropped from 6 and 1 decoded rows.  Accept?
+### Rulings of 2026-12-21, as implemented (commits after `1f07913fc`)
+
+1. **Burkina `pm2` = 999 (rank 12):** #2161 governs, overriding #2059's "leave
+   `pm3`/`pm2` alone" for `pm2`.  Decoded (`2bcbc087a`); `pm3` untouched.
+2. **Benin / CIV crop dispositions:** decode them and refuse partial totals.
+   Decisions restored (Benin `s16dq05a`; CIV `s16dq02a`, `s16dq05a`, `s16dq13a`)
+   plus Benin `s16dq02a` = 9,999 (the variable's maximum, 1 cell: grappe 139,
+   menage 5, crop 56 `Ananas`, Kg, beside `s16dq05a` = 9,999 Tonne; the operand
+   that made the first decode serve 9,999 Kg for 139005).  `ehcvm.harvest_totals`
+   refuses a pair with a decoded operand and counts it in `attrs`
+   (`06d3a9ccc`).  Measured below (§7).
+3. **Ethiopia work dummies:** a blank answer serves NA; False only where a gate
+   or screen question says no such work, checked wave by wave.  ESS W1-W3 have
+   no per-activity gate (`hh_s4q01` is the age-7 eligibility mark, `hh_s4q09`
+   asks about 12-month employment), so False is hours == 0 alone; `_dummy`
+   takes an explicit NA path (`428dd4944`).  W4-W5 ask a per-activity screen
+   (`s4q05`, `s4q08`, `s4q12`; 1 yes, 2 no), so False is its "no" alone; the
+   screen used to be read through `_yesno_bool`, which serves a blank as
+   False, and now through `_yesno_bool_col` (`4f4b75c0f`; the shared
+   `_yesno_bool`, 5 call sites, is untouched).  The dummies are `boolean`
+   (nullable) in every wave.  Counts in §7.
+4. **Nigeria `s8q4`:** the 2010-11 non-food script reads through `../Data/`
+   and the 999 decision ships (`c5cee923b`).
+5. **Elevations** (Ethiopia `PlotElevation`, Tanzania `HouseholdElevation`):
+   not decoded; exceptions in #2161's residual.
+6. **EthiopiaRHS `LivestockIncome` 999:** exception, confirmed.
+7. **Uganda `CEB07` = 999:** decoded (`f7704b042`); baseline fixture
+   regenerated as its own last commit (`8012e0484`; three entries move, §7).
+8. **GhanaLSS `Occupation` 99:** exception, confirmed.
+9. **New maxima** (Ethiopia 98 in `assets` and `SB_hrs`; Niger 98 and 998):
+   "left to tier C".  Read as: no decision decodes them, and they are
+   exceptions in #2161's residual.  No `tier: C` entry was added (no shipped
+   file has one; a tier-C entry would count and warn, which the ruling did not
+   ask for) -- see open item C below.
+10. **Values that read as real:** the in-range ones are reversed (Panama 999 g;
+    GhanaLSS 2016-17 `g7price` prices and grams) and served as recorded; GhanaLSS
+    1987-88 `EARN` 7,777 and Ethiopia W1 `Weight` 97 stay decoded
+    (`b635d4179`).  `missing_codes.yml` has no record for "not decoded" (a
+    decision is a code to decode, tier B or C), so the reversed cells and their
+    peers' ranges are in a YAML comment, in CONTENTS and in #2161's residual.
+11. **GhanaLSS non-food partial sum:** accepted as recorded.
+12. **Mali `derivations.yml`:** the assumption now says 999998 is decoded
+    upstream by tier B, citing the decision (`922c4118b`); 0 hashes (§7).
+13. **Native derivation inputs:** accepted; `derivation_inputs` stays native.
+14. **Flags that follow a decoded quantity:** accepted.
+- **#2061** (Guatemala `p14a05`): decoded here; "Resolves #2061" in the PR body.
+
+### Still open (new observations from implementing the rulings)
+
+A. **Uganda `CEB07` 999 reads as a real value.**  Both cells are item 124,
+   unit 85, quantity 3, so 333 a unit; other households' purchases of the
+   same item and unit run 350-500 in 2018-19 (p10-p90, median 500, 321 rows)
+   and 330-500 in 2019-20 (333 rows).  By item 10's rule it would be served.
+   Decoded as ruled (the last commit, so it reverts alone).
+B. **Nigeria `s8q4` 999 also reads as real.**  Item 312: 1,019 other positive
+   amounts, 5-12,000 naira, median 350, 20% at 999 or more.  Decoded as ruled.
+C. **Item 9 "left to tier C":** no tier-C entry added (see above).  If the
+   maintainer wants them counted and warned, that is one `tier: C` entry per
+   variable.
+D. **`attrs` counts of refused totals do not reach the Country API.**
+   `harvest_totals` / `derive_hh_crop_harvest_total` carry
+   `harvest_from_dispositions_refused` in `attrs`, and the wave parquet keeps
+   it, but the country concat drops it (the pandas `attrs` rule), so
+   `Country(...).crop_production().attrs` has no count.  The counts are stated
+   in each country's `derivations.yml` assumption and CONTENTS.  The existing
+   route to `attrs['derivations']` is a registry deletion entry (`rows: 0`, an
+   `inputs` callable returning the refused pairs); offered, not built.
+E. **Nigeria's other three non-food waves** still read their sources through
+   countries-root paths (guarded by `_DECLARED_NONFOOD_SOURCES`); no decision is
+   shipped on those files, so nothing is lost today, but a future decision
+   there would not reach them.
 
 ## §7 Work log
 - 2026-12-21: #2059 committed (`9151fe966`), #2060 (`72ad6f93f`), #2062
@@ -147,77 +151,129 @@ that no ruling settles.  Census rank numbers are those of `tierb_queue.json`.
   (`902db779d`), CONTENTS notes (`68d4ef2f0`).
 - The shipped-decision count pin (`test_gh1983_review_fixes.py`) moves 30 -> 44
   (#2059/#2060/#2062) -> 151 (#2161: 107 new decisions, and the Niger P2
-  `ms13q03a` entry made unconditional).  It FAILS at the per-country #2161
-  commits between `885e51715` and `49d312398` (it was updated with Tanzania,
-  Guyana and GhanaSPS); only the head is meant to pass.
+  `ms13q03a` entry made unconditional) -> 155 (the rulings of the two relays:
+  Burkina `pm2`, Benin `s16dq05a` and `s16dq02a`, CIV `s16dq02a` / `s16dq05a`
+  / `s16dq13a`, Nigeria `s8q4`, Uganda `CEB07` x2 added; Panama and GhanaLSS
+  `g7price` x4 removed).  It FAILS at the per-country #2161 commits between
+  `885e51715` and `49d312398` (it was updated with Tanzania, Guyana and
+  GhanaSPS); only the head is meant to pass.
+- 2026-12-21, after the two relays (on `1f07913fc`, no rebase): `2bcbc087a`
+  Burkina `pm2`; `b635d4179` Panama / `g7price` served as recorded; `922c4118b`
+  Mali `derivations.yml` text; `c5cee923b` Nigeria `../Data/` and `s8q4`;
+  `428dd4944` Ethiopia W1-W3 dummies; `06d3a9ccc` Benin / CIV dispositions and
+  the refusal; `f7704b042` Uganda `CEB07`; `bdc5d4a80` CONTENTS exceptions;
+  `e7fc31659` the Nigeria 2010-11 digest re-pin; `19967df99` CIV pins;
+  `68e3cf905` #2061 tests; `5833b0f44` Benin / CIV `derivations.yml` and
+  CONTENTS; `cb348872b` Benin marking test; `4f4b75c0f` Ethiopia W4-W5
+  dummies; `8012e0484` Uganda baseline fixture (last, so it reverts alone with
+  `f7704b042`).  Reverting `8012e0484` and then `f7704b042` on the head applies
+  cleanly (three-way merges in the scratch clone): 5 files, the count pin back
+  to 153, the manifest without the two entries, and the fixture and Uganda's
+  CONTENTS as they were before `f7704b042`.
 
 ### Decisions shipped (head)
 
 | | Benin | Burkina | CIV | Ethiopia | GhanaLSS | GhanaSPS | Guatemala | GNB | Guyana | Malawi | Mali | Niger | Nigeria | Panama | Senegal | S. Africa | Tajikistan | Tanzania | Togo | Uganda |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| #2161 | 3 | 5 | 4 | 12 | 8 | 2 | 1 | 1 | 2 | 20 | 5 | 19 (+1 edited) | 10 | 1 | 4 | 1 | 1 | 2 | 2 | 4 |
+| #2161 | 5 | 6 | 7 | 12 | 4 | 2 | 1 | 1 | 2 | 20 | 5 | 19 (+1 edited) | 11 | 0 | 4 | 1 | 1 | 2 | 2 | 6 |
 | #2059/60/62 | 2 | 6 | | | | | | | | | | 6 | | | | | | | | |
 
 Overlap: queue ranks 1, 2, 3, 5 are #2060's pairs; 8 and 15 are #2059's;
 137, 140, 156, 183, 196, 214 are #2062's.  Rank 6 (Guatemala `p14a05`) is #2061's
 cell, decoded here under #2161.
 
-### Census (s10.8 filter; `out/mcd-cen-base`, `out/mcd-cen-head`)
+### Census (s10.8 filter; `out/mcd-cen-base`, `out/mcd-cen-head3`)
 - Base `ca9424412`: 2,522 candidates, 233 kept = the 230 queue rows exactly, plus
   Burkina `plot_inputs.s16bq07a` 9,999 and Senegal `s16bq07a` (both decoded
   here by the `s16bq07a` decisions) and Mali `plot_labor.PersonDays` 2018-19 999
   (a sum; exception).
-- Head: 2,397 candidates, 114 kept.  Of the 230 queue rows 123 are gone and 107
-  remain: the 30 ages and 77 listed exceptions (identifiers: Malawi
-  `Source_row` 11, Burkina `SourceRow` 6; computed: `nutrition` 13, Uganda
-  `Onset` 11, GhanaAHIES hours 5, `PersonDays` Mali 155 and Togo 115, GhanaLSS
-  8H 226; sums that read blank as 0: Uganda earnings/enterprise/income 13, Malawi
-  `ag_i03` 23 and 198; classification: GhanaLSS `Occupation` 27, 29; §6 items:
-  12, 35, 45, 48, 61, 127, 194, 195, 211, 216, 217).  Not in the queue: the
-  Mali 2018-19 sum above and the six newly exposed maxima of §6 item 9.
+- Head `8012e0484` (every country from the arm its hashes license, §7 hash
+  probe): 2,393 candidates, 110 kept.  Of the 230 queue rows 127 are gone and
+  103 remain: the 30 age rows (29 `Age`, EthiopiaRHS `Age_months`) and 73
+  non-age exceptions, each listed with its reason in the narrowed #2161 body
+  (§8).  The 7 kept rows outside the queue are Mali 2018-19
+  `plot_labor.PersonDays` 999 (a sum, kept at base too) and the six values that
+  became a column maximum once the code above them was decoded (§6 item 9:
+  Ethiopia `SB_hrs` 98 in 2013-14 and 2015-16, Ethiopia `assets.Quantity` 98 in
+  2013-14 and 2015-16, Niger `as03bq05` 98 and `plot_inputs.Quantity` 998,
+  2011-12).
+- Against the census at `1f07913fc` (114 kept): 7 rows go (Burkina `pm2`,
+  Benin and CIV dispositions, Nigeria `s8q4`, Uganda `CEB07` x2) and 3 return
+  (Panama 999 g, GhanaLSS 2016-17 `community_prices` `Price` and
+  `NumberOfUnits`, served as recorded by item 10).
 
 ### Measured, cold, base `mcd-base3` vs head arms (private roots)
 Arms: `h-nonisa` (`aae636950`), `h-isa` (`e5aec9175`), `h-tg` (`203bd91c1`),
-`h-gh` (`5c08fd2b1`), `h-bc` (`bdf407299`, after the withdrawal).  Later commits
-change no decision of these countries.  Every other table of each country is
-frame-equal; every changed column's code cells go to NA with no code -> other
-value, except where noted.  "code cells" = cells holding a ruled code that are
-NA at head, plus rows dropped while holding one.
+`h-gh` (`5c08fd2b1`), `h2` (`f7704b042`; Panama, GhanaLSS, Benin, CIV, Burkina,
+Uganda) and `h3` (head `8012e0484`; Ethiopia, Nigeria and the EHCVM countries
+not in `h2`: Mali, Niger, Senegal, Guinea-Bissau, Togo).  The hash probe
+licenses each arm for the countries taken from it: none of their hashes moves
+between the arm's commit and the head (§7 hash probe).  Mali, Niger, Senegal,
+Guinea-Bissau and Togo rebuilt at head give the same compare as their
+`h-isa` / `h-tg` builds, row for row, and `h3` Nigeria the same as `h2`.
+Every other table of each country is frame-equal; every changed column's code
+cells go to NA with no code -> other value, except where noted.  "code cells"
+= cells holding a ruled code that are NA at head, plus rows dropped while
+holding one.
 
 | country | arm | tables equal / built | changed tables: code cells -> NA (rows dropped) | other cells moved |
 |---|---|---|---|---|
-| Benin | mcd-cmp-f | 19 / 22 | assets 88; plot_inputs 5; plot_labor 1 |  |
-| Burkina_Faso | mcd-cmp-d | 22 / 24 | assets 1067; plot_inputs 12 |  |
-| CotedIvoire | mcd-cmp-f | 20 / 21 | crop_production 28 | crop_production: Derivation 6 |
-| Ethiopia | mcd-cmp-d | 21 / 24 | anthropometry 4; assets 16 (16); people_last7days 17 | people_last7days: SOB_work 6, farm_work 2, wage_work 9 |
-| GhanaLSS | mcd-cmp-e | 17 / 21 | community_prices 5 (7) code->other 4; labor 1; nonfood_expenditures 8 (8); plot_features 1 | community_prices: Price 3; nonfood_expenditures: Expenditure 1 |
+| Benin | mcd-cmp-g | 18 / 22 | assets 88; crop_production 2; plot_inputs 5; plot_labor 1 |  |
+| Burkina_Faso | mcd-cmp-h | 22 / 24 | assets 1107; plot_inputs 12 |  |
+| CotedIvoire | mcd-cmp-g | 20 / 21 | crop_production 33 (2) | crop_production: Derivation 6 |
+| Ethiopia | mcd-cmp-i | 21 / 24 | anthropometry 4; assets 16 (16); people_last7days 17 | people_last7days: SOB_work 23277, farm_work 23247, wage_work 23266 |
+| GhanaLSS | mcd-cmp-h | 18 / 21 | labor 1; nonfood_expenditures 8 (8); plot_features 1 | nonfood_expenditures: Expenditure 1 |
 | GhanaSPS | mcd-cmp-e | 11 / 13 | food_acquired 2 (1); food_quantities 0 (1) |  |
 | Guatemala | mcd-cmp-e | 10 / 11 | assets 138 |  |
-| Guinea-Bissau | mcd-cmp-d | 21 / 22 | crop_production 3 |  |
+| Guinea-Bissau | mcd-cmp-i | 21 / 22 | crop_production 3 |  |
 | Guyana | mcd-cmp-e | 7 / 8 | assets 2 |  |
 | Malawi | mcd-cmp-d | 17 / 25 | assets 51; crop_production 5; food_acquired 13 (8); food_expenditures 12 (12); food_prices 2 (5); food_quantities 0 (1); livestock 5; plot_inputs 4 (2) | food_prices: Price 281; food_quantities: Quantity 288; plot_inputs: Received_as_gift 1, Unit_received_as_gift 1 |
-| Mali | mcd-cmp-d | 21 / 23 | community_prices 4 (4); crop_production 13 |  |
-| Niger | mcd-cmp-d | 15 / 24 | assets 123; community_prices 32; crop_production 42; cultivation_records 4; farm_cost_operands 1; food_acquired 2; food_prices 0 (1); food_quantities 0 (1); plot_inputs 64 (7) | crop_production: Derivation 1; food_prices: Price 1; food_quantities: Quantity 1 |
-| Nigeria | mcd-cmp-d | 18 / 24 | anthropometry 1; assets 1; food_acquired 10 (4); food_prices 0 (6); food_quantities 0 (10); plot_inputs 34 | food_prices: Price 1271; food_quantities: Quantity 1296; plot_inputs: Purchased 10 |
-| Panama | mcd-cmp-e | 2 / 5 | food_acquired 1; food_prices 0 (1); food_quantities 0 (1) | food_acquired: Price 1 |
-| Senegal | mcd-cmp-d | 20 / 22 | crop_production 9; plot_inputs 25 |  |
+| Mali | mcd-cmp-i | 21 / 23 | community_prices 4 (4); crop_production 13 |  |
+| Niger | mcd-cmp-i | 15 / 24 | assets 123; community_prices 32; crop_production 42; cultivation_records 4; farm_cost_operands 1; food_acquired 2; food_prices 0 (1); food_quantities 0 (1); plot_inputs 64 (7) | crop_production: Derivation 1; food_prices: Price 1; food_quantities: Quantity 1 |
+| Nigeria | mcd-cmp-i | 17 / 24 | anthropometry 1; assets 1; food_acquired 10 (4); food_prices 0 (6); food_quantities 0 (10); nonfood_expenditures 1 (1); plot_inputs 34 | food_prices: Price 1271; food_quantities: Quantity 1296; plot_inputs: Purchased 10 |
+| Panama | mcd-cmp-g | 5 / 5 |  |  |
+| Senegal | mcd-cmp-i | 20 / 22 | crop_production 9; plot_inputs 25 |  |
 | South Africa | mcd-cmp-e | 8 / 9 | assets 9 (9) |  |
 | Tajikistan | mcd-cmp-e | 9 / 10 | housing 3 |  |
 | Tanzania | mcd-cmp-d | 22 / 26 | anthropometry 1; food_acquired 1; food_expenditures 1 (1); food_prices 0 (1) |  |
-| Togo | mcd-cmp-e | 20 / 22 | assets 1; nonfood_expenditures 1 |  |
-| Uganda | mcd-cmp-d | 25 / 27 | nonfood_expenditures 1 (1); plot_labor 9 (1) |  |
+| Togo | mcd-cmp-i | 20 / 22 | assets 1; nonfood_expenditures 1 |  |
+| Uganda | mcd-cmp-h | 22 / 27 | food_acquired 2; food_expenditures 2 (2); food_prices 0 (2); nonfood_expenditures 1 (1); plot_labor 9 (1) |  |
 
 Notes on the "other cells moved" column, each traced:
 - Derived kilograms: Malawi `food_prices` / `food_quantities` (281 / 288 rows)
   and Nigeria (1,271 / 1,296), Niger `Tourteaux d'arachide` 1.587 -> 0.588 kg:
   the decoded food rows were evidence for the price-ratio kg inference.
-  Panama `food_acquired.Price` follows its decoded `Quantity`.
-- GhanaLSS `community_prices`: `obs` renumbers the readings that remain in a
-  group; per `(t, v, j, u)` the only change is seven 999 prices removed
-  (`grp_check.py`), so the "code -> other" 4 is the renumbering.
+  Panama and GhanaLSS `community_prices` are back to base (item 10): every
+  Panama table and every GhanaLSS `community_prices` cell is frame-equal.
 - GhanaLSS non-food: the one partial sum of §6 item 11.
-- Ethiopia dummies, Nigeria `Purchased`, Malawi gift flags, CIV and Niger
-  `Derivation`: §6 items 3 and 14.
+- Ethiopia dummies: §6 item 3; the other cells are the work dummies, True /
+  False / NA per activity and wave in `Ethiopia/_/CONTENTS.org`, measured cold
+  (`out/mcd-eth4/eth.txt`): W1-W3 NA equals blank or decoded hours, W4-W5 NA
+  equals the screen's blanks (6,334 per activity in 2018-19, 3,668 in 2021-22)
+  and False equals its code 2 (16,332 / 21,446 / 21,177 and 14,134 / 17,598 /
+  17,373).  The same counts on the head merged with PR #2235 (`c0f859afe`,
+  merged cleanly in a step clone, `out/mcd-eth3`), through
+  `Country('Ethiopia').people_last7days()`.  `boolean` in every wave.
+- Nigeria `Purchased`, Malawi gift flags, CIV and Niger `Derivation`: §6
+  item 14.
+- Benin / CIV harvest totals (item 2, `scripts-mcd/disp_meas.py`,
+  `out/mcd-dm1/disp.json`): Benin 2 records with a decoded operand
+  (`E2_139005` `Ananas`, `E2_503124` `Maïs en grain`), 0 pairs refused, 5,237
+  derived rows at base and head.  CIV 9 records (`s16dq02a` 1, `s16dq05a` 3,
+  `s16dq13a` 6), 3 pairs refused, all on a single s16c row (`E2_439011` crop 4
+  Maïs, `E2_996003` crop 47 Igname, `E2_996008` crop 55), 8,932 -> 8,930
+  derived rows; the base's two 9,999 totals (`E2_1006012` Rubber,
+  `E2_703007` Coton) are not derived at head, no derived total exists at head
+  that base lacks, and served `Quantity` == 9,999 goes 8 -> 0.  The counts
+  ride on `harvest_totals`' return and the wave parquet, not on the Country
+  API frame (§6 open item D).
+- Nigeria 2010-11 non-food: exactly one row goes, 2010Q3 household 260004
+  item 312 `Water` 999; the `../Data/` read moves nothing else (every other
+  Nigeria table compares as before the change).
+- Uganda `CEB07`: `food_acquired.Expenditure` 2 cells (2018-19 household
+  1053003001, 2019-20 household 1133001209; Eggs, `Number of Units
+  (General)`, quantity 3) go to NA; `food_expenditures` and `food_prices` lose
+  those 2 rows; `food_quantities` and `nutrition` are frame-equal.
 - Totals: e.g. Niger `assets.Value` 49.43e9 -> 25.23e9; Burkina `assets.Value`
   34.23e9 -> 31.17e9; Guatemala `assets.Value` 192.7e6 -> 54.7e6; Malawi
   2016-17 harvest 1,871,058 -> 870,060; Malawi `livestock.HeadCount` 641,729 ->
@@ -226,12 +282,29 @@ Notes on the "other cells moved" column, each traced:
   code) the census cells equal the head's code -> NA plus dropped rows holding
   the code, except the listed exceptions and derived tables.
 
-### Hash probe (`out/mcd-hp1`; `scripts-ugr/hashprobe.py`)
-Base `ca9424412` vs `a275bf176` (later commits touch only CONTENTS and tests):
-`table` 394 of 559, `wave` 1,770 of 2,345, all and only the 20 edited countries
-(every table and wave of each); `build_transforms_fingerprint` 0 of 45;
-`framework_imports_fingerprint` 0 of 38.  Positive control (a comment appended
-to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
+### Hash probe (`out/mcd-hp3/cmp.txt`; `scripts-ugr/hashprobe.py`, one worktree per commit)
+- Base `ca9424412` vs head `8012e0484`: `table` 389 of 559, `wave` 1,755 of
+  2,345, all and only the 19 countries with a decision or script change (every
+  table and wave of each; Panama is back to base); `build_transforms_fingerprint`
+  0 of 45; `framework_imports_fingerprint` 0 of 38.
+- `1f07913fc` (before the two relays) vs head: Benin, Burkina, CIV, Ethiopia,
+  GhanaLSS, Nigeria, Panama, Uganda only (174 tables, 1,015 waves).  The
+  `ehcvm.py` edit moves no hash of the other EHCVM countries (Mali, Niger,
+  Senegal, Guinea-Bissau, Togo): 0 tables, 0 waves, 0 framework fingerprints.
+- Mali `derivations.yml` text alone (`b635d4179` -> `922c4118b`): 0 / 0 / 0 / 0.
+- Nigeria item 4 alone (`922c4118b` -> `c5cee923b`): Nigeria only, 25 tables
+  and 250 waves; 0 btf, 0 fwimp.
+- The `country.py` digest re-pin alone (`bdc5d4a80` -> `e7fc31659`): 0 / 0 / 0
+  / 0 (`_nigeria_w5_nonfood_answer` is under `_serve_with_proven_empty_visits`,
+  an excluded callable).
+- Positive control (a comment appended to Albania's tier-A file at head):
+  Albania 11 tables and 66 waves, nothing else.
+- Arm licences: each arm's build SHA vs head, read for the countries the
+  census takes from that arm: `aae636950` (Tajikistan, South Africa,
+  Guatemala), `203bd91c1` (Guyana), `5c08fd2b1` (GhanaSPS), `e5aec9175`
+  (Malawi, Tanzania) and `f7704b042` (Panama, GhanaLSS, Benin, CIV, Burkina,
+  Uganda, Nigeria) all move 0 hashes of those countries; `f7704b042` -> head
+  moves Ethiopia only (25 tables, 125 waves), which `h3` rebuilt.
 
 ### Tests
 - `tests/test_gh2161_census_code_values.py`: the shipped #2161 decisions equal a
@@ -272,82 +345,183 @@ to Albania's tier-A file): Albania 11 tables, 66 waves, nothing else.
   decode; #2059 (code shifted by one), #2060 (`when:` removed) and #2062 (code
   shifted) each fail their issue's tests; a #2161 locator rewritten to cite an
   Age rank fails the no-age test.  Every control run passed.
+- After the two relays, new and changed tests:
+  `tests/test_gh2161_disposition_refusal.py` (synthetic refusal and `attrs`
+  counts; Benin's two marked records, read built and native);
+  `tests/test_gh2161_ethiopia_work_dummies.py` (W1-W3 hours and W4-W5 screen,
+  synthetic and served against the source's counts);
+  `tests/test_gh2061_guatemala_asset_value.py` (the decision, the held file,
+  cold and warm `Country` and `Feature` assets); the #2161 manifest (155
+  decisions), CIV 2021-22 sale and harvest-total pins (the oracle reads s16d
+  natively and refuses a pair with a 9,999 operand: 8,930), the Nigeria W5
+  non-food digest, `tests/fixtures/uganda_baseline.json`.
+- Focused runs: `mcd-q1` at `f7704b042` (405 tests: 7 failed, the Nigeria
+  digest pin and the CIV pins, re-pinned in `e7fc31659` / `19967df99`); `mcd-q2`
+  at `68e3cf905` (116 passed).
+- Mutants for the relays (`out/mcd-mut2`, `out/mcd-mut3`), every control
+  passing and every mutant failing the named tests: the refusal disabled
+  (3 tests, the CIV served oracle among them); CIV's `coded_operand` wiring
+  removed (CIV served oracle); Benin's wiring set to False (both Benin marking
+  tests); the W1-W3 `mask` path restored (2 synthetic tests); the W4-W5
+  screen read through `_yesno_bool` again (the W4-W5 synthetic test, and the
+  served W4-W5 test, cold); Burkina `pm2` dropped (3 tests); Panama's and
+  GhanaLSS's `g7price` decisions restored (manifest); Nigeria's `../Data/`
+  path reverted for one source (3 source tests); `s8q4` dropped (manifest);
+  Guatemala's code shifted to 999,998 (the #2061 decision test); `CEB07`
+  dropped (manifest).
+- Full suite at head `8012e0484` (every `tests/test_*.py`, 892 files, split in
+  two, `-n` 9 and 6, `--dist=loadfile`, BLAS pinned, a warm root assembled
+  from the head arms' roots): {SUITE}
 
-### Merge-tree (`git merge-tree --write-tree <other> HEAD`, run at `90cc5989f` and again at the branch's last commit, which only adds this line's ledger edit)
-- GitHub development `8034b77db` (fetched to FETCH_HEAD, 2026-12-21): clean;
-  so was `5b50bfdea` earlier, once the CONTENTS sections were moved off the end
-  of the file (`0fcb17e40`; before that, Tanzania and Uganda conflicted with
-  labor-gate's merged appends).  Development's only edit to a file of this
-  branch's decisions is a comment and an evidence locator in
-  `CotedIvoire/_/missing_codes.yml` (#1235), which merges cleanly.
-- At the final run (45 `sweep/*` branches on the mirror), `crop-disposition`
-  and `crop-kg` had appended to the end of `Mali` / `Nigeria` CONTENTS since
-  the earlier run and conflicted with this branch's sections there; the two
-  sections now sit before a later heading (as the other eleven do), and both
-  branches merge cleanly.
-- Every `sweep/*` branch on the mirror: clean, except
-  `sweep/followups-20261219` and `sweep/review-followups-20261219`, which
-  conflict with development itself in the same files (AGENTS.md, two metrology
-  docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`).  They
-  conflict with this branch's base `ca9424412` in the same five files, and the
-  one conflict hunk in `Uganda/_/CONTENTS.org` is byte-identical whether the
-  other side is the base or this head, so this branch adds no conflict there.
+### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
+Run at `8012e0484` (and again at the ledger commit, which touches only this
+file).  GitHub development `d84f5ee6d` and the open PR heads were fetched from
+GitHub; the 45 `sweep/*` branches from the origin mirror's `refs/heads`
+(`git ls-remote` lists 45 there, `sweep/agw-uganda-20261221` among them); the
+branch tip fetched equals this worktree's HEAD.
+- GitHub development `d84f5ee6d`: clean.
+- PR #2235 (`c0f859afe`, still its head), #2233 (`137388b12`), #2227
+  (`047ef6acf`), #2225 (`9216dd35f`), #2213 (`6e3ea2a68`): clean.  The merge
+  with #2235 was also built in a step clone and measured (Ethiopia work
+  dummies, §7).
+- `sweep/agw-uganda-20261221` (`c0b6754d1`): clean.
+- Every other `sweep/*` branch: clean, except three:
+  - `sweep/followups-20261219` and `sweep/review-followups-20261219` conflict
+    with development itself in the same five files (AGENTS.md, two metrology
+    docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`); against
+    this branch's base `ca9424412` they conflict in the same five, with the
+    same `Uganda/_/CONTENTS.org` hunk, so this branch adds no conflict there.
+  - `sweep/agw-nigeria-niger-20261221` (`2fbf2c5fc`) conflicts in one line,
+    the shipped-decision count pin in `tests/test_gh1983_review_fixes.py`:
+    that branch sets it to 34 (30 plus four Niger Section 1 decisions, GH
+    #2187) and this one to 155.  Both bump the same literal, so no edit on
+    one side alone removes the conflict without weakening the pin.  The
+    resolution is `assert len(shipped) == 159` (30, plus 4 for GH #2187, plus
+    125 for GH #2059, #2060, #2062 and #2161).  The two branches' decisions
+    do not overlap (different Niger files and variables), the other
+    conflicting candidates auto-merge (Niger and CIV `missing_codes.yml`,
+    Ethiopia `ethiopia.py`, `country.py`, the Uganda fixture), and this
+    branch's #2161 manifest test selects only decisions that cite #2161, so
+    the four #2187 decisions do not disturb it.
 
 ## §8 Drafts (not posted)
 
 ### PR body
 
-Title: Missing-value decisions: #2059, #2060, #2062 and the non-age rows of #2161
+Title: Missing-value decisions: #2059, #2060, #2062, #2061 and the non-age rows of #2161
 
 Resolves #2059.
 Resolves #2060.
 Resolves #2062.
+Resolves #2061.
 Addresses #2161 (the non-age rows; ages 97-99 stay open by ruling).
 
-Implements the four maintainer rulings of 2026-12-21 as tier-B decisions in
-`countries/{C}/_/missing_codes.yml`, decoded at the read by the existing
-machinery.  No library code changes.  The shipped curated decisions go from 30
-to 151, in 20 countries:
-- #2059: Burkina Faso EMC 2014 `pm4` / `pm5` = 9,999,999.
-- #2060: Niger ECVMA purchase/resale all-nine amounts, only in pairs (two
-  symmetric `when:` decisions per wave).
+Implements the maintainer's rulings of 2026-12-21 (the four issue rulings and
+the two relays on ledger §6, items 1-14).  Most of it is tier-B decisions in
+`countries/{C}/_/missing_codes.yml`, which the existing machinery decodes at
+the read.  The shipped curated decisions go from 30 to 155, in 19 countries:
+- #2059: Burkina Faso EMC 2014 `pm4` / `pm5` = 9,999,999.  Under the ruling
+  that #2161 governs `pm2`, `pm2` = 999 is decoded too (40 cells); `pm3` is
+  untouched.
+- #2060: Niger ECVMA purchase and resale amounts at all nines, only in pairs
+  (two symmetric `when:` decisions per wave).
 - #2062: `s12q08` / `s12q09` = 9,999 in Benin 2021-22, Burkina Faso 2021-22 (both
   catalog entries) and Niger 2018-19.
+- #2061: Guatemala `p14a05` = 999,999 (`assets.Value` 2000, 138 cells).
 - #2161: every non-age row of the #1983 queue that traces to one source
-  variable (107 new decisions and one widened).  77 non-age rows are not
-  decoded: identifiers, computed values, sums that read a blank as 0, a
-  classification code, and 11 rows waiting for a decision (ledger
-  `sweep-missing-code-decisions-20261221` §6).
-- Guatemala `p14a05` = 999,999 (queue rank 6, `assets.Value` 2000, 138 cells),
-  the cell of #2061, is decoded here under #2161's ruling.  #2061 is not
-  closed by this PR; the maintainer may close it against this one.
+  variable, plus the cells the rulings added: 112 decisions (111 new and one
+  widened).  The rows not decoded are #2161's residual, each with a reason
+  (ledger §8, narrowed #2161 body).
 
-Measured cold, base against head, in private roots:
-- Every table that reads a decoded variable: the ruled code cells go to NA,
-  and no code becomes another value.  Every other table of the 20 countries is
-  frame-equal.  Downstream movements are each traced in ledger §7 (derived
-  kilograms in Malawi, Nigeria and Niger; GhanaLSS `obs` renumbering; one
-  GhanaLSS non-food partial sum).
-- The census at head keeps 114 rows: the 30 age rows and the 77 listed
-  exceptions of the queue, six values that became a column maximum once the
-  code above them was decoded (ledger §6 item 9), and Mali 2018-19
-  `plot_labor.PersonDays` 999, a sum of worker groups that was kept at base too
-  but was outside the queue.
-- Hashes: all and only the 20 countries move (394 of 559 tables, 1,770 of
-  2,345 waves); 0 of 45 build-transform and 0 of 38 framework fingerprints.
-  Positive control: Albania only.
-- Tests: a manifest, ruling, no-age, synthetic-decode and held-count test for
-  #2161; one mutant per country and per issue, all killed.  Records the decodes
-  move are re-pinned with their old values in comments.
+Library and script changes, each with its own ruling:
+- `lsms_library/ehcvm.py` (`harvest_totals`, `derive_hh_crop_harvest_total`):
+  a pair whose disposition operand was decoded gets no harvest total, and
+  `attrs['harvest_from_dispositions_refused']` counts the refusals.  Only a
+  dispositions frame that carries the new `coded_operand` column is affected;
+  Benin's `2021-22/_/mapping.py` and CIV's `2021-22/_/crop_production.py` set
+  it.  The count reaches the wave parquet, not `Country(...).attrs`; it is
+  stated in each `derivations.yml` assumption and CONTENTS.
+- `Ethiopia/_/ethiopia.py` `_dummy`: a blank answer serves the work dummy NA.
+  W1-W3 recode from hours (no per-activity gate); W4-W5 read the per-activity
+  screen (`s4q05`, `s4q08`, `s4q12`) through `_yesno_bool_col`.  The shared
+  `_yesno_bool` is untouched.  The dummies are `boolean` (nullable) in every
+  wave.
+- `Nigeria/2010-11/_/nonfood_expenditures.py` reads its sources through
+  `../Data/`, so the decisions reach them; `country.py` re-pins that script's
+  digest in the W5 non-food proof (one line).
+- Panama 999 g and GhanaLSS 2016-17 `g7price` 999s read as real and are served
+  as recorded (decisions removed; peers' ranges in CONTENTS).  GhanaLSS
+  1987-88 `EARN` 7,777 and Ethiopia W1 `Weight` 97 stay decoded.  Uganda
+  `CEB07` and Nigeria `s8q4` 999 are decoded by ruling although each reads as
+  a real value against its peers (ledger §6 A and B).
+- Mali `derivations.yml`: the tree-sale-window assumption now says 999998 is
+  decoded upstream by tier B (text only).
 
-Cache cost: a cold re-warm of the 20 countries' tables; nothing else.
+Rulings accepted with no change beyond what the tests already pin: #2161
+items 13 (derivation inputs stay native) and 14 (flags that follow a decoded
+quantity).
+
+Measured cold, base `ca9424412` against head, in private roots:
+- In every table that reads a decoded variable, the ruled code cells go to NA
+  and no code becomes another value.  Every other table of the 19 countries
+  is frame-equal.  Each downstream movement is traced in ledger §7: derived
+  kilograms in Malawi, Nigeria and Niger; the work dummies; one GhanaLSS
+  non-food partial sum; the refused harvest totals.
+- Benin / CIV harvest totals: Benin 2 records carry a decoded operand and 0
+  pairs are refused (5,237 derived rows at base and head).  In CIV, 9 records
+  carry one and 3 pairs are refused, all on a single s16c row (8,932 -> 8,930
+  derived rows).  No new partial total is served, and served `Quantity` ==
+  9,999 goes 8 -> 0.
+- Ethiopia work dummies, True / False / NA per activity and wave: ledger §7.
+  W1-W3 NA equals blank or decoded hours; W4-W5 NA equals the screen's
+  blanks (6,334 per activity in 2018-19, 3,668 in 2021-22).
+- Nigeria 2010-11 non-food: exactly one row goes (2010Q3, household 260004,
+  item 312 `Water`, 999); every other Nigeria table is as before the path fix.
+- Uganda: `food_acquired.Expenditure` 2 cells (one per wave, Eggs, 999) go to
+  NA; `food_expenditures` and `food_prices` lose those 2 rows.
+  `food_quantities` and `nutrition` are frame-equal.
+- The census at head keeps 110 rows: the 30 age rows and 73 non-age
+  exceptions of the queue (each with its reason in #2161's narrowed body),
+  the six values that became a column maximum once the code above them was
+  decoded (left to tier C by ruling), and Mali 2018-19 `plot_labor.PersonDays`
+  999, a sum kept at base too.
+- Hashes, base against head: all and only the 19 countries move (389 of 559
+  tables, 1,755 of 2,345 waves); 0 of 45 build-transform and 0 of 38
+  framework fingerprints.  The `ehcvm.py` edit moves no hash of another
+  EHCVM country.  Alone, the Mali text commit moves nothing, item 4 moves
+  Nigeria only (25 tables, 250 waves) and the `country.py` digest line moves
+  nothing.  Positive control (a comment in Albania's tier-A file): Albania
+  only (11 tables, 66 waves).
+- Tests: {SUITE}
+
+Uganda baseline fixture (`tests/fixtures/uganda_baseline.json`, its own last
+commit): regenerated on a cold head root and diffed against the same
+generator on the cold base root.  Exactly three of 53 entries move, each in
+`content_hash` only (shape, columns and dtypes are equal), each the one 999
+`Expenditure` per wave that the decode serves NA:
+| entry | old `content_hash` | new `content_hash` |
+|---|---|---|
+| `2018-19/_/food_acquired.parquet` | `2e2de2e5eaf5506e8994c35500009f97c75d1ab17a0b81ecb67b4e4ada6d826d` | `917dae414e9a7939727393c7b9df688e233d7bde9b37d4b08436c2743bbff31d` |
+| `2019-20/_/food_acquired.parquet` | `dbc65f26b38f3159da3ef7fbf5d4282623c10fcb1c4348fd904c25d5d7159598` | `e37c99c72bdb5ec9c0925eef868dfcd13838116220b190ec4eb8651797d08acb` |
+| `var/food_acquired.parquet` | `9dd749050ac33d3b1734bf86402aa709c59feffc090d7e77a0e7f5e8c762879f` | `926c394275c139ae37458b73fbb9811de3168a00023dbdb86e8f9c65b873e120` |
+`var/nutrition.parquet` does not move, so its `content_hash` and
+`content_hash_variants` are unchanged.
+
+Cache cost: a cold re-warm of the 19 countries' tables; nothing else.
 
 Overridden records (quoted, not rewritten, in each CONTENTS): Niger R37 (a)
 `as03eq08`, Section 2C, `as03dq04`, GH #1997 `ms13q03a`, GH #1088; Mali
-`derivations.yml` 999998; Malawi asset, livestock and `-5` notes.
+`derivations.yml` 999998; Malawi asset, livestock and `-5` notes; #2059's
+"leave `pm2` alone".
 
-The gitnexus MCP server did not connect; call sites were swept with `rg`, and
-GitHub was read with `gh`.
+Merge: clean against GitHub development `d84f5ee6d`, PR #2235 (`c0f859afe`),
+#2233, #2227, #2225, #2213 and `sweep/agw-uganda-20261221`.  One one-line
+conflict with `sweep/agw-nigeria-niger-20261221`: both branches bump the
+shipped-decision count pin in `tests/test_gh1983_review_fixes.py` (34 there,
+155 here); the resolution is 159 (30, plus 4 for #2187, plus 125 here).
+
+The gitnexus MCP server did not connect (CONNECTION_CLOSED); call sites were
+swept with `rg`, and GitHub was read with `gh`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
@@ -358,11 +532,29 @@ Done on `sweep/missing-code-decisions-20261221` (commit `9151fe966`), per the
 9,999,999 (tier B; evidence: the ruling, the field maximum and the mass share).
 Measured cold at the branch head: Burkina 2014 `assets.Value` 306 cells and
 `Purchase Price` 186 cells go to NA; every other cell that moves in the table
-is another ruling's code, and no code becomes another value.  `pm3`
-and `pm2` are untouched.  Separately, #2161's ruling decodes the shorter
-code-shaped values the census found in `pm4` / `pm5` (999,999, 9,999, 999); `pm2`
-= 999 (40 cells) is left open there, because this ruling says to leave `pm2`
-alone.  Tests: `tests/test_gh2059_burkina_emc_asset_amounts.py`.
+is another ruling's code, and no code becomes another value.  `pm3` is
+untouched.  Separately, #2161's ruling decodes the shorter code-shaped values
+the census found in `pm4` / `pm5` (999,999, 9,999, 999), and, by the
+maintainer's ruling of 2026-12-21 that #2161 governs `pm2`, overriding this
+issue's "leave `pm3`/`pm2` alone" for `pm2`: `pm2` = 999 is decoded too
+(commit `2bcbc087a`; 40 cells, `assets.Quantity` 2014; the next value below is
+500).  `pm3` stays served.  Tests:
+`tests/test_gh2059_burkina_emc_asset_amounts.py`.
+
+### Close comment, #2061
+
+Done on `sweep/missing-code-decisions-20261221` under #2161's ruling of
+2026-12-21: `Guatemala/_/missing_codes.yml` decodes `2000/Data/ECV17E14.DTA`
+`p14a05` = 999,999 exactly (tier B, missing; evidence: the ruling, census rank
+6 and the CONTENTS entry).  999,999 is below 2^24, so the float32 field stores
+it exactly and no float32 alternate is listed; the 141 cells at 10,000 and the
+10 at 100,000 are not touched.  Measured cold, base against head: Guatemala
+`assets.Value` 138 cells go to NA, every row and the (household, item) key
+stay, and every other table is frame-equal.  Tests
+(`tests/test_gh2061_guatemala_asset_value.py`): the decision lists the exact
+maximum only; the held file decodes the 138 and keeps 10,000 / 100,000; cold
+and warm `Country('Guatemala').assets()` and `Feature('assets')(['Guatemala'])`
+serve 37,995 rows, a unique key and no 999,999.
 
 ### Close comment, #2060
 
@@ -393,10 +585,46 @@ Title: Decide ages 97-99 in household_roster
 
 Follow-up to #1983 and PR #2155.  The non-age rows of the tier-B queue were
 decided on 2026-12-21 and are implemented on
-`sweep/missing-code-decisions-20261221`: 123 of the 230 queue rows decoded; 77
-non-age rows not decoded and listed there with reasons (identifiers, computed
-values, sums that read a blank as 0, a classification code, and 11 rows left
-for separate decisions).  What remains here is the ages.
+`sweep/missing-code-decisions-20261221`: 127 of the 230 queue rows no longer
+reach the census at that branch's head.  The other 103 are the 30 age rows
+(below) and 73 non-age rows that stay served, each an exception by ruling,
+with its reason (queue ranks in brackets):
+
+- **Identifiers, not amounts** (17): Malawi `plot_inputs.Source_row` [162,
+  166, 168, 170-173, 177, 203, 206, 210]; Burkina Faso
+  `community_prices.SourceRow` 2018-19 [218-222, 229].
+- **Computed by the library, not read** (32): `nutrition` nutrients, GhanaLSS
+  [112, 143, 153, 154, 161], Ethiopia [125, 130, 175, 182, 185], Uganda [158,
+  160, 189]; Uganda `shocks.Onset` [46, 79, 84, 99, 100, 110, 114, 123, 129,
+  131, 135]; GhanaAHIES hours [90, 91, 94, 107, 108]; `plot_labor.PersonDays`,
+  a sum of worker groups, Togo 2018 [115] and Mali 2017-18 [155]; GhanaLSS
+  1998-99 8H `food_acquired.Expenditure` [226].
+- **Sums that read a blank as 0** (15): Uganda earnings, enterprise income and
+  income [142, 145, 147, 167, 178, 180, 184, 192, 193, 200, 204, 205, 208];
+  Malawi `ag_i03` `crop_production.Value_sold` [23, 198].
+- **A classification code** (2): GhanaLSS `labor.Occupation` 99, 1987-88 and
+  1988-89 [27, 29] (ruling, item 8).
+- **Read as real, by ruling** (7): EthiopiaRHS 1999 `LivestockIncome` 999 [35]
+  (item 6); elevations of 999 m, Tanzania `HouseholdElevation` 2010-11 [127]
+  and Ethiopia `PlotElevation` 2013-14 and 2015-16 [194, 195] (item 5); Panama
+  2008 `food_acquired.Quantity` 999 g [191] and GhanaLSS 2016-17
+  `community_prices` `Price` and `NumberOfUnits` 999 [128, 187], whose peers'
+  ranges contain 999 (item 10).  `missing_codes.yml` has no record for "not
+  decoded", so these are recorded in each country's CONTENTS (and the Panama /
+  GhanaLSS peers in a comment in the decision file).
+- Not in the queue: six values that became a column maximum once the code
+  above them was decoded (Ethiopia `SB_hrs` 98 in 2013-14 and 2015-16,
+  Ethiopia `assets.Quantity` 98 in 2013-14 and 2015-16, Niger 2011-12
+  `as03bq05` 98 and `plot_inputs.Quantity` 998) are left to tier C by ruling
+  (item 9); no tier-C entry was added, so they are neither decoded nor warned.
+  Mali 2018-19 `plot_labor.PersonDays` 999 is a sum, as above.
+
+Decoded although they read as real, by ruling: Uganda `CEB07` = 999 in
+2018-19 and 2019-20 (one cell each: Eggs, quantity 3, so 333 a unit against
+other purchases of 330-500) and Nigeria 2010-11 `s8q4` = 999 (item 312; other
+amounts 5-12,000 naira, median 350, 20% at 999 or more).
+
+What remains here is the ages.
 
 ## Ages 97-99
 
@@ -434,7 +662,16 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   development, and one candidate tree for the CONTENTS move below) were written
   to the shared store by `git commit-tree` and are on no ref; the tested merge
   was rebuilt inside the compute step's own clone.
+- After the relays, GitHub was read into a scratch bare clone outside the
+  shared repository (`/local/job43405246/mcd-mt.git`, blobless: development,
+  the five PR heads), the origin mirror's `sweep/*` heads were fetched into
+  it, and merge-tree ran there.  Branch commits reached the compute node as
+  bundles (`sue-compute/mcd{2..5}.bundle`); merges for measurement (with
+  development, with PR #2235) were made only inside step clones on the node,
+  never published.  The hash probe used `git worktree` inside its own step
+  clone on the node.
 - Not edited (shared files): CLAUDE.md and AGENTS.md line 634 still list tier B
   as "(Burkina Faso, Mali, Niger)"; CotedIvoire was already curated at base, and
-  this branch adds 17 more countries.  `docs/guide/missing-codes.md` names no
-  list.  Mali `_/derivations.yml`'s "Do not infer a 999998 mask" (§6 item 12).
+  this branch brings the curated countries to 19 (15 new).  `docs/guide/missing-codes.md` names no
+  list.  (Mali `_/derivations.yml`'s "Do not infer a 999998 mask" is now
+  edited, by ruling: §6 item 12.)
