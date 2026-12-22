@@ -412,6 +412,40 @@ Base for the crop tables is `out/efu-h2133a` (`crop_production` does not read
   `test_ethiopia_crop_production_observations.py` (their raw oracles add the
   decimal / grams).
 
+#### Second rulings, Q2 and Q3 (`out/efu-q23` vs `out/efu-q23b`)
+
+`d6cbc6b5a` against the same tree with both rulings applied (`q23code.patch`,
+the code of `9e1e3481f` + `4a9a76768`), cold, one node, private roots;
+`dq23.py`, `meas1959.py`, `probe_q.py`, `probe_siteq.py`:
+- `crop_production` 98,350 rows both sides.  Cells: Quantity 12 (W1),
+  Quantity_sold 13, Unit_sold 13, Derivation 25.
+- Q2: W1 section 9, 12 field rows NA -> GRAMS / 1000 (3.331 kg; Kg), key
+  KPG 817 -> 829; W2 section 11, 3 lines (0.054 kg): two Farm-level rows of
+  household `01040101204081` (Sorghum 20 g for 416 Birr, Teff 20 g for 170
+  Birr) and Sun Flower 14 g for 0 Birr (`03040301401110`) on its Kunna row,
+  KPG 179 -> 182.  The Sun Flower row also takes `hh-crop-sale-single-row`
+  and `sale-quantity-in-sale-unit` (W2 SQU 2,020 -> 2,021).
+- Q3: 2 / 3 / 4 / 1 rows (W2-W5), listed in CONTENTS; SQU 2,021 / 736 /
+  360 / 418 -> 2,023 / 739 / 364 / 419; sect12-sale-period +2 / +3 (W2 /
+  W3); hh-crop-sale-single-row +4 / +1 (W4 / W5; W2's +1 is the Q2 Sun
+  Flower row).
+- Sums: W1 Quantity +3.331; Quantity_sold W2 +190.054, W3 +32, W4 +70, W5
+  +2; sold kg W2 +190.054 (rows +5), W3 +12 (rows +2).  Value_sold
+  unchanged everywhere.  Farm-level value-only W2 3 -> 1.
+- `harvest_kg` bare and shipped: +12 rows (the W1 field rows); crop factor
+  tables frame-equal.
+- Site Q (offenders read from the reports): W1 Quantity low 7 -> 10, the
+  three new ones Linseed 3 g, Niger Seed 8 g, Wheat 50 g; W2 Sale_price high
+  1 -> 3, the two Farm-level grams sales (20,800 and 8,500 Birr per kg).  The
+  W2 0-Birr Sorghum row (`12030100704038`) is named by no report.
+- A5: sale rows +3 / +3 / +4 / +1, none judged; W4 unit_mismatch 68 -> 69.
+- Tests moved: `test_ethiopia_crop_production_observations.py` (W1 grams
+  oracle), `test_ethiopia_shipped_factors.py` (W1 +3.331 kg on five totals;
+  `3408f0f8c`), `test_ethiopia_crop_production_sect12.py` (stamp +2 / +3;
+  `4a9a76768`).  Found by the Ethiopia set at `9e1e3481f` (`efu-tq2`: 2
+  failed, 1,875 passed; A5 50 passed) and with the Q3 delta (`efu-tq3`: the
+  same 2 plus the stamp count, 1,875 passed; A5 50 passed).
+
 ---
 ### Phase 3 — verification (fill at task end)
 
@@ -423,7 +457,82 @@ development `d84f5ee6d` (cloned from GitHub into
 `/local/job43405246/gh-ethfu-dev`; no conflicts).  The merge commit is
 published with the next commit (the post-commit hook does not run on a
 merge).  Verification of the merged head is below; the record that follows
-this paragraph is the first round's, at `acc34554f`.
+it is the first round's, at `acc34554f`.
+
+- **Base.**  The coordinator named `094e4e68c` (sucoder development).  It is
+  not an ancestor of this branch's base `8034b77db` (merge-base `04325397a`;
+  214 commits of `8034b77db` are not in it, #2228 among them), and it is
+  behind GitHub development: built cold (`efu-b094`), it lacks the #2124 /
+  #2194 `crop_production` columns and the A5 module, and its
+  `household_roster` differs from the head in 570 `Age` cells (#2222 /
+  #2213).  So the attributable base is GitHub development `d84f5ee6d`, the
+  merge target (`efu-bdev`); the `094e4e68c` comparison is kept in
+  `out/efu-mhb/cmp_vs_b094.json`.  On the per-wave `crop_production`
+  measures below, `094e4e68c` and `d84f5ee6d` are identical.
+- **Full cold build, `d84f5ee6d` vs the merged head `ff3bfa570`**
+  (`efu-bdev` vs `efu-mhb`, `cmp_tables.py`, 35 tables and calls): 24
+  frame-equal.  Moved: `cluster_features` District 2,179 (#2156);
+  `crop_conversion_factors` 4,086 -> 4,119 on `(t, j, crop_code, u)`
+  (#2133); `crop_production` + `crop_code`, Quantity 620 / Quantity_sold
+  3,889 / Value_sold 239 / Unit_sold 3,555 / Derivation 4,673 cells (round 1
+  608 / 3,876 / 239 / 3,542 / 4,650, plus the second rulings' 12 / 13 / 0 /
+  13 / 25, of which 2 Derivation cells overlap); `factors_shipped` 1,861;
+  `harvest_kg_bare` +63 rows, 557 changed; `harvest_kg_shipped` -44 / +1,869,
+  564 changed; `median_price` 24,316; `market='District'` relabels `m` only.
+  The per-wave measures (`meas1959.py`) of the merged head equal the
+  pre-merge build's (`efu-q23b`) exactly: the merge moves none of them.
+
+  | wave | W1 harvest kg | sold kg | rows with sold kg | value-only field rows | value-only Farm-level | KPG | BPD | SQU | Q7Z |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 2011-12 | 996,851 -> 997,101.344 | 450,171.47 -> 450,281.241 | 9,232 -> 9,236 | 8 -> 7 | 25 -> 22 | 829 | 239 | 0 | 2 |
+  | 2013-14 | | 616,710 -> 1,019,429.564 | 5,737 -> 7,763 | 2,020 -> 1 | 4 -> 1 | 182 | 0 | 2,023 | 2 |
+  | 2015-16 | | 436,766.55 -> 535,628.888 | 1,561 -> 2,027 | 736 -> 0 | 0 -> 0 | 0 | 0 | 739 | 0 |
+  | 2018-19 | | 338,230.301 -> 353,820.801 | 982 -> 1,142 | 361 -> 1 | 0 -> 0 | 0 | 0 | 364 | 0 |
+  | 2021-22 | | 804,636 -> 843,638.5 | 1,230 -> 1,449 | 420 -> 2 | 25 -> 25 | 0 | 0 | 419 | 0 |
+
+  "Value-only" here counts every row with a positive value and no quantity,
+  W1 section 12 Q3 rows included (the 1959 test excludes them: W1 1).  The
+  no-value sales of Q3 (`Value_sold` NA, SQU): 0 / 2 / 3 / 4 / 1.
+- **Site Q** (`quantity_reports`, merged head against `d84f5ee6d`): new W1
+  `Quantity` low 10 (7 from the KILOS-0 grams, 3 from Q2), W2
+  `Quantity_sold` high 2 -> 3 (the W2 section 12 Chat), W5 `Quantity_sold`
+  high 1 (Bananas 12,000 kg for 500 Birr), W2 `Sale_price` high 3 (the Potato
+  4 kg for 4,000 Birr, and Q2's two Farm-level 20 g sales); A5's
+  sale-above-harvest W2 12 -> 13.  Every wave already carried a report, so
+  none newly raises under `LSMS_QUANTITY_STRICT=1`.  A5 W2 (checked, above,
+  above 2x, indeterminate) (142, 12, 10, 13) -> (155, 13, 10, 0); W2-W5 sale
+  rows 5,079 / 4,595 / 2,574 / 2,631 -> 5,083 / 4,598 / 2,578 / 2,632.
+- **Hash probe**, clean base `d84f5ee6d` (`efu-hdev`) vs head `ff3bfa570`
+  (`efu-hmh`): `_table_cache_hash` 25 / 559, `Wave._input_hash` 125 / 2,345,
+  btf 0 / 45, fwimp 1 / 38 -- all Ethiopia.  Positive control (a no-op in
+  `local_tools.df_data_grabber`, in the step's clone only): 559 / 559, 2,315 /
+  2,345 (30 `None` both sides), 45 / 45, 11 / 38.
+- **Mutants of the second rulings** (`mutq23.py`, at `4a9a76768`): 10 / 10
+  killed.  Q2: the old blank-KILOS rule, both boxes blank read as 0, the Birr
+  rule given the grams reading (rule tests); the W1 harvest site, the W2 sale
+  site, the W1 Birr site and the KPG inputs site each flipped (data tests;
+  the Birr flip is caught by the BPD inputs test).  Q3: the section 11 fill
+  requiring a value, the section 12 fill requiring a value (both by the
+  `NO_VALUE` pins), the section 12 fill unstamped (by the stamp assertion).
+- **Tests on the merged tree** (`efu-mht`, `ff3bfa570`, cold private root,
+  the Ethiopia set as in round 1 plus the three new files, `-n 4
+  --dist=loadfile`): 1,888 passed, 4 skipped, 0 failed (22.6 min).  The
+  1 xfailed of the pre-merge runs is gone because development fixed GH #2038
+  and removed that strict xfail from `test_purchase_gap_valuation.py`; the
+  count includes development's `test_gh2204_ethiopian_leap.py`.
+  `test_a5_sale_above_harvest.py`: 50 passed.
+- **Merge-tree at `ff3bfa570`** against every held branch that touches a file
+  of this branch (20, sucoder tips): clean against crop-disposition
+  `9d6a08aee`, the five agw branches,
+  framework-small, missing-code-decisions, plot-labor-keys,
+  tanzania-nps-plots, trivial and uganda-u15.  Conflicts that development
+  `d84f5ee6d` has with the same branch, i.e. inherited: fix/1570 `2da9a3dd4`,
+  review/1741 `a5dbdced1`, review/1748-1763 (two), crop-kg `75aeeba9c`
+  (AGENTS.md, two CONTENTS, `transformations.py`, `test_crop_kg_factor.py`),
+  followups-20261219 and review-followups-20261219.  One is this branch's
+  own: framework-20261220 `e87340a2c` (GH #2084 group 4) conflicts in
+  Ethiopia `CONTENTS.org` only, because both insert a dated 2026-12-21
+  section at the same point; keeping both sections resolves it.
 
 Cold build, table comparison and base-vs-head hash probe ran at `4c4b38ae6`
 (the #1959 commit), which is the last commit to touch code.  Seven commits
@@ -526,9 +635,14 @@ No hash moves after `4c4b38ae6`: 0 / 559 `_table_cache_hash`, 0 / 2,345
 Title: Ethiopia: crop code served, unit facts read (grams, Birr decimals, sale
 units, Q7 = 0), District keyed by Region
 
-Resolves #2133.  Resolves #1959.  Addresses #2156 (stop-question Q1 below).
+Resolves #2133.  Resolves #2156.  Addresses #1959: every ruled part is in;
+one edge case the rulings do not reach (Q8 below, 3 W1 lines) is open.
+Change this to "Resolves #1959" once Q8 is answered.
 
-Follow-up to #2228.  Rulings: DECISIONS.org A3.
+Follow-up to #2228.  Rulings: DECISIONS.org A3, and the maintainer's rulings
+of 2026-12-21 on this lane's stop-questions.  Merged with development
+`d84f5ee6d` (#2223, #2232, #2213); every number below is that commit
+against this head, measured cold in private roots.
 
 **#2133.** `crop_production` serves the wave's own ESS crop code as an
 optional `crop_code` column (Int64, every row).  `crop_conversion_factors()`
@@ -536,50 +650,73 @@ is keyed on `(t, j, crop_code, u)` by default, so kale and spinach, both
 `Leafy Greens`, keep their own factors: 4,086 -> 4,119 keys, no DISAGREE drop.
 With the shipped table, 1,813 harvests gain a factor (kale on Esir 1,784,
 spinach 29) and 48 lose one that another code's factor had served; no factor
-changes value.  Harvest_kg 13,041,779.67 -> 13,054,539.84 kg.
+changes value.  Shipped `harvest_kg` 13,041,779.67 -> 13,054,539.84 kg from
+this change alone, 13,054,790.19 at the head (the rest is W1, below).
 
 **#2156.** `cluster_features.District` is `RRZZ`: Region code and zone code,
 two digits each, from the household cover; it is the first four characters of
 `v`, asserted.  Served labels change on all 2,179 rows; distinct 69 / 84 / 84
-/ 105 / 94 by wave, each in one Region (17-20 bare codes per wave named a
-different zone in each Region).  `sample` and `purchase_gap_median` are
-frame-equal (so `PURCHASE_GAP_QUALIFIED_GEO` is now redundant for Ethiopia;
-kept).  `median_price` moves 24,316 cells (-0.8% to -1.7% by wave): it used to
-pool zones of several Regions.  `market='District'` relabels `m` only.  Not a
-registered derivation (two recorded codes re-spelled, visible in `v`).
+/ 105 / 94 by wave, each in one Region.  `sample` and `purchase_gap_median`
+are frame-equal, so `PURCHASE_GAP_QUALIFIED_GEO` is now redundant for
+Ethiopia (kept).  `median_price` moves 24,316 cells (-0.8% to -1.7% by wave):
+it used to pool zones of several Regions.  `median_price` keeps its key (ruled
+2026-12-21: no other country shares a District code across Regions, except
+Tanzania 2020-21's `Mbozi`, one district under two Region labels).
+`market='District'` relabels `m` only.  Not a registered derivation (two
+recorded codes re-spelled, visible in `v`).
 
 **#1959.** Four registered derivations (`Ethiopia/_/derivations.yml`):
-`kilos-plus-grams` (W1 section 9 and 11, W2 section 11: 817 / 179 rows),
-`birr-plus-decimal` (W1: 239), `sale-quantity-in-sale-unit` (a section 9 row
-holding a sale value but no quantity because the sale was in another unit now
-carries the sale quantity in its own `Unit_sold`: 2,020 / 736 / 360 / 418,
-W2-W5), `sect12-q7-zero-sold` (Q7 = 0 beside a positive Q8 is 0 kg: 2 / 2).
-W1 harvest +247.013 kg; sold kilograms by wave 450,281 / 1,019,240 / 535,617 /
-353,821 / 843,639 (from 450,171 / 616,710 / 436,767 / 338,230 / 804,636).
-Value-only sale rows 1 / 2,020 / 736 / 361 / 420 -> 1 / 1 / 0 / 1 / 2.  Site Q
-names 7 + 1 + 1 + 1 new rows; no wave newly raises under
-`LSMS_QUANTITY_STRICT=1`.  A5 Ethiopia W2 (142, 12, 10, 13) -> (155, 13, 10,
-0).
+- `kilos-plus-grams`: KILOS + GRAMS / 1000 wherever GRAMS is positive, a
+  blank KILOS read as 0 (ruling of 2026-12-21: a sub-kilo quantity; both
+  boxes blank stays blank).  W1 section 9 and 11, W2 section 11: 829 / 182
+  rows.
+- `birr-plus-decimal`: W1 BIRR + DECIMAL / 100: 239 rows.
+- `sale-quantity-in-sale-unit`: the one served section 9 row of a holder-crop
+  whose sale is recorded in another unit carries the sale quantity in its own
+  `Unit_sold`, beside the sale's value as recorded: 2,023 / 739 / 364 / 419,
+  W2-W5.  Of these, 2 / 3 / 4 / 1 record no value and are served with
+  `Value_sold` NA (ruling of 2026-12-21; same key, since it is the same
+  operation and the blank value is in the frame).
+- `sect12-q7-zero-sold`: Q7 = 0 beside a positive Q8 is 0 kg: 2 / 2.
+
+W1 harvest +250.344 kg (996,851 -> 997,101.344; `harvest_kg` bare +63 rows,
+shipped +1,869 / -44 with #2133).  Sold kilograms by wave
+450,171 / 616,710 / 436,767 / 338,230 / 804,636 -> 450,281 / 1,019,430 /
+535,629 / 353,821 / 843,639.  Field rows with a positive value and no
+quantity 1 / 2,020 / 736 / 361 / 420 -> 1 / 1 / 0 / 1 / 2 (W1 section 12 Q3
+rows excluded).  The W2 Sorghum row with 2 kg 350 g sold for 0 Birr is kept
+as recorded (ruled); no Site Q or price screen judges a 0 value.
+
+Site Q names new rows, all flags with values served as recorded: W1
+`Quantity` low 10 (sub-kilo harvests now served), W2 `Quantity_sold` high +1
+(a section 12 Chat 114,800 kg for 5,330 Birr), W5 `Quantity_sold` high 1
+(Bananas 12,000 kg for 500 Birr), W2 `Sale_price` high 3 (Potato 4 kg for
+4,000 Birr; two 20 g sales for 416 and 170 Birr, probably kilos written in
+the grams box).  No wave newly raises under `LSMS_QUANTITY_STRICT=1`.  A5
+Ethiopia W2 (checked, above, above 2x, indeterminate) (142, 12, 10, 13) ->
+(155, 13, 10, 0).
 
 **Cost.** Ethiopia only: 25 / 559 `_table_cache_hash`, 125 / 2,345
-`Wave._input_hash`, 0 / 45 btf, 1 / 38 fwimp (positive control moves all).
+`Wave._input_hash`, 0 / 45 btf, 1 / 38 fwimp (positive control moves 559,
+2,315, 45, 11).  Every Ethiopia table re-warms.
 
 **Tests.** New: `test_gh2133_ethiopia_crop_code.py`,
 `test_gh2156_ethiopia_district_zone.py`, `test_gh1959_ethiopia_unit_facts.py`.
 Re-pinned with measured values: shipped-factor totals, A5 Ethiopia W2, the
-section 11/12 counts, synthetic H1 / H4 / H9, and the 1120 fixture's EA ids.
-Mutants: #2133 4 / 4, #2156 6 / 6, #1959 14 / 15 killed (`g3`, a blank
-KILOS read as 0, only after a new test case; `s6` survives and is
-equivalent).
+section 11 / 12 counts, synthetic H1 / H4 / H9, the 1120 fixture's EA ids.
+On the merged tree, the Ethiopia set and the
+derivation drift tests: 1,888 passed, 4 skipped; A5 50 passed.  Mutants: #2133 4 / 4, #2156 6 / 6,
+#1959 24 / 25 killed (`s6` survives and is equivalent).
 
-**Stop-questions (ledger section 6).** Q1 (a) for `median_price`: the literal
-condition is met only by Tanzania 2020-21's `Mbozi`, recommend not.  Q2 a blank
-KILOS beside GRAMS stays blank (15 lines, 3.385 kg).  Q3 a sale quantity in
-another unit with no value is not served (at most 10 lines).  Q5 one W2 row is
-filled beside a recorded 0 Birr.  Q6 crop-disposition's `test_I3_sold_identity`
-and crop-kg's reviewed-key scan fail after merge with this branch.  Q7
-`test_sample.py` lost Ethiopia 2018-19 in 1 of 3 full sweeps at head (0 of 1
-at base); unexplained.
+**Open.**
+- Q8 (#1959): a BIRR Decimal beside a blank BIRR (3 W1 lines) stays blank;
+  the 2026-12-21 grams ruling names grams only.  Reading the blank as 0 is a
+  two-site change.
+- Q6 (coordination): crop-disposition's `test_I3_sold_identity` and
+  crop-kg's reviewed-key scan (`birr-plus-decimal`) need their own updates
+  once this merges; the coordinator is handling it.
+- Q7: `test_sample.py` lost Ethiopia 2018-19 in 1 of 3 full sweeps in round 1
+  (0 of 1 at base); recorded as unexplained, no action (ruled).
 
 ### Draft close comments (NOT posted)
 
@@ -587,13 +724,16 @@ at base); unexplained.
   `crop_conversion_factors()` is keyed on it, so kale and spinach keep their
   own factors (4,119 keys, no drop; 1,813 harvests gain a shipped factor, 48
   lose one another code had served). -- Sue (Ethiopia follow-up owner)"
-- **#1959**: "Fixed in PR <n> under ruling A3: grams / 1000, Birr decimal as
-  hundredths, section-9 value-only rows filled with the sale's own quantity
-  and unit, and Q7 = 0 served as 0 kg, each a registered derivation.
-  Value-only rows by wave 1 / 2,020 / 736 / 361 / 420 -> 1 / 1 / 0 / 1 / 2.
-  Edge cases left as built are listed in the PR (blank KILOS, no-value sales,
-  one 0-Birr fill). -- Sue (Ethiopia follow-up owner)"
-- **#2156** (only after Q1 is answered (b)): "District is now Region + zone,
-  `RRZZ`, in PR <n>; `median_price` keys it without change since no other
-  country shares a code across Regions except Tanzania's Mbozi, one district
-  under two Region labels. -- Sue (Ethiopia follow-up owner)"
+- **#2156**: "Fixed in PR <n>: District is Region + zone, `RRZZ`, so no code
+  names two zones.  `median_price` keeps its key, as ruled: no other country
+  shares a District code across Regions except Tanzania's Mbozi, one district
+  under two Region labels.  `PURCHASE_GAP_QUALIFIED_GEO` is now redundant for
+  Ethiopia and is kept. -- Sue (Ethiopia follow-up owner)"
+- **#1959** (after Q8 is answered; if (b), after that change too): "Fixed in
+  PR <n> under ruling A3 and the 2026-12-21 rulings: grams / 1000 (a blank
+  KILOS beside grams is 0 kilos), Birr decimal as hundredths, section 9 rows
+  serve their sale's quantity in its own unit (with or without a recorded
+  value), and Q7 = 0 is 0 kg, each a registered derivation.  Field rows with
+  a value and no quantity by wave 1 / 2,020 / 736 / 361 / 420 -> 1 / 1 / 0 /
+  1 / 2.  The W2 0-Birr Sorghum sale is kept as recorded. -- Sue (Ethiopia
+  follow-up owner)"
