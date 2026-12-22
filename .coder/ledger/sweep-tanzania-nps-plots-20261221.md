@@ -993,7 +993,8 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   `['2008-09']` or `['2020-21']` request held at its write while an
 >   all-waves request publishes leaves the six-wave file (41,678 rows) in
 >   place; cold builds run each folder's leaf once and no `make`. Without
->   the entry the same races narrow the file to one wave.
+>   the entry (measured at `261386124`) the same races narrow the file to
+>   one wave.
 > - Single-wave and all-wave requests, cold and warm, in either order, each
 >   equal the all-waves frame's slice.
 > - Tests: 1,172 passed, 12 skipped (warm-cache gates), 0 xfailed across 23
