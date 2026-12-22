@@ -570,6 +570,90 @@ holds Q8 and its ruling. It was left alone because the file is hashed.
 `.coder/coverage/latest.csv` is not regenerated. Hours and industry are not
 served (Q8 draft).
 
+## Round 1 CI (PR #2243, runs 50977652796 and 50977652779, head `281fe4d21`)
+
+**What failed.** 15 tests, the same 15 in both jobs (`unit-tests`: 15 failed,
+21,108 passed; `pr-data-validation`'s data tier: junit failures=15), all in
+two files:
+
+- `tests/test_gh849_uganda_reported_factors.py`:
+  `test_source_report_stays_with_its_own_native_quantity` (8 params:
+  2013-14, 2015-16 and 2019-20, both seasons, both 2019-20 slots),
+  `test_actual_wide_slots_keep_equal_and_partial_reports` (A, B) and
+  `test_declared_report_column_missing_is_loud[2019-20-B-2]`;
+- `tests/test_gh2146_uganda_kgfactor_sold.py`:
+  `test_served_raw_zero_and_blank_are_nan_never_the_harvest_factor` (A, B),
+  `test_a_sold_factor_alone_admits_no_row` and
+  `test_a_named_sold_factor_column_absent_from_the_source_raises`.
+
+The `test_gh1590_wave_failure_manifest.py` params, `assert yield_kg(cp,
+pf).empty` and `assert _get_kg_factors(df)[label.lower()] == ...` appear in
+the logs only in pytest's warnings summary, which prints the line that
+raised a warning. None of them failed: the short test summary lists the 15
+above and nothing else.
+
+**Cause: the fixtures, not a regression.** Both files build synthetic
+AGSEC5A/5B frames by naming the colmap keys they fill (`qty`, `unit`, ...,
+`month`, `kg_factor_sold`). The #2230 commit (`d0666e14d`) added a `year`
+key to `CROP_COLMAPS` for 2013-14 to 2019-20, and `_require` refuses a
+declared column the source lacks (`CropColmapError`), as it does for every
+key; `test_gh2230`'s `test_a_named_year_column_that_is_absent_is_refused`
+pins that. The synthetic frames lacked the column, so 13 tests raised the
+year error. The other 2 test that a missing column is refused by name
+(`test_declared_report_column_missing_is_loud[2019-20-B-2]` expects the q6d
+kg-factor column, `test_a_named_sold_factor_column_absent_from_the_source_raises`
+expects `A5AQ7D`), and they got the year error first. The held files carry every
+year column (cold build: 69,512 rows with a year), so the rule stays and the
+fixtures change: `source()` in test_gh849 fills `year` like `month`, and
+`_source()` in test_gh2146 adds `cond['year']`. No assertion was changed or
+relaxed. Commit `81a235d73`.
+
+**Why the lane's own runs missed it.** Every run before this one was a
+topic selection: 18 files at head, 20-31 in the merged trees. Neither file
+was in any of them, although both build Uganda `crop_production` from the
+colmap. The whole unit tier was not run until this round.
+
+**Checks.**
+- Reproduced at `281fe4d21` (step `agwu-ci1`, `LSMS_SKIP_AUTH=1`): the two
+  files 15 failed, 17 passed, exactly CI's 15; with the fixture change 32
+  passed.
+- **Whole unit tier**, merged tree (GitHub `development` `568143654` +
+  `81a235d73` = `15a57c1a7`, cloned from GitHub; clean merge, Uganda
+  CONTENTS, `data_info.yml` and `test_gh1204` auto-merged): `pytest tests/
+  -n 10 --dist=loadfile --timeout=600 --timeout-method=thread`,
+  `LSMS_SKIP_AUTH=1`, BLAS 1, `LSMS_BUILD_WORKERS=1`, fresh private data
+  root, and with an empty `LSMS_CONFIG_DIR` so that, as on a fresh CI runner,
+  no reader credentials exist (`aws_creds_available()` False; step
+  `agwu-mdev2`, `-n 12`): **21,246 passed, 6,612 skipped, 4 xfailed, 0
+  failed** in 15.5 min (CI on `281fe4d21`: 21,108 passed, 15 failed, 6,592
+  skipped, on an older development).
+  Two earlier attempts on the same tree did not see the node's credentials
+  hidden, so they also ran the credentialed data tests. Each lost two xdist
+  workers ("node down: Not properly terminated"), after which xdist's
+  scheduler stopped with INTERNALERROR (`KeyError: <WorkerController ...>`):
+  at 48% with `-n 12`, gw4 running
+  `test_coverage_matrix.py::test_ghanalss_food_prices_grades_against_its_verdicts`;
+  at 43% with `-n 10`, gw9 running
+  `test_purchase_gap_valuation.py::TestQuantityRuleDelivered::test_the_ehcvm_rounds[Burkina_Faso-2018-19]`.
+  The kernel log shows no OOM kill in either run. The second test, run
+  alone with credentials and the same `--timeout=600 --timeout-method=thread`,
+  hit the timeout at 10:04 wall time (peak RSS 2.1 GB): pytest-timeout's
+  thread method ends the process, which xdist reports as a crashed node.
+  Those are cold credentialed builds of Burkina Faso and GhanaLSS, tables
+  this branch does not touch (its hash moves are Uganda only); CI's unit
+  tier skips them. Logs: `out/agwu-mdev2/unit-run1-oom.log` (misnamed: not
+  an OOM), `unit-run2-creds.log`, `unit.log`.
+- Same merged code (a second clone, `6795340e3`, same parents), with
+  credentials (step `agwu-mdev2bb`): a cold build of all 28 Uganda tables
+  is frame-equal to the head's (`agwu-f2`); `test_uganda_invariance`,
+  `test_gh849`, `test_gh2146`, `test_gh2230`, `test_gh2182` and `test_gh2183`
+  170 passed (their data-gated tests included); invariance 62/62 PASSED.
+- No hashed file moved (tests only), so the hash probe at `c0b6754d1`
+  stands.
+- `git merge-tree` against GitHub `development` `568143654` and every lane
+  branch `origin/sweep/*-2026122[012]`: clean. `git diff --check
+  8034b77db...HEAD`: clean.
+
 ## PR body (final draft, after the rulings of 2026-12-21 -- not posted)
 
 ```
@@ -626,6 +710,17 @@ merged-tree tests and the rulings: .coder/ledger/sweep-agw-uganda-20261221.md.
 members GSEC8 omits (Q2, Q4) and the 2019-20 `s8q78` amounts, and the
 2019-20 5A part-harvest slots (`_11` / `_21`) stay unread under the #647
 ruling, so a part-harvest's year is not served.
+
+Round 1 CI (head 281fe4d21): 15 tests failed in both tiers, all in
+test_gh849_uganda_reported_factors.py and test_gh2146_uganda_kgfactor_sold.py.
+Their synthetic AGSEC5A/5B frames lacked the harvest-year column that #2230
+added to CROP_COLMAPS; the colmap refuses a declared column the source
+lacks (CropColmapError), and test_gh2230 pins that. The held files carry the
+column, so the fixtures now synthesize it and the rule is unchanged (no
+assertion relaxed). The gh1590, yield_kg and _get_kg_factors lines in the
+log were warnings, not failures. Whole unit tier on this branch merged with
+development 568143654, no credentials as on CI: 21,246 passed, 6,612
+skipped, 0 failed. Details: the ledger's "Round 1 CI".
 
 Follow-ups: once #2235 merges, add Uganda to `ISA_FLAG_COUNTRIES` in
 tests/test_gh2184_work_flag_dtype.py and reword that PR's `working_age`
