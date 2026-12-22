@@ -792,6 +792,82 @@ hunk (after line 5,015) and #2244's Ethiopia hunks auto-merge. Clean: GitHub
 development `dd2ed12a0`, #2260 `17fc3692f`, #2244 `59a212741`. Since this PR merges
 first, crop-kg resolves the three by concatenation.
 
+**Finding by finding:**
+
+| finding | what | commit |
+|---|---|---|
+| 1 (blocking). mA, mB, mC survive | tests below; kill table below | `bd3bd97e3` |
+| 2. the residuals unfiled | filed by the coordinator: #2263 (Site Q), #2264 (attrs carrier); Ethiopia Q17 as #2265; cited in §6 and the PR body | `c9c8c6b97` |
+| 3. the #2202 pins are disjunctive | follow-up line above (narrow after #2260 merges) | `c9c8c6b97` |
+| 4. crop-kg conflicts in three CONTENTS files | merge note above, re-derived at `c1a5377e3` | `c9c8c6b97` |
+| 5. a sold "No" with a positive value | `responses(positive_value=)`: a gate No with a positive value is `contradicts-gate`, served as recorded (not `gate-no` with Quantity 0 beside a price); a config test on synthetic rows (Response, the unit and state kept, not a stray); the `Response` note says a sold `gate-no` row's `Value` is 0, and the `Value` note, the design table and Ethiopia CONTENTS state the rule | `bd3bd97e3`, this commit |
+
+**The tests** (`tests/test_crop_disposition.py`):
+- mA: `TestRegistration::test_ehcvm2_state_is_suffix_c_except_the_sale` (config; #2015's
+  sentence written out, not read from the module) and
+  `TestServedEHCVM2::test_each_use_serves_its_own_state` (data; each use's
+  `condition_native`, record for record, equals the label of its own `s16d` state
+  question, `s16dq02c` / `s16dq03c` / `s16dq05d` / `s16dq13c`, NA on a `gate-no` row).
+  The raw records are read and keyed as the hooks read them (Burkina
+  `_raw_crop_frames`, Mali `mali.py`'s id and crop decoders, `i` walked), and merged
+  one to one with the served rows of each use.
+- mC: `TestRegistration::test_native_units` (config: a label, "Autre" with its text,
+  an unlabelled code `UML=12` with its text, an unlabelled code alone, a blank text, an
+  empty record, `autre=None`) and `TestServedEHCVM2::test_u_native_is_the_file_s_unit`
+  (data: `u_native` = the unit's label, `UML=<code>` where the file does not label the
+  code, the `<stem>b_autre` text appended after ': ', NA on a `gate-no` row; and the rows
+  carrying a text pinned per use: Mali 31 / 18 / 5 / 6, Burkina 416 / 135 / 91 / 623,
+  consumed / given / sold / stored, the reviewer's counts reproduced by a different
+  count).
+- mB: `TestServedEHCVM2::test_inputs_join_the_keyed_records` (every key of
+  `KEYED_ROWS`: Mali `sold-kg-estimate`; Burkina `sold-kg-estimate`, `emc-plate-kg`,
+  `crop-code-from-roster-text`): `derivation_inputs(key, wave='2021-22')` is unique and
+  its (t, i, crop) set equals the keyed served records, row count included.
+
+**Kill table** (`r3_mut.sh`, steps `cdb-r3-mA`, `-mB`, `-mC`, `-ctl` at `bd3bd97e3`,
+whose tree `c1a5377e3` keeps; the reviewer's own patches applied with `git apply`; each
+on its own copy of the warm root `cdb-r3-data-root`; selection: the config tier, the
+EHCVM-2 tier and `TestFeature` of this file, plus `tests/test_derivations.py` for mB;
+every failure below is the new test's own `AssertionError`, not a build or merge error):
+
+| run | result | failing |
+|---|---|---|
+| control (no patch) | 95 passed | none |
+| mA (`given` state from `s16dq02c`) | 3 failed, 92 passed | `test_ehcvm2_state_is_suffix_c_except_the_sale`; `test_each_use_serves_its_own_state[Mali]`, `[Burkina_Faso]` (`given`: served `Grain` where `s16dq03c` is blank) |
+| mB (Burkina inputs `.iloc[:-100]`) | 1 failed, 141 passed | `test_inputs_join_the_keyed_records[Burkina_Faso]`: `sold-kg-estimate`, 0 inputs not keyed, 100 keyed records not in the inputs |
+| mC (no "Autre" text) | 3 failed, 92 passed | `test_native_units` (`'Autre' != 'Autre: calebasse'`); `test_u_native_is_the_file_s_unit[Mali]`, `[Burkina_Faso]` |
+
+**No served value changed** (`r3_cdcmp.py`, step `cdb-r3-data` at `bd3bd97e3`, on a
+copy of the round-2 root `cdb-r2-fhead`): `crop_disposition` `assert_frame_equal` to
+the round-2 frames (`30dd5eef1`) in all three countries, `Response` included: Mali
+20,272, Burkina Faso 26,412, Ethiopia 310,184. No Mali or Burkina row is
+`contradicts-gate`; Ethiopia's are its round-2 ones (stored 115, sold 10). Ethiopia
+has 3 sold rows with a positive `Value` beside `Quantity` 0; the frames being equal,
+they keep their round-2 class, so none of them answers the sale "No".
+
+**Hash footprint** (`hashprobe.py`; base `cdb-r3-hb2` at GitHub development
+`dd2ed12a0`; head and control `cdb-r3-hh` at `bd3bd97e3`, the same tree as
+`c1a5377e3`; later commits touch only CONTENTS.org and the ledger): unchanged from
+round 2. Tables 74 of 559 existing + 3 new (Mali 24, Burkina 25, Ethiopia 25); waves 174
+of 2,345 existing + 12 new (Mali 24, Burkina 25, Ethiopia 125);
+`build_transforms_fingerprint` 0 of 45 existing (+ `crop_disposition`'s);
+`framework_imports_fingerprint` 1 of 38 (Ethiopia). The positive control (a no-op in
+`crop_disposition.assemble`) moves the identical set. So the finding-5 edit to
+`crop_disposition.py` re-warms Mali, Burkina Faso and Ethiopia again, as every edit to
+that module does, and nothing else.
+
+**Tests on the head** (BLAS pinned, `LSMS_BUILD_WORKERS=1`, output to a file):
+- `cdb-r3-cfg` at `bd3bd97e3`: this file's config tier, 64 passed.
+- `cdb-r3-data` at `bd3bd97e3`: this file's `requires_s3` tier, 38 passed.
+- `cdb-r3-eth` at `c9c8c6b97` (development `dd2ed12a0` merged), `-n 3
+  --dist=loadfile`: `test_crop_disposition.py` and every `tests/*ethiopia*.py`, both
+  tiers: 1,378 passed, 1 skipped, 0 failed.
+- `cdb-r3-2202` at `c9c8c6b97` merged with #2260 `17fc3692f` in the step's clone
+  (`cd4492364`): `test_crop_disposition.py` (both tiers) and
+  `test_gh2202_burkina_blank_stock.py`: 110 passed, 0 failed.
+- `cdb-r3-unit` at `c9c8c6b97`: the whole config tier (`-m 'not requires_s3'`, `-n 8
+  --dist=loadfile`): 21,554 passed, 43 skipped, 4 xfailed, 0 failed, in 21 min.
+
 ### Uganda #2108: orientation (measured 2026-12-21; nothing built, by the coordinator's order)
 
 Cold, private roots, at `d8442b649`: `ug_probe.py` (step `cdb-ug-probe`) and `ug_dup.py`
@@ -843,7 +919,7 @@ disposition variable (only "Q3e and Q6-Q12 are not served (U16, #2108)").
 - **Pins:** Uganda's `Independent Wave Leaves` pins `_/Makefile` and the `plot_features`
   scripts, not crop_production: a YAML-path table with a hook leaves it alone.
 
-### Draft PR body, round 2 (unposted; replaces the round-1 body)
+### Draft PR body, rounds 2 and 3 (unposted; replaces the round-1 body)
 
 Title: crop_disposition: a cross-country table of what households did with their harvest
 
@@ -928,22 +1004,47 @@ says what the file holds (`reported`, `gate-no` served as Quantity 0, `gate-yes-
 | a pin that held on this side only of #2202's withhold | `108317e0c` |
 | the design note's "First PR" list (built vs deferred) | `108317e0c` |
 
+**Round 3** (review `58da7e3b`, REQUEST_CHANGES on `79d073d93`; round 3 is tests and
+text, plus finding 5's one rule, which changes no served row):
+
+| finding | commit |
+|---|---|
+| 1. mutants mA, mB, mC survive | `bd3bd97e3`: each use's state against its own `s16d` question (#2015's "suffix c except for sales where it is d"), `u_native` against the file, every EHCVM-2 key's `inputs` joining its rows; each at the config and the data tier. Kill table below |
+| 2. residuals unfiled | filed: #2263, #2264 (and Ethiopia's #2265); cited above |
+| 3. the #2202 pins are disjunctive | a ledger follow-up: narrow both to the post-withhold values once #2260 merges |
+| 4. crop-kg conflicts in three CONTENTS files | merge note below |
+| 5. a sold "No" with a positive value | `bd3bd97e3`: such a row is `contradicts-gate`, served as recorded; config test on synthetic rows; the `Response` note says a sold `gate-no` row's `Value` is 0 |
+
+| mutant (the reviewer's patch) | result |
+|---|---|
+| none (control) | 95 passed |
+| mA, `given` state from `s16dq02c` | 3 failed: `test_ehcvm2_state_is_suffix_c_except_the_sale`, `test_each_use_serves_its_own_state[Mali]`, `[Burkina_Faso]` |
+| mB, Burkina `inputs` minus 100 records | 1 failed: `test_inputs_join_the_keyed_records[Burkina_Faso]` (100 keyed records not in the inputs) |
+| mC, no "Autre" text in `u_native` | 3 failed: `test_native_units`, `test_u_native_is_the_file_s_unit[Mali]`, `[Burkina_Faso]` |
+
+Merge note: crop-kg (#2261, head `8d40ea702`) conflicts with this branch in `Mali`,
+`Burkina_Faso` and `Ethiopia` `_/CONTENTS.org`. Each is one end-of-file hunk where both
+branches append an entry after their base's last line: keep both. Clean against
+development `dd2ed12a0` and #2260 `17fc3692f`.
+
 Broken intermediates: `0e0c1834f` and `7abf22ba8` (round 1) raise on an Ethiopia build;
 they matter only to `git bisect`.
 
 Cache: Mali, Burkina Faso and Ethiopia re-warm, every table of each and no other
-country (74 of 559 existing `_table_cache_hash` + 3 new; 174 of 2,345 existing
-`Wave._input_hash` + 12 new; 0 existing `build_transforms_fingerprint`; Ethiopia's
-`framework_imports_fingerprint`). `lsms_library/crop_disposition.py` is in every table's
+country (against development `dd2ed12a0`, round 3: 74 of 559 existing
+`_table_cache_hash` + 3 new; 174 of 2,345 existing `Wave._input_hash` + 12 new; 0
+existing `build_transforms_fingerprint`; Ethiopia's `framework_imports_fingerprint`). `lsms_library/crop_disposition.py` is in every table's
 fingerprint of all three (the positive control), so the Uganda and EHCVM 2018-19 PRs
 re-warm them again. Every existing table of the three is frame-equal to base (71 of 71:
 Mali 23, Burkina 24, Ethiopia 24; base `7b85e5e52` with #2244 merged, both cold).
-Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`): with the related
-Mali, Burkina and Ethiopia files, 279 passed on a cold-built root (132 for this file and
-`test_derivations` at the head); the whole config tier merged with development
-`05f3ea86f`, 21,448 passed, 0 failed; the EHCVM-2 tier merged with the #2202 withhold
-(`sweep/agw-ehcvm-malawi-20261221`), 22 of 22.
-Mutants: 41 (44 runs), every one killed, the reviewer's three included. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1-Q3,
+`crop_disposition` is frame-equal to round 2 in all three countries, `Response`
+included (round 3 moved no served row).
+Tests at the head (development `dd2ed12a0` merged): `test_crop_disposition.py` and every
+Ethiopia test file, both tiers, 1,378 passed, 1 skipped; this file and
+`test_gh2202_burkina_blank_stock.py` with #2260 merged, 110 passed; the whole config tier, 21,554 passed, 0 failed.
+Round 2: with the related Mali, Burkina and Ethiopia files, 279 passed on a cold-built
+root.
+Mutants: 44 (47 runs), every one killed, the reviewer's six included. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1-Q3,
 Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

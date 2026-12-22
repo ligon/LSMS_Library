@@ -6777,7 +6777,9 @@ Measured cold (private roots, =e5b16f7b2=), Country API: 310,184 rows; records
 
 The sold gate-no counts are the "No, both blank" column of "§11 sale path: no
 fabricated zeros" above, line for line.  A =contradicts-gate= row is a "Yes"
-with a recorded zero, or a "No" with a positive amount (W1 stock 59, W2 55).  Ungated uses are =reported=
+with a recorded zero, or a "No" with a positive amount (W1 stock 59, W2 55) or, for the
+sale, a positive value (a price for a sale of nothing; round-2 review finding 5,
+2026-12-22: no served row in any wave changes class under that rule, frame-equal).  Ungated uses are =reported=
 on every answered line (W1 266-910 blank per use, W2 45-132, W4 2, W3 and W5
 none).
 
