@@ -474,7 +474,74 @@ fwimp moved. Cost: one Uganda cold re-warm and a Tanzania L2-country re-warm
 
 ---
 
-## PR body (draft -- not posted)
+### Final measurements at the head `c0b6754d1` (2026-12-21)
+
+The data commits are Q1 (`3874a6ddd`), the Tanzania revert (`f027ead81`)
+and the rulings' docs (`39c28e60e`, `c0b6754d1`); the PR-body and
+measurement commit that adds this section changes the ledger only.
+
+**Cold, private root (step `agwu-f2`), base `8034b77db` (`agwu-b0`) against
+the head.** 28 Uganda tables: 24 frame-equal; `earnings` 22,447 x 1 ->
+20,905 x 2 (`Derivation` added); `crop_production` 156,351 rows both sides,
+`harvest_year` added, every other column frame-equal; `people_last7days`
+15,382 x 4 at `(i, t, v)` -> 99,578 x 4 at `(i, t, v, pid)`;
+`members_present_last7days` new, frame-equal to base `people_last7days`
+(15,382 x 4). Earnings per wave, base -> head: 2005-06 1,467 -> 1,456,
+2009-10 2,889 -> 2,755, 2010-11 2,618 -> 2,531, 2011-12 2,805 -> 2,712,
+2013-14 3,119 -> 3,016, 2015-16 3,305 -> 3,227, 2018-19 3,180 -> 3,143,
+2019-20 3,064 -> 2,065. Against the pre-ruling head `8b05e58d6` (`agwu-f1`)
+only `earnings` differs (19,847 -> 20,905: Q1's 1,058 2013-14 households).
+`income()` 14,740 rows, frame-equal to base.
+
+**Tests and mutants (same step).** 18 files: 670 passed; Uganda invariance
+COMPLETE, 62/62 entries, 310/310 field comparisons. Mutants: N1-N11 11/11
+killed, Q1a-Q1f 6/6 killed; the restored files pass.
+
+**Hash probe (step `agwu-h2`), base -> head.** `_table_cache_hash` 29 of
+560 (Uganda 29), `Wave._input_hash` 232 of 2,353 (Uganda 232; 30 `None` on
+both sides), `build_transforms_fingerprint` 1 of 46 (the new key
+`members_present_last7days`), `framework_imports_fingerprint` 0 of 38.
+Uganda only: Tanzania's 27 tables at `8b05e58d6` are gone with the revert.
+Positive control (a no-op statement in `df_data_grabber`, same head): 560 of
+560, 2,323 of 2,353, 46 of 46, 11 of 38.
+
+**Merged trees (ruling item 9).** Cloned on the node from GitHub, not the
+mirror; this branch fetched in from a git bundle; local merge commits, never
+pushed. Each: the Uganda-relevant tests, then a cold build of every Uganda
+table compared with the head's build, then the invariance test.
+
+- GitHub `development` `d84f5ee6d` (the #2213 merge; `cb79949e3` is its
+  ancestor) + `c0b6754d1` = `690fcca52`: clean merge (`data_info.yml`
+  auto-merged). 31 test files (20 of mine plus 11 base-side files that
+  mention Uganda): 1,181 passed, 64 skipped, 1 failed. The failure was
+  `test_gh1062_uganda_sibling_writes.py::test_income_make_backend_expands_private_siblings_and_preserves_live_subset_caches`,
+  a subprocess that timed out at 120 s on a node at load 13-15. Rerun
+  alone in the same tree: 20 of 20 passed in 73 s. Cold build: all 28 tables
+  frame-equal to the head's. Invariance 62/62 PASSED.
+- U15 `b6036fb80` + `c0b6754d1` = `855398847`: clean merge (CONTENTS,
+  `data_scheme.yml`, `derivations.yml`, `uganda.py`, `quantity_audit.py`,
+  `transformations.py` auto-merged). U15 is not on GitHub, so it came from the
+  mirror through a bundle. 22 files: 709 passed, 62 skipped (the invariance
+  entries, before the build). Cold build: every table frame-equal to the
+  head's except `plot_features` (42,593 -> 43,485 rows, one column added),
+  which is U15's own change. Invariance 62/62 PASSED.
+
+**Merge-tree against the mirror's lane branches** (`origin/sweep/*-2026122[01]`,
+35 branches): clean with every branch except `crop-kg-20261221`, which
+conflicts with base `8034b77db` itself in `AGENTS.md` and Ethiopia's
+CONTENTS. This branch touches neither file. `git diff --check
+8034b77db...HEAD` is clean.
+
+**#2235.** Still OPEN at `c0f859afe` (`gh pr view`, 2026-12-21), so Uganda
+is not added to `ISA_FLAG_COUNTRIES` here. That is a follow-up, with the
+rewording of `working_age`'s note.
+
+**Disclosures.** Commit `ad0c56c31`'s message names #2182 and #2230 bare (no
+closing keyword); it is published and was not amended.
+`.coder/coverage/latest.csv` is not regenerated. Hours and industry are not
+served (Q8 draft).
+
+## PR body (final draft, after the rulings of 2026-12-21 -- not posted)
 
 ```
 Addresses #2182
@@ -482,43 +549,61 @@ Addresses #2230
 Resolves #2183
 
 AgWelfare Uganda lane (branch sweep/agw-uganda-20261221, base development
-8034b77db). One commit per issue, plus one that moves two CONTENTS.org
-entries clear of the uganda-u15 lane's append.
+8034b77db). Uganda only: the cache hashes of no other country move.
 
 **#2182 -- earnings: a blank is not a zero** (ruling 2026-12-21). A reported
-amount wins; an all-blank household is 0 under the registered key
-`Uganda::earnings::gate-zero` only where its members answer an explicit No
-to the GSEC8 paid-employment screen; every other all-blank household is
-dropped and counted under `Uganda::earnings::unrecorded-dropped`; 2005-06
-has no screen. Served 22,447 -> 19,847 rows; every deleted row was 0 at
-base; no reported value moved; `income()` frame-equal.
+amount wins. An all-blank household is served 0, under the registered key
+`Uganda::earnings::gate-zero`, only where its members answer an explicit No
+to the GSEC8 paid-employment screen and none was routed to a payment
+question; every other all-blank household is dropped, counted under
+`Uganda::earnings::unrecorded-dropped`. Only members at or above Section 8's
+age floor are judged (ruling on Q1): a member below it with a blank screen
+was never asked. 2005-06 has no screen. Served 22,447 -> 20,905 rows (2013-14
+gate-zero 1,855, dropped 103); every deleted row was 0 at base; no reported
+value moved; `income()` frame-equal.
 
 **#2230 -- crop_production.harvest_year.** Optional `Int64`, per row and per
 condition slot: the recorded END year (2013-14 / 2015-16 `a5?q6f_1`,
-2018-19 / 2019-20 `s5?q06f_1_<slot>`); NA in 2005-06 to 2011-12; served as
-recorded. 156,351 rows both sides; every other column frame-equal.
+2018-19 / 2019-20 `s5?q06f_1_<slot>`); NA in 2005-06 to 2011-12. Served as
+recorded, the 12 impossible values included (ruling on Q3). 156,351 rows
+both sides; every other column frame-equal.
 
 **#2183 -- people_last7days is person-level work (BREAKING).**
-`people_last7days` now serves `wage_work`, `SOB_work`, `farm_work`,
-`working_age` (nullable booleans) per person at `(t, i, pid)` from GSEC8
-(GSEC7 7A in 2005-06), like the other ISA countries; `Feature` includes
-Uganda and serializes. The household counts are `members_present_last7days`,
-frame-equal to the old table (with and without `market='Region'`).
+`people_last7days` now serves `wage_work`, `SOB_work` (Q6 or Q8),
+`farm_work` and `working_age` (nullable booleans) per person at
+`(t, i, pid)` from GSEC8 (GSEC7 7A in 2005-06), like the other ISA
+countries. A skipped question is NA, never False. `working_age` means
+eligible for this country's module (the form's floor, 5 then 10), not one
+age across countries. `Feature('people_last7days')` includes Uganda (its
+99,578 rows equal the country call) and serializes. The household counts
+are `members_present_last7days`, frame-equal to the old table (with and
+without `market='Region'`). A cache warmed at base serves the new table.
 
-Release note: see the ledger's "Release note (breaking)".
+Release note (breaking): `Country('Uganda').people_last7days()` now returns
+person-level seven-day work -- `wage_work`, `SOB_work`, `farm_work` and
+`working_age`, nullable booleans, one row per person, index
+`(i, t, v, pid)` -- like the other ISA countries, and
+`Feature('people_last7days')` now includes Uganda. The household counts it
+used to return (`Men`, `Women`, `Boys`, `Girls`) are
+`members_present_last7days()`, with the same values.
 
-Measurements, hashes, tests and mutants:
-.coder/ledger/sweep-agw-uganda-20261221.md. Open questions: its §6 items
-Q1-Q8.
+Cold, private roots, base 8034b77db against the head: every Uganda table
+frame-equal except earnings, crop_production (+ harvest_year) and
+people_last7days, plus the new members_present_last7days. Hash probe:
+Uganda only (29 of 560 tables, 232 of 2,353 waves). Tests, mutants,
+merged-tree tests and the rulings: .coder/ledger/sweep-agw-uganda-20261221.md.
 
-#2182 is "Addresses": ledger §6 Q1 recommends changing the committed rule
-for 2013-14 children. #2230 is "Addresses": the 2019-20 5A part-harvest
-slots (`_11` / `_21`) stay unread under the #647 ruling, so a part-harvest's
-year is not served.
+#2182 and #2230 are "Addresses": the ledger drafts residual issues for the
+members GSEC8 omits (Q2, Q4) and the 2019-20 `s8q78` amounts, and the
+2019-20 5A part-harvest slots (`_11` / `_21`) stay unread under the #647
+ruling, so a part-harvest's year is not served.
 
-Follow-up once framework-small (#2184) lands: add Uganda to
-`ISA_FLAG_COUNTRIES` in tests/test_gh2184_work_flag_dtype.py (its comment
-says Uganda serves no flags).
+Follow-ups: once #2235 merges, add Uganda to `ISA_FLAG_COUNTRIES` in
+tests/test_gh2184_work_flag_dtype.py and reword that PR's `working_age`
+note to "eligible for this country's module". Hours and industry for
+Uganda, and whether disjunctions such as `SOB_work` should be registered
+derivations, are drafted as issues in the ledger. The Tanzania
+`people_last7days` comment fix waits for the next Tanzania re-warm.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
