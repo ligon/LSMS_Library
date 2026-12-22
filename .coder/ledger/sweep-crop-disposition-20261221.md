@@ -211,10 +211,10 @@ are listed as deferred under #2015 in the PR body; Q8 is a statement.
 6. **Which uses a wave asks** is said in data_scheme.yml / CONTENTS.org, not in the
    frame: a use not asked has no row. (a) keep; (b) an `attrs` record per wave carried
    through `Feature()` (`feature._ATTRS_CARRIERS`). Recommend (b) later; it is read-path
-   only.
+   only. **Filed as #2264** (the coordinator, 2026-12-22).
 7. **Site Q** does not screen `crop_disposition.Quantity`. Recommend adding it to
    `quantity_audit._SCREENED_COLUMNS` on a `(t, use, u, j)` ladder in a follow-up
-   (read path, 0 hashes).
+   (read path, 0 hashes). **Filed as #2263** (the coordinator, 2026-12-22).
 8. **`Value` is monetary**, so `Feature()` adds a `currency` index level (as for every
    monetary table). Stated, not a question, unless the maintainer wants the sale value
    off this table.
@@ -307,7 +307,7 @@ are listed as deferred under #2015 in the PR body; Q8 is a statement.
    a defect of this table (it serves the lines as the file holds them); a question for
    Ethiopia's crop_production owner whether W1 section 9 misses those crops (a
    different reference period for section 11 stock, or a filter). Not investigated
-   further here.
+   further here. **Filed as #2265** (the coordinator, 2026-12-22).
 ---
 ### Measurements
 
@@ -765,6 +765,33 @@ config tier runs on that merge (above). Sweep branches:
   metrology), `framework-20261220` (its ledger and AGENTS.md against development; its
   Ethiopia CONTENTS.org against #2244's entries, not this branch's).
 
+### Round 3: review `58da7e3b` (REQUEST_CHANGES on `79d073d93`)
+
+Exit condition: tests that kill the reviewer's three new mutants (mA, mB, mC). The
+maintainer made #2015 a priority on 2026-12-22: this PR merges ahead of crop-kg #2261,
+and round 3 is kept to tests and text, plus finding 5's one rule (asked for by the
+coordinator, frame-equal on all three countries).
+
+**Merges.** `c14371ce0` merges GitHub development `568143654`; `c1a5377e3` merges
+`dd2ed12a0` (#2244 merged into development; this branch already held its head
+`59a212741`, so the merge changes no file: its tree equals `bd3bd97e3`'s).
+
+**Follow-up after #2260 merges** (finding 3): narrow `I5_ALLOWED["Burkina_Faso"]` to
+`{0}` and `KG_ON_DERIVED["Burkina_Faso"]` to `{(3952, 1229)}` in
+`tests/test_crop_disposition.py`, so a return to the pre-withhold numbers fails. Both
+pins accept both sides of the withhold until then (measured in round 2, and by the
+reviewer: head 3,955 / 1,231 / I5 3; with #2260 3,952 / 1,229 / I5 0).
+
+**Merge note** (finding 4; `git merge-tree --write-tree` at `c1a5377e3`, fetched
+2026-12-22): crop-kg (PR #2261, head `8d40ea702`) conflicts with this branch in THREE
+files, `Mali/_/CONTENTS.org`, `Burkina_Faso/_/CONTENTS.org` and
+`Ethiopia/_/CONTENTS.org`. In each, both branches append an entry after the last line
+of their merge base `31eea084a` (Mali 5,970, Burkina Faso 5,804, Ethiopia 6,365), so
+every conflict is one end-of-file hunk: keep both (concatenate). crop-kg's other Mali
+hunk (after line 5,015) and #2244's Ethiopia hunks auto-merge. Clean: GitHub
+development `dd2ed12a0`, #2260 `17fc3692f`, #2244 `59a212741`. Since this PR merges
+first, crop-kg resolves the three by concatenation.
+
 ### Uganda #2108: orientation (measured 2026-12-21; nothing built, by the coordinator's order)
 
 Cold, private roots, at `d8442b649`: `ug_probe.py` (step `cdb-ug-probe`) and `ug_dup.py`
@@ -872,13 +899,16 @@ says what the file holds (`reported`, `gate-no` served as Quantity 0, `gate-yes-
   suffix on its 6 records, said in CONTENTS and that PR's body); EHCVM 2018-19 the one
   after.
 
-**Deferred under #2015** (not in this PR, each with its ledger question):
-- Site Q coverage of `crop_disposition.Quantity` (§6 Q7: `quantity_audit._SCREENED_COLUMNS`
+**Deferred under #2015** (not in this PR; each filed):
+- #2263: Site Q coverage of `crop_disposition.Quantity` (`quantity_audit._SCREENED_COLUMNS`
   on a `(t, use, u, j)` ladder; read path, 0 hashes).
-- An `attrs` carrier through `Feature()` for which uses a wave asks (§6 Q6). Ethiopia's
+- #2264: an `attrs` carrier through `Feature()` for which uses a wave asks. Ethiopia's
   per-wave diagnostics (`records`, `records_answering`, `stray_units_behind_gate_no`,
   `repeated_lines`) are lost at its five-wave concat, as documented in the module and
-  CONTENTS.
+  CONTENTS; #2264 can carry them too.
+- #2265 (Ethiopia, not a deferral of #2015): 3,536 section 11 sold-"No" lines (3,326 in
+  2011-12) whose household-crop has no crop_production row; served here as the file
+  holds them, a question for crop_production's section 9.
 
 **Round 2** (review `ad48e421`, REQUEST_CHANGES on `7cdf5c480`):
 
@@ -919,7 +949,7 @@ Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 ---
-### Draft residuals (unposted)
+### Residuals (items 3, 3b and §6 Q17 FILED by the coordinator on 2026-12-22: #2263, #2264, #2265; the rest unposted)
 
 1. **#2125 comment.** "Section 11's realized uses are served by `crop_disposition`
    (PR ...). Not yet: the shares (W1-W3 Q22 of production, W4/W5 Q27 of the current
@@ -954,8 +984,8 @@ Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
    > unit is not the harvest's, and the one W4 `Leafy Greens` cell where two codes fold
    > onto one crop (15 vs 16).
 
-3. **New issue: Site Q for crop_disposition.Quantity** (§6 Q7; deferred under #2015 in
-   the PR body).
+3. **FILED as #2263.** **New issue: Site Q for crop_disposition.Quantity** (§6 Q7;
+   deferred under #2015 in the PR body). The draft as handed over:
 
    > Title: Site Q: screen crop_disposition's amounts
    >
@@ -967,8 +997,8 @@ Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
    > 0 hashes by CLAUDE.md's Site Q measurements.  Report the firing per country before
    > landing, as #857 did.
 
-3b. **New issue: an `attrs` carrier for the uses each wave asks** (§6 Q6; deferred under
-   #2015 in the PR body).
+3b. **FILED as #2264.** **New issue: an `attrs` carrier for the uses each wave asks**
+   (§6 Q6; deferred under #2015 in the PR body). The draft as handed over:
 
    > Title: crop_disposition: say through Feature() which uses each wave asked
    >
