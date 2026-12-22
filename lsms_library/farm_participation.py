@@ -6,9 +6,11 @@ question, index ``(t, i, activity, reference, instrument, visit)``; ``v`` is
 joined from ``sample()`` at read time and never written here.
 
 Build side -- imported by each participating wave's
-``{wave}/_/farm_participation.py``, so its closure is in that wave's
-framework fingerprint (every table of the wave, and so of its country) and an
-edit here re-warms exactly the participating countries:
+``{wave}/_/farm_participation.py`` (Malawi, Burkina Faso) or, where the wave
+is built on the YAML path, by its ``{wave}/_/mapping.py`` table hook (Mali
+2021-22, ruling Q10 (d)), so its closure is in that wave's framework
+fingerprint (every table of the wave, and so of its country) and an edit here
+re-warms exactly the participating countries:
 
 - :class:`Screen`, :class:`Source`, :class:`Question` describe a wave;
 - :func:`read_screen` reads one source file with its value labels;
