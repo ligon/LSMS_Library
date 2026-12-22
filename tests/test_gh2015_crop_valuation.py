@@ -300,6 +300,26 @@ def test_section_12_sales_donate_and_add_no_rows():
     assert value(alone, 'h1', 'consumed', crop='Avocado')['valuation_withheld'] == 'no_sale_of_crop'
 
 
+class EthiopiaWhoseReadFails(EthiopiaLike):
+    """crop_production cannot be read (a missing blob, a strict lever)."""
+
+    def crop_production(self, waves=None):
+        self.asked.append(waves)
+        raise FileNotFoundError('crop_production blob not held')
+
+
+def test_a_failed_donor_read_raises_and_is_not_read_as_no_donors():
+    """A failure must not read as absence (GH #1546): when the donor table
+    cannot be read, the valued call fails; it does not go on without the
+    section 12 sales.  A call serving no donor wave never reads it."""
+    country = EthiopiaWhoseReadFails(None)
+    with pytest.raises(FileNotFoundError):
+        V.value_disposition(country, eth_frame([eth_row('h1', 'consumed', 3.0)]))
+    out = V.value_disposition(country, eth_frame([eth_row('h2', 'stored', 2.0, t='2018-19')]))
+    assert country.asked == [[E1]]
+    assert out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors'] is None
+
+
 def test_a_section_12_sale_site_q_flags_donates_nothing():
     cp = cp_frame(s12(35, price=10.0) + [dict(
         t=E1, i='hx', v='A', plot_id='Farm-level', j='Avocado', u='Kg',
