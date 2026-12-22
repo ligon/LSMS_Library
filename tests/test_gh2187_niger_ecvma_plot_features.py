@@ -2,8 +2,9 @@
 
 Ruling @ligon 2026-12-21 (P7 (a)): Niger's EHCVM area rule -- GPS where the
 parcel is flagged measured, else the farmer's estimate, then the (0, 1000] ha
-clamp -- with three changes: 999999 in either area is decoded as missing at
-the read (tier B, ``Niger/_/missing_codes.yml``); a GPS 0 on a parcel flagged
+clamp -- with three changes: 999999 in either area (and 2014-15's one GPS
+999998, ruled the same day) is decoded as missing at the read (tier B,
+``Niger/_/missing_codes.yml``); a GPS 0 on a parcel flagged
 measured is no reading; ``MeasuredArea`` and ``GPSMeasured`` are served beside
 ``Area``.  Passage 1 only, one row per parcel.
 
@@ -119,10 +120,11 @@ def test_clamp_applies_after_the_choice(niger):
     assert pd.isna(r["Area"]) and pd.isna(r["MeasuredArea"])
 
 
+@pytest.mark.parametrize("code", [999999, 999998])
 @pytest.mark.parametrize("column", ["est", "gps"])
-def test_an_undecoded_code_raises(niger, column):
+def test_an_undecoded_code_raises(niger, column, code):
     row = {"est": 5000, "gps": 8000}
-    row[column] = 999999
+    row[column] = code
     with pytest.raises(ValueError, match="did not fire"):
         _build(niger, [("1", 1, 1, 1, row["est"], row["gps"], 1)])
 
@@ -195,24 +197,45 @@ def test_registry_enrolls_every_visit_and_declares_no_absence():
     assert pf["GPSMeasured"] == {"type": "bool", "optional": True}
 
 
-def test_tier_b_decisions_decode_999999_in_all_four_fields():
+def _section_1_area_decisions():
     from lsms_library.missing_codes import load_decisions
     decisions = load_decisions(NIGER / "_" / "missing_codes.yml")
-    expected = {(f"{w}/{SOURCES[w][0]}", SOURCES[w][1][k])
-                for w in OLD for k in ("area_est", "area_gps")}
-    found = {(d.file, d.variable): d for d in decisions if (d.file, d.variable) in expected}
-    assert set(found) == expected
+    fields = {(f"{w}/{SOURCES[w][0]}", SOURCES[w][1][k])
+              for w in OLD for k in ("area_est", "area_gps")}
+    return fields, [d for d in decisions if (d.file, d.variable) in fields]
+
+
+def test_tier_b_decisions_decode_999999_in_all_four_fields():
+    fields, decisions = _section_1_area_decisions()
+    found = {(d.file, d.variable): d for d in decisions if 999999 in d.codes}
+    assert set(found) == fields
     for d in found.values():
         assert d.codes == (999999,) and d.tier == "B" and d.when is None
+        assert d.meanings == ("missing",)
         assert {"issue", "field-maximum", "mass-point"} <= {e["kind"] for e in d.evidence}
+
+
+def test_tier_b_decision_decodes_the_one_999998():
+    """Ruling 2026-12-21: 2014-15 AS01Q07's single 999,998 is missing.  Its own
+    entry, in that field only, without the mass-point evidence of 999999."""
+    _, decisions = _section_1_area_decisions()
+    (d,) = [d for d in decisions if 999998 in d.codes]
+    assert (d.file, d.variable) == (f"2014-15/{SOURCES['2014-15'][0]}", "AS01Q07")
+    assert d.codes == (999998,) and d.tier == "B" and d.when is None
+    assert d.meanings == ("missing",)
+    kinds = {e["kind"] for e in d.evidence}
+    assert {"issue", "field-maximum", "documentation"} <= kinds and "mass-point" not in kinds
+    # The decisions on these four fields are exactly five.
+    assert len(decisions) == 5
 
 
 # --------------------------------------------------------------------------
 # 3. the decode and the 2E correspondence (data-gated)
 # --------------------------------------------------------------------------
 
-#: Raw counts on the held files (native read): 999999 per field.
-NATIVE_CODES = {"as01q08": 114, "as01q09": 1610, "AS01Q06": 29, "AS01Q07": 286}
+#: Raw counts on the held files (native read), per field and code.
+NATIVE_CODES = {"as01q08": {999999: 114, 999998: 0}, "as01q09": {999999: 1610, 999998: 0},
+                "AS01Q06": {999999: 29, 999998: 0}, "AS01Q07": {999999: 286, 999998: 1}}
 
 #: Section 2E keys (crop_production's plot key) and how many Section 1 lacks.
 #: 2014-15 adds the split-off households (EXTENSION 2, GH #679).
@@ -243,8 +266,13 @@ def test_the_code_is_decoded_at_the_read(wave):
     decoded = _read(wave, rel)
     for key in ("area_est", "area_gps"):
         col = colmap[key]
-        assert int((pd.to_numeric(native[col]) == 999999).sum()) == NATIVE_CODES[col]
-        assert int((pd.to_numeric(decoded[col]) == 999999).sum()) == 0
+        for code, n in NATIVE_CODES[col].items():
+            assert int((pd.to_numeric(native[col]) == code).sum()) == n, (col, code)
+            assert int((pd.to_numeric(decoded[col]) == code).sum()) == 0, (col, code)
+        # The decode touches nothing else in the field.
+        kept = ~pd.to_numeric(native[col]).isin(list(NATIVE_CODES[col]))
+        assert pd.to_numeric(native[col])[kept].astype("float64").equals(
+            pd.to_numeric(decoded[col])[kept].astype("float64"))
 
 
 @pytest.mark.requires_s3

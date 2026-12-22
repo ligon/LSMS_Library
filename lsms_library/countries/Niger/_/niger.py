@@ -410,10 +410,11 @@ def plot_features_for_wave(t, source, colmap):
     return df
 
 
-#: ECVMA Section 1 code for an area nobody recorded (GH #2187).  Decoded to NA
-#: at the read as a tier-B decision (missing_codes.yml); reaching the builder
-#: means the decision did not fire.
-ECVMA_AREA_CODE = 999999
+#: ECVMA Section 1 codes for an area nobody recorded (GH #2187): 999999 in all
+#: four area fields, and the one 999998 in 2014-15's GPS reading (AS01Q07).
+#: Decoded to NA at the read as tier-B decisions (missing_codes.yml); reaching
+#: the builder means a decision did not fire.
+ECVMA_AREA_CODES = (999999, 999998)
 
 #: AreaUnit for an ECVMA parcel: both Section 1 areas are asked in m^2.
 ECVMA_AREA_UNIT = 'square metres'
@@ -432,8 +433,8 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     Niger's EHCVM area rule (:func:`plot_features_for_wave`), with the three
     changes ruled for #2187 (@ligon 2026-12-21, option (a)):
 
-    - 999999 in either area is missing.  The read decodes it (tier B); a
-      999999 that reaches this function RAISES.
+    - 999999 in either area is missing, as is 2014-15's one GPS 999998.  The
+      read decodes them (tier B); either code reaching this function RAISES.
     - A GPS reading of 0 on a parcel flagged measured is no reading, so
       ``Area`` falls back to the farmer's estimate there.
     - ``MeasuredArea`` (the GPS reading alone, hectares; NA where the parcel is
@@ -464,9 +465,10 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
     gps = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
     for name, values in (('area_est', est), ('area_gps', gps)):
-        if (values == ECVMA_AREA_CODE).any():
-            raise ValueError(f'{t} plot_features: {c[name]} still holds the code '
-                             f'{ECVMA_AREA_CODE}; the tier-B decision did not fire')
+        for code in ECVMA_AREA_CODES:
+            if (values == code).any():
+                raise ValueError(f'{t} plot_features: {c[name]} still holds the code '
+                                 f'{code}; the tier-B decision did not fire')
     flag = pd.to_numeric(src[c['gps_measured']], errors='coerce').astype('Int64')
     gps_measured = flag.map({1: True, 2: False}).astype('boolean')
 

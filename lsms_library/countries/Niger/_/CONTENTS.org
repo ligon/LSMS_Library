@@ -5625,8 +5625,26 @@ which no longer declares =absent_physical_waves=.
   172 in 2014-15.  =Area= takes the estimate there.  A positive reading on a
   parcel flagged unmeasured (64 and 105) is not used, as in EHCVM.
 - *One 999,998 in 2014-15 =AS01Q07=*, on a parcel flagged measured whose
-  estimate is 80,000 m^2.  Not ruled; served as recorded, =Area= 99.9998 ha.
-  Open question in the lane ledger.
+  estimate is 80,000 m^2 (GRAPPE 176, MENAGE 3, field 2, parcel 1).  Ruled the
+  same day ("Decode the 2014-15 parcel recorded as 999,998 m^2 as missing"):
+  its own tier-B decision decodes it at the read, so =Area= takes the estimate
+  (8 ha) and =MeasuredArea= is NA, where the reading had been served as
+  99.9998 ha.  The evidence is the data's, not a document's: the releases
+  write "don't know" as a "...98" code beside "...99" for missing (2011-12
+  value labels 98, 9998 and 9,999,998 'ne sait pas'); in this same file
+  =AS01Q20= and =AS01Q21= (sale and rental value) hold 999,998 on 70 and 62
+  rows beside 9,999,998 and 99,999,998; and 2011-12's other m^2 area,
+  =as02aq05=, holds 999,998 on 24 rows beside 999,999 on 40.  The triage's
+  citation of the enumerator manual (p. 71) for the code does not hold: the
+  manual documents Q1.8 and Q1.9 in m^2 and prints no code.  No other parcel
+  carries a value near it: below 999,998 the GPS fields' next values are
+  989,862 (2014-15) and 983,989 (2011-12), each once, and neither estimate
+  field holds 999,998.
+- *999 m^2 in 2014-15 =AS01Q07=, 39 parcels*: a mass point (values 980 to
+  1,020 otherwise occur at most once each; 2011-12's GPS field holds no 999).
+  38 of the 39 are flagged unmeasured, so the rule never reads them; one is
+  flagged measured and is served as a 0.0999 ha reading.  Not ruled; served
+  as recorded (open question in the lane ledger).
 
 *The rule* is EHCVM's (=niger.py:plot_features_for_wave=) with the three
 ruled changes: =Area= is the GPS reading where the parcel is flagged measured
