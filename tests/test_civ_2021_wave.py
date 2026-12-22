@@ -547,15 +547,18 @@ class TestServed:
         s16c = self._harvest_rows()
         s16d = self._records()
         sales = s16d[(s16d["s16dq05a"] > 0) | (s16d["s16dq06"] > 0)]
-        assert len(sales) == 8467 and not s16d.duplicated(["grappe", "menage", "s16dq01"]).any()
+        # 8,467 before GH #2161 decoded s16dq05a (2026-12-21): E2_703007's cotton sale
+        # recorded 9,999 sold for 9,999, both decoded, so it is no longer a sale.
+        assert len(sales) == 8466 and not s16d.duplicated(["grappe", "menage", "s16dq01"]).any()
         cp = _served("crop_production")
         assert cp.index.is_unique
         plots = cp[cp.index.get_level_values("plot_id") != "Farm-level"]
         assert len(plots) == len(s16c) == 21736
         assert cp["Value_sold"].astype(float).sum() == pytest.approx(sales["s16dq06"].sum())
         assert cp["Quantity_sold"].astype(float).sum() == pytest.approx(sales["s16dq05a"].sum())
-        # GH #2161 (2026-12-21): s16dq06 = 9,999 is decoded at the read (6 sales).
-        assert cp["Value_sold"].notna().sum() == sales["s16dq06"].notna().sum() == len(sales) - 6
+        # GH #2161 (2026-12-21): s16dq06 = 9,999 is decoded at the read (6 records; one of
+        # them, E2_703007's, also decoded its quantity and is not a sale).
+        assert cp["Value_sold"].notna().sum() == sales["s16dq06"].notna().sum() == len(sales) - 5
 
     def test_a_sale_is_on_its_single_row_or_on_one_farm_level_row(self):
         s16c = self._harvest_rows()
@@ -570,7 +573,8 @@ class TestServed:
         farm = cp[(cp["plot_id"] == "Farm-level")
                   & (cp["Value_sold"].notna() | cp["Quantity_sold"].notna())]
         assert len(farm) == (count > 1).sum() == 792
-        assert _keyed(cp, "hh-crop-sale-single-row").sum() == (count == 1).sum() == 7675
+        # 7,675 before GH #2161 decoded E2_703007's 9,999 cotton sale (a single-row sale).
+        assert _keyed(cp, "hh-crop-sale-single-row").sum() == (count == 1).sum() == 7674
         assert (count == 0).sum() == 0
 
     def test_the_recorded_harvest_is_served_as_recorded_under_the_window_key(self):
@@ -599,9 +603,22 @@ class TestServed:
                                        unitless=("u", lambda u: u.isna().any()))
         pairs = stated.join(facts, how="inner")
         qualify = pairs[(pairs["units"] == 1) & ~pairs["unitless"] & ~pairs["open"] & ~pairs["rec"]]
+        # GH #2161 (2026-12-21): a disposition of 9,999 is decoded at the read, and a pair
+        # with a decoded operand gets no total, because the sum of the rest would leave
+        # out a part the household reported.  The stored codes, read natively:
+        native = get_dataframe(ROOT / "s16d_me_civ2021.dta", convert_categoricals=False,
+                               missing_codes=False)
+        native = native[native["s16dq01"].notna()]
+        operands = native[[f"{v}a" for v in ("s16dq02", "s16dq03", "s16dq05", "s16dq13")]]
+        coded = native[operands.eq(9999).any(axis=1)]
+        coded = pd.MultiIndex.from_arrays([coded["grappe"], coded["menage"], coded["s16dq01"]])
+        refused = qualify.index.isin(coded)
+        assert len(coded) == 9 and refused.sum() == 3
+        qualify = qualify[~refused]
         cp = _served("crop_production").reset_index()
         derived = cp[_keyed(cp, "harvest-from-dispositions")]
-        assert len(derived) == len(qualify) == 8932
+        # 8,932 at base, where a 9,999 entered the sum as recorded.
+        assert len(derived) == len(qualify) == 8930
         assert derived["Quantity"].astype(float).sum() == pytest.approx(qualify["total"].sum())
         farm = derived[derived["plot_id"] == "Farm-level"]
         assert len(farm) == (qualify["lines"] > 1).sum() == 556
