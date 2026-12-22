@@ -27,12 +27,17 @@ def _fresh_specs():
 
 
 def test_only_the_exact_maximum_is_listed():
+    # The file's other decision, p14a03 (years of possession) = 99, is the
+    # asset-age ruling of 2026-12-22 (tests/test_gh2161_census_code_values.py).
     spec = mc.country_specs('Guatemala')[FILE]
-    assert [(d.variable, sorted(d.codes)) for d in spec.decisions] == [('p14a05', [CODE])]
+    assert sorted((d.variable, sorted(d.codes)) for d in spec.decisions) == [
+        ('p14a03', [99]), ('p14a05', [CODE])]
     raw = pd.DataFrame({'p14a05': pd.array([CODE, 10_000, 100_000, 999_998, 9_999, 99_999],
-                                           dtype='float32')})
+                                           dtype='float32'),
+                        'p14a03': pd.array([5, 99, 10, 98, 1, 50], dtype='float32')})
     out, _, _ = mc.decode(raw, 'Guatemala', FILE)
     assert out['p14a05'].isna().tolist() == [True, False, False, False, False, False]
+    assert out['p14a03'].isna().tolist() == [False, True, False, False, False, False]
 
 
 @pytest.mark.requires_s3
