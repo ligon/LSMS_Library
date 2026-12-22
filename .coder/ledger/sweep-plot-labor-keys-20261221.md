@@ -45,7 +45,7 @@ no served value moving:
 | symbol | path | what it does | reuse / extend / new |
 |---|---|---|---|
 | `member_day_sum`, `gate_days`, `derivation_keys`, `plot_labor_inputs` (dispatcher), the three key constants | `lsms_library/labor_days.py` | the #2200 rules | reuse unchanged: Tanzania and Uganda import `derivation_keys` / `gate_days` / `GATE_ZERO` / `GATE_OVERRULED`, and `framework_imports_fingerprint` folds the closure of each imported name (`_build_registry._closure_parts`), so editing them would re-warm both countries |
-| new names in `labor_days.py` | same | `WORKERS_TIMES_DAYS`, `workers_times_days`, `line_keys`, `union_line_keys` | new; enter only the importing countries' fingerprints |
+| new names in `labor_days.py` | same | `WORKERS_TIMES_DAYS`, `workers_times_days`, `line_keys`, `union_line_keys`, `said_no_beside` | new; enter only the importing countries' fingerprints |
 | `union_keys`, `union_keys_by_group`, `MULTI_SEP` | `lsms_library/derivations.py` | key union on a sum (GH #871, #905) | reuse |
 | `call_inputs` | `lsms_library/derivations.py` | runs `inputs` under `missing_codes.native()`; a `country` parameter gets the country; `waves: all` + defaulted `wave` is called bare | reuse; the new entry is `waves: all` |
 | `Country.derivation_inputs` | `lsms_library/country.py` | passes `country=self.name` (`Burkina_Faso`), walks `i` with `state='raw'` | reuse |
@@ -73,9 +73,14 @@ Read in full before any edit (CONTENTS, including TODO/WAITING/LOGBOOK):
   (`eaci14_i`, `eaci17_i`, `ehcvm_household_ids`; GH #1494) because the id
   spaces collide. #2007: 11E.08 "Non ► Parcelle suivante", yet 1,510 Non rows
   carry a positive 11E.09 grid. Every EAC-I non-family grid asks "le nombre de
-  jours total effectué par ces personnes" under an "Effectif | Jours" (2014-15)
-  or "Effectif | Personnes-Jours" (2017-18) header, and the builders serve
-  Effectif x Jours. `_MALI_CROP_MAKE_DIGEST` pins Mali's Makefile in every
+  jours total effectué par ces personnes" under an "Effectif | Nbr jours" (2014-15
+  2B) / "Effectif | Jours" (2F), "Effectif | Nbres Pers-Jours" (2017-18 11E) or
+  "Effectif | Personnes-Jours" (7E) header, and the builders serve the product.
+  The EAC-I wave scripts read with labels (the gates come back "Oui" / "Non" /
+  "Manquant"); #2007's keys read them a second time as codes.
+  `plot_labor_finalize` blanks a summed line equal to an EAC-I code (99, 999,
+  ...) a second time, after the component masking: a genuine 99 person-day
+  line is served blank (observation, not changed here). `_MALI_CROP_MAKE_DIGEST` pins Mali's Makefile in every
   table's fingerprint: the Makefile is not touched here.
 - **Burkina Faso** — `plot_labor` is built for 2018-19 only, by a
   self-contained wave script (no `import niger`; the country module is not
@@ -199,9 +204,250 @@ Mali EAC-I (persons x days positive under a No):
 | B. workers-times-days, EHCVM hired + Mali 2017-18 (#2009, G9 Q1) | `896d4583b` | 116 passed (`plk-tB1`) | 16 passed (`plk-sB1`, incl. gh2009) |
 | B'. 7E heading quoted as printed (prose) | `4853a8c72` | -- | -- |
 | B2. workers-times-days, Mali 2014-15 (coordinator extension) | `ad22dddaf` | 115 passed (`plk-tB2`, `plk-tB2b` after the prose fix) | 12 passed (`plk-sB2`) |
+| C. rule (c) gate keys, Niger + Mali EHCVM (G8, keys only) | `28c0fa0eb` | 120 passed (`plk-tC1`) | 24 passed (`plk-sC1`, incl. gh2009) |
+| D. #2007 gate-overruled keys, Mali 2017-18 (G9 Q3) | `df28e3595` | 122 passed (`plk-tD2`) | 23 passed + the gate-label test 2 passed after a fix (`plk-sD1`, `plk-sD3`; 7E.04 / 7E.10 hold no No, so the label test now pins code 2 per file, not per gate) |
+| D'. call-site pins for D (a surviving mutant) + one docstring | `f503a0a60` | 26 passed in `test_plot_labor_keys_ehcvm.py` (`plk-mutD`) | -- |
 
 The served tier reproduces, from `derivation_inputs` alone, every served row
 carrying each key (both directions, values to 1e-9) and checks every served
 row with days in a modelled wave carries exactly the key the inputs give it.
 Tests run with `--dist=loadfile`, BLAS pinned, `LSMS_BUILD_WORKERS=1`, in
 step clones with the patch applied (`scripts-plk/plk_pytest.sh`).
+
+## §8 Cache hashes (`scripts-plk/hashprobe.py`, `hashcmp.py`; corpus-wide, private roots)
+
+Base `8034b77db` against code head `df28e3595`, and the positive control
+(head plus one no-op statement in `labor_days.line_keys`) against head:
+
+| | `Country._table_cache_hash` | `Wave._input_hash` | `build_transforms_fingerprint` | `framework_imports_fingerprint` |
+|---|---|---|---|---|
+| base -> head | **74 of 559**: Burkina Faso 25, Mali 24, Niger 25 (every table of the three) | **271 of 2,345**: Burkina Faso 75, Mali 96, Niger 100 (30 `None` both sides) | **0 of 45** | **2 of 38**: Mali, Niger |
+| head -> control | 74 of 559, the same three countries | 221 of 2,345: Burkina Faso 25, Mali 96, Niger 100 | 0 of 45 | 2 of 38: Mali, Niger |
+
+Tanzania and Uganda move in neither: the existing `labor_days` names they
+import are untouched, and the new names enter only the closures of the
+countries that import them. Burkina's control movement is its 2018-19 wave
+script (the only Burkina file importing `labor_days`), so 25 wave hashes, and
+its country module does not import `labor_days` (no `fwimp` move); base -> head
+moves all its waves because `burkina_faso.py` gained `plot_labor_inputs` (a
+`binp:` file of every wave). Cost: one cold re-warm of Mali, Burkina Faso and
+Niger, which G10 schedules before the release. Logs:
+`out/plk-logs/hash-{base,hD,ctl}.json`.
+
+`f503a0a60` (a test and one docstring in `labor_days.plot_labor_inputs`,
+which no country imports) moves nothing against `df28e3595`: 0 of 559, 0 of
+2,345, 0 of 45, 0 of 38 (`hash-hE.json`). The commits after it touch only
+CONTENTS and this ledger.
+
+## §9 Served frames, base against head (cold, private roots)
+
+`scripts-plk/plk_measure.py` builds every table of the country cold in the
+step's own data root and pickles it with its `attrs` and warnings;
+`plk_allcmp.py` compares base `8034b77db` (`out/plk-base-{ml,bf,ne}`) with code
+head `df28e3595` (`out/plk-hD-{ml,bf,ne}`, steps `plk-hD-*`); `plk_keys.py`
+counts the keys (`out/plk-logs/cmpD.log`, `keysD.json`).
+
+| country | tables | frame-equal | `plot_labor` |
+|---|---|---|---|
+| Mali | 23 | 22 | 73,465 rows both sides; equal once `Derivation` is dropped; `attrs` differ in `derivations` only; warnings equal |
+| Burkina Faso | 24 | 23 | 16,987 rows; same |
+| Niger | 24 | 23 | 53,041 rows; same |
+
+Every other table of the three countries is frame-equal, `attrs` and warnings
+included: Mali `assets`, `cluster_features`, `community_prices`,
+`crop_production`, `food_acquired`, `food_coping`, `food_expenditures`,
+`food_prices`, `food_quantities`, `food_security`,
+`household_characteristics`, `household_roster`, `housing`,
+`individual_education`, `interview_date`, `livestock`, `people_last7days`,
+`plot_features`, `plot_inputs`, `sample`, `shocks`, `subjective_well_being`;
+Burkina Faso the same list plus `months_food_inadequate`; Niger the same
+list less `food_coping`, plus
+`cultivation_records` and `farm_cost_operands`. No row anywhere carries a key
+with `PersonDays` NA.
+
+Served rows by wave, source and key (`+` joins two keys on a row; "unkeyed"
+rows have `PersonDays` NA unless stated):
+
+| country | wave | source | key | rows | person-days on those rows |
+|---|---|---|---|---|---|
+| Mali | 2014-15 | family | WTD | 9,617 | 1,086,589 |
+| | | hired | WTD | 2,826 (4 unkeyed, no days) | 108,368 |
+| | | other | WTD | 2,396 | 218,992 |
+| | 2017-18 | family | WTD | 24,038 | 6,781,102.5 |
+| | | hired | WTD | 6,733 | |
+| | | hired | GO+WTD | **2** | 139 |
+| | | other | WTD | 4,929 | |
+| | | other | GO+WTD | **1,512** | 632,874.2 |
+| | 2018-19 | family | MDS | 7,003 | 625,376 |
+| | | hired | WTD | 4,567 | 369,759 |
+| | 2021-22 | family | MDS | 6,343 | 568,549 |
+| | | hired | WTD | 3,495 | 219,333 |
+| Burkina Faso | 2018-19 | family | MDS | 12,368 | 1,500,898 |
+| | | hired | WTD | 4,619 | 234,919 |
+| Niger | 2011-12 | family | MDS | 6,521 | 347,345 |
+| | | hired | MDS | 1,702 | 23,823 |
+| | | hired | GZ | 4,859 | 0 |
+| | | other | MDS | 983 | 9,363 |
+| | | other | GZ | 5,577 | 0 |
+| | | other | unkeyed, **with** days | 1 | 0 (the Q2 No-wins line) |
+| | 2014-15 | family | MDS | 5,315 | 382,105 |
+| | | hired | MDS | 1,549 | 25,566 |
+| | | hired | GZ | 3,761 | 0 |
+| | | other | MDS | 783 | 10,273 |
+| | | other | GZ | 4,527 | 0 |
+| | 2018-19 | family | MDS | 6,518 | 422,499 |
+| | | hired | WTD | 2,939 | 127,432 |
+| | 2021-22 | family | MDS | 5,662 | 378,912 |
+| | | hired | WTD | 2,344 | 79,068 |
+
+MDS `::plot_labor::member-day-sum`, WTD `::plot_labor::workers-times-days`,
+GZ `::plot_labor::gate-zero`, GO `::plot_labor::gate-overruled`. Person-days
+are the served row's whole sum (Mali EAC-I sums both passages into one row,
+so a GO row's 632,874.2 includes post-harvest days; the 1,510 post-planting
+11E.08 lines themselves carry 328,030.2). Mali's 1,514 GO rows are exactly
+the 1,514 contradicting source lines (1,510 + 4): no two fell into one served
+row. GO is 0 in Niger and in Mali EHCVM (the interview skips a grid after a
+No); Burkina carries no gate key (not in G8).
+
+`attrs['derivations']` on the served frame (rows per key): Mali WTD 60,115,
+MDS 13,346, GO 1,514; Burkina Faso MDS 12,368, WTD 4,619; Niger MDS 29,033,
+GZ 18,724, WTD 5,283, GO 0 (listed at 0: Niger is in the entry's
+`countries`, no row carries it).
+
+**Observation, not changed here (pre-existing):** `mali.plot_labor_finalize`
+blanks a split whose summed person-days equal a value of `_LABOR_SENTINELS`,
+after the scripts have already masked the component cells, so a genuine sum
+of 99 is served blank: 13 splits in 2014-15 (12 family, 1 other) and 148 in
+2017-18 (141 family, 4 other, 3 hired), every one at 99
+(`scripts-plk/plk_sent.py`, `out/plk-logs/sent.json`). A blanked split adds
+no key, so the keys stay consistent with the served sums.
+
+`ll.derivations()` at `f503a0a60` (`out/plk-logs/regs.log`) lists the four
+`plot_labor` entries with `countries`: gate-overruled Mali, Niger, Tanzania,
+Uganda; gate-zero Niger, Tanzania, Uganda; member-day-sum Burkina_Faso, Mali,
+Niger, Tanzania, Uganda; workers-times-days Burkina_Faso, Mali, Niger.
+`derivation_inputs` is exercised by the served tier for every (country, key)
+pair, both directions.
+
+## §10 Mutants (`scripts-plk/plk_mutants.py`; one snippet replaced, its tests run, the file restored)
+
+Data-free tier, `out/plk-logs/mutants.json` and `mutants-D.json`; served tier
+(`requires_s3`, cold in the step's root), `mutants-S.json`, `-S1b`, `-S4`:
+
+| item | mutant | killed by |
+|---|---|---|
+| A | `union_line_keys` drops the all-gate-zero rule | 2 tests |
+| A | `line_keys` keys unserved lines | 1 |
+| A | Burkina family lines unstamped | 1 |
+| A | Mali `plot_labor_finalize` drops the keys | 1 |
+| A | Niger ECVMA No-wins lines keyed as sums | 1 |
+| B | Niger EHCVM hired unstamped | 1 |
+| B | `workers_times_days` sums an all-NA line to 0 | 1 |
+| B | WTD registered for Tanzania too | 1 |
+| B2 | one Mali 2014-15 piece unkeyed | 1 |
+| C | Niger ECVMA gate zero dropped | 2 |
+| C | `said_no_beside` ignores the amounts | 3 |
+| C | Mali EHCVM family gates on the wrong phase grids | 1 |
+| C | Niger EHCVM hired gate-overruled unstamped | 1 |
+| C | gate-zero unscoped from Niger in `derivations.yml` | 1 |
+| D | any No overrules (`said_no_beside` without amounts) | 1 |
+| D | 7E.06 / 7E.12 grids swapped at the call site | **survived** the helper test; killed after `f503a0a60` by the call-site test, and in the served tier |
+| D | post-planting mutual aid checked against the hired gate | 1 (call-site test) |
+| D | Mali 2017-18 gate-overruled unstamped | 1 |
+| served | Niger inputs read the post-planting file only | 4 errors (the model cannot be built: `KeyError` on the post-harvest `_summed` columns) |
+| served | Niger inputs keep 99 / 999 in `<name>_summed` | 2 failed ("46 member-day-sum rows not served") |
+| served | Mali 2017-18 PH grids swapped | 1 failed |
+| served | Mali 2017-18 GO unstamped | 1 failed |
+
+23 of 23 killed at `f503a0a60`; one (the call-site swap) only after the
+test that commit adds.
+
+## §11 Merge-tree (`git merge-tree --write-tree`, 2026-12-21)
+
+Clean (exit 0, no conflicts) against GitHub development `386659e7c` (fetched
+2026-12-21; base `8034b77db` is its ancestor) and against every
+`origin/sweep/*` branch not merged into it that touches any file of this
+diff: agw-consumption, agw-docs, agw-ehcvm-malawi, agw-nigeria-niger,
+agw-uganda, cache-20261220, crop-disposition, crop-kg, ehcvm-b-20261220,
+ethiopia-followup, framework-20261220, framework-g123, framework-g13-fix,
+framework-small, mali-sex-2168, missing-code-decisions,
+tanzania-nps-plots. Re-run at the ledger commit (below).
+
+## §12 Draft PR body (NOT posted; the coordinator opens the PR)
+
+Title: plot_labor: registry keys for Mali, Burkina Faso and Niger (release hold G10)
+
+````markdown
+**On the release hold (G10).** Keys only: no served value moves. Every
+`plot_labor` frame of Mali, Burkina Faso and Niger gains a `Derivation`
+column and an `attrs['derivations']` record; every other table of the three
+countries is frame-equal, cold, base against head. Cost: one cold re-warm of
+the three countries (74 of 559 table hashes, all theirs).
+
+### What it does
+
+| commit | ruling | change |
+|---|---|---|
+| `3d5a2e4d8` | G9 Q5 / U3 (#2142) | `::plot_labor::member-day-sum` on rows summed from per-member or per-category day cells (Mali and Niger EHCVM family, Burkina 2018-19 family, Niger ECVMA); `plot_labor_inputs(wave=None)` in each country module |
+| `896d4583b`, `4853a8c72` | G9 Q1 (#2009) | new framework entry `::plot_labor::workers-times-days` (workers x days) naming its conflict with the printed forms, which ask for the category's TOTAL days; stamped on EHCVM hired rows (all three countries) and every Mali EAC-I 2017-18 row with days |
+| `ad22dddaf` | coordinator extension of G9 Q1 | the same key on Mali EAC-I 2014-15: its questions are worded as 2017-18's, its headings ("Nbr jours", "Jours") are not; own commit, revertable alone |
+| `28c0fa0eb` | G8 (keys only) | rule (c) gate keys: Niger ECVMA `gate-zero` on lines a No sets to 0 over blank cells; `gate-overruled` wired for Niger and Mali EHCVM (holds 0 rows: the interview skips a grid after a No) |
+| `df28e3595`, `f503a0a60` | G9 Q3 (#2007) | Mali EAC-I 2017-18 keeps serving the 11E.09 grid; the 1,514 lines whose positive persons x days follow their block gate's "Non" carry `gate-overruled` (1,510 post-planting 11E.08, 4 post-harvest) |
+
+### Measured (cold, private roots, base `8034b77db` against head)
+
+- Mali 22 of 23 tables, Burkina Faso 23 of 24, Niger 23 of 24 frame-equal,
+  `attrs` and warnings included. `plot_labor` equal once `Derivation` is
+  dropped (73,465 / 16,987 / 53,041 rows); `attrs` differ in `derivations`
+  only. No key sits on a row with `PersonDays` NA.
+- Served rows per key: Mali workers-times-days 60,115, member-day-sum 13,346,
+  gate-overruled 1,514 (all 2017-18; `+`-joined with workers-times-days);
+  Burkina member-day-sum 12,368, workers-times-days 4,619; Niger
+  member-day-sum 29,033, gate-zero 18,724, workers-times-days 5,283,
+  gate-overruled 0. Per wave and source: ledger §9.
+- `ll.derivations()` lists the four entries with their countries;
+  `derivation_inputs` reproduces every keyed served row in both directions
+  (served tier).
+- Hashes (corpus): `Country._table_cache_hash` 74 of 559 (Burkina Faso 25,
+  Mali 24, Niger 25), `Wave._input_hash` 271 of 2,345, `build_transforms_fingerprint`
+  0 of 45, `framework_imports_fingerprint` 2 of 38 (Mali, Niger). Tanzania and
+  Uganda do not move: no existing `labor_days` name changed. Positive control
+  (a no-op in `labor_days.line_keys`) moves the same three countries only.
+- Tests: data-free tier 122 passed; served tier passed per item (ledger §7).
+  23 mutants, all killed (ledger §10).
+- Merge-tree clean against development `386659e7c` and 17 open sweep branches.
+
+### Open for the maintainer
+
+- **Q2.** Niger 2011-12 post-planting 2A.26a: one No beside 1 recorded day is
+  still served 0 by "the No wins" and carries no key. Rule (c) would serve the
+  day, keyed `gate-overruled` (1 row, 1 day). Recommendation: apply rule (c).
+- **Q3.** Add gate-zero rows, or leave them out? The EHCVM builders serve no
+  row for a parcel whose three phase gates are all No (Mali 306 family /
+  2,756 non-family parcels in 2018-19, 288 / 3,143 in 2021-22; Niger 166 /
+  3,745 and 65 / 3,383). Left out here (G8, keys only).
+
+### Observation (pre-existing, not changed)
+
+`mali.plot_labor_finalize` blanks a summed EAC-I line equal to a sentinel:
+13 lines in 2014-15 and 148 in 2017-18, every one a genuine sum of 99.
+
+Addresses #2007: the 1,514 contradicting lines are keyed `gate-overruled`
+and `Effectif x Pers-Jours` is registered (workers-times-days). Remaining:
+whether the contradicting rows are mutual aid at all. #2007's own count has
+1,045 / 337 / 166 of them also carrying a positive third-column amount that
+looks like pay (field alignment, not established).
+
+Addresses #2009: workers x days is registered with its conflict with the
+printed form, and the EHCVM family rows carry member-day-sum. Remaining: the
+2014-15 extension is the coordinator's, not the ruling's (its headings
+differ from 2017-18's); confirm or revert `ad22dddaf`.
+
+Addresses #2142: Mali, Burkina Faso and Niger are listed, stamped and have
+readers. Remaining: the ten other countries with `plot_labor` (Benin,
+CotedIvoire, Ethiopia, GhanaLSS, GhanaSPS, Guinea-Bissau, Malawi, Nigeria,
+Senegal, Togo), each at its own re-warm; which of them sum day cells is not
+established here.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````

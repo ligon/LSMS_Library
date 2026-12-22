@@ -1698,8 +1698,9 @@ non-family category, over three phases.  EAC-I's gates ("did you use this labour
 value labels, and the wave scripts read with labels, so the registry reads the gates again as
 codes (1 Oui, 2 Non, 9); no persons, days or pay cell carries a label (measured: the two reads
 give the same numbers).  =plot_labor_finalize= masks the sentinels (99, 999, ...) twice: on each
-cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked; a blanked
-line adds no key.
+cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked (13
+lines in 2014-15, 148 in 2017-18, every one at 99: =scripts-plk/plk_sent.py=; a pre-existing
+defect, not changed here); a blanked line adds no key.
 
 - *Member-day sums (ruling U3 / Q5, GH #2142).*  Every EHCVM =family= row carries
   =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
@@ -1743,7 +1744,11 @@ line adds no key.
   The script reads the gates a second time as codes (=convert_categoricals=False=; the first
   read labels them "Oui" / "Non" / "Manquant") and asserts the two reads align row for row.
   1,510 post-planting lines (11E.08) and 4 post-harvest ones (7E.06 1, 7E.08 2, 7E.12 1) carry
-  it; no 2014-15 block holds such a line, and its script has no gate check.
+  it, served as 1,514 rows (1,512 =other=, 2 =hired=, each also keyed workers-times-days; no
+  two fell into one row); no 2014-15 block holds such a line, and its script has no gate check.
+  Still open from #2007's report (its count, not re-measured here): 1,045, 337 and 166 of the
+  contradicting slots (a, b, c) also hold a positive third-column amount, which looks like pay,
+  so whether these rows are mutual aid at all (field alignment) is not established.
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
