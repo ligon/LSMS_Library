@@ -257,6 +257,12 @@ PASSED.
   large and tiny rates, the 2018-19 validation, `labor` per wave (rows,
   rates, units, keyed rows, the 1,081 recomputed estimates), and the four
   `derivation_inputs` (862 / 48 / 185 households, disjoint; 7,687 hour rows).
+- Held, added after review (`7081d8161`): each key's inputs JOIN its served
+  rows. The `(t, i)` set of the set-rate-estimate inputs equals the served
+  2019-20 `earnings` rows whose `Derivation` carries that key, likewise for
+  partial-sum, and the `(t, i, pid)` set of the last-week-hours inputs
+  equals the `labor` rows carrying it (all `job = main`), after the
+  framework re-keys `i` through `updated_ids` on both sides.
 
 Runs (steps on n0226):
 
@@ -267,6 +273,9 @@ Runs (steps on n0226):
   `test_no_v_join_declarative`, `test_build_transform_hash`,
   `test_uganda_invariance`): 676 passed, 62 skipped (the invariance entries,
   in an empty root; they pass against the tip root, §5).
+- `7081d8161` (the review fixes): the two #2182 files and
+  `test_derivations.py`, 131 passed and 20 skipped without credentials, 151
+  passed with them, the new join test among them.
 
 **Mutants** (`scripts-agwu/wip/muter.json`, `mutfu.py`; tests run without
 credentials; the unmutated run passes): 24 of 25 killed, the 25th equivalent.
@@ -304,16 +313,29 @@ question, routing includes Q22 = 1, and a set-rate estimate requires Q22 = 1,
 so a gate-zero household can never carry an estimate. The guard is kept as
 belt-and-braces; no input distinguishes the two.
 
-**Merges.** `git merge-tree` of `72134a1a8` against GitHub development
-`b2b59c8f1` and the follow-up branch: clean. Against the 40 most recent
-remote branches: clean except six that already conflict with development
-itself (`agw-participation-note-20261221`, `feature/hierarchical-capeau-dercon`,
-`sue/isa-wave-columns-review-20261208`, three `ci/advisory-*` and two
-`review/1748-1763-*`), none in a file this branch changes except
-`ci/advisory-docs-fast-lane-20261130`, which conflicts with development in
-`Uganda/_/data_scheme.yml` already. Development since `e4b80dc3b` touches
-Uganda's `missing_codes.yml` (#2248), with no GSEC8 decision, so the counts
-hold on a merged tree. `git diff --check`: clean.
+**Merges.** The follow-up merged as #2269 (`5eaad6be3`) while this ran, so
+this branch's base is in development. `git merge-tree` of `7081d8161`
+against development `dec18ef52`: clean. The three files both sides changed
+auto-merge: `Uganda/_/CONTENTS.org`, `lsms_library/data_info.yml`, and
+`tests/fixtures/uganda_baseline.json` (which #2248 re-pinned for its food
+decode; the merge holds development's entries plus this branch's six, 65 in
+all). Against the 40 most recent remote branches: clean except ten that
+already conflict with development itself; of those, only
+`ci/advisory-docs-fast-lane-20261130` names a file this branch changes
+(`Uganda/_/data_scheme.yml`). `git diff --check`: clean.
+
+Measured on a local merge, `c5c62da62` = development `dec18ef52` +
+`7081d8161` (GitHub clone on the node, never pushed):
+
+- 14 affected test files with credentials: 686 passed.
+- A cold build of every Uganda table, compared with this branch's tip
+  build: `earnings`, `income` and `labor` are frame-equal, and so are 22
+  others. Five differ: `food_acquired`, `food_expenditures`,
+  `food_prices`, `nonfood_expenditures` and `plot_labor`, by 0 to 2 rows or
+  an NA mask. These are development's own #2248 decodes (food `CEB07 = 999`,
+  AGSEC3A codes), not this branch's.
+- `test_uganda_invariance.py` against that build, with the merged fixture:
+  65 of 65 entries, 325 of 325 comparisons, PASSED.
 
 **`Feature('labor')(['GhanaLSS', 'Uganda'])`** at `72134a1a8`: 51,283 rows
 (36,722 + 14,561) on one index `(country, i, t, v, pid, job)`; the
@@ -369,11 +391,13 @@ under a registered key, the terms are served as recorded in a new `labor`
 table, and a sum that still omits a set-rate job is keyed as partial. Refs
 #2182.
 
-**Merge note.** Stacked on the follow-up PR (`sweep/agw-uganda-followup-20261222`,
-head `62ab9ce84`). Merge that one first; this PR's diff then shows only its
-own three commits. Merged in the other order, this PR carries the follow-up's
-commits with it. `git merge-tree` against development `b2b59c8f1` and
-against the follow-up branch is clean.
+**Merge note.** The follow-up PR has merged (#2269), so this PR's diff
+against development is its own five commits. It merges cleanly with
+development `dec18ef52`; `tests/fixtures/uganda_baseline.json` auto-merges to
+development's re-pinned food entries plus this branch's six. On that merge:
+the affected tests pass (686); `earnings`, `income` and `labor` are
+frame-equal to this branch's own build; the invariance fixture passes 65 of
+65.
 
 ## Uganda earnings 2019-20: the set-rate estimate
 
@@ -500,7 +524,13 @@ All cold, in private roots. Base `62ab9ce84`.
 - **Searches.** GitNexus was unavailable, so `rg` was used. The only reader
   of `var/earnings` is `Uganda/_/income.py`.
 
-Ledger: `.coder/ledger/sweep-agw-uganda-earnings-rate-20261222.md`.
+## Ledgers
+
+- New: `.coder/ledger/sweep-agw-uganda-earnings-rate-20261222.md`.
+- The follow-up ledger merged in #2269 gets two corrections, both double
+  roundings of the 2018-19 validation: the aggregate without the 14 repeated
+  rows is 0.988, not 0.989, and Day and Week within x2 is 79.3% (292 of
+  368), not 79.4%.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ````
