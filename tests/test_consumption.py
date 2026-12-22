@@ -292,6 +292,27 @@ def test_serve_adds_currency_per_wave():
     assert out["Currency"].tolist() == ["ETB"]
 
 
+def test_rule3_an_aggregate_sample_lacks_is_reported_by_site_i(monkeypatch):
+    """GH #2166 rule 3, the half that is reported: the v-join leaves ``v`` NA
+    on a household ``sample()`` lacks, and ``consumption``'s canonical index
+    names ``v``, so ``_finalize_result``'s Site I warns and files a report.
+    (The other half, a ``sample()`` household with no aggregate, is reported
+    by no call.)"""
+    N = sys.modules["lsms_library.null_index_audit"]
+    monkeypatch.setattr(N, "_NULL_INDEX_LEDGER", {})
+    monkeypatch.delenv("LSMS_READ_STRICT", raising=False)
+    levels = C._canonical_index_levels()["consumption"]
+    assert "v" in levels
+    df = _served([_r("a", "total", "household", "dtot", 5.0, "year"),
+                  _r("b", "total", "household", "dtot", 6.0, "year", v=None)])
+    with pytest.warns(N.NullIndexKeyWarning, match="consumption"):
+        out = N.check_index_levels(df, list(levels), country="Mali", table="consumption")
+    assert out is df
+    reports = N.null_index_reports(country="Mali", table="consumption")
+    found = [(f["level"], f["n_nan"]) for r in reports for f in r["findings"]]
+    assert found == [("v", 1)]
+
+
 def test_rule4_many_to_many_refused():
     ok = _served([_r("a", "total", "household", "dtot", 1.0, "year")])
     K.check_join(ok, "S")
