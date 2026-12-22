@@ -907,6 +907,129 @@ merge. Tests on the merged tree (`53494d065`, tree clean, BLAS pinned,
   changed.
 - Real-data #1831 races with the shipped entry: above (`tznps-rship`).
 
+### Phase 5: CI fix (PR #2245, run 50979352075), merge `f15384dbf`
+
+**What failed.** `unit-tests` and `pr-data-validation` on `a6138b3a9`:
+`tests/test_tanzania_labor_singletons_20261109.py` (42 errors and
+`test_labor_every_executable_ast_outside_reduction_is_frozen`),
+`tests/test_tanzania_queue_refill_20261109.py` (22 errors) and
+`tests/test_gh905_tanzania_signed_sums.py` (13 failures, among them
+`test_repeated_coded_record_raises`). Each reads `tanzania.py`, undoes the
+later reviewed edits through `restore_pre_month_audit`
+(`tests/tanzania_crop_marker_oracle.py`), and asserts a whole-module sha256
+(`BASE_MODULE_SHA256`, `OLD_PUBLIC_SHA256`) of the result. The digests are
+the frozen #905 / #1119 dispatch bases: the reduction and plot-inputs
+oracles execute that historical source, so they hold only if nothing else in
+the module moved. Phase 3 and 4 ran topic-selected files (`t6`-`t9`), none
+of these three; the whole unit tier was never run. That is why it slipped.
+
+**Decision: (a), through the oracle's reviewed-inverse pattern, not by
+moving a historical digest.** Evidence, on the merged tree and against both
+`d84f5ee6d` and `568143654` (whose `tanzania.py` are identical): the only
+top-level definition of `tanzania.py` that differs is
+`plot_features_for_wave`; every other top-level statement is
+AST-identical; none of `plot_labor_for_wave`, `plot_inputs_for_wave`,
+`plot_labor_inputs` or `livestock_for_wave` references it. The helpers
+those tests protect are byte-unchanged. Following #1045
+(`_restore_pre_xwalk_clock`) and #2115 (`restore_pre_labor_gate`),
+`restore_pre_plot_features_2097` pins the current function
+(`PLOT_FEATURES_2097_SHA256 = 4f5a5719...c860`), reverses its three hunks
+by exact text, and asserts the result equals the pre-#2097 function
+(`PLOT_FEATURES_PRE_2097_SHA256 = 753dd3c5...a4e1`); it is the first step
+of `restore_pre_month_audit`. No historical digest moved
+(`BASE_MODULE_SHA256`, `BASE_LABOR_SHA256`, `OLD_PUBLIC_SHA256`,
+`FUNCTION_SHA256` unchanged); two function pins were added. Offline check:
+the inverse applied to the head module returns the `d84f5ee6d` module
+byte for byte (sha256 `d73afd53...2eaf`), is the identity on that module,
+and refuses an edited function. Commit `221c47498` (tests only, no build
+input).
+
+**Red, green and the guard** (step names `tzci-red`, `tzci-green`;
+`-n 5 --dist=loadfile`, BLAS pinned, `LSMS_SKIP_AUTH=1`; the three files
+plus `test_tanzania_crop_markers.py` and
+`test_gh905_tanzania_vectorised_sums.py`, the other two users of the
+oracle):
+- `a6138b3a9`: 14 failed, 53 passed, 64 errors (labor singletons 42 errors
+  + 1 failure, queue refill 22 errors, signed sums 13 failures): CI
+  reproduced.
+- `221c47498`: 131 passed, 0 failed.
+- Mutants at `221c47498`, each a no-op statement `_mutant = 0` added as the
+  first statement of a function: in `plot_labor_for_wave` 14 failed, 64
+  errors (tripped by `LABOR_GATE_SHA256`); in `plot_features_for_wave` 14
+  failed, 64 errors (tripped by the new `PLOT_FEATURES_2097_SHA256`). The
+  tree was restored after each (`git status` clean).
+
+**Merge** (`f15384dbf`): GitHub development `568143654`, fetched from GitHub
+into `/local/job43405246/gh-dev-20261221` and from there; previewed with
+`git merge-tree --write-tree` (clean); PRs #2225, #2246, #2239, #2227,
+#2233. Development touched `country.py`, `_build_registry.py`,
+`local_tools.py`, `data_info.yml` and Tanzania's `CONTENTS.org` (auto-merged),
+and no Tanzania code, Makefile or the oracle file. After the merge the three
+script sha256s and the Makefile digest in `Independent Wave Leaves` are
+unchanged, and `plot_features_for_wave` still has the pinned digest. The
+merge commit did not fire the post-commit hook; it was published to the
+mirror by running that hook by hand.
+
+**#2225 touches the owned-leaf route** (GH #2079 wave launch stamps: a
+script wave parquet carries its launching parent's key, `_require_wave_stamp`
+refuses one without it, and `_launch_wave_stamp` wraps the owned-leaf launch
+and `_run_retained_wave_leaf`), so the hashes and the #1831 route were
+re-measured on the merged head:
+- Hashes (`tznps-h6dev`, `tznps-h7merge`, `tznps-h7pos`), development
+  `568143654` against `f15384dbf`: 27 of 559 tables and 162 of 2,345 wave
+  hashes move, all Tanzania; 0 of 45 `build_transforms_fingerprint`, 0 of
+  38 `framework_imports_fingerprint`. Positive control (a no-op in
+  `finish_ordinary_waves`, `poscontrol_fow.py`): 559, 2,315, 45 and 0.
+- Route with the shipped entry (`tznps-rship7`, `route1831.py shipped`,
+  tree clean): cold all-waves 41,678 rows, every folder's leaf owned and run
+  once, no `make`, one write of six waves; cold `['2008-09']` 6,535 rows
+  and cold `['2010-11', '2020-21']` 15,579 rows, each running only its own
+  folders' leaves, no `make`. A `['2008-09']` (6,535 rows) or `['2020-21']`
+  (8,133 rows) request held at its write while an all-waves request
+  publishes: the six-wave file (41,678 rows) is kept in both (`kept=True`),
+  no `make`. The same as at `53494d065` (`tznps-rship`), so #2225's stamps
+  leave the protection in place.
+
+**The whole unit tier**, as the `unit-tests` job runs it (`ci.yml`): no
+path selection, `LSMS_SKIP_AUTH=1`, no AWS variables, `LSMS_S3_CREDS`
+pointed at an absent file (so `conftest.aws_creds_available()` is False at
+collection and every `requires_s3` test skips), BLAS pinned to 1,
+`LSMS_BUILD_WORKERS=1`, an empty private data root, and
+`python -m pytest -n N --dist=loadfile --timeout=600 --timeout-method=thread
+--durations=25 --junitxml=...`. Output to files under `out/<step>/`.
+- Merged head `f15384dbf` (step `tzunit-head2`, `-n 16`, trees clean before
+  and after): **21,220 passed, 6,570 skipped, 4 xfailed, 0 failed, 0
+  errors** in 35.6 minutes. The three CI files: 43, 22 and 13 passed.
+- Development `568143654` (step `tzunit-dev`, `-n 12`, same recipe):
+  21,194 passed, 6,572 skipped, 4 xfailed, 0 failed, in 34.5 minutes. Its
+  own `unit-tests` check was still in progress when read.
+- Test by test (junit): the head adds 18 `test_gh2097_tanzania_nps_plot_features`
+  tests (11 passed, 7 skipped as `requires_s3`), 3
+  `test_gh1831_tanzania_plot_features_publication` tests and 4
+  `test_gh1287_tanzania_concatenator_refusal` cases for the new 2008-15
+  folder; it drops `test_late_mixed_keeps_six_visit_file[features-manual]`,
+  which this PR replaced by the owned-leaf tests (Phase 4). The other change
+  is 9 `test_uganda_plot_labor_flag` cases, skipped on development and passed
+  on the head. Not the branch (it touches no Uganda file): in both runs a test
+  wrote the S3 reader credentials into the `LSMS_S3_CREDS` file during the
+  session (116 bytes, present after both), and those 9 check for credentials
+  at run time, not at collection, so which side ran them depends on worker
+  order. The data-free premise therefore holds only for tests gated at
+  collection.
+- The first attempt at the merged head (steps `tzunit-head`, `tznps-h6merge`,
+  `tznps-h6pos`, `tznps-rship6`) never started: the merge was not yet on the
+  mirror. Each was rerun under a new step name.
+
+**Not rerun in Phase 5**: the served-frame comparisons (`acc4`, Feature,
+subset) and the 24 build mutants (`mut2.py`). The fix changes no build
+input and no served byte (the hashes above move exactly as at `53494d065`);
+the served-frame numbers in the PR body are `9779cb440`'s.
+
+**For stage 2** (`plot_labor`, `plot_inputs`, which edit `tanzania.py`):
+the three files above, `test_tanzania_crop_markers.py` and
+`test_gh905_tanzania_vectorised_sums.py` fail on any `tanzania.py` edit
+without a reviewed inverse. They are now in `t6.sh` / `t7.sh`.
+
 ## §7 Drafts for the coordinator (not posted)
 
 ### Draft PR body
@@ -964,8 +1087,21 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   conditions (Linux, GNU Make, no `MAKEFLAGS`-style variables). Editing a
 >   `plot_features` wave script or the Makefile now needs its digest
 >   updated, or the table silently loses the protection (a pin test fails).
+> - Tests only: the #905 / #1119 source oracles freeze the whole of
+>   `tanzania.py` by digest, and the code-11 edit failed 64 of their tests
+>   (CI run 50979352075). `tests/tanzania_crop_marker_oracle.py` gains a
+>   reviewed exact-text inverse of that edit, as for #1045 and #2115: the
+>   current `plot_features_for_wave` is pinned, its three hunks are
+>   reversed, and the result must equal the pre-#2097 function. No
+>   historical digest moved. Only `plot_features_for_wave` differs from
+>   development's `tanzania.py`, and none of the frozen labour, input or
+>   livestock helpers calls it. A one-statement edit to
+>   `plot_labor_for_wave` or to `plot_features_for_wave` still fails those
+>   tests.
 >
-> **Measured** (cold, private roots, base `4342a8ebd`, head `9779cb440`)
+> **Measured** (cold, private roots, base `4342a8ebd`, head `9779cb440`,
+> unless a line names another commit; the commits since change no build
+> input but the merges)
 >
 > | t | long rains | short rains |
 > |---|---|---|
@@ -993,24 +1129,31 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   Tanzania; no `build_transforms_fingerprint` or
 >   `framework_imports_fingerprint` moves. The #1831 entry alone moves the
 >   27 Tanzania table hashes and nothing else. Against development
->   `d84f5ee6d`, the merged head moves the same 27 and 162, Tanzania only.
->   Positive control (no-op in `df_data_grabber`): 559, 2,315, 45 and 11
->   of 38.
-> - #1831 on real data, with the shipped entry on the merged head: a
->   `['2008-09']` or `['2020-21']` request held at its write while an
->   all-waves request publishes leaves the six-wave file (41,678 rows) in
->   place; cold builds run each folder's leaf once and no `make`. Without
->   the entry (measured at `261386124`) the same races narrow the file to
->   one wave.
+>   `568143654`, the head merged with it (`f15384dbf`) moves the same 27 and
+>   162, Tanzania only, and 0 of 45 and 0 of 38 (as against `d84f5ee6d` at
+>   `53494d065`). Positive controls: a no-op in `df_data_grabber` moves 559,
+>   2,315, 45 and 11 of 38 (at `9779cb440`); a no-op in
+>   `finish_ordinary_waves` moves 559, 2,315, 45 and 0 (at `f15384dbf`).
+> - #1831 on real data, with the shipped entry, at `f15384dbf` (after
+>   #2225's wave launch stamps): a `['2008-09']` or `['2020-21']` request
+>   held at its write while an all-waves request publishes leaves the
+>   six-wave file (41,678 rows) in place; cold builds run each folder's
+>   leaf once and no `make`. The same at `53494d065`. Without the entry
+>   (measured at `261386124`) the same races narrow the file to one wave.
 > - Single-wave and all-wave requests, cold and warm, in either order, each
 >   equal the all-waves frame's slice.
 > - Tests: 1,172 passed, 12 skipped (warm-cache gates), 0 xfailed across 23
 >   files at `9779cb440`; 24 mutants each killed. On the tree merged with
->   development (`53494d065`): 1,173 passed, 12 skipped across the same 23
->   files, the 24 mutants killed again, and 6,317 passed, 106 skipped
->   (warm-cache gates), 4 xfailed (countries without weights) across the
->   185 other test files that name `plot_features`, the leaf registry, the
->   canonical index or Tanzania.
+>   development `d84f5ee6d` (`53494d065`): 1,173 passed, 12 skipped across
+>   the same 23 files, the 24 mutants killed again, and 6,317 passed, 106
+>   skipped (warm-cache gates), 4 xfailed (countries without weights) across
+>   the 185 other test files that name `plot_features`, the leaf registry,
+>   the canonical index or Tanzania.
+> - The whole unit tier, as `unit-tests` runs it (data-free,
+>   `--dist=loadfile`, `--timeout=600`), on the head merged with
+>   development `568143654` (`f15384dbf`): 21,220 passed, 6,570 skipped, 4
+>   xfailed, 0 failed. Development alone: 21,194 passed, 6,572 skipped, 4
+>   xfailed.
 >
 > **Residuals** (in the CONTENTS entry): in 2019-20 and 2020-21 a plot with
 > no acquisition answer (275 and 961 long rows) is still served Certificate

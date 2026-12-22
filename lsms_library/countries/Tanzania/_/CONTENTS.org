@@ -5333,12 +5333,26 @@ leaf is no longer owned, so the table quietly falls back to =make= and loses
 the protection.  =test_shipped_leaves_pin_every_plot_features_script= fails
 instead.
 
+*Editing =plot_features_for_wave= in =tanzania.py= needs a reviewed inverse.*
+The #905 / #1119 source oracles hash the whole of =tanzania.py= (see the
+#2003 entry), so this entry's code-11 edit failed 64 of their tests in CI
+until =restore_pre_plot_features_2097= (=tests/tanzania_crop_marker_oracle.py=,
+PR #2245) undid it exactly: the current function is pinned
+(=PLOT_FEATURES_2097_SHA256=), its three hunks are reversed, and the result
+must equal the pre-#2097 function (=PLOT_FEATURES_PRE_2097_SHA256=).  The
+historical module digests are unchanged.  A later edit to the function fails
+those tests until that pin and its hunks are renewed; an edit anywhere else in
+=tanzania.py= needs its own inverse, as #1045 and #2115 had.
+
 *Cost.* Base =4342a8ebd= against head =9779cb440=, cold: every Tanzania hash
 moves (27 of 559 tables, 162 of 2,345 wave hashes) and nothing outside
 Tanzania; no =build_transforms_fingerprint= (0 of 45) or
 =framework_imports_fingerprint= (0 of 38).  The #1831 entry alone moves the
 27 Tanzania table hashes and no wave hash.  Against development =d84f5ee6d=,
-the merged head =53494d065= moves the same 27 and 162, Tanzania only.
+the merged head =53494d065= moves the same 27 and 162, Tanzania only, and
+so does =f15384dbf= against development =568143654= (after #2225's wave
+launch stamps, under which the #1831 races were re-measured and still keep
+the six-wave file).
 Positive control, a no-op in =df_data_grabber=: 559, 2,315, 45 and 11.  The
 other 25 Tanzania tables are frame-equal.  The 2019-20 and 2020-21 long rows
 equal base in every base column except Owned and Certificate on the 136
