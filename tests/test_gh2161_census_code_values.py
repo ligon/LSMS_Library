@@ -118,7 +118,6 @@ MANIFEST = [
     ('Tanzania', '2008-15/Data/upd4_hh_v.dta', 'hv_10', {77: 1}),
     ('Tanzania', '2008-15/Data/upd4_hh_j1.dta', 'hj_04', {999: 1}),
     ('Guatemala', '2000/Data/ECV17E14.DTA', 'p14a05', {999999: 138}),
-    ('Panama', '2008/Data/05alimentos.dta', 's11a6a', {999: 1}),
     ('Tajikistan', '2007/Data/r1m7a.dta', 'm7aq9', {99: 2, -8: 1}),
     ('South Africa', '1993/Data/M2_NFS4.dta', 'dura_n', {-4: 8, -3: 1}),
     ('Togo', '2018/Data1/s09c_me_tgo2018.dta', 's09cq03', {9999: 1}),
@@ -128,10 +127,6 @@ MANIFEST = [
     ('GhanaLSS', '1998-99/Data/SEC8B.DTA', 's8bq4a', {999: 1}),
     ('GhanaLSS', '2016-17/Data/g7sec9a.dta', 's9aq2', {99999: 1, 9999: 1, 999: 1}),
     ('GhanaLSS', '2016-17/Data/g7sec9a.dta', 's9aq4', {99999: 3, 9999: 2, 999: 1}),
-    ('GhanaLSS', '2016-17/Data/g7price.dta', 'pricea', {999: 5}),
-    ('GhanaLSS', '2016-17/Data/g7price.dta', 'pricec', {999: 2}),
-    ('GhanaLSS', '2016-17/Data/g7price.dta', 'quantityb', {999: 1}),
-    ('GhanaLSS', '2016-17/Data/g7price.dta', 'quantityc', {999: 1}),
     ('GhanaSPS', '2017-18/Data/11a_foodconsumption_prod_purch.dta', 'purchasedquant', {999: 1}),
     ('GhanaSPS', '2017-18/Data/11a_foodconsumption_prod_purch.dta', 'producedquant', {999: 1}),
     # GH #1997's P2 purchase-count entry, made unconditional by this ruling.

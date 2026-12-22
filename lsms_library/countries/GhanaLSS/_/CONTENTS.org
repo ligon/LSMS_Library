@@ -5961,17 +5961,9 @@ file (=_/missing_codes.yml=):
 | =2016-17/Data/g7sec9a.dta= | =s9aq4= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
 | =2016-17/Data/g7sec9a.dta= | =s9aq4= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
 | =2016-17/Data/g7sec9a.dta= | =s9aq4= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
-| =2016-17/Data/g7price.dta= | =pricea= | 999 | =community_prices.Price= | 2016-17 | 7 |
-| =2016-17/Data/g7price.dta= | =pricec= | 999 | =community_prices.Price= | 2016-17 | 7 |
-| =2016-17/Data/g7price.dta= | =quantityb= | 999 | =community_prices.NumberOfUnits= | 2016-17 | 2 |
-| =2016-17/Data/g7price.dta= | =quantityc= | 999 | =community_prices.NumberOfUnits= | 2016-17 | 2 |
 
 - The =cells= column is the census row's served cells, repeated beside each
   variable that feeds that row; it is not a per-variable count.
-- =community_prices= 2016-17: a decoded price leaves its reading out, and =obs=
-  numbers the readings that remain in each =(t, v, j, u)= group, so in the seven
-  groups concerned the later readings move down one =obs=.  Measured at the
-  branch head: per group, the only change is one 999 price removed.
 - Each code is one source variable read as recorded.  None of these variables
   carries a value label (the GLSS1-4 files carry none at all), so tier A cannot
   reach them.  The =cells= column above is the census row's served cells, shared
@@ -5985,11 +5977,29 @@ file (=_/missing_codes.yml=):
     so the decode serves NA.  One cell the census did not queue, =s9aq4= = 9,999
     beside =s9aq2= = 17 (household 70969/15, item 144), is served as 17 instead of
     10,016: the gift part becomes unknown, as for any blank component.
-  - 2016-17 =community_prices=: 999 in =pricea= (5) and =pricec= (2) are appliance
-    prices beside other vendors' 970-1,250, and 999 in =quantityb= / =quantityc=
-    are gram weights beside 950-1,000 g (GH #826: "preserve reported fields").
-    They look like real answers; the ruling decodes them.
   - 1987-88 =EARN= 7,777 (monthly) sits among dense neighbours (7,750, 7,800).
+    Kept decoded: the maintainer confirmed it on 2026-12-21 (ledger §6 item 10).
+- NOT decoded, served as recorded: 2016-17 =community_prices= 999 in =g7price.dta=
+  =pricea= (5 cells), =pricec= (2), =quantityb= (1) and =quantityc= (1), census
+  ranks 128 and 187.  #2161 queued them; the maintainer ruled on 2026-12-21 to serve
+  as recorded a 999 that sits inside its peers' range (GH #826: "preserve reported
+  fields").  Peers are the other readings of the same item line (=ln=) in the same
+  unit code, every reading of 999 left out; each 999 sits inside their range:
+
+  | variable | cluster | item line (=ln=) | unit | peers | min | median | max |
+  |-
+  | =pricea= | 70415, 70416, 70491 | 463 =WASHING MACHINE (TOP LOADER)= | 30 Single | 63 | 650 | 1,140 | 2,350 |
+  | =pricea= | 70416 | 673 =SUMSUNG= | 30 Single | 40 | 960 | 1,200 | 1,800 |
+  | =pricea= | 70261 | 675 =OTHER (SPECIFY)=, brand =AKAI= | 24 Piece | 4 | 600 | 2,200 | 3,500 |
+  | =pricec= | 70418, 70456 | 674 =HISENSE= | 30 Single | 26 | 750 | 1,125 | 1,700 |
+  | =quantityb= | 70600 | 53 =COW LEG IMPORTED= | 74 Gram | 48 | 269 | 1,000 | 2,168 |
+  | =quantityc= | 70943 | 81 =HERRINGS -SMOKED= | 74 Gram | 852 | 2.5 | 217 | 10,003 |
+
+  The =AKAI= reading's peers are four readings of an "other (specify)" line,
+  which may name different goods; the range is weak evidence there.  The two
+  gram weights are 999 g at GH¢ 20 and GH¢ 30.  =_/missing_codes.yml= has no
+  record for "not decoded", so the reason is in a comment there and in #2161's
+  residual.
   - 1998-99 =s8bq4a= 999 is one farm's area in hectares (the next hectare value is
     110).
 - NOT decoded: =labor.Occupation= 99 (1987-88, 1988-89; 467 and 547 cells).
