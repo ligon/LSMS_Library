@@ -300,6 +300,14 @@ are listed as deferred under #2015 in the PR body; Q8 is a statement.
    this PR's to decide; a note for that lane (merge-tree: the two branches conflict in
    `data_info.yml` only by position).
 
+17. **Ethiopia W1 section 11 lines whose household-crop has no crop_production row.**
+   3,326 2011-12 lines (3,536 over all waves) answer the sale "No" and, mostly, a
+   positive stock or seed amount, for a field crop the household's crop_production does
+   not carry that wave (measured in round 2, "A sold No against crop_production"). Not
+   a defect of this table (it serves the lines as the file holds them); a question for
+   Ethiopia's crop_production owner whether W1 section 9 misses those crops (a
+   different reference period for section 11 stock, or a filter). Not investigated
+   further here.
 ---
 ### Measurements
 
@@ -552,7 +560,7 @@ one conflict, Burkina CONTENTS.org end-of-file, resolved keeping both; every
 New commits on the published branch, no rebase: the merge of the Ethiopia unit-facts
 PR #2244 head `59a212741` (`824c5e7e8`), the merge of GitHub development `7b85e5e52`
 (`3d68ca8c2`), then `8d7db5ec5`, `6cee688b8`, `46f5e65f5`, `1bb13e02d`, `30dd5eef1`,
-`9344dd4b2`, `f49b1d8fb` and this ledger. Every measurement below: n0168.savio4 (job 43569066), a private data root
+`9344dd4b2`, `f49b1d8fb`, `108317e0c` and this ledger. Every measurement below: n0168.savio4 (job 43569066), a private data root
 per step, BLAS pinned to 1, `LSMS_BUILD_WORKERS=1`. The base of every before/after is
 GitHub development `7b85e5e52` with `59a212741` merged in the step's own clone (local
 `72d057e85` / `382a5af1c`, one tree): development as it will be once #2244 merges,
@@ -579,6 +587,7 @@ which the coordinator merges first.
 | 5. `undeclared` | the Feature Vocabulary comment uses coverage.md's "nobody has looked yet" | `46f5e65f5` |
 | 5. guide feature count | `docs/guide/coverage.md` "22 features" -> 25 | `46f5e65f5` |
 | 5. broken intermediates | `0e0c1834f`, `7abf22ba8` named in the PR body | this ledger |
+| 3. the design note's "First PR" list | items 2 (Site Q, attrs carrier: deferred) and 5 (the recipe: a tested helper) say so; its `Quantity_kg` row covers Ethiopia's "Kgs.", and a `Quantity_g` row is added | `108317e0c` |
 | (mut2, config tier) | the reviewer's mut2 was caught only by the data tier; a config test now drives a share-only and a grams-only answer through `use_rows` | `1bb13e02d` |
 
 **Ruling Q3 (b), built.** Ethiopia's rows combine KILOS + GRAMS / 1000 and BIRR + the
@@ -632,6 +641,21 @@ same. Ethiopia: 31,360 rows at 31,084 (t, i, holder, crop) keys:
 | positive: another §11 line of the key sold | 108 (147) |
 | no crop_production row (3,326 of them 2011-12) | 3,531 (3,536) |
 
+The reviewer's 29,088 is a ROW count of crop_production's `Value_sold` 0, and #2244 does
+not move it (29,088 in round 1's dump and in this one; `cdb-r2-vs0`). 19,102 of those
+rows sit at 19,097 of this table's sold-"No" keys (19,093 in the class above; the other 4
+keys also hold a positive `Value_sold`, so they class as positive); the other 9,986 rows
+are at keys where this table's sale line did not answer No (2011-12 2,787, 2013-14
+3,591, 2015-16 3,601, later waves 7; 2,400 of them section 12 rows). The gap is grain
+and scope, not #2244.
+
+The 3,536 sold-"No" lines with no crop_production row at all (`cdb-r2-abs`): 3,326 are
+2011-12; 2,933 of the 3,536 answer some other use with a positive amount (stored 2,511,
+seed 2,377, given 378, ...), mostly field crops (maize 862, sorghum 623, teff 359); the
+household is in crop_production that wave for 3,156 of them, but the household-crop is
+not, under any holder (21 exceptions). Why W1 section 11 lists field crops its section 9
+harvest does not serve is NOT established here; it is a remaining question (§6 Q17).
+
 **Plot classes and the recipe** (`cdb-r2-plot`, at `6cee688b8`; household-crops, of
 them with an `s16d` record here, their positive use rows): Mali unfinished crops (an
 `s16c` line not "Oui" at `s16cq11`) 1,623 / 332 / 577 and mixed plots (several lines,
@@ -650,7 +674,9 @@ built at `8d7db5ec5`, in all three countries: `6cee688b8` (`_as_floats`) and the
 commits change no served value.
 
 **Hash footprint** (`hashprobe.py`, base `cdb-r2-hb`, head and control `cdb-r2-hh` at
-`1bb13e02d`; `30dd5eef1` and this ledger touch only tests and docs): every table of the
+`1bb13e02d`; every later commit, `30dd5eef1` to this ledger, touches only `tests/`,
+CONTENTS.org (no hash input), `SkunkWorks/` and the ledger: `git diff --stat
+1bb13e02d..HEAD`): every table of the
 three countries and no other: tables 74 of 559 existing changed + 3 new (Mali 24 + 1,
 Burkina 25 + 1, Ethiopia 25 + 1); waves 174 of 2,345 existing changed (Mali 24 and
 Burkina 25, all 2021-22; Ethiopia 125, every wave) + 12 new (`crop_disposition` in every
@@ -667,6 +693,17 @@ changed key. No other country moves.
   `test_ethiopia_crop_production_1253_sect11_sales`, `test_gh1457_ethiopia_multi_plot_sales`:
   **279 passed, 0 failed**. `f49b1d8fb` adds one data test, passed on the same root
   (`cdb-r2-inp`).
+- `cdb-r2-final2` at `108317e0c` (the tests of the final head), same root:
+  `test_crop_disposition` (both tiers) + `test_derivations`: **132 passed, 0 failed**.
+- **Across the #2202 withhold** (`cdb-r2-agw`, `-agw2`: the head merged with
+  `origin/sweep/agw-ehcvm-malawi-20261221` `17fc3692f` in the step's clone, clean, built
+  cold): at `287732679` the recipe test failed for Burkina (`KG_ON_DERIVED` pinned 1,231
+  derived rows with kilograms; the withhold takes 3 totals out of the derived set, 2 of
+  them with kilograms, so 1,229), the other 21 EHCVM2 tests passed, and the AgW lane's
+  `test_gh2202_burkina_blank_stock.py` 8 passed. `108317e0c` pins the pair (derived
+  rows, with kilograms), (3,955, 1,231) or (3,952, 1,229); re-run on the merged tree:
+  **22 of 22 EHCVM2 tests passed**. Ethiopia: #2244 is still at `59a212741` (GitHub,
+  OPEN, checked 2026-12-21 after 21:21), the head every Ethiopia number here is against.
 - `cdb-r2-cfgall`: the whole config tier (`-m 'not requires_s3'`, `-n 4`) on
   `30dd5eef1` merged with `2d9753060` in the step's clone, i.e. this branch merged with
   GitHub development `05f3ea86f` (`05f3ea86f` = `7b85e5e52` + `2d9753060`; the merge
@@ -858,6 +895,8 @@ says what the file holds (`reported`, `gate-no` served as Quantity 0, `gate-yes-
 | ruling Q3 (b): kilos + grams and the Birr decimal, sibling keys whose `inputs` join the non-sold rows too | `8d7db5ec5`, `f49b1d8fb` (the join, tested) |
 | ruling Q1 (round 1's open question): sale kilograms by crop_production's functions, Value 0 on a sold "No" | `796886a7a`, `13d93674d`, `a04efc4fa` |
 | CONTENTS: round 2 counts in all three countries | `1bb13e02d`, `9344dd4b2` |
+| a pin that held on this side only of #2202's withhold | `108317e0c` |
+| the design note's "First PR" list (built vs deferred) | `108317e0c` |
 
 Broken intermediates: `0e0c1834f` and `7abf22ba8` (round 1) raise on an Ethiopia build;
 they matter only to `git bisect`.
@@ -870,8 +909,10 @@ fingerprint of all three (the positive control), so the Uganda and EHCVM 2018-19
 re-warm them again. Every existing table of the three is frame-equal to base (71 of 71:
 Mali 23, Burkina 24, Ethiopia 24; base `7b85e5e52` with #2244 merged, both cold).
 Tests: `tests/test_crop_disposition.py` (config tier + `requires_s3`): with the related
-Mali, Burkina and Ethiopia files, 279 passed on a cold-built root; the whole config tier
-merged with development `05f3ea86f`, 21,448 passed, 0 failed.
+Mali, Burkina and Ethiopia files, 279 passed on a cold-built root (132 for this file and
+`test_derivations` at the head); the whole config tier merged with development
+`05f3ea86f`, 21,448 passed, 0 failed; the EHCVM-2 tier merged with the #2202 withhold
+(`sweep/agw-ehcvm-malawi-20261221`), 22 of 22.
 Mutants: 41 (44 runs), every one killed, the reviewer's three included. Ledger: `.coder/ledger/sweep-crop-disposition-20261221.md` (§6: Q1-Q3,
 Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
 
@@ -913,7 +954,34 @@ Q10, Q11 ruled; Q13-Q15 accepted; Q16 waits on framework-small's PR B).
    > unit is not the harvest's, and the one W4 `Leafy Greens` cell where two codes fold
    > onto one crop (15 vs 16).
 
-3. **New issue: Site Q for crop_disposition.Quantity** (§6 Q7).
+3. **New issue: Site Q for crop_disposition.Quantity** (§6 Q7; deferred under #2015 in
+   the PR body).
+
+   > Title: Site Q: screen crop_disposition's amounts
+   >
+   > `crop_disposition` (PR #2237) serves `Quantity` (and `Quantity_kg`, `Value`) per
+   > use, unscreened.  Add `crop_disposition.Quantity` to
+   > `quantity_audit._SCREENED_COLUMNS` on a `(t, use, u, j)` -> `(t, use, u)` ->
+   > `(t, use)` ladder (a use never pools with another: a sale and a stock of one crop
+   > are different scales), and `Quantity_kg` / `Value` beside it if wanted.  Read path:
+   > 0 hashes by CLAUDE.md's Site Q measurements.  Report the firing per country before
+   > landing, as #857 did.
+
+3b. **New issue: an `attrs` carrier for the uses each wave asks** (§6 Q6; deferred under
+   #2015 in the PR body).
+
+   > Title: crop_disposition: say through Feature() which uses each wave asked
+   >
+   > A use the instrument does not ask has no row in `crop_disposition`, so a missing
+   > use is indistinguishable from a use nobody answered without reading CONTENTS.org.
+   > The design note (SkunkWorks/crop_disposition.org §3) plans a validated per-country
+   > map of the uses each wave asked and shipped, beside `population.yml` (not in
+   > `data_scheme.yml`), surfaced as `attrs['crop_disposition_uses']` and carried
+   > through `Feature()` by one `feature._ATTRS_CARRIERS` entry.  Read path: 0 hashes
+   > (a `.yml` sibling is no build input; `_finalize_result` and `feature.py` are in no
+   > fingerprint).  The same carrier could take Ethiopia's per-wave diagnostics
+   > (`records`, `records_answering`, `stray_units_behind_gate_no`, `repeated_lines`),
+   > which its five-wave concat drops today.
 4. **#2015 comment, after merge:** the counts table above, and that a sale's kilograms
    follow crop_production's rules (ruling Q1), so they equal `Quantity_sold_kg`.
 5. **Follow-up PR draft (ruling Q2, 2026-12-21): the shares.**
