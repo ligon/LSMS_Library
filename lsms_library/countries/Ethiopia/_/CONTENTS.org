@@ -6027,12 +6027,20 @@ file (=_/missing_codes.yml=):
 
 - =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
   one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
-  that column.  The work dummy =ethiopia.py= recodes from those hours (=_dummy=)
-  does NOT become NA: =Series.mask= treats an NA condition as a match, so blank
-  hours serve the dummy False.  That is already so for every blank hours cell
-  (base: 4,187-4,591 per activity and wave, all False); the decode adds 17
-  persons (farm 2, SB 6, wage 9) whose dummy goes from True to False.  Waiting for
-  the maintainer (ledger §6); =_dummy= is not edited here.
+  that column.
+- Work dummies (=farm_work=, =SOB_work=, =wage_work=, W1-W3), maintainer ruling
+  2026-12-21 (ledger §6 item 3): a blank hours answer serves the dummy NA; it
+  serves False only where a gate or screen question says the person did no such
+  work.  W1-W3 ask hours only, and the module puts no per-activity gate before
+  them, wave by wave: =hh_s4q01= marks members aged 7 or more (the module's
+  eligibility, not an answer about work) and =hh_s4q09= asks about employment
+  over the last 12 months.  So False comes from hours == 0 alone, and a blank or
+  decoded hours answer is NA.  =ethiopia.py= =_dummy= takes an explicit NA path:
+  =Series.mask= treats an NA condition as a match, so the former
+  =mask(h > 0, True).mask(h == 0, False)= served every blank as False (base:
+  4,187-4,591 persons per activity and wave, most of them members under 7).
+  W4-W5 read their own yes/no dummies (=s4q05=, =s4q08=, =s4q12=) through
+  =_yesno_bool=, unchanged here.
 - =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
   the next values below are 95 and 91.
 - NOT decoded, waiting for the maintainer (ledger §6): =plot_features= elevation

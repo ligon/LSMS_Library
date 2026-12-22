@@ -4500,13 +4500,25 @@ def people_last7days_for_wave(t, lab, colmap):
 
     def _dummy(work_key, hours_series):
         """nullable-bool did-activity dummy.  If the wave has its own dummy
-        column (1=yes/2=no), use it; otherwise recode from hours
-        (hours>0 -> True, ==0 -> False, missing -> NA; WB recode 0=0 else=1)."""
+        column (1=yes/2=no), use it; otherwise recode from hours: hours > 0 ->
+        True, hours == 0 -> False, blank hours -> NA.
+
+        A blank hours answer serves NA, not False (maintainer ruling
+        2026-12-21, GH #2161): False only where the instrument says the person
+        did no such work.  ESS W1-W3 put no per-activity gate before the hours
+        questions (hh_s4q01 marks members aged 7 or more, the module's
+        eligibility; hh_s4q09 asks about employment over 12 months), so there
+        False comes from hours == 0 alone.  The NA path is explicit because
+        ``Series.mask`` treats an NA condition as a match: the former
+        ``mask(h > 0, True).mask(h == 0, False)`` served a blank as False."""
         col = c.get(work_key)
         if c.get('dummy_from_hours') or col is None or col not in df.columns:
-            h = hours_series
+            h = pd.to_numeric(hours_series, errors='coerce').astype('Float64')
+            values = h.to_numpy(dtype='float64', na_value=np.nan)
             out = pd.Series(pd.NA, index=df.index, dtype='boolean')
-            return out.mask(h > 0, True).mask(h == 0, False)
+            out[values > 0] = True
+            out[values == 0] = False
+            return out
         return _yesno_bool(df[col], yes=1, no=2)
 
     farm_hrs = _hours('farm_hrs')
