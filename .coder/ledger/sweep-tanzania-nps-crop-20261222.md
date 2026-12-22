@@ -1140,8 +1140,8 @@ opened at `1def960b5`): register it in #2270**, option (b) below; the
   either way, as a negative control should. Added after the commit:
   `test_short_rains_month_is_a_strict_receipt[2019-20, 2020-21]` (a modern
   wave that files no `ag4b_24_2` report fails a strict read); both fail at
-  `1def960b5` and pass at the head. Added in the third commit (review by
-  the advisor): `test_parser_edit_moves_exactly_crop_and_calendar_tables`
+  `1def960b5` and pass at the head. Added in `b72b86153` (self-review
+  before reporting): `test_parser_edit_moves_exactly_crop_and_calendar_tables`
   (every Tanzania table and wave hash, swept: a no-op `parse_datetime` edit
   moves `crop_production` in all six waves and `interview_date`, nothing
   else; a no-op `assign_datetime` edit moves `interview_date` only), which
@@ -1164,7 +1164,7 @@ opened at `1def960b5`): register it in #2270**, option (b) below; the
   fail, `test_served_strict_warm_read_passes` among them.
 - **Hash probe at the token head** (`hfin`, `22c54dc33`, a clean clone, not
   a patch): identical to `htok` on every table, wave, `btf` and `fwimp`
-  value (0 moved), so the figures above are the head's. The fourth commit
+  value (0 moved), so the figures above are the head's. `b72b86153`
   touches tests, CONTENTS and this ledger only, none of them a build input.
 - **Tests at `61959df87`:** the 13 month, crop and hash files (`tok_tgt.sh`),
   294 passed, 2 skipped (cache gates); the stage-2 list (`suite7.sh`, 50
