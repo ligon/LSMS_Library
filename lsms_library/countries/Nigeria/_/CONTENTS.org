@@ -4212,11 +4212,38 @@ so its coverage moves with it: 7,703 non-null rows -> 1,642 (Services 4,073 ->
 the main-occupation block, so most of what left was a self-employed farmer's
 or trader's main occupation, not work for others.
 
-*The hours are unchanged* (=s4aq12= / =s4aq7= / =s4aq5=, zeroed where =s4aq11= /
-=s4aq6= / =s4aq4= is No).  So the 377 business helpers (=s4aq8= Yes, =s4aq6=
-No) now have =SOB_work= True and =SB_hrs= 0: their own hours are =s4aq9=
-(all 377 answer it, 9,544 hours), which is not read.  A farm helper's hours
-are in =s4aq12=, which the farm question pair shares (728 of 729 answer it).
+*The hours* are =s4aq12= / =s4aq7= / =s4aq5=, zeroed where =s4aq11= /
+=s4aq6= / =s4aq4= is No.  A farm helper's hours are in =s4aq12=, which the
+farm question pair shares (728 of 729 answer it).  The business questions
+carry two hours, one per question: =s4aq7= for a member who operates the
+business, =s4aq9= ("How many hours did [NAME] do this work in the last seven
+days?") for a member who helps in one another member operates.  The flags
+ruling alone left the 377 business helpers (=s4aq8= Yes, =s4aq6= No) with
+=SOB_work= True and =SB_hrs= 0.
+
+*Helpers' hours (ruled @ligon 2026-12-21, "read s4aq9").*  A helper is now
+served =s4aq9= in =SB_hrs=.  All 377 answer it: 9,544 hours, 1 to 80, median
+21.  Cold, base =8034b77db= against this change: exactly those 377 2024Q1
+cells move (0 -> =s4aq9=), the same 377 =(i, pid)= as the raw file's helpers;
+no other =people_last7days= cell moves beyond the flags above, and W1-W4 move
+nothing.  2024Q1 rows with =SB_hrs= > 0 go from 3,303 to 3,680, so every
+=SOB_work= True row now carries hours.  A helper with no =s4aq9= would be NA,
+not 0 (none occurs).
+
+/Not summed: the 51 who answer Yes to both./  51 members in 43 households
+operate a business (=s4aq6= Yes, 1,385 hours in =s4aq7=) and also help in
+another member's (=s4aq8= Yes, 1,003 hours in =s4aq9=, median 15, max 48).
+They keep =s4aq7=: the ruling names the 377 helpers, and adding the two would
+be a construction the ruling did not make (open question,
+=.coder/ledger/sweep-agw-nigeria-niger-20261221.md=).
+
+/Site Q./  The hours screen (upper tail only, cell =(country, t)=) judges the
+377 helpers' hours with the other 2024Q1 business hours and names none of
+them: the positive-value p90 of 2024Q1 =SB_hrs= is 56 before and after (3,303
+and 3,680 positive values), so the threshold is 5,600 hours and the largest
+helper value is 80.  No =people_last7days= hours column is named in any wave,
+at base or here (=quantity_audit.audit_quantities= on both frames, and
+=quantity_reports()= after the read).
 
 *Dtype.*  The four flags (=farm_work=, =SOB_work=, =wage_work=, =working_age=) are
 nullable Boolean in every wave (GH #2184, the #2031 ruling "type at the

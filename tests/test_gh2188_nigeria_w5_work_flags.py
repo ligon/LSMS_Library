@@ -6,8 +6,10 @@ for someone else who is not a member of this HH"), ``farm_work`` = ``s4aq10`` OR
 ``s4aq11``, ``SOB_work`` = ``s4aq6`` OR ``s4aq8``.  "Any Yes is Yes. A No needs
 both answers No. Anything else is NA."  The WB do-file indicator (a main
 occupation code, ``s4aq40_code > 0``, zeroed only where ``s4aq32 == 2``) is no
-longer served.  The hours are unchanged.  The four flags are nullable Boolean
-in every wave (GH #2184, "type at the source").
+longer served.  The four flags are nullable Boolean in every wave (GH #2184,
+"type at the source").  Second ruling, same day ("read s4aq9"): a business
+helper (``s4aq8`` Yes, ``s4aq6`` No) is served the hours of the help,
+``s4aq9``, in ``SB_hrs``; the other hours are unchanged.
 
 1. the W5 builder on synthetic frames (data-free);
 2. the W1-W4 builder: same values, Boolean dtype (data-free);
@@ -90,9 +92,30 @@ def test_business_helper_is_SOB_work(ng):
     got = _built(ng, df).loc["helper"]
     assert bool(got["SOB_work"]) is True
     assert bool(got["farm_work"]) is False and bool(got["wage_work"]) is False
-    # Hours unchanged by the ruling: SB_hrs is s4aq7, zeroed where s4aq6 is No;
-    # the helper's own hours (s4aq9) are not read.
-    assert got["SB_hrs"] == 0.0
+    # Ruling 2026-12-21 ("read s4aq9"): the helper's own hours.
+    assert got["SB_hrs"] == 12.0
+
+
+def test_business_hours_by_answer_pair(ng):
+    """SB_hrs: s4aq7 for an operator, s4aq9 for a helper (s4aq6 No, s4aq8 Yes),
+    0 where both are No.  A member who operates AND helps keeps s4aq7 (the
+    two are not summed); a helper with no s4aq9 is NA, not 0."""
+    df = _w5(operator={"s4aq6": 1, "s4aq7": 30, "s4aq8": 2},
+             both={"s4aq6": 1, "s4aq7": 30, "s4aq8": 1, "s4aq9": 5},
+             helper={"s4aq6": 2, "s4aq7": 99, "s4aq8": 1, "s4aq9": 21},
+             helper_no_hours={"s4aq6": 2, "s4aq8": 1},
+             neither={"s4aq6": 2, "s4aq8": 2, "s4aq9": 7},
+             blank={"s4aq6": np.nan, "s4aq8": 1, "s4aq9": 4},
+             child={"s4aq1": 2, "s4aq6": 2, "s4aq8": 1, "s4aq9": 3})
+    got = _built(ng, df)["SB_hrs"]
+    assert got["operator"] == 30.0
+    assert got["both"] == 30.0
+    assert got["helper"] == 21.0
+    assert pd.isna(got["helper_no_hours"])
+    assert got["neither"] == 0.0
+    # s4aq6 unanswered: the pre-ruling rule stands (s4aq7, here blank).
+    assert pd.isna(got["blank"])
+    assert got["child"] == 0.0
 
 
 def test_farm_helper_is_farm_work(ng):
@@ -223,3 +246,19 @@ def test_served_w5_household_counts():
         assert int(pd.Series(i[w5[col].fillna(False).to_numpy(bool)]).nunique()) == n, col
     for col in FLAGS:
         assert str(df[col].dtype) == "boolean", col
+
+
+#: 2024Q1 rows with positive SB_hrs: 3,303 operators, plus the 377 business
+#: helpers served s4aq9 (ruling 2026-12-21, "read s4aq9"; cold build).
+SB_POSITIVE_2024Q1 = 3680
+
+
+@pytest.mark.requires_s3
+def test_served_w5_helper_hours():
+    df = _warm_frame()
+    w5 = df[np.asarray(df.index.get_level_values("t")) == "2024Q1"]
+    sb = w5["SB_hrs"]
+    assert int((sb > 0).sum()) == SB_POSITIVE_2024Q1
+    # Every business worker now carries hours.
+    assert int((w5["SOB_work"].fillna(False).to_numpy(bool)
+                & (sb == 0).fillna(False).to_numpy(bool)).sum()) == 0

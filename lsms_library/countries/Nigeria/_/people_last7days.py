@@ -25,7 +25,8 @@ Per-wave source (the labor module; one t per wave):
   W3 2015-16  sect3_plantingw3   s3q* ; direct hours s3q5b/6b/4b (PP round)
   W4 2018-19  sect3_plantingw4   s3q* ; direct hours s3q5b/6b/4b (PP round)
   W5 2023-24  sect4a_harvestw5   s4aq*; post-harvest labor module; the flags
-                                 from the direct questions (GH #2188)
+                                 from the direct questions, a business
+                                 helper's hours from s4aq9 (GH #2188)
 
 t is the round-quarter the module sits in: W1-W4 the post-planting quarter
 (PP_QUARTER), W5 the post-harvest quarter (PH_QUARTER), matching the round

@@ -3404,11 +3404,12 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
     wage_work was a main-occupation code (s4aq40_code > 0, zeroed where
     s4aq32 == 2), farm_work let a No in s4aq10 overwrite a Yes in s4aq11, and
     SOB_work read s4aq6 alone.  The do-file indicator is no longer served.
-    The hours are unchanged (s4aq12 / s4aq7 / s4aq5, zeroed where s4aq11 /
-    s4aq6 / s4aq4 is No), so a business helper (s4aq8 Yes, s4aq6 No) has
-    SOB_work True and SB_hrs 0: the helper's hours are s4aq9, not read.
-    Industry is served only where wage_work is True, so its coverage moves
-    with wage_work."""
+    The hours are s4aq12 / s4aq7 / s4aq5, zeroed where s4aq11 / s4aq6 / s4aq4
+    is No, except that a business helper (s4aq8 Yes, s4aq6 No) is served the
+    hours of the help, s4aq9 (GH #2188, ruling @ligon 2026-12-21: "read
+    s4aq9").  A member who answers Yes to both s4aq6 and s4aq8 keeps s4aq7:
+    the two hours are not summed.  Industry is served only where wage_work
+    is True, so its coverage moves with wage_work."""
     def col(name):
         return df[name] if name in df.columns else pd.Series(np.nan, index=df.index)
 
@@ -3425,6 +3426,12 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
         farm_hrs = farm_hrs.where(~(pd.to_numeric(df['s4aq11'], errors='coerce') == 2), 0.0)
     if 's4aq6' in df.columns:
         sb_hrs = sb_hrs.where(~(pd.to_numeric(df['s4aq6'], errors='coerce') == 2), 0.0)
+        if 's4aq8' in df.columns:
+            # A business helper's own hours (GH #2188): s4aq9, never summed
+            # with s4aq7 (a helper has no s4aq7).
+            helper = ((pd.to_numeric(df['s4aq6'], errors='coerce') == 2)
+                      & (pd.to_numeric(df['s4aq8'], errors='coerce') == 1))
+            sb_hrs = sb_hrs.where(~helper, _num(df, 's4aq9'))
     if 's4aq4' in df.columns:
         wage_hrs = wage_hrs.where(~(pd.to_numeric(df['s4aq4'], errors='coerce') == 2), 0.0)
 
