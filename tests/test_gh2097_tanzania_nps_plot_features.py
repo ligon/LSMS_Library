@@ -241,24 +241,37 @@ def _modern():
     return sec02, sec3a, sec3b
 
 
+RB, MB = "3885/AG_SEC_02.dta", "3885/AG_SEC_3B.dta"  # roster, module
+MEMBERS = ("AG_SEC_02.dta", "AG_SEC_3A.dta", "AG_SEC_3B.dta")
+
+
 def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
     sec02, sec3a, sec3b = _modern()
+    # 2019-20 has no 3B gate question: any 3B answer is the module's yes.
     out, report = T.modern_plot_features("2019-20", 3885, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
-                                         ("roster", "ag2a_05a"), plot_features_for_wave,
-                                         ("AG_SEC_02.dta", "AG_SEC_3A.dta", "AG_SEC_3B.dta"))
+                                         ("ag2a_05a", None), plot_features_for_wave, MEMBERS)
     long = out.xs("long rains", level="season").droplevel("t")
     short = out.xs("short rains", level="season").droplevel("t")
     base = plot_features_for_wave("2019-20", sec02, sec3a, COLMAP).droplevel("t")
     pd.testing.assert_frame_equal(long.drop(columns=["SourceMember", "Derivation"]), base,
                                   check_dtype=False)
     assert long["Derivation"].tolist() == [pd.NA, AREA, AREA, AREA]
-    assert list(short.index) == [("s1", "1"), ("s1", "2"), ("s1", "4")]
+    # Union (ruling 2026-12-21): roster yes on 1, 2, 4; 3B answers on 1 and 3.
+    assert sorted(short.index) == [("s1", "1"), ("s1", "2"), ("s1", "3"), ("s1", "4")]
     assert short["Area"].isna().all() and short["SelfReportedArea"].isna().all()
-    assert short.loc[("s1", "1"), "Tenure"] == "rented_in" and short.loc[("s1", "1"), "Irrigated"] == True  # noqa: E712
+    assert short["SourceMember"].to_dict() == {
+        ("s1", "1"): f"{RB}+{MB}", ("s1", "2"): RB, ("s1", "3"): MB, ("s1", "4"): RB}
+    for plot in ("1", "3"):
+        assert short.loc[("s1", plot), "Tenure"] == "rented_in"
+        assert short.loc[("s1", plot), "Irrigated"] == True  # noqa: E712
     # Unasked is NA: the coding alone would serve plot 4 Certificate False.
     assert short.loc[[("s1", "2"), ("s1", "4")], list(T.ATTRIBUTES)].isna().all().all()
-    assert report["3b_answers_not_served"] == 1 and report["short_rows_without_3b_answer"] == 2
-    assert report["short_rows_masked_unanswered"] == 2
+    assert {k: report[k] for k in ("roster_yes", "module_yes", "both", "roster_only", "module_only",
+                                   "short_rows", "3b_answers_not_served", "short_rows_without_3b_answer",
+                                   "short_rows_masked_unanswered", "module_rule")} == {
+        "roster_yes": 3, "module_yes": 2, "both": 1, "roster_only": 2, "module_only": 1,
+        "short_rows": 4, "3b_answers_not_served": 0, "short_rows_without_3b_answer": 2,
+        "short_rows_masked_unanswered": 2, "module_rule": "any 3B answer"}
 
     def drifted(*args):
         frame = plot_features_for_wave(*args)
@@ -266,32 +279,59 @@ def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
 
     with pytest.raises(ValueError, match="derive_plot_area disagrees"):
         T.modern_plot_features("2019-20", 3885, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
-                               ("roster", "ag2a_05a"), drifted,
-                               ("AG_SEC_02.dta", "AG_SEC_3A.dta", "AG_SEC_3B.dta"))
+                               ("ag2a_05a", None), drifted, MEMBERS)
 
 
-def test_modern_3b_gate_selects_its_own_rows(plot_features_for_wave):
+def test_modern_union_names_the_instruments_that_said_yes(plot_features_for_wave):
     sec02, sec3a, sec3b = _modern()
-    sec3b = sec3b.assign(ag3b_00=[2, 1, float("nan")])
-    out, report = T.modern_plot_features("2019-20", 3885, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
-                                         ("3b", "ag3b_00"), plot_features_for_wave,
-                                         ("AG_SEC_02.dta", "AG_SEC_3A.dta", "AG_SEC_3B.dta"))
+    nan = float("nan")
+    # Plot 5: the roster says no, the module's gate says yes.
+    sec02 = pd.concat([sec02, pd.DataFrame({"sdd_hhid": ["s1"], "plotnum": [5], "ag2a_04": [1.0],
+                                            "ag2a_09": [nan], "ag2a_05a": [2]})], ignore_index=True)
+    sec3a = pd.concat([sec3a, sec3a.iloc[[0]].assign(plotnum=5)], ignore_index=True)
+    sec3b = pd.concat([sec3b, sec3b.iloc[[0]].assign(plotnum=5)], ignore_index=True)
+    # Plot 3 answers 3B but both instruments say no: not served.
+    sec3b = sec3b.assign(ag3b_00=[1, 2, nan, 1])
+    out, report = T.modern_plot_features("2020-21", 3885, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
+                                         ("ag2a_05a", "ag3b_00"), plot_features_for_wave, MEMBERS)
     short = out.xs("short rains", level="season").droplevel("t")
-    assert list(short.index) == [("s1", "3")]
-    assert short["SourceMember"].tolist() == ["3885/AG_SEC_3B.dta"]
-    assert report["3b_answers_not_served"] == 1
+    assert short["SourceMember"].to_dict() == {
+        ("s1", "1"): f"{RB}+{MB}", ("s1", "2"): RB, ("s1", "4"): RB, ("s1", "5"): MB}
+    assert short.loc[("s1", "5"), "Tenure"] == "rented_in"
+    assert {k: report[k] for k in ("both", "roster_only", "module_only", "3b_answers_not_served",
+                                   "module_rule")} == {
+        "both": 1, "roster_only": 2, "module_only": 1, "3b_answers_not_served": 1,
+        "module_rule": "ag3b_00 == 1"}
+
+
+def test_modern_acquisition_code_11_is_unknown_ownership(plot_features_for_wave):
+    nan = float("nan")
+    n = 5
+    sec02 = pd.DataFrame({"sdd_hhid": ["s1"] * n, "plotnum": list(range(1, n + 1)),
+                          "ag2a_04": [1.0] * n, "ag2a_09": [nan] * n})
+    sec3a = pd.DataFrame({"sdd_hhid": ["s1"] * n, "plotnum": list(range(1, n + 1)),
+                          "ag3a_03": [1] * n, "ag3a_10": [1] * n, "ag3a_18": [2] * n, "ag3a_15": [1] * n,
+                          "ag3a_25": [11, 11, 7, nan, 1], "ag3a_28a": [nan, nan, 3, nan, 1],
+                          "ag3a_28d": [8, 4, nan, nan, nan]})
+    got = plot_features_for_wave("2019-20", sec02, sec3a, COLMAP)
+    # Ruling 2026-12-21: 11 (other) is NA in every round, as TZA_NPS4.do.  A
+    # code-11 plot keeps its title answers (28d in 1-5 is a document).  A blank
+    # acquisition answer is still served Certificate False (kept; residual).
+    assert got["Owned"].tolist() == [pd.NA, pd.NA, False, pd.NA, True]
+    assert got["Certificate"].tolist() == [pd.NA, True, False, False, True]
+    assert got["Tenure"].tolist()[:2] == ["other_tenure", "other_tenure"]
 
 
 # --- served (S3) -------------------------------------------------------------------
 
-SERVED = {  # (t, season, catalog): (rows, households), cold build 2026-12-21
+SERVED = {  # (t, season, catalog): (rows, households), cold build 2026-12-21 (union gate)
     ("2008-09", "long rains", "76"): (5128, 2284), ("2008-09", "short rains", "76"): (1407, 797),
     ("2010-11", "long rains", "1050"): (6038, 2630), ("2010-11", "short rains", "1050"): (1408, 770),
     ("2012-13", "long rains", "2252"): (7447, 3300), ("2012-13", "short rains", "2252"): (1692, 957),
     ("2014-15", "long rains", "2862"): (4275, 2090), ("2014-15", "short rains", "2862"): (1608, 960),
     ("2014-15", "long rains", "3455"): (1359, 622), ("2014-15", "short rains", "3455"): (466, 274),
-    ("2019-20", "long rains", "3885"): (2305, 1087), ("2019-20", "short rains", "3885"): (389, 263),
-    ("2020-21", "long rains", "5639"): (6560, 2929), ("2020-21", "short rains", "5639"): (845, 581),
+    ("2019-20", "long rains", "3885"): (2305, 1087), ("2019-20", "short rains", "3885"): (412, 277),
+    ("2020-21", "long rains", "5639"): (6560, 2929), ("2020-21", "short rains", "5639"): (1573, 1014),
 }
 
 

@@ -54,10 +54,11 @@ colmap3b = dict(
     cert_other = 'ag3b_28d',
 )
 
-# Short rains (GH #2097): the roster's cultivated-in-the-short-rains plots
-# (ag2a_05a == 1), with their 3B answers where 3B has them.
+# Short rains (GH #2097): a plot the roster (ag2a_05a == 1) OR the 3B module
+# says was cultivated in the short rains.  This 3B has no gate question, so
+# any 3B answer is the module's yes.
 df, report = modern_plot_features('2019-20', 3885, sec02, sec3a, sec3b, colmap, colmap3b,
-                                  ('roster', 'ag2a_05a'), plot_features_for_wave,
+                                  ('ag2a_05a', None), plot_features_for_wave,
                                   ('AG_SEC_02.dta', 'AG_SEC_3A.dta', 'AG_SEC_3B.dta'))
 assert df.index.is_unique, "plot_features 2019-20: (t,i,plot_id,season) not unique"
 assert len(df) > 0

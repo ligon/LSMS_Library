@@ -29,8 +29,8 @@ COLUMNS = [
 ]
 INDEX = ["t", "i", "plot_id", "season"]
 AREA_KEY = "Tanzania::plot_features::area-farmer-estimate"
-# Catalogue, area roster and short-rains member of each modern wave (GH #2097).
-MEMBERS = {"2019-20": ("3885", "AG_SEC_02.dta", "AG_SEC_02.dta"),
+# Catalogue, area roster and short-rains module of each modern wave (GH #2097).
+MEMBERS = {"2019-20": ("3885", "AG_SEC_02.dta", "AG_SEC_3B.dta"),
            "2020-21": ("5639", "ag_sec_02.dta", "ag_sec_3b.dta")}
 
 
@@ -77,10 +77,10 @@ def stock(tmp_path, monkeypatch):
             native_i: [raw_i] * 3, native_plot: [7 + k, 17 + k, 27 + k],
             "ag2a_04": [4. + k, 6. + k, 0. if k else -1.],
             "ag2a_09": [2. + k, 2501. if k else float("nan"), -2. if k else 0.],
-            # 2019-20's short-rains gate is on the roster (GH #2097).
+            # The roster's short-rains question (GH #2097).
             "ag2a_05a": [1, 2, 2],
         })
-        # One short-rains plot per wave; 2020-21's gate is in 3B (GH #2097).
+        # One short-rains plot per wave, which both instruments name (GH #2097).
         _stata(tz, wave, short, {
             native_i: [raw_i], native_plot: [7 + k], "ag3b_00": [1],
             "ag3b_03": [1], "ag3b_10": [2], "ag3b_18": [2], "ag3b_15": [1],
@@ -151,7 +151,7 @@ def _answer(frame, waves):
         # Short rains: 3B's answers, no area (the roster measured it once).
         expected[prefix + (str(7 + k), "short rains")] = (
             None, None, None, "rented_in", None, "loam", False, False, False, True, False,
-            f"{catalog}/{short}", None,
+            f"{catalog}/{roster}+{catalog}/{short}", None,
         )
     assert set(frame.index) == set(expected)
     for key, values in expected.items():
