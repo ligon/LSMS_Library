@@ -829,6 +829,84 @@ serves acquisitions, so it carries none of the 54, and the column is blank on ev
 row.  That is #1190's scope, not a wiring error.  Whether left-over seed should be served
 is outside this issue.
 
+* 2026-12-21 -- farm_participation: Module X, every wave but 2004-05 (GH #2211)
+
+*What is served.*  =farm_participation= (stage 1 of GH #2211; design and the fifteen rulings
+accepted 2026-12-21: =SkunkWorks/farm_participation.org=) has one row per household and
+Module X screen question, index =(t, i, activity, reference, instrument, visit)=, =v= joined
+from =sample()=.  Each wave script (={wave}/_/farm_participation.py=) maps its variables and
+calls =lsms_library/farm_participation.py=; there is no country concatenator.  Served
+households per wave equal =sample()='s: 12,271 / 4,000 / 14,955 / 14,612 / 14,836, all with a
+=v= (cold build, private root, 2026-12-21).  2004-05 is deferred to stage 2: its screens are
+in =Filters.dta= (=o01= rainfed, =r01= / =r02= dry season and dimba, =t01= tree crops, =u01=
+livestock), not in a Module X, and =sec_x.dta= there is gifts.
+
+*Idiosyncrasies (none recorded before this entry).*
+- *The panel Module X variable numbers move between waves and are not the printed ones.*
+  Dimba is =hh_x18= in 2013-14 and 2016-17 and =hh_x14= in 2019-20 and 2024-25; permanent
+  crops =hh_x19= then =hh_x15=; fishing =hh_x16= throughout (2019-20's printed X16 is an
+  enumerator item).  2010-11 =hh_x14= is a PLAN to harvest in the next 6 months (not served),
+  and its =hh_x13= asks the past 6 months, not 12 (=reference= =6_months=).
+- *Visits.*  The IHPS form prints a PANEL VISIT 1 and a PANEL VISIT 2 column; visit 2 ends
+  with "should the visit 2 agriculture questionnaire be administered", which names X17-X23
+  (2013-14, 2016-17) or X13-X16 (2019-20, 2024-25).  So dimba, permanent crops and 2013-14 /
+  2016-17's X22 fishing are served =visit= 2, and 2024-25's X19b, printed on the PANEL_VISIT 2
+  page, too.  Fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1 (not verified on
+  the page).
+- *2010-11 releases one answer twice.*  =Full_Sample/Household/hh_mod_x= holds both blocks for
+  all 12,271 households, routed by X01 ("panel household?": 3,246 Yes, 9,021 No, 4 blank):
+  an X01 Yes household answers X10-X16 and leaves X02-X09 blank, an X01 No household the
+  reverse, with no exception.  =Panel/Household/hh_mod_x= repeats the panel block for 3,246 of
+  them, equal on every answer (asserted by the build, ruling 4), and the Full Sample holds one
+  panel household (=311087030214=, X10 No) the Panel file lacks.  The Panel file's cross-section
+  columns X02-X09 are 100% blank, so reading it fires a =NullReadWarning= (8 of 21 columns);
+  the emptiness is the X01 routing, not a misread.  Of the 4 X01 blanks, 3 answered the
+  cross-section block and 1 the panel block; each is served its answers, and =unobserved= for
+  the other block (no released routing).
+- *IHPS 2013-14 asks fishing at one visit, by =qx_type=*: Panel A (1, 2,033) X16 at visit 1,
+  Panel B (2, 1,967) X22 at visit 2, with no exception, so the other item is =not-asked= with
+  =Routing= =HH_MOD_X_13.qx_type = 2= (or =1=).  *The 2016-17 file answers both against its
+  form*: X16 for 1,198 of 1,204 Panel B households and X22 for all 2,508; both rows are served
+  (ruling 3), and on the 2,502 households that answer both, 66 disagree (38 Yes then No, 28 No
+  then Yes), counted in =attrs['farm_participation']= (ruling 6).  The 6 Panel B households
+  with X16 blank are served =not-asked= by =qx_type=, the form's routing.
+- *Separate forms, separate files (2016-17 on).*  A cross-section household answers
+  =Cross_Sectional/...hh_mod_x= and an IHPS household =Panel/hh_mod_x_YY=; the release has no
+  =hh_x01=.  So a household's rows for the other form's questions are =not-asked=, with
+  =Routing= naming the file it answered (12,447 cross-section and 2,508 panel rows per such
+  question in 2016-17).
+- *2019-20: the panel dimba season is the household's own =hh_x04=*, blank on 500 of 3,178,
+  so their dimba rows have no =Season=.  2024-25 panel =hh_x04= is blank on all 2,763 (the
+  build asserts it), and the season is read from X14's wording, 2024.
+- *2024-25 blank keys.*  The 3,296 =hh_mod_x= rows with blank =case_id= (every one X03 = 2) are
+  bridged through the cover's =HHID= exactly as recorded in this file at =5616b44a1= (GH #2185;
+  =farm_participation.bridge_ids= refuses an unreached row, a shared id and a disagreement
+  with a keyed row).  They hold 141 / 628 / 741 / 117 Yes answers to X05 / X06 / X07 / X09 and
+  every X09b answer, so dropping them would have dropped every past-5-seasons answer.
+- *2024-25: the 815 refreshed households are released twice* (IHS6 and panel files).  The
+  five shared answers (X03/X10, X05/X14, X06/X15, X07/X11, X09/X16) are equal on 815 of 815;
+  the IHS6 copy's X02, X04 and X09b are blank on all 815 and the panel copy carries their X19b
+  (39 Yes, 130 No, 646 blank).  Ruling 4: they are served once, under their IHS6 =i=
+  (=cs-24-=), with the panel copy's questions; the build asserts both facts.  X02 / X04 do
+  not exist for them.
+- *2024-25 X09b / X19b are routed retrospectives* ("own or cultivate in any of the past 5 rainy
+  or dimba seasons", asked if No to X03 and X05 / X10 and X14), served =Retrospective= True at
+  =t= 2024-25 with =reference= =past_5_seasons=.  X09b: 307 Yes, 2,603 No, 68 routed and blank
+  (=no-answer=), 0 answered without the routing.  X19b: 95 Yes, 557 No, 26 routed and blank.
+  The note's "245 blank" for X09b is these 68 plus 177 of the 815, whose answer is on the panel
+  copy.  X09c / X19c (which of the five seasons; six boxes against five printed options) are
+  withheld (ruling 10).
+- Not built and recorded for stage 2: the 2024-25 form prints a Panel B fishing question (X18)
+  the panel file does not hold; the 2024-25 X03 wording excludes permanent-crop plots; the
+  fishing wording changes (=fishing= in 2024-25, "fishing, fish processing or fish trading"
+  in 2019-20, =fishing_or_fish_trading= elsewhere).
+
+*Counts.*  Every per-question Yes / No / blank count of the design note's section 1.3 table is
+reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=);
+no household of any cover is out of the spine (=_/farm_participation_spine.json=: the covers
+are the =_filt= files, interviewed households only, and IHPS =interview_status= holds only
+codes 1-5).
+
 * 2026-11-12 -- PR #1604 review: what 2024-25 serves, and four disclosures
 
 Measured on private cold builds (development =e5fdd2fa8=, the reviewed head
