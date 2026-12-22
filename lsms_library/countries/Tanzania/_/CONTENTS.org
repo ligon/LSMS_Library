@@ -5269,14 +5269,18 @@ file's wave coverage in the same build generation, or heals a degraded file;
 otherwise the file on disk is kept.  Before this, stage 1 had left the
 registry, because the earlier enrolment (=_owned_tanzania_upd_absences=)
 requires =2008-15= to produce nothing; every build then went through =make=
-and replaced the country file without that check.  Measured on real data at
-=261386124= plus the entry: a =['2008-09']= request held at its write while
-an all-waves request publishes leaves the six-wave file in place, and so
-does a =['2020-21']= request; without the entry both narrow the file to
-their own wave.  Cold builds take the owned route, one leaf run per folder
-and no =make=.  This protects Tanzania =plot_features= only, not script-path
-tables in general: a framework-wide change in =finish_ordinary_waves= moves
-every table hash in the corpus (no-op probe: 559 of 559).
+and replaced the country file without that check.  Measured on real data
+with the shipped entry (=53494d065=, cold roots): a =['2008-09']= request
+held at its write while an all-waves request publishes leaves the six-wave
+file (41,678 rows) in place, and so does a =['2020-21']= request.  The same
+races without the entry, at =261386124=, narrow the file to their own wave.
+Cold builds take the owned route, one leaf run per folder and no =make=.
+This protects Tanzania =plot_features= only, not script-path tables in
+general: a framework-wide change in =finish_ordinary_waves= moves every
+table hash in the corpus (no-op probe: 559 of 559).  And it holds only under
+#1831's own admission conditions (Linux, GNU Make, no =MAKEFLAGS=-style
+variables in the environment); elsewhere the table takes the =make= route,
+silently, without the protection.
 
 *Editing a plot_features wave script or the Makefile now needs its digest
 updated in =data_scheme.yml=.* A stale digest does not fail a build: the
@@ -5284,17 +5288,18 @@ leaf is no longer owned, so the table quietly falls back to =make= and loses
 the protection.  =test_shipped_leaves_pin_every_plot_features_script= fails
 instead.
 
-*Cost.*  Base =4342a8ebd= against head =9779cb440=, cold: every Tanzania
-hash moves (27 of 559 tables, 162 of 2,345 wave hashes) and nothing outside
+*Cost.* Base =4342a8ebd= against head =9779cb440=, cold: every Tanzania hash
+moves (27 of 559 tables, 162 of 2,345 wave hashes) and nothing outside
 Tanzania; no =build_transforms_fingerprint= (0 of 45) or
 =framework_imports_fingerprint= (0 of 38).  The #1831 entry alone moves the
-27 Tanzania table hashes and no wave hash.  Positive control, a no-op in
-=df_data_grabber=: 559, 2,315, 45 and 11.  The other 25 Tanzania tables are
-frame-equal.  The 2019-20 and 2020-21 long rows equal base in every base
-column except Owned and Certificate on the 136 code-11 rows.  =farm_size=,
-=yield_kg= and =fertilizer_rate= are equal on 2019-20 and 2020-21;
-=nb_plots= counts plot-seasons, 412 and 1,573 more in 277 and 1,014
-households.  =Feature('plot_features')=: the other countries' 570,590 rows
-are equal once =season= (all =unknown_season=) is dropped.  Single-wave
-requests, cold, and sequences of single-wave and all-wave requests in
-either order each equal the all-waves frame's slice.
+27 Tanzania table hashes and no wave hash.  Against development =d84f5ee6d=,
+the merged head =53494d065= moves the same 27 and 162, Tanzania only.
+Positive control, a no-op in =df_data_grabber=: 559, 2,315, 45 and 11.  The
+other 25 Tanzania tables are frame-equal.  The 2019-20 and 2020-21 long rows
+equal base in every base column except Owned and Certificate on the 136
+code-11 rows.  =farm_size=, =yield_kg= and =fertilizer_rate= are equal on
+2019-20 and 2020-21; =nb_plots= counts plot-seasons, 412 and 1,573 more in
+277 and 1,014 households.  =Feature('plot_features')=: the other countries'
+570,590 rows are equal once =season= (all =unknown_season=) is dropped.
+Single-wave requests, cold, and sequences of single-wave and all-wave
+requests in either order each equal the all-waves frame's slice.

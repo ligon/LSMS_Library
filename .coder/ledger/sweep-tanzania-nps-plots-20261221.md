@@ -520,6 +520,10 @@ status only), #2121 (EA offsets, unused), #2107 (season wording), #2105
 ---
 ### Phase 3: verification
 
+*Superseded in part by Phase 4 (below): the short-rains counts of 2019-20
+and 2020-21, code 11, the #1831 xfails and the statement that the race was
+not reproduced on real data.*
+
 All at `05af0febd` unless named, cold, in private data roots on n0228
 (job 43595150). Scripts in `scripts-tznps/`, outputs in
 `out/tznps-{mbase,mhead,f2base,f2head,h2base,h2head,h2pos,smut,t4}/` and
@@ -764,6 +768,7 @@ other hunks. All 44 other `sweep/*` tips on the mirror: clean except
 | base `4342a8ebd` -> head `9779cb440` (`h4base`, `h4head`) | 27 / 559, Tanzania | 162 / 2,345, Tanzania | 0 / 45 | 0 / 38 |
 | `261386124` -> + rulings 1-3 (`h3base`, `h3rul`) | 27, Tanzania | 162, Tanzania | 0 | 0 |
 | + rulings -> + #1831 entry (`h3rul`, `h3iwl`) | 27, Tanzania | 0 | 0 | 0 |
+| development `d84f5ee6d` -> merged head `53494d065` (`h5dev`, `h5merge`) | 27, Tanzania | 162, Tanzania | 0 | 0 |
 | head -> head + no-op in `finish_ordinary_waves` (`h4pos`) | 559 / 559 | 2,315 / 2,345 | 45 / 45 | 0 / 38 |
 | head -> head + no-op in `df_data_grabber` (`h4pdg`) | 559 / 559 | 2,315 / 2,345 | 45 / 45 | 11 / 38 |
 
@@ -771,8 +776,10 @@ The #1831 change is Tanzania-only; no stop. A generic fix in
 `finish_ordinary_waves` would move every table, wave and build fingerprint.
 
 **#1831 on real data** (`route1831.py`; steps `tznps-rpatch` /
-`tznps-rnopatch`, both at `261386124` with the rulings applied, with and
-without the entry; each case a fresh process and a cold root).
+`tznps-rnopatch`, both at `261386124`, i.e. BEFORE rulings 1-3, with and
+without an entry pinning that commit's script digests; each case a fresh
+process and a cold root). Rerun at the merged head with the shipped entry:
+below the table.
 
 | case | with the entry | without |
 |---|---|---|
@@ -781,6 +788,16 @@ without the entry; each case a fresh process and a cold root).
 | cold `['2010-11', '2020-21']` (14,851) | owned; admitted | `make` |
 | race: `['2008-09']` held at its write while all waves publish | six-wave file KEPT | file narrowed to `['2008-09']` |
 | race: `['2020-21']` held likewise | KEPT | narrowed to `['2020-21']` |
+
+Rerun with the shipped entry at the merged head `53494d065` (step
+`tznps-rship`, mode `shipped`: the tree untouched, `git status` empty):
+
+| case | rows | leaves run | owned | `make` | writes | result |
+|---|---|---|---|---|---|---|
+| cold all waves | 41,678 | 2008-15, 2019-20, 2020-21 | all three | none | one, admitted | |
+| cold `['2008-09']` | 6,535 | 2008-15 | 2008-15 | none | one, admitted | |
+| race `['2008-09']` vs all | 6,535 / 41,678 | | all three | none | both admitted by `publish` | six-wave file KEPT |
+| race `['2020-21']` vs all | 8,133 / 41,678 | | all three | none | both admitted by `publish` | six-wave file KEPT |
 
 On the #1831 fixture the four late-singleton cases now pass (xfail
 removed), `test_failed_declared_leaf_is_not_credited` is back to its base
@@ -860,6 +877,11 @@ files (the 20 of Phase 3 plus the three other `test_gh1831_tanzania_*`),
 `-n 5 --dist=loadfile`, BLAS pinned: **1,172 passed, 12 skipped, 0
 xfailed, 0 failed** (skips: warm-cache gates and `LSMS_EXPECTED_ROOT`).
 
+**Not rerun in Phase 4**: the served mutants (`smut.py`, `smut2.py`),
+`make matrix` and the Feature audit harness. The base frames
+(`tznps-mbase`, `tznps-f2base`) are the Phase 3 cold builds at `4342a8ebd`,
+the same commit, reused; every head frame was built cold at `9779cb440`.
+
 **Merge** (`53494d065`): GitHub development `d84f5ee6d`, cloned from
 GitHub into `/local/job43405246/gh-dev-20261221` (not the mirror) and
 fetched from there; 57 commits past `8034b77db` (#2213, #2223, #2228,
@@ -869,7 +891,21 @@ fetched from there; 57 commits past `8034b77db` (#2213, #2223, #2228,
 `(fresh_process_fingerprints, stock, tmp_path, monkeypatch, wave, row,
 names)`. Development touches no Tanzania file, Makefile or publication code;
 the three script digests and the Makefile digest are unchanged after the
-merge. Tests on the merged tree: running at the time of this commit (steps `tznps-t8`, `tznps-t9`).
+merge. Tests on the merged tree (`53494d065`, tree clean, BLAS pinned,
+`--dist=loadfile`):
+- step `tznps-t8`: mutants 24 of 24 killed, control passes; the 23 targeted
+  files **1,173 passed, 12 skipped, 0 failed** (one more test than at
+  `9779cb440`, from development), the resolved `test_gh1288` cases and the
+  digest pin test included.
+- step `tznps-t9`: the 185 other files naming `plot_features`, the leaf
+  registry, the canonical index or Tanzania, regenerated on the merged tree
+  (`scripts-tznps/extra_tests_merged.txt`: three development files added,
+  the three other `test_gh1831_tanzania_*` moved to the targeted list):
+  **6,317 passed, 106 skipped, 4 xfailed, 0 failed** in 64 minutes, `-n 8`.
+  The xfails are `test_sample`'s four countries without weights; skips are
+  warm-cache gates. Not comparable to Phase 3's 6,292, as the file list
+  changed.
+- Real-data #1831 races with the shipped entry: above (`tznps-rship`).
 
 ## §7 Drafts for the coordinator (not posted)
 
@@ -917,7 +953,10 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 >   folders, `2008-15` included, as owned leaves pinned by sha256. Config
 >   only. A single-wave call that finishes after a wider build no longer
 >   replaces the wider country file. This protects Tanzania `plot_features`,
->   not script-path tables in general.
+>   not script-path tables in general, and only under #1831's admission
+>   conditions (Linux, GNU Make, no `MAKEFLAGS`-style variables). Editing a
+>   `plot_features` wave script or the Makefile now needs its digest
+>   updated, or the table silently loses the protection (a pin test fails).
 >
 > **Measured** (cold, private roots, base `4342a8ebd`, head `9779cb440`)
 >
@@ -946,16 +985,24 @@ Title: `Tanzania plot_features: both seasons, NPS rounds 1-4 (#2097 stage 1)`
 > - Hashes: 27 of 559 table and 162 of 2,345 wave hashes move, all
 >   Tanzania; no `build_transforms_fingerprint` or
 >   `framework_imports_fingerprint` moves. The #1831 entry alone moves the
->   27 Tanzania table hashes and nothing else. Positive control (no-op in
->   `df_data_grabber`): 559, 2,315, 45 and 11 of 38.
-> - #1831 on real data: a `['2008-09']` or `['2020-21']` request held at
->   its write while an all-waves request publishes leaves the six-wave file
->   in place; without the entry, the file narrows to one wave.
+>   27 Tanzania table hashes and nothing else. Against development
+>   `d84f5ee6d`, the merged head moves the same 27 and 162, Tanzania only.
+>   Positive control (no-op in `df_data_grabber`): 559, 2,315, 45 and 11
+>   of 38.
+> - #1831 on real data, with the shipped entry on the merged head: a
+>   `['2008-09']` or `['2020-21']` request held at its write while an
+>   all-waves request publishes leaves the six-wave file (41,678 rows) in
+>   place; cold builds run each folder's leaf once and no `make`. Without
+>   the entry the same races narrow the file to one wave.
 > - Single-wave and all-wave requests, cold and warm, in either order, each
 >   equal the all-waves frame's slice.
 > - Tests: 1,172 passed, 12 skipped (warm-cache gates), 0 xfailed across 23
->   files; 24 mutants each killed. On the tree merged with development:
->   (running)
+>   files at `9779cb440`; 24 mutants each killed. On the tree merged with
+>   development (`53494d065`): 1,173 passed, 12 skipped across the same 23
+>   files, the 24 mutants killed again, and 6,317 passed, 106 skipped
+>   (warm-cache gates), 4 xfailed (countries without weights) across the
+>   185 other test files that name `plot_features`, the leaf registry, the
+>   canonical index or Tanzania.
 >
 > **Residuals** (in the CONTENTS entry): in 2019-20 and 2020-21 a plot with
 > no acquisition answer (275 and 961 long rows) is still served Certificate
