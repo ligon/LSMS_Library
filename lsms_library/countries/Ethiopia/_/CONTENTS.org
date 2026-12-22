@@ -6067,7 +6067,8 @@ file (=_/missing_codes.yml=):
   W1-W3 True falls by the decoded hours codes (98 / 99 are hours > 0 at base);
   W1-W3 NA is the source's blank hours plus those codes; W4-W5 NA is the
   screen's blanks (6,334 and 3,668 per activity, the members the module did
-  not reach).
+  not reach).  The maintainer confirmed the W4-W5 reading on 2026-12-21: a
+  blank screen answer serves NA, not False.
 - =anthropometry.Weight= (=hh_s3q22=): 97 (W1) and 99 (W3) are the column maxima;
   the next values below are 95 and 91.
 - NOT decoded, by the maintainer's ruling of 2026-12-21 (an exception in GH
