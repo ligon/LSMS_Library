@@ -109,7 +109,18 @@ Read in full before any edit (CONTENTS, including TODO/WAITING/LOGBOOK):
 ## §6 Open questions
 
 Q1-Q4 were put to the coordinator on 2026-12-21 and answered the same day
-(defaults accepted). Q2 and Q3 remain open for the maintainer.
+(defaults accepted). The maintainer ruled on Q2, Q3, U3 and the Q1
+extension later on 2026-12-21 (relayed by the coordinator):
+
+- **Q2: yes.** Niger's ECVMA follows rule (c): the 2011-12 post-planting
+  2A.26a line (a No beside 1 recorded day) is served its 1 day, keyed
+  `gate-overruled` beside `member-day-sum`, as Mali 2017-18. The only
+  served value this PR changes. Commit after `020461878` (§15).
+- **Q3: no gate-zero rows in this PR.** A residual issue proposes one
+  decision for EHCVM and ECVMA together (draft in §12).
+- **U3: confirmed.** The ECVMA per-category totals are `member-day-sum`.
+- **Q1 extension (`ad22dddaf`, Mali EAC-I 2014-15): keep it**; the CONTENTS
+  wording stands.
 
 Q1. **Mali EAC-I 2014-15 a x b.** ANSWERED (coordinator extension of G9 Q1):
     register it, in its own revertable commit. The 2014-15 forms say "le nombre
@@ -126,7 +137,7 @@ Q1. **Mali EAC-I 2014-15 a x b.** ANSWERED (coordinator extension of G9 Q1):
     rule and CONTENTS; reported to the coordinator.
 
 Q2. **Niger 2011-12, one mutual-aid line served 0 over a recorded day.**
-    OPEN for the maintainer. Post-planting 2A.26a ("Gayya ou Bogou") is
+    RULED 2026-12-21: (b), apply rule (c). Was open: Post-planting 2A.26a ("Gayya ou Bogou") is
     answered No on one parcel whose day cells record 1 day. "The No wins"
     serves 0 there; rule (c) would serve the 1 day with `gate-overruled`.
     G8 says "keys only", so the value is unchanged and the line carries no
@@ -137,7 +148,8 @@ Q2. **Niger 2011-12, one mutual-aid line served 0 over a recorded day.**
       no extra re-warm if decided before this PR merges.
     Recommendation (b): one rule for every Niger gate.
 
-Q3. **Gate-zero rows in EHCVM.** OPEN for the maintainer. Rule (c) fills 0
+Q3. **Gate-zero rows in EHCVM.** RULED 2026-12-21: none in this PR;
+    residual issue drafted (§12). Was open: Rule (c) fills 0
     where a No gates blank cells. The EHCVM builders serve no row at all
     there, so on the served rows rule (c) yields no gate key (no No sits
     beside any day, worker or pay cell, in any EHCVM wave). Adding the rows
@@ -386,80 +398,143 @@ and development, not this branch. Every file this branch shares with crop-kg
 Title: plot_labor: registry keys for Mali, Burkina Faso and Niger (release hold G10)
 
 ````markdown
-**On the release hold (G10).** Keys only: no served value moves. Every
-`plot_labor` frame of Mali, Burkina Faso and Niger gains a `Derivation`
-column and an `attrs['derivations']` record; every other table of the three
-countries is frame-equal, cold, base against head. Cost: one cold re-warm of
-the three countries (74 of 559 table hashes, all theirs).
+**On the release hold (G10).** Registry keys for every `plot_labor` row of
+Mali, Burkina Faso and Niger, plus **one served value change**: Niger
+2011-12 household `12509`, plot `18_1`, `other` (post-planting mutual aid,
+2A.26a) is served the 1 recorded day beside its gate's "No", where it was
+served 0 (ruling Q2). Nothing else served moves: every other table of the
+three countries is frame-equal, cold, base against head, and `plot_labor`
+is equal on every other row once `Derivation` is dropped. Cost: one cold
+re-warm of the three countries (74 of 559 table hashes, all theirs).
 
-### What it does
+### Rulings this implements
 
-| commit | ruling | change |
+| ruling | what it says | where |
 |---|---|---|
-| `3d5a2e4d8` | G9 Q5 / U3 (#2142) | `::plot_labor::member-day-sum` on rows summed from per-member or per-category day cells (Mali and Niger EHCVM family, Burkina 2018-19 family, Niger ECVMA); `plot_labor_inputs(wave=None)` in each country module |
-| `896d4583b`, `4853a8c72` | G9 Q1 (#2009) | new framework entry `::plot_labor::workers-times-days` (workers x days) naming its conflict with the printed forms, which ask for the category's TOTAL days; stamped on EHCVM hired rows (all three countries) and every Mali EAC-I 2017-18 row with days |
-| `ad22dddaf` | coordinator extension of G9 Q1 | the same key on Mali EAC-I 2014-15: its questions are worded as 2017-18's, its headings ("Nbr jours", "Jours") are not; own commit, revertable alone |
-| `28c0fa0eb` | G8 (keys only) | rule (c) gate keys: Niger ECVMA `gate-zero` on lines a No sets to 0 over blank cells; `gate-overruled` wired for Niger and Mali EHCVM (holds 0 rows: the interview skips a grid after a No) |
-| `df28e3595`, `f503a0a60` | G9 Q3 (#2007) | Mali EAC-I 2017-18 keeps serving the 11E.09 grid; the 1,514 lines whose positive persons x days follow their block gate's "Non" carry `gate-overruled` (1,510 post-planting 11E.08, 4 post-harvest) |
+| G9 Q5 / U3 (#2142) | key the per-member day sums; Niger ECVMA's per-category totals count (confirmed 2026-12-21) | `3d5a2e4d8` |
+| G9 Q1 (#2009) | register workers x days, naming its conflict with the printed form; Mali EAC-I 2014-15 included (coordinator extension, kept by the maintainer 2026-12-21) | `896d4583b`, `4853a8c72`, `ad22dddaf` |
+| G8 | rule (c) gate keys for Niger and Mali EHCVM, keys only | `28c0fa0eb` |
+| G9 Q3 (#2007) | Mali 2017-18 keeps serving the grid and keys the 1,514 gate-contradicting lines | `df28e3595`, `f503a0a60` |
+| Q2 (2026-12-21) | Niger ECVMA follows rule (c): a recorded day beside a No is served, keyed `gate-overruled` | `7eddbd70c` |
+| Q3 (2026-12-21) | no gate-zero rows in this PR; one later decision for EHCVM and ECVMA together (residual issue below) | -- |
 
-### Measured (cold, private roots, base `8034b77db` against head)
+### Measured (cold, private roots, base `8034b77db`)
 
 - Mali 22 of 23 tables, Burkina Faso 23 of 24, Niger 23 of 24 frame-equal,
-  `attrs` and warnings included. `plot_labor` equal once `Derivation` is
-  dropped (73,465 / 16,987 / 53,041 rows); `attrs` differ in `derivations`
-  only. No key sits on a row with `PersonDays` NA.
+  `attrs` and warnings included. `plot_labor` keeps its rows (73,465 /
+  16,987 / 53,041) and its values, except Niger's one row above; `attrs`
+  differ in `derivations` only. No key sits on a row with `PersonDays` NA.
 - Served rows per key: Mali workers-times-days 60,115, member-day-sum 13,346,
-  gate-overruled 1,514 (all 2017-18; `+`-joined with workers-times-days);
-  Burkina member-day-sum 12,368, workers-times-days 4,619; Niger
-  member-day-sum 29,033, gate-zero 18,724, workers-times-days 5,283,
-  gate-overruled 0. Per wave and source: ledger §9.
+  gate-overruled 1,514 (all 2017-18, each also workers-times-days); Burkina
+  member-day-sum 12,368, workers-times-days 4,619; Niger member-day-sum
+  29,034, gate-zero 18,724, workers-times-days 5,283, gate-overruled 1.
+  Per wave and source: ledger §9 and §15.
 - `ll.derivations()` lists the four entries with their countries;
-  `derivation_inputs` reproduces every keyed served row in both directions
-  (served tier).
-- Hashes (corpus): `Country._table_cache_hash` 74 of 559 (Burkina Faso 25,
-  Mali 24, Niger 25), `Wave._input_hash` 271 of 2,345, `build_transforms_fingerprint`
-  0 of 45, `framework_imports_fingerprint` 2 of 38 (Mali, Niger). Tanzania and
-  Uganda do not move: no existing `labor_days` name changed. Positive control
-  (a no-op in `labor_days.line_keys`) moves the same three countries only.
-- Tests at head: data-free tier 123 passed, served tier 24 passed. 23
-  mutants, all killed (ledger §10).
-- Merge-tree clean against development `386659e7c` and the open sweep
-  branches touching these files; `crop-kg-20261221` conflicts with
-  development itself (`AGENTS.md`, Ethiopia CONTENTS), not with this branch.
-
-### Open for the maintainer
-
-- **Q2.** Niger 2011-12 post-planting 2A.26a: one No beside 1 recorded day is
-  still served 0 by "the No wins" and carries no key. Rule (c) would serve the
-  day, keyed `gate-overruled` (1 row, 1 day). Recommendation: apply rule (c).
-- **Q3.** Add gate-zero rows, or leave them out? The EHCVM builders serve no
-  row for a parcel whose three phase gates are all No (Mali 306 family /
-  2,756 non-family parcels in 2018-19, 288 / 3,143 in 2021-22; Niger 166 /
-  3,745 and 65 / 3,383). Left out here (G8, keys only).
+  `derivation_inputs` reproduces every keyed served row in both directions.
+- Hashes: `Country._table_cache_hash` 74 of 559 (Burkina Faso 25, Mali 24,
+  Niger 25), `Wave._input_hash` 271 of 2,345, `build_transforms_fingerprint`
+  0 of 45, `framework_imports_fingerprint` 2 of 38 (Mali, Niger). Tanzania
+  and Uganda do not move. A positive control (a no-op in
+  `labor_days.line_keys`) moves the same three countries only.
+- Tests at head: data-free 125 passed, served 24 passed; the Niger and
+  plot_labor test files, both tiers, 534 passed; every test naming these
+  entries (82 files) passed before Q2. 29 mutants, all killed.
+- Merge-tree clean against GitHub development and the open sweep branches
+  that touch these files (ledger §15).
 
 ### Observation (pre-existing, not changed)
 
 `mali.plot_labor_finalize` blanks a summed EAC-I line equal to a sentinel:
 13 lines in 2014-15 and 148 in 2017-18, every one a genuine sum of 99.
 
-Addresses #2007: the 1,514 contradicting lines are keyed `gate-overruled`
-and `Effectif x Pers-Jours` is registered (workers-times-days). Remaining:
-whether the contradicting rows are mutual aid at all. #2007's own count has
-1,045 / 337 / 166 of them also carrying a positive third-column amount that
-looks like pay (field alignment, not established).
+Addresses #2007: the 1,514 contradicting lines are keyed `gate-overruled`,
+and `Effectif x Pers-Jours` is registered (workers-times-days). Still open:
+whether the contradicting rows are mutual aid at all. #2007's own count
+finds 1,045 / 337 / 166 of them also carrying a positive third-column
+amount that looks like pay (a field-alignment question).
 
 Addresses #2009: workers x days is registered with its conflict with the
-printed form, and the EHCVM family rows carry member-day-sum. Remaining: the
-2014-15 extension is the coordinator's, not the ruling's (its headings
-differ from 2017-18's); confirm or revert `ad22dddaf`.
+printed form, for Mali, Burkina Faso and Niger EHCVM and both Mali EAC-I
+waves, and the EHCVM family rows carry member-day-sum. Still open: nothing
+from the rulings. The registry records the conflict; it does not resolve
+whether the forms' "jours total" or the data's `b < a` is right.
 
 Addresses #2142: Mali, Burkina Faso and Niger are listed, stamped and have
-readers. Remaining: the ten other countries with `plot_labor` (Benin,
+readers. Still open: the ten other countries with `plot_labor` (Benin,
 CotedIvoire, Ethiopia, GhanaLSS, GhanaSPS, Guinea-Bissau, Malawi, Nigeria,
 Senegal, Togo), each at its own re-warm; which of them sum day cells is not
 established here.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### Residual issue draft (ruling Q3; NOT filed)
+
+Title: plot_labor: one rule for a gate "No" over blank cells across EHCVM and ECVMA (gate-zero rows)
+
+````markdown
+`plot_labor` treats a labour gate answered "No" over blank day cells in two
+ways in the same countries, depending on the instrument. The served
+per-parcel means therefore do not measure the same thing across waves.
+
+- **ECVMA (Niger 2011-12, 2014-15)** serves the line as 0 and keys it
+  `::plot_labor::gate-zero`. Tanzania and Uganda do the same (rule (c)).
+- **EHCVM (Mali, Niger 2018-19 and 2021-22; Burkina Faso 2018-19)** serves no
+  row for a parcel whose three phase gates are all "No". The interview skips
+  the grid, and the builder emits only rows with days.
+
+Counts (parcel rows: served gate-zero rows in ECVMA; all-No parcels with no
+row in EHCVM) and the mean `PersonDays` per served row, with the EHCVM mean
+recomputed as if each all-No parcel were served a 0:
+
+| country | wave | instrument | source | rows with recorded days | gate-zero rows served | all-No parcels, no row | mean per served row | mean if all-No parcels served 0 |
+|---|---|---|---|---|---|---|---|---|
+| Niger | 2011-12 | ECVMA | hired | 1,702 | 4,859 | -- | 3.6 | 3.6 |
+| Niger | 2011-12 | ECVMA | mutual aid | 984 | 5,577 | -- | 1.4 | 1.4 |
+| Niger | 2014-15 | ECVMA | hired | 1,549 | 3,761 | -- | 4.8 | 4.8 |
+| Niger | 2014-15 | ECVMA | mutual aid | 783 | 4,527 | -- | 1.9 | 1.9 |
+| Niger | 2018-19 | EHCVM | non-family | 2,939 | 0 | 3,745 | 43.4 | 19.1 |
+| Niger | 2018-19 | EHCVM | family | 6,518 | 0 | 166 | 64.8 | 63.2 |
+| Niger | 2021-22 | EHCVM | non-family | 2,344 | 0 | 3,383 | 33.7 | 13.8 |
+| Niger | 2021-22 | EHCVM | family | 5,662 | 0 | 65 | 66.9 | 66.2 |
+| Mali | 2018-19 | EHCVM | non-family | 4,567 | 0 | 2,756 | 81.0 | 50.5 |
+| Mali | 2018-19 | EHCVM | family | 7,003 | 0 | 306 | 89.3 | 85.6 |
+| Mali | 2021-22 | EHCVM | non-family | 3,495 | 0 | 3,143 | 62.8 | 33.0 |
+| Mali | 2021-22 | EHCVM | family | 6,343 | 0 | 288 | 89.6 | 85.7 |
+| Burkina Faso | 2018-19 | EHCVM | non-family | 4,619 | 0 | 7,803 | 50.9 | 18.9 |
+| Burkina Faso | 2018-19 | EHCVM | family | 12,368 | 0 | 64 | 121.4 | 120.7 |
+
+ECVMA "rows with recorded days" are the rows keyed member-day-sum (the sum
+of a row's two passages), and its mean per served row includes the gate
+zeros. The EHCVM all-No parcels are rows of `s16a` whose three family gates
+(16A.32 / 34 / 36) or three non-family gates (16A.38 / 40 / 42) are all
+"No", with blank cells (`scripts-plk/plk_count.py`, base `8034b77db`). Burkina
+Faso is not in ruling G8 and carries no gate key today; it is listed here
+because one decision would cover it.
+
+**Per-parcel-mean consequence.** A user who averages hired `PersonDays` over
+served rows gets "days per parcel asked" in ECVMA and "days per parcel that
+used the labour" in EHCVM. In Niger, mean hired days per served row go from
+4.8 (2014-15) to 43.4 (2018-19). Most of that jump is the change of
+denominator: with the 3,745 all-No parcels served 0, 2018-19 is 19.1. Family
+labour barely moves, because few parcels answer "No" to all three family
+phases. Sums are unaffected either way: a gate zero adds 0 days.
+
+**One decision, three options:**
+- (a) Serve EHCVM gate-zero rows, keyed `::plot_labor::gate-zero`, as ECVMA,
+  Tanzania and Uganda do. This adds the rows above (Mali 6,493, Niger 7,359,
+  Burkina Faso 7,867 if included), and per-parcel means fall to the last
+  column. One re-warm of each country.
+- (b) Stop serving ECVMA gate-zero rows, as EHCVM does. This drops Niger's
+  18,724 gate-zero rows, makes Niger disagree with Tanzania and Uganda, and
+  leaves the gate-zero entry for those two only.
+- (c) Leave both. The keys disclose the ECVMA zeros (countable from
+  `Derivation`), but the EHCVM absence is visible only in the source file.
+
+Recommendation: (a), rule (c) everywhere. Its cost is one re-warm per
+country, best bundled with the next.
+
+-- Sue
 ````
 
 ## §13 Review follow-ups (2026-12-21)
@@ -498,7 +573,11 @@ Disclosures for the report:
 - Niger is listed under gate-overruled with 0 rows; the one row where rule
   (c) would apply it (Q2) is served 0 with no key.
 
-## §14 Final state, and which SHA each measurement is at
+## §14 Final state before ruling Q2, and which SHA each measurement is at
+
+(Superseded for Niger by §15: Q2 changed one Niger value at `7eddbd70c`.
+Mali and Burkina Faso measurements stand: `7eddbd70c` touches no file of
+theirs and no build input of theirs, and their hashes do not move.)
 
 - Cold base-vs-head frames, key counts, the positive control and the 17
   data-free mutants: code head `df28e3595`. Later commits: `f503a0a60` (a test,
@@ -516,3 +595,70 @@ Disclosures for the report:
   `origin/sweep/*` branch touching these files (18 refs), except
   `crop-kg-20261221`, which conflicts with development itself in `AGENTS.md`
   and Ethiopia CONTENTS (files this branch does not touch).
+
+## §15 Ruling Q2 implemented (`7eddbd70c`, 2026-12-21)
+
+Both Niger ECVMA scripts' `_rows` now read
+`days = days.mask(gate.eq(2) & days.isna(), 0)` in place of
+`days.where(gate != 2, 0)`: a No fills 0 only where every cell of the line
+is blank. `niger.ecvma_labor_line_keys` marks `member-day-sum` on every
+served line and `gate-overruled` where a No sits beside a positive cell; a
+gate zero still carries `gate-zero` alone. `derivations.yml` (gate-overruled
+rule, raw variables, evidence; the gate-zero and member-day-sum rules) and
+Niger CONTENTS follow. `derivations.yml` is not a build input: the probe
+with a broken copy of it (a YAML colon, fixed before the commit) gave the
+same hashes as the committed head.
+
+**Niger, cold, base `8034b77db` against `7eddbd70c`** (`out/plk-hQ2b-ne`,
+`out/plk-logs/cmpQ2.log`, `keysQ2.json`): 23 of 24 tables frame-equal,
+`attrs` and warnings included (the list in §9). `plot_labor`: 53,041 rows
+both sides, same index; `Wage` equal on every row; `PersonDays` differs on
+**one row**, household `12509`, 2011-12, `v` 125, plot `18_1`, `other`:
+0.0 -> 1.0, keyed `gate-overruled+member-day-sum`. The same row is the only
+difference against the pre-Q2 head `df28e3595` (`out/plk-hD-ne`). `attrs`
+differ in `derivations` only; warnings equal. No key on a row with
+`PersonDays` NA, and no Niger row with days is unkeyed any more.
+
+Niger keys now (changes from §9 in bold): 2011-12 other member-day-sum
+**984** rows (983 + the overruled row; 9,364 person-days), gate-overruled
+**1** (1 day), gate-zero 5,577; everything else as §9. `attrs['derivations']`:
+member-day-sum **29,034**, gate-zero 18,724, workers-times-days 5,283,
+gate-overruled **1**.
+
+**Hashes at `7eddbd70c`** (`hash-Q2c.json`): against base, the same 74 of
+559 / 271 of 2,345 / 0 of 45 / 2 of 38, the same three countries; against
+the pre-Q2 head `a9b615832`, Niger only: 25 of 559 tables, 100 of 2,345
+waves, 0 btf, 0 fwimp.
+
+**Tests:** data-free 125 passed (`plk-tQ2b`), served 24 passed (`plk-sQ2b`,
+now with Niger gate-overruled rows expected and reproduced from the inputs).
+The Niger and plot_labor files of the §13 sweep, both tiers, at `7eddbd70c`
+(`test_niger_2014_15_extension_key`, `test_niger_concatenator_refusal`,
+`test_niger_five_compiler_declarations`,
+`test_niger_producer_compiler_integration`,
+`test_gh1944_niger_ecvma_plot_features`, `test_feature_canonical_index`,
+`test_gh866_stale_country_parquet_not_laundered`,
+`test_gh1960_plot_labor_site_q`, `test_plot_labor_derivations`,
+`test_plot_labor_derivation_inputs`): 534 passed, 13 skipped (`plk-tH`).
+
+**Mutants** (`mutants-Q2.json`, `mutants-S5.json`), all killed:
+
+| mutant | killed by |
+|---|---|
+| 2011-12 `_rows` back to "the No wins" | the rule (c) test (`1_3` served 0, not 6) |
+| 2014-15 `_rows` back to "the No wins" | the static both-scripts test |
+| overruled line keyed member-day-sum only | the rule (c) test |
+| code 9 read as No | the rule (c) test (`1_7` served 0, not blank) |
+| gate-overruled on any No | the rule (c) test and the union test |
+| served: 2011-12 back to "the No wins" | 2 served tests ("1 member-day-sum rows differ": `12509`, `18_1`, `other`, 0.0 vs 1.0) |
+
+Mutant A5 of §10 ("No-wins lines keyed as sums") targeted code that Q2
+removed; it was killed when it ran. 29 mutants in all, all killed.
+
+**Merge-tree** at `7eddbd70c`, in a fresh clone of GitHub
+(`/local/job43405246/gh-plk`, development `d84f5ee6d`, which merges #2223,
+#2232 and #2213; base `8034b77db` is its ancestor), with the open sweep
+branches fetched from GitHub and the mirror: clean against development and
+18 of the 19 branches that touch these files. `crop-kg-20261221` conflicts
+in `AGENTS.md` and `Ethiopia/_/CONTENTS.org`, files this branch does not
+touch, and conflicts the same way with development itself.
