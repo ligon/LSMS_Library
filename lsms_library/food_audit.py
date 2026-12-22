@@ -80,8 +80,8 @@ def _check_price_labels(exact, observed, name, *, geography=False):
     labels = pd.Series(observed[present]).astype(str)
     if geography and labels.str.fullmatch(r"__nogeo_[0-9]+__").any():
         raise ValueError(f"The {name!r} labels include a reserved missing geography token.")
-    # A nullable integer key can pass through float64 in _level_or_column.
-    # Compare partitions, not just the original keys' string spellings.
+    # Compare partitions, not just the original keys' string spellings: two
+    # values with one spelling (1 and '1') pool in the ladder.
     if not np.array_equal(pd.factorize(exact[present])[0], pd.factorize(labels)[0]):
         raise ValueError(f"Distinct {name!r} keys have the same string representation.")
 
@@ -110,7 +110,7 @@ def _validate_ladder_keys(frame, scope):
         values = pd.Series(raw)
         if name == "j" and values.isna().any():
             raise ValueError("Provide a known food item for each acquisition.")
-        _check_price_labels(raw, tr._level_or_column(normalized, name), name,
+        _check_price_labels(raw, tr._key_values(normalized, name), name,
                             geography=name == "v")
         if name != "v":
             groups.append(values)
@@ -168,6 +168,9 @@ class _Support:
             ["missing_quantity", "missing_unit", "no_donor"],
             default="missing_payment",
         )
+        # GH #2084: the last count column; observe_prior fills it, and it
+        # stays NA where no rung chose a cell or provenance is unknown.
+        self.counts["donor_prior_assignments"] = np.full(len(self.level), np.nan)
 
     def check_geography(self, source, target, joined):
         # The only large ID in a survey can round to a different ID
@@ -218,6 +221,13 @@ class _Support:
             self.area_counts[area, "same"][take] = np.where(
                 code >= 0, same.to_numpy(dtype=float), np.nan)[take]
             self.area_counts[area, "unknown"][take] = unknown.to_numpy(dtype=float)[take]
+
+    def observe_prior(self, held):
+        # GH #2084: purchases withheld from the chosen cell because their
+        # amount is itself an estimate (ruling Q-2084 (b)); NA where
+        # provenance is unknown.
+        self.counts["donor_prior_assignments"] = np.where(
+            self.eligible & pd.notna(self.level), held, np.nan)
 
     def attach(self, rows):
         imputed = rows.ValuationSource.eq("median_price").to_numpy()
@@ -415,6 +425,13 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     rows retains the original index, ValuationSource and valuation_price.
     On imputed acquisitions it also shows valuation_level, donor_prices,
     donor_households and donor_clusters. Counts use known distinct IDs.
+    donor_prior_assignments counts the purchases withheld from the cell
+    because their amount is itself an estimate (a non-donor Derivation
+    class, e.g. Niger's GH #1708 local median; ruling Q-2084 (b)); they do
+    not donate.  NA when the frame has no Derivation column, so provenance
+    is unknown and nothing is withheld (GH #2084).
+    ValuationSource 'reported' means the input already carried an amount,
+    which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts
     zero known IDs. valuation_status distinguishes missing measurements
     and units from a compatible acquisition without a usable donor.
@@ -765,7 +782,8 @@ def screen_last_purchases(frame, labels, *, household=("grappe", "menage"),
         households' recent purchases of the same product by the kilogram
         (litre), size-free, within the same ``peers`` cell, with
         ``peer_households``; the kilogram and litre are the unit codes
-        ``kg_unit`` and ``litre_unit`` (100 and 101 in every EHCVM file).
+        ``kg_unit`` and ``litre_unit`` (codes 100 and 101; 101 carries no
+        value label in Burkina Faso 2018-19 or Togo 2018).
     ``low_unit_value`` (issue 2135)
         A positive bill at most ``max_unit_value`` per reported unit, the bill
         at most the count.  An exploratory screen, not a threshold of error.
@@ -984,6 +1002,7 @@ def last_purchase_screen(country, waves=None, **kwargs):
     summary = pd.concat(summary, ignore_index=True)
     return LastPurchaseScreen(rows[lead + [c for c in rows if c not in lead]],
                               summary[lead + [c for c in summary if c not in lead]])
+
 
 #: ``tailleID`` codes of the three graded sizes in the EHCVM unit-weight tables.
 GRADED_SIZE_CODES = (1, 2, 3)
