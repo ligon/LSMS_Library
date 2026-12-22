@@ -168,7 +168,10 @@ def test_a_shipped_factor_serves_kilograms_only_when_passed():
     h2 = value(out, 'h2', 'stored')
     assert h2['KgSource'] == 'shipped' and h2['Quantity_kg'] == 45.0
     record = out.attrs[V.ATTRS_KEY]['Mali']
-    assert record['shipped_factors'] == {'rows_offered': 2, 'rows_served': 2}
+    assert record['shipped_factors'] == {'rows_offered': 2, 'rows_rejected_by_screen': 0,
+                                         'rows_served': 2, 'extra_sale_donors_served': 0}
+    import json
+    json.dumps(out.attrs[V.ATTRS_KEY])                # the record stays JSON
     assert record['waves'][W]['kg']['shipped'] == 2
     from lsms_library.derivations import ATTRS_KEY
     assert out.attrs[ATTRS_KEY]['Mali'][V.DERIVATION_KEYS['shipped']]['rows'] == 2
@@ -287,6 +290,8 @@ def test_a_section_12_sale_site_q_flags_donates_nothing():
     assert hx['ValuationSource'] == 'median_sale_unit' and hx['Value'] == 10.0
     extra = out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors']['waves'][E1]
     assert extra['excluded_site_q'] == 1 and extra['sales_priced'] == 36
+    import json
+    json.dumps(out.attrs[V.ATTRS_KEY])                # the record stays JSON
 
 
 def test_a_thin_national_median_serves_under_its_own_key():
@@ -458,8 +463,11 @@ def test_a_valued_call_changes_no_default_value(country):
     sale_keys = set(key(sales))
     if country == 'Ethiopia':
         cp = c.crop_production(waves=['2011-12', '2013-14', '2015-16']).reset_index()
-        s12 = cp[cp['production_obs'].astype(str).str.startswith('reported:s12:')
-                 & (cp['Quantity_sold'] > 0) & (cp['Value_sold'] > 0)]
+        positive = lambda col: pd.to_numeric(cp[col], errors='coerce').to_numpy(
+            dtype=float, na_value=np.nan) > 0
+        is_s12 = np.array([str(x).startswith('reported:s12:') for x in cp['production_obs']],
+                          dtype=bool)
+        s12 = cp[is_s12 & positive('Quantity_sold') & positive('Value_sold')]
         sale_keys |= set(key(s12, 'j'))
         extra = valued.attrs[V.ATTRS_KEY][country]['extra_sale_donors']
         assert extra['waves_read'] == ['2011-12', '2013-14', '2015-16']

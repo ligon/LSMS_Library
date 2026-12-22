@@ -264,7 +264,7 @@ def _scoped_shipped_factors(shipped_factors, country_name):
 
 def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop=None,
                       shipped_factors=None):
-    """``(kg, layer, shipped_matched)`` on *rows*: ``Quantity`` times a factor.
+    """``(kg, layer, offered, rejected)`` on *rows*: ``Quantity`` times a factor.
 
     crop_production's own ladder, ``transformations.harvest_kg_factors``, run
     on the rows shaped as crop_production rows with no kilograms of their own,
@@ -276,15 +276,18 @@ def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop
     (``volume_as_mass=False``): a litre of grain is not a kilogram.  The
     price-ratio ``inferred`` layer is not ruled for uses, and #2261's
     ``price_implied`` waits for #2261 (ruling Q2 (a)).  *layer* is
-    ``'shipped'`` / ``'metric'`` where one served, else None;
-    *shipped_matched* counts the rows the table offered a factor for.
+    ``'shipped'`` / ``'metric'`` where one served, else None; *offered* is True
+    where the table had a factor for the row and *rejected* where the ladder's
+    screen refused it (``kg_shipped`` / ``kg_shipped_rejected``).
     """
     from .transformations import ShippedFactorWarning, harvest_kg_factors
     n = len(quantity)
     kg = np.full(n, np.nan)
     layer_out = np.full(n, None, dtype=object)
+    offered = np.zeros(n, dtype=bool)
+    rejected = np.zeros(n, dtype=bool)
     if not len(rows):
-        return kg, layer_out, 0
+        return kg, layer_out, offered, rejected
     frame = pd.DataFrame({
         'u': pd.array(units[rows], dtype='object'),
         'Quantity': quantity[rows],
@@ -295,6 +298,9 @@ def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop
         # names, so a table keyed as crop_production is in either country
         # (Ethiopia's j, Mali's crop) joins.
         frame['country'] = country.name
+        # A missing state is NA to the join (as harvest_kg reads it), not 'NA'.
+        frame['condition'] = pd.array([None if x == 'NA' else x for x in condition[rows]],
+                                      dtype='object')
         frame['t'] = pd.array(t[rows], dtype='object')
         frame['j'] = pd.array(crop[rows], dtype='object')
         frame['crop'] = frame['j']
@@ -330,9 +336,14 @@ def _stated_kilograms(country, units, quantity, condition, rows, *, t=None, crop
     take = np.isin(layer, _KG_DERIVED) & np.isfinite(factor) & (factor > 0)
     kg[rows[take]] = quantity[rows][take] * factor[take]
     layer_out[rows[take]] = layer[take]
-    matched = int(got.attrs.get('kg_factor_sources', {}).get('shipped_matched', 0) or 0) \
-        if shipped_factors is not None else 0
-    return kg, layer_out, matched
+    if shipped_factors is not None:
+        was_rejected = (got['kg_shipped_rejected'].to_numpy(dtype=bool)
+                        if 'kg_shipped_rejected' in got else np.zeros(len(rows), dtype=bool))
+        offer = pd.to_numeric(got['kg_shipped'], errors='coerce').to_numpy(
+            dtype=float, na_value=np.nan) if 'kg_shipped' in got else np.full(len(rows), np.nan)
+        offered[rows] = np.isfinite(offer) | was_rejected
+        rejected[rows] = was_rejected
+    return kg, layer_out, offered, rejected
 
 
 # ---------------------------------------------------------------------------
@@ -618,7 +629,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     kg_source[survey_kg] = 'survey_kg'
     need_kg = positive & ~survey_kg
     shipped_table, shipped_note = _scoped_shipped_factors(shipped_factors, name)
-    stated, stated_layer, shipped_matched = _stated_kilograms(
+    stated, stated_layer, shipped_offered, shipped_rejected = _stated_kilograms(
         country, u_raw, q, state, np.flatnonzero(need_kg), t=t, crop=crop,
         shipped_factors=shipped_table)
     stated_ok = stated_layer != None                                    # noqa: E711
@@ -745,6 +756,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     vsource[unvalued] = 'none'
 
     # the extra donors' counts, then back to the served rows
+    shipped_extra = kg_source[n:] == 'shipped'
     extra_record = None
     if extra is not None:
         extra_record = _extra_record(extra, t[n:], priced_sale[n:], donor[n:], donor_u[n:],
@@ -773,8 +785,10 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
                 'excluded_f4_kg': donor & has_kg & f4},
         catch_labels=catch_labels, catch_known=catch_known, rungs=list(geo),
         shipped=(None if shipped_factors is None else
-                 {'rows_offered': shipped_matched,
+                 {'rows_offered': int(shipped_offered[:n].sum()),
+                  'rows_rejected_by_screen': int(shipped_rejected[:n].sum()),
                   'rows_served': int(np.sum(kg_source == 'shipped')),
+                  'extra_sale_donors_served': int(np.sum(shipped_extra)),
                   **({'note': shipped_note} if shipped_note else {})}),
         extra=extra_record)
     out.attrs[ATTRS_KEY] = {name: record}
