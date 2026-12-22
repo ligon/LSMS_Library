@@ -1740,16 +1740,18 @@ carts and granaries, not vehicles (a question in the ledger).
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
 changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
 cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
-sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
 fit in its row's harvest unit =u=, where that names a unit, flagged
 =u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
 stays NA. Measured on the warm private root: 4,881 of 2018-19's 4,882 sales have no
 =Unit_sold= and borrow the harvest unit; 4,881 are admitted, so priced sales go 5,064 ->
 9,945. They can be checked: the file records the sold unit =s16cq16b= on all 4,881 sales,
-and this script does not read it.  It differs from the harvest unit on 2,135 (43.7%), which
-the fit prices in a unit the seller did not use; some sold-unit codes (135, 100, 105) carry
-no value label (read at =9eb621346=, unit codes compared; one code list serves both
-questions). Reading =s16cq16b= as =Unit_sold= is the follow-up (ledger question Q2210-11).
-A seeded 10% household holdout of the fit puts 44.0% of 357 held-out borrowed sales within
-1.25x, against 58.1% of 415 recorded ones (2021-22). Ledger:
+and this script does not read it. =s16cq16b= mixes two code lists: 2,016 sales carry its own
+labelled codes (1 =Agoua= to 44 =Autres=), and 2,865 carry unlabelled codes that are the
+harvest unit's (=s16cq12b=: 100 =Kg=, 135 =Sac (100 Kg)=, 105 =Bassine=, ...). Decoded by
+the list each code belongs to, the sold unit differs from the harvest unit on 307 sales
+(6.3%: 169 and 138), which the fit prices in a unit the seller did not use (read at
+=ec910d112=). Reading =s16cq16b= as =Unit_sold= is the follow-up, and it needs both lists
+(ledger question Q2210-11). A seeded 10% household holdout of the fit puts 44.0% of 357
+held-out borrowed sales within 1.25x, against 58.1% of 415 recorded ones (2021-22). Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.

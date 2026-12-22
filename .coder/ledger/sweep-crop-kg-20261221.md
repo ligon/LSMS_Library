@@ -232,24 +232,45 @@ The round-1 questions further down (Q2138-1, Q2210-2, -3, -6, Q1559-1, -3,
   2018 each ship `s16cq16b`, the sold unit, beside `s16cq16a`, and it is set
   on every sale (sales with `s16cq16a` > 0: Benin 4,881 of 4,881, Cote
   d'Ivoire 9,379 of 9,379, Senegal 3,470 of 3,470, Guinea-Bissau 5,101 of
-  5,101, Togo 6,279 of 6,280; read at `9eb621346`, `ckg-sucol`).  None of the
-  five `crop_production.py` scripts reads it (Benin's, Guinea-Bissau's and
-  Togo's docstrings name it); Niger 2018-19 reads the same variable as
-  `Unit_sold` (GH #824).  So these waves' 29,111 borrowed units stand in for
-  an answer the survey has, and that answer differs from the harvest unit on
-  5,973 sales (unit codes compared; one code list serves both questions, per
-  `Niger/_/CONTENTS.org`): Benin 2,135 of 4,881 (43.7%), Cote d'Ivoire 624
-  of 9,379 (6.7%), Senegal 2,512 of 3,463 (72.5%), Guinea-Bissau 282 of
-  5,094 (5.5%), Togo 420 of 6,279 (6.7%).  Some of Benin's sold-unit codes
-  carry no value label (135, 100, 105).  The borrowing is built as ruled; in
-  these waves it prices those 5,973 sales in a unit the seller did not use,
-  and they train the fit.  Options: (a) as built, with a follow-up per
-  country that reads `s16cq16b` as `Unit_sold` (changes the served
-  `crop_production` and re-warms five countries, so it is outside this
-  lane's "nothing served by default changes"); (b) also, until that lands,
-  borrow nowhere a wave is known to record a sold unit (a per-wave list in
-  `_fit_sales`, read path, 0 hashes).  Recommendation: the country
-  follow-up; (b) only if the fit is used before it lands.
+  5,101, Togo 6,279 of 6,280; `ckg-sucol`).  None of the five
+  `crop_production.py` scripts reads it (Benin's, Guinea-Bissau's and Togo's
+  docstrings name it); Niger 2018-19 reads the same variable as `Unit_sold`
+  (GH #824).  So these waves' 29,110 borrowed units stand in for an answer
+  the survey has.  How often that answer differs from the borrowed harvest
+  unit (`s16cq12b`), with each file's two code lists checked first
+  (`ckg-sulab`, `ckg-bencode`, at `ec910d112`):
+  - Cote d'Ivoire, Guinea-Bissau, Togo: one code list for both variables
+    (Togo spells five sized sacks two ways, `Sac - 100 Kg` against `Sac (100
+    Kg)`, under one code).  Differ on 624 of 9,379 (6.7%), 282 of 5,094
+    (5.5%) and 420 of 6,279 (6.7%).
+  - Benin: `s16cq16b` mixes two lists.  2,016 sales carry its own labelled
+    codes (1 `Agoua` to 44 `Autres`); 2,865 carry unlabelled codes, every one
+    of them a code of the harvest list (100 `Kg`, 135 `Sac (100 Kg)`, 105
+    `Bassine`, ...).  Decoded by the list each code belongs to, they differ on
+    307 of 4,881 (6.3%: 169 by label, 138 by harvest-list code).
+  - Senegal: the two lists differ (code 2 is `Unité` for the harvest and
+    `Sac (25 Kg)` for the sale), and the sale list names sized sacks where the
+    harvest list has `Sac moyen` and `Sac gros`.  The labels coincide on 12
+    of 3,463; the largest pairs are `Sac gros` sold as `Sac (100 Kg)` (793),
+    `Sac moyen` as `Sac (50 Kg)` (538), `Sac gros` as `Sac (50 Kg)` (235),
+    `Sac gros` as `Autre (à préciser)` (193) and `Sac gros` as `Kg` (113).
+    How many borrowed units are wrong is not established here.
+  So the borrowed unit is wrong on 1,633 of 25,633 sales in the four
+  countries where it can be told (6.4%), and on an unknown share of
+  Senegal's.  (A first count compared codes alone and reported 5,973; it
+  was wrong for Benin and Senegal, whose lists differ, and was corrected in
+  `CONTENTS.org` and here.)  GhanaSPS 2017-18 is not this case: its hook
+  reads the nine channels' sold units and serves `Quantity_sold` only where
+  every channel's unit equals the harvest `u` (`2017-18/_/data_info.yml`),
+  so the borrowed unit is right there by construction.  Options: (a) as
+  built, with a follow-up per country that reads `s16cq16b` as `Unit_sold`
+  (Benin's needs both code lists; it changes the served `crop_production`
+  and re-warms five countries, so it is outside this lane's "nothing served
+  by default changes"); (b) also, until that lands, borrow nowhere a wave
+  is known to record a sold unit (a per-wave list in `_fit_sales`, read
+  path, 0 hashes).  Recommendation: the country follow-up; (b) only if the
+  fit is used before it lands, chiefly for Senegal, whose harvest
+  vocabulary is the coarser.
 - **Q1559-8. Malawi's `Ox-Cart`: DECISIONS A9 against the 12-13 class.**  A9
   names this unit: "Malawi's 682 kg
   Ox-Cart factor is refused today and stays refused.  If Q5(b) is ever
@@ -997,6 +1018,10 @@ price per reported unit:
 | Malawi | 38,987 | 38,970 -> 38,899 (-71, Q2210-3) | 0 | 0 |
 | Burkina Faso, Niger, Mali, Tanzania | | +5, +7, +5, 0 | 18, 9, 33, 0 | 0 |
 
+In Benin, Cote d'Ivoire, Senegal and Guinea-Bissau 2018-19 and Togo 2018
+the borrowed unit stands in for a sold unit the file records and the
+library does not read (Q2210-11); read those rows' gains with that caveat.
+
 The majority rule assigns kg to Nigeria's maize, yam, cassava, sorghum, soya,
 kola and onions (7,508 sales) and litres to its palm oil (194); in Uganda,
 93 cells (Matoke 7,443 sales to kg; Sweet Bananas 826 to litres).  Uganda's
@@ -1080,10 +1105,12 @@ the two branches conflict only in `AGENTS.md` and Ethiopia `CONTENTS.org`.
   or a cart-specific bound?
 - Q2210-11: Benin, Cote d'Ivoire, Senegal and Guinea-Bissau 2018-19 and Togo
   2018 record the sold unit (`s16cq16b`, set on every sale) and the library
-  does not read it, so their 29,111 borrowed units stand in for a recorded
-  answer, which differs from the harvest unit on 5,973 sales (Senegal 72.5%,
-  Benin 43.7%).  I recommend a follow-up per country that reads it as
-  `Unit_sold` (a served change; re-warms five countries).
+  does not read it, so their 29,110 borrowed units stand in for a recorded
+  answer.  Where the two code lists allow a comparison it differs from the
+  harvest unit on 1,633 of 25,633 sales (6.4%); Senegal's sale list is
+  finer than its harvest list, so its share is not established.  I
+  recommend a follow-up per country that reads it as `Unit_sold` (a served
+  change; re-warms five countries).
 - Q1559-11: `Autre` is refused on the rung as a catch-all (Q1559-6), not
   exempt as the 12-13 text's "an `Autre`/other used as a tonne" would have
   it.  Cost: Niger's 12 rows.

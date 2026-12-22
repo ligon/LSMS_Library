@@ -1997,15 +1997,15 @@ uncapped but gets no offer; =Tine= (9 rows) stays refused above 250.
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
 changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
 cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
-sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
 fit in its row's harvest unit =u=, where that names a unit, flagged
 =u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
 stays NA. Measured on the warm private root: all 9,379 sales of 2018-19 borrow the harvest
 unit and are admitted, so priced sales go 8,434 -> 17,846; =Oil palm= (96 sales) gets kg
-from the majority rule.  The file records the sold unit =s16cq16b= on all 9,379 of those
-sales, and this script does not read it.  It differs from the harvest unit on 624 (6.7%),
-which the fit prices in a unit the seller did not use (read at =9eb621346=, unit codes
-compared; one code list serves both questions). Reading =s16cq16b= as =Unit_sold= is the
-follow-up (ledger question Q2210-11).  A seeded 10% household holdout of the fit puts 50.2%
-of 664 held-out borrowed sales within 1.25x, against 57.3% of 565 recorded ones (2021-22).
-Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+from the majority rule. The file records the sold unit =s16cq16b= on all 9,379 of those
+sales, and this script does not read it. It differs from the harvest unit on 624 (6.7%),
+which the fit prices in a unit the seller did not use (read at =ec910d112=; the two
+variables share one code list in this file, checked). Reading =s16cq16b= as =Unit_sold= is
+the follow-up (ledger question Q2210-11). A seeded 10% household holdout of the fit puts
+50.2% of 664 held-out borrowed sales within 1.25x, against 57.3% of 565 recorded ones
+(2021-22). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

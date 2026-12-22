@@ -1895,18 +1895,19 @@ rung, which serves 3,620 -> 3,248 rows.
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
 changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
 cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
-sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
 fit in its row's harvest unit =u=, where that names a unit, flagged
 =u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
 stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): every 2018
 sale (6,284) borrows its harvest unit, because =Unit_sold= is NA on 2018 (above: "whose sold
-unit =s16cq16b= is not read"). So 2018's sale prices rest on the harvest unit.  =s16cq16b=
-is set on 6,279 of the 6,280 sales; it differs from the harvest unit on 420 of 6,279 (6.7%),
-which the fit prices in a unit the seller did not use (read at =9eb621346=, unit codes
-compared; one code list serves both questions).  4,518 are admitted and 4,523 priced. Of the
-1,766 not admitted, 1,761 carry =Sac - 100 Kg= (1,458), =Sac - 50 Kg= (300) or an
-=... au Kg= label, which the unit grammar shared with food marks ambiguous (=_Reports.ambiguous=;
-=Sac (100 Kg)= is not), so they get no native unit.  Priced sales 5,976 -> 10,499. Reading
-2018's own sold unit would replace the borrowed one.  A seeded 10% household holdout of the
-fit puts 47.3% of 338 held-out borrowed sales within 1.25x, against 51.3% of 470 recorded
-ones (2021-22). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+unit =s16cq16b= is not read"). So 2018's sale prices rest on the harvest unit. =s16cq16b= is
+set on 6,279 of the 6,280 sales; it differs from the harvest unit on 420 of 6,279 (6.7%),
+which the fit prices in a unit the seller did not use (read at =ec910d112=; the two
+variables share one code list, spelled differently for five sized sacks, =Sac - 100 Kg=
+against =Sac (100 Kg)=). 4,518 are admitted and 4,523 priced. Of the 1,766 not admitted,
+1,761 carry =Sac - 100 Kg= (1,458), =Sac - 50 Kg= (300) or an =... au Kg= label, which the
+unit grammar shared with food marks ambiguous (=_Reports.ambiguous=; =Sac (100 Kg)= is not),
+so they get no native unit. Priced sales 5,976 -> 10,499. Reading 2018's own sold unit would
+replace the borrowed one. A seeded 10% household holdout of the fit puts 47.3% of 338
+held-out borrowed sales within 1.25x, against 51.3% of 470 recorded ones (2021-22). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
