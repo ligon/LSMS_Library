@@ -1223,7 +1223,7 @@ warm on the merge (private root under 10 GB) and probe the hashes against
 | F1 (medium) | nothing failed with `SoilFertility: {type: str, optional: true}` in Niger's scheme | `test_soil_fertility_stays_required`, through `country._required_scheme_columns` | `fa1838f13` |
 | F3 (low) | two `percent_planted` mutants (the builder dropping the column; 100 on Farm-level rows) were killed only by the warm served pin | two synthetic tests through `crop_production_for_wave` (annual lines 60 / 70 / unmatched NA, a tree frame and a Farm-level sale row NA) | `e97a7f92d` |
 | F2 (low) | Nigeria CONTENTS said `s4aq8` is skipped where `s4aq6` is Yes | only the farm pair is skipped; corrected in place (this lane's own entry, dated) | `ee29a9da6` |
-| F4 (low) | Niger CONTENTS "94 of 4,296"; "(64 and 105)" | 92 of 4,296 (Farm-level rows excluded); 64 and 67, 38 of the 105 being the 999 m^2 code now decoded | `2b4e4918b` |
+| F4 (low) | Niger CONTENTS "94 of 4,296"; "(64 and 105)" | 92 of 4,296 (Farm-level rows excluded); 64 and 67, 38 of the 105 being the 999 m^2 code now decoded; why 94 was written (the four flag-9 parcels not yet served) is the review's attribution, not measured here | `2b4e4918b`, `c09ec9ea1` |
 | F5 (low) | the `_ecvma_irrigated` docstring left out 2014-15's printed route of a main-source "autre" to Q1.34 | docstring and CONTENTS cite the printed routing and the ruling; served values unchanged | `103dba46c` |
 | F6 (note) | Nigeria's four flags declared `float` change nothing | no change asked; none made | -- |
 
@@ -1310,24 +1310,36 @@ corpus; empty root, 3.1 GB, deleted):
 
 The same 50 / 350 / 0 / 0 as against every earlier development base (§12h,
 §13), and as the review measured `e4b80dc3b` -> `c7b313166`.  The F5
-docstring edit moves every Niger hash against `c7b313166`, but not against
-development: every Niger hash already moves there.  0 errors either side.
+docstring edit should move every Niger hash against `c7b313166` (the file
+is hashed by bytes); that is expected, not probed.  Against development it
+adds nothing: every Niger hash already moves there.  0 errors either side.
+Commits after `103dba46c`: a Niger CONTENTS wording fix (`c09ec9ea1`) and
+this ledger, neither a build input.
 
-### §14e Question for the coordinator (F5; not acted on)
+### §14e F5, for the coordinator (no change made; recommendation: keep as built)
 
-The ruling "only where the routing shows it, as built" may have been given
-before the review's F5: the 2014-15 questionnaire PRINTS the route of a
-main-source "autre" to Q1.34, "enough water for irrigation?", which rain
-skips and every named source answers; both parcels answer yes.  Does that
-printed route count as "the routing shows it" for those 2 parcels?
-Recommendation: yes, for the 2 main-source parcels only.  Q1.34 is about
-irrigation and is reached only from an irrigation source or "autre"; that
-the method and count questions are skipped is the same jump, not a separate
-signal.  The second-source "autre" (Q1.36 "5=Autre ►1.38", nothing asked)
-and 2011-12's 31 rainy-season "autre" stay NA.  Effect: `Irrigated`
-2014-15 379 / 5,250 / 5 -> 381 / 5,250 / 3; one line
-(`main.isin(water + [6])`), one test row, the served pin, docstring and
-CONTENTS.  As built until answered.
+What F5 adds is narrow.  The PR body the maintainer ruled on already said
+the two 2014-15 main-source "autre" parcels answer the irrigation-
+sufficiency question (AS01Q34, both yes) and skip the method and count
+questions, as rain does; the ruling kept them NA with the rest of the 34.
+F5 adds only that those skips are PRINTED in the questionnaire (Q1.31
+"6=Autre ►1.34"; Q1.36 "5=Autre ►1.38"), not just observed: the pattern is
+the instrument's design, not enumerator behaviour.  As built follows the
+ruling's count (34 NA).
+
+Question, only if the ruling was given without F5 in view: does the printed
+route of a main-source "autre" to Q1.34 change it for those 2 parcels?
+Recommendation: no, keep as built.  The printed routing is mixed in the same
+way the data were: it sends "autre" to the sufficiency-for-irrigation
+question, which rain never reaches, and past the method and count
+questions, which every named source answers.  That is the reasoning the
+committed docstring gives (`103dba46c`).  If the answer is yes:
+`Irrigated` 2014-15 379 / 5,250 / 5 -> 381 / 5,250 / 3; the change is
+`main.isin(water + [6])` in `_ecvma_irrigated`, its docstring paragraph,
+one test row (the mutant `irr-2014-main-autre-true` becomes the rule), the
+2014-15 served pin in `test_gh2187`, and the Niger CONTENTS bullet and
+table.  The second-source "autre" (1 parcel) and 2011-12's 31 rainy-season
+"autre" stay NA either way.
 
 ### §14f Disk and compute
 
@@ -1571,8 +1583,9 @@ an "autre" second source, routed past everything).  Irrigated 2011-12
   blank for all 4,133 members with s4aq10 Yes); s4aq8 is answered by every
   member with s4aq6 Yes (51 Yes, 3,252 No) (ee29a9da6).
 - F4: Niger CONTENTS.org counts: 92 (not 94) of 4,296 2014-15 plot keys
-  without a plot_features row; 67 (not 105) positive readings on unmeasured
-  parcels once the 999 m^2 code is decoded (2b4e4918b).
+  without a plot_features row, measured; 67 (not 105) positive readings on
+  unmeasured parcels once the 999 m^2 code is decoded (2b4e4918b,
+  c09ec9ea1).
 - F5: the _ecvma_irrigated docstring and Niger CONTENTS.org cite the
   printed 2014-15 routing and the ruling; served values unchanged
   (103dba46c).
