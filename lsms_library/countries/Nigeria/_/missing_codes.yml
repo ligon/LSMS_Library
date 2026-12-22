@@ -129,3 +129,86 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 101: food_acquired.Quantity 2012Q3, 999 on 9 of 65,395 served cells (column maximum 999, next below 980, 0.10% of the column-wave total); 2 in the source variable"
       - kind: documentation
         locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # Asset ages, s5q3 (years since the item was acquired): maintainer ruling
+  # 2026-12-22 (evening) on GH #2161, item I.  99 is decoded in the three
+  # post-planting asset files the queue names; 98 is decoded only where the
+  # owner question s5q2 holds 98 ("IF THE ITEM IS OWNED BY THE HOUSEHOLD IN
+  # COMMON, WRITE 98"), the owner code copied into the years column.  s5q2
+  # carries no value labels in any of the three files, so the when: companion
+  # is read as a number on both reads.  CONTENTS.org, 2026-12-21 entry.
+  - file: 2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta
+    variable: s5q3
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item I: Nigeria assets.Age (s5q3) -- decode 99, and decode 98 where the owner question s5q2 = 98; supersedes 'Asset ages kept'"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 93: assets.Age 2010Q3, 99 on 3 of 37,160 served cells (column maximum 99, next below 98); 3 in the source variable"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta
+    variable: s5q3
+    codes: [98]
+    meaning: missing
+    tier: B
+    when: {variable: s5q2, equals: 98}
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item I: Nigeria assets.Age (s5q3) -- decode 99, and decode 98 where the owner question s5q2 = 98; supersedes 'Asset ages kept'"
+      - kind: mass-point
+        locator: "2010Q3: s5q3 = 98 on 13 source lines, 3 of them with s5q2 = 98 (decoded); the other 10 are served"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta
+    variable: s5q3
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item I: Nigeria assets.Age (s5q3) -- decode 99, and decode 98 where the owner question s5q2 = 98; supersedes 'Asset ages kept'"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 92: assets.Age 2012Q3, 99 on 3 of 39,642 served cells (column maximum 99, next below 98); 5 in the source variable"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta
+    variable: s5q3
+    codes: [98]
+    meaning: missing
+    tier: B
+    when: {variable: s5q2, equals: 98}
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item I: Nigeria assets.Age (s5q3) -- decode 99, and decode 98 where the owner question s5q2 = 98; supersedes 'Asset ages kept'"
+      - kind: mass-point
+        locator: "2012Q3: s5q3 = 98 on 31 source lines, 28 of them with s5q2 = 98 (decoded); the other 3 are served"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2015-16/Data/sect5_plantingw3.dta
+    variable: s5q3
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item I: Nigeria assets.Age (s5q3) -- decode 99, and decode 98 where the owner question s5q2 = 98; supersedes 'Asset ages kept'"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 68: assets.Age 2015Q3, 99 on 6 of 40,929 served cells (column maximum 99, next below 98); 6 in the source variable"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2015-16/Data/sect5_plantingw3.dta
+    variable: s5q3
+    codes: [98]
+    meaning: missing
+    tier: B
+    when: {variable: s5q2, equals: 98}
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item I: Nigeria assets.Age (s5q3) -- decode 99, and decode 98 where the owner question s5q2 = 98; supersedes 'Asset ages kept'"
+      - kind: mass-point
+        locator: "2015Q3: s5q3 = 98 on 2 source lines, 1 of them with s5q2 = 98 (decoded); the other 1 are served"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"

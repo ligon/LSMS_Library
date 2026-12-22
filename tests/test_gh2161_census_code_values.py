@@ -5,7 +5,9 @@ Maintainer ruling 2026-12-21: every non-age candidate of
 with the evidence "maintainer ruling 2026-12-21 (#2161), code-shaped value
 per the #1983 census".  Ages of 97-99 are excluded and stay served, except
 the asset ages, ruled on 2026-12-22 ("check each, decode if code"): 99 is
-decoded in six country-waves and kept in Nigeria's three.  Item 10 of the
+decoded in six country-waves, and in Nigeria's three by the evening ruling
+of the same day (item I), which also decodes Nigeria's 98 where the owner
+question holds its own code 98.  Item 10 of the
 2026-12-21 rulings serves values that read as real; applied to Niger's
 community prices on 2026-12-22, a 999 g reading is served and only two
 non-gram cells keep a (conditional) decode.  The same rule, ruled on the
@@ -32,6 +34,9 @@ import pytest
 from lsms_library import missing_codes as mc
 from lsms_library.paths import countries_root
 
+_NG_W1_ASSETS = '2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta'
+_NG_W2_ASSETS = '2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta'
+_NG_W3_ASSETS = '2015-16/Data/sect5_plantingw3.dta'
 # (country, file, variable, {code: cells in the held source file})
 MANIFEST = [
     ('Benin', '2021-22/Data/s16b_me_ben2021.dta', 's16bq03a', {9999: 3, 9998: 1}),
@@ -144,6 +149,11 @@ MANIFEST = [
     ('Guatemala', '2000/Data/ECV17E14.DTA', 'p14a03', {99: 12}),
     ('Serbia', '2007/Data/m2_durables.dta', 's28', {99: 5}),
     ('Malawi', '2004-05/Data/sec_m1.dta', 'm04a', {99: 1}),
+    # Nigeria's asset ages, maintainer ruling 2026-12-22 (evening), item I:
+    # 99 unconditionally; 98 only beside the owner code (CONDITIONAL).
+    ('Nigeria', _NG_W1_ASSETS, 's5q3', {99: 3}),
+    ('Nigeria', _NG_W2_ASSETS, 's5q3', {99: 5}),
+    ('Nigeria', _NG_W3_ASSETS, 's5q3', {99: 6}),
 ]
 
 _COMS_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta'
@@ -159,6 +169,12 @@ _ALI_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta'
 CONDITIONAL = [
     ('Niger', _COMS_P1, 'cs07q04', 999, 'grappe', 203),     # Kg sugar, 550 FCFA
     ('Niger', _COMS_P1, 'cs07q04', 999, 'cs07q03', 250),    # Unite firewood
+    # Nigeria asset ages (item I, 2026-12-22): 98 where the owner question
+    # s5q2 holds its "owned in common" code 98.  s5q2 is unlabelled in all
+    # three files, so the companion reads as a number on both reads.
+    ('Nigeria', _NG_W1_ASSETS, 's5q3', 98, 's5q2', 98),
+    ('Nigeria', _NG_W2_ASSETS, 's5q3', 98, 's5q2', 98),
+    ('Nigeria', _NG_W3_ASSETS, 's5q3', 98, 's5q2', 98),
 ]
 
 # 999 readings served as recorded (item 10): (file, variable, held cells at
@@ -177,8 +193,10 @@ SERVED_999 = [
 
 # Asset-age rows of the census queue (rank: country) and the ruling's outcome.
 ASSET_AGE_DECODED = {30: 'Burkina_Faso', 33: 'Niger', 51: 'Niger', 54: 'Guatemala',
-                     104: 'Serbia', 119: 'Malawi'}
-ASSET_AGE_KEPT = {68: 'Nigeria', 92: 'Nigeria', 93: 'Nigeria'}
+                     104: 'Serbia', 119: 'Malawi',
+                     # item I, 2026-12-22 (evening): Nigeria's three, kept until then
+                     68: 'Nigeria', 92: 'Nigeria', 93: 'Nigeria'}
+ASSET_AGE_KEPT = {}
 
 AGE_COLUMNS = {'Age', 'age', 'Age_months'}
 
@@ -236,10 +254,11 @@ def _cited(d):
 
 def test_ages_are_decoded_only_by_the_asset_age_ruling():
     """The 2026-12-21 ruling excludes ages of 97-99.  The asset ages were ruled
-    on 2026-12-22: 99 is decoded where it is a code (six country-waves) and
-    kept in Nigeria.  So the only Age rows of the queue that any #2161
-    decision cites are the six decoded asset ages, each by a decision whose
-    issue names the 2026-12-22 ruling, on assets.Age."""
+    on 2026-12-22: 99 is decoded where it is a code (six country-waves), and
+    in Nigeria's three by the evening ruling (item I).  So the only Age rows
+    of the queue that any #2161 decision cites are the nine decoded asset
+    ages, each by a decision whose issue names a 2026-12-22 ruling, on
+    assets.Age."""
     queue = _queue()
     cited = set()
     for country, d in _ruled():
@@ -259,15 +278,17 @@ def test_ages_are_decoded_only_by_the_asset_age_ruling():
     assert not cited & set(ASSET_AGE_KEPT)
 
 
-def test_nigeria_asset_age_is_not_decoded():
-    """Nigeria's s5q3 = 99 stays served (no code test met; raised with the
-    maintainer): no decision on the three post-planting asset files lists it."""
-    files = {'2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta',
-             '2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta',
-             '2015-16/Data/sect5_plantingw3.dta'}
-    specs = mc.country_specs('Nigeria')
-    for f in files:
-        assert f not in specs or not [d for d in specs[f].decisions if d.variable == 's5q3'], f
+def test_nigeria_asset_age_decisions():
+    """Item I (2026-12-22, evening): in each of the three post-planting asset
+    files, s5q3 = 99 is decoded unconditionally and 98 only where s5q2 = 98;
+    97 and every other age are served.  Synthetic, on the shipped decisions."""
+    for f in (_NG_W1_ASSETS, _NG_W2_ASSETS, _NG_W3_ASSETS):
+        raw = pd.DataFrame({'s5q3': [99., 99., 98., 98., 97., 5.],
+                            's5q2': [1., 98., 98., 1., 98., 98.]})
+        out, _, _ = mc.decode(raw, 'Nigeria', f)
+        assert out['s5q3'].isna().tolist() == [True, True, True, False, False, False], f
+        assert out['s5q3'].tolist()[3:] == [98., 97., 5.], f
+        assert out['s5q2'].tolist() == raw['s5q2'].tolist(), f
 
 
 def _frame(country, file):
@@ -495,3 +516,34 @@ def test_served_as_recorded_held_cells(country, file, var, code, cells):
     hit = native[col].eq(code)
     assert int(hit.sum()) == cells, (country, file, var)
     assert served[col][hit].eq(code).all(), (country, file, var)
+
+
+# Item I on the held files: (file, s5q3 = 99 cells, s5q3 = 98 cells with
+# s5q2 = 98 (decoded), s5q3 = 98 cells with another owner (served)).
+NIGERIA_ASSET_AGE_CELLS = [
+    (_NG_W1_ASSETS, 3, 3, 10),
+    (_NG_W2_ASSETS, 5, 28, 3),
+    (_NG_W3_ASSETS, 6, 1, 1),
+]
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('file,n99,n98_owner,n98_other', NIGERIA_ASSET_AGE_CELLS)
+def test_nigeria_asset_age_held_cells(file, n99, n98_owner, n98_other):
+    """On both reads (the build reads value labels): the 99s and the 98s
+    beside the owner code 98 are NA, the other 98s are served, and s5q2 is
+    read as a number (so the when: companion is never refused)."""
+    from lsms_library.local_tools import get_dataframe
+    path = countries_root() / 'Nigeria' / file
+    native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    age, owner = native['s5q3'], native['s5q2']
+    assert int(age.eq(99).sum()) == n99
+    assert int((age.eq(98) & owner.eq(98)).sum()) == n98_owner
+    assert int((age.eq(98) & owner.ne(98)).sum()) == n98_other
+    gone = age.eq(99) | (age.eq(98) & owner.eq(98))
+    for cats in (False, True):
+        got = get_dataframe(path, convert_categoricals=cats)
+        assert not isinstance(got['s5q2'].dtype, pd.CategoricalDtype)
+        assert got.loc[gone, 's5q3'].isna().all(), cats
+        assert int(got['s5q3'].eq(98).sum()) == n98_other, cats
+        assert int(got['s5q3'].isna().sum() - age.isna().sum()) == int(gone.sum()), cats

@@ -6752,7 +6752,8 @@ Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
 queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
 missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
 code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
+stay served (the asset ages were ruled separately on 2026-12-22, below, and
+decoded by the evening ruling of that day).  Decoded at the read, tier B, in this country's first curated
 file (=_/missing_codes.yml=):
 
 | source file | variable | code | served as | wave | cells |
@@ -6769,6 +6770,12 @@ file (=_/missing_codes.yml=):
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq6a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq7a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta= | =s5q3= | 99 | =assets.Age= | 2010Q3 | 3 |
+| =2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta= | =s5q3= | 99 | =assets.Age= | 2012Q3 | 3 |
+| =2015-16/Data/sect5_plantingw3.dta= | =s5q3= | 99 | =assets.Age= | 2015Q3 | 6 |
+| =2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta= | =s5q3= (=s5q2= = 98) | 98 | =assets.Age= | 2010Q3 | 3 lines |
+| =2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta= | =s5q3= (=s5q2= = 98) | 98 | =assets.Age= | 2012Q3 | 28 lines |
+| =2015-16/Data/sect5_plantingw3.dta= | =s5q3= (=s5q2= = 98) | 98 | =assets.Age= | 2015Q3 | 1 line |
 
 - =plot_inputs= 2010Q3 =Quantity= reads two channels (=s11dq8= free, =s11dq15=
   purchased) and 2012Q3 two (=s11eq6a=, =s11eq18a=); each is decoded where it
@@ -6805,12 +6812,11 @@ file (=_/missing_codes.yml=):
   decision on one of their source files would not reach the table either; none
   is shipped.
 - Asset ages, =s5q3= = 99 (=assets.Age=; queue ranks 93, 92 and 68: 2010Q3 3
-  cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6), are NOT decoded.
+  cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6) were first kept.
   The asset ages of the queue were ruled separately on 2026-12-22 ("check
   each, decode if code": decode 99 where it is a code, an isolated maximum, a
   label or questionnaire wording; keep it where it is plausible in a
-  continuum).  Nigeria meets none of the three code tests, so 99 stays served,
-  and the question is raised with the maintainer (the ledger's open items):
+  continuum), and Nigeria met none of the three code tests:
   - not isolated: 98 lies directly below and is the larger heap in two waves
     (2010Q3: 97 3, 98 13, 99 3; 2012Q3: 98 31, 99 5; 2015Q3: 98 2, 99 6);
   - no label: =s5q3= carries no value labels;
@@ -6826,6 +6832,17 @@ file (=_/missing_codes.yml=):
   are consecutive lines of the file: computers, a microwave, satellite dishes).  So
   98 in =s5q3= looks like the owner code copied into the years column, and
   decoding 99 alone would leave that larger heap served.
+- *Decoded, 2026-12-22 (evening; GH #2161, item I).*  The maintainer ruled:
+  decode 99, and decode 98 where =s5q2= = 98.  Six decisions, two per file:
+  99 unconditionally, and 98 with =when: {variable: s5q2, equals: 98}=.  The
+  loader accepts that companion: =s5q2= carries no value labels in any of the
+  three files, so it reads as a number on the build's label read too (the
+  refusal in =missing_codes._when_hits= is for a labelled companion).  Source
+  lines: 2010-11 99 on 3, 98 beside =s5q2= = 98 on 3 (the other 10 98s are
+  served, as are the 3 97s); 2012-13 99 on 5, 98 on 28 (3 served); 2015-16 99
+  on 6, all six with =s5q2= = 98, and 98 on 1 (1 served).  The 2018-19 file
+  (=sect5_plantingw4.dta=) is not in the queue and gets no decision; it has no
+  single =s5q2= (its columns are =s5q2a= and =s5q2_1= ... =s5q2_10=).
 
 * 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
 
