@@ -243,12 +243,10 @@ def _stated_kilograms(country, units, quantity, condition, rows):
 
 def _tokens(values: np.ndarray, prefix: str) -> np.ndarray:
     """String keys; a missing value is a unique token, so it pools with nothing."""
-    out = np.empty(len(values), dtype=object)
-    for k, x in enumerate(values):
-        if x is None or pd.isna(x) or str(x).strip() == '':
-            out[k] = f'\x00{prefix}{k}'
-        else:
-            out[k] = str(x)
+    out = _strings(values)
+    blank = np.flatnonzero(np.array([x.strip() == '' for x in out], dtype=bool)) \
+        if len(out) else np.array([], dtype=int)
+    out[blank] = [f'\x00{prefix}{k}' for k in blank]
     return out
 
 
@@ -379,8 +377,11 @@ def _crop_axis(flat: pd.DataFrame) -> str:
 
 
 def _strings(values, missing='') -> np.ndarray:
-    return np.array([missing if x is None or pd.isna(x) else str(x) for x in values],
-                    dtype=object)
+    """*values* as an object array of ``str``, a missing value as *missing*."""
+    series = pd.Series(values, copy=False) if not isinstance(values, pd.Series) else values
+    out = series.astype(str).to_numpy(dtype=object)
+    out[series.isna().to_numpy(dtype=bool)] = missing
+    return out
 
 
 def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price',
@@ -577,28 +578,30 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
 
 def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
             donors, catch_labels, catch_known, rungs) -> dict[str, Any]:
+    frame = pd.DataFrame({'t': t, 'use': use, 'src': vsource, 'why': withheld,
+                          'kg': kg_source, 'value': value, 'fill': fill_kg})
+    for name, mask in donors.items():
+        frame[f'd:{name}'] = mask
+    frame['value'] = frame['value'].where(~frame['src'].isin(['none', 'zero']), 0.0)
+
+    def counts(series, order):
+        got = series.value_counts()
+        return {k: int(got[k]) for k in order if k in got.index}
+
     waves: dict[str, Any] = {}
-    for w in sorted(set(t)):
-        m = t == w
-        by_use = {}
-        for us in sorted(set(use[m])):
-            mu = m & (use == us)
-            by_use[us] = {s: int(np.sum(mu & (vsource == s))) for s in VALUATION_SOURCES
-                          if np.any(mu & (vsource == s))}
-        amounts = {s: float(np.nansum(np.where(m & (vsource == s), value, 0.0)))
-                   for s in VALUATION_SOURCES if s not in ('none', 'zero')
-                   and np.any(m & (vsource == s))}
-        waves[w] = {
-            'rows': {s: int(np.sum(m & (vsource == s))) for s in VALUATION_SOURCES
-                     if np.any(m & (vsource == s))},
-            'value': amounts,
+    for w, fw in frame.groupby('t', sort=True):
+        by_use = {us: counts(fu['src'], VALUATION_SOURCES)
+                  for us, fu in fw.groupby('use', sort=True)}
+        sums = fw.groupby('src')['value'].sum()
+        waves[str(w)] = {
+            'rows': counts(fw['src'], VALUATION_SOURCES),
+            'value': {k: float(sums[k]) for k in VALUATION_SOURCES
+                      if k not in ('none', 'zero') and k in sums.index},
             'by_use': by_use,
-            'withheld': {r: int(np.sum(m & (withheld == r))) for r in WITHHELD_REASONS
-                         if np.any(m & (withheld == r))},
-            'kg': {s: int(np.sum(m & (kg_source == s))) for s in KG_SOURCES
-                   if np.any(m & (kg_source == s))},
-            'kg_filled': int(np.sum(m & fill_kg)),
-            'donors': {k: int(np.sum(m & mask)) for k, mask in donors.items()},
+            'withheld': counts(fw['why'].dropna(), WITHHELD_REASONS),
+            'kg': counts(fw['kg'].dropna(), KG_SOURCES),
+            'kg_filled': int(fw['fill'].sum()),
+            'donors': {name: int(fw[f'd:{name}'].sum()) for name in donors},
         }
     return {
         'valuation': valuation,
