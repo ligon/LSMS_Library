@@ -497,3 +497,22 @@ Disclosures for the report:
   day cells"), stated in the entry's rule and Niger CONTENTS.
 - Niger is listed under gate-overruled with 0 rows; the one row where rule
   (c) would apply it (Q2) is served 0 with no key.
+
+## §14 Final state, and which SHA each measurement is at
+
+- Cold base-vs-head frames, key counts, the positive control and the 17
+  data-free mutants: code head `df28e3595`. Later commits: `f503a0a60` (a test,
+  one docstring), `d88019be8` / `60ea60d27` (ledger, Mali CONTENTS),
+  `a9b615832` (Niger CONTENTS, ledger), this one (ledger): no build input
+  changes.
+- Hash probe at `a9b615832` against `df28e3595`: 0 of 559, 0 of 2,345, 0 of
+  45, 0 of 38 (`hash-hF.json`); against base the same 74 / 271 / 0 / 2 as §8.
+  `.coder/` is not a build input.
+- Tests: `d88019be8` 123 data-free + 24 served (the seven lane files);
+  `60ea60d27` the 82-file sweep (§13); served-tier mutants at `df28e3595` /
+  `f503a0a60`.
+- Merge-tree at `a9b615832`, after a fresh fetch: clean against GitHub
+  development `cb79949e3` (base `8034b77db` is its ancestor) and every open
+  `origin/sweep/*` branch touching these files (18 refs), except
+  `crop-kg-20261221`, which conflicts with development itself in `AGENTS.md`
+  and Ethiopia CONTENTS (files this branch does not touch).
