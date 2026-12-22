@@ -415,6 +415,21 @@ enrolment tests 22 passed (warm).
 
 So the PR re-warms Burkina Faso, Malawi and Mali, and nothing else.
 
+**Two checks after the merge** (step `agwp-final3`, at `dfeb9b86a`, fresh
+private roots):
+- *Q6 re-measured on the merged code*: under `LSMS_READ_STRICT=1` a cold
+  Malawi `farm_participation`, 2010-11 alone or all waves, still raises
+  `subprocess.CalledProcessError` (make exit 2); #2225 did not change it.
+- *The Mali hook's refusal reaches the caller*: with the spine file's
+  `cover` edited to 6142 in the clone, a cold
+  `Country('Mali').farm_participation()` (and `waves=['2021-22']`) raises
+  the hook's `ValueError` with the spine message; no row is served, no
+  `LegacyFallbackWarning`, no make error.  `Feature('farm_participation')`
+  over Mali and Burkina drops Mali with a warning naming the same cause and
+  serves Burkina's 10,403.
+- The module-docstring commit `dfeb9b86a` moves 0 of 562 tables, 0 of
+  2,358 waves, 0 of 46 fingerprints against the merge.
+
 **Merge-tree against the sibling branches** (the merge `47e1f564f`, tips in
 the shared mirror on 2026-12-22): clean against `sweep/agw-docs-20261221`
 `137388b12`, `sweep/agw-ehcvm-malawi-20261221` `17fc3692f` and

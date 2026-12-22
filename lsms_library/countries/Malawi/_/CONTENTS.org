@@ -952,7 +952,8 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
   =farm_participation(waves=['2010-11'])= and for an all-wave call alike, with no row of any
   wave served.  A warm read under the lever serves (73,626 rows for 2010-11, 453,074 for all
   waves): Site R judges source reads, and a warm read makes none.  Measured 2026-12-22, step
-  =agwp-q6=, private root.  The warning itself is printed by the =make= child, so a caller's
+  =agwp-q6=, private root; the cold failure re-measured after the merge with development
+  =568143654= (step =agwp-final3=), unchanged.  The warning itself is printed by the =make= child, so a caller's
   =warnings.catch_warnings= does not see it on a cold build.  Of the 4 X01 blanks, 3 answered the
   cross-section block and 1 the panel block; each is served its answers, and =unobserved= for
   the other block (no released routing).
