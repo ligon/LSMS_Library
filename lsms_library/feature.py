@@ -52,6 +52,7 @@ from .coordinates import ATTRS_KEY as _COORDINATES_ATTRS_KEY
 from .coordinates import merge_attrs as _coordinates_merge_attrs
 from .consumption import ATTRS_KEY as _CONSUMPTION_ATTRS_KEY
 from .consumption import merge_attrs as _consumption_merge_attrs
+from .consumption import CONVENTION_COLUMNS as _CONSUMPTION_CONVENTIONS
 from .metrology._food import merge_iu_coverage as _merge_iu_coverage
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
@@ -988,7 +989,11 @@ def _harmonize_country_frame(
     # where another country supplies values, so no information is lost.
     # Even a wholly unknown conversion or standard error is part of the
     # acquisition view's contract. The native columns travel with it.
-    all_nan = [] if preserve_reports else [c for c in df.columns if df[c].isna().all()]
+    # GH #2212 (ruling S1 b): a convention the producer does not state is NA,
+    # and that NA must stay visible on a pooled frame too.
+    keep = _CONSUMPTION_CONVENTIONS if table_name == "consumption" else ()
+    all_nan = [] if preserve_reports else [c for c in df.columns
+                                           if c not in keep and df[c].isna().all()]
     if all_nan:
         warnings.warn(
             f"{table_name}: dropping all-NaN column(s) {all_nan} from {country} "

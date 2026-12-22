@@ -302,6 +302,32 @@ def test_feature_carries_the_harmonised_report():
                                      "Niger": {"2018-19": {"served": 2}}}
 
 
+class _FakeCountry:
+    """A served-shape `consumption` frame whose conventions are all NA."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def consumption(self, **kwargs):
+        df = _served([_r(self.name[0].lower(), "total", "household", "dtot", 5.0, "year")])
+        df["Period"] = pd.array([pd.NA], dtype="string")
+        return df
+
+
+def test_feature_keeps_all_na_convention_columns(monkeypatch):
+    """Ruling S1 (b): an unstated convention stays visible as NA on a pooled
+    frame, though Feature drops other all-NA columns before the concat."""
+    monkeypatch.setattr(ll, "Country", lambda name, **kw: _FakeCountry(name))
+    f = F.Feature("consumption")
+    object.__setattr__(f, "_countries", ["Alpha", "Beta"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        df = f()
+    assert set(K.CONVENTION_COLUMNS) <= set(df.columns)
+    assert df[list(K.CONVENTION_COLUMNS)].isna().all().all()
+    assert len(df) == 2
+
+
 # ---------------------------------------------------------------------------
 # Derivation registry
 # ---------------------------------------------------------------------------

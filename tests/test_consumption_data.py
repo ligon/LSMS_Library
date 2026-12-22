@@ -240,7 +240,44 @@ def test_feature_assembles_and_serializes(tmp_path):
     assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
     assert set(df.index.get_level_values("country")) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
     assert set(df.attrs[K.ATTRS_KEY]) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
+    # Ruling S1 (b): the conventions stay visible, NA where unstated.
+    assert set(K.CONVENTION_COLUMNS) <= set(df.columns)
     path = tmp_path / "consumption.parquet"
     df.to_parquet(path)
     back = pd.read_parquet(path)
     pd.testing.assert_frame_equal(back, df, check_dtype=False, check_index_type=False)
+
+
+@pytest.mark.parametrize("harmonised", [False, True])
+def test_feature_ehcvm_only_keeps_the_unstated_conventions(harmonised):
+    df = ll.Feature("consumption")(["Mali", "Niger"], harmonised=harmonised)
+    assert set(K.CONVENTION_COLUMNS) <= set(df.columns)
+    assert df["Prices"].isna().all() and df["PriceBase"].isna().all()
+    assert (df["Period"] == "year").all()
+
+
+# ---------------------------------------------------------------------------
+# The registry's inputs callables, and a wave with no aggregate file
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("country", ["Mali", "EthiopiaRHS"])
+def test_registry_inputs_join_to_the_served_rows(country, served):
+    D = sys.modules["lsms_library.derivations"]
+    h = served(country, harmonised=True)
+    recs = D.records_for(country, "consumption")
+    for key in (K.HARMONISED_KEY, K.ANNUALISED_KEY):
+        if key not in recs:
+            continue
+        inputs = D.call_inputs(recs[key], country=country)
+        stamped = h[h["Derivation"].str.contains(key, regex=False)]
+        assert len(stamped) and len(inputs)
+        # Every stamped row was chosen from a row the inputs return, under the
+        # same key (a harmonised row keeps its source row's index).
+        assert stamped.index.isin(inputs.index).all(), key
+
+
+@pytest.mark.parametrize("harmonised", [False, True])
+def test_a_wave_without_an_aggregate_file(harmonised):
+    """Mali 2014-15 (EACI) declares no `consumption` block."""
+    df = ll.Country("Mali").consumption(waves=["2014-15"], harmonised=harmonised)
+    assert len(df) == 0

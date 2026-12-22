@@ -58,7 +58,7 @@ import numpy as np
 import pandas as pd
 
 __all__ = [
-    "COMPONENTS", "BASES", "PERIODS", "PRICES", "ADDED_LEVELS",
+    "COMPONENTS", "BASES", "PERIODS", "PRICES", "ADDED_LEVELS", "CONVENTION_COLUMNS",
     "EHCVM_WELFARE", "EHCVM_HOUSEHOLD_SIZE", "melt_aggregates", "ehcvm_welfare",
     "serve", "harmonise", "HARMONISED_KEY", "ANNUALISED_KEY", "PER_CAPITA_KEY",
     "ATTRS_KEY", "ConsumptionSpecError", "ConsumptionKeyError",
@@ -81,6 +81,9 @@ PRICES = ("nominal", "spatially adjusted", "temporally adjusted",
           "spatially and temporally adjusted", "real")
 #: Index levels the melt adds to the wave's own keys.
 ADDED_LEVELS = ("Component", "Basis", "Variable")
+#: The convention columns.  Each is NA where the producer states nothing, and
+#: ``Feature`` keeps them even when a country's are all NA (ruling S1 b).
+CONVENTION_COLUMNS = ("Period", "Prices", "PriceBase")
 
 
 class ConsumptionSpecError(Exception):
