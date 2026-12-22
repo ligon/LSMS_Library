@@ -174,7 +174,8 @@ manual `cache clear`. (2) `assume_cache_fresh=True` deliberately skips
 the country hash check on an eligible cached read ("I promise the cache is current").
 (3) `LSMS_NO_CACHE=1` does not affect L1. At the script-path wave read
 gate it serves a file only once this process has run its build under the
-lever (GH #2079). After that build it accepts any file whose stamp names
+lever (GH #2079); one build of a folder covers every visit it holds
+(Tanzania 2008-15, Nigeria's rounds). After that build it accepts any file whose stamp names
 the current inputs, since another process on the same data root may have
 published the same wave meanwhile. In a country with no `_/Makefile` it
 serves a file whose stamp names the current inputs, because the Wave

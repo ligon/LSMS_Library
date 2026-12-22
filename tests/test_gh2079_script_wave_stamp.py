@@ -288,6 +288,75 @@ def test_no_cache_accepts_a_current_file_another_process_published(root, monkeyp
     assert wave.grab_data('plot_features').x.tolist() == [4.0] and calls == [False]
 
 
+MULTI_VISIT = [('Tanzania', '2008-09', 'household_roster'),
+               ('Nigeria', '2012Q3', 'plot_features')]
+
+
+@pytest.mark.parametrize(('country', 'first', 'table'), MULTI_VISIT)
+def test_no_cache_one_accepted_build_serves_every_visit_of_its_folder(
+        root, monkeypatch, country, first, table):
+    """PR #2225 round-2 review (ruling 2026-12-21): a folder's one output that another
+    process published while this one built is accepted for every visit its
+    stamp names, so reading the folder's other visits launches nothing more.
+    The review measured 50 launches where 20 were needed (Tanzania 2008-15
+    housing, 4 processes x 5 rounds)."""
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    c, wave, path, visits = _cell(country, first, table)
+    declared = [v for v in visits if table in c[v].data_scheme]
+    assert len(declared) >= 2 and declared[0] == first
+    calls = []
+
+    def build(cwd, target, *, force):
+        calls.append(force)
+        _publish_as_another_process(path, visits, 4)        # theirs, current keys
+    monkeypatch.setattr(C, '_build_wave_script_target', build)
+    for v in declared + declared[::-1]:
+        assert c[v].grab_data(table).x.tolist() == [4.0]
+    assert calls == [False]
+    assert _stamp(path)['session'] == 'another-process'
+
+
+def test_no_cache_folder_record_does_not_cover_a_visit_whose_key_moved(root, monkeypatch):
+    """The record names each visit's key, and the warm gate checks the key
+    first: a visit whose inputs moved after the folder was accepted is
+    refused and rebuilt, not served from the record."""
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    country, first, table = MULTI_VISIT[0]
+    c, wave, path, visits = _cell(country, first, table)
+    other = [v for v in visits if table in c[v].data_scheme and v != first][0]
+    calls = []
+
+    def build(cwd, target, *, force):
+        calls.append(force)
+        _publish_as_another_process(path, visits, 4)
+    monkeypatch.setattr(C, '_build_wave_script_target', build)
+    assert c[first].grab_data(table).x.tolist() == [4.0] and calls == [False]
+    real = C.Wave._input_hash
+    monkeypatch.setattr(C.Wave, '_input_hash',
+                        lambda self, t: 'edited' if (str(self.year), t) == (other, table)
+                        else real(self, t))
+    assert c[other].grab_data(table).x.tolist() == [4.0] and calls == [False, True]
+    assert _stamp(path)['visits'][other] == C._script_wave_key(c[other], table)
+
+
+def test_a_folder_built_without_the_lever_is_rebuilt_under_it(root, monkeypatch):
+    """The record is kept only under the lever: a folder built in this
+    process without it is rebuilt once when the lever is set, then every
+    visit is served."""
+    country, first, table = MULTI_VISIT[0]
+    c, wave, path, visits = _cell(country, first, table)
+    declared = [v for v in visits if table in c[v].data_scheme]
+    calls = []
+    monkeypatch.setattr(C, '_build_wave_script_target', _producer(path, visits, calls))
+    for v in declared:
+        assert c[v].grab_data(table).x.tolist() == [2.0]
+    assert calls == [False] and 'session' not in _stamp(path)
+    monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    for v in declared[::-1] + declared:
+        assert c[v].grab_data(table).x.tolist() == [2.0]
+    assert calls == [False, True]
+
+
 def test_no_cache_still_refuses_another_process_with_other_inputs(root, monkeypatch):
     """The key is still required after the build: a file another process
     published for OTHER inputs is refused, under the lever or not."""

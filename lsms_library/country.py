@@ -14087,11 +14087,12 @@ class _UnbuildableScriptWave(_UnprovedScriptWave):
 _WAVE_STAMP_SESSION = secrets.token_hex(8)
 
 # (absolute path, visit, key) of each script-path wave file this process
-# accepted after its own launch under LSMS_NO_CACHE (PR #2225 review, F1).  Another process on the
+# accepted after its own launch under LSMS_NO_CACHE (PR #2225 review, F1), one
+# entry for every visit the accepted stamp names.  Another process on the
 # same data root may publish the same wave, with the same key and its own
 # token, while this one builds; the check after the build accepts that file,
 # and this record keeps the warm gate from rebuilding it again in this
-# process.  Read only under LSMS_NO_CACHE.
+# process, for any visit of its folder.  Read only under LSMS_NO_CACHE.
 _WAVE_STAMP_BUILT: set[tuple[str, str, str]] = set()
 
 
@@ -14222,8 +14223,9 @@ def _require_wave_stamp(wave, table: str, path, footer) -> None:
     """After a build, the same opened file must prove the current inputs.
 
     Only the key: under ``LSMS_NO_CACHE`` a file another process published
-    with the current key while this one built is accepted, and recorded so
-    the warm gate does not rebuild it again in this process (PR #2225, F1).
+    with the current key while this one built is accepted, and recorded, for
+    every visit its stamp names, so the warm gate does not rebuild it again
+    in this process (PR #2225, F1; round-2 review, ruling 2026-12-21).
     """
     input_hash = wave._input_hash(table)
     reason = _wave_stamp_refusal(footer, wave, table, input_hash, after_build=True)
@@ -14233,7 +14235,17 @@ def _require_wave_stamp(wave, table: str, path, footer) -> None:
             f"does not prove the current inputs: {reason}")
     want = _script_wave_key(wave, table, input_hash)
     if want is not None and _no_cache():  # as the token: only under the lever
-        _WAVE_STAMP_BUILT.add((os.path.abspath(path), str(wave.year), want))
+        # The launch built the folder's one output, which serves every visit
+        # its stamp names (Tanzania 2008-15, Nigeria's rounds): record them
+        # all, so this process does not launch again for the folder's other
+        # visits.  The warm gate checks a visit's key before this record, so
+        # an entry whose key is no longer current never serves (PR #2225
+        # round-2 review; ruling 2026-12-21).
+        where = os.path.abspath(path)
+        visits = (footer._wave_stamp() or {}).get("visits") or {}
+        for visit, key in {**visits, str(wave.year): want}.items():
+            if isinstance(key, str):
+                _WAVE_STAMP_BUILT.add((where, str(visit), key))
 
 
 def _replay_wave_stamp(path: Path | str, country: str, table: str, wave: str | None,
