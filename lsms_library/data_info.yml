@@ -1341,7 +1341,7 @@ Columns:
     working_age:
       type: bool
       optional: true
-      note: the country's working-age filter (an age cutoff or the instrument's own skip)
+      note: eligible for this country's module (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true

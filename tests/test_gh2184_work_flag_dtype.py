@@ -70,11 +70,12 @@ def test_a_value_other_than_zero_or_one_is_not_silently_a_flag():
     assert frame['farm_work'].dtype != pd.BooleanDtype()
 
 
-#: Every ISA country whose people_last7days serves the flags (Uganda serves
-#: none).  Each must come back boolean, or the Feature stack is object again;
-#: a failed cast is swallowed by _enforce_canonical_dtypes, so it is asserted.
+#: Every ISA country whose people_last7days serves the flags (Uganda since
+#: GH #2183).  Each must come back boolean, or the Feature stack is object
+#: again; a failed cast is swallowed by _enforce_canonical_dtypes, so it is
+#: asserted.
 ISA_FLAG_COUNTRIES = ['Burkina_Faso', 'Ethiopia', 'Malawi', 'Mali', 'Niger',
-                      'Nigeria', 'Tanzania']
+                      'Nigeria', 'Tanzania', 'Uganda']
 
 
 @pytest.mark.requires_s3
