@@ -4423,13 +4423,17 @@ files only.)  Mali's 2021-22 s16d, the one Mali file these totals are derived fr
 *Ruled* (@ligon 2026-12-21, GH #2202): withhold, as a 9999 is withheld (2026-12-01 above, GH
 #1722).  =mapping._dispositions= now leaves such a record out, so 3 totals are not derived:
 3,955 become 3,952 (3,415 on a single line, 537 Farm-level).  The 3 were each on a single line,
-finished, with no recorded quantity and no sale: household 227034 Sorgho (1.0 Plat yorouba),
-235039 Maïs (15.0 Plat yorouba), 393096 Niébé (4.0 Kg).  The row stays, with Quantity NA and
-its own u, and carries =Burkina_Faso::crop_production::blank-stock-total-withheld=
+finished, with no recorded quantity and no sale: 2021-22 households 227034 Sorgho (1.0 Plat
+yorouba), 235039 Maïs (15.0 Plat yorouba) and 393096 Niébé (4.0 Kg), served as =i= 227017,
+2350148 and 393087 after the panel id walk.  The row stays as its s16c line recorded it, with
+Quantity NA and =u= =Unknown= (so its =u= key moves off the total's unit), and carries
+=Burkina_Faso::crop_production::blank-stock-total-withheld=
 (=mapping.derive_blank_stock_total_withheld=; the released dispositions are its
 =derivation_inputs=).  The other 5 records would have given no total in any case (227024 Coton
 has a 9999 disposition; four have no positive disposition) and carry no key.  The two Plat
-yorouba totals also lose the =emc-plate-kg= kilograms they carried (3 and 45 kg).  The build
+yorouba totals also lose the =emc-plate-kg= kilograms they carried (3 and 45 kg).  Measured
+cold, =5b50bfdea= against =3503da60c=: those 3 rows are the only change in 2021-22, and every
+other Burkina table is frame-equal.  The build
 refuses a withheld total that would have needed a Farm-level row with nothing to carry the key
 (none today).  The crop_disposition note's I5 counts the same 8 records, 3 inside served totals.
 
