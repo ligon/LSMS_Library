@@ -279,3 +279,21 @@ def test_a_valued_call_changes_no_default_value(country):
     from lsms_library import transformations
     if not hasattr(transformations, 'PRICE_IMPLIED_CATCH_ALL_UNITS'):
         assert '#2261' in record['catch_all_units']
+
+
+@pytest.mark.requires_s3
+def test_feature_forwards_valuation_and_carries_both_records():
+    import lsms_library as ll
+    from lsms_library import crop_disposition_uses as U
+    with pytest.raises(V.CropValuationError):
+        ll.Feature('crop_disposition')(['Mali'], valuation='median')
+    try:
+        df = ll.Feature('crop_disposition')(['Mali', 'Burkina_Faso'], valuation='sale_price')
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'crop_disposition not buildable here: {exc}')
+    assert sorted(df.attrs[V.ATTRS_KEY]) == ['Burkina_Faso', 'Mali']
+    assert sorted(df.attrs[U.ATTRS_KEY]) == ['Burkina_Faso', 'Mali']
+    assert {'KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'} <= set(df.columns)
+    plain = ll.Feature('crop_disposition')(['Mali'])
+    assert V.ATTRS_KEY not in plain.attrs and 'ValuationSource' not in plain.columns
+    assert sorted(plain.attrs[U.ATTRS_KEY]) == ['Mali']

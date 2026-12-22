@@ -229,9 +229,11 @@ New module `lsms_library/crop_valuation.py` (imported by no country script):
    - Validated at load against `use` in `data_info.yml`.
    - Read at read time and attached as `attrs['crop_disposition_uses']` = `{country:
      {wave: {...}}}`, with one `_ATTRS_CARRIERS` entry.
-   - The same entry carries Ethiopia's per-wave diagnostics (`records`,
+   - ~~The same entry carries Ethiopia's per-wave diagnostics (`records`,
      `records_answering`, `stray_units_behind_gate_no`, `repeated_lines`), which the
-     five-wave concat drops today.
+     five-wave concat drops today.~~  **Withdrawn at build (2026-12-22):** those
+     numbers exist only inside the wave build, so carrying them needs a build-path
+     change that moves every Ethiopia hash.  Not done; a residual (§7).
    - Expected cost: 0 hashes (the `.yml` is not a build input; the read path is in
      `_EXCLUDED_CALLABLES`).
 
