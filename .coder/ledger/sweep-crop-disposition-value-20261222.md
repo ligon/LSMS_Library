@@ -167,9 +167,21 @@ New module `lsms_library/crop_valuation.py` (imported by no country script):
       threshold 10.
    4. `median_sale_kg`: the same ladder on `(t, j, condition)` with `kg_qty=` the
       sale's kg, times the row's kg.
-   5. `none`.
+   5. `none`, with its reason: `unit_catch_all` (a catch-all unit with no stated
+      mass), `no_sale_of_crop`, `no_sale_in_state`, `sale_in_state_other_unit_no_kg`
+      (the crop sold in this state, but not in this unit, and the row has no kg),
+      `kg_no_kg_sale_in_state`, and (Q6) `quantity_flagged`.  The reasons partition
+      the unvalued rows (measured below).
 
    Further rules:
+   - **Which units carry a per-unit price.** A unit must be usable on both sides
+     (`quantity_audit._usable_units`: not the missing-unit sentinel, not blank, not a
+     currency) and not the country's catch-all (#2261's `PRICE_IMPLIED_CATCH_ALL_UNITS`:
+     Mali `Autre`; Burkina `Autre`, `Autres (à préciser)`), by Q1559-6's reason: an
+     "other, specify" names no container.  Burkina's unlabelled codes
+     (`Unknown [Burkina_Faso 2021-22 UML=<n>]`) are NOT sentinels and are priced as
+     their own unit: one code is one container, unnamed.  The catch-all list is
+     #2261's; stage 2 reads it once #2261 merges (Q2), and never copies it.
    - **States are never pooled (Q3).** A row with no sale in its state is `none`,
      counted as `no_sale_in_state`, with `no_sale_of_crop` separate.
    - Donors are positive reported sales with a positive value, less Site Q flags (Q6).
@@ -202,7 +214,12 @@ New module `lsms_library/crop_valuation.py` (imported by no country script):
    Its `attrs` give per-population counts.  Its tests must reproduce:
    - (4,528 / 1,168 / 3,360) for Mali and (6,209 / 2,257 / 3,952) for Burkina;
    - I2's one-unit sums against the served derived rows;
-   - the class counts.
+   - the class counts;
+   - a `gate-no` use contributes a known 0 (Quantity, kg and Value), and never makes
+     a crop partial;
+   - a `coded` or `gate-yes-blank` use makes `kg_total` and `value_total` NA (an
+     unknown part, stage 1's I5): such a crop is never `full`, whatever its other
+     uses hold.
 5. **#2263.** `crop_disposition` enters `_SCREENED_COLUMNS` (Quantity, Quantity_kg,
    Value) on `(t, use, u, j)` → `(t, use, u)` → `(t, use)`.  `use` is never pooled:
    the ladder keeps `use` on every rung, as `plot_labor` keeps `source`.  Report-only;
@@ -217,6 +234,18 @@ New module `lsms_library/crop_valuation.py` (imported by no country script):
      five-wave concat drops today.
    - Expected cost: 0 hashes (the `.yml` is not a build input; the read path is in
      `_EXCLUDED_CALLABLES`).
+
+**The read-time route for Q1(a), checked.**  The generated table method in
+`Country.__getattr__` already takes `valuation=` and gates it per table through
+`_check_table_kwargs` (food's #585 / #2147 rungs live there).  `Country.__getattr__` is
+reached by no build walk (`_build_registry.py:163`), and #2147's identical placement was
+measured at 0 hashes.  No-op probe (`cdb-s2-hbase` against `cdb-s2-hnoop`, at
+`6b1163218`): a no-op statement in the generated method, one in `_check_table_kwargs`,
+and a new unimported `lsms_library/crop_valuation.py` together moved **0 of 562**
+`_table_cache_hash`, **0 of 2,357** `Wave._input_hash`, **0 of 46**
+`build_transforms_fingerprint` and **0 of 38** `framework_imports_fingerprint`.  (No
+positive control in this pair; round 3's pair showed the probe moves on a real edit.)
+So Q1(a) and (b) are reachable at read time on a registered table.
 
 ### Measured at design (cold, private roots, `6b8caa711`; positive reported quantities)
 
@@ -257,13 +286,63 @@ Notes on these numbers:
 - The kg in the per-kg rungs is the stated mass, or the state-matched price-implied
   kg called bare, without #2261's guards; see Q2.
 - None of these counts has had a Site Q screen applied (Q6).
-- Inside the filter the multi-unit household-crops have no `crop_production` quantity
-  and no derived row, so there is no total to compare with.  An earlier unfiltered
-  count found recorded harvests on 44 / 34 multi-unit crops, all outside the filter.
+- They price catch-all units like any other; the unit rule above removes 10 Mali rows
+  (`Autre`, priced from Mali's 5 `Autre` sales) and no Burkina row (no catch-all
+  sale), measured in the partition below.
+
+**Second round (step `cdb-s2-m4`, at `6b1163218`), after review:**
+
+- **The filter population against `crop_production`, measured** (not inferred):
+  - Multi-unit (Mali 1,168, Burkina 2,257): all are in `crop_production`, and 0 carry
+    a positive or non-NA `Quantity`, 0 kg and 0 derived rows.
+  - The 44 Mali / 34 Burkina multi-unit crops with a recorded harvest: 0 are in the
+    filter.
+  - One-unit (3,360 / 3,952): all derived; derived rows with kg: Mali 0, Burkina 1,229.
+- **F4, reconciled with `data_info.yml`.**
+  - Mali sold sacks with kg equal to the sack count: 30 with more than one sack (the
+    note's 30; my 31 counted a single sack).
+  - Mali one sack's weight on 5 or more sacks: 15 (the note's 15).
+  - Burkina: 0 and 0, since few sales state a mass.
+- **Units.** Non-sale rows in a catch-all unit: Mali 56 (`Autre`), Burkina 934
+  (`Autres (à préciser)`).  Sales: 5 and 0.  Unlabelled Burkina codes: 229 non-sale
+  rows, 89 sales.  `_usable_units` refuses none of these labels.
+- **Hold-out accuracy.** Each priced sale is priced from OTHER households' sales by the
+  ladder (10 per cell, national unconditional), against its own price.  Share within
+  1.25x, by the rung that served it:
+
+| price | Mali | Burkina |
+|---|---|---|
+| per native unit, same state: v / District / Region | – / – / 51.2% (547) | – / 73.9% (341) / 77.3% (322) |
+| ... national ≥ 10 / national < 10 / none | 42.6% (310) / 30.8% (208) / 69 | 59.2% (515) / 42.2% (289) / 78 |
+| ... any rung, floor of 3 other households (Q4(c)) | 46.6% of 982 | 64.9% of 1,373 |
+| per kg, same state (F4 sales excluded): District / Region | – / 49.8% (781) | 57.9% (591) / 54.4% (340) |
+| ... national ≥ 10 / national < 10 / none | 38.8% (165) / 20.0% (130) / 18 | 42.7% (489) / 28.4% (109) / 7 |
+| per native unit, OTHER-state sales only, same `(t, j, u)`, any number | 37.4% of 839, median ratio 1.018 | 45.9% of 827, 1.023 |
+
+  Median ratios are 1.00 on every same-state rung.  The below-10 national rung is the
+  least accurate everywhere.  The other-state price is no worse at the median, but its
+  spread is close to the below-10 national rung's.
+- **Why rows stay unvalued** (policy B: own → per unit → per kg, states matched,
+  catch-alls refused, kg from stated masses only).  The reasons partition the rows:
+
+| | Mali (9,317) | Burkina (12,212) |
+|---|---|---|
+| valued per unit / per kg | 7,384 / 279 | 10,254 / 68 |
+| catch-all unit, no stated mass | 56 | 934 |
+| crop never sold in the wave | 15 | 38 |
+| crop sold, never in this state | 704 | 152 |
+| sold in this state, not in this unit; row has no kg | 879 | 766 |
+
+  The last class is the one state pooling or a kg would reach.  The kg #2261's
+  state-matched rung offers comes from the SAME `(t, j, state, u)` sales that already
+  give a unit price, so it adds kilograms (Burkina 6,211 rows), not values: Burkina's
+  value count is 10,322 with or without it.  Pooling states (Q3(b)) is what reaches
+  that class.
 
 ### Questions for a maintainer ruling
 
-Each stands alone.  Numbers are from the tables above (cold, `6b8caa711`).
+Each stands alone.  Numbers are from the tables above (cold, `6b8caa711`; the second
+round and the hash probe at `6b1163218`).
 
 **Q1. Where do the use rows' kilograms and values live?**  Today only the sold row of
 `crop_disposition` has a value and kilograms; `test_I4` pins the rest as NA.
@@ -272,7 +351,8 @@ Each stands alone.  Numbers are from the tables above (cold, `6b8caa711`).
   - The default frame is unchanged.
   - A valued call fills `Value` and `Quantity_kg` on non-sale rows, with a per-row
     source and registered framework derivations listed only on calls that ran.
-  - 0 build hashes expected.
+  - 0 build hashes: a no-op at that route moved 0 of 562 / 2,357 / 46 / 38 (probe
+    above).
   - This is food's GH #585 pattern, which is opt-in because the price choice (farm
     gate or market) is contested.
 - (b) The same computation served by default, at read time.  Every call carries the
@@ -310,7 +390,15 @@ Recommendation: (a), with #2261 merged first.  (c) only as an explicit ruling.
 - Kg: #2261's price-implied rung has a second rung, `t,j,u`, that pools states.  It
   serves 63 Mali and 753 Burkina use rows.
 - Value: pooling states would value 451 more Mali rows (7,673 → 8,124) and 515 more
-  Burkina rows (10,322 → 10,837).
+  Burkina rows (10,322 → 10,837).  It reaches two classes of unvalued row: the crop
+  never sold in this state (Mali 704, Burkina 152, catch-alls removed first), and the
+  crop sold in this state but not in this unit, where the row has no kg (879 / 766).
+  #2261's state-matched kg does not reach the second: it comes from the same sales
+  that already give a unit price.
+- Accuracy, holding each seller's household out: a sale priced from OTHER-state sales
+  of its `(t, j, u)` falls within 1.25x of its own price on 37.4% of 839 Mali sales and
+  45.9% of 827 Burkina sales (median ratio 1.02).  A same-state national price with 10
+  or more sales does so on 42.6% and 59.2%.
 
 Options:
 - (a) Never pool states.  A row with no sale in its own state stays unvalued and is
@@ -336,12 +424,28 @@ wave, crop and state:
     Burkina 2,380 and 81.
 - (b) As (a), but the national rung needs 10 sales too.  The rest are counted, as
   under #2147's R2.  This is policy A: Mali 7,198; Burkina 8,710.
-- (c) #2147's floor: at least 3 distinct other households at every rung.  Not yet
-  measured.
+- (c) #2147's floor: at least 3 distinct other households at every rung.  Its coverage
+  of use rows is not measured; its accuracy is below.
+
+Accuracy, holding each seller's household out (share of sales priced within 1.25x of
+their own price, per native unit, same state):
+
+| rung | Mali | Burkina |
+|---|---|---|
+| District / Region at 10 or more | – / 51.2% (547) | 73.9% (341) / 77.3% (322) |
+| national at 10 or more | 42.6% (310) | 59.2% (515) |
+| national below 10 (only under (a)) | 30.8% (208) | 42.2% (289) |
+| any rung with at least 3 other households (c) | 46.6% of 982 | 64.9% of 1,373 |
+
+Per kg the shares are lower (Mali Region 49.8%, national 38.8%, below 10 20.0%; Burkina
+District 57.9%, Region 54.4%, national 42.7%, below 10 28.4%).  Every rung's median
+ratio is 1.00.  The below-10 national price is the least accurate rung in both
+countries.
 
 Own price serves Mali 1,369 and Burkina 2,096 rows, and every one of them a median
 rung would serve too.  Recommendation: (a), with the below-10 national price as its
-own rung key, so a caller can drop it.
+own rung key, so a caller can drop it; (b) if the below-10 rung's accuracy (31% / 42%
+within 1.25x) is judged too low to serve at all.
 
 **Q5. A use with no sales evidence.**  For a crop never sold in the wave (Mali 15 rows,
 Burkina 38) or never sold in the use's state (Q3):
@@ -361,8 +465,9 @@ Recommendation: (a).
 - (b) Also, a per-kg donor never uses a sale with an F4 signature (kg equal to the sack
   count, or one sack's weight on 5 or more sacks), as the `Quantity_sold_kg` note asks
   of any per-kg denominator.
-  - Mali: 25 + 6 sack-count sales.
-  - Burkina: few sales state a mass, so few can be tested.
+  - Mali: 30 sales whose kg equals a count of more than one sack, and 15 with one
+    sack's weight on 5 or more sacks.  These are the note's own counts, re-measured.
+  - Burkina: 0 and 0; few of its sales state a mass, so few can be tested.
 
 Recommendation: (a) and (b).
 
@@ -381,8 +486,9 @@ Population:
 - (c) The caller passes the population.
 
 Gap: inside the filter, no multi-unit household-crop has a recorded harvest or a
-derived total (0 of 1,168 and 0 of 2,257: the filter excludes a recorded quantity,
-and a multi-unit crop is never derived; measured, 0 derived).  Options:
+derived total.  Measured: 0 of 1,168 and 0 of 2,257 carry a `crop_production`
+quantity, kg or derived row, and the 44 Mali / 34 Burkina multi-unit crops with a
+recorded harvest all fall outside the filter.  Options:
 - (i) Report the gap as the unvalued remainder: share of uses, native quantities by
   unit, share of kg.  For one-unit crops, compare the valued uses with the derived row
   (equal quantities by I2; kg where `crop_production` has it).
