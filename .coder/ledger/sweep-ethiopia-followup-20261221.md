@@ -128,10 +128,22 @@ what a blank KILOS means.
 **Q3 (GH #1959 (c)): a sale quantity in another unit with NO sale value.**
 The fill is "section-9 value-only rows", so it needs the row to hold the
 sale's value; a holder-crop whose sale line has a quantity in another unit and
-a blank value still serves no sale quantity on its row.  Not counted here.
+a blank value still serves no sale quantity on its row.  Counted with the
+inputs superset (`q3count.py`): lines with a positive quantity and a blank
+value -- W2 0 (§11) + 2 (§12), W3 0 + 3, W4 4, W5 1; at most 10 rows.
 - Options: (a) leave (built); (b) serve the quantity there too.
 - Recommendation: (a), within the ruling's words.
 - Cost of (b): a second fill condition and a measurement.
+
+**Q5 (GH #1959 (c)): a fill beside a recorded 0 value.**  One W2 row (Sorghum
+`12030100704038`, §11 "Yes", 2 kg 350 g, 0 Birr, beside a 4 Quintal harvest)
+held Value_sold 0 and no quantity; built: filled (2.35 Kg), since a 0 is a
+recorded value and the row held it.  It now counts as a sale row (A5 W2
+5,079 -> 5,080).
+- Options: (a) keep (built); (b) fill only beside a positive value.
+- Recommendation: (a); the line says it sold 2.35 kg.
+- Cost of (b): one row; `& value > 0` in `derive_sale_quantity_in_sale_unit`,
+  a rebuild, and the W2 counts re-pinned (2,020 -> 2,019).
 
 **Q4 (GH #1959 (d)): the issue names one W1 Q7 = 0 line; the file has two.**
 Both are served as 0 kg (one Farm-level, one W1 section 12 Q3 harvest row),
@@ -272,8 +284,11 @@ Base for the crop tables is `out/efu-h2133a` (`crop_production` does not read
   newly raises under `LSMS_QUANTITY_STRICT=1`.
 - A5: W2 (142, 12, 10, 13) -> (155, 13, 10, 0); the new "above" is Barley 50
   kg + 1 g sold against 50 kg harvested (`07110401603037`).  no_part ->
-  unit_mismatch 473 / 185 / 68 / 68, W2 474 (W2 sale rows 5,079 -> 5,080:
-  one more sale row, counted unit_mismatch; not traced row by row).
+  unit_mismatch 473 / 185 / 68 / 68, W2 474.  The extra W2 row (sale rows
+  5,079 -> 5,080) is `12030100704038` Sorghum: harvest 4 Quintal, §11 "Yes",
+  2 kg + 350 g, value 0 Birr recorded.  It held Value_sold 0 and no quantity,
+  so the fill serves 2.35 Kg there (2,019 of W2's 2,020 keyed rows held a
+  positive value; `odd1959.py`, `odd1959raw.py`).
 - Tests moved (all re-pinned with the measured value and a dated comment):
   `test_ethiopia_shipped_factors.py` (W1 +247.013 kg on every total),
   `test_a5_sale_above_harvest.py` PINNED Ethiopia W2,

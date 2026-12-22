@@ -6299,7 +6299,9 @@ and =inputs= callable in =ethiopia.py=:
   Most common pairs, =u= -> =Unit_sold=: W2 =Quintal -> Kg= 667, =Other
   (Specify) -> Kg= 466, =Esir -> Kg= 224, =Chinet -> Kg= 197; W3-W5 mainly
   =Quintal -> Kg= and the Madaberia sizes -> =Kg=.  A no-unit harvest row
-  (=u = 'Unknown'=) is among them.
+  (=u = 'Unknown'=) is among them, and so is one W2 row whose recorded value
+  is 0 Birr (Sorghum, 4 Quintal harvested; §11 "Yes", 2 kg 350 g, 0 Birr): a
+  0 is a recorded value, so the row is filled, and it becomes a sale row.
 - =Ethiopia::crop_production::sect12-q7-zero-sold=
   (=derive_sect12_q7_zero_sold=): a section 12 Q7 of 0 beside a positive Q8
   is served as 0 kg sold, =Unit_sold = 'Kg'=.  W1 2 rows (one Farm-level, one
@@ -6354,7 +6356,9 @@ change, node steps =efu-h2133a= / =efu-h1959a=, =scripts-ethfu/cmp_tables.py=,
   declares =understated_by_up_to=, since the grams are read): W2 judged 142 ->
   155, above 12 -> 13 (a Barley sale of 50 kg + 1 g beside a 50 kg harvest),
   indeterminate 13 -> 0.  The "no sale quantity" rows (473 / 185 / 68 / 68)
-  now hold a quantity in another unit and are counted =unit_mismatch=.
+  now hold a quantity in another unit and are counted =unit_mismatch=; W2's
+  sale rows 5,079 -> 5,080 and =unit_mismatch= 474 are that 0-Birr Sorghum
+  row.
 
 The earlier entries that call =ph_s11q03_b= "the unread GRAMS component" (A5
 section and the 2026-11-09 component-authority entry) describe the library

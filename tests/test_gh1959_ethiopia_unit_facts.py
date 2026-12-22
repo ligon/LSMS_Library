@@ -68,10 +68,10 @@ def _keys(value):
 class TestRules:
 
     def test_kilos_plus_grams(self, eth):
-        got = eth.derive_kilos_plus_grams(pd.Series([5, 0, np.nan, 3, 2]),
-                                          pd.Series([500, 250, 300, np.nan, 0]))
+        got = eth.derive_kilos_plus_grams(pd.Series([5, 0, np.nan, 3, 2, np.nan, np.nan]),
+                                          pd.Series([500, 250, 300, np.nan, 0, np.nan, 0]))
         assert got.iloc[[0, 1, 3, 4]].tolist() == [5.5, 0.25, 3.0, 2.0]
-        assert pd.isna(got.iloc[2])     # a blank KILOS stays blank
+        assert got.iloc[[2, 5, 6]].isna().all()     # a blank KILOS stays blank, grams or not
 
     def test_birr_plus_decimal_is_hundredths(self, eth):
         got = eth.derive_birr_plus_decimal(pd.Series([10, np.nan, 7, 0]), pd.Series([50, 1, 0, 1]))
