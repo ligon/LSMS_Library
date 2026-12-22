@@ -6816,7 +6816,7 @@ existing Ethiopia table is frame-equal to base (24 of 24).  Tests:
 
 * 2026-12-22 -- =crop_disposition=: Site Q and valuation (GH #2015, #2263, #2264)
 
-Rulings @ligon 2026-12-22 (Q8: value Ethiopia too).  Ledger:
+Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
 =.coder/ledger/sweep-crop-disposition-value-20261222.md=.
 
 - *The uses asked* (#2264): =_/crop_disposition_uses.yml= records, per wave, each use's
@@ -6838,7 +6838,58 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too).  Ledger:
   crop sold in the use's state but in another unit, on a use with no kilograms (1,246 to 1,971
   per wave).  A national median of fewer than 10 sales values 18-25% of the uses from W3, 1.4%
   before.  The 116 =contradicts-gate= uses (60, 55, 1) are neither valued nor donors.
+- *Q8 rulings* (@ligon 2026-12-22).  W5's Q12 value over the quantity sold is the sale's
+  price, sales paid in goods included, and =paid_in_kind= (Q19) is valued like any other use
+  (Q8-2).  W2/W3's uses, asked as what "was (or will be)" used, are valued as recorded; the
+  registry's assumption says so (Q8-3).
+- *Section 12 sales donate* (ruling Q8-4).  In W1-W3, section 12 (tree and root crops) holds
+  sales that section 11 lists only as exceptions.  =crop_production= serves them on its
+  =reported:s12:= rows: 1,780 / 1,047 / 1,205 priced sales.  The valued call reads them for
+  the donor waves it serves and appends them to the donors.  They add no use rows.  A sale
+  =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing: 0 / 2 / 1.
+  The record counts them under =extra_sale_donors=.  Measured warm against the same code with
+  the donors switched off:
+  - W1: no row changes.
+  - W2: 16 of the 17 uses of a never-sold crop are now valued; the 17th is sold in another
+    unit.  57 thin-national values move to a 10-sale cell.  24 more values change at the same
+    rung.
+  - W3: 56 of the 121 never-sold uses gain a sale.  33 of them are valued and 23 are sold in
+    another unit with no kilograms.  A further 23 uses, sold in another unit or holding
+    kilograms with no per-kg sale, are valued.  10 thin values move to a 10-sale cell.
+  - Coverage: W2 23,210 -> 23,226, W3 18,007 -> 18,063.  W4/W5 are frame-equal.
+  The design counted 91 / 49 recipients "on thin crops" lifted to 10 sales.  That counted
+  sales per crop and wave, while the ladder's cells are crop x state x unit (or kg) x
+  geography, and a section 12 sale in =Kg= fills only the =Kg= and per-kg cells.
+- *Shipped factors* (ruling Q8-1).  The WB tables, through
+  =ethiopia.crop_conversion_factors(by_code=False)=, are used only when the caller passes them:
+  =crop_disposition(valuation='sale_price', shipped_factors=table)= (=crop_code= is not served
+  on this table, so pass the =(t, j, u)= table).  They serve under =KgSource='shipped'=,
+  outranking a stated mass, as in =harvest_kg=.  Measured warm with the section 12 donors:
+  - 57,424 use and sale rows get =shipped= kilograms: W2 9,536, W3 20,661, W4 15,229, W5 11,998.
+  - 35,495 of them had a stated mass (=Kg= 26,978, =Quintal= 8,401, =Gram= 116).  The table's
+    factors for those units are 1, 100 and 0.001 to float32 precision, so kilograms move only
+    on the 116 =Gram= rows, by 5e-8.
+  - 21,929 had none: W2 7, W3 10,625, W4 7,239, W5 4,058.  That is the design's 19,314 uses
+    and 2,615 sales.
+  - "Sold in another unit, no kilograms" falls from 4,604 to 1,238.
+  - Coverage: W3 98.6%, W4 95.3%, W5 96.0% (from 92.4 / 86.3 / 88.6%).  The thin national
+    rung falls to 498 / 1,179 / 944.
+  - Caveat from the design: sales that take their kilograms from the table join the per-kg
+    donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
+    62.3%).
+  W1 has no table.  Through =Feature=, the same table reaches every country listed: Mali's
+  rows match none of it, and a =ShippedFactorWarning= says so.  Key the table on =country= to
+  scope it.
+- *Not built, by ruling* (@ligon 2026-12-22): no food-purchase price (Q5).  Ethiopia's
+  purchases run 1.33x the farm-gate price per unit (n 6,392), with 30.9% within x1.25.  A
+  purchase price would value 12 of the 237 uses of a crop never sold, once Berbere (a
+  processed form) and the catch-all labels are refused.  Ethiopia has no crop state, so the
+  state-conversion ruling (Q3) does not apply.
 - *Gross output* is not checked: Ethiopia asks no harvest-finished question, and
   =gross_output_check= refuses it until ruling Q8-5.
-- *Cost*, warm: a valued call takes 5.7 s, against 2.4-2.6 s for a repeated default call; Site
-  Q adds about 0.33 s to every read of the table.
+- *Cost*, warm.
+  - A repeated default call takes 2.3-2.7 s, and Site Q adds about 0.33 s to every read of
+    the table.
+  - A valued call takes 6.6-7.1 s, including its read of =crop_production='s W1-W3 donors,
+    against 5.5 s with the donors switched off.  With the shipped table it takes 6.9 s.
+  - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.

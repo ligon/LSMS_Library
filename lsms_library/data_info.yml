@@ -2404,7 +2404,7 @@ Columns:
         quantity or its kilograms (EHCVM-2 `s16cq16a` / `s16cq16c`).  NA
         where the record has no harvest line.  Ruling Q7 (a), @ligon
         2026-12-22; Mali and Burkina Faso 2021-22.
-    # GH #2015 stage 2 (rulings Q1 (a), Q2 (a), Q4 (a), Q6, @ligon
+    # GH #2015 stage 2 (rulings Q1 (a), Q2 (a), Q4 (a), Q6, Q8, @ligon
     # 2026-12-22): served ONLY by crop_disposition(valuation='sale_price'),
     # which also fills `Quantity_kg` and `Value` on the rows it serves.  The
     # default call carries none of the four.  lsms_library/crop_valuation.py.
@@ -2414,11 +2414,13 @@ Columns:
       note: |
         Valued calls only.  Where the row's `Quantity_kg` comes from:
         `survey_kg` (the instrument's own kilograms, as on the default
-        call), `metric` (`Quantity` times the mass its unit's label states,
-        or the country's declared `u_kg`; filled, keyed
-        `::crop_disposition::kg-stated-mass`), `zero` (a zero quantity), or
-        `none` (no kilograms; #2261's price-implied kilograms are not read
-        until it merges).
+        call), `shipped` (`Quantity` times the factor of a table the caller
+        passed as `shipped_factors=`, never by default; filled, keyed
+        `::crop_disposition::kg-shipped-factor`, ruling Q8-1), `metric`
+        (`Quantity` times the mass its unit's label states, or the country's
+        declared `u_kg`; filled, keyed `::crop_disposition::kg-stated-mass`),
+        `zero` (a zero quantity), or `none` (no kilograms; #2261's
+        price-implied kilograms are not read until it merges).
     ValuationSource:
       type: str
       optional: true

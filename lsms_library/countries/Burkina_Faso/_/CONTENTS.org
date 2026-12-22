@@ -5914,3 +5914,24 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   Their 1,031 unvalued uses hold, in native units, mostly =Autres (à préciser)= (3,702), =Sac
   gros= (1,780) and =Unité= (1,665).  Only 853 of these crops' 5,854 uses that are not a known
   zero carry kilograms.
+- *Not built, by ruling* (@ligon 2026-12-22).  Neither refusal is a gap, and neither has a
+  residual issue.
+  - Q3: no state conversion.  These uses stay unvalued, counted as =no_sale_in_state= /
+    =sale_in_state_other_unit_no_kg=:
+    - 152 uses of a crop the wave never sells in that state.  In 103 of them one side is
+      =shell_not_applicable= (=Gombo=, =Niébé=, =Maïs=, =Mil=).
+    - 766 uses sold in that state but in another unit, with no kilograms.
+    The reason, from the design measurements (each sale priced with its own household left
+    out, scored by the share within x1.25 of its own price, Coton excluded):
+    - A per-crop ratio of per-kilogram prices across states (E1) scores 50.1% against 35.1%
+      for the other state's raw price (n 387).  It reaches only 90 rows, all of them sold in
+      the use's state, and none of the 152.
+    - A ratio pooled over the wave's other crops (E4) reaches 515 rows.  It scores 35.2%
+      against raw's 33.5% (n 687).
+    - Both fall short of the same-state national median, at 58.4%.
+  - Q5: no food-purchase price.  Purchases run 1.25x the farm-gate price per unit (n 25) and
+    1.88x per kilogram (n 396).  Only 13.4% of the per-kilogram prices fall within x1.25.  A
+    purchase price would value 1 of the 38 uses of a crop never sold (=Gingembre=), so those
+    38 stay =no_sale_of_crop=.
+- *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
+  =shipped_factors=, passed by the caller, is used as for Mali.

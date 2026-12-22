@@ -208,6 +208,18 @@ def test_a_shipped_table_that_cannot_join_is_refused_or_named():
     assert value(out, 'h1', 'stored')['Quantity_kg'] == 10.0
 
 
+def test_a_condition_keyed_table_matches_a_missing_state_as_na():
+    """As harvest_kg reads it: a NA key matches NA and only NA."""
+    rows = (sellers(12, price=2.0, u='Kg', kg_each=1.0, condition=None)
+            + [row('h1', 'stored', 4.0, 'Tas', condition=None),
+               row('h2', 'stored', 4.0, 'Tas', condition='Epis')])
+    table = pd.DataFrame({'u': ['Tas'], 'condition': [np.nan], 'KgFactor': [3.0]})
+    out = V.value_disposition(FakeCountry(), frame(rows), shipped_factors=table)
+    h1 = value(out, 'h1', 'stored')
+    assert h1['KgSource'] == 'shipped' and h1['Quantity_kg'] == 12.0
+    assert value(out, 'h2', 'stored')['KgSource'] == 'none'
+
+
 class EthiopiaLike(FakeCountry):
     """A FakeCountry whose crop_production serves section 12 sales (Q8-4)."""
 
@@ -273,6 +285,12 @@ def test_section_12_sales_donate_and_add_no_rows():
     assert extra['name'] == 'section_12_sales' and extra['waves_read'] == [E1]
     assert extra['waves'][E1]['sales_priced'] == 12 and extra['waves'][E1]['per_unit'] == 12
     assert rec['waves'][E1]['donors']['sales_priced'] == 0   # the table's own sales
+    # A shipped table gives the donors kilograms too; the record counts the
+    # served rows it offered apart from them.
+    table = pd.DataFrame({'u': ['Kg'], 'KgFactor': [1.0]})
+    shipped = V.value_disposition(country, df, shipped_factors=table)
+    got = shipped.attrs[V.ATTRS_KEY]['Ethiopia']['shipped_factors']
+    assert (got['rows_offered'], got['rows_served'], got['extra_sale_donors_served']) == (2, 2, 12)
     # Without them, the crop was never sold.
     alone = V.value_disposition(EthiopiaLike(cp_frame(s12(1, price=1.0, obs='x:')), geo=None),
                                 df)
