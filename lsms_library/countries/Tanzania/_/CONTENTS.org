@@ -5847,11 +5847,11 @@ columns already were (GH #1045): =2008-09= =s4aq11_2=, =s4bq11_2=,
 =ag4b_24_2=, =ag6a_07_4=, =ag6b_07_4=.  The modern waves gain =ag4b_24_2=.
 The registry keys the LOGICAL wave, which is what =Wave._input_hash= hashes,
 so each round's =crop_production= wave hash carries the token, and an edit to
-=parse_datetime= now invalidates those caches.  Pinned by a no-op parser edit:
-the six crop wave hashes and the country hash move, while =plot_features= and
-=sample= do not (=interview_date=, a calendar table, moves as it always
-has); a no-op edit to =assign_datetime= moves no =crop_production= hash
-(=tests/test_gh1045_tanzania_harvest_month.py=).  The
+=parse_datetime= now invalidates those caches.  Pinned by a no-op parser edit
+swept over every Tanzania table: it moves =crop_production= (all six waves)
+and =interview_date= (a calendar table, which always moved with the parser),
+and nothing else; a no-op edit to =assign_datetime= moves only
+=interview_date= (=tests/test_gh1045_tanzania_harvest_month.py=).  The
 GH #1045 scope test checks the registry against each round's columns in
 =tanzania_nps_crops._round_columns= and the modern scripts' 4B call
 (=tests/test_gh1045_parse_datetime.py=).
@@ -5860,17 +5860,23 @@ What it does not do: a strict build still demands no receipt for rounds 1-4.
 Strict receipts are keyed by the PHYSICAL folder (=wave_folder_map=), and
 =2008-15= names no entry; and 2014-15 files two reports per column (Refresh
 and Extended), where a receipt demands exactly one.  A warning-worthy
-report still fails a strict read.  The modern =ag4b_24_2= is now a strict
-receipt like 4A, 6A and 6B.
+report still fails a strict read: the receipt handoff to a child build is
+named by physical folder, so a round's report is never deferred to a reader
+(measured with the month mask removed: strict cold builds of =2008-09=,
+=2014-15= and all waves fail on the parse error, and a strict warm read of
+a cache built without the lever fails on the replayed report).  The modern
+=ag4b_24_2= is now a strict receipt like 4A, 6A and 6B.
 
 *Cost of the token.*  The registry is a constant inside the parser's
 fingerprint, so every hash that carries that fingerprint moves.  Against
 development =e4b80dc3b= (this whole change, stage 2 included): 87 of 563 table
-and 394 of 2,365 wave hashes, 29 countries.  They are every country's
-=interview_date= (28 countries); all 27 Tanzania and all 26 Ethiopia tables
-(Ethiopia through =framework_imports_fingerprint=); =household_roster= of
-Burkina Faso, Mali and Niger; =crop_production= of Malawi, Mali and Niger;
-and Uganda =shocks=.  =build_transforms_fingerprint= moves for
+and 394 of 2,365 wave hashes, 29 countries.  They are all 27 Tanzania
+tables (stage 2 moves them; the token alone moves Tanzania's
+=crop_production= and =interview_date=); all 26 Ethiopia tables (through
+=framework_imports_fingerprint=); =interview_date= in the other 27
+countries; =household_roster= of Burkina Faso, Mali and Niger;
+=crop_production= of Malawi, Mali and Niger; and Uganda =shocks=
+(27 + 26 + 27 + 3 + 3 + 1 = 87).  =build_transforms_fingerprint= moves for
 =interview_date= and the registry-wide probe; =framework_imports_fingerprint=
 for Ethiopia and Tanzania.  The token alone (against =7bf0ff3ae=, stage 2
 without it): 62 tables and 244 wave hashes in the same 29 countries.  The

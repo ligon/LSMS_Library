@@ -114,6 +114,20 @@ def test_empty_module_and_deferral_are_bounded(monkeypatch):
     # no receipt column, so a strict read of 2014-15 demands no receipt.
     with D._strict_date_consumer('Tanzania', TABLE, ['2014-15'], {'2014-15': '2008-15'}):
         D._require_scoped_date_reports([], 'Tanzania', TABLE, {'2014-15'})
+    # Receipt handoff is named by physical folder, and the round folder
+    # 2008-15 names no receipt column: its child gets no handoff, so a
+    # registered round's bad report is never deferred to a reader and fails
+    # where it is filed (control: 2019-20 gets one).
+    monkeypatch.delenv(D._DATE_SCRIPT_RECEIPTS)
+    with D._strict_date_consumer('Tanzania', TABLE, [a, '2014-15'], {'2014-15': '2008-15'}):
+        env = {}
+        D._date_script_receipts(env, 'Tanzania', TABLE, '2008-15')
+        assert D._DATE_SCRIPT_RECEIPTS not in env
+        D._date_script_receipts(env, 'Tanzania', TABLE, a)
+        assert env[D._DATE_SCRIPT_RECEIPTS] == f'Tanzania/{TABLE}/{a}'
+        monkeypatch.setenv(D._DATE_SCRIPT_RECEIPTS, f'Tanzania/{TABLE}/2008-15')
+        for c in ('ag4a_24_2', 'ag4b_24_2', 'ag6a_07_4', 'ag6b_07_4'):
+            assert not D._date_report_is_deferred(audit('2014-15', c, bad=1))
 
 
 @pytest.mark.skipif(shutil.which('make') is None, reason='requires GNU Make')

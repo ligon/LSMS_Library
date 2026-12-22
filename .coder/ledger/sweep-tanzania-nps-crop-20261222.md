@@ -1079,6 +1079,23 @@ opened at `1def960b5`): register it in #2270**, option (b) below; the
   column (Refresh, Extended), and a receipt demands exactly one.
   `_prepared_crop_month_reports` keys on the physical folder too. The
   modern `ag4b_24_2` becomes a strict receipt.
+- **Blast radius** (GitNexus MCP unavailable, CONNECTION_CLOSED; `rg`
+  instead): `_INTERNAL_MONTH_OPERANDS` is read only through
+  `internal_month_operand_fingerprint` (`Wave._input_hash`, keyed by the
+  logical wave: the intended effect) and `_date_receipt_columns`.
+  `_date_receipt_columns` callers: `_strict_date_consumer` (folder-mapped,
+  so `2008-15`); `_date_script_receipts` (called at `country.py:402`, `:671`
+  and `:8944` with a physical folder name, never a logical round:
+  Tanzania has no `2008-09`..`2014-15` directory); `_date_report_is_deferred`
+  (apart from the unchanged case of a rebuilt wave the request did not ask
+  for, true for a Tanzania crop report only when the receipt env names the
+  report's own folder, which for a round is a logical wave no env ever
+  names, so a bad round report still fails where it is filed);
+  `_require_crop_month_reports`; `_record_empty_crop_month` (Tanzania's
+  caller is `tanzania.crop_production_for_wave`, the modern builder only);
+  and `country.py:8319`, `:14019`, `:14100`, `:14229`, `:14435`, which
+  serve Ethiopia, Mali, Malawi and Niger only. Pinned in
+  `test_empty_module_and_deferral_are_bounded`.
 - **Tests:** `test_gh1045_parse_datetime.py::TestScopedTag::
   test_every_spec_and_script_call_is_on_the_tables_list` (the registry pin;
   the four rounds map to the one `2008-15` script, checked against
@@ -1123,7 +1140,32 @@ opened at `1def960b5`): register it in #2270**, option (b) below; the
   either way, as a negative control should. Added after the commit:
   `test_short_rains_month_is_a_strict_receipt[2019-20, 2020-21]` (a modern
   wave that files no `ag4b_24_2` report fails a strict read); both fail at
-  `1def960b5` and pass at the head.
+  `1def960b5` and pass at the head. Added in the third commit (review by
+  the advisor): `test_parser_edit_moves_exactly_crop_and_calendar_tables`
+  (every Tanzania table and wave hash, swept: a no-op `parse_datetime` edit
+  moves `crop_production` in all six waves and `interview_date`, nothing
+  else; a no-op `assign_datetime` edit moves `interview_date` only), which
+  fails at `1def960b5` (two crop waves, not six); and, in
+  `test_empty_module_and_deferral_are_bounded`, the round folder's child
+  gets no receipt handoff and a bad round report is not deferred (true at
+  base as well; it guards the new keys). With the three files patched onto
+  `1def960b5`: 5 failed, 15 passed; at the head, 20 passed.
+- **A warning-worthy round report still fails a strict read** (re-measured
+  on the token head `22c54dc33`, month mask removed from
+  `tanzania_nps_crops.py`, each in a fresh root): strict cold `['2014-15']`,
+  `['2008-09']` and all waves fail, the child raising
+  `DatetimeParseError: Tanzania/crop_production/2008-09/s4aq11_2 ...
+  out_of_range=84` (seen through `make` as `CalledProcessError`, as
+  `CLAUDE.md` says a strict script-path cold build does); a plain cold
+  `['2014-15']` build serves 17,360 rows with `DatetimeParseWarning`, and a
+  strict warm read of that cache then fails on the replayed
+  `2014-15/ag4b_24_2` report (`out_of_range=29`).
+  `mut_crop.sh month-mask` at the head: 7 of the crop test file's tests
+  fail, `test_served_strict_warm_read_passes` among them.
+- **Hash probe at the token head** (`hfin`, `22c54dc33`, a clean clone, not
+  a patch): identical to `htok` on every table, wave, `btf` and `fwimp`
+  value (0 moved), so the figures above are the head's. The fourth commit
+  touches tests, CONTENTS and this ledger only, none of them a build input.
 - **Tests at `61959df87`:** the 13 month, crop and hash files (`tok_tgt.sh`),
   294 passed, 2 skipped (cache gates); the stage-2 list (`suite7.sh`, 50
   files), 2,223 passed, 23 skipped (warm-cache gates), 0 failed;
@@ -1305,12 +1347,12 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   table and 394 of 2,365 wave hashes move, in 29 countries, a one-time
 >   re-warm when this merges. Without the parser token, stage 2 alone moves
 >   27 tables and 162 wave hashes, all Tanzania. The token (its own effect:
->   62 tables, 244 waves) adds every country's `interview_date` (28
->   countries), all 26 Ethiopia tables (through
->   `framework_imports_fingerprint`), `household_roster` in Burkina Faso,
->   Mali and Niger, `crop_production` in Malawi, Mali and Niger, and Uganda
->   `shocks`: each carries the parser's fingerprint, and the registry is a
->   constant inside it. `build_transforms_fingerprint` 2 of 47
+>   62 tables, 244 waves) adds `interview_date` in the 27 other countries,
+>   all 26 Ethiopia tables (through `framework_imports_fingerprint`),
+>   `household_roster` in Burkina Faso, Mali and Niger, `crop_production` in
+>   Malawi, Mali and Niger, and Uganda `shocks` (27 Tanzania + 26 + 27 + 3 +
+>   3 + 1 = 87): each carries the parser's fingerprint, and the registry is
+>   a constant inside it. `build_transforms_fingerprint` 2 of 47
 >   (`interview_date` and the registry-wide probe);
 >   `framework_imports_fingerprint` 2 of 38 (Ethiopia, Tanzania). The
 >   prediction was 86 of 559; the extra table is Ethiopia's
@@ -1320,13 +1362,16 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   the six-wave file (89,177 rows) in place; each folder builds as an
 >   owned leaf and no `make` runs. With the entry removed (measured before
 >   the merge), the same races narrow the file to one wave.
-> - Tests on the head with the parser token (`61959df87`), credentialed
->   and cold: 50 files (Tanzania crop, plot, leaf, category, datetime and
->   transform tests), 2,223 passed, 23 skipped (warm-cache gates), 0 failed;
->   the credential-free unit tier (`tests/`, as CI runs it), 21,415 passed,
->   6,734 skipped, 4 xfailed, 0 failed. The token moves no served value: a
->   strict cold all-waves build, a strict warm read and strict one-wave
->   requests equal the frame built without it.
+> - Tests at `61959df87` (the parser-token commit), credentialed and cold:
+>   50 files (Tanzania crop, plot, leaf, category, datetime and transform
+>   tests), 2,223 passed, 23 skipped (warm-cache gates), 0 failed; the
+>   credential-free unit tier (`tests/`, as CI runs it), 21,415 passed,
+>   6,734 skipped, 4 xfailed, 0 failed. The two later commits add tests
+>   only (CONTENTS and ledger aside): the two token test files at the head,
+>   20 passed. The token moves no served value: a strict cold all-waves
+>   build, a strict warm read and strict one-wave requests equal the frame
+>   built without it, and with the month mask removed a strict build or
+>   read still fails.
 >   `test_quantity_screen.py`'s Tanzania pin moves with 4B (Site Q judges
 >   1,129 more 2020-21 rows; its 14 offenders do not move); it ran warm
 >   and passed. Seven build mutants (S2-Q7 guard, month
@@ -1345,8 +1390,10 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > `datetime_parse._INTERNAL_MONTH_OPERANDS`, the GH #1045 internal-month
 > registry where the modern 4A, 6A and 6B months already are. An edit to the
 > month parser now invalidates their caches (pinned: a no-op edit to
-> `parse_datetime` moves the six Tanzania crop wave hashes and no other
-> Tanzania table; a no-op edit to `assign_datetime` moves no crop hash).
+> `parse_datetime`, swept over every Tanzania table, moves `crop_production`
+> (all six waves) and `interview_date`, a calendar table that always moved
+> with the parser, and nothing else; a no-op edit to `assign_datetime` moves
+> only `interview_date`).
 > Rounds 1-4 still demand no
 > strict receipt: receipts are keyed by the physical folder `2008-15`, and
 > 2014-15 has two reports per column (Refresh, Extended). The modern

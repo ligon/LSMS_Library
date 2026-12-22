@@ -115,6 +115,48 @@ def test_a_noop_edit_elsewhere_moves_no_crop_month_consumer(monkeypatch):
     assert _moved_by_noop_edit(monkeypatch, dates.assign_datetime) == {"global dates"}
 
 
+def _tanzania_moves(monkeypatch, edited):
+    """Every Tanzania table and wave hash, before and after a no-op edit."""
+    t = Country("Tanzania", preload_panel_ids=False)
+    tables, waves = list(t.data_scheme), list(t.waves)
+
+    def read():
+        return ({tab: t._table_cache_hash(tab, waves) for tab in tables},
+                {(w, tab): t[w]._input_hash(tab) for w in waves for tab in tables})
+
+    registry.clear_caches()
+    before = read()
+    norm = registry._norm
+    monkeypatch.setattr(registry, "_norm",
+        lambda fn: norm(fn) + ("# edited" if fn is edited else ""))
+    registry.build_transforms_fingerprint.cache_clear()
+    registry.explicit_build_dependency_fingerprint.cache_clear()
+    registry.framework_imports_fingerprint.cache_clear()
+    try:
+        after = read()
+    finally:
+        monkeypatch.undo()
+        registry.clear_caches()
+    assert all(before[0].values()) and len(before[0]) > 20
+    return ({k for k in before[0] if before[0][k] != after[0][k]},
+            {k for k in before[1] if before[1][k] != after[1][k]})
+
+
+def test_parser_edit_moves_exactly_crop_and_calendar_tables(monkeypatch):
+    """GH #2097 (ruling 2026-12-22): swept over every Tanzania table, a no-op
+    parser edit moves crop_production (the registered month operands, all six
+    waves) and interview_date (a calendar table, as before), and nothing
+    else; a no-op edit to the YAML-path writer moves only interview_date."""
+    tables, waves = _tanzania_moves(monkeypatch, dates.parse_datetime)
+    assert tables == {"crop_production", "interview_date"}
+    assert {tab for _, tab in waves} == tables
+    assert {w for w, tab in waves if tab == "crop_production"} == {
+        "2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"}
+    tables, waves = _tanzania_moves(monkeypatch, dates.assign_datetime)
+    assert tables == {"interview_date"}
+    assert {tab for _, tab in waves} == {"interview_date"}
+
+
 def test_edit_to_empty_receipt_writer_keeps_other_tanzania_hashes(monkeypatch):
     from lsms_library import _build_registry as R, country as C, datetime_parse as DP
 
