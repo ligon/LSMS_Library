@@ -164,6 +164,66 @@ def test_ecvma_and_ehcvm_frames_concat_and_round_trip_through_parquet(niger, tmp
     assert back["MeasuredArea"].notna().sum() == 1
 
 
+#: An EHCVM s16a roster (2018-19 / 2021-22 column names), one row per parcel:
+#: (menage, field, parcel, estimate, estimate unit, GPS ha, GPS flag).
+EHCVM_COLMAP = dict(grappe="grappe", menage="menage", field_no="s16aq02",
+                    parcel_no="s16aq03", area_gps="s16aq47", gps_measured="s16aq45",
+                    area_est="s16aq09a", area_est_unit="s16aq09b")
+
+
+def _build_ehcvm(niger, rows, t="2018-19"):
+    # The harmonize_* tables resolve from a wave script's cwd.
+    import os
+    here = os.getcwd()
+    os.chdir(NIGER / t / "_")
+    try:
+        return _build_ehcvm_frame(niger, rows, t)
+    finally:
+        os.chdir(here)
+
+
+def _build_ehcvm_frame(niger, rows, t):
+    src = pd.DataFrame([(1,) + r for r in rows],
+                       columns=["grappe", "menage", "s16aq02", "s16aq03", "s16aq09a",
+                                "s16aq09b", "s16aq47", "s16aq45"])
+    src["s16aq45"] = src["s16aq45"].astype("Int64")
+    src["s16aq09b"] = src["s16aq09b"].astype("Int64")
+    return niger.plot_features_for_wave(t, src, EHCVM_COLMAP)
+
+
+def test_ehcvm_measured_area_is_the_gps_reading_alone(niger):
+    """Ruling 2026-12-21: the EHCVM waves serve GPSMeasured (s16aq45) and
+    MeasuredArea (s16aq47 on a parcel flagged measured), under Area's own
+    GH #327 clamp; Area is computed as before."""
+    df = _build_ehcvm(niger, [
+        (1, 1, 1, 2.0, 1, 1.5, 1),         # measured: the reading
+        (2, 1, 1, 2.0, 1, np.nan, 1),      # flagged, no reading: Area from the estimate
+        (3, 1, 1, 2.0, 1, 0.0, 1),         # a 0 reading: the clamp rejects it
+        (4, 1, 1, 2.0, 1, 1500.0, 1),      # above 1,000 ha: rejected
+        (5, 1, 1, 5000, 2, np.nan, 2),     # not measured: m^2 estimate
+        (6, 1, 1, 2.0, 1, np.nan, pd.NA),  # flag blank
+    ])
+    area, measured, flag = df["Area"], df["MeasuredArea"], df["GPSMeasured"]
+    assert area.iloc[0] == 1.5 and measured.iloc[0] == 1.5 and bool(flag.iloc[0])
+    assert area.iloc[1] == 2.0 and pd.isna(measured.iloc[1]) and bool(flag.iloc[1])
+    assert pd.isna(area.iloc[2]) and pd.isna(measured.iloc[2])
+    assert pd.isna(area.iloc[3]) and pd.isna(measured.iloc[3])
+    assert area.iloc[4] == pytest.approx(0.5) and pd.isna(measured.iloc[4])
+    assert pd.notna(flag.iloc[4]) and not bool(flag.iloc[4])
+    assert pd.isna(flag.iloc[5]) and pd.isna(measured.iloc[5])
+    assert int(measured.notna().sum()) == 1
+    assert str(flag.dtype) == "boolean" and str(measured.dtype) == "float64"
+
+
+def test_ehcvm_measured_area_is_area_wherever_served(niger):
+    df = _build_ehcvm(niger, [(k, 1, 1, 1.0 + k, 1, 0.5 * k, 1 if k % 2 else 2)
+                              for k in range(1, 9)])
+    m = df["MeasuredArea"].notna()
+    assert int(m.sum()) == 4
+    assert (df.loc[m, "Area"] == df.loc[m, "MeasuredArea"]).all()
+    assert (df.loc[~m, "Area"] == df.loc[~m, "AreaSelfReported"]).all()
+
+
 # --------------------------------------------------------------------------
 # 2. the wiring (data-free)
 # --------------------------------------------------------------------------
@@ -336,4 +396,10 @@ def test_served_ecvma_parcels():
                 == s.loc[s["MeasuredArea"].notna(), "MeasuredArea"]).all()
         assert set(s["AreaUnit"].dropna()) == {"square metres"}
         assert s["Area"].max() < 100  # no 999999 m^2 served as 100 ha
-    assert df.loc[~np.isin(t, OLD), ["MeasuredArea", "GPSMeasured"]].isna().all().all()
+    # EHCVM (ruling 2026-12-21): MeasuredArea is Area wherever it is served,
+    # and only on a parcel flagged measured.
+    new = df.loc[~np.isin(t, OLD)]
+    m = new["MeasuredArea"].notna()
+    assert int(m.sum()) > 0 and new["GPSMeasured"].notna().any()
+    assert (new.loc[m, "Area"] == new.loc[m, "MeasuredArea"]).all()
+    assert new.loc[m, "GPSMeasured"].fillna(False).all()

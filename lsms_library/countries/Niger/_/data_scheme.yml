@@ -196,10 +196,11 @@ Data Scheme:
     Area: float
     AreaUnit: str
     AreaSelfReported: float
-    # ECVMA only (GH #2187): the GPS reading alone, hectares (NA where the
-    # parcel is not flagged measured, the reading is 0 or 999999, or the
-    # clamp rejects it), and the "was the parcel measured" flag (2011-12
-    # as01q13, 2014-15 AS01Q11; code 9 is NA).  NA in the EHCVM waves.
+    # GH #2187 (ruling 2026-12-21): the GPS reading alone, hectares (NA where
+    # the parcel is not flagged measured, the reading is 0 or a decoded code,
+    # or the clamp rejects it), and the "was the parcel measured" flag
+    # (2011-12 as01q13, 2014-15 AS01Q11, code 9 NA; EHCVM s16aq45).  All
+    # four waves; declared for Niger only, optional.
     MeasuredArea:
       type: float
       optional: true

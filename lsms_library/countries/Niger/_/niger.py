@@ -270,7 +270,9 @@ def plot_features_for_wave(t, source, colmap):
     ``(t, i, plot_id)`` with columns ``Area`` (hectares float),
     ``AreaUnit`` (always 'hectares'), ``AreaSelfReported`` (reported
     farmer-estimate area in hectares, distinct from the GPS-preferred
-    ``Area``), ``Tenure``, ``TenureSystem``, ``PlotCertificate``
+    ``Area``), ``MeasuredArea`` (the GPS reading alone, hectares, under the
+    same clamp; never the estimate) and ``GPSMeasured`` (s16aq45, nullable
+    bool), ``Tenure``, ``TenureSystem``, ``PlotCertificate``
     (nullable bool: has a formal land document), ``SoilType`` (str),
     ``SoilFertility`` (reported good/medium/poor str), and ``Irrigated``
     (nullable bool).
@@ -339,6 +341,16 @@ def plot_features_for_wave(t, source, colmap):
     area_unit = pd.Series(['hectares'] * len(src), index=src.index, dtype='string')
     area_unit = area_unit.where(area_ha.notna(), pd.NA)
 
+    # GPSMeasured / MeasuredArea (ruling @ligon 2026-12-21, with GH #2187): the
+    # "measured by GPS?" flag (s16aq45: 1 Oui -> True, 2 Non -> False) and the
+    # GPS reading alone (s16aq47, hectares) on a parcel flagged measured, under
+    # the same GH #327 clamp as Area, so a recorded 0 or a reading above
+    # 1,000 ha is NA, as Area is there.  Never filled from the estimate.
+    gps_measured = gps_flag.map({1: True, 2: False}).astype('boolean')
+    measured_ha = area_gps.where((gps_flag == 1).fillna(False).astype(bool))
+    measured_ha = measured_ha.where(
+        ((measured_ha > 0) & (measured_ha <= 1000)) | measured_ha.isna(), pd.NA)
+
     tenure = _map_codes(src[c['tenure']], tenure_map) \
         if c.get('tenure') in src.columns else pd.Series(pd.NA, index=src.index, dtype='string')
     tenure_system = _map_codes(src[c['tenure_system']], tenure_system_map) \
@@ -399,6 +411,8 @@ def plot_features_for_wave(t, source, colmap):
         'Area':             area_ha.values,
         'AreaUnit':         area_unit.values,
         'AreaSelfReported': area_self.values,
+        'MeasuredArea':     measured_ha.astype('float64').values,
+        'GPSMeasured':      gps_measured.values,
         'Tenure':           tenure.values,
         'TenureSystem':     tenure_system.values,
         'PlotCertificate':  plot_certificate.values,

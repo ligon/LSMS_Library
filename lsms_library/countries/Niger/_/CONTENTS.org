@@ -1186,6 +1186,16 @@ farmer estimate (=s16aq09a=) converted via its unit (=s16aq09b=: 1 ha,
 (=s16aq17=) are mapped via the =harmonize_*= tables in
 =categorical_mapping.org=, keyed on the integer Stata codes.
 
+[2026-12-21, ruled with GH #2187.  The EHCVM waves serve =GPSMeasured= and
+=MeasuredArea= too, from their own GPS questions: =GPSMeasured= is =s16aq45=
+("La parcelle a-t-elle été mesurée par GPS?", 1 Oui -> True, 2 Non -> False),
+and =MeasuredArea= is the reading =s16aq47= (hectares) on a parcel flagged
+measured, under =Area='s GH #327 clamp, so a recorded 0 or a reading above
+1,000 ha is NA there, as =Area= is.  It never takes the estimate, and where it
+is served it equals =Area=.  =Area= itself does not move.  Both columns are
+declared for Niger only (optional); the canonical schema declares
+=MeasuredArea= and not =GPSMeasured=.  Counts are in the GH #2187 section.]
+
 NIGER-SPECIFIC: the 2021-22 instrument adds =s16aq10= code 7 =
 Co-propriétaire (co-ownership), mapped to =owned=; 2018-19 has codes
 1-6 only (identical to Mali).  Latitude / Longitude are deferred —
@@ -5651,7 +5661,9 @@ ruled changes: =Area= is the GPS reading where the parcel is flagged measured
 and the reading is positive, else the estimate, both /10,000, then the GH #327
 clamp to (0, 1000] ha.  =MeasuredArea= is the reading alone (NA for a parcel not
 flagged measured, a 0 or decoded reading, or a clamped one); =GPSMeasured= is the
-flag (code 9 NA).  Both are ECVMA-only, optional, and NA in the EHCVM waves.
+flag (code 9 NA).  Both are optional and declared for Niger only; since the
+second ruling the EHCVM waves serve them from =s16aq45= / =s16aq47= (see
+"plot_features (GH #167)").
 =AreaSelfReported= is the clamped estimate.  Section 1 is not mapped to Tenure,
 TenureSystem, PlotCertificate, SoilType, SoilFertility or Irrigated: they are NA
 in both waves (open question: Section 1 asks tenure, soil and water, on codes
