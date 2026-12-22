@@ -393,6 +393,91 @@ def test_a_supplied_eligible_governs(monkeypatch):
     assert fit.manifest["options"]["observations"] == 29
 
 
+# Ruling Q-S2-1 (2026-12-22), as #2016 for purchases: eligible= governs
+# training only, validate_non_donors= governs validation.
+
+def _trained_and_held():
+    """Two flagged sales: d can train, h's household is held out."""
+    df = _crop(extra=[_row("d", "Maize", "Sac", sold=1.0, unit_sold="Sac",
+                           value=50000.0, derivation=KEY),
+                      _row("h", "Maize", "Sac", sold=1.0, unit_sold="Sac",
+                           value=7000.0, derivation=KEY)])
+    return df, _flag(df, "h")
+
+
+def _evaluation(fit, i):
+    return fit.measurements(SALE[0], role=SALE[1]).xs(i, level="i").evaluation.item()
+
+
+DEFAULT_RECORD_KEYS = {"rule", "classes", "sale_classes", "applied", "sales_by_key",
+                       "nondonor", "nondonor_by_key", "unclassified_by_key",
+                       "excluded_from_eligible", "excluded_from_validation"}
+
+
+def test_the_default_record_is_the_one_before_the_split(monkeypatch):
+    """A default call keeps its manifest, and so its fit ID."""
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    fit = _fit(df, holdout=held)
+    prov = fit.manifest["options"]["provenance"]
+    assert set(prov) == DEFAULT_RECORD_KEYS
+    assert (prov["applied"], prov["excluded_from_eligible"],
+            prov["excluded_from_validation"]) == (True, 1, 1)
+    assert fit.manifest["options"]["observations"] == 28
+    assert (_evaluation(fit, "d"), _evaluation(fit, "h")) == ("unknown", "unknown")
+
+
+def test_eligible_governs_training_only(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    fit = _fit(df, holdout=held, eligible=pd.Series(True, index=df.index))
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["applied"] is False
+    assert prov["admitted_by_eligible"] == 1 and prov["excluded_from_validation"] == 1
+    assert "validation_targets" not in prov and "excluded_from_eligible" not in prov
+    assert fit.manifest["options"]["observations"] == 29        # d trains
+    assert _evaluation(fit, "d") == "in_fit"
+    assert _evaluation(fit, "h") == "unknown"                    # h is not checked
+    assert fit.measurements(SALE[0], role=SALE[1]).check_ratio.notna().sum() == 0
+
+
+def test_validate_non_donors_admits_them_as_validation_targets_only(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    fit = _fit(df, holdout=held, validate_non_donors=True)
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["applied"] is True
+    assert prov["excluded_from_eligible"] == 1 and prov["validation_targets"] == 1
+    assert "excluded_from_validation" not in prov
+    assert fit.manifest["options"]["observations"] == 28        # training keeps the rule
+    pd.testing.assert_frame_equal(_catalogue(fit), _catalogue(_fit(df, holdout=held)))
+    assert _evaluation(fit, "d") == "unknown"
+    h = fit.measurements(SALE[0], role=SALE[1]).xs("h", level="i")
+    assert h.evaluation.item() == "held_out" and h.check_status.item() == "compared"
+    assert h.check_ratio.item() == pytest.approx(7000.0 / h.native_price.item())
+
+
+def test_both_switches_fit_and_check_as_without_the_keys(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    both = _fit(df, holdout=held, eligible=pd.Series(True, index=df.index),
+                validate_non_donors=True)
+    plain = _fit(df.assign(Derivation=pd.NA).astype({"Derivation": "string"}), holdout=held)
+    assert "provenance" not in plain.manifest["options"]
+    assert both.manifest["options"]["observations"] == plain.manifest["options"]["observations"] == 29
+    pd.testing.assert_frame_equal(_catalogue(both), _catalogue(plain))
+    a = both.measurements(SALE[0], role=SALE[1])
+    b = plain.measurements(SALE[0], role=SALE[1])
+    pd.testing.assert_series_equal(a.evaluation, b.evaluation)
+    pd.testing.assert_series_equal(a.check_ratio, b.check_ratio)
+
+
+@pytest.mark.parametrize("value", [1, "yes", None, np.bool_(True)])
+def test_validate_non_donors_must_be_a_bool(value):
+    with pytest.raises(TypeError, match="validate_non_donors"):
+        _fit(_crop(), validate_non_donors=value)
+
+
 def test_every_registered_crop_sale_key_is_reviewed():
     """No crop_production key touching a sale column estimates a sale from
     other households today (reviewed 2026-12-21: each attaches, windows, sums,

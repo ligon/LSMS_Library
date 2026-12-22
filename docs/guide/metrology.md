@@ -298,22 +298,19 @@ held-out sale casts no vote on its cell's dimension.
 `manifest["options"]` counts the admitted sales (`observations`) and their
 distinct `sellers`.
 
-The donor rule for sales is narrower than the purchase rule above, in three
-ways:
-
-- Only the `Derivation` half applies. A sale whose key is in one of the
-  three classes trains nothing and is not checked, and so is a sale whose own
-  shelled or unshelled answer other households' prices overrule (Malawi's
-  `contradiction-price-harvest` and `sale-basis-from-price-overrule`, class
-  `suspect-lot` in `_fit_sales.SALE_DONOR_CLASSES`; 106 sales). Site Q does
-  not judge a sale here: none is left out for its `Quantity_sold`.
-- Passing `eligible=` replaces the rule for training and for validation. The
-  flagged sales your mask admits train the fit (`admitted_by_eligible`) and
-  the flagged held-out sales are checked (`validation_targets`). An all-true
-  mask puts Malawi's 106 back (`observations` 38,855 to 38,961). Leaving
-  those sales out of your mask keeps them out of training, but under any
-  `eligible=` the flagged held-out sales are still checked.
-- There is no `validate_non_donors`.
+The donor rule for sales is the purchase rule's `Derivation` half. A sale
+whose key is in one of the three classes trains nothing and is not checked,
+and so is a sale whose own shelled or unshelled answer other households'
+prices overrule (Malawi's `contradiction-price-harvest` and
+`sale-basis-from-price-overrule`, class `suspect-lot` in
+`_fit_sales.SALE_DONOR_CLASSES`; 106 sales). The two sides are governed as
+for purchases: `eligible=` replaces the rule for training only, and the
+record counts the flagged sales your mask admits (`admitted_by_eligible`);
+`validate_non_donors=True` admits the flagged held-out sales as validation
+targets (`validation_targets`). An all-true mask puts Malawi's 106 back into
+training (`observations` 38,855 to 38,961). The rule's Site Q half is not
+applied to sales: none is left out for its `Quantity_sold`, and whether one
+should be is an open question.
 
 `manifest["options"]["provenance"]` counts every keyed sale
 (`sales_by_key`) and the flagged ones (`nondonor_by_key`).

@@ -394,7 +394,8 @@ class Metrology:
     @staticmethod
     def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,
                             period=None, form=None, stage="farmgate",
-                            scopes=None, eligible=None, holdout=None, groups=None):
+                            scopes=None, eligible=None, holdout=None, groups=None,
+                            validate_non_donors=False):
         """Fit equation (8) to crop sales and attach the original sale reports.
 
         Pass a native crop_production frame (GH #2210). Each row recording a
@@ -423,23 +424,23 @@ class Metrology:
         for a crop that cannot be converted to kilograms. A sale with no unit
         at all is kept in the report and enters no fit (``without_unit``).
 
-        Arguments are those of :meth:`capeau_dercon` but
-        ``validate_non_donors``, aligned to the frame passed. Holding out one
-        row, a harvest row included, withholds every sale of its dependency
-        group (country and household by default), and a held-out sale casts
-        no vote on its cell's dimension. The purchase donor rule (GH #2016)
-        applies here in part. Only its ``Derivation`` half: a sale whose key
-        is in a class of ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``,
+        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
+        passed. Holding out one row, a harvest row included, withholds every
+        sale of its dependency group (country and household by default), and
+        a held-out sale casts no vote on its cell's dimension. The purchase
+        donor rule (GH #2016) applies in its ``Derivation`` half: a sale whose
+        key is in a class of ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``,
         or, for this fit only, of ``_fit_sales.SALE_DONOR_CLASSES`` (Malawi's
         sales whose own shelled/unshelled answer other households' prices
-        overrule), neither trains the fit nor receives a validation ratio;
-        Site Q does not judge ``Quantity_sold`` here. And a supplied
-        ``eligible`` replaces the rule for training AND validation (for
-        purchases it governs training only): the flagged sales it admits
-        train (``admitted_by_eligible``), and every flagged held-out sale is
-        checked (``validation_targets``). ``manifest['options']`` counts the
-        admitted sales (``observations``), their distinct ``sellers`` and the
-        held-out ones.
+        overrule), by default neither trains the fit nor receives a
+        validation ratio. As for purchases (ruling Q-S2-1, 2026-12-22), a
+        supplied ``eligible`` replaces the rule for training only (the
+        record counts ``admitted_by_eligible``), and
+        ``validate_non_donors=True`` admits the flagged held-out sales as
+        validation targets (``validation_targets``). The rule's Site Q half
+        is not applied to sales (``Quantity_sold`` is not judged here); that
+        question is open. ``manifest['options']`` counts the admitted sales
+        (``observations``), their distinct ``sellers`` and the held-out ones.
 
         Own evidence may pair different windows, and still trains: the sales
         keyed ``Mali::crop_production::tree-sale-window`` and
@@ -450,7 +451,8 @@ class Metrology:
         from ._fit_sales import fit_sales
         return fit_sales(crop, unit=unit, country=country, currency=currency,
                          market=market, period=period, form=form, stage=stage,
-                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                         validate_non_donors=validate_non_donors)
 
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView
