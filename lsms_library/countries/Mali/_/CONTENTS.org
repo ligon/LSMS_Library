@@ -856,9 +856,8 @@ imports it), with Malawi and Burkina Faso.
 hivernale 2021/22?"): =activity= =crops=, =reference= =campaign=, =instrument= =plot-roster=,
 =Season= 2021/22, from =s16a_me_mli2021=, =i= the raw =EHCVM21_= id (=mali.ehcvm21_i=, GH
 #1494), walked by the framework.  Cold build: 2,857
-Yes, 3,286 No (the explicit No of the table PR #2233 adds to this file for GH #2186: branch
-=sweep/agw-docs-20261221=, commit =e92cd6f77=, not merged at this writing),
-6,143 households, each with a =v=.  Every interviewed cover household (=s00q08= 1 or 2; none
+Yes, 3,286 No (the explicit No of the table PR #2233 adds to this file for GH #2186: commit
+=e92cd6f77=, merged with PR #2233 as =32b947f76=), 6,143 households, each with a =v=.  Every interviewed cover household (=s00q08= 1 or 2; none
 is 3) has an =s16a= row, so none is =unobserved= and the spine has no household outside the
 cover (=_/farm_participation_spine.json=, asserted by the hook).  =not_interviewed= counts
 released non-interviews only (ruling Q5, 2026-12-22): none here.
@@ -979,9 +978,11 @@ Sue (AgW docs owner).  Documentation only; no served value changes.
 of the household cultivated land in the rainy-season campaign.  It sits in
 the plot roster, so a household has an answer only if it has a 16A row.
 =plot_features=, =plot_labor= and =plot_inputs= read 16A rows; no table
-serves the gate itself (=rg -i s16aq00= over =lsms_library/= at
-=5b50bfdea=).  The same table, for the three countries that share the
-instrument:
+served the gate itself when this was written (=rg -i s16aq00= over
+=lsms_library/= at =5b50bfdea=).  Since 2026-12-22 =farm_participation=
+(PR #2267, GH #2211) serves 16A.00 for 2021-22 (entry "farm_participation
+2021-22" above); 2018-19's =s16Aq00= is still served by no table.  The same
+table, for the three countries that share the instrument:
 
 Counted on 2026-12-21 from the raw =s16a_me_*= and =s00_me_*= files on
 =(grappe, menage)=, one answer per household (no household gives two);
@@ -1049,7 +1050,8 @@ Rule: a household with no 16A row has NO answer.  It is not =Non=, not a
 non-cultivator and not ineligible, and a missing plot record never says
 it did not cultivate.  A participation feature (the household-participation
 packet, GH #2211) must keep unobserved, explicit No, Oui and conflicting
-reports distinct.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+reports distinct; =farm_participation= (PR #2267) does, as =unobserved=, =no=, =yes= and
+=conflict=.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * Prices: what each price table actually measures (five-source sweep, 2026-09-08)
 

@@ -4,9 +4,12 @@
 * 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
 
 Sue (AgW docs owner).  Documentation only; no served value changes.  No
-Malawi table reads Module X (=rg -i hh_mod_x= over =lsms_library/= at
-=5b50bfdea=); its =hh_x02= reference-season note is in "GH #1228 later
-waves" below.
+Malawi table read Module X when this was written (=rg -i hh_mod_x= over
+=lsms_library/= at =5b50bfdea=); its =hh_x02= reference-season note is in
+"GH #1228 later waves" below.  Since 2026-12-22 one does:
+=farm_participation= (PR #2267, GH #2211) reads Module X in every wave but
+2004-05, and applies the rule below (entry "2026-12-21 --
+farm_participation: Module X, every wave but 2004-05").
 
 =2024-25/Data/Cross_Sectional/hh_mod_x.dta= (the IHS6 farm filter) has
 12,888 rows, one per =HHID=.  Reproduced on 2026-12-21 as GH #2185 counts
@@ -24,14 +27,18 @@ values; the cover has a usable =case_id= on all 12,888 and is unique on
 and the bridge recovers a =case_id= for all 3,296 blank rows, 2,126 of
 which also answer NO to =hh_x05= (dimba plot), =hh_x06= (cassava, tea,
 coffee or other permanent crop) and =hh_x07= (livestock).  The IHPS 2024
-panel's Module X (2,763 rows) keys on =y5_hhid= instead; it was not checked
-for blank keys.
+panel's Module X (2,763 rows) keys on =y5_hhid= instead.  It was not
+checked for blank keys when this was written; counted on 2026-12-22, none
+of its 2,763 rows has a blank =y5_hhid= (2,763 distinct values; step
+=agwp-r2=), and the =farm_participation= build refuses a blank id
+(=read_screen=).
 
 Rule for any reader of Module X (the household-participation packet,
-GH #2211, would add one): map =HHID= to =case_id= through the cover BEFORE
-=cs_i=, check the bridge is one-to-one with full support and agrees where
-both ids exist, and keep both answers.  Never drop the blank-=case_id=
-rows, and never read a missing Module X row as NO.  Counts and method:
+GH #2211, added one in PR #2267, =farm_participation=): map =HHID= to
+=case_id= through the cover BEFORE =cs_i=, check the bridge is
+one-to-one with full support and agrees where both ids exist, and keep
+both answers.  Never drop the blank-=case_id= rows, and never read a
+missing Module X row as NO.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
@@ -980,11 +987,11 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
   so their dimba rows have no =Season=.  2024-25 panel =hh_x04= is blank on all 2,763 (the
   build asserts it), and the season is read from X14's wording, 2024.
 - *2024-25 blank keys.*  The 3,296 =hh_mod_x= rows with blank =case_id= (every one X03 = 2) are
-  bridged through the cover's =HHID= exactly as PR #2233 records it for GH #2185 (branch
-  =sweep/agw-docs-20261221=, commit =5616b44a1=, not merged at this writing;
-  =farm_participation.bridge_ids= refuses an unreached row, a shared id and a disagreement
-  with a keyed row).  They hold 141 / 628 / 741 / 117 Yes answers to X05 / X06 / X07 / X09 and
-  every X09b answer, so dropping them would have dropped every past-5-seasons answer.
+  bridged through the cover's =HHID= exactly as PR #2233 records it for GH #2185 (commit
+  =5616b44a1=, merged with PR #2233 as =32b947f76=; =farm_participation.bridge_ids= refuses an
+  unreached row, a shared id and a disagreement with a keyed row).  They hold 141 / 628 / 741 /
+  117 Yes answers to X05 / X06 / X07 / X09 and every X09b answer, so dropping them would have
+  dropped every past-5-seasons answer.
 - *2024-25: the 815 refreshed households are released twice* (IHS6 and panel files).  The
   five shared answers (X03/X10, X05/X14, X06/X15, X07/X11, X09/X16) are equal on 815 of 815;
   the IHS6 copy's X02, X04 and X09b are blank on all 815 and the panel copy carries their X19b

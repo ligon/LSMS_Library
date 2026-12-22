@@ -15,7 +15,7 @@ The brief's base, =8034b77db= (GitHub =development=), is not in the shared mirro
 Between =5b50bfdea= and =8034b77db= the only change a raw read could see is =CotedIvoire/_/missing_codes.yml=, and every read here passes =missing_codes=False=.
 Variable labels and value labels come from a header probe (=pyreadstat=, =metadataonly=) after =get_data_file=; see [[*Evidence and reproduction][Evidence]].
 
-The AgW docs lane (branch =sweep/agw-docs-20261221=, not merged) has written the feeder findings into CONTENTS.org.
+The AgW docs lane (branch =sweep/agw-docs-20261221=; merged as PR #2233, =32b947f76=, after this was written) has written the feeder findings into CONTENTS.org.
 This note cites those commits and does not repeat them:
 - =e823e317c= Nigeria W1/W2 screens (#2167);
 - =b6631db03= Nigeria W4 screen against W5's recall (#2177);
