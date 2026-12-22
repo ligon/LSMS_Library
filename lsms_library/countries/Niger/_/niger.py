@@ -8,8 +8,6 @@ import json
 from ligonlibrary.dataframes import from_dta
 import pyreadstat
 import lsms_library.local_tools as tools
-# GH #2212: the `consumption` hook (ehcvm_welfare, served long).
-from lsms_library.consumption import ehcvm_welfare as consumption
 from lsms_library.derivations import MULTI_SEP, union_keys
 
 

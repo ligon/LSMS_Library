@@ -420,9 +420,23 @@ def test_ehcvm_waves_copy_samples_household_key(country):
     assert wired == held
 
 
+HOOK_IMPORT = "from lsms_library.consumption import ehcvm_welfare as consumption"
+
+
 @pytest.mark.parametrize("country", EHCVM)
-def test_ehcvm_country_module_imports_the_hook(country):
-    # The hook namespace is `{name.lower()}.py` (`guinea-bissau.py`, not the
-    # `guinea_bissau.py` helper module beside it).
-    src = (Path(countries_root()) / country / "_" / f"{country.lower()}.py").read_text()
-    assert "from lsms_library.consumption import ehcvm_welfare as consumption" in src
+def test_ehcvm_hook_lives_in_each_wired_waves_mapping(country):
+    """The hook is imported by each wired wave's `mapping.py`, never by the
+    country module (`{name.lower()}.py`): a wave's formatting functions are its
+    country's updated with its own `mapping.py`, so the hook resolves either
+    way, but only the wave's placement keeps `melt_aggregates` out of the
+    hashes of the waves that do not wire it (PR #2262 review, finding 4)."""
+    root = Path(countries_root()) / country
+    module = (root / "_" / f"{country.lower()}.py").read_text()
+    assert "lsms_library.consumption" not in module
+    for wave, info in _wave_blocks(country):
+        mapping = root / wave / "_" / "mapping.py"
+        src = mapping.read_text() if mapping.exists() else ""
+        if "consumption" in info:
+            assert HOOK_IMPORT in src, wave
+        else:
+            assert "lsms_library.consumption" not in src, wave

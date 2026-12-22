@@ -4,6 +4,9 @@ import pandas as pd
 from lsms_library.local_tools import format_id
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 # Own config-tree binding, identical to the existing EACI wave override pattern.
 _ehcvm21_i = tools.get_formatting_functions(

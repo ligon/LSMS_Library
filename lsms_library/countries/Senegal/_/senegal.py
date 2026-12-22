@@ -5,8 +5,6 @@ import numpy as np
 import json
 from ligonlibrary.dataframes import from_dta
 import lsms_library.local_tools as tools
-# GH #2212: the `consumption` hook (ehcvm_welfare, served long).
-from lsms_library.consumption import ehcvm_welfare as consumption
 
 waves = ['2018-19', '2021-22']
 
