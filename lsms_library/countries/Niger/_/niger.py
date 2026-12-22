@@ -511,31 +511,45 @@ def _ecvma_irrigated(t, src, c):
     """Irrigated from the wave's water-source questions; the two waves ask
     different questions, so they are not comparable.
 
+    Matched to EHCVM (ruling @ligon 2026-12-22): a "non concerné" answer is
+    False, as EHCVM serves False for every non-irrigation answer; an "autre"
+    answer is True where the wave's own routing shows it is an irrigation
+    source, else NA; "manquant" is NA.
+
     2011-12 asks the rainy-season main source (as01q39: 1-4 sources, 5 rain,
-    6 other, 7 non concerné, 9) and the contre-saison main and second sources
-    (as01q34a: 1-4, 5 other, 6 non concerné, 9; as01q38a: 1-4, 5 other, 9).
-    True if any is a source in ECVMA_IRRIGATION_SOURCES; False if the
-    rainy-season source is rain and the contre-saison one non concerné.
+    6 autre, 7 non concerné, 9) and the contre-saison main and second sources
+    (as01q34a: 1-4, 5 autre, 6 non concerné, 9; as01q38a: 1-4, 5 autre, 9).
+    A contre-saison "autre" is an irrigation source: all 18 such parcels
+    answer the irrigation-method, irrigation-count and sufficiency questions
+    (as01q34b, as01q35a/b, as01q36), as the four named sources do, and "non
+    concerné" skips them.  A rainy-season "autre" has no follow-up, so it
+    says nothing about irrigation: NA unless another answer is a source.
+    True if the rainy-season source is 1-4 or a contre-saison source is 1-5;
+    False if the rainy-season source is rain or non concerné and the
+    contre-saison one non concerné.
+
     2014-15 asks one main source for the campaign (AS01Q31, the codes of
     as01q39), whether another was used (AS01Q35: 1 yes, 2 no, 9) and which
-    (AS01Q36, the codes of as01q38a).  True if the main or second source is
-    an irrigation source; False if the main source is rain and no other was
-    used.  Every other answer (an "autre" source, non concerné, manquant)
-    does not say: NA.
+    (AS01Q36, the codes of as01q38a).  Its routing sends "autre" past the
+    irrigation-method question (AS01Q32 for the main source, 0 of 2; AS01Q37
+    for the second, 0 of 2), as it does rain, so an "autre" here is NA unless
+    the other answer is a source.  True if the main or second source is 1-4;
+    False if the main source is rain or non concerné and no other was used.
     """
     water = list(ECVMA_IRRIGATION_SOURCES)
     if t == '2011-12':
         rain = _ecvma_codes(t, src, c['water_rain'], (1, 2, 3, 4, 5, 6, 7, 9))
         dry = _ecvma_codes(t, src, c['water_dry'], (1, 2, 3, 4, 5, 6, 9))
         dry2 = _ecvma_codes(t, src, c['water_dry2'], (1, 2, 3, 4, 5, 9))
-        true = rain.isin(water) | dry.isin(water) | dry2.isin(water)
-        false = (rain == 5) & (dry == 6)
+        true = rain.isin(water) | dry.isin(water + [5]) | dry2.isin(water + [5])
+        false = rain.isin([5, 7]) & (dry == 6)
     elif t == '2014-15':
         main = _ecvma_codes(t, src, c['water_main'], (1, 2, 3, 4, 5, 6, 7, 9))
         other = _ecvma_codes(t, src, c['water_other_used'], (1, 2, 9))
         second = _ecvma_codes(t, src, c['water_second'], (1, 2, 3, 4, 5, 9))
         true = main.isin(water) | second.isin(water)
-        false = (main == 5) & (other == 2)
+        no_other = (other == 2).fillna(False).astype(bool) | other.isna()
+        false = main.isin([5, 7]) & no_other
     else:
         raise ValueError(f'{t} plot_features: no ECVMA irrigation rule for this wave')
     true = true.fillna(False).astype(bool)

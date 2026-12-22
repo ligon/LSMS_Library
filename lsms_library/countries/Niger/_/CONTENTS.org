@@ -5884,18 +5884,36 @@ by meaning:
 - =TenureSystem=: titre foncier -> freehold, certificat coutumier ->
   customary; an attestation de vente, another document or none implies no
   regime and is NA *although the question was answered*, as in EHCVM
-  (=harmonize_tenure_system=).  This is one of two places where an answered
-  question is served NA; =Irrigated= is the other.
+  (=harmonize_tenure_system=).  An answered question served NA, as are
+  =PlotCertificate='s "autre document" and =Irrigated='s rainy-season
+  "autre" (below).
 - =SoilType=: sableux, limoneux, argileux, glacis, autre -> sandy, loam, clay,
   hardpan, other (the EHCVM =s16aq18= categories); 9 manquant -> NA.
-- =Irrigated=: True if any water source the wave asks is a cours d'eau, puits,
-  forage or barrage; False if the rainy-season (2014-15: main) source is rain
-  and there is no other (2011-12: contre-saison "non concerné"; 2014-15: no
-  other source used).  An "autre" source, non concerné and manquant do not say
-  whether the parcel is irrigated: NA (55 and 76 answered parcels, below;
-  EHCVM's =s16aq17= has no "autre" code, and serves False for every
-  non-irrigation answer).  All 71 2014-15 "non concerné" parcels are not
-  worked this season (=AS01Q38= 2).
+- =Irrigated= (matched to EHCVM, ruled @ligon 2026-12-22; EHCVM's =s16aq17=
+  serves False for every non-irrigation answer): True if a water source the
+  wave asks is a cours d'eau, puits, forage or barrage, or an "autre" source
+  the wave's own routing shows is an irrigation source; False if the
+  rainy-season (2014-15: main) source is rain or "non concerné" and there is
+  no other (2011-12: contre-saison "non concerné"; 2014-15: no other source
+  used); "manquant" NA.  Which "autre" is an irrigation source was checked
+  first, per question:
+  - 2011-12 contre-saison (=as01q34a= 5, 18 parcels): yes.  All 18 answer the
+    irrigation-method, irrigation-count and sufficiency questions
+    (=as01q34b=, =as01q35a/b=, =as01q36=), as every named source does, and
+    none of the 6,109 "non concerné" do.  True.  (=as01q38a= 5 never occurs.)
+  - 2011-12 rainy season (=as01q39= 6, 43 parcels): not shown.  It is a water
+    source other than rain (the code list separates =5 eau de pluie=, =6
+    autre=, =7 non concerné=), but the 2011 questionnaire asks no follow-up of
+    the rainy-season source.  NA where no other answer is a source (31).
+  - 2014-15 (=AS01Q31= 6, 2 parcels; =AS01Q36= 5, 2): not shown, and the
+    routing points the other way: "autre" skips the irrigation-method
+    question (=AS01Q32= for the main source, =AS01Q37= for the second: 0 of 2
+    each), and as a main source the irrigation count (=AS01Q33=) too, as rain
+    does, while every named source answers them.  NA where no other answer is
+    a source (3).
+  EHCVM serves its own "Wetland" answer as False, so an unverified "autre"
+  is not served True.  All 71 2014-15 "non concerné" parcels are not worked
+  this season (=AS01Q38= 2).
 
 | | 2011-12 | 2014-15 |
 |-+-+-|
@@ -5903,14 +5921,17 @@ by meaning:
 | =PlotCertificate= True / False / NA | 364 / 4,913 / 1,387 | 240 / 4,578 / 816 |
 | =TenureSystem= freehold / customary / NA | 182 / 82 / 6,400 | 56 / 122 / 5,456 |
 | =SoilType= sandy / clay / hardpan / loam / other / NA | 4,706 / 1,019 / 623 / 307 / 7 / 2 | 4,054 / 783 / 334 / 451 / 4 / 8 |
-| =Irrigated= True / False / NA | 583 / 6,026 / 55 | 379 / 5,179 / 76 |
+| =Irrigated= True / False / NA | 599 / 6,034 / 31 | 379 / 5,250 / 5 |
 | =SoilFertility= | NA (not asked) | NA (not asked) |
 
-2011-12's NA =Irrigated= rows: 31 "autre" rainy-season source with no
-contre-saison one, 14 rain with an "autre" contre-saison source, 8 non
-concerné in both seasons, 2 "non concerné" with an "autre" contre-saison
-source.  2014-15's: 71 non concerné, 2 "autre", 2 manquant, 1 rain with an
-"autre" second source.
+=Irrigated= until the 2026-12-22 ruling: 583 / 6,026 / 55 and 379 / 5,179 /
+76.  The ruling moves, in 2011-12, 14 parcels (rain, "autre" contre-saison
+source) and 2 ("non concerné", "autre" contre-saison source) from NA to True
+and 8 ("non concerné" in both seasons) from NA to False; in 2014-15, 71
+"non concerné" from NA to False.  NA now: 2011-12 31 ("autre" rainy-season
+source, contre-saison "non concerné"); 2014-15 5 (2 "autre" main source, 1
+rain with an "autre" second source, 2 manquant).  =PlotCertificate= until
+then: 457 / 4,913 / 1,294 and 298 / 4,578 / 758.
 
 *Served (cold build, private root):*
 

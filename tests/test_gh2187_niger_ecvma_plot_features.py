@@ -242,10 +242,15 @@ def test_soil(niger, t, code, label):
     (5, 1, np.nan, True),           # a river in the contre-saison
     (7, 4, 2, True),                # contre-saison only, from a dam
     (5, 5, 3, True),                # second contre-saison source a borehole
-    (5, 5, np.nan, None),           # "autre" contre-saison source: does not say
-    (6, 6, np.nan, None),           # "autre" rainy-season source
-    (7, 6, np.nan, None),           # non concerne in both seasons
-    (9, 6, np.nan, None),
+    # Matched to EHCVM (ruling 2026-12-22):
+    (5, 5, np.nan, True),           # "autre" contre-saison source: an irrigation source
+    (7, 5, np.nan, True),           # the same, the parcel not cropped in the rains
+    (5, 6, 5, True),                # "autre" as the second contre-saison source
+    (6, 6, np.nan, None),           # "autre" rainy-season source: no follow-up says
+    (6, 1, np.nan, True),           # ... unless a contre-saison source is a source
+    (7, 6, np.nan, False),          # non concerne in both seasons
+    (9, 6, np.nan, None),           # manquant
+    (5, 9, np.nan, None),
 ])
 def test_irrigated_2011(niger, rain, dry, dry2, expected):
     r = _one(niger, rain=rain, dry=dry, dry2=dry2)
@@ -257,9 +262,14 @@ def test_irrigated_2011(niger, rain, dry, dry2, expected):
     (1, np.nan, np.nan, True),      # a river
     (4, 2, np.nan, True),           # a dam
     (5, 1, 3, True),                # rain, and a borehole as well
-    (5, 1, 5, None),                # rain, and an "autre" source
-    (6, np.nan, np.nan, None),      # "autre"
-    (7, np.nan, np.nan, None),      # non concerne (parcel not worked)
+    # Matched to EHCVM (ruling 2026-12-22); 2014-15 routes "autre" past the
+    # irrigation-method question, so it does not say:
+    (5, 1, 5, None),                # rain, and an "autre" second source
+    (2, 1, 5, True),                # a well, and an "autre" second source
+    (6, np.nan, np.nan, None),      # "autre" main source
+    (7, np.nan, np.nan, False),     # non concerne (parcel not worked)
+    (7, 2, np.nan, False),
+    (5, 9, np.nan, None),           # manquant
     (9, 9, 9, None),
 ])
 def test_irrigated_2014(niger, main, other, second, expected):
@@ -525,12 +535,12 @@ SECTION_1_SERVED = {
                 "PlotCertificate": (364, 4913, 1387),
                 "TenureSystem": {"freehold": 182, "customary": 82},
                 "SoilType": {"sandy": 4706, "clay": 1019, "hardpan": 623, "loam": 307, "other": 7},
-                "Irrigated": (583, 6026, 55)},
+                "Irrigated": (599, 6034, 31)},
     "2014-15": {"Tenure": {"owned": 4876, "use_right": 563, "other_tenure": 98, "rented_in": 97},
                 "PlotCertificate": (240, 4578, 816),
                 "TenureSystem": {"customary": 122, "freehold": 56},
                 "SoilType": {"sandy": 4054, "clay": 783, "loam": 451, "hardpan": 334, "other": 4},
-                "Irrigated": (379, 5179, 76)},
+                "Irrigated": (379, 5250, 5)},
 }
 
 
