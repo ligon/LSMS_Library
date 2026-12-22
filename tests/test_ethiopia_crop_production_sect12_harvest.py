@@ -370,6 +370,10 @@ def _obs(lines):
     return "reported:s12:" + lines["_holder"] + ":" + lines["_code"].astype("string")
 
 
+#: GH #1959 (d): moved W1 sales with Q7 = 0 recorded beside a positive Q8.
+Q7_ZERO_MOVED = 1
+
+
 @pytest.mark.requires_s3
 def test_the_served_rows_are_the_served_lines(w1, real_lines):
     stamped = _keyed(w1).reset_index()
@@ -390,7 +394,13 @@ def test_the_served_rows_are_the_served_lines(w1, real_lines):
     assert rest["Unit_sold"].isna().all()
     # The moved sales: every one a sale, with the §12 sale key beside the harvest key.
     sales = stamped[moved.to_numpy()]
-    assert (sales["Derivation"] == BOTH).all()
+    # GH #1959 (d): a moved sale whose Q7 is a recorded 0 beside a positive Q8 is 0 kg,
+    # and says so with its own key.
+    q7z = sales["Derivation"] == "+".join(sorted(
+        [KEY, SALE, "Ethiopia::crop_production::sect12-q7-zero-sold"]))
+    assert ((sales["Derivation"] == BOTH) | q7z).all() and int(q7z.sum()) == Q7_ZERO_MOVED
+    assert (sales.loc[q7z, "Quantity_sold"].astype(float) == 0).all()
+    assert (sales.loc[q7z, "Unit_sold"] == "Kg").all()
     assert (sales["Quantity_sold"].notna() | sales["Value_sold"].notna()).all()
     assert w1.attrs["derivations"]["Ethiopia"][KEY]["rows"] == len(stamped)
 

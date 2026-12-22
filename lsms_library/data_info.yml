@@ -1797,6 +1797,20 @@ Columns:
       note: |
         The value label of `Unit_cf_code`, as recorded; NA where the code has
         no label.
+    crop_code:
+      type: int
+      optional: true
+      note: |
+        The survey's own crop code that `j` decodes, served as recorded beside
+        the folded label, on every row a country serves it. WAVE-SCOPED: it
+        names a crop only with `t` (Ethiopia codes 9, 19 and 86 change meaning
+        between waves, GH #1252). A shipped kg-factor table may key on it
+        (`transformations.SHIPPED_FACTOR_JOIN_LEVELS`). First instance:
+        Ethiopia, every wave (GH #2133, ruling A3): `harmonize_crop` folds
+        KALE 56, SPINACH 69 and CABBAGE 52 onto Leafy Greens, and
+        `ethiopia.crop_conversion_factors()` keys on the code so kale and
+        spinach keep their own Esir factors. Not a crop label: filter or group
+        crops on `j`.
     KgFactor_sold:
       type: float
       optional: true
