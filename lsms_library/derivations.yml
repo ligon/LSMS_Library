@@ -74,9 +74,10 @@
     year, served as is; a household total for another stated period,
     annualised (::consumption::annualised); a per-capita total for a stated
     period with a positive household size, times that size
-    (::consumption::per-capita-to-household).  Within a rung a stated nominal
-    row is preferred to one whose price basis is not stated; two rows still
-    equal raise ConsumptionHarmoniseError.  The served row keeps the source's
+    (::consumption::per-capita-to-household).  Within the winning rung a
+    stated nominal row is preferred to one whose price basis is not stated; a
+    nominal row in a later rung never displaces an eligible row in an earlier
+    one.  Two rows still equal raise ConsumptionHarmoniseError.  The served row keeps the source's
     Variable, Prices, PriceBase, HouseholdSize and Currency.  A household with
     no eligible row is not served and is counted in
     attrs['consumption_harmonised'] (period not stated, household size
@@ -119,8 +120,8 @@
   function: lsms_library.consumption:harmonise
   inputs: lsms_library.consumption:annualised_inputs
   raw_variables:
-    - the served consumption total rows with a stated Period other than year,
-      with Period -- EthiopiaRHS 2004 cons6
+    - the served native rows harmonise chose and annualised, with Period --
+      EthiopiaRHS 2004 cons6
   assumptions:
     - text: >-
         a producer's month is one twelfth of a year.  The ERHS states its
@@ -145,7 +146,8 @@
   function: lsms_library.consumption:harmonise
   inputs: lsms_library.consumption:per_capita_inputs
   raw_variables:
-    - the served consumption (total, per capita) rows, with HouseholdSize
+    - the served native (total, per capita) rows harmonise chose, with
+      HouseholdSize
   assumptions:
     - text: >-
         the producer's per-capita amount is its household total divided by the

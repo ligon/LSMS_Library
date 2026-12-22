@@ -2347,22 +2347,27 @@ Columns:
       type: float
       required: true
       note: The producer's household size, from the same file.
+    # Period, Prices and PriceBase are optional, as every country scheme
+    # declares them: an unstated convention is NA by ruling (S1 (b)), and a
+    # required column wholly NA in a wave would be reported by Site B as a
+    # null read.  `Feature` keeps them even when a country's are all NA
+    # (consumption.CONVENTION_COLUMNS).
     Period:
       type: str
-      required: true
+      optional: true
       note: |
         The period the amount covers: day, week, month or year (the keys of
         recall.PERIOD_DAYS).  NA where the producer does not state it.
     Prices:
       type: str
-      required: true
+      optional: true
       note: |
         nominal, spatially adjusted, temporally adjusted, spatially and
         temporally adjusted, or real (a stated constant-price base, named in
         PriceBase).  NA where the producer does not state it.
     PriceBase:
       type: str
-      required: true
+      optional: true
       note: The base period the producer names, as written; NA where none is stated.
     Currency:
       type: str

@@ -458,7 +458,9 @@ def _drop_all_nan_value_rows(df):
 # producer does not state.  The .tab files carry no labels, so every
 # convention rests on the data description or on an exact identity in the
 # producer's own file (ruling S5, basis derived-from-data), recorded in
-# _CONSUMPTION_EVIDENCE and checked by tests/test_consumption.py.
+# _CONSUMPTION_EVIDENCE.  tests/test_consumption_data.py checks each identity
+# on the files; tests/test_consumption.py requires an entry for every stated
+# convention (lsms_library.consumption.EVIDENCE_KINDS).
 _CONSUMPTION = {
     '2004': {
         'series': {
@@ -486,23 +488,35 @@ _CONSUMPTION = {
 #: build time).  "Overview" is "Overview and Acknowledgements and Data
 #: Description.pdf" (identical in 2004/ and 2009/Documentation), footnote 17.
 _CONSUMPTION_EVIDENCE = {
-    'cons6': {'Basis': ('documentation', 'Overview fn 17: household consumption aggregates'),
+    'cons6': {'Basis': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly: '
+                        'cons6 over the household size is the per-capita amount'),
               'Period': ('documentation', 'Overview fn 17: last week scaled to a month (by 4.28)'),
               'Prices': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly, '
                          'so cons6 is the undeflated amount the producer deflates')},
-    'food6': {'Basis': ('derived-from-data', 'food6 <= cons6 on every household'),
+    # food6 and food7: no exact identity exists in either file (R6 ships no
+    # non-food series; in R7 food7_all = food7 + purmeal fails by up to 77%),
+    # so their Basis rests on a bound.  Basis takes a value; it is served as
+    # 'household' (PR #2262 review, finding 5).
+    'food6': {'Basis': ('inequality', 'food6 <= cons6 on every household: a bound, not an '
+                        'identity'),
               'Period': ('documentation', 'Overview fn 17: food in the last week scaled to a month')},
     'rconspc6': {'Basis': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly'),
-                 'Period': ('derived-from-data', 'the same identity, cons6 being monthly'),
-                 'Prices': ('derived-from-data', 'fpi1..fpi6 are constant within a village and '
-                            'differ across the 18 villages and across rounds')},
-    'cons7': {'Prices': ('derived-from-data', 'rconspc7 = cons7 / hhsize / fpi7 exactly'),
+                 'Period': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly, '
+                            'and cons6 is monthly'),
+                 'Prices': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly, '
+                            'and fpi1..fpi6 are constant within a village and differ across the '
+                            '18 villages and across rounds')},
+    'cons7': {'Basis': ('derived-from-data', 'conspc7 = cons7 / hhsize exactly: cons7 over the '
+                        'household size is the per-capita amount'),
+              'Prices': ('derived-from-data', 'rconspc7 = cons7 / hhsize / fpi7 exactly'),
               'Period': ('not-stated', 'the R7 file is not described in any held document')},
-    'food7': {'Basis': ('derived-from-data', 'food7 <= cons7 on every household')},
+    'food7': {'Basis': ('inequality', 'food7 <= cons7 and food7 <= food7_all on every '
+                        'household: a bound, not an identity')},
     'rconspc7': {'Basis': ('derived-from-data', 'rconspc7 = conspc7 / fpi7 and conspc7 = cons7 / hhsize exactly'),
-                 'Prices': ('derived-from-data', 'fpi7 is constant within a village, differs across '
-                            'villages, and lies in 3.22-3.81 in every village, so it states prices '
-                            'relative to a base outside the round')},
+                 'Prices': ('derived-from-data', 'rconspc7 = cons7 / hhsize / fpi7 exactly, and '
+                            'fpi7 is constant within a village, differs across villages, and lies '
+                            'in 3.22-3.81 in every village, so it states prices relative to a '
+                            'base outside the round')},
 }
 
 

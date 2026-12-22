@@ -8,6 +8,7 @@ The tests that read the producers' files are in ``test_consumption_data.py``.
 """
 from __future__ import annotations
 
+import ast
 import re
 import sys
 import warnings
@@ -207,6 +208,42 @@ def test_harmonise_prefers_household_then_nominal_and_refuses_a_tie():
         K.harmonise(tied, "S")
 
 
+@pytest.mark.parametrize("later", [
+    _r("a", "total", "household", "B", 10.0, "month", "nominal"),            # rung 1
+    _r("a", "total", "per capita", "B", 50.0, "year", "nominal", size=2.0),  # rung 2
+], ids=["annualised-nominal", "per-capita-nominal"])
+def test_harmonise_an_earlier_rung_beats_a_nominal_later_one(later):
+    """PR #2262 review, finding 2: the first rung with an eligible row wins,
+    and ``nominal`` is preferred only within it.  Ranked apart, the rung and
+    the price minima fell on different rows and the household was served
+    nothing."""
+    df = _served([_r("a", "total", "household", "A", 100.0, "year"), later])
+    out = K.harmonise(df, "S")
+    assert out.index.get_level_values("Variable").tolist() == ["A"]
+    assert out["Consumption"].tolist() == [100.0]
+    rep = out.attrs[K.ATTRS_KEY]["S"]["w"]
+    assert rep["served"] == 1 and rep["as_served"] == 1
+    assert rep["not_served"]["no_eligible_total"] == 0
+
+
+@pytest.mark.parametrize("prices", [p for p in K.PRICES if p != "nominal"])
+def test_harmonise_never_serves_a_deflated_total(prices):
+    """Ruling S1 (b): only a ``nominal`` or unstated total is eligible.  Every
+    other value of ``PRICES`` names an adjusted amount, on either Basis, and
+    never displaces an eligible row (PR #2262 review, finding 3)."""
+    for basis in ("household", "per capita"):
+        row = _r("a", "total", basis, "adj", 5.0, "year", prices)
+        df = _served([row])
+        if prices == "real":
+            df["PriceBase"] = pd.array(["2010"], dtype="string")
+        out = K.harmonise(df, "S")
+        assert len(out) == 0, (prices, basis)
+        assert out.attrs[K.ATTRS_KEY]["S"]["w"]["not_served"]["no_eligible_total"] == 1
+        beside = _served([row, _r("a", "total", "household", "ns", 9.0, "month")])
+        got = K.harmonise(beside, "S")
+        assert got.index.get_level_values("Variable").tolist() == ["ns"], (prices, basis)
+
+
 def test_harmonise_keeps_a_household_with_no_cluster():
     df = _served([_r("a", "total", "household", "dtot", 5.0, "year", v=None)])
     out = K.harmonise(df, "S")
@@ -329,6 +366,115 @@ def test_feature_keeps_all_na_convention_columns(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# The registry's inputs callables
+# ---------------------------------------------------------------------------
+
+def test_inputs_read_the_served_table_decoded(monkeypatch):
+    """PR #2262 review, finding 1.  ``call_inputs`` runs an inputs callable
+    with missing-value decoding off; these read the served table through the
+    Country API, which on a cold root builds and caches it, so they must turn
+    decoding back on for that call, and restore the flag after."""
+    M = sys.modules["lsms_library.missing_codes"]
+    seen = []
+
+    class Probe:
+        def __init__(self, name, **kw):
+            pass
+
+        def consumption(self, **kw):
+            seen.append(M._NATIVE.get())
+            return _served([_r("a", "total", "household", "dtot", 5.0, "year")])
+
+    monkeypatch.setattr(C, "Country", Probe)
+    rec = D.records_for("Mali", "consumption")[K.HARMONISED_KEY]
+    out = D.call_inputs(rec, country="Mali")
+    with M.native():
+        K.harmonised_inputs("Mali")
+        assert M._NATIVE.get() is True
+    assert M._NATIVE.get() is False
+    assert seen == [False, False] and len(out) == 1
+
+
+def test_inputs_are_the_rows_harmonise_chose(monkeypatch):
+    """PR #2262 review, finding 5: annualised and per-capita inputs are the
+    native rows the harmonised total was scaled from, not every candidate."""
+    frame = _served([
+        _r("a", "total", "household", "cons", 100.0, "month", "nominal"),   # chosen, annualised
+        _r("a", "total", "per capita", "rpc", 9.0, "month",
+           "spatially and temporally adjusted"),                            # not eligible
+        _r("a", "food", "household", "food", 50.0, "month"),
+        _r("b", "total", "household", "dtot", 1200.0, "year"),              # chosen as stated
+        _r("c", "total", "per capita", "pc", 10.0, "month", "nominal", size=3.0),  # chosen, rung 2
+        _r("d", "total", "household", "x", 5.0, None),                      # no stated period
+    ])
+    monkeypatch.setattr(K, "_native", lambda country, wave: frame)
+
+    def chosen(df):
+        return sorted(zip(df.index.get_level_values("i"), df.index.get_level_values("Variable")))
+
+    assert chosen(K.harmonised_inputs("S")) == [("a", "cons"), ("a", "rpc"), ("b", "dtot"),
+                                                ("c", "pc"), ("d", "x")]
+    assert chosen(K.annualised_inputs("S")) == [("a", "cons"), ("c", "pc")]
+    assert chosen(K.per_capita_inputs("S")) == [("c", "pc")]
+    empty = frame.iloc[:0]
+    monkeypatch.setattr(K, "_native", lambda country, wave: empty)
+    assert len(K.annualised_inputs("S")) == 0
+
+
+# ---------------------------------------------------------------------------
+# Evidence for each stated convention (ruling S5)
+# ---------------------------------------------------------------------------
+
+FIELDS = ("Component", "Basis", "Period", "Prices", "PriceBase")
+
+
+def _module_literal(path, name):
+    """A module-level literal, read with ``ast``: a country module is never
+    imported here (it may read data at import)."""
+    for node in ast.parse(Path(path).read_text()).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name
+                                                for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise KeyError(name)
+
+
+def _spec_cases():
+    yield "EHCVM", K.EHCVM_WELFARE, K.EHCVM_WELFARE_EVIDENCE
+    erhs = Path(countries_root()) / "EthiopiaRHS" / "_" / "ethiopiarhs.py"
+    evidence = _module_literal(erhs, "_CONSUMPTION_EVIDENCE")
+    for wave, spec in _module_literal(erhs, "_CONSUMPTION").items():
+        yield f"EthiopiaRHS-{wave}", spec["series"], evidence
+
+
+@pytest.mark.parametrize("name,series,evidence", list(_spec_cases()),
+                         ids=[c[0] for c in _spec_cases()])
+def test_every_stated_convention_has_evidence(name, series, evidence):
+    """Each stated Basis, Period, Prices and PriceBase names its evidence.
+
+    ``derived-from-data`` must state an exact identity; an ``inequality`` may
+    stand for a Basis (which takes a value) but never for a convention column,
+    which is NA where nothing better is known (PR #2262 review, finding 5).
+    """
+    for var, conv in series.items():
+        stated = dict(zip(FIELDS, conv))
+        covered = {}
+        for key, ev in (evidence.get(var) or {}).items():
+            for field in key.split(", "):
+                covered[field] = ev
+        for field in ("Basis",) + K.CONVENTION_COLUMNS:
+            if stated[field] is None:
+                continue
+            assert field in covered, (name, var, field)
+            kind, text = covered[field]
+            assert kind in K.EVIDENCE_KINDS and kind != "not-stated", (name, var, field, kind)
+            if kind == "derived-from-data":
+                assert " = " in text and "<=" not in text, (name, var, field, text)
+            if kind == "inequality":
+                assert field == "Basis", (name, var, field)
+                assert "<=" in text or ">=" in text, (name, var, field, text)
+
+
+# ---------------------------------------------------------------------------
 # Derivation registry
 # ---------------------------------------------------------------------------
 
@@ -376,8 +522,12 @@ def test_canonical_registration():
     info = _data_info()
     assert info["Index Info"]["index_info"]["consumption"] == "(t, v, i, Component, Basis, Variable)"
     cols = info["Columns"]["consumption"]
-    assert {"Consumption", "HouseholdSize", "Period", "Prices", "PriceBase"} <= {
-        c for c, m in cols.items() if m.get("required")}
+    assert {"Consumption", "HouseholdSize"} <= {c for c, m in cols.items() if m.get("required")}
+    # NA by ruling where unstated, so optional, as every country scheme has them.
+    for col in K.CONVENTION_COLUMNS:
+        assert cols[col].get("optional") and not cols[col].get("required"), col
+        for country in WIRED:
+            assert _scheme(country)["consumption"][col].get("optional"), (country, col)
     assert not any(m.get("monetary") for m in cols.values())
 
 

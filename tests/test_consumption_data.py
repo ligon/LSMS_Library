@@ -278,6 +278,67 @@ def test_registry_inputs_join_to_the_served_rows(country, served):
         # Every stamped row was chosen from a row the inputs return, under the
         # same key (a harmonised row keeps its source row's index).
         assert stamped.index.isin(inputs.index).all(), key
+        if key != K.HARMONISED_KEY:
+            # A scaling's inputs are exactly the rows it scaled (PR #2262
+            # review, finding 5): EthiopiaRHS 2004, 1,368 cons6 rows.
+            assert inputs.index.sort_values().equals(stamped.index.sort_values()), key
+    if country == "EthiopiaRHS":
+        ann = D.call_inputs(recs[K.ANNUALISED_KEY], country=country)
+        assert len(ann) == 1368
+        assert set(ann.index.get_level_values("Variable")) == {"cons6"}
+
+
+_STAMP_SCRIPT = """
+import sys, warnings
+warnings.simplefilter("ignore")
+import lsms_library as ll
+c = ll.Country(sys.argv[1])
+if sys.argv[2] == "inputs":
+    c.derivation_inputs("::consumption::harmonised-total")
+else:
+    c.consumption()
+"""
+
+
+def _stamps(root, country):
+    """{parquet under the country: (cache hash, missing-code audit)}."""
+    import pyarrow.parquet as pq
+    from pathlib import Path
+    out = {}
+    for f in sorted((Path(root) / country).rglob("*.parquet")):
+        md = pq.read_schema(f).metadata or {}
+        out[str(f.relative_to(root))] = (md.get(b"lsms_cache_hash"),
+                                         md.get(b"lsms_missing_code_audit"))
+    return out
+
+
+def test_inputs_first_caches_what_a_read_caches(tmp_path):
+    """PR #2262 review, finding 1.  ``call_inputs`` runs an inputs callable with
+    missing-value decoding off; this one reads the served table, so on a cold
+    root it builds and caches ``consumption`` and ``sample``.  Built with
+    decoding off, they were written without their missing-code report and
+    under the ordinary hash, so nothing rebuilt them (Niger lost 5 reports).
+    Each root is cold; the stamps after asking for the inputs first must be
+    those after an ordinary read."""
+    import os
+    import subprocess
+    country = "Niger"
+    procs = {}
+    for mode in ("inputs", "read"):
+        root = tmp_path / mode
+        root.mkdir()
+        env = dict(os.environ, LSMS_DATA_DIR=str(root))
+        env.pop("LSMS_NO_CACHE", None)
+        procs[mode] = subprocess.Popen(
+            [sys.executable, "-c", _STAMP_SCRIPT, country, mode], env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for mode, proc in procs.items():
+        out, _ = proc.communicate(timeout=1800)
+        assert proc.returncode == 0, (mode, out[-4000:])
+    first = _stamps(tmp_path / "inputs", country)
+    read = _stamps(tmp_path / "read", country)
+    assert any(audit for _, audit in read.values()), "no missing-code report: a vacuous test"
+    assert first == read
 
 
 @pytest.mark.parametrize("harmonised", [False, True])

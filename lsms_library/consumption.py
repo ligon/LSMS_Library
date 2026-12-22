@@ -37,9 +37,13 @@ Two halves, kept apart on purpose:
   file into the long table and applies GH #2166's reader rules 1 and 2: an
   exact repeated source row is dropped and counted (:class:`ConsumptionRepeatWarning`,
   at build time only), and two different rows on one household key are refused
-  (:class:`ConsumptionKeyError`).  It is called from a country's
-  ``consumption`` hook (the ``df_edit`` dispatch), so its closure is folded
-  into every table hash of each importing country: nothing read-time may be
+  (:class:`ConsumptionKeyError`).  It is called from a ``consumption`` hook
+  (the ``df_edit`` dispatch), so its closure is folded into the hash of every
+  table of each module that imports it: a wired EHCVM wave's ``mapping.py``
+  (and so every country-level table of that country, which folds every wave),
+  or EthiopiaRHS's country module (every hash of that country).  Measured
+  with a no-op statement in this function: 211 tables and 508 wave-tables
+  move, the unwired waves none (PR #2262, round 2).  Nothing read-time may be
   reachable from it.
 * **Read time.**  :func:`serve`, called by the generated table method, adds
   ``Currency``, refuses a many-to-many join to ``sample()`` (rule 4,
@@ -217,12 +221,28 @@ EHCVM_WELFARE = {
 }
 EHCVM_HOUSEHOLD_SIZE = "hhsize"
 
+#: The kinds of evidence a stated convention may rest on (ruling S5,
+#: 2026-12-21).  ``derived-from-data`` is an EXACT identity in the producer's
+#: own file, tested on the data.  ``inequality`` is a bound the file satisfies:
+#: necessary, not sufficient, and not what S5 admits; it may stand only for a
+#: ``Basis``, which takes a value, never for a convention column, which is NA
+#: where nothing better is known.  ``not-stated`` records a search that found
+#: nothing.  A test requires an entry for every stated convention.
+EVIDENCE_KINDS = ("variable-label", "documentation", "derived-from-data", "inequality",
+                  "not-stated")
+
 #: Where each EHCVM convention comes from.  Documentation only: nothing at
 #: build time reads it (so it is in no hash); the tests check each statement
 #: against the files.
 EHCVM_WELFARE_EVIDENCE = {
     "dtot": {"Component, Basis, Period": ("variable-label", "Conso annuelle totale menage"),
-             "Prices": ("not-stated", "no held BID, DDI or report states it (ledger S1)")},
+             "Prices": ("not-stated",
+                        "no held document states it.  The coordinator read the Burkina "
+                        "Faso rapport general (171 pp.) and the Basic Information "
+                        "Document on 2026-12-22: the BID says only that the file includes "
+                        "'a spatial deflator, and a temporal deflator'; the Senegal, Mali "
+                        "and Niger catalog pages list no methodology note (ruling S1 (d), "
+                        "open)")},
     "dali": {"Component, Basis, Period": ("variable-label", "Conso annuelle alim. menage")},
     "dnal": {"Component, Basis, Period": ("variable-label", "Conso annuelle non alim. menage")},
     "hhsize": {"HouseholdSize": ("variable-label", "Taille menage")},
@@ -295,7 +315,14 @@ def check_join(df, country):
 
 
 def serve(df, country, *, harmonised=False):
-    """The generated ``consumption`` method's read-time step, before ``market=``."""
+    """The generated ``consumption`` method's read-time step, before ``market=``.
+
+    GH #2166 rule 3 is half reported.  An aggregate whose household ``sample()``
+    does not hold is served with ``v`` NA, which ``_finalize_result``'s Site I
+    reports (``NullIndexKeyWarning``).  The opposite, a ``sample()`` household
+    with no aggregate, is reported by no call: it is counted only in the
+    ledger and the CONTENTS entries (0 in every wired wave of stage 1).
+    """
     if not isinstance(df, pd.DataFrame):
         return df
     check_join(df, country)
@@ -305,28 +332,17 @@ def serve(df, country, *, harmonised=False):
     return out
 
 
-def harmonise(df, country):
-    """One annual household total in local currency per household.
+def _select(df, country):
+    """The rows :func:`harmonise` serves, before any amount is scaled.
 
-    Per household (every index level but Component, Basis and Variable), the
-    first rung that has a row wins:
-
-    0. a ``(total, household)`` row with ``Period`` ``year``: served as is;
-    1. a ``(total, household)`` row with another stated ``Period``: times
-       ``PERIOD_DAYS['year'] / PERIOD_DAYS[Period]`` (``::consumption::annualised``);
-    2. a ``(total, per capita)`` row with a stated ``Period`` and a positive
-       ``HouseholdSize``: times ``HouseholdSize``, and annualised as in 1
-       (``::consumption::per-capita-to-household``).
-
-    Only a row whose ``Prices`` is ``nominal`` or not stated is eligible
-    (ruling S1 (b)): no deflator is applied or removed, and a row whose
-    ``Prices`` is not stated is served with ``Prices`` NA.  Within a rung a
-    ``nominal`` row is preferred to an unstated one; two rows still equal
-    raise :class:`ConsumptionHarmoniseError`.  Every served row carries
-    ``::consumption::harmonised-total``.  A household with no eligible row
-    serves none, and is counted in ``attrs['consumption_harmonised']``.
+    Returns ``(names, household, flat, top, masks)``: ``flat`` is
+    ``df.reset_index()``; ``top`` is the chosen rows of ``flat``, indexed by
+    their position in *df*, with the rung (``_rung``) and the derivation keys
+    each will carry (``_keys``); ``masks`` holds the per-row tests the report
+    counts.  The registry's ``inputs`` callables read the same choice, so the
+    rows they return are the rows a key was stamped from.
     """
-    from .derivations import COLUMN, MULTI_SEP, attach as attach_derivations
+    from .derivations import MULTI_SEP
     from .recall import PERIOD_DAYS
 
     names = list(df.index.names or [])
@@ -334,6 +350,8 @@ def harmonise(df, country):
     if lacking:
         raise ConsumptionSpecError(f"{country} consumption: no index level(s) {lacking}")
     household = [n for n in names if n not in ADDED_LEVELS]
+    if not household:
+        raise ConsumptionSpecError(f"{country} consumption: no household index levels")
     flat = df.reset_index()
     n = len(flat)
 
@@ -358,25 +376,20 @@ def harmonise(df, country):
     rung[base & hh & known & ~year] = 1
     rung[base & pc & known & size_ok] = 2
 
-    if not household:
-        raise ConsumptionSpecError(f"{country} consumption: no household index levels")
     cand = flat.loc[rung >= 0].copy()
     cand["_rung"] = rung[rung >= 0]
-    cand["_unstated"] = (~nominal[rung >= 0]).astype(int)
-    best = cand.groupby(household, dropna=False, sort=False)[["_rung", "_unstated"]].transform("min")
-    top = cand[(cand["_rung"] == best["_rung"]) & (cand["_unstated"] == best["_unstated"])]
+    # One rank: the first rung with a row wins, and within it a stated
+    # ``nominal`` row is preferred to one whose Prices is not stated.  (Ranked
+    # apart, the two minima could fall on different rows and serve the
+    # household nothing: PR #2262 review, finding 2.)
+    cand["_rank"] = 2 * cand["_rung"] + (~nominal[rung >= 0]).astype(int)
+    best = cand.groupby(household, dropna=False, sort=False)["_rank"].transform("min")
+    top = cand[cand["_rank"] == best].drop(columns="_rank")
     tied = top.duplicated(subset=household, keep=False)
     if tied.any():
         raise ConsumptionHarmoniseError(
             f"{country} consumption: series {sorted(top.loc[tied, 'Variable'].unique())} "
             "are equally eligible for one household's harmonised total")
-
-    days = top["Period"].astype(str).map(PERIOD_DAYS).astype("float64").to_numpy()
-    factor = PERIOD_DAYS["year"] / days
-    scaled = top["Consumption"].astype("float64").to_numpy() * factor
-    per_capita = top["_rung"].to_numpy() == 2
-    scaled = np.where(per_capita, scaled * top["HouseholdSize"].astype("float64").to_numpy()
-                      if "HouseholdSize" in top else np.nan, scaled)
 
     keys = []
     for r, p in zip(top["_rung"].to_numpy(), top["Period"].astype(str).to_numpy()):
@@ -386,11 +399,54 @@ def harmonise(df, country):
         if r == 2:
             k.append(PER_CAPITA_KEY)
         keys.append(MULTI_SEP.join(k))
+    top["_keys"] = pd.Series(keys, index=top.index, dtype=object)
+    masks = {"base": base, "hh": hh, "pc": pc, "known": known, "size_ok": size_ok}
+    return names, household, flat, top, masks
+
+
+def harmonise(df, country):
+    """One annual household total in local currency per household.
+
+    Per household (every index level but Component, Basis and Variable), the
+    first rung that has an eligible row wins:
+
+    0. a ``(total, household)`` row with ``Period`` ``year``: served as is;
+    1. a ``(total, household)`` row with another stated ``Period``: times
+       ``PERIOD_DAYS['year'] / PERIOD_DAYS[Period]`` (``::consumption::annualised``);
+    2. a ``(total, per capita)`` row with a stated ``Period`` and a positive
+       ``HouseholdSize``: times ``HouseholdSize``, and annualised as in 1
+       (``::consumption::per-capita-to-household``).
+
+    Only a row whose ``Prices`` is ``nominal`` or not stated is eligible
+    (ruling S1 (b)): no deflator is applied or removed, and a row whose
+    ``Prices`` is not stated is served with ``Prices`` NA.  Within the winning
+    rung a ``nominal`` row is preferred to an unstated one; a ``nominal`` row
+    in a later rung never displaces an eligible row in an earlier one.  Two
+    rows still equal raise :class:`ConsumptionHarmoniseError`.  Every served
+    row carries ``::consumption::harmonised-total``.  A household with no
+    eligible row serves none, and is counted in
+    ``attrs['consumption_harmonised']``.
+    """
+    from .derivations import COLUMN, MULTI_SEP, attach as attach_derivations
+    from .recall import PERIOD_DAYS
+
+    names, household, flat, top, masks = _select(df, country)
+    base, hh, pc = masks["base"], masks["hh"], masks["pc"]
+    known, size_ok = masks["known"], masks["size_ok"]
+
+    days = top["Period"].astype(str).map(PERIOD_DAYS).astype("float64").to_numpy()
+    factor = PERIOD_DAYS["year"] / days
+    scaled = top["Consumption"].astype("float64").to_numpy() * factor
+    per_capita = top["_rung"].to_numpy() == 2
+    scaled = np.where(per_capita, scaled * top["HouseholdSize"].astype("float64").to_numpy()
+                      if "HouseholdSize" in top else np.nan, scaled)
+
+    keys = list(top["_keys"])
     if COLUMN in top and top[COLUMN].notna().any():
         prior = top[COLUMN].astype("string").fillna("").to_numpy()
         keys = [MULTI_SEP.join(x for x in (a, b) if x) for a, b in zip(prior, keys)]
 
-    out = top.drop(columns=["_rung", "_unstated"])
+    out = top.drop(columns=["_rung", "_keys"])
     # The native frame's dtypes, so a harmonised row compares to a native one.
     out["Consumption"] = pd.Series(scaled, index=out.index, dtype="float64").astype(
         flat["Consumption"].dtype)
@@ -486,25 +542,61 @@ def merge_attrs(frames: Iterable[Any]) -> dict[str, dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 def _native(country, wave):
+    """The served native table, decoded, even inside ``missing_codes.native()``.
+
+    ``derivations.call_inputs`` runs every ``inputs`` callable with missing-value
+    decoding off, which is right for a callable that reads raw source files.
+    These callables read the served table instead, through the Country API, and
+    on a cold or stale root that call BUILDS and caches ``consumption`` and the
+    ``sample`` its v-join reads.  Built with decoding off, those parquets were
+    written without their missing-code report (``lsms_missing_code_audit``) and
+    under the ordinary hash, so nothing rebuilt them: Mali's ``sample()`` lost 6
+    reports and Niger's 5 (PR #2262 review, finding 1).  So the flag is reset to
+    its default for this call.  The inputs of a harmonised total are the served
+    rows, so they are read as the table serves them.
+    """
+    from . import missing_codes
     from .country import Country
-    c = Country(country)
-    return c.consumption(waves=[wave] if wave is not None else None)
+    token = missing_codes._NATIVE.set(False)
+    try:
+        return Country(country).consumption(waves=[wave] if wave is not None else None)
+    finally:
+        missing_codes._NATIVE.reset(token)
 
 
 def harmonised_inputs(country, wave=None):
-    """The served native ``total`` rows a harmonised total is chosen from."""
+    """The served native ``total`` rows a harmonised total is chosen from.
+
+    Every candidate, eligible or not: the rule is a choice among them.
+    """
     df = _native(country, wave)
     return df[df.index.get_level_values("Component") == "total"]
 
 
-def annualised_inputs(country, wave=None):
-    """The served native ``total`` rows whose stated ``Period`` is not a year."""
+def _chosen(country, wave, key):
+    """The native rows :func:`harmonise` chose and stamped with *key*."""
+    from .derivations import MULTI_SEP
     df = harmonised_inputs(country, wave)
-    period = df["Period"].astype("string")
-    return df[period.notna().to_numpy() & ~_is(period, "year")]
+    if df.empty:
+        return df
+    top = _select(df, country)[3]
+    stamped = [key in k.split(MULTI_SEP) for k in top["_keys"]]
+    keep = np.zeros(len(df), dtype=bool)
+    keep[top.index.to_numpy()[np.asarray(stamped, dtype=bool)]] = True
+    return df[keep]
+
+
+def annualised_inputs(country, wave=None):
+    """The native rows each annualised harmonised total was scaled from.
+
+    Only the rows :func:`harmonise` chose and annualised: a candidate it did not
+    choose, or one it served as stated, was not an input to the scaling (PR
+    #2262 review, finding 5: EthiopiaRHS gave 2,736 rows here, ``cons6`` plus
+    the ineligible, deflated ``rconspc6``, for 1,368 annualised totals).
+    """
+    return _chosen(country, wave, ANNUALISED_KEY)
 
 
 def per_capita_inputs(country, wave=None):
-    """The served native ``(total, per capita)`` rows, with ``HouseholdSize``."""
-    df = harmonised_inputs(country, wave)
-    return df[df.index.get_level_values("Basis") == "per capita"]
+    """The native ``(total, per capita)`` rows each household total was scaled from."""
+    return _chosen(country, wave, PER_CAPITA_KEY)
