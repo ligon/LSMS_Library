@@ -668,7 +668,7 @@ each a new commit on `20ab67060` (no rebase):
 | 2 | decode 2014-15 `AS01Q07` = 999 m^2 if it spikes (it does): tier B | `7080b7167` |
 | 4 | `PlotCertificate` "autre document" -> NA, as EHCVM's "Autre" | `0782580e1` |
 | 3 | `Irrigated` matched to EHCVM: non concerné False, an "autre" irrigation source True, manquant NA | `64940e869` |
-| 1 | `SoilFertility` stays required; the warning and the strict failure documented; follow-up drafted (§12d) | (this commit) |
+| 1 | `SoilFertility` stays required; the warning and the strict failure documented; follow-up drafted (§12d) | `78a5a4b17` |
 | 5 | the 51 owner-helpers keep `s4aq7`: disclosed in the PR body | ledger |
 | 6 | 2018-19 GPS readings that look like m^2: no change; residual drafted (§12e) | ledger |
 | 7 | the dead ECVMA absence code in `country.py`: left; residual list (§12f) | ledger |
@@ -820,17 +820,139 @@ Body:
   business keep their own `s4aq7` hours; their `s4aq9` (1,003 hours) is not
   added (coordinator decision 5, 2026-12-22).
 
-(Measurements, hashes, mutants and the merged-tree tests for round 3: §12g
-onward, added as they complete.)
+### §12g Measurements (cold, private roots, node n0228; steps `agwn-r3meas`, `agwn-r3dev`)
+
+`meas3.sh r3` at `78a5a4b17`: every Niger table cold in a fresh root, plus
+the ECVMA-only and mixed `plot_features` requests; compared with the base
+(`8034b77db`) and round-2 (`81a9bb5ec`, `ner-h2-all`) pickles of the same
+job; `ner_r3.py` for the counts.
+
+**Round 3's own change (round-2 head `81a9bb5ec` -> `78a5a4b17`,
+`plot_features`).** Index and columns equal; the EHCVM rows equal. Cells
+moved, all 2011-12 / 2014-15:
+
+| column | 2011-12 | 2014-15 | what |
+|--------|--------:|--------:|------|
+| `Area` | 0 | 1 | 0.0999 -> 1.5 ha (the measured 999 parcel) |
+| `MeasuredArea` | 0 | 1 | 0.0999 -> NA |
+| `PlotCertificate` | 93 | 58 | True -> NA ("autre document") |
+| `Irrigated` | 24 | 71 | NA -> True 16, NA -> False 8; NA -> False 71 |
+
+Served counts at `78a5a4b17` (all as predicted from the raw codes, §12b-c):
+
+| | 2011-12 | 2014-15 |
+|-|--------:|--------:|
+| `Irrigated` True / False / NA | 599 / 6,034 / 31 | 379 / 5,250 / 5 |
+| `PlotCertificate` True / False / NA | 364 / 4,913 / 1,387 | 240 / 4,578 / 816 |
+| `Area` from GPS / estimate / NA | 3,142 / 3,448 / 74 | 3,706 / 1,820 / 108 |
+| flagged measured with no reading | 136 | 209 |
+| `Area` median, max (ha) | 1.00, 98.40 | 1.17, 98.99 |
+
+`farm_size` 2014-15: 2,140 households, median 3.64 ha, total 13,697.70 ->
+13,699.10 ha (+1.40, the one parcel); 2011-12 and the EHCVM waves unchanged.
+`yield_kg(crop_production, plot_features)` rows and medians per wave unchanged
+(5,070 / 108.8, 4,062 / 252.0, 2,059 / 39.3, 5,546 / 233.7);
+`crop_production` frame-equal. `attrs['missing_codes']` on `plot_features`:
+tier B 2,040 -> 2,079 cells (+39, the 999s), 6,700 -> 6,739 in all.
+Site Q's lower-tail `Area` counts on ECVMA-only reads: 10 (2011-12) and 8
+(2014-15), unchanged. Site B: each ECVMA read warns once, `SoilFertility`.
+**Strict ECVMA-only read** (`ecvma_strict.py strict`, `LSMS_READ_STRICT=1`,
+`plot_features(waves=['2011-12','2014-15'])`, warm root of the step): raises
+`NullReadError` on `SoilFertility` ("100% NULL across all 12,298 row(s)"),
+the known, documented failure of ruling 1.
+Warm Niger tests in that root (7 files, `-rs`): 211 passed, 0 skipped.
+
+**The lane alone, on development (`agwn-r3dev`: Niger cold at development
+`05f3ea86f`, compared with `78a5a4b17`).** Every Niger table and request other
+than `plot_features` is frame-equal (26 of 27 compared). `plot_features` adds
+the 12,298 ECVMA rows and the `MeasuredArea` / `GPSMeasured` columns; its
+EHCVM rows equal development's on development's columns (`plot_features@2018-19`
+and the 2021-22 half of `@2011-12,2021-22`: no common column changed).
+**Development alone** (base `8034b77db` -> `05f3ea86f`): `household_roster`
+(`Age`), `household_characteristics` and `plot_labor` (`Derivation`, one
+`PersonDays`) move and `plot_features` is equal. Those are the differences a
+base -> `78a5a4b17` comparison also shows; none is this lane's.
+
+### §12h Hashes (`hashprobe.py`, whole corpus; step `agwn-r3probe`, `probes3.sh`)
+
+| comparison | `_table_cache_hash` | `Wave._input_hash` | btf | fwimp |
+|------------|--------------------:|-------------------:|----:|------:|
+| round-2 head `e81b22ad9` -> `78a5a4b17` | 25 / 559 (Niger 25) | 100 / 2,345 (Niger 100) | 0 / 45 | 0 / 38 |
+| development `05f3ea86f` -> `78a5a4b17` | 50 / 559 (Niger 25, Nigeria 25) | 350 / 2,345 (Niger 100, Nigeria 250) | 0 / 45 | 0 / 38 |
+| positive control: `78a5a4b17` -> + no-op in `niger.plot_features_for_ecvma` | 25 / 559 (Niger 25) | 100 / 2,345 (Niger 100) | 0 / 45 | 0 / 38 |
+
+(30 wave keys are `None` on both sides in every comparison.) Round 3 moves
+Niger only, every Niger table and wave (`niger.py` and `missing_codes.yml` are
+in every Niger hash), and nothing in any fingerprint. Against development the
+lane still moves Niger and Nigeria only. The no-op shows the probe sees a
+`niger.py` edit; the corpus-wide control of rounds 1-2 (`df_data_grabber`,
+559 / 2,315 / 45 / 11) is not repeated.
+
+### §12i Mutants (`scripts-agw-ngne/mutants3.py`, at `78a5a4b17`): 17 of 17 killed
+
+Config-only tests (`test_gh2187_niger_ecvma_plot_features.py`, plus
+`test_gh1983_review_fixes.py` for the decision file); each mutant restores the
+file after its run.
+
+| mutant | what it reverts or breaks | result |
+|--------|---------------------------|--------|
+| 999-decision-off | the 999 decision names 998 | KILLED |
+| 999-decision-removed | the 999 entry deleted | KILLED |
+| 999-guard-removed | `ECVMA_GPS_CODES = {}` | KILLED |
+| 999-guard-on-estimates | the 999 guard also on the estimate | KILLED |
+| 999-guard-every-wave | the 999 guard on 2011-12's GPS too | KILLED |
+| cert-autre-true | "autre document" True (round 2) | KILLED |
+| cert-autre-false | "autre document" False | KILLED |
+| irr-2011-nonconcerne-NA | 2011-12 non concerné NA (round 2) | KILLED |
+| irr-2014-nonconcerne-NA | 2014-15 non concerné NA (round 2) | KILLED |
+| irr-2011-dry-autre-NA | contre-saison "autre" NA (round 2) | KILLED |
+| irr-2011-dry2-autre-NA | second contre-saison "autre" NA | KILLED |
+| irr-2011-rain-autre-true | rainy-season "autre" True | KILLED |
+| irr-2014-main-autre-true | 2014-15 main "autre" True | KILLED |
+| irr-2014-second-autre-true | 2014-15 second "autre" True | KILLED |
+| irr-2011-manquant-false | manquant served False (2011-12) | KILLED |
+| irr-2014-manquant-false | manquant served False (2014-15) | KILLED |
+| irr-2014-unasked-other-not-false | 2014-15 non concerné with no follow-up not False | KILLED |
+
+Lane total: 48 of 48 killed (14 + 17 + 17).
+
+### §12j The merge and the merged tree
+
+`2674e2434` merges GitHub development `568143654` (cloned 2026-12-22 into
+`/local/job43405246/gh-dev-agwngne2`; after #2246 and #2225, the cache lane's
+GH #2079 script-wave stamp). No textual conflicts; `Niger/_/CONTENTS.org`
+auto-merged. The missing-code-decisions lane has not landed (development's
+count line is still 30), so the count here stays 36.
+
+On the merged tree (node, private roots, BLAS pinned, `LSMS_BUILD_WORKERS=1`):
+- `final_warm2.sh` (step `agwn-r3fw-2674e2434`): Niger `plot_features`
+  (24,711 rows), Nigeria `people_last7days` (129,817) and `crop_production`
+  (66,090) cold-built in a fresh root; the lane's 13 test files on that root
+  with `-rs`: **329 passed, 0 skipped, 0 failed**.
+- Same step: Niger `plot_features` under `LSMS_BUILD_BACKEND=make` in a
+  second fresh root equals the default build (`assert_frame_equal`, 24,711
+  rows). Development's #2079 requires a parent-supplied stamp on every
+  script-path wave parquet; the two ECVMA wave scripts build under it.
+- The widened list (556 files: round 2's 552 plus four of development's cache-lane tests), empty root: running at this commit; result in the next ledger commit.
+
+Merge-tree (read-only, `git merge-tree --write-tree`) of `2674e2434` against
+the 44 other `origin/sweep/*` branches committed since 2026-12-19: clean
+except
+- `missing-code-decisions-20261221` (`af2de5718`): `tests/test_gh1983_review_fixes.py`,
+  the count line only (theirs 155, ours 36; the second merger sets 161);
+- `followups-20261219`, `review-followups-20261219` and `framework-20261220`,
+  which conflict with development `568143654` itself (rc 1 against it too).
+
 
 ## Draft PR body (unposted)
 
 Title: AgW Nigeria-Niger: W5 work flags and helper hours, percent_planted, Niger ECVMA plot_features
 
 ```
-Addresses #2188, #2179 and #2187 (maintainer rulings of 2026-12-21, two
-rounds). One commit per ruled item plus small follow-ups, and one merge of
-GitHub development (05f3ea86f); no closing keywords.
+Addresses #2188, #2179 and #2187 (maintainer rulings of 2026-12-21 and
+2026-12-22, three rounds). One commit per ruled item plus small follow-ups,
+and two merges of GitHub development (05f3ea86f, then 568143654); no
+closing keywords.
 
 ### #2188 -- Nigeria W5 people_last7days (f73b7b5fa, e67ee7636, 0a2c2d5c9)
 2024Q1's flags come from the seven-day questions: wage_work = s4aq4;
@@ -841,9 +963,11 @@ build-side half of #2184).
 Second ruling ("read s4aq9"): a business helper (s4aq8 Yes, s4aq6 No) is
 served their own hours, s4aq9, in SB_hrs.  2024Q1: exactly the 377 helpers'
 cells move, 0 -> 9,544 hours (1-80, median 21); rows with SB_hrs > 0 go
-3,303 -> 3,680; W1-W4: 0 cells.  The 51 members who answer Yes to both keep
-s4aq7 (not summed).  Site Q's hours screen names none of them (2024Q1 p90
-56 before and after; threshold 5,600).
+3,303 -> 3,680; W1-W4: 0 cells.  Site Q's hours screen names none of them
+(2024Q1 p90 56 before and after; threshold 5,600).
+Disclosed (decision of 2026-12-22): the 51 members who run a business AND
+help in another keep their own s4aq7 hours; their s4aq9 (1,003 hours in
+all) is not added.
 Cold, base 8034b77db: 2024Q1 wage_work households 3,842 -> 1,291 (2,555
 leave, 4 join), farm_work +65, SOB_work +47; Industry non-null 7,703 -> 1,642
 (served only where wage_work is True).  W1-W4: dtype only.
@@ -856,107 +980,127 @@ answers; NA on tree and Farm-level rows.  Declared once in data_info.yml.
 Plot sums are not 100: 3,062 of 7,986 answered 2019Q1 plots exceed 102, all
 intercropped (median 200); 1,270 of 5,847 in 2024Q1.
 
-### #2187 -- Niger plot_features (530a26f76, 299fed7bc, 32dbef641, 30e7aa42a, 81a9bb5ec, 23ed12bbf)
+### #2187 -- Niger plot_features (530a26f76, 299fed7bc, 32dbef641, 30e7aa42a, 81a9bb5ec, 23ed12bbf, 7080b7167, 0782580e1, 64940e869, 78a5a4b17)
 ECVMA 2011-12 and 2014-15 from Section 1, passage 1, one row per parcel,
 plot_id {field}_{parcel}, under Niger's EHCVM area rule.  999999 is a
 tier-B missing code (four decisions); a GPS 0 on a parcel flagged measured
 is no reading; MeasuredArea (GPS alone) and GPSMeasured are served; AreaUnit
 says square metres.  Was the declared empty frame.
-Second-round rulings:
+Second-round rulings (2026-12-21):
 - 999,998: a fifth tier-B decision decodes the one 2014-15 AS01Q07 of
   999,998 m^2 (flagged measured; estimate 80,000 m^2).  Evidence is the
   data's: the field maximum below 999,999, and the releases' "...98" = "ne
-  sait pas" codes (2011-12 labels; AS01Q20/21 in the same file; 2011-12
-  as02aq05).  The triage's "enumerator manual p. 71" does not hold: the
-  manual documents the fields in m^2 and prints no code.  No other parcel is
-  near it (next values 989,862 and 983,989, once each).  Served: that
-  parcel's Area 99.9998 -> 8.0 ha (its estimate), MeasuredArea -> NA.
+  sait pas" codes.  The triage's "enumerator manual p. 71" does not hold.
+  Served: that parcel's Area 99.9998 -> 8.0 ha (its estimate).
 - Section 1 attributes: Tenure, PlotCertificate, TenureSystem, SoilType and
-  Irrigated from each wave's own codes (as01q16/AS01Q14, as01q18/AS01Q15,
-  as01q23/AS01Q23, and the two waves' different water questions), one code
-  map per question per wave; a code outside a map raises.  The 2011-12
-  French release's labels swap tenure codes 2 and 4; both questionnaires,
-  the English labels and the rent/pledge skip (Q1.22 answered by all 138
-  code-2 and 149 code-3 parcels, none of the 915 code-4) say 2 is rent, and
-  that is what is mapped.  SoilFertility stays NA: neither ECVMA instrument
-  asks it.
+  Irrigated from each wave's own codes, one code map per question per wave;
+  a code outside a map raises.  The 2011-12 French release's labels swap
+  tenure codes 2 and 4; the questionnaires, the English labels and the
+  rent/pledge skip say 2 is rent, and that is what is mapped.
 - EHCVM GPSMeasured / MeasuredArea: s16aq45 and s16aq47 (on a parcel flagged
-  measured, under Area's clamp, never the estimate).  2018-19 6,004 and
-  2021-22 4,590 readings; MeasuredArea equals Area wherever served; EHCVM
-  rows otherwise equal to base.  GPSMeasured stays declared for Niger only.
-Served now: 2011-12 6,664 parcels (Area 6,590, MeasuredArea 3,142);
-2014-15 5,634 (Area 5,526, MeasuredArea 3,707).  Tenure / SoilType /
-Irrigated counts are in Niger/_/CONTENTS.org (GH #2187 section).
-Site B: an ECVMA read now warns once (SoilFertility), not six times.
-Under LSMS_READ_STRICT=1 an ECVMA-only read still raises NullReadError on
-SoilFertility; with SoilFertility declared optional (not committed: the
-flag is country-grain and would also disarm the EHCVM waves, which ask the
-question) it passes.  Open question below.
-Cold, base 8034b77db against 81a9bb5ec: every other Niger table and request
-is frame-equal; ECVMA-only requests equal the all-waves slice, cold and
-warm.  farm_size gains 2011-12 (2,302 households, median 3.94 ha) and
-2014-15 (2,140, 3.64 ha); yield_kg gains 5,070 and 4,062 rows; EHCVM values
-equal.  Site Q low tail 10 and 8 ECVMA parcels.
+  measured, under Area's clamp).  MeasuredArea equals Area wherever served;
+  EHCVM rows otherwise equal to base.
+Third-round rulings (2026-12-22):
+- 999 m^2 in 2014-15 AS01Q07 is decoded, tier B (7080b7167): it spikes.  39
+  of 5,634 parcels, the field's third most frequent value after 0 and
+  999,999, with none at 998, 1,000 or 1,001 and four other values in
+  990-1,010, once each.  No label or questionnaire names it; the evidence is
+  the distribution.  38 of the 39 are flagged unmeasured (the rule never read
+  them); all 39 are in three grappes.  The one flagged measured goes from a
+  0.0999 ha reading to its 1.5 ha estimate, MeasuredArea NA.  The decode is
+  on that field only: no estimate field and not 2011-12's GPS field holds 999.
+- PlotCertificate: "autre document" is NA, as EHCVM's "Autre" (0782580e1):
+  93 parcels (2011-12) and 58 (2014-15) leave True.
+- Irrigated matched to EHCVM (64940e869): "non concerné" is False, a
+  "manquant" NA, and an "autre" source True where the wave's routing shows it
+  is an irrigation source.  Checked first: 2011-12's contre-saison "autre"
+  (as01q34a 5, 18 parcels) answers the irrigation-method, irrigation-count
+  and sufficiency questions as every named source does, so it is True.
+  2011-12's rainy-season "autre" has no follow-up question, and 2014-15's
+  "autre" (main and second source, 2 parcels each) skips the
+  irrigation-method question as rain does; neither is shown to be
+  irrigation, so they stay NA unless another answer is a source (31 and 3
+  parcels).  EHCVM serves its own "Wetland" as False.
+- SoilFertility stays required (78a5a4b17).  Neither ECVMA questionnaire asks
+  soil quality, so every read that includes an ECVMA wave warns once
+  (NullReadWarning, SoilFertility), and an ECVMA-only read under
+  LSMS_READ_STRICT=1 raises NullReadError: a known, documented failure
+  (re-measured at 78a5a4b17, cold, private root).  Recorded in
+  Niger/_/CONTENTS.org.  A follow-up issue for a per-wave "not asked" record
+  is drafted for the coordinator.
+Served now (cold, private root, 78a5a4b17):
+
+|                                   | 2011-12               | 2014-15               |
+|-----------------------------------|-----------------------|-----------------------|
+| parcels                           | 6,664                 | 5,634                 |
+| Area from GPS / estimate / NA     | 3,142 / 3,448 / 74    | 3,706 / 1,820 / 108   |
+| PlotCertificate True / False / NA | 364 / 4,913 / 1,387   | 240 / 4,578 / 816     |
+| Irrigated True / False / NA       | 599 / 6,034 / 31      | 379 / 5,250 / 5       |
+
+Round 3 against round 2 (81a9bb5ec), plot_features: exactly 1 Area, 1
+MeasuredArea, 151 PlotCertificate (93 + 58) and 95 Irrigated (24 + 71)
+cells move; the EHCVM rows are equal; index and columns unchanged.
+farm_size 2014-15 total 13,697.70 -> 13,699.10 ha (households and median
+unchanged); yield_kg rows and medians per wave unchanged.  Tenure / TenureSystem / SoilType counts are in Niger/_/CONTENTS.org.
+Against development 05f3ea86f (cold, the lane alone): every other Niger
+table is frame-equal; plot_features adds the ECVMA rows and two columns,
+and its EHCVM rows equal development's on development's columns.  (Base
+8034b77db -> development moves household_roster, household_characteristics
+and plot_labor: development's own changes.)
 
 ### Cost
-Hash stash-probe over the whole corpus, base 8034b77db -> 81a9bb5ec: 50 of
-559 _table_cache_hash (Niger 25, Nigeria 25), 350 of 2,345 Wave._input_hash
-(Niger 100, Nigeria 250), 0 of 45 build_transforms_fingerprint, 0 of 38
-framework_imports_fingerprint.  Positive control (no-op in df_data_grabber)
-moves 559 / 2,315 / 45 / 11.  Commits after 81a9bb5ec edit CONTENTS, tests
-and the ledger only.  Again after the merge, development 05f3ea86f -> head:
-the same 50 / 350 / 0 / 0, Niger and Nigeria only.
+Hash stash-probe over the whole corpus (559 _table_cache_hash, 2,345
+Wave._input_hash, 45 build_transforms_fingerprint, 38
+framework_imports_fingerprint):
+- development 05f3ea86f -> 78a5a4b17 (the lane): 50 / 350 / 0 / 0, Niger 25 +
+  Nigeria 25 tables, Niger 100 + Nigeria 250 waves.
+- round-2 head -> 78a5a4b17 (round 3 alone): 25 / 100 / 0 / 0, Niger only.
+- Positive controls: a no-op in df_data_grabber moved 559 / 2,315 / 45 / 11
+  (round 1); a no-op in niger.plot_features_for_ecvma moves 25 / 100 / 0 / 0
+  (round 3).
+Commits after 78a5a4b17 are the merge and ledger edits.
 
 ### Tests
 New: test_gh2188_nigeria_w5_work_flags.py, test_gh2179_nigeria_percent_planted.py,
 test_gh2187_niger_ecvma_plot_features.py.  Changed: test_gh1944,
 test_gh1831_niger_mixed_ecvma_guard, test_gh1831_niger_plot_leaf_enrollment,
 test_gh1983_review_fixes (the shipped-decision count).
-Mutants: 31 of 31 killed (14 first round, 17 second).
-On the merged tree (node, private roots, BLAS pinned, --dist=loadfile):
-- 26 neighbouring files, empty root: 975 passed, 12 skipped, 0 failed.
+Mutants: 48 of 48 killed (14 first round, 17 second, 17 third).
+On the merged tree 2674e2434 (development 568143654; node, private roots,
+BLAS pinned, --dist=loadfile):
 - The lane's 13 files on a root where Niger plot_features and Nigeria
-  people_last7days / crop_production were cold-built at this head, so the
-  warm-gated served-count pins run: 317 passed, 0 skipped, 0 failed.
-- The widened list (552 files naming Niger / Nigeria or a touched table or
-  module), empty root: 17,578 passed, 1 failed, 2,957 skipped, 8 xfailed.
-  The failure (test_table_structure TestCachePopulation, "at least one
-  country has cached data") needs a warm root and fails at base too.
+  people_last7days / crop_production were cold-built at the merge, so the
+  warm-gated served-count pins run: 329 passed, 0 skipped, 0 failed.
+- Niger plot_features under LSMS_BUILD_BACKEND=make in a fresh root equals
+  the default build (24,711 rows), with development's GH #2079 script-wave
+  stamp in force.
+- The widened list (556 files naming Niger / Nigeria or a touched table or
+  module), empty root: (running).
 
 Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
-decisions) is 35 here (30 + 5).  The missing-code-decisions lane sets 155;
-the counts add, so whichever merges second sets 160.  This PR leaves its
-line at its own count; the coordinator sets the final number at merge.
+decisions) is 36 here (30 + 6).  The missing-code-decisions lane sets 155
+and has not landed; the counts add, so whichever merges second sets 161.
+This PR leaves its line at its own count.
 
-### Open questions
-1. SoilFertility is not asked by ECVMA, so a strict ECVMA read still fails.
-   Declare it optional (country-grain), or a wave-grain exemption?
-2. 999 m^2 in 2014-15 AS01Q07: 39 parcels, a mass point; one is flagged
-   measured and served as 0.0999 ha.  A code?
-3. Answered questions served NA: TenureSystem (attestation de vente, other
-   document, none; the EHCVM precedent) and Irrigated ("autre" source, non
-   concerne, manquant: 55 and 76 parcels), where EHCVM serves False for
-   every non-irrigation answer.  The two waves' water questions differ.
-4. PlotCertificate: ECVMA "autre document" is served True; EHCVM's "Autre"
-   is NA.
-5. The 51 W5 members who both operate and help in a business keep s4aq7;
-   their s4aq9 (1,003 hours) is not added.
-6. Niger 2018-19 s16aq47: 26 flagged readings at or under 1,000 ha are over
-   1,000 times the estimate and 22 exceed 100 ha (2021-22: 1 and 0); Area has
-   served them since GH #167, MeasuredArea now does too.  Square metres, as
-   Benin records?
-7. country.py's Niger ECVMA absence proof is dead code on the shipped config
-   (country.py is outside this lane).
-Also: .coder/coverage/latest.csv still grades the ECVMA cells absent (a
-generated snapshot); #2184's Nigeria CONTENTS paragraph needs trimming by
-whichever merges second.
+### Not changed here (residuals)
+- country.py's Niger ECVMA absence proof (_owned_mixed_wave_absences's
+  Niger branch, _niger_ecvma_plot_features_answer) is dead code on the
+  shipped config; country.py is outside this lane.  Left (decision of
+  2026-12-22).
+- Niger 2018-19 s16aq47: 26 readings flagged measured at or under 1,000 ha
+  are over 1,000 times the farmer's estimate, and 22 exceed 100 ha (2021-22:
+  1 and 0).  Area has served them since GH #167; MeasuredArea now does too.
+  No change here (decision of 2026-12-22); an issue is drafted.
+- A per-wave "not asked" record for Site B (the SoilFertility ruling); an
+  issue is drafted.
+- .coder/coverage/latest.csv still grades the ECVMA cells absent (a
+  generated snapshot); #2184's Nigeria CONTENTS paragraph needs trimming by
+  whichever merges second.
 
-Merge-tree (read-only) of this head against the 36 other 2026-12-20/21
-sweep branches: clean except missing-code-decisions (the count line above),
-and crop-kg-20261221 and framework-20261220, which conflict with
-development 05f3ea86f itself (AGENTS.md, Burkina and Ethiopia CONTENTS,
-transformations.py, their own files); the files crop-kg shares with this PR
-(niger.py, Niger and Nigeria CONTENTS, data_info.yml) merge cleanly.
+Merge-tree (read-only) of the merged head against the 44 other sweep
+branches committed since 2026-12-19: clean except missing-code-decisions
+(the count line above) and followups-20261219, review-followups-20261219 and
+framework-20261220, which conflict with development 568143654 itself.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
@@ -996,3 +1140,16 @@ Second round (§11):
   waves serve; `TenureSystem` `customary` is canonical but not served by
   Niger's EHCVM waves (checked on the cold `81a9bb5ec` frame,
   `scripts-agw-ngne/vocab_chk.py`).
+
+Third round (§12):
+- `ECVMA_GPS_CODES` and the sixth tier-B decision (999) -- OK (§3, §12a): the
+  ruling's condition (a spike) is met and stated; `load_decisions` accepts the
+  entry (evidence kinds `issue`, `mass-point` from `EVIDENCE_KINDS`); the
+  builder's guard is scoped to the one field, so an estimate of 999 m^2 stays
+  an area.
+- `ECVMA_DOCUMENT_CERTIFICATE` code 4 -> NA -- OK (§12b): EHCVM's
+  `s16aq13` 6 "Autre" precedent.
+- `_ecvma_irrigated` -- OK (§12c): EHCVM's `harmonize_water` serves False for
+  every non-irrigation answer (Rain-fed, Wetland); "autre" is True only where
+  the wave's own routing shows an irrigation source, which the ruling asked to
+  be checked first.

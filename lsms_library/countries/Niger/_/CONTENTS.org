@@ -5986,14 +5986,18 @@ spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
 Site C's =ClusterIdentityWarning=.
 
 *What a consumer now sees* (cold, private roots, base =8034b77db= against
-=530a26f76=, and again against =81a9bb5ec= after the second rulings).  Every
-other Niger table is frame-equal, and the EHCVM rows of =plot_features= are
-equal on base's columns (they add =MeasuredArea= and =GPSMeasured=).
-=farm_size= gains 2011-12 (2,302 households, median 3.94 ha) and 2014-15
-(2,140, 3.64 ha; total 13,697.70 ha, 92.00 ha less than at =530a26f76=, the
-999,998 parcel); =yield_kg(crop_production, plot_features)= gains 5,070 and
-4,062 rows (median 108.8 and 252.0 kg/ha); the EHCVM values are unchanged.
-Site Q's lower-tail counts (10 and 8) did not move.
+=530a26f76=, again against =81a9bb5ec= after the second rulings, and
+development =05f3ea86f= against =78a5a4b17= after the third).  Every other
+Niger table is frame-equal, and the EHCVM rows of =plot_features= are equal
+on base's columns (they add =MeasuredArea= and =GPSMeasured=).  =farm_size=
+gains 2011-12 (2,302 households, median 3.94 ha) and 2014-15 (2,140, 3.64 ha;
+total 13,699.10 ha: 92.00 ha less than at =530a26f76= for the 999,998
+parcel, then 1.40 ha more for the measured 999 parcel);
+=yield_kg(crop_production, plot_features)= gains 5,070 and 4,062 rows (median
+108.8 and 252.0 kg/ha); the EHCVM values are unchanged.  Site Q's
+lower-tail counts (10 and 8) did not move.  The third rulings move, against
+=81a9bb5ec=, exactly 1 =Area= and 1 =MeasuredArea= cell (2014-15), 151
+=PlotCertificate= (93 + 58) and 95 =Irrigated= (24 + 71).
 
 *Not changed.*  =country.py='s ECVMA absence proof (=_owned_mixed_wave_absences='s
 Niger branch, =_niger_ecvma_plot_features_answer=) and the country compiler
