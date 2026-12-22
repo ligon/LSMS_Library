@@ -32,8 +32,8 @@ Variable map traced from MLI_EACI1.do (WB harmonised input section):
   household purchases (s2d): type=s2dq01 used?=s2dq02 bought?=s2dq08
         qty=s2dq09a.  s2dq02 is "A utilisé [INTRANT]" and s2dq08 "A acheté
         certains intrants"; Purchased reads s2dq08 (GH #2214 review, ruling
-        @ligon 2026-12-22).  It read s2dq02, which every released line answers
-        Oui, so the copied Purchased was True on every applied plot row.
+        @ligon 2026-12-22).  It read s2dq02, so a copied True meant "used" and
+        a False "not used" (5,466 applied plot rows carried that False).
 """
 import sys
 
