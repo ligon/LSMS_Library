@@ -841,6 +841,28 @@ class TestServedEthiopia:
         assert kpg.to_numpy(dtype=bool).tolist() == (flat["Quantity_g"].fillna(0) > 0).tolist()
         assert (flat.loc[kpg, "Quantity"] >= flat.loc[kpg, "Quantity_g"] / 1000 - 1e-9).all()
 
+    def test_inputs_join_the_keyed_records(self, served):
+        """Each sibling key's registry ``inputs`` are exactly the section 11 lines it
+        keys, sold or not, at this table's record grain (the framework walks ``i``)."""
+        import lsms_library as ll
+        flat, _ = served
+        c = ll.Country("Ethiopia")
+        rec = ["t", "i", "j", "production_obs"]
+        for key, waves in ((_KPG, ("2011-12", "2013-14")), (_BPD, ("2011-12",)),
+                           (_KZ, ("2013-14",))):
+            keyed = flat[flat["Derivation"].astype("string")
+                         .str.contains(key, regex=False).fillna(False).to_numpy(dtype=bool)]
+            want = set(map(tuple, keyed[rec].astype(str).drop_duplicates().to_numpy()))
+            got = set()
+            for w in waves:
+                inp = _quiet(lambda: c.derivation_inputs(key, wave=w))
+                assert inp.index.is_unique, (key, w)
+                got |= set(map(tuple, inp.reset_index()[rec].astype(str).to_numpy()))
+            assert want and got == want, (key, len(got - want), len(want - got))
+        # Kilos plus grams reaches uses other than the sale (W1 seed, stock, ...).
+        kpg = flat["Derivation"].astype("string").str.contains(_KPG, regex=False).fillna(False)
+        assert set(flat.loc[kpg.to_numpy(dtype=bool), "use"]) > {"sold"}
+
     def test_I3_sold_identity(self, served):
         """Every section 11 sale is crop_production's, at its grain (t, i, holder, crop):
         the same Birr (W1's decimal included); the same quantity wherever crop_production
