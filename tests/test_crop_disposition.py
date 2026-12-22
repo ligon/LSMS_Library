@@ -142,6 +142,45 @@ class TestAssemble:
         row = frame.loc[("2021-22", "b", "Mil", "sold")]
         assert (row["Quantity"], row["Value"], row["Quantity_kg"]) == (4.0, 900.0, 4.0)
 
+    def test_a_sold_no_is_worth_zero(self, frame):
+        """The coordinator's reading of ruling Q1 (2026-12-21): a "No" to a use that
+        asks a value serves Value 0, as it serves Quantity 0.  A use that asks no value
+        (stored, consumed) keeps Value NA, its "No" included."""
+        v = frame["Value"]
+        assert v[("2021-22", "a", "Mil", "sold")] == 0
+        assert v[("2021-22", "c", "Mais", "sold")] == 0
+        assert pd.isna(v[("2021-22", "b", "Mil", "stored")])      # a "No", no value asked
+        assert v[~frame.index.get_level_values("use").isin(["sold"])].isna().all()
+
+    def test_value_zero_only_behind_a_no(self):
+        keys = pd.DataFrame({"t": "x", "i": ["a", "b", "c", "d"], "crop": "Mil"})
+        sold = cd.UseAnswers(
+            "sold", "q", quantity=[np.nan, np.nan, 1.0, 3.0],
+            gate=np.array([False, True, pd.NA, True], dtype=object),
+            value=[50.0, np.nan, 7.0, np.nan])
+        f = cd.assemble(keys, [sold], ["t", "i", "crop", "use"])
+        got = dict(zip(f.index.get_level_values("i"), f["Value"].astype("float64")))
+        assert got["a"] == 50.0                    # a value recorded behind a No stays
+        assert np.isnan(got["b"])                  # gate-yes-blank: unknown, not 0
+        assert got["c"] == 7.0                     # gate unanswered: as recorded
+        assert np.isnan(got["d"])                  # a sale with no value: NA, not 0
+
+    def test_a_use_key_joins_the_record_key(self):
+        keys = pd.DataFrame({"t": "x", "i": ["a", "b"], "crop": "Mil",
+                             "Derivation": pd.array(["C::t::rec", pd.NA], dtype="string")})
+        uses = [cd.UseAnswers("consumed", "q2", quantity=[1.0, 1.0]),
+                cd.UseAnswers("sold", "q5", quantity=[2.0, 2.0],
+                              derivation=cd.keyed([True, True], "C::t::kg"))]
+        f = cd.assemble(keys, uses, ["t", "i", "crop", "use"])["Derivation"]
+        assert f[("x", "a", "Mil", "sold")] == "C::t::kg+C::t::rec"
+        assert f[("x", "a", "Mil", "consumed")] == "C::t::rec"
+        assert f[("x", "b", "Mil", "sold")] == "C::t::kg"
+        assert pd.isna(f[("x", "b", "Mil", "consumed")])
+
+    def test_keyed(self):
+        got = cd.keyed(np.array([True, False, pd.NA], dtype=object), "K")
+        assert list(pd.Series(got).fillna("NA")) == ["K", "NA", "NA"]
+
     def test_dtypes(self, frame):
         assert str(frame["Quantity"].dtype) == "Float64"
         assert str(frame["Response"].dtype) == "string"
@@ -197,6 +236,37 @@ class TestRegistration:
         info = yaml.safe_load((ROOT / "countries" / country / "2021-22" / "_" / "data_info.yml")
                               .read_text(encoding="utf-8"))
         assert "s16d_me_" in info["crop_disposition"]["file"]
+
+    def test_sale_kg_keys_are_crop_productions_functions(self):
+        """Ruling Q1 (2026-12-21): the same rules, by the same functions, under sibling
+        keys (the key grammar ties a key to one table)."""
+        pairs = {"Mali": ["sold-kg-estimate"],
+                 "Burkina_Faso": ["sold-kg-estimate", "emc-plate-kg"]}
+        for country, names in pairs.items():
+            reg = yaml.safe_load((ROOT / "countries" / country / "_" / "derivations.yml")
+                                 .read_text(encoding="utf-8"))
+            for name in names:
+                ours = reg[f"{country}::crop_disposition::{name}"]
+                theirs = reg[f"{country}::crop_production::{name}"]
+                assert ours["function"] == theirs["function"], (country, name)
+                assert ours["columns"] == ["Quantity_kg"]
+                assert ours["waves"] == ["2021-22"]
+
+    def test_hooks_call_crop_productions_kg_functions(self):
+        mali = (ROOT / "countries" / "Mali" / "2021-22" / "_" / "mapping.py").read_text(
+            encoding="utf-8")
+        assert "_MALI['ehcvm_sold_kilograms'](num['s16dq05c'], num['s16dq05a'])" in mali
+        assert "KEY_DISPOSITION_SOLD_KG = 'Mali::crop_disposition::sold-kg-estimate'" in mali
+        bf = (ROOT / "countries" / "Burkina_Faso" / "2021-22" / "_" / "mapping.py").read_text(
+            encoding="utf-8")
+        assert ("derive_sold_kg_estimate(num['s16dq05c'], num['s16dq05a'], num['s16dq06'])"
+                in bf)
+        reg = yaml.safe_load((ROOT / "countries" / "Burkina_Faso" / "_" / "derivations.yml")
+                             .read_text(encoding="utf-8"))
+        plate = reg["Burkina_Faso::crop_production::emc-plate-kg"]["function"]
+        assert f"_EMC_PLATE_KG = '{plate}'" in bf
+        for name in ("sold-kg-estimate", "emc-plate-kg"):
+            assert f"'Burkina_Faso::crop_disposition::{name}'" in bf
 
     def test_hooks_import_the_module_not_its_functions(self):
         """Every callable bound in a wave mapping.py is a formatter by name."""
@@ -298,16 +368,30 @@ POSITIVE = {"Mali": 10457, "Burkina_Faso": 13757}
 RECORDS = {"Mali": 5068, "Burkina_Faso": 6603}
 # #2015's filter: (household-crops, of which uses span >1 unit, of which one unit).
 FILTER_2015 = {"Mali": (4528, 1168, 3360), "Burkina_Faso": (6209, 2257, 3952)}
-# A sale's kilograms differ from crop_production's Quantity_sold_kg only where
-# crop_production serves a 0 beside a sale as NA (sold-kg-estimate) or fills a plate
-# sale's missing kilograms from the 2014 EMC (Burkina emc-plate-kg).
-KG_DIFFER = {"Mali": 4, "Burkina_Faso": 13}
+# Ruling Q1 (2026-12-21): a sale's kilograms are crop_production's, by its functions, so
+# they equal its Quantity_sold_kg on every sale (I3).  Before Q1 they differed on 4 Mali
+# and 13 Burkina sales (a 0 beside a sale; Burkina's 4 plate sales filled from the EMC).
 # I5 (#2202, ruling 2026-12-21: withhold): derived totals of a crop with a coded or
 # gate-yes-blank use.  3 in Burkina until crop_production's fix (another lane) lands, 0
 # after; the test holds on both sides of that merge.
 I5_ALLOWED = {"Mali": {0}, "Burkina_Faso": {0, 3}}
-# Rows whose crop was decoded from the roster text (codes 55, 58, 64; registered key).
-DERIVED_ROWS = {"Mali": 0, "Burkina_Faso": 420}
+# Rows by registered key: the crop decoded from the roster text (codes 55, 58, 64; every
+# use of the record), and a sale's kilograms (sold rows only; ruling Q1).
+KEYED_ROWS = {
+    "Mali": {"Mali::crop_disposition::sold-kg-estimate": 1136},
+    "Burkina_Faso": {"Burkina_Faso::crop_disposition::crop-code-from-roster-text": 420,
+                     "Burkina_Faso::crop_disposition::sold-kg-estimate": 1533,
+                     "Burkina_Faso::crop_disposition::emc-plate-kg": 4},
+}
+SALE_KG_KEYS = ("::crop_disposition::sold-kg-estimate", "::crop_disposition::emc-plate-kg")
+
+
+def _key_counts(series):
+    out = {}
+    for v in series.astype("string").dropna():
+        for k in str(v).split("+"):
+            out[k] = out.get(k, 0) + 1
+    return out
 
 
 def _quiet(fn):
@@ -334,12 +418,16 @@ class TestServedEHCVM2:
         assert flat.groupby(["t", "i", "crop"]).ngroups == RECORDS[country]
         assert int((flat["Quantity"].fillna(0) > 0).sum()) == POSITIVE[country]
 
-    def test_derivation_key(self, served):
+    def test_derivation_keys(self, served):
         country, _, flat, _ = served
-        der = flat["Derivation"].astype("string")
-        key = "Burkina_Faso::crop_disposition::crop-code-from-roster-text"
-        assert int(der.eq(key).sum()) == DERIVED_ROWS[country]
-        assert int(der.notna().sum()) == DERIVED_ROWS[country]
+        assert _key_counts(flat["Derivation"]) == KEYED_ROWS[country]
+        # A sale's kilograms key rides on the sold row only, and only where it has kg.
+        sale_key = flat["Derivation"].astype("string").str.contains(
+            "|".join(SALE_KG_KEYS), regex=True).fillna(False)
+        assert flat.loc[sale_key, "use"].eq("sold").all()
+        assert flat.loc[sale_key, "Quantity_kg"].notna().all()
+        assert flat.loc[flat["use"].eq("sold") & flat["Quantity_kg"].notna()].index.isin(
+            flat.index[sale_key]).all()
 
     def test_index_and_columns(self, served):
         _, _, flat, _ = served
@@ -354,6 +442,11 @@ class TestServedEHCVM2:
         gate_no = flat["Response"].eq("gate-no")
         assert (flat.loc[gate_no, "Quantity"] == 0).all()
         assert flat.loc[gate_no, "u"].isna().all()
+        # A sold "No" is worth 0 (the coordinator's reading of Q1); no other use has a value.
+        sold = flat["use"].eq("sold")
+        assert (flat.loc[gate_no & sold, "Value"] == 0).all()
+        assert flat.loc[gate_no, "Quantity_kg"].isna().all()
+        assert flat.loc[~sold, ["Value", "Quantity_kg"]].isna().all().all()
 
     def test_I3_sold_identity(self, served):
         country, _, flat, cp = served
@@ -372,13 +465,24 @@ class TestServedEHCVM2:
         assert same(m["Value_sold"], m["Value"])
         ua, ub = m["Unit_sold"].astype("string"), m["u_cd"].astype("string")
         assert ((ua == ub).fillna(False) | (ua.isna() & ub.isna())).all()
-        kg_a = pd.to_numeric(m["Quantity_sold_kg"]).astype("float64")
-        kg_b = pd.to_numeric(m["Quantity_kg_cd"]).astype("float64")
-        differ = ~((kg_a == kg_b) | (kg_a.isna() & kg_b.isna()))
-        assert int(differ.sum()) == KG_DIFFER[country]
-        der = m.loc[differ, "Derivation_cp"].astype("string").fillna("")
-        explained = (kg_b[differ].eq(0) & kg_a[differ].isna()) | der.str.contains("emc-plate-kg")
-        assert explained.all(), m.loc[differ, ["i", "crop", "Quantity_sold_kg", "Quantity_kg_cd"]]
+        # Ruling Q1: the sale's kilograms are crop_production's, exactly.
+        assert same(m["Quantity_sold_kg"], m["Quantity_kg_cd"]), \
+            m[["i", "crop", "Quantity_sold_kg", "Quantity_kg_cd"]]
+        # ... and so are its keys, sale for sale.  crop_production's emc-plate-kg can sit
+        # on a row for its harvest, so its SALE fill is a plate sale with kilograms and no
+        # sold-kg-estimate key.
+        dcp = m["Derivation_cp"].astype("string").fillna("")
+        dcd = m["Derivation_cd"].astype("string").fillna("")
+        cp_sold = dcp.str.contains("::crop_production::sold-kg-estimate", regex=False)
+        cd_sold = dcd.str.contains("::crop_disposition::sold-kg-estimate", regex=False)
+        assert (cp_sold == cd_sold).all()
+        cp_plate = (m["Unit_sold"].astype("string").eq("Plat yorouba").fillna(False)
+                    & ~cp_sold & m["Quantity_sold_kg"].notna()
+                    & dcp.str.contains("::crop_production::emc-plate-kg", regex=False))
+        cd_plate = dcd.str.contains("::crop_disposition::emc-plate-kg", regex=False)
+        assert (cp_plate == cd_plate).all()
+        assert int(cd_sold.sum()) + int(cd_plate.sum()) == sum(
+            n for k, n in KEYED_ROWS[country].items() if k.endswith(SALE_KG_KEYS))
 
     def test_I2_derived_totals_are_one_unit_sums(self, served):
         _, _, flat, cp = served
@@ -520,6 +624,12 @@ class TestServedEthiopia:
         assert flat.loc[gate_no, "u"].isna().all()
         kilo = flat["u_source"].eq("instrument")
         assert (flat.loc[kilo, "u"] == "Kg").all()
+        # Every wave's sale asks a value: a sold "No" is worth 0 (Q1, coordinator's
+        # reading); no other use asks one.
+        sold = flat["use"].eq("sold")
+        assert (flat.loc[gate_no & sold, "Value"] == 0).all()
+        assert int((gate_no & sold).sum()) == 31360
+        assert flat.loc[~sold, "Value"].isna().all()
 
     def test_I3_sold_identity(self, served):
         """Every section 11 sale is crop_production's, at its grain (t, i, holder, crop):
