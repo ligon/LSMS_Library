@@ -203,7 +203,10 @@ short row to plots 3B says were cultivated in the short rains, plus new plots;
 stage-1 long-rains row in every round. The modern waves have no such rows:
 every 4A and 4B crop record of 2019-20 (1,379 / 290) and 2020-21 (5,606 /
 1,129) matches a served `plot_features` row of its season at `dfcf0b048`
-(`m5`), because ruling 1's union gate already counts 4B.
+(`m5`). That is not because the modern gate reads 4B (it reads the roster
+`ag2a_05a` and 3B): 4B records sit only on plots 3B took up (`m6`: 2019-20
+274 on plots both instruments support and 16 on 3B-only plots; 2020-21 1,036
+and 93; none on a roster-only plot).
 
 **I9. Perennial rows on plots with no stage-1 row in either season.** R1 6A 3
 and 6B 7, R4 6A 1. All other perennial rows sit on a plot with a long row, a
@@ -240,9 +243,10 @@ report-only check, never divide by 100. #2201 points to checklist #2258, which
 overlaps #2266.
 
 **I13. Crop codes against `harmonize_crop`: four unmapped, one mislabelled.**
-Every release value label of `zaocode` (R1-R4, Extended) and `cropid`
-(2020-21; 2019-20 labels its codes with list positions, e.g. 212 = "93") was
-compared with `harmonize_crop`'s `Crop` column (`m8`, full print).
+Every release value label of `zaocode` (R1-R4, Extended) was compared with
+`harmonize_crop`'s `Crop` column (full print). For 2019-20 and 2020-21 only
+codes 212, 85 and 213 were checked (`m8`; 2019-20 labels its codes with list
+positions, e.g. 212 = "93").
 - Unmapped codes that carry rows, all R2: 4A 102 (1 row, no value label);
   6A 213 "Soursop" (88 harvest rows, 83 sale rows in 7A); 6A 997 and 6B
   995/996/997 "Other". 85 "Lime/lemon" (R1, R2) is unmapped and carries no
@@ -317,7 +321,7 @@ puts in the short rains (`m6`, `m7`, at `3052d06b9`):
 | | 2019-20 | 2020-21 |
 |---|---|---|
 | roster-only short rows | 197 (137 households) | 728 (525 households) |
-| their 3B row | present, every answer blank | `ag3b_00` "Was plot cultivated in short rainy season 2019 or 2020?" = **No** on all 728 |
+| their 3B row | present, unanswered (`ag3b_03` blank, `m7`; the stage-1 review found all seven columns read blank) | `ag3b_00` "Was plot cultivated in short rainy season 2019 or 2020?" = **No** on all 728 |
 | 4B records on them | 0 | 0 |
 | 4A (long rains) records on the same plots | 225 | 686 |
 | 6A / 6B (12-month) records on the same plots | 206 / 182 | 662 / 378 |
@@ -398,9 +402,10 @@ Only (c) lets a tree-crop row join a `plot_features` row on `season`; under
 **S2-Q2. Do 2019-20 and 2020-21 gain short-rains crop rows?** Both waves hold
 a short-rains harvest section (4B) and sale section (5B) that the table does
 not read today: 2019-20 290 harvest records and 45 sales, 2020-21 1,129 and
-259. Every one of these harvest records sits on a plot that `plot_features`
-already serves a short-rains row for (ruling 1 of 2026-12-21 counts 4B in that
-gate), and ruling 1 says "Each plot (or plot-crop) gets one row per season
+259. Every one of these harvest records sits on a plot that Section 3B took
+up, so `plot_features` already serves it a short-rains row, and still would
+under every option of S2-Q9 (on its any-3B-answer reading); ruling 1 of
+2026-12-21 says "Each plot (or plot-crop) gets one row per season
 ... The 2019-20 and 2020-21 waves get the level too." Options: (a) yes, add
 them as `short rains`; the rows served today keep their values and gain
 the `season` level; (b) add the `season` level only, no new rows.
@@ -415,12 +420,15 @@ nevertheless lists short-rains crops on 60 plot-crop records with no such row:
 rains" (round 1 53 records on 45 plots, round 2 4 on 2, round 4 Refresh 1 on
 1) and 2 records in round 1 on 2 plots absent from 3B that have no
 `plot_features` row in either season. 23 of round 1's 55
-report positive kilograms; round 2's 4 all answer that they harvested. 2019-20 and 2020-21 have none (their gate already counts
-4B). Options: (a) serve the 60 crop records as recorded, leave
+report positive kilograms; round 2's 4 all answer that they harvested.
+2019-20 and 2020-21 have none: there 4B records sit only on plots 3B took up.
+This is S2-Q9's question from the other side (which instrument defines a
+short-rains plot); the defaults trust 3B in both. Options: (a) serve the 60 crop records as recorded, leave
 `plot_features` unchanged, and count them in the build report and CONTENTS;
-(b) also add a short-rains `plot_features` row for the 48 plots, i.e. make
-the round 1-4 gate the union of 3B and 4B as ruling 1 did for 2019-20 and
-2020-21 (a change to PR #2245, made there first and merged forward); (c)
+(b) also add a short-rains `plot_features` row for the 48 plots, letting
+4B override 3B's "not cultivated" (ruling 1's union for 2019-20 and 2020-21
+combined the roster and 3B, not 4B; this would be a change to the merged
+stage-1 rows, made in this stage's PR); (c)
 withhold the 60 and count them. Default (a).
 
 **S2-Q4. Tree-crop end-month codes 0 and 99.** The tree-crop `harvest_month`
@@ -495,26 +503,38 @@ Default (a).
 **S2-Q9. Short-rains `plot_features` rows that only the modern roster
 supports.** The 2026-12-21 ruling made a 2019-20 / 2020-21 plot's short-rains
 row the union of the plot roster's short-rains answer (`ag2a_05a`) and
-Section 3B, and the 2026-12-22 ruling kept the 925 rows only the roster
-supports (197 in 2019-20, 728 in 2020-21), asking whether the routing shows
-the roster's yes is a cultivation answer. It does not, on the evidence:
-- the printed questionnaires (both waves, Section 2A column A) ask "DID YOU
-  ALSO USE THIS PLOT IN THE SHORT RAINY SEASON?", and the same instrument's
-  3B lists renting out, giving out, fallow and forest as uses; only the
-  release's variable label says "cultivated";
-- in 2020-21 all 728 plots answer **No** to 3B's own gate `ag3b_00` "Was
-  plot cultivated in short rainy season 2019 or 2020?"; in 2019-20 the 197
-  have a 3B row with every answer blank;
-- Section 4B ("list all plots cultivated during the last completed short
-  rainy season") has no record on any of the 925.
-What sits on those plots is long-rains crops (225 / 686 records) and
-12-month tree crops (388 / 1,040). Options: (a) keep the 925 rows, as ruled;
-`SourceMember` names the roster as their only source; (b) make the modern
-short row the 3B answer alone (2019-20 any 3B answer, 2020-21 `ag3b_00`),
-dropping the 925 rows: `plot_features` goes from 1,985 to 1,060 modern short
-rows, a served-value change made in this stage's PR; (c) keep the rows and
-blank or flag something on them (the maintainer would name what). Default
-(b).
+Section 3B; the 2026-12-22 ruling kept the 925 rows only the roster supports
+(197 in 2019-20, 728 in 2020-21) and asked whether the routing shows the
+roster's yes is a cultivation answer. The routing is not documented in the
+questionnaires, the 2019-20 Basic Information Document or the 2020-21 DDI
+held. What the documents and data show:
+- **Wording (both waves).** The printed questionnaires (Section 2A, column
+  A) ask "DID YOU ALSO USE THIS PLOT IN THE SHORT RAINY SEASON?", and the
+  same instrument's 3B counts renting out, giving out, fallow and forest as
+  uses. Only the release's variable label says "cultivated".
+- **One contrary answer (2020-21 only).** All 728 plots answer **No** to
+  3B's gate `ag3b_00` "Was plot cultivated in short rainy season 2019 or
+  2020?" (not printed on the form; its Yes set is exactly the 845 plots with
+  any 3B answer, so it is the gate that opens 3B). 2019-20 has no such gate;
+  the 197 plots' 3B rows are unanswered, which is absence, not a No.
+- **Not independent.** Section 4B has no record on any of the 925, but 4B
+  records sit only on plots 3B took up, so this follows from the routing.
+What does sit on those plots is long-rains crops (225 / 686 records) and
+12-month tree crops (388 / 1,040). So the roster's yes reads as "used in the
+short rains", which 2020-21's 3B says was not cultivation. In rounds 1-4 a
+plot already on the long-rains list gets a short-rains row only when 3B says
+it was cultivated; the roster's use answer has no counterpart there.
+Options: (a) keep the 925 rows, as ruled, and record in CONTENTS that they
+are plots the roster says were used, with no 3B cultivation answer (2019-20)
+or a 3B "not cultivated" (2020-21); (b) make the modern short row the 3B
+answer alone, as rounds 1-4 do, dropping the 925 rows: modern short rows go
+from 1,985 to 1,060 (2019-20 by any 3B answer, 215 plots; reading 3B's use
+code "cultivated" instead gives 212, because 2 plots answer fallow and 1
+other); every modern 4B record keeps its short row under the 215 reading
+(not checked for the 3 plots under the 212 reading); a served-value change
+made in this stage's PR; (c) (b) for 2020-21 only, where 3B answers No, and
+(a) for 2019-20, where it is silent. Default (b), for one rule across all six
+waves.
 
 **S2-Q10. `transformations.nb_plots`: count plots or plot-season rows?**
 It is documented as "Number of plots per household (WB `nb_plots`)" and
@@ -524,9 +544,12 @@ counts `plot_features` rows. Since `plot_features` gained a `season` level
 rows against 33,286 distinct plots. Options: (a) count distinct `plot_id`
 per household and wave: Tanzania 2019-20 and 2020-21 return to their
 pre-stage-1 totals (2,305 and 6,560, together 8,865), and the four original
-rounds read 5,215 / 6,076 / 7,474 / 5,656; no other country moves; (b) keep
-the count and say "plot-season rows" in the docstring. Nothing in the
-library or tests calls it. Default (a): the docstring and the WB variable
+rounds read 5,215 / 6,076 / 7,474 / 5,656; no other country moves (read
+from every `data_scheme.yml` declaration, not measured); (b) keep the count
+and say "plot-season rows" in the docstring. Nothing in the library or tests
+calls it. (a) is a logic edit to `transformations.py`, outside Tanzania; a
+hash probe is owed (expected 0 moved, since no country script imports
+`nb_plots`; unmeasured). Default (a): the docstring and the WB variable
 both mean plots, and (a) restores the modern waves' numbers.
 
 ### Decisions recorded with precedent (not asked)
@@ -638,7 +661,13 @@ the stage-1 branch is not touched.
   6", "deferred"); the #1831 "no producer" line; "Area (Q4)"'s "equal in
   every column" against the 136 Owned/Certificate changes.
 - **F5.** S2-Q10.
-- **Ruling 2.** S2-Q9; the measurement is I21.
+- **Ruling 2.** S2-Q9; the measurement is I21. The questionnaires, the
+  2019-20 BID and the 2020-21 DDI do not document the CAPI routing of 3B or
+  4B, and `ag3b_00` is not printed on the 2020-21 form.
+- **Before the tenure edit:** read which `ag3a_25` code carries "USED FREE OF
+  CHARGE" and "SHARED - OWN" in each of R4 Refresh, Extended, 2019-20 and
+  2020-21 (three codes map to `other_tenure`, and one table serves all four
+  releases).
 
 ### Expected cost
 
