@@ -155,6 +155,34 @@ class TestResponses:
         df, _ = fp.build('t', ['h'], {'S': s}, [q])
         assert df['Response'].tolist() == ['unobserved']
 
+    def test_ask_needs_every_listed_variable(self):
+        # X09b / X19b: asked only after a No to BOTH X03 and X05 (review F4, R1)
+        s = _screen('S', [('both', {'q': np.nan, 'a': 2, 'b': 2}),
+                          ('one', {'q': np.nan, 'a': 2, 'b': 1})], labels={'q': YES_NO})
+        q = fp.Question('crops_or_land', 'past_5_seasons', 'cover',
+                        (fp.Source('S', 'q', ask=fp.route(('a', [2]), ('b', [2]))),),
+                        retrospective=True)
+        df, _ = fp.build('t', ['both', 'one'], {'S': s}, [q])
+        got = df.reset_index().set_index('i')['Response']
+        assert got['both'] == 'no-answer'
+        assert got['one'] == 'unobserved'
+
+    def test_not_asked_only_when_every_source_routes_past(self):
+        # two sources hold the household, both blank: one routes it past, the
+        # other cannot say (review F4, R3)
+        s = _screen('S', [('mixed', {'a': np.nan, 'b': np.nan, 'r': 1, 'k': 3}),
+                          ('past', {'a': np.nan, 'b': np.nan, 'r': 1, 'k': 1})],
+                    labels={'a': YES_NO, 'b': YES_NO})
+        q = fp.Question('livestock', '12_months', 'cover',
+                        (fp.Source('S', 'a', skip=fp.route(('r', [1]))),
+                         fp.Source('S', 'b', skip=fp.route(('k', [1])), ask=fp.route(('k', [2])))))
+        df, _ = fp.build('t', ['mixed', 'past'], {'S': s}, [q])
+        got = df.reset_index().set_index('i')
+        assert got.loc['mixed', 'Response'] == 'unobserved'
+        assert pd.isna(got.loc['mixed', 'Routing'])
+        assert got.loc['past', 'Response'] == 'not-asked'
+        assert got.loc['past', 'Routing'] == 'S.r = 1'
+
     def test_blank_unobserved_without_routing(self):
         s = _screen('S', [('h', {'q': np.nan})])
         q = fp.Question('crops', 'rainy', 'cover', (fp.Source('S', 'q', blank='unobserved'),))
@@ -167,6 +195,15 @@ class TestResponses:
         q = fp.Question('crops_or_land', 'rainy', 'cover', (fp.Source('S', 'q', season_var='when'),))
         df, _ = fp.build('t', ['h'], {'S': s}, [q])
         assert df['Season'].tolist() == ['2018/2019']
+
+    def test_two_seasons_give_no_season(self):
+        # a household whose rows name two periods has none (review F4, R4)
+        s = _screen('S', [('h', {'q': 1, 'when': 3}), ('h', {'q': 1, 'when': 4})],
+                    labels={'q': YES_NO, 'when': {'3': '2018/2019', '4': '2019/2020'}})
+        q = fp.Question('crops_or_land', 'rainy', 'cover', (fp.Source('S', 'q', season_var='when'),))
+        df, _ = fp.build('t', ['h'], {'S': s}, [q])
+        assert df['Response'].tolist() == ['yes']
+        assert df['Season'].isna().all()
 
     def test_refusals(self):
         s = _screen('S', [('h', {'q': 1})])
@@ -424,6 +461,19 @@ class TestMaliYamlRoute:
     def test_the_hook_refuses_a_row_it_cannot_place(self, mali_hook, frame, match):
         with pytest.raises(ValueError, match=match):
             mali_hook.farm_participation(frame())
+
+    def test_a_household_not_interviewed_has_no_row(self, mali_hook, monkeypatch):
+        # s00q08 = 3 ("Non rempli") is off the spine and counted as not
+        # interviewed (review F4, R6).  It has no s16a row: one would put it
+        # back as outside_cover.  Labels and the reviewed spine are stubbed, so
+        # no data is read; check_spine itself runs.
+        monkeypatch.setattr(fp, 'read_labels', lambda path: {'s16aq00': {'1': 'Oui', '2': 'Non'}})
+        monkeypatch.setattr(fp, 'load_spine', lambda country_dir: {
+            '2021-22': {'cover': 2, 'outside_cover': 0, 'not_interviewed': 1}})
+        out = mali_hook.farm_participation(
+            _mali_rows(cover=((1, 1, 1), (1, 2, 2), (1, 3, 3)), screen=((1, 1, 1), (1, 2, 2))))
+        assert set(out.index.get_level_values('i')) == {'EHCVM21_1001', 'EHCVM21_1002'}
+        assert sorted(out['Response']) == ['no', 'yes']
 
 
 # ---------------------------------------------------------------------------
