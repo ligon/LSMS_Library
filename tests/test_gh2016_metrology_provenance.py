@@ -301,6 +301,73 @@ def test_site_q_judges_each_country_on_its_own():
     assert f.manifest["options"]["observations"] == 80
 
 
+def test_produced_and_held_out_reports_set_the_site_q_reference():
+    """Site Q's reference is every report passed, whatever its source ``s``,
+    held-out reports included (the guide's promise; review 731fa738, mutants
+    N1 and N5).  The cell holds 11 ordinary purchases and x (500 kg), 12
+    produced reports and 12 held-out purchases, all near 1 kg: 36 positive
+    quantities, so it reaches Site Q's floor of 30.  Without the produced
+    reports, or without the held-out ones, it holds 24, judges nothing, and
+    x would train the fit."""
+    produced = [(f"o{k:02d}", "produced", 1 + k / 12, np.nan) for k in range(12)]
+    held_out = [(f"h{k:02d}", "purchased", 1 + k / 12, 100 * (1 + k / 12)) for k in range(12)]
+    rows = kilograms(n=11, extra=produced + held_out + [("x", "purchased", 500., 5e4)])
+    ids = rows.index.get_level_values("i")
+    held = pd.Series(ids.str.startswith("h"), index=rows.index)
+    purchased = rows.index.get_level_values("s") == "purchased"
+    assert site_q(rows)["high"].tolist() == (ids == "x").tolist()
+    assert not site_q(rows[purchased])["high"].any()       # purchases only: 24
+    assert not site_q(rows[~held.to_numpy()])["high"].any()  # no held-out: 24
+    f = ll.Metrology.capeau_dercon(rows, currency="XOF", unit="kg", holdout=held)
+    record = f.manifest["options"]["provenance"]
+    assert record["purchases"] == 1
+    assert record["purchases_by_quantity_tail"] == {"high": 1, "low": 0}
+    assert record["excluded_from_eligible"] == 1
+    assert f.manifest["options"]["observations"] == 11
+    ev = f.measurements("food_acquired", role="acquisition").evaluation.groupby(level="i").first()
+    assert ev["x"] == "unknown"
+    assert (ev[[f"h{k:02d}" for k in range(12)]] == "held_out").all()
+
+
+def test_excluded_from_eligible_counts_only_purchases_the_estimator_could_take():
+    """``excluded_from_eligible`` counts the flagged purchases the rule
+    removes from the candidates, not every flagged purchase that is not held
+    out (review 731fa738, mutant N3, which on Cote d'Ivoire would record
+    12,644 where the code records 0).  n carries a non-donor key and no
+    quantity, so it is a purchase the rule names but never a candidate."""
+    rows = reports(extra=[("n", 50., MEDIAN)])
+    rows.loc[rows.index.get_level_values("i") == "n", "Quantity"] = pd.NA
+    f = fit(rows)
+    record = f.manifest["options"]["provenance"]
+    assert record["purchases"] == 1
+    assert record["purchases_by_key"] == {MEDIAN: 1}
+    assert record["excluded_from_eligible"] == 0
+    assert record["excluded_from_eligible_by_key"] == {}
+    assert record["excluded_from_validation"] == 0
+    assert f.manifest["options"]["observations"] == 2
+    assert price(f) == pytest.approx(100.)
+
+
+def test_a_purchase_flagged_by_both_halves_counts_once_in_each_total():
+    """A purchase with a non-donor key and a quantity Site Q flags counts once
+    in each total and once in each breakdown (``_provenance``'s docstring;
+    review 731fa738, mutant N4)."""
+    rows = kilograms(extra=[("x", "purchased", 1e4, 1e4)])
+    ids = rows.index.get_level_values("i")
+    rows["Derivation"] = pd.Series(pd.NA, index=rows.index, dtype="string")
+    rows.loc[ids == "x", "Derivation"] = MEDIAN
+    held = pd.Series(ids == "x", index=rows.index)
+    for kw, side in [({}, "excluded_from_eligible"),
+                     (dict(holdout=held), "excluded_from_validation")]:
+        f = ll.Metrology.capeau_dercon(rows, currency="XOF", unit="kg", **kw)
+        record = f.manifest["options"]["provenance"]
+        for name in ("purchases", side):
+            assert record[name] == 1, (kw, name)
+            assert record[f"{name}_by_key"] == {MEDIAN: 1}, (kw, name)
+            assert record[f"{name}_by_quantity_tail"] == {"high": 1, "low": 0}, (kw, name)
+        assert f.manifest["options"]["observations"] == 40
+
+
 def test_the_rule_reads_the_registry_not_a_copy(monkeypatch):
     import lsms_library.transformations as tr
     rows = reports(extra=[("m", 1e4, MEDIAN)])
