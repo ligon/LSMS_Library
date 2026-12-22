@@ -481,3 +481,19 @@ Verified on a local merge of GitHub development `98a72e59d` and `9a63a125a`
 - `git diff --check` clean;
 - hash probe, merge against merge + patch: 0 of 560, 0 of 2,353, 0 of 46,
   0 of 38.
+
+**Whole unit tier on the real merge.** Run on GitHub development
+`98a72e59d`, merged with `b1c9fc3e4` and the patch committed locally
+(`e6844602c`, never pushed), step `agwu-m35`, CI-faithful, `-n 12
+--dist=loadfile`. Result: 21,322 passed, 6,660 skipped, 4 xfailed and 10
+failed (1,582 s). None of the 10 is the code:
+- 9 in `test_pr_docs_lane.py`: my step script put `/usr/bin` ahead of the
+  venv on `PATH`, so the tests' `python3` was the system 3.6 ("future
+  feature annotations is not defined"), the same artefact the review hit;
+- 1 in `test_gh1463_endpoint_secondary.py`: a child process aborted under
+  load ("terminate called without an active exception", exit -6).
+
+Rerun with the venv first on `PATH`, both files give 45 passed, 0 failed.
+`39ccd333e` came after this run and touches only `CONTENTS.org`,
+`derivations.yml` and this ledger. `test_derivations.py` and `test_gh2182`
+pass on it (85 passed, step `agwu-fu2`).
