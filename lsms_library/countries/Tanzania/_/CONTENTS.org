@@ -2511,6 +2511,7 @@ Measured, cold builds of development =9a0ed5f3c=, the PR head before the rulings
 |---------+-------------+------------+-------+------------------------------+---------------------------------|
 | 2019-20 |       3,001 |      3,393 |  +392 |                          260 | 14 keys, 1,813 kg, 2,136,000 TSh  |
 | 2020-21 |      11,125 |     12,676 | +1,551 |                         958 | 52 keys, 10,062 kg, 10,762,200 TSh |
+[2026-12-22, S2-Q8: with code 212 read as vanilla the =(t, i, plot_id, j)= keys are 3,002 and 11,133; the rows do not change.]
 - Of the 1,551 rows added in 2020-21, 1,548 are lumped codes and 3 are module pairs; 2019-20 has no module pair.
   The three pairs are all =4A= + =6B=: =Pulses= 860 + 860 kg and 60 + 60 kg, and =Other Crop= 20 kg in =4A= with a recorded "not harvested" 0 kg in =6B=.
   The first version of the PR counted 2, because the =Other Crop= pair shares its =(t, i, plot_id, j)= group with other lumped codes.
@@ -5537,3 +5538,31 @@ No =Country= table calls =nb_plots=; it is a transform for the user.
 =framework_imports_fingerprint= hashes move (=nb_plots= reaches no
 fingerprint).  Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=
 (a synthetic frame, and the served sums above).
+
+* 2026-12-22 -- crop code 212 is vanilla (GH #2097, S2-Q8)
+
+*Ruling (maintainer, 2026-12-22, S2-Q8).*  Code 212 is crop "Vanilla", group
+=Spices (crop)=, in every wave.  =harmonize_crop= read =212 | Other Fruits |
+Other Fruit=.  Every release that labels the code calls it vanilla:
+"Vanilla" in rounds 1 and 2, "VANILLA" in round 3 and the Extended panel,
+"vanilla" in round 4 and 2020-21 (2019-20 labels its codes by list
+position).  The table's other spices (black pepper, ginger, cardamom,
+cinnamon, nutmeg, clove) were already =Spices (crop)=.
+
+*Measured, cold* (served tables at =bb1862bbb= against the same commit with
+the row changed, private =LSMS_DATA_DIR=s).  =crop_production= (16,978
+rows): 13 rows change =j= from =Other Fruits= to =Spices (crop)=, all
+permanent-crop harvest records (=production_obs= =reported:6A:212=): 1 in
+2019-20, 12 in 2020-21.  Two of them carry a sale (2020-21, 3 kg and 2 kg).
+Every other row and column is equal.  The =(t, i, plot_id, j)= keys go
+3,001 -> 3,002 and 11,125 -> 11,133: 1 and 8 vanilla rows shared a key with
+another =Other Fruits= code and now have their own (the GH #637 pin in
+=tests/test_gh637_tanzania_unit_grain.py= moves with them).  =plot_inputs=
+(9,815 rows) and =community_prices= (17,699) are unchanged.  The original rounds hold three
+vanilla harvest and three sale records (rounds 1, 2 and 4, one each); they
+are served from stage 2's =crop_production= with the same reading.
+
+*Cache.*  The edit is to the country's =categorical_mapping.org=, so every
+Tanzania hash moves: 27 of 559 table and 162 of 2,345 wave hashes, all
+Tanzania; 0 of 45 =btf= and 0 of 38 =framework_imports_fingerprint=.  Pinned:
+=tests/test_gh2097_tanzania_nps_crop_production.py=.

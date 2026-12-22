@@ -704,8 +704,11 @@ class TestHeldSources:
         # nor an ag4a_19 answer (served 0.0 before GH #637)
         assert int(q.isna().sum()) == unrecorded
 
-    @pytest.mark.parametrize('wave,keys,module_pairs', [('2019-20', 3001, 0),
-                                                        ('2020-21', 11125, 3)])
+    # keys: 3,001 / 11,125 until code 212 was read as vanilla (S2-Q8, GH #2097,
+    # 2026-12-22); the 1 / 8 vanilla rows that shared a key with another
+    # "Other Fruits" code now have their own.
+    @pytest.mark.parametrize('wave,keys,module_pairs', [('2019-20', 3002, 0),
+                                                        ('2020-21', 11133, 3)])
     def test_crop_production_native_rows_and_module_pairs(self, built, wave, keys,
                                                           module_pairs):
         cp = built[wave][1]

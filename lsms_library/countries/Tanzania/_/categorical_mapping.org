@@ -725,6 +725,9 @@
 # crop_production.py scripts resolve code -> Preferred Label in-script via
 # _plot_harmonized_codes('harmonize_crop') (Code -> Preferred Label), so the
 # emitted (j) is already canonical (mostly non-numeric).
+# Code 212 is vanilla in every release that labels it (R1-R4, Extended,
+# 2020-21); it read "Other Fruits | Other Fruit" here until 2026-12-22
+# (ruling S2-Q8, GH #2097).
 #+name: harmonize_crop
 | Code | Preferred Label          | Crop            | 2019-20 | 2020-21 |
 |------+--------------------------+-----------------+---------+---------|
@@ -820,7 +823,7 @@
 | 205  | Other Fruits             | Pomegranate     | 205     | 205     |
 | 210  | Other Fruits             | Date            | 210     | 210     |
 | 211  | Other Fruits             | Tungamaa        | 211     | 211     |
-| 212  | Other Fruits             | Other Fruit     | 212     | 212     |
+| 212  | Spices (crop)            | Vanilla         | 212     | 212     |
 | 300  | Vegetables (fresh)       | Green Tomato    | 300     | 300     |
 | 301  | Other Fruits             | Monkeybread     | 301     | 301     |
 | 302  | Bamboo                   | Bamboo          | 302     | 302     |
