@@ -69,8 +69,10 @@ Also relied on, from the PR #2243 notes:
   - the second job's same routing (168 set-rate second jobs: 0 `s8q80`, 163
     `s8q45b`);
   - 838 of the 999 dropped households have a set-rate worker with a rate;
-  - the 2,065 served rows are a selected sample (1,764 gate-zero with no
-    employee; 301 reported);
+  - in 106 more of the dropped households the only routed worker is a
+    set-rate second job, and the other 55 have no routed member (partb4);
+  - the 2,065 served rows are a selected sample (1,764 gate-zero, none
+    of whose members worked for pay in the last 7 days; 301 reported);
   - **51 of the 301 reported households also have a set-rate worker (67
     members) whose pay is missing from their sum.** This is new and goes
     beyond the review's F1.
@@ -137,15 +139,27 @@ W is weeks worked per month. Variant **B** uses `s8q30b`; variant **A** uses
 
 ### Coverage in 2019-20
 
+Every rate valued, variant B (the recommended configuration is measured
+below):
+
 - **Members.** 1,106 of the 1,120 can be valued (the 14 with period Other
-  cannot). 14 estimates are 0: a Day or Hour rate with no hours last week.
-- **Dropped households (999).**
-  - 838 have a set-rate worker with a rate.
-  - 829 get a value from the estimate.
-  - 799 of those have every routed member valued. The other 30 still have a
-    blank second job or another blank amount.
-  - 8 would be valued 0.
-  - 55 of the 999 have no routed member at all (a Yes or blank screen).
+  cannot). 14 estimates are 0: 13 Day or Hour rates with no hours last week,
+  and 1 monthly rate recorded as 0.
+- **Tiny rates.** Five set-rate rates in 2019-20 are below 1,000 UGX: Month 0,
+  Day 1, Day 500, Week 7 and Other 100. 2018-19 has none.
+- **The 999 dropped households.** Every one of them falls in exactly one of
+  three groups. Each with a routed member is explained by the set-rate
+  routing:
+  - 838 have a set-rate main-job worker with a rate;
+  - 106 have no main-job employee, and their only routed worker is a
+    set-rate second job (no `s8q80`);
+  - 55 have no routed member at all (a Yes or blank screen).
+- **Dropped households valued.** 829 get a value from the estimate.
+  - 799 of those have every routed member valued. In each of the other 30,
+    a set-rate second job is still blank.
+  - 8 would be valued 0, from 9 Day or Hour members with no hours.
+  - 170 stay unvalued: the 106 second-job-only households, 9 whose set-rate
+    worker's period is Other, and the 55.
 - **Size.** The dropped households' monthly estimates have a median of
   240,000 UGX (B; A 260,000) and sum to 387M (B; A 411M). The 301 reported
   households served today have a median of 120,000 and sum to 75.7M.
@@ -222,7 +236,45 @@ estimate / recorded `s8q78`.
 - There is no validation sample: 2018-19's `s8q45b` / `s8q45c` carry the older
   labels ("estimated value of payment received in kind", "What period of time
   did the last cash payment ... cover").
-- Cost: 30 of the 829 households would stay partly valued.
+- Cost: 30 of the 829 valued households stay partly valued, and the 106
+  dropped households whose only routed worker is a set-rate second job stay
+  dropped.
+
+### The recommended configuration, measured
+
+This is what B2, B4, B6 and B7 recommend, plus a zero rate left unvalued:
+- weeks per month from Q30B;
+- Month, Week and Day rates only;
+- a rate above 0;
+- a Day rate only where some day last week had hours;
+- Hour and Other unvalued;
+- no second jobs.
+
+Step `agwu-b0c`, `partb4.py`.
+
+- **2019-20.**
+  - 1,081 of the 1,120 members are valued.
+  - 814 dropped households get a value. 776 of them have every routed
+    member valued. 38 are partly valued: 30 by a set-rate second job, and
+    the rest by an Hour member (3), a Day member with no hours (4) or a zero
+    rate (1); a household can fall in more than one.
+  - 185 stay dropped: 106 second-job-only, 55 with no routed member, 9 with
+    period Other, 7 Hour-only and 8 Day-with-no-hours.
+  - The 48 served households move by the same +14.2M UGX.
+  - The dropped households' estimates have a median of 245,500 UGX and sum
+    to 378M.
+- **2018-19 validation.**
+  - Members: 1,005 of the 1,040 are valued.
+    - Pooled: median 1.000, within x1.25 78.0%, within x2 91.3%; aggregate
+      1.41.
+    - Day and Week only (368): median 0.933, within x1.25 47.6%, within x2
+      79.4%.
+    - Without the 14 valued rows whose amount repeats the rate: pooled
+      within x2 92.5%, aggregate 0.989. Day and Week only (354): within
+      x1.25 49.2%, within x2 82.2%, aggregate 0.964.
+  - Households: 860 affected and 835 valued. Ratio: median 1.000, within
+    x1.25 79.3%, within x2 92.5%. Summed, 495M against 358M recorded; the
+    repeated-rate rows again account for the excess.
 
 ### Proposed treatment (a): a registered derivation -- NOT BUILT
 
@@ -289,19 +341,22 @@ construct their own estimate. No new derivation; a new table, so a Uganda
 - **B1. Estimate, or serve the terms?**
   - The 2019-20 set-rate employees (1,120 members, in 838 of the 999 dropped
     households and 51 of the 301 reported ones) have a rate and its period
-    but no amount.
+    but no amount. Another 106 dropped households' only routed worker is a
+    set-rate second job.
   - Options:
     - (a) a registered estimate `Uganda::earnings::set-rate-estimate`;
     - (b) serve the rate, period, weeks per month and last-week hours as
       recorded columns of a person-level table, and leave `earnings` as it
       is;
     - (c) both.
-  - On 2018-19, where the same group answered both, the estimate is within
-    x2 of the recorded last-month pay for 90.5% of members. That falls to
-    77% once the monthly-paid (where 88% simply repeat the rate) are set
-    aside. At the household level, 91.6% of households fall within x2.
-  - (a) adds 829 households to 2019-20 (799 fully valued) and raises 48
-    served values by 14.2M UGX in total.
+  - On 2018-19, where the same group answered both, the recommended
+    configuration (B2-B7) is within x2 of the recorded last-month pay for
+    91.3% of members. That falls to 79.4% once the monthly-paid are set
+    aside, since 88% of them simply repeat the rate. At the household level,
+    92.5% of households fall within x2.
+  - Under that configuration, (a) adds 814 households to 2019-20 (776 fully
+    valued) and raises 48 served values by 14.2M UGX in total. With every
+    rate valued: 829 households (799 fully).
   - Recommendation: (c). The estimate fixes a systematic selection in
     2019-20 that a user cannot see, and the terms let a user check or redo
     it.
@@ -325,6 +380,10 @@ construct their own estimate. No new derivation; a new table, so a Uganda
     - (ii) leave a Day rate above a stated threshold unvalued (a threshold
       with no document behind it).
   - Recommendation: (i).
+  - The same question applies at the other end. 2019-20 has a monthly rate
+    of 0, a Day rate of 1 UGX, a Day rate of 500 and a Week rate of 7. The
+    recommended configuration leaves the 0 unvalued and values the others as
+    recorded.
 - **B4. Hourly rates.** This applies if B1 is (a) or (c). 11 members in
   2019-20. On 2018-19 (10 members) the estimate runs 3.3x the recorded pay
   at the median, and none is within x1.25. Value them, or leave them
@@ -338,14 +397,18 @@ construct their own estimate. No new derivation; a new table, so a Uganda
   - (iii) drop them as unknown.
 
   Recommendation: (ii).
-- **B6. A day or hour rate with no hours last week.** 14 members in 2019-20.
-  Valuing them gives 0, which values 8 dropped households at 0. Value them at
-  0, or leave them unvalued? Recommendation: unvalued. A week off says
-  nothing about the month's pay at a set rate.
+- **B6. A day or hour rate with no hours last week.** 13 members in 2019-20
+  (plus 1 monthly rate recorded as 0). Valuing them gives 0, which values 8
+  dropped households at 0. Value them at 0, or leave them unvalued?
+  Recommendation: unvalued. A week off says nothing about the month's pay at
+  a set rate.
 - **B7. Second jobs.** 168 set-rate second jobs in 2019-20 have no amount.
   There is no weeks-per-month question and no validation sample, and the
-  hours pool all other jobs. Leave them out of any estimate (30 households
-  stay partly valued)? Recommendation: leave them out.
+  hours pool all other jobs. Should they be left out of any estimate? If so,
+  30 valued households stay partly valued, and 106 dropped households whose
+  only routed worker is a set-rate second job stay dropped. Recommendation:
+  leave them out, and serve their rate and period as recorded under (b) or
+  (c).
 
 ## §6 Verification (Part A at `9a63a125a`)
 
@@ -401,8 +464,11 @@ Both files' hunks exist only on development, and this branch is stacked on
 as a patch, `scripts-agwu/wip/followup2235.patch` (6 insertions, 5
 deletions), to commit right after the merge. It also replaces the list's
 stale comment "(Uganda serves none)" with "(Uganda since GH #2183)". The new
-note reads "eligible for this country's module (an age floor or the
-instrument's own skip)".
+note reads "eligible for this country's module (an age cutoff or the
+instrument's own skip)". The parenthetical is kept from #2235's note, because
+"floor" would be wrong for any country whose cutoff has an upper bound. A
+first draft said "floor"; it was verified as below and then reverted to
+"cutoff", a note-only change.
 
 Verified on a local merge of GitHub development `98a72e59d` and `9a63a125a`
 (`a57825d4b`, step `agwu-m35`), with the patch applied:

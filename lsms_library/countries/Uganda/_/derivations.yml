@@ -71,11 +71,16 @@ Uganda::earnings::gate-zero:
         2009-10 to 2015-16, 933 of the 8,024 gate-zero households have a member
         who answered Yes to Q5, "Did [NAME] do this type of work in the last 12
         months?" (184 / 204 / 213 / 147 / 185).
-      basis: variable-label
+      basis: questionnaire
       evidence: >-
-        GSEC8 variable labels of s8q04, s8q78, s8q80 (2018-19, 2019-20) and of
-        h8q4, h8q31a, h8q31c, h8q5 (2010-11 to 2015-16; 2009-10 h8q04, h8q05,
-        "Time" for h8q31c); counts on held GSEC8, step agwu-b0c, 2026-12-22.
+        2018-19 and 2019-20 forms, Section 8: Q4 "In the last 7 days did [NAME]
+        work for a wage, salary, commission or any payment in kind ..." and
+        Q78 / Q80 "In the last month, how much did you earn?" (the s8q04 label
+        names no period; the s8q78 / s8q80 labels match the form). 2009-10 to
+        2015-16 GSEC8 labels: h8q04 / h8q4 "In the last week, did ...", h8q31a
+        "last cash payment", h8q31c "What period of time did this payment
+        cover?" (2009-10: "Time"), h8q05 / h8q5. Counts on held GSEC8, step
+        agwu-b0c, 2026-12-22.
     - text: >-
         A household whose members all said No and none of whom was asked an
         earnings question earned no wage in the reference week: 0, not unknown.
@@ -138,9 +143,12 @@ Uganda::earnings::unrecorded-dropped:
         rate have no s8q78 and all 1,120 have a rate s8q31a. The 279 others have
         278 amounts. 168 set-rate second jobs have no s8q80, and 163 of them have
         a rate s8q45b. 838 of the 999 dropped households have a set-rate worker
-        with a recorded rate. Of the 2,065 served rows, 1,764 are gate-zero
-        households with no employee. 51 of the 301 reported households have a
-        set-rate worker (67 members) whose pay is missing from their sum.
+        with a recorded rate. In 106 more, the only routed worker is a set-rate
+        second job, and the other 55 have no routed member. Of the 2,065
+        served rows, 1,764 are gate-zero
+        households, none of whose members worked for pay in the last 7 days. 51
+        of the 301 reported households have a set-rate worker (67 members)
+        whose pay is missing from their sum.
         2018-19, on the same form, asked Q78 of the set-rate group as well: 1,057
         of 1,065 have s8q78.
       basis: derived-from-data
