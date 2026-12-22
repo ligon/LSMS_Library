@@ -905,6 +905,9 @@ entries citing footnote 17 are unchanged and not extended.
 | `e9da6d382`, `5d538c6af` | this ledger (`e9da6d382` also published the merge, which the post-commit hook does not) |
 | `db5fdbff3` | F5 c: a data-free test of rule 3's reported half (Site I names an aggregate household `sample()` lacks); the 15 wired waves' `data_info.yml` comments now name the wave's `mapping.py` |
 | `9f7f5112c` | CI 1-3: the `harmonised=` kwarg row, `NOT_CARRIED`, the four Senegal pins |
+| `289463e6e` | the fourth Senegal pin (2018-19 `mapping.py`, the F4 import) |
+| `e38379295` | this ledger (pushed to GitHub by the coordinator) |
+| (last) | this ledger: the unit tier, the six countries' tables |
 
 ### F4: where the hook lives, and the hash probe
 
@@ -994,6 +997,24 @@ rank (no stage-1 household has two eligible totals).
 table, the same comparison: 21 of 21 equal (every wave, the five unwired
 ones included); `consumption` is new. Neither side failed on any table.
 
+**The other six EHCVM countries, every table** (`r2n`, 2026-12-22): each
+built cold in its own private root, once at `development` `568143654` and
+once at `db5fdbff3`, compared by `cmp_tables.py`:
+
+| country | other tables frame-equal | same error both sides | `consumption` (head only) |
+|---|---|---|---|
+| Benin | 22 of 22 | 0 | 48,132 rows |
+| Burkina_Faso | 24 of 24 | 0 | 52,239 rows |
+| Guinea-Bissau | 22 of 22 | 0 | 32,106 rows |
+| Mali | 23 of 23 | 0 | 38,235 rows |
+| Niger | 24 of 24 | 0 | 37,938 rows |
+| Senegal | 22 of 22 | 0 | 42,828 rows |
+
+137 of 137, and each `consumption` has round 1's row count. With Togo and
+Cote d'Ivoire (on the merge, below): 180 of 180 across the eight EHCVM
+countries. `db5fdbff3` differs from the merge in comments and a data-free
+test; later commits change tests, docs and the ledger only.
+
 **EthiopiaRHS keyed equality** (`ethiopiarhs.py` changed in round 2): the
 head frame, pivoted back to the old wide columns and keyed on `(t, i, v)`,
 equals the base build's table exactly, 2,725 households x 6 columns
@@ -1074,7 +1095,13 @@ that way; the unit tier at the head is the net for them.
   64 passed, 0 failed.
 - The unit tier, all of `tests/`, CI's environment as above, `-n 4
   --dist=loadfile --timeout=600`, BLAS pinned, `LSMS_BUILD_WORKERS=1`, at
-  `9f7f5112c`: @@UNIT@@
+  `9f7f5112c`: **21,270 passed, 6,673 skipped, 4 xfailed, 1 failed**
+  (2 h 06 m; no `blas_thread_init` or lost worker). The one failure is
+  the fourth pin above, renewed in `289463e6e`, where the gh1500 file
+  passes (previous bullet). CI's other two tests and every test touching
+  the 15 wired waves' `mapping.py` pass. Since `9f7f5112c` the branch
+  changes one test file (`289463e6e`) and this ledger, and no library or
+  config file. The coordinator pushed `e38379295` to GitHub for CI.
 
 **Node disk.** On 2026-12-22 about 07:55 the node's `/local` (901 GB,
 shared with other agents) was full, and every step of the first
@@ -1116,8 +1143,8 @@ end.
    GH #2211) conflicts with this lane in three files, the third being the
    gh1136 test's `NOT_CARRIED`, which both add to; two mirror-only
    branches conflict in two. Keep both entries in each (Merge note).
-8. **`development` moved to `dd2ed12a0`** after the ordered merge; merge-tree
-   is clean, not merged, not tested here.
+8. **`development` moved to `98a72e59d`** (#2244, #2235) after the ordered
+   merge; merge-tree is clean, not merged, not tested here.
 
 ## PR body and issue comments (drafts, NOT posted)
 
@@ -1228,7 +1255,7 @@ and Cote d'Ivoire (21 of 21) only:
   and harmonised, keeps `Prices` / `PriceBase` (NA where unstated), and
   round-trips through parquet.
 - **Other tables.** Every other table of the nine countries, built cold, is
-  frame-equal to base: 196 of 196 across the nine countries, none failing on either side (round 1, with the hook in the country modules). Round 2, with the hook in the waves' `mapping.py`: @@OTHER6@@. The per-country table is in the ledger.
+  frame-equal to base: 196 of 196 across the nine countries, none failing on either side (round 1, with the hook in the country modules). Round 2, with the hook in the waves' `mapping.py`, every EHCVM country again, cold, `development` `568143654` against the head (`db5fdbff3` for six, the merge for Togo and Cote d'Ivoire): 180 of 180 frame-equal, none failing on either side, and each `consumption` table the size round 1 measured. EthiopiaRHS's other tables were not rebuilt in round 2 (its module changed in evidence text only; its `consumption` was checked keyed, below). The per-country table is in the ledger.
 
 Per-wave counts are in the ledger and in each country's CONTENTS entry.
 
@@ -1239,7 +1266,9 @@ Tests on the merge `e9da6d382` (round 2):
   `tests/test_schema_consistency.py`), with credentials, cold: 502 passed,
   0 failed.
 - The unit tier, all of `tests/` as the CI `unit-tests` job runs it
-  (credentials hidden), at `9f7f5112c`: @@UNIT@@
+  (credentials hidden), at `9f7f5112c`: 21,270 passed, 6,673 skipped,
+  4 xfailed, 1 failed. The failure is the fourth Senegal pin below,
+  renewed in `289463e6e`, where its file passes.
 - Vocabulary and coverage matrix: 115 passed, 1 skipped.
   `make docs-check` at `9f7f5112c`: 7 passed, and `mkdocs build --strict`
   clean.
@@ -1310,23 +1339,23 @@ for it, about 29 cells, which moves every country's denominator.
 ## Merge note
 
 Merged with GitHub `development` at `568143654` (no conflicts). Since
-then `development` has moved to `dd2ed12a0` (PR #2244,
-`ethiopia-followup`). `git merge-tree --write-tree` of this head with it
-is clean; the one file both sides change is `lsms_library/data_info.yml`
-(#2244 adds `crop_code` under `crop_production`; this lane makes three
-`consumption` columns optional). Not merged here, and nothing was run on
-that combination. `git merge-tree` of the head against every `sweep/*`
-branch on GitHub (2026-12-22, about 08:30):
+then `development` has moved to `98a72e59d` (PR #2244 `ethiopia-followup`,
+then PR #2235 `agw-framework-small`). `git merge-tree --write-tree` of this
+head with it is clean; the files both sides change are
+`lsms_library/country.py`, `lsms_library/data_info.yml` and the Mali and
+Guinea-Bissau `CONTENTS.org`. Not merged here, and nothing was run on that
+combination. `git merge-tree` of the head against every `sweep/*` branch
+on GitHub (2026-12-22, about 10:20):
 
 | branch | head | files shared with this lane | conflicts |
 |---|---|---|---|
 | `agw-ehcvm-malawi` | `17fc3692f` | 9 | none |
-| `agw-framework-small` (#2235) | `fd40ed6ab` | 4 | none |
 | `agw-participation-note` | `afeef9060` | 11 | **3**: `lsms_library/feature.py`, `tests/test_feature_attrs_carriers.py`, `tests/test_gh1136_roster_derived_attrs.py` |
 | `agw-uganda` | `e2eea5d07` | 1 | none |
-| `crop-disposition` | `79d073d93` | 9 | none |
+| `crop-disposition` | `6b8caa711` | 9 | none |
 | `crop-kg` | `8d40ea702` | 8 | none |
-| `missing-code-decisions` | `af2de5718` | 11 | none |
+| `framework-small-fu` | `1c0216013` | 4 | none |
+| `missing-code-decisions` | `b143e16f0` | 11 | none |
 | `tanzania-nps-plots` | `dfcf0b048` | 1 | none |
 
 - **`agw-participation-note` (GH #2211) adds the `farm_participation`
@@ -1339,9 +1368,9 @@ branch on GitHub (2026-12-22, about 08:30):
   `farm_participation` can go in either order; the registry tests' list
   literals and index assertions must then follow the order chosen.
 - **#2235 adds no carrier.** Its diff does not touch `feature.py`; the
-  round-1 note was wrong to list it, and the review was right.
-- `ethiopia-followup` (`59a212741`) is merged into `development`
-  (#2244) and is dropped from the table.
+  round-1 note was wrong to list it, and the review was right. It is now
+  merged into `development`, as is `ethiopia-followup` (#2244); both are
+  dropped from the table.
 - Two branches carrying a carrier remain on the shared mirror only, not
   on GitHub: `sweep/framework-20261220` (`e87340a2c`, `valuation`) and
   `sweep/framework-small-20261221` (`ce831b4be`, `labels_collisions`).
