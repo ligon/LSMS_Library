@@ -216,19 +216,22 @@ class TestAssemble:
     def test_a_sold_no_with_a_value_keeps_its_unit_and_is_not_a_stray(self):
         """Finding 5 on a synthetic row, through use_rows: a "Non" with a recorded price
         is contradicts-gate, so its unit and state are served (not masked as a gate-no
-        row's are) and it is not counted as a stray unit behind a No."""
-        keys = pd.DataFrame({"t": "x", "i": ["a", "b"], "crop": "Mil"})
+        row's are) and it is not counted as a stray unit behind a No.  A recorded value
+        of 0 behind a No is a sale of nothing, not a contradiction (round-3 review
+        4cf9dda2, finding 3, mutant w4: "any recorded value counts as positive")."""
+        keys = pd.DataFrame({"t": "x", "i": ["a", "b", "c"], "crop": "Mil"})
         rows = cd.use_rows(keys, cd.UseAnswers(
-            "sold", "s16dq05", quantity=[np.nan, np.nan],
-            gate=np.array([False, False], dtype=object),
-            unit=["Kg", None], unit_native=["Kilogramme", None],
-            condition=["shelled", None], condition_native=["Grain", None],
-            value=[1500.0, np.nan]))
-        assert rows["Response"].tolist() == [cd.CONTRADICTS_GATE, cd.GATE_NO]
+            "sold", "s16dq05", quantity=[np.nan, np.nan, np.nan],
+            gate=np.array([False, False, False], dtype=object),
+            unit=["Kg", None, None], unit_native=["Kilogramme", None, None],
+            condition=["shelled", None, None], condition_native=["Grain", None, None],
+            value=[1500.0, np.nan, 0.0]))
+        assert rows["Response"].tolist() == [cd.CONTRADICTS_GATE, cd.GATE_NO, cd.GATE_NO]
         assert pd.isna(rows.loc[0, "Quantity"]) and rows.loc[0, "Value"] == 1500.0
         assert (rows.loc[0, "u"], rows.loc[0, "u_native"], rows.loc[0, "condition"]) == \
             ("Kg", "Kilogramme", "shelled")
-        assert rows.loc[1, "Quantity"] == 0 and rows.loc[1, "Value"] == 0
+        for k in (1, 2):
+            assert rows.loc[k, "Quantity"] == 0 and rows.loc[k, "Value"] == 0
         assert rows.attrs["stray_units_behind_gate_no"] == 0
 
     def test_a_use_key_joins_the_record_key(self):
