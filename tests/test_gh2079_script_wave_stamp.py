@@ -11,6 +11,8 @@ The producers are test doubles of ``_build_wave_script_target`` that write
 in-process through ``to_parquet``, inside the launch scope ``grab_data`` sets.
 """
 import json
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -28,6 +30,7 @@ def root(tmp_path, monkeypatch):
     monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
     monkeypatch.delenv(LT._WAVE_STAMP_ENV, raising=False)
     monkeypatch.setattr(C, '_WAVE_STAMP_BUILT', set())
+    C._WAVE_GATE_REFUSAL.set(None)
     data_root.cache_clear()
     yield tmp_path
     data_root.cache_clear()
@@ -443,21 +446,117 @@ def test_the_retained_leaf_launch_carries_the_stamp(root, monkeypatch):
     assert seen[0] == C._wave_stamp_json(c, 'plot_features', folders={wave.wave_folder})
 
 
-@pytest.mark.parametrize('force', [True, False])
-def test_a_failed_forced_build_says_the_file_was_refused(root, monkeypatch, force):
-    """PR #2225 review, F4: a forced rebuild that fails (a Makefile with no
-    rule for the target, an offline source) says why the old file was not
-    served."""
-    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
-
+def _failing_command(seen):
     def fail(cmd, cwd, env, **k):
+        seen.append(list(cmd))
         raise subprocess.CalledProcessError(2, cmd)
-    monkeypatch.setattr(C, '_run_wave_script_command', fail)
+    return fail
+
+
+def _notes(raised):
+    return ' '.join(getattr(raised.value, '__notes__', []))
+
+
+@pytest.mark.parametrize(('incumbent', 'reason'),
+                         [('hashless', 'carries no launch stamp'),
+                          ('lever', 'LSMS_NO_CACHE is set and this process has not built it')])
+def test_a_failed_build_the_gate_forced_says_why(root, monkeypatch, incumbent, reason):
+    """PR #2225 review, F4: a build the read gate forced that then fails (a
+    Makefile with no rule for the target, an offline source) names the
+    gate's reason, and the refused file is left in place.  Through the real
+    runner: only the command is replaced."""
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+    if incumbent == 'hashless':
+        _write(path, visits, 1)
+    else:
+        with C._launch_wave_stamp(wave, 'plot_features'):
+            _write(path, visits, 1)                  # current key, no session
+        monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    before = path.read_bytes()
+    seen = []
+    monkeypatch.setattr(C, '_run_wave_script_command', _failing_command(seen))
+    with pytest.raises(subprocess.CalledProcessError) as raised:
+        wave.grab_data('plot_features')
+    assert len(seen) == 1 and ('-B' in seen[0] or seen[0][0] != 'make')
+    assert 'the read gate forced this build' in _notes(raised)
+    assert reason in _notes(raised) and str(path) in _notes(raised)
+    assert path.read_bytes() == before
+    assert C._WAVE_GATE_REFUSAL.get() is None, 'the runner consumes the record'
+
+
+def test_a_failed_build_forced_by_an_intree_artefact_says_so(root, monkeypatch):
+    """grab_data also forces for a GH #803 file at the in-tree Make target
+    name; the note names that cause.  The config tree is a private copy (as
+    GH #2152's ``barren_tree``), so nothing is written under the package."""
+    from lsms_library.paths import countries_root
+    tree = root / 'countries'
+    shutil.copytree(countries_root() / 'Uganda', tree / 'Uganda',
+                    ignore=shutil.ignore_patterns('*.parquet', '__pycache__'))
+    monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(tree))
+    countries_root.cache_clear()
+    try:
+        wave = C.Country('Uganda', preload_panel_ids=False)['2019-20']
+        intree = wave.file_path / '_' / 'plot_features.parquet'
+        assert intree.parent.is_relative_to(tree)
+        intree.write_bytes(b'an artefact')
+        seen = []
+        monkeypatch.setattr(C, '_run_wave_script_command', _failing_command(seen))
+        with pytest.raises(subprocess.CalledProcessError) as raised:
+            wave.grab_data('plot_features')
+        assert len(seen) == 1 and ('-B' in seen[0] or seen[0][0] != 'make')
+        assert 'in-tree file sits at the Make target name' in _notes(raised)
+    finally:
+        countries_root.cache_clear()
+
+
+@pytest.mark.parametrize(('force', 'record'), [(True, None), (True, '2018-19'), (False, '2019-20')])
+def test_a_build_the_gate_did_not_force_has_no_note(root, monkeypatch, force, record):
+    """PR #2225 round-2 review, N1: *force* alone is not the gate's refusal.  A caller that
+    forces on its own account (Niger's wave_producers.py) gets no note; nor
+    does a build of another target than the one the gate refused, or an
+    unforced build.  The record is consumed either way."""
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+    if record is not None:
+        refused = c[record].file_path / '_' / 'plot_features.parquet'
+        C._WAVE_GATE_REFUSAL.set((os.path.abspath(refused), 'refused it'))
+    seen = []
+    monkeypatch.setattr(C, '_run_wave_script_command', _failing_command(seen))
     with pytest.raises(subprocess.CalledProcessError) as raised:
         C._build_wave_script_target(c.file_path / '_', Path('2019-20/_/plot_features.parquet'),
                                     force=force)
-    notes = ' '.join(getattr(raised.value, '__notes__', []))
-    assert ('refused the existing file' in notes) is force
+    assert seen and 'read gate' not in _notes(raised)
+    assert C._WAVE_GATE_REFUSAL.get() is None
+
+
+def test_the_gate_clears_an_unconsumed_record_when_it_serves(root, monkeypatch):
+    """Each gate call replaces the record, so one left by a refusal whose build
+    never reached the runner (the retained-leaf route) is not read later."""
+    c, wave, path, visits = _cell('Uganda', '2019-20', 'plot_features')
+    target = wave.file_path / '_' / 'plot_features.parquet'
+    C._WAVE_GATE_REFUSAL.set((os.path.abspath(target), 'an earlier refusal'))
+    with C._launch_wave_stamp(wave, 'plot_features'):
+        _write(path, visits, 1)
+    assert wave.grab_data('plot_features').x.tolist() == [1.0]
+    assert C._WAVE_GATE_REFUSAL.get() is None
+
+
+def test_niger_producer_forced_leaf_failure_has_no_gate_note(root, monkeypatch):
+    """PR #2225 round-2 review, N1 (repro: ``python wave_producers.py livestock``
+    offline in an empty root): the producer forces every native leaf; a
+    failed leaf build must not claim the read gate refused a file."""
+    import importlib.util
+    script = C.Country('Niger', preload_panel_ids=False).file_path / '_' / 'wave_producers.py'
+    spec = importlib.util.spec_from_file_location('_niger_wave_producers_2225', script)
+    producers = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(producers)
+    seen = []
+    monkeypatch.setattr(C, '_run_wave_script_command', _failing_command(seen))
+    with pytest.raises(subprocess.CalledProcessError) as raised:
+        producers.produce('livestock')
+    assert len(seen) == 1
+    if seen[0][0] == 'make':
+        assert '-B' in seen[0] and seen[0][-1] == '../2011-12/_/livestock.parquet'
+    assert 'read gate' not in _notes(raised)
 
 
 def test_the_launcher_hands_the_child_its_folder_stamp(root, monkeypatch):

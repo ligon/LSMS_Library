@@ -441,20 +441,39 @@ def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
 
 
 def _run_forced_note(cmd, cwd, env, niger_cold_month, force, make_dir, wave_target):
-    """Run one wave-script command; when the build was forced because the read
-    gate refused an existing file, say so on the failure (PR #2225, F4: a
-    Makefile with no rule for the target used to fail with no mention of it)."""
+    """Run one wave-script command; when the read gate forced the build, say
+    why on the failure (PR #2225, F4: a Makefile with no rule for the target
+    used to fail with no mention of it).
+
+    The cause is the gate's own record (``_WAVE_GATE_REFUSAL``), passed
+    separately from *force*, and consumed here: a caller whose *force* does
+    not come from the gate (Niger's ``wave_producers.py``, which always
+    forces its leaves) finds no record for its target and gets no note
+    (PR #2225 round-2 review, N1)."""
+    record = _WAVE_GATE_REFUSAL.get()
+    _WAVE_GATE_REFUSAL.set(None)
+    refused = (record[1] if force and record is not None
+               and record[0] == os.path.abspath(make_dir.parent / wave_target) else None)
     try:
         _run_wave_script_command(cmd, cwd, env, niger_cold_month=niger_cold_month)
     except subprocess.CalledProcessError as failed:
-        if force:
+        if refused is not None:
             failed.add_note(
                 f"{make_dir.parent.name}/{wave_target.as_posix()}: the read gate "
-                f"refused the existing file (it did not prove its current inputs, "
-                f"was unreadable or an in-tree artefact, or LSMS_NO_CACHE asked for a "
-                f"build in this process), so the build was forced; it failed, and "
-                f"the refused file was left in place, unserved (GH #2079).")
+                f"forced this build ({refused}); it failed, and any refused file "
+                f"was left in place, unserved (GH #2079).")
         raise
+
+
+# PR #2225 round-2 review, N1: why the script-path read gate left grab_data to force
+# a build -- (absolute in-tree Make target, causes) -- set by the excluded gate
+# (Wave._fresh_script_parquet) on every call and consumed by the next
+# _build_wave_script_target, whose failure note names the causes.  Kept apart
+# from ``force``, which Niger's wave_producers.py sets on every leaf it builds,
+# so only a build the gate forced says the gate forced it.  Out of band, like
+# _PROVEN_WAVE_OUTPUTS: the call between the two is in the fingerprinted
+# Wave.grab_data, which must not change.
+_WAVE_GATE_REFUSAL: ContextVar = ContextVar("lsms_wave_gate_refusal", default=None)
 
 
 # GH #1829 (ruling 2026-12-01, option B): the wave outputs one public table
@@ -2839,11 +2858,13 @@ class Wave:
         script a second time.  This selects which invocation's bytes are read;
         the bytes are the script's own.
         """
+        _WAVE_GATE_REFUSAL.set(None)
         handed = _handed_wave_output(self.country.name, request, candidates)
         if handed is not None:
             return handed
         expected_wave_hash = self._input_hash(request)
         force = False
+        causes = []
         for candidate in candidates:
             if candidate.exists():
                 if cache_freshness(candidate, expected_wave_hash) == "stale":
@@ -2852,6 +2873,7 @@ class Wave:
                     _refuse_unbuildable_wave(self, request, candidate,
                                              "its own lsms_cache_hash is stale")
                     force = True
+                    causes.append(f"refused {candidate}: its own lsms_cache_hash is stale")
                     continue
                 frame, error, observed, footer = _read_script_wave_parquet(
                     candidate, recover=True)
@@ -2859,6 +2881,7 @@ class Wave:
                     if observed is not None:
                         _reject_unreadable_cache(candidate, observed, error)
                         force = True
+                        causes.append(f"refused {candidate}: it is unreadable")
                     continue
                 refused = _wave_stamp_refusal(footer, self, request, expected_wave_hash,
                                               path=candidate)
@@ -2866,10 +2889,19 @@ class Wave:
                     # GH #2079: never serve, never re-stamp; rebuild with -B.
                     _refuse_unbuildable_wave(self, request, candidate, refused)
                     force = True
+                    causes.append(f"refused {candidate}: {refused}")
                     continue
                 _replay_wave_stamp(candidate, self.country.name, request, self.year,
                                    footer=footer, physical_rows=len(frame))
                 return candidate, frame, force
+        # PR #2225 round-2 review, N1: say why the build grab_data is about to force,
+        # for the failure note (_build_wave_script_target).  grab_data also
+        # forces for a GH #803 artefact at the Make target name.
+        target = self.file_path / "_" / f"{request}.parquet"
+        if target.exists():
+            causes.append(f"an in-tree file sits at the Make target name {target} (GH #803)")
+        if causes:
+            _WAVE_GATE_REFUSAL.set((os.path.abspath(target), "; ".join(causes)))
         return None, None, force
 
     @build_transform()  # body is build-path: check_adding_t, >1e99 sentinel, dfs merge, map_index (#522)

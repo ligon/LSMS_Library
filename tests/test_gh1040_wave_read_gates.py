@@ -344,8 +344,9 @@ def test_site2_unreadable_old_cache_runs_make(script_wave):
 
 def test_site2_does_not_grade_degraded(script_wave, monkeypatch):
     """Site 2 does not consult the #675 drop record (script parquets carry
-    none).  Under ``LSMS_NO_CACHE`` it serves a file this process built
-    (GH #2079; test_gh2079_script_wave_stamp.py pins the refusal)."""
+    none).  Under ``LSMS_NO_CACHE`` it serves a file whose stamp names the
+    current key and carries this process's token, as the one planted here
+    does (GH #2079; test_gh2079_script_wave_stamp.py pins the refusals)."""
     w, path, expected, frame, makes = script_wave
     monkeypatch.setenv("LSMS_NO_CACHE", "1")
     with C._launch_wave_stamp(w, SCRIPT_TABLE):

@@ -534,7 +534,10 @@ _EXCLUDED_CONSTANTS = frozenset(
      # GH #2079: a random per-process token; folded, no key would survive
      # the process that computed it.  The record of files this process
      # accepted after its own launch (PR #2225, F1) is per-process too.
-     "_WAVE_STAMP_SESSION", "_WAVE_STAMP_BUILT"})
+     "_WAVE_STAMP_SESSION", "_WAVE_STAMP_BUILT",
+     # PR #2225 round-2 review, N1: the read gate's record of why it forced a build,
+     # read only by the failure note of the excluded wave-script runner.
+     "_WAVE_GATE_REFUSAL"})
 
 
 def _is_build_callable(obj) -> bool:
