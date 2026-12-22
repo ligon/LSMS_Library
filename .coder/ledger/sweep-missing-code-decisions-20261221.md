@@ -53,7 +53,7 @@ a candidate that cannot be traced to one variable is listed, not decoded.
   (`test_every_curated_decision_names_a_file_the_library_can_fetch`).
 - Ages are out of scope by ruling (#2161: "Ages 97-99 are EXCLUDED and stay
   served").  This lane reads "age" as any served `Age` / `Age_months`
-  column, including asset ages (see §6).
+  column, including asset ages (see §6 H).
 
 ## §5 Reuse decision
 
@@ -179,6 +179,13 @@ G. **Ethiopia W4-W5 (item 3): ruled 2026-12-21, confirmed as built** (a
    in all, False -> NA.  It reverts alone (its test edits are in the same
    commit; `git revert 4f4b75c0f` applies cleanly on `77151c9f0`, checked by
    a three-way merge in the scratch clone) if the ruling meant hours only.
+H. **Asset ages are kept under this lane's reading of "age"** (§4), not by a
+   ruling that names them.  Ten queue rows are `assets.Age` (years of
+   possession): 99 in nine country-waves (ranks 30, 33, 51, 54, 68, 92, 93,
+   104, 119) and -1 in Burkina Faso 2021-22 (rank 202, kept as unresolved by
+   GH #2058).  The census line, the PR body and #2161's narrowed body counted
+   them as `household_roster` rows until this correction (19 are, 10 are
+   not).  A 99-year possession may be a code; a decision is wanted.
 
 ## §7 Work log
 - 2026-12-21: #2059 committed (`9151fe966`), #2060 (`72ad6f93f`), #2062
@@ -231,7 +238,7 @@ cell, decoded here under #2161.
   (a sum; exception).
 - Head `8012e0484` (every country from the arm its hashes license, §7 hash
   probe): 2,393 candidates, 110 kept.  Of the 230 queue rows 127 are gone and
-  103 remain: the 29 `household_roster` `Age` rows, EthiopiaRHS
+  103 remain: the 29 `Age` rows (19 `household_roster`, 10 `assets`), EthiopiaRHS
   `Age_months` 999 (rank 78: an age of 83.25 years, ruled decode on a false
   premise, re-ruling requested; §6 open item F) and 73 non-age exceptions, each
   listed with its reason in the narrowed #2161 body (§8).  The 7 kept rows outside the queue are Mali 2018-19
@@ -454,13 +461,21 @@ Notes on the "other cells moved" column, each traced:
   tests run alone (`-p no:cacheprovider -rs`): 7 passed, none skipped.
   At `24d4f68f1` (after the CONTENTS move; `out/mcd-tE`, the same root, `-rs`):
   the lane's 7 test files, `test_derivations`, `test_gh1983_review_fixes`,
-  `test_missing_codes` and the 7 tests that open a CONTENTS file (cache-hash
-  invalidation, catalog, `test_ehcvm_7day`, `test_ghanalss_12b`, metric
-  decimal comma, Senegal paquet, notes): 724 passed, 0 skipped, 0 failed, so
+  `test_missing_codes` and 7 tests selected because they open a GhanaLSS or
+  Senegal CONTENTS file or sweep every country's (cache-hash invalidation,
+  catalog, `test_ehcvm_7day`, `test_ghanalss_12b`, metric decimal comma,
+  Senegal paquet, notes): 724 passed, 0 skipped, 0 failed, so
   the `@requires_s3` served tests ran.  A strict duplicate-key load of the
   22 YAML files the branch changes: 0 duplicates (`missing_codes.py` reads
   decision files with `yaml.safe_load`, which would keep the last of two
   keys silently, so this is checked here rather than by the loader).
+- At `d81bbf2a3` (after the Ethiopia and EthiopiaRHS CONTENTS edits of the
+  second relay; `out/mcd-tF`, the same root, `-rs`): the 20 test files that
+  open a CONTENTS file and name Ethiopia (`rg -l CONTENTS tests | xargs rg -l
+  Ethiopia`) plus the six all-country sweepers of the `mcd-tE` run: 1,809
+  passed, 4 xfailed, 80 skipped, 0 failed.  All 80 skips are in
+  `test_sample` (Nepal has no microdata, waves without both weights, no
+  refreshment sample identified, 8 "no raw sample parquet" in that root).
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
 Run at `8012e0484` (`scripts-mcd/mt3.txt`), `687f5b840` (`mt4`), `77151c9f0`
@@ -539,7 +554,8 @@ Resolves #2059.
 Resolves #2060.
 Resolves #2062.
 Resolves #2061.
-Addresses #2161 (the non-age rows; ages 97-99 stay open by ruling).
+Addresses #2161 (the non-age rows; ages 97-99 stay open by ruling; the asset
+ages and queue rank 78 await decisions).
 
 Implements the maintainer's rulings of 2026-12-21 (the four issue rulings and
 the two relays on ledger §6, items 1-14).  Most of it is tier-B decisions in
@@ -606,7 +622,8 @@ Measured cold, base `ca9424412` against head, in private roots:
 - Uganda: `food_acquired.Expenditure` 2 cells (one per wave, Eggs, 999) go to
   NA; `food_expenditures` and `food_prices` lose those 2 rows.
   `food_quantities` and `nutrition` are frame-equal.
-- The census at head keeps 110 rows: the 29 age rows, EthiopiaRHS 1997
+- The census at head keeps 110 rows: the 29 `Age` rows (19 `household_roster`,
+  10 `assets`; see #2161's narrowed body), EthiopiaRHS 1997
   `anthropometry.Age_months` 999 (5 cells; see below) and 73 non-age
   exceptions of the queue (each with
   its reason in #2161's narrowed body), the six values that became a column
@@ -627,9 +644,12 @@ Measured cold, base `ca9424412` against head, in private roots:
   repaired in `8b9ee3507`; 1 was the Nigeria 2010Q3 non-food total, moved by
   exactly the decoded 999 and re-pinned; 3 were subprocess timeouts under load.
   The 15 files holding them, rerun at `8b9ee3507`: 1,265 passed, 0 failed.
-  At the final code head, the lane's files, the registry and
-  count-pin tests and every test that opens a CONTENTS file: 724 passed, 0
-  skipped.  A strict duplicate-key load of the 22 changed YAML files: none.
+  At `24d4f68f1`, the lane's files, the registry and count-pin tests and 7
+  tests that open the GhanaLSS / Senegal CONTENTS or sweep every country's:
+  724 passed, 0 skipped.  At `d81bbf2a3` (after the Ethiopia and EthiopiaRHS
+  CONTENTS edits), the tests that open an Ethiopia or EthiopiaRHS CONTENTS
+  plus those sweepers: 1,809 passed, 4 xfailed, 80 skipped (all in `test_sample`), 0 failed.  A strict duplicate-key load of the 22 changed
+  YAML files: none.
   Mutants: each ruling's decision or code path, removed or reverted, fails its
   tests (ledger §7).
 
@@ -738,13 +758,13 @@ becomes another value.  Tests:
 
 ### Narrowed #2161 body
 
-Title: Decide ages 97-99 in household_roster
+Title: Decide ages 97-99 in household_roster, and asset ages of 99
 
 Follow-up to #1983 and PR #2155.  The non-age rows of the tier-B queue were
 decided on 2026-12-21 and are implemented on
 `sweep/missing-code-decisions-20261221`: 127 of the 230 queue rows no longer
-reach the census at that branch's head.  The other 103 are the 29 age rows
-(below), one row whose ruling awaits a re-ruling, and 73 non-age rows that stay served,
+reach the census at that branch's head.  The other 103 are the 29 `Age` rows
+(below: 19 in `household_roster`, 10 in `assets`), one row whose ruling awaits a re-ruling, and 73 non-age rows that stay served,
 each an exception by ruling, with its reason (queue ranks in brackets):
 
 - **Ruled decode, not implemented, re-ruling requested** (1): EthiopiaRHS
@@ -795,7 +815,7 @@ What remains here is the ages.
 ## Ages 97-99
 
 Served `household_roster` `Age` takes 97, 98 or 99 in 30 countries and 100
-country-waves (`tierb_age_candidates.json`; 29 rows of the tier-B queue).  None
+country-waves (`tierb_age_candidates.json`; 19 rows of the tier-B queue).  None
 of the source variables is decoded: where they carry nonresponse labels they
 also carry answer labels, so they are `keep`.
 
@@ -810,6 +830,17 @@ What the evidence is consistent with:
   this is that evidence.
 - **Elsewhere 97-99 sit in a tail that continues past 100**, which reads as
   reported ages.
+
+## Asset ages
+
+Ten queue rows are `assets.Age`, years of possession, not a person's age:
+99 in Burkina Faso 2014 [30], Niger 2011-12 [33] and 2014-15 [51], Guatemala
+2000 [54], Nigeria 2015Q3 [68], 2012Q3 [92] and 2010Q3 [93], Serbia 2007 [104]
+and Malawi 2004-05 [119]; and -1 in Burkina Faso 2021-22 [202], which GH #2058
+keeps served as unresolved (`Burkina_Faso/_/CONTENTS.org`).  They stay served
+because `sweep/missing-code-decisions-20261221` read "ages" in the 2026-12-21
+ruling as any served `Age` column; no ruling names them separately.  A
+decision is wanted on whether a 99-year possession is a code.
 
 ## Cache cost
 
