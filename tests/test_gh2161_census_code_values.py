@@ -90,6 +90,8 @@ MANIFEST = [
     ('Uganda', '2011-12/Data/AGSEC3A.dta', 'a3aq36', {9999: 1}),
     ('Uganda', '2009-10/Data/AGSEC3A.dta', 'a3aq39', {999: 1}),
     ('Uganda', '2019-20/Data/HH/gsec15c.dta', 'CEC05', {9999: 1}),
+    ('Uganda', '2018-19/Data/GSEC15B.dta', 'CEB07', {999: 1}),
+    ('Uganda', '2019-20/Data/HH/gsec15b.dta', 'CEB07', {999: 1}),
     ('Malawi', '2004-05/Data/sec_i.dta', 'i07a', {999: 1}),
     ('Malawi', '2004-05/Data/sec_m1.dta', 'm05a', {999999: 6}),
     ('Malawi', '2010-11/Data/Full_Sample/Household/hh_mod_l.dta', 'hh_l05', {999999: 34}),
