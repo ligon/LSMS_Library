@@ -547,6 +547,20 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    MonthsSpent:
+      type: float
+      optional: true
+      note: |
+        Months (0-12) the person lived in the household over the survey's
+        reference year; the residence filter of household_characteristics
+        reads it (AGENTS.md, "MonthsSpent / MonthsAway / WeeksAway").  A
+        country without it may serve MonthsAway or WeeksAway instead.
+        Declared Float64 by ruling (GH #2031, 2026-12-21: type at the
+        source).  Until then it was undeclared and each country served its
+        own dtype (int8, int64, Int64, float32, float64), and Mali an object
+        column that a cached read served as text.  A census of the 14
+        countries serving it at 5b50bfdea found no value pd.to_numeric would
+        blank.
     Departed:
       type: bool
       optional: true
@@ -1241,7 +1255,14 @@ Columns:
         that carry this level warm (Albania, Benin, Burkina_Faso,
         CotedIvoire, Guinea-Bissau, Malawi, Niger, Senegal, Togo, and
         GhanaLSS on `food_acquired`) already ship it as int64, so the
-        declaration is a statement of what is already true.  Note
+        declaration is a statement of what is already true.  A COLD
+        build served it as nullable Int64 in all ten (GH #2031, measured
+        at 5b50bfdea), so the dtype depended on the cache.  Since the
+        ruling of 2026-12-21 `_finalize_result` casts it LOSSLESSLY:
+        `_cast_declared_int_levels` turns an Int64 level holding no NA
+        into int64 and touches nothing else (a string, object or float
+        level, or one holding NA, is served as built).  That is not the
+        coercion the `food_acquired` entry forbids.  Note
         `interview_date` is in `fabricate_missing_levels` above: a
         single-visit country's rows get `visit = NaN` during Feature()
         assembly, so anything that ever does enforce this must use the
@@ -1269,6 +1290,29 @@ Columns:
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
   people_last7days:
+    # GH #2184 (ruling on #2031, 2026-12-21: type at the source).  The four
+    # flags are Boolean in every country that serves them.  Nigeria's build
+    # writes them float 0/1 (its data_scheme.yml says float); this canonical
+    # cast wins over that and serves them Boolean, so a Feature() stack holds
+    # one dtype and survives a parquet write.  A value other than 0/1 or a
+    # Boolean spelling would fail the cast, which _enforce_canonical_dtypes
+    # swallows; tests/test_gh2184_work_flag_dtype.py asserts the served dtype.
+    farm_work:
+      type: bool
+      optional: true
+      note: did farm work in the last 7 days, as the country defines it (its data_scheme.yml)
+    SOB_work:
+      type: bool
+      optional: true
+      note: worked in a household non-farm business in the last 7 days, as the country defines it
+    wage_work:
+      type: bool
+      optional: true
+      note: did wage work in the last 7 days, as the country defines it (Malawi counts ganyu)
+    working_age:
+      type: bool
+      optional: true
+      note: the country's working-age filter (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true
@@ -2176,7 +2220,11 @@ Columns:
         visit-2 rows, no exception, no warning.
 
         NOTHING COULD SEE IT.  `_enforce_canonical_dtypes` iterates
-        `df.columns` only, so no index level is dtype-policed anywhere;
+        `df.columns` only, so no index level was dtype-policed anywhere
+        (since GH #2031, 2026-12-21, `_cast_declared_int_levels` casts a
+        declared-`int` level, LOSSLESSLY: an Int64 level holding no NA
+        becomes int64, and anything else, 1988-89's sentence included,
+        is served as built; see `Columns > interview_date > visit`);
         and a scan of the warm caches is structurally blind, because
         pyarrow launders a mixed object level to `str` on write (measured
         2026-09-09: 193 warm L2-country parquets, 543 index levels, zero
