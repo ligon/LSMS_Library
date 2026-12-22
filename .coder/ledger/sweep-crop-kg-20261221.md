@@ -159,9 +159,10 @@ Commit `2c3105e3d` (the cart bound), then documentation.
   gains `refused_above_cart_max`, `above_cart_max_by_unit`,
   `uncapped_served_by_unit` and `cart_max`.  Harvest side, sold side and
   every default unchanged.
-  **A choice made here, not ruled: a granary keeps no upper bound.**  The
-  ruling says "a cart-class offer", and I read that as carts only (and no
-  granary weight is published in the corpus).  It moves nothing today: no
+  **A granary keeps no upper bound: accepted as built** (coordinator,
+  2026-12-22: the ruling bounds carts only).  I had read "a cart-class
+  offer" as carts only (and no granary weight is published in the
+  corpus).  It moves nothing today: no
   `Grenier` row is offered on the rung.  Mali's own `Grenier` factors (67
   reported) have a median of 100 kg and a p90 of 500, with 5 above 682 (up
   to 3,000); sold side 30, median 100, max 500.  If the bound was meant for
@@ -995,6 +996,50 @@ diff from `59f7a04f2` equals the branch's own diff from `2c3105e3d`.  The
 five lane test files, on a fresh GitHub clone at `a3f7f7367` (`ckg-mt4`):
 146 passed.  This ledger commit is not in that merge.
 
+**Development merged into the branch (2026-12-22).**  For the PR, GitHub
+`development` `31eea084a` (#2246, after #2239's `plot_labor` keys) is merged
+into `386ad8bdc` on `sweep/crop-kg-20261221` itself: merge commit
+`02bee0a40` (parents `386ad8bdc`, `31eea084a`), published to the mirror by
+the hook, not pushed to GitHub.  Conflicts in the same five files.
+Resolved by replaying `a3f7f7367`'s resolution with `git merge-file`, once
+for development's changes since `7b85e5e52` and once for the branch's since
+`9715107f3` (ledger only): no residual conflict, and the merged tree is
+`a3f7f7367` plus those two diffs, file by file.  `git merge-tree
+--write-tree 31eea084a 02bee0a40`: clean.
+
+Tests on `02bee0a40` (fresh clone by SHA on the node, warm private root
+`ckg-mt1`, `-n 3 --dist=loadfile`, BLAS pinned, `-rs`; `ckg-mt5`): the 73
+crop-kg test files (the same 73): 3,039 passed, 3 skipped, 0 failed, in
+13.6 min.  Skips: `test_purchase_gap_valuation.py:784` (2, "a non-purchase
+rung needs basis=total") and `test_quantity_screen.py:699` ("warm Tanzania
+2020-21 crop_production absent" from the root).  The five lane test files
+(`ckg-mt5l`): 146 passed, 0 skipped.
+
+**Hashes, development `31eea084a` against `02bee0a40` (`ckg-hp-dev5`,
+`ckg-hp-m5`): not 0.  Ethiopia moves, and only Ethiopia**: 25 of 559 table,
+125 of 2,345 wave and 1 of 38 framework-import fingerprints; 0 of 45 btf.
+The cause is on development, not in this branch's placement: since #2228
+(#2124, #2194) `Ethiopia/_/ethiopia.py` imports `harvest_kg_factors` (inside
+`kg_estimate_receipt`) and `_screen_reported_factors` (inside
+`crop_cf_candidates`), two analyst helpers that no build calls.
+`framework_imports_fingerprint` folds their closures into every Ethiopia
+hash, and this branch edits both functions.  At base `5b50bfdea` ethiopia.py
+imported neither, which is why the probe against base read 0.  So merging
+this PR re-warms Ethiopia once, cold, and every later edit to the crop kg
+ladder will do the same (as a food-kg edit already re-warms Ethiopia,
+GhanaLSS and Uganda).  Served values: every Ethiopia table built cold at
+`31eea084a` and at `02bee0a40`, each in its own private root
+(`ckg-eD`, `ckg-eM`, `frames_dump.py`), is equal, `assert_frame_equal`
+exact: 24 of 24 (`crop_production` 98,350 rows, `food_acquired` 326,456,
+`plot_labor` 272,925, ...).
+
+The crop-disposition branch (`79d073d93`, PR #2237, not on development)
+also appends `CONTENTS.org` entries; `git merge-tree` of it with
+`02bee0a40` conflicts in Burkina Faso, Ethiopia and Mali `CONTENTS.org`.
+Whichever of the two merges second keeps both sides' entries.  The
+Ethiopia follow-up (PR #2244, head `59a212741`): `git merge-tree` with
+`02bee0a40` is clean.
+
 ### Phase 3 — verification
 
 - `git diff --check 5b50bfdea...HEAD`: clean.
@@ -1134,7 +1179,9 @@ Malawi's and Ethiopia's shipped-table calls) in 16 countries are equal at
 `2c3105e3d`, as at `6cc00271a` and round 1.  Hashes at `2c3105e3d`: 0 of
 559 table / 2,345 wave / 45 btf / 38 framework-import fingerprints;
 positive control (a no-op in `food_kg_factors`) 75 / 503 / 0 / 3.  The rung is opt-in and the sale fit is
-read path; no country re-warms.
+read path; against `5b50bfdea` no country re-warms.  On the merge with
+current development Ethiopia re-warms once, with every table unchanged
+(Merging, below).
 
 ## #2138: refused crop kg candidates shown -- `b1401168b`; the sold side -- `6cc00271a`
 
@@ -1282,32 +1329,48 @@ skipped (cache-gated); warm, 3,035 passed, 3 skipped.
 
 ## Merging
 
-A local merge commit of this branch into `development` in a fresh GitHub
-clone, not pushed: `59f7a04f2` (development `7b85e5e52` + `2c3105e3d`), and
-the later documentation and ledger commits merged on top: `a3f7f7367`
-(`59f7a04f2` + `9715107f3`; `AGENTS.md` conflicted again and took
-development's row plus this branch's sentence; the ledger commit that
-records it is not in it).  The five test files this branch touches, on
-`a3f7f7367`: 146 passed.  The first
-merge, into `d84f5ee6d` (#2213/#2128), was `93228056c`.  Conflicts, the same
-five files both times:
-`transformations.py` (four hunks): the #1559 block goes BEFORE #2128's
-`kg_used_off_label` report, so that report judges a price-implied factor
-too; the frame keeps #2128's label columns, then #2138's refused columns
-(`test_crop_kg_factor.py`'s column list likewise); the attrs docstring
-counts seven tallies (eight under `price_implied=True`).  `AGENTS.md`: this
-branch's reported-`KgFactor` row, development's scope row.  Burkina Faso and
-Ethiopia `CONTENTS.org`: both sides' entries.  The rung's counts above are
-against `5b50bfdea`; development's Ethiopia changes (#2124, #2194, #2228)
-may move Ethiopia's on the merged tree (not measured).  Development has
-since moved to `05f3ea86f` (#2239); `git merge-tree` with it shows no
-conflict (not tested).
+Development is merged into this branch: `02bee0a40` merges GitHub
+`development` `31eea084a` into `386ad8bdc` (one merge commit, no rebase);
+`git merge-tree --write-tree 31eea084a <head>` is clean.  Conflicts, the
+same five files as at every earlier merge: `transformations.py` (four
+hunks): the #1559 block goes BEFORE #2128's `kg_used_off_label` report, so
+that report judges a price-implied factor too; the frame keeps #2128's
+label columns, then #2138's refused columns (`test_crop_kg_factor.py`'s
+column list likewise); the attrs docstring counts seven tallies (eight
+under `price_implied=True`).  `AGENTS.md`: development's reported-`KgFactor`
+and scope rows (with #2124's `.Quantity_kg_estimate`), plus this branch's
+sentences.  Burkina Faso and Ethiopia `CONTENTS.org`: both sides' entries.
+The resolution replays the local verification merges (`93228056c` into
+`d84f5ee6d`; `59f7a04f2` and `a3f7f7367` into `7b85e5e52`; none pushed).
+
+On the merge, warm private root: the 73 crop-kg test files, 3,039 passed,
+3 skipped (two need `basis='total'`; one needs a Tanzania 2020-21 crop
+table the root lacks), 0 failed; the five lane files, 146 passed.
+
+**One cache cost appears only on the merge: Ethiopia re-warms once.**
+Hashes, development `31eea084a` against the merge: Ethiopia 25 of 559 table,
+125 of 2,345 wave and 1 of 38 framework-import fingerprints; no other
+country, 0 btf.  Since #2228 (#2124, #2194), `Ethiopia/_/ethiopia.py`
+imports `harvest_kg_factors` and `_screen_reported_factors` in two analyst
+helpers (`kg_estimate_receipt`, `crop_cf_candidates`) that no build calls,
+and the framework-import fingerprint folds them into every Ethiopia hash;
+this branch edits both.  Every Ethiopia table built cold at development and
+at the merge is equal (24 of 24), so nothing served moves.  Any later edit
+to the crop kg ladder will re-warm Ethiopia the same way.  The rung's
+counts above are against `5b50bfdea`; development's Ethiopia changes may
+move Ethiopia's rung counts on the merged tree (not measured; the rung is
+off by default).
+
+`CONTENTS.org` and #2237: the crop-disposition branch also appends entries
+to Mali's file, and `git merge-tree` of its mirror head (`79d073d93`) with
+this head conflicts in Burkina Faso, Ethiopia and Mali `CONTENTS.org`.
+Whichever of this PR and #2237 merges second keeps both entries in each.
 
 Merge order with the Ethiopia follow-up (PR #2244, issue 1959): either
 order.  This PR carries that branch's four `crop_production` keys in its
 reviewed list; the combination with its `9e1e3481f` passed the lane and
-Ethiopia crop tests (210), and `git merge-tree` of `59f7a04f2` with its
-head `59a212741` shows no conflict (not tested at that head).
+Ethiopia crop tests (210), and `git merge-tree` of `02bee0a40` with its
+head `59a212741` is clean (not tested at that head).
 
 ## Rulings on this branch's findings, and what stands (ledger section 6)
 
@@ -1315,14 +1378,12 @@ Ruled 2026-12-21: Q1559-8, carts bounded at 682 kg on the rung (above);
 Q2210-11, the sold unit goes to a follow-up lane (above); Q1559-11, `Autre`
 refused on the rung as a catch-all (Niger's 12 rows), accepted.
 
-One choice made this round, not ruled: **a granary keeps no upper bound.**
-The ruling says "a cart-class offer"; I read it as carts, so Mali's
-`Grenier` stays uncapped with no bound.  It moves nothing today (no
-`Grenier` row is offered on the rung).  Mali's own `Grenier` factors (67)
-have a median of 100 kg and a p90 of 500, 5 above 682.  Bounding granaries
-too is one line.
-
 These stand as built:
+
+- Granaries: Mali's `Grenier` stays uncapped on the rung with no upper
+  bound, as built (accepted 2026-12-22: the ruling bounds carts only).  No
+  `Grenier` row is offered today; Mali's own `Grenier` factors (67) have a
+  median of 100 kg, 5 above 682.
 
 - Q1559-10: the harvest side keeps its flat 250 kg (Mali's 1,581 reported
   `Charretée` factors above it, median 300, max 3,000, stay refused).
