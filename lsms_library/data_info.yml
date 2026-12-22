@@ -2167,7 +2167,11 @@ Columns:
         visit-2 rows, no exception, no warning.
 
         NOTHING COULD SEE IT.  `_enforce_canonical_dtypes` iterates
-        `df.columns` only, so no index level is dtype-policed anywhere;
+        `df.columns` only, so no index level was dtype-policed anywhere
+        (since GH #2031, 2026-12-21, `_cast_declared_int_levels` casts a
+        declared-`int` level, LOSSLESSLY: an Int64 level holding no NA
+        becomes int64, and anything else, 1988-89's sentence included,
+        is served as built; see `Columns > interview_date > visit`);
         and a scan of the warm caches is structurally blind, because
         pyarrow launders a mixed object level to `str` on write (measured
         2026-09-09: 193 warm L2-country parquets, 543 index levels, zero
