@@ -1198,7 +1198,12 @@ wave, #2188) and that no Nigeria hash or parquet moves (here every one does,
 cast; the served `boolean` dtype and the W1-W4 values). `CONTENTS.org` is not
 a build input; tests below.
 
-@@R4E@@
+Step `agwn-r4cont-009611631` (`contents4.sh`, empty private root, deleted at
+the end, 982 MB): the nine files of round 3's CONTENTS check
+(`contents_r3.txt`) plus `test_gh2184_work_flag_dtype`,
+`test_metric_decimal_comma` and `test_gh2188_nigeria_w5_work_flags`, served
+tests deselected (`-k 'not served'`; they ran warm on `a97ea944e`, §13c):
+**600 passed, 1 skipped** (the opt-in `LSMS_EXPECTED_ROOT` import check).
 
 ## Draft PR body (unposted)
 
@@ -1367,6 +1372,10 @@ BLAS pinned, --dist=loadfile):
     build (24,711 rows).
   Served frames as before the merge: Niger plot_features 24,711, Nigeria
   people_last7days 129,817, crop_production 66,090.
+- At 009611631 (a dated correction in Nigeria CONTENTS.org over a97ea944e),
+  the files that open a CONTENTS.org or pin the curated count, with #2184's
+  and #2188's tests, served tests deselected: 600 passed, 1 skipped (an
+  opt-in import check).
 
 Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
 decisions) is 36 here (30 + 6) and stays 36.  #2248 (missing-code
