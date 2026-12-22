@@ -5028,6 +5028,69 @@ jobs 41275992, 41276357, 41276727 and 41279383), nothing served:
   value) are donors with a window mismatch.  Excluding them changes nothing on the screen; the memo
   asks whether a rung should.
 
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Mali').crop_production()=, keyword on): 630 rows
+served, +1,248,345 kg (=harvest_kg= 54.60M -> 55.85M): 2014-15 164, 2018-19 454,
+2021-22 12, and *none in 2017-18*, where =s7fq13d= (GH #1749, above) now serves
+through =reported= and =survey_median=.  Add back the 363 offers the cap refuses
+(below) and these are the 12-12 memo's simulated 218 / 763 / 12 exactly.  45 on the
+state-matched rung, 585 on =t,j,u=;
+units =Cart (donkey)= 261 (median 215 kg), =Sac= 164 (100), =Gerbe= 128 (15.4),
+=Baignoire= 77 (20).  The cap refuses 363 offers, all carts: 2018-19 millet
+=Cart (donkey)= 309 (median 317 kg) and 2014-15 cotton =Charretée= 54 (255).  181 of
+the served rows rest on fewer than 10 unit-side sales.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (cart bound) -- Carts bounded at 682 kg on the rung, granaries not (GH #1559)
+
+Ruling @ligon 2026-12-21: on the opt-in rung a cart's offer above
+=transformations.PRICE_IMPLIED_CART_MAX_KG= (682 kg, Malawi's published =Ox-Cart= maximum)
+is refused (=above_cart_max=).  Mali's carts are =Cart (donkey)=, =Cart (ox)= and
+=Charretée=; =Grenier= is a granary and keeps no upper bound (the ruling names carts).
+Measured cold: nothing here is refused, and the rung still serves 993 rows, =Cart (donkey)=
+570 at 317 kg and =Charretée= 54 at 255.  Mali's own evidence does not put a cart above the
+bound: its reported =Charretée= factors (3,729 rows) have a median of 250 kg and a p90 of
+300, with 30 above 682 (up to 3,000).  Those stay refused on the harvest side, which is
+unchanged.
+
+* 2026-12-21 (later) -- Carts and granaries uncapped on the rung (GH #1559, #2138)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Mali's list: =Cart (donkey)=, =Cart (ox)=,
+=Charretée=, =Grenier=; its catch-all =Autre= is refused.  Measured (keyword on): the rung
+serves 630 -> 993 rows, the 363 carts the cap refused: =Cart (donkey)= 570 rows served (309
+above 250), all 2018-19 millet and maize at 317 kg, and =Charretée= 54 (2014-15 cotton at
+255 kg); =Grenier= and =Cart (ox)= get no offer, and no =Autre= row had one.  This is the
+gate the 2026-12-13 ruling asked for: nothing heavier than 317.3 kg is admitted on the rung.
+The harvest side is unchanged: the reported =Charretée= (1,581 rows, median 300 kg, up to
+3,000), =Grenier= (19, median 400) and =Autre= (534, median 1,000) factors stay refused
+there, and a row whose own factor is refused stays withheld on the rung: the exemption
+admits only carts with no refused factor.
+
+The sold side (Q2138-1): =transformations.sold_kg_factors= shows 116 refused =KgFactor_sold=
+values (2014-15 31, 2017-18 85): =above_max= 109 (=Tonne= 58, =Charretée= 25, =Autre= 14,
+=Grenier= 10, =Sac= 2) and =kg_unit_not_one= 7. Sale fit (Q2210-2): 33 sales borrow the
+harvest unit (2014-15), 2 admitted.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
 * 2026-11-13 -- crop_production: s7fq13d is served as KgFactor (GH #1749)
 
 *RULED (@ligon, 2026-11-13, "Mali 2017-18 s7fq13d, GH1749"): "Okay, let's wire it."*  Serve
@@ -6015,6 +6078,21 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-21 -- The refused =s7fq13d= factors are shown per row (GH #2138)
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
+=KgFactor= its screen refuses, with the rule, as =kg_reported_refused= and
+=kg_reported_refused_reason=, and counts them in =attrs['kg_factor_refused']=.
+No served kilogram moves and the 250 kg ceiling stays (#1559 Q5).  Measured
+cold 2026-12-21 (=Country('Mali').crop_production()=, every wave): 2,167
+refused rows, all in 2017-18 and all on a positive harvest -- =Charretée=
+1,581, =Autre= 534, =Sac= 31, =Grenier= 21 -- 2,165 named =above_max= (260 to
+40,000, median 300) and 2 named =year_like= (2,000 on a non-kg unit; the
+reason is the first rule that refuses, and those two are above 250 too).
+=survey_median= still serves all 2,167, at the median accepted factor of the
+unit, as the =s7fq13d= section above describes; the new columns show what the
+survey said beside it.  The red team's 1,576 carts in that entry came from a
+re-join without the crop map; this count is the served frame's.
 
 * 2026-12-21 -- 2021-22 =crop_disposition=: the =s16d= uses (GH #2015)
 

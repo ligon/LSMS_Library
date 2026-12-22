@@ -2234,3 +2234,19 @@ identity is unavailable, infer Region from =strata= without source review, or
 fabricate a national market to hide the dependency failure. GH #110 was closed
 as superseded by the still-open umbrella [[https://github.com/ligon/LSMS_Library/issues/140][#140]],
 whose plan already includes =cluster_features=.
+
+* 2026-12-21 -- Crop sale prices in Metrology: sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 10,344
+sales; 10,239 borrow their row's harvest unit (no sale has a =Unit_sold=; see "The usual
+sold-quantity and price diagnostics require an explicit =Unit_sold=" above). 2009-10's 6,739
+have a value and no quantity, so they train nothing; 2017-18's 3,500 give 3,002 admitted
+sales, so the sale fit prices 0 -> 3,206 sales.  105 have no unit to borrow.  A seeded 10%
+household holdout of the fit puts 47.3% of 203 held-out borrowed sales within 1.25x
+(2017-18). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

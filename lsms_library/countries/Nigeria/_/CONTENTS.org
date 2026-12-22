@@ -6848,3 +6848,67 @@ Makefile itself still moves every Nigeria table (=cmake= in
 build fingerprint, and with it every L2-country and L2-wave hash in the
 corpus: a corpus-wide cold re-warm, best landed with the next planned cache
 refresh.  Counts are in =.coder/ledger/sweep-nigeria-niger-20261220.md=.
+
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Nigeria').crop_production()=, keyword on): 100
+rows served (99 positive harvests), +474,836 kg (=harvest_kg= 45.32M -> 45.79M),
+nearly all 2016Q1 (95), all on =t,j,u=; units =Sack/Bag= 82 (median 79.4 kg),
+=Basin= 9 (62.5).  The cap refuses 92 offers, all =Pick-up= (2016Q1 cassava 46 at
+444 kg and yam 29 at 1,625; 2024Q1 cassava 17 at 1,071).
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 -- Crop sale prices in Metrology: crops sold by both a mass and a volume (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production=.  Its dimension rule is the
+food entry point's: a sale in a unit that states no size (a =Sack/Bag=, a
+=Basin=) is priced per kilogram or per litre according to the one dimension the
+crop's sized sales state.  Where a crop's sized sales state both a mass and a
+volume, the rule names none and those sales fit nothing; =unit== lets a caller choose.  Measured cold 2026-12-21, all
+five waves: 18,481 positive sales, 10,654 admitted; of the 7,827 left out, 7,632
+are this case (Maize 2,735, Yam 1,816, Cassava 1,181, Guinea corn/sorghum 893,
+Soya beans 496, Kola nut 251, Palm oil 194, Onions 66; 2024Q1 2,001, 2019Q1
+1,788, 2016Q1 1,748, 2013Q1 1,404, 2011Q1 691), 150 have no =Unit_sold=, 36 no
+positive value and 9 no positive quantity.  The volume side is tiny: in
+those crops' admitted sales in sized units, 1,391 state a mass and 49 a volume
+(Maize 441 / 2, Yam 351 / 1, Cassava 243 / 2; Palm oil the exception, 11 kg
+/ 40 L), so a single litre sale of yam keeps 1,816 yam sales out.  These
+sales get no price at all, not even a price per reported unit.  Of the eight
+countries fitted, Uganda is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).  Nothing served changes.
+Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension decides (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 18,481 sales; priced
+10,668 -> 18,414 (+7,746); admitted 10,654 -> 18,335. The majority rule names a dimension in
+all 8 cells the entry above left with none, 7,702 sales, and leaves no tie: =Maize= 2,743,
+=Yam--roots= 1,866, =Cassava--roots= 1,185, =Guinea corn/sorghum= 896, =Soya beans= 499,
+=Kola nut= 252 and =Onions= 67 to kg, and =Palm oil= 194 to litres (11 sized sales in kg, 40
+in litres). Borrowed units: 114 sales (2011Q1 94, 2013Q1 19, 2016Q1 1), 49 admitted; 36 have
+no unit to borrow.  Against the fit without them, the 30 that compare (2011Q1) give a median
+ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% household holdout
+puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
+before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
+=kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

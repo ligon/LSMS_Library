@@ -1396,3 +1396,21 @@ table, =_/missing_codes_tier_a.yml=, which lists the French =Non-concerné= (cod
 =s14q04a= .. =f= (2018-19) or =s14bq04a= .. =f= (2021-22).  The decision is written only in the two waves' mappings
 and here.  Recording it in the generated table would need the phrase in the generator's list and a regenerated table;
 not done here.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build input).
+
+* 2026-12-21 -- Crop sale prices in Metrology: the 2018-19 sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 5,101
+sales; 5,094 borrow their row's harvest unit (no sale has a =Unit_sold=), all admitted, so
+the sale fit prices 0 -> 5,094 sales. 7 have no unit to borrow. The file records the sold
+unit =s16cq16b= on all 5,101 sales, and this script does not read it. It differs from the
+harvest unit on 282 of the 5,094 sales that carry both (5.5%), which the fit prices in a
+unit the seller did not use (read at =ec910d112=; the two variables share one code list in
+this file, checked). Reading =s16cq16b= as =Unit_sold= is the follow-up (ledger question
+Q2210-11). A seeded 10% household holdout of the fit puts 50.8% of 374 held-out borrowed
+sales within 1.25x. Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
