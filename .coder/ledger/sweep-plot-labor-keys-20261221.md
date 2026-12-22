@@ -461,3 +461,39 @@ established here.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ````
+
+## §13 Review follow-ups (2026-12-21)
+
+- **Every test that names the shared entries or touched modules**
+  (`rg -l 'labor_days|plot_labor|gate-zero|gate-overruled|member-day-sum|workers-times-days|raw_variables|framework_records' tests/`,
+  82 files, at `60ea60d27`): data-free 3,054 passed, 15 skipped, 1 xfailed
+  (`plk-tG`); served tier on the plot_labor / derivation / Tanzania / Uganda /
+  Mali / Niger files among them (11 files: `test_plot_labor_derivation_inputs`,
+  `test_plot_labor_derivations`, `test_derivations`,
+  `test_gh2142_uganda_2019_family_roster`, `test_gh2003_tanzania_sdd_family_days`,
+  `test_uganda_plot_labor_flag`, `test_gh1960_plot_labor_site_q`,
+  `test_gh2013_niger_2014_ph_harvest_labor`,
+  `test_tanzania_2020_21_plot_labor_script`, `test_gh1287_mali_actual_declarations`,
+  `test_niger_five_compiler_declarations`) 14 passed (`plk-sG`).
+- **Gate-zero `Wage` in Niger:** all 18,724 Niger gate-zero rows serve `Wage`
+  NA (hired 4,859 + 3,761, other 5,577 + 4,527; `plk_gzwage.py`). The entry's
+  `columns: [PersonDays, Wage]` is Tanzania's (which fills a blank hired
+  Wage with 0); its Niger sentence already says "the hired Wage is never
+  filled", so no change.
+- **Niger CONTENTS:** the member-day-sum bullet from item A said a No-set 0
+  line's row "carries none"; since item C such rows carry the gate zero.
+  Corrected (CONTENTS is not hashed).
+
+Disclosures for the report:
+- More commits than one per item: the prose fix `4853a8c72`, the call-site
+  test `f503a0a60` and the ledger commits, because published commits are
+  never amended.
+- `test_gate_code_two_is_no` pins code 2 = "Non" per FILE where a gate holds
+  no No (Mali 7E.04 / 7E.10 hold none), and still requires every gate that
+  holds a 2 to label it "Non".
+- Niger ECVMA hired and mutual-aid rows are keyed member-day-sum although
+  their cells are per-CATEGORY totals (men, women, children), not member
+  cells: this lane's reading of U3 ("summed from per-member or per-category
+  day cells"), stated in the entry's rule and Niger CONTENTS.
+- Niger is listed under gate-overruled with 0 rows; the one row where rule
+  (c) would apply it (Q2) is served 0 with no key.

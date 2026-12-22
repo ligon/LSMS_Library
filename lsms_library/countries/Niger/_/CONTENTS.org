@@ -5686,7 +5686,8 @@ a gate's No as 0 whatever the cells hold ("the No wins", section above).
 - *Member-day sums (ruling U3, GH #2142).*  Every EHCVM =family= row (=s16aq33b_*=, =35b_*=,
   =37b_*= over members and phases) and every ECVMA row summed from member or category cells
   carries =::plot_labor::member-day-sum=.  A line the No sets to 0 is not a sum and adds no
-  key; a row served only such lines carries none.
+  member-day-sum: over blank cells it carries the gate zero (the gate-keys bullet below), and
+  the one line over a recorded day carries no key (ledger §6 Q2).
 - *Workers x days (ruling G9 Q1).*  Every EHCVM =hired= row with days carries
   =::plot_labor::workers-times-days= (=a x b= over 16A.39 / 41 / 43, against a form that asks
   "le nombre de jours total effectué par chaque catégorie"; =b < a= on 2,072 of the 6,524
