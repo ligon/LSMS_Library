@@ -47,10 +47,12 @@ _RULE = re.compile(
 # The ten per-wave rules at #1237: the nine the issue names plus
 # food_acquired's (which had no prerequisite at all).  Pinned so a rule that
 # disappears, or a new one, is a visible change rather than a silent skip.
+# GH #2211 added the eleventh, farm_participation.
 EXPECTED_TABLES = {
     "food_acquired", "food_coping", "months_food_inadequate",
     "crop_production", "plot_inputs", "livestock", "anthropometry",
     "plot_labor", "people_last7days", "community_prices",
+    "farm_participation",
 }
 
 

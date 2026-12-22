@@ -574,6 +574,29 @@ Data Scheme:
       type: bool
       optional: true
     materialize: make
+  farm_participation:
+    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household, wave and Module X screen question ("Filter
+    # questions for agriculture and fishery questionnaires"), 2010-11 to
+    # 2024-25.  Each wave script maps the wave's own variables, from their
+    # labels; the shared builder is lsms_library/farm_participation.py, the
+    # reviewed spine counts _/farm_participation_spine.json.  2004-05 (IHS2)
+    # is not served: its screens sit in Filters.dta (o01, r02, t01, u01),
+    # not yet mapped (stage 2).  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+    materialize: make
   anthropometry:
     # Item-level (t, i, pid) body-measurement feature for the four IHS3+/
     # IHPS waves (2010-11, 2013-14, 2016-17, 2019-20); GAP 5.  One reported

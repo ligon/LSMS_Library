@@ -141,6 +141,19 @@ $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/livestock.parquet: $(livestock_2024_sidec
 $(VAR_DIR)/livestock.parquet: livestock.py $(livestock_parquet)
 	python livestock.py
 
+# --- farm_participation (GH #2211) ----------------------------------------
+# One row per household and Module X screen question.  Each wave script maps
+# its own variables and calls lsms_library/farm_participation.py.  There is no
+# country concatenator: the framework stacks the wave parquets.  The spine file
+# is a reviewed source the scripts assert against, a prerequisite only.
+farm_participation_waves := 2010-11 2013-14 2016-17 2019-20 2024-25
+farm_participation_parquet := $(foreach r,$(farm_participation_waves),$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/farm_participation.parquet)
+
+$(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/farm_participation.parquet: ../%/_/farm_participation.py farm_participation_spine.json
+	(cd ../$(*)/_/ && python farm_participation.py)
+
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/farm_participation.parquet: malawi.py
+
 # --- anthropometry (GAP 5) ------------------------------------------------
 # Item-level (t, i, pid) body measures (Weight/Height/Age_months/Sex)
 # for the four IHS3+/IHPS waves carrying Module V.  Each wave script writes
