@@ -5655,7 +5655,9 @@ of the 2014 entry above, all 2014, 1,122 on a positive harvest, by rule:
 (100kg)= 274, =Kg= 172, =Sac moyen (50kg)= 16, =Plat yorouba= 4, =Tine= 4,
 =Unité= 2, =Unknown= 2.  =survey_median= serves 1,128 of them, =none= 2.  The
 sold side (=KgFactor_sold=, 164 rejected) is not shown per row: it is counted
-by =median_price_valuation='s =supplied_factor_rejected=.
+by =median_price_valuation='s =supplied_factor_rejected=.  (Superseded: since the
+2026-12-21 ruling Q2138-1 =transformations.sold_kg_factors= shows it per row; see the
+later 2026-12-21 entry below.)
 
 * 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
 
@@ -5691,4 +5693,24 @@ household, above) is left out of the fit and counted in the manifest
 (=options['incomplete_keys']=), rather than refusing the frame.  Measured cold
 2026-12-21: 8 such sales, all 2014, of 9,294 positive sales; 9,231 sales
 admitted, from 4,519 sellers.  Nothing served changes.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Catch-all units off the price-implied rung; the refused sold factor shown (GH #1559, #2138)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured: =refused_catch_all= 451, all =Autres (à
+préciser)=, of which 14 were served before; the other 437 were already withheld for their
+own refused factor or above the cap, and are now counted as catch-alls first.  The rung
+serves 10,438 -> 10,424 rows.  No cart or granary label here.
+
+The sold side (Q2138-1, ruling 2026-12-21): =transformations.sold_kg_factors= shows the 164
+refused =KgFactor_sold= values the entry above counted, per row: all 2014, =above_max= 129
+(=Autre= 95, =Sac gros (100kg)= 22, =Plat yorouba= 11, =Tine= 1), =kg_unit_not_one= 27
+(=Kg=) and =year_like= 8 (=Autre=). Its source partition equals =median_price_valuation='s
+count.  Sale fit (Q2210-2): 18 sales borrow the harvest unit, 5 admitted.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.

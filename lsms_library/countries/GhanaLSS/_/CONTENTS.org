@@ -5941,3 +5941,17 @@ The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
 times the 90th percentile of 4.04694 hectares. The 999-acre entry is
 99.9 times it, just below the 100-fold warning threshold. Neither
 the warning nor its absence settles how to interpret the response.
+
+* 2026-12-21 -- Crop sale prices in Metrology: the majority dimension (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): no sale
+lacks a =Unit_sold= with a harvest unit to borrow (22 have neither). The majority rule names
+kg for =Beans and Peas= =unknown_condition=, whose sized sales stated both a mass and a
+volume: 530 sales, so priced sales go 13,053 -> 13,576 and admitted 12,910 -> 13,426.
+Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

@@ -4813,6 +4813,30 @@ the served rows rest on fewer than 10 unit-side sales.
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+* 2026-12-21 (later) -- Carts and granaries uncapped on the rung (GH #1559, #2138)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Mali's list: =Cart (donkey)=, =Cart (ox)=,
+=Charretée=, =Grenier=; its catch-all =Autre= is refused.  Measured (keyword on): the rung
+serves 630 -> 993 rows, the 363 carts the cap refused: =Cart (donkey)= 570 rows served (309
+above 250), all 2018-19 millet and maize at 317 kg, and =Charretée= 54 (2014-15 cotton at
+255 kg); =Grenier= and =Cart (ox)= get no offer, and no =Autre= row had one.  This is the
+gate the 2026-12-13 ruling asked for: nothing heavier than 317.3 kg is admitted on the rung.
+The harvest side is unchanged: the reported =Charretée= (1,581 rows, median 300 kg, up to
+3,000), =Grenier= (19, median 400) and =Autre= (534, median 1,000) factors stay refused
+there, and a row whose own factor is refused stays withheld on the rung: the exemption
+admits only carts with no refused factor.
+
+The sold side (Q2138-1): =transformations.sold_kg_factors= shows 116 refused =KgFactor_sold=
+values (2014-15 31, 2017-18 85): =above_max= 109 (=Tonne= 58, =Charretée= 25, =Autre= 14,
+=Grenier= 10, =Sac= 2) and =kg_unit_not_one= 7. Sale fit (Q2210-2): 33 sales borrow the
+harvest unit (2014-15), 2 admitted.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
 * 2026-11-13 -- crop_production: s7fq13d is served as KgFactor (GH #1749)
 
 *RULED (@ligon, 2026-11-13, "Mali 2017-18 s7fq13d, GH1749"): "Okay, let's wire it."*  Serve

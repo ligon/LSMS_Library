@@ -1981,3 +1981,28 @@ Measured cold 2026-12-21 (=Country('CotedIvoire').crop_production()=, keyword on
 =Tine= 9 (1,000).
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Catch-alls off the rung; 2018-19 sales take the harvest unit (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured cold: =refused_catch_all= 76 =Autres= rows,
+9 of them served before, so the rung serves 5,280 -> 5,271 rows.  =Charretée asine= is
+uncapped but gets no offer; =Tine= (9 rows) stays refused above 250.
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root: all 9,379 sales of 2018-19 borrow the harvest
+unit and are admitted, so priced sales go 8,434 -> 17,846; =Oil palm= (96 sales) gets kg
+from the majority rule.  The borrowed 2018-19 units cannot be checked against a recorded
+sale unit in that wave.  A seeded 10% household holdout of the fit puts 50.2% of 664
+held-out borrowed sales within 1.25x, against 57.3% of 565 recorded ones (2021-22). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

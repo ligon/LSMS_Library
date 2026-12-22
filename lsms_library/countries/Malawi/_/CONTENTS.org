@@ -2545,6 +2545,33 @@ as well); 388 more are refused by the cap.
 Not scored against an answer key here.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+*** 2026-12-21 (later) -- Ox-carts uncapped on the rung, catch-alls refused; sales that train (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). =Ox-Cart= is on the uncapped list as a cart.
+Measured (keyword on): the rung serves 25,669 -> 27,465 rows: 639 =Other (Specify)= rows
+leave, 2,435 =Ox-Cart= rows the cap refused arrive.  The rung now serves 3,140 =Ox-Cart=
+rows at a median of 425 kg (p90 425, max 1,050), +3.25M kg (=Maize= 2,609 rows; 2010-11
+2,172 rows); 25 rows lie above 682 (2013-14 cassava 17 at up to 1,050, 2010-11 citrus 8).
+425 kg sits inside the 8.4 to 9.4 bags per two-ox cart that the entry above reads off the
+table's own bag factors.  With the shipped table: 6,945 -> 6,694 rows; 388 =Ox-Cart= rows
+above 250 arrive (393 served, median 460 kg), and the 2,746 rows whose table factor the
+screen refuses (the 682.00) stay withheld, as #2138 keeps that factor refused (DECISIONS
+A9). The harvest side still refuses every =Ox-Cart= factor above 250.
+
+The sale fit (Q2210-3, ruling 2026-12-21): the 106 sales whose own shelled/unshelled answer
+other households' prices overrule (=sale-basis-from-price-overrule= 4,
+=contradiction-price-harvest= 102) are classified =suspect-lot= for this fit only
+(=_fit_sales.SALE_DONOR_CLASSES=) and train nothing.  Admitted sales 38,962 -> 38,856; 71 of
+them (=Groundnut= shelled, mostly =50 kg Bag=) lose their price, because nothing else
+supports their cell.  No sale here lacks a unit to borrow (4 have none at all). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
 ** Found while doing this, NOT fixed: Cassava is missing from 2016-17 and 2019-20 (GH #869)
 
 =crop_production= has 1,650 Cassava rows in 2010-11 and 387 in 2013-14, and

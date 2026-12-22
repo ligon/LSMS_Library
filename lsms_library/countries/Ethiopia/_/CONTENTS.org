@@ -6184,3 +6184,34 @@ of the 3,643 left out have no =Unit_sold= (2013-14 2,026, 2015-16 736, 2021-22
 borrow the harvest =u=.  Why 2013-14 holds most of them is not examined here.
 The other 41 have no positive value.  Nothing served changes.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the borrowed unit; catch-all units off the rung (GH #2210, #1559)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): of the 3,602 sales
+with no unit above, 3,458 borrow their row's harvest unit (2013-14 1,998, 2015-16 727,
+2021-22 390, 2018-19 334, 2011-12 9) and 144 have none to borrow.  *None of the 3,458 is
+admitted*: each has a value and no positive quantity, so it trains nothing; 429 of them now
+get a price per reported unit for the unit they borrowed.  Admitted sales stay 14,961; no
+majority cell, no tie.  With the Ethiopia follow-up (issue 1959, branch
+=sweep/ethiopia-followup-20261221=) merged, which serves the sale's own quantity in its own
+unit (=sale-quantity-in-sale-unit=), the borrowed sales fall to 10 and 18,498 sales enter
+the fit as observations; its four new sale keys are reviewed own evidence in the sale fit's
+drift test.
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured: the rung refuses 258 =Other (Specify)= rows
+that it served before, so it serves 11,096 -> 10,838 rows, and with the shipped table 1,600
+-> 1,342. Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

@@ -6633,3 +6633,25 @@ those crops' admitted sales in sized units, 1,391 state a mass and 49 a volume
 sales get no price at all, not even a price per reported unit.  Of the eight
 countries fitted, Uganda is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).  Nothing served changes.
 Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension decides (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 18,481 sales; priced
+10,668 -> 18,414 (+7,746); admitted 10,654 -> 18,335. The majority rule names a dimension in
+all 8 cells the entry above left with none, 7,702 sales, and leaves no tie: =Maize= 2,743,
+=Yam--roots= 1,866, =Cassava--roots= 1,185, =Guinea corn/sorghum= 896, =Soya beans= 499,
+=Kola nut= 252 and =Onions= 67 to kg, and =Palm oil= 194 to litres (11 sized sales in kg, 40
+in litres). Borrowed units: 114 sales (2011Q1 94, 2013Q1 19, 2016Q1 1), 49 admitted; 36 have
+no unit to borrow.  Against the fit without them, the 30 that compare (2011Q1) give a median
+ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% household holdout
+puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
+before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
+=kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

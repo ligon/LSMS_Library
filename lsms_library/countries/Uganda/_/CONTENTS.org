@@ -8695,3 +8695,49 @@ every wave: 53,861 positive sales, 35,654 admitted, from 3,787 sellers.  Of the
   countries fitted, Nigeria is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).
 - 66 have no positive value and 53 no positive quantity.
 Nothing served changes.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension and the borrowed unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+*This overrides, for the sale fit, the 2010-11 caution above* ("a consumer must never read
+the NA as "sold in the harvest unit""). The evidence on both sides is below; the ruling
+stands, and Q2210-2b in the ledger asks whether the borrowed sales should train or only be
+priced.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 53,861 sales; priced
+(a native price per reported unit) 35,734 -> 52,937 (+17,411, -208); admitted 35,654 ->
+52,808. The majority rule alone adds 11,259 priced sales in 93 crop-form cells (=Matoke=
+fresh 6,487 to kg, =Banana Beer= fresh 1,202 to kg, =Sweet Bananas= fresh 826 to *litres*:
+its sized sales are 1 in kg and 3 =Tin (Debe) (20 lts)=, one of them borrowed), borrowing
+alone 8,820. Ties: 4 cells, 236 sales.  One is =Banana Beer= =unknown_condition=, where a
+recorded =Sack (100 kgs)= now ties with a borrowed =Jerrican (10 lts)=, so 208 of its
+unsized sales lose the kg price base gave them.
+
+Borrowed: 9,121 sales, 8,983 admitted.  2005-06 6,834 of the wave's 6,867 sales (the other
+33 have no harvest unit either), because its form asks the sale in no unit of its own
+(=FARM_CROP_COLMAPS=: "Unit_sold is NA, and a sold-unit consumer falls back to =u=");
+2010-11 1,605 (the season-A gap in the coverage table above); 2013-14 211, 2018-19 206,
+2009-10 170, 2015-16 70, 2011-12 24, 2019-20 1. 581 sales have no unit to borrow.
+
+The borrowed unit against prices: each borrowed sale's own price per unit over the fit's
+price for that unit with every borrowed sale kept out of training.  1,138 compare (2005-06's
+cannot: without them that wave has no fit): median ratio 0.86, 28.7% within 1.25x, 68%
+within 2x; 2010-11 alone (938) 0.80, 26.5%, 67%. In the fit under the rulings a seeded 10%
+household holdout puts 38.6% of 3,178 held-out recorded sales and 37.7% of 552 held-out
+borrowed ones within 1.25x (38.9% of 2,576 before the rulings), but there the borrowed sales
+are judged against a fit they help train.  Against a fit without them a borrowed unit prices
+worse than a recorded one, and low in 2010-11, as it would if some of those sales were in a
+smaller unit than the harvest.  The section above found =Unit_sold == u= on 96.1% of the
+rows that know both, which is the case for borrowing.
+
+The sold side (Q2138-1): =transformations.sold_kg_factors= shows the refused =KgFactor_sold=
+per row: 11, all 2015-16 and =above_max= (=Sack (100 kgs)= 5, =Sack (50 kgs)= 3, =Sack (120
+kgs)= 2, =Bunch (Big)= 1; 328 to 150,000). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
