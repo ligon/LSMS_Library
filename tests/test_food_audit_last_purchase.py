@@ -72,6 +72,18 @@ def _frame():
     # 30-40: the large-packet cell of the same product: eleven reports at 5,000.
     rows += [_row(60 + k, 16, cons=(129, 3), last=(129, 3), bill=5_000, grappe=6)
              for k in range(11)]
+    rows += [
+        # 41: a kg purchase of rice in row 1's cluster that is NOT recent (bought
+        # over 30 days ago): no peer.  As a peer it would move row 1's
+        # peer_measure_price from 450 to 460 and its peer_households to 3.
+        _row(12, 3, count=1, bill=100_000, recency=4),
+        # 42: a recent kg purchase of rice in that cluster, but in a size: no
+        # peer either (the kilogram peer is size-free).
+        _row(13, 3, last=(100, 2), count=1, bill=100_000),
+        # 43: a paid large-packet report above XOF 1 that is NOT recent: no
+        # reference for its cell, which keeps eleven reports (issue 2150, N1).
+        _row(71, 16, cons=(129, 3), last=(129, 3), bill=5_000, grappe=6, recency=4),
+    ]
     return pd.DataFrame(rows)
 
 
@@ -145,6 +157,20 @@ def test_a_count_equal_to_the_marking_is_set_beside_its_peers(screened):
     assert pd.isna(r.peer_households[0]) and np.isnan(r.peer_measure_price[0])
 
 
+def test_peers_and_references_are_recent_and_peers_size_free(screened):
+    """Issue 2150, N1: the three terms no test held.  A peer kg purchase must
+    be recent and size-free (food_audit.py, ``eligible``); a reference for
+    ``cell_unit_value`` must be recent (``reference``)."""
+    _, out = screened
+    r = out.rows
+    assert r.paid[41] and not r.recent[41]
+    assert r.paid[42] and r.recent[42] and r.s07bq07c[42] == 2
+    hit = r.loc[1]
+    assert hit.peer_measure_price == pytest.approx(450) and hit.peer_households == 2
+    assert r.paid[43] and not r.recent[43]
+    assert r.cell_reports[43] == 11 and r.cell_unit_value[43] == 5_000
+
+
 def test_a_volume_marking_is_compared_with_litres(screened):
     _, out = screened
     hit = out.rows.loc[27]
@@ -199,7 +225,9 @@ def test_the_summary_counts_each_flag_and_what_it_judged(screened):
     paid = int(out.rows.paid.sum())
     assert s.loc['count_equals_marking', ['judged', 'rows', 'households']].tolist() == [3, 2, 2]
     assert s.loc['low_unit_value', ['judged', 'rows']].tolist() == [paid, 2]
-    assert s.loc['high_unit_value', ['judged', 'rows']].tolist() == [23, 1]
+    # 12 medium and 12 large packets in a supported cell (row 43 is judged
+    # against the large cell, though it is no reference for it).
+    assert s.loc['high_unit_value', ['judged', 'rows']].tolist() == [24, 1]
     assert s.loc['cut_switch', ['rows', 'with_remainder', 'valued_876']].tolist() == [2, 2, 0]
     assert s.loc['both_heaps', 'rows'] == 1
     # Nothing marked in a printed measure: nothing judged, which is not "none found".
@@ -233,6 +261,51 @@ def test_bad_arguments_are_refused():
         with pytest.raises(ValueError):
             _synthetic(**kwargs)
     assert set(SECTION_7B_COLUMNS) <= set(frame.columns)
+
+
+def _section_7b_waves():
+    """``(country, wave)`` of every EHCVM wave whose food_acquired reads a
+    section 7B file, found from the config tree alone."""
+    from lsms_library.ehcvm import EHCVM_COUNTRIES
+    from lsms_library.paths import countries_root
+
+    out = []
+    for country in EHCVM_COUNTRIES:
+        for info in sorted((countries_root() / country).glob('*/_/data_info.yml')):
+            if 's07b_' in info.read_text(encoding='utf-8'):
+                out.append((country, info.parent.parent.name))
+    return out
+
+
+@pytest.mark.parametrize('country,wave', _section_7b_waves())
+def test_section_7b_unit_bindings_are_the_plain_columns(country, wave):
+    """Issue 2150, N2: ``section_7b_unit_labels`` replays only the formatter step
+    of the build's column mapping, so it agrees with the build only while each
+    unit myvar is bound to its own column by a plain string: no inline
+    ``mapping:`` dict, no categorical-table list, no other column.  A file entry
+    may override index variables, never these."""
+    from lsms_library.country import Country
+    from lsms_library.food_audit import UNIT_LABEL_COLUMNS, _section_7b_files
+
+    assert _section_7b_files(country, wave), (country, wave)
+    spec = Country(country)[wave].resources['food_acquired']
+    myvars = spec['myvars']
+    for column, myvar in UNIT_LABEL_COLUMNS.items():
+        assert myvars.get(myvar) == column, (country, wave, myvar, myvars.get(myvar))
+        assert myvar not in (spec.get('idxvars') or {}), (country, wave, myvar)
+    files = spec['file'] if isinstance(spec['file'], list) else [spec['file']]
+    for entry in files:
+        if isinstance(entry, dict):
+            for override in entry.values():
+                assert not set(UNIT_LABEL_COLUMNS.values()) & set(override or {}), (
+                    country, wave, entry)
+
+
+def test_section_7b_waves_cover_every_ehcvm_country():
+    assert {c for c, _ in _section_7b_waves()} >= {
+        'Benin', 'Burkina_Faso', 'CotedIvoire', 'Guinea-Bissau', 'Mali', 'Niger',
+        'Senegal', 'Togo'}
+    assert len(_section_7b_waves()) == 16
 
 
 def _table():
@@ -270,7 +343,6 @@ def test_a_unit_weight_cell_with_several_scales():
     with pytest.raises(ValueError):
         unit_weight_spread(table, product='codpr', unit='uniteID', size='tailleID',
                            weight='poids_moyen', min_ratio=1)
-
 
 
 def test_a_unit_weight_table_with_years_is_read_at_its_latest_year():
@@ -481,6 +553,7 @@ def test_niger_unit_weights_are_read_at_the_latest_year():
     assert cell.rows == 1 and cell.median_g == 1_125 and cell.served_kg == pytest.approx(1.125)
     assert spread.loc[(1, 100, 0), 'rows'] == 2
     assert spread.loc[(1, 100, 0), 'median_g'] == 995
+
 
 def test_the_eligibility_rule_keeps_the_two_heaps_apart():
     """#876 compares unit labels (or codes, where a label carries one); the bone-in

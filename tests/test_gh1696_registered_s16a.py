@@ -16,6 +16,7 @@ import yaml
 import lsms_library as ll
 from lsms_library import _parcel_operand as proof
 from lsms_library import local_tools as lt
+from lsms_library import country as country_module
 from lsms_library.paths import countries_root, data_root
 
 CHECKOUT = Path(__file__).resolve().parents[1]
@@ -128,8 +129,9 @@ def _public_scope(country, wave, selected, household):
         # Stock script outputs are produced above. Stamp this test artifact so
         # ordinary Country can exercise straight Wave reuse in a subprocess-
         # free lane without the fixture address override leaking to prod.
-        lt.to_parquet(frame, path, absolute_path=True,
-                      cache_hash=current[wave]._input_hash(table))
+        with country_module._launch_wave_stamp(current[wave], table):  # GH #2079
+            lt.to_parquet(frame, path, absolute_path=True,
+                          cache_hash=current[wave]._input_hash(table))
         assert getattr(current[wave], table)().attrs[proof._BOUND_WAVE_ATTR] == expected
         normal = getattr(current, table)(waves=[wave])
         public = normal.attrs[proof.ATTRS_KEY][country][wave]

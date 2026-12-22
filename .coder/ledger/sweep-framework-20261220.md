@@ -1,0 +1,956 @@
+# Prior-Art Ledger — sweep/framework-20261220 (framework owner, ISA backlog sweep)
+
+> Per-task ledger for the framework lane of the 2026-12-20 ISA backlog sweep.
+> Inherits `STANDING.md` §0; cites `CLAUDE.md` (= `AGENTS.md`, a symlink) and
+> `lsms_library/data_info.yml` rather than re-copying them.
+> Brief: `/global/scratch/users/ligon/tmp/sue-compute/tasks/lane-framework-20261220.md`
+> (lane) and `lane-country-common-20261220.md` (common rules).
+
+**Search tier used:** ripgrep + git (floor). The `gitnexus` MCP server did not
+connect this session (CONNECTION_CLOSED); per CLAUDE.md "Code intelligence", every
+symbol edited below had its call sites swept with `rg` first, and the blast radius
+is stated per item.
+
+**Base:** GitHub development `04325397a` (PR #2180 merged).  Branch
+`sweep/framework-20261220`, worktree `/local/job43405246/wt2/framework`.
+Compute: Slurm job 43587494 (n0150), at most 12 CPUs and 60G, private data roots
+under `/local/job43587494/data/fw-*`; scripts in
+`/global/scratch/users/ligon/tmp/sue-compute/scripts-framework/`, durable output
+in `/global/scratch/users/ligon/tmp/sue-compute/out/fw-*`.
+
+## §1 Task, restated
+
+Resolve the framework lane's queue (cross-country read path, diagnostics, the
+data-access layer, the audit harness and tests), one commit per issue, in four
+groups: (1) tests / docs / the audit harness, (2) the read path, (3) report-only
+diagnostics, (4) re-warms, LAST, so the coordinator can split them into their own
+PR for one release.  Groups 1-3 are expected to move 0 cache hashes; each is
+probed base-against-head with a positive control.  Tracker drafts only for #1971,
+#2114 and #1983.
+
+## §2 Existing machinery (this task's area)
+
+Per item, below (§7 onward).  The repo-wide rows of `STANDING.md` §2 apply,
+in particular `get_dataframe` / `to_parquet` (the sanctioned reader and writer)
+and `Wave._input_hash` / `Country._table_cache_hash` (the hash gates).
+
+## §3 Definitions & conventions in force
+
+- "A Failure Must Not Read as Absence" (CLAUDE.md, GH #1546): a handler that
+  catches a builtin cannot tell absence from refusal.  Governs #2157.
+- Derived values are first-class (CLAUDE.md "Derived Values"); a valuation that
+  reuses an estimate is disclosed, not withheld, unless a ruling says so (#2084).
+- Read-path edits are free only where the callable is in
+  `_build_registry._EXCLUDED_CALLABLES` or reached by no fingerprint; `to_parquet`
+  and `get_dataframe` are DELIBERATELY fingerprinted (CLAUDE.md, #1983/#2155:
+  any edit is a corpus-wide cold re-warm).
+- Canonical `household_roster.Age` is `float` (`data_info.yml`, "so DOB-derived
+  fractional ages survive"); governs #2057.
+
+## §4 Invariants & assumptions
+
+- `countries_root()` is read-only at runtime (#803/#914/#831); governs #2024.
+- `data_access` reaches no build fingerprint (#917); verified per item by probe.
+- Shared framework files are edited minimally; other lanes' hunks
+  (`roster_to_characteristics`, `valuation_support`, `ehcvm.py`, the
+  `plot_labor` block of `data_info.yml`) are not touched.
+
+## §5 Reuse decision
+
+Per item, below.
+
+## §6 Open questions for the human
+
+- **Q-2104 (additive Price recompute).** Where a frame holds any duplicate
+  key, the additive collapse (`Country._normalize_dataframe_index`, per wave;
+  `Feature._collapse_duplicate_index`) re-derives Price = Expenditure /
+  Quantity on EVERY row of that frame: a recorded quote becomes a unit value
+  and a blank quote is filled.  Options: (a) leave it, disclosed (done: the
+  note and the tests pin it); (b) recompute only on the summed groups, keep
+  every other row's recorded value or blank; (c) blank Price on the summed
+  groups (a sum of quotes is no quote) and keep the rest.  (b) and (c) move
+  served values and, through `_normalize_dataframe_index`, every fingerprint:
+  a corpus-wide cold re-warm.  Recommendation: (c) — a summed row has no
+  single recorded price, and a unit value is already served by
+  `food_prices(units='unitvalue')`.  Census of the frames it reaches: below
+  in the #2104 section.
+- **Q-2057 (fractional Age).** `data_info.yml` declares `Age: float` to keep
+  DOB precision, but 29 countries' `Age: int` rounded it first; the fix
+  serves the fractions, which moves `household_characteristics` brackets
+  (the issue measured 15,563 bracket crossings and 65 household sizes in 8
+  EHCVM rounds).  Correction (as the triage recommends) or an announced
+  served-value change?  The commit treats it as a correction; the
+  per-country measurement is in the #2057 section.
+  **2026-12-21 note (PR #2213 review, finding 5): no longer open.**
+  Confirmed a correction (maintainer, 2026-12-20, DECISIONS.org G11: "ship
+  it").  The code at `5569ab5b8` is unchanged by the ruling; the dated
+  per-country CONTENTS.org notes follow in the group-4 PR.
+- **Q-2084 (prior-estimate donors in the non-purchase rungs).** #2147
+  withholds them from the purchase-gap rung; `median_price` and `own_price`
+  still use them, now reported (`valuation_prior_donors`).  Options: (a)
+  leave them, reported (done); (b) withhold them from both rungs too, by the
+  same predicate (`_purchase_gap_donors`), so a non-purchase is never priced
+  from an estimate; (c) (b) as an opt-in.  (b) moves served
+  `food_expenditures(valuation=...)` values in every country that registers
+  such a purchase; read-path, so no hash moves.  Census: the #2084 section.
+  Recommendation: (b), for one donor rule across the three rungs.
+  **2026-12-21 note (PR #2213 review, finding 5): no longer open.**  Ruled
+  (b) (maintainer, 2026-12-20, DECISIONS.org G11: "withhold the estimated
+  donors in every rung") and built in `5569ab5b8` (the cherry-pick of
+  `a44b3d64d`); what it moves is in the dated note at the head of the #2084
+  section.  At `5569ab5b8` that is the `Derivation` half of the gap rung's
+  donor rule only: a purchase whose quantity Site Q flags still prices
+  produced and gifted rows through `median_price` and `own_price`, where
+  `purchase_gap_median` withholds it.  The Site Q half was ruled in the
+  same day (the full donor rule) and follows in the group-4 PR, which
+  corrects the figures it moves.
+- **Q-2012 (object columns at the writer).** See the #2012 section (Group 4):
+  whether the writer should also store an all-number object column as a
+  number (the #2083 second instance), against the #2031 triage's preference
+  for per-column typing over rebinding at the writer.
+
+---
+
+## Item log
+
+(One section per issue, in commit order.)
+
+### #2162 — purchase-gap rung after #2154 (Group 1, tests + docs)
+
+- **Reconcile.** Open; nothing on development since `af21638a8` touched these
+  lines (re-anchored: the registry entry `lsms_library/derivations.yml:132-146`,
+  `AGENTS.md:738`, the `_valuation_geo` call `country.py:11477`, the D comment
+  `transformations.py:4382`).
+- **Idiosyncrasy.** EHCVM `vague` is a sample split, each grappe in one vague
+  (`Burkina_Faso/_/CONTENTS.org:206-233`); Burkina Faso 2021-22 holds two catalog
+  entries (panel + cross-section, GH #1276 `subdir=`), each with `vague` 1 and 2,
+  which is why it is the sixth two-pass round the registry text left out.
+- **Done.** A: registry text, AGENTS.md and the 2147 ledger say six rounds,
+  71,727 of 112,261 (63.9%), Burkina 2021-22 16,433 of 22,555 (72.9%) (the
+  issue's figures; not re-measured here, they are the #2154 review's). D: the
+  comment now says what `median_price` does NOT report (the qualifier-only
+  District loss).  E, F: ledger corrected in place, each marked
+  `[corrected 2026-12-20, issue 2162]`.  B: `TestCountryPathLadderWording`, a
+  stub Country with the REAL `_valuation_geo` and a Region-only
+  `cluster_features`, reads the gap wording.  C: two clusters with a null Region.
+  G: every `withheld` key, both values served, never donates.
+- **Not done (option, not required).** D's alternative, a gap-ladder warning for
+  the qualifier-only District loss in a combined call, is not built: the comment
+  correction satisfies D.
+
+### #2150 — food_audit 7B screens: untested rules and the column-mapping replay (Group 1)
+
+- **Reconcile.** Open.  #2155 added `missing_codes=False` to the two reads of
+  `section_7b_unit_labels` / `last_purchase_screen` (`food_audit.py:766, 800` at
+  base); nothing else moved.  Re-anchored: `eligible` `food_audit.py:688`,
+  `reference` `:703`, the docstring nit `:604`, the PEP 8 nit `:819-821`.
+- **Idiosyncrasy.** EHCVM section 7B carries a 7-day consumption grid and ONE
+  last purchase up to 30 days old (`s07bq06` recency codes 1-3 = yesterday / 7 /
+  30 days; `Burkina_Faso/_/CONTENTS.org:528`, GH #876); the screens' `recent`
+  terms exist because an older purchase is not evidence about the same week.
+  Burkina 2021-22 is the one wave with two section 7B files (panel and
+  cross-section), which is why 16 waves hold 17 files.
+- **Done.** N1: three rows in `_frame()` (a non-recent kg peer, a sized kg peer, a
+  non-recent reference) and `test_peers_and_references_are_recent_and_peers_size_free`;
+  the summary pin `high_unit_value judged` moves 23 -> 24 because row 43 is paid
+  and in a supported cell (it is judged, but is no reference).  N2 (tests only,
+  as the brief allows): `test_section_7b_unit_bindings_are_the_plain_columns`,
+  over all 16 section-7B waves, pins each unit myvar to its own column by a plain
+  string and refuses a per-file override of it, so the formatter-only replay
+  cannot drift from the build unnoticed.  Nits: the `:604` docstring (code 101
+  has no value label in Burkina 2018-19 or Togo 2018), PEP 8 at `food_audit.py`
+  `:820` and the test file's `:276` and `:474`, the Burkina CONTENTS 49.99999412.
+- **Not done.** The wrong merge-commit message of `c09c5ea38` ("No file overlaps
+  this branch") is a published message; it is not rewritten (recorded here).
+  Reading the bindings from `Wave.column_mapping` instead of pinning them would
+  edit `food_audit.py`'s logic; the pin is the tests-only half the brief allows.
+
+### #1966 — subprocess key comparisons start from fresh fingerprint memos (Group 1, item 1 only)
+
+- **Reconcile.** Open, three items.  Brief scope: item 1.  `f3b65f150` (#1980) had
+  put the fixture on `test_gh1288_uganda_livestock_source_module.py`; four files
+  carried it at base.
+- **Finding that narrows the issue.** A static census (`ast`, every `tests/*.py`)
+  of test functions and fixtures that BOTH launch a real child (or re-install
+  `REAL_RUN` into the library) AND compute a cache key in the parent finds 20, of
+  which 4 had the fixture.  The issue's Mali 2018, Malawi 2016 and Uganda 2015
+  named-source tests are NOT among them: they compute every key in their child
+  (`def child(...)`, run as `python -B __file__ ...`), so no parent memo enters
+  the comparison and the fixture cannot help them.  Their recorded failures were
+  subprocess timeouts (75 s), the #2092 family, not a key mismatch.  The
+  Tanzania `plot_features` module test (`:127`, the issue's lead case) IS a
+  parent-vs-child comparison.
+- **Idiosyncrasy.** Tanzania's script-path tables (named-source `plot_features`,
+  `shocks`, the 2008-15 multi-round folder) are built by `make` children; that is
+  why most of the flagged tests are Tanzania fixtures (`Tanzania/_/CONTENTS.org`,
+  `materialize: make`).
+- **Done.** `fresh_process_fingerprints` on the 16 missing functions (9 in
+  `native_original_contract` through its autouse fixture, placed after `model`
+  so it clears the memos `model`'s IO stubs could leave; the rest first in the
+  signature, so it is set up before any key-computing fixture).
+  `test_uganda_crop_condition.py`'s MODULE-scoped build fixture calls
+  `_build_registry.clear_caches()` itself (hypothesis, not reproduced: the
+  function-scoped fixture cannot serve a module fixture).  New
+  `tests/test_gh1966_subprocess_key_fixture.py`: the detector, a known-set check
+  (so it cannot pass vacuously), the rule, and four synthetic modules.
+- **Not done (split).** Item 2 (the one-off make-child abort, watch only) and
+  item 3 (the child's stderr tail on `CalledProcessError`): see the residual draft
+  in the PR body.  The optional self-diagnosis (recompute after `clear_caches` on
+  a mismatch) is not built.
+
+### #1970 — audit harness: route the batch-4 and #1983 warnings by type, drain the attrs (Group 1)
+
+- **Reconcile.** Open.  At base `scan.py:253-258` has no `ReportedKgFactorPriceWarning`
+  row; no `FoodExpenditureCoverageWarning`, `SuspectCodeWarning`,
+  `food_expenditure_coverage`, `units_unavailable`, `labels_ambiguous` or
+  `missing_codes` anywhere in `scan.py`.  `labels_unavailable` IS drained
+  (`scan.py:1685, 1841`, #1986), so item 3 narrows as the triage says.
+- **Idiosyncrasy.** The #828 coverage warning is one aggregated message per call
+  naming `"<Country> <wave> <role>: n"`, a form `_country_pattern` does not
+  attribute, so a Feature-level warning lands `country: null`; the per-country
+  record is the attrs drain.  The #828 reviewed scope is keyed by served `t`
+  (`_food_expenditure_coverage._REVIEWED_SOURCES`: EHCVM x6, Ethiopia, Malawi,
+  Mali 2014-15, Nigeria, Tanzania).
+- **Done.** Typed routes: `reported_kg_factor_price` (ahead of its parent),
+  `suspect_code` (ledger family; table from the message prefix), and a new
+  disclosure family `food_expenditure_coverage` / `labels_ambiguous`
+  (`expected: true`) / `value_label`.  Drains, counts only: Phase 1a
+  `missing_codes_report` (`warn` only where tier-C cells were counted); Phase 2
+  `food_expenditure_coverage_report`, `labels_ambiguous_report` (no example
+  dict), `units_unavailable` (consumes Feature's one matching aggregated warning,
+  as `labels_unavailable` does).  README route list and fingerprint-migration
+  row.  `tests/test_gh1970_feature_audit_routing.py`.
+- **Not done.** `LabelPassThroughWarning` / `labels_unmatched` still land as
+  `runtime_warning`; not asked by the issue, a one-row follow-up.  The
+  `food_purchase_coverage` attrs (#2147) are not drained.
+
+### #2039 — audit harness: a blanked cell grades the same cold and replayed (Group 1)
+
+- **Reconcile.** Open.  Base `scan.py:287-294` classifies by warning class;
+  `_REPORT_CHECKS['grain']` grades every grain report B (`scan.py:582-586`).  The
+  library classes are pinned (`tests/test_gh868_reduce_to_agreed_ledger.py:99,
+  403-405, 434-435`), so the fix is harness-side, as the triage says; a library
+  replay class would move every hash (`_replay_grain_audit` is fingerprinted).
+- **Idiosyncrasy.** Uganda's `cluster_features` hook hands the household frame to
+  `reduce_to_agreed(on_conflict='na')` (`uganda.py:370`; `Uganda/_/CONTENTS.org`
+  GH #868 entry): the `market='Region'` path of the issue.  Mali uses the same
+  reducer (`mali.py:852, 860`; `Mali/2017-18/_/crop_production.py:211`).
+- **Done.** `_typed_warning_finding` reroutes a `GrainCollapseWarning` that opens
+  with `_format_grain_report`'s fixed `cells_blanked` phrase to `grain_conflict`;
+  both paths carry `metrics {"table", "kind": "cells_blanked"}`.
+  `_attribute_blanked` gives a cold finding the (country, table) of the
+  `cells_blanked` report filed during the same build (ids snapshotted before the
+  build), else that country's reports already in the ledger; only when they name
+  one pair.  The ledger drain grades `cells_blanked` as `grain_conflict_report` C.
+  Destructive collapses unchanged (B).  `tests/test_gh2039_audit_blanked_cell_grade.py`
+  (the issue's synthetic frame, both paths, drain, row loss, ambiguity, phase 1a).
+
+### #2145 — the CI wrapper publishes a failing test's line and exception class (Group 1)
+
+- **Reconcile.** Open.  The one failure (run 49933482360 attempt 1) passed on
+  rerun; the issue's option 2 is the actionable half.  Brief: no credentialed
+  replay (option 1 is not attempted; it needs credentials and the exact xdist
+  file order).
+- **Idiosyncrasy.** The data suite runs `pytest -n 2 --dist=loadfile --tb=short
+  --assert=plain` (`pr-data-validation.yml:322-325`), so a failure's JUnit text
+  is the SHORT trace: `path:N: in func` lines and an `E   Name: message` block;
+  the long-style `path:N: Name` crash line never appears there.  Both forms are
+  parsed; the message head is the last resort.
+- **Done.** `_junit_failure_report` (the old `_junit_failure_locations` keeps its
+  contract and now wraps it): per mapped failing case, the deepest line of the
+  checked-in test file in the trace (published only if within the committed
+  blob's length) and the exception class (published only if builtin, pytest's
+  `Failed`, a standard-library `module.Name` imported by the wrapper, or a class
+  the revision's `*.py` define, via `git grep` at the fixed revision, at most 8
+  lookups).  New line `junit <outcome> <file>::<function> line=N exception=Name
+  count=k`, printed only when one of the two validated; it rides into the GitHub
+  notice.  `tests/test_gh2145_ci_failure_line_and_type.py` (8 parse cases, an
+  error in a method, the message head, the unchanged locations contract, and a
+  real pytest child through the wrapper).
+- **Not done.** The order-dependence reproduction (issue option 1): needs
+  credentials; with this line published, the next recurrence names the failing
+  assertion's line, which settles which of the issue's two candidate assertions
+  failed.
+
+### #2104 — `food_acquired.Price` is an optional survey field, not API-derived (Group 1)
+
+- **Reconcile.** Open; #2155 (merged) touched other `data_info.yml` tables only.
+  No general Price fill exists: `_finalize_result` (country.py:5702-6187)
+  writes no `Price` (pinned by AST).  Readers of `api_derived`:
+  `diagnostics._load_api_derived` / `_check_declared_columns` and
+  `tests/test_table_structure.py::test_declared_columns_present`.  No reader of
+  a canonical `optional` exists for this column.
+- **Idiosyncrasy (per declaring country).** Five schemes declare
+  `food_acquired.Price` (`Price: float`, required in their own scheme):
+  GhanaLSS, Guatemala, Nepal, Panama, Uganda.  Uganda's quote is a separate
+  question (`h15`-type market/farmgate price, `Uganda/_/data_scheme.yml:97-105`);
+  GhanaLSS 1991-92 / 1998-99 / 2012-13 purchases carry `Price = NaN` by
+  construction (`{wave}/_/food_acquired.py`), so its column is real but sparse;
+  Nepal has no microdata.  Malawi declares no Price and serves none.
+- **Done.** The entry is `optional: true` (was `api_derived: true`); the note
+  says what Price is, that nothing fills it, what absent and blank mean in the
+  `*price` modes, that the `*value` modes never read it, and the one read-time
+  recomputation (additive collapse).  Diagnostics' absent-column skip no longer
+  covers Price, so a country that DECLARES Price must serve it, as its own
+  scheme says.  **Measured on the base build (fw-base-f):** the four declaring
+  countries with data all serve the column (Uganda 356,836 rows, GhanaLSS
+  5,328,568, Guatemala 215,982, Panama 570,942: `cols` include `Price`), so no
+  served frame's `declared_columns_present` grade changes; Malawi
+  1,303,269 rows, no `Price` column (undeclared, so ungraded).
+- **Residual (not done), corrected by the node run of the first commit.** The
+  additive recompute (country.py:15032-15033, feature.py:929-930) re-derives
+  Price = Expenditure / Quantity on EVERY row of a frame that holds a
+  duplicate key, not only on the summed rows: the first test as written
+  (summed row only) failed on the node, `assert 5.0 == 7.0` for the
+  non-duplicated row h2, both routes.  So in such a frame a recorded quote is
+  replaced by a unit value and a blank quote is filled with one.  The note and
+  the tests now state and pin that (second #2104 commit); the census below
+  sizes it.  Changing it moves served values and, through
+  `_normalize_dataframe_index` (in every fingerprint), forces a corpus-wide
+  cold re-warm: §6 Q-2104.
+- **Environment, not the change:** `tests/test_table_structure.py::
+  TestCachePopulation::test_at_least_one_country_has_cached_data` fails in an
+  empty private data root by design ("No cached parquets found ... 456
+  declared pairs skipped"); it would fail identically at base.
+- Tests: `tests/test_gh2104_food_acquired_price_schema.py`.
+
+### #2092 — Uganda Make tests: profile, and child deadlines with headroom (Group 1, tests only)
+
+- **Reconcile.** Narrowed 2026-12-19 after PR #2170 (income child 150 -> 420 s).
+  Remaining: profile/reduce setup; the two sibling plot-leaf tests (75 s, 125 s).
+- **Idiosyncrasy.** Uganda's `income` is a `materialize: make` country builder
+  that consumes two library-managed siblings (`earnings`, `enterprise_income`,
+  `Uganda/_/Makefile`), built in a fresh private Make root each time
+  (`fresh_make_country`), each sibling's builder in turn running one
+  `prepare_make_waves` subprocess per wave.  The plot-leaf tests drive the
+  seven stock Uganda plot_features wave recipes (`{wave}/_/plot_features.py`).
+- **Profile** (step `fw-2092prof-1e732b6`, n0226, 2 CPUs, a cProfile
+  `sitecustomize` in every Python process, deadlines lifted in the clone
+  only).  Unprofiled serial durations: income `[absent]` 94.7 s, `[partial]`
+  78.1 s, seven-plot 75.2 s, 2015 plot_features 46.7 s, real-income 18.4 s.
+  Income `[absent]`: 20 Python processes; the child's 160 s (profiled) is
+  147 s waiting on subprocesses, two passes (cold; after sibling drift) of
+  `earnings` and `enterprise_income` builders (~31 s each, of which 13.4 s
+  `prepare_make_waves` = two per-wave children at ~6 s) plus `income.py`.
+  Seven-plot: 19 processes, slowest child `B-stale` 64 s (seven wave scripts
+  at 5-8 s).  2015: 7 processes, slowest child `cold A` 35 s.  A wave
+  process is ~4.8 s profiled, of which `import lsms_library` is 3.25 s and
+  **2.05 s of that is `cfe`** (`transformations.py:13 from cfe.df_utils import
+  use_indices`, which pulls in consumerdemands, ligonlibrary incl. its Google
+  API client, matplotlib.pyplot and scipy.stats), plus 0.7 s loading
+  Uganda's `missing_codes_tier_a.yml`.  The tests' own setup (synthetic CSVs,
+  sidecars) is milliseconds: **no avoidable test setup**; the cost is the
+  library's process fan-out times its import cost.
+- **Done (tests only).** The two sibling children get the income test's 420 s
+  (`CHILD_DEADLINE`), with the measured basis in a comment; every assertion
+  untouched.  `tests/test_gh2092_child_deadlines.py` pins every child in the
+  three files to a finite deadline in [300, 600) s.
+- **Not done (residual, framework).** Making `cfe` lazy would cut ~2 s from
+  every wave/country subprocess corpus-wide, but `use_indices` is also imported
+  at module level by `Uganda/_/uganda.py`, `Ethiopia/_/ethiopia.py` and
+  `Uganda/_/regions_are_markets.py`, so the Uganda tests gain nothing unless
+  those country modules change too (each a full country re-warm).  Draft
+  residual issue below.
+
+### #2157 — `_valuation_geo` degrades only for an absence (Group 2)
+
+- **Reconcile.** Open; the handler (`except Exception`) is unchanged at base.
+  PR #2154's review measured the hazard with a simulated `NullReadError`
+  (Niger national fills 6,626 -> 32,768; Burkina 5,103 -> 27,759).
+- **Idiosyncrasy.** GhanaSPS and Panama declare no `cluster_features` at all
+  (`Country.__getattr__` raises `AttributeError`), so for them the ladder is
+  `v` -> national by design; Benin and Togo build `cluster_features` through
+  `reduce_to_agreed(on_conflict='raise')`, so a conflict there is a
+  `GrainConflict`, a refusal, which the old handler turned into a coarser
+  price; Nepal declares `cluster_features` but holds no microdata.
+- **Done.** The handler catches `FileNotFoundError` (a source not held) and
+  an `AttributeError` from a country that does not declare the table; any
+  other exception, and an `AttributeError` from a declaring country,
+  propagates.  Tests updated where they pinned the old contract
+  (`test_own_production_valuation.py`: the stubs raised `RuntimeError` and
+  expected a degrade; now `FileNotFoundError` degrades, `RuntimeError` /
+  `KeyError` / `ValueError` raise; an undeclared table degrades and a declared
+  one's `AttributeError` raises.  `test_gh1906_feature_audit_harness.py`: a
+  `GrainConflict` now reaches `scan._build` as an error, still withheld).
+  `scan.py` comment updated.
+- **Census at base** (step `fw-census2157-base`, n0150, base code on the
+  warm base root `fw-base-f`; `_valuation_geo(waves, rungs=
+  'purchase_gap_median')` for every food country, all waves and each wave):
+  the handler fires only for GhanaSPS and Panama (`AttributeError`,
+  undeclared; unchanged by this commit) and Nepal all-waves
+  (`RuntimeError: Could not materialize Nepal/cluster_features`, no
+  microdata; now raises, and Nepal's `food_acquired` has no microdata either).
+  EthiopiaRHS 1989, Nepal per wave and Peru 1985/1990/1991 return an empty
+  frame (no rungs), not an exception: unchanged.  No served valuation moves.
+
+### #2038 — valuation keys keep exact identities; blank places do not pool (Group 2)
+
+- **Reconcile.** Open.  The 12-18 triage scoped it to `_geo_key_tokens`
+  ("treat blank strings as missing; no float round trip for integer codes").
+  Located the float round trip: `transformations._level_or_column` is defined
+  TWICE (lines ~3608 and ~5550); the later one, which wins at module level,
+  returns `Index.to_numpy()`, and a nullable `Int64` level holding a missing
+  value comes back float64 (verified, pandas 3.0.6: `[2**53, 2**53+1, 2**53,
+  NA]` -> `9.00719925e+15` twice; `astype(str)` spells it `'...992.0'`).
+- **Idiosyncrasy.** No country module is touched.  The served `v` / `u` / `j`
+  levels are strings in every food country measured at base, so the integer
+  half guards caller-supplied frames; the blank half bears on any served
+  geography label that is `''` (census below).  Tanzania 2014-15's genuine
+  null clusters (59 households, two candidate origin clusters, CONTENTS.org
+  under #323) are the issue's motivating case and keep their null handling.
+- **Done.** New `_key_values(df, name)` (exact Python objects for an
+  extension dtype, otherwise as before) replaces `_level_or_column` at the
+  valuation key sites only (`s`, `t`, `j`, `u`, `i` in `food_acquired_valued`
+  / `_own_price_rung` / `_household_codes`, `v` in `_median_price_rung` and
+  `_purchase_gap_ladder`, `j` in the purchase-gap cell); `_level_or_column`
+  itself is untouched (it sits in the kg-factor closure that
+  `framework_imports_fingerprint` folds for Ethiopia, GhanaLSS and Uganda).
+  New `_identified()` treats `''` / all-blank text as unidentified in
+  `_geo_key_tokens`, `_qualified_geo_tokens` (either half) and the two
+  "resolved to nothing" counts.  The strict xfail
+  `test_a_blank_geography_does_not_pool` now passes as a plain test; new
+  `tests/test_gh2038_valuation_key_identity.py` reproduces the issue's table
+  (Int64 u and v: 210 -> 120 and 300; `''` v: 210 -> 300).
+- **Follow-up commit (node run of the first).** 4 failures in
+  `tests/test_food_valuation_support.py::test_geography_checks_exact_cluster_before_join`:
+  the #1998 support diagnostic REFUSED an Int64 cluster key because the
+  ladder used to round it; the ladder is now exact, so the refusal no longer
+  fires.  Finished the job rather than keep a refusal for a fixed defect:
+  the geo join now reindexes an object copy of the map (an unmatched cluster
+  used to put a null in a numeric `Area` and pass it through float64, the
+  issue's "partial geography join" clause), and `food_audit.
+  _validate_ladder_keys` reads `tr._key_values`, what the ladder now reads.
+  Three support tests that pinned refusals now pin agreement with the text
+  spelling; a refusal remains where two values share one spelling (`1` and
+  `'1'`).
+- **Not done.** The issue's "integer and string spellings of a wave collide"
+  and "inconsistent period or currency metadata" clauses: `t` is served as
+  text corpus-wide, and the currency check is #1998's diagnostic; no code
+  change here.
+
+### #2057 — a country's `Age: int` no longer rounds the canonical float Age (Group 2)
+
+- **Reconcile.** Open; base `_enforce_declared_dtypes` rounds every `int`
+  column, then `_enforce_canonical_dtypes` casts `Age` to `Float64`.
+- **Audit (pure YAML, every `data_scheme.yml` against `data_info.yml`
+  Columns).** The only (table, column) where a country declares `int` or
+  `float` against a different canonical numeric type is `household_roster`
+  `Age`: 29 countries declare `int` (Armenia, Azerbaijan, Benin,
+  Burkina_Faso, Cambodia, China, CotedIvoire, Ethiopia, EthiopiaRHS,
+  GhanaLSS, Guinea-Bissau, India, Iraq, Kazakhstan, Kosovo, Liberia, Malawi,
+  Mali, Nepal, Niger, Nigeria, Senegal, Serbia and Montenegro, Serbia, South
+  Africa, Tanzania, Timor-Leste, Togo, Uganda).
+- **Idiosyncrasy.** The EHCVM rosters (Burkina Faso, Guinea-Bissau, Mali,
+  Niger, Senegal, Benin, Togo, CotedIvoire 2018-19) compute age from birth
+  components and the interview date, so their parquets hold fractions;
+  Uganda 2009-10 to 2011-12 hold whole years at the wave stage (the issue
+  measured no change there).
+- **Done.** In `_enforce_declared_dtypes`, a declared `int` on a column the
+  canonical schema declares `float` FOR THAT TABLE is cast to `Float64`
+  without rounding; any other `int` still rounds (an `Age` in another table,
+  `Generation`).  Stale docs corrected: CLAUDE.md (AGENTS.md) "Gotchas" bullet,
+  the `_finalize_result` comment and the `_enforce_canonical_dtypes`
+  docstring (both said canonical Age was int).  Cache: the function's callers
+  `_finalize_result` and `_empty_declared_frame` are in
+  `_EXCLUDED_CALLABLES` (triage); hash probe below.
+- **No build reads the served roster.** `rg '\.(household_roster|
+  household_characteristics)\(' lsms_library/countries lsms_library/*.py`:
+  only comments, docstrings, `demands.py`, `diagnostics.py` and
+  `visualizations.py`, none of them a build; so no parquet bakes the served
+  Age, and the 0-hash result is the whole cache cost.  No test pins a
+  household-characteristics count.
+- **Measured, cold, base against head** (base `fw-base-roster-root` on n0150,
+  head `fw-2057-14350ae` on n0226, both cold private roots; `household_roster`
+  and `household_characteristics` for the 29 declaring countries; Armenia
+  and Nepal hold no microdata, so 27 compared, 2,864,193 people).  In every
+  country the index, the null pattern and the dtype (`Float64`) are
+  identical, and every changed Age rounds back to the base value: the
+  rounding is the only change.  17 countries change nothing (Azerbaijan,
+  Cambodia, China, GhanaLSS, India, Iraq, Kazakhstan, Kosovo, Liberia,
+  Malawi, Nigeria, Serbia and Montenegro, Serbia, South Africa, Tanzania,
+  Timor-Leste, Uganda: whole years at the wave stage).  Ten change:
+
+  | country | people | Age changed | cross a bracket | cross 4 | newly under 1 | households: counts changed | size changed | added |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | Benin | 85,003 | 81,937 | 4,799 | 1,271 | 1,046 | 3,852 | 24 | 2 |
+  | Burkina_Faso | 197,768 | 79,379 | 4,931 | 1,330 | 1,370 | 3,893 | 28 | 0 |
+  | CotedIvoire | 176,279 | 105,969 | 6,061 | 1,845 | 1,758 | 4,992 | 60 | 0 |
+  | Ethiopia (2013-14 only) | 126,376 | 570 | 42 | 12 | 5 | 39 | 0 | 0 |
+  | EthiopiaRHS (1989-1999) | 51,574 | 15,304 | 1,162 | 315 | 496 | 861 | 0 | 0 |
+  | Guinea-Bissau | 84,340 | 68,304 | 4,159 | 1,068 | 881 | 3,234 | 12 | 1 |
+  | Mali | 220,732 | 55,781 | 3,437 | 969 | 1,083 | 2,128 | 6 | 0 |
+  | Niger (2018-19 only) | 121,956 | 10,085 | 712 | 245 | 293 | 592 | 2 | 0 |
+  | Senegal | 129,650 | 97,285 | 5,811 | 1,313 | 1,353 | 4,085 | 48 | 1 |
+  | Togo | 56,295 | 51,549 | 3,148 | 796 | 752 | 2,634 | 17 | 0 |
+  | **total** | 2,864,193 | **566,163** | **34,262** | 9,164 | 9,037 | **26,310** | **197** | **4** |
+
+  2026-12-21, PR #2213 round 3: development now carries PR #2222 (GH #2204,
+  the Ethiopian leap year and the `Miaziya` / `Nehassie` spellings), which
+  dates more ESS2 births.  The Ethiopia row is re-measured against it, cold:
+  development `5b50bfdea` (rounded) against PR #2213 merged with it
+  (`60c25cebb`).  Ethiopia's Age changed goes 533 -> 570, bracket crossings
+  41 -> 42 and households with changed counts 38 -> 39; the other Ethiopia
+  columns, and every other row, are as first measured (the other countries
+  were not re-run: #2222 changes only `calendars.py`, which only Ethiopia
+  2013-14's roster hook reads day by day).  The totals move by the same
+  amounts.  Against the same merged tree with `calendars.py` as it was
+  before #2222, #2222 itself moves 70 served Ethiopia ages (33 by -0.01
+  years, 37 newly dated) and 3 households (`03020501907018`,
+  `12030100107200` and `07120102802002`); rounded it moved 14 and 2.
+
+  "Households added" are households whose only counted member is a
+  zero-month infant (age < 1 now, 1 rounded), admitted by the `age < 1`
+  residence rule; no household is removed.  The issue's eight EHCVM rounds
+  reproduce exactly (e.g. Burkina 2018-19 33,353 and 2021-22 46,026 rounded,
+  4,931 bracket crossings; Guinea-Bissau 2018-19's one added household);
+  Benin, CotedIvoire, Togo, Senegal 2021-22, Ethiopia 2013-14 and EthiopiaRHS
+  are beyond its census.
+- **CONTENTS.org.** The ten moving countries belong to other lanes; no
+  country file is edited here (common rules: own files plus queued framework
+  files).  The served change is recorded here and in the PR body.
+- Tests: `tests/test_gh2057_fractional_age.py` (the 29-country census, the
+  issue's values, brackets, the table key, every declaring country's real
+  scheme entry, the zero-month infant and one-year-old), 601 passed with the
+  dtype-adjacent suites; M2057a (branch disabled) and M2057b (any-table
+  canonical lookup) killed.  Hash: 0 moved (step `fw-2057-14350ae`).
+- **Served-value change** (§6 Q-2057: the triage asks the maintainer to
+  confirm this is a correction, not an announced change, before release).
+
+### #2024 — offline `get_data_file` serves a tracked file's L1 blob (Group 2)
+
+- **Reconcile.** Open; nothing at base touches it.  `get_data_file`'s step 1
+  checks the cache copy and the config tree, then calls `permissions()`; the
+  L1 blob is read only inside the `dvc_readable` branch, after
+  `_ensure_dvc_pulled` (a remote GET when the blob is absent).  Offline, with
+  no readable remote, a held blob is reported as "No permissions available".
+- **Idiosyncrasy.** Two L1 layouts coexist (DVC 2 flat
+  `dvc-cache/ab/cdef...`, DVC 3 `dvc-cache/files/md5/ab/cdef...`), the blob is
+  named by its md5 with no suffix, and `get_dataframe` already reads either
+  layout straight from the sidecar (`local_tools._dvc_cache_path`) with no
+  permission check: the two readers disagreed about the same file (the
+  issue's `Ethiopia/2011-12/Data/sect5a_hh_w1.dta`).
+- **Done.** Step 1b, ordinary reads only (`populate_cache`, `_source_url`
+  and `_subdir` keep their acquisition route): `_copy_local_l1_blob` locates
+  the blob with `_dvc_cache_path` (sidecar parse plus two `stat`s: no
+  network, no lock), serves it only if its lexical path is one of the two
+  layouts under the L1 directory with 2 + 30 lower-case hex digits (a
+  sidecar md5 such as `'..' + /abs/path` otherwise resolves outside the cache:
+  test `test_a_sidecar_cannot_point_outside_the_cache`), and copies it to the
+  usual `data_root()` destination under its own name, through a
+  `.part` file renamed into place.  The blob is trusted by its content
+  address, as `get_dataframe` trusts it; it is not re-hashed (a re-hash would
+  cost a full read of each file).  A miss falls through to the unchanged
+  permission gate.  `_require_md5=True` was not used because the existing test doubles
+  of `_dvc_cache_path` (four in `test_gh763`, one each in `test_gh1276` and
+  `test_gh2110`) take positional arguments only; the
+  containment check covers the same hazard and also rejects their
+  non-cache fakes, so those tests keep exercising the remote route.
+- **Hash.** 0 of 559 / 2,345 / 45 / 38 (`fw-2024-9146ce9`), as #917 measured
+  for `data_access`.
+- Tests: `tests/test_gh2024_offline_l1_blob.py` (both layouts with the
+  permission gate, the S3 fetch, DVC and sockets all failing the test if
+  reached; the extension survives; no partial file; a missing blob, five bad
+  sidecars, a blob in another root, an untracked file and an acquisition all
+  reach the gate).
+
+### #2128 — `harvest_kg_factors` judges the SERVED factor against the label's stated mass (Group 3, report only)
+
+- **Reconcile.** Open.  At base `kg_survey_off_label` (#1436) judges only
+  the survey's own line total (`Quantity_kg`, layer `survey_kg`) against the
+  mass the unit's label states; a factor served by `reported`, `shipped`,
+  `survey_median` or `inferred` was never compared with the label.  The
+  Uganda rulings lane stopped U8 (#2129) on exactly this disagreement (46 of
+  138 2009-10 Q6d reports pass `_screen_reported_factors` while more than 10x
+  from the stated mass) and asks the maintainer whether to add a screen rule;
+  its branch adds no label-mass column or attr (`git diff
+  04325397a...origin/sweep/uganda-rulings-20261220 -- transformations.py`:
+  two `volume_as_mass` docstrings only), so nothing here duplicates it.  This
+  column is the measurement that question needs.
+- **Idiosyncrasy.** A unit label can state its own mass (`Sack (100 kgs)`,
+  `Basket (2 kg)`, `Gram`) while the ladder serves the row a factor from a
+  higher layer that contradicts it: Uganda's `Gram` beside a reported 100 kg
+  per unit (the issue: 14 of 22 Gram lines).  A volume label (`Litre`, `Tin
+  (20 lts)`) states no mass; an unsized container (`Sack`) states nothing.
+- **Done (reuse, no new rule).** The label's mass is
+  `_seeded_kg_factors(df, volume_as_mass=False)` (KNOWN_METRIC plus the
+  label parser, mass only, no declaration), the band and record are
+  `_survey_kg_off_label`'s (0.1x-10x, `{band, sized, low, high, by_wave}`)
+  plus `by_source`.  Three columns appended to the factors frame (`kg_label`,
+  `kg_label_ratio`, `kg_used_off_label`) and `attrs['kg_used_off_label']`.
+  Rows `survey_kg` serves are left to `kg_survey_off_label` (no row judged
+  twice); a missing-unit sentinel is not judged.  No factor, layer or served
+  quantity moves; the column-list pin in `tests/test_crop_kg_factor.py`
+  gains the three names.
+- **Census** (`fw-g3census2-f187d12`: one warm private root, base
+  `04325397a` then head with the three patches; 16 crop countries,
+  GhanaLSS has no `u`): the factor frame's original columns, the
+  `kg_per_unit` sum, the source counts, `kg_survey_off_label` and the whole
+  `harvest_kg` output are identical base and head in all 15.  332,496 rows
+  judged (a served factor beside a label stating a mass); 198 off the label,
+  all on the `reported` layer: Uganda 161 (137 low, 24 high: `Sack (100 kgs)`
+  74, `Sack (120 kgs)` 46, `Gram` 15, `Sack (50 kgs)` 13, ...), Burkina Faso
+  37 low (`Sac gros (100kg)` 32, `Sac moyen (50kg)` 5).  None elsewhere.
+- **Residuals (drafted below).** `harvest_kg` does not carry the factor
+  frame's attrs onto its output, so the record is reached through
+  `harvest_kg_factors`; Metrology does not surface it; a screen rule is the
+  Uganda lane's §6 question, not this item.  The issue's second count (raw
+  Q6d, 232 of 28,728 pairs) is about a factor the ladder does not serve:
+  since the Uganda lane's `7a0650200` (U8, ruling G5) 2009-10's Q6d is
+  `KgFactor_raw`, which no kg rung reads, and a static test there forbids a
+  rung naming it; judging it against the label needs its own diagnostic or
+  a ruling.
+
+### #2084 — `median_price` / `own_price` report donors whose amount is itself an estimate (Group 3, report only)
+
+> **2026-12-21 note (PR #2213 review, finding 5).**  This section records
+> the report-only commit `0cf0cb1c0`.  By ruling Q-2084 (b) (§6), the head
+> of this PR, `5569ab5b8`, **withholds** those donors from `median_price`
+> and `own_price` instead of only reporting them, and served values move.
+> Measured in step `fw-q2084b-de7cdc5` (warm private root;
+> `food_expenditures(basis='total', valuation=...)`): only Niger 2018-19
+> moves, the other 19 food countries are frame-equal (57 of 57 cells), and
+> Nepal and Peru build no food.  `median_price`: 1,224 rows (1,220
+> repriced, 4 left unvalued), XOF 480,650,241 -> 480,475,428.
+> `own_price`: 64 rows left unvalued, 432,023,069 -> 431,779,644.  Both:
+> 1,212 rows, 481,209,489 -> 480,836,674.  Hashes: 0 of 559 / 2,345 / 45 /
+> 38.  The record's fields are renamed, so the names below (`prior_rows`,
+> `prior_by_key`, `from_cell_with_prior`, `amount_from_cell_with_prior`,
+> `all_prior`) no longer exist.  At `5569ab5b8`,
+> `attrs['valuation_prior_donors']` holds `provenance`,
+> `non_donor_classes`, `donor_rows`, `withheld_rows`, `withheld_by_key`
+> and, per rung that ran, `{valued, from_cell_with_withheld,
+> amount_from_cell_with_withheld}`.  `all_prior` is gone because that rung
+> no longer prices such a row.  `valuation_support`'s
+> `donor_prior_assignments` keeps its name and counts the purchases
+> withheld from the group that priced the row.  The #2213 round-1 review
+> recounted Niger 2018-19 through `valuation_support`: 17,464 median-valued
+> rows, none priced from a group that holds an estimate (5,195 of 17,468
+> before), 5,191 priced from a group that lost one, and the four rows that
+> drew on 54 identical prices now use a national group of 214.  Purchases
+> whose quantity Site Q flags still donate to these two rungs at this
+> commit (§6 Q-2084).
+
+- **Reconcile.** Open.  #2147 keeps out of the purchase-gap donors every
+  purchase whose `Derivation` marks an amount estimated from other households,
+  a suspect lot or a withheld value (`PURCHASE_GAP_DONOR_CLASSES`,
+  `_purchase_gap_donors`).  The two non-purchase rungs still take every
+  usable purchase as a donor.
+- **Idiosyncrasy.** Several countries serve purchases whose `Expenditure` is
+  a registered estimate (Niger `flagged-purchase-local-median`, the EHCVM
+  7-day last-purchase value), so a produced or gifted row priced from them is
+  an estimate of an estimate, and nothing said so.
+- **Done (reuse).** The classification is `_purchase_gap_donors`, the same
+  predicate and classes the purchase-gap rung uses.  For each rung that ran,
+  `attrs['valuation_prior_donors']` = `{provenance, non_donor_classes,
+  donor_rows, prior_rows, prior_by_key, <rung>: {valued,
+  from_cell_with_prior, all_prior, amount_from_cell_with_prior}}`, counted on
+  the cell that priced each row (only usable donors count, so a prior
+  purchase with no unit value is not a donor); `provenance: 'unknown'` and
+  `None` counts without a `Derivation` column.  `valuation_support` gains
+  `donor_prior_assignments` (prior donors in the cell that priced the row).
+  `food_expenditures_from_acquired` carries the record.  No value moves;
+  withholding is §6 Q-2084.
+- **Census** (`fw-g3census2-f187d12`, 22 food countries,
+  `food_expenditures(basis='total', valuation=...)`): every frame identical
+  base and head (rows, fingerprint, sums).  Only Niger serves prior-estimate
+  purchases: 9,355 of 434,006 donor rows (each carries both
+  `flagged-purchase-local-median` and `computed-last-purchase-quantity`).
+  `median_price` values 32,550 rows, 5,195 from a cell holding one (41 from
+  a cell of nothing else), 7,596,324.1 FCFA; `own_price` values 1,305, all
+  64 from such a cell are from a cell of nothing else, 243,425 FCFA.  Eleven
+  countries report 0; eight carry no `Derivation` column in `food_acquired`
+  and report `provenance: 'unknown'` (Cambodia, Ethiopia, EthiopiaRHS,
+  GhanaSPS, Guatemala, Panama, Serbia, Uganda); Nepal (`cluster_features`)
+  and Peru (`food_acquired`) raise "no configured wave source or country
+  builder" base and head.
+- **A pin moved.** `test_purchase_gap_valuation.py::TestExistingRungsUnchanged`
+  pinned the attrs of an existing-rung call to three keys ("no new attrs
+  key"); it now names the fourth.
+
+### #2032 — `Feature`'s common-grain sum names the keys that paired across rows (Group 3, report only)
+
+- **Reconcile.** Open.  `_collapse_duplicate_index` sums the additive
+  measures after `_harmonize_country_frame` drops an undeclared level
+  (`visit`, `passage`); totals are right, but a group whose quantity came
+  from one row and amount from another becomes a pair no respondent gave.
+- **Idiosyncrasy.** Multi-visit food modules (Niger ECVMA passages, the
+  #1997 two passages) record a bill in one visit and a quantity in another.
+  Under `units='iu'` Feature keeps `visit` as a column and sums nothing, so
+  no record arises there.
+- **Done.** `attrs['common_grain_pairing']` on the collapsed country frame
+  (`groups_summed`, `quantity_with_amount_only`, `pair_with_partial`,
+  `by_wave`, the first 50 disjoint keys, `keys_truncated`, `levels`; absent
+  when no group had two rows), and on the `Feature` result as `{kept
+  country: record}`.  Totals, rows and values unchanged.
+- **Census** (`Feature('food_acquired')([c])`, 22 countries, base and head
+  identical frames): three countries sum groups.  Burkina Faso 161,266
+  groups summed, 27 pairing a quantity-only row with an amount-only row, 170
+  mixing a full pair with a partial row, all 2014; GhanaLSS 1,081,487, 0, 3
+  (2016-17); Niger 56,988, 0, 4 (2011-12 3, 2014-15 1).  No record elsewhere.
+- **A pin moved.** `test_gh1499_numeric_additive.py` pinned
+  `out.attrs == before.attrs` on the Feature route; it now excludes the new
+  key.
+
+## Verification (node runs; tests with `--dist=loadfile` and explicit `-n`)
+
+Hash probes, every item against `fw-hash-base` (base `04325397a`, 559
+`_table_cache_hash`, 2,345 `Wave._input_hash` (30 `None` both sides), 45
+`build_transforms_fingerprint`, 38 `framework_imports_fingerprint`): **0 moved
+of each, 0 errors**, for 2162, 2150, 1966, harness (1970+2039), 2145b, 2104,
+2104b, 2092, 2157, 2038, 2038b and 2057 (the last at `14350ae5e`, so
+cumulative for the branch to that commit).  Positive controls (each a no-op in a step clone, compared with the same
+base): a line appended to `Togo/_/togo_shocks.py` moves 22 / 44 / 0 / 0
+(Togo only; `fw-posctl-14350ae`); a statement in
+`transformations.food_kg_factors` moves 75 / 503 / 0 / 3 (Ethiopia 25 / 125,
+GhanaLSS 22 / 154, Uganda 28 / 224: the closure CLAUDE.md names); a statement
+in `local_tools.df_data_grabber` moves 559 / 2,315 / 45 / 11
+(`fw-posctl2-5ef0360`).  So each of the four probes sees an edit that
+reaches it.
+
+Group 3 (fw-g3b, three patches on `f187d123a`): 0 / 0 / 0 / 0 against base.
+Controls (`fw-posctl3-f187d12`): a statement in `harvest_kg_factors` moves
+0 / 0 / 0 / 0, and so do statements in `food_acquired_valued` and
+`feature._collapse_duplicate_index` (see the item rows): none of the three is
+in a build fingerprint, and no country or wave script calls them at build
+time (`rg` over `countries/**/*.py`: `harvest_kg` appears only in comments
+and in an `ethiopia.py` docstring), so 0 is the expected reading, not a hole
+in the probe; the probe's own reach is the `food_kg_factors` control above.
+Served values: `fw-hfood3-f187d12` (the three patches, in the warm root
+`fw-headfood-5c83100` built at that commit, whose hashes equal base) against
+`fw-extvals-base`: 532 of 532 food cells identical (22 countries,
+`food_acquired` and six `food_expenditures` modes).  The crop, valuation and
+`Feature` comparisons are in the item sections (`fw-g3census2-f187d12`).
+
+| item | step | tests | mutants |
+|---|---|---|---|
+| #2162 | fw-2162-667a2d1 | 152 passed, 2 skipped, 1 xfailed, 18 errors (all in `TestQuantityRuleDelivered` fixtures: `make` OOM, Error 137, the step's memory); rerun of those 18 at 30G (fw-2162d2-667a2d1): 18 passed in 1,964 s | B, G killed; C survived, equivalent under pandas 3 (`astype(str)` keeps NA); C2, C3 killed (fw-2162c2) |
+| #2150 | fw-2150-9c30387 | 51 passed | N1a, N1b, N1c, N2 killed |
+| #1966 | fw-1966-1e732b6 | 215 passed; lint 6 passed | M1966a-c killed |
+| #1970, #2039 | fw-harness-79cc0a4, fw-harness2-26bcfb7 | 1 failed (the #1906 pin of the old grade), fixed in `26bcfb7bd`; rerun 291 passed | M1970a-e, M2039a-c killed |
+| #2145 | fw-2145-f3fccb2, fw-2145b-ba23084 | 224 passed; 13 passed | M2145a, b, d killed; c survived, killed after `ba230844d` |
+| #2104 | fw-2104-973f0a6, fw-2104b-f4cf3ac | 3 failed (2 = the misdescribed summed-row test, corrected in `f4cf3ac11`; 1 = empty-root environment), 475 passed; rerun 131 passed | M2104a, b killed |
+| #2092 | fw-2092-f74a034 | 5 passed (the three Uganda files at -n 3); lint 3 passed | M2092a, b killed |
+| #2157 | fw-2157-377ccbc | 483 passed, 2 skipped, 1 xfailed | M2157a (`except Exception`), M2157b (no declared-AttributeError re-raise) killed |
+| #2057 | fw-2057-14350ae | 601 passed, 2 skipped | M2057a, b killed |
+| #2038 | fw-2038-cc699c2, fw-2038b-14350ae, fw-2110-b20da8a, fw-2024-9146ce9 | 4 failed (support tests pinning the refusal), fixed in `14350ae5e`; rerun 417 passed, 2 skipped | M2038a-c, e killed; d1 (the median rung's join unpatched) killed; d2 (the purchase-gap join) SURVIVED in fw-2110, no test told the two joins apart: test added in `7e9a9f4ec`, then killed (fw-2024) |
+| #2110 | fw-2110-b20da8a | 423 passed (2110 file, 1276 x2, staged reacquisition, provenance, data_access) | M2110a-d killed |
+| #2024 | fw-2024-9146ce9 (patch applied to `9146ce997`, = the #2024 commit) | 237 passed (2024 file, gh763, 1276 secondary fallback, 2110, 1051c, data_access, the 2038 pair) | M2024a (branch off), b (cache-containment check off), c (acquisition also served), d (`files/md5` layout ignored), e (a `.part` left) killed |
+| #2128, #2084, #2032 | fw-g3-f187d12, fw-dbg2032b, fw-g3b-f187d12 (the three patches on `f187d123a`) | fw-g3: 11 failed, 1,174 passed: 7 `test_gh1499` Feature-route pins of `attrs == before` and 3 `TestExistingRungsUnchanged` pins of the attrs keys (both pins moved, below), 1 a test double that ignored `currency='index'` (its `visit` level was relabelled `currency`); rerun fw-g3b: 648 passed, 5 skipped | M2128a, b, M2084a-d, M2032a killed (fw-g3); M2032b-e killed in fw-g3b (b-c re-run because fw-g3's kills came from a test failing unmutated); M2084e (`usable & prior_s` -> `prior_s`) SURVIVED and is equivalent: `prior = pool & ~prior_donor`, the rung's price is `_pool_value / _pool_qty` masked to `pool` and passes no `weight_col`, so `prior` is a subset of `usable` on every input |
+
+### #2136 — Metrology anchor counts (Group 2): already resolved at base
+
+- **Reconcile.** Landed in PR #2171 (merged, in base `04325397a`):
+  `c2d00eac1` "Metrology: count the metric reports that tie each price and
+  equivalent to kg or L (issue 2136)", then `aa6151ea0` and `6c846a6cc`.
+  `_capeau_dercon._Solution.anchors` counts the admitted reports in a stated
+  size of the standard unit per connected component; served as
+  `price_anchor_n` (prices) and `factor_anchor_n` (conversions), beside the
+  existing `*_places` / `*_periods` reach; documented in
+  `docs/guide/metrology.md:188-209` and `docs/api/metrology.md:71-80`; tested
+  by `tests/test_capeau_dercon.py:274-353` (the issue's three synthetic fits,
+  the dropped single metric report, held-out reports, separate price and
+  package components) and `tests/test_metrology_reader.py:436-457`.  Mass and
+  volume are separate blocks (`_BLOCK` includes the standard `unit`).
+  The issue is still open: close comment drafted (Drafts, below).  No code.
+
+### #2110 — `data_access`: a denied or failed resources lookup is not a missing Stata zip (Group 2)
+
+- **Reconcile.** Open; `_find_stata_zip_url` returned `None` for HTTP errors,
+  transport errors, bad JSON and a successful empty search alike, and
+  `get_data_file` warned "No Stata zip found" for all of them.
+- **Idiosyncrasy.** Tanzania NPS (catalog 76 and siblings, #2097): the
+  resources API answers HTTP 400 with a JSON `errors` field denying access;
+  the archive's existence is unknown, not absent.
+- **Done.** `_find_stata_zip_url` returns `(url, filename)` or a falsy
+  `_StataLookupMiss(outcome, status)`: `empty` (200, no Stata zip listed),
+  `denied` (401/403, or a 400 whose JSON `errors` states a denial), `http`
+  (any other status, an unrecognised 400 included), `transport` (no HTTP
+  answer), `malformed` (not the resources JSON).  `get_data_file` calls
+  `_report_stata_lookup_miss`, which keeps the "No Stata zip found" message
+  for `empty` (and for `None`, what existing test doubles return) and
+  otherwise names catalog id, idno, the enumerated cause and the HTTP status,
+  with no key, header, URL or body.  Every miss still returns `None` before
+  any download or `_ACQUIRED_RELEASES` receipt, as before.
+- Tests: `tests/test_gh2110_resource_lookup_outcomes.py` (the issue's mocks:
+  denied 400 with `errors`, 401, 403, unrelated 400, 400 without JSON, 500,
+  timeout, DNS, malformed JSON, non-dict, missing key, empty list, non-Stata
+  list, a Stata resource; and through `get_data_file`, with and without
+  `populate_cache`, that no download starts, no receipt and no `SOURCE.org`
+  change).
+
+### PR #2213 round 3 (2026-12-21): development's #2222 test pinned rounded ages
+
+Review `4502ebb9` (REQUEST_CHANGES): development gained PR #2222 (GH #2204),
+whose `tests/test_gh2204_ethiopian_leap.py::test_w2_served_ages_that_pr_2222_moves`
+pins 14 served Ethiopia 2013-14 ages as whole numbers.  With #2057 they are
+served unrounded.  `unit-tests` skips the test (`requires_s3`);
+`pr-data-validation` runs it.  No library change.
+
+- GitHub `development` at `5b50bfdea` (#2200 / #2206 / #2226 / #2222 / ...)
+  merged into the PR head `fe296216d`: `60c25cebb`, no conflict.
+- Measured cold, Ethiopia `household_roster` and
+  `household_characteristics`, all waves, three private roots:
+  development `5b50bfdea` (rounded, with #2222), `60c25cebb` (unrounded,
+  with #2222), and `60c25cebb` with `calendars.py` as before #2222
+  (`a361a5d80^1`; #2222's only code change).
+  - #2222 under #2057: 70 served ages move, all in 2013-14 (33 by exactly
+    -0.01 years; 15 up and 55 down in all), the rounded age of exactly the
+    14 pinned people moves, and 3 households' counts move: `03020501907018`
+    (`M 09-13` -> `M 04-08`), `12030100107200` (`M 14-18` -> `M 09-13`), and
+    `07120102802002` (`F 09-13` -> `F 04-08`: person
+    `07120108880280200204`, 9.0 -> 8.88).
+  - The 14 served values equal the review's table.
+  - #2057's table, Ethiopia row against development with #2222: 570 Age
+    changed (was 533), 42 cross a bracket (was 41, which the review did not
+    list), 12 cross 4, 5 newly under 1, 39 households (was 38), 0 size, 0
+    added.  Totals 566,163 / 34,262 / 26,310 (the table above is updated,
+    with a dated note).
+- Edits: the 14 pairs, now unrounded both sides (`before` measured on the
+  pre-#2222 tree), with a dated note that keeps #2222's rounded pairs; the
+  docstrings of three tests; a third-household assertion (`F 04-08`,
+  `F 09-13`, `F 14-18` = `[2, 1, 0]`); a dated paragraph after
+  `Ethiopia/_/CONTENTS.org`'s leap-year section.
+- Other tests that pin whole ages: development's new tests since `a361a5d80`
+  were read; the one that reads `Age` is `test_gh2068_uganda_age_99.py`,
+  whose Uganda ages are whole years at the wave stage (#2057's census:
+  Uganda moves nothing).  The Ethiopia tests that compare exact ages
+  (`test_gh1045_ethiopia_roster_nonfinite.py`,
+  `test_gh1288_ethiopia_nested_age_source.py`) use invented data.  Both ran
+  in the credentialed run below.
+- Checks (`fw-r3ci-60c25ce`, `fw-r3age-60c25ce`, `60c25cebb` + the diff,
+  byte-identical to the commit apart from this section):
+  - hashes `60c25cebb` -> fix: 0 of 559 / 2,345 / 45 / 38 (tests,
+    `CONTENTS.org` and the ledger; no positive control in this step, the
+    probe is the one whose control moved 75 / 503 / 0 / 3 in
+    `fw-carrier2-49945b1`);
+  - docgen check passes before and after;
+  - the CI `unit-tests` selection, data-free, `-n 14 --dist=loadfile
+    --timeout=600 --timeout-method=thread`: 20,967 passed, 6,526 skipped,
+    4 xfailed, 0 failed;
+  - credentialed, cold, fresh private root: 508 passed, 5 skipped (Armenia
+    and Nepal, no microdata; `convertdate` not installed), 0 failed, over
+    `test_gh2204_ethiopian_leap`, `test_ethiopian_calendar`,
+    `test_gh2068_uganda_age_99`, `test_gh1045_ethiopia_roster_nonfinite`
+    and the 13 age files of `fw-agedata-9d9498f`.
+- Round-2 notes 1-3 of the review (a commit SHA at line 592, "fails" ->
+  "is unavailable" in `_valuation_geo`'s docstring and two other places,
+  "Only where" in `data-methods.md`) are not addressed here: not blocking,
+  and not in this round's brief.
+
+## Drafts for GitHub (not posted; GitHub is read-only for this lane)
+## Drafts for GitHub (not posted; GitHub is read-only for this lane)
+
+### Close #2136 (resolved at base)
+
+> Resolved by #2171 (merged; `c2d00eac1`, with `aa6151ea0` and `6c846a6cc`).
+> Each connected component now counts the admitted reports in a stated size
+> of the standard unit, served as `price_anchor_n` on prices and
+> `factor_anchor_n` on conversions, beside the existing `*_places` /
+> `*_periods` reach.  Mass and volume are separate fits, since the standard
+> unit is part of the block.  `tests/test_capeau_dercon.py` (lines 274-353)
+> reproduces the three synthetic fits here: the first two differ in
+> `factor_anchor_n` (12 against 1), dropping the single kg report leaves the
+> native sachet price estimated with the comparison `unanchored` and a count
+> of 0, held-out metric reports leave the count, and price and package
+> components are counted separately.  Documented in
+> `docs/guide/metrology.md` (Uncertainty and validation) and
+> `docs/api/metrology.md`.  No cache key moves (Metrology is read-side).
+
+### Close #1971 (verified at base `04325397a`)
+
+> Fixed by remedy 1, as ruled in #1957 Q4 (a), and released in v0.20.0.
+> - Commit `eb002f949`, merged in #1980 (`f53fee238`), adds
+>   `null_read_audit._is_output_parquet` (`lsms_library/null_read_audit.py:198`);
+>   `audit_read` returns early (`:255`) for a parquet in the library's output
+>   layouts under `data_root()`: `{C}/var/`, `{C}/_/`, `{C}/{wave}/_/`, and
+>   the private Make roots.  Both instances here fall in those layouts: Niger
+>   `var/crop_production.parquet` and Malawi `2024-25/_/plot_features.parquet`.
+> - Raw sources and external parquets are still audited
+>   (`tests/test_null_read_guard.py::test_library_parquets_use_the_declared_column_check`,
+>   `::test_raw_sources_still_get_the_parse_check`), and Site B still checks
+>   required declared columns on every serve.
+> - No cache key moved (`null_read_audit` callables are in `_EXCLUDED_CALLABLES`).
+>
+> Not done: re-running the corpus null-read census this issue asked for.
+
+### Close #2114 (verified at base)
+
+> Fixed on development by `0007a569f`, merged in #2127 (`4cc9d1a8c`).
+> `Tanzania/2008-15/Documentation/LICENSE.org` line 3 now points to catalog
+> 3814 (the Uniform Panel Dataset), and `SOURCE.org` links the original-round
+> holdings under `Data/NPS-R1` to `NPS-R4` to their own entries (76, 1050,
+> 2252, 2862; lines 36-41).  Documentation only; nothing served moves.
+
+### Close #1983 (after #2155, merged in base)
+
+> The acceptance criteria are met or handed on:
+> 1. Inventory (criterion 1): #2109 (`c7ea2da23`), regenerated under #2155;
+>    `scripts/generate_missing_codes.py`.
+> 2. Codes and suspicious patterns with evidence (criterion 2): tier A
+>    (generated, `countries/{C}/_/missing_codes_tier_a.yml`), tier B
+>    decisions for Burkina Faso, Mali and Niger with evidence, tier C reported
+>    (`SuspectCodeWarning`).  Remaining unlabelled code-shaped values and
+>    ages 97-99: #2161.
+> 3. Rules applied at the source before aggregation (criterion 3):
+>    `get_dataframe` decodes per file, variable and code; native access via
+>    `missing_codes=False`; `ResidenceMissingCode` keeps a refusal distinct
+>    from a skip.  Remaining: Tanzania's tier-A table after #2127 (#2158),
+>    ruling 3's 14 `Manquant` mappings (#2159), ruling 5's acquisition scan
+>    (#2160), and the four queued migrations below (new issue).
+> 4. Mali regression tests (criterion 4) and 5. published coverage
+>    (criterion 5): #2020, #2109, #2155 (`docs/guide/missing-codes.md`,
+>    `missing_code_reports()`, the stamped `lsms_missing_code_audit`).
+
+### New issue (residual of #1983 §9.3): four queued missing-code migrations
+
+> Title: Move the four remaining local missing-code fixes into `missing_codes.yml`
+>
+> #2155 moved five local masks into the per-country decision files
+> (`.coder/ledger/1983-missing-codes.md` §9.3).  Four were queued, each with
+> a reason:
+> - `niger.py` community prices (#1088): the code is mixed with a `qty > 0`
+>   rule in one mask; split the code from the rule.
+> - Niger 2011-12 `crop_production.py` (#865): codes inside a unit
+>   reconciliation.
+> - Mali `people_last7days.py` hours: a range rule, not a code; decide
+>   whether it is a decision-file rule at all.
+> - CotedIvoire `stata_missing_map`: Stata format tags, already NaN at the
+>   read; record them in the report rather than move a rule.
+> Each needs a measurement of the served change, and a decision-file edit is
+> a cache event for that country (both files are hashed into
+> `Wave._input_hash`).
+
+### New issue (residual of #1966, items 2 and 3)
+
+> Title: Name a make child's original exception when a wave script fails
+>
+> From #1966 (item 1, the fresh-memo fixture, is done on
+> `sweep/framework-20261220`):
+> - Item 3: when a wave script raises inside `make`, the parent raises
+>   `CalledProcessError` (correctly not read as absence), but the original
+>   exception's class and message stay in make's stderr, and a `Feature()`
+>   warning names only `CalledProcessError`.  Attach the child's last stderr
+>   lines, or the original exception's class and message, to the error as a
+>   note.  #1957 item 3 (Tanzania shocks) is one instance.
+> - Item 2 (watch only): `test_gh1288_zero_exit_freshness[Alpha]` once aborted
+>   in its make child with a core dump on a node at load 44 with swap full.
+>   If it recurs, record the node's load and memory.
+
+### New issue (residual of #2092): lazy `cfe` import
+
+> Title: `import lsms_library` spends 2 s importing `cfe` for one helper
+>
+> Profiled on `sweep/framework-20261220` (step `fw-2092prof-1e732b6`):
+> `transformations.py:13 from cfe.df_utils import use_indices` is 2.05 s of
+> the 3.25 s `import lsms_library`, paid by every subprocess (a Uganda
+> `income` Make test runs 20 Python processes).  `Uganda/_/uganda.py`,
+> `Ethiopia/_/ethiopia.py` and `Uganda/_/regions_are_markets.py` import it
+> too.  Importing it inside the functions that call it would cut child
+> start-up by about 2 s.  Cost: `transformations.py` is folded into
+> `framework_imports_fingerprint` for Ethiopia, GhanaLSS and Uganda, and the
+> country modules are build inputs, so measure the hashes; a re-warm of
+> those countries is likely.
+
+### New issue (residual of #2104): additive collapse re-derives every Price
+
+> See ledger §6 Q-2104 for the options and the census.

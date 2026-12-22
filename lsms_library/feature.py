@@ -591,7 +591,10 @@ def _align_to_canonical_levels(
         # shipping a silently non-unique Feature index.  `attrs` are re-attached
         # because `groupby().agg()` is not a single-input op.
         collapsed = _collapse_duplicate_index(out, table_name, country)
+        pairing = collapsed.attrs.get(PAIRING_ATTR)
         collapsed.attrs = dict(out.attrs)
+        if pairing is not None:
+            collapsed.attrs[PAIRING_ATTR] = pairing
         n_lost = len(out) - len(collapsed)
         if report is not None:
             report.setdefault("promotion_collisions", {})[country] = {
@@ -840,6 +843,57 @@ def _numeric_additive_operands(df: pd.DataFrame, columns: list[str],
     return out
 
 
+#: GH #2032, report only: ``attrs`` key of the record of summed groups whose
+#: Quantity / Expenditure pair no single row of the group gave.
+PAIRING_ATTR = "common_grain_pairing"
+_PAIRING_KEY_CAP = 50
+
+
+def _pairing_record(df: pd.DataFrame, levels: list) -> dict | None:
+    """GH #2032: which summed groups pair a quantity with an amount that no row
+    of the group recorded together.
+
+    A row is *quantity-only* (a Quantity and no Expenditure), *amount-only* (the
+    reverse) or *paired*.  Of the groups of two or more rows,
+    ``quantity_with_amount_only`` counts those holding a quantity-only AND an
+    amount-only row (the summed pair was given by no respondent), and
+    ``pair_with_partial`` those holding a paired row and a partial one (the sum
+    moves that row's unit value).  ``keys`` lists the first
+    :data:`_PAIRING_KEY_CAP` keys of the first kind.  ``None`` when the frame
+    lacks either column or no group has two rows.  Totals are unchanged; a unit-value fit on the summed
+    frame is not a fit on the reports (use the native Country frame).
+    """
+    if not {"Quantity", "Expenditure"} <= set(df.columns):
+        return None
+    q = pd.to_numeric(df["Quantity"], errors="coerce").notna().to_numpy()
+    e = pd.to_numeric(df["Expenditure"], errors="coerce").notna().to_numpy()
+    flags = pd.DataFrame({"n": 1, "q_only": q & ~e, "e_only": e & ~q,
+                          "pair": q & e}, index=df.index)
+    g = flags.groupby(level=levels, observed=True, dropna=False, sort=False).sum()
+    summed = g["n"] > 1
+    disjoint = summed & (g["q_only"] > 0) & (g["e_only"] > 0)
+    partial = summed & (g["pair"] > 0) & ((g["q_only"] + g["e_only"]) > 0)
+    if not summed.any():
+        return None
+    record = {"groups_summed": int(summed.sum()),
+              "quantity_with_amount_only": int(disjoint.sum()),
+              "pair_with_partial": int(partial.sum())}
+    if "t" in levels:
+        waves = g.index.get_level_values("t").astype(str)
+        by = pd.DataFrame({"quantity_with_amount_only": disjoint.to_numpy(),
+                           "pair_with_partial": partial.to_numpy()}).groupby(
+                               waves.to_numpy()).sum()
+        record["by_wave"] = {str(w): {k: int(v) for k, v in row.items()}
+                             for w, row in by.iterrows() if row.any()}
+    keys = g.index[disjoint.to_numpy()]
+    record["keys"] = [[None if pd.isna(x) else str(x)
+                       for x in (k if isinstance(k, tuple) else (k,))]
+                      for k in keys[:_PAIRING_KEY_CAP]]
+    record["keys_truncated"] = bool(len(keys) > _PAIRING_KEY_CAP)
+    record["levels"] = [str(x) for x in levels]
+    return record
+
+
 def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
                               country: str | None = None) -> pd.DataFrame:
     """Collapse duplicate index tuples left after dropping an extra index level.
@@ -937,6 +991,9 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
     out = out.assign(**overlay)
     if "Price" in out.columns and {"Expenditure", "Quantity"} <= set(out.columns):
         out["Price"] = out["Expenditure"] / out["Quantity"].where(out["Quantity"] != 0)
+    pairing = _pairing_record(df, levels)
+    if pairing is not None:
+        out.attrs[PAIRING_ATTR] = pairing
     return out
 
 
@@ -1390,6 +1447,7 @@ class Feature:
         # Structured record of every canonical level PROMOTED from a column or
         # FABRICATED as a sentinel, aggregated into one warning after the loop.
         alignment_report: dict[str, Any] = {}
+        pairing_report: dict[str, Any] = {}   # GH #2032
 
         # numeraire supersedes currency; both are no-ops for non-monetary tables.
         # Either way the output carries a `currency` index level (relabelled to
@@ -1582,6 +1640,8 @@ class Feature:
                 )
                 if required_levels and _reject_missing_index(name, df, {}):
                     continue
+                if PAIRING_ATTR in df.attrs:
+                    pairing_report[name] = df.attrs[PAIRING_ATTR]
                 # Prepend country as an index level
                 df = pd.concat({name: df}, names=["country"])
                 if parcel_piece:
@@ -1737,6 +1797,12 @@ class Feature:
 
         result = pd.concat(frames)
         n_kept = result.index.get_level_values("country").nunique()
+        if pairing_report:
+            # GH #2032, report only, for the KEPT countries.
+            kept_pairing = set(result.index.get_level_values("country").unique())
+            pairing = {c: r for c, r in pairing_report.items() if c in kept_pairing}
+            if pairing:
+                result.attrs[PAIRING_ATTR] = pairing
 
         # Canonical-index alignment, reported ONCE (Contract B shape).  Only for
         # the countries actually KEPT -- a frame excluded above is not in the

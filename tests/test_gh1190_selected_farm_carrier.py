@@ -589,7 +589,14 @@ def test_nitrogen_exact_old_role_absent_and_other_country_behavior(mw,role):
     expected=frame if role!='reported_H_component' else frame.iloc[:0]
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        exact(tr.nitrogen_kg(frame),ns['nitrogen_kg'](expected))
+        got=tr.nitrogen_kg(frame)
+        # Ruling G11 (2026-12-20) adds one record the old source never wrote; the
+        # rest of the frame and attrs stay exact.  The H rows are no nitrogen line.
+        partial=got.attrs.pop('nitrogen_partial_plots')
+        exact(got,ns['nitrogen_kg'](expected))
+    assert partial['plots_served']==len(got)
+    assert partial['lines']==partial['lines_used']+sum(partial['lines_nil'].values())+sum(partial['lines_omitted'].values())+partial['lines_unkeyed']
+    if role=='reported_H_component': assert partial['lines']==0
 
 
 # GH #1712 (ruling @ligon 2026-11-13, "Drop the six").  Six native H columns are left

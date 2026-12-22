@@ -90,6 +90,18 @@ $(VAR_DIR)/build_me.parquet: $(VAR_DIR)/nowhere.parquet
 \tpython maker.py
 """
 
+# What ``to_parquet`` writes in a launched child, without importing the
+# library under a fake config tree: the stamp the parent handed over (GH #2079).
+_STAMP_AS_TO_PARQUET = """\
+import json
+import pyarrow.parquet as pq
+entry = json.loads(os.environ.get("_LSMS_WAVE_STAMP", "{{}}")).get("{key}")
+if entry is not None:
+    t = pq.read_table(out)
+    pq.write_table(t.replace_schema_metadata({{**t.schema.metadata,
+        b"lsms_wave_stamp": json.dumps(entry, sort_keys=True).encode()}}), out)
+"""
+
 _WAVE_SCRIPT = """\
 import os
 from pathlib import Path
@@ -98,7 +110,7 @@ out = Path(os.environ["LSMS_DATA_DIR"]) / "Fakeland" / "2001" / "_" / "build_me.
 out.parent.mkdir(parents=True, exist_ok=True)
 pd.DataFrame({"t": ["2001", "2001"], "i": ["h1", "h2"], "x": [1.0, 2.0]}
              ).set_index(["t", "i"]).to_parquet(out)
-"""
+""" + _STAMP_AS_TO_PARQUET.format(key="Fakeland/2001/build_me")
 
 # A COUNTRY-level builder (rule recipe or ``_/build_me.py``): distinct content
 # so the test can tell which builder answered.

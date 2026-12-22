@@ -227,8 +227,10 @@ def ordered_housing(tmp_path, monkeypatch, housing_scope):
         started.append(folder)
         index = pd.MultiIndex.from_tuples([(floor_wave[folder], 'fixture')], names=['t', 'i'])
         data = pd.DataFrame({'Roof': ['Iron'], 'Floor': ['Cement']}, index=index)
-        country.to_parquet(data, retained, absolute_path=True)
+        # The public write is the launched one (GH #2079 stamp); the handoff
+        # holds the same bytes, as local_tools._publish_parquet links them.
         country.to_parquet(data, retained.parent.parent / retained.name, absolute_path=True)
+        shutil.copyfile(retained.parent.parent / retained.name, retained)
 
     monkeypatch.setattr(country, '_run_retained_wave_leaf', local_leaf)
     prefix = ['2010Q3', '2013Q1', '2011Q1']
