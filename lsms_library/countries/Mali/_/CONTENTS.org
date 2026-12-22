@@ -757,10 +757,18 @@ variable:
 The 2017-18 wave may also predate the EHCVM template; check its
 wave-level =data_info.yml= for the applicable variable name.
 
-* farm_participation 2021-22: the 16A.00 gate (GH #2211, 2026-12-21)
+* farm_participation 2021-22: the 16A.00 gate, built and withdrawn (GH #2211, 2026-12-21)
 
-*What is served.*  =farm_participation= (design and rulings: =SkunkWorks/farm_participation.org=)
-has one row per household for 16A.00 ("Au moins 1 mbr MEN cultive terres, au cours campagne
+*Not served yet.*  Mali's =_/Makefile= has no generic =%.parquet= rule, so a wave script
+needs a rule of its own, and the Makefile is pinned by operational digest
+(=country._MALI_CROP_MAKE_DIGEST= and the =Independent Wave Leaves= =make:= line).  An
+unrenewed edit turns off the reviewed plot leaves and crop month; renewing the constant moves
+every build fingerprint in the corpus (measured 2026-12-21: 562 of 562 table hashes).  The
+table was therefore built (commit =d77c649fb=, reverted by the next commit on the branch) and
+withdrawn pending that ruling.  What follows is what the build served.
+
+*What the build served.*  =farm_participation= (design and rulings:
+=SkunkWorks/farm_participation.org=) has one row per household for 16A.00 ("Au moins 1 mbr MEN cultive terres, au cours campagne
 hivernale 2021/22?"): =activity= =crops=, =reference= =campaign=, =instrument= =plot-roster=,
 =Season= 2021/22.  Built by =2021-22/_/farm_participation.py= from =s16a_me_mli2021=, =i= the
 raw =EHCVM21_= id (=mali.ehcvm21_i=, GH #1494), walked by the framework.  Cold build: 2,857
@@ -768,7 +776,7 @@ Yes, 3,286 No (the explicit No of the table PR #2233 adds to this file for GH #2
 =sweep/agw-docs-20261221=, commit =e92cd6f77=, not merged at this writing),
 6,143 households, each with a =v=.  Every interviewed cover household (=s00q08= 1 or 2; none
 is 3) has an =s16a= row, so none is =unobserved= and the spine has no household outside the
-cover (=_/farm_participation_spine.json=, asserted by the build).
+cover (the spine file =_/farm_participation_spine.json= of =d77c649fb=).
 
 *Idiosyncrasies.*
 - 16A.00 heads the parcel roster, so it repeats on every =s16a= row; no household gives two

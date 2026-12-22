@@ -27,7 +27,8 @@ import yaml
 from lsms_library import farm_participation as fp
 from lsms_library.paths import countries_root
 
-COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali')
+# Mali 2021-22 was built and withdrawn pending the Makefile-pin ruling (ledger section 6).
+COUNTRIES = ('Malawi', 'Burkina_Faso')
 YES_NO = {'1': 'Yes', '2': 'No'}
 
 
@@ -368,7 +369,6 @@ EXPECTED = {
     },
     # the explicit No of the e92cd6f77 table
     'Burkina_Faso': {('2021-22', 'crops', 'campaign', 'plot-roster', 1): {'no': 2817 + 1117}},
-    'Mali': {('2021-22', 'crops', 'campaign', 'plot-roster', 1): {'no': 3286}},
 }
 EXPECTED_DISAGREEMENTS = {
     ('Malawi', '2016-17', 'fishing_or_fish_trading/12_months', 'cover@1|cover@2'): 66,
