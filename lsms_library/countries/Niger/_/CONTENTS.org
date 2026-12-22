@@ -5962,9 +5962,13 @@ before the Section 1 attributes were mapped.  Under =LSMS_READ_STRICT=1= an
 ECVMA-only read (=plot_features(waves=['2011-12', '2014-15'])=, cold, private
 root) still raises =NullReadError=, now on =SoilFertility= (at =107c44110= it
 raised on =Tenure=); with =SoilFertility= declared =optional: true= it passes.
-That declaration is not made here: =optional:= is country-grain and would
-disarm Site B for the EHCVM waves, which do ask the question (=s16aq20=).
-Open question in the lane ledger.  Site Q (lower tail of =Area=): 10 rows in
+/Ruled @ligon 2026-12-22: =SoilFertility= stays required./  The warning is the
+honest report of a question neither ECVMA instrument asks, and the strict
+ECVMA-only read is a known, documented failure: =optional:= is country-grain
+and would disarm Site B for the EHCVM waves, which do ask the question
+(=s16aq20=).  A way to record a column as not asked, per wave, is a
+follow-up issue (drafted in the lane ledger); Niger 2014-15 =Latitude= is
+the same wave-grain gap (CLAUDE.md, "Known granularity mismatch").  Site Q (lower tail of =Area=): 10 rows in
 2011-12 and 8 in 2014-15; no upper-tail ECVMA row.  An all-waves frame now
 spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
 Site C's =ClusterIdentityWarning=.

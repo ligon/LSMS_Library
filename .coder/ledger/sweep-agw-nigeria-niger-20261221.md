@@ -658,6 +658,171 @@ Ethiopia CONTENTS, `transformations.py`, their own ledger), not with this lane.
 The merged Niger `missing_codes.yml` with missing-code-decisions holds 48
 decisions; theirs touches no Section 1 field.
 
+## §12 Third round: rulings of 2026-12-22 (on `20ab67060`)
+
+Maintainer rulings on open questions 1-3 and coordinator decisions on 4-7,
+each a new commit on `20ab67060` (no rebase):
+
+| item | ruling / decision | commit |
+|------|-------------------|--------|
+| 2 | decode 2014-15 `AS01Q07` = 999 m^2 if it spikes (it does): tier B | `7080b7167` |
+| 4 | `PlotCertificate` "autre document" -> NA, as EHCVM's "Autre" | `0782580e1` |
+| 3 | `Irrigated` matched to EHCVM: non concerné False, an "autre" irrigation source True, manquant NA | `64940e869` |
+| 1 | `SoilFertility` stays required; the warning and the strict failure documented; follow-up drafted (§12d) | (this commit) |
+| 5 | the 51 owner-helpers keep `s4aq7`: disclosed in the PR body | ledger |
+| 6 | 2018-19 GPS readings that look like m^2: no change; residual drafted (§12e) | ledger |
+| 7 | the dead ECVMA absence code in `country.py`: left; residual list (§12f) | ledger |
+
+### §12a 999 m^2 (`7080b7167`)
+
+Raw, native read of `ECVMA2_AS1P1.dta` (`scripts-agw-ngne/explore10.py`,
+`explore11.py`, 2026-12-22):
+- **Spike.** `AS01Q07` = 999 on 39 of 5,634 parcels: the third most frequent
+  value after 0 (1,535) and 999,999 (286); the most frequent other positive
+  value is 5,000 (9). 998, 1,000 and 1,001 hold 0; 990-1,010 otherwise holds
+  992, 997, 1,002 and 1,008 once each.
+- **No label or questionnaire.** `AS01Q07` has no value labels (variable label
+  "Superficie de la parcelle GPS (en mètre carré)"); the 2014 agriculture
+  questionnaire's area columns print no code.
+- **Where.** 38 of the 39 are on parcels flagged unmeasured (`AS01Q11` 2),
+  where the field otherwise holds 0 (1,348) or 999,999 (251). All 39 are in
+  grappes 75 (24 of its 25 unmeasured parcels, plus the measured one), 71 (10
+  of 40 unmeasured; 29 hold 0, one 15,382) and 73 (4 of 10; four 999,999, two 0).
+- **Not elsewhere.** No estimate field holds 999 (`AS01Q06`, `as01q08`), nor
+  does 2011-12's GPS field. (`AS01Q08`, distance in km, and `AS01Q10`, minutes
+  to the parcel, top out at 999 too; not cited as evidence, different fields.)
+
+Decision: tier B, `AS01Q07` code 999, evidence kinds `issue` and `mass-point`
+(twice). Count of the parcels: 39, of which 1 flagged measured (GRAPPE 75,
+MENAGE 10, field 6, parcel 2; estimate 15,000 m^2), served until now as a
+0.0999 ha reading, now its estimate, 1.5 ha, with `MeasuredArea` NA. The 38
+others never reached a served value (the rule does not read GPS on an
+unmeasured parcel). The builder raises on a 999 in the 2014-15 GPS field only
+(`ECVMA_GPS_CODES`). **Curated decisions in the corpus: 36** (30 + 6); with
+missing-code-decisions' 155 the second merger sets **161**.
+
+### §12b `PlotCertificate` (`0782580e1`)
+
+Code 4 "autre document" -> NA: 93 parcels in 2011-12, 58 in 2014-15 (raw
+`as01q18` / `AS01Q15`). True / False / NA: 457 / 4,913 / 1,294 -> 364 / 4,913 /
+1,387; 298 / 4,578 / 758 -> 240 / 4,578 / 816.
+
+### §12c `Irrigated` (`64940e869`)
+
+**Is "autre" an irrigation source?** Checked per question on the raw files
+before mapping it (`explore10.py`; follow-up answered / parcels):
+
+| question | "autre" | irrigation follow-ups | verdict |
+|----------|---------|-----------------------|---------|
+| 2011-12 contre-saison main, `as01q34a` 5 | 18 | method `as01q34b` 18/18, count `as01q35a/b` 18/18, sufficiency `as01q36` 18/18 (named sources: all; non concerné: 0 of 6,109) | irrigation source: True |
+| 2011-12 contre-saison second, `as01q38a` 5 | 0 | -- | True by the row above (no instance) |
+| 2011-12 rainy season, `as01q39` 6 | 43 | none asked in 2011 | not shown: NA unless another answer is a source (31) |
+| 2014-15 main, `AS01Q31` 6 | 2 | method `AS01Q32` 0/2, count `AS01Q33A` 0/2 (as rain; named sources all) | not shown: NA (2) |
+| 2014-15 second, `AS01Q36` 5 | 2 | method `AS01Q37` 0/2 (named sources 48/48) | not shown: NA unless main is a source (1) |
+
+Every "autre" is a water-source code (the lists separate eau de pluie,
+autre, non concerné and manquant), so it is not an "other answer"; but only
+the 2011-12 contre-saison one is shown to be irrigation. EHCVM serves its
+own "Wetland" (`harmonize_water` 5) as False, so an unverified "autre" is
+not served True. **Reported to the coordinator: the ruling's True applies to
+the 2011-12 contre-saison "autre" only; the other "autre" answers stay NA
+(31 + 3 parcels).**
+
+Counts (raw codes, per wave):
+- 2011-12: non concerné in both seasons 8 (NA -> False); "autre" contre-saison
+  16 (14 with rain, 2 with non concerné; NA -> True); rainy-season "autre" with
+  contre-saison non concerné 31 (stays NA); manquant 0 deciding. True / False /
+  NA 583 / 6,026 / 55 -> 599 / 6,034 / 31.
+- 2014-15: non concerné 71 (NA -> False); "autre" main 2 and rain with an
+  "autre" second source 1 (stay NA); manquant 2 (stay NA). 379 / 5,179 / 76 ->
+  379 / 5,250 / 5.
+
+### §12d Follow-up issue draft: a column not asked, per wave (ruling 1)
+
+**Tier C** (framework enhancement; a design decision).
+
+Title: `Schema: record a declared column as not asked in one wave, so Site B
+and LSMS_READ_STRICT can tell "not asked" from "lost"`
+
+Body:
+
+> `optional: true` in `data_scheme.yml` is country-grain: it disarms Site B
+> (the null-read audit in `_finalize_result`) for every wave of a country. An
+> absence is often wave-grain. Two live cases:
+>
+> - **Niger `plot_features.SoilFertility`**, 2011-12 and 2014-15 (GH #2187).
+>   Neither ECVMA agriculture questionnaire asks soil quality; the EHCVM waves
+>   ask it (`s16aq20`). Every read that includes an ECVMA wave warns
+>   `NullReadWarning` on `SoilFertility`, and under `LSMS_READ_STRICT=1` an
+>   ECVMA-only read (`plot_features(waves=['2011-12','2014-15'])`) raises
+>   `NullReadError`. Declaring the column optional makes it pass (measured,
+>   cold, private root) but would silence Site B on the EHCVM waves too. Ruled
+>   2026-12-22: it stays required, and the strict failure is documented.
+> - **Niger `cluster_features.Latitude`, 2014-15**: the wave ships no geovariables
+>   (`Niger/_/CONTENTS.org`); CLAUDE.md, "Known granularity mismatch", already
+>   names this as what gates `LSMS_READ_STRICT=1` in CI.
+>
+> Wanted: a wave-grain statement that a column was not asked, carrying its
+> evidence (the questionnaire, as an absent verdict does), which Site B reads
+> so that the warning and the strict error are suppressed for that
+> `(country, table, column, wave)` and for nothing else. Questions to settle:
+> where it lives (a wave's `data_info.yml`, `data_scheme.yml`, or the
+> coverage verdict file), what evidence it requires (C4, the questionnaire,
+> as for `not-asked`), and whether `Feature()` and the coverage matrix read it.
+> Pure reporting; the served frames do not change.
+
+### §12e Residual issue draft: Niger 2018-19 GPS readings that look like square metres (decision 6)
+
+**Tier B** (silent wiring: a value served in the wrong unit).
+
+Title: `Niger 2018-19 plot_features: some s16aq47 GPS readings look like
+square metres served as hectares (Area and MeasuredArea)`
+
+Body:
+
+> Found with GH #2187 (EHCVM `MeasuredArea`, which serves `s16aq47` on a parcel
+> flagged measured under `Area`'s GH #327 clamp). Raw `s16a_me_ner2018.dta` /
+> `s16a_me_ner2021.dta`, parcels flagged measured (`s16aq45` 1) with a reading
+> (`scripts-agw-ngne/explore9.py`, 2026-12-21):
+>
+> | | 2018-19 | 2021-22 |
+> |-|-|-|
+> | flagged, with a reading | 6,017 | 4,590 |
+> | reading > 100 ha | 22 | 0 |
+> | reading > 1,000 ha (clamped to NA) | 8 | 0 |
+> | reading <= 1,000 ha and > 1,000x the farmer's estimate | 26 | 1 |
+> | reading / estimate, p99 | 27.7 | 17.6 |
+> | reading, p99.9 (ha) | 2,615 | 25.4 |
+>
+> `Area` has served these readings since GH #167; `MeasuredArea` (GH #2187)
+> now serves the same values. Served `MeasuredArea` max: 776.29 ha (2018-19)
+> against 37.73 (2021-22). This is the pattern GH #1531 documents for Togo,
+> Benin and Guinea-Bissau (and Benin records as "`s16aq47` holds two scales"),
+> but #1531 explicitly leaves Niger out ("a policy chosen here is not copied
+> into them without its own measurement"). Niger needs its own: whether the
+> 2018-19 export mixes m^2 into the hectare field, which rows (a row test
+> against the farmer's own estimate, not a threshold), and what `Area`,
+> `MeasuredArea` and `yield_kg` should serve. Not changed in #2187.
+
+### §12f Residuals (not this PR)
+
+- `country.py`'s Niger ECVMA absence proof (`_owned_mixed_wave_absences`'s
+  Niger branch, `_niger_ecvma_plot_features_answer`) is dead on the shipped
+  config, and the country compiler `_/plot_features.py`'s docstring still
+  says the ECVMA waves are deferred (editing it moves the sha the proof
+  pins). Remove both together; `country.py` is outside this lane.
+- The two issue drafts above (§12d tier C, §12e tier B).
+- `.coder/coverage/latest.csv` still grades Niger `plot_features` 2011-12 /
+  2014-15 `absent` (a generated snapshot; `make matrix`).
+- #2184's Nigeria CONTENTS paragraph needs trimming by whichever merges
+  second (§6 item 8).
+- Disclosed, not a residual: the 51 W5 members who both operate and help in a
+  business keep their own `s4aq7` hours; their `s4aq9` (1,003 hours) is not
+  added (coordinator decision 5, 2026-12-22).
+
+(Measurements, hashes, mutants and the merged-tree tests for round 3: §12g
+onward, added as they complete.)
+
 ## Draft PR body (unposted)
 
 Title: AgW Nigeria-Niger: W5 work flags and helper hours, percent_planted, Niger ECVMA plot_features
