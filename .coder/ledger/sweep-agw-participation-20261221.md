@@ -567,6 +567,58 @@ development itself, not with this branch.  Clean against #2261, #2248,
 GitNexus was unavailable (MCP `CONNECTION_CLOSED`); call sites were swept
 with `rg` / `grep` and `git diff`.
 
+### Phase 7 -- merged with development `e4b80dc3b` (PR #2237 landed)
+
+GitHub `development` was `e4b80dc3b` (`git ls-remote`, 2026-12-22; 94
+commits since `98a72e59d`, including PR #2237, `crop_disposition`, GH
+#2015).  Merged as `3a06699ac`.  The commit that concluded the merge ran
+the post-commit hook, so `3a06699ac` is on the shared mirror's branch; not
+on GitHub.
+
+**One conflict, `Mali/2021-22/_/mapping.py`**: both sides append a table
+hook at the end of the file (#2237's `crop_disposition` with
+`_contextlib`, `_crop_disposition` and `KEY_DISPOSITION_SOLD_KG`; ours
+`farm_participation` with `_fp`, `_FP_*`, `_fp_cover_row`,
+`_fp_screen_row`).  Resolution: both blocks whole, development's first and
+ours after it, so against development this branch's change to the file is a
+pure append.  No module-level name is shared; the file parses with no
+duplicate definition or assignment.  The only choice was the order.  Mali's
+`data_info.yml` and `data_scheme.yml`, Burkina Faso's `data_scheme.yml` and
+`CONTENTS.org`, Mali's `CONTENTS.org` and `lsms_library/data_info.yml`
+merged without conflict, each side's entries kept (the round-2 amendments
+to the two `CONTENTS.org` included).
+
+**Measured on the merge** (step `agwp-merge3`, private roots of 203, 68, 59
+and 29 MB):
+- `tests/test_farm_participation.py` cold: 74 passed.
+  `tests/test_crop_disposition.py` (#2237's tests, Mali, Burkina Faso and
+  Ethiopia served) in the same root: 102 passed, 0 skipped.  No
+  `tests/test_gh2015*` or `test_gh2108*` file exists at `e4b80dc3b`.  The
+  carriers, GH #1136 and derivations files, unit tier: 93 passed; their
+  data-gated and `-k "farm_participation or crop_disposition"` tests with
+  `test_schema_consistency`, `test_feature` and `test_table_structure`, on
+  that root warm: 44 passed, 0 skipped.
+- Frames, each side cold in its own root: Mali and Burkina Faso
+  `farm_participation` at the merge equal ours (`8f15ea3ee`), and their
+  `crop_disposition` equal development's (`e4b80dc3b`):
+  `assert_frame_equal` on all four, attrs equal on the keys compared
+  (`farm_participation`; `derivations`).  Mali 6,143 and 20,272 rows,
+  Burkina Faso 10,403 and 26,412.
+- Cache, development `e4b80dc3b` against the merge: 77 of 563 tables move
+  (Burkina Faso 26, Malawi 26, Mali 25: every existing table of the three,
+  `crop_disposition` included) + 3 new; 334 of 2,365 waves (78 / 156 / 100)
+  + 13 new; 0 of 47 `build_transforms_fingerprint` + 1 new; 0 of 38
+  `framework_imports_fingerprint`.  Mali: all 25 existing tables and all
+  100 existing wave hashes, + `farm_participation` and its 4 waves.  So a
+  root warmed on development rebuilds Mali's and Burkina Faso's
+  `crop_disposition` once, to the same frame.
+- Not re-run on this merge: the full unit tier (last run at `32b58cb19`).
+
+**Merge-tree against PR #2262** (`da2566854`): conflicts in
+`lsms_library/feature.py`, `tests/test_feature_attrs_carriers.py` and
+`tests/test_gh1136_roster_derived_attrs.py` (each side appends a carrier
+and its test entries); keep both.
+
 ### PR body (draft, unposted)
 
 **farm_participation, stage 1: Malawi Module X, and the 16A.00 gate of Burkina Faso and Mali 2021-22 (issue 2211)**
@@ -631,8 +683,8 @@ section 6a).
   make-recovery test (`test_gh1071_private_make_recovery`, synthetic country); that file
   passes alone, three times and under `-n 8`, on the merge and on
   development.
-- **Cache**: against development `98a72e59d`, every table of Burkina Faso,
-  Malawi and Mali moves (75 of 559, + 3 new) and nothing else; 0 of 45
+- **Cache**: against development `e4b80dc3b`, every table of Burkina Faso,
+  Malawi and Mali moves (77 of 563, + 3 new) and nothing else; 0 of 47
   build-transform fingerprints.
 
 Addresses #2211 (stage 1 only; the issue stays open for stage 2).  It
@@ -660,13 +712,19 @@ Malawi 2010-11 Panel copy (Q6 option (c)).
   mutants R1, R3, R4 and R6.
 - F1 `0d3b481b3`: the maintainer's ruling, above; exactly 144 Malawi rows
   change, in `Response` and `Code`; Burkina Faso and Mali equal.
-- Merged with development `98a72e59d` as `32b58cb19`, no conflict.
+- Merged with development `98a72e59d` as `32b58cb19`, no conflict, and
+  with `e4b80dc3b` (PR #2237 landed) as `3a06699ac`: one conflict in
+  `Mali/2021-22/_/mapping.py`, both appended hooks kept.  On that merge
+  this file's tests and #2237's `test_crop_disposition.py` pass cold (74,
+  102), and Mali's and Burkina Faso's `farm_participation` and
+  `crop_disposition` are frame-equal to each side.
 
-**Merging.**  Conflicts with PR #2237 (`crop_disposition`) in
-`Mali/2021-22/_/mapping.py` and with PR #2262 (`consumption`) in
-`lsms_library/feature.py` and `tests/test_feature_attrs_carriers.py`: in
-each, both branches append an entry at the same place (a hook; an
-`_ATTRS_CARRIERS` entry and its test); keep both.
+**Merging.**  PR #2237's conflict is resolved in `3a06699ac`.  PR #2262
+(`consumption`) conflicts in `lsms_library/feature.py`,
+`tests/test_feature_attrs_carriers.py` and
+`tests/test_gh1136_roster_derived_attrs.py`: both branches append a
+carrier (`_ATTRS_CARRIERS`) and its test entries at the same places; keep
+both.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
