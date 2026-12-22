@@ -1769,6 +1769,26 @@ recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14
   Senegal table's =Country._table_cache_hash= and every Senegal =Wave._input_hash= move
   (measured in the PR); no other country's.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2021-22/Data/s16b_me_sen2021.dta= | =s16bq07a= | 9,999 | =plot_inputs.Quantity_received_as_gift= | 2021-22 | 4 |
+| =2021-22/Data/s16b_me_sen2021.dta= | =s16bq09c= | 9,999 | =plot_inputs.s16bq09c= | 2021-22 | 16 |
+| =2018-19/Data/s16b_me_sen2018.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2018-19 | 1 |
+| =2018-19/Data/s16c_me_sen2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 9 |
+
+- 2021-22 =s16bq07a= is the gift quantity; its unit =s16bq07b= 1 is grams for
+  some of the four cells.  9,999 g is a plausible quantity; the ruling decides it.
+- =s16bq09c= is the purchase value; 16 cells.
+
 * 2026-12-20 -- =shocks=: =Non-concerné= is kept, and the generated table is its record (GH #2159)
 
 Ruling 3 of #1983 (2026-12-17) keeps =Non-concerné= on the shock-effect questions: it means "not affected", a

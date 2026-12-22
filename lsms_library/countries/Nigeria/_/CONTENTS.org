@@ -6888,6 +6888,80 @@ A caller matching prices or rainfall by =market='Region'= or
 (=test_ph_zone_conflict_keeps_identity_and_shows_two_regions=) and the
 cache-gated count in =tests/test_gh2022_nigeria_ph_zone_aggregate.py=.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq15= | 999 | =plot_inputs.Quantity_purchased= | 2010Q3 | 9 |
+| =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq15= | 999 | =plot_inputs.Quantity= | 2010Q3 | 11 |
+| =2010-11/Data/Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta= | =s11dq8= | 999 | =plot_inputs.Quantity= | 2010Q3 | 11 |
+| =2010-11/Data/sect7b_plantingw1.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2010Q3 | 1 |
+| =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq6a= | 999 | =plot_inputs.Quantity= | 2012Q3 | 13 |
+| =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq18a= | 999 | =plot_inputs.Quantity= | 2012Q3 | 13 |
+| =2012-13/Data/Post Planting Wave 2/Agriculture/sect11e_plantingw2.dta= | =s11eq18a= | 999 | =plot_inputs.Quantity_purchased= | 2012Q3 | 1 |
+| =2012-13/Data/Post Planting Wave 2/Household/sect5a_plantingw2.dta= | =s5q1= | 99 | =assets.Quantity= | 2012Q3 | 1 |
+| =2012-13/Data/Post Harvest Wave 2/Household/sect4a_harvestw2.dta= | =s4aq52= | 99 | =anthropometry.Weight= | 2013Q1 | 1 |
+| =2012-13/Data/sect7b_plantingw2.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2012-13/Data/sect7b_plantingw2.csv= | =s7bq6a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2012-13/Data/sect7b_plantingw2.csv= | =s7bq7a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2010-11/Data/sect82_plantingw1.csv= | =s8q4= | 999 | =nonfood_expenditures.Expenditure= | 2010Q3 | 1 |
+
+- =plot_inputs= 2010Q3 =Quantity= reads two channels (=s11dq8= free, =s11dq15=
+  purchased) and 2012Q3 two (=s11eq6a=, =s11eq18a=); each is decoded where it
+  holds 999.
+- =s4aq52= 99 is an infant's weight in kilograms; =s5q1= 99 an asset count.
+- The =cells= column is the census row's served cells, shared by the variables
+  that feed it (2012Q3 =food_acquired.Quantity=: 5 + 2 + 2 = 9).
+- =plot_inputs.Purchased= follows its quantity: on the 10 rows whose purchased
+  quantity was 999 it is now NA (it was True).
+- The kilogram factors move with the decoded food rows, which were evidence for
+  the price-ratio inference: at head 1,271 =food_prices= and 1,296
+  =food_quantities= rows change value (=Bread= per =piece=: 0.900 -> 0.905 kg).
+- 2010Q3 =nonfood_expenditures= 999 (=s8q4= of =sect82_plantingw1.csv=, rank
+  211; household 260004, item 312) was unreachable: =2010-11/_/nonfood_expenditures.py=
+  read its ten files through countries-root paths (=Nigeria/2010-11/Data/...=),
+  which the decode keys as =2010-11/_/Nigeria/2010-11/Data/...=, so no decision on
+  a source file reached the read.  On the maintainer's ruling of 2026-12-21 the
+  script reads them through =../Data/=, as other scripts do, and the decision
+  ships.  The decoded amount is NA, and this table is sparse (an NA amount has no
+  row: the script's =dropna()=), so the row (2010Q3, 260004, item 312) leaves the
+  table.  The other three waves' =nonfood_expenditures.py=
+  (2012-13, 2015-16, 2018-19) still read countries-root paths beside checked
+  =../Data/= declarations (GH #1288), so a decision on one of their source files
+  would not reach the table either; none is shipped.
+- The =s8q4= 999 reads as an amount: the other 1,019 positive =s8q4= amounts of
+  item 312 run 5 to 12,000 naira (median 350), and 20% of them are 999 or more.
+  Decoded as ruled.
+- Asset ages, =s5q3= = 99 (=assets.Age=; queue ranks 93, 92 and 68: 2010Q3 3
+  cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6), are NOT decoded.
+  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  Nigeria meets none of the three code tests, so 99 stays served,
+  and the question is raised with the maintainer (the ledger's open items):
+  - not isolated: 98 lies directly below and is the larger heap in two waves
+    (2010Q3: 97 3, 98 13, 99 3; 2012Q3: 98 31, 99 5; 2015Q3: 98 2, 99 6);
+  - no label: =s5q3= carries no value labels;
+  - no wording: "How long ago was [ITEM] acquired? (IF LESS THAN ONE YEAR
+    ENTER 0)", YEARS, in all three post-planting questionnaires
+    (=Documentation/=); no code is printed.
+  Neither is 99 plausible as a continuum: the 99-year items include a cassette
+  recorder and a radio (item maxima below 97: 40 and 42), and in 2015Q3 five of
+  the six are consecutive lines (chairs, table, mattress, bed, kerosene stove),
+  "IF MORE THAN ONE, REFER TO NEWEST".  The 98 heap has its own shape: in 2012Q3
+  28 of its 31 lines also carry 98 in the owner question =s5q2=, where W1-W2
+  print "IF THE ITEM IS OWNED BY THE HOUSEHOLD IN COMMON, WRITE 98" (24 of them
+  are consecutive lines of the file: computers, a microwave, satellite dishes).  So
+  98 in =s5q3= looks like the owner code copied into the years column, and
+  decoding 99 alone would leave that larger heap served.
+
 * 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
 
 *Idiosyncrasy.*  The strict Make route may keep W5's own date columns

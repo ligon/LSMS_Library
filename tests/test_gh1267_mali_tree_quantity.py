@@ -72,14 +72,16 @@ STILL_EQUAL_2014 = 126
 # 9d4b401a (cached-api824-v2/REVISED-SOURCE-METRICS.json). Harvest pins unchanged;
 # six 2014 sale-month edge rows return. These are not synthetic fixture edits.
 EDGE_NA = {("2014-15", "Quantity"): 7, ("2014-15", "Quantity_sold"): 2,
-           ("2014-15", "Value_sold"): 156,
+           ("2014-15", "Value_sold"): 157,  # GH #2161: + the 999998 decoded at the read
            ("2017-18", "Quantity"): 86, ("2017-18", "Quantity_sold"): 85,
            ("2017-18", "Value_sold"): 143}
 #: Revised-source raw-pair ratios on tree rows SOLD IN Kg, (n, median).
 #: Owned native outputs/raw oracle at9d4b401a preserve all common-row ratios;
 #: retaining the recorded999998/unknown-month cashew edge adds one observation,
 #: n12->13 and median275->300. No new sentinel/price inference is introduced.
-KG_PRICES = {("2014-15", "Noix de cajou"): (13, 300.0), ("2014-15", "Mangue"): (9, 300.0),
+#: GH #2161 (maintainer ruling 2026-12-21) decodes that 999998 at the read, so
+#: cashew is back to n=12, median 275.
+KG_PRICES = {("2014-15", "Noix de cajou"): (12, 275.0), ("2014-15", "Mangue"): (9, 300.0),
              ("2014-15", "Orange"): (5, 500.0),
              ("2017-18", "Noix de cajou"): (21, 500.0), ("2017-18", "Mangue"): (9, 125.0)}
 
@@ -101,11 +103,13 @@ def mali(monkeypatch):
 
 
 def _expected_recorded(answer: pd.Series, *, value: bool = False) -> pd.Series:
-    """Independent recorded-answer masks; never infer a999998 value mask."""
+    """Independent recorded-answer masks over the NATIVE answer (derivation
+    inputs read natively).  999998 on s3bq14 is decoded at the read under
+    GH #2161 (maintainer ruling 2026-12-21), so the served value is NA there."""
     per_month = answer
     x = pd.to_numeric(per_month, errors="coerce").astype("float64")
     if value:
-        x = x.mask(x == 999999)
+        x = x.mask(x.isin([999999, 999998]))
     else:
         x = x.mask(x.isin([99, 9999]) | np.isclose(x.to_numpy(dtype="float64"), 9999.9))
     return x
@@ -322,7 +326,7 @@ class TestServed:
             a, b = t17[col].astype("float64"), exp.astype("float64")
             assert bool(((a == b) | (a.isna() & b.isna())).all()), col
 
-    @pytest.mark.parametrize("wave, v, qs, n", [("2014-15", "s3bq14", "s3bq13a", 196),
+    @pytest.mark.parametrize("wave, v, qs, n", [("2014-15", "s3bq14", "s3bq13a", 195),
                                                 ("2017-18", "s11fq15", "s11fq14a", 127)])
     def test_value_over_quantity_sold_is_the_per_month_ratio(self, trees, raw, wave, v, qs, n):
         """Every priced tree row retains the exact masked raw-pair ratio.

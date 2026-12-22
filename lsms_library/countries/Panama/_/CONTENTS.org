@@ -1121,6 +1121,25 @@ be silently substituted for one another. The retained =panama.regional_data=
 helper does not register a live Region table.
 The missing lookup is tracked in [[https://github.com/ligon/LSMS_Library/issues/1009][GH #1009]].
 
+* 2026-12-21 -- The code-shaped value of GH #2161, served as recorded
+
+The #1983 tier-B queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=)
+holds one Panama value: =s11a6a= = 999 in =2008/Data/05alimentos.dta=, served as
+=food_acquired.Quantity= 2008 (1 cell), the purchased quantity of household (=hogar=) 6224's
+=Pastas De Tomate= (=producto= 66), in grams (unit code 13), bought for B/.3.13.
+#2161's ruling decoded it at first; the maintainer ruled on 2026-12-21 to serve as
+recorded a 999 that sits inside its peers' range, and this one does.  Panama has
+no =_/missing_codes.yml=.
+
+- Peers: the other 4,185 purchases of the same item in the same unit.  Their
+  quantities run 3.97 to 4,695 g (median 397, 10th to 90th percentile 164 to
+  1,044); 11% of them are 999 g or more.  The price this purchase implies,
+  B/.0.00313 a gram, sits among theirs (median B/.0.00378, 10th to 90th
+  percentile B/.0.0026 to B/.0.0055).
+- =2008/_/food_acquired.py= sets values of 99,999 and above to NA in all three
+  fields, and zeros; 999 is below that rule and stays.
+- The value is an exception in #2161's residual, with this reason.
+
 * Encoding: the 1997 community files are DOS cp850 (GH #805, 2026-10-19)
 
 =1997/Data/COMUN1.DTA= / =COMUN2.DTA= (Stata format 104) store Spanish in the

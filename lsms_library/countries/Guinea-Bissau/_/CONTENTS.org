@@ -1369,6 +1369,21 @@ Benin's, is refused, not read as missing.
   every Guinea-Bissau table's =Country._table_cache_hash= and every Guinea-Bissau
   =Wave._input_hash= move (measured in the PR); no other country's.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2018-19/Data/s16c_me_gnb2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 3 |
+
+- =s16cq17= is read from a frame with value labels; it carries none on 9,999.
+
 * 2026-12-20 -- =shocks=: =Não abrangido= is kept, and nothing generated records it (GH #2159)
 
 Ruling 3 of #1983 (2026-12-17) keeps "not concerned" on the shock-effect questions: it means "not affected", a

@@ -8147,6 +8147,48 @@ Recorded, not resolved:
   (U6) from the fieldwork dates; see "Crop visits: 2009-10 is the two seasons
   of 2009 (GH #2151, U6, 2026-12-20)" at the end of this file.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2013-14/Data/AGSEC3A.dta= | =a3aq36= | 999,999 | =plot_labor.Wage= | 2013-14 | 2 |
+| =2013-14/Data/AGSEC3A.dta= | =a3aq36= | 99,999 | =plot_labor.Wage= | 2013-14 | 1 |
+| =2013-14/Data/AGSEC3A.dta= | =a3aq36= | 9,999 | =plot_labor.Wage= | 2013-14 | 4 |
+| =2011-12/Data/AGSEC3A.dta= | =a3aq36= | 9,999 | =plot_labor.Wage= | 2011-12 | 1 |
+| =2009-10/Data/AGSEC3A.dta= | =a3aq39= | 999 | =plot_labor.PersonDays= | 2009-10 | 1 |
+| =2019-20/Data/HH/gsec15c.dta= | =CEC05= | 9,999 | =nonfood_expenditures.Expenditure= | 2019-20 | 1 |
+
+- Decoded: =plot_labor.Wage= (=a3aq36=, 2013-14 and 2011-12),
+  =plot_labor.PersonDays= 999 (=a3aq39=, 2009-10) and the 2019-20 non-food
+  purchase =CEC05=.
+- NOT decoded, because the served value is a sum that reads a blank as 0, so a
+  decode would serve 0 or a smaller total rather than NA: =earnings= (=h8q45a=,
+  =h8q31a=), =enterprise_income= (GSEC12 =h12q13= / =h12q15= / =h12q16= /
+  =h12q17=), and =income= built from them.  =income= 9,998 / 99,998 and
+  =enterprise_income.profits= 9,998 are arithmetic with no source cell.
+- =food_acquired.Expenditure= 999 (=CEB07=, the purchased value at home, 2018-19
+  =GSEC15B.dta= and 2019-20 =HH/gsec15b.dta=, census ranks 216 and 217, 1 cell
+  each): decoded on the maintainer's ruling of 2026-12-21, which also approved
+  regenerating =tests/fixtures/uganda_baseline.json= (the food tables' pin).  The
+  purchase is =CEB07= + =CEB09= summed with =min_count=1=; =CEB09= is blank on both
+  rows, so the purchase =Expenditure= is NA and the row stays on its quantity (3).
+- The two =CEB07= 999s read as real values: both are item 124, unit 85, quantity
+  3, so 333 a unit, while the other households' purchases of that item and unit
+  run 350-500 (2018-19, 10th to 90th percentile, median 500, 321 rows) and
+  330-500 (2019-20, 333 rows).  By the rule the maintainer applied to Panama and
+  GhanaLSS (a 999 inside its peers' range is served as recorded) they would be
+  served.  Decoded as ruled, and flagged for confirmation.
+- NOT decoded: =nutrition= values and =shocks.Onset= are computed.
+- =tests/test_nonfood_expenditures_schema.py= pins the 2019-20 non-food total; it
+  moves by the decoded 9,999.
+
 * plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
 
 The 2013-14 =plot_features.py= wrapper reads =hh= (correctly), but its comment

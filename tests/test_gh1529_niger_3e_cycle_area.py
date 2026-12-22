@@ -115,12 +115,15 @@ class TestServed:
         got = built.xs(WAVE, level="t").reset_index()
         return got[got["plot_id"] == "Farm-level"].set_index(["i", "production_obs"])
 
-    def test_the_source_has_what_the_ruling_describes(self, dry_source):
-        area = dry_source["as03eq08"]
+    def test_the_source_has_what_the_ruling_describes(self):
+        # Native read: the file as R37 (a) described it, before the GH #2161 decode.
+        raw = _read(WAVE, DRY, convert_categoricals=False, missing_codes=False)
+        raw = raw[~raw.duplicated()]
+        area = raw["as03eq08"]
         assert area.notna().all()
         assert int((area == 999).sum()) == 41
         assert int((area == 0).sum()) == 60
-        assert int((dry_source["as03eq06"] > 1).sum()) == 49
+        assert int((raw["as03eq06"] > 1).sum()) == 49
 
     def test_every_dry_row_is_its_record_as_recorded(self, built, dry_source):
         got = self._dry(built)[COLUMN]
@@ -128,9 +131,12 @@ class TestServed:
         want = dry_source["as03eq08"].astype("float64").reindex(got.index)
         np.testing.assert_array_equal(got.astype("float64").to_numpy(), want.to_numpy())
 
-    def test_the_literal_999_and_0_are_kept(self, built):
+    def test_the_literal_999_is_decoded_and_0_kept(self, built):
+        # R37 (a) served the 41 literal 999s as recorded; GH #2161 (maintainer
+        # ruling 2026-12-21) decodes them.  The 60 zeros stay.
         got = self._dry(built)[COLUMN]
-        assert int((got == 999).sum()) == 41
+        assert int((got == 999).sum()) == 0
+        assert int(got.isna().sum()) == 41
         assert int((got == 0).sum()) == 60
 
     def test_never_multiplied_by_the_cycles(self, built, dry_source):

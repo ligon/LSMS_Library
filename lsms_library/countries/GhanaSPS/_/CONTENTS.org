@@ -2159,6 +2159,25 @@ M200 labels are a copy-paste of the communal ones); =hiredhowpay= (Cash 1,733
 person-days); 2009-10's A289 / A326 season months (=crop_production= already
 delivers the ending month as =harvest_month=).
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =purchasedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =producedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+
+- 2017-18 =purchasedquant= 999 (Plantain, unit Bundles; its value is Stata =.d=)
+  and =producedquant= 999 (other vegetables, valued at 10 cedis).  The wave's own
+  convention is negative (-999 "Don't know", -888, -777, -666); the ruling
+  decides the positive 999 regardless.
+
 * household_roster -- Relationship vocabulary shared with GhanaLSS (GH #797, 2026-09-07)
 
 GSPS's three waves ship the same relationship categories under three
