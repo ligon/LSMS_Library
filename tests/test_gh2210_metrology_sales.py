@@ -21,6 +21,7 @@ import pytest
 
 from lsms_library import transformations as T
 from lsms_library.metrology import Metrology
+from lsms_library.metrology._fit_sales import SALE_DONOR_CLASSES
 
 INDEX = ["t", "v", "i", "plot_id", "crop", "u", "condition"]
 SALE = ("crop_production", "sale")
@@ -32,8 +33,9 @@ KEY = "Testland::crop_production::sale-value-from-neighbours"
 #: estimates the amount from other households.  Malawi's sale-basis-* and
 #: contradiction-price-* keys use other households' prices to choose which
 #: harvest row and which basis a sale attaches to; the amount stays the
-#: seller's own (ledger section 6 asks whether an overruled basis should keep
-#: the sale out).
+#: seller's own.  The two that OVERRULE the sale's own basis are classified in
+#: ``_fit_sales.SALE_DONOR_CLASSES`` (Q2210-3, ruling 2026-12-21) and are not
+#: listed here.
 REVIEWED_OWN_SALE_KEYS = frozenset({
     "Benin::crop_production::hh-crop-sale-single-row",
     "Burkina_Faso::crop_production::hh-crop-sale-single-row",
@@ -46,11 +48,9 @@ REVIEWED_OWN_SALE_KEYS = frozenset({
     "GhanaLSS::crop_production::9b-sale-amount-per-unit",
     "Malawi::crop_production::sale-basis-unknown-wildcard",
     "Malawi::crop_production::sale-basis-from-price",
-    "Malawi::crop_production::sale-basis-from-price-overrule",
     "Malawi::crop_production::sale-basis-not-applicable",
     "Malawi::crop_production::sale-basis-no-reference",
     "Malawi::crop_production::contradiction-price-sale",
-    "Malawi::crop_production::contradiction-price-harvest",
     "Malawi::crop_production::sale-basis-unresolved",
     "Malawi::crop_production::sale-other-unit-single-row",
     "Mali::crop_production::tree-sale-window",
@@ -130,7 +130,12 @@ def _catalogue(fit):
 def test_the_catalogue_prices_each_reported_unit():
     df = _crop()
     fit = _fit(df)
-    sacs = df[df.Unit_sold.eq("Sac").fillna(False).to_numpy()]
+    # n records no sale unit and takes its harvest record's Sac (Q2210-2)
+    harvest_sac = df.index.get_level_values("u") == "Sac"
+    sold = (df.Quantity_sold.gt(0) & df.Value_sold.gt(0)).fillna(False).to_numpy()
+    sacs = df[(df.Unit_sold.eq("Sac").fillna(False).to_numpy()
+               | (df.Unit_sold.isna().to_numpy() & harvest_sac)) & sold]
+    assert len(sacs) == 10 + 3 + 2 + 1
     expected = float(np.exp(np.mean(np.log(sacs.Value_sold / sacs.Quantity_sold))))
     k = fit.conversions().set_index(["good", "u"])
     sac = k.loc[("Maize", "Sac")]
@@ -164,7 +169,16 @@ def test_the_form_is_the_condition_at_sale_never_the_harvest_condition():
     assert set(rows.xs("Plantain", level="crop").form) == {"unknown_condition"}
 
 
-def test_harvest_is_never_touched():
+def _relabel_harvest_unit(df, i, unit):
+    keys = df.index.to_frame(index=False)
+    keys.loc[keys.i.eq(i), "u"] = unit
+    out = df.copy()
+    out.index = pd.MultiIndex.from_frame(keys)
+    return out
+
+
+def test_harvest_is_never_touched_but_a_missing_sale_unit():
+    """Q2210-2 (ruling 2026-12-21): only `u`, only where Unit_sold is missing."""
     df = _crop()
     fit = _fit(df)
     rows = fit.measurements(SALE[0], role=SALE[1])
@@ -172,24 +186,50 @@ def test_harvest_is_never_touched():
     assert not {"Quantity", "KgFactor", "Quantity_kg"} & set(rows.columns)
     assert not {"unsold", "zero"} & set(rows.index.get_level_values("i"))
     assert len(rows) == int((df.Quantity_sold.gt(0) | df.Value_sold.gt(0)).sum())
-    # a different harvest changes nothing: same reports, same fit
+    # a different harvest quantity changes nothing: same reports, same fit
     other = df.assign(Quantity=df.Quantity * 7 + 1)
     assert _fit(other).fit_id == fit.fit_id
     # the sale links back to its native row
     assert ("Testland", W, "A", "m", "p2", "Maize", "Sac", "fresh") in rows.index
+    # a sale naming its own unit ignores its harvest unit ...
+    assert rows.xs("s0", level="i").u_source.item() == "recorded"
+    moved = _fit(_relabel_harvest_unit(df, "s0", "Panier"))
+    pd.testing.assert_frame_equal(_catalogue(moved), _catalogue(fit))
+    # ... a sale naming none takes it, flagged, and keeps its Unit_sold missing
+    n = rows.xs("n", level="i")
+    assert n.u_source.item() == "harvest-record" and pd.isna(n.Unit_sold.item())
+    assert n.native_unit.item() == "Sac" and n.evaluation.item() == "in_fit"
+    panier = _fit(_relabel_harvest_unit(df, "n", "Panier"))
+    pn = panier.measurements(SALE[0], role=SALE[1]).xs("n", level="i")
+    assert pn.native_unit.item() == "Panier" and pn.u_source.item() == "harvest-record"
+    assert ("Maize", "Panier") in _catalogue(panier).set_index(["good", "u"]).index
+
+
+def test_a_harvest_record_naming_no_unit_lends_none():
+    """A missing-unit sentinel or a currency is not a unit to borrow."""
+    for i, u in (("w", "Unknown"), ("c", "Value")):
+        df = _crop(extra=[_row(i, "Maize", u, sold=1.0, value=5000.0)])
+        fit = _fit(df)
+        o = fit.manifest["options"]
+        assert o["without_unit"] == 1, u
+        assert o["unit_source"] == {"recorded": 27, "harvest-record": 1, "none": 1}, u
+        r = fit.measurements(SALE[0], role=SALE[1]).xs(i, level="i")
+        assert pd.isna(r.u_source.item()) and r.evaluation.item() == "unknown", u
 
 
 def test_the_manifest_counts_sales_and_sellers():
     fit = _fit(_crop())
     o = fit.manifest["options"]
-    # 10 + 6 + 3 + 2 + 6 admitted maize/plantain sales; the unit-less one is not
+    # 10 + 6 + 3 + 2 + 6 maize/plantain sales in their own unit, and n's in
+    # its harvest record's (Q2210-2)
     assert o["sales"] == 28
-    assert o["observations"] == 27
-    assert o["sellers"] == 10 + 6 + 1 + 1 + 6
-    assert o["without_unit"] == 1 and o["held_out"] == 0
+    assert o["observations"] == 28
+    assert o["sellers"] == 10 + 6 + 1 + 1 + 6 + 1
+    assert o["without_unit"] == 0 and o["held_out"] == 0
+    assert o["unit_source"] == {"recorded": 27, "harvest-record": 1, "none": 0}
     assert o["role"] == "crop_production sale"
     rows = fit.measurements(SALE[0], role=SALE[1])
-    assert rows.xs("n", level="i").evaluation.item() == "unknown"
+    assert rows.xs("n", level="i").evaluation.item() == "in_fit"
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +241,7 @@ def test_holding_out_a_household_withholds_every_one_of_its_sales():
     df = _crop()
     fit = _fit(df, holdout=_flag(df, "x", "p0"))
     o = fit.manifest["options"]
-    assert (o["held_out"], o["held_out_sellers"], o["observations"]) == (2, 1, 25)
+    assert (o["held_out"], o["held_out_sellers"], o["observations"]) == (2, 1, 26)
     rows = fit.measurements(SALE[0], role=SALE[1])
     x = rows.xs("x", level="i")
     assert set(x.evaluation) == {"held_out"}
@@ -228,7 +268,7 @@ def test_eligible_narrows_the_fit():
     df = _crop()
     eligible = pd.Series(df.index.get_level_values("crop") == "Maize", index=df.index)
     fit = _fit(df, eligible=eligible)
-    assert fit.manifest["options"]["observations"] == 21
+    assert fit.manifest["options"]["observations"] == 22
     k = fit.conversions().set_index(["good", "u"])
     assert (("Plantain", "Bunch") not in k.index
             or k.loc[("Plantain", "Bunch")].native_status != "estimated")
@@ -309,7 +349,7 @@ def test_a_sale_value_estimated_from_others_trains_nothing(monkeypatch):
     prov = fit.manifest["options"]["provenance"]
     assert prov["nondonor"] == 1 and prov["excluded_from_eligible"] == 1
     assert prov["nondonor_by_key"] == {KEY: 1}
-    assert fit.manifest["options"]["observations"] == 27
+    assert fit.manifest["options"]["observations"] == 28
     assert fit.measurements(SALE[0], role=SALE[1]).xs("d", level="i").evaluation.item() == "unknown"
     pd.testing.assert_frame_equal(_catalogue(fit), _catalogue(_fit(_crop())))
 
@@ -318,7 +358,7 @@ def test_an_unregistered_key_trains_and_is_named():
     fit = _fit(_with_estimated_sale())
     prov = fit.manifest["options"]["provenance"]
     assert prov["nondonor"] == 0 and prov["unclassified_by_key"] == {KEY: 1}
-    assert fit.manifest["options"]["observations"] == 28
+    assert fit.manifest["options"]["observations"] == 29
 
 
 def test_a_supplied_eligible_governs(monkeypatch):
@@ -327,7 +367,7 @@ def test_a_supplied_eligible_governs(monkeypatch):
     fit = _fit(df, eligible=pd.Series(True, index=df.index))
     prov = fit.manifest["options"]["provenance"]
     assert prov["applied"] is False and prov["admitted_by_eligible"] == 1
-    assert fit.manifest["options"]["observations"] == 28
+    assert fit.manifest["options"]["observations"] == 29
 
 
 def test_every_registered_crop_sale_key_is_reviewed():
@@ -346,9 +386,44 @@ def test_every_registered_crop_sale_key_is_reviewed():
                     and "Value_sold" in (entry.get("columns") or [])):
                 found.add(str(key))
     assert found, "no crop sale key found: the scan is broken"
-    unreviewed = {k for k in found - REVIEWED_OWN_SALE_KEYS
+    unreviewed = {k for k in found - REVIEWED_OWN_SALE_KEYS - set(SALE_DONOR_CLASSES)
                   if T._purchase_gap_donor_class(k) is None}
     assert not unreviewed, sorted(unreviewed)
+    # the fit's own classes name registered keys, never the shared map's
+    assert set(SALE_DONOR_CLASSES) <= found
+    assert not set(SALE_DONOR_CLASSES) & set(T.PURCHASE_GAP_DONOR_CLASSES)
+    assert not set(SALE_DONOR_CLASSES) & REVIEWED_OWN_SALE_KEYS
+
+
+OVERRULED = "Malawi::crop_production::contradiction-price-harvest"
+CONFIRMED = "Malawi::crop_production::contradiction-price-sale"
+
+
+def test_a_sale_whose_own_basis_other_prices_overrule_trains_nothing():
+    """Q2210-3 (ruling 2026-12-21): Malawi's 106 sales whose shelled/unshelled
+    answer other households' prices overrule leave the training set under the
+    #2016 donor rule; a sale whose answer the prices CONFIRM still trains."""
+    over = _row("o", "Maize", "Sac", sold=1.0, unit_sold="Sac", value=50000.0,
+                 derivation=OVERRULED + "+Malawi::crop_production::hh-crop-sale-single-row")
+    conf = _row("c", "Maize", "Sac", sold=1.0, unit_sold="Sac", value=5000.0,
+                derivation=CONFIRMED)
+    fit = _fit(_crop(extra=[over, conf]))
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["nondonor"] == 1 and prov["excluded_from_eligible"] == 1
+    assert prov["nondonor_by_key"] == {OVERRULED: 1}
+    assert prov["sale_classes"] == {k: "suspect-lot" for k in SALE_DONOR_CLASSES}
+    assert OVERRULED not in prov["unclassified_by_key"]
+    assert prov["unclassified_by_key"][CONFIRMED] == 1
+    assert fit.manifest["options"]["observations"] == 29
+    rows = fit.measurements(SALE[0], role=SALE[1])
+    assert rows.xs("o", level="i").evaluation.item() == "unknown"
+    assert rows.xs("c", level="i").evaluation.item() == "in_fit"
+    # the overruled sale is not evidence: the catalogue is the one without it
+    pd.testing.assert_frame_equal(_catalogue(fit), _catalogue(_fit(_crop(extra=[conf]))))
+    # a supplied eligible still governs
+    df = _crop(extra=[over, conf])
+    assert _fit(df, eligible=pd.Series(True, index=df.index)).manifest[
+        "options"]["observations"] == 30
 
 
 # ---------------------------------------------------------------------------
@@ -382,3 +457,87 @@ def test_malawi_sales_fit_and_withhold_a_household(malawi_2019):
     assert set(rows.xs(hh, level="i").evaluation) == {"held_out"}
     assert o["held_out"] == int((sale & hold.to_numpy()).sum())
     assert not {"Quantity", "KgFactor", "Quantity_kg"} & set(rows.columns)
+
+
+# ---------------------------------------------------------------------------
+# Q2210-6 (ruling 2026-12-21): a cell whose sized sales state two dimensions
+# ---------------------------------------------------------------------------
+
+def _tins(n, crop="Maize", sold_state="dried", tag="t"):
+    """Sales in a unit stating a VOLUME, in the same crop-form cell."""
+    return [_row(f"{tag}{k}", crop, "Tin (20 lts)", q=4.0, sold=1.0,
+                 unit_sold="Tin (20 lts)", value=20 * 90.0, sold_state=sold_state)
+            for k in range(n)]
+
+
+def test_the_majority_dimension_prices_a_cell_whose_sized_sales_disagree():
+    """Six Kg sales and two in a 20-litre tin: the sacks go to kg (the
+    majority), the tins keep their own litres and are not converted."""
+    fit = _fit(_crop(extra=_tins(2)))
+    m = fit.measurements(SALE[0], role=SALE[1])
+    sac = m[m.native_unit.eq("Sac")]
+    assert set(sac.unit) == {"kg"} and set(sac.evaluation) == {"in_fit"}
+    tin = m[m.native_unit.eq("Tin (20 lts)")]
+    assert set(tin.unit) == {"L"}                     # the minority: own dimension
+    k = fit.conversions().set_index(["good", "u"])
+    assert k.loc[("Maize", "Sac")].native_status == "estimated"
+    assert k.loc[("Maize", "Sac")].unit == "kg"
+    assert k.loc[("Maize", "Tin (20 lts)")].unit == "L"   # never a density
+    o = fit.manifest["options"]
+    assert o["dimension_ties"] == {"cells": 0, "sales": 0}
+    assert o["dimensions"].startswith("majority")
+    # the same sales under the food rule leave the sacks without a target
+    from lsms_library.metrology import _fit_food
+    df = _crop(extra=_tins(2))
+    sales = df[(df.Quantity_sold.gt(0) | df.Value_sold.gt(0)).fillna(False).to_numpy()]
+    req = pd.DataFrame({"country": "Testland", "good": sales.index.get_level_values("crop"),
+                        "form": sales.Condition_sold.fillna("unknown_condition").to_numpy(),
+                        "stage": "farmgate", "u": sales.Unit_sold.to_numpy()},
+                       index=sales.index).astype("string")
+    amounts = pd.DataFrame({"Quantity": sales.Quantity_sold, "Expenditure": sales.Value_sold})
+    admit = pd.Series(sales.Unit_sold.notna().to_numpy(), index=sales.index)
+    unique = _fit_food._dimensions(req, amounts, admit)
+    major = _fit_food._dimensions(req, amounts, admit, rule="majority")
+    sacs = sales.Unit_sold.eq("Sac").fillna(False).to_numpy()
+    assert unique[sacs].isna().all() and set(major[sacs]) == {"kg"}
+    tins = sales.Unit_sold.eq("Tin (20 lts)").fillna(False).to_numpy()
+    assert set(unique[tins]) == set(major[tins]) == {"L"}
+    with pytest.raises(ValueError):
+        _fit_food._dimensions(req, amounts, admit, rule="plurality")
+
+
+def test_an_exact_tie_converts_to_neither_dimension_and_is_counted():
+    """Plantain: two Kg sales and two 20-litre tins, bunches unweighed."""
+    kg = [_row(f"pk{k}", "Plantain", "Kg", q=10.0, sold=5.0, unit_sold="Kg",
+               value=5 * 300.0, sold_state=None) for k in range(2)]
+    fit = _fit(_crop(extra=kg + _tins(2, crop="Plantain", sold_state=None, tag="pt")))
+    m = fit.measurements(SALE[0], role=SALE[1])
+    bunch = m[m.native_unit.eq("Bunch")]
+    assert len(bunch) == 6 and bunch.unit.isna().all()
+    assert fit.manifest["options"]["dimension_ties"] == {"cells": 1, "sales": 6}
+    k = fit.conversions().set_index(["good", "u"])
+    assert (("Plantain", "Bunch") not in k.index
+            or k.loc[("Plantain", "Bunch")].native_status != "estimated")
+    # one more Kg sale breaks the tie
+    kg3 = kg + [_row("pk2", "Plantain", "Kg", q=10.0, sold=5.0, unit_sold="Kg",
+                     value=5 * 300.0, sold_state=None)]
+    fit3 = _fit(_crop(extra=kg3 + _tins(2, crop="Plantain", sold_state=None, tag="pt")))
+    m3 = fit3.measurements(SALE[0], role=SALE[1])
+    assert set(m3[m3.native_unit.eq("Bunch")].unit) == {"kg"}
+    assert fit3.manifest["options"]["dimension_ties"] == {"cells": 0, "sales": 0}
+
+
+def test_the_food_entry_point_keeps_the_unique_rule():
+    """Two kg purchases and one litre: a basket gets no target (food default)."""
+    records = [("a", "Kg", 1.0, 80.0), ("b", "Kg", 2.0, 170.0), ("c", "Litre", 1.0, 90.0),
+               ("d", "basket", 1.0, 400.0), ("e", "basket", 2.0, 1250.0),
+               ("f", "basket", 1.0, 500.0)]
+    rows = pd.DataFrame(records, columns=["i", "u", "Quantity", "Expenditure"])
+    rows = rows.assign(t="2019-20", v="A", j="millet", s="purchased", visit=1)
+    rows = rows.set_index(["i", "t", "v", "j", "u", "s", "visit"])
+    rows.attrs["country"] = "Uganda"
+    rows = rows.astype({"Quantity": "Float64", "Expenditure": "Float64"})
+    fit = Metrology.capeau_dercon(rows, currency="UGX")
+    m = fit.measurements("food_acquired", role="acquisition")
+    assert m[m.native_unit.eq("basket")].unit.isna().all()
+    assert set(m[m.native_unit.isin(["Kg", "kg"])].unit) == {"kg"}

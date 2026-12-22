@@ -384,26 +384,36 @@ class Metrology:
         ``('crop_production', 'sale')`` role: its Quantity_sold in its own
         Unit_sold, its Value_sold, and its Condition_sold as the form
         (``'unknown_condition'`` where none is recorded). The good is the
-        crop. No harvest field enters a record, and a row recording no sale
-        (a 0 sold for 0 included) is not a report. A sale on an incomplete
-        native key is left out and counted (``incomplete_keys``). The report
-        keeps the row's native index, so each sale links back to its row.
+        crop. No harvest field enters a record but one: a sale recording no
+        Unit_sold takes its row's harvest unit ``u`` where that names a unit
+        (Q2210-2, ruling 2026-12-21), flagged per row in the report's
+        ``u_source`` (``'harvest-record'``, else ``'recorded'``; missing
+        where neither names a unit) and counted in ``unit_source``. A row
+        recording no sale (a 0 sold for 0 included) is not a report. A sale on
+        an incomplete native key is left out and counted
+        (``incomplete_keys``). The report keeps the row's native index, so
+        each sale links back to its row.
 
-        By default a sale unit takes the dimension of eligible metric sales
-        of that crop, form and stage in its country when they agree, and kg
-        when no such sale states a size. Without a metric anchor the price per
-        kilogram and the unit factors stay ``unanchored`` and the price per
+        By default a sale unit stating no size takes the dimension holding
+        the majority of the eligible sales stating one, of that crop, form and
+        stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
+        tie (counted in ``dimension_ties``), and kg when no such sale states a
+        size. A sale stating a size keeps its own dimension, so a minority
+        volume is never converted to mass. Without a metric anchor the price
+        per kilogram and the unit factors stay ``unanchored`` and the price per
         reported unit (``native_price``) is still estimated: a monetary price
-        for a crop that cannot be converted to kilograms. A sale with no
-        recorded unit is kept in the report and enters no fit.
+        for a crop that cannot be converted to kilograms. A sale with no unit
+        at all is kept in the report and enters no fit (``without_unit``).
 
         Arguments are those of :meth:`capeau_dercon`, aligned to the frame
         passed. Holding out one row, a harvest row included, withholds every
         sale of its dependency group (country and household by default). As
         for purchases (GH #2016), a sale whose ``Derivation`` names an amount
         not the seller's own (a class in
-        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``) neither trains
-        the fit nor receives a validation ratio unless ``eligible`` is
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``, or, for this fit
+        only, ``_fit_sales.SALE_DONOR_CLASSES``: Malawi's sales whose own
+        shelled/unshelled answer other households' prices overrule) neither
+        trains the fit nor receives a validation ratio unless ``eligible`` is
         supplied. ``manifest['options']`` counts the admitted sales
         (``observations``), their distinct ``sellers`` and the held-out ones.
         """

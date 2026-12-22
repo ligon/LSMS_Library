@@ -95,17 +95,46 @@ def _native_units(rows):
                            _is_currency_denominated(units.astype("string").str.strip()))
 
 
-def _dimensions(requested, rows, admit):
-    """Choose a dimension only. This never supplies a price or a factor."""
+#: The rules :func:`_dimensions` knows.  ``unique`` is the food entry point's.
+DIMENSION_RULES = ("unique", "majority")
+
+
+def _dimensions(requested, rows, admit, rule="unique"):
+    """Choose a dimension only. This never supplies a price or a factor.
+
+    A unit stating a size keeps its own dimension.  A unit stating none takes
+    one from the admitted, positive, complete reports in a stated size of its
+    (country, good, form, stage) cell -- the votes.  ``rule='unique'`` (the
+    default, and the food entry point's): the one dimension the votes state,
+    none where they state two.  ``rule='majority'`` (the crop sale fit, GH
+    #2210 Q2210-6): the dimension holding strictly more votes, none on an
+    exact tie.  A cell with no vote gets none under either rule.
+    """
+    if rule not in DIMENSION_RULES:
+        raise ValueError(f"rule must be one of {DIMENSION_RULES}")
     dimensions = {u: size[0] for u, size in definitions(requested.u).items()}
     stated = requested.u.map(dimensions).astype("string")
     positive = _numeric(rows.Quantity, "Quantity").gt(0) & _numeric(
         rows.Expenditure, "Expenditure").gt(0)
     keys = [requested[k] for k in ("country", "good", "form", "stage")]
     complete = requested.notna().all(axis=1)
-    controls = stated.where(admit & positive & complete).groupby(keys, observed=True)
-    unique = controls.transform("first").where(controls.transform("nunique").eq(1))
-    return stated.fillna(unique)
+    votes = stated.where(admit & positive & complete)
+    if rule == "unique":
+        controls = votes.groupby(keys, observed=True)
+        chosen = controls.transform("first").where(controls.transform("nunique").eq(1))
+        return stated.fillna(chosen)
+    cell = pd.Series(votes.groupby(keys, observed=True).ngroup(), index=votes.index)
+    cell = pd.to_numeric(cell, errors="coerce").astype("float64")
+    cell = cell.where(cell.ge(0))
+    voted = votes.notna() & cell.notna()
+    if not voted.any():
+        return stated
+    counts = pd.crosstab(cell[voted], votes[voted].astype(object))
+    top = counts.max(axis=1)
+    alone = counts.eq(top, axis=0).sum(axis=1).eq(1)
+    lead = counts.idxmax(axis=1).where(alone)
+    chosen = cell.map(lead).astype("string")
+    return stated.fillna(chosen)
 
 
 def fit_food(food, *, unit, country, currency, market, period, form, stage,
