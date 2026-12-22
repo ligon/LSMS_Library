@@ -234,12 +234,16 @@ def test_erhs_harmonised(served):
 # Feature
 # ---------------------------------------------------------------------------
 
-def test_feature_assembles_and_serializes(tmp_path):
-    df = ll.Feature("consumption")(harmonised=True)
+@pytest.mark.parametrize("harmonised", [False, True])
+def test_feature_assembles_and_serializes(tmp_path, harmonised):
+    df = ll.Feature("consumption")(harmonised=harmonised)
     assert df.index.names[0] == "country"
     assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
     assert set(df.index.get_level_values("country")) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
-    assert set(df.attrs[K.ATTRS_KEY]) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
+    if harmonised:
+        assert set(df.attrs[K.ATTRS_KEY]) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
+    else:
+        assert K.ATTRS_KEY not in df.attrs
     # Ruling S1 (b): the conventions stay visible, NA where unstated.
     assert set(K.CONVENTION_COLUMNS) <= set(df.columns)
     path = tmp_path / "consumption.parquet"
