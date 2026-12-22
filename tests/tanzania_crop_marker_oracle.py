@@ -183,8 +183,62 @@ def restore_pre_labor_gate(source):
     return ''.join(lines[:node.lineno - 1]) + previous + ''.join(lines[node.end_lineno:])
 
 
+# GH #2097 (2026-12-21, ruling 3; PR #2245): plot_features_for_wave serves
+# acquisition code 11 ("other") as NA, as the WB TZA_NPS*.do code does, and
+# keeps that plot's title answers for Certificate.  A different table from the
+# #905 / #1119 helpers these oracles freeze.  Reviewed inverse, exact text
+# only: the current function is pinned by digest, the three hunks are reversed,
+# and the result is pinned to the pre-#2097 function, so every historical
+# whole-module digest below stays unchanged and an unreviewed edit fails here.
+PLOT_FEATURES_2097_SHA256 = '4f5a5719fc0c2f9c391996bdce16fff776c5d699f83f0949ba9671fc3177c860'
+PLOT_FEATURES_PRE_2097_SHA256 = '753dd3c5d1d64f5d800c1e6d03e2a27798b4912a823f64060055db9c8915a4e1'
+_PLOT_FEATURES_2097_EDITS = (
+    ('''    # owner) -> True, 11 (other) -> NaN, any other acquisition mode ->
+    # False.  NaN where acquisition is unrecorded.  (TZA_NPS*.do plot
+    # block; code 11 is NaN in every round, GH #2097 ruling 2026-12-21.)
+    owned = acq.map(lambda v: pd.NA if pd.isna(v) or v == 11
+''',
+     '''    # owner) -> True, any other acquisition mode -> False.  NaN where
+    # acquisition is unrecorded.  (TZA_NPS*.do plot block.)
+    owned = acq.map(lambda v: pd.NA if pd.isna(v)
+'''),
+    ('''    # ag3a_28d is in 1..5, and forced False when the plot is not Owned.
+    # A plot acquired under code 11 keeps its answers, as in the WB code.
+    # A plot with no acquisition answer is still forced False (behaviour
+    # kept from before GH #2097; the WB code leaves it missing).
+''',
+     '''    # ag3a_28d is in 1..5, and forced False when the plot is not Owned.
+'''),
+    ("    cert = cert.mask((owned == False).fillna(False) | acq.isna(), False)\n",
+     "    cert = cert.where(~(owned == False), False)\n"),
+)
+
+
+def _plot_features_function(source):
+    node = next(n for n in ast.parse(source).body
+                if isinstance(n, ast.FunctionDef) and n.name == 'plot_features_for_wave')
+    lines = source.splitlines(keepends=True)
+    return lines, node, ''.join(lines[node.lineno - 1:node.end_lineno])
+
+
+def restore_pre_plot_features_2097(source):
+    """Undo the reviewed #2097 plot_features_for_wave edit, exact text only."""
+    lines, node, current = _plot_features_function(source)
+    digest = hashlib.sha256(current.encode('utf-8')).hexdigest()
+    if digest == PLOT_FEATURES_PRE_2097_SHA256:
+        return source
+    assert digest == PLOT_FEATURES_2097_SHA256, digest
+    previous = current
+    for now, before in _PLOT_FEATURES_2097_EDITS:
+        assert previous.count(now) == 1
+        previous = previous.replace(now, before, 1)
+    assert hashlib.sha256(previous.encode('utf-8')).hexdigest() == PLOT_FEATURES_PRE_2097_SHA256
+    return ''.join(lines[:node.lineno - 1]) + previous + ''.join(lines[node.end_lineno:])
+
+
 def restore_pre_month_audit(source):
     """Restore pre-#1045 historical date context without repinning digests."""
+    source = restore_pre_plot_features_2097(source)
     source = restore_pre_labor_gate(source)
     source = _restore_pre_xwalk_clock(source)
     if _MONTH_AUDIT_IMPORT not in source:

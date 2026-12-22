@@ -1064,21 +1064,25 @@ def plot_features_for_wave(t, sec02, sec3a, colmap):
     # --- reported item attributes (WB Plot_dataset parity, GAP 6) -------
     # Owned: WB plot_owned recode of how-acquired ag3a_25 -- codes
     # {1,2,5,9} (purchased / granted-titled / inherited / allocated as
-    # owner) -> True, any other acquisition mode -> False.  NaN where
-    # acquisition is unrecorded.  (TZA_NPS*.do plot block.)
-    owned = acq.map(lambda v: pd.NA if pd.isna(v)
+    # owner) -> True, 11 (other) -> NaN, any other acquisition mode ->
+    # False.  NaN where acquisition is unrecorded.  (TZA_NPS*.do plot
+    # block; code 11 is NaN in every round, GH #2097 ruling 2026-12-21.)
+    owned = acq.map(lambda v: pd.NA if pd.isna(v) or v == 11
                     else (True if v in (1, 2, 5, 9) else False)).astype('boolean')
     d['Owned'] = owned.values
 
     # Certificate: WB plot_certificate.  Base from ag3a_28a (1,2 -> Yes;
     # 3 -> No), promoted to True when any other ownership document
     # ag3a_28d is in 1..5, and forced False when the plot is not Owned.
+    # A plot acquired under code 11 keeps its answers, as in the WB code.
+    # A plot with no acquisition answer is still forced False (behaviour
+    # kept from before GH #2097; the WB code leaves it missing).
     cert_a = pd.to_numeric(sec3a[c['legal_cert']], errors='coerce').astype('Int64')
     cert = cert_a.map({1: True, 2: True, 3: False}).astype('boolean')
     if c.get('cert_other') is not None and c['cert_other'] in sec3a.columns:
         cert_d = pd.to_numeric(sec3a[c['cert_other']], errors='coerce').astype('Int64')
         cert = cert.where(~cert_d.isin([1, 2, 3, 4, 5]), True)
-    cert = cert.where(~(owned == False), False)
+    cert = cert.mask((owned == False).fillna(False) | acq.isna(), False)
     d['Certificate'] = cert.values
 
     # ErosionProtection: ag3a_15 1=YES->True, 2=NO->False, else NaN.

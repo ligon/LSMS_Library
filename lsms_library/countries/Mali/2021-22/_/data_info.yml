@@ -454,3 +454,17 @@ farm_participation:
 # GH #1483 and #1696: own s16b household inputs and s16a parcel inputs.
 # Household reports are never allocated to or summed with parcel reports.
 plot_inputs:
+
+# GH #2015 (rulings @ligon 2026-12-21): what the household did with each crop of
+# s16d.  Built by mapping.py's crop_disposition hook, which reads s16d itself (with
+# and without value labels) through crop_production's own decoders; the read below
+# declares the file, so its DVC sidecar is in this table's input hash, and the hook
+# checks it read the same number of rows.
+crop_disposition:
+    file: s16d_me_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

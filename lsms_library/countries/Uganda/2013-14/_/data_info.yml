@@ -35,7 +35,7 @@ individual_education:
             - h4q7
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
-people_last7days:
+members_present_last7days:
     file: GSEC15.dta
     idxvars:
         i: HHID

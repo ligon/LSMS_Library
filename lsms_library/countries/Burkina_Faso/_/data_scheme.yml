@@ -370,6 +370,49 @@ Data Scheme:
 
     materialize: make
 
+  crop_disposition:
+    # GH #2015 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
+    # 2021-22 panel only: s16d, one record per (household, crop CODE) and no plot, and
+    # one row per record and per use it asks: consumed (s16dq02), given (s16dq03),
+    # sold (s16dq05, gate s16dq04) and stored (s16dq13, gate s16dq12).  `u` and
+    # `condition` are COLUMNS.  Response says what the file holds: `reported`,
+    # `gate-no` (served as Quantity 0), `gate-yes-blank`, `coded` (9999, NA), `blank`,
+    # `contradicts-gate`.  The sold rows are crop_production's sales; never add the two
+    # tables.  Feature() puts the rows on plot_id = 'Farm-level'.  crop_production's
+    # harvest-from-dispositions skips a crop with a 9999 use; 3 of its totals sum past
+    # a stock answered Yes with a blank amount (GH #2202; ruling 2026-12-21: withhold
+    # them, a crop_production fix in another lane).  Here that stock is served as
+    # recorded, `gate-yes-blank` with Quantity NA, never 0.  The 2021-22 cross-section
+    # is not wired, as crop_production's is not; 2018-19 is the third PR.
+    index: (t, i, crop, use)
+    Quantity: float
+    u: str
+    u_native: str
+    u_source: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    # The sale's own kilograms, s16dq05c, as recorded bar the 9999 code (a total).
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_g:
+      type: float
+      optional: true
+    Value:
+      type: float
+      optional: true
+    Percent:
+      type: float
+      optional: true
+    Response: str
+    source_variable: str
+    # Derivation (not declared here: tests/test_derivations.py) carries
+    # Burkina_Faso::crop_disposition::crop-code-from-roster-text on codes 55, 58, 64.
+
   plot_inputs:
     # Item-level agricultural inputs (GAP 2; EHCVM parity loop 2026-06-15,
     # cloned self-contained from Niger).  One row per REPORTED input

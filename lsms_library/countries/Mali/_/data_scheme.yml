@@ -328,6 +328,42 @@ Data Scheme:
       optional: true
 
     materialize: make
+  crop_disposition:
+    # GH #2015 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
+    # 2021-22 only: s16d, one record per (household, crop) and no plot, and one row
+    # per record and per use it asks: consumed (s16dq02), given (s16dq03), sold
+    # (s16dq05, gate s16dq04) and stored (s16dq13, gate s16dq12).  `u` and `condition`
+    # are COLUMNS (each use has its own unit and state).  Response says what the file
+    # holds: `reported`, `gate-no` (served as Quantity 0), `gate-yes-blank`, `blank`,
+    # `contradicts-gate`.  The sold rows are crop_production's sales (Quantity_sold,
+    # Unit_sold, Value_sold); never add the two tables.  Feature() puts the rows on
+    # plot_id = 'Farm-level'.  2018-19 (s16c holds the uses) is a later PR (ruled 2026-12-21).
+    index: (t, i, crop, use)
+    Quantity: float
+    u: str
+    u_native: str
+    u_source: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    # The sale's own kilograms, s16dq05c, as recorded (a total, GH #1560).
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_g:
+      type: float
+      optional: true
+    Value:
+      type: float
+      optional: true
+    Percent:
+      type: float
+      optional: true
+    Response: str
+    source_variable: str
   plot_inputs:
     # EACI: reported plot applications and separate group-use answer rows.
     # EHCVM (GH #1483): own s16b household input slots, q02=1 only, on
