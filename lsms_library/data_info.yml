@@ -2191,14 +2191,34 @@ Columns:
         imputed value
     Price:
       type: float
-      api_derived: true
+      optional: true
       monetary: true
       note: |
-        Value per unit at the relevant point of acquisition.  Market
-        price for s=purchased (Expenditure / Quantity, back-calculated
-        in _finalize_result if not stored).  Farmgate price for
-        s=produced (survey-reported where available).  Imputed value
-        for s=inkind where available.  NaN otherwise.
+        A price per unit u that the survey RECORDED for the acquisition,
+        where its instrument asked for one: the market price for
+        s=purchased, a farmgate price for s=produced, an imputed value for
+        s=inkind.  Optional, and nothing fills it (GH #2104: this entry
+        used to be `api_derived` and to say a missing purchase price was
+        back-calculated in `_finalize_result`; no such fill exists).
+        - Absent: a country whose source records only a value and a
+          quantity serves no Price column (Malawi), and
+          `food_prices(units='kgprice' | 'unitprice')` raises
+          `UnitsUnavailableError` there.
+        - Blank: a price nobody recorded is served NaN (Uganda serves
+          5,630 purchases with a positive amount and quantity and no
+          price); the `*price` modes serve NaN for it, with no fallback.
+        - A unit value is not a price: `food_prices(units='unitvalue' |
+          'kgvalue')` divide Expenditure by Quantity and never read this
+          column.  Do not count a Price as a second observation beside its
+          own Expenditure and Quantity unless the country's CONTENTS.org
+          says its instrument asked for the price separately.
+        - One exception, in the core: where a frame holds a duplicate key
+          and the additive collapse sums it (`Country.
+          _normalize_dataframe_index`, per wave; `Feature`'s
+          `_collapse_duplicate_index`), Price is re-derived as Expenditure /
+          Quantity on EVERY row of that frame, not only the summed ones, so
+          a recorded quote there is replaced by a unit value and a blank
+          one filled with it (GH #2104 residual).
     Derivation:
       type: str
       optional: true

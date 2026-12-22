@@ -70,7 +70,8 @@ print(json.dumps([c._table_cache_hash('plot_features', [w]), c[w]._input_hash('p
     ("2019-20", ("fixture-panel-sdd", "2019-20", "cluster-sdd", "7"), (2., 4.), ("AG_SEC_02.dta", "AG_SEC_3A.dta")),
     ("2020-21", ("fixture-panel-y5", "2020-21", "cluster-y5", "8"), (3., 5.), ("ag_sec_02.dta", "ag_sec_3a.dta")),
 ], ids=["sdd", "y5"])
-def test_actual_plot_features_uses_exact_declared_source(stock, tmp_path, monkeypatch, wave, row, amounts, names):
+def test_actual_plot_features_uses_exact_declared_source(fresh_process_fingerprints, stock, tmp_path, monkeypatch,
+                                                         wave, row, amounts, names):
     config, tz = stock
     managed = tmp_path / 'managed'
     monkeypatch.setenv('LSMS_DATA_DIR', str(managed))

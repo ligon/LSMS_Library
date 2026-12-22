@@ -4645,7 +4645,16 @@ class Country:
         country's ``cluster_features`` actually carries, ordered finest ->
         coarsest, indexed on ``(t, v)``.
 
-        **Degrade loudly.**  A country with no ``District`` column gets a
+        **Degrade loudly, and only for an absence** (GH #2157).  A country
+        that declares no ``cluster_features``, or whose source file is not
+        held (``FileNotFoundError``), runs on ``v`` and the national rung with
+        a warning; any other exception from ``cluster_features`` propagates.
+        That includes a source that cannot be fetched (Mali offline raises
+        ``EndpointConnectionError``) and a failing script behind a
+        script-built table: its ``make`` subprocess raises
+        ``CalledProcessError``, even when the cause is a missing source
+        (Tanzania offline); PR #2213 review.
+        A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
         ``median_price_valuation`` is unconditional, so every row is still
         priced -- but it means the imputed price comes from a coarser market
@@ -4672,7 +4681,16 @@ class Country:
         have, missing = [], list(coarse)
         try:
             cf = self.cluster_features(waves=waves)
-        except Exception as exc:                      # noqa: BLE001
+        except (FileNotFoundError, AttributeError) as exc:
+            # GH #2157: a failure must not read as absence.  Degrade only
+            # where the country declares no cluster_features (``__getattr__``
+            # raises AttributeError: GhanaSPS, Panama) or a source file is not
+            # held (FileNotFoundError, as ``_join_v_from_sample`` does).  A
+            # refusal -- a strict lever's error, a GrainConflict, a failed
+            # build -- used to be caught here too and became a coarser price.
+            if (isinstance(exc, AttributeError)
+                    and 'cluster_features' in (self.data_scheme or ())):
+                raise
             gap_note = (
                 "  purchase_gap_median therefore prices the gaps those steps "
                 "would have served at the national step, the least accurate "
@@ -5893,7 +5911,8 @@ class Country:
                                          table=method_name)
 
             # Enforce canonical dtypes from data_info.yml (wins over country-level
-            # declarations; e.g. Albania's Age: float → Int64 per canonical schema)
+            # declarations; e.g. household_roster Age is Float64 per the canonical
+            # schema, and a country's ``Age: int`` no longer rounds it first, GH #2057)
             if method_name:
                 _enforce_canonical_dtypes(df, method_name, country=self.name)
 
@@ -12169,9 +12188,15 @@ class Country:
                     "tries the cluster ``v``, then ``District`` (keyed with its\n"
                     "``Region``) and ``Region`` where ``cluster_features``\n"
                     "carries them, then the country. Above the cluster a cell\n"
-                    "pools the survey's passes and components. If\n"
-                    "``cluster_features`` fails, the rung runs on the steps\n"
-                    "that remain, with a warning.\n"
+                    "pools the survey's passes and components. The rung runs\n"
+                    "on ``v`` and the national step, with a warning, only\n"
+                    "where the country declares no ``cluster_features`` or a\n"
+                    "source file it needs is not held (``FileNotFoundError``).\n"
+                    "Any other failure to build ``cluster_features`` raises\n"
+                    "(GH #2157), including a source that cannot be fetched\n"
+                    "(offline, for instance) and a failing script behind a\n"
+                    "table built by one (its ``make`` subprocess raises\n"
+                    "``CalledProcessError``).\n"
                     "Every step needs the three households, the national one\n"
                     "included; a gap that no step serves stays unvalued. A gap\n"
                     "whose quantity Site Q flags as implausibly high or low is\n"
@@ -12870,6 +12895,15 @@ def _enforce_declared_dtypes(df: pd.DataFrame, scheme_entry: dict[str, Any], *,
                 if target == 'to_datetime':
                     df[col] = _coerce_datetime_column(
                         df[col], country=country, table=table, column=col)
+                elif (target == pd.Int64Dtype()
+                      and _load_canonical_dtypes().get(table or '', {}).get(col) == 'float'):
+                    # GH #2057: a country's ``int`` must not round a column the
+                    # canonical schema declares ``float`` (household_roster
+                    # ``Age``: 29 countries declare ``Age: int``, and rounding
+                    # here destroyed the DOB-derived fractions before the
+                    # canonical Float64 cast).  Keyed on the TABLE, so an
+                    # ``int`` column of the same name elsewhere still rounds.
+                    df[col] = pd.to_numeric(df[col], errors='coerce').astype(pd.Float64Dtype())
                 elif target == pd.Int64Dtype():
                     # Round before casting so float values (e.g. 59.41 from
                     # age_handler) survive the safe-cast check.
@@ -12916,8 +12950,9 @@ def _enforce_canonical_dtypes(df: pd.DataFrame, method_name: str, *,
 
     Modifies *df* in place.  This runs after ``_enforce_declared_dtypes`` so
     the canonical schema (data_info.yml) wins over any country-level override
-    (e.g. ``Age: float`` in Albania's data_scheme.yml is overridden to Int64
-    because data_info.yml declares ``Age: type: int``).
+    (e.g. ``Age: int`` in 29 countries' data_scheme.yml is served Float64
+    because data_info.yml declares ``Age: type: float``; since GH #2057 the
+    first pass no longer rounds such a column, so the fractions survive).
 
     Non-numeric strings in int/float columns are coerced to ``pd.NA`` via
     ``pd.to_numeric(..., errors='coerce')`` before the dtype cast.
