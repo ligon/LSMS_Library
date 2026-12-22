@@ -434,7 +434,10 @@ def test_no_shipped_fingerprint_contains_the_screen():
 PINNED = {
     "Malawi": {"2010-11": (2878, 70, 50, 0), "2013-14": (1001, 15, 10, 0),
                "2016-17": (2989, 75, 43, 0), "2019-20": (4289, 101, 70, 0)},
-    "Ethiopia": {"2013-14": (142, 12, 10, 13), "2015-16": (39, 1, 1, 0),
+    # Ethiopia W2 (142, 12, 10, 13) -> (155, 13, 10, 0), GH #1959 (a), 2026-12-21:
+    # the W2 section 11 grams are read, so no pair is indeterminate; the 13 are judged
+    # and one, a Barley sale of 50 kg + 1 g beside a 50 kg harvest, is above.
+    "Ethiopia": {"2013-14": (155, 13, 10, 0), "2015-16": (39, 1, 1, 0),
                  "2018-19": (15, 1, 1, 0), "2021-22": (40, 2, 1, 0)},
     "Nigeria": {"2011Q1": (2204, 91, 64, 0), "2013Q1": (1051, 31, 15, 0)},
     "Uganda": {"2019-20": (5777, 4, 2, 0)},

@@ -223,3 +223,13 @@ housing:
                 Plastic tiles: Plastic Tiles
                 Others: Other
                 Parquet of polished wood: Parquet Of Polished Wood
+
+crop_disposition:
+    # GH #2125: the section 11 uses.  The country hook (_/mapping.py ->
+    # _/ethiopia_crop_disposition.py) reads this file itself; the block names it
+    # so the wave hash covers it.
+    file: sect11_ph_w2.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        crop_code: crop_code

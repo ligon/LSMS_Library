@@ -479,6 +479,22 @@
 |   10 | communal         |
 |   11 | other_tenure     |
 
+# harmonize_tenure_status -- rounds 1-3 of the original NPS releases
+# (2008-09 s3aq22/s3bq22, 2010-11 ag3a_24/ag3b_24, 2012-13 ag3a_25/ag3b_25)
+# ask the plot's OWNERSHIP STATUS, not how it was acquired; same five codes
+# and labels in all three rounds (GH #2097).  Used free of charge is a use
+# right; shared rent is sharecropping in; shared ownership is part-owned.
+# The same use-status override (2 RENTED OUT / 3 GIVEN OUT -> rented_out)
+# applies.
+#+name: harmonize_tenure_status
+| Code | Preferred Label |
+|------+-----------------|
+|    1 | owned           |
+|    2 | use_right       |
+|    3 | rented_in       |
+|    4 | sharecropped_in |
+|    5 | part_owned      |
+
 # harmonize_tenure_system -- ag3a_28a certificate-of-occupancy codes to
 # canonical TenureSystem spellings.  Code 3 (NO CERTIFICATE) is absent
 # from the table and therefore maps to NaN.
