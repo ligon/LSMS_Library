@@ -5924,24 +5924,6 @@ in 4D. This is consistent with successive follow-ups, though the
 eligibility rule and reason for an empty 4F remain unconfirmed. No
 current wave source declaration uses =S4F.DTA=.
 
-* GLSS7 Section 8B has an unlabelled 9,999-acre report (GH #1983, #2070, 2026-12-16)
-
-For 2016-17, =s8bq4a= reports farm size and =s8bq4b= supplies the
-unit. Among 11,207 reported sizes, 99, 999 and 9,999 each occur once
-with unit =Acres=. The last is the sole size at or above 9,000 and
-has zero for the hypothetical sale value in =s8bq7=. The seven longer
-repeated-nine amounts in that value field, noted above, occur on
-different records. No value label establishes that 9,999 means missing
-in the size field.
-
-The Ghana conversion of 0.404694 hectares per acre (#879) carries
-9,999 through to 4,046.54 hectares on Wave, Country and Feature. That
-is 9.80% of the unweighted 41,305.57 hectares delivered for the wave.
-The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
-times the 90th percentile of 4.04694 hectares. The 999-acre entry is
-99.9 times it, just below the 100-fold warning threshold. Neither
-the warning nor its absence settles how to interpret the response.
-
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -6009,3 +5991,21 @@ file (=_/missing_codes.yml=):
   exception on 2026-12-21 (GH #2161's residual).
 - NOT decoded: =nutrition= values and the 1998-99 8H farmgate value (1.8 kg x
   555 = 999, rank 226) are computed, with no source cell.
+
+* GLSS7 Section 8B has an unlabelled 9,999-acre report (GH #1983, #2070, 2026-12-16)
+
+For 2016-17, =s8bq4a= reports farm size and =s8bq4b= supplies the
+unit. Among 11,207 reported sizes, 99, 999 and 9,999 each occur once
+with unit =Acres=. The last is the sole size at or above 9,000 and
+has zero for the hypothetical sale value in =s8bq7=. The seven longer
+repeated-nine amounts in that value field, noted above, occur on
+different records. No value label establishes that 9,999 means missing
+in the size field.
+
+The Ghana conversion of 0.404694 hectares per acre (#879) carries
+9,999 through to 4,046.54 hectares on Wave, Country and Feature. That
+is 9.80% of the unweighted 41,305.57 hectares delivered for the wave.
+The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
+times the 90th percentile of 4.04694 hectares. The 999-acre entry is
+99.9 times it, just below the 100-fold warning threshold. Neither
+the warning nor its absence settles how to interpret the response.
