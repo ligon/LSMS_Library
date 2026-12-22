@@ -6711,22 +6711,52 @@ table and unit cleaner are read from it by name.
   repayment, feed, seed and loss rows include planned dispositions.  W1 and
   W4/W5 ask what was.  Served alike; ledger §6 question 4.
 - *Kilos plus grams.*  W1 asks every amount, and W2 the sale and the stock, as
-  kilos plus grams: =Quantity= is the kilo part with =u = 'Kg'= and
-  =u_source = 'instrument'=, =Quantity_g= the gram part, never added (as
-  crop_production serves the sale's kilos).  A gram-only answer is
-  =reported= with =Quantity= NA (153 rows).  W2's other uses record quantity,
-  unit and the enumerator's kilograms (=Quantity_kg=, as recorded).
+  kilos plus grams: =Quantity= is KILOS + GRAMS / 1000 with =u = 'Kg'= and
+  =u_source = 'instrument'=, by =derive_kilos_plus_grams=, crop_production's
+  own function (#1959 ruling A3; ruling Q3 (b), 2026-12-21: "both tables at
+  once"): a blank KILOS beside positive GRAMS is a sub-kilo quantity, a
+  GRAMS of 0 beside a blank KILOS stays blank.  =Quantity_g= keeps the
+  recorded GRAMS, already inside =Quantity=.  2,880 rows read a positive
+  GRAMS and carry =Ethiopia::crop_disposition::kilos-plus-grams= (W1: sold
+  230, given 170, input_repayment 27, animal_feed 31, processed_for_sale 43,
+  seed 1,121, lost 72, stored 707; W2: sold 182, stored 297), the sibling
+  of crop_production's key, same function.  633 =reported= rows have no
+  =Quantity=: 539 a loss recorded only as a share, 86 a GRAMS of 0 beside a
+  blank KILOS, 8 both (692 before ruling Q3 (b)).
+- *The enumerator's "Kgs."* (W2's quantity-and-unit uses, =<stem>_3=, served
+  as =Quantity_kg=).  A 0 there is a weight only beside a recorded 0 quantity:
+  beside a positive quantity (55: consumed 22, seed 10, animal_feed 9, lost
+  8, given 4, input_repayment 2) or on a =blank= row (13: animal_feed 8,
+  input_repayment 3, lost 1, seed 1) it is NA, keyed
+  =Ethiopia::crop_disposition::kgs-zero-withheld= (68 rows).  This is the
+  coordinator's reading of ruling Q1 ("apply crop_production's rules", whose
+  #1711 reading of a 0 beside a sale is the same), extended to these columns
+  for consistency in round 2 of PR #2237; crop_production reads none of them.
+  Served as recorded and disclosed here: a positive "Kgs." on 3 =blank= rows
+  (10, 2 and 120 kg) and on 14 =reported= rows whose quantity is a recorded
+  0, and the 402 zeros beside a recorded 0.
 - *A loss can be a percentage* (=Percent=; 553 =reported= rows carry only a
   percentage).  W4's =s11q21a3= is empty.
 - *Only the sale and the stock are gated*; every other question records a
   zero ("IF NOTHING, RECORD ZERO" in W4/W5), so those rows are =reported= 0
   where nothing was used.
-- *Value* is the sale's Birr (W1 =ph_s11q04_a=, its decimal =_b= not served,
-  as crop_production does not serve it; W5 Q12 includes in-kind payments).
+- *Value* is the sale's Birr (W5 Q12 includes in-kind payments).  W1 records
+  BIRR and a BIRR decimal (=ph_s11q04_a= / =_b=): =Value= is BIRR + DECIMAL /
+  100 by =derive_birr_plus_decimal=, crop_production's function (ruling Q3
+  (b)); 239 sold rows carry =Ethiopia::crop_disposition::birr-plus-decimal=,
+  and the 3 decimals beside a blank BIRR stay blank, as there.
   A sold "No" (=gate-no=) serves =Value= 0 beside its =Quantity= 0 (the
   coordinator's reading of ruling Q1, 2026-12-21, applied in the shared
   module to every country; 31,360 rows, the gate-no column of the table
-  below).  No other use asks a value.
+  below).  crop_production does not: at the 31,084 (t, i, holder, crop) keys
+  of those rows it serves =Value_sold= 0 at 19,093 (one row carries the
+  "No"), NA at 8,352 (8,351 crops with several section 9 rows, none of which
+  carries the "No"; 1 a folded W5 Leafy Greens code; "§11 sale path: no
+  fabricated zeros" above), a
+  positive value at 108 (another section 11 line of the same key sold: W2-W5
+  repeats) and has no row at 3,531 (3,326 of them W1).  So a "No" is a 0 to
+  add here and, in 8,352 + 3,531 places, nothing there.  No other use asks a
+  value.
 - *A line with no crop code* is =j = 'unknown_crop'= (144 rows; 3 records
   with a positive use).  crop_production does not serve them (W2's 180-Birr
   sale, above).  I3 leaves them out.
@@ -6752,19 +6782,25 @@ on every answered line (W1 266-910 blank per use, W2 45-132, W4 2, W3 and W5
 none).
 
 *The sold identity (I3), at crop_production's sale grain (t, i, holder,
-crop)*: 11,408 keys; the Birr agrees on every one (37,165,521.45 both sides);
-no crop_production section 11 sale is missing here.  Six sales here are not in
-crop_production (W2 1, W4 4, W5 1): a quantity with no positive value, in a
-unit other than that of the holder-crop's one section 9 line, which
-crop_production then does not serve (the "=Quantity_sold= on a §9 row stays as
-it is" rule above).  The quantity agrees on 9,277 of the 9,278 (key, unit)
-cells where crop_production serves one; the one is W4 =Leafy Greens=, two
-codes crop_production folds, one of whose sales sits on a section 9 row of
-another unit (15 there, 16 here).  2,163 positive quantities here have no
-crop_production quantity, by the same rule (942 / 381 / 363 / 477 in W2-W5).
+crop)*, against the crop_production of #1959 (PR #2244, merged here as
+=824c5e7e8=): 11,415 keys on both sides, none on one side only (6 here were
+not served there before #2244 served an own-unit sale quantity).  The Birr
+agrees on every key (37,165,541.63 both sides, W1's decimals included; 34
+keys are NA on both, a sale quantity with no value).  The quantity agrees on
+all 11,396 (key, unit) cells where crop_production serves one (W1/W2 kilos
+plus grams included; before, 9,277 of 9,278).  58 positive quantities here,
+at 28 W5 keys, have none there: exactly the 28 keys crop_production stamps
+=hh-crop-sale-two-units= (several lines of one holder-crop sold in two or
+more units: it sums the Birr and serves no quantity, Nigeria's ruling B).
+Before #2244 that count was 2,163.
 
 =Feature('crop_disposition')= over Mali, Burkina Faso and Ethiopia: 356,868
-rows, =plot_id = 'Farm-level'= on every row, no NA index level.  =v= is joined from =sample= (a =ClusterIdentityWarning= at the
+rows, =plot_id = 'Farm-level'= on every row, no NA index level, and the same
+frame back from a parquet file (=TestFeature=).  The per-wave frame
+diagnostics =assemble= writes into =attrs= (=records=, =records_answering=,
+=stray_units_behind_gate_no=, =repeated_lines=) are lost when the framework
+concatenates the five waves (pandas keeps =attrs= only where every input
+agrees); =ethiopia_crop_disposition.build(t)= returns one wave with them.  =v= is joined from =sample= (a =ClusterIdentityWarning= at the
 2013-14 boundary, as for every Ethiopia table).
 
 Cache: =_/mapping.py=, the new =_/*.py= and each wave's =data_info.yml= are build

@@ -90,6 +90,16 @@ class TestResponses:
                             also_positive=[True])
         assert r[0] == cd.REPORTED
 
+    def test_use_rows_reads_a_share_and_a_gram_part_as_recorded(self):
+        """The wiring, not just the rule: a loss recorded only as a share, or only as a
+        GRAMS box, is reported, with no Quantity; a record with neither is blank."""
+        keys = pd.DataFrame({"t": "2011-12", "i": ["a", "b", "c"], "j": "Maize"})
+        rows = cd.use_rows(keys, cd.UseAnswers(
+            "lost", "ph_s11q15", quantity=[np.nan, np.nan, np.nan],
+            quantity_g=[np.nan, 0.0, np.nan], percent=[5.0, np.nan, np.nan]))
+        assert rows["Response"].tolist() == [cd.REPORTED, cd.REPORTED, cd.BLANK]
+        assert rows["Quantity"].isna().all()
+
 
 class TestAssemble:
     """The long frame on a synthetic EHCVM-2-shaped record set."""
