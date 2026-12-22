@@ -5917,12 +5917,16 @@ by meaning:
     source other than rain (the code list separates =5 eau de pluie=, =6
     autre=, =7 non concerné=), but the 2011 questionnaire asks no follow-up of
     the rainy-season source.  NA where no other answer is a source (31).
-  - 2014-15 (=AS01Q31= 6, 2 parcels; =AS01Q36= 5, 2): not shown, and the
-    routing points the other way: "autre" skips the irrigation-method
-    question (=AS01Q32= for the main source, =AS01Q37= for the second: 0 of 2
-    each), and as a main source the irrigation count (=AS01Q33=) too, as rain
-    does, while every named source answers them.  NA where no other answer is
-    a source (3).
+  - 2014-15 (=AS01Q31= 6, 2 parcels; =AS01Q36= 5, 2): not shown either way.
+    As a main source "autre" skips the irrigation-method and irrigation-count
+    questions (=AS01Q32=, =AS01Q33=: 0 of 2), as rain does (0 of 5,222), but
+    answers whether there was enough water for irrigation (=AS01Q34=: 2 of 2,
+    both yes), which rain never does (0 of 5,222) and every named source does
+    (337 of 337).  As a second source it skips the method question
+    (=AS01Q37=: 0 of 2; named sources 48 of 48) and nothing else is asked of
+    it.  NA where no other answer is a source (3); whether the two
+    main-source parcels count as irrigated is an open question in the lane
+    ledger (2026-12-22).
   EHCVM serves its own "Wetland" answer as False, so an unverified "autre"
   is not served True.  All 71 2014-15 "non concerné" parcels are not worked
   this season (=AS01Q38= 2).

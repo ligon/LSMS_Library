@@ -717,12 +717,17 @@ before mapping it (`explore10.py`; follow-up answered / parcels):
 | 2011-12 contre-saison main, `as01q34a` 5 | 18 | method `as01q34b` 18/18, count `as01q35a/b` 18/18, sufficiency `as01q36` 18/18 (named sources: all; non concerné: 0 of 6,109) | irrigation source: True |
 | 2011-12 contre-saison second, `as01q38a` 5 | 0 | -- | True by the row above (no instance) |
 | 2011-12 rainy season, `as01q39` 6 | 43 | none asked in 2011 | not shown: NA unless another answer is a source (31) |
-| 2014-15 main, `AS01Q31` 6 | 2 | method `AS01Q32` 0/2, count `AS01Q33A` 0/2 (as rain; named sources all) | not shown: NA (2) |
+| 2014-15 main, `AS01Q31` 6 | 2 | method `AS01Q32` 0/2, count `AS01Q33A` 0/2 (as rain, 0/5,222; named sources 337/337); **sufficiency of water for irrigation `AS01Q34` 2/2, both "1" yes (rain 0/5,222; named sources 337/337)**; other source `AS01Q35` 0/2 | mixed: NA (2); open (§12k) |
 | 2014-15 second, `AS01Q36` 5 | 2 | method `AS01Q37` 0/2 (named sources 48/48) | not shown: NA unless main is a source (1) |
 
 Every "autre" is a water-source code (the lists separate eau de pluie,
 autre, non concerné and manquant), so it is not an "other answer"; but only
-the 2011-12 contre-saison one is shown to be irrigation. EHCVM serves its
+the 2011-12 contre-saison one is shown to be irrigation. The 2014-15
+`AS01Q34` row was added after the advisor's review (`scripts-agw-ngne/explore12.py`,
+step `agwn-x12`): the first write-up cited only the skipped method and count
+questions, though it had counted the sufficiency answer as evidence in
+2011-12. For the two 2014-15 main-source "autre" parcels the routing is
+mixed, and they stay NA pending the coordinator (§12k). EHCVM serves its
 own "Wetland" (`harmonize_water` 5) as False, so an unverified "autre" is
 not served True. **Reported to the coordinator: the ruling's True applies to
 the 2011-12 contre-saison "autre" only; the other "autre" answers stay NA
@@ -881,7 +886,12 @@ base -> `78a5a4b17` comparison also shows; none is this lane's.
 | development `05f3ea86f` -> `78a5a4b17` | 50 / 559 (Niger 25, Nigeria 25) | 350 / 2,345 (Niger 100, Nigeria 250) | 0 / 45 | 0 / 38 |
 | positive control: `78a5a4b17` -> + no-op in `niger.plot_features_for_ecvma` | 25 / 559 (Niger 25) | 100 / 2,345 (Niger 100) | 0 / 45 | 0 / 38 |
 
-(30 wave keys are `None` on both sides in every comparison.) Round 3 moves
+| **merged tree**: development `568143654` -> merge `2674e2434` (step `agwn-r3mprobe`, `probe_merged3.sh`) | 50 / 559 (Niger 25, Nigeria 25) | 350 / 2,345 (Niger 100, Nigeria 250) | 0 / 45 | 0 / 38 |
+| positive control: `2674e2434` -> + no-op in `niger.plot_features_for_ecvma` | 25 / 559 (Niger 25) | 100 / 2,345 (Niger 100) | 0 / 45 | 0 / 38 |
+
+(30 wave keys are `None` on both sides in every comparison.) Development's
+`_build_registry.py` changes (#2225: the Make-digest and cache-callable
+exclusions) leave the lane's footprint as it was: Niger and Nigeria only. Round 3 moves
 Niger only, every Niger table and wave (`niger.py` and `missing_codes.yml` are
 in every Niger hash), and nothing in any fingerprint. Against development the
 lane still moves Niger and Nigeria only. The no-op shows the probe sees a
@@ -943,6 +953,35 @@ except
 - `followups-20261219`, `review-followups-20261219` and `framework-20261220`,
   which conflict with development `568143654` itself (rc 1 against it too).
 
+
+### §12k Stop-questions for the coordinator (round 3)
+
+1. **The "autre" split (ruling 3).** The ruling's test was "an irrigation
+   SOURCE, not 'other answer'". Every ECVMA "autre" is a water-source code,
+   so on that reading all of them are True. This branch applied a stricter
+   test, "shown by the wave's own routing to be irrigation", and serves True
+   only for 2011-12's contre-saison "autre" (16 parcels newly True). It keeps
+   NA for 34 parcels: 31 2011-12 rainy-season "autre" (no follow-up is asked
+   of the rainy-season source) and 3 in 2014-15 (the 2 main-source "autre",
+   whose routing is mixed: method and count skipped as for rain, but
+   "enough water for irrigation?" asked and answered yes, which rain never
+   is; and 1 rain parcel with an "autre" second source, whose method
+   question is skipped). Flipping all 34: `Irrigated` 2011-12 599 / 6,034 /
+   31 -> 630 / 6,034 / 0; 2014-15 379 / 5,250 / 5 -> 382 / 5,250 / 2 (the two
+   manquant). A one-line change in `_ecvma_irrigated` (`rain.isin(water +
+   [6])`, `main.isin(water + [6])`, `second.isin(water + [5])`) plus the three
+   test rows the mutants `irr-2011-rain-autre-true`,
+   `irr-2014-main-autre-true` and `irr-2014-second-autre-true` pin.
+2. **Count pin.** 36 here; missing-code-decisions (`124512f18`, re-read
+   2026-12-22) has 155 and has not landed; the second merger sets 161.
+3. **The two issue drafts** (§12d tier C, §12e tier B) are for the
+   coordinator to file; neither duplicates an open issue (read-only searches,
+   2026-12-22: #1531 covers EHCVM GPS units in Togo, Benin and Guinea-Bissau
+   only and excludes Niger; no open issue records a per-wave "not asked").
+   §12e's figures: `out/agwn-explore4/explore9.json` (raw `s16aq45`,
+   `s16aq47`, `s16aq09a/b`); the `MeasuredArea` maxima (776.29, 37.73) from
+   `out/agwn-m2-ner/ner_extra2.json` (round 2; the EHCVM rows are unchanged
+   since).
 
 ## Draft PR body (unposted)
 
@@ -1016,16 +1055,20 @@ Third-round rulings (2026-12-22):
   is an irrigation source.  Checked first: 2011-12's contre-saison "autre"
   (as01q34a 5, 18 parcels) answers the irrigation-method, irrigation-count
   and sufficiency questions as every named source does, so it is True.
-  2011-12's rainy-season "autre" has no follow-up question, and 2014-15's
-  "autre" (main and second source, 2 parcels each) skips the
-  irrigation-method question as rain does; neither is shown to be
-  irrigation, so they stay NA unless another answer is a source (31 and 3
-  parcels).  EHCVM serves its own "Wetland" as False.
+  2011-12's rainy-season "autre" has no follow-up question (31 parcels stay
+  NA).  2014-15's is mixed: as a main source (2 parcels) it skips the
+  irrigation-method and count questions as rain does, but answers "enough
+  water for irrigation?" (AS01Q34: 2 of 2, both yes), which rain is never
+  asked (0 of 5,222); as a second source (2 parcels) it skips the method
+  question.  Not shown to be irrigation, so they stay NA unless another
+  answer is a source (3 parcels).  EHCVM serves its own "Wetland" as False.
+  The split is the open question below.
 - SoilFertility stays required (78a5a4b17).  Neither ECVMA questionnaire asks
   soil quality, so every read that includes an ECVMA wave warns once
   (NullReadWarning, SoilFertility), and an ECVMA-only read under
   LSMS_READ_STRICT=1 raises NullReadError: a known, documented failure
-  (re-measured at 78a5a4b17, cold, private root).  Recorded in
+  (re-measured at 78a5a4b17 in a private root, after that step's cold
+  build).  Recorded in
   Niger/_/CONTENTS.org.  A follow-up issue for a per-wave "not asked" record
   is drafted for the coordinator.
 Served now (cold, private root, 78a5a4b17):
@@ -1058,7 +1101,11 @@ framework_imports_fingerprint):
 - Positive controls: a no-op in df_data_grabber moved 559 / 2,315 / 45 / 11
   (round 1); a no-op in niger.plot_features_for_ecvma moves 25 / 100 / 0 / 0
   (round 3).
-Commits after 78a5a4b17 are the merge and ledger edits.
+Commits after 78a5a4b17: the development merge, ledger edits and Niger
+CONTENTS edits (CONTENTS.org is not a build input).
+On the merged tree, development 568143654 -> merge 2674e2434: the same
+50 / 350 / 0 / 0, Niger and Nigeria only (positive control on the merge:
+25 / 100 / 0 / 0, Niger).
 
 ### Tests
 New: test_gh2188_nigeria_w5_work_flags.py, test_gh2179_nigeria_percent_planted.py,
@@ -1081,6 +1128,18 @@ Count pin: tests/test_gh1983_review_fixes.py:389 (curated missing-code
 decisions) is 36 here (30 + 6).  The missing-code-decisions lane sets 155
 and has not landed; the counts add, so whichever merges second sets 161.
 This PR leaves its line at its own count.
+
+### Open question (the coordinator's call)
+"autre" water sources.  The ruling serves an "autre" irrigation source as
+True after checking it is one.  This PR serves True only where the wave's
+own routing shows it (2011-12 contre-saison, 16 parcels) and keeps NA for
+34 parcels where it does not: 31 2011-12 rainy-season "autre" (no follow-up
+asked) and 3 in 2014-15 (2 main-source "autre", which answer the
+irrigation-sufficiency question, yes, but skip the method and count
+questions; 1 rain parcel with an "autre" second source).  Reading every
+"autre" as a water source other than rain, all 34 flip NA -> True:
+Irrigated 2011-12 599 / 6,034 / 31 -> 630 / 6,034 / 0, 2014-15
+379 / 5,250 / 5 -> 382 / 5,250 / 2.
 
 ### Not changed here (residuals)
 - country.py's Niger ECVMA absence proof (_owned_mixed_wave_absences's
