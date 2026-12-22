@@ -954,6 +954,12 @@ skipped (warm-cache gates), 0 failed. The Tanzania test in
 `test_quantity_screen.py` skipped there (no warm 2020-21 parquet); it ran
 warm in `qs` on the same content and passed.
 
+**Merged with GitHub development** (`f0c9ea087` + `98a72e59d`, applied as
+patch `mdev98a7b`, not committed; `t9m`, `r2m`): `suite7.sh` 2,218 passed,
+24 skipped, 0 failed; cold all-waves 89,177 rows; both races keep the
+six-wave file, each folder an owned leaf, no `make`. No hash probe on the
+merged tree.
+
 **Month masks on real data (advisor review).** Added after `8edf89b3f`:
 `test_release_month_codes_are_masked_before_parsing` (each release rebuilt
 from its members: the per-section masked counts of the table in CONTENTS,
@@ -1106,8 +1112,8 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   countries only Tanzania moves (4,428 of 14,974 household-waves).
 > - `041951863` (S2-Q8): code 212 is vanilla; 13 modern rows change `j`.
 >
-> **Measured** (cold, private roots, base `6b61afcb8`, head = the build
-> commit)
+> **Measured** (cold, private roots, base `6b61afcb8`, head `8edf89b3f`;
+> the later commits add tests and documentation only)
 >
 > | t | long rains | short rains | annual | of which Farm-level |
 > |---|---|---|---|---|
@@ -1131,6 +1137,14 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > - The other 25 Tanzania tables are frame-equal, base against head, cold
 >   (`plot_features` 40,753 rows included). `farm_size`, `nb_plots` and
 >   `fertilizer_rate` are equal.
+> - Other countries (`data_info.yml` gains `annual`, a Tanzania note and
+>   `SourceMember`): Uganda, GhanaSPS and Malawi `crop_production` are
+>   frame-equal. In `Feature('crop_production')` over the four, the other
+>   countries' 378,407 rows are equal in every value and `SourceMember` is
+>   NA on them; the assembled `season` level's dtype is now `string` where
+>   it was `str`, because Tanzania contributes the level.
+> - Under `LSMS_BUILD_BACKEND=make` the head serves the same 89,177-row
+>   frame as the default backend.
 > - Hashes: 27 of 559 table and 162 of 2,345 wave hashes move, all
 >   Tanzania; 0 of 45 `build_transforms_fingerprint`; 1 of 38
 >   `framework_imports_fingerprint` (Tanzania).
@@ -1139,13 +1153,20 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   (89,177 rows) in place; each folder builds as an owned leaf and no
 >   `make` runs. With the entry removed, the same races narrow the file to
 >   one wave.
-> - Tests, credentialed and cold: the targeted set (9 files) 392 passed,
->   2 skipped; the widened set (50 files) 2,213 passed, 23 skipped
->   (warm-cache gates), 1 failed and re-pinned: `test_quantity_screen.py`
->   counts the rows Site Q judges in 2020-21, which 4B raises by 1,129
->   (its 14 offenders do not move; 44 passed warm after). Seven build mutants (S2-Q7 guard, month mask,
+> - Tests, credentialed and cold, at `8edf89b3f`: 50 files (Tanzania
+>   crop, plot, leaf, category, datetime and transform tests), 2,213
+>   passed, 24 skipped (warm-cache gates), 0 failed.
+>   `test_quantity_screen.py`'s Tanzania pin moves with 4B (Site Q judges
+>   1,129 more 2020-21 rows; its 14 offenders do not move) and passes warm;
+>   `test_feature_canonical_index.py` passes against a root with four
+>   warm `crop_production` caches. On `f0c9ea087` merged with GitHub
+>   development `98a72e59d` (clean merge, not committed): the same files,
+>   2,218 passed, 24 skipped, 0 failed, and the #1831 races keep the
+>   six-wave file with no `make`. Seven build mutants (S2-Q7 guard, month mask,
 >   rounds 3-4 tree-crop code, `/row:` suffix, repeated-sale attachment,
->   cover check, S2-Q7 price bounds), each killed by a unit test.
+>   cover check, S2-Q7 price bounds), each killed by a unit test; the two
+>   month mutants are also killed on real data (the masked counts of each
+>   release, and a warm read under `LSMS_DATE_STRICT=1`).
 >
 > **Open question:** the original rounds' month columns and the modern
 > `ag4b_24_2` carry no parser-version token and no strict receipt;
