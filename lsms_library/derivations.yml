@@ -156,9 +156,9 @@
       basis: modelling-choice
       evidence: "scrum master, 2026-12-18 (PR #2154 review, finding 1, which counted the labels); Ethiopia/_/CONTENTS.org, 'cluster_features District is not a district' (30 of 37 codes in more than one Region)"
 
-# plot_labor: three entries for the labour constructions (GH #2142 ruling U3,
+# plot_labor: four entries for the labour constructions (GH #2142 ruling U3,
 # GH #2115 ruling A1 / U17, maintainer 2026-12-19; rulings Q1 / Q2,
-# 2026-12-20).  Each names the countries
+# 2026-12-20; workers-times-days, ruling G9 Q1, 2026-12-20).  Each names the countries
 # that stamp it (`countries:`): a country another builder sums the same way but
 # that does not yet stamp is NOT given the entry, because the attrs summary
 # would list it at rows 0 -- "no row here is summed" -- which is false.  A
@@ -169,7 +169,7 @@
 # on 2026-12-20 (the `source` index level says hired or family).
 
 ::plot_labor::member-day-sum:
-  countries: [Tanzania, Uganda]
+  countries: [Burkina_Faso, Mali, Niger, Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum of the day cells of ONE labour question on the plot,
@@ -197,6 +197,21 @@
     Tanzania's inputs carry each day cell twice, as read under its own name
     and as summed under <name>_clamped, so the function applied to the
     _clamped cells reproduces the served value; Uganda does not clamp.
+    The EHCVM waves of Mali, Niger (2018-19, 2021-22) and Burkina Faso
+    (2018-19) ask the family days per household member in each of three
+    phases (16A.33 preparation and sowing, 16A.35 upkeep, 16A.37 harvest),
+    and the family PersonDays is the sum over the members and the phases,
+    cells as read (GH #2142, 2026-12-21).  Niger's ECVMA (2011-12, 2014-15)
+    asks family days per member and non-family days per category of men,
+    women and children, each category's cell being its total ("combien de
+    jours au total ces personnes ont ete employees"); the sum runs over the
+    members or categories and the two passages, a cell of 99 or 999 left
+    out (niger._coerce_days; inputs carry each cell again as summed, under
+    <name>_summed).  Where Niger's ECVMA "did you use this labour?" question
+    is answered No over blank cells, the wave script serves that passage's
+    line 0 (::plot_labor::gate-zero): not a sum, so a row served only such
+    lines does not carry this key.  A No beside a recorded day serves the
+    sum (ruling Q2, 2026-12-21), which carries this key.
   function: lsms_library.labor_days:member_day_sum
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -204,7 +219,12 @@
       country's plot_labor_inputs returns them (Tanzania ag3a_74_{1,2,3}{a,b,c}
       hired and ag3a_72{c,g,k}_1..10 family; Uganda the hired man / woman /
       child cells, the five family-worker cells of 2013-14 and 2015-16, the
-      2011-12 exchange-labour cells and the 2019-20 member rosters)
+      2011-12 exchange-labour cells and the 2019-20 member rosters; Mali,
+      Niger and Burkina Faso EHCVM s16aq33b_*, s16aq35b_*, s16aq37b_*;
+      Niger ECVMA 2011-12 as02aq20b-25b, as02aq28b-33b, as02aq36b-41b and
+      the non-family cells as02aq{26,27,34,35,42,43}{b,c,d}, 2014-15
+      AS02AQ17B-22B, AS02AQ28B-33B, AS02AQ36B-41B and
+      AS02AQ{23,24,34,35,42,43}{B,C,D})
   assumptions:
     - text: >-
         a blank day cell beside recorded ones means that member or category
@@ -218,14 +238,83 @@
       basis: variable-label
       evidence: "the cells' labels ask days per member (Tanzania 2019-20 AG_SEC_3A_time ag3a_72c_*, Uganda 2019-20 AGSEC3A_1 s3aq33_1) or per category (Tanzania ag3a_74_1a 'Number of days [WOMAN]'; Uganda hired man / woman / child cells)"
     - text: >-
+        Niger's ECVMA non-family cell is the total days the category's
+        workers gave, so the categories are summed and not multiplied by a
+        head count, which the form does not ask
+      basis: questionnaire
+      evidence: "ECVMA 2011 agriculture questionnaire, passage 1 (Documentation/ECVMA_Quest_AGR_P1_V10.pdf), 2A.26 and 2A.27: 'Combien de jours au total ces personnes ont ete employees pour cette activite sur cette parcelle?' per men / women / children, with no head-count column; the 2014-15 forms (ecvma2_quest_agr_p1.pdf, ecvma2_quest_ag_el_p2.pdf) ask the same (read 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md)"
+    - text: >-
         in Tanzania a day cell above 730 (two years of days for one task, one
         worker category or member, one plot) or below 0 is not a count of
         days and is left out of the sum, as a blank cell is
       basis: modelling-choice
       evidence: "count of 2026-12-20 (review of PR 2200, F2; .coder/ledger/labor-gate-20261220.md): the held 2019-20 and 2020-21 files hold no negative day cell and 10 above 730, all hired cells of 2020-21 after a Yes to the hire question: 5,000 to 450,000.  The ceiling is the library's (tanzania._PLOT_LABOR_DAY_CEILING); no document states one"
 
+::plot_labor::workers-times-days:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [PersonDays]
+  rule: >-
+    PersonDays is the sum, over the worker categories (EHCVM's men, women,
+    boys and girls; EAC-I's men, women and children) and over the phases or
+    passages, of a x b: the number of workers (a, "Effectif") times the
+    second column of the grid (b), read as days per worker.  A category whose
+    a or b is blank adds nothing; a row with no such pair is blank.  Served
+    for the EHCVM non-family ("hired") rows of Mali and Niger (2018-19,
+    2021-22) and Burkina Faso (2018-19), 16A.39 / 41 / 43, and for every
+    source of Mali's EAC-I 2017-18 (11E.05 / 07 / 09 at post-planting, 7E.05
+    to 7E.15 at post-harvest), whose grids share the two-column form, and
+    for every source of Mali's EAC-I 2014-15 (2B.05 / 07 / 09, 2F.04 to
+    2F.14): a coordinator extension of the ruling (2026-12-21), because the
+    2014-15 forms word the questions as 2017-18's do.
+    This CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
+    asks the registration to say so).  EHCVM asks b as "le nombre de jours
+    total effectue par chaque categorie" (and the EHCVM2 enumerator manual,
+    for 16A.41, "demander globalement le nombre de jours consacres par
+    chaque categorie"); EAC-I 2017-18 heads the column "Nbres Pers-Jours"
+    (person-days) in 11E and "Personnes-Jours" in 7E, and asks, for hired
+    and mutual-aid labour, "le nombre de jours total effectue par ces
+    personnes".  EAC-I 2014-15 asks its questions in the same words (2B as
+    11E, 2F as 7E: EACI2014_AGR_LOURD_P1 / P2), but heads the column "Nbr
+    jours" (2B) or "Jours" (2F), and its variable labels read "Nombre de
+    jours que les hommes ont travaille", so there the conflict is with the
+    question alone.  Read literally b is already the
+    category's total and a x b counts each worker a times.  The data do not
+    follow that reading: b is below a (fewer days than workers, impossible
+    for a total) on 6,010 of the 11,970 EHCVM category cells with both in
+    Mali 2018-19, 4,789 of 7,932 in 2021-22, 2,072 of 6,524 and 1,857 of
+    4,927 in Niger, 6,836 of 11,856 in Burkina Faso; and on 1,578 of 4,091
+    and 1,150 of 1,848 of Mali's 2017-18 post-planting hired and mutual-aid
+    cells (2,030 of 56,770 family cells), and on 1,177 of 2,052 and 806 of
+    1,065 of 2014-15's (6,120 of 19,356 family cells).  Mali's EAC-I masks
+    a cell of 99, 999, ... before multiplying, and plot_labor_finalize
+    blanks a summed line equal to one of those codes again; the EHCVM waves mask nothing.
+    Inputs carry Mali's EAC-I cells again as summed (<name>_summed).
+  function: lsms_library.labor_days:workers_times_days
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - EHCVM s16a (s16a_me_mli2018 / mli2021, ner2018 / ner2021, bfa2018)
+      s16aq39a_* x s16aq39b_*, s16aq41a_* x s16aq41b_*, s16aq43a_* x
+      s16aq43b_*
+    - Mali EAC-I 2017-18 eaci17_s11ep1 s11eq{05,07,09}{a,b,c}1 x
+      s11eq{05,07,09}{a,b,c}2; eaci17_s7ep2 s7eq{05,07,09,11,13,15}{a,b,c}1
+      x s7eq{05,07,09,11,13,15}{a,b,c}2
+    - Mali EAC-I 2014-15 EACIMAINOUVRE_p1 s2bq{05,07,09} a x b, d x e,
+      g x h; EACIS2F_p2 s2fq{04,10} a x b, c x d, e x f and
+      s2fq{06,08,12,14} a x b, d x e, g x h
+  assumptions:
+    - text: >-
+        b is the days each worker of the category gave, not the category's
+        total, against the printed question
+      basis: modelling-choice
+      evidence: "maintainer ruling Q1 (a), 2026-12-20 (packet DECISIONS.org G9 Q1): serve workers x days for EHCVM hired in Mali, Burkina Faso and Niger and for Mali EAC-I 2017-18, as a registered derivation naming the conflict with the printed form; extended to Mali EAC-I 2014-15 by the coordinator, 2026-12-21, because the wording is identical (the questions are; the column headings are not, see the rule).  The b < a counts are scripts-plk/plk_ab.py (.coder/ledger/sweep-plot-labor-keys-20261221.md); the forms were read for .coder/ledger/sweep-ehcvm-a-20261220.md and sweep-plot-labor-keys-20261221.md"
+    - text: >-
+        a category whose worker count or days is blank gave no days to the
+        plot; if they are unknown the served total is a lower bound
+      basis: modelling-choice
+      evidence: "as ::plot_labor::member-day-sum; maintainer ruling Q1 (a), 2026-12-20"
+
 ::plot_labor::gate-zero:
-  countries: [Tanzania, Uganda]
+  countries: [Niger, Tanzania, Uganda]
   columns: [PersonDays, Wage]
   rule: >-
     A question that gates a labour source's day cells is answered No and
@@ -253,7 +342,13 @@
     by a positive day count, the reported days are served
     (::plot_labor::gate-overruled); where it is followed by recorded zeros,
     their sum, 0, is served as reported (::plot_labor::member-day-sum where
-    the question has several day cells, no key where it has one).
+    the question has several day cells, no key where it has one).  Niger's
+    ECVMA (2011-12, 2014-15) gates its hired and mutual-aid ("Gayya ou
+    Bogou") lines, one per passage, by a "did you use ...?" question (ruling
+    G8, 2026-12-20, keys only): a No over blank cells is served 0 and keyed
+    here, a row summing only such lines (and blank ones) is keyed here, and
+    the hired Wage is never filled.  A No beside a recorded day serves the
+    day (::plot_labor::gate-overruled; ruling Q2, 2026-12-21).
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -270,13 +365,19 @@
     - Tanzania 2019-20 and 2020-21 the family task gates ag3a_72a, ag3a_72e,
       ag3a_72i (AG_SEC_3A / ag_sec_3a) and the family day slots
       ag3a_72{c,g,k}_1..10 (2019-20's from AG_SEC_3A_time)
+    - Niger ECVMA 2011-12 ecvmaas1_p1 as02aq27a over as02aq27b-d (hired,
+      wage as02aq27e) and as02aq26a over as02aq26b-d (mutual aid);
+      ecvmaas1_p2 as02aq35a / 43a over as02aq35b-d / 43b-d (hired) and
+      as02aq34a / 42a over as02aq34b-d / 42b-d; 2014-15 ECVMA2_AS2AP1
+      AS02AQ24A, AS02AQ23A and ECVMA2_AS2AP2 AS02AQ35A, 43A, 34A, 42A over
+      their B-D cells, likewise
   assumptions:
     - text: >-
         a household that answered it hired no labour on the plot, and left
         every hired day cell blank, hired none: the zero is implied by the
         answer, not recorded
       basis: derived-from-data
-      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry"
+      evidence: "count of 2026-12-20 (.coder/ledger/labor-gate-20261220.md): in the served waves every hired day cell is blank after a No in Tanzania (3,259 of 3,259 raw rows, 2019-20 and 2020-21) and in Uganda after 70,008 of 70,025 (13 hold positive days, 4 recorded zeros), which is what a skip after No produces; the questionnaires were not read for this entry.  Niger ECVMA, count of 2026-12-21 (.coder/ledger/sweep-plot-labor-keys-20261221.md, raw gate counts): after a No the day cells are blank on 60,231 of 60,232 lines (34,069 in 2011-12, 26,163 in 2014-15), and the hired wage on every hired line"
     - text: >-
         a family worker count of 0 is the answer No: no household member
         worked on the plot that season
@@ -291,10 +392,10 @@
         reported days win over the gate; the gate fills a 0 only where nothing
         was recorded
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20; to Niger, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org)"
 
 ::plot_labor::gate-overruled:
-  countries: [Tanzania, Uganda]
+  countries: [Mali, Niger, Tanzania, Uganda]
   columns: [PersonDays]
   rule: >-
     A gate question (the hire question; in Uganda 2009-10 and 2010-11 also
@@ -309,14 +410,40 @@
     served a blank PersonDays with no key; none is held.  Before rulings A1
     (hire) and Q1 (family) the No won and the row was served 0.  The key
     exists so that these contradictions are counted on every read:
-    attrs['derivations'] counts its rows from the served column.
+    attrs['derivations'] counts its rows from the served column.  In the
+    EHCVM waves of Mali and Niger (2018-19, 2021-22; ruling G8) each phase
+    of 16A has its own gate: 16A.32 / 34 / 36 over the family day cells of
+    33 / 35 / 37, 16A.38 / 40 / 42 over the workers x days of 39 / 41 / 43; a
+    No beside a positive count of its own phase keys the line, which is
+    served as before (with ::plot_labor::member-day-sum or
+    ::plot_labor::workers-times-days).  None is held: the interview skips a
+    phase's grid after a No.  Niger's ECVMA (2011-12, 2014-15) gates each
+    hired and mutual-aid line by "did you use ...?"; a No beside a recorded
+    day serves the days, with ::plot_labor::member-day-sum (ruling Q2,
+    2026-12-21: one line, 2011-12 post-planting 2A.26a, 1 day, served 0 by
+    "the No wins" until then).  Mali's EAC-I 2017-18 (GH
+    #2007, ruling G9 Q3) gates each 11E / 7E block by "avez-vous utilise ...?"
+    (11E.04 / 06 / 08, 7E.04 to 7E.14); where the answer is No and the
+    block's own grid holds a positive persons x days product, the grid is
+    served (as it always was) and the line carries this key beside
+    ::plot_labor::workers-times-days: 1,510 post-planting mutual-aid lines
+    (11E.08 No, 11E.09 filled; 328,030.2 person-days) and 4 post-harvest
+    lines (7E.06 1, 7E.08 2, 7E.12 1).  No EAC-I 2014-15 block holds one.
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
     - as ::plot_labor::gate-zero
+    - EHCVM s16a (s16a_me_mli2018 / mli2021, ner2018 / ner2021) s16aq32,
+      s16aq34, s16aq36 over s16aq33b_* / 35b_* / 37b_*; s16aq38, s16aq40,
+      s16aq42 over s16aq39{a,b}_* / 41{a,b}_* / 43{a,b}_*
+    - Mali EAC-I 2017-18 eaci17_s11ep1 s11eq04 / 06 / 08 over
+      s11eq{05,07,09}{a,b,c}{1,2}; eaci17_s7ep2 s7eq04, 06, 08, 10, 12, 14
+      over s7eq{05,07,09,11,13,15}{a,b,c}{1,2}
+    - Niger ECVMA, the gates and day cells listed under
+      ::plot_labor::gate-zero
   assumptions:
     - text: >-
         a recorded positive day count is more likely right than the No that
         precedes it
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115): reported days win; contradictions are counted.  Extended to the Uganda 2009-10 / 2010-11 family worker count by ruling Q1 (b), 2026-12-20: 18 raw rows, all 2009-10, 581 days.  Extended to Niger and Mali EHCVM, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org): no EHCVM gate's No sits beside a worker, day or pay cell (count of 2026-12-21, .coder/ledger/sweep-plot-labor-keys-20261221.md).  Mali EAC-I 2017-18 by ruling G9 Q3, 2026-12-20 (GH #2007): serve the grid AND key the gate-contradicting rows, rule (c) style.  Niger ECVMA by ruling Q2, 2026-12-21: serve the recorded day beside the No (1 line, 1 day; the only served value the plot_labor keys follow-up changes)"

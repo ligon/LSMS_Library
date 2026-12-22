@@ -5644,6 +5644,29 @@ stored, so its counts still see the two panel bills, as it sees the
 file before any later country rule.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
+* 2026-12-21 -- =plot_labor= registry keys (GH #2142, #2009; ruling G9)
+
+The "plot_labor keys" follow-up the next section names
+(=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No served value moves; only
+=Derivation= and =attrs['derivations']= do.  =2018-19/_/plot_labor.py= keys the lines it
+sums (=labor_days.line_keys=) and its =_finish_plot_labor= gives each summed row the union of
+its served lines' keys (=labor_days.union_line_keys=), after the sum.  The registry's =inputs=
+is =burkina_faso.plot_labor_inputs(wave=None)=: 2018-19 only, the one wave =plot_labor= is
+built for; one row per s16a parcel row with the raw household id (=ehcvm_i=) and the s16a gates
+and cells as read.
+
+*Idiosyncrasies.*  The script is a self-contained copy of Niger's EHCVM builder (it imports
+nothing from =niger=), so every key is stamped in it separately.  Burkina is not in ruling G8,
+so it gets no gate keys.
+
+- *Member-day sums (ruling U3 / Q5).*  Every =family= row carries
+  =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
+  members and the phases, as read.
+- *Workers x days (ruling G9 Q1).*  Every =hired= row with days carries
+  =::plot_labor::workers-times-days=, whose rule names the conflict with the printed form
+  (next section); =b < a= on 6,836 of the 11,856 category cells with both
+  (=scripts-plk/plk_ab.py=).
+
 * 2026-12-20 -- =plot_labor= 2018-19: the form's "Jours" is a total, the script reads days each (GH #2009)
 
 =2018-19/_/plot_labor.py= serves hired =PersonDays= as the sum of =a x b= over 16A.39/41/43, with
