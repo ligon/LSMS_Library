@@ -4057,6 +4057,18 @@ now holds =boolean= flags for every country and serializes; base's raised
 the cast, which =_enforce_canonical_dtypes= swallows, so
 =tests/test_gh2184_work_flag_dtype.py= asserts the served dtype.
 
+*Correction, 2026-12-22 (GH #2188, after merging GH #2184).*  Three
+statements above describe this country before GH #2188 and no longer hold:
+=data_scheme.yml= now declares the four flags =bool=, not =float=; the
+country script writes them nullable Boolean in every wave, not floats; and
+those edits move every Nigeria hash and parquet (a Nigeria re-warm, shared
+with GH #2179; see the GH #2188 entry below, /Dtype/ and /Cost/).  The canonical
+=bool= of =lsms_library/data_info.yml= and its cast are unchanged and now
+agree with this country's declaration, so the served dtype (=boolean=,
+missing kept) and the four flags' values in W1-W4 are as described above.
+The measured paragraph is GH #2184's, at =4eb1cf2ea=, and stands as that
+measurement.
+
 * interview_date: each wave records the date differently (GH #1037)
 
 The cover page (=secta_{planting,harvest}wN=) is the source in every wave,

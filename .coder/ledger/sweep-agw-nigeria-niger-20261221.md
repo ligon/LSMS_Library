@@ -820,8 +820,8 @@ Body:
 - The two issue drafts above (§12d tier C, §12e tier B).
 - `.coder/coverage/latest.csv` still grades Niger `plot_features` 2011-12 /
   2014-15 `absent` (a generated snapshot; `make matrix`).
-- #2184's Nigeria CONTENTS paragraph needs trimming by whichever merges
-  second (§6 item 8).
+- #2184's Nigeria CONTENTS paragraph: corrected here, after the merge of
+  `e4b80dc3b` (§13e), since this PR now merges second.
 - Disclosed, not a residual: the 51 W5 members who both operate and help in a
   business keep their own `s4aq7` hours; their `s4aq9` (1,003 hours) is not
   added (coordinator decision 5, 2026-12-22).
@@ -1161,7 +1161,8 @@ refreshed with `git fetch origin`, the mirror): conflicts only with
   and `agw-participation-note-20261221`, which conflict with development
   `e4b80dc3b` itself (rc 1 against it; the last in
   `Mali/2021-22/_/mapping.py`).
-Commits after `a97ea944e` touch only this ledger.
+Commits after `a97ea944e`: this ledger, and a dated correction in Nigeria
+`CONTENTS.org` (§13e).
 Not re-measured this round (not asked): the hash stash-probe and the cold
 base-vs-head counts; the code under test is the lane's `78a5a4b17` code on
 development `e4b80dc3b`.
@@ -1182,6 +1183,22 @@ a private root, root deleted at the end, 22 MB): `Irrigated` 2011-12 True /
 False / NA 630 / 6,034 / 0, 2014-15 382 / 5,250 / 2, the counts the
 stop-question gave; `tests/test_gh2187_niger_ecvma_plot_features.py` with
 the patch: 106 passed, 0 skipped (its served pins ran on that build).
+
+### §13e #2184's Nigeria CONTENTS paragraph, corrected (round 4)
+
+#2235 (framework-small) landed with the #2184 entry in `Nigeria/_/CONTENTS.org`
+("the four work flags are served Boolean"), and `a97ea944e` merged it, so
+this PR merges second and owns §6 item 8. Read against this branch: the entry
+says Nigeria's `data_scheme.yml` declares the flags `float` (here `bool`,
+lines 917-924), that the build writes floats (here nullable Boolean in every
+wave, #2188) and that no Nigeria hash or parquet moves (here every one does,
+§12h). Rather than delete #2184's measured evidence, a dated "Correction,
+2026-12-22" paragraph under it names the three statements, points at the
+#2188 entry's /Dtype/ and /Cost/, and says what still holds (the canonical
+cast; the served `boolean` dtype and the W1-W4 values). `CONTENTS.org` is not
+a build input; tests below.
+
+@@R4E@@
 
 ## Draft PR body (unposted)
 
@@ -1210,6 +1227,9 @@ all) is not added.
 Cold, base 8034b77db: 2024Q1 wage_work households 3,842 -> 1,291 (2,555
 leave, 4 join), farm_work +65, SOB_work +47; Industry non-null 7,703 -> 1,642
 (served only where wage_work is True).  W1-W4: dtype only.
+#2184 (now on development) recorded Nigeria's scheme as float and its build
+as writing floats; a dated correction under that entry in Nigeria's
+CONTENTS.org says both changed here, keeping #2184's measurement.
 
 ### #2179 -- Nigeria crop_production percent_planted (a928a15cc, cb60770d6)
 New optional column: W4 s11fq1 / W5 s11fq3, joined on intercropped's key,
@@ -1301,8 +1321,9 @@ framework_imports_fingerprint):
 - Positive controls: a no-op in df_data_grabber moved 559 / 2,315 / 45 / 11
   (round 1); a no-op in niger.plot_features_for_ecvma moves 25 / 100 / 0 / 0
   (round 3).
-Commits after 78a5a4b17: the development merge, ledger edits and Niger
-CONTENTS edits (CONTENTS.org is not a build input).
+Commits after 78a5a4b17: the two development merges, ledger edits, Niger
+CONTENTS edits and a dated correction in Nigeria CONTENTS (CONTENTS.org is
+not a build input).
 On the merged tree, development 568143654 -> merge 2674e2434: the same
 50 / 350 / 0 / 0, Niger and Nigeria only (positive control on the merge:
 25 / 100 / 0 / 0, Niger).  Not re-probed on the later merge of
@@ -1381,8 +1402,7 @@ second.isin(water + [5])) plus three test rows, ready if the ruling is
 - A per-wave "not asked" record for Site B (the SoilFertility ruling); an
   issue is drafted.
 - .coder/coverage/latest.csv still grades the ECVMA cells absent (a
-  generated snapshot); #2184's Nigeria CONTENTS paragraph needs trimming by
-  whichever merges second.
+  generated snapshot).
 
 Merge-tree (read-only) of the merge a97ea944e against the 48 other sweep
 branches committed since 2026-12-19: clean except missing-code-decisions
