@@ -126,6 +126,36 @@ and `Quantity` on `s="purchased"` lines. Check the source conventions before
 admitting purchases. For example, a survey's `Price` field may already be
 computed from the same bill and quantity.
 
+By default a purchase that is not the household's own price evidence is
+kept out of both the fit and the validation checks (GH #2016). The test is
+the donor rule of the purchase-gap rung of `food_expenditures(valuation=...)`
+(GH #2147), both halves of it:
+
+- a `Derivation` key whose class in `transformations.PURCHASE_GAP_DONOR_CLASSES`
+  is `estimated-from-others`, `suspect-lot` or `withheld`. In Niger 2018-19 the
+  suspect lot `computed-last-purchase-quantity` marks 15,014 purchases, a
+  superset of the 12,227 revalued at other households' local median (#1708);
+- a `Quantity` that Site Q flags in either tail
+  (`quantity_audit.implausible_quantities` on `food_acquired`, the predicate the
+  rung calls), judged within each country on every report you pass, whatever its
+  source `s`, held-out reports included.
+
+A frame without a `Derivation` column can only meet the second half. A
+flagged row stays in the attached reports with `evaluation="unknown"`, and
+`fit.manifest["options"]["provenance"]` counts these purchases, by
+`Derivation` key and by Site Q tail: all of them, those removed from the
+eligible set and those kept from validation. A fit whose reports hold none
+has no `provenance` entry.
+
+The two sides are governed separately. Passing `eligible=` replaces the rule
+for training only, and the record counts the flagged purchases your mask
+admits (`admitted_by_eligible`); a narrowing mask therefore keeps the rule
+for validation as it stands. `validate_non_donors=True` admits the flagged
+held-out purchases as validation targets (`validation_targets`). Passing
+both, `eligible=pd.Series(True, index=food.index)` and
+`validate_non_donors=True`, fits and checks as before GH #2016; only the
+fit ID differs, because the manifest carries the record.
+
 - The native index needs `t, i, j, u, s` and the chosen market level.
   Supply `country=` when absent from the index and frame metadata.
   Currency comes from the report or the country's wave, or pass

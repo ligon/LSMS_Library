@@ -1495,6 +1495,21 @@ made.  Aggregate proof and reproduction scripts are in the release
 =dtype-roundtrip= evidence bundle.  The separate =interview_date= wave/row
 coverage loss under GH #798 is not covered by this scalar-type exception.
 
+** =MonthsSpent= is served =Float64=, cold and warm (GH #2031, 2026-12-21)
+
+=lsms_library/data_info.yml= now declares =household_roster= =MonthsSpent=
+=type: float=, =optional: true= (ruling 2026-12-21, "type at the source"), so
+=_enforce_canonical_dtypes= serves it =Float64= in every country.  For Mali
+this closes the cold/warm difference recorded in the table above: the cold
+=object= column (strings 2014-15, floats 2017-18, integers 2018-19) and the
+warm =string= column are both served =Float64=, with equal values.  Measured
+in private roots, base =4eb1cf2ea= against the change: 220,732 rows, no
+value moved, cold equals warm; =household_characteristics()= is
+frame-identical.  A census of the 14 countries serving the column found no
+value =pd.to_numeric= would blank.  2021-22 still supplies none, and the
+2018-19 values remain the binary eligibility proxy described above; a dtype
+says nothing about that.  Read path: no cache hash moves.
+
 ** EHCVM 2021–22 printed departure fields, not released roster fields (GH #1565)
 
 Both public WB6275 household forms

@@ -126,7 +126,11 @@ def test_independent_source_row_field_oracle(mw, wave, half):
         native = h.iloc[positions.index(e[5])]
         for col in h:
             if col.startswith('ag_h') or col == ('crop_code' if wave in ['2016-17','2019-20'] else 'ag_h0b' if wave == '2010-11' else 'ag_h0c'):
-                assert pd.isna(r[col]) if pd.isna(native[col]) else r[col] == native[col]
+                # GH #2031 (ii): the nine answers whose type differs across waves
+                # are served as their recorded text, a number as its str().
+                want = (str(native[col]) if col in mw._H_TEXT_ACROSS_WAVES
+                        and not pd.isna(native[col]) else native[col])
+                assert pd.isna(r[col]) if pd.isna(native[col]) else r[col] == want
     assert set(got.index.get_level_values('plot_id')) == {'Farm-level'}
     assert set(got.index.get_level_values('u')) == {'Unknown'}
     assert got.Acquisition_quantity.dtype == pd.Float64Dtype()
@@ -428,7 +432,11 @@ if wave == '2024-25':
             # ... and the ruling "Fix v and stratum" (2026-12-12): the draw-EA
             # `v` correction of one 2019-20 row and its registration.
             'IHPS_V_KEY','IHPS_CASE_ID','IHPS_V_CORRECTIONS',
-            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea'}
+            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea',
+            # GH #2031 (ii) (ruling 2026-12-21, "type at the source"): the nine
+            # native H answers served as text in every wave, read only by
+            # _seed_acquisition_block (already exempt above).
+            '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
     # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
     # and the sidecar reference its production_obs names.  Read only by _harvest_block
     # (already exempt below) and the wave scripts.

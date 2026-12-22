@@ -4715,6 +4715,26 @@ _H_EMPTY_IN_RELEASE = frozenset({'ag_h17_os', 'ag_h26b_os', 'ag_h27_os', 'ag_h36
                                  'ag_h26_1b', 'ag_h36_1b'})
 
 
+#: GH #2031 (ii), ruling 2026-12-21 ("type at the source"): native Module H answers
+#: recorded as TEXT in 2010-11 and 2013-14 (codes such as 'N03', and blank text) and as
+#: NUMBERS in 2016-17 and 2019-20.  One column then held strings and floats, which a
+#: fresh build served as an object column and a cached read as text, because
+#: local_tools.to_parquet writes a mixed object column as text (30,237 cells, 15,210 of
+#: them in ag_h06a; CONTENTS.org, "Cache caveat").  They are served as text in every
+#: wave, in exactly the form the cache already served: a number as its str() ('3.0'),
+#: blank text as itself, a missing cell as <NA>.  Every other native H column holds one
+#: type in every wave and is untouched.
+_H_TEXT_ACROSS_WAVES = frozenset({'ag_h06a', 'ag_h06b', 'ag_h14a', 'ag_h14b', 'ag_h15',
+                                  'ag_h23', 'ag_h25', 'ag_h39a', 'ag_h39b'})
+
+
+def _as_recorded_text(series):
+    """The text form local_tools.to_parquet gives a mixed object column, applied before
+    the write so a fresh build serves what a cached read serves (GH #2031)."""
+    s = pd.Series(series)
+    return s.astype(str).astype('string[pyarrow]').mask(s.isna())
+
+
 def _blank(series):
     """True where a raw cell holds no answer: missing, or a blank string."""
     s = pd.Series(series)
@@ -4824,7 +4844,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
             else:
                 admit = (name.startswith('ag_h') or name == binding['hcrop']) and name not in empty
             if admit:
-                piece[name] = raw[name]
+                piece[name] = (_as_recorded_text(raw[name]) if name in _H_TEXT_ACROSS_WAVES
+                               else raw[name])
         pieces.append(piece.loc[keep])
     keys = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
     if not pieces:
