@@ -1196,7 +1196,9 @@ def _crop_codes(series, perennial=False):
 
 # Sentinel for a harvest record whose condition code is NULL or outside the
 # instrument's own 1/2/3 scheme, and for the perennial Module P, which asks
-# no condition question at all.  A real value, never NA: a null index key is
+# no shelled/unshelled question.  (IHS4/IHS5 Module P asks FRESH / DRY,
+# `ag_p09_1`; that answer is served in the `condition_native` column, not on
+# this level, GH #2193.)  A real value, never NA: a null index key is
 # silently dropped by a duplicate collapse (GH #323 §3b), and `condition` is
 # an index level of crop_production.  Distinct from `shell_not_applicable`,
 # which is the survey's own answer 3 ("this crop has no shell").
@@ -1207,6 +1209,43 @@ _CONDITION_UNKNOWN = 'unknown_condition'
 UNKNOWN_CROP = 'unknown_crop'
 
 _CONDITION_TABLE = 'harmonize_crop_condition'
+
+#: Module P's own question on the state of the harvest, IHS4 / IHS5 only: "What was the
+#: condition of [TREE/PERM CROP]?" 1 FRESH, 2 DRY, 3 NOT APPLICABLE (GH #2193).
+P_CONDITION_NATIVE = 'ag_p09_1'
+
+
+def p_condition_labels(path):
+    """The value labels of ``ag_p09_1`` in one Module P file, spelled as that file spells them.
+
+    ``None`` where the file does not carry the question (2010-11, 2013-14).  The spelling is
+    the file's own and is served as recorded, stripped: the 2016-17 cross-section labels 1
+    and 2 ``fresh`` / ``dry``, every other file ``FRESH`` / ``DRY``; 3 is ``NOT APPLICABLE.``
+    everywhere (GH #2193)."""
+    from lsms_library.local_tools import get_dataframe
+    cats = get_dataframe(str(path), categories_only=True)
+    if P_CONDITION_NATIVE not in cats:
+        return None
+    return {int(code): str(label).strip() for code, label in cats[P_CONDITION_NATIVE].items()}
+
+
+def _native_conditions(raw, labels, source):
+    """``condition_native``: a recorded ``ag_p09_1`` code as its own label; a blank is NA.
+
+    Refuses a code the file does not label, and a file that labels none: a code is served
+    only as the file's own word for it, never as a code (GH #2193)."""
+    codes = pd.to_numeric(raw, errors='raise').astype('Float64')
+    labels = {int(k): str(v).strip() for k, v in labels.items()} if labels else labels
+    held = codes.dropna()
+    if len(held) and not labels:
+        raise ValueError(f'{source}: {raw.name} is answered but the file labels none of it')
+    if held.ne(held.round()).any():
+        raise ValueError(f'{source}: {raw.name} holds a non-integral code')
+    held = held.astype('Int64')
+    unlabelled = sorted(set(held.astype(int)) - set(labels or {}))
+    if unlabelled:
+        raise ValueError(f'{source}: {raw.name} codes with no value label: {unlabelled}')
+    return codes.astype('Int64').map(labels or {}).astype('string')
 
 #: Code -> un-collapsed crop VARIETY label; see `categorical_mapping.org`.
 _VARIETY_TABLE = 'harmonize_crop_variety'
@@ -1613,7 +1652,8 @@ def _recovered_counts(recovered_to):
 def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
                    plant_m=None, plant_y=None, harv_m=None, intercrop=None,
                    perennial=False, t=None, unit_text=None, crop_text=None,
-                   crop_text_reason=None, source_ref=None):
+                   crop_text_reason=None, source_ref=None, condition_native=None,
+                   condition_native_labels=None):
     """Reshape one harvest module (G or P) to canonical long rows.
 
     All keyword args are RAW column names in ``df`` (or None when the
@@ -1629,8 +1669,14 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     It is now an INDEX LEVEL of ``crop_production`` -- see
     ``_/data_scheme.yml`` and ``lsms_library/data_info.yml``.  Module P
     (perennial) asks no S/U question and passes None, which sentinels its
-    rows to ``unknown_condition``.  (IHS4/IHS5 Module P does ask a FRESH /
-    DRY question, ``ag_p09_1``; it is not read -- see CONTENTS.org, GH #856.)
+    rows to ``unknown_condition``.
+
+    ``condition_native`` is IHS4/IHS5 Module P's own FRESH / DRY question, ``ag_p09_1``
+    (GH #856 found it; GH #2193 reads it), with ``condition_native_labels`` the file's own
+    value labels (:func:`p_condition_labels`).  It is served in the ``condition_native``
+    COLUMN as the file's label, never on the ``condition`` level, which stays
+    ``unknown_condition`` for every P row.  A blank answer, a Module G row and a wave that
+    did not ask (2010-11, 2013-14) are NA.
 
     ``unit_text`` is the module's own unit specify-text column (2016-17 /
     2019-20: ``ag_g13b_oth`` for G, ``ag_p09b_oth`` for P).  Where given, a
@@ -1721,6 +1767,12 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     planting_month = _month(plant_m)
     harvest_month = _month(harv_m)
 
+    if condition_native is not None and condition_native in df.columns:
+        native_condition = _native_conditions(df[condition_native], condition_native_labels,
+                                              f'Malawi crop_production {t}')
+    else:
+        native_condition = pd.Series(pd.NA, index=df.index, dtype='string')
+
     if condition is not None and condition in df.columns:
         crop_condition = _crop_conditions(df[condition])
     else:
@@ -1752,6 +1804,7 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
         'harvest_month':  harvest_month.values,
         'intercropped':   intercropped.values,
         'perennial':      pd.array([perennial] * len(df), dtype='boolean'),
+        'condition_native': native_condition.values,
     })
     # Drop rows with no crop identity (crop code missing) — not a planted
     # item.  Keep rows with a crop even if Quantity is NaN (reported "no
@@ -2482,9 +2535,13 @@ def _consolidate_harvest(harvest_pieces):
     harv[_RAW_HARVEST_CODE] = harv[_RAW_HARVEST_CODE].astype('boolean').fillna(False)
     harv['u'] = harv['u'].astype('string')
     harv['condition'] = harv['condition'].astype('string')
+    if 'condition_native' not in harv:
+        harv['condition_native'] = pd.NA
+    harv['condition_native'] = harv['condition_native'].astype('string')
     keys = ['i', 'plot_id', 'crop', 'u', 'condition', '_crop_code',
             'production_obs']
-    return _sum_reported(harv.groupby(keys, as_index=False, dropna=False), keys, {
+    grouped = harv.groupby(keys, as_index=False, dropna=False)
+    out = _sum_reported(grouped, keys, {
         # EXACT, not a reduction: `crop_variety` is a function of
         # `_crop_code`, which is in the key, so every row in a group carries
         # the same value.
@@ -2496,6 +2553,24 @@ def _consolidate_harvest(harvest_pieces):
         _CROP_TEXT_WITNESS: 'all',
         _RAW_HARVEST_CODE: 'all',
     })
+    # GH #2193: a summed group serves the state its lines record only where every line
+    # records the same one; lines that state different answers, or an answer beside a
+    # blank, serve NA, counted.  Not a key: the key and the quantity do not move.
+    states = grouped['condition_native'].nunique(dropna=False)
+    answers = grouped['condition_native'].nunique(dropna=True)
+    first = grouped['condition_native'].first()
+    if not (out[keys].equals(states[keys]) and out[keys].equals(first[keys])
+            and out[keys].equals(answers[keys])):          # pragma: no cover
+        raise AssertionError('_consolidate_harvest: group order differs between reducers')
+    mixed = states['condition_native'].gt(1).to_numpy()
+    differ = answers['condition_native'].gt(1).to_numpy()
+    out['condition_native'] = first['condition_native'].astype('string').mask(mixed, pd.NA).array
+    lines = grouped.size()['size'].to_numpy()
+    out.attrs['condition_native_mixed'] = {
+        'groups_answers_differ': int(differ.sum()),
+        'groups_answer_and_blank': int((mixed & ~differ).sum()),
+        'lines': int(lines[mixed].sum())}
+    return out
 
 
 def _sum_recovered(pieces):
@@ -2646,6 +2721,8 @@ def _farm_level_sales(t, decisions, harv=None):
         'u': pd.Series(U_UNKNOWN, index=sale.index, dtype='string'),
         'condition': pd.Series(_CONDITION_UNKNOWN, index=sale.index, dtype='string'),
         'crop_variety': _map_codes(code, _malawi_code_map(_VARIETY_TABLE)),
+        # A harvest answer: a sale states none (GH #2193).
+        'condition_native': pd.Series(pd.NA, index=sale.index, dtype='string'),
         'planting_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
         'harvest_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
         'intercropped': pd.Series(pd.NA, index=sale.index, dtype='boolean'),
@@ -2734,6 +2811,7 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
                  'sale': _sum_recovered(sale_pieces or [])}
 
     harv = _consolidate_harvest(harvest_pieces)
+    native_mixed = dict(harv.attrs.get('condition_native_mixed', {}))
 
     if sale_pieces:
         sale = pd.concat(sale_pieces, ignore_index=True)
@@ -2880,6 +2958,7 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
         for k, n in piece.attrs.get('crop_code_missing', {}).items():
             missing[k] = missing.get(k, 0) + int(n)
     out.attrs['crop_code_missing'] = missing
+    out.attrs['condition_native_mixed'] = native_mixed
     return out
 
 
@@ -3029,8 +3108,11 @@ def _crop_2024_reported_units(frame, unit, text, source):
     return labels
 
 
-def _crop_2024_perennial_harvest(frame, cropcol, half):
-    """Reshape admitted P records without inferring an item or plot key."""
+def _crop_2024_perennial_harvest(frame, cropcol, half, condition_labels=None):
+    """Reshape admitted P records without inferring an item or plot key.
+
+    ``condition_labels`` is :func:`p_condition_labels` of the file ``frame`` was read
+    from; ``ag_p09_1`` is served in ``condition_native`` (GH #2193)."""
     source = f'Malawi 2024-25 Module P ({half})'
     unit, text = 'ag_p09b', 'ag_p09b_oth'
     _crop_2024_require_columns(frame, (unit, text), source)
@@ -3053,7 +3135,8 @@ def _crop_2024_perennial_harvest(frame, cropcol, half):
     harvest = _harvest_block(
         frame.assign(plotkey=plotkey), hhid='hhid', plotkey='plotkey',
         cropcode=cropcol, qty='ag_p09a', unit=unit, unit_text=text,
-        plant_y='ag_p04', harv_m='ag_p06c', perennial=True, t='2024-25')
+        plant_y='ag_p04', harv_m='ag_p06c', perennial=True, t='2024-25',
+        condition_native=P_CONDITION_NATIVE, condition_native_labels=condition_labels)
     if len(harvest) != len(frame) or harvest['crop'].isna().any():
         raise ValueError(f'Malawi 2024-25 Module P ({half}) has an unlabelled harvest record')
     return harvest
@@ -3089,15 +3172,19 @@ def _crop_2024_perennial_sales(frame, id_field, half):
     return sale, raw
 
 
-def _crop_2024_perennial_pieces(xs_p, pn_p, xs_q, pn_q, covers):
-    """Common P/Q selection and operands for the builder and wildcard replay."""
+def _crop_2024_perennial_pieces(xs_p, pn_p, xs_q, pn_q, covers, condition_labels=(None, None)):
+    """Common P/Q selection and operands for the builder and wildcard replay.
+
+    ``condition_labels`` is the cross-section's and the panel's :func:`p_condition_labels`
+    (GH #2193)."""
     xs_ids, pn_ids, refresh = covers
     harvest, sale, raw = [], [], []
-    for p, q, field, cropcol, ids, omit, prefix, half in (
-            (xs_p, xs_q, 'case_id', 'ag_p0c', xs_ids, (), CS_24, 'xs'),
-            (pn_p, pn_q, 'y5_hhid', 'crop_code', pn_ids, refresh, '', 'panel')):
+    for p, q, field, cropcol, ids, omit, prefix, half, labels in (
+            (xs_p, xs_q, 'case_id', 'ag_p0c', xs_ids, (), CS_24, 'xs', condition_labels[0]),
+            (pn_p, pn_q, 'y5_hhid', 'crop_code', pn_ids, refresh, '', 'panel',
+             condition_labels[1])):
         harvest.append(_crop_2024_perennial_harvest(
-            _crop_2024_select(p, field, ids, omit=omit, prefix=prefix), cropcol, half))
+            _crop_2024_select(p, field, ids, omit=omit, prefix=prefix), cropcol, half, labels))
         sold, lines = _crop_2024_perennial_sales(
             _crop_2024_select(q, field, ids, omit=omit, prefix=prefix), field, half)
         sale.append(sold)
@@ -3157,7 +3244,9 @@ def _crop_pieces(wave):
                            qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
                            harv_m='ag_p06c', perennial=True, t=wave,
                            unit_text=h.get('ptext'),
-                           source_ref=crop_source_fingerprint(d / h['p'], script_path=__file__)),
+                           source_ref=crop_source_fingerprint(d / h['p'], script_path=__file__),
+                           condition_native=P_CONDITION_NATIVE,
+                           condition_native_labels=p_condition_labels(d / h['p'])),
         ]
         for mod, df, cropcol, perennial, utext in (
                 ('I', i_mod, h['icrop'], False, h.get('itext')),
@@ -3328,7 +3417,8 @@ def inputs_sale_basis_wildcard(wave):
         pieces = _crop_2024_perennial_pieces(
             read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
             read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
-            covers)
+            covers, (p_condition_labels(d / 'Cross_Sectional/ag_mod_p.dta'),
+                     p_condition_labels(d / 'Panel/ag_mod_p_24.dta')))
         return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
     return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD)
 

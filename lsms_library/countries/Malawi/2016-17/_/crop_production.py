@@ -37,7 +37,8 @@ from lsms_library.datetime_parse import (
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_harvest_block, _sale_block, assemble_crop_production,
                     attach_module_d_text, crop_source_fingerprint, read_module_d_columns,
-                    D20_COLUMNS, D20_TEXT_COL, D20_REASON_COL)
+                    D20_COLUMNS, D20_TEXT_COL, D20_REASON_COL, P_CONDITION_NATIVE,
+                    p_condition_labels)
 
 
 WAVE = '2016-17'
@@ -94,7 +95,9 @@ def _half(d, g, p, i_mod, q, hh_of, *, seasonal_source, perennial_source):
                        harv_m='ag_p06c', perennial=True, t=WAVE,
                        unit_text='ag_p09b_oth',
                        source_ref=crop_source_fingerprint('../Data/' + perennial_source,
-                                                         script_path=__file__)),
+                                                         script_path=__file__),
+                       condition_native=P_CONDITION_NATIVE,
+                       condition_native_labels=p_condition_labels('../Data/' + perennial_source)),
     ]
     sale = [
         _sale_block(i_mod, hhid='hhid', cropcode='crop_code', sold_flag='ag_i01',
