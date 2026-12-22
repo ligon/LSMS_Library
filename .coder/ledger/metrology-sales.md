@@ -1,0 +1,90 @@
+# Prior-art ledger — producer sales in hierarchical Capéau–Dercon
+
+Git and ripgrep at e7077a8d2. GitNexus unavailable. Inherits STANDING.md,
+metrology-iu.md, metrology-hierarchy.md, metrology-race.md and
+price-sources-comparison.md.
+
+## §1 Task
+
+Test whether crop sales can improve local purchase prices or unit
+equivalents. Share only comparable packages. Compare purchase-only HCD
+with separate prices, a producer-sale indicator, and a gap that varies
+across places and rounds. Keep the existing defaults.
+
+## §2 Existing machinery
+
+| Location at base | What to use |
+| --- | --- |
+| lsms_library/metrology/_fit_food.py:16–229, _food_iu.py:113–187 | Native roles, dimensions, ambiguous sizes, aligned masks, group holdout, geography and evidence. Tests in test_food_iu_api.py and test_hierarchical_capeau_dercon.py. |
+| metrology/_capeau_dercon.py:23–84,164–351 | Grouped log prices, known offsets, support graph and catalogues. See test_capeau_dercon.py. |
+| metrology/_hierarchical.py:27–214,217–352 | Nested effects, sum restrictions on observed incidence, sparse weighted FWL, grouped validation and robust scores. See test_hierarchical_capeau_dercon.py. |
+| metrology/_contract.py:14–41,269–290,355–392, metrology/__init__.py:122–156,264–335 | The reader already preserves separate report roles and native keys. See test_metrology_reader.py and test_metrology_provider.py. |
+| transformations.py:4254, median_price_valuation, 1698-sale-state-donor-keys.md | Already classifies food derived from others. Its geography ladder values harvests and does not estimate unit effects. |
+| slurm_logs/price_sources/SYNTHESIS.org §§3–5, common.py | Matched cell gaps, market quotes vs household bills, processing. The single-slope FWL helper lacks unit effects and penalties. |
+| bench/research/metrology_race.py:30–77,207–363 | Purchase admissions, 2021 market lots, paired errors, area definition and panel grid. See test_metrology_race.py and test_ehcvm_unit_weights.py. |
+
+## §3 Definitions and conventions
+
+STANDING.md §3, lsms_library/data_info.yml (Unit_sold, Condition_sold,
+Quantity_sold_kg, food_acquired) and docs/api/metrology.md apply. Use
+Value_sold / Quantity_sold per Unit_sold. The crop index unit belongs
+to the harvest. An own-consumption valuation is a different response.
+A producer sale can take place at market. A log gap is producer minus retail.
+
+## §4 Invariants
+
+- STANDING.md §4. Fit after reading. Keep native plot and acquisition
+  keys separate. Do not allocate one sale across plots. No survey cache
+  or default conversion changes. Private data roots and aggregate output.
+- Require a deliberate item, form and package match. Never reassign a
+  stated size. Preserve country, currency, dimension, market and round
+  separation. Hold out the entire dependency group across both roles
+  before estimation and selection. Tune on the purchase target.
+- Only metric evidence can anchor a price level. Penalization cannot
+  identify an unrestricted stage intercept confounded with prices or
+  package sizes. A native price may still be identified. Do not present
+  a price equivalent as a measured weight.
+- Niger/_/CONTENTS.org §§824, 876, 1457, 1555, 1560 and 2084. Require
+  corroborating harvest and sale units for the main comparison. Screen
+  form, exclude reconstructed donor prices and keep measured market lots
+  and survey kilograms out of the regressions. A tiya's size on the
+  crop side is an assumption. Cluster and survey wave are proxies for
+  place and transaction time.
+
+## §5 Reuse decision
+
+Extend the HCD supplier and its existing sparse solver. Reuse §2 for
+catalogues, saved roles, component anchors, constraints, folds and
+scores. New work is an explicit sale mapping, a test for identification
+of the common sale effect, and a shared stage fit. Existing stage blocks
+keep even the unit coefficients separate. Extend the earlier survey
+comparison with sales and a household holdout across roles.
+
+## §6 Open questions
+
+Which crops, forms and packages are comparable is survey specific.
+Supply that mapping explicitly. Separate local prices are the conservative
+starting point when a sale is supplied. The price gap and its geographical
+and temporal variation are opt-in. No general assumption of farmgate trade.
+
+### Phase 3 — verification
+
+Git and ripgrep again for call sites and formulas. The single-slope FWL
+and the sale-price diagnostic in `quantity_audit.py:1176,1520` use the
+same unit value. Neither estimates joint unit effects and stage gaps.
+Niger `_/CONTENTS.org:1247–1277,1433–1469,3457–3475,5135–5143` governs
+the sale unit, S05 quotes, survey weights and product labels.
+
+| Symbols or evidence | Anchored check |
+| --- | --- |
+| `hierarchical_capeau_dercon`, `fit_food`, `_report_index`, `_source_index`, `_Source.report`, `_controls`, `_acquisitions`, `_sales`, `_sale_units`, `_stack`, `_dimensions`, `_locations` | OK (§§2–4). Exact native keys and ordering, period, country, currency, form, dimension, size, large IDs, roles, saved identity and group exclusions covered in test_metrology_sales.py. The reader and food views already support this separation. |
+| `_price_node`, `_estimate_block`, `estimate`, `Hierarchy` | OK (§§2–5). The change to the internal node reaches CD and HCD. Standard and manual unit targets, masked prices, grouped training and outer validation retain all 32 purchase-only reference fit IDs. Separate counts for each stage. The sale options are confined to HCD. |
+| `_restrictions`, `_ridge`, `_regress`, `_extent`, `_solve`, `_gap_identified`, `_joint_fit` | OK (§§3–5). Independent dense regression on an unbalanced two-stage panel, finite-sample unit cycles, confounding and disconnected scale tests. Checked all 255 small supports in the suite. Additional dense checks agreed on 5,595 rank decisions and 1,227 identified fits with unequal replication. |
+| `_paired`, `_niger_fit`, comparison `_area`, `_inputs`, `_sales`, `_targets`, `_sacks`, `_fit` | OK (§§2–5). Reuse the original CV grid, donor policy and S05/lot labels. Confirmed 2,806 agreeing units in 3,565 positive sales and 1,401 retained. Survey totals affect a sensitivity sample only. No market weights in training. |
+| `_reference`, `_earlier_targets`, `_earlier`, `_buyer_prices`, `_predictions`, `_spatial`, `_results`, `_cd_comparison` | OK (§§2–5). Tests cover independent medians, S05 slot and cluster weighting, 2018-only survey weights, unsupported cells and buyer refits. Refit CD on the same sample. Stable purchase-only HCD agrees with national CD. |
+| `_holdouts`, `_sale_weight`, `_cluster_check`, `_short_report`, `_bill_report`, `main` | OK (§§1–5). Synthetic household, two-round and missing-cluster checks in test_metrology_sales_comparison.py. Five split seeds retain 69 clusters with independent sellers. The blend is a benchmark only. |
+| [Comparison](../../bench/research/metrology_sales.md), [script](../../bench/research/metrology_sales.py), [guide](../../docs/guide/metrology.md#using-producer-sales-with-hcd) and [API](../../docs/api/metrology.md#adding-producer-sales) | OK (§§1–5). Reproduced both rounds from private data roots and checked tables against the aggregate output. Executed the guide example and the Niger field-weight test. Public surface audit passed. |
+
+The impact is confined to Metrology suppliers, the research comparisons,
+documentation and tests. No change to source builders, cache policy,
+country settings, default valuations or the saved report schema.
