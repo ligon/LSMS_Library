@@ -511,3 +511,123 @@ For #2263, the proposal is:
 - Never screen `Percent`, which is a share.
 
 Recommendation: (a), and that screen.
+
+## §7 Rulings, build and measurements (2026-12-22)
+
+### Rulings (@ligon, 2026-12-22)
+
+- Q1 (a): opt-in `crop_disposition(valuation='sale_price')`, at read time, on Country and Feature.
+- Q2 (a): #2261's price-implied kg once #2261 merges; until then those rows get no kg and are counted.
+- Q3 (c): estimate a state conversion, but design it and stop before building.  Only a counting stub
+  is built: such rows are `no_sale_in_state`.
+- Q4 (a): v -> District -> Region -> national at 10 sales; a national median of fewer than 10
+  serves under its own key.
+- Q5 (b): food purchase price as the last rung, for a never-sold crop.  Not built; Q5-1 to Q5-3 pending.
+- Q6 (a)+(b): a Site-Q-flagged use is not valued and is counted; a sale flagged on Quantity,
+  Quantity_kg or Value never donates; an F4 sack sale donates no price per kg.
+- Q7 (a)+(i): record-level harvest flags (`503dcea97`); the gap is the unvalued remainder.
+- Q8: value Ethiopia too; Site Q screens Quantity, Quantity_kg, Value (upper) and Quantity,
+  Quantity_kg (lower), never Percent.  Q8-1 to Q8-5 pending.
+
+### Built (commits on `sweep/crop-disposition-value-20261222`)
+
+| commit | what | issue |
+|---|---|---|
+| `503dcea97` | `harvest_finished` / `harvest_recorded` (Mali, Burkina 2021-22 `mapping.py`) | 2015 |
+| `bd50a87f7` | Site Q on `crop_disposition`, ladder `(t,use,u,j)` -> `(t,use,u)` -> `(t,use)` | 2263 |
+| `30ba42822` | `crop_disposition_uses.yml` x3, loader, attach, `_ATTRS_CARRIERS` entry | 2264 |
+| `f75976ac9` | `crop_valuation.value_disposition`, kwarg gate, seven framework derivations, carrier | 2015 |
+| `852277f5b` | delivered Feature test; §6 item 6's Ethiopia-diagnostics claim withdrawn | 2015 |
+| `06473d8cd` | `gross_output_check`; `contradicts_gate` reason; inputs on the served index | 2015 |
+| `137e4ad80` | nullable-boolean fix in the derived join | 2015 |
+| `f257217a3` | vectorised keys and counts (Ethiopia valued call 17.7 s -> 5.6 s warm) | 2015 |
+
+Choices that are the implementation's, not a ruling's, and are stated in the code:
+- the thin national rungs rank below every 10-sale cell, per-kg cells included;
+- a `contradicts-gate` use is neither valued nor a donor (`contradicts_gate`; 116 Ethiopia rows,
+  0 in EHCVM);
+- in `gross_output_check`, a `blank` or `contradicts-gate` use makes the totals NA, as coded and
+  gate-yes-blank do by ruling;
+- Ethiopia's per-wave build diagnostics are not carried by #2264 (they exist only in the wave
+  build; carrying them would move every Ethiopia hash).  Residual.
+
+### Hashes (hashprobe, 562 tables / 2,357 waves / 46 btf / 38 fwimp)
+
+- `2918d3ee9` -> `503dcea97`: 51 / 51 / 0 / 0 moved, Mali 25 and Burkina 26 tables (every table of
+  both: their wave `mapping.py` moved).  The re-warm Q7 (a) accepted; also the probe's positive control.
+- `503dcea97` -> `bd50a87f7` (#2263): 0 / 0 / 0 / 0.
+- `bd50a87f7` -> `852277f5b` (#2264, valuation, `data_info.yml`, `derivations.yml`): 0 / 0 / 0 / 0.
+- Later commits touch `crop_valuation.py`, `crop_disposition_uses.py` (docstring) and
+  `data_info.yml` only.
+
+### Site Q on default reads (warm, `bd50a87f7`)
+
+| country | wave | Quantity high | Quantity low | Quantity_kg high | Quantity_kg low | rows |
+|---|---|---|---|---|---|---|
+| Mali | 2021-22 | 2 | 1 | 3 | 1 | 20,272 |
+| Burkina Faso | 2021-22 | 1 | 1 | 1 | 3 | 26,412 |
+| Ethiopia | 2011-12 | | 39 | | | 68,040 |
+| Ethiopia | 2013-14 | | 9 | 1 | | 75,792 |
+| Ethiopia | 2015-16 | 6 | | | | 65,336 |
+| Ethiopia | 2018-19 | 6 | | | | 55,812 |
+| Ethiopia | 2021-22 | 2 | | | | 45,204 |
+
+`Value` names no row.  Under `LSMS_QUANTITY_STRICT=1` all seven waves now raise
+`QuantityImplausibleError` on a default read (measured per wave, `137e4ad80`).  No test or CI job
+sets the lever on a `crop_disposition` read (grep of `tests/`, `bench/`, `Makefile`).
+
+### Valued coverage (warm, `f257217a3`): positive reported non-sale uses
+
+| country | wave | uses | valued | own price | thin national |
+|---|---|---|---|---|---|
+| Mali | 2021-22 | 9,317 | 7,673 (82.4%) | 1,342 | 481 (5.2%) |
+| Burkina Faso | 2021-22 | 12,212 | 10,321 (84.5%) | 1,678 | 1,742 (14.3%) |
+| Ethiopia | 2011-12 | 14,709 | 14,652 (99.6%) | 3,487 | 208 (1.4%) |
+| Ethiopia | 2013-14 | 23,312 | 23,210 (99.6%) | 6,640 | 320 (1.4%) |
+| Ethiopia | 2015-16 | 19,540 | 18,007 (92.2%) | 3,773 | 4,586 (23.5%) |
+| Ethiopia | 2018-19 | 15,117 | 13,048 (86.3%) | 3,079 | 3,759 (24.9%) |
+| Ethiopia | 2021-22 | 11,342 | 10,046 (88.6%) | 3,697 | 2,059 (18.2%) |
+
+Ethiopia W1/W2 record kilograms, so the per-kg ladder reaches almost every use.  The largest
+withheld class everywhere is `sale_in_state_other_unit_no_kg` (Mali 924, Burkina 1,649, Ethiopia
+1,246-1,971 per wave from W3): the crop sold in the use's state, not in its unit, and the use has
+no kilograms.  #2261's price-implied kilograms are aimed at exactly these rows.  Mali has no
+`District` in `cluster_features`, so its ladder is v -> Region -> national, with a
+`ValuationLadderWarning` saying so.
+
+Donors: Mali 1,139 priced sales, 6 excluded by Site Q, 41 with the F4 signature (40 of them
+donors); the brief's 15 + 30 overlap in 4 rows (one-sack 15, count 30, both 4, union 41).
+Burkina 1,545 priced sales, 4 excluded by Site Q, 0 F4 (its sacks state no mass).
+
+Cost, warm: Mali 3.2 s default, +0.9 s valued; Burkina 1.0 s, +0.8 s; Ethiopia 3.5 s, +5.6 s.
+
+### The gross-output check (warm, `137e4ad80`)
+
+| country | population | crops | value full / partial / none | matches derived |
+|---|---|---|---|---|
+| Mali | one-unit | 3,360 | 2,798 / 10 / 552 | 3,360 of 3,360 |
+| Mali | multi-unit | 1,168 | 854 / 259 / 55 | - |
+| Burkina Faso | one-unit | 3,952 | 3,372 / 55 / 525 | 3,952 of 3,952 |
+| Burkina Faso | multi-unit | 2,257 | 1,508 / 630 / 119 | - |
+
+The gap for the multi-unit crops (unvalued parts; their native quantities, largest units first):
+Mali 451 of 3,103 parts (`Unité` 3,214, `Cart (donkey)` 595, `Baignoire` 344, `Panier` 336.5);
+Burkina 1,031 of 5,854 (`Autres (à préciser)` 3,702, `Sac gros` 1,780, `Unité` 1,665).  The
+kilograms on unvalued parts are 0.8% (Mali) and 0.01% (Burkina) of the parts' kilograms; Burkina's
+multi-unit parts carry kilograms on 853 of 5,854 only.  Counts are not pinned in tests: #2261
+moves them.
+
+### Tests and mutants
+
+- `852277f5b`: 459 passed, 3 skipped over `test_crop_disposition`, `test_feature_attrs_carriers`,
+  `test_gh1911_feature_gated_kwargs`, `test_derivations`, `test_quantity_screen`,
+  `test_purchase_gap_valuation` and the three new files (warm root).
+- `f257217a3`: the three new files, 54 passed (delivered included).
+- Mutants (`scripts-cdb/mutants_s2.sh`, `f257217a3`): unit tier 25 of 25 killed (M1-M18, Q1-Q4,
+  U1-U3: value from value0, KgSource, state pooling, thin order, threshold, both Site Q donor and
+  use exclusions, F4, own price, contradicts-gate, zero beside kg, unlist/settle, the gross check's
+  gate-no, unknown, recorded and derived rules, the inputs keys, Site Q's use axis and rung order,
+  the uses attach and Ethiopia spec).  Data tier 7 of 8 killed on the warm root; D4 (states pooled)
+  survived its delivered test, which checked the inputs join and not the state.  The delivered
+  default-unchanged test now also asserts that every priced use has a priced sale of its crop in its
+  own state and wave.

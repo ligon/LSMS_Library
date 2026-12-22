@@ -286,6 +286,15 @@ def test_a_valued_call_changes_no_default_value(country):
     assert keys & set(valued.attrs[ATTRS_KEY][country])
     none = valued['ValuationSource'] == 'none'
     assert (valued['valuation_withheld'].notna() == none).all()
+    # A use is priced only by sales of its crop in its own state (never pooled).
+    flat = valued.reset_index()
+    crop = 'crop' if 'crop' in flat else 'j'
+    key = lambda f: list(zip(f['t'].astype(str), f[crop].astype(str),
+                             f['condition'].astype(str)))
+    sales = flat[flat['use'].eq('sold') & flat['Response'].eq('reported')
+                 & (flat['Value'] > 0) & (flat['Quantity'] > 0)]
+    priced = flat[flat['ValuationSource'].isin([s for s in V.DERIVATION_KEYS if s != 'metric'])]
+    assert len(priced) and set(key(priced)) <= set(key(sales))
     record = valued.attrs[V.ATTRS_KEY][country]
     # Counts are provisional until #2261 merges: say which state this is.
     from lsms_library import transformations
