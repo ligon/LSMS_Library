@@ -186,7 +186,14 @@ def test_alternating_requests_keep_raw_coverage_true(native_crop, monkeypatch, b
     subset = country().crop_production(waves=[SUPPORTED], currency=None)
     assert len(subset) == 3 and _waves(subset) == {SUPPORTED}
     assert country().crop_production(waves=[BARREN], currency=None).empty
-    if backend == 'dvc':
+    if backend == 'dvc' and C._no_cache():
+        # Under LSMS_NO_CACHE (`make test-full`) the coverage manifest is not
+        # consulted, and the subset build rewrites var/ with its own coverage
+        # by design (AGENTS.md, GH #891 caveat; PR #2225 round-2 review).  What
+        # must stay true is the manifest: it names what the parquet was built from.
+        assert lt.read_parquet_cache_waves(var) == [SUPPORTED]
+        assert _waves(pd.read_parquet(var)) == {SUPPORTED}
+    elif backend == 'dvc':
         assert var.read_bytes() == before
         assert len(pd.read_parquet(var)) == 21
         assert lt.read_parquet_cache_waves(var) == country().waves
