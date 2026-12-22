@@ -1062,8 +1062,10 @@ GhanaAHIES leave them out), so =Departed= is a proposal: one optional bool in th
 answers are mostly blank and stay so.  227 of the 341 leavers are in households =PanelHH= flags =Ménage non-panel=,
 and only 258 non-panel members were asked =s01q00aa= at all (red team, 2026-11-13); why a non-panel
 household carries a prior roster is not established.  *Benin 2021-22 still drops its 6,138 leavers*, so the two
-countries' rosters differ until GH #1565 settles the family.  =MonthsSpent= is nullable =Int64= (blank
-on every leaver, below), so a two-wave read serves 2018-19's values unchanged as =Int64=.
+countries' rosters differ until GH #1565 settles the family.  =MonthsSpent= is blank on every leaver
+(below) and is served =Float64=, as in every country: the ruling of 2026-12-21 on GH #2031 ("type at
+the source") declared it =float= in =data_info.yml=, and that closes the =Int64= this passage used to
+record.  A two-wave read serves 2018-19's values unchanged (0 or 12, whole months) as =Float64=.
 *A leaver's =MonthsSpent= is served NA* (ruling 2026-11-13, "Exclude from HH size"), so
 =household_characteristics=, which skips a member whose =MonthsSpent= is NA, counts the household the
 survey counts.  12 of the 341 had an answered =s01q12= (all =Sim=, 12), in 3 households; that answer
