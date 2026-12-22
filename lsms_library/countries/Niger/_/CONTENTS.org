@@ -5812,7 +5812,9 @@ which no longer declares =absent_physical_waves=.
   the code is not borne out: the manual documents the fields, not the code.
 - *A GPS 0 on a parcel flagged measured is no reading*: 97 parcels in 2011-12,
   172 in 2014-15.  =Area= takes the estimate there.  A positive reading on a
-  parcel flagged unmeasured (64 and 105) is not used, as in EHCVM.
+  parcel flagged unmeasured is not used, as in EHCVM: 64 in 2011-12, and 67 in
+  2014-15, where 38 of the 105 positive raw readings (999,999 excluded) are the
+  999 m^2 code now decoded (corrected 2026-12-22, review of PR #2271).
 - *One 999,998 in 2014-15 =AS01Q07=*, on a parcel flagged measured whose
   estimate is 80,000 m^2 (GRAPPE 176, MENAGE 3, field 2, parcel 1).  Ruled the
   same day ("Decode the 2014-15 parcel recorded as 999,998 m^2 as missing"):
@@ -5968,8 +5970,9 @@ read's =dropna(how='all')= removed them (as it removes one content-free
 joins for every row.  2E correspondence (raw files): 5 of 2011-12's 6,011 2E
 parcel keys and 97 of 2014-15's 4,378 have no Section 1 row; of the 51 keys
 of 2014-15's split-off households (EXTENSION 2) in 2E, 47 are in Section 1.  On
-the served tables, 5 of 5,897 and 94 of 4,296 =crop_production= plot keys have
-no =plot_features= row.
+the served tables, 5 of 5,897 and 92 of 4,296 =crop_production= plot keys
+(Farm-level rows excluded) have no =plot_features= row (94 before the four
+flag-9 parcels were served; corrected 2026-12-22, review of PR #2271).
 
 *Warnings every read of an ECVMA wave now carries.*  Site B: one
 =NullReadWarning=, =SoilFertility=, naming [2011-12, 2014-15]; it was six (=Tenure=,
