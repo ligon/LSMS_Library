@@ -1109,6 +1109,29 @@ opened at `1def960b5`): register it in #2270**, option (b) below; the
   waves). Against the prediction (86 of 559, 389 of 2,345, at `hs2b`):
   +1 table and +5 waves, all Ethiopia `crop_disposition`, which development
   added (#2237).
+- **Served values do not move** (`61959df87` against `1def960b5`, each cold in
+  its own root, steps `tzcrop-b10` / `tzcrop-ref10`): under
+  `LSMS_DATE_STRICT=1` the all-waves build (89,177 rows) and a warm read in a
+  fresh process are frame-equal to the base build; cold one-wave strict
+  requests for `2020-21`, `2019-20`, `2008-09` and `2014-15`, each in a
+  fresh root, pass and equal the base frame's slice. The 28 date reports are
+  identical to the base's, the modern `ag4b_24_2` ones included (2019-20
+  290 / 218 parsed / 72 missing; 2020-21 1,129 / 967 / 162); no date warning.
+- **Kill checks.** With the tests and without the registry change
+  (`1def960b5` + tests): the scope pin, the parser-edit test and the
+  empty-writer test fail (3 failed, 15 passed); the negative control passes
+  either way, as a negative control should. Added after the commit:
+  `test_short_rains_month_is_a_strict_receipt[2019-20, 2020-21]` (a modern
+  wave that files no `ag4b_24_2` report fails a strict read); both fail at
+  `1def960b5` and pass at the head.
+- **Tests at `61959df87`:** the 13 month, crop and hash files (`tok_tgt.sh`),
+  294 passed, 2 skipped (cache gates); the stage-2 list (`suite7.sh`, 50
+  files), 2,223 passed, 23 skipped (warm-cache gates), 0 failed;
+  `test_gh1045_tanzania_crop_make_scope.py` with the added test, 10 passed.
+  The whole credential-free unit tier as CI runs it (`tests/`,
+  `LSMS_SKIP_AUTH=1`, an empty config dir so no reader credentials are
+  visible, fresh root, `-n 14 --dist=loadfile --timeout=600`; step
+  `tzcrop-ut11`): 21,415 passed, 6,734 skipped, 4 xfailed, 0 failed.
 
 The question as it was put:
 
@@ -1164,7 +1187,7 @@ False, NA) triple, so any swap with unequal True counts fails. Logs:
 
 The #2201 status comment, the #2097 checklist line and the §7 #2266 status
 rows go to the maintainer for approval once the PR is up (coordinator,
-2026-12-22); `PR #NNNN` in them is that PR.
+2026-12-22); the PR is #2270, opened at `1def960b5`.
 
 ### Draft PR body
 
@@ -1297,9 +1320,13 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   the six-wave file (89,177 rows) in place; each folder builds as an
 >   owned leaf and no `make` runs. With the entry removed (measured before
 >   the merge), the same races narrow the file to one wave.
-> - Tests on the merged head `7bf0ff3ae`, credentialed and cold: 50 files
->   (Tanzania crop, plot, leaf, category, datetime and transform tests),
->   2,222 passed, 23 skipped (warm-cache gates), 0 failed.
+> - Tests on the head with the parser token (`61959df87`), credentialed
+>   and cold: 50 files (Tanzania crop, plot, leaf, category, datetime and
+>   transform tests), 2,223 passed, 23 skipped (warm-cache gates), 0 failed;
+>   the credential-free unit tier (`tests/`, as CI runs it), 21,415 passed,
+>   6,734 skipped, 4 xfailed, 0 failed. The token moves no served value: a
+>   strict cold all-waves build, a strict warm read and strict one-wave
+>   requests equal the frame built without it.
 >   `test_quantity_screen.py`'s Tanzania pin moves with 4B (Site Q judges
 >   1,129 more 2020-21 rows; its 14 offenders do not move); it ran warm
 >   and passed. Seven build mutants (S2-Q7 guard, month
@@ -1317,7 +1344,10 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > four rounds' month columns, and the modern `ag4b_24_2`, are registered in
 > `datetime_parse._INTERNAL_MONTH_OPERANDS`, the GH #1045 internal-month
 > registry where the modern 4A, 6A and 6B months already are. An edit to the
-> month parser now invalidates their caches. Rounds 1-4 still demand no
+> month parser now invalidates their caches (pinned: a no-op edit to
+> `parse_datetime` moves the six Tanzania crop wave hashes and no other
+> Tanzania table; a no-op edit to `assign_datetime` moves no crop hash).
+> Rounds 1-4 still demand no
 > strict receipt: receipts are keyed by the physical folder `2008-15`, and
 > 2014-15 has two reports per column (Refresh, Extended). The modern
 > `ag4b_24_2` becomes a strict receipt.
@@ -1333,7 +1363,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 
 > Maintainer ruling S2-Q7 (a), 2026-12-22, reverses the "never divide by
 > 100" note in `Tanzania/_/CONTENTS.org` for 76 records. The stage-2
-> `crop_production` PR for #2097 (PR #NNNN) serves round 1's short-rains
+> `crop_production` PR for #2097 (PR #2270) serves round 1's short-rains
 > (5B) sold kilograms divided by 100 on those 76 records only, keyed
 > `Tanzania::crop_production::r1-short-sale-kg-hundredfold`;
 > `derivation_inputs` returns the recorded kilograms.
@@ -1357,7 +1387,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 > build report. Buyer kilograms (`s5bq5`, `s5bq7`) are not served; the 42
 > sales whose buyer kilograms are 100 times their total are untouched.
 >
-> Ships with PR #NNNN; whether that closes this issue is left to the
+> Ships with PR #2270; whether that closes this issue is left to the
 > coordinator. CONTENTS:
 > "crop_production: both seasons, NPS rounds 1-4 (GH #2097)" and the
 > dated note on the #2201 entry.
@@ -1366,7 +1396,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 
 ### Draft: #2097 checklist line (replaces the `crop_production` item)
 
-> - [x] `crop_production`: PR #NNNN (`sweep/tanzania-nps-crop-20261222`).
+> - [x] `crop_production`: PR #2270 (`sweep/tanzania-nps-crop-20261222`).
 >   Season level (`long rains` / `short rains` / `annual`), the modern
 >   short rains, every release record kept (`/row:<n>` for repeats),
 >   month codes masked, round 1's 76 short-rains sales divided by 100

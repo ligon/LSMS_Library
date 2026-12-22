@@ -65,6 +65,27 @@ def test_prepared_month_reports_must_come_from_the_naming_wave(tmp_path, monkeyp
                 assert empty['column'] == 'ag6a_07_4'
 
 
+@pytest.mark.parametrize('wave', WAVES)
+def test_short_rains_month_is_a_strict_receipt(tmp_path, monkeypatch, wave):
+    """GH #2097 (ruling 2026-12-22): the modern short rains' month, ag4b_24_2,
+    is a receipt column like 4A, 6A and 6B; a wave that files no report for
+    it fails a strict read."""
+    monkeypatch.setenv('LSMS_DATE_STRICT', '1')
+    monkeypatch.setattr(D, '_DATETIME_LEDGER', {})
+    owners = {Path('Tanzania') / w / '_' / (TABLE + '.parquet'): ([w], False)
+              for w in WAVES}
+    prepared = [tmp_path / path for path in owners]
+    for path, w in zip(prepared, WAVES):
+        path.parent.mkdir(parents=True)
+        reports = [audit(w, column) for column in OPERANDS
+                   if not (w == wave and column == 'ag4b_24_2')]
+        L.to_parquet(pd.DataFrame({'fixture': [1]}), path, absolute_path=True,
+                     datetime_audit=reports)
+    with D._strict_date_consumer('Tanzania', TABLE, [wave], {}):
+        with pytest.raises(D.DatetimeParseError, match=f'{wave}/ag4b_24_2'):
+            C._tanzania_prepared_crop_month_reports(tmp_path, prepared, owners)
+
+
 def test_empty_module_and_deferral_are_bounded(monkeypatch):
     monkeypatch.setenv('LSMS_DATE_STRICT', '1')
     monkeypatch.setattr(D, '_DATETIME_LEDGER', {})
