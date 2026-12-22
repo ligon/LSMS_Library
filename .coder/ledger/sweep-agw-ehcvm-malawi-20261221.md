@@ -101,12 +101,15 @@ were used instead (CLAUDE.md "Code intelligence" substitutes).
 ## §6 Open questions for the human
 
 No item stopped.  Choices this lane made where no ruling or precedent settled them,
-offered for review:
+offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12-21**
+(the rulings follow each item; commits `ccb1d5232`, `6c223ee14`, `bb34f7ce3`).
 
 1. **#2195, zero quantities.**  A blank-code line with a recorded 0 (2016-17: 47 in
    the cross-section, 25 in the panel) is still not served, while a coded line's 0
    is served.  Read as "no harvest of an unnamed crop", which carries no fact a
    consumer can use.  Alternative: serve them as `unknown_crop` with Quantity 0.
+   **Ruled 2026-12-21: do not serve them; count them in CONTENTS** (72, all 2016-17:
+   47 cross-section, 25 panel; `Malawi/_/CONTENTS.org`, `bb34f7ce3`).
 2. **#2195, scope.**  The fix is in the shared `_harvest_block`, so the positive
    Module G lines of 2010-11 (4) are served too, not only Module P's.  Same
    sentinel, same grammar.
@@ -128,6 +131,14 @@ offered for review:
    7,193 pairs, the information served before); or for every s7b slot (about 42,000
    more rows, mostly inputs never used).  Not done: P8 says the row carries the
    purchase, and the content rule is the finalizer's.
+   **Ruled 2026-12-21: keep a Farm-level "no" row** wherever the household applied
+   the input on some plot and answered "did not buy" (`ccb1d5232`).  The ruling
+   expected exactly the 7,193 pairs; its rule serves **7,597** = those 7,193 + 404
+   organic pairs (Manure 125, Compost 68, Other organic 211) that the pre-P8 copy
+   never reached, because their plot rows answer their own acquisition question
+   (`'Achat'`): their 875 plot rows record 539 not bought and 336 bought beside the
+   household's s7b "did not buy".  To serve only the 7,193, leave the three organic
+   inputs out of `_applied_somewhere` (one line).  Flagged in the PR body.
 5. **P8, Mali 2014-15.**  `Mali/2014-15/_/plot_inputs.py:223` copies the s2d household
    purchase onto each applied plot row in the same way.  Reported, not fixed (P8
    names 2017-18 only).  Every country with a `plot_inputs` builder was read (15).
@@ -143,20 +154,28 @@ offered for review:
    - GhanaLSS 1987-88 / 1988-89 places each answer at its own structural grain.
    - No YAML-path `plot_inputs` reads a purchase.
 6. **U11 reach.**  Burkina Faso's and Mali's EHCVM `s16bq09c` are not in U11 and
-   stay unread.
+   stay unread.  **Ruled 2026-12-21: a follow-up PR from this lane**, drafted after
+   this PR opens; not built here.
 7. **#2193, a group whose lines disagree.**  A served row whose source lines answer
    FRESH and DRY (or one answered, one blank) serves `condition_native` NA and is
    counted in `attrs['condition_native_mixed']`.  Measured: 1 group (2 lines) in
    2016-17, 2 (4) in 2019-20, 1 (2) in 2024-25, all with differing answers; no
    answer-beside-blank group.  Alternative: join the distinct answers.
+   *Kept as is.*  After the ruling on item 8 the 2016-17 and 2024-25 groups (an
+   answer beside a not-applicable line) count as answer-beside-blank; 2019-20's two
+   still differ.
 8. **#2193, code 3 `NOT APPLICABLE.`**  Served as a recorded answer (410 rows in
    2016-17, 332 in 2019-20, 718 in 2024-25), because it is the survey's own label and
    the ruling serves "the survey's own words".  It reads as a skip; the alternative is
    NA, like a blank.  The missing-code lane's tier A does not decode it (`ag_p09_1`
    also labels fresh / dry, so not every label is nonresponse).
+   **Ruled 2026-12-21: serve it NA** (a skip, not a condition): 410 / 332 / 718 rows
+   (`6c223ee14`).
 9. **#2193, spelling.**  The 2016-17 cross-section serves `fresh` / `dry` and every
    other file `FRESH` / `DRY`, as the ruling's "in the survey's own words" reads.  A
    consumer comparing waves must fold case.  Alternative: one spelling per code.
+   **Ruled 2026-12-21: fold case**; the words do not change.  Chosen: UPPER (`FRESH`
+   / `DRY`, five of the six files), via `malawi._condition_word` (`6c223ee14`).
 
 ## Measurements
 
@@ -264,7 +283,45 @@ All other tables are frame-equal.
   are 197,008 rows on both sides, with an equal index and every other column
   frame-equal.
 
+### The 2026-12-21 rulings, cold, private roots (step `agwem-rule`, `scripts-agwem/mrule.py`)
+
+Built from `c762f6416` plus the ruling patch, compared with the `c762f6416` builds
+(`agwem-hml`, `agwem-hmw`) and with base.
+
+- **Mali `plot_inputs`** (ruling 1): 307,452 -> 315,049 rows.  +7,597 Farm-level
+  rows, all 2017-18, all `Purchased` False, no `Quantity_purchased` or
+  `Value_purchased`, `u` `Unknown`, `crop` `(not crop-specific)`.  Every common row is
+  frame-equal; the columns are unchanged and `_recorded_answer` is not served.  By
+  input: NPK 1,507, Other phytosanitary 1,233, DAP 1,133, Fungicide 1,091, Other
+  inorganic 960, Pesticide 771, Urea 266, Herbicide 232, Other organic 211, Manure
+  125, Compost 68.  Against the pre-P8 plot rows (`probe8.py`): 7,193 of the 7,195
+  lost "Non" pairs come back (the other 2 already had a quantity row); the 404 extra
+  are the organic pairs of §6 item 4b.  Some applied plot rows carry a quantity
+  withheld by GH #1482 (`tonne-code-withheld`); they count as applied (the oracle test
+  says so).  2017-18 Farm-level rows: 20,413 (12,814 True, 7,599 False), still
+  109,720 / 255,661,555 FCFA.  `Feature('plot_inputs')(['Mali'])`: the same 315,049
+  rows, 20,413 Farm-level rows and totals.  Against base: +20,413 rows, none lost.
+- **Malawi `crop_production`** (ruling 2): 197,008 rows both sides, index equal, every
+  column but `condition_native` frame-equal.  `condition_native` moves on
+  `NOT APPLICABLE.` -> NA 410 / 332 / 718 (2016-17 / 2019-20 / 2024-25) and, in
+  2016-17, `fresh` -> `FRESH` 2,341 and `dry` -> `DRY` 348.  Served now (perennial plot
+  rows): 2016-17 FRESH 2,990, DRY 400, NA 1,577; 2019-20 7,366 / 728 / 1,316; 2024-25
+  6,432 / 455 / 2,706.  No answer off a perennial plot row.  `unknown_crop` rows: 51 of
+  the 54 answer (42 FRESH, 9 DRY).  Mixed groups (wave block, `probe4.py` /
+  `probe6.py`): 2016-17 0 differ + 1 answer-beside-blank (2 lines), 2019-20 2 differ
+  (4 lines), 2024-25 0 + 1 (2 lines).  2024-25 answered lines reaching the build:
+  6,905 (6,065 cross-section, 840 panel).  Against base: +61 rows (#2195), no common
+  column changed.
+- **Ruling 3** is CONTENTS only.  `crop_code_missing.dropped_zero` = 72 (2016-17) and 0
+  in 2019-20; every other file holds no blank-code line recording 0 (raw facts above).
+
 ### Hashes (stash-probe, `scripts-agwem/hashprobe.py`, base `5b50bfdea` vs `f2e8ce709`)
+
+**At `bb34f7ce3` (after the rulings; step `agwem-hrule2`):** against `f2e8ce709`
+(hash-identical to `c762f6416`) only Mali and Malawi move: table 50 of 559 (Malawi 26,
+Mali 24), wave 252 of 2,345 (Malawi 156, Mali 96), `build_transforms_fingerprint` 0 of
+45, `framework_imports_fingerprint` 0 of 38.  Against base the totals are unchanged
+from the table below: 100 / 352 / 0 / 0, the same four countries.
 
 | fingerprint | moved | by country |
 |---|---|---|
@@ -286,6 +343,11 @@ Two positive controls were run on the same head:
 - The broad country set (`scripts-agwem/broad2_tests.txt`, 292 files plus the 2
   new ones): 6,884 passed and 5 skipped at base `5b50bfdea`; 6,970 passed, 4
   skipped and 0 failed at head `f2e8ce709`.
+- After the rulings (steps `agwem-rule2`, `agwem-rule5`, at `c762f6416` + the ruling
+  patch): the Mali / Malawi set (28 files) 1,228 passed, 5 skipped and 5 errors, all
+  five the new P8 oracle's fixture (a categorical lookup needs the script dir as cwd).
+  Fixed, the P8 file is 11 of 11 (`agwem-rule5`).
+  On the merged tree: see "Development merged" below.
 - Mutants, each killed:
 
   | item | mutant | failed |
@@ -298,10 +360,36 @@ Two positive controls were run on the same head:
   | #2195 | fix off | 11 |
   | P8 | no Farm-level rows | 3 |
   | P8 | `s7bq09a` read as the value | 2 |
+  | ruling 1 | finalizer ignores the marker | 2 |
+  | ruling 1 | every "did not buy" marked (applied or not) | 2 |
+  | ruling 1 | no "did not buy" marked | 2 |
+  | ruling 2 | not applicable served | 11 |
+  | ruling 2 | case not folded | 4 |
   | #2193 | first answer wins on a disagreeing group | 1 |
   | #2193 | 2019-20 answer not read | 1 |
 
-### Merge-tree (read-only; `git merge-tree --write-tree <other> HEAD`, at `f2e8ce709` and again at the final head; see the report)
+### Development merged (2026-12-21)
+
+GitHub `development` was cloned to `/local/job43405246/gh-dev-agwem` (head
+`7b85e5e52`: #2223, #2232, #2213, #2227, #2233 merged).  `git merge-tree` against
+`bb34f7ce3` was clean, and the merge commit is `1e83f8f7f` (no conflicts; it was
+published to the mirror by running the post-commit hook by hand, since `git merge`
+does not run it).  `git diff --check 7b85e5e52...HEAD` is clean.
+
+- **Tests on the merged tree** (step `agwem-mbroad`, `scripts-agwem/broad3_tests.txt`:
+  the broad country set, every test file development added or changed since
+  `5b50bfdea`, and the new ones, 328 files): **8,190 passed, 7 skipped, 0 failed**.
+- **Merge-tree at `1e83f8f7f`** against every lane head in the mirror
+  (`scripts-agwem/runmt2.sh`): clean or already an ancestor, except
+  - `sweep/agw-framework-small-20261221` (#2235, `fc15025b2`) and
+    `sweep/framework-small-20261221` (`c6ec464b2`): `tests/test_gh1190_selected_farm_carrier.py`,
+    the known `added|=` conflict.  Resolution in the PR body, checked on the node
+    (`scripts-agwem/runres2235.sh`): 208 passed.
+  - `sweep/crop-kg-20261221` (`a1538fa06`) and `sweep/framework-20261220`
+    (`e87340a2c`): they conflict with `7b85e5e52` itself in the same files, and are
+    clean against `bb34f7ce3` (`scripts-agwem/runmt4.sh`).  Not this branch's.
+
+### Merge-tree (read-only; `git merge-tree --write-tree <other> HEAD`, at `f2e8ce709` and again at `c762f6416`)
 
 Clean (rc 0) against:
 
@@ -331,14 +419,18 @@ committing (`scripts-agwem/runcombo.sh`) and ran the shared and adjacent tests:
 
 ## Draft PR body (unposted)
 
-```markdown
-AgW EHCVM-Malawi lane: five items, one or two commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`).
+````markdown
+AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 as new commits and GitHub `development` `7b85e5e52` merged in (merge commit, no conflicts).
 
 Resolves #2202
 Addresses #2203
 Addresses #2214
 Addresses #2195
 Addresses #2193
+
+## Read first: ruling 1 serves 7,597 pairs, not the expected 7,193
+
+The P8 ruling "keep a Farm-level 'no' row" said it "restores exactly the 7,193 pairs".  Its rule, applied as written ("applied the input on some plot" + "did not buy" in s7b), serves **7,597 = those 7,193 + 404 organic pairs** (Manure 125, Compost 68, Other organic 211).  The pre-P8 copy never reached those 404, because their plot rows answer their own acquisition question (`'Achat'`).  Their 875 plot rows record 539 not bought and 336 bought (`'Achat'`) beside the household's s7b "did not buy" for the same `(i, input)`: two questions at two grains, both served as recorded.  To serve only the 7,193, leave Manure, Compost and Other organic out of `_applied_somewhere` in `Mali/2017-18/_/plot_inputs.py` (one line).
 
 ## What changes
 
@@ -349,31 +441,52 @@ Addresses #2193
   - Mali and Niger 2021-22 have no such record.
 - **#2214, U11**: `plot_inputs.Value_purchased`, optional and monetary, from Niger EHCVM `s16bq09c` (Farm-level rows; 4,557 rows in 2018-19, 3,593 in 2021-22) and Mali 2017-18 seed `s11cq13` (2,897 plot rows).
 - **#2214, P8**: Mali 2017-18 `s7b`.
-  - The household purchase is served once, on one `plot_id='Farm-level'` row per `(i, input)`, carrying `Purchased`, `Quantity_purchased` and `Value_purchased` (`s7bq09c`).  12,816 such rows are added.
+  - The household purchase is served once, on one `plot_id='Farm-level'` row per `(i, input)`, carrying `Purchased`, `Quantity_purchased` and `Value_purchased` (`s7bq09c`).
   - Before, it was copied onto every applied plot row: `Quantity_purchased` summed over plots was 266,461, and it is now 109,720, which equals the raw `s7b` total for every household.
-- **#2195**: Malawi Modules G / P.  A positive harvest line with a blank crop code is served as `unknown_crop` (the #1119 sentinel), with `production_obs` `missing-id:row:<dvc:file:sidecar>:<row>`.  That is 61 rows: 2010-11 6, 2013-14 1, 2016-17 54.  It was dropped before.
-- **#2193**: Malawi Module P `ag_p09_1` (fresh / dry / not applicable) in the `condition_native` column (ruling P11), as each file labels it.  The column has 3,800 / 8,426 / 7,605 answered rows in 2016-17 / 2019-20 / 2024-25.  2010-11 and 2013-14 do not ask, and are NA.  Keys, quantities, sales and `condition` do not move.
+  - Ruling 2026-12-21 (`ccb1d5232`): a recorded "did not buy" for an input the household applied on some plot is served on its Farm-level row with `Purchased` False (7,597 rows, see above).  2017-18 now has 20,413 Farm-level rows: 12,814 True, 7,599 False.
+- **#2195**: Malawi Modules G / P.  A positive harvest line with a blank crop code is served as `unknown_crop` (the #1119 sentinel), with `production_obs` `missing-id:row:<dvc:file:sidecar>:<row>`.  That is 61 rows: 2010-11 6, 2013-14 1, 2016-17 54.  It was dropped before.  Ruling 2026-12-21 (`bb34f7ce3`): the 72 blank-code lines recording 0 (all 2016-17: 47 cross-section, 25 panel) stay unserved and are counted in `Malawi/_/CONTENTS.org`.
+- **#2193**: Malawi Module P `ag_p09_1` in the `condition_native` column (ruling P11).  Ruling 2026-12-21 (`6c223ee14`): the not-applicable code is a skip and is served NA (410 / 332 / 718 rows in 2016-17 / 2019-20 / 2024-25), and case is folded.  The case chosen is **UPPER** (`FRESH` / `DRY`, the spelling of five of the six files; only the 2016-17 cross-section's 2,341 `fresh` and 348 `dry` change).  Answered rows: 3,390 / 8,094 / 6,887.  2010-11 and 2013-14 do not ask, and are NA.  Keys, quantities, sales and `condition` do not move.
 
 ## Measured
 
-Cold, in private roots, base `5b50bfdea` against head, every table of Burkina Faso, Niger, Mali and Malawi: only the rows and columns above move, and every other table is frame-equal.
+Cold, in private roots, base `5b50bfdea` against head, every table of Burkina Faso, Niger, Mali and Malawi: only the rows and columns above move, and every other table is frame-equal.  The rulings were re-measured cold against `c762f6416` (the pre-ruling head): Mali `plot_inputs` gains exactly the 7,597 Farm-level rows and no other cell moves; Malawi `crop_production` moves only `condition_native`, on the rows named above.  `Feature('plot_inputs')(['Mali'])` agrees with Country (315,049 rows, the same Farm-level rows and totals).
 
-Hashes: `Country._table_cache_hash` 100 / 559 and `Wave._input_hash` 352 / 2,345, all in those four countries; `build_transforms_fingerprint` 0 / 45; `framework_imports_fingerprint` 0 / 38.  The positive controls moved the expected sets.
+Hashes at `bb34f7ce3`: against base, `Country._table_cache_hash` 100 / 559 and `Wave._input_hash` 352 / 2,345, all in Burkina Faso, Niger, Mali and Malawi; `build_transforms_fingerprint` 0 / 45; `framework_imports_fingerprint` 0 / 38.  The rulings move only Mali and Malawi (50 tables, 252 waves).  The positive controls moved the expected sets.
 
-Tests: the broad country set gives 6,970 passed and 0 failed (base 6,884 passed).  There are new tests for every item, and each mutant listed in the ledger is killed.
+Tests: see the ledger.  On the merged tree (`1e83f8f7f`), the broad country set plus every test development changed: 8,190 passed, 7 skipped, 0 failed (328 files).  There are new tests for every item and ruling, and each mutant listed in the ledger is killed.
+
+## Merge note: PR #2235 conflicts in `tests/test_gh1190_selected_farm_carrier.py`
+
+Keep both.  Close the `added|=` set with #2235's #2031 names, then add this PR's two `added|=` lines after it:
+
+```python
+            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea',
+            # GH #2031 (ii) (ruling 2026-12-21, "type at the source"): the nine
+            # native H answers served as text in every wave, read only by
+            # _seed_acquisition_block (already exempt above).
+            '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
+    # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
+    # and the sidecar reference its production_obs names.  Read only by _harvest_block
+    # (already exempt below) and the wave scripts.
+    added|={'UNKNOWN_CROP','crop_source_fingerprint'}
+    # GH #2193 (2026-12-21): Module P's fresh / dry answer, ag_p09_1, read into the
+    # condition_native column.  Read only by _harvest_block and the crop callers above.
+    added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions','_condition_word'}
+```
+
+Whichever PR merges second applies it.  Checked: #2235's mirror head `fc15025b2` merged into this branch's merged head without committing, resolved this way, then `test_gh1190_selected_farm_carrier.py`, the four #2031 / #2184 / #2016 test files and this PR's #2193 / #2195 / #2214 / #1724 tests: 208 passed.  `sweep/framework-small-20261221` (`c6ec464b2`) has the same conflict, with the same resolution.
 
 ## Residual (not in this PR)
 
 - #2203: the raw "finished?" status is not served on rows without a quantity.  The 8 Niger 2021-22 lines answering code 3 "Récolte nulle" with a positive quantity are served as recorded and not distinguished.
 - #2214:
   - `s7bq09b`, the purchase unit, is not served; 5 `(i, input)` groups sum mixed units.
-  - A recorded "Non" is no longer served for 7,193 `(i, input)` pairs: the finalizer keeps no content-free row.
   - Mali 2014-15 still copies its `s2d` purchase onto applied plot rows.
-  - Burkina Faso and Mali EHCVM `s16bq09c` are unread.
-- #2195: the 2016-17 `ag_p09a` 999999 is owned by `sweep/missing-code-decisions-20261221`.  The combined run passes.  Blank-code lines recording a zero (72 in 2016-17) are still not served (§6 item 1).
-- #2193: by ruling, a blank answer and a wave that did not ask are both NA.  The waves that did not ask are documented in `Malawi/_/CONTENTS.org`.
+  - Burkina Faso and Mali EHCVM `s16bq09c` are unread.  By ruling (2026-12-21) they go in a follow-up PR from this lane, drafted after this one opens.
+- #2195: the 2016-17 `ag_p09a` 999999 is owned by `sweep/missing-code-decisions-20261221`.  The combined run passes.
+- #2193: by ruling, a blank answer, a not-applicable answer and a wave that did not ask are all NA.  The waves that did not ask are documented in `Malawi/_/CONTENTS.org`.
 
-Open choices are listed in `.coder/ledger/sweep-agw-ehcvm-malawi-20261221.md` §6.
+Open choices and their rulings are listed in `.coder/ledger/sweep-agw-ehcvm-malawi-20261221.md` §6.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-```
+````
