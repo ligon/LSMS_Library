@@ -665,17 +665,32 @@ added at read time.  =dtot = dali + dnal= holds to a relative error under
 | 2021-22 | =Data/ehcvm_welfare_ner2021.dta= | 6,622 | 6,622 | 0 | 0 |
 
 (Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
-in one table and not the other, per wave.)
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
 
 - *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
   current prices or carries the temporal deflator =def_temp= (ruling
   S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
   and no variant using =def_temp= does.  The file cannot settle the
-  question; the EHCVM aggregate methodology note would.
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
 - *=pcexp= is not served* (ruling S2 a).
 - =consumption(harmonised=True)= serves =dtot= for 12,646 of 12,646
   households, with =Prices= NA (ruling S1 b).  Every row is keyed
   =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
 - 2011-12 and 2014-15 (ECVMA) are not wired.  Their welfare files are what
   =sample= already reads, and they are not EHCVM files.  Stage 2 or later.
 - 2021-22 =hhid= is a 3-5 digit id, unlike 2018-19's.  =i= is read from

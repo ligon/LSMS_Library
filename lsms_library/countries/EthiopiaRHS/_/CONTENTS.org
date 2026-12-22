@@ -670,6 +670,18 @@ as it always was.
   =Prices= =nominal=.  It serves no 2009 household:
   =attrs['consumption_harmonised']['EthiopiaRHS']['2009']= counts 1,357
   =period_not_stated=.  =rconspc= is never used, because it is deflated.
+- *The =Basis= of =food6= and =food7= rests on a bound, not an identity*
+  (PR #2262, round 2).  =food6 <= cons6= and =food7 <= cons7= (and
+  =food7 <= food7_all=) hold on every household, which is necessary for a
+  household amount and not sufficient.  R6 ships no non-food series, and
+  in R7 =food7_all = food7 + purmeal= fails by up to 77%, so no exact
+  identity exists.  =_CONSUMPTION_EVIDENCE= records them as kind
+  =inequality=.  =cons7='s =Basis= rests on =conspc7 = cons7 / hhsize=,
+  exact.
+- *The hook stays in =ethiopiarhs.py=.*  The waves have no =mapping.py=
+  and the spec (=_CONSUMPTION=) lives in the country module, so every
+  EthiopiaRHS hash folds =melt_aggregates= (144 wave-tables, 18 tables).
+  The EHCVM waves import it from their own =mapping.py= instead.
 - The older optional follow-up in "Status" above, to make =consumption=
   v-free, is closed against.  The canonical index registered for the
   table carries =v=.
