@@ -24,8 +24,8 @@ household, wave and screen question; index `(t, i, activity, reference,
 instrument, visit)`, `v` joined from `sample()`), stage 1 per ruling 15:
 Malawi (every wave the note covers: 2010-11, 2013-14, 2016-17, 2019-20,
 2024-25, with the 2024-25 `hh_mod_a_filt` HHID -> `case_id` bridge) and
-Burkina Faso and Mali 2021-22 (the 16A.00 gate; Mali built, then withdrawn
-pending a ruling, §6 question 10).  Register it canonically
+Burkina Faso and Mali 2021-22 (the 16A.00 gate; Mali built, withdrawn
+pending a ruling, §6 question 10, then served on the YAML path, §6a).  Register it canonically
 (`data_info.yml` Index Info, Columns with the six-state `Response` and the
 union tokens, Feature Vocabulary) and in each country's `data_scheme.yml`
 (`materialize: make`, one wave script per wave, no country concatenator).
@@ -42,7 +42,7 @@ both rows kept, counted).
 | `to_parquet` | `local_tools.py` | wave parquet into `data_root()` | reuse |
 | `malawi._crop_2024_covers`, `CS_24` | `Malawi/_/malawi.py` | validated 2024-25 cover keys and the 815 refresh map | reuse |
 | `burkina_faso.i`, `cross_section_i` | `Burkina_Faso/_/burkina_faso.py` | panel and `CS_` ids | reuse |
-| `mali.ehcvm21_i` | `Mali/_/mali.py` | raw `EHCVM21_` id (GH #1494) | reuse (in the withdrawn Mali script, `d77c649fb`) |
+| `mali.ehcvm21_i` | `Mali/_/mali.py` | raw `EHCVM21_` id (GH #1494) | reuse: the Mali 2021-22 `mapping.py` `i` formatter binds the same function |
 | `_wave_leaf_make_digest` pins | `country.py`; `Independent Wave Leaves` in `data_scheme.yml` | operational digest of a reviewed Makefile; a mismatch turns the reviewed route off | respected: no pinned Makefile edited (§6 q10) |
 | `_join_v_from_sample`, `id_walk` | `country.py`, `local_tools.py` | `v` and the panel walk at read time | reuse (not baked) |
 | `feature._ATTRS_CARRIERS` | `feature.py` | re-attach attrs after the concat | extend (13th carrier) |
@@ -165,6 +165,25 @@ both rows kept, counted).
    of these three Makefiles must recompute the pins after the merge, not
    pick a side.
 
+### §6a Rulings (maintainer, 2026-12-22, relayed by the coordinator)
+
+The nine recommendations of Q1-Q9 accepted; Q10 option (d).  Each is
+recorded where it applies: the country `CONTENTS.org` named below, and
+`SkunkWorks/farm_participation.org` ("Rulings (2026-12-22)").
+
+| Q | ruling | as built | recorded in |
+|---|---|---|---|
+| 1 | (b) the 6 blank X16 among Panel B are `unobserved` | Malawi 2016-17 X16 keeps `ask=route(('qx_type', [1]))` and drops `skip=route(('qx_type', [2]))`: a blank Panel B X16 is unsettled, so `unobserved`, `Routing` blank; a blank Panel A X16 stays `no-answer` (none is blank).  Served 2016-17 fishing v1: 491 Yes / 14,458 No / 6 unobserved, 0 not-asked | Malawi |
+| 2 | (a) keep | unchanged | Malawi |
+| 3 | visits confirmed as read | unchanged; "not verified on the page" removed | Malawi |
+| 4 | keep, per `(t, activity, reference)` | unchanged | Malawi |
+| 5 | accept: `not_interviewed` counts released non-interviews only | unchanged | Malawi, Burkina Faso, Mali |
+| 6 | (a) accept the Site R warning on Malawi 2010-11 for now; document it, with the strict-mode failure | unchanged; the strict failure measured (Phase 4) and documented | Malawi |
+| 7 | (a) no fishing rows for EHCVM 2021-22 | unchanged | Burkina Faso, Mali |
+| 8 | Malawi 2004-05 deferred to stage 2; residual kept | unchanged | Malawi, residual below |
+| 9 | (a) the visible-in-frame exemption, no registry entries | unchanged | Malawi |
+| 10 | (d) the YAML path, no Makefile | Mali 2021-22 served from a `data_info.yml` entry and a `mapping.py` hook (Phase 4) | Mali |
+
 ---
 ### Phase 3 -- verification
 
@@ -202,16 +221,16 @@ is the served count:
 | 2010-11 fishing | 234 / 12,037 | X09 156 / 8,868 + X16 78 / 3,169 |
 | 2010-11 permanent_crops/12_months; /6_months | 2,271 / 6,752; 448 / 2,799 | X06; X13 (2,798 in the Panel file, + 1) |
 | 2013-14 | X10 3,061 / 939; X11 1,906 / 2,093 / 1; X16 32 / 2,001 / not-asked 1,967; X18 807 / 3,190 / 3; X19 1,451 / 2,549; X22 26 / 1,941 / not-asked 2,033 | identical |
-| 2016-17 rainy; dimba (cs); livestock; fishing v1; v2 | 11,564 / 3,391; 1,076 / 11,371; 6,211 / 8,744; 491 / 14,458 / not-asked 6; 66 / 2,442 | X03+X10; X05; X07+X11; X09+X16 (6 blank); X22 |
+| 2016-17 rainy; dimba (cs); livestock; fishing v1; v2 | 11,564 / 3,391; 1,076 / 11,371; 6,211 / 8,744; 491 / 14,458 / unobserved 6 (not-asked 6 before Q1, `fa835671b`); 66 / 2,442 | X03+X10; X05; X07+X11; X09+X16 (6 blank); X22 |
 | 2019-20 rainy; livestock; fishing; X14; X15 | 11,137 / 3,475; 6,575 / 8,037; 470 / 14,142; 345 / 2,811 / 22; 816 / 2,362 | sums of the cross-section and panel rows |
 | 2024-25 rainy; dimba (cs); permanent (cs); livestock; fishing | 11,018 / 3,818; 2,154 / 9,919; 4,243 / 7,830; 6,670 / 8,166; 413 / 14,423 | IHS6 + panel less the 815 IHS6 copies (633 / 182; 172 / 643; 317 / 498; 357 / 458; 28 / 787: each sums to 815) |
 | 2024-25 X09b; X19b | 307 / 2,603 / no-answer 68 / not-asked 11,858; 95 / 557 / no-answer 26 / not-asked 14,158 (2,085 in the panel file, 12,073 cross-section form) | note's 245 blank X09b = 68 + the 177 of the 815 routed to it, served from the panel copy (169 answer X19b, 8 blank: corrected in the note at `abe287e72`) |
 | Burkina 2021-22 | 6,469 Yes / 3,934 No | explicit No 2,817 + 1,117 (`e92cd6f77`) |
-| Mali 2021-22 (withdrawn; `agwp-b2`) | 2,857 / 3,286 | explicit No 3,286 |
+| Mali 2021-22 (YAML path, `agwp-m1`; equal to the withdrawn `agwp-b2`) | 2,857 / 3,286 | explicit No 3,286 |
 
 Disagreements (ruling 6), read off `attrs` at the final head: Malawi
 2016-17 fishing_or_fish_trading/12_months `cover@1|cover@2` 66 (note: 38 +
-28); every other Malawi wave and Burkina `{}` (Mali `{}` at `d77c649fb`).
+28); every other Malawi wave, Burkina and Mali `{}`.
 The 815 refreshed households of 2024-25 (`cs-24-` ids, X19b at visit 2):
 39 Yes, 130 No, 8 no-answer, 638 not-asked by routing (X10 = 1: 633, X14 =
 1: 5), so 177 routed = 169 + 8, as the corrected note says.
@@ -284,6 +303,79 @@ entries sit at mid-file anchors none of them touches.
 - `farm_participation.bridge_ids` -- OK (§2): replaces an inline check; same refusals `malawi._crop_2024_covers` applies to the cover.
 - `farm_participation.attach_attrs` -- OK (§5): read path, excluded; placement mirrors `attach_recall`.
 - `farm_participation._code_series` -- OK: pandas 3 infers a mapped str/None mix as `str` with NaN blanks, so `Series.map(code_str)` counted a blank as a code (the first cold build's `TypeError`); pinned by a test and mutant M14.
+
+---
+### Phase 4 -- the 2026-12-22 rulings, measured
+
+**Mali on the YAML path (Q10 (d)).**  Step `agwp-m1`: `2f2f0e499` plus the
+patch that became `55be7f522` (Mali) and `fa835671b` (Q1), cold in a
+private root on n0226, then warm, then the make backend cold in a second
+root.
+
+- *The idiosyncrasy the route respects* (Mali `CONTENTS.org`, GH #1494
+  entry of 2026-11-08): every 2021-22 household id is the raw `EHCVM21_`
+  id, and only approved panel links map back.  The entry reads
+  `i: [grappe, menage]` through the wave's own `i` formatter
+  (`mali.ehcvm21_i`, the one every 2021-22 table uses); the hook does not
+  walk it.  Second, the EHCVM key is `(grappe, menage)` without `vague`.
+- *How the hook tells the files apart*: a constant per file, `_fp_file`
+  (`_fp_cover_row` in the base `myvars`, `_fp_screen_row` as the `s16a`
+  override), because under a file list a column a file lacks arrives NaN.
+  The hook refuses an unplaced row, an empty file, either file's column on
+  the other's rows, a blank `s00q08`, an all-blank `s16aq00` and a row of
+  another wave.  No framework file changed.
+- Served: 6,143 rows, 2,857 Yes / 3,286 No, 6,143 households, `v` NA 0,
+  `attrs` spine 6,143 / 0 / 0, disagreements `{}`; cold 14.7 s.  **Equal to
+  the withdrawn build** (`agwp-b2`, `d77c649fb`) on the index and every
+  column; the wave parquet (pre-walk ids) equal to the withdrawn script's
+  wave parquet on the index and every column; the make backend equal too.
+- Differences from the withdrawn build, all of them: the served frame
+  carries `attrs['missing_codes']` (48 tier-A cells, `GPS__Latitude` /
+  `GPS__Longitude` of `s00`, a file this route reads; no value moves, since
+  no tier-A or tier-B entry names `s00q08` or `s16aq00`); the wave parquet
+  is written by the YAML route, with `lsms_cache_hash`,
+  `lsms_missing_code_audit` and `lsms_wave_yaml_columns_v1` in its footer.
+- `Feature('farm_participation')` over the three countries: 469,620 rows
+  (the `agwp-b2` count), round trip equal; Feature drops the all-NA
+  `Routing` of Burkina and Mali before the concat.  `waves=['2021-22']`
+  serves that wave; the Wave API (`Country('Mali')['2021-22']`) serves the
+  6,143 rows.  Malawi differs from `agwp-b2` on 6 rows (`Response`,
+  `Routing`: Q1); Burkina is equal.
+
+**Q6, measured** (step `agwp-q6`, same tree): under `LSMS_READ_STRICT=1` a
+cold `Country('Malawi').farm_participation(waves=['2010-11'])` and an
+all-wave call both raise `subprocess.CalledProcessError` (make exit 2): the
+`NullReadError` on `Panel/Household/hh_mod_x.dta` (8 of 21 columns, 38%)
+is raised in the `make` child, so the caller sees the make failure, and no
+wave is served.  Built without the lever, then read warm under it: 73,626
+rows for 2010-11 and 453,074 for all waves, no warning (Site R judges source
+reads).  The warning is printed by the make child, so a caller's
+`warnings.catch_warnings` does not see it on a cold build.
+
+**Tests at the patch** (both steps): `tests/test_farm_participation.py`
+69 passed (all tiers; 66 without the data-gated three); the tests that
+enrol the table by parametrization (`-k farm_participation` in
+`test_feature`, `test_schema_consistency`, `test_table_structure`) 22 passed
+warm; every test file naming Mali plus the gh1831, gh1742, gh1237 and
+gh2009 pin files and `test_api_discoverability` (183 files, `-m "not
+requires_s3"`): 5,803 passed, 9 skipped, 1 xfailed, 1 failed, the failure
+`test_no_hashed_build_input_is_untracked` naming the spine file the patch
+left untracked in the clone (it is tracked at `55be7f522`).  Mutants
+(`scripts-agwp/mutants2.py`): 29 of 29 killed, the 20 of the builder and 9
+of the Mali route (markers swapped, each refusal dropped, the `s16a`
+override dropped, labels converted).
+
+**Cache (stash-probe, `scripts-ugr/hashprobe.py`, step `agwp-m1`).**
+
+| step | `_table_cache_hash` | `Wave._input_hash` | btf | fwimp |
+|---|---|---|---|---|
+| `b08d6f0ee` -> Mali YAML route (`55be7f522`'s content) | 24 / 561, Mali only, + 1 new (`Mali/farm_participation`) | 96 / 2,354, Mali only, + 4 new | 0 / 46 | 0 / 38 |
+| -> Q1 (`fa835671b`'s content) | 27 / 562, Malawi only | 27 / 2,358, Malawi 2016-17 only | 0 / 46 | 0 / 38 |
+| positive control: a no-op in `farm_participation.build` | 78 / 562: Burkina 26, Malawi 27, Mali 25 | 186 / 2,358: Burkina 26, Malawi 135, Mali 25 | 0 / 46 | 0 / 38 |
+
+So the YAML route moves Mali and nothing else, and the builder is in
+Mali's fingerprint through its `2021-22/_/mapping.py` import, as it is in
+Malawi's and Burkina's through their wave scripts.
 
 ---
 ### PR body (draft, unposted)

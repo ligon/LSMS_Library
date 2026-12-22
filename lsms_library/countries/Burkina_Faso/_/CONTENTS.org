@@ -873,14 +873,16 @@ this file for GH #2186: branch =sweep/agw-docs-20261221=, commit =e92cd6f77=, no
 this writing), 10,403 households, each with a =v=.  Every interviewed cover
 household (=s00q08= 1 or 2; none is 3 "Non rempli") has an =s16a= row, so none is
 =unobserved= and the spine has no household outside the cover
-(=_/farm_participation_spine.json=, asserted by the build).
+(=_/farm_participation_spine.json=, asserted by the build).  =not_interviewed= counts released
+non-interviews only (ruling Q5, 2026-12-22): none here.
 
 *Idiosyncrasies.*
 - 16A.00 heads the parcel roster, so it repeats on every =s16a= row; no household gives two
   codes (a second would be served =conflict=).
 - *No 2021-22 file releases 17.00* (livestock): =s17= holds per-species rows only, and no 2021-22
   EHCVM file outside CotedIvoire carries =s17q00=.  *The cross-section =s18_1= has no
-  =s18q01=* (fishing), and it is blank on every panel household.  So stage 1 serves the
+  =s18q01=* (fishing), and it is blank on every panel household.  No fishing row is served,
+  not even =unobserved= panel rows (ruling Q7 (a), 2026-12-22).  So stage 1 serves the
   cultivation gate only (ruling 11; the 2018-19 wave, the other EHCVM cells, livestock and
   fishing are stage 2).
 - The cross-section's =i= is =cross_section_i(grappe, menage)= (=CS_= prefix); the panel's

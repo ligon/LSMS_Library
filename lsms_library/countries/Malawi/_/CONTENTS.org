@@ -837,9 +837,11 @@ Module X screen question, index =(t, i, activity, reference, instrument, visit)=
 from =sample()=.  Each wave script (={wave}/_/farm_participation.py=) maps its variables and
 calls =lsms_library/farm_participation.py=; there is no country concatenator.  Served
 households per wave equal =sample()='s: 12,271 / 4,000 / 14,955 / 14,612 / 14,836, all with a
-=v= (cold build, private root, 2026-12-21).  2004-05 is deferred to stage 2: its screens are
-in =Filters.dta= (=o01= rainfed, =r01= / =r02= dry season and dimba, =t01= tree crops, =u01=
-livestock), not in a Module X, and =sec_x.dta= there is gifts.
+=v= (cold build, private root, 2026-12-21).  2004-05 is deferred to stage 2 (ruling Q8,
+2026-12-22): its screens are in =Filters.dta= (=o01= rainfed, =r01= / =r02= dry season and
+dimba, =t01= tree crops, =u01= livestock), not in a Module X, and =sec_x.dta= there is gifts.
+The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
+=sweep-agw-participation-20261221= (section 6) and =SkunkWorks/farm_participation.org=.
 
 *Idiosyncrasies (none recorded before this entry).*
 - *The panel Module X variable numbers move between waves and are not the printed ones.*
@@ -851,8 +853,8 @@ livestock), not in a Module X, and =sec_x.dta= there is gifts.
   with "should the visit 2 agriculture questionnaire be administered", which names X17-X23
   (2013-14, 2016-17) or X13-X16 (2019-20, 2024-25).  So dimba, permanent crops and 2013-14 /
   2016-17's X22 fishing are served =visit= 2, and 2024-25's X19b, printed on the PANEL_VISIT 2
-  page, too.  Fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1 (not verified on
-  the page).
+  page, too.  Fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1; the maintainer
+  confirmed these visits as read (ruling Q3, 2026-12-22).
 - *2010-11 releases one answer twice.*  =Full_Sample/Household/hh_mod_x= holds both blocks for
   all 12,271 households, routed by X01 ("panel household?": 3,246 Yes, 9,021 No, 4 blank):
   an X01 Yes household answers X10-X16 and leaves X02-X09 blank, an X01 No household the
@@ -860,7 +862,15 @@ livestock), not in a Module X, and =sec_x.dta= there is gifts.
   them, equal on every answer (asserted by the build, ruling 4), and the Full Sample holds one
   panel household (=311087030214=, X10 No) the Panel file lacks.  The Panel file's cross-section
   columns X02-X09 are 100% blank, so reading it fires a =NullReadWarning= (8 of 21 columns);
-  the emptiness is the X01 routing, not a misread.  Of the 4 X01 blanks, 3 answered the
+  the emptiness is the X01 routing, not a misread.  Accepted for now (ruling Q6 (a),
+  2026-12-22).  *Under =LSMS_READ_STRICT=1= the cold build fails*: the read raises
+  =NullReadError= inside the =make= child that runs =2010-11/_/farm_participation.py=, so the
+  caller gets =subprocess.CalledProcessError= (make exit status 2), for
+  =farm_participation(waves=['2010-11'])= and for an all-wave call alike, with no row of any
+  wave served.  A warm read under the lever serves (73,626 rows for 2010-11, 453,074 for all
+  waves): Site R judges source reads, and a warm read makes none.  Measured 2026-12-22, step
+  =agwp-q6=, private root.  The warning itself is printed by the =make= child, so a caller's
+  =warnings.catch_warnings= does not see it on a cold build.  Of the 4 X01 blanks, 3 answered the
   cross-section block and 1 the panel block; each is served its answers, and =unobserved= for
   the other block (no released routing).
 - *IHPS 2013-14 asks fishing at one visit, by =qx_type=*: Panel A (1, 2,033) X16 at visit 1,
@@ -868,13 +878,20 @@ livestock), not in a Module X, and =sec_x.dta= there is gifts.
   =Routing= =HH_MOD_X_13.qx_type = 2= (or =1=).  *The 2016-17 file answers both against its
   form*: X16 for 1,198 of 1,204 Panel B households and X22 for all 2,508; both rows are served
   (ruling 3), and on the 2,502 households that answer both, 66 disagree (38 Yes then No, 28 No
-  then Yes), counted in =attrs['farm_participation']= (ruling 6).  The 6 Panel B households
-  with X16 blank are served =not-asked= by =qx_type=, the form's routing.
+  then Yes), counted in =attrs['farm_participation']= per =(t, activity, reference)= (ruling 6;
+  ruling Q4, 2026-12-22).  The 6 Panel B households with X16 blank are served =unobserved=
+  (ruling Q1 (b), 2026-12-22): 1,198 of the 1,204 answer it, so the file shows the form's
+  routing was not followed and =qx_type= cannot certify =not-asked=.  A blank X16 of a Panel A
+  household would be =no-answer= (none is blank).
 - *Separate forms, separate files (2016-17 on).*  A cross-section household answers
   =Cross_Sectional/...hh_mod_x= and an IHPS household =Panel/hh_mod_x_YY=; the release has no
   =hh_x01=.  So a household's rows for the other form's questions are =not-asked=, with
   =Routing= naming the file it answered (12,447 cross-section and 2,508 panel rows per such
-  question in 2016-17).
+  question in 2016-17); kept (ruling Q2 (a), 2026-12-22).
+- =Season= read from a question's wording (X10 "2015/16", X14 "2024") and =not-asked= read
+  from =qx_type= or from the file a household answered are not registered derivations: each is
+  visible in its own row, =Question= naming the variable and =Routing= the variable and value
+  or the file (ruling Q9 (a), 2026-12-22).
 - *2019-20: the panel dimba season is the household's own =hh_x04=*, blank on 500 of 3,178,
   so their dimba rows have no =Season=.  2024-25 panel =hh_x04= is blank on all 2,763 (the
   build asserts it), and the season is read from X14's wording, 2024.
@@ -907,7 +924,8 @@ livestock), not in a Module X, and =sec_x.dta= there is gifts.
 reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=);
 no household of any cover is out of the spine (=_/farm_participation_spine.json=: the covers
 are the =_filt= files, interviewed households only, and IHPS =interview_status= holds only
-codes 1-5).
+codes 1-5).  So =not_interviewed= is 0 in every wave: it counts released non-interviews only
+(ruling Q5, 2026-12-22).
 
 * 2026-11-12 -- PR #1604 review: what 2024-25 serves, and four disclosures
 

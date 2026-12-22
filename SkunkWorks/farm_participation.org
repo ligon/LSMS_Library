@@ -7,7 +7,7 @@
 A design note, not code.
 It answers GH #2211 and its feeders #2185 (Malawi), #2186 (EHCVM), #2167 and #2177 (Nigeria).
 The ruling it serves (maintainer, 2026-12-21): "Design note first, then build a new cross-country table, working name =farm_participation=."
-The maintainer accepted every recommendation on 2026-12-21 ([[*Rulings (2026-12-21)][Rulings]]); stage 1 builds Malawi and Burkina Faso 2021-22.  Mali 2021-22 was built and withdrawn: its Makefile has no generic rule, and a rule of its own needs a renewal of =country._MALI_CROP_MAKE_DIGEST=, which moves every build fingerprint (ledger =sweep-agw-participation-20261221=, section 6).
+The maintainer accepted every recommendation on 2026-12-21 ([[*Rulings (2026-12-21)][Rulings]]); stage 1 builds Malawi, Burkina Faso 2021-22 and Mali 2021-22.  Mali's Makefile has no generic rule, and a rule of its own needs a renewal of =country._MALI_CROP_MAKE_DIGEST=, which moves every build fingerprint, so Mali is built on the YAML path: a =data_info.yml= entry and a =mapping.py= hook, no Makefile (ruling Q10 (d), 2026-12-22, [[*Rulings (2026-12-22)][below]]; ledger =sweep-agw-participation-20261221=, section 6).
 
 Every count was measured cold on 2026-12-21 at =5b50bfdea=, in a private =LSMS_DATA_DIR= on n0226 (job 43588411).
 Sources were read through =get_dataframe(convert_categoricals=False, missing_codes=False)=, so an unlabelled or missing code stays visible.
@@ -47,6 +47,20 @@ The maintainer accepted all fifteen recommendations of [[*Open questions for the
 13. Agriculture-module and plot-roster gates served as rows beside the cover screens.
 14. Tanzania R2-R4 and 2019-20: the agriculture-form answers, with =unobserved= for households the form never reached.
 15. Order: Malawi plus Burkina Faso and Mali 2021-22 first.
+
+* Rulings (2026-12-22)
+
+On the ten stop-questions the build raised (ledger =sweep-agw-participation-20261221=, section 6), the maintainer accepted the nine recommendations of Q1-Q9 and chose option (d) for Q10:
+1. Malawi 2016-17: the 6 Panel B households with X16 blank are =unobserved=.
+2. The other form's questions in separate-file waves stay =not-asked=, =Routing= naming the file the household answered.
+3. The visits are confirmed as read (fishing =hh_x16= in 2019-20 and 2024-25 at visit 1).
+4. Disagreements are counted per =(t, activity, reference)=, nested in =attrs['farm_participation']=.
+5. =not_interviewed= counts released non-interviews only.
+6. Malawi 2010-11: the Site R =NullReadWarning= on =Panel/Household/hh_mod_x= is accepted for now; under =LSMS_READ_STRICT=1= the cold build of that wave fails (measured; Malawi =CONTENTS.org=).
+7. EHCVM 2021-22: no fishing rows.
+8. Malawi 2004-05 is deferred to stage 2.
+9. =Season= from a question's wording and =not-asked= from a routing variable or a household's file are exempt from the derivation registry: each is visible in its own row.
+10. Mali 2021-22 on the YAML path, no Makefile.
 
 * 1. What each instrument asks
 
@@ -129,6 +143,7 @@ Who is asked, from the released answers:
   The 2016 form page I read is the one shared with IHPS 2013 and routes X16 to Panel A and X22 to Panel B.
   The file answers X16 for all 1,304 =qx_type= 1 and 1,198 of the 1,204 =qx_type= 2 households, and X22 for all 2,508.
   On the 2,502 that answer both, 66 answers differ (38 Yes then No, 28 No then Yes).
+  The 6 Panel B households with X16 blank are served =unobserved= (ruling Q1 (b), 2026-12-22): the file shows the routing was not followed, so =qx_type= does not certify =not-asked= there.
   Both labels are truncated ("...fishing or fish trading in the", "...on the ..."); that X22 is a second-visit question is inferred from its number.
 - IHS4, IHS5 and IHS6: =ag_mod_a= holds every household, X03 No included (2,801, 2,636 and 3,296).
   So a missing agriculture record never stands in for a No there; the No is on Module X.
