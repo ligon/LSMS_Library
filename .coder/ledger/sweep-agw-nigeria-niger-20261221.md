@@ -585,9 +585,15 @@ question 1).
 | `530a26f76` -> `81a9bb5ec` | 50 / 559 (Niger 25, Nigeria 25) | 350 / 2,345 (Niger 100, Nigeria 250) | 0 / 45 | 0 / 38 |
 | base `8034b77db` -> `81a9bb5ec` | 50 / 559 (Niger 25, Nigeria 25) | 350 / 2,345 (Niger 100, Nigeria 250) | 0 / 45 | 0 / 38 |
 
-Still Niger and Nigeria only. Positive control as in §8 (no-op in
-`df_data_grabber`: 559 / 2,315 / 45 / 11). `23ed12bbf` edits CONTENTS and a
-test only.
+| **merged:** development `05f3ea86f` -> `e81b22ad9` | 50 / 559 (Niger 25, Nigeria 25) | 350 / 2,345 (Niger 100, Nigeria 250) | 0 / 45 | 0 / 38 |
+
+Still Niger and Nigeria only, before and after the merge. Positive control as
+in §8 (no-op in `df_data_grabber`: 559 / 2,315 / 45 / 11). `23ed12bbf` edits
+CONTENTS and a test only. For the record, `81a9bb5ec` -> `e81b22ad9` (what
+the merge brought in, development's own changes) moves 188 tables in eight
+countries and 5 `framework_imports_fingerprint` values; none of it is this
+lane's (steps `agwn-mprobe-05f3ea86f`, `agwn-mprobe-e81b22ad9`,
+`scripts-agw-ngne/probe1.sh`).
 
 ### §11g Mutants (`scripts-agw-ngne/mutants2.py`, at `81a9bb5ec`): 17 of 17 killed
 
@@ -727,8 +733,8 @@ Hash stash-probe over the whole corpus, base 8034b77db -> 81a9bb5ec: 50 of
 (Niger 100, Nigeria 250), 0 of 45 build_transforms_fingerprint, 0 of 38
 framework_imports_fingerprint.  Positive control (no-op in df_data_grabber)
 moves 559 / 2,315 / 45 / 11.  Commits after 81a9bb5ec edit CONTENTS, tests
-and the ledger only.  Measured before the merge, so other lanes' Niger
-changes brought in by development are not counted as this PR's.
+and the ledger only.  Again after the merge, development 05f3ea86f -> head:
+the same 50 / 350 / 0 / 0, Niger and Nigeria only.
 
 ### Tests
 New: test_gh2188_nigeria_w5_work_flags.py, test_gh2179_nigeria_percent_planted.py,
