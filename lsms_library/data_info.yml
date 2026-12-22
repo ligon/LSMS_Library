@@ -118,8 +118,11 @@ Index Info:
     food_quantities: (t, v, i, j, u, s)
     # GH #496: register so Feature() assembles a named MultiIndex instead of
     # collapsing to a single object-tuple Index.  livestock is homogeneous
-    # across countries; people_last7days is (t,v,i,pid) for all but Uganda
-    # (reduced to (t,v,i) -- handled as a reduced-index country).  The other
+    # across countries; people_last7days is (t,v,i,pid) everywhere (Uganda
+    # since GH #2183; its household counts are `members_present_last7days`,
+    # a one-country table).  Its `working_age` means eligible for THIS
+    # country's module (an age floor or the instrument's own skip), not one
+    # age across countries (ruling 2026-12-21).  The other
     # plot-level ag features (crop_production, plot_labor, plot_inputs) are
     # registered at the end of this block; their per-country NAME divergence
     # (plot vs plot_id, crop vs j) is handled DECLARATIVELY by `level_aliases`
@@ -1378,6 +1381,15 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  earnings:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Uganda serves a household whose GSEC8 payment amounts are all
+        blank 0 only through the paid-employment screen, under
+        `Uganda::earnings::gate-zero` (GH #2182).
   panel_ids:
     previous_i:
       type: str
@@ -2146,6 +2158,18 @@ Columns:
         as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
         held start is served (see `harvest_month`). Native builders and
         cached pre-finalize values retain their original representations.
+    harvest_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year the harvest ENDED, as the instrument records it on
+        the same row as `harvest_month` (GH #2230): Uganda 2013-14 and 2015-16
+        a5aq6f_1 / a5bq6f_1 ("In what year did the harvest end?"), 2018-19 and
+        2019-20 s5aq06f_1_<slot> / s5bq06f_1_<slot>, one per condition slot.
+        Served as recorded, implausible values included; NA where the wave or
+        the slot records none (Uganda 2005-06 to 2011-12). A START year is
+        never served here. In Uganda 2015-16 `harvest_month` is a running
+        index masked to 1-12, so read this year on its own there.
     condition_sold_native:
       type: str
       optional: true
