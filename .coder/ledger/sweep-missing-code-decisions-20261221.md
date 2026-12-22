@@ -88,7 +88,8 @@ implemented is below.  The items still open follow the list.
    screen used to be read through `_yesno_bool`, which serves a blank as
    False, and now through `_yesno_bool_col` (`4f4b75c0f`; the shared
    `_yesno_bool`, 5 call sites, is untouched).  The dummies are `boolean`
-   (nullable) in every wave.  Counts in §7.
+   (nullable) in every wave.  Counts in §7.  The W4-W5 reading was confirmed
+   by the maintainer on 2026-12-21 (second-round relay; open item G).
 4. **Nigeria `s8q4`:** the 2010-11 non-food script reads through `../Data/`
    and the 999 decision ships (`c5cee923b`).
 5. **Elevations** (Ethiopia `PlotElevation`, Tanzania `HouseholdElevation`):
@@ -144,11 +145,32 @@ E. **Nigeria's other three non-food waves** still read their sources through
    shipped on those files, so nothing is lost today, but a future decision
    there would not reach them.
 F. **EthiopiaRHS 1997 `anthropometry.Age_months` = 999** (queue rank 78, 5
-   cells) stays served under this lane's reading of "age" as any served `Age`
-   / `Age_months` column (§4).  999 months is not an age of 97-99, so the
-   ruling's age exclusion may not cover it, and on a child-anthropometry
-   table it reads as a code.  Not decoded; a decision is wanted.
-G. **Ethiopia W4-W5 (item 3) is this lane's reading, in its own commit.**
+   cells).  Ruled 2026-12-21: decode it, on the premise that 999 months is not
+   a possible age for the children measured.  **Not implemented: the premise
+   does not hold, and a re-ruling is requested.**  This lane's earlier
+   sentence here ("on a child-anthropometry table it reads as a code") was
+   written before the cells were traced to their source, and it was wrong;
+   the ruling was made on it.  Traced on the node (`scripts-mcd/erh_age.py`,
+   `scripts-mcd/erh2.log`):
+   - The 1997 slice reads `age4` of `1997/Data/Anthropometry_R1-R4.tab`, age
+     in YEARS; the `anthropometry` hook in `_/ethiopiarhs.py` multiplies it
+     by 12.  The five cells are `age4` = 83.25.  `age4` holds no 999 (max
+     104.54, served `Age_months` 1,254.5).
+   - The file measures every age: 4,771 of 9,397 `age4` values are 18 or
+     more (median 18.25).
+   - The five people (households 7_86, 14_75, 14_118, 15_70, 17_2) are
+     79.96-80.00 in round 1, 80.50-80.75 in round 2 and 80.92-81.00 in round
+     3, with adult heights and weights (149-173 cm, 45-71 kg, rounds 3-4).
+   - A decision on `age4` code 999 would match no cell; a decision on 83.25
+     would blank five real ages and leave their neighbours (83.17, 83.29,
+     83.33).
+   Recorded in `EthiopiaRHS/_/CONTENTS.org` (`d81bbf2a3`).  If the re-ruling
+   keeps it served, it belongs with the computed rows of #2161's residual
+   (the served value is the library's `age4 x 12`, not a read code).
+G. **Ethiopia W4-W5 (item 3): ruled 2026-12-21, confirmed as built** (a
+   blank screen answer serves NA, not False); recorded in Ethiopia CONTENTS
+   (`3655f0a31`).  Closed.  What follows is the note that asked for it.
+   **Ethiopia W4-W5 (item 3) is this lane's reading, in its own commit.**
    The relay's example was a blank hours answer (W1-W3).  W4-W5 have no hours
    question behind the dummy: they read a per-activity screen, whose blank was
    served False.  Reading item 3's "False only where a gate or screen question
@@ -210,7 +232,8 @@ cell, decoded here under #2161.
 - Head `8012e0484` (every country from the arm its hashes license, §7 hash
   probe): 2,393 candidates, 110 kept.  Of the 230 queue rows 127 are gone and
   103 remain: the 29 `household_roster` `Age` rows, EthiopiaRHS
-  `Age_months` 999 (rank 78, §6 open item F) and 73 non-age exceptions, each
+  `Age_months` 999 (rank 78: an age of 83.25 years, ruled decode on a false
+  premise, re-ruling requested; §6 open item F) and 73 non-age exceptions, each
   listed with its reason in the narrowed #2161 body (§8).  The 7 kept rows outside the queue are Mali 2018-19
   `plot_labor.PersonDays` 999 (a sum, kept at base too) and the six values that
   became a column maximum once the code above them was decoded (§6 item 9:
@@ -315,6 +338,11 @@ Notes on the "other cells moved" column, each traced:
   probe already measured that: `h2` (`f7704b042`) -> `8012e0484` edits the
   CONTENTS of Benin, CIV, Ethiopia, GhanaLSS, Niger and Tanzania and moved
   Ethiopia alone (its `ethiopia.py`).  The other later commits touch only this ledger.
+- `8012e0484` vs `d81bbf2a3` (after the CONTENTS move and the two CONTENTS
+  entries of the second relay; `out/mcd-hp5/cmp.txt`): 0 of 559, 0 of 2,345,
+  0 of 45, 0 of 38, EthiopiaRHS included (no decision is written for it; its
+  CONTENTS is not a build input).  Base vs `d81bbf2a3`: the same 389 / 1,755 /
+  0 / 0, the same 19 countries.
 - `1f07913fc` (before the two relays) vs head: Benin, Burkina, CIV, Ethiopia,
   GhanaLSS, Nigeria, Panama, Uganda only (174 tables, 1,015 waves).  The
   `ehcvm.py` edit moves no hash of the other EHCVM countries (Mali, Niger,
@@ -435,48 +463,71 @@ Notes on the "other cells moved" column, each traced:
   keys silently, so this is checked here rather than by the loader).
 
 ### Merge-tree (`git merge-tree --write-tree <other> HEAD`, `scripts-mcd/mt_local.sh`, in a scratch bare clone from GitHub, `/local/job43405246/mcd-mt.git`)
-Run at `8012e0484` (`scripts-mcd/mt3.txt`), at `687f5b840` (`mt4.txt`) and at
-`77151c9f0` (`mt5.txt`) and at `e03fba41c` (`mt6.txt`, same result); the
-commits after `77151c9f0` touch only this ledger, a file no other branch has.  GitHub development and the open PR heads
-were fetched from GitHub; the 45 `sweep/*` branches from the origin mirror's
+Run at `8012e0484` (`scripts-mcd/mt3.txt`), `687f5b840` (`mt4`), `77151c9f0`
+(`mt5`), `e03fba41c` (`mt6`) and `d81bbf2a3` (`mt7`, after the second relay);
+the commits after `d81bbf2a3` touch only this ledger, a file no other branch
+has.  GitHub development and the open PR heads are fetched from GitHub on each
+run; the `sweep/*` branches (46 at `mt7`) from the origin mirror's
 `refs/heads`; the branch tip fetched equals this worktree's HEAD.  At
-`77151c9f0`:
-- GitHub development `d84f5ee6d`: clean.
-- PR #2235 (`c0f859afe`, still its head), #2233 (`137388b12`), #2227
-  (`047ef6acf`), #2225 (`9216dd35f`), #2213 (`6e3ea2a68`): clean.  The merge
-  with #2235 was also built in a step clone and measured (Ethiopia work
-  dummies, §7).
-- `sweep/agw-uganda-20261221` (`281fe4d21`; `c0b6754d1` at `mt3`): clean.
-- `sweep/crop-kg-20261221` (`4c8b5c6b6`) conflicted at `687f5b840` in
-  `GhanaLSS/_/CONTENTS.org` and `Senegal/_/CONTENTS.org`: both branches
-  appended an entry at the end of each file.  `77151c9f0` moves this branch's
-  two entries above each file's last entry at base, text unchanged; clean
-  since.
+`d81bbf2a3`:
+- GitHub development `05f3ea86f` (fresh; `7b85e5e52` an hour earlier, `d84f5ee6d`
+  at `mt6`): clean.  Its count pin is still `== 30`.
+- PR #2235 (`c0f859afe`), #2233 (`137388b12`, merged into development),
+  #2227 (`047ef6acf`, merged), #2225 (`f3f0f0f11`; `9216dd35f` at `mt6`),
+  #2213 (`6e3ea2a68`): clean.  The merge with #2235 was also built in a step
+  clone and measured (Ethiopia work dummies, §7).
+- `sweep/agw-uganda-20261221` (`281fe4d21`): clean.
+- `sweep/crop-kg-20261221` (`2c3105e3d`; `4c8b5c6b6` at `mt4`): conflicted at
+  `687f5b840` in `GhanaLSS/_/CONTENTS.org` and `Senegal/_/CONTENTS.org`, where
+  both branches appended an entry at the end of each file.  `77151c9f0` moved
+  this branch's two entries above each file's last entry at base, text
+  unchanged; clean since.  The EthiopiaRHS entry of `d81bbf2a3` is placed the
+  same way.
 - Every other `sweep/*` branch: clean, except three:
   - `sweep/followups-20261219` and `sweep/review-followups-20261219` conflict
     with development itself in the same five files (AGENTS.md, two metrology
     docs, `Uganda/_/CONTENTS.org`, `tests/test_metrology_reader.py`); against
     this branch's base `ca9424412` they conflict in the same five, with the
     same `Uganda/_/CONTENTS.org` hunk, so this branch adds no conflict there.
-  - `sweep/agw-nigeria-niger-20261221` (`107c44110` at `e03fba41c`, `mt6.txt`;
-    `2d42e020c` at `mt5`, `2fbf2c5fc` at `mt3`; the same one line each time)
-    conflicts in one line, the shipped-decision count pin in
+  - `sweep/agw-nigeria-niger-20261221` (`0a2c2d5c9` at `mt7`; `107c44110`,
+    `2d42e020c` and `2fbf2c5fc` earlier; the same one line each time)
+    conflicts in the shipped-decision count pin in
     `tests/test_gh1983_review_fixes.py`: that branch sets it to 34 (30 plus
     four Niger Section 1 decisions, GH #2187) and this one to 155.  Both bump
-    the same literal.  This branch could avoid it only by restructuring that
-    shared test (splitting the pin so that the `== 30` line stays untouched,
-    with each branch's decisions counted apart), which was not done unasked;
-    the conflict stands, and it is the one brief condition this branch does
-    not meet.  The resolution is `assert len(shipped) == 159` (30, plus 4 for
-    GH #2187, plus 125 for GH #2059, #2060, #2062 and #2161).  The two
-    branches' decisions do not overlap (different Niger files and variables;
-    that branch's CIV edit is a comment and a corrected locator, no new
-    decision), the other files both touch auto-merge (Niger and CIV
-    `missing_codes.yml`; the CONTENTS of CIV, Ethiopia, Mali, Niger, Nigeria,
-    Tanzania and Uganda; Ethiopia `ethiopia.py`; `country.py`; the Uganda
-    fixture), and this branch's #2161 manifest test
-    selects only decisions that cite #2161, so the four #2187 decisions do not
-    disturb it.
+    the same literal.  By the coordinator's instruction (2026-12-21) this
+    branch keeps 155 and the PR body says that whichever PR merges second sets
+    the sum, 30 + that lane's additions + 125 (159 at today's 4); the
+    coordinator applies it at merge.  The two branches' decisions do not
+    overlap (different Niger files and variables; that branch's CIV edit is a
+    comment and a corrected locator, no new decision), the other files both
+    touch auto-merge, and this branch's #2161 manifest test selects only
+    decisions that cite #2161, so that lane's decisions do not disturb it.
+
+### Merged with GitHub development (step clones on the node; never published)
+- `7b85e5e52` (`out/mcd-mg`): `git merge` of development into `d81bbf2a3`,
+  rc 0, local merge commit `21ef621d8`; the pin line reads 155.  Lane tests
+  (`scripts-mcd/tM.txt`: the lane's 7 files, `test_gh1983_review_fixes`,
+  `test_derivations`, `test_missing_codes`, the Uganda invariance and cache
+  coverage tests, CIV 2021-22, Nigeria non-food sources and schema), `-rs`, on
+  a copy of the `mcd-tC` warm root: 446 passed, 44 skipped, 0 failed.  43
+  skips are `test_uganda_invariance` ("Parquet not built": that root holds no
+  Uganda parquets for those entries), so the Uganda fixture is checked on its
+  own cold build below; 1 is `test_nonfood_expenditures_schema` "no pinned
+  totals for GhanaLSS", a skip by design.
+- `05f3ea86f` (`out/mcd-mg2`; development moved during the run, PR #2239,
+  plot_labor for Mali and Niger): merge rc 0, local merge commit `06a279374`,
+  pin 155.  The same list plus development's new plot_labor tests
+  (`test_plot_labor_keys_ehcvm`, `test_gh2009_mali_ehcvm_plot_labor`,
+  `test_plot_labor_derivations`): 535 passed, 44 skipped (the same 43 Uganda
+  and 1 GhanaLSS), 0 failed.
+- Uganda on the merged tree (`out/mcd-mgug`): development `7b85e5e52`
+  re-pins `var/household_roster` in `tests/fixtures/uganda_baseline.json`
+  (U14, GH #2068) and this branch re-pins the three `food_acquired` entries,
+  so the merged fixture holds both.  A cold Uganda build of the merge
+  `21ef621d8` in a fresh private root (620 s), then
+  `check_uganda_invariance.py --complete`: 53/53 entries, 265/265 field
+  comparisons, PASSED; `test_uganda_invariance` on that root: 53 passed, 0
+  skipped.  (#2239, the later development, touches no Uganda file.)
 
 ## §8 Drafts (not posted)
 
@@ -517,9 +568,10 @@ Library and script changes, each with its own ruling:
   stated in each `derivations.yml` assumption and CONTENTS.
 - `Ethiopia/_/ethiopia.py` `_dummy`: a blank answer serves the work dummy NA.
   W1-W3 recode from hours (no per-activity gate); W4-W5 read the per-activity
-  screen (`s4q05`, `s4q08`, `s4q12`) through `_yesno_bool_col`.  The shared
-  `_yesno_bool` is untouched.  The dummies are `boolean` (nullable) in every
-  wave.
+  screen (`s4q05`, `s4q08`, `s4q12`) through `_yesno_bool_col`, so a blank
+  screen answer is NA, not False (confirmed by the maintainer, 2026-12-21).
+  The shared `_yesno_bool` is untouched.  The dummies are `boolean` (nullable)
+  in every wave.
 - `Nigeria/2010-11/_/nonfood_expenditures.py` reads its sources through
   `../Data/`, so the decisions reach them; `country.py` re-pins that script's
   digest in the W5 non-food proof (one line).
@@ -555,19 +607,20 @@ Measured cold, base `ca9424412` against head, in private roots:
   NA; `food_expenditures` and `food_prices` lose those 2 rows.
   `food_quantities` and `nutrition` are frame-equal.
 - The census at head keeps 110 rows: the 29 age rows, EthiopiaRHS 1997
-  `anthropometry.Age_months` 999 (5 cells, awaiting a decision: 999 months
-  is not an age of 97-99) and 73 non-age exceptions of the queue (each with
+  `anthropometry.Age_months` 999 (5 cells; see below) and 73 non-age
+  exceptions of the queue (each with
   its reason in #2161's narrowed body), the six values that became a column
   maximum once the code above them was decoded (left to tier C by ruling),
   and Mali 2018-19 `plot_labor.PersonDays` 999, a sum kept at base too.
-- Hashes, base against `8b9ee3507` (later commits change only CONTENTS and
-  the ledger, neither a build input): all and only the 19 countries move (389 of 559
+- Hashes, base against `d81bbf2a3` (later commits change only the ledger):
+  all and only the 19 countries move (389 of 559
   tables, 1,755 of 2,345 waves); 0 of 45 build-transform and 0 of 38
   framework fingerprints.  The `ehcvm.py` edit moves no hash of another
   EHCVM country.  Alone, the Mali text commit moves nothing, item 4 moves
   Nigeria only (25 tables, 250 waves) and the `country.py` digest line moves
-  nothing.  Positive control (a comment in Albania's tier-A file): Albania
-  only (11 tables, 66 waves).
+  nothing; `8012e0484` against `d81bbf2a3` (CONTENTS only) moves nothing,
+  EthiopiaRHS included.  Positive control (a comment in Albania's tier-A
+  file): Albania only (11 tables, 66 waves).
 - Tests: the full suite at `8012e0484`, split in two (539 and 353 files):
   26,104 passed, 31 failed.  27 failures were one defect of this branch (a
   split entry in Benin's `derivations.yml` stopped the registry loading),
@@ -600,14 +653,29 @@ Overridden records (quoted, not rewritten, in each CONTENTS): Niger R37 (a)
 `derivations.yml` 999998; Malawi asset, livestock and `-5` notes; #2059's
 "leave `pm2` alone".
 
-Merge conflict, unresolved on this branch: `sweep/agw-nigeria-niger-20261221`
-conflicts in one line, the shipped-decision count pin in
-`tests/test_gh1983_review_fixes.py` (34 there, 155 here).  Whichever merges
-second sets it to 159 (30, plus 4 for #2187, plus 125 here).  Against GitHub
-development `d84f5ee6d`, PR #2235 (`c0f859afe`), #2233, #2227, #2225, #2213,
+Not implemented, re-ruling requested: EthiopiaRHS 1997
+`anthropometry.Age_months` = 999 (5 cells, #2161 queue rank 78).  It was ruled
+decoded on the premise that 999 months is not a possible age for the children
+measured.  It is an age: the source `age4` (`Anthropometry_R1-R4.tab`) is in
+years, the library multiplies it by 12, and the five cells are `age4` = 83.25,
+for five adults recorded at about 80, 80.5 and 81 in the three earlier rounds.
+The file measures every age (4,771 of 9,397 `age4` values are 18 or more) and
+holds no 999.  No decision is written; `EthiopiaRHS/_/CONTENTS.org` records it.
+
+Count pin: `tests/test_gh1983_review_fixes.py` pins the number of shipped
+curated decisions.  This branch sets it to 155 (30 at base, plus 125 here).
+The Nigeria/Niger lane (`sweep/agw-nigeria-niger-20261221`) sets the same line
+to 34 (30 plus 4 for #2187), and its count may rise.  The two branches conflict
+in that one line only.  Whichever PR merges second sets the sum: 30 + that
+lane's additions + 125 (159 at today's 4).  Against GitHub
+development `05f3ea86f`, PR #2235 (`c0f859afe`), #2225, #2213,
 `sweep/agw-uganda-20261221` and every other open sweep branch the merge is
 clean, apart from two older branches that already conflict with development
-in files this one does not change in those hunks.
+in files this one does not change in those hunks.  Merged with development
+(`7b85e5e52` and `05f3ea86f`, in step clones), the lane's tests pass (446 and 535 passed, 0 failed).
+The auto-merged Uganda fixture (development's `household_roster` re-pin and
+this branch's three `food_acquired` re-pins) matches a cold build of the
+merge: 53/53 entries.
 
 The gitnexus MCP server did not connect (CONNECTION_CLOSED); call sites were
 swept with `rg`, and GitHub was read with `gh`.
@@ -632,8 +700,8 @@ issue's "leave `pm3`/`pm2` alone" for `pm2`: `pm2` = 999 is decoded too
 
 ### Close comment, #2061
 
-Done on `sweep/missing-code-decisions-20261221` under #2161's ruling of
-2026-12-21: `Guatemala/_/missing_codes.yml` decodes `2000/Data/ECV17E14.DTA`
+Done on `sweep/missing-code-decisions-20261221` (commit `344e77d37`; tests
+`68e3cf905`) under #2161's ruling of 2026-12-21: `Guatemala/_/missing_codes.yml` decodes `2000/Data/ECV17E14.DTA`
 `p14a05` = 999,999 exactly (tier B, missing; evidence: the ruling, census rank
 6 and the CONTENTS entry).  999,999 is below 2^24, so the float32 field stores
 it exactly and no float32 alternate is listed; the 141 cells at 10,000 and the
@@ -676,13 +744,17 @@ Follow-up to #1983 and PR #2155.  The non-age rows of the tier-B queue were
 decided on 2026-12-21 and are implemented on
 `sweep/missing-code-decisions-20261221`: 127 of the 230 queue rows no longer
 reach the census at that branch's head.  The other 103 are the 29 age rows
-(below), one row awaiting a decision, and 73 non-age rows that stay served,
+(below), one row whose ruling awaits a re-ruling, and 73 non-age rows that stay served,
 each an exception by ruling, with its reason (queue ranks in brackets):
 
-- **Awaiting a decision** (1): EthiopiaRHS 1997 `anthropometry.Age_months` =
-  999 [78], 5 cells.  It was kept as an "age" under the 97-99 exclusion, but
-  999 months is not an age of 97-99, and on a child-anthropometry table it
-  reads as a code.
+- **Ruled decode, not implemented, re-ruling requested** (1): EthiopiaRHS
+  1997 `anthropometry.Age_months` = 999 [78], 5 cells.  It is an age of 83.25
+  years, not a code: the source `age4` (`1997/Data/Anthropometry_R1-R4.tab`)
+  is in years and the library multiplies it by 12; the file measures every
+  age (4,771 of 9,397 `age4` values are 18 or more) and holds no 999; the
+  five adults are about 80, 80.5 and 81 in the three earlier rounds.  The
+  ruling's premise (no child can be 999 months old) does not apply.  If it
+  stays served, it belongs with the computed rows below.
 
 - **Identifiers, not amounts** (17): Malawi `plot_inputs.Source_row` [162,
   166, 168, 170-173, 177, 203, 206, 210]; Burkina Faso
@@ -760,7 +832,9 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   shared repository (`/local/job43405246/mcd-mt.git`, blobless: development,
   the five PR heads), the origin mirror's `sweep/*` heads were fetched into
   it, and merge-tree ran there.  Branch commits reached the compute node as
-  bundles (`sue-compute/mcd{2..6}.bundle`); merges for measurement (with
+  bundles (`sue-compute/mcd{2..8}.bundle`), and GitHub development as
+  `sue-compute/dev7b85.bundle` / `dev05f3.bundle`, made from the scratch
+  clone (local refs `dev7b85`, `dev05f3` there); merges for measurement (with
   development, with PR #2235) were made only inside step clones on the node,
   never published.  The hash probe used `git worktree` inside its own step
   clone on the node.
