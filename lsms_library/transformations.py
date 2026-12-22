@@ -10428,12 +10428,14 @@ def _weighted_median(values, weights, keys, lookup_keys=None):
                      index=values.index)
 
 
-def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
+def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None, detail=False):
     """Adapt sold units to the existing resolver without changing input axes.
 
     GH #824; ledger 824-sold-unit-consumer §§2–4. Only actual NA licenses
     harvest fallback. Reported factors are screened against the SOLD label,
     before fallback, and never borrowed from the harvest's ``KgFactor``.
+    With *detail* (GH #2138, Q2138-1) a third item is returned: the per-row
+    frame of :func:`sold_kg_factors`.
     """
     harvest = _level_or_column(df, 'u')
     sold = _level_or_column(df, 'Unit_sold')
@@ -10455,10 +10457,14 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
     reported = np.full(len(df), np.nan)
     rejected = np.zeros(len(df), dtype=bool)
     invalid = np.zeros(len(df), dtype=bool)
+    refused = np.full(len(df), np.nan)
+    refused_reason = np.full(len(df), None, dtype=object)
     if 'KgFactor_sold' in df.columns:
         offered = df['KgFactor_sold']
         invalid = offered.notna().to_numpy() & np.isnan(_valid_factor(offered))
         reported, rejected = _screen_reported_factors(work, offered)
+        if detail:
+            refused, refused_reason = _refused_factors(work, offered)
     supplied = ~np.isnan(reported)
 
     work['u'] = harvest
@@ -10487,7 +10493,75 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
         'supplied_factor_invalid': int(invalid.sum()),
         'supplied_factor_rejected': int(rejected.sum()),
     }
-    return pd.Series(factor, index=df.index, dtype='float64'), counts
+    series = pd.Series(factor, index=df.index, dtype='float64')
+    if not detail:
+        return series, counts
+    source = np.where(supplied, 'supplied',
+                      np.where(~resolved, 'none',
+                               np.where(absent, 'harvest_fallback', 'sold_unit')))
+    rows = pd.DataFrame(
+        {'kg_per_sold_unit': np.where(resolved, factor, np.nan),
+         'KgFactorSoldSource': source,
+         'kg_sold_supplied': reported,
+         'kg_sold_refused': refused,
+         'kg_sold_refused_reason': refused_reason},
+        index=df.index)
+    return series, counts, rows
+
+
+#: ``attrs`` key of :func:`sold_kg_factors`' refused-candidate record.
+KG_SOLD_REFUSED_ATTR = 'kg_sold_refused'
+
+#: ``KgFactorSoldSource`` values: the four that partition
+#: ``attrs['sold_quantity_conversion']`` of :func:`median_price_valuation`.
+KG_SOLD_FACTOR_SOURCES = ('supplied', 'sold_unit', 'harvest_fallback', 'none')
+
+
+def sold_kg_factors(crop_production, *, volume_as_mass=True, unit_kg=None):
+    """Per-row kg per SOLD unit, its source, and the factor the screen refused.
+
+    The sale side's counterpart of :func:`harvest_kg_factors`' refused
+    columns (GH #2138, Q2138-1, ruling @ligon 2026-12-21: "show a refused
+    sold-side factor per row, as on the harvest side").  It reads exactly the
+    resolver :func:`median_price_valuation` converts ``Quantity_sold`` with
+    (``mode='units'``): a supplied ``KgFactor_sold``, screened against the
+    sale's own ``Unit_sold`` by the reported-factor rules; else the sold
+    unit's factor; else, where ``Unit_sold`` is missing, the harvest ``u``'s.
+    A diagnostic: nothing it returns changes what the valuation serves.
+
+    Returns a frame on *crop_production*'s index:
+
+    ``kg_per_sold_unit``
+        the factor the valuation divides by, NaN where none resolves.
+    ``KgFactorSoldSource``
+        one of :data:`KG_SOLD_FACTOR_SOURCES`; the counts equal
+        ``supplied_factor``, ``sold_unit``, ``harvest_fallback`` and
+        ``unresolved`` of ``attrs['sold_quantity_conversion']``.
+    ``kg_sold_supplied``
+        the supplied factor the screen ACCEPTED, NaN elsewhere.
+    ``kg_sold_refused`` / ``kg_sold_refused_reason``
+        the supplied factor the screen REFUSED and the rule that refused it
+        (:data:`KG_FACTOR_REFUSAL_REASONS`, the first that applies), judged
+        against ``Unit_sold`` exactly as the screen judges; NaN / missing
+        elsewhere.  Shown, never served.
+
+    ``attrs['sold_quantity_conversion']`` is the valuation's own count, and
+    ``attrs['kg_sold_refused']`` is ``{'rows', 'rows_with_quantity',
+    'by_reason', 'by_wave', 'max'}``, where ``rows_with_quantity`` counts a
+    positive ``Quantity_sold`` and ``rows`` equals
+    ``supplied_factor_rejected``.
+    """
+    df = crop_production
+    _, counts, rows = _sold_kg_factors(df, volume_as_mass=volume_as_mass,
+                                       unit_kg=unit_kg, detail=True)
+    sold = pd.DataFrame(
+        {'Quantity': df['Quantity_sold'] if 'Quantity_sold' in df.columns
+         else np.full(len(df), np.nan)}, index=df.index)
+    record = _refused_record(sold, rows['kg_sold_refused_reason'].to_numpy())
+    record['max'] = KG_FACTOR_MAX
+    rows.attrs['sold_quantity_conversion'] = counts
+    rows.attrs[KG_SOLD_REFUSED_ATTR] = record
+    return rows
 
 
 def _donor_item_keys(resolve, names, recipient, donor_keys, usable):

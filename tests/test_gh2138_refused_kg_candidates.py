@@ -285,3 +285,66 @@ def test_malawi_2019_ox_cart_refusals_reproduce_the_issue(malawi_2019):
     assert int((harvest & (refused == 682.0)).sum()) == 509
     # and served exactly as before: no refused row reaches the shipped layer
     assert not (f["KgFactorSource"].to_numpy()[harvest] == "shipped").any()
+
+
+# ---------------------------------------------------------------------------
+# Q2138-1 (ruling 2026-12-21): the refused SOLD-side factor, per row
+# ---------------------------------------------------------------------------
+
+def _sold(units, harvest, factors, quantities=None):
+    n = len(units)
+    df = pd.DataFrame({
+        "t": ["2019-20"] * n, "i": [f"h{k}" for k in range(n)], "j": ["Maize"] * n,
+        "u": harvest,
+        "Unit_sold": pd.array(units, dtype="string"),
+        "Quantity_sold": pd.array(quantities or [2.0] * n, dtype="Float64"),
+        "Value_sold": pd.array([200.0] * n, dtype="Float64"),
+        "Quantity": pd.array([10.0] * n, dtype="Float64"),
+        "KgFactor_sold": factors,
+    })
+    return df.set_index(["t", "i", "j", "u"])
+
+
+def test_a_refused_sold_factor_is_shown_per_row():
+    from lsms_library.transformations import (KG_SOLD_FACTOR_SOURCES,
+                                              KG_SOLD_REFUSED_ATTR,
+                                              median_price_valuation,
+                                              sold_kg_factors)
+    df = _sold(["Basket", "Kg", "Basket", "Basket", None, "Sack (100 kgs)", "Basket"],
+               ["Kg", "Kg", "Kg", "Kg", "Sack (100 kgs)", "Kg", "Kg"],
+               [400.0, 3.0, 2018.0, 50.0, np.nan, np.nan, np.nan])
+    f = sold_kg_factors(df)
+    assert f.index.equals(df.index)
+    by = dict(zip(df.index.get_level_values("i"), f.itertuples(index=False)))
+    assert (by["h0"].kg_sold_refused, by["h0"].kg_sold_refused_reason) == (400.0, "above_max")
+    assert (by["h1"].kg_sold_refused, by["h1"].kg_sold_refused_reason) == (3.0, "kg_unit_not_one")
+    assert (by["h2"].kg_sold_refused, by["h2"].kg_sold_refused_reason) == (2018.0, "year_like")
+    assert np.isnan(by["h3"].kg_sold_refused) and pd.isna(by["h3"].kg_sold_refused_reason)
+    assert by["h3"].kg_sold_supplied == 50.0 and by["h3"].kg_per_sold_unit == 50.0
+    src = dict(zip(df.index.get_level_values("i"), f["KgFactorSoldSource"]))
+    assert src == {"h0": "none", "h1": "sold_unit", "h2": "none", "h3": "supplied",
+                   "h4": "harvest_fallback", "h5": "sold_unit", "h6": "none"}
+    assert set(src.values()) <= set(KG_SOLD_FACTOR_SOURCES)
+    # one resolver: the valuation's own count, and its own factor
+    out = median_price_valuation(df, [], threshold=1)
+    c = out.attrs["sold_quantity_conversion"]
+    assert f.attrs["sold_quantity_conversion"] == c
+    counts = f["KgFactorSoldSource"].value_counts().to_dict()
+    assert (counts.get("supplied", 0), counts.get("sold_unit", 0),
+            counts.get("harvest_fallback", 0), counts.get("none", 0)) == (
+        c["supplied_factor"], c["sold_unit"], c["harvest_fallback"], c["unresolved"])
+    rec = f.attrs[KG_SOLD_REFUSED_ATTR]
+    assert rec["rows"] == c["supplied_factor_rejected"] == 3
+    assert rec["by_reason"] == {"kg_unit_not_one": 1, "year_like": 1, "above_max": 1}
+    assert rec["rows_with_quantity"] == 3 and rec["max"] == KG_FACTOR_MAX
+    # shown, never served: the valuation's frame is the two columns it was
+    assert list(out.columns) == ["_unit_price", "Value"]
+
+
+def test_without_a_sold_factor_column_nothing_is_refused():
+    from lsms_library.transformations import KG_SOLD_REFUSED_ATTR, sold_kg_factors
+    df = _sold(["Kg", None], ["Kg", "Kg"], [np.nan, np.nan]).drop(columns="KgFactor_sold")
+    f = sold_kg_factors(df)
+    assert f["kg_sold_refused"].isna().all() and f["kg_sold_refused_reason"].isna().all()
+    assert f.attrs[KG_SOLD_REFUSED_ATTR]["rows"] == 0
+    assert list(f["KgFactorSoldSource"]) == ["sold_unit", "harvest_fallback"]
