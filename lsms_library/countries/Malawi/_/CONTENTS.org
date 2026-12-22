@@ -945,6 +945,33 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
   2016-17's X22 fishing are served =visit= 2, and 2024-25's X19b, printed on the PANEL_VISIT 2
   page, too.  Fishing =hh_x16= in 2019-20 and 2024-25 is served at visit 1; the maintainer
   confirmed these visits as read (ruling Q3, 2026-12-22).
+- *No visit 2: =interview_status= 5 (ruling F1 on PR #2267, 2026-12-22).*  The IHPS covers code
+  =interview_status= 1 / 2 "Panel A / B - 2 Visits", 3 / 4 "Panel A / B - Combined Visit", 5
+  "Panel A - Only Visit 1", 6 "Panel B - Only Visit 1" and 7 / 8 refusals; no cover holds a 6, 7
+  or 8.  Code 5 is 17 households in 2013-14, 22 in 2016-17 and 22 in 2019-20, all Panel A
+  (=qx_type= 1).  No visit 2 took place for them: the visit-2 date =interviewdate_v2= is blank on
+  all 22 in 2016-17 and in 2019-20 and filled for every other panel household, and 2013-14's
+  visit-2 time =hh_a37a_1= is blank on all 17.  Yet the release fills their visit-2 items: 119
+  No and 25 blank, and not one Yes (on permanent crops 61 of 61 say No, where 26 to 36% of the
+  other panel households say Yes), while their visit-1 answers are mixed in the ordinary way
+  (37 of 61 Yes to the rainy-season question).  The filled answers are not evidence, so they
+  are not served: each of the three wave scripts blanks the visit-2 items of a code-5
+  household (read from the cover's =interview_status=) and routes those items on
+  =interview_status= 1-4, and the 144 rows are served =unobserved= with no =Code= (2013-14: 17
+  X18 (14 No, 3 blank) and 17 X19; 2016-17: 22 each of X18, X19 and X22; 2019-20: 22 X14, all
+  blank, and 22 X15).  Their visit-1 rows are served as released, and 2013-14's 17 X22 rows stay
+  =not-asked= (Panel A is routed past X22).  One contrary sign: 2016-17's =hh_a37= is filled on
+  all 22.  The withholding removes one of 2016-17's 66 fishing disagreements (X16 Yes, X22 No), so
+  =attrs= counts 65.  =attrs['farm_participation']= counts =Response= per question, not per
+  reason, so the 144 are among the =unobserved= there and are named nowhere else in the frame;
+  =tests/test_farm_participation.py= checks every code-5 household (review evidence: the review of
+  PR #2267, =logs/five.txt=; the codes and copies re-read 2026-12-22, step =agwp-f1p=).  A panel
+  Module X household whose cover code is not 1-5 is refused.  The Module X copy of
+  =interview_status= equals the cover's except on 2 households of 2016-17 (=0603-001=, =1525-001=:
+  1 and 3 there, 2 and 4 on the cover, =qx_type= 2), neither of them code 5; the cover's is read.
+  2024-25's panel cover releases no =interview_status= (its only interview variable is
+  =interviewDate=), so a household with no visit 2 cannot be told apart there, and its visit-2
+  items are served as released.
 - *2010-11 releases one answer twice.*  =Full_Sample/Household/hh_mod_x= holds both blocks for
   all 12,271 households, routed by X01 ("panel household?": 3,246 Yes, 9,021 No, 4 blank):
   an X01 Yes household answers X10-X16 and leaves X02-X09 blank, an X01 No household the
@@ -970,7 +997,8 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
   form*: X16 for 1,198 of 1,204 Panel B households and X22 for all 2,508; both rows are served
   (ruling 3), and on the 2,502 households that answer both, 66 disagree (38 Yes then No, 28 No
   then Yes), counted in =attrs['farm_participation']= per =(t, activity, reference)= (ruling 6;
-  ruling Q4, 2026-12-22).  The 6 Panel B households with X16 blank are served =unobserved=
+  ruling Q4, 2026-12-22): 65 as served, since one Yes-then-No household is =interview_status= 5,
+  whose X22 is withheld (ruling F1, above).  The 6 Panel B households with X16 blank are served =unobserved=
   (ruling Q1 (b), 2026-12-22): 1,198 of the 1,204 answer it, so the file shows the form's
   routing was not followed and =qx_type= cannot certify =not-asked=.  A blank X16 of a Panel A
   household would be =no-answer= (none is blank).

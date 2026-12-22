@@ -13,7 +13,8 @@ Three tiers:
   build it, the read side moves no build fingerprint, and Mali's mapping.py
   hook refuses a row it cannot place before it reads anything;
 * data-gated (``requires_s3``) -- every count the delivered attrs record, matched
-  exactly, cold or warm.  Only absent microdata skips.
+  exactly, and Malawi's visit-2 rows for households with no visit 2 (ruling F1
+  on PR #2267), cold or warm.  Only absent microdata skips.
 """
 from __future__ import annotations
 
@@ -490,8 +491,10 @@ def _wave(cover, outside, not_interviewed, responses, disagreements=None):
 # question (only non-zero counts are recorded) and the disagreement counts.
 # Matched exactly, so a routing change that moves rows between two states fails
 # here (review of PR #2267, F3).  The counts are those of the cold build the
-# review re-derived from raw on every row.  Where a count is the design note's
-# (SkunkWorks/farm_participation.org, section 1), the comment says so.
+# review re-derived from raw on every row, less the 144 visit-2 rows of the
+# interview_status 5 households, now unobserved (ruling F1, 2026-12-22).  Where
+# a count is the design note's (SkunkWorks/farm_participation.org, section 1),
+# the comment says so.
 DELIVERED = {
     'Malawi': {
         '2010-11': _wave(12271, 0, 0, {
@@ -507,34 +510,39 @@ DELIVERED = {
                 'no': 2799, 'not-asked': 9021, 'unobserved': 3, 'yes': 448},
         }),
         '2013-14': _wave(4000, 0, 0, {
-            'crops/dimba/cover/2': {'no': 3190, 'no-answer': 3, 'yes': 807},
+            # 17 interview_status 5 households (14 No, 3 blank) unobserved
+            'crops/dimba/cover/2': {'no': 3176, 'unobserved': 17, 'yes': 807},
             'crops_or_land/rainy/cover/1': {'no': 939, 'yes': 3061},
             # the note: X16 blank on Panel B, X22 blank on Panel A
             'fishing_or_fish_trading/12_months/cover/1': {'no': 2001, 'not-asked': 1967, 'yes': 32},
             'fishing_or_fish_trading/12_months/cover/2': {'no': 1941, 'not-asked': 2033, 'yes': 26},
             'livestock/12_months/cover/1': {'no': 2093, 'no-answer': 1, 'yes': 1906},
-            'permanent_crops/12_months/cover/2': {'no': 2549, 'yes': 1451},
+            'permanent_crops/12_months/cover/2': {'no': 2532, 'unobserved': 17, 'yes': 1451},
         }),
         '2016-17': _wave(14955, 0, 0, {
-            'crops/dimba/cover/2': {'no': 2092, 'not-asked': 12447, 'yes': 416},
+            'crops/dimba/cover/2': {'no': 2070, 'not-asked': 12447, 'unobserved': 22, 'yes': 416},
             'crops_or_land/dimba/cover/1': {'no': 11371, 'not-asked': 2508, 'yes': 1076},
             'crops_or_land/rainy/cover/1': {'no': 3391, 'yes': 11564},
             # the note: IHS4 X09 415 / 12,032, panel X16 76 / 2,426; the 6
             # blank Panel B X16 unobserved (ruling Q1 (b))
             'fishing_or_fish_trading/12_months/cover/1': {'no': 14458, 'unobserved': 6, 'yes': 491},
-            'fishing_or_fish_trading/12_months/cover/2': {'no': 2442, 'not-asked': 12447, 'yes': 66},
+            'fishing_or_fish_trading/12_months/cover/2': {
+                'no': 2420, 'not-asked': 12447, 'unobserved': 22, 'yes': 66},
             'livestock/12_months/cover/1': {'no': 8744, 'yes': 6211},
             'permanent_crops/12_months/cover/1': {'no': 9624, 'not-asked': 2508, 'yes': 2823},
-            'permanent_crops/12_months/cover/2': {'no': 1802, 'not-asked': 12447, 'yes': 706},
-        }, {'fishing_or_fish_trading/12_months': {'cover@1|cover@2': 66}}),
+            'permanent_crops/12_months/cover/2': {
+                'no': 1780, 'not-asked': 12447, 'unobserved': 22, 'yes': 706},
+        }, {'fishing_or_fish_trading/12_months': {'cover@1|cover@2': 65}}),
         '2019-20': _wave(14612, 0, 0, {
-            'crops/dimba/cover/2': {'no': 2811, 'no-answer': 22, 'not-asked': 11434, 'yes': 345},
+            # 22 interview_status 5 households, X14 blank on all 22: unobserved
+            'crops/dimba/cover/2': {'no': 2811, 'not-asked': 11434, 'unobserved': 22, 'yes': 345},
             'crops_or_land/dimba/cover/1': {'no': 9480, 'not-asked': 3178, 'yes': 1954},
             'crops_or_land/rainy/cover/1': {'no': 3475, 'yes': 11137},
             'fishing_or_fish_trading/12_months/cover/1': {'no': 14142, 'yes': 470},
             'livestock/12_months/cover/1': {'no': 8037, 'yes': 6575},
             'permanent_crops/12_months/cover/1': {'no': 7298, 'not-asked': 3178, 'yes': 4136},
-            'permanent_crops/12_months/cover/2': {'no': 2362, 'not-asked': 11434, 'yes': 816},
+            'permanent_crops/12_months/cover/2': {
+                'no': 2340, 'not-asked': 11434, 'unobserved': 22, 'yes': 816},
         }),
         # X19b follows a No to X10 by design: no disagreement (ruling 6)
         '2024-25': _wave(14836, 0, 0, {
@@ -589,3 +597,42 @@ def test_delivered(country):
         for question, counts in want[t]['responses'].items():
             assert rec[t]['responses'][question] == counts, (t, question)
         assert rec[t] == want[t], t
+
+
+# interview_status 5, "Panel A - Only Visit 1": no visit 2 took place, so
+# the visit-2 answers the release fills for these households are not served
+# (ruling F1 on PR #2267, 2026-12-22).  Read from each wave's cover, as the scripts do.
+ONLY_VISIT_1 = {'2013-14': ('HH_MOD_A_FILT_13.dta', 'y2_hhid'),
+                '2016-17': ('Panel/hh_mod_a_filt_16.dta', 'y3_hhid'),
+                '2019-20': ('Panel/hh_mod_a_filt_19.dta', 'y4_hhid')}
+
+
+@pytest.mark.requires_s3
+def test_malawi_serves_no_visit_2_answer_without_a_visit_2():
+    import lsms_library as ll
+    from lsms_library.local_tools import format_id, get_dataframe
+    df = _delivered('Malawi')
+    walk = ll.Country('Malawi').updated_ids
+    flat = df.reset_index()
+    visit2 = flat[flat['visit'].eq(2)]
+    served = {}
+    for t, (cover, key) in ONLY_VISIT_1.items():
+        raw = get_dataframe(str(countries_root() / 'Malawi' / t / 'Data' / cover),
+                            convert_categoricals=False, missing_codes=False)
+        ids = {format_id(h) for h in raw.loc[raw['interview_status'].eq(5), key]}
+        ids = {walk.get(t, {}).get(h, h) for h in ids}      # the served i (one pass)
+        rows = visit2[visit2['t'].eq(t) & visit2['i'].isin(ids)]
+        assert set(rows['i']) == ids, t                    # every one is served
+        answered = rows[~rows['Response'].isin(['unobserved', 'not-asked'])]
+        assert answered.empty, answered[['t', 'i', 'activity', 'Response']].head()
+        assert rows['Code'].isna().all(), t
+        # the only not-asked rows are 2013-14 X22, which Panel A is routed past
+        routed = rows[rows['Response'].eq('not-asked')]
+        assert set(zip(routed['activity'], routed['Routing'])) <= {
+            ('fishing_or_fish_trading', 'HH_MOD_X_13.qx_type = 1')}, t
+        served[t] = (len(ids), rows['Response'].value_counts().to_dict())
+    assert served == {
+        '2013-14': (17, {'unobserved': 34, 'not-asked': 17}),
+        '2016-17': (22, {'unobserved': 66}),
+        '2019-20': (22, {'unobserved': 44}),
+    }
