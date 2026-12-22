@@ -238,6 +238,10 @@ in four. These reuse the same clusters. This check gives a reason to
 test partial pooling of local prices separately. It does not justify
 a general replacement rule.
 
+For a survey that also reports farmgate valuations in its food module,
+the [Uganda comparison](metrology_uganda.md) tests whether those
+valuations and actual sales can share one coefficient.
+
 ## Reproduce
 
 From the checkout with authorized survey access run
