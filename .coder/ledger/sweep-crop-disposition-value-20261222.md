@@ -1182,8 +1182,8 @@ So the Q3 counts "sold in the state, another unit" are now the design's: Mali 87
       priced sale rows on 2,596 household-crops, `crop_production` 2,587 on 2,570.  All 2,570
       are shared; 26 household-crops are only here (Coffee 8, Avocado 5, Leafy Greens 3, Red
       Kidney Beans 3, ...) and none only there, and this table has more sale rows per
-      household-crop.  **Why the two tables carry different W5 sales is not established.**
-      A finding for the coordinator; it does not change a served value here.
+      household-crop.  Why the two tables carry different W5 sales was established later
+      (§10): each is right at its own grain.
 - **F4:** only Mali has F4 sales (41), and Mali gets no price-implied kilograms with or
   without them (0 and 0, toggled).  The exclusion moves nothing today.
 
@@ -1298,6 +1298,65 @@ not run it.
   skipped, 4 xfailed.
   `api_surface_audit --kwargs --strict` rc 0 and `gen_data_method_docs.py --check` rc 0.
 
+## §10 The `dec18ef52` merge, the rung ruling, and Ethiopia W5's sales (2026-12-22, evening)
+
+### Rulings and instructions (coordinator, relaying @ligon, 2026-12-22)
+
+- **Price-implied kilograms keep opening the per-kilogram rungs, as built.**  3,157 rows
+  change rung and 1,951 change value (§9).  The alternative, kilograms only, is not built.
+- The closing keyword in `48965d190`'s body stays; no history rewrite.
+
+### The merge (`69e4d0475`)
+
+GitHub development `dec18ef52` (#2262 consumption, #2269 Uganda follow-up) conflicted in
+four files.  Both sides were kept:
+- `country.py`: `_check_table_kwargs` and the generated table method take `shipped_factors=`
+  (crop_disposition) and `harmonised=` (consumption), and return both.
+- `feature.py`: `_ATTRS_CARRIERS` is the union of the two sides, 15 carriers, with
+  `crop_disposition_valuation`, `crop_disposition_uses` and `consumption_harmonised` last,
+  in that order.  Checked against each side's list.
+- `tests/test_feature_attrs_carriers.py`, `tests/test_gh1136_roster_derived_attrs.py`: the
+  carrier list, key set and not-carried entries name all three.
+- Mali's and Burkina's 2021-22 `mapping.py` merged cleanly; against `dec18ef52` they differ
+  only by this branch's harvest flags.
+
+Hashes at `69e4d0475` against `dec18ef52` (steps `cdb-s6-hd`, `cdb-s6-hh`): 53 of 571
+tables, Mali 26 and Burkina 27, every table of each (#2262 added `consumption` to both,
+hence 26 / 27 rather than 25 / 26); 53 of 2,390 waves; 0 of 47 btf; 0 of 38 fwimp.
+
+### Ethiopia W5's extra priced sales (step `cdb-s6-w5`, `scripts-cdb/s6_w5.py`)
+
+`crop_disposition` has priced sales for 26 household-crops where `crop_production` has
+none.  All 26 have a sale value in `crop_production` (2,597 valued household-crops against
+2,570 priced), and in all 26 the value sits on the household-crop's Farm-level row with no
+quantity and key `hh-crop-sale-two-units`.
+
+The mechanism:
+- W5 section 11 has one line per harvest line (`harvestedcrop_id`), each with its own unit,
+  quantity and Birr.  `crop_disposition` keeps every line (`production_obs` gains the line
+  id).
+- `crop_production` serves one sale per (holder, crop), the SALES GRAIN CAVEAT in
+  `ethiopia.py`.  It sums the lines' Birr, and their quantity only within one unit.  Across
+  units it serves no quantity (Nigeria's ruling B on GH #843).
+- Lines per household-crop among the 26: 2 lines 16, 3 lines 6, 4 lines 2, 5 lines 1, 7
+  lines 1.
+
+Example, household 040310088800903005, Coffee, from `sect11_ph_w5.dta` and the served rows:
+- Three sale lines: 2 Quintal for 10,000 Birr, 55 Kg for 5,500, 9 Kunna/Mishe/Kefer/Enkib
+  for 2,500.
+- `crop_disposition` prices all three.
+- `crop_production` serves Farm-level `Value_sold` 18,000, `Quantity_sold` NA.
+
+Verdict: both tables are right at their own grain.  `crop_production` drops no sale; it
+withholds a cross-unit quantity by ruling.  `crop_disposition` reads nothing it should not.
+No issue and no fix, so the 19-cell cross-check stands as measured.  The same grain
+difference (one summed sale per (holder, crop) there, every line here) is the mechanism in
+the 16 W5 cells.  W3's 3 cells were not examined.
+
+### Tests at `69e4d0475`
+
+FILL10
+
 ### Draft PR body (unposted; revised after #2261 merged and Q8-5)
 
 Title: crop_disposition: value every use at its own sale prices, check gross output, screen it with Site Q, record the uses asked
@@ -1305,10 +1364,12 @@ Title: crop_disposition: value every use at its own sale prices, check gross out
 Resolves #2015, #2263, #2264.
 
 Stage 1 (#2237, the uses exposed) merged as `e697fc21f`.  This branch carries GitHub
-development `b2b59c8f1` (#2261, #2268, #2248), merged with no conflict, and reads #2261's
-price-implied rung and catch-all units by name.  Ledger:
+development `dec18ef52` (#2261, #2268, #2248, #2262, #2269).  It reads #2261's price-implied
+rung and catch-all units by name.  The #2262 merge kept both sides: the table method takes
+`shipped_factors=` and `harmonised=`, and `_ATTRS_CARRIERS` holds all 15 carriers.  Ledger:
 `.coder/ledger/sweep-crop-disposition-value-20261222.md`: §6 design, §7 first build, §8
-rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied kilograms.
+rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied kilograms,
+§10 the `dec18ef52` merge and Ethiopia W5's sales.
 
 **Rulings** (@ligon, 2026-12-22):
 - Q1 (a): opt-in `crop_disposition(valuation='sale_price')`, at read time, on `Country` and
@@ -1333,7 +1394,9 @@ rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied 
 - Accepted as built:
   - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
   - a `contradicts-gate` use is neither valued nor a donor;
-  - a `blank` or `contradicts-gate` use leaves the gross totals NA.
+  - a `blank` or `contradicts-gate` use leaves the gross totals NA;
+  - price-implied kilograms open the per-kilogram rungs (3,157 rows change rung, 1,951
+    change value; below).
 
 **Valuation (#2015), opt-in.**  `Country(c).crop_disposition(valuation='sale_price')`, and
 `Feature('crop_disposition')(valuation='sale_price')`, serve a kilogram and a value on
@@ -1431,8 +1494,19 @@ kilograms from the instrument, a stated mass or a caller's table, may take kilog
 - Ethiopia: 91 of 110 cells are equal (8,356 of 8,905 rows).  11 differ (ratio 0.82-1.52,
   286 rows) and 8 have no `crop_production` offer (263 rows); 16 of the 19 are W5.  The two
   tables count different sales in those cells.  In W5, `crop_disposition` has 2,742 priced
-  sale rows on 2,596 household-crops and `crop_production` 2,587 on 2,570, all shared.  Why
-  they differ is not established.
+  sale rows on 2,596 household-crops and `crop_production` 2,587 on 2,570, all shared.  In
+  the W5 cells, both tables are right at their own grain.  W5 section 11 has one line per
+  harvest line (`harvestedcrop_id`), each with its own unit, quantity and Birr.
+  `crop_disposition` keeps every line.  `crop_production` keeps one sale per (holder,
+  crop): it sums the lines' Birr, and their quantity only within one unit; across units it
+  serves the value with no quantity (`hh-crop-sale-two-units`, Nigeria's ruling B on
+  GH #843).  All 26 household-crops priced here and not there are that case (measured,
+  `scripts-cdb/s6_w5.py`, step `cdb-s6-w5`): `crop_production` serves each one's value,
+  and its quantity is withheld by ruling.  For example, household 040310088800903005's
+  Coffee is three lines, 2 Quintal for 10,000 Birr, 55 Kg for 5,500 and 9 Kunna for 2,500.
+  `crop_production` serves 18,000 Birr with no quantity.  So `crop_production` drops no
+  sale, this table reads nothing it should not, and no issue or fix follows.  W3's 3
+  differing cells were not examined.
 - No use is newly valued, and none loses a value.
 
 **The catch-all units are in effect.**  Uses in `Autre` (Mali), `Autre` / `Autres (à
@@ -1444,8 +1518,8 @@ préciser)` (Burkina) and `Other (Specify)` (Ethiopia) are no longer priced per 
   "other unit" to `unit_catch_all_no_kg`: Mali 45, Burkina 883, Ethiopia 248.
 - Ethiopia W2's 239 catch-all uses carry kilograms and are still priced per kilogram.
 
-**Review: price-implied kilograms move 3,157 already-valued rows to another rung, and the
-value changes on 1,951 of them.**  A
+**Price-implied kilograms open the per-kilogram rungs, by ruling (@ligon, 2026-12-22).**
+3,157 already-valued rows move to another rung, and the value changes on 1,951 of them.  A
 use with kilograms becomes eligible for the per-kilogram rungs.  The ruled order (Q4) puts
 the household's own price per kilogram before a median per unit, and a 10-sale median per
 kilogram before a thin median per unit.
@@ -1463,9 +1537,8 @@ kilogram before a thin median per unit.
   double, so the total rises 64%.
 - In Ethiopia the median ratio is 1.00 in W3 and W4 and 0.88 in W5.
 
-This is the ruled order, built as ruled.  The alternative is to let price-implied kilograms
-serve kilograms only and never open a per-kilogram rung, which would leave these rows on
-their per-unit values.  That is not built.
+The maintainer kept this as built against the alternative, kilograms only (never opening a
+per-kilogram rung, which would have left these rows on their per-unit values).
 
 **Shipped factors (Q8-1).**  `crop_disposition(valuation='sale_price',
 shipped_factors=table)` takes a table as `harvest_kg(shipped_factors=)` does.  The gate
@@ -1547,14 +1620,14 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 `crop_disposition.EHCVM2_USES`) and to the served `(t, use)`.
 
 **Cache.**
-- Against GitHub development `b2b59c8f1`: 51 of 563 `_table_cache_hash` move (Mali 25,
-  Burkina 26, every table of each) and 51 of 2,365 `Wave._input_hash`.  0 of 47
-  `build_transforms_fingerprint` and 0 of 38 `framework_imports_fingerprint`.  This is the
-  two harvest columns in Mali's and Burkina's 2021-22 `mapping.py`, which Q7 (a) accepted.
+- Against GitHub development `dec18ef52`, at `69e4d0475`: 53 of 571 `_table_cache_hash`
+  move, Mali 26 and Burkina 27, every table of each (#2262 added `consumption` to both).
+  53 of 2,390 `Wave._input_hash` move.  0 of 47 `build_transforms_fingerprint` and 0 of 38
+  `framework_imports_fingerprint`.  This is the two harvest columns in Mali's and Burkina's
+  2021-22 `mapping.py`, which Q7 (a) accepted.  Nothing else moves.
 - Everything else (Site Q, the uses record, the valuation, `shipped_factors=`, the section
   12 donors, Q8-5 and price-implied kilograms) moves nothing: 0 / 0 / 0 / 0 at `2ad14d193`
-  against this branch's merge of `b2b59c8f1`.  At `48965d190` the probe against `b2b59c8f1`
-  is still 51 / 51 / 0 / 0; later commits touch only the ledger.
+  against this branch's merge of `b2b59c8f1`.
 - Cold, every other Mali, Burkina and Ethiopia table is frame-equal to base.
 
 **Tests.**  `tests/test_gh2015_crop_valuation.py`, `tests/test_gh2263_crop_disposition_site_q.py`
@@ -1599,9 +1672,7 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
     of Q3 (a)); Mali and Burkina refuse it (63 and 753 uses).
   - The reference sales are the valuation's donors less the F4 sales.
   - A sale never takes price-implied kilograms.
-  - They open the per-kilogram rungs, which moves 3,157 already-valued rows to another rung
-    and changes the value of 1,951 (the
-    review section above).
+  - That they open the per-kilogram rungs was the fourth; it is now ruled (above).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

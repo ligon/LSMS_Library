@@ -7024,7 +7024,14 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     =crop_production= offers none (its rows there are all on =none=).  16 of the 19 are W5.
     The two tables count different sales in those cells.  In W5 this table has 2,742 priced
     sale rows on 2,596 household-crops, =crop_production= 2,587 on 2,570; all 2,570 are
-    shared, and 26 are only here (Coffee 8, Avocado 5, ...).  Why is not established.
+    shared, and 26 are only here (Coffee 8, Avocado 5, ...).  Both are right at their own
+    grain.  W5 §11 has one sale line per harvest line (=harvestedcrop_id=), each in its
+    own unit; this table keeps every line, and =crop_production= serves one sale per
+    (holder, crop), summing the Birr and, across units, serving no quantity
+    (=hh-crop-sale-two-units=, Nigeria's ruling B).  All 26 are that case: e.g. household
+    040310088800903005's Coffee is 2 Quintal for 10,000 Birr, 55 Kg for 5,500 and 9 Kunna
+    for 2,500, served there as 18,000 Birr with no quantity.  W3's 3 differing cells were
+    not examined.
   - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
     ruled order puts a 10-sale median per kilogram before a thin median per unit, and the
     household's own price per kilogram before a median per unit.  Valued uses that move,
