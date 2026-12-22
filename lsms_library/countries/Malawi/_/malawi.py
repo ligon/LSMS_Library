@@ -1229,13 +1229,24 @@ def p_condition_labels(path):
     return {int(code): str(label).strip() for code, label in cats[P_CONDITION_NATIVE].items()}
 
 
+def _condition_word(label):
+    """The served word for one ``ag_p09_1`` value label: the file's word in upper case, so
+    the 2016-17 cross-section's ``fresh`` / ``dry`` and every other file's ``FRESH`` /
+    ``DRY`` are one value; ``None`` for the not-applicable code, a skip and not a condition
+    (ruling @ligon 2026-12-21, GH #2193)."""
+    word = str(label).strip().upper()
+    return None if word.rstrip('.').strip() == 'NOT APPLICABLE' else word
+
+
 def _native_conditions(raw, labels, source):
     """``condition_native``: a recorded ``ag_p09_1`` code as its own label; a blank is NA.
 
-    Refuses a code the file does not label, and a file that labels none: a code is served
-    only as the file's own word for it, never as a code (GH #2193)."""
+    The label is the file's own word, upper-cased; the not-applicable code is NA
+    (:func:`_condition_word`).  Refuses a code the file does not label, and a file that
+    labels none: a code is served only as the file's own word for it, never as a code
+    (GH #2193)."""
     codes = pd.to_numeric(raw, errors='raise').astype('Float64')
-    labels = {int(k): str(v).strip() for k, v in labels.items()} if labels else labels
+    labels = {int(k): _condition_word(v) for k, v in labels.items()} if labels else labels
     held = codes.dropna()
     if len(held) and not labels:
         raise ValueError(f'{source}: {raw.name} is answered but the file labels none of it')

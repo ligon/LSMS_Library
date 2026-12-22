@@ -435,7 +435,7 @@ if wave == '2024-25':
     added|={'UNKNOWN_CROP','crop_source_fingerprint'}
     # GH #2193 (2026-12-21): Module P's fresh / dry answer, ag_p09_1, read into the
     # condition_native column.  Read only by _harvest_block and the crop callers above.
-    added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions'}
+    added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions','_condition_word'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

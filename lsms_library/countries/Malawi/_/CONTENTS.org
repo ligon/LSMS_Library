@@ -2093,36 +2093,52 @@ APPLICABLE.= everywhere.  Every answered line has a positive =ag_p09a=:
 | 2024-25 | =Panel/ag_mod_p_24=         |    1,385 |   1,181 |    86 |   118 |   538 |
 
 The triage's 2016-17 counts (2,989 and 767) are smaller by 22 and 31.  Those are the answered
-blank-code harvests that GH #2195 (below) serves as =unknown_crop=; 53 of its 54 rows carry an
-answer.
+blank-code harvests that GH #2195 (below) serves as =unknown_crop=; 51 of its 54 rows answer
+=FRESH= or =DRY= (42 and 9), and 2 more answer not applicable, served NA.
 
 *What changed.*  The answer is served in the =condition_native= column (=optional=, =str=,
 the GH #1436 shape in =lsms_library/data_info.yml=).  Each value is the file's own value label
-for the code, stripped of spaces, so the 2016-17 cross-section serves =fresh= and its panel
-serves =FRESH=.  =NOT APPLICABLE.= is a recorded answer and is served as recorded.  A blank
-answer is NA, and so is every row of 2010-11 and 2013-14, every Module G row and every
+for the code, stripped of spaces and upper-cased (=malawi._condition_word=), so every file
+serves =FRESH= / =DRY=.  The not-applicable code is a skip, not a condition, and is NA.  A
+blank answer is NA, and so is every row of 2010-11 and 2013-14, every Module G row and every
 Farm-level sale row.  A code the file does not label is refused, never served as a code.
 The =condition= level is unchanged: Module P rows keep =unknown_condition=.
+
+*Ruled* (@ligon 2026-12-21, after the first cut served every label as the file spelt it):
+code 3 =NOT APPLICABLE.= is served NA, and case is folded so =fresh= and =FRESH= are one
+value.  The case chosen is UPPER: five of the six files, the newest round included, spell it
+so, and it changes only the 2016-17 cross-section's words.  The words themselves do not
+change.  Measured cold against the first cut (=c762f6416=): only =condition_native= moves,
+on 410 rows in 2016-17, 332 in 2019-20 and 718 in 2024-25 (=NOT APPLICABLE.= -> NA), and on
+the 2016-17 cross-section's 2,341 =fresh= -> =FRESH= and 348 =dry= -> =DRY=.  Every other
+column, the index and the 197,008 rows are unchanged.
 
 A served row sums the P lines that share its key (GH #637 A).  It carries the answer only
 where all of those lines record the same one.  Lines that disagree, or an answer beside a
 blank, serve NA, counted in =attrs['condition_native_mixed']= (for 2024-25, inside
 =attrs['perennial_crop_production']=).  There is 1 such group (2 lines) in 2016-17, 2
-(4 lines) in 2019-20 and 1 (2 lines) in 2024-25, all with differing answers.  In 2024-25 the
-panel file's lines for shared refreshment households are not read, because the wave serves
-their IHS6 interview.  So 895 of the panel's 1,385 answers are read (1,230 of its 1,923
-lines), and 7,625 answered lines reach the build.
+(4 lines) in 2019-20 and 1 (2 lines) in 2024-25.  The two in 2019-20 record =FRESH= beside
+=DRY=; the 2016-17 and 2024-25 groups record an answer beside a not-applicable line, which
+since the ruling below is an answer beside a blank (=groups_answer_and_blank= 1, where it was
+=groups_answers_differ= 1).  In 2024-25 the panel file's lines for shared refreshment
+households are not read, because the wave serves their IHS6 interview.  So 840 of the
+panel's 1,267 =FRESH= / =DRY= answers are read (from 1,230 of its 1,923 lines), and 6,905
+answered lines reach the build (6,065 cross-section, 840 panel).
 
-*Measured* cold in private roots (=3503da60c=, then this change).  =crop_production= keeps
-its 197,008 rows and its index.  Every other column is frame-equal, and only
-=condition_native= is added.  Rows that gain an answer: 3,800 in 2016-17, 8,426 in 2019-20
-and 7,605 in 2024-25.  All are perennial plot rows.  Served answers by label:
+*Measured* cold in private roots (=3503da60c=, then this change with the ruling).
+=crop_production= keeps its 197,008 rows and its index.  Every other column is frame-equal,
+and only =condition_native= is added.  Rows that carry an answer: 3,390 in 2016-17, 8,094 in
+2019-20 and 6,887 in 2024-25.  All are perennial plot rows.  Served answers:
 
-| wave    | fresh | FRESH |  dry |  DRY | NOT APPLICABLE. |
-|---------+-------+-------+------+------+-----------------|
-| 2016-17 | 2,341 |   649 |  348 |   52 |             410 |
-| 2019-20 |       | 7,366 |      |  728 |             332 |
-| 2024-25 |       | 6,432 |      |  455 |             718 |
+| wave    | FRESH |  DRY | NA on a perennial plot row (blank, not applicable, or disagreeing lines) |
+|---------+-------+------+---------------------------------------------------------------------------|
+| 2016-17 | 2,990 |  400 |                                                                      1,577 |
+| 2019-20 | 7,366 |  728 |                                                                      1,316 |
+| 2024-25 | 6,432 |  455 |                                                                      2,706 |
+
+The groups whose lines disagree (above) were counted before the ruling.  A group holding an
+answer and a not-applicable line now counts under "answer beside a blank"; it was NA before
+and is NA now.
 
 * 2026-12-21 -- crop_production: a positive harvest with no crop code is =unknown_crop= (GH #2195)
 

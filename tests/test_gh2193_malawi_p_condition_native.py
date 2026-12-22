@@ -1,9 +1,11 @@
 """GH #2193, Malawi: Module P's FRESH / DRY answer is served in ``condition_native``.
 
-IHS4/IHS5 Module P asks ``ag_p09_1`` "What was the condition of [TREE/PERM CROP]?" (1 FRESH,
+IHS4-IHS6 Module P asks ``ag_p09_1`` "What was the condition of [TREE/PERM CROP]?" (1 FRESH,
 2 DRY, 3 NOT APPLICABLE).  It is read into the ``condition_native`` column as the file's own
-label (the GH #1436 shape, ``lsms_library/data_info.yml``); the ``condition`` level stays
-``unknown_condition`` on every P row, and keys, quantities and sale attachment do not move.
+word, upper-cased (the GH #1436 shape, ``lsms_library/data_info.yml``); the ``condition``
+level stays ``unknown_condition`` on every P row, and keys, quantities and sale attachment do
+not move.  Ruling @ligon 2026-12-21: the 2016-17 cross-section's ``fresh`` / ``dry`` and every
+other file's ``FRESH`` / ``DRY`` are one value, and the not-applicable code is a skip, NA.
 A blank answer, a Module G row, a Farm-level sale row and a wave that did not ask (2010-11,
 2013-14) are NA.  A summed line group whose lines do not all state one answer is NA, counted.
 
@@ -51,13 +53,19 @@ class TestBlock:
 
     def test_each_answer_is_the_file_s_label(self, mw):
         got = _block(mw, [1, 2, 3, None])
-        assert got['condition_native'].tolist()[:3] == ['FRESH', 'DRY', 'NOT APPLICABLE.']
-        assert pd.isna(got['condition_native'].iloc[3])
+        assert got['condition_native'].tolist()[:2] == ['FRESH', 'DRY']
+        assert got['condition_native'].iloc[2:].isna().all()
         assert got['condition'].eq('unknown_condition').all()
 
-    def test_the_file_s_own_spelling_is_kept(self, mw):
-        got = _block(mw, [1, 2], labels={1: ' fresh', 2: 'dry '})
-        assert got['condition_native'].tolist() == ['fresh', 'dry']
+    def test_case_is_folded_to_upper(self, mw):
+        got = _block(mw, [1, 2], labels={1: ' fresh', 2: 'dry ', 3: 'NOT APPLICABLE.'})
+        assert got['condition_native'].tolist() == ['FRESH', 'DRY']
+
+    def test_not_applicable_is_a_skip(self, mw):
+        for spelling in ('NOT APPLICABLE.', ' not applicable ', 'Not Applicable'):
+            got = _block(mw, [3, 1], labels={1: 'FRESH', 2: 'DRY', 3: spelling})
+            assert pd.isna(got['condition_native'].iloc[0])
+            assert got['condition_native'].iloc[1] == 'FRESH'
 
     def test_a_wave_that_did_not_ask_is_na(self, mw):
         got = _block(mw, [1, 2], asked=False)
@@ -117,6 +125,12 @@ ASKED = [
 NOT_ASKED = [('2010-11', 'Full_Sample/Agriculture/ag_mod_p.dta'), ('2013-14', 'AG_MOD_P_13.dta')]
 
 
+def _served_words(decoded):
+    """The ruling restated on a decoded label column: upper case; not applicable is NA."""
+    word = decoded.astype('string').str.strip().str.upper()
+    return word.mask(word.str.rstrip('.').str.strip().eq('NOT APPLICABLE'), pd.NA)
+
+
 @pytest.mark.requires_s3
 class TestOracle:
 
@@ -126,7 +140,7 @@ class TestOracle:
         codes = get_dataframe(str(path), convert_categoricals=False)['ag_p09_1']
         decoded = get_dataframe(str(path), convert_categoricals=True)['ag_p09_1']
         got = mw._native_conditions(codes, mw.p_condition_labels(path), 'oracle')
-        want = decoded.astype('string').str.strip().where(codes.notna(), pd.NA)
+        want = _served_words(decoded).where(codes.notna(), pd.NA)
         assert got.isna().equals(want.isna())
         assert (got.dropna() == want.dropna()).all()
         assert got.notna().sum() > 0
@@ -153,11 +167,11 @@ class TestOracle:
             if w != wave:
                 continue
             raw = get_dataframe(str(ROOT / w / 'Data' / name), convert_categoricals=True)
-            state = raw['ag_p09_1'].astype('string').str.strip()
+            state = _served_words(raw['ag_p09_1'])
             labels |= set(state.dropna())
             answered += int(state.notna().sum())
         got = rows.loc[p, 'condition_native'].dropna()
-        assert set(got) <= labels
+        assert set(got) <= labels == {'FRESH', 'DRY'}
         # Summing lines and a blank crop code can only lower the count, never raise it.
         assert 0.9 * answered < len(got) <= answered
 

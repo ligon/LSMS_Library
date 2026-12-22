@@ -371,10 +371,11 @@ Data Scheme:
     # collapsed key on every one of the 66,768 rows both can serve.
     crop_variety: str
     # condition_native (GH #2193, the GH #1436 shape): IHS4-IHS6 Module P's own
-    # FRESH / DRY answer, ag_p09_1, as the file labels it.  A COLUMN; the
-    # `condition` level stays unknown_condition on every P row.  NA on a Module G
-    # row, a blank answer, a summed line group whose lines differ, and in
-    # 2010-11 and 2013-14, whose P files do not ask.
+    # FRESH / DRY answer, ag_p09_1, as the file labels it, upper-cased.  A COLUMN;
+    # the `condition` level stays unknown_condition on every P row.  NA on a
+    # Module G row, a blank answer, the not-applicable code (a skip; ruling
+    # 2026-12-21), a summed line group whose lines differ, and in 2010-11 and
+    # 2013-14, whose P files do not ask.
     condition_native:
       type: str
       optional: true
