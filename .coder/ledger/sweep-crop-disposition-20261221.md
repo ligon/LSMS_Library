@@ -280,26 +280,27 @@ bisect target for Ethiopia `crop_disposition`.
   `test_derivations`, `test_partial_input_plots` config tier, 494 passed. The coverage
   matrix gains a `crop_disposition` column (other countries `undeclared`);
   `.coder/coverage/latest.csv` is not regenerated here.
+- `cdb-fin` at `e4c5c41ee` (final code head): `test_crop_disposition.py` (both tiers),
+  `test_gh846_tanzania_food_price_capability`, `test_nonfood_expenditures_schema`,
+  `test_capability`, `test_feature_vocabulary`: **122 passed, 1 skipped, 0 failed**.
 
-**Merge-tree** (`git merge-tree --write-tree`, head `d4e3319ca`, every `origin/sweep/*`
-branch ahead of the merge base that touches Mali, Burkina, Ethiopia, `data_info.yml` or
-this lane's files):
-- clean: github/development, merged in at `175a584de` (`386659e7c`, PR #2223:
-  `transformations.py`, docs, tests; no file of this branch),
-  `agw-ehcvm-malawi-20261221` (`a8401c8e3`: #2203 only; the #2202 withhold has not
-  landed there, and its Burkina 2018-19 edits touch nothing this table reads),
-  `agw-docs`, `agw-nigeria-niger`, `agw-uganda`, `ehcvm-b`, `ethiopia-followup`,
-  `framework-small`, `mali-sex-2168`, `plot-labor-keys`, `tanzania-nps-plots`.
-- Re-run at `b52bff6d1` (after merging development `386659e7c`): `agw-ehcvm-malawi`,
-  `ethiopia-followup`, `missing-code-decisions` (now clean), `mali-sex-2168` clean;
-  `crop-kg-20261221` conflicts in Burkina CONTENTS.org here, and in AGENTS.md and
-  Ethiopia CONTENTS.org against development itself (not this branch);
-  `framework-g13-fix-20261221` in Burkina CONTENTS.org.
-- conflict at `d4e3319ca`, all end-of-file appends to a CONTENTS.org (keep both entries):
-  `crop-kg-20261221` (Mali, Burkina), `framework-20261220`, `framework-g123-20261220`,
-  `framework-g13-fix-20261221` (Burkina), `missing-code-decisions-20261221` (Mali).
-- `followups-20261219`, `review-followups-20261219` conflict only in files this branch
-  does not touch (AGENTS.md, docs, Uganda CONTENTS, a metrology test).
+**Merge-tree at the final head** (`git merge-tree --write-tree`, head `e4c5c41ee`, which
+contains GitHub development `386659e7c`; every `origin/sweep/*` branch ahead of its
+merge base that touches Mali, Burkina, Ethiopia, `data_info.yml` or this lane's files):
+- clean: `agw-docs`, `agw-ehcvm-malawi` (`a8401c8e3`: #2203 only; the #2202 withhold
+  has not landed there, and its Burkina 2018-19 edits touch nothing this table reads),
+  `agw-nigeria-niger`, `agw-participation-note`, `agw-uganda`, `ehcvm-b`,
+  `ethiopia-followup`, `framework-small`, `mali-sex-2168`, `missing-code-decisions`,
+  `plot-labor-keys`, `tanzania-nps-plots`.
+- conflict, this branch's doing, each trivial:
+  - `agw-consumption-20261221`: `data_info.yml` `Feature Vocabulary`, both branches add
+    an entry after `community_prices` (`consumption`, `crop_disposition`): keep both.
+  - `framework-20261220`, `framework-g123-20261220`, `framework-g13-fix-20261221`:
+    Burkina CONTENTS.org, two end-of-file appends: keep both.
+  - `crop-kg-20261221`: Burkina and Mali CONTENTS.org end-of-file appends (keep both);
+    its AGENTS.md and Ethiopia CONTENTS.org conflicts are with development itself.
+- `followups-20261219`, `review-followups-20261219` conflict with development itself,
+  in files this branch does not touch.
 
 ---
 ### Draft PR body (unposted)

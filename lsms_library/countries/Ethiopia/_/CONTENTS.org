@@ -6314,7 +6314,9 @@ table and unit cleaner are read from it by name.
   parcel or field, and tree, fruit and root crops are in section 12 in W1-W3
   (not read here).  The coordinate is crop_production's Farm-level one,
   =production_obs = reported:s11:<holder>:<code>=.  A key repeats on 150 W2,
-  2 W3, 12 W4 and 666 W5 lines (never an exact repeat); those take =:<line>=,
+  2 W3, 12 W4 and 666 W5 lines (never an exact repeat; this counts every line,
+  where "W5 §11 lists 84 (holder, crop) pairs twice" in the GH #1457 entry above
+  is counted among sales); those take =:<line>=,
   the wave's line id (W4/W5 =harvestedcrop_id=) where it tells them apart,
   else =#<k>=, the line's order among its repeats (W2 always; W3's =obs=
   repeats within a key).
