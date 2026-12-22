@@ -29,13 +29,22 @@ W = "2019-20"
 KEY = "Testland::crop_production::sale-value-from-neighbours"
 
 
-#: Every crop_production key touching Value_sold, read 2026-12-21.  None
-#: estimates the amount from other households.  Malawi's sale-basis-* and
-#: contradiction-price-* keys use other households' prices to choose which
-#: harvest row and which basis a sale attaches to; the amount stays the
-#: seller's own.  The two that OVERRULE the sale's own basis are classified in
-#: ``_fit_sales.SALE_DONOR_CLASSES`` (Q2210-3, ruling 2026-12-21) and are not
-#: listed here.
+#: Every crop_production key touching a column the sale fit reads
+#: (Quantity_sold, Value_sold, Unit_sold, Condition_sold), read 2026-12-21.
+#: None estimates a sale's amount from other households.  Malawi's
+#: sale-basis-* and contradiction-price-* keys use other households' prices to
+#: choose which harvest row and which basis a sale attaches to; the amount
+#: stays the seller's own.  The two that OVERRULE the sale's own basis are
+#: classified in ``_fit_sales.SALE_DONOR_CLASSES`` (Q2210-3, ruling
+#: 2026-12-21) and are not listed here.
+#:
+#: The last four are registered by the Ethiopia follow-up (issue 1959, branch
+#: sweep/ethiopia-followup-20261221), listed here so either merge order
+#: passes.  Each serves the seller's own answer: KILOS + GRAMS / 1000 of the
+#: same answer; BIRR + DECIMAL / 100 of the same answer; the sale's own
+#: quantity in the sale's own unit, which Unit_sold names (nothing converted);
+#: a recorded Q7 = 0 served as 0 kg beside a positive value (a report, never
+#: an observation: the fit admits only a positive quantity and value).
 REVIEWED_OWN_SALE_KEYS = frozenset({
     "Benin::crop_production::hh-crop-sale-single-row",
     "Burkina_Faso::crop_production::hh-crop-sale-single-row",
@@ -62,7 +71,16 @@ REVIEWED_OWN_SALE_KEYS = frozenset({
     "Nigeria::crop_production::hh-crop-sale-two-units",
     "Tanzania::crop_production::hh-crop-sale-single-row",
     "Togo::crop_production::hh-crop-sale-single-row",
+    "Ethiopia::crop_production::kilos-plus-grams",
+    "Ethiopia::crop_production::birr-plus-decimal",
+    "Ethiopia::crop_production::sale-quantity-in-sale-unit",
+    "Ethiopia::crop_production::sect12-q7-zero-sold",
 })
+
+#: The columns the sale fit reads from a row.  A key touching any of them is
+#: reviewed above (the scan used to read Value_sold alone; widened 2026-12-21,
+#: when it added no key on development and the three Ethiopia keys above).
+SALE_COLUMNS = {"Quantity_sold", "Value_sold", "Unit_sold", "Condition_sold"}
 
 
 def _row(i, crop, u, *, plot="p1", q=5.0, sold=np.nan, value=np.nan, unit_sold=None,
@@ -371,19 +389,20 @@ def test_a_supplied_eligible_governs(monkeypatch):
 
 
 def test_every_registered_crop_sale_key_is_reviewed():
-    """No crop_production key whose columns include Value_sold estimates the
-    value from other households today (reviewed 2026-12-21: each attaches,
-    windows, sums or denominates the household's own answer).  A new such key
+    """No crop_production key touching a sale column estimates a sale from
+    other households today (reviewed 2026-12-21: each attaches, windows, sums,
+    denominates or reads in full the household's own answer).  A new such key
     fails here until it is reviewed, and classified in
-    ``transformations.PURCHASE_GAP_DONOR_CLASSES`` if it is not the seller's
-    own evidence."""
+    ``transformations.PURCHASE_GAP_DONOR_CLASSES`` (or, for this fit only,
+    ``_fit_sales.SALE_DONOR_CLASSES``) if it is not the seller's own
+    evidence."""
     import yaml
     from lsms_library.paths import countries_root
     found = set()
     for path in sorted(countries_root().glob("*/_/derivations.yml")):
         for key, entry in (yaml.safe_load(path.read_text()) or {}).items():
             if ("::crop_production::" in str(key) and isinstance(entry, dict)
-                    and "Value_sold" in (entry.get("columns") or [])):
+                    and SALE_COLUMNS & set(entry.get("columns") or [])):
                 found.add(str(key))
     assert found, "no crop sale key found: the scan is broken"
     unreviewed = {k for k in found - REVIEWED_OWN_SALE_KEYS - set(SALE_DONOR_CLASSES)
