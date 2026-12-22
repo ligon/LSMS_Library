@@ -115,6 +115,7 @@ MANIFEST = [
     ('Nigeria', '2012-13/Data/sect7b_plantingw2.csv', 's7bq3a', {999: 5}),
     ('Nigeria', '2012-13/Data/sect7b_plantingw2.csv', 's7bq6a', {999: 2}),
     ('Nigeria', '2012-13/Data/sect7b_plantingw2.csv', 's7bq7a', {999: 2}),
+    ('Nigeria', '2010-11/Data/sect82_plantingw1.csv', 's8q4', {999: 1}),
     ('Tanzania', '2008-15/Data/upd4_hh_v.dta', 'hv_10', {77: 1}),
     ('Tanzania', '2008-15/Data/upd4_hh_j1.dta', 'hj_04', {999: 1}),
     ('Guatemala', '2000/Data/ECV17E14.DTA', 'p14a05', {999999: 138}),

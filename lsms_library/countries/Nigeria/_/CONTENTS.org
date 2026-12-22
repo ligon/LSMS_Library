@@ -6586,6 +6586,7 @@ file (=_/missing_codes.yml=):
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq6a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq7a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
+| =2010-11/Data/sect82_plantingw1.csv= | =s8q4= | 999 | =nonfood_expenditures.Expenditure= | 2010Q3 | 1 |
 
 - =plot_inputs= 2010Q3 =Quantity= reads two channels (=s11dq8= free, =s11dq15=
   purchased) and 2012Q3 two (=s11eq6a=, =s11eq18a=); each is decoded where it
@@ -6598,12 +6599,21 @@ file (=_/missing_codes.yml=):
 - The kilogram factors move with the decoded food rows, which were evidence for
   the price-ratio inference: at head 1,271 =food_prices= and 1,296
   =food_quantities= rows change value (=Bread= per =piece=: 0.900 -> 0.905 kg).
-- NOT decoded: 2010Q3 =nonfood_expenditures= 999 (=s8q4= of
-  =sect82_plantingw1.csv=, rank 211).  =2010-11/_/nonfood_expenditures.py= reads
-  that file through the countries-root path =Nigeria/2010-11/Data/...=, which
-  the decode keys as =2010-11/_/Nigeria/2010-11/Data/sect82_plantingw1.csv=, so
-  no decision on the source file reaches the read.  Waiting for the maintainer
-  (ledger §6).
+- 2010Q3 =nonfood_expenditures= 999 (=s8q4= of =sect82_plantingw1.csv=, rank
+  211; household 260004, item 312) was unreachable: =2010-11/_/nonfood_expenditures.py=
+  read its ten files through countries-root paths (=Nigeria/2010-11/Data/...=),
+  which the decode keys as =2010-11/_/Nigeria/2010-11/Data/...=, so no decision on
+  a source file reached the read.  On the maintainer's ruling of 2026-12-21 the
+  script reads them through =../Data/=, as other scripts do, and the decision
+  ships.  The decoded amount is NA, and this table is sparse (an NA amount has no
+  row: the script's =dropna()=), so the row (2010Q3, 260004, item 312) leaves the
+  table.  The other three waves' =nonfood_expenditures.py=
+  (2012-13, 2015-16, 2018-19) still read countries-root paths beside checked
+  =../Data/= declarations (GH #1288), so a decision on one of their source files
+  would not reach the table either; none is shipped.
+- The =s8q4= 999 reads as an amount: the other 1,019 positive =s8q4= amounts of
+  item 312 run 5 to 12,000 naira (median 350), and 20% of them are 999 or more.
+  Decoded as ruled.
 
 * 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
 
