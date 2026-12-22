@@ -1722,12 +1722,21 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   sums the three groups' wages with blanks read as 0 and serves NA only where no
   group recorded a wage.  Measured at head: the one 9,999 is its plot's only
   recorded wage, so it is served NA (ledger =sweep-missing-code-decisions-20261221=).
-- NOT decoded, waiting for the maintainer: =s16dq05a= 9,999 (sold quantity, 2
-  cells, rank 45).  It is also an operand of the harvest-from-dispositions sum,
-  which counts positive dispositions only.  Decoded, it let the derivation fire
-  on the household-crop's other dispositions: 139005 =Ananas= went from no
-  harvest to a served 9,999 Kg, a second 9,999 in another =s16d= disposition
-  that the census had not queued because it was not served.
+- =s16d= dispositions, maintainer ruling 2026-12-21 (ledger §6 item 2, "decode
+  them and refuse partial totals"): =s16dq05a= 9,999 (sold quantity, 2 cells,
+  rank 45) and =s16dq02a= 9,999 (consumed quantity, 1 cell, the variable's
+  maximum) are decoded.  The second is the operand that, when only =s16dq05a=
+  was decoded, let the harvest-from-dispositions sum serve 139005 =Ananas= a
+  9,999 Kg harvest (=s16dq02a= 9,999 Kg beside =s16dq05a= 9,999 Tonne); the census
+  had not queued it because it was not served.  =ehcvm.harvest_totals= now
+  refuses a pair with a decoded operand (the column =coded_operand=, marked in
+  =2021-22/_/mapping.py= =coded_operands= from the decode of the stored values,
+  so =derivation_inputs= lists the same pairs) and counts it in =attrs=.  Measured
+  cold, base against head: 2 records with a decoded operand, 0 pairs refused
+  (the pineapple has no positive disposition left; 503124 =Maïs en grain= is held
+  out by the rule's other conditions); 5,237 derived rows before and after;
+  the 2 sales keep their value and serve =Quantity_sold= NA.  The count reaches
+  the wave parquet's =attrs=, not the Country API's (the wave concat drops it).
 
 * 2026-12-18 -- =plot_features= refuses a declared wave with no parquet (GH #1736)
 

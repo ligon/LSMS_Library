@@ -298,6 +298,21 @@ Benin::crop_production::harvest-from-dispositions:
         fold to different `condition` tokens, 130,580 of the 45,285,173 kg on metric-named units,
         0.3%.  They are served under `unknown_condition`, and nothing is held out.
       basis: modelling-choice
+    - text: >-
+        a pair with a decoded operand gets no total.  s16dq02a and s16dq05a = 9999 are
+        decoded at the read (_/missing_codes.yml, tier B; GH #2161), on 2 records: 139005
+        pineapple (s16dq02a 9999 Kg, s16dq05a 9999 Tonne) and 503124 maize (s16dq05a).  The
+        sum of the remaining dispositions would leave out a part the household reported, so
+        ehcvm.harvest_totals refuses such a pair and counts it in
+        attrs['harvest_from_dispositions_refused'] (records_with_decoded_operand 2, refused
+        0: the pineapple has no positive disposition left, and the maize is held out by the
+        rule's other conditions).  Derived rows 5,237 before and after (measured cold, base
+        ca9424412 against the branch head).
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); Benin/_/CONTENTS.org, '2026-12-21 --
+        Code-shaped values decoded under GH #2161'
       evidence: ruling @ligon 2026-11-04, option (b) of GH #1437, for Mali and Burkina Faso; variables s16dq02c, s16dq03c, s16dq05d, s16dq13c
     - text: >-
         the sum is as good as its lines, and it inherits the file's large values.  It is not
