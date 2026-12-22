@@ -232,7 +232,7 @@ break an unpack), the attrs.  Config-tier suite (`-m "not requires_s3"`,
   attached only to its own table), 1 `test_no_hashed_build_input_is_untracked`
   (the patch's files were untracked in that clone; passes on committed
   trees, `agwp-renew`);
-- at the final code head `b08d6f0ee` (`agwp-suite2`): SUITE_RESULT;
+- at the final code head `b08d6f0ee` (`agwp-suite2`): 21,121 passed, 43 skipped, 5 xfailed, 0 failed (1 h 36 min);
 - the tests that enrol a declared table by parametrization, collected with
   `-k farm_participation` and no marker filter at `bd9d53f5d` (15 besides
   this table's own: `test_feature::test_column_table_has_countries`,
@@ -314,7 +314,7 @@ Adds the cross-country table `farm_participation` designed in
   562, measured).  Ruling requested (ledger §6 question 10).
 - Tests: 55 (all six states, the bridge, copies, disagreements, attrs,
   registration both ways, the note's counts); 20 of 20 mutants killed;
-  config-tier suite: see the ledger.
+  config-tier suite 21,121 passed, 0 failed.
 - CONTENTS for the three countries (citing PR #2233 for GH #2185 / #2186)
   and the note's as-built corrections.
 
