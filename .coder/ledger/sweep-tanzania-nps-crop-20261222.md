@@ -1154,6 +1154,22 @@ raw files.
   passed. Both mutants passed the credential-free tier before (review
   `mut-unit.txt`).
 
+**Verification at `e1015a2f6`** (the commit with the fixes; the next one is
+this ledger only).
+- `git diff 1def960b5 e1015a2f6` touches three files: this ledger,
+  `Tanzania/_/CONTENTS.org` (not a build input) and
+  `tests/test_gh2097_tanzania_nps_crop_production.py` (the two F4 tests and
+  the `_round1_frames` helper). No library or config file.
+- Hash probe at `e1015a2f6` (`hfin2`) against `1def960b5` (`hb1d`): 0 of 563
+  table, 0 of 2,365 wave, 0 of 47 `btf`, 0 of 38 `fwimp`. Against
+  development `e4b80dc3b`: 27 of 563 and 162 of 2,365, all Tanzania; 0 `btf`;
+  1 `fwimp` (Tanzania), as the PR body's cost line says.
+- Touched test files, credentialed (`tzcrop-f4fin`): the crop file and the
+  three reverted token files, 127 passed, 2 skipped (cache gates). The crop
+  file credential-free at the committed head and under each mutant
+  (`tzcrop-f4b`): 16 passed / `q3_drop` 1 failed / `q7_nokey` 1 failed; with
+  credentials 25 passed.
+
 ## §7 #2266 status column, crop_production rows (draft, not posted)
 
 | issue | binds | status (stage 2, design) |
