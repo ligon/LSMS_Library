@@ -487,9 +487,11 @@ PLOT_CLASSES = {
     "Mali": {"unfinished": (1623, 332, 577), "mixed": (37, 37, 82)},
     "Burkina_Faso": {"unfinished": (739, 206, 307), "mixed": (22, 22, 38)},
 }
-# Derived rows carrying kilograms (crop_production's harvest kg), which the recipe
-# overwrites too when the caller has them.
-KG_ON_DERIVED = {"Mali": 0, "Burkina_Faso": 1231}
+# (derived rows, of them carrying kilograms: crop_production's harvest kg, which the
+# recipe overwrites too when the caller has them).  Burkina's second pair is after
+# #2202's withhold (sweep/agw-ehcvm-malawi-20261221): its 3 totals leave the derived set,
+# 2 of them with kilograms.
+KG_ON_DERIVED = {"Mali": {(3360, 0)}, "Burkina_Faso": {(3955, 1231), (3952, 1229)}}
 
 
 def _key_counts(series):
@@ -653,7 +655,8 @@ class TestServedEHCVM2:
         assert int((derived & cp["Quantity_sold"].notna()).sum()) in SALES_ON_DERIVED[country]
         # The caller's kilograms go on the same row (the served total kept here, so only
         # Quantity_kg moves, on every derived row).
-        assert int((derived & cp["Quantity_kg"].notna()).sum()) == KG_ON_DERIVED[country]
+        assert (int(derived.sum()), int((derived & cp["Quantity_kg"].notna()).sum())) \
+            in KG_ON_DERIVED[country]
         own = cp.loc[derived, ["t", "i", "crop", "Quantity"]].set_index(["t", "i", "crop"])
         own["Quantity_kg"] = own["Quantity"].astype("float64") * 1000
         moved = _moved_cells(overwrite_derived_total(cp, own), cp)

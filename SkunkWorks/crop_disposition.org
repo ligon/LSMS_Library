@@ -88,7 +88,8 @@ A6 rules Ethiopia's section 11 (#2125) into this table later; the closed vocabul
 | =u_native= | the ORIGINAL unit: the source value label, with the =_autre= free text appended where the label is Autre / Other |
 | =u_source= | =recorded= (the use has its own unit question: EHCVM) or =harvest-record= (UNPS: the record's Q6 unit, by the manual's instruction) |
 | =condition= / =condition_native= | the use's own crop state, through the country's condition fold; NA-bearing, as =Condition_sold= is |
-| =Quantity_kg= | a kilogram total the INSTRUMENT records for this use (only EHCVM-2 sold, =s16dq05c=); otherwise NA |
+| =Quantity_kg= | a kilogram total the INSTRUMENT records for this use (EHCVM-2 sold =s16dq05c=; Ethiopia 2013-14's "Kgs." on each use); a 0 is a weight only beside a recorded 0 quantity (round 2, the coordinator's reading); otherwise NA |
+| =Quantity_g= | Ethiopia W1 / W2's recorded GRAMS box, already inside =Quantity= (KILOS + GRAMS / 1000, ruling Q3 (b)) |
 | =Value= | the sale value, on =sold= rows only |
 | =Percent= | UNPS Q16, the share lost, as reported, on =lost= rows only; =Quantity= is NA there |
 | =Response= | section 3 |
@@ -154,6 +155,9 @@ Ruling Q1 (@ligon 2026-12-21, "apply crop_production's rules"): it is served by 
 functions (Mali =ehcvm_sold_kilograms=; Burkina =derive_sold_kg_estimate=, then =derive_emc_plate_kg=
 for a plate sale with none), under sibling =::crop_disposition::= keys, so it equals =Quantity_sold_kg=.
 The harvest's =survey-kg-estimate= stays with =crop_production=.
+Ethiopia 2013-14 records a "Kgs." beside each use's quantity and unit: a 0 there beside a positive
+quantity or on a blank row is NA, keyed =Ethiopia::crop_disposition::kgs-zero-withheld=, as #1711 treats
+a 0 beside a sale (PR #2237 round 2; counts in Ethiopia CONTENTS.org).
 
 ** Sales: one answer, two views, never added
 
@@ -356,6 +360,7 @@ These rules are documented in CLAUDE.md, not re-measured here.
 
 1. Register =crop_disposition= in canonical =data_info.yml=: the index, the closed =use= vocabulary, the columns, =Response='s vocabulary and =Derivation= optional.
 2. Add Site Q coverage of =Quantity= keyed by =use=, and the =attrs= carrier.
+   Deferred (PR #2237 round 2): both are listed under #2015 in that PR's body, as ledger §6 Q7 and Q6.
 3. Mali 2021-22 and Burkina 2021-22 panel builders (EHCVM-2 =s16d=), reusing =hh_crop_records= and the Burkina 9999 mask.
 4. Tests:
    - I1-I4 against each country's =crop_production=;
@@ -363,6 +368,7 @@ These rules are documented in CLAUDE.md, not re-measured here.
    - that an unknown or masked code is never 0;
    - that mixed plots and unfinished crops are present and not derived.
 5. The overwrite recipe of section 4, documented.
+   Built as a documented, tested helper (=overwrite_derived_total= in =tests/test_crop_disposition.py=).
 
 Then Uganda (seven waves; PART excluded; the use-unit key if ruled).
 Then EHCVM-1 2018-19 and the other six EHCVM-2 countries.
