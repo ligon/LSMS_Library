@@ -89,7 +89,8 @@ parts.append(seed_rows_for_wave(
         dict(qty='s11eq10a', unit='s11eq10b', purchased=False),  # free
         dict(qty='s11eq17a', unit='s11eq17b', purchased=True),   # commercial 1
         dict(qty='s11eq28a', unit='s11eq28b', purchased=True),   # commercial 2
-    ], crop_labels=crop_labels, improved=None))
+    ], crop_labels=crop_labels, improved=None,
+    purchase_screen=sraw['s11eq14']))   # GH #2273: 1 yes / 2 no; blank -> NA
 
 # -- fertilizer (sect11d): leftover/free/comm-1/comm-2, type-per-channel.
 fraw, fdec = _read('../2010-11/Data/Post Planting Wave 1/Agriculture/'
@@ -125,7 +126,8 @@ parts.append(seed_rows_for_wave(
         dict(qty='s11eq10a', unit='s11eq10b', purchased=False),
         dict(qty='s11eq18a', unit='s11eq18b', purchased=True),
         dict(qty='s11eq30a', unit='s11eq30b', purchased=True),
-    ], crop_labels=crop_labels, improved=None))
+    ], crop_labels=crop_labels, improved=None,
+    purchase_screen=sraw['s11eq14']))
 
 fraw, fdec = _read('../2012-13/Data/Post Planting Wave 2/Agriculture/'
                    'sect11d_plantingw2.dta')
@@ -164,7 +166,8 @@ parts.append(seed_rows_for_wave(
         dict(qty='s11eq10a', unit='s11eq10b', purchased=False),
         dict(qty='s11eq18a', unit='s11eq18b', purchased=True),
         dict(qty='s11eq30a', unit='s11eq30b', purchased=True),
-    ], crop_labels=crop_labels, improved=improved))
+    ], crop_labels=crop_labels, improved=improved,
+    purchase_screen=sraw['s11eq14']))
 
 # Fertilizer: post-harvest secta11d.  leftover/free/purch-1/purch-2 +
 # organic.  Organic recorded with its own qty/unit (s11dq37a/b).
@@ -197,7 +200,8 @@ parts = []
 # Seeds: sect11f planting roster (one row per plot-crop).  Quantity
 # planted s11fq3d_1/_2; improved s11fq3b (1 Improved -> True, 2 Local ->
 # False); certified s11fq3aa.  No purchase channel here (the W4/W5 seed
-# acquisition/cost detail lives in sect11e1/e2 at a different grain).
+# acquisition/cost detail lives in sect11e1/e2 at a different grain), so
+# Purchased is NA on every W4/W5 seed row (GH #2273).
 sraw, sdec = _read('../2018-19/Data/sect11f_plantingw4.dta')
 imp = pd.to_numeric(sraw['s11fq3b'], errors='coerce')
 improved = pd.Series(pd.NA, index=sraw.index, dtype='boolean')

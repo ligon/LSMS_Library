@@ -1913,7 +1913,7 @@ def _pick_channel(channels):
 
 
 def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
-                       purchased_idx=None, improved=None):
+                       purchased_idx=None, improved=None, purchase_screen=None):
     """Build item-level seed rows (input='Seed') for one wave.
 
     Parameters
@@ -1929,6 +1929,13 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         their summed quantity is Quantity_purchased and Purchased=True when
         positive.  None -> infer from channel['purchased'].
     improved : Series aligned to df (nullable boolean) | None.
+    purchase_screen : Series aligned to df | None
+        The plot's purchase question (W1-W3 ``s11eq14``, 1 yes / 2 no).
+        Purchased is True on yes or a positive purchased quantity, False on
+        an explicit no, NA on a blank (GH #2273, ruled 2026-12-22, the
+        #1183 rule).  None (W4/W5, no purchase question at this grain):
+        True on a positive purchased quantity, False on a recorded zero, NA
+        where none is recorded.
 
     Returns a DataFrame with columns
         [i, plot, input, crop, Quantity, u, Purchased, Quantity_purchased,
@@ -1963,9 +1970,17 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         pq = pd.Series(pq.values, index=df.index, dtype='Float64')
     else:
         pq = pd.Series(pd.NA, index=df.index, dtype='Float64')
+    # GH #2273: a missing purchased quantity is not an observed "no".  The
+    # old where-chain read an NA condition as False and served False there.
     purchased = pd.Series(pd.NA, index=df.index, dtype='boolean')
-    purchased = purchased.where(~(pq > 0), True)
-    purchased = purchased.where(~(pq == 0), False)
+    if purchase_screen is None:
+        purchased = purchased.mask((pq == 0).fillna(False).astype(bool), False)
+    else:
+        screen = pd.to_numeric(pd.Series(purchase_screen).reindex(df.index),
+                               errors='coerce')
+        purchased = purchased.mask(screen.eq(2).fillna(False).astype(bool), False)
+        purchased = purchased.mask(screen.eq(1).fillna(False).astype(bool), True)
+    purchased = purchased.mask((pq > 0).fillna(False).astype(bool), True)
 
     out = pd.DataFrame({
         'i': i.values,
