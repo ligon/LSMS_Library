@@ -214,27 +214,33 @@ def _solve(edges, paths, space, time):
     return _Fit(dict(zip(prices, means @ y)), effects, paths, anchors, extent)
 
 
-def _splits(rows, groups, folds, criterion):
-    """Mask metric buyers by target cell or hold out whole dependency groups."""
+def _splits(rows, groups, folds, criterion, unchecked=None):
+    """Yield the groups to withhold and the buyer positions to score."""
     from sklearn.model_selection import GroupKFold, KFold
 
-    unique, codes = np.unique(groups, return_inverse=True)
+    score = np.ones(len(rows), dtype=bool) if unchecked is None else ~unchecked[rows.index]
     if criterion == "masked_prices":
         anchors = defaultdict(list)
         for i, row in enumerate(rows.itertuples(index=False)):
             if explicit_unit(row.u) is not None:
                 anchors[_price_node(row)].append(i)
-        cells = sorted(anchors)
+        cells = sorted(p for p, buyers in anchors.items() if score[buyers].any())
         if len(cells) >= 2:
             # Avoid assigning entire rounds to a fold on time-sorted input.
             split = KFold(min(folds, len(cells)), shuffle=True, random_state=0)
             for _, targets in split.split(cells):
-                test = [i for j in targets for i in anchors[cells[j]]]
-                # Also remove these households' other units and rounds.
-                yield ~np.isin(codes, codes[test]), test
-    elif len(unique) >= 2:
-        split = GroupKFold(min(folds, len(unique)))
-        yield from split.split(rows, groups=codes)
+                hidden = np.array([i for j in targets for i in anchors[cells[j]]])
+                # A training-only metric bill can reveal this price. Hide
+                # its whole group even though the bill cannot be scored.
+                yield groups[hidden], hidden[score[hidden]]
+    else:
+        positions = np.flatnonzero(score)
+        count = len(np.unique(groups[positions]))
+        if count >= 2:
+            split = GroupKFold(min(folds, count))
+            for _, check in split.split(positions, groups=groups[positions]):
+                test = positions[check]
+                yield groups[test], test
 
 
 def _validation(rows, scopes):
@@ -306,7 +312,8 @@ class Hierarchy:
             grid.append(dict(space=_penalties(pair[0], len(levels) - 1),
                              time=_penalties(pair[1], len(levels))))
         self.paths = paths
-        self.groups = groups
+        # Integer codes keep membership tests fast even on large panels.
+        self.groups = np.unique(groups, return_inverse=True)[1]
         self.unchecked = unchecked
         self.options = dict(hierarchy=levels, penalties=grid, folds=folds,
                             criterion=criterion, loss=loss, selection=[])
@@ -323,18 +330,15 @@ class Hierarchy:
                 piece, locations, space, candidate["time"]))
 
         train = rows.dropna(subset=["log_value"])
-        buyers = train if self.unchecked is None else train[~self.unchecked[train.index]]
-        groups = self.groups[buyers.index]
+        groups = self.groups[train.index]
         errors = [[] for _ in grid]
         folds = reports = contrasts = 0
         if len(grid) > 1:
-            for learn, check in _splits(buyers, groups, self.options["folds"], criterion):
+            for held, check in _splits(train, groups, self.options["folds"], criterion,
+                                       self.unchecked):
                 folds += 1
-                if len(buyers) != len(train):
-                    # A training override can admit other bills of a test household.
-                    learn = ~np.isin(self.groups[train.index], groups[check])
-                _, _, fitting, _, _ = _collect(train.iloc[learn], scopes)
-                validation = _validation(buyers.iloc[check], scopes)
+                _, _, fitting, _, _ = _collect(train[~np.isin(groups, held)], scopes)
+                validation = _validation(train.iloc[check], scopes)
                 # Common support: changing penalties cannot change the
                 # unpenalized roots or the metric links in a training fold.
                 for j, candidate in enumerate(grid):
