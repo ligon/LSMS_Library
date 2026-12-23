@@ -1523,6 +1523,34 @@ keep-first dedup before that drop).
     `nigeria.py`, `plot_inputs.py` nor the test files they ran against.
     None of them fails `test_without_the_question_a_line_with_nothing_else_stays_hollow`,
     which is checked only by its own pass.
+- **Merge-tree at `0b98e5bb7`** (`scripts-mcd/mt_fu10.txt`): clean against
+  development `ae2415eb1` and 111 refs, among them #2331, #2333, the
+  infant-ages, food-away and build-keys (`aa4dc7f36`) branches.  Five sweep
+  branches conflict only where development itself conflicts with them
+  (`ehcvm-b-20261220`, `followups-20261219`, `framework-20261220`,
+  `review-followups-20261219`, `merge-queue-20261221`).  **One conflict is
+  this branch's own: `sweep/nigeria-nonfood-recall-20261223` (`f512b167d`),
+  in `lsms_library/country.py`'s `leaves` tuple** -- the sha256 of each
+  Nigeria wave's `_/nonfood_expenditures.py`, pinned in
+  `Country`'s structural-empty check for `nonfood_expenditures`.  Both
+  branches edit those four scripts (this one for E's `../Data/` reads, that
+  one for the recall periods); the scripts themselves merge without
+  conflict, so the four pinned digests are wrong on both sides after either
+  lands, and a textual conflict there is the honest outcome.  It cannot be
+  removed from this side.  Whichever lands second sets the four leaves to
+  the merged scripts' digests:
+
+  ```sh
+  for w in 2010-11 2012-13 2015-16 2018-19; do
+    sha256sum lsms_library/countries/Nigeria/$w/_/nonfood_expenditures.py; done
+  ```
+
+  (On the two current tips the merged scripts give 2010-11 `89f6c9e6…`,
+  2012-13 `55a36949…`, 2015-16 `9a4d12d0…`, 2018-19 `9c8728e3…`; the
+  compiler digest is that branch's alone and merges cleanly.)  Then run
+  `tests/test_gh1288_nigeria_nonfood_structural_empty.py`,
+  `tests/test_gh2326_nigeria_nonfood_recall.py` and a cold Nigeria
+  `nonfood_expenditures` on the merge: the merged scripts have not been run.
 - **Coordinator notes, 2026-12-23.**
   - `tests/fixtures/uganda_baseline.json` is also re-pinned by #2331 and the
     infant-ages branch; whichever lands second re-pins on the merge.  **This
