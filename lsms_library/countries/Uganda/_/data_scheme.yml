@@ -109,6 +109,20 @@ Data Scheme:
     materialize: make
     index: (t, i)
     Earnings: float
+  labor:
+    # GSEC8 pay terms and last-week hours per job, as recorded, 2018-19 and
+    # 2019-20 (GH #2182 stage 2, ruling B1, 2026-12-22).  GhanaLSS's name and
+    # grain: Earnings is an amount per EarningsUnit (here the set rate Q31A /
+    # Q45B and its period Q31C / Q45C).  WeeksPerMonth is Q30B; HoursLastWeek
+    # and DaysLastWeek are the main job's last 7 days (Q36A-G), not a usual
+    # week.  See uganda.PAY_TERMS_SOURCES and CONTENTS.org.
+    index: (t, i, pid, job)
+    Earnings: float
+    EarningsUnit: str
+    WeeksPerMonth: float
+    HoursLastWeek: float
+    DaysLastWeek: int
+    materialize: make
   food_acquired:
     # Canonical post-2026-05-05 (GH #169): s in {purchased, produced, inkind}.
     # Wave scripts call uganda.food_acquired (wide form, source-suffixed
