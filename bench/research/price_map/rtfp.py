@@ -38,6 +38,8 @@ for iso, c in COUNTRY.items():
         assert said[col].split(';')[0].upper() == f'{per} {unit}'.upper(), (iso, col, said[col])
         g = d.groupby(['Region', 'District', 'month'])[f'c_{col}'].median().dropna() / per
         g = g.rename('price').reset_index()
+        if (iso, col) == ('ETH', 'wheat'):          # per kg and per 100 kg are mixed in the source before 2020
+            g = g[g.month.ge('2020-01')]
         out.append(g.assign(country=c, food=food, unit=unit))
 out = pd.concat(out, ignore_index=True)
 out.to_parquet(sys.argv[2], index=False)

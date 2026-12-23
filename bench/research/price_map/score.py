@@ -124,7 +124,7 @@ def compare(t, m, err='err'):
     cov = t.cover.to_numpy(float)
     r = {'cells': len(t), 'places': t.groupby('country').place.nunique().sum(), 'waves': len(set(ct)),
          'median_error': wmed(e, w1)[0], 'lo': ci[0], 'hi': ci[1], 'coverage90': (w1 @ cov)[0] / w1.sum(), 'coverage90_raw': cov.mean(),
-         'median_signed': wmed(t.signed.to_numpy(float), w1)[0]}
+         'median_signed': wmed(t.signed.to_numpy(float), w1)[0] if t.food.nunique() > 2 else np.nan}
     for b in BASE:
         i = t[f'e{b}'].notna().to_numpy()
         r[f'{b}_n'] = int(i.sum())
@@ -189,6 +189,9 @@ def main():
     for x in ('noscreen', 'nobulk'):
         t[f'err_{x}'] = (v.log_price - t[f'log_price_{x}']).abs()
     hh = pd.read_parquet(a.hh or a.root / 'pm' / 'household_lines.parquet')
+    gone = set(zip(t.country, t.t)) - set(zip(hh.country, hh.t))
+    if gone:
+        sys.exit(f'no household lines for {sorted(gone)}: the baselines would be wrong')
     rt = sealed / 'rtfp.parquet'
     base = baselines(t, hh, pd.read_parquet(rt) if rt.exists() else None)
     for b in BASE:
@@ -238,6 +241,8 @@ def main():
                 if len(q):
                     out.append(pd.concat([q[['country', 't']], (match(q, g).log_price - q.log_price).abs().rename('e')], axis=1))
             o = pd.concat(out).dropna() if out else pd.DataFrame()
+            if o.empty:
+                sys.exit(f'{lv} rows match no hidden cell; Month is YYYY-MM (Mali 2021-22 only), Rural is Rural or Urban')
             if len(o) >= SMALL:
                 w = weights((o.country + o.t).to_numpy(dtype=str), np.ones((1, len(o))))
                 print(f'\nby {lv} (secondary): {len(o)} cells, median error {wmed(o.e.to_numpy(float), w)[0]:.3f}')

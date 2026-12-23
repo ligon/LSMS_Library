@@ -20,7 +20,11 @@ places). `custodian.py --root $S check` compares the files with the hashes below
 6. **The scorer refuses a headline if any hidden cell that counts has no prediction**, so hard cells cannot be skipped.
 7. **The food list is frozen as it was at the draw** (commit d80ff1a6c, 89 foods), in `$S/pm/food_map_frozen.csv` and `foods_frozen.csv`.
    `food_map.csv` was extended to 20 countries afterwards; its new foods are in no cell of this test.
-8. **B1's PPP is the geometric mean over the months of the wave's fieldwork.** The other three countries' waves are averaged within country first.
+8. **B1's PPP is the geometric mean over the months of the wave's fieldwork.** The other three countries' waves are averaged within country first,
+   and where a food is not bought in all three, B1 averages the ones that have it.
+9. **B3 in Malawi is the district median**, then the region's, then the nation's.
+10. **Each baseline is compared with the model on the cells that baseline covers.** Coverage of the 90% ranges is the plain share of hidden cells.
+11. **Month predictions** are `YYYY-MM` and are scored for Mali 2021-22 only, the one source that dates its prices. `Rural` is `Rural` or `Urban`.
 
 ## What Price and Quantity mean, and what is used
 
@@ -43,7 +47,10 @@ Sacks count as readings. The scorer also reports against a truth without lots of
 - Only 3 or 4 places are hidden in Mali, Niger and Ethiopia, so intervals on hidden regions rest on few places.
 - The basis rules were written looking at national price ratios by unit, over all rows, before the draw.
 - Mali 2014-15: 26 clusters with prices have no Region and are in no file (`no_region`).
-- B4 covers 5 or 6 foods a country. Ethiopia's cereals there are priced per 100 kg.
+- B4 covers 5 or 6 foods a country. Ethiopia's cereals there are priced per 100 kg, and its wheat mixes that with prices per kg before 2020, so
+  wheat is used from 2020 only.
+- Some hidden cells of Niger have no household purchase of the food in the wave (29% in 2014-15, 16% in 2011-12), so B2 and B3 are missing there.
+- Score output can give away price levels if a model is submitted many times. Every run is logged, and it stays with the custodian.
 - The price months of Ethiopia 2011-12 and 2015-16 and of Niger 2011-12 and 2014-15 are approximate; they affect B1 and B4 only.
 
 Columns below: `readings` are priced rows of mapped foods, `metric` the percent of them with a usable metric quantity, `hidden_scored` the
