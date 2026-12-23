@@ -246,22 +246,32 @@ def test_fold_scores_match_fresh_fits_on_individual_metric_purchases(panel):
             assert actual == pytest.approx(target, abs=1e-12)
 
 
-def test_masked_price_scores_hide_all_metric_buyers_and_weight_cells_equally(unbalanced):
+@pytest.mark.parametrize("training_only", [False, True])
+def test_masked_price_scores_hide_all_metric_buyers_and_weight_cells_equally(
+        unbalanced, training_only):
     data = unbalanced
     keys = data.index.to_frame(index=False)
     metric = keys.u.ne("basket")
+    options = {}
+    if training_only:
+        # Buyer 2's first report trains under an override. Mask that whole
+        # buyer when checking buyer 1's price in the same cell.
+        data["Derivation"] = pd.Series(pd.NA, index=data.index, dtype="string")
+        data.iloc[1, data.columns.get_loc("Derivation")] = (
+            "Niger::food_acquired::flagged-purchase-local-median")
+        options["eligible"] = pd.Series(True, index=data.index)
     grid = [(None, None), (.5, .2)]
-    fit = _fit(data, grid, criterion="masked_prices", loss="medae", folds=6)
+    fit = _fit(data, grid, criterion="masked_prices", loss="medae", folds=6, **options)
     selection, = fit.manifest["options"]["selection"]
     assert selection["folds"] == 6
-    assert selection["reports"] == 8
+    assert selection["reports"] == (7 if training_only else 8)
     assert selection["errors"] == 6
     for pair, score in zip(grid, selection["scores"]):
         errors = []
         for _, group in keys[metric].groupby(["v", "t"]):
             # Exclude all of each buyer's transactions across rounds.
             held = pd.Series(keys.i.isin(group.i).to_numpy(), index=data.index)
-            fixed = _fit(data, [pair], holdout=held)
+            fixed = _fit(data, [pair], holdout=held, **options)
             check = fixed.measurements("food_acquired", role="acquisition")
             errors.append(-np.log(check.check_ratio.iloc[group.index]).mean())
         assert score["medae"] == pytest.approx(np.median(np.abs(errors)))
