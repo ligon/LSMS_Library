@@ -59,7 +59,7 @@ Mutton,kg,meat,"Lamb, mutton and goat","fresh sheep meat, with bone",medium
 Chicken meat,kg,meat,Poultry,"chicken sold as meat, whole dressed or in pieces",medium
 "Chicken, live",kg,meat,Poultry,live chicken; weight is live weight,medium
 Offal,kg,meat,Other meats and meat preparations,"edible offal: liver, kidney, tripe",medium
-"Fish, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood","fresh or chilled fish, species not stated",high
+"Fish, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood","fresh or chilled fish, species not stated or not listed on its own here",high
 "Tilapia and carp, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood",fresh tilapia ('carpe' in West Africa),medium
 "Fish, dried",kg,fish,Preserved or processed fish and seafood,"sun-dried or salted fish, any species",high
 "Fish, smoked",kg,fish,Preserved or processed fish and seafood,"smoked fish, any species",high
@@ -85,6 +85,92 @@ Honey,kg,sugar,"Jams, marmalades and honey",natural honey,high
 "Coffee, ground or instant",kg,drinks,"Coffee, tea and cocoa","ground or instant coffee, not green beans",high
 Soft drink,L,drinks,"Mineral waters, soft drinks, fruit and vegetable juices","carbonated sweet drink (Coca-Cola, Fanta)",medium
 Fruit juice,L,drinks,"Mineral waters, soft drinks, fruit and vegetable juices",ready-to-drink fruit juice or fruit drink,high
-Bottled water,L,drinks,"Mineral waters, soft drinks, fruit and vegetable juices",mineral or purified water in bottle or sachet,high
+Bottled water,L,drinks,"Mineral waters, soft drinks, fruit and vegetable juices","mineral or purified water in a sealed bottle, not sachets",medium
 "Beer, commercial",L,drinks,Beer,industrial bottled or canned beer,low
 "Beer, traditional",L,drinks,Beer,home-brewed grain beer,medium
+Teff grain,kg,cereals,"Other cereals, flour and other cereal products","dry teff grain, white, mixed or black, not milled",medium
+Barley grain,kg,cereals,"Other cereals, flour and other cereal products","dry barley grain, not milled",low
+"Maize, on the cob",kg,cereals,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables","green or fresh maize sold on the cob, uncooked",medium
+Maize semolina,kg,cereals,"Other cereals, flour and other cereal products",coarse dehulled maize meal (grits),low
+Millet flour,kg,cereals,"Other cereals, flour and other cereal products",flour of pearl or finger millet,medium
+Wheat semolina,kg,cereals,"Other cereals, flour and other cereal products",coarse wheat semolina,low
+Breakfast cereal,kg,cereals,"Other cereals, flour and other cereal products",packaged ready-to-eat cereal such as corn flakes,medium
+Sweet bread and buns,kg,cereals,Other bakery products,"sweetened bread, buns and scones",medium
+Cakes and pastries,kg,cereals,Other bakery products,cakes and pastries,high
+Kenkey and banku,kg,cereals,"Other cereals, flour and other cereal products",cooked fermented maize dough sold ready to eat,low
+Kocho,kg,roots,"Frozen, preserved or processed vegetables and vegetable-based products","fermented enset paste, not baked",medium
+Attieke,kg,roots,"Frozen, preserved or processed vegetables and vegetable-based products",steamed granulated fermented cassava,medium
+"Cassava, dried",kg,roots,"Frozen, preserved or processed vegetables and vegetable-based products","dried cassava chips or pieces, not milled",low
+Cassava dough,kg,roots,"Frozen, preserved or processed vegetables and vegetable-based products","wet fermented cassava dough, uncooked",low
+"Field peas, dry",kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products",dry field peas,low
+"Chickpeas, dry",kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products",dry chickpeas,low
+"Lentils, dry",kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products","dry lentils, whole or split",medium
+"Horse beans, dry",kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products",dry broad (faba) beans,low
+Shiro,kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products",spiced flour of roasted pulses,medium
+"Soybeans, dry",kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products",dry soybeans,low
+Bambara groundnuts,kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products","Bambara groundnuts, mostly dry",medium
+"Groundnuts, fresh in shell",kg,pulses,"Frozen, preserved or processed fruit and fruit-based products","freshly dug groundnuts in the shell, not dried",low
+"Groundnuts, roasted",kg,pulses,"Frozen, preserved or processed fruit and fruit-based products","roasted groundnuts, shelled, as a snack",medium
+"Groundnuts, pounded",kg,pulses,"Frozen, preserved or processed fruit and fruit-based products","pounded groundnuts or groundnut flour, not paste",low
+Sesame,kg,pulses,"Frozen, preserved or processed fruit and fruit-based products",dry sesame seed,medium
+Linseed,kg,pulses,"Frozen, preserved or processed fruit and fruit-based products",dry linseed (flax),low
+Niger seed,kg,pulses,"Frozen, preserved or processed fruit and fruit-based products",dry niger (noug) seed,low
+Cashew nuts,kg,pulses,"Frozen, preserved or processed fruit and fruit-based products",cashew kernels; raw or roasted not stated,high
+"Melon seed, shelled",kg,pulses,"Frozen, preserved or processed fruit and fruit-based products","shelled egusi melon seed, whole or ground",medium
+Soya cheese,kg,pulses,"Frozen, preserved or processed vegetables and vegetable-based products","curd of soya milk (tofu type), fresh or fried",medium
+"Chili pepper, dried",kg,vegetables,"Frozen, preserved or processed vegetables and vegetable-based products","dried hot pepper, whole or ground",medium
+"Okra, dried",kg,vegetables,"Frozen, preserved or processed vegetables and vegetable-based products","dried okra, sliced or powdered",medium
+Sorrel leaves,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables","hibiscus sorrel (oseille) leaves, mostly fresh",medium
+Moringa leaves,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables","moringa leaves, fresh or dried not stated",medium
+Kale and rape leaves,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables","fresh leaves of kale, collard or rape",medium
+Spinach,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables",fresh spinach or local spinach,medium
+Cocoyam leaves,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables",fresh cocoyam leaves (kontomire),low
+Sweet potato leaves,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables",fresh sweet potato leaves,low
+Cowpea leaves,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables","cowpea leaves, fresh or dried not stated",medium
+Green beans,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables",fresh green beans in the pod,medium
+Green peas,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables",green peas; fresh or tinned not stated,high
+Beetroot,kg,vegetables,"Fresh or chilled vegetables, other than potatoes and other tuber vegetables",fresh beetroot,low
+Lemon and lime,kg,fruit,Fresh or chilled fruit,fresh lemon or lime,medium
+Apple,kg,fruit,Fresh or chilled fruit,fresh apple,medium
+Melon,kg,fruit,Fresh or chilled fruit,fresh sweet melon,medium
+Coconut,kg,fruit,Fresh or chilled fruit,whole fresh coconut,medium
+Guava,kg,fruit,Fresh or chilled fruit,fresh guava,low
+Baobab fruit,kg,fruit,"Frozen, preserved or processed fruit and fruit-based products",baobab fruit pulp or whole fruit,medium
+Palm nuts,kg,fruit,Fresh or chilled fruit,fresh oil palm fruit for soup,low
+Pork,kg,meat,Pork,"fresh pork, with or without bone",medium
+Camel meat,kg,meat,Other meats and meat preparations,fresh camel meat,medium
+Game meat,kg,meat,Other meats and meat preparations,"wild game, fresh or smoked",high
+"Meat, dried",kg,meat,Other meats and meat preparations,"dried beef, mutton or camel",medium
+"Corned beef, tinned",kg,meat,Other meats and meat preparations,tinned corned beef,low
+Sausages and ham,kg,meat,Other meats and meat preparations,"sausages, salami and ham",high
+Snails,kg,meat,Other meats and meat preparations,land snails,medium
+"Sardinella, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood",fresh sardinella,low
+"Catfish, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood",fresh catfish (machoiron),medium
+"Nile perch, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood",fresh Nile perch (capitaine),medium
+"Shrimp, fresh",kg,fish,"Fresh, chilled or frozen fish and seafood",fresh or frozen shrimp,high
+"Shrimp, dried",kg,fish,Preserved or processed fish and seafood,dried small shrimp,medium
+"Milk, condensed sweetened",kg,dairy_eggs,Preserved milk and other milk products,tinned sweetened condensed milk,low
+"Milk, evaporated",kg,dairy_eggs,Preserved milk and other milk products,tinned unsweetened concentrated milk,low
+Cheese,kg,dairy_eggs,Cheese and curd,"cheese, industrial or type not stated",high
+"Cheese, fresh local",kg,dairy_eggs,Cheese and curd,"soft unripened local cheese (ayib, wara, wagashi)",medium
+Infant formula,kg,dairy_eggs,Preserved milk and other milk products,powdered milk for babies,medium
+Margarine,kg,oils_fats,Butter and margarine,margarine,medium
+"Palm oil, red",L,oils_fats,Other edible oils and fats,unrefined red palm oil,medium
+Palm kernel oil,L,oils_fats,Other edible oils and fats,palm kernel oil,low
+Coconut oil,L,oils_fats,Other edible oils and fats,coconut oil,medium
+Shea butter,kg,oils_fats,Other edible oils and fats,unrefined shea butter,medium
+Lard,kg,oils_fats,Other edible oils and fats,rendered pork fat,medium
+"Sugar, cubes",kg,sugar,Sugar,sugar in cubes,low
+Panela,kg,sugar,Sugar,unrefined cane sugar in blocks,low
+Jam,kg,sugar,"Jams, marmalades and honey",fruit jam or marmalade,medium
+Sweets,kg,sugar,"Confectionery, chocolate and ice cream",boiled sweets and candy,high
+Black pepper,kg,other,Food products n.e.c.,"black pepper, whole or ground",medium
+Berbere,kg,other,Food products n.e.c.,ground red pepper and spice mix,medium
+Fenugreek,kg,other,Food products n.e.c.,dry fenugreek seed,low
+Mayonnaise,kg,other,Food products n.e.c.,mayonnaise in jar or sachet,medium
+Khat,kg,other,Food products n.e.c.,"fresh khat leaves (chat); not a food, bought in the food module",high
+"Coffee, green beans",kg,drinks,"Coffee, tea and cocoa",unroasted coffee beans,medium
+Cocoa drink powder,kg,drinks,"Coffee, tea and cocoa",cocoa or malted chocolate drink powder (Milo),medium
+"Drink powder, flavoured",kg,drinks,"Mineral waters, soft drinks, fruit and vegetable juices",flavoured powder for making juice,medium
+Malt drink,L,drinks,"Mineral waters, soft drinks, fruit and vegetable juices",non-alcoholic malt drink in bottle or can,low
+"Spirits, local",L,drinks,Spirits,"locally distilled spirit (waragi, akpeteshie, araki, kachasu)",high
