@@ -40,8 +40,8 @@ COLUMNS = ["households", "households_with_pair", "distinct_pairs"]
 
 _ETHIOPIA = ("the household geovariables file, joined on the household; recounted from the "
              "raw covers and geovariables, cluster by cluster")
-_NIGERIA = ("the household geovariables file, joined on the household, in both rounds; "
-            "recounted from the raw covers and geovariables, cluster by cluster")
+_NIGERIA = ("the household geovariables file, joined on the household; "
+            "recounted from each round's raw cover and geovariables, cluster by cluster")
 
 #: The waves that can be counted, with the evidence.  A wave belongs here only
 #: when every household's pair in its ``cluster_features`` rows has been found
@@ -52,7 +52,8 @@ COUNTABLE: dict[str, dict[str, str]] = {
     "Ethiopia": dict.fromkeys(
         ("2011-12", "2013-14", "2015-16", "2018-19", "2021-22"), _ETHIOPIA),
     "Nigeria": dict.fromkeys(
-        ("2010-11", "2012-13", "2015-16", "2018-19", "2023-24"), _NIGERIA),
+        ("2010Q3", "2011Q1", "2012Q3", "2013Q1", "2015Q3", "2016Q1", "2018Q3", "2019Q1",
+         "2023Q3", "2024Q1"), _NIGERIA),
     "Malawi": {"2010-11": "householdgeovariables.dta, joined one to one on case_id; every "
                           "household's pair equals the raw one"},
     "Niger": {"2021-22": "the household cover's own GPS__Latitude and GPS__Longitude; every "
