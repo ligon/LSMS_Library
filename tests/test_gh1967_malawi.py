@@ -257,22 +257,19 @@ def test_exact_native_inputs_join_every_keyed_row(table, key):
 
 @pytest.mark.requires_s3
 def test_only_people_with_no_payload_leave_the_served_table():
-    # The former False for an unknown age was the sole answer on 261 + 3
+    # The former False for an unknown age was the sole answer on 1 + 3
     # older rows. The same all-null policy already omits two 2024-25 rows.
+    # 260 more 2016-17 rows were empty until their Visit 2 age was used (2026-12-23).
     served = ll.Country('Malawi').people_last7days()
     stored = get_dataframe(str(data_root() / 'Malawi' / 'var' / 'people_last7days.parquet'))
     empty = stored.isna().all(axis=1)
     assert stored[empty].groupby(level='t').size().to_dict() == {
-        '2016-17': 261, '2019-20': 3, '2024-25': 2}
+        '2016-17': 1, '2019-20': 3, '2024-25': 2}
     assert len(served) == len(stored) - empty.sum()
     assert str(served.working_age.dtype) == 'boolean'
-    unknown = served[served.working_age.isna()]
+    # Everybody with a row has a known age since then: 674 had not, all with hours.
+    assert served.working_age.notna().all()
     hours = ['farm_hrs', 'SB_hrs', 'wage_hrs']
-    assert unknown.groupby(level='t').size().to_dict() == {'2016-17': 674}
-    assert unknown[hours].notna().all().all()
-    positive = unknown[hours].gt(0).any(axis=1)
-    assert positive.sum() == 338
-    assert (unknown[['farm_work', 'SOB_work', 'wage_work']].any(axis=1) == positive).all()
     for column in hours:
         pd.testing.assert_series_equal(stored[column].dropna().sort_values(ignore_index=True),
                                        served[column].dropna().sort_values(ignore_index=True))

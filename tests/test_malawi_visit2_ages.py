@@ -89,8 +89,9 @@ def served(request):
     ids = country.updated_ids.get(wave, {})
     raw['i'] = raw[household].map(local_tools.format_id).map(lambda i: ids.get(i, i))
     raw['pid'] = raw[person].map(local_tools.format_id)
-    both = raw.merge(roster, on=['i', 'pid'], how='left', validate='one_to_one')
-    known = bool(both['Relationship'].notna().all())
+    both = raw.merge(roster, on=['i', 'pid'], how='left', validate='one_to_one',
+                     indicator=True)
+    known = bool((both['_merge'] == 'both').all())
     assert known, 'a panel person is missing from the served roster'
     return wave, both, roster, households
 
