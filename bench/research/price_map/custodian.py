@@ -184,13 +184,14 @@ def screen(d):
 
 
 # ---------------------------------------------------------------- foods
-def foods(d, here):
+def foods(d, pm):
     """Attach the shared food.  Each food has one unit (foods.csv); a reading in the other unit is
-    dropped and counted, because no density is assumed."""
-    m = pd.read_csv(here / 'food_map.csv')
+    dropped and counted, because no density is assumed.  The lists are the copies frozen at the draw
+    (commit d80ff1a6c), so extending food_map.csv later cannot change the truth."""
+    m = pd.read_csv(pm / 'food_map_frozen.csv')
     m = m[m.country.isin(COUNTRIES) & m.food.notna()]
     assert not m.duplicated(['country', 'label']).any()
-    m = m.merge(pd.read_csv(here / 'foods.csv')[['food', 'unit']].rename(columns={'unit': 'food_unit'}),
+    m = m.merge(pd.read_csv(pm / 'foods_frozen.csv')[['food', 'unit']].rename(columns={'unit': 'food_unit'}),
                 on='food', how='left', validate='m:1')
     assert m.food_unit.notna().all()
     m = m[['country', 'label', 'food', 'food_unit']].astype('string').rename(columns={'label': 'j'})
@@ -240,7 +241,7 @@ def split(root, here):
     salt = (sealed / 'salt.txt').read_text().strip()
 
     d = pd.concat([pd.read_parquet(raw / f'{c}.parquet') for c in COUNTRIES], ignore_index=True)
-    d = foods(screen(basis(d)), here)
+    d = foods(screen(basis(d)), root / 'pm')
     d['place'] = place(d)
     x = d.country.isin(DISTRICT_PLACES)
     d.loc[~x, 'District'] = ''
@@ -252,7 +253,7 @@ def split(root, here):
         k = round(len(p) * SHARE)
         drawn += [('place', c, a, i < k) for i, a in enumerate(p)]
     # foods: a threshold on each food's own hash, over the whole food list, so editing the list moves no other food
-    for f in sorted(pd.read_csv(here / 'foods.csv').food):
+    for f in sorted(pd.read_csv(root / 'pm' / 'foods_frozen.csv').food):
         drawn.append(('food', '', f, u01(salt, 'food', f) < SHARE))
     drawn = pd.DataFrame(drawn, columns=['what', 'country', 'name', 'hidden'])
     drawn.to_csv(sealed / 'split.csv', index=False)
@@ -315,9 +316,9 @@ def report(root, here, d, t):
     head = ['| ' + ' | '.join(map(str, r.columns)) + ' |', '|' + '---|' * r.shape[1]]
     rows = ['| ' + ' | '.join(map(str, x)) + ' |' for x in r.values]
     files = [('sealed', 'truth.parquet'), ('sealed', 'truth_sub.parquet'), ('sealed', 'split.csv'), ('sealed', 'salt.txt'),
-             ('pm', 'visible_market.parquet'), ('pm', 'targets.parquet'), ('pm', 'places.parquet')]
-    hs = [f'- `{q}/{f}` `{sha(root / q / f)}`' for q, f in files] + \
-         [f'- `{f}` `{sha(here / f)}`' for f in ('food_map.csv', 'foods.csv')]
+             ('pm', 'visible_market.parquet'), ('pm', 'targets.parquet'), ('pm', 'places.parquet'),
+             ('pm', 'food_map_frozen.csv'), ('pm', 'foods_frozen.csv')]
+    hs = [f'- `{q}/{f}` `{sha(root / q / f)}`' for q, f in files]
     draw = [f'- {i[0]} {i[1] if isinstance(i[1], str) else "(all countries)"}: {x}' for i, x in w.drawn.items()]
     text = (here / 'HOLDOUT.head.md').read_text() if (here / 'HOLDOUT.head.md').exists() else '# Hold-out\n'
     old = here / 'HOLDOUT.md'

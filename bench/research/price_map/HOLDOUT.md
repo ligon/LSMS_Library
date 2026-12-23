@@ -12,13 +12,15 @@ places). `custodian.py --root $S check` compares the files with the hashes below
 2. **Some places are drawn together**: Menaka with Gao and Taoudénit with Tombouctou (separate only in Mali 2018-19), and
    Malawi's four cities with the district of the same place (Mzuzu with Mzimba). Their cells stay separate.
 3. **Readings more than 10 times above or below the national median of their label are dropped** (country, wave, label and
-   unit; no regard to region). They are quantity errors, such as a price per kilogram entered against a 50 kg bag. They are under 2% of
-   metric readings in every wave but Malawi 2013-14 (12 of 151). The scorer also reports against the truth without this check.
+   unit; no regard to region). They are quantity errors, such as a price per kilogram entered against a 50 kg bag. They are 8% of
+   metric readings in Malawi 2013-14 (12 of 151), 2.2% in Ethiopia 2011-12, and under 2% in every other wave. The scorer also reports against the truth without this check.
 4. **One unit per food**, that of `foods.csv`. Readings in the other unit are dropped (oil or milk by weight), since no density is assumed.
 5. **Foods are hidden by a threshold on each food's own hash** (31 of 89), so a later edit of the list moves no other food. Places are the
    lowest third by hash in each country.
 6. **The scorer refuses a headline if any hidden cell that counts has no prediction**, so hard cells cannot be skipped.
-7. **B1's PPP is the geometric mean over the months of the wave's fieldwork.** The other three countries' waves are averaged within country first.
+7. **The food list is frozen as it was at the draw** (commit d80ff1a6c, 89 foods), in `$S/pm/food_map_frozen.csv` and `foods_frozen.csv`.
+   `food_map.csv` was extended to 20 countries afterwards; its new foods are in no cell of this test.
+8. **B1's PPP is the geometric mean over the months of the wave's fieldwork.** The other three countries' waves are averaged within country first.
 
 ## What Price and Quantity mean, and what is used
 
@@ -85,5 +87,5 @@ hidden cells that are not thin. `by_region` and `by_food` overlap.
 - `pm/visible_market.parquet` `c1503e5e5700bf0e8936376e7736a93215e5ad29674663eb77646d07cfb0282e`
 - `pm/targets.parquet` `c282edb2655abae176a08a53ab1ce87c02ddfe1cb548d4e2e6ac9430c17eccc7`
 - `pm/places.parquet` `155edaf2f663ee5425a0fe6068304761cf9f16173741027a9746035c6c94b14a`
-- `food_map.csv` `5bfb5c669cd3d1bda992a6349360a4a27e733161a5e3dfa7613af6135c527fe5`
-- `foods.csv` `0bdcc1ec98b8c9eb5b4c473c7e470aac809b691f92ae384fe6a4b14a65490cfa`
+- `pm/food_map_frozen.csv` `5bfb5c669cd3d1bda992a6349360a4a27e733161a5e3dfa7613af6135c527fe5`
+- `pm/foods_frozen.csv` `0bdcc1ec98b8c9eb5b4c473c7e470aac809b691f92ae384fe6a4b14a65490cfa`

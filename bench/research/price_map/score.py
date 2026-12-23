@@ -203,7 +203,7 @@ def main():
     rng = np.random.default_rng(SEED)
     m = boot(t, rng)
     com = ~t.mali_market
-    grp = pd.read_csv(HERE / 'foods.csv').set_index('food')['group']
+    grp = pd.read_csv(a.root / 'pm' / 'foods_frozen.csv').set_index('food')['group']
     cuts = [('HEADLINE', pd.Series(True, t.index), 'err'), ('without Ethiopia', t.country.ne('Ethiopia'), 'err'),
             ('hidden regions, food seen', com & t.hidden_region & ~t.hidden_food, 'err'),
             ('hidden foods, region seen', com & t.hidden_food & ~t.hidden_region, 'err'),
