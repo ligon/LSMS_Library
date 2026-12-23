@@ -8,8 +8,8 @@
 ## Status (2026-12-23, PR #2328, after review 97cc294b)
 
 Branch `sweep/missing-code-followup-20261222` = PR #2328, with GitHub
-development `48f00fa28` merged (`e225c1110`; before it `1ab8d3a92` at
-`6c669c0b7`).  Every commit is published to the mirror origin.  The gitnexus
+development `ae2415eb1` merged (`500c59ee0`; before it `48f00fa28` at
+`e225c1110` and `1ab8d3a92` at `6c669c0b7`).  Every commit is published to the mirror origin.  The gitnexus
 MCP server did not connect (CONNECTION_CLOSED); `rg`, `git` and `gh`
 (read-only) stood in.  Review 97cc294b passed everything but the seed text;
 the maintainer's 2026-12-23 ruling (§6) is built in `a14fc5d21`, pinned and
@@ -30,13 +30,12 @@ documented in `be1ce530b`, and a test-helper fix is in `a0a10f373`.
 | C/K: Niger 3 decodes, Ethiopia hours 98 served | `9e28ba4d5`, `c836814ae`, `6f68d76fc`, `64903ca77` | built; mutants 2-3 failed each; cold: Ethiopia `people_last7days` only (14 cells back at 98, the work dummies NA -> True on them, 118,233 rows), 24 of 25 tables equal; Niger `cultivation_records` 768 rows, 1 `as03bq05` 98 -> NA; `plot_inputs` loses household 15312's 998-cart line (97,346 -> 97,345); `assets` 1 `Age` 98 -> NA; with J (a), 21 of 25 Niger tables equal |
 | #2260 review notes 2 and 3 (Mali) | `c01e381ce`, `b9f57030b` | evidence text and the census test's selection; mutant 1 failed; cold: Mali 26 of 26 tables equal (at `c01e381ce`; `b9f57030b` rewords text only) |
 
-Decisions: 164 (the loader).  Cache (development `48f00fa28` -> `be1ce530b`,
+Decisions: 164 (the loader).  Cache (development `ae2415eb1` -> `2d560043b`,
 measured): every table of Benin, Cote d'Ivoire, Ethiopia, Mali, Niger, Nigeria
-and Uganda re-warms (174 of 563, 846 of 2,346 waves; btf 0 of 47, fwimp 0 of
-38).  Tests at `a0a10f373`/`be1ce530b`: see §7, "Follow-up, 2026-12-23".  Earlier:  Tests: at `baed65e8a` (`out/mcd-wide`, 74 files) 2,415 passed, 167 skipped, 4 xfailed, and 783 passed, 1 skipped; at `b9f57030b` (`out/mcd-fin`) development's 50 changed test files 819 + 675 passed, 1 skipped, and 158 passed on a local merge with `23ac02291`; none failed.  Merge-tree at `be1ce530b`: clean against
-development `48f00fa28` and 108 refs, among them #2331, #2333, the
-infant-ages and food-away branches; 4 sweep branches conflict, each only on
-files where development itself conflicts with them.  Details: §7,
+and Uganda re-warms (175 of 564, 850 of 2,350 waves -- Mali's new
+`market_prices` is the one more; btf 0 of 48, fwimp 0 of 38).  Final checks at
+`2d560043b`: see §7, "Follow-up, 2026-12-23", last bullets.  Earlier:  Tests: at `baed65e8a` (`out/mcd-wide`, 74 files) 2,415 passed, 167 skipped, 4 xfailed, and 783 passed, 1 skipped; at `b9f57030b` (`out/mcd-fin`) development's 50 changed test files 819 + 675 passed, 1 skipped, and 158 passed on a local merge with `23ac02291`; none failed.  Merge-tree at the final head: see §7, "Follow-up, 2026-12-23", last
+bullet.  Details: §7,
 "Follow-up, 2026-12-22 and 23" and "Follow-up, 2026-12-23".
 
 ## Status at the pause point (2026-12-22, follow-up branch head `af22d35af`; superseded by the block above)
@@ -1416,7 +1415,13 @@ keep-first dedup before that drop).
   **The review counted 37 (2012Q3: 2); the build's own constructor finds 4
   lines in 2012Q3** (households 30143 plot 3, 60026 plots 1 and 2, cassava;
   140048 plot 1, pawpaw).  29 of the 39 say the seed was left over
-  (`s11eq4` = 1).
+  (`s11eq4` = 1).  The two the review did not count are household 60026's
+  plots 1 and 2: each records a leftover-seed unit code (`s11eq6b` 60 and
+  40; the variable's value labels hold neither, and each occurs once in the
+  file) and no quantity (`scripts-mcd/ck/seed_3739_probe.py`,
+  `s11eq6b_probe.py`).  The review's test reads a unit code as an answer
+  (`evidence/scripts/yes.py`); the build reads a unit only beside its
+  quantity.  In 2010Q3 the two sets agree (35).
 - **Development's own Nigeria change**: none.  `c01e381ce` (Nigeria frames
   equal to `b5dd306b0`'s, no later Nigeria build input) against `e225c1110`:
   24 of 24 equal (`out/mcd-pop/cmp_dev.txt`).  So the only Nigeria
@@ -1489,6 +1494,35 @@ keep-first dedup before that drop).
   (a no or blank answer kept too) fails the first; the exception always on
   fails it as well; the W2 call without `seed_used` fails
   `test_plot_inputs_reads_the_screen_in_w1_to_w3_only`.
+- **Final merge and checks, at `2d560043b`** (development `ae2415eb1` merged
+  at `500c59ee0`, clean; it adds Nigeria and Uganda `comparable_sets.yml`,
+  Mali `market_prices` and the CI split):
+  - Cold, development `ae2415eb1` against `2d560043b` (`out/mcd-png`,
+    `out/mcd-pug`, n0175, private roots deleted): Nigeria 21 of 24 tables
+    equal -- `assets` 21 `Age` cells to NA and 6 to another unit's age,
+    `nonfood_expenditures` +1 row (+999), `plot_inputs` 96,620 -> 92,878
+    (3,742 lost, 0 added) and 24,316 `Purchased`; Uganda 26 of 29 --
+    `food_acquired` 2 Expenditures, `food_expenditures` and `food_prices` +2
+    rows each (+1,998).  The same as against `1ab8d3a92`.
+  - Nigeria frames at `2d560043b` against those at `a14fc5d21`: 24 of 24
+    equal (`out/mcd-cx`).  So development's `48f00fa28` -> `ae2415eb1`
+    changes no Nigeria frame either.
+  - `check_uganda_invariance --complete` on the head's cold Uganda root: 65 of
+    65 entries, 325 of 325 comparisons, PASSED.
+  - Hashes, development `ae2415eb1` -> `2d560043b` (`out/mcd-hp5`): 175 of
+    564 tables, 850 of 2,350 waves, the same seven countries (Mali 27 / 108,
+    its new `market_prices` included); btf 0 of 48, fwimp 0 of 38.
+  - With data, cold (`out/mcd-dt`, n0175, `-n 6 --dist=loadfile`, root 4.5
+    GB, deleted): the 19 test files development added or changed in
+    `1ab8d3a92..ae2415eb1`, 633 passed, 1 skipped; this branch's 14 Nigeria
+    and #2161 files, 470 passed, 5 skipped; `test_feature_canonical_index -k
+    plot_inputs`, 5 passed.
+  - Unit tier, credentials hidden as above (`out/mcd-ut2`, n0092, `-n 10`):
+    22,290 passed, 7,113 skipped, 4 xfailed, 0 failed.
+  - The mutants were run at `a0a10f373`; the merge touches neither
+    `nigeria.py`, `plot_inputs.py` nor the test files they ran against.
+    None of them fails `test_without_the_question_a_line_with_nothing_else_stays_hollow`,
+    which is checked only by its own pass.
 - **Coordinator notes, 2026-12-23.**
   - `tests/fixtures/uganda_baseline.json` is also re-pinned by #2331 and the
     infant-ages branch; whichever lands second re-pins on the merge.  **This
@@ -1534,7 +1568,7 @@ keep-first dedup before that drop).
 
 ### PR body (PR #2328, branch `sweep/missing-code-followup-20261222`; corrected 2026-12-23 after review 97cc294b)
 
-Title: Missing-code follow-up: #2161's open items (A, B, I, N, D, E, J, C/K), served as ruled on 2026-12-22
+Title: Missing-code follow-up: #2161's open items (A, B, I, N, D, E, J, C/K), served as ruled on 2026-12-22 and 23
 
 Addresses #2161 and #2273.  The base is `development`; nothing here closes an
 issue on merge.  Follows PR #2248 (merged), whose review (N1) and open items
@@ -1647,27 +1681,31 @@ deleted):
 | Nigeria | 21 of 24 | `assets` 27 `Age` cells (I); `nonfood_expenditures` +1 row (B; otherwise equal, E); `plot_inputs` -3,742 rows and 24,316 `Purchased` (N and the 2026-12-23 ruling) |
 | Uganda | 26 of 29 | `food_acquired` 2 cells, `food_expenditures` and `food_prices` +2 rows (A) |
 
-Development `48f00fa28` changes no Nigeria frame (cold, 24 of 24 equal), so
-against review 97cc294b's `b5dd306b0` the only served change is the 39 rows
-(cold, `e225c1110` against `a14fc5d21`: 23 of 24 tables equal,
-`plot_inputs` +39, nothing else).
+Development `48f00fa28` and `ae2415eb1` change no Nigeria frame (cold, 24 of
+24 equal each time), so against review 97cc294b's `b5dd306b0` the only served
+change is the 39 rows (cold, `e225c1110` against `a14fc5d21`: 23 of 24
+tables equal, `plot_inputs` +39, nothing else).  At the final merge, against
+development `ae2415eb1`, Nigeria and Uganda cold give the table above
+exactly, and `check_uganda_invariance --complete` passes on the head's cold
+root (65 of 65 entries).
 
 **Cache.**  Every table of the seven countries re-warms, against
-`48f00fa28`: 174 of 563 L2-country hashes and 846 of 2,346 wave hashes
-(Benin 23, Cote d'Ivoire 22, Ethiopia 25, Mali 26, Niger 25, Nigeria 24,
-Uganda 29); `build_transforms_fingerprint` 0 of 47 and
+`ae2415eb1`: 175 of 564 L2-country hashes and 850 of 2,350 wave hashes
+(Benin 23, Cote d'Ivoire 22, Ethiopia 25, Mali 27, Niger 25, Nigeria 24,
+Uganda 29); `build_transforms_fingerprint` 0 of 48 and
 `framework_imports_fingerprint` 0 of 38.  No other country moves.
 
-**Tests.**  At the head: the #2273, #1118, crop-marker and refused-harvest
-files with credentials hidden, 85 passed, 5 skipped; #2273 with data, 7
-passed (`test_served_seed_purchase_counts` pins the 39 rows and every served
-`Purchased` count).  The focused files with data (11, at `be1ce530b`): 369
-passed, 3 skipped, and one failure in a new test's helper, fixed in
-`a0a10f373`.  The unit tier with credentials hidden (`LSMS_SKIP_AUTH=1`,
-`-n 12 --dist=loadfile`, at `be1ce530b`): 22,124 passed, 7,092 skipped, 4
-xfailed; besides that helper, one `test_gh1288_zero_exit_freshness` case
-failed when its `make` child aborted, and the file passed 132 of 132 three
-times and under xdist on rerun.  Mutants of the exception (removed, kept on
+**Tests.**  At the final merge (`2d560043b`), with data, on a cold private
+root: the 19 test files development added or changed since `1ab8d3a92`, 633
+passed, 1 skipped; this branch's 14 Nigeria and #2161 files (#2273 among
+them, whose `test_served_seed_purchase_counts` pins the 39 rows and every
+served `Purchased` count), 470 passed, 5 skipped; `test_feature_canonical_index
+-k plot_inputs`, 5 passed.  The unit tier with credentials hidden
+(`LSMS_SKIP_AUTH=1`, `-n 10 --dist=loadfile`): 22,290 passed, 7,113 skipped, 4
+xfailed, none failed.  (At `be1ce530b` it had failed on a new test's helper,
+fixed in `a0a10f373`, and on one `test_gh1288_zero_exit_freshness` case whose
+`make` child aborted; that file then passed 132 of 132 three times and under
+xdist.)  Mutants of the exception (removed, kept on
 any answer, always on, W2 call without it) each fail a test.  Earlier: at `baed65e8a`, 74 test files in two batches on cold private
 roots: 2,415 passed, 167 skipped, 4 xfailed; 783 passed, 1 skipped.  At
 `b9f57030b`, the 50 test files development changed since `ff07199b9`: 819
@@ -1676,8 +1714,10 @@ new test files with the census tests: 158 passed.  None failed.  One mutant per 
 `when:` 6 (the served pin among them), N 5/1/1, D 1 (pairs read natively) and
 1 per country (no `rows: 0`), E 7, J (a) 3, C/K 2-3 each, the #2260 note 1.
 
-**Merges.**  Development `48f00fa28` is merged.  Clean against 108 other
-refs, among them #2331, #2333 and the infant-ages branch.  Four that
+**Merges.**  Development `ae2415eb1` (#2317, the CI split) is merged.  The
+four new test files skip only through the `requires_s3` mark and build their
+own tables, so `.github/pr_data_shards.json` needs no entry for them.  Clean
+against 108 other refs, among them #2331, #2333 and the infant-ages branch.  Four that
 conflict (`ehcvm-b-20261220`, `followups-20261219`,
 `review-followups-20261219`, `framework-20261220`) conflict with development
 in the same files.

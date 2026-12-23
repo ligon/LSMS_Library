@@ -179,7 +179,10 @@ SERVED = {
 #: Seed rows served with nothing but u = Unknown ("seed used, amount unknown"),
 #: by wave: the W1-W3 lines whose s11eq3 is yes and that record nothing else.
 #: Review 97cc294b counted 37 (2012Q3: 2); the build's own constructor finds 4
-#: such lines in 2012Q3.
+#: such lines in 2012Q3.  The other two (household 60026, plots 1 and 2) carry a
+#: leftover-seed unit code (s11eq6b 60 / 40) and no quantity, which the review
+#: read as an answer and the build, reading a unit only with its quantity, does
+#: not.
 KEPT = {'2010Q3': 35, '2012Q3': 4}
 ROW_220066 = ('2012Q3', '220066', '1')
 

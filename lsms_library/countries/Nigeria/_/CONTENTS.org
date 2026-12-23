@@ -7223,7 +7223,11 @@ An earlier version of this entry said 3,781 rows left and called them
 "plot-crop lines that record no seed at all".  Review 97cc294b showed that 37
 of them answer yes to =s11eq3=; the maintainer ruled on 2026-12-23 that such a
 line stays (next entry), and the build's own constructor finds 39 (35 / 4 / 0;
-the review counted 2 in 2012Q3).  Pinned in
+the review counted 2 in 2012Q3).  The two others are household 60026's plots 1
+and 2 (cassava): each records a leftover-seed unit code (=s11eq6b= 60 and 40,
+codes the unit list does not hold) and no quantity.  The review read the unit
+code as an answer; the build reads a unit only beside its quantity, so the
+line holds nothing else and is served with =u= = =Unknown=.  Pinned in
 =tests/test_gh2273_nigeria_seed_purchased.py=.
 
 *What W4/W5 drop is not nothing.*  W4/W5 have no seed-use question at the
