@@ -432,10 +432,10 @@ features:
 - =hh_sec_3.dta= :: Children of the head or spouse, aged 15 and over, who live elsewhere (not education)
 - =hh_sec_4.dta= :: Dwelling (used by =housing=)
 - =hh_sec_6.dta= :: Labor, possibly relevant for income
-- =hh_sec_7a.dta= through =hh_sec_7d.dta= :: Agriculture/livestock
-- =hh_sec_8.dta= :: Non-food expenditures
-- =hh_sec_9.dta= :: Housing
-- =hh_sec_10.dta= :: Assets, savings, credit (not checked)
+- =hh_sec_7a.dta= :: Non-farm businesses (=7b= to =7d= not checked)
+- =hh_sec_8.dta= :: Parcel roster (used by =plot_features=)
+- =hh_sec_9.dta= :: Livestock owned
+- =hh_sec_10.dta= :: Consumer durables owned
 - =hh_sec_11.dta= :: Education of household members (used by =individual_education=)
 - =hh_sec_12.dta= :: Health (see the shocks entry below)
 - =hh_sec_13a.dta=, =hh_sec_13b.dta= :: Shocks  *(MISLABEL — see Known data issues; these are migration modules)*
@@ -447,9 +447,9 @@ features:
 ** shocks — not available (2026-06-06)
 Cambodia 2019-20 LSMS+ has **no shocks-and-coping roster**. A full scan of
 every household section (5–20b) via variable labels found none. Note the
-section list above is mislabeled: =hh_sec_13a/13b= are **migration** modules
+section list above mislabels =hh_sec_13a/13b=: they are **migration** modules
 (internal + international labor migration: destination, ISCO occupation,
-earnings), NOT shocks; =hh_sec_11/12= are education/health, not assets/credit.
+earnings), NOT shocks.  (Its entries for sections 4 and 8 to 12 were wrong too; corrected 2026-12-22.)
 The only shock-adjacent content is per-member illness/injury in the health
 module (not a household shock-type × coping roster). `shocks` is therefore not
 implementable. Tracked in GitHub issue #352.
@@ -467,8 +467,8 @@ anywhere -- the only "pump" hits are latrine-emptying questions in
 =hh_sec_4=.  The column is therefore removed from both =2019-20/_/data_info.yml=
 and =_/data_scheme.yml=: the survey does not ask it, at country grain.
 
-Note, in the same vein as the shocks entry above: the "Available source data"
-list calls =hh_sec_8.dta= "Non-food expenditures"; it is the *parcel roster*.
+Note, in the same vein as the shocks entry above: until 2026-12-22 the "Available
+source data" list called =hh_sec_8.dta= "Non-food expenditures"; it is the *parcel roster*.
 Verify a module by its variable labels, not by that list.
 
 - Makefile :: FIXED (2026-06-08).  The generic =%.parquet= rule

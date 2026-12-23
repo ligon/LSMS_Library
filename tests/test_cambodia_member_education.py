@@ -64,6 +64,15 @@ def test_never_attended_is_no_education_and_nothing_else_is_inferred():
     assert out[LEVEL].iloc[[2, 3]].isna().all()
 
 
+@pytest.mark.parametrize('answers', [['no', 'Yes'], [2.0, 1.0], ['No ', 'Yes']])
+def test_an_unknown_attendance_answer_stops_the_build(answers):
+    """Read as anything else, 1,068 people would lose `No education` in silence."""
+    index = pd.MultiIndex.from_tuples([(WAVE, 'h', '1'), (WAVE, 'h', '2')], names=['t', 'i', 'pid'])
+    raw = pd.DataFrame({LEVEL: [None, 'Bachelor'], '_attended': answers}, index=index)
+    with pytest.raises(ValueError, match='s11q04'):
+        _mapping()['df_edit'](raw)
+
+
 def _raw(name):
     raw = get_dataframe(str(DATA / name), convert_categoricals=False)
     raw = raw.rename(columns={'HHID': 'i', 'PID': 'pid'})
@@ -102,7 +111,6 @@ def test_the_link_is_to_the_right_person(built):
     next member of the household instead breaks the first rule about 700 times.
     """
     education, _, raw = built
-    # The recorded age: the served Age is missing for everyone under one year.
     born = ['s02q04c', 's02q04b', 's02q04a']
     members = _raw('hh_sec_2.dta')[KEY + ['s02q05a', 's02_start_time', *born]]
     people = members.merge(education[KEY + [LEVEL]], on=KEY, how='left', indicator='served')

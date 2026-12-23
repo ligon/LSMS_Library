@@ -77,6 +77,9 @@ Plausibility, members with a level (%; "or more" follows the canonical order):
 | 40-59 | 565 / 644 | 14.9 / 35.2 | 46.0 / 20.4 | 6.4 / 3.3 |
 | 60+ | 253 / 377 | 20.9 / 52.8 | 32.4 / 9.1 | 4.4 / 0.5 |
 
+The n and "no education" columns include the 11 `Unknown`; leaving them out moves no figure by more than 0.6 points
+(review of PR #2306). The "or more" columns leave them out.
+
 Schooling rises across cohorts and the gap between women and men closes among the young. Nobody under 12 is above lower
 secondary. Two children aged 4 and 5 are recorded at class eight and nine, and are served as recorded.
 
