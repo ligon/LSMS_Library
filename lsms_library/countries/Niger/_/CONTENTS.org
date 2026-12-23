@@ -644,6 +644,36 @@ each of seven existing households, five in =F 51+= and two in =M 51+=.
 The public roster still has 22,671 people and the derived table still
 has 3,616 households.
 
+* 2011-12 roster age is top-coded at 95 too (2026-12-22)
+
+=ms01q06a= in =ecvmaind_p1p2_en.dta= has the same labelled code, =95 ans & plus=, for 18 people.  The
+numeric cast made them missing, so =household_characteristics= left them out.  They are now served as
+95, which is a lower bound: a custom age cut above 95 cannot separate them.  Codes 98 and 99 (=nsp=,
+=manquant=) are declared but nobody has them.  =people_last7days= reads the code and always had 95.
+
+* 2021-22 roster ages: the birth month was lost until 2026-12-22
+
+*What was wrong.*  =s01q03b=, the birth month, arrives as its label (=Juin=).  The roster hook cast it to
+a number, which made every month missing, so an age computed from the birth date became 2021 minus the
+birth year.  That covers 33,161 of the 38,750 people with any age information; the other 5,589 state one.
+- 13,631 people were served one year too young: they were interviewed in 2022, after their birthday.
+  173 were served one year too old: they were interviewed in 2021, before it.
+- Everyone born in 2022 without a stated age (308) had no age at all.
+
+*Now.*  The month is decoded.  The producer's own =age= (=ehcvm_individu_ner2021.dta=) agrees with the
+served completed age for 38,155 of 38,749 people (98.5%), against 62.1% before; the rest differ by one year.
+
+*Limits that remain.*
+- *About half the birth dates are not reported.*  16,937 of the 33,160 are exactly 15 June, plainly a
+  stand-in for an unknown day and month.  Those ages can be a year off either way.  1 January is also
+  common (4,885).
+- =age_handler= divides days by 365.25 and rounds to two decimals, so 257 people one or two days short of
+  a birthday are served as already past it.  For 242 of them the old age happened to be right.
+- One baby has a stand-in birth date after the visit and still has no age.
+
+=people_last7days.working_age= (age 6 and over) does not read the roster.  It still uses 2021 minus the
+birth year, so it disagrees with the served age for 552 people and is missing for 307 babies.
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates
