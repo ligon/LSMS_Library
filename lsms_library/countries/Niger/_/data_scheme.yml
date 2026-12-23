@@ -586,8 +586,8 @@ Data Scheme:
     #       one categorical); the ranges don't vary across waves, so the map
     #       lives in code.  ECVMA waves only.
     #   working_age -- existing Age >= 6 flag. ECVMA uses ms01q06a/MS01Q06A.
-    #       EHCVM uses its own reported roster age or nominal survey year
-    #       minus birth year. This is not the EHCVM Section 4A filter
+    #       EHCVM uses the reported age; without one, 2018-19 uses 2018 minus
+    #       the birth year and 2021-22 the age household_roster serves. This is not the EHCVM Section 4A filter
     #       (age five and over in the published instruments; GH #1927).
     #
     # WAVE COVERAGE: the two ECVMA waves (2011-12 ecvmaind_p1p2 ms04 module;

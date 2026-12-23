@@ -18,6 +18,7 @@ _spec = importlib.util.spec_from_file_location(
 _uganda = importlib.util.module_from_spec(_spec)
 _exec_declared_source_module(_spec, _uganda)
 plot_features_for_wave = _uganda.plot_features_for_wave
+unchanged_household_carry = _uganda.unchanged_household_carry
 
 
 df_2a = get_dataframe('../Data/AGSEC2A.dta', convert_categoricals=False)
@@ -53,4 +54,15 @@ df_b = plot_features_for_wave('2018-19', None, df_2b, colmap_2b)
 df = pd.concat([df_a, df_b])
 assert df.index.is_unique
 assert len(df) > 0
+
+# GH #2126 (U15): a household whose parcels all "remained the same" since
+# 2015-16 carries its 2015-16 total area on one plot_id='Farm-level' row
+# (registered derivation Uganda::plot_features::unchanged-household-carry).
+# The 2015-16 parcels and GSEC1's t0_hhid are read only if a parcel is unchanged.
+df = unchanged_household_carry(
+    df, {'A': df_2a, 'B': df_2b},
+    lambda: get_dataframe('../Data/GSEC1.dta', convert_categoricals=False),
+    lambda: (get_dataframe('../../2015-16/Data/AGSEC2A.dta', convert_categoricals=False),
+             get_dataframe('../../2015-16/Data/AGSEC2B.dta', convert_categoricals=False)))
+assert df.index.is_unique
 to_parquet(df, 'plot_features.parquet')

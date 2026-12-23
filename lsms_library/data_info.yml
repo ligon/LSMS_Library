@@ -2547,6 +2547,86 @@ Columns:
         (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
         `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
         (`Quantity_kg`).  Two keys on one row are joined by '+'.
+    harvest_finished:
+      type: bool
+      optional: true
+      note: |
+        A RECORD-level flag, repeated on each use row of the record: whether
+        the household's harvest of this crop is finished, by its harvest lines
+        (EHCVM-2 `s16c`, `s16cq11`).  True where every line answers "Oui",
+        False where any line answers otherwise, NA where some line is blank
+        and none answers otherwise, or the record has no harvest line.  With
+        `harvest_recorded` False it is #2015's filter population, which the
+        gross-output check reads (ruling Q7 (a), @ligon 2026-12-22).  Mali
+        and Burkina Faso 2021-22.  Ethiopia asks no household-crop question:
+        section 9 records an unfinished harvest per field, where less was
+        harvested than planted (W2-W5), so it serves no flag; its check is
+        not yet built (ruling Q8-5, reopened 2026-12-22).
+    harvest_recorded:
+      type: bool
+      optional: true
+      note: |
+        A RECORD-level flag, repeated on each use row of the record: whether
+        any harvest line of this household and crop records a harvested
+        quantity or its kilograms (EHCVM-2 `s16cq16a` / `s16cq16c`).  NA
+        where the record has no harvest line.  Ruling Q7 (a), @ligon
+        2026-12-22; Mali and Burkina Faso 2021-22.
+    # GH #2015 stage 2 (rulings Q1 (a), Q2 (a), Q4 (a), Q6, Q8, @ligon
+    # 2026-12-22): served ONLY by crop_disposition(valuation='sale_price'),
+    # which also fills `Quantity_kg` and `Value` on the rows it serves.  The
+    # default call carries none of the four.  lsms_library/crop_valuation.py.
+    KgSource:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Where the row's `Quantity_kg` comes from:
+        `survey_kg` (the instrument's own kilograms, as on the default
+        call), `shipped` (`Quantity` times the factor of a table the caller
+        passed as `shipped_factors=`, never by default; filled, keyed
+        `::crop_disposition::kg-shipped-factor`, ruling Q8-1), `metric`
+        (`Quantity` times the mass its unit's label states, or the country's
+        declared `u_kg`; filled, keyed `::crop_disposition::kg-stated-mass`),
+        `price_implied` (a use, not a sale, in a unit stating no mass:
+        `Quantity` times the kilograms per unit the wave's sales of the crop
+        imply in its state, #2261's rung with its guards; filled, keyed
+        `::crop_disposition::kg-price-implied`, ruling Q2 (a)), `zero` (a
+        zero quantity), or `none` (no kilograms).
+    ValuationSource:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Where the row's `Value` comes from: `reported`
+        (a sale's own amount), `zero` (a zero quantity), `own_sale_unit` /
+        `own_sale_kg` (the household's own sales of the crop, same state and
+        unit, or per kilogram), `median_sale_unit` / `median_sale_kg` (the
+        median of other sales of the crop in the same state, at the finest
+        of v, District, Region, national holding 10 sales), the
+        `_thin` siblings (a national median of fewer than 10 sales), or
+        `none` (`valuation_withheld` says why).  Each derived source is a
+        framework derivation `::crop_disposition::value-*`.
+    valuation_level:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  The geography of the price that valued the row:
+        `own`, `v`, `District`, `Region` or `national`.  NA otherwise.
+    valuation_withheld:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Why a row has no `Value`, the first that
+        applies: `contradicts_gate` (the amount contradicts its gate; no
+        ruling says which to believe, so it neither is valued nor donates),
+        `not_reported` (coded, gate-yes-blank or blank: no amount),
+        `quantity_zero_kg_positive` (a 0 beside positive instrument
+        kilograms), `no_quantity`, `sale_value_missing`,
+        `quantity_implausibly_high` / `quantity_implausibly_low` (Site Q
+        flags its Quantity or Quantity_kg, ruling Q6 (a)),
+        `no_sale_of_crop` (no priced sale of the crop in the wave),
+        `no_sale_in_state` (none in its state; no state conversion is
+        ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
+        `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
+        every valued row.
   plot_labor:
     Derivation:
       type: str

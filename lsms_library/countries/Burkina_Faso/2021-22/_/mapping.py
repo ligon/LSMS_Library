@@ -1201,7 +1201,7 @@ def crop_disposition(df):
     """Every use of every s16d crop record; *df* (the YAML read of the same file) is
     used only to check that the hook read no more records than the file holds."""
     from lsms_library.ehcvm import crop_condition_labels
-    _, _, lab, num, unit_table = _raw_crop_frames()
+    c_lab, c_num, lab, num, unit_table = _raw_crop_frames()
     if len(num) > len(df) or not lab.index.equals(num.index):
         raise _crop_disposition.CropDispositionError(
             f'Burkina_Faso 2021-22 crop_disposition: {len(num)} records, YAML {len(df)} rows')
@@ -1225,7 +1225,45 @@ def crop_disposition(df):
         sold_derivation=pd.array(
             np.where(recorded, KEY_DISPOSITION_SOLD_KG,
                      np.where(plated, KEY_DISPOSITION_PLATE_KG, None)), dtype='string'))
-    return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+    out = _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+    flags = _harvest_flags(
+        c_lab['i'].astype(str).to_numpy(), c_lab['crop'].astype(str).to_numpy(),
+        c_lab['s16cq11'].astype('string').str.strip().to_numpy(),
+        (pd.to_numeric(c_num['s16cq16a'], errors='coerce').notna()
+         | pd.to_numeric(c_num['s16cq16c'], errors='coerce').notna()).to_numpy())
+    return _attach_harvest_flags(out, flags)
+
+
+def _harvest_flags(i, crop, finished, recorded):
+    """Each household-crop's s16c lines (crop_production's: crop rows only), read as
+    #2015's filter reads them (ruling Q7 (a), @ligon 2026-12-22): ``harvest_finished``
+    True where every line answers s16cq11 "Oui", False where any line answers
+    otherwise, NA where some line is blank and none answers otherwise;
+    ``harvest_recorded`` True where any line records s16cq16a (quantity harvested) or
+    s16cq16c (its kilograms), else False.  Indexed (i, crop); Mali's hook reads its file
+    the same way."""
+    lines = pd.DataFrame({'i': i, 'crop': crop,
+                          'oui': pd.Series(finished).eq('Oui').fillna(False).to_numpy(bool),
+                          'other': (pd.Series(finished).notna()
+                                    & pd.Series(finished).ne('Oui')).to_numpy(bool),
+                          'recorded': np.asarray(recorded, dtype=bool)})
+    g = lines.groupby(['i', 'crop'], sort=False)
+    other, oui = g['other'].any(), g['oui'].all()
+    finished = pd.array(np.where(other, False, np.where(oui, True, None)), dtype='boolean')
+    return pd.DataFrame({'harvest_finished': finished,
+                         'harvest_recorded': pd.array(g['recorded'].any(), dtype='boolean')},
+                        index=other.index)
+
+
+def _attach_harvest_flags(out, flags):
+    """``harvest_finished`` / ``harvest_recorded`` on every use row of a record, from its
+    household-crop's s16c lines; NA on a record with no s16c line."""
+    at = pd.MultiIndex.from_arrays([out.index.get_level_values('i').astype(str),
+                                    out.index.get_level_values('crop').astype(str)])
+    got = flags.reindex(at)
+    for col in ('harvest_finished', 'harvest_recorded'):
+        out[col] = pd.array(got[col].to_numpy(), dtype='boolean')
+    return out
 
 
 def _disposition_sold_kg(lab, num):

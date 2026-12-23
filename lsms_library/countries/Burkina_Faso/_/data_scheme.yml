@@ -422,6 +422,9 @@ Data Scheme:
       optional: true
     Response: str
     source_variable: str
+    # Record-level harvest flags from s16c (#2015's filter; ruling Q7 (a), 2026-12-22).
+    harvest_finished: bool
+    harvest_recorded: bool
     # Derivation (not declared here: tests/test_derivations.py) carries
     # Burkina_Faso::crop_disposition::crop-code-from-roster-text on codes 55, 58, 64.
 

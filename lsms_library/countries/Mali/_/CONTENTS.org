@@ -6548,3 +6548,78 @@ row, of which 716 carry the crop's sale, so the row must never be dropped.
 =data_scheme.yml= a country one: every Mali table re-warms (24 of 24 existing
 =_table_cache_hash=, and 24 of 96 =Wave._input_hash=, all 2021-22), and no other
 country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.
+
+* 2026-12-22 -- 2021-22 =crop_disposition=: harvest flags, Site Q, valuation (GH #2015, #2263, #2264)
+
+Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-20261222.md=.
+
+- *Harvest flags* (ruling Q7 (a)).  =harvest_finished= (every =s16c= line of the household
+  and crop answers =s16cq11= "Oui") and =harvest_recorded= (some line records =s16cq16a= or
+  =s16cq16c=) are repeated on each use row.  #2015's filter now reads from the served frame:
+  4,528 household-crops, 3,360 with one unit and 1,168 with more.  Every Mali table re-warmed
+  for the two columns (25 of 562 =_table_cache_hash=).
+- *The uses asked* (#2264): =_/crop_disposition_uses.yml= records, per wave, each use's
+  question and gate; =attrs['crop_disposition_uses']= serves it for the waves served.
+- *Site Q* (#2263) names six rows on a default read, all of them sales, served as recorded:
+  two sales of 7,500 =Sac (100 Kg)= (potato and sweet potato, 240x the sold-sack p90 of 31.2),
+  a 5 kg cotton sale (160x below the p10 of 800), and three sale kilograms (1,150,000 kg of
+  groundnut, 437,500 and 400,000 kg of rice).  Under =LSMS_QUANTITY_STRICT=1= the wave raises.
+- *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=).  Mali's
+  =cluster_features= has no =District=, so the ladder is =v= -> =Region= -> national, with a
+  =ValuationLadderWarning=.  Of 9,317 positive consumed, given and stored uses, 7,663 are
+  valued (82.2%): 1,335 at the household's own sale and 478 at a national median of fewer than
+  10 sales.  Of the other 1,654, 879 are a crop sold in the use's state but in another unit,
+  on a use with no kilograms; 55 are in the catch-all unit =Autre=; 705 are a crop never sold
+  in the use's state; 15 are a crop never sold.  41 sales bear the F4 sack signature (15 one
+  sack's weight, 30 the count typed as kilograms, 4 both), and none donates a price per
+  kilogram (ruling Q6 (b)).  The 6 priced sales Site Q names donate nothing.
+- *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
+  - #2261 names =Autre= Mali's catch-all unit, and the valuation reads that name
+    (=transformations.PRICE_IMPLIED_CATCH_ALL_UNITS=).  An =Autre= use is no longer priced per
+    unit: 10 uses valued before (7 at the household's own sale, 3 at a thin national median;
+    35,073 FCFA) are now unvalued, and 45 move from "another unit" to the catch-all class
+    (=unit_catch_all_no_kg=).
+  - A use in a unit that states no mass may take =price_implied= kilograms from
+    =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
+    None of Mali's 1,697 uses without kilograms gets them.  63 are refused because the only
+    cell would pool crop states (=state_pooled=, ruling Q3 (a): the =t,j,u= cell is refused
+    where the use, or any of the donor sales the reference reads, less F4 sacks, records a
+    state of the crop), and the rung offers the other 1,634 nothing.  Mali's valued frame does not change.
+  - The 41 F4 sales never inform the rung's price per kilogram.  Mali is the only country with
+    F4 sales, and the rung serves no row here with or without them.
+- *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit
+  crops equal =crop_production='s =harvest-from-dispositions= harvest.  Of the 1,168
+  multi-unit crops, 852 are fully valued, 261 partly and 55 not at all (854 / 259 / 55 before
+  the catch-all name).  Their 456 unvalued uses hold, in native units, mostly =Unité= (3,214),
+  =Cart (donkey)= (595), =Baignoire= (344), =Panier= (336.5) and =Autre= (175).  Where they
+  carry kilograms, these are 0.77% of the kilograms of the multi-unit crops' uses.
+- *Not built, by ruling* (@ligon 2026-12-22).  Neither refusal is a gap, and neither has a
+  residual issue.
+  - Q3: no state conversion.  The 705 uses of a crop the wave never sells in that state and
+    the 879 sold in that state but in another unit, with no kilograms, stay unvalued.  They
+    are counted as =no_sale_in_state= / =sale_in_state_other_unit_no_kg=.  The design
+    counted them with catch-all units set aside, as they now are: 704 and 879.  670 of the 704 are unshelled
+    =Mil=, which the wave sells only shelled.  The reason, from the design
+    measurements (each sale priced with its own household left out, scored by the share
+    within x1.25 of its own price, Coton excluded):
+    - A per-crop ratio of per-kilogram prices across states (E1) scores 30.1% against 25.4%
+      for the other state's raw price (n 335).  It can reach only 15 rows, all of them sold in
+      the use's state, and none of the 704.
+    - A ratio pooled over the wave's other crops (E4) reaches 451 rows.  It scores 27.3%,
+      below raw at 30.8% (n 546).
+    - The same-state national median, the benchmark, scores 42.1%.
+  - Q5: no food-purchase price.  Purchases run 1.75x the farm-gate price per unit (n 161) and
+    2.29x per kilogram (n 731), against Uganda's +23%.  A purchase price would value 2 of the 15
+    uses of a crop never sold, so those 15 stay =no_sale_of_crop=.
+- *Ruled as built* (@ligon 2026-12-22).  The thin national rungs rank below every 10-sale
+  cell, per-kilogram ones included.  A =contradicts-gate= use is neither valued nor a donor
+  (none in this wave).  In the gross-output check, a =blank= or =contradicts-gate= use leaves
+  the totals NA, as a coded one does.  The check covers this country.  Ethiopia's is not yet
+  built (ruling Q8-5, reopened 2026-12-22; GH #2298, a residual issue of GH #2015): no
+  Ethiopian wave asks, per household and crop, whether the harvest is finished, as =s16cq11=
+  does here.
+- *Shipped factors* (ruling Q8-1): Mali ships no conversion table, and a
+  =crop_disposition(valuation=..., shipped_factors=...)= call uses only a table the caller
+  passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali
+  nothing.  A table with no =country= key is joined to Mali's rows (Ethiopia's matched 0 of
+  9,321, with a =ShippedFactorWarning= saying so).
