@@ -9362,7 +9362,8 @@ metadata (=attrs['unchanged_household_carry']=) and in an
 =UnchangedCarryWarning= printed on a cold build's stderr by the =make=
 child. Neither reaches =Country('Uganda').plot_features()=, cold or warm. The
 API discloses the carry through the =Derivation= column and
-=attrs['derivations']= (the key, 892 rows).
+=attrs['derivations']= (the key, 892 rows; since 2026-12-22 a second key counts
+the parcels left without an area, see the note below).
 
 *Cost.* The edit to =uganda.py= and the re-pinned 2018-19 leaf move every
 Uganda cache hash (28 tables, 224 wave hashes) and no other country's. That
@@ -9388,9 +9389,34 @@ note and the text above differ, this note is right:
   sentinel, =unknown_season=, like every other Uganda row.
 - The build report also counts parcels: 2,014 of the 3,662 unchanged parcels
   belong to a household that carries nothing, so their area is nowhere in
-  2018-19 (=unchanged_parcels_left_na=). As before, the report is in the wave
-  parquet and in the build's =UnchangedCarryWarning=, and does not reach
-  =Country('Uganda').plot_features()=.
+  2018-19 (=unchanged_parcels_left_na=). The report is in the wave parquet and
+  in the build's =UnchangedCarryWarning=. What a reader sees is the key below.
+
+*The parcels the carry does not reach are keyed.* They carry
+=Derivation='Uganda::plot_features::unchanged-parcel-area-not-carried'=. The key
+marks a missing value, not a constructed one: =Area= is NA and stays NA. The
+questionnaire carried the size forward, the release omits it, and the household
+could not be linked safely. =attrs['derivations']= therefore counts them on
+every read, cold or warm, and through =Feature('plot_features')=.
+=Country('Uganda').derivation_inputs(key)= returns them with a =reason=, the
+first condition the household failed:
+
+| reason                       | parcels | households |
+|------------------------------+---------+------------|
+| =count_differs=              |   1,575 |        739 |
+| =parent_has_no_parcels=      |     187 |        134 |
+| =some_parcel_changed=        |     185 |        115 |
+| =no_tracking_key=            |      60 |         37 |
+| =parent_shared=              |       5 |          3 |
+| =parent_parcel_without_area= |       2 |          1 |
+| total                        |   2,014 |      1,029 |
+
+The key is on 2,012 rows, not 2,014. Two parcels of one household have no
+answer in any served column. The library drops such an empty row on every read
+(12 parcels in this wave), and a key would make the row non-empty and bring it
+back: =nb_plots= would gain two plots and one household. So those two are not
+keyed. They are in =derivation_inputs= and in the build report
+(=unchanged_parcels_left_na_no_answer=).
 
 * 2026-12-21 -- Crop sale prices in Metrology: what the sale fit leaves out (GH #2210)
 
