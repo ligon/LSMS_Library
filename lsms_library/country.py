@@ -11976,7 +11976,9 @@ class Country:
                 if (name in self._ROSTER_DERIVED
                         and 'household_roster' in self.data_scheme):
                     from .transformations import roster_to_characteristics
+                    from .unknown_age_audit import collect_unknown_ages, report_unknown_ages
                     derived = None
+                    ages: dict[str, Any] = {}
                     try:
                         roster = self._aggregate_wave_data(waves, 'household_roster')
                         if isinstance(roster, pd.DataFrame) and not roster.empty:
@@ -11988,7 +11990,9 @@ class Country:
                             rc_kwargs = {'drop': 'pid', 'final_index': final_index}
                             if age_cuts is not None:
                                 rc_kwargs['age_cuts'] = tuple(age_cuts)
-                            derived = roster_to_characteristics(roster, **rc_kwargs)
+                            derived = roster_to_characteristics(
+                                roster, on_members=collect_unknown_ages(ages, self.name),
+                                **rc_kwargs)
                     except (FileNotFoundError, KeyError, ValueError, RuntimeError) as exc:
                         # GH #1532: a named class is never a failed build.
                         # GH #1516: no country has a legacy route for this
@@ -12050,7 +12054,10 @@ class Country:
                         # path above.
                         if market is not None:
                             derived = self._add_market_index(derived, column=market, table=name)
-                        return derived
+                        # GH #2023: outside the except too, so the strict
+                        # lever's refusal is never read as a failed build.
+                        return report_unknown_ages(derived, ages, country=self.name,
+                                                   stacklevel=4)
 
                 # The selection is carried to _finalize_result out of band (see
                 # _LABEL_SELECTION): _aggregate_wave_data is @build_transform()-
@@ -12380,6 +12387,12 @@ class Country:
                     "    compact labels ``00-03``, ``04-08``, …, ``51+``.\n"
                     "    Fractional breakpoints (e.g. ``(0.5, 1, 5)``) are\n"
                     "    allowed and trigger explicit ``[lo, hi)`` labels.\n"
+                    "\n"
+                    "A member whose age is unknown is in no bucket and not in\n"
+                    "``log HSize``.  ``attrs['unknown_age_members']`` counts them by\n"
+                    "country and wave, an ``UnknownAgeWarning`` says so, and\n"
+                    ":func:`lsms_library.unknown_age_audit.unknown_age_reports` lists\n"
+                    "the households (fatal under ``LSMS_AGE_STRICT=1``).  GH #2023.\n"
                 )
             if is_monetary_table(name, self.name):
                 doc_parts.append(

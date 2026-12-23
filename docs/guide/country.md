@@ -219,6 +219,23 @@ Some tables are computed automatically from others:
 
 You call them the same way -- the derivation is transparent.
 
+`household_characteristics` leaves out a member whose age is unknown: that
+person is in no age group and not in `log HSize`, so the groups still add up to
+the household size. An `UnknownAgeWarning` gives the number by wave, and
+`df.attrs['unknown_age_members']` holds it for every wave, also through
+`Feature`. To set the households concerned aside:
+
+```python
+from lsms_library.unknown_age_audit import unknown_age_reports
+hc = ll.Country('Nigeria').household_characteristics()
+incomplete = {(h['t'], h['i']) for r in unknown_age_reports('Nigeria')
+              for h in r['households']}
+```
+
+Some of these people may have left the household, because many surveys do not ask
+a leaver's age. The table itself is the same with and without the report.
+`LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`.
+
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
