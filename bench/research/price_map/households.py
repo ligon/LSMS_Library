@@ -339,7 +339,7 @@ def build(country):
     fmap = fmap[fmap["country"].eq(country)][["label", "food", "match"]].drop_duplicates("label")
     foods = pd.read_csv(HERE / "foods.csv").set_index("food")["unit"]
     df = _merge(df, fmap.rename(columns={"label": "j"}), ["j"])
-    missing = df["match"].isna()
+    missing = ~df["j"].isin(fmap["label"])
     if missing.any():
         print("  labels absent from food_map.csv:", df.loc[missing, "j"].value_counts().head(8).to_dict())
     df["food_unit"] = df["food"].map(foods)

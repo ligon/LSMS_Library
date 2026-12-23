@@ -55,11 +55,32 @@ refused.
 - **Mali and Niger, 2018-19.** The weighing table uses 2021-22 product codes, so foods are
   matched by label. Mali's industrial sugar sachet and shea butter pot look wrong
   (`countries/Mali/_/CONTENTS.org:4198-4238`).
-- **Mali 2014-15.** 60% of the lines in grams and 65% of those in centilitres are more than
+- **Mali 2014-15.** 61% of the lines in grams and 70% of those in centilitres are more than
   7 times away from the regional median, like a count of 1 entered against "gram". They pass
   every rule. Medians absorb them; means do not.
-- **Site Q screens quantities, not prices.** Niger 2018-19 has 39 soured-milk purchases at
-  over ten times the highest market quote (`countries/Niger/_/CONTENTS.org:4671`).
+- **Site Q screens quantities, not prices.** In Niger 2018-19 soured milk
+  is 15% of kept spending on listed foods, most of it a few very dear lines
+  (`countries/Niger/_/CONTENTS.org:4671`).
+
+### Check: weighed units against stated units
+
+Within a wave, region and food with at least 10 lines of each kind, this is the median log
+price per kilogram of lines with producer kilograms, minus that of `exact` lines.
+
+| country | wave | cells | median gap | 10th to 90th percentile |
+|---|---|---|---|---|
+| Malawi | 2010-11 | 39 | -0.05 | -1.11 to 0.86 |
+| Malawi | 2013-14 | 9 | -0.66 | -1.43 to 0.04 |
+| Malawi | 2016-17 | 40 | 0.17 | -0.63 to 0.96 |
+| Malawi | 2019-20 | 64 | 0.50 | -0.27 to 1.38 |
+| Malawi | 2024-25 | 56 | 0.31 | -0.18 to 0.88 |
+| Mali | 2018-19 | 164 | 0.08 | -1.10 to 0.75 |
+| Mali | 2021-22 | 161 | 0.07 | -1.02 to 0.95 |
+| Niger | 2018-19 | 51 | 0.06 | -0.25 to 0.37 |
+| Niger | 2021-22 | 64 | -0.03 | -0.35 to 0.35 |
+
+Niger agrees well. In Malawi 2019-20 and 2024-25 weighed units look dearer. That may be a
+premium on small lots or an error in the weights; household data alone cannot say which.
 
 ## Litres and kilograms
 
@@ -78,7 +99,7 @@ unweighted. The last column also requires a food on the shared list.
 
 ### Share of purchase spending, percent
 
-| country | wave | no quantity | unit sized from prices | pooled other unit | repair ambiguous | donor rule | too high | too low | litre/kg | **kept** | kept, on food list |
+| country | wave | no quantity or no usable unit | unit sized from prices | pooled other unit | repair ambiguous | donor rule | too high | too low | litre/kg | **kept** | kept, on food list |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Ethiopia | 2011-12 | 13.4 | 2.2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 84.4 | 33.9 |
 | Ethiopia | 2013-14 | 0.9 | 7.6 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 91.4 | 34.8 |
@@ -101,7 +122,7 @@ unweighted. The last column also requires a food on the shared list.
 
 ### Share of lines, percent
 
-| country | wave | no quantity | unit sized from prices | pooled other unit | repair ambiguous | donor rule | too high | too low | litre/kg | **kept** | kept, on food list |
+| country | wave | no quantity or no usable unit | unit sized from prices | pooled other unit | repair ambiguous | donor rule | too high | too low | litre/kg | **kept** | kept, on food list |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Ethiopia | 2011-12 | 1.2 | 4.7 | 0.0 | 0.0 | 0.0 | 0.2 | 0.0 | 0.0 | 93.9 | 59.4 |
 | Ethiopia | 2013-14 | 0.7 | 8.6 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 90.6 | 54.7 |
@@ -124,7 +145,7 @@ unweighted. The last column also requires a food on the shared list.
 
 ### Lines
 
-| country | wave | paid lines | no quantity | unit sized from prices | pooled other unit | repair ambiguous | donor rule | too high | too low | litre/kg | **kept** | kept, on food list |
+| country | wave | paid lines | no quantity or no usable unit | unit sized from prices | pooled other unit | repair ambiguous | donor rule | too high | too low | litre/kg | **kept** | kept, on food list |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Ethiopia | 2011-12 | 19,166 | 225 | 902 | 0 | 0 | 0 | 29 | 6 | 2 | 18,002 | 11,379 |
 | Ethiopia | 2013-14 | 32,484 | 236 | 2,800 | 0 | 0 | 0 | 22 | 2 | 9 | 29,415 | 17,754 |
