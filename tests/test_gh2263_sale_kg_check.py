@@ -162,10 +162,10 @@ def test_every_registered_weight_is_a_report_or_a_computation():
 
 def test_a_weight_nobody_has_classified_is_not_compared(monkeypatch):
     """At run time an unlisted key is read as computed, the safer way round."""
-    df = frame([sale('a', 2.0, 'Kg', 2.0)], Derivation=[OWN])
-    assert V.sale_kg_check(df, country='Burkina_Faso')['comparison'].tolist() == ['compared']
+    rows = [sale('a', 2.0, 'Kg', 2.0)]
+    assert check(rows, Derivation=[OWN])['comparison'].tolist() == ['compared']
     monkeypatch.setattr(V, 'REPORTED_SALE_KG_KEYS', ())
-    out = V.sale_kg_check(df, country='Burkina_Faso')
+    out = check(rows, Derivation=[OWN])
     assert out['comparison'].tolist() == ['derived_weight'] and out['weight_derived'].all()
 
 
