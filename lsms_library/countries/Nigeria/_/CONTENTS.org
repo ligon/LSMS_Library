@@ -1471,32 +1471,30 @@ columns that made that older collapse lossy were the two W5 then lacked.
 W5 now also has the coordinate disagreements measured above.
 
 *Large changes between waves (GH #2241, 2026-12-22; cold build at
-=48660b937=, post-planting rounds).*  850 codes have at least two of the same
-households, and a served fix, in both of two waves.  The served fix differs
-by more than a metre in 21 (at their largest change): 6 by 1-10 km, 7 by
-10-20 km, 8 by more than 20 km; 12 between 2018Q3 and 2023Q3, 7 between
-2012Q3 and 2015Q3, 2 between 2015Q3 and 2023Q3.
+=48660b937=).*  In the post-planting rounds 850 codes have at least two of the
+same households, and a served fix, in both of two waves.  The served fix
+differs by more than a metre in 21 of them: at the largest change, 6 by 1-10
+km, 7 by 10-20 km and 8 by more than 20 km.  Many codes reach that largest
+change in several wave pairs at once (12 of the 21), for example 2010Q3 to
+2015Q3 and 2012Q3 to 2015Q3.  Which pair is looked at can decide whether the
+same household is served in both waves, so each code is classed by ALL its
+tied pairs (changes within a metre of the largest):
 
-| largest change | codes | same household served, its fix changed | other household served, its own fix changed | other household served, its own fix unchanged |
-|----------------+-------+----------------------------------------+---------------------------------------------+-----------------------------------------------|
-| 1-10 km        |     6 |                                      4 |                                           0 |                                             2 |
-| 10-20 km       |     7 |                                      4 |                                           1 |                                             2 |
-| > 20 km        |     8 |                                      5 |                                           0 |                                             3 |
+| rounds                | codes compared | changed | released fix of a served household changed, every tied pair | another household served and neither one's fix changed, every tied pair | depends on the pair |
+|-----------------------+----------------+---------+-------------------------------------------------------------+------------------------------------------------------------------------+---------------------|
+| post-planting         |            850 |      21 |                                                          14 |                                                                      4 |                   3 |
+| post-harvest          |            850 |      10 |                                                           9 |                                                                      1 |                   0 |
+| both, pooled          |            870 |      21 |                                                           9 |                                                                      4 |                   8 |
 
-So 14 changes are already in the source for the household served and 7 come
-from serving a different household.  In 6 of those 7 no continuing
-household's fix changed at all.  Among the 14, every continuing household
-changed in 2 and only some in 12.  A change is not evidence of a move or of
-an error.
+So most changes are in the source.  Taking one pair per code instead gives
+14 / 7 (latest pair) to 17 / 4 (earliest) in the planting rounds, and 9 / 12
+to 17 / 4 pooled: pooling makes more codes ambiguous, and does not by itself
+show that more changes come from serving another household.  Compare like
+rounds.  A change is not evidence of a move or of an error.
 
-The post-harvest rounds alone give 10 such changes in 850 codes, 9 of them in
-the source for the household served.  Pooling both rounds shifts the balance:
-of 21 changes in 870 codes, 11 serve a different household whose own fix did
-not change, in part because the two rounds of one year can serve different
-households of a cluster (4 changes between 2015Q3 and 2016Q1, 3 between
-2018Q3 and 2019Q1).  Compare like rounds.  Distinct-fix clusters in this
-build are 5 / 24 / 49 in the W2 / W3 / W4 planting rounds and 34 / 31 in the
-W5 rounds; W4's 49 against the 50 above was not reconciled.
+Clusters whose fixes differ by more than a metre in this build: 5 / 24 / 49
+in the W2 / W3 / W4 planting rounds and 34 / 31 in the W5 rounds.  The W4
+count is 50 without that tolerance; the GH #592 entry below explains the pair.
 
 GH #592 re-check (2026-10-23): unchanged.  The catalog search now returns
 =NGA_2023_GHSP-W5_v02_M= for entry 6410, and its file list includes
