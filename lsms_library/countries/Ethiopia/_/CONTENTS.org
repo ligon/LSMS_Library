@@ -7090,23 +7090,34 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   =ethiopia.crop_conversion_factors(by_code=False)=, are used only when the caller passes them:
   =crop_disposition(valuation='sale_price', shipped_factors=table)= (=crop_code= is not served
   on this table, so pass the =(t, j, u)= table).  They serve under =KgSource='shipped'=,
-  outranking a stated mass, as in =harvest_kg=.  Measured warm with the section 12 donors:
+  outranking a stated mass, as in =harvest_kg=.  Measured warm at =89abd0c5b=, with the
+  section 12 donors and #2261's catch-all names (step =cdb-f4-meas=, PR #2287 review F4):
   - 57,424 use and sale rows get =shipped= kilograms: W2 9,536, W3 20,661, W4 15,229, W5 11,998.
+    The record offers all 57,424 and serves them all; the table also gives kilograms to 4,701
+    section 12 donor sales.
   - 35,495 of them had a stated mass (=Kg= 26,978, =Quintal= 8,401, =Gram= 116).  The table's
     factors for those units are 1, 100 and 0.001 to float32 precision, so kilograms move only
-    on the 116 =Gram= rows, by 5e-8.
+    on the 116 =Gram= rows, by at most 4e-7 kg.
   - 21,929 had none: W2 7, W3 10,625, W4 7,239, W5 4,058.  That is the design's 19,314 uses
-    and 2,615 sales.
-  - "Sold in another unit, no kilograms" falls from 4,604 to 1,238.
-  - Coverage: W3 98.6%, W4 95.3%, W5 96.0% (from 92.4 / 86.3 / 88.6%).  The thin national
-    rung falls to 498 / 1,179 / 944.  (Measured before #2261's catch-all name, and before review 889c06b8's donor fix, which moves W2 and W3 only.)
-  - With the table, =price_implied= serves the 535 rows it leaves without kilograms (W3 92, W4
-    51, W5 392); the table's counts above do not change.  ("Sold in another unit", the W3
-    =price_implied= count and the hold-out figures below were measured before review 889c06b8's donor fix, which moves W2 and W3 only; the
-    shipped-kilogram row counts do not depend on the donors.)
+    and 2,615 sales.  Without the table, 8,373 of them have price-implied kilograms and 13,556
+    none.
+  - Uses "sold in another unit, no kilograms" fall from 4,338 to 992.
+  - Coverage of the uses, without -> with the table: W3 91.0% -> 97.1% (18,976 of 19,540), W4
+    83.2% -> 92.2% (13,945 of 15,117), W5 86.2% -> 93.6% (10,621 of 11,342); W2 23,226 ->
+    23,233 of 23,312.  The thin national rung falls from 2,725 / 2,983 / 1,629 to 255 / 911 /
+    731.
+  - With the table, =price_implied= serves the 539 uses it leaves without kilograms (W3 96, W4
+    51, W5 392), against 5,976 / 1,614 / 1,322 without it.
   - Caveat from the design: sales that take their kilograms from the table join the per-kg
     donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
-    62.3%).
+    62.3%).  Re-run at =89abd0c5b= with the design's own estimator (=s2_eth.py= /
+    =s2_ethcf.py=: each kilogram-priced sale of the default frame priced leave-own-household-out,
+    scored within x1.25), the four figures are unchanged.  That estimator reads neither the
+    section 12 donors nor price-implied kilograms, so it does not score the valued call itself.
+  These replace figures measured before #2261's catch-all names and the keyed donors (98.6 /
+  95.3 / 96.0%, thin 498 / 1,179 / 944, "another unit" 4,604 -> 1,238, =price_implied= 535);
+  PR #2287's round 2 review re-measured the with-table coverage, thin and "another unit"
+  figures above independently and got the same numbers.
   W1 has no table.  Through =Feature=, the same table reaches every country listed: Mali's
   rows match none of it, and a =ShippedFactorWarning= says so.  Key the table on =country= to
   scope it.
@@ -7134,7 +7145,17 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     of 707), W3 (467 of 4,014, 27 of 1,680) and W4 (=s9q12=, 357 of 1,903), and in W5 a yes /
     no item on that same reason (=s9q12g=, "Not ready/finished to say harvested [CROP] is less
     than planted area?", 460 yes of 1,370 answers on 13,772 lines).  W1's section 9 has no
-    such code.  The W5 reading is from the variable label; the questionnaire was not read.
+    such code.  The W5 form confirms the reading (read for PR #2287's round 2 review, and
+    again in step =cdb-f5-pdf2=): =esps_w5_post_harvest_questionnaire_english_final.xls= asks
+    "Was the area harvested less than the area planted?" and then "Why was the area harvested
+    less than the area planted?  READ RESPONSES.  LIST UP TO 2 REASONS", with code 7 "NOT
+    READY/NOT FINISHED".  The manual
+    (=manual_household_agriculture_and_community_questionnaires_wave_5.pdf=, section 9, PDF
+    page 100, printed 99) says: "Q10. Was area harvested less than the area planted? If yes,
+    use code 1.  If no, use code 2 & skip to Q13. ... Q12. Ask why the area harvested was less
+    than the area planted.  Read the responses to the holder.  You may list up to two
+    reasons."  In the data, =s9q12g= is answered on exactly the 1,370 lines with =s9q10= = 1
+    and on no other (step =cdb-f5-s9=).
   In a =Feature= frame, Mali's and Burkina Faso's crops are checked and Ethiopia's rows are
   left out.  =tests/test_gh2015_crop_valuation.py::test_the_evidence_ethiopias_reasons_cite=
   pins these counts.

@@ -65,6 +65,140 @@ None.  Rulings in force: PR #2287 ledger §§9-12.
 
 ---
 
-## §7 Build (filled as the work lands)
+## §7 Build
 
-(pending)
+Commits: `89abd0c5b` (F1-F3, the F2 CONTENTS sentence, this ledger); then the docs commit
+(F4, F5, the F1 helper test fix, the two AGENTS.md edits); then the development merge.
+Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-cdb/` (`f_mut.sh`, `f_unit.sh`,
+`f_del.sh`, `f_meas.sh`, `f4_measure.py`, `f_swallow.py`, `f5_docs.py`, `f_pdf.sh`,
+`f5_s9.py`; the design's `s2_eth.py` / `s2_ethcf.py`).  Outputs under `$S2/out/cdb-f*`.
+Every step ran on n0175 (job 43638242) or n0092 (43636818) with a private data root, removed
+at step end (largest 1.0 GB).
+
+### F1, skip only on a source not held
+
+- `tests/test_gh2015_crop_valuation.py`: a `_held(what)` context manager catches only
+  `FileNotFoundError`; the 7 `except Exception: pytest.skip` sites use it.
+  `test_gh2264_crop_disposition_uses.py`'s one site catches `FileNotFoundError` only.
+  `test_a_served_call_skips_only_for_a_source_not_held` pins the rule data-free:
+  `FileNotFoundError` skips; `ZeroDivisionError`, `DonorOverlapError`,
+  `DonorDerivationMissingError`, `RuntimeError`, `KeyError`, `CalledProcessError` propagate.
+- First cut of that test used `pytest.raises(type(exc))`.  The mutant widening the helper back
+  to `except Exception` SURVIVED it (`1 skipped`): a skip is a `BaseException`, so it passed
+  through `pytest.raises` and skipped the test itself, the F1 pattern in miniature.  The test
+  now catches `pytest.skip.Exception` and fails.
+- Faults, cold root at `89abd0c5b` (step `cdb-f1-del`), served-data tests of `test_gh2015`
+  (`-m requires_s3`, 22 tests) unless named:
+
+  | fault | review's result (with `except Exception`) | now |
+  |---|---|---|
+  | none (baseline, `test_gh2015` + `test_gh2264` served) | | 25 passed, 0 skipped |
+  | X1: valuation raises for Burkina Faso (review's) | 1 failed, 4 skipped | 5 failed, 0 skipped |
+  | N1: unkeyed priced rows also donate, so `DonorOverlapError` for Ethiopia (review's) | 2 failed, 5 skipped | 7 failed, 0 skipped |
+  | X2: valuation raises for Mali (lane's) | not run | 6 failed, 0 skipped |
+  | X3: `crop_disposition_uses.attach` raises for Mali, default path; `test_gh2264` served (lane's) | not run | Mali failed; 2 passed |
+
+### F2, a served donor wave with no keyed row warns
+
+- `crop_valuation.DonorSalesMissingWarning(UserWarning)`, issued in `_extra_sale_donors`
+  after the nested read's `catch_warnings(record=True)` block, per wave over `want` (the donor
+  waves the call serves) on `mine & (t == w)`.  The record's shape is unchanged.
+- `test_a_served_donor_wave_with_no_keyed_row_warns`: unkeyed frame and empty frame each warn
+  once naming both served donor waves; one wave keyed names only the bare one; keyed rows
+  everywhere served, or a 2018-19-only call (no read: `asked == []`), do not warn.  The
+  `alone` case of `test_section_12_sales_donate_and_add_no_rows` now asserts the warning.
+- Delivered: `test_a_valued_call_changes_no_default_value[Ethiopia]` asserts no
+  `DonorSalesMissingWarning` on the all-waves call (passes: W1-W3 keyed).
+- Through the real `Country` (`f_swallow.py`, the review's `nokeys` / `empty` cases):
+  all waves -> one warning naming 2011-12, 2013-14, 2015-16 (69,889 rows read, or 0);
+  `waves=['2015-16']` -> names 2015-16 only; `waves=['2018-19']` -> no read, no warning;
+  unchanged `crop_production` -> no warning, donors in all three waves.
+
+### F3, two donor rules
+
+- `s12()` takes `unit_sold=` and `hh=`.
+- `test_a_section_12_donor_is_priced_in_its_sale_unit_not_its_harvest_unit`: 12 Avocado
+  sales in Sack on rows harvested in Kg price a use in Sack (`median_sale_unit`, 12.0) and give
+  a use in Kg no price; record per_unit 12, per_kg 0.
+- `test_a_households_own_section_12_sale_prices_its_own_use`: h1's own section 12 sale at 7 a
+  Kg prices its use `own_sale_unit` 21.0; h2 gets the median, 12.0.
+
+### Mutants (step `cdb-f1-unit`, unit tier of `test_gh2015`, baseline 45 passed)
+
+| mutant | result |
+|---|---|
+| N2 unit taken from the harvest `u` (review's string) | killed (the sale-unit test) |
+| N3 donor household dropped (review's string) | killed (the own-sale test) |
+| F2 no warning | killed (2 tests) |
+| F2 any wave keyed counts for all | killed |
+| F2 loops `spec['waves']`, not the served ones | killed (2 tests) |
+| F1 helper catches `Exception` | survived the first cut (above); re-run after the fix: see the final step |
+
+### Other checks at `89abd0c5b`
+
+- Unit: `test_gh2015`, `test_gh2264`, `test_crop_disposition`, `test_gh2263`,
+  `test_feature_attrs_carriers`, `-m 'not requires_s3'`: 166 passed.
+- `api_surface_audit --kwargs --strict` rc 0; `gen_data_method_docs --check` rc 0.
+- Config tier (`-m 'not requires_s3' -n 10 --dist=loadfile`): 22,188 passed, 43 skipped,
+  4 xfailed, 0 failed (29 min).
+- Delivered, cold, the seven files of PR #2287's focused set: 321 passed, 0 skipped, 0 failed.
+
+### F4, Ethiopia's shipped-table figures (step `cdb-f4-meas`, cold, `89abd0c5b`)
+
+`f4_measure.py`: two valued calls, without and with `crop_conversion_factors(by_code=False)`.
+Recipients = non-sale uses, `Response` reported, `Quantity` > 0 (the pinned test's
+definition).
+
+| | W1 | W2 | W3 | W4 | W5 |
+|---|---|---|---|---|---|
+| recipients | 14,709 | 23,312 | 19,540 | 15,117 | 11,342 |
+| valued, no table | 14,652 | 23,226 | 17,789 (91.0%) | 12,579 (83.2%) | 9,775 (86.2%) |
+| valued, table | 14,652 | 23,233 | 18,976 (97.1%) | 13,945 (92.2%) | 10,621 (93.6%) |
+| thin, no table / table | 208 / 208 | 237 / 237 | 2,725 / 255 | 2,983 / 911 | 1,629 / 731 |
+| "another unit, no kg", no table / table | 0 / 0 | 15 / 8 | 1,272 / 106 | 1,886 / 548 | 1,165 / 330 |
+| `price_implied` uses, no table / table | 0 | 0 | 5,976 / 96 | 1,614 / 51 | 1,322 / 392 |
+
+- Rows with `shipped` kilograms 57,424 (W2 9,536, W3 20,661, W4 15,229, W5 11,998): 48,642
+  uses, 8,782 sales.  Without the table they were `metric` 35,495 (Kg 26,978, Quintal 8,401,
+  Gram 116), `price_implied` 8,373, `none` 13,556.  Had none: W2 7, W3 10,625, W4 7,239, W5
+  4,058 (19,314 uses, 2,615 sales).  Kilograms move on the 116 Gram rows only, max 3.6e-7;
+  `survey_kg` rows unchanged.  Record: offered 57,424, rejected by screen 0, served 57,424,
+  section 12 donor sales served 4,701.
+- These agree with the review's re-measurement (97.1 / 92.2 / 93.6%, thin 255 / 911 / 731,
+  992, W3 price-implied 96).
+- Hold-out, the design's estimator re-run at the head (`s2_eth.py`, `s2_ethcf.py`; each
+  kilogram-priced sale of the default frame priced leave-own-household-out, within x1.25):
+  Region 59.2% (n 3,452) -> 50.8% (n 5,011), District 69.6% (2,559) -> 62.3% (3,493), the
+  design's figures exactly.  It reads the default frame, which this branch does not change,
+  and neither the section 12 donors nor price-implied kilograms; CONTENTS says so.
+
+### F5, the W5 questionnaire
+
+- Form (`esps_w5_post_harvest_questionnaire_english_final.xls`, through `get_data_file`; xlrd
+  fails on its string table, so read as bytes, steps `cdb-f4-meas` and `cdb-f5-pdf2`): "Was
+  the area harvested less than the area planted?"; "Why was the area harvested less than the
+  area planted? / READ RESPONSES. LIST UP TO 2 REASONS"; codes "... CROP THEFT....6 / NOT
+  READY/NOT FINISHED..7 / OTHER(SPECIFY)..8".  The byte scan does not give the question
+  number; the manual does.
+- Manual (`manual_household_agriculture_and_community_questionnaires_wave_5.pdf`, pypdf in a
+  node-local target, step `cdb-f5-pdf2`), PDF page 100, printed 99, section 9 (the next
+  heading is "SECTION 10: HARVEST LABOR"): "Q10. Was area harvested less than the area
+  planted? If yes, use code 1. If no, use code 2 & skip to Q13.  Q11. Record the percentage
+  of the area planted that has been harvested.  Q12. Ask why the area harvested was less than
+  the area planted. Read the responses to the holder. You may list up to two reasons."
+- Data (`f5_s9.py`, step `cdb-f5-s9`): `sect9_ph_w5` 13,772 lines; `s9q10` 1 on 1,370, 2 on
+  10,254, missing 2,148; `s9q12g` answered on 1,370 lines, all with `s9q10` = 1, 460 yes.
+- Edited: Ethiopia `CONTENTS.org`'s gross-output bullet; PR #2287's ledger §12 (in place,
+  marked) and its copy of the #2298 draft (annotated, the copy left as drafted).  #2298 is the
+  coordinator's (it now carries the confirmation).
+- Not edited, another lane's: `Ethiopia/_/derivations.yml` (the permanent-crop window entry)
+  says "no W5 questionnaire is held", but three W5 questionnaires have been held since GH #650
+  (`CONTENTS.org`, 2026-11-10 entry).  Reported to the coordinator.
+
+### AGENTS.md (CLAUDE.md links to it), approved by the maintainer 2026-12-23
+
+The coordinator relayed the exact wording; applied with nothing added: the `crop_disposition`
+(GH #2263) Site Q row after `plot_labor.PersonDays`, its columns in the scope row's upper- and
+lower-tail lists, and the purchase-gap sentence ("Ethiopia's `District` was then a bare code
+repeated across Regions, fixed since by GH #2156").  PR #2287 ledger's longer draft row is
+marked superseded.

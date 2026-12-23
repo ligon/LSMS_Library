@@ -47,12 +47,20 @@ def test_a_served_call_skips_only_for_a_source_not_held():
     with pytest.raises(pytest.skip.Exception, match='not held'):
         with _held('Mali crop_disposition'):
             raise FileNotFoundError('Data/s16d_me_mli2021.dta')
+    # A skip is a BaseException, so pytest.raises(type(exc)) would let a widened
+    # helper's skip through as this test's own skip: catch it and fail.
     for exc in (ZeroDivisionError('injected'), V.DonorOverlapError('counted twice'),
                 V.DonorDerivationMissingError('no Derivation'), RuntimeError('rebuild failed'),
                 KeyError('Value'), subprocess.CalledProcessError(2, 'make')):
-        with pytest.raises(type(exc)):
+        try:
             with _held('Mali crop_disposition'):
                 raise exc
+        except pytest.skip.Exception:
+            pytest.fail(f'{type(exc).__name__} was read as a source not held')
+        except type(exc):
+            pass
+        else:                                     # pragma: no cover
+            pytest.fail(f'{type(exc).__name__} was swallowed')
 
 
 class FakeCountry:
