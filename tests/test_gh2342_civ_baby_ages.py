@@ -18,12 +18,12 @@ from lsms_library.paths import countries_root
 NONE = float('nan')
 ROOT = countries_root() / 'CotedIvoire'
 
-#: wave: (roster file, survey's first year, ages filled, people still without one)
+#: wave: (roster file, survey's first year, ages filled, served without one, blank records)
 WAVES = {
-    '1985-86': ('F01A.DAT', 1985, 92, 1),
-    '1986-87': ('F01A.DAT', 1986, 53, 0),
-    '1987-88': ('F01A.DAT', 1987, 59, 0),
-    '1988-89': ('SEC01A.DAT', 1988, 34, 1),
+    '1985-86': ('F01A.DAT', 1985, 92, 1, 0),
+    '1986-87': ('F01A.DAT', 1986, 53, 0, 0),
+    '1987-88': ('F01A.DAT', 1987, 59, 0, 0),
+    '1988-89': ('SEC01A.DAT', 1988, 34, 0, 1),
 }
 
 
@@ -47,11 +47,15 @@ def test_the_age_rule(wave):
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave', WAVES)
 def test_only_people_without_an_age_in_years_change(wave):
-    file, year, filled, missing = WAVES[wave]
+    file, year, filled, missing, blank = WAVES[wave]
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         raw = local_tools.get_dataframe(str(ROOT / wave / 'Data' / file))
+        # A record with no answer at all is not served.
+        empty = raw[['SEX', 'REL', 'AGEY', 'AGEM', 'YB']].isna().all(axis=1)
         served = Country('CotedIvoire', preload_panel_ids=False).household_roster(waves=[wave])
+    blanks, raw = int(empty.sum()), raw[~empty]
+    assert blanks == blank
     served = served.reset_index()[['i', 'pid', 'Age']]
     raw = pd.DataFrame({
         'i': [local_tools.format_id(c) + local_tools.format_id(h, zeropadding=3)

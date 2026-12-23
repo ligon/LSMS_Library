@@ -164,13 +164,14 @@ an age as 0 (column B: =SI ELLE A 9 MOIS SEULEMENT, METTRE 0=).  =household_rost
 gave them no age.  It now passes the months to =age_handler=, only for people without =AGEY=
 (=Age= in each wave's =mapping.py=); an age in years is served as filed.
 
-| wave    | no age in years | 0, from the months | 0, from the birth year | still no age |
-|---------+-----------------+--------------------+------------------------+--------------|
-| 1985-86 |              93 |                 90 |                      2 |            1 |
-| 1986-87 |              53 |                 53 |                      0 |            0 |
-| 1987-88 |              59 |                 59 |                      0 |            0 |
-| 1988-89 |              35 |                 34 |                      0 |            1 |
+| wave    | no age in years | 0, from the months | 0, from the birth year | served with no age | blank record |
+|---------+-----------------+--------------------+------------------------+--------------------+--------------|
+| 1985-86 |              93 |                 90 |                      2 |                  1 |            0 |
+| 1986-87 |              53 |                 53 |                      0 |                  0 |            0 |
+| 1987-88 |              59 |                 59 |                      0 |                  0 |            0 |
+| 1988-89 |              35 |                 34 |                      0 |                  0 |            1 |
 
+- The blank record has no answer at all, so the library has never served it: 239 people had no age, not 240.
 - Are the blanks really under one?  135 of the 236 also have a birth date.  Set against the household's first visit
   (=F00A= / =SEC00A=), it gives the recorded months to within one for 134.  The other's birth date falls after the
   visit.  For the 101 with no birth date nothing else in the roster file can confirm it.
