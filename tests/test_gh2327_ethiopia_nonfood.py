@@ -46,29 +46,39 @@ COUNTS = {
     ('2021-22', 'MonthItem'): (24534, 3, 0, 0, 0),
     ('2021-22', 'YearItem'): (24748, 0, 0, 0, 0),
 }
-#: The items whose number means something else in another wave or list, and the
-#: labels the forms changed: (wave, list, code) -> served label.
+_FUEL = ['Charcoal', 'Firewood', 'Kerosene', 'Cigarettes, tobacco, suret, gaya', 'Transport']
+
+
+def _month(soap, *last):
+    return ['Matches', 'Batteries', "Candles (tua'af), incense",
+            'Laundry soap/OMO/endod/besana leaves', soap, 'Other personal care goods',
+            *_FUEL, *last]
+
+
+def _year(*last):
+    return [*(f'Clothes/shoes/fabric for {who}' for who in ('men', 'women', 'boys', 'girls')),
+            'Kitchen equipment', 'Linens', 'Furniture', *last]
+
+
+_SERVANTS = 'Salary for servants, guards, baby-sitters'
+_SOLAR = ['Lamp/torch/solar power', 'Ceremonial expenses',
+          'Contributions to informal social security institutions',
+          'Donations to religious institutions']
+_LAMP = ['Lamp/torch', 'Ceremonial expenses', 'Contributions to IDDIR']
+_MOSQUES = 'Donations to the churches and mosques'
+#: Every served label in the order of the released item codes, read off the forms.
 LABELS = {
-    ('2011-12', 'MonthItem', 5): 'Hand soap',
-    ('2013-14', 'MonthItem', 5): 'Hand/body soap',
-    ('2013-14', 'MonthItem', 12): 'House rent',
-    ('2015-16', 'MonthItem', 12): 'House rent',
-    ('2018-19', 'MonthItem', 12): 'Salary for servants, guards, baby-sitters',
-    ('2018-19', 'MonthItem', 13): 'House rent',
-    ('2021-22', 'MonthItem', 12): 'Salary for servants, guards, baby-sitters',
-    ('2011-12', 'YearItem', 1): 'Clothes/shoes/fabric for men',
-    ('2015-16', 'YearItem', 2): 'Clothes/shoes/fabric for women',
-    ('2015-16', 'YearItem', 8): 'Lamp/torch',
-    ('2018-19', 'YearItem', 8): 'Lamp/torch/solar power',
-    ('2015-16', 'YearItem', 10): 'Contributions to IDDIR',
-    ('2018-19', 'YearItem', 10): 'Contributions to informal social security institutions',
-    ('2011-12', 'YearItem', 11): 'Donations to the church',
-    ('2013-14', 'YearItem', 11): 'Donations to the churches and mosques',
-    ('2015-16', 'YearItem', 11): 'Donations to the churches and mosques',
-    ('2021-22', 'YearItem', 11): 'Donations to religious institutions',
-    ('2015-16', 'YearItem', 12): 'Taxes and levies',
-    ('2021-22', 'YearItem', 12): 'Contribution to community development activities',
-    ('2021-22', 'YearItem', 13): 'Contribution to social and political activities',
+    ('2011-12', 'MonthItem'): _month('Hand soap'),
+    ('2013-14', 'MonthItem'): _month('Hand/body soap', 'House rent'),
+    ('2015-16', 'MonthItem'): _month('Hand/body soap', 'House rent'),
+    ('2018-19', 'MonthItem'): _month('Hand/body soap', _SERVANTS, 'House rent'),
+    ('2021-22', 'MonthItem'): _month('Hand/body soap', _SERVANTS),
+    ('2011-12', 'YearItem'): _year(*_LAMP, 'Donations to the church', 'Taxes and levies'),
+    ('2013-14', 'YearItem'): _year(*_LAMP, _MOSQUES, 'Taxes and levies'),
+    ('2015-16', 'YearItem'): _year(*_LAMP, _MOSQUES, 'Taxes and levies'),
+    ('2018-19', 'YearItem'): _year(*_SOLAR),
+    ('2021-22', 'YearItem'): _year(*_SOLAR, 'Contribution to community development activities',
+                                   'Contribution to social and political activities'),
 }
 
 
@@ -194,7 +204,7 @@ def _released(wave, name):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave, name', sorted(COUNTS))
-def test_every_row_against_the_released_file(served, leaf, wave, name):
+def test_every_row_against_the_released_file(served, wave, name):
     raw = _released(wave, name)
     raw = raw[(raw['screen'] != 2) | (raw['amount'] > 0)]
     got = served().xs(wave, level='t').reset_index()
@@ -216,9 +226,7 @@ def test_every_row_against_the_released_file(served, leaf, wave, name):
     same_lines = codes.keys() == labels.keys()
     assert same_lines
     by_code = {int(code): labels[lines] for lines, code in codes.items()}
-    assert len(by_code) == len(leaf['ITEMS'][wave][name])
-    expected = {code: label for (w, n, code), label in LABELS.items() if (w, n) == (wave, name)}
-    assert {code: by_code[code] for code in expected} == expected
+    assert by_code == dict(enumerate(LABELS[wave, name], start=1))
 
 
 @pytest.mark.requires_s3
