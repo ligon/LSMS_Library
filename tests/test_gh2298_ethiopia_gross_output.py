@@ -299,21 +299,21 @@ def test_section_9_is_read_once_per_line_and_keyed_as_served(monkeypatch):
 
 
 def test_the_write_in_not_finished_is_the_answer_not_finished(monkeypatch):
-    """2018-19: eight lines are coded "other" with exactly this text.  No other text is
-    read, nor that one beside another question."""
+    """2018-19: exactly this text counts beside either reason, too little harvested (8
+    lines) or damage (10 lines).  No other text is read, nor that one anywhere else."""
     import lsms_library.local_tools as tools
     same = 'NOT READY/NOT FINISHED'
     raw = pd.DataFrame(
         [(1, 8, same, ''), (2, 8, 'FROST', ''), (3, 7, '', ''), (4, np.nan, '', same),
-         (5, 8, 'Not harvested', '')],
+         (5, 8, 'Not harvested', ''), (6, np.nan, '', 'FROST'), (7, np.nan, '', '')],
         columns=['household_id', 's9q12', 's9q12_os', 's9q14_os']).assign(
-            s9q00b=2, s9q04=1, s9q05a=1.0, s9q07=4)
+            s9q99_os=['', '', '', '', '', '', same], s9q00b=2, s9q04=1, s9q05a=1.0, s9q07=4)
     monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
     monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
         '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
     got = G._section9(FakeEthiopia(), [W4])['unfinished']
     assert got.droplevel(['t', 'j']).to_dict() == {
-        '1': True, '2': False, '3': True, '4': False, '5': False}
+        '1': True, '2': False, '3': True, '4': True, '5': False, '6': False, '7': False}
 
 
 def test_a_recorded_zero_is_an_amount_and_needs_no_unit(monkeypatch):
@@ -500,9 +500,10 @@ def test_the_population_is_every_household_crop_in_the_source_files(served, wave
     b = set(zip(s11.loc[~blank, 'household_id'], s11.loc[~blank, code11]))
     said = pd.to_numeric(s9[var], errors='coerce') == code
     if wave == W4:
-        written = s9['s9q12_os'].astype(str).str.strip().str.upper()
-        assert int((written == 'NOT READY/NOT FINISHED').sum()) == 8
-        said = said | (written == 'NOT READY/NOT FINISHED')
+        for column, lines in (('s9q12_os', 8), ('s9q14_os', 10)):
+            written = s9[column].astype(str).str.strip().str.upper() == 'NOT READY/NOT FINISHED'
+            assert int(written.sum()) == lines
+            said = said | written
     flagged = s9[said]
     bad = set(zip(flagged['household_id'], flagged['s9q00b']))
     got = out.loc[[wave]]
@@ -572,7 +573,7 @@ def test_the_report_changes_neither_table(served):
 
 #: From the source files, by household id and crop code.
 PINNED_RAW: dict = {
-    W4: dict(crops=10349, blank=2, bad=286, folded=19, bad_served=286),
+    W4: dict(crops=10349, blank=2, bad=296, folded=19, bad_served=296),
     W5: dict(crops=8262, blank=0, bad=343, folded=21, bad_served=343)}
 
 def _pin(crops, reasons, bases):
@@ -583,7 +584,7 @@ def _pin(crops, reasons, bases):
 #: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
 #: Only ``no_common_unit`` and the bases move with the table.
 PINNED: dict = {
-    False: {W4: _pin(10330, (286, 81, 0, 0, 1116, 160, 1, 1440, 2241), (1122, 3165, 487, 0, 231)),
+    False: {W4: _pin(10330, (296, 81, 0, 0, 1111, 160, 1, 1440, 2240), (1120, 3163, 487, 0, 231)),
             W5: _pin(8241, (343, 69, 0, 4, 1039, 417, 5, 454, 1911), (1370, 1982, 451, 0, 196))},
-    True: {W4: _pin(10330, (286, 81, 0, 0, 1116, 160, 1, 1440, 868), (1122, 3165, 487, 1598, 6)),
+    True: {W4: _pin(10330, (296, 81, 0, 0, 1111, 160, 1, 1440, 868), (1120, 3163, 487, 1597, 6)),
            W5: _pin(8241, (343, 69, 0, 4, 1039, 417, 5, 454, 719), (1370, 1982, 451, 1355, 33))}}

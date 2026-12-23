@@ -13,9 +13,10 @@ Rulings (@ligon 2026-12-23):
    exactly that label.  No wave asks, per household and crop, whether the harvest
    was finished.  Section 9 asks why less was harvested than planted, field by
    field, and only where less was; "not ready / not finished" is one of the
-   answers.  A household-crop with that answer on any field, by code or as the
-   2018-19 write-in beside "other", is known unfinished.  Any other is not known
-   unfinished, which is not the same as finished.
+   answers.  A household-crop with that answer on any field is known unfinished:
+   by code, or in 2018-19 written in words beside that question or beside the
+   question why the crop was damaged.  Any other is not known unfinished, which is
+   not the same as finished.
 2. 2011-12 is not checked: household consumption is recorded there only as a share
    of the crop, and a share is not a gross output.
 3. 2013-14 and 2015-16 are left out for now: their uses include planned ones ("was
@@ -60,12 +61,14 @@ KNOWN_UNFINISHED = 'known unfinished'
 
 #: The section 9 file of each checked wave, and the answer that says a field's
 #: harvest was not finished: ``(variable, code)``, and ``write_in`` where the same
-#: answer was also written beside "other" (``(variable, text)``: that text and no
-#: other; 8 lines of 2018-19, coded 8).  2021-22 has no such text.  Its write-ins in
-#: Afaan Oromo are not read.
+#: answer was also written in words, ``(variables, text)``: that text and no other.
+#: In 2018-19 it is beside the reason for harvesting less than planted (``s9q12_os``,
+#: 8 lines) and beside the reason the crop was damaged (``s9q14_os``, 10 lines; ruled
+#: to count too, @ligon 2026-12-23).  2021-22 has it beside neither.  Its write-ins
+#: in Afaan Oromo are not read.
 CHECKED_WAVES: dict[str, dict[str, Any]] = {
     '2018-19': dict(file='sect9_ph_w4.dta', unfinished=('s9q12', 7),
-                    write_in=('s9q12_os', 'NOT READY/NOT FINISHED')),
+                    write_in=(('s9q12_os', 's9q14_os'), 'NOT READY/NOT FINISHED')),
     '2021-22': dict(file='sect9_ph_w5.dta', unfinished=('s9q12g', 1)),
 }
 
@@ -164,8 +167,9 @@ def _section9(country, waves) -> pd.DataFrame:
         variable, code = spec['unfinished']
         written = np.zeros(len(raw), dtype=bool)
         if 'write_in' in spec:
-            column, text = spec['write_in']
-            written = raw[column].astype('string').eq(text).fillna(False).to_numpy(dtype=bool)
+            columns, text = spec['write_in']
+            for column in columns:
+                written |= raw[column].astype('string').eq(text).fillna(False).to_numpy(dtype=bool)
         number = lambda col: pd.to_numeric(raw[col], errors='coerce').to_numpy(dtype=float)  # noqa: E731
         crop_map = helpers['_eth_crop_label_map_for_wave'](wave)
         crop = pd.Series(number('s9q00b')).map(

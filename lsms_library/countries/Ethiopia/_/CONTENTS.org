@@ -7136,7 +7136,11 @@ Ledger:
 1. From 2013-14 on, the check uses household-crops *not known unfinished*, under exactly
    that label: never "finished".
 2. 2011-12 is not checked.  A consumption share is not a gross output.
-3. 2013-14 and 2015-16 are left out for now, because their uses include planned ones.
+3. 2013-14 and 2015-16 are left out for now, because their uses include planned ones
+   (GH #2338 tracks them).
+4. All recorded uses are summed, not only those with a price.
+5. The W4 write-in =NOT READY/NOT FINISHED= beside the damage question counts as known
+   unfinished too.
 
 =ethiopia_gross_output.household_crop_check(crop_disposition, crop_production,
 shipped_factors=)= returns one row per (household, crop) of every wave: =compared=, =not
@@ -7148,17 +7152,17 @@ in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
 - *Known unfinished* is a field that section 9 says was "not ready / not finished", asked
   only where less was harvested than planted.  The W4 form allows two reasons per field and
   the released file holds one (=s9q12=, 7), so W4 can miss some; W5 has a yes / no on each
-  reason (=s9q12g=, 1).  Eight W4 lines, in eight household-crops, are coded "other" (8) with
-  the write-in =NOT READY/NOT FINISHED= (=s9q12_os=, that one spelling): they are known
-  unfinished too.
+  reason (=s9q12g=, 1).  Two W4 write-ins are read, for exactly =NOT READY/NOT FINISHED= (the
+  one spelling in the file), and those household-crops are known unfinished too:
+  + =s9q12_os=, beside that question: 8 lines, 8 household-crops, all coded "other" (8);
+  + =s9q14_os=, beside why the crop was damaged: 10 lines, 10 other household-crops, all coded
+    "other" (16).  On nine the field was not harvested, so =s9q12= was not asked.
 - *What that leaves out.*  In both waves a field with nothing harvested skips the question,
-  and its crop may simply not be ready: 337 / 365 of the compared household-crops (with the
-  table) have such a field.  W5 has no such write-in.  Forty-five W5 lines, in 26
+  and its crop may simply not be ready: 333 / 365 of the compared household-crops (with the
+  table) have such a field.  W5 has that text beside neither question.  Forty-five W5 lines, in 26
   household-crops, carry a write-in in Afaan Oromo (=firii Kennuu hin geenye= and its
   spellings) that nobody has read for this purpose, and four lines, in 3 household-crops,
-  "Not harvested".  In W4 the same words, =NOT READY/NOT FINISHED=, are also written on ten lines
-  beside another question, why the crop was damaged (=s9q14_os=): 10 household-crops, 5 of
-  them compared.  None of these is read as unfinished.
+  "Not harvested".  None of these is read as unfinished.
 - *Both sides are converted alike, or the call is refused.*  The valuation record carries a
   digest of the factor table (=table_digest=); another table, a frame that lost its =attrs=
   and a frame valued with =holdout== are refused.  Pass the whole valued frame: the weights
@@ -7181,25 +7185,25 @@ in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
 |                                         | 2018-19 | 2021-22 |
 |-----------------------------------------+---------+---------|
 | household-crops                         |  10,330 |   8,241 |
-| known unfinished                        |     286 |     343 |
+| known unfinished                        |     296 |     343 |
 | in section 11 only                      |      81 |      69 |
-| nothing harvested                       |   1,116 |   1,039 |
+| nothing harvested                       |   1,111 |   1,039 |
 | harvested, quantity not recorded        |       0 |       4 |
 | in section 9 only                       |     160 |     417 |
 | a use amount unknown                    |       1 |       5 |
 | harvest measured cut or unthreshed      |   1,440 |     454 |
-| no common unit, without / with a table  | 2,241 / 868 | 1,911 / 719 |
-| compared, without / with a table        | 5,005 / 6,378 | 3,999 / 5,191 |
+| no common unit, without / with a table  | 2,240 / 868 | 1,911 / 719 |
+| compared, without / with a table        | 5,001 / 6,373 | 3,999 / 5,191 |
 
 "With a table" passes =crop_conversion_factors(by_code=False)= to both sides.  What the
 comparisons rest on, and how the uses' sum stands to the harvest:
 
 | wave, basis (with the table)   | compared | uses less | equal | more | median ratio |
 |--------------------------------+----------+-----------+-------+------+--------------|
-| 2018-19 both recorded in kg    |    1,122 |       109 |   794 |  219 |         1.00 |
-| 2018-19 both in one other unit |    3,165 |       232 | 2,479 |  454 |         1.00 |
+| 2018-19 both recorded in kg    |    1,120 |       108 |   793 |  219 |         1.00 |
+| 2018-19 both in one other unit |    3,163 |       231 | 2,478 |  454 |         1.00 |
 | 2018-19 the unit states a mass |      487 |        97 |   167 |  223 |         1.00 |
-| 2018-19 a shipped factor       |    1,598 |       761 |    11 |  826 |         1.01 |
+| 2018-19 a shipped factor       |    1,597 |       760 |    11 |  826 |         1.01 |
 | 2018-19 a price-implied weight |        6 |         1 |     0 |    5 |         2.79 |
 | 2021-22 both recorded in kg    |    1,370 |       188 |   926 |  256 |         1.00 |
 | 2021-22 both in one other unit |    1,982 |       186 | 1,538 |  258 |         1.00 |

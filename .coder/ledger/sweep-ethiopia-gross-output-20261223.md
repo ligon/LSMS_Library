@@ -7,12 +7,16 @@
 Report, for Ethiopia's `crop_disposition` (section 11) and `crop_production` (section 9),
 whether a household-crop's recorded uses add up to its harvest.  Report only.
 
-Rulings (@ligon 2026-12-23, the three recommendations of issue 2298):
+Rulings (@ligon 2026-12-23; 1 to 3 are the recommendations of issue 2298):
 
 1. From 2013-14 on, the check uses household-crops not known to be unfinished, under exactly
    that label: "not known unfinished", never "finished".
 2. 2011-12: no check.  A consumption share is not a gross output.
-3. 2013-14 and 2015-16 are left out for now, because their uses include planned ones.
+3. 2013-14 and 2015-16 are left out for now, because their uses include planned ones
+   (issue 2338 tracks them).
+4. All recorded uses are summed, not only those with a price.
+5. The 2018-19 write-in `NOT READY/NOT FINISHED` beside the damage question (`s9q14_os`)
+   counts as known unfinished too.
 
 So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash changes.
 
@@ -31,8 +35,9 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
 ## §3 Definitions in force
 
 - *Known unfinished*: any section 9 field of the crop answers "not ready / not finished"
-  (W4 `s9q12` = 7, or the write-in `NOT READY/NOT FINISHED` in `s9q12_os`, 8 lines; W5
-  `s9q12g` = 1), asked only where less was harvested than planted.
+  (W4 `s9q12` = 7, or exactly `NOT READY/NOT FINISHED` in `s9q12_os`, 8 lines, or
+  `s9q14_os`, 10 lines; W5 `s9q12g` = 1).  Q12 is asked only where less was harvested than
+  planted, Q14 where the crop was damaged.
 - *Household-crop*: `(t, i, j)` in section 9's file or in section 11.
 - *Shipped factor, stated mass, price-implied weight*: `KG_FACTOR_LAYERS`; ruling Q8-1 (a
   shipped factor only from the caller).
@@ -64,8 +69,8 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
    key is the only change to a valued call's `attrs`, and only when a table is passed.
 8. A frame valued with `holdout=` (PR #2332) is refused rather than matched: the record holds
    counts, never ids, so this report cannot leave the same sales out.  An empty holdout passes.
-9. Only `s9q12_os` is read, and only that text.  The same words beside the damage question
-   (`s9q14_os`, 10 lines), W5's "Not harvested" and its Afaan Oromo write-ins are counted in
+9. Only those two write-ins are read, and only that text.  W5 has it beside neither
+   question; its "Not harvested" and its Afaan Oromo write-ins are counted in
    `CONTENTS.org`, not read.
 10. The line guard compares quantities as well as counts.
 
@@ -82,9 +87,9 @@ On this branch with development `aa96ade8b` merged, code at `669c37283` (after t
 | | 2018-19 | 2021-22 |
 |---|---|---|
 | household-crops | 10,330 | 8,241 |
-| known unfinished | 286 | 343 |
-| compared, no table / table | 5,005 / 6,378 | 3,999 / 5,191 |
-| no common unit, no table / table | 2,241 / 868 | 1,911 / 719 |
+| known unfinished | 296 | 343 |
+| compared, no table / table | 5,001 / 6,373 | 3,999 / 5,191 |
+| no common unit, no table / table | 2,240 / 868 | 1,911 / 719 |
 | cut or unthreshed | 1,440 | 454 |
 
 - The raw files, recounted without the module's reader, give the same count for every reason
@@ -102,6 +107,12 @@ On this branch with development `aa96ade8b` merged, code at `669c37283` (after t
   206 tests pass.  On real data a frame valued with `holdout=` ids is refused without naming
   one, an empty `holdout=` gives the frame it gives without, and `gross_output_check` (Country
   and Feature frames) serves no Ethiopia summary and says why in `attrs`.
+- The damage write-in (ruling 5) moved ten 2018-19 household-crops to known unfinished, five
+  from nothing harvested and five from compared (without the table, four from compared and one
+  from no common unit); 2021-22 did not move.  The counts above include it, as do a raw
+  recount, the 118 tests, the hashes (0 moved) and 5 more mutants (5 caught).  The frames, the
+  tests merged with PR #2332 and the first 47 mutants were run before it, at `669c37283`; it
+  changes only `ethiopia_gross_output.py`, which no build or served table reads.
 - Not verified: the converted comparisons were not recounted outside the module; the 2018-19
   questionnaire was read from labels and earlier `CONTENTS.org` quotes, not from the PDF.
 
@@ -113,13 +124,15 @@ Resolves #2298.
 
 `ethiopia_gross_output.household_crop_check(crop_disposition, crop_production)` returns one row per household and crop, in every wave. `gross_output_check` carries the counts in `attrs`, beside those for Mali and Burkina Faso, when it is given `crop_production`.
 
-### The three rulings (2026-12-23)
+### The rulings (2026-12-23)
 
 1. **The check uses household-crops "not known unfinished", never "finished".** Section 9 records an unfinished harvest only by field, and asks only where less was harvested than planted.
 2. **2011-12 is not checked.** It records consumption as a share, and a share is not a gross output.
-3. **2013-14 and 2015-16 are left out for now.** Their questions include planned uses.
+3. **2013-14 and 2015-16 are left out for now.** Their questions include planned uses. #2338 tracks them.
+4. **All recorded uses are summed, not only those with a price.** Each row also says whether its uses are fully, partly or not valued.
+5. **"NOT READY/NOT FINISHED" written beside the damage question counts as known unfinished.** It is on ten 2018-19 lines, in ten household-crops. 2021-22 has no such text.
 
-Rows for those three waves say "not checked" and why.
+Rows for the three waves left out say "not checked" and why.
 
 ### What it finds
 
@@ -128,25 +141,25 @@ Every household-crop is counted once:
 | | 2018-19 | 2021-22 |
 |---|---|---|
 | **All household-crops** | **10,330** | **8,241** |
-| Known unfinished | 286 | 343 |
+| Known unfinished | 296 | 343 |
 | Listed only among the uses (section 11) | 81 | 69 |
-| Nothing harvested | 1,116 | 1,039 |
+| Nothing harvested | 1,111 | 1,039 |
 | Harvested, amount not recorded | 0 | 4 |
 | Listed only in the harvest (section 9) | 160 | 417 |
 | A use has no usable amount | 1 | 5 |
 | Harvest measured cut or unthreshed | 1,440 | 454 |
-| No common unit, with the World Bank factor table (without it) | 868 (2,241) | 719 (1,911) |
-| **Compared, with the table (without it)** | **6,378 (5,005)** | **5,191 (3,999)** |
+| No common unit, with the World Bank factor table (without it) | 868 (2,240) | 719 (1,911) |
+| **Compared, with the table (without it)** | **6,373 (5,001)** | **5,191 (3,999)** |
 
 What the comparisons rest on, with the table:
 
 | | compared | uses less than harvest | equal | more | median uses / harvest |
 |---|---|---|---|---|---|
 | **2018-19** | | | | | |
-| Both recorded in kilograms | 1,122 | 109 | 794 | 219 | 1.00 |
-| Both in one other unit | 3,165 | 232 | 2,479 | 454 | 1.00 |
+| Both recorded in kilograms | 1,120 | 108 | 793 | 219 | 1.00 |
+| Both in one other unit | 3,163 | 231 | 2,478 | 454 | 1.00 |
 | The unit states a weight | 487 | 97 | 167 | 223 | 1.00 |
-| World Bank factor | 1,598 | 761 | 11 | 826 | 1.01 |
+| World Bank factor | 1,597 | 760 | 11 | 826 | 1.01 |
 | Weight inferred from sale prices | 6 | 1 | 0 | 5 | 2.79 |
 | **2021-22** | | | | | |
 | Both recorded in kilograms | 1,370 | 188 | 926 | 256 | 1.00 |
@@ -163,19 +176,17 @@ Of the household-crops with nothing harvested, 184 and 147 still record a use ab
 
 ### Choices to confirm
 
-1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,904 and 2,839 in the two waves, with the table), picked (1,771 and 2,062), "other" (639 and 209), mixed (64 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms. 337 and 365 of the compared household-crops also have a field where nothing was harvested.
-2. **All recorded uses are summed, not only those with a price.** The issue said "valued uses". Each row also says whether its uses are fully, partly or not valued. The alternative is to sum only valued uses.
-3. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
-4. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
-5. **Amounts the implausible-value screen (Site Q) flags are counted, not dropped.** The alternative is to leave them out.
-6. **Ethiopia has its own function.** Its rows stay out of `gross_output_check`, whose population needs a question Ethiopia does not ask.
+1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,902 and 2,839 in the two waves, with the table), picked (1,768 and 2,062), "other" (639 and 209), mixed (64 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms. 333 and 365 of the compared household-crops also have a field where nothing was harvested.
+2. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
+3. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
+4. **Amounts the implausible-value screen (Site Q) flags are counted, not dropped.** The alternative is to leave them out.
+5. **Ethiopia has its own function.** Its rows stay out of `gross_output_check`, whose population needs a question Ethiopia does not ask.
 
 ### What "not known unfinished" can miss
 
 - **2018-19 kept one reason of two.** The form allows two reasons per field; the released file has one. 2021-22 has an answer on each reason.
-- **Fields with nothing harvested skip the question** in both waves, and their crop may not have been ready. 337 and 365 of the compared household-crops have such a field.
-- **Write-ins.** Eight 2018-19 lines are coded "other" and say "NOT READY/NOT FINISHED". They count as known unfinished. 2021-22 has no such text. It has 26 household-crops with a write-in in Afaan Oromo, which are unread, and 3 with "Not harvested".
-- **The same words beside another question are not read.** Ten 2018-19 lines say "NOT READY/NOT FINISHED" as the reason a crop was damaged; 5 of those household-crops are compared. The alternative is to count them as unfinished too.
+- **Fields with nothing harvested skip the question** in both waves, and their crop may not have been ready. 333 and 365 of the compared household-crops have such a field.
+- **Write-ins.** Besides the ten in ruling 5, eight 2018-19 lines give "NOT READY/NOT FINISHED" as the reason for harvesting less than planted. They count as known unfinished. 2021-22 has 26 household-crops with a write-in in Afaan Oromo, which are unread, and 3 with "Not harvested".
 
 ### What it refuses
 
@@ -191,7 +202,7 @@ Pass the whole valued frame, not some of its households: the weights inferred fr
 - **Nothing served changes.** The default and valued results for Mali, Burkina Faso and Ethiopia, and `gross_output_check` for Mali and Burkina Faso, are identical to development's (`aa96ade8b`). A call that passes a factor table gains the table's digest in `attrs`.
 - **Caches:** 0 of 575 tables and 0 of 2,411 wave tables move. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
 - **Counts:** recounted from the raw files without this code. Every reason that needs no conversion agrees, and so do the comparisons made in one unit. The exception is two 2018-19 lines with no crop code and nothing reported, which no table serves. The converted comparisons were not checked that way.
-- **Tests:** 118 pass, served data included. All 47 deliberate breakages are caught.
+- **Tests:** 118 pass, served data included. All 52 deliberate breakages are caught.
 - **With #2332:** the branches merge without conflict and 206 tests pass on the two together. There, a real frame valued with `holdout=` is refused, and an empty `holdout=` changes nothing. #2332 should land first.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
