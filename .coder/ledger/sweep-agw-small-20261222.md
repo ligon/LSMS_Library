@@ -50,7 +50,7 @@ so a table in CONTENTS cannot date a row.
 |--------|---------------|----------|----------|
 | 2012-13, 2014-15 Refresh | meaning undisputed | filter and 3A agree on over 99% of households; 11% and 8% of code-2 sales predate the season | serve |
 | 2008-09 | meaning undisputed | no sale year and no filter answer to test it; households naming 2008 almost never give a harvest month after the interview month (7 of 207) | serve |
-| 2010-11 | meaning undisputed | filter and 3A differ for 23 of 2,627; 7 of 431 code-1 and 3 of 13 code-2 sales predate the season; 72% of households interviewed from May 2011 give 2009, and their sales (155 of 179 before October 2010) and harvest months (25 of 233 after the interview month, 11 to 24 expected) support it | serve (changed after review round 2; was NA until ruled) |
+| 2010-11 | meaning undisputed | filter and 3A differ for 23 of 2,627; 7 of 431 code-1 and 3 of 13 code-2 sales predate the season; 72% of households interviewed from May 2011 give 2009, and their sales (155 of 179 before October 2010) and harvest months (25 of 233 after the interview month, against 0 to 5% of households naming the later year in four other samples) support it | serve (changed after review round 2; was NA until ruled) |
 | 2014-15 Extended | meaning undisputed | 5 of 23 code-2 sales early, too few to judge; 91 of 227 late interviews give the earlier year | serve, the weakest of the five |
 | 2020-21 | meaning undisputed | 27% of code-2 sales predate the season; 12 of 20 code-2 households interviewed January to March 2021 give a last harvest month still to come | NA until ruled |
 | 2019-20 | meaning itself contested (form Q11 against labels, 3B and 3A) | 55% of code-2 sales predate the season | NA; recorded code stays in the raw file |

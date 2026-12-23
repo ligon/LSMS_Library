@@ -142,7 +142,8 @@ PDF; links in =examples/tanzania_nps/fields.md=), the Extended, 2019-20 and
 Household counts use the filter member's =ag2a_11= in rounds 2-4, 2019-20
 and, where it is filled, 2020-21; elsewhere 3A (=s3aq64=, =ag3a_75=), then
 3B.  Round 1 released no filter member: its screening questions are in
-=SEC_A_T=, without the year.  The 2020-21 filter member holds 230
+=SEC_A_T=, without the household's year; =st2q4= and the form say 2008 for
+every household.  The 2020-21 filter member holds 230
 households.  In round 3, 89 of the households counted have a code only in 3A or
 3B (9 / 80).  Every household with a 4B crop record has a single code,
 except 4 of 724 in round 1 whose 3A plots give both.  "Not released" means
@@ -166,12 +167,9 @@ the households' own answers support the recorded 2009:
 - Harvest months (4B).  A harvest of the 2010 rains should be over by the
   interview.  Of 233 of these households with a last harvest month in January
   to August, 25 give a month later in the year than their interview month, so
-  that harvest was in 2010 or before.  If all 233 had harvested the 2009
-  rains, 11 to 24 would do so (range over six sets of last harvest months
-  from this and other samples); of households naming the later year, in the
-  four other samples with over 100 of them interviewed from May on, 0 to 5
-  per cent do.  Interviews
-  from August on cannot show it.
+  that harvest was in 2010 or before.  Of households naming the later year,
+  in the four other samples with over 100 of them interviewed from May on, 0
+  to 5 per cent do.  Interviews from August on cannot show it.
 124 of the 267 with a 4B crop record have one or the other.  For the rest
 2009 is recorded, not verified; sale dates and harvest months are recorded
 answers too.
@@ -238,7 +236,9 @@ months of the long rains.  4A harvests end mostly in April to August (81 to
   the 4A and 5A headings and the released labels say 2020.  Round 2: the
   Section 5 flap (PDF page 24) is headed "5A. LONG RAINY SEASON 2008" above
   text that says 2010, and the 5A sale question (page 21) says 2008; 2A, 3A,
-  4A and the 5A heading say 2010.  The table takes the majority year.
+  4A and the 5A heading say 2010.  The table takes the majority year.  Round
+  1: the short-rains screening question (household form, sheet T, Q4; =st2q4=)
+  says 2008 for every household, also for those whose own code is 2007.
 - *Households whose own answers differ* between the filter and 3A: 23 of
   2,627 (round 2), 26 of 3,209 (round 3), 13 of 2,089 (Refresh), 4 of 622
   (Extended), 0 of 164 (2020-21).  A further 2 households in round 2 and 2 in
