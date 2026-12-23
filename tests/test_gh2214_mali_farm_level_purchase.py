@@ -44,7 +44,7 @@ CODES = [99, 999, 9999, 99999]     # plot_inputs_finalize's quantity sentinels
 S2D = "2014-15/Data/EACIS2D_p2.dta"
 # Mali/_/missing_codes.yml's s2d decisions (ruling 2, 2026-12-22), pinned here so the
 # oracle below does not read them from the file it checks.
-S2D_DECISIONS = {"s2dq09a": [9999], "s2dq09c": [99999, 999999]}
+S2D_DECISIONS = {"s2dq09a": [9999], "s2dq09c": [99999, 999998, 999999]}
 VALUE_CODES_2014 = S2D_DECISIONS["s2dq09c"]
 
 
@@ -491,6 +491,26 @@ class TestOracle2014:
         got = farm["Value_purchased"].astype(float)
         assert ((got == want) | (got.isna() & want.isna())).all()
         assert not got.isin(VALUE_CODES_2014).any()
+
+    def test_a_coded_value_line_adds_nothing(self, frames):
+        """R1 of the round-3 review of PR #2260: a line valued 999,998 (10 carts of manure,
+        bought) was served as paid.  A line whose s2dq09c is a decided code adds nothing to
+        its pair's ``Value_purchased``; a pair with no other value line serves none."""
+        served, raw, _ = frames
+        native = pd.to_numeric(raw["s2dq09c"], errors="coerce")
+        coded = raw[native.isin(VALUE_CODES_2014)]
+        assert native.eq(999998).any() and len(coded)
+        want = raw.groupby(["i", "input"])["value"].sum(min_count=1)
+        keys = coded[["i", "input"]].drop_duplicates()
+        want = want.reindex(pd.MultiIndex.from_frame(keys))
+        want.index = pd.Index([f"{i}|{k}" for i, k in want.index])
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        held = want.index.intersection(farm.index)
+        assert len(held)
+        got = farm.loc[held, "Value_purchased"].astype(float)
+        assert ((got == want[held]) | (got.isna() & want[held].isna())).all()
+        assert not farm["Value_purchased"].astype(float).isin(VALUE_CODES_2014).any()
 
     def test_the_unit_is_the_one_the_amount_lines_agree_on(self, frames):
         served, raw, _ = frames

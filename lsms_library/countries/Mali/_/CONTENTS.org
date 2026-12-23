@@ -2295,7 +2295,10 @@ sold share. No framework valuation or revenue rule is changed here.
 
 Quantity codes 99 / 9999 / 9999.9 retain their existing masks. The baseline
 TREE value mask is only 999999: the recorded 999998 tree value and field values
-are not newly masked. The 2017-18 Leger yes-sale missing amounts remain NA.
+are not newly masked here. (Since GH #2161, maintainer ruling 2026-12-21, the
+999998 tree value =s3bq14= and the field value's 999999 =s3aq24= are decoded
+upstream, tier B: see "2026-12-21 -- Code-shaped values decoded under GH
+#2161".) The 2017-18 Leger yes-sale missing amounts remain NA.
 Pre-id_walk compiler keys and the existing duplicate fold are unchanged.
 
 Fresh ordinary cached-source verification at science source =9d4b401a= used the
@@ -4893,8 +4896,12 @@ Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 
   carries 9,999 on 71 (34 =Manquant=, 37 Oui), and the value =s2dq09c= has its own codes,
   999,999 on 50 and 99,999 on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or
   beside a quantity it cannot have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg
-  of urea).  The largest other
-  value is 831,251 (350 kg of Other inorganic).  36 Oui lines record a value of 0.
+  of urea).  And 999,998 on 1 (=EACI14_127009=: 10 carts of manure, bought), read as missing
+  as =EACIS3B_p2.dta='s =s3bq14= 999,998 is under GH #2161; the matching line of
+  =EACI14_150009= (10 carts of manure) records 999,999.  This line was missed until the round-3
+  review of PR #2260 (R1), and the sentence here said the largest other value was 831,251.
+  With it decoded, 831,251 (350 kg of Other inorganic) is the largest value left; a pair can
+  sum to more (=EACI14_413009='s two =Co= lines, 1,045,001).  36 Oui lines record a value of 0.
 - 22 =(i, input)= pairs leave =s2dq08= unanswered on every line but record an amount.  19 are
   0, and 3 are positive: =EACI14_234009= Compost 8, and =EACI14_337003= Compost 305 and Manure
   220 in tonnes.  All three are valued at 0.  The 3 positive ones are served as bought (ruling
@@ -4927,8 +4934,8 @@ plot row keeps its own acquisition answer (='Achat'=).
 
 The codes are blanked on each line BEFORE the sum.  Since ruling 2 (2026-12-22) they are tier-B
 decisions in =_/missing_codes.yml=, decoded by =get_dataframe= at the read: 9,999 in =s2dq09a=
-(by the coordinator's extension of the ruling to the quantity), and 99,999 and 999,999 in
-=s2dq09c=.  Until then the script masked them, the quantity with =plot_inputs_finalize='s list
+(by the coordinator's extension of the ruling to the quantity), and 99,999, 999,998 and 999,999
+in =s2dq09c=.  Until then the script masked them, the quantity with =plot_inputs_finalize='s list
 99 ... 99999 (99, 999 and 99,999 occur on no line, so no served value moves).  Masking the
 pair's sum instead let codes through as sums, on 6 Other inorganic pairs: 9,999 + 9,999 =
 19,998 (4 pairs, 3 of them unanswered), 9,999 + 150 = 10,149 and 9,999 + 7,125 = 17,124.
@@ -4952,8 +4959,9 @@ The served table:
 - =Quantity_purchased= is 324,610.5 on the 1,592 True rows with an amount (324,077.5 on 1,589
   Oui pairs, 533 on the 3 unanswered ones), and 0 on the 19 NA rows.  That is s2d's own total,
   matched pair by pair and household by household (862 households).
-- =Value_purchased= is 73,570,211 CFA on 1,582 rows.  With the 19 value codes on True pairs
-  left in, it would be 92,570,192.
+- =Value_purchased= is 72,570,213 CFA on 1,581 rows.  It was 73,570,211 on 1,582 while
+  =EACI14_127009='s 999,998 was served (29% of the wave's Manure value, now 2,400,675).  With the
+  20 value codes on True pairs left in (19 of 999,999, one 999,998), it would be 92,570,192.
 - =Unit_purchased=: Kilogramme 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
 - 231 of the 1,624 Oui purchases match no plot row recording a positive quantity (Other
   inorganic 147).  80 of them match no plot row of that input at all.  Before (c), such a
@@ -4975,7 +4983,8 @@ added and 3 plot rows gone.
 *Round 4 (2026-12-22), cold, against the round's merge base (=44c60bdda=: GitHub development
 =ff07199b9= merged).*  Ruling 1 moves =Purchased= from NA to True on 3 Farm-level rows
 (=EACI14_234009= Compost, =EACI14_337003= Compost and Manure) and nothing else.  Ruling 2 (the
-codes moved to tier B) changes no cell.
+codes moved to tier B) changes no cell.  R1 (999,998 decoded) changes one: =EACI14_127009=
+Manure =Value_purchased=, 999,998 to NA.
 
 Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= goes from
 1,726,275.6 on 4,550 plot rows to 324,610.5 on 1,611 Farm-level rows.  =Purchased= moves on all
@@ -5005,6 +5014,9 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   a unit recorded (=Manquant= or blank).  14 of the 22 leave =s2dq08= unanswered and 8 answer
   Oui; 16 record a value of 999,999, 5 none, and one (=EACI14_703006=) 3,750.  The file holds
   93 9,999 and 66 999,999.
+  A sweep of both variables for code-shaped values (all 9s; 9...98, 9...97, 9...96; 9...9.9)
+  finds no other: =s2dq09a='s 9, on 11 phytosanitary lines in litres with a value paid, is a
+  quantity.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
 - Mapping =Co= to NPK is GH #2286 (filed 2026-12-22): read the questionnaire, then propose.
 - With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases:

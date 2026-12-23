@@ -137,6 +137,9 @@ decisions:
   # maintainer 2026-12-22): blanked on each line before plot_inputs sums a
   # (household, input) pair's lines; until ruling 2 the masks were in the
   # 2014-15 plot_inputs script.  CONTENTS.org, the 2014-15 plot_inputs entry.
+  # The 999,998 locator names the 2026-12-21 ruling without its issue number on
+  # purpose: tests/test_gh2161_census_code_values.py selects that issue's census
+  # decisions by the substring, and this is a GH #2214 decision.
   - file: 2014-15/Data/EACIS2D_p2.dta
     variable: s2dq09a
     codes: [9999]
@@ -149,7 +152,7 @@ decisions:
         locator: "Mali/_/CONTENTS.org, '2026-12-22 -- 2014-15 plot_inputs: the s2d purchase on its own Farm-level row': 9,999 on 93 lines of the file: 71 on the fertilizer lines plot_inputs reads (34 with s2dq08 'Manquant', 37 'Oui'), 22 on phytosanitary lines no table serves; 99, 999 and 99,999 occur on none; masked per pair, two 9,999 lines summed to 19,998"
   - file: 2014-15/Data/EACIS2D_p2.dta
     variable: s2dq09c
-    codes: [99999, 999999]
+    codes: [99999, 999998, 999999]
     meaning: missing
     tier: B
     evidence:
@@ -157,5 +160,7 @@ decisions:
         locator: "GH #2214, maintainer rulings 2026-12-22: option (c) blanks s2d's missing-value codes per line before the sum; ruling 2 moves the value codes here"
       - kind: impossible
         locator: "999,999 on 66 lines of the file and 99,999 on 2.  Of the 52 on the fertilizer lines plot_inputs reads (999,999 on 50; 99,999 on EACI14_336009's two 'Manquant' lines), each is on a line whose s2dq08 is 'Manquant', beside a 9,999 quantity, or beside a quantity it cannot have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg of urea).  The other 16 999,999 are on phytosanitary lines no table serves, each beside a 9,999 quantity and a 'Manquant' unit"
+      - kind: issue
+        locator: "999,998 on 1 line (EACI14_127009, manure, 10 carts, bought), read as missing as the EACIS3B_p2.dta s3bq14 decision above reads 999,998 in this survey (maintainer ruling 2026-12-21); found by the round-3 review of PR #2260 (finding R1), decoded on the coordinator's direction of 2026-12-22.  The matching line of EACI14_150009 (10 carts of manure) records 999,999"
       - kind: documentation
         locator: "Mali/_/CONTENTS.org, '2026-12-22 -- 2014-15 plot_inputs: the s2d purchase on its own Farm-level row'"

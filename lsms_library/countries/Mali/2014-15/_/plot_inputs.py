@@ -202,7 +202,9 @@ purch['bought'] = bought.loc[purch.index]
 # quantity s2dq09a (71 lines; 99, 999 and 99,999 occur on none), and 99,999 (2)
 # and 999,999 (50) in the value s2dq09c, every one on a line whose answer is
 # 'Manquant', whose quantity is 9,999, or beside a quantity it cannot have paid
-# for (999,999 FCFA for 10 kg of manure).  So nothing is masked here.
+# for (999,999 FCFA for 10 kg of manure).  s2dq09c's 999,998 (1 line: 10 carts of
+# manure, bought) is decoded too, as EACIS3B_p2.dta's s3bq14 999,998 is (GH #2161;
+# round-3 review of PR #2260, R1).  So nothing is masked here.
 purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')
 purch['value'] = pd.to_numeric(purch['s2dq09c'], errors='coerce')
 # The unit as recorded ('Kilogramme', 'Charretée', ...), as the EHCVM s16b rows of
