@@ -87,6 +87,16 @@ def test_a_line_that_does_not_agree_keeps_its_own_number_and_is_counted(member):
     assert len(warned) == 1 and ' 1 lines ' in warned[0]
 
 
+@pytest.mark.parametrize('lines', [
+    [('a', '1', 'Bachelor', CHILD, M, 40)],                              # the line is not the head
+    [('a', '1', 'Bachelor', HEAD, M, 40), ('a', '4', 'Primary', CHILD, M, 9)],  # two lines
+])
+def test_a_line_that_is_not_the_one_unmatched_head_is_not_linked(lines):
+    got, warned = _run(lines, [('a', '2', HEAD, M, None, 1981)])
+    assert got == {(i, n): answer for i, n, answer, *_ in lines}
+    assert len(warned) == 1 and f' {len(lines)} lines ' in warned[0]
+
+
 def test_without_the_roster_file_the_table_is_refused():
     frame = _merged([('a', '1', 'Bachelor', HEAD, M, 40)], [('a', '2', HEAD, M, None, 1981)])
     with pytest.raises(RuntimeError, match='s01_me_civ2021'):
