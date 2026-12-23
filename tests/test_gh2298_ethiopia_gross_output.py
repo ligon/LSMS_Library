@@ -243,7 +243,7 @@ def test_the_other_waves_are_not_checked_and_say_why(monkeypatch):
               [harvest('b', 1.0, t=w) for w in waves])
     assert len(out) == 6 and set(out['status']) == {'not checked'}
     assert out['population'].isna().all() and out['harvest'].isna().all()
-    got = out['reason'].groupby(level='t').agg(lambda x: set(x)).to_dict()
+    got = {w: set(out.loc[[w], 'reason']) for w in waves}
     assert got == {'2011-12': {'consumption_share_only'}, '2013-14': {'planned_uses'},
                    '2015-16': {'planned_uses'}}
     for w in waves:

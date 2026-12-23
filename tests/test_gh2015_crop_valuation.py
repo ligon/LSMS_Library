@@ -889,6 +889,7 @@ def test_ethiopia_is_reported_separately_with_what_each_wave_records():
     assert rec['reasons'][2]['waves'] == 'all'
     assert 'per field' in rec['reasons'][2]['text'] and 's9q12g' in rec['reasons'][2]['text']
     assert (rec['waves'], rec['rows']) == ([W], 1)
+    assert 'KgSource' in rec['summary_missing']        # this frame cannot be reported on
     json.dumps(out.attrs)                         # parquet-safe
     # Without crop_production too.
     with pytest.warns(V.GrossOutputNotBuiltWarning):

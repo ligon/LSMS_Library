@@ -180,14 +180,14 @@ def _section9(country, waves) -> pd.DataFrame:
         axis=1)
 
 
-def _flat(df: pd.DataFrame, what: str) -> pd.DataFrame:
+def _flat(df: pd.DataFrame, what: str, *needs: str) -> pd.DataFrame:
     from .crop_valuation import GrossOutputCheckError
     flat = df.reset_index()
     if 'country' in flat.columns:
         flat = flat[flat['country'].astype(str) == COUNTRY]
     if 'j' not in flat.columns and 'crop' in flat.columns:      # a Feature frame's crop axis
         flat = flat.rename(columns={'crop': 'j'})
-    missing = [k for k in (*_KEYS, 'u', 'Quantity') if k not in flat.columns]
+    missing = [k for k in (*_KEYS, 'u', 'Quantity', *needs) if k not in flat.columns]
     if missing:
         raise GrossOutputCheckError(f'household_crop_check: {what} carries no {missing}; '
                                     f"pass Ethiopia's served table")
@@ -344,10 +344,9 @@ def household_crop_check(crop_disposition: pd.DataFrame, crop_production: pd.Dat
         raise V.GrossOutputCheckError("household_crop_check needs a valued frame: "
                                       "crop_disposition(valuation='sale_price')")
     _check_table_matches(crop_disposition.attrs.get(V.ATTRS_KEY), shipped_factors)
-    cd = _flat(crop_disposition, 'crop_disposition')
-    cp = _flat(crop_production, 'crop_production')
-    if 'plot_id' not in cp.columns:
-        raise V.GrossOutputCheckError('household_crop_check: crop_production carries no plot_id')
+    cd = _flat(crop_disposition, 'crop_disposition', 'use', 'Response', 'Quantity_kg', 'KgSource',
+               'Value')
+    cp = _flat(crop_production, 'crop_production', 'plot_id')
     waves = sorted(cd['t'].unique())
     unread = [w for w in waves if w not in CHECKED_WAVES and w not in UNCHECKED_WAVES]
     if unread:
@@ -498,6 +497,7 @@ def _value_classes(cd, V) -> pd.DataFrame:
                 'ValuationSource']].assign(
         harvest_finished=pd.array([None] * len(cd), dtype='boolean'),
         harvest_recorded=pd.array([None] * len(cd), dtype='boolean')).set_index([*_KEYS, 'use'])
+    plain.attrs = {}                       # else it is recognised as Ethiopia and left out
     got = V.gross_output_check(plain)
     return got[['value_class', 'kg_class', 'Value_known', 'parts', 'parts_valued', 'parts_kg']]
 
