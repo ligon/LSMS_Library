@@ -9333,7 +9333,8 @@ number of previously held parcels equals the 2015-16 parcel count, and every
 =plot_features= with only =Area= filled. It reaches 892 of the 1,921
 households with an unchanged parcel (1,648 of the 3,662 parcels) and would
 add 1,281 ha to 2018-19 =farm_size= (727 -> 2,008 ha; 803 households gain a
-farm size). Against the household's 2019-20 farm size the carried total is
+farm size). [846 households and 1,235 ha as built: see the next entry.]
+Against the household's 2019-20 farm size the carried total is
 within 2x for 67% of 762 households (Spearman 0.70), against 59% (0.60) for a
 2015-16 total of households observed in 2018-19, 76% (0.83) for an
 observation one year apart, and 37% (-0.04) for a random pairing. Without the
@@ -9353,7 +9354,8 @@ the unchanged parcels stay =Area= NA, as served.
 
 Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
 lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
-135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
+135) [corrected 2026-12-23: the 1,740 are those with a blank size answer, and
+374 of the 675 are probably not new; see the next entry], so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
 
 * plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)
 
@@ -9382,23 +9384,65 @@ under the first condition it fails:
 
 | gate                         | households |
 |------------------------------+------------|
-| =no_tracking_key=            |         37 |
+| =no_gsec1_link=              |         37 |
 | =parent_has_no_parcels=      |        134 |
 | =parent_shared=              |          3 |
 | =some_parcel_changed=        |        115 |
-| =count_differs=              |        739 |
+| =size_change_unanswered=     |        191 |
+| =count_differs=              |        594 |
 | =parent_parcel_without_area= |          1 |
 | =unchanged_parcel_has_area=  |          0 |
-| carried                      |        892 |
+| carried                      |        846 |
 | total                        |      1,921 |
 
-The first six gates are the design's five conditions (its first condition,
+=size_change_unanswered= was added on 2026-12-23 (below). The other gates down
+to =parent_parcel_without_area= are the design's five conditions (its first,
 a tracking key naming a 2015-16 household that has parcels, is counted as two
-gates). The seventh gate, which the registry lists as condition (6), is this
+gates). The last gate, which the registry lists as condition (7), is this
 branch's addition, not the ruling's: a household with an unchanged parcel that
 2018-19 serves an area of its own is refused, because the carried total would
-count that parcel twice. It refuses no household today. A parcel new since 2015-16 (the change question blank)
-does not stop a carry; its own row keeps the area 2018-19 records for it.
+count that parcel twice. It refuses no household today. =no_gsec1_link= means the household is not in
+=GSEC1=, where the link is read; =t0_hhid= is blank on none of its 3,176 rows.
+
+*A blank size answer is not always a new parcel* (2026-12-23). The form asks
+"still own this parcel? / new parcel" (question 3.2) before the size question,
+and that answer is not released. So a blank on the size question has to be read
+from the other answers. Location, tenure, soil and topography are preloaded for
+a parcel held before and asked only of a new one. The 1,740 blanks are:
+
+| recorded on the parcel                          | parcels | read as                          |
+|-------------------------------------------------+---------+----------------------------------|
+| an area, and some of the four answers           |   1,065 | new                              |
+| no area, but some of the four answers           |     301 | new, area missing                |
+| no area and none of the four answers            |     374 | held before, size answer missing |
+
+The last row is an inference, not a recorded fact. For it: in =AGSEC2A= the
+acquisition year is 999 on all 165, as on every parcel with a size answer,
+against 32% of the other blanks; 369 have answers to questions asked of every
+parcel, so they were not skipped as no longer owned; and counting them as held
+would match the 2015-16 count in 100 more households. Against it: of the 350
+whose household has 2015-16 parcels, 200 share a roster and ID with one. Of the
+55 in households that met every other condition only 16 do, and each of those
+46 households would then hold more parcels than in 2015-16.
+
+So the release does not settle whether such a parcel was held before, and a
+household with one is refused: its 2015-16 parcels are not all accounted for.
+The gate stands after =some_parcel_changed=, which refuses whatever the missing
+answer was, and before =count_differs=, because the number of parcels held
+before is not known while one parcel's status is not. The order decides only
+the reason: 145 of the 191 households would otherwise be under =count_differs=,
+and the other 46 (83 unchanged parcels, 45.94 ha) carried before this gate.
+
+A parcel with an area or one of the four answers does not stop a carry; its own
+row keeps the area 2018-19 records for it.
+
+*Limits of the count.* Equal counts do not prove the same parcels: in 149 of
+the 846 households (180.8 ha) the split between owned and use-rights parcels
+differs between the waves. Some parcels read as new are old: in the carrying
+households 38 of them give a year of acquisition, 25 of those before 2015
+(10.96 ha). If one was on the 2015-16 roster, its area is in the total and on its
+own row. Three carrying households have a new parcel with no area, so their
+=farm_size= is known to be incomplete.
 
 *Measured* (cold builds of every Uganda table at the base =044fd8dfb= and at
 =c9374b05d=, private data roots):

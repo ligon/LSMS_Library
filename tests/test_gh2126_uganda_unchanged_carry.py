@@ -54,35 +54,54 @@ def native_mapping_directory(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Synthetic households, one per gate.
+# Synthetic households, at least one per gate.
 #   1 carries: parcels 1_A, 2_A, 1_B unchanged, 3_A new with an area; parent H1
-#     has three parcels (1 + 3 + 2 acres = 6 acres).
-#   2 some_parcel_changed: 2_A increased.        3 no_tracking_key: blank t0.
+#     has three parcels (1 + 3 + 2 acres = 6 acres; 1's estimate, 9, loses to its GPS).
+#   2 some_parcel_changed: 2_A increased.        3 no_gsec1_link: not in GSEC1.
 #   4 count_differs: one held parcel, two in 2015-16.
 #   5, 6 parent_shared.     7 parent_has_no_parcels.
 #   8 parent_parcel_without_area: H8's second parcel has no area.
 #   9 unchanged_parcel_has_area: an unchanged parcel served an area of its own.
+#   10 size_change_unanswered: 2_A has a blank answer and nothing that shows it is
+#     new; 1_A alone would match H10's one parcel.
+#   11 count_differs the other way: two held parcels, one in 2015-16.
+#   12 parent_shared with 13, which is in GSEC1 and has no parcel at all.
 # ---------------------------------------------------------------------------
+
+#: Location, tenure, soil, topography: asked only of a new parcel.
+NEW_ONLY = {'A': ('s2aq6', 's2aq7', 's2aq16', 's2aq19'),
+            'B': ('s2aq06', 's2aq07', 's2aq16', 's2aq19')}
+
 
 def _frames():
     nan = np.nan
-    a18 = pd.DataFrame({
-        'hhid':     [1, 1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9],
-        'parcelID': [1, 2, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1],
-        's2aq4':    [nan, nan, 2.0, nan, nan, nan, nan, nan, nan, nan, nan, 4.0],
-        's2aq5':    [nan, nan, nan, nan, 1.0, nan, nan, nan, nan, nan, nan, nan],
-        's2aq3_1a': [2, 2, nan, 2, 1, 2, 2, 2, 2, 2, 2, 2]})
+    a18 = pd.DataFrame(
+        [(1, 1, nan, nan, 2), (1, 2, nan, nan, 2), (1, 3, 2.0, nan, nan),
+         (2, 1, nan, nan, 2), (2, 2, nan, 1.0, 1), (3, 1, nan, nan, 2), (4, 1, nan, nan, 2),
+         (5, 1, nan, nan, 2), (6, 1, nan, nan, 2), (7, 1, nan, nan, 2), (8, 1, nan, nan, 2),
+         (9, 1, 4.0, nan, 2), (10, 1, nan, nan, 2), (10, 2, nan, nan, nan),
+         (11, 1, nan, nan, 2), (11, 2, nan, nan, 2), (12, 1, nan, nan, 2)],
+        columns=['hhid', 'parcelID', 's2aq4', 's2aq5', 's2aq3_1a'])
     b18 = pd.DataFrame({'hhid': [1, 8], 'parcelID': [1, 2], 's2aq04': [nan, nan],
                         's2aq05': [nan, nan], 's2aq03_1': [2, 2]})
-    gsec = pd.DataFrame({'hhid': [1, 2, 3, 4, 5, 6, 7, 8, 9],
-                         't0_hhid': ['H1', 'H2', '', 'H4', 'H5', 'H5', 'H7', 'H8', 'H9']})
+    for src, cols in ((a18, NEW_ONLY['A']), (b18, NEW_ONLY['B'])):
+        src['t0_hhid'] = 'H' + src['hhid'].astype(str)
+        src[list(cols)] = nan
+    gsec = pd.DataFrame({'hhid': [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+                         't0_hhid': ['H1', 'H2', 'H4', 'H5', 'H5', 'H7', 'H8', 'H9', 'H10',
+                                     'H11', 'H12', 'H12']})
     a16 = pd.DataFrame({
-        'HHID':     ['H1', 'H1', 'H2', 'H2', 'H4', 'H4', 'H5', 'H8', 'H8', 'H9'],
-        'parcelID': [1, 2, 1, 2, 1, 2, 1, 1, 2, 1],
-        'a2aq4':    [1.0, nan, 1, 1, 1, 1, 1, 1, nan, 1],
-        'a2aq5':    [nan, 3.0, 1, 1, 1, 1, 1, 1, nan, 1]})
+        'HHID':     ['H1', 'H1', 'H2', 'H2', 'H3', 'H4', 'H4', 'H5', 'H8', 'H8', 'H9', 'H10',
+                     'H11', 'H12'],
+        'parcelID': [1, 2, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 1],
+        'a2aq4':    [1.0, nan, 1, 1, 1, 1, 1, 1, 1, nan, 1, 1, 1, 1],
+        'a2aq5':    [9.0, 3.0, 1, 1, 1, 1, 1, 1, 1, nan, 1, 1, 1, 1]})
     b16 = pd.DataFrame({'HHID': ['H1'], 'parcelID': [7], 'a2bq4': [nan], 'a2bq5': [2.0]})
     return a18, b18, gsec, a16, b16
+
+
+def _gates(a18, b18, gsec, a16, b16):
+    return ug._unchanged_carry({'A': a18, 'B': b18}, lambda: gsec, lambda: (a16, b16))
 
 
 def _served(a18, b18):
@@ -91,7 +110,7 @@ def _served(a18, b18):
     out = pd.concat([ug.plot_features_for_wave(WAVE, a18, None, ca),
                      ug.plot_features_for_wave(WAVE, None, b18, cb)])
     # Every parcel has another answer, except household 7's: an all-NA row.
-    out['SoilType'] = pd.array(['Loam'] * len(out), dtype='string')
+    out['Irrigated'] = pd.array([False] * len(out), dtype='boolean')
     out.loc[(WAVE, '7', '1_A'), :] = pd.NA
     return out
 
@@ -110,14 +129,47 @@ def test_each_gate_and_the_one_carried_household():
     a18, b18, gsec, a16, b16 = _frames()
     rows, gates = ug._unchanged_carry({'A': a18, 'B': b18}, lambda: gsec, lambda: (a16, b16))
     assert gates.to_dict() == {
-        '1': 'carried', '2': 'some_parcel_changed', '3': 'no_tracking_key',
+        '1': 'carried', '2': 'some_parcel_changed', '3': 'no_gsec1_link',
         '4': 'count_differs', '5': 'parent_shared', '6': 'parent_shared',
         '7': 'parent_has_no_parcels', '8': 'parent_parcel_without_area',
-        '9': 'unchanged_parcel_has_area'}
+        '9': 'unchanged_parcel_has_area', '10': 'size_change_unanswered',
+        '11': 'count_differs', '12': 'parent_shared'}
+    assert set(gates) == {*ug.PLOT_CARRY_GATES, 'carried'}
     # The inputs: H1's three 2015-16 parcels, raw columns, keyed to 2018-19 household 1.
     assert rows.index.tolist() == [(WAVE, '1')] * 3
     assert sorted(rows['_source']) == ['AGSEC2A.dta', 'AGSEC2A.dta', 'AGSEC2B.dta']
     assert set(rows['HHID']) == {'H1'}
+
+
+@pytest.mark.parametrize('letter,column', [
+    (letter, column) for letter, own in (('A', ('s2aq4', 's2aq5')), ('B', ('s2aq04', 's2aq05')))
+    for column in own + NEW_ONLY[letter]])
+def test_any_sign_of_a_new_parcel_lets_the_household_carry(letter, column):
+    # Household 10's second parcel, in either roster: refused with nothing recorded,
+    # carried once it has an area or one answer asked only of a new parcel.
+    a18, b18, *rest = _frames()
+    if letter == 'B':
+        a18 = a18[~(a18['hhid'].eq(10) & a18['parcelID'].eq(2))]
+        b18 = pd.concat([b18, pd.DataFrame({'hhid': [10], 'parcelID': [2]})], ignore_index=True)
+    src = {'A': a18, 'B': b18}[letter]
+    row = src.index[src['hhid'].eq(10) & src['parcelID'].eq(2)]
+    assert _gates(a18, b18, *rest)[1]['10'] == 'size_change_unanswered'
+    src.loc[row, column] = 1.0
+    assert _gates(a18, b18, *rest)[1]['10'] == 'carried'
+
+
+def test_where_the_unanswered_gate_stands():
+    # After some_parcel_changed, before count_differs.
+    a18, b18, *rest = _frames()
+    blank = pd.DataFrame({'hhid': [2, 4], 'parcelID': [9, 9]})
+    _, gates = _gates(pd.concat([a18, blank], ignore_index=True), b18, *rest)
+    assert gates['2'] == 'some_parcel_changed' and gates['4'] == 'size_change_unanswered'
+
+
+def test_a_blank_link_in_gsec1_is_no_link():
+    a18, b18, gsec, a16, b16 = _frames()
+    gsec.loc[gsec['hhid'].eq(1), 't0_hhid'] = ''
+    assert _gates(a18, b18, gsec, a16, b16)[1]['1'] == 'no_gsec1_link'
 
 
 def test_the_carried_row_and_nothing_else_moves():
@@ -133,11 +185,11 @@ def test_the_carried_row_and_nothing_else_moves():
     pd.testing.assert_frame_equal(out.loc[~farm].drop(columns='Derivation'), served)
     # Keyed: every unchanged parcel with no area in a household that carries nothing.
     # Not 9's, which 2018-19 serves an area of its own; not 2_A of household 2, which grew;
-    # not 7's, an empty row the library does not serve and a key would bring back.
+    # not 10's 2_A, whose answer is blank; not 7's, an empty row the library does not serve and a key would bring back.
     keyed = out.index[out['Derivation'].eq(NOT_CARRIED).fillna(False)]
-    assert sorted(k[1:] for k in keyed) == [
-        ('2', '1_A'), ('3', '1_A'), ('4', '1_A'), ('5', '1_A'), ('6', '1_A'),
-        ('8', '1_A'), ('8', '2_B')]
+    assert {k[1:] for k in keyed} == {
+        ('2', '1_A'), ('3', '1_A'), ('4', '1_A'), ('5', '1_A'), ('6', '1_A'), ('8', '1_A'),
+        ('8', '2_B'), ('10', '1_A'), ('11', '1_A'), ('11', '2_A'), ('12', '1_A')}
     assert out.loc[(WAVE, '7', '1_A')].isna().all()
     assert out.loc[keyed, 'Area'].isna().all()
     assert out['Derivation'].notna().sum() == len(keyed) + 1
@@ -147,16 +199,16 @@ def test_the_carried_row_and_nothing_else_moves():
 def test_the_refused_households_are_counted():
     served, out, caught = _carry()
     report = out.attrs['unchanged_household_carry']
-    assert report['households_with_unchanged_parcel'] == 9 and report['carried'] == 1
+    assert report['households_with_unchanged_parcel'] == 12 and report['carried'] == 1
     assert report['carried_parcels_2015_16'] == 3
-    assert report['left_na'] == {g: (2 if g == 'parent_shared' else 1)
+    assert report['left_na'] == {g: {'parent_shared': 3, 'count_differs': 2}.get(g, 1)
                                  for g in ug.PLOT_CARRY_GATES}
-    # Unchanged parcels: household 1 has three (carried), 8 has two, 2-7 and 9 one each;
-    # 9's has an area of its own, so it is not left without one.
-    assert report['unchanged_parcels'] == 12 and report['unchanged_parcels_left_na'] == 8
+    # Unchanged parcels: household 1 has three (carried), 8 and 11 two, the other nine one
+    # each; 9's has an area of its own, so it is not left without one.
+    assert report['unchanged_parcels'] == 16 and report['unchanged_parcels_left_na'] == 12
     assert report['unchanged_parcels_left_na_no_answer'] == 1
-    assert len(caught) == 1 and '8 of 9 households' in str(caught[0].message)
-    assert '8 of 12 unchanged parcels' in str(caught[0].message)
+    assert len(caught) == 1 and '11 of 12 households' in str(caught[0].message)
+    assert '12 of 16 unchanged parcels' in str(caught[0].message)
 
 
 def test_the_not_carried_inputs_are_the_keyed_rows_and_say_why():
@@ -169,14 +221,20 @@ def test_the_not_carried_inputs_are_the_keyed_rows_and_say_why():
     assert inputs.index.names == ['t', 'i', 'plot_id'] and inputs.index.is_unique
     assert set(inputs.index) == set(keyed) | {(WAVE, '7', '1_A')}
     assert inputs['reason'].droplevel('t').to_dict() == {
-        ('2', '1_A'): 'some_parcel_changed', ('3', '1_A'): 'no_tracking_key',
+        ('2', '1_A'): 'some_parcel_changed', ('3', '1_A'): 'no_gsec1_link',
         ('4', '1_A'): 'count_differs', ('5', '1_A'): 'parent_shared',
         ('6', '1_A'): 'parent_shared', ('7', '1_A'): 'parent_has_no_parcels',
-        ('8', '1_A'): 'parent_parcel_without_area', ('8', '2_B'): 'parent_parcel_without_area'}
+        ('8', '1_A'): 'parent_parcel_without_area', ('8', '2_B'): 'parent_parcel_without_area',
+        ('10', '1_A'): 'size_change_unanswered', ('11', '1_A'): 'count_differs',
+        ('11', '2_A'): 'count_differs', ('12', '1_A'): 'parent_shared'}
     # Raw answers as stored: 8's second parcel is AGSEC2B's, under that file's names.
     row = inputs.loc[(WAVE, '8', '2_B')]
     assert row['_source'] == 'AGSEC2B.dta' and row['s2aq03_1'] == 2 and row['t0_hhid'] == 'H8'
     assert pd.isna(row['s2aq04']) and pd.isna(row['s2aq05'])
+    # Household 3 is not in GSEC1, although the parcel file has a key for it.
+    row = inputs.loc[(WAVE, '3', '1_A')]
+    assert row['t0_hhid'] == 'H3' and pd.isna(row['GSEC1_t0_hhid'])
+    assert inputs['GSEC1_t0_hhid'].drop('3', level='i').notna().all()
 
 
 def test_the_not_carried_key_moves_no_consumer():
@@ -213,11 +271,12 @@ def test_no_unchanged_parcel_reads_nothing_and_adds_nothing():
     assert 'Derivation' not in out.columns
 
 
-def test_a_release_without_the_change_question_raises():
+@pytest.mark.parametrize('column', ['s2aq3_1a', 's2aq7'])
+def test_a_release_without_a_column_the_carry_reads_raises(column):
     a18, b18, gsec, a16, b16 = _frames()
     served = _served(a18, b18)
-    with pytest.raises(KeyError, match='s2aq3_1a'):
-        ug.unchanged_household_carry(served, {'A': a18.drop(columns='s2aq3_1a'), 'B': b18},
+    with pytest.raises(KeyError, match=column):
+        ug.unchanged_household_carry(served, {'A': a18.drop(columns=column), 'B': b18},
                                      lambda: gsec, lambda: (a16, b16))
 
 
@@ -371,12 +430,12 @@ def test_site_q_without_farm_level_rows_is_unchanged():
 # ---------------------------------------------------------------------------
 
 #: Every 2018-19 household with a parcel that "remained the same", by its first
-#: failed gate (counted 2026-12-20 at db745d024, step ugr2-u15hh3; the waterfall
-#: of the rulings ledger, round 2, U15).
-HELD_GATES = {'no_tracking_key': 37, 'parent_has_no_parcels': 134, 'parent_shared': 3,
-              'some_parcel_changed': 115, 'count_differs': 739,
-              'parent_parcel_without_area': 1, 'unchanged_parcel_has_area': 0,
-              'carried': 892}
+#: failed gate (2026-12-22).  Before ``size_change_unanswered`` was a gate, 145 of
+#: its 191 households failed count_differs and 46 carried.
+HELD_GATES = {'no_gsec1_link': 37, 'parent_has_no_parcels': 134, 'parent_shared': 3,
+              'some_parcel_changed': 115, 'size_change_unanswered': 191,
+              'count_differs': 594, 'parent_parcel_without_area': 1,
+              'unchanged_parcel_has_area': 0, 'carried': 846}
 
 
 @needs_data
@@ -389,8 +448,8 @@ def test_held_gates_and_carried_total():
                  ug._uganda_cover('2015-16/Data/AGSEC2B.dta')))
     counts = gates.value_counts().to_dict()
     assert {g: counts.get(g, 0) for g in HELD_GATES} == HELD_GATES
-    assert len(rows) == 1648
-    assert float(ug.derive_unchanged_household_carry(rows).sum()) == pytest.approx(1280.96, abs=0.01)
+    assert len(rows) == 1565
+    assert float(ug.derive_unchanged_household_carry(rows).sum()) == pytest.approx(1235.02, abs=0.01)
 
 
 @needs_data
@@ -399,7 +458,7 @@ def test_held_served_rows_join_their_inputs():
     c = Country('Uganda')
     pf = c.plot_features(waves=[WAVE])
     farm = pf.xs('Farm-level', level='plot_id')
-    assert len(farm) == 892 and pf.index.is_unique
+    assert len(farm) == 846 and pf.index.is_unique
     assert (farm['Derivation'] == KEY).all()
     rest = pf.drop('Farm-level', level='plot_id')
     assert set(rest['Derivation'].dropna()) == {NOT_CARRIED}
@@ -409,14 +468,15 @@ def test_held_served_rows_join_their_inputs():
     served = served.reorder_levels(['t', 'i'])
     pd.testing.assert_series_equal(derived.sort_index(), served.sort_index(),
                                    check_names=False, check_dtype=False)
-    assert nb_plots(pf).attrs['farm_level_excluded'] == {'rows': 892, 'households_lost': 0}
+    assert nb_plots(pf).attrs['farm_level_excluded'] == {'rows': 846, 'households_lost': 0}
 
 
-#: The 2,014 parcels by their household's reason: ``{reason: (parcels, households)}``.
+#: The 2,097 parcels by their household's reason: ``{reason: (parcels, households)}``.
 HELD_NOT_CARRIED = {
-    'no_tracking_key': (60, 37), 'parent_has_no_parcels': (187, 134),
+    'no_gsec1_link': (60, 37), 'parent_has_no_parcels': (187, 134),
     'parent_shared': (5, 3), 'some_parcel_changed': (185, 115),
-    'count_differs': (1575, 739), 'parent_parcel_without_area': (2, 1)}
+    'size_change_unanswered': (375, 191), 'count_differs': (1283, 594),
+    'parent_parcel_without_area': (2, 1)}
 
 
 def _keyed(pf):
@@ -432,11 +492,11 @@ def test_held_not_carried_parcels_are_counted_on_every_read():
     feature = Feature('plot_features')(['Uganda'])
     for name, pf in {'first': first, 'warm': warm, 'one wave': one, 'Feature': feature}.items():
         summary = pf.attrs['derivations']['Uganda']
-        # 2,014 less two parcels with no answer in any column, which are not served.
-        assert summary[NOT_CARRIED]['rows'] == 2012, name
-        assert summary[KEY]['rows'] == 892, name
+        # 2,097 less two parcels with no answer in any column, which are not served.
+        assert summary[NOT_CARRIED]['rows'] == 2095, name
+        assert summary[KEY]['rows'] == 846, name
         keyed = _keyed(pf)
-        assert len(keyed) == 2012 and keyed['Area'].isna().all(), name
+        assert len(keyed) == 2095 and keyed['Area'].isna().all(), name
         assert set(keyed.index.get_level_values('t')) == {WAVE}, name
         parcels = pf.index.get_level_values('plot_id') != 'Farm-level'
         served = (pf.index.get_level_values('t') == WAVE) & parcels
@@ -462,4 +522,4 @@ def test_held_reasons_partition_the_not_carried_parcels():
     hh = inputs.reset_index().groupby('reason')['i'].agg(['size', 'nunique'])
     assert {k: tuple(v) for k, v in hh.iterrows()} == HELD_NOT_CARRIED
     refused = {g: n for g, n in HELD_GATES.items() if n and g != 'carried'}
-    assert hh['nunique'].to_dict() == refused and hh['size'].sum() == 2014
+    assert hh['nunique'].to_dict() == refused and hh['size'].sum() == 2097

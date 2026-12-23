@@ -2069,7 +2069,12 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 #
 # 2018-19 asks of every parcel held at the last visit whether its size
 # "increased, remained the same or decreased since last wave" (AGSEC2A
-# s2aq3_1a, AGSEC2B s2aq03_1; blank on a parcel new since then).  The
+# s2aq3_1a, AGSEC2B s2aq03_1).  The question before it, "still own this parcel?
+# / new parcel" (3.2), is not released, so a blank answer does not say why it is
+# blank.  Of 1,740 blanks, 1,366 have an area or an answer the form asks only of
+# new parcels (location, tenure, soil, topography): read as new.  The other 374
+# have none of them.  They look like parcels held before whose answer is missing,
+# which is an inference: a household with one carries nothing.  The
 # questionnaire preloads an unchanged parcel's size, location, tenure, soil
 # and topography from 2015-16 ("PRELOAD INFORMATION FOR COL 4 TO 9";
 # "2=Remained the same (>> 10)"; 2018-19/Documentation/agriculture_qx.pdf,
@@ -2088,14 +2093,16 @@ _PLOT_CARRY_KEY = 'Uganda::plot_features::unchanged-household-carry'
 _PLOT_NOT_CARRIED_KEY = 'Uganda::plot_features::unchanged-parcel-area-not-carried'
 #: The wave the carry serves and the wave it reads.
 _PLOT_CARRY_WAVE, _PLOT_CARRY_ORIGIN = '2018-19', '2015-16'
-#: 2018-19 columns: household, parcel, the served area pair, and the size-change
-#: question (1 increased, 2 remained the same, 3 decreased).  The area pair is
-#: the one ``2018-19/_/plot_features.py`` serves (a test checks they agree).
+#: 2018-19 columns: household, parcel, the served area pair, the size-change
+#: question (1 increased, 2 remained the same, 3 decreased), and ``new``, the
+#: answers preloaded for a parcel held before and so asked only of a new one
+#: (location, tenure, soil, topography).  The area pair is the one
+#: ``2018-19/_/plot_features.py`` serves (a test checks they agree).
 _PLOT_CARRY_CURRENT = {
     'A': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq4', area_est='s2aq5',
-              change='s2aq3_1a'),
+              change='s2aq3_1a', new=('s2aq6', 's2aq7', 's2aq16', 's2aq19')),
     'B': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq04', area_est='s2aq05',
-              change='s2aq03_1'),
+              change='s2aq03_1', new=('s2aq06', 's2aq07', 's2aq16', 's2aq19')),
 }
 #: 2015-16 columns, as ``2015-16/_/plot_features.py`` serves them.
 _PLOT_CARRY_PARENT = {
@@ -2106,11 +2113,16 @@ _PLOT_CARRY_PARENT = {
 _PLOT_CARRY_SAME = 2
 #: Why a household with an unchanged parcel carries nothing, in the order the
 #: gates are applied; each such household is counted under its first failed gate.
+#: The order moves no household into or out of ``'carried'``.  ``size_change_unanswered``
+#: stands after ``some_parcel_changed``, which refuses whatever the blank answer
+#: would have been, and before ``count_differs``, whose count of parcels held
+#: before is not known while one parcel's status is not.
 PLOT_CARRY_GATES = (
-    'no_tracking_key',          # GSEC1.t0_hhid blank, or the household is not in GSEC1
+    'no_gsec1_link',            # the household is not in GSEC1 (or its t0_hhid is blank: none is)
     'parent_has_no_parcels',    # the 2015-16 household has no AGSEC2A/2B parcel
     'parent_shared',            # another 2018-19 household names the same parent
     'some_parcel_changed',      # a previously held parcel increased or decreased
+    'size_change_unanswered',   # a parcel's size-change answer is blank and nothing shows it is new
     'count_differs',            # previously held parcels != the parent's parcel count
     'parent_parcel_without_area',  # a 2015-16 parcel has no positive served Area
     'unchanged_parcel_has_area',   # 2018-19 serves an area on an unchanged parcel
@@ -2122,26 +2134,34 @@ class UnchangedCarryWarning(UserWarning):
 
 
 def _carry_change_table(current):
-    """``(i, plot_id, change, Area)`` of every 2018-19 parcel, keyed as served.
+    """``(i, plot_id, change, unanswered, Area)`` of every 2018-19 parcel, keyed as served.
 
     *current* maps ``'A'`` / ``'B'`` to the raw 2018-19 AGSEC2A / AGSEC2B.  The
     size-change question is required: a release without it raises, rather
-    than carrying nothing and reading as "no unchanged parcel".
+    than carrying nothing and reading as "no unchanged parcel".  So are the
+    new-parcel answers, without which every blank would read as unanswered.
+
+    ``unanswered`` is True where the size-change answer is blank and the parcel
+    has no recorded area and none of the new-parcel answers, so nothing in the
+    release shows it is new.  That it was held before is an inference.
     """
     pieces = []
     for letter, src in current.items():
         c = _PLOT_CARRY_CURRENT[letter]
         if src is None or src.empty:
             continue
-        missing = [c[k] for k in ('hhid', 'parcel_id', 'change') if c[k] not in src.columns]
+        shows_new = [c['area_gps'], c['area_est'], *c['new']]
+        missing = [k for k in (c['hhid'], c['parcel_id'], c['change'], *shows_new)
+                   if k not in src.columns]
         if missing:
             raise KeyError(f'Uganda {_PLOT_CARRY_WAVE} AGSEC2{letter}: no {missing} '
-                           f'(the size-change question the carry reads, GH #2126)')
+                           f'(columns the unchanged-parcel carry reads, GH #2126)')
         area = _served_area_acres(src, c) * HECTARES_PER_ACRE
         pieces.append(pd.DataFrame({
             'i': _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE).values,
             'plot_id': (src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}').values,
             'change': pd.to_numeric(src[c['change']], errors='coerce').values,
+            'unanswered': src[[c['change'], *shows_new]].isna().all(axis=1).values,
             'Area': area.values,
         }))
     out = pd.concat(pieces, ignore_index=True)
@@ -2173,6 +2193,7 @@ def _unchanged_carry(current, read_links, read_parent):
     held = change['change'].notna()
     area_on_unchanged = unchanged & (change['Area'] > 0).fillna(False).astype(bool)
     by_hh = pd.DataFrame({'i': change['i'], 'held': held, 'unchanged': unchanged,
+                          'unanswered': change['unanswered'],
                           'area_on_unchanged': area_on_unchanged}).groupby('i').sum()
 
     links = read_links()[['hhid', 't0_hhid']]
@@ -2205,13 +2226,15 @@ def _unchanged_carry(current, read_links, read_parent):
         h = by_hh.loc[i]
         p = t0.get(i)
         if p is None or pd.isna(p):
-            gate = 'no_tracking_key'
+            gate = 'no_gsec1_link'
         elif p not in by_parent.index:
             gate = 'parent_has_no_parcels'
         elif p in shared:
             gate = 'parent_shared'
         elif h['unchanged'] < h['held']:
             gate = 'some_parcel_changed'
+        elif h['unanswered'] > 0:
+            gate = 'size_change_unanswered'
         elif h['held'] != by_parent.at[p, 'n']:
             gate = 'count_differs'
         elif by_parent.at[p, 'positive'] < by_parent.at[p, 'n']:
@@ -2308,7 +2331,8 @@ def _not_carried_inputs(current, links, gates):
         c = _PLOT_CARRY_CURRENT[letter]
         raw = src[[c[k] for k in ('hhid', 'parcel_id', 'change', 'area_gps', 'area_est')]].copy()
         i = _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE)
-        raw['t0_hhid'] = i.map(t0).values
+        raw['t0_hhid'] = src['t0_hhid'].values
+        raw['GSEC1_t0_hhid'] = i.map(t0).values
         raw['_source'] = f'AGSEC2{letter}.dta'
         plot = src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}'
         raw.index = pd.MultiIndex.from_arrays([i, plot], names=['i', 'plot_id'])
@@ -2324,11 +2348,13 @@ def inputs_unchanged_parcel_not_carried(wave):
 
     One row per parcel, indexed ``(t, i, plot_id)`` as served: the raw
     AGSEC2A/2B household, parcel, size-change and (blank) area columns as
-    stored, ``_source`` naming the file, the household's ``GSEC1.t0_hhid``, and
-    ``reason``, the first condition its household failed
+    stored, the file's own ``t0_hhid``, ``_source`` naming the file,
+    ``GSEC1_t0_hhid`` (the link the carry reads; missing where the household is
+    not in GSEC1), and ``reason``, the first condition its household failed
     (:data:`PLOT_CARRY_GATES`).  Two more rows than are keyed: two parcels with
-    no answer in any served column, whose empty rows the library does not serve.  Counting the distinct households by ``reason``
-    gives the partition of refused households.
+    no answer in any served column, whose empty rows the library does not serve.
+    Counting the distinct households by ``reason`` gives the partition of
+    refused households.
     """
     current, links, _, gates = _held_unchanged_carry(wave)
     return _not_carried_inputs(current, links, gates)
