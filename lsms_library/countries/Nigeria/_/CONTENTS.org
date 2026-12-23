@@ -1489,6 +1489,15 @@ household's fix changed at all.  Among the 14, every continuing household
 changed in 2 and only some in 12.  A change is not evidence of a move or of
 an error.
 
+The post-harvest rounds alone give 10 such changes in 850 codes, 9 of them in
+the source for the household served.  Pooling both rounds shifts the balance:
+of 21 changes in 870 codes, 11 serve a different household whose own fix did
+not change, in part because the two rounds of one year can serve different
+households of a cluster (4 changes between 2015Q3 and 2016Q1, 3 between
+2018Q3 and 2019Q1).  Compare like rounds.  Distinct-fix clusters in this
+build are 5 / 24 / 49 in the W2 / W3 / W4 planting rounds and 34 / 31 in the
+W5 rounds; W4's 49 against the 50 above was not reconciled.
+
 GH #592 re-check (2026-10-23): unchanged.  The catalog search now returns
 =NGA_2023_GHSP-W5_v02_M= for entry 6410, and its file list includes
 =nga_householdgeovariables_y5= (4,883 cases, 55 variables, coordinates
