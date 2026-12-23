@@ -61,7 +61,9 @@ Each arm was built in two private roots (the tables split between two steps).
 
 **The other 22 countries with `plot_features`.** Built cold at base; head read
 the same roots warm, which is valid because none of their hashes moves. The
-base also read them warm, so the warning sets compare like with like. No
+base also read them warm, so the warning sets compare like with like (against
+the cold base pass, six countries lack the build-time warnings a warm read does
+not raise, and the script could not compare Cote d'Ivoire). No
 country serves a Farm-level row. In all 22 the frame, `farm_size`, `nb_plots`,
 the Site Q reports and the warnings are equal. The one difference is the new
 attribute on `nb_plots`' result, `{'rows': 0, 'households_lost': 0}`.
@@ -129,7 +131,7 @@ attrs". The build does that, but someone calling
 
 Recommendation: (b), before this PR merges if the name can be ruled quickly.
 
-## Merge-tree (at `0bea19d62`; later commits here touch only docs)
+## Merge-tree (repeated at `912fe7312`, with the CONTENTS.org note committed)
 
 | branch | head | merge | files in common |
 |---|---|---|---|

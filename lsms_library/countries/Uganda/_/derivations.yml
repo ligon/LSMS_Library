@@ -674,7 +674,7 @@ Uganda::plot_features::unchanged-household-carry:
     served an area of its own.  The unchanged parcels keep their own rows with Area NA,
     so the total is counted once.  A household failing a condition carries nothing; the
     build counts it under the first condition it fails (attrs['unchanged_household_carry']
-    and an UnchangedCarryWarning).  892 of the 1,921 households with an unchanged
+    of the wave parquet, and an UnchangedCarryWarning).  892 of the 1,921 households with an unchanged
     parcel carry, 1,280.96 ha over 1,648 parcels of 2015-16.  No parcel-ID link is made.
   function: lsms_library.countries.Uganda._.uganda:derive_unchanged_household_carry
   inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_household_carry
