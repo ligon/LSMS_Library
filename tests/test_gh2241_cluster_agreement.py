@@ -37,6 +37,8 @@ ROWS = [
     ("w", "none", "h", NONE), ("w", "none", "j", NONE),
     # Half a pair is not a pair, and does not agree with the whole one.
     ("w", "half", "k", (10.0, np.nan)), ("w", "half", "l", P),
+    # A pair differs if either number does.
+    ("w", "longitude", "o", P), ("w", "longitude", "p", (10.0, 20.5)),
     # The same code in another round is another cluster-round.
     ("x", "agree", "a", Q),
     # Released numbers are compared as they are: this is a second pair.
@@ -45,6 +47,7 @@ ROWS = [
 EXPECTED = {
     ("w", "agree"): (2, 2, 1), ("w", "disagree"): (3, 3, 2), ("w", "some"): (2, 1, 1),
     ("w", "none"): (2, 0, 0), ("w", "half"): (2, 1, 1),
+    ("w", "longitude"): (2, 2, 2),
     ("x", "agree"): (1, 1, 1), ("x", "near"): (2, 2, 2),
 }
 
@@ -131,7 +134,7 @@ def test_a_wave_that_cannot_be_counted_is_named_not_skipped():
                  z=pd.DataFrame())
     with pytest.raises(ValueError, match=r"x: .* have no i; y, z: there are no .*\['w'\]"):
         cluster_coordinate_agreement(c)
-    assert len(cluster_coordinate_agreement(c, waves=["w"])) == 5
+    assert len(cluster_coordinate_agreement(c, waves=["w"])) == 6
     with pytest.raises(ValueError, match="has no wave"):
         cluster_coordinate_agreement(c, waves=["q"])
 

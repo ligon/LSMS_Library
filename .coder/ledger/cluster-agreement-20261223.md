@@ -54,4 +54,24 @@ None that blocks.  The table above lists the choices no ruling settled.
 ---
 ### Phase 3 — verification
 
-VERIFY
+- `cluster_coordinate_agreement`, `count_agreement` — OK (anchored on §1, §3).
+- Documented counts, cold private build at `23ac02291` plus this branch.
+  Ethiopia: 2+ distinct pairs 0 / 38 / 72 / 0 / 73, mixed 34 / 5 / 0 / 0 / 50,
+  clusters with a pair 333/333, 434/434, 432/433, 522/541, 435/438.  Nigeria:
+  5 / 24 / 50 (49 beyond a metre) in the W2-W4 planting rounds, 34 / 31 in W5,
+  886 of 911 and 900 of 900 W5 clusters with a pair.  All as documented.
+- The helper's keys are the served keys: 2,179 of 2,179 Ethiopia and 7,128 of
+  7,128 Nigeria cluster-rounds, and a served pair occurs exactly where a
+  household has one.  Pinned in the cache-gated test.
+- Other countries tried: Malawi 2010-11 to 2019-20 (7 clusters disagree, all in
+  2016-17), Burkina Faso 2018-19 and 2021-22 and Niger 2021-22 (none) can be
+  counted.  Uganda, Tanzania, Mali, Benin, Togo, Senegal, Guinea-Bissau, Cote
+  d'Ivoire, GhanaLSS, Albania, Kazakhstan, Cambodia, Liberia, South Africa and
+  Tajikistan raise: no household on the row, no coordinates, or no rows.  GhanaSPS
+  declares no `cluster_features`.
+- Hash probe against the base: 0 of 575 table, 0 of 2,411 wave, 0 of 48 `btf`,
+  0 of 38 framework-import hashes; the same with a no-op inside the helper.
+  Positive control on the same base (one no-op in `food_kg_factors`): 78 of 575 table, 524 of 2,411 wave and 3 of 38
+  framework-import hashes move (Ethiopia, GhanaLSS, Uganda).
+- Mutants: 12 of 12 caught.  One ("compare latitude only") survived the first
+  version of the test, which now has a pair that differs in longitude alone.

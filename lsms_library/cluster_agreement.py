@@ -48,10 +48,10 @@ def count_agreement(frame: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"the cluster_features rows have no {', '.join(missing)}")
     flat = flat[["t", "v", "i", *_PAIR]].reset_index(drop=True)
     # A household that names no cluster belongs to none; it is counted aside.
-    homeless = flat["v"].isna()
+    unplaced = flat["v"].isna()
     no_cluster = {str(t): int(n)
-                  for t, n in flat[homeless].groupby("t", observed=True)["i"].nunique().items()}
-    flat = flat[~homeless]
+                  for t, n in flat[unplaced].groupby("t", observed=True)["i"].nunique().items()}
+    flat = flat[~unplaced]
     keys = ["t", "v"]
     paired = flat[flat[_PAIR].notna().all(axis=1)]
     out = pd.DataFrame({
