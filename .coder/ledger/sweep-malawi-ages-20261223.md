@@ -35,6 +35,8 @@ Development `da7d36234` was merged after that; the three tables that change, the
 - The roster, `household_characteristics` and `people_last7days` are the same built cold, from development's cache, and with `LSMS_BUILD_BACKEND=make`; and
   each of the two waves requested alone equals its slice.
 - All 27 tables built on the merged head over a copy of development's cache equal the cold candidate build.
+- Review round 1 of PR #2348: an empty `hh_b06_3a` now stops `people_last7days` too. The split of the 1,055 by the cover page is 301 new, 656 combined visit, 98 neither; the
+  roster file's own flag gives 301 / 665 / 89. The 9 between them are in 7 two-visit households.
 - Mutants, 15, each failing a test: Visit 2 preferred, Visit 2 only, never filled, a blank Visit 2 served as 0, no check for an empty column, the helper column left in, months for
   years (each wave), a birth year for an age, the hook unwired (each wave), `working_age` on Visit 1 only, on months, ignoring its argument, or accepting a missing column.
 - Tests: 201 files (every one that names Malawi, and the schema, age, residence and shard files): 8,050 passed, 2 failed. One is `test_gh1190_selected_farm_carrier.py`, which

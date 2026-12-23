@@ -70,11 +70,22 @@ def test_a_visit_2_column_without_values_stops_the_build(fake_roster):
 def test_a_missing_visit_2_variable_stops_the_build(fake_roster):
     wave, panel = fake_roster
     panel.drop(columns='hh_b06_3a', inplace=True)
-    with pytest.raises((KeyError, ValueError)):
+    with pytest.raises((KeyError, ValueError), match='hh_b06_3a'):
         wave.grab_data('household_roster')
 
 
-# --- the released files.  Failures must not print a household id. -----------
+# --- the released files.  Tests compare counts and plain true/false values. ---
+
+class Served:
+    """The frames of one wave.  Its printed form holds no rows."""
+
+    def __init__(self, **frames):
+        self.__dict__.update(frames)
+
+
+def _unique_people(frame):
+    return not bool(frame.duplicated(['i', 'pid']).any())
+
 
 @pytest.fixture(scope='module', params=sorted(PANEL))
 def served(request):
@@ -89,16 +100,18 @@ def served(request):
     ids = country.updated_ids.get(wave, {})
     raw['i'] = raw[household].map(local_tools.format_id).map(lambda i: ids.get(i, i))
     raw['pid'] = raw[person].map(local_tools.format_id)
-    both = raw.merge(roster, on=['i', 'pid'], how='left', validate='one_to_one',
-                     indicator=True)
+    unique = _unique_people(raw), _unique_people(roster)
+    assert unique == (True, True), 'a person appears twice (raw file, served roster)'
+    both = raw.merge(roster, on=['i', 'pid'], how='left', indicator=True)
     known = bool((both['_merge'] == 'both').all())
     assert known, 'a panel person is missing from the served roster'
-    return wave, both, roster, households
+    return Served(wave=wave, both=both, roster=roster, households=households)
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_every_panel_person_has_the_age_stated_first(served):
-    wave, both, roster, _ = served
+    wave, both, roster = served.wave, served.both, served.roster
     blank = both['hh_b05a'].isna().to_numpy()
     age = both['Age'].astype(float).to_numpy()
     kept = bool((age[~blank] == both['hh_b05a'].to_numpy(float)[~blank]).all())
@@ -113,8 +126,9 @@ def test_every_panel_person_has_the_age_stated_first(served):
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_the_residence_rule_alone_decides_who_is_counted(served):
-    wave, _, roster, households = served
+    wave, roster, households = served.wave, served.roster, served.households
     sizes = [c for c in households if c[:2] in ('F ', 'M ')]
     size = households.set_index('i')[sizes].astype(float).sum(axis=1)
     # Without an answer on months away (15 of the 121) nobody is counted, of any age.
@@ -130,13 +144,15 @@ def test_the_residence_rule_alone_decides_who_is_counted(served):
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_working_age_tests_the_age_the_roster_serves():
     country = Country('Malawi')
     wave = '2016-17'                    # 2013-14 has its own eligibility marker, hh_e02
     people = country.people_last7days(waves=[wave]).reset_index()
     roster = country.household_roster(waves=[wave]).reset_index()
-    both = people.merge(roster[['i', 'pid', 'Age']], on=['i', 'pid'], how='left',
-                        validate='one_to_one')
+    unique = _unique_people(people), _unique_people(roster)
+    assert unique == (True, True), 'a person appears twice (people_last7days, roster)'
+    both = people.merge(roster[['i', 'pid', 'Age']], on=['i', 'pid'], how='left')
     unknown = int(both['working_age'].isna().sum())
     assert unknown == 0
     wrong = int((both['working_age'].astype(bool) != (both['Age'].astype(float) >= 5)).sum())

@@ -6012,8 +6012,11 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         # leaves eligibility unknown instead of recording a known child.
         age = pd.to_numeric(r['hh_b05a'], errors='coerce').astype('Float64')
         if roster_age_visit2 is not None:
-            age = first_stated_age(age, pd.to_numeric(
-                r[roster_age_visit2], errors='coerce').astype('Float64'))
+            visit2 = pd.to_numeric(r[roster_age_visit2], errors='coerce').astype('Float64')
+            if visit2.isna().all():
+                raise ValueError(f'Malawi {t} people_last7days: no Visit 2 age '
+                                 f'was read ({roster_age_visit2})')
+            age = first_stated_age(age, visit2)
         r['_wa'] = age.ge(5)
         key = r[['_i', '_pid', '_wa']].drop_duplicates(['_i', '_pid'])
         merged = out.merge(key, left_on=['i', 'pid'],
