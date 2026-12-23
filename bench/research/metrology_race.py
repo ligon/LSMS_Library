@@ -30,7 +30,7 @@ DISTRICT = ["j", "t", "Region", "Woreda"]
 
 def _purchases(native, geography, goods, *, erhs=False):
     """Strip survey kg before all estimation. Retain the native report index."""
-    rows = native[["Quantity", "Expenditure"]].reset_index()
+    rows = pilot.purchase_fields(native).reset_index()
     rows = rows.loc[(rows.s == "purchased") & rows.j.isin(goods)
                     & rows.Quantity.gt(0) & rows.Expenditure.gt(0)].copy()
     bad = rows.u.isin(["Value", "Unknown", "Other", "Autre"]) | rows.u.str.isnumeric()
@@ -275,7 +275,11 @@ def _tiya_predictions(food):
     price, mass, units = {}, {}, {}
     for method in METHODS:
         fit = _niger_fit(food, method)
-        assert fit.manifest["options"]["observations"] == len(food)
+        options = fit.manifest["options"]
+        exclusions = options.get("provenance", {}).get("excluded_from_eligible", 0)
+        assert options["observations"] == len(food) - exclusions
+        if method == "local":
+            print("Purchases admitted", options["observations"], "excluded", exclusions)
         p = fit.prices(waves=[NIGER_WAVES[-1]])
         u = fit.conversions(waves=[NIGER_WAVES[-1]])
         price[method] = p.set_index(keys).price

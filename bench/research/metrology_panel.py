@@ -28,6 +28,11 @@ LOSSES = ["mae", "medae", "mad", "mse"]
 METHODS = SCOPES + LOSSES + ["contrast_mae"] + ["masked_" + loss for loss in LOSSES]
 
 
+def purchase_fields(native):
+    """Keep provenance for the standard purchase screen. Never supply survey weights."""
+    return native[[c for c in ("Quantity", "Expenditure", "Derivation") if c in native]]
+
+
 def purchases():
     """Use native matched pairs and stable panel IDs. See EthiopiaRHS/_/CONTENTS.org."""
     survey = ll.Country("EthiopiaRHS")
@@ -39,7 +44,7 @@ def purchases():
     other = data.u.eq("31")  # Catch-all "Other" with no specification text.
     print("Positive pairs", len(data), "missing location or household", missing.sum(),
           "other code among complete pairs", (other & ~missing).sum())
-    data = data[~missing & ~other].set_index(native.index.names)[["Quantity", "Expenditure"]]
+    data = purchase_fields(data[~missing & ~other].set_index(native.index.names))
     geo = survey.cluster_features(waves=WAVES)[LEVELS]
     result = data.join(geo, on=["t", "v"], validate="many_to_one")
     assert result.index.identical(data.index)

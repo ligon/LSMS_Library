@@ -149,8 +149,11 @@ In the 2018–19 and 2021–22 EHCVM household panel, the ratio of
 expenditure to quantity is the last purchase unit value when the unit
 and size match the consumption report. We keep the native unit and omit
 `Quantity_kg` and all survey conversion factors from fitting and selection.
-We use 79,489 matched purchases in 28 goods. Markets are region × urban
-or rural because the 2021–22 market file has no village identifier.
+Of 79,489 matched purchases in 28 goods, the library's purchase screen
+excludes 6,294 2018–19 bills reconstructed from other households' prices.
+Every method uses the same 73,195 purchases, including all 49,634 from
+2021–22. Markets are region × urban or rural because the 2021–22 market
+file has no village identifier.
 Geography in the hierarchy is country → region → market.
 
 The separate `ehcvm_prix_ner2021.dta` file gives prices and weights.
@@ -173,23 +176,23 @@ whether the household and vendor used comparable containers.
 | Method | Covered of 198 | Paired | Weight MedAE | Weight MAE | Weight median error | Weight MAD | Price MedAE | Price MAE |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Local CD | 28 | 28 | .259 | .455 | .043 | .272 | .242 | .464 |
-| Market CD | 34 | 28 | .253 | .402 | −.036 | .252 | .222 | .404 |
-| National CD | 131 | 28 | .350 | .387 | −.226 | .278 | .181 | .345 |
-| HCD | 131 | 28 | .230 | .370 | .045 | .231 | .217 | .389 |
+| Market CD | 34 | 28 | .253 | .403 | −.050 | .256 | .222 | .406 |
+| National CD | 131 | 28 | .350 | .391 | −.236 | .283 | .181 | .345 |
+| HCD | 131 | 28 | .242 | .362 | .045 | .230 | .217 | .380 |
 
 Only 13 of 28 goods provided scorable inner validation prices. The
 remaining 15 triggered the national fallback. Having a single metric
 purchase can fix a scale while leaving no way to cross-validate it.
 
 - The 28 shared cells cover seven regions and 13 goods. Hierarchical
-  weight MedAE is lower than local CD's in six regions. Omitting one
-  region from scoring changes the difference from −.083 to −.009.
+  weight MedAE is lower than local CD's in all seven regions. Omitting
+  one region from scoring changes the difference from −.070 to −.009.
 - In a sensitivity check, retaining only market records marked
   `releve1 = oui` leaves 25 shared cells. Weight MedAE is .263 for
-  local CD and .254 for the hierarchy. Price MedAE is .213 and .211.
+  local CD and .254 for the hierarchy. Price MedAE is .213 and .186.
 - On the **103 additional cells** that local CD misses, national
   pooling is better than the hierarchy for both weight (.314 versus
-  .364) and price (.364 versus .425) MedAE. On all 131 cells reached
+  .354) and price (.364 versus .420) MedAE. On all 131 cells reached
   by both, the weight MedAEs are .317 and .346, respectively.
 
 ### Other units
@@ -204,9 +207,9 @@ The national schedule cannot validate geographic variation.
 | Method | Covered of 285 units | Paired | MedAE | MAE | MAD |
 |---|---:|---:|---:|---:|---:|
 | Local CD | 90 | 90 | .285 | .486 | .274 |
-| Market CD | 113 | 90 | .255 | .427 | .269 |
-| National CD | 156 | 90 | .316 | .403 | .310 |
-| HCD | 156 | 90 | .268 | .417 | .260 |
+| Market CD | 113 | 90 | .250 | .427 | .263 |
+| National CD | 156 | 90 | .312 | .403 | .310 |
+| HCD | 156 | 90 | .261 | .418 | .275 |
 
 ## What do the other rounds contribute?
 

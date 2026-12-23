@@ -74,6 +74,22 @@ def test_outer_fold_counts_training_anchors_only_and_checks_all_methods():
     np.testing.assert_allclose(errors, 0., atol=1e-12)
 
 
+def test_paired_panel_retains_provenance_and_excludes_reconstructed_bills():
+    native = _paired_purchases().drop(columns=["Region", "Woreda"]).assign(Quantity_kg=999.)
+    native["Derivation"] = pd.Series(pd.NA, index=native.index, dtype="string")
+    native.iloc[-3, native.columns.get_loc("Derivation")] = (
+        "Niger::food_acquired::flagged-purchase-local-median")
+    native.iloc[-3, native.columns.get_loc("Expenditure")] = 1e6
+    geo = pd.DataFrame({"Region": "R", "Rural": "Rural"},
+                       index=pd.MultiIndex.from_product([race.NIGER_WAVES, ["a"]], names=["t", "v"]))
+    food = race._purchases(native, geo, ["food"])
+    assert "Quantity_kg" not in food and "Derivation" in food
+    food = food.assign(area="R/Rural").set_index("area", append=True)
+    predictions = race._tiya_predictions(food)
+    np.testing.assert_allclose(predictions["price"], 10., atol=1e-12)
+    np.testing.assert_allclose(predictions["mass"], 3., atol=1e-12)
+
+
 def test_market_reference_uses_whole_tiya_in_grams_and_matching_price():
     raw = pd.DataFrame({
         "produit__id": [7, 7, 7, 7, 7, 7, 8, 95, 140],
