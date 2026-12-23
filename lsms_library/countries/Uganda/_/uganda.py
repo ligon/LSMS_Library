@@ -2083,6 +2083,9 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 
 #: The registry key on the carried row.
 _PLOT_CARRY_KEY = 'Uganda::plot_features::unchanged-household-carry'
+#: The registry key on an unchanged parcel with no area whose household carries
+#: nothing.  Its ``Area`` is NA: the key marks a missing value, not a constructed one.
+_PLOT_NOT_CARRIED_KEY = 'Uganda::plot_features::unchanged-parcel-area-not-carried'
 #: The wave the carry serves and the wave it reads.
 _PLOT_CARRY_WAVE, _PLOT_CARRY_ORIGIN = '2018-19', '2015-16'
 #: 2018-19 columns: household, parcel, the served area pair, and the size-change
@@ -2255,16 +2258,79 @@ def inputs_unchanged_household_carry(wave):
     ``(t, i)`` on the 2018-19 household.  A household the gates refuse has
     nothing here, because nothing was computed for it.
     """
+    _, _, rows, _ = _held_unchanged_carry(wave)
+    return rows
+
+
+def _held_unchanged_carry(wave):
+    """``(current, links, parcels, gates)`` read from the held 2018-19 and 2015-16 files."""
     if wave != _PLOT_CARRY_WAVE:
-        raise ValueError(f'Uganda unchanged-household-carry: {wave} carries no area '
+        raise ValueError(f'Uganda unchanged-parcel carry: {wave} carries no area '
                          f'(only {_PLOT_CARRY_WAVE}; GH #2126)')
     current = {'A': _uganda_cover('2018-19/Data/AGSEC2A.dta'),
                'B': _uganda_cover('2018-19/Data/AGSEC2B.dta')}
-    rows, _ = _unchanged_carry(
-        current, lambda: _uganda_cover('2018-19/Data/GSEC1.dta'),
+    links = _uganda_cover('2018-19/Data/GSEC1.dta')
+    rows, gates = _unchanged_carry(
+        current, lambda: links,
         lambda: (_uganda_cover('2015-16/Data/AGSEC2A.dta'),
                  _uganda_cover('2015-16/Data/AGSEC2B.dta')))
-    return rows
+    return current, links, rows, gates
+
+
+def unchanged_parcels_not_carried(change, gates):
+    """The unchanged parcels whose area is served nowhere, and why.
+
+    *change* is :func:`_carry_change_table`'s frame and *gates*
+    :func:`_unchanged_carry`'s.  A Series on ``(i, plot_id)``: one row per
+    2018-19 parcel that "remained the same", has no served ``Area`` of its own,
+    and belongs to a household that carries no total.  The value ``reason`` is
+    the household's first failed gate (:data:`PLOT_CARRY_GATES`).  This is the
+    registered function of :data:`_PLOT_NOT_CARRIED_KEY`.  It selects rows and
+    computes no area.
+    """
+    rows = change.loc[change['change'].eq(_PLOT_CARRY_SAME).fillna(False).astype(bool)
+                      & change['Area'].isna()]
+    reason = rows['i'].map(gates).astype('string')
+    if reason.isna().any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: an unchanged parcel has no gate')
+    out = pd.Series(reason.array, name='reason',
+                    index=pd.MultiIndex.from_frame(rows[['i', 'plot_id']]))
+    return out[out.ne('carried')]
+
+
+def _not_carried_inputs(current, links, gates):
+    """The raw rows of :func:`unchanged_parcels_not_carried`'s parcels."""
+    reason = unchanged_parcels_not_carried(_carry_change_table(current), gates)
+    t0 = pd.Series(links['t0_hhid'].values,
+                   index=_format_agsec_hhid(links['hhid'], _PLOT_CARRY_WAVE).values)
+    pieces = []
+    for letter, src in current.items():
+        c = _PLOT_CARRY_CURRENT[letter]
+        raw = src[[c[k] for k in ('hhid', 'parcel_id', 'change', 'area_gps', 'area_est')]].copy()
+        i = _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE)
+        raw['t0_hhid'] = i.map(t0).values
+        raw['_source'] = f'AGSEC2{letter}.dta'
+        plot = src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}'
+        raw.index = pd.MultiIndex.from_arrays([i, plot], names=['i', 'plot_id'])
+        pieces.append(raw)
+    rows = pd.concat(pieces).loc[lambda x: x.index.isin(reason.index)]
+    rows['reason'] = reason.reindex(rows.index).array
+    rows = pd.concat({_PLOT_CARRY_WAVE: rows}, names=['t'])
+    return rows.sort_index(kind='stable')
+
+
+def inputs_unchanged_parcel_not_carried(wave):
+    """The 2018-19 parcels left without an area, with the reason for each.
+
+    One row per keyed parcel, indexed ``(t, i, plot_id)`` as served: the raw
+    AGSEC2A/2B household, parcel, size-change and (blank) area columns as
+    stored, ``_source`` naming the file, the household's ``GSEC1.t0_hhid``, and
+    ``reason``, the first condition its household failed
+    (:data:`PLOT_CARRY_GATES`).  Counting the distinct households by ``reason``
+    gives the partition of refused households.
+    """
+    current, links, _, gates = _held_unchanged_carry(wave)
+    return _not_carried_inputs(current, links, gates)
 
 
 def unchanged_household_carry(served, current, read_links, read_parent):
@@ -2275,9 +2341,12 @@ def unchanged_household_carry(served, current, read_links, read_parent):
     ``AreaUnit`` ``'acres'`` (the unit every summed area was recorded in), every
     other column NA, and ``Derivation`` the registry key.  The household's own
     unchanged parcels keep their rows with ``Area`` NA, so the total is counted
-    once.  ``attrs['unchanged_household_carry']`` counts every household with
-    an unchanged parcel by its gate, and the unchanged parcels whose household
-    carries nothing; an :class:`UnchangedCarryWarning` says both.  With no unchanged parcel, *served* is returned as it is.
+    once.  In a household that carries nothing, an unchanged parcel with no area
+    is keyed :data:`_PLOT_NOT_CARRIED_KEY` (:func:`unchanged_parcels_not_carried`);
+    its ``Area`` stays NA.  ``attrs['unchanged_household_carry']`` counts every
+    household with an unchanged parcel by its gate, and those keyed parcels; an
+    :class:`UnchangedCarryWarning` says both.  With no unchanged parcel,
+    *served* is returned as it is.
     """
     parcels, gates = _unchanged_carry(current, read_links, read_parent)
     if gates.empty:
@@ -2296,7 +2365,13 @@ def unchanged_household_carry(served, current, read_links, read_parent):
     counts = gates.value_counts()
     change = _carry_change_table(current)
     unchanged = change.loc[change['change'].eq(_PLOT_CARRY_SAME), 'i']
-    parcels_left = int((~unchanged.map(gates).eq('carried')).sum())
+    not_carried = unchanged_parcels_not_carried(change, gates)
+    parcels_left = int(len(not_carried))
+    keyed = out.index.droplevel('t').isin(not_carried.index)
+    if keyed.sum() != parcels_left or out.loc[keyed, 'Area'].notna().any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: the unchanged parcels left without '
+                         f'an area are not the served rows with Area NA')
+    out = _add_derivation(out, keyed, _PLOT_NOT_CARRIED_KEY)
     report = {
         'households_with_unchanged_parcel': int(len(gates)),
         'unchanged_parcels': int(len(unchanged)),

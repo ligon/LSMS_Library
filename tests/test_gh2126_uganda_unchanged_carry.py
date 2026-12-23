@@ -31,6 +31,7 @@ from lsms_library.transformations import farm_size, nb_plots
 derivations = importlib.import_module('lsms_library.derivations')
 
 KEY = 'Uganda::plot_features::unchanged-household-carry'
+NOT_CARRIED = 'Uganda::plot_features::unchanged-parcel-area-not-carried'
 WAVE = '2018-19'
 UGANDA = countries_root() / 'Uganda'
 
@@ -126,7 +127,14 @@ def test_the_carried_row_and_nothing_else_moves():
     assert row[other].isna().all()
     # Every served row is unchanged, dtypes included; the unchanged parcels keep Area NA.
     pd.testing.assert_frame_equal(out.loc[~farm].drop(columns='Derivation'), served)
-    assert out.loc[~farm, 'Derivation'].isna().all()
+    # Keyed: every unchanged parcel with no area in a household that carries nothing.
+    # Not 9's, which 2018-19 serves an area of its own; not 2_A of household 2, which grew.
+    keyed = out.index[out['Derivation'].eq(NOT_CARRIED).fillna(False)]
+    assert sorted(k[1:] for k in keyed) == [
+        ('2', '1_A'), ('3', '1_A'), ('4', '1_A'), ('5', '1_A'), ('6', '1_A'), ('7', '1_A'),
+        ('8', '1_A'), ('8', '2_B')]
+    assert out.loc[keyed, 'Area'].isna().all()
+    assert out['Derivation'].notna().sum() == len(keyed) + 1
     assert out.loc[(WAVE, '1'), 'Area'].drop('Farm-level').notna().sum() == 1  # the new 3_A
 
 
@@ -137,10 +145,42 @@ def test_the_refused_households_are_counted():
     assert report['carried_parcels_2015_16'] == 3
     assert report['left_na'] == {g: (2 if g == 'parent_shared' else 1)
                                  for g in ug.PLOT_CARRY_GATES}
-    # Unchanged parcels: household 1 has three (carried), 8 has two, 2-7 and 9 one each.
-    assert report['unchanged_parcels'] == 12 and report['unchanged_parcels_left_na'] == 9
+    # Unchanged parcels: household 1 has three (carried), 8 has two, 2-7 and 9 one each;
+    # 9's has an area of its own, so it is not left without one.
+    assert report['unchanged_parcels'] == 12 and report['unchanged_parcels_left_na'] == 8
     assert len(caught) == 1 and '8 of 9 households' in str(caught[0].message)
-    assert '9 of 12 unchanged parcels' in str(caught[0].message)
+    assert '8 of 12 unchanged parcels' in str(caught[0].message)
+
+
+def test_the_not_carried_inputs_are_the_keyed_rows_and_say_why():
+    a18, b18, gsec, a16, b16 = _frames()
+    current = {'A': a18, 'B': b18}
+    _, gates = ug._unchanged_carry(current, lambda: gsec, lambda: (a16, b16))
+    inputs = ug._not_carried_inputs(current, gsec, gates)
+    _, out, _ = _carry()
+    keyed = out.index[out['Derivation'].eq(NOT_CARRIED).fillna(False)]
+    assert inputs.index.names == ['t', 'i', 'plot_id'] and inputs.index.is_unique
+    assert set(inputs.index) == set(keyed)
+    assert inputs['reason'].droplevel('t').to_dict() == {
+        ('2', '1_A'): 'some_parcel_changed', ('3', '1_A'): 'no_tracking_key',
+        ('4', '1_A'): 'count_differs', ('5', '1_A'): 'parent_shared',
+        ('6', '1_A'): 'parent_shared', ('7', '1_A'): 'parent_has_no_parcels',
+        ('8', '1_A'): 'parent_parcel_without_area', ('8', '2_B'): 'parent_parcel_without_area'}
+    # Raw answers as stored: 8's second parcel is AGSEC2B's, under that file's names.
+    row = inputs.loc[(WAVE, '8', '2_B')]
+    assert row['_source'] == 'AGSEC2B.dta' and row['s2aq03_1'] == 2 and row['t0_hhid'] == 'H8'
+    assert pd.isna(row['s2aq04']) and pd.isna(row['s2aq05'])
+
+
+def test_the_not_carried_key_moves_no_consumer():
+    _, out, _ = _carry()
+    bare = out.drop(columns='Derivation')
+    pd.testing.assert_frame_equal(farm_size(out), farm_size(bare))
+    pd.testing.assert_frame_equal(nb_plots(out), nb_plots(bare))
+    for tail in ('high', 'low'):
+        a, b = (qa.implausible_quantities(f, 'Area', table='plot_features', tail=tail)
+                for f in (out, bare))
+        assert np.array_equal(np.asarray(a), np.asarray(b))
 
 
 def test_derive_from_inputs_is_the_served_area():
@@ -221,9 +261,22 @@ def test_the_derivation_is_registered():
     assert ug._PLOT_CARRY_KEY == KEY
 
 
+def test_the_not_carried_key_is_registered_as_a_missing_value():
+    rec = derivations.records_for('Uganda', 'plot_features')[NOT_CARRIED]
+    assert rec.waves == [WAVE] and rec.columns == ['Area'] and rec.rows is None
+    assert derivations.resolve_callable(rec.function).__name__ == 'unchanged_parcels_not_carried'
+    assert (derivations.resolve_callable(rec.inputs).__name__
+            == 'inputs_unchanged_parcel_not_carried')
+    assert ug._PLOT_NOT_CARRIED_KEY == NOT_CARRIED
+    assert 'hold no constructed value' in rec.rule
+    assert all(g in rec.rule for g in ug.PLOT_CARRY_GATES)
+
+
 def test_the_inputs_serve_only_2018_19():
     with pytest.raises(ValueError, match='2018-19'):
         ug.inputs_unchanged_household_carry('2019-20')
+    with pytest.raises(ValueError, match='2018-19'):
+        ug.inputs_unchanged_parcel_not_carried('2019-20')
 
 
 # ---------------------------------------------------------------------------
@@ -342,7 +395,7 @@ def test_held_served_rows_join_their_inputs():
     assert len(farm) == 892 and pf.index.is_unique
     assert (farm['Derivation'] == KEY).all()
     rest = pf.drop('Farm-level', level='plot_id')
-    assert rest['Derivation'].isna().all() if 'Derivation' in rest else True
+    assert set(rest['Derivation'].dropna()) == {NOT_CARRIED}
     inputs = c.derivation_inputs(KEY, wave=WAVE)
     derived = ug.derive_unchanged_household_carry(inputs)
     served = farm['Area'].droplevel([n for n in farm.index.names if n not in ('t', 'i')])
@@ -350,3 +403,48 @@ def test_held_served_rows_join_their_inputs():
     pd.testing.assert_series_equal(derived.sort_index(), served.sort_index(),
                                    check_names=False, check_dtype=False)
     assert nb_plots(pf).attrs['farm_level_excluded'] == {'rows': 892, 'households_lost': 0}
+
+
+#: The 2,014 keyed parcels by their household's reason: ``{reason: (parcels, households)}``.
+HELD_NOT_CARRIED = {
+    'no_tracking_key': (60, 37), 'parent_has_no_parcels': (187, 134),
+    'parent_shared': (5, 3), 'some_parcel_changed': (185, 115),
+    'count_differs': (1575, 739), 'parent_parcel_without_area': (2, 1)}
+
+
+def _keyed(pf):
+    return pf[pf['Derivation'].eq(NOT_CARRIED).fillna(False)]
+
+
+@needs_data
+def test_held_not_carried_parcels_are_counted_on_every_read():
+    from lsms_library import Country, Feature
+    first = Country('Uganda').plot_features()       # builds where the cache is cold
+    warm = Country('Uganda').plot_features()
+    one = Country('Uganda').plot_features(waves=[WAVE])
+    feature = Feature('plot_features')(['Uganda'])
+    for name, pf in {'first': first, 'warm': warm, 'one wave': one, 'Feature': feature}.items():
+        summary = pf.attrs['derivations']['Uganda']
+        assert summary[NOT_CARRIED]['rows'] == 2014, name
+        assert summary[KEY]['rows'] == 892, name
+        keyed = _keyed(pf)
+        assert len(keyed) == 2014 and keyed['Area'].isna().all(), name
+        assert set(keyed.index.get_level_values('t')) == {WAVE}, name
+    pd.testing.assert_frame_equal(first, warm)
+
+
+@needs_data
+def test_held_reasons_partition_the_not_carried_parcels():
+    from lsms_library import Country
+    c = Country('Uganda')
+    keyed = _keyed(c.plot_features(waves=[WAVE]))
+    inputs = c.derivation_inputs(NOT_CARRIED, wave=WAVE)
+    extra = [n for n in keyed.index.names if n not in ('t', 'i', 'plot_id')]
+    served = keyed.index.droplevel(extra).reorder_levels(['t', 'i', 'plot_id'])
+    assert inputs.index.is_unique and set(inputs.index) == set(served)
+    areas = inputs[['s2aq4', 's2aq5', 's2aq04', 's2aq05']]
+    assert areas.isna().all(axis=None)
+    hh = inputs.reset_index().groupby('reason')['i'].agg(['size', 'nunique'])
+    assert {k: tuple(v) for k, v in hh.iterrows()} == HELD_NOT_CARRIED
+    refused = {g: n for g, n in HELD_GATES.items() if n and g != 'carried'}
+    assert hh['nunique'].to_dict() == refused and hh['size'].sum() == 2014

@@ -672,7 +672,8 @@ Uganda::plot_features::unchanged-household-carry:
     2015-16 parcel has a positive served Area (GPS reading, else the farmer's estimate,
     over 2,500 acres screened, in hectares), and (6) no unchanged 2018-19 parcel is
     served an area of its own.  The unchanged parcels keep their own rows with Area NA,
-    so the total is counted once.  A household failing a condition carries nothing; the
+    so the total is counted once.  A household failing a condition carries nothing; its
+    unchanged parcels are keyed Uganda::plot_features::unchanged-parcel-area-not-carried, and the
     build counts it under the first condition it fails (attrs['unchanged_household_carry']
     of the wave parquet, and an UnchangedCarryWarning).  892 of the 1,921 households with an unchanged
     parcel carry, 1,280.96 ha over 1,648 parcels of 2015-16.  No parcel-ID link is made.
@@ -715,3 +716,49 @@ Uganda::plot_features::unchanged-household-carry:
     inputs join the served rows at (t, i) (tests/test_gh2126_uganda_unchanged_carry.py).
   contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
   since: '2026-12-20'
+
+# NOT a constructed value: the key marks a MISSING one, as
+# Nigeria::plot_features::gps-floor-withheld does for a plot kept with Area NA.
+# Ruling G11 asks that the parcels the carry does not reach be counted in attrs; the
+# key name was chosen by the coordinator (2026-12-22), not ruled.
+Uganda::plot_features::unchanged-parcel-area-not-carried:
+  waves: ['2018-19']
+  columns: [Area]
+  rule: >-
+    These rows hold no constructed value: Area is NA and stays NA.  The key marks a 2018-19
+    parcel whose size "remained the same" since the last visit, that is served no area, and
+    whose household gets no carried total.  The questionnaire carried the 2015-16 size
+    forward, the release omits it, and the household could not be linked safely to its
+    2015-16 parcels: it fails a condition of
+    Uganda::plot_features::unchanged-household-carry.  So the parcel has an area, and the
+    library does not know it.  2,014 of the 3,662 unchanged parcels, in 1,029 households.
+    The inputs give each parcel's reason, the first condition its household failed:
+    no_tracking_key (GSEC1.t0_hhid blank), parent_has_no_parcels (no AGSEC2A or AGSEC2B
+    parcel in 2015-16), parent_shared (another 2018-19 household names the same one),
+    some_parcel_changed (a parcel held before grew or shrank), count_differs (parcels held
+    before are not as many as the 2015-16 household's), parent_parcel_without_area (a
+    2015-16 parcel has no area) or unchanged_parcel_has_area (another unchanged parcel of
+    the household has one in 2018-19).
+  function: lsms_library.countries.Uganda._.uganda:unchanged_parcels_not_carried
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_parcel_not_carried
+  raw_variables: [hhid, parcelID, s2aq3_1a, s2aq03_1, s2aq4, s2aq5, s2aq04, s2aq05, t0_hhid]
+  assumptions:
+    - text: >-
+        The area is missing from the release, not from the interview: an unchanged parcel's
+        size was preloaded from the last visit and the size questions were skipped.
+      basis: questionnaire
+      evidence: >-
+        2018-19/Documentation/agriculture_qx.pdf, p. 3: "PRELOAD INFORMATION FOR COL 4 TO 9
+        IF YES col 16, 19"; "2=Remained the same (>> 10)".
+    - text: >-
+        A household that fails a condition is left without an area rather than given the
+        2015-16 total or a parcel-by-parcel link.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-20, G11: unlinked parcels stay NA and are counted in a
+        warning and attrs (.coder/ledger/sweep-uganda-u15-20261220.md).
+  validated_against: >-
+    The key is on exactly the inputs' parcels, none with an Area; the reasons partition
+    them (tests/test_gh2126_uganda_unchanged_carry.py).
+  contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
+  since: '2026-12-22'
