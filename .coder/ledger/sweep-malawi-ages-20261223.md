@@ -24,6 +24,7 @@ files. An earlier commit of this branch served a computed age for 2016-17; nothi
 
 ## §4 Measurements
 Cold builds, one private root per arm: development `ae2415eb1` against `c9332c124`; later commits change tests and documents only.
+Development `da7d36234` was merged after that; the three tables that change, the hashes and the Malawi tests were checked again on the merged head.
 
 - 27 tables; 24 are frame-equal, dtypes and `attrs` included.
 - `household_roster`: 324,998 rows in the same order; 1,055 ages go from missing to a value (934 and 121), nothing else moves. Each equals `hh_b06_3a`.
