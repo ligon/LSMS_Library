@@ -64,7 +64,7 @@ def test_the_head_takes_the_rosters_number():
 
 @pytest.mark.parametrize('member', [
     [('a', '2', HEAD, F, None, 1980)],                                   # another sex
-    [('a', '2', HEAD, M, None, 1978)],                                   # two years older
+    [('a', '2', HEAD, M, None, 1979)],                                   # two years older
     [('a', '2', HEAD, M, 47, 1981)],                                     # the stated age differs
     [('a', '2', CHILD, M, None, 1981)],                                  # not the head
     [('a', '2', HEAD, M, None, None)],                                   # no age to compare

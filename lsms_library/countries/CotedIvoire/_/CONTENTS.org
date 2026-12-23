@@ -1277,7 +1277,8 @@ attribute, and its =Latitude= is full here, where 2018-19's is null on 117 grapp
 - Section 9's codes moved as Togo's did: 51 of the 145 codes name another item than in 2018-19, 46 of them in part F (=415= is a mask here
   and =Parfums= there), and 10 are new.  Nothing reads them: this country declares no =nonfood_expenditures=, and its =nonfood_items.json= is empty.
 - =numind= differs from =membres__id= on 86 members, the head of 86 households with no member 1: =numind= is
-  1, =membres__id= 2 to 11.  So 86 =individual_education= rows do not join the roster on =pid=; not repaired.
+  1, =membres__id= 2 to 11.  So 86 =individual_education= rows did not join the roster on =pid=.
+  [2026-12-23: linked; see the entry of that date.]
 
 ** =shocks=: this file's keys are damaged
 
@@ -2150,8 +2151,35 @@ one, with the same sex on all 61,116 and an age or birth year that agrees on all
 Every served row now matches a roster member; only =pid= moves.
 Pinned by =tests/test_gh2295_person_keys.py=.
 
-*The 86 members on whom =numind= differs from =membres__id= are 2021-22, not this wave.*  They are
-still not repaired.  The roster serves =membres__id=; =individual_education= serves =numind=, the only
+*The 86 members on whom =numind= differs from =membres__id= are 2021-22, not this wave.*
+[2026-12-23: linked; see the next entry.]  The roster serves =membres__id=; =individual_education= serves =numind=, the only
 person number in that file.  Measured 2026-12-22: in each of the 86 households exactly one line is
 left over on each side, both are the head, sex agrees on 86 of 86 and age on 86 of 86.  So the link
 is recoverable (=numind= 1 with no =membres__id= 1 is the head), but it is a rule, not a rename.
+
+* 2026-12-23 -- 2021-22 =individual_education=: the 86 heads carry the roster's =pid= (GH #2295)
+
+=ehcvm_individu_civ2021= numbers people by =numind= and =s01_me_civ2021= by =membres__id=.  They are the
+same number on 64,405 of 64,491 people.  The other 86 are the head of 86 households whose roster has no
+member 1: =numind= is 1, =membres__id= 2 (66 of them) to 11.  Ruled 2026-12-23: link them.
+
+The table reads both files (=dfs:=) and =mapping.individual_education= links a line only where it is its
+household's one line with no member, that household has one member with no line, both are the head, the
+sexes are equal and the ages are within a year.  A line that failed any test would keep its own number, with
+a warning; none does.  The roster does not move.
+
+That each link is the right person, read on the raw files:
+| answer                                        | the 86 | other members of the 86 households, as a control |
+|-----------------------------------------------+--------+--------------------------------------------------|
+| relationship to the head                      | 86/86  | 0/281                                            |
+| sex                                           | 86/86  | 158/281                                          |
+| age within a year                             | 86/86  | none passes with the two above                   |
+| marital status                                | 86/86  | 57/174                                           |
+| religion                                      | 86/86  | 243/281                                          |
+| nationality                                   | 86/86  | 272/281                                          |
+| diploma, in the education interview (=s02_me=)  | 34/34  | 90/174                                           |
+| highest level reached, same interview          | 32/32  | 9/49                                             |
+The last five are not used by the link.  =s02_me= is filed under =membres__id=, so it is the served answer itself.
+
+All 64,487 served rows now match a roster member.  Four people have no =educ_hi= and are not served, as before.
+Pinned by =tests/test_gh2295_civ_heads.py= and =tests/test_civ_2021_wave.py=.
