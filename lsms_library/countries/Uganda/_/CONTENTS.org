@@ -9268,7 +9268,9 @@ within 2x for 67% of 762 households (Spearman 0.70), against 59% (0.60) for a
 observation one year apart, and 37% (-0.04) for a random pairing. Without the
 count-match condition the total is 35% too high or 33% too low.
 
-Not built: it would be the first household-grain row in any =plot_features=,
+(Since built, as the first of the options below with the consumers adjusted:
+see the next entry.) Not built at the time: it would be the first
+household-grain row in any =plot_features=,
 =transformations.nb_plots= counts it as a plot (+1 in 892 households) although
 =data_info.yml= says a count of plots drops =Farm-level= rows, and Site Q
 would judge household totals against parcel areas. Those are choices the
@@ -9369,6 +9371,26 @@ is a second Uganda re-warm on top of #2206, or one if both land together. The
 
 Not changed: the parcels that DID change size or are new and lack an area
 (the last paragraph of the entry above) still lack one.
+
+** 2026-12-22: brought up to development =48660b937= and measured again
+
+Branch =sweep/uganda-farm-area-2126-20261222=. The counts and areas above are
+unchanged on development: 892 households, 1,648 parcels, 1,280.96 ha;
+2018-19 =farm_size= 763 -> 1,566 households, 727.30 -> 2,008.26 ha. Where this
+note and the text above differ, this note is right:
+- =transformations.nb_plots= now counts distinct plots, not rows (GH #2097),
+  and leaves =Farm-level= rows out before it counts.
+- Other countries are now measured, not searched for: =plot_features= was
+  built cold for the other 22 countries that declare it. None serves a
+  =Farm-level= row, and =farm_size=, =nb_plots= and the Site Q reports are the
+  same before and after.
+- =Feature('plot_features')= now has a =season= level; the 892 rows carry its
+  sentinel, =unknown_season=, like every other Uganda row.
+- The build report also counts parcels: 2,014 of the 3,662 unchanged parcels
+  belong to a household that carries nothing, so their area is nowhere in
+  2018-19 (=unchanged_parcels_left_na=). As before, the report is in the wave
+  parquet and in the build's =UnchangedCarryWarning=, and does not reach
+  =Country('Uganda').plot_features()=.
 
 * 2026-12-21 -- Crop sale prices in Metrology: what the sale fit leaves out (GH #2210)
 
