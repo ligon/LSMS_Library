@@ -76,3 +76,24 @@ individual_education:
         Educational Attainment:
             - s2aq9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+food_consumed:
+    # Issue 2352: Q2, the seven-day total from all sources; see
+    # ../../_/nigeria_food_consumed.py.  The file has no kg factor, so the hook reads
+    # the release's own table, named under `conversion` so that it enters this
+    # table's cache hash.
+    file:
+        - sect10b_harvestw3.csv:
+            t: '2016Q1'
+    conversion:
+        file: food_conv_w3.dta
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Consumed: s10bq1
+        Quantity: s10bq2a
+        UnitCode: s10bq2b
+        UnitOther: s10bq2b_os
+        Zone: zone

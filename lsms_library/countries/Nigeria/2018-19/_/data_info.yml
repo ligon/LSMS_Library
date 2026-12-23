@@ -73,3 +73,22 @@ individual_education:
         Educational Attainment:
             - s2aq9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+food_consumed:
+    # Issue 2352: Q2, the seven-day total from all sources, with its own unit, size
+    # and kg factor (not Q9's, the last purchase); see
+    # ../../_/nigeria_food_consumed.py.
+    file:
+        - sect10b_harvestw4.csv:
+            t: '2019Q1'
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Consumed: s10bq1
+        Quantity: s10bq2a
+        UnitCode: s10bq2b
+        UnitOther: s10bq2b_os
+        SizeCode: s10bq2c
+        KgFactor: s10bq2_cvn

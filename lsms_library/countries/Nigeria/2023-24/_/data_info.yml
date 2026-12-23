@@ -77,3 +77,23 @@ shocks:
         _fu_count: s12q2
         _fu_other: s12q5_os
         _fu_reason: s12q6
+
+food_consumed:
+    # Issue 2352: Q2, the seven-day total from all sources, with its own unit, size
+    # and kg factor (not Q7's, the last purchase); see
+    # ../../_/nigeria_food_consumed.py.  Read as codes: 0 is a small size.
+    file:
+        - Post Harvest Wave 5/Household/sect5b_harvestw5.dta:
+            t: '2024Q1'
+    converted_categoricals: false
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Consumed: s5bq1
+        Quantity: s5bq2a
+        UnitCode: s5bq2b
+        UnitOther: s5bq2b_os
+        SizeCode: s5bq2c
+        KgFactor: s5bq2_cvn
