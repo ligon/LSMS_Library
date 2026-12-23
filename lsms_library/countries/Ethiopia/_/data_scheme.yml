@@ -285,6 +285,21 @@ Data Scheme:
       optional: true
     materialize: make
 
+  food_away:
+    # GH #2323.  Meals and drinks away from home in the last 7 days, by item
+    # group: W2-W5 (sect5d_hh_w2/w3, sect6b4_hh_w4/w5).  2011-12 does not ask
+    # (household form pp. 23-24), so it declares no block and has no rows: that is
+    # "not asked", never "consumed nothing".  `Value` includes the respondent's
+    # estimate for free meals, so it is not an Expenditure, and no food_acquired or
+    # food_expenditures row comes from it.  Contract: docs/guide/food-away.md.
+    index: (t, i, j)
+    Consumed: bool
+    Value: float
+    Valuation: str
+    RecallWindow: str
+    Question: str
+    Code: str
+
   crop_disposition:
     # GH #2125 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
     # Section 11 (CROP DISPOSITION), every wave: one row per section 11 line

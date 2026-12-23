@@ -13,7 +13,7 @@ Independent Wave Leaves:
   crop_production:
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2008-15": "2a4888ddde891da9c25f05b043c74bc7325e9064bd037dc11b12b84dd7255b6d"
+      "2008-15": "acb8e5d62c7bb86ba7637c91ebbb0a7944416c7bcf1eef96392244f14b03994e"
       "2019-20": "3f7c896377b02ea73ecbd22e84ac12ade96c22e06818548f1d267b7e90247e1e"
       "2020-21": "621df44758796e954ffb6afe2117d1f0c8a76e8e7febe45d9a6cf9af9c9c9efa"
   # GH #1831: only the two modern leaves produce livestock. A reviewed
@@ -47,7 +47,7 @@ Independent Wave Leaves:
   plot_features:
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2008-15": "f901e8614613a016fe1f283c74cdd40363565af3a845c45f4ad62d10fdc8c1c0"
+      "2008-15": "92e8a9b4925a618e07eab9cfaae89b303fd1a106e7b6852da4a9acc35513da11"
       "2019-20": "a06ffceb020316214c0d4492723a3cb0c7e18ee94feb54b5dadb1a9b355bd3dd"
       "2020-21": "7080b6a738f3d9af97221a4d93d544992969d25543da19d8ce43a76c968e6560"
 
@@ -267,6 +267,12 @@ Data Scheme:
     # Catalogue number and member of the row: keeps the 2014-15 Refresh
     # (2862) and Extended (3455) samples apart under one `t`.
     SourceMember: str
+    # The year of the short rains the row describes, as the household recorded
+    # it, not verified (GH #2284): short-rains rows of rounds 1-4 only.  NA
+    # where its answers conflict, and in 2019-20 and 2020-21 by ruling.
+    season_year:
+      type: int
+      optional: true
     materialize: make
 
   crop_production:
@@ -328,6 +334,12 @@ Data Scheme:
     # record's where a sale is served on the row: keeps the 2014-15 Refresh
     # (2862) and Extended (3455) samples apart under one `t`.
     SourceMember: str
+    # The year of the short rains the row describes, as the household recorded
+    # it, not verified (GH #2284): short-rains rows of rounds 1-4 only.  NA
+    # where its answers conflict, and in 2019-20 and 2020-21 by ruling.
+    season_year:
+      type: int
+      optional: true
     materialize: make
 
   plot_inputs:

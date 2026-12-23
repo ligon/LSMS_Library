@@ -6551,6 +6551,32 @@ them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
 =2013Q1=, but both rounds already raise on another Site Q report, so neither
 newly raises (measured at head, node step =a5-h1=).
 
+* 2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)
+
+A second report-only screen on =_/comparable_sets.yml=, beside the sale
+quantity one of 2026-12-20. It names a =crop_production= row whose
+=Value_sold= exceeds its =Value_harvested=, under site
+=sale-value-above-harvest-value= (=SaleValueAboveHarvestValueWarning=, lever
+=LSMS_QUANTITY_STRICT=). No value moves.
+
+*The idiosyncrasy.* The two amounts do not cover the same thing (the
+2026-12-18 entry above). Q12 is what the MAIN buyer paid, since the harvest,
+with no date bound. Q18 is hypothetical: what all the crop harvested since the
+post-planting visit would fetch. So a receipt above the estimate can come
+from earlier stock, another price or quality, or an error in either answer.
+
+Both amounts are in Naira, so unlike or folded sack sizes do not matter, and
+every line with both amounts and a positive harvest is judged:
+
+| t      | judged | above | above twice | not judged: no harvest value or no harvest | no sale value |
+|--------+--------+-------+-------------+--------------------------------------------+---------------|
+| 2011Q1 |  3,535 |   127 |          63 |                                        134 |             8 |
+| 2013Q1 |  3,457 |    83 |          40 |                                         55 |             3 |
+These are GH #2112's own counts. Nine 2011Q1 lines and twelve 2013Q1 lines have both
+amounts on no positive harvest; none of them is above. W3-W5 are not declared: their
+household-crop sales against plot harvests need their own review (GH #843).
+Ledger: =.coder/ledger/comparable-sets-20261223.md=.
+
 * 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
 
 Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
@@ -6849,6 +6875,7 @@ W3-W5 have their own counts above, taken on served attached rows rather than raw
 The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
+(/2026-12-23:/ both checks are now report-only screens: quantities, "Sale above harvest" 2026-12-20; values, "Sale value above harvest value" 2026-12-23.)
 
 * 2026-12-20 -- A reused post-planting cluster's =Region= and =District= are not always the household's zone and state (GH #2022)
 

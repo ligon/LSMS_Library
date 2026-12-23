@@ -146,7 +146,9 @@ and, where it is filled, 2020-21; elsewhere 3A (=s3aq64=, =ag3a_75=), then
 every household.  The 2020-21 filter member holds 230
 households.  In round 3, 89 of the households counted have a code only in 3A or
 3B (9 / 80).  Every household with a 4B crop record has a single code,
-except 4 of 724 in round 1 whose 3A plots give both.  "Not released" means
+except 4 of 724 in round 1 whose 3A plots give both (these take one answer
+per household in that order; comparing all of them blanks a few more, see the
+next entry).  "Not released" means
 the form prints the question and the file has no variable for it.  The
 2019-20 form prints no year question in 3B.
 
@@ -264,6 +266,48 @@ the year.  2019-20 adds a case: =ag5a_01= and =ag5b_01= both say "long rainy
 season 2014", a leftover from round 4, not the 2018 and 2017 / 2018 above.
 The perennial sections (6A, 6B, 7A, 7B; #2119) ask about the last 12 months
 or a dated production period, not a rainy season, and are outside this table.
+
+** The short-rains year is served as =season_year= (GH #2284, 2026-12-23)
+Ruling of 2026-12-23: =crop_production= and =plot_features= carry an optional
+integer =season_year= on their short-rains rows.  It is the year the household
+said its last completed short rains fell in, *as recorded, not verified*: the
+doubts in the entry above (sale dates, harvest months) are not resolved by it.
+It names the season; no Tanzania round records a harvest year.
+
+- Rounds 1-4 only: 2008-09, 2010-11, 2012-13 and both 2014-15 samples, each
+  from its own release.  2019-20 and 2020-21 are blank by ruling; what their
+  answers contradict is under "Unresolved" above.
+- Long-rains and =annual= rows are blank.  The long rains have one year per
+  round, printed on the form, which is not a household's answer.
+- One household, one year.  The answers in the filter member (none released in
+  round 1), 3A and 3B are compared, every plot line included; where they do not
+  all agree the household is blank in both tables.  No answer is preferred.
+- A Farm-level sale row of section 5B is a short-rains row and has the year too.
+
+| sample            | table           | short rows (households) | filled        | earlier / later year | blank, answers conflict |
+|-------------------+-----------------+-------------------------+---------------+----------------------+-------------------------|
+| 2008-09           | crop_production | 2,078 (724)             | 2,068 (719)   | 698 / 1,370          | 10 (5)                  |
+| 2010-11           | crop_production | 1,920 (681)             | 1,914 (677)   | 1,845 / 69           | 6 (4)                   |
+| 2012-13           | crop_production | 2,368 (785)             | 2,351 (777)   | 1,810 / 541          | 17 (8)                  |
+| 2014-15 Refresh   | crop_production | 1,384 (504)             | 1,373 (498)   | 869 / 504            | 11 (6)                  |
+| 2014-15 Extended  | crop_production | 348 (138)               | 348 (138)     | 243 / 105            | 0                       |
+| 2008-09           | plot_features   | 1,407 (797)             | 1,402 (793)   | 501 / 901            | 5 (4)                   |
+| 2010-11           | plot_features   | 1,408 (770)             | 1,403 (766)   | 1,340 / 63           | 5 (4)                   |
+| 2012-13           | plot_features   | 1,692 (957)             | 1,682 (949)   | 1,183 / 499          | 10 (8)                  |
+| 2014-15 Refresh   | plot_features   | 1,608 (960)             | 1,597 (953)   | 1,088 / 509          | 11 (7)                  |
+| 2014-15 Extended  | plot_features   | 466 (274)               | 464 (273)     | 350 / 114            | 2 (1)                   |
+
+No short-rains row is blank because its household gave no answer.  The blanks
+are registered as =season-year-conflict-withheld=, one entry per table, and
+=Country('Tanzania').derivation_inputs(key)= returns the answers that differ:
+77 households, 23 of them blank in =crop_production= and 24 in =plot_features=;
+the others have no short-rains row there.
+
+Round 3 records the year in one more place, which is not read: =ag09_8b= of
+=FILTERS.dta=, beside the outgrower question, "last completed short rainy
+season (2011 / 2012)".  Only 30 households have it, 25 for 2011 and 5 for 2012,
+and all 30 give the same year in =ag2a_11= of the same file, which is read, and
+in 3A.  It would add no household and change no year.
 
 ** Section 3B describes only new plots, R1-R4 (GH #2097, 2026-12-21)
 In rounds 1-4 and the Extended release, 3B lists the 2A plots again

@@ -19,7 +19,10 @@ to file.
 connect: CONNECTION_CLOSED).  Blast radius by `rg`: the edits are to two
 docstrings (`Metrology.capeau_dercon_sales`, `transformations.harvest_kg_factors`),
 the metrology guide, five `CONTENTS.org`, the step-1 ledger and one test file.
-No callable's body changes.
+No callable's body changes.  [Out of date since `6194afa3d` (2026-12-22):
+option 2 changed the bodies of `_fit_sales._provenance` and `fit_sales`, and
+the signature of `Metrology.capeau_dercon_sales`.  Noted 2026-12-23 after
+the review of #2288, finding 3.]
 
 ## §1 Task, restated
 Seven findings of the first review of #2261 (the crop kg sweep, merged as

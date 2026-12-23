@@ -1,5 +1,6 @@
 # Formatting functions for CotedIvoire 2021-22 (EHCVM-2).  See _/CONTENTS.org "2021-22 wired".
 import re
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -245,6 +246,54 @@ def shocks(df):
     if any(not pd.isna(d) for d in derivation):
         df['Derivation'] = pd.array(derivation, dtype='string')
     return _experienced_shocks(df.drop(columns=cope))
+
+
+_HEAD = 'Chef de ménage'
+
+
+def _head_links(frame):
+    '''{row of an education line: the roster's pid} for the heads numbered differently.
+
+    `ehcvm_individu` numbers the head 1 in the 86 households whose roster has no member 1
+    (`membres__id` 2 to 11).  A line is linked only where it is its household's one line with
+    no member, that household has one member with no line, both are the head, the sexes
+    are equal and the ages are within a year (the stated age, else 2021 less the birth year).
+    Anything else is left on its own number.  Ruled 2026-12-23 (GH #2295).
+    '''
+    lines = frame[frame['MemberNumber'].isna()]
+    members = frame[frame['LineNumber'].isna()]
+    pairs = (lines[~lines['i'].duplicated(keep=False)].reset_index(names='row')
+             .merge(members[~members['i'].duplicated(keep=False)], on='i',
+                    suffixes=('', '_member')))
+    line, member = (lambda c: pairs[f'Line{c}']), (lambda c: pairs[f'Member{c}_member'])
+    age = pd.to_numeric(member('Age'), errors='coerce').fillna(
+        2021 - pd.to_numeric(member('BirthYear'), errors='coerce'))
+    same = ((line('Relationship').astype(str) == _HEAD)
+            & (member('Relationship').astype(str) == _HEAD)
+            & (line('Sex').astype(str) == member('Sex').astype(str))
+            & ((pd.to_numeric(line('Age'), errors='coerce') - age).abs() <= 1))
+    return pairs[same].set_index('row')['pid_member']
+
+
+def individual_education(df):
+    '''The file's lines, with the 86 heads on the roster's number (`_head_links`).'''
+    if 'MemberNumber' not in df.columns:
+        raise RuntimeError('CotedIvoire 2021-22 individual_education needs s01_me_civ2021.dta '
+                           'to link 86 household heads to household_roster (GH #2295)')
+    levels = list(df.index.names)
+    frame = df.reset_index()
+    links = _head_links(frame)
+    frame.loc[links.index, 'pid'] = links
+    frame = frame[frame['LineNumber'].notna()]
+    unlinked = int(frame['MemberNumber'].isna().sum()) - len(links)
+    if unlinked:
+        warnings.warn(f'CotedIvoire 2021-22 individual_education: {unlinked} lines match no '
+                      f'roster member and keep their own number (GH #2295)')
+    # The merge sorts its keys as text; put the lines back in the file's order.
+    frame = (frame.assign(LineCluster=pd.to_numeric(frame['v']))
+             .sort_values(['LineCluster', 'LineHousehold', 'LineNumber']))
+    helpers = [c for c in frame.columns if c.startswith(('Line', 'Member'))]
+    return frame.drop(columns=helpers).set_index(levels)
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',

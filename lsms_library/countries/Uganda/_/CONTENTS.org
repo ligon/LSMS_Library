@@ -7590,6 +7590,66 @@ own slot's harvest without either answer being wrong:
   PART page (GH #647).
 Other waves are not declared.  Their =production_obs= are =row:dvc:= /
 =reported:N= / =slot:N=, and GH #2144 measured 2019-20 only.
+(/2026-12-23:/ 2015-16 is now declared too, for GH #2146; see the next entry.)
+
+* 2026-12-23 -- Comparable sets: purchase above use, and 2015-16 sales (GH #2123, GH #2146)
+
+Two additions to =_/comparable_sets.yml=, the read-time screen of the
+2026-12-20 entry "Sale above harvest: the comparable set". Report only: no
+value moves and the file is not a build input. Counted on cold builds at
+=23ac02291=.
+
+*Purchase above use* (ruling U11). A =plot_inputs= row whose
+=Quantity_purchased= exceeds its =Quantity= is named under site
+=purchase-above-use= (=PurchaseAboveUseWarning=, lever
+=LSMS_QUANTITY_STRICT=). Buying more than was used on the plot is not an
+error by itself: some may be kept, or used on another plot.
+
+/The idiosyncrasy./ =plot_inputs= has one =u=, for the use, and serves no
+unit of the purchase (ruling U5(i), "the 2019-20 purchase quantity and
+litres" above). So each set has to say why the purchase is in that unit
+(=part_unit: same-as-whole=), and the answer differs by block:
+- /Pesticide:/ the purchase question sends the interviewer to the use unit
+  ("Use unit of qty from 24a"; 2010-11: "Should relate to unit of qty in Col.
+  28a"). Kg and Litre are both judged, for types 1 to 6.
+- /Fertilizer:/ the purchase is printed in KGS on every held form. Only a use
+  in =Kg= is judged. The 74 bought 2019-20 =Litre= rows are counted, not
+  judged.
+- /Seed:/ no purchased quantity is recorded, so it is in no set.
+- A pesticide whose type is "other" or blank and a fertilizer of unreported
+  type are in no set, and =u = Unknown= is never judged.
+No 2009-10 or 2015-16 agriculture form is held; those waves rest on the
+2009-10 DDI, the variable numbers and the forms beside them.
+A purchase also needs =Purchased= answered yes and a positive
+=Value_purchased=.
+
+| wave    | pesticide judged | above | above twice | fertilizer judged | above | above twice |
+|---------+------------------+-------+-------------+-------------------+-------+-------------|
+| 2009-10 |              562 |    22 |          14 |               235 |    13 |          11 |
+| 2010-11 |              496 |    10 |           5 |               150 |     5 |           1 |
+| 2011-12 |              558 |     0 |           0 |               263 |     0 |           0 |
+| 2013-14 |              501 |     1 |           0 |               263 |     0 |           0 |
+| 2015-16 |              483 |     3 |           2 |               240 |     2 |           0 |
+| 2018-19 |              792 |    18 |           9 |               331 |     3 |           2 |
+| 2019-20 |              740 |    10 |           2 |               292 |     0 |           0 |
+| all     |            4,132 |    64 |          32 |             1,774 |    23 |          14 |
+The pesticide totals are GH #2123's own, as are its 13 above ten times.
+2011-12 has no pair above its use in either block. Why is not established.
+
+*2015-16 sales above the harvest* (GH #2146). Q6 against Q7 on one AGSEC5A /
+5B row, native units: equal unit, equal condition, positive sale value. 3,634
+pairs in A and 2,802 in B are judged; 48 and 5 are above, 27 and 2 above
+twice. These are the issue's counts, and the judged pairs match the raw rows
+pair for pair. Unlike 2019-20, condition code 99 has no label in this wave, so
+a 99 / 99 pair would be excluded; no sale pair has one. The A module is the
+second season of 2014 and B the first of 2015 (above), each on its own rows,
+so no pair crosses seasons.
+
+*Which waves ship a sold kg factor (Q7d).* Rows with a positive factor, A / B:
+2011-12 2,590 / 2,269; 2013-14 2,339 / 2,196; 2015-16 2,662 / 1,902 (served).
+2009-10, 2010-11, 2018-19 and 2019-20 have none: their one conversion factor
+is the harvest's (Q6d). Nothing new is wired.
+Ledger: =.coder/ledger/comparable-sets-20261223.md=.
 
 * 2026-12-13 -- Reported shock dates and the answers behind a row (GH #1957)
 
@@ -8629,9 +8689,11 @@ shared diagnostic, so nothing Uganda-specific flags it.
 Source: Q7d, "Record conversion factor into kg of quantity/unit sold" --
 =A5AQ7D= in AGSEC5A (in capitals, unlike every other 5A name) and =a5bq7d= in
 AGSEC5B. Read in =crop_production_for_wave= through the colmap key
-=kg_factor_sold=, 2015-16 only (=CROP_COLMAPS['2015-16']=). The other waves
-from 2011-12 ship Q7d too; the ruling covers 2015-16 alone, so they stay
-unwired and serve NA.
+=kg_factor_sold=, 2015-16 only (=CROP_COLMAPS['2015-16']=). 2011-12 and
+2013-14 ship Q7d too; the ruling covers 2015-16 alone, so they stay unwired
+and serve NA. (/Corrected 2026-12-23:/ this said "the other waves from
+2011-12"; 2018-19 and 2019-20 have no Q7d. Counts in the 2026-12-23 entry
+"Comparable sets: purchase above use, and 2015-16 sales".)
 
 Served raw: never filled from the harvest =KgFactor= (Q6d), never inferred; a
 reported 0 is NaN, as for =KgFactor=; it admits no row. A named column absent

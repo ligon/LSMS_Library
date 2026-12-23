@@ -333,7 +333,7 @@ def _stand_in():
             for k, t in enumerate(ALL[:4], 1)]
     values = dict(Quantity=7.0, u="kg", Quantity_sold=None, Value_sold=None, harvest_month=5,
                   intercropped=False, perennial=False, Derivation=None, Unit_sold=None,
-                  SourceMember="3814/fixture.dta")
+                  SourceMember="3814/fixture.dta", season_year=None)
     return f'''"""Generated stand-in for the four-round 2008-15 crop_production leaf."""
 import pandas as pd
 from lsms_library.local_tools import to_parquet

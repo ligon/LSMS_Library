@@ -14,8 +14,8 @@ s11q07.  i = household_id.
 GH #1256: the held ESPS-5 post-harvest questionnaire asks for a permanent
 crop's harvest (§9 "Have you harvested any ...") and sales (§11) between March
 10, 2021 and March 9, 2022, a fixed 12 months and not the season, as ESS4 does
-for 2018-19.  The rows whose crop the §4 roster flags permanent (s4q15, variable label
-"IS THIS CROP A Permanent/TREE CROP?"; colmap ``pl_permanent``) are stamped
+for 2018-19.  The rows whose crop the §4 roster flags permanent (s4q15, on the form
+"IS THIS [CROP] A PERMANENT/ TREE CROP?"; colmap ``pl_permanent``) are stamped
 ``Derivation = 'Ethiopia::crop_production::permanent-crop-12-month-window'``.
 
 production_obs (GH #1461): reported:crop_id:<n>, §9's "Unique Crop

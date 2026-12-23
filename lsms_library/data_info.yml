@@ -52,6 +52,10 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
+  # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
+  # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
+  price_obs: source-release-qualified original price observation
   # `visit` -- recall occasion.  An INTEGER ordinal of the enumerator call the
   # observation was collected at, for the surveys that revisit a household
   # several times within one wave (GhanaLSS food_acquired; EHCVM
@@ -145,6 +149,8 @@ Index Info:
     # `_join_v_from_sample` (the table is household-grain and must NOT emit v
     # itself); no `skip_extra` entry is therefore needed below.
     nonfood_expenditures: (t, v, i, j)
+    # GH #2323: meals and drinks away from home, by household and item group.
+    food_away: (t, v, i, j)
     # GH #2212: producers' household consumption aggregates, one row per
     # household and producer series (`Variable`); see `Columns: consumption`.
     consumption: (t, v, i, Component, Basis, Variable)
@@ -258,6 +264,15 @@ Index Info:
     # that never dropped a row -- into `Feature('community_prices')`: under
     # the modal rule its `obs` level made it the excluded minority.
     community_prices: (t, v, j, u, variety, visit, obs)
+    # market_prices (GH #2297, ruling @ligon: a table of its own) --
+    # prices collected at sales points, independently of the household and
+    # community questionnaires, at the geography the release identifies.  There
+    # is NO `v`: the file names no cluster, and none may be attached.  The
+    # collection date, reading, variety and native codes are columns: together
+    # they still do not identify a price (Mali 2021-22 repeats 422 such keys, 383
+    # of them at different prices), so `price_obs` does.  See `Columns >
+    # market_prices` and docs/guide/market-prices.md.
+    market_prices: (t, Region, Rural, j, u, price_obs)
 
   # Provider requirements are distinct from the preferred canonical shape.
   # GH1588: household characteristics/food expenditure requirements remain
@@ -792,6 +807,14 @@ Columns:
         Catalogue number and member the row was read from, e.g.
         `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
         Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        As `crop_production.season_year`: the calendar year of the season this
+        row describes, as the survey records it.  Tanzania `short rains` rows of
+        2008-09 to 2014-15 only, as the household answered, not verified
+        (GH #2284).
     Derivation:
       type: str
       optional: true
@@ -1857,6 +1880,20 @@ Columns:
         `2862/ag_sec_4a.dta+2862/ag_sec_5a.dta`.  Tanzania keeps the 2014-15
         Refresh (2862) and Extended (3455) samples of NPS round 4 apart under
         one `t` with it (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year of the season this row describes, as the survey
+        records it: a year printed on the form or a household's answer; the
+        country's `CONTENTS.org` says which (GH #2284).  Tanzania, `short rains`
+        rows of 2008-09 to 2014-15 only, as the household answered, not verified
+        against dates or months: the answer to
+        "What year was the last completed short rainy season?".  It names the
+        season; `harvest_year` is another question.  NA where the household's
+        answers differ or it gave none, on every other season's rows (the long
+        rains have one year per round, set by the form), and in 2019-20 and
+        2020-21, where the answers are not served (Tanzania `CONTENTS.org`).
     Derivation:
       type: str
       optional: true
@@ -2785,6 +2822,46 @@ Columns:
         `u = 'Value'`, or a per-row source column of its own such as
         `KgFactorSource` -- is exempt; the key is for the invisible ones.
         Design: SkunkWorks/derived_values.org.
+  food_away:
+    # GH #2323.  What households say they ate and drank away from home, one
+    # amount per household and item group.  Separate from food_acquired: no
+    # quantity or unit is recorded, and the amount can include meals nobody paid
+    # for.  Nothing adds it to food_expenditures.  Contract: docs/guide/food-away.md.
+    Consumed:
+      type: bool
+      required: true
+      note: The screen; False for a recorded No, NA where the released answer is blank.
+    Value:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The household's amount for the group over `RecallWindow`, in nominal local
+        currency, as recorded; read `Valuation` for what it covers.  NA, never 0, on
+        a No; a 0 is a recorded 0.  Stated once per household and group, never per
+        consumer.
+    Valuation:
+      type: str
+      required: true
+      note: |
+        What `Value` covers, from the question's wording; NA where `Value` is NA.
+        paid-or-estimated: what was paid, or for free meals the respondent's
+        estimate of what they would have cost, in one amount that cannot be split.
+        Add a token with the first instrument that needs it.
+      spellings:
+        paid-or-estimated: []
+    RecallWindow:
+      type: str
+      required: true
+      note: The question's window, spelled as in `nonfood_expenditures`.
+    Question:
+      type: str
+      required: true
+      note: The released `file.variable` of the amount.
+    Code:
+      type: str
+      optional: true
+      note: The item id as the wave stores it.
   food_expenditures:
     # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
     # table any country declares, and `Expenditure` is registered as monetary
@@ -2855,6 +2932,49 @@ Columns:
         registered as the deletion entry
         `Nigeria::community_prices::c8-unrecorded-size-drop` (rows: 0;
         `derivation_inputs` returns the dropped source rows).
+  market_prices:
+    # GH #2297.  One row per price observation in the release: nothing averaged,
+    # de-duplicated or selected.  Not `community_prices`: that table is a
+    # community questionnaire's answers in a sampled cluster and joins households
+    # on `v`; this one is a price collection at sales points, known by region and
+    # milieu only.  Food, non-food goods, services and rent are all here.
+    Price:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The recorded price, in nominal local currency, of `Quantity` units `u`
+        of item `j`.  Read `Quantity` first: it is not always 1.  Not deflated.
+    Quantity:
+      type: float
+      optional: true
+      note: |
+        The quantity the price is for, as recorded, in `u`; NA where the file
+        records none beside a price.  A measured weight in a different unit is
+        not this column.  Mali 2021-22 records 1 for goods in `Gramme` whose
+        price is that of about a kilogram (Mali CONTENTS.org, GH #2297), so do
+        not divide by it unread.
+    Year: {type: int, optional: true, note: Calendar year of collection.}
+    Month: {type: int, optional: true, note: Calendar month of collection (1-12).}
+    Week: {type: int, optional: true, note: Week of the month as the file numbers it.}
+    Reading: {type: int, optional: true, note: "The collector's reading number within the week (French: releve)."}
+    Variety:
+      type: str
+      optional: true
+      note: |
+        The file's own variety code, as text.  It has a meaning only within one
+        `SourceProductCode`, not within `j`, which can fold several products.
+    PriceSource:
+      type: str
+      optional: true
+      note: |
+        The collection the price comes from, where the file says: `IHPC` (taken
+        from the national consumer price index) or `EHCVM` (the survey's own).
+        NA where the file leaves it blank.
+    Description: {type: str, optional: true, note: "The file's own product label; `j` is the harmonised one."}
+    SourceProductCode: {type: str, optional: true, note: "The file's own product code."}
+    SourceUnit: {type: str, optional: true, note: "The file's own unit label; `u` can fold several."}
+    SourceUnitCode: {type: str, optional: true, note: "The file's own unit code."}
   nonfood_expenditures:
     # GH #817.  The canonical shape is Togo's (PR #773): item-level, long, one
     # row per (wave, household, item) actually reported.  It is
