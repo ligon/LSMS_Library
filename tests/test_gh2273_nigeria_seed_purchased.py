@@ -75,10 +75,58 @@ def test_no_purchase_channel_is_all_na(nigeria):
     assert rows['Purchased'].isna().all() and rows['Quantity_purchased'].isna().all()
 
 
+#: Two hollow channels: a leftover quantity and a purchased quantity, both NA.
+HOLLOW = [{'qty': 'q', 'unit': None, 'purchased': False},
+          {'qty': 'qp', 'unit': None, 'purchased': True}]
+
+
+def _hollow_lines(nigeria, used, screen=None):
+    """seed_rows_for_wave on lines that record no quantity, one plot each."""
+    n = len(used)
+    raw = pd.DataFrame({'hh': ['synthetic'] * n, 'plot': list(range(1, n + 1)),
+                        'code': [1] * n, 'q': pd.array([None] * n, dtype='Float64'),
+                        'qp': pd.array([None] * n, dtype='Float64')})
+    kwargs = {} if used is None else {'seed_used': pd.Series(used, dtype='float')}
+    if screen is not None:
+        kwargs['purchase_screen'] = pd.Series(screen, dtype='float')
+    return nigeria.seed_rows_for_wave(raw, raw, 'hh', 'plot', 'code', HOLLOW,
+                                      {1: 'Maize'}, **kwargs)
+
+
+def test_seed_used_keeps_a_line_with_nothing_else(nigeria):
+    """Ruling 2026-12-23: a W1-W3 line answering yes to s11eq3 ("have you
+    used any seed on this plot?") is served even when it records nothing
+    else -- "seed used, amount unknown": u Unknown, Purchased NA unless
+    s11eq14 answers, every other payload NA.  A no or a blank is not served.
+    Through the real assembler and finalizer (dropna(how='all'))."""
+    from lsms_library.transformations import U_UNKNOWN
+    from tests.test_gh1118_nigeria_retained_units import _finalize_invented
+    # plot 1 yes, 2 no, 3 blank, 4 yes with an explicit no to s11eq14.
+    rows = _hollow_lines(nigeria, [1, 2, None, 1], screen=[None, None, None, 2])
+    out = nigeria.assemble_plot_inputs('2018Q3', [rows])
+    assert list(out.columns) == ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
+    served = _finalize_invented(out).reset_index()
+    assert served['plot_id'].tolist() == ['1', '4']
+    assert served['u'].tolist() == [U_UNKNOWN, U_UNKNOWN]
+    assert _flags(served) == [None, False]
+    assert served[['Quantity', 'Quantity_purchased', 'Improved']].isna().all(axis=None)
+
+
+def test_without_the_question_a_line_with_nothing_else_stays_hollow(nigeria):
+    """W4/W5 ask no seed-use question at this grain: no marker, and a line
+    with nothing else leaves at dropna(how='all') as before."""
+    from tests.test_gh1118_nigeria_retained_units import _finalize_invented
+    rows = _hollow_lines(nigeria, None)
+    assert '_seed_used' not in rows.columns
+    out = nigeria.assemble_plot_inputs('2018Q3', [rows])
+    assert out.isna().all(axis=None)
+    assert _finalize_invented(out).empty
+
+
 def _seed_calls():
-    """{source file: purchase_screen expression or None} for each
-    seed_rows_for_wave call of plot_inputs.py, keyed by the file read just
-    before it."""
+    """{source file: (purchase_screen, seed_used) expressions or None} for
+    each seed_rows_for_wave call of plot_inputs.py, keyed by the file read
+    just before it."""
     tree = ast.parse((ROOT / '_' / 'plot_inputs.py').read_text())
     out, last_file = {}, None
     for node in tree.body:
@@ -89,19 +137,20 @@ def _seed_calls():
         for call in ast.walk(node):
             if isinstance(call, ast.Call) and getattr(call.func, 'id', None) == 'seed_rows_for_wave':
                 kw = {k.arg: k.value for k in call.keywords}
-                out[last_file] = (ast.unparse(kw['purchase_screen'])
-                                  if 'purchase_screen' in kw else None)
+                out[last_file] = tuple(ast.unparse(kw[k]) if k in kw else None
+                                       for k in ('purchase_screen', 'seed_used'))
     return out
 
 
 def test_plot_inputs_reads_the_screen_in_w1_to_w3_only():
     calls = _seed_calls()
     assert len(calls) == 5, calls
-    for f, screen in calls.items():
+    for f, (screen, used) in calls.items():
         if 'sect11e_planting' in f:
             assert screen == "sraw['s11eq14']", f
+            assert used == "sraw['s11eq3']", f
         else:
-            assert 'sect11f_planting' in f and screen is None, f
+            assert 'sect11f_planting' in f and screen is None and used is None, f
 
 
 # Served seed rows by wave and Purchased (True / False / NA), measured cold.
