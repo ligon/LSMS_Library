@@ -464,7 +464,12 @@ applied to sales: none is left out for its `Quantity_sold`, and whether one
 should be is an open question.
 
 `manifest["options"]["provenance"]` counts every keyed sale
-(`sales_by_key`) and the flagged ones (`nondonor_by_key`).
+(`sales_by_key`) and the flagged ones (`nondonor_by_key`). Its `applied`
+says only whether the rule governed training, so it is false whenever you
+pass `eligible=`. Validation is answered by which count the record holds:
+`excluded_from_validation` where the rule kept the flagged held-out sales
+unchecked, `validation_targets` where `validate_non_donors=True` admitted
+them.
 
 A sale that is the seller's own answer can still pair a quantity and a value
 from different windows. Two registered keys mark such sales, and both train
