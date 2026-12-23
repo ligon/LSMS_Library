@@ -231,8 +231,10 @@ reads 0.
 ### Pooling units on an unbalanced panel
 
 **Hierarchical Capéau–Dercon (HCD)** extends CD by partially pooling
-unit equivalents across nested places and periods. Prices remain free
-in each observed market and period. Fit HCD with
+unit equivalents across nested places and periods. By default each
+observed market and period has its own free price. For sparse purchases
+you can also [pool prices within periods](#pooling-prices-within-periods).
+Fit HCD with
 `Metrology.hierarchical_capeau_dercon` where a native label can plausibly
 refer to a comparable package across places and rounds. A catch-all label
 such as "Other" is a poor candidate.
@@ -294,7 +296,7 @@ by round interaction. A complete rectangle allows one. More generally,
 the interactions follow cycles in the graph of siblings and periods.
 Disconnected observations can leave persistent differences and common
 time changes confounded. Their decomposition then depends on shrinkage.
-A purchase-only fit needs an admitted purchase in the price cell.
+With free prices and purchases alone, a price cell needs an admitted purchase.
 
 The fit minimizes the sum of squared log errors over reports plus ridge
 penalties on the increments. A penalty pair gives the persistent penalties
@@ -304,7 +306,7 @@ for separate strengths, or `None` to set an increment to zero. Larger
 penalties pull deviations closer to zero. A single pair fixes the model.
 All packages in a block use the same penalties with separate coefficients.
 
-The Frisch–Waugh–Lovell projection removes the observed price indicators
+For free prices, the Frisch–Waugh–Lovell projection removes the observed price indicators
 from both the log outcome and the unit design. With one indicator per
 observed market-period this is exactly within-cell centering, weighted
 by report counts after grouping identical purchases. A single-unit cell
@@ -325,6 +327,18 @@ on where you need predictions.
 | `metric_prices` (default) | Hold out households across rounds. Score one log price error per supported stated-size purchase. |
 | `masked_prices` | Split observed cells with metric purchases into folds. Exclude **all** groups reporting metric purchases in those cells, including their other transactions. Score one prediction per supported cell against the geometric mean of its hidden metric prices. |
 | `unit_contrasts` | Hold out households. Remove the cell mean from the held-out log errors for cells with at least two comparable unit types. Metric sizes count as one type after their offsets. This targets relative unit values. |
+| `physical_quantities` | Hold out households. Compare the implied total for each measured nonstandard purchase with its independent kg or L total. |
+
+For the last criterion supply `validation_quantities` as a Series with
+the exact index and order of `food`. Use positive measured **totals** in
+the specified standard unit and missing values elsewhere. A report of
+three baskets weighing six kg needs a value of six. The score compares
+the fitted log kg per basket to `log(6 / 3)`. Only otherwise admissible
+purchase reports qualify. The model uses those weights for selection
+only. It never fills in validation weights from `Quantity_kg`. Reserve
+an outer holdout to assess the final fit, including any price pooling.
+An inferred equivalent stays in `equivalent_quantity` even when it
+predicts weight well.
 
 Errors are log prediction minus log observation. With `loss="mae"`
 (default), minimize their mean absolute value. Use `"medae"` for the
@@ -355,6 +369,78 @@ For a comparison beyond the maize example, see
 for district prices and held-out purchases, or choose `--survey niger`
 for prices and market weights. The script reports coverage separately
 from accuracy on common targets.
+
+### Pooling prices within periods
+
+With `price_penalties`, the log price for a village in a given period is
+
+```text
+price_mt = national_t + region[g(m), t] + district[d(m), t] + village[m, t]
+```
+
+Here `g(m)` and `d(m)` identify the region and district containing
+market `m`. The national intercept is unrestricted in each period. Each subsequent
+increment sums to zero across siblings observed in that period's training
+reports. Paths include all ancestors, so the same district name can occur
+in different regions. The fit includes those price columns alongside
+unit effects in the constrained regression. A common proportional shift
+in all bills in one period moves that period's price intercept alone at
+fixed penalties. Earlier rounds can inform unit equivalents and penalty
+choices. They cannot supply a missing period's price.
+
+The following extends the maize example. A fit includes all complete
+cells in the input, including unpriced or held-out reports. Use
+`price_targets` to request additional cells such as villages that report
+no maize. No placeholder purchase is needed.
+
+```python
+from bench.research.metrology_panel import GRID, LEVELS, WAVES
+
+villages = ll.Country("EthiopiaRHS").cluster_features(waves=WAVES)[LEVELS]
+targets = villages.reset_index().rename(columns={"v": "market"})
+targets = targets.assign(
+    country="EthiopiaRHS", period=targets.t, good="Maize", form="as_reported",
+    stage="retail", unit="kg", currency="ETB", lot=1.,
+)
+pooled = ll.Metrology.hierarchical_capeau_dercon(
+    food, country="EthiopiaRHS", currency="ETB", unit="kg", market="v",
+    hierarchy=LEVELS, penalties=GRID, loss="medae",
+    price_penalties=[(None, None, None), (.5, 4., None), (8., 32., 128.)],
+    price_criterion="metric_prices", price_loss="mae", price_targets=targets,
+)
+choice = pooled.manifest["options"]["selection"][0]
+print(choice["price_selection"])
+prices = pooled.prices(targets.drop(columns=LEVELS))
+print(prices[["price", "price_status", "price_n", "price_anchor_n"]])
+```
+
+One vector fixes a schedule, for instance `price_penalties=(8., 32., 128.)`.
+Use a scalar to repeat a penalty below country. In a vector, `None`
+omits an increment. The first candidate above estimates a single
+national price per period. Omitting `price_penalties` altogether retains
+free local prices. These values illustrate the Ethiopian survey design.
+
+A list of vectors tunes a schedule per block. Unit penalties are first
+selected with free prices. For each price fold, HCD repeats that selection
+using only the fold's training groups and compares the price schedules
+on the same held-out purchases. Use `price_criterion="metric_prices"`
+for individual metric purchases or `"masked_prices"` for whole cells.
+`price_loss` defaults to `loss`. The first schedule wins ties and is the
+fallback without scorable prices. `price_selection` records the decision,
+scores and the inner `unit_choices`. The final regression re-estimates
+all coefficients jointly at the selected penalties.
+
+For independent market-price surveys, you can also compare fixed
+schedules against **earlier** quotes and freeze one before evaluating a
+later round. Match the instrument's geography and count each quote once.
+The Ethiopia and Niger comparisons are in `bench/research/metrology_prices.md`.
+
+An unseen branch takes its fitted ancestors' price. An estimated price
+with `price_n == 0` has no direct local report at that stage. A positive
+`price_anchor_n` counts the metric reports that identify the scale across
+the connected price and package effects. An observed period with no path
+to a metric size remains `unanchored`. An entirely unobserved period is
+`unsupported`. Neither receives a kg or litre price.
 
 ### Using producer sales with HCD
 
@@ -415,12 +501,12 @@ Choose the restriction on the price gap separately from the unit penalties.
 
 | `sale_gap` with sales | Assumption |
 | --- | --- |
-| `"separate"` (default) | Estimate free prices for each observed stage in a cell. Share matched unit effects. In C only the producer price is available. |
+| `"separate"` (default) | Fit independent price terms for the two stages and share matched unit effects. In the example only the producer price is available in C. |
 | `"constant"` | Fit one unrestricted producer coefficient per country, good, form, currency and standard unit. |
 | A pair such as `(1., (1., None))` with `hierarchy=()` | Add penalized market and national period deviations to the common coefficient. Use the same penalty order and sum restrictions as for unit effects. |
 
-Only cells with both stages can inform the gap after removing price
-intercepts. A stated size on each side, a common package, or a cycle of
+With free prices, only cells with both stages can inform the gap after
+removing price intercepts. A stated size on each side, a common package, or a cycle of
 comparisons across markets can identify it. If sellers always use a
 different unknown sack, its size may absorb the whole gap. The fit checks
 this before applying penalties, including inside each fold. An
@@ -429,8 +515,11 @@ when a component lacks a metric anchor. Such a component can support
 native prices but still has no kg price or kg equivalent.
 
 The constant and varying specifications predict a missing stage from
-the observed stage and the supported gap terms. They leave the underlying
-market-period price unrestricted. The gap can include quality, season,
+the observed stage and the supported gap terms. With `price_penalties`
+the same overlap and rank check applies before pooling. Once that check
+passes, all sales enter the joint regression with a gap term, including
+sales in places with no purchases. Separate prices use separate geographic
+effects for each stage. The gap can include quality, season,
 lot size and selling costs. Review whether sale dates and locations
 correspond to purchase markets. The [API](../api/metrology.md#adding-producer-sales)
 describes the required mapping. For the two-round Niger comparison run

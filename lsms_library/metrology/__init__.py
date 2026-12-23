@@ -447,8 +447,11 @@ class Metrology:
                                    period=None, form="as_reported", stage="retail",
                                    eligible=None, holdout=None, groups=None,
                                    validate_non_donors=False,
-                                   sales=None, sale_targets=None, sale_gap=None):
-        """Fit Hierarchical Capéau–Dercon (HCD) with unrestricted local prices.
+                                   sales=None, sale_targets=None, sale_gap=None,
+                                   price_penalties=None, price_criterion=None,
+                                   price_loss=None, price_targets=None,
+                                   validation_quantities=None):
+        """Fit Hierarchical Capéau–Dercon (HCD) with optional spatial prices.
 
         HCD partially pools unit equivalents across places and periods.
 
@@ -476,6 +479,27 @@ class Metrology:
         deviation around the median log error (mad).
         MAD alone ignores systematic bias. The first pair wins ties and
         is the fallback without scorable observations.
+        For ``criterion="physical_quantities"``, pass independent measured
+        totals in kg or L as ``validation_quantities``, a Series on the
+        exact food index. Only held-out nonstandard purchases with a
+        measurement score unit candidates. Measurements never enter the
+        regression. Leave unavailable totals missing.
+
+        By default each local price is free. To pool prices within each
+        period, supply one ``price_penalties`` vector from below country
+        through market, e.g. ``(8., 32., 128.)``. A positive penalty
+        shrinks deviations, None omits that level. A list of vectors
+        selects by grouped ``price_criterion`` (metric_prices by default
+        or masked_prices) and ``price_loss`` (defaults to loss). Unit
+        tuning uses free prices and repeats inside each price fold.
+        No price terms are shared across periods.
+
+        With pooling, ``price_targets`` can add missing markets to the
+        catalogue. Supply unique price keys (country, t, period, market,
+        good, form, stage, unit, currency, lot=1) plus each intermediate
+        hierarchy column. Use string labels. Omit prices and outcomes.
+        A new path inherits only fitted ancestors in the same period.
+
         See ``manifest["options"]["selection"]`` for support and scores.
         Inferred sizes are price equivalents. Fitted standard errors
         are unavailable. Defined units keep their exact factors.
@@ -492,19 +516,22 @@ class Metrology:
         use the same market and hierarchy fields. Keep the retail food stage.
 
         With sales, ``sale_gap="separate"`` (default) shares unit effects
-        but estimates a free producer price. Use ``"constant"`` for one
+        but fits a separate producer price. Use ``"constant"`` for one
         producer log price difference per block, or a (space, time)
         penalty pair to allow deviations from it. An unidentified gap
         falls back to separate prices. Holdouts span both roles.
         """
         from ._fit_food import fit_food
-        pooling = dict(penalties=penalties, folds=folds, criterion=criterion, loss=loss)
+        pooling = dict(penalties=penalties, folds=folds, criterion=criterion, loss=loss,
+                       price_penalties=price_penalties, price_criterion=price_criterion,
+                       price_loss=price_loss)
         return fit_food(food, unit=unit, country=country, currency=currency,
                         market=market, period=period, form=form, stage=stage,
                         scopes=None, eligible=eligible, holdout=holdout, groups=groups,
                         validate_non_donors=validate_non_donors,
                         hierarchy=hierarchy, pooling=pooling, sales=sales,
-                        sale_targets=sale_targets, sale_gap=sale_gap)
+                        sale_targets=sale_targets, sale_gap=sale_gap, price_targets=price_targets,
+                        validation_quantities=validation_quantities)
 
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView

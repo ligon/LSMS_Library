@@ -525,3 +525,67 @@ def test_identical_labels_in_different_countries_do_not_link():
     assert one["sales"] == 1 and two["sales"] == 2
     assert one["gap"]["log_gap"] == pytest.approx(np.log(4/6))
     assert two["gap"]["log_gap"] == pytest.approx(np.log(3/6))
+
+
+def test_spatial_prices_keep_a_separate_or_identified_sale_gap():
+    # I has a common market a and a sale-only b. II contains only
+    # purchases. The price basis is an independent pair in each wave.
+    food = _food([("a", "I", 1, "kg", 10.), ("a", "I", 2, "basket", 30.),
+                  ("a", "II", 1, "kg", 40.), ("b", "II", 5, "kg", 50.)])
+    sales = _sales([("a", "I", 3, "kg", 7.), ("b", "I", 4, "kg", 14.),
+                    ("b", "I", 5, "basket", 44.)])
+    # Two wave dummies, two price contrasts, one unit and one gap.
+    rows, y = [], []
+    for data, stage in ((food, 0), (sales, 1)):
+        for r in data.reset_index().itertuples():
+            t = np.array([r.t == "I", r.t == "II"], float)
+            is_basket = (r.Unit_sold if stage else r.u) == "basket"
+            rows.append(np.r_[t, t * (1 if r.v == "a" else -1), is_basket, stage])
+            y.append(np.log(r.Value_sold if stage else r.Expenditure))
+    ridge = np.eye(6)[2:4] * np.sqrt(2 * .7)
+    coef = np.linalg.lstsq(np.vstack([rows, ridge]), np.r_[y, 0., 0.], rcond=None)[0]
+    result = _joint(food, sales, "constant", price_penalties=(.7,))
+    gap = _choice(result)["gap"]
+    assert gap["status"] == "estimated" and gap["mixed_cells"] == 1
+    assert gap["log_gap"] == pytest.approx(coef[-1], abs=1e-12)
+    prices = result.prices()
+    assert len(prices) == 8
+    assert prices.price_n.sum() == 7
+    assert prices.price_anchor_n.sum() == 4 * 3 + 4 * 2
+    for row in prices.itertuples():
+        t = int(row.period == "II")
+        estimate = coef[t] + coef[2 + t] * (1 if row.market == "a" else -1)
+        if row.stage == "producer":
+            estimate += coef[-1]
+        assert np.log(row.price) == pytest.approx(estimate, abs=1e-12)
+
+    split = _joint(food, sales, "separate", price_penalties=(.7,))
+    assert len(split.prices()) == 5
+    # With no co-located sales, spatial pooling alone cannot justify a gap.
+    sparse = _joint(food, sales.iloc[1:], "constant", price_penalties=(.7,))
+    assert _choice(sparse)["gap"]["status"] == "unidentified"
+    assert len(sparse.prices()) == 4
+
+
+def test_spatial_price_validation_excludes_sales_of_the_held_buyers(matched_panel):
+    from sklearn.model_selection import GroupKFold
+
+    food, sales = matched_panel
+    grid = [(.05,), (None,)]
+    settings = dict(folds=3, penalties=[(.1, .2), (None, None)])
+    tuned = _joint(food, sales, "constant", price_penalties=grid, **settings)
+    decision = _choice(tuned)["price_selection"]
+    assert decision["reports"] == 12
+    homes = food.index.get_level_values("i")
+    metric = food.index.get_level_values("u") == "kg"
+    for j, schedule in enumerate(grid):
+        errors = []
+        for _, indices in GroupKFold(3).split(food, groups=homes):
+            held = pd.Series(False, index=food.index)
+            held.iloc[indices] = True
+            keep = ~sales.index.get_level_values("i").isin(homes[indices])
+            other = _joint(food, sales.loc[keep], "constant", holdout=held,
+                           price_penalties=schedule, **settings)
+            view = other.measurements("food_acquired", role="acquisition")
+            errors.extend(-np.log(view.check_ratio[metric].dropna()))
+        assert decision["scores"][j]["mae"] == pytest.approx(np.abs(errors).mean(), abs=1e-12)
