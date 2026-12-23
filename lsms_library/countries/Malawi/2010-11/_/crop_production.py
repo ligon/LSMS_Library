@@ -23,7 +23,7 @@ import sys
 sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_harvest_block, _sale_block, assemble_crop_production,
-                    drop_repeated_records)
+                    crop_source_fingerprint, drop_repeated_records)
 
 
 WAVE = '2010-11'
@@ -48,10 +48,14 @@ harvest = [
                    qty='ag_g13a', unit='ag_g13b', condition='ag_g13c',
                    plant_m='ag_g05a', plant_y='ag_g05b', harv_m='ag_g12b',
                    intercrop='ag_g01', perennial=False, t=WAVE,
-                   crop_text='ag_g0d_os'),
+                   crop_text='ag_g0d_os',
+                   source_ref=crop_source_fingerprint(
+                       '../Data/Full_Sample/Agriculture/ag_mod_g.dta', script_path=__file__)),
     _harvest_block(p, hhid='hhid', plotkey='ag_p0b', cropcode='ag_p0d',
                    qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
-                   harv_m='ag_p06c', perennial=True, t=WAVE),
+                   harv_m='ag_p06c', perennial=True, t=WAVE,
+                   source_ref=crop_source_fingerprint(
+                       '../Data/Full_Sample/Agriculture/ag_mod_p.dta', script_path=__file__)),
 ]
 
 sale = [

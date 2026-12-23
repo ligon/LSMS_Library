@@ -558,6 +558,29 @@ across waves" above.)  From 2013-14 onward,
 =v= is a parish identifier — every household has one — and the
 issue disappears by construction.
 
+*** 2009-10 =GSEC1=: two variables name value-label sets the file lacks (GH #2238)
+
+/2026-12-22./  A cold build of any Uganda household table can print
+"Issue with categorical mapping: h1bq1" and the same for =h1bq3=.  The
+warnings come from =2009-10/Data/GSEC1.dta=, not from the table asked for:
+=plot_features= prints them because =v= is joined from =sample()=, whose
+2009-10 build reads that file.  A warm read does not open it and is silent.
+
+- =h1bq1= ("Visit 1-Interviewer Code", 34 distinct values, 2,571 of 2,975
+  rows filled) is attached to a value-label set called =names=, and =h1bq3=
+  ("Team Leader Code", 9 values, 2,590 rows) to one called =names2=.  The
+  file defines nine label sets and neither of these.  They are missing, not
+  malformed.  Staff names removed before release would leave this trace;
+  that is an inference, and no document held says so.
+- The reader returns both columns unchanged, as the recorded numbers.  No
+  config, script or test here reads either one, so no served value depends
+  on them.  The interview dates (=h1bq2a=, =h1bq2b=, =h1bq2c=) carry no
+  label set and are unaffected.
+- No other wave's =GSEC1= has the defect.  2005-06 =AGSEC1B.dta= and
+  =csec1.dta= have the same kind of gap on staff and data-entry codes.
+
+The warning is accurate and is left on.
+
 *** HH-level =Region= on =sample()=
 
 Since =v= can be a synthetic =@lat,lon= label (§above) that has no
@@ -5195,7 +5218,53 @@ recorded in "Crop visits and reference cropping seasons (GH #2151)" below).
 =s3bq35b= (women's hired days): 1,728 answered, 955 positive.  No family
 labour days exist in either file, and the wave's =Data/= holds no labour
 roster (it has =AGSEC1= to =AGSEC11=, =CSEC*= and =GSEC*= only).  Whether a
-fuller release exists is GH #2143's acquisition question, open.
+fuller release exists was GH #2143's acquisition question; next paragraphs.
+
+*No public release found carries it (2026-12-22).*  The block was asked.  It is
+not in the held release, and no public release was found that carries it.  What
+was checked:
+- World Bank catalog 3795 (=UGA_2018_UNPS_v02_M=), the entry held.  Its data
+  dictionary lists 109 files and has =AGSEC3A= at 6,073 by 37 and =AGSEC3B= at
+  6,134 by 33, the held shapes.  It has no labour roster; the 2019-20 entry
+  (3902) does have =AGSEC3A_1= and =AGSEC3B_1=.  Of its 1,934 variable labels,
+  the only ones on crop labour are =s3aq34= (hired anyone), =s3aq35a/b/c= and
+  =s3bq35b= (hired days) and =s3aq36= (their pay).  The one listed file not held is =pov2018_19=, the consumption
+  aggregate.
+- Its version field still reads "Version 01: Edited, anonymous dataset for
+  public distribution", with the note "Updated to include consumption aggregate
+  dataset (pov2018_19.dta)".  We read the note as v02's, from the identifier.
+  Neither mentions labour data.  Our =SOURCE.org= records v02, yet the file the
+  note names is not held, so which release the held files came from is not shown.
+- The producer's Basic Information Document (=unps_7_bid.pdf=, on that entry)
+  lists one file per visit for "Agriculture and Labour Inputs", =AGSEC3A= and
+  =AGSEC3B=, by parcel and plot, and no person-level file.
+- No other Uganda entry in the World Bank catalog is a 2018-19 agriculture
+  release (=/index.php/api/catalog/search=, "Uganda panel", 35 results).  IHSN's
+  has the same =UGA_2018_UNPS_v02_M=, entry 9539 (catalog.ihsn.org, country UGA,
+  "national panel survey").  UBOS's own, all 72 studies at
+  https://microdata.ubos.org:7070/index.php/api/catalog/search, lists the
+  panel's first five waves only, to 2015-16.
+- EPAR's code for this wave (=EPAR_UW_Uganda_UNPS_W7.do=, commit =abfbdc9=)
+  reads only =AGSEC3A= and =AGSEC3B= and says "no family labour in the data"
+  (line 1448).
+- The World Bank's harmonised LSMS-ISA plot file (v2.0) has no family labour
+  days on any of this wave's 3,643 first-visit plots, and no labour at all on
+  its 3,544 second-visit plots.  Every other Uganda wave in it has both.
+
+Limits.  The direct check for omitted files, listing the entry's own download
+archives, failed (HTTP 400 and 500), so this rests on the dictionary and
+documents.  The dictionary is not proof of the archives: it already differs from
+what we hold by =pov2018_19=.  v01's files
+were not inspected.  Whether UBOS holds the block unreleased only the producer
+can say; the maintainer has ruled that no request is sent to UBOS or the World
+Bank.  So the block was asked, is not in the held release, and no public release
+was found that carries it.  That is not the same as lost.  Still open: list the
+archives of catalog 3795 (a free login), and look again if a v03 appears.
+
+The same document gives the seasons as section 3A, the second of 2017 (July to
+December 2017), and 3B, the first of 2018 (January to June 2018).  That agrees
+with the 2018-19 row of "Crop visits and reference cropping seasons (GH #2151)"
+below, so the "2016" and "first season of 2017" wordings are label errors.
 
 What =plot_labor= serves for 2018-19: visit A hired days and wage only
 (=uganda.py=: "No family-labor cells; season-B labor block absent (only
@@ -7442,6 +7511,10 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Since 2026-12-21 (later), rulings Q1559-1 and Q1559-6: on the rung carts and granaries
+carry no 250 kg cap (carts bounded at 682 kg), and a country's catch-all unit is refused.
+Neither moves this country's rows: measured cold at =b2b59c8f1=, still 1,692 served,
+none refused.  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Uganda').crop_production()=, keyword on): 1,692
 rows served, all in 2009-10, +2,039,620 kg (=harvest_kg= 45.92M -> 47.94M); 1,514 on
@@ -9294,13 +9367,16 @@ number of previously held parcels equals the 2015-16 parcel count, and every
 =plot_features= with only =Area= filled. It reaches 892 of the 1,921
 households with an unchanged parcel (1,648 of the 3,662 parcels) and would
 add 1,281 ha to 2018-19 =farm_size= (727 -> 2,008 ha; 803 households gain a
-farm size). Against the household's 2019-20 farm size the carried total is
+farm size). [846 households and 1,235 ha as built: see the next entry.]
+Against the household's 2019-20 farm size the carried total is
 within 2x for 67% of 762 households (Spearman 0.70), against 59% (0.60) for a
 2015-16 total of households observed in 2018-19, 76% (0.83) for an
 observation one year apart, and 37% (-0.04) for a random pairing. Without the
 count-match condition the total is 35% too high or 33% too low.
 
-Not built: it would be the first household-grain row in any =plot_features=,
+(Since built, as the first of the options below with the consumers adjusted:
+see the next entry.) Not built at the time: it would be the first
+household-grain row in any =plot_features=,
 =transformations.nb_plots= counts it as a plot (+1 in 892 households) although
 =data_info.yml= says a count of plots drops =Farm-level= rows, and Site Q
 would judge household totals against parcel areas. Those are choices the
@@ -9312,7 +9388,191 @@ the unchanged parcels stay =Area= NA, as served.
 
 Also seen, not in the ruling: 2018-19 parcels that DID change size or are new
 lack an area too (new 675 of 1,740; increased 131 of 274; decreased 103 of
-135), so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
+135) [corrected 2026-12-23: the 1,740 are those with a blank size answer, and
+374 of the 675 are probably not new; see the next entry], so 2018-19 =farm_size= is incomplete beyond the unchanged parcels.
+
+* plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)
+
+Ruled by the maintainer on 2026-12-20 (G11, option (a')): build the carry
+designed in the entry above, as a =Farm-level= row, and adjust the two
+consumers that would misread it. Branch =sweep/uganda-u15-20261220=, on top
+of the Uganda rulings PR (#2206).
+
+*What is served.* 2018-19 =plot_features= gains one row per qualifying
+household, keyed =plot_id='Farm-level'=. Its =Area= is the total served
+=Area= of the 2015-16 parcels of the household that =GSEC1.t0_hhid= names,
+and =AreaUnit= is =acres= (the unit the parcels' areas were recorded in), as
+on every Uganda row with an area. Every other column is NA.
+The unchanged parcels keep their own rows with =Area= NA, so the total is
+counted once. The row carries
+=Derivation='Uganda::plot_features::unchanged-household-carry'= (registered in
+=_/derivations.yml=). =Country.derivation_inputs= returns the 2015-16
+AGSEC2A/2B rows behind it, raw columns as stored, keyed on the 2018-19
+household. The 2015-16 =Area= rule (GPS first, else the estimate, the
+2,500-acre clamp) is the same function the parcel rows use
+(=uganda._served_area_acres=).
+
+*Which households.* Each 2018-19 household with at least one parcel that
+"remained the same" (=AGSEC2A.s2aq3_1a= / =AGSEC2B.s2aq03_1= = 2) is counted
+under the first condition it fails:
+
+| gate                         | households |
+|------------------------------+------------|
+| =no_gsec1_link=              |         37 |
+| =parent_has_no_parcels=      |        134 |
+| =parent_shared=              |          3 |
+| =some_parcel_changed=        |        115 |
+| =size_change_unanswered=     |        191 |
+| =count_differs=              |        594 |
+| =parent_parcel_without_area= |          1 |
+| =unchanged_parcel_has_area=  |          0 |
+| carried                      |        846 |
+| total                        |      1,921 |
+
+=size_change_unanswered= was added on 2026-12-23 (below). The other gates down
+to =parent_parcel_without_area= are the design's five conditions (its first,
+a tracking key naming a 2015-16 household that has parcels, is counted as two
+gates). The last gate, which the registry lists as condition (7), is this
+branch's addition, not the ruling's: a household with an unchanged parcel that
+2018-19 serves an area of its own is refused, because the carried total would
+count that parcel twice. It refuses no household today. =no_gsec1_link= means the household is not in
+=GSEC1=, where the link is read; =t0_hhid= is blank on none of its 3,176 rows.
+
+*A blank size answer is not always a new parcel* (2026-12-23). The form asks
+"still own this parcel? / new parcel" (question 3.2) before the size question,
+and that answer is not released. So a blank on the size question has to be read
+from the other answers. Location, tenure, soil and topography are preloaded for
+a parcel held before and asked only of a new one. The 1,740 blanks are:
+
+| recorded on the parcel                          | parcels | read as                          |
+|-------------------------------------------------+---------+----------------------------------|
+| an area, and some of the four answers           |   1,065 | new                              |
+| no area, but some of the four answers           |     301 | new, area missing                |
+| no area and none of the four answers            |     374 | held before, size answer missing |
+
+The last row is an inference, not a recorded fact. For it: in =AGSEC2A= the
+acquisition year is 999 on all 165, as on every parcel with a size answer,
+against 32% of the other blanks; 369 have answers to questions asked of every
+parcel, so they were not skipped as no longer owned; and counting them as held
+would match the 2015-16 count in 100 more households. Against it: of the 350
+whose household has 2015-16 parcels, 200 share a roster and ID with one. Of the
+55 in households that met every other condition only 16 do, and each of those
+46 households would then hold more parcels than in 2015-16.
+
+So the release does not settle whether such a parcel was held before, and a
+household with one is refused: its 2015-16 parcels are not all accounted for.
+The gate stands after =some_parcel_changed=, which refuses whatever the missing
+answer was, and before =count_differs=, because the number of parcels held
+before is not known while one parcel's status is not. The order decides only
+the reason: 145 of the 191 households would otherwise be under =count_differs=,
+and the other 46 (83 unchanged parcels, 45.94 ha) carried before this gate.
+
+A parcel with an area or one of the four answers does not stop a carry; its own
+row keeps the area 2018-19 records for it.
+
+*Limits of the count.* Equal counts do not prove the same parcels: in 149 of
+the 846 households (180.8 ha) the split between owned and use-rights parcels
+differs between the waves. Some parcels read as new are old: in the carrying
+households 38 of them give a year of acquisition, 25 of those before 2015
+(10.96 ha). If one was on the 2015-16 roster, its area is in the total and on its
+own row. Three carrying households have a new parcel with no area, so their
+=farm_size= is known to be incomplete.
+
+*Measured* (cold builds of every Uganda table, private data roots; as of
+2026-12-23, with =size_change_unanswered=):
+- 2018-19 =plot_features=: 5,799 -> 6,645 rows. The 846 new rows hold
+  1,235.02 ha from 1,565 parcels of 2015-16 (per household: median 0.81 ha,
+  90th percentile 2.57, range 0.008 to 121.4). The 5,799 existing rows are
+  unchanged, and so is every other wave.
+- Every other Uganda table is frame-equal to the base (28 tables).
+- =transformations.farm_size=, 2018-19: 763 -> 1,525 households, 727.3 ->
+  1,962.3 ha. 762 households gain a farm size. The other 84 carriers already
+  had one, from parcels new since 2015-16, and the carry adds to it.
+- =transformations.nb_plots=: unchanged in every wave (2018-19: 5,799 plots
+  in 2,664 households). It now leaves =Farm-level= rows out, as
+  =data_info.yml= says a count of plots must, and reports them in
+  =attrs['farm_level_excluded']= (846 rows, 0 households lost).
+- Site Q (=plot_features.Area=): the screen now leaves =Farm-level= rows out
+  of every cell's reference and verdict, in both tails. On today's data the
+  skip changes nothing: with or without it, the same 11 parcels are named in
+  the upper tail and none in the lower, and no =Farm-level= row would be
+  named. The =nb_plots= and Site Q skips apply to every country; by a search
+  of the country configs, only this script writes a =Farm-level= row into
+  =plot_features= today (not measured on other countries' served frames).
+- The 2018-19 =plot_features= build now reads 2018-19 =GSEC1= and the
+  2015-16 =AGSEC2A= / =AGSEC2B= as well.
+- =Feature('plot_features')=: the 846 rows pass through with their
+  =plot_id=; =missing_level_sentinels= declares nothing for =plot_features=.
+  =yield_kg= and =fertilizer_rate= already drop =Farm-level= rows from
+  =plot_features=.
+
+*Where the counts show.* The gate counts are in the 2018-19 wave parquet's
+metadata (=attrs['unchanged_household_carry']=) and in an
+=UnchangedCarryWarning= printed on a cold build's stderr by the =make=
+child. Neither reaches =Country('Uganda').plot_features()=, cold or warm. The
+API discloses the carry through the =Derivation= column and
+=attrs['derivations']= (the key, 846 rows; since 2026-12-22 a second key counts
+the parcels left without an area, see the note below).
+
+*Cost.* The edit to =uganda.py= and the re-pinned 2018-19 leaf move every
+Uganda cache hash (30 tables, 240 wave hashes) and no other country's. That
+is a second Uganda re-warm on top of #2206, or one if both land together. The
+=nb_plots= and Site Q edits move no hash.
+
+Not changed: the parcels that DID change size or are new and lack an area
+(the last paragraph of the entry above) still lack one.
+
+** 2026-12-22: brought up to development =48660b937= and measured again
+
+Branch =sweep/uganda-farm-area-2126-20261222=. Where this
+note and the text above differ, this note is right:
+- =transformations.nb_plots= now counts distinct plots, not rows (GH #2097),
+  and leaves =Farm-level= rows out before it counts.
+- Other countries are now measured, not searched for: =plot_features= was
+  built cold for the other 22 countries that declare it. None serves a
+  =Farm-level= row, and =farm_size=, =nb_plots= and the Site Q reports are the
+  same before and after.
+- =Feature('plot_features')= now has a =season= level; the 846 rows carry its
+  sentinel, =unknown_season=, like every other Uganda row.
+- The build report also counts parcels: 2,097 of the 3,662 unchanged parcels
+  belong to a household that carries nothing, so their area is nowhere in
+  2018-19 (=unchanged_parcels_left_na=). The report is in the wave parquet and
+  in the build's =UnchangedCarryWarning=. What a reader sees is the key below.
+
+*The parcels the carry does not reach are keyed.* They carry
+=Derivation='Uganda::plot_features::unchanged-parcel-area-not-carried'=. The key
+marks a missing value, not a constructed one: =Area= is NA and stays NA. The
+questionnaire carried the size forward, the release omits it, and the household
+could not be linked safely. =attrs['derivations']= therefore counts them on
+every read, cold or warm, and through =Feature('plot_features')=.
+=Country('Uganda').derivation_inputs(key)= returns them with a =reason=, the
+first condition the household failed:
+
+| reason                       | parcels | households |
+|------------------------------+---------+------------|
+| =count_differs=              |   1,283 |        594 |
+| =size_change_unanswered=     |     375 |        191 |
+| =parent_has_no_parcels=      |     187 |        134 |
+| =some_parcel_changed=        |     185 |        115 |
+| =no_gsec1_link=              |      60 |         37 |
+| =parent_shared=              |       5 |          3 |
+| =parent_parcel_without_area= |       2 |          1 |
+| total                        |   2,097 |      1,075 |
+
+The 37 households of =no_gsec1_link= are absent from =GSEC1=, but the parcel
+files carry a =t0_hhid= of their own for all of them, which
+=derivation_inputs= returns (=GSEC1_t0_hhid= is the one the carry reads). 30 of
+those keys name a 2015-16 household with parcels, and 16 of the 37 households
+would carry if it were used. It is not: the design reads the link from =GSEC1=.
+For a household that is in =GSEC1=, a parcel-file key with the form of a 2015-16
+id is always the one =GSEC1= gives (2,549 households).
+
+The key is on 2,095 rows, not 2,097. Two parcels of one household have no
+answer in any served column. The library drops such an empty row on every read
+(12 parcels in this wave), and a key would make the row non-empty and bring it
+back: =nb_plots= would gain two plots and one household. So those two are not
+keyed. They are in =derivation_inputs= and in the build report
+(=unchanged_parcels_left_na_no_answer=).
 
 * 2026-12-21 -- Crop sale prices in Metrology: what the sale fit leaves out (GH #2210)
 
@@ -9324,13 +9584,16 @@ every wave: 53,861 positive sales, 35,654 admitted, from 3,787 sellers.  Of the
   6,867 (the coverage table above starts in 2009-10), 2010-11 1,643 (probably
   mostly the =a5aq7c= defect above; not split by season here), 2018-19 414,
   the rest a few hundred or fewer per wave.  The fit does not borrow the
-  harvest =u=.
+  harvest =u=.  [Superseded 2026-12-21 (later), next entry: under ruling
+  Q2210-2 such a sale borrows its row's harvest =u= where that names a unit.]
 - 8,386 are in a unit that states no size for a crop whose sized sales state
   both a mass and a volume (Matoke 6,134, Banana Beer 674, Sweet Bananas 585,
   Sugarcane 240, Cassava 134, ...; 1,651 in 2009-10, 913-1,341 in each later
   wave).  The dimension rule is the food entry point's, which names none in
   that case, so they fit nothing, not even a price per reported unit;
-  =unit== lets a caller choose.  Here the volume side is real: those crops'
+  =unit== lets a caller choose.  [Superseded 2026-12-21 (later), next entry:
+  under ruling Q2210-6 they take the dimension most of the cell's admitted
+  sized sales state.]  Here the volume side is real: those crops'
   admitted sized sales are 24,782 by mass and 7,226 by volume, mostly
   =Plastic Basin (15 lts)= 4,410 and =Tin (Debe) (20 lts)= 2,650 (Cassava
   1,918 / 401, Ground Nuts 1,464 / 535, Matoke 90 / 20).  Of the eight

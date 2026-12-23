@@ -6714,8 +6714,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         the reported-factor screen keeps its flat 250 kg); and, on a cart,
         above :data:`PRICE_IMPLIED_CART_MAX_KG` (682 kg,
         ``refused_above_cart_max``, ruling 2026-12-21).  Every refused row
-        stays ``none``.  Off (the default), this layer serves nothing, adds no
-        column and counts 0.
+        stays ``none``.  Both lists are per country: a row's country is its
+        ``country`` level or column, else ``attrs['country']``.  On a frame
+        that names no country, every country's catch-all is refused, and no
+        unit is exempt, so carts and granaries are capped at 250 kg again
+        (Malawi 25,030 rows served instead of 27,440, Mali 630 instead of
+        993); the record's ``uncapped`` text still names the per-country
+        exemption, and its ``uncapped_served`` is 0.  Off (the default), this
+        layer serves nothing, adds no column and counts 0.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.
@@ -9470,19 +9476,28 @@ def farm_size(plot_features, *, area_col='Area'):
         ``plot_features`` item feature, grain ``(t, i, plot_id, ...)``, with
         a plot area column.
     area_col : str, default 'Area'
-        Area column to sum.
+        Numeric area column to sum.
 
     Returns
     -------
     pd.DataFrame
-        One ``Farm_size`` column indexed by ``(t, i)`` — total area in the
-        ``plot_features.AreaUnit`` (Uganda: hectare-equivalent).
+        One ``Farm_size`` column indexed by ``(t, i)``: the total in the units
+        of ``area_col``.  The default ``Area`` is in hectares in every country
+        (``data_info.yml``), so the default total is in hectares.
 
     Notes
     -----
+    Nothing is converted here and ``AreaUnit`` is not read.  ``AreaUnit``
+    records the survey's ORIGINAL unit, before the conversion to hectares
+    (Tanzania serves hectares beside ``AreaUnit='acres'``), so do not convert
+    the total by it (GH #2277).
+
     WB stores ``farm_size`` repeated per plot on the Plot dataset; this
     returns the HH total once.  Reindex/broadcast to plot grain to compare
-    directly.  Plots with NaN/zero area drop from the sum.
+    directly.  Plots with NaN/zero area drop from the sum.  A
+    ``plot_id == 'Farm-level'`` row's area is summed with the plots': it is
+    area the household holds that no plot row carries (Uganda 2018-19, the
+    carried 2015-16 total of parcels whose own rows have none, GH #2126).
     """
     df = plot_features
     if area_col not in df.columns:
@@ -9500,8 +9515,12 @@ def farm_size(plot_features, *, area_col='Area'):
 def nb_plots(plot_features):
     """Number of plots per household (WB ``nb_plots``).
 
-    MECHANICAL reduction (GAP 6 below-the-line).  Counts ``plot_features``
-    rows per household.
+    MECHANICAL reduction (GAP 6 below-the-line).  Counts the distinct
+    ``plot_id`` (or ``plot``) values per household and wave, so a plot
+    described once per season (Tanzania's ``season`` level, GH #2097) counts
+    once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
+    still counted once, as each such row was before; without a plot level
+    the count is of rows.
 
     Parameters
     ----------
@@ -9512,6 +9531,9 @@ def nb_plots(plot_features):
     -------
     pd.DataFrame
         One integer ``Nb_plots`` column indexed by ``(t, i)``.
+        ``attrs['farm_level_excluded']`` is ``{'rows', 'households_lost'}``:
+        the ``plot_id == 'Farm-level'`` rows left out, and the households
+        that had no other row and so have no count.
 
     Notes
     -----
@@ -9519,13 +9541,36 @@ def nb_plots(plot_features):
     lives implicitly in the Plot table), so for Uganda this is a
     sanity-check on plot multiplicity rather than a column match; other WB
     countries populate ``nb_plots`` directly.
+
+    A ``plot_id == 'Farm-level'`` row is not a plot (``data_info.yml``, the
+    ``plot_id`` sentinels: "a count of plots drops every such row"), so it is
+    not counted.  Uganda 2018-19 serves one per household whose 2015-16 area
+    is carried forward (GH #2126); its parcels are counted on their own rows.
     """
     df = plot_features
-    group_by = [n for n in ['t', 'i'] if n in (df.index.names or [])]
+    names = list(df.index.names or [])
+    group_by = [n for n in ['t', 'i'] if n in names]
     if not group_by:
         raise ValueError("plot_features must have 't' and/or 'i' levels")
-    count = df.groupby(group_by).size()
-    return count.to_frame('Nb_plots').sort_index()
+    farm_key = _resolve_plot_level(names) or _resolve_plot_level(df.columns)
+    farm = (np.zeros(len(df), dtype=bool) if farm_key is None
+            else pd.Series(_level_or_column(df, farm_key)).eq(_PLOT_FARM_LEVEL)
+            .fillna(False).to_numpy(dtype=bool))
+    farm_rows, df = df.loc[farm], df.loc[~farm]
+    plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    if plot is None:
+        count = df.groupby(group_by).size()
+    else:
+        keys = df.index.to_frame(index=False)[group_by + [plot]]
+        unkeyed = keys[plot].isna()
+        count = keys[~unkeyed].drop_duplicates().groupby(group_by).size()
+        if unkeyed.any():
+            count = count.add(keys[unkeyed].groupby(group_by).size(), fill_value=0).astype('int64')
+    lost = farm_rows.groupby(group_by).size().index.difference(count.index)
+    out = count.to_frame('Nb_plots').sort_index()
+    out.attrs['farm_level_excluded'] = {'rows': int(farm.sum()),
+                                        'households_lost': int(len(lost))}
+    return out
 
 
 # ---------------------------------------------------------------------------

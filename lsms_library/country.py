@@ -111,6 +111,7 @@ from .null_index_audit import (NullIndexKeyError, NullIndexKeyWarning,
                                _read_strict as _null_index_strict)
 from .quantity_audit import check_quantities
 from .coping import normalise_coping
+from .farm_participation import attach_attrs as _farm_participation_attrs
 from .coordinates import withhold_zero_pairs
 from . import _parcel_operand
 from . import _parallel_waves
@@ -1096,7 +1097,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True, metrology=None, allow_inferred=True,
-                        harmonised=False) -> dict:
+                        shipped_factors=None, harmonised=False) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1173,11 +1174,17 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 f"food_expenditures() basis= must be 'purchased' or "
                 f"'total'; got {basis!r}"
             )
-    if valuation is not None:
+    if valuation is not None and name == 'crop_disposition':
+        # GH #2015 stage 2 (ruling Q1 (a)): the opt-in read-time valuation of
+        # the use rows.  Its own vocabulary, validated here, before any read.
+        from .crop_valuation import check_valuation
+        check_valuation(valuation)
+    elif valuation is not None:
         if name != 'food_expenditures':
             raise TypeError(
                 f"{name}() got an unexpected keyword argument "
-                "'valuation'; only 'food_expenditures' accepts it."
+                "'valuation'; only 'food_expenditures' and 'crop_disposition' "
+                "accept it."
             )
         # Validated EARLY for the same reason basis= is (#575).
         from .transformations import (_normalize_valuation_arg,
@@ -1204,6 +1211,19 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 "rows and run under either basis: name them alone, or "
                 "pass basis='total'."
             )
+    if shipped_factors is not None:
+        # GH #2015 stage 2, ruling Q8-1 (2026-12-22): a factor table the
+        # CALLER passes, as harvest_kg(shipped_factors=) takes it; never a
+        # default.  It gives kilograms to the valued use rows only.
+        if name != 'crop_disposition':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument "
+                "'shipped_factors'; only 'crop_disposition' accepts it, with "
+                "valuation=.  For crop_production's kilograms pass it to "
+                "transformations.harvest_kg(shipped_factors=)."
+            )
+        from .crop_valuation import check_shipped_factors
+        check_shipped_factors(shipped_factors, valuation)
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
         # not a flow); the message lives in recall.py.
@@ -1230,7 +1250,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     return dict(labels=labels, age_cuts=age_cuts, units=units, basis=basis,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
-                volume_as_mass=volume_as_mass, harmonised=harmonised)
+                volume_as_mass=volume_as_mass, shipped_factors=shipped_factors,
+                harmonised=harmonised)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -3779,6 +3800,11 @@ def _attach_table_derivations(df, country, method_name):
     if method_name == 'food_expenditures':
         from ._food_expenditure_coverage import _unlist_purchase_gap_entry
         _unlist_purchase_gap_entry(df, country, prior)
+    elif method_name == 'crop_disposition':
+        # GH #2015 stage 2: the valuation entries are stated only by a call
+        # that ran them (crop_valuation.settle_derivations).
+        from .crop_valuation import unlist_derivations
+        unlist_derivations(df, country, prior)
 
 
 class DerivationPointerWarning(UserWarning):
@@ -4868,8 +4894,11 @@ class Country:
         result.attrs = dict(df.attrs)
         return result
 
-    def _valuation_geo(self, waves=None, rungs=None):
+    def _valuation_geo(self, waves=None, rungs=None, table='food_expenditures'):
         """Coarser geographic rungs for ``food_expenditures(valuation=...)``.
+
+        *table* names the call in the warnings only:
+        ``crop_disposition(valuation=...)`` reads the same rungs (GH #2015).
 
         The finest rung, ``v``, rides on ``food_acquired``'s own index and
         needs no lookup.  This assembles whatever coarser rungs of
@@ -4929,7 +4958,7 @@ class Country:
                 "one, where three other households bought the food; any "
                 "other gap stays blank." if gap_rung else "")
             warnings.warn(
-                f"{self.name}/food_expenditures(valuation=...): "
+                f"{self.name}/{table}(valuation=...): "
                 f"cluster_features is unavailable ({exc!r}), so the price "
                 f"ladder runs on 'v' and the national rung only; "
                 f"{coarse} are not available.{gap_note}",
@@ -4942,7 +4971,16 @@ class Country:
                 geo = cf[have]
         if missing:
             full = list(VALUATION_GEO_LEVELS) + ['national']
-            if not gap_rung:
+            if table == 'crop_disposition':
+                # GH #2015 stage 2: a use is priced only by sales of its crop
+                # in its own state, so "every row is still priced" is false.
+                consequence = (
+                    f"A use whose crop sold in its state anywhere in the wave "
+                    f"is still priced (at worst by the national median, under "
+                    f"its own key below 10 sales), but the price may be drawn "
+                    f"from a coarser market than the full {full} ladder would "
+                    f"give.")
+            elif not gap_rung:
                 consequence = (
                     f"Every row is still priced (the national rung is an "
                     f"unconditional fallback), but the imputed price is drawn "
@@ -4961,7 +4999,7 @@ class Country:
                         "(its national rung is an unconditional fallback); "
                         + consequence)
             warnings.warn(
-                f"{self.name}/food_expenditures(valuation=...): geographic "
+                f"{self.name}/{table}(valuation=...): geographic "
                 f"price ladder degraded.  Rungs available: "
                 f"{['v'] + have + ['national']}; not available in "
                 f"cluster_features: {missing}.  {consequence}",
@@ -6298,6 +6336,15 @@ class Country:
             # call.  Both measured before this landed.
             attach_recall(df, self.name)
 
+            # GH #2211: farm_participation's per-wave Response counts, the Yes/No
+            # disagreements between instruments or visits (ruling 6) and the
+            # reviewed spine counts (ruling 2), in attrs['farm_participation'].
+            # Same placement and reasons as the records above: counts only, no
+            # row or value changes, and read path (this method and the
+            # farm_participation read functions are in _EXCLUDED_CALLABLES).
+            if method_name == 'farm_participation':
+                _farm_participation_attrs(df, self.name, self.file_path)
+
             # Attach the DERIVATIONS summary -- which served rows are
             # constructions rather than survey answers, per registry key
             # (SkunkWorks/derived_values.org).  Counted from the frame's own
@@ -6313,6 +6360,13 @@ class Country:
             # Dependencies`) also names its inputs' keys, merged after its
             # own summary and never over it.
             _point_at_upstream_derivations(self, df, method_name)
+
+            # GH #2264: which uses each wave of crop_disposition asks and
+            # ships (countries/{C}/_/crop_disposition_uses.yml).  Same
+            # placement and the same two reasons as the records above.
+            if method_name == 'crop_disposition':
+                from .crop_disposition_uses import attach as _attach_crop_uses
+                _attach_crop_uses(df, self.name)
 
             # GH #1487: the four audits below describe the waves being served.
             audit_scope = _READ_AUDIT_WAVES.get()
@@ -11657,7 +11711,8 @@ class Country:
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
-                       metrology=None, allow_inferred=True, harmonised=False):
+                       metrology=None, allow_inferred=True, shipped_factors=None,
+                       harmonised=False):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11667,7 +11722,8 @@ class Country:
                     name, labels=labels, age_cuts=age_cuts, units=units,
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
-                    allow_inferred=allow_inferred, harmonised=harmonised)
+                    allow_inferred=allow_inferred, shipped_factors=shipped_factors,
+                    harmonised=harmonised)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
@@ -12178,6 +12234,15 @@ class Country:
                             lambda frame=result, finish=_finish_legacy_result:
                                 finish(frame))
                         raise
+                if (name == 'crop_disposition' and valuation is not None
+                        and isinstance(result, pd.DataFrame)):
+                    # GH #2015 stage 2: before market= replaces v, which the
+                    # price ladder reads.  A frame with no rows still gets the
+                    # valued columns (value_disposition returns at once).
+                    from .crop_valuation import value_disposition
+                    result = value_disposition(self, result, valuation=valuation,
+                                               waves=waves,
+                                               shipped_factors=shipped_factors)
                 return _finish_legacy_result(result)
             doc_parts = [
                 f"Return {name} as a DataFrame, aggregated across *waves*.\n\n",
@@ -12261,6 +12326,26 @@ class Country:
                     "    Keep the reports and append Quantity_iu, iu (kg or L),\n"
                     "    Quantity_iu_se, iu_source and iu_rung. Unconverted rows\n"
                     "    stay present with missing quantities in international units.\n"
+                )
+            if name == 'crop_disposition':
+                doc_parts.append(
+                    "valuation : {'sale_price'}, optional\n"
+                    "    Value each reported use with a positive quantity at the\n"
+                    "    farm-gate sale prices of the same crop, state and wave:\n"
+                    "    the household's own, then the median over households at\n"
+                    "    v, District, Region and national (10 sales), per unit and\n"
+                    "    per kilogram.  Adds KgSource, ValuationSource,\n"
+                    "    valuation_level and valuation_withheld, and counts in\n"
+                    "    attrs['crop_disposition_valuation'].  Off by default\n"
+                    "    (GH #2015).  See lsms_library.crop_valuation.\n"
+                    "shipped_factors : DataFrame, optional\n"
+                    "    With valuation=, kilograms for use rows the instrument\n"
+                    "    gives none, from a factor table YOU pass (KgFactor, keyed\n"
+                    "    on u and any of t, j / crop, condition, country), as\n"
+                    "    transformations.harvest_kg(shipped_factors=) takes it;\n"
+                    "    served as KgSource='shipped'.  Never used by default.  A\n"
+                    "    factor of 0 or below is no offer; one the plausibility\n"
+                    "    screen refuses blocks the price-implied kilograms.\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(

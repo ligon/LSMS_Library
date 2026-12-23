@@ -18,7 +18,9 @@ now ride in Received_as_gift / Quantity_received_as_gift, and each
 acquisition unit, decoded from its OWN value labels, in Unit_purchased /
 Unit_received_as_gift, served in the vocabulary of `u`
 (ehcvm.served_unit_labels).  `u` still describes the quantity USED.
-s16bq09c (purchase value) is not read.  See _/CONTENTS.org.
+s16bq09c, "16B.09c", the CFA paid for the quantity bought, is Value_purchased
+(GH #2214, ruling U11 2026-12-21; Uganda's column since PR #2206), as recorded:
+monetary, never masked, and never a reason to serve a row.  See _/CONTENTS.org.
 
 We keep s16bq02==1 (applied) rows — in 2018 every row is already an applied
 input, but the gate is kept for parity with 2021 (where most rows are
@@ -53,7 +55,8 @@ ehcvm_plot_inputs_with_parcels = _country['ehcvm_plot_inputs_with_parcels']
 
 #: The acquisition columns niger._finish_plot_inputs does not keep.  They are
 #: attached here, row for row, without adding EHCVM payload to ECVMA.
-ACQUISITION = {'Unit_purchased': 'string', 'Received_as_gift': 'boolean',
+ACQUISITION = {'Unit_purchased': 'string', 'Value_purchased': 'Float64',
+               'Received_as_gift': 'boolean',
                'Quantity_received_as_gift': 'Float64', 'Unit_received_as_gift': 'string'}
 
 
@@ -77,6 +80,7 @@ def _finish_with_acquisition(df, t):
     df = df[df['input'].astype('string').notna()].reset_index(drop=True)
     acq = df[list(ACQUISITION)].copy()
     acq['Quantity_received_as_gift'] = pd.to_numeric(acq['Quantity_received_as_gift'], errors='coerce')
+    acq['Value_purchased'] = pd.to_numeric(acq['Value_purchased'], errors='coerce')
     # GH #1751: the tail already carries input_obs into the index. Use it
     # only here to distinguish lines even when normalized keys/payloads match.
     tail_input = df.drop(columns=list(ACQUISITION))
@@ -97,7 +101,7 @@ def _finish_with_acquisition(df, t):
     for col, dtype in ACQUISITION.items():
         out[col] = acq[col].astype(dtype).array
     return out[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
                 'Applied']]
 
 
@@ -129,6 +133,8 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    # GH #2214: the amount paid, CFA, as recorded (monetary; currency._DEFAULT_MONETARY).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,

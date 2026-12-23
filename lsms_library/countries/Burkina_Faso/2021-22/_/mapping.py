@@ -605,6 +605,7 @@ KEY_HARVEST_DISPOSITIONS = 'Burkina_Faso::crop_production::harvest-from-disposit
 KEY_CROP_FROM_TEXT = 'Burkina_Faso::crop_production::crop-code-from-roster-text'
 KEY_SURVEY_KG = 'Burkina_Faso::crop_production::survey-kg-estimate'
 KEY_SOLD_KG = 'Burkina_Faso::crop_production::sold-kg-estimate'
+KEY_BLANK_STOCK_WITHHELD = 'Burkina_Faso::crop_production::blank-stock-total-withheld'
 _CROP_WAVE = '2021-22'
 FARM_LEVEL = 'Farm-level'
 CROP_OBS_NA = 'unresolved_observation'
@@ -893,16 +894,30 @@ def _crop_tables(c_lab, c_num, d_lab, d_num):
     return crop, unit
 
 
-def _dispositions(records, records_codes, unit_table):
+def _stock_yes_blank(records_codes):
+    """True on an s16d record answering 16D.12 (a stock?) Oui, code 1, with no 16D.13a
+    amount (GH #2202): 8 panel crop records, all with a stock unit."""
+    return (pd.to_numeric(records_codes['s16dq12'], errors='coerce').eq(1)
+            & pd.to_numeric(records_codes['s16dq13a'], errors='coerce').isna())
+
+
+def _dispositions(records, records_codes, unit_table, *, withhold_blank_stock=True):
     """s16d, one row per (i, crop CODE), with its four dispositions on the served units.
 
     A record with a disposition quantity coded 9999 (18 crop records) is left out: one of
     its parts is unknown, so no sum of the others is its harvest (ruling 2026-12-01 on
     GH #1722, "Mask 9999 throughout s16d").  Masking the code and summing the rest would
     serve 14 new totals that each omit a disposition the household reported.  A code in
-    the sold kilograms alone (s16dq05c) leaves the sum known and the record in."""
+    the sold kilograms alone (s16dq05c) leaves the sum known and the record in.
+
+    A record whose stock is answered Oui with no amount (:func:`_stock_yes_blank`) is left
+    out for the same reason (ruling @ligon 2026-12-21 on GH #2202): 3 of its 8 records
+    would otherwise give a served total that omits the stock.  ``withhold_blank_stock=False``
+    keeps them, for :func:`derive_blank_stock_total_withheld` to find those 3."""
     from lsms_library.ehcvm import DISPOSITIONS
     keep = ~_s16d_coded(records_codes, [f'{var}a' for var in DISPOSITIONS]).to_numpy()
+    if withhold_blank_stock:
+        keep &= ~_stock_yes_blank(records_codes).to_numpy()
     records_codes = records_codes[keep]
     out = pd.DataFrame({
         'i': _crop_household_ids(records_codes).to_numpy(),
@@ -1003,6 +1018,67 @@ def inputs_sold_kg_estimate(wave):
     out = _place_crop_records(harvest, records[keep.to_numpy()])
     return out[['t', 'i', 'plot_id', 'crop', 's16dq01', 's16dq04', 's16dq05a', 's16dq05b',
                 's16dq05c', 's16dq06']].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def _blank_stock_pairs(records_codes):
+    """The (i, crop CODE) pairs holding a :func:`_stock_yes_blank` record."""
+    blank = records_codes[_stock_yes_blank(records_codes).to_numpy()]
+    return pd.MultiIndex.from_arrays([
+        _crop_household_ids(blank).to_numpy(),
+        pd.to_numeric(blank['s16dq01']).astype('int64').astype('string').to_numpy()],
+        names=['i', 'crop'])
+
+
+def derive_blank_stock_total_withheld(served, dispositions, blank, key):
+    """Key the rows whose harvest-from-dispositions total is withheld (GH #2202).
+
+    ``served`` is the builder's frame after :func:`ehcvm.derive_hh_crop_harvest_total`, with
+    ``finished`` beside it and the crop CODE in ``crop``; ``dispositions`` is
+    :func:`_dispositions` with ``withhold_blank_stock=False``; ``blank`` the pairs of
+    :func:`_blank_stock_pairs`.  A blank pair that would have qualified for a total is
+    keyed where the total would have gone: its single s16c line, or the crop's Farm-level
+    row.  Nothing else moves: the row keeps what it had, no Quantity and its own unit, as a
+    9999 total does.  A withheld total with no row to carry the key is refused (none
+    today: all 3 are on a single line)."""
+    from lsms_library.ehcvm import harvest_totals
+    plots = served['plot_id'].ne(FARM_LEVEL).fillna(True).astype(bool).to_numpy()
+    would = harvest_totals(served[plots], dispositions)
+    would = would[would.index.isin(blank)]
+    pair = pd.MultiIndex.from_frame(served[['i', 'crop']])
+    target = ((plots & pair.isin(would.index[would['lines'].eq(1)]))
+              | (~plots & pair.isin(would.index[would['lines'].gt(1)])))
+    if pair[target].nunique() != len(would) or int(target.sum()) != len(would):
+        raise ValueError(f'{key}: {len(would)} withheld totals, {int(target.sum())} rows to key')
+    if pd.to_numeric(served.loc[target, 'Quantity'], errors='coerce').notna().any():
+        raise ValueError(f'{key}: a withheld total sits on a row with a quantity')
+    out = served.copy()
+    derivation = out['Derivation'].astype('string').copy()
+    derivation[target] = pd.array([_union_keys((value, key)) for value in derivation[target]],
+                                  dtype='string')
+    out['Derivation'] = derivation
+    return out
+
+
+def inputs_blank_stock_total_withheld(wave):
+    """Registry `inputs`: the s16d record of each withheld total, its four dispositions,
+    the stock answer and unit as recorded, at (t, i, plot_id, crop), the row that carries
+    the key."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_BLANK_STOCK_WITHHELD} covers {_CROP_WAVE} only, not {wave!r}')
+    from lsms_library.ehcvm import DISPOSITIONS, harvest_totals
+    harvest, _, records, records_codes, unit_table = _raw_crop_frames()
+    lines = pd.DataFrame({'i': harvest['i'].to_numpy(),
+                          'crop': harvest['crop_code'].astype('string').to_numpy(),
+                          'Quantity': pd.to_numeric(harvest['s16cq16a'], errors='coerce').to_numpy(),
+                          'finished': harvest['s16cq11'].astype('string').to_numpy()})
+    would = harvest_totals(lines, _dispositions(records, records_codes, unit_table,
+                                                withhold_blank_stock=False))
+    would = would[would.index.isin(_blank_stock_pairs(records_codes))]
+    pair = pd.MultiIndex.from_arrays([records['i'], records['crop_code'].astype('string')])
+    out = _place_crop_records(harvest, records[pair.isin(would.index)])
+    raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab'] + ['s16dq12']
+    return out[['t', 'i', 'plot_id', 'crop', 's16dq01'] + raw].set_index(
+        ['t', 'i', 'plot_id', 'crop'])
 
 
 def _crop_disposition_totals(harvest, records, records_codes, unit_table):
@@ -1125,7 +1201,7 @@ def crop_disposition(df):
     """Every use of every s16d crop record; *df* (the YAML read of the same file) is
     used only to check that the hook read no more records than the file holds."""
     from lsms_library.ehcvm import crop_condition_labels
-    _, _, lab, num, unit_table = _raw_crop_frames()
+    c_lab, c_num, lab, num, unit_table = _raw_crop_frames()
     if len(num) > len(df) or not lab.index.equals(num.index):
         raise _crop_disposition.CropDispositionError(
             f'Burkina_Faso 2021-22 crop_disposition: {len(num)} records, YAML {len(df)} rows')
@@ -1149,7 +1225,45 @@ def crop_disposition(df):
         sold_derivation=pd.array(
             np.where(recorded, KEY_DISPOSITION_SOLD_KG,
                      np.where(plated, KEY_DISPOSITION_PLATE_KG, None)), dtype='string'))
-    return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+    out = _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+    flags = _harvest_flags(
+        c_lab['i'].astype(str).to_numpy(), c_lab['crop'].astype(str).to_numpy(),
+        c_lab['s16cq11'].astype('string').str.strip().to_numpy(),
+        (pd.to_numeric(c_num['s16cq16a'], errors='coerce').notna()
+         | pd.to_numeric(c_num['s16cq16c'], errors='coerce').notna()).to_numpy())
+    return _attach_harvest_flags(out, flags)
+
+
+def _harvest_flags(i, crop, finished, recorded):
+    """Each household-crop's s16c lines (crop_production's: crop rows only), read as
+    #2015's filter reads them (ruling Q7 (a), @ligon 2026-12-22): ``harvest_finished``
+    True where every line answers s16cq11 "Oui", False where any line answers
+    otherwise, NA where some line is blank and none answers otherwise;
+    ``harvest_recorded`` True where any line records s16cq16a (quantity harvested) or
+    s16cq16c (its kilograms), else False.  Indexed (i, crop); Mali's hook reads its file
+    the same way."""
+    lines = pd.DataFrame({'i': i, 'crop': crop,
+                          'oui': pd.Series(finished).eq('Oui').fillna(False).to_numpy(bool),
+                          'other': (pd.Series(finished).notna()
+                                    & pd.Series(finished).ne('Oui')).to_numpy(bool),
+                          'recorded': np.asarray(recorded, dtype=bool)})
+    g = lines.groupby(['i', 'crop'], sort=False)
+    other, oui = g['other'].any(), g['oui'].all()
+    finished = pd.array(np.where(other, False, np.where(oui, True, None)), dtype='boolean')
+    return pd.DataFrame({'harvest_finished': finished,
+                         'harvest_recorded': pd.array(g['recorded'].any(), dtype='boolean')},
+                        index=other.index)
+
+
+def _attach_harvest_flags(out, flags):
+    """``harvest_finished`` / ``harvest_recorded`` on every use row of a record, from its
+    household-crop's s16c lines; NA on a record with no s16c line."""
+    at = pd.MultiIndex.from_arrays([out.index.get_level_values('i').astype(str),
+                                    out.index.get_level_values('crop').astype(str)])
+    got = flags.reindex(at)
+    for col in ('harvest_finished', 'harvest_recorded'):
+        out[col] = pd.array(got[col].to_numpy(), dtype='boolean')
+    return out
 
 
 def _disposition_sold_kg(lab, num):

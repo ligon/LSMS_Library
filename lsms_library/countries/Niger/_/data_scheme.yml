@@ -22,8 +22,8 @@ Independent Wave Leaves:
     scripts:
       "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
       "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
-      "2018-19": "ade0a1899404cbd7b579501924e2efd06169f72093a37542f79329f7f7dfe670"
-      "2021-22": "f2b027e214a047eaff1cb9ad807cd4297ad6affc3b8329d615822888c23c64f3"
+      "2018-19": "74ec7ce46beb6b33fcd956cb40938d8b7a4542300e1fc399eb23935f1412bfca"
+      "2021-22": "00ff6e2150ce689dd7b3cbc0f2fcee36757b6251c929854cb6514be007373cb6"
 
 Data Scheme:
   sample:
@@ -425,6 +425,12 @@ Data Scheme:
     Unit_purchased:
       type: str
       optional: true
+    # What the household paid for the purchase, CFA (GH #2214, ruling U11
+    # 2026-12-21, Uganda's column): s16bq09c, EHCVM waves only.  Served as
+    # recorded; monetary (`currency._DEFAULT_MONETARY`).  NA on the ECVMA waves.
+    Value_purchased:
+      type: float
+      optional: true
     Received_as_gift:
       type: bool
       optional: true
@@ -580,8 +586,8 @@ Data Scheme:
     #       one categorical); the ranges don't vary across waves, so the map
     #       lives in code.  ECVMA waves only.
     #   working_age -- existing Age >= 6 flag. ECVMA uses ms01q06a/MS01Q06A.
-    #       EHCVM uses its own reported roster age or nominal survey year
-    #       minus birth year. This is not the EHCVM Section 4A filter
+    #       EHCVM uses the reported age; without one, 2018-19 uses 2018 minus
+    #       the birth year and 2021-22 the age household_roster serves. This is not the EHCVM Section 4A filter
     #       (age five and over in the published instruments; GH #1927).
     #
     # WAVE COVERAGE: the two ECVMA waves (2011-12 ecvmaind_p1p2 ms04 module;

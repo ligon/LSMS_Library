@@ -34,7 +34,8 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_harvest_block, _sale_block, assemble_crop_production,
                     attach_module_d_text, D20_TEXT_COL, D20_REASON_COL,
-                    keep_unmapped_seasonal_harvest_code)
+                    keep_unmapped_seasonal_harvest_code, P_CONDITION_NATIVE,
+                    p_condition_labels)
 
 
 WAVE = '2019-20'
@@ -45,7 +46,7 @@ def _plotkey(df):
             + df['plotid'].apply(format_id))
 
 
-def _half(d, g, p, i_mod, q, hh_of, *, keep_other_slot=False):
+def _half(d, g, p, i_mod, q, hh_of, *, perennial_source, keep_other_slot=False):
     for df in (d, g, p, i_mod, q):
         df['hhid'] = hh_of(df)
     attach_module_d_text(g, d, cropcode='crop_code')
@@ -64,7 +65,8 @@ def _half(d, g, p, i_mod, q, hh_of, *, keep_other_slot=False):
         _harvest_block(p, hhid='hhid', plotkey='plotkey', cropcode=p_crop,
                        qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
                        harv_m='ag_p06c', perennial=True, t=WAVE,
-                       unit_text='ag_p09b_oth'),
+                       unit_text='ag_p09b_oth', condition_native=P_CONDITION_NATIVE,
+                       condition_native_labels=p_condition_labels('../Data/' + perennial_source)),
     ]
     if keep_other_slot:
         # The IHS5 cross-sectional G dictionary reports 49 but no crop name.
@@ -93,7 +95,7 @@ i_xs = get_dataframe('../Data/Cross_Sectional/ag_mod_i.dta', convert_categorical
 q_xs = get_dataframe('../Data/Cross_Sectional/ag_mod_q.dta', convert_categoricals=False)
 h, s = _half(d_xs, g_xs, p_xs, i_xs, q_xs,
              lambda df: 'cs-19-' + df['case_id'].apply(format_id),
-             keep_other_slot=True)
+             perennial_source='Cross_Sectional/ag_mod_p.dta', keep_other_slot=True)
 harvest_all += h
 sale_all += s
 
@@ -104,7 +106,8 @@ p_pn = get_dataframe('../Data/Panel/ag_mod_p_19.dta', convert_categoricals=False
 i_pn = get_dataframe('../Data/Panel/ag_mod_i_19.dta', convert_categoricals=False)
 q_pn = get_dataframe('../Data/Panel/ag_mod_q_19.dta', convert_categoricals=False)
 h, s = _half(d_pn, g_pn, p_pn, i_pn, q_pn,
-             lambda df: df['y4_hhid'].apply(format_id))
+             lambda df: df['y4_hhid'].apply(format_id),
+             perennial_source='Panel/ag_mod_p_19.dta')
 harvest_all += h
 sale_all += s
 

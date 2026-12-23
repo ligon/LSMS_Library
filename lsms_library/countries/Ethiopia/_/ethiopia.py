@@ -1586,6 +1586,20 @@ CROP_CF_NATIONAL_COLUMN = 'mean_cf_nat'
 #: act (GH #852 "What it must NOT do"; `CLAUDE.md` Grain Collapse).
 CROP_CF_DUPLICATE_RULE = {'crop_code': 74, 'unit_cd': 62, 'drop_above': 5.0}
 
+#: Unit codes the harvest file and the factor file name differently, whose
+#: factor serves the harvest file's name too: ``{wave: {code: section 9 name}}``
+#: (GH #2134, @ligon ruling 28, 2026-12-22).  2021-22's own printed post-harvest
+#: card names these four as the factor file does (Bunch Small, Bunch Medium,
+#: Kunna Large, Box/Casa).  Keyed on the wave and the code, never through
+#: `_clean_unit_label`, which reads every wave: in 2013-14 Zelela and Bunch are
+#: two units.  The served `u` keeps section 9's name.  NOT here: 43 (its harvests
+#: weigh about a third of the Bunch Large factor), 172 (Sini Large against Sini
+#: Medium) and 5 (centilitres against millilitres).
+CROP_CF_HARVEST_NAMES = {
+    '2021-22': {41: 'Zelela Small', 42: 'Zelela Medium',
+                113: 'Kunna/Mishe/Kefer/Enkib', 6: 'Box'},
+}
+
 
 def _crop_cf_table(t):
     """Read ONE wave's WB crop-conversion file, decoded to canonical labels.
@@ -1600,6 +1614,10 @@ def _crop_cf_table(t):
     here does not raise; it silently matches nothing (see
     `transformations._shipped_factor_lookup`), which is why
     :func:`crop_conversion_factors` reports the match rate.
+
+    A code in :data:`CROP_CF_HARVEST_NAMES` has each of its rows twice, once
+    under each file's name for the unit; the harvest name's ``Source`` gives the
+    code and the factor file's name.
     """
     fn = CROP_CF_FILES[t]
     path = f'Ethiopia/{t}/Data/{fn}'
@@ -1655,6 +1673,13 @@ def _crop_cf_table(t):
         piece['KgFactor'] = pd.to_numeric(raw[col], errors='coerce').values
         piece['_national'] = False
         pieces.append(piece)
+    names = CROP_CF_HARVEST_NAMES.get(t, {})
+    for piece in list(pieces) if names else []:
+        same = piece[piece['unit_cd'].isin(names)].copy()
+        same['Source'] = (same['Source'] + ', unit code ' + same['unit_cd'].astype(str)
+                          + ' (' + same['u'] + ')')
+        same['u'] = same['unit_cd'].map(names).astype(df['u'].dtype)
+        pieces.append(same)
     out = pd.concat(pieces, ignore_index=True)
     out['region'] = out['region'].astype('Int64')
     return out
@@ -1712,6 +1737,14 @@ def crop_conversion_factors(waves=None, region=False, by_code=True):
 
     Notes
     -----
+    **2021-22 unit names.**  Section 9 of 2021-22 calls codes 41, 42, 113 and 6
+    Zelela Small, Zelela Medium, an unsized Kunna/Mishe/Kefer/Enkib and Box; the
+    factor file calls them Bunch Small, Bunch Medium, Kunna Large and Box/Casa.
+    Both names carry the factor (:data:`CROP_CF_HARVEST_NAMES`, GH #2134), and
+    ``Source`` says so on the harvest name.  For codes 41, 42 and 113 the factor is
+    above what the same households weigh (median household kg over factor 0.52,
+    0.51 and 0.77).
+
     **Why national is the default.**  The shipped table is WIDE -- one factor
     column per region PLUS ``mean_cf_nat``, the World Bank's own national
     figure.  Serving that column is transcription; no aggregate is computed

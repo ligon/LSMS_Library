@@ -48,9 +48,18 @@ NOT_CARRIED = {
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
         "the roster carries neither"),
+    "crop_disposition_valuation": (
+        "counts of a crop_disposition(valuation=) call (GH #2015), attached only "
+        "to that table"),
+    "crop_disposition_uses": (
+        "the uses each wave's crop-disposition section asks (GH #2264), attached "
+        "only to crop_disposition"),
     "consumption_harmonised": (
         "the report of consumption(harmonised=True) (GH #2212), written only "
         "on the consumption table; the roster is never harmonised"),
+    "farm_participation": (
+        "screen-question counts, attached only when the table served is "
+        "farm_participation (GH #2211)"),
 }
 
 

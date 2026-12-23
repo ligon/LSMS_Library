@@ -51,6 +51,8 @@ Data Scheme:
     Distance: int
     Affinity: str
   individual_education:
+    # pid: 2018's numind is the roster's s01q00a, so it takes the roster's
+    # composite (GH #2295).
     index: (t, i, pid)
     Educational Attainment: str
   subjective_well_being:
@@ -288,8 +290,9 @@ Data Scheme:
     # Individual 7-day activity (EHCVM cluster; cloned from Niger 2018-19,
     # GAP 3).  One row per individual from the EHCVM 7-day employment module
     # (2018/Data1/s04_me_tgo2018.dta) merged to the s01 roster for age.
-    # GRAIN (t, i, pid); pid = s01q00a (matches household_roster).  EHCVM
-    # records only the three participation DUMMIES (s04q06 farm -> farm_work,
+    # GRAIN (t, i, pid); pid = household_roster's own key, in 2018 the
+    # (grappe, menage, s01q00a) composite by its formatter (GH #2295), in
+    # 2021-22 membres__id.  EHCVM records only the three participation DUMMIES (s04q06 farm -> farm_work,
     # s04q07 own-business -> SOB_work, s04q08 wage -> wage_work) and
     # working_age (roster Age >= 6).  It does NOT record productive-work
     # hours or the WB 7-day industry section code, so farm_hrs / SB_hrs /

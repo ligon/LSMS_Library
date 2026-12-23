@@ -275,13 +275,16 @@ Ethiopia::crop_production::permanent-crop-12-month-window:
         questionnaire section 4; cross-tabulation in
         slurm_logs/isa_backlog_2026-10-21/ethiopia-bundle/
     - text: >-
-        W5 (ESPS-5) follows the W4 design: no W5 questionnaire is held; its
-        section-11 carries the same permanent-crop block (s11q02 "completed
-        production period", s11q03a1 "harvested in last 12 months", s11q04
-        trees) and its section-4 the same flag.  W5's window dates are not
-        known
-      basis: variable-label
-      evidence: sect11_ph_w5 / sect4_pp_w5 variable labels
+        W5 (ESPS-5) asks the same, one cycle later: its section-9 harvest
+        question carries "(for permanent crop harvested between March 10, 2021
+        to March 9, 2022)", its section-11 list and heading the same dates, and
+        its section-4 the same flag ("IS THIS [CROP] A PERMANENT/ TREE CROP?")
+      basis: questionnaire
+      evidence: >-
+        2021-22/Documentation/esps_w5_post_harvest_questionnaire_english_final.xls,
+        sections 9 and 11;
+        esps_w5_post_planting_crop_cut_livestock_questionnaire_english_final.xlsx,
+        section 4; read 2026-12-23
     - text: >-
         the window values are SERVED as recorded and labelled -- not
         rescaled to a season, not dropped.  A user who wants season numbers
