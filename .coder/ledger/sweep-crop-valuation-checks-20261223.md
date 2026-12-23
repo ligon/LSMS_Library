@@ -109,6 +109,15 @@ intelligence").
 - The mutants and the 20-draw Site Q comparison were run before the merge, which changed none of
   the branch's code or test files.
 
+### After the review of `d0639a35d` (code at `061be145c`, n0022, base `d0639a35d`)
+
+- 0 of 575 / 2,411 / 48 / 38 hashes move.  18 of 18 frames equal, with their `attrs` and
+  warnings, for calls without `holdout=` (Mali, Burkina Faso, Ethiopia; each arm its own root).
+- 23 mutants of the holdout refusals, the warning and the `Quantity_kg` key rule: 23 fail a test.
+  With the library's code at `d0639a35d`, 25 of the two files' 59 tests that need no survey
+  data fail.
+- The withheld tenth's counts in the PR body are reproduced, and warn of nothing.
+
 ## §8 PR body
 
 Three additions to how a harvest's uses are valued. Every existing call returns what it did before.
@@ -179,9 +188,10 @@ A use of zero is always worth zero, so it says nothing about prices.
 
 ### Checks
 
-- Default and valued results for Mali, Burkina Faso and Ethiopia are identical to development's, with this branch merged up to `aa96ade8b`.
+- Default and valued results for Mali, Burkina Faso and Ethiopia are identical to development's at `aa96ade8b`, which this branch includes. The changes since the first review left them, their `attrs` and their warnings as they were.
 - Cache hashes moved: 0 of 575 tables, 0 of 2,411 wave tables. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
-- Tests: the four crop-valuation test files, and those covering #2313's units, pass on served data after the merge. Before it, 34 tests failed with the code reverted, and all 31 deliberate breakages were caught, including every one the #2314 review listed.
+- Tests: the crop-valuation test files pass on served data, alone and merged with #2298's branch.
+- Deliberate breakages: all 31 caught in the first round, including every one the #2314 review listed, and all 23 of this round's refusals and warnings.
 
 Ethiopia's `CONTENTS.org` now gives the counts with the World Bank factor table as #2313 left them: 10,639 of 11,342 uses valued in 2021-22, up from 10,621. No other wave moved.
 
