@@ -11,10 +11,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 import math
 from numbers import Real
+import warnings
 
 import numpy as np
 from scipy import sparse
-from scipy.sparse.linalg import splu
+from scipy.sparse.linalg import MatrixRankWarning, splu, spsolve
 from scipy.stats import median_abs_deviation
 
 from .._food_iu import explicit_unit
@@ -117,24 +118,34 @@ def _solve_system(gram, rhs, order, penalties):
     ridge = np.asarray(penalties)
     diagonal = gram.diagonal()[:n]
     tol = np.sqrt(np.finfo(float).eps)
-    weak = np.any((ridge > 0) & (ridge < tol * diagonal))
+    solution = np.empty_like(rhs)
+    if not np.any((ridge > 0) & (ridge < tol * diagonal)):
+        # Preserve ordinary fits exactly. SuperLU can choose different
+        # pivots in its explicit factorization and single-solve paths.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", MatrixRankWarning)
+            try:
+                system = gram[order, :][:, order].tocsc()
+                solution[order] = spsolve(system, rhs[order], permc_spec="NATURAL")
+            except MatrixRankWarning as exc:
+                raise ArithmeticError("Singular constrained unit regression") from exc
+        return solution
+
+    # Normalize the variable diagonals and then the constraint rows.
+    # Otherwise a large penalty can give a multiplier a tiny pivot.
     scale = np.ones_like(rhs)
-    if weak:
-        # Normalize the variable diagonals and then the constraint rows.
-        # Otherwise a *large* penalty can give a multiplier a tiny pivot.
-        np.divide(1., np.sqrt(diagonal), out=scale[:n], where=diagonal > 0)
-        if n < len(rhs):
-            constraints = gram[n:, :n].multiply(scale[:n])
-            scale[n:] = 1. / constraints.max(axis=1).toarray().ravel()
-        gram = gram.multiply(scale).multiply(scale[:, None]).tocsc()
+    np.divide(1., np.sqrt(diagonal), out=scale[:n], where=diagonal > 0)
+    if n < len(rhs):
+        constraints = gram[n:, :n].multiply(scale[:n])
+        scale[n:] = 1. / constraints.max(axis=1).toarray().ravel()
+    gram = gram.multiply(scale).multiply(scale[:, None]).tocsc()
     system = gram[order, :][:, order].tocsc()
     try:
         factor = splu(system, permc_spec="NATURAL")
     except RuntimeError as exc:
         raise ArithmeticError("Singular constrained regression. Check the penalties.") from exc
-    if weak and np.any(np.abs(factor.U.diagonal()) < tol):
+    if np.any(np.abs(factor.U.diagonal()) < tol):
         raise ArithmeticError("Unstable constrained regression. Increase the small penalties.")
-    solution = np.empty_like(rhs)
     solution[order] = factor.solve((scale * rhs)[order])
     return scale * solution
 

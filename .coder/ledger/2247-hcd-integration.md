@@ -97,3 +97,11 @@ cases failed on 97feb904e. The regression tests in
 The expanded selection passed 897 tests, the strict API audit and the
 documentation build. Eleven representative fit IDs at ordinary penalties
 match the preceding head.
+
+At fe7e4124f a direct comparison found last-digit differences in the
+producer coefficients when using explicit sparse LU for ordinary
+penalties. Retain the original `spsolve` path there. Only a penalty
+below sqrt(machine epsilon) relative to its diagonal triggers the
+scaled factorization and pivot check. Reran the 897 tests and checked
+12 more fit IDs on a panel with missing cells across the three selection
+criteria. The IDs match 97feb904e exactly.
