@@ -687,7 +687,7 @@ Measured:
   =ehcvm_prix_bfa2021=) are not geographic.  /Corrected 2026-12-22: "not held"
   is true of that panel entry (6224) only.  Files of both names are held in
   =2021-22/Data/Cross_Section/=, from catalog 6277; see "2026-12-22 -- the
-  2021-22 price file is held" at the end of this file.  Neither is geographic./
+  2021-22 price file is held" below.  Neither is geographic./
 - =s00_me_bfa2021.dta= carries =GPS__Latitude= / =GPS__Longitude= /
   =__Accuracy= / =__Altitude= / =__Timestamp= (« Coordonnées GPS du
   ménage ») -- *0 of 3,227 populated*.  (Mali and Senegal 2021-22 map the
@@ -3624,6 +3624,33 @@ display choice and a defensible size-specific factor are separate decisions.
 No survey rows, lookup payload, or calibration records were opened here.
 
 
+* 2026-12-22 -- the 2021-22 price file is held, from catalog 6277 (GH #2297)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+Two earlier sections ("cluster_features -- GPS by wave" and "EHCVM unit-weight
+table wired") said =ehcvm_prix_bfa2021= is not held for 2021-22.  It is:
+=2021-22/Data/Cross_Section/ehcvm_prix_bfa2021.dta= has a =.dvc= sidecar
+(146,377,411 bytes) and =get_dataframe= reads it, 214,270 rows by 28 columns.  It
+came with the cross-section files (R34, 2026-12-11).
+
+- *Which entry.*  =SOURCE.org= maps =Cross_Section= to catalog 6277
+  (=BFA_2021_EHCVM-2=, held at v01), not to the panel, 6224.  GH #2297 describes
+  the file of the same name that 6224 added in v04; our 6224 holding is v01 and
+  has none.  The row counts are equal, 214,270.  Whether the two files are
+  identical is not checked, because 6224's is not held.
+- *What is in it.*  Region, commune, milieu, month, year, series, product and
+  variety codes and the first reading are filled on every row; =province= on
+  200,989; =codemarche= and =periode_collecte= on 129,662; =unite1= on 84,608.
+  Weights 1-3 are filled on 198,802 / 197,630 / 195,128 rows and prices 1-3 on
+  185,954 / 104,790 / 101,465.  6,779 rows are exact copies of another row.
+- *Before serving it.*  The value labels of =enqueteur= are interviewers' names.
+  Do not serve or quote that column.
+- *Not done.*  No table reads the file, and the price check that "The per-kg rise
+  is method, not prices" wanted has not been run.
+
+=calorie_conversion_wa_2021= is held in the same folder.
+
 * 2026-11-07 — own sold condition, 2018-19 (GH1528)
 The 2018-19 s16c sold answer s16cq16c (16C.16c.Etat du produit) is
 separate from harvest s16cq12c. Its own released dictionary is 1 Epis, 2 Grain,
@@ -6105,30 +6132,3 @@ the row must never be dropped.
 =data_scheme.yml= a country one: every Burkina Faso table re-warms (25 of 25
 existing =_table_cache_hash=, and 25 of 75 =Wave._input_hash=, all 2021-22), and
 no other country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.
-
-* 2026-12-22 -- the 2021-22 price file is held, from catalog 6277 (GH #2297)
-
-Sue (AgW docs owner).  Documentation only; no served value changes.
-
-Two sections above ("cluster_features -- GPS by wave" and "EHCVM unit-weight
-table wired") said =ehcvm_prix_bfa2021= is not held for 2021-22.  It is:
-=2021-22/Data/Cross_Section/ehcvm_prix_bfa2021.dta= has a =.dvc= sidecar
-(146,377,411 bytes) and =get_dataframe= reads it, 214,270 rows by 28 columns.  It
-came with the cross-section files (R34, 2026-12-11).
-
-- *Which entry.*  =SOURCE.org= maps =Cross_Section= to catalog 6277
-  (=BFA_2021_EHCVM-2=, held at v01), not to the panel, 6224.  GH #2297 describes
-  the file of the same name that 6224 added in v04; our 6224 holding is v01 and
-  has none.  The row counts are equal, 214,270.  Whether the two files are
-  identical is not checked, because 6224's is not held.
-- *What is in it.*  Region, commune, milieu, month, year, series, product and
-  variety codes and the first reading are filled on every row; =province= on
-  200,989; =codemarche= and =periode_collecte= on 129,662; =unite1= on 84,608.
-  Weights 1-3 are filled on 198,802 / 197,630 / 195,128 rows and prices 1-3 on
-  185,954 / 104,790 / 101,465.  6,779 rows are exact copies of another row.
-- *Before serving it.*  The value labels of =enqueteur= are interviewers' names.
-  Do not serve or quote that column.
-- *Not done.*  No table reads the file, and the price check that "The per-kg rise
-  is method, not prices" wanted has not been run.
-
-=calorie_conversion_wa_2021= is held in the same folder.
