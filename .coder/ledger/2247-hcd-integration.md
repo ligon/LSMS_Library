@@ -113,3 +113,32 @@ controls of [Q-S2-1](sweep-crop-kg-step2-20261222.md) from PR 2288.
 The integration keeps the purchase checks in
 `test_gh2016_metrology_provenance.py` and the crop checks in
 `test_gh2210_metrology_sales.py` independent.
+
+### Independent review of 468ba2a3e
+
+Two new failures reproduced on the branch containing PR 2288. Git and
+ripgrep traced the callers through `fit_food`, `estimate` and `Hierarchy.fit`.
+Neither CD supplier enters the hierarchical regression or its folds.
+
+- `_solve_system` (§§2–4). In three periods, two with observed package
+  contrasts and one with a basket alone, row order changed a price from
+  6.03 to 2.83 at a time penalty of 1e-16. Both fits passed the pivot
+  check. Avoid enlarging uninformative columns and use the sparse LU
+  factors to estimate the condition number as well. All 120 orders now
+  reject this split and the earlier confounded split at 1e-16. All
+  reproduce the respective prices or equivalents at 0.1. Reversing
+  1,946 other synthetic unbalanced panels with a 1e-16 penalty gave the
+  same decision in both orders. Of these, 756 fits succeeded, with
+  maximum absolute log difference below 1.5e-12.
+- `_dimensions`, `index_dimension_votes` and `Hierarchy.fit` (§§2–5).
+  Under automatic dimensions an assigned package can lose its last
+  eligible voter in a fold. Check the training groups in the same
+  dimension cell, including purchases in other currencies. Prices
+  remain separate across currencies. In the two-household regression
+  only four reports qualify, the candidate scores tie and the first
+  wins. The same data with an explicit kg dimension keep all six
+  relative comparisons and choose the spatial specification.
+
+The six new test cases include the two orderings of the price example
+and comparisons with explicit outer refits. Four failed before the
+correction. All six pass together with the earlier review cases.

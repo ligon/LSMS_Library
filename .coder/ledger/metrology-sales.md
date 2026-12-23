@@ -106,6 +106,13 @@ in `test_joint_keeps_sale_training_separate_from_validation` check
 provenance against sale-only CD, the fitted count, each report's status
 and the number of check ratios. Only purchases enter the tuning scores.
 
+The same `_dimension_keys` define the joint vote and the groups tracked
+for cross-validation (§4). A sale in a later period supplies a dimension
+for the buyer only if that seller remains in training. A separate-stage
+test loses two of six relative comparisons when the only metric sale
+belongs to a held household. An independent seller or an explicit target
+retains all six. None of the three fits has a retail price anchor.
+
 A sensitivity check for GH 2203 uses the two sale rows among the 49
 Niger harvest-to-date records. The flag applies to harvest quantity.
 There are 1,401 matched sales with those rows and 1,399 without them.
