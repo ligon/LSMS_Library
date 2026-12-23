@@ -28,8 +28,9 @@ served yet.
 
 `market_prices` has no cluster, because the file names none. To put a price beside
 a household, summarise the prices by `Region` and `Rural` yourself and join
-on those two. `market=` raises an error, as there is no household or cluster
-to look a market up for.
+on those two. `market=` cannot be used, as there is no household or cluster to
+look a market up for: `Country` raises an error, and `Feature` drops the country
+with a warning.
 
 ## The table
 

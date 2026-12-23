@@ -188,7 +188,17 @@ class TestDelivered:
         said = [str(w.message) for w in caught
                 if issubclass(w.category, quantity_audit.QuantityImplausibleWarning)]
         assert len(said) == 1 and '7 of 175,352' in said[0]
+        assert 'same wave, unit and item' in said[0] and 'recorded unit' in said[0]
         assert df['Price'].max() == 40_000_000
+
+    def test_strict_lever_and_market_through_feature(self, served, monkeypatch):
+        with pytest.warns(UserWarning, match="market='Region' needs a household"):
+            assert ll.Feature('market_prices')(['Mali'], market='Region').empty
+        monkeypatch.setenv('LSMS_QUANTITY_STRICT', '1')
+        with pytest.raises(quantity_audit.QuantityImplausibleError):
+            ll.Country('Mali').market_prices()
+        with pytest.warns(UserWarning, match='QuantityImplausibleError'):
+            assert ll.Feature('market_prices')(['Mali']).empty
 
     def test_wave_and_feature(self, served):
         """`Country[wave]` still names the item level `i`: map_index's rename for tables

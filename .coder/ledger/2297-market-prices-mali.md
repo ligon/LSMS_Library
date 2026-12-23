@@ -42,6 +42,8 @@ its own, Mali first. The shape must take Burkina Faso 2021-22 later. Burkina is 
 - No `i`, no `v`. `map_index` renames `j` to `i` on such a frame. The Country path renames it
   back (`_normalize_dataframe_index`); a `Country[wave]` read does not. A fix in
   `Wave.__getattr__` was written, measured and taken out: it moves 575 of 575 table hashes.
+- Because the items sit under `i` at that point, the build's `id_walk` runs over product labels. It
+  renames none: no label is a household id. `test_labels` compares every `u` and the food `j`.
 - Mali's Makefile is digest-pinned (`Independent Wave Leaves`), so the table takes the YAML path.
 - Year, month and week are integers, not calendar columns (`CALENDAR_TABLES` is unchanged).
 - Privacy: the hook accepts exactly the twelve known columns. The error counts an extra column and does
