@@ -1,4 +1,4 @@
-# Prior-Art Ledger — Malawi 2016-17: an age for the people first asked at Visit 2
+# Prior-Art Ledger — Malawi 2016-17: an age for the panel people with no Visit 1 age
 
 **Search tier used:** ripgrep + git (no GitNexus index here).
 
@@ -9,7 +9,8 @@ found in the review of PR #2330, GH #2023). A stated age is never changed. Only 
 ## §2 What the definitions say
 - `CONTENTS.org`, "Answered activities and the age threshold": `working_age` tests raw `hh_b05a >= 5`; 934 panel people have it blank. Unchanged here.
 - `CONTENTS.org`, 2024-25 roster entry: do not impute the two missing IHS6 ages. They have no birth date, so this rule would not reach them.
-- The panel asks the age at both visits: `hh_b05a` "Visit1", `hh_b06_3a` "Visit2" (Stata labels). The 934 were not asked at Visit 1. New to the notes.
+- The panel asks the age at both visits: `hh_b05a` "Visit1", `hh_b06_3a` "Visit2" (Stata labels). Of the 934, 658 had one
+  combined visit and 188 were new at Visit 2; the other 88 are unexplained (labels and counts only, the panel household form is not held). New to the notes.
 
 ## §3 Existing machinery
 | symbol | where | use |
@@ -19,7 +20,8 @@ found in the review of PR #2330, GH #2023). A stated age is never changed. Only 
 | `Derivation` | registry | not used: no other age from a birth date carries a key (same choice in `sweep-infant-ages-20261223`) |
 
 ## §4 Measurements
-Cold builds, one private root per arm: development `48f00fa28` against `1b742b570`. Later commits change tests and documents only.
+Cold builds, one private root per arm: development `48f00fa28` against `1b742b570`. A later commit renames one
+  helper and rewords comments; the roster and `household_characteristics` were rebuilt cold there and are identical.
 
 - 27 tables. 25 are frame-equal, dtypes included. `household_roster`: 324,998 rows in the same order; 934 ages go from missing to a value, nothing else moves.
 - `household_characteristics`: 71,749 to 71,914 rows. 165 households gained (646 people), 208 grew (274 people), none lost or shrank; 920 people in all.

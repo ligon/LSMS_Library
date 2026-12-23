@@ -181,12 +181,12 @@ def interview_date(df):
     return parsed_interview_dates(df, '2016-17', panel_visit=True, sentinels=('##N/A##',))
 
 
-# --- household_roster: an age for the people first asked at Visit 2 ---------
+# --- household_roster: an age for the people with no Visit 1 age ------------
 
 _MONTHS = {name.upper(): number for number, name in enumerate(calendar.month_name) if name}
 
 
-def _birth_month(value):
+def _month_number(value):
     """Month of birth, 1 to 12, from its label or code; None if not recorded."""
     if pd.isna(value):
         return None
@@ -202,10 +202,10 @@ def _age_at_visit(month, year, visit):
     """Completed years on the visit date, or NaN.
 
     ``age_handler`` puts the unrecorded day of birth on the 15th.  A baby born in
-    the month of the visit is 0.  Without a usable month, year and visit date
-    there is no age: neither a nominal year nor the birth year alone is used.
+    the month of the visit is 0, also when the visit was before the 15th.  Without
+    a usable month, year and visit date there is no age: there is no nominal year.
     """
-    month = _birth_month(month)
+    month = _month_number(month)
     if month is None or pd.isna(year) or pd.isna(visit):
         return np.nan
     return np.floor(_tools.age_handler(m=month, y=year, interview_date=visit,
@@ -215,10 +215,10 @@ def _age_at_visit(month, year, visit):
 def household_roster(df):
     """Fill a blank age from the birth date at Visit 2; never touch a stated one.
 
-    ``hh_b05a`` is the panel's Visit 1 age.  It is blank for everyone in a
-    combined-visit household and for people added at Visit 2.  Visit 2 asked the
-    age again (``hh_b06_3a``), which this wave does not serve; CONTENTS.org,
-    2026-12-23, compares the two.
+    ``hh_b05a`` is the panel's Visit 1 age.  The people without one are mostly in
+    households with a single, combined visit, or new at Visit 2.  They have a Visit 2
+    age (``hh_b06_3a``), which this wave does not serve; CONTENTS.org, 2026-12-23,
+    compares the two.
     """
     helpers = ['_birth_month', '_birth_year', '_visit2']
     # A misspelled variable in a two-file block arrives as a column of NaN.

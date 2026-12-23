@@ -1,4 +1,4 @@
-"""Malawi 2016-17: people the panel first asked at Visit 2 have an age (GH #2023).
+"""Malawi 2016-17: panel people with no Visit 1 age have an age (GH #2023).
 
 ``hh_b05a`` is the Visit 1 age.  Where it is blank and the month and year of birth are
 recorded, the roster serves the completed years at the household's Visit 2 date.  A

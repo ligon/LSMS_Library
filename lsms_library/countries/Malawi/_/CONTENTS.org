@@ -398,22 +398,24 @@ The longstanding updated-ID coverage warning remains.
 Sorted row and schema fingerprints are unchanged for 260,612 earlier roster rows and the full 71,954-row sample.
 The whole-wave YAML and mapping hashes move all 22 registered Malawi country fingerprints and no earlier-wave fingerprints.
 
-* 2026-12-23 -- 2016-17 roster: an age for the 934 people the panel first asked at Visit 2 (GH #2023)
+* 2026-12-23 -- 2016-17 roster: an age for the 934 panel people with no Visit 1 age (GH #2023)
 
 *Idiosyncrasy: the IHPS panel asks the age twice.*  In =Panel/hh_mod_b_16.dta=
 =hh_b05a= is "How old is [NAME] (year)? Visit1" and =hh_b06_3a= is "How old is
 [NAME] (year)? Visit2".  We serve =hh_b05a=.  It is blank for 934 of 12,266 panel
-people, because Visit 1 did not ask about them: 658 are in households interviewed
-in one combined visit (=interview_status= 3 and 4, which have a Visit 2 date and no
-Visit 1 date), and 276 are in households visited twice, 188 of them new at Visit 2.
-The blank is not a refusal, and it does not mean the person has left.  All 934
-have a month and year of birth, a Visit 2 date and a Visit 2 age.
+people.  658 are in households interviewed in one combined visit (=interview_status=
+3 and 4, which have a Visit 2 date and no Visit 1 date), and 188 were new at Visit 2
+of a household visited twice.  That leaves 88 in twice-visited households, marked
+"stayed" (83) or "left permanently" (5); nothing we found explains their blank.
+This is read from the variable labels and the counts: we do not hold the panel's
+household form.  All 934 have a month and year of birth, a Visit 2 date and a Visit 2
+age.
 
 *What is served* (maintainer's decision, 2026-12-23).  Where =hh_b05a= is blank, =Age= is
 the completed years between the month and year of birth (=hh_b06a=, =hh_b06b=) and
 the household's own Visit 2 date (=interviewdate_v2=).  The day of birth is not
-recorded, so it is taken as the 15th.  Nothing is worked out from the year alone or
-from a nominal 2016.  A stated age is never changed.  116 of the 934 are 0.  Like
+recorded, so it is taken as the 15th; a baby born in the month of the visit is 0.
+No nominal 2016 is used.  A stated age is never changed.  116 of the 934 are 0.  Like
 other ages worked out from a birth date, these carry no =Derivation= key.
 
 *How good it is.*  For the 11,332 panel people with a Visit 1 age, the birth date at
