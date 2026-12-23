@@ -58,6 +58,27 @@ def price(f):
     return f.prices().price.item()
 
 
+@pytest.mark.parametrize("validate", [False, True])
+def test_hcd_keeps_training_overrides_separate_from_tuning_and_holdout(validate):
+    rows = reports([("a", 1e4, MEDIAN), ("h", 7., MEDIAN)])
+    held = pd.Series(rows.index.get_level_values("i") == "h", index=rows.index)
+    fitted = ll.Metrology.hierarchical_capeau_dercon(
+        rows, unit="kg", currency="XOF", holdout=held,
+        eligible=pd.Series(True, index=rows.index), validate_non_donors=validate,
+        penalties=[(None, None), (1., 1.)], folds=2)
+    opts = fitted.manifest["options"]
+    assert opts["observations"] == 3
+    selection, = opts["selection"]
+    assert selection["reports"] == (3 if validate else 2)
+    if not validate:
+        # Predict a from b alone. Both reports of a train the prediction of b.
+        expected = (np.log(125 / 80) + np.log(np.sqrt(80 * 1e4) / 125)) / 2
+        assert selection["scores"][0]["mae"] == pytest.approx(expected)
+    checks = fitted.measurements("food_acquired", role="acquisition")
+    assert checks.evaluation.eq("held_out").sum() == (2 if validate else 1)
+    assert checks.check_ratio.notna().sum() == (2 if validate else 1)
+
+
 def test_a_frame_with_no_such_purchase_is_fit_as_before():
     f = fit(reports())
     assert f.manifest["options"]["observations"] == 2

@@ -346,7 +346,7 @@ class Metrology:
                       period=None, form="as_reported", stage="retail",
                       scopes=None, eligible=None, holdout=None, groups=None,
                       validate_non_donors=False):
-        """Fit equation (8) to purchases and attach the original food reports.
+        """Fit Capéau–Dercon (CD) equation (8) and attach the original food reports.
 
         Pass a native food_acquired frame. By default a local unit takes
         the dimension of eligible metric purchases of that good, form and
@@ -453,6 +453,74 @@ class Metrology:
                          market=market, period=period, form=form, stage=stage,
                          scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
                          validate_non_donors=validate_non_donors)
+
+    @staticmethod
+    def hierarchical_capeau_dercon(food, *, penalties, hierarchy=(), folds=5,
+                                   criterion="metric_prices", loss="mae",
+                                   unit=None, country=None, currency=None, market=None,
+                                   period=None, form="as_reported", stage="retail",
+                                   eligible=None, holdout=None, groups=None,
+                                   validate_non_donors=False,
+                                   sales=None, sale_targets=None, sale_gap=None):
+        """Fit Hierarchical Capéau–Dercon (HCD) with unrestricted local prices.
+
+        HCD partially pools unit equivalents across places and periods.
+
+        Use the same native reports, market, period and dependency groups as
+        in ``capeau_dercon``. List intermediate index levels or columns from
+        broad to narrow in ``hierarchy``, e.g. ``("region", "district")``.
+        Country and the chosen market are implicit. Use stable market IDs.
+        The same purchase exclusions apply as in CD. An ``eligible`` override
+        controls training. Only ``validate_non_donors=True`` allows flagged
+        reports as targets during tuning or in the final holdout.
+
+        Supply a list of (space, time) ridge penalty pairs. Space applies
+        below country and time at every level. Use a positive number for
+        all levels, a sequence from broad to narrow, or None to omit a
+        deviation. For example, ``penalties=[(1., None), (1., 4.)]``
+        compares stable packages to packages with time deviations.
+
+        A single pair fixes the model. With several, grouped cross-validation
+        selects per block using held-out log prices from stated metric
+        sizes. Use ``criterion="masked_prices"`` to withhold every metric
+        buyer in selected cells and score one log price per cell, or
+        ``criterion="unit_contrasts"`` for relative unit values within cells.
+        Minimize mean absolute log error (mae), mean squared log error
+        (mse), median absolute log error (medae) or median absolute
+        deviation around the median log error (mad).
+        MAD alone ignores systematic bias. The first pair wins ties and
+        is the fallback without scorable observations.
+        See ``manifest["options"]["selection"]`` for support and scores.
+        Inferred sizes are price equivalents. Fitted standard errors
+        are unavailable. Defined units keep their exact factors.
+
+        Optionally pass a crop_production frame as ``sales`` with
+        Quantity_sold and Value_sold, and a ``sale_targets`` frame with
+        the identical index. As in ``capeau_dercon_sales``, a missing
+        Unit_sold may use the harvest record's unit. The crosswalk's
+        eligible mask overrides the sale donor rule for training only.
+        ``validate_non_donors`` controls validation for both roles.
+        Only purchases contribute to the tuning scores.
+        Explicitly match good, form and u to the food vocabulary.
+        Optional columns are eligible, holdout and period.
+        Include period and unit when the corresponding food argument
+        is a Series, and group for custom food groups. Sales and purchases
+        use the same market and hierarchy fields. Keep the retail food stage.
+
+        With sales, ``sale_gap="separate"`` (default) shares unit effects
+        but estimates a free producer price. Use ``"constant"`` for one
+        producer log price difference per block, or a (space, time)
+        penalty pair to allow deviations from it. An unidentified gap
+        falls back to separate prices. Holdouts span both roles.
+        """
+        from ._fit_food import fit_food
+        pooling = dict(penalties=penalties, folds=folds, criterion=criterion, loss=loss)
+        return fit_food(food, unit=unit, country=country, currency=currency,
+                        market=market, period=period, form=form, stage=stage,
+                        scopes=None, eligible=eligible, holdout=holdout, groups=groups,
+                        validate_non_donors=validate_non_donors,
+                        hierarchy=hierarchy, pooling=pooling, sales=sales,
+                        sale_targets=sale_targets, sale_gap=sale_gap)
 
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView

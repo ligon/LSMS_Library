@@ -391,6 +391,67 @@ reduce the string column). The same holds for the roster:
 `household_characteristics` carries `household_roster`'s summary, labelled
 `'in': 'household_roster'` (ruling 2026-12-11, A8; GH #1939).
 
+**A cached table built from other cached tables points at them too** (GH
+#2182). A country declares such a table under `Cache Dependencies` in its
+`data_scheme.yml`; today only Uganda does, with `income: [earnings,
+enterprise_income]`. On every read, `_finalize_result` attaches the table's own
+summary first. It then reads each dependency through the API, for the waves
+the frame serves, and adds every key that dependency's frame reports, with its
+count and `'in'` naming the dependency
+(`country._point_at_upstream_derivations`). It merges key by key. The table's
+own entry wins a key both sides list, and the table gets no `Derivation`
+column:
+
+```python
+inc = ll.Country('Uganda').income(waves=['2019-20'])
+'Derivation' in inc.columns       # False
+inc.attrs['derivations']['Uganda']
+# {'Uganda::earnings::gate-zero':          {'rows': 1764, 'columns': ['Earnings'], 'in': 'earnings'},
+#  'Uganda::earnings::set-rate-estimate':  {'rows': 862,  'columns': ['Earnings'], 'in': 'earnings'},
+#  'Uganda::earnings::partial-sum':        {'rows': 48,   'columns': ['Earnings'], 'in': 'earnings'},
+#  'Uganda::earnings::unrecorded-dropped': {'rows': 0,    'columns': [],           'in': 'earnings'}}
+```
+
+The counts are rows of the dependency, not of the table. Uganda's `income.py`
+drops a household whose total is zero, so only 594 of those 1,764 gate-zero
+`earnings` rows have an `income` row (`Uganda/_/CONTENTS.org`).
+
+**`rows: None` means unread; `rows: 0` means read, and none.** If a dependency
+cannot be read, the table is still served. The dependency's registered keys
+are still listed, each with `rows: None` and `'in'` set, so the failure cannot
+look like "nothing here is derived". A `DerivationPointerWarning` (a
+`UserWarning`; `from lsms_library.country import DerivationPointerWarning`)
+names the exception.
+
+The failure is remembered for the life of the process, so a repeat call does
+not pay for it again. It warns again, saying the failure is remembered, and
+lists the keys unread. Python's default filter shows an identical warning once
+per location, so later identical warnings may be silent; `attrs` still says
+`None`. A different wave request, data root, config root,
+`assume_cache_fresh` or `LSMS_*` setting tries the read again. Nothing else
+does, not even a later successful read of the dependency itself, short of a
+new process. `None` passes
+through `Feature()`'s re-attach, JSON and `to_parquet`'s `attrs` round trip
+unchanged; code that sums `rows` must skip it.
+
+What the pointer costs is one dependency read per call:
+- about 0.5-0.7 s on a warm Uganda `income()`;
+- with `LSMS_NO_CACHE=1`, a second rebuild of each dependency (about
+  double the call);
+- when a dependency's parquet is missing, the cost of rebuilding it, or the
+  cost of failing to.
+
+Two rules matter to the next country that declares `Cache Dependencies`:
+
+- **The frame's `t` values are passed as `waves=`**, so they must be
+  `Country.waves` labels. A NaN `t` is not requested. A frame with no `t` reads
+  every wave.
+- **When two dependencies list the same key, the first dependency's entry is
+  kept.** An unread entry gives way to a later count. A chain works: a
+  dependency that itself declares dependencies contributes its own pointer
+  entries, with their own `'in'`. A dependency reached by two paths is read
+  twice.
+
 **A derivation already visible in the frame is exempt.** The column is a signal
 only if it is rare. An index value that changes the vocabulary (`u = 'Value'`,
 which says in the vocabulary that `Quantity` is a currency amount) or a per-row
