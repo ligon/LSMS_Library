@@ -3,8 +3,9 @@ Wave: 2015-16
 
 # cluster_features (GH #323 site 4).  Both sources are HOUSEHOLD-grain, so
 # they are merged on the household id (1:1) and reduced to the (t, v) EA grain
-# by Wave.cluster_features' existing GH #161 collapse -- mean() for
-# Latitude/Longitude (the cluster centroid), first() for Region/District/Rural.
+# by Wave.cluster_features' existing GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
 # That is why `i` is in `final_index`: the collapse only fires when `i` is an
 # index level.
 #
