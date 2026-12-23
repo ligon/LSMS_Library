@@ -68,6 +68,7 @@ nav:
       - Country: guide/country.md
       - Data Methods & Kwargs: guide/data-methods.md
       - Recall Windows & Periods: guide/recall.md
+      - Consumption Aggregates: guide/consumption.md
       - Feature: guide/feature.md
       - Prices and international units: guide/metrology.md
       - Caching: guide/caching.md
@@ -76,6 +77,7 @@ nav:
       - Population Record: guide/population.md
       - Derived Values: guide/derivations.md
       - Label Selection: guide/label-selection.md
+      - Missing-Value Codes: guide/missing-codes.md
   - API Reference:
       - Country: api/country.md
       - Wave: api/wave.md

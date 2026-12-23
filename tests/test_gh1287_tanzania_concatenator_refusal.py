@@ -18,17 +18,19 @@ from lsms_library import Country, local_tools
 from lsms_library.paths import countries_root
 
 SOURCE = countries_root() / 'Tanzania'
-MODERN = ['crop_production', 'livestock', 'people_last7days', 'plot_features',
+MODERN = ['livestock', 'people_last7days',
           'plot_inputs', 'plot_labor', 'community_cluster_xwalk']
 MULTI = ['anthropometry', 'individual_education', 'food_coping',
          'life_satisfaction', 'shocks']
-TABLES = MODERN + MULTI
+# GH #2097: every folder, one read each (no relative-path fallback).
+EVERY = ['plot_features', 'crop_production']
+TABLES = MODERN + MULTI + EVERY
 FOLDERS = ['2008-15', '2019-20', '2020-21']
 ROUNDS = ['2008-09', '2010-11', '2012-13', '2014-15']
 
 
 def folders(table):
-    return FOLDERS if table in MULTI else FOLDERS[1:]
+    return FOLDERS if table in MULTI or table in EVERY else FOLDERS[1:]
 
 
 def frame(table, folder):
@@ -38,7 +40,7 @@ def frame(table, folder):
     keys = {'anthropometry': ['pid'], 'individual_education': ['pid'],
             'food_coping': ['Strategy'], 'life_satisfaction': ['Domain'],
             'shocks': ['Shock'], 'plot_inputs': ['plot_id','input','crop','u'],
-            'plot_features': ['plot_id'], 'crop_production': ['plot_id','j','production_obs'],
+            'plot_features': ['plot_id','season'], 'crop_production': ['plot_id','j','season','production_obs'],
             'plot_labor': ['plot_id','source'], 'livestock': ['animal'],
             'people_last7days': ['pid'], 'community_cluster_xwalk': []}[table]
     hh = 'v' if table == 'community_cluster_xwalk' else 'i'

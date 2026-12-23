@@ -3,6 +3,11 @@
 The actual registry and Makefile select the builder. Synthetic native writes
 exercise the shipped Wave read/audit path without requiring microdata.
 Held-source raw/public/Feature and fresh-process checks are separate evidence.
+
+Since GH #2152 (U13) every Uganda wave has a native crop builder, 2005-06's on
+Farm-level rows.  The barren-wave cases (a declared wave with no native
+builder) run on a copy of Uganda's config tree with that one script removed,
+which is the configuration they were written against.
 """
 from __future__ import annotations
 
@@ -15,17 +20,18 @@ import pytest
 
 import lsms_library.country as C
 from lsms_library import local_tools as lt
-from lsms_library.paths import data_root
+from lsms_library.paths import countries_root, data_root
 
 
 needs_make = pytest.mark.skipif(shutil.which('make') is None,
                                 reason='GNU make not on PATH')
 SUPPORTED = '2018-19'
-BARREN = '2005-06'
+BARREN = '2005-06'   # barren only in the `barren_tree` copy (GH #2152)
 NATIVE_INDEX = ['t', 'i', 'plot_id', 'j', 'u', 'condition', 'season',
                 'production_obs']
 NATIVE_COLUMNS = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-                  'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor']
+                  'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
+                  'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
 
 
 @needs_make
@@ -34,19 +40,45 @@ def test_uganda_crop_has_no_country_builder():
         'crop_production') is False
 
 
-@needs_make
-def test_direct_make_crop_target_builds_native_waves_only(tmp_path):
+@pytest.fixture
+def barren_tree(tmp_path, monkeypatch):
+    """Uganda's config tree without 2005-06's crop script (pre-GH #2152)."""
+    root = tmp_path / 'countries'
+    shutil.copytree(countries_root() / 'Uganda', root / 'Uganda',
+                    ignore=shutil.ignore_patterns('*.parquet', '__pycache__'))
+    (root / 'Uganda' / BARREN / '_' / 'crop_production.py').unlink()
+    monkeypatch.setenv('LSMS_COUNTRIES_ROOT', str(root))
+    countries_root.cache_clear()
+    yield root
+    countries_root.cache_clear()
+
+
+def _make_crop_scripts(tmp_path):
     c = C.Country('Uganda', preload_panel_ids=False)
     result = subprocess.run(
         ['make', '-n', f'LSMS_DATA_ROOT={tmp_path / "data"}', 'crop_production'],
         cwd=c.file_path / '_', capture_output=True, text=True, check=True)
     lines = [line for line in result.stdout.splitlines()
              if 'python ./crop_production.py' in line]
-    assert len(lines) == 7
-    assert all(f'../{w}/_' in result.stdout for w in c.waves if w != BARREN)
-    assert f'../{BARREN}/_' not in result.stdout
     assert 'var/crop_production.parquet' not in result.stdout
     assert not (tmp_path / 'data').exists()
+    return c, result.stdout, lines
+
+
+@needs_make
+def test_direct_make_crop_target_builds_every_native_wave(tmp_path):
+    c, stdout, lines = _make_crop_scripts(tmp_path)
+    assert len(lines) == len(c.waves) == 8
+    assert all(f'../{w}/_' in stdout for w in c.waves)
+
+
+@needs_make
+def test_direct_make_crop_target_builds_native_waves_only(barren_tree, tmp_path):
+    c, stdout, lines = _make_crop_scripts(tmp_path)
+    assert c.file_path == barren_tree / 'Uganda'
+    assert len(lines) == 7
+    assert all(f'../{w}/_' in stdout for w in c.waves if w != BARREN)
+    assert f'../{BARREN}/_' not in stdout
 
 
 @pytest.fixture
@@ -59,7 +91,8 @@ def native_crop(tmp_path, monkeypatch):
 
     def write_native(cwd, relative, *, force=False):
         wave = Path(relative).parts[0]
-        assert wave != BARREN
+        assert (C.Country('Uganda', preload_panel_ids=False).file_path
+                / wave / '_' / 'crop_production.py').exists()
         built.append(wave)
         frame = pd.DataFrame({
             't': [wave] * 3, 'i': ['raw-house'] * 3,
@@ -73,8 +106,12 @@ def native_crop(tmp_path, monkeypatch):
             'Unit_sold': pd.array(['Kg', 'Kg', None], dtype='string'),
             'Condition_sold': pd.array(['fresh', 'fresh', None], dtype='string'),
             'harvest_month': pd.array([6, 6, None], dtype='Int64'),
+            'harvest_year': pd.array([2018, 2018, None], dtype='Int64'),
             'intercropped': pd.array([False, False, None], dtype='boolean'),
             'KgFactor': [1.0, 1.0, 1.0],
+            'KgFactor_sold': pd.array([None, None, None], dtype='Float64'),
+            'KgFactor_raw': pd.array([None, None, None], dtype='Float64'),
+            'harvest_status': pd.array(['mature', 'mature', None], dtype='string'),
         }).set_index(NATIVE_INDEX)
         assert list(frame.columns) == NATIVE_COLUMNS
         frame.attrs['transport_marker'] = {'flag': True, 'integer': 1}
@@ -161,7 +198,8 @@ def test_supported_cold_subset_keeps_native_observations_and_audit(
 
 @needs_make
 @pytest.mark.parametrize('backend', ['dvc', 'make'])
-def test_barren_cold_subset_never_populates_crop_cache(native_crop, monkeypatch, backend):
+def test_barren_cold_subset_never_populates_crop_cache(barren_tree, native_crop, monkeypatch,
+                                                       backend):
     monkeypatch.setenv('LSMS_BUILD_BACKEND', backend)
     country, built, var = native_crop
     out = country().crop_production(waves=[BARREN], currency=None)
@@ -171,7 +209,8 @@ def test_barren_cold_subset_never_populates_crop_cache(native_crop, monkeypatch,
 
 @needs_make
 @pytest.mark.parametrize('backend', ['dvc', 'make'])
-def test_alternating_requests_keep_raw_coverage_true(native_crop, monkeypatch, backend):
+def test_alternating_requests_keep_raw_coverage_true(barren_tree, native_crop, monkeypatch,
+                                                     backend):
     monkeypatch.setenv('LSMS_BUILD_BACKEND', backend)
     country, built, var = native_crop
     country().crop_production(waves=[SUPPORTED], currency=None)
@@ -186,7 +225,14 @@ def test_alternating_requests_keep_raw_coverage_true(native_crop, monkeypatch, b
     subset = country().crop_production(waves=[SUPPORTED], currency=None)
     assert len(subset) == 3 and _waves(subset) == {SUPPORTED}
     assert country().crop_production(waves=[BARREN], currency=None).empty
-    if backend == 'dvc':
+    if backend == 'dvc' and C._no_cache():
+        # Under LSMS_NO_CACHE (`make test-full`) the coverage manifest is not
+        # consulted, and the subset build rewrites var/ with its own coverage
+        # by design (AGENTS.md, GH #891 caveat; PR #2225 round-2 review).  What
+        # must stay true is the manifest: it names what the parquet was built from.
+        assert lt.read_parquet_cache_waves(var) == [SUPPORTED]
+        assert _waves(pd.read_parquet(var)) == {SUPPORTED}
+    elif backend == 'dvc':
         assert var.read_bytes() == before
         assert len(pd.read_parquet(var)) == 21
         assert lt.read_parquet_cache_waves(var) == country().waves
@@ -196,9 +242,21 @@ def test_alternating_requests_keep_raw_coverage_true(native_crop, monkeypatch, b
 
 @needs_make
 @pytest.mark.parametrize('backend', ['dvc', 'make'])
+def test_every_wave_is_native_since_2152(native_crop, monkeypatch, backend):
+    monkeypatch.setenv('LSMS_BUILD_BACKEND', backend)
+    country, built, var = native_crop
+    full = country().crop_production(currency=None)
+    assert sorted(built) == country().waves
+    assert len(full) == 24 and _waves(full) == set(country().waves)
+    lone = country().crop_production(waves=[BARREN], currency=None)
+    assert len(lone) == 3 and _waves(lone) == {BARREN}
+
+
+@needs_make
+@pytest.mark.parametrize('backend', ['dvc', 'make'])
 @pytest.mark.parametrize('prior', ['cold', 'supported', 'all'])
 def test_barren_crop_order_matches_native_declaration_without_cache_writes(
-        native_crop, monkeypatch, backend, prior):
+        barren_tree, native_crop, monkeypatch, backend, prior):
     monkeypatch.setenv('LSMS_BUILD_BACKEND', backend)
     country, built, var = native_crop
     if prior != 'cold':

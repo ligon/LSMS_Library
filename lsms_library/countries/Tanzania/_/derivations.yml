@@ -129,21 +129,30 @@ Tanzania::sample::split-off-parent-cluster:
 # GH #1457 (bulk ruling 2026-11-04, extending #843 option (d)).  Own module because
 # tests/test_gh905_tanzania_signed_sums.py pins tanzania.py's digest.
 Tanzania::crop_production::hh-crop-sale-single-row:
-  waves: ['2019-20', '2020-21']
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
   columns: [Quantity_sold, Value_sold, Unit_sold]
   rule: >-
-    AG_SEC_5A / 7A / 7B record a sale per household and crop code, with no plot, each
-    asking about one harvest module (5A -> 4A, 7A -> 6A, 7B -> 6B).  A sale is a record
-    with a positive quantity or value.  Where the code is on exactly one plot of that
-    module the sale is served on that row, as recorded, and the row carries this key.
+    AG_SEC_5A / 5B / 7A / 7B record a sale per household and crop code, with no plot, each
+    asking about one harvest module (5A -> 4A, 5B -> 4B, 7A -> 6A, 7B -> 6B).  A sale is
+    a record with a positive quantity or value.  Where the code is on exactly one plot of
+    that module the sale is served on that row, as recorded, and the row carries this key.
     What is derived is the ATTACHMENT, not the numbers.  Any other sale is served on ONE
-    row with plot_id = 'Farm-level', production_obs = 'reported:<5A|7A|7B>:<crop code>',
-    no Quantity or u, and no key, because its index value discloses it.  No sale is
-    split, summed or dropped.  Unit_sold is the instrument's kg on any row with a sold
-    quantity: the sale variables are labelled in kg.
+    row with plot_id = 'Farm-level', production_obs = 'reported:<5A|5B|7A|7B>:<crop
+    code>', no Quantity or u, and no key, because its index value discloses it.  No sale
+    is split, summed or dropped.  Unit_sold is the instrument's kg on any row with a sold
+    quantity: the sale variables are labelled in kg.  The original releases of NPS rounds
+    1-4 (2008-09 to 2014-15) repeat records, so there "one plot" is one RECORD: a sale
+    attaches only where its code has exactly one record in the harvest module and the
+    household records the code once in the sale module; a repeated sale record keeps its
+    own Farm-level row, suffixed /row:<n> (GH #2097, decision D5).  In 2019-20 and
+    2020-21 a record is a plot and nothing repeats, so the two readings agree there.  The
+    long rains and tree crops of 2019-20 / 2020-21 are attached by
+    _hh_crop_sales.derive_hh_crop_sale_attachment; the original rounds and the modern
+    short rains (5B, from 2026-12-22) by tanzania_nps_crops.assemble.
   function: lsms_library.countries.Tanzania._._hh_crop_sales:derive_hh_crop_sale_attachment
-  inputs: lsms_library.countries.Tanzania._._hh_crop_sales:inputs_hh_crop_sale_single_row
-  raw_variables: [ag5a_02, ag5a_03, ag7a_03, ag7a_04, ag7b_03, ag7b_04, cropid]
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_crops:inputs_hh_crop_sale_single_row
+  raw_variables: [ag5a_02, ag5a_03, ag5b_02, ag5b_03, ag7a_03, ag7a_04, ag7b_03, ag7b_04,
+                  cropid, s5aq2, s5aq3, s5bq2, s5bq3, s7aq3, s7aq4, s7bq3, s7bq4, zaocode]
   assumptions:
     - text: >-
         each sale module asks the sale once per crop code, with no plot.  Where the code
@@ -153,7 +162,8 @@ Tanzania::crop_production::hh-crop-sale-single-row:
       evidence: >-
         AG_SEC_5A, 7A and 7B carry no plot variable; ag5a_02 and its siblings are the
         quantity sold in KG, ag5a_03 and its siblings the value (Tanzania/_/CONTENTS.org,
-        "Native records").
+        "Native records").  So do 5B in 2019-20 and 2020-21 and every sale section of
+        the original round 1-4 and Extended releases (column names read 2026-12-22).
     - text: >-
         a sale of a code on two or more plots of its module is not allocated among them,
         since any split would be invented.  A row of those with a recorded 0 ("did not
@@ -165,12 +175,18 @@ Tanzania::crop_production::hh-crop-sale-single-row:
       evidence: rulings @ligon 2026-11-03 and 2026-11-04, GH #843 option (d), GH #1457.
   validated_against: >-
     tests/test_gh1457_tanzania_multi_plot_sales.py, whose oracle reads the sale modules
-    directly.  Cold builds: 2019-20 617 keyed rows and 189 Farm-level rows hold the 806
-    sales, 192,091,250 + 133,353,650 = 325,444,900 TSh and 1,414,644 + 225,484 kg; 2020-21
-    2,345 and 720 hold the 3,065, 867,363,600 + 487,636,720 = 1,355,000,320 TSh and
-    11,885,924 + 1,090,662 kg, each the raw sum.  Not validated against an external total:
-    no document here reports one.
-  contents: 'Tanzania/_/CONTENTS.org, "2026-11-04 -- multi-plot sales (GH #1457)"'
+    (5B included since GH #2097) directly, and tests/test_gh2097_tanzania_nps_crop_production.py.
+    Cold build 2026-12-22, keyed rows and Farm-level rows holding each wave's sales:
+    2008-09 2,368 + 681, 2010-11 2,807 + 950, 2012-13 3,426 + 1,190, 2014-15 2,878 +
+    1,001, 2019-20 650 + 201, 2020-21 2,535 + 789.  2019-20: 195,542,750 + 134,488,650 =
+    330,031,400 TSh and 1,426,609 + 228,282 kg; 2020-21: 943,830,350 + 525,350,220 =
+    1,469,180,570 TSh and 12,184,724 + 1,211,797 kg, each the raw sum of 5A, 5B, 7A and
+    7B.  (Before the short rains: 806 sales, 325,444,900 TSh, in 2019-20; 3,065 sales,
+    1,355,000,320 TSh, in 2020-21.)  Not validated against an external total: no
+    document here reports one.
+  contents: >-
+    Tanzania/_/CONTENTS.org, "2026-11-04 -- multi-plot sales (GH #1457)" and
+    "2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)"
   since: '2026-11-04'
 
 # GH #1972 (maintainer ruling 2026-12-12, option (a); registration requested in
@@ -238,3 +254,177 @@ Tanzania::food_acquired::j1a-unit-from-q2-labels:
     inputs_j1a_unit_from_q2_labels, and the 99% concordance with the source's own Q2.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-12 -- 2020-21 food: J1A wired (GH #1972)"'
   since: '2026-12-12'
+
+# GH #2097 / #2117 (maintainer ruling Q4, 2026-12-21): the area rule
+# plot_features has served for 2019-20 and 2020-21 since GH #167, now
+# registered, and the same rule for the four NPS rounds.  Values unchanged.
+Tanzania::plot_features::area-farmer-estimate:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  columns: [Area]
+  rule: >-
+    Area is the GPS measurement of the plot in acres where it lies in (0, 2500], else
+    the farmer's estimate in that range, converted to hectares; NA when neither is in
+    range.  Rows whose Area is the farmer's estimate carry this key.  SelfReportedArea
+    is always the screened estimate and carries no key.  The roster that measured the
+    plot gives it: 2A for a long-rains row and 2B for a new short-rains plot in rounds
+    1-4, AG_SEC_02 in 2019-20 and 2020-21.  A short-rains row of a plot the long-rains
+    roster measured has no Area (ruling Q3).
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_plot_area
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_plot_area
+  raw_variables: [s2aq4, area, s2bq9, ag2a_04, ag2a_09, ag2b_15, ag2b_20]
+  assumptions:
+    - text: >-
+        the GPS measurement is the better reading where both exist; the farmer's
+        estimate fills only a plot with no usable measurement.
+      basis: modelling-choice
+      evidence: >-
+        GH #167 (the rule as first served); ruling Q4, @ligon 2026-12-21: register the
+        GPS-else-farmer-estimate rule as a derivation, values unchanged.  The World Bank
+        harmonised plot file makes the same choice (TZA_NPS*.do, plot block).
+    - text: >-
+        a reading of zero, below zero or over 2,500 acres (about 1,000 ha) is not a
+        smallholder plot's area and is treated as not recorded.
+      basis: modelling-choice
+      evidence: >-
+        GH #167: the 2020-21 GPS column holds a 28,710-acre reading.  Zero GPS
+        readings: 1, 4, 14, 20 and 4 in rounds 1-3, Refresh and Extended, 6 in 2019-20
+        and 17 in 2020-21 (measured 2026-12-21).
+    - text: >-
+        the estimate and the measurement are in acres (ag2a_04 "Area (Acres) - Farmer's
+        estimate", ag2a_09 "Area (Acres) - GPS Measurement"; R1 s2aq4 and area).
+      basis: variable-label
+      evidence: the Stata variable labels of each member read.
+  validated_against: >-
+    tests/test_gh2097_tanzania_nps_plot_features.py.  The 2019-20 and 2020-21 wave
+    scripts assert that this function reproduces plot_features_for_wave's Area on every
+    row.  Cold build 2026-12-21: 4,345, 1,334, 2,082, 1,859, 750 and 1,873 rows carry
+    the key in 2008-09 to 2020-21; derivation_inputs returns every one of them.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)"'
+  since: '2026-12-21'
+
+# GH #2097 (maintainer ruling Q6, 2026-12-21): serve the round-3 plot under the
+# UPD's corrected household key.
+Tanzania::plot_features::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    The original NPS round 3 release (WB 2252) records two households under keys
+    the NPS-UPD (WB 3814) later corrected: y3_hhid 1875-105 is 1877-001 and 2431-105 is
+    2432-006.  A round-3 plot recorded under an old key is served under the corrected
+    key, which the UPD cover and the committed household map carry; its rows carry
+    this key.  Without it the plot has no household in the UPD and is withheld.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: >-
+        the corrected key names the same household the original key recorded.
+      basis: questionnaire
+      evidence: >-
+        NPS-UPD Basic Information Document (Tanzania/2008-15/Documentation/
+        NPS_UPD_Basic_Information_Document.pdf), p. 14, "Revisions to disseminated NPS
+        data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
+        CASE 2: y3_hhid = "2431-105" was corrected to y3_hhid = "2432-006"."
+    - text: >-
+        no other round-3 key needs the correction.
+      basis: derived-from-data
+      evidence: >-
+        the two old keys are the only round-3 keys of the original release absent from
+        the UPD round-3 cover, and the two new keys the only cover keys absent from the
+        original release; 1877-001 holds no plot under its own key, so the rename cannot
+        collide (measured 2026-12-21).
+  validated_against: >-
+    tests/test_gh2097_tanzania_nps_plot_features.py pins the mapping and the served
+    rows.  Cold build 2026-12-21: one row, the long-rains plot of 1877-001 (recorded
+    under 1875-105); 2431-105 has no plot.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)"'
+  since: '2026-12-21'
+
+Tanzania::crop_production::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    The original NPS round 3 release (WB 2252) records two households under keys the
+    NPS-UPD (WB 3814) later corrected: y3_hhid 1875-105 is 1877-001 and 2431-105 is
+    2432-006.  A round-3 crop record (harvest or sale) under an old key is served under
+    the corrected key, which the UPD cover and the committed household map carry; its
+    rows carry this key.  Without it the record has no household in the UPD and is
+    withheld.  The plot_features entry of the same name is the same correction.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_crops:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: >-
+        the corrected key names the same household the original key recorded.
+      basis: questionnaire
+      evidence: >-
+        NPS-UPD Basic Information Document (Tanzania/2008-15/Documentation/
+        NPS_UPD_Basic_Information_Document.pdf), p. 14, "Revisions to disseminated NPS
+        data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
+        CASE 2: y3_hhid = "2431-105" was corrected to y3_hhid = "2432-006"."
+    - text: >-
+        no other round-3 key needs the correction.
+      basis: derived-from-data
+      evidence: >-
+        as Tanzania::plot_features::y3-hhid-upd-correction (measured 2026-12-21).
+  validated_against: >-
+    tests/test_gh2097_tanzania_nps_crop_production.py pins the served rows.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)"'
+  since: '2026-12-22'
+
+Tanzania::crop_production::r1-short-sale-kg-hundredfold:
+  waves: ['2008-09']
+  columns: [Quantity_sold]
+  rule: >-
+    NPS round 1 (WB 76) SEC_5B records short-rains crop sales per household and crop
+    code: s5bq1 "Did you sell any", s5bq2 "Quantity sold: KGs", s5bq3 the value in TSh.
+    On a sale (s5bq1 = 1, positive kg and value) whose household also harvested the crop
+    in the short rains (SEC_4B records answered harvested, s4bq1 = 1, with positive kg
+    s4bq15; harvest kg and value s4bq16 summed over them), the recorded kg is divided by
+    100 where (1) it exceeds that harvest, (2) kg / 100 does not, and (3) the sale price
+    at kg / 100 lies within 0.5-2 times the household's own harvest value per kg.  76
+    records meet all three; their Quantity_sold is kg / 100 and their row carries this
+    key.  Value_sold is as recorded.  Every other sale is as recorded, including 11 the
+    rule does not reach: 9 above the harvest, and 2 whose household has no 4B record
+    of the crop answered harvested with positive kg (named in CONTENTS.org and the
+    build report).  The build stops unless the rule names exactly these 76 (61 on the
+    crop's 4B row, 15 on Farm-level rows), so a re-release at the right scale stops it
+    (as Uganda 2015-16's #829 guard).  Ruling S2-Q7 (a), 2026-12-22; it reverses the
+    #2201 note "never divide by 100".
+  function: lsms_library.countries.Tanzania._.tanzania_nps_crops:derive_r1_short_sale_kg_hundredfold
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_crops:inputs_r1_short_sale_kg_hundredfold
+  raw_variables: [s5bq1, s5bq2, s5bq3, s4bq1, s4bq15, s4bq16, zaocode, hhid]
+  assumptions:
+    - text: >-
+        on these records the kilograms were keyed 100 times too large; the value and
+        the harvest are not scaled.
+      basis: derived-from-data
+      evidence: >-
+        The record rule names 76 of the 234 round-1 short-rains sales with a harvest, and
+        at most 2 in any other round-season of rounds 1-4 and the Extended sample (R1
+        long rains 2 of 1,526; R2-R4 and Extended long 2, 2, 1, 0 and short 0, 0, 0, 0
+        of 7,690 sales).  The same rule at k = 10 names 1 and at k = 1000 none.  On the
+        76 the price per recorded kg is TSh 3.3 (median), 333 after the division,
+        against the same households' harvest value of 327 per kg; by crop, maize 2.4 ->
+        236 (round 1 long rains 222, harvest value 250), paddy 3.3 -> 333 (400, 333),
+        sweet potato 1.7 -> 171 (143, 180), cotton 4.5 -> 445 (450, 412), across 26 crop
+        codes, so not crop-specific.  The harvest is not scaled (R1 short harvest value
+        per kg 300 against R1 long 250 and R2 short 300), and the buyer kilograms on
+        the 76 equal the total.  The questionnaire (WB 76, resource 11559, sheet "5.
+        CROPS - HOUSEHOLD TOTALS") prints "KGs" under Q2 and asks no unit; no
+        documented edit or producer correction was found, and the mechanism is not
+        identified.  Ledger .coder/ledger/sweep-tanzania-nps-crop-20261222.md, "S2-Q7
+        evidence".
+    - text: >-
+        the rule's bounds: above the harvest, within it after the division, and a
+        price within 0.5-2 times the household's harvest value per kg.
+      basis: modelling-choice
+      evidence: >-
+        chosen to name a record only where the division both fits the household's own
+        harvest and prices the sale like its harvest; ruling S2-Q7 (a), 2026-12-22.
+  validated_against: >-
+    tests/test_gh2097_tanzania_nps_crop_production.py pins the 76 (61 on a plot row,
+    15 Farm-level) and the 11 the rule does not reach; the build guard in
+    tanzania_nps_crops.round_crop_production.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)"'
+  since: '2026-12-22'

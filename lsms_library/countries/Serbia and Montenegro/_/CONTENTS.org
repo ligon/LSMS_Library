@@ -400,3 +400,47 @@ the head OR of the spouse is affinal either way.
 *Degeneracy that is the instrument, not a bug*: there is no sibling, uncle,
 nephew or cousin code at all, so =Distance= is 0 for every person except
 =Other relative= (434, Distance NA).  Do not "fix" it.
+
+* 2002 refusal code stored in single precision (GH #1983, 2026-12-18)
+
+*Idiosyncrasy.*  The 2002 general-population files label 99889988 as a
+refusal, but several variables that carry it are Stata =float=
+(single precision), which cannot hold that number: the files store
+99889984.  No 2003 file and no MOP or Roma file holds 99889984 in a
+labelled variable (measured over every variable of
+=_/missing_codes_tier_a.yml= that carries the code).  The 2002 variables
+whose labels are all nonresponse (=role: decode=):
+
+| file                    | variable   | cells holding 99889984 | read by a table |
+|-------------------------+------------+------------------------+-----------------|
+| =2002 1 demography.dta= | =mesecpri= |                     99 | =household_roster= (=MonthsSpent=) |
+| =2002 1 demography.dta= | =roddan=   |                  3,898 | read, not served |
+| =2002 1 demography.dta= | =rodmes=   |                  3,669 | read, not served |
+| =2002 6 education.dta=  | =s3=       |                    212 | no |
+| =2002 6 education.dta=  | =s12=      |                     20 | no |
+| =2002 6 education.dta=  | =s2=       |                     14 | no |
+
+Another 42 =role: keep= variables in four 2002 files also hold 99889984;
+they are categorical (a substantive label among their labels), so the
+code is not decoded there (ruling 2, numbers only).
+
+Until PR #2155's review the decode compared exactly and missed all of
+these, so =MonthsSpent= 2002 was served as 99,889,984 months for 99
+people (wave mean 501,361; base and the first PR head alike).  The decode
+now matches a code's value in the column's own precision (ruling 1 counts
+a single-precision representation as the code), and those 99 cells are
+NA.  Measured cold, base =af21638a8= against the PR head:
+
+- =household_roster=: same rows (27,752); =MonthsSpent= changes in 99
+  rows, all 2002, in 67 households and 48 clusters; the 2002 mean is
+  11.62, the same as 2003's.  7 of the 99 are infants.  Those 99 people
+  carry =ResidenceMissingCode= True (the rest of 2002 False, 2003 NA).
+- =household_characteristics=: unchanged, 8,934 households and 27,733
+  people counted.  A refused residence answer counts the person as
+  PRESENT (maintainer ruling, 2026-12-18: "a refusal is not a
+  move-out"); the read marks them, and =roster_to_characteristics= keeps
+  a marked NA while it still drops an unmarked one (a question not put).
+  Without the mark, 11 households whose every member refused (30 people,
+  1 to 5 each) left the table and 56 more lost 69 counted members
+  (8,934 -> 8,923; measured at =23afd2fc9=).
+- =cluster_features=, =sample=, =life_satisfaction=: unchanged.

@@ -290,8 +290,22 @@ print(attempt.sum(), valued.sum(), food.loc[valued, "Expenditure"].sum())
 ```
 
 This distinction carries through to `valuation="own_price"`. The lookup
-uses only the household’s own rows. A price derived from those rows can
-still depend on other households through an earlier estimate.
+uses only the household’s own rows. Since 2026-12-20 (GH #2084, ruling
+Q-2084 (b)) it skips a purchase whose recorded derivation marks an amount
+estimated from other households, a suspect lot or a withheld value, so the
+9,355 Niger amounts above no longer price the household’s own produce. In
+Niger 2018–19 that leaves unvalued the 64 acquisitions only such a purchase
+priced. An estimate the survey reader did not record as one can still
+pass through. Unlike the purchase-gap step below, `own_price` and
+`median_price` still take a price from a purchase whose quantity Site Q
+flags as implausible.
+
+```python
+bills = ll.Country("Niger").food_expenditures(basis="total", valuation="median_price")
+donors = bills.attrs["valuation_prior_donors"]
+print(donors["withheld_rows"], donors["withheld_by_key"])
+print(donors["median_price"])  # rows valued; those priced from a group that lost a purchase
+```
 
 ### Filling purchase gaps (opt-in)
 
@@ -306,12 +320,16 @@ do). Each step needs three other households. A gap that no step can price
 stays blank. The rung works with either `basis`.
 
 Above the cluster, a step pools the survey’s passes and, in Burkina Faso
-2021–22, its panel and cross-section. In the five EHCVM rounds with two
-passes, 62% of the fills use prices from both; in Burkina Faso 2021–22,
+2021–22, its panel and cross-section. In the six EHCVM rounds with two
+passes (Burkina Faso, Mali and Niger, 2018–19 and 2021–22), 63.9% of the
+fills use prices from both; in Burkina Faso 2021–22,
 75% mix panel and cross-section. Before the rung was built, pooling the
 passes was measured to cost 0.9 points of accuracy and to complete 2,160
-more bills. If `cluster_features` cannot be read, the rung warns and uses
-the cluster and national steps only.
+more bills. If the country declares no `cluster_features`, or a source
+file it needs is not held, the rung warns and uses the cluster and national
+steps only. Any other failure to build `cluster_features` raises (GH #2157),
+including a source that cannot be fetched (offline, for instance) and a
+failing script behind a table built by one.
 
 ```python
 niger = ll.Country("Niger")
@@ -435,18 +453,46 @@ are for private inspection. In `support.rows`, compare `donor_prices` with
 `donor_households` and `donor_clusters` because several prices can come
 from one household or cluster. These counts describe the current
 valuation step. A donor price is one eligible purchase amount divided by
-its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
-acquisitions use a price group that includes an earlier estimate. For 41,
-every donor amount in the selected group came from an earlier estimate.
-For four acquisitions, 54 purchases from 54 households in one district
-all repeat the same regional price. Its seven source reports come from
-four other districts (GH #2084). Check the original price sources before
-using a count as evidence of local coverage or precision.
+its quantity. Since 2026-12-20 (GH #2084, ruling Q-2084 (b)) the median
+step leaves out a purchase whose recorded derivation marks an earlier
+estimate, as the purchase-gap step already did. In Niger 2018–19, 17,464
+acquisitions are median-valued and none uses a price group that holds an
+earlier estimate. Before the change 5,195 of 17,468 did, and for 41 every
+donor amount in the group was one; four drew on 54 purchases from 54
+households in one district that all repeated one regional price, whose
+seven source reports come from four other districts. Now 5,191 are priced
+from a group that lost at least one such purchase, and those four use a
+national group of 214 prices. In `support.rows`, `donor_prior_assignments`
+counts the purchases left out of each row’s selected group;
+`attrs["valuation_prior_donors"]` on the valued bills gives the totals per
+step. Check the original price sources before using a count as evidence
+of local coverage or precision.
 
 A cluster can identify the original sampling area even after households
 move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
 have no purchase donor in the recipient’s current district (GH #2085).
 For local price comparisons, check what `v` measures in that survey.
+Pass current labels to count this directly:
+
+```python
+w = ["2024-25"]
+malawi = ll.Country("Malawi")
+current = malawi.sample(waves=w)[["District", "Region"]]
+support = valuation_support(malawi, waves=w, current=current)
+print(support.by_current_area)
+```
+
+For each imputed acquisition, `donor_households_same_District` counts
+donor households that report the recipient’s current district, and
+`donor_households_unknown_District` counts donors with no usable label.
+`current_District_support` is `same`, `elsewhere` or `unknown`. A
+district is compared within its region. Missing, blank or conflicting
+labels count as unknown. The labels say where the cover places a
+household, which is not always where it lives now: Malawi’s 2016–17
+panel cover records the baseline district. A city and its surrounding
+district are separate labels. The labels never say where a purchase took
+place. A donor can be the recipient’s own household.
+Neither the ladder nor any value changes.
 
 ### EHCVM last purchases before harmonization
 

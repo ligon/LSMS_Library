@@ -27,6 +27,7 @@ import lsms_library as ll
 
 C = sys.modules["lsms_library.country"]
 S = sys.modules["lsms_library.sampling"]
+M = sys.modules["lsms_library.missing_codes"]
 
 COUNTRY = "Niger"
 WAVES = ["2014-15", "2018-19"]
@@ -47,6 +48,18 @@ NOT_CARRIED = {
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
         "the roster carries neither"),
+    "crop_disposition_valuation": (
+        "counts of a crop_disposition(valuation=) call (GH #2015), attached only "
+        "to that table"),
+    "crop_disposition_uses": (
+        "the uses each wave's crop-disposition section asks (GH #2264), attached "
+        "only to crop_disposition"),
+    "consumption_harmonised": (
+        "the report of consumption(harmonised=True) (GH #2212), written only "
+        "on the consumption table; the roster is never harmonised"),
+    "farm_participation": (
+        "screen-question counts, attached only when the table served is "
+        "farm_participation (GH #2211)"),
 }
 
 
@@ -98,6 +111,9 @@ def served(monkeypatch):
     def read(self, method_name, waves):
         src = state["src"]
         if self.name == COUNTRY and method_name in src:
+            # GH #1983: what the real gate's stamp replay files for this call.
+            for report in state.get("codes", {}).get(method_name, ()):
+                M.file_report(dict(report), emit=False)
             df = src[method_name].copy()
             if waves is not None:
                 df = df[df.index.get_level_values("t").isin(waves)]
@@ -108,8 +124,17 @@ def served(monkeypatch):
     monkeypatch.setattr(C.Country, "_market_lookup",
                         lambda self, column="Region": state["src"]["_market"].copy())
     S._clear_sampling_reports()
+    M._clear_missing_code_reports()
     yield state
     S._clear_sampling_reports()
+    M._clear_missing_code_reports()
+
+
+#: An invented missing-code report (GH #1983) for the roster's source read.
+CODE_REPORT = {"country": COUNTRY, "table": "household_roster", "wave": WAVES[0],
+               "file": f"{WAVES[0]}/Data/invented.dta", "variable": "age",
+               "code": 99, "meanings": ["missing"], "tier": "A", "cells": 3,
+               "site": "decode"}
 
 
 def _call(fn):
@@ -127,6 +152,8 @@ def test_two_waves_carry_what_the_roster_carries(served):
     """Every carried key, and every key the finalized roster carries."""
     from lsms_library.feature import _CARRIED_ATTRS_KEYS
     served["src"] = _sources(derivation=True)
+    # GH #1983: an invented decode, replayed by the roster's read.
+    served["codes"] = {"household_roster": [CODE_REPORT]}
     roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
     # Non-vacuity: the roster really carries a curated sampling record and the
@@ -254,3 +281,20 @@ def test_the_roster_derivations_summary_is_carried(monkeypatch):
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
     assert hc.attrs["derivations"] == summary
     assert _waves_named(hc.attrs, "population") == WAVES
+
+
+def test_a_frame_summarises_its_own_call_not_the_process(served):
+    """GH #1983 (decision 2026-12-18): ``attrs['missing_codes']`` describes
+    the reads of the call that served the frame.  A report filed earlier in
+    the process, by another call, must not reach it -- in either table."""
+    served["src"] = _sources()
+    M.file_report(dict(CODE_REPORT, cells=1000), emit=False)   # an earlier read
+    roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
+    hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
+    assert M.ATTRS_KEY not in roster.attrs and M.ATTRS_KEY not in hc.attrs
+    # The call's own replay counts, once, and a repeat call is the same.
+    served["codes"] = {"household_roster": [CODE_REPORT]}
+    first, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
+    again, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
+    assert first.attrs[M.ATTRS_KEY] == again.attrs[M.ATTRS_KEY]
+    assert first.attrs[M.ATTRS_KEY][COUNTRY]["cells"] == 3

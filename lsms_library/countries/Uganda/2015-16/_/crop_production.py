@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """crop_production for Uganda UNPS 2015-16 (GAP 1 item-level build).
 
-Reads AGSEC5A (season 1), AGSEC5B (season 2) and the two plot-crop
+Reads AGSEC5A (visit A), AGSEC5B (visit B) and the two plot-crop
 rosters AGSEC4A / AGSEC4B (the crop-stand flag, ONE PER SEASON -- GH #872;
 season B's flag comes from AGSEC4B and is never borrowed from AGSEC4A)
 via get_dataframe and emits a canonical (t,i,plot_id,j,u,condition,season,production_obs)
@@ -25,7 +25,7 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, to_parquet, source_fingerprint
 from lsms_library.country import Country, grain_reports
 from lsms_library.errors import WaveInputGenerationError
-from uganda import crop_production_for_wave, CROP_COLMAPS
+from uganda import crop_production_for_wave, CROP_COLMAPS, CROP_STATUS
 
 t = '2015-16'
 
@@ -97,6 +97,7 @@ for _df, _col in ((df5a, 'a5aq8'), (df5b, 'a5bq8')):
         _df[_col] = _v * _VALUE_SOLD_SCALE
 
 df = crop_production_for_wave(t, df5a, df5b, df4a, CROP_COLMAPS[t], df4b=df4b,
+    status=CROP_STATUS[t],
     source_refs={'A': source_fingerprint('../Data/AGSEC5A.dta'),
                  'B': source_fingerprint('../Data/AGSEC5B.dta')})
 assert len(df) > 0, f"crop_production produced no rows for {t}"

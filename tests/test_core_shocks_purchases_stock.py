@@ -69,7 +69,8 @@ def test_pre_ehcvm_food_effects_match_independent_source_answers(country, wave, 
     yes = labelled[occ].astype(str).str.strip().str.lower().isin({'oui', 'yes'})
     ranked = labelled[rank].notna() & ~labelled[rank].astype(str).str.strip().str.lower().isin(NOT_RANKED)
     raw = raw.loc[raw[columns + copes].notna().any(axis=1) | yes | ranked]
-    truth = {1: True, 2: True, 3: False, 4: False, 9: False}
+    # Code 9 is Manquant, served NA since GH #2159 (#1983 ruling 3), not False.
+    truth = {1: True, 2: True, 3: False, 4: False, 9: None}
     expected = pd.DataFrame({name: raw[col].map(truth) for name, col in zip(EFFECTS, columns)})
     expected.insert(0, 'Shock', labelled.loc[raw.index, shock].astype(object))
     served = ll.Country(country).shocks(waves=[wave]).reset_index()
@@ -95,8 +96,7 @@ def test_split_answers_preserve_independent_missingness(country, stock, purchase
     frame = pd.DataFrame({'vague': [2], 'AffectedFoodStock': [True],
                           'StockVague2': [stock], 'AffectedConsumption': [purchases],
                           'PurchasesVague2': ['unknown labelled answer'], 'Cope1': [0]})
-    if country != 'Senegal':
-        frame['Experienced'] = 'Oui'  # GH #1917: the occurrence rule reads it
+    frame['Experienced'] = 'Oui'  # GH #1917 (Senegal: GH #1958): the occurrence rule reads it
     out = module.shocks(frame)
     for name, value in [('AffectedFoodStock', stock), ('AffectedConsumption', purchases)]:
         actual = out[name].iloc[0]

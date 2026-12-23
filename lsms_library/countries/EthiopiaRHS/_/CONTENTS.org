@@ -623,6 +623,69 @@ files are the R6 slice.
   R6/R7 area_output PAs 21-23 (extra Debre-Birhan sub-sites not in the
   erhs_village_* Code tables -> NaN Region/Woreda/v).
 
+* 2026-12-21 -- =consumption= is long now, and its "real" total was nominal (GH #2212, #2166)
+
+=consumption= serves the producer's R6 (2004) and R7 (2009) aggregates in
+the long shape shared with the EHCVM welfare files.  The index is
+=(t, v, i, Component, Basis, Variable)=, one row per household and series,
+and every value of the old wide table is served unchanged.  Maintainer
+rulings S1-S6, 2026-12-21.
+
+| wave | =Variable= | Component, Basis | =Period= | =Prices= |
+|------+------------+------------------+----------+----------|
+| 2004 | =cons6=    | total, household  | month | nominal |
+| 2004 | =food6=    | food, household   | month | NA |
+| 2004 | =rconspc6= | total, per capita | month | spatially and temporally adjusted |
+| 2009 | =cons7=    | total, household  | NA | nominal |
+| 2009 | =food7=    | food, household   | NA | NA |
+| 2009 | =rconspc7= | total, per capita | NA | spatially and temporally adjusted |
+
+=HouseholdSize= (=hhsize6= / =hhsize=), =FoodPriceIndex= (=fpi6= / =fpi7=)
+and =Poor= (=poor6= / =poorpc7=) repeat on each of the household's rows.
+=PriceBase= is NA throughout.  1,368 households are served in 2004 and
+1,357 in 2009, the same counts as before.  =v= is joined from =sample()=
+as it always was.
+
+- *The old scheme mislabelled =cons=.*  It called =cons= "total real
+  consumption".  It is the undeflated amount that =rconspc= deflates.  The
+  .tab files carry no labels, so the conventions rest on exact identities
+  in the producer's own file.  Ruling S5 admits these as
+  =derived-from-data= evidence, recorded per variable in
+  =ethiopiarhs._CONSUMPTION_EVIDENCE= and tested in
+  =tests/test_consumption_data.py=:
+  - =rconspc6 = cons6 / hhsize6 / (fpi6/100)= and
+    =rconspc7 = cons7 / hhsize / fpi7=, exactly;
+  - =fpi1..fpi6= and =fpi7= are constant within a village and differ
+    across villages and across rounds;
+  - =fpi7= lies in 3.22-3.81 in every village, so it is relative to a
+    base outside the round.
+  The scheme's "Added to _no_v_join" was also wrong.  Both comments are
+  corrected.
+- *2004's month is 4.28 weeks.*  Footnote 17 of the Overview says the
+  last week is scaled to a month by 4.28, which is 29.96 days, 1.6% short
+  of 365.25/12.
+- =consumption(harmonised=True)= serves =cons6 x 12= for all 1,368
+  households of 2004.  The rows are keyed
+  =::consumption::harmonised-total+::consumption::annualised=, with
+  =Prices= =nominal=.  It serves no 2009 household:
+  =attrs['consumption_harmonised']['EthiopiaRHS']['2009']= counts 1,357
+  =period_not_stated=.  =rconspc= is never used, because it is deflated.
+- *The =Basis= of =food6= and =food7= rests on a bound, not an identity*
+  (PR #2262, round 2).  =food6 <= cons6= and =food7 <= cons7= (and
+  =food7 <= food7_all=) hold on every household, which is necessary for a
+  household amount and not sufficient.  R6 ships no non-food series, and
+  in R7 =food7_all = food7 + purmeal= fails by up to 77%, so no exact
+  identity exists.  =_CONSUMPTION_EVIDENCE= records them as kind
+  =inequality=.  =cons7='s =Basis= rests on =conspc7 = cons7 / hhsize=,
+  exact.
+- *The hook stays in =ethiopiarhs.py=.*  The waves have no =mapping.py=
+  and the spec (=_CONSUMPTION=) lives in the country module, so every
+  EthiopiaRHS hash folds =melt_aggregates= (144 wave-tables, 18 tables).
+  The EHCVM waves import it from their own =mapping.py= instead.
+- The older optional follow-up in "Status" above, to make =consumption=
+  v-free, is closed against.  The canonical index registered for the
+  table carries =v=.
+
 * Sampling universe, exclusions and sub-samples
 
 Evidence gathered for GH #601 (population statements).  This section records
@@ -1514,6 +1577,32 @@ reported price or cash expenditure. Median pricing supplies a value
 below 0.1% of the round's unweighted total. Neither estimate verifies
 the quantity. Keep it pending evidence for a missing response or
 field limit specific to round 4 (#2067).
+
+* 2026-12-21 — 1997 =Age_months= of 999 is an age of 83.25 years (GH #2161)
+The #1983 tier-B queue lists =anthropometry.Age_months= = 999 for 1997
+(rank 78, 5 cells).  It is not a code in the source.  The 1997 slice
+reads =age4= from =1997/Data/Anthropometry_R1-R4.tab=, which holds age in
+YEARS, often with a fractional part (months / 12);
+the =anthropometry= hook in =_/ethiopiarhs.py= multiplies it by 12.  The
+five cells are =age4= = 83.25, times 12.
+
+- The file measures every age, not only children: 4,771 of the 9,397
+  =age4= values are 18 or more, the median is 18.25 and the maximum
+  104.54 years (served =Age_months= 1,254.5).  =age4= holds no 999.
+- The five people are recorded at 79.96-80.00 in round 1 (=age1=),
+  80.50-80.75 in round 2 and 80.92-81.00 in round 3, and carry adult
+  heights and weights (149-173 cm, 45-71 kg, rounds 3 and 4).  Their 1997
+  age follows from the earlier rounds.
+- 83.25 sits among neighbouring ages in the file (83.17, 83.29, 83.33,
+  83.42, 83.54), and =.25= endings are common at every age (18.25 and
+  23.25 are the most frequent values after 2 and 1).
+- The maintainer ruled on 2026-12-21 to decode these cells, on the
+  premise that 999 months is not a possible age for the children
+  measured.  That premise does not hold for this file, so no decision
+  is written; a re-ruling is requested (ledger
+  =sweep-missing-code-decisions-20261221=, §6).  A decision on =age4=
+  code 999 would match no cell, and one on 83.25 would blank five real
+  ages.
 
 * 2026-12-16 — 2004 and 2009 household numbers (GH #1983)
 Keep the long run of nines in =hhid= as part of the association and

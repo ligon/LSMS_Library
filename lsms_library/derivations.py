@@ -50,6 +50,18 @@ that genuinely differs by wave is a different derivation with a different
 name.  A country file's entries must carry that country in the first slot; the
 framework file's entries must carry an empty one.
 
+A framework entry may name the countries that stamp it, ``countries: [...]``
+(a list, possibly empty; refused in a country file).  Without the field the
+entry applies to every country, as before.  With it, a country the list does
+not name is not given the entry at all: :func:`records_for`, and so the
+``attrs['derivations']`` summary, ``Country.derivations()`` and
+``derivation_inputs``, do not list it.  That matters because the summary lists
+a registered key the frame does not carry at ``rows: 0``, which reads as "no
+row here is derived this way" -- false for a country that applies the same
+operation and has not yet been made to stamp it (GH #2142 ruling U3: the
+``plot_labor`` member-day sum is stamped country by country).  A country joins
+the list in the change that stamps its rows.
+
 ``function`` and ``inputs`` are dotted callables, ``module:function``.  A
 country module is spelled ``lsms_library.countries.<C>._.<module>`` and is
 resolved BY PATH through :func:`paths.countries_root` (``countries/<C>/_/`` is
@@ -103,6 +115,7 @@ import inspect
 import json
 import sys
 import warnings
+import functools
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
@@ -148,7 +161,7 @@ REQUIRED_FIELDS = ("rule", "function", "inputs", "raw_variables", "assumptions")
 
 #: Every field a record may carry, in declaration order.
 _FIELDS = (
-    "key", "country", "table", "name", "waves", "columns", "rows",
+    "key", "country", "countries", "table", "name", "waves", "columns", "rows",
     "rule", "function", "inputs", "raw_variables", "assumptions",
     "validated_against", "contents", "since",
 )
@@ -343,6 +356,13 @@ class DerivationRecord(dict):
         waves = self.get("waves", "all")
         return waves == "all" or str(wave) in {str(w) for w in waves}
 
+    def applies_to(self, country: str) -> bool:
+        """Whether *country* is given this entry: always for a country's own
+        entry and for a framework entry with no ``countries`` field; otherwise
+        only when the list names it."""
+        countries = self.get("countries")
+        return countries is None or str(country) in countries
+
     #: The record fields whose value NAMES a callable, as ``'module:function'``.
     _CALLABLE_FIELDS = ("function", "inputs")
 
@@ -443,6 +463,21 @@ class DerivationRecord(dict):
         columns = block.get("columns") or []
         if isinstance(columns, str):
             columns = [columns]
+        countries = block.get("countries")
+        if countries is not None:
+            if file_country is not None:
+                raise ValueError(
+                    f"{key}: countries is a framework-entry field; an entry in "
+                    f"countries/{file_country}/_/derivations.yml applies to "
+                    f"{file_country} alone")
+            if (not isinstance(countries, list)
+                    or not all(isinstance(c, str) and c.strip() for c in countries)):
+                raise ValueError(
+                    f"{key}: countries must be a list of country names (it may "
+                    f"be empty), got {countries!r}")
+            countries = [c.strip() for c in countries]
+            if len(set(countries)) != len(countries):
+                raise ValueError(f"{key}: countries names a country twice: {countries!r}")
         rows = block.get("rows")
         if rows is not None:
             if isinstance(rows, bool) or not isinstance(rows, (int, Mapping)):
@@ -458,7 +493,8 @@ class DerivationRecord(dict):
                     f"{rows!r}.  A nonzero served count is measured off the "
                     f"frame, not declared.")
         return cls(
-            key=key, country=country or None, table=table or None, name=name,
+            key=key, country=country or None, countries=countries,
+            table=table or None, name=name,
             waves=waves, columns=list(columns),
             rows=rows if isinstance(rows, int) else (dict(rows) if rows is not None else None),
             rule=str(block["rule"]).strip(), function=block["function"],
@@ -522,10 +558,12 @@ def records_for(country: str, table: str | None = None
                 ) -> dict[str, DerivationRecord]:
     """The country's records plus the framework's, optionally for one table.
 
-    An entry with an empty table slot applies to every table.
+    An entry with an empty table slot applies to every table.  A framework
+    entry whose ``countries`` does not name *country* is left out
+    (:meth:`DerivationRecord.applies_to`).
     """
     out = dict(derivation_records(country))
-    out.update(framework_records())
+    out.update({k: r for k, r in framework_records().items() if r.applies_to(country)})
     if table is not None:
         out = {k: r for k, r in out.items() if r.table in (None, table)}
     return out
@@ -684,7 +722,7 @@ def merge_attrs(frames: Iterable[Any]) -> dict[str, dict[str, Any]]:
 # the corpus table
 # ---------------------------------------------------------------------------
 
-TABLE_COLUMNS = ["key", "country", "table", "name", "waves", "columns", "rows",
+TABLE_COLUMNS = ["key", "country", "countries", "table", "name", "waves", "columns", "rows",
                  "bases", "n_assumptions", "validated_against", "since",
                  "function", "inputs"]
 
@@ -694,7 +732,9 @@ def derivations_table(country: str | list[str] | None = None) -> pd.DataFrame:
 
     Assembled from the packaged per-country ``_/derivations.yml`` files plus
     the framework file, so it works from an installed wheel.  A derivation the
-    census found that is not in this table is a visible gap.
+    census found that is not in this table is a visible gap.  Asked for named
+    countries, it lists their own entries and the framework entries whose
+    ``countries`` names one of them; asked for none, every entry.
     """
     from .catalog import countries as _countries
     if country is None:
@@ -708,10 +748,17 @@ def derivations_table(country: str | list[str] | None = None) -> pd.DataFrame:
         recs.extend(derivation_records(name).values())
     if country is None:
         recs.extend(framework_records().values())
+    else:
+        # A framework entry scoped to named countries is listed with them.
+        recs.extend(r for r in framework_records().values()
+                    if r.countries is not None and any(n in r.countries for n in names))
     rows = []
     for r in recs:
         rows.append({
-            "key": r.key, "country": r.country, "table": r.table, "name": r.name,
+            "key": r.key, "country": r.country,
+            "countries": (None if r.countries is None
+                          else ", ".join(r.countries) or "none"),
+            "table": r.table, "name": r.name,
             "waves": "all" if r.waves == "all" else ", ".join(r.waves),
             "columns": ", ".join(r.columns or []),
             # 0 names a deletion, and is falsy: it must not read as "no selector".
@@ -725,8 +772,20 @@ def derivations_table(country: str | list[str] | None = None) -> pd.DataFrame:
     return df.set_index("key").sort_index()
 
 
-def call_inputs(record: DerivationRecord, wave: str | None = None) -> pd.DataFrame:
+def _missing_codes_native():
+    from .missing_codes import native
+    return native()
+
+
+def call_inputs(record: DerivationRecord, wave: str | None = None,
+                country: str | None = None) -> pd.DataFrame:
     """Run the entry's ``inputs`` callable and return the raw-input frame.
+
+    A callable with a ``country`` parameter is a framework entry's dispatcher
+    to each country's own reader (the ``plot_labor`` entries, GH #2142 /
+    #2115): it is passed *country*, which ``Country.derivation_inputs``
+    supplies, and refused without one.  A callable without one is called as
+    before, so no existing entry changes.
 
     A callable with a ``wave`` parameter is called once per wave in the
     entry's scope (or the one ``wave`` given) and the frames concatenated;
@@ -738,18 +797,30 @@ def call_inputs(record: DerivationRecord, wave: str | None = None) -> pd.DataFra
     """
     fn = resolve_callable(record.inputs)
     params = inspect.signature(fn).parameters
+    if "country" in params:
+        if country is None:
+            raise ValueError(
+                f"{record.key}: inputs callable reads one country's files; pass "
+                f"country=..., or call Country(<name>).derivation_inputs(...)")
+        if not record.applies_to(country):
+            raise KeyError(f"{record.key} is not stamped in {country}")
+        fn = functools.partial(fn, country=str(country))
     if "wave" in params:
         if wave is not None:
             waves = [str(wave)]
         elif (record.waves == "all"
               and params["wave"].default is not inspect.Parameter.empty):
-            return fn()
+            with _missing_codes_native():      # GH #1983, as below
+                return fn()
         elif record.waves == "all":
             raise ValueError(
                 f"{record.key}: inputs callable takes a wave but the entry is "
                 f"scoped to all waves; pass wave=...")
         else:
             waves = list(record.waves)
-        frames = [fn(w) for w in waves]
+        # GH #1983: inputs are the stored answers, missing-value codes included.
+        with _missing_codes_native():
+            frames = [fn(wave=w) for w in waves]
         return pd.concat(frames) if len(frames) > 1 else frames[0]
-    return fn()
+    with _missing_codes_native():
+        return fn()

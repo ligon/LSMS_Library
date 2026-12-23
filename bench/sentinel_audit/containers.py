@@ -19,7 +19,7 @@ from lsms_library.source_access import (
 )
 
 from .readers import detected_format, examine, Unsupported
-from .scan import _dat_gap, _evidence, _field_counts, _line, _raw_md5, _verified
+from .scan import _dat_gap, _field_counts, _line, _raw_md5, _verified, _write_field
 
 
 def _path(name):
@@ -115,8 +115,8 @@ def _identity(record):
 
 
 class _Report:
-    def __init__(self, files, fields):
-        self.files, self.fields = files, fields
+    def __init__(self, files, fields, labels=None):
+        self.files, self.fields, self.labels = files, fields, labels
         self.counts, self.evidence = Counter(), Counter()
         self.examined = {}
         self.dat_probes = {}
@@ -131,9 +131,7 @@ class _Report:
             self.counts['examined_signals'] += record['signals']
         _line(self.files, record)
         for field in fields:
-            category = _evidence(field)
-            self.evidence[category] += 1
-            _line(self.fields, dict(file=record['file'], evidence=category, **field))
+            self.evidence[_write_field(self.fields, self.labels, record['file'], field)] += 1
 
     def archive(self, src, record, budget, depth):
         key = record['raw_md5'], bool(record.get('documentation'))
@@ -222,12 +220,15 @@ class _Report:
         return fields
 
 
-def scan_members(root, cache, out_dir, manifest):
+def scan_members(root, cache, out_dir, manifest, *, label_text=False):
     """Count additional payloads separately from ordinary physical sidecars."""
-    with ((out_dir / 'members.jsonl').open('x') as files,
-          (out_dir / 'member_fields.jsonl').open('x') as fields,
-          (out_dir / 'files.jsonl').open() as flat):
-        report = _Report(files, fields)
+    with ExitStack() as stack:
+        files = stack.enter_context((out_dir / 'members.jsonl').open('x'))
+        fields = stack.enter_context((out_dir / 'member_fields.jsonl').open('x'))
+        flat = stack.enter_context((out_dir / 'files.jsonl').open())
+        labels = (stack.enter_context((out_dir / 'member_labels.jsonl').open('x'))
+                  if label_text else None)
+        report = _Report(files, fields, labels)
         sources = []
         for line in flat:
             info = json.loads(line)

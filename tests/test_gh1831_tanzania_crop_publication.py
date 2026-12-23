@@ -1,5 +1,6 @@
 """The stock modern Tanzania crop leaves and ordinary Country publication."""
 from datetime import datetime
+import hashlib
 import json
 import multiprocessing as mp
 import os
@@ -15,6 +16,7 @@ import pytest
 import lsms_library as ll
 from lsms_library import _country_publication, country, local_tools
 from lsms_library.paths import countries_root, data_root
+from lsms_library.yaml_utils import load_yaml
 
 
 TABLE = "crop_production"
@@ -36,6 +38,13 @@ def crop(tmp_path, monkeypatch):
         target = tz / folder / "_"
         target.mkdir(parents=True)
         for file in (SOURCE / folder / "_").iterdir():
+            # GH #2097: 2008-15/_/crop_production.py reads checksum-pinned NPS
+            # release members, which generated Stata cannot stand in for.
+            # Without it these tests exercise the two modern leaves alone;
+            # upd_leaf() installs a generated stand-in (stage 1's plot_features
+            # tests do the same).
+            if (folder, file.name) == ("2008-15", TABLE + ".py"):
+                continue
             if file.is_file() and (file.suffix in {".py", ".yml", ".org"} or file.name == "Makefile"):
                 shutil.copyfile(file, target / file.name)
     # These are invented crosswalks, not copies of the checked-in panel IDs.
@@ -61,6 +70,13 @@ def crop(tmp_path, monkeypatch):
                 raw / (spell("ag_sec_" + sec) + ".dta"), **options)
             pd.DataFrame({**hh, sold: [i], value: [i * 20]}).to_stata(
                 raw / (spell("ag_sec_" + sale) + ".dta"), **options)
+        # GH #2097 (ruling S2-Q2): one short-rains record per wave, 5 kg of
+        # crop 11, and its 5B sale, which attaches to that single record.
+        hh = {hhid: [f"fixture-hh-{pos}"], "cropid": [11]}
+        pd.DataFrame({**hh, plot: [1], "ag4b_28": [5], "ag4b_19": [1], "ag4b_24_2": [4],
+                      "ag4b_04": [2]}).to_stata(raw / (spell("ag_sec_4B") + ".dta"), **options)
+        pd.DataFrame({**hh, "ag5b_02": [1], "ag5b_03": [2]}).to_stata(
+            raw / (spell("ag_sec_5B") + ".dta"), **options)
 
     for name in ("LSMS_NO_CACHE", "LSMS_DATE_STRICT", "MAKEFILES", "MAKEFLAGS",
                  "GNUMAKEFLAGS", "MFLAGS", "_LSMS_WAVE_RESULT", "_LSMS_WAVE_RESULT_PARENT"):
@@ -88,11 +104,14 @@ def crop(tmp_path, monkeypatch):
     assert all(not model[w].resources.get(TABLE) for w in MODERN)
     var = data / "Tanzania" / "var"
     var.mkdir(parents=True)
+    # The stand-in 2008-15 leaf's households (upd_leaf) are sampled too.
     sample = pd.DataFrame({
-        "v": ["sample19", "sample20"], "weight": [1., 1.], "panel_weight": [1., 1.],
-        "strata": ["class1", "class2"], "Rural": ["Rural", "Rural"],
+        "v": [f"sample-upd-{k}" for k in range(1, 5)] + ["sample19", "sample20"],
+        "weight": [1.] * 6, "panel_weight": [1.] * 6,
+        "strata": ["class0"] * 4 + ["class1", "class2"], "Rural": ["Rural"] * 6,
     }, index=pd.MultiIndex.from_tuples(
-        [(w, f"fixture-hh-{n}") for n, w in enumerate(MODERN)], names=["t", "i"]))
+        [(w, f"fixture-upd-{k}") for k, w in enumerate(ALL[:4], 1)]
+        + [(w, f"fixture-hh-{n}") for n, w in enumerate(MODERN)], names=["t", "i"]))
     def seed_sample():
         local_tools.to_parquet(sample, var / "sample.parquet", absolute_path=True,
                                cache_hash=fresh()._table_cache_hash("sample", ALL), cache_waves=ALL)
@@ -180,7 +199,7 @@ def test_older_completion_does_not_replace_same_key_wider_crop_file(crop, monkey
             wide = instrument(crop, local)
             value = (crop.fresh().crop_production() if default_wider else
                      crop.fresh().crop_production(waves=MODERN))
-        assert measure(value) == (6, MODERN, 210.)
+        assert measure(value) == (8, MODERN, 220.)
         assert receipt(crop.target) == (key.encode(), wider_coverage)
         wider_bytes = crop.target.read_bytes()
     finally:
@@ -191,11 +210,16 @@ def test_older_completion_does_not_replace_same_key_wider_crop_file(crop, monkey
             narrow.join(5)
     assert narrow.exitcode == 0
     observed = json.loads(results.read_text())
-    assert observed["result"] == [3, MODERN[:1], 60.]
+    assert observed["result"] == [4, MODERN[:1], 65.]
     assert receipt(crop.target) == (key.encode(), wider_coverage)
     assert crop.target.read_bytes() == wider_bytes
+    # GH #2097: this fixture omits the 2008-15 leaf, so the four rounds of an
+    # all-six request are undeclared, and since the absent alias was retired
+    # nothing claims them absent: that write is not an owned publication.  The
+    # narrower owned publication still keeps it (above).  With the leaf, the
+    # all-six write is owned: test_late_request_keeps_wider_file_with_the_upd_leaf.
     assert wide == {"owned": MODERN, "make": [],
-                    "writers": [(key, wider_coverage, True)]}
+                    "writers": [(key, wider_coverage, not default_wider)]}
     assert observed["owned"] == MODERN[:1] and not observed["make"]
     assert observed["writers"] == [[key, MODERN[:1], True]]
     assert all(local_tools.read_parquet_cache_hash(
@@ -214,22 +238,26 @@ def test_older_completion_does_not_replace_same_key_wider_crop_file(crop, monkey
     assert crop.target.read_bytes() == wider_bytes
 
 
-@pytest.mark.parametrize("proof", [True, False], ids=["stock", "unreviewed-yaml"])
-def test_cached_old_aliases_in_union_require_physical_absence_proof(crop, monkeypatch, proof):
-    if not proof:
-        # A new YAML file is no longer the reviewed script-only layout, even
-        # if it contributes nothing to this particular table.
-        (crop.tz / "2008-15/_/data_info.yml").write_text("{}")
-        crop.seed_sample()
+@pytest.mark.parametrize("leaf", [False, True], ids=["modern-leaves", "upd-leaf"])
+def test_cached_old_rounds_in_union_publish_as_owned_only_with_their_leaf(crop, monkeypatch, leaf):
+    # Until GH #2097 the registry's absent alias proved that 2008-15 produced
+    # no crop_production, and a union holding cached old rounds published as
+    # owned.  The alias is retired: 2008-15 owns a leaf, and without it (this
+    # fixture omits the real one) nothing claims the four rounds absent.
+    if leaf:
+        upd_leaf(crop)
     prior = ALL[:-1]
-    assert measure(crop.fresh().crop_production(waves=prior)) == (3, MODERN[:1], 60.)
+    old = (4, 28.) if leaf else (0, 0.)
+    assert measure(crop.fresh().crop_production(waves=prior)) == (
+        4 + old[0], prior if leaf else MODERN[:1], 65. + old[1])
     key = crop.fresh()._table_cache_hash(TABLE, ALL)
     assert receipt(crop.target) == (key.encode(), prior)
 
     trace = instrument(crop, monkeypatch)
-    assert measure(crop.fresh().crop_production(waves=MODERN)) == (6, MODERN, 210.)
+    assert measure(crop.fresh().crop_production(waves=MODERN)) == (8, MODERN, 220.)
     assert receipt(crop.target) == (key.encode(), ALL)
-    assert trace == {"owned": MODERN, "make": [], "writers": [(key, ALL, proof)]}
+    print("union", json.dumps(trace))
+    assert trace["writers"] == [(key, ALL, leaf)] and not trace["make"]
 
 
 def ordinary_fixture_sample(request, monkeypatch):
@@ -262,7 +290,7 @@ def test_unrecognized_or_bypassed_admission_retains_old_cold_path(crop, monkeypa
     request = crop.fresh()
     if case == "no-cache":
         ordinary_fixture_sample(request, monkeypatch)
-    assert measure(request.crop_production(waves=MODERN[:1])) == (3, MODERN[:1], 60.)
+    assert measure(request.crop_production(waves=MODERN[:1])) == (4, MODERN[:1], 65.)
     key = request._table_cache_hash(TABLE, MODERN)
     assert receipt(crop.target) == (key.encode(), MODERN[:1])
     assert trace == {"owned": [], "make": MODERN[:1], "writers": [(key, MODERN[:1], False)]}
@@ -277,9 +305,9 @@ def test_explicit_make_not_enrolled_in_ordinary_custody(crop, monkeypatch, stric
     request = crop.fresh()
     ordinary_fixture_sample(request, monkeypatch)
     value = request.crop_production(waves=MODERN[:1])
-    assert measure(value) == (3, MODERN[:1], 60.)
+    assert measure(value) == (4, MODERN[:1], 65.)
     # The public nullable text carrier preserves Tanzania's numeric spelling.
-    assert value.harvest_month.tolist() == ["4.0"] * 3
+    assert value.harvest_month.tolist() == ["4.0"] * 4
     assert not trace["owned"] and not trace["writers"]
     key = request._table_cache_hash(TABLE, ALL)
     assert receipt(crop.target) == (key.encode(), ALL)
@@ -289,5 +317,105 @@ def test_explicit_make_not_enrolled_in_ordinary_custody(crop, monkeypatch, stric
         raw = local_tools.read_parquet_datetime_audit(crop.target)
         observed = sorted((row["wave"], row["column"], row["kind"], row["n"],
                            row["parsed"], row["out_of_range"]) for row in raw)
+        # GH #2097: the short rains' month (ag4b_24_2) is parsed and stamped too.
         assert observed == [(wave, column, "month", 1, 1, 0) for wave in MODERN
-                            for column in ("ag4a_24_2", "ag6a_07_4", "ag6b_07_4")]
+                            for column in ("ag4a_24_2", "ag4b_24_2", "ag6a_07_4", "ag6b_07_4")]
+
+
+# GH #2097: crop_production is an owned leaf in all three physical folders,
+# 2008-15 included, where one script produces the four NPS rounds.  The real
+# 2008-15 leaf reads checksum-pinned release members, so these tests pin a
+# generated stand-in for it in place of the real script's digest (as
+# test_gh1831_tanzania_plot_features_publication does for plot_features).
+def _stand_in():
+    from lsms_library.countries.Tanzania._ import tanzania_nps_crops as C
+    keys = [(t, f"fixture-upd-{k}", "1", "Maize", "long rains", "reported:4A:11")
+            for k, t in enumerate(ALL[:4], 1)]
+    values = dict(Quantity=7.0, u="kg", Quantity_sold=None, Value_sold=None, harvest_month=5,
+                  intercropped=False, perennial=False, Derivation=None, Unit_sold=None,
+                  SourceMember="3814/fixture.dta")
+    return f'''"""Generated stand-in for the four-round 2008-15 crop_production leaf."""
+import pandas as pd
+from lsms_library.local_tools import to_parquet
+
+keys = {keys!r}
+values = {values!r}
+df = pd.DataFrame({{c: [values[c]] * len(keys) for c in {list(C.COLUMNS)!r}}},
+                  index=pd.MultiIndex.from_tuples(keys, names={list(C.INDEX)!r})).astype({C._DTYPES!r})
+to_parquet(df, "{TABLE}.parquet")
+'''
+
+
+def upd_leaf(crop):
+    """Install the stand-in 2008-15 leaf and re-pin the shipped digest to it."""
+    script = crop.tz / "2008-15" / "_" / f"{TABLE}.py"
+    script.write_text(_stand_in())
+    scheme = crop.tz / "_" / "data_scheme.yml"
+    text = scheme.read_text()
+    shipped = load_yaml(scheme)["Independent Wave Leaves"][TABLE]["scripts"]["2008-15"]
+    assert text.count(shipped) == 1
+    scheme.write_text(text.replace(shipped, hashlib.sha256(script.read_bytes()).hexdigest()))
+    crop.seed_sample()  # the registry is in Sample's key too
+
+
+def test_shipped_leaves_pin_every_crop_script():
+    registry = load_yaml(SOURCE / "_/data_scheme.yml")
+    entry = registry["Independent Wave Leaves"][TABLE]
+    assert set(entry) == {"make", "scripts"}  # no absent alias, no old-answer compiler
+    assert entry["make"] == registry["Independent Wave Leaves"]["plot_features"]["make"]
+    assert entry["make"] == country._wave_leaf_make_digest(SOURCE / "_/Makefile")
+    assert entry["scripts"] == {
+        folder: hashlib.sha256((SOURCE / folder / "_" / f"{TABLE}.py").read_bytes()).hexdigest()
+        for folder in ("2008-15", *MODERN)}
+
+
+@pytest.mark.parametrize("narrow", [ALL[:1], [ALL[0], MODERN[0]]], ids=["old", "mixed"])
+def test_late_request_keeps_wider_file_with_the_upd_leaf(crop, monkeypatch, narrow):
+    assert _country_publication.supports_cooperative_publication()
+    upd_leaf(crop)
+    model = crop.fresh()
+    assert [w for w in ALL if TABLE in model[w].data_scheme] == ALL
+    key = model._table_cache_hash(TABLE, narrow)
+    assert key and key == model._table_cache_hash(TABLE, ALL)
+    context = mp.get_context("fork")
+    ready, release = context.Event(), context.Event()
+    results = crop.scratch / "upd-narrow.json"
+
+    def pause():
+        ready.set()
+        assert release.wait(45), "timeout waiting for the wider caller"
+
+    def narrower():
+        with pytest.MonkeyPatch.context() as local:
+            trace = instrument(crop, local, pause)
+            trace["result"] = measure(crop.fresh().crop_production(waves=narrow))
+            results.write_text(json.dumps(trace))
+
+    child = context.Process(target=narrower)
+    child.start()
+    try:
+        assert ready.wait(45) and not crop.target.exists()
+        with monkeypatch.context() as local:
+            wide = instrument(crop, local)
+            value = crop.fresh().crop_production()
+        # Four stand-in round rows of 7 kg beside the two modern waves.
+        assert measure(value) == (12, ALL, 248.)
+        assert receipt(crop.target) == (key.encode(), ALL)
+        wider_bytes = crop.target.read_bytes()
+    finally:
+        release.set()
+        child.join(45)
+        if child.is_alive():
+            child.terminate()
+            child.join(5)
+    assert child.exitcode == 0
+    observed = json.loads(results.read_text())
+    assert observed["result"] == ([1, narrow, 7.] if narrow == ALL[:1] else [5, narrow, 72.])
+    assert receipt(crop.target) == (key.encode(), ALL)
+    assert crop.target.read_bytes() == wider_bytes, "late request discarded the wider crop file"
+    # The 2008-15 leaf ran as an owned leaf, never through make.
+    print("upd-leaf", json.dumps({"narrow": narrow, "wide": wide, "observed": observed}))
+    assert "2008-15" in wide["owned"] and "2008-15" in observed["owned"]
+    assert not wide["make"] and not observed["make"]
+    assert wide["writers"] == [(key, ALL, True)]
+    assert observed["writers"] == [[key, narrow, True]]

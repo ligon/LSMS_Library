@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """crop_production for Uganda UNPS 2011-12 (GAP 1 item-level build).
 
-Reads AGSEC5A (season 1), AGSEC5B (season 2) and the two plot-crop
+Reads AGSEC5A (visit A), AGSEC5B (visit B) and the two plot-crop
 rosters AGSEC4A / AGSEC4B (the crop-stand flag, ONE PER SEASON -- GH #872;
 season B's flag comes from AGSEC4B and is never borrowed from AGSEC4A)
 via get_dataframe and emits a canonical (t,i,plot_id,j,u,condition,season,production_obs)
@@ -22,7 +22,7 @@ sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet, source_fingerprint
 from lsms_library.country import Country, grain_reports
 from lsms_library.errors import WaveInputGenerationError
-from uganda import crop_production_for_wave, CROP_COLMAPS
+from uganda import crop_production_for_wave, CROP_COLMAPS, CROP_STATUS
 
 t = '2011-12'
 
@@ -37,6 +37,7 @@ df4a = get_dataframe('../Data/AGSEC4A.dta', convert_categoricals=False)
 df4b = get_dataframe('../Data/AGSEC4B.dta', convert_categoricals=False)
 
 df = crop_production_for_wave(t, df5a, df5b, df4a, CROP_COLMAPS[t], df4b=df4b,
+    status=CROP_STATUS[t],
     source_refs={'A': source_fingerprint('../Data/AGSEC5A.dta'),
                  'B': source_fingerprint('../Data/AGSEC5B.dta')})
 assert len(df) > 0, f"crop_production produced no rows for {t}"

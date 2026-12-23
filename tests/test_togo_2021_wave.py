@@ -336,9 +336,11 @@ class TestServed:
         stock = answered["s14bq04e"].astype(str).map(effect).astype(bool)
         herd = answered["s14bq04d"].astype(str).map(effect).astype(bool)
         s = _served("shocks")
-        assert len(s) == len(answered)
-        assert s["AffectedConsumption"].astype(bool).sum() == purchases.sum()
-        assert s["AffectedFoodStock"].astype(bool).sum() == stock.sum()
+        # GH #1958: every reported shock is a row; the effects are on the answered ones.
+        assert len(s) == (s14["s14bq02"].astype(str) == "Oui").sum() == 7229
+        assert s["AffectedIncome"].notna().sum() == len(answered) == 2666
+        assert s["AffectedConsumption"].astype("boolean").sum() == purchases.sum()
+        assert s["AffectedFoodStock"].astype("boolean").sum() == stock.sum()
         assert len({purchases.sum(), stock.sum(), herd.sum()}) == 3
 
     def test_other_strategy_is_served_though_its_column_says_oui(self):
@@ -348,7 +350,11 @@ class TestServed:
         s = _served("shocks")
         assert oui == 26
         assert (s["HowCoped0"].astype("string") == "Autre stratégie").sum() == oui
-        assert s["HowCoped0"].notna().all()
+        # Every followed-up shock has a first strategy (GH #1958 adds rows with none).
+        assert s["HowCoped0"].notna().sum() == len(answered)
+        # GH #1731: all 26 choose option 25 alone, so none carries the inferred-rank key,
+        # and the hook writes no Derivation column (as Mali; PR #2172 review).
+        assert "Derivation" not in s.columns
 
     def test_only_column_25_of_the_coping_grid_is_not_ranked(self):
         s14 = _raw("s14b_me_tgo2021.dta", labels=True)

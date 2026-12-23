@@ -71,6 +71,8 @@ def _frame(**overrides):
         'PurchasesVague2': [np.nan, np.nan, 'Diminué', 'Inchangé', np.nan, np.nan],
         'AffectedIncome': [False, True, False, True, np.nan, np.nan],
         'Cope1': [1, 0, 1, 1, np.nan, np.nan],
+        # GH #1917 / #1958: the hooks apply the occurrence rule, which reads it.
+        'Experienced': ['Oui'] * 6,
     }, index=pd.Index([4, 1, 5, 0, 3, 2], name='source_row'))
     for key, value in overrides.items():
         frame[key] = value
@@ -261,6 +263,15 @@ def test_source_columns_match_served_rows_and_reject_wrong_columns(country, sour
         expected.loc[first, 'AffectedConsumption'] = _truth(raw.loc[first, 's14q04e'])
     expected = expected.set_index(['i', 't', 'Shock']).sort_index()
     served = ll.Country(country).shocks(waves=[wave]).sort_index()
+    # GH #1958: Guinea-Bissau and Cote d'Ivoire 2018-19 also serve their 2,135 and
+    # 1,984 reported shocks that were neither ranked nor followed up; they carry
+    # no effect, so the effects are judged on the rows the source follows up.
+    extra = served.index.difference(expected.index)
+    assert len(extra) == {'Guinea-Bissau': 2135, 'CotedIvoire': 1984}.get(country, 0)
+    if len(extra):
+        assert served.loc[extra, 'Experienced'].eq(True).all()
+        assert served.loc[extra, [*FOOD, 'AffectedIncome']].isna().all().all()
+        served = served[~served.index.isin(extra)]
     index_matches = served.index.equals(expected.index)
     assert index_matches, f'{country}: served row/index identity differs from source'
     pd.testing.assert_frame_equal(served[expected.columns].astype('boolean'), expected,

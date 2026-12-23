@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.transformations import food_acquired_to_canonical as _food_acquired_canonical
 
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
@@ -358,14 +361,35 @@ COPING_LABELS = {
 }
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/guinea_bissau_shocks.py``), loaded by path as
+# Niger's, Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'guinea_bissau_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# coping set (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'guinea_bissau_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule (GH #1958):
+    every shock the household reported is a row, with Experienced and Rank
+    (s14q03).  The grid is marked first: a grid answered with nothing chosen
+    has no coping set, yet it is a follow-up (ruling 2026-12-11, item 4).
+    s14q04d (the cheptel, in both vagues here) is read as _fu_livestock,
+    evidence only.
     """
-    return _coping_set_from_grid(df, COPING_LABELS, country="Guinea-Bissau")
+    return _experienced_shocks(
+        _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Guinea-Bissau"))
 
 
 

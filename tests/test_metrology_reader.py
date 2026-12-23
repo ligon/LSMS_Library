@@ -431,3 +431,87 @@ def test_suppliers_cannot_change_defined_sizes_into_fitted_or_weighed_factors(sp
     conversions.loc[0, "u"] = spelling
     with pytest.raises(ValueError, match="dimensions|Defined units"):
         Metrology.from_tables(manifest, prices=prices, conversions=conversions)
+
+
+def test_anchor_counts_are_optional_and_a_result_without_them_keeps_its_id(tmp_path):
+    # Issue 2136. A supplier that omits the counts stores nothing new, so a
+    # result saved before they existed reopens with the same fit ID.
+    m, p, k = catalogues()
+    fit = Metrology.from_tables(m, prices=p, conversions=k, reports={ROLE: report()})
+    body = json.loads(fit._payload)
+    assert "price_anchor_n" not in body["prices"]["columns"]
+    assert "factor_anchor_n" not in body["conversions"]["columns"]
+    path = tmp_path / "fit.json"
+    fit.save(path)
+    restored = Metrology.open(path, expected_id=fit.fit_id)
+    assert restored.prices().price_anchor_n.isna().all()
+    assert restored.conversions().factor_anchor_n.isna().all()
+    checks = restored.measurements(ROLE[0], role=ROLE[1])
+    assert checks[["price_anchor_n", "factor_anchor_n"]].isna().all().all()
+    missing = restored.prices(pd.DataFrame([dict(CELL, lot=1, market="elsewhere")]))
+    assert missing.price_anchor_n.item() == 0
+
+
+def test_supplied_anchor_counts_are_served_and_validated():
+    m, p, k = catalogues()
+    p = p.assign(price_anchor_n=[2, 3])
+    k = k.assign(factor_anchor_n=pd.array([3, None], dtype="Int64"))
+    fit = Metrology.from_tables(m, prices=p, conversions=k)
+    assert fit.prices().price_anchor_n.tolist() == [2, 3]
+    assert fit.conversions().factor_anchor_n.iloc[0] == 3
+    assert pd.isna(fit.conversions().factor_anchor_n.iloc[1])
+    unanchored = p.copy()
+    unanchored.loc[0, ["price", "price_se_log", "price_status"]] = [None, None, "unanchored"]
+    for bad_p, bad_k in (
+            (p.assign(price_anchor_n=[2, 0]), k),       # an estimated price needs one
+            (unanchored, k),                            # an unanchored price has none
+            (p.assign(price_anchor_n=[2, -1]), k),
+            (p.assign(price_anchor_n=[2, .5]), k),
+            (p, k.assign(factor_anchor_n=[3, 1])),      # a definition has no anchor
+            (p, k.assign(factor_anchor_n=pd.array([0, None], dtype="Int64")))):
+        with pytest.raises(ValueError):
+            Metrology.from_tables(m, prices=bad_p, conversions=bad_k)
+    # A supplied column counts every estimate: omit the column, not a cell.
+    for bad_p, bad_k in (
+            (p.assign(price_anchor_n=pd.array([2, None], dtype="Int64")), k),
+            (unanchored.assign(price_anchor_n=pd.array([None, 3], dtype="Int64")), k),
+            (p, k.assign(factor_anchor_n=pd.array([None, None], dtype="Int64")))):
+        with pytest.raises(ValueError, match="omit the column"):
+            Metrology.from_tables(m, prices=bad_p, conversions=bad_k)
+    assert Metrology.from_tables(m, prices=unanchored.assign(price_anchor_n=[0, 3]),
+                                 conversions=k).prices().price_anchor_n.tolist() == [0, 3]
+
+
+def test_unsupported_is_a_zero_status_and_quotes_and_weighings_take_any_count():
+    # PR 2171 round-2 review, finding 3: nothing pinned these.  An
+    # unsupported estimate, like an unanchored one, has no anchored component,
+    # so its supplied count is zero and a positive one is refused.
+    m, p, k = catalogues()
+    unsupported = p.copy()
+    unsupported.loc[0, ["price", "price_se_log", "price_status"]] = [None, None, "unsupported"]
+    fit = Metrology.from_tables(m, prices=unsupported.assign(price_anchor_n=[0, 3]), conversions=k)
+    assert fit.prices().price_anchor_n.tolist() == [0, 3]
+    with pytest.raises(ValueError, match="is zero"):
+        Metrology.from_tables(m, prices=unsupported.assign(price_anchor_n=[5, 3]), conversions=k)
+    # The same rule on a conversion (PR 2174 review, finding 4): the
+    # conversions side applies it separately, so it is pinned separately.
+    unsupported_k = k.copy()
+    unsupported_k.loc[0, ["price_equivalent", "equivalent_se_log", "price_equivalent_cov_log",
+                          "factor_status"]] = [None, None, None, "unsupported"]
+    fit = Metrology.from_tables(
+        m, prices=p, conversions=unsupported_k.assign(
+            factor_anchor_n=pd.array([0, None], dtype="Int64")))
+    assert fit.conversions().factor_anchor_n.iloc[0] == 0
+    with pytest.raises(ValueError, match="is zero"):
+        Metrology.from_tables(m, prices=p, conversions=unsupported_k.assign(
+            factor_anchor_n=pd.array([5, None], dtype="Int64")))
+    # A quoted price and a weighed factor are not estimates: the count may be
+    # missing or set, and neither is refused.
+    m, p, k = catalogues(weighed=True)
+    assert set(p.price_status) == {"quoted"} and "weighed" in set(k.factor_status)
+    for n_price, n_factor in ((pd.array([None, None], dtype="Int64"),
+                               pd.array([None, None], dtype="Int64")),
+                              ([4, 0], pd.array([2, None], dtype="Int64"))):
+        fit = Metrology.from_tables(m, prices=p.assign(price_anchor_n=n_price),
+                                    conversions=k.assign(factor_anchor_n=n_factor))
+        assert fit.prices().price_anchor_n.tolist() == list(pd.array(n_price, dtype="Int64"))

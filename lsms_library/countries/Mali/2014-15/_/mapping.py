@@ -4,6 +4,7 @@ from pathlib import Path as _Path
 import numpy as np
 import pandas as pd
 from lsms_library.local_tools import all_dfs_from_orgfile, get_formatting_functions as _get_formatting_functions
+from lsms_library.missing_codes import separate_amount
 
 # Bind the helper to this config tree by its exact path, as Burkina Faso 2014 does.
 _eaci14_i = _get_formatting_functions(
@@ -123,28 +124,28 @@ def food_acquired(df):
             sub['u'] = sub['u'].replace(unit_map)
         # Drop empty rows: keep a stream row only if it carries a positive
         # quantity OR (purchased only) a positive expenditure.
+        # The missing quantity codes (GH #2020: 9999, 9999.9 and its float32
+        # form in s13q03a/04a/05a) and the purchased amount code (GH #1594:
+        # 99,999,999 in s13q03c) are decoded at the read (GH #1983,
+        # Mali/_/missing_codes.yml), so a coded field arrives missing here.
         quantity = pd.to_numeric(sub['Quantity'], errors='coerce')
+        sub['Quantity'] = quantity
+        amount = pd.to_numeric(sub['Expenditure'], errors='coerce')
         qpos = quantity.fillna(0) > 0
-        epos = pd.to_numeric(sub['Expenditure'], errors='coerce').fillna(0) > 0
-        eligible = qpos | epos
-        # GH #1983. Both passages use these missing codes in s13q03a,
-        # s13q04a and s13q05a. Include the exact promoted Stata float.
-        # Match before summing visits and only after selecting contributions.
-        missing = quantity.isin([9999., 9999.9, float(np.float32(9999.9))])
-        sub['Quantity'] = quantity.mask(missing)
+        epos = amount.fillna(0) > 0
+        # GH #2020 ruling (@ligon, 2026-12-18): a purchase whose quantity is a
+        # missing code, paid 0, on a recorded unit still says the item was
+        # consumed.  Its code made it eligible before the read-time decode;
+        # keep it (served as before: u='Value', Expenditure 0).  Only the
+        # purchased stream has an amount.  In 2014-15 these are exactly the
+        # 21 coded lines: the 381 other zero-amount lines with a blank
+        # quantity have no unit (ledger 1983, sections 9.4 and 10.3).
+        zero_bill = quantity.isna() & amount.eq(0) & sub['u'].notna()
+        eligible = qpos | epos | zero_bill
         if exp_col == 'ExpenditurePurchased':
-            # GH #1594 / ledger §3-4: the user ruled that exact raw
-            # s13q03c=99,999,999 is missing in BOTH 2014 passages. Keep
-            # original contribution eligibility, including value-only rows;
-            # mask before the existing canonical additive collapse.
-            amount = pd.to_numeric(sub['Expenditure'], errors='coerce')
-            sub['Expenditure'] = amount.mask(amount.eq(99_999_999))
-            # A bill without a quantity must not inflate another passage's
-            # price under the same reported unit. Carry the money separately
-            # on the currency unit. Leave absent units for the Unknown path.
-            bill_only = (sub['Quantity'].isna() & sub['Expenditure'].notna()
-                         & sub['u'].notna())
-            sub.loc[bill_only, 'u'] = 'Value'
+            # pair: separate-amount.  A bill without a quantity must not
+            # inflate another passage's price under the same reported unit.
+            sub = separate_amount(sub)
         return sub[eligible]
 
     purchased = _stream('purchased', 'QuantityPurchased', 'UnitPurchased',

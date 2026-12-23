@@ -1,0 +1,10 @@
+{
+ "note": "Format-defined missing values in directly examined inputs (native-fields-v2 fields.jsonl), by read site from census sites.jsonl. Columns can carry several tags.",
+ "stata_tag_columns": 8589,
+ "stata_tag_cells": {".a": 4519201, ".b": 11705, ".c": 353, ".d": 343078, ".n": 131079, ".r": 17157},
+ "stata_tag_columns_by_site": {"yaml": 154, "script-variable": 144, "script-file": 845, "yaml-file-only": 578, "unread": 6868},
+ "stata_legacy_system_missing_columns": 14381,
+ "stata_legacy_system_missing_cells": 44492676,
+ "stata_legacy_system_missing_columns_by_site": {"yaml": 47, "script-variable": 13, "script-file": 13, "yaml-file-only": 337, "unread": 13971},
+ "spss_declared_user_missing_columns": 0
+}

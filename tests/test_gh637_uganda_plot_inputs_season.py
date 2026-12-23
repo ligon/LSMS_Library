@@ -80,20 +80,49 @@ pytestmark = requires_s3
 # (230/179/157/113/92/172/254 respectively) and the 135 that #1358 stopped
 # deleting (the 2009-10 and 2011-12 counts in UNKNOWN_PLOT_ROWS_BY_WAVE; those
 # waves were 13,993 and 12,353).
-EXPECTED_ROWS_BY_WAVE = {
-    '2009-10': 14123,
-    '2010-11': 13554,
-    '2011-12': 12358,
-    '2013-14': 11834,
-    '2015-16': 11981,
-    '2018-19': 10367,
-    '2019-20': 10134,
+#
+# GH #1988 (2026-12-18) adds the visit-B seed rows read from AGSEC4B, measured
+# cold: 11,226 / 9,875 / 9,050 / 9,141 / 9,686 / 7,063 / 9,353 (65,394 in all).
+# Before it the per-wave counts were 14,123 / 13,554 / 12,358 / 11,834 /
+# 11,981 / 10,367 / 10,134 (84,351), and every row other than a visit-B seed
+# row is unchanged by it.
+#
+# GH #1988 U4 (ruling 2026-12-19) then drops a visit-B seed row that repeats
+# the visit-A planting (same plot, crop, quantity, unit and full planting
+# date): 27 / 111 / 83 / 61 / 185 in 2011-12 ... 2019-20, 467 in all, a
+# registered deletion (`Uganda::plot_inputs::seed-visit-b-repeat`; counts
+# pinned in test_gh1988_uganda_seed_repeats.py).
+SEED_B_REPEATS_DROPPED = {'2011-12': 27, '2013-14': 111, '2015-16': 83,
+                          '2018-19': 61, '2019-20': 185}
+SEED_B_ROWS_BY_WAVE = {
+    wave: n - SEED_B_REPEATS_DROPPED.get(wave, 0)
+    for wave, n in {
+        '2009-10': 11226,
+        '2010-11': 9875,
+        '2011-12': 9050,
+        '2013-14': 9141,
+        '2015-16': 9686,
+        '2018-19': 7063,
+        '2019-20': 9353,
+    }.items()
 }
-EXPECTED_ROWS = sum(EXPECTED_ROWS_BY_WAVE.values())          # 84_351
+EXPECTED_ROWS_BY_WAVE = {
+    '2009-10': 14123 + SEED_B_ROWS_BY_WAVE['2009-10'],
+    '2010-11': 13554 + SEED_B_ROWS_BY_WAVE['2010-11'],
+    '2011-12': 12358 + SEED_B_ROWS_BY_WAVE['2011-12'],
+    '2013-14': 11834 + SEED_B_ROWS_BY_WAVE['2013-14'],
+    '2015-16': 11981 + SEED_B_ROWS_BY_WAVE['2015-16'],
+    '2018-19': 10367 + SEED_B_ROWS_BY_WAVE['2018-19'],
+    '2019-20': 10134 + SEED_B_ROWS_BY_WAVE['2019-20'],
+}
+EXPECTED_ROWS = sum(EXPECTED_ROWS_BY_WAVE.values())          # 149_278 (149_745 before U4)
 
-# Rows whose source plot is missing (#1358, GH #1120 D3).  2013-14's one row was
-# already served, with a NaN plot; see test_2013_14_nan_plot_seed_row_survives.
-UNKNOWN_PLOT_ROWS_BY_WAVE = {'2009-10': 130, '2011-12': 5, '2013-14': 1}
+# Rows whose source plot is missing (#1358, GH #1120 D3).  2013-14's one
+# season-A row was already served, with a NaN plot; see
+# test_2013_14_nan_plot_seed_row_survives.  The visit-B seed rows add 266
+# (2009-10), 3 (2013-14) and 5 (2015-16), each keyed by its AGSEC4B position.
+UNKNOWN_PLOT_ROWS_BY_WAVE = {'2009-10': 130 + 266, '2011-12': 5, '2013-14': 1 + 3,
+                             '2015-16': 5}
 
 
 @pytest.fixture(scope='module')
@@ -158,6 +187,13 @@ def test_per_wave_row_counts(plot_inputs):
     )
 
 
+def test_visit_b_seed_rows_per_wave(plot_inputs):
+    """GH #1988: AGSEC4B is read, so every wave serves visit-B seed rows."""
+    flat = plot_inputs.reset_index()
+    seed_b = flat[(flat['input'] == 'Seed') & (flat['season'] == 'B')]
+    assert seed_b.groupby('t').size().to_dict() == SEED_B_ROWS_BY_WAVE
+
+
 def test_a_source_missing_plot_is_the_sentinel_and_never_null(plot_inputs):
     """#1358 (GH #1120 D3).  Each source record keeps its own row and its own
     ``input_obs``, because ``unknown_plot`` does not identify a plot."""
@@ -219,6 +255,9 @@ def test_2013_14_nan_plot_seed_row_survives(plot_inputs):
     D3) its missing plot is served as ``unknown_plot``, not NaN.
     """
     flat = plot_inputs.reset_index()
+    # Visit A only: since GH #1988 AGSEC4B contributes visit-B seed rows,
+    # including unknown-plot ones, which this pin predates.
+    flat = flat[~((flat['input'] == 'Seed') & (flat['season'] == 'B'))]
     row = flat[(flat['t'] == '2013-14') & (flat['plot_id'] == 'unknown_plot')
                & (flat['input'] == 'Seed') & (flat['j'] == 'Cassava')]
     assert len(row) == 1, (

@@ -20,8 +20,10 @@ from tests.test_gh1831_tanzania_plot_publication import _call, _fresh
 from tests.test_gh1196_parquet_index_policy import _exact
 
 TABLE = 'plot_features'
-ORIGINAL = b'area_gps = area_gps.where((area_gps <= 2500)'
-ALTERED = b'area_gps = area_gps.where((area_gps <= 1.00)'
+# GH #2097: the wave scripts assert that the registered area rule reproduces
+# Area, so the probe edit moves Irrigated rather than the area screen.
+ORIGINAL = b'irrigated = irr.map({1: True, 2: False})'
+ALTERED = b'irrigated = irr.map({1: False, 2: True})'
 
 
 def _sha(path):
@@ -66,11 +68,14 @@ print(json.dumps([c._table_cache_hash('plot_features', [w]), c[w]._input_hash('p
 """
 
 
-@pytest.mark.parametrize("wave, row, amounts, names", [
-    ("2019-20", ("fixture-panel-sdd", "2019-20", "cluster-sdd", "7"), (2., 4.), ("AG_SEC_02.dta", "AG_SEC_3A.dta")),
-    ("2020-21", ("fixture-panel-y5", "2020-21", "cluster-y5", "8"), (3., 5.), ("ag_sec_02.dta", "ag_sec_3a.dta")),
+@pytest.mark.parametrize("wave, row, names", [
+    ("2019-20", ("fixture-panel-sdd", "2019-20", "cluster-sdd", "7", "long rains"),
+     ("AG_SEC_02.dta", "AG_SEC_3A.dta", "AG_SEC_3B.dta")),
+    ("2020-21", ("fixture-panel-y5", "2020-21", "cluster-y5", "8", "long rains"),
+     ("ag_sec_02.dta", "ag_sec_3a.dta", "ag_sec_3b.dta")),
 ], ids=["sdd", "y5"])
-def test_actual_plot_features_uses_exact_declared_source(stock, tmp_path, monkeypatch, wave, row, amounts, names):
+def test_actual_plot_features_uses_exact_declared_source(fresh_process_fingerprints, stock, tmp_path, monkeypatch,
+                                                         wave, row, names):
     config, tz = stock
     managed = tmp_path / 'managed'
     monkeypatch.setenv('LSMS_DATA_DIR', str(managed))
@@ -134,9 +139,9 @@ def test_actual_plot_features_uses_exact_declared_source(stock, tmp_path, monkey
     clean_b = fresh(clean, tmp_path / 'clean-root', 'clean')
     inherited_b = fresh(config, tmp_path / 'old-pyc-root', 'old-pyc')
     print('pre-warm-values', json.dumps({
-        'held': float(held.at[row, 'Area']),
-        'clean_b': float(clean_b.at[row, 'Area']),
-        'inherited_b': float(inherited_b.at[row, 'Area']),
+        'held': bool(held.at[row, 'Irrigated']),
+        'clean_b': bool(clean_b.at[row, 'Irrigated']),
+        'inherited_b': bool(inherited_b.at[row, 'Irrigated']),
     }))
     displaced = []
     for blob in blobs:
@@ -154,16 +159,16 @@ def test_actual_plot_features_uses_exact_declared_source(stock, tmp_path, monkey
     assert _identity(pyc) == old_pyc and _sha(wrapper) == file_digest
 
     expected = answer_a.copy()
-    expected.at[row, 'Area'] = expected.at[row, 'SelfReportedArea']
-    assert answer_a.at[row, 'Area'] == amounts[0] * (1.0 / 2.471053814671653)
-    assert expected.at[row, 'Area'] == amounts[1] * (1.0 / 2.471053814671653)
+    # The swapped coding flips every answered Irrigated value, both seasons.
+    expected['Irrigated'] = ~answer_a['Irrigated']
+    assert answer_a.at[row, 'Irrigated'] == True  # noqa: E712
     _exact(clean_b, expected)
     print('exact-generations', json.dumps({
         'wave': wave, 'country_key_changed': keys_a[0] != keys_b[0], 'wave_key_changed': keys_a[1] != keys_b[1],
-        'old_gps_ha': float(answer_a.at[row, 'Area']), 'expected_farmer_ha': float(expected.at[row, 'Area']),
-        'held_ha': float(held.at[row, 'Area']), 'fresh_warm_no_plot_source_ha': float(warm.at[row, 'Area']),
-        'cold_with_old_bytecode_ha': float(inherited_b.at[row, 'Area']),
-        'verified_clean_cold_ha': float(clean_b.at[row, 'Area']),
+        'old_irrigated': bool(answer_a.at[row, 'Irrigated']), 'expected_irrigated': bool(expected.at[row, 'Irrigated']),
+        'held': bool(held.at[row, 'Irrigated']), 'fresh_warm_no_plot_source': bool(warm.at[row, 'Irrigated']),
+        'cold_with_old_bytecode': bool(inherited_b.at[row, 'Irrigated']),
+        'verified_clean_cold': bool(clean_b.at[row, 'Irrigated']),
         'warm_country_identity_unchanged': True, 'old_bytecode_unchanged': True,
     }))
     for observed in (held, warm, inherited_b):

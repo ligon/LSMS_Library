@@ -15,9 +15,9 @@ import numpy as np
 import pandas as pd
 
 from ._contract import (
-    IDS, KEY, MEASURES, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
+    IDS, KEY, MEASURES, OPTIONAL, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
     definitions, label, metadata, metric_overlap, pack_report, reference, targets as check_targets,
-    unpack, with_anchors,
+    unpack, with_anchors, with_optional,
 )
 from ._frames import _canonical, _numeric, _subset, _table
 
@@ -69,7 +69,8 @@ def _record_claims(view, evidence, training, independent):
 def _catalogues(doc, *, conversions):
     """Validate each requested catalogue once, sharing the anchor prices."""
     def read(name):
-        return reference(unpack(doc[name], catalog=True), name, doc["manifest"])
+        return with_optional(reference(unpack(doc[name], catalog=True), name, doc["manifest"]),
+                             name)
 
     prices = read("prices")
     tables = {"prices": prices}
@@ -319,7 +320,8 @@ class Metrology:
             if extreme.any():
                 ratio.loc[extreme] = v[extreme] / (q[extreme] * k.native_price[extreme])
         out = pd.concat([rows, mapping.rename(columns={"u": "native_unit"}),
-                         p[PRICE].rename(columns={"price": "reference_price"}),
+                         p[PRICE + OPTIONAL["prices"]].rename(
+                             columns={"price": "reference_price"}),
                          k[OUTPUT["conversions"]]], axis=1)
         out = out.assign(
             table=table, role=role, source_id=spec["source_id"],
@@ -342,7 +344,8 @@ class Metrology:
     @staticmethod
     def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
                       period=None, form="as_reported", stage="retail",
-                      scopes=None, eligible=None, holdout=None, groups=None):
+                      scopes=None, eligible=None, holdout=None, groups=None,
+                      validate_non_donors=False):
         """Fit equation (8) to purchases and attach the original food reports.
 
         Pass a native food_acquired frame. By default a local unit takes
@@ -365,11 +368,91 @@ class Metrology:
         out one row excludes its whole dependency group (country and
         household by default, or globally unique names in an aligned groups
         Series). Log standard errors assume independent report errors.
+
+        By default a purchase the #2147 purchase-gap donor rule refuses
+        neither trains the fit nor receives a validation ratio; it stays in
+        the attached reports (GH #2016). The rule has two halves: a
+        ``Derivation`` key of a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an amount
+        estimated from other households, a suspect lot such as Niger
+        2018-19's computed quantities, a withheld value), and a
+        ``Quantity`` Site Q flags in either tail
+        (``quantity_audit.implausible_quantities``, judged within each
+        country on every report passed, held-out ones included). Without a
+        ``Derivation`` column only the second half can apply. The two sides
+        are separate: a supplied ``eligible`` replaces the rule for training
+        only, and ``validate_non_donors=True`` admits these purchases as
+        validation targets. ``manifest['options']['provenance']`` counts
+        them, by key and by tail, whenever the reports hold any.
         """
         from ._fit_food import fit_food
         return fit_food(food, unit=unit, country=country, currency=currency,
                         market=market, period=period, form=form, stage=stage,
-                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                        validate_non_donors=validate_non_donors)
+
+    @staticmethod
+    def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,
+                            period=None, form=None, stage="farmgate",
+                            scopes=None, eligible=None, holdout=None, groups=None,
+                            validate_non_donors=False):
+        """Fit equation (8) to crop sales and attach the original sale reports.
+
+        Pass a native crop_production frame (GH #2210). Each row recording a
+        sale (a positive Quantity_sold or Value_sold) is one report of the
+        ``('crop_production', 'sale')`` role: its Quantity_sold in its own
+        Unit_sold, its Value_sold, and its Condition_sold as the form
+        (``'unknown_condition'`` where none is recorded). The good is the
+        crop. No harvest field enters a record but one: a sale recording no
+        Unit_sold takes its row's harvest unit ``u`` where that names a unit
+        (Q2210-2, ruling 2026-12-21), flagged per row in the report's
+        ``u_source`` (``'harvest-record'``, else ``'recorded'``; missing
+        where neither names a unit) and counted in ``unit_source``. A row
+        recording no sale (a 0 sold for 0 included) is not a report. A sale on
+        an incomplete native key is left out and counted
+        (``incomplete_keys``). The report keeps the row's native index, so
+        each sale links back to its row.
+
+        By default a sale unit stating no size takes the dimension holding
+        the majority of the eligible sales stating one, of that crop, form and
+        stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
+        tie (counted in ``dimension_ties``), and kg when no such sale states a
+        size. A sale stating a size keeps its own dimension, so a minority
+        volume is never converted to mass. Without a metric anchor the price
+        per kilogram and the unit factors stay ``unanchored`` and the price per
+        reported unit (``native_price``) is still estimated: a monetary price
+        for a crop that cannot be converted to kilograms. A sale with no unit
+        at all is kept in the report and enters no fit (``without_unit``).
+
+        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
+        passed. Holding out one row, a harvest row included, withholds every
+        sale of its dependency group (country and household by default), and
+        a held-out sale casts no vote on its cell's dimension. The purchase
+        donor rule (GH #2016) applies in its ``Derivation`` half: a sale whose
+        key is in a class of ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``,
+        or, for this fit only, of ``_fit_sales.SALE_DONOR_CLASSES`` (Malawi's
+        sales whose own shelled/unshelled answer other households' prices
+        overrule), by default neither trains the fit nor receives a
+        validation ratio. As for purchases (ruling Q-S2-1, 2026-12-22), a
+        supplied ``eligible`` replaces the rule for training only (the
+        record counts ``admitted_by_eligible``), and
+        ``validate_non_donors=True`` admits the flagged held-out sales as
+        validation targets (``validation_targets``). The rule's Site Q half
+        is not applied to sales (``Quantity_sold`` is not judged here); that
+        question is open. ``manifest['options']`` counts the admitted sales
+        (``observations``), their distinct ``sellers`` and the held-out ones.
+
+        Own evidence may pair different windows, and still trains: the sales
+        keyed ``Mali::crop_production::tree-sale-window`` and
+        ``Niger::crop_production::dry-season-sale-window`` may record a
+        quantity and a value from different periods (review of #2261,
+        finding 1). Pass an ``eligible`` without them to leave them out.
+        """
+        from ._fit_sales import fit_sales
+        return fit_sales(crop, unit=unit, country=country, currency=currency,
+                         market=market, period=period, form=form, stage=stage,
+                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                         validate_non_donors=validate_non_donors)
 
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView

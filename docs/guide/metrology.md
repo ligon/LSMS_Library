@@ -99,7 +99,7 @@ beans = native[native.index.get_level_values("j") == "Beans (dry)"]
 cd = ll.Metrology.capeau_dercon(beans, market="country")
 prices = cd.prices()
 conversions = cd.conversions()
-print(prices[["t", "unit", "price", "price_se_log", "price_n"]].head())
+print(prices[["t", "unit", "price", "price_se_log", "price_n", "price_anchor_n"]].head())
 
 lines = uga.food_acquired(units="iu", metrology=cd)
 totals = uga.food_quantities(units="iu", metrology=cd)
@@ -126,6 +126,36 @@ and `Quantity` on `s="purchased"` lines. Check the source conventions before
 admitting purchases. For example, a survey's `Price` field may already be
 computed from the same bill and quantity.
 
+By default a purchase that is not the household's own price evidence is
+kept out of both the fit and the validation checks (GH #2016). The test is
+the donor rule of the purchase-gap rung of `food_expenditures(valuation=...)`
+(GH #2147), both halves of it:
+
+- a `Derivation` key whose class in `transformations.PURCHASE_GAP_DONOR_CLASSES`
+  is `estimated-from-others`, `suspect-lot` or `withheld`. In Niger 2018-19 the
+  suspect lot `computed-last-purchase-quantity` marks 15,014 purchases, a
+  superset of the 12,227 revalued at other households' local median (#1708);
+- a `Quantity` that Site Q flags in either tail
+  (`quantity_audit.implausible_quantities` on `food_acquired`, the predicate the
+  rung calls), judged within each country on every report you pass, whatever its
+  source `s`, held-out reports included.
+
+A frame without a `Derivation` column can only meet the second half. A
+flagged row stays in the attached reports with `evaluation="unknown"`, and
+`fit.manifest["options"]["provenance"]` counts these purchases, by
+`Derivation` key and by Site Q tail: all of them, those removed from the
+eligible set and those kept from validation. A fit whose reports hold none
+has no `provenance` entry.
+
+The two sides are governed separately. Passing `eligible=` replaces the rule
+for training only, and the record counts the flagged purchases your mask
+admits (`admitted_by_eligible`); a narrowing mask therefore keeps the rule
+for validation as it stands. `validate_non_donors=True` admits the flagged
+held-out purchases as validation targets (`validation_targets`). Passing
+both, `eligible=pd.Series(True, index=food.index)` and
+`validate_non_donors=True`, fits and checks as before GH #2016; only the
+fit ID differs, because the manifest carries the record.
+
 - The native index needs `t, i, j, u, s` and the chosen market level.
   Supply `country=` when absent from the index and frame metadata.
   Currency comes from the report or the country's wave, or pass
@@ -144,7 +174,15 @@ computed from the same bill and quantity.
   of that good, form and stage in its country only when they agree. With
   mixed or absent evidence its target stays missing. Specify `unit="kg"`,
   `unit="L"` or a per-report target Series if you have further information.
-  A kilogram target on a stated litre is an error.
+  A kilogram target on a stated litre is an error, so a constant `"kg"`
+  raises `Incompatible dimensions` for any good with a report in a stated
+  litre size, bought or not. In Burkina Faso 2014 that is 19 of the 58
+  goods in visit 1: liquids such as Autres huiles and Lait frais, but also
+  Riz, Maïs, Sorgho, Sucre en poudre and Pomme de terre, which was never
+  bought in litres (one own-produced `Quart-Litre` report is enough). For
+  such a good, pass a Series that gives each stated label its own
+  dimension (`"L"` for `Demi-Litre`) and your chosen dimension to the
+  other reports.
 - A package effect is local by default. For example,
   `scopes={"basket": "market"}` shares that package over time within a
   market. `"wave"` shares across places within a period. `"country"` shares
@@ -172,8 +210,23 @@ Inspect `price_status` and `factor_status`. A component without any
 connection to a standard unit is `unanchored`. It may still identify a
 native price. The conversion table separates a physical `factor` from a
 `price_equivalent`. A local example can have very little evidence even
-when a shared factor is precisely estimated. Fields ending in `_n` count
-immediate support, and `_places` and `_periods` describe its reach.
+when a shared factor is precisely estimated. `price_n`, `factor_n` and
+`native_n` count immediate support, and `_places` and `_periods` describe
+its reach.
+
+Only purchases in a stated metric size, such as kg, g or a 500 g packet,
+tie a connected component to the standard unit. `price_anchor_n` counts
+them for the component behind a price, and `factor_anchor_n` for the
+component behind a price equivalent. An equivalent with
+`factor_anchor_n` of 1 rests on a single metric purchase, however many
+reports of the package there are and however small its standard error.
+The counts exclude held-out and other ineligible reports, and they count
+reports in the fit's standard unit only. The two differ when a shared
+package effect is paired with a price from another component. A stated
+size has no anchor count, and an `unanchored` or `unsupported` estimate
+has zero. Results supplied without these counts show them as missing,
+except for a request that matches no catalogue cell: like every count, that
+reads 0.
 
 ### Uncertainty and validation
 
@@ -182,7 +235,9 @@ immediate support, and `_places` and `_periods` describe its reach.
 they assume independent errors with constant variance within a connected
 component. They are missing without residual degrees of freedom. They
 condition on the reported codes and model assumptions. They do not
-measure the probability of a coding error.
+measure the probability of a coding error. Nor do they show how many
+metric purchases fix the scale, so read `factor_anchor_n` beside
+`equivalent_se_log`.
 
 `Quantity_iu_se` is in kg or L. With a fixed reported count, the delta
 method multiplies the converted amount by the relevant log standard
@@ -202,6 +257,76 @@ native count. A value near 0.001 can flag a tonne recorded where the
 respondent used kilograms. Only a supported positive held-out or external
 bill receives a ratio. The example above fits all eligible purchases, so
 its in-sample bills have no ratio. No check silently changes a report.
+
+### Crop sales
+
+`Metrology.capeau_dercon_sales` fits the same equation to crop sales. Pass
+the native `crop_production` frame. Each row recording a sale (a positive
+`Quantity_sold` or `Value_sold`) is one report of the
+`("crop_production", "sale")` role: its `Quantity_sold` in its own
+`Unit_sold`, its `Value_sold`, and its `Condition_sold` as the form. The good
+is the crop and the stage is `"farmgate"`. No harvest field enters the fit
+but one: a sale with no `Unit_sold` takes its row's harvest unit `u`, where
+that names a unit. The report's `u_source` column says which rows did
+(`"harvest-record"`, else `"recorded"`; missing where neither names a unit),
+and `manifest["options"]["unit_source"]` counts them. A row recording no
+sale, a 0 sold for 0 included, is not a report. A sale whose index has a
+missing value cannot be linked back to its row: it is left out and counted
+in `manifest["options"]["incomplete_keys"]`.
+
+```python
+crop = ll.Country("Malawi").crop_production()
+sales = ll.Metrology.capeau_dercon_sales(crop, country="Malawi")
+per_unit = sales.conversions()[["t", "good", "form", "u", "native_price",
+                                "native_status", "factor_status"]]
+checks = sales.measurements("crop_production", role="sale")
+```
+
+A sale unit that states no size takes the dimension of most of the crop's
+sales that do state one, within its form and stage. On an exact tie it takes
+neither and fits nothing; `manifest["options"]["dimension_ties"]` counts
+those cells and sales. A sale that states a size keeps its own dimension, so
+a few sales in litres beside many in kilograms are priced per litre and
+never converted to mass. (Purchases keep the stricter rule: a unit gets a
+dimension only when all sized purchases agree.) A crop that no sale reports
+in a stated mass still gets a price per reported unit (`native_price`). Its
+price per kilogram and its unit factors stay `unanchored`. A sale with no
+unit at all stays in the report and enters no fit (`without_unit`).
+`holdout` and `groups` work as for purchases. Holding out any row of a
+household, a harvest row included, withholds every one of its sales, and a
+held-out sale casts no vote on its cell's dimension.
+`manifest["options"]` counts the admitted sales (`observations`) and their
+distinct `sellers`.
+
+The donor rule for sales is the purchase rule's `Derivation` half. A sale
+whose key is in one of the three classes trains nothing and is not checked,
+and so is a sale whose own shelled or unshelled answer other households'
+prices overrule (Malawi's `contradiction-price-harvest` and
+`sale-basis-from-price-overrule`, class `suspect-lot` in
+`_fit_sales.SALE_DONOR_CLASSES`; 106 sales). The two sides are governed as
+for purchases: `eligible=` replaces the rule for training only, and the
+record counts the flagged sales your mask admits (`admitted_by_eligible`);
+`validate_non_donors=True` admits the flagged held-out sales as validation
+targets (`validation_targets`). An all-true mask puts Malawi's 106 back into
+training (`observations` 38,855 to 38,961). The rule's Site Q half is not
+applied to sales: none is left out for its `Quantity_sold`, and whether one
+should be is an open question.
+
+`manifest["options"]["provenance"]` counts every keyed sale
+(`sales_by_key`) and the flagged ones (`nondonor_by_key`).
+
+A sale that is the seller's own answer can still pair a quantity and a value
+from different windows. Two registered keys mark such sales, and both train
+the fit: `Mali::crop_production::tree-sale-window` (2014-15 and 2017-18
+tree crops, mostly mango, cashew and orange: 331 sales, 321 in the fit,
+89.5% of those crops' sales) and
+`Niger::crop_production::dry-season-sale-window` (2011-12: 438 sales, 418
+in the fit, 8.9%). Leaving them out costs Mali the price in 414 of the 502
+cells of those crops (the other 88 do not move), and Niger 509 of 2,992;
+most of Niger's other cells do not move (10th to 90th percentile of the
+ratio 1.0), and the extremes are 0.13 and 7.8 times. To leave them out, pass
+`eligible=` without them; neither country has a flagged sale, so nothing
+else changes.
 
 ## Compare methods and save a fit
 

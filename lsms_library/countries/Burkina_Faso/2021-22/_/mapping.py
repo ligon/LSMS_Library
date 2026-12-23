@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.build_transforms import add_visit_level
 from lsms_library.transformations import (
     food_acquired_to_canonical as _food_acquired_canonical)
@@ -160,27 +163,6 @@ def _check_mirror(panel, served):
             f'panel rows; update 2021-22/_/mapping.py to match ({e})') from None
 
 
-def _panel_expenditure(panel, checked):
-    """Rederive the panel bills without the exact s07bq08 code 9999 (#2054).
-
-    Both weight checks need the original last bill to verify row order.
-    Reuse the #876 hook with this single field masked before deriving the
-    expenditure. Work at source grain so two products that share a served
-    key can still contribute different answers. Keep the weight-checked
-    quantities and provenance.
-    """
-    bills = panel['LastPurchaseValue']
-    missing = bills.eq(9999)
-    if not missing.any():
-        return checked
-    clean = _ehcvm.food_acquired_ehcvm(
-        panel.assign(LastPurchaseValue=bills.mask(missing)), FOOD_ACQUIRED_DERIVATION)
-    if not clean.index.equals(checked.index) or not clean.Quantity.equals(checked.Quantity):
-        raise _ehcvm.UnitWeightJoinError(
-            'Burkina_Faso 2021-22: panel expenditure replay changed acquisition rows')
-    return checked.assign(Expenditure=clean.Expenditure.array)
-
-
 def food_acquired(df):
     """``food_acquired`` post-processor: canonical reshape + ``visit = 1``.
 
@@ -192,15 +174,15 @@ def food_acquired(df):
     shape and the country-level concat aligns.  That is exactly what
     ``build_transforms.add_visit_level`` is for.
 
-    The shared hook and its mirror see the original panel values. Only the
-    panel's seven-day expenditure excludes the two unavailable last bills
-    (#2054). The cross-section runs through its own copy of the hook.
+    The panel's two unavailable last bills (exact 9,999, #2054) are decoded
+    at the read (GH #1983, Burkina_Faso/_/missing_codes.yml), so the shared
+    hook and its mirror price them as missing.  The cross-section runs
+    through its own copy of the hook.
     """
     cross = _cross_section_rows(df)
     cross_section, df = df[cross], df[~cross]
     out = _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
     _check_mirror(df, out)
-    out = _panel_expenditure(df, out)
     if len(cross_section):
         out = pd.concat([out, _with_unit_weights_from(cross_section, CROSS_SECTION_S07B)])
     return add_visit_level(out, visit=1)
@@ -623,6 +605,7 @@ KEY_HARVEST_DISPOSITIONS = 'Burkina_Faso::crop_production::harvest-from-disposit
 KEY_CROP_FROM_TEXT = 'Burkina_Faso::crop_production::crop-code-from-roster-text'
 KEY_SURVEY_KG = 'Burkina_Faso::crop_production::survey-kg-estimate'
 KEY_SOLD_KG = 'Burkina_Faso::crop_production::sold-kg-estimate'
+KEY_BLANK_STOCK_WITHHELD = 'Burkina_Faso::crop_production::blank-stock-total-withheld'
 _CROP_WAVE = '2021-22'
 FARM_LEVEL = 'Farm-level'
 CROP_OBS_NA = 'unresolved_observation'
@@ -911,16 +894,30 @@ def _crop_tables(c_lab, c_num, d_lab, d_num):
     return crop, unit
 
 
-def _dispositions(records, records_codes, unit_table):
+def _stock_yes_blank(records_codes):
+    """True on an s16d record answering 16D.12 (a stock?) Oui, code 1, with no 16D.13a
+    amount (GH #2202): 8 panel crop records, all with a stock unit."""
+    return (pd.to_numeric(records_codes['s16dq12'], errors='coerce').eq(1)
+            & pd.to_numeric(records_codes['s16dq13a'], errors='coerce').isna())
+
+
+def _dispositions(records, records_codes, unit_table, *, withhold_blank_stock=True):
     """s16d, one row per (i, crop CODE), with its four dispositions on the served units.
 
     A record with a disposition quantity coded 9999 (18 crop records) is left out: one of
     its parts is unknown, so no sum of the others is its harvest (ruling 2026-12-01 on
     GH #1722, "Mask 9999 throughout s16d").  Masking the code and summing the rest would
     serve 14 new totals that each omit a disposition the household reported.  A code in
-    the sold kilograms alone (s16dq05c) leaves the sum known and the record in."""
+    the sold kilograms alone (s16dq05c) leaves the sum known and the record in.
+
+    A record whose stock is answered Oui with no amount (:func:`_stock_yes_blank`) is left
+    out for the same reason (ruling @ligon 2026-12-21 on GH #2202): 3 of its 8 records
+    would otherwise give a served total that omits the stock.  ``withhold_blank_stock=False``
+    keeps them, for :func:`derive_blank_stock_total_withheld` to find those 3."""
     from lsms_library.ehcvm import DISPOSITIONS
     keep = ~_s16d_coded(records_codes, [f'{var}a' for var in DISPOSITIONS]).to_numpy()
+    if withhold_blank_stock:
+        keep &= ~_stock_yes_blank(records_codes).to_numpy()
     records_codes = records_codes[keep]
     out = pd.DataFrame({
         'i': _crop_household_ids(records_codes).to_numpy(),
@@ -1023,6 +1020,67 @@ def inputs_sold_kg_estimate(wave):
                 's16dq05c', 's16dq06']].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
+def _blank_stock_pairs(records_codes):
+    """The (i, crop CODE) pairs holding a :func:`_stock_yes_blank` record."""
+    blank = records_codes[_stock_yes_blank(records_codes).to_numpy()]
+    return pd.MultiIndex.from_arrays([
+        _crop_household_ids(blank).to_numpy(),
+        pd.to_numeric(blank['s16dq01']).astype('int64').astype('string').to_numpy()],
+        names=['i', 'crop'])
+
+
+def derive_blank_stock_total_withheld(served, dispositions, blank, key):
+    """Key the rows whose harvest-from-dispositions total is withheld (GH #2202).
+
+    ``served`` is the builder's frame after :func:`ehcvm.derive_hh_crop_harvest_total`, with
+    ``finished`` beside it and the crop CODE in ``crop``; ``dispositions`` is
+    :func:`_dispositions` with ``withhold_blank_stock=False``; ``blank`` the pairs of
+    :func:`_blank_stock_pairs`.  A blank pair that would have qualified for a total is
+    keyed where the total would have gone: its single s16c line, or the crop's Farm-level
+    row.  Nothing else moves: the row keeps what it had, no Quantity and its own unit, as a
+    9999 total does.  A withheld total with no row to carry the key is refused (none
+    today: all 3 are on a single line)."""
+    from lsms_library.ehcvm import harvest_totals
+    plots = served['plot_id'].ne(FARM_LEVEL).fillna(True).astype(bool).to_numpy()
+    would = harvest_totals(served[plots], dispositions)
+    would = would[would.index.isin(blank)]
+    pair = pd.MultiIndex.from_frame(served[['i', 'crop']])
+    target = ((plots & pair.isin(would.index[would['lines'].eq(1)]))
+              | (~plots & pair.isin(would.index[would['lines'].gt(1)])))
+    if pair[target].nunique() != len(would) or int(target.sum()) != len(would):
+        raise ValueError(f'{key}: {len(would)} withheld totals, {int(target.sum())} rows to key')
+    if pd.to_numeric(served.loc[target, 'Quantity'], errors='coerce').notna().any():
+        raise ValueError(f'{key}: a withheld total sits on a row with a quantity')
+    out = served.copy()
+    derivation = out['Derivation'].astype('string').copy()
+    derivation[target] = pd.array([_union_keys((value, key)) for value in derivation[target]],
+                                  dtype='string')
+    out['Derivation'] = derivation
+    return out
+
+
+def inputs_blank_stock_total_withheld(wave):
+    """Registry `inputs`: the s16d record of each withheld total, its four dispositions,
+    the stock answer and unit as recorded, at (t, i, plot_id, crop), the row that carries
+    the key."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_BLANK_STOCK_WITHHELD} covers {_CROP_WAVE} only, not {wave!r}')
+    from lsms_library.ehcvm import DISPOSITIONS, harvest_totals
+    harvest, _, records, records_codes, unit_table = _raw_crop_frames()
+    lines = pd.DataFrame({'i': harvest['i'].to_numpy(),
+                          'crop': harvest['crop_code'].astype('string').to_numpy(),
+                          'Quantity': pd.to_numeric(harvest['s16cq16a'], errors='coerce').to_numpy(),
+                          'finished': harvest['s16cq11'].astype('string').to_numpy()})
+    would = harvest_totals(lines, _dispositions(records, records_codes, unit_table,
+                                                withhold_blank_stock=False))
+    would = would[would.index.isin(_blank_stock_pairs(records_codes))]
+    pair = pd.MultiIndex.from_arrays([records['i'], records['crop_code'].astype('string')])
+    out = _place_crop_records(harvest, records[pair.isin(would.index)])
+    raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab'] + ['s16dq12']
+    return out[['t', 'i', 'plot_id', 'crop', 's16dq01'] + raw].set_index(
+        ['t', 'i', 'plot_id', 'crop'])
+
+
 def _crop_disposition_totals(harvest, records, records_codes, unit_table):
     """Reproduce the builder's eligible one-unit harvests, aligned with s16d."""
     from lsms_library.ehcvm import harvest_totals
@@ -1094,3 +1152,168 @@ def inputs_crop_code_from_text(wave):
                      farm[['t', 'i', 'plot_id', 'crop', 'crop_code', 's16dq01']]],
                     ignore_index=True)
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# --- crop_disposition (GH #2015, rulings @ligon 2026-12-21) ------------------------
+# s16d of the panel, one record per (household, crop CODE) and no plot: consumed
+# (s16dq02), given (s16dq03), sold (s16dq05, gate s16dq04) and in stock (s16dq13, gate
+# s16dq12), one row per record and per use, through lsms_library.crop_disposition.
+# The records are crop_production's (_raw_crop_frames: exact repeats and the 1,164
+# crop-less placeholders out), and so are the id, crop label, unit and 9999 mask.  A
+# quantity holding the module's code (S16D_CODES) is served NA with Response 'coded'.
+# The state fold is the crop_production script's: harmonize_crop_condition_ehcvm1,
+# strictly, by code.  The cross-section's s16d is not wired, as crop_production's is not.
+import lsms_library.crop_disposition as _crop_disposition  # noqa: E402
+
+KEY_DISPOSITION_CROP_FROM_TEXT = 'Burkina_Faso::crop_disposition::crop-code-from-roster-text'
+#: A sale's kilograms are crop_production's (ruling Q1, 2026-12-21), through the same
+#: functions: ``derive_sold_kg_estimate`` (a 0 on a sale NA, the module's code NA), then
+#: a plate sale with none filled by ``burkina_faso.derive_emc_plate_kg`` (the 2014 EMC
+#: kilograms per plate).  The siblings of crop_production's two keys.
+KEY_DISPOSITION_SOLD_KG = 'Burkina_Faso::crop_disposition::sold-kg-estimate'
+KEY_DISPOSITION_PLATE_KG = 'Burkina_Faso::crop_disposition::emc-plate-kg'
+#: s16dq05b's code for 'Plat yorouba', as plate_inputs selects a plate sale
+#: (burkina_faso.check_plate_codes binds the code to the served label).
+_PLATE_CODE = 3
+_EMC_PLATE_KG = 'lsms_library.countries.Burkina_Faso._.burkina_faso:derive_emc_plate_kg'
+
+
+def _disposition_states(codes, field):
+    """A state answer by code through the crop_production script's fold table; a code
+    outside it is refused, a blank stays NA."""
+    from lsms_library.ehcvm import crop_condition_codes
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_crop_condition_ehcvm1', idxvars='Code',
+        dirs=[str(_country_dir()) + '/'], **{'Preferred Label': 'Preferred Label'})
+    table = {int(code): token for code, token in table.items()}
+    if sorted(table) != [1, 2, 3, 4, 5]:
+        raise _crop_disposition.CropDispositionError(
+            f'harmonize_crop_condition_ehcvm1: {table}')
+    num = pd.to_numeric(codes, errors='coerce')
+    outside = num.notna() & ~num.isin(list(table))
+    if outside.any():
+        raise _crop_disposition.CropDispositionError(
+            f'{field}: {int(outside.sum())} code(s) outside harmonize_crop_condition_ehcvm1')
+    return crop_condition_codes(num, table)
+
+
+def crop_disposition(df):
+    """Every use of every s16d crop record; *df* (the YAML read of the same file) is
+    used only to check that the hook read no more records than the file holds."""
+    from lsms_library.ehcvm import crop_condition_labels
+    c_lab, c_num, lab, num, unit_table = _raw_crop_frames()
+    if len(num) > len(df) or not lab.index.equals(num.index):
+        raise _crop_disposition.CropDispositionError(
+            f'Burkina_Faso 2021-22 crop_disposition: {len(num)} records, YAML {len(df)} rows')
+    from_text = lab['crop_code'].isin(list(CROP_CODES_FROM_TEXT)).to_numpy()
+    keys = pd.DataFrame({
+        't': lab['t'].to_numpy(),
+        'i': lab['i'].astype('string').to_numpy(),
+        'crop': lab['crop'].astype('string').to_numpy(),
+        'Derivation': pd.array(np.where(from_text, KEY_DISPOSITION_CROP_FROM_TEXT, None),
+                               dtype='string'),
+    })
+    kg, recorded, plated = _disposition_sold_kg(lab, num)
+    answers = _crop_disposition.ehcvm2_answers(
+        lab, num,
+        quantity=lambda f: _s16d_quantity(num[f]).to_numpy(),
+        coded=lambda f: _s16d_coded(num, [f]).to_numpy(),
+        units=lambda f: _served_units(num[f], unit_table).to_numpy(),
+        conditions=lambda f: _disposition_states(num[f], f).to_numpy(),
+        condition_labels=lambda f: crop_condition_labels(lab[f]).to_numpy(),
+        sold_kg=kg.to_numpy(),
+        sold_derivation=pd.array(
+            np.where(recorded, KEY_DISPOSITION_SOLD_KG,
+                     np.where(plated, KEY_DISPOSITION_PLATE_KG, None)), dtype='string'))
+    out = _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+    flags = _harvest_flags(
+        c_lab['i'].astype(str).to_numpy(), c_lab['crop'].astype(str).to_numpy(),
+        c_lab['s16cq11'].astype('string').str.strip().to_numpy(),
+        (pd.to_numeric(c_num['s16cq16a'], errors='coerce').notna()
+         | pd.to_numeric(c_num['s16cq16c'], errors='coerce').notna()).to_numpy())
+    return _attach_harvest_flags(out, flags)
+
+
+def _harvest_flags(i, crop, finished, recorded):
+    """Each household-crop's s16c lines (crop_production's: crop rows only), read as
+    #2015's filter reads them (ruling Q7 (a), @ligon 2026-12-22): ``harvest_finished``
+    True where every line answers s16cq11 "Oui", False where any line answers
+    otherwise, NA where some line is blank and none answers otherwise;
+    ``harvest_recorded`` True where any line records s16cq16a (quantity harvested) or
+    s16cq16c (its kilograms), else False.  Indexed (i, crop); Mali's hook reads its file
+    the same way."""
+    lines = pd.DataFrame({'i': i, 'crop': crop,
+                          'oui': pd.Series(finished).eq('Oui').fillna(False).to_numpy(bool),
+                          'other': (pd.Series(finished).notna()
+                                    & pd.Series(finished).ne('Oui')).to_numpy(bool),
+                          'recorded': np.asarray(recorded, dtype=bool)})
+    g = lines.groupby(['i', 'crop'], sort=False)
+    other, oui = g['other'].any(), g['oui'].all()
+    finished = pd.array(np.where(other, False, np.where(oui, True, None)), dtype='boolean')
+    return pd.DataFrame({'harvest_finished': finished,
+                         'harvest_recorded': pd.array(g['recorded'].any(), dtype='boolean')},
+                        index=other.index)
+
+
+def _attach_harvest_flags(out, flags):
+    """``harvest_finished`` / ``harvest_recorded`` on every use row of a record, from its
+    household-crop's s16c lines; NA on a record with no s16c line."""
+    at = pd.MultiIndex.from_arrays([out.index.get_level_values('i').astype(str),
+                                    out.index.get_level_values('crop').astype(str)])
+    got = flags.reindex(at)
+    for col in ('harvest_finished', 'harvest_recorded'):
+        out[col] = pd.array(got[col].to_numpy(), dtype='boolean')
+    return out
+
+
+def _disposition_sold_kg(lab, num):
+    """A sale's kilograms per s16d record, by crop_production's two rules in its order:
+    the recorded total (``derive_sold_kg_estimate``), then, where that is NA on a plate
+    sale, the 2014 EMC estimate (``burkina_faso.derive_emc_plate_kg``, on the served
+    crop label).  Returns ``(kg, recorded, plated)``: float64, and two masks."""
+    from lsms_library.derivations import resolve_callable
+    if not num.index.is_unique:
+        raise _crop_disposition.CropDispositionError(
+            'Burkina_Faso 2021-22 crop_disposition: s16d records not uniquely indexed')
+    kg = derive_sold_kg_estimate(num['s16dq05c'], num['s16dq05a'], num['s16dq06'])
+    recorded = kg.notna().to_numpy()
+    need = (pd.to_numeric(num['s16dq05b'], errors='coerce').eq(_PLATE_CODE).fillna(False)
+            & kg.isna())
+    estimate = resolve_callable(_EMC_PLATE_KG)(
+        _s16d_quantity(num.loc[need, 's16dq05a']),
+        lab.loc[need, 'crop'].astype('string')).dropna()
+    kg = kg.copy()
+    kg.loc[estimate.index] = estimate
+    return kg, recorded, kg.index.isin(estimate.index)
+
+
+def inputs_crop_disposition_sold_kg_estimate(wave):
+    """Registry `inputs` of KEY_DISPOSITION_SOLD_KG: crop_production's own (the s16d sales
+    whose s16dq05c is served), at (t, i, crop), the grain of the sold row it keys."""
+    return inputs_sold_kg_estimate(wave).droplevel('plot_id')
+
+
+def inputs_crop_disposition_emc_plate_kg(wave):
+    """Registry `inputs` of KEY_DISPOSITION_PLATE_KG: the sale role of crop_production's
+    emc-plate-kg inputs (the plate count and the rate applied), at (t, i, crop)."""
+    from lsms_library.derivations import resolve_callable
+    raw = resolve_callable(
+        'lsms_library.countries.Burkina_Faso._.burkina_faso:inputs_emc_plate_kg')(wave)
+    return raw.xs('sale', level='role').droplevel('plot_id')
+
+
+def inputs_crop_disposition_crop_code_from_text(wave):
+    """Registry `inputs` of KEY_DISPOSITION_CROP_FROM_TEXT: the s16d records of codes 55,
+    58 and 64, with the code and the s16c roster text their label rests on, at
+    (t, i, crop), the served record's grain (every use row of the record carries it)."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_DISPOSITION_CROP_FROM_TEXT} covers {_CROP_WAVE} only, '
+                         f'not {wave!r}')
+    harvest, _, records, _, _ = _raw_crop_frames()
+    codes = list(CROP_CODES_FROM_TEXT)
+    recs = records[records['crop_code'].isin(codes)]
+    text = (harvest[harvest['crop_code'].isin(codes)]
+            .groupby('crop_code')['s16cq03b'].agg(lambda s: sorted(set(s.dropna().astype(str)))))
+    out = recs[['t', 'i', 'crop', 'crop_code', 's16dq01']].copy()
+    out['s16cq03b'] = out['crop_code'].map(text)
+    return out.set_index(['t', 'i', 'crop'])

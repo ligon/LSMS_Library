@@ -38,6 +38,7 @@ import lsms_library.population
 import lsms_library.recall
 import lsms_library.transformations
 from lsms_library.population import PopulationHeterogeneityWarning
+from lsms_library.missing_codes import MissingCodeConfigError, MissingCodeError
 
 # `lsms_library.recall` and `.derivations` are SHADOWED on the package by
 # same-named public callables (`ll.recall(...)`, `ll.derivations(...)`), so
@@ -62,11 +63,17 @@ class TestTheRegistry:
         # `labels_unmatched` added for GH #787 item 3; `unit_kg` for GH #931;
         # `sampling` for GH #793; `period` for GH #851 Phase II;
         # `coordinates_withheld` for GH #1943; `labels_ambiguous` for GH #787
-        # item 1 (ruling R15 (a)).
+        # item 1 (ruling R15 (a)); `missing_codes` for GH #1983;
+        # `crop_disposition_valuation` (GH #2015 stage 2) and
+        # `crop_disposition_uses` (GH #2264); `consumption_harmonised` for
+        # GH #2212; `farm_participation` for GH #2211.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
-             "coordinates_withheld", "labels_ambiguous", "iu_coverage"]
+             "coordinates_withheld", "labels_ambiguous", "iu_coverage",
+             "missing_codes", "crop_disposition_valuation",
+             "crop_disposition_uses", "consumption_harmonised",
+             "farm_participation"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -92,6 +99,10 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[9].per_country
         assert F._ATTRS_CARRIERS[10].keys == ("iu_coverage",)
         assert F._ATTRS_CARRIERS[10].per_country
+        assert F._ATTRS_CARRIERS[11].keys == ("missing_codes",)
+        assert not F._ATTRS_CARRIERS[11].per_country
+        assert F._ATTRS_CARRIERS[15].keys == ("farm_participation",)
+        assert not F._ATTRS_CARRIERS[15].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -103,7 +114,10 @@ class TestTheRegistry:
             P.ATTRS_KEY, P.ATTRS_RESOLUTION_KEY, R.ATTRS_KEY, D.ATTRS_KEY,
             "labels_unmatched", T.UNIT_KG_ATTRS_KEY, S.ATTRS_KEY,
             S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback",
-            "coordinates_withheld", "labels_ambiguous", "iu_coverage"}
+            "coordinates_withheld", "labels_ambiguous", "iu_coverage",
+            "missing_codes", "crop_disposition_valuation",
+            "crop_disposition_uses", "consumption_harmonised",
+            "farm_participation"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -125,7 +139,11 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[9],
                                 merge_label_ambiguity_reports),
                                (F._ATTRS_CARRIERS[10],
-                                sys.modules["lsms_library.metrology._food"].merge_iu_coverage)):
+                                sys.modules["lsms_library.metrology._food"].merge_iu_coverage),
+                               (F._ATTRS_CARRIERS[11],
+                                sys.modules["lsms_library.missing_codes"].merge_attrs),
+                               (F._ATTRS_CARRIERS[15],
+                                sys.modules["lsms_library.farm_participation"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"
@@ -651,6 +669,8 @@ class TestDelivered:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 return ll.Feature("food_acquired")(self.PAIR)
+        except (MissingCodeConfigError, MissingCodeError):
+            raise      # a refusal of the source read is a failure, not a skip
         except Exception as e:                # pragma: no cover - no microdata
             pytest.skip(f"{self.PAIR} food_acquired not buildable here: {e}")
 

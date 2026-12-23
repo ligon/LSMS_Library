@@ -353,6 +353,13 @@ class TestRegistry:
         assert decl["type"] == "str" and decl.get("optional") is True
         assert not decl.get("required")
 
+    def test_plot_labor_declares_the_column_optional(self):
+        """GH #2142 ruling U3: the framework plot_labor entries need the column."""
+        from lsms_library.feature import _load_global_columns
+        decl = _load_global_columns()["plot_labor"]["Derivation"]
+        assert decl["type"] == "str" and decl.get("optional") is True
+        assert not decl.get("required")
+
     def test_nothing_in_a_data_scheme_names_a_derivation(self):
         """`_SCHEME_NON_COLUMN_KEYS` trap: a `derivation:` key in data_scheme.yml
         would be read as a required column.  The registry lives in its own file."""

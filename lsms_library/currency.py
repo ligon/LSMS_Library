@@ -84,7 +84,8 @@ _VALID_MODES = frozenset({"index", "column"})
 #: tables (``food_expenditures`` / ``food_prices``) are not in any
 #: ``data_scheme.yml``, so the seed is the only place they can be declared
 #: monetary.  Deflated / real columns are deliberately omitted (e.g.
-#: EthiopiaRHS ``consumption.RealConsumptionPC``).
+#: ``consumption``, whose long frame mixes nominal and deflated rows and so is
+#: not monetary at all; its ``Currency`` column states the unit, GH #2212).
 _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     "food_acquired": frozenset({"Expenditure", "Price"}),
     "food_expenditures": frozenset({"Expenditure"}),
@@ -111,7 +112,9 @@ _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     # cedis, so the skipped factor is ~1e4, not a rounding detail.  The
     # livestock registry test is livestock-scoped and screens `value|price`,
     # so neither table tripped it.
-    "plot_inputs": frozenset({"Cost"}),
+    # `Value_purchased` (GH #2123, ruling 2026-12-19): what was paid for a
+    # purchased input, on the record that reports its quantity.  Uganda first.
+    "plot_inputs": frozenset({"Cost", "Value_purchased"}),
     "plot_labor": frozenset({"Wage", "Cost"}),
     "earnings": frozenset({"Earnings"}),
     "income": frozenset({"income", "TotalIncome", "CropIncome",

@@ -2398,11 +2398,17 @@ def local_source_only(absolute_dta: str | Path):
             _LOCAL_SOURCE_READ.reset(token)
 
 
-def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None) -> pd.DataFrame:
+def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
     Hope is that caller can be agnostic about file type,
     or if file is local or on a dvc remote.
+
+    missing_codes (GH #1983): decode the country's missing-value codes for
+    this file -- tier A where every value label of the variable is
+    nonresponse (``_/missing_codes_tier_a.yml``, role decode) and the curated
+    tier-B decisions (``_/missing_codes.yml``) -- to NA, and file a report.
+    ``False`` is native access: the frame exactly as stored.
 
     stata_missing_map explicitly maps selected Stata source-column extended
     tags (e.g. {"answer": {".d": "Not applicable"}}) to labels before
@@ -2810,6 +2816,13 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     # measurement rationale live in `null_read_audit`; see also its CACHE note
     # (this module's `get_dataframe` IS build-path, so its own source is
     # fingerprinted -- the audit module's is deliberately not).
+    if missing_codes and not categories_only:
+        # GH #1983: decode before any consumer sees the frame.  A file with no
+        # decision costs one dict lookup (``missing_codes.apply_on_read``).
+        # Imported by name so the decode is in the build fingerprint
+        # (``_build_registry._import_map``); a module attribute would not be.
+        from .missing_codes import apply_on_read
+        df = apply_on_read(df, fn)
     df = check_read(df, fn)
     if admitted is not None and not categories_only:
         admitted.decoded = True
@@ -2890,9 +2903,20 @@ def df_data_grabber(fn: str | Path, idxvars: dict[str, Any] | str, convert_categ
 
         raise ValueError(df_data_grabber.__doc__)
 
+    # GH #1983 (ruling 2026-12-18): a residence answer decoded from a
+    # missing-value code counts the person as present, a skipped question does
+    # not, and after the decode both are NA.  So a read that feeds a residence
+    # column keeps the decode's mask, and the frame gets a per-person mark
+    # (``missing_codes.RESIDENCE_MARK``) -- only where such a cell exists.
+    from .missing_codes import RESIDENCE_COLUMNS, collect_masks, residence_mark
+    residence = any(k in RESIDENCE_COLUMNS for k in kwargs)
+    decode_mask = None
     if orgtbl is None:
         options = {} if stata_missing_map is None else {'stata_missing_map': stata_missing_map}
-        df = get_dataframe(fn,convert_categoricals=convert_categoricals,encoding=encoding, **options)
+        with collect_masks() as masks:
+            df = get_dataframe(fn,convert_categoricals=convert_categoricals,encoding=encoding, **options)
+        if residence and masks:
+            decode_mask = masks[-1]     # the outermost read completes last
     else:
         if _validate_stata_missing_map(stata_missing_map):
             raise ValueError('stata_missing_map is not supported for Org tables')
@@ -2943,6 +2967,11 @@ def df_data_grabber(fn: str | Path, idxvars: dict[str, Any] | str, convert_categ
     # ``KeyError: "None of ['i','v'] are in the columns"``.  Two
     # countries hit this: Azerbaijan 1995 and Timor-Leste 2001 sample
     # df_cover (both declare a deliberately-empty ``myvars: {}``).
+
+    coded = residence_mark(kwargs, decode_mask) if residence else None
+    if coded is not None:
+        from .missing_codes import RESIDENCE_MARK
+        out[RESIDENCE_MARK] = pd.array(coded, dtype='boolean')
 
     out = out.set_index(list(idxvars.keys()))
 
@@ -3783,6 +3812,35 @@ LSMS_CACHE_SCHEMA = 5
 # atomically with the parquet via os.replace, can never desync from its
 # data, and is removed together with the parquet by ``cache clear``.
 _CACHE_HASH_KEY = b"lsms_cache_hash"
+# GH #2079 (ruling 2026-12-20): a script-path wave parquet carries the input
+# key its LAUNCHING parent computed, so a direct Wave read can refuse output
+# built before an upgrade.  Its own key, not ``lsms_cache_hash``: that one
+# decides what the Country descent evicts (#479) and must keep doing so.
+_WAVE_STAMP_KEY = b"lsms_wave_stamp"
+# Parent -> child: JSON ``{"<Country>/<folder>/<table>": {"visits": {visit:
+# key}, ...}}``.  ``to_parquet`` stamps only a write whose resolved path ends
+# in one of those names, so a prerequisite or nested build is never mislabelled.
+_WAVE_STAMP_ENV = "_LSMS_WAVE_STAMP"
+# The same map for an in-process producer inside a launch (a test double of
+# the launcher); a child process reads the environment instead.
+_WAVE_STAMP_SCOPE = contextvars.ContextVar("lsms_wave_stamp_scope", default=None)
+
+
+def _wave_stamp_for(fn) -> bytes | None:
+    """The stamp a write to *fn* carries, or ``None`` (GH #2079)."""
+    raw = _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
+    if not raw:
+        return None
+    try:
+        stamps = json.loads(raw)
+    except ValueError:
+        return None
+    path = Path(fn)
+    if (not isinstance(stamps, dict) or len(path.parts) < 4 or path.parent.name != "_"
+            or path.suffix != ".parquet"):
+        return None
+    entry = stamps.get(f"{path.parts[-4]}/{path.parts[-3]}/{path.stem}")
+    return None if not isinstance(entry, dict) else json.dumps(entry, sort_keys=True).encode()
 
 # GH #323.  Schema-metadata key under which the grain-collapse audit is
 # embedded, alongside the content hash and by the same argument (rotates
@@ -4066,6 +4124,15 @@ class _CountryCacheFooter:
     def _country_datetime_stamp(self):
         return self._country_metadata_list(_DATETIME_AUDIT_KEY)
 
+    def _wave_stamp(self):
+        """The GH #2079 launch stamp as a dict, or ``None``."""
+        raw = self.metadata.get(_WAVE_STAMP_KEY)
+        try:
+            stamp = json.loads(raw) if raw is not None else None
+        except (ValueError, TypeError):
+            return None
+        return stamp if isinstance(stamp, dict) else None
+
 
 def read_parquet_cache_hash(path: str | Path) -> str | None:
     """Return the embedded ``lsms_cache_hash`` from a parquet's schema
@@ -4120,6 +4187,52 @@ def read_parquet_grain_audit(path: str | Path) -> list[dict] | None:
     except (ValueError, TypeError):
         return None
     return reports if isinstance(reports, list) else None
+
+
+_MISSING_CODE_AUDIT_KEY = b"lsms_missing_code_audit"
+
+
+def _missing_code_audit_for(fn: Path) -> list[dict] | None:
+    """The missing-code stamp for a parquet written at ``fn`` (GH #1983):
+    ``{C}/{wave}/_/{t}.parquet``, ``{C}/var/{t}.parquet``, or a country
+    script's private output ``{C}/var/.lsms-country-script-*/{t}.parquet``.
+
+    Read from the path's tail, not relative to ``data_root()``: a private
+    build root (a prepared make transaction) holds the same layout.  ``{C}``
+    must be a country of the config tree.
+    """
+    path = Path(os.path.abspath(fn))
+    parts, table = path.parts, path.stem
+    if len(parts) >= 3 and parts[-2] == 'var':
+        country, wave = parts[-3], None
+    elif (len(parts) >= 4 and parts[-3] == 'var'
+          and parts[-2].startswith(_COUNTRY_SCRIPT_PREFIX)):
+        country, wave = parts[-4], None
+    elif len(parts) >= 4 and parts[-2] == '_':
+        country, wave = parts[-4], parts[-3]
+    else:
+        return None
+    try:
+        if not (countries_root() / country / '_').is_dir():
+            return None
+    except OSError:
+        return None
+    from .missing_codes import audit_for_write
+    return audit_for_write(country, table, wave) or None
+
+
+def read_parquet_missing_code_audit(path: str | Path) -> list[dict] | None:
+    """The ``lsms_missing_code_audit`` stamp of a parquet, or None (GH #1983)."""
+    try:
+        import pyarrow.parquet as pq
+        md = pq.read_schema(str(path)).metadata or {}
+    except (OSError, ValueError, ArrowInvalid):
+        return None
+    raw = md.get(_MISSING_CODE_AUDIT_KEY)
+    if not raw:
+        return None
+    from .missing_codes import decode_audit
+    return decode_audit(raw)
 
 
 def read_parquet_datetime_audit(path: str | Path) -> list[dict] | None:
@@ -4352,7 +4465,7 @@ def country_script_output(canonical: str, argv: list[str]) -> str:
     return argv[2]
 
 
-def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None,
+def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_path: bool = False, cache_hash: str | None = None, grain_audit: list[dict] | None = None, cache_waves: list[str] | None = None, datetime_audit: list[dict] | None = None, build_drops: list[dict] | None = None, missing_code_audit: list[dict] | None = None,
                *, _food_acquired_direct_empty_waves: list[str] | None = None,
                _publish_prepared_country=None,
                _country_wave_columns: dict[str, list[str]] | None = None,
@@ -4453,13 +4566,21 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         df = all
 
     fn = Path(fn)
+    if missing_code_audit is None:
+        # GH #1983: a write collects the reports of the reads behind it.  A
+        # wave script in a make child has no other way to hand them over.
+        missing_code_audit = _missing_code_audit_for(fn)
+    wave_stamp = _wave_stamp_for(fn)
     if (cache_hash is not None or grain_audit or cache_waves is not None
-            or datetime_audit or build_drops or _food_acquired_direct_empty_waves):
+            or datetime_audit or build_drops or _food_acquired_direct_empty_waves
+            or missing_code_audit or wave_stamp):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
         if cache_hash is not None:
             md[_CACHE_HASH_KEY] = cache_hash.encode()
+        if wave_stamp:
+            md[_WAVE_STAMP_KEY] = wave_stamp
         if grain_audit:
             # GH #323: carry the collapse report with the data it describes,
             # so the warm read can re-emit it (the pre-collapse frame that
@@ -4475,6 +4596,9 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         if build_drops:
             # GH #675: carry what the build could NOT read with what it wrote.
             md[_BUILD_DROPS_KEY] = json.dumps(build_drops, default=str).encode()
+        if missing_code_audit:
+            # GH #1983: the decoded missing-value codes ride with the data.
+            md[_MISSING_CODE_AUDIT_KEY] = json.dumps(missing_code_audit, default=str).encode()
         if (_yaml_wave_columns and cache_hash is not None and cache_waves is None
                 and not build_drops
                 and _yaml_wave_columns.get('columns') == df.columns.tolist()):

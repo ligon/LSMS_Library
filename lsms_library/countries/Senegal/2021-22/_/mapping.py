@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
     food_acquired_with_unit_weights as _food_acquired_with_unit_weights,
@@ -341,10 +344,61 @@ _STRATEGY_RANK = {
 }
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/senegal_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'senegal_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'senegal_shocks.py',
+    'mark_coping_grid')
+
+
+# GH #1731: the inferred option-25 position is the shared rule, registered as
+# Benin's, Guinea-Bissau's, Mali's, Niger's and Togo's (ruling 2026-11-13, "Keep
+# slot, registered").
+from lsms_library.ehcvm import (  # noqa: E402
+    coping_autre_rank_key as _coping_autre_rank_key,
+    derive_coping_autre_rank as _derive_coping_autre_rank,
+    inputs_coping_autre_rank as _inputs_coping_autre_rank,
+)
+
+#: GH #1731: the inferred option-25 position, where it sits beside a ranked strategy.
+CODE25_RANK_DERIVATION = _coping_autre_rank_key('Senegal')
+
+
+def inputs_shocks_code25_rank(wave='2021-22'):
+    """Registry `inputs`: the raw s14bq05__1..26 of the rows the shocks hook stamps."""
+    return _inputs_coping_autre_rank('Senegal', wave)
+
+
 def shocks(df):
+    '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non.
+
+    Column 25, `Autre stratégie`, carries the Oui/Non label set, so its rank is not
+    in the file (GH #1556): it takes the rank no other strategy holds
+    (`ehcvm.derive_coping_autre_rank`).  Beside a ranked strategy the position is
+    inferred and the row carries `Senegal::shocks::code25-rank-inferred` (GH #1731);
+    alone it is the household's only answer and carries no key.  All 65 rows that
+    choose it here choose nothing else, so no served row carries the key today.
+    The instrument allows three strategies, so a fourth falls off the three served
+    slots and is dropped (0 held rows).
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household reported
+    is a row, with Experienced, Month and Year.  The grid is marked first: a grid
+    answered with nothing chosen has no position, yet it is a follow-up (ruling
+    2026-12-11, item 4).
+    '''
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
+    derivation = []
     for _, row in df[cope_cols].iterrows():
         # In 2021-22, cope columns contain rank strings instead of binary indicators.
         # Collect (rank, label) pairs and sort by rank to get ordered coping strategies.
@@ -361,15 +415,13 @@ def shocks(df):
             elif str(val) == 'Oui':
                 unranked.append(COPING_LABELS.get(num, f'Strategy {num}'))
 
-        # Code 25 (Autre strategie) alone carries the Oui/Non label set, so its
-        # rank is not in the file (GH #1556).  It takes the rank no other
-        # strategy holds: ranks are otherwise gapless, and Burkina, which keeps
-        # the raw rank, shows 25 always filling the next one.  The instrument
-        # allows three strategies, so a fourth falls off the three served slots
-        # below and is dropped (0 held rows).
+        # GH #1731: beside a ranked strategy the position is inferred, and the
+        # row carries the registered key (ruling 2026-11-13, "Keep slot,
+        # registered").  Alone, option 25 is the only answer: not in doubt.
+        derivation.append(CODE25_RANK_DERIVATION if (unranked and ranked) else pd.NA)
         held = {rank for rank, _ in ranked}
         for label in unranked:
-            rank = min(set(range(1, len(held) + 2)) - held)
+            rank = _derive_coping_autre_rank(held)
             held.add(rank)
             ranked.append((rank, label))
 
@@ -382,8 +434,11 @@ def shocks(df):
     df['HowCoped0'] = how_coped[0]
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
-    df = df.drop(columns=cope_cols)
-    return df
+    # Written only where a row carries the key, as Mali's hook does: a column NA
+    # on every row fails the all-null checks (PR #2172 review).
+    if any(not pd.isna(d) for d in derivation):
+        df['Derivation'] = pd.array(derivation, dtype='string')
+    return _experienced_shocks(df.drop(columns=cope_cols))
 
 
 def household_roster(df):

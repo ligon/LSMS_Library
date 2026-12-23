@@ -545,7 +545,11 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     ns = extract(ROOT / 'lsms_library/local_tools.py', ['_resolve_data_path', 'to_parquet'],
         {'pd': pd, 'Path': Path, 'inspect': inspect, 're': re,
          'countries_root': lambda: COUNTRY.parent,
-         'data_root': lambda country: tmp_path / country})
+         'data_root': lambda country: tmp_path / country,
+         # GH #1983: the write's missing-code stamp; no reads to carry here.
+         '_missing_code_audit_for': lambda fn: None,
+         # GH #2079: the launch stamp; no launch here.
+         '_wave_stamp_for': lambda fn: None})
     paths = []
     def stop_before_serialization(path):
         paths.append(Path(path))

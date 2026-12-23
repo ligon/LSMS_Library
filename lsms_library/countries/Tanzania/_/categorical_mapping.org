@@ -452,7 +452,8 @@
 * plot_features (GH #167)
 
 # Code -> canonical-label tables consumed by
-# tanzania.plot_features_for_wave (see Tanzania/_/tanzania.py).  Both
+# tanzania.plot_features_for_wave (see Tanzania/_/tanzania.py) and, for NPS
+# rounds 1-4, by tanzania_nps_plots.plot_codes (GH #2097).  Both
 # NPS waves with an agriculture roster (2019-20 NPS-SDD Extended
 # Panel, 2020-21 NPS Y5 Refresh Panel) share an IDENTICAL integer
 # code scheme for the AG_SEC_3A categorical variables (verified by
@@ -461,9 +462,14 @@
 # never on the label string -- 2020-21 lowercases several labels
 # ('loam' vs 'LOAM', 'inheritance' vs 'INHERITANCE').
 
-# harmonize_tenure -- ag3a_25 "How did you acquire this plot?" codes to
-# canonical Tenure spellings.  An override is applied in code from
-# ag3a_03 use-status (2 RENTED OUT / 3 GIVEN OUT -> rented_out).
+# harmonize_tenure -- ag3a_25 / ag3b_25 "How was this plot acquired?" codes
+# to canonical Tenure spellings, for NPS round 4 (Refresh and Extended),
+# 2019-20 and 2020-21; the eleven codes and labels are the same in all four
+# releases.  An override is applied in code from ag3a_03 use-status
+# (2 RENTED OUT / 3 GIVEN OUT -> rented_out).  6 USED FREE OF CHARGE is
+# use_right and 9 SHARED - OWN is part_owned, as the same answers are in
+# harmonize_tenure_status (ruling of 2026-12-22, GH #2097; they were
+# other_tenure and sharecropped_out before).
 #+name: harmonize_tenure
 | Code | Preferred Label  |
 |------+------------------|
@@ -472,12 +478,28 @@
 |    3 | other_tenure     |
 |    4 | communal         |
 |    5 | owned            |
-|    6 | other_tenure     |
+|    6 | use_right        |
 |    7 | rented_in        |
 |    8 | sharecropped_in  |
-|    9 | sharecropped_out |
+|    9 | part_owned       |
 |   10 | communal         |
 |   11 | other_tenure     |
+
+# harmonize_tenure_status -- rounds 1-3 of the original NPS releases
+# (2008-09 s3aq22/s3bq22, 2010-11 ag3a_24/ag3b_24, 2012-13 ag3a_25/ag3b_25)
+# ask the plot's OWNERSHIP STATUS, not how it was acquired; same five codes
+# and labels in all three rounds (GH #2097).  Used free of charge is a use
+# right; shared rent is sharecropping in; shared ownership is part-owned.
+# The same use-status override (2 RENTED OUT / 3 GIVEN OUT -> rented_out)
+# applies.
+#+name: harmonize_tenure_status
+| Code | Preferred Label |
+|------+-----------------|
+|    1 | owned           |
+|    2 | use_right       |
+|    3 | rented_in       |
+|    4 | sharecropped_in |
+|    5 | part_owned      |
 
 # harmonize_tenure_system -- ag3a_28a certificate-of-occupancy codes to
 # canonical TenureSystem spellings.  Code 3 (NO CERTIFICATE) is absent
@@ -703,6 +725,13 @@
 # crop_production.py scripts resolve code -> Preferred Label in-script via
 # _plot_harmonized_codes('harmonize_crop') (Code -> Preferred Label), so the
 # emitted (j) is already canonical (mostly non-numeric).
+# Code 212 is vanilla in every release that labels it (R1-R4, Extended,
+# 2020-21); it read "Other Fruits | Other Fruit" here until 2026-12-22
+# (ruling S2-Q8, GH #2097).
+# Codes 213 (Soursop) and 995-997 ("Other") carry rows in NPS round 2 only
+# (WB 1050; GH #2097, decision D8); 995-997 share 998's round-2 label.  Their
+# 2019-20 / 2020-21 cells are blank: neither modern release labels 213 or
+# carries a row of it, and 995-997 were not looked for there.
 #+name: harmonize_crop
 | Code | Preferred Label          | Crop            | 2019-20 | 2020-21 |
 |------+--------------------------+-----------------+---------+---------|
@@ -798,7 +827,8 @@
 | 205  | Other Fruits             | Pomegranate     | 205     | 205     |
 | 210  | Other Fruits             | Date            | 210     | 210     |
 | 211  | Other Fruits             | Tungamaa        | 211     | 211     |
-| 212  | Other Fruits             | Other Fruit     | 212     | 212     |
+| 212  | Spices (crop)            | Vanilla         | 212     | 212     |
+| 213  | Other Fruits             | Soursop         |         |         |
 | 300  | Vegetables (fresh)       | Green Tomato    | 300     | 300     |
 | 301  | Other Fruits             | Monkeybread     | 301     | 301     |
 | 302  | Bamboo                   | Bamboo          | 302     | 302     |
@@ -808,6 +838,9 @@
 | 306  | Fence Tree               | Fence Tree      | 306     | 306     |
 | 851  | Citrus Fruits            | Lime            | 851     | 851     |
 | 852  | Citrus Fruits            | Lemon           | 852     | 852     |
+| 995  | Other Crop               | Other           |         |         |
+| 996  | Other Crop               | Other           |         |         |
+| 997  | Other Crop               | Other           |         |         |
 | 998  | Other Crop               | Other           | 998     | 998     |
 
 # harmonize_input is the (input) axis for plot_inputs (parity-loop GAP 2).
@@ -859,11 +892,12 @@
 # label.  Codes are stable across waves for 1..14 EXCEPT code 13 (2019-20
 # "HARE" vs 2020-21 "rabbits" -- same family, one label "Rabbits"); the
 # pet/other tail diverges: 2019-20 has 15=DOGS, 16=OTHER; 2020-21 has 15=dogs,
-# 16=cats, 17=other.  Only 2019-20 / 2020-21 are buildable (the 2008-15
-# multi-round folder has no livestock source on disk -- same deferral as
-# plot_features / crop_production / plot_inputs, GH #167); the SEC_10A
-# (2008-09) / AG_SEC10A (2010-11) rosters are documented in the comment but
-# have no code column here because their .dta is not present.
+# 16=cats, 17=other.  Only 2019-20 / 2020-21 are built (same deferral as
+# plot_features / crop_production / plot_inputs, GH #167).  The SEC_10A
+# (round 1, 2008-09) and AG_SEC10A (round 2, 2010-11) rosters are held, under
+# 2008-15/Data/NPS-R1/ and NPS-R2/, but not wired, so they have no code column
+# here; rounds 3 and 4 hold no livestock roster in 2008-15/ (#2175 review,
+# 2026-12-20).
 #
 # DOGS / CATS / OTHER are pets, NOT livestock: their Preferred Label is blank
 # (-> pd.NA), so `_map_plot_codes` drops them and they never become `animal`

@@ -126,7 +126,11 @@ def test_independent_source_row_field_oracle(mw, wave, half):
         native = h.iloc[positions.index(e[5])]
         for col in h:
             if col.startswith('ag_h') or col == ('crop_code' if wave in ['2016-17','2019-20'] else 'ag_h0b' if wave == '2010-11' else 'ag_h0c'):
-                assert pd.isna(r[col]) if pd.isna(native[col]) else r[col] == native[col]
+                # GH #2031 (ii): the nine answers whose type differs across waves
+                # are served as their recorded text, a number as its str().
+                want = (str(native[col]) if col in mw._H_TEXT_ACROSS_WAVES
+                        and not pd.isna(native[col]) else native[col])
+                assert pd.isna(r[col]) if pd.isna(native[col]) else r[col] == want
     assert set(got.index.get_level_values('plot_id')) == {'Farm-level'}
     assert set(got.index.get_level_values('u')) == {'Unknown'}
     assert got.Acquisition_quantity.dtype == pd.Float64Dtype()
@@ -303,7 +307,8 @@ if wave == '2024-25':
     pieces = _crop_2024_perennial_pieces(
         read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
         read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
-        covers)
+        covers, (p_condition_labels(d / 'Cross_Sectional/ag_mod_p.dta'),
+                 p_condition_labels(d / 'Panel/ag_mod_p_24.dta')))
     return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
 ''')
 
@@ -336,9 +341,10 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix='', table='crop_production'",
         '_crop_2024_require_columns': 'frame, columns, source',
         '_crop_2024_reported_units': 'frame, unit, text, source',
-        '_crop_2024_perennial_harvest': 'frame, cropcol, half',
+        # GH #2193: the file's own ag_p09_1 labels, read into condition_native.
+        '_crop_2024_perennial_harvest': 'frame, cropcol, half, condition_labels=None',
         '_crop_2024_perennial_sales': 'frame, id_field, half',
-        '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
+        '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers, condition_labels=(None, None)',
         # Scope of the later #1288 cache fence for the 2024-25 cover only.
         '_refresh_pointer_identity': 'pointer',
         # GH #1967 B/E/F. Independent plot-area and hours derivations.
@@ -426,7 +432,18 @@ if wave == '2024-25':
             # ... and the ruling "Fix v and stratum" (2026-12-12): the draw-EA
             # `v` correction of one 2019-20 row and its registration.
             'IHPS_V_KEY','IHPS_CASE_ID','IHPS_V_CORRECTIONS',
-            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea'}
+            'derive_ihps_v_draw_ea','_ihps_panel_cover','inputs_ihps_v_draw_ea',
+            # GH #2031 (ii) (ruling 2026-12-21, "type at the source"): the nine
+            # native H answers served as text in every wave, read only by
+            # _seed_acquisition_block (already exempt above).
+            '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
+    # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
+    # and the sidecar reference its production_obs names.  Read only by _harvest_block
+    # (already exempt below) and the wave scripts.
+    added|={'UNKNOWN_CROP','crop_source_fingerprint'}
+    # GH #2193 (2026-12-21): Module P's fresh / dry answer, ag_p09_1, read into the
+    # condition_native column.  Read only by _harvest_block and the crop callers above.
+    added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions','_condition_word'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,
@@ -589,7 +606,14 @@ def test_nitrogen_exact_old_role_absent_and_other_country_behavior(mw,role):
     expected=frame if role!='reported_H_component' else frame.iloc[:0]
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        exact(tr.nitrogen_kg(frame),ns['nitrogen_kg'](expected))
+        got=tr.nitrogen_kg(frame)
+        # Ruling G11 (2026-12-20) adds one record the old source never wrote; the
+        # rest of the frame and attrs stay exact.  The H rows are no nitrogen line.
+        partial=got.attrs.pop('nitrogen_partial_plots')
+        exact(got,ns['nitrogen_kg'](expected))
+    assert partial['plots_served']==len(got)
+    assert partial['lines']==partial['lines_used']+sum(partial['lines_nil'].values())+sum(partial['lines_omitted'].values())+partial['lines_unkeyed']
+    if role=='reported_H_component': assert partial['lines']==0
 
 
 # GH #1712 (ruling @ligon 2026-11-13, "Drop the six").  Six native H columns are left

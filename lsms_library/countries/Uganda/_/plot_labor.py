@@ -5,7 +5,7 @@ Each wave's ``Uganda/<wave>/_/plot_labor.py`` produces a parquet indexed
 (PersonDays, Wage).  This script concatenates them across waves and applies
 cross-wave id_walk so the household index uses the panel canonical id scheme.
 
-Source: AGSEC3A (season 1) + AGSEC3B (season 2) plot-input modules -- the
+Source: AGSEC3A (visit A) + AGSEC3B (visit B) plot-input modules -- the
 labor block the WB code (UGA_UNPS1.do:467-509) reads only to build the
 per-parcel total_labor_days / total_family_labor_days / total_hired_labor_days
 SUM columns and the median-wage hired_labor_value.  We keep the PRE-collapse

@@ -33,12 +33,13 @@ consumption:
             - paid
             - hhid
     myvars:
-        HouseholdSize: hhsize6
-        TotalConsumption: cons6
-        FoodConsumption: food6
-        RealConsumptionPC: rconspc6
-        FoodPriceIndex: fpi6
-        Poor: poor6
+        # Source names: ethiopiarhs.consumption melts them long (GH #2212).
+        cons6: cons6
+        food6: food6
+        rconspc6: rconspc6
+        hhsize6: hhsize6
+        fpi6: fpi6
+        poor6: poor6
 
 # livestock: the livval6/lsu6 (R6) slice of the pooled livestock-aggregate
 # file.  Reuses the existing (t,i) `livestock` feature (country-level concat

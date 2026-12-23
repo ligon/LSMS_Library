@@ -10,7 +10,12 @@ household_roster:
     myvars:
         Sex: q01a01
         Relationship: q01a02
-        Age: q01a05y
+        # Two ages arrive as labels: 0, and the top code 98 (98 or older).
+        Age:
+            - q01a05y
+            - mapping:
+                Less than 1 year: 0
+                98 years and more: 98
 
 housing:
     # hhold.dta dwelling module; value labels already human-readable strings.

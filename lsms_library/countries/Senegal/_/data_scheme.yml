@@ -64,6 +64,23 @@ Data Scheme:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    # GH #1958 (GH #1917's rule, ruling @ligon 2026-12-10): one row per shock the
+    # household reported (occurrence Yes), followed up or not, plus any row answered
+    # No or left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in 2018-19;
+    # Year and Month (the reported calendar year and month of the shock) only in
+    # 2021-22, so each is optional and NA where the wave does not ask it.  The rule
+    # is _/senegal_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
+      optional: true
   food_acquired:
     # Canonical post-2026-05-05 (GH #169): s axis carries acquisition
     # source (purchased / produced / inkind / other).  The wave-level
@@ -108,6 +125,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
 
   panel_ids: !make
 

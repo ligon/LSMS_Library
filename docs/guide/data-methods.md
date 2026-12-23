@@ -36,9 +36,11 @@ Use the dictionary form to target other mapped columns or index levels.
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
+| `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices |
+| `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default. A factor of 0 or below is no offer; one the plausibility screen refuses blocks the price-implied kilograms |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+| `harmonised=` | `consumption` | `True`: one annual household total per household, chosen from the producer's own total series and annualised or scaled by household size where needed; a report of who was not served is in `attrs`; see [consumption](consumption.md) |
 
 `market=` depends on the table's unit. On a **household** table (one with an
 `i` level) `m` replaces `v`, inserted after `t`, and its label comes from
@@ -445,9 +447,15 @@ other households paid for the same food, unit and wave. It
 tries the cluster ``v``, then ``District`` (keyed with its
 ``Region``) and ``Region`` where ``cluster_features``
 carries them, then the country. Above the cluster a cell
-pools the survey's passes and components. If
-``cluster_features`` fails, the rung runs on the steps
-that remain, with a warning.
+pools the survey's passes and components. The rung runs
+on ``v`` and the national step, with a warning, only
+where the country declares no ``cluster_features`` or a
+source file it needs is not held (``FileNotFoundError``).
+Any other failure to build ``cluster_features`` raises
+(GH #2157), including a source that cannot be fetched
+(offline, for instance) and a failing script behind a
+table built by one (its ``make`` subprocess raises
+``CalledProcessError``).
 Every step needs the three households, the national one
 included; a gap that no step serves stays unvalued. A gap
 whose quantity Site Q flags as implausibly high or low is

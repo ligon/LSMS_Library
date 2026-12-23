@@ -8,6 +8,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   cluster_features:
     # GRAIN (GH #323).  df_main is the EHCVM *household* cover page
     # (2018/Data1/s00_me_tgo2018.dta, 6,171 households / 540 grappes), so
@@ -39,6 +51,8 @@ Data Scheme:
     Distance: int
     Affinity: str
   individual_education:
+    # pid: 2018's numind is the roster's s01q00a, so it takes the roster's
+    # composite (GH #2295).
     index: (t, i, pid)
     Educational Attainment: str
   subjective_well_being:
@@ -77,6 +91,23 @@ Data Scheme:
     HowCoped1: str
     HowCoped2:
       type: str
+      optional: true
+    # GH #1958 (GH #1917's rule, ruling @ligon 2026-12-10): one row per shock the
+    # household reported (occurrence Yes), followed up or not, plus any row answered
+    # No or left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in 2018;
+    # Year and Month (the reported calendar year and month of the shock) only in
+    # 2021-22, so each is optional and NA where the wave does not ask it.  The rule
+    # is _/togo_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
       optional: true
 
   food_security:
@@ -259,8 +290,9 @@ Data Scheme:
     # Individual 7-day activity (EHCVM cluster; cloned from Niger 2018-19,
     # GAP 3).  One row per individual from the EHCVM 7-day employment module
     # (2018/Data1/s04_me_tgo2018.dta) merged to the s01 roster for age.
-    # GRAIN (t, i, pid); pid = s01q00a (matches household_roster).  EHCVM
-    # records only the three participation DUMMIES (s04q06 farm -> farm_work,
+    # GRAIN (t, i, pid); pid = household_roster's own key, in 2018 the
+    # (grappe, menage, s01q00a) composite by its formatter (GH #2295), in
+    # 2021-22 membres__id.  EHCVM records only the three participation DUMMIES (s04q06 farm -> farm_work,
     # s04q07 own-business -> SOB_work, s04q08 wage -> wage_work) and
     # working_age (roster Age >= 6).  It does NOT record productive-work
     # hours or the WB 7-day industry section code, so farm_hrs / SB_hrs /

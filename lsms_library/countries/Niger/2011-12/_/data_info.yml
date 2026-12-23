@@ -52,7 +52,16 @@ household_roster:
         pid: ms01q00
     myvars:
         Sex: ms01q01
-        Age: ms01q06a
+        # 95 is a top code: 95 or older.  The label arrives as text, which the
+        # numeric cast would turn into a missing age.  As 2014-15 (#2073).
+        Age:
+            - ms01q06a
+            - mapping:
+                "95 ans & plus": 95.0
+                nsp: null
+                manquant: null
+                98: null
+                99: null
         Relationship: ms01q02
         MonthsSpent: ms01q19
 
@@ -143,6 +152,8 @@ cluster_features:
 
 shocks:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmachoc_p1_en.dta
+    # ms11q04a/b/c code 9 is unlabelled in this English file and `manquant` in the French
+    # one: missing, served NA (ruling 3 of #1983; GH #2159, ruled 2026-12-20).
     idxvars:
         i: hid
         Shock: ms11q01
@@ -153,21 +164,21 @@ shocks:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedAssets:
             - ms11q04b
             - mapping:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedProduction:
             - ms11q04c
             - mapping:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedFoodStock:
             - ms11q04d
             - mapping:
@@ -202,6 +213,7 @@ assets:
 
 housing:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta
+    # manquant is missing, not "Other": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i: hid
     myvars:
@@ -216,7 +228,7 @@ housing:
                 terre: Earth
                 paille: Thatch
                 autre: Other
-                manquant: Other
+                manquant: null
         Floor:
             - ms06q12
             - mapping:
@@ -225,4 +237,4 @@ housing:
                 'carreaux/marbre': Tiles
                 'moquette/ parquet ciré': Parquet
                 autre: Other
-                manquant: Other
+                manquant: null

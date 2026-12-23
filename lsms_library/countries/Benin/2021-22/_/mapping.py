@@ -3,6 +3,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 from lsms_library.ehcvm import (
     coping_autre_rank_key as _coping_autre_rank_key,
@@ -171,6 +174,21 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return _inputs_coping_autre_rank('Benin', wave)
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/benin_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'benin_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'benin_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non.
 
@@ -178,7 +196,13 @@ def shocks(df):
     the file.  It takes the rank no other strategy holds, as Niger's hook after GH #1556:
     ranks are otherwise gapless, and Burkina, which keeps the raw rank, shows 25 always
     filling the next one.  34 rows choose it here, 13 of them beside another strategy.
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household reported
+    is a row, with Experienced, Month and Year.  The grid is marked first: a grid
+    answered with nothing chosen has no position, yet it is a follow-up (ruling
+    2026-12-11, item 4).
     '''
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
@@ -217,7 +241,7 @@ def shocks(df):
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
     df['Derivation'] = pd.array(derivation, dtype='string')
-    return df.drop(columns=cope_cols)
+    return _experienced_shocks(df.drop(columns=cope_cols))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -363,7 +387,7 @@ def sale_records(wave):
     once per harvest line (627 exact repeats, compared on the codes).'''
     from pathlib import Path
 
-    from lsms_library.ehcvm import hh_crop_records
+    from lsms_library.ehcvm import CODED_OPERAND, hh_crop_records
     from lsms_library.paths import countries_root
     path = str(Path(countries_root()) / 'Benin' / wave / 'Data' / 's16d_me_ben2021.dta')
     codes = tools.get_dataframe(path, convert_categoricals=False)
@@ -374,7 +398,27 @@ def sale_records(wave):
     out['t'] = wave
     out['i'] = household_ids(codes.loc[kept]).astype('string').values
     out['crop'] = crop_labels(codes.loc[kept, 's16dq01']).values
+    out[CODED_OPERAND] = coded_operands(path).reindex(kept, fill_value=False).to_numpy(dtype=bool)
     return out
+
+
+def coded_operands(path):
+    '''True on an s16d record one of whose disposition quantities (<var>a) holds a
+    missing-value code that the read decodes (Benin/_/missing_codes.yml: s16dq02a and
+    s16dq05a = 9999).  Its (i, crop) gets no harvest-from-dispositions total
+    (maintainer ruling 2026-12-21, GH #2161).  Judged on the stored values, so the
+    served build and a native read (derivation_inputs) mark the same records.'''
+    from lsms_library import missing_codes
+    from lsms_library.ehcvm import DISPOSITIONS
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    coded = pd.Series(False, index=native.index)
+    where = missing_codes.locate(path)
+    mask = missing_codes.decode(native, *where)[1] if where else None
+    if mask is not None:
+        operands = [f'{var}a' for var in DISPOSITIONS if f'{var}a' in mask.columns]
+        if operands:
+            coded = mask[operands].any(axis=1).reindex(native.index, fill_value=False)
+    return coded
 
 
 def unit_labels(series):
@@ -388,11 +432,13 @@ def unit_labels(series):
 
 def dispositions(records):
     '''s16d, one row per (i, crop), with its dispositions on the served unit labels.'''
-    from lsms_library.ehcvm import DISPOSITIONS
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS
     out = pd.DataFrame({'i': records['i'].values, 'crop': records['crop'].values})
     for var in DISPOSITIONS:
         out[f'{var}a'] = pd.to_numeric(records[f'{var}a'], errors='coerce').values
         out[f'{var}b'] = unit_labels(records[f'{var}b']).values
+    if CODED_OPERAND in records.columns:
+        out[CODED_OPERAND] = records[CODED_OPERAND].to_numpy(dtype=bool)
     return out
 
 

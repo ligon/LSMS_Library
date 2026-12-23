@@ -9,8 +9,11 @@
 # Read at READ time by Country._no_kg_factor_cells() and passed to
 # transformations.food_kg_factors(no_kg=...).  A .yml sibling of
 # data_scheme.yml is NOT a build input, so editing this file moves no cache
-# hash.  Labels are the ones food_kg_factors sees: the country `j` axis and
-# the canonical `u` written by the wave scripts (before _finalize_result).
+# hash.  Labels are the ones food_kg_factors sees on the Country path: the
+# country `j` axis and the SERVED `u` (Country._aggregate_wave_data has already
+# run _finalize_result, GH #1454).  None of the six units below has a row in a
+# `u` table (GhanaLSS has none; the global u.org lists none of them), so their
+# raw and served spellings agree.
 #
 # Fields: item (required), units (list; absent = every unit of the item),
 # reason (required), evidence.  See CONTENTS.org, GH #1042 entries.

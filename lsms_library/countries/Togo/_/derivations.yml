@@ -530,3 +530,57 @@ Togo::sample::region-milieu-stratum:
     value from the inputs.
   contents: 'Togo/_/CONTENTS.org, "2018 strata wiring selected (GH #1575)"'
   since: '2026-11-10'
+
+Togo::shocks::code25-rank-inferred:
+  waves: ['2021-22']
+  columns: [HowCoped0, HowCoped1, HowCoped2]
+  rule: >-
+    s14bq05__25 ("Autre stratégie") carries the Oui/Non label set (`nonoui`)
+    where the other 25 options carry a rank (Première / Deuxième / Troisième
+    stratégie), so the file does not say where option 25 stands.  Where it
+    is Oui beside at least one ranked strategy it is served at the least
+    rank in 1 .. k+1 that no ranked strategy holds (k = the number of ranked
+    strategies), in that rank's slot (HowCoped<rank - 1>; a fourth strategy
+    has no slot), and the row carries this key.  Each ranked strategy keeps
+    its own rank's slot, as Togo's hook always served it.  Alone, option 25
+    is the household's only answer and is served first without the key: its
+    position is not in doubt.  26 rows choose option 25 here, none of them
+    beside another strategy, so no served row carries the key today; the
+    entry is the registered rule a release with such a row would be served
+    under (GH #1731, as Benin's, Guinea-Bissau's, Mali's and Niger's).
+  function: lsms_library.ehcvm:derive_coping_autre_rank
+  inputs: lsms_library.countries.Togo.2021-22._.mapping:inputs_shocks_code25_rank
+  raw_variables: [s14bq05__1, s14bq05__2, s14bq05__3, s14bq05__4, s14bq05__5,
+                  s14bq05__6, s14bq05__7, s14bq05__8, s14bq05__9, s14bq05__10,
+                  s14bq05__11, s14bq05__12, s14bq05__13, s14bq05__14,
+                  s14bq05__15, s14bq05__16, s14bq05__17, s14bq05__18,
+                  s14bq05__19, s14bq05__20, s14bq05__21, s14bq05__22,
+                  s14bq05__23, s14bq05__24, s14bq05__25, s14bq05__26]
+  assumptions:
+    - text: >-
+        option 25 was recorded yes/no, with no rank: its label set is
+        {Oui, Non} (`nonoui`) where every other option's is the three ranks
+        and Non.
+      basis: variable-label
+      evidence: >-
+        value labels of s14b_me_tgo2021.dta (s14bq05__25 `nonoui`, the others
+        `strategie`); tests/test_togo_2021_wave.py::
+        test_only_column_25_of_the_coping_grid_is_not_ranked;
+        Togo/_/CONTENTS.org, "2021-22 wired", shocks.
+    - text: >-
+        an "other" strategy takes the next rank no other strategy holds: the
+        ranks are otherwise gapless, and Burkina Faso 2021-22, whose file keeps
+        option 25's raw rank, shows it filling the next one.
+      basis: derived-from-data
+      evidence: >-
+        Niger/_/CONTENTS.org and Burkina_Faso/_/CONTENTS.org, 2026-11-04
+        (GH #1556); the slot test in tests/test_gh1556_ehcvm_shocks_2021.py.
+    - text: >-
+        the inferred position is kept in HowCoped<n>, rather than option 25
+        being served in HowCopedSet only.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-11-13, "Coping-strategy implementation, GH1562": "Keep
+        slot, registered"; GH #1731 extends it to Togo.
+  contents: 'Togo/_/CONTENTS.org, "2026-12-18 -- shocks: every reported shock, and option 25 registered (GH #1958, #1731)"'
+  since: '2026-12-18'

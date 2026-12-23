@@ -64,6 +64,26 @@ def ea(x):
     return format_id(x)
 
 
+def _country_mapping_dirs():
+    """Uganda's ``_/`` as the ``dirs`` of ``get_categorical_mapping``, from ``countries_root()``.
+
+    The cascade's default ``dirs`` (``./``, ``../../_/``) are relative to the
+    WORKING directory, so they find this country's ``categorical_mapping.org``
+    only from a wave's or the country's ``_/`` -- a wave script under
+    ``make``, or a test that changes directory.  ``Country.derivation_inputs``
+    runs from wherever the caller is, and from anywhere else
+    ``inputs_seed_visit_b_repeat`` raised ``KeyError: 'No table harmonize_crop
+    ...'`` (PR #2206 review, finding 2).  No Uganda wave holds a
+    ``categorical_mapping`` of its own (pinned by
+    ``tests/test_gh2206_uganda_inputs_cwd.py``), so naming the country level
+    resolves every table a build reads exactly as the cwd-relative default
+    did; a wave-level table would NOT be consulted.  The cross-country level
+    is still appended last by the cascade.
+    """
+    from lsms_library.paths import countries_root
+    return [f"{countries_root() / 'Uganda' / '_'}/"]
+
+
 def _read_comm_mapping(directory, table, key, value):
     from lsms_library.local_tools import get_categorical_mapping
 
@@ -213,8 +233,11 @@ def _provenance_comm_ea():
 _P7_MEMBER_CATEGORY = 'Household members'
 
 
-def people_last7days(df):
+def members_present_last7days(df):
     """Keep the HOUSEHOLD-MEMBER rows of a long-form GSEC15A (GH #323).
+
+    The table was served as ``people_last7days`` until GH #2183 moved that
+    name to person-level seven-day work; its values are unchanged.
 
     The question ("how many people were present in the last 7 days?") is asked
     separately for household MEMBERS and for VISITORS.  Through 2013-14 the two
@@ -260,7 +283,7 @@ def people_last7days(df):
         keep = cat == _P7_MEMBER_CATEGORY
         if not keep.any():
             raise ValueError(
-                f"people_last7days: no rows with _category == "
+                f"members_present_last7days: no rows with _category == "
                 f"{_P7_MEMBER_CATEGORY!r}; observed categories are "
                 f"{sorted(cat.unique())}.  The source's member/visitor label "
                 f"changed -- fix the filter rather than letting the (i, t) "
@@ -270,7 +293,7 @@ def people_last7days(df):
     if not df.index.is_unique:
         n_dup = int(df.index.duplicated().sum())
         raise ValueError(
-            f"people_last7days: {n_dup} duplicate rows on the declared index "
+            f"members_present_last7days: {n_dup} duplicate rows on the declared index "
             f"{list(df.index.names)}.  Uganda's post-2018 GSEC15A is LONG "
             f"(one row per member/visitor category); declare CEA01 as the "
             f"`_category` myvar so this hook can select the member rows.  "
@@ -278,6 +301,128 @@ def people_last7days(df):
             f"half the households (GH #323)."
         )
     return df
+
+
+
+
+# ---------------------------------------------------------------------------
+# people_last7days: seven-day work, person by person (GH #2183, "switch now")
+# ---------------------------------------------------------------------------
+#
+# One row per person the activity module holds, at (t, i, pid), with the same
+# columns as the other ISA countries: wage_work, SOB_work, farm_work (nullable
+# booleans; a skipped question is NA, never False) and working_age (roster
+# age at or above the module's own floor; NA where the age is unknown).  The
+# household counts of people present in the last 7 days that this table name
+# used to serve are now `members_present_last7days`, unchanged.
+#
+# Sources (questions asked of each member, "even if it was for only one hour"):
+#   2009-10 .. 2015-16  GSEC8 Q4 wage / Q6 own business / Q8 unpaid help in a
+#                       household business / Q12 the household's farm
+#                       (h8q04/06/08/12 in 2009-10, h8q4/6/8/12 after);
+#   2018-19, 2019-20    the same questions, s8q04 / s8q06 / s8q08 / s8q12;
+#   2005-06             GSEC7 (Section 7A) col 2 wage employment (hh7q2),
+#                       col 3 agriculture incl. own farm (hh7q3), col 4
+#                       non-farm self-employment incl. family workers (hh7q4).
+# SOB_work is Q6 OR Q8 (own business, or unpaid help in a household business;
+# Malawi's IHS4 SOB_work reads the same pair, hh_e08 + hh_e09), True if either
+# is Yes, False only if both are No, NA otherwise.
+# The module floor is the questionnaire's: Section 8 "for all household
+# members 5 years and above" in 2009-10 to 2011-12 (2005-06 Section 7: 5 and
+# older), "10 years and above" from 2013-14.  The 2018-19 release holds only
+# members aged 16 and over (CONTENTS.org), so every row it has is of age.
+# 2011-12: a stated age of 99 with no birth year is unknown (GH #2068, U14 --
+# the household_roster ruling), so working_age is NA there.
+PEOPLE_LAST7DAYS_SOURCES = {
+    '2005-06': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['hh7q2'], 'sob': ['hh7q4'],
+                'farm': ['hh7q3'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q9', 'floor': 5},
+    '2009-10': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q04'], 'sob': ['h8q06', 'h8q08'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5},
+    '2010-11': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5},
+    '2011-12': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5,
+                'age_99_year': 'h2q9c'},
+    '2013-14': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 10},
+    '2015-16': {'hhid': 'hhid', 'pid': 'pid', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'hhid', 'r_pid': 'pid', 'age': 'h2q8', 'floor': 10},
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID', 'wage': ['s8q04'], 'sob': ['s8q06', 's8q08'],
+                'farm': ['s8q12'], 'r_hhid': 'hhid', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 10},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid', 'wage': ['s8q04'], 'sob': ['s8q06', 's8q08'],
+                'farm': ['s8q12'], 'r_hhid': 'hhid', 'r_pid': 'pid', 'age': 'h2q8', 'floor': 10},
+}
+
+
+def _yes_no(series, where):
+    """1 Yes / 2 No -> nullable boolean; a blank stays NA; any other code is refused."""
+    s = pd.to_numeric(series, errors='raise')
+    bad = s.notna() & ~s.isin([1, 2])
+    if bad.any():
+        raise ValueError(f'Uganda people_last7days {where}: codes outside 1 Yes / 2 No: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return s.map({1: True, 2: False}).astype('boolean')
+
+
+def _any_yes(frame, cols, where):
+    """Kleene OR of several Yes/No questions: True if any Yes, False if all No."""
+    out = _yes_no(frame[cols[0]], f'{where} {cols[0]}')
+    for c in cols[1:]:
+        out = out | _yes_no(frame[c], f'{where} {c}')
+    return out
+
+
+def _stated_ages(wave, roster):
+    """The GSEC2 stated age by ``(i, pid)``, ids as ``format_id`` gives them.
+
+    Shared by people_last7days (``working_age``) and earnings (who is below
+    Section 8's floor).  2011-12: an age of 99 with no birth year is unknown
+    (GH #2068, U14).  A key the roster repeats gives no age.
+    """
+    src = PEOPLE_LAST7DAYS_SOURCES[wave]
+    r_key = pd.MultiIndex.from_arrays([roster[src['r_hhid']].map(format_id).to_numpy(),
+                                       roster[src['r_pid']].map(format_id).to_numpy()],
+                                      names=['i', 'pid'])
+    age = pd.to_numeric(roster[src['age']], errors='coerce')
+    if src.get('age_99_year'):
+        year = pd.to_numeric(roster[src['age_99_year']], errors='coerce')
+        no_year = year.isna() | (year == 9999) | ~year.between(1900, 2100)
+        age = age.mask((age == 99) & no_year)
+    age = pd.Series(age.to_numpy(), index=r_key)
+    age = age[~age.index.duplicated(keep=False)]     # an ambiguous roster key gives no age
+    return age
+
+
+def people_last7days_for_wave(wave, activity, roster):
+    """One wave of person-level seven-day work (GH #2183).
+
+    ``activity`` is the wave's activity module (GSEC8 / GSEC8_1 / GSEC7) and
+    ``roster`` its GSEC2, both read with ``convert_categoricals=False``.
+    Returns a frame indexed ``(t, i, pid)`` -- the ids formatted as the
+    roster's YAML ``idxvars`` are (``format_id``) -- with ``wage_work``,
+    ``SOB_work``, ``farm_work`` and ``working_age`` (nullable booleans).
+    """
+    src = PEOPLE_LAST7DAYS_SOURCES[wave]
+    i = activity[src['hhid']].map(format_id)
+    pid = activity[src['pid']].map(format_id)
+    if i.isna().any() or pid.isna().any():
+        raise ValueError(f'Uganda people_last7days {wave}: a blank household or person id')
+    out = pd.DataFrame({
+        # `.array` keeps the nullable boolean; `.to_numpy()` would hand an
+        # object column (True / False / NA) to the parquet writer as text.
+        'wage_work': _any_yes(activity, src['wage'], wave).array,
+        'SOB_work': _any_yes(activity, src['sob'], wave).array,
+        'farm_work': _any_yes(activity, src['farm'], wave).array,
+    }, index=pd.MultiIndex.from_arrays([[wave] * len(activity), i.to_numpy(), pid.to_numpy()],
+                                       names=['t', 'i', 'pid']))
+    a = _stated_ages(wave, roster).reindex(out.index.droplevel('t'))
+    a.index = out.index
+    working = (a >= src['floor']).astype('boolean')
+    working[a.isna().to_numpy()] = pd.NA
+    out['working_age'] = working
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda people_last7days {wave}: repeated (i, pid) in the activity file')
+    return out
 
 
 def cluster_features(df):
@@ -1061,6 +1206,7 @@ def harmonized_unit_labels(key='Code', value='Preferred Label'):
 
     raw = get_categorical_mapping(tablename='u',
                                   idxvars=key,
+                                  dirs=_country_mapping_dirs(),
                                   **{value: value})
 
     unitlabels = {}
@@ -1102,6 +1248,7 @@ def harmonized_food_labels(fn=None,key='Code',value='Preferred Label'):
 
         raw = get_categorical_mapping(tablename='harmonize_food',
                                       idxvars=key,
+                                      dirs=_country_mapping_dirs(),
                                       **{value: value})
 
         labels = {}
@@ -1544,7 +1691,8 @@ def _harmonized_codes(tablename, key='Code', value='Preferred Label', *, encodin
     options = {value: value}
     if encoding is not None:
         options['encoding'] = encoding
-    raw = get_categorical_mapping(tablename=tablename, idxvars=key, **options)
+    raw = get_categorical_mapping(tablename=tablename, idxvars=key,
+                                  dirs=_country_mapping_dirs(), **options)
     out = {}
     for k, v in raw.items():
         try:
@@ -1604,7 +1752,7 @@ def _map_codes(series, code_map):
         return None
     # Stata categoricals come through as strings if convert_categoricals
     # is True.  We need the underlying integer code for the map lookup.
-    if pd.api.types.is_categorical_dtype(series) or series.dtype == object:
+    if isinstance(series.dtype, pd.CategoricalDtype) or series.dtype == object:
         # Reverse map: build {label: code} from the categorical, then
         # invert.  Easier path: re-read the value labels from the raw
         # data.  But for our purposes, the harmonized tables were
@@ -1630,6 +1778,26 @@ def _map_codes(series, code_map):
     # Numeric: convert to nullable Int64 (NaN-safe) and map
     out = series.astype('Int64').map(code_map)
     return out.astype('string').where(out.notna(), pd.NA)
+
+
+def _served_area_acres(src, c):
+    """A parcel's served ``Area`` in acres: the GPS reading, else the estimate.
+
+    Shared by :func:`plot_features_for_wave` and the 2018-19 carry
+    (:func:`unchanged_household_carry`), so one rule serves both.
+    """
+    # Area: prefer GPS-measured, fall back to farmer estimate.
+    area_acres = pd.Series(pd.NA, index=src.index, dtype='Float64')
+    if c.get('area_gps') in src.columns:
+        area_acres = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
+    if c.get('area_est') in src.columns:
+        est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
+        area_acres = area_acres.where(area_acres.notna(), est)
+    # Plausibility clamp: > 2500 acres (~1000 ha) is a data-entry
+    # error for Ugandan smallholder parcels (observed 8093 ha in
+    # 2005-06); drop to NaN so AreaUnit follows, rather than poison
+    # area-weighted aggregates downstream (GH #167).
+    return area_acres.where((area_acres <= 2500) | area_acres.isna(), pd.NA)
 
 
 def plot_features_for_wave(t, source_2a, source_2b, colmap):
@@ -1677,7 +1845,9 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
         ``Irrigated`` (bool nullable), and the GAP-6 parity item columns
         ``SelfReportedArea`` (hectares, float — the *reported* farmer
         estimate, distinct from ``Area`` which prefers the GPS measure),
-        ``PlotOwned`` (bool nullable), ``PlotCertificate`` (bool
+        ``MeasuredArea`` (hectares, float -- the GPS reading alone, NA where
+        it is blank or screened out, never filled from the estimate; GH
+        #2101), ``PlotOwned`` (bool nullable), ``PlotCertificate`` (bool
         nullable), and ``ErosionProtection`` (bool nullable).  GPS
         columns (Latitude / Longitude) are reserved in the canonical
         Columns block but not emitted here — Uganda's DMS encoding in
@@ -1712,18 +1882,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
         parcel = src[c['parcel_id']].apply(format_id)
         plot_id = parcel.astype(str) + f'_{letter}'
 
-        # Area: prefer GPS-measured, fall back to farmer estimate.
-        area_acres = pd.Series(pd.NA, index=src.index, dtype='Float64')
-        if c.get('area_gps') in src.columns:
-            area_acres = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
-        if c.get('area_est') in src.columns:
-            est = pd.to_numeric(src[c['area_est']], errors='coerce').astype('Float64')
-            area_acres = area_acres.where(area_acres.notna(), est)
-        # Plausibility clamp: > 2500 acres (~1000 ha) is a data-entry
-        # error for Ugandan smallholder parcels (observed 8093 ha in
-        # 2005-06); drop to NaN so AreaUnit follows, rather than poison
-        # area-weighted aggregates downstream (GH #167).
-        area_acres = area_acres.where((area_acres <= 2500) | area_acres.isna(), pd.NA)
+        area_acres = _served_area_acres(src, c)
         area_ha = area_acres * HECTARES_PER_ACRE
 
         area_unit = pd.Series(['acres'] * len(src), index=src.index, dtype='string')
@@ -1740,6 +1899,18 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             # Same plausibility clamp as Area (drop > 2500 acres).
             sr_acres = sr_acres.where((sr_acres <= 2500) | sr_acres.isna(), pd.NA)
             self_reported_ha = sr_acres * HECTARES_PER_ACRE
+
+        # MeasuredArea (ruling 2026-12-19, U9, GH #2101): the GPS reading
+        # alone, in hectares, with no fallback to the farmer estimate, so a
+        # missing reading is not hidden behind an estimate.  The same screen as
+        # Area (> 2500 acres -> NA).  A recorded zero stays zero, as it does in
+        # Area (whose GPS-first zero rule is unchanged).  NA where the reading
+        # is blank or the wave's map names no GPS column.
+        measured_ha = pd.Series(pd.NA, index=src.index, dtype='Float64')
+        if c.get('area_gps') in src.columns:
+            gps_acres = pd.to_numeric(src[c['area_gps']], errors='coerce').astype('Float64')
+            gps_acres = gps_acres.where((gps_acres <= 2500) | gps_acres.isna(), pd.NA)
+            measured_ha = gps_acres * HECTARES_PER_ACRE
 
         # TenureSystem (Freehold/Leasehold/Mailo/Customary/...)
         tenure_system = pd.Series(pd.NA, index=src.index, dtype='string')
@@ -1874,6 +2045,7 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
             'SoilType':         soil_type.values,
             'Irrigated':        irrigated.values,
             'SelfReportedArea': self_reported_ha.values,
+            'MeasuredArea':     measured_ha.values,
             'PlotOwned':        plot_owned.values,
             'PlotCertificate':  plot_certificate.values,
             'ErosionProtection': erosion_protection.values,
@@ -1883,12 +2055,488 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
     if not pieces:
         return pd.DataFrame(
             columns=['Area','AreaUnit','Tenure','TenureSystem',
-                     'SoilType','Irrigated','SelfReportedArea',
+                     'SoilType','Irrigated','SelfReportedArea','MeasuredArea',
                      'PlotOwned','PlotCertificate','ErosionProtection'])
 
     df = pd.concat(pieces, ignore_index=True)
     df = df.set_index(['t', 'i', 'plot_id'])
     return df
+
+
+# ---------------------------------------------------------------------
+# plot_features 2018-19: the unchanged-household carry (GH #2126, U15)
+# ---------------------------------------------------------------------
+#
+# 2018-19 asks of every parcel held at the last visit whether its size
+# "increased, remained the same or decreased since last wave" (AGSEC2A
+# s2aq3_1a, AGSEC2B s2aq03_1).  The question before it, "still own this parcel?
+# / new parcel" (3.2), is not released, so a blank answer does not say why it is
+# blank.  Of 1,740 blanks, 1,366 have an area or an answer the form asks only of
+# new parcels (location, tenure, soil, topography): read as new.  The other 374
+# have none of them.  They look like parcels held before whose answer is missing,
+# which is an inference: a household with one carries nothing.  The
+# questionnaire preloads an unchanged parcel's size, location, tenure, soil
+# and topography from 2015-16 ("PRELOAD INFORMATION FOR COL 4 TO 9";
+# "2=Remained the same (>> 10)"; 2018-19/Documentation/agriculture_qx.pdf,
+# p. 3), and the release does not carry the preload: on the 3,662 unchanged
+# parcels the area questions are blank on every row, so they are served with
+# Area NA.  A parcel-ID link to 2015-16 failed its checks (CONTENTS.org).  The
+# maintainer ruled (2026-12-20, G5 and G11) a HOUSEHOLD-level carry: where the
+# household's whole 2015-16 parcel set is accounted for by its unchanged
+# parcels, the 2015-16 total area is served once, on a plot_id='Farm-level'
+# row, allocated to no parcel.
+
+#: The registry key on the carried row.
+_PLOT_CARRY_KEY = 'Uganda::plot_features::unchanged-household-carry'
+#: The registry key on an unchanged parcel with no area whose household carries
+#: nothing.  Its ``Area`` is NA: the key marks a missing value, not a constructed one.
+_PLOT_NOT_CARRIED_KEY = 'Uganda::plot_features::unchanged-parcel-area-not-carried'
+#: The wave the carry serves and the wave it reads.
+_PLOT_CARRY_WAVE, _PLOT_CARRY_ORIGIN = '2018-19', '2015-16'
+#: 2018-19 columns: household, parcel, the served area pair, the size-change
+#: question (1 increased, 2 remained the same, 3 decreased), and ``new``, the
+#: answers preloaded for a parcel held before and so asked only of a new one
+#: (location, tenure, soil, topography).  The area pair is the one
+#: ``2018-19/_/plot_features.py`` serves (a test checks they agree).
+_PLOT_CARRY_CURRENT = {
+    'A': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq4', area_est='s2aq5',
+              change='s2aq3_1a', new=('s2aq6', 's2aq7', 's2aq16', 's2aq19')),
+    'B': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq04', area_est='s2aq05',
+              change='s2aq03_1', new=('s2aq06', 's2aq07', 's2aq16', 's2aq19')),
+}
+#: 2015-16 columns, as ``2015-16/_/plot_features.py`` serves them.
+_PLOT_CARRY_PARENT = {
+    'A': dict(hhid='HHID', parcel_id='parcelID', area_gps='a2aq4', area_est='a2aq5'),
+    'B': dict(hhid='HHID', parcel_id='parcelID', area_gps='a2bq4', area_est='a2bq5'),
+}
+#: "Remained the same".
+_PLOT_CARRY_SAME = 2
+#: Why a household with an unchanged parcel carries nothing, in the order the
+#: gates are applied; each such household is counted under its first failed gate.
+#: The order moves no household into or out of ``'carried'``.  ``size_change_unanswered``
+#: stands after ``some_parcel_changed``, which refuses whatever the blank answer
+#: would have been, and before ``count_differs``, whose count of parcels held
+#: before is not known while one parcel's status is not.
+PLOT_CARRY_GATES = (
+    'no_gsec1_link',            # the household is not in GSEC1 (or its t0_hhid is blank: none is)
+    'parent_has_no_parcels',    # the 2015-16 household has no AGSEC2A/2B parcel
+    'parent_shared',            # another 2018-19 household names the same parent
+    'some_parcel_changed',      # a previously held parcel increased or decreased
+    'size_change_unanswered',   # a parcel's size-change answer is blank and nothing shows it is new
+    'count_differs',            # previously held parcels != the parent's parcel count
+    'parent_parcel_without_area',  # a 2015-16 parcel has no positive served Area
+    'unchanged_parcel_has_area',   # 2018-19 serves an area on an unchanged parcel
+)
+
+
+class UnchangedCarryWarning(UserWarning):
+    """Counts the 2018-19 households with an unchanged parcel left at Area NA."""
+
+
+def _carry_change_table(current):
+    """``(i, plot_id, change, unanswered, Area)`` of every 2018-19 parcel, keyed as served.
+
+    *current* maps ``'A'`` / ``'B'`` to the raw 2018-19 AGSEC2A / AGSEC2B.  The
+    size-change question is required: a release without it raises, rather
+    than carrying nothing and reading as "no unchanged parcel".  So are the
+    new-parcel answers, without which every blank would read as unanswered.
+
+    ``unanswered`` is True where the size-change answer is blank and the parcel
+    has no recorded area and none of the new-parcel answers, so nothing in the
+    release shows it is new.  That it was held before is an inference.
+    """
+    pieces = []
+    for letter, src in current.items():
+        c = _PLOT_CARRY_CURRENT[letter]
+        if src is None or src.empty:
+            continue
+        shows_new = [c['area_gps'], c['area_est'], *c['new']]
+        missing = [k for k in (c['hhid'], c['parcel_id'], c['change'], *shows_new)
+                   if k not in src.columns]
+        if missing:
+            raise KeyError(f'Uganda {_PLOT_CARRY_WAVE} AGSEC2{letter}: no {missing} '
+                           f'(columns the unchanged-parcel carry reads, GH #2126)')
+        area = _served_area_acres(src, c) * HECTARES_PER_ACRE
+        pieces.append(pd.DataFrame({
+            'i': _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE).values,
+            'plot_id': (src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}').values,
+            'change': pd.to_numeric(src[c['change']], errors='coerce').values,
+            'unanswered': src[[c['change'], *shows_new]].isna().all(axis=1).values,
+            'Area': area.values,
+        }))
+    out = pd.concat(pieces, ignore_index=True)
+    if out.duplicated(['i', 'plot_id']).any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: a parcel key repeats in AGSEC2A/2B')
+    return out
+
+
+def _unchanged_carry(current, read_links, read_parent):
+    """The 2015-16 parcels a 2018-19 household carries, and every household's gate.
+
+    Returns ``(parcels, gates)``.  ``parcels`` is the 2015-16 AGSEC2A/2B rows of
+    the carrying households, raw columns as stored, indexed ``(t, i)`` on the
+    2018-19 household, with ``_source`` naming the file.  ``gates`` maps each
+    2018-19 household with an unchanged parcel to ``'carried'`` or the first of
+    :data:`PLOT_CARRY_GATES` it fails.
+
+    *read_links* returns 2018-19 ``GSEC1`` (``hhid``, ``t0_hhid``) and
+    *read_parent* the 2015-16 ``(AGSEC2A, AGSEC2B)``.  Neither is called when no
+    parcel is unchanged: there is nothing to carry.
+    """
+    change = _carry_change_table(current)
+    unchanged = change['change'].eq(_PLOT_CARRY_SAME).fillna(False).astype(bool)
+    candidates = pd.Index(change.loc[unchanged, 'i'].unique(), name='i')
+    empty = pd.DataFrame(index=pd.MultiIndex.from_tuples([], names=['t', 'i']))
+    if candidates.empty:
+        return empty, pd.Series(dtype='string', name='gate')
+
+    held = change['change'].notna()
+    area_on_unchanged = unchanged & (change['Area'] > 0).fillna(False).astype(bool)
+    by_hh = pd.DataFrame({'i': change['i'], 'held': held, 'unchanged': unchanged,
+                          'unanswered': change['unanswered'],
+                          'area_on_unchanged': area_on_unchanged}).groupby('i').sum()
+
+    links = read_links()[['hhid', 't0_hhid']]
+    links = pd.DataFrame({'i': _format_agsec_hhid(links['hhid'], _PLOT_CARRY_WAVE),
+                          't0': _format_agsec_hhid(links['t0_hhid'], _PLOT_CARRY_ORIGIN)})
+    links = links.dropna(subset=['i'])
+    links['t0'] = links['t0'].where(links['t0'].ne('').fillna(False), None)  # blank is no key
+    if links['i'].duplicated().any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE} GSEC1: a household id repeats')
+    parents = links['t0'].dropna()
+    shared = set(parents[parents.duplicated(keep=False)])
+    t0 = links.set_index('i')['t0']
+
+    parent_rows = []
+    parent_a, parent_b = read_parent()
+    for letter, src in (('A', parent_a), ('B', parent_b)):
+        c = _PLOT_CARRY_PARENT[letter]
+        raw = src[[c['hhid'], c['parcel_id'], c['area_gps'], c['area_est']]].copy()
+        raw['_source'] = f'AGSEC2{letter}.dta'
+        raw['_t0'] = _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_ORIGIN).values
+        raw['_area_ha'] = (_served_area_acres(src, c) * HECTARES_PER_ACRE).values
+        parent_rows.append(raw)
+    parent = pd.concat(parent_rows, ignore_index=True)
+    positive = (parent['_area_ha'] > 0).fillna(False).astype(bool)
+    by_parent = pd.DataFrame({'_t0': parent['_t0'], 'n': 1, 'positive': positive}
+                             ).groupby('_t0').sum()
+
+    gates = {}
+    for i in candidates:
+        h = by_hh.loc[i]
+        p = t0.get(i)
+        if p is None or pd.isna(p):
+            gate = 'no_gsec1_link'
+        elif p not in by_parent.index:
+            gate = 'parent_has_no_parcels'
+        elif p in shared:
+            gate = 'parent_shared'
+        elif h['unchanged'] < h['held']:
+            gate = 'some_parcel_changed'
+        elif h['unanswered'] > 0:
+            gate = 'size_change_unanswered'
+        elif h['held'] != by_parent.at[p, 'n']:
+            gate = 'count_differs'
+        elif by_parent.at[p, 'positive'] < by_parent.at[p, 'n']:
+            gate = 'parent_parcel_without_area'
+        elif h['area_on_unchanged'] > 0:
+            gate = 'unchanged_parcel_has_area'
+        else:
+            gate = 'carried'
+        gates[i] = gate
+    gates = pd.Series(gates, dtype='string', name='gate').rename_axis('i').sort_index()
+
+    carried = gates.index[gates.eq('carried')]
+    owner = pd.Series(carried, index=t0.loc[carried].values)
+    rows = parent.loc[parent['_t0'].isin(owner.index)].copy()
+    rows['t'] = _PLOT_CARRY_WAVE
+    rows['i'] = rows['_t0'].map(owner).values
+    rows = rows.drop(columns=['_t0', '_area_ha']).set_index(['t', 'i']).sort_index(kind='stable')
+    return rows, gates
+
+
+def derive_unchanged_household_carry(inputs):
+    """The total served ``Area`` (ha) of a household's carried 2015-16 parcels.
+
+    *inputs* is :func:`inputs_unchanged_household_carry`'s frame: one row per
+    2015-16 parcel, its raw area pair under the file's own names.  Each row's
+    area follows the served rule (GPS, else the estimate, > 2,500 acres
+    screened); the household's rows are summed.
+    """
+    area = pd.Series(pd.NA, index=inputs.index, dtype='Float64')
+    for letter, c in _PLOT_CARRY_PARENT.items():
+        rows = np.flatnonzero(inputs['_source'].eq(f'AGSEC2{letter}.dta').to_numpy())
+        if rows.size:
+            area.iloc[rows] = (_served_area_acres(inputs.iloc[rows], c)
+                               * HECTARES_PER_ACRE).to_numpy()
+    return area.groupby(level=['t', 'i']).sum(min_count=1).rename('Area')
+
+
+def inputs_unchanged_household_carry(wave):
+    """The 2015-16 parcels behind each carried total, keyed to the 2018-19 household.
+
+    One row per 2015-16 AGSEC2A/2B parcel of a carrying household, the raw
+    columns as stored (``HHID``, ``parcelID``, ``a2aq4``/``a2aq5`` or
+    ``a2bq4``/``a2bq5``), ``_source`` naming the file, indexed
+    ``(t, i)`` on the 2018-19 household.  A household the gates refuse has
+    nothing here, because nothing was computed for it.
+    """
+    _, _, rows, _ = _held_unchanged_carry(wave)
+    return rows
+
+
+def _held_unchanged_carry(wave):
+    """``(current, links, parcels, gates)`` read from the held 2018-19 and 2015-16 files."""
+    if wave != _PLOT_CARRY_WAVE:
+        raise ValueError(f'Uganda unchanged-parcel carry: {wave} carries no area '
+                         f'(only {_PLOT_CARRY_WAVE}; GH #2126)')
+    current = {'A': _uganda_cover('2018-19/Data/AGSEC2A.dta'),
+               'B': _uganda_cover('2018-19/Data/AGSEC2B.dta')}
+    links = _uganda_cover('2018-19/Data/GSEC1.dta')
+    rows, gates = _unchanged_carry(
+        current, lambda: links,
+        lambda: (_uganda_cover('2015-16/Data/AGSEC2A.dta'),
+                 _uganda_cover('2015-16/Data/AGSEC2B.dta')))
+    return current, links, rows, gates
+
+
+def unchanged_parcels_not_carried(change, gates):
+    """The unchanged parcels whose area is served nowhere, and why.
+
+    *change* is :func:`_carry_change_table`'s frame and *gates*
+    :func:`_unchanged_carry`'s.  A Series on ``(i, plot_id)``: one row per
+    2018-19 parcel that "remained the same", has no served ``Area`` of its own,
+    and belongs to a household that carries no total.  The value ``reason`` is
+    the household's first failed gate (:data:`PLOT_CARRY_GATES`).  This is the
+    registered function of :data:`_PLOT_NOT_CARRIED_KEY`.  It selects rows and
+    computes no area.
+    """
+    rows = change.loc[change['change'].eq(_PLOT_CARRY_SAME).fillna(False).astype(bool)
+                      & change['Area'].isna()]
+    reason = rows['i'].map(gates).astype('string')
+    if reason.isna().any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: an unchanged parcel has no gate')
+    out = pd.Series(reason.array, name='reason',
+                    index=pd.MultiIndex.from_frame(rows[['i', 'plot_id']]))
+    return out[out.ne('carried')]
+
+
+def _not_carried_inputs(current, links, gates):
+    """The raw rows of :func:`unchanged_parcels_not_carried`'s parcels."""
+    reason = unchanged_parcels_not_carried(_carry_change_table(current), gates)
+    t0 = pd.Series(links['t0_hhid'].values,
+                   index=_format_agsec_hhid(links['hhid'], _PLOT_CARRY_WAVE).values)
+    pieces = []
+    for letter, src in current.items():
+        c = _PLOT_CARRY_CURRENT[letter]
+        raw = src[[c[k] for k in ('hhid', 'parcel_id', 'change', 'area_gps', 'area_est')]].copy()
+        i = _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE)
+        raw['t0_hhid'] = src['t0_hhid'].values
+        raw['GSEC1_t0_hhid'] = i.map(t0).values
+        raw['_source'] = f'AGSEC2{letter}.dta'
+        plot = src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}'
+        raw.index = pd.MultiIndex.from_arrays([i, plot], names=['i', 'plot_id'])
+        pieces.append(raw)
+    rows = pd.concat(pieces).loc[lambda x: x.index.isin(reason.index)]
+    rows['reason'] = reason.reindex(rows.index).array
+    rows = pd.concat({_PLOT_CARRY_WAVE: rows}, names=['t'])
+    return rows.sort_index(kind='stable')
+
+
+def inputs_unchanged_parcel_not_carried(wave):
+    """The 2018-19 parcels left without an area, with the reason for each.
+
+    One row per parcel, indexed ``(t, i, plot_id)`` as served: the raw
+    AGSEC2A/2B household, parcel, size-change and (blank) area columns as
+    stored, the file's own ``t0_hhid``, ``_source`` naming the file,
+    ``GSEC1_t0_hhid`` (the link the carry reads; missing where the household is
+    not in GSEC1), and ``reason``, the first condition its household failed
+    (:data:`PLOT_CARRY_GATES`).  Two more rows than are keyed: two parcels with
+    no answer in any served column, whose empty rows the library does not serve.
+    Counting the distinct households by ``reason`` gives the partition of
+    refused households.
+    """
+    current, links, _, gates = _held_unchanged_carry(wave)
+    return _not_carried_inputs(current, links, gates)
+
+
+def unchanged_household_carry(served, current, read_links, read_parent):
+    """*served* (2018-19 ``plot_features``) with the carried ``Farm-level`` rows.
+
+    One row per carrying household, ``plot_id='Farm-level'``: ``Area`` is the
+    total served area of its 2015-16 parcels (:func:`derive_unchanged_household_carry`),
+    ``AreaUnit`` ``'acres'`` (the unit every summed area was recorded in), every
+    other column NA, and ``Derivation`` the registry key.  The household's own
+    unchanged parcels keep their rows with ``Area`` NA, so the total is counted
+    once.  In a household that carries nothing, an unchanged parcel with no area
+    is keyed :data:`_PLOT_NOT_CARRIED_KEY` (:func:`unchanged_parcels_not_carried`);
+    its ``Area`` stays NA.  A parcel with no answer at all is not keyed, because
+    the library does not serve its empty row.  ``attrs['unchanged_household_carry']`` counts every
+    household with an unchanged parcel by its gate, and those keyed parcels; an
+    :class:`UnchangedCarryWarning` says both.  With no unchanged parcel,
+    *served* is returned as it is.
+    """
+    parcels, gates = _unchanged_carry(current, read_links, read_parent)
+    if gates.empty:
+        return served
+    area = derive_unchanged_household_carry(parcels)
+    index = pd.MultiIndex.from_tuples(
+        [(t, i, _FARM_LEVEL) for t, i in area.index], names=served.index.names)
+    carry = served.iloc[:0].reindex(index)
+    carry['Area'] = pd.Series(area.to_numpy(), index=index, dtype=served['Area'].dtype)
+    carry['AreaUnit'] = pd.Series('acres', index=index, dtype=served['AreaUnit'].dtype)
+    out = pd.concat([served, carry])
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: a carried row repeats a served key')
+    out = _add_derivation(out, out.index.get_level_values('plot_id') == _FARM_LEVEL,
+                          _PLOT_CARRY_KEY)
+    counts = gates.value_counts()
+    change = _carry_change_table(current)
+    unchanged = change.loc[change['change'].eq(_PLOT_CARRY_SAME), 'i']
+    not_carried = unchanged_parcels_not_carried(change, gates)
+    parcels_left = int(len(not_carried))
+    keyed = out.index.droplevel('t').isin(not_carried.index)
+    if keyed.sum() != parcels_left or out.loc[keyed, 'Area'].notna().any():
+        raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: the unchanged parcels left without '
+                         f'an area are not the served rows with Area NA')
+    # A parcel with no answer in any column is dropped by _finalize_result.  The key
+    # would make its row non-empty and so serve it: a new plot in nb_plots.  Not keyed.
+    answered = out.drop(columns='Derivation').notna().any(axis=1).to_numpy()
+    out = _add_derivation(out, keyed & answered, _PLOT_NOT_CARRIED_KEY)
+    report = {
+        'households_with_unchanged_parcel': int(len(gates)),
+        'unchanged_parcels': int(len(unchanged)),
+        'unchanged_parcels_left_na': parcels_left,
+        'unchanged_parcels_left_na_no_answer': int((keyed & ~answered).sum()),
+        'carried': int(counts.get('carried', 0)),
+        'carried_parcels_2015_16': int(len(parcels)),
+        'carried_ha': float(area.sum()),
+        'left_na': {g: int(counts.get(g, 0)) for g in PLOT_CARRY_GATES},
+    }
+    out.attrs['unchanged_household_carry'] = report
+    left = int(len(gates) - report['carried'])
+    if left:
+        named = ', '.join(f'{g} {n:,}' for g, n in report['left_na'].items() if n)
+        warnings.warn(
+            f"Uganda/plot_features {_PLOT_CARRY_WAVE}: {left:,} of "
+            f"{len(gates):,} households with a parcel whose size 'remained the "
+            f"same' carry no 2015-16 area, so {parcels_left:,} of "
+            f"{len(unchanged):,} unchanged parcels have an area nowhere "
+            f"({named}); {report['carried']:,} carry it on a Farm-level row "
+            f"({_PLOT_CARRY_KEY}).", UnchangedCarryWarning, stacklevel=2)
+    return out
+
+
+# ----------------------------------------------------------------------
+# Crop visits and their reference cropping seasons (GH #2151)
+# ----------------------------------------------------------------------
+#
+# The ``season`` level of crop_production, plot_inputs and plot_labor is the
+# VISIT: 'A' is the first-visit module (AGSEC3A / 4A / 5A), 'B' the
+# second-visit module (3B / 4B / 5B).  It is NOT a calendar cropping season.
+# Uganda has two cropping seasons a year (first ~Jan-Jun, second ~Jul-Dec), and
+# which one each visit asks about changes across waves: from 2009-10 to 2013-14
+# visit A is the first season of the year; in 2005-06 and from 2015-16 on it is
+# the SECOND season of the previous year.  Reading A as "first season" therefore swaps the
+# two seasons (and their weather) from 2015-16 on.
+#
+# Value: (reference year, cropping season 1 | 2), only where verified.
+# Evidence, from the release's own variable labels unless a questionnaire,
+# manual or recorded date is cited:
+#   2005-06  The UNHS agriculture questionnaire (2005-06/Documentation/
+#            "UNHS.2005-06. AgricQuest_final new.pdf") heads Section 7A
+#            "Disposition of Crops: Second Crop Season 2004 (July - December
+#            2004) FIRST VISIT" (p. 8) and 7B "... First Crop Season 2005
+#            (January - June 2005) SECOND VISIT" (p. 12); 4A / 4B (pp. 5, 9)
+#            agree.  The .dta labels of 7B are copies of 7A's and say "second
+#            season" (a7bq4a, a7bq7-a7bq12); the questionnaire is the
+#            evidence.  These are household-by-crop modules with no plot
+#            (FARM_CROP_COLMAPS, GH #2152).
+#   2009-10  Ruled 2026-12-19 (U6): A = first season of 2009 (Jan-Jun), B =
+#            second season of 2009 (Jul-Dec).  The labels conflict: AGSEC5A and
+#            5B both say "the first season of 2009" (5B's are a copy of 5A's),
+#            while the DDI (2009-10/Documentation/ddi-documentation-english_
+#            microdata-1001.pdf, pp. 103-110) says 3A / 5A "first season of
+#            2010" and 3B / 5B "second season of 2010".  The fieldwork dates
+#            settle the year.  GSEC1 h1bq2a-c (date of full administration of
+#            the household questionnaire) puts visit 1 in Sep 2009 - Feb 2010
+#            (1,499 households) and visit 2 in Mar - Aug 2010 (1,432); only the
+#            44 households of `visit` 3, "Interviewed in Oct-Dec 2010 in 1
+#            Visit", fall later.  Of the 2,348 AGSEC5B households, 2,320 were
+#            interviewed by August 2010, 25 in Oct - Dec 2010 and 3 have no
+#            date, so the DDI's "second season of 2010" (Jul - Dec 2010) had not
+#            been harvested when nearly all of them answered.  AGSEC1's a2aq1
+#            names "the last completed cropping season (Jan - June. 2009)".
+#            2010-11, the same design a year later, is A = (2010, 1),
+#            B = (2010, 2).  LIMIT: no AGSEC file carries its own visit date;
+#            the windows are the household questionnaire's, and the release
+#            records no harvest month or year for 2009-10.
+#   2010-11  a5aq6a / a5bq6a "harvest during the first / second seaon of 2010";
+#            a3aq41 / a3bq41 agree.
+#   2011-12  The questionnaire (2011-12/Documentation/
+#            Uganda2011-12AgricultureQuestionnaire.pdf) heads 5A "FIRST VISIT
+#            ... First Crop Season of 2011" (p. 12), 3B "SECOND VISIT ... second
+#            cropping season of 2011" (p. 18) and 5B "SECOND VISIT ... Second
+#            Crop Season of 2011" (p. 20); the interviewer manual
+#            (UNPS2011-12_AgricultureQx_Manual.pdf, pp. 2 and 22) gives
+#            "SECOND CROPPING SEASON OF 2011 (JULY - DECEMBER 2011)".  AGSEC4A /
+#            4B record planting dates: of crops planted in 2011, 95% of visit
+#            A's (7,736 of 8,165) were planted in Jan-May and 77% of visit B's
+#            (5,334 of 6,928) in Jul-Sep.  The .dta labels mislead: every 5B
+#            harvest label and most 3B labels say "first season of 2011", as
+#            does the 5B harvest question printed under the p. 20 heading
+#            itself; only 3B's a3bq46 says "second season of 2011".
+#   2013-14  a5aq12 / a5bq12 "first / second season of 2013"; a3aq34 / a3bq34
+#            agree (questionnaire, catalogue 2663).
+#   2015-16  a5aq6a "second season of 2014", a5bq6a "first season of 2015";
+#            a3aq34 / a3bq34 agree (questionnaire, catalogue 3460).
+#   2018-19  s5aq06a_1 "second season of 2017", s5bq06a_1 "first season of
+#            2018".  AGSEC3A's s3aq34 label says "the 2nd season of 2016"; the
+#            label is the error: the questionnaire (2018-19/Documentation/
+#            agriculture_qx.pdf, pp. 8-9) heads module 3A "second cropping
+#            season of 2017 (JUL TO DEC 2017)", and the recorded harvest start
+#            years are 2017 (the 2018-19 labor files are GH #2143).
+#   2019-20  agsec5a / 5b "(2018 ...)" / "(2019 ...)"; agsec4a s4aq01 "second
+#            cropping season of 2018", agsec4b s4bq01 "First cropping season
+#            (Jan - Jun 2019)"; 3A / 3B agree (questionnaire, catalogue 3902).
+# Where harvest-end months are calendar months (2010-11, 2013-14, 2018-19,
+# 2019-20), a first-season visit's harvests end mostly in Jun-Aug and a
+# second-season visit's in Nov-Jan; tests/test_gh2151_uganda_crop_visits.py
+# checks that on the held files, together with the recorded harvest start
+# years and 2011-12's planting months.
+CROP_VISIT_REFERENCE = {
+    '2005-06': {'A': (2004, 2), 'B': (2005, 1)},
+    '2009-10': {'A': (2009, 1), 'B': (2009, 2)},
+    '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
+    '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
+    '2013-14': {'A': (2013, 1), 'B': (2013, 2)},
+    '2015-16': {'A': (2014, 2), 'B': (2015, 1)},
+    '2018-19': {'A': (2017, 2), 'B': (2018, 1)},
+    '2019-20': {'A': (2018, 2), 'B': (2019, 1)},
+}
+
+# Waves with crop visits whose reference season is NOT recorded, and why.
+# Empty since 2009-10 was mapped (ruling 2026-12-19, U6); kept so a wave whose
+# visits cannot be settled is recorded with its reason rather than guessed.
+CROP_VISIT_UNVERIFIED = {}
+
+
+def crop_visit_reference(wave, visit):
+    """Return ``(year, cropping_season)`` that crop visit ``visit`` of ``wave``
+    asks about, where verified (``CROP_VISIT_REFERENCE``, GH #2151).
+
+    ``visit`` is the native ``season`` value, ``'A'`` or ``'B'``.  Raises
+    ``KeyError`` for a wave whose visits are not verified, naming why, and for
+    any other visit label -- never a guess.
+    """
+    if visit not in ('A', 'B'):
+        raise KeyError(f'Uganda crop visit must be A or B, not {visit!r}')
+    if wave in CROP_VISIT_UNVERIFIED:
+        raise KeyError(f'Uganda {wave}: crop visit reference season not verified: '
+                       f'{CROP_VISIT_UNVERIFIED[wave]}')
+    if wave not in CROP_VISIT_REFERENCE:
+        raise KeyError(f'Uganda {wave}: no crop visit reference recorded')
+    return CROP_VISIT_REFERENCE[wave][visit]
 
 
 
@@ -1903,8 +2551,11 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # harvest_kg / yield / main_crop / value-share — those are transformations
 # over these item rows.
 #
-# Source: AGSEC5A (season 1) + AGSEC5B (season 2), the UNPS post-harvest
-# crop module.  Column names drift across waves, so each wave passes an
+# Source: AGSEC5A (visit A) + AGSEC5B (visit B), the UNPS post-harvest
+# crop module.  2005-06 (UNHS) has no plot-level harvest: its AGSEC7A / 7B
+# record harvests per household and crop, served on Farm-level rows
+# (FARM_CROP_COLMAPS, GH #2152).  ``season`` is the visit, not a calendar cropping season: see
+# CROP_VISIT_REFERENCE above (GH #2151).  Column names drift across waves, so each wave passes an
 # explicit colmap.
 #
 # `condition` (GH #323 / #637) is the harvest CONDITION — UNPS question 6c,
@@ -1940,6 +2591,13 @@ _HARVEST_CONDITION_TABLE = 'harvest_conditions'
 # silently DELETES rows with a null index key (this already costs 431 rows
 # in 2009-10 via a null `plot`).  Mirrors the 'Unknown' sentinel on `u`.
 _CONDITION_UNKNOWN = 'unknown_condition'
+
+# The household-grain plot marker (GH #843 / #1457), spelled as
+# ``transformations._PLOT_FARM_LEVEL`` (a test pins the two together; not
+# imported, so this module stays out of the kg-inference closure).  A harvest
+# a module records per household and crop, with no plot, sits on ONE row with
+# this ``plot_id`` and is never allocated across the plot roster (GH #2152).
+_FARM_LEVEL = 'Farm-level'
 
 
 def _crop_label_map():
@@ -1988,7 +2646,7 @@ def _to_int_code(series):
     """Coerce a (possibly categorical/float/str) code column to Int64."""
     if series is None:
         return None
-    if pd.api.types.is_categorical_dtype(series):
+    if isinstance(series.dtype, pd.CategoricalDtype):
         # When convert_categoricals=False the categories ARE the codes;
         # otherwise fall back to numeric coercion of the string form.
         try:
@@ -2028,8 +2686,45 @@ def _production_observations(df, cm, cond, source_ref, slot, where):
     return token, locator, locator + '/slot:' + str(physical_slot)
 
 
+# Where a crop's harvest status is recorded, by wave and visit (GH #2153,
+# ruling 2026-12-19, U10).  Q5.2 "Is crop still immature?" {1 Yes, 2 No}
+# from 2011-12; Q5.3 "Did you harvest [crop] from this plot?" {1 Yes, fully
+# harvested; 2 Yes, partially harvested; 3 No} from 2018-19.  2005-06 to
+# 2010-11 ask neither.  Passed to crop_production_for_wave as ``status=`` by
+# the wave scripts.
+CROP_STATUS = {
+    '2011-12': {'A': {'immature': 'a5aq5_2'}, 'B': {'immature': 'a5bq5_2'}},
+    '2013-14': {'A': {'immature': 'a5aq5_2'}, 'B': {'immature': 'a5bq5_2'}},
+    '2015-16': {'A': {'immature': 'a5aq5_2'}, 'B': {'immature': 'a5bq5_2'}},
+    '2018-19': {'A': {'immature': 's5aq05_2', 'harvested': 'harvest'},
+                'B': {'immature': 's5bq05_2', 'harvested': 'harvest_b'}},
+    '2019-20': {'A': {'immature': 's5aq05_2', 'harvested': 'harvest'},
+                'B': {'immature': 's5bq05_2', 'harvested': 'harvest_b'}},
+}
+
+#: The served ``harvest_status`` values.  ``mature``: Q5.2 says the crop is
+#: not immature and no Q5.3 answer is recorded (before 2018-19 Q5.3 is not
+#: asked).
+HARVEST_STATUS_IMMATURE = {1: 'immature', 2: 'mature'}
+HARVEST_STATUS_HARVESTED = {1: 'fully_harvested', 2: 'partially_harvested', 3: 'not_harvested'}
+
+
+def _harvest_status(df5, sc, where):
+    """One AGSEC5 record's harvest status (U10): Q5.3's answer where recorded,
+    else Q5.2's; NA where neither is (``sc`` names the two columns)."""
+    out = pd.Series(pd.NA, index=df5.index, dtype='object')
+    for key, labels in (('immature', HARVEST_STATUS_IMMATURE),
+                        ('harvested', HARVEST_STATUS_HARVESTED)):
+        if not (sc or {}).get(key):
+            continue
+        code = _to_int_code(_require(df5, sc[key], where, f'harvest status ({key})'))
+        for c, label in labels.items():
+            out = out.mask(code.eq(c).fillna(False).to_numpy(dtype=bool), label)
+    return out
+
+
 def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
-                             *, source_refs):
+                             *, source_refs, status=None):
     """Build canonical ``crop_production`` for one Uganda UNPS wave.
 
     Parameters
@@ -2037,18 +2732,18 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     t : str
         Wave id (e.g. ``"2013-14"``).
     df5a, df5b : pd.DataFrame | None
-        Raw AGSEC5A (season 1) / AGSEC5B (season 2) post-harvest crop
+        Raw AGSEC5A (visit A) / AGSEC5B (visit B) post-harvest crop
         modules, loaded with ``convert_categoricals=False`` so code
         columns carry integer codes.  ``None`` permitted.
     df4a : pd.DataFrame | None
-        Raw AGSEC4A plot-crop roster -- the FIRST season's -- for season
+        Raw AGSEC4A plot-crop roster -- the first VISIT's -- for season
         A's intercropped flag and, where available, the perennial flag.
         ``None`` permitted; when absent the season-A flags are NaN.
     df4b : pd.DataFrame | None
-        Raw AGSEC4B plot-crop roster -- the SECOND season's -- for season
+        Raw AGSEC4B plot-crop roster -- the second VISIT's -- for season
         B's intercropped flag.  ``None`` permitted; when absent season B's
         flag is NaN.  It is NEVER filled in from ``df4a``: the crop stand
-        is asked separately per season and the two answers differ on
+        is asked separately per visit and the two answers differ on
         23.3-31.2% of plots (GH #872).
     colmap : dict
         Per-(season) column maps keyed by ``'A'`` / ``'B'``.  Each value
@@ -2095,6 +2790,12 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                                 ``KgFactor`` column; a value of 0 is read as
                                 "not recorded" and becomes NaN, because 0 kg
                                 per unit is not a weight.
+                kg_factor_raw — the same question in a wave whose reports
+                                the kg ladder must NOT read (2009-10, U8,
+                                GH #2129; 2005-06's Q3d, ruling
+                                2026-12-21, GH #2216).  Emitted as ``KgFactor_raw``,
+                                with the same 0 -> NaN rule; never copied
+                                into ``KgFactor``.
     intercrop_map : (passed via ``colmap['intercrop']`` for season A and
         ``colmap['intercrop_B']`` for season B) optional dicts
             hhid, parcel, plot, flag, [crop], [perennial], [planting_month]
@@ -2107,6 +2808,10 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``local_tools.source_fingerprint`` from the same paths it reads.
         A dvc identity contains the source name and SHA256 of its sidecar,
         not a raw-file MD5. Synthetic callers supply synthetic references.
+    status : dict, optional
+        Per-season ``{'immature': col, 'harvested': col}`` naming the
+        harvest-status questions (``CROP_STATUS[t]``; GH #2153).  ``None``
+        (the default, and any season it omits) serves ``harvest_status`` NA.
 
     Raises
     ------
@@ -2126,9 +2831,21 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``Quantity`` (Float64), ``Quantity_sold`` (Float64),
         ``Value_sold`` (Float64), ``Unit_sold`` (string, the unit the SALE
         was reported in -- GH #824), ``Condition_sold`` (string),
-        ``harvest_month`` (Int64 1-12), ``intercropped`` (boolean) and
+        ``harvest_month`` (Int64 1-12), ``harvest_year`` (Int64, the year
+        the harvest ENDED as recorded, Q6f_1; 2013-14 on, NA where the wave
+        or the slot records none, GH #2230), ``intercropped`` (boolean),
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
-        column or the household reported none).
+        column or the household reported none), ``KgFactor_sold`` (Float64,
+        the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
+        NaN elsewhere and where 0 or blank), ``KgFactor_raw`` (Float64,
+        the harvest Q6d / Q3d of a wave whose reports the kg ladder does not
+        read; 2009-10, GH #2129, and 2005-06, ruling 2026-12-21; NaN
+        elsewhere and where 0 or blank) and
+        ``harvest_status``
+        (string: ``immature`` / ``mature`` / ``fully_harvested`` /
+        ``partially_harvested`` / ``not_harvested``, the record's own
+        answer, on the rows the record already yields; no row is added for a
+        status alone, GH #2153).
 
         ``Unit_sold`` / ``Condition_sold`` are NA -- never a sentinel --
         where the wave records no such column, where the household reported
@@ -2147,12 +2864,13 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     condition_map = _harvest_condition_map()
 
     # --- intercropped / perennial / planting from AGSEC4A / AGSEC4B ---
-    # ONE LOOKUP PER SEASON (GH #872 follow-up).  AGSEC4A rosters the FIRST
-    # season's plot-crops and AGSEC4B the SECOND; the crop stand is asked
-    # separately in each.  Reading the 4A answer for season-B harvest rows
-    # -- which is what this did until the season key was added -- contradicts
-    # AGSEC4B on 23.3-31.2% of the rows where both are available, because a
-    # plot really is planted differently in the two seasons.  Measured
+    # ONE LOOKUP PER VISIT (GH #872 follow-up).  AGSEC4A rosters visit A's
+    # plot-crops and AGSEC4B visit B's (which cropping season each visit
+    # covers depends on the wave: CROP_VISIT_REFERENCE, GH #2151); the crop
+    # stand is asked separately in each.  Reading the 4A answer for season-B
+    # harvest rows -- which is what this did until the season key was added --
+    # contradicts AGSEC4B on 23.3-31.2% of the rows where both are available,
+    # because a plot really is planted differently in the two visits' seasons.  Measured
     # plot-level A-vs-B disagreement: 29.5 / 26.7 / 31.0 / 24.8 / 26.3 /
     # 27.9 / 23.3% by wave.  AGSEC4B also covers the AGSEC5B harvest rows far
     # better than AGSEC4A does (86.6-99.95% vs 54.8-88.1%).
@@ -2199,11 +2917,23 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             continue
 
         w = f"{t!r}][{season!r}"
+        hstatus = _harvest_status(df5, (status or {}).get(season), w)
         hh = _format_agsec_hhid(_require(df5, cm['hhid'], w, 'household id'), t)
-        parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
-        plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
-                if cm.get('plot') else pd.Series(['']*len(df5), index=df5.index))
-        plot_id = _plot_key(hh, parcel, plot)
+        farm_level = bool(cm.get('farm_level'))
+        if farm_level:
+            # A household-by-crop module (2005-06 AGSEC7A / 7B, GH #2152):
+            # no parcel, no plot.  Every record is ONE Farm-level row; it is
+            # never looked up in, or joined to, a plot roster.
+            if cm.get('parcel') or cm.get('plot'):
+                raise CropColmapError(
+                    f"CROP colmap [{w}]: a farm_level module names no parcel or plot")
+            parcel = plot = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+            plot_id = pd.Series(_FARM_LEVEL, index=df5.index, dtype='object')
+        else:
+            parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
+            plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
+                    if cm.get('plot') else pd.Series(['']*len(df5), index=df5.index))
+            plot_id = _plot_key(hh, parcel, plot)
         crop_code = _to_int_code(_require(df5, cm['crop'], w, 'crop code'))
         j = crop_code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
 
@@ -2291,6 +3021,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             else:
                 hm = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='Int64')
 
+            # The year the harvest ENDED, as recorded (GH #2230): no range
+            # mask -- an implausible year is served as the survey holds it
+            # and counted in CONTENTS.org, as the other crop dates are.
+            if cond.get('year'):
+                hy = _to_int_code(_require(df5, cond['year'], ws, 'harvest year'))
+            else:
+                hy = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='Int64')
+
             # SURVEY-REPORTED kg per one native unit (UNPS q6d).  Independent
             # of the unit LABEL, so it is the only kg basis available for a
             # wave-season whose unit column the extract dropped (2018-19
@@ -2304,6 +3042,28 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 kgf = kgf.where(kgf > 0, np.nan)
             else:
                 kgf = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
+            # The SOLD unit's reported kg per unit (Q7d), served raw beside
+            # Unit_sold (U12, GH #2146; 2015-16 only): never filled from
+            # KgFactor, never inferred.  0 is not a weight -> NaN, as above.
+            if cond.get('kg_factor_sold'):
+                kgfs = pd.to_numeric(
+                    _require(df5, cond['kg_factor_sold'], ws, 'sold kg conversion factor'),
+                    errors='coerce')
+                kgfs = kgfs.where(kgfs > 0, np.nan)
+            else:
+                kgfs = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
+            # The harvest Q6d of a wave whose reports the kg ladder does not
+            # read (U8, GH #2129, ruling 2026-12-20, 2009-10; 2005-06's Q3d,
+            # ruling 2026-12-21, until GH #2216's rule lands).  Served
+            # raw under its own name so that no `harvest_kg` rung sees it;
+            # never copied into KgFactor.  0 is not a weight -> NaN, as above.
+            if cond.get('kg_factor_raw'):
+                kgfr = pd.to_numeric(
+                    _require(df5, cond['kg_factor_raw'], ws, 'unread kg conversion factor'),
+                    errors='coerce')
+                kgfr = kgfr.where(kgfr > 0, np.nan)
+            else:
+                kgfr = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
 
             piece = pd.DataFrame({
                 't':             t,
@@ -2322,7 +3082,11 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'Unit_sold':     usold.values,
                 'Condition_sold': csold.values,
                 'harvest_month': hm.values,
+                'harvest_year':  hy.values,
                 'KgFactor':      kgf.values,
+                'KgFactor_sold': kgfs.values,
+                'KgFactor_raw':  kgfr.values,
+                'harvest_status': hstatus.values,
             })
             # intercropped flag (plot-level) joined from THIS SEASON's crop
             # roster -- AGSEC4A for season A, AGSEC4B for season B.  A wave
@@ -2331,13 +3095,17 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             # perennial_lookup / planting_lookup hooks exist for future
             # waves but no current Uganda wave populates them cleanly, so
             # those columns are not emitted (they would be all-null).
-            k3 = list(zip(hh.values, parcel.values, plot.values))
-            season_inter = inter_lookup[season]
-            piece['intercropped'] = [season_inter.get(k, pd.NA) for k in k3]
+            if farm_level:
+                piece['intercropped'] = pd.NA
+            else:
+                k3 = list(zip(hh.values, parcel.values, plot.values))
+                season_inter = inter_lookup[season]
+                piece['intercropped'] = [season_inter.get(k, pd.NA) for k in k3]
             pieces.append(piece)
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-            'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor']
+            'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
+            'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -2364,14 +3132,18 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     df['Quantity_sold'] = pd.to_numeric(df['Quantity_sold'], errors='coerce').astype('Float64')
     df['Value_sold'] = pd.to_numeric(df['Value_sold'], errors='coerce').astype('Float64')
     df['harvest_month'] = pd.to_numeric(df['harvest_month'], errors='coerce').astype('Int64')
+    df['harvest_year'] = pd.to_numeric(df['harvest_year'], errors='coerce').astype('Int64')
     df['intercropped'] = df['intercropped'].astype('boolean')
     df['KgFactor'] = pd.to_numeric(df['KgFactor'], errors='coerce').astype('Float64')
+    df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'], errors='coerce').astype('Float64')
+    df['KgFactor_raw'] = pd.to_numeric(df['KgFactor_raw'], errors='coerce').astype('Float64')
     # `string` (not object): the values are label strings from the same two
     # org tables `u` and `condition` draw on, and a declared StringDtype
     # round-trips through `to_parquet` without entering its object-column
     # coercion branch at all (GH #645).
     df['Unit_sold'] = df['Unit_sold'].astype('string')
     df['Condition_sold'] = df['Condition_sold'].astype('string')
+    df['harvest_status'] = df['harvest_status'].astype('string')
 
     # u may be NaN (e.g. 2018-19 harvest side has no unit label); fill
     # with a sentinel so it can be an index level without null-index
@@ -2493,7 +3265,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # it is the only kg basis available for 2018-19 season A (no unit column).
 # GH #849 adds the twelve source bindings for 2010-11, 2011-12, 2013-14,
 # 2015-16 and 2019-20 after GH #1198 preserves native observations. The three
-# 2018-19 bindings and the unwired 2009-10 map remain unchanged. Reports use
+# 2018-19 bindings are unchanged. 2009-10's q6d is NOT `kg_factor`: it is
+# served as `KgFactor_raw` (`kg_factor_raw`), a column no kg rung reads
+# (U8, GH #2129, ruling 2026-12-20): wired as `KgFactor`, 46 of its 138
+# reports more than 10x from their unit's stated mass pass the reported-factor
+# screen (16 say 1 kg per 100 kg sack).  2005-06's Q3d is served the same way
+# (FARM_CROP_COLMAPS; ruling 2026-12-21, PR #2206 review): wired as `KgFactor`,
+# 23 of its 62 such reports passed.  Both waves are to be wired as `KgFactor`
+# when the corpus-wide stated-mass screen rule (GH #2216) lands. Reports use
 # the existing builder normalization and downstream screen. Earlier measured
 # non-null / rows: 2009-10 10 137/15 403 + 9 756/15 273; 2010-11 10 934/13 873
 # + 9 403/9 413; 2011-12 7 963/12 361 + 7 125/10 348; 2013-14 6 603/10 774 +
@@ -2565,11 +3344,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # NA on most 2010-11 season-A sales, and its non-nullity is NOT random:
 # a consumer must not read a null here as "sold in the harvest unit".
 #
-# THE SOLD KG FACTOR IS STILL UNWIRED.  `a5?q7d` / `A5?Q7D` ("Record
-# conversion factor into KG of quantity/unit sold") is a household-reported
-# kg rate for the SOLD unit and is shipped by 2011-12 onward.  Its natural
-# home is a `KgFactor_sold` column beside `Unit_sold`; wiring it ADDS a
-# column and needs its own before/after, exactly as `kg_factor` did (#849).
+# THE SOLD KG FACTOR IS WIRED FOR 2015-16 ONLY (`kg_factor_sold` ->
+# KgFactor_sold; ruling 2026-12-19, U12, GH #2146).  `a5?q7d` / `A5?Q7D`
+# ("Record conversion factor into KG of quantity/unit sold") is a
+# household-reported kg rate for the SOLD unit and is shipped by 2011-12
+# onward; the ruling serves 2015-16's, raw.  In 2015-16 it equals Q6d on 96%
+# of the records whose sold and harvest units agree (2,434 of 2,534 in 5A,
+# 1,758 of 1,830 in 5B), so it is often the harvest factor copied; that is
+# recorded, not repaired.  The other waves' Q7d stay unwired.
 #
 # ALSO UNWIRED, for the same reason the matching harvest slots are: 2019-20
 # AGSEC5A's `_11` / `_21` "PART HARVEST" slots -- s5aq07{a,b,c}_{11,21},
@@ -2603,15 +3385,47 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # seed-use column it replaces, which was crop-level and so had no business
 # being read at plot grain either).
 #
-# ONE ROSTER PER SEASON.  AGSEC4A rosters season A's plot-crops, AGSEC4B
-# season B's, and each asks the crop stand separately -- `a4bq7` (2009-10,
-# 2010-11), `a4bq8` (2011-12..2015-16), `s4bq08` (2018-19, 2019-20), same
-# labels and same id columns as their 4A twins, {1, 2, NA} only.  So every
-# wave declares BOTH `intercrop` and `intercrop_B`, and season B is read
-# from `intercrop_B`.  It used to be read from 4A, which contradicts 4B on
-# 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B harvest
-# rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A season with no block
-# serves NA; it never borrows the other season's answer.
+# ONE ROSTER PER VISIT.  AGSEC4A rosters visit A's plot-crops, AGSEC4B
+# visit B's (which cropping season each visit covers depends on the wave:
+# CROP_VISIT_REFERENCE, GH #2151), and each asks the crop stand separately --
+# `a4bq7` (2009-10, 2010-11), `a4bq8` (2011-12..2015-16), `s4bq08` (2018-19,
+# 2019-20), same labels and same id columns as their 4A twins, {1, 2, NA}
+# only.  So every wave declares BOTH `intercrop` and `intercrop_B`, and visit
+# B is read from `intercrop_B`.  It used to be read from 4A, which contradicts
+# 4B on 23.3-31.2% of comparable rows; AGSEC4B also covers the AGSEC5B
+# harvest rows at 86.6-99.95% against AGSEC4A's 54.8-88.1%.  A visit with no
+# block serves NA; it never borrows the other visit's answer.
+# Household-by-crop harvest modules, served at their own grain with
+# ``plot_id = 'Farm-level'`` (ruling 2026-12-19, U13, GH #2152).  Kept apart
+# from CROP_COLMAPS, whose every entry is a plot-grain 5A / 5B module with a
+# crop roster.  2005-06 (UNHS) asks the harvest per household, crop line and
+# season in AGSEC7A (second season of 2004, first visit) and 7B (first season
+# of 2005, second visit): line number (Q1, `production_id` -> reported:<line>,
+# unique within a household in both files), crop code (Q2b; Q2a is the written
+# name), unit (Q3a), quantity (Q3b; "IF NONE, WRITE 0"), condition/state
+# (Q3c), kg per ONE unit (Q3d; the factor equals the stated weight of a
+# labelled container, e.g. Sack (100 kgs) median 100; served as KgFactor_raw,
+# which no kg rung reads, like 2009-10's Q6d: ruling 2026-12-21 until GH
+# #2216's stated-mass rule lands), quantity sold (Q4a) and
+# its condition (Q4b), and the sale value (Q5, UShs).  The sale has no unit of
+# its own on the form: Unit_sold is NA, and a sold-unit consumer falls back to
+# `u`.  No harvest month, crop stand or status is asked.  The files carry no
+# value labels; the codes are the manual's annexes (unit, Annex 7; crop,
+# Annex 9; condition/state, Annex 10), which harmonize_crop, harvest_units
+# and harvest_conditions follow.  Q6-Q12 (buyer, other dispositions, producer
+# price) are not served (U16, #2108).
+FARM_CROP_COLMAPS = {
+    '2005-06': {
+        s: {'farm_level': True, 'production_id': f'a7{x}q1', 'hhid': 'HHID',
+            'parcel': None, 'plot': None, 'crop': f'a7{x}q2b',
+            'conditions': [{'qty': f'a7{x}q3b', 'unit': f'a7{x}q3a',
+                            'condition': f'a7{x}q3c', 'kg_factor_raw': f'a7{x}q3d',
+                            'qty_sold': f'a7{x}q4a', 'unit_sold': None,
+                            'condition_sold': f'a7{x}q4b', 'value_sold': f'a7{x}q5',
+                            'month': None}]}
+        for s, x in (('A', 'a'), ('B', 'b'))},
+}
+
 CROP_COLMAPS = {
     '2009-10': {
         # `qty_sentinel: 99999` -- GH #861.  a5aq6a/a5bq6a use 99999 as a
@@ -2623,37 +3437,46 @@ CROP_COLMAPS = {
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b', 'value_sold': 'a5aq8',
-                              'month': None, 'qty_sentinel': 99999}]},
+                              'month': None, 'qty_sentinel': 99999,
+                              'kg_factor_raw': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'HHID', 'parcel': 'a5bq1', 'plot': 'a5bq3', 'crop': 'a5bq5',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b', 'value_sold': 'a5bq8',
-                              'month': None, 'qty_sentinel': 99999}]},
+                              'month': None, 'qty_sentinel': 99999,
+                              'kg_factor_raw': 'a5bq6d'}]},
         # 2009-10 AGSEC4A is the one wave with question-numbered id columns
         # (`a4aq2` Parcel ID, `a4aq4` Plot ID, `a4aq6` Crop Code) instead of
         # parcelID/plotID/cropID.  A comment here used to claim they were
         # "not in the form the join needs"; measured, they are -- 100.00% of
         # AGSEC5A and 74.45% of AGSEC5B rows hit an AGSEC4A key (5B is the
-        # SECOND season; AGSEC4A rosters the first, so the shortfall is a
-        # survey fact, not a key mismatch).  GH #872.
+        # SECOND visit; AGSEC4A rosters the first, so the shortfall is a
+        # survey fact, not a key mismatch).  GH #872.  (Both 2009-10 visits'
+        # harvest labels say "first season"; the visits are the first and
+        # second seasons of 2009, CROP_VISIT_REFERENCE, GH #2151.)
         'intercrop': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4',
                       'flag': 'a4aq7', 'crop': 'a4aq6'},
-        # AGSEC4B, the SECOND-season roster: same question-numbered id
+        # AGSEC4B, the second-visit roster: same question-numbered id
         # layout (`a4bq2`/`a4bq4`/`a4bq6`), same `Cropping system` question.
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'a4bq2', 'plot': 'a4bq4',
                         'flag': 'a4bq7', 'crop': 'a4bq6'},
     },
     '2010-11': {
+        # `month` -- GH #1987.  a5aq6f / a5bq6f, "In what month did the harvest
+        # end?", value-labelled Jan..Dec (a month of the year, not the running
+        # index 2015-16 uses).  Read as the other waves are: the existing 1-12
+        # mask leaves the one recorded 20 (a5aq6f) unresolved.  A month alone
+        # names no harvest year.  2009-10 records no harvest month (None above).
         'A': {'production_id': None, 'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b', 'value_sold': 'a5aq8',
-                              'month': None, 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b', 'value_sold': 'a5bq8',
-                              'month': None, 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
         # 2010-11 AGSEC4A ships ['HHID','prcid','pltid','cropID',
         # 'a4aq7'..'a4aq14'] and has NO `a4aq3` -- the seed-use column this
         # entry named until 2026-07 does not exist here, so the flag silently
@@ -2698,48 +3521,63 @@ CROP_COLMAPS = {
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2013-14': {
+        # `year` -- GH #2230.  a5aq6f_1 / a5bq6f_1, "In what year did the
+        # harvest end?" (2013-14 and 2015-16), beside the month a5?q6f.  The
+        # START year (a5?q6e_1) is not served.  2009-10 to 2011-12 record no
+        # harvest year, so harvest_year is NA there.
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'year': 'a5aq6f_1', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'year': 'a5bq6f_1', 'kg_factor': 'a5bq6d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2015-16': {
+        # kg_factor_sold: Q7d, 2015-16 only (U12, GH #2146); 5A spells it
+        # in capitals.  `month` here is a running index (1 = January 2014,
+        # GH #1955) masked to 1-12; `year` (a5?q6f_1) is the recorded end
+        # year, served on its own (GH #2230).
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'year': 'a5aq6f_1', 'kg_factor': 'a5aq6d',
+                              'kg_factor_sold': 'A5AQ7D'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'year': 'a5bq6f_1', 'kg_factor': 'a5bq6d',
+                              'kg_factor_sold': 'a5bq7d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2018-19': {
+        # `year` -- GH #2230.  The end year of each condition slot,
+        # s5?q06f_1_<slot> ("6f_1. In what year did the harvest end? (YY)";
+        # 2019-20 "6f1. Year harvest ended (..., condition<slot>)"), beside
+        # the slot's month s5?q06f_<slot>.  The 2019-20 5A part-harvest
+        # dates (s5aq06f_11 / _21) belong to no wired slot and are not read.
         'A': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'production_slot': 1, 'qty': 's5aq06a_1', 'unit': None, 'condition': 'a5aq6b',
                               'qty_sold': 's5aq07a_1', 'unit_sold': 's5aq07c_1',
                               'condition_sold': 's5aq07b_1',
                               'value_sold': 's5aq08_1',
-                              'month': 's5aq06f_1', 'kg_factor': 'a5aq6d'}]},
+                              'month': 's5aq06f_1', 'year': 's5aq06f_1_1', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [
                   # Slot 1: LEGACY a5bq6{b,c,d} names for unit / condition /
@@ -2748,7 +3586,7 @@ CROP_COLMAPS = {
                    'qty_sold': 's5bq07a_1', 'unit_sold': 's5bq07c_1',
                    'condition_sold': 's5bq07b_1',
                    'value_sold': 's5bq08_1',
-                   'month': 's5bq06f_1', 'kg_factor': 'a5bq6d'},
+                   'month': 's5bq06f_1', 'year': 's5bq06f_1_1', 'kg_factor': 'a5bq6d'},
                   # Slot 2 (GH #848): the SAME plot-crop harvested in a
                   # SECOND CONDITION within season B -- NOT a season slot,
                   # although s5bq06a_2 is variable-labelled "during the
@@ -2765,7 +3603,7 @@ CROP_COLMAPS = {
                    'qty_sold': 's5bq07a_2', 'unit_sold': 's5bq07c_2',
                    'condition_sold': 's5bq07b_2',
                    'value_sold': 's5bq08_2',
-                   'month': 's5bq06f_2', 'kg_factor': 's5bq06d_2'},
+                   'month': 's5bq06f_2', 'year': 's5bq06f_1_2', 'kg_factor': 's5bq06d_2'},
               ]},
         'intercrop': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                       'flag': 's4aq08', 'crop': 'cropID'},
@@ -2778,18 +3616,18 @@ CROP_COLMAPS = {
                   {'production_slot': 1, 'qty': 's5aq06a_1', 'unit': 's5aq06b_1', 'condition': 's5aq06c_1',
                    'qty_sold': 's5aq07a_1', 'unit_sold': 's5aq07c_1',
                    'condition_sold': 's5aq07b_1', 'value_sold': 's5aq08_1',
-                   'month': 's5aq06f_1', 'kg_factor': 's5aq06d_1'},
+                   'month': 's5aq06f_1', 'year': 's5aq06f_1_1', 'kg_factor': 's5aq06d_1'},
                   {'production_slot': 2, 'qty': 's5aq06a_2', 'unit': 's5aq06b_2', 'condition': 's5aq06c_2',
                    'qty_sold': 's5aq07a_2', 'unit_sold': 's5aq07c_2',
                    'condition_sold': 's5aq07b_2', 'value_sold': 's5aq08_2',
-                   'month': 's5aq06f_2', 'kg_factor': 's5aq06d_2'},
+                   'month': 's5aq06f_2', 'year': 's5aq06f_1_2', 'kg_factor': 's5aq06d_2'},
               ]},
         'B': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [
                   {'production_slot': 1, 'qty': 's5bq06a_1', 'unit': 's5bq06b_1', 'condition': 's5bq06c_1',
                    'qty_sold': 's5bq07a_1', 'unit_sold': 's5bq07c_1',
                    'condition_sold': 's5bq07b_1', 'value_sold': 's5bq08_1',
-                   'month': 's5bq06f_1', 'kg_factor': 's5bq06d_1'},
+                   'month': 's5bq06f_1', 'year': 's5bq06f_1_1', 'kg_factor': 's5bq06d_1'},
                   # Slot 2 (GH #848), labelled "(2019, condition2)" in the
                   # file: the same shape as season A's slot 2 above.
                   # GH #849 carries each slot's own q6d report, before
@@ -2797,7 +3635,7 @@ CROP_COLMAPS = {
                   {'production_slot': 2, 'qty': 's5bq06a_2', 'unit': 's5bq06b_2', 'condition': 's5bq06c_2',
                    'qty_sold': 's5bq07a_2', 'unit_sold': 's5bq07c_2',
                    'condition_sold': 's5bq07b_2', 'value_sold': 's5bq08_2',
-                   'month': 's5bq06f_2', 'kg_factor': 's5bq06d_2'},
+                   'month': 's5bq06f_2', 'year': 's5bq06f_1_2', 'kg_factor': 's5bq06d_2'},
               ]},
         'intercrop': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                       'flag': 's4aq08', 'crop': 'cropID'},
@@ -2811,21 +3649,25 @@ CROP_COLMAPS = {
 # plot_inputs  (GAP 2 — item-level agricultural inputs)
 # ---------------------------------------------------------------------------
 #
-# One row per REPORTED input applied to a plot, grain (t, i, plot, input).
-# Source: AGSEC3A (season-1 plot-input module) + AGSEC3B (season-2) for the
-# fertilizer / pesticide blocks, and AGSEC4A (plot-crop roster) for the seed
-# block.  ``plot`` mirrors the crop_production / WB harmonised plot_id =
-# hhid-parcel-plot, so a plot_inputs row joins crop_production on
-# (t, i, plot) and plot_features on the parcel component.
+# One row per REPORTED input applied to a plot, grain (t, i, plot_id, input,
+# j, season, input_obs).  ``season`` is the VISIT (CROP_VISIT_REFERENCE,
+# GH #2151).  Source: AGSEC3A (visit-A plot-input module) + AGSEC3B (visit B)
+# for the fertilizer / pesticide blocks, and the plot-crop rosters AGSEC4A
+# (visit A) and AGSEC4B (visit B, GH #1988) for the seed block.  ``plot_id``
+# mirrors the crop_production / WB harmonised plot_id = hhid-parcel-plot, so
+# a plot_inputs row joins crop_production on (t, i, plot_id) and
+# plot_features on the parcel component.
 #
 # The UNPS plot-input module records four input *blocks* per plot, each a
 # fixed column group:
 #   organic fertilizer   used / qty / purchased? / purchased-qty / purch-value
 #   inorganic fertilizer used / type / qty / purchased? / purch-qty / value
 #   pesticide/herbicide  used / type / unit / qty / purchased? / purch-qty / value
-# and the seed block (AGSEC4A, plot-crop grain):
-#   seed                 qty / unit / seed-type(Trad/Improved) / improved-type
-#                        / purchase-value [/ purchased? in 2009-10/2010-11]
+# and the seed block (AGSEC4A / AGSEC4B, plot-crop grain):
+#   seed                 qty / unit (2011-12 on) / seed-type(Trad/Improved) /
+#                        improved-type / purchased? (Q10, every wave; read for
+#                        visit A from 2011-12 on since GH #1989) /
+#                        purchase-value
 #
 # ``input`` carries the FINEST identity the source records, via the
 # harmonize_input table (Code | Preferred Label).  Fertilizer/pesticide
@@ -2932,7 +3774,7 @@ def _missing_plot_observations(raw, plot_id, source_ref):
     return out
 
 
-def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
+def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=None):
     """Build canonical ``plot_inputs`` for one Uganda UNPS wave.
 
     Parameters
@@ -2940,21 +3782,34 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     t : str
         Wave id (e.g. ``"2011-12"``).
     df3a, df3b : pd.DataFrame | None
-        Raw AGSEC3A (season 1) / AGSEC3B (season 2) plot-input modules,
+        Raw AGSEC3A (visit A) / AGSEC3B (visit B) plot-input modules,
         loaded with ``convert_categoricals=False`` so code columns carry
         integer codes.  ``None`` permitted (season absent).
     df4a : pd.DataFrame | None
-        Raw AGSEC4A plot-crop roster, for the seed block.  ``None``
-        permitted; when absent no seed rows are emitted.
+        Raw AGSEC4A plot-crop roster (visit A), for the season-A seed block.
+        ``None`` permitted; when absent no season-A seed rows are emitted.
     colmap : dict
         Per-wave column map; see ``INPUT_COLMAPS``.
+    df4b : pd.DataFrame | None
+        Raw AGSEC4B plot-crop roster (visit B), for the season-B seed block
+        read through ``colmap['seed_B']`` (GH #1988).  ``None`` permitted;
+        when absent no season-B seed rows are emitted.  Never filled from
+        ``df4a``: each visit's roster answers for its own crops.
+    source_refs : dict, optional
+        Source identities keyed ``'A'`` / ``'B'`` (AGSEC3A / 3B), ``'seed'``
+        (AGSEC4A) and ``'seed_B'`` (AGSEC4B); required only where a source
+        row has no plot key (``unknown_plot``, GH #1120 D3).
 
     Returns
     -------
     pd.DataFrame indexed by ``(t, i, plot, input, j, season)`` with columns
     ``Quantity`` (Float64), ``u`` (object, native unit label), ``Purchased``
-    (boolean), ``Quantity_purchased`` (Float64) and ``Improved`` (boolean,
-    seed rows).  Reported values only; missing-in-wave columns are NaN.
+    (boolean), ``Quantity_purchased`` (Float64), ``Value_purchased``
+    (Float64, UGX paid for the purchase on the same record: AGSEC3A/B Q8 /
+    Q18 / Q27, Q8 / Q19 / Q31 before 2011-12, and the seed roster's Q15, Q11
+    before 2011-12; a blank is NA and a reported 0 is 0; it admits no row;
+    GH #2123) and ``Improved`` (boolean, seed rows).  Reported values only;
+    missing-in-wave columns are NaN.
 
     ``season`` is part of the GRAIN (GH #637).  AGSEC3A and AGSEC3B are two
     DISTINCT plot-season questionnaires and the same plot id appears in both,
@@ -2975,11 +3830,13 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     one of them.  Per wave that is 5 / 6 / 0 / 5 / 4 / 3 / 10 over
     2009-10 ... 2019-20 -- NOT "6 per wave"; 2011-12 has none at all.
 
-    Seed rows come from AGSEC4A, the FIRST-season plot-crop roster, so they
-    carry ``season = 'A'``.  The second-season roster (AGSEC4B) is present in
-    the source but is not read, so no season-B seed rows are emitted -- a
-    pre-existing coverage gap that the ``season`` level now makes visible
-    instead of silently folding into the season-A rows.
+    Seed rows come from the plot-crop rosters: AGSEC4A for ``season = 'A'``
+    and, since GH #1988, AGSEC4B for ``season = 'B'``.  A and B are the two
+    VISITS (modules), not calendar seasons.  Until #1988 AGSEC4B was not
+    read, so no season-B seed row was served.  A planting AGSEC4B re-lists from
+    AGSEC4A (same plot and crop, quantity, unit and full planting month and
+    year) is served once, in visit A: the visit-B copy is dropped
+    (``derive_seed_visit_b_repeat``, ruling 2026-12-19, U4).
 
     ONE SIDE EFFECT, stated rather than left silent.  Adding ``season`` makes
     the 2013-14 index unique, so the de-dup collapse at the end of this
@@ -2999,6 +3856,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     unit_map = _harvest_unit_map()        # seed unit reuses harvest scheme
     pest_unit_map = _pest_unit_map()
     crop_map = _crop_label_map()
+    seed_label = input_map.get(_INPUT_BASE['seed'], 'Seed')
 
     pieces = []
 
@@ -3041,9 +3899,19 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
             if not applied.any():
                 continue
 
-            # native unit: pesticide carries a 1=Kg/2=Litre unit column;
-            # organic/inorganic are implicitly kg (no unit column).
-            if b.get('unit') and b['unit'] in df3.columns:
+            # native unit: a 1=Kg/2=Litre unit column where the instrument
+            # asks one (pesticide in every wave; organic / inorganic in
+            # 2019-20, GH #2122).  A missing or unlabelled code is served NA,
+            # never Kg.  Organic / inorganic in the other waves have no unit
+            # question: their quantity is printed in kg, so u='Kg'.
+            if b.get('unit'):
+                if b['unit'] not in df3.columns:
+                    raise CropColmapError(
+                        f"INPUT_COLMAPS[{t!r}][{season!r}]['inputs'][{block!r}] "
+                        f"names {b['unit']!r} as the unit column, but that column "
+                        f"is not in the source file.  Serving the block without "
+                        f"its unit would label every quantity {'Kg' if block != 'pesticide' else 'NA'} "
+                        f"(GH #2122); fix the colmap or remove the unit key.")
                 ucode = _to_int_code(df3[b['unit']])
                 u = ucode.map(lambda c: pest_unit_map.get(int(c), pd.NA)
                               if pd.notna(c) else pd.NA)
@@ -3057,6 +3925,17 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
                          else pd.Series([pd.NA] * len(df3), index=df3.index, dtype='boolean'))
             qpur = (pd.to_numeric(df3[b['purchased_qty']], errors='coerce')
                     if b.get('purchased_qty') and b['purchased_qty'] in df3.columns
+                    else pd.Series([np.nan] * len(df3), index=df3.index))
+            # The purchase's value in UGX, on the same record (U11, GH #2123):
+            # served as recorded -- a blank stays NA, a reported 0 stays 0.
+            # A column the map names must exist (as for the unit, GH #2122).
+            if b.get('value') and b['value'] not in df3.columns:
+                raise CropColmapError(
+                    f"INPUT_COLMAPS[{t!r}][{season!r}]['inputs'][{block!r}] names "
+                    f"{b['value']!r} as the purchase value column, but that column "
+                    f"is not in the source file (GH #2123).")
+            vpur = (pd.to_numeric(df3[b['value']], errors='coerce')
+                    if b.get('value')
                     else pd.Series([np.nan] * len(df3), index=df3.index))
 
             input_code = type_code.map(lambda c: _input_code(block, c))
@@ -3074,6 +3953,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
                 'u': u.values,
                 'Purchased': purchased.values,
                 'Quantity_purchased': qpur.values,
+                'Value_purchased': vpur.values,
                 'Improved': pd.Series([pd.NA] * len(df3), dtype='boolean').values,
                 'j': pd.Series([pd.NA] * len(df3), dtype='object').values,
                 '_crop_label': '(not crop-specific)',
@@ -3081,21 +3961,35 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
             piece = piece[applied.values]
             pieces.append(piece)
 
-    # ---- seed block from AGSEC4A (plot-crop grain) ----
-    sc = colmap.get('seed')
-    if df4a is not None and len(df4a) and sc:
-        hh = _format_agsec_hhid(df4a[sc['hhid']], t)
-        parcel = df4a[sc['parcel']].apply(format_id)
-        plot = (df4a[sc['plot']].apply(format_id)
-                if sc.get('plot') and sc['plot'] in df4a.columns
-                else pd.Series([''] * len(df4a), index=df4a.index))
+    # ---- seed blocks from AGSEC4A (visit A) and AGSEC4B (visit B) ----
+    # Plot-crop grain.  Each visit reads its own roster through its own map
+    # and source identity (GH #1988); the B block is never filled from A.
+    for season, df4, sc, ref_key in (('A', df4a, colmap.get('seed'), 'seed'),
+                                     ('B', df4b, colmap.get('seed_B'), 'seed_B')):
+        if df4 is None or not len(df4) or not sc:
+            continue
+        # A column the map names must exist.  The fallbacks below serve a
+        # field NA, which reads exactly like "this wave does not ask it"; that
+        # claim is made by leaving the key out, not by a typo (as for the
+        # fertilizer unit, GH #2122).
+        absent = {k: v for k, v in sc.items() if v and v not in df4.columns}
+        if absent:
+            raise CropColmapError(
+                f"INPUT_COLMAPS[{t!r}][{ref_key!r}] names {absent}, which the "
+                f"visit-{season} seed roster does not carry.  Fix the colmap, or "
+                f"remove the key to declare that the wave does not record it.")
+        hh = _format_agsec_hhid(df4[sc['hhid']], t)
+        parcel = df4[sc['parcel']].apply(format_id)
+        plot = (df4[sc['plot']].apply(format_id)
+                if sc.get('plot') and sc['plot'] in df4.columns
+                else pd.Series([''] * len(df4), index=df4.index))
         plot_id = _plot_key(hh, parcel, plot)
         observation = _missing_plot_observations(
-            df4a, plot_id, (source_refs or {}).get('seed'))
+            df4, plot_id, (source_refs or {}).get(ref_key))
 
-        raw_crop = (df4a[sc['crop']].copy()
-                    if sc.get('crop') and sc['crop'] in df4a.columns
-                    else pd.Series(pd.NA, index=df4a.index, dtype='object'))
+        raw_crop = (df4[sc['crop']].copy()
+                    if sc.get('crop') and sc['crop'] in df4.columns
+                    else pd.Series(pd.NA, index=df4.index, dtype='object'))
         # Preserve the existing mapped-crop eligibility independently of the
         # new vocabulary. Fractional codes have no integral lookup identity.
         numeric_crop = pd.to_numeric(raw_crop, errors='coerce')
@@ -3103,45 +3997,49 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
         j = crop_code.map(lambda c: crop_map.get(int(c), pd.NA)
                          if pd.notna(c) else pd.NA)
 
-        qty = (pd.to_numeric(df4a[sc['qty']], errors='coerce')
-               if sc.get('qty') and sc['qty'] in df4a.columns
-               else pd.Series([np.nan] * len(df4a), index=df4a.index))
-        if sc.get('unit') and sc['unit'] in df4a.columns:
-            ucode = _to_int_code(df4a[sc['unit']])
+        qty = (pd.to_numeric(df4[sc['qty']], errors='coerce')
+               if sc.get('qty') and sc['qty'] in df4.columns
+               else pd.Series([np.nan] * len(df4), index=df4.index))
+        if sc.get('unit') and sc['unit'] in df4.columns:
+            ucode = _to_int_code(df4[sc['unit']])
             u = ucode.map(lambda c: unit_map.get(int(c), pd.NA)
                           if pd.notna(c) else pd.NA)
         else:
-            u = pd.Series([pd.NA] * len(df4a), index=df4a.index, dtype='object')
+            u = pd.Series([pd.NA] * len(df4), index=df4.index, dtype='object')
 
         # Improved: seed-type 1=Traditional, 2=Improved.
-        stype = (_to_int_code(df4a[sc['seed_type']])
-                 if sc.get('seed_type') and sc['seed_type'] in df4a.columns
-                 else pd.Series([pd.NA] * len(df4a), index=df4a.index, dtype='Int64'))
-        improved = pd.Series(pd.NA, index=df4a.index, dtype='boolean')
+        stype = (_to_int_code(df4[sc['seed_type']])
+                 if sc.get('seed_type') and sc['seed_type'] in df4.columns
+                 else pd.Series([pd.NA] * len(df4), index=df4.index, dtype='Int64'))
+        improved = pd.Series(pd.NA, index=df4.index, dtype='boolean')
         improved[stype == 2] = True
         improved[stype == 1] = False
 
-        purchased = (_recode_yes(df4a[sc['purchased']])
-                     if sc.get('purchased') and sc['purchased'] in df4a.columns
-                     else pd.Series([pd.NA] * len(df4a), index=df4a.index, dtype='boolean'))
-        qpur = (pd.to_numeric(df4a[sc['purchased_qty']], errors='coerce')
-                if sc.get('purchased_qty') and sc['purchased_qty'] in df4a.columns
-                else pd.Series([np.nan] * len(df4a), index=df4a.index))
+        purchased = (_recode_yes(df4[sc['purchased']])
+                     if sc.get('purchased') and sc['purchased'] in df4.columns
+                     else pd.Series([pd.NA] * len(df4), index=df4.index, dtype='boolean'))
+        qpur = (pd.to_numeric(df4[sc['purchased_qty']], errors='coerce')
+                if sc.get('purchased_qty') and sc['purchased_qty'] in df4.columns
+                else pd.Series([np.nan] * len(df4), index=df4.index))
+        # What was paid for the purchased seed of this crop, UGX (Q15; Q11 in
+        # 2009-10 / 2010-11; U11, GH #2123).  It does not admit a row.
+        vpur = (pd.to_numeric(df4[sc['value']], errors='coerce')
+                if sc.get('value')
+                else pd.Series([np.nan] * len(df4), index=df4.index))
 
-        seed_label = input_map.get(_INPUT_BASE['seed'], 'Seed')
         piece = pd.DataFrame({
             't': t,
             'i': hh.values,
             'plot_id': plot_id.values,
                 'input_obs': observation.array,
             'input': seed_label,
-            # AGSEC4A is the FIRST-season plot-crop roster (AGSEC4B, the
-            # second-season roster, is not read) -> every seed row is season A.
-            'season': 'A',
+            # The visit whose roster this is: AGSEC4A -> A, AGSEC4B -> B.
+            'season': season,
             'Quantity': qty.values,
             'u': u.values,
             'Purchased': purchased.values,
             'Quantity_purchased': qpur.values,
+            'Value_purchased': vpur.values,
             'Improved': improved.values,
             'j': j.values,
         })
@@ -3154,7 +4052,8 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
         piece['_crop_label'] = _input_seed_crop_labels(raw_crop, crop_map).values
         pieces.append(piece[keep.values])
 
-    cols = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
+    cols = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Value_purchased',
+            'Improved']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -3163,6 +4062,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
 
     df['Quantity'] = pd.to_numeric(df['Quantity'], errors='coerce').astype('Float64')
     df['Quantity_purchased'] = pd.to_numeric(df['Quantity_purchased'], errors='coerce').astype('Float64')
+    df['Value_purchased'] = pd.to_numeric(df['Value_purchased'], errors='coerce').astype('Float64')
     df['Purchased'] = df['Purchased'].astype('boolean')
     df['Improved'] = df['Improved'].astype('boolean')
     # u may be NaN (a reported pesticide with no unit label); sentinel so it
@@ -3235,16 +4135,81 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
     #   2011-12  HH 3183000307  plot -2-2  Seed/Other Crop   0.5 + 0.25 -> 0.75
     #   2011-12  HH 3183000310  plot -3-5  Seed/Other Crop  32.0+0.25+0.25 -> 32.5
     #
-    # No residual group has a unit conflict among rows carrying a real (non-
-    # 'Unknown') unit.  Tracked on GH #637; NOT fixed here, because naming the
-    # missing AGSEC4A row identifier is a grain decision of its own and per
-    # GH #323 D1 the answer is an index level, never a reducer.
+    # The counts above were measured before GH #1988, on the visit-A roster
+    # only.  Since #1988 reads AGSEC4B too, the merged visit-B rows include
+    # ONE group whose quantity-bearing rows carry different real (non-'Unknown') units:
+    # 2011-12 household 3103001004, parcel 6, plot 5, cassava, 5 Kg (improved,
+    # purchased) beside 2 "Bundle (Unspecified)" (traditional, not purchased).
+    # Summing that served "7 Kg" (PR #2170 review).  A group whose quantity-
+    # bearing rows carry more than one unit ('Unknown' counts as a unit of its
+    # own: a quantity of unrecorded unit cannot be added to kilograms either;
+    # no held group has one) is never summed: its row and flags are kept and
+    # its Quantity and Quantity_purchased are served NA, with the unit of its
+    # first quantity-bearing row.  Tracked on GH #637; the grain itself is NOT
+    # fixed here, because naming the missing AGSEC4A / 4B row identifier is a
+    # grain decision of its own and per GH #323 D1 the answer is an index
+    # level, never a reducer.
+    #
+    # Two more rules, ruled 2026-12-19 (U7, GH #637):
+    #   (i)  Purchased is the group's one answer where its rows agree, and NA
+    #        where one row says purchased and another says not.  `max()` used to
+    #        serve "purchased" for the whole group (3 groups: 2010-11 household
+    #        3183000304 plot 1-4 Other Crop, visit A, no quantity; 2011-12
+    #        4083000206 plot 2-2 maize, 50 Kg bought + 10 Kg not; 2011-12
+    #        3103001004 plot 6-5 cassava, the unit conflict above).  Improved
+    #        still takes `max()` (any improved seed); not ruled.
+    #   (ii) u is the unit of the row that holds the quantity, and the first
+    #        row's unit only where no row holds one.  `first()` took the first
+    #        row's unit whatever it was, so two 2018-19 coffee groups whose
+    #        first row has no quantity and no unit served u='Unknown' beside the
+    #        1,000 and 200 recorded on their second row, in "Number of Units
+    #        (General)".
     if not df.index.is_unique:
-        num = df[['Quantity', 'Quantity_purchased']].groupby(level=df.index.names).sum(min_count=1)
-        flags = df[['Purchased', 'Improved']].groupby(level=df.index.names).max()
-        us = df[['u']].groupby(level=df.index.names).first()
-        df = num.join(flags).join(us)
+        levels = df.index.names
+        num = (df[['Quantity', 'Quantity_purchased', 'Value_purchased']]
+               .groupby(level=levels).sum(min_count=1))
+        improved = df[['Improved']].groupby(level=levels).max()
+        bought = df['Purchased'].groupby(level=levels)
+        purchased = bought.max()
+        purchased[bought.nunique().gt(1)] = pd.NA
+        qty_u = df['u'].where(df['Quantity'].notna())
+        us = qty_u.groupby(level=levels).first()
+        us = us.where(us.notna(), df['u'].groupby(level=levels).first())
+        unit_conflict = (qty_u.groupby(level=levels).nunique()
+                         .reindex(num.index, fill_value=0).gt(1).to_numpy())
+        num.loc[unit_conflict, ['Quantity', 'Quantity_purchased']] = pd.NA
+        # Value_purchased (U11, GH #2123) sums over the same rows as the
+        # quantities.  Where a group's rows report a purchased quantity and a
+        # value on different rows, the two sums would describe different
+        # purchases, so the value is served NA.  No held group does this:
+        # every merged group is a seed group, and seed rows carry no
+        # purchased quantity.
+        has_qpur = df['Quantity_purchased'].notna()
+        unpaired = has_qpur.ne(df['Value_purchased'].notna())
+        unpaired = ((unpaired.groupby(level=levels).any()
+                     & has_qpur.groupby(level=levels).any())
+                    .reindex(num.index, fill_value=False).to_numpy())
+        num.loc[unpaired, 'Value_purchased'] = pd.NA
+        df = num.join(purchased.rename('Purchased')).join(improved).join(us.rename('u'))
         df = df[cols]
+    # A planting reported in both visits is one planting: its visit-B copy is
+    # dropped (ruling 2026-12-19, U4, GH #1988), a registered deletion
+    # (SEED_REPEAT_KEY; inputs_seed_visit_b_repeat returns the dropped rows).
+    # Each repeat is one AGSEC4B row with a (plot, crop) the roster lists once,
+    # so it is exactly one served row, never a merged one.
+    repeats = _seed_visit_b_repeats(t, df4a, df4b, colmap)
+    if len(repeats):
+        ix = df.index
+        keys = pd.MultiIndex.from_frame(repeats[['plot_id', 'j']])
+        drop = ((ix.get_level_values('input') == seed_label)
+                & (ix.get_level_values('season') == 'B')
+                & pd.MultiIndex.from_arrays([ix.get_level_values('plot_id'),
+                                             ix.get_level_values('j')]).isin(keys))
+        if int(drop.sum()) != len(repeats):
+            raise ValueError(
+                f'Uganda plot_inputs {t}: {len(repeats)} visit-B seed repeats name '
+                f'{int(drop.sum())} served rows; each must be exactly one (GH #1988).')
+        df = df[~drop]
     # Relabel only after the legacy membership, reductions and ordering are
     # settled. No source row is admitted, split or reordered by a new marker.
     axes = df.index.to_frame(index=False)
@@ -3261,141 +4226,329 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, source_refs=None):
 #     inorganic used a3aq14 type a3aq15 qty a3aq16 purch a3aq17 pqty a3aq18
 #     pesticide used a3aq26 type a3aq27 unit a3aq28a qty a3aq28b purch a3aq29 pqty a3aq30
 #     seed (AGSEC4A): NO qty/unit; purch a4aq10, seed_type a4aq13  (qty absent)
+#     seed_B (AGSEC4B): purch a4bq10, seed_type a4bq13 (no value labels; 1/2)
 #   2011-12 / 2013-14 / 2015-16 / 2018-19 / 2019-20 (newer numbering, s-prefix
 #   for 2018+):
 #     organic   used .4  qty .5  purch .6  pqty .7
 #     inorganic used .13 type .14 qty .15 purch .16 pqty .17
+#     (2019-20 only, GH #2122: organic unit .4a; inorganic unit .14a in 3A and
+#      .13a in 3B; 1 Kg / 2 Lts.  Every other wave prints kg -> u='Kg'.)
 #     pesticide used .22 type .23 unit .24a qty .24b purch .25 pqty .26
-#     seed (AGSEC4A): qty .11a unit .11b seed_type .13  (purch via value .15;
-#                     no explicit purchased y/n -> Purchased NA)
+#     seed (AGSEC4A): qty .11a unit .11b seed_type .13 purch .10 (1 Yes / 2 No;
+#                     read since GH #1989 -- until then this comment said there
+#                     was no purchase y/n and Purchased was served NA)
+#     seed_B (AGSEC4B, GH #1988): qty .11a (2015-16: abaq11a) unit .11b
+#                     seed_type .13 purch .10 (1 Yes / 2 No)
 INPUT_COLMAPS = {
     '2009-10': {
         'A': {'hhid': 'HHID', 'parcel': 'a3aq1', 'plot': 'a3aq3',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'a3aq1', 'plot': 'a3aq3',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18'},
-                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18', 'value': 'a3aq19'},
+                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30', 'value': 'a3aq31'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'a3bq1', 'plot': 'a3bq3',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'a3bq1', 'plot': 'a3bq3',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18'},
-                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18', 'value': 'a3bq19'},
+                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30', 'value': 'a3bq31'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'a4aq2', 'plot': 'a4aq4', 'crop': 'a4aq6',
-                 'purchased': 'a4aq10', 'seed_type': 'a4aq13'},
+                 'purchased': 'a4aq10', 'value': 'a4aq11', 'seed_type': 'a4aq13'},
+        # AGSEC4B: the same question-numbered id layout as 4A.  Its seed type
+        # a4bq13 ships no value labels; its codes are 1 / 2 only, read with
+        # the 4A twin's {1 Traditional, 2 Improved} (GH #1988).  a4bq10 is
+        # 1 Yes / 2 No; its one recorded 60 is neither and stays NA.
+        'seed_B': {'hhid': 'HHID', 'parcel': 'a4bq2', 'plot': 'a4bq4', 'crop': 'a4bq6',
+                   'purchased': 'a4bq10', 'value': 'a4bq11', 'seed_type': 'a4bq13'},
     },
     '2010-11': {
         'A': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18'},
-                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq14', 'type': 'a3aq15', 'qty': 'a3aq16', 'purchased': 'a3aq17', 'purchased_qty': 'a3aq18', 'value': 'a3aq19'},
+                  'pesticide': {'used': 'a3aq26', 'type': 'a3aq27', 'unit': 'a3aq28a', 'qty': 'a3aq28b', 'purchased': 'a3aq29', 'purchased_qty': 'a3aq30', 'value': 'a3aq31'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18'},
-                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq14', 'type': 'a3bq15', 'qty': 'a3bq16', 'purchased': 'a3bq17', 'purchased_qty': 'a3bq18', 'value': 'a3bq19'},
+                  'pesticide': {'used': 'a3bq26', 'type': 'a3bq27', 'unit': 'a3bq28a', 'qty': 'a3bq28b', 'purchased': 'a3bq29', 'purchased_qty': 'a3bq30', 'value': 'a3bq31'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
-                 'purchased': 'a4aq10', 'seed_type': 'a4aq13'},
+                 'purchased': 'a4aq10', 'value': 'a4aq11', 'seed_type': 'a4aq13'},
+        # a4bq13 ships no value labels; codes 1 / 2 only, read as 4A's.
+        'seed_B': {'hhid': 'HHID', 'parcel': 'prcid', 'plot': 'pltid', 'crop': 'cropID',
+                   'purchased': 'a4bq10', 'value': 'a4bq11', 'seed_type': 'a4bq13'},
     },
     '2011-12': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17'},
-                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17', 'value': 'a3aq18'},
+                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26', 'value': 'a3aq27'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17'},
-                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17', 'value': 'a3bq18'},
+                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26', 'value': 'a3bq27'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10', 'value': 'a4aq15'},
+        'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
+                   'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
+                   'purchased': 'a4bq10', 'value': 'a4bq15'},
     },
     '2013-14': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17'},
-                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17', 'value': 'a3aq18'},
+                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26', 'value': 'a3aq27'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17'},
-                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17', 'value': 'a3bq18'},
+                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26', 'value': 'a3bq27'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10', 'value': 'a4aq15'},
+        'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
+                   'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
+                   'purchased': 'a4bq10', 'value': 'a4bq15'},
     },
     '2015-16': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7'},
-                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17'},
-                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26'},
+                  'organic':   {'used': 'a3aq4', 'qty': 'a3aq5', 'purchased': 'a3aq6', 'purchased_qty': 'a3aq7', 'value': 'a3aq8'},
+                  'inorganic': {'used': 'a3aq13', 'type': 'a3aq14', 'qty': 'a3aq15', 'purchased': 'a3aq16', 'purchased_qty': 'a3aq17', 'value': 'a3aq18'},
+                  'pesticide': {'used': 'a3aq22', 'type': 'a3aq23', 'unit': 'a3aq24a', 'qty': 'a3aq24b', 'purchased': 'a3aq25', 'purchased_qty': 'a3aq26', 'value': 'a3aq27'},
               }},
         'B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
               'inputs': {
                   'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
-                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7'},
-                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17'},
-                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26'},
+                  'organic':   {'used': 'a3bq4', 'qty': 'a3bq5', 'purchased': 'a3bq6', 'purchased_qty': 'a3bq7', 'value': 'a3bq8'},
+                  'inorganic': {'used': 'a3bq13', 'type': 'a3bq14', 'qty': 'a3bq15', 'purchased': 'a3bq16', 'purchased_qty': 'a3bq17', 'value': 'a3bq18'},
+                  'pesticide': {'used': 'a3bq22', 'type': 'a3bq23', 'unit': 'a3bq24a', 'qty': 'a3bq24b', 'purchased': 'a3bq25', 'purchased_qty': 'a3bq26', 'value': 'a3bq27'},
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
-                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13'},
+                 'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
+                 'purchased': 'a4aq10', 'value': 'a4aq15'},
+        # 2015-16 spells the 4B seed quantity `abaq11a` (sic; its label reads
+        # "A4ba11a"), beside `a4bq11b` for its unit (GH #1988).
+        'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
+                   'qty': 'abaq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
+                   'purchased': 'a4bq10', 'value': 'a4bq15'},
     },
     '2018-19': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
-                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
-                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26'},
+                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07', 'value': 's3aq08'},
+                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17', 'value': 's3aq18'},
+                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26', 'value': 's3aq27'},
               }},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
-                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
-                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
+                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07', 'value': 's3bq08'},
+                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17', 'value': 's3bq18'},
+                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26', 'value': 's3bq27'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
-                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13'},
+                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
+                 'purchased': 's4aq10', 'value': 's4aq15'},
+        'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
+                   'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
+                   'purchased': 's4bq10', 'value': 's4bq15'},
     },
     '2019-20': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3aq04', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07'},
-                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17'},
-                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26'},
+                  # GH #2122: 2019-20 asks a use unit for both fertilizers
+                  # (1 Kg / 2 Lts): 4a and 14a in visit A.
+                  'organic':   {'used': 's3aq04', 'unit': 's3aq04a', 'qty': 's3aq05', 'purchased': 's3aq06', 'purchased_qty': 's3aq07', 'value': 's3aq08'},
+                  'inorganic': {'used': 's3aq13', 'type': 's3aq14', 'unit': 's3aq14a', 'qty': 's3aq15', 'purchased': 's3aq16', 'purchased_qty': 's3aq17', 'value': 's3aq18'},
+                  'pesticide': {'used': 's3aq22', 'type': 's3aq23', 'unit': 's3aq24a', 'qty': 's3aq24b', 'purchased': 's3aq25', 'purchased_qty': 's3aq26', 'value': 's3aq27'},
               }},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'inputs': {
                   'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
-                  'organic':   {'used': 's3bq04', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07'},
-                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17'},
-                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26'},
+                  # Visit B's units are 4a and 13a (sic; both labelled "24a. ...
+                  # UNIT"; there is no s3bq14a).  The purchase questions 7 / 17
+                  # are printed in kg and carry no unit of their own.
+                  'organic':   {'used': 's3bq04', 'unit': 's3bq04a', 'qty': 's3bq05', 'purchased': 's3bq06', 'purchased_qty': 's3bq07', 'value': 's3bq08'},
+                  'inorganic': {'used': 's3bq13', 'type': 's3bq14', 'unit': 's3bq13a', 'qty': 's3bq15', 'purchased': 's3bq16', 'purchased_qty': 's3bq17', 'value': 's3bq18'},
+                  'pesticide': {'used': 's3bq22', 'type': 's3bq23', 'unit': 's3bq24a', 'qty': 's3bq24b', 'purchased': 's3bq25', 'purchased_qty': 's3bq26', 'value': 's3bq27'},
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
-                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13'},
+                 'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
+                 'purchased': 's4aq10', 'value': 's4aq15'},
+        'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
+                   'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
+                   'purchased': 's4bq10', 'value': 's4bq15'},
     },
 }
+
+
+# Planting month and year columns of the seed rosters, by wave and visit
+# (GH #1988, ruling 2026-12-19, U4).  2009-10 and 2010-11 record no seed
+# quantity, so no visit-B row there can repeat a quantity.
+#   month   1-12 January-December; 99 "Don't know" (2013-14, 2015-16).
+#   year    2011-12: 1 = 2010, 2 = 2011.  2013-14 and 2015-16: coded, 1 = "2000 or
+#           earlier", 2 = 2001, ...  2018-19 and 2019-20: the year itself, and
+#           9998 (no value label) for a year not known.
+SEED_PLANTING = {
+    '2011-12': {'A': ('Crop_Planted_Month', 'Crop_Planted_Year'),
+                'B': ('Crop_Planted_Month2', 'Crop_Planted_Year2')},
+    '2013-14': {'A': ('a4aq9_1', 'a4aq9_2'), 'B': ('a4bq9_1', 'a4bq9_2')},
+    '2015-16': {'A': ('a4aq9_1', 'a4aq9_2'), 'B': ('a4bq9_1', 'a4bq9_2')},
+    '2018-19': {'A': ('s4aq09_1', 's4aq09_2'), 'B': ('s4bq09_1', 's4bq09_2')},
+    '2019-20': {'A': ('s4aq09_1', 's4aq09_2'), 'B': ('s4bq09_1', 's4bq09_2')},
+}
+
+#: Planting-year codes that record no year: 9998, unlabelled, in 2018-19 and
+#: 2019-20 (the coded waves label every code they use).
+_PLANTING_YEAR_UNKNOWN = frozenset({9998})
+
+#: The registry key of the visit-B seed repeat deletion (U4, GH #1988).
+SEED_REPEAT_KEY = 'Uganda::plot_inputs::seed-visit-b-repeat'
+
+
+def _seed_planting_roster(t, df4, sc, visit):
+    """One visit's seed roster at the grain the repeat rule reads (U4, GH #1988).
+
+    One row per roster row with a known plot and a mapped crop whose
+    ``(plot_id, j)`` the visit rosters once: a key rostered twice is merged by
+    the reducer and has no single planting date, so it can never be a repeat.
+    ``j`` is the legacy crop label the reducer keys on.  Columns ``Quantity``,
+    ``u`` (the served label, ``'Unknown'`` where none), ``month``, ``year``
+    (codes, as recorded) and ``row`` (position in ``df4``).  Empty where the
+    wave records no planting date or no seed quantity.
+    """
+    cols = SEED_PLANTING.get(t, {}).get(visit)
+    empty = pd.DataFrame(columns=['plot_id', 'j', 'Quantity', 'u', 'month', 'year', 'row'])
+    if df4 is None or not len(df4) or not sc or not cols or not sc.get('qty'):
+        return empty
+    absent = [c for c in cols if c not in df4.columns]
+    if absent:
+        raise CropColmapError(
+            f"SEED_PLANTING[{t!r}][{visit!r}] names {absent}, which the visit-{visit} "
+            f"seed roster does not carry.  Without a planting date no repeat is found "
+            f"(GH #1988); fix the map rather than serve every repeat.")
+    hh = _format_agsec_hhid(df4[sc['hhid']], t)
+    plot = (df4[sc['plot']].apply(format_id)
+            if sc.get('plot') and sc['plot'] in df4.columns
+            else pd.Series([''] * len(df4), index=df4.index))
+    plot_id = _plot_key(hh, df4[sc['parcel']].apply(format_id), plot)
+    crop_map = _crop_label_map()
+    code = pd.to_numeric(df4[sc['crop']], errors='coerce')
+    code = code.where(code.mod(1).eq(0))
+    j = code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    unit_map = _harvest_unit_map()
+    ucode = (_to_int_code(df4[sc['unit']]) if sc.get('unit') and sc['unit'] in df4.columns
+             else pd.Series(pd.NA, index=df4.index, dtype='Int64'))
+    u = ucode.map(lambda c: unit_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    out = pd.DataFrame({
+        'plot_id': plot_id.to_numpy(), 'j': j.to_numpy(dtype=object),
+        'Quantity': pd.to_numeric(df4[sc['qty']], errors='coerce').to_numpy(dtype=float),
+        'u': u.astype(object).where(u.notna(), 'Unknown').to_numpy(dtype=object),
+        'month': pd.to_numeric(df4[cols[0]], errors='coerce').to_numpy(dtype=float),
+        'year': pd.to_numeric(df4[cols[1]], errors='coerce').to_numpy(dtype=float),
+        'row': np.arange(len(df4)),
+    })
+    out = out[out['j'].notna() & out['plot_id'].ne('unknown_plot')]
+    return out.drop_duplicates(['plot_id', 'j'], keep=False).reset_index(drop=True)
+
+
+def _planting_date_known(month, year):
+    """A full planting month and year: month 1-12 and a recorded year code."""
+    return (month.between(1, 12) & month.mod(1).eq(0)
+            & year.notna() & ~year.isin(_PLANTING_YEAR_UNKNOWN))
+
+
+def derive_seed_visit_b_repeat(roster_a, roster_b):
+    """Visit-B seed roster rows that repeat a visit-A planting (U4, GH #1988).
+
+    A planting reported in both visits -- the same plot and crop, the same
+    positive quantity in the same unit, and the same FULL planting month and
+    year, recorded in each roster -- is one planting.  Its visit-B copy is
+    dropped from ``plot_inputs`` (ruling 2026-12-19); this returns those
+    visit-B rows (``_seed_planting_roster`` frames in, ``roster_b``'s columns
+    out, with the visit-A ``row`` as ``row_a``).  A match on a "Don't know"
+    month (99) or year (9998) is not a full date and is never a repeat.
+    """
+    cols = list(roster_b.columns)
+    if roster_a.empty or roster_b.empty:
+        return pd.DataFrame(columns=cols + ['row_a'])
+    m = roster_b.merge(roster_a, on=['plot_id', 'j'], suffixes=('', '_a'))
+    repeat = (m['Quantity'].gt(0) & m['Quantity'].eq(m['Quantity_a']) & m['u'].eq(m['u_a'])
+              & _planting_date_known(m['month'], m['year'])
+              & _planting_date_known(m['month_a'], m['year_a'])
+              & m['month'].eq(m['month_a']) & m['year'].eq(m['year_a']))
+    return m.loc[repeat, cols + ['row_a']].reset_index(drop=True)
+
+
+def _seed_visit_b_repeats(t, df4a, df4b, colmap):
+    """``derive_seed_visit_b_repeat`` over one wave's two seed rosters.
+
+    A repeat needs both rosters; with either absent there is nothing to pair."""
+    if df4a is None or df4b is None:
+        return derive_seed_visit_b_repeat(pd.DataFrame(), pd.DataFrame(
+            columns=['plot_id', 'j', 'Quantity', 'u', 'month', 'year', 'row']))
+    return derive_seed_visit_b_repeat(
+        _seed_planting_roster(t, df4a, colmap.get('seed'), 'A'),
+        _seed_planting_roster(t, df4b, colmap.get('seed_B'), 'B'))
+
+
+def _seed_roster_paths(wave):
+    """AGSEC4A / 4B of ``wave`` under ``countries_root()``, as the wave script reads them."""
+    from lsms_library.paths import countries_root
+    data = countries_root() / 'Uganda' / wave / 'Data'
+    if wave == '2019-20':
+        return data / 'Agric' / 'agsec4a.dta', data / 'Agric' / 'agsec4b.dta'
+    return data / 'AGSEC4A.dta', data / 'AGSEC4B.dta'
+
+
+def inputs_seed_visit_b_repeat(wave):
+    """The AGSEC4B rows dropped as visit-B repeats (``rows: 0``), at ``(t, i)``.
+
+    Every column of each dropped row under its original name, plus ``plot_id``
+    and ``j`` as the builder keys them and the matching visit-A row of AGSEC4A
+    as ``a4_row`` (its position) and ``a4_<column>`` for the planting month,
+    year, quantity and unit.  Raw household ids (``i``), as the wave script
+    writes them.  Re-reads the files through ``get_dataframe``.
+    """
+    if wave not in INPUT_COLMAPS:
+        raise ValueError(f'Uganda plot_inputs is built for {sorted(INPUT_COLMAPS)}, not {wave!r}')
+    path_a, path_b = _seed_roster_paths(wave)
+    df4a = get_dataframe(str(path_a), convert_categoricals=False)
+    df4b = get_dataframe(str(path_b), convert_categoricals=False)
+    rep = _seed_visit_b_repeats(wave, df4a, df4b, INPUT_COLMAPS[wave])
+    raw = df4b.iloc[rep['row'].to_numpy(dtype=int)].reset_index(drop=True)
+    sa = INPUT_COLMAPS[wave]['seed']
+    a_cols = [c for c in (*SEED_PLANTING.get(wave, {}).get('A', ()), sa.get('qty'), sa.get('unit')) if c]
+    a = df4a.iloc[rep['row_a'].to_numpy(dtype=int)][a_cols].reset_index(drop=True)
+    out = pd.concat([raw, a.add_prefix('a4_')], axis=1)
+    sb = INPUT_COLMAPS[wave]['seed_B']
+    out = out.assign(t=wave, i=_format_agsec_hhid(raw[sb['hhid']], wave).to_numpy(),
+                     plot_id=rep['plot_id'].to_numpy(), j=rep['j'].to_numpy(),
+                     a4_row=rep['row_a'].to_numpy(), source=path_b.name)
+    return out.set_index(['t', 'i'])
 
 
 # ---------------------------------------------------------------------------
@@ -3830,8 +4983,8 @@ ANTHRO_FILES = {
 # ---------------------------------------------------------------------------
 #
 # One row per REPORTED labor source on a plot-season, grain
-# (t, i, plot, source, season).  Source: the AGSEC3A (season 1) / AGSEC3B
-# (season 2) plot-input modules -- the SAME files plot_inputs reads -- whose
+# (t, i, plot, source, season).  Source: the AGSEC3A (visit A) / AGSEC3B
+# (visit B) plot-input modules -- the SAME files plot_inputs reads -- whose
 # labor block the WB code (UGA_UNPS1.do:467-509, and the corresponding block
 # in UNPS2..8) reads only to build the per-parcel SUM columns
 # total_labor_days / total_family_labor_days / total_hired_labor_days and the
@@ -3880,8 +5033,12 @@ LABOR_SOURCES = ('family', 'hired', 'other')
 #     season B: the AGSEC3B labor block is not present (only s3bq35b), so no
 #               season-B labor rows are emitted for this wave.
 #   2019-20 (UNPS8):
-#     family  in a SEPARATE AGSEC3A_1 family-roster file that is NOT in-repo,
-#             so no family rows are emitted (documented partial).
+#     family  a SEPARATE per-member roster per visit, Data1/Agric/AGSEC3A_1 /
+#             AGSEC3B_1 (``family_roster``; GH #2142): one row per (plot,
+#             household member), gate s3aq33 / s3bq33 (1 Yes / 2 No -> 0),
+#             days s3aq33_1 / s3bq33_1, summed over members per plot.  Until
+#             #2142 this comment said the roster was not in-repo and no family
+#             rows were emitted; both rosters had been tracked all along.
 #     hired   s3aq35a/b/c                        gate s3aq34 (==2 -> 0)
 #     wage    s3aq36
 #
@@ -3890,7 +5047,9 @@ LABOR_SOURCES = ('family', 'hired', 'other')
 # .dta.  Each season sub-map names: hhid/parcel/plot id columns, the family
 # day cell(s) (``family`` -> list), the hired day cells (``hired`` -> list) +
 # its used-flag (``hired_flag``), the ``wage`` cell, and the optional ``other``
-# day cells (``other`` -> list).  A missing key means that source is not
+# day cells (``other`` -> list).  ``family_roster`` (2019-20 only) names the
+# columns of a separate per-member family roster instead of ``family``; the
+# two are never declared together.  A missing key means that source is not
 # recorded for that wave/season.
 LABOR_COLMAPS = {
     '2009-10': {
@@ -3952,48 +5111,67 @@ LABOR_COLMAPS = {
               'wage': 's3aq36'},
     },
     '2019-20': {
-        # Family labor lives in a separate AGSEC3A_1 roster not in-repo.
+        # Family labor lives in separate per-member rosters, Data1/Agric/
+        # AGSEC3A_1 and AGSEC3B_1 (GH #2142), passed as ``family_rosters``.
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'hired': ['s3aq35a', 's3aq35b', 's3aq35c'], 'hired_flag': 's3aq34',
-              'wage': 's3aq36'},
+              'wage': 's3aq36',
+              'family_roster': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
+                                'worker': 'fam_labour__id',
+                                'flag': 's3aq33', 'days': 's3aq33_1'}},
         'B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
               'hired': ['s3bq35a', 's3bq35b', 's3bq35c'], 'hired_flag': 's3bq34',
-              'wage': 's3bq36'},
+              'wage': 's3bq36',
+              'family_roster': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
+                                'worker': 'fam_labour_3b__id',
+                                'flag': 's3bq33', 'days': 's3bq33_1'}},
     },
 }
 
 
-def _labor_persondays(df, cols, flag_col=None, flag_zero_code=None):
-    """Sum the REPORTED person-day cells in ``cols`` row-wise (NaN where ALL
-    cells are missing, mirroring Stata ``egen rowtotal(), missing``).  When a
-    ``flag_col`` is given, set the result to 0 where the flag equals
-    ``flag_zero_code`` (the survey "did you use this source? No" branch), again
-    mirroring the WB ``replace ... = 0 if flag==code`` logic.
+def _gated_persondays(df, cols, flag_col, no_code):
+    """Person-days of one gated labour question under rule (c), with the row's key.
 
-    A MISSING flag is not "No" (GH #1250).  Stata's ``flag==code`` is false
-    for a missing flag, so ``replace`` leaves that row alone: its reported cells
-    are served as reported, and a row whose cells are all missing stays NaN
-    (and is not served).  ``_to_int_code`` returns nullable ``Int64``, so
-    ``flag != code`` is ``<NA>`` there, and ``Series.where`` reads ``<NA>`` as
-    False -- which used to zero every missing-flag row, empty stubs and
-    reported days alike.  The zero is therefore applied only where the flag
-    POSITIVELY equals the code.
+    ``labor_days.member_day_sum`` of the REPORTED day cells: NaN where every
+    cell is missing (Stata ``egen rowtotal(), missing``), otherwise their sum.
+    The cells are the survey's own disaggregation of a SINGLE labour question
+    (man / woman / child, or per family worker), so the sum is the reported
+    person-day quantity that question measures, NOT a cross-row or cross-plot
+    aggregate (those stay in transformations).
 
-    The sum is over the survey's own disaggregated cells of a SINGLE labor
-    question (man/woman/child day cells, or per-family-worker day cells); it is
-    the reported person-day quantity that question measures, NOT a cross-row /
-    cross-plot aggregate (those stay in transformations)."""
+    The gate (``flag_col == no_code``: the hire question, 2 = No, in every
+    wave; the 2009-10 / 2010-11 family worker count ``q38``, 0 = nobody)
+    fills 0 only where every day cell is blank; that 0 carries
+    ``::plot_labor::gate-zero``.  A No followed by a positive day count is
+    served at the reported count and keyed ``::plot_labor::gate-overruled``; a
+    No followed by a recorded 0 is served 0 with no gate key.  Hire gate:
+    ruling A1 (c), 2026-12-19, GH #2115 (13 plot-visits, all 2009-10, 144
+    days, were served 0 before).  Family gate: ruling Q1 (b), 2026-12-20 (18
+    plot-visits, all 2009-10, 581 days, were served 0 before).  A missing or
+    off-scheme flag is not No (GH #1250: Stata's ``flag==code`` is false for
+    a missing flag; ``_to_int_code``'s ``<NA>`` is filled False here, never
+    read as No).  Without ``flag_col`` nothing is gated.  The hired Wage is
+    never gated.
+
+    Where the question has more than one day cell (man / woman / child, or
+    the five family-worker cells) a served day count is also keyed
+    ``::plot_labor::member-day-sum`` (GH #2142, ruling U3).  Returns ``(days,
+    derivation)`` aligned to *df*.
+    """
+    from lsms_library.labor_days import derivation_keys, gate_days
     present = [c for c in cols if c in df.columns]
     if not present:
-        return pd.Series([np.nan] * len(df), index=df.index)
+        return (pd.Series([np.nan] * len(df), index=df.index),
+                pd.Series(pd.NA, index=df.index, dtype='string'))
     block = df[present].apply(lambda s: pd.to_numeric(s, errors='coerce'))
-    # rowtotal(..., missing): NaN only when every cell is NaN, else sum.
-    out = block.sum(axis=1, min_count=1)
-    if flag_col is not None and flag_col in df.columns and flag_zero_code is not None:
-        flag = _to_int_code(df[flag_col])
-        said_no = (flag == flag_zero_code).fillna(False).astype(bool)
-        out = out.mask(said_no.to_numpy(), 0.0)
-    return out
+    if flag_col is not None and flag_col in df.columns:
+        said_no = (_to_int_code(df[flag_col]) == no_code).fillna(False).astype(bool)
+    else:
+        said_no = pd.Series(False, index=df.index)
+    days, gate_zero, overruled = gate_days(block, said_no)
+    keys = derivation_keys(days.notna(), summed=len(cols) > 1,
+                           gate_zero=gate_zero, overruled=overruled)
+    return days, keys
 
 
 def _labor_source_reference(source_path, wave):
@@ -4030,7 +5208,112 @@ def _labor_source_reference(source_path, wave):
     return f'{declared}@dvc:{path.name}:{hashlib.sha256(content).hexdigest()}'
 
 
-def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
+def _family_roster_days(t, season, roster, rc):
+    """Family person-days per plot from a per-member roster (GH #2142).
+
+    2019-20 moved the family-labor question out of AGSEC3A / 3B into a roster
+    with one row per (plot, household member): gate ``rc['flag']`` ("did this
+    member work on the plot?", 1 Yes / 2 No) and days ``rc['days']``.  Each
+    member's value follows rule (c) (``labor_days.gate_days``, rulings A1 and
+    Q1, GH #2115): a "No" over a blank day cell is a gate-implied 0, a "No"
+    beside a positive day count is served at that count (none in the held
+    release), and a member with neither a gate answer nor days is missing
+    (GH #1250).  The plot's value is the SUM over its members with
+    ``min_count=1``: the members' cells are the disaggregated cells of ONE
+    family-labor question, exactly as the five ``q33a_1 .. q33e_1`` cells of
+    2013-14 / 2015-16 are summed.  A plot whose members are all missing is
+    not served; a plot mixing answered and missing members serves the
+    answered members' total.
+
+    ``Derivation`` (GH #2142 ruling U3; GH #2115 rulings Q2 (b) and Q6,
+    2026-12-20): every served sum is ``::plot_labor::member-day-sum``.  A
+    served plot whose 0 is made of gate-implied zeros alone -- at least one
+    member said "No" over a blank day cell, and no member has a recorded day
+    count -- also carries ``::plot_labor::gate-zero``: the plots whose every
+    member said "No" (158 in visit A, 201 in B; ruling Q2) and those whose
+    "No" members sit beside members with neither a gate answer nor days (2
+    in A, 3 in B; ruling Q6).  A plot with a member's "No" beside positive
+    days carries ``::plot_labor::gate-overruled`` with the sum.
+
+    A member who answers "Yes, worked" with no day count is not a zero.  Where
+    such a member's plot has no member reporting a day count, this function
+    returns the plot with ``PersonDays`` NA, never with the 0 its "No" members
+    would sum to (PR #2170 review).  The API does not serve that row: a
+    family row has no ``Wage``, so ``Country._finalize_result``'s
+    ``dropna(how='all')`` removes it, and the plot is absent, as an all-blank
+    plot is.  Where another member does report days, the plot serves that
+    total, which is then a lower bound.
+
+    Every roster plot is served on its own key, including plots with no row in
+    that visit's AGSEC3A / 3B.  Refuses (``ValueError``) a roster row with a
+    missing plot or member key, or two rows for one (plot, member): either
+    would make the sum ambiguous.
+    """
+    keys = [rc['hhid'], rc['parcel'], rc['plot'], rc['worker']]
+    absent = [c for c in keys + [rc['flag'], rc['days']] if c not in roster.columns]
+    if absent:
+        raise CropColmapError(
+            f"LABOR_COLMAPS[{t!r}][{season!r}]['family_roster'] names {absent}, "
+            f"which the family roster does not carry.")
+    if roster[keys].isna().any().any():
+        raise ValueError(f'Uganda {t} family roster {season}: a row has no plot '
+                         f'or member key (GH #2142)')
+    if roster.duplicated(keys).any():
+        raise ValueError(f'Uganda {t} family roster {season}: '
+                         f'{int(roster.duplicated(keys).sum())} duplicate '
+                         f'(plot, member) rows (GH #2142)')
+    hh = _format_agsec_hhid(roster[rc['hhid']], t)
+    plot_id = _plot_key(hh, roster[rc['parcel']].apply(format_id),
+                        roster[rc['plot']].apply(format_id))
+    if plot_id.eq('unknown_plot').any():
+        raise ValueError(f'Uganda {t} family roster {season}: a row has no '
+                         f'plot key (GH #2142)')
+    from lsms_library.derivations import union_keys
+    from lsms_library.labor_days import (GATE_OVERRULED, GATE_ZERO,
+                                         MEMBER_DAY_SUM, gate_days)
+    flag = _to_int_code(roster[rc['flag']])
+    raw_days = pd.to_numeric(roster[rc['days']], errors='coerce')
+    member, gate_zero, overruled = gate_days(
+        raw_days.to_frame(), (flag == 2).fillna(False).astype(bool))
+    # A recorded day count, whatever the gate says (reported days win).
+    has_days = raw_days.notna().to_numpy()
+    # 1 = "Yes, worked": a worker whose days were not recorded.
+    yes_no_days = (flag == 1).fillna(False).to_numpy(dtype=bool) & ~has_days
+    grouped = pd.DataFrame({'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
+                            'PersonDays': member.to_numpy(dtype=float),
+                            'has_days': has_days, 'yes_no_days': yes_no_days,
+                            'gate_zero': gate_zero.to_numpy(dtype=bool),
+                            'overruled': overruled.to_numpy(dtype=bool)}
+                           ).groupby(['i', 'plot_id'], sort=True)
+    total = grouped['PersonDays'].sum(min_count=1)
+    unknown = grouped['yes_no_days'].any() & ~grouped['has_days'].any()
+    keep = total.notna() | unknown
+    # Rulings Q2 / Q6: a 0 summed from gate zeros alone (no recorded day).
+    plots = pd.DataFrame({'PersonDays': total.mask(unknown),
+                          'gate_only': (grouped['gate_zero'].any()
+                                        & ~grouped['has_days'].any()),
+                          'overruled': grouped['overruled'].any()})[keep]
+    served = plots['PersonDays'].notna()
+    key = pd.Series(pd.NA, index=plots.index, dtype='string')
+    key[served] = MEMBER_DAY_SUM
+    key[served & plots['gate_only']] = union_keys([GATE_ZERO, MEMBER_DAY_SUM])
+    key[served & plots['overruled']] = union_keys([GATE_OVERRULED, MEMBER_DAY_SUM])
+    days = plots.assign(Derivation=key).reset_index()
+    return pd.DataFrame({
+        't': t,
+        'i': days['i'].to_numpy(),
+        'plot_id': days['plot_id'].to_numpy(),
+        'source': 'family',
+        'season': season,
+        'labor_obs': 'unresolved_observation',
+        'PersonDays': days['PersonDays'].to_numpy(),
+        'Wage': np.full(len(days), np.nan),
+        'Derivation': pd.array(days['Derivation'].to_numpy(), dtype='string'),
+    })
+
+
+def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None,
+                        family_rosters=None):
     """Build canonical ``plot_labor`` for one Uganda UNPS wave.
 
     Parameters
@@ -4038,7 +5321,7 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
     t : str
         Wave id (e.g. ``"2011-12"``).
     df3a, df3b : pd.DataFrame | None
-        Raw AGSEC3A (season 1) / AGSEC3B (season 2) plot-input modules,
+        Raw AGSEC3A (visit A) / AGSEC3B (visit B) plot-input modules,
         loaded with ``convert_categoricals=False`` so code columns carry
         integer codes.  ``None`` permitted (season absent).
     colmap : dict
@@ -4049,12 +5332,19 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
         Only eligible source-missing-plot records require a unique DVC sidecar.
         Their labor_obs is a release-qualified original zero-based row position;
         known plots keep unresolved_observation and the legacy max reducer.
+    family_rosters : dict, optional
+        Per-member family-labor rosters keyed by season (``'A'`` / ``'B'``),
+        read through ``colmap[season]['family_roster']`` by
+        ``_family_roster_days`` (2019-20's AGSEC3A_1 / AGSEC3B_1, GH #2142).
+        A season whose map declares no ``family_roster`` must not be passed
+        one, and a map may not declare both ``family`` and ``family_roster``.
 
     Returns
     -------
     pd.DataFrame indexed by ``(t, i, plot_id, source, season, labor_obs)`` with REPORTED
     columns ``PersonDays`` (Float64) and ``Wage`` (Float64, hired rows only;
-    NaN for family/other). Known plots retain one max-reduced row per
+    NaN for family/other), and ``Derivation`` (string: the registry key of a
+    constructed ``PersonDays``, NA on a reported one; GH #2115, #2142). Known plots retain one max-reduced row per
     (plot, source, season), with ``labor_obs=unresolved_observation``. Eligible
     source-missing plots retain each original source observation in ``labor_obs``.
     Eligibility requires reported PersonDays or, for HIRED rows, a reported
@@ -4063,7 +5353,8 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
     GH #1250 follow-up), following Malawi's ``_plot_labor_block``
     (``Malawi/_/malawi.py:3766-3767``), which keeps a hired row on its wage
     alone.  Malawi's rule also drops ``PersonDays == 0`` rows; that half is
-    NOT adopted here, because a "No" flag's zero is a reported value.
+    NOT adopted here: a "No" flag's zero is served (keyed
+    ``::plot_labor::gate-zero`` where every day cell is blank, GH #2115).
     """
     pieces = []
     for season, df3 in (('A', df3a), ('B', df3b)):
@@ -4079,17 +5370,21 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
                 else pd.Series([''] * len(df3), index=df3.index))
         plot_id = _plot_key(hh, parcel, plot)
 
-        # Reported person-days per source (one Series each, aligned to df3).
-        source_days = {}
+        # Reported person-days per source (one Series each, aligned to df3),
+        # and each row's Derivation key (GH #2115, #2142).
+        source_days, source_keys = {}, {}
         if cm.get('family'):
-            source_days['family'] = _labor_persondays(
-                df3, cm['family'], cm.get('family_flag'),
-                flag_zero_code=0 if cm.get('family_flag') else None)
+            # 2009-10 / 2010-11 gate the single family cell q39 on the worker
+            # count q38 (0 = nobody); later waves have no family gate.
+            source_days['family'], source_keys['family'] = _gated_persondays(
+                df3, cm['family'], cm.get('family_flag'), no_code=0)
         if cm.get('hired'):
-            source_days['hired'] = _labor_persondays(
-                df3, cm['hired'], cm.get('hired_flag'), flag_zero_code=2)
+            source_days['hired'], source_keys['hired'] = _gated_persondays(
+                df3, cm['hired'], cm.get('hired_flag'), no_code=2)
         if cm.get('other'):
-            source_days['other'] = _labor_persondays(df3, cm['other'])
+            # 2011-12 exchange labour: three cells, no gate.
+            source_days['other'], source_keys['other'] = _gated_persondays(
+                df3, cm['other'], None, no_code=None)
 
         # Reported hired wage (cash paid to hired labor).
         wage = (pd.to_numeric(df3[cm['wage']], errors='coerce')
@@ -4117,6 +5412,8 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
                 'PersonDays': days.values,
                 'Wage': (wage.values if source == 'hired'
                          else np.full(len(df3), np.nan)),
+                'Derivation': (source_keys[source].values if source in source_keys
+                               else pd.array([pd.NA] * len(df3), dtype='string')),
             })
             # Keep rows with a reported person-day value (drop the
             # question-not-asked NaNs); a plot with 0 reported days for a
@@ -4132,18 +5429,620 @@ def plot_labor_for_wave(t, df3a, df3b, colmap, *, source_refs=None):
             if len(piece):
                 pieces.append(piece)
 
+    # Family labor from separate per-member rosters (2019-20, GH #2142).
+    for season, roster in (family_rosters or {}).items():
+        cm = (colmap or {}).get(season) or {}
+        rc = cm.get('family_roster')
+        if not rc:
+            raise ValueError(f'Uganda {t}: a {season!r} family roster was passed '
+                             f'but LABOR_COLMAPS declares no family_roster for it')
+        if cm.get('family'):
+            raise ValueError(f'Uganda {t} {season!r}: family and family_roster '
+                             f'are both declared; family labor would be read twice')
+        if roster is None or len(roster) == 0:
+            continue
+        piece = _family_roster_days(t, season, roster, rc)
+        if len(piece):
+            pieces.append(piece)
+
     if not pieces:
         return pd.DataFrame(
-            columns=['PersonDays', 'Wage'],
+            columns=['PersonDays', 'Wage', 'Derivation'],
             index=pd.MultiIndex.from_arrays(
                 [[]] * 6, names=['t', 'i', 'plot_id', 'source', 'season', 'labor_obs']))
 
     out = pd.concat(pieces, ignore_index=True)
     out['PersonDays'] = out['PersonDays'].astype('Float64')
     out['Wage'] = out['Wage'].astype('Float64')
+    out['Derivation'] = out['Derivation'].astype('string')
     # Known plots retain EXACTLY the legacy max policy and sorted key order.
     # Missing plots are source observations, not one shared plot: labor_obs
     # keeps them distinct without asserting a worker or additive plot identity.
-    out = (out.groupby(['t', 'i', 'plot_id', 'source', 'season', 'labor_obs'], dropna=False)
-              .agg({'PersonDays': 'max', 'Wage': 'max'}))
+    grouped = out.groupby(['t', 'i', 'plot_id', 'source', 'season', 'labor_obs'],
+                          dropna=False, sort=True)
+    reduced = grouped.agg({'PersonDays': 'max', 'Wage': 'max'})
+    # Derivation follows the served PersonDays: the key(s) of the row(s)
+    # attaining the group's max, their union on a tie, NA where the max is NA.
+    # Stamped after the collapse, as the served value is chosen there.
+    from lsms_library.derivations import union_keys
+    gid = grouped.ngroup()
+    attains = (out['PersonDays'].eq(grouped['PersonDays'].transform('max'))
+               .fillna(False).astype(bool) & out['Derivation'].notna())
+    keys = out.loc[attains, 'Derivation'].groupby(gid[attains]).agg(union_keys)
+    reduced['Derivation'] = pd.array(
+        keys.reindex(range(len(reduced))).to_numpy(), dtype='string')
+    return reduced
+
+
+# The files each wave's plot_labor reads, by visit, relative to the wave dir
+# (the wave scripts' literal paths), and the 2019-20 family rosters.
+_PLOT_LABOR_SOURCES = {
+    '2009-10': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2010-11': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2011-12': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2013-14': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2015-16': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2018-19': {'A': 'Data/AGSEC3A.dta', 'B': 'Data/AGSEC3B.dta'},
+    '2019-20': {'A': 'Data/Agric/agsec3a.dta', 'B': 'Data/Agric/agsec3b.dta'},
+}
+_PLOT_LABOR_ROSTERS = {'2019-20': {'A': 'Data1/Agric/AGSEC3A_1.dta',
+                                   'B': 'Data1/Agric/AGSEC3B_1.dta'}}
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Uganda (GH #2115, #2142).
+
+    One row per AGSEC3A / AGSEC3B plot row of each wave and visit (or of
+    *wave*), plus, for 2019-20, one row per (plot, member) of the family
+    rosters, indexed ``(t, i, plot_id, season)`` as the served rows are (raw
+    household id; ``derivation_inputs`` walks it).  Columns, by their original
+    names: the ``LABOR_COLMAPS`` cells -- hire and family gates, hired, family
+    and exchange day cells, the hired wage, and the roster's member id, gate
+    and days -- plus ``member`` (the roster member, NA on a plot row).
+    """
+    from lsms_library.paths import countries_root
+    frames = []
+    for t, visits in _PLOT_LABOR_SOURCES.items():
+        if wave is not None and str(wave) != t:
+            continue
+        for season, rel in visits.items():
+            cm = LABOR_COLMAPS.get(t, {}).get(season)
+            if not cm:
+                continue
+            df = get_dataframe(str(countries_root() / 'Uganda' / t / rel),
+                               convert_categoricals=False)
+            cols = [c for c in ([cm.get('family_flag'), cm.get('hired_flag'), cm.get('wage')]
+                                + list(cm.get('family') or []) + list(cm.get('hired') or [])
+                                + list(cm.get('other') or []))
+                    if c and c in df.columns]
+            hh = _format_agsec_hhid(df[cm['hhid']], t)
+            plot = (df[cm['plot']].apply(format_id) if cm.get('plot') and cm['plot'] in df.columns
+                    else pd.Series([''] * len(df), index=df.index))
+            out = df[cols].copy()
+            out.insert(0, 'member', pd.array([pd.NA] * len(df), dtype='string'))
+            out.index = pd.MultiIndex.from_arrays(
+                [[t] * len(df), hh.to_numpy(),
+                 _plot_key(hh, df[cm['parcel']].apply(format_id), plot).to_numpy(),
+                 [season] * len(df)], names=['t', 'i', 'plot_id', 'season'])
+            frames.append(out)
+            rc = cm.get('family_roster')
+            if rc:
+                ro = get_dataframe(str(countries_root() / 'Uganda' / t / _PLOT_LABOR_ROSTERS[t][season]),
+                                   convert_categoricals=False)
+                rh = _format_agsec_hhid(ro[rc['hhid']], t)
+                rout = ro[[rc['flag'], rc['days']]].copy()
+                rout.insert(0, 'member', ro[rc['worker']].apply(format_id).astype('string').to_numpy())
+                rout.index = pd.MultiIndex.from_arrays(
+                    [[t] * len(ro), rh.to_numpy(),
+                     _plot_key(rh, ro[rc['parcel']].apply(format_id),
+                               ro[rc['plot']].apply(format_id)).to_numpy(),
+                     [season] * len(ro)], names=['t', 'i', 'plot_id', 'season'])
+                frames.append(rout)
+    if not frames:
+        raise KeyError(f'Uganda plot_labor has no wave {wave!r}; waves: {sorted(_PLOT_LABOR_SOURCES)}')
+    return pd.concat(frames)
+
+
+# ---------------------------------------------------------------------------
+# earnings: a blank is not a zero (GH #2182, ruling 2026-12-21)
+# ---------------------------------------------------------------------------
+#
+# The wave scripts summed GSEC8's payment amounts with a plain groupby-sum,
+# which reads a blank as 0, so a household whose members left every amount
+# blank was served Earnings = 0 whether or not anyone was asked.  The ruling:
+# a reported amount wins; an all-blank household is served 0 under the
+# registered key EARNINGS_GATE_ZERO only where its members answer an explicit
+# No to the paid-employment screen; every other all-blank household is NA, and
+# its row is dropped (registered as a deletion).
+#
+# The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
+# salary, commission or any payment in kind ..." (1 Yes, 2 No): h8q04 in
+# 2009-10, h8q4 to 2015-16, s8q04 in 2018-19 and 2019-20.  A No alone does not
+# keep a member out of the earnings questions, so the gate also requires that
+# no member was ROUTED to one.  Main-job earnings (Q31 / Q78) follow status
+# Q22 == 1 "Working for someone else for pay" in every wave.  Second-job
+# earnings (Q45 / Q80) follow Q41 == 1 from 2011-12 ("(IF 41=1)" on the
+# 2018-19 and 2019-20 forms), but in 2009-10 and 2010-11 they are asked of
+# every second job ("IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED, RECORD '0' IN
+# COL 45A & 45B", 2010-11 form p. 15): there, any recorded Q41 routes.
+# 2005-06 has no screen in GSEC8: its GSEC8 is a roster of wage JOBS, reached
+# from Section 7B col 12 (h7bq12, a 12-month screen in GSEC7B), so every
+# member it holds was routed and an all-blank household there is NA.
+# Only members at or above Section 8's age floor are judged (ruling Q1,
+# 2026-12-21): 2013-14's GSEC8_1 also holds children aged 5-9, below that
+# wave's floor of 10, each with a blank screen.  They were never asked, so
+# their blank is not a non-answer.  A member is skipped when the screen is
+# blank AND the GSEC2 stated age (``_stated_ages``) is below the floor; a
+# member who answered, or whose age is unknown, is judged.  The household
+# still needs at least one explicit No.
+EARNINGS_SOURCES = {
+    '2005-06': {'hhid': 'HHID', 'amounts': ['h8q8a', 'h8q8b'], 'screen': None},
+    '2009-10': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q04', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': True},
+    '2010-11': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': True},
+    '2011-12': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2013-14': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2015-16': {'hhid': 'hhid', 'pid': 'pid', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID', 'amounts': ['s8q78', 's8q80'],
+                'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
+                'second_any': False},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid', 'amounts': ['s8q78', 's8q80'],
+                'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
+                'second_any': False},
+}
+
+#: The GSEC8 file each wave's earnings read (relative to the wave's Data/).
+EARNINGS_FILES = {'2005-06': 'GSEC8.dta', '2009-10': 'GSEC8.dta', '2010-11': 'GSEC8.dta',
+                  '2011-12': 'GSEC8.dta', '2013-14': 'GSEC8_1.dta', '2015-16': 'gsec8.dta',
+                  '2018-19': 'GSEC8.dta', '2019-20': 'HH/gsec8.dta'}
+
+#: Each wave's GSEC2 (relative to the wave's Data/): the stated ages that
+#: decide who is below Section 8's floor.
+GSEC2_FILES = {'2005-06': 'GSEC2.dta', '2009-10': 'GSEC2.dta', '2010-11': 'GSEC2.dta',
+               '2011-12': 'GSEC2.dta', '2013-14': 'GSEC2.dta', '2015-16': 'gsec2.dta',
+               '2018-19': 'GSEC2.dta', '2019-20': 'HH/gsec2.dta'}
+
+#: The registry key on a household served 0 by the screen (``derivations.yml``).
+EARNINGS_GATE_ZERO = 'Uganda::earnings::gate-zero'
+
+# ---------------------------------------------------------------------------
+# earnings stage 2: the 2019-20 set-rate employees (GH #2182, ruled 2026-12-22)
+# ---------------------------------------------------------------------------
+#
+# The 2019-20 release follows its interviewer manual: Q78 "In the last month,
+# how much did you earn?" is asked only of employees paid other than at a set
+# rate (Q77 = 3, 4, 96).  An employee paid a set rate (Q77 = 1, or 2 a set
+# rate plus commission) gives the rate (Q31A) and its period (Q31C) instead,
+# and the second job is routed the same way (Q79, Q45B, Q45C, Q80).  2018-19,
+# on the same form, asked Q78 / Q80 of everyone, so it needs nothing here and
+# is the validation sample.  Ruled (B1-B7): estimate the main job's last-month
+# pay from the rate (EARNINGS_SET_RATE); use Q30B weeks per month as recorded;
+# value Month, Week and Day rates only, a rate above 0, a Day rate only where
+# some day last week had hours; large and tiny rates as recorded; second jobs
+# not estimated; a served sum that still omits a set-rate job's pay carries
+# EARNINGS_PARTIAL.  The recorded terms are served as `labor`.
+
+#: The registry key on a household whose Earnings includes a set-rate estimate.
+EARNINGS_SET_RATE = 'Uganda::earnings::set-rate-estimate'
+
+#: The registry key on a served sum that still omits a set-rate job's pay.
+EARNINGS_PARTIAL = 'Uganda::earnings::partial-sum'
+
+#: Two keys on one row are joined in sorted order with this separator: the
+#: registry's ``derivations.MULTI_SEP``, spelled out so this module imports no
+#: framework module (tests/test_gh2182_uganda_earnings_set_rate.py pins it).
+_MULTI_SEP = '+'
+
+#: Q77 / Q79 codes of an employee paid a set rate: 1 a set rate, 2 both a set
+#: rate and commission on sales.
+SET_RATE_CODES = (1, 2)
+
+#: Pay-period codes, by variable, from the release's value labels.  Q31C's
+#: Other is 96, as on the form; Q45C's is 5 in the file (the form prints 96).
+PAY_PERIODS = {
+    's8q31c': {1: 'Hour', 2: 'Day', 3: 'Week', 4: 'Month', 96: 'Other'},
+    's8q45c': {1: 'Hour', 2: 'Day', 3: 'Week', 4: 'Month', 5: 'Other'},
+}
+
+#: The waves that route set-rate employees past last month's earnings, and the
+#: variables of the estimate.  2019-20 only.
+SET_RATE_SOURCES = {
+    '2019-20': {'pay_type': 's8q77', 'rate': 's8q31a', 'period': 's8q31c',
+                'weeks': 's8q30b', 'hours': [f's8q36{d}' for d in 'abcdefg'],
+                'main_amount': 's8q78', 'second_pay_type': 's8q79',
+                'second_amount': 's8q80'},
+}
+
+
+def pay_period(codes, var):
+    """Q31C / Q45C codes as ``Hour`` / ``Day`` / ``Week`` / ``Month`` /
+    ``Other`` (NA where blank); a code outside the release's labels is refused."""
+    s = pd.to_numeric(pd.Series(codes), errors='raise')
+    table = PAY_PERIODS[var]
+    bad = s.notna() & ~s.isin(list(table))
+    if bad.any():
+        raise ValueError(f'Uganda {var}: pay-period codes outside {sorted(table)}: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return pd.Series(pd.array(s.map(table), dtype='string'), index=s.index)
+
+
+def derive_last_week_hours(df, columns):
+    """Hours worked in the last 7 days, and the days with hours, from the seven
+    daily cells (Q36A-G for the main job).
+
+    A recorded 0 counts; a row whose cells are all blank is NA in both.
+    Returns ``HoursLastWeek`` (float, the sum of the recorded cells) and
+    ``DaysLastWeek`` (Int64, the cells above 0).
+    """
+    h = df[list(columns)].apply(pd.to_numeric, errors='raise')
+    recorded = h.notna().any(axis=1)
+    days = h.gt(0).sum(axis=1).astype('Int64')
+    days[~recorded.to_numpy()] = pd.NA
+    return pd.DataFrame({'HoursLastWeek': h.sum(axis=1, min_count=1).astype('float64'),
+                         'DaysLastWeek': days}, index=df.index)
+
+
+def derive_set_rate_earnings(rate, period, weeks, days):
+    """One member's last-month pay, estimated from the set rate (GH #2182).
+
+    ``rate`` is Q31A (UGX before deductions), ``period`` its Q31C label
+    (``pay_period``), ``weeks`` Q30B (weeks worked per month over the last 12
+    months, as recorded), ``days`` the days with hours in the last 7 days
+    (``derive_last_week_hours``).  A Month rate is the estimate; a Week rate
+    times ``weeks``; a Day rate times ``days`` times ``weeks``.  Large and tiny
+    rates are valued as recorded.  Unvalued (NaN), with the reason in
+    ``basis``: a blank rate or one not above 0, a blank period, Hour, Other, a
+    Week or Day rate whose ``weeks`` is blank or not above 0, and a Day rate
+    with no hours last week.  An estimate is never 0.
+
+    Returns a frame with ``estimate`` (float) and ``basis`` (``month``,
+    ``week``, ``day`` where valued, else the reason).
+    """
+    rate = pd.to_numeric(pd.Series(rate), errors='raise').astype('float64')
+    idx = rate.index
+    period = pd.Series(period, index=idx).astype('string')
+    weeks = pd.to_numeric(pd.Series(weeks, index=idx), errors='raise').astype('float64')
+    days = pd.Series(days, index=idx).astype('Float64').astype('float64')
+    known = period.isna() | period.isin(['Hour', 'Day', 'Week', 'Month', 'Other'])
+    if not known.all():
+        raise ValueError(f'Uganda set-rate estimate: unknown periods '
+                         f'{sorted(period[~known].unique().tolist())}')
+    p = period.fillna('')
+    conds = [rate.isna(), ~(rate > 0), period.isna(), p.eq('Hour'), p.eq('Other'),
+             p.eq('Month'), ~(weeks > 0), p.eq('Week'), ~(days > 0)]
+    reasons = ['rate-missing', 'rate-not-positive', 'period-missing', 'hour', 'other',
+               'month', 'weeks-missing', 'week', 'day-no-hours']
+    values = [np.nan, np.nan, np.nan, np.nan, np.nan,
+              rate, np.nan, rate * weeks, np.nan]
+    conds = [np.asarray(c, dtype=bool) for c in conds]
+    basis = np.select(conds, reasons, default='day')
+    est = np.select(conds,
+                    [np.broadcast_to(np.asarray(v, dtype='float64'), len(idx)) for v in values],
+                    default=(rate * days * weeks).to_numpy())
+    return pd.DataFrame({'estimate': est, 'basis': pd.array(basis, dtype='string')}, index=idx)
+
+
+def set_rate_members(df8, wave, native=None):
+    """Per GSEC8 row of a wave in ``SET_RATE_SOURCES``: who is a set-rate
+    employee, the estimate, and which set-rate job stays unvalued.
+
+    ``set_rate``: main-job status Q22 = 1 and Q77 a set rate.  ``estimate``:
+    ``derive_set_rate_earnings`` where the main job's Q78 is blank as stored (a
+    recorded amount wins), else NaN.  ``basis``: its reason, ``recorded``
+    where Q78 is recorded, NA off the set-rate group.  ``main_unvalued``: a
+    set-rate main job with neither a Q78 nor an estimate.  ``second_unvalued``:
+    a set-rate second job (Q41 = 1, Q79 a set rate) with no Q80; second jobs
+    are not estimated (ruling B7).
+    """
+    sr, src = SET_RATE_SOURCES[wave], EARNINGS_SOURCES[wave]
+    native = df8 if native is None else native
+
+    def num(frame, c):
+        return pd.to_numeric(frame[c], errors='raise')
+
+    main = num(df8, src['main_status']).eq(1)
+    set_rate = main & num(df8, sr['pay_type']).isin(SET_RATE_CODES)
+    asked = num(native, sr['main_amount']).notna()
+    days = derive_last_week_hours(df8, sr['hours'])['DaysLastWeek']
+    est = derive_set_rate_earnings(num(df8, sr['rate']),
+                                   pay_period(df8[sr['period']], sr['period']),
+                                   num(df8, sr['weeks']), days)
+    take = set_rate & ~asked
+    estimate = est['estimate'].where(take.to_numpy())
+    basis = est['basis'].where(take.to_numpy())
+    basis[(set_rate & asked).to_numpy()] = 'recorded'
+    second = (num(df8, src['second_status']).eq(1)
+              & num(df8, sr['second_pay_type']).isin(SET_RATE_CODES))
+    return pd.DataFrame({
+        'set_rate': set_rate.to_numpy(), 'estimate': estimate.to_numpy(),
+        'basis': basis.array,
+        'main_unvalued': (set_rate & num(df8, sr['main_amount']).isna()
+                          & estimate.isna()).to_numpy(),
+        'second_unvalued': (second & num(df8, sr['second_amount']).isna()).to_numpy(),
+    }, index=df8.index)
+
+
+def _screen_codes(series, where):
+    """GSEC8 Q4 as numeric 1 (Yes) / 2 (No) / NA; any other code is refused."""
+    s = pd.to_numeric(series, errors='raise')
+    bad = s.notna() & ~s.isin([1, 2])
+    if bad.any():
+        raise ValueError(f'Uganda earnings {where}: screen codes outside 1 Yes / 2 No: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return s
+
+
+def earnings_household_rule(df8, wave, native=None, roster=None):
+    """Classify one wave's GSEC8 households under the GH #2182 rule.
+
+    ``df8`` is the wave's GSEC8 as read (``convert_categoricals=False``);
+    ``native`` the same file read with ``missing_codes=False`` (defaults to
+    ``df8``); ``roster`` the wave's GSEC2, read like ``df8``, required where
+    the wave has a screen (it gives the ages that skip a member below the
+    floor).  Whether an amount was RECORDED is judged on ``native``, so a
+    code the missing-code layer decodes to NA still counts as an answer and can
+    never land a household in the gate.
+
+    Returns a frame indexed by the household id as the file holds it (named
+    ``i``) with ``Earnings`` (float: the sum of the reported amounts plus any
+    set-rate estimate; 0 for gate-zero; NaN where unrecorded), ``Reported``
+    (the sum of the reported amounts alone), ``Estimate`` (the household's
+    set-rate estimate, waves in ``SET_RATE_SOURCES`` only), ``rule`` and
+    ``partial``.  ``rule`` is ``reported`` (some amount is reported and nothing
+    is estimated; served), ``estimated`` (the sum includes a set-rate estimate,
+    with or without reported amounts; served), ``gate-zero`` (every amount
+    blank, every member at or above the floor answered the screen No, at least
+    one did, and no member was routed to an earnings question; served 0) or
+    ``unrecorded`` (every other household; dropped).  ``partial`` marks a
+    served household whose sum still omits a set-rate job's pay
+    (``set_rate_members``).
+    """
+    src = EARNINGS_SOURCES[wave]
+    native = df8 if native is None else native
+    if len(native) != len(df8) or not native[src['hhid']].equals(df8[src['hhid']]):
+        raise ValueError(f'Uganda earnings {wave}: the native read is not the same rows')
+    hh = df8[src['hhid']]
+    amounts = df8[src['amounts']].apply(pd.to_numeric, errors='raise')
+    # Column sums then a row sum: the order the wave scripts always used, so a
+    # reported household's float is the same bits as before.
+    earnings = amounts.groupby(hh).sum(min_count=1).sum(axis=1, min_count=1)
+    recorded = (native[src['amounts']].apply(pd.to_numeric, errors='raise')
+                .notna().any(axis=1).groupby(hh).any())
+    estimate = pd.Series(np.nan, index=earnings.index)
+    unvalued = pd.Series(False, index=earnings.index)
+    if wave in SET_RATE_SOURCES:
+        members = set_rate_members(df8, wave, native)
+        estimate = members['estimate'].groupby(hh).sum(min_count=1).reindex(earnings.index)
+        unvalued = ((members['main_unvalued'] | members['second_unvalued'])
+                    .groupby(hh).any().reindex(earnings.index, fill_value=False))
+    # The reported sum and the estimate: a household with no estimate keeps the
+    # reported float bit for bit (x + nothing, min_count=1, is x).
+    total = pd.concat([earnings, estimate], axis=1).sum(axis=1, min_count=1)
+    rule = pd.Series('unrecorded', index=earnings.index, dtype='object')
+    rule[earnings.notna()] = 'reported'
+    rule[estimate.notna()] = 'estimated'
+    if src['screen'] is not None:
+        if roster is None:
+            raise ValueError(f'Uganda earnings {wave}: the screen is judged with the GSEC2 '
+                             f'ages (who is below the floor); pass roster=')
+        screen = _screen_codes(df8[src['screen']], wave)
+        main = pd.to_numeric(df8[src['main_status']], errors='raise')
+        second = pd.to_numeric(df8[src['second_status']], errors='raise')
+        routed = main.eq(1) | (second.notna() if src['second_any'] else second.eq(1))
+        age = _stated_ages(wave, roster).reindex(pd.MultiIndex.from_arrays(
+            [df8[src['hhid']].map(format_id).to_numpy(), df8[src['pid']].map(format_id).to_numpy()]))
+        floor = PEOPLE_LAST7DAYS_SOURCES[wave]['floor']      # Section 8's floor
+        unasked = screen.isna().to_numpy() & (age < floor).fillna(False).to_numpy(dtype=bool)
+        no = screen.eq(2)
+        member = pd.DataFrame({'ok': no | unasked, 'no': no, 'routed': routed})
+        hhs = member.groupby(hh).agg(all_no=('ok', 'all'), any_no=('no', 'any'),
+                                     routed=('routed', 'any'))
+        gate = (hhs['all_no'] & hhs['any_no'] & ~hhs['routed']
+                & ~recorded.reindex(hhs.index, fill_value=False))
+        rule[gate.reindex(rule.index, fill_value=False) & total.isna()] = 'gate-zero'
+    partial = unvalued & rule.isin(['reported', 'estimated'])
+    out = pd.DataFrame({'Earnings': total.where(rule != 'gate-zero', 0.0), 'Reported': earnings,
+                        'Estimate': estimate, 'rule': rule, 'partial': partial.astype(bool)})
+    out.index.name = 'i'
     return out
+
+
+def _earnings_keys(rule, partial):
+    """The Derivation value of one served household: its keys, sorted and
+    joined with ``_MULTI_SEP``, or NA."""
+    keys = []
+    if rule == 'gate-zero':
+        keys.append(EARNINGS_GATE_ZERO)
+    if rule == 'estimated':
+        keys.append(EARNINGS_SET_RATE)
+    if partial:
+        keys.append(EARNINGS_PARTIAL)
+    return _MULTI_SEP.join(sorted(keys)) if keys else pd.NA
+
+
+def earnings_for_wave(df8, wave, native=None, roster=None):
+    """The served wave frame: ``Earnings`` and ``Derivation`` (the gate-zero,
+    set-rate-estimate and partial-sum keys, or NA), with the ``unrecorded``
+    households dropped and counted on stderr."""
+    import sys
+    rule = earnings_household_rule(df8, wave, native, roster)
+    counts = rule['rule'].value_counts().to_dict()
+    print(f'Uganda earnings {wave}: {counts}, partial {int(rule["partial"].sum())}',
+          file=sys.stderr)
+    kept = rule[rule['rule'] != 'unrecorded']
+    deriv = pd.array([_earnings_keys(r, p) for r, p in zip(kept['rule'], kept['partial'])],
+                     dtype='string')
+    out = pd.DataFrame({'Earnings': kept['Earnings'].astype('float64'), 'Derivation': deriv},
+                       index=kept.index)
+    out.index.name = 'i'
+    return out
+
+
+def _earnings_inputs(wave, which, scope=None):
+    """GSEC8 rows, as stored, of the households a key selects: ``which`` is a
+    ``rule`` class, or ``'partial'``; ``scope`` the waves the key can reach."""
+    from lsms_library.paths import countries_root
+    scope = list(EARNINGS_SOURCES) if scope is None else list(scope)
+    waves = scope if wave is None else [w for w in [wave] if w in scope]
+    frames = []
+    for w in waves:
+        path = str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w])
+        # The registry calls inputs under missing_codes.native(); the build
+        # classified on the DECODED read, so select households the same way
+        # and return the rows as stored.
+        from lsms_library import missing_codes as _mc
+        token = _mc._NATIVE.set(False)
+        try:
+            df8 = get_dataframe(path, convert_categoricals=False)
+            roster = (get_dataframe(str(countries_root() / 'Uganda' / w / 'Data' / GSEC2_FILES[w]),
+                                    convert_categoricals=False)
+                      if EARNINGS_SOURCES[w]['screen'] is not None else None)
+        finally:
+            _mc._NATIVE.reset(token)
+        native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        rule = earnings_household_rule(df8, w, native, roster)
+        sel = rule['partial'] if which == 'partial' else rule['rule'] == which
+        keep = set(rule.index[sel.to_numpy()])
+        rows = native[native[EARNINGS_SOURCES[w]['hhid']].isin(keep)].copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[EARNINGS_SOURCES[w]['hhid']].to_numpy()], names=['t', 'i'])
+        frames.append(rows)
+    return pd.concat(frames) if frames else pd.DataFrame()
+
+
+def inputs_earnings_gate_zero(wave=None):
+    """GSEC8 rows, as the file holds them, of the households served 0 by the screen."""
+    return _earnings_inputs(wave, 'gate-zero')
+
+
+def inputs_earnings_unrecorded(wave=None):
+    """GSEC8 rows, as the file holds them, of the all-blank households dropped as NA."""
+    return _earnings_inputs(wave, 'unrecorded')
+
+
+def inputs_earnings_set_rate(wave=None):
+    """GSEC8 rows, as the file holds them, of the households whose Earnings
+    includes a set-rate estimate (rate, period, Q30B and Q36A-G among them)."""
+    return _earnings_inputs(wave, 'estimated', SET_RATE_SOURCES)
+
+
+def inputs_earnings_partial(wave=None):
+    """GSEC8 rows, as the file holds them, of the served households whose sum
+    still omits a set-rate job's pay."""
+    return _earnings_inputs(wave, 'partial', SET_RATE_SOURCES)
+
+
+# ---------------------------------------------------------------------------
+# labor: the recorded pay terms and last-week hours, per job (GH #2182, B1)
+# ---------------------------------------------------------------------------
+#
+# Ruled 2026-12-22 (B1, "both"): beside the estimate, serve the terms it is
+# built from, as recorded, in a person-level table.  Its name and grain are
+# GhanaLSS's `labor`, (t, i, pid, job), the corpus's one person-by-job table
+# that carries a pay amount with its time unit (`Earnings`, `EarningsUnit`:
+# GLSS Section 5, "How much money?  How often?").  Divergence, stated: that
+# table is the 12-month labour measure and deliberately carries no 7-day
+# quantity (GhanaLSS CONTENTS.org, 2026-09-16); this one carries last-week
+# hours because the ruling lists them as a pay term, under names that say so
+# (`HoursLastWeek`, `DaysLastWeek`, never `HoursPerWeek`).
+#
+# Rows: every main job with a recorded term (a rate, a period, Q30B or an hour
+# cell), and in 2019-20 every second job with a recorded rate or period.  The
+# 2018-19 second-job Q45B / Q45C are NOT served: the 2018-19 form prints the
+# 2019-20 set-rate question, but the release's labels read "estimated value of
+# payment received in kind" and "What period of time did the last cash payment
+# ... cover", and Q45B is recorded for every Q79 code (commission, in kind
+# only and other included), so the variable is not the set rate.  The second
+# job's hours are not served either: Q43A-G pools every job but the main one.
+PAY_TERMS_SOURCES = {
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID',
+                'main': {'rate': 's8q31a', 'period': 's8q31c', 'weeks': 's8q30b',
+                         'hours': [f's8q36{d}' for d in 'abcdefg']},
+                'secondary': None},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid',
+                'main': {'rate': 's8q31a', 'period': 's8q31c', 'weeks': 's8q30b',
+                         'hours': [f's8q36{d}' for d in 'abcdefg']},
+                'secondary': {'rate': 's8q45b', 'period': 's8q45c'}},
+}
+
+#: The registry key on a row whose HoursLastWeek / DaysLastWeek are summed
+#: and counted from the daily cells.
+LABOR_HOURS = 'Uganda::labor::last-week-hours'
+
+
+def labor_for_wave(df8, wave):
+    """One wave of ``labor`` from its GSEC8 (read with
+    ``convert_categoricals=False``): indexed ``(t, i, pid, job)``, ``job`` in
+    ``main`` / ``secondary``, the ids formatted as ``people_last7days``'s, with
+    ``Earnings`` (the set rate, Q31A / Q45B, UGX), ``EarningsUnit`` (its period,
+    Q31C / Q45C), ``WeeksPerMonth`` (Q30B, main job), ``HoursLastWeek`` and
+    ``DaysLastWeek`` (main job, ``derive_last_week_hours``) and
+    ``Derivation`` (``LABOR_HOURS`` where the hours are served)."""
+    src = PAY_TERMS_SOURCES[wave]
+    i = df8[src['hhid']].map(format_id)
+    pid = df8[src['pid']].map(format_id)
+    if i.isna().any() or pid.isna().any():
+        raise ValueError(f'Uganda labor {wave}: a blank household or person id')
+
+    def num(c):
+        return pd.to_numeric(df8[c], errors='raise').astype('float64')
+
+    def index(job):
+        return pd.MultiIndex.from_arrays([[wave] * len(df8), i.to_numpy(), pid.to_numpy(),
+                                          [job] * len(df8)], names=['t', 'i', 'pid', 'job'])
+
+    m = src['main']
+    hours = derive_last_week_hours(df8, m['hours'])
+    main = pd.DataFrame({
+        'Earnings': num(m['rate']).to_numpy(),
+        'EarningsUnit': pay_period(df8[m['period']], m['period']).array,
+        'WeeksPerMonth': num(m['weeks']).to_numpy(),
+        'HoursLastWeek': hours['HoursLastWeek'].to_numpy(),
+        'DaysLastWeek': hours['DaysLastWeek'].array,
+    }, index=index('main'))
+    main['Derivation'] = pd.array(np.where(main['HoursLastWeek'].notna(), LABOR_HOURS, None),
+                                  dtype='string')
+    frames = [main[main[['Earnings', 'EarningsUnit', 'WeeksPerMonth', 'HoursLastWeek']]
+                   .notna().any(axis=1).to_numpy()]]
+    s = src['secondary']
+    if s is not None:
+        second = pd.DataFrame({
+            'Earnings': num(s['rate']).to_numpy(),
+            'EarningsUnit': pay_period(df8[s['period']], s['period']).array,
+            'WeeksPerMonth': np.nan, 'HoursLastWeek': np.nan,
+            'DaysLastWeek': pd.array([pd.NA] * len(df8), dtype='Int64'),
+            'Derivation': pd.array([pd.NA] * len(df8), dtype='string'),
+        }, index=index('secondary'))
+        frames.append(second[second[['Earnings', 'EarningsUnit']].notna().any(axis=1).to_numpy()])
+    out = pd.concat(frames)
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda labor {wave}: repeated (i, pid, job)')
+    return out
+
+
+def inputs_labor_hours(wave=None):
+    """GSEC8 rows, as the file holds them, of the members whose main-job hours
+    are summed (any of Q36A-G recorded), indexed ``(t, i, pid)``."""
+    from lsms_library.paths import countries_root
+    frames = []
+    for w in ([wave] if wave is not None else list(PAY_TERMS_SOURCES)):
+        if w not in PAY_TERMS_SOURCES:
+            continue
+        src = PAY_TERMS_SOURCES[w]
+        rows = get_dataframe(str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w]),
+                             convert_categoricals=False, missing_codes=False)
+        rows = rows[rows[src['main']['hours']].notna().any(axis=1)].copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[src['hhid']].map(format_id).to_numpy(),
+             rows[src['pid']].map(format_id).to_numpy()], names=['t', 'i', 'pid'])
+        frames.append(rows)
+    return pd.concat(frames) if frames else pd.DataFrame()

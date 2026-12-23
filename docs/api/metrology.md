@@ -68,8 +68,27 @@ Supply the covariance of log reference price and log equivalent in
 `price_equivalent_cov_log` when known. A missing covariance is distinct
 from zero.
 
+Two support counts are optional: `price_anchor_n` on prices and
+`factor_anchor_n` on conversions. Each counts the reports in a stated
+metric size that tie the estimate's connected component to the standard
+unit. Supply them only when your method has such components. An
+`estimated` price or a `price_equivalent_only` row then needs at least
+one, an `unanchored` or `unsupported` row has zero and an `exact` row
+leaves the count missing. A supplied column with a missing count on any
+of the other four statuses is refused: omit the whole column instead.
+A `quoted` price or a `weighed` factor accepts any anchor count
+(`price_anchor_n`, `factor_anchor_n`), or none.
+Omitted counts are stored as absent and read as missing, so a result
+without counts serves both columns all missing. To pass its served
+tables back to `Metrology.from_tables`, drop the two anchor-count
+columns too: an all-missing column counts as supplied, and is refused
+wherever a row holds one of those four statuses. The served tables also
+carry columns `from_tables` does not take (`fit_id`, `method`, `version`,
+and on conversions `anchor_price` and `anchor_price_se_log`); drop
+those as well.
+
 Counts are nonnegative integers. A quoted price or weighing requires at
-least one observation. A shared estimate can have zero observations in
+least one observation in its own count (`price_n`, `factor_n`). A shared estimate can have zero observations in
 the requested cell. Give distinct place and period labels as tuples or
 lists. Use empty tuples for definitions and absent evidence.
 
@@ -113,6 +132,7 @@ survey data. Keep the file and its copies in appropriate private storage.
       members:
         - ladder
         - capeau_dercon
+        - capeau_dercon_sales
         - from_tables
         - save
         - open

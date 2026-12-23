@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.build_transforms import add_visit_level as _add_visit_level
 from lsms_library.transformations import food_acquired_to_canonical as _food_acquired_canonical
 
@@ -144,6 +147,54 @@ def inputs_tia_grain_kg(wave):
                       + line['s16cq03'].map(tools.format_id).astype(str))
     out['crop'] = _crop_labels(line['s16cq04'], out['s16cq04_label'], crop_map)
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# GH #2203.  An unfinished EHCVM harvest: the crop line answers the wave's "finished?"
+# gate Non and records the quantity harvested so far.  2018-19 asks it at s16cq10 /
+# s16cq12a, 2021-22 at s16cq11 / s16cq16a (the variable numbers moved).  Each wave's
+# crop_production.py stamps the key; this is the registry's `inputs` for both waves.
+HARVEST_TO_DATE_KEY = 'Niger::crop_production::harvest-to-date'
+_HARVEST_TO_DATE_FIELDS = {
+    '2018-19': ('s16c_me_ner2018.dta', 's16cq10', 's16cq11', 's16cq12a', 's16cq12b', None),
+    '2021-22': ('s16c_me_ner2021.dta', 's16cq11', 's16cq12', 's16cq16a', 's16cq16b', 's16cq16c'),
+}
+
+
+def inputs_harvest_to_date(wave):
+    """Registry `inputs` of ``Niger::crop_production::harvest-to-date``: the s16c crop
+    lines answering the gate Non (code 2) with a recorded quantity, as recorded, with the
+    share still to harvest, the unit and (2021-22) the kilograms beside them.  2018-19 at
+    (t, i, plot_id, crop), the served line's grain; 2021-22 at (t, i, plot_id,
+    production_obs), the constructed row token its crop_production carries."""
+    from lsms_library.paths import countries_root
+    from niger import _crop_labels, _crop_row_observations, i as niger_i
+    if wave not in _HARVEST_TO_DATE_FIELDS:
+        raise ValueError(f'{HARVEST_TO_DATE_KEY} covers 2018-19 and 2021-22, not {wave!r}')
+    name, gate, share, quantity, unit, kg = _HARVEST_TO_DATE_FIELDS[wave]
+    root = countries_root() / 'Niger'
+    path = root / wave / 'Data' / name
+    labels = tools.get_dataframe(str(path), convert_categoricals=True)
+    codes = tools.get_dataframe(str(path), convert_categoricals=False)
+    crop_map = tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label',
+        dirs=[f"{root / wave / '_'}/", f"{root / '_'}/"],
+        **{'Preferred Label': 'Preferred Label'})
+    crop = _crop_labels(codes['s16cq04'], labels['s16cq04'], crop_map)
+    keep = (crop.notna()
+            & pd.to_numeric(codes[gate], errors='coerce').eq(2)
+            & pd.to_numeric(codes[quantity], errors='coerce').notna()).to_numpy()
+    raw = ['s16cq02', 's16cq03', 's16cq04', gate, share, quantity, unit] + ([kg] if kg else [])
+    out = codes[raw].copy()
+    out['t'] = wave
+    out['i'] = codes[['grappe', 'menage']].apply(niger_i, axis=1).to_numpy()
+    out['plot_id'] = (codes['s16cq02'].map(tools.format_id).astype(str) + '_'
+                      + codes['s16cq03'].map(tools.format_id).astype(str))
+    out['crop'] = crop.to_numpy()
+    if kg:
+        out['production_obs'] = _crop_row_observations(
+            len(codes), path, script_path=__file__).to_numpy()
+        return out[keep].set_index(['t', 'i', 'plot_id', 'production_obs'])
+    return out[keep].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
 # Pre-decode byte fixups.  The export pipeline upstream of pyreadstat

@@ -14,8 +14,9 @@ dropped.  Sale modules ask no unit: "(KG)" on every sold quantity, so ``Unit_sol
 ``kg`` by the instrument, and it is what gives the Farm-level row's kilograms a carrier,
 because ``u`` here describes the harvest and is NA where there is none.
 
-The 2008-15 folder builds no ``crop_production`` (no agriculture source on disk), so
-its four rounds never reach this.
+The four rounds of the 2008-15 folder and the modern short rains (4B / 5B) do not
+reach this: ``tanzania_nps_crops.py`` attaches their sales record by record, under the
+same key (GH #2097), because the original releases repeat records.
 """
 import sys
 from pathlib import Path

@@ -8,6 +8,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   # The panel crosswalk, 2021-22 -> 2018-19 (GH #1705; ruling @ligon 2026-11-12, "Make
   # Benin a panel country").  A COMMITTED SOURCE (_/panel_ids.json, _/updated_ids.json),
   # written by _/panel_ids.py from PanelHH and regenerated only by `make panel-ids`
@@ -165,6 +177,23 @@ Data Scheme:
     # wave serves HowCopedSet only (GH #1562) and HowCoped0..2 ride NA there.
     HowCoped2:
       type: str
+      optional: true
+    # GH #1958 (GH #1917's rule, ruling @ligon 2026-12-10): one row per shock the
+    # household reported (occurrence Yes), followed up or not, plus any row answered
+    # No or left unanswered yet followed up (none in the held files).  Experienced is
+    # the occurrence answer as recorded.  Rank (1 = most severe) is asked in 2018-19;
+    # Year and Month (the reported calendar year and month of the shock) only in
+    # 2021-22, so each is optional and NA where the wave does not ask it.  The rule
+    # is _/benin_shocks.py.
+    Experienced: bool
+    Rank:
+      type: int
+      optional: true
+    Year:
+      type: int
+      optional: true
+    Month:
+      type: int
       optional: true
 
   plot_features:
