@@ -16,10 +16,10 @@ well; a member with an age and no sex is dropped by the same line and is not
 counted here.
 
 **A counted member is not necessarily somebody who lives there.**  Several
-instruments skip the age question for a person who has left, and some of those
-people still carry an answer that passes the residence filter (Uganda 2011-12:
-2,827 of 3,320 blank ages are recorded as having left permanently; see
-``Uganda/_/CONTENTS.org``).  The guard cannot tell the two apart, so it reports
+instruments skip the age question for a person who has left.  Where the roster
+has no residence column, or a leaver still has an answer in it, that person
+passes the residence filter: all 5,268 counted in Nigeria's 2015Q3 round are
+recorded as no longer members.  The guard cannot tell the two apart, so it reports
 and leaves the count alone.
 
 Three ways to see it:

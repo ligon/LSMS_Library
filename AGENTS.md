@@ -629,7 +629,7 @@ Every guard above judges one frame's content. None asks whether `v` names the sa
 
 ## Members left out for want of an age (`unknown_age_audit.py`, GH #2023)
 
-`household_characteristics` drops a member who passes the residence filter and has no `Age`: in no age group and not in `log HSize`, so the groups still add up. The guard counts them and changes no count. `UnknownAgeWarning` once per `Country` call (counts only); `attrs['unknown_age_members']` = `{country: {wave: counts}}` (waves that leave somebody out), carried by `Feature()`; `unknown_age_reports(country=)` lists the households. **Its own lever**, `LSMS_AGE_STRICT=1` → `UnknownAgeError`, because a blank age is usually what the survey recorded. Some of those counted have left the household (Uganda 2011-12), which the guard cannot tell. Read path only.
+`household_characteristics` drops a member who passes the residence filter and has no `Age`: in no age group and not in `log HSize`, so the groups still add up. The guard counts them and changes no count. `UnknownAgeWarning` once per `Country` call (counts only); `attrs['unknown_age_members']` = `{country: {wave: counts}}` (waves that leave somebody out), carried by `Feature()`; `unknown_age_reports(country=)` lists the households. **Its own lever**, `LSMS_AGE_STRICT=1` → `UnknownAgeError`, because a blank age is usually what the survey recorded. Some of those counted have left the household (all 5,268 in Nigeria 2015Q3), which the guard cannot tell. Read path only.
 
 ## Missing-value codes in source files (`missing_codes.py`, GH #1983)
 
