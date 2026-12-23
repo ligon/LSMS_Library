@@ -109,7 +109,7 @@ def test_uganda_uses_the_visit_year_for_babies_only(wave, other):
     assert 'VisitYear' not in served
 
 
-# --- working_age in the ten waves ---------------------------------------------------
+# --- working_age in the EHCVM waves ---------------------------------------------------
 
 #: (country, wave): (last part of the file names, stem of the employment file, visit year)
 SCRIPTS = {
@@ -120,6 +120,7 @@ SCRIPTS = {
     ('CotedIvoire', '2021-22'): ('civ2021', 's04a', 2022),
     ('Guinea-Bissau', '2018-19'): ('gnb2018', 's04', 2019),
     ('Niger', '2018-19'): ('ner2018', 's04', 2019),
+    ('Niger', '2021-22'): ('ner2021', 's04a', 2022),        # already the roster's age
     ('Senegal', '2018-19'): ('sen2018', 's04', 2019),
     ('Togo', '2018'): ('tgo2018', 's04', 2019),
     ('Togo', '2021-22'): ('tgo2021', 's04a', 2022),
@@ -129,8 +130,9 @@ SCRIPTS = {
 def _people_script(monkeypatch, country, wave, people, visits):
     """Run the wave script; ``people``: (household, stated age, day, birth year)."""
     suffix, work, _ = SCRIPTS[country, wave]
-    # The month is a name in the source, but for the one wave that ships its number.
-    june = {'Guinea-Bissau/2018-19': 'Junho', 'CotedIvoire/2018-19': 6.0}.get(
+    # The month is a name in the source, but a number in two waves.
+    june = {'Guinea-Bissau/2018-19': 'Junho', 'CotedIvoire/2018-19': 6.0,
+            'Niger/2021-22': 6.0}.get(
         f'{country}/{wave}', 'Juin')
     house, stated, day, year = zip(*people)
     line = [float(n) for n in range(11, 11 + len(people))]     # so that text sorts as numbers
