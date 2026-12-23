@@ -17,10 +17,13 @@ a single national price or a regional price for the same food and round.
 * The joint model improved predictions of local-package bills. For kg
   per package, other households' reported conversions were much more
   informative than relative prices.
+* In Niger, sharing package effects with producer sales contributed more
+  to price and weight accuracy than changing the price penalties did.
 
-This is a [research comparison](metrology_prices.py). The [public
-hierarchical Capéau–Dercon estimator](../../docs/guide/metrology.md)
-(HCD) still leaves observed market prices unrestricted.
+The [public hierarchical Capéau–Dercon estimator](../../docs/guide/metrology.md#pooling-prices-within-periods)
+(HCD) now accepts `price_penalties`. The [comparison](metrology_prices.py)
+checks the public estimates against the separate research implementation.
+HCD retains unrestricted local prices by default.
 
 ## Regression
 
@@ -156,7 +159,7 @@ potential targets. The table scores the 117 covered by HCD.
 
 | Price specification | Covered | MedAE | MAE | Signed median | MAD | 90th percentile absolute |
 |---|---:|---:|---:|---:|---:|---:|
-| Free local prices, current HCD | 117 | 0.181 | 0.316 | −0.038 | 0.190 | 0.747 |
+| Free local prices, default HCD | 117 | 0.181 | 0.316 | −0.038 | 0.190 | 0.747 |
 | One national price per food and round | 135 | 0.147 | 0.213 | 0.023 | 0.139 | 0.466 |
 | District 4, household selection | 135 | 0.121 | 0.203 | −0.017 | 0.120 | 0.498 |
 | Local 128, quote selection | 135 | **0.116** | **0.197** | 0.013 | 0.126 | 0.489 |
@@ -187,11 +190,42 @@ $$
 
 A price constant across districts has $G=0$. Negative values indicate
 that ignoring geographic differences would reduce squared error.
-On the 117 matched quotes $G$ is −142% for public HCD, 2.4% for
+On the 117 matched quotes $G$ is −142% for default HCD, 2.4% for
 District 4 and 8.1% for Local 128. On all 135, Local 128 gives **6.8%**.
 This last gain ranges from −1.6% to 10.5% when omitting a good and
 from −9.0% to 12.3% when omitting a district. The improvement in price
 levels is more convincing than the recovery of spatial dispersion.
+
+### Selecting penalties through the public API
+
+We requested 720 village–food–round prices using `price_targets`. Each
+pooled specification supported 702, including 90 with no local bill.
+The 18 unsupported targets are all kale in 1997. The public estimates
+at the selected penalties agree with the corresponding research fits
+within $10^{-8}$ in logs, including the same missing estimates.
+
+The earlier household choice of District 4 was one choice across goods
+on earlier rounds. Here we also let each good choose its own schedule
+by five-fold validation on purchases from the four rounds. Select
+unit penalties by MedAE with free prices, repeating that selection
+on each price fold's training groups. For prices minimize MAE on
+individual metric purchases or on masked cells. The latter removes all
+metric buyers in a cell and their other purchases from the fold. One
+good lacks scorable masked cells and uses the first schedule, national
+prices. The 1997 market quotes enter evaluation only.
+
+| Selection rule | MedAE, 117 matched | MAE, 117 | MedAE, all 135 | MAE, 135 | $G$, 135 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier quotes, Local 128 | 0.116 | 0.197 | 0.134 | 0.196 | 6.8% |
+| Individual purchases, `metric_prices` | 0.119 | 0.206 | 0.129 | 0.204 | 1.2% |
+| Masked cells, `masked_prices` | 0.139 | 0.201 | 0.143 | 0.197 | 12.3% |
+
+The best rule for **price levels** depends on the loss. Masking
+whole cells looks more promising for **differences across districts**.
+Its gain $G$ on the 135 quotes ranges from 6.0% to 14.3% when dropping
+one good and from −4.9% to 21.5% when dropping one district. We hold
+predictions fixed in these calculations. This is a sensitivity check
+after inspecting the 1997 results. A further round would be valuable.
 
 ### Do the local packages help?
 
@@ -334,6 +368,51 @@ Reported factors are a proxy for mass. Direct weighings would provide
 a stronger physical check. These results give little reason to promote
 a better price prediction into a physical conversion rate.
 
+## Niger — is the change in price specification useful for weights?
+
+Use the [five-product sample and matching rules](metrology_sales.md)
+from the producer-sales comparison. Keep one stable national effect
+per native unit and product. Compare purchases alone to a joint fit
+with a constant producer log gap per product. Each model fits new
+coefficients at each set of price penalties.
+
+Use the earlier round alone to compare geographic penalties before
+checking the 2021–22 market lots. Neither regression identifies a kg
+price on the 2018–19 targets alone. Both identify prices **per whole
+tiya**. Match to independent earlier community quotes at that native
+unit. Retain the first two levels of the Ethiopian grid, here region
+and region by urban/rural residence, and drop duplicate schedules.
+Request all 57 quoted product and area pairs via `price_targets`, passing only
+the labels and geography. Minimizing MAE selects `(8., 32.)` for
+purchases and `(.5, 4.)` for the joint fit. The precise choice is
+fragile. Restricting the comparison to areas with a household report
+of that product selects `(.5, 4.)` in both cases, on 54 and 55 quotes
+respectively. With purchases alone, the MAEs on those 54 quotes are
+0.11277 and 0.11229. On all 57 they are 0.12005 and 0.12170.
+
+The table gives median absolute log errors on the same 60 later
+product–area targets for prices and weight equivalents, using both
+rounds for estimation. The weighed market lots stay outside the fit.
+Of the 62 targets, purchases alone supported 60 and the joint estimates
+supported 62. The comparison relies on crop tiyas matching the whole
+household measure.
+
+| Source | Price penalties | Price per kg | Kg per whole tiya |
+| --- | --- | ---: | ---: |
+| Purchases | Free | 0.198 | 0.239 |
+| Purchases | Earlier quotes | 0.195 | 0.235 |
+| Purchases and sales | Free | 0.114 | 0.142 |
+| Purchases and sales | Earlier quotes | 0.114 | 0.138 |
+| Purchases and sales | National prices | 0.115 | 0.125 |
+| Purchases and sales | Per-product purchase MedAE | 0.110 | 0.139 |
+
+Only 19 of the 11,347 purchases have a stated mass. Per-product
+validation can turn on a single metric purchase. Most of the gain on
+these targets comes from including producer sales. The differences
+between free and historically calibrated prices are small. A price
+equivalent remains an economic measure even if its prediction of
+weight improves.
+
 ## Implications and reproduction
 
 For local prices, benchmark a joint price hierarchy against at least a
@@ -341,11 +420,11 @@ country–wave price and a simple regional estimate. Tune on the intended
 price instrument when a prior round has one. Preserve coverage indicators
 that distinguish local evidence from borrowing. For physical quantities,
 prefer direct conversions where available and evaluate the price-implied
-equivalents separately. The results come from two panels with different
+equivalents separately. The results come from three panels with different
 evaluation targets. They do not establish a universal penalty schedule.
 
-Run from the checkout with authorized survey access. Supply either
-study name or omit it to run both. Keep the log private because survey
+Run from the checkout with authorized survey access. Choose a study
+below. Omitting the study runs ERHS and Uganda. Keep the log private because survey
 warnings can include report identifiers. The study prints aggregate
 diagnostics and saves no household outputs.
 
@@ -354,5 +433,6 @@ umask 077
 export PYTHONPATH="$PWD" LSMS_BUILD_WORKERS=1
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 python bench/research/metrology_prices.py erhs
+python bench/research/metrology_prices.py niger
 python bench/research/metrology_prices.py uganda
 ~~~

@@ -253,6 +253,11 @@ def test_selected_unit_schedule_is_the_one_used_in_the_local_comparator():
     frozen = trial._selected(spatial, choices)
     np.testing.assert_allclose(frozen.historical, spatial.local8)
     assert frozen.groupby(level="t").flat.nunique().eq(1).all()
+    current = trial._public_prices(food, geo, spatial, choices["historical"])
+    np.testing.assert_allclose(current.historical, frozen.historical)
+    assert current.notna().all().all()
+    calibration = trial._public_prices(food, geo, spatial)
+    np.testing.assert_allclose(calibration, spatial[list(trial.GRID)], atol=1.e-9)
 
 
 def test_volume_is_not_mass_and_an_unobserved_wave_has_no_price():
@@ -281,3 +286,27 @@ def test_local_evidence_uses_the_quote_grain_and_only_paired_targets():
     assert groups["stated weight"].a.tolist() == [1.]
     assert groups["only packages"].a.tolist() == [2.]
     assert groups["no purchase"].a.tolist() == [3.]
+
+
+def test_market_check_separates_native_prices_from_weight_and_price_per_kg():
+    from bench.research import metrology_sales as sales
+
+    first, last = trial.race.NIGER_WAVES
+    food = pd.DataFrame(dict(t=[first, last, last], i=[1, 2, 3], area="R/Urban",
+                             j="Mil", u=[sales.WHOLE, sales.WHOLE, "Kg"], s="purchased",
+                             Region="R", Quantity=1., Expenditure=[6., 10., 5.]))
+    food = food.set_index(["t", "i", "area", "j", "u", "s"])
+    ref = pd.DataFrame(dict(j=["Mil"], Region="R", Rural="Urban", price=5.,
+                            mass=2., native=10.)).set_index(trial.race.STRATUM)
+    grid = {"flat": (None, None), "area": (.5, 4.)}
+    early = trial._niger_errors(food.iloc[:1], None, ref, first, None, grid)
+    assert early["price"].isna().all().all()
+    assert early["mass"].isna().all().all()
+    np.testing.assert_allclose(early["native"], np.log(6. / 10.), atol=1.e-12)
+    other = ref.reset_index().assign(Rural="Rural").set_index(trial.race.STRATUM)
+    absent = trial._niger_errors(food.iloc[:1], None, other, first, None, grid)
+    np.testing.assert_allclose(absent["native"], early["native"], atol=1.e-12)
+    assert absent["price"].isna().all().all()
+    actual = trial._niger_errors(food, None, ref, last, None, grid)
+    for errors in actual.values():
+        np.testing.assert_allclose(errors, 0., atol=1.e-12)

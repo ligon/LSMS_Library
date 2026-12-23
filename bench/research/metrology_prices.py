@@ -310,8 +310,9 @@ def _sensitivity(errors):
         print("Historical selection, omitting one", key)
         print(race._paired(z, key, method="historical").round(5).to_string())
         groups = z.index.get_level_values(key)
-        gains = [_within(z[groups != g]).loc["historical", "gain"] for g in groups.unique()]
-        print("Range of within-good gains", min(gains), max(gains))
+        gains = pd.DataFrame([_within(z[groups != g]).gain for g in groups.unique()])
+        print("Range of within-good gains")
+        print(gains.agg(["min", "max"]).round(5).to_string())
 
 
 def _matched_hcd(food, geo):
@@ -324,6 +325,49 @@ def _matched_hcd(food, geo):
     np.testing.assert_allclose(a, b, rtol=0., atol=1e-8, equal_nan=True)
     print("Reproduced HCD prices", a.count(), "max log difference", (a - b).abs().max())
     return public, fitted, specs
+
+
+def _public_prices(food, geo, fitted, historical=None):
+    """Fit the calibration grid or the frozen and cross-validated comparisons.
+
+    The independent research predictions only check the public results.
+    """
+    goods = food.index.unique("j").to_frame(index=False)
+    frame = geo.reset_index().merge(goods, how="cross")
+    request = frame.rename(columns={"j": "good", "v": "market"}).assign(
+        country="EthiopiaRHS", period=frame.t, form="as_reported", stage="retail",
+        currency="ETB", unit="kg", lot=1.)
+    actual = {}
+    if historical is None:
+        schedules = {name: name for name in GRID}
+    else:
+        schedules = {"historical": historical, "metric_prices": None, "masked_prices": None}
+    for method, fixed in schedules.items():
+        fit = ll.Metrology.hierarchical_capeau_dercon(
+            food, country="EthiopiaRHS", currency="ETB", market="v", unit="kg",
+            hierarchy=race.pilot.LEVELS, penalties=race.pilot.GRID, loss="medae",
+            price_targets=request, price_loss="mae",
+            price_penalties=GRID[fixed] if fixed else list(GRID.values()),
+            price_criterion=None if fixed else method)
+        prices = fit.prices().rename(columns={"market": "v", "good": "j"})
+        series = prices.set_index(race.CELL).price
+        assert len(series) == len(fitted) and series.index.isin(fitted.index).all()
+        actual[method] = series.reindex(fitted.index)
+        # The comparison holds the unit schedule fixed for each product.
+        # Each chosen fit should reproduce its independent dummy regression.
+        decisions = fit.manifest["options"]["selection"]
+        for choice in decisions:
+            j = choice["good"]
+            selected = choice["price_selection"]["selected"]
+            name = fixed or list(GRID)[selected]
+            np.testing.assert_allclose(np.log(actual[method].loc[j]),
+                                       np.log(fitted[name].loc[j]), atol=1e-8, rtol=0.,
+                                       equal_nan=True)
+        reasons = pd.Series([d["price_selection"]["reason"] for d in decisions])
+        borrowed = prices.price_n.eq(0) & prices.price.notna()
+        print("Public HCD", method, reasons.value_counts().to_dict(), "supported",
+              series.count(), "without a local bill", borrowed.sum())
+    return pd.DataFrame(actual)
 
 
 def _evidence(food, errors):
@@ -375,7 +419,8 @@ def erhs():
     choices["historical"] = _choose(previous)
     # The price-only comparison uses exactly the same earlier quotes
     # with HCD's own unit penalties. Freeze both sets of choices.
-    calibration = race._district_errors(early_hcd[list(GRID)], ref, villages)
+    early_public = _public_prices(train, villages, early_hcd)
+    calibration = race._district_errors(early_public, ref, villages)
     frozen = dict(choices, historical=_choose(calibration))
     print("Frozen for", last, choices)
     print("Frozen with HCD unit penalties", frozen)
@@ -393,7 +438,14 @@ def erhs():
     all_public, hcd, _ = _matched_hcd(food, geo)
     public = period(all_public, [last])
     early_units, _ = _erhs_spatial(food, geo, validate=False, specs=early_specs)
+    actual = _public_prices(food, geo, hcd, frozen["historical"])
     ref = quotes([last])
+    comparison = period(hcd[["free", "country"]].join(actual), [last]).rename(
+        columns={"country": "flat"})
+    _external("Public spatial HCD, last round", comparison, ref, current_geo)
+    all_districts = _external("Public spatial HCD, all districts",
+                              comparison.drop(columns="free"), ref, current_geo)
+    _sensitivity(all_districts)
     for label, frame in [("HCD unit choices", hcd), ("earlier unit choices", early_units)]:
         current_fit = period(frame, [last])
         pooled = _selected(current_fit, frozen)
@@ -496,11 +548,73 @@ def uganda():
     _uganda_split(ea, ug._folds(ea, race.SEEDS.start, group="ea"))
 
 
+def _niger_errors(food, sales, reference, year, gap, schedules):
+    """Hold unit penalties fixed. Use each source at its own native grain."""
+    from bench.research import metrology_sales as trial
+
+    # Use the full native quote frame, including areas that report no
+    # purchases of this product. Only the keys enter price_targets.
+    cells = reference.dropna(subset=["native"]).reset_index()
+    request = cells[["Region"]].assign(
+        country="Niger", t=year, period=year, market=cells.Region + "/" + cells.Rural,
+        good=cells.j, form="as_reported", stage="retail", currency="XOF", unit="kg", lot=1.)
+    predictions = {name: {} for name in ("price", "mass", "native")}
+    for label, schedule in schedules.items():
+        fit = trial._fit(food, sales, gap, penalties=[(None, None)], price_penalties=schedule,
+                         price_targets=request if schedule is not None else None)
+        for column, values in zip(predictions.values(), trial._retail(fit, year)):
+            column[label] = values
+    frames = {k: pd.DataFrame(table, dtype=float) for k, table in predictions.items()}
+    return {k: race._tiya_errors(frames, reference, k) for k in frames}
+
+
+def niger():
+    """Validate spatial prices against later, separately weighed market lots."""
+    from bench.research import metrology_sales as trial
+
+    # Two levels below country. Truncate the ERHS grid and remove duplicates.
+    grid = dict(country=GRID["country"][:2], region=GRID["region"][:2],
+                area4=GRID["district4"][:2], area32=GRID["district32"][:2],
+                strong=GRID["local128"][:2])
+    food, sales, _ = trial._inputs()
+    first, last = race.NIGER_WAVES
+    buyers = food.xs(first, level="t", drop_level=False)
+    sellers = sales.xs(first, level="t", drop_level=False)
+    old = trial._earlier().dropna(subset=["native"])
+    methods = {"buyers": None, "joint": "constant"}
+    choices = {}
+    for method, gap in methods.items():
+        early = _niger_errors(buyers, sellers, old, first, gap, grid)
+        # The earlier round alone cannot identify a kg scale here.
+        _show("Earlier community prices per whole tiya, " + method, early["native"])
+        observed = buyers.reset_index()[race.STRATUM]
+        if gap is not None:
+            crops = sellers.reset_index().rename(columns={"crop": "j"})
+            observed = pd.concat([observed, crops[race.STRATUM]])
+        seen = early["native"].index.isin(pd.MultiIndex.from_frame(observed))
+        _show("Earlier quotes in observed product areas, " + method, early["native"][seen])
+        choices[method] = grid[_choose(early["native"])]
+    print("Price penalties fixed from earlier quotes", choices)
+
+    lots = trial._reference(food, race._niger_markets())
+    results = {}
+    for method, gap in methods.items():
+        schedules = dict(free=None, country=grid["country"],
+                         historical=choices[method], tuned=list(grid.values()))
+        results[method] = _niger_errors(food, sales, lots, last, gap, schedules)
+    for name in ("price", "mass", "native"):
+        errors = pd.concat({k: e[name] for k, e in results.items()}, axis=1)
+        _show("Niger, later market lots, " + name, errors)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("study", choices=("uganda", "erhs", "both"), nargs="?", default="both")
+    parser.add_argument("study", choices=("uganda", "erhs", "both", "niger"),
+                        nargs="?", default="both")
     args = parser.parse_args()
     if args.study in ("erhs", "both"):
         erhs()
     if args.study in ("uganda", "both"):
         uganda()
+    if args.study == "niger":
+        niger()
