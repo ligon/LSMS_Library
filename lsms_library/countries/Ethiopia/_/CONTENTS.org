@@ -7114,7 +7114,7 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   the section 12 donors; with them, 164 uses of a crop never sold remain.  Ethiopia has no crop state, so the
   state-conversion ruling (Q3) does not apply.
 - *Gross output: not yet built* (ruling Q8-5, @ligon 2026-12-22, reopened the same day to
-  design a partial check, as new work in a residual issue of GH #2015).
+  design a partial check, as new work in GH #2298, a residual issue of GH #2015).
   =gross_output_check= returns no Ethiopia rows and a structured record in
   =attrs['crop_gross_output_not_built']= (=built= False, =status= "not yet built", the
   ruling and the issue), with a =GrossOutputNotBuiltWarning=.  It does not raise.  The

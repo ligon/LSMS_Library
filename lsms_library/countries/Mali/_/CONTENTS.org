@@ -863,6 +863,68 @@ variable:
 The 2017-18 wave may also predate the EHCVM template; check its
 wave-level =data_info.yml= for the applicable variable name.
 
+* farm_participation 2021-22: the 16A.00 gate, on the YAML path (GH #2211, 2026-12-21; ruling 2026-12-22)
+
+*Why the YAML path.*  Mali's =_/Makefile= has no generic =%.parquet= rule, so a wave script
+needs a rule of its own, and the Makefile is pinned by operational digest
+(=country._MALI_CROP_MAKE_DIGEST= and the =Independent Wave Leaves= =make:= line).  An
+unrenewed edit turns off the reviewed plot leaves and crop month; renewing the constant moves
+every build fingerprint in the corpus (measured 2026-12-21: 562 of 562 table hashes).  The
+table was first built as a wave script (commit =d77c649fb=, branch
+=sweep/agw-participation-note-20261221=) and withdrawn at =b08d6f0ee=.  The maintainer ruled
+option (d) on 2026-12-22 (ledger =sweep-agw-participation-20261221=, section 6, Q10): no
+Makefile.  =2021-22/_/data_info.yml= stacks two files, the cover =s00_me_mli2021= (its
+=s00q08=) and the parcel roster =s16a_me_mli2021= (its =s16aq00=), as a =file:= list, not a
+=dfs:= merge; =2021-22/_/mapping.py:farm_participation= splits the rows by file and calls the
+shared builder.  The Makefile, its digest pins and =data_scheme.yml='s =materialize= are
+untouched: the table has no =materialize: make=.
+
+*What the YAML route has to respect.*
+- *The household id is the raw =EHCVM21_= id (GH #1494, entry of 2026-11-08).*  The entry
+  reads =i: [grappe, menage]= through the wave's own =i= formatter (=mali.ehcvm21_i=), the
+  one every 2021-22 table uses, so every row carries =EHCVM21_<grappe><menage>=; the hook does
+  not walk it, and the framework applies =updated_ids= once.  The wave parquet's ids equal the
+  withdrawn script's, row for row.
+- *Under a file list, a column a file lacks arrives NaN* (=missing_ok=), so blanks do not say
+  which file a row came from, and a mis-named column would arrive NaN instead of raising.  A
+  constant per file marks each row (=_fp_file=, from =_fp_cover_row= / =_fp_screen_row=, the
+  Burkina Faso 2014 =visit_p1= pattern), and the hook refuses a row from no known file, a
+  file with no rows, either file's column on the other's rows, a blank =s00q08= on a cover
+  row, an =s16aq00= blank on every =s16a= row, and a row of another wave
+  (=tests/test_farm_participation.py::TestMaliYamlRoute=; 9 mutants, all killed).
+- *Codes, not labels* (=converted_categoricals: false=); the builder reads 16A.00's value
+  labels itself.  The YAML read decodes missing codes, which the script's native read did not:
+  no tier-A or tier-B entry names =s00q08= or =s16aq00=, so no value moves, but the served
+  frame now carries =attrs['missing_codes']= (48 tier-A cells, =GPS__Latitude= /
+  =GPS__Longitude= of =s00=, a file the call reads) and the wave parquet an
+  =lsms_missing_code_audit=.
+
+*Measured* (cold, private root, step =agwp-m1=, 2026-12-22): the served frame and the wave
+parquet equal the withdrawn build's (=agwp-b2=) on the index and every column, by both the
+default and the =make= backend.  Moves Mali's hashes only: 24 of 561 tables (+1 added) and 96
+waves (+4 added); an edit to the builder now moves Mali too (its =2021-22/_/mapping.py=
+imports it), with Malawi and Burkina Faso.
+
+*What is served.*  =farm_participation= (design and rulings:
+=SkunkWorks/farm_participation.org=) has one row per household for 16A.00 ("Au moins 1 mbr MEN cultive terres, au cours campagne
+hivernale 2021/22?"): =activity= =crops=, =reference= =campaign=, =instrument= =plot-roster=,
+=Season= 2021/22, from =s16a_me_mli2021=, =i= the raw =EHCVM21_= id (=mali.ehcvm21_i=, GH
+#1494), walked by the framework.  Cold build: 2,857
+Yes, 3,286 No (the explicit No of the table PR #2233 adds to this file for GH #2186: commit
+=e92cd6f77=, merged with PR #2233 as =32b947f76=), 6,143 households, each with a =v=.  Every interviewed cover household (=s00q08= 1 or 2; none
+is 3) has an =s16a= row, so none is =unobserved= and the spine has no household outside the
+cover (=_/farm_participation_spine.json=, asserted by the hook).  =not_interviewed= counts
+released non-interviews only (ruling Q5, 2026-12-22): none here.
+
+*Idiosyncrasies.*
+- 16A.00 heads the parcel roster, so it repeats on every =s16a= row; no household gives two
+  codes (a second would be served =conflict=).
+- *2021-22 releases no 17.00* (livestock): =s17= holds per-species rows only, reaching 3,467 of
+  the 6,143 households, so a household absent from it is not a No.  The wave holds no =s18_1=
+  (fishing), and no fishing row is served (ruling Q7 (a), 2026-12-22).  Stage 1 serves the
+  cultivation gate only (ruling 11; 2014-15, 2017-18, 2018-19, livestock and fishing are
+  stage 2).
+
 * plot_features (GH #167)
 
 Mali is the EHCVM reference implementation for =plot_features=; the
@@ -970,9 +1032,11 @@ Sue (AgW docs owner).  Documentation only; no served value changes.
 of the household cultivated land in the rainy-season campaign.  It sits in
 the plot roster, so a household has an answer only if it has a 16A row.
 =plot_features=, =plot_labor= and =plot_inputs= read 16A rows; no table
-serves the gate itself (=rg -i s16aq00= over =lsms_library/= at
-=5b50bfdea=).  The same table, for the three countries that share the
-instrument:
+served the gate itself when this was written (=rg -i s16aq00= over
+=lsms_library/= at =5b50bfdea=).  Since 2026-12-22 =farm_participation=
+(PR #2267, GH #2211) serves 16A.00 for 2021-22 (entry "farm_participation
+2021-22" above); 2018-19's =s16Aq00= is still served by no table.  The same
+table, for the three countries that share the instrument:
 
 Counted on 2026-12-21 from the raw =s16a_me_*= and =s00_me_*= files on
 =(grappe, menage)=, one answer per household (no household gives two);
@@ -1040,7 +1104,8 @@ Rule: a household with no 16A row has NO answer.  It is not =Non=, not a
 non-cultivator and not ineligible, and a missing plot record never says
 it did not cultivate.  A participation feature (the household-participation
 packet, GH #2211) must keep unobserved, explicit No, Oui and conflicting
-reports distinct.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+reports distinct; =farm_participation= (PR #2267) does, as =unobserved=, =no=, =yes= and
+=conflict=.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * Prices: what each price table actually measures (five-source sweep, 2026-09-08)
 
@@ -6276,8 +6341,9 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   cell, per-kilogram ones included.  A =contradicts-gate= use is neither valued nor a donor
   (none in this wave).  In the gross-output check, a =blank= or =contradicts-gate= use leaves
   the totals NA, as a coded one does.  The check covers this country.  Ethiopia's is not yet
-  built (ruling Q8-5, reopened 2026-12-22; a residual issue of GH #2015): no Ethiopian wave
-  asks, per household and crop, whether the harvest is finished, as =s16cq11= does here.
+  built (ruling Q8-5, reopened 2026-12-22; GH #2298, a residual issue of GH #2015): no
+  Ethiopian wave asks, per household and crop, whether the harvest is finished, as =s16cq11=
+  does here.
 - *Shipped factors* (ruling Q8-1): Mali ships no conversion table, and a
   =crop_disposition(valuation=..., shipped_factors=...)= call uses only a table the caller
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali

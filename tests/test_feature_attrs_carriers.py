@@ -66,13 +66,14 @@ class TestTheRegistry:
         # item 1 (ruling R15 (a)); `missing_codes` for GH #1983;
         # `crop_disposition_valuation` (GH #2015 stage 2) and
         # `crop_disposition_uses` (GH #2264); `consumption_harmonised` for
-        # GH #2212.
+        # GH #2212; `farm_participation` for GH #2211.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
              "coordinates_withheld", "labels_ambiguous", "iu_coverage",
              "missing_codes", "crop_disposition_valuation",
-             "crop_disposition_uses", "consumption_harmonised"]
+             "crop_disposition_uses", "consumption_harmonised",
+             "farm_participation"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -100,6 +101,8 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[10].per_country
         assert F._ATTRS_CARRIERS[11].keys == ("missing_codes",)
         assert not F._ATTRS_CARRIERS[11].per_country
+        assert F._ATTRS_CARRIERS[15].keys == ("farm_participation",)
+        assert not F._ATTRS_CARRIERS[15].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -113,7 +116,8 @@ class TestTheRegistry:
             S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback",
             "coordinates_withheld", "labels_ambiguous", "iu_coverage",
             "missing_codes", "crop_disposition_valuation",
-            "crop_disposition_uses", "consumption_harmonised"}
+            "crop_disposition_uses", "consumption_harmonised",
+            "farm_participation"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -137,7 +141,9 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[10],
                                 sys.modules["lsms_library.metrology._food"].merge_iu_coverage),
                                (F._ATTRS_CARRIERS[11],
-                                sys.modules["lsms_library.missing_codes"].merge_attrs)):
+                                sys.modules["lsms_library.missing_codes"].merge_attrs),
+                               (F._ATTRS_CARRIERS[15],
+                                sys.modules["lsms_library.farm_participation"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"

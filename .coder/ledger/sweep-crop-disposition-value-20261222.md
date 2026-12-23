@@ -1567,6 +1567,8 @@ Build:
 
 ### Residual issue draft (Tier C; not filed; the coordinator files it after approval)
 
+[Filed by the coordinator as GH #2298, 2026-12-22, from this draft as corrected in §12.]
+
 **Title:** Ethiopia crop_disposition: design a partial gross-output check (Q8-5 reopened)
 
 **Body:**
@@ -1708,8 +1710,9 @@ nothing on the crop_disposition path.
   source names the key.
 - **B2.**  `GROSS_OUTPUT_NOT_BUILT` (`'crop_gross_output_not_built'`,
   `GrossOutputNotBuiltWarning`, `_not_built_record`): `built` False, `status` "not yet
-  built", `ruling` "Q8-5, reopened (@ligon 2026-12-22)", `issue` "residual issue of GH #2015,
-  to be filed", reasons `consumption_share_only` (W1), `planned_uses` (W2, W3),
+  built", `ruling` "Q8-5, reopened (@ligon 2026-12-22)", `issue` "GH #2298 (a residual issue
+  of GH #2015)" (at `81ce39e55`, before #2298 was filed: "residual issue of GH #2015, to be
+  filed"), reasons `consumption_share_only` (W1), `planned_uses` (W2, W3),
   `no_household_crop_finished_question` (all).  Same behaviour as before.  Text fixed in the
   module and function docstrings, `data_info.yml`'s `harvest_finished` note, and the three
   CONTENTS.org files.
@@ -1827,7 +1830,8 @@ And in the `scope` row, append to the upper tail "; `crop_disposition.Quantity`,
 
 ### Still open, not this lane's
 
-- The residual issue (Ethiopia's partial check): draft in §11, corrected, unfiled.
+- The residual issue (Ethiopia's partial check): filed by the coordinator as GH #2298 from
+  §11's corrected draft; the record, the docstrings and the CONTENTS files cite it.
 - CLAUDE.md: the Site Q row above, and the stale Ethiopia District sentence (above).
 
 ### Draft PR body (unposted; revised after review `889c06b8`, at `81ce39e55`+)
@@ -1837,13 +1841,16 @@ Title: crop_disposition: value every use at its own sale prices, check gross out
 Resolves #2015, #2263, #2264.
 
 Stage 1 (#2237, the uses exposed) merged as `e697fc21f`.  This branch carries GitHub
-development `ff07199b9` (through #2283 and #2271; `dec18ef52` brought #2261, #2268, #2248,
-#2262 and #2269).  It reads #2261's price-implied rung and catch-all units by name.  The #2262 merge kept both sides: the table method takes
-`shipped_factors=` and `harmonised=`, and `_ATTRS_CARRIERS` holds all 15 carriers.  Ledger:
+development `6b872f074` (through #2267 and #2270; `dec18ef52` brought #2261, #2268, #2248,
+#2262 and #2269).  It reads #2261's price-implied rung and catch-all units by name.  The
+#2262 merge kept both sides: the table method takes `shipped_factors=` and `harmonised=`.
+The #2267 merge kept both sides too: `_ATTRS_CARRIERS` holds all 16 carriers
+(`farm_participation` after this PR's two), and Mali 2021-22's `mapping.py` holds both the
+harvest flags and `farm_participation`.  Ledger:
 `.coder/ledger/sweep-crop-disposition-value-20261222.md`: §6 design, §7 first build, §8
 rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied kilograms,
 §10 the `dec18ef52` merge and Ethiopia W5's sales, §11 review `889c06b8`, §12 its build and
-the `ff07199b9` merge.
+the `ff07199b9` and `6b872f074` merges.
 
 **Rulings** (@ligon, 2026-12-22):
 - Q1 (a): opt-in `crop_disposition(valuation='sale_price')`, at read time, on `Country` and
@@ -1864,7 +1871,7 @@ the `ff07199b9` merge.
   - Q8-3: W2/W3 planned uses are valued as recorded.
   - Q8-4: section 12 sales donate in W1-W3.
   - Q8-5: `gross_output_check` covers Mali and Burkina.  Reopened the same day: Ethiopia's
-    check is not yet built, and a residual issue of #2015 carries the design.
+    check is not yet built, and #2298, a residual issue of #2015, carries the design.
 - Accepted as built:
   - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
   - a `contradicts-gate` use is neither valued nor a donor;
@@ -2079,7 +2086,7 @@ totals NA.
 - **Ethiopia's check is not yet built (Q8-5, reopened 2026-12-22).**  The check returns no
   Ethiopia rows, warns `GrossOutputNotBuiltWarning` and records in
   `attrs['crop_gross_output_not_built']` `built: False`, the ruling, the residual issue
-  and what each wave records:
+  (#2298) and what each wave records:
   - `consumption_share_only` (W1): consumption is asked only as a share of the crop
     (section 11 Q22, `ph_s11q22_a`, 8,598 answers on 9,226 lines), not a quantity;
   - `planned_uses` (W2, W3): the uses are what "was (or will be)" used;
@@ -2240,7 +2247,7 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
    below `shipped` and `metric`.  Open for review: the 3,157 already-valued rows that change rung (1,951 change value)
    because price-implied kilograms open the per-kilogram rungs.
 5. **Ruled (Q8-5), built (§9), reopened (§11, §12):** Ethiopia's check is reported "not yet
-   built"; the residual issue draft is in §11, unfiled (the coordinator takes it to the
+   built"; the residual issue, drafted in §11, is filed as #2298 (the coordinator took it to the
    maintainer).
 6. **Ruled (accepted as built, 2026-12-22):** the thin rungs' order, `contradicts-gate`
    neither valued nor a donor, and `blank` / `contradicts-gate` leaving gross totals NA.

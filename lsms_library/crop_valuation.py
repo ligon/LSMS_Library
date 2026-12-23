@@ -82,7 +82,7 @@ household-crop, puts each in #2015's population from the served
 ``harvest_finished`` / ``harvest_recorded`` flags, and reports the unvalued
 remainder.  It changes nothing.  It covers Mali and Burkina Faso.  Ethiopia's
 check is not yet built (ruling Q8-5, reopened 2026-12-22: a partial check is
-new work, a residual issue of GH #2015); it is reported, with what each wave
+new work, GH #2298, a residual issue of GH #2015); it is reported, with what each wave
 records, in a structured record (:data:`GROSS_OUTPUT_NOT_BUILT`).
 """
 from __future__ import annotations
@@ -1245,7 +1245,7 @@ GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 #: Countries whose gross-output check is not yet built, and why.  The check is
 #: #2015's: do the uses add up to the harvest?  Ruling Q8-5 first called
 #: Ethiopia's not applicable; the maintainer reopened it on 2026-12-22 to
-#: design a partial check, as new work (a residual issue of GH #2015).  Each
+#: design a partial check, as new work (GH #2298, a residual issue of GH #2015).  Each
 #: reason states what the survey records; ``waves`` are those it holds for.
 #: The counts are review 889c06b8's, re-read in this lane (step ``cdb-s7-chk``).
 #: :func:`gross_output_check` returns these as a structured record, not an
@@ -1253,7 +1253,7 @@ GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
         'ruling': 'Q8-5, reopened (@ligon 2026-12-22)',
-        'issue': 'residual issue of GH #2015, to be filed',
+        'issue': 'GH #2298 (a residual issue of GH #2015)',
         'reasons': (
             {'code': 'consumption_share_only', 'waves': ('2011-12',),
              'text': 'W1 (2011-12) records household consumption only as a share '

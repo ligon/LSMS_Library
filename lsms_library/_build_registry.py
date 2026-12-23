@@ -333,6 +333,15 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.coping.position_columns",
     "lsms_library.coping._wave_of_rows",
     "lsms_library.coping._is_missing",
+    # farm_participation's read side (GH #2211): attrs counts only, called from
+    # _finalize_result and feature._ATTRS_CARRIERS.  The BUILD side of the
+    # module (build, read_screen, ...) is not listed: the wave scripts import
+    # it, so its closure is in those countries' framework fingerprints.
+    "lsms_library.farm_participation.attach_attrs",
+    "lsms_library.farm_participation.merge_attrs",
+    "lsms_library.farm_participation.disagreements",
+    "lsms_library.farm_participation.load_spine",
+    "lsms_library.farm_participation._load_spine",
     # The cluster-identity warning (sampling, GH #942): the same argument.
     # Reads `sampling.yml` and the frame's `t`/`v`, warns, and returns its
     # input unchanged.  Reached only from the excluded `_finalize_result`

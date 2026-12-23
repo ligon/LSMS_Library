@@ -5,17 +5,17 @@ Logical Table Waves:
   household_geovariables: ['2008-09', '2010-11', '2012-13']
   plot_geovariables: ['2008-09', '2010-11', '2012-13']
 
-# The ordinary crop route has one reviewed Python recipe per modern
-# physical Wave. The shared 2008-15 folder does not produce this table.
+# The ordinary crop route has one reviewed Python recipe per physical Wave.
+# GH #2097: the shared 2008-15 folder produces crop_production too (one
+# script, four rounds), so all three leaves are owned and pinned, with no
+# absent alias and no old-answer compiler (as plot_features).
 Independent Wave Leaves:
   crop_production:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
-    old_answer_compiler: "21016e761d123c3388abfab8c90a41aafdf781059784ea97fb8365bf71d4c546"
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "c2cbd8cad4b4e1e2e2fb233e83eb99295a12d61c0b7ce38e7f97f78f7387ac14"
-      "2020-21": "08532d5bbe473aaca432845f0062a0e0bd2b68e14ce5b3ab6ca4b7ce09b53f29"
+      "2008-15": "2a4888ddde891da9c25f05b043c74bc7325e9064bd037dc11b12b84dd7255b6d"
+      "2019-20": "3f7c896377b02ea73ecbd22e84ac12ade96c22e06818548f1d267b7e90247e1e"
+      "2020-21": "621df44758796e954ffb6afe2117d1f0c8a76e8e7febe45d9a6cf9af9c9c9efa"
   # GH #1831: only the two modern leaves produce livestock. A reviewed
   # no-producer UPD alias is neutral only alongside an owned positive leaf.
   livestock:
@@ -48,8 +48,8 @@ Independent Wave Leaves:
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
       "2008-15": "f901e8614613a016fe1f283c74cdd40363565af3a845c45f4ad62d10fdc8c1c0"
-      "2019-20": "f0834d9e2adf1754e384f8392c055802c413acebaa33bb5a919ea2c07b9dce05"
-      "2020-21": "a170bb148a6d56d0c4ca1a57c683ec575dcabae2f3c2e78af5619c39752f7324"
+      "2019-20": "a06ffceb020316214c0d4492723a3cb0c7e18ee94feb54b5dadb1a9b355bd3dd"
+      "2020-21": "7080b6a738f3d9af97221a4d93d544992969d25543da19d8ce43a76c968e6560"
 
 Data Scheme:
   sample:
@@ -271,16 +271,21 @@ Data Scheme:
 
   crop_production:
     # Item-level crop harvest (parity-loop GAP 1) at the native grain
-    # (t, i, plot_id, j, production_obs) -- one row per crop CODE recorded on
-    # a plot in one harvest module.  Stacks three harvest modules per wave:
-    # AG_SEC_4A (seasonal/annual), AG_SEC_6A (perennial fruit), AG_SEC_6B
-    # (perennial non-fruit/cash trees); reported sales, recorded per (hhid, crop
-    # code), each sale module to the harvest module it asks about (5A -> 4A,
-    # 7A -> 6A, 7B -> 6B): on the code's single plot of that module, keyed
-    # hh-crop-sale-single-row, and otherwise on ONE plot_id = 'Farm-level' row with
-    # no harvest Quantity and production_obs = 'reported:<sale module>:<crop code>'
-    # (GH #1457, _hh_crop_sales.py).  EXCLUDE plot_id == 'Farm-level' for plot-grain
-    # work; KEEP it for household or crop totals.
+    # (t, i, plot_id, j, season, production_obs) -- one row per crop CODE
+    # recorded on a plot in one harvest section.  Stacks four harvest sections
+    # per wave: AG_SEC_4A (long rains), 4B (short rains), 6A (fruit trees) and
+    # 6B (other permanent crops); `season` is `long rains`, `short rains` or
+    # `annual` (6A/6B, a 12-month recall), from the section, never from label
+    # text (GH #2097, ruling S2-Q1, #2107).  Reported sales, recorded per
+    # (hhid, crop code), each sale section to the harvest section it asks
+    # about (5A -> 4A, 5B -> 4B, 7A -> 6A, 7B -> 6B): on the code's single
+    # record of that section, keyed hh-crop-sale-single-row, and otherwise on
+    # ONE plot_id = 'Farm-level' row per sale record, with no harvest Quantity
+    # and production_obs = 'reported:<sale section>:<crop code>' (GH #1457).
+    # The original NPS releases repeat a (household, plot, section, code)
+    # record; every occurrence keeps its row, suffixed `/row:<n>` (GH #1198
+    # grammar).  EXCLUDE plot_id == 'Farm-level' for plot-grain work; KEEP it
+    # for household or crop totals.
     #   production_obs : the canonical native-observation coordinate
     #           (lsms_library/data_info.yml, GH #1198), here
     #           'reported:<module>:<crop code>' (e.g. 'reported:6B:34').  GH
@@ -296,16 +301,17 @@ Data Scheme:
     # (Maize (grain), Rice (paddy), Pulses, ...) so crop_production.j joins
     # food_acquired.j; new labels only for non-food crops (Cotton, Sisal,
     # Coffee & Cocoa via the food label, Tobacco, ...).  u='kg' (every NPS
-    # harvest variable is recorded in kilograms).  Only 2019-20 and 2020-21
-    # are built.  2008-15 is deferred (same as plot_features): the agriculture
-    # sections of its four rounds are held under 2008-15/Data/NPS-R1..R4/ but
-    # not wired.  STORES REPORTED VALUES ONLY -- harvest_kg sums,
+    # harvest variable is recorded in kilograms).  2008-15/_/crop_production.py
+    # builds the four rounds from the original releases (WB 76, 1050, 2252,
+    # 2862, with the Extended sample from 3455; tanzania_nps_crops.py);
+    # 2019-20 and 2020-21 build their own.  STORES REPORTED VALUES ONLY,
+    # except the registered derivations in derivations.yml -- harvest_kg sums,
     # yield_kg, main_crop and value-shares are transformations over these
     # rows, NOT columns here.
     # planting_month is part of the GAP-1 schema but is NOT recorded by the
     # NPS instrument (WB cleaning code: "planting month (absent)"), so it is
     # omitted rather than carried all-null.
-    index: (t, i, plot_id, j, production_obs)
+    index: (t, i, plot_id, j, season, production_obs)
     Quantity: float
     u: str
     Quantity_sold: float
@@ -318,6 +324,10 @@ Data Scheme:
     harvest_month: float
     intercropped: bool
     perennial: bool
+    # Catalogue number and member of the harvest record, `+` the sale
+    # record's where a sale is served on the row: keeps the 2014-15 Refresh
+    # (2862) and Extended (3455) samples apart under one `t`.
+    SourceMember: str
     materialize: make
 
   plot_inputs:
