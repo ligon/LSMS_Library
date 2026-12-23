@@ -8,8 +8,13 @@
 ## Status (2026-12-23, PR #2328, after review 97cc294b)
 
 Branch `sweep/missing-code-followup-20261222` = PR #2328, with GitHub
-development `ae2415eb1` merged (`500c59ee0`; before it `48f00fa28` at
-`e225c1110` and `1ab8d3a92` at `6c669c0b7`).  Every commit is published to the mirror origin.  The gitnexus
+development `fcdb1c114` merged (`9b2ba645a`, after review eaaa6774's text
+corrections in `8df6690b9`; before it `ae2415eb1` at `500c59ee0`,
+`48f00fa28` at `e225c1110` and `1ab8d3a92` at `6c669c0b7`).  `fcdb1c114`
+holds the #2300 fix and #2331, which also re-pins
+`tests/fixtures/uganda_baseline.json` (it adds the `household_geovariables`
+and `household_rainfall` entries); this branch lands second, so the merged
+fixture is checked against a cold Uganda build of the merged head (§7).  Every commit is published to the mirror origin.  The gitnexus
 MCP server did not connect (CONNECTION_CLOSED); `rg`, `git` and `gh`
 (read-only) stood in.  Review 97cc294b passed everything but the seed text;
 the maintainer's 2026-12-23 ruling (§6) is built in `a14fc5d21`, pinned and
