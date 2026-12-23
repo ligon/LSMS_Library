@@ -2322,11 +2322,12 @@ def _not_carried_inputs(current, links, gates):
 def inputs_unchanged_parcel_not_carried(wave):
     """The 2018-19 parcels left without an area, with the reason for each.
 
-    One row per keyed parcel, indexed ``(t, i, plot_id)`` as served: the raw
+    One row per parcel, indexed ``(t, i, plot_id)`` as served: the raw
     AGSEC2A/2B household, parcel, size-change and (blank) area columns as
     stored, ``_source`` naming the file, the household's ``GSEC1.t0_hhid``, and
     ``reason``, the first condition its household failed
-    (:data:`PLOT_CARRY_GATES`).  Counting the distinct households by ``reason``
+    (:data:`PLOT_CARRY_GATES`).  Two more rows than are keyed: two parcels with
+    no answer in any served column, whose empty rows the library does not serve.  Counting the distinct households by ``reason``
     gives the partition of refused households.
     """
     current, links, _, gates = _held_unchanged_carry(wave)
@@ -2343,7 +2344,8 @@ def unchanged_household_carry(served, current, read_links, read_parent):
     unchanged parcels keep their rows with ``Area`` NA, so the total is counted
     once.  In a household that carries nothing, an unchanged parcel with no area
     is keyed :data:`_PLOT_NOT_CARRIED_KEY` (:func:`unchanged_parcels_not_carried`);
-    its ``Area`` stays NA.  ``attrs['unchanged_household_carry']`` counts every
+    its ``Area`` stays NA.  A parcel with no answer at all is not keyed, because
+    the library does not serve its empty row.  ``attrs['unchanged_household_carry']`` counts every
     household with an unchanged parcel by its gate, and those keyed parcels; an
     :class:`UnchangedCarryWarning` says both.  With no unchanged parcel,
     *served* is returned as it is.
@@ -2371,11 +2373,15 @@ def unchanged_household_carry(served, current, read_links, read_parent):
     if keyed.sum() != parcels_left or out.loc[keyed, 'Area'].notna().any():
         raise ValueError(f'Uganda {_PLOT_CARRY_WAVE}: the unchanged parcels left without '
                          f'an area are not the served rows with Area NA')
-    out = _add_derivation(out, keyed, _PLOT_NOT_CARRIED_KEY)
+    # A parcel with no answer in any column is dropped by _finalize_result.  The key
+    # would make its row non-empty and so serve it: a new plot in nb_plots.  Not keyed.
+    answered = out.drop(columns='Derivation').notna().any(axis=1).to_numpy()
+    out = _add_derivation(out, keyed & answered, _PLOT_NOT_CARRIED_KEY)
     report = {
         'households_with_unchanged_parcel': int(len(gates)),
         'unchanged_parcels': int(len(unchanged)),
         'unchanged_parcels_left_na': parcels_left,
+        'unchanged_parcels_left_na_no_answer': int((keyed & ~answered).sum()),
         'carried': int(counts.get('carried', 0)),
         'carried_parcels_2015_16': int(len(parcels)),
         'carried_ha': float(area.sum()),

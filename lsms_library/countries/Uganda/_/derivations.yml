@@ -732,6 +732,8 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
     2015-16 parcels: it fails a condition of
     Uganda::plot_features::unchanged-household-carry.  So the parcel has an area, and the
     library does not know it.  2,014 of the 3,662 unchanged parcels, in 1,029 households.
+    The key is on 2,012 of them.  The other two, both of one household, have no answer in
+    any served column; the library drops such an empty row, and a key would bring it back.
     The inputs give each parcel's reason, the first condition its household failed:
     no_tracking_key (GSEC1.t0_hhid blank), parent_has_no_parcels (no AGSEC2A or AGSEC2B
     parcel in 2015-16), parent_shared (another 2018-19 household names the same one),
@@ -758,7 +760,7 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
         Maintainer ruling 2026-12-20, G11: unlinked parcels stay NA and are counted in a
         warning and attrs (.coder/ledger/sweep-uganda-u15-20261220.md).
   validated_against: >-
-    The key is on exactly the inputs' parcels, none with an Area; the reasons partition
-    them (tests/test_gh2126_uganda_unchanged_carry.py).
+    The key is on exactly the inputs' parcels that are served, none with an Area; the
+    reasons partition the inputs (tests/test_gh2126_uganda_unchanged_carry.py).
   contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
   since: '2026-12-22'
