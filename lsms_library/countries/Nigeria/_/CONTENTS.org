@@ -7075,24 +7075,33 @@ sales get no price at all, not even a price per reported unit.  Of the eight
 countries fitted, Uganda is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).  Nothing served changes.
 Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
-* household_roster keeps people who have left, and has no age for them (GH #2023, 2026-12-23)
+* household_roster in 2012-13 and 2015-16 keeps people who have left, mostly with no age (GH #2023, 2026-12-23)
 
-From wave 2 the roster lists the previous wave's members and asks "Is [NAME] still a member of this
-household?" (=s1q4= post-planting, =s1q4a= post-harvest).  The form sends a No past the age question, so a
-leaver's age is blank.  The served roster keeps these people, and has no residence column that says who left.
+In these two waves the roster lists the previous visit's members, asks whether each is still a member, and
+the served roster keeps those who are not.  Raw files, people with a blank age by that answer:
 
-| round | blank age | of whom "No, not a member" |
-|--------+-----------+---------------------------|
-| 2012Q3 | 2,662 | 2,168 |
-| 2015Q3 | 5,268 | 5,268 |
-| 2016Q1 | 6,651 | 6,651 |
+| round  | question | blank age |    No |  Yes | unanswered |
+|--------+----------+-----------+-------+------+------------|
+| 2012Q3 | =s1q4=   |     2,664 | 2,168 |  494 |          2 |
+| 2013Q1 | =s1q14=  |     1,073 | 1,054 |    5 |         14 |
+| 2015Q3 | =s1q4=   |     5,268 | 5,268 |    0 |          0 |
+| 2016Q1 | =s1q4a=  |     6,651 | 6,651 |    0 |          0 |
 
-(Raw files =sect1_plantingw2=, =sect1_plantingw3=, =sect1_harvestw3=.  In both 2015-16 files nobody with a
-Yes has a blank age; in 2012Q3, 494 do.)
+(=sect1_plantingw2=, =sect1_harvestw2=, =sect1_plantingw3=, =sect1_harvestw3=.  =s1q4= is the age in the two
+post-harvest files.)
 
-=household_characteristics= leaves out anybody with no age, so these leavers are not counted in the household,
-which is right.  =UnknownAgeWarning= counts them all the same: it cannot tell a leaver from a resident whose
-age is missing.  Do not fill the blank ages: it would count people who have left as members.
+- *2012-13*: the answer is served as =in_housing= (Yes/No; from =s1q4= in 2012Q3 and =s1q14= in 2013Q1).  The
+  residence filter of =household_characteristics= does not read it.  A No does not always mean a blank age:
+  47 people with a No have an age in 2012Q3, and 1,863 in 2013Q1, where the question comes after the age.
+- *2015-16*: everybody with a No has a blank age and nobody with a Yes does.  The answer is not served, so
+  nothing in the served roster says who left.
+- *2018-19 and 2023-24 do not keep these people.*  Their sex, relationship and age are all blank, and the
+  wave scripts drop such rows with =dropna(how='all')=: 2,739 raw rows in 2018Q3 (=s1q4=), 3,780 in 2019Q1
+  (=s1q4a=), 4,588 in 2023Q3 and 2,594 in 2024Q1 (=s1q4= in both).  All of them answered No.
+
+=household_characteristics= leaves out anybody with no age, so a leaver without one is not counted in the
+household, which is right.  =UnknownAgeWarning= counts them all the same: it cannot tell a leaver from a
+resident whose age is missing.  Do not fill a leaver's blank age: it would count that person as a member.
 
 * 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension decides (GH #2210)
 

@@ -12056,9 +12056,9 @@ class Country:
                             derived = self._add_market_index(derived, column=market, table=name)
                         # GH #2023: outside the except too, so the strict
                         # lever's refusal is never read as a failed build.
-                        # stacklevel 6: past the two decorators, at the caller.
+                        # stacklevel 5: past the two decorators, at the user's line.
                         return report_unknown_ages(derived, ages, country=self.name,
-                                                   stacklevel=6)
+                                                   stacklevel=5)
 
                 # The selection is carried to _finalize_result out of band (see
                 # _LABEL_SELECTION): _aggregate_wave_data is @build_transform()-

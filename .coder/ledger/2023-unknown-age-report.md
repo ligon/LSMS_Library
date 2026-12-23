@@ -36,7 +36,8 @@ is left out.
   the same lists. Whichever lands second keeps both, and `unknown_age_members` is then entry 17 instead of 16.
 
 After the review of #2330 (2026-12-23):
-- Nigeria raw files, blank age by "still a member": 2015Q3 5,268 No, 0 Yes; 2016Q1 6,651 No, 0 Yes; 2012Q3 2,168 No, 494 Yes. Recorded in
+- Nigeria raw files, blank age by "still a member": 2015Q3 5,268 No, 0 Yes; 2016Q1 6,651 No, 0 Yes; 2012Q3 2,664: 2,168 No, 494 Yes, 2 unanswered.
+  2013Q1 1,073: 1,054 No, 5 Yes, 14 unanswered. The 13,701 rows of leavers in 2018-19 and 2023-24 are dropped by the wave scripts. Recorded in
   Nigeria's `CONTENTS.org`.
 - From the review, not repeated here: in Malawi 2016-17, 934 people have a blank `hh_b05a`, 847 of them flagged as current members and 5 as left for good;
   all 165 unserved households have a current member; all 934 have a birth month and year. In Liberia the 471 counted are "don't know" (999).
@@ -44,7 +45,19 @@ After the review of #2330 (2026-12-23):
   not served and have nobody without an age (EthiopiaRHS 3, Kazakhstan 1, Nigeria 1).
 - A count that could not run used to warn from inside the build and be silent under the lever. It is now carried to
   `report_unknown_ages`, which warns, or raises under `LSMS_AGE_STRICT=1`. Its text gives the error's class only, because a message can quote a household id.
-- At `e85e255de`: 0 hashes move (575 / 2,411 / 48 / 38); 866 tests pass; nine new mutants, the review's four survivors among them, each fail a test.
+- At `e85e255de`: 0 hashes move (575 / 2,411 / 48 / 38); 866 tests pass; nine new mutants each fail a test.
+  Three of the review's four survivors were among them. The fourth, one count dictionary shared between calls, was not: it still passed.
+
+After the second review (2026-12-23):
+- `stacklevel` 6 pointed at whatever called the user's code; it is 5. Through `Feature()` the warning now names a line of `feature.py`; it still names
+  its country. The new test compares the line number, by attribute and by `getattr`, for both warnings.
+- A count that fails once and then succeeds on the same object: tested. It fails with the shared dictionary.
+- Only the class name of a failed count's error is kept, so no traceback prints a household id. *Cost:* the traceback no longer says where the count
+  failed; to find out, call `unknown_age_audit.count_unknown_ages` on the roster directly.
+- Mutants, each failing a test: `stacklevel` 4, 6 and 7, a wrong level on the failed-count warning alone, the shared dictionary, the error kept instead
+  of its name, and the error kept beside its name.
+- 2,977 tests pass (this file, the age, `household_characteristics`, residence, attrs-carrier and harness files, and every test that reads `AGENTS.md`);
+  `gen_data_method_docs.py --check` passes. Hashes against development `1ab8d3a92`: 0 of 575, 0 of 2,411, 0 of 48, 0 of 38.
 
 ## §5 Pull request body
 
@@ -59,25 +72,25 @@ No served count changes. In all 35 countries that can be built, 674,572 rows, th
 - `df.attrs['unknown_age_members']`, the same numbers as data. `Feature()` carries it for every country.
 - `unknown_age_reports(country=)`, which lists each household and how many of its members were left out, so that the household can be set aside.
 - `LSMS_AGE_STRICT=1` makes it an error.
-- If the count itself cannot run, the warning says so, and `LSMS_AGE_STRICT=1` refuses the table. This happens in no country today.
+- If the count itself cannot run, the warning says so, with the kind of error only, and `LSMS_AGE_STRICT=1` refuses the table. This happens in no country today.
 
-**What it finds:** 23,003 people in 11,808 households, in 58 rounds of 23 countries. 355 of those households have nobody left to count and are not served at all, 165 of them in Malawi 2016-17 and 104 in Liberia. The case in #2023, Nigeria 2019Q1, is one person in one household. A separate change, which gives age 0 to babies born in the year of the interview, will lower these counts by about 400.
+**What it finds:** 23,003 people in 11,808 households, in 58 rounds of 23 countries. 355 of those households have nobody left to count and are not served at all, 165 of them in Malawi 2016-17 and 104 in Liberia. The case in #2023, Nigeria 2019Q1, is one person in one household. Two separate changes will lower these counts: age 0 for babies born in the year of the interview (about 400 people), and Malawi 2016-17's ages from birth month and year (up to 934 people and 165 of the 355 households).
 
 **Who these people are differs by country, and the report cannot tell.**
 - *Nigeria, two thirds of the total: mostly people who have left.* In both 2015-16 rounds, all 11,919 are recorded as no longer members, and the form skips their age. Leaving them out is right.
-- *Malawi 2016-17 and Liberia: residents.* In Malawi 847 of the 934 people with a blank age are recorded as current members, and every one of the 165 households has one. In Liberia the age was answered "don't know". These households are missing from the table for want of an age.
+- *Liberia: residents.* The age was answered "don't know", and the 104 households are missing from the table for want of an age.
+- *Malawi 2016-17: residents too.* 847 of the 934 people with a blank age are recorded as current members, and every one of the 165 households has one. A separate change now fills these ages; this line can go when it lands.
 
 **Choices to confirm**
+- *A failed count is refused under `LSMS_AGE_STRICT=1`*, since nobody could check that table.
 - *People with an age and no recorded sex.* The table leaves them out too, and this report does not count them: 1,302 people in 8 countries, 1,264 of them in EthiopiaRHS. Five of their households are not served and appear in no report. The guide, `AGENTS.md` and the method's help now say so. Counting them would need a second figure beside this one, since their age is known.
 - *A lever of its own.* `LSMS_READ_STRICT` was the alternative. It is meant for empty columns and keys, which should not happen. A blank age is usually what the survey recorded, and it occurs in 23 of 35 countries, so sharing the lever would make it unusable.
 - *Who is counted:* everyone the residence filter keeps whose age is missing, whether or not their sex is known (155 have neither).
 - *Households are listed by the accessor, not in `attrs`*, as Site Q does with its offenders. The warning names no household.
 - *No record where nobody is left out for want of an age*, as with the other reports.
 
-**Separate question, not decided here:** all 934 people in Malawi 2016-17 have a birth month and year, so their age could be worked out.
-
 **Cost:** no cached table rebuilds (0 of 575 country tables, 0 of 2,411 wave tables).
 
-**Tests:** `tests/test_gh2023_unknown_age_members.py`. They fail if the count is removed or made before the residence filter, if a failed count is silent or passes the strict setting, if the warning names a household, if `Feature()` or `market=` loses the report, or if the audit harness treats a failed count as expected.
+**Tests:** `tests/test_gh2023_unknown_age_members.py`. They fail if the count is removed or made before the residence filter, if a failed count is silent, passes the strict setting, or marks a later call, if the warning points at any line but the user's, if the warning names a household, if `Feature()` or `market=` loses the report, or if the audit harness treats a failed count as expected.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

@@ -17,7 +17,8 @@ well.
 **A member with an age and no sex is left out by the same line and is NOT
 counted here**: 1,302 people in 8 countries, 1,264 of them in EthiopiaRHS
 (2026-12-23).  No record therefore means "nobody was left out for want of an
-age", not "nobody was left out".
+age" (unless a warning said that the count could not run), not "nobody was left
+out".
 
 **A counted member is not necessarily somebody who lives there.**  Several
 instruments skip the age question for a person who has left.  Where the roster
@@ -123,14 +124,15 @@ def collect_unknown_ages(into: dict[str, Any]):
     """The ``on_members`` callback: fills *into* with the counts.
 
     A count that cannot be made must not break the read, nor pass for "nobody
-    was left out": *into* then holds only the error, under ``failed``, and
-    :func:`report_unknown_ages` says so.
+    was left out": *into* then holds only the error's class name, under ``failed``,
+    and :func:`report_unknown_ages` says so.  Not the error: its text can quote a
+    household id, and a traceback would print it.
     """
     def _collect(members: pd.DataFrame) -> None:
         try:
             into.update(count_unknown_ages(members))
         except Exception as exc:                               # noqa: BLE001
-            into["failed"] = exc
+            into["failed"] = type(exc).__name__
     return _collect
 
 
@@ -160,13 +162,11 @@ def report_unknown_ages(df: pd.DataFrame, counted: Mapping[str, Any] | None, *,
     what :func:`collect_unknown_ages` filled, or empty where nothing was counted.
     """
     if counted and counted.get("failed") is not None:
-        exc = counted["failed"]
-        # The class only: an error's text can quote a household id.
         msg = (f"{country}/{TABLE}: the count of members with no age could not run "
-               f"({type(exc).__name__}). The table is unaffected, but members may "
+               f"({counted['failed']}). The table is unaffected, but members may "
                f"be missing from it. GH #2023.")
         if _strict():
-            raise UnknownAgeError(msg) from exc
+            raise UnknownAgeError(msg)
         warnings.warn(msg, UnknownAgeWarning, stacklevel=stacklevel)
         return df
     if not counted or not counted["waves"]:

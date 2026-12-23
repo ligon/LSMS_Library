@@ -5,6 +5,7 @@ roster is handed to the real Country and Feature methods.
 """
 import json
 import sys
+import traceback
 import warnings
 
 import pandas as pd
@@ -158,8 +159,10 @@ def test_the_lever_refuses_a_table_whose_count_could_not_run(served, monkeypatch
     monkeypatch.setenv("LSMS_AGE_STRICT", "1")
     with pytest.raises(U.UnknownAgeError, match="could not run") as refused:
         _call(lambda: ll.Country("Niger").household_characteristics(waves=WAVES))
-    assert PRIVATE not in str(refused.value)
-    assert isinstance(refused.value.__cause__, KeyError)
+    # Neither the error nor anything chained to it quotes the failure's text.
+    assert refused.value.__cause__ is None and refused.value.__context__ is None
+    assert PRIVATE not in "".join(traceback.TracebackException.from_exception(
+        refused.value, capture_locals=True).format())
     # Nobody is left out for want of an age here, but nobody could check.
     with pytest.raises(U.UnknownAgeError, match="could not run"):
         _call(lambda: ll.Country("Niger").household_characteristics(waves=["2018-19"]))
@@ -180,12 +183,43 @@ def test_the_harness_marks_a_failed_count_as_failed_not_expected(served, monkeyp
     assert PRIVATE not in json.dumps(failed.to_record())
 
 
-def test_the_warning_names_no_household_and_points_at_the_caller(served):
+def test_the_warning_names_no_household(served):
     served["Niger"] = _roster([(t, f"{PRIVATE}-{i}", *rest) for t, i, *rest in PEOPLE])
     hc, [warned] = _call(lambda: ll.Country("Niger").household_characteristics(waves=WAVES))
     assert PRIVATE not in str(warned.message) and PRIVATE not in json.dumps(hc.attrs)
     assert "cannot tell which" in str(warned.message)
-    assert warned.filename == __file__
+
+
+def _by_attribute(country):
+    return country.household_characteristics(waves=WAVES)
+
+
+def _by_getattr(country):
+    return getattr(country, "household_characteristics")(waves=WAVES)
+
+
+@pytest.mark.parametrize("user", [_by_attribute, _by_getattr])
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_warning_points_at_the_users_line(served, monkeypatch, user, fails):
+    """The line itself: the frames above and below it are one line off or another file."""
+    if fails:
+        monkeypatch.setattr(U, "count_unknown_ages", _broken)
+    _, [warned] = _call(lambda: user(ll.Country("Niger")))
+    assert (warned.filename, warned.lineno) == (__file__, user.__code__.co_firstlineno + 1)
+
+
+def test_a_failed_count_does_not_mark_the_next_call_on_the_same_object(served, monkeypatch):
+    niger = ll.Country("Niger")
+    with monkeypatch.context() as broken:
+        broken.setattr(U, "count_unknown_ages", _broken)
+        first, [failed] = _call(lambda: niger.household_characteristics(waves=WAVES))
+    assert KEY not in first.attrs and "could not run" in str(failed.message)
+    second, [warned] = _call(lambda: niger.household_characteristics(waves=WAVES))
+    assert second.attrs[KEY] == {"Niger": EXPECTED}
+    assert "could not run" not in str(warned.message)
+    # Nor does a count carry over to a wave that leaves nobody out.
+    third, caught = _call(lambda: niger.household_characteristics(waves=["2018-19"]))
+    assert KEY not in third.attrs and caught == []
 
 
 def test_one_object_carries_no_old_record_and_files_a_report_per_wave_set(served):
