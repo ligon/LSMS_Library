@@ -9659,12 +9659,20 @@ and left without an age because the age step takes the interview to be in the no
 step.  *Everybody else's age still uses the nominal year.*  In 2013-14 seven in ten households were
 interviewed in 2014, so an age worked out from a birth date can be a year low there.  Using the
 interview year for all is ruling 31(b), not decided.  In the other five waves with a birth date nobody born in the
-year of the interview is without a stated age.
+year of the interview, or later, is without a stated age.
 
-*Thirty more 2013-14 babies still have no age.*  They were born in 2014 in households whose GSEC1 date
-is in October to December 2013, so they must have joined the roster at a later visit: 29 of the 30 are
-"New born" in =h2q6=.  GSEC1 keeps one date, and a newborn from the next year shows that for these households it is
-not the last visit's.  The agricultural cover
-(=AGSEC1=, =year_v2=) dates a second visit in 2014 for 21 of the 30; for the other 9 no later visit is
-recorded.  Those are dates of the agricultural contacts, and this file says to keep the two apart ("What each
-household cover's date is the date of" above), so the ruling's "interview year" was not stretched to them.
+*Thirty more 2013-14 babies are 0 by a rule of their own* (ruled @ligon 2026-12-23;
+=Uganda::household_roster::age-joined-after-interview=, =joined_after_interview= in the wave's
+=mapping.py=).  All three must hold: the person has no age by any other route; the birth year is 2014;
+the household's recorded interview (GSEC1) is in 2013, which is always October to December.
+
+- They were born after the recorded interview, so they joined the roster at a later visit.  *That visit is
+  not recorded*: GSEC1 keeps one date for a household.
+- 29 of the 30 are "New born" in =h2q6=; the other is blank.
+- =AGSEC1= dates a second agricultural visit in 2014 (=year_v2=) for 21 of them, and none for the other 9.
+  It dates agricultural contacts ("What each household cover's date is the date of" above), so it supports
+  the rule and is not used by it.
+- The last interview in GSEC1 is in October 2014, so all were under one at any visit.
+
+Who else it could reach: nobody.  No one born in 2014 in a household interviewed in 2013 has a stated age.  The four people of
+this wave who still have no age have an unusable birth year (201 twice, 31, 1892).

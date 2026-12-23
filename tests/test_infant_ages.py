@@ -15,7 +15,7 @@ import sys
 import pandas as pd
 import pytest
 
-from lsms_library import Country, local_tools
+from lsms_library import Country, derivations, local_tools
 from lsms_library.local_tools import infant_age
 from lsms_library.paths import countries_root, data_root
 
@@ -92,10 +92,12 @@ def test_the_hooks_that_keep_their_own_age_rule(clean_modules, monkeypatch, coun
 @pytest.mark.parametrize('wave, other', [('2013-14', 2014), ('2011-12', 2012)])
 def test_uganda_uses_the_visit_year_for_babies_only(wave, other):
     """The nominal year still decides every other age: born 2000 is ``other - 1`` less 2000."""
+    # 2013-14 has a rule of its own for a baby born the year after the interview.
+    joined_later = 0 if wave == '2013-14' else None
     nominal = other - 1
     people = [  # stated, day, month, birth year, visit year, served
         (None, None, None, other, other, 0),
-        (None, None, None, other, nominal, None),
+        (None, None, None, other, nominal, joined_later),
         (None, None, None, 2000, other, nominal - 2000),
         (7, None, None, None, other, 7),
         (None, None, None, None, other, None),
@@ -107,6 +109,65 @@ def test_uganda_uses_the_visit_year_for_babies_only(wave, other):
     served = _mapping('Uganda', wave).household_roster(frame)
     assert [None if pd.isna(a) else int(a) for a in served['Age']] == [p[5] for p in people]
     assert 'VisitYear' not in served
+    keyed = served['Derivation'].notna().tolist()
+    assert keyed == [n == 1 and wave == '2013-14' for n in range(len(people))]
+
+
+JOINED_LATER = 'Uganda::household_roster::age-joined-after-interview'
+
+
+def test_the_babies_who_joined_later_and_nobody_like_them():
+    """No age, born in 2014, household interviewed in 2013: all three, or no change."""
+    people = [  # stated, day, month, birth year, interview year, served, keyed
+        (None, 5, 6, 2014, 2013, 0, True),
+        (None, None, None, 2014, 2013, 0, True),
+        (1, 5, 6, 2014, 2013, 1, False),              # a stated age stands
+        (0, 5, 6, 2014, 2013, 0, False),
+        (None, 5, 6, 2014, 2014, 0, False),           # ruling 31(a), not this rule
+        (None, 5, 6, 2014, NONE, None, False),        # no recorded interview
+        (None, 5, 6, 2014, 2012, None, False),
+        (None, 5, 6, 2015, 2013, None, False),        # not a birth year of this wave
+        (None, 10, 12, 2013, 2013, 0, False),         # has an age already
+        (None, None, None, 201, 2013, None, False),
+        (None, None, None, None, 2013, None, False),
+    ]
+    frame = pd.DataFrame({'Age': [list(p[:4]) for p in people],
+                          'VisitYear': [p[4] for p in people], 'Sex': 'F'})
+    module = _mapping('Uganda', '2013-14')
+    served = module.household_roster(frame)
+    assert [None if pd.isna(a) else int(a) for a in served['Age']] == [p[5] for p in people]
+    assert served['Derivation'].eq(JOINED_LATER).fillna(False).tolist() == [p[6] for p in people]
+    record = derivations.records_for('Uganda', 'household_roster')[JOINED_LATER]
+    assert list(record.waves) == ['2013-14'] and module.KEY_JOINED_LATER == JOINED_LATER
+    assert record.resolve('function').__name__ == 'joined_after_interview'
+
+
+@pytest.mark.requires_s3
+def test_the_thirty_who_joined_later_and_who_else_could_match():
+    uganda = Country('Uganda', preload_panel_ids=False)
+    served = uganda.household_roster(waves=['2013-14'])
+    served.index = served.index.droplevel([n for n in served.index.names if n not in ('i', 'pid')])
+    keyed = served['Derivation'].eq(JOINED_LATER).fillna(False)
+    assert keyed.sum() == 30 and served['Age'][keyed].eq(0).all()
+    assert served['Age'].isna().sum() == 4
+    inputs = uganda.derivation_inputs(JOINED_LATER)
+    assert set(inputs.index.droplevel('t')) == set(served.index[keyed]) and len(inputs) == 30
+    assert inputs['h2q6'].astype(str).eq('New born').sum() == 29
+    assert set(inputs['month'].astype(int)) <= {10, 11, 12}
+
+    data = countries_root() / 'Uganda' / '2013-14' / 'Data'
+    people = local_tools.get_dataframe(str(data / 'GSEC2.dta'))
+    cover = local_tools.get_dataframe(str(data / 'GSEC1.dta'))[['HHID', 'year', 'month']].astype(
+        {'year': int, 'month': int})
+    assert set(cover.loc[cover['year'] == 2013, 'month']) == {10, 11, 12}
+    assert cover.loc[cover['year'] == 2014, 'month'].max() == 10
+    people = people.merge(cover, on='HHID', validate='many_to_one')
+    # The two conditions other than "no age" pick out these 30 and nobody else.
+    other = people[people['h2q9c'].eq(2014) & people['year'].eq(2013)]
+    assert len(other) == 30 and other['h2q8'].isna().all()
+    # Everybody else born in 2014 has an interview in 2014: 135 stated ages, 9 by 31(a).
+    rest = people[people['h2q9c'].eq(2014) & people['year'].eq(2014)]
+    assert (len(rest), rest['h2q8'].isna().sum()) == (144, 9)
 
 
 # --- working_age in the EHCVM waves ---------------------------------------------------
