@@ -13,6 +13,7 @@ if __name__=='__main__':
     from local_tools import format_id, get_dataframe
 else:
     from lsms_library.local_tools import format_id, get_dataframe
+from lsms_library.household_rainfall import AVERAGE, RainfallSeries, melt_rainfall
 
 def District(x):
     """Canonical District form across all Uganda waves.
@@ -512,7 +513,147 @@ def cluster_features(df):
             stacklevel=2,
         )
         flat = flat[flat['v'].notna()]
-    return reduce_to_agreed(flat.set_index(['t', 'v']), on_conflict='na')
+    return derive_borrowed_cluster_point(
+        reduce_to_agreed(flat.set_index(['t', 'v']), on_conflict='na'))
+
+
+# --- producer geovariables (GH #2236, #2240, #2242) ---------------------------
+#
+# Design and rulings: SkunkWorks/household_geovariables.org.  2005-06 ships a
+# copy of the 2009-10 household geovariables file, and nothing of its own.
+
+BORROWED_POINT_DERIVATION = 'Uganda::cluster_features::point-from-2009-10'
+#: Survey wave -> (the file its points come from, the file's own `year`).
+_BORROWED_POINT_FILES = {'2005-06': ('2009_UNPS_Geovars_0910.dta', 2009)}
+
+
+def derive_borrowed_cluster_point(df):
+    """Name the points of a wave whose geovariables were collected in a later one.
+
+    Takes the ``(t, v)`` frame after the reduction, so a key is stamped only on a
+    row that still serves a point; no value changes.  A key already on the row
+    is kept beside this one.
+    """
+    present = [c for c in ('Latitude', 'Longitude') if c in df.columns]
+    borrowed = df.index.get_level_values('t').isin(_BORROWED_POINT_FILES)
+    if not present or not borrowed.any():
+        return df
+    out = df.copy()
+    stamp = borrowed & out[present].notna().any(axis=1).to_numpy()
+    if 'Derivation' not in out.columns:
+        out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    held = out.loc[stamp, 'Derivation']
+    out.loc[stamp, 'Derivation'] = [
+        BORROWED_POINT_DERIVATION if pd.isna(k)
+        else _MULTI_SEP.join(sorted({*k.split(_MULTI_SEP), BORROWED_POINT_DERIVATION}))
+        for k in held]
+    return out
+
+
+def inputs_borrowed_cluster_point(wave='2005-06'):
+    """The 2009-10 household records behind each 2005-06 point, at ``(t, v)``.
+
+    One row per household of a served cluster with a point, by the files' own
+    names: ``year`` is the geovariables file's survey year, ``source`` what the
+    point was displaced from and ``hh_status`` whether the household had moved
+    or split off by 2009-10.  Clusters whose households' points differ serve no
+    point and are not returned.
+    """
+    from lsms_library.paths import countries_root
+    if wave not in _BORROWED_POINT_FILES:
+        raise ValueError(f'{BORROWED_POINT_DERIVATION} covers '
+                         f'{sorted(_BORROWED_POINT_FILES)} only, not {wave!r}')
+    data = countries_root() / 'Uganda' / wave / 'Data'
+    points = ['lat_mod', 'lon_mod']
+    geo = get_dataframe(str(data / _BORROWED_POINT_FILES[wave][0]))
+    geo = geo[['HHID', 'year', 'hh_status', 'source', *points]].dropna(subset=points, how='all')
+    cover = get_dataframe(str(data / 'GSEC1.dta'))[['HHID', 'comm']]
+    out = geo.assign(_i=geo['HHID'].map(format_id)).merge(
+        cover.assign(_i=cover['HHID'].map(format_id))[['_i', 'comm']], on='_i')
+    out['v'] = out['comm'].map(format_id)
+    agreed = (out.groupby('v')[points].transform('nunique') == 1).any(axis=1)
+    return out[agreed].drop(columns='_i').assign(t=wave).set_index(['t', 'v']).sort_index()
+
+
+class GeovariablesError(Exception):
+    """A geovariables release does not hold what its declaration says."""
+
+
+#: Wave -> catalogue number / file.  2005-06 is absent by ruling (2026-12-23):
+#: its copy describes 2009-10, so it serves no rainfall and no offset type.
+GEOVARIABLES_MEMBERS = {
+    '2009-10': '1001/UNPS_Geovars_0910.dta',
+    '2010-11': '2166/UNPS_Geovars_1011.dta',
+    '2011-12': '2059/UNPS_Geovars_1112.dta',
+}
+#: `source`, "Location type used in generating modified coordinates".
+_OFFSET_BASIS = {'Household': 'household', 'EA': 'enumeration area'}
+
+
+def _one_wave(df, table):
+    waves = sorted(set(df.index.get_level_values('t')))
+    if len(waves) != 1 or waves[0] not in GEOVARIABLES_MEMBERS:
+        raise GeovariablesError(f'Uganda/{table}: not declared for {waves}')
+    return waves[0]
+
+
+def household_geovariables(df):
+    """What the released point was displaced from, and whether there is one (GH #2240).
+
+    ``source`` and ``nogps`` only: the coordinates are not read.  The two must
+    agree, a household being flagged ``nogps`` exactly where ``source`` is blank.
+    """
+    member = GEOVARIABLES_MEMBERS[_one_wave(df, 'household_geovariables')]
+    source = df['source'].astype('string')
+    nofix = pd.to_numeric(df['nogps'], errors='raise')
+    unknown = sorted(set(source.dropna()) - set(_OFFSET_BASIS))
+    if unknown or not set(nofix.dropna()) <= {1}:
+        raise GeovariablesError(f'{member}: undeclared source {unknown} or nogps code')
+    if (source.isna() != nofix.eq(1)).any():
+        raise GeovariablesError(f'{member}: nogps is not flagged exactly where source is blank')
+    out = pd.DataFrame({'SourceMember': member, 'OffsetBasis': source.map(_OFFSET_BASIS),
+                        'PointStatus': 'released'}, index=df.index).astype('string')
+    out.loc[nofix.eq(1), 'PointStatus'] = 'no GPS fix'
+    out.attrs = dict(df.attrs)
+    return out
+
+
+def _rainfall_series(year):
+    """The six amounts of one UNPS release, as its variable labels describe them."""
+    main = {'bimodal': 'Jan-Jun', 'unimodal': 'Jan-Dec'}
+    period = f'{year}-01/{year}-12'
+    quarter, second = 'wettest quarter', 'second-season wettest quarter'
+    return (
+        RainfallSeries('anntot_avg', None, AVERAGE, 'year', 'Jan-Dec'),
+        RainfallSeries('wetQ_avg', 'wetQ_avgstart', AVERAGE, quarter, main),
+        RainfallSeries('wetQ2_avg', 'wetQ2_avgstart', AVERAGE, second, 'Jul-Dec', ('bimodal',)),
+        RainfallSeries(f'anntot_{year}', None, period, 'year', 'Jan-Dec'),
+        RainfallSeries(f'wetQ_{year}', f'wetQstart_{year}', period, quarter, main),
+        RainfallSeries(f'wetQ2_{year}', f'wetQ2start_{year}', period, second, 'Jul-Dec',
+                       ('bimodal',)),
+    )
+
+
+# The Basic Information Documents (2010-11 pp. 25 and 28; 2011-12 pp. 33 and 36):
+# "All geospatial variables have been produced using the unmodified GPS data";
+# product "NOAA CPC Rainfall Estimates (RFE)", 0.1 dd, averages 2001-2010.  The
+# guide to the 2009-10 file is not held, so that wave states none of the three.
+_STATED = dict(location_basis='unmodified household location',
+               product='NOAA CPC Rainfall Estimates (RFE), 0.1 degree',
+               normal_period='2001-2010')
+RAINFALL_RELEASES = {
+    '2009-10': (_rainfall_series(2009), dict(location_basis='not stated')),
+    '2010-11': (_rainfall_series(2010), _STATED),
+    '2011-12': (_rainfall_series(2011), _STATED),
+}
+
+
+def household_rainfall(df):
+    """The producer's household rainfall, long by weather period and window (GH #2242)."""
+    wave = _one_wave(df, 'household_rainfall')
+    series, stated = RAINFALL_RELEASES[wave]
+    return melt_rainfall(df, series, member=GEOVARIABLES_MEMBERS[wave], clock_start='January',
+                         regime='rf_regime', **stated)
 
 
 SINGLETON_V_PREFIX = 'unlocated'
@@ -2071,8 +2212,8 @@ def plot_features_for_wave(t, source_2a, source_2b, colmap):
 # "increased, remained the same or decreased since last wave" (AGSEC2A
 # s2aq3_1a, AGSEC2B s2aq03_1).  The question before it, "still own this parcel?
 # / new parcel" (3.2), is not released, so a blank answer does not say why it is
-# blank.  Of 1,740 blanks, 1,366 have an area or an answer the form asks only of
-# new parcels (location, tenure, soil, topography): read as new.  The other 374
+# blank.  Of 1,740 blanks, 1,366 have an area or an answer the form preloads for
+# a parcel held before (location, tenure, soil, topography): read as new.  The other 374
 # have none of them.  They look like parcels held before whose answer is missing,
 # which is an inference: a household with one carries nothing.  The
 # questionnaire preloads an unchanged parcel's size, location, tenure, soil
@@ -2095,8 +2236,9 @@ _PLOT_NOT_CARRIED_KEY = 'Uganda::plot_features::unchanged-parcel-area-not-carrie
 _PLOT_CARRY_WAVE, _PLOT_CARRY_ORIGIN = '2018-19', '2015-16'
 #: 2018-19 columns: household, parcel, the served area pair, the size-change
 #: question (1 increased, 2 remained the same, 3 decreased), and ``new``, the
-#: answers preloaded for a parcel held before and so asked only of a new one
-#: (location, tenure, soil, topography).  The area pair is the one
+#: answers the form preloads for a parcel held before and asks of a new one
+#: (location, tenure, soil, topography).  The release also holds a location on
+#: 179 parcels that grew or shrank; no blank is read as new on location alone.  The area pair is the one
 #: ``2018-19/_/plot_features.py`` serves (a test checks they agree).
 _PLOT_CARRY_CURRENT = {
     'A': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq4', area_est='s2aq5',
@@ -2104,6 +2246,8 @@ _PLOT_CARRY_CURRENT = {
     'B': dict(hhid='hhid', parcel_id='parcelID', area_gps='s2aq04', area_est='s2aq05',
               change='s2aq03_1', new=('s2aq06', 's2aq07', 's2aq16', 's2aq19')),
 }
+#: The codes the form gives each of the ``new`` answers, in that order.
+_PLOT_NEW_CODES = ((1, 2, 3, 4, 6), (1, 2, 3, 4, 6), (1, 2, 3, 4), (1, 2, 3, 4, 5, 6))
 #: 2015-16 columns, as ``2015-16/_/plot_features.py`` serves them.
 _PLOT_CARRY_PARENT = {
     'A': dict(hhid='HHID', parcel_id='parcelID', area_gps='a2aq4', area_est='a2aq5'),
@@ -2142,8 +2286,10 @@ def _carry_change_table(current):
     new-parcel answers, without which every blank would read as unanswered.
 
     ``unanswered`` is True where the size-change answer is blank and the parcel
-    has no recorded area and none of the new-parcel answers, so nothing in the
-    release shows it is new.  That it was held before is an inference.
+    has no usable area (one ``plot_features`` would serve: positive, at most
+    2,500 acres) and none of the new-parcel answers in a code of the form, so
+    nothing in the release shows it is new.  That it was held before is an
+    inference.
     """
     pieces = []
     for letter, src in current.items():
@@ -2157,11 +2303,14 @@ def _carry_change_table(current):
             raise KeyError(f'Uganda {_PLOT_CARRY_WAVE} AGSEC2{letter}: no {missing} '
                            f'(columns the unchanged-parcel carry reads, GH #2126)')
         area = _served_area_acres(src, c) * HECTARES_PER_ACRE
+        new = area.gt(0).fillna(False).astype(bool)
+        for column, codes in zip(c['new'], _PLOT_NEW_CODES, strict=True):
+            new = new | pd.to_numeric(src[column], errors='coerce').isin(codes)
         pieces.append(pd.DataFrame({
             'i': _format_agsec_hhid(src[c['hhid']], _PLOT_CARRY_WAVE).values,
             'plot_id': (src[c['parcel_id']].apply(format_id).astype(str) + f'_{letter}').values,
             'change': pd.to_numeric(src[c['change']], errors='coerce').values,
-            'unanswered': src[[c['change'], *shows_new]].isna().all(axis=1).values,
+            'unanswered': (src[c['change']].isna() & ~new).values,
             'Area': area.values,
         }))
     out = pd.concat(pieces, ignore_index=True)
