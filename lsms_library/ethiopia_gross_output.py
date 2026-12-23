@@ -15,9 +15,10 @@ Rulings (@ligon 2026-12-23):
    field, and only where less was; "not ready / not finished" is one of the
    answers.  A household-crop with that answer on any field is known unfinished:
    by code, or in 2018-19 written in words beside that question or beside the
-   question why the crop was damaged.  So is one with a field whose harvest is
-   described as "not harvested / still on the field", to be harvested until Yekatit
-   30 (about 9 March; :data:`STILL_ON_THE_FIELD`).  Any other is not known unfinished, which is not the same as finished.
+   question why the crop was damaged (ruling 5).  So is one with a field whose
+   harvest is described as "not harvested / still on the field", to be harvested
+   until Yekatit 30, about 9 March (ruling 6; :data:`STILL_ON_THE_FIELD`).  Any other
+   is not known unfinished, which is not the same as finished.
 2. 2011-12 is not checked: household consumption is recorded there only as a share
    of the crop, and a share is not a gross output.
 3. 2013-14 and 2015-16 are left out for now: their uses include planned ones ("was
@@ -63,8 +64,9 @@ KNOWN_UNFINISHED = 'known unfinished'
 #: What section 9 Q7, the condition of the harvested crop, says in words where the
 #: harvest is still to be finished: 370 lines of 2018-19 and one in Amharic (on the
 #: field, to be gathered until Yekatit 30), and two lines of 2021-22.  The 2018-19
-#: lines have a harvest quantity too.  Ruled to count (@ligon 2026-12-23); the Amharic
-#: line and the two of 2021-22 say the same in answer to the same question.
+#: lines have a harvest quantity too.  The 370 are ruled to count (ruling 6, @ligon
+#: 2026-12-23); the Amharic line and the two of 2021-22 are this module's extensions of
+#: it, the same meaning in answer to the same question.
 STILL_ON_THE_FIELD = (
     'Not harvested/ Still on the field/will be harvested until yekatit 30',
     'Not harvested/ Still on the field/will be harvested until yekatit 31',
@@ -148,9 +150,10 @@ _LAYER_BASIS = {0: 'stated_mass', 1: 'shipped', 2: 'price_implied'}
 #: Section 9 Q7, the condition of the harvested crop, by code (both waves).
 CONDITIONS = {1: 'picked', 2: 'cut', 3: 'unthreshed', 4: 'threshed', 5: 'other'}
 #: A listed condition written in words beside "other" is that condition (``s9q07_os``;
-#: 2018-19, 4 and 7 lines).
+#: 2018-19, 4, 7 and 22 lines).  This module's choice, not a ruling.
 CONDITION_WRITE_INS = {'CUT (BUT NOT YET PILED)': 'cut',
-                       'PILED/UNSHELLED/NOT YET THRESHED': 'unthreshed'}
+                       'PILED/UNSHELLED/NOT YET THRESHED': 'unthreshed',
+                       'SHELLED/THRESHED': 'threshed'}
 _UNCONVERTED = ('cut', 'unthreshed')
 
 #: ``crop_production``'s structural plot marker: a sale on no one field, no harvest.
@@ -270,11 +273,18 @@ def _check_valued_alike(record: Any, shipped_factors) -> None:
             'household_crop_check: shipped_factors= was passed, but the uses were valued '
             "without it; call crop_disposition(valuation='sale_price', shipped_factors=...) "
             'with the same table')
-    if used and mine['shipped_factors'].get('table_digest') != factor_table_digest(
-            shipped_factors, COUNTRY):
+    if not used:
+        return
+    digest = mine['shipped_factors'].get('table_digest')
+    if digest is None:
+        raise GrossOutputCheckError(
+            'household_crop_check: the valuation record does not say which factor table the '
+            'uses were valued with (a frame valued before the record kept a digest of it); '
+            'value the frame again')
+    if digest != factor_table_digest(shipped_factors, COUNTRY):
         raise GrossOutputCheckError(
             'household_crop_check: shipped_factors= is not the table the uses were valued '
-            'with (its keys or factors differ); pass the same table')
+            'with (a key, a factor or the set of rows differs); pass the same table')
 
 
 def _donor_flags(cd: pd.DataFrame) -> np.ndarray:

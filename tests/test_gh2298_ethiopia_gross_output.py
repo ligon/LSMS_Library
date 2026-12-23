@@ -365,13 +365,26 @@ def test_a_harvest_still_on_the_field_is_known_unfinished(monkeypatch, wave):
     assert got[got].index.tolist() == ['0', '1', '2', '7']
 
 
+@pytest.mark.parametrize('wave, column', [
+    (W4, 's9q12_os'), (W4, 's9q14_os'), (W4, 's9q07_os'), (W5, 's9q07_os')])
+def test_a_missing_write_in_column_is_an_error(monkeypatch, wave, column):
+    """Skipped, it would put its unfinished harvests back in the comparison."""
+    import lsms_library.local_tools as tools
+    _section9_of(monkeypatch, wave, [(1, '')], ['s9q07_os'])
+    raw = tools.get_dataframe().drop(columns=column)
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    with pytest.raises(KeyError, match=column):
+        G._section9(FakeEthiopia(), [wave])
+
+
 def test_a_listed_condition_written_in_words_is_that_condition(monkeypatch):
     cut, piled = 'CUT (BUT NOT YET PILED)', 'PILED/UNSHELLED/NOT YET THRESHED'
     got = _section9_of(monkeypatch, W4, [
-        (1, 5, cut), (2, 5, piled), (3, 5, 'Consumed/Sold'), (4, 4, cut), (5, 5, 'CUT')],
-        ['s9q07', 's9q07_os'])
-    assert got['harvest_condition'].tolist() == ['cut', 'unthreshed', 'other', 'threshed', 'other']
-    assert got['state_unconverted'].tolist() == [True, True, False, False, False]
+        (1, 5, cut), (2, 5, piled), (3, 5, 'Consumed/Sold'), (4, 4, cut), (5, 5, 'CUT'),
+        (6, 5, 'SHELLED/THRESHED')], ['s9q07', 's9q07_os'])
+    assert got['harvest_condition'].tolist() == [
+        'cut', 'unthreshed', 'other', 'threshed', 'other', 'threshed']
+    assert got['state_unconverted'].tolist() == [True, True, False, False, False, False]
 
 
 def test_a_recorded_zero_is_an_amount_and_needs_no_unit(monkeypatch):
@@ -415,6 +428,8 @@ def test_one_factor_table_or_none_on_both_sides(monkeypatch):
     uses, crops = [use('a', 1.0)], [harvest('a', 1.0)]
     with pytest.raises(V.GrossOutputCheckError, match='pass the same table'):
         run(monkeypatch, uses, crops, valued_with={'rows_served': 0})
+    with pytest.raises(V.GrossOutputCheckError, match='does not say which.*value the frame again'):
+        run(monkeypatch, uses, crops, shipped=FACTORS, valued_with={'table_digest': None})
     with pytest.raises(V.GrossOutputCheckError, match='valued without it'):
         run(monkeypatch, uses, crops, shipped=FACTORS)
 

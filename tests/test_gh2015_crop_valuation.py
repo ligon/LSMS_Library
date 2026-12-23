@@ -992,7 +992,7 @@ def test_ethiopia_is_reported_separately_with_what_each_wave_records():
     assert V.GROSS_OUTPUT_NOT_BUILT_KEY == 'crop_gross_output_not_built'
     rec = out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia']
     assert (rec['built'], rec['status']) == (False, 'reported separately')
-    assert '#2298 rulings 1-3' in rec['ruling'] and '#2298' in rec['issue']
+    assert '#2298 rulings 1-6' in rec['ruling'] and '#2298' in rec['issue']
     assert [r['code'] for r in rec['reasons']] == [
         'consumption_share_only', 'planned_uses', 'no_household_crop_finished_question']
     assert rec['reasons'][0]['waves'] == ['2011-12']

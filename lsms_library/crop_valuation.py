@@ -1305,7 +1305,7 @@ GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 #: :func:`gross_output_check` returns these as a structured record, not an error.
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
-        'ruling': 'GH #2298 rulings 1-3 (@ligon 2026-12-23), after Q8-5',
+        'ruling': 'GH #2298 rulings 1-6 (@ligon 2026-12-23), after Q8-5',
         'issue': 'GH #2298 (a residual issue of GH #2015)',
         'reported_by': 'ethiopia_gross_output.household_crop_check',
         'waves_reported': ('2018-19', '2021-22'),
@@ -1324,11 +1324,13 @@ GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
                      "was finished (EHCVM's s16cq11), so no crop can be put in "
                      "#2015's population, and the waves that are reported use "
                      "household-crops not known unfinished (ruling 1).  Section 9 "
-                     "records an unfinished harvest only per field, where less was "
-                     "harvested than planted: the reason 'not ready / not finished' "
+                     "records an unfinished harvest only per field: where less was "
+                     "harvested than planted, the reason 'not ready / not finished' "
                      "(W2-W4: ph_s9q10_a/b, s9q12) or a yes/no item on that reason "
-                     "(W5: s9q12g, 460 of 1,370 answers yes); W1 (2011-12) has no "
-                     "such code"},
+                     "(W5: s9q12g, 460 of 1,370 answers yes); and, in words, beside "
+                     "that question, the cause of crop damage (W4, ruling 5) or the "
+                     "condition of the harvested crop (W4 and W5, ruling 6).  W1 "
+                     "(2011-12) has no such code"},
         ),
     },
 }
