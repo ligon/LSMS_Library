@@ -1472,6 +1472,7 @@ these edits leave alone, and both are in the unit-tier run on the committed head
   is a plot `u`" (s2d's `Charretée` and `Tonne` are not: now the residual, and the test pins
   the difference to exactly those two).
 - Unit tier on the head `9707be52f`: the whole unit tier as CI runs it, no credentials (`LSMS_SKIP_AUTH=1`, empty config and data roots; step `agwem-ut4`, `scripts-agwem/unittier4.sh`): 21,810 passed, 6,958 skipped, 4 xfailed, 0 failed (24 min at `-n 14`).
+- And this PR's own data-gated files after the `ff07199b9` merge, cold with credentials on `cb51cb161` (step `agwem-own4`, `scripts-agwem/runprown.sh`: the #2193, #2195, #2202, #2203, both #2214, #1724 and #1190 files with `test_burkina_faso_2021_crop_production.py` and `test_niger_crop_production_observations.py`): 285 passed.
 
 Mutants (each on its stage's tree and root, the lane's #2214 test file, cold):
 
@@ -1493,7 +1494,7 @@ counts are not kills.
 ## Draft PR body (unposted)
 
 ````markdown
-AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 and 2026-12-22 as new commits and GitHub `development` merged in four times (merge commits `1e83f8f7f` for `7b85e5e52` and `5690a689d` for `568143654`, no conflicts; `8f3f710b0` for `98a72e59d`, one conflict resolved, below; `44c60bdda` for `ff07199b9`, which carries #2283 and #2271, no conflicts).
+AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 and 2026-12-22 as new commits and GitHub `development` merged in four times (merge commits `1e83f8f7f` for `7b85e5e52` and `5690a689d` for `568143654`, no conflicts; `8f3f710b0` for `98a72e59d`, one conflict resolved, below; `44c60bdda` for `ff07199b9`, which carries #2283 and #2271, no conflicts).  `development` has since moved to `6b872f074` (#2267, 69 commits, 52 files, among them Mali's `CONTENTS.org` and `data_scheme.yml`); it is not merged in, and `git merge-tree` of it with this head is clean.
 
 Resolves #2202
 Addresses #2203
@@ -1582,10 +1583,12 @@ Cold, in private roots, every table of Burkina Faso, Niger, Mali and Malawi.  **
 | Niger | 22 of 24 | `crop_production` (`Derivation`, 49 rows) and `plot_inputs` (`Value_purchased` added) |
 | Burkina Faso | 23 of 24 | `crop_production` (3 rows re-keyed, `Derivation` on 103) |
 
+Round 4 re-measured Mali only, cold, against the merge `44c60bdda`: 24 tables frame-equal, `plot_inputs` differing in exactly the cells listed above, `panel_ids` not compared (a dict).  Burkina Faso, Niger and Malawi were not re-measured cold against `ff07199b9`; round 4 moves none of their hashes.
+
 Mali `plot_inputs`, cold:
 - Rows: base `5b50bfdea` 294,636; now 309,317.
 - 2014-15 has 54,738 rows and 2017-18 has 139,760.
-- `Feature('plot_inputs')(['Mali'])` agrees with Country at `2ebb79595`: the same 309,317 rows, and the same Farm-level counts and totals in 2014-15 and 2017-18 (step `agwem-feat2ebb`).
+- `Feature('plot_inputs')(['Mali'])` agrees with Country at `2ebb79595`: the same 309,317 rows, and the same Farm-level counts and totals in 2014-15 and 2017-18 (step `agwem-feat2ebb`).  Not re-run in round 4.
 - Farm-level `Purchased` True / False by wave: 2014-15 1,627 / 1,591 (and 19 NA), 2017-18 5,061 / 6,386, 2018-19 5,366 / 7,141, 2021-22 4,790 / 7,626.
 
 Hashes (stash-probe, `Country._table_cache_hash`, `Wave._input_hash`, `build_transforms_fingerprint`, `framework_imports_fingerprint`):
@@ -1610,6 +1613,7 @@ Tests, round 4: each commit's exact tree was tested cold, in its own root, befor
   - the largest line value instead of the sum: 1;
   - the purchase copied back to plot rows: 3.
 - The whole unit tier on `9707be52f`, as CI runs it, no credentials: 21,810 passed, 6,958 skipped, 4 xfailed, 0 failed.
+- This PR's own data-gated files (#2193, #2195, #2202, #2203, both #2214, #1724, #1190, and the Burkina 2021 and Niger crop-production files), cold with credentials, on the head after the `ff07199b9` merge: 285 passed.
 
 Tests, round 3 (on the head merged with `e4b80dc3b`; the merge is ephemeral, made in the step clone and never pushed):
 - The whole unit tier as CI runs it, no credentials (`LSMS_SKIP_AUTH=1`, empty config and data roots), at `2ebb79595`: 21,445 passed, 6,787 skipped, 4 xfailed, 0 failed.
@@ -1644,7 +1648,7 @@ Checked earlier at `17fc3692f`: #2235's mirror head `fc15025b2` was merged into 
 - #2203: the raw "finished?" status is not served on rows without a quantity.  The 8 Niger 2021-22 lines that answer code 3 "Récolte nulle" with a positive quantity are served as recorded and not distinguished.
 - #2214:
   - `s7bq09b`, the purchase unit, is not served; 5 `(i, input)` groups sum mixed units.
-  - Mali 2014-15 (ruling (c)) choices, flagged for the maintainer:
+  - Mali 2014-15 (ruling (c)), after the round-4 rulings:
     - `Unit_purchased` is served in 2014-15 but not in 2017-18 (follow-up draft (a) in the ledger).
     - 2014-15's `Charretée` (115 rows) and `Tonne` (13) have no counterpart among the wave's plot `u` spellings (donkey or ox carts, no tonne), so ruling 3 matches the purchase and application units for `Kg`, `Gramme` and `Litre` only.
     - Mali 2018-19 / 2021-22 serve `Unit_purchased` as the raw `s16bq09b` labels (`Kilogramme`, `Charrette`, ...), outside the `u` table, so 2014-15 reads `Kg` / `Charretée` where they read `Kilogramme` / `Charrette`.  Togo, Benin, Senegal, Côte d'Ivoire and Tanzania convert theirs.
