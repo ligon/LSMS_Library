@@ -129,3 +129,13 @@ line and `CONTENTS.org`).
 
 **Correction to §6.**  The 4 crop households of 2008-09 do have answers: their 3A plots give both
 codes.  They are conflicts, and so is a fifth crop household whose 3A and 3B differ.
+
+**After review (code at `d349b03e0`, against the approved `3a3c8964d`).**
+- `inputs_season_year_conflict(wave)` returns 239 answers of 77 households.  Those with a
+  short-rains row are exactly the blank ones: 23 in `crop_production`, 24 in `plot_features`.
+- 26 Tanzania tables, cold: values equal; `attrs['derivations']` gains the new key at 0 rows on
+  the two tables, no other attr moves.  Hashes against `23ac02291`: 27 of 575 tables, 162 of
+  2,411 waves, all Tanzania; 0 of 48 build fingerprints.
+- `ag09_8b` (round 3 `FILTERS.dta`): 30 households, equal to `ag2a_11` and to 3A for all 30.
+- An unknown or fractional code, a label, and a release with no answers stop the build
+  with the file and the variable named.

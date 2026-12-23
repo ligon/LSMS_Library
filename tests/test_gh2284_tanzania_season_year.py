@@ -302,5 +302,5 @@ def test_conflict_inputs_join_exactly_the_blank_rows(table):
     blank = short["season_year"].isna()
     assert set(zip(short["t"][blank], short["i"][blank])) == conflict & set(zip(short["t"], short["i"]))
     # Each household gives both codes.
-    codes = raw.drop(columns="member").stack().groupby(["t", "i"]).agg(set)
+    codes = raw.drop(columns="member").stack().dropna().groupby(["t", "i"]).agg(set)
     assert all(c == {1, 2} for c in codes)
