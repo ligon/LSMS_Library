@@ -15,7 +15,7 @@
   community-price use the community questionnaire's OWN (disjoint) item-code
   scheme, mapped by NAME to these Preferred Labels in nigeria.py
   (_W1W2_PRICE_ITEM), reusing existing food labels where the priced good is
-  a consumption-module food.  Codes 4001-4016 below register the only
+  a consumption-module food.  Codes 4001-4018 below register the only
   genuinely NEW price-questionnaire items (prepared foods / drinks the
   consumption module does not list: Moi moi, Akara, Kulikuli, the soups,
   Kunu, juices, flours, Ice cream); they appear only in the W1/W2 community
@@ -326,6 +326,8 @@
 | 4014 | Pounded yam and soup | Pounded yam and soup | --- | Pounded yam and soup | --- | Pounded yam and soup | --- | --- | --- | --- | ---                                     | ---                                     |
 | 4015 | Ice cream | Ice cream | --- | Ice cream | --- | Ice cream | --- | --- | --- | --- | ---                                     | ---                                     |
 | 4016 | Kunu | Kunu | --- | Kunu | --- | Kunu | --- | --- | --- | --- | ---                                     | ---                                     |
+| 4017 | Fish--fried | Fish | --- | Fish--fried | --- | Fish--fried | --- | --- | --- | --- | ---                                     | ---                                     |
+| 4018 | Soya milk | Soya milk | --- | Soya milk | --- | Soya milk | --- | --- | --- | --- | ---                                     | ---                                     |
 |  | Groundnuts | Groundnuts |  |  |  |  |  |  |  |  | ---                                     | ---                                     |
 |  | Maize (shelled) | Maize |  |  |  |  |  |  |  |  | ---                                     | ---                                     |
 |  | Semovita | Other grains and flour |  |  |  |  |  |  |  |  | ---                                     | ---                                     |

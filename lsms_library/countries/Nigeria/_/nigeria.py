@@ -3512,6 +3512,9 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
 # harmonize_food Preferred Label.  The 4-digit data codes encode a size
 # variant as `base*10 + size` (e.g. 1511 = item 151 size 1), so the build
 # resolves a data code by trying the code itself, then `code // 10`.
+# W2 also prints four codes whose last digit is NOT a size but another good:
+# 1061 / 1062 and 611 / 612 (61 / 61b on the form), so each has its own entry
+# (GH #2360).
 _W1W2_PRICE_ITEM = {
     1: 'Guinea corn/sorghum', 2: 'Millet', 3: 'Maize', 4: 'Maize',
     5: 'Rice--local', 6: 'Rice--local', 7: 'Rice--imported', 8: 'Bread',
@@ -3539,10 +3542,10 @@ _W1W2_PRICE_ITEM = {
     130: 'Beef', 131: 'Mutton', 132: 'Pork', 133: 'Goat',
     134: 'Wild game meat', 136: 'Canned beef/corned beef',
     140: 'Fish--fresh', 141: 'Fish--frozen', 142: 'Fish--smoked',
-    143: 'Fish--dried', 144: 'Fish--fresh', 145: 'Snails',
+    143: 'Fish--dried', 144: 'Fish--fried', 145: 'Snails',
     146: 'Seafood (lobster, crab, prawns, etc)', 147: 'Canned fish/seafood',
     150: 'Fresh milk', 151: 'Milk powder', 152: 'Baby milk powder',
-    153: 'Milk tinned (unsweetened)', 154: 'Fresh milk',
+    153: 'Milk tinned (unsweetened)', 154: 'Soya milk',
     155: 'Other milk products', 160: 'Coffee',
     161: 'Chocolate drinks (including Milo)', 162: 'Tea',
     170: 'Cooked rice and stew', 171: 'Fufu and soup', 172: 'Tuo and soup',
@@ -3552,8 +3555,8 @@ _W1W2_PRICE_ITEM = {
     190: 'Condiments (salt, spices, pepper, etc)', 200: 'Bottled water',
     201: 'Sachet water', 202: 'Malt drinks',
     203: 'Soft drinks (Coca Cola, spirit, etc)', 204: 'Kunu',
-    611: 'Other vegetables (fresh or canned)',
-    612: 'Other vegetables (fresh or canned)',
+    611: 'Groundnuts (shelled)', 612: 'Groundnuts (unshelled)',
+    1061: 'Fresh Pepper', 1062: 'Dry Pepper',
     900: 'Beer (local and imported)', 901: 'Beer (local and imported)',
     903: 'Palm wine', 904: 'Pito', 905: 'Other alcoholic beverages',
     906: 'Gin',
@@ -3584,7 +3587,7 @@ _W1W2_PRICE_UNIT = {
     174: 'Piece', 175: 'Piece', 180: 'Wrap', 181: 'Bottle/Can',
     182: 'Bottle/Can', 183: 'Bowl', 184: 'l', 190: 'Wrap',
     200: 'Bottle/Can', 201: 'cl', 202: 'cl', 203: 'cl', 204: 'cl',
-    611: 'Kg', 612: 'Kg', 900: 'Bottle/Can', 901: 'Bottle/Can',
+    611: 'Kg', 612: 'Kg', 1061: 'Kg', 1062: 'Kg', 900: 'Bottle/Can', 901: 'Bottle/Can',
     903: 'Bottle/Can', 904: 'Bottle/Can', 905: 'Bottle/Can',
     906: 'Bottle/Can',
 }
