@@ -54,6 +54,9 @@ so a table in CONTENTS cannot date a row.
 
 **Q3 (#2241). When to correct the five Ethiopia YAML comments?**  The text is
 below.  Recommendation: with the next change that rebuilds Ethiopia anyway.
+`sweep/missing-code-followup-20261222` edits `Ethiopia/_/missing_codes.yml`,
+which `Wave._input_hash` hashes, so it already rebuilds Ethiopia and could
+carry the five comments.
 
 **Q4 (#2238). Name the file in the label warning?**
 - (a) Leave as is, now that Uganda `CONTENTS.org` says where it comes from.
