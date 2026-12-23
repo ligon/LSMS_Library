@@ -7271,3 +7271,76 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
+
+* Gross output: the uses beside the harvest, 2018-19 and 2021-22 (GH #2298, 2026-12-23)
+
+Supersedes the bullet "Gross output: not yet built" above.  Ledger:
+=.coder/ledger/sweep-ethiopia-gross-output-20261223.md=.
+
+*Rulings* (@ligon 2026-12-23):
+1. From 2013-14 on, the check uses household-crops *not known unfinished*, under exactly
+   that label: never "finished".
+2. 2011-12 is not checked.  A consumption share is not a gross output.
+3. 2013-14 and 2015-16 are left out for now, because their uses include planned ones.
+
+=ethiopia_gross_output.household_crop_check(crop_disposition, crop_production,
+shipped_factors=)= returns one row per (household, crop) of every wave: =compared=, =not
+comparable= with one reason, or =not checked= with the wave's reason.  It is a report on the
+two served tables: no value, table, default or cache hash changes, no threshold is applied,
+and a difference does not say which answer is wrong.  =gross_output_check= carries the counts
+in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
+
+- *Known unfinished* is a field that section 9 says was "not ready / not finished", asked
+  only where less was harvested than planted.  W4 records one reason per field (=s9q12=, 7),
+  W5 a yes / no on each reason (=s9q12g=, 1), so W4 names it only where it was the reason
+  given.
+- *Same window.*  Both sections cover the season, and the same twelve months for a permanent
+  crop (W4 questionnaire pp. 3 and 8; the W5 post-harvest form, which is held:
+  =Documentation/esps_w5_post_harvest_questionnaire_english_final.xls=).
+- *Condition.*  Section 9 Q7 (=s9q07=) records the harvested crop as picked, cut,
+  unthreshed, threshed or other; section 11 records no condition.  No conversion between
+  conditions is held, so a harvest with a field measured cut or unthreshed is not compared.
+- *Every household-crop is counted once.*  The household-crops are those in section 9's file
+  or in section 11, by served crop label (codes sharing a label fold: 19 / 21 household-crops).
+  Two W4 section 11 lines have no crop code and no recorded use; the table does not serve
+  them and they are not counted.
+
+|                                         | 2018-19 | 2021-22 |
+|-----------------------------------------+---------+---------|
+| household-crops                         |  10,330 |   8,241 |
+| known unfinished                        |     278 |     343 |
+| in section 11 only                      |      81 |      69 |
+| nothing harvested                       |   1,116 |   1,039 |
+| harvested, quantity not recorded        |       0 |       4 |
+| in section 9 only                       |     160 |     417 |
+| a use amount unknown                    |       1 |       5 |
+| harvest measured cut or unthreshed      |   1,429 |     452 |
+| no common unit, without / with a table  | 2,248 / 873 | 1,911 / 759 |
+| compared, without / with a table        | 5,017 / 6,392 | 4,001 / 5,153 |
+
+"With a table" passes =crop_conversion_factors(by_code=False)= to both sides.  What the
+comparisons rest on, and how the uses' sum stands to the harvest:
+
+| wave, basis (with the table)   | compared | uses less | equal | more | median ratio |
+|--------------------------------+----------+-----------+-------+------+--------------|
+| 2018-19 both recorded in kg    |    1,123 |       109 |   795 |  219 |         1.00 |
+| 2018-19 both in one other unit |    3,176 |       242 | 2,479 |  455 |         1.00 |
+| 2018-19 the unit states a mass |      473 |        94 |   162 |  217 |         1.00 |
+| 2018-19 a shipped factor       |    1,614 |       768 |    11 |  835 |         1.01 |
+| 2018-19 a price-implied weight |        6 |         1 |     0 |    5 |         2.79 |
+| 2021-22 both recorded in kg    |    1,371 |       189 |   926 |  256 |         1.00 |
+| 2021-22 both in one other unit |    1,983 |       187 | 1,538 |  258 |         1.00 |
+| 2021-22 the unit states a mass |      434 |       141 |   133 |  160 |         1.00 |
+| 2021-22 a shipped factor       |    1,328 |       696 |    10 |  622 |         0.98 |
+| 2021-22 a price-implied weight |       37 |        22 |     0 |   15 |         0.55 |
+
+- The class is the weakest factor used on either side.  A shipped factor equal to the unit's
+  stated mass (the quintal's 100 kg) is counted as the stated mass.  Without the table, 487 /
+  451 rest on a stated mass and 231 / 196 on a price-implied weight.
+- The harvest's kilograms come by the rungs the uses' came from (shipped, stated mass,
+  price-implied); =harvest_kg='s price-ratio =inferred= rung is not used on either side.
+- With PR #2313's factors merged in a scratch copy, only 2021-22 with the table changes:
+  719 with no common unit and 5,193 compared (1,372 on a shipped factor, 33 on a
+  price-implied weight).
+- Section 11 also asks the total harvested in the last twelve months, by crop (Q3,
+  =s11q03a1= / =s11q03a2=).  No served table carries it and it is not used here.

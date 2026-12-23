@@ -361,8 +361,10 @@ def test_the_population_is_every_household_crop_in_the_source_files(served, wave
     got = out.loc[[wave]]
     raw = PINNED_RAW[wave]
     assert (len(a | b), int(blank.sum()), len(bad)) == (raw['crops'], raw['blank'], raw['bad'])
-    # codes sharing a label (Leafy Greens) fold, a blank code is its own crop
-    assert len(got) == raw['crops'] + raw['blank'] - raw['folded']
+    # codes sharing a label (Leafy Greens) fold; a line with no crop code records no use
+    # either, is not served, and is no household-crop
+    assert len(got) == raw['crops'] - raw['folded']
+    assert 'unknown_crop' not in set(got.index.get_level_values('j'))
     assert int((got['population'] == 'known unfinished').sum()) == raw['bad_served']
 
 
@@ -419,7 +421,7 @@ def test_the_report_changes_neither_table(served):
 
 #: From the source files, by household id and crop code.
 PINNED_RAW: dict = {
-    W4: dict(crops=10349, blank=2, bad=278, folded=21, bad_served=278),
+    W4: dict(crops=10349, blank=2, bad=278, folded=19, bad_served=278),
     W5: dict(crops=8262, blank=0, bad=343, folded=21, bad_served=343)}
 
 def _pin(crops, reasons, bases):
