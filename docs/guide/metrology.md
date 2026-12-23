@@ -450,9 +450,9 @@ held-out sale casts no vote on its cell's dimension.
 distinct `sellers`.
 
 The donor rule for sales is the purchase rule's `Derivation` half. A sale
-whose key is in one of the three classes trains nothing and is not checked,
-and so is a sale whose own shelled or unshelled answer other households'
-prices overrule (Malawi's `contradiction-price-harvest` and
+whose key is in one of the three classes trains nothing and is not checked.
+The same holds for a sale whose own shelled or unshelled answer other
+households' prices overrule (Malawi's `contradiction-price-harvest` and
 `sale-basis-from-price-overrule`, class `suspect-lot` in
 `_fit_sales.SALE_DONOR_CLASSES`; 106 sales). The two sides are governed as
 for purchases: `eligible=` replaces the rule for training only, and the
