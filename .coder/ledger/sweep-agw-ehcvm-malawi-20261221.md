@@ -7,18 +7,32 @@ to GitHub.
 
 **Pause point, 2026-12-22.**  Ruling (c) is built, committed (`2ebb79595`, `504135fb7`) and
 tested (Round 3, below).  The maintainer has since ruled on the four open choices ("Rulings
-on the round-3 open choices", below); they are recorded, NOT built.  Nothing is running.
+on the round-3 open choices", below), and the round-3 review (`76d3b7bc`, on `f3e3c9a47`)
+is REQUEST_CHANGES on one finding, R1 ("Round-3 review", below).  All recorded, NOT
+built.  Nothing is running.
 
-**Next session, in order:**
-1. Read the round-3 review (dispatch `76d3b7bc`, on `f3e3c9a47`) and fold in its findings.
-2. Build rulings 1-3 below, one commit each (issue 2214), each with mutants, a cold
-   base-against-head comparison of Mali `plot_inputs`, and a hash probe.  The coordinator
-   has answered the two open points ("Coordinator's answers", after the rulings): the unit
-   goes through Mali's `u` table (`Charretée` stays), and ruling 2 includes the quantity
-   code 9,999.
-3. Cite #2286 in `Mali/_/CONTENTS.org` (the `Co` residual line of the 2014-15 entry) in the
-   first of those commits; this commit is ledger only, as instructed.
-4. Update the PR body below, then report the head for a narrow round-4 review.
+**Next session, in order** (the coordinator's order, 2026-12-22):
+1. **Merge GitHub development first.**  That is the ref `github/development` (`dec18ef52`
+   when this was written; re-read its tip with `gh api repos/ligon/LSMS_Library/branches/development`
+   before merging).  NOT the mirror's `origin/development`, which is a different line
+   (handoff commits): `dec18ef52` is not its ancestor.  The head's `Mali/_/missing_codes.yml`
+   lacks the #2161 entries the build needs.  After the merge, read
+   `Mali/_/CONTENTS.org` "2026-12-21 -- Code-shaped values decoded under GH #2161" and the
+   older tree-sale passage ("The baseline TREE value mask is only 999999: the recorded 999998
+   tree value ... not newly masked", line 2297 at `dec18ef52`; `data_scheme.yml` repeats it),
+   and make sure the 2014-15 s2d text does not contradict whichever is in force.
+2. **Build rulings 1-3 plus R1, one commit each** (issue 2214), in this order: ruling 1
+   (`Purchased` True on the 3 positive unanswered pairs); ruling 2 (move the existing codes
+   to tier B: served frame identical); R1 (add 999,998: exactly one cell changes, plus the new
+   test and the three corrected statements); ruling 3 (`Unit_purchased` through Mali's `u`
+   table).  Cite #2286 in `Mali/_/CONTENTS.org` in the first of them.  Details: "Rulings on
+   the round-3 open choices", "Coordinator's answers" and "Round-3 review", below.
+3. **Restate the hash counts against the merge base** (the development tip merged in step 1).
+   At `dec18ef52` the reviewer measured 105 of 571 tables, 366 of 2,390 waves, 0 of 46 btf;
+   the body's 102/563 and 358/2,365 are against `e4b80dc3b`.
+4. **Mutants and the cold base-against-head comparison** of Mali `plot_inputs` (and the
+   other Mali tables, since `missing_codes.yml` moves every Mali wave hash).
+5. Update the PR body below, then ask for a narrow round 4.
 
 **Search tier used:** ripgrep + git floor.  The gitnexus MCP server did not
 connect in this session (CONNECTION_CLOSED); `rg` / `grep` across call sites
@@ -928,7 +942,9 @@ wave; the Mali `plot_inputs` test files with gh2214 / gh905: 84 passed.
 - Value codes in `s2dq09c`: 999,999 on 50 lines, 99,999 on 2 (both on `EACI14_336009`'s
   Manquant `Co` lines).  34 are on Manquant lines (quantity 9,999), 3 on Oui lines with
   quantity 9,999, 15 on Oui lines beside a real quantity (for example 10 kg of manure, 150 kg of
-  urea).  Largest other value 831,251 (`EACI14_413009` Other inorganic, 350 kg).  36 Oui lines
+  urea).  Largest other value 831,251 (`EACI14_413009` Other inorganic, 350 kg).  **False
+  (round-3 review R1):** `EACI14_127009` Manure, 10 Charretée, `s2dq09c` = 999,998, was left
+  in; it is a code under #2161's ruling and is decoded in the build.  36 Oui lines
   have value 0.  2017-18 s7b has no quantity or value code.
 - Pairs after line masking: True 1,624 (1,589 with an amount, **324,077.5**); False 1,689 (no
   amounts); NA 13,067 (22 with an amount: 533, 3 positive, 19 zero).  Value on True pairs
@@ -1171,7 +1187,8 @@ Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) r
 2. **Value codes 999,999 and 99,999 in `s2dq09c`** (§6 item 11): move them from the script
    into `Mali/_/missing_codes.yml` as tier-B decisions with evidence (the 52 lines above: 34
    on `Manquant` lines, 3 beside a 9,999 quantity, 15 beside a quantity they cannot have paid
-   for; largest other value 831,251).  Served values stay the same: check
+   for; "largest other value 831,251" is false, see R1 below: 999,998 was left in).  Served
+   values stay the same: check
    `Value_purchased` 73,570,211 on 1,582 rows, cold, before and after.  Tier B decodes at
    the read for every reader of `EACIS2D_p2.dta`.  Checked (`rg "s2dq09c|EACIS2D_p2"
    lsms_library tests`, at `f3e3c9a47`): the only code reader is
@@ -1213,13 +1230,134 @@ Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) r
   `Mali/_/missing_codes.yml` with the value codes, as tier-B decisions with evidence.  Same
   principle, same served values: `Quantity_purchased` True 324,610.5 after ruling 1
   (324,077.5 before it), `Value_purchased` 73,570,211 on 1,582 rows, checked cold before
-  and after.  This is the coordinator's extension of the ruling; the coordinator tells the
+  and after (the move alone; R1's 999,998 then changes one cell, see "Round-3 review").  This is the coordinator's extension of the ruling; the coordinator tells the
   maintainer.  The script's quantity and value masks then go; check whether the plot-side
   `Quantity` code mask (s2a / s2b and the finalizer) is untouched, since only `s2dq09a` moves.
   Adjust the lane's test: its oracle reads the s2d codes as already NA through
   `get_dataframe` (tier B decodes at the read), and the source check that pins the script's
   line masks changes to pin the tier-B entries instead.
 - **#2286 in CONTENTS** goes in next session's first build commit, as planned.
+
+## Round-3 review (`76d3b7bc`, on `f3e3c9a47`): REQUEST_CHANGES on R1 (recorded, not built)
+
+Evidence: `/global/scratch/users/ligon/sucoder-dispatch/76d3b7bc9e0940edbe598e79f09c1b61/evidence/review.md`
+(scripts, logs and hashes beside it).  The coordinator relayed it on 2026-12-22 with the
+build order now at the top of this ledger.
+
+**What the review confirmed.**  Ruling (c) reproduces from the raw `EACIS2D_p2.dta`, read
+with the reviewer's own reader, codes undecoded, on every pair: 16,380 pairs (1,624 bought,
+1,689 not, 13,067 unanswered); 3,237 Farm-level rows (1,624 / 1,591 / 22), 0 missing and 0
+extra; quantity, value, unit and `Purchased` equal on every pair; True `Quantity_purchased`
+324,077.5 on 1,589 rows (324,610.5 on all served rows); 0 plot rows carrying a purchase.
+The per-line blanking checks out (`329003` 10,149 -> 150, `339006` 17,124 -> 7,125), and so
+do the two households of round-2 finding 3 (`326006`, `326009`, both as the raw file).  Other
+waves and countries: as this ledger's Round 3 says (Mali 2018-19 / 2021-22 unchanged in
+every cell; only 2014-15 moves between `d53ab8b32` and the head).  The merge with
+`dec18ef52` is clean (tree `cd4e5b316`); unit tier 21,635 passed, 6,926 skipped, 4 xfailed,
+0 failed.
+
+**R1 (required).**  `Value_purchased` serves 999,998 FCFA for `EACI14_127009`, Manure
+("Engrais organiques - Fumu"), 10 Charretée, `s2dq08` Oui, `s2dq09c` = 999,998.  It is 29% of
+the wave's Manure value (3,400,673; the next largest Manure value is 178,125) and 1.4% of
+the wave total.  The matching line at grappe 150, menage 9 (10 carts of manure at 999,999)
+IS masked.  The maintainer ruled 999,998 missing in this survey for `s3bq14` (#2161,
+2026-12-21, on development's `Mali/_/missing_codes.yml`).  The statement "the largest other
+value is 831,251" is false in three places: `Mali/2014-15/_/plot_inputs.py:203-204`,
+`Mali/_/CONTENTS.org:4841-4842`, and this ledger (Round 3 raw facts; now marked).  The
+coordinator directs: decode 999,998 as missing under #2161's ruling; correct the three
+statements; add a test that catches it (none does now, review §3).  **The coordinator is telling the maintainer; if they
+overrule, the coordinator will pass it on.**  Build it unless that happens.
+- Expected after R1: `Value_purchased` 2014-15 total **72,570,213** (73,570,211 - 999,998).
+  Manure is one line per household, so the pair's value becomes NA and the row count should
+  go 1,582 -> 1,581; measure it, do not assume it.  `Quantity_purchased`, `Purchased` and
+  `Unit_purchased` on that row do not change.  "With the codes left in it would be 92,570,192"
+  becomes 20 code lines on True pairs, not 19.
+- Statements to change in the R1 commit: the three above; also
+  `Mali/_/data_scheme.yml`'s `Value_purchased` comment ("its codes 99,999 / 999,999 blanked
+  per line") and the CONTENTS `Value_purchased` measurement line.  Re-measure the largest
+  value below 999,998 rather than re-quote 831,251.
+- The new test (data tier): `EACI14_127009` Manure serves `Purchased` True, quantity 10, unit
+  the cart, `Value_purchased` NA; no served `Value_purchased` equals any code in the tier-B
+  `s2dq09c` decision; the wave total is 72,570,213.  Mutant: drop 999,998 from the decision;
+  the test must fail.
+
+**Ruling 2 as the reviewer sized it** (and tried: the move alone leaves `plot_inputs`
+identical; adding 999,998 changes exactly one cell).  In `Mali/_/missing_codes.yml`, file
+`2014-15/Data/EACIS2D_p2.dta`:
+- `s2dq09a`: `[9999]` only (99, 999 and 99,999 never occur in it).
+- `s2dq09c`: `[99999, 999998, 999999]`.
+Use the #2161 entries' shape (`meaning: missing`, `tier: B`, `evidence:` items of `kind:`
+`issue` / `field-maximum` / `documentation` with a `locator`).  Evidence to cite: the
+rulings (2026-12-22 ruling (c) and ruling 2 with the coordinator's extension; #2161 for
+999,998), the line counts (9,999 on 71 lines; 999,999 on 50, 99,999 on 2, 999,998 on 1) and
+where each sits (Manquant lines, beside a 9,999 quantity, beside a quantity it cannot have
+paid for), and the CONTENTS 2014-15 entry.  Rewrite
+`test_2014_masks_each_line_before_the_sum`, which reads the script text for the masks: pin
+the tier-B decisions instead (via `missing_codes.load_decisions`), keep a native-read check
+(`get_dataframe(..., missing_codes=False)`) that the codes are really in the file at those
+counts, and have the oracle read the decoded file.  The reviewer counted 110 other tests in
+the two relevant files passing with the move.
+
+**The review's view on the four open choices, against the rulings.**  (1) "Acceptable as
+served" -- superseded by ruling 1 (True on the 3 positive pairs).  The reviewer's mutant
+"unanswered pairs with an amount served as bought" becomes partly the intended behaviour;
+redefine it as "the 19 zero-amount unanswered pairs served as bought" (or "unanswered pairs
+True whatever the amount").  (2) Move to `missing_codes.yml` -- agrees with ruling 2.
+(3) `Unit_purchased` in 2014-15 only: right to add; 2017-18 is follow-up (a) below.
+(4) "The file's own spellings: acceptable" -- superseded by ruling 3 (Mali's `u` table).  The
+reviewer adds that Togo, Benin, Senegal, Côte d'Ivoire and Tanzania convert
+`Unit_purchased` and Mali 2018-19 / 2021-22 do not; that is the residual already recorded
+under "Coordinator's answers".
+
+**Mutants the reviewer ran** (cold, with data, the lane's test file; head 28 passed): lane
+no per-line mask 4 failed; purchase copied back to plot rows 2; no value mask 2; reviewer's
+unanswered pairs served as bought 1; largest line value instead of the sum 1.  Add both of
+the reviewer's to next session's mutant set (the first redefined as above), plus the R1
+mutant.
+
+**Not this PR's:** the `test_gh1228` failure (review §4; follow-up (b) below).  **Commit
+messages:** none of the 37 commits in `dec18ef52..f3e3c9a47` carries a closing keyword;
+"Resolves #2202" is only in the PR body.  Noted, no action asked.
+
+### Follow-up drafts (not filed; the coordinator files)
+
+**(a) Mali 2017-18 `plot_inputs` serves no `Unit_purchased`.**
+
+> Mali 2017-18 (EAC-I) serves the s7b input purchase on one `plot_id='Farm-level'` row per
+> household and input (GH #2214), with `Quantity_purchased` from `s7bq09a` and
+> `Value_purchased` from `s7bq09c`.  The purchase unit `s7bq09b` is read but not served
+> (`Mali/2017-18/_/plot_inputs.py`, docstring: "s7bq09b, the purchase unit, is not
+> served"), so `Quantity_purchased` cannot be read: a kilogram and a cart are summed into
+> one column with nothing beside it to say which.  2014-15 serves `Unit_purchased` from
+> `s2dq09b` on the same rows since #2214 (NA where a pair's amount lines disagree), through
+> Mali's `u` table (ruling 3, 2026-12-22).  Proposal: serve `s7bq09b` the same way, through
+> the same table.  Before building: check whether a 2017-18 pair can hold more than one line
+> (if so, apply 2014-15's NA-on-disagreement rule) and whether `s7bq09b` carries codes.
+> Related, Mali-wide: 2018-19 and 2021-22 serve the raw `s16bq09b` labels (`Charrette`,
+> `Kilogramme`, ...) as `Unit_purchased`, outside the `u` table, while Togo, Benin, Senegal,
+> Côte d'Ivoire and Tanzania convert theirs (round-3 review of PR #2260, §2.4).  One issue
+> for Mali's purchase units as a whole may be better than two.
+> Found by the round-3 review of PR #2260 (`76d3b7bc`).
+
+**(b) Test isolation: `tests/test_gh1045_malawi_interview_date.py` leaves a wrong build
+fingerprint cached in its worker.**
+
+> The `wave` fixture replaces `local_tools.get_dataframe` (`monkeypatch.setattr(lt,
+> 'get_dataframe', get)`) and the build fingerprint is first computed while the replacement
+> is in place.  `_build_registry` caches the fingerprint for the life of the process, so
+> after this file the xdist worker holds a wrong key for every Malawi table.  If another
+> worker then writes a Malawi wave file between this worker's build and its read, the stamps
+> differ and `_UnprovedScriptWave` is raised (seen as a one-off `test_gh1228_malawi_cowpea_label`
+> failure on Malawi 2019-20 `crop_production` in a 361-file run; it passes alone).
+> Measured by the round-3 review of PR #2260 (`76d3b7bc`): on `dec18ef52` the key is
+> `de88ab8cf593` after this file and `325039093742` once the caches are cleared (the PR
+> merge: `9b30ae547d9f` and `2570440dbe5f`); a worker in that state plus a file from a clean
+> process reproduces the error, either condition alone does not (interleaving forced; in an
+> ordinary 101-file, 3-worker run the wrong key was held but the failure did not occur).  The
+> file dates from 2026-11-26.
+> Fix: the fixture calls `_build_registry.clear_caches()` on teardown (and, to be safe,
+> before the replacement), so no fingerprint computed under the stub outlives the test.
+> Check the other fixtures that replace `get_dataframe` for the same pattern.
 
 ## Draft PR body (unposted)
 
