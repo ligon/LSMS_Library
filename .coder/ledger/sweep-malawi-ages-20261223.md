@@ -37,8 +37,8 @@ Development `da7d36234` was merged after that; the three tables that change, the
 - Mutants, 15, each failing a test: Visit 2 preferred, Visit 2 only, never filled, a blank Visit 2 served as 0, no check for an empty column, the helper column left in, months for
   years (each wave), a birth year for an age, the hook unwired (each wave), `working_age` on Visit 1 only, on months, ignoring its argument, or accepting a missing column.
 - Tests: 201 files (every one that names Malawi, and the schema, age, residence and shard files): 8,050 passed, 2 failed. One is `test_gh1190_selected_farm_carrier.py`, which
-  compares `malawi.py` with a frozen copy; the two new functions and the new keyword are now named there. The other, in `test_gh1228_malawi_cowpea_label.py`, met a wave parquet
-  that another worker had built, and passes alone.
+  compares `malawi.py` with a frozen copy; the two new functions and the new keyword are now named there. The other, in `test_gh1228_malawi_cowpea_label.py`, refused a wave
+  parquet whose stamp named other inputs, in a data root left by a run stopped half way. The cause was not traced further; it passes alone and on the merged head.
 - `.github/pr_data_shards.json`: no entry. The served tests carry the `requires_s3` mark, which is settled at collection.
 
 ## §5 For PR #2330

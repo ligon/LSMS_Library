@@ -268,7 +268,8 @@ def test_only_people_with_no_payload_leave_the_served_table():
     assert len(served) == len(stored) - empty.sum()
     assert str(served.working_age.dtype) == 'boolean'
     # Everybody with a row has a known age since then: 674 had not, all with hours.
-    assert served.working_age.notna().all()
+    unknown = int(served.working_age.isna().sum())      # a count: no id in a failure
+    assert unknown == 0
     hours = ['farm_hrs', 'SB_hrs', 'wage_hrs']
     for column in hours:
         pd.testing.assert_series_equal(stored[column].dropna().sort_values(ignore_index=True),

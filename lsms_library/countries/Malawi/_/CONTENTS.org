@@ -429,7 +429,8 @@ counts: we do not hold the 2016-17 panel's household form.
 
 *These ages refer to a later date than the others.*  For the people with both answers, the
 Visit 2 age is the same for 16,058 of 19,995 and one year more for 3,914 in 2013-14, and
-the same for 9,768 of 11,005 and one year more for 983 in 2016-17.  The rows are not
+the same for 9,768 of 11,005 and one year more for 983 in 2016-17.  The other 23 and 254
+differ by something else.  The rows are not
 marked: the value is a survey answer, and Malawi's roster has no =Derivation= column.  To
 find them, read the two variables above.
 
