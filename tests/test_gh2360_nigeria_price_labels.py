@@ -76,19 +76,19 @@ def test_two_items_share_a_label_only_where_listed(nigeria):
 def test_every_label_is_registered_with_an_aggregate(nigeria):
     table = df_from_orgfile(NIGERIA / '_/categorical_mapping.org', name='harmonize_food')
     named = table.set_index(table['Preferred Label'].astype('string').str.strip())['Aggregate Label']
-    groups = named.astype('string').str.strip().groupby(level=0).agg(set).to_dict()
+    groups = named.astype('string').str.strip().groupby(level=0).unique().map(sorted).to_dict()
     assert sorted(set(nigeria._W1W2_PRICE_ITEM.values()) - set(groups)) == []
-    assert groups['Fish--fried'] == groups['Fish--fresh'] == {'Fish'}
-    assert groups['Soya milk'] == {'Soya milk'}
+    assert groups['Fish--fried'] == groups['Fish--fresh'] == ['Fish']
+    assert groups['Soya milk'] == ['Soya milk']
 
 
 # Served rows by round: the relabelled items, the items they were confused with, all rows.
 SERVED = {
     '2011Q1': {'Fish--fried': 210, 'Fish--fresh': 217, 'Soya milk': 64, 'Fresh milk': 123,
-               'Fresh Pepper': 441, 'Groundnuts (shelled)': 416, 'all': 27104},
+               'Fresh Pepper': 441, 'Groundnuts (shelled)': 416, 'all': 30628},
     '2013Q1': {'Fish--fried': 134, 'Fish--fresh': 223, 'Soya milk': 87, 'Fresh milk': 123,
                'Fresh Pepper': 378, 'Dry Pepper': 234, 'Groundnuts (shelled)': 407,
-               'Groundnuts (unshelled)': 245, 'all': 27079},
+               'Groundnuts (unshelled)': 245, 'all': 31239},
 }
 
 

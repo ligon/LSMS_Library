@@ -2515,6 +2515,43 @@ and all 27,318 2024Q1 price rows now join a =Region= / =District= / =Rural=.
   Label, 45 match a crop_production crop label -> j joins consumption and
   harvest on the canonical label.
 
+*** W1/W2 post-harvest items read against the printed lists (GH #2360, 2026-12-23)
+
+Read: Section C8 of both community questionnaires (W1 pp. 14-17, W2 pp. 15-18)
+and the value labels of =item_cd= in =sectc8_harvestw1= / =w2=, which agree.
+The last digit of a four-digit code is a size or container, *except* on the W2
+list, where 1061 / 1062 and 611 / 612 are different goods (the form prints the
+last two as 61 / 61b).  Five items had another good's label.  Only =j= moved:
+
+| code | printed item           | was                                | now                    | 2011Q1 | 2013Q1 |
+|------+------------------------+------------------------------------+------------------------+--------+--------|
+|  144 | Fish - fried           | Fish--fresh                        | Fish--fried (new)      |    210 |    134 |
+|  154 | Soya milk              | Fresh milk                         | Soya milk (new)        |     64 |     87 |
+|  611 | Groundnuts (shelled)   | Other vegetables (fresh or canned) | Groundnuts (shelled)   |      - |    407 |
+|  612 | Groundnuts (unshelled) | Other vegetables (fresh or canned) | Groundnuts (unshelled) |      - |    245 |
+| 1062 | Dry Pepper             | Fresh Pepper                       | Dry Pepper             |      - |    234 |
+
+The new labels are =harmonize_food= codes 4017 and 4018.  No household card has
+either item.  Aggregate: Fish, and Soya milk.
+
+*Open, not changed* (rows 2011Q1 / 2013Q1):
+- Labels that say more or other than the list: 61 "Groundnuts" is served as
+  =Groundnuts (shelled)= (416 / -); 106 "Pepper" as =Fresh Pepper= (441 / -);
+  50 "Cow peas/brown/white" as =Brown beans= (188 / 232); 63 "Palm nuts" as
+  =Palm kernel= (103 / 126).
+- W2 items with no entry, so not served though priced: salt 1911 / 1912 (612),
+  ogbono 1921 / 1922 (347), melon 1931 / 1932 (345).
+- Broader labels, kept apart by =variety=: guinea fowl in =Other domestic
+  poultry=, game birds in =Wild game meat=, yoghurt in =Other milk products=,
+  stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in
+  =Leaves=.
+- Codes 6 and 2004 are on neither list (one served row each).
+- *Units.*  =_W1W2_PRICE_UNIT= is not always the printed unit.  Tomatoes, okra and
+  pepper are priced per small TRAY, onions and garden eggs per PIECE, butter,
+  cheese and fats per CONTAINER: all served as =Kg= (2,698 / 2,819).  Do not read
+  those prices as per kilogram.  W2 prints KG for cocoyam, plantains and
+  potatoes, served as =Piece= (810).
+
 ** Units (u)
 
 Native unit label normalized to the shared `u` table base Preferred Label
