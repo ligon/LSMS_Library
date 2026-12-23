@@ -4924,10 +4924,9 @@ row.  That row carries:
 - =Quantity_purchased= (=s2dq09a=, summed over the pair's lines);
 - =Value_purchased= (=s2dq09c=, F CFA, summed the same way; monetary);
 - =Unit_purchased= (=s2dq09b=: the one unit every line with an amount gives, NA where the
-  lines disagree or give none).  It is served in the file's own words (=Kilogramme=,
-  =Charretée=, ...), as the 2018-19 / 2021-22 s16b rows serve =s16bq09b= (=Kilogramme=,
-  =Charrette=, ...).  It is not mapped through the =u= table, as the plot =u= is (=Kg=,
-  =Cart (donkey)=).
+  lines disagree or give none), through Mali's own =u= table, the table the plot =u= is read
+  through (=Kg=, =Charretée=, =Gramme=, =Litre=, =Tonne=; ruling 3, 2026-12-22), as at
+  =2ebb79595=.  From =504135fb7= until ruling 3 it served the file's own words (=Kilogramme=).
 The row has no application (=Quantity= NA, =u= =Unknown=), and =crop= is =(not
 crop-specific)=.  Plot rows lose the copied =Purchased= and =Quantity_purchased=.  An organic
 plot row keeps its own acquisition answer (='Achat'=).
@@ -4962,7 +4961,9 @@ The served table:
 - =Value_purchased= is 72,570,213 CFA on 1,581 rows.  It was 73,570,211 on 1,582 while
   =EACI14_127009='s 999,998 was served (29% of the wave's Manure value, now 2,400,675).  With the
   20 value codes on True pairs left in (19 of 999,999, one 999,998), it would be 92,570,192.
-- =Unit_purchased=: Kilogramme 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
+- =Unit_purchased=: Kg 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.  The wave's plot
+  rows serve =Kg=, =Gramme= and =Litre= as =u= too; they have no =Charretée= or =Tonne= (a
+  residual, below).
 - 231 of the 1,624 Oui purchases match no plot row recording a positive quantity (Other
   inorganic 147).  80 of them match no plot row of that input at all.  Before (c), such a
   purchase was served at most on a plot row recording only a quantity code.  (Not measured for
@@ -4984,7 +4985,9 @@ added and 3 plot rows gone.
 =ff07199b9= merged).*  Ruling 1 moves =Purchased= from NA to True on 3 Farm-level rows
 (=EACI14_234009= Compost, =EACI14_337003= Compost and Manure) and nothing else.  Ruling 2 (the
 codes moved to tier B) changes no cell.  R1 (999,998 decoded) changes one: =EACI14_127009=
-Manure =Value_purchased=, 999,998 to NA.
+Manure =Value_purchased=, 999,998 to NA.  Ruling 3 moves =Unit_purchased= from =Kilogramme= to
+=Kg= on 1,371 rows.  Rows (309,317) and every other column are unchanged, 2017-18, 2018-19 and
+2021-22 are frame-equal, and every other Mali table is frame-equal.
 
 Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= goes from
 1,726,275.6 on 4,550 plot rows to 324,610.5 on 1,611 Farm-level rows.  =Purchased= moves on all
@@ -5019,12 +5022,21 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   quantity.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
 - Mapping =Co= to NPK is GH #2286 (filed 2026-12-22): read the questionnaire, then propose.
+- s2d's unqualified =Charretée= (115 rows) and its =Tonne= (13) have no counterpart among the
+  wave's plot =u= spellings, which record donkey or ox carts (=Cart (donkey)=, =Cart (ox)=) and no
+  tonne.  So ruling 3 makes the purchase and application units match for =Kg=, =Gramme= and
+  =Litre= only.
+- 2018-19 and 2021-22 still serve =Unit_purchased= as the raw =s16bq09b= labels (=Kilogramme=,
+  =Charrette=, ...), outside the =u= table, so 2014-15 reads =Kg= and =Charretée= where the later
+  waves read =Kilogramme= and =Charrette=.  Togo, Benin, Senegal, Côte d'Ivoire and Tanzania
+  convert theirs (round-3 review of PR #2260, §2.4).  A follow-up for Mali's purchase units as a
+  whole.
 - With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases:
-  1,574 rows, in six cells of at least 30 (=Kilogramme= Urea 630, DAP 308, Other inorganic 254,
-  NPK 96, Manure 32; =Charretée= Manure 89).  It files no report on the served data.  As a
-  positive control, one =Kilogramme= Urea purchase set to 1,000 times its cell's p90 (400 kg)
-  is named.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the 53 =Quantity= offenders
-  it already had.
+  1,574 rows, in six cells of at least 30 (=Kg= Urea 630, DAP 308, Other inorganic 254, NPK 96,
+  Manure 32; =Charretée= Manure 89; re-measured after ruling 3).  It files no report on the
+  served data.  As a positive control, one =Kg= Urea purchase set to 1,000 times its cell's p90
+  (400 kg) is named.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the 53 =Quantity=
+  offenders it already had.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)

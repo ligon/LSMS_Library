@@ -46,7 +46,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import FARM_LEVEL, _input_labels, eaci14_i as mali_i, plot_inputs_finalize
+from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i,
+                  plot_inputs_finalize)
 
 WAVE = '2014-15'
 
@@ -207,10 +208,16 @@ purch['bought'] = bought.loc[purch.index]
 # round-3 review of PR #2260, R1).  So nothing is masked here.
 purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')
 purch['value'] = pd.to_numeric(purch['s2dq09c'], errors='coerce')
-# The unit as recorded ('Kilogramme', 'Charretée', ...), as the EHCVM s16b rows of
-# 2018-19 / 2021-22 serve s16bq09b; 'Manquant' -> NA.
+# The unit in the plot rows' spellings, through Mali's own u table (the table the
+# plot u is read through): 'Kilogramme' -> 'Kg'; 'Charretée', 'Gramme', 'Litre',
+# 'Tonne' as they are (ruling 3, @ligon 2026-12-22).  'Manquant' -> NA.  A label
+# the table does not hold would read NA too, so it is refused.
 _unit = purch['s2dq09b'].astype('string').str.strip()
-purch['unit'] = _unit.mask(_unit.isin(['Manquant', '']))
+purch['unit'] = _unit_labels(_unit)
+_unmapped = (_unit.notna() & ~_unit.isin(['Manquant', ''])
+             & purch['unit'].isna()).to_numpy(dtype=bool)
+assert not _unmapped.any(), \
+    f"s2dq09b labels outside Mali's u table: {sorted(set(_unit[_unmapped]))}"
 # collapse to (i, input): any purchase -> True; sum reported purchased qty.
 def _purchase_totals(purch):
     # GH #905: use the grouped result only for float64 singleton keys.
