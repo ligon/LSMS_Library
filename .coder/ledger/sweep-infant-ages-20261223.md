@@ -50,19 +50,37 @@ comments only, and drop two unused imports.
 ## §5 The 423 of the ruling
 The count put to the maintainer had 39 for Uganda 2013-14: everyone without an age born in 2014. Read with each household's own interview year (GSEC1 `year`),
 9 fit. The other 30 are in households dated October to December 2013. 29 are "New born" in `h2q6`; AGSEC1 `year_v2` is 2014 for 21 and blank or
-absent for 9. They stay missing, as an open question for the maintainer. Three people the earlier count did not have are added: Togo 2021-22 2,
-Uganda 2011-12 1. 423 - 30 + 3 = 396.
+absent for 9. They were left missing until the maintainer ruled on them (0, 2026-12-23; below). Three people the earlier count did not have are added: Togo 2021-22 2,
+Uganda 2011-12 1. 423 - 30 + 3 = 396,
+and 426 with the 30.
 
 Uganda's other waves with a birth date were traced in the raw files (no stated age, born in GSEC1's year): 2009-10, 2010-11, 2015-16, 2018-19 and
 2019-20 have none. 2005-06 has no birth date.
 
 Not changed, noted: `age_handler` rounds up a person a day or two short of a birthday.
 
+**The 30 (ruled @ligon 2026-12-23).** Served 0 by a rule in `2013-14/_/mapping.py`, not in `infant_age`, whose meaning (born in the visit's year) does
+not fit them. Registered as `Uganda::household_roster::age-joined-after-interview` and stamped on the 30 rows: the fit rule asks for a key on a
+construction that is not the survey's answer, and this one rests on when fieldwork ended. The column was already in Uganda's roster
+(`age-99-unknown`), so nothing is added to the table.
+
+Measured again, cold, development `48f00fa28` against `082d99418` (later commits change words, tests and the baseline):
+- `household_roster`: same rows; missing to 0 in `Age` for 426 people, Uganda 1 + 39, the other eight countries as in §4. `Derivation` changes on 30 rows.
+- `household_characteristics`: same rows, 426 more people counted.
+- Every other Uganda table is frame-equal. `people_last7days` gains the same 1,699 rows as in §4.
+- Hashes: 227 of 575 country tables and 482 of 2,411 wave tables, the same nine countries; 0 of 48 build and 0 of 38 import fingerprints.
+- `check_uganda_invariance.py --complete`: development 65 of 65; here only `var/household_roster.parquet` differed, in its content hash only, and is pinned again.
+- With #2331 (`7e6c8cfab`) merged, 67 of 67 baseline entries match; with #2328 (`b5dd306b0`), 65 of 65. Each in a scratch clone, Uganda built cold.
+- `LSMS_BUILD_BACKEND=make`: Uganda's roster and `household_characteristics` equal the default build.
+- Every other wave, raw files: nobody without an age was born in or after the year of the visit, except the 2011-12 baby already counted.
+- 257 tests pass (this file, the derivations, Uganda's ages and the baseline checker); 65 skipped are the baseline's entries under pytest, compared by `--complete` instead.
+- Mutants, each failing a test: no age condition, no interview-year condition, born in 2014 or later, no key.
+
 ## §6 Pull request body
 
 **A baby born in the year of the household's interview now has age 0 instead of no age, and `working_age` uses the age the roster serves.** Ruling 31(a).
 
-**1. Babies: 396 people in nine countries**
+**1. Babies: 426 people in nine countries**
 
 | country | babies |
 |---|---|
@@ -73,12 +91,13 @@ Not changed, noted: `age_handler` rounds up a person a day or two short of a bir
 | Benin | 26 |
 | Cote d'Ivoire | 21 |
 | Guinea-Bissau | 16 |
-| Uganda | 10 |
+| Uganda | 40 |
 | Togo | 2 |
 
 - In a cold build of all nine countries, no other age changes and no roster row is added or lost. The babies now count in
-  `household_characteristics`, whose household sizes add up to 396 more people.
+  `household_characteristics`, whose household sizes add up to 426 more people.
 - Uganda had no interview date in this step. It now reads the household's interview year in 2011-12 and 2013-14, for babies only.
+- `tests/fixtures/uganda_baseline.json`: the `household_roster` entry is pinned again. The other 64 entries match unchanged.
 
 **2. `working_age`: 3,797 people in ten waves**
 - The other EHCVM waves used the survey's nominal year minus the birth year. They now call the function the roster calls, as Niger 2021-22 does.
@@ -86,16 +105,15 @@ Not changed, noted: `age_handler` rounds up a person a day or two short of a bir
 - 1,699 people under one gain a row in `people_last7days`, with `working_age` False and no work answers. They were left out only because the table did
   not know their age.
 
-**To decide: 30 more Uganda 2013-14 babies.** The count put to the maintainer (423) had 39 for this wave, and only 9 of them fit the rule. The other
-30 were born in 2014 in households whose recorded interview was in late 2013, so they joined the roster at a later visit. 29 of the 30 are marked "New born".
-Their ages are still missing.
-- *Leave them missing (done here):* the household's recorded interview year is 2013.
-- *Serve 0 (recommended):* for 21 of the 30 the agriculture questionnaire records a visit in 2014, and fieldwork ran to October 2014, so all were
-  under a year old. It needs a rule of its own, because their birth year is after the household's interview year.
+**2b. Ruled 2026-12-23: 30 of Uganda's 40 babies have a rule of their own.** They were born in 2014 in households whose recorded interview was in late 2013, so they joined the roster at a later visit. *The date of that visit is not recorded.*
+- The rule applies to 2013-14 only. All three must hold: no age by any other route, born in 2014, household interviewed in 2013.
+- *Evidence that they were under one:* 29 of the 30 are marked "New born" (the other is blank), the agriculture questionnaire records a 2014 visit for 21, and the last interview was in October 2014.
+- *Nobody else fits.* The two other conditions (born in 2014, interviewed in 2013) pick out exactly these 30 in the raw file. Four people in this wave still have no age; their birth years are 201 (two), 31 and 1892.
+- These 30 zeros are inferred from the end of fieldwork, so they are a registered derivation, `Uganda::household_roster::age-joined-after-interview`, and carry its key. Uganda's roster already has a `Derivation` column, so no column is added.
 
-If it is approved, putting it in this pull request saves Uganda a second rebuild.
+**To confirm:** the other 396 zeros carry no `Derivation` key, like every other age worked out from a birth date in these countries.
 
-**To confirm:** the 396 zeros carry no `Derivation` key, like every other age worked out from a birth date in these countries.
+**Merging with #2331 and #2328:** both also change that baseline file, in other entries. Each was merged with this branch in a scratch copy: no conflict, Uganda built cold, and every baseline entry matches (67 with #2331, 65 with #2328). Whichever lands second pins nothing again.
 
 **What rebuilds:** 227 of 575 country tables and 482 of 2,411 wave tables, in these nine countries only. Changing the shared `age_handler` would have
 rebuilt 278 and 910, and Ethiopia and Nigeria as well. The rule is one small function, so no logic is repeated.
