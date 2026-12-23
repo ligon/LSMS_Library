@@ -169,6 +169,14 @@ def _scheduler(config, log):
         has already reported that test as a failure, so the run still fails.
         """
 
+        def _reschedule(self, node):
+            super()._reschedule(node)
+            # One pending test is held, not run, until more work or a shutdown
+            # arrives, so never leave a worker with one while files wait.
+            while (self.workqueue and not node.shutting_down
+                   and self._pending_of(self.assigned_work[node]) < 2):
+                self._assign_work_unit(node)
+
         def remove_node(self, node):
             workload = self.assigned_work.pop(node)
             crashed = None

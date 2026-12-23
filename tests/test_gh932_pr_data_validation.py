@@ -243,34 +243,82 @@ def test_required_job_is_always_run_under_one_static_name():
     assert workflow['on']['pull_request']['branches'] == ['development']
     assert 'edited' not in workflow['on']['pull_request']['types']
     assert 'concurrency' not in workflow
+    assert set(workflow['jobs']) == {'classify', 'shard', 'validation'}
     classify_job, validation = workflow['jobs']['classify'], workflow['jobs']['validation']
     assert classify_job['permissions'] == {} and len(classify_job['steps']) == 1
     assert 'uses' not in classify_job['steps'][0]
     # A job skipped by a conditional counts as a passing required check, so the
     # required job must run even when the classifier fails, and then fail.
-    assert validation['if'] == '${{ always() }}' and validation['needs'] == 'classify'
-    # GH #1714: no event renames the required job any more.
+    assert validation['if'] == '${{ always() }}' and validation['needs'] == ['classify', 'shard']
+    # GH #1714: no event renames the required job any more, and no other job
+    # may carry the name branch protection looks for.
     assert validation['name'] == 'pr-data-validation'
-    assert validation['concurrency']['group'] == "pr-data-${{ github.event.pull_request.number }}-${{ needs.classify.result == 'success' && needs.classify.outputs.mode == 'validate' && 'validation' || format('refused-{0}', github.run_id) }}"
-    assert validation['concurrency']['cancel-in-progress'] == 'true'
-    steps = validation['steps']
+    assert [job for job, spec in workflow['jobs'].items()
+            if 'pr-data-validation' in (job, spec.get('name'))] == ['validation']
+    # A cancelled gate would leave the required check without a verdict.
+    assert 'concurrency' not in validation
+
+
+def test_the_gate_holds_no_checkout_secret_or_permission():
+    gate = _workflow()['jobs']['validation']
+    assert gate['permissions'] == {} and len(gate['steps']) == 1
+    step = gate['steps'][0]
+    assert set(step) == {'name', 'env', 'run'}      # no `uses`, `if` or `continue-on-error`
+    assert 'continue-on-error' not in gate and 'env' not in gate
+    assert step['env'] == {
+        'CLASSIFICATION_RESULT': '${{ needs.classify.result }}',
+        'REQUEST_MODE': '${{ needs.classify.outputs.mode }}',
+        'SHARDS_RESULT': '${{ needs.shard.result }}', 'MERGE': '${{ github.sha }}',
+        **{f'{kind.upper()}_{k}': '${{ needs.shard.outputs.%s_%d }}' % (kind, k)
+           for kind in ('route', 'receipt') for k in range(1, 5)}}
+
+
+def test_credentials_reach_only_the_guarded_shard_step():
+    workflow = _workflow()
+    assert workflow['permissions'] == {}
+    holders = [(name, step.get('id')) for name, job in workflow['jobs'].items()
+               for step in job['steps'] if re.search(r'secrets\b|github\.token', str(step))]
+    assert holders == [('shard', 'native_credentials')]
+    for name, job in workflow['jobs'].items():
+        # Not in a job's env, outputs, strategy, container or services either.
+        rest = {key: value for key, value in job.items() if key != 'steps'}
+        assert not re.search(r'secrets\b|github\.token', str(rest)), name
+        assert 'inherit' not in str(rest) and 'uses' not in rest, name
+    assert not re.search(r'secrets\b|github\.token', str(workflow['env']))
+    assert workflow['jobs']['shard']['permissions'] == {'contents': 'read'}
+    # Nothing leaves a shard except the ten checked words: no artifact, no cache.
+    used = {step['uses'] for job in workflow['jobs'].values() for step in job['steps'] if 'uses' in step}
+    assert used == {'actions/checkout@v4', 'actions/setup-python@v5'}
+
+
+def test_each_of_four_shards_repeats_the_guards_and_keeps_its_own_outputs():
+    shard = _workflow()['jobs']['shard']
+    assert shard['needs'] == 'classify' and 'if' not in shard
+    assert shard['strategy'] == {'fail-fast': 'false', 'matrix': {'shard': ['1', '2', '3', '4']}}
+    assert shard['concurrency']['group'] == "pr-data-${{ github.event.pull_request.number }}-${{ needs.classify.result == 'success' && needs.classify.outputs.mode == 'validate' && 'validation' || format('refused-{0}', github.run_id) }}-shard-${{ matrix.shard }}"
+    assert shard['concurrency']['cancel-in-progress'] == 'true'
+    assert shard['outputs'] == {
+        **{f'route_{k}': '${{ steps.verdict.outputs.route_%d }}' % k for k in range(1, 5)},
+        **{f'receipt_{k}': '${{ steps.native_recipe.outputs.receipt_%d }}' % k for k in range(1, 5)}}
+    steps = shard['steps']
     assert steps[0]['id'] == 'guard' and 'uses' not in steps[0]
     assert steps[1]['uses'] == 'actions/checkout@v4'
     assert steps[1]['with'] == {'ref': '${{ github.sha }}', 'fetch-depth': '2',
                               'persist-credentials': 'false'}
     assert 'pr_data_checkout.py' in steps[2]['run']
     assert steps[2]['id'] == 'route' and 'if' not in steps[2]
-    assert 'secrets.' not in str(classify_job) and 'secrets.' not in str(steps[:3])
+    assert 'secrets.' not in str(steps[:3])
     assert steps[-1]['if'] == '${{ always() }}'
     guarded = {step['id']: step['if'] for step in steps[3:-1] if 'if' in step}
-    assert guarded == ({key: "${{ steps.route.outputs.mode == 'docs' }}"
+    assert guarded == ({key: "${{ steps.route.outputs.mode == 'docs' && matrix.shard == 1 }}"
                         for key in ('docs_dependencies', 'docs_recipe')}
                        | {key: "${{ steps.route.outputs.mode == 'full' }}"
                           for key in ('native_dependencies', 'native_credentials', 'native_reader',
                                       'native_prebuild', 'native_finalize', 'native_recipe')})
     assert [step.get('id') for step in steps if 'secrets.' in str(step)] == ['native_credentials']
-    assert 'continue-on-error' not in str(validation)
-    assert all('.outcome' in value or value == '${{ steps.route.outputs.mode }}'
+    assert 'continue-on-error' not in str(shard)
+    assert steps[-1]['id'] == 'verdict'
+    assert all('.outcome' in value or value in ('${{ steps.route.outputs.mode }}', '${{ matrix.shard }}')
                for value in steps[-1]['env'].values())
     docs = next(step for step in steps if step.get('id') == 'docs_recipe')
     assert 'env -i HOME=' in docs['run'] and 'LSMS_SKIP_AUTH=1' in docs['run']
@@ -280,7 +328,8 @@ def test_required_job_is_always_run_under_one_static_name():
 def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate():
     workflow = _workflow()
     existing = yaml.load((ROOT / '.github/workflows/ci.yml').read_text(), Loader=yaml.BaseLoader)
-    tail = workflow['jobs']['validation']['steps'][3:-1]
+    shard = workflow['jobs']['shard']
+    tail = shard['steps'][3:-1]
     reused = deepcopy([step for step in tail
                        if step.get('uses') == 'actions/setup-python@v5'
                        or step.get('name') == 'Install Poetry'
@@ -299,54 +348,60 @@ def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate()
     # This wrapper-only diagnostic option changes no child command or gate.
     assert full['run'].count(' ' + flag + ' ') == 1
     full['run'] = full['run'].replace(' ' + flag + ' ', ' ', 1)
+    # The four legs differ only in which files they own, and must say which.
+    receipt = '--public-shard-receipt '
+    chosen = ('-p scripts.pr_data_shards --data-shard ${{ matrix.shard }}/4 '
+              '--data-shard-receipt={receipt} ')
+    for option in (receipt, chosen):
+        assert full['run'].count(option) == 1
+        full['run'] = full['run'].replace(option, '', 1)
     # Only the dedicated PR workflow uses bounded, file-grouped workers.
     parallel = 'poetry run pytest -n 2 --dist=loadfile '
     assert full['run'].count(parallel) == 1
     full['run'] = full['run'].replace(parallel, 'poetry run pytest ', 1)
     assert reused == existing['jobs']['data-tests']['steps'][1:]
-    assert workflow['jobs']['validation']['env'] == existing['jobs']['data-tests']['env']
-    assert workflow['jobs']['validation']['timeout-minutes'] == '360'
-    assert int(workflow['jobs']['validation']['timeout-minutes']) >= int(
-        existing['jobs']['data-tests']['timeout-minutes'])
+    assert shard['env'] == existing['jobs']['data-tests']['env']
+    # A hang must fail in hours, not six; the reasons for the number are in
+    # the workflow.  It must still exceed the prebuild limits plus the tests.
+    assert shard['timeout-minutes'] == '150'
 
 
+@pytest.mark.parametrize('shard', ['1', '2', '3', '4'])
 @pytest.mark.parametrize('mode', ['docs', 'full'])
-def test_exactly_the_selected_route_must_report_all_steps_successful(mode):
+def test_exactly_the_selected_route_must_report_all_steps_successful(mode, shard):
     require = _inline('PR_DATA_ROUTE_VERDICT')['require_route']
-    docs = ('success' if mode == 'docs' else 'skipped',) * 2
+    docs = ('success' if mode == 'docs' and shard == '1' else 'skipped',) * 2
     native = ('success' if mode == 'full' else 'skipped',) * 6
-    assert require('success', 'success', mode, docs, native)
+    assert require('success', 'success', mode, docs, native, shard)
     for fault in ('failure', 'cancelled', 'skipped', None):
         with pytest.raises(ValueError):
-            require(fault, 'success', mode, docs, native)
+            require(fault, 'success', mode, docs, native, shard)
         with pytest.raises(ValueError):
-            require('success', fault, mode, docs, native)
-        for i in range(2 if mode == 'docs' else 6):
-            invalid = list(docs if mode == 'docs' else native)
-            invalid[i] = fault
-            with pytest.raises(ValueError):
-                require('success', 'success', mode,
-                        tuple(invalid) if mode == 'docs' else docs,
-                        tuple(invalid) if mode == 'full' else native)
-    unchosen = (('success', 'skipped') if mode == 'full' else
-                ('success', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped'))
-    with pytest.raises(ValueError):
-        require('success', 'success', mode,
-                unchosen if mode == 'full' else docs, unchosen if mode == 'docs' else native)
+            require('success', fault, mode, docs, native, shard)
+    for fault in ('failure', 'cancelled', 'skipped', 'success', None):
+        for steps, other in ((docs, native), (native, docs)):
+            for i in range(len(steps)):
+                if steps[i] == fault:
+                    continue
+                invalid = (*steps[:i], fault, *steps[i + 1:])
+                with pytest.raises(ValueError):
+                    require('success', 'success', mode,
+                            invalid if steps is docs else docs,
+                            invalid if steps is native else native, shard)
     for unknown in ('refused', 'unknown', None):
         with pytest.raises(ValueError):
-            require('success', 'success', unknown, docs, native)
+            require('success', 'success', unknown, docs, native, shard)
 
 
-def _render_job_field(field, result, mode, run_id, number=17):
+def _render_job_field(field, result, mode, run_id, number=17, shard=2):
     """Evaluate this workflow's string/boolean subset, not arbitrary Actions syntax."""
     values = {'needs.classify.result': result, 'needs.classify.outputs.mode': mode,
-              'github.run_id': run_id, 'github.event.pull_request.number': number}
+              'github.run_id': run_id, 'github.event.pull_request.number': number, 'matrix.shard': shard}
     template = _workflow()['jobs']['validation'][field] if field == 'name' else (
-        _workflow()['jobs']['validation']['concurrency']['group'])
+        _workflow()['jobs']['shard']['concurrency']['group'])
 
     def expression(match):
-        text = re.sub(r"(?:needs|github)\.[A-Za-z_.]+",
+        text = re.sub(r"(?:needs|github|matrix)\.[A-Za-z_.]+",
                       lambda key: repr(values[key.group()]), match.group(1))
         text = text.replace('&&', ' and ').replace('||', ' or ')
         return str(eval(text, {'__builtins__': {},
@@ -366,8 +421,8 @@ def test_late_draft_refusal_cannot_cancel_ready_validation(classify):
     ready_group = _render_job_field('group', 'success', ready['mode'], 200)
     # Older event's dependent job arrives after the ready job, as in the incident.
     late_refusal = _render_job_field('group', 'failure', '', 199)
-    assert ready_group == 'pr-data-17-validation'
-    assert late_refusal == 'pr-data-17-refused-199'
+    assert ready_group == 'pr-data-17-validation-shard-2'
+    assert late_refusal == 'pr-data-17-refused-199-shard-2'
     assert late_refusal != ready_group
     assert _render_job_field('name', 'failure', '', 199) == 'pr-data-validation'
     with pytest.raises(ValueError):
@@ -381,7 +436,7 @@ def test_late_draft_refusal_cannot_cancel_ready_validation(classify):
 ])
 def test_refused_or_uncertain_requests_have_run_specific_groups_and_fail(result, mode):
     group = _render_job_field('group', result, mode, 199)
-    assert group == 'pr-data-17-refused-199'
+    assert group == 'pr-data-17-refused-199-shard-2'
     assert _render_job_field('name', result, mode, 199) == 'pr-data-validation'
     assert group != _render_job_field('group', result, mode, 200)
     assert group != _render_job_field('group', 'success', 'validate', 200)
@@ -399,7 +454,12 @@ def test_new_valid_head_or_base_retains_same_validation_cancellation_group(class
     assert first[change] != second[change]
     assert _render_job_field('group', 'success', first['mode'], 199) == (
         _render_job_field('group', 'success', second['mode'], 200))
-    assert _workflow()['jobs']['validation']['concurrency']['cancel-in-progress'] == 'true'
+    assert _workflow()['jobs']['shard']['concurrency']['cancel-in-progress'] == 'true'
+
+
+def test_the_shards_of_one_run_never_share_a_cancellation_group():
+    groups = {_render_job_field('group', 'success', 'validate', 199, shard=k) for k in range(1, 5)}
+    assert len(groups) == 4
 
 
 @pytest.mark.parametrize('result,mode', [
