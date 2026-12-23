@@ -7,6 +7,12 @@ it is blank.  2018-19 and 2023-24 ask no purchase question at this grain, so
 their seed rows are NA.  The old fill served False wherever the purchased
 quantity was missing (56,043 served rows at ``eae55b123``).
 
+Ruled 2026-12-23: a 2010-11 to 2015-16 line that answers yes to ``s11eq3``
+("have you used any seed on this plot?") is served even when it records
+nothing else -- "seed used, amount unknown", ``u`` Unknown, every other
+payload NA.  Without it, ``dropna(how='all')`` removed such a line once the
+fabricated False was gone.
+
 Tiers: the constructor and the call sites are data-free; the served counts
 build Nigeria's ``plot_inputs`` (``requires_s3``).
 """
@@ -155,19 +161,25 @@ def test_plot_inputs_reads_the_screen_in_w1_to_w3_only():
 
 # Served seed rows by wave and Purchased (True / False / NA), measured cold.
 #: Seed rows served by Country('Nigeria').plot_inputs(), by wave and
-#: Purchased, measured cold at the follow-up head (2026-12-22).  Base
+#: Purchased, measured cold at the follow-up head (2026-12-23).  Base
 #: (dec18ef52) served False on every seed row without a purchased quantity:
 #: 2010Q3 False 9,800 / True 2,408, 2012Q3 10,682 / 1,718, 2015Q3 9,905 /
-#: 1,808, 2018Q3 False 15,177, 2023Q3 False 10,481.  3,781 seed rows whose only
-#: payload was that False (no quantity, u filled 'Unknown' because of it) are
-#: now all-NA and leave the table: 1,213 / 949 / 41 / 1,086 / 492.
+#: 1,808, 2018Q3 False 15,177, 2023Q3 False 10,481.  3,781 seed rows had that
+#: False as their only payload (no quantity, u filled 'Unknown' because of it).
+#: 3,742 of them are now all-NA and leave the table: 1,178 / 945 / 41 / 1,086 /
+#: 492.  The other 39 answer yes to s11eq3 and stay (ruling 2026-12-23): KEPT.
 SERVED = {
-    ('2010Q3', 'False'): 8436, ('2010Q3', 'NA'): 97, ('2010Q3', 'True'): 2462,
-    ('2012Q3', 'False'): 9707, ('2012Q3', 'NA'): 10, ('2012Q3', 'True'): 1734,
+    ('2010Q3', 'False'): 8436, ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2462,
+    ('2012Q3', 'False'): 9707, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1734,
     ('2015Q3', 'False'): 9844, ('2015Q3', 'NA'): 16, ('2015Q3', 'True'): 1812,
     ('2018Q3', 'NA'): 14091,
     ('2023Q3', 'NA'): 9989,
 }
+#: Seed rows served with nothing but u = Unknown ("seed used, amount unknown"),
+#: by wave: the W1-W3 lines whose s11eq3 is yes and that record nothing else.
+#: Review 97cc294b counted 37 (2012Q3: 2); the build's own constructor finds 4
+#: such lines in 2012Q3.
+KEPT = {'2010Q3': 35, '2012Q3': 4}
 ROW_220066 = ('2012Q3', '220066', '1')
 
 
@@ -183,6 +195,9 @@ def test_served_seed_purchase_counts():
     flag = seed['Purchased'].map(lambda v: 'NA' if pd.isna(v) else str(bool(v)))
     got = {(t, f): int(n) for (t, f), n in seed.groupby([seed['t'], flag]).size().items()}
     assert got == SERVED, got
+    only_u = seed[seed[['Quantity', 'Purchased', 'Quantity_purchased', 'Improved']].isna().all(axis=1)]
+    assert only_u.groupby('t').size().to_dict() == KEPT
+    assert only_u['u'].eq('Unknown').all()
     # The row PR #2248's review found: a purchase recorded, its quantity a
     # decoded 999 (s11eq18a), 12,000 naira paid.
     t, i, plot = ROW_220066

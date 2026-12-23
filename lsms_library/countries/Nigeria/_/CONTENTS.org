@@ -3678,7 +3678,9 @@ The fill must also preserve the existing finalizer's hollow-row boundary.
 Before normalizing =u=, assembly records whether any of its exact returned
 payload (=Quantity, u, Purchased, Quantity_purchased, Improved=) is nonmissing.
 Only those records receive =Unknown=; an entirely missing payload stays hollow
-for the existing =dropna(how='all')=. Observed False, zero and literal blank
+for the existing =dropna(how='all')=.  [One exception since 2026-12-23: a W1-W3
+seed line whose =s11eq3= says yes is retained through a private marker; see
+"2026-12-23 -- A seed line whose =s11eq3= says yes stays".] Observed False, zero and literal blank
 or string-marker units still count as existing payload. Keys or an ignored
 extra source column do not. The keep-first dedup remains before that finalizer
 drop, so a hollow first duplicate does not expose a later observed duplicate.
@@ -4995,7 +4997,9 @@ zero rule is introduced. The source still retains no-quantity/tree-crop seed
 rows despite the older reported-quantity prose; existing =Purchased=False=
 with absent purchase amounts remains unadjudicated.  [Adjudicated 2026-12-22,
 GH #2273: see "2026-12-22 -- Seed =Purchased= reads the purchase screen".
-The no-quantity seed rows whose only payload was that False now leave.] #1118/#1041 retained-unit,
+The no-quantity seed rows whose only payload was that False now leave, except
+a W1-W3 line whose =s11eq3= says seed was used: "2026-12-23 -- A seed line
+whose =s11eq3= says yes stays".] #1118/#1041 retained-unit,
 #867 share, mixed-channel and WAITING recall caveats are separate.
 
 Seventy-six focused invented cases passed at =283cbe44= (35 marker plus 41
@@ -7159,28 +7163,104 @@ W4 and W5 (=sect11f=) have no purchase channel and no screen, so their seed
 =Purchased= is NA on every row (it was False).  Without a screen the rule is
 True on a positive quantity, False on an exact 0 and NA otherwise.
 
-Served seed rows by wave, base (=dec18ef52=) -> head, cold:
+Served seed rows by wave, base (=dec18ef52=) -> head, cold.  The head here is
+the 2026-12-23 head, with the seed-use exception below (2010Q3 NA 97 -> 132 and
+2012Q3 NA 10 -> 14 are its 39 rows):
 
 | wave   | False          | True          | NA            | rows            |
 |--------+----------------+---------------+---------------+-----------------|
-| 2010Q3 | 9,800 -> 8,436 | 2,408 -> 2,462 | 0 -> 97      | 12,208 -> 10,995 |
-| 2012Q3 | 10,682 -> 9,707 | 1,718 -> 1,734 | 0 -> 10     | 12,400 -> 11,451 |
+| 2010Q3 | 9,800 -> 8,436 | 2,408 -> 2,462 | 0 -> 132     | 12,208 -> 11,030 |
+| 2012Q3 | 10,682 -> 9,707 | 1,718 -> 1,734 | 0 -> 14     | 12,400 -> 11,455 |
 | 2015Q3 | 9,905 -> 9,844 | 1,808 -> 1,812 | 0 -> 16      | 11,713 -> 11,672 |
 | 2018Q3 | 15,177 -> 0    | 0 -> 0        | 0 -> 14,091   | 15,177 -> 14,091 |
 | 2023Q3 | 10,481 -> 0    | 0 -> 0        | 0 -> 9,989    | 10,481 -> 9,989  |
 
 On the rows both serve, False -> True on 74 (54 / 16 / 4: a yes with no
 positive quantity, two of them W1 rows with a purchased quantity of exactly 0)
-and False -> NA on 24,203; no True moves and no other column changes.
+and False -> NA on 24,242; no True moves and no other column changes.
 
-*3,781 seed rows leave the table* (1,213 / 949 / 41 / 1,086 / 492).  Each had
+*3,742 seed rows leave the table* (1,178 / 945 / 41 / 1,086 / 492).  Each had
 no quantity, no unit and no improved flag; its only payload was the fabricated
 False, which also earned it =u= = =Unknown= through =assemble_plot_inputs='s
 payload rule (above, 2026-10-30 and the #1118/#1041 entry).  With =Purchased=
 NA the row is hollow and =_finalize_result='s =dropna(how='all')= removes it,
-as it removes any other all-NA row.  These are plot-crop lines that record no
-seed at all (household 220066's =Cashew nut=, =Palm oil= and =Unground Ogbono=
-on plot 1 are three of them); the older note that no-quantity seed rows
-"remain in place" no longer holds for them.  No keep-alive was added: the
-ruling did not ask for one, and a row with no recorded content would need its
-own decision.  Pinned in =tests/test_gh2273_nigeria_seed_purchased.py=.
+as it removes any other all-NA row.  By source line: in W1-W3 each is a line
+whose seed-use question =s11eq3= ("have you used any seed on this plot?")
+answers no or is blank and that records nothing else (a few keys hold two such
+lines); in W4/W5 each is a tree-crop line (=s11fq0= / =s11fq2= = 2), whose
+planting quantity the roster does not ask.  Household 220066's =Cashew nut=,
+=Palm oil= and =Unground Ogbono= on plot 1 are three of them.  The older note
+that no-quantity seed rows "remain in place" no longer holds for these.
+
+An earlier version of this entry said 3,781 rows left and called them
+"plot-crop lines that record no seed at all".  Review 97cc294b showed that 37
+of them answer yes to =s11eq3=; the maintainer ruled on 2026-12-23 that such a
+line stays (next entry), and the build's own constructor finds 39 (35 / 4 / 0;
+the review counted 2 in 2012Q3).  Pinned in
+=tests/test_gh2273_nigeria_seed_purchased.py=.
+
+*What W4/W5 drop is not nothing.*  W4/W5 have no seed-use question at the
+plot-crop grain (=sect11f= is the planting roster; =sect11e1= asks about seed
+per household and crop, with no plot).  Of the dropped tree-crop lines, 289 of
+1,088 (W4, =s11fq7=) and 152 of 492 (W5, =s11fq17=) record trees planted this
+season, and =s11fq7a= / =s11fq18= (improved or traditional) are answered on
+exactly those lines.  =plot_inputs= does not read those columns, so these
+plantings are not in it.  Reported, not built (ruling 2026-12-23).
+
+* 2026-12-23 -- A seed line whose =s11eq3= says yes stays (GH #2273 review)
+
+Maintainer ruling 2026-12-23, on review 97cc294b of PR #2328: a W1-W3 seed line
+that answers yes to =s11eq3= stays in =plot_inputs= even when it holds nothing
+else, meaning "seed used, amount unknown".  =Purchased= is NA unless =s11eq14=
+answers.  The other dropped lines still drop.
+
+=seed_rows_for_wave(seed_used=...)= reads =s11eq3= (1 yes, 2 no) in W1-W3 and
+carries it in a private =_seed_used= column.  =assemble_plot_inputs= treats that
+marker, and only that marker, as payload, so the line takes =u= = =Unknown=
+under the #1118 rule and passes =dropna(how='all')=.  The column is never
+served, and no other column rescues an empty record
+(=test_ignored_extra_payload_cannot_rescue_a_hollow_returned_record=).  W4/W5
+pass nothing.
+
+*What an all-missing seed row means.*  A =Seed= row with =Quantity=,
+=Purchased=, =Quantity_purchased= and =Improved= all NA and =u= = =Unknown= is a
+W1-W3 line whose household said it used seed on the plot and recorded no
+amount, unit, purchase answer or variety.  No other row is served that way.
+39 such rows, all of them rows the 2026-12-22 entry above had dropped: 2010Q3
+35, 2012Q3 4, none later; 29 of the 39 say the seed was left over
+(=s11eq4= = 1).  =plot_inputs= goes from 92,839 to 92,878 rows.  Every other
+table, and every other =plot_inputs= row, is frame-equal (cold, base
+=e225c1110=, head =a14fc5d21=).  They are =u= = =Unknown= rows with no amount,
+so the canonical CONSUMER RULE counts 39 more unknown-unit rows.
+
+*Lines that answer no ARE served in 2015Q3.*  By source line:
+
+| wave   | =s11eq3= no | served | how |
+|--------+------------+--------+-----|
+| 2010Q3 | 847        | 0      | 845 record nothing; 2 lose the keep-first dedup to a yes line on their key |
+| 2012Q3 | 840        | 1      | =Purchased= False from =s11eq14= = 2, nothing else |
+| 2015Q3 | 934        | 892    | the same: =s11eq14= = 2, no quantity, no unit |
+
+In 2015Q3, 899 of the 934 lines also answer =s11eq14= = 2 (in 2010Q3 every
+no line leaves =s11eq14= blank), and the purchase rule serves that explicit no
+as =Purchased= False, as the old fill did; 892 rows result (7 lines lose the
+keep-first dedup).  So "a line that says no seed was used is not served" holds
+in W1 and W2, but for one 2012Q3 line, and not in W3.  Not changed here: no
+ruling covers it.  Blank =s11eq3=: 18 2015Q3 lines carry a payload and are
+served; the rest record nothing and leave, or fail the crop gate (6 in
+2010Q3).
+
+*Yes lines that are still not served.*  None is empty any more.  In 2010Q3, 3
+have no crop code and fail the crop gate.  The rest lose the keep-first dedup:
+the household lists the same crop on the same plot more than once in
+=sect11e=, and =assemble_plot_inputs= keeps the first line of each
+=(t, i, plot_id, input, crop)= key (=drop_duplicates(keep='first')=).  Yes lines
+that lose: 2010Q3 215, 2012Q3 152, 2015Q3 119.  479 of those 486 carry a
+quantity, and 393 differ from the line that is served (the other 93 repeat it).
+That is a pre-existing grain loss, not introduced by #2273 or this ruling, and
+not built here; reported to the maintainer (#1120 holds the broader grain
+work).
+
+*Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
+hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
+0 of 47 and =framework_imports_fingerprint= 0 of 38.

@@ -20,7 +20,9 @@ WAVE = '2021-22'
 KEYS = {c: f'{c}::crop_production::harvest-from-dispositions-refused'
         for c in ('Benin', 'CotedIvoire')}
 #: Refused pairs in 2021-22, measured cold (ledger §7): Benin 0 of 2 records with a
-#: decoded operand, Cote d'Ivoire 3 of 9.
+#: decoded operand, Cote d'Ivoire 3 of 9.  Benin's half cannot fail while Benin has
+#: no refused pairs: without the decode its result is still empty (review 97cc294b,
+#: finding 3).  Cote d'Ivoire's half does detect a lost decode (3 pairs become 2, and different ones).
 REFUSED = {'Benin': set(),
            'CotedIvoire': {'E2_439011', 'E2_996003', 'E2_996008'}}
 
