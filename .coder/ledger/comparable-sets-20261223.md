@@ -64,4 +64,24 @@ None that blocks.  Left out: the sold kg factor (Q7d) of Uganda 2011-12 and
 ---
 ### Phase 3 — verification
 
-VERIFY
+- `Kind`, `_check_shape`, `_partition`, `screen_comparable_sets` — OK (anchored on
+  §1, §2, §4).
+- Counts, reproduced from the source files and from cold private builds.
+  GH #2112: 3,535 judged, 127 above, 63 above twice (2011Q1); 3,457 / 83 / 40
+  (2013Q1).  GH #2146: 3,634 / 48 / 27 (A) and 2,802 / 5 / 2 (B).  GH #2123,
+  pesticide: 4,132 / 64 / 32, and 13 above ten times.  All as in the issues.
+  New: fertilizer in kg, 1,774 / 23 / 14.
+- The judged 2015-16 sale pairs match the raw rows on (harvest, sale, production
+  id), 0 unmatched on either side; sale values match at 100 times the released
+  figure, the correction of GH #829.
+- Served frames against the base: Uganda `crop_production` (156,351 rows),
+  Uganda `plot_inputs` (149,278) and Nigeria `crop_production` (66,090) equal.
+- The Malawi, Ethiopia, Nigeria and Uganda 2019-20 counts of the sale kind did
+  not move (cold).
+- `LSMS_QUANTITY_STRICT`: only Uganda `plot_inputs` 2010-11 newly raises; every
+  other wave with a new report already had one.
+- Hash probe against the base: 0 of 575 table, 0 of 2,411 wave, 0 of 48 `btf`,
+  0 of 38 framework-import hashes; the same with a no-op inside `_partition`.
+  Positive control (a no-op in `food_kg_factors`): 78 of 575 table, 524 of 2,411 wave and 3 of 38
+  framework-import hashes move (Ethiopia, GhanaLSS, Uganda).
+- Mutants: 23 of 23 caught.
