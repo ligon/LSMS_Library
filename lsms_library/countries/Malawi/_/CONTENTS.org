@@ -422,16 +422,40 @@ The 0s that are left are 0 years and 0 months.  483 children aged 5 now have mor
 months (12, 7, 148 and 316), so tables of the WHO child standards that end at 60 months no
 longer give them a score.
 
+*The age comes from the visit of the measurement* (maintainer's decision, 2026-12-23).  In
+2013-14 and in the 2016-17 panel half the households were measured at Visit 2
+(=interview_status= "Panel B" with two visits).  Their people now get the Visit 2 age,
+=hh_b06_3a= times 12 plus =hh_b06_3b=.  Where that is blank they would keep the Visit 1 age;
+it is blank for nobody.  Everybody else keeps the Visit 1 age.  =household_roster= still
+serves the Visit 1 age, so the two tables can differ for these people.  This comes on top of
+the table above:
+
+| Measured at Visit 2, with a Visit 1 age   | 2013-14 | 2016-17 |
+|-------------------------------------------+---------+---------|
+| People                                    |   1,135 |     709 |
+| No Visit 2 age: the Visit 1 age is kept   |       0 |       0 |
+| Age changes                               |   1,107 |     322 |
+| - it rises                                |   1,101 |     306 |
+| - it falls                                |       6 |      16 |
+| Mean change, all of them (months)         |     3.1 |     2.2 |
+
+*Idiosyncrasy: in 2016-17 the Visit 2 answer often repeats the Visit 1 answer.*  Among people
+with a months answer it is the same to the month for 318 of 627, against 25 of 1,131 in
+2013-14.  Such an age can still be some months too low.
+
+*Check against Module V, 2013-14.*  Of the 1,135, 1,133 have an age in Module V, taken with the
+measurement.  It equals the Visit 2 age for 1,061 of them and the Visit 1 age for 29, and is
+within one month of the Visit 2 age for 1,093.
+
 *Module V asks the age again.*  Its form says "reconfirm exact age - must include both years
 and months".  Only 2010-11 and 2013-14 release those answers (=hh_v04a=, =hh_v04b=).  They
-are not used.
+are used only for the check above.
 
 * 2026-12-23 -- anthropometry: Age_months from Visit 2 where Visit 1 has no age (GH #2023)
 
 167 measured people, 10 in 2013-14 and 157 in 2016-17, had no =Age_months=: Visit 1 has
 neither their years (=hh_b05a=) nor their months (=hh_b05b=).  They now get it from the
-Visit 2 answers, =hh_b06_3a= and =hh_b06_3b= (maintainer's decision, 2026-12-23).  A
-Visit 1 value is never changed.  The rows are not marked.  Nobody in the table lacks an
+Visit 2 answers, =hh_b06_3a= and =hh_b06_3b= (maintainer's decision, 2026-12-23).  The rows are not marked.  Nobody in the table lacks an
 age any more.
 
 The Visit 2 ages follow the rule of the entry above, like all others.  All 167 have years; 40
@@ -453,9 +477,7 @@ Panel A and the Visit 2 age for 1,035 of 1,101 in Panel B.
 So their age and their measurement come from the same visit.  In 2013-14 Module V's own age
 equals the Visit 2 age, years and months, for all 10.
 
-*The reverse holds for others, and is unchanged.*  Panel B people with two visits and a Visit 1
-age were measured at Visit 2 but have the Visit 1 age: 1,135 in 2013-14, whose Visit 2 age is
-3.1 months more on average, and 709 in 2016-17.
+Panel B people with two visits and a Visit 1 age get the Visit 2 age too: the entry above.
 
 * 2026-12-23 -- 2013-14 and 2016-17 roster: the Visit 2 age where Visit 1 has none (GH #2023)
 
