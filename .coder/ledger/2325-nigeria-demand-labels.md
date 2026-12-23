@@ -40,9 +40,8 @@ Base da7d36234 against 5bda46f13, cold, private data roots:
   build-transform or framework-import fingerprint.
 
 ## Every Preferred Label and its Demand group
-182 labels, 170 groups. The 47 labels in the table share a group or
-change name. The other 135 are their own group, as in Aggregate; they are
-listed after it.
+182 labels, 170 groups. The first 47 rows share a group or change name; the other
+135 are their own group.
 
 | Preferred Label | Demand Label | why |
 |---|---|---|
@@ -93,5 +92,138 @@ listed after it.
 | Soft drinks (Coca Cola, spirit, etc) | Soft drinks | as Aggregate; a shorter name for one label |
 | Other non--alcoholic drinks | Other non alcoholic drinks | as Aggregate; a shorter name for one label |
 | Beer (local and imported) | Beer | as Aggregate; a shorter name for one label |
-
-Own group, unchanged: Non alcoholic drinks; Alcoholic drinks; Guinea corn/sorghum; Millet; Bread; Maize flour; Yam flour; Cassava flour; Wheat flour; Cake; Buns/Pofpof/Donuts; Biscuits; Meat Pie/Sausage Roll; Cocoyam; Plantains; Sweet potatoes; Potatoes; Other roots and tuber; Soya beans; Brown beans; White beans; Other nuts/seeds/pulses; Coconut; Kola nut; Cashew nut; Palm oil; Butter/Margarine; Groundnut oil; Other oils and fats; Sheabutter; Coconut oil; Animal fat; Bananas; Orange/tangerine; Mangoes; Avocado pear; Pineapples; Fruit canned; Other fruits; Pawpaw; Watermelon; Apples; Tomatoes; Onions; Garden eggs/egg plant; Dry Pepper; Chicken; Duck; Other domestic poultry; Agricultural eggs; Local eggs; Beef; Mutton; Pork; Goat; Wild game meat; Canned beef/corned beef; Snails; Canned fish/seafood; Other fish or seafood; Fresh milk; Milk powder; Baby milk powder; Other milk products; Coffee; Tea; Sugar; Jams; Honey; Other sweets and confectionary; Salt; Unground Ogbono; Ground Ogbono; Ground Pepper; Other Spices; Bottled water; Sachet water; Malt drinks; Fruit juice canned/Pack; Palm wine; Pito; Gin; Other alcoholic beverages; Guava; Cowpea; Cotton; Acha; Bambara nut; Sesame; Carrot; Cucumber; Cabbage; Lettuce; Garlic; Ginger; Gum arabic; Pigeon pea; Pumpkin; Rizga; Shea nuts; Sugar cane; Tobacco; Walnut; Wheat; Zobo; Cocoa; Date palm; Grapefruit; Jute; Lemon; Lime; Locust bean; Palm kernel; Oil bean; Rubber; Cherry (Agbalumo); Eru; Iyere; Other crop; Millet flour; Plantain flour; Fufu/Cassava dough (akpu); Moi moi; Akara (bean cake); Kulikuli (groundnut cake); Orange juice; Pineapple juice; Cooked rice and stew; Fufu and soup; Tuo and soup; Amala and soup; Gari and soup; Pounded yam and soup; Ice cream; Kunu.
+| Non alcoholic drinks | Non alcoholic drinks | its own group, as Aggregate |
+| Alcoholic drinks | Alcoholic drinks | its own group, as Aggregate |
+| Guinea corn/sorghum | Guinea corn/sorghum | its own group, as Aggregate |
+| Millet | Millet | its own group, as Aggregate |
+| Bread | Bread | its own group, as Aggregate |
+| Maize flour | Maize flour | its own group, as Aggregate |
+| Yam flour | Yam flour | its own group, as Aggregate |
+| Cassava flour | Cassava flour | its own group, as Aggregate |
+| Wheat flour | Wheat flour | its own group, as Aggregate |
+| Cake | Cake | its own group, as Aggregate |
+| Buns/Pofpof/Donuts | Buns/Pofpof/Donuts | its own group, as Aggregate |
+| Biscuits | Biscuits | its own group, as Aggregate |
+| Meat Pie/Sausage Roll | Meat Pie/Sausage Roll | its own group, as Aggregate |
+| Cocoyam | Cocoyam | its own group, as Aggregate |
+| Plantains | Plantains | its own group, as Aggregate |
+| Sweet potatoes | Sweet potatoes | its own group, as Aggregate |
+| Potatoes | Potatoes | its own group, as Aggregate |
+| Other roots and tuber | Other roots and tuber | its own group, as Aggregate |
+| Soya beans | Soya beans | its own group, as Aggregate |
+| Brown beans | Brown beans | its own group, as Aggregate |
+| White beans | White beans | its own group, as Aggregate |
+| Other nuts/seeds/pulses | Other nuts/seeds/pulses | its own group, as Aggregate |
+| Coconut | Coconut | its own group, as Aggregate |
+| Kola nut | Kola nut | its own group, as Aggregate |
+| Cashew nut | Cashew nut | its own group, as Aggregate |
+| Palm oil | Palm oil | its own group, as Aggregate |
+| Butter/Margarine | Butter/Margarine | its own group, as Aggregate |
+| Groundnut oil | Groundnut oil | its own group, as Aggregate |
+| Other oils and fats | Other oils and fats | its own group, as Aggregate |
+| Sheabutter | Sheabutter | its own group, as Aggregate |
+| Coconut oil | Coconut oil | its own group, as Aggregate |
+| Animal fat | Animal fat | its own group, as Aggregate |
+| Bananas | Bananas | its own group, as Aggregate |
+| Orange/tangerine | Orange/tangerine | its own group, as Aggregate |
+| Mangoes | Mangoes | its own group, as Aggregate |
+| Avocado pear | Avocado pear | its own group, as Aggregate |
+| Pineapples | Pineapples | its own group, as Aggregate |
+| Fruit canned | Fruit canned | its own group, as Aggregate |
+| Other fruits | Other fruits | its own group, as Aggregate |
+| Pawpaw | Pawpaw | its own group, as Aggregate |
+| Watermelon | Watermelon | its own group, as Aggregate |
+| Apples | Apples | its own group, as Aggregate |
+| Tomatoes | Tomatoes | its own group, as Aggregate |
+| Onions | Onions | its own group, as Aggregate |
+| Garden eggs/egg plant | Garden eggs/egg plant | its own group, as Aggregate |
+| Dry Pepper | Dry Pepper | its own group, as Aggregate |
+| Chicken | Chicken | its own group, as Aggregate |
+| Duck | Duck | its own group, as Aggregate |
+| Other domestic poultry | Other domestic poultry | its own group, as Aggregate |
+| Agricultural eggs | Agricultural eggs | its own group, as Aggregate |
+| Local eggs | Local eggs | its own group, as Aggregate |
+| Beef | Beef | its own group, as Aggregate |
+| Mutton | Mutton | its own group, as Aggregate |
+| Pork | Pork | its own group, as Aggregate |
+| Goat | Goat | its own group, as Aggregate |
+| Wild game meat | Wild game meat | its own group, as Aggregate |
+| Canned beef/corned beef | Canned beef/corned beef | its own group, as Aggregate |
+| Snails | Snails | its own group, as Aggregate |
+| Canned fish/seafood | Canned fish/seafood | its own group, as Aggregate |
+| Other fish or seafood | Other fish or seafood | its own group, as Aggregate |
+| Fresh milk | Fresh milk | its own group, as Aggregate |
+| Milk powder | Milk powder | its own group, as Aggregate |
+| Baby milk powder | Baby milk powder | its own group, as Aggregate |
+| Other milk products | Other milk products | its own group, as Aggregate |
+| Coffee | Coffee | its own group, as Aggregate |
+| Tea | Tea | its own group, as Aggregate |
+| Sugar | Sugar | its own group, as Aggregate |
+| Jams | Jams | its own group, as Aggregate |
+| Honey | Honey | its own group, as Aggregate |
+| Other sweets and confectionary | Other sweets and confectionary | its own group, as Aggregate |
+| Salt | Salt | its own group, as Aggregate |
+| Unground Ogbono | Unground Ogbono | its own group, as Aggregate |
+| Ground Ogbono | Ground Ogbono | its own group, as Aggregate |
+| Ground Pepper | Ground Pepper | its own group, as Aggregate |
+| Other Spices | Other Spices | its own group, as Aggregate |
+| Bottled water | Bottled water | its own group, as Aggregate |
+| Sachet water | Sachet water | its own group, as Aggregate |
+| Malt drinks | Malt drinks | its own group, as Aggregate |
+| Fruit juice canned/Pack | Fruit juice canned/Pack | its own group, as Aggregate |
+| Palm wine | Palm wine | its own group, as Aggregate |
+| Pito | Pito | its own group, as Aggregate |
+| Gin | Gin | its own group, as Aggregate |
+| Other alcoholic beverages | Other alcoholic beverages | its own group, as Aggregate |
+| Guava | Guava | its own group, as Aggregate |
+| Cowpea | Cowpea | its own group, as Aggregate |
+| Cotton | Cotton | its own group, as Aggregate |
+| Acha | Acha | its own group, as Aggregate |
+| Bambara nut | Bambara nut | its own group, as Aggregate |
+| Sesame | Sesame | its own group, as Aggregate |
+| Carrot | Carrot | its own group, as Aggregate |
+| Cucumber | Cucumber | its own group, as Aggregate |
+| Cabbage | Cabbage | its own group, as Aggregate |
+| Lettuce | Lettuce | its own group, as Aggregate |
+| Garlic | Garlic | its own group, as Aggregate |
+| Ginger | Ginger | its own group, as Aggregate |
+| Gum arabic | Gum arabic | its own group, as Aggregate |
+| Pigeon pea | Pigeon pea | its own group, as Aggregate |
+| Pumpkin | Pumpkin | its own group, as Aggregate |
+| Rizga | Rizga | its own group, as Aggregate |
+| Shea nuts | Shea nuts | its own group, as Aggregate |
+| Sugar cane | Sugar cane | its own group, as Aggregate |
+| Tobacco | Tobacco | its own group, as Aggregate |
+| Walnut | Walnut | its own group, as Aggregate |
+| Wheat | Wheat | its own group, as Aggregate |
+| Zobo | Zobo | its own group, as Aggregate |
+| Cocoa | Cocoa | its own group, as Aggregate |
+| Date palm | Date palm | its own group, as Aggregate |
+| Grapefruit | Grapefruit | its own group, as Aggregate |
+| Jute | Jute | its own group, as Aggregate |
+| Lemon | Lemon | its own group, as Aggregate |
+| Lime | Lime | its own group, as Aggregate |
+| Locust bean | Locust bean | its own group, as Aggregate |
+| Palm kernel | Palm kernel | its own group, as Aggregate |
+| Oil bean | Oil bean | its own group, as Aggregate |
+| Rubber | Rubber | its own group, as Aggregate |
+| Cherry (Agbalumo) | Cherry (Agbalumo) | its own group, as Aggregate |
+| Eru | Eru | its own group, as Aggregate |
+| Iyere | Iyere | its own group, as Aggregate |
+| Other crop | Other crop | its own group, as Aggregate |
+| Millet flour | Millet flour | its own group, as Aggregate |
+| Plantain flour | Plantain flour | its own group, as Aggregate |
+| Fufu/Cassava dough (akpu) | Fufu/Cassava dough (akpu) | its own group, as Aggregate |
+| Moi moi | Moi moi | its own group, as Aggregate |
+| Akara (bean cake) | Akara (bean cake) | its own group, as Aggregate |
+| Kulikuli (groundnut cake) | Kulikuli (groundnut cake) | its own group, as Aggregate |
+| Orange juice | Orange juice | its own group, as Aggregate |
+| Pineapple juice | Pineapple juice | its own group, as Aggregate |
+| Cooked rice and stew | Cooked rice and stew | its own group, as Aggregate |
+| Fufu and soup | Fufu and soup | its own group, as Aggregate |
+| Tuo and soup | Tuo and soup | its own group, as Aggregate |
+| Amala and soup | Amala and soup | its own group, as Aggregate |
+| Gari and soup | Gari and soup | its own group, as Aggregate |
+| Pounded yam and soup | Pounded yam and soup | its own group, as Aggregate |
+| Ice cream | Ice cream | its own group, as Aggregate |
+| Kunu | Kunu | its own group, as Aggregate |
