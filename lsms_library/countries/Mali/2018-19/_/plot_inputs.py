@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
 from lsms_library._parcel_operand import attach_wave
 from lsms_library.local_tools import _capture_dvc_l1_stata, get_dataframe, to_parquet
-from mali import (i as household_id, ehcvm_2018_parcel_inputs,
+from mali import (i as household_id, ehcvm_2018_parcel_inputs, ehcvm_acquisition_units,
                   ehcvm_plot_inputs_with_parcels)
 from s16b_header_adapter import s16b_plot_inputs_for_wave
 
@@ -21,6 +21,8 @@ from s16b_header_adapter import s16b_plot_inputs_for_wave
 def build():
     raw = get_dataframe('../Data/s16b_me_mli2018.dta', convert_categoricals=False)
     household = s16b_plot_inputs_for_wave(raw, '2018-19', household_id=household_id)
+    # GH #2299: the purchase and gift units in the applied u's spelling (Kg, Charretée).
+    household = ehcvm_acquisition_units(household, '2018-19')
     with _capture_dvc_l1_stata('../Data/s16a_me_mli2018.dta') as source_receipt:
         s16a = get_dataframe('../Data/s16a_me_mli2018.dta', convert_categoricals=True)
     parcels = ehcvm_2018_parcel_inputs(s16a)

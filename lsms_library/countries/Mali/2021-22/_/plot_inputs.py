@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (_EHCVM_INORGANIC_SLOTS, _ehcvm_parcel_inputs, _input_labels,
-                  ehcvm21_i as household_id, ehcvm_plot_inputs_with_parcels)
+                  ehcvm21_i as household_id, ehcvm_acquisition_units,
+                  ehcvm_plot_inputs_with_parcels)
 from s16b_header_adapter import s16b_plot_inputs_for_wave
 
 
@@ -86,6 +87,8 @@ def ehcvm_2021_parcel_inputs(raw):
 def build():
     raw = get_dataframe('../Data/s16b_me_mli2021.dta', convert_categoricals=False)
     household = s16b_plot_inputs_for_wave(raw, '2021-22', household_id=household_id)
+    # GH #2299: the purchase and gift units in the applied u's spelling (Kg, Charretée).
+    household = ehcvm_acquisition_units(household, '2021-22')
     with capture_wave('../Data/s16a_me_mli2021.dta', country='Mali',
                       wave='2021-22', table='plot_inputs') as source_evidence:
         s16a = get_dataframe('../Data/s16a_me_mli2021.dta', convert_categoricals=False)
