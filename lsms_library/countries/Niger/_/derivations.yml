@@ -517,6 +517,48 @@ Niger::crop_production::tia-grain-nsu:
   contents: 'Niger/_/CONTENTS.org, "2018-19 Tia of Grain (GH #1555)"'
   since: '2026-12-13'
 
+Niger::crop_production::harvest-to-date:
+  waves: ['2018-19', '2021-22']
+  columns: [Quantity, Quantity_kg]
+  rule: >-
+    Identity on a row whose harvest is not finished and which records a quantity: 2018-19
+    s16cq10 = Non with s16cq12a (25 lines), 2021-22 s16cq11 = Non with s16cq16a (24 lines,
+    each with its s16cq16c kilograms).  The EHCVM variable numbers moved between the two
+    instruments: 2018-19's s16cq11 is the share still to harvest.  The value is served as
+    recorded.  The key names its WINDOW: the question asks the quantity ALREADY harvested,
+    so the row covers a part of the season under a column that otherwise means all of
+    it, and so does its Quantity_kg (2021-22 survey-kg-estimate; 2018-19 tia-grain-nsu on
+    a Tia of Grain line).  The keys share a row through derivations.MULTI_SEP, in sorted
+    order.  A row with no recorded quantity carries no key, nor does a Farm-level sale row
+    (it answers no s16c line).  2021-22 code 3, "Récolte nulle", is not Non: its 8
+    positive quantities are served as recorded, without this key; 2018-19's code 3 is
+    unlabelled and records no quantity.  The ECVMA waves ask no such question and carry no
+    key.  Mali's rule (GH #1437), through the same shared stamp.
+  function: lsms_library.ehcvm:derive_harvest_to_date
+  inputs: lsms_library.countries.Niger.2018-19._.mapping:inputs_harvest_to_date
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq10, s16cq11, s16cq12, s16cq12a, s16cq12b,
+                  s16cq16a, s16cq16b, s16cq16c]
+  assumptions:
+    - text: >-
+        the recorded quantity on an unfinished row is what has been harvested so far, and
+        not the season.  On the keyed lines the share still to harvest is a median 30% in
+        2018-19 (interquartile range 10-40, 25 lines) and 47.5% in 2021-22 (20-60, 24
+        lines).
+      basis: variable-label
+      evidence: >-
+        s16c_me_ner2018.dta s16cq10 "16C.10. Avez vous fini la récolte de cette culture?"
+        (1 Oui, 2 Non; code 3 unlabelled), s16cq11 "16C.11. Quel pourcentage de la
+        superficie vous reste-t-il à récolter?", s16cq12a "16C.12a.Quantité déjà récoltée
+        pour la présente campagne 2017/18?"; s16c_me_ner2021.dta s16cq11 "16C.11. Avez vous
+        fini la récolte de cette culture?" (1 Oui, 2 Non, 3 Récolte nulle), s16cq12 "16C.12.
+        Quel pourcentage de la superficie vous reste-t-il à récolter?", s16cq16a "16C.16a.
+        Quantité déjà récoltée pour la présente campagne 2021/22?" (measured 2026-12-21).
+  validated_against: >-
+    tests/test_gh2203_ehcvm_harvest_to_date.py, whose oracle reads s16c directly.  An
+    identity has nothing to validate but its rows.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-21 -- EHCVM crop_production: unfinished harvests carry harvest-to-date (GH #2203)"'
+  since: '2026-12-21'
+
 Niger::crop_production::survey-kg-estimate:
   waves: ['2021-22']
   columns: [Quantity_kg]

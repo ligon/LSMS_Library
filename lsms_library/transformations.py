@@ -6714,8 +6714,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         the reported-factor screen keeps its flat 250 kg); and, on a cart,
         above :data:`PRICE_IMPLIED_CART_MAX_KG` (682 kg,
         ``refused_above_cart_max``, ruling 2026-12-21).  Every refused row
-        stays ``none``.  Off (the default), this layer serves nothing, adds no
-        column and counts 0.
+        stays ``none``.  Both lists are per country: a row's country is its
+        ``country`` level or column, else ``attrs['country']``.  On a frame
+        that names no country, every country's catch-all is refused, and no
+        unit is exempt, so carts and granaries are capped at 250 kg again
+        (Malawi 25,030 rows served instead of 27,440, Mali 630 instead of
+        993); the record's ``uncapped`` text still names the per-country
+        exemption, and its ``uncapped_served`` is 0.  Off (the default), this
+        layer serves nothing, adds no column and counts 0.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.
@@ -9470,16 +9476,22 @@ def farm_size(plot_features, *, area_col='Area'):
         ``plot_features`` item feature, grain ``(t, i, plot_id, ...)``, with
         a plot area column.
     area_col : str, default 'Area'
-        Area column to sum.
+        Numeric area column to sum.
 
     Returns
     -------
     pd.DataFrame
-        One ``Farm_size`` column indexed by ``(t, i)`` — total area in the
-        ``plot_features.AreaUnit`` (Uganda: hectare-equivalent).
+        One ``Farm_size`` column indexed by ``(t, i)``: the total in the units
+        of ``area_col``.  The default ``Area`` is in hectares in every country
+        (``data_info.yml``), so the default total is in hectares.
 
     Notes
     -----
+    Nothing is converted here and ``AreaUnit`` is not read.  ``AreaUnit``
+    records the survey's ORIGINAL unit, before the conversion to hectares
+    (Tanzania serves hectares beside ``AreaUnit='acres'``), so do not convert
+    the total by it (GH #2277).
+
     WB stores ``farm_size`` repeated per plot on the Plot dataset; this
     returns the HH total once.  Reindex/broadcast to plot grain to compare
     directly.  Plots with NaN/zero area drop from the sum.

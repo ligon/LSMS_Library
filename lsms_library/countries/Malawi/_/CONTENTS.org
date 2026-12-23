@@ -2029,7 +2029,9 @@ GROUNDNUT / RICE (SPECIFY)") name the crop and are not counted as Other.
   (2016-17 XS / Panel, 2019-20 XS / Panel).  This contradicts "P asks no
   condition question" as written in the #833 and #854 entries and in
   =categorical_mapping.org=; it does not contradict "P never asks S/U".
-  Unread by the build; not part of #856.
+  Not part of #856; read into =condition_native= since GH #2193 (below).
+  The four files counted are IHS4 and IHS5 only: IHS6 (2024-25) asks =ag_p09_1= too,
+  and its answers are served since GH #2193 (counts in that entry).
 - Small: 2016-17 XS P =ag_p09a= holds one =999999= (a sentinel served as a
   quantity); off-scheme unit codes 50 (2010-11 G), 3/18/25 (2013-14 G), 0
   (2013-14 P), one to three rows each.
@@ -2307,6 +2309,102 @@ and 2013-14 do not move.
 country's, and no =build_transforms_fingerprint= (0 of 40) -- =malawi.py= is
 in every Malawi table's input hash.
 
+* 2026-12-21 -- crop_production: Module P's fresh / dry answer in =condition_native= (GH #2193)
+
+*The idiosyncrasy.*  The IHS4 / IHS5 / IHS6 Module P asks =ag_p09_1=, "What was the condition
+of [TREE/PERM CROP]?", coded 1 fresh, 2 dry, 3 NOT APPLICABLE.  It is a dryness question, not
+Module G's shelled / unshelled form (=ag_g13c=, the =condition= level), and the GH #856 entry
+above found it unread.  Two waves did not ask it: 2010-11 and 2013-14 Module P carry no
+=ag_p09_1= (=p_condition_labels= returns =None= for =Full_Sample/Agriculture/ag_mod_p.dta= and
+=AG_MOD_P_13.dta=).  The files do not spell it alike.  The 2016-17 cross-section labels 1
+and 2 =fresh= / =dry=, lower case.  Every other file uses =FRESH= / =DRY=, and 3 is =NOT
+APPLICABLE.= everywhere.  Every answered line has a positive =ag_p09a=:
+
+| wave    | file                        | answered | 1 fresh | 2 dry | 3 n/a | blank |
+|---------+-----------------------------+----------+---------+-------+-------+-------|
+| 2016-17 | =Cross_Sectional/ag_mod_p=  |    3,011 |   2,345 |   350 |   316 | 1,240 |
+| 2016-17 | =Panel/ag_mod_p_16=         |      798 |     651 |    52 |    95 |   266 |
+| 2019-20 | =Cross_Sectional/ag_mod_p=  |    7,050 |   6,218 |   561 |   271 |   843 |
+| 2019-20 | =Panel/ag_mod_p_19=         |    1,410 |   1,177 |   170 |    63 |   191 |
+| 2024-25 | =Cross_Sectional/ag_mod_p=  |    6,730 |   5,669 |   396 |   665 | 1,884 |
+| 2024-25 | =Panel/ag_mod_p_24=         |    1,385 |   1,181 |    86 |   118 |   538 |
+
+The triage's 2016-17 counts (2,989 and 767) are smaller by 22 and 31.  Those are the answered
+blank-code harvests that GH #2195 (below) serves as =unknown_crop=; 51 of its 54 rows answer
+=FRESH= or =DRY= (42 and 9), and 2 more answer not applicable, served NA.
+
+*What changed.*  The answer is served in the =condition_native= column (=optional=, =str=,
+the GH #1436 shape in =lsms_library/data_info.yml=).  Each value is the file's own value label
+for the code, stripped of spaces and upper-cased (=malawi._condition_word=), so every file
+serves =FRESH= / =DRY=.  The not-applicable code is a skip, not a condition, and is NA.  A
+blank answer is NA, and so is every row of 2010-11 and 2013-14, every Module G row and every
+Farm-level sale row.  A code the file does not label is refused, never served as a code.
+The =condition= level is unchanged: Module P rows keep =unknown_condition=.
+
+*Ruled* (@ligon 2026-12-21, after the first cut served every label as the file spelt it):
+code 3 =NOT APPLICABLE.= is served NA, and case is folded so =fresh= and =FRESH= are one
+value.  The case chosen is UPPER: five of the six files, the newest round included, spell it
+so, and it changes only the 2016-17 cross-section's words.  The words themselves do not
+change.  Measured cold against the first cut (=c762f6416=): only =condition_native= moves,
+on 410 rows in 2016-17, 332 in 2019-20 and 718 in 2024-25 (=NOT APPLICABLE.= -> NA), and on
+the 2016-17 cross-section's 2,341 =fresh= -> =FRESH= and 348 =dry= -> =DRY=.  Every other
+column, the index and the 197,008 rows are unchanged.
+
+A served row sums the P lines that share its key (GH #637 A).  It carries the answer only
+where all of those lines record the same one.  Lines that disagree, or an answer beside a
+blank, serve NA, counted in =attrs['condition_native_mixed']= (for 2024-25, inside
+=attrs['perennial_crop_production']=).  There is 1 such group (2 lines) in 2016-17, 2
+(4 lines) in 2019-20 and 1 (2 lines) in 2024-25.  The two in 2019-20 record =FRESH= beside
+=DRY=; the 2016-17 and 2024-25 groups record an answer beside a not-applicable line, which
+since the ruling below is an answer beside a blank (=groups_answer_and_blank= 1, where it was
+=groups_answers_differ= 1).  In 2024-25 the panel file's lines for shared refreshment
+households are not read, because the wave serves their IHS6 interview.  So 840 of the
+panel's 1,267 =FRESH= / =DRY= answers are read (from 1,230 of its 1,923 lines), and 6,905
+answered lines reach the build (6,065 cross-section, 840 panel).
+
+*Measured* cold in private roots (=3503da60c=, then this change with the ruling).
+=crop_production= keeps its 197,008 rows and its index.  Every other column is frame-equal,
+and only =condition_native= is added.  Rows that carry an answer: 3,390 in 2016-17, 8,094 in
+2019-20 and 6,887 in 2024-25.  All are perennial plot rows.  Served answers:
+
+| wave    | FRESH |  DRY | NA on a perennial plot row (blank, not applicable, or disagreeing lines) |
+|---------+-------+------+---------------------------------------------------------------------------|
+| 2016-17 | 2,990 |  400 |                                                                      1,577 |
+| 2019-20 | 7,366 |  728 |                                                                      1,316 |
+| 2024-25 | 6,432 |  455 |                                                                      2,706 |
+
+The groups whose lines disagree (above) were counted before the ruling.  A group holding an
+answer and a not-applicable line now counts under "answer beside a blank"; it was NA before
+and is NA now.
+
+* 2026-12-21 -- crop_production: a positive harvest with no crop code is =unknown_crop= (GH #2195)
+
+*The idiosyncrasy.*  Modules G and P carry harvest lines whose crop-code field is blank.
+Most are empty roster lines (no quantity), but some record a positive harvest: 2016-17
+Module P 23 in =Cross_Sectional/ag_mod_p.dta= (=ag_p0c=; 12 households, 22 with a unit) and
+31 in =Panel/ag_mod_p_16.dta= (=crop_code=; 9 households), plus 2010-11 G 4 and P 2 and
+2013-14 P 1.  All 54 2016-17 lines carry a crop-list text (=ag_p0_crops=), but the issue
+found only six that match a name with a single observed code in the same file, and it asks
+that no identity be inferred from names alone.  =_harvest_block= dropped every line with neither a crop label nor a code, so these harvests
+fell out of =crop_production= with no count.
+
+*What changed.*  A blank-code line with a POSITIVE quantity is served with crop
+=unknown_crop= (the epistemic sentinel of GH #1119; the seed table's missing crop already
+uses it) and the constructed =production_obs= =missing-id:row:<dvc:file:sidecar>:<row>=,
+the zero-based row of the file as read (=crop_source_fingerprint=; the canonical grammar in
+=lsms_library/data_info.yml=).  It is never named from the roster text and never reaches a
+sale (sales are joined on the crop code).  A blank-code line with a
+zero or blank quantity is no harvest and is still not served (*ruled*, @ligon 2026-12-21:
+the zero-quantity lines are not served).  They are 72 lines, all in 2016-17: 47 in
+=Cross_Sectional/ag_mod_p.dta= and 25 in =Panel/ag_mod_p_16.dta=; no other wave's G or P file
+holds a blank-code line recording 0.  The counts ride on
+=attrs['crop_code_missing']= (served / dropped zero / dropped blank).  2010-11, 2013-14 and
+2016-17 pass their source to the block; 2019-20 and 2024-25 hold no positive blank-code line
+and the block refuses one that appears without a source.  The 2016-17 cross-section's
+=ag_p09a= of 999999 (above) is the missing-code lane's (=missing_codes.yml=, branch
+=sweep/missing-code-decisions-20261221=), not this change.
+
+
 * crop_production: the harvest CONDITION, and the two SHIPPED IHS5 conversion tables (GH #854, 2026-09-09)
 
 Two things that read as separate items are one: Malawi's IHS5 v04 release
@@ -2381,8 +2479,8 @@ no shell to speak of), the second is the sentinel =malawi.py= mints for a
 NULL or off-scheme code and for every perennial Module-P row, which asks no
 S/U question.  (*Correction, GH #856, 2026-10-22*: IHS4/IHS5 Module P does
 ask a condition question -- =ag_p09_1= FRESH / DRY / NOT APPLICABLE -- but it
-is a DRYNESS question, not the S/U form, and is unread; 2010-11 and 2013-14 P
-ask neither.  See the GH #856 entry.)  The off-scheme codes are real: 2013-14 has one =5=, and
+is a DRYNESS question, not the S/U form, served in the =condition_native= column since GH
+#2193, never on this level; 2010-11 and 2013-14 P ask neither.  See the GH #856 entry.)  The off-scheme codes are real: 2013-14 has one =5=, and
 the 2016-17 panel has =15=, =10= and a *non-integral* =4.5=.  That 4.5 is why
 =_crop_conditions= maps element-wise instead of going through
 =.astype('Int64')= like every other Malawi code map -- pandas 3.0 raises
@@ -2764,6 +2862,9 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Malawi').crop_production()=, keyword on): 25,669
 rows served (25,623 positive harvests), +8,983,418 kg (=harvest_kg= 47.34M -> 56.33M);
@@ -2808,6 +2909,8 @@ Measured (keyword on): the rung serves 25,669 -> 27,465 rows: 639 =Other (Specif
 leave, 2,435 =Ox-Cart= rows the cap refused arrive.  The rung now serves 3,140 =Ox-Cart=
 rows at a median of 425 kg (p90 425, max 1,050), +3.25M kg (=Maize= 2,609 rows; 2010-11
 2,172 rows); 25 rows lie above 682 (2013-14 cassava 17 at up to 1,050, 2010-11 citrus 8).
+[Corrected 2026-12-22, review of #2261 finding 7, measured cold at =b2b59c8f1=: the cassava
+are offered 708 kg and the citrus 1,050 kg, as the cart-bound entry above says.]
 425 kg sits inside the 8.4 to 9.4 bags per two-ox cart that the entry above reads off the
 table's own bag factors.  With the shipped table: 6,945 -> 6,694 rows; 388 =Ox-Cart= rows
 above 250 arrive (393 served, median 460 kg), and the 2,746 rows whose table factor the
@@ -8237,3 +8340,12 @@ file (=_/missing_codes.yml=):
   final draft.pdf=) prints no code.  A wooden mortar of 99 years is not
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
+
+* 2026-12-22 -- 2013-14 =individual_education= carries the roster's =pid= (GH #2295)
+
+=HH_MOD_B_13= and =HH_MOD_C_13= hold two person numbers: the line number (=hh_b01=, =hh_c01=) and =PID=,
+the longitudinal IHPS person id (=003701=).  The roster, =anthropometry= and =people_last7days= serve the
+line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met a roster member.
+It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
+20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
+Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.

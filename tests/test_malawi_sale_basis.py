@@ -146,7 +146,9 @@ UNRESOLVED_GROUNDS = {'contradiction_no_separation': 271,
 #: One row per native crop code since #1373 (0377b733b); was 33,420 / 12,616 /
 #: 37,170 / 51,872.  `test_gh637_malawi_tail.py`'s raw oracle derives these.
 #: + 1 / + 23 for GH #1457: Module P rows of sugar cane, 1039 -> 39.
-TOTAL_ROWS = {'2010-11': 33_550, '2013-14': 12_694, '2016-17': 37_177, '2019-20': 51_973}
+#: + 6 / + 1 / + 54 for GH #2195: a positive harvest line with no crop code, now served
+#: as `unknown_crop` (test_gh2195_malawi_blank_crop_code.py derives them from the files).
+TOTAL_ROWS = {'2010-11': 33_556, '2013-14': 12_695, '2016-17': 37_231, '2019-20': 51_973}
 
 
 @pytest.fixture(scope='module')

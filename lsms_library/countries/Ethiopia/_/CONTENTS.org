@@ -1077,9 +1077,20 @@ takes =mean()= for Latitude/Longitude ("the cluster centroid") and
 =first()= for Region/District/Rural.  That is NO LONGER TRUE: the GPS
 =.mean()= was retired when core stopped aggregating anywhere -- see
 =_collapse_to_cluster_grain= in =country.py= and
-=SkunkWorks/grain_aggregation_policy.org=.  EVERY column is now
-=.first()=-ed, and the projection is audited before it destroys
-anything.
+=SkunkWorks/grain_aggregation_policy.org=.  The projection is audited
+before it destroys anything.
+
+*Correction (2026-12-22, GH #2241).*  This entry then said every column is
+=.first()=-ed.  That stopped being true with GH #871 (2026-09-12): the served
+row is ONE observed household row, the most complete in the EA
+(=country.most_complete_row=), ties going to the first in household-id order.
+Coordinates, Region, District and Rural all come from that household.  The
+header comments of the five waves' =data_info.yml= still say "mean() for
+Latitude/Longitude (the cluster centroid), first() for
+Region/District/Rural".  THEY ARE WRONG.  They are left because a comment
+there is a build input: changing it rebuilds every Ethiopia table.  The
+replacement text is in =.coder/ledger/sweep-agw-small-20261222.md=, to go in
+with the next change that rebuilds Ethiopia anyway.
 
 And do NOT assume the flip is a no-op for Ethiopia.  It is one in W1
 and W4 -- 0 of 333 and 0 of 516 EAs carry more than one distinct
@@ -1099,8 +1110,8 @@ three fixes spanning 0.19 deg of latitude and 0.60 deg of longitude, and
 W5 EA =020103010100203= spans 1.79 deg of longitude -- roughly 200 km.
 Points that far apart are not one enumeration area, so this is most
 likely a *cluster key that is not unique nationally* (the Malawi
-2013-14 pattern), not a GPS artifact.  Under =.first()= such an EA
-publishes one of its two real locations; under the old =.mean()= it
+2013-14 pattern), not a GPS artifact.  Such an EA
+publishes one household's fix; under the old =.mean()= it
 published a point in between, which was worse but louder.  Either way
 the =(t, v)= key is the thing that is wrong.  The site-2 audit reports
 it on every cold build -- e.g. "Ethiopia/cluster_features/2015-16 ...
@@ -3059,8 +3070,10 @@ DURING THIS AGRICULTURAL SEASON.  FOR PERMANENT CROPS PLEASE INCLUDE CROP
 HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019" and carries §12's own
 questions (the last production period, the 12-month harvest, the number of
 trees).
-No =sect12_ph= file ships for either wave.  W5 has no local questionnaire;
-its evidence is the data alone.  Pinned in
+No =sect12_ph= file ships for either wave.  /Corrected 2026-12-22: this said W5
+has no local questionnaire.  Its post-harvest questionnaire is held now, and its
+Section 11 asks the same, for permanent crops harvested between March 10, 2021
+and March 9, 2022./  Pinned in
 =tests/test_ethiopia_crop_production_sect12.py=.  What W4/W5 DO lack is a
 label: their §11 sales of permanent crops cover a 12-month window ("CROP
 HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019") and are served
@@ -3088,7 +3101,7 @@ synonym ("Birchiko (Small)" / "Birchiko Small", "Quntal" / "Quintal",
 |  113 | Kunna/Mishe/Kefer/Enkib  | Kunna/Mishe/Kefer/Enkib Large  |                          28 |
 |  172 | Sini (Large)             | Sini Medium                    |                          18 |
 |    6 | Box                      | Box/Casa                       |                           2 |
-|    5 | Centilitres              | Mili Liter                     |                    not counted |
+|    5 | Centilitres              | Mili Liter                     |                           1 |
 
 The first six are GH #2134's table.  Its counts (57 / 262 / 36 / 21 / 12 / 2
 harvests without a usable physical weight, after the section 9 duplicate
@@ -3098,21 +3111,90 @@ in volume.  The same kind of disagreement is recorded for ESS3 food in
 "2015–16 ESS3 food and crop reference factors (GH #833)" below (unit 172 is
 Sini Large in the food module and Sini Medium in the factor lookup).
 
-What the library does, from reading the code (the seven-label count above
-is measured; the match on served rows is not): =_crop_cf_table=
+What the library does: =_crop_cf_table=
 decodes the factor file's =unit_cd= through its own value labels and
 =_clean_unit_label=, and =crop_production= decodes =s9q05b= the same way, so
-the shipped layer of =harvest_kg= matches on the cleaned LABEL.  None of the
+the shipped layer of =harvest_kg= matches on the cleaned LABEL (measured on
+2026-12-22, below).  None of the
 seven pairs is folded, so those 2021-22 harvests get no shipped factor
 through =crop_conversion_factors()=; they fall to the inferred rung or
 =none=.  That is the safe outcome, and it is why this is a note and not a
 fix: a code-only lookup would give a Zelela harvest a bunch's factor and a
 Sini Large harvest a Sini Medium factor.
 
+*What the printed unit cards say (2026-12-22).*  The held questionnaires
+print unit codes.  The post-harvest one is the harvest instrument
+(=2021-22/Documentation/esps_w5_post_harvest_questionnaire_english_final.xls=,
+sheet "Prod. Unit&Size Codes"); the 2015-16 and 2018-19 post-harvest cards
+print the same.  The 2021-22 household questionnaire has its own card, "Cons
+Unit Codes".
+
+| code | section 9 label     | factor file     | post-harvest card             | household card |
+|------+---------------------+-----------------+-------------------------------+----------------|
+|   41 | Zelela (Small)      | Bunch Small     | Bunch Small                   |                |
+|   42 | Zelela (Medium)     | Bunch Medium    | Bunch Medium                  |                |
+|   43 | Zelela (Large)      | Bunch Large     | Bunch Large                   |                |
+|  113 | Kunna/... (no size) | Kunna/... Large | Kunna/Mishe/Kefer/Enkib Large | Kunna Large    |
+|    6 | Box                 | Box/Casa        | Box/Casa                      |                |
+|  172 | Sini (Large)        | Sini Medium     | not printed                   | Sini Large     |
+|    5 | Centilitres         | Mili Liter      | not printed                   | Centilitres    |
+
+- 41, 42, 43, 113 and 6: the harvest instrument's own card names the unit the
+  factor file names.  Section 9 of 2015-16 and 2018-19 labels 41-43 Bunch and
+  113 Large, too.  We infer that the 2021-22 section 9 label is the one that
+  moved.  That is an inference: the card is the printed form, and which label the
+  interviewers' tablets showed is not known.  Nor does it make Zelela a synonym
+  of Bunch: in 2013-14 they were two units with two codes (3 and 110).
+- 172 is a real conflict of size.  Section 9 of 2015-16, the household card and
+  the household food files all say Sini Large; only the factor files say Medium.
+  The harvest card prints no Sini at all.
+- 5 stays unresolved: a tenfold difference (the household card says Centilitres,
+  the household food file, the factor file and section 9 of 2015-16 millilitres),
+  one harvest line, and the factor file weighs no crop in code 5.
+
+A second check is the household's own kilograms per unit (=s9q06= over =s9q05a=)
+against the shipped factor for the same crop.  "Ratio" is the median of the one
+over the other, with its quartiles; n is the lines that have both.  In 2018-19
+section 9 used the factor file's names.  Codes 41-43 are bananas only here, and
+"kg" is their median (factors 9.6, 17.5 and 19.1 kg, the same in both waves).
+
+| code | 2018-19 n | kg   | ratio            | 2021-22 n | kg  | ratio            |
+|------+-----------+------+------------------+-----------+-----+------------------|
+|   41 |        66 |  5.0 | 0.52 (0.31-0.64) |        57 | 5.0 | 0.52 (0.31-1.17) |
+|   42 |       162 |  6.7 | 0.38 (0.26-0.57) |       262 | 8.9 | 0.51 (0.29-0.76) |
+|   43 |        78 | 11.0 | 0.58 (0.36-1.05) |        36 | 6.0 | 0.31 (0.07-0.52) |
+|  113 |       146 |      | 0.41 (0.29-0.68) |        21 |     | 0.77 (0.45-1.00) |
+|    6 |        12 |      | 1.02 (0.94-1.03) |         2 |     | 1.72 (1.38-2.06) |
+|  172 |         0 |      |                  |        12 |     | 1.00 (1.00-2.83) |
+
+- 41 and 42: the ratio in 2021-22 is no lower than when the label said Bunch, so
+  the new name comes with no lighter unit.  In both waves the factor is about
+  two or more times what households report.
+- 43 does not fit.  Its median fell from 11.0 to 6.0 kg, lighter than 2021-22's
+  own Medium (8.9), and the factor is three times it.  On 36 lines this is thin,
+  but it does not support reading 2021-22's 43 as Bunch Large.
+- 113: the ratio is nearer 1 than in 2018-19.  6: two lines say nothing.
+
+On the served 2021-22 =crop_production= (2026-12-22, =harvest_kg_factors= with
+=crop_conversion_factors()=), 0 of the 418 harvest lines in the seven names take a
+shipped factor: 417 get =none= and the one Centilitres line =metric=.  Birchiko
+Small, a folded synonym, takes it on 20 of 20 lines.
+
+*Open, for the maintainer:* whether codes 41-43, 113 and 6 should take the shipped
+factor in 2021-22.  That changes served kilograms and is not done here.
+=tests/test_gh2134_ethiopia_unit_label_conflicts.py= pins the seven pairs as the
+files write them, that the library folds none of them, that
+172 is the only one between two stated sizes, the line counts above, and that
+none takes a shipped factor.
+
 Rule: do not add a synonym that folds any of these pairs (Zelela onto Bunch,
 Box onto Box/Casa, Sini Large onto Sini Medium, Centilitres onto Mili Liter,
-an unsized Kunna onto Kunna Large) without the instrument's unit photographs
-or a producer crosswalk naming the size, by crop and wave; leave an
+an unsized Kunna onto Kunna Large): =_clean_unit_label= reads every wave and
+both 2013-14 units.  If the maintainer accepts the card for any of 41-43, 113
+and 6, key the change on the 2021-22 code.  172 and 5 need the instrument's unit
+photographs (not held: the 2021-22 Basic Information Document, p. 21, says the
+album was loaded on the tablets, had item-specific photos for "bunch", and is on
+the website under "Photo Aids") or a producer crosswalk; leave an
 unsupported size unresolved.  For these rows the field team's own kilogram
 estimate (GH #2124) is the independent weight to compare against.  Counts
 and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
@@ -3278,6 +3360,29 @@ groups), 454/5,263 (43), 732/4,964 (72), zero in 2018-19, and 1,257/4,988
 Every difference from the 2026-10-14 figures lies in the GH #1120 EAs.
 GH #1497 changed only Tanzania files.  Drivers and counts:
 =slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
+
+*Large changes between waves (GH #2241, 2026-12-22; cold build at
+=48660b937=).*  842 EA codes have at least two of the same households, and a
+served fix, in both of two waves.  The served fix differs by more than a
+metre in 15 of them (at their largest change): 3 by 1-10 km, 4 by 10-20 km
+and 8 by more than 20 km.  Nine changes are 2018-19 to 2021-22 and six are
+2013-14 to 2015-16, the only two wave pairs in which codes recur this way.
+
+| largest change | EAs | same household served, its released fix changed | other household served, no continuing household's fix changed |
+|----------------+-----+-------------------------------------------------+--------------------------------------------------------------|
+| 1-10 km        |   3 |                                               3 |                                                            0 |
+| 10-20 km       |   4 |                                               2 |                                                            2 |
+| > 20 km        |   8 |                                               8 |                                                            0 |
+
+So the difference is in the source for 13 of the 15, and only 2 come from
+serving a different household.  But the source difference is usually not the
+whole EA's: in 10 of the 13 only some of the continuing households have a
+new fix, and the earlier fix is still released for others in the EA; the
+rows disagree within the later wave.  In the other 3 every continuing
+household with both fixes changed.  Conversely, 69 of the 827 unchanged EAs
+serve a different household and 145 disagree within a wave.  A change is
+not evidence of a move or of an error, and says nothing about the offset
+procedure.
 
 ** cluster_features District is not a district, and Region is not harmonized
 
@@ -5315,6 +5420,8 @@ WB catalog 6161 resource 78630. GH #1443 is closed; both its closure and
 follow-up comment confirm the held BIDs and citation rechecks. Earlier
 catalog-only citations are not silently upgraded to new document readings.
 
+/2026-12-22: the W5 questionnaires, manual, DDI and report listed below are held
+now; this paragraph describes =4381d701f=./
 At source =4381d701f= this is W5's only tracked document sidecar. Provenance
 records held data release =ETH_2021_ESPS-W5_v03_M=; the older licence example
 =ETH_2021_ESS_v01= is a citation example, not a replacement release identity.
@@ -6770,6 +6877,9 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Ethiopia').crop_production()=, keyword on):
 11,096 rows served, +1,812,554 kg (=harvest_kg= 9.14M -> 10.96M): 2015-16 7,468,
@@ -6788,7 +6898,9 @@ fits prices from the sale fields of =crop_production=.  Measured cold 2026-12-21
 every wave: 18,604 positive sales, 14,961 admitted, from 4,095 sellers.  3,602
 of the 3,643 left out have no =Unit_sold= (2013-14 2,026, 2015-16 736, 2021-22
 445, 2018-19 361, 2011-12 34) and are counted =without_unit=; the fit does not
-borrow the harvest =u=.  Why 2013-14 holds most of them is not examined here.
+borrow the harvest =u=.  [Superseded 2026-12-21 (later), next entry: under ruling
+Q2210-2 such a sale borrows its row's harvest =u= where that names a unit.]  Why
+2013-14 holds most of them is not examined here.
 The other 41 have no positive value.  Nothing served changes.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
 

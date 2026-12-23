@@ -3807,6 +3807,76 @@ def _attach_table_derivations(df, country, method_name):
         unlist_derivations(df, country, prior)
 
 
+def _point_at_upstream_derivations(country, df, method_name):
+    """``_finalize_result``'s second derivations step: point at the inputs (GH #2182).
+
+    A cached table built from other cached tables (``Cache Dependencies`` in
+    the country's ``data_scheme.yml``, Uganda ``income: [earnings,
+    enterprise_income]``) does not derive its inputs' rows, so it does not
+    relabel them.  Under the 2026-09-11 "One level up" decision
+    (``SkunkWorks/derived_values.org``) it points at the table that derived
+    them.  Each dependency is read through the API for the waves this frame
+    serves.  Every key in that frame's own ``attrs['derivations']`` summary is
+    added here, with its row count and ``'in'`` naming the dependency, which
+    is the shape the food tables inherit from ``food_acquired``.  A frame that
+    serves no wave gets each dependency's registered entries at ``rows: 0``,
+    without a read.
+
+    This runs after the table's own summary and never writes over it.
+    ``derivations.attach`` replaces a country's whole summary, but this step
+    merges key by key, and the table's own entry wins a key both sides list
+    (an entry with an empty table slot applies to every table).  It is
+    metadata only and never fatal.  A dependency that cannot be read adds
+    nothing and warns with the exception's class, so a strict lever's error
+    in that nested read does not fail this table.  It is reached only from
+    ``_finalize_result`` and is in ``_build_registry._EXCLUDED_CALLABLES``,
+    so it moves no cache hash.
+    """
+    try:
+        graph = getattr(country, '_country_cache_dependencies', None)
+    except Exception:                           # an invalid block raises at the hash
+        return
+    deps = graph.get(method_name, ()) if isinstance(graph, dict) else ()
+    if not deps or not isinstance(df, pd.DataFrame):
+        return
+    if 't' in (df.index.names or []):
+        served = df.index.get_level_values('t')
+    elif 't' in df.columns:
+        served = df['t']
+    else:
+        served = None
+    waves = (None if served is None
+             else sorted({str(w) for w in pd.unique(served) if pd.notna(w)}))
+    from .derivations import summary_for_frame
+    pointer = {}
+    for dep in deps:
+        try:
+            if waves == []:
+                summary = summary_for_frame(pd.DataFrame(), country.name, dep)
+            else:
+                upstream = getattr(country, dep)(**({} if waves is None else {'waves': waves}))
+                record = upstream.attrs.get('derivations')
+                summary = record.get(country.name) if isinstance(record, dict) else None
+        except Exception as exc:
+            warnings.warn(
+                f"{country.name}/{method_name}: could not read {dep!r} to point at "
+                f"its derivations ({type(exc).__name__}: {exc}); "
+                f"attrs['derivations'] names none of its keys.  The data are unaffected.",
+                stacklevel=2)
+            continue
+        for key, entry in (summary or {}).items():
+            pointer.setdefault(key, dict(entry))
+    if not pointer:
+        return
+    record = df.attrs.get('derivations')
+    merged = dict(record) if isinstance(record, dict) else {}
+    own = dict(merged.get(country.name) or {})
+    for key, entry in pointer.items():
+        own.setdefault(key, entry)
+    merged[country.name] = own
+    df.attrs['derivations'] = merged
+
+
 class Country:
     """Primary interface to a single country's LSMS survey data.
 
@@ -6205,6 +6275,10 @@ class Country:
             # column or a value.  The row label itself is written by the wave
             # script that made the derivation, never here.
             _attach_table_derivations(df, self.name, method_name)
+            # GH #2182: a table built from other cached tables (`Cache
+            # Dependencies`) also names its inputs' keys, merged after its
+            # own summary and never over it.
+            _point_at_upstream_derivations(self, df, method_name)
 
             # GH #2264: which uses each wave of crop_disposition asks and
             # ships (countries/{C}/_/crop_disposition_uses.yml).  Same

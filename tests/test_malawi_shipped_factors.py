@@ -512,7 +512,11 @@ class TestAgainstCropProduction:
                    & (cp.index.get_level_values('production_obs') == 'reported:G:49'))
         unnamed = pd.array(unnamed, dtype='boolean').fillna(False).to_numpy(dtype=bool)
         assert int(unnamed.sum()) == 66
-        assert (pd.isna(cp['crop_variety']).to_numpy() == unnamed).all()
+        # GH #2195: a harvest line the file gives no crop code (`unknown_crop`) has no variety.
+        no_code = (cp.index.get_level_values('crop') == 'unknown_crop')
+        no_code = pd.array(no_code, dtype='boolean').fillna(False).to_numpy(dtype=bool)
+        assert no_code.any()
+        assert (pd.isna(cp['crop_variety']).to_numpy() == (unnamed | no_code)).all()
 
     def test_the_kilogram_unit_is_a_no_op(self, malawi_mod, cp, shipped):
         """A shipped 'KILOGRAM' factor must be 1, or the screen rejects it."""

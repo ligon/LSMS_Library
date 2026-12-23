@@ -41,6 +41,7 @@ def _rows():
         'Purchased': [True, True, pd.NA],
         'Quantity_purchased': [0, 99, pd.NA],
         'Unit_purchased': ['Charrette Bovine', 'not kept', pd.NA],
+        'Value_purchased': ['1500', '99', pd.NA],
         'Received_as_gift': [False, False, True],
         'Quantity_received_as_gift': [pd.NA, '99', '2.5'],
         'Unit_received_as_gift': [pd.NA, 'not kept', 'charrette asine'],
@@ -67,11 +68,11 @@ def test_same_order_is_frame_exact_and_internal_positions_do_not_escape(driver, 
     expected = tail(filtered.drop(columns=list(acquisitions)), wave)
     for col, dtype in acquisitions.items():
         values = filtered[col]
-        if col == 'Quantity_received_as_gift':
+        if col in ('Quantity_received_as_gift', 'Value_purchased'):
             values = pd.to_numeric(values, errors='coerce')
         expected[col] = values.astype(dtype).array
     expected = expected[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                         'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                         'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
                          'Applied']]
 
     got = namespace['_finish_with_acquisition'](frame, wave)

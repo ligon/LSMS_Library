@@ -1470,6 +1470,32 @@ with one, which a whole-row comparison counts as a disagreement.  So the only
 columns that made that older collapse lossy were the two W5 then lacked.
 W5 now also has the coordinate disagreements measured above.
 
+*Large changes between waves (GH #2241, 2026-12-22; cold build at
+=48660b937=).*  In the post-planting rounds 850 codes have at least two of the
+same households, and a served fix, in both of two waves.  The served fix
+differs by more than a metre in 21 of them: at the largest change, 6 by 1-10
+km, 7 by 10-20 km and 8 by more than 20 km.  Many codes reach that largest
+change in several wave pairs at once (12 of the 21), for example 2010Q3 to
+2015Q3 and 2012Q3 to 2015Q3.  Which pair is looked at can decide whether the
+same household is served in both waves, so each code is classed by ALL its
+tied pairs (changes within a metre of the largest):
+
+| rounds                | codes compared | changed | released fix of a served household changed, every tied pair | another household served and no change seen in either one's own fix, every tied pair | depends on the pair |
+|-----------------------+----------------+---------+-------------------------------------------------------------+------------------------------------------------------------------------+---------------------|
+| post-planting         |            850 |      21 |                                                          14 |                                                                      4 |                   3 |
+| post-harvest          |            850 |      10 |                                                           9 |                                                                      1 |                   0 |
+| both, pooled          |            870 |      21 |                                                           9 |                                                                      4 |                   8 |
+
+So within like rounds most changes are in the source; pooled, 9 of 21 are and
+8 depend on the pair.  Taking one pair per code instead gives 14 / 7 (latest
+pair) to 17 / 4 (earliest) in the planting rounds, and 9 / 12 to 17 / 4
+pooled: pooling makes more codes ambiguous, and does not by itself show
+that more changes come from serving another household.  Compare like rounds.  A change is not evidence of a move or of an error.
+
+Clusters whose fixes differ by more than a metre in this build: 5 / 24 / 49
+in the W2 / W3 / W4 planting rounds and 34 / 31 in the W5 rounds.  The W4
+count is 50 without that tolerance; the GH #592 entry below explains the pair.
+
 GH #592 re-check (2026-10-23): unchanged.  The catalog search now returns
 =NGA_2023_GHSP-W5_v02_M= for entry 6410, and its file list includes
 =nga_householdgeovariables_y5= (4,883 cases, 55 variables, coordinates
@@ -2090,14 +2116,20 @@ panel walk; the counts equal GH #2167's.
   blank 2, and =0= on 2, a code with no value label.  The shipped
   =2012-13/Data/sect11a_plantingw2.csv= gives the same counts.  Both
   zero households answer =ag1= = 1 (some agricultural activity) on the
-  cover, with =ag3= = 1.
+  cover, with =ag3= = 1.  3,091 of the 3,112 are on the household cover
+  (2026-12-22); the other 21 are only on the agriculture form's own cover
+  (=Agriculture/secta_plantingw2.dta=, which has no =ag1=).  Of the 3,091: 2,930 Yes / Yes, 23 No / No, 134 Yes on the
+  cover and No on the agriculture form (the cover's question is the broader
+  one), none the reverse, 2 Yes / zero and 2 Yes / blank.
 
 Rule for a reader of either screen (none exists; the household-participation
 packet, GH #2211, would add one): keep the cover and agriculture answers
 as two variables with their own wording and reference period; keep the
 two unlabelled W2 zeros as recorded, distinct from No and from blank; do
 not resolve a cover/agriculture disagreement by choosing one; and never
-infer non-cultivation from a missing plot record.  Counts and method:
+infer non-cultivation from a missing plot record.
+=tests/test_gh2167_nigeria_cultivation_screens.py= pins the wording, the
+coding, the disagreements and the two zeros.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2026-12-21 -- W4 cultivation screen against W5's five-season recall (GH #2177)
@@ -7007,6 +7039,11 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Since 2026-12-21 (later), rulings Q1559-1 and Q1559-6: on the rung carts and granaries
+carry no 250 kg cap (carts bounded at 682 kg), and a country's catch-all unit is refused.
+Neither moves this country's rows: measured cold at =b2b59c8f1=, still 100 served and
+92 =Pick-up= offers refused above the cap (a vehicle, not a cart); no =other specify= row
+had an offer.  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Nigeria').crop_production()=, keyword on): 100
 rows served (99 positive harvests), +474,836 kg (=harvest_kg= 45.32M -> 45.79M),
@@ -7023,7 +7060,9 @@ fits prices from the sale fields of =crop_production=.  Its dimension rule is th
 food entry point's: a sale in a unit that states no size (a =Sack/Bag=, a
 =Basin=) is priced per kilogram or per litre according to the one dimension the
 crop's sized sales state.  Where a crop's sized sales state both a mass and a
-volume, the rule names none and those sales fit nothing; =unit== lets a caller choose.  Measured cold 2026-12-21, all
+volume, the rule names none and those sales fit nothing; =unit== lets a caller choose.  [Superseded 2026-12-21
+(later), next entry: under ruling Q2210-6 they take the dimension most of the cell's admitted sized sales
+state.]  Measured cold 2026-12-21, all
 five waves: 18,481 positive sales, 10,654 admitted; of the 7,827 left out, 7,632
 are this case (Maize 2,735, Yam 1,816, Cassava 1,181, Guinea corn/sorghum 893,
 Soya beans 496, Kola nut 251, Palm oil 194, Onions 66; 2024Q1 2,001, 2019Q1

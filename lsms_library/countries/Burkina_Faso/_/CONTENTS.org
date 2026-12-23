@@ -684,7 +684,10 @@ Measured:
 *2021-22 -- no usable cluster GPS.*
 - No grappe-level GPS file is distributed: the WB catalog lists 55 files for
   =BFA_2021_EHCVM-P_v04_M=, and the two not held (=calorie_conversion_wa_2021=,
-  =ehcvm_prix_bfa2021=) are not geographic.
+  =ehcvm_prix_bfa2021=) are not geographic.  /Corrected 2026-12-22: "not held"
+  is true of that panel entry (6224) only.  Files of both names are held in
+  =2021-22/Data/Cross_Section/=, from catalog 6277; see "2026-12-22 -- the
+  2021-22 price file is held" below.  Neither is geographic./
 - =s00_me_bfa2021.dta= carries =GPS__Latitude= / =GPS__Longitude= /
   =__Accuracy= / =__Altitude= / =__Timestamp= (« Coordonnées GPS du
   ménage ») -- *0 of 3,227 populated*.  (Mali and Senegal 2021-22 map the
@@ -3596,11 +3599,11 @@ selects any other column: =Quantity_kg= is not in =feature._ADDITIVE_MEASURE_COL
 | 2021-22 | 96,412 -> 102,994 (+6.8%) | 95,914 -> 102,381 |
 With #1487 a lone request serves the all-waves column.  =KgFactorSource=, =survey_kg= / =metric= / =item_unit= / tight / =unit= / =none=: 2018-19 0 / 19,328 / 48,482 / 37 / 70,576 / 6 -> 108,050 / 19,295 / 5,526 / 0 / 5,558 / 0; 2021-22 0 / 8,209 / 22,527 / 30 / 38,924 / 31 -> 54,650 / 8,198 / 3,374 / 0 / 3,477 / 22; 2014's =item_unit= 58,882 -> 50,956, =unit= 27,542 -> 35,468.  Median =food_prices= per kg: 2014 602 -> 558; 2018-19 700 -> 800 (p90 1,750 -> 2,500); 2021-22 700 -> 965 (p90 2,014 -> 3,030).
 
-*The per-kg rise is method, not prices, and across 2018-19 to 2021-22 it no longer shows.*  =Kg= rows move on 0 rows.  Matched items, 2021-22 over 2018-19, median / row-weighted: =Kg= rows 1.10 / 1.15, development 1.05 / 1.16, now 1.06 / 1.14.  The signed gap to households' own =Kg= price is small at most weights (2021-22 within 0.19; 2018-19 +0.64 under 50 g, otherwise within 0.32), though the market file that could test it is not held for this wave.  That closure removes a method difference; it does not validate the weights.  A random factor per =(j, u)=, the same in both waves with =Kg= rows at 1, gives 1.02 / 1.02 (15 draws: medians 1.00-1.08, row-weighted 0.87-1.13), also near =Kg= rows, and the correlation of item ratios with =Kg= rows moves little on few items (development 0.31, now 0.41, on 11 items).  No market file is held here, so the evidence for the level is the stated labels alone.
+*The per-kg rise is method, not prices, and across 2018-19 to 2021-22 it no longer shows.*  =Kg= rows move on 0 rows.  Matched items, 2021-22 over 2018-19, median / row-weighted: =Kg= rows 1.10 / 1.15, development 1.05 / 1.16, now 1.06 / 1.14.  The signed gap to households' own =Kg= price is small at most weights (2021-22 within 0.19; 2018-19 +0.64 under 50 g, otherwise within 0.32), though the market file that could test it is not held for this wave (/2026-12-22: it is, from catalog 6277, and this test has not been run; see the section of that date/).  That closure removes a method difference; it does not validate the weights.  A random factor per =(j, u)=, the same in both waves with =Kg= rows at 1, gives 1.02 / 1.02 (15 draws: medians 1.00-1.08, row-weighted 0.87-1.13), also near =Kg= rows, and the correlation of item ratios with =Kg= rows moves little on few items (development 0.31, now 0.41, on 11 items).  No market file is read here, so the evidence for the level is the stated labels alone.
 
 *2014 reads what it read before (option B, ruling @ligon 2026-11-05).*  A table kilogram is a survey's answer about its own row, so it enters the kg estimator twice: as a reference for the per-kg baseline, and by leaving the per-unit estimate (=conversion_to_kgs=).  With both newer waves on the table, 2014 rows would estimate from their own wave alone, and in the build before this rule they did: matched items, 2018-19 over 2014, went 1.05 / 1.25 -> 1.23 / 2.13 against 1.22 / 1.16 on =Kg= rows, 12,847 rows moved their factor more than 1.5x, and =Cube alimentaire= / =Unité=, a cell #1450 repaired, fell to the =unit= rung at 0.063 kg against the table's 11 g.  =transformations.food_kg_factors= now gives a row of a wave where no row carries this key the estimate from the frame with this key's =Quantity_kg= taken out (=_KG_WAVE_SCOPED_TABLES=), so 2014 is frame-equal to development and =Cube alimentaire= / =Unité= reads its #1450 value on =item_unit= again; =tests/test_food_kg_size_pool.py= no longer marks it.  The rule is scoped to this key: any other survey kilogram keeps its vote (Malawi and Nigeria are frame-equal too), and a country with no older wave pays nothing.  It runs the estimator twice for a country with an older wave.  What stays is 2018-19's own level.  Of the old 2.13, +0.34 was 2018-19's level rising and -0.19 was 2014's factors falling (review of #1452, weighted log move); the rule removes the second, and the Measured section gives what is left.  Letting table rows vote was the alternative, not taken: simulated, 2014 318,295 -> 356,682 kg and the break 1.00 / 1.30, but those factors are effectively the table (median error against it 0.032) and would be reported as =item_unit= with no =Derivation= key.
 
-*What could check this.*  No =ehcvm_prix= file is held for this wave.  2018-19 community price ratios are table-free, though price ratios: 0.274 / 92.8% against the table.  The rows whose label states the mass check the join.  The =Kg= purchase check cannot rank table against inference, since the inference is estimated from those prices.
+*What could check this.*  No =ehcvm_prix= file was held for this wave when this was written; one is now (2026-12-22 section), and is not used here.  2018-19 community price ratios are table-free, though price ratios: 0.274 / 92.8% against the table.  The rows whose label states the mass check the join.  The =Kg= purchase check cannot rank table against inference, since the inference is estimated from those prices.
 
 *Corrects the #876 section above*: "no EHCVM wave ships a unit-conversion table" is wrong for 2021-22.  The #876 NA on a last purchase in another unit stands; a table that weighs a unit is not what that construction uses, and whether it should be is a separate question.
 
@@ -3648,6 +3651,35 @@ Keep the ruled bare display and current conversion unchanged. A future
 display choice and a defensible size-specific factor are separate decisions.
 No survey rows, lookup payload, or calibration records were opened here.
 
+
+* 2026-12-22 -- the 2021-22 price file is held, from catalog 6277 (GH #2297)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+Two earlier sections ("cluster_features -- GPS by wave" and "EHCVM unit-weight
+table wired") said =ehcvm_prix_bfa2021= is not held for 2021-22.  It is:
+=2021-22/Data/Cross_Section/ehcvm_prix_bfa2021.dta= has a =.dvc= sidecar
+(146,377,411 bytes) and =get_dataframe= reads it, 214,270 rows by 28 columns.  It
+came with the cross-section files (R34, 2026-12-11).
+
+- *Which entry.*  =SOURCE.org= maps =Cross_Section= to catalog 6277
+  (=BFA_2021_EHCVM-2=, held at v01), not to the panel, 6224.  GH #2297 describes
+  the file of the same name that 6224 added in v04; our 6224 holding is v01 and
+  has none.  The row counts are equal, 214,270.  Whether the two files are
+  identical is not checked, because 6224's is not held.
+- *What is in it.*  Region, commune, milieu, month, year, series, product and
+  variety codes and the first reading are filled on every row; =province= on
+  200,989; =codemarche= and =periode_collecte= on 129,662; =unite1= on 84,608.
+  Weights 1-3 are filled on 198,802 / 197,630 / 195,128 rows and prices 1-3 on
+  185,954 / 104,790 / 101,465.  6,779 rows are exact copies of another row.
+- *Before serving it.*  The value labels of =enqueteur= are interviewers' names.
+  Do not serve or quote that column.  The catalog's current dictionary for 6277
+  lists 27 columns against our 28, and =enqueteur= is the one it lacks (review
+  of PR #2303), so a newer release may have dropped it.
+- *Not done.*  No table reads the file, and the price check that "The per-kg rise
+  is method, not prices" wanted has not been run.
+
+=calorie_conversion_wa_2021= is held in the same folder.
 
 * 2026-11-07 — own sold condition, 2018-19 (GH1528)
 The 2018-19 s16c sold answer s16cq16c (16C.16c.Etat du produit) is
@@ -4602,6 +4634,36 @@ country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 
 and no other country's (hash census over 38 countries, 2,879 hashes).  One Burkina re-warm.
 Ledger: =.coder/ledger/1722-burkina-2021-crop-kg.md=.
 
+* 2026-12-21 -- 2021-22 crop_production: a stock answered Oui with no amount withholds the total (GH #2202)
+
+*The idiosyncrasy.*  Section 16D asks the stock in two steps: "16D.12" (is any of it in stock?
+1 Oui, 2 Non) and then the amount, =s16dq13a= / =s16dq13b=.  8 Panel crop records answer Oui
+and leave the amount blank (blank in the released file, with and without the missing-code
+decoding; all 8 state a stock unit).  harvest-from-dispositions sums only the positive
+dispositions, so a record with a blank stock summed to a total that silently omits a part the
+household said it holds.  (=Cross_Section/s16d= has 11 such records; this table reads the Panel
+files only.)  Mali's 2021-22 s16d, the one Mali file these totals are derived from, has none:
+0 stocks answered Oui with a blank amount, and 0 sales answered Oui with a blank quantity
+(measured 2026-12-21).
+
+*Ruled* (@ligon 2026-12-21, GH #2202): withhold, as a 9999 is withheld (2026-12-01 above, GH
+#1722).  =mapping._dispositions= now leaves such a record out, so 3 totals are not derived:
+3,955 become 3,952 (3,415 on a single line, 537 Farm-level).  The 3 were each on a single line,
+finished, with no recorded quantity and no sale: 2021-22 households 227034 Sorgho (1.0 Plat
+yorouba), 235039 Maïs (15.0 Plat yorouba) and 393096 Niébé (4.0 Kg), served as =i= 227017,
+2350148 and 393087 after the panel id walk.  The row stays as its s16c line recorded it, with
+Quantity NA and =u= =Unknown= (so its =u= key moves off the total's unit), and carries
+=Burkina_Faso::crop_production::blank-stock-total-withheld=
+(=mapping.derive_blank_stock_total_withheld=; the released dispositions are its
+=derivation_inputs=).  The other 5 records would have given no total in any case (227024 Coton
+has a 9999 disposition; four have no positive disposition) and carry no key.  The two Plat
+yorouba totals also lose the =emc-plate-kg= kilograms they carried (3 and 45 kg).  Measured
+cold, =5b50bfdea= against =3503da60c=: those 3 rows are the only change in 2021-22, and every
+other Burkina table is frame-equal.  The build
+refuses a withheld total that would have needed a Farm-level row with nothing to carry the key
+(none today).  The crop_disposition note's I5 counts the same 8 records, 3 inside served totals.
+
+
 * 2026-12-02 -- 2021-22 household_roster: the panel leavers, served and flagged (GH #1565)
 
 *Ruling (@ligon, 2026-12-01), Burkina Faso 2021-22 panel:* serve the leavers as flagged
@@ -4867,6 +4929,30 @@ Ledger: =.coder/ledger/824-burkina-2014-emc-crops.md=.
 are not zero producers; the release is not called nationally complete), and the passage
 codes.  Nigeria's other-buyer sales (GH #824 (b)) stay documentation only
 (=docs/guide/feature.md=).
+
+* 2026-12-21 -- 2018-19 crop_production: unfinished harvests carry harvest-to-date (GH #2203)
+
+*The idiosyncrasy.*  The two EHCVM instruments number section 16C differently.  2018-19 asks
+"16C.10. Avez vous fini la récolte de cette culture?" at =s16cq10= (1 Oui, 2 Non; a code 3
+appears on 41 lines with no label and no quantity), the share of the area still to harvest at
+=s16cq11=, and "16C.12a. Quantité déjà récoltée pour la présente campagne 2017/18?" at
+=s16cq12a=.  2021-22 asks the same gate at =s16cq11= and the quantity at =s16cq16a=.  So
+=s16cq11= is the gate in one wave and a percentage in the other; a stamp that read 2021-22's
+variable in 2018-19 would key nothing (no percentage is labelled "Non").
+
+*What changed.*  The 2021-22 and 2014 rule of =Burkina_Faso::crop_production::harvest-to-date=
+(GH #1437, #824) now covers 2018-19, with no new ruling: a line answering =s16cq10= Non (code 2,
+asserted in the script) with a recorded =s16cq12a= is the harvest so far and carries the key,
+through =ehcvm.stamp_harvest_to_date=.  The value is served as recorded.  Of 590 Non lines, 103
+record a quantity (all positive); on them =s16cq11= says a median 50% of the area is still to
+harvest (interquartile range 30-75; 0 on 10).  None of the 14,956 Oui lines is keyed.  A Plat
+yorouba line's =Quantity_kg= from =emc-plate-kg= is the same partial harvest, so the two keys
+share such a row (=derivations.MULTI_SEP=, sorted).  The registry's =inputs= callable is now
+=2018-19/_/mapping.py:inputs_harvest_to_date=, which serves 2018-19 and hands 2014 and 2021-22 to
+the callable they already used, so the 2014 module is not edited.  Measured 2026-12-21 on the
+held =s16c_me_bfa2018.dta=; Niger's 2018-19 and 2021-22 waves had the same gap and are fixed in
+the same change (=Niger/_/CONTENTS.org=).
+
 
 * 2026-12-06 -- GH #1696: s16a parcel inputs beside the s16b household rows
 
@@ -5141,6 +5227,18 @@ other module record; no mapping drops a match (Burkina's 2018-19 =i= is
 because =shocks= carries none.  A user who joins =shocks= to =sample()=
 loses them: keep them, count them, and say so, rather than drop them as
 mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-22 -- =people_last7days= 2018-19 now carries the roster's =pid= (GH #2285)
+
+=household_roster= and =individual_education= serve a 2018-19 person as the composite
+(=grappe=, =menage=, member number), built by =pid()= in =2018-19/_/mapping.py= (=100004001=).
+=2018-19/_/people_last7days.py=, cloned from Niger's, formatted the member number =s01q00a= alone
+(=1=), so none of its 45,332 records matched a roster member although all 7,010 households did.
+The comment in =data_scheme.yml= said the two agreed; it was wrong.
+
+The script now imports the roster's formatter instead of holding a copy.  All 45,332 records match a
+roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster has 280 more people than
+this table, the same 280 as before the fix.  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
 
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 
@@ -6010,6 +6108,9 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Burkina_Faso').crop_production()=, keyword on):
 10,438 rows served, +7,570,537 kg (=harvest_kg= 22.36M -> 29.93M): 2018-19 9,245
