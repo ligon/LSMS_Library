@@ -267,7 +267,9 @@ offered in the PR body.
 - 846 and 2,095 on cold, warm, fresh-process, one-wave and `Feature()` reads.
 - Hashes against `d33a665fb`: 30 of 575 table, 240 of 2,411 wave, all Uganda; 0 of 48;
   0 of 38. Invariance 65/65, 325/325.
-- Tests: (253-file run in progress) over the 253 files.
+- Tests, the 253 files: 7,660 passed and 27 skipped in one run, 189 passed in the
+  other; 0 failed. Two more skips than round 2: Niger's cached `plot_features` is older
+  than development's current Niger build. No Uganda table was skipped as not cached.
 - Mutants: M1-M8 and N1-N6 again, and ten new ones. All 24 caught with the held tests
   left out.
 
@@ -282,6 +284,11 @@ offered in the PR body.
 | P8 soil answer ignored | 1 |
 | P9 gate placed after the count | 1 |
 | P10 GSEC1's key shown from the parcel file | 1 |
+
+The review's own eight (its `mut.py`), held tests left out (step `u26mutrev`): seven
+caught, among them its three gaps (`m8` 4 failing, `m2` 4, `m5` 1). `m1` changes
+`duplicated(keep=False)` to `keep='first'` and survives because it is equivalent: the
+set of repeated values is the same.
 
 ## Merge-tree (at `11c37c6f8`, round 2; repeated in round 3, see the end of that list)
 
@@ -383,6 +390,7 @@ The other 1,075 households, by the first condition each fails:
 - They look like parcels held before whose size answer is missing. **That is inferred, not recorded**: the form's own question ("still own this parcel? / new parcel") is not in the release.
 - For it: the 165 of them in `AGSEC2A` all have acquisition year 999, as does every parcel with a size answer, against 32% of the other blanks. Against it: only 200 of the 350 whose household has 2015-16 parcels share a roster and ID with one of them.
 - The ruling carries an area only where the parcel set is fully accounted for, so a household with such a parcel is refused. This removes 46 households and 45.9 ha from the first version (892 to 846). The other 145 households with this reason were already refused, under `count_differs`.
+- The 374 parcels themselves are served as before: `Area` NA, no key, and no count in `attrs`.
 - The check comes before the count, because the number of parcels held before is not known while one parcel's status is not. The order changes only the reason given, never who carries.
 
 **How good the carried total is**
@@ -393,6 +401,7 @@ The other 1,075 households, by the first condition each fails:
 **For the maintainer, if you want something different**
 - **Warning.** The parcel counts are in `attrs['derivations']` on every read. The full warning, with the household counts by reason, appears only when the 2018-19 table is built; a normal `Country` or `Feature()` call does not show it. If the ruling meant a warning on every read, say so and it can be added.
 - **Key name.** `unchanged-parcel-area-not-carried` was not ruled and can be changed in review. `unchanged-parcel-area-not-released` would name the cause instead.
+- **The 374 blank-answer parcels.** They could be keyed and counted too. I did not, because the second key says "remained the same" and that is not recorded for them. At least five have no answer in any served column and would have to stay unkeyed, as the two above.
 - **The 37 households not in `GSEC1`.** The parcel files carry a 2015-16 key of their own for all 37, and 16 of the households would then pass every check. The design reads the link from `GSEC1`, so they are refused.
 
 **Merge with development.** `nb_plots` had changed on both sides. It now drops `Farm-level` rows and then counts distinct plots, as #2097 has it. That resolution is alone in `0253925ec`; the later merges, up to `d33a665fb`, had no conflict.
@@ -401,10 +410,10 @@ The other 1,075 households, by the first condition each fails:
 - Uganda, cold: 28 of 29 tables are frame-equal. In `plot_features` every existing row is unchanged except for `Derivation`.
 - `yield_kg`, `fertilizer_rate` and Site Q give the same results as before, and the second key changes no consumer.
 - A cold read, a warm read, a one-wave read and `Feature()` all report 846 and 2,095.
-- The other 22 countries with `plot_features`: frame, `farm_size`, `nb_plots`, Site Q reports and warnings are equal. This was measured at `0bea19d62`; this branch has not changed the shared code since.
+- The other 22 countries with `plot_features`: frame, `farm_size`, `nb_plots`, Site Q reports and warnings are equal. This was measured at `0bea19d62`. This branch has not changed the shared code since, and development has changed only a docstring in `transformations.py` and nothing in `quantity_audit.py`.
 - `test_uganda_invariance`: 65 of 65 entries compared, all match.
-- Tests: (253-file run in progress) over 253 files (this branch's, the derivations and invariance tests, every Uganda file, and all that touch `plot_features`). The full 347-file suite last ran at `0bea19d62`: 11,607 passed, 0 failed.
-- 24 mutants, each caught by a test that needs no survey data.
+- Tests: 7,849 passed, 27 skipped, 0 failed over 253 files (this branch's, the derivations and invariance tests, every Uganda file, and all that touch `plot_features`). The full 347-file suite last ran at `0bea19d62`: 11,607 passed, 0 failed.
+- 24 mutants, each caught by a test that needs no survey data. So are seven of the review's eight; the eighth (`keep='first'` in the shared-household check) gives the same result as the code.
 
 **Cache.** Every Uganda table rebuilds once (30 of 575 table hashes, 240 of 2,411 wave hashes). No other country's does.
 
