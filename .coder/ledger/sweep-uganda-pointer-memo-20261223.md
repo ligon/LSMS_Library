@@ -46,8 +46,10 @@ inputs are `earnings` and `enterprise_income`, which are exactly `income`'s
 So under `LSMS_BUILD_BACKEND=make`, a build of either one still writes its
 country parquet under the data root, and the new key element sees that
 build. The review expected the make backend to write no country parquet,
-which would make it a limit of F-A. For Uganda that does not hold: scenario
-M (§4) measured `var/earnings.parquet` being written under the make backend.
+which would make it a limit of F-A. For Uganda that does not hold. Two
+runs under the make backend (§4, M and MB) measured `var/earnings.parquet`
+being written, and in MB the remembered failure was retried once it had
+changed.
 
 Unchanged from #2305: `income.py` drops an all-zero total, so the pointer's
 counts are rows of `earnings`, not of `income`.
@@ -159,16 +161,33 @@ private root, with credentials available.
 Under the make backend, Uganda `income()` is rebuilt through its own Make
 target, and that build needs `earnings`. In the outage, the build fails and
 `income()` raises before `_finalize_result`, so the pointer is never
-reached. Base must behave the same, because the pointer catches every
-exception; base itself was not run. Once the network was back, the rebuild
+reached. I expect base to behave the same, because the pointer catches
+every exception, so the raise comes from the build; base was not run. Once the network was back, the rebuild
 wrote `var/earnings.parquet` (and `var/enterprise_income.parquet`) under the
 data root (§2).
 
-**The make-backend limit therefore does not hold for Uganda.** It would hold
-only for a dependency that the make backend builds from its waves, with no
-country parquet. No such dependency is declared today. The guide says
-exactly this. The memo itself was not exercised under the make backend,
-because no step had `income()` served with an unread dependency.
+M never reached the memo. *MB* exercises it: the reviewer's run B with
+`LSMS_BUILD_BACKEND=make` set before the import (step `agwu-pmmake`, at
+`5ea76523b`, n0175, a warm private root built by the default backend):
+
+| step | time | `earnings` counts on `income()` | `var/earnings.parquet` |
+|---|---|---|---|
+| first `income()` under make | 1,044 s | 11,741 / 0 / 862 / 48 | rewritten, m0 |
+| `OSError` injected in the `earnings` finalize: `income()` | 53 s | `None`, warns | m0 |
+| `income()` again | 40 s | `None`, "remembered" | m0 |
+| injection removed: `earnings()` | 13.8 s | its own counts | m0 (not rewritten) |
+| `income()` | 41 s | **still `None`**, "remembered" (limit 1) | m0 |
+| `var/earnings.parquet` removed | | | absent |
+| `income()` | 204 s | **11,741 / 0 / 862 / 48**, no warning | written, m1 |
+| new `Country`: `income()` | 54 s | the same | m1 |
+
+**So the make backend is not a limit for Uganda.** A remembered failure is
+retried once the parquet is removed or written, as on the default backend,
+and limit 1 applies there too. It would be a limit only for a dependency
+that the make backend builds from its waves, with no country parquet. No
+country declares one, and the guide says exactly this. Each `income()` under
+the make backend costs about 40-55 s warm whether or not the failure is
+remembered, because the make build of `income` itself runs every call.
 
 ## §5 Tests and mutants
 
@@ -231,6 +250,8 @@ Spec: `scripts-agwu/wip/mut_pm.json`.
 | that gh1288 file 3x, base and tip (`agwu-pm1288base/tip`) | patch | 3 passed in each of 3 runs, on base and on the tip |
 | unit tier, credentials hidden, 2 parts (`agwu-pmu0`, `agwu-pmu1`) | `d0a94d702` | **21,807 passed**, 6,898 skipped, 4 xfailed, 0 failed (10,817 + 10,990; 21,799 at `836f41e91` plus the 8 new tests) |
 | with credentials: the #2182 files and every `income` reader (`agwu-pmheld`) | `d0a94d702` | 910 passed, 0 failed, 0 skipped; the three #2182 files in one process, 152 passed |
+| the make-backend memo run, MB in §4 (`agwu-pmmake`) | `5ea76523b` | the counts come back after the parquet changes |
+| tests on a merge with `development` | | **not run**; merge-tree is clean |
 | merge-tree against GitHub `development` and the 40 newest branches (`agwu-pmmt`) | `d0a94d702` | clean against `development` `29b828c5a`; 35 clean, 5 conflict, and all 5 also conflict with `development` itself |
 
 The gh1288 failure is in a `python income.py` subprocess under a private
@@ -252,7 +273,8 @@ same abort appears in earlier unrelated runs (`out/agwu-m35/unit.log`,
    dependency's own build (a `sample()` the v-join needs, credentials, a
    warnings filter), as long as nothing rebuilds the parquet. A different
    request, lever or root, or a new process, retries.
-2. **The make backend.** For Uganda this is not a limit (§2, §4 M). It
+2. **The make backend.** For Uganda this is not a limit: measured in §4
+   MB, where a remembered failure was retried after the parquet changed. It
    would be one for a dependency that the make backend builds from waves
    with no country parquet; no country declares one.
 3. **Coarse timestamps.** The key compares `mtime_ns`. On a filesystem whose
@@ -312,10 +334,11 @@ run-time patch):
 written stays remembered: an outage with no build, or a warm read that
 succeeds. The make backend is not a limit for Uganda. Its Make targets for
 `earnings` and `enterprise_income` call the default backend
-(`Uganda/_/CONTENTS.org`, GH #1062), and under `LSMS_BUILD_BACKEND=make`
-the rebuild wrote `var/earnings.parquet`. It would be a limit for a
-dependency built from waves with no country parquet, and no country
-declares one.
+(`Uganda/_/CONTENTS.org`, GH #1062). Under `LSMS_BUILD_BACKEND=make`, the
+same injected failure was remembered, and it was retried once
+`var/earnings.parquet` had been removed, with the counts back. It would be
+a limit for a dependency built from waves with no country parquet, and no
+country declares one.
 
 ## F-B, F-C, F-D
 
@@ -351,7 +374,8 @@ declares one.
   The same abort appears in earlier, unrelated runs, and the pointer does
   nothing in that subprocess. The file then passed 3 of 3 runs on base and
   3 of 3 on the tip.
-- **Merge**: clean against `development`.
+- **Merge**: merge-tree is clean against `development` `29b828c5a`. Tests
+  on a merged tree were not run.
 
 GitNexus was unavailable; the blast radius is from `rg`. The ledger is
 `.coder/ledger/sweep-uganda-pointer-memo-20261223.md`.
