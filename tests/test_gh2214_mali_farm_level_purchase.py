@@ -75,6 +75,12 @@ class TestScript:
         # The same "applied" rule as 2017-18: positive, net of the quantity sentinels.
         assert "_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999])" in src
 
+    def test_2014_an_unanswered_positive_quantity_is_bought(self):
+        src = SCRIPT_2014.read_text(encoding="utf-8")
+        assert "hh_purch.loc[_unanswered & _positive, 'Purchased'] = True" in src
+        assert "_unanswered = hh_purch['Purchased'].isna()" in src
+        assert ".gt(0).fillna(False)" in src
+
     def test_2014_masks_each_line_before_the_sum(self):
         src = SCRIPT_2014.read_text(encoding="utf-8")
         total = src.index("hh_purch = _purchase_totals(purch)")
@@ -485,12 +491,19 @@ class TestOracle2014:
         purchased = joined["Purchased"]
         true, false = purchased.eq(True).fillna(False).to_numpy(), purchased.eq(False).fillna(False).to_numpy()
         assert true.any() and false.any()
-        assert joined.loc[true, "oui"].all()
+        oui = joined["oui"].to_numpy(dtype=bool)
+        no_answer = (~joined["oui"] & ~joined["non"]).to_numpy(dtype=bool)
+        positive = joined["qty"].gt(0).fillna(False).to_numpy(dtype=bool)
+        # True <=> an Oui line, or no answer on any line and a positive quantity bought
+        # (ruling 2026-12-22); both kinds occur.
+        assert (true == (oui | (no_answer & positive))).all()
+        assert (true & no_answer).any()
         assert (joined.loc[false, "non"] & ~joined.loc[false, "oui"]).all()
-        # No purchase answer: served only where the lines record an amount.
+        # Still NA: no answer and no positive quantity, served only for a recorded 0.
         unanswered = purchased.isna().to_numpy()
-        assert (~joined.loc[unanswered, "oui"] & ~joined.loc[unanswered, "non"]).all()
-        assert joined.loc[unanswered, "Quantity_purchased"].notna().all()
+        assert (unanswered == (no_answer & ~positive)).all()
+        assert unanswered.any() and joined.loc[unanswered, "qty"].eq(0).all()
+        assert joined.loc[unanswered, "Quantity_purchased"].eq(0).all()
 
     def test_a_recorded_no_is_served_where_the_input_was_applied(self, frames):
         served, raw, _ = frames

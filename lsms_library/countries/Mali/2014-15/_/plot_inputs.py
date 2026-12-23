@@ -235,6 +235,13 @@ def _purchase_totals(purch):
 
 
 hh_purch = _purchase_totals(purch)
+# A pair whose lines all leave s2dq08 unanswered (no Oui, no Non) but record a
+# POSITIVE quantity bought is served as bought: 3 pairs.  One recording 0 stays NA
+# (19 pairs): a 0 with no answer says nothing (ruling @ligon 2026-12-22, GH #2214).
+_unanswered = hh_purch['Purchased'].isna().to_numpy(dtype=bool)
+_positive = (pd.to_numeric(hh_purch['Quantity_purchased'], errors='coerce')
+             .gt(0).fillna(False).to_numpy(dtype=bool))
+hh_purch.loc[_unanswered & _positive, 'Purchased'] = True
 # The amount paid, summed per (i, input) as the quantity is (min_count=1: an
 # all-blank group stays NA).  Beside _purchase_totals, not in it (GH #905 pins it).
 paid = (purch.groupby(['i', 'input'])['value'].sum(min_count=1)

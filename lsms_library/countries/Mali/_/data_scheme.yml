@@ -426,7 +426,9 @@ Data Scheme:
     # (rulings 2026-12-21 / 2026-12-22, Purchased False: used, not bought, as
     # in 2018-19 / 2021-22).  2014-15's s2d is served the same way since ruling
     # (c), 2026-12-22, its missing-value codes blanked on each line before the
-    # sum; until then it was copied onto plot rows.
+    # sum; until then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
+    # is unanswered on every line but records a positive quantity bought is
+    # served as bought (ruling 2026-12-22).
     # Improved is set on seed rows (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /

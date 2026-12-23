@@ -4896,7 +4896,8 @@ Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 
   value is 831,251 (350 kg of Other inorganic).  36 Oui lines record a value of 0.
 - 22 =(i, input)= pairs leave =s2dq08= unanswered on every line but record an amount.  19 are
   0, and 3 are positive: =EACI14_234009= Compost 8, and =EACI14_337003= Compost 305 and Manure
-  220 in tonnes.  All three are valued at 0.
+  220 in tonnes.  All three are valued at 0.  The 3 positive ones are served as bought (ruling
+  2026-12-22, below).
 - The amount lines of a pair give one unit, except in 2 pairs (Other inorganic: one Kilogramme
   + Litre, one Kilogramme + a line with no unit).  35 pairs give no unit at all.
 
@@ -4909,7 +4910,9 @@ or a quantity code.  Both copies are superseded, and their measurements are not 
 *What changed* (ruling (c), @ligon 2026-12-22, on #2214).  This is the 2017-18 design (ruling P8,
 =bcdff3b0f=).  The s2d purchase is served once per =(i, input)=, on ONE =plot_id='Farm-level'=
 row.  That row carries:
-- =Purchased= (=s2dq08=: True on any Oui line, False on a Non with no Oui, NA otherwise);
+- =Purchased= (=s2dq08=: True on any Oui line, and on a pair whose lines are all unanswered but
+  record a positive quantity bought, 3 pairs (ruling @ligon 2026-12-22); False on a Non with no
+  Oui; NA otherwise, which leaves the 19 unanswered pairs recording 0);
 - =Quantity_purchased= (=s2dq09a=, summed over the pair's lines);
 - =Value_purchased= (=s2dq09c=, F CFA, summed the same way; monetary);
 - =Unit_purchased= (=s2dq09b=: the one unit every line with an amount gives, NA where the
@@ -4938,19 +4941,20 @@ Measured cold, 2014-15.  Raw =EACIS2D_p2.dta=, lines masked as above, gives 16,3
 
 The served table:
 - 3,237 Farm-level rows, one for each pair served:
-  - True 1,624: Urea 674, DAP 339, Other inorganic 281, Manure 138, NPK 108, Compost 52, Other
-    organic 32.
+  - True 1,627: Urea 674, DAP 339, Other inorganic 281, Manure 139, NPK 108, Compost 54, Other
+    organic 32 (the 1,624 Oui pairs and the 3 unanswered positive ones).
   - False 1,591: the 1,689 less 98 pairs with no positive plot quantity.
-  - NA 22.
-- =Quantity_purchased= is 324,077.5 on the 1,589 True rows with an amount, plus 533 on the 22
-  NA rows, so 324,610.5 in all.  That is s2d's own total, matched pair by pair and household by
-  household (862 households).
+  - NA 19, each recording 0.
+- =Quantity_purchased= is 324,610.5 on the 1,592 True rows with an amount (324,077.5 on 1,589
+  Oui pairs, 533 on the 3 unanswered ones), and 0 on the 19 NA rows.  That is s2d's own total,
+  matched pair by pair and household by household (862 households).
 - =Value_purchased= is 73,570,211 CFA on 1,582 rows.  With the 19 value codes on True pairs
   left in, it would be 92,570,192.
 - =Unit_purchased=: Kilogramme 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
-- 231 of the 1,624 purchases match no plot row recording a positive quantity (Other inorganic
-  147).  80 of them match no plot row of that input at all.  Before (c), such a purchase was
-  served at most on a plot row recording only a quantity code.
+- 231 of the 1,624 Oui purchases match no plot row recording a positive quantity (Other
+  inorganic 147).  80 of them match no plot row of that input at all.  Before (c), such a
+  purchase was served at most on a plot row recording only a quantity code.  (Not measured for
+  the 3 unanswered pairs ruling 1 serves as bought.)
 
 Against the previous head (=b70d4d2fe=), rows go from 51,504 to 54,738: 3,237 Farm-level rows
 added and 3 plot rows gone.
@@ -4963,6 +4967,10 @@ added and 3 plot rows gone.
 - No inorganic plot row now carries =Purchased= (11,313 rows).  Organic plot rows keep their
   own answer (3,600 False, 419 True).
 - No other column or index moves.  2017-18, 2018-19 and 2021-22 are frame-equal.
+
+*Round 4 (2026-12-22), cold, against the round's merge base (=44c60bdda=: GitHub development
+=ff07199b9= merged).*  Ruling 1 moves =Purchased= from NA to True on 3 Farm-level rows
+(=EACI14_234009= Compost, =EACI14_337003= Compost and Manure) and nothing else.
 
 Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= goes from
 1,726,275.6 on 4,550 plot rows to 324,610.5 on 1,611 Farm-level rows.  =Purchased= moves on all
@@ -4985,15 +4993,15 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   above (=s2cq00= differs), not a copy, and it is not touched here.
 
 *Residuals.*
-- The 22 unanswered pairs with an amount are served with =Purchased= NA; 19 of them have
-  =Quantity_purchased= 0.  They are served as recorded; a ruling could drop the zeros.
+- The 19 unanswered pairs recording 0 are served with =Purchased= NA and =Quantity_purchased= 0,
+  as recorded (ruling 2026-12-22); the 3 recording a positive quantity are served as bought.
 - The value codes 99,999 and 999,999 are masked as missing-value codes on the evidence above.
   That reading is flagged for the maintainer.  Both masks are in the script.  The library's
   home for a hand-adjudicated code is tier B (=_/missing_codes.yml=, GH #1983), which lists
   neither =s2dq09a= nor =s2dq09c=; moved there, the codes would be decoded at the read, for
   every reader of the file.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
-- Mapping =Co= to NPK is a follow-up: read the questionnaire, then propose (ruling 2026-12-22).
+- Mapping =Co= to NPK is GH #2286 (filed 2026-12-22): read the questionnaire, then propose.
 - With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases:
   1,574 rows, in six cells of at least 30 (=Kilogramme= Urea 630, DAP 308, Other inorganic 254,
   NPK 96, Manure 32; =Charretée= Manure 89).  It files no report on the served data.  As a
