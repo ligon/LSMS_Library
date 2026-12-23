@@ -43,6 +43,11 @@ to the figures put to the maintainer.  The two waves' national factors are ident
   kilograms, 3,421 to 50,454 kg in total, 92 of them sales (31,128 kg).  92 values move
   (187,854 to 229,130 Birr; 18 are new).  64 are on rows whose kilograms do not move,
   including 3 of code 43: the crop's price per kilogram moved.
+- `sweep/crop-disposition-followup-20261223` (`788fd2f74`) merges clean, but states with-table
+  figures my base reproduces and this change moves (rows given kilograms 57,424 to 57,718;
+  2021-22 uses valued 10,621 to 10,639, thin 731 to 725, price-implied 392 to 216; "another
+  unit" 992 to 974).  CONTENTS says so under issue 2134; whichever lands second should
+  update the other section.
 - Six mutants (add 43; no wave gate; no alias; national rows only; renaming instead of
   adding; the old `reads_stock`) each fail at least one test.
 
