@@ -1127,7 +1127,8 @@ Recorded from the cross-country food-price comparison
 | own-consumption valuation           | ABSENT IN THE INSTRUMENT (see below)        |
 | crop sale price (Value/Qty sold)    | all four waves since GH #824 (2026-11-03);  |
 |                                     | 2014-15, 2017-18 unit axis unusable         |
-| community (market) price            | 2014-15 ONLY                                |
+| community (market) price            | 2014-15; 2018-19 since GH #821.  2021-22    |
+|                                     | has no cluster: =market_prices=, GH #2297   |
 
 *The own-consumption valuation is not merely unwired -- EACI 2014-15 never
 asked it.*  Section 13's column headers all read "Quelles sont la quantite
@@ -1343,6 +1344,10 @@ no household-side cluster to join.  Conversely 261 of the 989 household grappes
 have no community price.
 
 ** The EHCVM waves DO ship a price file; it is not wired
+
+/2026-12-23: =ehcvm_prix_mli2021= is served as =market_prices= (GH #2297; see the entry of
+that date below), and 2018-19's s05 as =community_prices= (GH #821).  The
+text below is as written before either./
 
 =2021-22/Data/= carries three unwired files:
 
@@ -2545,6 +2550,61 @@ next action is exact instrument/provider clarification of whether a cluster-pric
 module was fielded and released. Rebuilding 2018, fabricating cluster keys or
 acquiring all five raw modules merely to rediscover these labels is unnecessary.
 No source/cache/API execution or new scientific choice is part of this update.
+
+* 2026-12-23 -- 2021-22 market prices, =ehcvm_prix= (GH #2297)
+
+=market_prices= serves =ehcvm_prix_mli2021.dta=, one row per row of the file: 175,352 prices
+collected from December 2021 to September 2022.  It is not =community_prices=.  The file names a
+region and a milieu, no grappe and no market, so nothing here can be put in a sampled cluster.
+The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries above).
+
+- *Columns released*: region, milieu, year, month, week, product, variety, releve, =poids=, unit,
+  price, =typeprix=.  No interviewer, no place finer than region x milieu, no coordinates.  The
+  hook refuses a release with any other column.
+- *What identifies a price*: nothing the file carries.  The ten descriptive fields repeat 422 times
+  (935 rows, at most 5 to a key), and 383 of the 422 hold different prices.  915 of the rows are
+  =Loyer maison= (rent, code 331) and 20 are watches (648).  49 rows are exact copies of an
+  earlier row.  All are served.  =price_obs= is the row's position in the release.
+- *=Gramme= is not a price per gram.*  82,814 rows (47.2%) give a quantity of 1 =Gramme=.  For the 37
+  foods priced both ways, the median =Gramme= price is 0.88 times the median price of the same food in
+  =Kilogramme= (middle half 0.69 to 0.99).  So such a price is of about a kilogram.  3,366 of the
+  rows are not food but charcoal and firewood (codes 203-205).  The unit and the
+  1 are served as recorded, and no kilogram is computed.
+- *=poids= is labelled "Quantite des produits"* and is 1 on all rows but 209.  Those are wheat
+  semolina at 1,000 =Gramme=, with a median price of 750 FCFA; the semolina rows at 1 =Gramme=
+  have a median of 875.  Served as =Quantity=.
+- *Item labels.*  Codes 1-165 are section 7B's, with 17 labels spelled differently
+  (16 in =mapping.py:PRIX_FOOD_SPELLINGS=; "Caramel ..." differs by a full stop, which
+  =harmonize_food= already holds).  Four foods are not in 7B and keep
+  the file's label: crabs, fresh shrimp, dried shrimp, ground ginger (2,419 rows).  Every other food
+  row (134,629) has a =j= that =food_acquired= serves in this wave.  Ten =j= fold two or more codes;
+  =SourceProductCode= separates them.  128 non-food items (38,304 rows) keep the file's label.
+- *Unit labels.*  Codes from 100 are section 7B's and take its spelling; the =u= table then folds
+  bone-in (103) and boneless (140) meat to =Kg= as it does for =food_acquired=, and =SourceUnit= keeps
+  them apart.  Codes 3, 4, 5, 6 and 9 (Gramme, Service, Flacon, Unite, Metre) are the file's own.
+  Boneless meat by the heap (141) becomes =Tas=, again with =SourceUnit= apart.  Codes 6 (rent, 1,906
+  rows) and 147 (18,470 rows) are both =Unité= in the file, so only =SourceUnitCode= separates them.
+- *Matching =food_acquired=.*  44,913 of the 137,048 food rows have a =(j, u)= pair it serves in this
+  wave: 37,023 in =Kg= and 7,890 in =Litre=.  It has no =Gramme=, =Unité=, =Tas=, =Boite=,
+  =Bouteille=, =Paquet= or =Flacon=, and its =Sachet= is on other items.  Its counted units mostly carry
+  a size, which this file lacks.
+- *Sources.*  107,377 rows come from the national index collection (=IHPC=), 63,827 from the
+  survey's (=EHCVM=), 4,148 do not say (Kayes, Mopti, Tombouctou, Kidal, Bamako).
+- *Kidal repeats Gao.*  98.6% of Kidal's urban IHPC rows and 99.0% of its rural ones have a Gao row
+  with the same date, item, unit, reading and price; no other pair of regions with a known source
+  passes about 21%.  The two have the same number of IHPC rows, urban
+  and rural.  The file does not say why.  Do not count the two as independent.
+- *Prices.*  50 to 40,000,000 FCFA, none blank, zero or a missing-value code.  Site Q names 7 rows,
+  all recorded in kilograms: five water connection fees (609) and two house insurance prices (651),
+  six of them in Kidal and one in Bamako.  It cannot see the =Gramme= rows, which set their
+  own scale.
+- *=numeraire=* converts every row at the 2021 factor, though 158,944 rows (91%) are of 2022: the
+  table has no household, so =convert= falls back to the wave's first year.  The guide
+  (=docs/guide/market-prices.md=) gives the error by target and a conversion by =Year=.
+- Bamako has urban rows only.  Taoudenit and Menaka have none.  The 17 region x milieu cells are the
+  17 of this wave's =cluster_features=.
+
+Ledger: =.coder/ledger/2297-market-prices-mali.md=.
 
 * 2026-10-31 -- Actual food_coping compiler checkpoint (GH #1287)
 
@@ -4173,7 +4233,7 @@ With #1487 a lone request serves the all-waves column.  =KgFactorSource=, =surve
 
 *2014-15 reads what it read before (option B, ruling @ligon 2026-11-05).*  A table kilogram is a survey's answer about its own row, so it enters the kg estimator twice: as a reference for the per-kg baseline, and by leaving the per-unit estimate (=conversion_to_kgs=).  With both newer waves on the table, 2014-15 rows would estimate from their own wave alone, and in the build before this rule they did: matched items, 2018-19 over 2014-15, went 1.14 / 1.14 -> 1.25 / 1.79 against 1.25 / 1.20 on =Kg= rows, 12,871 rows moved their factor more than 1.5x, and =Piment= / =Tas=, a cell #1450 repaired, read 0.013 kg against the table's 41 g.  =transformations.food_kg_factors= now gives a row of a wave where no row carries this key the estimate from the frame with this key's =Quantity_kg= taken out (=_KG_WAVE_SCOPED_TABLES=), so 2014-15 is frame-equal to development (2017-18 has no food rows) and =Piment= / =Tas= reads its #1450 value on =item_unit= again; =tests/test_food_kg_size_pool.py= no longer marks it.  The rule is scoped to this key: any other survey kilogram keeps its vote (Malawi and Nigeria are frame-equal too), and a country with no older wave pays nothing.  It runs the estimator twice for a country with an older wave.  What stays is 2018-19's own level, and here it is all of the break: the 1.79 was 2018-19's level moving (+0.45 weighted log move against +0.001 for 2014-15, review of #1452), so the rule leaves it; the Measured section gives the figure.  Letting table rows vote was the alternative, not taken: simulated, 2014-15 12,690,667 -> 12,495,333 kg and the break 1.14 / 1.23, but those factors are effectively the table (0.176 / 86.4% against it) and would be reported as =item_unit= with no =Derivation= key.
 
-*What could check this.*  =ehcvm_prix_mli2021= is outside the household data, with per-=Kg= prices only; it holds no usable unit weights.  Table rows against market per-kg, median abs. log error / within 2x, 2021-22: 0.592 / 55.0% under the inference, 0.507 / 69.7% under the table, signed -0.46 to +0.39; correlation of item medians with the market 0.49 to 0.58, though at item medians the error goes 0.418 to 0.509.  2018-19 rows against that 2021-22 market: 0.701 / 47.6% -> 0.678 / 64.1%, item correlation 0.67 -> 0.86 on 22 items.  2018-19 community price ratios, table-free but price ratios: 0.284 / 82.2% against the table.  The rows whose label states the mass check the join.  The household =Kg= purchase check ranks table rules; it cannot rank table against inference, since the inference is estimated from those prices.
+*What could check this.*  =ehcvm_prix_mli2021= is outside the household data, with per-=Kg= prices only; it holds no usable unit weights.  Table rows against market per-kg, median abs. log error / within 2x, 2021-22: 0.592 / 55.0% under the inference, 0.507 / 69.7% under the table, signed -0.46 to +0.39; correlation of item medians with the market 0.49 to 0.58, though at item medians the error goes 0.418 to 0.509.  (Corrected 2026-12-23, GH #2297: the file does not have per-=Kg= prices only.  47% of its rows are in =Gramme= and others are by the litre, bag, piece or service; see "2021-22 market prices" above.)  2018-19 rows against that 2021-22 market: 0.701 / 47.6% -> 0.678 / 64.1%, item correlation 0.67 -> 0.86 on 22 items.  2018-19 community price ratios, table-free but price ratios: 0.284 / 82.2% against the table.  The rows whose label states the mass check the join.  The household =Kg= purchase check ranks table rules; it cannot rank table against inference, since the inference is estimated from those prices.
 
 *Corrects the #876 section above*: "no EHCVM wave ships a unit-conversion table" is wrong for 2021-22.  The #876 NA on a last purchase in another unit stands; a table that weighs a unit is not what that construction uses, and whether it should be is a separate question.
 

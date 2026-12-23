@@ -771,6 +771,10 @@ Note: the ~make test~ target expects the relevant Parquet/Stata assets to be
 available through DVC. Ensure you've authenticated and pulled/streamed the
 required files before relying on the smoke test.
 
+** Tests that skip themselves in a pull request
+
+A test file that skips tests while it runs (=pytest.skip= in a test or fixture) must be listed, with a reason, in ~.github/pr_data_shards.json~, or the =pr-data-validation= check fails and prints the line to add; the docstring of ~scripts/pr_data_shards.py~ explains this and how to refresh the numbers.
+
 ** Referencing issues from a pull request
 
 The repository's default branch is ~master~, but routine pull requests
