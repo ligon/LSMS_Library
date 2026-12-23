@@ -484,3 +484,14 @@ crop_disposition:
             - menage
     myvars:
         crop_code: s16dq01
+
+# GH #2297: prices collected at sales points, independently of the households.
+# Built by mapping.py's market_prices hook, which reads the file itself with and
+# without value labels; the read below declares the file, so its DVC sidecar is in
+# this table's input hash, and the hook checks it read the same rows.
+market_prices:
+    file: ehcvm_prix_mli2021.dta
+    idxvars:
+        Region: region
+    myvars:
+        Price: prix

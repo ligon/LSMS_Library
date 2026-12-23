@@ -126,7 +126,7 @@ LEGEND_ORDER = ["blessed", "sane", "builds", "broken", "dropped", "undeclared",
 # Column groups: the library's data domains, in the order an analyst meets them.
 FEATURE_GROUPS = [
     ("Sample & roster", re.compile(r"^(sample|cluster_features|community_cluster_xwalk|household_roster|household_characteristics|hhsize|panel_ids|updated_ids|interview_date|individual_|education|migration|anthropometry|health)")),
-    ("Food", re.compile(r"^(food_|nutrition|fct|consumption|community_prices|nonfood|months_food)")),
+    ("Food", re.compile(r"^(food_|nutrition|fct|consumption|community_prices|market_prices|nonfood|months_food)")),
     ("Agriculture", re.compile(r"^(plot_|crop_|livestock|harvest|inputs|land)")),
     ("Assets, housing & shocks", re.compile(r"^(assets|housing|shocks|income|enterprise|transfers|credit|durable)")),
     ("People & work", re.compile(r"^(employment|earnings|people_|labor|life_satisfaction|subjective_)")),
