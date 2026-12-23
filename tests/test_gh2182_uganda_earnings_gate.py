@@ -49,6 +49,12 @@ def _gsec8(rows, wave='2011-12'):
     df = pd.DataFrame([list(r) for r in rows], columns=cols).astype(
         {c: 'float64' for c in cols[1:]})
     df[src['pid']] = [float(k + 1) for k in range(len(df))]
+    # 2019-20 also reads the set-rate terms (stage 2); a blank one changes nothing here.
+    sr = ug.SET_RATE_SOURCES.get(wave)
+    if sr is not None:
+        for c in [sr['pay_type'], sr['rate'], sr['period'], sr['weeks'], *sr['hours'],
+                  sr['second_pay_type']]:
+            df[c] = NA
     return df
 
 
@@ -260,7 +266,10 @@ HELD_COUNTS = {
     '2013-14': {'reported': 1161, 'gate-zero': 1855, 'unrecorded': 103},
     '2015-16': {'reported': 1167, 'gate-zero': 2060, 'unrecorded': 78},
     '2018-19': {'reported': 1190, 'gate-zero': 1953, 'unrecorded': 37},
-    '2019-20': {'reported': 301, 'gate-zero': 1764, 'unrecorded': 999},
+    # Stage 2 (ruled 2026-12-22): 814 of the 999 all-blank households and 48 of
+    # the 301 reported ones gain a set-rate estimate (tests/
+    # test_gh2182_uganda_earnings_set_rate.py); 185 stay dropped.
+    '2019-20': {'reported': 253, 'estimated': 862, 'gate-zero': 1764, 'unrecorded': 185},
 }
 
 
@@ -277,12 +286,14 @@ def test_held_counts(wave):
               if ug.EARNINGS_SOURCES[wave]['screen'] is not None else None)
     rule = ug.earnings_household_rule(df, wave, native, roster)
     assert rule['rule'].value_counts().to_dict() == HELD_COUNTS[wave]
-    # The base build summed the same rows with blanks read as 0: every dropped
-    # household was a 0 there, and no reported value moves.
+    # The base build summed the same rows with blanks read as 0: every household
+    # with nothing reported was a 0 there, and no reported value moves.
     legacy = get_dataframe(path).groupby(ug.EARNINGS_SOURCES[wave]['hhid'])[
         ug.EARNINGS_SOURCES[wave]['amounts']].sum().sum(axis=1)
     assert set(legacy.index) == set(rule.index)
-    assert (legacy[rule.index[rule['rule'] != 'reported']] == 0).all()
+    assert (legacy[rule.index[rule['Reported'].isna()]] == 0).all()
+    has = rule.index[rule['Reported'].notna()]
+    assert (legacy[has].to_numpy() == rule.loc[has, 'Reported'].to_numpy()).all()
     rep = rule.index[rule['rule'] == 'reported']
     assert (legacy[rep].to_numpy() == rule.loc[rep, 'Earnings'].to_numpy()).all()
 

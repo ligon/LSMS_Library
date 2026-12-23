@@ -40,6 +40,75 @@ decisions:
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, 2026-12-16 ECVMA food (GH #1997)"
 
+  # ECVMA Section 1 parcel areas (GH #2187, maintainer ruling 2026-12-21,
+  # option (a)): 999,999 m^2 in the farmer's estimate and in the GPS reading
+  # is missing.  Read by Niger/{2011-12,2014-15}/_/plot_features.py only;
+  # 2011-12 reads the English-labelled release of the roster.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q08
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: &s1area
+      - kind: issue
+        locator: "GH #2187, maintainer ruling 2026-12-21 (P7 (a)): decode 999999 as missing in the GPS and farmer-estimate fields of ECVMA Section 1 (2011-12 as01q08/as01q09, 2014-15 AS01Q06/AS01Q07); a code passes the (0, 1000] ha clamp as 100 ha"
+      - kind: field-maximum
+        locator: "999,999 m^2 is the maximum of all four fields; the next values are 700,000 (as01q08), 983,989 (as01q09), 800,000 (AS01Q06) and 989,862 (AS01Q07); the questionnaires and the 2011 enumerator manual (Q1.8, Q1.9) ask both areas in m^2 and print no code for either"
+      - kind: mass-point
+        locator: "999,999 on 114 and 1,610 of 6,664 parcels in 2011-12 (as01q08, as01q09; 39 of the GPS codes on parcels flagged measured) and 29 and 286 of 5,634 in 2014-15 (AS01Q06, AS01Q07; 35 measured); no other value above 500,000 occurs more than once in a GPS field"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- plot_features for the ECVMA visits, from Section 1 (GH #2187)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q09
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *s1area
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q06
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *s1area
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q07
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence: *s1area
+  # One 2014-15 GPS reading of 999,998 m^2 (maintainer ruling 2026-12-21:
+  # "Decode the 2014-15 parcel recorded as 999,998 m^2 as missing").  Its own
+  # entry: the mass-point evidence above does not hold for a single row.
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q07
+    codes: [999998]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2187, maintainer ruling 2026-12-21: decode the 2014-15 parcel recorded as 999,998 m^2 as missing, beside 999,999.  The triage's citation of the enumerator manual (p. 71) for this code does not hold: the 2011 manual documents Q1.8/Q1.9 in m^2 and prints no code"
+      - kind: field-maximum
+        locator: "AS01Q07 holds 999,998 once (GRAPPE 176, MENAGE 3, EXTENSION 0, field 2, parcel 1; flagged measured, AS01Q11 = 1; farmer's estimate AS01Q06 = 80,000 m^2), one below the ruled 999,999 (286 rows).  Below it the field's next value is 989,862, which occurs once.  999,998 occurs in none of the other three Section 1 area fields (as01q08, as01q09, AS01Q06)"
+      - kind: documentation
+        locator: "The '...98' code is 'ne sait pas' beside '...99' 'manquant' in these releases: 2011-12 value labels 98, 9998 and 9999998 (as01q15, as01q17, as01q20, as01q21, as01q28b-as01q33b); in ECVMA2_AS1P1.dta itself AS01Q20 (sale value) holds 999,998 on 70 rows and AS01Q21 (rental value) on 62, beside 9,999,998 and 99,999,998; and 2011-12's other m^2 area, as02aq05 in ecvmaas1_p1_en.dta, holds 999,998 on 24 rows beside 999,999 on 40 (native reads, 2026-12-21)"
+
+  # 999 m^2 in 2014-15's GPS reading (maintainer ruling 2026-12-22: decode it
+  # "only if the distribution shows 999 as a spike against its neighbours
+  # and/or a label or questionnaire says so").  It spikes; no label or
+  # questionnaire names it.  GPS field only: no estimate field holds 999.
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q07
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2187, maintainer ruling 2026-12-22: decode AS01Q07 = 999 m^2 if it spikes against its neighbours or a label or questionnaire says so.  No label or questionnaire does: AS01Q07 carries no value labels (variable label 'Superficie de la parcelle GPS (en mètre carré)'), and the 2014 agriculture questionnaire's area columns ('Estimation du paysan', 'En mesure GPS') print no code"
+      - kind: mass-point
+        locator: "AS01Q07 holds 999 on 39 of 5,634 parcels, its third most frequent value after 0 (1,535) and the code 999,999 (286); the most frequent other positive value is 5,000 (9).  998, 1,000 and 1,001 hold none; 990-1,010 otherwise holds four values, once each (992, 997, 1,002, 1,008).  No estimate field holds 999 (AS01Q06, as01q08), nor does 2011-12's GPS field (as01q09) (native reads, 2026-12-22)"
+      - kind: mass-point
+        locator: "38 of the 39 are on parcels flagged unmeasured (AS01Q11 = 2), where the field otherwise holds 0 (1,348 parcels) or 999,999 (251): 999 stands in for 'no reading'.  All 39 are in three grappes: 75 (24 of its 25 unmeasured parcels, the other 0, plus the one measured 999), 71 (10 of 40 unmeasured; 29 hold 0 and one 15,382) and 73 (4 of 10; four hold 999,999 and two 0).  The one flagged measured (GRAPPE 75, MENAGE 10, field 6, parcel 2; estimate 15,000 m^2) was served as a 0.0999 ha reading"
+
   # ECVMA 2011-12 food quantities, both passages: 9,999 (GH #1997).
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta
     variable: ms13q03a

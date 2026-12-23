@@ -5242,6 +5242,162 @@ GSEC2_FILES = {'2005-06': 'GSEC2.dta', '2009-10': 'GSEC2.dta', '2010-11': 'GSEC2
 #: The registry key on a household served 0 by the screen (``derivations.yml``).
 EARNINGS_GATE_ZERO = 'Uganda::earnings::gate-zero'
 
+# ---------------------------------------------------------------------------
+# earnings stage 2: the 2019-20 set-rate employees (GH #2182, ruled 2026-12-22)
+# ---------------------------------------------------------------------------
+#
+# The 2019-20 release follows its interviewer manual: Q78 "In the last month,
+# how much did you earn?" is asked only of employees paid other than at a set
+# rate (Q77 = 3, 4, 96).  An employee paid a set rate (Q77 = 1, or 2 a set
+# rate plus commission) gives the rate (Q31A) and its period (Q31C) instead,
+# and the second job is routed the same way (Q79, Q45B, Q45C, Q80).  2018-19,
+# on the same form, asked Q78 / Q80 of everyone, so it needs nothing here and
+# is the validation sample.  Ruled (B1-B7): estimate the main job's last-month
+# pay from the rate (EARNINGS_SET_RATE); use Q30B weeks per month as recorded;
+# value Month, Week and Day rates only, a rate above 0, a Day rate only where
+# some day last week had hours; large and tiny rates as recorded; second jobs
+# not estimated; a served sum that still omits a set-rate job's pay carries
+# EARNINGS_PARTIAL.  The recorded terms are served as `labor`.
+
+#: The registry key on a household whose Earnings includes a set-rate estimate.
+EARNINGS_SET_RATE = 'Uganda::earnings::set-rate-estimate'
+
+#: The registry key on a served sum that still omits a set-rate job's pay.
+EARNINGS_PARTIAL = 'Uganda::earnings::partial-sum'
+
+#: Two keys on one row are joined in sorted order with this separator: the
+#: registry's ``derivations.MULTI_SEP``, spelled out so this module imports no
+#: framework module (tests/test_gh2182_uganda_earnings_set_rate.py pins it).
+_MULTI_SEP = '+'
+
+#: Q77 / Q79 codes of an employee paid a set rate: 1 a set rate, 2 both a set
+#: rate and commission on sales.
+SET_RATE_CODES = (1, 2)
+
+#: Pay-period codes, by variable, from the release's value labels.  Q31C's
+#: Other is 96, as on the form; Q45C's is 5 in the file (the form prints 96).
+PAY_PERIODS = {
+    's8q31c': {1: 'Hour', 2: 'Day', 3: 'Week', 4: 'Month', 96: 'Other'},
+    's8q45c': {1: 'Hour', 2: 'Day', 3: 'Week', 4: 'Month', 5: 'Other'},
+}
+
+#: The waves that route set-rate employees past last month's earnings, and the
+#: variables of the estimate.  2019-20 only.
+SET_RATE_SOURCES = {
+    '2019-20': {'pay_type': 's8q77', 'rate': 's8q31a', 'period': 's8q31c',
+                'weeks': 's8q30b', 'hours': [f's8q36{d}' for d in 'abcdefg'],
+                'main_amount': 's8q78', 'second_pay_type': 's8q79',
+                'second_amount': 's8q80'},
+}
+
+
+def pay_period(codes, var):
+    """Q31C / Q45C codes as ``Hour`` / ``Day`` / ``Week`` / ``Month`` /
+    ``Other`` (NA where blank); a code outside the release's labels is refused."""
+    s = pd.to_numeric(pd.Series(codes), errors='raise')
+    table = PAY_PERIODS[var]
+    bad = s.notna() & ~s.isin(list(table))
+    if bad.any():
+        raise ValueError(f'Uganda {var}: pay-period codes outside {sorted(table)}: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return pd.Series(pd.array(s.map(table), dtype='string'), index=s.index)
+
+
+def derive_last_week_hours(df, columns):
+    """Hours worked in the last 7 days, and the days with hours, from the seven
+    daily cells (Q36A-G for the main job).
+
+    A recorded 0 counts; a row whose cells are all blank is NA in both.
+    Returns ``HoursLastWeek`` (float, the sum of the recorded cells) and
+    ``DaysLastWeek`` (Int64, the cells above 0).
+    """
+    h = df[list(columns)].apply(pd.to_numeric, errors='raise')
+    recorded = h.notna().any(axis=1)
+    days = h.gt(0).sum(axis=1).astype('Int64')
+    days[~recorded.to_numpy()] = pd.NA
+    return pd.DataFrame({'HoursLastWeek': h.sum(axis=1, min_count=1).astype('float64'),
+                         'DaysLastWeek': days}, index=df.index)
+
+
+def derive_set_rate_earnings(rate, period, weeks, days):
+    """One member's last-month pay, estimated from the set rate (GH #2182).
+
+    ``rate`` is Q31A (UGX before deductions), ``period`` its Q31C label
+    (``pay_period``), ``weeks`` Q30B (weeks worked per month over the last 12
+    months, as recorded), ``days`` the days with hours in the last 7 days
+    (``derive_last_week_hours``).  A Month rate is the estimate; a Week rate
+    times ``weeks``; a Day rate times ``days`` times ``weeks``.  Large and tiny
+    rates are valued as recorded.  Unvalued (NaN), with the reason in
+    ``basis``: a blank rate or one not above 0, a blank period, Hour, Other, a
+    Week or Day rate whose ``weeks`` is blank or not above 0, and a Day rate
+    with no hours last week.  An estimate is never 0.
+
+    Returns a frame with ``estimate`` (float) and ``basis`` (``month``,
+    ``week``, ``day`` where valued, else the reason).
+    """
+    rate = pd.to_numeric(pd.Series(rate), errors='raise').astype('float64')
+    idx = rate.index
+    period = pd.Series(period, index=idx).astype('string')
+    weeks = pd.to_numeric(pd.Series(weeks, index=idx), errors='raise').astype('float64')
+    days = pd.Series(days, index=idx).astype('Float64').astype('float64')
+    known = period.isna() | period.isin(['Hour', 'Day', 'Week', 'Month', 'Other'])
+    if not known.all():
+        raise ValueError(f'Uganda set-rate estimate: unknown periods '
+                         f'{sorted(period[~known].unique().tolist())}')
+    p = period.fillna('')
+    conds = [rate.isna(), ~(rate > 0), period.isna(), p.eq('Hour'), p.eq('Other'),
+             p.eq('Month'), ~(weeks > 0), p.eq('Week'), ~(days > 0)]
+    reasons = ['rate-missing', 'rate-not-positive', 'period-missing', 'hour', 'other',
+               'month', 'weeks-missing', 'week', 'day-no-hours']
+    values = [np.nan, np.nan, np.nan, np.nan, np.nan,
+              rate, np.nan, rate * weeks, np.nan]
+    conds = [np.asarray(c, dtype=bool) for c in conds]
+    basis = np.select(conds, reasons, default='day')
+    est = np.select(conds,
+                    [np.broadcast_to(np.asarray(v, dtype='float64'), len(idx)) for v in values],
+                    default=(rate * days * weeks).to_numpy())
+    return pd.DataFrame({'estimate': est, 'basis': pd.array(basis, dtype='string')}, index=idx)
+
+
+def set_rate_members(df8, wave, native=None):
+    """Per GSEC8 row of a wave in ``SET_RATE_SOURCES``: who is a set-rate
+    employee, the estimate, and which set-rate job stays unvalued.
+
+    ``set_rate``: main-job status Q22 = 1 and Q77 a set rate.  ``estimate``:
+    ``derive_set_rate_earnings`` where the main job's Q78 is blank as stored (a
+    recorded amount wins), else NaN.  ``basis``: its reason, ``recorded``
+    where Q78 is recorded, NA off the set-rate group.  ``main_unvalued``: a
+    set-rate main job with neither a Q78 nor an estimate.  ``second_unvalued``:
+    a set-rate second job (Q41 = 1, Q79 a set rate) with no Q80; second jobs
+    are not estimated (ruling B7).
+    """
+    sr, src = SET_RATE_SOURCES[wave], EARNINGS_SOURCES[wave]
+    native = df8 if native is None else native
+
+    def num(frame, c):
+        return pd.to_numeric(frame[c], errors='raise')
+
+    main = num(df8, src['main_status']).eq(1)
+    set_rate = main & num(df8, sr['pay_type']).isin(SET_RATE_CODES)
+    asked = num(native, sr['main_amount']).notna()
+    days = derive_last_week_hours(df8, sr['hours'])['DaysLastWeek']
+    est = derive_set_rate_earnings(num(df8, sr['rate']),
+                                   pay_period(df8[sr['period']], sr['period']),
+                                   num(df8, sr['weeks']), days)
+    take = set_rate & ~asked
+    estimate = est['estimate'].where(take.to_numpy())
+    basis = est['basis'].where(take.to_numpy())
+    basis[(set_rate & asked).to_numpy()] = 'recorded'
+    second = (num(df8, src['second_status']).eq(1)
+              & num(df8, sr['second_pay_type']).isin(SET_RATE_CODES))
+    return pd.DataFrame({
+        'set_rate': set_rate.to_numpy(), 'estimate': estimate.to_numpy(),
+        'basis': basis.array,
+        'main_unvalued': (set_rate & num(df8, sr['main_amount']).isna()
+                          & estimate.isna()).to_numpy(),
+        'second_unvalued': (second & num(df8, sr['second_amount']).isna()).to_numpy(),
+    }, index=df8.index)
+
 
 def _screen_codes(series, where):
     """GSEC8 Q4 as numeric 1 (Yes) / 2 (No) / NA; any other code is refused."""
@@ -5265,12 +5421,18 @@ def earnings_household_rule(df8, wave, native=None, roster=None):
     never land a household in the gate.
 
     Returns a frame indexed by the household id as the file holds it (named
-    ``i``) with ``Earnings`` (float, the sum of the reported amounts, NaN
-    unless reported) and ``rule``: ``reported`` (some amount is reported;
-    served), ``gate-zero`` (every amount blank, every member at or above the
-    floor answered the screen No, at least one did, and no member was routed
-    to an earnings question; served 0) or
-    ``unrecorded`` (every other household; dropped).
+    ``i``) with ``Earnings`` (float: the sum of the reported amounts plus any
+    set-rate estimate; 0 for gate-zero; NaN where unrecorded), ``Reported``
+    (the sum of the reported amounts alone), ``Estimate`` (the household's
+    set-rate estimate, waves in ``SET_RATE_SOURCES`` only), ``rule`` and
+    ``partial``.  ``rule`` is ``reported`` (some amount is reported and nothing
+    is estimated; served), ``estimated`` (the sum includes a set-rate estimate,
+    with or without reported amounts; served), ``gate-zero`` (every amount
+    blank, every member at or above the floor answered the screen No, at least
+    one did, and no member was routed to an earnings question; served 0) or
+    ``unrecorded`` (every other household; dropped).  ``partial`` marks a
+    served household whose sum still omits a set-rate job's pay
+    (``set_rate_members``).
     """
     src = EARNINGS_SOURCES[wave]
     native = df8 if native is None else native
@@ -5283,8 +5445,19 @@ def earnings_household_rule(df8, wave, native=None, roster=None):
     earnings = amounts.groupby(hh).sum(min_count=1).sum(axis=1, min_count=1)
     recorded = (native[src['amounts']].apply(pd.to_numeric, errors='raise')
                 .notna().any(axis=1).groupby(hh).any())
+    estimate = pd.Series(np.nan, index=earnings.index)
+    unvalued = pd.Series(False, index=earnings.index)
+    if wave in SET_RATE_SOURCES:
+        members = set_rate_members(df8, wave, native)
+        estimate = members['estimate'].groupby(hh).sum(min_count=1).reindex(earnings.index)
+        unvalued = ((members['main_unvalued'] | members['second_unvalued'])
+                    .groupby(hh).any().reindex(earnings.index, fill_value=False))
+    # The reported sum and the estimate: a household with no estimate keeps the
+    # reported float bit for bit (x + nothing, min_count=1, is x).
+    total = pd.concat([earnings, estimate], axis=1).sum(axis=1, min_count=1)
     rule = pd.Series('unrecorded', index=earnings.index, dtype='object')
     rule[earnings.notna()] = 'reported'
+    rule[estimate.notna()] = 'estimated'
     if src['screen'] is not None:
         if roster is None:
             raise ValueError(f'Uganda earnings {wave}: the screen is judged with the GSEC2 '
@@ -5303,21 +5476,38 @@ def earnings_household_rule(df8, wave, native=None, roster=None):
                                      routed=('routed', 'any'))
         gate = (hhs['all_no'] & hhs['any_no'] & ~hhs['routed']
                 & ~recorded.reindex(hhs.index, fill_value=False))
-        rule[gate.reindex(rule.index, fill_value=False) & earnings.isna()] = 'gate-zero'
-    out = pd.DataFrame({'Earnings': earnings.where(rule != 'gate-zero', 0.0), 'rule': rule})
+        rule[gate.reindex(rule.index, fill_value=False) & total.isna()] = 'gate-zero'
+    partial = unvalued & rule.isin(['reported', 'estimated'])
+    out = pd.DataFrame({'Earnings': total.where(rule != 'gate-zero', 0.0), 'Reported': earnings,
+                        'Estimate': estimate, 'rule': rule, 'partial': partial.astype(bool)})
     out.index.name = 'i'
     return out
 
 
+def _earnings_keys(rule, partial):
+    """The Derivation value of one served household: its keys, sorted and
+    joined with ``_MULTI_SEP``, or NA."""
+    keys = []
+    if rule == 'gate-zero':
+        keys.append(EARNINGS_GATE_ZERO)
+    if rule == 'estimated':
+        keys.append(EARNINGS_SET_RATE)
+    if partial:
+        keys.append(EARNINGS_PARTIAL)
+    return _MULTI_SEP.join(sorted(keys)) if keys else pd.NA
+
+
 def earnings_for_wave(df8, wave, native=None, roster=None):
-    """The served wave frame: ``Earnings`` and ``Derivation`` (the gate-zero key
-    or NA), with the ``unrecorded`` households dropped and counted on stderr."""
+    """The served wave frame: ``Earnings`` and ``Derivation`` (the gate-zero,
+    set-rate-estimate and partial-sum keys, or NA), with the ``unrecorded``
+    households dropped and counted on stderr."""
     import sys
     rule = earnings_household_rule(df8, wave, native, roster)
     counts = rule['rule'].value_counts().to_dict()
-    print(f'Uganda earnings {wave}: {counts}', file=sys.stderr)
+    print(f'Uganda earnings {wave}: {counts}, partial {int(rule["partial"].sum())}',
+          file=sys.stderr)
     kept = rule[rule['rule'] != 'unrecorded']
-    deriv = pd.array([EARNINGS_GATE_ZERO if r == 'gate-zero' else pd.NA for r in kept['rule']],
+    deriv = pd.array([_earnings_keys(r, p) for r, p in zip(kept['rule'], kept['partial'])],
                      dtype='string')
     out = pd.DataFrame({'Earnings': kept['Earnings'].astype('float64'), 'Derivation': deriv},
                        index=kept.index)
@@ -5325,9 +5515,12 @@ def earnings_for_wave(df8, wave, native=None, roster=None):
     return out
 
 
-def _earnings_inputs(wave, which):
+def _earnings_inputs(wave, which, scope=None):
+    """GSEC8 rows, as stored, of the households a key selects: ``which`` is a
+    ``rule`` class, or ``'partial'``; ``scope`` the waves the key can reach."""
     from lsms_library.paths import countries_root
-    waves = [wave] if wave is not None else list(EARNINGS_SOURCES)
+    scope = list(EARNINGS_SOURCES) if scope is None else list(scope)
+    waves = scope if wave is None else [w for w in [wave] if w in scope]
     frames = []
     for w in waves:
         path = str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w])
@@ -5344,8 +5537,9 @@ def _earnings_inputs(wave, which):
         finally:
             _mc._NATIVE.reset(token)
         native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
-        rule = earnings_household_rule(df8, w, native, roster)['rule']
-        keep = set(rule.index[rule == which])
+        rule = earnings_household_rule(df8, w, native, roster)
+        sel = rule['partial'] if which == 'partial' else rule['rule'] == which
+        keep = set(rule.index[sel.to_numpy()])
         rows = native[native[EARNINGS_SOURCES[w]['hhid']].isin(keep)].copy()
         rows.index = pd.MultiIndex.from_arrays(
             [[w] * len(rows), rows[EARNINGS_SOURCES[w]['hhid']].to_numpy()], names=['t', 'i'])
@@ -5361,3 +5555,122 @@ def inputs_earnings_gate_zero(wave=None):
 def inputs_earnings_unrecorded(wave=None):
     """GSEC8 rows, as the file holds them, of the all-blank households dropped as NA."""
     return _earnings_inputs(wave, 'unrecorded')
+
+
+def inputs_earnings_set_rate(wave=None):
+    """GSEC8 rows, as the file holds them, of the households whose Earnings
+    includes a set-rate estimate (rate, period, Q30B and Q36A-G among them)."""
+    return _earnings_inputs(wave, 'estimated', SET_RATE_SOURCES)
+
+
+def inputs_earnings_partial(wave=None):
+    """GSEC8 rows, as the file holds them, of the served households whose sum
+    still omits a set-rate job's pay."""
+    return _earnings_inputs(wave, 'partial', SET_RATE_SOURCES)
+
+
+# ---------------------------------------------------------------------------
+# labor: the recorded pay terms and last-week hours, per job (GH #2182, B1)
+# ---------------------------------------------------------------------------
+#
+# Ruled 2026-12-22 (B1, "both"): beside the estimate, serve the terms it is
+# built from, as recorded, in a person-level table.  Its name and grain are
+# GhanaLSS's `labor`, (t, i, pid, job), the corpus's one person-by-job table
+# that carries a pay amount with its time unit (`Earnings`, `EarningsUnit`:
+# GLSS Section 5, "How much money?  How often?").  Divergence, stated: that
+# table is the 12-month labour measure and deliberately carries no 7-day
+# quantity (GhanaLSS CONTENTS.org, 2026-09-16); this one carries last-week
+# hours because the ruling lists them as a pay term, under names that say so
+# (`HoursLastWeek`, `DaysLastWeek`, never `HoursPerWeek`).
+#
+# Rows: every main job with a recorded term (a rate, a period, Q30B or an hour
+# cell), and in 2019-20 every second job with a recorded rate or period.  The
+# 2018-19 second-job Q45B / Q45C are NOT served: the 2018-19 form prints the
+# 2019-20 set-rate question, but the release's labels read "estimated value of
+# payment received in kind" and "What period of time did the last cash payment
+# ... cover", and Q45B is recorded for every Q79 code (commission, in kind
+# only and other included), so the variable is not the set rate.  The second
+# job's hours are not served either: Q43A-G pools every job but the main one.
+PAY_TERMS_SOURCES = {
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID',
+                'main': {'rate': 's8q31a', 'period': 's8q31c', 'weeks': 's8q30b',
+                         'hours': [f's8q36{d}' for d in 'abcdefg']},
+                'secondary': None},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid',
+                'main': {'rate': 's8q31a', 'period': 's8q31c', 'weeks': 's8q30b',
+                         'hours': [f's8q36{d}' for d in 'abcdefg']},
+                'secondary': {'rate': 's8q45b', 'period': 's8q45c'}},
+}
+
+#: The registry key on a row whose HoursLastWeek / DaysLastWeek are summed
+#: and counted from the daily cells.
+LABOR_HOURS = 'Uganda::labor::last-week-hours'
+
+
+def labor_for_wave(df8, wave):
+    """One wave of ``labor`` from its GSEC8 (read with
+    ``convert_categoricals=False``): indexed ``(t, i, pid, job)``, ``job`` in
+    ``main`` / ``secondary``, the ids formatted as ``people_last7days``'s, with
+    ``Earnings`` (the set rate, Q31A / Q45B, UGX), ``EarningsUnit`` (its period,
+    Q31C / Q45C), ``WeeksPerMonth`` (Q30B, main job), ``HoursLastWeek`` and
+    ``DaysLastWeek`` (main job, ``derive_last_week_hours``) and
+    ``Derivation`` (``LABOR_HOURS`` where the hours are served)."""
+    src = PAY_TERMS_SOURCES[wave]
+    i = df8[src['hhid']].map(format_id)
+    pid = df8[src['pid']].map(format_id)
+    if i.isna().any() or pid.isna().any():
+        raise ValueError(f'Uganda labor {wave}: a blank household or person id')
+
+    def num(c):
+        return pd.to_numeric(df8[c], errors='raise').astype('float64')
+
+    def index(job):
+        return pd.MultiIndex.from_arrays([[wave] * len(df8), i.to_numpy(), pid.to_numpy(),
+                                          [job] * len(df8)], names=['t', 'i', 'pid', 'job'])
+
+    m = src['main']
+    hours = derive_last_week_hours(df8, m['hours'])
+    main = pd.DataFrame({
+        'Earnings': num(m['rate']).to_numpy(),
+        'EarningsUnit': pay_period(df8[m['period']], m['period']).array,
+        'WeeksPerMonth': num(m['weeks']).to_numpy(),
+        'HoursLastWeek': hours['HoursLastWeek'].to_numpy(),
+        'DaysLastWeek': hours['DaysLastWeek'].array,
+    }, index=index('main'))
+    main['Derivation'] = pd.array(np.where(main['HoursLastWeek'].notna(), LABOR_HOURS, None),
+                                  dtype='string')
+    frames = [main[main[['Earnings', 'EarningsUnit', 'WeeksPerMonth', 'HoursLastWeek']]
+                   .notna().any(axis=1).to_numpy()]]
+    s = src['secondary']
+    if s is not None:
+        second = pd.DataFrame({
+            'Earnings': num(s['rate']).to_numpy(),
+            'EarningsUnit': pay_period(df8[s['period']], s['period']).array,
+            'WeeksPerMonth': np.nan, 'HoursLastWeek': np.nan,
+            'DaysLastWeek': pd.array([pd.NA] * len(df8), dtype='Int64'),
+            'Derivation': pd.array([pd.NA] * len(df8), dtype='string'),
+        }, index=index('secondary'))
+        frames.append(second[second[['Earnings', 'EarningsUnit']].notna().any(axis=1).to_numpy()])
+    out = pd.concat(frames)
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda labor {wave}: repeated (i, pid, job)')
+    return out
+
+
+def inputs_labor_hours(wave=None):
+    """GSEC8 rows, as the file holds them, of the members whose main-job hours
+    are summed (any of Q36A-G recorded), indexed ``(t, i, pid)``."""
+    from lsms_library.paths import countries_root
+    frames = []
+    for w in ([wave] if wave is not None else list(PAY_TERMS_SOURCES)):
+        if w not in PAY_TERMS_SOURCES:
+            continue
+        src = PAY_TERMS_SOURCES[w]
+        rows = get_dataframe(str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w]),
+                             convert_categoricals=False, missing_codes=False)
+        rows = rows[rows[src['main']['hours']].notna().any(axis=1)].copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[src['hhid']].map(format_id).to_numpy(),
+             rows[src['pid']].map(format_id).to_numpy()], names=['t', 'i', 'pid'])
+        frames.append(rows)
+    return pd.concat(frames) if frames else pd.DataFrame()

@@ -1,4 +1,10 @@
-"""Positive Niger EHCVM plots do not enroll the older ECVMA visits."""
+"""Niger's reviewed physical plot leaves.
+
+Until GH #2187 (2026-12-21) only the two EHCVM visits were enrolled and the
+ECVMA visits were refused; since then all four visits have a reviewed
+Section 1 / s16a producer and all four are enrolled.  The country compiler is
+never a leaf.
+"""
 
 import ast
 from pathlib import Path
@@ -11,7 +17,7 @@ from lsms_library.yaml_utils import load_yaml
 
 
 ROOT = Path(__file__).resolve().parents[1] / "lsms_library/countries/Niger"
-WAVES = ("2018-19", "2021-22")
+WAVES = ("2011-12", "2014-15", "2018-19", "2021-22")
 
 
 @pytest.fixture
@@ -30,15 +36,12 @@ def enrollment(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("visit", WAVES)
-def test_only_positive_physical_plot_leaves_are_admitted(enrollment, visit):
+def test_every_physical_plot_leaf_is_admitted(enrollment, visit):
     scope, make = enrollment
     script = ROOT / visit / "_/plot_features.py"
     wave = SimpleNamespace(country=scope.country, wave_folder=visit)
     assert scope.admits(wave, "plot_features", script)
     assert not scope.admits(wave, "plot_features", ROOT / "_/plot_features.py")
-    for old_visit in ("2011-12", "2014-15"):
-        old = SimpleNamespace(country=scope.country, wave_folder=old_visit)
-        assert not scope.admits(old, "plot_features", ROOT / old_visit / "_/plot_features.py")
     writes = [n for n in ast.walk(ast.parse(script.read_bytes())) if isinstance(n, ast.Call)
               and isinstance(n.func, ast.Name) and n.func.id == "to_parquet"]
     assert len(writes) == 1 and ast.literal_eval(writes[0].args[1]) == "plot_features.parquet"

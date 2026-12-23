@@ -1,4 +1,12 @@
-"""Only real ECVMA physical absences may join an owned EHCVM plot build."""
+"""Only real ECVMA physical absences may join an owned EHCVM plot build.
+
+GH #2187 (2026-12-21) gives both ECVMA visits a producer and drops
+``absent_physical_waves`` from the registry, so on the shipped config nothing
+is proved absent (``test_shipped_config_proves_no_absence``).  The proof's own
+rules stay pinned against the PRE-#2187 config -- the old registry entry
+restored and the two ECVMA wave scripts removed from a copy -- until the code
+is removed from ``country.py``.
+"""
 from pathlib import Path
 import shutil
 
@@ -29,7 +37,36 @@ def configured_niger(tmp_path, monkeypatch):
     return config
 
 
-def test_niger_mixed_positive_only_scope(configured_niger):
+#: The registry entry before GH #2187 (base 8034b77db).
+PRE_2187_ENTRY = '''Independent Wave Leaves:
+  plot_features:
+    make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
+    scripts:
+      "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
+      "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
+    absent_physical_waves: ["2011-12", "2014-15"]
+'''
+
+
+@pytest.fixture
+def pre_2187(configured_niger):
+    registry = configured_niger / '_' / 'data_scheme.yml'
+    text = registry.read_text()
+    start = text.index('Independent Wave Leaves:\n  plot_features:\n')
+    end = text.index('  # GH #1742', start)
+    registry.write_text(text[:start] + PRE_2187_ENTRY + text[end:])
+    for wave in OLD:
+        (configured_niger / wave / '_' / f'{TABLE}.py').unlink()
+    return configured_niger
+
+
+def test_shipped_config_proves_no_absence(configured_niger):
+    request = Country('Niger', preload_panel_ids=False)
+    for waves in (MIXED, [*OLD, *POSITIVE], list(OLD), list(POSITIVE)):
+        assert request._owned_mixed_wave_absences(TABLE, waves) == frozenset()
+
+
+def test_niger_mixed_positive_only_scope(pre_2187):
     request = Country('Niger', preload_panel_ids=False)
     assert request._owned_mixed_wave_absences(TABLE, MIXED) == frozenset(MIXED[:1])
     assert request._owned_mixed_wave_absences(TABLE, [*OLD, *POSITIVE]) == frozenset(OLD)
@@ -40,8 +77,8 @@ def test_niger_mixed_positive_only_scope(configured_niger):
 
 @pytest.mark.parametrize('change', ['stage', 'yaml', 'script', 'link', 'logical',
                                     'make-backend', 'no-cache', 'makefiles'])
-def test_niger_declines_changed_physical_scope(configured_niger, monkeypatch, change):
-    root = configured_niger
+def test_niger_declines_changed_physical_scope(pre_2187, monkeypatch, change):
+    root = pre_2187
     request = Country('Niger', preload_panel_ids=False)
     assert request._owned_mixed_wave_absences(TABLE, MIXED) == frozenset(MIXED[:1])
     # Competing physical declarations are on the intentionally unselected
