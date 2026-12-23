@@ -16,7 +16,7 @@ from lsms_library import local_tools
 from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.paths import countries_root
 from tests.test_gh1537_aggregate_diagnosis import (
-    curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
+    curation as frozen_curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
     r16_ogbono_cell)
 from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
 
@@ -25,6 +25,22 @@ ORG = countries_root() / 'Nigeria/_/categorical_mapping.org'
 QUARTERS = ('2010Q3', '2011Q1', '2012Q3', '2013Q1',
             '2015Q3', '2016Q1', '2018Q3', '2019Q1')
 W5 = ('2023Q3', '2024Q1')
+
+
+@pytest.fixture
+def curation(frozen_curation):
+    """The frozen table with GH #2360's two price-list items after code 4016."""
+    at = frozen_curation.index[frozen_curation['Code'].map(local_tools.format_id).eq('4016')]
+    assert len(at) == 1
+    kunu = frozen_curation.loc[at[0]]
+    added = []
+    for code, label, aggregate in ((4017, 'Fish--fried', 'Fish'), (4018, 'Soya milk', 'Soya milk')):
+        row = kunu.replace('Kunu', label)
+        row['Code'], row['Aggregate Label'] = type(kunu['Code'])(code), aggregate
+        added.append(row)
+    table = pd.concat([frozen_curation.loc[:at[0]], pd.DataFrame(added),
+                       frozen_curation.loc[at[0] + 1:]], ignore_index=True)
+    return table.astype(frozen_curation.dtypes)
 
 
 def test_actual_parsers_only_add_two_label_rows(curation):
