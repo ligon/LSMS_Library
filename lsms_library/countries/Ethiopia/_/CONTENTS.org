@@ -7405,6 +7405,8 @@ measured child, and the months answer is the whole age.  Nothing changes there.
 
 - *One answer only.*  Years without months stays years times 12: 121 children under 5 in
   2013-14.  Months without years is the age: 10 people in 2013-14 and 2 in 2015-16, as before.
+- *The 0s that are left.*  In 2013-14, 6 people have 0 years and 0 months and 5 have 0 years and no
+  months answer.  The 2 in 2015-16 have 0 years and 0 months.
 - *Twelve months beside years.*  Seven measured children have exactly 12 months, two of them
   beside 0 years and five beside 1 to 6 years; nobody has more than 12.  The 12 is added.  The
   rounding rule explains it: 11 months and 20 days is written as 12.
