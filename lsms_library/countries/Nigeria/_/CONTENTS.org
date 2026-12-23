@@ -7075,6 +7075,25 @@ sales get no price at all, not even a price per reported unit.  Of the eight
 countries fitted, Uganda is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).  Nothing served changes.
 Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+* household_roster keeps people who have left, and has no age for them (GH #2023, 2026-12-23)
+
+From wave 2 the roster lists the previous wave's members and asks "Is [NAME] still a member of this
+household?" (=s1q4= post-planting, =s1q4a= post-harvest).  The form sends a No past the age question, so a
+leaver's age is blank.  The served roster keeps these people, and has no residence column that says who left.
+
+| round | blank age | of whom "No, not a member" |
+|--------+-----------+---------------------------|
+| 2012Q3 | 2,662 | 2,168 |
+| 2015Q3 | 5,268 | 5,268 |
+| 2016Q1 | 6,651 | 6,651 |
+
+(Raw files =sect1_plantingw2=, =sect1_plantingw3=, =sect1_harvestw3=.  In both 2015-16 files nobody with a
+Yes has a blank age; in 2012Q3, 494 do.)
+
+=household_characteristics= leaves out anybody with no age, so these leavers are not counted in the household,
+which is right.  =UnknownAgeWarning= counts them all the same: it cannot tell a leaver from a resident whose
+age is missing.  Do not fill the blank ages: it would count people who have left as members.
+
 * 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension decides (GH #2210)
 
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
@@ -7096,22 +7115,3 @@ ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% househol
 puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
-
-* household_roster keeps people who have left, and has no age for them (GH #2023, 2026-12-23)
-
-From wave 2 the roster lists the previous wave's members and asks "Is [NAME] still a member of this
-household?" (=s1q4= post-planting, =s1q4a= post-harvest).  The form sends a No past the age question, so a
-leaver's age is blank.  The served roster keeps these people, and has no residence column that says who left.
-
-| round | blank age | of whom "No, not a member" |
-|--------+-----------+---------------------------|
-| 2012Q3 | 2,662 | 2,168 |
-| 2015Q3 | 5,268 | 5,268 |
-| 2016Q1 | 6,651 | 6,651 |
-
-(Raw files =sect1_plantingw2=, =sect1_plantingw3=, =sect1_harvestw3=.  In both 2015-16 files nobody with a
-Yes has a blank age; in 2012Q3, 494 do.)
-
-=household_characteristics= leaves out anybody with no age, so these leavers are not counted in the household,
-which is right.  =UnknownAgeWarning= counts them all the same: it cannot tell a leaver from a resident whose
-age is missing.  Do not fill the blank ages: it would count people who have left as members.
