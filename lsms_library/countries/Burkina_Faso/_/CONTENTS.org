@@ -5142,6 +5142,18 @@ because =shocks= carries none.  A user who joins =shocks= to =sample()=
 loses them: keep them, count them, and say so, rather than drop them as
 mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+* 2026-12-22 -- =people_last7days= 2018-19 now carries the roster's =pid= (GH #2285)
+
+=household_roster= and =individual_education= serve a 2018-19 person as the composite
+(=grappe=, =menage=, member number), built by =pid()= in =2018-19/_/mapping.py= (=100004001=).
+=2018-19/_/people_last7days.py=, cloned from Niger's, formatted the member number =s01q00a= alone
+(=1=), so none of its 45,332 records matched a roster member although all 7,010 households did.
+The comment in =data_scheme.yml= said the two agreed; it was wrong.
+
+The script now imports the roster's formatter instead of holding a copy.  All 45,332 records match a
+roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster has 280 more people than
+this table, the same 280 as before the fix.  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
+
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 
 Ruled 2026-12-11 (option (a) of the coordinator's list item R40; maintainer: "defaults").
