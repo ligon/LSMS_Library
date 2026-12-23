@@ -1077,9 +1077,20 @@ takes =mean()= for Latitude/Longitude ("the cluster centroid") and
 =first()= for Region/District/Rural.  That is NO LONGER TRUE: the GPS
 =.mean()= was retired when core stopped aggregating anywhere -- see
 =_collapse_to_cluster_grain= in =country.py= and
-=SkunkWorks/grain_aggregation_policy.org=.  EVERY column is now
-=.first()=-ed, and the projection is audited before it destroys
-anything.
+=SkunkWorks/grain_aggregation_policy.org=.  The projection is audited
+before it destroys anything.
+
+*Correction (2026-12-22, GH #2241).*  This entry then said every column is
+=.first()=-ed.  That stopped being true with GH #871 (2026-09-12): the served
+row is ONE observed household row, the most complete in the EA
+(=country.most_complete_row=), ties going to the first in household-id order.
+Coordinates, Region, District and Rural all come from that household.  The
+header comments of the five waves' =data_info.yml= still say "mean() for
+Latitude/Longitude (the cluster centroid), first() for
+Region/District/Rural".  THEY ARE WRONG.  They are left because a comment
+there is a build input: changing it rebuilds every Ethiopia table.  The
+replacement text is in =.coder/ledger/sweep-agw-small-20261222.md=, to go in
+with the next change that rebuilds Ethiopia anyway.
 
 And do NOT assume the flip is a no-op for Ethiopia.  It is one in W1
 and W4 -- 0 of 333 and 0 of 516 EAs carry more than one distinct
@@ -1099,8 +1110,8 @@ three fixes spanning 0.19 deg of latitude and 0.60 deg of longitude, and
 W5 EA =020103010100203= spans 1.79 deg of longitude -- roughly 200 km.
 Points that far apart are not one enumeration area, so this is most
 likely a *cluster key that is not unique nationally* (the Malawi
-2013-14 pattern), not a GPS artifact.  Under =.first()= such an EA
-publishes one of its two real locations; under the old =.mean()= it
+2013-14 pattern), not a GPS artifact.  Such an EA
+publishes one household's fix; under the old =.mean()= it
 published a point in between, which was worse but louder.  Either way
 the =(t, v)= key is the thing that is wrong.  The site-2 audit reports
 it on every cold build -- e.g. "Ethiopia/cluster_features/2015-16 ...
@@ -3278,6 +3289,29 @@ groups), 454/5,263 (43), 732/4,964 (72), zero in 2018-19, and 1,257/4,988
 Every difference from the 2026-10-14 figures lies in the GH #1120 EAs.
 GH #1497 changed only Tanzania files.  Drivers and counts:
 =slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
+
+*Large changes between waves (GH #2241, 2026-12-22; cold build at
+=48660b937=).*  842 EA codes have at least two of the same households, and a
+served fix, in both of two waves.  The served fix differs by more than a
+metre in 15 of them (at their largest change): 3 by 1-10 km, 4 by 10-20 km
+and 8 by more than 20 km.  Nine changes are 2018-19 to 2021-22 and six are
+2013-14 to 2015-16, the only two wave pairs in which codes recur this way.
+
+| largest change | EAs | same household served, its released fix changed | other household served, no continuing household's fix changed |
+|----------------+-----+-------------------------------------------------+--------------------------------------------------------------|
+| 1-10 km        |   3 |                                               3 |                                                            0 |
+| 10-20 km       |   4 |                                               2 |                                                            2 |
+| > 20 km        |   8 |                                               8 |                                                            0 |
+
+So the difference is in the source for 13 of the 15, and only 2 come from
+serving a different household.  But the source difference is usually not the
+whole EA's: in 10 of the 13 only some of the continuing households have a
+new fix, and the earlier fix is still released for others in the EA; the
+rows disagree within the later wave.  In the other 3 every continuing
+household with both fixes changed.  Conversely, 69 of the 827 unchanged EAs
+serve a different household and 145 disagree within a wave.  A change is
+not evidence of a move or of an error, and says nothing about the offset
+procedure.
 
 ** cluster_features District is not a district, and Region is not harmonized
 
