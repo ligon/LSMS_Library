@@ -1,0 +1,200 @@
+"""market_prices (GH #2297): Mali 2021-22's sales-point prices, one row per price.
+
+Synthetic: the wave hook's rows on a hand-built file.  Config: the declarations.
+Data-gated (``requires_s3``): the served table against the file, through Country,
+Wave and Feature."""
+import importlib.util
+import warnings
+
+import pandas as pd
+import pytest
+
+import lsms_library as ll
+from lsms_library import quantity_audit
+from lsms_library.currency import monetary_columns
+from lsms_library.local_tools import get_dataframe
+from lsms_library.paths import countries_root
+from lsms_library.yaml_utils import load_yaml
+from tests.conftest import requires_s3
+
+INDEX = ['t', 'Region', 'Rural', 'j', 'u', 'price_obs']
+#: What the file records about a price other than its amount and quantity.
+NATIVE = ['Region', 'Rural', 'Year', 'Month', 'Week', 'SourceProductCode', 'Variety',
+          'SourceUnitCode', 'Reading', 'PriceSource']
+
+
+@pytest.fixture(scope='module')
+def wave_module():
+    path = countries_root() / 'Mali' / '2021-22' / '_' / 'mapping.py'
+    spec = importlib.util.spec_from_file_location('mali_2021_mapping_2297', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FOODS = {'Semoule de mais': 'Semoule de mais', 'Viande de bœuf': 'Viande de bœuf'}
+
+
+def _pair(rows):
+    """(labelled, coded) frames; a row is (product, product label, unit, unit label,
+    reading, price, source)."""
+    base = {'region': 1, 'milieu': 1, 'annee': 2022, 'mois': 3, 'semaine': 4,
+            'variete': 1, 'poids': 1}
+    num = pd.DataFrame([{**base, 'produitID': p, 'unite': u, 'releve': r, 'prix': x,
+                         'typeprix': s} for p, _, u, _, r, x, s in rows])
+    lab = num.assign(region='Kayes', milieu='Urbain', produitID=[r[1] for r in rows],
+                     unite=[r[3] for r in rows])
+    return lab, num
+
+
+ROWS = [(13, 'semoule de mais', 3, 'Gramme', 1, 500., 1),
+        (13, 'semoule de mais', 3, 'Gramme', 1, 500., 1),        # an exact copy
+        (13, 'semoule de mais', 3, 'Gramme', 1, 600., 1),        # same key, another price
+        (13, 'semoule de mais', 100, 'Kilogramme (Kg)', 2, 550., 2),
+        (143, 'Gingembre moulu', 140, 'Sans os au kg', 1, 700., None),
+        (331, ' Loyer maison', 6, 'Unité', 1, 50000., 1)]
+
+
+def test_every_row_is_served_in_file_order(wave_module):
+    out = wave_module.market_price_observations(*_pair(ROWS), 'dvc:f:abc', FOODS)
+    assert list(out.index.names) == INDEX and out.index.is_unique
+    assert out['Price'].tolist() == [500., 500., 600., 550., 700., 50000.]
+    assert out.index.get_level_values('price_obs').tolist() == [
+        f'row:dvc:f:abc:{n}' for n in range(6)]
+
+
+def test_labels_follow_the_food_tables_and_the_native_ones_stay(wave_module):
+    out = wave_module.market_price_observations(*_pair(ROWS), 'x', FOODS).reset_index()
+    assert out.j.tolist() == ['Semoule de mais'] * 4 + ['Gingembre moulu', 'Loyer maison']
+    assert out.u.tolist() == ['Gramme'] * 3 + ['kg', 'Sans os au Kg', 'Unité']
+    assert out.SourceUnit.tolist()[-3:] == ['Kilogramme (Kg)', 'Sans os au kg', 'Unité']
+    assert out.Description[0] == 'semoule de mais'
+    assert out.Quantity.eq(1).all()
+    assert out.PriceSource.tolist()[2:4] == ['IHPC', 'EHCVM'] and pd.isna(out.PriceSource[4])
+
+
+def test_an_unlisted_column_is_refused_and_not_named(wave_module):
+    lab, num = _pair(ROWS)
+    lab, num = lab.assign(zz_person='A B'), num.assign(zz_person='A B')
+    with pytest.raises(wave_module.MarketPriceError) as err:
+        wave_module.market_price_observations(lab, num, 'x', FOODS)
+    assert 'zz_person' not in str(err.value) and 'A B' not in str(err.value)
+
+
+def test_an_unmatched_food_or_a_blank_key_is_refused(wave_module):
+    with pytest.raises(wave_module.MarketPriceError, match='13'):
+        wave_module.market_price_observations(*_pair(ROWS), 'x', {})
+    lab, num = _pair(ROWS)
+    num.loc[0, 'semaine'] = None
+    with pytest.raises(wave_module.MarketPriceError, match='semaine is blank on 1'):
+        wave_module.market_price_observations(lab, num, 'x', FOODS)
+
+
+def test_declarations():
+    schema = load_yaml(countries_root().parent / 'data_info.yml')
+    declared = schema['Index Info']['index_info']['market_prices']
+    assert declared.strip('()').split(', ') == INDEX
+    assert schema['Columns']['market_prices']['Price'] == {
+        **schema['Columns']['market_prices']['Price'], 'required': True, 'monetary': True}
+    assert 'price_obs' in schema['Index Info']['Single Index'] if 'Single Index' in \
+        schema['Index Info'] else 'price_obs' in schema['Single Index']
+    scheme = load_yaml(countries_root() / 'Mali' / '_' / 'data_scheme.yml')['Data Scheme']
+    assert scheme['market_prices']['index'].strip('()').split(', ') == INDEX
+    assert monetary_columns('market_prices', 'Mali') == {'Price'}
+    assert quantity_audit._SCREENED_COLUMNS['market_prices'] == ('Price',)
+
+
+@pytest.fixture(scope='module')
+def served():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        df = ll.Country('Mali').market_prices()
+    return df, caught
+
+
+@pytest.fixture(scope='module')
+def source():
+    path = str(countries_root() / 'Mali' / '2021-22' / 'Data' / 'ehcvm_prix_mli2021.dta')
+    return get_dataframe(path), get_dataframe(path, convert_categoricals=False)
+
+
+@requires_s3
+class TestDelivered:
+    def test_one_row_per_source_row(self, served, source):
+        df, (_, num) = served[0], source
+        assert len(df) == len(num) == 175_352 and df.index.is_unique
+        n = df.index.get_level_values('price_obs').str.rsplit(':', n=1).str[1].astype(int)
+        got, want = df.set_axis(n).sort_index(), num
+        for col, var in {'Price': 'prix', 'Quantity': 'poids', 'Year': 'annee', 'Month': 'mois',
+                         'Week': 'semaine', 'Reading': 'releve', 'Variety': 'variete',
+                         'SourceProductCode': 'produitID', 'SourceUnitCode': 'unite'}.items():
+            assert (got[col].astype(float).to_numpy() == want[var].astype(float).to_numpy()).all(), col
+
+    def test_what_repeats(self, served):
+        df = served[0].reset_index()
+        rep = df[df.duplicated(NATIVE, keep=False)]
+        keys = rep.groupby(NATIVE, dropna=False)
+        assert (len(rep), keys.ngroups) == (935, 422)
+        assert int((keys['Price'].nunique() > 1).sum()) == 383
+        assert rep.SourceProductCode.value_counts().to_dict() == {'331': 915, '648': 20}
+
+    def test_no_cluster_and_nothing_personal(self, served):
+        df = served[0]
+        assert not {'v', 'i', 'm'} & set(df.index.names)
+        assert list(df.columns) == ['Price', 'Quantity', 'Year', 'Month', 'Week', 'Reading',
+                                    'Variety', 'PriceSource', 'Description',
+                                    'SourceProductCode', 'SourceUnit', 'SourceUnitCode']
+        with pytest.raises(ValueError, match='household'):
+            ll.Country('Mali').market_prices(market='Region')
+
+    def test_spelling_tables_match_the_two_files(self, wave_module, source):
+        """A respelt code is one whose labels differ, and it takes 7B's."""
+        def pairs(lab, num, var):
+            both = pd.DataFrame({'c': num[var], 'l': lab[var].astype('string').str.strip()})
+            return both.dropna().drop_duplicates().set_index('c')['l'].to_dict()
+        path = str(countries_root() / 'Mali' / '2021-22' / 'Data' / 's07b_me_mli2021.dta')
+        food = get_dataframe(path), get_dataframe(path, convert_categoricals=False)
+        for var, theirs, table, last in (
+                ('produitID', 's07bq01', wave_module.PRIX_FOOD_SPELLINGS, (1, 165)),
+                ('unite', 's07bq03b', wave_module.PRIX_UNIT_SPELLINGS, (100, 999))):
+            mine, house = pairs(*source, var), pairs(*food, theirs)
+            for code, label in mine.items():
+                if last[0] <= code <= last[1] and code in house:
+                    assert table.get(int(code), label) == house[code], (var, code)
+
+    def test_labels(self, served):
+        df = served[0].reset_index()
+        code = df.SourceProductCode.astype(int)
+        food = set(ll.Country('Mali').food_acquired(waves=['2021-22'])
+                   .index.get_level_values('j'))
+        lone = df[(code <= 165) & ~df.j.isin(food)]
+        assert set(lone.SourceProductCode) == {'47', '48', '49', '143'} and len(lone) == 2_419
+        assert not df[code > 165].j.isin(food).any()
+        assert df.u.value_counts().to_dict() == {
+            'Gramme': 83_023, 'Kg': 41_481, 'Unité': 20_376, 'Service': 12_386, 'Litre': 9_101,
+            'Paquet': 2_555, 'Boite': 2_185, 'Flacon': 1_644, 'Bouteille': 1_099, 'Tas': 720,
+            'Sachet': 538, 'Mètre': 244}
+        assert df.PriceSource.value_counts(dropna=False).to_list() == [107_377, 63_827, 4_148]
+
+    def test_geography_is_that_of_cluster_features(self, served):
+        cells = set(served[0].reset_index()[['Region', 'Rural']].itertuples(index=False, name=None))
+        cf = ll.Country('Mali').cluster_features(waves=['2021-22'])
+        assert cells == set(cf[['Region', 'Rural']].itertuples(index=False, name=None))
+        assert len(cells) == 17
+
+    def test_implausible_prices_are_reported_and_kept(self, served):
+        df, caught = served
+        said = [str(w.message) for w in caught
+                if issubclass(w.category, quantity_audit.QuantityImplausibleWarning)]
+        assert len(said) == 1 and '7 of 175,352' in said[0]
+        assert df['Price'].max() == 40_000_000
+
+    def test_wave_and_feature(self, served):
+        """The wave method names the item level `j` too, not map_index's legacy `i`."""
+        df = served[0]
+        wave = ll.Country('Mali')['2021-22'].market_prices()
+        assert list(wave.index.names) == INDEX and len(wave) == len(df)
+        feat = ll.Feature('market_prices')(['Mali'])
+        assert list(feat.index.names) == ['country', *INDEX, 'currency']
+        flat = feat.droplevel(['country', 'currency'])
+        pd.testing.assert_frame_equal(flat, df, check_index_type=False)

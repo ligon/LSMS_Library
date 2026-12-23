@@ -638,6 +638,10 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # (0.018%) on 2026-11-04, Site Q's rate on food_acquired, and only the
     # country being read warns.
     "food_prices": ("Price",),
+    # GH #2297: a price recorded at a sales point, on the ladder of its own item
+    # and unit.  Mali 2021-22: 7 of 175,352 rows, all a water connection fee
+    # recorded in kilograms.  The lower tail named no row and is not screened.
+    "market_prices": ("Price",),
 }
 
 #: WHICH columns get the lower tail as well (GH #1493): a positive value more than
@@ -2255,6 +2259,12 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
             "unit, else the same use; uses are never pooled; zeros never set "
             "the scale")
         source = "use's own question and its unit label"
+    elif report["table"] == "market_prices":
+        comparison = (
+            f"same wave, unit and item where at least {report['min_cell']} such "
+            "rows exist, else the same unit; zeros never set the scale")
+        source = "file's price and its recorded unit"
+        answers = "a recorded unit that is not the one priced is the known case"
     elif report["table"] == "plot_features" and direction == "low":
         comparison = (f"same wave, at least {report['min_cell']} positive areas "
                       "in hectares, zeros excluded")

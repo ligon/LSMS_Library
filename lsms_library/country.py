@@ -2181,7 +2181,8 @@ class Wave:
                 def method(*, _with_origin: bool = False):
                     if _with_origin:
                         return self.grab_data(method_name, _with_origin=True)
-                    return self.grab_data(method_name)
+                    return _restore_item_level(
+                        self.grab_data(method_name), self.country, method_name)
                 method.__doc__ = f"Return {method_name} for wave {self.year}."
                 method.__name__ = method_name
                 method._ordered_column_supplier = _wave_column_schema.DirectYAMLSchemaOrigin
@@ -12628,6 +12629,22 @@ class Country:
 
         return failed_methods
 
+
+
+def _restore_item_level(df: Any, country: Any, table: str) -> Any:
+    """Undo ``map_index``'s legacy ``j`` -> ``i`` rename on a wave-level read.
+
+    A table with neither ``i`` nor ``v`` (``market_prices``, GH #2297) leaves
+    ``Wave.grab_data`` with its items under ``i``.  The country path restores the
+    declared ``j`` in ``_normalize_dataframe_index``; ``Country[wave].table()``
+    does not go through it.  Same condition as there.  Read path only.
+    """
+    names = list(getattr(getattr(df, 'index', None), 'names', ()))
+    if 'i' in names and 'j' not in names:
+        declared = _declared_index_levels(country._materialization_entry(table))
+        if 'j' in declared and 'i' not in declared:
+            return df.rename_axis(index={'i': 'j'})
+    return df
 
 
 def _declared_index_levels(schema_entry: dict[str, Any] | None) -> list[str]:
