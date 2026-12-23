@@ -149,6 +149,8 @@ Index Info:
     # `_join_v_from_sample` (the table is household-grain and must NOT emit v
     # itself); no `skip_extra` entry is therefore needed below.
     nonfood_expenditures: (t, v, i, j)
+    # GH #2323: meals and drinks away from home, by household and item group.
+    food_away: (t, v, i, j)
     # GH #2212: producers' household consumption aggregates, one row per
     # household and producer series (`Variable`); see `Columns: consumption`.
     consumption: (t, v, i, Component, Basis, Variable)
@@ -2798,6 +2800,46 @@ Columns:
         `u = 'Value'`, or a per-row source column of its own such as
         `KgFactorSource` -- is exempt; the key is for the invisible ones.
         Design: SkunkWorks/derived_values.org.
+  food_away:
+    # GH #2323.  What households say they ate and drank away from home, one
+    # amount per household and item group.  Separate from food_acquired: no
+    # quantity or unit is recorded, and the amount can include meals nobody paid
+    # for.  Nothing adds it to food_expenditures.  Contract: docs/guide/food-away.md.
+    Consumed:
+      type: bool
+      required: true
+      note: The screen; False for a recorded No, NA where the released answer is blank.
+    Value:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The household's amount for the group over `RecallWindow`, in nominal local
+        currency, as recorded; read `Valuation` for what it covers.  NA, never 0, on
+        a No; a 0 is a recorded 0.  Stated once per household and group, never per
+        consumer.
+    Valuation:
+      type: str
+      required: true
+      note: |
+        What `Value` covers, from the question's wording; NA where `Value` is NA.
+        paid-or-estimated: what was paid, or for free meals the respondent's
+        estimate of what they would have cost, in one amount that cannot be split.
+        Add a token with the first instrument that needs it.
+      spellings:
+        paid-or-estimated: []
+    RecallWindow:
+      type: str
+      required: true
+      note: The question's window, spelled as in `nonfood_expenditures`.
+    Question:
+      type: str
+      required: true
+      note: The released `file.variable` of the amount.
+    Code:
+      type: str
+      optional: true
+      note: The item id as the wave stores it.
   food_expenditures:
     # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
     # table any country declares, and `Expenditure` is registered as monetary
