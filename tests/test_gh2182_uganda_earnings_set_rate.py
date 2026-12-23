@@ -556,24 +556,6 @@ def test_held_2018_19_validation():
     assert round(float(est[v].sum() / amt[v].sum()), 2) == 1.41
     dw = period[v].isin(['Day', 'Week'])
     assert int(dw.sum()) == 368 and round(float(ratio[dw].median()), 3) == 0.933
-    # F1: Q77 = 2 is valued at its set rate only (commission omitted).
-    q2 = num('s8q77')[v].eq(2)
-    assert int(q2.sum()) == 65 and round(float(ratio[q2].median()), 3) == 0.960
-    assert within(ratio[q2], 2) == 0.892 and round(float(ratio[~q2].median()), 3) == 1.0
-
-
-@pytest.mark.requires_s3
-@needs_data
-def test_held_2019_20_q77_2_members(held_2019):
-    """F1: the Q77 = 2 members and households the commission omission touches."""
-    df, nat, r, _ = held_2019
-    m = ug.set_rate_members(df, '2019-20', nat)
-    q2 = m['estimate'].notna() & pd.to_numeric(df['s8q77']).eq(2)
-    assert int(q2.sum()) == 59 and m.loc[q2, 'estimate'].sum() == 34_953_656
-    sub = r.reindex(pd.Index(df.loc[q2, 'hhid'].unique()))
-    assert len(sub) == 57 and set(sub['rule']) == {'estimated'}
-    unkeyed = sub[~sub['partial'].astype(bool)]
-    assert len(unkeyed) == 55 and int(unkeyed['Reported'].isna().sum()) == 52
     assert (within(ratio[dw], 1.25), within(ratio[dw], 2)) == (0.476, 0.793)
     repeat = (amt[v] == rate[v]) & dw
     assert int(repeat.sum()) == 14
@@ -592,6 +574,24 @@ def test_held_2019_20_q77_2_members(held_2019):
     hr = hr[true.reindex(aff) > 0]
     assert (len(aff), int(simh.reindex(aff).notna().sum())) == (860, 835)
     assert hr.median() == 1.0 and (within(hr.dropna(), 1.25), within(hr.dropna(), 2)) == (0.793, 0.925)
+    # F1: Q77 = 2 is valued at its set rate only (commission omitted).
+    q2 = num('s8q77')[v].eq(2)
+    assert int(q2.sum()) == 65 and round(float(ratio[q2].median()), 3) == 0.960
+    assert within(ratio[q2], 2) == 0.892 and round(float(ratio[~q2].median()), 3) == 1.0
+
+
+@pytest.mark.requires_s3
+@needs_data
+def test_held_2019_20_q77_2_members(held_2019):
+    """F1: the Q77 = 2 members and households the commission omission touches."""
+    df, nat, r, _ = held_2019
+    m = ug.set_rate_members(df, '2019-20', nat)
+    q2 = m['estimate'].notna() & pd.to_numeric(df['s8q77']).eq(2)
+    assert int(q2.sum()) == 59 and m.loc[q2, 'estimate'].sum() == 34_953_656
+    sub = r.reindex(pd.Index(df.loc[q2, 'hhid'].unique()))
+    assert len(sub) == 57 and set(sub['rule']) == {'estimated'}
+    unkeyed = sub[~sub['partial'].astype(bool)]
+    assert len(unkeyed) == 55 and int(unkeyed['Reported'].isna().sum()) == 52
 
 
 @pytest.mark.requires_s3
