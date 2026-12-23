@@ -1,0 +1,67 @@
+"""farm_participation, Malawi 2010-11 (IHS3 and its IHPS panel subsample; GH #2211).
+
+Module X, ``Full_Sample/Household/hh_mod_x`` (one row per IHS3 household, the
+cover's 12,271).  X01 ("is this a panel household?") routes the form: panel
+households (X01 Yes, 3,246) answer the panel block (X10 rainy 2009/10, X11
+livestock, X13 permanent crops in the last 6 months, X16 fishing) and leave the
+cross-section block blank (X03 rainy, X05 dimba, X06 permanent crops, X07
+livestock, X09 fishing, with X02 / X04 the household's last completed rainy
+and dimba seasons); X01 No households the reverse, with no exception.  So a
+blank item is ``not-asked`` where X01 routes past it, ``no-answer`` where X01
+routes to it and ``unobserved`` where X01 is blank (4 households, each of which
+answered one block).  X14 (a plan to harvest) is out of scope.
+
+``Panel/Household/hh_mod_x`` releases the panel block again for 3,246 of those
+households: one answer released twice, asserted equal (ruling 4).  The Full
+Sample holds one panel household (X01 Yes) the Panel file lacks.
+
+Mapping and rulings: SkunkWorks/farm_participation.org.
+"""
+from pathlib import Path
+
+from lsms_library.farm_participation import (Question, Source, assert_copies_equal, build,
+                                             check_spine, load_spine, read_screen, route)
+from lsms_library.local_tools import format_id, get_dataframe, to_parquet
+
+T = '2010-11'
+X, COPY = 'Full_Sample/Household/hh_mod_x', 'Panel/Household/hh_mod_x'
+PANEL_BLOCK = ['hh_x10', 'hh_x11', 'hh_x13', 'hh_x16']
+
+
+def _raw(path):
+    return get_dataframe(path, convert_categoricals=False, missing_codes=False)
+
+
+def build_wave():
+    cover = _raw('../Data/Full_Sample/Household/hh_mod_a_filt.dta')
+    raw = _raw('../Data/Full_Sample/Household/hh_mod_x.dta')
+    copy = _raw('../Data/Panel/Household/hh_mod_x.dta')
+    x = read_screen(X, '../Data/Full_Sample/Household/hh_mod_x.dta', frame=raw,
+                    ids=raw['case_id'].map(format_id),
+                    columns=['hh_x01', 'hh_x02', 'hh_x03', 'hh_x04', 'hh_x05', 'hh_x06',
+                             'hh_x07', 'hh_x09'] + PANEL_BLOCK)
+    panel_copy = read_screen(COPY, '../Data/Panel/Household/hh_mod_x.dta', frame=copy,
+                             ids=copy['case_id'].map(format_id), columns=PANEL_BLOCK)
+    assert_copies_equal(x, panel_copy, [(v, v) for v in PANEL_BLOCK],
+                        households=panel_copy.frame.index)
+    cross, panel = dict(skip=route(('hh_x01', [1])), ask=route(('hh_x01', [2]))), \
+        dict(skip=route(('hh_x01', [2])), ask=route(('hh_x01', [1])))
+    questions = [
+        Question('crops_or_land', 'rainy', 'cover',
+                 (Source(X, 'hh_x03', season_var='hh_x02', **cross),
+                  Source(X, 'hh_x10', season='2009/10', **panel))),
+        Question('crops_or_land', 'dimba', 'cover', (Source(X, 'hh_x05', season_var='hh_x04', **cross),)),
+        Question('permanent_crops', '12_months', 'cover', (Source(X, 'hh_x06', **cross),)),
+        Question('permanent_crops', '6_months', 'cover', (Source(X, 'hh_x13', **panel),)),
+        Question('livestock', '12_months', 'cover',
+                 (Source(X, 'hh_x07', **cross), Source(X, 'hh_x11', **panel))),
+        Question('fishing_or_fish_trading', '12_months', 'cover',
+                 (Source(X, 'hh_x09', **cross), Source(X, 'hh_x16', **panel))),
+    ]
+    df, counts = build(T, cover['case_id'].map(format_id), {X: x}, questions)
+    check_spine(T, counts, 0, load_spine(Path(__file__).resolve().parents[2]))
+    return df
+
+
+if __name__ == '__main__':
+    to_parquet(build_wave(), 'farm_participation.parquet')
