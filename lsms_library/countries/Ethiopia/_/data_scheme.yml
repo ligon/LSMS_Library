@@ -662,7 +662,8 @@ Data Scheme:
     #                                    2011-12  2013-14  later waves
     #   Yes/No question left blank         1,368      116            0
     #   Yes, amount left blank                 0       32  3 (2021-22)
-    # A No has no row.  Nor has an item the wave did not ask or did not release,
+    # In 2011-12, 1,300 of the blanks are 57 households, most of them not
+    # interviewed.  A No has no row.  Nor has an item the wave did not ask or did not release,
     # and then the label is nowhere in the wave.  Labels, recorded zeros and what
     # the forms ask: _/CONTENTS.org.
     index: (t, i, j)

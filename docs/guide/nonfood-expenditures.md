@@ -42,6 +42,10 @@ The NA rows, by wave:
 | Yes/No question left blank | 1,368 | 116 | 0 | 0 | 0 |
 | answered Yes, amount left blank | 0 | 32 | 0 | 0 | 3 |
 
+Of the 1,368 in 2011-12, 1,300 are from 57 households with a whole list blank. The survey's
+cover page shows that most of them were not interviewed (moved away, for example), so
+nobody asked them. From 2013-14 on, a household without a household interview has no rows.
+
 The table does not mark which kind an NA row is, but the wave nearly tells you: only
 2013-14 has both. `food_away` can tell them apart row by row, because it has a
 `Consumed` column. This table is shared by five countries and has two columns, so the
