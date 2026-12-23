@@ -5237,8 +5237,8 @@ mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 The comment in =data_scheme.yml= said the two agreed; it was wrong.
 
 The script now imports the roster's formatter instead of holding a copy.  All 45,332 records match a
-roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster has 280 more people than
-this table, the same 280 as before the fix.  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
+roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster had 280 more people than
+this table, the same 280 as before the fix (until 2026-12-23, below: now none).  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
 
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 

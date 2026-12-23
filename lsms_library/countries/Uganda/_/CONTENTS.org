@@ -9460,11 +9460,13 @@ and left without an age because the age step takes the interview to be in the no
 =household_roster= now reads the interview year from GSEC1 (=year=) in these two waves, for this one
 step.  *Everybody else's age still uses the nominal year.*  In 2013-14 seven in ten households were
 interviewed in 2014, so an age worked out from a birth date can be a year low there.  Using the
-interview year for all is ruling 31(b), not decided.
+interview year for all is ruling 31(b), not decided.  In the other five waves with a birth date nobody born in the
+year of the interview is without a stated age.
 
 *Thirty more 2013-14 babies still have no age.*  They were born in 2014 in households whose GSEC1 date
-is in October to December 2013, so they were added to the roster at the second visit: 29 of the 30 are
-"New born" in =h2q6=.  GSEC1 keeps one date, the first contact's for these households.  The agricultural cover
+is in October to December 2013, so they must have joined the roster at a later visit: 29 of the 30 are
+"New born" in =h2q6=.  GSEC1 keeps one date, and a newborn from the next year shows that for these households it is
+not the last visit's.  The agricultural cover
 (=AGSEC1=, =year_v2=) dates a second visit in 2014 for 21 of the 30; for the other 9 no later visit is
 recorded.  Those are dates of the agricultural contacts, and this file says to keep the two apart ("What each
 household cover's date is the date of" above), so the ruling's "interview year" was not stretched to them.

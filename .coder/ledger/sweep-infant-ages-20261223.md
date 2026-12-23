@@ -53,6 +53,9 @@ The count put to the maintainer had 39 for Uganda 2013-14: everyone without an a
 absent for 9. They stay missing, as an open question for the maintainer. Three people the earlier count did not have are added: Togo 2021-22 2,
 Uganda 2011-12 1. 423 - 30 + 3 = 396.
 
+Uganda's other waves with a birth date were traced in the raw files (no stated age, born in GSEC1's year): 2009-10, 2010-11, 2015-16, 2018-19 and
+2019-20 have none. 2005-06 has no birth date.
+
 Not changed, noted: `age_handler` rounds up a person a day or two short of a birthday.
 
 ## §6 Pull request body
@@ -89,6 +92,10 @@ Their ages are still missing.
 - *Leave them missing (done here):* the household's recorded interview year is 2013.
 - *Serve 0 (recommended):* for 21 of the 30 the agriculture questionnaire records a visit in 2014, and fieldwork ran to October 2014, so all were
   under a year old. It needs a rule of its own, because their birth year is after the household's interview year.
+
+If it is approved, putting it in this pull request saves Uganda a second rebuild.
+
+**To confirm:** the 396 zeros carry no `Derivation` key, like every other age worked out from a birth date in these countries.
 
 **What rebuilds:** 227 of 575 country tables and 482 of 2,411 wave tables, in these nine countries only. Changing the shared `age_handler` would have
 rebuilt 278 and 910, and Ethiopia and Nigeria as well. The rule is one small function, so no logic is repeated.
