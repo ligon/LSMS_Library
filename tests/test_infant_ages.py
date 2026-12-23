@@ -15,7 +15,8 @@ import sys
 import pandas as pd
 import pytest
 
-from lsms_library import Country, derivations, local_tools
+from lsms_library import Country, local_tools
+from lsms_library.derivations import records_for
 from lsms_library.local_tools import infant_age
 from lsms_library.paths import countries_root, data_root
 
@@ -137,7 +138,7 @@ def test_the_babies_who_joined_later_and_nobody_like_them():
     served = module.household_roster(frame)
     assert [None if pd.isna(a) else int(a) for a in served['Age']] == [p[5] for p in people]
     assert served['Derivation'].eq(JOINED_LATER).fillna(False).tolist() == [p[6] for p in people]
-    record = derivations.records_for('Uganda', 'household_roster')[JOINED_LATER]
+    record = records_for('Uganda', 'household_roster')[JOINED_LATER]
     assert list(record.waves) == ['2013-14'] and module.KEY_JOINED_LATER == JOINED_LATER
     assert record.resolve('function').__name__ == 'joined_after_interview'
 
