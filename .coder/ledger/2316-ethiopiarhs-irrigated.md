@@ -136,7 +136,7 @@ Cold, private data roots, base `23ac02291` against `871050399`
 > **EthiopiaRHS 1994a: serve no `Irrigated`; `q21_7` is the intercrop
 > question (#2316)**
 >
-> Addresses #2316 (ruling B of 2026-12-23, relayed by the coordinator).
+> Resolves #2316 (ruling B of 2026-12-23, relayed by the coordinator).
 >
 > `1994a/_/data_info.yml` served `plot_features.Irrigated` from
 > `land1all.tab` `q21_7`. In the 1994a household questionnaire, Part II
