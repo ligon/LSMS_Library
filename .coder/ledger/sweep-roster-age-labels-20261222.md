@@ -70,8 +70,8 @@ The producer's age is not independent evidence about the birth dates: it is comp
 library now reads them as the producer does. **16,937 of the 33,160 dates are exactly 15 June**, a stand-in for an unknown day and month, so
 about half of these ages can still be a year off.
 
-`household_characteristics`, 2021-22: 1,433 of 6,566 households change. Among people counted before and after, 1,554 change age band. 307 babies
-are newly counted, and 14 one-year-olds no longer are: the rule counts a person who has not lived there six months only if under one. That
+`household_characteristics`, 2021-22: 1,433 of 6,566 households change. Among people counted before and after, 1,554 change age band. 306 babies
+are newly counted (the 307th has no answer on residence), and 14 one-year-olds no longer are: the rule counts a person who has not lived there six months only if under one. That
 gives 8 households a first counted member and removes the only one from 6. In those 6, nobody had lived there six months.
 
 ## §4 The other three
@@ -80,6 +80,8 @@ gives 8 households a first counted member and removes the only one from 6. In th
 | Niger 2011-12 | 18 (`95 ans & plus`) | 95, a lower bound | 18 |
 | Cambodia 2019-20 | 109 (`Less than one year of age`) | 0 | 109 babies left out |
 | Timor-Leste 2007-08 | 736 (`Less than 1 year`) and 1 (`98 years and more`) | 0; 98, a lower bound | 721 |
+
+In Niger 2011-12 one household enters `household_characteristics`: its only member is one of the 18.
 
 Every age in these three source files is now served, value for value (`tests/test_roster_age_labels.py`).
 
@@ -90,11 +92,11 @@ Cold builds of every table of the three countries, base `550240a8d` (development
 - Members counted in `household_characteristics`: Cambodia 6,239 to 6,348; Timor-Leste 2007-08 24,263 to 25,000; Niger 2011-12 24,930 to 24,948;
   Niger 2021-22 37,259 to 37,551.
 - None of the three has a `nutrition` table. `people_last7days` reads the source itself and is frame-equal, so Niger 2021-22 `working_age` (six and
-  over) now disagrees with the roster for 552 people (546 flagged under six, 6 the reverse). The table still has no row for the 307 babies. Not changed here.
+  over) now disagrees with the roster for 552 people (546 flagged under six, 6 the reverse). The table still has no row for the 307 babies. Fixed later: `sweep-niger-working-age-20261222.md`.
 - Built and probed at `5dc8fee39`; later commits change only `CONTENTS.org`, tests and ledgers.
 - Hashes: 47 of 575 country tables (Niger 26, Cambodia 12, Timor-Leste 9), 73 of 2,411 wave tables (52, 12, 9), 0 of 48 build
   fingerprints, 0 of 38 import fingerprints.
-- Each fix reverted alone fails its own tests: Niger 2021-22 4, Niger 2011-12 2, Cambodia ages 2, Timor-Leste 2, the attendance check 3. Shifting
+- Each fix reverted alone fails its own tests: Niger 2021-22 5, Niger 2011-12 2, Cambodia ages 2, Timor-Leste 2, the attendance check 3. Shifting
   the month map by one month fails 3.
 
 ## §6 Drafts for the maintainer (not posted)
