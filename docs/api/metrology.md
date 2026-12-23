@@ -52,8 +52,15 @@ sources, incomplete keys and sale provenance when available. The argument
 The flag `validate_non_donors=True` admits flagged reports from either
 role for holdout checks. Only purchases contribute to tuning.
 Joint fits match whole numeric identifiers across integer and floating
-columns. Text labels retain their spelling. Use consistent identifier
-types in both sources or give explicit dependency groups.
+columns. Text labels retain their spelling. With default groups, a numeric
+household ID and a text ID that would become the same label in one country
+raise an error, even on a flagged unsold harvest. Use consistent types in
+both sources or give explicit dependency groups.
+
+If `good` or `form` is missing, the sale has no matched package. An
+unmatched litre sale can stay in the crop table for a kilogram fit.
+Its report retains `Unit_sold` and `u_source`, and its holdout flag
+still applies. A matched litre package requires a litre target.
 
 `sale_gap` defaults to `"separate"` with sales. Use `"constant"` or one
 `(space, time)` penalty pair to estimate a gap. The grid in `penalties`

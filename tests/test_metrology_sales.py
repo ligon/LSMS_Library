@@ -534,6 +534,65 @@ def test_joint_preserves_text_ids_and_rejects_ambiguous_labels():
         _joint(food, sales.rename(index={"01": "1"}, level="i"))
 
 
+def test_flagged_unsold_harvest_checks_raw_ids_against_buyers():
+    food = _food([("A", "I", "1", "kg", 10.), ("A", "I", "2", "kg", 40.)])
+    sales = _sales([("A", "I", 3, "kg", 8.), ("A", "II", 1, "kg", 0.)])
+    sales.loc[sales.Value_sold.eq(0), "Quantity_sold"] = 0.
+    mapping = _map(sales).assign(holdout=[False, True])
+    with pytest.raises(ValueError, match="Distinct i IDs"):
+        _joint(food, sales, mapping=mapping)
+    # The inactive harvest has no bearing on an unflagged split. Custom
+    # groups can also disambiguate, or intentionally link, the households.
+    assert _prices(_joint(food, sales)).loc[("A", "retail"), "price"] == pytest.approx(20.)
+    groups = pd.Series(["x", "y"], index=food.index)
+    for label, expected in [("z", 20.), ("x", 40.)]:
+        match = mapping.assign(group=["w", label])
+        fit = _joint(food, sales, mapping=match, groups=groups)
+        assert _prices(fit).loc[("A", "retail"), "price"] == pytest.approx(expected)
+
+
+def test_unsold_holdout_preserves_large_integer_with_a_missing_harvest_id():
+    first = 2**53
+    food = _food([("A", "I", first, "kg", 10.), ("A", "I", first + 1, "kg", 40.)])
+    sales = _sales([("A", "I", first, "kg", 8.), ("A", "II", first + 1, "kg", 0.),
+                    ("A", "II", first + 2, "kg", 0.)])
+    sales.index = sales.index.set_codes([0, 1, -1], level="i")
+    sales.loc[sales.Value_sold.eq(0), "Quantity_sold"] = 0.
+    mapping = _map(sales).assign(holdout=[False, True, True])
+    fit = _joint(food, sales, mapping=mapping)
+    assert _prices(fit).loc[("A", "retail"), "price"] == pytest.approx(10.)
+    assert _choice(fit)["sales"] == 1
+
+
+@pytest.mark.parametrize("missing", ["good", "form"])
+@pytest.mark.parametrize("dimension", ["scalar", "aligned", "automatic"])
+def test_unmatched_litre_sale_cannot_block_another_goods_mass_fit(missing, dimension):
+    food = _food([("A", "I", 1, "kg", 10.), ("A", "I", 2, "kg", 40.)])
+    sales = _sales([("A", "I", 3, "kg", 8.), ("A", "I", 1, "L", 3.)])
+    mapping = _map(sales)
+    unit = "kg" if dimension == "scalar" else None
+    if dimension == "aligned":
+        unit = pd.Series("kg", index=food.index)
+        mapping["unit"] = "kg"
+    if dimension != "automatic":
+        with pytest.raises(ValueError, match="Incompatible dimensions"):
+            _joint(food, sales, unit=unit, mapping=mapping)
+    mapping.iloc[1, mapping.columns.get_loc(missing)] = None
+    fit = _joint(food, sales, "constant", unit=unit, mapping=mapping)
+    assert fit.manifest["options"]["observations"] == 3
+    assert _choice(fit)["sales"] == 1
+    assert _prices(fit).loc[("A", "retail"), "price"] == pytest.approx(20.)
+    role = fit.measurements("crop_production", role="sale")
+    assert role.Unit_sold.tolist() == ["kg", "L"]
+    assert role.u_source.tolist() == ["recorded", "recorded"]
+    assert pd.isna(role.native_unit.iloc[1])
+    assert role.evaluation.tolist() == ["in_fit", "unknown"]
+    # Eligibility for estimation and membership of a holdout are separate.
+    held = _joint(food, sales, unit=unit, mapping=mapping.assign(holdout=[False, True]))
+    buyer = held.measurements("food_acquired", role="acquisition")
+    assert buyer.evaluation.tolist() == ["held_out", "in_fit"]
+
+
 def test_stack_preserves_household_ids_above_double_precision():
     food = _food([("A", "I", 2**53, "kg", 10.), ("A", "I", 2**53 + 1, "kg", 15.)])
     sales = _sales([("A", "I", 1.5, "kg", 5.)])

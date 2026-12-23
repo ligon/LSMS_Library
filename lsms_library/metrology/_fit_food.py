@@ -333,6 +333,26 @@ def _mapped_units(work, reported, mapped):
     return target.where(original.notna()).array
 
 
+def _harvest_holdouts(sales, mapping, country):
+    """Keep flagged household keys raw until they can be checked against buyers."""
+    from . import _fit_sales as crop
+
+    groups = crop._groups(sales, country, mapping.group) if "group" in mapping else None
+    if "holdout" not in mapping:
+        return None
+    mask = _aligned(mapping.holdout, sales.index, "holdout", boolean=True)
+    if groups is not None:
+        return pd.DataFrame({"group": groups[mask]})
+    # Missing household keys cannot identify a group. Remove them before
+    # to_frame can promote large integer identifiers to floating point.
+    idx = sales.index
+    known = idx.codes[idx.names.index("i")] >= 0
+    keys = idx[mask & known].to_frame(index=False)
+    if "country" not in keys:
+        keys["country"] = country
+    return keys[["country", "i"]].dropna().astype(object)
+
+
 def _sales(sales, mapping, *, country, currency, period, unit, custom_groups):
     """Use the same sale role as CD, with a deliberate match to purchase units."""
     from . import _fit_sales as crop
@@ -370,11 +390,7 @@ def _sales(sales, mapping, *, country, currency, period, unit, custom_groups):
     rows, money, pos, _, country, incomplete = crop._sale_rows(data, country, currency)
     # As in crop CD, a flag on a harvest record also holds the household
     # out. Its purchases and sales may be on entirely different rows.
-    groups = crop._groups(sales, country, mapping.get("group"), joint=True)
-    flagged = set()
-    if "holdout" in mapping:
-        mask = _aligned(mapping.holdout, sales.index, "holdout", boolean=True)
-        flagged = set(groups[mask])
+    flagged = _harvest_holdouts(sales, mapping, country)
     if "eligible" in mapping:
         _aligned(mapping.eligible, sales.index, "eligible", boolean=True)
     mapping = mapping.iloc[pos]
@@ -387,7 +403,10 @@ def _sales(sales, mapping, *, country, currency, period, unit, custom_groups):
     requested["form"] = mapping.form.array
     requested["stage"] = "producer"
     requested["currency"] = money
-    requested["u"] = _mapped_units(work, reported, mapping.u)
+    # A package has no target without an item and form match. Keep the
+    # original sale unit and its provenance on the report in either case.
+    matched = mapping.good.notna() & mapping.form.notna()
+    requested["u"] = _mapped_units(work, reported, mapping.u.where(matched))
     if isinstance(unit, pd.Series):
         requested["unit"] = mapping.unit.array
     usable = reported.valid & ~reported.blocked & ~reported.conflict
@@ -424,14 +443,28 @@ def _stack(sources, market, hierarchy, flagged):
     keys = pd.concat(ids, ignore_index=True)
     requested = pd.concat([src.requested for src in sources.values()], ignore_index=True)
     requested["market"] = _identifiers(keys, market, joint=len(sources) > 1)
-    if "group" in sources["food_acquired", "acquisition"].controls:
-        group = pd.concat([src.controls.group for src in sources.values()], ignore_index=True)
-    else:
-        homes = _identifiers(keys, "i", joint=len(sources) > 1)
-        group = keys.country.str.len().astype("string") + ":" + keys.country + homes
-    flags = pd.concat([src.controls.held for src in sources.values()], ignore_index=True)
-    held = group.isin(flagged.union(group[flags]))
+    group, held = _dependency_groups(sources, keys, flagged)
     return keys, requested, pd.concat(amounts, ignore_index=True), group, held
+
+
+def _dependency_groups(sources, keys, flagged):
+    """Identify groups once across all reports and any flagged harvests."""
+    if "group" in sources["food_acquired", "acquisition"].controls:
+        ids = pd.concat([src.controls[["group"]] for src in sources.values()], ignore_index=True)
+    else:
+        ids = keys[["country", "i"]]
+    # Include unsold harvests in the ID collision check only when flagged.
+    if flagged is not None and not flagged.empty:
+        ids = pd.concat([ids, flagged], ignore_index=True)
+    if "group" in ids:
+        group = ids.group
+    else:
+        homes = _identifiers(ids, "i", joint=len(sources) > 1)
+        group = ids.country.str.len().astype("string") + ":" + ids.country + homes
+    excluded = set(group.iloc[len(keys):])
+    group = group.iloc[:len(keys)]
+    flags = pd.concat([src.controls.held for src in sources.values()], ignore_index=True)
+    return group, group.isin(excluded.union(group[flags]))
 
 
 def _admission(src, held, *, sale, validate_non_donors):
@@ -471,7 +504,7 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     sources = {("food_acquired", "acquisition"): buyers}
     if not isinstance(validate_non_donors, bool):
         raise TypeError("validate_non_donors must be True or False")
-    flagged = set()
+    flagged = None
     joint = sales is not None
     if joint:
         if not isinstance(stage, str) or stage != "retail":
