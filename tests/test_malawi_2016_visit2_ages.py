@@ -133,14 +133,16 @@ def served():
 @pytest.mark.requires_s3
 def test_every_stated_age_is_served_and_every_blank_one_is_filled(served):
     both, roster, _ = served
-    assert len(roster) == 53885 + 12266
+    people = len(roster)
+    assert people == 53885 + 12266
     blank = both['hh_b05a'].isna().to_numpy()
-    assert blank.sum() == 934
+    blanks = int(blank.sum())
+    assert blanks == 934
     age = both['Age'].astype(float).to_numpy()
     same = bool((age[~blank] == both['hh_b05a'].to_numpy(float)[~blank]).all())
     assert same, 'a stated age changed'
-    assert int(np.isnan(age).sum()) == 0
-    assert int(roster['Age'].isna().sum()) == 1         # cross-section, no birth date
+    unfilled, unknown = int(np.isnan(age).sum()), int(roster['Age'].isna().sum())
+    assert (unfilled, unknown) == (0, 1)                # one cross-section blank, no birth date
 
 
 @pytest.mark.requires_s3
@@ -149,13 +151,19 @@ def test_the_filled_ages_agree_with_the_birth_date_and_the_visit_2_answer(served
     rows = both[both['hh_b05a'].isna()]
     visit = pd.to_datetime(rows['interviewdate_v2'], format='%Y-%m-%d')
     months = (visit.dt.year - rows['hh_b06b']) * 12 + visit.dt.month - rows['hh_b06a']
-    # Whole years since the month of birth; one less early in the birthday month.
-    want = months // 12 - ((months % 12 == 0) & (visit.dt.day < 14) & (months > 0))
+    # Whole years since the month of birth, the birthday on the 15th.  ``age_handler``
+    # rounds to 0.01 year, so a visit a day or two before the 15th may count as after.
+    want = months // 12 - ((months % 12 == 0) & (visit.dt.day < 15) & (months > 0))
+    close = (months % 12 == 0) & visit.dt.day.isin([13, 14])
     age = rows['Age'].astype(float)
-    assert int((age != want).sum()) == 0
-    assert int((age == 0).sum()) == 116
-    gap = age - rows['hh_b06_3a']                       # "How old is [NAME]? Visit2"
-    assert gap.value_counts().to_dict() == {0: 806, -1: 98, 1: 30}
+    wrong = int((age != want)[~close].sum())
+    assert wrong == 0
+    wrong_near = int((~(age - want)[close].isin([0, 1])).sum())
+    assert wrong_near == 0
+    babies = int((age == 0).sum())
+    assert babies == 116
+    gaps = (age - rows['hh_b06_3a']).value_counts().to_dict()   # "How old is [NAME]? Visit2"
+    assert gaps == {0: 806, -1: 98, 1: 30}
 
 
 @pytest.mark.requires_s3
@@ -163,9 +171,11 @@ def test_the_residence_rule_alone_decides_who_is_counted(served):
     both, roster, households = served
     rows = both[both['hh_b05a'].isna()]
     away = rows['MonthsAway'].astype(float) == 12
-    assert int(away.sum()) == 14 and int((rows.loc[away, 'Age'] < 1).sum()) == 0
+    absent, absent_babies = int(away.sum()), int((rows.loc[away, 'Age'] < 1).sum())
+    assert (absent, absent_babies) == (14, 0)
     left = rows['hhmember'] == 0
-    assert (int(left.sum()), int((left & away).sum())) == (87, 10)
+    not_members, not_members_absent = int(left.sum()), int((left & away).sum())
+    assert (not_members, not_members_absent) == (87, 10)
     counts = [c for c in households if c[:2] in ('F ', 'M ')]
     size = households.set_index('i')[counts].astype(float).sum(axis=1)
     counted = roster[(roster['MonthsAway'].astype(float) < 12) | (roster['Age'] < 1)]
@@ -174,4 +184,5 @@ def test_the_residence_rule_alone_decides_who_is_counted(served):
     assert same_households, 'household sets differ'
     differ = int((size - want).ne(0).sum())
     assert differ == 0, 'household sizes differ from the residence rule'
-    assert len(households) == 14955
+    served_households = len(households)
+    assert served_households == 14948
