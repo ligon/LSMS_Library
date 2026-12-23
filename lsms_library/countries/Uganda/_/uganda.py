@@ -3796,6 +3796,72 @@ CROP_COLMAPS = {
 
 
 # ---------------------------------------------------------------------------
+# plantings  (GH #2293 -- the plot-crop roster: planted area and crop share)
+# ---------------------------------------------------------------------------
+#
+# One row per line of the plot-crop roster, AGSEC4A (visit A) and AGSEC4B
+# (visit B), harvested or not.  Q7 is the planted area of the whole PLOT, in
+# acres, repeated on every crop of the plot ("answer should not vary across
+# crops on the same plot"); Q8 is the plot's stand; Q9 is the crop's percent
+# of the plot.  All three are served as recorded: nothing is multiplied,
+# renormalised or filled.  `season` is the visit (CROP_VISIT_REFERENCE).
+PLANTING_COLMAPS = {
+    wave: {'A': dict(hhid='hhid', parcel='parcelID', plot='pltid', crop='cropID',
+                     area='s4aq07', stand='s4aq08', share='s4aq09'),
+           'B': dict(hhid='hhid', parcel='parcelID', plot='pltid', crop='cropID',
+                     area='s4bq07', stand='s4bq08', share='s4bq09')}
+    for wave in ('2018-19', '2019-20')}
+
+#: Q8 "What type of crop stand was on the plot?"
+_PLANTING_STAND = {1: False, 2: True}
+
+
+def plantings_for_wave(t, rosters, colmap):
+    """Build ``plantings`` for one wave.
+
+    ``rosters`` and ``colmap`` are keyed by visit, ``'A'`` / ``'B'``: the raw
+    AGSEC4A / AGSEC4B frames, read with ``convert_categoricals=False``, and
+    ``PLANTING_COLMAPS[t]``.  ``production_obs`` holds the crop code, because
+    two codes can share one crop label on a plot (Coffee).  A line that cannot
+    be keyed, a code outside its list or a repeated line stops the build;
+    messages give counts only.
+    """
+    crop_map = _crop_label_map()
+    pieces = []
+    for season, cm in colmap.items():
+        df = rosters[season]
+        where = f'plantings {t}/{season}'
+        column = {k: _require(df, name, where, k) for k, name in cm.items()}
+        hh = _format_agsec_hhid(column['hhid'], t)
+        parcel, plot = (column[k].apply(format_id) for k in ('parcel', 'plot'))
+        code = _to_int_code(column['crop'])
+        stand = pd.to_numeric(column['stand'], errors='coerce')
+        j = code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+        for what, bad in {
+                'a missing household, parcel or plot': hh.isna() | parcel.isna() | plot.isna(),
+                'a missing or unknown crop code': j.isna(),
+                'an unknown crop stand code':
+                    column['stand'].notna() & ~stand.isin(list(_PLANTING_STAND))}.items():
+            if bad.any():
+                raise ValueError(f'Uganda {where}: {int(bad.sum())} line(s) with {what}')
+        pieces.append(pd.DataFrame({
+            't': t, 'i': hh, 'plot_id': _plot_key(hh, parcel, plot), 'j': j,
+            'season': season,
+            'production_obs': 'reported:crop_code:' + code.astype('string'),
+            'PlotAreaPlanted': pd.to_numeric(column['area'], errors='coerce').astype('Float64'),
+            'AreaUnit': pd.Series('acres', index=df.index, dtype='string'),
+            'intercropped': stand.map(_PLANTING_STAND).astype('boolean'),
+            'percent_planted': pd.to_numeric(column['share'], errors='coerce').astype('Float64'),
+        }))
+    out = pd.concat(pieces, ignore_index=True).set_index(
+        ['t', 'i', 'plot_id', 'j', 'season', 'production_obs'])
+    repeated = int(out.index.duplicated().sum())
+    if repeated:
+        raise ValueError(f'Uganda plantings {t}: {repeated} repeated roster line(s)')
+    return out
+
+
+# ---------------------------------------------------------------------------
 # plot_inputs  (GAP 2 — item-level agricultural inputs)
 # ---------------------------------------------------------------------------
 #

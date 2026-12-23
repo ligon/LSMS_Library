@@ -1,0 +1,93 @@
+# Planted area by crop and visit (`plantings`)
+
+`plantings()` serves the planting roster: every crop a household listed on a plot
+at a visit, with the plot's planted area, its crop stand and the crop's share of
+the plot, as recorded (GH #2293). Crops with no harvest record are included.
+
+**The planted area belongs to the plot, not the crop.** It is repeated on every
+crop of the plot, so never sum it over crops. Take one value per plot and visit:
+
+```python
+import lsms_library as ll
+
+planted = ll.Country('Uganda').plantings()
+
+plot_visit = ['t', 'i', 'plot_id', 'season']
+plot_area = planted['PlotAreaPlanted'].groupby(plot_visit).first()   # acres
+
+# Total by wave and visit, without the few plots recorded at 50 acres or more.
+total = plot_area[plot_area < 50].groupby(['t', 'season']).sum()
+```
+
+| unweighted acres, plots under 50 acres | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
+|---|---|---|---|---|
+| one value per plot (`total`) | 4,114 | 3,722 | 4,291 | 4,828 |
+| summed over crops, which is wrong | 6,461 | 5,522 | 6,669 | 7,464 |
+
+## Which countries and waves
+
+| country | waves | source |
+|---|---|---|
+| Uganda | 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B), questions 7 to 9 |
+
+Uganda's earlier waves are not served here. A wave without rows was not left
+blank by the households, so do not fill it with zeros.
+
+## The table
+
+The index is `(t, v, i, plot_id, j, season, production_obs)`.
+
+* `season` is the visit. Visit A asks about the second season of the year before
+  (2017 for 2018-19, 2018 for 2019-20), and visit B about the first season of 2018
+  or 2019. Do not add the two visits to get land: the same land can be planted in
+  both.
+* `production_obs` holds the crop code, as `reported:crop_code:<n>`. It separates
+  varieties that share a label: two kinds of coffee on one plot are two rows with
+  `j = 'Coffee'`. `crop_production` has a level of the same name with other
+  contents, so join the two tables on `(t, i, plot_id, j, season)`.
+
+| column | what it holds |
+|---|---|
+| `PlotAreaPlanted` | the planted area of the whole plot at this visit, repeated on each of its crops |
+| `AreaUnit` | the unit of `PlotAreaPlanted`: `acres` |
+| `intercropped` | the plot's stand: `True` mixed, `False` pure, `NA` not recorded |
+| `percent_planted` | the crop's share of the plot, in percent |
+
+**These are acres.** `plot_features` serves `Area` in hectares, and its `AreaUnit`
+names the unit before conversion. To compare the two, multiply `PlotAreaPlanted` by
+0.404686. `plot_features` in Uganda describes parcels, which can hold several plots,
+and is about land the household holds or uses. `plantings` is about land under crops.
+
+## Shares
+
+A missing share is not a pure stand. Read the two columns together:
+
+| `intercropped` | `percent_planted` | meaning |
+|---|---|---|
+| `True` | a number | the crop's reported share of a mixed plot |
+| `True` | `NA` | a mixed plot whose share was not recorded |
+| `False` | `NA` | a pure stand. The questionnaire skips the share |
+| `False` | 100 | a pure stand on which 100 was recorded. Most pure stands of 2018-19 visit B |
+| `NA` | any | the stand was not recorded |
+
+The shares are not adjusted, and those of one plot need not add up to 100. Among the
+mixed plots of 2018-19 with every share recorded, they do on 1,804 of 1,875 in visit A
+and on 1,213 of 1,560 in visit B. `PlotAreaPlanted * percent_planted / 100` is
+therefore an estimate of a crop's area, and it needs your own choice for the pure
+stands without a share. The table does not serve it.
+
+## Checks
+
+The questionnaire says the area should not vary across the crops of a plot. In these
+two waves it never does. To list plots that disagree:
+
+```python
+answers = planted['PlotAreaPlanted'].groupby(plot_visit).nunique()
+disagree = answers[answers > 1]
+```
+
+A few areas in 2018-19 cannot be right, such as 2,017 and 2,018 acres. They are served
+as recorded. Reading the table raises a `QuantityImplausibleWarning` that names each
+plot whose area is more than 100 times the 90th percentile of its wave and visit,
+counting a plot once however many crops it has.
+`lsms_library.quantity_audit.quantity_reports(table='plantings')` returns the same list.

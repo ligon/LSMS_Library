@@ -622,6 +622,10 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # never pools labour sources.  Value is the sale's own amount (the only
     # use that records one).  Percent, a share of the harvest, is not screened.
     "crop_disposition": ("Quantity", "Quantity_kg", "Value"),
+    # GH #2293: a plot's planted area, repeated on each of its crops, counts
+    # once per plot and visit (_screen_cells).  Upper tail only: a small plot
+    # is ordinary.  percent_planted is a share and is not screened.
+    "plantings": ("PlotAreaPlanted",),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
     # the native unit instead, and no framework code reads AreaUnit, so
@@ -1208,6 +1212,21 @@ def _screen_cells(df: Any, column: str, *, table: str,
             name = ",".join(cols) or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
+    elif table == "plantings":
+        # GH #2293.  A plot's area is repeated on each of its crops, so it is
+        # judged, and counts towards the reference, once per plot and visit:
+        # on the first row holding that value.  A second, different value on
+        # the plot is judged too.  Visits and countries are never pooled.
+        for axis in ("country", "season"):
+            named[axis] = _axis(df, axis)
+        q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in ("country", "t", "season")
+                if named[axis] is not None}
+        plot = {axis: named[axis][0] for axis in ("country", "t", "season", "i", "plot")
+                if named[axis] is not None}
+        if "plot" in plot:
+            q = np.where(pd.DataFrame({**plot, "q": q}).duplicated(), np.nan, q)
+        rungs = [(",".join(keys) or "whole-frame", list(keys))]
     elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
         # native unit, country or recall occasion's scale.  No conversion or
@@ -2300,6 +2319,11 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
             "unit, else the same use; uses are never pooled; zeros never set "
             "the scale")
         source = "use's own question and its unit label"
+    elif report["table"] == "plantings":
+        comparison = (
+            "same country, wave and visit, each plot counted once; "
+            f"at least {report['min_cell']} positive areas; zeros never set the scale")
+        source = "plot's planted area on the crop roster and its unit"
     elif report["table"] == "market_prices":
         comparison = (
             f"same wave, unit and item where at least {report['min_cell']} such "

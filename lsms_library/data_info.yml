@@ -179,6 +179,10 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2293: one row per crop on the planting roster of a plot and visit,
+    # harvested or not.  `production_obs` separates varieties that share `j`.
+    # `v` is kept for crop_production's reason.
+    plantings: (t, v, i, plot_id, j, season, production_obs)
     # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
     # one row per source record and per USE asked of it.  `u` and `condition` are
     # columns, not levels: each use carries its own unit and state.  `use` is a closed
@@ -2758,6 +2762,38 @@ Columns:
         ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
         `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
         every valued row.
+  plantings:
+    # GH #2293; guide: docs/guide/plantings.md.
+    PlotAreaPlanted:
+      type: float
+      required: true
+      note: |
+        The planted area of the whole PLOT at this visit, in `AreaUnit`, as
+        recorded.  REPEATED on every crop of the plot, so never sum it over
+        crops: take one value per plot and visit.  An implausible value is
+        served and named by the quantity screen.  NA where not recorded.
+    AreaUnit:
+      type: str
+      required: true
+      note: |
+        The unit `PlotAreaPlanted` IS in (`acres` for Uganda; 1 acre =
+        0.404686 ha).  On `plot_features` the column of this name is the unit
+        before conversion, and `Area` is in hectares.
+    intercropped:
+      type: bool
+      optional: true
+      note: |
+        The plot's crop stand at this visit: True mixed, False pure, NA not
+        recorded.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot's area under this crop, as recorded and
+        never renormalised: a plot's answers need not sum to 100.  NA is no
+        answer.  On a pure stand the question is skipped, so `intercropped`
+        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        100 on most pure stands.
   plot_labor:
     Derivation:
       type: str
