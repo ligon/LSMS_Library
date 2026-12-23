@@ -1,4 +1,7 @@
-# Prior-Art Ledger: Tanzania short-rains year (issue 2284), options
+# Prior-Art Ledger: Tanzania short-rains year (issue 2284)
+
+§1-§6 are the options paper as it was put to the maintainer.  Ruled 2026-12-23: option (a),
+"yes, build season_year on both Tanzania tables".  §7 is the build and corrects §6.
 
 **Search tier used:** ripgrep + git (GitNexus not available on Savio).
 
@@ -89,3 +92,34 @@ are wholly NA; `long rains` and `annual` are NA; every other column is frame-equ
 - How many of the 8,098 and 6,581 rows belong to conflicting households.  The conflict
   counts are over all households in the raw files, not only those with a short-rains row.
 - Why the 4 crop households of 2008-09 have no code.
+
+## §7 The build (base `23ac02291`)
+**Rule.**  `tanzania_nps_plots.season_years` pools a release's answers per household (filter
+member where released, 3A, 3B, every plot line) and gives the year only where all agree.
+`add_season_year` fills short-rains rows only.  Both 2008-15 builders call
+`read_season_years` per release, so Refresh and Extended never share answers.  An answer
+that is not code 1 or 2, or a release with no answer, stops the build.
+`tanzania_nps_crops` imports the same functions.  The 2019-20 and 2020-21 scripts are
+untouched: their column is NA through the shared `COLUMNS`.
+
+**Prior art reused.**  `RoundSource`, `Member`, `_read` (pinned md5), the sealed-manifest check,
+the round-3 key correction, all from issue 2097.  `harvest_year` (issue 2230) for the declaration.
+
+**Not registered as a derivation.**  The value is the household's own answer, copied to its rows;
+no row is constructed.  A `Derivation` key would also have changed that column, which the
+brief excludes.  The blank-on-conflict rule is in `CONTENTS.org` and the column text.
+
+**Measured** (cold, n0022 and n0206, 2026-12-23).
+- 26 tables of Tanzania, base against head: 24 frame-equal, and `crop_production` (89,177 rows) and
+  `plot_features` (40,753) frame-equal once `season_year` is dropped.
+- Filled: 8,054 of 8,098 and 6,548 of 6,581 short-rains rows.  Blank on a conflict: 44 rows
+  and 33 rows.  By sample: `CONTENTS.org`.  No row is blank for want of an answer.
+- An independent recount from the raw files (no builder code) agrees on every row.
+- Hashes: the canonical `data_info.yml` edit alone moves 0 of 575 tables, 0 of 2,411 waves, 0 of 48
+  build fingerprints.  The branch moves 27 tables and 162 waves, all Tanzania, because
+  every `_/*.py` and `data_scheme.yml` of a country is in each of its hashes.
+- Warnings: the same count base and head, cold and warm, for all waves, 2019-20,
+  2020-21 and 2008-09; none names `season_year`.  `LSMS_READ_STRICT=1` passes for the two blank waves.
+
+**Correction to §6.**  The 4 crop households of 2008-09 do have answers: their 3A plots give both
+codes.  They are conflicts, and so is a fifth crop household whose 3A and 3B differ.
