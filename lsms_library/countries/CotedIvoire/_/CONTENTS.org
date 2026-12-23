@@ -2134,3 +2134,21 @@ variables share one code list in this file, checked). Reading =s16cq16b= as =Uni
 the follow-up (ledger question Q2210-11). A seeded 10% household holdout of the fit puts
 50.2% of 664 held-out borrowed sales within 1.25x, against 57.3% of 565 recorded ones
 (2021-22). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-22 -- 2018-19 person tables carry the roster's =pid= (GH #2295)
+
+=household_roster= serves a 2018-19 person as the composite (=grappe=, =menage=, =s01q00a=), built by
+=pid()= in =2018-19/_/mapping.py= (=1000001001=).  =individual_education= declared =numind= alone and
+=people_last7days.py= formatted =s01q00a= alone (=1=), so 0 of 61,116 and 0 of 60,617 rows met a
+roster member, although every household did.  The comment in =data_scheme.yml= said they agreed.
+
+Both now use the roster's formatter.  In this wave =numind= IS =s01q00a=: all 61,116 people link one to
+one, with the same sex on all 61,116 and an age or birth year that agrees on all but one.
+Every served row now matches a roster member; only =pid= moves.
+Pinned by =tests/test_gh2295_person_keys.py=.
+
+*The 86 members on whom =numind= differs from =membres__id= are 2021-22, not this wave.*  They are
+still not repaired.  The roster serves =membres__id=; =individual_education= serves =numind=, the only
+person number in that file.  Measured 2026-12-22: in each of the 86 households exactly one line is
+left over on each side, both are the head, sex agrees on 86 of 86 and age on 86 of 86.  So the link
+is recoverable (=numind= 1 with no =membres__id= 1 is the head), but it is a rule, not a rename.
