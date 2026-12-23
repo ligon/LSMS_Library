@@ -56,6 +56,12 @@ None blocking. Do not bypass integration checks or review requirements.
 | `metrology_panel.purchase_fields`, `_purchases`, `_tiya_predictions` and comparison tables | §§2–5. A synthetic panel with an inflated reconstructed bill keeps its known price and mass. The ten-good ERHS sample has 11,909 eligible purchases. In Niger the purchase screen removes 6,294 of 79,489, all from the earlier wave. Comparisons use the same 198 independent evaluation cells. |
 | Guide and API, including both CD methods and HCD | §§2–4. Strict API audit, 646 targeted tests and the separate Niger tiya market-weight test passed. The concurrent development merge at ff07199b9 touches the Niger configuration and leaves these fitter symbols unchanged. |
 
+For masked prices, `_splits` (§§2–5) separates the groups withheld from
+the observations scored. In the unbalanced-panel test a training-only
+metric buyer reports in two rounds. Keeping that buyer in a masked cell
+gave MAE 0.51561 against 0.54961 from explicitly holding each group out.
+The test now requires equality for every penalty pair.
+
 The current survey comparison supersedes the original Niger estimates in
 PR 2247. The stored market weights and household kg totals are evaluation
 material only. No sample data are committed.
