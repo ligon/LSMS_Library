@@ -986,6 +986,35 @@
       1
     ]
   },
+  "2018-19/_/labor.parquet": {
+    "columns": [
+      "DaysLastWeek",
+      "Derivation",
+      "Earnings",
+      "EarningsUnit",
+      "HoursLastWeek",
+      "WeeksPerMonth"
+    ],
+    "content_hash": "dfd684dcb25af7a139980559eab4f8b3b58eb580e4454b6a5f53909559d1389d",
+    "dtypes": {
+      "DaysLastWeek": "Int64",
+      "Derivation": "string",
+      "Earnings": "float64",
+      "EarningsUnit": "string",
+      "HoursLastWeek": "float64",
+      "WeeksPerMonth": "float64"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid",
+      "job"
+    ],
+    "shape": [
+      6706,
+      6
+    ]
+  },
   "2018-19/_/people_last7days.parquet": {
     "columns": [
       "SOB_work",
@@ -1055,7 +1084,7 @@
       "Derivation",
       "Earnings"
     ],
-    "content_hash": "e3a3b41a47a5056f1c0a699a64db1bb6aa3a66c44ba681b9b043d1537b8707da",
+    "content_hash": "89593150108e32f5c7df57dee4f153f8042c3765d33f1d7745f37aad23463741",
     "dtypes": {
       "Derivation": "string",
       "Earnings": "float64"
@@ -1064,7 +1093,7 @@
       "i"
     ],
     "shape": [
-      2065,
+      2879,
       2
     ]
   },
@@ -1133,6 +1162,35 @@
     "shape": [
       3098,
       1
+    ]
+  },
+  "2019-20/_/labor.parquet": {
+    "columns": [
+      "DaysLastWeek",
+      "Derivation",
+      "Earnings",
+      "EarningsUnit",
+      "HoursLastWeek",
+      "WeeksPerMonth"
+    ],
+    "content_hash": "e0a1c4362fab3936942d6ebeee93cc10406503a29ae036fe4210e15ddf33bfc3",
+    "dtypes": {
+      "DaysLastWeek": "Int64",
+      "Derivation": "string",
+      "Earnings": "float64",
+      "EarningsUnit": "string",
+      "HoursLastWeek": "float64",
+      "WeeksPerMonth": "float64"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid",
+      "job"
+    ],
+    "shape": [
+      7855,
+      6
     ]
   },
   "2019-20/_/people_last7days.parquet": {
@@ -1231,7 +1289,7 @@
       "Derivation",
       "Earnings"
     ],
-    "content_hash": "d9dfa1201f4c1e53de428e6f345428df34fa8f0313bd5b32a63dd2d1ca2a8506",
+    "content_hash": "9d11f0f3326bf7ed0ba45aae47e08727971d4c727dfa5b87422de68f12b5fbc0",
     "dtypes": {
       "Derivation": "string",
       "Earnings": "float64"
@@ -1241,7 +1299,7 @@
       "i"
     ],
     "shape": [
-      20905,
+      21719,
       2
     ]
   },
@@ -1585,7 +1643,7 @@
     "columns": [
       "income"
     ],
-    "content_hash": "960a7bedafa71fffa5af1fbff54223153764ddf9c54cf5ccba92255082865fbb",
+    "content_hash": "40675ee8c4b0663d5f775019a9c7fec492ffaac27e13262a47dff977b18cbc44",
     "dtypes": {
       "income": "float64"
     },
@@ -1594,7 +1652,7 @@
       "i"
     ],
     "shape": [
-      14740,
+      15375,
       1
     ]
   },
@@ -1615,6 +1673,35 @@
     "shape": [
       24362,
       2
+    ]
+  },
+  "var/labor.parquet": {
+    "columns": [
+      "DaysLastWeek",
+      "Derivation",
+      "Earnings",
+      "EarningsUnit",
+      "HoursLastWeek",
+      "WeeksPerMonth"
+    ],
+    "content_hash": "dc67ddb03661098ba00ebab89357e6ecf598a07cbe53c91db51bfa6c75703c87",
+    "dtypes": {
+      "DaysLastWeek": "Int64",
+      "Derivation": "string",
+      "Earnings": "float64",
+      "EarningsUnit": "string",
+      "HoursLastWeek": "float64",
+      "WeeksPerMonth": "float64"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "pid",
+      "job"
+    ],
+    "shape": [
+      14561,
+      6
     ]
   },
   "var/members_present_last7days.parquet": {

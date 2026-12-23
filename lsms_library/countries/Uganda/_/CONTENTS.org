@@ -8952,10 +8952,10 @@ Idiosyncrasies met on the way:
   1,764 gate-zero households had no member working for pay in the last 7
   days. The 301 reported households are valued from commission, in-kind or
   other pay, or from a second job. 51 of those 301 also have a set-rate
-  worker (67 members in all) whose pay is missing from the sum. A
-  rate-based estimate is under investigation (#2182 stage 2, ledger
-  =sweep-agw-uganda-followup-20261222=); nothing is served from the rates
-  today. Measured on held GSEC8 (step =agwu-b0c=, 2026-12-22).
+  worker (67 members in all) whose pay is missing from the sum. Measured on
+  held GSEC8 (step =agwu-b0c=, 2026-12-22). Since stage 2 (next section) the
+  set-rate pay is estimated from the rate: 814 of the 999 are served and 48
+  of the 301 rise.
 - Some gate-zero households have a roster member of module age who is absent
   from GSEC8. The gate reads the members GSEC8 holds (ruled 2026-12-21 on Q2:
   kept). Counting only the absentees GSEC2 calls a usual or regular member
@@ -8979,10 +8979,156 @@ them):
 | 2019-20 | 3,064 |      301 |          4 |                     1,764 |                 999 |
 
 Every dropped household was served 0 before; no reported value moves (the sum
-is taken in the old order, so it is the same float). =income= does not move:
-it already dropped a household whose total was 0. Measurements, the hash probe
+is taken in the old order, so it is the same float). =income= did not move
+then: it already dropped a household whose total was 0. The 2019-20 row is
+P3's; since stage 2 it reads reported 253, estimated 862, gate-zero 1,764,
+dropped 185, and 2019-20 =income= moves (next section). Measurements, the hash probe
 and the tests are in =.coder/ledger/sweep-agw-uganda-20261221.md=; tests in
 =tests/test_gh2182_uganda_earnings_gate.py=.
+
+* earnings stage 2: the 2019-20 set-rate employees (GH #2182, 2026-12-22)
+
+Ruled 2026-12-22 (B1-B7 of ledger =sweep-agw-uganda-followup-20261222=). In
+2019-20 an employee paid a set rate (Q22 = 1, =s8q77= 1 or 2) was asked the
+rate and its period instead of last month's earnings (previous section). That
+pay is now estimated, under =Uganda::earnings::set-rate-estimate=:
+
+| period (=s8q31c=) | last month's pay                                          |
+|-------------------+-----------------------------------------------------------|
+| 4 Month           | the rate                                                  |
+| 3 Week            | rate x Q30B                                               |
+| 2 Day             | rate x days with hours last week (Q36A-G above 0) x Q30B |
+| 1 Hour, 96 Other  | not valued                                                |
+
+Q30B (=s8q30b=, "During the last 12 months, for how many weeks per month did
+[NAME] work?", 1-4 in the file, median 4) is used as recorded (B2), not
+52/12. Also not valued: a rate not above 0, a Day rate with no hours last
+week, and a Week or Day rate whose Q30B is blank or 0. An estimate is never 0,
+and a recorded =s8q78= wins over it (no 2019-20 set-rate member has one).
+Second jobs are not estimated (B7). Code: =uganda.SET_RATE_SOURCES=,
+=derive_set_rate_earnings=, =set_rate_members=, =earnings_household_rule=;
+tests =tests/test_gh2182_uganda_earnings_set_rate.py=.
+
+Idiosyncrasies relied on:
+- Q30 / Q30B are asked of Q22 = 1 only (1,399 members in 2019-20, 1,268 in
+  2018-19), so every set-rate member has them. Q30B is in the release but not
+  on the paper form's column list.
+- The daily hour grid Q36A-G is labelled Monday ... Sunday in 2019-20 and
+  Sunday ... Saturday in 2018-19. Both are the last 7 days, so only the number
+  of days with hours is read, never a weekday. Every main-job holder has all
+  seven cells or none in 2019-20; in 2018-19 one row has 2 and one has 3.
+- =s8q31c= codes Other 96 and =s8q45c= codes Other 5 (the form prints 96).
+  Each decodes by its own labels (=uganda.PAY_PERIODS=); a code outside them
+  is refused.
+
+Members (2019-20, 1,120 set-rate): valued 1,081 (Month 630, Day 390, Week
+61); not valued 39 (Other 14, a Day rate with no hours last week 13, Hour 11,
+the monthly rate of 0 1). Large and tiny rates are valued as recorded (B3,
+B4): 3 Day rates of 100,000 UGX or more and 8 of 50,000 or more, a Day rate
+of 1, a Day rate of 500 and a Week rate of 7.
+
+Households, 2019-20:
+
+|                                       | P3    | stage 2 |
+|---------------------------------------+-------+---------|
+| reported                              |   301 |     253 |
+| estimated (reported part + estimates) |     - |     862 |
+| gate-zero                             | 1,764 |   1,764 |
+| dropped                               |   999 |     185 |
+| served                                | 2,065 |   2,879 |
+
+Of the 862, 814 were dropped before (776 with every set-rate job valued, 38
+partial), and their estimates sum to 378,186,218 UGX (median 245,500). The
+other 48 were served at their reported amount and rise by 14,182,000 UGX in
+all; the reported part of each is unchanged. The 185 still dropped are 106
+whose only routed worker is a set-rate second job (B7), 55 with no routed
+member, and 24 whose set-rate main jobs all go unvalued (Other 9, Hour 7, a
+Day rate with no hours last week 8).
+
+A sum that still omits a set-rate job is served under
+=Uganda::earnings::partial-sum= (B5): 48 households, 42 of them beside the
+estimate key and 6 reported ones (3 with a set-rate main job the estimate
+does not reach, 3 with a set-rate second job). Only the routing gap is keyed.
+An ordinary blank (Q77 = 3, 4 or 96 with Q78 left blank) is item nonresponse
+and would add 1 household. Ordinary partial sums of that kind are keyed in no
+wave: households with a reported amount and a routed job left blank number
+77 / 16 / 3 / 3 / 0 / 5 from 2009-10 to 2018-19, and 1 in 2019-20.
+
+=Derivation= on the 2,879 served 2019-20 rows: gate-zero 1,764,
+set-rate-estimate 820, partial-sum+set-rate-estimate 42, partial-sum 6, none
+247. No other wave moves: 2018-19 asked Q78 of its set-rate members, and it is
+not estimated.
+
+*Validation on 2018-19.* On the same form, 2018-19's set-rate members answered
+both the rate and Q78, so the construction is checked against Q78. Of the
+1,040 with a positive rate and a positive Q78, 1,005 are valued. Their ratio
+to Q78 has median 1.000, 78.0% are within x1.25 and 91.3% within x2, and the
+aggregate ratio is 1.41. On the Day and Week rows (368): median 0.933, 47.6%
+within x1.25 and 79.3% within x2. 563 of the 637 Month rows record Q78 equal
+to the rate, so Month validates no time construction. The aggregate's excess
+comes from 14 valued Day and Week rows whose Q78 repeats the rate (a daily
+or weekly rate entered as the month's pay). Without them the aggregate is
+0.988, or 0.964 for Day and Week alone. Households, treating 2018-19 as if it
+were routed like 2019-20: 860 affected, 835 valued, median ratio 1.000, 79.3%
+within x1.25 and 92.5% within x2.
+
+*=income= moves in 2019-20.* =_/income.py= adds =var/earnings= to
+enterprise income, so the households earnings newly serves gain an income row
+or a larger one. Measured cold (base =62ab9ce84=): 2019-20 =income= goes
+from 1,124 to 1,759 rows, measured household by household. 635 households
+are new: all are newly served in =earnings= and had no =income= row before.
+227 rise: 179 newly served in =earnings= that had an =income= row (their
+enterprise income), and the 48 raised. Nothing falls, and each household's
+=income= rises by exactly its =earnings= rise: 392,368,218 UGX in all, the
+estimates (378,186,218 + 14,182,000). Every other wave is frame-equal. =income= carries no =Derivation= column, so its rows do not show
+which part of the sum is estimated; read =earnings= for that.
+
+* labor: the recorded pay terms and last-week hours, per job (GH #2182, B1, 2026-12-22)
+
+Ruled B1 "both": beside the estimate, the terms it is built from are served
+as recorded, one row per person and job, at =(t, i, pid, job)= (=job= is
+=main= or =secondary=). =v= is joined from =sample()= at API time. Waves
+2018-19 and 2019-20, from =GSEC8= (=Data/GSEC8.dta=, =Data/HH/gsec8.dta=), by
+=uganda.labor_for_wave= (=PAY_TERMS_SOURCES=):
+
+| column        | main job                                         | 2019-20 second job |
+|---------------+--------------------------------------------------+--------------------|
+| =Earnings=      | the set rate =s8q31a=                            | =s8q45b=             |
+| =EarningsUnit=  | =s8q31c= decoded: Hour, Day, Week, Month, Other  | =s8q45c= decoded     |
+| =WeeksPerMonth= | =s8q30b= (Q30B)                                  | NA                 |
+| =HoursLastWeek= | sum of Q36A-G                                    | NA                 |
+| =DaysLastWeek=  | Q36A-G cells above 0                             | NA                 |
+| =Derivation=    | =Uganda::labor::last-week-hours= where hours are | NA                 |
+
+*Why this name and grain.* GhanaLSS =labor= is the corpus's one person-by-job
+table that serves a pay amount with its time unit (=Earnings=, =EarningsUnit=,
+GLSS Section 5 "How much money? How often?"), so the same names say the same
+thing here: an amount per unit, not a month's pay. Divergence, stated:
+GhanaLSS =labor= is the 12-month labour table and deliberately carries no
+7-day quantity (GhanaLSS CONTENTS.org, 2026-09-16). This one carries
+last-week hours because ruling B1 lists them as pay terms, under names that
+say so (=HoursLastWeek=, =DaysLastWeek=, never =HoursPerWeek=). India
+=employment= (=Cash_per_day=) is the other precedent and was not followed: it
+fixes the unit in the name. The canonical =data_info.yml= declares only the
+optional =labor= =Derivation= column; GhanaLSS =labor= is frame-equal.
+
+Rows: every main-job holder with a recorded term (a rate, a period, Q30B or an
+hour cell); the hour grid is asked of every main job, so this is the
+main-job holders, not only employees. In 2019-20 also every second job with a
+recorded rate or period. 2018-19: 6,706 main rows, 1,058 with a rate (Month
+657, Day 328, Week 46, Other 24, Hour 10), 6,705 with hours. 2019-20: 7,687
+main and 168 second-job rows, 1,283 with a rate (Month 658, Day 518, Week 74,
+Other 21, Hour 17), 7,687 with hours. =HoursLastWeek= is 0 on 511 and 842
+rows: a recorded week with no hours. The 2019-20 estimate recomputed from
+=labor= alone equals all 1,081 member estimates.
+
+Not served:
+- the 2018-19 second-job =s8q45b= / =s8q45c=. The 2018-19 form prints the
+  2019-20 set-rate question, but the release's labels read "estimated value
+  of payment received in kind" and "What period of time did the last cash
+  payment ... cover", and =s8q45b= is recorded for every =s8q79= code
+  (commission, in kind and other included), so it is not the set rate;
+- second-job hours: Q43A-G ("OTHER JOBS") pools every job but the main one.
 
 * crop_production: harvest_year, the year the harvest ENDED (GH #2230, P10, 2026-12-21)
 

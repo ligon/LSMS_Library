@@ -46,6 +46,12 @@ KEY = "Testland::crop_production::sale-value-from-neighbours"
 #: a recorded Q7 = 0 served as 0 kg beside a positive value (a report, never
 #: an observation: the fit admits only a positive quantity and value).
 #:
+#: Tanzania's r1-short-sale-kg-hundredfold (issue 2097, S2-Q7 (a); listed by
+#: ruling 2026-12-22, so its 76 sales train the fit): an own-record
+#: correction.  Round 1's short-rains sale kilograms are divided by 100 only
+#: where the household's own sale, harvest and sale value make the division
+#: fit; nothing is taken from other households.
+#:
 #: Own evidence is not the same window: Mali's tree-sale-window and Niger's
 #: dry-season-sale-window are the seller's own answers whose quantity and
 #: value may cover different periods, and they train the fit (review of
@@ -80,6 +86,7 @@ REVIEWED_OWN_SALE_KEYS = frozenset({
     "Ethiopia::crop_production::birr-plus-decimal",
     "Ethiopia::crop_production::sale-quantity-in-sale-unit",
     "Ethiopia::crop_production::sect12-q7-zero-sold",
+    "Tanzania::crop_production::r1-short-sale-kg-hundredfold",
 })
 
 #: The columns the sale fit reads from a row.  A key touching any of them is

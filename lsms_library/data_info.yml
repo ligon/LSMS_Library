@@ -773,7 +773,9 @@ Columns:
       note: >-
         Plot area in hectares as measured by GPS, with no fallback to the
         farmer's estimate: NA where no reading was recorded or the country's
-        area screen rejects it, and a recorded zero stays zero. `Area` may fill
+        area screen rejects it, and a recorded zero stays zero (except in Niger,
+        whose screen rejects a 0; in ECVMA 2011-12 and 2014-15 a GPS 0 on a parcel
+        flagged measured is no reading, and `Area` takes the estimate; GH #2187). `Area` may fill
         a missing measurement from an estimate; this column never does, so a
         reported-versus-measured comparison can tell a missing reading from two
         that agree (GH #2101; Uganda first).
@@ -1392,7 +1394,17 @@ Columns:
         As under `food_acquired.Derivation`, the registry key for a constructed
         value. Uganda serves a household whose GSEC8 payment amounts are all
         blank 0 only through the paid-employment screen, under
-        `Uganda::earnings::gate-zero` (GH #2182).
+        `Uganda::earnings::gate-zero` (GH #2182).  Uganda 2019-20 also keys
+        `Uganda::earnings::set-rate-estimate` and
+        `Uganda::earnings::partial-sum` (GH #2182 stage 2).
+  labor:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. GhanaLSS constructs HoursPerWeek from days and hours a day;
+        Uganda sums the last 7 days' daily hours (GH #2182 stage 2).
   panel_ids:
     previous_i:
       type: str
@@ -1697,20 +1709,38 @@ Columns:
 
         DELIBERATELY NO `spellings:` BLOCK.  The per-country vocabularies are
         not yet harmonized -- Uganda reports the UNPS `A` / `B` seasons,
-        GhanaSPS reports `major` / `minor` / `annual` -- and
+        GhanaSPS reports `major` / `minor` / `annual`, Tanzania `long rains` /
+        `short rains` / `annual` -- and
         `diagnostics._check_declared_spellings` reads a `spellings` block as a
         CLOSED vocabulary, so declaring one now would grade `fail` on every
         real season value.  Same reasoning, verbatim, as the `u:` comment at
-        the top of this file.  Harmonizing the two vocabularies is a follow-up
+        the top of this file.  Harmonizing the vocabularies is a follow-up
         to GH #569; the LEVEL assembles across countries today, the VALUES do
         not yet compare.
 
+        `annual` is one value across countries: a record whose recall is the
+        past 12 months rather than one cropping season (GhanaSPS's tree crops;
+        Tanzania's tree-crop sections 6A / 6B and their sales 7A / 7B, ruling
+        S2-Q1, GH #2097).  Its window overlaps a season's, so a sum over
+        `season` (which `harvest_kg` takes for each plot-crop) may count one
+        harvest twice where a crop and plot carry both an `annual` and a
+        season's record (Tanzania: 2 to 135 plot-crops per wave).
+
         `unknown_season` is the sentinel for a country whose harvest module
-        records no season at all (every crop_production country except Uganda
-        and GhanaSPS).  It is a real value, never NA, for exactly the reason
+        records no season at all (every crop_production country except Uganda,
+        GhanaSPS and Tanzania).  It is a real value, never NA, for exactly the reason
         `condition` above gives: a null index key is silently dropped by the
         first groupby that touches it.  Applied at cross-country assembly by
         `Index Info > missing_level_sentinels`, not baked into any parquet.
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member of the harvest record, joined by `+` to
+        the sale record's where a sale is served on the row, e.g.
+        `2862/ag_sec_4a.dta+2862/ag_sec_5a.dta`.  Tanzania keeps the 2014-15
+        Refresh (2862) and Extended (3455) samples of NPS round 4 apart under
+        one `t` with it (GH #2097).
     Derivation:
       type: str
       optional: true
@@ -2119,6 +2149,21 @@ Columns:
         ambiguous one or one whose partner records no month, a tree-crop line
         (asked only a planting year) and Nigeria 2010-11 to 2015-16 (whose
         post-planting rosters ask it, not wired) are NA.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot the household reported planting to this crop,
+        in percent (1-100), as reported.  Never renormalised: on an
+        intercropped plot the crops' answers may sum past 100.  The answers
+        are not an exclusive division of the plot's area, so `Area` times
+        this is not the crop's area.  NA where the instrument does not ask
+        it.  Nigeria 2019Q1
+        and 2024Q1 (GH #2179, ruling @ligon 2026-12-21): the post-planting
+        roster's "Approximately what percent of [PLOT] is planted with
+        [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the post-harvest
+        annual line with the same (hhid, plotid, cropcode); tree lines,
+        Farm-level rows and a roster crop with no harvest line are not served.
     harvest_month:
       type: str
       optional: true
