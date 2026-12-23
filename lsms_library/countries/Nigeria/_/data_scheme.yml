@@ -640,6 +640,13 @@ Data Scheme:
       optional: true
     harvest_month: str
     intercropped: bool
+    # The post-planting roster's "Approximately what percent of [PLOT] is
+    # planted with [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the
+    # 2019Q1 / 2024Q1 annual lines, as reported and never renormalised (GH
+    # #2179, ruling 2026-12-21).  NA on tree lines, Farm-level rows and W1-W3.
+    percent_planted:
+      type: float
+      optional: true
     perennial: bool
     # SURVEY-REPORTED kilograms per ONE unit of this row's `u` -- the
     # GHS-Panel "Kg/L conversion factor" (`*_conv`), asked beside the
@@ -889,14 +896,17 @@ Data Scheme:
     # make.
     #
     # Stores REPORTED per-individual fields ONLY (no household rollups):
-    #   farm_work / SOB_work / wage_work   0/1 did farm / own-business /
-    #                                      wage work in the last 7 days
+    #   farm_work / SOB_work / wage_work   did farm / own-business / wage
+    #                                      work in the last 7 days (nullable
+    #                                      Boolean, GH #2184 / #2188; W5 from
+    #                                      the direct questions s4aq4,
+    #                                      s4aq10|11, s4aq6|8)
     #   farm_hrs / SB_hrs / wage_hrs       hours on each activity
     #   Industry                           harmonized industry of wage work
     #                                      (harmonize_industry Preferred
     #                                      Label; <NA> for non-wage-workers)
-    #   working_age                        0/1 working-age filter (s3q1 /
-    #                                      s4aq1)
+    #   working_age                        working-age filter, Boolean
+    #                                      (s3q1 / s4aq1)
     # `pid` matches household_roster's pid (raw indiv as string).  `v`
     # auto-joins from sample() at API time (people_last7days is NOT in
     # `_no_v_join`).  t is the round-quarter the labor module sits in
@@ -904,14 +914,14 @@ Data Scheme:
     # job-1/job-2 totals (no per-activity split) -> a coarse joblogic split;
     # W3-W5 have direct per-activity hours.
     index: (t, i, pid)
-    farm_work: float
-    SOB_work: float
-    wage_work: float
+    farm_work: bool
+    SOB_work: bool
+    wage_work: bool
     farm_hrs: float
     SB_hrs: float
     wage_hrs: float
     Industry: str
-    working_age: float
+    working_age: bool
     materialize: make
 
   community_prices:
