@@ -108,6 +108,11 @@ def test_niger_2021_22_an_unreadable_month_is_not_silent():
         hook(frame)
 
 
+def test_niger_2021_22_an_unreadable_month_stops_the_build(serve):
+    with pytest.raises(ValueError):
+        serve('Niger', '2021-22', _niger_2021(['Mars', 'Brumaire'], ['2012'] * 2))
+
+
 def _raw(path, **kwargs):
     return get_dataframe(str(countries_root() / path), convert_categoricals=False, **kwargs)
 

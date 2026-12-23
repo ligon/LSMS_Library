@@ -449,7 +449,7 @@ Cambodia 2019-20 LSMS+ has **no shocks-and-coping roster**. A full scan of
 every household section (5–20b) via variable labels found none. Note the
 section list above mislabels =hh_sec_13a/13b=: they are **migration** modules
 (internal + international labor migration: destination, ISCO occupation,
-earnings), NOT shocks.  (Its entries for sections 4 and 8 to 12 were wrong too; corrected 2026-12-22.)
+earnings), NOT shocks.  (Its entries for sections 3, 4, 7a and 8 to 12 were wrong too; corrected 2026-12-22.)
 The only shock-adjacent content is per-member illness/injury in the health
 module (not a household shock-type × coping roster). `shocks` is therefore not
 implementable. Tracked in GitHub issue #352.

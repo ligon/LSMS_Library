@@ -669,10 +669,11 @@ served completed age for 38,155 of 38,749 people (98.5%), against 62.1% before; 
   common (4,885).
 - =age_handler= divides days by 365.25 and rounds to two decimals, so 257 people one or two days short of
   a birthday are served as already past it.  For 242 of them the old age happened to be right.
-- One baby has a stand-in birth date after the visit and still has no age.
+- Two babies have a birth date after the visit.  One is a day late and rounds to 0; the other, four days
+  late, still has no age.
 
 =people_last7days.working_age= (age 6 and over) does not read the roster.  It still uses 2021 minus the
-birth year, so it disagrees with the served age for 552 people and is missing for 307 babies.
+birth year, so it disagrees with the served age for 552 people, and it has no row for 307 babies born in 2022.
 
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 

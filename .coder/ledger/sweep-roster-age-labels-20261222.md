@@ -28,11 +28,15 @@ complete and valid. The visit date is known for every household. "Exact" is the 
 | one year less, now exact | 173 | interviewed in 2021, born in November or December, birthday still to come |
 | same year, exact | 18,793 | only the fraction of a year is new |
 | same year, one too high before and after | 14 | same rounding |
-| gain an age | 307 | born in 2022; all are under one year |
+| gain an age | 306 | born in 2022, before the visit: all under one year |
+| gain an age | 1 | born in 2022, dated one day after the visit; rounds to 0. Group C, served 0 by luck |
 | still no age | 1 | born in 2022, stand-in date 15 June, visited on 11 June: group C |
 | **total** | **33,161** | nobody moves by more than one year; no one loses an age |
 
 The 5,589 stated ages do not move at all.
+
+An earlier survey note gave 13,915 too young, 161 too old, 306 gained and 2 left without an age. It read days / 365.25 without rounding and moved
+birth days 29 to 31 to the 15th. The table above uses calendar birthdays and the served values, and replaces it.
 
 Against the producer's `age` in `ehcvm_individu_ner2021.dta`:
 | | before | after |
@@ -68,7 +72,7 @@ about half of these ages can still be a year off.
 
 `household_characteristics`, 2021-22: 1,433 of 6,566 households change. Among people counted before and after, 1,554 change age band. 307 babies
 are newly counted, and 14 one-year-olds no longer are: the rule counts a person who has not lived there six months only if under one. That
-gives 8 households a first counted member and removes the only one from 6. In all 14, everyone else had lived there under six months.
+gives 8 households a first counted member and removes the only one from 6. In those 6, nobody had lived there six months.
 
 ## §4 The other three
 | wave | people served as missing before | now | households whose counts were short |
@@ -86,7 +90,8 @@ Cold builds of every table of the three countries, base `550240a8d` (development
 - Members counted in `household_characteristics`: Cambodia 6,239 to 6,348; Timor-Leste 2007-08 24,263 to 25,000; Niger 2011-12 24,930 to 24,948;
   Niger 2021-22 37,259 to 37,551.
 - None of the three has a `nutrition` table. `people_last7days` reads the source itself and is frame-equal, so Niger 2021-22 `working_age` (six and
-  over) now disagrees with the roster for 552 people and is missing for 307 babies. Not changed here.
+  over) now disagrees with the roster for 552 people (546 flagged under six, 6 the reverse). The table still has no row for the 307 babies. Not changed here.
+- Built and probed at `5dc8fee39`; later commits change only `CONTENTS.org`, tests and ledgers.
 - Hashes: 47 of 575 country tables (Niger 26, Cambodia 12, Timor-Leste 9), 73 of 2,411 wave tables (52, 12, 9), 0 of 48 build
   fingerprints, 0 of 38 import fingerprints.
 - Each fix reverted alone fails its own tests: Niger 2021-22 4, Niger 2011-12 2, Cambodia ages 2, Timor-Leste 2, the attendance check 3. Shifting
@@ -147,8 +152,9 @@ gave a birth date and no age. Against the survey team's own age, 62.1% of ages a
 - 13,873 people become one year older and 173 one year younger. Nobody moves by more than a year.
 - 242 of the 13,873 were right before and are now a year too old: they were a day or two short of a birthday, and the shared
   `age_handler` rounds that up.
-- 307 babies born in 2022 had no age and now have one. One still has none: the recorded birth date is after the visit.
-- 1,433 of 6,566 households change in `household_characteristics`.
+- 307 babies born in 2022 had no age and now have one. One still has none: the recorded birth date is four days after the visit.
+- 1,433 households change in `household_characteristics`. 8 enter it and 6 leave, all because a baby was the only member the residence rule
+  counts (6,564 households before, 6,566 now).
 - About half of these birth dates are exactly 15 June, a stand-in for an unknown day and month, so those ages can still be a year off.
 
 **Three other rosters lost ages that the file labels.** They were served as missing, and `household_characteristics` left the people out.
