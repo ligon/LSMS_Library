@@ -137,7 +137,10 @@ def test_the_refused_households_are_counted():
     assert report['carried_parcels_2015_16'] == 3
     assert report['left_na'] == {g: (2 if g == 'parent_shared' else 1)
                                  for g in ug.PLOT_CARRY_GATES}
+    # Unchanged parcels: household 1 has three (carried), 8 has two, 2-7 and 9 one each.
+    assert report['unchanged_parcels'] == 12 and report['unchanged_parcels_left_na'] == 9
     assert len(caught) == 1 and '8 of 9 households' in str(caught[0].message)
+    assert '9 of 12 unchanged parcels' in str(caught[0].message)
 
 
 def test_derive_from_inputs_is_the_served_area():
@@ -248,6 +251,20 @@ def test_nb_plots_without_farm_level_rows_is_the_row_count():
     out = nb_plots(pf)
     pd.testing.assert_frame_equal(out, pf.groupby(['t', 'i']).size().to_frame('Nb_plots'))
     assert out.attrs['farm_level_excluded'] == {'rows': 0, 'households_lost': 0}
+
+
+def test_nb_plots_farm_level_beside_seasons_and_missing_keys():
+    # GH #2097 counts a plot once over its seasons and a missing key once per row;
+    # GH #2126 leaves Farm-level rows out.  One frame needs both.
+    idx = pd.MultiIndex.from_tuples(
+        [('w', 'a', '1', 'long'), ('w', 'a', '1', 'short'), ('w', 'a', '2', 'long'),
+         ('w', 'a', None, 'long'), ('w', 'a', None, 'short'),
+         ('w', 'a', 'Farm-level', 'long'), ('w', 'a', 'Farm-level', 'short'),
+         ('w', 'b', 'Farm-level', 'long')], names=['t', 'i', 'plot_id', 'season'])
+    out = nb_plots(pd.DataFrame({'Area': 1.0}, index=idx))
+    assert out['Nb_plots'].to_dict() == {('w', 'a'): 4}
+    assert out['Nb_plots'].dtype == 'int64'
+    assert out.attrs['farm_level_excluded'] == {'rows': 3, 'households_lost': 1}
 
 
 def test_farm_size_sums_the_farm_level_area():

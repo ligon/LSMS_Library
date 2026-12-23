@@ -2276,8 +2276,8 @@ def unchanged_household_carry(served, current, read_links, read_parent):
     other column NA, and ``Derivation`` the registry key.  The household's own
     unchanged parcels keep their rows with ``Area`` NA, so the total is counted
     once.  ``attrs['unchanged_household_carry']`` counts every household with
-    an unchanged parcel by its gate, and an :class:`UnchangedCarryWarning` says
-    how many stay NA.  With no unchanged parcel, *served* is returned as it is.
+    an unchanged parcel by its gate, and the unchanged parcels whose household
+    carries nothing; an :class:`UnchangedCarryWarning` says both.  With no unchanged parcel, *served* is returned as it is.
     """
     parcels, gates = _unchanged_carry(current, read_links, read_parent)
     if gates.empty:
@@ -2294,8 +2294,13 @@ def unchanged_household_carry(served, current, read_links, read_parent):
     out = _add_derivation(out, out.index.get_level_values('plot_id') == _FARM_LEVEL,
                           _PLOT_CARRY_KEY)
     counts = gates.value_counts()
+    change = _carry_change_table(current)
+    unchanged = change.loc[change['change'].eq(_PLOT_CARRY_SAME), 'i']
+    parcels_left = int((~unchanged.map(gates).eq('carried')).sum())
     report = {
         'households_with_unchanged_parcel': int(len(gates)),
+        'unchanged_parcels': int(len(unchanged)),
+        'unchanged_parcels_left_na': parcels_left,
         'carried': int(counts.get('carried', 0)),
         'carried_parcels_2015_16': int(len(parcels)),
         'carried_ha': float(area.sum()),
@@ -2308,7 +2313,8 @@ def unchanged_household_carry(served, current, read_links, read_parent):
         warnings.warn(
             f"Uganda/plot_features {_PLOT_CARRY_WAVE}: {left:,} of "
             f"{len(gates):,} households with a parcel whose size 'remained the "
-            f"same' carry no 2015-16 area and keep Area NA on those parcels "
+            f"same' carry no 2015-16 area, so {parcels_left:,} of "
+            f"{len(unchanged):,} unchanged parcels have an area nowhere "
             f"({named}); {report['carried']:,} carry it on a Farm-level row "
             f"({_PLOT_CARRY_KEY}).", UnchangedCarryWarning, stacklevel=2)
     return out
