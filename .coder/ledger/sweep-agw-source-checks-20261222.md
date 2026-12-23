@@ -59,10 +59,10 @@ Burkina Faso passages that say the 2021-22 price file is not held.
 - **2297.** `Cross_Section/ehcvm_prix_bfa2021.dta`: 214,270 x 28, catalog 6277.
 
 ### Hashes
-Base `48660b937` against `ba63c282e`: 0 of 572 `_table_cache_hash`, 0 of 2,398 `Wave._input_hash`,
+Base `48660b937` against `9663e74f0`: 0 of 572 `_table_cache_hash`, 0 of 2,398 `Wave._input_hash`,
 0 of 47 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. Control (one comment
-line in Niger's `categorical_mapping.org`): 26 and 104, Niger only. Later commits touch only
-`CONTENTS.org`, a test and this ledger, none a build input.
+line in Niger's `categorical_mapping.org`): 26 and 104, Niger only. The one
+later commit changes this ledger only. No build is needed.
 
 ### Mutants
 Each source mutant alters what the reader returns; each code mutant edits the clone. All 26 made at
@@ -78,6 +78,28 @@ least one test fail, and every source-reading test was failed by at least one.
   household missing from the form's own cover.
 - 2191: one cover dropped; one cover under another EXTENSION; one Dosso cover added; one P2 food
   household emptied.
+
+### Tests
+At `9663e74f0`: the four new files, 24 passed in 6 s; with no credentials, 6 passed and 18 skipped. At
+`b52abd8f5`: 315 passed with `test_crop_disposition`, `test_no_build_input_in_contents_org`,
+`test_provenance`, `test_wave_provenance` and `test_docs_coverage_hook`.
+
+### Merge-tree
+Clean against development `74f8754e3` and `sweep/` agw-ehcvm-malawi-20261221 `9707be52f`,
+crop-disposition-value-20261222 `1ffd0b95e`, agw-uganda-income-pointer-20261222 `3ed994d80`,
+framework-small-fu-20261222 `1c0216013`, missing-code-followup-20261222 `64903ca77`,
+crop-kg-step2-20261222 `1e1f7f3c0`, burkina-pid-2285-20261222 `5cdd438f5`, agw-small-20261222
+`6b5cef7a5`. The Burkina section first conflicted with crop-disposition-value, both appending at the
+end of `CONTENTS.org`; it was moved beside the section it corrects.
+
+### Not verified
+- The member lists of catalog 3795's download archives (HTTP 400 and 500), and v01's files.
+- Which release our Uganda 2018-19 files came from: `SOURCE.org` says v02, but `pov2018_19` is not held.
+- `STATUS.org` mentions a 2026-12-21 recovery finding for 2143; no file with it was found.
+- Whether 6277's price file equals 6224's: 6224's is not held.
+- The meaning of Niger's 128 and 100, and why three regions lack a second cover.
+- The served branch of the Niger stock test has run on made-up frames only; no country's served
+  `crop_disposition` checked (Mali) has an unlabelled code.
 
 ## §6 Open question for the maintainer (issue 2134)
 Should 2021-22 harvests in unit codes 41, 42, 43, 113 and 6 take the shipped factor?
