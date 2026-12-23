@@ -187,7 +187,10 @@ def test_one_label_in_both_lists_is_refused(leaf, monkeypatch):
 
 @pytest.fixture(scope='module')
 def served():
-    table = ll.Country('Ethiopia').nonfood_expenditures()
+    try:
+        table = ll.Country('Ethiopia').nonfood_expenditures()
+    except Exception as exc:
+        pytest.fail(f'{type(exc).__name__}: {exc}', pytrace=False)
     return lambda: table
 
 
@@ -237,8 +240,11 @@ def test_keys_and_the_join_to_sample(served):
     assert unique
     households = rows[['t', 'i', 'v']].drop_duplicates()
     sample = ll.Country('Ethiopia').sample().reset_index()[['t', 'i', 'v']]
-    joined = households.merge(sample, on=['t', 'i'], how='left', suffixes=('', '_sample'),
-                              validate='one_to_one')
+    one_cluster = not households.duplicated(['t', 'i']).any()
+    one_sample_row = not sample.duplicated(['t', 'i']).any()
+    assert one_cluster
+    assert one_sample_row
+    joined = households.merge(sample, on=['t', 'i'], how='left', suffixes=('', '_sample'))
     same_cluster = bool((joined['v'] == joined['v_sample']).all())
     assert same_cluster
 
