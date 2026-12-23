@@ -119,16 +119,23 @@ plot_features:
         LandUse: s08q06
 
 individual_education:
-    # Education module hh_sec_3.dta. pid is `children_out_of_H__id` (a
-    # household-relative person sequence that matches the roster PID space,
-    # despite the misleading name); attainment is s03q04. NB the module also
-    # covers out-of-household children in school (s03q00='Yes'), which are
-    # not roster members and surface as spine orphans.
-    file: ../Data/hh_sec_3.dta
+    # Section 11, "Education and literacy", hh_sec_11.dta: one line for every
+    # household member, under the roster's own (HHID, PID).  Asked of members
+    # aged 3 and over.
+    #   s11q04 "Has [NAME] ever attended school?"  2 = No skips s11q05-s11q10
+    #   s11q06 "What is the highest level [NAME] has completed?"
+    # `_attended` is temporary: the cambodia.individual_education df_edit hook
+    # gives people who never attended `No education`, then drops the column.
+    #
+    # Do NOT read hh_sec_3.dta here.  It lists the head's and spouse's children
+    # aged 15 and over who live ELSEWHERE, and numbers them from 1 again
+    # (children_out_of_H__id), so its keys meet unrelated household members.
+    file: ../Data/hh_sec_11.dta
     idxvars:
         i: HHID
-        pid: children_out_of_H__id
+        pid: PID
     myvars:
         Educational Attainment:
-            - s03q04
+            - s11q06
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+        _attended: s11q04

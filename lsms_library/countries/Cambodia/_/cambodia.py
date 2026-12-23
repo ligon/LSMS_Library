@@ -113,3 +113,18 @@ def plot_features(df):
         'BORROWED FOR FREE': 'use_right',
     })
     return df
+
+
+def individual_education(df):
+    """df_edit hook: people who never attended school are ``No education``.
+
+    The questionnaire asks the highest level completed (s11q06) only of people
+    who said they had attended (s11q04), so a "No" there is the whole answer.
+    A recorded level is never replaced.  A member with neither answer was not
+    asked (the section starts at age 3) and stays missing.
+    """
+    df = df.copy()
+    level = df['Educational Attainment'].astype(object)
+    never = df['_attended'].astype('string').eq('No').fillna(False).astype(bool)
+    df['Educational Attainment'] = level.mask(level.isna() & never, 'No education')
+    return df.drop(columns='_attended')

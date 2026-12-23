@@ -1,0 +1,130 @@
+"""Cambodia 2019-20 individual_education describes household members.
+
+Until 2026-12 it read hh_sec_3.dta, the list of the head's and spouse's children
+who live elsewhere, numbered from 1 again.  1,450 of its 1,973 keys were also the
+key of an unrelated household member.  The members' answers are in hh_sec_11.dta.
+"""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from lsms_library import Country
+from lsms_library.local_tools import get_dataframe
+from lsms_library.paths import countries_root
+
+WAVE = '2019-20'
+DATA = countries_root() / 'Cambodia' / WAVE / 'Data'
+LEVEL = 'Educational Attainment'
+KEY = ['i', 'pid']
+
+SERVED = {
+    'No education': 1_208,  # 1,068 never attended, 140 attended but completed no class
+    'Pre-primary': 168,
+    'Primary incomplete': 2_264,
+    'Primary complete': 496,
+    'Lower secondary': 990,
+    'Lower secondary complete': 134,
+    'Upper secondary': 329,
+    'Upper secondary complete': 175,
+    'Vocational/Technical': 16,
+    'Tertiary certificate/diploma': 32,
+    'Bachelor': 121,
+    'Postgraduate': 17,
+    'Doctorate': 5,
+    'Unknown': 11,          # 5 "Don't know", 6 "Other (Specify)"
+}
+
+
+def _mapping():
+    wave = Country('Cambodia', preload_panel_ids=False)[WAVE]
+    return wave.column_mapping('individual_education', wave.resources['individual_education'])
+
+
+def test_the_members_section_is_read_under_the_roster_key():
+    mapping = _mapping()
+    ((path, source),) = [(k, v) for k, v in mapping.items() if isinstance(v, dict)]
+    assert path.endswith('hh_sec_11.dta')
+    assert source['idxvars']['pid'][0] == 'PID'
+    assert source['idxvars']['i'][0] == 'HHID'
+    assert source['myvars'][LEVEL][0] == ['s11q06']
+    assert source['myvars']['_attended'] == 's11q04'
+
+
+def test_never_attended_is_no_education_and_nothing_else_is_inferred():
+    index = pd.MultiIndex.from_tuples([(WAVE, 'h', str(n)) for n in range(1, 6)],
+                                      names=['t', 'i', 'pid'])
+    raw = pd.DataFrame({LEVEL: ['Bachelor', None, None, None, 'Pre-primary'],
+                        '_attended': pd.Categorical(['Yes', 'No', None, 'Yes', 'No'])},
+                       index=index)
+    out = _mapping()['df_edit'](raw)
+    assert list(out.columns) == [LEVEL]
+    assert out[LEVEL].iloc[[0, 1, 4]].tolist() == ['Bachelor', 'No education', 'Pre-primary']
+    # Not asked, and attended without a recorded level: both stay missing.
+    assert out[LEVEL].iloc[[2, 3]].isna().all()
+
+
+@pytest.fixture(scope='module')
+def built():
+    country = Country('Cambodia')
+    raw = get_dataframe(str(DATA / 'hh_sec_11.dta'), convert_categoricals=False)
+    raw = raw.rename(columns={'HHID': 'i', 'PID': 'pid'})
+    raw['pid'] = raw['pid'].astype(int).astype(str)
+    raw['i'] = raw['i'].astype(str)
+
+    def flat(table):
+        return table.reset_index().astype({k: str for k in KEY})
+    return flat(country.individual_education()), flat(country.household_roster()), raw
+
+
+@pytest.mark.requires_s3
+def test_pinned_distribution(built):
+    education, _, _ = built
+    assert education[LEVEL].value_counts().to_dict() == SERVED
+    assert len(education) == sum(SERVED.values()) == 5_966
+
+
+@pytest.mark.requires_s3
+def test_every_person_is_on_the_roster(built):
+    education, roster, _ = built
+    assert not education.duplicated(KEY).any()
+    assert len(education.merge(roster[KEY], on=KEY)) == len(education)
+
+
+@pytest.mark.requires_s3
+def test_the_link_is_to_the_right_person(built):
+    """Section 11 carries no sex or age, so check what depends on age.
+
+    The section is asked from age 3, and nobody attends school for more years
+    than they have lived.  Linking to the next member of the household instead
+    breaks the first rule for about 700 people.
+    """
+    education, roster, raw = built
+    people = roster.merge(education[KEY + [LEVEL]], on=KEY, how='left', indicator='served')
+    assert len(people) == 6_351
+    asked = people['served'].eq('both')
+    age = people['Age'].astype(float)
+    assert (asked & age.lt(3)).sum() == 1           # one two-year-old was asked
+    assert (~asked & age.lt(3)).sum() == 370
+    assert (~asked & age.eq(3)).sum() == 15
+    assert (~asked & age.gt(3)).sum() == 0          # so nobody over 3 is missing
+    years = raw.merge(roster[KEY + ['Age']], on=KEY).dropna(subset=['s11q05'])
+    assert len(years) == 4_898
+    assert (years['s11q05'] > years['Age'].astype(float)).sum() == 2
+
+
+@pytest.mark.requires_s3
+def test_each_answer_is_served_to_the_person_who_gave_it(built):
+    education, _, raw = built
+    people = raw.merge(education[KEY + [LEVEL]], on=KEY, how='left')
+    never = people['s11q04'].eq(2)
+    assert never.sum() == 1_068
+    assert people.loc[never, 's11q06'].isna().all()
+    assert people.loc[never, LEVEL].eq('No education').all()
+    # No class completed / Other (Specify) / Don't know.
+    for code, label, rows in [(88, 'No education', 140), (21, 'Unknown', 6), (9999, 'Unknown', 5)]:
+        assert people.loc[people['s11q06'].eq(code), LEVEL].tolist() == [label] * rows
+    # Neither answer: not asked, so not served.
+    neither = people['s11q04'].isna() & people['s11q06'].isna()
+    assert neither.sum() == 385
+    assert people[LEVEL].isna().equals(neither)
