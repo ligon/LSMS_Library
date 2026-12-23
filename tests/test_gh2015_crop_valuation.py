@@ -392,6 +392,33 @@ def test_a_section_12_sale_on_its_section_9_row_donates_by_its_key():
     assert not issubclass(V.DonorOverlapError, (ValueError, RuntimeError, KeyError))
 
 
+def test_a_section_12_donor_table_without_derivation_is_refused():
+    """The donors are chosen by their key, so a crop_production frame with no
+    Derivation column cannot say which rows they are; it is refused rather than
+    read as no donors."""
+    cp = cp_frame(s12(12, price=4.0)).drop(columns='Derivation')
+    rows = [eth_row('h1', 'consumed', 2.0)]
+    with pytest.raises(V.DonorDerivationMissingError, match='no Derivation'):
+        V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+    assert not issubclass(V.DonorDerivationMissingError, (ValueError, RuntimeError, KeyError))
+
+
+def test_the_donor_keys_are_the_ones_ethiopia_registers_and_stamps():
+    """EXTRA_SALE_DONORS names crop_production's keys by string.  A renamed key
+    upstream would leave every donor unread, so both keys must be registered in
+    Ethiopia's derivations.yml, and the section 12 key must be the one
+    ethiopia.py stamps (read as text: a country module reads data on import)."""
+    from lsms_library import derivations
+    from lsms_library.paths import countries_root
+    spec = V.EXTRA_SALE_DONORS['Ethiopia']
+    registered = derivations.derivation_records('Ethiopia')
+    for key in (spec['derivation_key'], *spec['own_sale_keys']):
+        assert key in registered, key
+    source = (countries_root() / 'Ethiopia' / '_' / 'ethiopia.py').read_text()
+    assert f"SECT12_SALE_DERIVATION = '{spec['derivation_key']}'" in source
+    assert f"HH_CROP_SALE_SINGLE_ROW = '{spec['own_sale_keys'][0]}'" in source
+
+
 class EthiopiaWhoseReadFails(EthiopiaLike):
     """crop_production cannot be read (a missing blob, a strict lever)."""
 

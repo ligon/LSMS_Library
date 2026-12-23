@@ -7007,7 +7007,7 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   (60, 55, 1) are neither valued nor donors.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Other (Specify)= this country's catch-all unit, and the valuation reads that
-    name.  An =Other (Specify)= use is no longer priced per unit: 1,034 uses valued before are
+    name (counts here measured before review 889c06b8's donor fix, which moves W2 and W3 only).  An =Other (Specify)= use is no longer priced per unit: 1,034 uses valued before are
     now unvalued, 294 / 469 / 271 in W3-W5 (215,789 / 484,803 / 903,924 Birr; 629 of
     them at a thin national median).  248 more move from "another unit" to the
     catch-all class (W2 1, W3 81, W4 85, W5 81).  W2's catch-all uses carry kilograms and are
@@ -7039,7 +7039,7 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
     ruled order puts a 10-sale median per kilogram before a thin median per unit, and the
     household's own price per kilogram before a median per unit.  Valued uses that move,
-    W3 / W4 / W5: thin per unit -> median per kilogram 1,666 / 524 / 228; median per unit ->
+    W3 / W4 / W5 (measured before review 889c06b8's donor fix, which moves W2 and W3 only): thin per unit -> median per kilogram 1,666 / 524 / 228; median per unit ->
     own per kilogram 145 / 11 / 17; thin per unit -> own per kilogram 21 / 6 / 16.  Values
     change on 1,030 / 194 / 213 of them: 693,222 -> 683,729, 162,867 -> 152,472 and 1,116,978
     -> 946,620 Birr.  On the W5 thin -> median per kilogram moves the median ratio is 0.88.
@@ -7069,12 +7069,17 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     a 10-sale cell (the thin rung falls from 320 to 237), and 15 more change at the same
     rung.  Coverage 23,210 -> 23,226.
   - W3: the uses of a never-sold crop fall from 121 to 63.  75 uses are newly valued (35 at
-    a 10-sale median per unit, 30 at a thin national median, 10 per kilogram), 12 uses gain
-    price-implied kilograms, and 14 values change.  Coverage 17,714 -> 17,789.
+    a 10-sale median per unit, 30 at a thin national median per unit, 9 at a 10-sale median
+    per kilogram and 1 at a thin one), 12 uses gain price-implied kilograms, and 14 values
+    change.  Coverage 17,714 -> 17,789.
   - W4/W5 are frame-equal.
   Against the first build's prefix rule (step =cdb-s7-meas=): W2 105 values change, 31 of
   them moving from a thin cell to a 10-sale one; W3 20 uses are newly valued (Berbere 15,
-  Garlic 4, Godere 1, all at a thin national median per unit) and 53 values change.
+  Garlic 4, Godere 1, all at a thin national median per unit) and 53 values change.  9 W3
+  uses gain price-implied kilograms and 2 lose them: household 04111200402148's Coffee,
+  consumed and stored, 2 medium =Madaberia= each, whose cell the rung no longer offers a
+  factor for once the added Coffee sales are read (counted as no offer; why was not
+  examined).  Both are still valued at a median per unit.
   The design counted 91 / 49 recipients "on thin crops" lifted to 10 sales.  That counted
   sales per crop and wave, while the ladder's cells are crop x state x unit (or kg) x
   geography, and a section 12 sale in =Kg= fills only the =Kg= and per-kg cells.
@@ -7091,9 +7096,11 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     and 2,615 sales.
   - "Sold in another unit, no kilograms" falls from 4,604 to 1,238.
   - Coverage: W3 98.6%, W4 95.3%, W5 96.0% (from 92.4 / 86.3 / 88.6%).  The thin national
-    rung falls to 498 / 1,179 / 944.  (Measured before #2261's catch-all name.)
+    rung falls to 498 / 1,179 / 944.  (Measured before #2261's catch-all name, and before review 889c06b8's donor fix, which moves W2 and W3 only.)
   - With the table, =price_implied= serves the 535 rows it leaves without kilograms (W3 92, W4
-    51, W5 392); the table's counts above do not change.
+    51, W5 392); the table's counts above do not change.  ("Sold in another unit", the W3
+    =price_implied= count and the hold-out figures below were measured before review 889c06b8's donor fix, which moves W2 and W3 only; the
+    shipped-kilogram row counts do not depend on the donors.)
   - Caveat from the design: sales that take their kilograms from the table join the per-kg
     donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
     62.3%).

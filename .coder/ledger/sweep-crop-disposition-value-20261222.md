@@ -1630,6 +1630,8 @@ coordinator uses for #2015 residuals.
 
 ### PR body changes queued for the next session (not made at this pause)
 
+[Done in §12's draft PR body, at `75fc67d74`+.]
+
 - Q8-5 line: reopened; Ethiopia "not yet built"; residual issue.
 - Gross-output section: Ethiopia's bullet rewritten with the true per-wave reasons.
 - Donors bullet and the Ethiopia section: section 12 donors selected by the
@@ -1730,6 +1732,12 @@ nothing on the crop_disposition path.
      on it warns and reports Ethiopia) and delivered (Mali `waves=['2018-19']`: 0 rows,
      the columns, a record with no waves).
 
+- After review of this build (advisor, 2026-12-22): a donor table with rows and no
+  `Derivation` column raises `DonorDerivationMissingError(Exception)` instead of reading as
+  no donors (the prefix rule could not fail this way; a renamed key could, silently).  A
+  config-tier test pins both keys to Ethiopia's `derivations.yml` and to the constants
+  `ethiopia.py` stamps (`SECT12_SALE_DERIVATION`, `HH_CROP_SALE_SINGLE_ROW`, read as text).
+
 ### Measured (warm root `cdb-s7-root`; steps `cdb-s7-meas`, `cdb-s7-off` at `81ce39e55`)
 
 Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp.py`,
@@ -1744,8 +1752,11 @@ Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp
 
 - W2's changed values total 41,780 -> 36,069 Birr (median ratio 0.86); W3's 72,359 -> 43,368
   (median 0.97).  W2 thin 268 -> 237; W3 2,718 -> 2,725.
-- W3 kilograms: 9 uses gain price-implied kilograms, 2 lose them (both still valued):
-  price-implied served 5,969 -> 5,976, no offer 4,470 -> 4,463.
+- W3 kilograms: 9 uses gain price-implied kilograms, 2 lose them (both still valued at a
+  median per unit): price-implied served 5,969 -> 5,976, no offer 4,470 -> 4,463.  The two
+  are household 04111200402148's Coffee, consumed and stored, 2 medium Madaberia each
+  (`scripts-cdb/s7_lost.py`); the rung no longer offers a factor for that cell once the
+  added Coffee sales are read.  Why (a gate of #2261's rung, presumably) was not examined.
 - Coverage: W3 17,769 -> 17,789 (91.0%).  Withheld W3: `no_sale_of_crop` 65 -> 63, `sale in
   state, other unit, no kg` 1,290 -> 1,272.
 - Donor records (W1 / W2 / W3): priced 1,940 / 2,594 / 2,608; Site Q 0 / 3 / 1; catch-all unit
@@ -1759,7 +1770,8 @@ Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp
 - Donors switched off (`cdb-s7-off`, the same code with `EXTRA_SALE_DONORS` empty), against
   head: W2 16 newly valued (of 17 never-sold uses; the 17th sold in another unit), 100
   values changed (85 thin -> 10-sale), thin 320 -> 237, coverage 23,210 -> 23,226.  W3 75
-  newly valued (35 median per unit, 30 thin, 10 per kg), 14 changed, 12 gain price-implied
+  newly valued (35 median per unit, 30 thin per unit, 9 median per kg, 1 thin per kg), 14
+  changed, 12 gain price-implied
   kilograms, never-sold 121 -> 63, coverage 17,714 -> 17,789.  W1, W4, W5 frame-equal.
 - W1 donors inert, re-checked (`cdb-s7-w1`): none of the crops of the 160 section-9-row
   donors or the 1,780 own-row donors has a positive W1 use.
@@ -1913,7 +1925,7 @@ so it is in no build fingerprint.
   | Ethiopia 2021-22 | 9,775 of 11,342 (86.2%) | 3,658 | 1,629 | other unit, no kg 1,165; catch-all 352 |
 
   The thin national rung has the lowest hold-out accuracy (Mali 31%, Burkina 42%, Ethiopia
-  40% within x1.25), which is why it has its own keys.  Per-wave and per-use counts are in
+  40% within x1.25; Ethiopia's measured before review `889c06b8`'s donor fix, which moves W2 and W3 only), which is why it has its own keys.  Per-wave and per-use counts are in
   each country's CONTENTS.org.
 - Cost, warm, process CPU time over three repeats in one process (node shared; compare
   within a row):
@@ -1982,8 +1994,9 @@ the `sect12-sale-period` key, measured warm on one root (`scripts-cdb/s5_cmp.py`
 `34c6d7e3b`):
 - W2: 105 values change (31 move from a thin cell to a 10-sale one; thin 268 -> 237).
 - W3: 20 uses newly valued (Berbere 15, Garlic 4, Godere 1, at a thin national median), 53
-  values change, and 7 more uses take price-implied kilograms (9 gain them, 2 lose them, still
-  valued per unit).  Coverage 17,769 -> 17,789.
+  values change, and 7 more uses take price-implied kilograms (9 gain them; 2, one
+  household's Coffee, lose them, as the rung offers no factor for their cell once the added
+  sales are read, and stay valued per unit).  Coverage 17,769 -> 17,789.
 - W1, W4, W5 and Mali and Burkina: frame-equal.  No use loses a value.
 Against the donors switched off: W2 +16 uses valued (23,210 -> 23,226) and 85 thin values
 lifted to a 10-sale cell; W3 +75 (17,714 -> 17,789), never-sold uses 121 -> 63.  W1's
@@ -2043,7 +2056,8 @@ With Ethiopia's WB tables, `ethiopia.crop_conversion_factors(by_code=False)`:
 - `price_implied` serves 535 rows the table leaves without kilograms.
 - Per-kg hold-out accuracy falls (Region 59.2% -> 50.8%), because sales whose kilograms come
   from the table become donors.  This is why the factors are the caller's choice and not a
-  default.
+  default.  (The `price_implied` count and the hold-out figures were measured before review `889c06b8`'s donor fix, which moves W2 and W3 only; the
+  shipped-kilogram counts do not depend on the donors.)
 
 **Gross-output check (#2015, Q7, Q8-5).**  `crop_valuation.gross_output_check(valued,
 crop_production=None)` adds up the valued uses per household-crop.  It classes each crop as
@@ -2140,7 +2154,9 @@ record and the gross-output gap.
   - config tier: 22,094 passed, 43 skipped, 4 xfailed;
   - `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass;
   - new tests: a section 12 sale on its section 9 row donates by its key, and a row with a
-    section 11 sale raises `DonorOverlapError`; one District in two Regions is two cells;
+    section 11 sale raises `DonorOverlapError`; a donor table without `Derivation` raises
+    `DonorDerivationMissingError`; the donor keys are registered and stamped (config
+    tier); one District in two Regions is two cells;
     clusters missing their geography pool with nothing; an empty frame gets the valued
     columns and reads nothing; Ethiopia "not yet built", with the evidence its reasons cite
     re-read from the source files; a valued call on a wave without the table.
@@ -2190,6 +2206,11 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
   value; both are pinned by synthetic tests.
 - A valued call whose frame has no rows serves the four columns, typed as on a full frame,
   and a record with no waves; it reads no donor table and no geography.
+- A donor table with rows but no `Derivation` column raises `DonorDerivationMissingError`
+  (an `Exception`): its donors cannot be told, and reading it as none would value without
+  them.  A config-tier test pins that both keys are registered in Ethiopia's
+  `derivations.yml` and are the constants `ethiopia.py` stamps, so a renamed key fails
+  without data.
 - A household's own section 12 sale is a sale like any other.  It can serve that
   household's own-sale rung for the crop.  The rung keys on household, crop, state and unit,
   not on the section the sale came from.

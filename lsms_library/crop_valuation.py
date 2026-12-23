@@ -170,8 +170,10 @@ DERIVATION_KEYS = {
 #: keyed row never also holds a section 11 sale (``ethiopia._attach_sect12_sales``
 #: uses no section 12 line whose holder and crop are in section 11); a row that
 #: did would be counted twice, so one carrying an ``own_sale_keys`` key or an
-#: ``own_sale_prefixes`` observation raises :class:`DonorOverlapError`.  Donors
-#: only: they add no use rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
+#: ``own_sale_prefixes`` observation raises :class:`DonorOverlapError`, and a
+#: frame with rows and no ``Derivation`` column, whose donors cannot be told,
+#: raises :class:`DonorDerivationMissingError`.  Donors only: they add no use
+#: rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
 #: flags in ``crop_production`` donates nothing, as for the table's own sales.
 EXTRA_SALE_DONORS = {
     'Ethiopia': {'table': 'crop_production',
@@ -202,6 +204,14 @@ class DonorOverlapError(Exception):
     An ``Exception``, not a ``ValueError``: it is a fact about the served
     data, never a failed build to fall back from (CLAUDE.md, "A Failure Must
     Not Read as Absence").
+    """
+
+
+class DonorDerivationMissingError(Exception):
+    """The table read for outside donors (:data:`EXTRA_SALE_DONORS`) serves rows
+    but no ``Derivation`` column, so its donors, chosen by their derivation
+    key, cannot be told.  Read as no donors, the call would silently value
+    without them.  An ``Exception``, as :class:`DonorOverlapError`.
     """
 
 
@@ -665,9 +675,14 @@ def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
                 frame, 'Quantity_sold_kg', table=table, tail=tail), dtype=bool)
     obs = _strings(flat['production_obs']) if 'production_obs' in flat else \
         np.full(n, '', dtype=object)
+    key = spec['derivation_key']
+    if n and 'Derivation' not in flat:
+        raise DonorDerivationMissingError(
+            f"{country.name} {table} serves {n} rows for waves {want} but no Derivation "
+            f"column, so the rows carrying {key} cannot be told; the call is not valued "
+            f"without them.")
     keys = [set(x.split(MULTI_SEP)) if x else set() for x in
             (_strings(flat['Derivation']) if 'Derivation' in flat else np.full(n, '', dtype=object))]
-    key = spec['derivation_key']
     mine = np.array([key in k for k in keys], dtype=bool)
     own_keys = set(spec.get('own_sale_keys', ()))
     own_prefixes = tuple(spec.get('own_sale_prefixes', ()))
