@@ -6,7 +6,8 @@
 > approved at `38130c807`, merged as `c86fcb5f1`). Branched from
 > `38130c807`. PR #2318's branch is not touched. GitHub `development`
 > `48f00fa28` merged in at `8f4472e18`; the `AGENTS.md` paragraph is
-> `6bd48275c`.
+> `6bd48275c`. Review e0bf26cc approved `f639e989c`; its R-1 to R-5 follow,
+> on GitHub `development` `76b3596aa` merged in at `a767056dd`.
 > Owner: Sue (AgW Uganda owner).
 
 **Search tier used:** ripgrep+git floor (GitNexus MCP unavailable). The
@@ -49,6 +50,28 @@ approved the wording in §7.
 6. **Merge GitHub `development` `48f00fa28` or later.** On the merge, run
    the #2182 files and the `income` readers with data, the hash probe, the
    docs checks, and the unit tier with credentials hidden.
+
+**Third request, 2026-12-23: review e0bf26cc of `f639e989c`**
+(`sucoder-dispatch/e0bf26cc*/evidence/review.md`, its patch
+`scripts/fix.diff`). It approved with no blocking finding; the coordinator
+asked for R-1 to R-5 before the PR opens.
+
+7. **R-1.** A failure remembered while the parquet was absent came back when
+   it was absent again (outage, build, `cache clear --method earnings`). Key
+   the memo on the request and store the parquet's state beside the failure;
+   a different state drops the entry and reads. Check the reviewer's patch.
+   Keep: a read that evicts or writes the parquet and then fails is still
+   remembered. Test the full sequence.
+8. **R-2.** Size and inode in the state if simple and safe, otherwise state
+   the limit. Correct the ledger: `/local` steps about 1 ms, Lustre a whole
+   second.
+9. **R-3.** One line in the guide's limits (a good parquet written by
+   another process during the failing read).
+10. **R-4.** Kill the three surviving mutants.
+11. **R-5.** The warning's list matches the guide's.
+12. Do not change the `AGENTS.md` paragraph; say if the fix makes any of it
+    untrue (§7). Merge GitHub `development` `76b3596aa` or later and rerun
+    the checks.
 
 ## §2 Idiosyncrasy relied on
 
@@ -109,6 +132,36 @@ after "**Carriers.**", with its line breaks kept. The only change from
 `tasks/agents-md-2182-paragraph.md` is the §7 wording. `CLAUDE.md` is a
 symlink to it, so it changes too. No test reads that section;
 `api_surface_audit.py` reads the skill list, and it passes (§5).
+
+**R-1 to R-5** (review e0bf26cc), in `lsms_library/country.py`:
+- **The memo is keyed on the request** (`key[:-1]`: country, dependency,
+  waves, data root, config root, `assume_cache_fresh`, `LSMS_*`). Its value
+  is `(state, failure)`.
+  - On a lookup, the same state is remembered.
+  - A different state pops the entry and reads (R-1).
+  - A failure is stored with the state recomputed after the read, as before
+    (still guarded), so a read that evicts or writes the parquet and then
+    fails stays remembered.
+  - This is the logic of the reviewer's `fix.diff`, checked line by line.
+    As there, a changed entry is dropped with `pop(..., None)`, so a
+    concurrent removal cannot raise inside the `try` and be recorded as a
+    failed read.
+- **The state is `(st_mtime_ns, st_size, st_ino)`**, or `None` when the stat
+  raises any `OSError` (R-2). Simple, because the one `stat()` already
+  returns all three. Safe, because a difference only ever retries a read,
+  which is #2305's behaviour without a memo. A filesystem that reported a
+  different inode for an unchanged file would turn the memo off (every call
+  reads); `/local` (ext4) and `/global/scratch` (Lustre) keep it stable
+  (measured, five stats each).
+- **The remembered warning** now names the config root and
+  `assume_cache_fresh` too, as the guide does (R-5).
+- Docstrings of `_FAILED_DEPENDENCY_READS`, `_dependency_read_key` and the
+  pointer say what retries and what does not.
+
+`docs/guide/derivations.md`: the retry rule in terms of the state, the
+R-1 sequence, and the limits as a list: an outage with no build, a warm
+read, a write and a removal between two calls, a rewrite in place that keeps
+all three (with the clock steps), and the R-3 price.
 
 **The merge** (`8f4472e18`, GitHub `development` `48f00fa28`) had no
 conflicts. `development` touched `lsms_library/country.py` and `AGENTS.md`,
@@ -225,6 +278,51 @@ country declares one, and the guide says exactly this. Each `income()` under
 the make backend costs about 40-55 s warm whether or not the failure is
 remembered, because the make build of `income` itself runs every call.
 
+### After review e0bf26cc (R-1 to R-5), at `6bdf9df35`
+
+**Hashes** (base GitHub `development` `76b3596aa` against `6bdf9df35`;
+control = `6bdf9df35` plus the same no-op; steps `agwu-r1hb`, `agwu-r1ht`,
+`agwu-r1hc`, n0092):
+
+| | probed | moved | control |
+|---|---|---|---|
+| `Country._table_cache_hash` | 576 | 0 | 576 |
+| `Wave._input_hash` | 2,415 (30 `None`) | 0 | 2,385 |
+| `build_transforms_fingerprint` | 49 | 0 | 49 |
+| `framework_imports_fingerprint` | 38 | 0 | 11 |
+
+**ABA, the reviewer's R-1 sequence on real data** (step `agwu-r1real`,
+n0175, a private root warmed by the default backend; the outage is a dead
+proxy with `earnings`' country and wave parquets and the L1 blobs removed;
+one process). Counts are gate-zero / unrecorded-dropped / set-rate-estimate /
+partial-sum:
+
+| step | time | `earnings` counts on `income()` | memo entries | `var/earnings.parquet` |
+|---|---|---|---|---|
+| outage: `income()` | 84.2 s | `None`, warns | 1 | absent |
+| `income()` again | 0.6 s | `None`, "remembered" | 1 | absent |
+| network back, nothing built: `income()` | 0.5 s | `None`, "remembered" (limit 1) | 1 | absent |
+| `earnings()` builds | 45.2 s | its own counts | 1 | written |
+| `income()` | 1.0 s | **11,741 / 0 / 862 / 48**, no warning | **0** | present |
+| `cache clear --country Uganda --method earnings` (rc 0) | | | | absent |
+| `income()` | 38.8 s | **11,741 / 0 / 862 / 48**, no warning (was "remembered" in the review) | 0 | rebuilt |
+| new `Country`: `income()` | 0.9 s | the same | 0 | present |
+
+**W, a read that writes the parquet and then fails** (an `OSError` injected
+in the `earnings` finalize, the parquet removed first; same step, a fresh
+process):
+
+| step | time | counts | memo | parquet |
+|---|---|---|---|---|
+| `income()`: the read builds the parquet, then fails | 41.6 s | `None`, warns | 1 | written |
+| `income()` again | 0.6 s | `None`, "remembered" | 1 | unchanged |
+| cause gone, nothing written: `income()` | 0.5 s | `None`, "remembered" (limit 1) | 1 | unchanged |
+| parquet removed: `income()` | 38.1 s | **11,741 / 0 / 862 / 48** | 0 | rebuilt |
+| new `Country`: `income()` | 0.9 s | the same | 0 | unchanged |
+
+So the behaviour #2318's review asked to keep holds: the repeat after a
+read that wrote and then failed is remembered (0.6 s against 41.6 s).
+
 ## §5 Tests and mutants
 
 New and changed tests in `tests/test_gh2182_income_derivation_pointer.py`.
@@ -262,6 +360,21 @@ mtime.
 - **`test_a_failed_read_is_remembered_for_the_process`** and
   **`test_a_different_request_root_or_lever_tries_again`** now use `root`.
 
+Added for review e0bf26cc:
+- **`test_a_failure_remembered_while_absent_does_not_return_when_absent_again`**
+  (R-1, the reviewer's full sequence): fail with the parquet absent;
+  remembered in the outage and after it with no build; built, then counts
+  and an empty memo; removed, then counts again.
+- **`test_a_rewrite_one_millisecond_later_retries`** (R-4): the same bytes
+  rewritten in place 1 ms later, same size and inode.
+- **`test_a_rewrite_that_keeps_the_mtime_retries`** (`size`, `inode`; R-2).
+- **`test_a_parquet_that_cannot_be_stated_for_another_reason_still_reads`**
+  (R-4): `var` is a file, so the stat raises `NotADirectoryError`.
+- **`test_a_key_that_raises_after_the_failed_read_keeps_the_first`** (R-4):
+  the key raises on its second computation; no exception, and the repeat is
+  remembered.
+- **`test_the_remembered_warning_names_every_setting_that_retries`** (R-5).
+
 **Mutants** (step `agwu-pmmut`, credentials hidden). Unmutated: 33 passed,
 6 skipped. **37 of 37 killed**:
 - the 25 from PR #2318 (P1-P9, F3a/b/c, U1-U3, M1-M10), re-pinned to the
@@ -278,6 +391,24 @@ mtime.
 
 Spec: `scripts-agwu/wip/mut_pm.json`.
 
+**Mutants after review e0bf26cc** (step `agwu-r1mut`, credentials hidden;
+`a767056dd` plus `wip/r1.patch`, which is byte-identical to `6bdf9df35`'s
+diff for the three files). Unmutated: 40 passed, 6 skipped. **47 of 47
+killed**:
+- 36 of the 37 above, re-pinned where the code moved (M1, M2, M10,
+  A1-A4); A6 (the size instead of the mtime) is retired, since the state
+  now holds both;
+- the review's three survivors (R-4): N1 the mtime cut to whole seconds,
+  A9 `except OSError` narrowed to `FileNotFoundError`, A8 the guard around
+  the second key removed;
+- N2 size dropped, N3 inode dropped, N4 mtime dropped from the state;
+- R-1: B1 a changed state's entry kept (the reviewed bug; killed by the
+  full-sequence test alone), B2 the state ignored on lookup, B3 the failure
+  stored under the whole key, B4 looked up by the whole key;
+- R-5: W1 the warning's list shortened.
+
+Spec: `scripts-agwu/wip/mut_r1.json`.
+
 **Runs.**
 
 | run | ref | result |
@@ -291,6 +422,12 @@ Spec: `scripts-agwu/wip/mut_pm.json`.
 | on the merge, with credentials: the #2182 files and every `income` reader (`agwu-mgheld`) | `6bd48275c` | 910 passed, 0 failed, 0 skipped; the three #2182 files in one process, 152 passed |
 | on the merge: the two commands of `make docs-check`, run directly, and `api_surface_audit.py --strict` (`agwu-mgdocs`) | `6bd48275c` | docs pytest 7 passed; `mkdocs build --strict` rc 0, no warnings; the audit rc 0 (its 5 uncalled functions are not this branch's) |
 | merge-tree of the head against GitHub `development` and the newest branches, 40 refs in all (`agwu-mgmt`) | `30a03325d` | clean against `development` `48f00fa28`; 35 clean, 5 conflict, and all 5 also conflict with `development` itself (the same 5 as before) |
+| after review e0bf26cc, on the merge with `76b3596aa`: mutants (`agwu-r1mut`) | `a767056dd` + `wip/r1.patch` (= `6bdf9df35`) | 47 of 47 killed; unmutated 40 passed, 6 skipped |
+| the same merge: unit tier, credentials hidden, 2 parts (`agwu-r1u0`, `agwu-r1u1`) | `6bdf9df35` | **22,192 passed**, 7,091 skipped, 4 xfailed, 0 failed (11,613 + 10,579; the review's 22,185 on the same merge, plus the 7 new tests) |
+| with credentials: the #2182 files and every `income` reader (`agwu-r1held`) | `6bdf9df35` | 917 passed, 0 failed, 0 skipped; the three #2182 files in one process, 159 passed |
+| real data: ABA and W (`agwu-r1real`) | `6bdf9df35` | §4, "After review e0bf26cc" |
+| docs: the two commands of `make docs-check`, and `api_surface_audit.py --strict` (`agwu-r1docs`) | `6bdf9df35` | 7 passed; `mkdocs build --strict` rc 0, no warnings; audit rc 0 |
+| merge-tree (`agwu-r1mt`) | `6bdf9df35` | clean against `development` `76b3596aa`; 35 clean, 5 conflict, all 5 also against `development` |
 | merge-tree against GitHub `development` and the 40 newest branches (`agwu-pmmt`) | `d0a94d702` | clean against `development` `29b828c5a`; 35 clean, 5 conflict, and all 5 also conflict with `development` itself |
 
 The gh1288 failure is in a `python income.py` subprocess under a private
@@ -302,11 +439,19 @@ same abort appears in earlier unrelated runs (`out/agwu-m35/unit.log`,
 
 ## §6 Limits, stated
 
-1. **A failure that ends without the dependency's country parquet being
-   written stays remembered** for that request, until the process ends.
+1. **A failure that ends without the dependency's country parquet changing
+   stays remembered** for that request, until the process ends.
    Measured (§4 A and B):
    - an outage that ends with no build;
    - a warm `earnings()` that succeeds and writes nothing.
+
+   Two more, from the state being compared only when the pointer runs:
+   - a write and a removal that both fall between two calls leave the state
+     the one stored (no stat can see it);
+   - R-3: if another process finishes a good build while this read is
+     failing, the failure is stored against the good parquet, until it next
+     changes. That is the price of remembering a read that writes and then
+     fails.
 
    The same holds for a failure caused by something other than the
    dependency's own build (a `sample()` the v-join needs, credentials, a
@@ -316,10 +461,16 @@ same abort appears in earlier unrelated runs (`out/agwu-m35/unit.log`,
    MB, where a remembered failure was retried after the parquet changed. It
    would be one for a dependency that the make backend builds from waves
    with no country parquet; no country declares one.
-3. **Coarse timestamps.** The key compares `mtime_ns`. On a filesystem whose
-   timestamps are coarser than the gap between a failure and a rewrite, the
-   rewrite could keep the old mtime and not retry. Not observed: `/local`
-   records nanoseconds.
+3. **Coarse timestamps** (corrected after review e0bf26cc, R-2). The field
+   is in nanoseconds, but the clock is not. Measured on 2,000 rapid rewrites
+   of one file (2026-12-23): `/local` (ext4) steps 999,921 ns, about 1 ms;
+   `/global/scratch` (Lustre, where the shared cache lives) steps a whole
+   second. The earlier "`/local` records nanoseconds" was wrong. A rewrite
+   within one step keeps the mtime, and so does an `os.replace` of a file
+   whose mtime was preserved. The state now carries the size and the inode
+   too, so such a rewrite is still seen when it changes either; a rewrite in
+   place that keeps all three is not. An `earnings` build takes 30-50 s, so
+   a same-second rewrite is not expected in practice.
 4. **Unchanged from #2318:**
    - a forked child inherits the memo (now in the guide);
    - under `-W error` the warning raises;
@@ -336,51 +487,95 @@ maintainer on 2026-12-23, and added at `6bd48275c`:
 > (`DerivationPointerWarning`, remembered for the process until that
 > dependency's `var/` parquet is written or removed)
 
+**After R-1 (review e0bf26cc).** The paragraph is unchanged, as instructed.
+R-1 makes it true in the sequence the review reproduced. It is still not
+literally true in three cases, none of them made by this fix:
+- a write and a removal that both fall between two calls (the stat sees the
+  state it stored, so no stat can tell);
+- R-3, a good parquet written by another process during the failing read;
+- a rewrite in place that keeps the mtime, size and inode.
+
+The guide states all three. These went to the coordinator; no change to the
+paragraph is proposed.
+
 ## §8 PR body
 
 **Derivations pointer: a remembered failed read retries once the dependency's
 parquet changes (issue 2182)**
 
-Follow-up to #2318, from its review (F-A to F-D). Addresses #2182. It
-also adds the approved `AGENTS.md` paragraph on the pointer, and merges
-GitHub `development` `48f00fa28`. No served value changes, and no cache
-hash moves.
+Follow-up to #2318, from its review (F-A to F-D) and from the review of this
+branch at `f639e989c` (R-1 to R-5). Addresses #2182. It also adds the
+approved `AGENTS.md` paragraph on the pointer, and merges GitHub
+`development` `76b3596aa`. No served value changes, and no cache hash moves.
 
-## F-A: the memo notices a later build
+## F-A and R-1: the memo notices the parquet changing
 
 PR #2318 remembers a failed dependency read for the life of the process. Its
 review found the memo outliving the cause: after `earnings()` had been
 rebuilt, or after a `cache clear` and a rebuild, `income()` still said
 "could not read 'earnings'" and listed `rows: None`.
 
-The memo key now ends with the `mtime_ns` of the dependency's country
-parquet, `data_root()/<country>/var/<dep>.parquet`, or `None` while it is
-absent. A build, a rebuild or a removal of that parquet therefore retries
-the read, and a repeat during an outage is still remembered. The failure is
-stored under the key as the failed read left it, so a read that evicted or
-wrote the parquet before failing is still remembered on the repeat. The
-remembered warning now says what retries.
+The memo is now keyed on the request: the wave request, data root, config
+root, `assume_cache_fresh` and `LSMS_*` settings. Beside each failure it
+stores the state of the dependency's country parquet,
+`data_root()/<country>/var/<dep>.parquet`: its mtime, size and inode, or its
+absence. A call that finds a different state forgets the failure and reads.
+So a build, a rebuild or a removal of that parquet retries the read, and a
+repeat during an outage is still remembered. The state is stored as the
+failed read left it, so a read that evicted or wrote the parquet before
+failing is still remembered on the repeat. The remembered warning says what
+retries.
 
-Both of the reviewer's runs, on real data with this branch's code (no
-run-time patch):
+The branch's first version put the mtime in the key. The review of
+`f639e989c` found that a failure remembered while the parquet was absent then
+came back whenever it was absent again (R-1): an outage, a build, then
+`cache clear --method earnings`. Storing the state beside the failure is the
+reviewer's patch, checked and kept.
 
-| | `income()` counts after |
-|---|---|
-| outage, then a repeat | `None`, remembered, 0.5 s (first call 95.8 s) |
-| outage ends, nothing built | `None`, remembered |
-| `earnings()` rebuilds | **11,741 / 0 / 862 / 48** |
-| injected failure; warm `earnings()` succeeds | `None`, remembered (a warm read writes nothing) |
-| `cache clear`, then a rebuild | **11,741 / 0 / 862 / 48** |
+On real data, with this branch's code (no run-time patch). The counts are
+the four `earnings` keys on `income()`.
 
-**Remaining limits.** A failure that ends without the parquet being
-written stays remembered: an outage with no build, or a warm read that
-succeeds. The make backend is not a limit for Uganda. Its Make targets for
-`earnings` and `enterprise_income` call the default backend
-(`Uganda/_/CONTENTS.org`, GH #1062). Under `LSMS_BUILD_BACKEND=make`, the
-same injected failure was remembered, and it was retried once
-`var/earnings.parquet` had been removed, with the counts back. It would be
-a limit for a dependency built from waves with no country parquet, and no
-country declares one.
+| | counts after | run |
+|---|---|---|
+| outage, then a repeat | `None`, remembered, 0.6 s (first call 84.2 s) | `6bdf9df35` |
+| outage ends, nothing built | `None`, remembered | `6bdf9df35` |
+| `earnings()` builds | **11,741 / 0 / 862 / 48** | `6bdf9df35` |
+| then `cache clear --method earnings` (R-1) | **11,741 / 0 / 862 / 48**; the review saw "remembered" | `6bdf9df35` |
+| a read that writes the parquet, then fails | `None`; the repeat remembered, 0.6 s against 41.6 s | `6bdf9df35` |
+| injected failure; warm `earnings()` succeeds | `None`, remembered (a warm read writes nothing) | `d0a94d702` |
+| `cache clear`, then a rebuild | **11,741 / 0 / 862 / 48** | `d0a94d702` |
+
+**Remaining limits.** A failure stays remembered while the parquet does not
+change:
+- an outage that ends with no build;
+- a warm read that succeeds;
+- a write and a removal that both fall between two calls;
+- a rewrite in place that keeps the mtime, size and inode.
+
+And (R-3) if another process writes a good parquet while this read is
+failing, the failure is stored against it until it next changes. The guide
+lists all of these.
+
+The make backend is not a limit for Uganda. Its Make targets for `earnings`
+and `enterprise_income` call the default backend (`Uganda/_/CONTENTS.org`,
+GH #1062). Under `LSMS_BUILD_BACKEND=make`, an injected failure was
+remembered, and it was retried once `var/earnings.parquet` had been removed,
+with the counts back. It would be a limit for a dependency built from waves
+with no country parquet, and no country declares one.
+
+## R-2 to R-5
+
+- **R-2.** The state is the size and inode as well as the mtime. The
+  mtime's clock steps about 1 ms on `/local` and a whole second on Lustre
+  (measured), so a rewrite within one step, or an `os.replace` that keeps
+  the mtime, is still seen when it changes the size or the inode. One
+  `stat()` gives all three, and a difference only ever retries a read.
+- **R-3.** The guide states the price of storing the state after the read.
+- **R-4.** New tests kill the review's three surviving mutants: whole-second
+  mtimes, `except OSError` narrowed to `FileNotFoundError`, and the guard
+  around the second key removed.
+- **R-5.** The remembered warning names the config root and
+  `assume_cache_fresh`, as the guide does.
 
 ## F-B, F-C, F-D
 
@@ -404,20 +599,28 @@ The maintainer-approved paragraph on the pointer goes in "Derived Values",
 directly after "**Carriers.**". It is copied exactly, with one change for
 F-A: "remembered for the process" becomes "remembered for the process until
 that dependency's `var/` parquet is written or removed". `CLAUDE.md` is a
-link to `AGENTS.md`.
+link to `AGENTS.md`. R-1 makes the paragraph true in the sequence the
+review reproduced; it is unchanged. The cases the guide lists as limits
+(a write and a removal between two calls, a rewrite that keeps all three
+stats, R-3) are where "until ... written or removed" is not literal.
 
 ## Verification
 
-On the merge with GitHub `development` `48f00fa28`, run at `6bd48275c`
+On the merge with GitHub `development` `76b3596aa`, run at `6bdf9df35`
 (later commits change only the ledger):
 
-- **Hashes**, base `48f00fa28` against the head: 0 of 575 tables, 0 of
-  2,411 waves, 0 of 48 and 0 of 38 fingerprints. The control (a no-op in
-  `df_data_grabber`) moved 575, 2,381, 48 and 11.
-- **Unit tier**, credentials hidden: 22,145 passed, 7,070 skipped, 4
+- **Hashes**, base `76b3596aa` against `6bdf9df35`: 0 of 576 tables, 0 of
+  2,415 waves, 0 of 49 and 0 of 38 fingerprints. The control (a no-op in
+  `df_data_grabber`) moved 576, 2,385, 49 and 11.
+- **Mutants**: 47 of 47 killed, including the review's three survivors and
+  a mutant that restores the R-1 bug (killed by the full-sequence test).
+  Unmutated: 40 passed, 6 skipped.
+- **Real data**: the R-1 sequence and a read that writes and then fails,
+  as in the table above.
+- **Unit tier**, credentials hidden: 22,192 passed, 7,091 skipped, 4
   xfailed, 0 failed.
-- **With credentials**: the #2182 files and every `income` reader: 910
-  passed, 0 failed, 0 skipped. The three #2182 files in one process: 152
+- **With credentials**: the #2182 files and every `income` reader: 917
+  passed, 0 failed, 0 skipped. The three #2182 files in one process: 159
   passed.
 - **Docs**: the two commands of `make docs-check`, run directly, pass (7
   tests; `mkdocs build --strict` with no warnings), and so does
@@ -425,8 +628,14 @@ On the merge with GitHub `development` `48f00fa28`, run at `6bd48275c`
 - **Merge-tree**: clean against `development`. Of 40 refs checked
   (`development` and the newest branches on GitHub), 35 merge cleanly; the
   other 5 also conflict with `development` itself.
+- **#2317**: still open, and `development` has no
+  `.github/pr_data_shards.json`. This branch adds no test file.
 
-Before the merge, on the code commit `d0a94d702`:
+Earlier, at `6bd48275c` on `development` `48f00fa28`: hashes 0 of 575 /
+2,411 / 48 / 38; unit tier 22,145 passed, 0 failed; with credentials 910
+passed; docs pass.
+
+Before the first merge, on the code commit `d0a94d702`:
 
 - **Hashes**, base `38130c807`: 0 of 572 tables, 0 of 2,398 waves, 0 of 47
   and 0 of 38 fingerprints (control 572, 2,368, 47 and 11).
