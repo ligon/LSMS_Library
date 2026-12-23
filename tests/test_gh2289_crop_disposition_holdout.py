@@ -52,8 +52,18 @@ def test_what_holdout_accepts_and_refuses():
             V.read_holdout(bad, 'sale_price')
 
 
+@pytest.fixture
+def no_read(monkeypatch):
+    """A refusal comes before anything is read."""
+    from lsms_library.country import Country
+
+    def read(self, *a, **kw):
+        raise AssertionError('the table was read')
+    monkeypatch.setattr(Country, '_aggregate_wave_data', read)
+
+
 def _callers():
-    """The two front doors, each refusing before it reads a file."""
+    """The two front doors."""
     import lsms_library as ll
     return [lambda h: ll.Country('Mali').crop_disposition(valuation='sale_price', holdout=h),
             lambda h: ll.Feature('crop_disposition')(['Mali'], valuation='sale_price', holdout=h)]
@@ -73,12 +83,12 @@ def _refusal(call, holdout):
     pd.Series([True, False], index=['SECRET-ID', 'SECRET-ID-2']).to_dict(),
     pd.Series([True], index=pd.Index(['SECRET-ID'], name='i')),
     {'Mali': ['h1'], 'SECRET-ID': True}, {'SECRET-ID' * 60: True}, {'SECRETID': True}])
-def test_a_refusal_prints_no_household_id(bad):
+def test_a_refusal_prints_no_household_id(bad, no_read):
     for call in [lambda h: V.read_holdout(h, 'sale_price'), *_callers()]:
         assert 'SECRET' not in _refusal(call, bad)
 
 
-def test_a_flag_by_household_is_told_that_ids_go_in_a_list():
+def test_a_flag_by_household_is_told_that_ids_go_in_a_list(no_read):
     flag = pd.Series(True, index=[f'10{k:02d}' for k in range(12)]).to_dict()
     for call in _callers():
         said = _refusal(call, flag)
@@ -101,7 +111,7 @@ def test_a_blank_id_is_called_blank():
     assert 'got a blank string' in _refusal(lambda h: V.read_holdout(h, 'sale_price'), ['h1', ' '])
 
 
-def test_a_country_named_and_not_read_is_refused():
+def test_a_country_named_and_not_read_is_refused(no_read):
     """Its households would not be withheld from anything, and nothing would say
     so.  Naming the country read as well does not help."""
     import lsms_library as ll
@@ -318,7 +328,8 @@ def test_a_withheld_households_implausible_use_is_still_screened():
 
 
 def test_an_empty_frame_takes_a_holdout():
-    out = valued(FakeCountry(), frame(sellers(1, price=1.0)).iloc[0:0], holdout=['s0'])
+    with pytest.warns(V.HoldoutNotMatchedWarning, match='1 of the 1 households'):
+        out = valued(FakeCountry(), frame(sellers(1, price=1.0)).iloc[0:0], holdout=['s0'])
     assert record(out)['holdout'] == {'households': 1, 'households_found': 0,
                                       'households_not_found': 1,
                                       'excluded_sales': {'crop_disposition': {}}}

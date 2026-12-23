@@ -42,7 +42,9 @@ intelligence").
 ## §4 Invariants held
 
 - No `holdout=`: frame, record and warnings as before.  `sale_kg_check` writes to nothing.
-- A warning or refusal prints counts, never a household id.
+- No warning or refusal of `holdout=` prints a household id, nor a mapping key it does not
+  recognise.  Site Q's read-time warning and `DonorOverlapError` still name households, by design.
+- Every country a mapping names is one the call reads, or the call is refused.
 - N3 is judged before the holdout: withholding every section 12 seller is the caller's choice.
 
 ## §5 Decisions taken
@@ -57,6 +59,14 @@ intelligence").
 4. **`sale_kg_check` is a function, not a column or a warning on the table.**  Site Q's row in
    `AGENTS.md` stays true, and no threshold is chosen here.
 5. **One vote per seller, own household out, no minimum.**  The number of sellers is a column.
+6. **An unrecognised mapping key is never printed (PR review, B1).**  A near miss names the
+   library's own country instead, and only for a key with no digit.
+7. **`Country(X)` refuses a mapping that also names others (B2).**  One rule for both doors:
+   a named country the call does not read withholds nothing.  A caller with a mapping for
+   several countries passes `holdout={X: mapping[X]}`.
+8. **A partial mismatch warns, with counts.**  A sample drawn from the whole survey will warn
+   for its households without crops; the message gives that reason first.
+9. **An unclassified weight key is not compared** by `sale_kg_check`.
 
 ## §6 Open
 
@@ -134,15 +144,24 @@ ll.Country('Ethiopia').crop_disposition(valuation='sale_price', holdout=ids)
 ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Ethiopia': ids})
 ```
 
-The named households' sales price nothing, for themselves or anyone else. This covers own-sale prices, medians and their counts, price-implied kilograms, and Ethiopia's section 12 sales. Every row is still served, with recorded sale amounts. The valuation record counts the withheld sales by source and wave, and the households found and not found. No message prints an id.
+The named households' sales price nothing, for themselves or anyone else. This covers own-sale prices, medians and their counts, price-implied kilograms, and Ethiopia's section 12 sales. Every row is still served, with recorded sale amounts. The valuation record counts the withheld sales by source and wave, and the households found and not found.
+
+A `holdout=` that would withhold less than it says is refused or warned about:
+- a country the call does not read is refused, through `Feature` and `Country` alike. Leaving out a country that is read is fine;
+- a mapping of household to flag is refused, and told that ids go in a list;
+- ids that are not served, some or all, raise a warning with their number.
+
+No `holdout=` message prints a household id. Ids are those the table serves; a raw id from the survey file may differ.
 
 With a random tenth of households withheld:
 
-| | households | own sales withheld | section 12 sales withheld | their uses valued, before and after |
-|---|---|---|---|---|
-| Mali | 240 | 119 | none exist | 1,318, 1,316 |
-| Burkina Faso | 206 | 161 | none exist | 1,817, 1,815 |
-| Ethiopia | 550 | 1,129 | 677 | 26,192, 26,142 |
+| | households | own sales withheld | section 12 sales withheld | their uses above zero with a value, before and after | the same, uses of zero included |
+|---|---|---|---|---|---|
+| Mali | 240 | 119 | none exist | 733, 731 (of 903) | 1,318, 1,316 |
+| Burkina Faso | 206 | 161 | none exist | 1,047, 1,045 (of 1,232) | 1,817, 1,815 |
+| Ethiopia | 550 | 1,129 | 677 | 7,856, 7,806 (of 8,439) | 26,192, 26,142 |
+
+A use of zero is always worth zero, so it says nothing about prices.
 
 ### 3. Follow-up to the #2314 review
 
@@ -155,6 +174,8 @@ With a random tenth of households withheld:
 2. **`Feature` needs `{country: ids}`.** Ids repeat across countries. The alternative is to apply one list everywhere.
 3. **The implausible-value screen (Site Q) judges the remaining sales without the withheld ones.** A withheld sale then cannot reach a prediction by changing the verdict on another sale. A verdict can therefore differ from the default call's: in 20 random draws per country, one remaining sale gained a flag (Ethiopia) and none lost one. The alternative is to keep the default verdicts, which leaves that path open.
 4. **`sale_kg_check` is a function you call.** The alternative is to add its summary to every valued call.
+5. **`Country('Mali')` refuses a mapping that also names other countries.** The call reads only Mali, so the rest would do nothing. The alternative is to use Mali's part and ignore the others.
+6. **Missing ids warn even when only some are missing.** A sample drawn from the whole survey will warn, because some households have no crops. The alternative is to leave the count in the record only.
 
 ### Checks
 

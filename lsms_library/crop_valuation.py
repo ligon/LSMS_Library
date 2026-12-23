@@ -946,6 +946,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
                      dict.fromkeys(('rows_offered', 'rows_rejected_by_screen', 'rows_served',
                                     'extra_sale_donors_served'), 0)),
             extra=None, implied={})}
+        _warn_not_served(name, withheld_ids, none)
         if holdout is not None:
             out.attrs[ATTRS_KEY][name]['holdout'] = _holdout_record(
                 withheld_ids, none, none, none, np.array([], dtype=bool), None)
@@ -990,14 +991,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     sold = use == 'sold'
     held = (np.isin(hh, list(withheld_ids)) if withheld_ids   # GH #2289
             else np.zeros(N, dtype=bool))
-    unserved = len(withheld_ids - set(hh)) if withheld_ids else 0
-    if unserved:
-        warnings.warn(
-            f"{name}/crop_disposition(holdout=...): {unserved} of the {len(withheld_ids)} "
-            f"households named are not served here, so no sale of theirs is withheld.  "
-            f"Either they have no crops in the waves read, or their ids are not as the "
-            f"table serves them (index level i).",
-            HoldoutNotMatchedWarning, stacklevel=3)
+    _warn_not_served(name, withheld_ids, hh)
     reported = resp == 'reported'
     survey_kg = np.isfinite(kg0)
     kg0_pos = survey_kg & (kg0 > 0)
@@ -1205,6 +1199,18 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         counts[DERIVATION_KEYS[src]] = int(np.sum(kg_source == src))
     settle_derivations(out, name, counts)
     return out
+
+
+def _warn_not_served(name: str, withheld_ids: frozenset, hh: np.ndarray) -> None:
+    """:class:`HoldoutNotMatchedWarning` for the ids that are in no row of *hh*."""
+    unserved = len(withheld_ids - set(hh)) if withheld_ids else 0
+    if unserved:
+        warnings.warn(
+            f"{name}/crop_disposition(holdout=...): {unserved} of the {len(withheld_ids)} "
+            f"households named are not served here, so no sale of theirs is withheld.  "
+            f"Either they have no crops in the waves read, or their ids are not as the "
+            f"table serves them (index level i).",
+            HoldoutNotMatchedWarning, stacklevel=4)
 
 
 def _holdout_record(withheld_ids, hh, t, from_extra, excluded, extra) -> dict[str, Any]:
