@@ -1077,9 +1077,20 @@ takes =mean()= for Latitude/Longitude ("the cluster centroid") and
 =first()= for Region/District/Rural.  That is NO LONGER TRUE: the GPS
 =.mean()= was retired when core stopped aggregating anywhere -- see
 =_collapse_to_cluster_grain= in =country.py= and
-=SkunkWorks/grain_aggregation_policy.org=.  EVERY column is now
-=.first()=-ed, and the projection is audited before it destroys
-anything.
+=SkunkWorks/grain_aggregation_policy.org=.  The projection is audited
+before it destroys anything.
+
+*Correction (2026-12-22, GH #2241).*  This entry then said every column is
+=.first()=-ed.  That stopped being true with GH #871 (2026-09-12): the served
+row is ONE observed household row, the most complete in the EA
+(=country.most_complete_row=), ties going to the first in household-id order.
+Coordinates, Region, District and Rural all come from that household.  The
+header comments of the five waves' =data_info.yml= still say "mean() for
+Latitude/Longitude (the cluster centroid), first() for
+Region/District/Rural".  THEY ARE WRONG.  They are left because a comment
+there is a build input: changing it rebuilds every Ethiopia table.  The
+replacement text is in =.coder/ledger/sweep-agw-small-20261222.md=, to go in
+with the next change that rebuilds Ethiopia anyway.
 
 And do NOT assume the flip is a no-op for Ethiopia.  It is one in W1
 and W4 -- 0 of 333 and 0 of 516 EAs carry more than one distinct
@@ -1099,8 +1110,8 @@ three fixes spanning 0.19 deg of latitude and 0.60 deg of longitude, and
 W5 EA =020103010100203= spans 1.79 deg of longitude -- roughly 200 km.
 Points that far apart are not one enumeration area, so this is most
 likely a *cluster key that is not unique nationally* (the Malawi
-2013-14 pattern), not a GPS artifact.  Under =.first()= such an EA
-publishes one of its two real locations; under the old =.mean()= it
+2013-14 pattern), not a GPS artifact.  Such an EA
+publishes one household's fix; under the old =.mean()= it
 published a point in between, which was worse but louder.  Either way
 the =(t, v)= key is the thing that is wrong.  The site-2 audit reports
 it on every cold build -- e.g. "Ethiopia/cluster_features/2015-16 ...
@@ -3059,8 +3070,10 @@ DURING THIS AGRICULTURAL SEASON.  FOR PERMANENT CROPS PLEASE INCLUDE CROP
 HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019" and carries §12's own
 questions (the last production period, the 12-month harvest, the number of
 trees).
-No =sect12_ph= file ships for either wave.  W5 has no local questionnaire;
-its evidence is the data alone.  Pinned in
+No =sect12_ph= file ships for either wave.  /Corrected 2026-12-22: this said W5
+has no local questionnaire.  Its post-harvest questionnaire is held now, and its
+Section 11 asks the same, for permanent crops harvested between March 10, 2021
+and March 9, 2022./  Pinned in
 =tests/test_ethiopia_crop_production_sect12.py=.  What W4/W5 DO lack is a
 label: their §11 sales of permanent crops cover a 12-month window ("CROP
 HARVESTED BETWEEN MARCH 10, 2018 TO MARCH 9, 2019") and are served
@@ -3088,7 +3101,7 @@ synonym ("Birchiko (Small)" / "Birchiko Small", "Quntal" / "Quintal",
 |  113 | Kunna/Mishe/Kefer/Enkib  | Kunna/Mishe/Kefer/Enkib Large  |                          28 |
 |  172 | Sini (Large)             | Sini Medium                    |                          18 |
 |    6 | Box                      | Box/Casa                       |                           2 |
-|    5 | Centilitres              | Mili Liter                     |                    not counted |
+|    5 | Centilitres              | Mili Liter                     |                           1 |
 
 The first six are GH #2134's table.  Its counts (57 / 262 / 36 / 21 / 12 / 2
 harvests without a usable physical weight, after the section 9 duplicate
@@ -3098,21 +3111,90 @@ in volume.  The same kind of disagreement is recorded for ESS3 food in
 "2015–16 ESS3 food and crop reference factors (GH #833)" below (unit 172 is
 Sini Large in the food module and Sini Medium in the factor lookup).
 
-What the library does, from reading the code (the seven-label count above
-is measured; the match on served rows is not): =_crop_cf_table=
+What the library does: =_crop_cf_table=
 decodes the factor file's =unit_cd= through its own value labels and
 =_clean_unit_label=, and =crop_production= decodes =s9q05b= the same way, so
-the shipped layer of =harvest_kg= matches on the cleaned LABEL.  None of the
+the shipped layer of =harvest_kg= matches on the cleaned LABEL (measured on
+2026-12-22, below).  None of the
 seven pairs is folded, so those 2021-22 harvests get no shipped factor
 through =crop_conversion_factors()=; they fall to the inferred rung or
 =none=.  That is the safe outcome, and it is why this is a note and not a
 fix: a code-only lookup would give a Zelela harvest a bunch's factor and a
 Sini Large harvest a Sini Medium factor.
 
+*What the printed unit cards say (2026-12-22).*  The held questionnaires
+print unit codes.  The post-harvest one is the harvest instrument
+(=2021-22/Documentation/esps_w5_post_harvest_questionnaire_english_final.xls=,
+sheet "Prod. Unit&Size Codes"); the 2015-16 and 2018-19 post-harvest cards
+print the same.  The 2021-22 household questionnaire has its own card, "Cons
+Unit Codes".
+
+| code | section 9 label     | factor file     | post-harvest card             | household card |
+|------+---------------------+-----------------+-------------------------------+----------------|
+|   41 | Zelela (Small)      | Bunch Small     | Bunch Small                   |                |
+|   42 | Zelela (Medium)     | Bunch Medium    | Bunch Medium                  |                |
+|   43 | Zelela (Large)      | Bunch Large     | Bunch Large                   |                |
+|  113 | Kunna/... (no size) | Kunna/... Large | Kunna/Mishe/Kefer/Enkib Large | Kunna Large    |
+|    6 | Box                 | Box/Casa        | Box/Casa                      |                |
+|  172 | Sini (Large)        | Sini Medium     | not printed                   | Sini Large     |
+|    5 | Centilitres         | Mili Liter      | not printed                   | Centilitres    |
+
+- 41, 42, 43, 113 and 6: the harvest instrument's own card names the unit the
+  factor file names.  Section 9 of 2015-16 and 2018-19 labels 41-43 Bunch and
+  113 Large, too.  We infer that the 2021-22 section 9 label is the one that
+  moved.  That is an inference: the card is the printed form, and which label the
+  interviewers' tablets showed is not known.  Nor does it make Zelela a synonym
+  of Bunch: in 2013-14 they were two units with two codes (3 and 110).
+- 172 is a real conflict of size.  Section 9 of 2015-16, the household card and
+  the household food files all say Sini Large; only the factor files say Medium.
+  The harvest card prints no Sini at all.
+- 5 stays unresolved: a tenfold difference (the household card says Centilitres,
+  the household food file, the factor file and section 9 of 2015-16 millilitres),
+  one harvest line, and the factor file weighs no crop in code 5.
+
+A second check is the household's own kilograms per unit (=s9q06= over =s9q05a=)
+against the shipped factor for the same crop.  "Ratio" is the median of the one
+over the other, with its quartiles; n is the lines that have both.  In 2018-19
+section 9 used the factor file's names.  Codes 41-43 are bananas only here, and
+"kg" is their median (factors 9.6, 17.5 and 19.1 kg, the same in both waves).
+
+| code | 2018-19 n | kg   | ratio            | 2021-22 n | kg  | ratio            |
+|------+-----------+------+------------------+-----------+-----+------------------|
+|   41 |        66 |  5.0 | 0.52 (0.31-0.64) |        57 | 5.0 | 0.52 (0.31-1.17) |
+|   42 |       162 |  6.7 | 0.38 (0.26-0.57) |       262 | 8.9 | 0.51 (0.29-0.76) |
+|   43 |        78 | 11.0 | 0.58 (0.36-1.05) |        36 | 6.0 | 0.31 (0.07-0.52) |
+|  113 |       146 |      | 0.41 (0.29-0.68) |        21 |     | 0.77 (0.45-1.00) |
+|    6 |        12 |      | 1.02 (0.94-1.03) |         2 |     | 1.72 (1.38-2.06) |
+|  172 |         0 |      |                  |        12 |     | 1.00 (1.00-2.83) |
+
+- 41 and 42: the ratio in 2021-22 is no lower than when the label said Bunch, so
+  the new name comes with no lighter unit.  In both waves the factor is about
+  two or more times what households report.
+- 43 does not fit.  Its median fell from 11.0 to 6.0 kg, lighter than 2021-22's
+  own Medium (8.9), and the factor is three times it.  On 36 lines this is thin,
+  but it does not support reading 2021-22's 43 as Bunch Large.
+- 113: the ratio is nearer 1 than in 2018-19.  6: two lines say nothing.
+
+On the served 2021-22 =crop_production= (2026-12-22, =harvest_kg_factors= with
+=crop_conversion_factors()=), 0 of the 418 harvest lines in the seven names take a
+shipped factor: 417 get =none= and the one Centilitres line =metric=.  Birchiko
+Small, a folded synonym, takes it on 20 of 20 lines.
+
+*Open, for the maintainer:* whether codes 41-43, 113 and 6 should take the shipped
+factor in 2021-22.  That changes served kilograms and is not done here.
+=tests/test_gh2134_ethiopia_unit_label_conflicts.py= pins the seven pairs as the
+files write them, that the library folds none of them, that
+172 is the only one between two stated sizes, the line counts above, and that
+none takes a shipped factor.
+
 Rule: do not add a synonym that folds any of these pairs (Zelela onto Bunch,
 Box onto Box/Casa, Sini Large onto Sini Medium, Centilitres onto Mili Liter,
-an unsized Kunna onto Kunna Large) without the instrument's unit photographs
-or a producer crosswalk naming the size, by crop and wave; leave an
+an unsized Kunna onto Kunna Large): =_clean_unit_label= reads every wave and
+both 2013-14 units.  If the maintainer accepts the card for any of 41-43, 113
+and 6, key the change on the 2021-22 code.  172 and 5 need the instrument's unit
+photographs (not held: the 2021-22 Basic Information Document, p. 21, says the
+album was loaded on the tablets, had item-specific photos for "bunch", and is on
+the website under "Photo Aids") or a producer crosswalk; leave an
 unsupported size unresolved.  For these rows the field team's own kilogram
 estimate (GH #2124) is the independent weight to compare against.  Counts
 and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
@@ -3278,6 +3360,29 @@ groups), 454/5,263 (43), 732/4,964 (72), zero in 2018-19, and 1,257/4,988
 Every difference from the 2026-10-14 figures lies in the GH #1120 EAs.
 GH #1497 changed only Tanzania files.  Drivers and counts:
 =slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
+
+*Large changes between waves (GH #2241, 2026-12-22; cold build at
+=48660b937=).*  842 EA codes have at least two of the same households, and a
+served fix, in both of two waves.  The served fix differs by more than a
+metre in 15 of them (at their largest change): 3 by 1-10 km, 4 by 10-20 km
+and 8 by more than 20 km.  Nine changes are 2018-19 to 2021-22 and six are
+2013-14 to 2015-16, the only two wave pairs in which codes recur this way.
+
+| largest change | EAs | same household served, its released fix changed | other household served, no continuing household's fix changed |
+|----------------+-----+-------------------------------------------------+--------------------------------------------------------------|
+| 1-10 km        |   3 |                                               3 |                                                            0 |
+| 10-20 km       |   4 |                                               2 |                                                            2 |
+| > 20 km        |   8 |                                               8 |                                                            0 |
+
+So the difference is in the source for 13 of the 15, and only 2 come from
+serving a different household.  But the source difference is usually not the
+whole EA's: in 10 of the 13 only some of the continuing households have a
+new fix, and the earlier fix is still released for others in the EA; the
+rows disagree within the later wave.  In the other 3 every continuing
+household with both fixes changed.  Conversely, 69 of the 827 unchanged EAs
+serve a different household and 145 disagree within a wave.  A change is
+not evidence of a move or of an error, and says nothing about the offset
+procedure.
 
 ** cluster_features District is not a district, and Region is not harmonized
 
@@ -5315,6 +5420,8 @@ WB catalog 6161 resource 78630. GH #1443 is closed; both its closure and
 follow-up comment confirm the held BIDs and citation rechecks. Earlier
 catalog-only citations are not silently upgraded to new document readings.
 
+/2026-12-22: the W5 questionnaires, manual, DDI and report listed below are held
+now; this paragraph describes =4381d701f=./
 At source =4381d701f= this is W5's only tracked document sidecar. Provenance
 records held data release =ETH_2021_ESPS-W5_v03_M=; the older licence example
 =ETH_2021_ESS_v01= is a citation example, not a replacement release identity.
@@ -6786,6 +6893,9 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Ethiopia').crop_production()=, keyword on):
 11,096 rows served, +1,812,554 kg (=harvest_kg= 9.14M -> 10.96M): 2015-16 7,468,
@@ -6804,7 +6914,9 @@ fits prices from the sale fields of =crop_production=.  Measured cold 2026-12-21
 every wave: 18,604 positive sales, 14,961 admitted, from 4,095 sellers.  3,602
 of the 3,643 left out have no =Unit_sold= (2013-14 2,026, 2015-16 736, 2021-22
 445, 2018-19 361, 2011-12 34) and are counted =without_unit=; the fit does not
-borrow the harvest =u=.  Why 2013-14 holds most of them is not examined here.
+borrow the harvest =u=.  [Superseded 2026-12-21 (later), next entry: under ruling
+Q2210-2 such a sale borrows its row's harvest =u= where that names a unit.]  Why
+2013-14 holds most of them is not examined here.
 The other 41 have no positive value.  Nothing served changes.  Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
 
@@ -6994,3 +7106,184 @@ no other country's beyond Mali's and Burkina's (their own tables).  Every
 existing Ethiopia table is frame-equal to base (24 of 24).  Tests:
 =tests/test_crop_disposition.py=.  Ledger:
 =.coder/ledger/sweep-crop-disposition-20261221.md=.
+
+* 2026-12-22 -- =crop_disposition=: Site Q and valuation (GH #2015, #2263, #2264)
+
+Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
+=.coder/ledger/sweep-crop-disposition-value-20261222.md=.
+
+- *The uses asked* (#2264): =_/crop_disposition_uses.yml= records, per wave, each use's
+  question and gate (a test holds it equal to =ethiopia_crop_disposition.WAVES=);
+  =attrs['crop_disposition_uses']= serves it for the waves served.  The per-wave build
+  diagnostics (=records=, =stray_units_behind_gate_no=, ...) are still lost in the
+  concatenation: carrying them would move every Ethiopia hash.
+- *Site Q* (#2263) on a default read, served as recorded.  Lower tail, =Quantity=: 39 rows in
+  2011-12 and 9 in 2013-14, kilograms of 0.001 to 0.02 (stored barley 0.001 kg against a p10
+  of 15).  Upper tail, =Quantity=: 6 in 2015-16 (consumption of 1,280 quintals of sorghum and
+  750 of wheat), 6 in 2018-19 (8,190 medium =Madaberia= of maize consumed), 2 in 2021-22
+  (12,000 kg of bananas and 3,225 quintals of coffee sold).  =Quantity_kg=: 1 in 2013-14
+  (8,500 kg of maize seed in =Kunna=).  Every wave raises under =LSMS_QUANTITY_STRICT=1=.
+- *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=), ladder =v= ->
+  =District= -> =Region= -> national.  Positive non-sale uses valued, with the section 12
+  donors and #2261's catch-all name: 2011-12 14,652 of 14,709 (99.6%), 2013-14 23,226 of
+  23,312 (99.6%), 2015-16 17,789 of 19,540 (91.0%), 2018-19 12,579 of 15,117 (83.2%), 2021-22
+  9,775 of 11,342 (86.2%).  W1 and W2 record kilograms on almost every use, so the
+  per-kilogram ladder reaches them; from W3 the largest unvalued class is a crop sold in the
+  use's state but in another unit, on a use with no kilograms (1,165 to 1,886 per wave), then
+  the catch-all unit (352 to 554).  A national median of fewer than 10 sales values 14-20% of
+  the uses from W3 (2,725 / 2,983 / 1,629), 1.0-1.4% before.  The 116 =contradicts-gate= uses
+  (60, 55, 1) are neither valued nor donors.
+- *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
+  - #2261 names =Other (Specify)= this country's catch-all unit, and the valuation reads that
+    name (counts here measured before review 889c06b8's donor fix, which moves W2 and W3 only).  An =Other (Specify)= use is no longer priced per unit: 1,034 uses valued before are
+    now unvalued, 294 / 469 / 271 in W3-W5 (215,789 / 484,803 / 903,924 Birr; 629 of
+    them at a thin national median).  248 more move from "another unit" to the
+    catch-all class (W2 1, W3 81, W4 85, W5 81).  W2's catch-all uses carry kilograms and are
+    priced per kilogram, as before.
+  - A use in a unit that states no mass may take =price_implied= kilograms from
+    =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
+    Ethiopia records no crop state, neither on a use nor on a donor sale, so the cell is the
+    crop and unit (=t,j,u=).  Served: W3
+    5,976 of 10,518 uses without kilograms, W4 1,614 of 8,184, W5 1,322 of 4,885 (W2 0 of 79).
+    Refused as the catch-all: 79 / 92 / 65.  Largest units: =Madaberia/Nuse/Shera/Cheret=
+    Medium 4,501 rows (median 54 kg, 5-100 by crop), Small 1,205 (42.5 kg), Large 868 (85.6
+    kg); =Tasa/Tanika/Shember/Selemon= Medium 778 (0.93 kg), Large 462 (2.67 kg).
+  - Against =crop_production='s own price-implied rung (step =cdb-s7-meas=, after the section
+    12 donors were selected by key): of 114 cells (8,912 rows), 98 give the same factor
+    (8,368 rows), 9 differ (ratio 0.82-1.28, 283 rows) and in 7 (261 rows) =crop_production=
+    offers none (its rows there are all on =none=).  All 16 are W5; every W3 cell (55) and
+    W4 cell (30) agrees.  The two tables count different sales in those cells.  In W5 this table has 2,742 priced
+    sale rows on 2,596 household-crops, =crop_production= 2,587 on 2,570; all 2,570 are
+    shared, and 26 are only here (Coffee 8, Avocado 5, ...).  Both are right at their own
+    grain.  W5 §11 has one sale line per harvest line (=harvestedcrop_id=), each in its
+    own unit; this table keeps every line, and =crop_production= serves one sale per
+    (holder, crop), summing the Birr and, across units, serving no quantity
+    (=hh-crop-sale-two-units=, Nigeria's ruling B).  All 26 are that case: e.g. household
+    040310088800903005's Coffee is 2 Quintal for 10,000 Birr, 55 Kg for 5,500 and 9 Kunna
+    for 2,500, served there as 18,000 Birr with no quantity.  W3's 3 cells that differed
+    under the first build's donor rule agree now.  The rule missed W3's 1,403 section 12
+    sales on section 9 rows (below), which =crop_production='s rung reads as sales of those
+    rows; this table reads them too now.
+  - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
+    ruled order puts a 10-sale median per kilogram before a thin median per unit, and the
+    household's own price per kilogram before a median per unit.  Valued uses that move,
+    W3 / W4 / W5 (measured before review 889c06b8's donor fix, which moves W2 and W3 only): thin per unit -> median per kilogram 1,666 / 524 / 228; median per unit ->
+    own per kilogram 145 / 11 / 17; thin per unit -> own per kilogram 21 / 6 / 16.  Values
+    change on 1,030 / 194 / 213 of them: 693,222 -> 683,729, 162,867 -> 152,472 and 1,116,978
+    -> 946,620 Birr.  On the W5 thin -> median per kilogram moves the median ratio is 0.88.
+- *Q8 rulings* (@ligon 2026-12-22).  W5's Q12 value over the quantity sold is the sale's
+  price, sales paid in goods included, and =paid_in_kind= (Q19) is valued like any other use
+  (Q8-2).  W2/W3's uses, asked as what "was (or will be)" used, are valued as recorded; the
+  registry's assumption says so (Q8-3).
+- *Section 12 sales donate* (ruling Q8-4; read by key since review 889c06b8).  In W1-W3,
+  section 12 (tree and root crops) holds sales that section 11 lists only as exceptions.
+  =crop_production= serves each on the row whose =Derivation= carries
+  =Ethiopia::crop_production::sect12-sale-period= (as one member of a =+=-joined key): the
+  crop's one section 9 row (=reported:crop_code:=), else a Farm-level row of its own
+  (=reported:s12:=; in W1 a field row, R31 (iv)).  The valued call reads them by that key for
+  the donor waves it serves and appends them to the donors.  They add no use rows.
+  - Priced: W1 1,940 (160 on a section 9 row), W2 2,594 (1,547), W3 2,608 (1,403).  The first
+    build read only the =reported:s12:= rows (1,780 / 1,047 / 1,205): 4,032 of the 7,142.
+  - No keyed row holds a section 11 sale: =ethiopia._attach_sect12_sales= never uses a
+    section 12 line whose holder and crop are in section 11 (0 such rows in each wave, step
+    =cdb-s7-chk=).  A row that did would raise =DonorOverlapError=, since its sale would be
+    counted twice.
+  - A sale =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing:
+    0 / 3 / 1.  The record counts them under =extra_sale_donors=.
+  Measured warm against the same code with the donors switched off (step =cdb-s7-off=):
+  - W1: no row changes (below).
+  - W2: 16 of the 17 uses of a never-sold crop are now valued, 14 at a 10-sale median per
+    unit; the 17th is sold in another unit.  85 values move from a thin national median to
+    a 10-sale cell (the thin rung falls from 320 to 237), and 15 more change at the same
+    rung.  Coverage 23,210 -> 23,226.
+  - W3: the uses of a never-sold crop fall from 121 to 63.  75 uses are newly valued (35 at
+    a 10-sale median per unit, 30 at a thin national median per unit, 9 at a 10-sale median
+    per kilogram and 1 at a thin one), 12 uses gain price-implied kilograms, and 14 values
+    change.  Coverage 17,714 -> 17,789.
+  - W4/W5 are frame-equal.
+  Against the first build's prefix rule (step =cdb-s7-meas=): W2 105 values change, 31 of
+  them moving from a thin cell to a 10-sale one; W3 20 uses are newly valued (Berbere 15,
+  Garlic 4, Godere 1, all at a thin national median per unit) and 53 values change.  9 W3
+  uses gain price-implied kilograms and 2 lose them: household 04111200402148's Coffee,
+  consumed and stored, 2 medium =Madaberia= each, whose cell the rung no longer offers a
+  factor for once the added Coffee sales are read (counted as no offer; why was not
+  examined).  Both are still valued at a median per unit.
+  The design counted 91 / 49 recipients "on thin crops" lifted to 10 sales.  That counted
+  sales per crop and wave, while the ladder's cells are crop x state x unit (or kg) x
+  geography, and a section 12 sale in =Kg= fills only the =Kg= and per-kg cells.
+- *Shipped factors* (ruling Q8-1).  The WB tables, through
+  =ethiopia.crop_conversion_factors(by_code=False)=, are used only when the caller passes them:
+  =crop_disposition(valuation='sale_price', shipped_factors=table)= (=crop_code= is not served
+  on this table, so pass the =(t, j, u)= table).  They serve under =KgSource='shipped'=,
+  outranking a stated mass, as in =harvest_kg=.  Measured warm with the section 12 donors:
+  - 57,424 use and sale rows get =shipped= kilograms: W2 9,536, W3 20,661, W4 15,229, W5 11,998.
+  - 35,495 of them had a stated mass (=Kg= 26,978, =Quintal= 8,401, =Gram= 116).  The table's
+    factors for those units are 1, 100 and 0.001 to float32 precision, so kilograms move only
+    on the 116 =Gram= rows, by 5e-8.
+  - 21,929 had none: W2 7, W3 10,625, W4 7,239, W5 4,058.  That is the design's 19,314 uses
+    and 2,615 sales.
+  - "Sold in another unit, no kilograms" falls from 4,604 to 1,238.
+  - Coverage: W3 98.6%, W4 95.3%, W5 96.0% (from 92.4 / 86.3 / 88.6%).  The thin national
+    rung falls to 498 / 1,179 / 944.  (Measured before #2261's catch-all name, and before review 889c06b8's donor fix, which moves W2 and W3 only.)
+  - With the table, =price_implied= serves the 535 rows it leaves without kilograms (W3 92, W4
+    51, W5 392); the table's counts above do not change.  ("Sold in another unit", the W3
+    =price_implied= count and the hold-out figures below were measured before review 889c06b8's donor fix, which moves W2 and W3 only; the
+    shipped-kilogram row counts do not depend on the donors.)
+  - Caveat from the design: sales that take their kilograms from the table join the per-kg
+    donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
+    62.3%).
+  W1 has no table.  Through =Feature=, the same table reaches every country listed: Mali's
+  rows match none of it, and a =ShippedFactorWarning= says so.  Key the table on =country= to
+  scope it.
+- *Not built, by ruling* (@ligon 2026-12-22): no food-purchase price (Q5).  Ethiopia's
+  purchases run 1.33x the farm-gate price per unit (n 6,392), with 30.9% within x1.25.  A
+  purchase price would have valued 12 of the 237 uses of a crop never sold, once Berbere (a
+  processed form) and the catch-all labels were refused.  That is the design's count, before
+  the section 12 donors; with them, 164 uses of a crop never sold remain.  Ethiopia has no crop state, so the
+  state-conversion ruling (Q3) does not apply.
+- *Gross output: not yet built* (ruling Q8-5, @ligon 2026-12-22, reopened the same day to
+  design a partial check, as new work in GH #2298, a residual issue of GH #2015).
+  =gross_output_check= returns no Ethiopia rows and a structured record in
+  =attrs['crop_gross_output_not_built']= (=built= False, =status= "not yet built", the
+  ruling and the issue), with a =GrossOutputNotBuiltWarning=.  It does not raise.  The
+  record states what the waves record (review 889c06b8's counts, re-read in step
+  =cdb-s7-chk=):
+  - W1 records household consumption only as a share of the crop, not a quantity
+    (=consumption_share_only=: section 11 Q22, =ph_s11q22_a=, 8,598 answers on 9,226 lines,
+    7,806 positive);
+  - W2/W3 ask what "was (or will be)" put to each use (=planned_uses=);
+  - no wave asks, per household and crop, whether the harvest was finished, as EHCVM's
+    =s16cq11= does (=no_household_crop_finished_question=).  Section 9 records an unfinished
+    harvest only per field, and only where less was harvested than planted: the reason "NOT
+    READY/NOT FINISHED" (code 7) in W2 (=ph_s9q10_a= 517 of 2,532 answers, =ph_s9q10_b= 49
+    of 707), W3 (467 of 4,014, 27 of 1,680) and W4 (=s9q12=, 357 of 1,903), and in W5 a yes /
+    no item on that same reason (=s9q12g=, "Not ready/finished to say harvested [CROP] is less
+    than planted area?", 460 yes of 1,370 answers on 13,772 lines).  W1's section 9 has no
+    such code.  The W5 reading is from the variable label; the questionnaire was not read.
+  In a =Feature= frame, Mali's and Burkina Faso's crops are checked and Ethiopia's rows are
+  left out.  =tests/test_gh2015_crop_valuation.py::test_the_evidence_ethiopias_reasons_cite=
+  pins these counts.
+- *Ruled as built* (@ligon 2026-12-22):
+  - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
+  - a =contradicts-gate= use (116 here) is neither valued nor a donor;
+  - in the gross-output check, a =blank= or =contradicts-gate= use leaves the totals NA.
+- *W1 donors are inert*: no crop has both a W1 section 12 sale (Coffee, Chat/Kat, Banana,
+  Hops, ...) and a positive W1 use, so W1 serves the same values with or without them.
+  Re-checked with the 160 section 12 sales on section 9 rows (Potato, Leafy Greens, Cactus,
+  ...): none of their crops has a W1 use either (step =cdb-s7-w1=).
+- *Failures and strict levers.*  A valued call serving W1-W3 reads =crop_production=, and a
+  failure of that read fails the call; it is not read as "no section 12 sales".  Under
+  =LSMS_DATE_STRICT=1=, a valued 2013-14 call raises =DatetimeParseError= from
+  =crop_production='s planting month =ph_s9q07_b= (2 values out of range).  Under
+  =LSMS_GRAIN_STRICT=1=, it raises =GrainCollapseError= from =cluster_features= 2013-14
+  (the geography ladder).  Default calls do not raise under either lever.
+- *Cost*, warm.
+  - Site Q adds about 0.33 s to every read of the table.
+  - Repeated in one process: a default call takes 2.4 s, a valued call 6.5 s, and a valued
+    call with the donors switched off 5.2-5.3 s.  With the shipped table, 6.9 s.
+  - Re-measured after #2261 merged, as process CPU time over three repeats in one process: a
+    valued call takes 7.5-7.6 s at the merge and 8.0-8.1 s with price-implied kilograms; a
+    default call 2.6-2.8 s.  The node is shared, so compare within a run, not across.
+  - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
+    8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
+  - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.

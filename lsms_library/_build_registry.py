@@ -206,6 +206,9 @@ _EXCLUDED_CALLABLES = frozenset({
     # tagged orchestrator _aggregate_wave_data; excluding it keeps the build
     # fingerprint from over-invalidating on read-path edits (kinship/spellings).
     "lsms_library.country.Country._finalize_result",
+    # Its derivations pointer (GH #2182): attrs only, and it reads the
+    # dependency through the API, which is graded and built on its own.
+    "lsms_library.country._point_at_upstream_derivations",
     # Two post-build GUARDS reached from _aggregate_wave_data after the parquet
     # is already written: _assert_built_required_columns raises or returns
     # None, _is_script_path is a pure path probe deciding whether the former
@@ -333,6 +336,15 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.coping.position_columns",
     "lsms_library.coping._wave_of_rows",
     "lsms_library.coping._is_missing",
+    # farm_participation's read side (GH #2211): attrs counts only, called from
+    # _finalize_result and feature._ATTRS_CARRIERS.  The BUILD side of the
+    # module (build, read_screen, ...) is not listed: the wave scripts import
+    # it, so its closure is in those countries' framework fingerprints.
+    "lsms_library.farm_participation.attach_attrs",
+    "lsms_library.farm_participation.merge_attrs",
+    "lsms_library.farm_participation.disagreements",
+    "lsms_library.farm_participation.load_spine",
+    "lsms_library.farm_participation._load_spine",
     # The cluster-identity warning (sampling, GH #942): the same argument.
     # Reads `sampling.yml` and the frame's `t`/`v`, warns, and returns its
     # input unchanged.  Reached only from the excluded `_finalize_result`

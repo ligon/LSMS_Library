@@ -382,4 +382,112 @@ def crop_disposition(df):
             condition_labels=lambda f: _MALI['ehcvm_crop_condition_labels'](lab[f]).to_numpy(),
             sold_kg=kg.to_numpy(),
             sold_derivation=_crop_disposition.keyed(kg.notna(), KEY_DISPOSITION_SOLD_KG))
-        return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+        out = _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+        lines = tools.get_dataframe(str(path.with_name('s16c_me_mli2021.dta')),
+                                    convert_categoricals=True)
+        lines_num = tools.get_dataframe(str(path.with_name('s16c_me_mli2021.dta')),
+                                        convert_categoricals=False)
+        flags = _harvest_flags(
+            _MALI['ehcvm_household_ids'](lines, wave='2021-22').astype(str).to_numpy(),
+            _MALI['ehcvm_crop_labels'](lines['s16cq04']).astype(str).to_numpy(),
+            lines['s16cq11'].astype('string').str.strip().to_numpy(),
+            (pd.to_numeric(lines_num['s16cq16a'], errors='coerce').notna()
+             | pd.to_numeric(lines_num['s16cq16c'], errors='coerce').notna()).to_numpy())
+        return _attach_harvest_flags(out, flags)
+
+
+def _harvest_flags(i, crop, finished, recorded):
+    """Each household-crop's s16c lines, read as #2015's filter reads them (ruling Q7
+    (a), @ligon 2026-12-22): ``harvest_finished`` True where every line answers
+    s16cq11 "Oui", False where any line answers otherwise, NA where some line is blank
+    and none answers otherwise; ``harvest_recorded`` True where any line records
+    s16cq16a ("Quantite deja recoltee") or s16cq16c (its kilograms), else False.
+    Indexed (i, crop)."""
+    lines = pd.DataFrame({'i': i, 'crop': crop,
+                          'oui': pd.Series(finished).eq('Oui').fillna(False).to_numpy(bool),
+                          'other': (pd.Series(finished).notna()
+                                    & pd.Series(finished).ne('Oui')).to_numpy(bool),
+                          'recorded': np.asarray(recorded, dtype=bool)})
+    g = lines.groupby(['i', 'crop'], sort=False)
+    other, oui = g['other'].any(), g['oui'].all()
+    finished = pd.array(np.where(other, False, np.where(oui, True, None)), dtype='boolean')
+    return pd.DataFrame({'harvest_finished': finished,
+                         'harvest_recorded': pd.array(g['recorded'].any(), dtype='boolean')},
+                        index=other.index)
+
+
+def _attach_harvest_flags(out, flags):
+    """``harvest_finished`` / ``harvest_recorded`` on every use row of a record, from its
+    household-crop's s16c lines; NA on a record with no s16c line."""
+    at = pd.MultiIndex.from_arrays([out.index.get_level_values('i').astype(str),
+                                    out.index.get_level_values('crop').astype(str)])
+    got = flags.reindex(at)
+    for col in ('harvest_finished', 'harvest_recorded'):
+        out[col] = pd.array(got[col].to_numpy(), dtype='boolean')
+    return out
+
+
+# GH #2211 stage 1, ruling Q10 (d) (2026-12-22): farm_participation on the
+# YAML path.  data_info.yml stacks the cover (s00) and the s16a parcel roster;
+# `_fp_file` says which file each row came from.  Imported as a module so no
+# builder name becomes a formatting function of this wave.
+import lsms_library.farm_participation as _fp  # noqa: E402
+
+_FP_WAVE = '2021-22'
+_FP_S16A = 's16a_me_mli2021'
+_FP_FILES = {'cover': 's00q08', 'screen': 's16aq00'}
+
+
+def _fp_cover_row(value):
+    '''farm_participation: the row was read from the cover, s00.'''
+    return 'cover'
+
+
+def _fp_screen_row(value):
+    '''farm_participation: the row was read from the s16a parcel roster.'''
+    return 'screen'
+
+
+def farm_participation(df):
+    """One row per interviewed household and screen question (GH #2211).
+
+    The cover's interviewed households (``s00q08`` 1 or 2, 'Rempli') are the
+    spine; 16A.00 (``s16aq00``) answers crops / campaign / plot-roster for the
+    households of s16a.  A row whose file cannot be placed, or whose own
+    file's column is blank where the file always records it, is refused: under
+    a file list a mis-named column arrives NaN rather than raising, so these
+    checks stand in for the ``KeyError`` a single-file read would give.
+    Same rows as the wave script withdrawn at b08d6f0ee (d77c649fb).
+    """
+    from lsms_library.paths import countries_root
+    rows = df.reset_index()
+    source = rows.pop('_fp_file')
+    unplaced = ~source.isin(list(_FP_FILES))
+    if unplaced.any():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: {int(unplaced.sum())} rows '
+                         f'from no known file ({sorted(source[unplaced].astype(str).unique())})')
+    if not rows['t'].eq(_FP_WAVE).all():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: a row of another wave')
+    parts = {name: rows.loc[source.eq(name)] for name in _FP_FILES}
+    for name, part in parts.items():
+        if part.empty:
+            raise ValueError(f'Mali {_FP_WAVE} farm_participation: no {name} rows')
+        for other, var in _FP_FILES.items():
+            if other != name and part[var].notna().any():
+                raise ValueError(f'Mali {_FP_WAVE} farm_participation: {var} on a {name} row')
+    cover, screen = parts['cover'], parts['screen']
+    if cover['s00q08'].isna().any():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: s00q08 blank on '
+                         f'{int(cover["s00q08"].isna().sum())} cover rows')
+    if screen['s16aq00'].isna().all():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: s16aq00 blank on every s16a row')
+    done = cover['s00q08'].isin({1, 2})
+    country = countries_root() / 'Mali'
+    screens = {_FP_S16A: _fp.read_screen(
+        _FP_S16A, country / _FP_WAVE / 'Data' / f'{_FP_S16A}.dta',
+        frame=screen, ids=screen['i'], columns=['s16aq00'])}
+    questions = [_fp.Question('crops', 'campaign', 'plot-roster',
+                              (_fp.Source(_FP_S16A, 's16aq00', season='2021/22'),))]
+    out, counts = _fp.build(_FP_WAVE, cover.loc[done, 'i'], screens, questions)
+    _fp.check_spine(_FP_WAVE, counts, int((~done).sum()), _fp.load_spine(country))
+    return out

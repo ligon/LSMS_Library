@@ -199,7 +199,11 @@ individual_education:
         i:
             - grappe
             - menage
-        pid: numind
+        # The roster's composite: numind is s01q00a (GH #2295).
+        pid:
+            - grappe
+            - menage
+            - numind
     myvars:
         Educational Attainment:
             - educ_hi

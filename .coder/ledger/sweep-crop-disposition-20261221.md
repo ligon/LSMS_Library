@@ -952,7 +952,7 @@ Addresses #2015 (stage 1: the uses exposed). Addresses #2125. Addresses #2108.
 gross output that values each `s16d` use in its own unit and crop state; this PR exposes
 the uses, but only a sale carries kilograms and a value, so the check cannot yet be run
 on the household-crops whose uses are in more than one unit (Mali 1,168, Burkina
-2,257). Stage 2 closes #2015: every use row valued in its own unit and state as
+2,257). #2015 is completed by stage 2: every use row valued in its own unit and state as
 registered derivations, a tested gross-output check, and #2263 and #2264 folded in
 (branch `sweep/crop-disposition-value-20261222`, stacked on this one).
 
@@ -1037,7 +1037,7 @@ text, plus finding 5's one rule, which changes no served row):
 
 | finding | commit |
 |---|---|
-| 1. mutants mA, mB, mC survive | `bd3bd97e3`: each use's state against its own `s16d` question (#2015's "suffix c except for sales where it is d"), `u_native` against the file, every EHCVM-2 key's `inputs` joining its rows; each at the config and the data tier. Kill table below |
+| 1. mutants mA, mB, mC survive | `bd3bd97e3`: each use's state against its own `s16d` question (#2015's "suffix c except for sales where it is d"), `u_native` against the file, every EHCVM-2 key's `inputs` joining its rows; mA and mC at the config and the data tier, mB at the data tier only. Kill table below |
 | 2. residuals unfiled | filed: #2263, #2264 (and Ethiopia's #2265); cited above |
 | 3. the #2202 pins are disjunctive | a ledger follow-up: narrow both to the post-withhold values once #2260 merges |
 | 4. crop-kg conflicts in three CONTENTS files | merge note below |

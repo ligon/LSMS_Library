@@ -1,8 +1,10 @@
 """GH #1457: Tanzania household-crop sales, option (d) of the #843 ruling.
 
-``AG_SEC_5A`` / ``7A`` / ``7B`` record a sale per household and crop code, each asking
-about one harvest module.  A sale goes on the code's single plot of that module, keyed
-``hh-crop-sale-single-row``, and otherwise on ONE ``plot_id='Farm-level'`` row.
+``AG_SEC_5A`` / ``5B`` / ``7A`` / ``7B`` record a sale per household and crop code, each
+asking about one harvest module.  A sale goes on the code's single plot of that module,
+keyed ``hh-crop-sale-single-row``, and otherwise on ONE ``plot_id='Farm-level'`` row.
+The short rains (``5B`` -> ``4B``) are served since GH #2097 (ruling S2-Q2), by
+``tanzania_nps_crops.py``; the oracle below reads them the same independent way.
 
 ``TestRules`` needs no data: ``_hh_crop_sales.py`` loaded by path with invented frames.
 ``TestOracle`` builds the table and reads the sale modules directly, importing nothing
@@ -30,6 +32,7 @@ HH = {"2019-20": "sdd_hhid", "2020-21": "y5_hhid"}
 SPELL = {"2019-20": str.upper, "2020-21": str.lower}
 #: sale file, quantity, value, its harvest file, the harvest's section id, the sale's.
 MODULES = [("5a", "ag5a_02", "ag5a_03", "4a", "4A", "5A"),
+           ("5b", "ag5b_02", "ag5b_03", "4b", "4B", "5B"),
            ("7a", "ag7a_03", "ag7a_04", "6a", "6A", "7A"),
            ("7b", "ag7b_03", "ag7b_04", "6b", "6B", "7B")]
 
@@ -197,7 +200,7 @@ class TestOracle:
     def test_a_farm_level_row_states_only_a_sale(self, served, wave):
         g = served[(served.t == wave) & (served.plot_id == FARM)]
         assert len(g) and g.Quantity.isna().all() and g.u.isna().all()
-        assert g.production_obs.str.fullmatch(r"reported:(5A|7A|7B):\d+").all()
+        assert g.production_obs.str.fullmatch(r"reported:(5A|5B|7A|7B):\d+").all()
         assert g.loc[g.Quantity_sold.astype(float) > 0, "Unit_sold"].eq("kg").all()
 
     def test_the_sold_unit_is_the_instruments_on_every_sold_quantity(self, served, wave):

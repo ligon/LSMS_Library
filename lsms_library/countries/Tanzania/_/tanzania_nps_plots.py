@@ -8,10 +8,10 @@ this module carries out (maintainer, 2026-12-21; ledger
 - Q2: a short-rains row for every plot CULTIVATED in the short rains plus every
   NEW plot.  In rounds 1-4 a plot is new when the 2B roster lists it or its 3B
   row says it is not listed in 3A; a new plot whose 3B row says it was not
-  cultivated keeps its row (ruling 2026-12-21).  In 2019-20 and 2020-21 a plot
-  was cultivated in the short rains when EITHER the roster
-  (``ag2a_05a == 1``) or the 3B module says so (ruling 2026-12-21, the union):
-  ``ag3b_00 == 1`` in 2020-21, any 3B answer in 2019-20, whose 3B has no gate.
+  cultivated keeps its row (ruling 2026-12-21).  In 2019-20 and 2020-21 the 3B
+  module decides, as in every wave (ruling 2026-12-22, S2-Q9, which replaced
+  the union with the roster's ``ag2a_05a`` of 2026-12-21): ``ag3b_00 == 1``
+  in 2020-21, any 3B answer in 2019-20, whose 3B has no gate.
 - Q3: ``Area`` and ``SelfReportedArea`` sit once, on the row of the roster that
   measured the plot: 2A for a long-rains plot, 2B for a new short-rains plot,
   the one roster in the modern waves.  Lasting attributes on a short row are
@@ -497,20 +497,23 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     """Both seasons' rows for 2019-20 or 2020-21.
 
     Long rows are ``plot_features_for_wave`` unchanged (one roster, AG_SEC_02,
-    and 3A), with ``season = 'long rains'``.  A plot gets a short row when
-    EITHER instrument says it was cultivated in the short rains (GH #2097
-    ruling, 2026-12-21: the union).  ``gates`` is ``(roster, module)``: the
-    roster's short-rains question (``ag2a_05a == 1``) and the module's gate
-    (``ag3b_00 == 1`` in 2020-21).  2019-20's 3B has no gate question, so a
-    ``module`` of ``None`` reads a 3B row that answers any lasting question as
-    the module's yes.  Short rows take 3B's answers through the SAME
+    and 3A), with ``season = 'long rains'``.  A plot gets a short row when the
+    3B module says it was cultivated in the short rains (GH #2097 ruling
+    S2-Q9, 2026-12-22: section 3B decides in every wave).  ``gates`` is
+    ``(roster, module)``: the roster's short-rains question
+    (``ag2a_05a == 1``), which no longer selects a row (a roster-only plot is
+    counted in the report as ``roster_only``, not served), and the module's
+    gate (``ag3b_00 == 1`` in 2020-21).  2019-20's 3B has no gate question, so
+    a ``module`` of ``None`` reads a 3B row that answers any lasting question
+    as the module's yes.  Short rows take 3B's answers through the SAME
     ``plot_features_for_wave`` coding, with no area: the roster measured the
     plot once, on its long row (Q3).
 
-    ``SourceMember`` on a short row names the instrument that said yes:
-    ``{catalog}/{roster}``, ``{catalog}/{3b}``, or both joined by
-    ``derivations.MULTI_SEP`` in that order.  ``members`` is ``(roster, 3a,
-    3b)`` member names.  Returns ``(frame, report)``.
+    ``SourceMember`` on a short row names the instruments that said yes:
+    ``{catalog}/{3b}``, or ``{catalog}/{roster}`` and it joined by
+    ``derivations.MULTI_SEP`` where the roster said yes as well (the stage-1
+    spelling, kept so the rows served then are unchanged).  ``members`` is
+    ``(roster, 3a, 3b)`` member names.  Returns ``(frame, report)``.
     """
     from lsms_library.local_tools import format_id
 
@@ -546,8 +549,9 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
                                             .fillna(False).to_numpy()) if yes)
     module_yes = (answered if module_var is None
                   else b_keys[(_num(sec3b[module_var]) == 1).fillna(False).to_numpy()])
-    selected = _ordered_union(roster_yes, module_yes)
     by_roster, by_module = set(roster_yes), set(module_yes)
+    # Section 3B decides (S2-Q9); the stage-1 row order is kept.
+    selected = _keys(k for k in _ordered_union(roster_yes, module_yes) if k in by_module)
     stub = pd.DataFrame({colmap3b['hhid']: [k[0] for k in selected],
                          colmap3b['plot']: [k[1] for k in selected],
                          '_no_estimate': float('nan'), '_no_gps': float('nan')})
@@ -563,7 +567,7 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     # sets Certificate False wherever the acquisition answer is blank.
     unasked = ~short.index.isin(answered)
     short.loc[unasked, [c for c in ATTRIBUTES if c in short]] = pd.NA
-    said_yes = {(True, False): f'{catalog}/{members[0]}', (False, True): f'{catalog}/{members[2]}',
+    said_yes = {(False, True): f'{catalog}/{members[2]}',
                 (True, True): f'{catalog}/{members[0]}{MULTI_SEP}{catalog}/{members[2]}'}
     short['SourceMember'] = [said_yes[(k in by_roster, k in by_module)] for k in short.index]
     short = _finish(short, t, SHORT)

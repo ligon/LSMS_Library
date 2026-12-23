@@ -216,19 +216,22 @@ class TestAssemble:
     def test_a_sold_no_with_a_value_keeps_its_unit_and_is_not_a_stray(self):
         """Finding 5 on a synthetic row, through use_rows: a "Non" with a recorded price
         is contradicts-gate, so its unit and state are served (not masked as a gate-no
-        row's are) and it is not counted as a stray unit behind a No."""
-        keys = pd.DataFrame({"t": "x", "i": ["a", "b"], "crop": "Mil"})
+        row's are) and it is not counted as a stray unit behind a No.  A recorded value
+        of 0 behind a No is a sale of nothing, not a contradiction (round-3 review
+        4cf9dda2, finding 3, mutant w4: "any recorded value counts as positive")."""
+        keys = pd.DataFrame({"t": "x", "i": ["a", "b", "c"], "crop": "Mil"})
         rows = cd.use_rows(keys, cd.UseAnswers(
-            "sold", "s16dq05", quantity=[np.nan, np.nan],
-            gate=np.array([False, False], dtype=object),
-            unit=["Kg", None], unit_native=["Kilogramme", None],
-            condition=["shelled", None], condition_native=["Grain", None],
-            value=[1500.0, np.nan]))
-        assert rows["Response"].tolist() == [cd.CONTRADICTS_GATE, cd.GATE_NO]
+            "sold", "s16dq05", quantity=[np.nan, np.nan, np.nan],
+            gate=np.array([False, False, False], dtype=object),
+            unit=["Kg", None, None], unit_native=["Kilogramme", None, None],
+            condition=["shelled", None, None], condition_native=["Grain", None, None],
+            value=[1500.0, np.nan, 0.0]))
+        assert rows["Response"].tolist() == [cd.CONTRADICTS_GATE, cd.GATE_NO, cd.GATE_NO]
         assert pd.isna(rows.loc[0, "Quantity"]) and rows.loc[0, "Value"] == 1500.0
         assert (rows.loc[0, "u"], rows.loc[0, "u_native"], rows.loc[0, "condition"]) == \
             ("Kg", "Kilogramme", "shelled")
-        assert rows.loc[1, "Quantity"] == 0 and rows.loc[1, "Value"] == 0
+        for k in (1, 2):
+            assert rows.loc[k, "Quantity"] == 0 and rows.loc[k, "Value"] == 0
         assert rows.attrs["stray_units_behind_gate_no"] == 0
 
     def test_a_use_key_joins_the_record_key(self):
@@ -769,6 +772,55 @@ class TestServedEHCVM2:
         rec["units"] = pos.groupby(["i", "crop"])["u"].nunique().reindex(rec.index).fillna(0)
         ok = lg.join(rec, how="inner")
         ok = ok[ok["pos"] & ~ok["bad"]]
+        assert (len(ok), int((ok["units"] > 1).sum()), int((ok["units"] == 1).sum())) \
+            == FILTER_2015[country]
+
+    def test_harvest_flags_are_the_s16c_lines(self, served):
+        """Ruling Q7 (a), 2026-12-22: ``harvest_finished`` / ``harvest_recorded`` are the
+        record's s16c lines, read from the file here with the test's own reader: True
+        where every line is "Oui" (any other answer False, a blank with none other NA),
+        and any line recording s16cq16a / s16cq16c; NA on a record with no line."""
+        country, c, flat, _ = served
+        lines = _s16c_lines(country, c)
+        lines["i"] = lines["i"].astype(str)
+        lines["crop"] = lines["crop"].astype(str)
+        fin = lines["finished"]
+        g = lines.assign(oui=fin.eq("Oui").fillna(False),
+                         other=fin.notna() & fin.ne("Oui")).groupby(["i", "crop"])
+        want = pd.DataFrame({
+            "harvest_finished": pd.array(np.where(g["other"].any(), False,
+                                                  np.where(g["oui"].all(), True, None)),
+                                         dtype="boolean"),
+            "harvest_recorded": pd.array(g["recorded"].any(), dtype="boolean")},
+            index=g["other"].any().index)
+        rec = flat.assign(i=flat["i"].astype(str), crop=flat["crop"].astype(str)) \
+            .drop_duplicates(["i", "crop"]).set_index(["i", "crop"])
+        got = rec[["harvest_finished", "harvest_recorded"]]
+        exp = want.reindex(got.index)
+        for col in got.columns:
+            assert str(got[col].dtype) == "boolean"
+            same = (got[col] == exp[col]).fillna(False) | (got[col].isna() & exp[col].isna())
+            assert same.all(), (col, got.loc[~same, col].head(), exp.loc[~same, col].head())
+        # one value per record: every use row repeats the record's flags
+        per = flat.groupby(["i", "crop"])[["harvest_finished", "harvest_recorded"]] \
+            .nunique(dropna=False)
+        assert (per <= 1).all().all()
+        # the record classes are all present
+        assert got["harvest_finished"].eq(False).any() and got["harvest_recorded"].any()
+
+    def test_2015_filter_from_the_served_frame(self, served):
+        """#2015's filter from the served frame alone (ruling Q7 (a)): finished, nothing
+        recorded, a positive use, no code, gate-yes-blank or contradiction."""
+        country, c, flat, _ = served
+        rec = flat.groupby(["i", "crop"]).agg(
+            done=("harvest_finished", lambda s: bool(s.eq(True).all())),
+            recorded=("harvest_recorded", lambda s: bool(s.fillna(True).any())),
+            pos=("Quantity", lambda s: bool((s.fillna(0) > 0).any())),
+            bad=("Response", lambda s: bool(s.isin(["coded", "gate-yes-blank",
+                                                    "contradicts-gate"]).any())))
+        pos = flat[flat["Response"].eq("reported") & (flat["Quantity"] > 0)]
+        rec["units"] = pos.groupby(["i", "crop"])["u"].nunique().reindex(rec.index).fillna(0)
+        ok = rec[rec["done"] & ~rec["recorded"] & rec["pos"] & ~rec["bad"]]
         assert (len(ok), int((ok["units"] > 1).sum()), int((ok["units"] == 1).sum())) \
             == FILTER_2015[country]
 

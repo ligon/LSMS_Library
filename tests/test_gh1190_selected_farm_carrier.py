@@ -307,7 +307,8 @@ if wave == '2024-25':
     pieces = _crop_2024_perennial_pieces(
         read('Cross_Sectional/ag_mod_p.dta'), read('Panel/ag_mod_p_24.dta'),
         read('Cross_Sectional/ag_mod_q.dta'), read('Panel/ag_mod_q_24.dta'),
-        covers)
+        covers, (p_condition_labels(d / 'Cross_Sectional/ag_mod_p.dta'),
+                 p_condition_labels(d / 'Panel/ag_mod_p_24.dta')))
     return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
 ''')
 
@@ -340,9 +341,10 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_crop_2024_select': "frame, field, own_cover, *, omit=(), prefix='', table='crop_production'",
         '_crop_2024_require_columns': 'frame, columns, source',
         '_crop_2024_reported_units': 'frame, unit, text, source',
-        '_crop_2024_perennial_harvest': 'frame, cropcol, half',
+        # GH #2193: the file's own ag_p09_1 labels, read into condition_native.
+        '_crop_2024_perennial_harvest': 'frame, cropcol, half, condition_labels=None',
         '_crop_2024_perennial_sales': 'frame, id_field, half',
-        '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers',
+        '_crop_2024_perennial_pieces': 'xs_p, pn_p, xs_q, pn_q, covers, condition_labels=(None, None)',
         # Scope of the later #1288 cache fence for the 2024-25 cover only.
         '_refresh_pointer_identity': 'pointer',
         # GH #1967 B/E/F. Independent plot-area and hours derivations.
@@ -435,6 +437,13 @@ if wave == '2024-25':
             # native H answers served as text in every wave, read only by
             # _seed_acquisition_block (already exempt above).
             '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
+    # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
+    # and the sidecar reference its production_obs names.  Read only by _harvest_block
+    # (already exempt below) and the wave scripts.
+    added|={'UNKNOWN_CROP','crop_source_fingerprint'}
+    # GH #2193 (2026-12-21): Module P's fresh / dry answer, ag_p09_1, read into the
+    # condition_native column.  Read only by _harvest_block and the crop callers above.
+    added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions','_condition_word'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,
