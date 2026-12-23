@@ -81,9 +81,10 @@ is the sale's price (Q8-2).
 household-crop, puts each in #2015's population from the served
 ``harvest_finished`` / ``harvest_recorded`` flags, and reports the unvalued
 remainder.  It changes nothing.  It covers Mali and Burkina Faso.  Ethiopia's
-check is not yet built (ruling Q8-5, reopened 2026-12-22: a partial check is
-new work, GH #2298, a residual issue of GH #2015); it is reported, with what each wave
-records, in a structured record (:data:`GROSS_OUTPUT_NOT_BUILT`).
+2018-19 and 2021-22 are reported by
+``ethiopia_gross_output.household_crop_check`` (GH #2298, rulings 2026-12-23), on
+household-crops not known unfinished; its rows are left out here, and a structured
+record says so (:data:`GROSS_OUTPUT_NOT_BUILT`).
 """
 from __future__ import annotations
 
@@ -1242,35 +1243,38 @@ _DERIVED_HARVEST = 'harvest-from-dispositions'
 #: ``attrs`` key of :func:`gross_output_check`'s not-built records.
 GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 
-#: Countries whose gross-output check is not yet built, and why.  The check is
-#: #2015's: do the uses add up to the harvest?  Ruling Q8-5 first called
-#: Ethiopia's not applicable; the maintainer reopened it on 2026-12-22 to
-#: design a partial check, as new work (GH #2298, a residual issue of GH #2015).  Each
-#: reason states what the survey records; ``waves`` are those it holds for.
-#: The counts are review 889c06b8's, re-read in this lane (step ``cdb-s7-chk``).
-#: :func:`gross_output_check` returns these as a structured record, not an
-#: error.
+#: Countries :func:`gross_output_check` returns no rows for, and why.  Its check is
+#: #2015's, on EHCVM's per-crop finished question, which Ethiopia does not ask.  GH
+#: #2298 (rulings @ligon 2026-12-23) reports Ethiopia's 2018-19 and 2021-22 on its own
+#: population, "not known unfinished", in ``ethiopia_gross_output``; each reason states
+#: why another wave is not checked, with the ``waves`` it holds for.
+#: :func:`gross_output_check` returns these as a structured record, not an error.
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
-        'ruling': 'Q8-5, reopened (@ligon 2026-12-22)',
+        'ruling': 'GH #2298 rulings 1-3 (@ligon 2026-12-23), after Q8-5',
         'issue': 'GH #2298 (a residual issue of GH #2015)',
+        'reported_by': 'ethiopia_gross_output.household_crop_check',
+        'waves_reported': ('2018-19', '2021-22'),
         'reasons': (
             {'code': 'consumption_share_only', 'waves': ('2011-12',),
              'text': 'W1 (2011-12) records household consumption only as a share '
                      'of the crop (section 11 Q22, ph_s11q22_a: 8,598 answers on '
-                     '9,226 lines), not as a quantity, so its uses cannot be added '
-                     'up to the harvest'},
+                     '9,226 lines), not as a quantity, and a consumption share is '
+                     'not a gross output (ruling 2)'},
             {'code': 'planned_uses', 'waves': ('2013-14', '2015-16'),
              'text': 'W2/W3 (2013-14, 2015-16) uses include planned ones: the '
-                     'questions ask what "was (or will be)" used'},
+                     'questions ask what "was (or will be)" used; left out for now '
+                     '(ruling 3)'},
             {'code': 'no_household_crop_finished_question', 'waves': 'all',
              'text': "no wave asks, per household and crop, whether the harvest "
                      "was finished (EHCVM's s16cq11), so no crop can be put in "
-                     "#2015's population.  Section 9 records an unfinished harvest "
-                     "only per field, where less was harvested than planted: the "
-                     "reason 'not ready / not finished' (W2-W4: ph_s9q10_a/b, "
-                     "s9q12) or a yes/no item on that reason (W5: s9q12g, 460 of "
-                     "1,370 answers yes); W1 (2011-12) has no such code"},
+                     "#2015's population, and the waves that are reported use "
+                     "household-crops not known unfinished (ruling 1).  Section 9 "
+                     "records an unfinished harvest only per field, where less was "
+                     "harvested than planted: the reason 'not ready / not finished' "
+                     "(W2-W4: ph_s9q10_a/b, s9q12) or a yes/no item on that reason "
+                     "(W5: s9q12g, 460 of 1,370 answers yes); W1 (2011-12) has no "
+                     "such code"},
         ),
     },
 }
@@ -1281,7 +1285,7 @@ class GrossOutputCheckError(ValueError):
 
 
 class GrossOutputNotBuiltWarning(UserWarning):
-    """The frame holds a country whose gross-output check is not yet built.
+    """The frame holds a country :func:`gross_output_check` returns no rows for.
 
     Not an error: the country's rows are left out of the result, and the
     record (:data:`GROSS_OUTPUT_NOT_BUILT`) is in
@@ -1293,9 +1297,11 @@ def _not_built_record(country: str, flat: pd.DataFrame) -> dict[str, Any]:
     spec = GROSS_OUTPUT_NOT_BUILT[country]
     return {
         'built': False,
-        'status': 'not yet built',
+        'status': 'reported separately',
         'ruling': spec['ruling'],
         'issue': spec['issue'],
+        'reported_by': spec['reported_by'],
+        'waves_reported': list(spec['waves_reported']),
         'reasons': [{'code': r['code'], 'text': r['text'],
                      'waves': r['waves'] if isinstance(r['waves'], str) else list(r['waves'])}
                     for r in spec['reasons']],
@@ -1308,15 +1314,28 @@ def _group_keys(flat: pd.DataFrame) -> list[str]:
     return (['country'] if 'country' in flat.columns else []) + ['t', 'i', _crop_axis(flat)]
 
 
+def _ethiopia_summary(cd: pd.DataFrame, cp: pd.DataFrame | None, shipped_factors):
+    """``(GH #2298's per-wave counts for Ethiopia, None)``, or ``(None, why not)``."""
+    if cp is None:
+        return None, 'no crop_production was passed'
+    from .ethiopia_gross_output import household_crop_check
+    try:
+        got = household_crop_check(cd, cp, shipped_factors=shipped_factors)
+    except GrossOutputCheckError as exc:
+        return None, str(exc)
+    return got.attrs[GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'], None
+
+
 def gross_output_check(crop_disposition: pd.DataFrame,
-                       crop_production: pd.DataFrame | None = None) -> pd.DataFrame:
+                       crop_production: pd.DataFrame | None = None, *,
+                       shipped_factors: pd.DataFrame | None = None) -> pd.DataFrame:
     """One row per ``(t, i, crop)``: what the valued uses add up to, and the gap.
 
     *crop_disposition* is a ``crop_disposition(valuation='sale_price')`` frame
     (a Country frame, or a Feature frame with its ``country`` level) carrying
     the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
     EHCVM-2 Mali and Burkina Faso).  A frame without them is refused, except
-    for a country whose check is not yet built (below).
+    for Ethiopia (below).
 
     ``population``
         #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
@@ -1350,15 +1369,18 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
 
-    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia: ruling Q8-5,
-    reopened 2026-12-22) is not an error.  Its rows are left out of the
-    result, and ``attrs['crop_gross_output_not_built']`` =
-    ``{country: {'built': False, 'status': 'not yet built', 'ruling', 'issue',
-    'reasons', 'waves', 'rows'}}`` gives the reasons (``code``, ``text`` and
-    the ``waves`` each holds for), where the work is tracked, the waves the
-    frame served and its row count.  One :class:`GrossOutputNotBuiltWarning`
-    names them.  A frame holding only such countries gives a result with no
-    rows and the usual columns.
+    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia) is not an error.  Its
+    rows are left out of the result, and ``attrs['crop_gross_output_not_built']`` =
+    ``{country: {'built': False, 'status': 'reported separately', 'reported_by',
+    'waves_reported', 'ruling', 'issue', 'reasons', 'waves', 'rows',
+    'summary_missing'}}`` says why, and which function reports its 2018-19 and
+    2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
+    *crop_production* holds Ethiopia's rows, that report's counts are in
+    ``attrs['crop_gross_output']['Ethiopia']``, per wave and in their own shape;
+    otherwise ``summary_missing`` says why not.  *shipped_factors* is the table the
+    frame was valued with, if any, and only that report reads it.  One
+    :class:`GrossOutputNotBuiltWarning` names the country.  A frame holding only
+    such countries gives a result with no rows and the usual columns.
     """
     df = crop_disposition
     if 'ValuationSource' not in df.columns:
@@ -1367,6 +1389,7 @@ def gross_output_check(crop_disposition: pd.DataFrame,
             "crop_disposition(valuation='sale_price')")
     flat = df.reset_index()
     not_built: dict[str, Any] = {}
+    ethiopia = None
     if 'country' in flat.columns:
         country = flat['country'].astype(str)
         for c in sorted(set(country) & set(GROSS_OUTPUT_NOT_BUILT)):
@@ -1379,11 +1402,15 @@ def gross_output_check(crop_disposition: pd.DataFrame,
         if names in GROSS_OUTPUT_NOT_BUILT:
             not_built[names] = _not_built_record(names, flat)
             flat = flat.iloc[0:0]
+    if 'Ethiopia' in not_built:
+        ethiopia, not_built['Ethiopia']['summary_missing'] = _ethiopia_summary(
+            crop_disposition, crop_production, shipped_factors)
     if not_built:
         warnings.warn(
-            "gross_output_check: not yet built for " + "; ".join(
+            "gross_output_check returns no rows for " + "; ".join(
                 f"{c} (ruling {r['ruling']}; {r['issue']}: "
-                + ", ".join(x['code'] for x in r['reasons']) + ")"
+                + ", ".join(x['code'] for x in r['reasons'])
+                + f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
                 for c, r in not_built.items())
             + f".  Their rows are left out; the reasons are in "
               f"attrs['{GROSS_OUTPUT_NOT_BUILT_KEY}'].",
@@ -1475,6 +1502,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     summary = _gross_output_summary(out, work, keys, gap, names) if len(flat) else {}
     out = out.drop(columns=['unit', 'Quantity_positive', 'done', 'recorded', 'pos', 'bad'])
     out.attrs[GROSS_OUTPUT_ATTRS_KEY] = summary
+    if ethiopia is not None:
+        summary['Ethiopia'] = ethiopia
     if not_built:
         out.attrs[GROSS_OUTPUT_NOT_BUILT_KEY] = not_built
     return out

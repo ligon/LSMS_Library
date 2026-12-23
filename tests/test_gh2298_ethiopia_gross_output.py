@@ -1,0 +1,368 @@
+"""Ethiopia's gross-output report (issue 2298; rulings of 2026-12-23).
+
+1. The check uses household-crops *not known unfinished*, never "finished".
+2. 2011-12 is not checked: a consumption share is not a gross output.
+3. 2013-14 and 2015-16 are left out for now: their uses include planned ones.
+
+A report: every household-crop has a status, the ones that cannot be compared are
+counted by reason, and no count is a verdict.
+"""
+import json
+import warnings
+from collections import Counter
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import crop_valuation as V
+from lsms_library import ethiopia_gross_output as G
+
+W4, W5 = '2018-19', '2021-22'
+FACTORS = pd.DataFrame(
+    [(w, 'Maize', 'Esir', 12.0) for w in (W4, W5)],
+    columns=['t', 'j', 'u', 'KgFactor']).set_index(['t', 'j', 'u'])
+
+
+class FakeEthiopia:
+    name = 'Ethiopia'
+    updated_ids: dict = {}
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def _unit_kg_factors(self):
+        return {'Quintal': 100.0}
+
+
+def use(i, q, u='Kg', *, j='Maize', t=W5, use='consumed', response='reported', kg=None,
+        source=None, value=None, vsource='none', obs='a'):
+    return dict(t=t, i=i, j=j, production_obs=obs, use=use, Quantity=q, u=u, Quantity_kg=kg,
+                KgSource=source, Value=value, ValuationSource=vsource, Response=response)
+
+
+def harvest(i, q, u='Kg', *, j='Maize', t=W5, plot='1_1_1', obs='1'):
+    return dict(t=t, i=i, plot_id=plot, j=j, u=u, production_obs=obs, Quantity=q)
+
+
+def run(monkeypatch, uses, crops, *, unfinished=(), blank=(), not_harvested=(), lines=None,
+        shipped=None, valued_with=None, frame=False):
+    """The report on synthetic frames.  Section 9 is one line per harvest row, plus
+    *blank* (harvested, no quantity) and *not_harvested* keys."""
+    import lsms_library.country as country
+    monkeypatch.setattr(country, 'Country', FakeEthiopia)
+    keys = ['t', 'i', 'j']
+    s9 = pd.DataFrame(
+        [dict(t=r['t'], i=r['i'], j=r['j'], q=pd.notna(r['Quantity']), b=False, n=False)
+         for r in crops if r['plot_id'] != 'Farm-level']
+        + [dict(zip(keys, k), q=False, b=True, n=False) for k in blank]
+        + [dict(zip(keys, k), q=False, b=False, n=True) for k in not_harvested],
+        columns=[*keys, 'q', 'b', 'n'])
+    s9 = s9.assign(u=[tuple(k) in set(unfinished) for k in s9[keys].to_numpy()])
+    g = s9.groupby(keys)
+    table = pd.DataFrame({
+        'lines': g.size(), 'fields_not_harvested': g['n'].sum().astype(int),
+        'lines_with_quantity': g['q'].sum().astype(int),
+        'lines_harvested_without_quantity': g['b'].sum().astype(int), 'unfinished': g['u'].any()})
+    if lines is not None:
+        table['lines_with_quantity'] = lines
+    asked = []
+    monkeypatch.setattr(G, '_section9', lambda c, waves: asked.append(list(waves)) or table[
+        table.index.get_level_values('t').isin(waves)])
+    cd = pd.DataFrame(uses)
+    for col in ('Quantity', 'Quantity_kg', 'Value'):
+        cd[col] = pd.to_numeric(cd[col]).astype('Float64')
+    cd = cd.set_index(['t', 'i', 'j', 'production_obs', 'use'])
+    cd.attrs[V.ATTRS_KEY] = {'Ethiopia': {'shipped_factors': valued_with or 'not passed'}}
+    cp = pd.DataFrame(crops)
+    cp['Quantity'] = pd.to_numeric(cp['Quantity']).astype('Float64')
+    cp = cp.set_index(['t', 'i', 'plot_id', 'j', 'u', 'production_obs'])
+    if frame:
+        return cd, cp
+    out = G.household_crop_check(cd, cp, shipped_factors=shipped)
+    json.dumps(out.attrs)                                   # parquet-safe
+    return out
+
+
+def one(out, i, t=W5, j='Maize'):
+    return out.loc[(t, i, j)]
+
+
+def test_uses_in_the_harvests_own_unit_are_compared_without_a_conversion(monkeypatch):
+    out = run(monkeypatch,
+              [use('kg', 30.0, kg=30.0, source='metric'),
+               use('kg', 50.0, use='stored', kg=50.0, source='metric'),
+               use('es', 2.0, 'Esir', source='none'), use('es', 3.0, 'Esir', obs='b')],
+              [harvest('kg', 60.0), harvest('kg', 40.0, plot='1_1_2'), harvest('es', 4.0, 'Esir')])
+    a, b = one(out, 'kg'), one(out, 'es')
+    assert (a['status'], a['basis'], a['harvest'], a['uses'], a['unit']) == (
+        'compared', 'recorded_kg', 100.0, 80.0, 'Kg')
+    assert (a['uses_minus_harvest'], a['uses_over_harvest']) == (-20.0, 0.8)
+    assert (b['basis'], b['harvest'], b['uses'], b['unit']) == ('same_unit', 4.0, 5.0, 'Esir')
+    assert pd.isna(b['harvest_layer']) and pd.isna(b['use_layer'])
+    assert a['population'] == 'not known unfinished'
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]
+    assert rec['compared']['uses_less'] == 1 and rec['compared']['uses_more'] == 1
+
+
+def test_nothing_is_ever_called_finished(monkeypatch):
+    out = run(monkeypatch, [use('a', 1.0), use('b', 1.0)], [harvest('a', 1.0), harvest('b', 1.0)],
+              unfinished=[(W5, 'b', 'Maize')])
+    assert set(out['population']) == {'not known unfinished', 'known unfinished'}
+    assert not {'finished', 'agrees', 'matches'} & (set(out['population']) | set(out['status'])
+                                                    | set(out.columns))
+
+
+def test_a_conversion_is_named_by_the_weakest_factor(monkeypatch):
+    offered = {'rows_served': 1}
+    out = run(monkeypatch,
+              [use('s', 24.0, kg=24.0, source='metric'),
+               use('m', 2.0, 'Quintal', kg=200.0, source='metric'),
+               use('p', 5.0, 'Tasa', kg=4.0, source='price_implied'),
+               use('p', 1.0, use='stored', kg=1.0, source='metric')],
+              [harvest('s', 2.0, 'Esir'), harvest('m', 250.0), harvest('p', 1.0, 'Esir')],
+              shipped=FACTORS, valued_with=offered)
+    s, m, p = one(out, 's'), one(out, 'm'), one(out, 'p')
+    assert (s['basis'], s['harvest'], s['uses'], s['unit']) == ('shipped', 24.0, 24.0, 'Kg')
+    assert (s['harvest_layer'], s['use_layer']) == ('shipped', 'metric')
+    assert (m['basis'], m['harvest'], m['uses']) == ('stated_mass', 250.0, 200.0)
+    assert (p['basis'], p['harvest_layer'], p['use_layer'], p['harvest'], p['uses']) == (
+        'price_implied', 'shipped', 'price_implied', 12.0, 5.0)
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]
+    assert {b: r['household_crops'] for b, r in rec['by_basis'].items()} == {
+        'recorded_kg': 0, 'same_unit': 0, 'stated_mass': 1, 'shipped': 1, 'price_implied': 1}
+    assert rec['layers'] == {'metric / metric': 1, 'shipped / metric': 1,
+                             'shipped / price_implied': 1}
+
+
+def test_a_harvest_takes_a_price_implied_weight_from_the_sales(monkeypatch):
+    """Ten sales at 10 a kilogram and ten at 20 a Tasa make a Tasa 2 kg."""
+    sales = [use(f's{k}', 1.0, 'Kg', use='sold', kg=1.0, source='metric', value=10.0,
+                 vsource='reported') for k in range(10)]
+    sales += [use(f't{k}', 1.0, 'Tasa', use='sold', source='none', value=20.0,
+                  vsource='reported') for k in range(10)]
+    out = run(monkeypatch, [*sales, use('a', 5.0, kg=5.0, source='metric')],
+              [harvest('a', 3.0, 'Tasa')])
+    got = one(out, 'a')
+    assert (got['basis'], got['harvest_layer'], got['harvest'], got['uses']) == (
+        'price_implied', 'price_implied', 6.0, 5.0)
+
+
+def test_every_household_crop_that_cannot_be_compared_has_one_reason(monkeypatch):
+    out = run(monkeypatch,
+              [use('ok', 1.0), use('unf', 1.0), use('no9', 1.0), use('none', 1.0),
+               use('blank', 1.0), use('coded', 1.0),
+               use('coded', np.nan, None, use='lost', response='coded'),
+               use('unit', 1.0, 'Tasa'), use('other', 1.0, 'Other (Specify)')],
+              [harvest('ok', 1.0), harvest('unf', 1.0), harvest('no11', 1.0),
+               harvest('blank', 1.0), harvest('coded', 1.0), harvest('unit', 1.0),
+               harvest('other', 1.0, 'Other (Specify)'),
+               harvest('no9', np.nan, 'Unknown', plot='Farm-level', obs='reported:s11:1:1')],
+              unfinished=[(W5, 'unf', 'Maize')], blank=[(W5, 'blank', 'Maize')],
+              not_harvested=[(W5, 'none', 'Maize')])
+    assert out['reason'].droplevel(['t', 'j']).dropna().to_dict() == {
+        'unf': 'known_unfinished', 'no9': 'no_harvest_line', 'none': 'nothing_harvested',
+        'no11': 'no_use_line', 'blank': 'harvest_amount_unknown', 'coded': 'use_amount_unknown',
+        'unit': 'no_common_unit', 'other': 'no_common_unit'}
+    assert (out['status'] == 'compared').sum() == 1
+    bad = out[out['status'] != 'compared']
+    assert bad[['harvest', 'uses', 'basis', 'uses_over_harvest']].isna().all().all()
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]
+    assert sum(rec['not_comparable'].values()) + rec['compared']['household_crops'] == 9
+    assert rec['household_crops'] == 9
+    assert set(rec['not_comparable']) == set(G.NOT_COMPARABLE_REASONS)
+
+
+@pytest.mark.parametrize('response', V.UNKNOWN_RESPONSES)
+def test_an_unknown_use_makes_the_sum_unknown(monkeypatch, response):
+    out = run(monkeypatch, [use('a', 1.0), use('a', np.nan, None, use='lost', response=response)],
+              [harvest('a', 1.0)])
+    assert one(out, 'a')['reason'] == 'use_amount_unknown'
+
+
+def test_a_flag_or_line_that_does_not_join_is_counted_not_passed_over(monkeypatch):
+    out = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], lines=2)
+    assert one(out, 'a')['reason'] == 'harvest_lines_do_not_match'
+
+
+def test_a_recorded_zero_is_an_amount_and_needs_no_unit(monkeypatch):
+    out = run(monkeypatch,
+              [use('a', 0.0, None, kg=0.0, source='zero'), use('b', 0.0, None, response='gate-no'),
+               use('c', 2.0)],
+              [harvest('a', 4.0, 'Esir'), harvest('b', 4.0), harvest('c', 0.0)])
+    assert (one(out, 'a')['uses_over_harvest'], one(out, 'a')['basis']) == (0.0, 'same_unit')
+    assert (one(out, 'b')['uses'], one(out, 'b')['status']) == (0.0, 'compared')
+    assert pd.isna(one(out, 'c')['uses_over_harvest'])
+    assert one(out, 'c')['uses_minus_harvest'] == 2.0
+
+
+def test_the_other_waves_are_not_checked_and_say_why(monkeypatch):
+    waves = ['2011-12', '2013-14', '2015-16']
+    out = run(monkeypatch, [use('a', 1.0, t=w) for w in waves],
+              [harvest('b', 1.0, t=w) for w in waves])
+    assert len(out) == 6 and set(out['status']) == {'not checked'}
+    assert out['population'].isna().all() and out['harvest'].isna().all()
+    got = out['reason'].groupby(level='t').agg(lambda x: set(x)).to_dict()
+    assert got == {'2011-12': {'consumption_share_only'}, '2013-14': {'planned_uses'},
+                   '2015-16': {'planned_uses'}}
+    for w in waves:
+        rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][w]
+        assert rec['household_crops'] == 2 and rec['status'] == {'not checked': 2}
+        assert rec['not_checked']['code'] in ('consumption_share_only', 'planned_uses')
+        assert 'compared' not in rec
+    assert set(G.CHECKED_WAVES) | set(G.UNCHECKED_WAVES) == {*waves, W4, W5}
+
+
+def test_the_use_classes_are_gross_output_checks(monkeypatch):
+    out = run(monkeypatch,
+              [use('a', 1.0, kg=1.0, source='metric', value=5.0, vsource='median_sale_unit'),
+               use('a', 2.0, use='stored', kg=2.0, source='metric')], [harvest('a', 3.0)])
+    got = one(out, 'a')
+    assert (got['value_class'], got['kg_class'], got['Value_known']) == ('partial', 'full', 5.0)
+    assert (got['parts'], got['parts_valued'], got['parts_kg']) == (2, 1, 2)
+
+
+def test_one_factor_table_or_none_on_both_sides(monkeypatch):
+    uses, crops = [use('a', 1.0)], [harvest('a', 1.0)]
+    with pytest.raises(V.GrossOutputCheckError, match='pass the same table'):
+        run(monkeypatch, uses, crops, valued_with={'rows_served': 0})
+    with pytest.raises(V.GrossOutputCheckError, match='valued without it'):
+        run(monkeypatch, uses, crops, shipped=FACTORS)
+
+
+def test_a_frame_it_cannot_judge_is_refused(monkeypatch):
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True)
+    with pytest.raises(V.GrossOutputCheckError, match='valued frame'):
+        G.household_crop_check(cd.drop(columns='ValuationSource'), cp)
+    with pytest.raises(V.GrossOutputCheckError, match='no rows for'):
+        G.household_crop_check(cd, cp.iloc[0:0])
+    other = cd.rename(index={W5: '2025-26'}, level='t')
+    with pytest.raises(V.GrossOutputCheckError, match='no ruling covers'):
+        G.household_crop_check(other, cp)
+
+
+def test_gross_output_check_carries_the_summary_and_leaves_mali_alone(monkeypatch):
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 2.0)], frame=True)
+    with pytest.warns(V.GrossOutputNotBuiltWarning, match='household_crop_check'):
+        out = V.gross_output_check(cd, cp)
+    assert len(out) == 0
+    assert out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]['compared']['uses_less'] == 1
+    rec = out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia']
+    assert rec['summary_missing'] is None and rec['waves_reported'] == [W4, W5]
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
+        bare = V.gross_output_check(cd)
+    assert bare.attrs[V.GROSS_OUTPUT_ATTRS_KEY] == {}
+    assert 'crop_production' in bare.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia'][
+        'summary_missing']
+
+
+def _ethiopia(shipped):
+    import lsms_library as ll
+    from lsms_library.local_tools import get_formatting_functions
+    from lsms_library.paths import countries_root
+    c = ll.Country('Ethiopia')
+    table = None
+    if shipped:
+        eth = get_formatting_functions(countries_root() / 'Ethiopia' / '_' / 'ethiopia.py', 'eth')
+        table = eth['crop_conversion_factors'](by_code=False)
+    kwargs = {} if table is None else {'shipped_factors': table}
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        cd = c.crop_disposition(valuation='sale_price', **kwargs)
+        return cd, c.crop_production(), table
+
+
+@pytest.fixture(scope='module', params=[False, True], ids=['no-table', 'shipped'])
+def served(request):
+    try:
+        cd, cp, table = _ethiopia(request.param)
+    except Exception as exc:                      # pragma: no cover - no microdata
+        pytest.skip(f'Ethiopia not buildable here: {exc}')
+    return request.param, cd, cp, table, G.household_crop_check(cd, cp, shipped_factors=table)
+
+
+def _raw(wave):
+    """Sections 9 and 11 from the source files, not through the module's reader."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    n = {W4: 4, W5: 5}[wave]
+    base = countries_root() / 'Ethiopia' / wave / 'Data'
+    return [get_dataframe(str(base / f'{s}_ph_w{n}.dta'), convert_categoricals=False,
+                          missing_codes=False) for s in ('sect9', 'sect11')]
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', [W4, W5])
+def test_the_population_is_every_household_crop_in_the_source_files(served, wave):
+    *_, out = served
+    s9, s11 = _raw(wave)
+    code11 = {W4: 's11q01', W5: 's11q01b'}[wave]
+    var, code = {W4: ('s9q12', 7), W5: ('s9q12g', 1)}[wave]
+    a = set(zip(s9['household_id'], s9['s9q00b']))
+    blank = s11[code11].isna()
+    b = set(zip(s11.loc[~blank, 'household_id'], s11.loc[~blank, code11]))
+    flagged = s9[pd.to_numeric(s9[var], errors='coerce') == code]
+    bad = set(zip(flagged['household_id'], flagged['s9q00b']))
+    got = out.loc[[wave]]
+    raw = PINNED_RAW[wave]
+    assert (len(a | b), int(blank.sum()), len(bad)) == (raw['crops'], raw['blank'], raw['bad'])
+    # codes sharing a label (Leafy Greens) fold, a blank code is its own crop
+    assert len(got) == raw['crops'] + raw['blank'] - raw['folded']
+    assert int((got['population'] == 'known unfinished').sum()) == raw['bad_served']
+
+
+@pytest.mark.requires_s3
+def test_the_statuses_and_reasons_partition_the_household_crops(served):
+    shipped, cd, cp, table, out = served
+    assert out.index.is_unique
+    summary = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia']
+    assert list(summary) == ['2011-12', '2013-14', '2015-16', W4, W5]
+    for w in (W4, W5):
+        rec = summary[w]
+        n = rec['compared']['household_crops']
+        assert n + sum(rec['not_comparable'].values()) == rec['household_crops']
+        assert sum(r['household_crops'] for r in rec['by_basis'].values()) == n
+        assert rec['not_comparable']['harvest_lines_do_not_match'] == 0
+        assert (rec['household_crops'], rec['not_comparable'],
+                {b: r['household_crops'] for b, r in rec['by_basis'].items()}) == PINNED[shipped][w]
+    json.dumps(out.attrs)
+
+
+@pytest.mark.requires_s3
+def test_both_sides_convert_a_unit_alike(served):
+    """A price-implied or shipped weight of a crop's unit is one number, whichever side."""
+    shipped, cd, cp, table, out = served
+    from lsms_library.country import Country
+    d = G._flat(cd, 'cd')
+    h = G._flat(cp, 'cp')
+    d, h = (x[x['t'].isin(G.CHECKED_WAVES)].reset_index(drop=True) for x in (d, h))
+    h = h[h['plot_id'].astype(str) != 'Farm-level'].reset_index(drop=True)
+    kg, layer = G._harvest_kilograms(Country('Ethiopia'), d, h, table)
+    q = pd.to_numeric(h['Quantity'], errors='coerce').to_numpy(dtype=float)
+    side = {}
+    for name, frame, k, lay in (('h', h, kg, layer), ('d', d, V._floats(d, 'Quantity_kg'),
+                                                      V._strings(d['KgSource']))):
+        qty = q if name == 'h' else V._floats(d, 'Quantity')
+        f = frame[['t', 'j', 'u']].astype(str).assign(factor=k / np.where(qty > 0, qty, np.nan),
+                                                      layer=lay)
+        f = f[np.isfinite(f['factor']) & f['layer'].isin(G._LAYERS)]
+        side[name] = f.groupby(['t', 'j', 'u', 'layer'])['factor'].first()
+    both = pd.concat(side, axis=1).dropna()
+    assert {'price_implied', 'metric'} <= set(both.index.get_level_values('layer'))
+    np.testing.assert_allclose(both['h'], both['d'], rtol=1e-9)
+
+
+@pytest.mark.requires_s3
+def test_the_report_changes_neither_table(served):
+    shipped, cd, cp, table, out = served
+    before = cd.copy(), cp.copy()
+    G.household_crop_check(cd, cp, shipped_factors=table)
+    pd.testing.assert_frame_equal(cd, before[0])
+    pd.testing.assert_frame_equal(cp, before[1])
+
+
+#: From the source files, by household id and crop code.
+PINNED_RAW: dict = {}
+
+#: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
+PINNED: dict = {False: {}, True: {}}

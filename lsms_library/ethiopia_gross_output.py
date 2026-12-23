@@ -1,0 +1,525 @@
+"""Ethiopia's gross-output report: do a crop's recorded uses add up to its harvest?
+
+GH #2298, a residual issue of GH #2015.  A read-path report on two served tables,
+``crop_disposition(valuation='sale_price')`` (section 11, what became of the crop)
+and ``crop_production`` (section 9, the harvest).  It changes no value, table,
+default or cache hash, and nothing in it is a verdict: a difference between the two
+sections does not say which answer is wrong, and no threshold separates a small one
+from a large one.
+
+Rulings (@ligon 2026-12-23):
+
+1. From 2013-14 on, the check uses household-crops *not known unfinished*, under
+   exactly that label.  No wave asks, per household and crop, whether the harvest
+   was finished.  Section 9 asks why less was harvested than planted, field by
+   field, and only where less was; "not ready / not finished" is one of the
+   answers.  A household-crop with that answer on any field is known unfinished.
+   Any other is not known unfinished, which is not the same as finished.
+2. 2011-12 is not checked: household consumption is recorded there only as a share
+   of the crop, and a share is not a gross output.
+3. 2013-14 and 2015-16 are left out for now: their uses include planned ones ("was
+   (or will be)").
+
+So 2018-19 and 2021-22 are checked, and :func:`household_crop_check` returns the
+household-crops of the other waves too, as ``not checked`` with the reason.  Every
+household-crop of a checked wave is either ``compared`` or ``not comparable`` with
+one reason, so the counts add up to all of them.
+
+The two waves do not ask the reason alike: 2018-19 records one reason code per
+field (``s9q12``), 2021-22 a yes / no answer on each reason (``s9q12a``-``h``), so
+2018-19 can name an unfinished harvest only where it was the reason given.
+"""
+from __future__ import annotations
+
+import warnings
+from collections.abc import Mapping
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+COUNTRY = 'Ethiopia'
+
+#: ``status`` values.
+COMPARED = 'compared'
+NOT_COMPARABLE = 'not comparable'
+NOT_CHECKED = 'not checked'
+
+#: ``population`` values of a checked wave (ruling 1: never "finished").
+NOT_KNOWN_UNFINISHED = 'not known unfinished'
+KNOWN_UNFINISHED = 'known unfinished'
+
+#: The section 9 file of each checked wave, and the answer that says a field's
+#: harvest was not finished: ``(variable, code)``.
+CHECKED_WAVES: dict[str, dict[str, Any]] = {
+    '2018-19': dict(file='sect9_ph_w4.dta', unfinished=('s9q12', 7)),
+    '2021-22': dict(file='sect9_ph_w5.dta', unfinished=('s9q12g', 1)),
+}
+
+#: Why each other wave is not checked (rulings 2 and 3).
+UNCHECKED_WAVES: dict[str, dict[str, str]] = {
+    '2011-12': dict(
+        code='consumption_share_only',
+        text='household consumption is recorded only as a share of the crop '
+             '(section 11 Q22, ph_s11q22_a), and a consumption share is not a gross '
+             'output (ruling 2, @ligon 2026-12-23)'),
+    '2013-14': dict(
+        code='planned_uses',
+        text='the uses include planned ones: the questions ask what "was (or will '
+             'be)" used (left out for now, ruling 3, @ligon 2026-12-23)'),
+    '2015-16': dict(
+        code='planned_uses',
+        text='the uses include planned ones: the questions ask what "was (or will '
+             'be)" used (left out for now, ruling 3, @ligon 2026-12-23)'),
+}
+
+#: Why a household-crop of a checked wave is not compared, in precedence order: the
+#: first that applies is recorded.
+NOT_COMPARABLE_REASONS: dict[str, str] = {
+    'known_unfinished': 'a field of the crop was not ready / not finished (section 9)',
+    'no_harvest_line': 'section 11 lists the crop, section 9 does not',
+    'nothing_harvested': 'section 9 records no harvest on any of its fields',
+    'harvest_lines_do_not_match': 'the served harvest rows are not the section 9 lines '
+                                  'with a harvest quantity',
+    'harvest_amount_unknown': 'a field was harvested and its quantity is not recorded',
+    'no_use_line': 'section 9 records a harvest, section 11 does not list the crop',
+    'use_amount_unknown': 'a use has no usable amount (coded, blank, or denied by its '
+                          'own gate)',
+    'no_common_unit': 'the amounts are in different units and one has no stated, '
+                      'shipped or price-implied weight',
+}
+
+#: What a comparison rests on, from no conversion to the weakest one.  Where amounts
+#: were converted, the class is that of the weakest factor used.
+#:
+#: - ``recorded_kg``: every positive amount on both sides was recorded in ``Kg``;
+#: - ``same_unit``: every positive amount on both sides is in one other unit, so no
+#:   weight is needed (a catch-all "other, specify" is never the same unit);
+#: - ``stated_mass``: the unit's label or the country's declared table states the
+#:   weight (a quintal);
+#: - ``shipped``: a factor of the World Bank table the caller passed;
+#: - ``price_implied``: a weight inferred from sales (GH #1559).
+BASES = ('recorded_kg', 'same_unit', 'stated_mass', 'shipped', 'price_implied')
+
+_LAYERS = {'metric': 0, 'shipped': 1, 'price_implied': 2}
+_LAYER_BASIS = {0: 'stated_mass', 1: 'shipped', 2: 'price_implied'}
+
+#: ``crop_production``'s structural plot marker: a sale on no one field, no harvest.
+_FARM_LEVEL = 'Farm-level'
+
+_QUANTILES = (0.1, 0.25, 0.5, 0.75, 0.9)
+
+_KEYS = ['t', 'i', 'j']
+
+
+def _section9(country, waves) -> pd.DataFrame:
+    """Section 9's own lines, one row per ``(t, i, j)`` of *waves*, ids walked.
+
+    ``lines``, ``fields_not_harvested`` (``s9q04`` is No), ``lines_with_quantity``,
+    ``lines_harvested_without_quantity`` and ``unfinished``.  Read from the source
+    file because no served table carries the finished evidence.  Keyed as
+    ``crop_production`` keys a line: exact repeat records dropped, the crop through
+    the wave's own crop table, the household id walked once.
+    """
+    from . import local_tools as tools
+    from .paths import countries_root
+    helpers = tools.get_formatting_functions(
+        countries_root() / COUNTRY / '_' / 'ethiopia.py', '_ethiopia_gross_output_helpers')
+    parts = []
+    for wave in waves:
+        spec = CHECKED_WAVES[wave]
+        raw = tools.get_dataframe(
+            str(countries_root() / COUNTRY / wave / 'Data' / spec['file']),
+            convert_categoricals=False)
+        raw = raw[~raw.duplicated(keep='first')]
+        variable, code = spec['unfinished']
+        number = lambda col: pd.to_numeric(raw[col], errors='coerce').to_numpy(dtype=float)  # noqa: E731
+        crop_map = helpers['_eth_crop_label_map_for_wave'](wave)
+        crop = pd.Series(number('s9q00b')).map(
+            lambda c: None if pd.isna(c) else crop_map.get(int(c), str(int(c))))
+        quantity = np.isfinite(number('s9q05a'))
+        parts.append(pd.DataFrame({
+            't': wave, 'i': raw['household_id'].map(tools.format_id).to_numpy(),
+            'j': crop.to_numpy(dtype=object), 'lines': 1,
+            'fields_not_harvested': number('s9q04') == 2,
+            'lines_with_quantity': quantity,
+            'lines_harvested_without_quantity': (number('s9q04') == 1) & ~quantity,
+            'unfinished': number(variable) == code}))
+    out = pd.concat(parts, ignore_index=True)
+    if out['j'].isna().any():
+        raise ValueError(f'{COUNTRY} section 9: {int(out["j"].isna().sum())} lines carry no '
+                         f'crop code, so the household-crops cannot be counted')
+    out = tools.id_walk(out.set_index(['t', 'i', 'j']), country.updated_ids, state='raw')
+    g = out.reset_index().groupby(_KEYS, observed=True)
+    return pd.concat([g[['lines', 'fields_not_harvested', 'lines_with_quantity',
+                         'lines_harvested_without_quantity']].sum(),
+                      g['unfinished'].any()], axis=1).astype(
+        {c: int for c in ('lines', 'fields_not_harvested', 'lines_with_quantity',
+                          'lines_harvested_without_quantity')})
+
+
+def _flat(df: pd.DataFrame, what: str) -> pd.DataFrame:
+    from .crop_valuation import GrossOutputCheckError
+    flat = df.reset_index()
+    if 'country' in flat.columns:
+        flat = flat[flat['country'].astype(str) == COUNTRY]
+    if 'j' not in flat.columns and 'crop' in flat.columns:      # a Feature frame's crop axis
+        flat = flat.rename(columns={'crop': 'j'})
+    missing = [k for k in (*_KEYS, 'u', 'Quantity') if k not in flat.columns]
+    if missing:
+        raise GrossOutputCheckError(f'household_crop_check: {what} carries no {missing}; '
+                                    f"pass Ethiopia's served table")
+    flat = flat.reset_index(drop=True)
+    for k in _KEYS:
+        flat[k] = flat[k].astype(str).to_numpy(dtype=object)
+    return flat
+
+
+def _check_table_matches(record: Any, shipped_factors) -> None:
+    """Both sides must rest on one factor table: the uses' kilograms were converted
+    when the frame was valued, the harvest's are converted here."""
+    from .crop_valuation import GrossOutputCheckError
+    if not isinstance(record, Mapping):
+        return
+    used = isinstance((record.get(COUNTRY) or {}).get('shipped_factors'), Mapping)
+    if used and shipped_factors is None:
+        raise GrossOutputCheckError(
+            'household_crop_check: the uses were valued with a shipped factor table; pass '
+            'the same table as shipped_factors=, so that the harvest is converted alike')
+    if shipped_factors is not None and not used:
+        raise GrossOutputCheckError(
+            'household_crop_check: shipped_factors= was passed, but the uses were valued '
+            "without it; call crop_disposition(valuation='sale_price', shipped_factors=...) "
+            'with the same table')
+
+
+def _donor_flags(cd: pd.DataFrame) -> np.ndarray:
+    """Rows Site Q names, on the amounts as recorded: the valuation's own rule for the
+    sales that donate no price.  The values and kilograms the valuation filled are
+    blanked first, because the screen compares a row with its cell."""
+    from . import crop_valuation as V
+    from . import quantity_audit as qa
+    recorded = cd.assign(
+        Value=np.where(V._strings(cd['ValuationSource']) == 'reported',
+                       V._floats(cd, 'Value'), np.nan),
+        Quantity_kg=np.where(V._strings(cd['KgSource']) == 'survey_kg',
+                             V._floats(cd, 'Quantity_kg'), np.nan))
+    hit = np.zeros(len(cd), dtype=bool)
+    for column, tail in (('Quantity', 'high'), ('Quantity', 'low'), ('Quantity_kg', 'high'),
+                         ('Quantity_kg', 'low'), ('Value', 'high')):
+        hit |= np.asarray(qa.implausible_quantities(recorded, column, table='crop_disposition',
+                                                    tail=tail), dtype=bool)
+    return hit
+
+
+def _harvest_kilograms(country, cd, harvest, shipped_factors):
+    """``(kg, layer)`` of the harvest rows, by the rungs the uses' kilograms came from.
+
+    ``crop_valuation._stated_kilograms``: a shipped factor, a stated mass, then the
+    weight implied by the sales that donated to the uses.  The price-ratio
+    ``inferred`` layer of ``harvest_kg`` is not accepted, as it is not for a use.
+    """
+    from . import crop_valuation as V
+    n, m = len(cd), len(harvest)
+    both = lambda col: np.concatenate([V._strings(cd[col]), V._strings(harvest[col])])  # noqa: E731
+    units = np.concatenate([cd['u'].to_numpy(dtype=object), harvest['u'].to_numpy(dtype=object)])
+    quantity = np.r_[V._floats(cd, 'Quantity'), V._floats(harvest, 'Quantity')]
+    # the served Value beside a sale is the sale's own (a rung fills uses only)
+    value = np.r_[V._floats(cd, 'Value'), np.full(m, np.nan)]
+    with np.errstate(invalid='ignore'):
+        sales = np.r_[(V._strings(cd['use']) == 'sold') & (V._strings(cd['Response']) == 'reported')
+                      & (quantity[:n] > 0) & (value[:n] > 0) & ~_donor_flags(cd),
+                      np.zeros(m, dtype=bool)]
+    is_harvest = np.r_[np.zeros(n, dtype=bool), np.ones(m, dtype=bool)]
+    with np.errstate(invalid='ignore'):
+        want = is_harvest & (quantity > 0)
+    table, _ = V._scoped_shipped_factors(shipped_factors, COUNTRY)
+    kg, layer, *_ = V._stated_kilograms(
+        country, units, quantity, np.full(n + m, 'NA', dtype=object), np.flatnonzero(want),
+        t=both('t'), crop=both('j'), shipped_factors=table, sales=sales, value=value,
+        implied_rows=is_harvest)
+    return kg[n:], layer[n:]
+
+
+def _side(frame: pd.DataFrame, prefix: str) -> pd.DataFrame:
+    """One side per household-crop: rows, amounts, units, kilograms, weakest layer."""
+    g = frame.groupby(_KEYS, observed=True)
+    return pd.DataFrame({
+        f'{prefix}_rows': g.size(),
+        f'{prefix}_positive': g['_pos'].sum(),
+        f'{prefix}_unknown': g['_unknown'].sum(),
+        f'{prefix}_units': g['_unit'].nunique(),
+        f'{prefix}_unit': g['_unit'].first(),
+        f'{prefix}_named': g['_named'].all(),
+        f'{prefix}_native': g['_q'].sum(),
+        f'{prefix}_kg_missing': g['_kg_missing'].sum(),
+        f'{prefix}_kg': g['_kg'].sum(),
+        f'{prefix}_rank': g['_rank'].max(),
+        f'{prefix}_flagged': g['_flagged'].sum(),
+    })
+
+
+def _amounts(flat, quantity, positive, unknown, kg, layer, flagged, catch_all):
+    from . import quantity_audit as qa
+    unit = flat['u'].to_numpy(dtype=object)
+    named = np.asarray(qa._usable_units(unit), dtype=bool) & ~catch_all
+    ok = positive & np.isfinite(kg)
+    rank = np.array([_LAYERS.get(x, -1) for x in layer], dtype=float)
+    return flat[_KEYS].assign(
+        _pos=positive, _unknown=unknown, _unit=np.where(positive, unit, None),
+        _named=named | ~positive, _q=np.where(positive, quantity, 0.0),
+        _kg_missing=positive & ~ok, _kg=np.where(ok, kg, 0.0),
+        _rank=np.where(ok, rank, -1.0), _flagged=flagged)
+
+
+def household_crop_check(crop_disposition: pd.DataFrame, crop_production: pd.DataFrame, *,
+                         shipped_factors: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per Ethiopian household-crop: its recorded uses beside its harvest.
+
+    *crop_disposition* is ``crop_disposition(valuation='sale_price')``,
+    *crop_production* the served table covering its waves, and *shipped_factors* the
+    factor table the first was valued with, if it was
+    (``ethiopia.crop_conversion_factors(by_code=False)``); a table on one side only is
+    refused.  A ``Feature`` frame's other countries are ignored.
+
+    Index ``(t, i, j)``.  A checked wave's household-crops are all of those in section
+    9's file or in section 11; another wave's are those in either served table.
+
+    ``status`` / ``reason``
+        ``compared``; ``not comparable`` with one of :data:`NOT_COMPARABLE_REASONS`;
+        or ``not checked`` with the wave's reason (:data:`UNCHECKED_WAVES`).
+    ``population``
+        ``not known unfinished`` or ``known unfinished`` (ruling 1); NA in a wave that
+        is not checked.
+    ``basis``, ``harvest_layer``, ``use_layer``
+        What the comparison rests on (:data:`BASES`), and the weakest factor on each
+        side, NA where no weight was needed.  A side with no positive amount adds no
+        conversion.
+    ``harvest``, ``uses``, ``unit``
+        The two sums, in ``unit``, where compared.
+    ``uses_minus_harvest`` / ``uses_over_harvest``
+        Their difference, and their ratio where the harvest is above 0.  Stock carried
+        over from an earlier season, a planted seed or a misread unit moves either
+        number, and neither says which answer is wrong.
+    ``uses_unvalued`` ... ``value_class`` / ``kg_class`` / ``Value_known``
+        :func:`crop_valuation.gross_output_check`'s classes over the uses, as for Mali
+        and Burkina Faso: ``full``, ``partial`` or ``none`` of the parts carry a value
+        / kilograms.  NA without a section 11 line.
+    ``fields``, ``fields_not_harvested``, ``flagged_amounts``
+        Section 9 lines, those not harvested, and the amounts Site Q
+        (``quantity_audit``) names on either side.  Described, never dropped.
+
+    ``attrs['crop_gross_output']`` holds :func:`summarize`'s counts.
+    """
+    from . import crop_valuation as V
+    from . import quantity_audit as qa
+    from .country import Country
+
+    if 'ValuationSource' not in crop_disposition.columns:
+        raise V.GrossOutputCheckError("household_crop_check needs a valued frame: "
+                                      "crop_disposition(valuation='sale_price')")
+    _check_table_matches(crop_disposition.attrs.get(V.ATTRS_KEY), shipped_factors)
+    cd = _flat(crop_disposition, 'crop_disposition')
+    cp = _flat(crop_production, 'crop_production')
+    if 'plot_id' not in cp.columns:
+        raise V.GrossOutputCheckError('household_crop_check: crop_production carries no plot_id')
+    waves = sorted(cd['t'].unique())
+    unread = [w for w in waves if w not in CHECKED_WAVES and w not in UNCHECKED_WAVES]
+    if unread:
+        raise V.GrossOutputCheckError(
+            f'household_crop_check: no ruling covers the waves {unread}')
+    absent = sorted(set(waves) - set(cp['t']))
+    if absent:
+        raise V.GrossOutputCheckError(
+            f'household_crop_check: crop_production has no rows for {absent}')
+    cp = cp[cp['t'].isin(waves)].reset_index(drop=True)
+
+    checked = [w for w in waves if w in CHECKED_WAVES]
+    parts = []
+    skipped = [w for w in waves if w in UNCHECKED_WAVES]
+    if skipped:
+        either = pd.concat([cd[_KEYS], cp[_KEYS]])
+        either = either[either['t'].isin(skipped)].drop_duplicates().set_index(_KEYS)
+        parts.append(either.assign(status=NOT_CHECKED, reason=[
+            UNCHECKED_WAVES[w]['code'] for w in either.index.get_level_values('t')]))
+    if checked:
+        country = Country(COUNTRY)
+        parts.append(_checked(country, cd[cd['t'].isin(checked)].reset_index(drop=True),
+                              cp[cp['t'].isin(checked)].reset_index(drop=True),
+                              _section9(country, checked), shipped_factors, V, qa))
+    out = _typed(pd.concat(parts) if parts else pd.DataFrame(
+        index=pd.MultiIndex.from_arrays([[], [], []], names=_KEYS))).sort_index()
+    out.attrs[V.GROSS_OUTPUT_ATTRS_KEY] = {COUNTRY: summarize(out)}
+    return out
+
+
+_STRINGS = ('status', 'reason', 'population', 'basis', 'harvest_layer', 'use_layer', 'unit',
+            'value_class', 'kg_class')
+_FLOATS = ('harvest', 'uses', 'uses_minus_harvest', 'uses_over_harvest', 'Value_known')
+_INTS = ('parts', 'parts_valued', 'parts_kg', 'fields', 'fields_not_harvested',
+         'flagged_amounts')
+
+
+def _typed(out: pd.DataFrame) -> pd.DataFrame:
+    out = out.reindex(columns=[*_STRINGS[:6], *_FLOATS[:2], 'unit', *_FLOATS[2:4], 'value_class',
+                               'kg_class', 'Value_known', *_INTS])
+    return out.astype({**dict.fromkeys(_STRINGS, 'string'), **dict.fromkeys(_FLOATS, 'Float64'),
+                       **dict.fromkeys(_INTS, 'Int64')})
+
+
+def _checked(country, cd, cp, s9, shipped_factors, V, qa) -> pd.DataFrame:
+    labels, _ = V._catch_all_units(COUNTRY)
+
+    def screened(frame, table):
+        # Site Q compares within a wave, so the other waves' rows are not needed.
+        return np.asarray(qa.implausible_quantities(frame, 'Quantity', table=table), dtype=bool)
+
+    # The uses: the served rows, and the kilograms the valued frame gave them.
+    q = V._floats(cd, 'Quantity')
+    resp = V._strings(cd['Response'])
+    with np.errstate(invalid='ignore'):
+        positive = (resp == 'reported') & (q > 0)
+    flagged_use = screened(cd, 'crop_disposition')
+    uses = _amounts(cd, q, positive, np.isin(resp, V.UNKNOWN_RESPONSES),
+                    V._floats(cd, 'Quantity_kg'), V._strings(cd['KgSource']), flagged_use,
+                    V._in_labels(cd['u'].to_numpy(dtype=object), labels))
+
+    # The harvest: section 9's rows.  A sale on no one field is not a harvest.
+    flagged_all = screened(cp, 'crop_production')
+    line = (cp['plot_id'].astype(str) != _FARM_LEVEL).to_numpy()
+    harvest = cp[line].reset_index(drop=True)
+    hq = V._floats(harvest, 'Quantity')
+    kg, layer = _harvest_kilograms(country, cd, harvest, shipped_factors)
+    with np.errstate(invalid='ignore'):
+        hpos = hq > 0
+    crops = _amounts(harvest, hq, hpos, np.zeros(len(harvest), dtype=bool), kg, layer,
+                     flagged_all[line],
+                     V._in_labels(harvest['u'].to_numpy(dtype=object), labels))
+    served = pd.Series(np.isfinite(hq)).groupby(
+        [harvest[k] for k in _KEYS], observed=True).sum().rename('served_lines')
+
+    h, w = _side(crops, 'h'), _side(uses, 'w')
+    keys = s9.index.union(w.index).union(h.index)
+    keys = keys.set_names(_KEYS)
+    d = pd.concat([x.reindex(keys) for x in (s9, h, w, served)], axis=1)
+    count = lambda col: d[col].fillna(0).to_numpy(dtype=float)                      # noqa: E731
+    unfinished = d['unfinished'].astype('boolean').fillna(False).to_numpy(dtype=bool)
+
+    # One unit on both sides, a real one, or kilograms.  An amount of 0 is 0 in any unit.
+    hp, wp = count('h_positive') > 0, count('w_positive') > 0
+    hu = d['h_unit'].to_numpy(dtype=object)
+    wu = d['w_unit'].to_numpy(dtype=object)
+    unit = np.where(hp, hu, wu)
+    named = lambda side: d[f'{side}_named'].astype('boolean').fillna(True).to_numpy(dtype=bool)  # noqa: E731
+    single = ((count('h_units') <= 1) & (count('w_units') <= 1)
+              & (~(hp & wp) | ((hu == wu) & named('h') & named('w'))))
+    in_kg = (count('h_kg_missing') == 0) & (count('w_kg_missing') == 0)
+
+    reason = np.full(len(d), None, dtype=object)
+    for code, hit in (
+            ('known_unfinished', unfinished),
+            ('no_harvest_line', d['lines'].isna().to_numpy()),
+            ('harvest_lines_do_not_match', count('served_lines') != count('lines_with_quantity')),
+            ('harvest_amount_unknown', count('lines_harvested_without_quantity') > 0),
+            ('nothing_harvested', count('lines_with_quantity') == 0),
+            ('no_use_line', d['w_rows'].isna().to_numpy()),
+            ('use_amount_unknown', count('w_unknown') > 0),
+            ('no_common_unit', ~single & ~in_kg)):
+        reason = np.where((reason == None) & hit, code, reason)                     # noqa: E711
+    ok = reason == None                                                             # noqa: E711
+
+    rank = np.fmax(count('h_rank') * hp - ~hp, count('w_rank') * wp - ~wp)
+    basis = np.array([_LAYER_BASIS.get(int(r)) for r in rank], dtype=object)
+    is_kg = np.array([str(x).strip().casefold() == 'kg' for x in unit], dtype=bool)
+    basis = np.where(single, np.where(is_kg | ~(hp | wp), 'recorded_kg', 'same_unit'), basis)
+    if (ok & (basis == None)).any():                                                # noqa: E711
+        raise AssertionError('household_crop_check: a comparison with no basis')
+    native = lambda side: np.where(single, count(f'{side}_native'), count(f'{side}_kg'))  # noqa: E731
+    amount_h, amount_w = np.where(ok, native('h'), np.nan), np.where(ok, native('w'), np.nan)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        ratio = np.where(amount_h > 0, amount_w / amount_h, np.nan)
+    layer_name = {v: k for k, v in _LAYERS.items()}
+    converted = ok & ~single
+
+    def side_layer(side, has):
+        return [layer_name[int(r)] if c and p else None
+                for r, c, p in zip(count(f'{side}_rank'), converted, has)]
+
+    out = pd.DataFrame({
+        'status': np.where(ok, COMPARED, NOT_COMPARABLE), 'reason': reason,
+        'population': np.where(unfinished, KNOWN_UNFINISHED, NOT_KNOWN_UNFINISHED),
+        'basis': np.where(ok, basis, None),
+        'harvest_layer': side_layer('h', hp), 'use_layer': side_layer('w', wp),
+        'harvest': amount_h, 'uses': amount_w,
+        'unit': np.where(ok, np.where(single, np.where(hp | wp, unit, 'Kg'), 'Kg'), None),
+        'uses_minus_harvest': amount_w - amount_h, 'uses_over_harvest': ratio,
+        'fields': count('lines'), 'fields_not_harvested': count('fields_not_harvested'),
+        'flagged_amounts': count('h_flagged') + count('w_flagged'),
+    }, index=keys)
+    classes = _value_classes(cd, V)
+    return out.join(classes, how='left')
+
+
+def _value_classes(cd, V) -> pd.DataFrame:
+    """``gross_output_check``'s full / partial / none over each crop's uses.
+
+    Its population needs EHCVM's finished question, which Ethiopia does not ask, so
+    the flags handed to it are blank and its population is not read.
+    """
+    plain = cd[[*_KEYS, 'use', 'Quantity', 'u', 'Quantity_kg', 'Value', 'Response',
+                'ValuationSource']].assign(
+        harvest_finished=pd.array([None] * len(cd), dtype='boolean'),
+        harvest_recorded=pd.array([None] * len(cd), dtype='boolean')).set_index([*_KEYS, 'use'])
+    got = V.gross_output_check(plain)
+    return got[['value_class', 'kg_class', 'Value_known', 'parts', 'parts_valued', 'parts_kg']]
+
+
+def _counts(series) -> dict[str, int]:
+    return {str(k): int(n) for k, n in series.value_counts().sort_index().items()}
+
+
+def _comparison(f: pd.DataFrame) -> dict[str, Any]:
+    """Counts of one set of compared household-crops.  Plain numbers, no verdict."""
+    ratio = f['uses_over_harvest'].dropna().astype(float)
+    gap = f['uses_minus_harvest'].astype(float).to_numpy()
+    scale = np.maximum(f['harvest'].astype(float).to_numpy(), f['uses'].astype(float).to_numpy())
+    equal = np.abs(gap) <= 1e-9 * scale
+    return {'household_crops': int(len(f)),
+            'uses_less': int((~equal & (gap < 0)).sum()), 'uses_equal': int(equal.sum()),
+            'uses_more': int((~equal & (gap > 0)).sum()),
+            'uses_over_harvest_quantiles': ({str(p): float(ratio.quantile(p)) for p in _QUANTILES}
+                                            if len(ratio) else {}),
+            'with_flagged_amounts': int((f['flagged_amounts'] > 0).sum())}
+
+
+def summarize(checked: pd.DataFrame) -> dict[str, Any]:
+    """``{wave: record}`` of a :func:`household_crop_check` frame, JSON-safe.
+
+    ``status`` and the reasons partition ``household_crops``; ``by_basis`` partitions
+    the compared ones.  ``uses_equal`` is equality of the two recorded sums (to one
+    part in 10^9), a description of the answers and not a pass.
+    """
+    waves: dict[str, Any] = {}
+    flat = checked.reset_index()
+    for wave, f in flat.groupby('t', observed=True):
+        rec: dict[str, Any] = {'household_crops': int(len(f)), 'status': _counts(f['status'])}
+        if wave in UNCHECKED_WAVES:
+            rec['not_checked'] = dict(UNCHECKED_WAVES[wave])
+            waves[str(wave)] = rec
+            continue
+        got = f[f['status'] == COMPARED]
+        rec['population'] = _counts(f['population'])
+        rec['not_comparable'] = {r: int((f['reason'] == r).sum()) for r in NOT_COMPARABLE_REASONS}
+        rec['compared'] = _comparison(got)
+        rec['by_basis'] = {b: _comparison(got[got['basis'] == b]) for b in BASES}
+        rec['layers'] = {
+            f'{a} / {b}': int(n) for (a, b), n in got[got['harvest_layer'].notna()
+                                                       | got['use_layer'].notna()]
+            .fillna({'harvest_layer': 'none needed', 'use_layer': 'none needed'})
+            .groupby(['harvest_layer', 'use_layer']).size().items()}
+        lines = f[f['population'] == NOT_KNOWN_UNFINISHED]
+        for col in ('value_class', 'kg_class'):
+            rec[col] = _counts(lines[col].dropna())
+        rec['with_a_field_not_harvested'] = int((f['fields_not_harvested'] > 0).sum())
+        waves[str(wave)] = rec
+    return waves
