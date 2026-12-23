@@ -5,6 +5,14 @@ Lane: AgW EHCVM-Malawi (Sue).  Branch `sweep/agw-ehcvm-malawi-20261221`, base
 post-commit hook; the coordinator opened PR #2260 from it.  This lane writes nothing
 to GitHub.
 
+**Round 4 built, 2026-12-22.**  GitHub `development` `ff07199b9` merged (`44c60bdda`), then
+rulings 1, 2, R1 and 3 as `f6f81c546`, `13a0639a0`, `01125657d`, `9707be52f` (issue 2214),
+each validated on its exact tree before it was committed ("Round 4", below).  Head for a
+narrow round-4 review: this ledger commit, on `9707be52f`.  The draft PR body below is
+updated.  Nothing else is open in this lane beyond the follow-up drafts (a) and (b).
+
+<details><summary>The round-4 plan as it stood at `5e127d611` (done)</summary>
+
 **Pause point, 2026-12-22.**  Ruling (c) is built, committed (`2ebb79595`, `504135fb7`) and
 tested (Round 3, below).  The maintainer has since ruled on the four open choices ("Rulings
 on the round-3 open choices", below), and the round-3 review (`76d3b7bc`, on `f3e3c9a47`)
@@ -34,6 +42,8 @@ built.  Nothing is running.
 4. **Mutants and the cold base-against-head comparison** of Mali `plot_inputs` (and the
    other Mali tables, since `missing_codes.yml` moves every Mali wave hash).
 5. Update the PR body below, then ask for a narrow round 4.
+
+</details>
 
 **Search tier used:** ripgrep + git floor.  The gitnexus MCP server did not
 connect in this session (CONNECTION_CLOSED); `rg` / `grep` across call sites
@@ -1211,6 +1221,7 @@ Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) r
      `Unit_purchased`; it is not a `u`-table spelling.
    Mapping through Mali's `u` table gives `Kg`, `Charretée`, `Gramme`, `Litre`, `Tonne`, the
    same labels `2ebb79595` served (through the global table, which agrees on these five).
+   [Corrected in Round 4: `2ebb79595` read Mali's own table, not the global one.]
    Asked; answered: `Charretée` stays (see "Coordinator's answers" below).
 4. **`Co` -> NPK is filed as #2286.**  Cite it here (done) and in `Mali/_/CONTENTS.org` (next
    session's first build commit; this commit is ledger only).
@@ -1222,6 +1233,7 @@ Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) r
   was the coordinator's error: it is the later waves' unmapped purchase label, not a plot
   `u` spelling.  In practice the build restores what `2ebb79595` served (that commit used
   the global table, which agrees with Mali's on these five; the build should read Mali's).
+  [Corrected in Round 4: it read Mali's own table; see "Round 4".]
   The test's `"Kilogramme" in got and "Kg" not in got` assertion turns the other way.
   **Residual to record** (CONTENTS and the PR body): the 2018-19 and 2021-22
   `Unit_purchased` still serve `Charrette` (and the other raw `s16bq09b` labels) unmapped,
@@ -1360,10 +1372,128 @@ fingerprint cached in its worker.**
 > before the replacement), so no fingerprint computed under the stub outlives the test.
 > Check the other fixtures that replace `get_dataframe` for the same pattern.
 
+## Round 4 (2026-12-22): rulings 1-3 and R1 built
+
+The coordinator's next-session list (top of this ledger, as it stood at `5e127d611`), built
+in order.  GitHub `development` `ff07199b9` (#2283, #2271) is merged in as `44c60bdda`
+(no conflicts; it brings no `plot_inputs` change; its Mali changes are consumption #2212,
+`crop_disposition` and the #2161 `missing_codes.yml` entries).  Then one commit per ruling,
+each "(issue 2214)":
+
+| commit | ruling | what moves (cold, Mali `plot_inputs`, against the merge) |
+|---|---|---|
+| `f6f81c546` | 1: an unanswered pair with a positive quantity is bought; #2286 cited | `Purchased` NA -> True on 3 Farm-level rows (`EACI14_234009` Compost, `EACI14_337003` Compost and Manure) |
+| `13a0639a0` | 2: the s2d codes are tier-B decisions in `Mali/_/missing_codes.yml` | nothing (frame-equal) |
+| `01125657d` | R1: `s2dq09c` 999,998 decoded too; `CONTENTS.org:2297` and the `data_scheme.yml` tree comment corrected | `EACI14_127009` Manure `Value_purchased` 999,998 -> NA |
+| `9707be52f` | 3: `Unit_purchased` through Mali's `u` table | `Unit_purchased` `Kilogramme` -> `Kg` on 1,371 rows |
+
+### Raw s2d facts, whole file (steps `agwem-facts5`, `agwem-facts6`, `agwem-r4v`; `scripts-agwem/facts5.py`, `facts6.py`, `facts7.py`)
+
+- `s2dq09a` (float64, 2,486 values): 9,999 on 93 lines, 71 of them on the fertilizer lines
+  `plot_inputs` reads (`_S2D_TYPE`) and 22 on phytosanitary lines no table serves.  99, 999
+  and 99,999 occur on no line.  A code-shape sweep (all 9s; 9...98, 9...97, 9...96; 9...9.9)
+  also hits 9 on 11 lines, all phytosanitary in litres with a value paid (14,000-76,670): a
+  quantity, not decoded.
+- `s2dq09c` (float64, 2,419 values): 999,999 on 66 lines (50 fertilizer, 16 phytosanitary),
+  99,999 on 2 (`EACI14_336009`'s two `Manquant` lines), 999,998 on 1 (`EACI14_127009`, Manure,
+  10 Charretée, Oui).  Each of the 16 phytosanitary 999,999 sits beside a 9,999 quantity and a
+  `Manquant` unit.  The 22 phytosanitary 9,999 have no unit recorded (`Manquant` or blank): 14 leave `s2dq08` unanswered and 8 answer Oui; 16 record 999,999, 5 no value, and `EACI14_703006` 3,750 (facts7).  No table serves them; tier B decodes them with the rest.
+- The largest non-code value is 831,251 (`EACI14_413009`, `Co`, 350 kg), then 682,950 and
+  525,000.  The largest PAIR is `EACI14_413009` Other inorganic, 1,045,001 (its two `Co`
+  lines, 831,251 + 213,750).
+- Counts here are of the whole file; the CONTENTS entry's 71 / 50 / 2 are the fertilizer lines.
+
+### Correction: `2ebb79595` read Mali's own `u` table, not the global one
+
+"Rulings on the round-3 open choices" item 3 and "Coordinator's answers" above say
+`2ebb79595` mapped the unit "through the global table, which agrees on these five".  That is
+wrong.  `mali._unit_labels` calls `_get_packaged_categorical_mapping(tablename='u',
+idxvars='Code', dirs=['./', '../../_/'])` from the wave's `_/`, so it finds
+`Mali/_/categorical_mapping.org`'s `u` first; measured from the wave cwd it maps `Charrette
+asine` -> `Cart (donkey)`, `Charrette bovine` -> `Cart (ox)` and `Kilogramme` -> `Kg`, which
+only Mali's table does, and the global `u` table has no `Code` column at all (KeyError).
+Ruling 3's build calls the same function, so it reads the table the plot `u` reads.
+
+### Measured (step `agwem-r4a`, `scripts-agwem/runr4.sh`; `agwem-r4v`, `runr4v.sh`)
+
+Each stage built cold in its own root from the merge tree (reproduced in the step clone:
+`5e127d611` + `ff07199b9`, tree `2cbda0e0d`).  Mali `plot_inputs` rows 309,317 at every stage;
+2017-18, 2018-19 and 2021-22 frame-equal at every stage.  2014-15 Farm-level:
+
+| | merge | after |
+|---|---|---|
+| `Purchased` True / False / NA | 1,624 / 1,591 / 22 | 1,627 / 1,591 / 19 |
+| True by input | Manure 138, Compost 52 | Manure 139, Compost 54 (others unchanged) |
+| `Quantity_purchased` on True | 324,077.5 on 1,589 | 324,610.5 on 1,592 |
+| `Quantity_purchased` on NA | 533 on 22 (3 positive) | 0 on 19 |
+| `Value_purchased` | 73,570,211 on 1,582 | 72,570,213 on 1,581 |
+| Manure `Value_purchased` | 3,400,673 | 2,400,675 |
+| `Unit_purchased` | Kilogramme 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13 | Kg 1,371, the rest unchanged |
+
+The wave's plot `u` (2014-15): Unknown 32,548, Kg 10,735, Cart (donkey) 3,395, Litre 1,836,
+Sac 1,005, Cart (ox) 949, Gramme 582, Sachet 307, Autre 144.  So `Kg`, `Gramme` and `Litre`
+match; s2d's unqualified `Charretée` and `Tonne` have no plot counterpart (residual,
+CONTENTS).
+
+Every other Mali table, cold, merge against the four changes (step `agwem-allm-base` /
+`agwem-allm-cand`, `allmali.py`, `cmpallm.py`): 24 frame-equal (assets ... subjective
+well-being), `plot_inputs` differs in exactly the cells above, `panel_ids` not compared (a
+dict; the probe called it).
+
+Site Q positive control (`sqpos2.py`, on the ABC and ABCD builds): 1,574 eligible rows in
+six cells (`Kg` Urea 630, DAP 308, Other inorganic 254, NPK 96, Manure 32; `Charretée` Manure
+89), no report on the served data, the planted Urea purchase (400,000 against p90 400)
+named, at `Kg` after ruling 3.
+
+Hashes (`hashprobe.py` / `hashcmp.py`, the four `Country._table_cache_hash` /
+`Wave._input_hash` / `build_transforms_fingerprint` / `framework_imports_fingerprint` sets):
+- The four commits together, against the merge: 26 of 572 tables and 104 of 2,398 waves, all Mali; 0 of 47 btf and 0 of 38 fwimp.  Commit by commit the staged probe
+  (code only, before the `data_scheme.yml` comments) moved 26 waves for rulings 1 and 3 and
+  104 for 2 and R1; with the comments, which are hashed into every Mali wave, each commit
+  moves all of Mali's.  Only the cumulative count is quoted.
+- The PR against GitHub `development` `ff07199b9`: 105 of 572 tables (Burkina Faso 27, Malawi 26, Mali 26, Niger 26) and 366 of 2,398 waves (Malawi 156, Mali 104, Burkina Faso 54, Niger 52); 0 of 47 btf and 0 of 38 fwimp.  The round-3 reviewer measured 105 / 571 and 366 / 2,390 at `dec18ef52`; the old PR body's 102 / 563 and 358 / 2,365 were against `e4b80dc3b`.
+
+Tests and mutants: on the exact commit trees, before they were committed (step `agwem-r4v`: the merge
+reproduced, then the cumulative patches `sB` / `sC` / `sD` applied in turn, each tested cold in
+its own root; the committed patches differ from those only in `CONTENTS.org`, which no hash
+reads; the tests that read it, `test_ehcvm_7day.py` and `test_notes.py`, look for phrases
+these edits leave alone, and both are in the unit-tier run on the committed head below):
+- B and C: `test_gh2214_mali_farm_level_purchase.py`, `test_gh1983_review_fixes.py`,
+  `test_missing_codes.py`, `test_gh2161_census_code_values.py`: 206 and 207 passed.
+- D: those, plus `test_gh2214_value_purchased.py`, `test_gh905_mali_purchase_totals.py`,
+  `test_gh1482_mali_tonne_rows.py`, `test_quantity_screen.py`, the two
+  `test_mali_plot_inputs_*` files and the Mali missing-code data files
+  (`test_gh1983_mali_food_live`, `test_gh1983_mali_food_quantities`, `test_gh1983_warm_replay`,
+  `test_mali_1594_raw_food_sentinel`, `test_shipped_factors`): 393 passed, 1 skipped (a warm
+  Tanzania cache absent).  D's cold build is frame-equal to the staged ABCD build.
+- The staged run (`agwem-r4a`, the earlier `r4*.patch`) passed the same ten files at every
+  stage apart from two assertions, corrected before any commit: `test_gh1983`'s shipped
+  decision count (162 -> 164, the two new decisions) and the unit test's "every purchase unit
+  is a plot `u`" (s2d's `Charretée` and `Tonne` are not: now the residual, and the test pins
+  the difference to exactly those two).
+- Unit tier on the head `9707be52f`: the whole unit tier as CI runs it, no credentials (`LSMS_SKIP_AUTH=1`, empty config and data roots; step `agwem-ut4`, `scripts-agwem/unittier4.sh`): 21,810 passed, 6,958 skipped, 4 xfailed, 0 failed (24 min at `-n 14`).
+
+Mutants (each on its stage's tree and root, the lane's #2214 test file, cold):
+
+| mutant | stage | failed |
+|---|---|---|
+| `r1off` (ruling 1 not applied) | A | 2 |
+| `r1all` (every unanswered pair with a quantity bought; the reviewer's, redefined) | A | 2 |
+| `yml_noqty` (the `s2dq09a` decision gone) | B | 6 |
+| `yml_noval` (the `s2dq09c` decision gone) | B | 3 |
+| `no999998` (999,998 not decoded) | C | 4 |
+| `rawunit` (the unit as recorded) | D | 1 (on `"Kg" in units`) |
+| `largestline` (the largest line value instead of the sum; the reviewer's) | D | 1 |
+| `plotcopy` (the purchase copied back onto positive plot rows) | D | 3 |
+
+The D mutants were re-run on the final tree (`agwem-r4v`).  In `agwem-r4a` they read 1 / 2 / 4,
+because the unit test was already failing there (the assertion corrected above), so those
+counts are not kills.
+
 ## Draft PR body (unposted)
 
 ````markdown
-AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 and 2026-12-22 as new commits and GitHub `development` `98a72e59d` merged in (merge commits `1e83f8f7f` for `7b85e5e52` and `5690a689d` for `568143654`, no conflicts; `8f3f710b0` for `98a72e59d`, one conflict resolved, below).  Later `development` (`e4b80dc3b`, and now `83c602e7f`) is not merged in; the head merges with both without conflict (`git merge-tree`).
+AgW EHCVM-Malawi lane: five items, one or more commits each, on `sweep/agw-ehcvm-malawi-20261221` (base `5b50bfdea`), with the maintainer's rulings of 2026-12-21 and 2026-12-22 as new commits and GitHub `development` merged in four times (merge commits `1e83f8f7f` for `7b85e5e52` and `5690a689d` for `568143654`, no conflicts; `8f3f710b0` for `98a72e59d`, one conflict resolved, below; `44c60bdda` for `ff07199b9`, which carries #2283 and #2271, no conflicts).
 
 Resolves #2202
 Addresses #2203
@@ -1381,6 +1511,11 @@ Maintainer rulings 2026-12-22, applied in `bcdff3b0f`:
 2. A recorded plot quantity of 0 is not "applied".  A Farm-level "did not buy" row is served only where some plot records a POSITIVE quantity of the input.  A quantity GH #1482 withholds counts as applied: the withholding runs after the gate, on a recorded positive amount, so the application was recorded and only its amount is withheld.  That decides 2 rows, whose only positive plot quantity is withheld: 6,386 served, 6,384 on the served quantity alone (the review's figure).
 3. Mali 2014-15 reads `s2dq08` too.
 4. Third ruling, option (c), applied in `2ebb79595` (and `504135fb7`, the unit label): Mali 2014-15 is served the 2017-18 way.  The `s2d` purchase is served once per household and input, on its own Farm-level row, with the missing-value codes blanked on each line before the sum (below).  This supersedes two earlier steps: copying the answer onto applied plot rows (round 2), and the zero gate on that copy (`aea77a67b`, round 2b).  Their measurements are in the ledger and are not repeated here.
+5. Round 4 (rulings on the round-3 open choices, and the round-3 review's R1), one commit each:
+   - `f6f81c546`, ruling 1: a pair whose `s2dq08` is unanswered on every line but records a positive quantity bought is served as bought (3 pairs); the 19 recording 0 stay NA.
+   - `13a0639a0`, ruling 2: the s2d codes are tier-B decisions in `Mali/_/missing_codes.yml`, decoded by `get_dataframe` at the read, not masks in the script: `s2dq09a` 9,999 (the coordinator's extension of the ruling to the quantity) and `s2dq09c` 99,999 / 999,999.  Served values do not change.
+   - `01125657d`, R1: `s2dq09c` 999,998 is decoded too, as #2161 decodes `s3bq14` 999,998 in this survey (`EACI14_127009`, 10 carts of manure, had been served 999,998 FCFA).  The false "largest other value is 831,251" statements are corrected, and so are the stale `Mali/_/CONTENTS.org` tree-value passage and its `data_scheme.yml` comment (#2161 is in force).
+   - `9707be52f`, ruling 3: `Unit_purchased` goes through Mali's own `u` table, the table the plot `u` is read through (`Kg`, `Charretée`, `Gramme`, `Litre`, `Tonne`), as at `2ebb79595`.
 
 A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 2021-22.  In those waves the s16b rows are the types answered `s16bq02` Oui, with `Purchased` from `s16bq08`; Mali's raw s16b has no line bought and not used, and its `s16bq08` Oui / Non counts are the served True / False counts.  A test pins that every served 2017-18 False answered the use question `s7bq02` Oui.  2017-18 serves a subset: only the used-not-bought types that some plot records a positive quantity of.  That leaves out 1,369 pairs: 767 with no plot quantity and 602 with only zeros.
 
@@ -1403,26 +1538,29 @@ A 2017-18 Farm-level `False` now means "used, not bought", as in 2018-19 and 202
   - No bought type lacks an amount (review F3: 0 groups).
 - **#2214, ruling (c)** (`2ebb79595`, `504135fb7`): Mali 2014-15 `s2d` is served the 2017-18 way.
   - Each `(i, input)` gets one `plot_id='Farm-level'` row.  It carries:
-    - `Purchased` (`s2dq08`, `Manquant` -> NA);
+    - `Purchased` (`s2dq08`, `Manquant` -> NA; True on the 3 unanswered pairs recording a positive quantity, ruling 1);
     - `Quantity_purchased` (`s2dq09a`, summed over the pair's lines);
     - `Value_purchased` (`s2dq09c`, CFA);
-    - `Unit_purchased` (`s2dq09b` in the file's own words, `Kilogramme` as 2018-19 / 2021-22 serve `s16bq09b` (`504135fb7`): the one unit the pair's amount lines agree on, or NA where they disagree (2 pairs) or give none (35)).
-  - Missing-value codes are blanked on each line before the sum:
-    - quantity 99 ... 99999 (only 9,999 occurs, on 71 lines);
-    - value 99,999 and 999,999 (52 lines, each on a `Manquant` line, beside a 9,999 quantity, or beside a quantity it cannot have paid for).
+    - `Unit_purchased` (`s2dq09b` through Mali's `u` table, ruling 3: the one unit the pair's amount lines agree on, or NA where they disagree (2 pairs) or give none (35)).
+  - Missing-value codes are blanked on each line before the sum, by tier-B decisions in `Mali/_/missing_codes.yml` (ruling 2):
+    - quantity `s2dq09a` 9,999 (71 fertilizer lines; 99, 999 and 99,999 occur on none);
+    - value `s2dq09c` 99,999 and 999,999 (52 fertilizer lines, each on a `Manquant` line, beside a 9,999 quantity, or beside a quantity it cannot have paid for), and 999,998 (1 line, R1).
+    - Tier B decodes them file-wide; the file's other code lines are phytosanitary lines no table serves (9,999 on 22, 999,999 on 16).
 
     Before, the summed codes 19,998 (4 pairs), 10,149 and 17,124 got through; they are now gone.
   - There are 3,237 Farm-level rows, matched to the raw pairs key by key:
-    - 1,624 `Purchased` True: Urea 674, DAP 339, Other inorganic 281, Manure 138, NPK 108, Compost 52, Other organic 32.
+    - 1,627 `Purchased` True: Urea 674, DAP 339, Other inorganic 281, Manure 139, NPK 108, Compost 54, Other organic 32 (the 1,624 Oui pairs and the 3 of ruling 1).
     - 1,591 False: did not buy, and applied on some plot (positive quantity, net of codes; the 2017-18 gate).
-    - 22 NA: `s2dq08` unanswered, but an amount recorded (19 of the amounts are 0).
-  - `Quantity_purchased` is 324,077.5 on the True rows.  That is s2d's line-masked total, with each purchase counted once and matched pair by pair and household by household.  The NA rows add 533.
-  - `Value_purchased` is 73,570,211 CFA.
-  - 231 of the purchases match no plot row with a positive quantity.  Before this, they were served at most on a plot row recording only a quantity code.
+    - 19 NA: `s2dq08` unanswered, recording 0.
+  - `Quantity_purchased` is 324,610.5 on the 1,592 True rows with an amount (324,077.5 on the Oui pairs, 533 on ruling 1's 3) and 0 on the NA rows.  That is s2d's line-masked total, with each purchase counted once and matched pair by pair and household by household.
+  - `Value_purchased` is 72,570,213 CFA on 1,581 rows (73,570,211 on 1,582 while the 999,998 was served).
+  - `Unit_purchased`: Kg 1,371, Charretée 115, Gramme 62, Litre 13, Tonne 13.
+  - 231 of the 1,624 Oui purchases match no plot row with a positive quantity.  Before this, they were served at most on a plot row recording only a quantity code.
   - Plot rows lose the copied `Purchased` (4,078 rows) and `Quantity_purchased` (3,420).  An organic plot row keeps its own acquisition answer.
   - The 3 Urea plot rows held only by the copy are dropped, and their purchases are on Farm-level rows.  2014-15 rows go from 51,504 to 54,738.  No other cell moves, and 2017-18, 2018-19 and 2021-22 are frame-equal.
   - Against `development` `e4b80dc3b`, 2014-15 `Quantity_purchased` goes from 1,726,275.6 on 4,550 plot rows to 324,610.5 on 1,611 Farm-level rows.
-  - Site Q's Mali `plot_inputs` reports are identical before and after.  The screen now judges the 2014-15 purchases (1,574 rows in six cells; a planted purchase at 1,000 times its cell's p90 is named) and files no report on the served data.
+  - Site Q's Mali `plot_inputs` reports are identical before and after.  The screen now judges the 2014-15 purchases (1,574 rows in six cells, `Kg` after ruling 3; a planted purchase at 1,000 times its cell's p90 is named) and files no report on the served data.
+  - Round 4 against the merge `44c60bdda`, cold: `Purchased` NA -> True on 3 Farm-level rows (ruling 1); nothing (ruling 2); one `Value_purchased` 999,998 -> NA (R1); `Unit_purchased` `Kilogramme` -> `Kg` on 1,371 rows (ruling 3).  Rows (309,317), every other cell, 2017-18 / 2018-19 / 2021-22 and every other Mali table are unchanged.
   - The previous "on hold" note is resolved by this ruling: no purchase is lost and none is double counted.
 - **#2195**: Malawi Modules G / P.  A positive harvest line with a blank crop code is now served as `unknown_crop` (the #1119 sentinel), with `production_obs` `missing-id:row:<dvc:file:sidecar>:<row>`.  It was dropped before.
   - That is 61 rows: 2010-11 6, 2013-14 1, 2016-17 54.
@@ -1448,16 +1586,32 @@ Mali `plot_inputs`, cold:
 - Rows: base `5b50bfdea` 294,636; now 309,317.
 - 2014-15 has 54,738 rows and 2017-18 has 139,760.
 - `Feature('plot_inputs')(['Mali'])` agrees with Country at `2ebb79595`: the same 309,317 rows, and the same Farm-level counts and totals in 2014-15 and 2017-18 (step `agwem-feat2ebb`).
-- Farm-level `Purchased` True / False by wave: 2014-15 1,624 / 1,591 (and 22 NA), 2017-18 5,061 / 6,386, 2018-19 5,366 / 7,141, 2021-22 4,790 / 7,626.
+- Farm-level `Purchased` True / False by wave: 2014-15 1,627 / 1,591 (and 19 NA), 2017-18 5,061 / 6,386, 2018-19 5,366 / 7,141, 2021-22 4,790 / 7,626.
 
 Hashes (stash-probe, `Country._table_cache_hash`, `Wave._input_hash`, `build_transforms_fingerprint`, `framework_imports_fingerprint`):
-- Against `development` `e4b80dc3b`, the head merged with it moves:
+- Against `development` `ff07199b9` (the current merge base), the head moves 105 of 572 tables (Burkina Faso 27, Malawi 26, Mali 26, Niger 26) and 366 of 2,398 waves (Malawi 156, Mali 104, Burkina Faso 54, Niger 52); 0 of 47 `build_transforms_fingerprint` and 0 of 38 `framework_imports_fingerprint`.
+- Round 4 alone (the merge `44c60bdda` -> the head): 26 of 572 tables and 104 of 2,398 waves, Mali only; 0 `build_transforms_fingerprint`, 0 `framework_imports_fingerprint`.  `missing_codes.yml` and `data_scheme.yml` are hashed into every Mali wave.
+- Earlier, against `development` `e4b80dc3b`, the head merged with it moved:
   - 102 of 563 tables: Burkina Faso 26, Malawi 26, Mali 25, Niger 25;
   - 358 of 2,365 waves: Malawi 156, Mali 100, Burkina Faso 52, Niger 50;
   - 0 of 47 `build_transforms_fingerprint` and 0 of 38 `framework_imports_fingerprint`.
 - Ruling (c) (`b70d4d2fe` -> `2ebb79595`, both merged with `e4b80dc3b`) moves Mali only: 25 tables and 25 waves (2014-15's).  So does the unit label (`2ebb79595` -> `504135fb7`).  The head `504135fb7` merged with `e4b80dc3b` gives the same 102 / 358 against `e4b80dc3b`.
 
-Tests (on the head merged with `e4b80dc3b`; the merge is ephemeral, made in the step clone and never pushed):
+Tests, round 4: each commit's exact tree was tested cold, in its own root, before it was committed (the merge reproduced in the step clone).
+- `13a0639a0` and `01125657d`: the #2214 file, `test_gh1983_review_fixes.py`, `test_missing_codes.py` and `test_gh2161_census_code_values.py`, 206 and 207 passed.
+- `9707be52f`: those, plus the Mali `plot_inputs`, gh905, gh1482 and Site Q files and the Mali missing-code data files, 393 passed, 1 skipped (a warm Tanzania cache absent).
+- Mutants, each failing the #2214 file:
+  - ruling 1 off: 2 failed;
+  - every unanswered pair with a quantity served as bought: 2;
+  - the `s2dq09a` decision removed: 6;
+  - the `s2dq09c` decision removed: 3;
+  - 999,998 not decoded: 4;
+  - the raw unit: 1;
+  - the largest line value instead of the sum: 1;
+  - the purchase copied back to plot rows: 3.
+- The whole unit tier on `9707be52f`, as CI runs it, no credentials: 21,810 passed, 6,958 skipped, 4 xfailed, 0 failed.
+
+Tests, round 3 (on the head merged with `e4b80dc3b`; the merge is ephemeral, made in the step clone and never pushed):
 - The whole unit tier as CI runs it, no credentials (`LSMS_SKIP_AUTH=1`, empty config and data roots), at `2ebb79595`: 21,445 passed, 6,787 skipped, 4 xfailed, 0 failed.
 - With credentials, 361 files (the broad country set, `test_gh1190*`, the Mali `plot_inputs` files, and every test this PR adds), at `2ebb79595`: 9,255 passed, 7 skipped, 1 failed.  The failure is `test_gh1228_malawi_cowpea_label.py::test_the_served_rows_are_the_source_lines`, an `_UnprovedScriptWave` on Malawi 2019-20 `crop_production` in the shared private root.  Rerun alone and cold, the file passes at the head merged with `e4b80dc3b` (79 passed) and at `e4b80dc3b` itself (79 passed).  It is not reproduced alone, and its cause is not established; the same set had 0 failures at `8f3f710b0`.
 - `504135fb7` (the unit label only): the Mali `plot_inputs` test files with the gh2214 and gh905 files, cold, 84 passed; the gh2214 files without credentials, 19 passed, 24 skipped.
@@ -1491,10 +1645,10 @@ Checked earlier at `17fc3692f`: #2235's mirror head `fc15025b2` was merged into 
 - #2214:
   - `s7bq09b`, the purchase unit, is not served; 5 `(i, input)` groups sum mixed units.
   - Mali 2014-15 (ruling (c)) choices, flagged for the maintainer:
-    - The 22 pairs with no `s2dq08` answer but an amount are served as recorded, with `Purchased` NA (19 of them are 0).
-    - The value codes 99,999 / 999,999 are blanked, read as missing-value codes on the evidence above.
-    - `Unit_purchased` is served in 2014-15 but not in 2017-18.
-  - Mali `s2d` `Co` (the two "complexe" fertilizers, codes 4 and 5, which truncation makes indistinguishable) stays `Other inorganic`.  By ruling, a mapping goes in a follow-up issue; the draft, with the questionnaire pages, is in the ledger and is not filed.
+    - `Unit_purchased` is served in 2014-15 but not in 2017-18 (follow-up draft (a) in the ledger).
+    - 2014-15's `Charretée` (115 rows) and `Tonne` (13) have no counterpart among the wave's plot `u` spellings (donkey or ox carts, no tonne), so ruling 3 matches the purchase and application units for `Kg`, `Gramme` and `Litre` only.
+    - Mali 2018-19 / 2021-22 serve `Unit_purchased` as the raw `s16bq09b` labels (`Kilogramme`, `Charrette`, ...), outside the `u` table, so 2014-15 reads `Kg` / `Charretée` where they read `Kilogramme` / `Charrette`.  Togo, Benin, Senegal, Côte d'Ivoire and Tanzania convert theirs.
+  - Mali `s2d` `Co` (the two "complexe" fertilizers, codes 4 and 5, which truncation makes indistinguishable) stays `Other inorganic`: #2286.
   - In 2017-18, s7d and s7b disagree on use.  Of 11,968 `(i, input)` pairs with a positive plot quantity, s7b answers "not used" for 1,663 and nothing for 53.  Those pairs' purchase was not asked, and 1,714 of them get no Farm-level row.
     - The other 2 are `EACI17_649004`'s DAP and Herbicide.  That household answers `s7bq02` Non and `s7bq08` Oui, with amounts; they are served True as recorded.
   - Burkina Faso and Mali EHCVM `s16bq09c` are unread.  By ruling (2026-12-21) they go in a follow-up PR from this lane, drafted after this one opens.
