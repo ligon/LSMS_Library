@@ -177,13 +177,13 @@ def built():
             out[country] = Country(country).nonfood_expenditures()
         except Exception as exc:                               # pragma: no cover
             out[country] = exc
-    return out
+    return out.get
 
 
 def _frame(built, country):
-    got = built.get(country)
+    got = built(country)
     if got is None or isinstance(got, Exception):               # pragma: no cover
-        pytest.skip(f'{country}/{TABLE} could not be built: {got!r}')
+        pytest.skip(f'{country}/{TABLE} could not be built: {type(got).__name__}')
     return got
 
 
@@ -191,16 +191,18 @@ def _frame(built, country):
 @pytest.mark.requires_s3
 def test_delivered_shape_is_long(built, country):
     df = _frame(built, country)
-    assert 'j' in (df.index.names or []), (
-        f'{country}/{TABLE} has no `j` level: {df.index.names}.  A wide '
+    levels = list(df.index.names or [])
+    columns = sorted(df.columns)
+    assert 'j' in levels, (
+        f'{country}/{TABLE} has no `j` level: {levels}.  A wide '
         f'item-by-household matrix cannot take labels=, cannot be currency-'
         f'converted per item, and cannot be stacked with the other '
         f'declarers (GH #817).')
-    assert 'm' not in (df.index.names or []), (
+    assert 'm' not in levels, (
         f'{country}/{TABLE} bakes `m` into the index; it is added on demand '
         f'by `market=`.')
-    assert 'Expenditure' in df.columns, sorted(df.columns)
-    extra = set(df.columns) - {'Expenditure', 'RecallWindow', 'Answer'}
+    assert 'Expenditure' in columns
+    extra = set(columns) - {'Expenditure', 'RecallWindow', 'Answer'}
     assert not extra, (
         f'{country}/{TABLE} carries {len(extra)} column(s) beyond the '
         f'canonical ones: {sorted(extra)[:8]}.  Item names as COLUMNS is the '
@@ -230,7 +232,8 @@ def test_no_fabricated_zeros(built, country):
     """
     df = _frame(built, country)
     e = df['Expenditure']
-    assert e.notna().any(), (
+    any_amount = bool(e.notna().any())
+    assert any_amount, (
         f'{country}/{TABLE}: Expenditure is 100% NaN.')
     zeros = e[(e == 0).fillna(False)].groupby(level='t').size().to_dict()
     recorded = {w: n for (c, w), n in RECORDED_ZEROS.items() if c == country}
@@ -239,8 +242,9 @@ def test_no_fabricated_zeros(built, country):
         f'{zeros}; the survey recorded {recorded}.  Any other zero is what the '
         f'pivot used to fabricate for every (household, item) pair the survey '
         f'never recorded.')
-    assert not (e < 0).any(), (
-        f'{country}/{TABLE}: {int((e < 0).sum())} rows have a negative '
+    negative = int((e < 0).sum())
+    assert negative == 0, (
+        f'{country}/{TABLE}: {negative} rows have a negative '
         f'Expenditure.')
 
 
@@ -269,14 +273,15 @@ def test_feature_assembles_across_declarers():
     try:
         f = ll.Feature(TABLE)(sorted(DECLARERS))
     except Exception as exc:                                    # pragma: no cover
-        pytest.skip(f'Feature({TABLE!r}) could not be built: {exc!r}')
-    assert 'country' in (f.index.names or []), f.index.names
-    for level in ('t', 'i', 'j'):
-        assert level in f.index.names, (level, f.index.names)
-    assert 'Expenditure' in f.columns
+        pytest.skip(f'Feature({TABLE!r}) could not be built: {type(exc).__name__}')
+    levels, columns = list(f.index.names or []), list(f.columns)
+    for level in ('country', 't', 'i', 'j'):
+        assert level in levels, (level, levels)
+    assert 'Expenditure' in columns
     got = set(f.index.get_level_values('country'))
     assert got == set(DECLARERS), sorted(got)
     # Every country contributes real numbers -- the pre-#817 union-of-columns
     # assembly gave Expenditure entirely NaN for the two wide countries.
     per_country = f.groupby('country')['Expenditure'].count()
-    assert (per_country > 0).all(), per_country.to_dict()
+    counts = per_country.to_dict()
+    assert all(n > 0 for n in counts.values()), counts

@@ -6,7 +6,7 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 | column | what it holds |
 |---|---|
 | `Expenditure` | the amount recorded for the item, over that item's own window |
-| `RecallWindow` | the window, as the questionnaire states it |
+| `RecallWindow` | the window the questionnaire asks about; one month is written `30 days` |
 | `Answer` | Ethiopia only: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`

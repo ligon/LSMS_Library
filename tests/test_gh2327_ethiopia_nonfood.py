@@ -184,11 +184,13 @@ def test_one_label_in_both_lists_is_refused(leaf, monkeypatch):
 
 
 def _quiet(build):
-    """``build()``; a failure reports its type and text, no traceback."""
+    """``build()``; a failure reports its type (and text, if the table raised it)."""
     try:
         return build()
     except Exception as exc:
-        pytest.fail(f'{type(exc).__name__}: {exc}', pytrace=False)
+        name = type(exc).__name__
+        text = f': {exc}' if name == 'EthiopiaNonfoodError' else ''
+        pytest.fail(f'{name}{text}', pytrace=False)
 
 
 @pytest.fixture(scope='module')

@@ -3102,9 +3102,10 @@ Columns:
       type: str
       optional: true
       note: |
-        The recall window `Expenditure` was reported over, verbatim from the
-        instrument (Togo: '7 days', '30 days', '3 months', '6 months',
-        '12 months').  Optional because a survey whose non-food module uses a
+        The recall window `Expenditure` was reported over, from the instrument
+        (Togo: '7 days', '30 days', '3 months', '6 months', '12 months').  A
+        window of one month is spelled '30 days': Ethiopia's forms before
+        2021-22 say "one month".  Optional because a survey whose non-food module uses a
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
