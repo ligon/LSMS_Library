@@ -116,6 +116,28 @@ def test_no_overlap_does_not_create_a_time_interaction():
     assert ("b", "II") not in _prices(varying).index
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_unresolved_ridge_split_cannot_silently_change_a_prediction(reverse):
+    data = _food([
+        ("a", "I", 1, "kg", 1., 1.), ("a", "I", 2, "basket", 1., 1.),
+        ("b", "II", 3, "kg", 1., 1.), ("b", "II", 4, "basket", 1., 9.),
+        ("a", "II", 5, "kg", 1., 1.),
+    ])
+    if reverse:
+        data = data.iloc[::-1]
+    # The observed difference can be attributed to place or time. Equal
+    # penalties split it evenly, predicting the geometric mean in a-II.
+    for p in (.01, 1.e9):
+        fit = _fit(data, [(p, (p, None))])
+        assert _basket(fit).loc[("a", "II"), "price_equivalent"] == pytest.approx(3.)
+    with pytest.raises(ArithmeticError, match="penalt"):
+        _fit(data, [(1.e-16, (1.e-16, None))])
+
+    # With just place effects the data themselves identify the split.
+    fit = _fit(data, [(1.e-16, None)])
+    assert _basket(fit).loc[("a", "II"), "price_equivalent"] == pytest.approx(1.)
+
+
 def test_single_unit_cells_borrow_only_through_a_connected_root():
     food = _food([
         ("a", "I", 1, "kg", 1, 10), ("a", "I", 2, "basket", 1, 40),
@@ -276,6 +298,66 @@ def test_masked_price_scores_hide_all_metric_buyers_and_weight_cells_equally(
             errors.append(-np.log(check.check_ratio.iloc[group.index]).mean())
         assert score["medae"] == pytest.approx(np.median(np.abs(errors)))
         assert score["mae"] == pytest.approx(np.mean(np.abs(errors)))
+
+
+@pytest.mark.parametrize("criterion", ["masked_prices", "metric_prices"])
+def test_one_checkable_target_can_use_other_training_groups(criterion):
+    data = _food([
+        ("a", "I", 1, "kg", 1., 10.), ("a", "I", 2, "basket", 1., 100.),
+        ("b", "I", 3, "kg", 1., 10.), ("b", "I", 4, "basket", 1., 1000.),
+        ("c", "I", 5, "kg", 1., 10.), ("c", "I", 6, "basket", 1., 30.),
+    ]).assign(region=["x", "x", "y", "y", "x", "x"])
+    # Only buyer 5 can be scored. The other buyers can still supply
+    # the missing market price through the common basket.
+    held = pd.Series(data.index.get_level_values("i") == 5, index=data.index)
+    data["Derivation"] = held.map(
+        {True: None, False: "Niger::food_acquired::flagged-purchase-local-median"})
+    options = dict(hierarchy=["region"], eligible=pd.Series(True, index=data.index))
+    grid = [(None, None), (.01, None)]
+    fit = _fit(data, grid, criterion=criterion, **options)
+    decision, = fit.manifest["options"]["selection"]
+    assert decision["folds"] == decision["reports"] == decision["errors"] == 1
+    assert decision["reason"] == "cross_validation"
+    assert decision["selected"] == 1
+    for pair, score in zip(grid, decision["scores"]):
+        check = _fit(data, [pair], holdout=held, **options)
+        prediction = _prices(check).loc[("c", "I")]
+        assert score["mae"] == pytest.approx(abs(np.log(prediction / 10.)))
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_relative_package_values_without_a_metric_anchor(reverse):
+    data = _food([(v, "I", v + str(i), unit, 1., value)
+                  for v, tin in (("a", 10.), ("b", 90.)) for i in range(4)
+                  for unit, value in (("basket", 10.), ("tin", tin))])
+    if reverse:
+        data = data.iloc[::-1]  # reverse which package supplies the normalization
+    fit = _fit(data, [(None, None), (.01, None)], unit="kg",
+               criterion="unit_contrasts", folds=2)
+    decision, = fit.manifest["options"]["selection"]
+    assert decision["reports"] == decision["errors"] == 16
+    assert decision["contrasts"] == 4
+    assert decision["selected"] == 1
+    # Two training buyers per market. The fitted log ratio deviates by
+    # +/-d from log(3), minimizing 2 (log(3) - d)^2 + .01 d^2.
+    pooled, varying = decision["scores"]
+    assert pooled["mae"] == pytest.approx(np.log(3.) / 2.)
+    assert varying["mae"] == pytest.approx(np.log(3.) / 2. * .01 / 2.01)
+    assert fit.prices().price_status.eq("unanchored").all()
+    assert fit.conversions().price_equivalent.isna().all()
+
+
+def test_held_buyer_cannot_link_units_from_separate_unanchored_components():
+    data = _food([
+        ("a", "I", 1, "basket", 1., 10.), ("b", "I", 2, "tin", 1., 90.),
+        ("c", "I", 3, "basket", 1., 10.), ("c", "I", 3, "tin", 1., 90.),
+        ("c", "I", 3, "kg", 1., 100.),
+    ])
+    fit = _fit(data, [(None, None), (.01, None)], unit="kg",
+               criterion="unit_contrasts", folds=3)
+    decision, = fit.manifest["options"]["selection"]
+    assert decision["reports"] == decision["contrasts"] == 0
+    assert decision["reason"] == "no_contrasts"
 
 
 def test_mad_alone_does_not_measure_bias():

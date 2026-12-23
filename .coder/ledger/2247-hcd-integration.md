@@ -65,3 +65,35 @@ The test now requires equality for every penalty pair.
 The current survey comparison supersedes the original Niger estimates in
 PR 2247. The stored market weights and household kg totals are evaluation
 material only. No sample data are committed.
+
+### Independent review of 97feb904e
+
+Git and ripgrep located the affected calls in `Hierarchy.fit`, `_solve`
+and the opt-in hierarchy. The conventional CD solver stays separate.
+The reviewer checked 434 random panels against a dense constrained
+regression and 32 CD fit identifiers against ff07199b9. Three further
+cases failed on 97feb904e. The regression tests in
+`test_hierarchical_capeau_dercon.py` cover all three.
+
+- `_Fit` and `_errors` (§§2–4). Two packages linked in training can
+  have an identifiable relative value with no metric report. Center the
+  errors for each unanchored component separately, and all anchored
+  units together. In two markets with tin-to-basket ratios 1 and 9
+  the 16 held reports give MAE 0.549306 and 0.002733 for pooled and
+  varying ratios. Reversing the normalization leaves these unchanged.
+  With no training link the same comparison remains unavailable.
+- `_splits` (§§2–5). One scorable household or masked cell can leave
+  other training-only reports available. Try the holdout and compare
+  with a direct refit. A price that lacks support still yields no score.
+- `_ridge` and `_solve_system` (§§2–4). With two diagonal market-round
+  contrasts and equal place and time penalties, the third market-round
+  predicts a basket equivalent of 3. At 1e-16 the old result was 4.48 or
+  7.39 depending on row order despite a small residual. For weak
+  penalties check the sparse LU pivots after normalizing the variables
+  and constraint rows. The ill-conditioned example raises, both orders
+  give 3 at ordinary and large penalties, and a data-identified spatial
+  effect still fits at 1e-16.
+
+The expanded selection passed 897 tests, the strict API audit and the
+documentation build. Eleven representative fit IDs at ordinary penalties
+match the preceding head.
