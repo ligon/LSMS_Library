@@ -28,7 +28,7 @@ is left out.
 - `household_characteristics` over all 38 countries: 35 frame-equal, 674,572 rows. Armenia and Nepal fail on both sides (no data); Panama has no roster.
 - Left out, people / households / households not served: 23,003 / 11,808 / 355, in 58 waves of 23 countries. 155 have no sex either.
 - Largest: Nigeria 15,703 (2016Q1 6,651, 2015Q3 5,268, 2012Q3 2,663, 2013Q1 1,073), Uganda 4,137, Malawi 1,133, South Africa 497, Liberia 471.
-- Nigeria 2015Q3: `s1q4` ("still a member") is 2 for every one of the 5,268, and `s1q6` (age) is blank for nobody else.
+- Nigeria 2015Q3: `s1q4` ("Is [NAME] still a member of this household?", post-planting questionnaire, 1 yes, 2 no) is 2 for every one of the 5,268, and `s1q6` (age) is blank for nobody else.
 - These counts are before the separate change that serves age 0 to babies born in the year of the visit (`sweep/infant-ages-20261223`).
 - Hashes: 0 of 575 country tables, 0 of 2,411 wave tables, 0 of 48 build and 0 of 38 import fingerprints.
 - Merge-tree: clean against development `23ac02291`, `sweep/infant-ages-20261223` and `sweep/missing-code-followup-20261222`.
@@ -51,6 +51,7 @@ No served count changes. In all 35 countries that can be built, 674,572 rows, th
 
 **What it finds:** 23,003 people in 11,808 households, in 58 rounds of 23 countries. 355 of those households have nobody left to count and are not
 served at all, 165 of them in Malawi 2016-17 and 104 in Liberia. The case in #2023, Nigeria 2019Q1, is one person in one household.
+The counts are for development today. The pull request that gives babies age 0 lowers them by up to 396.
 
 **Many of these people have left the household.** Nigeria is two thirds of the total, and all 5,268 people it counts in 2015Q3 are recorded as
 no longer members; the survey does not ask a leaver's age. Leaving them out is right. The served roster does not say who left, so the report
