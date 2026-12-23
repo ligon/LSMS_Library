@@ -3136,7 +3136,11 @@ recorded.  Guide: =docs/guide/plantings.md=.
 - *One crop label can hold two crop codes.*  Coffee is codes 810, 811 and 812, and
   117 plots of 2018-19 visit A list two of them.  =production_obs= holds the code
   (=reported:crop_code:<n>=), so both rows stay.  It is not the
-  =crop_production= level of the same name.  Join on =(t, i, plot_id, j, season)=.
+  =crop_production= level of the same name.  Join on =(t, i, plot_id, j, season)=,
+  not on the code: in 2018-19 visit A, 351 coffee lines have a harvest line under the
+  coffee label but under another code (343 are listed as 810 and harvested as 811 or 812).
+- *Crops without a harvest line stay.*  By label, 1,653 lines of 2018-19 visit A and 22
+  of visit B have no row in =crop_production=.
 - *A missing share is not a pure stand.*  The form skips Q9 on a pure stand.  Visit
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
   it is served.  The other three visits record no share on a pure stand.

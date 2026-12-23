@@ -44,7 +44,8 @@ The index is `(t, v, i, plot_id, j, season, production_obs)`.
 * `production_obs` holds the crop code, as `reported:crop_code:<n>`. It separates
   varieties that share a label: two kinds of coffee on one plot are two rows with
   `j = 'Coffee'`. `crop_production` has a level of the same name with other
-  contents, so join the two tables on `(t, i, plot_id, j, season)`.
+  contents, so join the two tables on `(t, i, plot_id, j, season)`. Both can have several
+  rows for one of these keys, so group each side to one row per key first.
 
 | column | what it holds |
 |---|---|

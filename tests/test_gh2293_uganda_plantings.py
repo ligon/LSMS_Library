@@ -260,4 +260,4 @@ def test_extremes_are_served_and_named(served):
 
 @needs_data
 def test_plantings_without_a_harvest_line_are_kept(served):
-    assert served.unharvested == {'A': 0, 'B': 0}
+    assert served.unharvested == {'A': 1653, 'B': 22}
