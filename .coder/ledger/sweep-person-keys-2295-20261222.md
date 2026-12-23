@@ -55,7 +55,9 @@ Cambodia is 73% cold. The issue's 52% is probably a cache that still held the mo
 - In the 5, the other waves are equal. In the fixed wave the row counts are equal and every other column
   is equal once `pid` is mapped back.
 - Hashes: 71 of 572 country tables and 71 of 2,398 wave tables (Malawi 26, Côte d'Ivoire 22, Togo 23, one
-  wave each); 0 of 47 build fingerprints; 0 of 38 framework-import fingerprints.
+  wave each); 0 of 47 build fingerprints; 0 of 38 framework-import fingerprints. The
+  probe leaves out `panel_ids` for two of the countries, whose hash moves too. The `data_scheme.yml` comments also move
+  the script stamp (`_script_wave_key`), so 52 script-built wave tables of the countries' other waves rebuild once.
 - Tests: `tests/test_gh2295_person_keys.py`, 10 pass. With the five source files reverted all 10 fail. The five
   data-free ones pass on an empty data root and fetch no file.
 - 101 test files naming the three countries, at 7ccf21d6e: 5,456 passed, 95 skipped, 4 xfailed.
@@ -71,8 +73,9 @@ A join to `household_roster` gives members somebody else's schooling, with no wa
 The members' education is `hh_sec_11.dta`: 6,351 lines, `PID`, every one on the roster; `s11q06` "highest level
 completed" has 4,898 answers and `s11q04` "ever attended" says No for 1,068.
 
-- (a) Rewire to `hh_sec_11` / `s11q06`. Its code list differs from `s03q04`'s, so `harmonize_education` needs its
-  labels, and never-attended members need a rule (`No education` from `s11q04`, or missing). About an hour. **Recommended.**
+- (a) Rewire to `hh_sec_11` / `s11q06`. Its value labels are `s03q04`'s (24 codes, same texts), and
+  `harmonize_education` already covers all 4,898 answers. The 1,068 never-attended members need a rule (`No education`
+  from `s11q04`, or missing). **Recommended.** Ruled since, and running on `sweep/cambodia-education-20261222`.
 - (b) Withdraw the table until (a) is done. Cheap, and stops the false join now.
 - (c) Also keep the children living elsewhere, as a table of their own. A new table name; can wait.
 
@@ -112,8 +115,8 @@ PR #2296's included, nor against development 6b872f074.
 > on every linked person in Côte d'Ivoire and Togo, and in Malawi the two person numbers in the files give the same link.
 >
 > Only `pid` moves. Cold builds, base against head: the other 65 tables of the three countries are equal, and so are
-> the other columns and waves of these five. Every country-level cache of the three countries rebuilds once, and the
-> wave caches of the three waves.
+> the other columns and waves of these five. Every country-level cache of the three countries rebuilds once, with the
+> wave caches of the three waves and 52 script-built wave tables of the countries' other waves.
 >
 > The Cambodia cell named in the issue is a different defect (the table reads the children who live elsewhere) and is
 > drafted as its own issue, to be filed with this PR. A corpus-wide overlap test is not included.
