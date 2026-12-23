@@ -321,8 +321,12 @@ scales only that price. No balanced panel or two-way demeaning is needed.
 
 Several pairs request cross-validation. First set aside any outer
 `holdout` groups for independent checks. The inner folds rebuild support,
-constraints and anchors on their training rows. Select a target based
-on where you need predictions.
+constraints and anchors on their training rows. With `unit=None`, at
+least one eligible stated size must remain in training to support a
+local package's dimension. A household cannot supply that evidence for
+its own test fold, even with a purchase in a different currency. Use
+an explicit `unit` if the dimension is known independently. Select a
+target based on where you need predictions.
 
 | `criterion` | Validation errors |
 | --- | --- |

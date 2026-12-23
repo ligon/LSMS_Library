@@ -99,6 +99,7 @@ def _native_units(rows):
 
 #: The rules :func:`_dimensions` knows.  ``unique`` is the food entry point's.
 DIMENSION_RULES = ("unique", "majority")
+_DIMENSION_KEYS = ("country", "good", "form", "stage")
 
 
 def _dimensions(requested, rows, admit, rule="unique"):
@@ -118,7 +119,7 @@ def _dimensions(requested, rows, admit, rule="unique"):
     stated = requested.u.map(dimensions).astype("string")
     positive = _numeric(rows.Quantity, "Quantity").gt(0) & _numeric(
         rows.Expenditure, "Expenditure").gt(0)
-    keys = [requested[k] for k in ("country", "good", "form", "stage")]
+    keys = [requested[k] for k in _DIMENSION_KEYS]
     complete = requested.notna().all(axis=1)
     votes = stated.where(admit & positive & complete)
     if rule == "unique":
@@ -315,7 +316,8 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     if pooling is not None:
         from ._hierarchical import Hierarchy
         levels, paths, names = _locations(rows, keys, market, hierarchy)
-        model = Hierarchy(levels, paths, group.to_numpy(), unchecked=unchecked, **pooling)
+        model = Hierarchy(levels, paths, group.to_numpy(), unchecked=unchecked,
+                          dimension_keys=_DIMENSION_KEYS if unit is None else None, **pooling)
         evidence_rows = pd.concat([records, names.add_prefix("geo_"), group.rename("group")],
                                   axis=1)
     prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model)

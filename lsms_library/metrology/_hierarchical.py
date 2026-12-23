@@ -15,13 +15,14 @@ import warnings
 
 import numpy as np
 from scipy import sparse
-from scipy.sparse.linalg import MatrixRankWarning, splu, spsolve
+from scipy.sparse.linalg import LinearOperator, MatrixRankWarning, onenormest, splu, spsolve
 from scipy.stats import median_abs_deviation
 
 from .._food_iu import explicit_unit
 from ._capeau_dercon import (
     _BLOCK, _collect, _components, _fit_components, _observation, _price_node,
 )
+from ._contract import definitions
 
 
 def _penalties(values, size):
@@ -111,8 +112,8 @@ def _solve_system(gram, rhs, order, penalties):
 
     A small residual cannot diagnose an arbitrary split between nearly
     identical columns. When a penalty contributes less than sqrt(machine
-    epsilon) of a diagonal entry, check the pivots after scaling.
-    A tiny penalty is harmless when the data identify the split.
+    epsilon) of a diagonal entry, check conditioning after scaling.
+    A tiny penalty can be harmless when the data identify the split.
     """
     n = len(penalties)
     ridge = np.asarray(penalties)
@@ -131,10 +132,11 @@ def _solve_system(gram, rhs, order, penalties):
                 raise ArithmeticError("Singular constrained unit regression") from exc
         return solution
 
-    # Normalize the variable diagonals and then the constraint rows.
-    # Otherwise a large penalty can give a multiplier a tiny pivot.
+    # Scale down large variable diagonals, then normalize constraint
+    # rows. Never scale up a penalty-only column with no data contrast.
+    # It could overwhelm the other terms in a sibling or period sum.
     scale = np.ones_like(rhs)
-    np.divide(1., np.sqrt(diagonal), out=scale[:n], where=diagonal > 0)
+    scale[:n] = 1. / np.sqrt(np.maximum(diagonal, 1.))
     if n < len(rhs):
         constraints = gram[n:, :n].multiply(scale[:n])
         scale[n:] = 1. / constraints.max(axis=1).toarray().ravel()
@@ -144,7 +146,14 @@ def _solve_system(gram, rhs, order, penalties):
         factor = splu(system, permc_spec="NATURAL")
     except RuntimeError as exc:
         raise ArithmeticError("Singular constrained regression. Check the penalties.") from exc
-    if np.any(np.abs(factor.U.diagonal()) < tol):
+    # Individually acceptable pivots can still give a nearly singular
+    # system. Estimate its one-norm condition number via the same sparse
+    # factors. One starting vector makes the check deterministic.
+    inverse = LinearOperator(system.shape, matvec=factor.solve, dtype=float,
+                             rmatvec=lambda x: factor.solve(x, trans="T"))
+    condition = sparse.linalg.norm(system, ord=1) * onenormest(inverse, t=1)
+    if (np.any(np.abs(factor.U.diagonal()) < tol)
+            or not np.isfinite(condition) or condition * tol >= 1.):
         raise ArithmeticError("Unstable constrained regression. Increase the small penalties.")
     solution[order] = factor.solve((scale * rhs)[order])
     return scale * solution
@@ -351,7 +360,7 @@ class Hierarchy:
     """Blockwise tuning and refitting, independent of the final holdout."""
 
     def __init__(self, levels, paths, groups, *, penalties, folds, criterion, loss,
-                 unchecked=None):
+                 unchecked=None, dimension_keys=None):
         if not isinstance(penalties, (tuple, list)) or not penalties:
             raise ValueError("Supply one or more (space, time) penalty pairs")
         if type(folds) is not int or folds < 2:
@@ -371,11 +380,36 @@ class Hierarchy:
         # Integer codes keep membership tests fast even on large panels.
         self.groups = np.unique(groups, return_inverse=True)[1]
         self.unchecked = unchecked
+        self.dimension_keys = dimension_keys
+        self.voters = None
         self.options = dict(hierarchy=levels, penalties=grid, folds=folds,
                             criterion=criterion, loss=loss, selection=[])
 
+    def index_dimension_votes(self, rows):
+        """Remember the groups that support each automatic unit assignment.
+
+        Use the same cells as _dimensions, before splitting by currency.
+        A local unit assigned by the unique rule can lose its last voter
+        in a fold, but removing votes cannot change it to another dimension.
+        """
+        if self.dimension_keys is None or len(self.options["penalties"]) == 1:
+            return
+        stated = rows.log_value.notna() & rows.u.isin(definitions(rows.u))
+        keys = [*self.dimension_keys, "unit"]
+        self.voters = {
+            key: set(self.groups[part.index])
+            for key, part in rows.loc[stated].groupby(keys, observed=True)
+        }
+
+    def _voters(self, block):
+        if self.voters is None:
+            return None
+        key = tuple(block[k] for k in (*self.dimension_keys, "unit"))
+        return self.voters.get(key, set())
+
     def fit(self, rows, edges, scopes):
         block = {col: rows[col].iloc[0] for col in _BLOCK}
+        voters = self._voters(block)
         locations = {m: self.paths[block["country"], m] for m in rows.market.unique()}
         grid = self.options["penalties"]
         criterion = self.options["criterion"]
@@ -393,6 +427,9 @@ class Hierarchy:
             for held, check in _splits(train, groups, self.options["folds"], criterion,
                                        self.unchecked):
                 folds += 1
+                if voters is not None and not voters.difference(held):
+                    # No stated size remains to assign the training packages.
+                    continue
                 _, _, fitting, _, _ = _collect(train[~np.isin(groups, held)], scopes)
                 validation = _validation(train.iloc[check], scopes)
                 # Common support: changing penalties cannot change the
