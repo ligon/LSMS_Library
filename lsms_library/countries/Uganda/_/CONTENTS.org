@@ -9453,10 +9453,18 @@ kgs)= 2, =Bunch (Big)= 1; 328 to 150,000). Ledger:
 
 A person whose age nothing gives, and whose birth year is the year the household was visited, is
 served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).
-39 people in 2013-14 and one in 2011-12: born in 2014 (2012), visited that year, and left without an
-age because the age step takes the interview to be in the nominal year, 2013 (2011).
+Nine people in 2013-14 and one in 2011-12: born in 2014 (2012), in a household interviewed that year,
+and left without an age because the age step takes the interview to be in the nominal year, 2013
+(2011).
 
 =household_roster= now reads the interview year from GSEC1 (=year=) in these two waves, for this one
 step.  *Everybody else's age still uses the nominal year.*  In 2013-14 seven in ten households were
-visited in 2014, so an age worked out from a birth date can be a year low there.  Using the visit's
-year for all is ruling 31(b), not decided.
+interviewed in 2014, so an age worked out from a birth date can be a year low there.  Using the
+interview year for all is ruling 31(b), not decided.
+
+*Thirty more 2013-14 babies still have no age.*  They were born in 2014 in households whose GSEC1 date
+is in October to December 2013, so they were added to the roster at the second visit: 29 of the 30 are
+"New born" in =h2q6=.  GSEC1 keeps one date, the first contact's for these households.  The agricultural cover
+(=AGSEC1=, =year_v2=) dates a second visit in 2014 for 21 of the 30; for the other 9 no later visit is
+recorded.  Those are dates of the agricultural contacts, and this file says to keep the two apart ("What each
+household cover's date is the date of" above), so the ruling's "interview year" was not stretched to them.

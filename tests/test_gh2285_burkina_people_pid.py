@@ -59,7 +59,8 @@ def test_every_work_record_is_a_roster_member():
     keys = ['t', 'v', 'i', 'pid']
     work = country.people_last7days(waves=[WAVE]).reset_index()[keys]
     roster = country.household_roster(waves=[WAVE]).reset_index()[keys]
-    assert len(work) == 45_332 and len(roster) == 45_612
+    # 280 babies born in 2019 have had a row since 2026-12-23: a known age (0) earns one.
+    assert len(work) == len(roster) == 45_612
     assert not work.duplicated().any() and not work.isna().any().any()
     matched = work.astype('string').merge(roster.astype('string'), on=keys, how='inner')
     assert len(matched) == len(work)

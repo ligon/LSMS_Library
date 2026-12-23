@@ -30,7 +30,7 @@ EHCVM = [
 CELLS = [
     ('Malawi', '2013-14', 'individual_education', 14_778, 0),
     ('CotedIvoire', '2018-19', 'individual_education', 61_116, 0),
-    ('CotedIvoire', '2018-19', 'people_last7days', 60_617, 0),
+    ('CotedIvoire', '2018-19', 'people_last7days', 61_116, 0),
     ('Togo', '2018', 'individual_education', 27_481, 2),
     ('Togo', '2018', 'people_last7days', 25_282, 2),
 ]
