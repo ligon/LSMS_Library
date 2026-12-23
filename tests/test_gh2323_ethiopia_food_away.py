@@ -2,6 +2,9 @@
 
 Synthetic: the country hook on hand-built lines.  Config: the declarations.
 Data-gated (``requires_s3``): every served line against the released file."""
+import re
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -20,6 +23,15 @@ GROUPS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Dairy-based beverages',
 #: (lines, Yes, No, blank, Yes with a recorded 0), counted on the raw files.
 COUNTS = {'2013-14': (42096, 8988, 32940, 168, 6), '2015-16': (39632, 7885, 31747, 0, 0),
           '2018-19': (54160, 7001, 46513, 646, 336), '2021-22': (39672, 6352, 33167, 153, 238)}
+#: The file's own household key and item id.  In W2 and W3 `household_id` is the
+#: 2011-12 id, blank (W2) or repeated (W2, W3) for some households.
+KEYS = {'2013-14': ('household_id2', 'hh_s5cq0b'), '2015-16': ('household_id2', 'hh_s5cq0b'),
+        '2018-19': ('household_id', 'meal_id'), '2021-22': ('household_id', 'meal_id')}
+#: Households: (said No to all eight, answered none, answered some, of these only No), and
+#: the unweighted mean total, Birr.
+TOTALS = {'2013-14': (1913, 3, 33, 13, 57.6), '2015-16': (1981, 0, 0, 0, 57.5),
+          '2018-19': (3527, 1, 311, 145, 83.5), '2021-22': (2092, 4, 85, 78, 183.7)}
+GUIDE = Path(__file__).resolve().parents[1] / 'docs' / 'guide' / 'food-away.md'
 
 
 @pytest.fixture(scope='module')
@@ -46,6 +58,7 @@ def test_yes_no_blank_and_zero_stay_apart(leaf):
     assert out['Valuation'].isna().tolist() == out['Value'].isna().tolist()
     # Metadata is on every line: an unanswered line must not be an all-null row.
     assert out[['RecallWindow', 'Question', 'Code']].notna().all().all()
+    assert set(out['RecallWindow']) == {'7 days'}
 
 
 def test_both_item_id_families_give_the_same_groups(leaf):
@@ -69,17 +82,52 @@ def test_a_line_it_cannot_read_is_refused(leaf, rows):
 
 
 def test_declarations(leaf):
-    asked = {}
+    asked, keys = {}, {}
     for path in sorted(ETH.glob('*/_/data_info.yml')):
         block = load_yaml(path).get('food_away')
         if block:
             asked[path.parent.parent.name] = f"{block['file'][:-4]}.{block['myvars']['Value']}"
+            keys[path.parent.parent.name] = (block['idxvars']['i'], block['idxvars']['j'])
     assert asked == leaf['QUESTION'] and list(asked) == WAVES     # 2011-12 did not ask
+    assert keys == KEYS
     info = load_yaml(countries_root().parent / 'data_info.yml')
     assert info['Index Info']['index_info']['food_away'] == '(t, v, i, j)'
     spec = info['Columns']['food_away']
     assert leaf['VALUATION'] in spec['Valuation']['spellings']
     assert 'Value' in _monetary_columns('food_away')
+
+
+def _guide_total(monkeypatch, table):
+    """Run the guide's first code block on ``table`` and return its ``total``."""
+    code = re.search(r'```python\n(.*?)```', GUIDE.read_text(encoding='utf-8'), re.S).group(1)
+
+    class Country:
+        def __init__(self, name):
+            assert name == 'Ethiopia'
+
+        def food_away(self):
+            return table
+
+    monkeypatch.setattr(ll, 'Country', Country)
+    scope = {}
+    exec(code, scope)
+    return scope['total']
+
+
+def test_the_guides_household_total(leaf, monkeypatch):
+    def household(i, answers):
+        return [(i, item, *answer) for item, answer in zip('ABCDEFGH', answers)]
+    no, blank = ('No', None), (None, None)
+    total = _guide_total(monkeypatch, leaf['food_away'](_lines(
+        household('all no', [no] * 8) + household('unanswered', [blank] * 8)
+        + household('some yes', [('Yes', 35.0), ('Yes', 5.0)] + [no] * 6)
+        + household('partly', [('Yes', 35.0)] + [blank] * 3 + [no] * 4)
+        + household('partly, only no', [blank] * 3 + [no] * 5)))).xs('2013-14')
+    assert total['all no'] == 0
+    assert pd.isna(total['unanswered'])
+    assert total['some yes'] == 40
+    assert total['partly'] == 35
+    assert total['partly, only no'] == 0
 
 
 @pytest.fixture(scope='module')
@@ -111,6 +159,22 @@ def test_every_released_line_is_served(served, leaf, wave):
         want['yes'].fillna(-1).tolist()
     assert got['Value'].astype(float).fillna(-1).tolist() == want['Value'].fillna(-1).tolist()
     assert got['Code'].tolist() == want['Code'].tolist()
+
+
+@pytest.mark.requires_s3
+def test_the_guides_total_on_the_served_table(served, monkeypatch):
+    total = _guide_total(monkeypatch, served)
+    answers = served['Consumed'].groupby(['t', 'i'])
+    blank = answers.apply(lambda s: int(s.isna().sum()))
+    some = blank.between(1, 7)
+    yes = served['Consumed'].fillna(False).groupby(['t', 'i']).any()
+    all_no = answers.apply(lambda s: bool(s.eq(False).fillna(False).all()))
+    assert (total[all_no] == 0).all()
+    assert total.isna().equals(blank == 8)
+    got = {t: (int(all_no.xs(t).sum()), int((blank.xs(t) == 8).sum()),
+               int(some.xs(t).sum()), int((some & ~yes).xs(t).sum()), round(float(total.xs(t).mean()), 1))
+           for t in WAVES}
+    assert got == TOTALS
 
 
 @pytest.mark.requires_s3

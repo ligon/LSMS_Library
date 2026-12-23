@@ -6459,6 +6459,14 @@ the "If free" sentence; do not read the meaning off the labels.
   Q7 here is a second food amount, in another section.
 - Overlap with section 5A / 6A is possible: it says to include food "eaten separately by
   individual household members", and no form excludes food eaten away.  Nothing adds the two.
+- The producer counts them as separate, and adds them.  =cons_agg_w4= and =cons_agg_w5= have
+  =fafh_cons_ann= ("annual expenditure on food away from home") beside =food_cons_ann=.  It is
+  exactly 52 times the household's Q7 total for all 6,770 and 4,959 households (positive for
+  2,955 and 2,686), and =total_cons_ann= is the sum of =food_=, =nonfood_=, =educ_=, =fafh_= and
+  =utilities_cons_ann=.  =cons_agg_w1= to =cons_agg_w3= have no such variable.  Checked
+  2026-12-23 on the raw files.
+- A No has =Value= NA, so a household total must count it as 0: 9,513 household-waves said No to
+  all eight groups.  The guide has the code.
 - The four files are complete grids, 8 lines per household of the household cover, 175,560
   lines, all served:
 
@@ -6473,17 +6481,25 @@ the "If free" sentence; do not read the meaning off the labels.
   an estimate "rather than writing in '0'", so the 580 zeros are doubtful; served as recorded.
 - W2 and W3 cut the item text at 16 characters, and one W3 household has it blank.  Items
   are read from the item id.  The forms print A-H; W4 and W5 store 1-8.
-- No nonresponse code is labelled or stands out (97, 98 and 99 occur 17 times in all), so
+- No nonresponse code is labelled or stands out (97, 98 and 99 occur 16 times in all), so
   =_/missing_codes.yml= has no entry for these files.
 - The W5 file lists up to four consumers per line (=s6bq07b_1= to =_4=), Q8 on the form.
   Not served; the amount is the household's.
-- Respondent (BIDs, all four waves): the person responsible for food purchases and preparation.
+- Respondent.  W2 and W3 BIDs (p. 7, row 5B): "Person responsible for household purchases".
+  W4 BID (PDF p. 8, row 6B3) and W5 BID (PDF p. 7, row 6B): the person responsible for food
+  purchases (W5: "purchase") and preparation.  The W3 and W5 manuals differ from their BIDs: they
+  tell the enumerator to read this section "to the household head and ask his/her opinion" (W3
+  manual PDF p. 41, W5 PDF p. 39).  No W2 or W4 enumerator manual is held.
 - The held W4 household form has a text layer that =pypdf= reads (p. 38 is quoted above).  The
   2026-12-11 entry on =food_expenditures(basis='total')= says "no text could be extracted from
   the held ESS4 household questionnaire PDF".  Its 6A pages (pp. 34-36) can be read the same
   way, so the 2018-19 coverage record can now be checked against the form.
 - =numeraire= dates =Value= by the served =interview_date=, so W5 has the limits recorded
-  above for that table.
+  above for that table.  W4 has it in small: 9 households with an amount have a 2014
+  =interview_date= and so the 2014 rate (19.586 Birr per dollar, not 29.070), and 2 have no date
+  and take the nominal 2018 rate (27.429).  In W5, of 2,686 households with an
+  amount, 4 have a 2014 date, and 1,866 have no date and take the nominal 2021 rate (43.734, not
+  51.756).
 
 * 2026-12-21 -- The crop code, served (GH #2133)
 
