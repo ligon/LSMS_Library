@@ -1,6 +1,7 @@
 # 2323: Ethiopia's meals and drinks away from home (`food_away`)
 
-Branch `sweep/ethiopia-meals-away-20261223`, base development `29b828c5a`.
+Branch `sweep/ethiopia-meals-away-20261223`, base development `29b828c5a`; development
+`aa96ade8b` merged in once.
 Options note first, then what was built. Contract: `docs/guide/food-away.md`.
 
 ## 1. What the survey asks
@@ -81,4 +82,23 @@ YAML path plus a `df_edit` hook in the country `mapping.py`, the layout of `shoc
 
 ## 6. Verification
 
-To be filled in after the runs.
+All builds cold, in private data roots, on one compute node.
+
+| what | at | result |
+|---|---|---|
+| served against the raw files read with pyreadstat alone (household, item, answer, amount, both ways) | `378874c23` | 175,560 of 175,560 lines equal; 0 unserved |
+| households | `a370d043c` | 5,262 / 4,954 / 6,770 / 4,959, all in `sample()` and the roster, 8 lines each, `v` never missing. 25 / 27 / 124 / 40 `sample()` households have no line: the agriculture-only ones |
+| every other Ethiopia table, against `aa96ade8b` | `378874c23` | 25 tables and `food_expenditures(basis='total')` frame-equal, attrs aside |
+| hashes, whole corpus, against `aa96ade8b` | `11219a5ee` | Ethiopia only: its 26 existing tables and 130 wave tables. 0 of 48 build fingerprints. `food_away` is new |
+| 110 test files (Ethiopia, schema, docs, missing codes, crop valuation) and the new one | `378874c23` | 2,981 passed, 11 skipped |
+| ten schema, docs, missing-code and derivation files, the new one included | `11219a5ee` | 581 passed, 3 skipped |
+| mutants of the hook, the wave blocks and the schema | `a370d043c` | 12 of 12 killed |
+
+`11219a5ee` differs from `378874c23` only in the order of two blocks. `waves=['2011-12']` returns
+0 rows with the full index and columns.
+
+## 7. Notes from the review of PR 2313
+
+Done in this branch: the corrected cluster comments and the new factor-table size in CONTENTS,
+the 2021-22 permanent-crop window in the registry, `ethiopia.py` and the 2021-22 crop script,
+and the borrowed unit names in the shipped-factor entry.
