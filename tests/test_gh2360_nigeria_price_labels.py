@@ -1,8 +1,7 @@
 """Nigeria community prices, 2011Q1 and 2013Q1: an item keeps its own label (GH #2360).
 
 The item list is the one printed in Section C8 of the two post-harvest community
-questionnaires and carried by the files' value labels.  The data test compares
-counts and true/false values only.
+questionnaires and carried by the files' value labels.
 """
 import importlib.util
 import warnings
