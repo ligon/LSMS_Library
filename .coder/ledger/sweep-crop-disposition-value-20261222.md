@@ -1468,7 +1468,9 @@ Two of the three served reasons are false as worded (the reviewer read the files
   - Section 9 asks why less was harvested than planted, and one answer is that the harvest
     was not ready or not finished: W2 517 lines (first reason) and 49 (second), W3 467 and
     27, W4 357.
-  - W5 asks it directly (`s9q12g`, 460 yes of 1,370).
+  - W5 asks a yes / no item on that same reason (`s9q12g`, 460 yes of 1,370 answers).
+    [Corrected in §12: the item is conditional like the others, not a direct question put
+    to every field; the reviewer's "asks it directly" was carried here first.]
   - W1's form has no such code.
   - These are per field, and asked only where less was harvested than planted; there is no
     household-crop yes/no like EHCVM's.
@@ -1493,7 +1495,9 @@ Build:
    - W2 / W3: uses asked as "was (or will be)" (planned uses).  Section 9 records an
      unfinished harvest only per field, as a reason less was harvested than planted.
    - W4: section 9 records an unfinished harvest only per field, as above.
-   - W5 (2021-22): section 9 asks per field whether the harvest is finished (`s9q12g`).
+   - W5 (2021-22): section 9 asks, per field where less was harvested than planted, a yes /
+    no item on the same reason (`s9q12g`).  [Corrected in §12; first written here as "asks
+    per field whether the harvest is finished".]
    - The reviewer's suggested wording for the cross-wave reason: "no wave asks, per
      household and crop, whether the harvest was finished; section 9 (W2-W5) records an
      unfinished harvest only per field, where less was harvested than planted".
@@ -1575,7 +1579,8 @@ Build:
 > partial check here.
 >
 > **What each wave records that could support a check** (counts from review `889c06b8`;
-> re-read before building):
+> re-read in step `cdb-s7-chk` and pinned in
+> `tests/test_gh2015_crop_valuation.py::test_the_evidence_ethiopias_reasons_cite`):
 >
 > | wave | consumption | unfinished harvest | uses |
 > |---|---|---|---|
@@ -1583,12 +1588,13 @@ Build:
 > | W2 2013-14 | a quantity | section 9 "why less harvested than planted": "not ready / not finished", 517 lines first reason, 49 second | **planned**: "was (or will be)" used |
 > | W3 2015-16 | a quantity | the same reason, 467 and 27 lines | **planned**, as W2 |
 > | W4 2018-19 | a quantity | the same reason, 357 lines | as recorded |
-> | W5 2021-22 | a quantity | asked directly per field, `s9q12g`, 460 yes of 1,370 | as recorded |
+> | W5 2021-22 | a quantity | a yes / no item on the same reason, `s9q12g` ("Not ready/finished to say harvested [CROP] is less than planted area?"), 460 yes of 1,370 answers on 13,772 lines | as recorded |
 >
 > **What is missing in every wave:** a household-crop yes/no on whether the harvest is
-> finished.  Section 9's answers are per FIELD, and before W5 they are asked only where less
-> was harvested than planted.  So a crop with no such answer on any field is not known to
-> be finished.
+> finished.  Section 9's answers are per FIELD, and in every wave they are asked only where
+> less was harvested than planted.  So a crop with no such answer on any field is not known
+> to be finished.  (W5's reading is from the variable label; its questionnaire was not
+> read.)
 >
 > **The planned-uses problem (W2, W3).**  The uses are asked as what "was (or will be)"
 > used, so their sum can include intended uses of crop not yet harvested or not yet
@@ -1598,9 +1604,9 @@ Build:
 >
 > **A proposed check, for the maintainer to rule on:**
 > 1. *Population.*
->    - W5: household-crops whose every section 9 field answers `s9q12g` "finished".
->    - W2-W4: household-crops with no field giving "not ready / not finished" as a reason,
->      flagged as *not known unfinished* rather than *finished*.
+>    - W2-W5: household-crops with no field giving "not ready / not finished" as a reason
+>      (W5: no field answering `s9q12g` yes), flagged as *not known unfinished* rather than
+>      *finished*.
 >    - W1: no population (no unfinished-harvest record), unless (2b) is ruled.
 > 2. *Comparison.*
 >    - (a) W4, W5: sum the valued uses in kilograms and compare with the section 9 harvest
@@ -1613,7 +1619,7 @@ Build:
 >    served value changes and no build fingerprint moves (`crop_valuation.py` is read-path).
 >
 > **Questions for a ruling:** (i) is "not known unfinished" an acceptable population for
-> W2-W4, or only W5? (ii) W1: shares, or no check? (iii) W2 / W3: separate and labelled, or
+> W2-W5, or is no wave's population good enough? (ii) W1: shares, or no check? (iii) W2 / W3: separate and labelled, or
 > excluded?
 >
 > Residual of GH #2015 (split: #2287 resolves #2015; this carries Ethiopia).  Ledger:
@@ -1634,22 +1640,176 @@ coordinator uses for #2015 residuals.
   renamed Q8-5 test.
 - Non-blocking items 5 and 6: the state-rule wording and the shipped-factor-of-0 line.
 
-### Draft PR body (unposted; revised after #2261 merged and Q8-5)
+## §12 Review `889c06b8`'s build, and the `ff07199b9` merge (2026-12-22, night)
 
-> **Review `889c06b8` (REQUEST_CHANGES) supersedes parts of this body.**  The changes are queued
-> in §11, "PR body changes queued for the next session", and are not made here.
+Instruction (coordinator, after its restart): build §11's B1, B2 and the seven non-blocking
+items; merge GitHub development `ff07199b9` first; keep the Ethiopia residual issue as a
+draft here; draft the CLAUDE.md Site Q row for the maintainer, without editing CLAUDE.md.
+Compute on n0228 (43595150) and n0092 (43636818); n0168 was ending and n0226's `/local` was
+97% full.  One private root, `cdb-s7-root`, 4.2 GB at its largest, deleted at step end.
+
+### The merge (`34c6d7e3b`)
+
+GitHub development `ff07199b9` (#2283 and #2271), merged without conflict.  It touches the
+Uganda, Nigeria and Niger country files, the canonical `data_info.yml` and tests, and
+nothing on the crop_disposition path.
+
+### Data check before building (step `cdb-s7-chk`, `scripts-cdb/s7_check.py`, at `34c6d7e3b`)
+
+- Priced section 12 sales by key (`Derivation` carries
+  `Ethiopia::crop_production::sect12-sale-period`):
+
+  | wave | on a section 9 row (`reported:crop_code:`) | on their own row (`reported:s12:`) | all |
+  |---|---|---|---|
+  | 2011-12 | 160 | 1,780 | 1,940 |
+  | 2013-14 | 1,547 | 1,047 | 2,594 |
+  | 2015-16 | 1,403 | 1,205 | 2,608 |
+
+  The prefix rule read the second column, 4,032 of 7,142, as the reviewer found.
+- No keyed row carries a section 11 sale key (`hh-crop-sale-single-row`) or a
+  `reported:s11:` observation: 0 in each wave.  The household-crops of the 3,110 attached
+  keyed sales share none with `crop_disposition`'s own sold rows.
+- W1 holds 21 unkeyed `reported:s12:` rows, none priced: the section 12 lines with a Q3
+  harvest and no sale.  W1's 795 priced `sect12-q3-harvest` rows are all keyed and on
+  `reported:s12:` rows, so the prefix rule already read them.
+- B2's evidence (the reviewer's counts, re-read with `get_dataframe(...,
+  convert_categoricals=False, missing_codes=False)`), now pinned by
+  `test_the_evidence_ethiopias_reasons_cite`:
+
+  | wave | variable | code | lines | answered | hits |
+  |---|---|---|---|---|---|
+  | 2011-12 | `sect11_ph_w1.ph_s11q22_a` | > 0 | 9,226 | 8,598 | 7,806 |
+  | 2013-14 | `sect9_ph_w2.ph_s9q10_a` / `_b` | 7 | 30,180 | 2,532 / 707 | 517 / 49 |
+  | 2015-16 | `sect9_ph_w3.ph_s9q10_a` / `_b` | 7 | 30,322 | 4,014 / 1,680 | 467 / 27 |
+  | 2018-19 | `sect9_ph_w4.s9q12` | 7 | 16,205 | 1,903 | 357 |
+  | 2021-22 | `sect9_ph_w5.s9q12g` | 1 (yes) | 13,772 | 1,370 | 460 |
+
+  W1's section 9 has no finish / ready code.  **Correction to §11:** `s9q12g`'s label is "Not
+  ready/finished to say harvested [CROP] is less than planted area?", answered on 1,370 of
+  13,772 lines: a yes / no item on the same conditional reason, not a question put to every
+  field.  §11's B2 notes and the residual issue draft are corrected in place (marked).  The
+  reading is from the label; the W5 questionnaire was not read.
+- Geography: Ethiopia's `_valuation_geo` serves `District` as Region+zone (`'0101'`, GH
+  #2156); Districts per wave 69 / 84 / 84 / 105 / 94, none in more than one Region, no
+  cluster missing Region or District.  Burkina 45 / 45 / 44 Districts, none in two Regions.
+  Mali serves Region only.  **For the coordinator:** CLAUDE.md's purchase-gap paragraph
+  says "Ethiopia's `District` is a bare code repeated across Regions" (PR #2154 review); that
+  is stale since GH #2156.  The qualified key stays harmless.  Not edited here.
+
+### Built (`81ce39e55`, published)
+
+- **B1.**  `EXTRA_SALE_DONORS['Ethiopia']` now names `derivation_key`
+  (`sect12-sale-period`), `own_sale_keys` (`hh-crop-sale-single-row`) and
+  `own_sale_prefixes` (`reported:s11:`).  `_extra_sale_donors` splits `Derivation` on
+  `derivations.MULTI_SEP` and selects rows whose key set holds the key.  A selected row that
+  also carries an own-sale key or prefix raises `DonorOverlapError(Exception)`.  The record's
+  source names the key.
+- **B2.**  `GROSS_OUTPUT_NOT_BUILT` (`'crop_gross_output_not_built'`,
+  `GrossOutputNotBuiltWarning`, `_not_built_record`): `built` False, `status` "not yet
+  built", `ruling` "Q8-5, reopened (@ligon 2026-12-22)", `issue` "residual issue of GH #2015,
+  to be filed", reasons `consumption_share_only` (W1), `planned_uses` (W2, W3),
+  `no_household_crop_finished_question` (all).  Same behaviour as before.  Text fixed in the
+  module and function docstrings, `data_info.yml`'s `harvest_finished` note, and the three
+  CONTENTS.org files.
+- Not blocking:
+  1. Two synthetic geography tests: one District code in two Regions is two cells; clusters
+     missing their geography (`None`, or absent from the geography frame) pool with nothing.
+  2. The `_GEO_RUNGS` comment says what the data say (above); the pair is still the key.
+  3. CLAUDE.md Site Q row: drafted below.
+  4. Ethiopia CONTENTS figures rewritten after the re-measure (below).
+  5. State wording: "any of the sales the reference reads (the wave's donors of the crop,
+     less F4 sacks)", in `_stated_kilograms`, `_record`'s rule, `derivations.yml` and the
+     three CONTENTS.org files.
+  6. "A factor of 0 or below is no offer; one the plausibility screen refuses blocks the
+     price-implied kilograms": the generated method docstring, `gen_data_method_docs.py`'s
+     table and `docs/guide/data-methods.md`, and `_stated_kilograms`.
+  7. Empty frame: `country.py` values an empty result too, and `value_disposition` gives it
+     `Quantity_kg` / `Value` (typed like `Quantity`) and the four string columns, a record
+     with no waves, and reads nothing.  Tests: synthetic (no donor table, no geography read;
+     same columns and dtypes as a full frame; JSON-serialisable record; `gross_output_check`
+     on it warns and reports Ethiopia) and delivered (Mali `waves=['2018-19']`: 0 rows,
+     the columns, a record with no waves).
+
+### Measured (warm root `cdb-s7-root`; steps `cdb-s7-meas`, `cdb-s7-off` at `81ce39e55`)
+
+Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp.py`,
+`s7_moves.py`):
+
+| Ethiopia | newly valued | values changed (both valued) | rung changed | lost |
+|---|---|---|---|---|
+| 2011-12 | 0 | 0 | 0 | 0 |
+| 2013-14 | 0 | 105 | 31 (thin per unit -> 10-sale 26, thin per kg -> 10-sale 5) | 0 |
+| 2015-16 | 20 (Berbere 15, Garlic 4, Godere 1; all thin per unit) | 53 | 27 | 0 |
+| 2018-19, 2021-22 | 0 | 0 | 0 | 0 |
+
+- W2's changed values total 41,780 -> 36,069 Birr (median ratio 0.86); W3's 72,359 -> 43,368
+  (median 0.97).  W2 thin 268 -> 237; W3 2,718 -> 2,725.
+- W3 kilograms: 9 uses gain price-implied kilograms, 2 lose them (both still valued):
+  price-implied served 5,969 -> 5,976, no offer 4,470 -> 4,463.
+- Coverage: W3 17,769 -> 17,789 (91.0%).  Withheld W3: `no_sale_of_crop` 65 -> 63, `sale in
+  state, other unit, no kg` 1,290 -> 1,272.
+- Donor records (W1 / W2 / W3): priced 1,940 / 2,594 / 2,608; Site Q 0 / 3 / 1; catch-all unit
+  0 / 0 / 73 (was 36); per kg 1,940 / 2,591 / 988; per unit 1,940 / 2,591 / 2,534.
+- Mali and Burkina frame-equal; Ethiopia W1, W4, W5 frame-equal.
+- Cross-check against `crop_production`'s rung (`s5_xc.py`, `s5_xc2.py`, `s7_cells.py`):
+  Ethiopia 114 cells (W3 55, W4 30, W5 29), 98 equal (8,368 rows), 9 differ (ratio
+  0.816-1.284, 283 rows), 7 with no `crop_production` offer (261 rows).  All 16 are W5 and
+  are §10's grain difference; every W3 and W4 cell agrees.  Burkina: 16 of 16 offered cells
+  equal, 3 with no `crop_production` harvest row, as before.
+- Donors switched off (`cdb-s7-off`, the same code with `EXTRA_SALE_DONORS` empty), against
+  head: W2 16 newly valued (of 17 never-sold uses; the 17th sold in another unit), 100
+  values changed (85 thin -> 10-sale), thin 320 -> 237, coverage 23,210 -> 23,226.  W3 75
+  newly valued (35 median per unit, 30 thin, 10 per kg), 14 changed, 12 gain price-implied
+  kilograms, never-sold 121 -> 63, coverage 17,714 -> 17,789.  W1, W4, W5 frame-equal.
+- W1 donors inert, re-checked (`cdb-s7-w1`): none of the crops of the 160 section-9-row
+  donors or the 1,780 own-row donors has a positive W1 use.
+- Price-implied units are unchanged at the top (Madaberia Medium 4,501 rows, 54.4 kg; Small
+  1,205, 42.5; Large 868, 85.6; Tasa Medium 778, 0.93; Large 462, 2.67).
+- Cost, warm, one call each in a fresh process (node shared): Mali 3.9 s, Burkina 1.7 s,
+  Ethiopia 9.4 s, the base's on the same root 12.5 / 18.9 / 12.8 s (its first read rebuilt
+  stale caches: a `CacheRebuildWarning`).  Not a like-for-like timing.
+
+### Tests (`cdb-s7-meas`, `cdb-s7-unit` at `81ce39e55`)
+
+TESTS_PLACEHOLDER
+
+### Hashes (`scripts-ugr/hashprobe.py`, step `cdb-s7-unit`)
+
+- `81ce39e55` against `34c6d7e3b`: 0 of 572 tables, 0 of 2,398 waves, 0 of 47 btf, 0 of 38
+  fwimp.
+- `81ce39e55` against GitHub development `ff07199b9`: 53 of 572 tables and 53 of 2,398 waves
+  (Mali 26, Burkina 27), 0 of 47, 0 of 38: the two 2021-22 `mapping.py` harvest columns, as
+  before.
+
+### Draft CLAUDE.md row for the maintainer (not applied; CLAUDE.md is not this lane's)
+
+In the Site Q table, a row after `plot_labor.PersonDays (GH #1960)`:
+
+> | `crop_disposition` (GH #2263, ruling Q8, 2026-12-22) | The upper screen on `Quantity`, `Quantity_kg` and `Value`, the lower on `Quantity` and `Quantity_kg`; never `Percent`. A cell keeps wave and use, then unit and crop: `(t, use, u, j)` -> `(t, use, u)` -> `(t, use)`, so uses never pool. Default reads name: Mali 2021-22 `Quantity` 2 high / 1 low, `Quantity_kg` 3 / 1; Burkina Faso 2021-22 1 / 1 and 1 / 3; Ethiopia `Quantity` 0/39, 0/9, 6/0, 6/0, 2/0 by wave, `Quantity_kg` 1 / 0 in 2013-14; `Value` 0 everywhere. Every `crop_disposition` wave (Mali and Burkina 2021-22, Ethiopia x5) raises under `LSMS_QUANTITY_STRICT=1`. Every served frame is unchanged; a valued call (`valuation='sale_price'`, GH #2015) leaves a flagged use unvalued, counted, and a flagged sale never donates (ruling Q6). Cost 25-36 ms per Mali or Burkina read, about 0.33 s on Ethiopia (310,184 rows). 0 hashes |
+
+And in the `scope` row, append to the upper tail "; `crop_disposition.Quantity`,
+`.Quantity_kg` and `.Value` (#2263)" and to the lower tail "`crop_disposition.Quantity` and
+`.Quantity_kg`".
+
+### Still open, not this lane's
+
+- The residual issue (Ethiopia's partial check): draft in §11, corrected, unfiled.
+- CLAUDE.md: the Site Q row above, and the stale Ethiopia District sentence (above).
+
+### Draft PR body (unposted; revised after review `889c06b8`, at `81ce39e55`+)
 
 Title: crop_disposition: value every use at its own sale prices, check gross output, screen it with Site Q, record the uses asked
 
 Resolves #2015, #2263, #2264.
 
 Stage 1 (#2237, the uses exposed) merged as `e697fc21f`.  This branch carries GitHub
-development `dec18ef52` (#2261, #2268, #2248, #2262, #2269).  It reads #2261's price-implied
-rung and catch-all units by name.  The #2262 merge kept both sides: the table method takes
+development `ff07199b9` (through #2283 and #2271; `dec18ef52` brought #2261, #2268, #2248,
+#2262 and #2269).  It reads #2261's price-implied rung and catch-all units by name.  The #2262 merge kept both sides: the table method takes
 `shipped_factors=` and `harmonised=`, and `_ATTRS_CARRIERS` holds all 15 carriers.  Ledger:
 `.coder/ledger/sweep-crop-disposition-value-20261222.md`: §6 design, §7 first build, §8
 rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied kilograms,
-§10 the `dec18ef52` merge and Ethiopia W5's sales.
+§10 the `dec18ef52` merge and Ethiopia W5's sales, §11 review `889c06b8`, §12 its build and
+the `ff07199b9` merge.
 
 **Rulings** (@ligon, 2026-12-22):
 - Q1 (a): opt-in `crop_disposition(valuation='sale_price')`, at read time, on `Country` and
@@ -1669,8 +1829,8 @@ rulings Q3 / Q5 / Q8-1 to Q8-4 and the second build, §9 Q8-5 and price-implied 
   - Q8-2: W5's Q12 Birr over the quantity sold is the sale price.
   - Q8-3: W2/W3 planned uses are valued as recorded.
   - Q8-4: section 12 sales donate in W1-W3.
-  - Q8-5: `gross_output_check` covers Mali and Burkina and reports Ethiopia as not
-    applicable.
+  - Q8-5: `gross_output_check` covers Mali and Burkina.  Reopened the same day: Ethiopia's
+    check is not yet built, and a residual issue of #2015 carries the design.
 - Accepted as built:
   - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
   - a `contradicts-gate` use is neither valued nor a donor;
@@ -1711,9 +1871,12 @@ so it is in no build fingerprint.
     Site Q flags is not valued (counted).
   - A sale with the F4 sack signature donates no price per kilogram (Mali: 41 sales; 15
     record one sack's weight, 30 the count as kilograms, 4 both).
-  - In Ethiopia W1-W3, the section 12 sales `crop_production` serves (`reported:s12:`)
-    donate too: 1,780 / 1,047 / 1,205 priced.  They add no use rows, and a sale
-    `crop_production`'s Site Q flags donates nothing (0 / 2 / 1).
+  - In Ethiopia W1-W3, the section 12 sales donate too: the `crop_production` rows whose
+    `Derivation` carries `Ethiopia::crop_production::sect12-sale-period`, on the crop's one
+    section 9 row or on a row of their own.  Priced: 1,940 / 2,594 / 2,608 (160 / 1,547 /
+    1,403 on section 9 rows).  They add no use rows, and a sale `crop_production`'s Site Q
+    flags donates nothing (0 / 3 / 1).  No such row holds a section 11 sale (0 in each wave);
+    one that did would raise `DonorOverlapError` rather than count the sale twice.
 - Coverage, positive consumed / given / stored uses valued (pinned in
   `test_coverage_price_implied_kilograms_and_the_gap_are_pinned`):
 
@@ -1722,8 +1885,8 @@ so it is in no build fingerprint.
   | Mali 2021-22 | 7,663 of 9,317 (82.2%) | 1,335 | 478 | other unit, no kg 879; never sold in the state 705; catch-all 55 |
   | Burkina Faso 2021-22 | 10,321 of 12,212 (84.5%) | 2,095 | 1,612 | catch-all 883; other unit, no kg 766; never sold in the state 203 |
   | Ethiopia 2011-12 | 14,652 of 14,709 (99.6%) | 3,487 | 208 | Site Q low 39 |
-  | Ethiopia 2013-14 | 23,226 of 23,312 (99.6%) | 6,640 | 268 | unusable unit 63 |
-  | Ethiopia 2015-16 | 17,769 of 19,540 (90.9%) | 3,882 | 2,718 | other unit, no kg 1,290; catch-all 375 |
+  | Ethiopia 2013-14 | 23,226 of 23,312 (99.6%) | 6,640 | 237 | unusable unit 63 |
+  | Ethiopia 2015-16 | 17,789 of 19,540 (91.0%) | 3,882 | 2,725 | other unit, no kg 1,272; catch-all 375 |
   | Ethiopia 2018-19 | 12,579 of 15,117 (83.2%) | 2,992 | 2,983 | other unit, no kg 1,886; catch-all 554 |
   | Ethiopia 2021-22 | 9,775 of 11,342 (86.2%) | 3,658 | 1,629 | other unit, no kg 1,165; catch-all 352 |
 
@@ -1754,9 +1917,9 @@ kilograms from the instrument, a stated mass or a caller's table, may take kilog
 - The reference sales are the valuation's donors, less the F4 sales.  A sale never takes
   the rung, so it never donates a price per kilogram computed from its own price per unit.
 - States: the first cell is crop, state and unit (`t,j,state,u`).  The second, `t,j,u`,
-  pools states.  It is accepted only where neither the use nor any of the wave's sales of the
-  crop records a state, which means Ethiopia.  Elsewhere it is refused and counted
-  (`state_pooled`).
+  pools states.  It is accepted only where neither the use nor any of the sales the
+  reference reads (the wave's donors of the crop, less F4 sacks) records a state, which
+  means Ethiopia.  Elsewhere it is refused and counted (`state_pooled`).
 - Per wave, `attrs[...]['price_implied_kg']`: `asked` = `served` (by cell) + `refused` (by
   reason) + `no_offer`.  `valuation_inputs` gains the rung's numbers on the rows it served.
 
@@ -1765,15 +1928,15 @@ kilograms from the instrument, a stated mass or a caller's table, may take kilog
 | Mali 2021-22 | 1,697 | 0 | `state_pooled` 63 | 1,634 |
 | Burkina Faso 2021-22 | 11,225 | 6,211 (`t,j,state,u`) | `state_pooled` 753 | 4,261 |
 | Ethiopia 2013-14 | 79 | 0 | | 79 |
-| Ethiopia 2015-16 | 10,518 | 5,969 (`t,j,u`) | `catch_all` 79 | 4,470 |
+| Ethiopia 2015-16 | 10,518 | 5,976 (`t,j,u`) | `catch_all` 79 | 4,463 |
 | Ethiopia 2018-19 | 8,184 | 1,614 (`t,j,u`) | `catch_all` 92 | 6,478 |
 | Ethiopia 2021-22 | 4,885 | 1,322 (`t,j,u`) | `catch_all` 65 | 3,498 |
 
 - Burkina's factors equal `crop_production`'s own rung in all 16 cells where it offers one
   (5,987 rows).  In the other 3 cells (224 rows) `crop_production` has no harvest row.
-- Ethiopia: 91 of 110 cells are equal (8,356 of 8,905 rows).  11 differ (ratio 0.82-1.52,
-  286 rows) and 8 have no `crop_production` offer (263 rows); 16 of the 19 are W5.  The two
-  tables count different sales in those cells.  In W5, `crop_disposition` has 2,742 priced
+- Ethiopia: 98 of 114 cells are equal (8,368 of 8,912 rows).  9 differ (ratio 0.82-1.28,
+  283 rows) and 7 have no `crop_production` offer (261 rows).  All 16 are W5: every W3 (55)
+  and W4 (30) cell agrees.  The two tables count different sales in those cells.  In W5, `crop_disposition` has 2,742 priced
   sale rows on 2,596 household-crops and `crop_production` 2,587 on 2,570, all shared.  In
   the W5 cells, both tables are right at their own grain.  W5 section 11 has one line per
   harvest line (`harvestedcrop_id`), each with its own unit, quantity and Birr.
@@ -1785,21 +1948,38 @@ kilograms from the instrument, a stated mass or a caller's table, may take kilog
   and its quantity is withheld by ruling.  For example, household 040310088800903005's
   Coffee is three lines, 2 Quintal for 10,000 Birr, 55 Kg for 5,500 and 9 Kunna for 2,500.
   `crop_production` serves 18,000 Birr with no quantity.  So `crop_production` drops no
-  sale, this table reads nothing it should not, and no issue or fix follows.  W3's 3
-  differing cells were not examined.
+  sale, this table reads nothing it should not, and no issue or fix follows.  W3's 3 cells
+  that differed before review `889c06b8` agree now that the section 12 sales on section 9
+  rows donate here, as `crop_production`'s rung already reads them.
 - No use is newly valued, and none loses a value.
+
+**Section 12 donors, read by key (review `889c06b8`).**  The first build read the section 12
+sales by the `reported:s12:` prefix, and so missed those `crop_production` serves on the
+crop's section 9 row: 3,110 of 7,142 priced sales (W1 160, W2 1,547, W3 1,403).  Selected by
+the `sect12-sale-period` key, measured warm on one root (`scripts-cdb/s5_cmp.py`, base
+`34c6d7e3b`):
+- W2: 105 values change (31 move from a thin cell to a 10-sale one; thin 268 -> 237).
+- W3: 20 uses newly valued (Berbere 15, Garlic 4, Godere 1, at a thin national median), 53
+  values change, and 7 more uses take price-implied kilograms (9 gain them, 2 lose them, still
+  valued per unit).  Coverage 17,769 -> 17,789.
+- W1, W4, W5 and Mali and Burkina: frame-equal.  No use loses a value.
+Against the donors switched off: W2 +16 uses valued (23,210 -> 23,226) and 85 thin values
+lifted to a 10-sale cell; W3 +75 (17,714 -> 17,789), never-sold uses 121 -> 63.  W1's
+donors still meet no W1 use of their crops.
 
 **The catch-all units are in effect.**  Uses in `Autre` (Mali), `Autre` / `Autres (à
 préciser)` (Burkina) and `Other (Specify)` (Ethiopia) are no longer priced per unit.
 - Mali: 10 uses valued before are now unvalued (7 own sale, 3 thin; 35,073 FCFA).
-- Ethiopia: 1,034 (W3 294, W4 469, W5 271; 629 on the thin rung; 1.60M Birr).
+- Ethiopia: 1,034 (W3 294, W4 469, W5 271; 629 on the thin rung; 1.60M Birr; measured
+  before review `889c06b8`'s donor fix).
 - Burkina: 0.
 - No other value or kilogram moves.  The withheld class of rows already unvalued moves from
   "other unit" to `unit_catch_all_no_kg`: Mali 45, Burkina 883, Ethiopia 248.
 - Ethiopia W2's 239 catch-all uses carry kilograms and are still priced per kilogram.
 
 **Price-implied kilograms open the per-kilogram rungs, by ruling (@ligon, 2026-12-22).**
-3,157 already-valued rows move to another rung, and the value changes on 1,951 of them.  A
+3,157 already-valued rows move to another rung, and the value changes on 1,951 of them
+(measured before review `889c06b8`'s donor fix, whose own movement is given below).  A
 use with kilograms becomes eligible for the per-kilogram rungs.  The ruled order (Q4) puts
 the household's own price per kilogram before a median per unit, and a 10-sale median per
 kilogram before a thin median per unit.
@@ -1826,6 +2006,8 @@ refuses it:
 - on any other table (`TypeError`);
 - without `valuation=` (`TypeError`);
 - without `KgFactor` (`CropValuationError`).
+A factor of 0 or below is no offer, so a lower layer (price-implied kilograms included) may
+serve that row; one the plausibility screen refuses blocks the price-implied kilograms.
 The table joins on the keys it names among `t`, `j` / `crop`, `u` and `condition`.  A table
 keyed on `country` serves only the countries it lists, so through `Feature` one table can be
 passed for all.  A table with no `country` key is joined to every country, and a country it
@@ -1858,11 +2040,20 @@ totals NA.
   `Sac gros` of groundnut).
 - Burkina's multi-unit uses with kilograms go 853 -> 3,347 with price-implied kilograms.
 - Mali's 10 catch-all uses move 2 crops from full to partial.
-- **Ethiopia is not applicable (Q8-5).**  The check returns no Ethiopia rows, warns
-  `GrossOutputNotApplicableWarning` and records three reasons in
-  `attrs['crop_gross_output_not_applicable']`: W1 asks no consumption, W2/W3 uses include
-  planned ones, and no wave records whether the harvest was finished.  It does not raise.
-  A `Feature` frame checks Mali and Burkina and reports Ethiopia.
+- **Ethiopia's check is not yet built (Q8-5, reopened 2026-12-22).**  The check returns no
+  Ethiopia rows, warns `GrossOutputNotBuiltWarning` and records in
+  `attrs['crop_gross_output_not_built']` `built: False`, the ruling, the residual issue
+  and what each wave records:
+  - `consumption_share_only` (W1): consumption is asked only as a share of the crop
+    (section 11 Q22, `ph_s11q22_a`, 8,598 answers on 9,226 lines), not a quantity;
+  - `planned_uses` (W2, W3): the uses are what "was (or will be)" used;
+  - `no_household_crop_finished_question` (all waves): no wave asks, per household and
+    crop, whether the harvest was finished, as EHCVM's `s16cq11` does.  Section 9 records an
+    unfinished harvest only per field, where less was harvested than planted (the reason
+    "not ready / not finished" in W2-W4; in W5 a yes / no item on that reason, `s9q12g`,
+    460 yes of 1,370 answers); W1 has no such code.
+  It does not raise.  A delivered test re-reads the source files and pins these counts.  A
+  `Feature` frame checks Mali and Burkina and reports Ethiopia.
 
 **Site Q (#2263).**  `crop_disposition` joins `quantity_audit`'s screen:
 - upper tail: `Quantity`, `Quantity_kg` and `Value`;
@@ -1900,6 +2091,10 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 `crop_disposition.EHCVM2_USES`) and to the served `(t, use)`.
 
 **Cache.**
+- At `81ce39e55` (review `889c06b8`'s build) against this branch's merge `34c6d7e3b` of
+  GitHub development `ff07199b9`: 0 of 572 tables, 0 of 2,398 waves, 0 of 47 btf, 0 of 38
+  fwimp.  Against `ff07199b9` itself: 53 of 572 tables and 53 of 2,398 waves (Mali 26,
+  Burkina 27), 0 of 47, 0 of 38: the same two `mapping.py` edits as below.
 - Against GitHub development `dec18ef52`, at `69e4d0475`: 53 of 571 `_table_cache_hash`
   move, Mali 26 and Burkina 27, every table of each (#2262 added `consumption` to both).
   53 of 2,390 `Wave._input_hash` move.  0 of 47 `build_transforms_fingerprint` and 0 of 38
@@ -1927,8 +2122,9 @@ record and the gross-output gap.
   The four crop_disposition files alone at `48965d190`: 179 passed, 0 skipped.
 - Config tier at `a6eeb264e`: 21,823 passed, 43 skipped, 4 xfailed.
   `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass.
-- Mutants: 33 in the first round, 15 for `shipped_factors=` and the section 12 donors, and 16
-  for price-implied kilograms (14 unit, 2 data), all killed.
+- Mutants: 33 in the first round, 15 for `shipped_factors=` and the section 12 donors, 16
+  for price-implied kilograms (14 unit, 2 data), and REVIEW_MUTANTS for review `889c06b8`,
+  all killed.
 - `valuation=` works under `assume_cache_fresh`, `market=` and the make backend, and it
   prices before `labels=` renames `j`.
 
@@ -1949,6 +2145,16 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
   served.  The nested read's warnings are counted in the record by class and not re-issued;
   they are about rows this call does not serve.  A strict lever still raises, and a failed
   read fails the valued call (it is not read as "no donors").
+- Section 12 sales are read by `crop_production`'s derivation key, as one member of a
+  `+`-joined key, not by row position.  A row carrying the key and a section 11 sale (by its
+  key or a `reported:s11:` observation) raises `DonorOverlapError`, an `Exception`, rather
+  than donate the sale twice; none does today.
+- The geography ladder keys `District` with its `Region`, and a row with no geography at a
+  rung pools with no other there.  No served District repeats across Regions today (step
+  `cdb-s7-chk`: Ethiopia since GH #2156, Burkina; Mali serves none), so neither changes a
+  value; both are pinned by synthetic tests.
+- A valued call whose frame has no rows serves the four columns, typed as on a full frame,
+  and a record with no waves; it reads no donor table and no geography.
 - A household's own section 12 sale is a sale like any other.  It can serve that
   household's own-sale rung for the crop.  The rung keys on household, crop, state and unit,
   not on the section the sale came from.
@@ -1977,7 +2183,9 @@ Their rows stay unvalued, counted: `no_sale_in_state`, `sale_in_state_other_unit
    unvalued; Burkina 0); coverage and the gap are re-measured and pinned; the rung ranks
    below `shipped` and `metric`.  Open for review: the 3,157 already-valued rows that change rung (1,951 change value)
    because price-implied kilograms open the per-kilogram rungs.
-5. **Ruled (Q8-5), built (§9):** Ethiopia is reported not applicable by `gross_output_check`.
+5. **Ruled (Q8-5), built (§9), reopened (§11, §12):** Ethiopia's check is reported "not yet
+   built"; the residual issue draft is in §11, unfiled (the coordinator takes it to the
+   maintainer).
 6. **Ruled (accepted as built, 2026-12-22):** the thin rungs' order, `contradicts-gate`
    neither valued nor a donor, and `blank` / `contradicts-gate` leaving gross totals NA.
 7. **`crop_code` is not served on `crop_disposition`,** so Ethiopia's by-code WB table

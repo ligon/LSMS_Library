@@ -6998,12 +6998,12 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
 - *Valuation* (#2015, opt-in =crop_disposition(valuation='sale_price')=), ladder =v= ->
   =District= -> =Region= -> national.  Positive non-sale uses valued, with the section 12
   donors and #2261's catch-all name: 2011-12 14,652 of 14,709 (99.6%), 2013-14 23,226 of
-  23,312 (99.6%), 2015-16 17,769 of 19,540 (90.9%), 2018-19 12,579 of 15,117 (83.2%), 2021-22
+  23,312 (99.6%), 2015-16 17,789 of 19,540 (91.0%), 2018-19 12,579 of 15,117 (83.2%), 2021-22
   9,775 of 11,342 (86.2%).  W1 and W2 record kilograms on almost every use, so the
   per-kilogram ladder reaches them; from W3 the largest unvalued class is a crop sold in the
   use's state but in another unit, on a use with no kilograms (1,165 to 1,886 per wave), then
   the catch-all unit (352 to 554).  A national median of fewer than 10 sales values 14-20% of
-  the uses from W3 (2,718 / 2,983 / 1,629), 1.1-1.4% before.  The 116 =contradicts-gate= uses
+  the uses from W3 (2,725 / 2,983 / 1,629), 1.0-1.4% before.  The 116 =contradicts-gate= uses
   (60, 55, 1) are neither valued nor donors.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Other (Specify)= this country's catch-all unit, and the valuation reads that
@@ -7016,14 +7016,15 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
     Ethiopia records no crop state, neither on a use nor on a donor sale, so the cell is the
     crop and unit (=t,j,u=).  Served: W3
-    5,969 of 10,518 uses without kilograms, W4 1,614 of 8,184, W5 1,322 of 4,885 (W2 0 of 79).
+    5,976 of 10,518 uses without kilograms, W4 1,614 of 8,184, W5 1,322 of 4,885 (W2 0 of 79).
     Refused as the catch-all: 79 / 92 / 65.  Largest units: =Madaberia/Nuse/Shera/Cheret=
     Medium 4,501 rows (median 54 kg, 5-100 by crop), Small 1,205 (42.5 kg), Large 868 (85.6
     kg); =Tasa/Tanika/Shember/Selemon= Medium 778 (0.93 kg), Large 462 (2.67 kg).
-  - Against =crop_production='s own price-implied rung: of 110 cells (8,905 rows), 91 give
-    the same factor (8,356 rows), 11 differ (ratio 0.82-1.52, 286 rows) and in 8 (263 rows)
-    =crop_production= offers none (its rows there are all on =none=).  16 of the 19 are W5.
-    The two tables count different sales in those cells.  In W5 this table has 2,742 priced
+  - Against =crop_production='s own price-implied rung (step =cdb-s7-meas=, after the section
+    12 donors were selected by key): of 114 cells (8,912 rows), 98 give the same factor
+    (8,368 rows), 9 differ (ratio 0.82-1.28, 283 rows) and in 7 (261 rows) =crop_production=
+    offers none (its rows there are all on =none=).  All 16 are W5; every W3 cell (55) and
+    W4 cell (30) agrees.  The two tables count different sales in those cells.  In W5 this table has 2,742 priced
     sale rows on 2,596 household-crops, =crop_production= 2,587 on 2,570; all 2,570 are
     shared, and 26 are only here (Coffee 8, Avocado 5, ...).  Both are right at their own
     grain.  W5 §11 has one sale line per harvest line (=harvestedcrop_id=), each in its
@@ -7031,8 +7032,10 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     (holder, crop), summing the Birr and, across units, serving no quantity
     (=hh-crop-sale-two-units=, Nigeria's ruling B).  All 26 are that case: e.g. household
     040310088800903005's Coffee is 2 Quintal for 10,000 Birr, 55 Kg for 5,500 and 9 Kunna
-    for 2,500, served there as 18,000 Birr with no quantity.  W3's 3 differing cells were
-    not examined.
+    for 2,500, served there as 18,000 Birr with no quantity.  W3's 3 cells that differed
+    under the first build's donor rule agree now.  The rule missed W3's 1,403 section 12
+    sales on section 9 rows (below), which =crop_production='s rung reads as sales of those
+    rows; this table reads them too now.
   - No use is newly valued.  But a use with kilograms can take a per-kilogram rung, and the
     ruled order puts a 10-sale median per kilogram before a thin median per unit, and the
     household's own price per kilogram before a median per unit.  Valued uses that move,
@@ -7044,23 +7047,34 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   price, sales paid in goods included, and =paid_in_kind= (Q19) is valued like any other use
   (Q8-2).  W2/W3's uses, asked as what "was (or will be)" used, are valued as recorded; the
   registry's assumption says so (Q8-3).
-- *Section 12 sales donate* (ruling Q8-4).  In W1-W3, section 12 (tree and root crops) holds
-  sales that section 11 lists only as exceptions.  =crop_production= serves them on its
-  =reported:s12:= rows: 1,780 / 1,047 / 1,205 priced sales.  The valued call reads them for
-  the donor waves it serves and appends them to the donors.  They add no use rows.  A sale
-  =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing: 0 / 2 / 1.
-  The record counts them under =extra_sale_donors=.  Measured warm against the same code with
-  the donors switched off:
-  - W1: no row changes.
-  - W2: 16 of the 17 uses of a never-sold crop are now valued, 5 of them at a thin national
-    median; the 17th is sold in another unit.  57 thin-national values move to a 10-sale
-    cell.  24 more values change at the same rung.
-  - W3: 56 of the 121 never-sold uses gain a sale.  33 of them are valued and 23 are sold in
-    another unit with no kilograms.  A further 23 uses, sold in another unit or holding
-    kilograms with no per-kg sale, are valued.  Of the 56 newly valued, 26 are at a thin
-    national median, so the thin rung grows from 4,586 to 4,602 although 10 thin values move
-    to a 10-sale cell.
-  - Coverage: W2 23,210 -> 23,226, W3 18,007 -> 18,063.  W4/W5 are frame-equal.
+- *Section 12 sales donate* (ruling Q8-4; read by key since review 889c06b8).  In W1-W3,
+  section 12 (tree and root crops) holds sales that section 11 lists only as exceptions.
+  =crop_production= serves each on the row whose =Derivation= carries
+  =Ethiopia::crop_production::sect12-sale-period= (as one member of a =+=-joined key): the
+  crop's one section 9 row (=reported:crop_code:=), else a Farm-level row of its own
+  (=reported:s12:=; in W1 a field row, R31 (iv)).  The valued call reads them by that key for
+  the donor waves it serves and appends them to the donors.  They add no use rows.
+  - Priced: W1 1,940 (160 on a section 9 row), W2 2,594 (1,547), W3 2,608 (1,403).  The first
+    build read only the =reported:s12:= rows (1,780 / 1,047 / 1,205): 4,032 of the 7,142.
+  - No keyed row holds a section 11 sale: =ethiopia._attach_sect12_sales= never uses a
+    section 12 line whose holder and crop are in section 11 (0 such rows in each wave, step
+    =cdb-s7-chk=).  A row that did would raise =DonorOverlapError=, since its sale would be
+    counted twice.
+  - A sale =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing:
+    0 / 3 / 1.  The record counts them under =extra_sale_donors=.
+  Measured warm against the same code with the donors switched off (step =cdb-s7-off=):
+  - W1: no row changes (below).
+  - W2: 16 of the 17 uses of a never-sold crop are now valued, 14 at a 10-sale median per
+    unit; the 17th is sold in another unit.  85 values move from a thin national median to
+    a 10-sale cell (the thin rung falls from 320 to 237), and 15 more change at the same
+    rung.  Coverage 23,210 -> 23,226.
+  - W3: the uses of a never-sold crop fall from 121 to 63.  75 uses are newly valued (35 at
+    a 10-sale median per unit, 30 at a thin national median, 10 per kilogram), 12 uses gain
+    price-implied kilograms, and 14 values change.  Coverage 17,714 -> 17,789.
+  - W4/W5 are frame-equal.
+  Against the first build's prefix rule (step =cdb-s7-meas=): W2 105 values change, 31 of
+  them moving from a thin cell to a 10-sale one; W3 20 uses are newly valued (Berbere 15,
+  Garlic 4, Godere 1, all at a thin national median per unit) and 53 values change.
   The design counted 91 / 49 recipients "on thin crops" lifted to 10 sales.  That counted
   sales per crop and wave, while the ladder's cells are crop x state x unit (or kg) x
   geography, and a section 12 sale in =Kg= fills only the =Kg= and per-kg cells.
@@ -7092,21 +7106,36 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   processed form) and the catch-all labels were refused.  That is the design's count, before
   the section 12 donors; with them, 164 uses of a crop never sold remain.  Ethiopia has no crop state, so the
   state-conversion ruling (Q3) does not apply.
-- *Gross output is not applicable* (ruling Q8-5, @ligon 2026-12-22).
+- *Gross output: not yet built* (ruling Q8-5, @ligon 2026-12-22, reopened the same day to
+  design a partial check, as new work in a residual issue of GH #2015).
   =gross_output_check= returns no Ethiopia rows and a structured record in
-  =attrs['crop_gross_output_not_applicable']=, with a =GrossOutputNotApplicableWarning=.  It
-  does not raise.  The record gives three reasons:
-  - W1 asks no consumption (=no_consumption_asked=);
-  - W2/W3 uses include planned ones (=planned_uses=);
-  - no wave records whether the harvest was finished (=no_harvest_finished_record=).
+  =attrs['crop_gross_output_not_built']= (=built= False, =status= "not yet built", the
+  ruling and the issue), with a =GrossOutputNotBuiltWarning=.  It does not raise.  The
+  record states what the waves record (review 889c06b8's counts, re-read in step
+  =cdb-s7-chk=):
+  - W1 records household consumption only as a share of the crop, not a quantity
+    (=consumption_share_only=: section 11 Q22, =ph_s11q22_a=, 8,598 answers on 9,226 lines,
+    7,806 positive);
+  - W2/W3 ask what "was (or will be)" put to each use (=planned_uses=);
+  - no wave asks, per household and crop, whether the harvest was finished, as EHCVM's
+    =s16cq11= does (=no_household_crop_finished_question=).  Section 9 records an unfinished
+    harvest only per field, and only where less was harvested than planted: the reason "NOT
+    READY/NOT FINISHED" (code 7) in W2 (=ph_s9q10_a= 517 of 2,532 answers, =ph_s9q10_b= 49
+    of 707), W3 (467 of 4,014, 27 of 1,680) and W4 (=s9q12=, 357 of 1,903), and in W5 a yes /
+    no item on that same reason (=s9q12g=, "Not ready/finished to say harvested [CROP] is less
+    than planted area?", 460 yes of 1,370 answers on 13,772 lines).  W1's section 9 has no
+    such code.  The W5 reading is from the variable label; the questionnaire was not read.
   In a =Feature= frame, Mali's and Burkina Faso's crops are checked and Ethiopia's rows are
-  left out.
+  left out.  =tests/test_gh2015_crop_valuation.py::test_the_evidence_ethiopias_reasons_cite=
+  pins these counts.
 - *Ruled as built* (@ligon 2026-12-22):
   - the thin national rungs rank below every 10-sale cell, per-kilogram ones included;
   - a =contradicts-gate= use (116 here) is neither valued nor a donor;
   - in the gross-output check, a =blank= or =contradicts-gate= use leaves the totals NA.
 - *W1 donors are inert*: no crop has both a W1 section 12 sale (Coffee, Chat/Kat, Banana,
-  Hops, ...) and a W1 use row, so W1 serves the same values with or without them.
+  Hops, ...) and a positive W1 use, so W1 serves the same values with or without them.
+  Re-checked with the 160 section 12 sales on section 9 rows (Potato, Leafy Greens, Cactus,
+  ...): none of their crops has a W1 use either (step =cdb-s7-w1=).
 - *Failures and strict levers.*  A valued call serving W1-W3 reads =crop_production=, and a
   failure of that read fails the call; it is not read as "no section 12 sales".  Under
   =LSMS_DATE_STRICT=1=, a valued 2013-14 call raises =DatetimeParseError= from

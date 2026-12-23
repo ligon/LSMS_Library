@@ -138,7 +138,12 @@ def test_an_empty_frame_gets_the_valued_columns_and_reads_nothing():
     rows = sellers(12, price=20.0) + [row('h1', 'consumed', 3.0, 'Tas')]
     full = V.value_disposition(FakeCountry(), frame(rows))
     empty = frame(rows).iloc[0:0]
-    country = EthiopiaWhoseReadFails(None)
+
+    class ReadsNothing(EthiopiaWhoseReadFails):
+        def _valuation_geo(self, waves=None, rungs=None, table='food_expenditures'):
+            raise AssertionError('an empty frame reads no geography')
+
+    country = ReadsNothing(None)
     got = V.value_disposition(country, empty)
     assert country.asked == []                    # no donor table read
     assert list(got.columns) == list(full.columns) and got.index.names == full.index.names
@@ -1077,9 +1082,9 @@ PINNED_COVERAGE = {
         },
         '2015-16': {
             'recipients': 19540,
-            'valued': 17769,
-            'kg': {'metric': 9022, 'none': 4549, 'price_implied': 5969},
-            'withheld': {'kg_no_kg_sale_in_state': 33, 'no_sale_of_crop': 65, 'quantity_implausibly_high': 6, 'sale_in_state_other_unit_no_kg': 1290, 'unit_catch_all_no_kg': 375, 'unit_unusable_no_kg': 2},
+            'valued': 17789,
+            'kg': {'metric': 9022, 'none': 4542, 'price_implied': 5976},
+            'withheld': {'kg_no_kg_sale_in_state': 33, 'no_sale_of_crop': 63, 'quantity_implausibly_high': 6, 'sale_in_state_other_unit_no_kg': 1272, 'unit_catch_all_no_kg': 375, 'unit_unusable_no_kg': 2},
         },
         '2018-19': {
             'recipients': 15117,
@@ -1123,9 +1128,9 @@ PINNED_PRICE_IMPLIED = {
         },
         '2015-16': {
             'asked': 10518,
-            'served': {'t,j,u': 5969},
+            'served': {'t,j,u': 5976},
             'refused': {'catch_all': 79},
-            'no_offer': 4470,
+            'no_offer': 4463,
         },
         '2018-19': {
             'asked': 8184,
