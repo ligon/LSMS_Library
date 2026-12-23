@@ -79,4 +79,77 @@ intelligence").
   Burkina Faso no change; Ethiopia's own sales one newly flagged, none unflagged; its 7,142
   section 12 sales no change.
 - The section 12 donor warning fires on no wave.
+- Mutants (step `cvc-mut`, K8 in the final step): 31 of 31 fail a test.  The review's N4 list:
+  donor quantity from the harvest = N4a; donor state dropped = N4b; `_held` widened to `OSError`
+  = N4c; the `test_gh2264` clause widened to `Exception` = N4d, now one shared helper
+  (`tests/served_data.py`).  With `lsms_library/` at the base, 34 tests fail.
+- A withheld sale gets no Site Q verdict.  Its own row does not use one: an unvalued sale is
+  `sale_value_missing` before any flag is read.  The read-time Site Q warning still names
+  offenders on the whole frame, so it can differ from a holdout call's donor exclusions.
 
+## §8 PR body
+
+Three additions to how a harvest's uses are valued. Every existing call returns what it did before.
+
+Addresses #2263 and #2289. Follows the review of #2314, and is based on its head.
+
+### 1. Check a sale's two amounts (#2263)
+
+A sale records a quantity in the seller's unit and, in the EHCVM surveys, the total kilograms sold. `crop_valuation.sale_kg_check(crop_disposition)` compares them. It is a report: it changes nothing, does not say which amount is wrong, and sets no threshold.
+
+Each sale gets one row, with:
+- both amounts, and the ratio `Quantity_kg / (Quantity x kilograms per unit)`;
+- where the kilograms per unit come from: the unit is the kilogram, the label states a mass, or the median of other sellers;
+- how many other households sold that crop, state and unit in that wave, one vote each;
+- why there is no comparison, where there is none.
+
+Four Burkina Faso weights are the library's own rate times the quantity. They are marked and never compared, since they would agree by construction.
+
+| 2021-22 | unit of sale | compared | within 2x | over 10x | under 0.1x |
+|---|---|---|---|---|---|
+| Burkina Faso | kilogram | 242 | 230 | 5 | 2 |
+| Burkina Faso | local unit | 1,224 | 1,039 | 16 | 32 |
+| Mali | kilogram | 495 | 495 | 0 | 0 |
+| Mali | label states a mass | 566 | 440 | 9 | 45 |
+| Mali | local unit | 45 | 27 | 2 | 3 |
+
+The kilogram rows match the counts on the issue. Ethiopia has nothing to compare: no reported sale there carries `Quantity_kg`.
+
+### 2. Withhold households from the prices (#2289)
+
+```python
+ll.Country('Ethiopia').crop_disposition(valuation='sale_price', holdout=ids)
+ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Ethiopia': ids})
+```
+
+The named households' sales price nothing, for themselves or anyone else. This covers own-sale prices, medians and their counts, price-implied kilograms, and Ethiopia's section 12 sales. Every row is still served, with recorded sale amounts. The valuation record counts the withheld sales by source and wave, and the households found and not found. No message prints an id.
+
+With a random tenth of households withheld:
+
+| | households | own sales withheld | section 12 sales withheld | their uses valued, before and after |
+|---|---|---|---|---|
+| Mali | 240 | 119 | none exist | 1,318, 1,316 |
+| Burkina Faso | 206 | 161 | none exist | 1,817, 1,815 |
+| Ethiopia | 550 | 1,129 | 677 | 26,192, 26,142 |
+
+### 3. Follow-up to the #2314 review
+
+- `DonorSalesMissingWarning` now also fires when a wave's section 12 rows are there but none has a quantity, a value and a unit left. It fires on nothing today.
+- New tests catch the changes the review found untested. The rule for when a data test may skip is in one place, `tests/served_data.py`.
+
+### Choices to confirm
+
+1. **Household ids, not a true/false column.** Metrology's `holdout=` takes a flag per row of the frame you pass. Here the library reads the sales itself, and a household with a section 12 sale may have no row to flag. The alternative is to accept both.
+2. **`Feature` needs `{country: ids}`.** Ids repeat across countries. The alternative is to apply one list everywhere.
+3. **The implausible-value screen (Site Q) judges the remaining sales without the withheld ones.** A withheld sale then cannot reach a prediction by changing the verdict on another sale. A verdict can therefore differ from the default call's: in 20 random draws per country, one remaining sale gained a flag (Ethiopia) and none lost one. The alternative is to keep the default verdicts, which leaves that path open.
+4. **`sale_kg_check` is a function you call.** The alternative is to add its summary to every valued call.
+
+### Checks
+
+- Default and valued frames, their `attrs` and their warnings, built cold for Mali, Burkina Faso and Ethiopia: identical to the base.
+- Cache hashes moved: 0 of 575 tables, 0 of 2,411 wave tables. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
+- Tests: the four crop-valuation test files pass, without data and on served data. With the code reverted, 34 tests fail. All 31 deliberate breakages are caught, including every one the #2314 review listed.
+
+Not included: Ethiopia's gross-output check (#2298), which needs three rulings first, and a pointer in Ethiopia's `CONTENTS.org` to #2313's newer counts, which has to wait until #2313 merges.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
