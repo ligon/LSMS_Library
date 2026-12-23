@@ -27,6 +27,7 @@ from lsms_library.countries.Uganda._ import uganda as ug
 from lsms_library.local_tools import scan_script_data_refs
 from lsms_library.paths import countries_root
 from lsms_library.transformations import farm_size, nb_plots
+from tests.released_data import equal_frames, names_no_household, same_ids, same_numbers
 
 derivations = importlib.import_module('lsms_library.derivations')
 
@@ -457,6 +458,7 @@ HELD_GATES = {'no_gsec1_link': 37, 'parent_has_no_parcels': 134, 'parent_shared'
 
 
 @needs_data
+@names_no_household
 def test_held_gates_and_carried_total():
     current = {'A': ug._uganda_cover('2018-19/Data/AGSEC2A.dta'),
                'B': ug._uganda_cover('2018-19/Data/AGSEC2B.dta')}
@@ -466,27 +468,37 @@ def test_held_gates_and_carried_total():
                  ug._uganda_cover('2015-16/Data/AGSEC2B.dta')))
     counts = gates.value_counts().to_dict()
     assert {g: counts.get(g, 0) for g in HELD_GATES} == HELD_GATES
-    assert len(rows) == 1565
-    assert float(ug.derive_unchanged_household_carry(rows).sum()) == pytest.approx(1235.02, abs=0.01)
+    parcels, acres = len(rows), float(ug.derive_unchanged_household_carry(rows).sum())
+    assert parcels == 1565
+    assert acres == pytest.approx(1235.02, abs=0.01)
 
 
 @needs_data
+@names_no_household
 def test_held_served_rows_join_their_inputs():
     from lsms_library import Country
     c = Country('Uganda')
     pf = c.plot_features(waves=[WAVE])
+    plots = set(pf.index.get_level_values('plot_id'))
+    has_farm_rows = 'Farm-level' in plots
+    assert has_farm_rows
     farm = pf.xs('Farm-level', level='plot_id')
-    assert len(farm) == 846 and pf.index.is_unique
-    assert (farm['Derivation'] == KEY).all()
+    farm_rows, unique = len(farm), bool(pf.index.is_unique)
+    assert farm_rows == 846 and unique
+    keyed = bool(farm['Derivation'].eq(KEY).fillna(False).all())
+    assert keyed
     rest = pf.drop('Farm-level', level='plot_id')
-    assert set(rest['Derivation'].dropna()) == {NOT_CARRIED}
-    inputs = c.derivation_inputs(KEY, wave=WAVE)
-    derived = ug.derive_unchanged_household_carry(inputs)
+    other_keys = set(rest['Derivation'].dropna())
+    assert other_keys == {NOT_CARRIED}
+    derived = ug.derive_unchanged_household_carry(c.derivation_inputs(KEY, wave=WAVE))
     served = farm['Area'].droplevel([n for n in farm.index.names if n not in ('t', 'i')])
     served = served.reorder_levels(['t', 'i'])
-    pd.testing.assert_series_equal(derived.sort_index(), served.sort_index(),
-                                   check_names=False, check_dtype=False)
-    assert nb_plots(pf).attrs['farm_level_excluded'] == {'rows': 846, 'households_lost': 0}
+    ids_agree = same_ids(derived.index, served.index)
+    assert ids_agree
+    areas_agree = same_numbers(derived.loc[served.index], served, atol=1e-8)
+    assert areas_agree
+    excluded = nb_plots(pf).attrs['farm_level_excluded']
+    assert excluded == {'rows': 846, 'households_lost': 0}
 
 
 #: The 2,097 parcels by their household's reason: ``{reason: (parcels, households)}``.
@@ -502,6 +514,7 @@ def _keyed(pf):
 
 
 @needs_data
+@names_no_household
 def test_held_not_carried_parcels_are_counted_on_every_read():
     from lsms_library import Country, Feature
     first = Country('Uganda').plot_features()       # builds where the cache is cold
@@ -511,18 +524,22 @@ def test_held_not_carried_parcels_are_counted_on_every_read():
     for name, pf in {'first': first, 'warm': warm, 'one wave': one, 'Feature': feature}.items():
         summary = pf.attrs['derivations']['Uganda']
         # 2,097 less two parcels with no answer in any column, which are not served.
-        assert summary[NOT_CARRIED]['rows'] == 2095, name
-        assert summary[KEY]['rows'] == 846, name
+        stated = (summary[NOT_CARRIED]['rows'], summary[KEY]['rows'])
+        assert stated == (2095, 846), name
         keyed = _keyed(pf)
-        assert len(keyed) == 2095 and keyed['Area'].isna().all(), name
-        assert set(keyed.index.get_level_values('t')) == {WAVE}, name
+        rows, no_area = len(keyed), bool(keyed['Area'].isna().all())
+        assert rows == 2095 and no_area, name
+        waves = set(keyed.index.get_level_values('t'))
+        assert waves == {WAVE}, name
         parcels = pf.index.get_level_values('plot_id') != 'Farm-level'
-        served = (pf.index.get_level_values('t') == WAVE) & parcels
-        assert served.sum() == 5799, name   # the key adds no row
-    pd.testing.assert_frame_equal(first, warm)
+        served = int(((pf.index.get_level_values('t') == WAVE) & parcels).sum())
+        assert served == 5799, name   # the key adds no row
+    same = equal_frames(first, warm)
+    assert same
 
 
 @needs_data
+@names_no_household
 def test_held_reasons_partition_the_not_carried_parcels():
     from lsms_library import Country
     c = Country('Uganda')
@@ -530,14 +547,21 @@ def test_held_reasons_partition_the_not_carried_parcels():
     keyed = _keyed(pf)
     inputs = c.derivation_inputs(NOT_CARRIED, wave=WAVE)
     extra = [n for n in keyed.index.names if n not in ('t', 'i', 'plot_id')]
-    served = keyed.index.droplevel(extra).reorder_levels(['t', 'i', 'plot_id'])
-    assert inputs.index.is_unique and set(served) < set(inputs.index)
-    unserved = set(inputs.index) - set(served)
-    assert len(unserved) == 2
-    assert not unserved & set(pf.index.droplevel(extra).reorder_levels(['t', 'i', 'plot_id']))
-    areas = inputs[['s2aq4', 's2aq5', 's2aq04', 's2aq05']]
-    assert areas.isna().all(axis=None)
+    served = set(keyed.index.droplevel(extra).reorder_levels(['t', 'i', 'plot_id']))
+    every = set(inputs.index)
+    unique, contained = bool(inputs.index.is_unique), served < every
+    assert unique and contained
+    unserved = every - served
+    n_unserved = len(unserved)
+    assert n_unserved == 2
+    absent = unserved.isdisjoint(pf.index.droplevel(extra).reorder_levels(['t', 'i', 'plot_id']))
+    assert absent
+    no_area = bool(inputs[['s2aq4', 's2aq5', 's2aq04', 's2aq05']].isna().all(axis=None))
+    assert no_area
     hh = inputs.reset_index().groupby('reason')['i'].agg(['size', 'nunique'])
-    assert {k: tuple(v) for k, v in hh.iterrows()} == HELD_NOT_CARRIED
+    counts = {reason: (int(size), int(n)) for reason, size, n in hh.itertuples()}
+    assert counts == HELD_NOT_CARRIED
     refused = {g: n for g, n in HELD_GATES.items() if n and g != 'carried'}
-    assert hh['nunique'].to_dict() == refused and hh['size'].sum() == 2097
+    households = {reason: n for reason, (_, n) in counts.items()}
+    parcels = sum(size for size, _ in counts.values())
+    assert households == refused and parcels == 2097

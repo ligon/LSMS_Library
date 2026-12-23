@@ -2035,11 +2035,12 @@ The 2009-10, 2010-11 and 2011-12 geovariables files hold more than a point.
 2013-14, 2015-16 and 2018-19 hold only a point, and 2019-20 has no file.
 
 *The idiosyncrasy.*  The rainfall belongs to the HOUSEHOLD and the released
-point usually to its ENUMERATION AREA.  The guides (2010-11 p. 25, 2011-12
-p. 33) say the geovariables were read at the unmodified GPS position and the
-coordinates displaced afterwards, so households sharing one released point have
-different rainfall: this year's total varies within 396 of 656, 314 of 321 and
-309 of 321 clusters.  It cannot sit on =cluster_features=.
+point usually to its ENUMERATION AREA.  The guides (2010-11 PDF p. 25,
+2011-12 PDF p. 33) say the geovariables were read at the unmodified GPS position
+and the coordinates displaced afterwards, so households sharing one released
+point have different rainfall: the survey year's total varies within about 60%
+of clusters in 2009-10 and more than 95% in each of the later two.  It cannot
+sit on =cluster_features=.
 
 =household_rainfall=, =(t, i, Period, Window)=, one row per producer amount:
 
@@ -2064,8 +2065,8 @@ different rainfall: this year's total varies within 396 of 656, 314 of 321 and
 - Having a released point does not guarantee rainfall.
 - The guide to the 2009-10 file is not held: =LocationBasis= is =not stated= and
   =Product= and =NormalPeriod= are blank.  The later two say NOAA CPC RFE, 0.1
-  degree, averages over 2001-2010.  Both guides' tables (2010-11 p. 28,
-  2011-12 p. 36) swap two periods: 2001-2010 for the start of the
+  degree, averages over 2001-2010.  Both guides' tables (2010-11 PDF p. 28,
+  2011-12 PDF p. 36) swap two periods: 2001-2010 for the start of the
   survey year's own wettest quarter, and the survey year for the average start
   of the second season.  The files' labels are right and are followed.
 

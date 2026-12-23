@@ -41,8 +41,9 @@ and the released points".
 - **`StartDekad` is a float**, checked to lie in 1-36. Uganda's and Ethiopia's are
   whole; most average starts in Malawi 2010-11 and Tanzania 2010-11 and 2012-13
   are not, and a canonical `int` would round them on every read.
-- Tests on released files reduce to a bool or a plain count before they assert,
-  so a failure prints no household row.
+- Tests on released files go through `tests/released_data.py`: a bool or a plain
+  count before each assert, the id sets compared before any row is selected by id,
+  and any other error replaced by its type and line. §5 says what was tried.
 
 ## §5 Measured
 
@@ -68,8 +69,20 @@ base frames were built at `23ac02291`; what development added since is
 - Mutants, each caught: 16 on the hooks and the melt, 6 on the zero, the member
   numbers and the start's type and range, 3 on the size-answer rule of §6. No key
   at all, and the inputs of every cluster, are caught only with the data.
-- With the released values shifted and rows dropped, the data tests fail and
-  print no household id and no coordinate.
+- What the tests on released files print, here and in
+  `test_gh2126_uganda_unchanged_carry.py`. Each alteration below was run under
+  pytest's default output, `--tb=short` and `--tb=long`; each failed a test, and
+  the output was searched for every household id of the files and of `sample()` and
+  for every released coordinate to three decimals. None was found. The same search
+  finds ids in the previous version of these tests.
+  - Rainfall file: one household missing, renamed, or repeated in place of
+    another; points as text, in either file; amounts as text; values shifted; a
+    column missing.
+  - Served tables, and the carry's inputs: one row missing, renamed, repeated in
+    place of another, or added twice; numbers as text. Served tables also: a wave
+    missing. `plot_features` also: areas shifted, no Farm-level row, no key, one
+    carried or one keyed row renamed.
+  - Not tried: `--showlocals`, which prints whatever a test holds, and `-vv`.
 
 ## §6 The second review of PR 2308 (issue 2126)
 

@@ -1,8 +1,8 @@
 """GH #2242, #2240, #2236: Uganda's household rainfall and released-point facts.
 
 The design and the counts tested here are in ``SkunkWorks/household_geovariables.org``.
-Tests on the released files reduce to a bool or a plain count before they assert,
-so a failure prints no household id, no coordinate and no household's value.
+Tests on the released files compare through ``tests/released_data.py``: a bool or a
+plain count before each assert, and the id sets before any row is selected by id.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from lsms_library import household_rainfall as hr
 from lsms_library.countries.Uganda._ import uganda as ug
 from lsms_library.derivations import records_for
 from lsms_library.paths import countries_root
+from tests.released_data import equal_frames, names_no_household, same_ids, same_numbers
 
 WAVES = ("2009-10", "2010-11", "2011-12")
 YEAR = {"2009-10": 2009, "2010-11": 2010, "2011-12": 2011}
@@ -263,10 +264,44 @@ def test_the_key_is_registered_for_2005_06_alone():
 
 # --- the released files and the served tables --------------------------------
 
+def test_the_comparisons_name_no_household():
+    one, two = pd.Index(["secret-a", "secret-b"]), pd.Index(["secret-a", "secret-c"])
+    assert same_ids(one, one[::-1]) and not same_ids(one, two) and not same_ids(one, one[[0, 0]])
+    assert same_numbers([1, np.nan], [1, np.nan]) and not same_numbers([1], [np.nan])
+    assert not same_numbers(["secret-a"], [1]) and not same_numbers([1, 1], [1])
+
+    @names_no_household
+    def missing_label():
+        warnings.warn("secret-a")
+        pd.Series([1, 2], index=one).loc[two]
+
+    @names_no_household
+    def own_assert():
+        assert len("ab") == 3
+
+    with warnings.catch_warnings(), \
+            pytest.raises(AssertionError, match=r"^KeyError at line \d+ of the test file$") as caught:
+        warnings.simplefilter("error")
+        missing_label()
+    assert caught.value.__cause__ is None and caught.value.__context__ is None
+    with pytest.raises(AssertionError, match="3"):
+        own_assert()
+
+
 def _raw(wave, name=None):
     from lsms_library.local_tools import get_dataframe
     d = get_dataframe(str(countries_root() / "Uganda" / wave / "Data" / (name or NAME[wave])))
     return d.assign(i=d["HHID"].map(ug.format_id)).set_index("i")
+
+
+def _walked(raw, wave):
+    """The file under the ids the library serves."""
+    walk = (ll.Country("Uganda").updated_ids or {}).get(wave, {})
+    return raw.set_axis(raw.index.map(lambda x: walk.get(x, x)), axis=0)
+
+
+def _waves(table):
+    return set(table.index.get_level_values("t"))
 
 
 @pytest.fixture(scope="module")
@@ -284,6 +319,7 @@ def uganda():
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave", WAVES)
+@names_no_household
 def test_period_clock_and_search_are_what_the_labels_say(wave):
     from lsms_library.data_access import get_data_file
     with pd.io.stata.StataReader(str(get_data_file(f"Uganda/{wave}/Data/{NAME[wave]}"))) as r:
@@ -309,47 +345,40 @@ def test_period_clock_and_search_are_what_the_labels_say(wave):
     assert labels["rf_regime"].startswith("District-level assignment")
 
 
-def _same(left, right):
-    """Do two aligned series hold the same numbers, blanks included?"""
-    return bool(np.array_equal(np.asarray(left, dtype=float), np.asarray(right, dtype=float),
-                               equal_nan=True))
-
-
-def _equal_frames(left, right, **kwargs):
-    """``assert_frame_equal`` as a bool: its own message prints index entries."""
-    try:
-        pd.testing.assert_frame_equal(left, right, **kwargs)
-    except AssertionError:
-        return False
-    return True
-
-
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave", WAVES)
+@names_no_household
 def test_every_released_amount_is_served_once_and_unchanged(uganda, wave):
-    raw, served = _raw(wave), uganda("household_rainfall").xs(wave, level="t")
+    raw, table = _walked(_raw(wave), wave), uganda("household_rainfall")
+    waves = _waves(table)
+    assert wave in waves
+    served = table.xs(wave, level="t")
     households, bimodal = FILE[wave]
     counts = (len(raw), raw.index.nunique(), served.index.get_level_values("i").nunique())
     assert counts == (households,) * 3
-    # 4 rows a household, 2 more for a bimodal one; before and after id mapping
+    ids_agree = same_ids(raw.index, served.index.unique("i"))
+    assert ids_agree
+    # 4 rows a household, 2 more for a bimodal one
     rows_served, expected = len(served), 4 * households + 2 * bimodal
     assert rows_served == expected
-    walk = (ll.Country("Uganda").updated_ids or {}).get(wave, {})
-    raw.index = raw.index.map(lambda x: walk.get(x, x))
     regime = raw["rf_regime"].astype("string").str.strip().replace("", pd.NA)
-    no_regime_no_rain = _same(regime.isna(), raw["anntot_avg"].isna())
+    no_regime_no_rain = same_numbers(regime.isna(), raw["anntot_avg"].isna())
     assert no_regime_no_rain
     for s in ug.RAINFALL_RELEASES[wave][0]:
         rows = served.xs((s.period, s.window), level=("Period", "Window"))
         fields = set(rows.SourceField)
         assert fields == {s.rainfall}
+        due = raw.index[regime.eq("bimodal").fillna(False)] if s.window == SECOND else raw.index
+        ids_agree = same_ids(rows.index, due)
+        assert ids_agree, s.rainfall
         want = raw.loc[rows.index]
-        amounts = _same(rows.Rainfall, want[s.rainfall])
+        amounts = same_numbers(rows.Rainfall, want[s.rainfall])
         assert amounts, s.rainfall
         if s.start:
-            starts = _same(rows.StartDekad, want[s.start])
+            starts = same_numbers(rows.StartDekad, want[s.start])
+            assert starts, s.start
             within = bool(rows.StartDekad.dropna().between(1, 36).all())
-            assert starts and within, s.start
+            assert within, s.start
         else:
             no_start = bool(rows.StartDekad.isna().all())
             assert no_start
@@ -358,6 +387,7 @@ def test_every_released_amount_is_served_once_and_unchanged(uganda, wave):
 
 
 @pytest.mark.requires_s3
+@names_no_household
 def test_a_quarter_starts_inside_the_window_searched(uganda):
     """Nine dekads: Jan-Jun cannot start after 10, Jan-Dec or Jul-Dec after 28."""
     d = uganda("household_rainfall").dropna(subset=["StartDekad", "SearchWindow"])
@@ -368,6 +398,7 @@ def test_a_quarter_starts_inside_the_window_searched(uganda):
 
 
 @pytest.mark.requires_s3
+@names_no_household
 def test_the_rainfall_is_the_households_not_the_clusters(uganda):
     rain = uganda("household_rainfall").xs("year", level="Window")
     rain = rain[rain.index.get_level_values("Period") != "average"].Rainfall.dropna()
@@ -380,6 +411,7 @@ def test_the_rainfall_is_the_households_not_the_clusters(uganda):
 
 
 @pytest.mark.requires_s3
+@names_no_household
 def test_no_second_season_in_a_unimodal_district(uganda):
     regimes = set(uganda("household_rainfall").xs(SECOND, level="Window").RainfallRegime)
     assert regimes == {"bimodal"}
@@ -387,14 +419,21 @@ def test_no_second_season_in_a_unimodal_district(uganda):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave", WAVES)
+@names_no_household
 def test_offset_counts_reproduce_the_issue(uganda, wave):
-    d = uganda("household_geovariables").xs(wave, level="t")
+    table = uganda("household_geovariables")
+    waves = _waves(table)
+    assert wave in waves
+    d = table.xs(wave, level="t")
     counts = d.OffsetBasis.fillna("none").value_counts().to_dict()
     assert counts == dict(zip(("household", "enumeration area", "none"), OFFSETS[wave]))
-    raw = _raw(wave)
+    raw = _walked(_raw(wave), wave)
+    ids_agree = same_ids(raw.index, d.index)
+    assert ids_agree
+    raw = raw.loc[d.index]
     no_point = raw["lat_mod"].isna()
-    unlocated, flagged = int(no_point.sum()), int((d.PointStatus == "no GPS fix").sum())
-    assert unlocated == flagged
+    flagged = same_numbers(no_point, d.PointStatus == "no GPS fix")
+    assert flagged
     agree = bool((no_point == raw["nogps"].eq(1)).all())
     assert agree
     if "loc_type" in raw:                                   # 2010-11's own cross-check
@@ -405,11 +444,12 @@ def test_offset_counts_reproduce_the_issue(uganda, wave):
 
 
 @pytest.mark.requires_s3
+@names_no_household
 def test_every_household_is_in_sample_and_none_is_in_2005_06(uganda):
     sample = uganda("sample").index
     for table in ("household_rainfall", "household_geovariables"):
         d = uganda(table)
-        waves = set(d.index.get_level_values("t"))
+        waves = _waves(d)
         assert waves == set(WAVES)
         households = d.index.droplevel([n for n in d.index.names if n not in ("t", "i")]).unique()
         sampled = bool(households.reorder_levels(sample.names).isin(sample).all())
@@ -419,6 +459,7 @@ def test_every_household_is_in_sample_and_none_is_in_2005_06(uganda):
 
 
 @pytest.mark.requires_s3
+@names_no_household
 def test_the_borrowed_points_are_named(uganda):
     d = uganda("cluster_features")
     keyed = d.Derivation.fillna("").str.split("+").map(lambda k: KEY in k)
@@ -437,18 +478,22 @@ def test_the_borrowed_points_are_named(uganda):
 
 
 @pytest.mark.requires_s3
+@names_no_household
 def test_the_2005_06_file_is_a_copy_of_the_2009_10_points():
     early = _raw("2005-06", "2009_UNPS_Geovars_0910.dta")
-    late = _raw("2009-10").loc[early.index]
+    late = _raw("2009-10")
     points = ["lat_mod", "lon_mod"]
     years, sizes = set(early["year"]), (len(early), len(late))
     assert years == {2009} and sizes == (2975, 2975)
-    copied = bool(np.allclose(early[points], late[points], equal_nan=True, atol=1e-6))
+    ids_agree = same_ids(early.index, late.index)
+    assert ids_agree
+    copied = same_numbers(early[points], late.loc[early.index, points], atol=1e-6)
     assert copied
 
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("table", ["household_rainfall", "household_geovariables"])
+@names_no_household
 def test_through_feature(uganda, table):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -457,5 +502,5 @@ def test_through_feature(uganda, table):
     kept = [c for c in want.columns if want[c].notna().any()]
     columns = set(got.columns)
     assert columns == set(kept)
-    same = _equal_frames(got.sort_index()[kept], want.sort_index()[kept], check_dtype=False)
+    same = equal_frames(got.sort_index()[kept], want.sort_index()[kept], check_dtype=False)
     assert same

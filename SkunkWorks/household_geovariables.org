@@ -76,8 +76,8 @@ This changes between releases, and it matters most for AgWelfare's comparison.
 
 | release | guide says | varies within an EA |
 |---+---+---|
-| Uganda 2010-11, 2011-12 | unmodified GPS | yes (314 and 309 of 321 EAs) |
-| Uganda 2009-10 | guide not held | yes (396 of 656) |
+| Uganda 2010-11, 2011-12 | unmodified GPS | yes (more than 95% of EAs in each) |
+| Uganda 2009-10 | guide not held | yes (about 60%) |
 | Malawi 2016-17 panel | unmodified GPS | yes (102 of 102) |
 | Malawi 2016-17 cross-section | nothing found | yes (746 of 779) |
 | Malawi 2010-11, 2013-14 | description file not held | yes |
