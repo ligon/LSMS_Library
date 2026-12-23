@@ -6,6 +6,11 @@
 > design this branch builds).  Stacked on `62ab9ce84` (the follow-up head).
 > Owner: Sue (AgW Uganda owner).
 
+> **BUILT (2026-12-22).** §9's five items are built on
+> `sweep/agw-uganda-income-pointer-20261222`; its ledger,
+> `sweep-agw-uganda-income-pointer-20261222.md`, has the measurements and the
+> PR body. The block below is kept as the plan it was.
+>
 > **NEXT ACTION (pause point, 2026-12-22).** PR #2283 was APPROVED at
 > `b5a2893af` (review dispatch `6b231549`) and merges on green CI as that
 > head. The ledger commits after it (`02272a3a4`, `e76608ddb` and the
