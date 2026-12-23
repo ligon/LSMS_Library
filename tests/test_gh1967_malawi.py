@@ -236,6 +236,7 @@ def _differing(served, expected):
 
 # The served tests compare counts and plain true/false values.
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 @pytest.mark.parametrize('table,key', [('plot_features', AREA), ('people_last7days', HOURS)])
 def test_exact_native_inputs_join_every_keyed_row(table, key):
     country = ll.Country('Malawi')
@@ -273,6 +274,7 @@ def test_exact_native_inputs_join_every_keyed_row(table, key):
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_only_people_with_no_payload_leave_the_served_table():
     # The former False for an unknown age was the sole answer on 1 + 3
     # older rows. The same all-null policy already omits two 2024-25 rows.

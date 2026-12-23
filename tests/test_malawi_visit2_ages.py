@@ -109,6 +109,7 @@ def served(request):
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_every_panel_person_has_the_age_stated_first(served):
     wave, both, roster = served.wave, served.both, served.roster
     blank = both['hh_b05a'].isna().to_numpy()
@@ -125,6 +126,7 @@ def test_every_panel_person_has_the_age_stated_first(served):
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_the_residence_rule_alone_decides_who_is_counted(served):
     wave, roster, households = served.wave, served.roster, served.households
     sizes = [c for c in households if c[:2] in ('F ', 'M ')]
@@ -142,6 +144,7 @@ def test_the_residence_rule_alone_decides_who_is_counted(served):
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 def test_working_age_tests_the_age_the_roster_serves():
     country = Country('Malawi')
     wave = '2016-17'                    # 2013-14 has its own eligibility marker, hh_e02
