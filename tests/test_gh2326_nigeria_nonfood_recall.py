@@ -64,6 +64,8 @@ class _Served:
     def __init__(self, load, country=None):
         frame = load()
         if country is not None:
+            levels = list(frame.index.names)
+            assert 'country' in levels
             held = set(frame.index.get_level_values('country'))
             assert country in held
             frame = frame.xs(country, level='country')
