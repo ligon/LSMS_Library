@@ -109,6 +109,12 @@ def _native_units(rows):
 DIMENSION_RULES = ("unique", "majority")
 
 
+def _dimension_keys(joint):
+    # Joint HCD shares only explicitly matched packages across the two
+    # stages and only within currency (metrology-sales ledger §4).
+    return ("country", "good", "form", "currency" if joint else "stage")
+
+
 def _dimensions(requested, rows, admit, rule="unique", *, joint=False):
     """Choose a dimension only. This never supplies a price or a factor.
 
@@ -127,10 +133,7 @@ def _dimensions(requested, rows, admit, rule="unique", *, joint=False):
     stated = requested.u.map(dimensions).astype("string")
     positive = _numeric(rows.Quantity, "Quantity").gt(0) & _numeric(
         rows.Expenditure, "Expenditure").gt(0)
-    # Joint HCD shares only explicitly matched packages across the two
-    # stages and only within currency (metrology-sales ledger §4).
-    keys = [requested[k] for k in ("country", "good", "form")]
-    keys.append(requested.currency if joint else requested.stage)
+    keys = [requested[k] for k in _dimension_keys(joint)]
     complete = requested.notna().all(axis=1)
     votes = stated.where(admit & positive & complete)
     if rule == "unique":
@@ -549,6 +552,7 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
         if validation_quantities is not None:
             sizes = _validation_sizes(validation_quantities, food, records).mask(unchecked)
         model = Hierarchy(levels, paths, group.to_numpy(), unchecked=unchecked,
+                          dimension_keys=_dimension_keys(joint) if unit is None else None,
                           sale_gap=sale_gap, **pooling,
                           sizes=None if sizes is None else sizes.to_numpy())
         evidence_rows = pd.concat([records, names.add_prefix("geo_"), group.rename("group")],

@@ -17,13 +17,14 @@ import warnings
 
 import numpy as np
 from scipy import sparse
-from scipy.sparse.linalg import MatrixRankWarning, splu, spsolve
+from scipy.sparse.linalg import LinearOperator, MatrixRankWarning, onenormest, splu, spsolve
 from scipy.stats import median_abs_deviation
 
 from .._food_iu import explicit_unit
 from ._capeau_dercon import (
     _BLOCK, _collect, _components, _fit_components, _observation, _price_node,
 )
+from ._contract import definitions
 
 
 def _penalties(values, size):
@@ -113,8 +114,8 @@ def _solve_system(gram, rhs, order, penalties):
 
     A small residual cannot diagnose an arbitrary split between nearly
     identical columns. When a penalty contributes less than sqrt(machine
-    epsilon) of a diagonal entry, check the pivots after scaling.
-    A tiny penalty is harmless when the data identify the split.
+    epsilon) of a diagonal entry, check conditioning after scaling.
+    A tiny penalty can be harmless when the data identify the split.
     """
     n = len(penalties)
     ridge = np.asarray(penalties)
@@ -133,10 +134,11 @@ def _solve_system(gram, rhs, order, penalties):
                 raise ArithmeticError("Singular constrained unit regression") from exc
         return solution
 
-    # Normalize the variable diagonals and then the constraint rows.
-    # Otherwise a large penalty can give a multiplier a tiny pivot.
+    # Scale down large variable diagonals, then normalize constraint
+    # rows. Never scale up a penalty-only column with no data contrast.
+    # It could overwhelm the other terms in a sibling or period sum.
     scale = np.ones_like(rhs)
-    np.divide(1., np.sqrt(diagonal), out=scale[:n], where=diagonal > 0)
+    scale[:n] = 1. / np.sqrt(np.maximum(diagonal, 1.))
     if n < len(rhs):
         constraints = gram[n:, :n].multiply(scale[:n])
         scale[n:] = 1. / constraints.max(axis=1).toarray().ravel()
@@ -146,7 +148,14 @@ def _solve_system(gram, rhs, order, penalties):
         factor = splu(system, permc_spec="NATURAL")
     except RuntimeError as exc:
         raise ArithmeticError("Singular constrained regression. Check the penalties.") from exc
-    if np.any(np.abs(factor.U.diagonal()) < tol):
+    # Individually acceptable pivots can still give a nearly singular
+    # system. Estimate its one-norm condition number via the same sparse
+    # factors. One starting vector makes the check deterministic.
+    inverse = LinearOperator(system.shape, matvec=factor.solve, dtype=float,
+                             rmatvec=lambda x: factor.solve(x, trans="T"))
+    condition = sparse.linalg.norm(system, ord=1) * onenormest(inverse, t=1)
+    if (np.any(np.abs(factor.U.diagonal()) < tol)
+            or not np.isfinite(condition) or condition * tol >= 1.):
         raise ArithmeticError("Unstable constrained regression. Increase the small penalties.")
     solution[order] = factor.solve((scale * rhs)[order])
     return scale * solution
@@ -533,8 +542,8 @@ class Hierarchy:
     """Blockwise tuning and refitting, independent of the final holdout."""
 
     def __init__(self, levels, paths, groups, *, penalties, folds, criterion, loss,
-                 unchecked=None, sale_gap=None, price_penalties=None, price_criterion=None,
-                 price_loss=None, sizes=None):
+                 unchecked=None, dimension_keys=None, sale_gap=None, price_penalties=None,
+                 price_criterion=None, price_loss=None, sizes=None):
         if not isinstance(penalties, (tuple, list)) or not penalties:
             raise ValueError("Supply one or more (space, time) penalty pairs")
         if type(folds) is not int or folds < 2:
@@ -558,6 +567,8 @@ class Hierarchy:
         # Integer codes keep membership tests fast even on large panels.
         self.groups = np.unique(groups, return_inverse=True)[1]
         self.unchecked = unchecked
+        self.dimension_keys = dimension_keys
+        self.voters = None
         self.options = dict(hierarchy=levels, penalties=grid, folds=folds,
                             criterion=criterion, loss=loss, selection=[])
         if price_penalties is not None:
@@ -590,6 +601,29 @@ class Hierarchy:
                 self.gap = ([0., *space], time)
                 self.options["sale_gap"] = dict(space=space, time=time)
 
+    def index_dimension_votes(self, rows):
+        """Remember the groups that support each automatic unit assignment.
+
+        Use the same cells as _dimensions, including sales for joint fits.
+        A local unit assigned by the unique rule can lose its last voter
+        in a fold, but removing votes cannot change it to another dimension.
+        """
+        if self.dimension_keys is None or (len(self.options["penalties"]) == 1
+                                           and len(self.options.get("price_penalties", [])) <= 1):
+            return
+        stated = rows.log_value.notna() & rows.u.isin(definitions(rows.u))
+        keys = [*self.dimension_keys, "unit"]
+        self.voters = {
+            key: set(self.groups[part.index])
+            for key, part in rows.loc[stated].groupby(keys, observed=True)
+        }
+
+    def _voters(self, block):
+        if self.voters is None:
+            return None
+        key = tuple(block[k] for k in (*self.dimension_keys, "unit"))
+        return self.voters.get(key, set())
+
     def _fit_one(self, data, locations, candidate, *, price=None, targets=None):
         space = [0., *candidate["space"]]  # unpenalized country intercept
         time = candidate["time"]
@@ -600,7 +634,7 @@ class Hierarchy:
     def _buyers(self, train):
         return train[train.stage.eq("retail")] if self.joint else train
 
-    def _select(self, train, scopes, locations, *, prices=False):
+    def _select(self, train, scopes, locations, voters, *, prices=False):
         """Select units with free prices, then prices with fold-specific units."""
         prefix = "price_" if prices else ""
         criterion = self.options[prefix + "criterion"]
@@ -617,6 +651,13 @@ class Hierarchy:
             for held, check in _splits(buyers, groups, self.options["folds"], criterion,
                                        self.unchecked):
                 folds += 1
+                # The price fold's held groups cannot supply the dimension
+                # even to a nested validation fit for the unit penalties.
+                remaining = None if voters is None else voters.difference(held)
+                if remaining is not None and not remaining:
+                    if prices:
+                        unit_choices.append(0)  # no training targets, first candidate
+                    continue
                 training = train[~np.isin(self.groups[train.index], held)]
                 _, _, fitting, _, _ = _collect(training, scopes)
                 validation = _validation(buyers.iloc[check], scopes,
@@ -624,7 +665,7 @@ class Hierarchy:
                 if prices:
                     # Never let held-out buyers choose their own unit model
                     # indirectly (metrology-spatial-prices ledger §4).
-                    unit = self._select(training, scopes, locations)["selected"]
+                    unit = self._select(training, scopes, locations, remaining)["selected"]
                     unit_choices.append(unit)
                 # Changing penalties leaves the unpenalized roots and
                 # the metric links in a training fold unchanged.
@@ -662,11 +703,12 @@ class Hierarchy:
         block = {col: rows[col].iloc[0] for col in self.block}
         locations = {m: self.paths[block["country"], m] for m in rows.market.unique()}
         train = rows.dropna(subset=["log_value"])
-        selection = self._select(train, scopes, locations)
+        voters = self._voters(block)
+        selection = self._select(train, scopes, locations, voters)
         candidate = self.options["penalties"][selection["selected"]]
         price = None
         if "price_penalties" in self.options:
-            decision = self._select(train, scopes, locations, prices=True)
+            decision = self._select(train, scopes, locations, voters, prices=True)
             selection["price_selection"] = decision
             price = self.options["price_penalties"][decision["selected"]]
         fit, gap = self._fit_one(edges, locations, candidate, price=price, targets=cells)

@@ -349,6 +349,8 @@ def estimate(records, *, scopes=None, hierarchy=None, price_targets=None):
     log_value = np.log(v[admitted]) - np.log(q[admitted])
     rows["log_value"] = math.nan
     rows.loc[admitted.to_numpy(), "log_value"] = log_value.to_numpy()
+    if hierarchy is not None:
+        hierarchy.index_dimension_votes(rows)
     # Requested cells have no unit, outcome or report ID. Keep training
     # row positions unchanged for groups and external checks (ledger §4).
     if price_targets is not None:

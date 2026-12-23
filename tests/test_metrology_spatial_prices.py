@@ -206,6 +206,34 @@ def test_nested_price_and_quantity_scores_match_independent_refits():
     assert view.physical_quantity[totals.notna().to_numpy()].isna().all()
 
 
+@pytest.mark.parametrize("unit, expected", [(None, 0), ("kg", 1)])
+def test_price_fold_cannot_lend_its_dimension_vote_to_the_inner_fit(unit, expected):
+    from sklearn.model_selection import KFold
+
+    food = _food([
+        ("a", "I", 1, "kg", 1., 100.),
+        ("a", "I", 1, "basket", 1., 10.), ("a", "I", 1, "tin", 1., 10.),
+        ("a", "I", 2, "basket", 1., 10.), ("a", "I", 2, "tin", 1., 10.),
+        ("b", "I", 2, "basket", 1., 10.), ("b", "I", 2, "tin", 1., 90.),
+        ("d", "I", 3, "kg", 1., 30.),
+    ])
+    options = dict(unit=unit, country="X", currency="C", folds=2,
+                   criterion="unit_contrasts", penalties=[(None, None), (.01, None)])
+    result = Metrology.hierarchical_capeau_dercon(
+        food, price_penalties=[(None,), (1.,)], price_criterion="masked_prices", **options)
+    price = _choice(result)["price_selection"]
+    assert price["reports"] == 2
+    # Holding out d leaves one metric buyer in a. Excluding that buyer
+    # in the inner fold removes the last vote for kg unless supplied.
+    homes = np.array([1, 3])
+    for fold, (_, test) in enumerate(KFold(2, shuffle=True, random_state=0).split(homes)):
+        held = pd.Series(food.index.get_level_values("i").isin(homes[test]), index=food.index)
+        explicit = Metrology.hierarchical_capeau_dercon(food, holdout=held, **options)
+        assert price["unit_choices"][fold] == _choice(explicit)["selected"]
+        if 3 in homes[test]:
+            assert price["unit_choices"][fold] == expected
+
+
 def test_training_override_does_not_admit_flagged_bills_or_measured_totals_to_cv():
     food, totals = _weighings()
     food["Derivation"] = None

@@ -428,6 +428,23 @@ def test_joint_counts_training_only_purchases_but_never_scores_them(matched_pane
     assert result.manifest["options"]["provenance"]["admitted_by_eligible"] == 1
 
 
+@pytest.mark.parametrize("voter, unit, expected", [(1, None, 4), (3, None, 6), (1, "kg", 6)])
+def test_dimension_vote_from_sale_follows_the_household_across_periods(voter, unit, expected):
+    food = _food([("a", "I", 1, "basket", 10.), ("a", "I", 1, "tin", 10.),
+                  ("a", "I", 2, "basket", 10.), ("a", "I", 2, "tin", 10.),
+                  ("b", "I", 2, "basket", 10.), ("b", "I", 2, "tin", 90.)])
+    sales = _sales([("a", "II", voter, "kg", 100.)])
+    fit = _joint(food, sales, "separate", unit=unit, criterion="unit_contrasts",
+                 penalties=[(None, None), (.01, None)], folds=2)
+    decision = _choice(fit)
+    assert decision["reports"] == expected
+    assert decision["selected"] == (0 if expected == 4 else 1)
+    assert decision["sales"] == 1
+    # The sale can establish the dimension, never a retail price level
+    # in this example with no package shared by the two stages.
+    assert fit.prices().query("stage == 'retail'").price_status.eq("unanchored").all()
+
+
 def test_sale_cannot_link_different_forms_or_different_currency():
     food = _food([("A", "I", 1, "kg", 10.), ("A", "I", 2, "basket", 12.)])
     sales = _sales([("A", "I", 3, "kg", 100.), ("A", "I", 4, "basket", 1000.)])

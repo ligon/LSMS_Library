@@ -135,3 +135,12 @@ using a private checkout and the project's locked documentation
 dependencies. Executed the guide's purchase, spatial and joint examples.
 The ERHS, Niger and Uganda aggregate tables reproduce on the integrated
 sample with the UNPS waves fixed.
+
+For automatic dimensions, `_select` carries the remaining groups with
+stated sizes into each nested fit (§4). In the two-price example in
+`test_price_fold_cannot_lend_its_dimension_vote_to_the_inner_fit`,
+holding out market d leaves one voter for kg. In an inner fold that
+household also leaves, so it cannot support a relative comparison there.
+Both outer unit choices match explicit refits. The choice for d changes
+from candidate 0 to 1 if kg is supplied independently. Before the change
+the automatic fit chose 1 as well.

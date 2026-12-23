@@ -138,6 +138,23 @@ def test_unresolved_ridge_split_cannot_silently_change_a_prediction(reverse):
     assert _basket(fit).loc[("a", "II"), "price_equivalent"] == pytest.approx(1.)
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_weak_time_penalty_in_period_with_no_size_contrast(reverse):
+    data = _food([
+        ("a", "II", 1, "basket", 1., 1.), ("a", "I", 2, "basket", 1., 2.),
+        ("a", "III", 3, "kg", 1., 1.), ("a", "III", 4, "basket", 1., 3.),
+        ("a", "II", 5, "kg", 1., 6.),
+    ])
+    if reverse:
+        data = data.iloc[::-1]
+    # Period I has no price contrast. Its deviation is zero and the
+    # equally weighted log sizes in II and III give a size of sqrt(3/6).
+    fit = _fit(data, [(None, .1)], market="country")
+    assert fit.prices().set_index("period").at["I", "price"] == pytest.approx(np.sqrt(8))
+    with pytest.raises(ArithmeticError, match="penalt"):
+        _fit(data, [(None, 1.e-16)], market="country")
+
+
 def test_single_unit_cells_borrow_only_through_a_connected_root():
     food = _food([
         ("a", "I", 1, "kg", 1, 10), ("a", "I", 2, "basket", 1, 40),
@@ -345,6 +362,48 @@ def test_relative_package_values_without_a_metric_anchor(reverse):
     assert varying["mae"] == pytest.approx(np.log(3.) / 2. * .01 / 2.01)
     assert fit.prices().price_status.eq("unanchored").all()
     assert fit.conversions().price_equivalent.isna().all()
+
+
+def _one_voter(voter):
+    return _food([
+        ("a", "I", voter, "kg", 1., 100.),
+        ("a", "I", 1, "basket", 1., 10.), ("a", "I", 1, "tin", 1., 10.),
+        ("a", "I", 2, "basket", 1., 10.), ("a", "I", 2, "tin", 1., 10.),
+        ("b", "I", 2, "basket", 1., 10.), ("b", "I", 2, "tin", 1., 90.),
+    ])
+
+
+@pytest.mark.parametrize("unit, expected", [(None, 4), ("kg", 6)])
+def test_held_buyer_cannot_supply_the_only_dimension_vote(unit, expected):
+    data = _one_voter(1)
+    options = dict(unit=unit, criterion="unit_contrasts", folds=2)
+    grid = [(None, None), (.01, None)]
+    first = pd.Series(data.index.get_level_values("i") == 1, index=data.index)
+    refit = _fit(data, grid, holdout=first, **options)
+    assert refit.manifest["options"]["observations"] == (0 if unit is None else 4)
+    fit = _fit(data, grid, **options)
+    decision, = fit.manifest["options"]["selection"]
+    assert decision["reports"] == decision["errors"] == expected
+    assert decision["selected"] == (0 if unit is None else 1)
+    if unit is None:
+        # Only the second household is scorable. Both candidates predict
+        # the same 1:1 ratio from the first household's single market.
+        for score in decision["scores"]:
+            assert score["mae"] == pytest.approx(np.log(9.) / 4.)
+
+
+@pytest.mark.parametrize("voter, expected", [(1, 4), (3, 6)])
+def test_automatic_dimension_votes_follow_groups_across_currencies(voter, expected):
+    data = _one_voter(voter)
+    # Purchase dimensions are common across currencies. The voter in
+    # the other currency only counts if its household remains in training.
+    money = pd.Series(["D"] + ["C"] * 6, index=data.index)
+    fit = Metrology.hierarchical_capeau_dercon(
+        data, country="X", currency=money, criterion="unit_contrasts",
+        penalties=[(None, None), (.01, None)], folds=2)
+    decision, = [d for d in fit.manifest["options"]["selection"] if d["currency"] == "C"]
+    assert decision["reports"] == expected
+    assert fit.prices().query("currency == 'C'").price_status.eq("unanchored").all()
 
 
 def test_held_buyer_cannot_link_units_from_separate_unanchored_components():
