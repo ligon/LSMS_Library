@@ -8381,15 +8381,15 @@ class Country:
         try:
             source = compiler.read_bytes()
             if (hashlib.sha256(source).hexdigest()
-                    != '9d400aad9b349acc7bc2203c1a4c1319f7d642e64941f8a53eb4d5c19f9ab3c8'):
+                    != 'c5e3161e5721333c1be1af4618f9f05884d06a3e5b1be1db2b1ab5d15e33e1a8'):
                 return None
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
-                ('2010-11', 'c01b035860cf1913b7c3a5bf8546490a2b8c2f364f077c7645efd46ce8d533bc'),
-                ('2012-13', 'e64184b36e9beffb940fa261555efd5095e76da1b761bafb1ee8ff1ba9d4b43e'),
-                ('2015-16', '532aaf88b1042df0984f567f69efea44883b006f32304d69f3befb83c888040b'),
-                ('2018-19', '6d18b5a0134271b0b3dbb85422ccbead9aa01fe84e7d74110b09e890e2989d7b'),
+                ('2010-11', '2cf4546a83ac4e15dd81be0bafe982d267084c6c6b16c409a93a55226529988d'),
+                ('2012-13', '4d14ec749e740973ce1629f4e4e930a4286a45d3fc8a76cb60e1bb7e97f8baad'),
+                ('2015-16', '5cdb3e13f5b920fd535a329054d20475805cd84a174b8b1b230c2f0f4e3d57f0'),
+                ('2018-19', 'cb6c4fb0f24fbc94454b30cbf6b8d37b9e5ba14a20aee67c7e432afdd20446c2'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name

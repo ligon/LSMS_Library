@@ -3,8 +3,9 @@
 
 Wave-level scripts (each ``Nigeria/<wave>/_/nonfood_expenditures.py``) read the
 post-planting (``sect8*``) and post-harvest (``sect11*``) non-food modules and
-produce canonical long parquets with index ``[t, i, j]`` and a single column
-``Expenditure``.  ``t`` is per ROUND (``2010Q3``, ``2011Q1``, ...) -- Nigeria is
+produce canonical long parquets with index ``[t, i, j]`` and the columns
+``Expenditure`` and ``RecallWindow`` (GH #2326; NA where the documents
+conflict).  ``t`` is per ROUND (``2010Q3``, ``2011Q1``, ...) -- Nigeria is
 post-planting / post-harvest and the two rounds in each wave directory are
 never pooled (``.claude/skills/add-feature/pp-ph/SKILL.md``).  This script only
 concatenates them.
@@ -37,8 +38,8 @@ CONCAT_PHYSICAL_FOLDERS = ('2010-11', '2012-13', '2015-16', '2018-19')
 
 X = []
 for t in CONCAT_PHYSICAL_FOLDERS:
-    # Wave parquet already has canonical index [t, i, j] and the single
-    # column [Expenditure]; t is the ROUND label, not the wave directory.
+    # Wave parquet already has canonical index [t, i, j] and the columns
+    # [Expenditure, RecallWindow]; t is the ROUND label, not the wave directory.
     X.append(get_dataframe('../%s/_/nonfood_expenditures.parquet' % t))
 
 x = pd.concat(X, axis=0)

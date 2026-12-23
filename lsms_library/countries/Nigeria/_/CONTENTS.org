@@ -4523,28 +4523,96 @@ by =food_quantities.py= and =unitvalues.py=.  A commented-out
 for years looking like scaffolding for a non-food aggregation; it was pointing
 at the wrong file entirely and has been removed rather than revived.
 
-** WAITING Recall windows are POOLED, and no column records it
+** Recall windows, by round and submodule (GH #2326, 2026-12-23)
 
-The #1177 instrument review found an additional published contradiction:
-[[https://microdata.worldbank.org/catalog/3557/download/47675][W4 PP interviewer manual]], printed page 49 (PDF index 48), describes a
-"12 months reference period" while instructions on that same page say
-"PAST 6 MONTHS".  Both were visually confirmed; this does not settle the
-sub-module windows or authorize a recall-policy change.
+=RecallWindow= names the window each amount was asked over.  =Expenditure= is
+the amount reported for that window.  It is *not* annualised, so sum it only
+within one window.  NA means the documents conflict and the window is unknown;
+a =groupby('RecallWindow')= drops those rows unless =dropna=False=.
 
-=sect8a..e= and =sect11a..e= are separate sub-modules asking over *different
-recall windows* -- the wave scripts' own comments say "past 7 days" for
-=s11aq2= and "past month" for the other four, and the =s8q*= series is
-undocumented in those comments.  This table sums them into one =Expenditure=
-with no =RecallWindow=, so a Nigeria non-food total is a sum of
-incommensurable windows.
+Post-planting amounts are =s8q2= ... =s8q10=, post-harvest =s11aq2= ...
+=s11eq10=.  Each submodule is one source file with its own block of item codes,
+the same in all eight rounds:
 
-Togo carries =RecallWindow= for exactly this reason, and the canonical schema
-in =lsms_library/data_info.yml= declares it =optional: true= so Nigeria can
-adopt it without a migration.  Doing so needs the instrument read sub-module by
-sub-module -- not a guess from the comments, which are visibly copy-pasted.
-*Out of scope for #817, which was about the table's shape.*  Recorded here so
-the next person does not read the absence of the column as evidence the windows
-agree.
+| submodule | item codes | asks about                         | 2010Q3    | 2011Q1    | 2012Q3    | 2013Q1    | 2015Q3    | 2016Q1    | 2018Q3    | 2019Q1    |
+|-----------+------------+------------------------------------+-----------+-----------+-----------+-----------+-----------+-----------+-----------+-----------|
+| a (1)     | 101-105    | purchases                          | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    |
+| b (2)     | 301-330    | purchases                          | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   |
+| c (3)     | 401-441    | purchases                          | 6 months  | 6 months  | 6 months  | *unknown* | 6 months  | 6 months  | *unknown* | 6 months  |
+| d (4)     | 501-517    | purchases                          | 12 months | 12 months | 12 months | *unknown* | not asked | 12 months | not asked | 12 months |
+| e (5)     | 518-519    | value consumed, bought or gathered | 12 months | 12 months | 12 months | 12 months | not asked | 12 months | not asked | not asked |
+
+Codes 105 (2018-19), 330 and 431-441 (2015-16 on) were added later.
+
+*Which submodule a row came from.*  No column is needed: in every round each
+=nonfood_items.json= label has exactly one item code, hence one submodule
+(recounted from the raw files: no shared label, no household-item reported
+twice).  So no served amount pools two windows.  The wave scripts assert one
+window per =(t, j)=.
+
+*Sources.*  Questionnaires are the PDFs in each wave's =Documentation/=; pages
+are PDF pages.  Every one prints the filter question as "Over the past 7 days
+...", "Over the past 30 days ...", "Over the past 6 months ..." ("six months"
+in 2010Q3) and, where fielded, "Over the past 12 months ..." ("past one year
+(twelve months)" in 2010Q3) and, for 518-519, "Over the past one year did the
+household gather, purchase, or pay for any [...]?" under the heading "12 MONTHS
+RECALL" ("12 MONTH RECALL" in 2016Q1).  The 30-day block is headed "ONE MONTH
+RECALL" until 2016Q1 and "30 DAYS RECALL" in 2018-19; the served value is the
+question's wording.
+
+| round  | questionnaire                                | pages | interviewer manual (microdata.worldbank.org/catalog/...) | page |
+|--------+----------------------------------------------+-------+----------------------------------------------------------+------|
+| 2010Q3 | =Panel_Household_Questionnaire_FINAL.pdf=    | 39-40 | =1002/download/48234=                                    | 68   |
+| 2011Q1 | =GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf= | 64-65 | =1002/download/48235=                                    | 102  |
+| 2012Q3 | =GHS_Panel_PP_Household.pdf=                 | 62-63 | =1952/download/48249=                                    | 66   |
+| 2013Q1 | =W2_PH_HH_Questionnaire.pdf=                 | 69-70 | =1952/download/48248=                                    | 85   |
+| 2015Q3 | =PP_W3_Household_Quest.pdf=                  | 40-41 | =2734/download/46023=                                    | 62   |
+| 2016Q1 | =PH_W3_Household_Quest.pdf=                  | 55-57 | =2734/download/46025=                                    | 75   |
+| 2018Q3 | =pp_w4_household_quest.pdf=                  | 36-37 | =3557/download/47675=                                    | 49   |
+| 2019Q1 | =ph_w4_household_quest.pdf=                  | 54-56 | =3557/download/47677=                                    | 67   |
+
+The rule: a window is served where the questionnaire, the interviewer manual
+and the released variable labels do not contradict each other.  The survey
+reports and basic information documents describe constructed aggregates, not the
+question asked, and are not used.
+
+*** WAITING Two windows are unknown because the documents conflict
+
+- *2018Q3, items 401-441*: 35,942 rows, 52% of the round's rows and 71% of its
+  reported spending.  The W4 post-planting manual says, on page 49, that
+  infrequently bought items have "a 12 months reference period" and, further
+  down, that the periods are "PAST 7 DAYS, PAST 30 DAYS, and PAST 6 MONTHS".
+  The questionnaire (page 37), the variable labels of =s8q5= and =s8q6=, and
+  the World Bank's own consumption script (=3557/download/351063=, which scales
+  =s8q6= by 12/6) all say 6 months.
+- *2013Q1, items 401-430 and 501-517*: 24,055 and 1,353 rows, together 47% of
+  the round's rows and 74% of its reported spending.  The questionnaire (page
+  70), the manual and the file labels say 6 and 12 months.  The released labels
+  of the filter questions =s11cq5= and =s11dq7= say "SINCE THE LAST INTERVIEW",
+  that is, since the post-planting visit.
+
+(The spending shares are of raw reported amounts, whose windows differ.)
+Settling either is a maintainer's decision: one entry in that wave script's
+=RECALL_WINDOWS=, and the script digests pinned in
+=Country._nigeria_w5_nonfood_answer=.
+
+*** Read before comparing or adding rounds
+
+- The two visits of a wave overlap: a 12-month window at post-harvest covers
+  the post-planting visit too.  Do not add a household's two rounds.
+- 2015Q3 and 2018Q3 have no 12-month submodule, so a round total is not
+  comparable with the other rounds.  From 2015-16, bed sheets, curtains and
+  carpets also appear in the 6-month block (436, 438, 439), beside the 12-month
+  =Carpets, drapes= and =Linens= (501, 502).
+- For 518-519 (poles, thatch) the amount is the estimated value consumed,
+  gathered or bought, not a purchase.
+- The 2011Q1 variable labels of =s11aq1= and =s11aq2= are swapped; =s11aq2=
+  holds the amounts (=s11aq1= is coded 1/2).
+- The 2010-11 files list only the items the household reported; later files
+  list every item asked, with its yes or no.
+- The W4 post-harvest manual counts "three sub sections" and does not mention
+  the 12-month one (501-517), which the questionnaire (page 56) and the variable
+  labels do.  An omission, not a competing window: served as 12 months.
 
 ** Stock coverage and a W5-only request (GH #1288)
 
@@ -4559,7 +4627,7 @@ The shortcut does not write a cache, stamp coverage or determine whether nonfood
 
 The explicit =make= backend still uses its normal builder and cache-verification route.
 A generated warm check with a valid managed nonfood artifact returned the same empty schema for both W5 visits without rereading nonfood inputs, but rebuilt Sample for all ten logical visits.
-The all-visit Sample rule and the unresolved pooled recall above are unchanged.
+The all-visit Sample rule is unchanged.
 See [[https://github.com/ligon/LSMS_Library/issues/1288][#1288]] for the generated checks and the scope of that evidence.
 
 ** =demands.org= describes the PRE-canonical shape and does not run

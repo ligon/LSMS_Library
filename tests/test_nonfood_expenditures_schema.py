@@ -103,8 +103,8 @@ def test_canonical_schema_exists():
     assert cols['Expenditure'].get('monetary') is True
     assert cols['Expenditure'].get('type') == 'float'
     # RecallWindow is optional: a survey with one window has nothing to
-    # disambiguate.  It must NOT become required -- that would break Uganda
-    # and Nigeria, whose modules do not record it.
+    # disambiguate.  It must NOT become required -- that would break Uganda,
+    # which does not record it, and Nigeria, where some are unknown (GH #2326).
     assert cols['RecallWindow'].get('optional') is True
     assert not cols['RecallWindow'].get('required')
 
