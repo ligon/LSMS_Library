@@ -31,7 +31,14 @@ Cold builds, one private root per arm: development `ae2415eb1` against `c9332c12
 - `people_last7days`: 271,833 to 272,093 rows, all in 2016-17. `working_age` was missing for 674 people and is True for all of them; 260 people return, 213 False and 47 True,
   with no other answer. Nothing else moves.
 - Hash probe: 27 of 576 country tables and 162 of 2,415 wave tables, all Malawi; 0 of 49 build and 0 of 38 import fingerprints.
-- @@MORE@@
+- The roster, `household_characteristics` and `people_last7days` are the same built cold, from development's cache, and with `LSMS_BUILD_BACKEND=make`; and
+  each of the two waves requested alone equals its slice.
+- Mutants, 15, each failing a test: Visit 2 preferred, Visit 2 only, never filled, a blank Visit 2 served as 0, no check for an empty column, the helper column left in, months for
+  years (each wave), a birth year for an age, the hook unwired (each wave), `working_age` on Visit 1 only, on months, ignoring its argument, or accepting a missing column.
+- Tests: 201 files (every one that names Malawi, and the schema, age, residence and shard files): 8,050 passed, 2 failed. One is `test_gh1190_selected_farm_carrier.py`, which
+  compares `malawi.py` with a frozen copy; the two new functions and the new keyword are now named there. The other, in `test_gh1228_malawi_cowpea_label.py`, met a wave parquet
+  that another worker had built, and passes alone.
+- `.github/pr_data_shards.json`: no entry. The served tests carry the `requires_s3` mark, which is settled at collection.
 
 ## §5 For PR #2330
 Its counts for Malawi go from 1,133 people to 107 (2004-05 106, 2024-25 1): in all 21,977 people, 11,346 households, 56 rounds, 189 households not served.
