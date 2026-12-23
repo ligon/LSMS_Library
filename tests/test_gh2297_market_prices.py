@@ -12,7 +12,7 @@ import pytest
 import lsms_library as ll
 from lsms_library import quantity_audit
 from lsms_library.currency import _monetary_columns
-from lsms_library.local_tools import get_dataframe
+from lsms_library.local_tools import df_from_orgfile, get_dataframe
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
@@ -153,13 +153,15 @@ class TestDelivered:
             return both.dropna().drop_duplicates().set_index('c')['l'].to_dict()
         path = str(countries_root() / 'Mali' / '2021-22' / 'Data' / 's07b_me_mli2021.dta')
         food = get_dataframe(path), get_dataframe(path, convert_categoricals=False)
-        for var, theirs, table, last in (
-                ('produitID', 's07bq01', wave_module.PRIX_FOOD_SPELLINGS, (1, 165)),
-                ('unite', 's07bq03b', wave_module.PRIX_UNIT_SPELLINGS, (100, 999))):
+        org = str(countries_root() / 'Mali' / '_' / 'categorical_mapping.org')
+        foods = df_from_orgfile(org, name='harmonize_food').set_index('Code')['Preferred Label']
+        for var, theirs, table, last, served_as in (
+                ('produitID', 's07bq01', wave_module.PRIX_FOOD_SPELLINGS, (1, 165), foods.get),
+                ('unite', 's07bq03b', wave_module.PRIX_UNIT_SPELLINGS, (100, 999), str)):
             mine, house = pairs(*source, var), pairs(*food, theirs)
             for code, label in mine.items():
                 if last[0] <= code <= last[1] and code in house:
-                    assert table.get(int(code), label) == house[code], (var, code)
+                    assert served_as(table.get(int(code), label)) == served_as(house[code]), (var, code)
 
     def test_labels(self, served):
         df = served[0].reset_index()
@@ -189,10 +191,11 @@ class TestDelivered:
         assert df['Price'].max() == 40_000_000
 
     def test_wave_and_feature(self, served):
-        """The wave method names the item level `j` too, not map_index's legacy `i`."""
+        """`Country[wave]` still names the item level `i`: map_index's rename for tables
+        with neither `i` nor `v`, undone on the Country path only (ledger 2297 section 6)."""
         df = served[0]
         wave = ll.Country('Mali')['2021-22'].market_prices()
-        assert list(wave.index.names) == INDEX and len(wave) == len(df)
+        assert list(wave.index.names) == [{'j': 'i'}.get(n, n) for n in INDEX] and len(wave) == len(df)
         feat = ll.Feature('market_prices')(['Mali'])
         assert list(feat.index.names) == ['country', *INDEX, 'currency']
         flat = feat.droplevel(['country', 'currency'])

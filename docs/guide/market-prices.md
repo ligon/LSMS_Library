@@ -55,6 +55,9 @@ survey releases a new file.
 match them. Everything else keeps the file's label, including non-food goods,
 services and rent.
 
+`Country('Mali')['2021-22'].market_prices()`, the single-wave form, names the
+item level `i` instead of `j`. Use `Country('Mali').market_prices()`.
+
 ## Before you use Mali's prices
 
 - **`Gramme` does not mean a price per gram.** 82,814 rows record a quantity of

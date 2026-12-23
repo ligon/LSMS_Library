@@ -6651,7 +6651,8 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   semolina at 1,000 =Gramme=, with a median price of 750 FCFA; the semolina rows at 1 =Gramme=
   have a median of 875.  Served as =Quantity=.
 - *Item labels.*  Codes 1-165 are section 7B's, with 17 labels spelled differently
-  (=mapping.py:PRIX_FOOD_SPELLINGS=; one more differs by a space).  Four foods are not in 7B and keep
+  (16 in =mapping.py:PRIX_FOOD_SPELLINGS=; "Caramel ..." differs by a full stop, which
+  =harmonize_food= already holds).  Four foods are not in 7B and keep
   the file's label: crabs, fresh shrimp, dried shrimp, ground ginger (2,419 rows).  Every other food
   row (134,629) has a =j= that =food_acquired= serves in this wave.  Ten =j= fold two or more codes;
   =SourceProductCode= separates them.  128 non-food items (38,304 rows) keep the file's label.
