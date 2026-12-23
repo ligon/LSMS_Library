@@ -109,7 +109,8 @@ amounts from 2018-19 on can include payment in kind, and earlier ones may not.
 
 ### Large amounts
 
-Amounts are served as recorded, however large. A few carry much of the total for taxes and
+Amounts are served as recorded, however large. 117 amounts are 97, 98 or 99, and two more in
+2015-16 look like codes, but no document calls them missing-value codes. A few carry much of the total for taxes and
 levies in 2011-12 and 2013-14, and for kerosene in 2011-12. Check for them before you use a
 total or a mean.
 

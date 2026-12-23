@@ -6416,9 +6416,8 @@ included.  Hook: =_/ethiopia_nonfood.py=.  User guide: =docs/guide/nonfood-expen
   rows 1,275, 1,439, 359, 512 and 448.  The W3 form's added words are the only change found
   in the documents, and W4 drops them again.  Do not read the fall as spending.
 - *Payment in kind.*  The year list's amount question adds "(Estimate the cash value if
-  payment is made in kind)" in W4 and W5.  The month list never does.  The W1 and W3
-  manuals say "Only birr expenditures are recorded", and so does the W5 manual, against
-  its own form.  No W2 or W4 manual is held.
+  payment is made in kind)" in W4 and W5.  The month list never does.  The
+  manuals held (W1, W3 and W5) do not mention payment in kind for this section.
 - *Asked and not released:* W4 year items 12 and 13 (community development; social and
   political activities) and W5 month item 13 (house rent).  The forms print them and the
   files' value labels name them, but no line carries those codes.  Taxes left the list in
@@ -6460,8 +6459,8 @@ recorded.  An NA amount is NOT evidence of a purchase:
   serves the answer too; here nothing marks these rows.
 - The files hold 35 recorded zeros, 31 served.  The other 4 (W2) are beside a No, and a No
   has no row.
-- Amounts of 97, 98 and 99 occur among ordinary amounts in every wave (117 in all).  No
-  label names them, so =_/missing_codes.yml= has no entry.
+- Amounts of 97, 98 and 99 occur among ordinary amounts in every wave (117 in all), and
+  W3 has two more amounts that look like codes.  No label names them, so =_/missing_codes.yml= has no entry.
 - Very large amounts are served as recorded.  A few of them carry much of the total for
   taxes and levies in W1 and W2, and for kerosene in W1.
 
