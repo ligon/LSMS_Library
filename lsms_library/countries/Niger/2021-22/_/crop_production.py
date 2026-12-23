@@ -32,12 +32,20 @@ unit) can carry several lines (846 key groups, 1,856 rows), and the state
 separates only a minority of them (1,856 -> 1,817), so ``production_obs`` is the
 CONSTRUCTED ``row:<source_fingerprint>:<n>`` -- the zero-based row of the held
 s16c release, taken before any filter (GH #1360).
+
+GH #2203: a line answering s16cq11 ("finished?") Non with a recorded s16cq16a is a
+harvest so far, not the season's, and carries ``Niger::crop_production::harvest-to-date``
+on Quantity and its kilograms (``ehcvm.stamp_harvest_to_date``; Mali's #1437 key).  The
+answer is attached after the shared tail through the line's production_obs token, so
+niger.py is not edited; a Farm-level row answers no line and carries no key.  Code 3,
+"Récolte nulle", is not Non: its 8 positive quantities are served as recorded, unkeyed.
 """
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library.ehcvm import stamp_harvest_to_date
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
                    _crop_conditions, _crop_sold_conditions,
@@ -48,6 +56,9 @@ from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
 
 
 crop_map, unit_map = _crop_maps()
+# The registry key of an unfinished harvest (Niger/_/derivations.yml); its inputs callable
+# is Niger/2018-19/_/mapping.py:inputs_harvest_to_date, which names this wave's gate.
+HARVEST_TO_DATE_KEY = 'Niger::crop_production::harvest-to-date'
 
 # --- plot-crop harvest (s16c) -------------------------------------------
 src = get_dataframe('../Data/s16c_me_ner2021.dta', convert_categoricals=True)
@@ -60,12 +71,22 @@ parcel = srcn['s16cq03'].apply(format_id)
 plot = field.astype(str) + '_' + parcel.astype(str)
 intercropped = src['s16cq07'].map({'Association de cultures': True, 'Pure': False})
 
+# Zero-based row of the held release, before any filter (GH #1360).
+observations = _crop_row_observations(len(srcn), '../Data/s16c_me_ner2021.dta',
+                                      script_path=__file__)
+# GH #2203: s16cq11 is this wave's "finished?" gate (2018-19 asks it at s16cq10).  By
+# label, bound here to code 2, and keyed by the line's own token.
+finished = src['s16cq11'].astype('string').str.strip()
+assert (finished.eq('Non').fillna(False).to_numpy(dtype=bool)
+        == pd.to_numeric(srcn['s16cq11'], errors='coerce').eq(2).to_numpy(dtype=bool)).all(), \
+    'crop_production 2021-22: s16cq11 Non is not code 2'
+assert observations.is_unique, 'crop_production 2021-22: a repeated row token'
+finished_by_line = pd.Series(finished.to_numpy(), index=observations.to_numpy())
+
 df = pd.DataFrame({
     'i':            hh.values,
     'plot_id':         plot.values,
-    # Zero-based row of the held release, before any filter (GH #1360).
-    'production_obs': _crop_row_observations(
-        len(srcn), '../Data/s16c_me_ner2021.dta', script_path=__file__).values,
+    'production_obs': observations.values,
     'crop':         _crop_labels(srcn['s16cq04'], src['s16cq04'], crop_map).values,
     'u':            _unit_labels(src['s16cq16b'], unit_map).values,
     # By code: the 2018-19 code list is different, see categorical_mapping.org.
@@ -159,6 +180,8 @@ df = _finish_crop_production(df, '2021-22')
 df['Derivation'] = stamp_survey_kg_estimate(df)
 df['Derivation'] = stamp_hh_crop_sale(df)
 df['Derivation'] = stamp_sold_kg_estimate(df)
+df['finished'] = df.index.get_level_values('production_obs').map(finished_by_line).to_numpy()
+df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY).drop(columns='finished')
 
 assert df.index.is_unique, 'crop_production 2021-22 repeats a native harvest line'
 # Conservation: the records' sums, on one row each.

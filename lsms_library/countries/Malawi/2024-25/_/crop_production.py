@@ -15,7 +15,7 @@ sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
                     _crop_2024_perennial_pieces, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
-                    assemble_crop_production)
+                    assemble_crop_production, p_condition_labels)
 
 
 WAVE = '2024-25'
@@ -105,7 +105,10 @@ def build_crop_production():
     pn_p = get_dataframe('../Data/Panel/ag_mod_p_24.dta', convert_categoricals=False)
     xs_q = get_dataframe('../Data/Cross_Sectional/ag_mod_q.dta', convert_categoricals=False)
     pn_q = get_dataframe('../Data/Panel/ag_mod_q_24.dta', convert_categoricals=False)
-    tree_harvest, tree_sales, _ = _crop_2024_perennial_pieces(xs_p, pn_p, xs_q, pn_q, covers)
+    tree_harvest, tree_sales, _ = _crop_2024_perennial_pieces(
+        xs_p, pn_p, xs_q, pn_q, covers,
+        (p_condition_labels('../Data/Cross_Sectional/ag_mod_p.dta'),
+         p_condition_labels('../Data/Panel/ag_mod_p_24.dta')))
     if any(not piece.empty for piece in [*tree_harvest, *tree_sales]):
         tree = assemble_crop_production(WAVE, tree_harvest, tree_sales,
                                         attach_other_unit_sales=False,

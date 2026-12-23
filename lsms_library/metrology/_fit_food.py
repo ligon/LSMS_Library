@@ -438,8 +438,8 @@ def _admission(src, held, *, sale, validate_non_donors):
     supplied = c.eligible.to_numpy(dtype=bool) if "eligible" in c else None
     if sale:
         from ._fit_sales import _provenance as sale_provenance
-        untrained, provenance = sale_provenance(src.rows, held, candidate, supplied)
-        unchecked = untrained
+        untrained, unchecked, provenance = sale_provenance(
+            src.rows, held, candidate, supplied, validate_non_donors)
     else:
         purchased = c.transaction.to_numpy(dtype=bool, na_value=False)
         untrained, unchecked, provenance = _provenance(
@@ -488,7 +488,8 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
         validate_non_donors=validate_non_donors)
     if joint:
         sale_admit, sale_unchecked, sale_provenance = _admission(
-            seller, held.iloc[len(rows):].to_numpy(), sale=True, validate_non_donors=False)
+            seller, held.iloc[len(rows):].to_numpy(), sale=True,
+            validate_non_donors=validate_non_donors)
         if sale_provenance is not None:
             sale_info["provenance"] = sale_provenance
         admit = np.concatenate([admit, sale_admit])

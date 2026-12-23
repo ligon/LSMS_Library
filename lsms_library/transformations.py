@@ -6714,8 +6714,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         the reported-factor screen keeps its flat 250 kg); and, on a cart,
         above :data:`PRICE_IMPLIED_CART_MAX_KG` (682 kg,
         ``refused_above_cart_max``, ruling 2026-12-21).  Every refused row
-        stays ``none``.  Off (the default), this layer serves nothing, adds no
-        column and counts 0.
+        stays ``none``.  Both lists are per country: a row's country is its
+        ``country`` level or column, else ``attrs['country']``.  On a frame
+        that names no country, every country's catch-all is refused, and no
+        unit is exempt, so carts and granaries are capped at 250 kg again
+        (Malawi 25,030 rows served instead of 27,440, Mali 630 instead of
+        993); the record's ``uncapped`` text still names the per-country
+        exemption, and its ``uncapped_served`` is 0.  Off (the default), this
+        layer serves nothing, adds no column and counts 0.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.
@@ -9500,8 +9506,12 @@ def farm_size(plot_features, *, area_col='Area'):
 def nb_plots(plot_features):
     """Number of plots per household (WB ``nb_plots``).
 
-    MECHANICAL reduction (GAP 6 below-the-line).  Counts ``plot_features``
-    rows per household.
+    MECHANICAL reduction (GAP 6 below-the-line).  Counts the distinct
+    ``plot_id`` (or ``plot``) values per household and wave, so a plot
+    described once per season (Tanzania's ``season`` level, GH #2097) counts
+    once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
+    still counted once, as each such row was before; without a plot level
+    the count is of rows.
 
     Parameters
     ----------
@@ -9521,10 +9531,19 @@ def nb_plots(plot_features):
     countries populate ``nb_plots`` directly.
     """
     df = plot_features
-    group_by = [n for n in ['t', 'i'] if n in (df.index.names or [])]
+    names = list(df.index.names or [])
+    group_by = [n for n in ['t', 'i'] if n in names]
     if not group_by:
         raise ValueError("plot_features must have 't' and/or 'i' levels")
-    count = df.groupby(group_by).size()
+    plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    if plot is None:
+        count = df.groupby(group_by).size()
+    else:
+        keys = df.index.to_frame(index=False)[group_by + [plot]]
+        unkeyed = keys[plot].isna()
+        count = keys[~unkeyed].drop_duplicates().groupby(group_by).size()
+        if unkeyed.any():
+            count = count.add(keys[unkeyed].groupby(group_by).size(), fill_value=0).astype('int64')
     return count.to_frame('Nb_plots').sort_index()
 
 

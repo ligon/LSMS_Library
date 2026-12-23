@@ -251,7 +251,9 @@ Data Scheme:
     # the tree-sale-window identity derivation; see CONTENTS.org and
     # https://github.com/ligon/LSMS_Library/pull/1272#issuecomment-6375506358.
     # Original raw answers remain available through derivation_inputs.
-    # Baseline tree999999 mask remains; no999998 or field-value mask added.
+    # Baseline tree 999999 mask remains.  Since GH #2161 (ruling 2026-12-21)
+    # the tree value's 999998 (s3bq14) and the field value's 999999 (s3aq24)
+    # are decoded upstream, tier B (_/missing_codes.yml).
     #
     # 2017-18 UNRECORDED SALES ARE NA (ruling 2026-10-23): 0 only where
     # s7gq20 == 'Non'.  The Leger questionnaire asks 7G.20 (sold?) but not
@@ -416,8 +418,21 @@ Data Scheme:
     # Purchased / Quantity_purchased come from the household input-purchase
     # roster (s2d / s7b, HH grain) for fertilizers, and from the seed module's
     # paid-for question (s11cq12) in 2017-18; organic-fertilizer Purchased is
-    # also derivable from the plot-level acquisition mode ('Achat').  Improved
-    # is set on seed rows (s1eq04 / s11cq10).
+    # also derivable from the plot-level acquisition mode ('Achat').  The
+    # roster's Purchased is its PURCHASE question (s2dq08 / s7bq08, "A acheté"),
+    # asked only of a type the household used (s2dq02 / s7bq02, "A utilisé");
+    # it read the use question until GH #2214 (ruling 2026-12-22).  2017-18's
+    # s7b is served once, on its own plot_id='Farm-level' row per (i, input),
+    # never on plot rows (GH #2214, ruling P8 2026-12-21), a recorded "did not
+    # buy" included where some plot records a positive quantity of the input
+    # (rulings 2026-12-21 / 2026-12-22, Purchased False: used, not bought, as
+    # in 2018-19 / 2021-22).  2014-15's s2d is served the same way since ruling
+    # (c), 2026-12-22, its missing-value codes blanked on each line before the
+    # sum (decoded at the read, tier B, _/missing_codes.yml; ruling 2); until
+    # then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
+    # is unanswered on every line but records a positive quantity bought is
+    # served as bought (ruling 2026-12-22).
+    # Improved is set on seed rows (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
@@ -451,8 +466,23 @@ Data Scheme:
     # EHCVM s16b Applied is the per-type Oui answer; EACI and the 2018-19 s16a
     # parcel rows keep the group-only interpretation above. Improved is NA in
     # s16b and s16a and remains REQUIRED/loud.
+    # The purchase unit.  EHCVM s16b rows: s16bq09b as recorded (not through the
+    # u table).  2014-15 Farm-level rows: s2dq09b, the one unit the pair's lines
+    # with an amount agree on (GH #2214, ruling (c) 2026-12-22), through Mali's
+    # u table, in the plot u spellings (Kg, Charretée, ...; ruling 3,
+    # 2026-12-22).  2017-18's s7bq09b is not served.
     Unit_purchased:
       type: str
+      optional: true
+    # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
+    # column): 2017-18 seed rows, s11cq13 "Montant payé pour ces semences", and
+    # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8);
+    # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,998 / 999,999
+    # decoded per line at the read (tier B; rulings (c) and 2, 2026-12-22;
+    # 999,998 since the round-3 review of PR #2260, R1).
+    # Served as recorded; monetary (`currency._DEFAULT_MONETARY`).
+    Value_purchased:
+      type: float
       optional: true
     Received_as_gift:
       type: bool
@@ -470,6 +500,30 @@ Data Scheme:
       type: int
       optional: true
     materialize: make
+  farm_participation:
+    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household and screen question.  2021-22 only, and only
+    # 16A.00 (crops / campaign / plot-roster), from the s16a parcel roster;
+    # 17.00 is not released (ruling 11) and the wave holds no s18_1.
+    # 2014-15, 2017-18 and 2018-19 are stage 2.  Built on the YAML path
+    # (ruling Q10 (d), 2026-12-22): 2021-22/_/data_info.yml reads the cover
+    # and s16a, and 2021-22/_/mapping.py:farm_participation calls the shared
+    # builder lsms_library/farm_participation.py.  No `materialize: make`, so
+    # the Makefile and its reviewed digest pins are untouched.  Reviewed spine
+    # counts: _/farm_participation_spine.json.  `v` is joined from sample().
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
   livestock:
     # Item-level animal roster, GAP 4 (parity loop).  One row per
     # (t, i, animal): the REPORTED counts the survey records, NOT the WB

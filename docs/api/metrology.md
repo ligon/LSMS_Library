@@ -43,12 +43,14 @@ Index `sale_targets` identically to `sales`, including row order.
 | `good`, `form`, `u` | Required. Assign the food item label, comparable form and native package explicitly. A missing match excludes the row. The mapping cannot change a stated size or assign a metric definition to an unknown package. |
 | `period` | Required if the food period is a Series. Otherwise defaults to the supplied common period or the wave. |
 | `unit` | Required only when the food unit is a Series. With scalar `unit` both use that dimension. With `unit=None` infer the dimension of local packages from unambiguous eligible stated sizes across both roles within country, good, form and currency. |
-| `eligible`, `holdout` | Optional nonmissing booleans. The first replaces the crop donor screen as in sale-only CD. A holdout on either side, even on an unsold harvest, excludes the whole dependency group before tuning. |
+| `eligible`, `holdout` | Optional nonmissing booleans. The first replaces the crop donor screen for training only. A holdout on either side, even on an unsold harvest, excludes the whole dependency group before tuning. |
 | `group` | Required only with custom food `groups`. Use the same global labels. The default groups by country and household across waves. |
 
 Inspect `manifest["options"]["sale_reports"]` for sale counts, unit
-sources, incomplete keys and sale provenance when available. The food
-arguments `eligible` and `validate_non_donors` apply only to purchases.
+sources, incomplete keys and sale provenance when available. The argument
+`eligible` controls purchase training, independently of `sale_targets.eligible`.
+The flag `validate_non_donors=True` admits flagged reports from either
+role for holdout checks. Only purchases contribute to tuning.
 Joint fits match whole numeric identifiers across integer and floating
 columns. Text labels retain their spelling. Use consistent identifier
 types in both sources or give explicit dependency groups.
