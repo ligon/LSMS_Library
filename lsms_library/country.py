@@ -11991,7 +11991,7 @@ class Country:
                             if age_cuts is not None:
                                 rc_kwargs['age_cuts'] = tuple(age_cuts)
                             derived = roster_to_characteristics(
-                                roster, on_members=collect_unknown_ages(ages, self.name),
+                                roster, on_members=collect_unknown_ages(ages),
                                 **rc_kwargs)
                     except (FileNotFoundError, KeyError, ValueError, RuntimeError) as exc:
                         # GH #1532: a named class is never a failed build.
@@ -12392,7 +12392,9 @@ class Country:
                     "``log HSize``.  ``attrs['unknown_age_members']`` counts them by\n"
                     "country and wave, an ``UnknownAgeWarning`` says so, and\n"
                     ":func:`lsms_library.unknown_age_audit.unknown_age_reports` lists\n"
-                    "the households (fatal under ``LSMS_AGE_STRICT=1``).  GH #2023.\n"
+                    "the households (fatal under ``LSMS_AGE_STRICT=1``).  A member\n"
+                    "with an age and no sex is left out too, and is not counted\n"
+                    "there.  GH #2023.\n"
                 )
             if is_monetary_table(name, self.name):
                 doc_parts.append(

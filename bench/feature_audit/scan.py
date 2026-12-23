@@ -610,6 +610,13 @@ def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
             )
     for cls, check, severity, expected, detail in _DISCLOSURE_WARNING_TAXONOMY:
         if issubclass(category, cls):
+            if _AUDIT_FAILED_MARKER in msg:     # not a disclosure: nothing was counted
+                return Finding(
+                    phase=phase, feature=feature, country=who, check=check,
+                    status="warn", kwargs=dict(kwargs), severity=severity,
+                    expected=False, metrics={"audit_failed": True},
+                    detail="The count this check reports could not run; nothing is "
+                           "known about it here. Inspect the local warning.")
             return Finding(
                 phase=phase, feature=feature, country=who, check=check,
                 status="warn", kwargs=dict(kwargs), severity=severity,

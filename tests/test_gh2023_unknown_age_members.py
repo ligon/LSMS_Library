@@ -136,11 +136,87 @@ def test_the_other_levers_do_not_reach_it(served, monkeypatch):
     assert len(caught) == 1
 
 
+PRIVATE = "household-77-private"
+
+
+def _broken(members):
+    raise KeyError(PRIVATE)
+
+
 def test_a_count_that_cannot_be_made_says_so_and_does_not_break_the_read(
         served, monkeypatch):
-    def broken(members):
-        raise KeyError("no such level")
-    monkeypatch.setattr(U, "count_unknown_ages", broken)
+    monkeypatch.setattr(U, "count_unknown_ages", _broken)
     hc, caught = _call(lambda: ll.Country("Niger").household_characteristics(waves=WAVES))
-    assert len(hc) == 3 and KEY not in hc.attrs
-    assert "could not run" in str(caught[0].message)
+    assert len(hc) == 3 and KEY not in hc.attrs and U.unknown_age_reports() == []
+    [warned] = caught
+    assert "could not run (KeyError)" in str(warned.message)
+    assert PRIVATE not in str(warned.message)
+
+
+def test_the_lever_refuses_a_table_whose_count_could_not_run(served, monkeypatch):
+    monkeypatch.setattr(U, "count_unknown_ages", _broken)
+    monkeypatch.setenv("LSMS_AGE_STRICT", "1")
+    with pytest.raises(U.UnknownAgeError, match="could not run") as refused:
+        _call(lambda: ll.Country("Niger").household_characteristics(waves=WAVES))
+    assert PRIVATE not in str(refused.value)
+    assert isinstance(refused.value.__cause__, KeyError)
+    # Nobody is left out for want of an age here, but nobody could check.
+    with pytest.raises(U.UnknownAgeError, match="could not run"):
+        _call(lambda: ll.Country("Niger").household_characteristics(waves=["2018-19"]))
+
+
+def test_the_harness_marks_a_failed_count_as_failed_not_expected(served, monkeypatch):
+    from bench.feature_audit import scan
+    call = lambda: ll.Country("Niger").household_characteristics(waves=WAVES)
+    find = lambda caught: scan._warnings_to_findings(
+        "1a-sanity", "household_characteristics", caught, {}, country="Niger")
+    [ran] = find(_call(call)[1])
+    assert ran.check == KEY and ran.expected is True and ran.metrics == {}
+    monkeypatch.setattr(U, "count_unknown_ages", _broken)
+    [failed] = find(_call(call)[1])
+    assert failed.check == KEY and failed.expected is False
+    assert failed.metrics == {"audit_failed": True}
+    assert "left out" not in failed.detail
+    assert PRIVATE not in json.dumps(failed.to_record())
+
+
+def test_the_warning_names_no_household_and_points_at_the_caller(served):
+    served["Niger"] = _roster([(t, f"{PRIVATE}-{i}", *rest) for t, i, *rest in PEOPLE])
+    hc, [warned] = _call(lambda: ll.Country("Niger").household_characteristics(waves=WAVES))
+    assert PRIVATE not in str(warned.message) and PRIVATE not in json.dumps(hc.attrs)
+    assert "cannot tell which" in str(warned.message)
+    assert warned.filename == __file__
+
+
+def test_one_object_carries_no_old_record_and_files_a_report_per_wave_set(served):
+    served["Niger"] = _roster(PEOPLE + [("2018-19", "E", "1", "F", None, 12.0)])
+    niger = ll.Country("Niger")
+    first, _ = _call(lambda: niger.household_characteristics(waves=["2014-15"]))
+    second, _ = _call(lambda: niger.household_characteristics(waves=["2018-19"]))
+    assert list(first.attrs[KEY]["Niger"]) == ["2014-15"]
+    assert list(second.attrs[KEY]["Niger"]) == ["2018-19"]
+    assert [list(r["waves"]) for r in U.unknown_age_reports("Niger")] == [
+        ["2014-15"], ["2018-19"]]
+
+
+def test_the_market_route_reports_too(served, monkeypatch):
+    monkeypatch.setattr(C.Country, "_add_market_index",
+                        lambda self, df, column=None, table=None: df)
+    hc, caught = _call(lambda: ll.Country("Niger").household_characteristics(
+        waves=WAVES, market="Region"))
+    assert hc.attrs[KEY] == {"Niger": EXPECTED} and len(caught) == 1
+
+
+def test_a_person_with_no_wave_is_counted_under_no_wave():
+    counted = U.count_unknown_ages(
+        _roster([(None, "A", "1", "F", None, 12.0)]).rename(columns=str.lower))
+    assert counted["households"] == [{"t": "(no wave)", "i": "A", "left_out": 1}]
+    assert counted["waves"]["(no wave)"]["left_out"] == 1
+
+
+def test_a_member_with_an_age_and_no_sex_is_left_out_and_not_counted(served):
+    """Pins the documented gap: the maintainer decides whether to count them."""
+    hc, caught = _call(lambda: ll.Country("Niger").household_characteristics(
+        waves=["2018-19"]))
+    assert hc["log HSize"].tolist() == [0.0]             # D has two members, one counted
+    assert caught == [] and KEY not in hc.attrs

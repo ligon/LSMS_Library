@@ -12,8 +12,12 @@ frame comes back as it was built.
 
 What is counted: a roster row that passes the residence filter and whose
 ``Age`` is NA.  ``sex_unknown_too`` is the part of them whose ``Sex`` is NA as
-well; a member with an age and no sex is dropped by the same line and is not
-counted here.
+well.
+
+**A member with an age and no sex is left out by the same line and is NOT
+counted here**: 1,302 people in 8 countries, 1,264 of them in EthiopiaRHS
+(2026-12-23).  No record therefore means "nobody was left out for want of an
+age", not "nobody was left out".
 
 **A counted member is not necessarily somebody who lives there.**  Several
 instruments skip the age question for a person who has left.  Where the roster
@@ -27,12 +31,13 @@ Three ways to see it:
 * ``UnknownAgeWarning``, one per ``Country`` call (so one per country through
   ``Feature``); counts only, no household is named in the text;
 * ``df.attrs['unknown_age_members']``, ``{country: {wave: counts}}`` for the
-  waves that leave somebody out, and no key where none does; ``Feature``
-  carries it;
+  waves that leave somebody out, and no key where none does (or where a warning
+  said that the count could not run); ``Feature`` carries it;
 * :func:`unknown_age_reports`, whose reports list each household with its
   number of omitted members, so that a user can set the household aside.
 
-``LSMS_AGE_STRICT=1`` makes it fatal (:class:`UnknownAgeError`).  Its own
+``LSMS_AGE_STRICT=1`` makes it fatal (:class:`UnknownAgeError`), and so is a
+count that could not run: the lever must not serve a table nobody checked.  Its own
 lever, not ``LSMS_READ_STRICT``: a blank age is usually what the survey
 recorded, and it is present in most countries, so sharing that lever would keep
 it from ever being switched on for an empty column or index key.
@@ -73,6 +78,12 @@ def _strict() -> bool:
     return os.environ.get(_STRICT_ENV, "").lower() in {"1", "true", "yes"}
 
 
+def _wave_labels(waves: pd.Index) -> list[str]:
+    """Text labels; a null wave gets one too, so its people are not lost."""
+    label = {w: str(w) for w in waves.dropna().unique()}
+    return [label.get(w, "(no wave)") for w in waves]
+
+
 def count_unknown_ages(members: pd.DataFrame) -> dict[str, Any]:
     """Counts by wave, and by household, of the *members* with no age.
 
@@ -83,7 +94,7 @@ def count_unknown_ages(members: pd.DataFrame) -> dict[str, Any]:
     no_sex = members["sex"].isna().to_numpy()
     index = members.index
     rows = pd.DataFrame({
-        "t": (index.get_level_values("t").astype(str) if "t" in index.names else ""),
+        "t": (_wave_labels(index.get_level_values("t")) if "t" in index.names else ""),
         "i": index.get_level_values("i"),
         "no_age": no_age, "both": no_age & no_sex, "counted": ~no_age & ~no_sex,
     })
@@ -108,21 +119,18 @@ def count_unknown_ages(members: pd.DataFrame) -> dict[str, Any]:
                            for t, i, n in zip(hit["t"], hit["i"], hit["no_age"])]}
 
 
-def collect_unknown_ages(into: dict[str, Any], country: str):
+def collect_unknown_ages(into: dict[str, Any]):
     """The ``on_members`` callback: fills *into* with the counts.
 
     A count that cannot be made must not break the read, nor pass for "nobody
-    was left out": it warns and leaves *into* empty.
+    was left out": *into* then holds only the error, under ``failed``, and
+    :func:`report_unknown_ages` says so.
     """
     def _collect(members: pd.DataFrame) -> None:
         try:
             into.update(count_unknown_ages(members))
         except Exception as exc:                               # noqa: BLE001
-            warnings.warn(
-                f"{country}/{TABLE}: the count of members with no age could not "
-                f"run ({type(exc).__name__}: {exc}). The table is unaffected, "
-                f"but members may be missing from it.",
-                UnknownAgeWarning, stacklevel=2)
+            into["failed"] = exc
     return _collect
 
 
@@ -137,8 +145,9 @@ def _message(country: str, waves: Mapping[str, Mapping[str, int]]) -> str:
         f"groups still add up to the household size."
         + (f" {gone:,} of these households have no other countable member and "
            f"are not served at all." if gone else "")
-        + f" Some of these people may have left the household: many surveys do "
-        f"not ask the age of a leaver. No count was changed. Households: "
+        + f" Some of these people may have left the household, because many "
+        f"surveys do not ask the age of a leaver; this report cannot tell "
+        f"which. No count was changed. Households: "
         f"lsms_library.unknown_age_audit.unknown_age_reports(country="
         f"{country!r}). Set {_STRICT_ENV}=1 to make this fatal. GH #2023.")
 
@@ -148,8 +157,18 @@ def report_unknown_ages(df: pd.DataFrame, counted: Mapping[str, Any] | None, *,
     """Attach the summary to *df*, file the report, then warn or raise.
 
     Returns *df*; its values are never touched.  *counted* is
-    :func:`count_unknown_ages`' result, or empty where nothing was counted.
+    what :func:`collect_unknown_ages` filled, or empty where nothing was counted.
     """
+    if counted and counted.get("failed") is not None:
+        exc = counted["failed"]
+        # The class only: an error's text can quote a household id.
+        msg = (f"{country}/{TABLE}: the count of members with no age could not run "
+               f"({type(exc).__name__}). The table is unaffected, but members may "
+               f"be missing from it. GH #2023.")
+        if _strict():
+            raise UnknownAgeError(msg) from exc
+        warnings.warn(msg, UnknownAgeWarning, stacklevel=stacklevel)
+        return df
     if not counted or not counted["waves"]:
         return df
     waves = counted["waves"]

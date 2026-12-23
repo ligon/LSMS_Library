@@ -223,7 +223,10 @@ You call them the same way -- the derivation is transparent.
 person is in no age group and not in `log HSize`, so the groups still add up to
 the household size. An `UnknownAgeWarning` gives the number by wave, and
 `df.attrs['unknown_age_members']` holds it for the waves concerned, also
-through `Feature`; without the key, nobody was left out. To set the households concerned aside:
+through `Feature`. Without the key, nobody was left out for want of an age,
+unless a warning said that the count could not run. A member with an age and no
+sex is also left out, and is not counted here: 1,302 people in 8 countries, 1,264
+of them in EthiopiaRHS. To set aside the households with a member of unknown age:
 
 ```python
 from lsms_library.unknown_age_audit import unknown_age_reports
@@ -233,8 +236,8 @@ incomplete = {(h['t'], h['i']) for r in unknown_age_reports('Nigeria')
 ```
 
 Some of these people may have left the household, because many surveys do not ask
-a leaver's age. The table itself is the same with and without the report.
-`LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`.
+a leaver's age; the report cannot tell which. The table itself is the same with and without the report.
+`LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`, also when the count could not run.
 
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
