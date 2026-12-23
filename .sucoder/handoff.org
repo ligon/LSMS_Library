@@ -522,6 +522,9 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
         - *CI defect*: pr-data-validation "Verify synthetic merge and both event parents" exits 128 when the PR's base sha is stale (depth-2 checkout); an update-branch avoids it.  Fixed in the merge-queue lane.
         - *Login expiry*: dispatched workers die when ~/.claude/.credentials.json refreshes (15:40 12-20); a long-lived worker token is the maintainer's call.
       - 12-21 evening to 12-22 late (Sue, Claude Opus 5.5, job 43405246).  *PAUSE POINT for a session restart* (=claude --continue=).
+        - *Merge handover (12-22 ~19:10)*: the Claude session in tmux window 0 is scrum master and merge master, reported by it as maintainer-approved. Queue and order: =/global/scratch/users/ligon/tmp/sue-compute/merge-queue.org=. This coordinator no longer merges; it keeps its resumed lanes and starts no new ones. The "merge the remaining three" step below is superseded.
+          - #2270 MERGED =48660b937=. #2267 handed over at =718e0b305= (review =1e3bb949=). #2288 approved at =38b4cf9c0= (=cef16d93=) but conflicts; update merge =1e1f7f3c0= is on the mirror, being tested by the crop-kg lane, then a merge-only check.
+          - Taken by window 0: #2285, #2290, #2295, #2277, #2238, #2284, #2241, #2240, #2242, #2292, #2294, #2291, #2236. #2297 is not a coordinator lane.
         - *Merged* (GitHub development is =dec18ef52=): #2244, #2235, #2237, #2245, #2243, #2268, #2248, #2261, #2269, #2262. Merge comments are scratchpad =merge-<N>.md=; the findings carried in them (#2268 X1 mutant; #2248 N1 seed row; #2262 stage-2 notes) go to the follow-ups.
         - *Approved, merge on green =unit-tests= + =pr-data-validation=* (=gh pr merge N -R ligon/LSMS_Library --merge --match-head-commit <fullsha>=, then a merge comment):
           | PR | head | review | notes |
