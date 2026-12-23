@@ -14,6 +14,7 @@ Base `1ab8d3a92`.  No code, config or served value changes here.
 | candidate | where | why it does not fit |
 |---|---|---|
 | `crop_production.harvest_year` | `data_info.yml`, Uganda | Defined as the calendar year the harvest ENDED.  A short season named 2008 is harvested into 2009.  Tanzania records no harvest year. |
+| `crop_production.planting_month` | `data_info.yml` | Some countries hold `YYYY-MM` here (Nigeria).  It is the month a crop was planted, which Tanzania does not serve this way, and it would put a season's year in a month. |
 | `shocks.Year` / `Years` | `data_info.yml` | The year of a shock. |
 | `season` index level | `data_info.yml`; Tanzania `plot_features`, `crop_production` | Holds the season's name.  Putting `short rains 2008` in it breaks every `season == 'short rains'` filter and the join of the two tables with each other. |
 | `farm_participation.Season` | `data_info.yml`; Burkina Faso, Malawi, Mali | The nearest precedent: "the household's recorded season" (Malawi X02 / X04).  Tanzania is not wired.  In 2012-13 and the 2014-15 Refresh the design has no short-rains row to hold it: `ag2a_12` asks about plots "in addition to the plots above" and is excluded (`SkunkWorks/farm_participation.org`).  It could later hold the year for 2008-09, 2010-11 and Extended only. |
