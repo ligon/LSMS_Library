@@ -3,8 +3,10 @@
 > Per-task ledger. Inherits `STANDING.md`, `CLAUDE.md`,
 > `lsms_library/data_info.yml`, `sweep-agw-uganda-income-pointer-20261222.md`
 > (PR #2305) and `sweep-agw-uganda-pointer-followup-20261222.md` (PR #2318,
-> approved at `38130c807`). Branched from `38130c807`. PR #2318's branch is
-> not touched.
+> approved at `38130c807`, merged as `c86fcb5f1`). Branched from
+> `38130c807`. PR #2318's branch is not touched. GitHub `development`
+> `48f00fa28` merged in at `8f4472e18`; the `AGENTS.md` paragraph is
+> `6bd48275c`.
 > Owner: Sue (AgW Uganda owner).
 
 **Search tier used:** ripgrep+git floor (GitNexus MCP unavailable). The
@@ -34,6 +36,19 @@ approved it. It recommended one follow-up (F-A) and listed three nits
 
 Checks: 0 hashes, frames equal, the #2182 tests with data, mutants, and the
 unit tier with credentials hidden.
+
+**Second request, 2026-12-23, after #2318 merged.** The maintainer
+approved the wording in §7.
+
+5. **`AGENTS.md`.** Add the approved paragraph
+   (`tasks/agents-md-2182-paragraph.md`) in "Derived Values", directly after
+   the "**Carriers.**" paragraph. Copy it exactly, with one change:
+   "remembered for the process" becomes "remembered for the process until
+   that dependency's `var/` parquet is written or removed". `CLAUDE.md` is a
+   link to `AGENTS.md`. The framework lane will not add it.
+6. **Merge GitHub `development` `48f00fa28` or later.** On the merge, run
+   the #2182 files and the `income` readers with data, the hash probe, the
+   docs checks, and the unit tier with credentials hidden.
 
 ## §2 Idiosyncrasy relied on
 
@@ -89,6 +104,16 @@ counts are rows of `earnings`, not of `income`.
 
 `tests/test_gh2182_income_derivation_pointer.py`: §5.
 
+`AGENTS.md` (`6bd48275c`): the approved paragraph, as its own paragraph
+after "**Carriers.**", with its line breaks kept. The only change from
+`tasks/agents-md-2182-paragraph.md` is the §7 wording. `CLAUDE.md` is a
+symlink to it, so it changes too. No test reads that section;
+`api_surface_audit.py` reads the skill list, and it passes (§5).
+
+**The merge** (`8f4472e18`, GitHub `development` `48f00fa28`) had no
+conflicts. `development` touched `lsms_library/country.py` and `AGENTS.md`,
+in other hunks.
+
 **Blast radius.** `rg -n "_dependency_read_key|_FAILED_DEPENDENCY_READS|DerivationPointerWarning"`
 over `lsms_library tests docs bench scripts`. `_dependency_read_key` has two
 call sites, both inside `_point_at_upstream_derivations`, which is reached
@@ -107,6 +132,17 @@ n0092):
 | `Country._table_cache_hash` | 572 | 0 | 572 |
 | `Wave._input_hash` | 2,398 (30 `None`) | 0 | 2,368 |
 | `build_transforms_fingerprint` | 47 | 0 | 47 |
+| `framework_imports_fingerprint` | 38 | 0 | 11 |
+
+**Hashes on the merge** (base GitHub `development` `48f00fa28` against
+`6bd48275c`; control = `6bd48275c` plus the same no-op; steps `agwu-mghb`,
+`agwu-mght`, `agwu-mghc`, n0175):
+
+| | probed | moved | control |
+|---|---|---|---|
+| `Country._table_cache_hash` | 575 | 0 | 575 |
+| `Wave._input_hash` | 2,411 (30 `None`) | 0 | 2,381 |
+| `build_transforms_fingerprint` | 48 | 0 | 48 |
 | `framework_imports_fingerprint` | 38 | 0 | 11 |
 
 **Frames equal.** `income`, `earnings`, `enterprise_income` and `labor`,
@@ -251,7 +287,9 @@ Spec: `scripts-agwu/wip/mut_pm.json`.
 | unit tier, credentials hidden, 2 parts (`agwu-pmu0`, `agwu-pmu1`) | `d0a94d702` | **21,807 passed**, 6,898 skipped, 4 xfailed, 0 failed (10,817 + 10,990; 21,799 at `836f41e91` plus the 8 new tests) |
 | with credentials: the #2182 files and every `income` reader (`agwu-pmheld`) | `d0a94d702` | 910 passed, 0 failed, 0 skipped; the three #2182 files in one process, 152 passed |
 | the make-backend memo run, MB in §4 (`agwu-pmmake`) | `5ea76523b` | the counts come back after the parquet changes |
-| tests on a merge with `development` | | **not run**; merge-tree is clean |
+| on the merge: unit tier, credentials hidden, 2 parts (`agwu-mgu0`, `agwu-mgu1`) | `6bd48275c` | **22,145 passed**, 7,070 skipped, 4 xfailed, 0 failed (11,255 + 10,890) |
+| on the merge, with credentials: the #2182 files and every `income` reader (`agwu-mgheld`) | `6bd48275c` | 910 passed, 0 failed, 0 skipped; the three #2182 files in one process, 152 passed |
+| on the merge: `make docs-check` and `api_surface_audit.py --strict` (`agwu-mgdocs`) | `6bd48275c` | docs pytest 7 passed; `mkdocs build --strict` rc 0, no warnings; the audit rc 0 (its 5 uncalled functions are not this branch's) |
 | merge-tree against GitHub `development` and the 40 newest branches (`agwu-pmmt`) | `d0a94d702` | clean against `development` `29b828c5a`; 35 clean, 5 conflict, and all 5 also conflict with `development` itself |
 
 The gh1288 failure is in a `python income.py` subprocess under a private
@@ -286,12 +324,13 @@ same abort appears in earlier unrelated runs (`out/agwu-m35/unit.log`,
    - under `-W error` the warning raises;
    - Python's default filter shows an identical warning once per location.
 
-## §7 For the coordinator: `AGENTS.md`
+## §7 `AGENTS.md`
 
 The approved paragraph (`tasks/agents-md-2182-paragraph.md`) says
 "(`DerivationPointerWarning`, remembered for the process)". After F-A, that
 is too strong: a rebuild or removal of the dependency's country parquet
-retries. Smallest change:
+retries. Smallest change, sent to the coordinator, approved by the
+maintainer on 2026-12-23, and added at `6bd48275c`:
 
 > (`DerivationPointerWarning`, remembered for the process until that
 > dependency's `var/` parquet is written or removed)
@@ -301,8 +340,10 @@ retries. Smallest change:
 **Derivations pointer: a remembered failed read retries once the dependency's
 parquet changes (issue 2182)**
 
-Follow-up to #2318, from its review (F-A to F-D). Addresses #2182. No
-served value changes, and no cache hash moves.
+Follow-up to #2318, from its review (F-A to F-D). Addresses #2182. It
+also adds the approved `AGENTS.md` paragraph on the pointer, and merges
+GitHub `development` `48f00fa28`. No served value changes, and no cache
+hash moves.
 
 ## F-A: the memo notices a later build
 
@@ -356,26 +397,44 @@ country declares one.
   - a forked child inherits the memo;
   - the make-backend cost.
 
+## `AGENTS.md`
+
+The maintainer-approved paragraph on the pointer goes in "Derived Values",
+directly after "**Carriers.**". It is copied exactly, with one change for
+F-A: "remembered for the process" becomes "remembered for the process until
+that dependency's `var/` parquet is written or removed". `CLAUDE.md` is a
+link to `AGENTS.md`.
+
 ## Verification
 
-- **Hashes**, base `38130c807` against the tip: 0 of 572 tables, 0 of 2,398
-  waves, 0 of 47 and 0 of 38 fingerprints. The control (a no-op in
-  `df_data_grabber`) moved 572, 2,368, 47 and 11.
+On the merge with GitHub `development` `48f00fa28` (head `6bd48275c`):
+
+- **Hashes**, base `48f00fa28` against the head: 0 of 575 tables, 0 of
+  2,411 waves, 0 of 48 and 0 of 38 fingerprints. The control (a no-op in
+  `df_data_grabber`) moved 575, 2,381, 48 and 11.
+- **Unit tier**, credentials hidden: 22,145 passed, 7,070 skipped, 4
+  xfailed, 0 failed.
+- **With credentials**: the #2182 files and every `income` reader: 910
+  passed, 0 failed, 0 skipped. The three #2182 files in one process: 152
+  passed.
+- **Docs**: `make docs-check` passes (7 tests; `mkdocs build --strict`
+  with no warnings), and so does `api_surface_audit.py --strict`.
+
+Before the merge, on the code commit `d0a94d702`:
+
+- **Hashes**, base `38130c807`: 0 of 572 tables, 0 of 2,398 waves, 0 of 47
+  and 0 of 38 fingerprints (control 572, 2,368, 47 and 11).
 - **Frames**: `income`, `earnings`, `enterprise_income` and `labor` are
   equal to base, cold and warm, with `check_exact=True` and equal `attrs`.
 - **Mutants**: 37 of 37 killed, including the review's three survivors and
   seven new ones for the key.
 - **Unit tier**, credentials hidden: 21,807 passed, 6,898 skipped, 4
-  xfailed, 0 failed.
-- **With credentials**: the #2182 files and every `income` reader: 910
-  passed, 0 failed, 0 skipped.
+  xfailed, 0 failed. With credentials: 910 passed.
 - **One flake.** A credential-free run lost one gh1288 test to
   `terminate called without an active exception` when a subprocess exited.
   The same abort appears in earlier, unrelated runs, and the pointer does
   nothing in that subprocess. The file then passed 3 of 3 runs on base and
-  3 of 3 on the tip.
-- **Merge**: merge-tree is clean against `development` `29b828c5a`. Tests
-  on a merged tree were not run.
+  3 of 3 on the tip. It passed in both runs on the merge.
 
 GitNexus was unavailable; the blast radius is from `rg`. The ledger is
 `.coder/ledger/sweep-uganda-pointer-memo-20261223.md`.
