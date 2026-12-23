@@ -792,6 +792,13 @@ Columns:
         Catalogue number and member the row was read from, e.g.
         `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
         Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        As `crop_production.season_year`: the calendar year of the season this
+        row describes, as the household recorded it, not verified (GH #2284).
+        Tanzania `short rains` rows of 2008-09 to 2014-15 only.
     Derivation:
       type: str
       optional: true
@@ -1857,6 +1864,19 @@ Columns:
         `2862/ag_sec_4a.dta+2862/ag_sec_5a.dta`.  Tanzania keeps the 2014-15
         Refresh (2862) and Extended (3455) samples of NPS round 4 apart under
         one `t` with it (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year of the season this row describes, as the household
+        recorded it, not verified against dates or months (GH #2284).
+        Tanzania, `short rains` rows of 2008-09 to 2014-15 only: the answer to
+        "What year was the last completed short rainy season?".  It is the
+        year the season's rain fell, not the year of the harvest, which mostly
+        ends in the next calendar year.  NA where the household's answers
+        differ or it gave none, on every other season's rows (the long rains
+        have one year per round, set by the form), and in 2019-20 and 2020-21,
+        whose answers are in doubt (Tanzania `CONTENTS.org`).
     Derivation:
       type: str
       optional: true
