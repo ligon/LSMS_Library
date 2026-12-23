@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import subprocess
 import sys
 import types
@@ -204,14 +205,26 @@ def test_a_worker_that_dies_while_collecting_loses_nothing(tmp_path):
 
 WARM = 'tests/test_part0.py'      # the plan gives it to shard 1
 READER = ('import os, pathlib, pytest\n'
-          'table = pathlib.Path(os.environ["TOY_ROOT"], "Mali", "sample")\n'
+          'table = pathlib.Path(os.environ["TOY_ROOT"], "Mali/var/sample.parquet")\n'
           'def test_reads():\n    if not table.exists(): pytest.skip("MESSAGE")\n')
 LIBRARY = {     # just enough of the API for the plugin to build through
     'lsms_library/__init__.py':
-        'import os, pathlib\nroot = pathlib.Path(os.environ["TOY_ROOT"])\nclass Country:\n'
-        '    def __init__(self, name): self.name = name\n'
-        '    def sample(self):\n        (root / self.name).mkdir(exist_ok=True)\n'
-        '        with open(root / self.name / "sample", "a") as f: f.write("built\\n")\n',
+        '''import os, pathlib, signal, time
+import pandas as pd
+root = pathlib.Path(os.environ["TOY_ROOT"])
+class Country:
+    def __init__(self, name): self.name = name
+    def sample(self):
+        how = os.environ.get("TOY_BUILD")
+        with open(root / "calls", "a") as f: f.write("called\\n")
+        time.sleep(60 if how == "hangs" else 2 if how == "slow" else 0)
+        if how == "raises": raise OSError("private reason")
+        if how == "is killed": os.kill(os.getpid(), signal.SIGKILL)
+        if how == "writes nothing": return
+        path = root / self.name / "var/sample.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"x": [] if how == "writes no rows" else [1]}).to_parquet(path)
+''',
     'lsms_library/paths.py': 'from lsms_library import root\ndef data_root(): return root\n'
                              'def countries_root(): return root\n'}
 
@@ -230,6 +243,7 @@ def _reader_suite(tmp_path, message='not warm', files=(WARM,), **config):
 def test_a_declared_table_is_built_once_before_its_readers_run(tmp_path, monkeypatch):
     (tmp_path / 'data').mkdir()
     monkeypatch.setenv('TOY_ROOT', str(tmp_path / 'data'))
+    monkeypatch.setenv('TOY_BUILD', 'slow')     # so that the workers do meet at the lock
     readers = [WARM, 'tests/test_part4.py', 'tests/test_part5.py']      # on both workers of one shard
     root = _reader_suite(tmp_path, files=readers, together=[readers], build_seconds={'Mali/sample': 1},
                          builds={name: ['Mali/sample'] for name in readers})
@@ -237,7 +251,52 @@ def test_a_declared_table_is_built_once_before_its_readers_run(tmp_path, monkeyp
     assert run.returncode == 0, run.stdout
     record = json.loads(output.split('=', 1)[1])
     assert set(readers) <= set(record['files']) and not set(readers) & set(record['skips'])
-    assert (tmp_path / 'data/Mali/sample').read_text() == 'built\n'
+    assert (tmp_path / 'data/calls').read_text() == 'called\n'
+
+
+@pytest.mark.parametrize('how', ['raises', 'is killed', 'writes nothing', 'writes no rows', 'hangs'])
+def test_a_failed_build_fails_the_shard_even_if_the_skip_is_allowed(tmp_path, monkeypatch, how):
+    (tmp_path / 'data').mkdir()
+    monkeypatch.setenv('TOY_ROOT', str(tmp_path / 'data'))
+    allowed = {f'tests/test_part{i}.py': {'most': 1, 'why': 'spare'} for i in range(7)}
+    root = _reader_suite(tmp_path, build_seconds={'Mali/sample': 1}, builds={WARM: ['Mali/sample']}, skips=allowed)
+    run, output = run_shard(root, 1, tmp_path)
+    assert run.returncode == 0 and output, run.stdout       # the same suite, with a good build
+    shutil.rmtree(tmp_path / 'data')
+    (tmp_path / 'data').mkdir()
+    monkeypatch.setenv('TOY_BUILD', how)
+    if how == 'hangs':
+        plugin = root / 'scripts/pr_data_shards.py'
+        text = plugin.read_text()
+        assert text.count('BUILD_LIMIT = 1800 ') == 1
+        plugin.write_text(text.replace('BUILD_LIMIT = 1800 ', 'BUILD_LIMIT = 5 '))
+    run, output = run_shard(root, 1, tmp_path)
+    assert run.returncode == 1 and not output
+    assert 'shard receipt unavailable: build failed: Mali/sample\n' in run.stdout
+    assert 'private reason' not in run.stdout + run.stderr
+
+
+def test_only_a_declared_build_is_named(tmp_path):
+    root = _reader_suite(tmp_path, builds={WARM: ['Mali/sample']})
+    head = _wrapper()._source_head(root)
+    path, seen = tmp_path / 'receipt.json', ({'tests': 3}, [], 1)
+    for failed, reason in ((['Mali/sample'], 'build failed: Mali/sample'), (['Mali/private'], 'malformed'),
+                           ('Mali/sample', 'malformed'), ([['Mali/sample']], 'malformed'), (['Mali/sample'] * 2, 'malformed')):
+        path.write_text(json.dumps(_child(collection_skips=[], failed_builds=failed)))
+        assert _wrapper()._shard_receipt(path, root, head, *seen) == reason
+
+
+def test_a_finished_build_is_repeated_if_its_table_is_gone(tmp_path, monkeypatch):
+    (tmp_path / 'data').mkdir()
+    monkeypatch.setenv('TOY_ROOT', str(tmp_path / 'data'))
+    root = _reader_suite(tmp_path)
+    for calls in (1, 1, 2):
+        subprocess.run([sys.executable, '-m', 'scripts.pr_data_shards', '--build', 'Mali/sample'], cwd=root,
+                       env=dict(os.environ, PYTHONPATH=str(root)), check=True, capture_output=True, timeout=60)
+        assert (tmp_path / 'data/calls').read_text() == 'called\n' * calls
+        if (tmp_path / 'data/seen').exists():
+            (tmp_path / 'data/Mali/var/sample.parquet').unlink(missing_ok=True)
+        (tmp_path / 'data/seen').touch()
 
 
 @pytest.mark.parametrize('message', ['not warm', 'worded in some new way'])
@@ -375,7 +434,7 @@ def test_the_reason_for_a_refusal_reaches_the_annotation(suite, tmp_path):
 
 
 def _child(**changes):
-    return {'shard': 1, 'shards': 4, 'files': ['tests/test_part0.py'], 'tests': 2, 'executed': 2,
+    return {'failed_builds': [], 'shard': 1, 'shards': 4, 'files': ['tests/test_part0.py'], 'tests': 2, 'executed': 2,
             'marked_skips': 0, 'skips': {'tests/test_part0.py': [1, 2]}, 'collection_skips': [SKIPPED],
             'all_files': 7, 'all_tests': 15, 'all_names': '0' * 64, **changes}
 
@@ -399,7 +458,8 @@ def test_an_unexpected_receipt_is_never_published(suite, tmp_path, changes):
     # JUnit shows three cases: two tests, and the file skipped at collection.
     wrapper, seen = _wrapper(), ({'tests': 3}, [SKIPPED[:-3].replace('/', '.')], 2)
     path.write_text(json.dumps(_child()))
-    assert wrapper._shard_receipt(path, root, head, *seen) == {'merge': head, **_child()}
+    published = {key: value for key, value in _child().items() if key != 'failed_builds'}
+    assert wrapper._shard_receipt(path, root, head, *seen) == {'merge': head, **published}
     path.write_text(json.dumps(_child(**changes)))
     assert wrapper._shard_receipt(path, root, head, *seen) in REASONS
 

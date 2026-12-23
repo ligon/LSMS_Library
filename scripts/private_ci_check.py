@@ -367,11 +367,16 @@ def _junit_failure_report(path: Path, root: Path, revision: str | None):
     return locations, unmapped, details
 
 
+def _shard_config(root: Path, revision: str) -> dict:
+    return json.loads(_git(root, "show", f"{revision}:{_SHARD_CONFIG}", timeout=_RECEIPT_GIT_SECONDS) or b"{}")
+
+
 def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
                    skipped_cases, skips_seen) -> dict | str:
     """The child's receipt, rebuilt from validated values only.
 
     A refusal is a fixed phrase: it is printed, so it never quotes the receipt.
+    A failed build is named only as the tested commit's configuration spells it.
 
     ``executed`` must equal the wrapper's own count of JUnit test cases, so a
     receipt cannot claim tests the JUnit file does not show.  The one kind of
@@ -389,7 +394,8 @@ def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
         if path.stat().st_size > _MAX_RECEIPT_BYTES:
             return "malformed"
         record = json.loads(path.read_text(encoding="ascii"))
-        if set(record) != {*_RECEIPT_COUNTS, "files", "collection_skips", "skips", "all_names"}:
+        if set(record) != {*_RECEIPT_COUNTS, "files", "collection_skips", "skips", "all_names",
+                           "failed_builds"}:
             return "malformed"
         if any(type(record[key]) is not int or not 0 <= record[key] < 10**7
                for key in _RECEIPT_COUNTS):
@@ -407,6 +413,11 @@ def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
                 type(pair) is not list or [type(n) for n in pair] != [int, int]
                 or not 0 < pair[0] <= pair[1] < 10**7 for pair in per_file.values()):
             return "malformed"
+        if failed := record["failed_builds"]:
+            declared = {need for needs in _shard_config(root, revision)["builds"].values() for need in needs}
+            if type(failed) is not list or failed != sorted(set(failed)) or not set(failed) <= declared:
+                return "malformed"
+            return "build failed: " + ", ".join(failed)
         tree = _git(root, "ls-tree", "-r", "-z", "--name-only", revision, "--", "tests",
                     timeout=_RECEIPT_GIT_SECONDS)
         committed = set((tree or b"").decode("utf-8", errors="replace").split("\0"))
@@ -420,7 +431,7 @@ def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
         if (sum(pair[0] for pair in per_file.values()) + record["marked_skips"]
                 != skips_seen - len(skipped_cases)):
             return "skipped tests differ from JUnit"
-    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+    except (OSError, LookupError, ValueError, TypeError, AttributeError, RecursionError):
         return "malformed"
     return {"merge": revision, **{key: record[key] for key in _RECEIPT_COUNTS},
             "all_names": record["all_names"], "collection_skips": skips,
@@ -429,8 +440,7 @@ def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
 
 def _undeclared_skips(receipt: dict, root: Path) -> list[str]:
     """Files that skipped more than the tested commit's configuration allows."""
-    rules = json.loads(_git(root, "show", f"{receipt['merge']}:{_SHARD_CONFIG}",
-                            timeout=_RECEIPT_GIT_SECONDS) or b"{}").get("skips", {})
+    rules = _shard_config(root, receipt["merge"]).get("skips", {})
     over = []
     for name, (skipped, total) in receipt["skips"].items():
         rule = rules.get(name, {})

@@ -18,7 +18,8 @@ Every shard skips it, and the receipt names it under ``collection_skips``.
 Some files check a table only if another file has already built it, and skip
 otherwise.  In a shard that other file may be elsewhere, so ``builds`` in the
 configuration names the tables such a file reads, and this plugin builds them
-just before the file starts, through the ordinary API, once per shard.
+just before the file starts, through the ordinary API, once per shard.  A build
+that fails, takes over ``BUILD_LIMIT`` seconds or leaves no rows fails the shard.
 
 A skip that nobody declared fails the shard.  This is about skips decided while
 the test runs (``pytest.skip`` or ``importorskip`` in a test or fixture).  A
@@ -33,7 +34,7 @@ shard, so it is only counted.  If your PR fails here:
 
 ``private_ci_check.py`` enforces this from counts, never from the skip message.
 To refresh a number, copy it from the public log of a passing shard ("shard file
-X skipped N of T tests"); a limit above the real count is harmless.  Keep one
+X skipped N of T tests"); a limit above the real count can hide a skip.  Keep one
 line per file, sorted: ``python scripts/pr_data_shards.py --format``.
 
 The receipt holds checked-in test file names and counts.  It never holds a
@@ -60,6 +61,7 @@ import sys
 import pytest
 
 CONFIG = Path(__file__).resolve().parents[1] / ".github" / "pr_data_shards.json"
+BUILD_LIMIT = 1800      # seconds; the slowest took 577 on a busy node, 9 times slower than a runner
 _SHARD = re.compile(r"([1-9][0-9]?)/([1-9][0-9]?)")
 
 
@@ -99,10 +101,26 @@ def plan(files, shards: int, config: dict) -> dict[str, int]:
     return owner
 
 
+def _present(need: str) -> bool:
+    """Whether the table has rows, or the source file its blob, in this data root."""
+    from lsms_library.paths import countries_root, data_root
+    if need.count("/") > 1:
+        from lsms_library.local_tools import _dvc_cache_path
+        blob = _dvc_cache_path(str(countries_root() / need))
+        return blob is not None and blob.stat().st_size > 0
+    from pyarrow import parquet
+    country, table = need.split("/")
+    try:
+        return parquet.read_metadata(data_root() / country / "var" / f"{table}.parquet").num_rows > 0
+    except FileNotFoundError:
+        return False
+
+
 def build(need: str) -> None:
     """Build ``Country/table``, or fetch the source file a longer path names.
 
     The lock makes the second worker of this data root wait, then find it done.
+    Fails unless the table or file is there afterwards.
     """
     import fcntl
     import lsms_library as ll
@@ -112,7 +130,7 @@ def build(need: str) -> None:
     with open(marks / need.replace("/", "-"), "a+") as mark:
         fcntl.flock(mark, fcntl.LOCK_EX)
         mark.seek(0)
-        if mark.read():
+        if mark.read() and _present(need):
             return
         if need.count("/") == 1:
             country, table = need.split("/")
@@ -120,6 +138,8 @@ def build(need: str) -> None:
         else:
             from lsms_library.local_tools import get_dataframe
             get_dataframe(str(countries_root() / need))
+        if not _present(need):
+            raise RuntimeError(f"{need} was built but is absent or empty")
         mark.write("done")
 
 
@@ -168,7 +188,7 @@ class _Shard:
         self.collected = []         # one record per worker; they must agree
         self.finished, self.skipped, self.marked = set(), set(), set()
         self.config_file = load_config()
-        self.prepared = set()
+        self.prepared, self.failed_builds = set(), set()
         self.collection_skips = set()
 
     def pytest_collectreport(self, report):
@@ -207,9 +227,13 @@ class _Shard:
             self.prepared.add(name)
             for need in self.config_file["builds"].get(name, ()):
                 # Its own process, so the worker's state stays as it was.  A failed
-                # build needs no handling here: the file then skips, over its limit.
-                subprocess.run([sys.executable, "-m", "scripts.pr_data_shards", "--build", need],
-                               cwd=CONFIG.parents[1], stdin=subprocess.DEVNULL, check=False)
+                # build must be recorded: the skip it causes can fit in ``skips``.
+                try:
+                    subprocess.run([sys.executable, "-m", "scripts.pr_data_shards", "--build", need],
+                                   cwd=CONFIG.parents[1], stdin=subprocess.DEVNULL, check=True,
+                                   timeout=BUILD_LIMIT)
+                except (OSError, subprocess.SubprocessError):
+                    self.failed_builds.add(need)
         return (yield)
 
     @pytest.hookimpl(wrapper=True)
@@ -217,9 +241,11 @@ class _Shard:
         report = yield
         if report.skipped and _skipped_by_mark(item):
             report.skipped_by_mark = True       # xdist carries it to the controller
+        report.failed_builds = sorted(self.failed_builds)
         return report
 
     def pytest_runtest_logreport(self, report):
+        self.failed_builds.update(getattr(report, "failed_builds", ()))
         if report.skipped and not hasattr(report, "wasxfail"):
             marked = getattr(report, "skipped_by_mark", False)
             (self.marked if marked else self.skipped).add(report.nodeid)
@@ -238,7 +264,7 @@ class _Shard:
         Path(path).write_text(json.dumps({
             "shard": self.shard, "shards": self.shards, **self.collected[0],
             "executed": len(self.finished), "skips": skips,
-            "marked_skips": len(self.marked)}), encoding="utf-8")
+            "failed_builds": sorted(self.failed_builds), "marked_skips": len(self.marked)}), encoding="utf-8")
 
     @pytest.hookimpl(optionalhook=True)
     def pytest_xdist_make_scheduler(self, config, log):

@@ -89,6 +89,14 @@ dropped or weakened. Approved by the maintainer on 2026-12-23.
   of 2,931 tests. The replacement scheduler now waits for the collection.
 - How the lists were found: every file that skipped in an unsplit run, or that can
   skip during a run because a table is not there, was run alone in an empty data
-  root (plus the Uganda prebuild) and compared test by test with the unsplit run.
+  root and compared test by test with the unsplit run.
   Fifty tests in 23 files needed another file's table. Four more files came from
   a shard the new check failed and from reading every remaining run-time skip.
+- GitHub run 51381336192 on fae18bda5: legs 46.6, 69.6, 45.8 and 74.0 minutes;
+  29,315 tests, 2,941 skipped, 0 failed. Set against each runner's own prebuild
+  time, the legs with the most builds were the slowest, so `build_seconds` is now
+  three times the first estimate.
+- **A failed build fails the shard by itself** (review round 2, R2-1). The skip it
+  causes can fit in the file's allowance when another allowed skip did not happen.
+  The build must exit cleanly within 30 minutes and leave rows (a table) or the
+  blob (a source file); otherwise the receipt is refused: "build failed: X".
