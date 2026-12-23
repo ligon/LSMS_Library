@@ -7060,6 +7060,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     section 12 line whose holder and crop are in section 11 (0 such rows in each wave, step
     =cdb-s7-chk=).  A row that did would raise =DonorOverlapError=, since its sale would be
     counted twice.
+  - A donor wave the call serves in which no =crop_production= row carries the key (an
+    unkeyed frame, or none served) warns =DonorSalesMissingWarning=, naming the wave, and is
+    valued from section 11's sales only (PR #2287 review, F2).  W1-W3 do not warn.
   - A sale =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing:
     0 / 3 / 1.  The record counts them under =extra_sale_donors=.
   Measured warm against the same code with the donors switched off (step =cdb-s7-off=):
