@@ -299,9 +299,11 @@ crop-kg-step2 `1e1f7f3c0`, agw-small `27b9aad41`, person-keys-2295 `7a89b22d6`,
 tanzania-residence-2290 `19246c37d`.
 
 Round 3, 2026-12-23, against the head of every open PR on GitHub, all clean:
-development `d33a665fb` (merged here; still its tip), #2309 `505b67e9e`, #2307
+development `d33a665fb` (merged here), #2309 `505b67e9e`, #2307
 `85b40d72d`, #2306 `87f6e5a1d`, #2304 `27b9aad41`, #2287 `d7d874a7d`, #2247
-`97feb904e`, #2165 `bdb6268e6`.
+`97feb904e`, #2165 `bdb6268e6`. Later that day development moved to `189ab430a`
+(#2304, #2287): clean, and 157 tests in seven files pass on the merged tree (step
+`u26dev6`). Uganda's hashes and tables were not measured on it.
 
 ## Residual for #2126 (draft)
 
@@ -402,9 +404,9 @@ The other 1,075 households, by the first condition each fails:
 - **Warning.** The parcel counts are in `attrs['derivations']` on every read. The full warning, with the household counts by reason, appears only when the 2018-19 table is built; a normal `Country` or `Feature()` call does not show it. If the ruling meant a warning on every read, say so and it can be added.
 - **Key name.** `unchanged-parcel-area-not-carried` was not ruled and can be changed in review. `unchanged-parcel-area-not-released` would name the cause instead.
 - **The 374 blank-answer parcels.** They could be keyed and counted too. I did not, because the second key says "remained the same" and that is not recorded for them. At least five have no answer in any served column and would have to stay unkeyed, as the two above.
-- **The 37 households not in `GSEC1`.** The parcel files carry a 2015-16 key of their own for all 37, and 16 of the households would then pass every check. The design reads the link from `GSEC1`, so they are refused.
+- **The 37 households not in `GSEC1`.** The parcel files carry a `t0_hhid` of their own for all 37, and 16 of the households would then pass every check. The design reads the link from `GSEC1`, so they are refused.
 
-**Merge with development.** `nb_plots` had changed on both sides. It now drops `Farm-level` rows and then counts distinct plots, as #2097 has it. That resolution is alone in `0253925ec`; the later merges, up to `d33a665fb`, had no conflict.
+**Merge with development.** `nb_plots` had changed on both sides. It now drops `Farm-level` rows and then counts distinct plots, as #2097 has it. That resolution is alone in `0253925ec`; the later merges, up to `d33a665fb`, had no conflict. Development has since moved to `189ab430a` (#2304, #2287). It merges cleanly, and 157 tests around the change pass on the merged tree; that merge is not in this branch.
 
 **Checked** in private data roots, at `26a68d10c`. The Uganda base frames were built at development `48660b937`; every Uganda hash is the same at `d33a665fb`, the development merged here.
 - Uganda, cold: 28 of 29 tables are frame-equal. In `plot_features` every existing row is unchanged except for `Derivation`.
