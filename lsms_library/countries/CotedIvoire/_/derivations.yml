@@ -396,11 +396,23 @@ CotedIvoire::crop_production::harvest-from-dispositions:
       basis: modelling-choice
       evidence: measured 2026-11-04 on s16c_me_CIV2018.dta
     - text: >-
-        s16dq0?a holds 9999 on 9 records with no label calling it missing, and it enters
-        the sum as recorded: 8 served rows sit at exactly 9999, 2 of them derived, and Site Q
-        names the rows.
-      basis: variable-label
-      evidence: measured 2026-11-04; value labels of s16d_me_civ2021.dta
+        a pair with a decoded operand gets no total.  s16dq02a, s16dq05a and s16dq13a = 9999
+        are decoded at the read (_/missing_codes.yml, tier B; GH #2161), on 9 records (1, 3
+        and 6 cells).  The sum of the remaining dispositions would leave out a part the
+        household reported, so ehcvm.harvest_totals refuses such a pair and counts it in
+        attrs['harvest_from_dispositions_refused'] (records_with_decoded_operand 9, refused
+        3, all on a single s16c row; that count reaches the wave parquet, not the Country
+        API).  The 3 refused would have served E2_439011 maize 1 Sac moyen, E2_996003 yam 5
+        Sac gros and E2_996008 'Autre' 8 Sac gros.  Before the decode 9999 entered the sum
+        as recorded: E2_703007 cotton and E2_1006012 rubber were served totals of exactly
+        9999, their only positive disposition; they now have none.  Derived rows 8,932 ->
+        8,930 (measured cold, base ca9424412 against the branch head).
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); value labels of s16d_me_civ2021.dta (no
+        label on 9999); CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values
+        decoded under GH #2161'
   validated_against: >-
     tests/test_civ_2021_wave.py, whose oracle reads s16c and s16d directly.  Pure-stand
     kg/ha, 2018-19 recorded against 2021-22 derived (n): cocoa 245 (912), 250 (717); rubber

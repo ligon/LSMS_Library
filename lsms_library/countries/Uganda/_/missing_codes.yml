@@ -1,0 +1,85 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+# derivation_inputs read the stored values (missing_codes.native).
+decisions:
+  # GH #2161 (maintainer ruling 2026-12-21): code-shaped values of the #1983
+  # tier-B queue, decoded tier B.  CONTENTS.org, 2026-12-21 entry.
+  - file: 2013-14/Data/AGSEC3A.dta
+    variable: a3aq36
+    codes: [999999, 99999, 9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 43: plot_labor.Wage 2013-14, 999,999 on 2 of 3,248 served cells (column maximum 3,000,000, next below 980,000, 1.14% of the column-wave total); 2 in the source variable; rank 116: plot_labor.Wage 2013-14, 99,999 on 1 of 3,248 served cells (column maximum 3,000,000, next below 98,500, 0.06% of the column-wave total); 1 in the source variable; rank 139: plot_labor.Wage 2013-14, 9,999 on 4 of 3,248 served cells (column maximum 3,000,000, next below 9,600, 0.02% of the column-wave total); 4 in the source variable"
+      - kind: documentation
+        locator: "Uganda/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2011-12/Data/AGSEC3A.dta
+    variable: a3aq36
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 165: plot_labor.Wage 2011-12, 9,999 on 1 of 2,811 served cells (column maximum 1,606,000, next below 9,000, 0.01% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Uganda/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2009-10/Data/AGSEC3A.dta
+    variable: a3aq39
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 88: plot_labor.PersonDays 2009-10, 999 on 1 of 32,691 served cells (column maximum 18,607, next below 980, 0.15% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Uganda/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2019-20/Data/HH/gsec15c.dta
+    variable: CEC05
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 201: nonfood_expenditures.Expenditure 2019-20, 9,999 on 1 of 36,323 served cells (column maximum 8,600,000, next below 9,900, 0.00% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Uganda/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  # CEB07 (purchased value at home, food): maintainer ruling 2026-12-21 (GH #2161
+  # ledger §6 item 7): decode, and regenerate tests/fixtures/uganda_baseline.json.
+  # Both cells are item 124, unit 85, quantity 3: 333 a unit, beside other
+  # households' 330-500 (Uganda/_/CONTENTS.org).
+  - file: 2018-19/Data/GSEC15B.dta
+    variable: CEB07
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 (ledger §6 item 7): decode CEB07 = 999 and regenerate the Uganda baseline fixture"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 216: food_acquired.Expenditure 2018-19, 999 on 1 of 53,719 served cells (column maximum 195,000, next below 960, 0.00% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Uganda/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2019-20/Data/HH/gsec15b.dta
+    variable: CEB07
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 (ledger §6 item 7): decode CEB07 = 999 and regenerate the Uganda baseline fixture"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 217: food_acquired.Expenditure 2019-20, 999 on 1 of 48,973 served cells (column maximum 700,000, next below 960, 0.00% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Uganda/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"

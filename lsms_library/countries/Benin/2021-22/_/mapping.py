@@ -3,6 +3,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 from lsms_library.ehcvm import (
     coping_autre_rank_key as _coping_autre_rank_key,
@@ -384,7 +387,7 @@ def sale_records(wave):
     once per harvest line (627 exact repeats, compared on the codes).'''
     from pathlib import Path
 
-    from lsms_library.ehcvm import hh_crop_records
+    from lsms_library.ehcvm import CODED_OPERAND, hh_crop_records
     from lsms_library.paths import countries_root
     path = str(Path(countries_root()) / 'Benin' / wave / 'Data' / 's16d_me_ben2021.dta')
     codes = tools.get_dataframe(path, convert_categoricals=False)
@@ -395,7 +398,27 @@ def sale_records(wave):
     out['t'] = wave
     out['i'] = household_ids(codes.loc[kept]).astype('string').values
     out['crop'] = crop_labels(codes.loc[kept, 's16dq01']).values
+    out[CODED_OPERAND] = coded_operands(path).reindex(kept, fill_value=False).to_numpy(dtype=bool)
     return out
+
+
+def coded_operands(path):
+    '''True on an s16d record one of whose disposition quantities (<var>a) holds a
+    missing-value code that the read decodes (Benin/_/missing_codes.yml: s16dq02a and
+    s16dq05a = 9999).  Its (i, crop) gets no harvest-from-dispositions total
+    (maintainer ruling 2026-12-21, GH #2161).  Judged on the stored values, so the
+    served build and a native read (derivation_inputs) mark the same records.'''
+    from lsms_library import missing_codes
+    from lsms_library.ehcvm import DISPOSITIONS
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    coded = pd.Series(False, index=native.index)
+    where = missing_codes.locate(path)
+    mask = missing_codes.decode(native, *where)[1] if where else None
+    if mask is not None:
+        operands = [f'{var}a' for var in DISPOSITIONS if f'{var}a' in mask.columns]
+        if operands:
+            coded = mask[operands].any(axis=1).reindex(native.index, fill_value=False)
+    return coded
 
 
 def unit_labels(series):
@@ -409,11 +432,13 @@ def unit_labels(series):
 
 def dispositions(records):
     '''s16d, one row per (i, crop), with its dispositions on the served unit labels.'''
-    from lsms_library.ehcvm import DISPOSITIONS
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS
     out = pd.DataFrame({'i': records['i'].values, 'crop': records['crop'].values})
     for var in DISPOSITIONS:
         out[f'{var}a'] = pd.to_numeric(records[f'{var}a'], errors='coerce').values
         out[f'{var}b'] = unit_labels(records[f'{var}b']).values
+    if CODED_OPERAND in records.columns:
+        out[CODED_OPERAND] = records[CODED_OPERAND].to_numpy(dtype=bool)
     return out
 
 

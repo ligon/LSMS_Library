@@ -60,10 +60,36 @@ Uganda::earnings::gate-zero:
       basis: derived-from-data
       evidence: GSEC8_1 joined to GSEC2 on (HHID, PID); ledger sweep-agw-uganda-20261221.
     - text: >-
+        The screen and the amounts have different reference periods. Q4 asks
+        about the last week. In 2018-19 and 2019-20 the amounts ask "In the last
+        month, how much did you earn?" (s8q78, s8q80). In 2009-10 to 2015-16 the
+        cash amount is the last cash payment (h8q31a, h8q45a), which covers its
+        own period (Q31C / Q45C, "What period of time did this payment cover?").
+        So a gate-zero 0 says that no member worked for pay in the screen's week,
+        not that the household earned nothing over the amounts' period. That
+        covers 3,717 gate-zero rows in 2018-19 and 2019-20 (1,953 and 1,764). In
+        2009-10 to 2015-16, 933 of the 8,024 gate-zero households have a member
+        who answered Yes to Q5, "Did [NAME] do this type of work in the last 12
+        months?" (184 / 204 / 213 / 147 / 185).
+      basis: questionnaire
+      evidence: >-
+        2018-19 and 2019-20 forms, Section 8: Q4 "In the last 7 days did [NAME]
+        work for a wage, salary, commission or any payment in kind ..." and
+        Q78 / Q80 "In the last month, how much did you earn?" (the s8q04 label
+        names no period; the s8q78 / s8q80 labels match the form). 2009-10 to
+        2015-16 GSEC8 labels: h8q04 / h8q4 "In the last week, did ...", h8q31a
+        "last cash payment", h8q31c "What period of time did this payment
+        cover?" (2009-10: "Time"), h8q05 / h8q5. Counts on held GSEC8, step
+        agwu-b0c, 2026-12-22.
+    - text: >-
         A household whose members all said No and none of whom was asked an
         earnings question earned no wage in the reference week: 0, not unknown.
+        The 0 stands for every gate-zero row, including those whose amounts
+        would have covered a month or the last payment's period.
       basis: modelling-choice
-      evidence: Ruling @ligon 2026-12-21 on GH #2182 (P3).
+      evidence: >-
+        Ruling @ligon 2026-12-21 on GH #2182 (P3); kept after the review of PR
+        #2243 named the period mismatch (2026-12-22).
     - text: >-
         A member below Section 8's floor with a blank screen is not judged: the
         blank is not a non-answer.
@@ -99,6 +125,37 @@ Uganda::earnings::unrecorded-dropped:
         than kept as NA (Country._finalize_result would drop an all-NA row).
       basis: modelling-choice
       evidence: Ruling @ligon 2026-12-21 on GH #2182 (P3).
+    - text: >-
+        In 2019-20 Q78 "In the last month, how much did you earn?" (s8q78) is
+        asked only of employees paid other than at a set rate (Q77 = 3
+        commission, 4 in kind, 96 other). An employee paid a set rate (Q77 = 1,
+        or 2 set rate plus commission) gives the rate (Q31A, s8q31a) and its
+        period (Q31C, s8q31c) instead. The second job is routed the same way
+        (Q79, Q45B, Q45C, Q80).
+      basis: questionnaire
+      evidence: >-
+        2019-20 interviewer manual (Documentation/unps_wave_viii_interviewers_
+        manual_training.pdf), Section 8, "Questions 31A - 31C: Amount paid and
+        periodicity" and "Question 78: Earnings in the last month".
+    - text: >-
+        So the 2019-20 drop is systematic and the rows that remain are a
+        selected sample. Of the 1,399 members with Q22 = 1, the 1,120 paid a set
+        rate have no s8q78 and all 1,120 have a rate s8q31a. The 279 others have
+        278 amounts. 168 set-rate second jobs have no s8q80, and 163 of them have
+        a rate s8q45b. 838 of the 999 dropped households have a set-rate worker
+        with a recorded rate. In 106 more, the only routed worker is a set-rate
+        second job, and the other 55 have no routed member. Of the 2,065
+        served rows, 1,764 are gate-zero
+        households, none of whose members worked for pay in the last 7 days. 51
+        of the 301 reported households have a set-rate worker (67 members)
+        whose pay is missing from their sum.
+        2018-19, on the same form, asked Q78 of the set-rate group as well: 1,057
+        of 1,065 have s8q78.
+      basis: derived-from-data
+      evidence: >-
+        Held GSEC8 (HH/gsec8.dta 2019-20, GSEC8.dta 2018-19), read as stored
+        (missing_codes=False), step agwu-b0c, 2026-12-22; ledger
+        sweep-agw-uganda-followup-20261222.
   contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
   since: '2026-12-21'
 
