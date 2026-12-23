@@ -45,7 +45,7 @@ of schooling than of age. Linking to the next line of the household breaks the a
 
 `s11q08`, the level now attended, is not used: the table is the level completed.
 
-## §5 What moved (cold, base 749a8f07e, head 7e4383c01)
+## §5 What moved (cold, base 749a8f07e, head 7e4383c01; only documentation and the test changed after it)
 | level | before | after |
 |---|---|---|
 | No education | 197 | 1,208 |
@@ -64,7 +64,7 @@ of schooling than of age. Linking to the next line of the household breaks the a
 | Unknown | 29 | 11 |
 | **rows** | **1,973** | **5,966** |
 
-1,450 members had somebody else's schooling; 402 of them have the same level now. 149 were under 15, 27 under 6.
+1,450 members had somebody else's schooling; 402 of them have the same level now. 151 were under 15, 29 under 6.
 
 Plausibility, members with a level (%; "or more" follows the canonical order):
 | age | n M / F | no education M / F | primary complete or more M / F | upper secondary complete or more M / F |
@@ -85,13 +85,26 @@ secondary. Two children aged 4 and 5 are recorded at class eight and nine, and a
   fingerprints.
 - Nothing else reads the table or `hh_sec_3`: no derived table, script or test. `.coder/coverage/latest.csv` still
   says 1,973 rows; it is a generated snapshot, left alone.
-- @@FEATURE@@
-- @@TESTS@@
+- `Feature('individual_education')()`: 2,457,758 rows, unique on (`country`, `t`, `v`, `i`, `pid`), 30 of 32 countries.
+  Nepal and Peru have no source to build from here, which is not new. Cambodia is 5,966 rows.
+- `tests/test_cambodia_member_education.py`, 6 pass; the two data-free ones pass on an empty data root and fetch nothing.
+  | mutant | tests that fail |
+  |---|---|
+  | Cambodia's files as at base | 6 of 6 |
+  | no rule for never attended | 4 |
+  | `No education` for everyone left blank | 4 |
+  | levels moved down one person | 3 |
+- 18 test files that name Cambodia, the education vocabulary or the config: 1,410 passed, 87 skipped, 4 xfailed.
 
 ## §6 Left for the maintainer
 ### Question: 23 people who never attended school but attended a non-formal class
 Served `No education`, as ruled. The canonical `Informal` covers adult literacy. (a) Leave them. **Recommended:** the
 question asked is school attendance. (b) Serve `Informal` from `s11q12`; a few lines, and only Cambodia rebuilds.
+
+### Question: code 88, "No class completed" (140 people)
+They attended school, and share `No education` with people who never did. (a) Leave it. **Recommended:** nothing was
+completed, and it is the mapping in force. (b) Serve the 41 now in pre-school as `Pre-primary` and the 34 now in class one
+as `Primary incomplete`. That uses the level attended, not completed.
 
 ### Draft issue: Cambodia 2019-20 `household_roster` serves no age for the 109 members under one year
 `s02q05a` is a number except at 0, which carries the label "Less than one year of age". The read returns the label, and
@@ -124,6 +137,9 @@ the numeric cast makes it missing. `household_characteristics` then leaves these
 > The 385 had not turned 3 by the interview, the section's minimum age: 109 are under one year, 134 aged 1, 127
 > aged 2, and 15 are recorded as 3 but were up to 67 days short of it. They did not say they never attended, so they are
 > not given a level.
+>
+> The table goes from 1,973 rows to 5,966. Its 1,208 `No education` are the 1,068 who never attended and 140 who attended
+> but completed no class (code 88). `Unknown` is 11 people: 6 "Other (Specify)" (code 21) and 5 "Don't know" (code 9999).
 >
 > "Never attended" includes 278 children aged 3 to 5 who may simply not have started: restrict by age before using it.
 >
