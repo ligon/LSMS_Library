@@ -53,6 +53,8 @@ DENSITY = {
     "Cooking oil, refined": 0.92, "Groundnut oil": 0.92, "Cottonseed oil": 0.92,
     "Milk, fresh": 1.03, "Soured milk": 1.03, "Yogurt": 1.03,
     "Soft drink": 1.04, "Fruit juice": 1.04, "Bottled water": 1.00,
+    "Palm oil, red": 0.92, "Palm kernel oil": 0.92, "Coconut oil": 0.92,
+    "Malt drink": 1.04, "Spirits, local": 0.95,
     "Beer, commercial": 1.01, "Beer, traditional": 1.01, "Honey": 1.42,
 }
 
