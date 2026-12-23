@@ -143,7 +143,7 @@ Where a comparison needs several conversions, it is counted under the weakest on
 
 ### Choices to confirm
 
-1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart.
+1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,904 and 2,839 in the two waves, with the table), picked (1,773 and 2,062), "other" (639 and 209), mixed (65 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms.
 2. **All recorded uses are summed, not only those with a price.** The issue said "valued uses". Each row also says whether its uses are fully, partly or not valued. The alternative is to sum only valued uses.
 3. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
 4. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
@@ -157,7 +157,7 @@ The two waves do not flag unfinished harvests equally: 2018-19 keeps one reason 
 - **Nothing served changes.** The default and valued results for Mali, Burkina Faso and Ethiopia, and `gross_output_check` for Mali and Burkina Faso, are identical to development's (`aa96ade8b`).
 - **Caches:** 0 of 575 tables and 0 of 2,411 wave tables move. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
 - **Counts:** recounted from the raw files without this code. Every reason that needs no conversion agrees, and so do the comparisons made in one unit. The converted ones were not checked that way.
-- **Tests:** 166 pass, served data included. All 30 deliberate breakages are caught.
+- **Tests:** 167 pass, served data included. All 31 deliberate breakages are caught.
 - **With #2332:** the two branches merge without conflict in either order, and 225 tests pass on the combination with the same counts.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

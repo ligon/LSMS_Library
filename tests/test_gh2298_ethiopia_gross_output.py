@@ -318,6 +318,16 @@ def test_gross_output_check_carries_the_summary_and_leaves_mali_alone(monkeypatc
         'summary_missing']
 
 
+def test_another_countrys_rows_are_not_read(monkeypatch):
+    """A Feature frame holds other countries' 2021-22 rows too, under the same crop."""
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 2.0)], frame=True)
+    both = [pd.concat({'Ethiopia': x, 'Mali': x}, names=['country']) for x in (cd, cp)]
+    both[0].attrs = dict(cd.attrs)
+    out = G.household_crop_check(*both)
+    assert len(out) == 1
+    assert (one(out, 'a')['harvest'], one(out, 'a')['uses']) == (2.0, 1.0)
+
+
 def test_gross_output_check_hands_on_the_factor_table(monkeypatch):
     cd, cp = run(monkeypatch, [use('a', 12.0, kg=12.0, source='metric')],
                  [harvest('a', 1.0, 'Esir')], frame=True, valued_with={'rows_served': 0})
