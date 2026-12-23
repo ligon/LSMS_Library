@@ -7267,10 +7267,10 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - With the table, =price_implied= serves 363 of the uses it leaves without kilograms (W3 96,
     W4 51, W5 216, 392 before), against 5,976 / 1,614 / 1,322 without it.
   - Caveat from the design: sales that take their kilograms from the table join the per-kg
-    donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
-    62.3%).  Re-run at =89abd0c5b= with the design's own estimator (=s2_eth.py= /
+    donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.4%, District 69.6 ->
+    62.2%; 50.8 and 62.3% before #2313).  Re-run with the design's own estimator (=s2_eth.py= /
     =s2_ethcf.py=: each kilogram-priced sale of the default frame priced leave-own-household-out,
-    scored within x1.25), the four figures are unchanged.  That estimator reads neither the
+    scored within x1.25): without the table at =89abd0c5b=, with it at =aa96ade8b=.  That estimator reads neither the
     section 12 donors nor price-implied kilograms, so it does not score the valued call itself.
   These replace figures measured before #2261's catch-all names and the keyed donors (98.6 /
   95.3 / 96.0%, thin 498 / 1,179 / 944, "another unit" 4,604 -> 1,238, =price_implied= 535);

@@ -94,7 +94,8 @@ intelligence").
 - The holdout and sale-kilogram counts above are unchanged.
 - With the World Bank table, the same on both sides, before #2313 -> now: rows given kilograms
   57,424 -> 57,718; 2021-22 uses valued 10,621 -> 10,639 of 11,342, thin 731 -> 725,
-  price-implied 392 -> 216; "another unit" 992 -> 974.  2013-14 to 2018-19 do not move.
+  price-implied 392 -> 216; "another unit" 992 -> 974; per-kg hold-out accuracy within x1.25 Region 50.8 -> 50.4%,
+  District 62.3 -> 62.2%.  2013-14 to 2018-19 do not move.
 - The mutants and the 20-draw Site Q comparison were run before the merge, which changed none of
   the branch's code or test files.
 
