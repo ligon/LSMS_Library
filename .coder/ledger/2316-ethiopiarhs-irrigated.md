@@ -37,7 +37,11 @@ irrigation anywhere, otherwise serve no `Irrigated` for 1994a; do not add an
 ## 2. Change
 
 - `1994a/_/data_info.yml`: the `Irrigated` mapping is removed, and the header
-  comment says why.
+  comment says why. `q21_7` is still read, as `_intercrop_q21_7`, for the
+  hook's placeholder test only (`65be3a0be`; section 3).
+- `_/ethiopiarhs.py`, `plot_features` (the GH #513 hook): counts
+  `_intercrop_q21_7` among the attributes that keep a zero-area row, then
+  drops it, so it is never served.
 - `_/data_scheme.yml`: `Irrigated: bool` is removed from `plot_features`.
   1994a is the only wired wave, so a required `Irrigated` with no source would
   fail the build guard. An `optional: true` column would describe nothing the
@@ -51,13 +55,27 @@ irrigation anywhere, otherwise serve no `Irrigated` for 1994a; do not add an
   `rg` for `Irrigated` across `lsms_library/*.py` and `tests/`).
 - The wave's own hook, `ethiopiarhs.plot_features` (GH #513), took
   `Irrigated` as one of three attributes in its test for a zero-area
-  "land TOTAL" placeholder row. Without the column, a zero-area row with no
-  tenure and no soil class becomes a placeholder even if it answers the
-  intercrop question. Measured in section 4: 17 rows.
-- `Feature('plot_features')`: EthiopiaRHS rows now carry NA in `Irrigated`
-  beside countries that declare it, like any country without the column.
+  "land TOTAL" placeholder row. The first version of this change
+  (`871050399`) removed the column outright, so a zero-area row with no
+  tenure and no soil class became a placeholder even if it answered the
+  intercrop question: 17 rows went, and household `6_301` swapped two plot
+  ids (section 4). That goes beyond "serve no Irrigated", so `65be3a0be`
+  keeps the answer for the test under a private name and drops it in the
+  hook. Whether those 17 rows are placeholders is a separate question.
+- `Feature('plot_features')`: expected to carry NA in `Irrigated` for
+  EthiopiaRHS rows beside countries that declare it, as for any country
+  without the column. Not measured.
 
 ## 4. Measured
+
+**The final head, `65be3a0be`, against `23ac02291`** (cold, private roots;
+steps `erhs53-base`, `erhs54-head`, `fws-cmp56`, `scripts-fws/erhseq2.py`):
+`plot_features()` is the base frame with `Irrigated` dropped, 5,299 rows and
+4 columns, `assert_frame_equal` including row order. No row goes and no
+plot id moves.
+
+**The first version, `871050399`**, measured the same way, is what moved
+the hook to the private column:
 
 Cold, private data roots, base `23ac02291` against `871050399`
 (`scripts-fws/erhs2316.py`, `erhscmp.py`; steps `erhs53-base`, `erhs53-head`,
@@ -117,19 +135,35 @@ Cold, private data roots, base `23ac02291` against `871050399`
 
 ## 6. Hashes and tests
 
-- Hash probe (`scripts-ugr/hashprobe.py` / `hashcmp.py`), `871050399`
-  against development `23ac02291`: 18 of 575 table hashes (every
-  EthiopiaRHS table, through `_/data_scheme.yml`), 18 of 2,411 wave hashes
-  (EthiopiaRHS 1994a's, through its `data_info.yml`; 30 `None` on both
-  sides), 0 of 48 `btf`, 0 of 38 `fwimp`. So the cost is an EthiopiaRHS
-  re-warm and nothing else.
-
+- Hash probe (`scripts-ugr/hashprobe.py` / `hashcmp.py`), `65be3a0be`
+  against development `23ac02291` (step `erhs56-hp`): 18 of 575 table
+  hashes and 144 of 2,411 wave hashes, all EthiopiaRHS (30 `None` on both
+  sides), 0 of 48 `btf`, 0 of 38 `fwimp`. The hook lives in the country
+  module, which is in every EthiopiaRHS wave's input hash; the first
+  version (`871050399`, config only) moved 18 tables and only 1994a's 18
+  wave hashes. Either way an EthiopiaRHS re-warm, nothing else.
 - Tests at `871050399` (step `erhs53-t`, `-n 4 --dist=loadfile`): schema
   consistency, declared spellings, canonical index, coverage matrix, the
   feature-audit harness and vocabulary, and every test file naming
   EthiopiaRHS (21 files): 1,843 passed, 95 skipped, 4 xfailed, 0 failed.
-- `git merge-base --all HEAD 23ac02291`: one line. `git merge-tree` against
-  PR B (`sweep/framework-small-20261221` at `74a97f150`): clean.
+  At `65be3a0be` (step `erhs56-t`, the same files, `-rs`): 1,843 passed,
+  95 skipped, 4 xfailed, 0 failed. No skip covers EthiopiaRHS
+  `plot_features`: the 49 skip lines are Nepal's missing microdata (16),
+  weight checks with nothing to compare, and three #866 cells that are not
+  warm in a cold root (EthiopiaRHS `community_prices`, Togo
+  `plot_features`, Nigeria `anthropometry`).
+- `tests/test_ethiopiarhs_plot_features_intercrop.py` (new, `047cfbeec`):
+  synthetic frames through the hook, with and without the private column,
+  and a config check (1994a reads `q21_7` as `_intercrop_q21_7`; neither
+  file declares `Irrigated`). 6 passed with `test_ethiopiarhs_double_punch.py`
+  at `047cfbeec`. Two mutants, both killed (`scripts-fws/mut2316.py`): the
+  hook not counting the private column, and not dropping it.
+- Checked against `23ac02291`, the base this branch was cut from.
+  `git merge-base --all HEAD github/development`: one line.
+  `git merge-tree --write-tree`: clean against `48f00fa28`, against
+  `ae2415eb1` (development as of this writing), and against PR B
+  (`sweep/framework-small-20261221` at `33b7f9743`). Not merged with
+  either.
 
 ## 7. Draft PR body
 
@@ -137,6 +171,10 @@ Cold, private data roots, base `23ac02291` against `871050399`
 > question (#2316)**
 >
 > Resolves #2316 (ruling B of 2026-12-23, relayed by the coordinator).
+>
+> **Served effect: `plot_features` loses its `Irrigated` column and nothing
+> else** (cold, private roots, `23ac02291` against `65be3a0be`: the base
+> frame without the column, 5,299 rows, frame-equal including row order).
 >
 > `1994a/_/data_info.yml` served `plot_features.Irrigated` from
 > `land1all.tab` `q21_7`. In the 1994a household questionnaire, Part II
@@ -152,19 +190,18 @@ Cold, private data roots, base `23ac02291` against `871050399`
 > table reads `q21_7`, and nothing in the library or tests reads EthiopiaRHS
 > `Irrigated`.
 >
-> **Served effects** (cold, private roots, `23ac02291` against this branch):
-> - `plot_features` loses the `Irrigated` column.
-> - It loses 17 rows, 5,299 to 5,282. All 17 are in village 13 and have no
->   `plot_id`, `Area` 0, and no unit, tenure or soil class. The GH #513 hook
->   drops such zero-area rows as "land TOTAL" placeholders, and these had
->   survived only because their intercrop answer counted as an attribute.
->   Rows with a NaN `plot_id` go from 18 to 1.
-> - Household `6_301` has two plots numbered 2 of 0.5 timad each. The
->   hook's sort by area does not keep the order of equal areas, so the two
->   swap which one is `2` and which `2_2`.
-> - The other 5,274 rows are frame-equal.
-> - `Feature('plot_features')` serves EthiopiaRHS's rows with `Irrigated`
->   NA, as for any country without it.
+> **The placeholder test keeps the answer.** The GH #513 hook in
+> `ethiopiarhs.py` drops a zero-area row with no plot attribute as a "land
+> TOTAL" placeholder, and counted `Irrigated` as an attribute. Removing the
+> column outright (this branch's first commit) dropped 17 zero-area rows in
+> village 13 with no `plot_id`, unit, tenure or soil class, and swapped
+> household `6_301`'s two equal-area plots `2` and `2_2` (the hook's sort by
+> area does not keep the order of equal areas). So 1994a still reads `q21_7`,
+> as `_intercrop_q21_7`; the hook counts it and then drops it. Whether those
+> 17 rows are placeholders is left for another change.
+>
+> `Feature('plot_features')` is expected to serve EthiopiaRHS's rows with
+> `Irrigated` NA, as for any country without it; not measured.
 >
 > **Not done, for the maintainer:** an `intercropped` column from `q21_7`.
 > Ten countries declare `intercropped: bool` on `crop_production`, but
@@ -173,16 +210,20 @@ Cold, private data roots, base `23ac02291` against `871050399`
 > home would take.
 >
 > **Checks.**
-> - Hashes against `23ac02291`: 18 of 575 tables (every EthiopiaRHS table),
->   18 of 2,411 waves (EthiopiaRHS 1994a's), 0 of 48 `btf`, 0 of 38 `fwimp`.
->   That is an EthiopiaRHS re-warm only.
-> - Tests: 21 files (schema consistency, declared spellings, canonical
->   index, coverage matrix, audit harness, vocabulary, every file naming
->   EthiopiaRHS): 1,843 passed, 95 skipped, 4 xfailed.
+> - Hashes against `23ac02291`: 18 of 575 tables and 144 of 2,411 waves,
+>   all EthiopiaRHS (the hook is in the country module), 0 of 48 `btf`, 0
+>   of 38 `fwimp`. That is an EthiopiaRHS re-warm only.
+> - Tests at `65be3a0be`: 21 files (schema consistency, declared
+>   spellings, canonical index, coverage matrix, audit harness, vocabulary,
+>   every file naming EthiopiaRHS): 1,843 passed, 95 skipped, 4 xfailed; no
+>   skip covers EthiopiaRHS `plot_features`. New
+>   `tests/test_ethiopiarhs_plot_features_intercrop.py`: the hook keeps a
+>   zero-area row that answers the intercrop question and never serves
+>   the column; 6 passed with its sibling file; two mutants (not counting
+>   the column, not dropping it) both killed.
+> - Checked against `23ac02291`, the base it was cut from; `git merge-tree`
+>   is clean against development `ae2415eb1` and against PR B.
 > - GitNexus was unavailable; `rg` was used for the call-site sweep.
->
-> `.coder/coverage/latest.csv` still records 5,299 rows for this cell; it is
-> regenerated by `make matrix`.
 >
 > Ledger: `.coder/ledger/2316-ethiopiarhs-irrigated.md`.
 >

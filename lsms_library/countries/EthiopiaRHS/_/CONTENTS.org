@@ -100,19 +100,19 @@ the country serves no =Irrigated= at all; an =optional: true= declaration
 would describe a column nothing builds.  No other wave or table reads
 =q21_7=.
 
-Two served effects, measured cold in private roots, =23ac02291= against
-=871050399=:
-- 17 rows go, 5,299 to 5,282: all in village 13, each with no =plot_id=,
-  =Area= 0, no unit, no tenure and no soil class.  =plot_features= (the GH
-  #513 hook in =ethiopiarhs.py=) drops a zero-area row with no plot
-  attribute as a "land TOTAL" placeholder, and these had survived only
-  because their intercrop answer counted as one.  Rows with a NaN =plot_id=
-  go from 18 to 1.
-- Household =6_301= has two plots numbered 2 with the same area (0.5
-  timad).  The hook gives the second one =plot_id= =2_2=, after sorting by
-  area, and its sort does not keep the order of equal areas, so the two
-  swap: =2= is now the owned Lem plot and =2_2= the sharecropped Lem-teuf
-  one.  Every other value of the remaining 5,282 rows is unchanged.
+=q21_7= is still read in 1994a, as =_intercrop_q21_7=, and is not served.
+The =plot_features= hook (GH #513, in =ethiopiarhs.py=) drops a zero-area
+row with no plot attribute as a "land TOTAL" placeholder, and it counted
+this answer as an attribute when it was served as =Irrigated=; the hook
+still counts it, then drops the column.  Without it (the first version of
+this change, =871050399=) 17 zero-area rows in village 13 with no
+=plot_id=, unit, tenure or soil class became placeholders and went, and
+household =6_301='s two plots numbered 2, of equal area (0.5 timad), swapped
+=plot_id= =2= and =2_2=, because the hook's sort by area does not keep the
+order of equal areas.  With it, measured cold in private roots, =23ac02291=
+against =65be3a0be=: =plot_features= is the base frame without =Irrigated=
+(5,299 rows, frame-equal, row order included).  Whether those 17 rows are
+placeholders is a separate question, not decided here.
 
 An =intercropped= column from =q21_7= was not added; what it would take is in
 =.coder/ledger/2316-ethiopiarhs-irrigated.md=, for the maintainer.
