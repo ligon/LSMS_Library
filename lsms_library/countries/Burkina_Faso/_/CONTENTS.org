@@ -684,7 +684,10 @@ Measured:
 *2021-22 -- no usable cluster GPS.*
 - No grappe-level GPS file is distributed: the WB catalog lists 55 files for
   =BFA_2021_EHCVM-P_v04_M=, and the two not held (=calorie_conversion_wa_2021=,
-  =ehcvm_prix_bfa2021=) are not geographic.
+  =ehcvm_prix_bfa2021=) are not geographic.  /Corrected 2026-12-22: "not held"
+  is true of that panel entry (6224) only.  Files of both names are held in
+  =2021-22/Data/Cross_Section/=, from catalog 6277; see "2026-12-22 -- the
+  2021-22 price file is held" below.  Neither is geographic./
 - =s00_me_bfa2021.dta= carries =GPS__Latitude= / =GPS__Longitude= /
   =__Accuracy= / =__Altitude= / =__Timestamp= (« Coordonnées GPS du
   ménage ») -- *0 of 3,227 populated*.  (Mali and Senegal 2021-22 map the
@@ -3596,11 +3599,11 @@ selects any other column: =Quantity_kg= is not in =feature._ADDITIVE_MEASURE_COL
 | 2021-22 | 96,412 -> 102,994 (+6.8%) | 95,914 -> 102,381 |
 With #1487 a lone request serves the all-waves column.  =KgFactorSource=, =survey_kg= / =metric= / =item_unit= / tight / =unit= / =none=: 2018-19 0 / 19,328 / 48,482 / 37 / 70,576 / 6 -> 108,050 / 19,295 / 5,526 / 0 / 5,558 / 0; 2021-22 0 / 8,209 / 22,527 / 30 / 38,924 / 31 -> 54,650 / 8,198 / 3,374 / 0 / 3,477 / 22; 2014's =item_unit= 58,882 -> 50,956, =unit= 27,542 -> 35,468.  Median =food_prices= per kg: 2014 602 -> 558; 2018-19 700 -> 800 (p90 1,750 -> 2,500); 2021-22 700 -> 965 (p90 2,014 -> 3,030).
 
-*The per-kg rise is method, not prices, and across 2018-19 to 2021-22 it no longer shows.*  =Kg= rows move on 0 rows.  Matched items, 2021-22 over 2018-19, median / row-weighted: =Kg= rows 1.10 / 1.15, development 1.05 / 1.16, now 1.06 / 1.14.  The signed gap to households' own =Kg= price is small at most weights (2021-22 within 0.19; 2018-19 +0.64 under 50 g, otherwise within 0.32), though the market file that could test it is not held for this wave.  That closure removes a method difference; it does not validate the weights.  A random factor per =(j, u)=, the same in both waves with =Kg= rows at 1, gives 1.02 / 1.02 (15 draws: medians 1.00-1.08, row-weighted 0.87-1.13), also near =Kg= rows, and the correlation of item ratios with =Kg= rows moves little on few items (development 0.31, now 0.41, on 11 items).  No market file is held here, so the evidence for the level is the stated labels alone.
+*The per-kg rise is method, not prices, and across 2018-19 to 2021-22 it no longer shows.*  =Kg= rows move on 0 rows.  Matched items, 2021-22 over 2018-19, median / row-weighted: =Kg= rows 1.10 / 1.15, development 1.05 / 1.16, now 1.06 / 1.14.  The signed gap to households' own =Kg= price is small at most weights (2021-22 within 0.19; 2018-19 +0.64 under 50 g, otherwise within 0.32), though the market file that could test it is not held for this wave (/2026-12-22: it is, from catalog 6277, and this test has not been run; see the section of that date/).  That closure removes a method difference; it does not validate the weights.  A random factor per =(j, u)=, the same in both waves with =Kg= rows at 1, gives 1.02 / 1.02 (15 draws: medians 1.00-1.08, row-weighted 0.87-1.13), also near =Kg= rows, and the correlation of item ratios with =Kg= rows moves little on few items (development 0.31, now 0.41, on 11 items).  No market file is read here, so the evidence for the level is the stated labels alone.
 
 *2014 reads what it read before (option B, ruling @ligon 2026-11-05).*  A table kilogram is a survey's answer about its own row, so it enters the kg estimator twice: as a reference for the per-kg baseline, and by leaving the per-unit estimate (=conversion_to_kgs=).  With both newer waves on the table, 2014 rows would estimate from their own wave alone, and in the build before this rule they did: matched items, 2018-19 over 2014, went 1.05 / 1.25 -> 1.23 / 2.13 against 1.22 / 1.16 on =Kg= rows, 12,847 rows moved their factor more than 1.5x, and =Cube alimentaire= / =Unité=, a cell #1450 repaired, fell to the =unit= rung at 0.063 kg against the table's 11 g.  =transformations.food_kg_factors= now gives a row of a wave where no row carries this key the estimate from the frame with this key's =Quantity_kg= taken out (=_KG_WAVE_SCOPED_TABLES=), so 2014 is frame-equal to development and =Cube alimentaire= / =Unité= reads its #1450 value on =item_unit= again; =tests/test_food_kg_size_pool.py= no longer marks it.  The rule is scoped to this key: any other survey kilogram keeps its vote (Malawi and Nigeria are frame-equal too), and a country with no older wave pays nothing.  It runs the estimator twice for a country with an older wave.  What stays is 2018-19's own level.  Of the old 2.13, +0.34 was 2018-19's level rising and -0.19 was 2014's factors falling (review of #1452, weighted log move); the rule removes the second, and the Measured section gives what is left.  Letting table rows vote was the alternative, not taken: simulated, 2014 318,295 -> 356,682 kg and the break 1.00 / 1.30, but those factors are effectively the table (median error against it 0.032) and would be reported as =item_unit= with no =Derivation= key.
 
-*What could check this.*  No =ehcvm_prix= file is held for this wave.  2018-19 community price ratios are table-free, though price ratios: 0.274 / 92.8% against the table.  The rows whose label states the mass check the join.  The =Kg= purchase check cannot rank table against inference, since the inference is estimated from those prices.
+*What could check this.*  No =ehcvm_prix= file was held for this wave when this was written; one is now (2026-12-22 section), and is not used here.  2018-19 community price ratios are table-free, though price ratios: 0.274 / 92.8% against the table.  The rows whose label states the mass check the join.  The =Kg= purchase check cannot rank table against inference, since the inference is estimated from those prices.
 
 *Corrects the #876 section above*: "no EHCVM wave ships a unit-conversion table" is wrong for 2021-22.  The #876 NA on a last purchase in another unit stands; a table that weighs a unit is not what that construction uses, and whether it should be is a separate question.
 
@@ -3648,6 +3651,35 @@ Keep the ruled bare display and current conversion unchanged. A future
 display choice and a defensible size-specific factor are separate decisions.
 No survey rows, lookup payload, or calibration records were opened here.
 
+
+* 2026-12-22 -- the 2021-22 price file is held, from catalog 6277 (GH #2297)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+Two earlier sections ("cluster_features -- GPS by wave" and "EHCVM unit-weight
+table wired") said =ehcvm_prix_bfa2021= is not held for 2021-22.  It is:
+=2021-22/Data/Cross_Section/ehcvm_prix_bfa2021.dta= has a =.dvc= sidecar
+(146,377,411 bytes) and =get_dataframe= reads it, 214,270 rows by 28 columns.  It
+came with the cross-section files (R34, 2026-12-11).
+
+- *Which entry.*  =SOURCE.org= maps =Cross_Section= to catalog 6277
+  (=BFA_2021_EHCVM-2=, held at v01), not to the panel, 6224.  GH #2297 describes
+  the file of the same name that 6224 added in v04; our 6224 holding is v01 and
+  has none.  The row counts are equal, 214,270.  Whether the two files are
+  identical is not checked, because 6224's is not held.
+- *What is in it.*  Region, commune, milieu, month, year, series, product and
+  variety codes and the first reading are filled on every row; =province= on
+  200,989; =codemarche= and =periode_collecte= on 129,662; =unite1= on 84,608.
+  Weights 1-3 are filled on 198,802 / 197,630 / 195,128 rows and prices 1-3 on
+  185,954 / 104,790 / 101,465.  6,779 rows are exact copies of another row.
+- *Before serving it.*  The value labels of =enqueteur= are interviewers' names.
+  Do not serve or quote that column.  The catalog's current dictionary for 6277
+  lists 27 columns against our 28, and =enqueteur= is the one it lacks (review
+  of PR #2303), so a newer release may have dropped it.
+- *Not done.*  No table reads the file, and the price check that "The per-kg rise
+  is method, not prices" wanted has not been run.
+
+=calorie_conversion_wa_2021= is held in the same folder.
 
 * 2026-11-07 — own sold condition, 2018-19 (GH1528)
 The 2018-19 s16c sold answer s16cq16c (16C.16c.Etat du produit) is

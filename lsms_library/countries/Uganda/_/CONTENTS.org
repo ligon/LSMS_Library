@@ -5195,7 +5195,53 @@ recorded in "Crop visits and reference cropping seasons (GH #2151)" below).
 =s3bq35b= (women's hired days): 1,728 answered, 955 positive.  No family
 labour days exist in either file, and the wave's =Data/= holds no labour
 roster (it has =AGSEC1= to =AGSEC11=, =CSEC*= and =GSEC*= only).  Whether a
-fuller release exists is GH #2143's acquisition question, open.
+fuller release exists was GH #2143's acquisition question; next paragraphs.
+
+*No public release found carries it (2026-12-22).*  The block was asked.  It is
+not in the held release, and no public release was found that carries it.  What
+was checked:
+- World Bank catalog 3795 (=UGA_2018_UNPS_v02_M=), the entry held.  Its data
+  dictionary lists 109 files and has =AGSEC3A= at 6,073 by 37 and =AGSEC3B= at
+  6,134 by 33, the held shapes.  It has no labour roster; the 2019-20 entry
+  (3902) does have =AGSEC3A_1= and =AGSEC3B_1=.  Of its 1,934 variable labels,
+  the only ones on crop labour are =s3aq34= (hired anyone), =s3aq35a/b/c= and
+  =s3bq35b= (hired days) and =s3aq36= (their pay).  The one listed file not held is =pov2018_19=, the consumption
+  aggregate.
+- Its version field still reads "Version 01: Edited, anonymous dataset for
+  public distribution", with the note "Updated to include consumption aggregate
+  dataset (pov2018_19.dta)".  We read the note as v02's, from the identifier.
+  Neither mentions labour data.  Our =SOURCE.org= records v02, yet the file the
+  note names is not held, so which release the held files came from is not shown.
+- The producer's Basic Information Document (=unps_7_bid.pdf=, on that entry)
+  lists one file per visit for "Agriculture and Labour Inputs", =AGSEC3A= and
+  =AGSEC3B=, by parcel and plot, and no person-level file.
+- No other Uganda entry in the World Bank catalog is a 2018-19 agriculture
+  release (=/index.php/api/catalog/search=, "Uganda panel", 35 results).  IHSN's
+  has the same =UGA_2018_UNPS_v02_M=, entry 9539 (catalog.ihsn.org, country UGA,
+  "national panel survey").  UBOS's own, all 72 studies at
+  https://microdata.ubos.org:7070/index.php/api/catalog/search, lists the
+  panel's first five waves only, to 2015-16.
+- EPAR's code for this wave (=EPAR_UW_Uganda_UNPS_W7.do=, commit =abfbdc9=)
+  reads only =AGSEC3A= and =AGSEC3B= and says "no family labour in the data"
+  (line 1448).
+- The World Bank's harmonised LSMS-ISA plot file (v2.0) has no family labour
+  days on any of this wave's 3,643 first-visit plots, and no labour at all on
+  its 3,544 second-visit plots.  Every other Uganda wave in it has both.
+
+Limits.  The direct check for omitted files, listing the entry's own download
+archives, failed (HTTP 400 and 500), so this rests on the dictionary and
+documents.  The dictionary is not proof of the archives: it already differs from
+what we hold by =pov2018_19=.  v01's files
+were not inspected.  Whether UBOS holds the block unreleased only the producer
+can say; the maintainer has ruled that no request is sent to UBOS or the World
+Bank.  So the block was asked, is not in the held release, and no public release
+was found that carries it.  That is not the same as lost.  Still open: list the
+archives of catalog 3795 (a free login), and look again if a v03 appears.
+
+The same document gives the seasons as section 3A, the second of 2017 (July to
+December 2017), and 3B, the first of 2018 (January to June 2018).  That agrees
+with the 2018-19 row of "Crop visits and reference cropping seasons (GH #2151)"
+below, so the "2016" and "first season of 2017" wordings are label errors.
 
 What =plot_labor= serves for 2018-19: visit A hired days and wage only
 (=uganda.py=: "No family-labor cells; season-B labor block absent (only
