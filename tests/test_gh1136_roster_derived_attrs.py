@@ -60,6 +60,9 @@ NOT_CARRIED = {
     "farm_participation": (
         "screen-question counts, attached only when the table served is "
         "farm_participation (GH #2211)"),
+    "unknown_age_members": (
+        "members this table leaves out for want of an age (GH #2023), counted "
+        "while it is derived; the roster leaves nobody out"),
 }
 
 

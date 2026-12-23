@@ -184,6 +184,24 @@ def _root_caches_do_not_cross_tests():
     _clear_root_caches()
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _build_keys_end_with_the_file():
+    """Forget the memoized build keys when a test file ends (GH #2300).
+
+    ``_build_registry`` computes a key once per process.  A file that computes
+    one while a reader is replaced leaves a wrong key for every later file on
+    its worker.  If another worker rewrites the same wave file between that
+    worker's build and its read, the read refuses it (``_UnprovedScriptWave``).
+    Being autouse, this is set up first and torn down last, after the file's
+    own fixtures have put the readers back.  Once per file, not per test: a
+    recomputed key costs time, and one file's tests share its replacements.
+    """
+    yield
+    registry = sys.modules.get("lsms_library._build_registry")
+    if registry is not None:
+        registry.clear_caches()
+
+
 @pytest.fixture
 def fresh_process_fingerprints():
     """Align a worker's framework fingerprint inputs with a fresh child.
@@ -191,7 +209,8 @@ def fresh_process_fingerprints():
     Opt in where the test compares keys against a real subprocess. Another
     fixture on the same worker may have memoized a temporary framework reader
     or normalized source. Restoring the mocked callable is not enough to
-    restore its cached fingerprint. Do not clear on every test or in library
+    restore its cached fingerprint. ``_build_keys_end_with_the_file`` clears them
+    between files, not between tests. Do not clear on every test or in library
     code: both sides here intend to measure the unmodified framework.
     """
     from lsms_library import _build_registry

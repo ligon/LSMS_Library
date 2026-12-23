@@ -397,6 +397,40 @@ Uganda::sample::unlocated-identity: &unlocated_identity
   since: '2026-10-30'
 Uganda::cluster_features::unlocated-identity: *unlocated_identity
 
+Uganda::cluster_features::point-from-2009-10:
+  waves: ['2005-06']
+  columns: [Latitude, Longitude]
+  rule: >-
+    Latitude, Longitude = the point the 2009-10 geovariables release gives the
+    cluster's households, where they all have the same one: 251 of the 322
+    clusters of 2005-06.  2005-06 collected no GPS; the geovariables file in its
+    release is a copy of 2009-10's.  No key, and no point, on the other 71, whose
+    households' points differ or are missing.  The values are carried as
+    released (displaced).
+  function: lsms_library.countries.Uganda._.uganda:derive_borrowed_cluster_point
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_borrowed_cluster_point
+  raw_variables: [HHID, comm, year, source, hh_status, lat_mod, lon_mod]
+  assumptions:
+    - text: >-
+        The file describes 2009-10, not 2005-06.
+      basis: derived-from-data
+      evidence: >-
+        2005-06/Data/2009_UNPS_Geovars_0910.dta: `year` is 2009 on all 2,975 rows,
+        its label is "Panel survey year 2009", and hh_status is "Non-Mover Original /
+        Mover Original / Split-Off ... Tracked in 2009/10".  Its points equal those
+        of 2009-10/Data/UNPS_Geovars_0910.dta on all 2,951 households that have one.
+    - text: >-
+        A 2005-06 enumeration area is where its households' shared 2009-10 point
+        says it is.  Agreement of the 2005-06 and 2009-10 points is therefore no
+        evidence that anyone stayed put.
+      basis: modelling-choice
+      evidence: >-
+        GH #161; the row key is ruling 26 of 2026-12-23 (GH #2236).  Every
+        household on a served point has source "EA": the producer displaced the
+        area's own location, not the household's.
+  contents: 'Uganda/_/CONTENTS.org, "Household rainfall and the released points (GH #2242, #2240, #2236)"'
+  since: '2026-12-23'
+
 Uganda::sample::ea-tracking-key:
   waves: ['2018-19', '2019-20']
   columns: [ea]
@@ -689,8 +723,8 @@ Uganda::plot_features::unchanged-household-carry:
     column NA and AreaUnit 'acres', when (1) GSEC1.t0_hhid names a 2015-16 household
     with an AGSEC2A or AGSEC2B parcel, (2) no other 2018-19 household names the same
     one, (3) every size answer given is "remained the same", (4) no parcel has a blank
-    size answer with nothing to show that it is new (no area, and no location, tenure,
-    soil or topography, which the form asks only of new parcels), (5) the
+    size answer with nothing to show that it is new (no area above 0 and up to 2,500
+    acres, and no location, tenure, soil or topography in a code of the form), (5) the
     number of parcels answered equals the 2015-16 household's parcel count, (6) every
     2015-16 parcel has a positive served Area (GPS reading, else the farmer's estimate,
     over 2,500 acres screened, in hectares), and (7) no unchanged 2018-19 parcel is
@@ -716,7 +750,8 @@ Uganda::plot_features::unchanged-household-carry:
         parcels (2,923 AGSEC2A, 739 AGSEC2B).
     - text: >-
         A parcel with a blank size answer was not held in 2015-16 if it has an area or an
-        answer asked only of new parcels.  If it has neither, it may have been held, so its
+        answer the form preloads for a parcel held before (location, tenure, soil,
+        topography).  If it has neither, it may have been held, so its
         household carries nothing.  Which it was is inferred, not recorded: the question
         before ("still own this parcel? / new parcel") is not in the release.
       basis: derived-from-data
@@ -726,6 +761,10 @@ Uganda::plot_features::unchanged-household-carry:
         every parcel with a size answer, against 32% of the other blanks.  Counting them as
         held would match the 2015-16 count in 100 more households.  Against: only 200 of
         the 350 whose household has 2015-16 parcels share a roster and ID with one.
+        Against reading the rest as new: 38 of those in carrying households give a year of
+        acquisition, and for 25 (10.96 ha) it is before 2015, so an area may be counted
+        twice; and the release also holds a location on 179 parcels that grew or shrank,
+        though no parcel is read as new on location alone.
         Condition (4) refuses 191 households, 46 of which met every other condition.
     - text: t0_hhid names the 2015-16 household this household descends from.
       basis: variable-label

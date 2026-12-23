@@ -10,6 +10,8 @@ binds the hooks and nothing else callable; helpers live in their own modules.
 - ``crop_disposition``: the section 11 uses (GH #2125,
   ``ethiopia_crop_disposition.py``), the hook of every wave's crop_disposition
   block.
+- ``food_away``: meals and drinks away from home (GH #2323,
+  ``ethiopia_food_away.py``), the hook of the W2-W5 food_away blocks.
 """
 import pathlib as _pathlib
 
@@ -20,3 +22,6 @@ shocks = _leaf.load_callable(
 
 crop_disposition = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('ethiopia_crop_disposition.py'), 'crop_disposition')
+
+food_away = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('ethiopia_food_away.py'), 'food_away')

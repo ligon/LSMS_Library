@@ -1,8 +1,9 @@
 # Metrology
 
 The [guide to prices and international units](../guide/metrology.md)
-covers the live ladder, the two food views and two purchase estimators.
-Both estimators fit a separate price in each observed market and period.
+covers the live ladder, the two food views and two price estimators.
+Both fit a separate price in each observed market and period. HCD can
+also use producer sales to estimate retail prices and unit equivalents.
 
 | Specification | `Metrology` method and saved `method` identifier | Unit equivalents |
 | --- | --- | --- |
@@ -11,6 +12,73 @@ Both estimators fit a separate price in each observed market and period.
 
 To compare saved results, pass the same target DataFrame to each fit
 or call `Metrology.compare`.
+
+## Adding producer sales
+
+`Metrology.hierarchical_capeau_dercon` accepts an optional `sales` frame
+and `sale_targets` crosswalk. See the [worked example](../guide/metrology.md#using-producer-sales-with-hcd).
+Use a unique, named crop index including `t`, `i`, the crop (`j` or
+`crop`) and the chosen market. Include each transaction once.
+Both frames need the same geography definitions. Use the retail food
+stage. Sales have stage `producer`.
+
+For a sales-only CD fit use `Metrology.capeau_dercon_sales`. Joint HCD
+uses the same rule for attaching the sale role. Supply `Quantity_sold`
+and `Value_sold`. A positive answer to either records a sale. The fit
+counts and skips sales with incomplete keys. Both amounts must be
+positive to train. A missing `Unit_sold` can take the harvest row's
+`u` when it names a usable unit. The report preserves `Unit_sold` as
+recorded and marks the source in `u_source`. The crosswalk still has
+to identify the package. Harvest quantities and survey kilogram totals
+stay out of the fit.
+
+Pass a common country and currency as for purchases, or supply them in
+each source. If food uses a currency Series, include `currency` in the
+sale data.
+
+Index `sale_targets` identically to `sales`, including row order.
+
+| Field | Use |
+| --- | --- |
+| `good`, `form`, `u` | Required. Assign the food item label, comparable form and native package explicitly. A missing match excludes the row. The mapping cannot change a stated size or assign a metric definition to an unknown package. |
+| `period` | Required if the food period is a Series. Otherwise defaults to the supplied common period or the wave. |
+| `unit` | Required only when the food unit is a Series. With scalar `unit` both use that dimension. With `unit=None` infer the dimension of local packages from unambiguous eligible stated sizes across both roles within country, good, form and currency. |
+| `eligible`, `holdout` | Optional nonmissing booleans. The first replaces the crop donor screen for training only. A holdout on either side, even on an unsold harvest, excludes the whole dependency group before tuning. |
+| `group` | Required only with custom food `groups`. Use the same global labels. The default groups by country and household across waves. |
+
+Inspect `manifest["options"]["sale_reports"]` for sale counts, unit
+sources, incomplete keys and sale provenance when available. The argument
+`eligible` controls purchase training, independently of `sale_targets.eligible`.
+The flag `validate_non_donors=True` admits flagged reports from either
+role for holdout checks. Only purchases contribute to tuning.
+Joint fits match whole numeric identifiers across integer and floating
+columns. Text labels retain their spelling. With default groups, a numeric
+household ID and a text ID that would become the same label in one country
+raise an error, even on a flagged unsold harvest. Use consistent types in
+both sources or give explicit dependency groups.
+
+If `good` or `form` is missing, the sale has no matched package. An
+unmatched litre sale can stay in the crop table for a kilogram fit.
+Its report retains `Unit_sold` and `u_source`, and its holdout flag
+still applies. A matched litre package requires a litre target.
+
+`sale_gap` defaults to `"separate"` with sales. Use `"constant"` or one
+`(space, time)` penalty pair to estimate a gap. The grid in `penalties`
+tunes unit effects on **purchase** targets. The validation groups'
+sales are excluded from the fold too. Each entry of
+`manifest["options"]["selection"]` records the training counts
+`purchases` and `sales` and a `gap` dictionary. Its `status` is
+`separate`, `estimated` or `unidentified` (separate-price fallback).
+`mixed_cells` counts training cells with both stages. `log_gap` gives
+the common producer-minus-retail log coefficient when estimated.
+For a varying gap, subtract fitted log retail from log producer prices
+to recover the local gap where both are available.
+
+`price_n` and `native_n` count direct reports at that stage. Shared
+package counts and component anchors can include both stages.
+`measurements("crop_production", role="sale")` returns the sale fields
+and annotations at the original grain. The bound food views include acquisitions only.
+A saved fit contains both sets of reports.
 
 ## Supplying results from another method
 

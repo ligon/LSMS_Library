@@ -1266,7 +1266,7 @@
       "Region",
       "Rural"
     ],
-    "content_hash": "811081b76d5a3d0ffdf3ce2755f73dd4d0ffa6adeea11aeb4ba21dc452cd06d8",
+    "content_hash": "1fd9ee0cbbaecfdad47cb069dd7ad9325a0a13655460579ed139269f4ac9def2",
     "dtypes": {
       "Derivation": "string",
       "District": "str",
@@ -1592,6 +1592,64 @@
     "shape": [
       356836,
       3
+    ]
+  },
+  "var/household_geovariables.parquet": {
+    "columns": [
+      "OffsetBasis",
+      "PointStatus",
+      "SourceMember"
+    ],
+    "content_hash": "f6cc0063b36447cad6374b497d966bd2515abd9e0088b80a324d437cc4b274da",
+    "dtypes": {
+      "OffsetBasis": "string",
+      "PointStatus": "string",
+      "SourceMember": "string"
+    },
+    "index_names": [
+      "t",
+      "i"
+    ],
+    "shape": [
+      8541,
+      3
+    ]
+  },
+  "var/household_rainfall.parquet": {
+    "columns": [
+      "ClockStart",
+      "LocationBasis",
+      "NormalPeriod",
+      "Product",
+      "Rainfall",
+      "RainfallRegime",
+      "SearchWindow",
+      "SourceField",
+      "SourceMember",
+      "StartDekad"
+    ],
+    "content_hash": "0541cb06dacbd547b11758c13e773aa37c38d2b7e0a7c01806439af619d138eb",
+    "dtypes": {
+      "ClockStart": "string",
+      "LocationBasis": "string",
+      "NormalPeriod": "string",
+      "Product": "string",
+      "Rainfall": "Float64",
+      "RainfallRegime": "string",
+      "SearchWindow": "string",
+      "SourceField": "string",
+      "SourceMember": "string",
+      "StartDekad": "Float64"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "Period",
+      "Window"
+    ],
+    "shape": [
+      46524,
+      10
     ]
   },
   "var/household_roster.parquet": {

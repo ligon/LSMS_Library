@@ -120,6 +120,7 @@ class _AttrsCarrier(NamedTuple):
 
 
 from .missing_codes import merge_attrs as _missing_codes_merge_attrs  # noqa: E402
+from .unknown_age_audit import merge_attrs as _unknown_age_merge_attrs  # noqa: E402
 from .crop_valuation import ATTRS_KEY as _CROP_VALUATION_ATTRS_KEY  # noqa: E402
 from .crop_valuation import merge_attrs as _crop_valuation_merge_attrs  # noqa: E402
 from .crop_disposition_uses import ATTRS_KEY as _CROP_USES_ATTRS_KEY  # noqa: E402
@@ -258,6 +259,13 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "farm_participation",
         (_FARM_PARTICIPATION_ATTRS_KEY,),
         _merge_into(_FARM_PARTICIPATION_ATTRS_KEY, _farm_participation_merge_attrs),
+    ),
+    # GH #2023: members household_characteristics left out for want of an age,
+    # {country: {wave: counts}}.
+    _AttrsCarrier(
+        "unknown_age_members",
+        ("unknown_age_members",),
+        _merge_into("unknown_age_members", _unknown_age_merge_attrs),
     ),
 )
 

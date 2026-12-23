@@ -68,6 +68,7 @@ nav:
       - Country: guide/country.md
       - Data Methods & Kwargs: guide/data-methods.md
       - Recall Windows & Periods: guide/recall.md
+      - Meals Away from Home: guide/food-away.md
       - Consumption Aggregates: guide/consumption.md
       - Market Prices: guide/market-prices.md
       - Feature: guide/feature.md
