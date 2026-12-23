@@ -951,6 +951,27 @@ def Relationship(value):
         return str(value).title()
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # 9999, or an age too large to read, is no answer; age_handler rejects 9999 in the
+    # birth date itself.
+    try:
+        if pd.notna(stated) and int(float(stated)) >= 9999:
+            stated = None
+    except OverflowError:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Compute Age from date-of-birth components using canonical age_handler.
@@ -968,23 +989,6 @@ def household_roster(df):
     ``_decode_cp1252`` / ``_fix_relationship`` pair is retired.
     '''
 
-    def _age_from_row(x):
-        age_raw = x['Age'][0]
-        # Treat 9999 and an overflowing numeric stated age as missing.
-        try:
-            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
-        except OverflowError:
-            age_val = None
-        result = tools.age_handler(
-            age=age_val,
-            d=x['Age'][1],
-            m=x['Age'][2],
-            y=x['Age'][3],
-            interview_date=x['interview_date'],
-            interview_year=2018,
-        )
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df['Age'] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df

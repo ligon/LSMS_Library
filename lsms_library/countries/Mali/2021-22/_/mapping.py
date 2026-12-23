@@ -181,8 +181,8 @@ def household_roster(df):
         y_val = None if (pd.notna(y_raw) and float(y_raw) >= 9999) else y_raw
         result = tools.age_handler(age=age_val, d=d_val, m=m_val, y=y_val,
                                    interview_date=x["interview_date"], interview_year=2021)
-        # Null out any negative result (e.g. dob slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, y_val, x["interview_date"])
 
     df["Age"] = df.apply(_age_from_row, axis=1)
     df = df.drop('interview_date', axis='columns')

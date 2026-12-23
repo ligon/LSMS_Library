@@ -43,8 +43,8 @@ def test_the_builder_serves_the_roster_composite():
     people = pd.DataFrame({'grappe': [1.0, 1.0, 472.0], 'menage': [4.0, 4.0, 141.0],
                            's01q00a': [1.0, 12.0, 2.0]})
     s04 = people.assign(s04q06=1, s04q07=2, s04q08=2)
-    s01 = people.assign(s01q04a=[30, 5, 41], s01q03c=9999)
-    out = _builder(pid)(s04, s01, WAVE, survey_year=2018)
+    s01 = people.assign(age=[30, 5, 41])
+    out = _builder(pid)(s04, s01, WAVE)
     expected = [pid(row) for _, row in people.iterrows()]
     assert expected == ['1004001', '1004012', '4720141002']
     assert out['pid'].tolist() == expected

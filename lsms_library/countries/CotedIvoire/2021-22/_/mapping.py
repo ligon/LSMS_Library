@@ -101,18 +101,29 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Age from the stated years, else from the birth date and the interview date.
 
     s01q04a is filled on 3,918 of 64,491 members and s01q03c on all of them.  One member
     has the year 1900 and no stated age; age_handler judges it.
     '''
-    def age(row):
-        stated, d, m, y = row['Age']
-        return tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                 interview_date=row['interview_date'], interview_year=2021)
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop('interview_date', axis='columns')
 
 

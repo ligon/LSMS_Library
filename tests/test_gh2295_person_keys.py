@@ -84,8 +84,8 @@ def test_the_work_builder_serves_the_roster_composite(country, wave, path):
     people = pd.DataFrame({'grappe': [1.0, 1.0, 472.0], 'menage': [4.0, 4.0, 12.0],
                            's01q00a': [1.0, 12.0, 2.0]})
     s04 = people.assign(s04q06=1, s04q07=2, s04q08=2)
-    s01 = people.assign(s01q04a=[30, 5, 41], s01q03c=9999)
-    out = scope['people_last7days_ehcvm'](s04, s01, wave, survey_year=2018)
+    s01 = people.assign(age=[30, 5, 41])
+    out = scope['people_last7days_ehcvm'](s04, s01, wave)
     assert out['pid'].tolist() == ['1004001', '1004012', '472012002']
     assert out['pid'].tolist() == [roster_pid(row) for _, row in people.iterrows()]
     assert out['working_age'].tolist() == [True, False, True]

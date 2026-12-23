@@ -256,6 +256,25 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # 9999 is no answer, in the age and in the day; age_handler rejects it in the year.
+    if pd.notna(stated) and int(float(stated)) == 9999:
+        stated = None
+    if pd.notna(day) and int(float(day)) == 9999:
+        day = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Recover Age from date-of-birth components (s01q03a/b/c) when s01q04a
@@ -265,20 +284,7 @@ def household_roster(df):
     The Age() formatter above has already converted month to int 1-12 (or None).
     The 9999 sentinel marks unknown age / DOB components.
     '''
-    def _age_from_row(x):
-        age_raw = x["Age"][0]
-        # 9999 is the sentinel for unknown age; treat as missing
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) == 9999) else age_raw
-        # day sentinel
-        raw_day = x["Age"][1]
-        day = None if (pd.notna(raw_day) and int(float(raw_day)) == 9999) else raw_day
-        # month — Age() may have returned None for unrecognised strings
-        month = x["Age"][2]
-        result = tools.age_handler(age=age_val, d=day, m=month, y=x["Age"][3],
-                                   interview_date=x["interview_date"], interview_year=2018)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
 

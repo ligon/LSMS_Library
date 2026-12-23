@@ -1,8 +1,9 @@
 """Build people_last7days for Benin EHCVM 2018-19 (GAP 3, item-level).
 
-Two source files:
+Three source files:
   s04_me_ben2018.dta — the 7-day employment module (participation dummies).
   s01_me_ben2018.dta — the individual roster (age for working_age).
+  s00_me_ben2018.dta — the visit date, for an age computed from a birth date.
 Merged on (grappe, menage, s01q00a) — the same person key household_roster
 uses.  Grain (t, i, pid); pid = s01q00a; ``i`` = Benin EHCVM composite via
 ``benin.i()`` (100% sample intersection verified).
@@ -13,10 +14,13 @@ working_age (roster Age >= 6).  It does NOT record productive-work hours or
 the WB 7-day industry section code, so farm_hrs / SB_hrs / wage_hrs and
 Industry are NA (declared for cross-wave schema parity).
 
+working_age uses the roster's own age (mapping.roster_age).  Until 2026-12-23 it used
+2018 minus the birth year where no age was stated.
+
 This script is SELF-CONTAINED: the build (cloned from the Niger EHCVM
 reference ``people_last7days_ehcvm`` / ``_finish_people_last7days``) is
-inlined; only ``benin.i()`` is imported so the household id cannot drift from
-``sample()``.
+inlined; ``benin.i()`` is imported so the household id cannot drift from
+``sample()``, and the wave's roster age so the flag cannot drift from the roster.
 """
 import sys
 
@@ -26,6 +30,7 @@ import pandas as pd
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
 from benin import i as benin_i
+from mapping import Age, roster_age
 
 
 def _yn_bool(series, yes=1, no=2):
@@ -38,29 +43,20 @@ def _yn_bool(series, yes=1, no=2):
     return out
 
 
-def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
-                           dob_year_col='s01q03c', survey_year=2018):
+def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a'):
     """Build people_last7days from the EHCVM 7-day labor module (s04) merged
     to the s01 roster for working_age.
       s04q06 -> farm_work    s04q07 -> SOB_work    s04q08 -> wage_work
-    AGE: prefer reported years (age_col); else survey_year - birth_year
-    (dob_year_col, out-of-range / sentinel -> NA), mirroring household_roster's
-    age_handler.  working_age = Age >= 6.  pid = pid_col."""
+    working_age = Age >= 6, on the roster's age (`age`).  pid = pid_col."""
     key = ['grappe', 'menage', pid_col]
-    roster_cols = [age_col, dob_year_col]
     merged = s04[key + ['s04q06', 's04q07', 's04q08']].merge(
-        s01[key + roster_cols], on=key, how='left')
+        s01[key + ['age']], on=key, how='left')
 
     hh = merged.apply(lambda r: benin_i(pd.Series([r['grappe'], r['menage']])),
                       axis=1)
     pid = merged[pid_col].apply(tools.format_id)
 
-    age = pd.to_numeric(merged[age_col], errors='coerce')
-    if survey_year is not None:
-        birth = pd.to_numeric(merged[dob_year_col], errors='coerce')
-        birth = birth.where((birth >= 1900) & (birth <= survey_year), pd.NA)
-        age_from_dob = survey_year - birth
-        age = age.where(age.notna(), age_from_dob)
+    age = merged['age']
     working_age = (age >= 6)
     working_age = working_age.where(age.notna(), pd.NA)
 
@@ -125,9 +121,16 @@ def _finish_people_last7days(df, t):
 
 
 s04 = get_dataframe('../Data/s04_me_ben2018.dta', convert_categoricals=False)
-s01 = get_dataframe('../Data/s01_me_ben2018.dta', convert_categoricals=False)
+# With its labels, as household_roster reads it: `Age` takes the month by name.
+s01 = get_dataframe('../Data/s01_me_ben2018.dta')
+s00 = get_dataframe('../Data/s00_me_ben2018.dta', convert_categoricals=False)
 
-df = people_last7days_ehcvm(s04, s01, '2018-19', survey_year=2018)
+HOUSEHOLD = ['grappe', 'menage']
+s01 = s01.merge(s00[HOUSEHOLD + ['s00q23a']], on=HOUSEHOLD, how='left', validate='many_to_one')
+s01['age'] = [roster_age(*Age(pd.Series(person)), visited) for *person, visited in zip(
+    s01['s01q04a'], s01['s01q03a'], s01['s01q03b'], s01['s01q03c'], s01['s00q23a'])]
+
+df = people_last7days_ehcvm(s04, s01, '2018-19')
 df = _finish_people_last7days(df, '2018-19')
 
 assert len(df) > 0, 'people_last7days 2018-19 produced no rows'
