@@ -188,7 +188,13 @@ measured on the real frames with and without the key:
 | N5 wrong key name | 3 |
 | N6 keys the unanswered parcels | 1 |
 
-MERGETREE2
+## Merge-tree (at `11c37c6f8`, all clean)
+
+GitHub development `27ce8818b` (merged here; still its tip), agw-ehcvm-malawi
+`beb00a861`, crop-disposition-value `d7d874a7d`, agw-uganda-income-pointer
+`28032d0c7`, framework-small-fu `1c0216013`, missing-code-followup `dd37858dc`,
+crop-kg-step2 `1e1f7f3c0`, agw-small `27b9aad41`, person-keys-2295 `7a89b22d6`,
+tanzania-residence-2290 `19246c37d`.
 
 ## Residual for #2126 (draft)
 
