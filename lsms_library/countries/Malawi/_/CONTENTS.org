@@ -408,7 +408,9 @@ age any more.
 
 *Idiosyncrasy: =Age_months= is years times 12, not the age in months.*  It copies the
 World Bank code (=cage=): months are used only where years are blank, which is the case for
-no measured person with a Visit 1 age.  So a child of 2 years and 7 months has 24, and a
+no measured person with a Visit 1 age.  The forms ask for "years and months" under age 6
+(under 5 in 2019-20), and no months answer is over 11: they are the months beyond the
+years, which the column leaves out.  So a child of 2 years and 7 months has 24, and a
 baby has 0: 3,578 of the 30,871 values served before this change are 0, and all are
 multiples of 12.  The Visit 2 ages follow the same rule, so that the column has one
 meaning; 24 of the 167 are 0.  All 167 have years; 40 have no months, all aged 6 or more,
