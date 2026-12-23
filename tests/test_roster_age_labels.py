@@ -84,7 +84,8 @@ def test_niger_2021_22_uses_the_birth_month(serve):
     """Seen on 10 July 2022: born by then in 2012 is 10, later in the year is 9."""
     age = serve('Niger', '2021-22', _niger_2021(MONTHS, ['2012'] * 12))
     assert [int(age[str(m)]) for m in range(1, 13)] == [10] * 7 + [9] * 5
-    assert age.nunique() == 12
+    # A later birthday is a younger person: this is what sees two months swapped.
+    assert age[[str(m) for m in range(1, 13)]].is_monotonic_decreasing and age.is_unique
 
 
 def test_niger_2021_22_babies_born_in_the_second_year_have_an_age(serve):
@@ -100,17 +101,11 @@ def test_niger_2021_22_missing_and_unknown_months(serve):
     assert age['1'] == 41 and age['2'] == 21 and pd.isna(age['3']) and int(age['4']) == 10
 
 
-def test_niger_2021_22_an_unreadable_month_is_not_silent():
-    hook = Country('Niger', preload_panel_ids=False)['2021-22'].formatting_functions['household_roster']
-    frame = pd.DataFrame({'Age': [[None, '5', 'Brumaire', '2012']],
-                          'interview_date': [pd.Timestamp('2022-07-10')]})
-    with pytest.raises(ValueError):
-        hook(frame)
-
-
-def test_niger_2021_22_an_unreadable_month_stops_the_build(serve):
-    with pytest.raises(ValueError):
-        serve('Niger', '2021-22', _niger_2021(['Mars', 'Brumaire'], ['2012'] * 2))
+@pytest.mark.parametrize('month', ['Brumaire', 'juin', 13.0, 99.0])
+def test_niger_2021_22_an_unreadable_month_stops_the_build(serve, month):
+    """The message names the wave and the variable."""
+    with pytest.raises(ValueError, match='Niger 2021-22 s01q03b'):
+        serve('Niger', '2021-22', _niger_2021(['Mars', month], ['2012'] * 2))
 
 
 def _raw(path, **kwargs):

@@ -298,53 +298,38 @@ _MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 
 
 
 def _birth_month(value):
-    '''s01q03b as a number: its label, or already a number.  Other text raises.'''
+    '''s01q03b as a number, from its label or its code.  Anything else raises.'''
     if pd.isna(value) or value in ('.', 'Ne sait pas'):
         return np.nan
-    if value in _MONTH:
-        return _MONTH[value]
-    return pd.to_numeric(value)
+    try:
+        month = float(_MONTH.get(value, value))
+    except ValueError:
+        month = np.nan
+    if month not in range(1, 13):
+        raise ValueError(f'Niger 2021-22 s01q03b: expected a month of birth, got {value!r}')
+    return month
+
+
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit.
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so
+    the two cannot disagree.  Arguments are s01q04a, s01q03a, s01q03b, s01q03c ("."
+    is missing) and s00q23a as a date.  The month may be its label or its code.
+    Until 2026-12-22 the label was lost, so each age was 2021 minus the birth year.
+    '''
+    stated, day, year = (pd.to_numeric(x, errors='coerce') for x in (stated, day, year))
+    age = tools.age_handler(
+        age=None if pd.isna(stated) else stated,
+        d=day, m=_birth_month(month), y=year,
+        interview_date=visit, interview_year=2021)
+    # A birth date after the visit gives a negative age: unknown.
+    return np.nan if (pd.notna(age) and age < 0) else age
 
 
 def household_roster(df):
-    '''
-    Compute Age from birth-date components and interview_date.
-
-    Niger 2021-22 uses s01_me_ner2021.dta where:
-      - Age[0] = s01q04a  (stated age in years; object dtype, all valid or NaN)
-      - Age[1] = s01q03a  (birth day;  string with "." as missing sentinel)
-      - Age[2] = s01q03b  (birth month; arrives as its French label, 'Juin')
-      - Age[3] = s01q03c  (birth year; string with "." as missing sentinel)
-
-    "." sentinels are coerced to NaN via pd.to_numeric(errors='coerce')
-    before passing to the canonical tools.age_handler.  The month label is
-    decoded first (``_birth_month``): until 2026-12-22 it went through the same
-    coercion, which lost every month, so each age was 2021 minus the birth year.
-    '''
-
-    def _age_from_row(x):
-        age_list = x["Age"]
-        # age_list is [stated_age, birth_day, birth_month, birth_year]
-        # Coerce string "." sentinels to NaN for day and year columns
-        age_raw  = pd.to_numeric(age_list[0], errors='coerce')
-        birth_d  = pd.to_numeric(age_list[1], errors='coerce')
-        birth_m  = _birth_month(age_list[2])
-        birth_y  = pd.to_numeric(age_list[3], errors='coerce')
-
-        # Pass None for age if it is NaN so age_handler falls through to dob columns
-        age_val = None if pd.isna(age_raw) else age_raw
-
-        result = tools.age_handler(
-            age=age_val,
-            d=birth_d,
-            m=birth_m,
-            y=birth_y,
-            interview_date=x["interview_date"],
-            interview_year=2021,
-        )
-        # Null out any negative result (dob slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    '''Serve ``roster_age``.  ``Age`` arrives as [s01q04a, s01q03a, s01q03b, s01q03c].'''
+    df["Age"] = df.apply(lambda x: roster_age(*x["Age"], x["interview_date"]), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
