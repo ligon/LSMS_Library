@@ -42,7 +42,7 @@ comments only, and drop two unused imports.
   missing, because the roster has no age for them. After the change the flag agrees with the served age for every person in these waves.
 - Rows gained in `people_last7days`: Cote d'Ivoire 499, Senegal 391, Burkina 280, Guinea-Bissau 270, Niger 258 + 1; 1,699. All are under one, all
   flags False, no work answer. None lost.
-- `LSMS_BUILD_BACKEND=make`, cold: MAKE_RESULT
+- `LSMS_BUILD_BACKEND=make`, cold: `household_roster` and `people_last7days` equal the default build in all nine countries (18 tables).
 - Staleness: a root built by development, read with this code (Benin, Togo, Niger, Uganda), is rebuilt and equals the cold build.
 - Mutants of the script tests: ignoring the visit date and ignoring the day of birth each fail for every one of the eleven scripts. Using the
   Uganda visit year for everybody, no baby rule, overwriting a known age, and the old scripts each fail too.
@@ -88,7 +88,7 @@ Not changed, noted: `age_handler` rounds up a person a day or two short of a bir
 Their ages are still missing.
 - *Leave them missing (done here):* the household's recorded interview year is 2013.
 - *Serve 0 (recommended):* for 21 of the 30 the agriculture questionnaire records a visit in 2014, and fieldwork ran to October 2014, so all were
-  have been more than a few months old. It needs a rule of its own, because their birth year is after the household's interview year.
+  under a year old. It needs a rule of its own, because their birth year is after the household's interview year.
 
 **What rebuilds:** 227 of 575 country tables and 482 of 2,411 wave tables, in these nine countries only. Changing the shared `age_handler` would have
 rebuilt 278 and 910, and Ethiopia and Nigeria as well. The rule is one small function, so no logic is repeated.
