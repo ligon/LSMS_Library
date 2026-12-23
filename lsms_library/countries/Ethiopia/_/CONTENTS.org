@@ -7148,8 +7148,8 @@ included.  Hook: =_/ethiopia_nonfood.py=.  User guide: =docs/guide/nonfood-expen
 - *Asked and not released:* W4 year items 12 and 13 (community development; social and
   political activities) and W5 month item 13 (house rent).  The forms print them and the
   files' value labels name them, but no line carries those codes.  Taxes left the list in
-  W4: the W4 form asks land and livestock tax apart (Q5-Q8, =sect7c_hh_w4=, rural
-  households only), which is not served here.
+  W4: the W4 form asks land and livestock tax apart (Q5-Q8, rural households only).  The
+  W4 BID (PDF p. 20) names its file, =Sect7c_hh_w4=; it is not held.
 - *The window is worded two ways.*  Forms W1-W4: "Over the past one month".  Form W5:
   "Over the past 30 days".  The W4 variable label also says 30 days, against its form.
   =RecallWindow= follows the form: =1 month=, then =30 days=.  Year list: =12 months=.
