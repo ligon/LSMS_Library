@@ -1,6 +1,5 @@
 # Formatting Functions for Guinea-Bissau 2018-19
 import pandas as pd
-import numpy as np
 import lsms_library.local_tools as tools
 # GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
 # the country module, so that only the waves wiring it fold it into their hashes.

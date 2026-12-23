@@ -6547,3 +6547,5 @@ else's age moves.
 2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
 (=roster_age= in =mapping.py=), as 2021-22 has since 2026-12-22.  Until this date it used 2018 minus
 the birth year, and disagreed with the roster for 132 people.
+258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
+=working_age= False: only a known age or an answer earns a row.
