@@ -5403,8 +5403,9 @@ def assemble_livestock(t, pieces):
 # read from the roster (Module B), joined on the wave's native HH+person id
 # keys.  The .do `cage` above leaves the months out (GH #2355).  Sex is the
 # roster's hh_b03 (Female/Male), normalised to F/M.  2013-14 and the 2016-17
-# panel ask the age at two visits; where Visit 1 has neither years nor months,
-# the same rule reads Visit 2.  CONTENTS.org, 2026-12-23.
+# panel ask the age at two visits.  People measured at Visit 2 get the Visit 2
+# age, others the Visit 1 age; where that one is blank, the other visit's.
+# CONTENTS.org, 2026-12-23.
 
 
 _SEX_TO_FM = {
@@ -5424,7 +5425,7 @@ def _anthropometry_block(health, roster, *, t,
                          hh_id_health, pid_health,
                          hh_id_roster, pid_roster,
                          weight='hh_v08', height='hh_v09',
-                         i_prefix=None, age_visit2=None):
+                         i_prefix=None, age_visit2=None, measured_visit2=None):
     """Build one wave-half's reported (i, pid) anthropometry block.
 
     Parameters
@@ -5452,7 +5453,12 @@ def _anthropometry_block(health, roster, *, t,
         prefix is applied to the emitted ``i``.
     age_visit2 : (str, str) | None
         The roster's Visit 2 years and months columns, where the half has
-        them.  Read only for a person with no Visit 1 age at all.
+        them.  Read for a person with no Visit 1 age at all, and for those
+        ``measured_visit2`` names.
+    measured_visit2 : str | None
+        The roster's ``interview_status`` label of the people measured at
+        Visit 2 (Panel B with two visits).  They get the Visit 2 age, or the
+        Visit 1 age where that is blank.  Goes with ``age_visit2``.
 
     Returns
     -------
@@ -5490,8 +5496,12 @@ def _anthropometry_block(health, roster, *, t,
         empty = [c for c in age_visit2 if r[c].isna().all()]
         if empty:
             raise ValueError(f'Malawi {t} anthropometry: no values read for {empty}')
+        later = r['interview_status'] == measured_visit2
+        if not later.any():
+            raise ValueError(f'Malawi {t} anthropometry: no interview_status {measured_visit2!r}')
+        visit2 = age_in_months(*(r[c] for c in age_visit2))
         r['Age_months'] = first_stated_age(
-            r['Age_months'], age_in_months(*(r[c] for c in age_visit2)))
+            r['Age_months'].mask(later & visit2.notna()), visit2)
     r = r[['i', 'pid', 'Sex', 'Age_months']].drop_duplicates(['i', 'pid'])
 
     out = h.merge(r, on=['i', 'pid'], how='left')
@@ -5913,7 +5923,8 @@ def first_stated_age(visit1, visit2):
     The IHPS asks the age at both visits (``hh_b05a``, ``hh_b06_3a``).  A
     Visit 1 answer is never replaced, and no age is worked out from the birth
     date.  ``household_roster`` serves this age, ``people_last7days.working_age``
-    tests it, and ``anthropometry.Age_months`` follows it.  CONTENTS.org, 2026-12-23.
+    tests it.  ``anthropometry`` blanks the Visit 1 age of people measured at
+    Visit 2 first.  CONTENTS.org, 2026-12-23.
     """
     return visit1.where(visit1.notna(), visit2)
 

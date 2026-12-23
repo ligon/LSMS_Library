@@ -36,8 +36,8 @@ def _served_counts(country, wave):
 # Recounted from the raw files without the country modules.
 SERVED = {
     ('Malawi', '2010-11'): (7788, 7788, 0, 7157, 257182),
-    ('Malawi', '2013-14'): (2534, 2534, 0, 2346, 78604),
-    ('Malawi', '2016-17'): (8712, 8712, 2, 7285, 338867),
+    ('Malawi', '2013-14'): (2534, 2534, 0, 2347, 82121),
+    ('Malawi', '2016-17'): (8712, 8712, 2, 7288, 340458),
     ('Malawi', '2019-20'): (12004, 12004, 67, 7949, 679967),
     # Years are blank for these children: the months answer is the whole age.
     ('Ethiopia', '2011-12'): (2493, 2483, 0, 2222, 79737),
