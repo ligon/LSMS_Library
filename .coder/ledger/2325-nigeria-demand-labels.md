@@ -32,6 +32,7 @@ with the CFE files of `fb9bd84c`, whose checksums match the recorded ones.
 
 Base da7d36234 against 5bda46f13, cold, private data roots:
 - 16 default and Aggregate frames are equal; warm equals cold for all 24.
+- All 24 Nigeria tables compared are equal by default, `plot_inputs` included.
 - `labels='Demand'`: 121 food labels become 110 groups. Expenditure per
   household-visit is equal in every grouping, 338,542,919.67 naira in all.
 - CFE keeps 44 goods in the all-market fit, against 40 with Aggregate and 44 with
