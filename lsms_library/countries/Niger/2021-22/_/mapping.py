@@ -292,6 +292,20 @@ def shocks(df):
     return _experienced_shocks(df)
 
 
+_MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 6,
+          'Juillet': 7, 'Août': 8, 'Septembre': 9, 'Octobre': 10, 'Novembre': 11,
+          'Décembre': 12}
+
+
+def _birth_month(value):
+    '''s01q03b as a number: its label, or already a number.  Other text raises.'''
+    if pd.isna(value) or value in ('.', 'Ne sait pas'):
+        return np.nan
+    if value in _MONTH:
+        return _MONTH[value]
+    return pd.to_numeric(value)
+
+
 def household_roster(df):
     '''
     Compute Age from birth-date components and interview_date.
@@ -299,11 +313,13 @@ def household_roster(df):
     Niger 2021-22 uses s01_me_ner2021.dta where:
       - Age[0] = s01q04a  (stated age in years; object dtype, all valid or NaN)
       - Age[1] = s01q03a  (birth day;  string with "." as missing sentinel)
-      - Age[2] = s01q03b  (birth month; numeric strings, no "." sentinel)
+      - Age[2] = s01q03b  (birth month; arrives as its French label, 'Juin')
       - Age[3] = s01q03c  (birth year; string with "." as missing sentinel)
 
     "." sentinels are coerced to NaN via pd.to_numeric(errors='coerce')
-    before passing to the canonical tools.age_handler.
+    before passing to the canonical tools.age_handler.  The month label is
+    decoded first (``_birth_month``): until 2026-12-22 it went through the same
+    coercion, which lost every month, so each age was 2021 minus the birth year.
     '''
 
     def _age_from_row(x):
@@ -312,7 +328,7 @@ def household_roster(df):
         # Coerce string "." sentinels to NaN for day and year columns
         age_raw  = pd.to_numeric(age_list[0], errors='coerce')
         birth_d  = pd.to_numeric(age_list[1], errors='coerce')
-        birth_m  = pd.to_numeric(age_list[2], errors='coerce')
+        birth_m  = _birth_month(age_list[2])
         birth_y  = pd.to_numeric(age_list[3], errors='coerce')
 
         # Pass None for age if it is NaN so age_handler falls through to dob columns

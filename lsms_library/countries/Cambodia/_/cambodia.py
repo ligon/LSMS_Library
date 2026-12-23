@@ -121,10 +121,15 @@ def individual_education(df):
     The questionnaire asks the highest level completed (s11q06) only of people
     who said they had attended (s11q04), so a "No" there is the whole answer.
     A recorded level is never replaced.  A member with neither answer was not
-    asked (the section starts at age 3) and stays missing.
+    asked (the section starts at age 3) and stays missing.  Any other answer to
+    s11q04 raises: it would otherwise lose every "No" without a warning.
     """
     df = df.copy()
     level = df['Educational Attainment'].astype(object)
-    never = df['_attended'].astype('string').eq('No').fillna(False).astype(bool)
+    attended = df['_attended'].astype('string')
+    unknown = sorted(set(attended.dropna()) - {'Yes', 'No'})
+    if unknown:
+        raise ValueError(f'Cambodia s11q04: expected Yes, No or blank, got {unknown}')
+    never = attended.eq('No').fillna(False).astype(bool)
     df['Educational Attainment'] = level.mask(level.isna() & never, 'No education')
     return df.drop(columns='_attended')

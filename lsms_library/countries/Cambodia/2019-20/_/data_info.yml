@@ -23,7 +23,11 @@ household_roster:
             - mapping:
                 1: Male
                 2: Female
-        Age: s02q05a
+        # Every age is a number except 0, which arrives as its label.
+        Age:
+            - s02q05a
+            - mapping:
+                Less than one year of age: 0
         Marital:
             - s02q09
             - mapping:
