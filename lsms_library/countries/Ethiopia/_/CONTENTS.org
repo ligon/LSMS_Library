@@ -7174,7 +7174,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     counted twice.
   - A donor wave the call serves in which no =crop_production= row carries the key (an
     unkeyed frame, or none served) warns =DonorSalesMissingWarning=, naming the wave, and is
-    valued from section 11's sales only (PR #2287 review, F2).  W1-W3 do not warn.
+    valued from section 11's sales only (PR #2287 review, F2).  So does a wave whose keyed
+    rows have lost =Quantity_sold=, =Value_sold= or =Unit_sold=, so that none can donate
+    (2026-12-23; PR #2314 review, N3).  W1-W3 do not warn.
   - A sale =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing:
     0 / 3 / 1.  The record counts them under =extra_sale_donors=.
   Measured warm against the same code with the donors switched off (step =cdb-s7-off=):
@@ -7198,6 +7200,13 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   The design counted 91 / 49 recipients "on thin crops" lifted to 10 sales.  That counted
   sales per crop and wave, while the ladder's cells are crop x state x unit (or kg) x
   geography, and a section 12 sale in =Kg= fills only the =Kg= and per-kg cells.
+- *Withheld households* (#2289, 2026-12-23): =holdout=ids= takes a household's sales out of the
+  prices, its section 12 sales included.  Those are never rows of this table, so filtering its
+  =sold= rows cannot withhold them.  With a random tenth of the households withheld (550),
+  1,129 of this table's sales and 677 of section 12's price nothing (179 / 254 / 244 in W1-W3),
+  and the withheld households' own valued uses go from 26,192 to 26,142.
+- *A sale's two amounts* (#2263): =crop_valuation.sale_kg_check= compares nothing here: no
+  reported sale of any wave carries =Quantity_kg=.
 - *Shipped factors* (ruling Q8-1).  The WB tables, through
   =ethiopia.crop_conversion_factors(by_code=False)=, are used only when the caller passes them:
   =crop_disposition(valuation='sale_price', shipped_factors=table)= (=crop_code= is not served

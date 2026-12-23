@@ -6283,6 +6283,13 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
       every one up 1.07-1.57x (median 1.33);
     - 24 from a thin median per unit to the own sale per kilogram: 0.72M -> 0.90M FCFA.
     The wave's valued total goes 790.1M -> 798.3M FCFA (+1.0%).
+- *A sale's two amounts* (#2263, 2026-12-23; =crop_valuation.sale_kg_check=, a report).
+  Of the 242 sales in =Kg=, 224 give the same number twice and 230 are within two; 5 have more
+  than ten times as many kilograms as =Quantity= and 2 fewer than a tenth.  Which of the two
+  answers is wrong is not established.  Of 1,224 compared in a local unit, 1,039 are within
+  two of the other sellers' median; 1,006 have ten or more other sellers, and 32 of those are
+  more than ten times off (10 above, 22 below).  The 4 =emc-plate-kg= weights are the library's
+  own rate times =Quantity= and are never compared.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,952 one-unit
   crops equal =crop_production='s =harvest-from-dispositions= harvest; the #2202 three, which
   =crop_production= derives over an unknown stock, are outside the filter and have no total
