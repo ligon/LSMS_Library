@@ -1569,6 +1569,15 @@ Build:
 
 [Filed by the coordinator as GH #2298, 2026-12-22, from this draft as corrected in §12.]
 
+[Annotation, follow-up branch `sweep/crop-disposition-followup-20261223` (PR #2287 round 2
+review, F5): the parenthesis "W5's reading is from the variable label; its questionnaire was
+not read" below is superseded.  The W5 post-harvest form and manual were read: section 9
+asks Q12 "Why was the area harvested less than the area planted?" (up to two reasons, code 7
+"NOT READY/NOT FINISHED") only after a Yes at Q10 (manual PDF page 100, printed 99), and
+`s9q12g` is answered on exactly the 1,370 lines with `s9q10` = 1.  Evidence: the follow-up
+ledger, `.coder/ledger/sweep-crop-disposition-followup-20261223.md` §7.  #2298 carries the
+confirmation (coordinator, 2026-12-23); this copy is left as drafted.]
+
 **Title:** Ethiopia crop_disposition: design a partial gross-output check (Q8-5 reopened)
 
 **Body:**
@@ -1692,7 +1701,9 @@ nothing on the crop_disposition path.
   ready/finished to say harvested [CROP] is less than planted area?", answered on 1,370 of
   13,772 lines: a yes / no item on the same conditional reason, not a question put to every
   field.  §11's B2 notes and the residual issue draft are corrected in place (marked).  The
-  reading is from the label; the W5 questionnaire was not read.
+  reading was from the label; the W5 form and manual have since confirmed it (Q10 -> Q12,
+  manual PDF page 100, printed 99; follow-up ledger
+  `sweep-crop-disposition-followup-20261223.md` §7, PR #2287 round 2 review F5).
 - Geography: Ethiopia's `_valuation_geo` serves `District` as Region+zone (`'0101'`, GH
   #2156); Districts per wave 69 / 84 / 84 / 105 / 94, none in more than one Region, no
   cluster missing Region or District.  Burkina 45 / 45 / 44 Districts, none in two Regions.
@@ -1867,6 +1878,10 @@ Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp
     Nothing on the crop_disposition path is involved; read as a node-load crash.
 
 ### Draft CLAUDE.md row for the maintainer (not applied; CLAUDE.md is not this lane's)
+
+[Superseded 2026-12-23: the maintainer approved a shorter row and the purchase-gap
+wording, applied to AGENTS.md (CLAUDE.md links to it) on the follow-up branch; see
+`sweep-crop-disposition-followup-20261223.md` §7.]
 
 In the Site Q table, a row after `plot_labor.PersonDays (GH #1960)`:
 
