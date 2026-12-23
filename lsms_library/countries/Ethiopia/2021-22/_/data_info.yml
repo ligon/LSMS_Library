@@ -165,6 +165,18 @@ shocks:
         # and does not count (GH #1917 item 4, confirmed in GH #1957).
         _fu_s9q04_os: s9q04_os
 
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    # Q8 (s6bq07b_1.._4, who consumed) is not read.
+    file: sect6b4_hh_w5.dta
+    idxvars:
+        i: household_id
+        j: meal_id
+    myvars:
+        Consumed: s6bq06
+        Value: s6bq07
+
 assets:
     file: sect11_hh_w5.dta
     idxvars:
