@@ -161,3 +161,54 @@ def test_a_release_with_no_answer_stops_the_build(monkeypatch):
         {columns[0]: ["h1"], columns[1]: [float("nan")]}))
     with pytest.raises(ValueError, match="no household answers"):
         P.read_season_years(R2, {R2.wave: None})
+
+
+# --- served (cold build, 2026-12-23) ---------------------------------------------------
+
+# Short-rains rows by table and WB catalogue: {year: rows filled}, rows blank
+# because the household's answers conflict, and those households.
+SERVED = {
+    ("crop_production", "76"): ({2007: 698, 2008: 1370}, 10, 5),
+    ("crop_production", "1050"): ({2009: 1845, 2010: 69}, 6, 4),
+    ("crop_production", "2252"): ({2011: 1810, 2012: 541}, 17, 8),
+    ("crop_production", "2862"): ({2013: 869, 2014: 504}, 11, 6),
+    ("crop_production", "3455"): ({2013: 243, 2014: 105}, 0, 0),
+    ("plot_features", "76"): ({2007: 501, 2008: 901}, 5, 4),
+    ("plot_features", "1050"): ({2009: 1340, 2010: 63}, 5, 4),
+    ("plot_features", "2252"): ({2011: 1183, 2012: 499}, 10, 8),
+    ("plot_features", "2862"): ({2013: 1088, 2014: 509}, 11, 7),
+    ("plot_features", "3455"): ({2013: 350, 2014: 114}, 2, 1),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("table", TABLES)
+def test_served_years_by_sample(table):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        frame = getattr(ll.Country("Tanzania"), table)()
+    assert str(frame["season_year"].dtype) == "Int64"
+    f = frame.reset_index()
+    f["catalog"] = f["SourceMember"].astype("string").str.split("/").str[0]
+    short = f[(f["season"] == "short rains") & f["catalog"].isin(["76", "1050", "2252", "2862", "3455"])]
+    assert f["season_year"].notna().sum() == short["season_year"].notna().sum()
+    for catalog, g in short.groupby("catalog"):
+        blank = g[g["season_year"].isna()]
+        got = ({int(y): int(n) for y, n in g["season_year"].value_counts().items()},
+               len(blank), blank["i"].nunique())
+        assert got == SERVED[(table, catalog)], catalog
+    # Both tables give a household the same year: one helper serves both.
+    assert short.groupby(["t", "i"])["season_year"].nunique(dropna=False).eq(1).all()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("table", TABLES)
+def test_a_wave_blank_by_ruling_reads_without_a_coverage_warning(table, monkeypatch):
+    monkeypatch.setenv("LSMS_READ_STRICT", "1")  # an unexpected empty column is an error
+    for wave in ("2019-20", "2020-21"):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            frame = getattr(ll.Country("Tanzania"), table)(waves=[wave])
+        assert len(frame) and frame["season_year"].isna().all()
+        assert str(frame["season_year"].dtype) == "Int64"
+        assert not [w for w in caught if "season_year" in str(w.message)]
