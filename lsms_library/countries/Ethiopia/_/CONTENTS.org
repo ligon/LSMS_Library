@@ -7377,3 +7377,38 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
+
+* 2026-12-23 -- anthropometry: =Age_months= is years times 12 plus months (GH #2355)
+
+=Age_months= was years times 12, copied from the World Bank's code (=cage=), which uses the
+months only where years are blank.  It is now the Section 1 years times 12 plus the months
+answer (=local_tools.age_in_months=, shared with Malawi).  This departs from the World Bank's
+code.  It changes what the checkpoint of 2026-10-31 (GH #1287) calls the "missing-years-only
+month fallback".
+
+*What the forms ask.*  "How old is [NAME] (COMPLETED YEAR)?", with "years and months" below an
+age limit and "years only" from it on.  The limit is 5 in 2011-12 and 2018-19, 7 in 2013-14, 9
+in 2015-16 and 8 in 2021-22.  Older people have no months answer, so their age stays years
+times 12.  The manuals say to round to the nearest month (2011-12 p. 24, 2015-16 p. 24,
+2021-22 p. 21).
+
+*Idiosyncrasy: 2011-12 records these children in months only.*  Years are blank for every
+measured child, and the months answer is the whole age.  Nothing changes there.
+
+| Wave    | People | Changed | Under 5: changed |    of | Mean rise under 5 | 0 before | 0 now |
+|---------+--------+---------+------------------+-------+-------------------+----------+-------|
+| 2011-12 |  2,493 |       0 |                - |     - |                 - |        0 |     0 |
+| 2013-14 |  4,175 |   3,527 |            2,480 | 2,850 |               5.0 |      313 |    11 |
+| 2015-16 |  5,355 |   4,608 |            2,365 | 2,654 |               4.9 |      262 |     2 |
+| 2018-19 |  3,081 |   2,589 |            2,589 | 3,081 |               4.5 |      252 |     0 |
+| 2021-22 |  3,660 |   3,130 |            1,906 | 2,159 |               4.9 |      175 |     0 |
+
+- *One answer only.*  Years without months stays years times 12: 121 children under 5 in
+  2013-14.  Months without years is the age: 10 people in 2013-14 and 2 in 2015-16, as before.
+- *Twelve months beside years.*  Seven measured children have exactly 12 months, two of them
+  beside 0 years and five beside 1 to 6 years; nobody has more than 12.  The 12 is added.  The
+  rounding rule explains it: 11 months and 20 days is written as 12.
+- *More than 12 beside a year or more* cannot be the months beyond completed years, and is not
+  added.  No measured person has it.  In 2011-12's roster 24 unmeasured people have 12 or more.
+- 1,534 children aged 5 now have more than 60 months (531, 561, 0 and 442 from 2013-14 on), so
+  tables of the WHO child standards that end at 60 months no longer give them a score.

@@ -26,14 +26,26 @@ def test_years_and_months_are_added_and_a_lone_answer_stands(dtype):
     np.testing.assert_array_equal(served, age)
 
 
-def _served_counts(country, table_wave):
-    age = Country(country).anthropometry(waves=[table_wave])['Age_months'].astype('float64')
+def _served_counts(country, wave):
+    age = Country(country).anthropometry(waves=[wave])['Age_months'].astype('float64')
     known = age.dropna()
     return len(age), len(known), int((known == 0).sum()), int((known % 12 != 0).sum()), int(known.sum())
 
 
 # Measured, with an age, aged 0 months, not a whole number of years, sum of the ages.
-SERVED = {}
+# Recounted from the raw files without the country modules.
+SERVED = {
+    ('Malawi', '2010-11'): (7788, 7788, 0, 7157, 257182),
+    ('Malawi', '2013-14'): (2534, 2534, 0, 2346, 78604),
+    ('Malawi', '2016-17'): (8712, 8712, 2, 7285, 338867),
+    ('Malawi', '2019-20'): (12004, 12004, 67, 7949, 679967),
+    # Years are blank for these children: the months answer is the whole age.
+    ('Ethiopia', '2011-12'): (2493, 2483, 0, 2222, 79737),
+    ('Ethiopia', '2013-14'): (4175, 4174, 11, 3534, 192487),
+    ('Ethiopia', '2015-16'): (5355, 5355, 2, 4606, 320206),
+    ('Ethiopia', '2018-19'): (3081, 3081, 0, 2589, 98638),
+    ('Ethiopia', '2021-22'): (3660, 3660, 0, 3130, 187113),
+}
 
 
 @pytest.mark.requires_s3
