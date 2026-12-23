@@ -98,15 +98,16 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
 - Labels — OK (§2): 134,629 food rows have a `j` that `food_acquired` serves; 4 foods and 128
   non-food items do not match.
 - `price_obs` — OK (§2): the `production_obs` form.
-- Site Q — OK (§2): 7 rows named. The table raises under `LSMS_QUANTITY_STRICT=1`, and `Feature` then
+- Site Q — OK (§2): 7 rows named, five of code 609 (water connection) and two of 651 (house
+  insurance), all in `Kg`. The table raises under `LSMS_QUANTITY_STRICT=1`, and `Feature` then
   drops Mali with a warning.
 - Hashes, `1ab8d3a92` to `5ec075694`: 27 of 575 country tables (all Mali), 27 of 2,411 wave tables
   (all Mali 2021-22), 0 of 48 build fingerprints, 0 of 38 import fingerprints. They move because the
   wave's `mapping.py` and the country scheme are inputs of every Mali table. Positive control: the
   withdrawn `Wave.__getattr__` edit moved 575, 2,381 and 48.
 - Other tables, cold, `1ab8d3a92` against `1424e9aa3`: 26 of 26 other Mali tables frame-equal (2,983,189
-  rows). `panel_ids` was not compared. Later commits change comments, `CONTENTS.org`, docs and
-  tests only.
+  rows). The reviewer found `panel_ids` and `updated_ids` identical too. Later
+  commits change comments, `CONTENTS.org`, docs and tests only.
 - Mutants, on `d9da348c4`, each failing at least one test: wiring removed, rows de-duplicated, column
   check loosened, a food spelling removed, a unit spelling removed, screen removed, weeks altered.
 - No mutant covers the coverage-matrix docs grouping; it was checked by hand (`Food`).
@@ -114,3 +115,15 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
   without the data-gated and slow tests, 9,693 passed and 1 failed. The failure was the pinned list
   of tables without a cluster join (`tests/test_no_v_join_declarative.py`), which now names
   `market_prices`.
+
+### Review round, 2026-12-23 (on `8a2c81291`): text and tests only
+
+- Corrected: the seven rows Site Q names were called one water connection fee. They are five of code
+  609 and two of 651. The first version read only the first offenders in the warning.
+- `numeraire=` uses the 2021 factor on all rows, though 158,944 of 175,352 are of 2022. Checked
+  for all six targets: 2022 prices are 9.6% to 21.5% too high. `convert` is not changed here; the guide
+  shows a conversion by `Year`, and a test runs it.
+- Disclosed: the household survey's records in `attrs`, the 3,366 fuel rows in `Gramme`, the food rows that match
+  `food_acquired` (44,913 of 137,048), and the two unit folds.
+- Tests added: source name in `price_obs`, case of the column names, the screen's closing sentence, the
+  codes of the seven rows, conversion by `Year`.

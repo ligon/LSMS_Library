@@ -56,19 +56,58 @@ survey releases a new file.
 match them. Everything else keeps the file's label, including non-food goods,
 services and rent.
 
+Most food rows still cannot be matched to `food_acquired` on both `j` and `u`. In
+Mali 44,913 of 137,048 can, all in `Kg` or `Litre`. `food_acquired` gives most
+other units a size, such as `Tas (Petit)`, and this file records none.
+
 `Country('Mali')['2021-22'].market_prices()`, the single-wave form, names the
 item level `i` instead of `j`. Use `Country('Mali').market_prices()`.
+
+`attrs` carries the household survey's population, sampling and recall records,
+as on every table of the country. They do not describe how these prices were
+collected. The recall record, for example, is about a question on seven days of
+food consumption.
+
+## Converting to another currency or price level
+
+**`numeraire=` uses one factor for the whole wave, that of its first year.** For
+Mali 2021-22 that is 2021. It is right for the 16,408 prices of December 2021 and
+wrong for the 158,944 (91%) collected in 2022, which come out too high:
+
+| `numeraire=` | 2022 prices too high by |
+|---|---|
+| `FX` | 12.5% |
+| `PPP-2011`, `PPP-2017`, `PPP-2021`, `LCU-real-2017` | 9.6% |
+| `USD-real-2017` | 21.5% |
+
+No warning is given. To use the factor of the year each price was collected, leave
+out `numeraire=` and put `Year` in the place of the wave:
+
+```python
+from lsms_library.conversion import convert
+
+p = ll.Country('Mali').market_prices()
+by_year = p.rename_axis(index={'t': 'wave'}).set_index(
+    p['Year'].astype(str).rename('t'), append=True)
+p['Price_FX'] = convert(by_year, 'FX', country='Mali')['Price'].to_numpy()
+```
 
 ## Before you use Mali's prices
 
 - **`Gramme` does not mean a price per gram.** 82,814 rows record a quantity of
-  1 gram at a price close to that of a kilogram of the same food. The library
+  1 gram. For the 37 foods priced both ways, the median ratio of that price to the
+  price of a kilogram is 0.88. Of these rows, 3,366 are charcoal and firewood. The library
   serves the unit as recorded and converts nothing. Do not divide by `Quantity`
   in these rows.
 - **Most of Kidal's prices repeat Gao's.** Of the rows taken from the price index,
   99% have a Gao row with the same date, item, unit, reading and price.
 - **Several products can share one `j`.** Compare prices within a
   `SourceProductCode` and `SourceUnitCode`.
+- **Several units can share one `u`.** Meat by the kilogram is `Kg` with or without
+  bones, and boneless meat by the heap is `Tas`; `SourceUnit` keeps the difference.
+  Two of the file's codes, 6 (rent, 1,906 rows) and 147 (18,470 rows), are both `Unité` even
+  in `SourceUnit`, so only `SourceUnitCode` separates them.
 
 Unusual prices are served and reported with a `QuantityImplausibleWarning`:
-seven rows in Mali, a water connection fee recorded in kilograms.
+seven rows in Mali, five water connection fees and two house insurance prices,
+all recorded in kilograms.

@@ -639,8 +639,9 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # country being read warns.
     "food_prices": ("Price",),
     # GH #2297: a price recorded at a sales point, on the ladder of its own item
-    # and unit.  Mali 2021-22: 7 of 175,352 rows, all a water connection fee
-    # recorded in kilograms.  The lower tail named no row and is not screened.
+    # and unit.  Mali 2021-22: 7 of 175,352 rows, five water connection fees
+    # (609) and two house insurance prices (651), all recorded in kilograms.  The
+    # lower tail named no row and is not screened.
     "market_prices": ("Price",),
 }
 

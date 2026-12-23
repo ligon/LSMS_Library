@@ -11,8 +11,9 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import quantity_audit
+from lsms_library.conversion import convert
 from lsms_library.currency import _monetary_columns
-from lsms_library.local_tools import df_from_orgfile, get_dataframe
+from lsms_library.local_tools import df_from_orgfile, get_dataframe, source_fingerprint
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
@@ -80,6 +81,30 @@ def test_an_unlisted_column_is_refused_and_not_named(wave_module):
     assert 'zz_person' not in str(err.value) and 'A B' not in str(err.value)
 
 
+@pytest.mark.parametrize('change', [
+    lambda f: f.rename(columns={'prix': 'Prix'}),
+    lambda f: f.assign(PRIX='A B')], ids=['renamed', 'added'])
+def test_the_column_check_is_case_sensitive(wave_module, change):
+    lab, num = _pair(ROWS)
+    with pytest.raises(wave_module.MarketPriceError, match='expected 12 columns') as err:
+        wave_module.market_price_observations(change(lab), change(num), 'x', FOODS)
+    assert 'A B' not in str(err.value) and 'PRIX' not in str(err.value)
+
+
+def test_the_guides_conversion_by_year(wave_module):
+    """docs/guide/market-prices.md: `numeraire=` (convert on `t`) gives every row the
+    2021 factor; with `Year` in the place of the wave each row gets its own year's."""
+    lab, num = _pair(ROWS)
+    num['annee'] = [2021, 2022] * 3
+    p = wave_module.market_price_observations(lab, num, 'x', FOODS)
+    by_year = p.rename_axis(index={'t': 'wave'}).set_index(
+        p['Year'].astype(str).rename('t'), append=True)
+    def lcu_per_dollar(frame):
+        return p['Price'].to_numpy() / convert(frame, 'FX', country='Mali')['Price'].to_numpy(float)
+    assert lcu_per_dollar(p) == pytest.approx([554.5] * 6)
+    assert lcu_per_dollar(by_year) == pytest.approx([554.5, 623.8] * 3)
+
+
 def test_an_unmatched_food_or_a_blank_key_is_refused(wave_module):
     with pytest.raises(wave_module.MarketPriceError, match='13'):
         wave_module.market_price_observations(*_pair(ROWS), 'x', {})
@@ -122,7 +147,12 @@ class TestDelivered:
     def test_one_row_per_source_row(self, served, source):
         df, (_, num) = served[0], source
         assert len(df) == len(num) == 175_352 and df.index.is_unique
-        n = df.index.get_level_values('price_obs').str.rsplit(':', n=1).str[1].astype(int)
+        obs = df.index.get_level_values('price_obs').str.rsplit(':', n=1).str
+        name = 'ehcvm_prix_mli2021.dta'
+        path = countries_root() / 'Mali' / '2021-22' / 'Data' / name
+        assert name in source_fingerprint(path)
+        assert set(obs[0]) == {f'row:{source_fingerprint(path)}'}
+        n = obs[1].astype(int)
         got, want = df.set_axis(n).sort_index(), num
         for col, var in {'Price': 'prix', 'Quantity': 'poids', 'Year': 'annee', 'Month': 'mois',
                          'Week': 'semaine', 'Reading': 'releve', 'Variety': 'variete',
@@ -188,7 +218,13 @@ class TestDelivered:
         said = [str(w.message) for w in caught
                 if issubclass(w.category, quantity_audit.QuantityImplausibleWarning)]
         assert len(said) == 1 and '7 of 175,352' in said[0]
-        assert 'same wave, unit and item' in said[0] and 'recorded unit' in said[0]
+        assert 'same wave, unit and item' in said[0]
+        assert 'a recorded unit that is not the one priced is the known case' in said[0]
+        named, = quantity_audit.quantity_reports(country='Mali', table='market_prices')
+        flat = df.reset_index()
+        code = flat.drop_duplicates('j').set_index('j').SourceProductCode
+        assert sorted(code[o['j']] for o in named['offenders']) == ['609'] * 5 + ['651'] * 2
+        assert {o['u'] for o in named['offenders']} == {'Kg'}
         assert df['Price'].max() == 40_000_000
 
     def test_strict_lever_and_market_through_feature(self, served, monkeypatch):
