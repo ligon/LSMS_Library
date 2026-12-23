@@ -1444,6 +1444,8 @@ class Feature:
         kwargs.update({k: checked[k] for k in gated})
         if checked["metrology"] is not None:
             raise TypeError("Pass provider= when constructing Feature to select a Metrology result")
+        if checked["holdout"] is not None:
+            checked["holdout"].require_countries()   # GH #2289
         if currency is not None and currency not in {'index', 'column'}:
             raise ValueError(
                 f"currency must be 'index', 'column', or None; got {currency!r}"
