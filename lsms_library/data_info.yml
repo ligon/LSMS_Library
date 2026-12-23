@@ -1871,12 +1871,11 @@ Columns:
         The calendar year of the season this row describes, as the household
         recorded it, not verified against dates or months (GH #2284).
         Tanzania, `short rains` rows of 2008-09 to 2014-15 only: the answer to
-        "What year was the last completed short rainy season?".  It is the
-        year the season's rain fell, not the year of the harvest, which mostly
-        ends in the next calendar year.  NA where the household's answers
-        differ or it gave none, on every other season's rows (the long rains
-        have one year per round, set by the form), and in 2019-20 and 2020-21,
-        whose answers are in doubt (Tanzania `CONTENTS.org`).
+        "What year was the last completed short rainy season?".  It names the
+        season; `harvest_year` is another question.  NA where the household's
+        answers differ or it gave none, on every other season's rows (the long
+        rains have one year per round, set by the form), and in 2019-20 and
+        2020-21, where the answers are not served (Tanzania `CONTENTS.org`).
     Derivation:
       type: str
       optional: true

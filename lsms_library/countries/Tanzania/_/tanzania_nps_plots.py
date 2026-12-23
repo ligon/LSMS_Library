@@ -551,11 +551,15 @@ def season_years(source, answers):
     """
     years = dict(zip((1, 2), YEAR_QUESTIONS[source.catalog].years))
     named = {}
-    for households, codes in answers:
-        codes = _num(codes)
-        unknown = set(codes.dropna()) - set(years)
+    for households, raw in answers:
+        codes = _num(raw)
+        # An answer that is no number (a labelled read) or no known code would
+        # otherwise blank the column without a word.
+        unread = codes.isna() & raw.notna()
+        unknown = set(raw[unread].astype(str)) | {str(c) for c in codes.dropna() if c not in years}
         if unknown:
-            raise ValueError(f'{source.wave} (WB {source.catalog}): short-rains year codes {sorted(unknown)}')
+            raise ValueError(f'{source.wave} (WB {source.catalog}): unknown short-rains year '
+                             f'answers {sorted(unknown)[:5]}')
         for h, code in zip(households, codes):
             if pd.isna(code) or not _text_key(h):
                 continue
@@ -592,7 +596,10 @@ def read_season_years(source, country):
     for member, variable in year_members(source):
         frame = _read(wave, member, (source.household_key, variable))
         answers.append((frame[source.household_key], frame[variable]))
-    return season_years(source, answers)
+    years = season_years(source, answers)
+    if not years:
+        raise ValueError(f'{source.wave} (WB {source.catalog}): no household answers the short-rains year')
+    return years
 
 
 # --- the two modern waves ------------------------------------------------------
