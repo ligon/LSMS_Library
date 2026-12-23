@@ -578,3 +578,48 @@ CotedIvoire::shocks::code25-rank-inferred:
         slot, registered"; GH #1731 extends it to Cote d'Ivoire.
   contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks: the occurrence rule, and option 25 registered (GH #1958, #1731)"'
   since: '2026-12-20'
+
+# A DELETION, not a served value (GH #2161, maintainer ruling 2026-12-22, item D): a
+# harvest-from-dispositions total refused for a decoded operand is never served, so no row
+# carries a key.  This entry is the disclosure: `rows: 0`, the attrs summary of
+# crop_production lists the key at 0, and `derivation_inputs` returns the refused pairs'
+# s16d records as recorded.
+CotedIvoire::crop_production::harvest-from-dispositions-refused:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rows: 0
+  rule: >-
+    A (household, crop) pair that CotedIvoire::crop_production::harvest-from-dispositions
+    would serve a total (every s16c row finished, none records s16cq16a, the positive s16d
+    quantities state one unit) is served none when one of its disposition quantities
+    (s16dq02a, s16dq03a, s16dq05a, s16dq13a) held a missing-value code the read decodes
+    (CotedIvoire/_/missing_codes.yml: s16dq02a, s16dq05a and s16dq13a = 9999).  Its s16c rows
+    keep what they had: Quantity NA.  ehcvm.harvest_totals applies the rule (the
+    coded_operand column) and counts the refusals in
+    attrs['harvest_from_dispositions_refused'], which reaches the wave parquet and not the
+    Country API.
+  function: lsms_library.ehcvm:harvest_totals
+  inputs: lsms_library.countries.CotedIvoire.2021-22._.mapping:inputs_harvest_from_dispositions_refused
+  raw_variables: [s16cq11, s16cq16a, s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b, s16dq05a,
+                  s16dq05b, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        the sum of the remaining dispositions would leave out a part the household
+        reported, so it is not the harvest; no total is better than a partial one.  In
+        2021-22 9 records hold a decoded operand and 3 pairs are refused, each on its one
+        s16c line: E2_439011 maize (it would have served 1 Sac moyen), E2_996003 yam (5 Sac
+        gros) and E2_996008 crop 55 (8 Sac gros).  E2_703007 cotton and E2_1006012 rubber,
+        whose only positive disposition was 9999, are not refused: once decoded they have no
+        positive disposition, so there is no total to refuse.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); registration as a deletion, ruling
+        2026-12-22 (item D)
+  validated_against: >-
+    tests/test_gh2161_harvest_refused_deletion.py: derivation_inputs returns 3
+    records, one per refused pair, and the count equals
+    attrs['harvest_from_dispositions_refused']['refused'] on the wave parquet; no served
+    row carries the key.
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-21 -- Code-shaped values decoded under GH #2161"'
+  since: '2026-12-22'
