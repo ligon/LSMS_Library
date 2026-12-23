@@ -529,3 +529,48 @@ def inputs_community_prices(wave='2018-19'):
     for column in base:
         out[column] = base[column]
     return out.set_index(_PRICE_INDEX[:-1])
+
+
+# GH #2203.  An unfinished 2018-19 harvest: the crop line answers s16cq10
+# ("finished?") Non and records s16cq12a, the quantity harvested so far.  The
+# 2021-22 instrument asks the same at s16cq11 / s16cq16a (the EHCVM variable
+# numbers moved, see CONTENTS.org).  crop_production.py stamps the key; this is
+# the registry's `inputs` for every wave the key spans.
+KEY_HARVEST_TO_DATE = 'Burkina_Faso::crop_production::harvest-to-date'
+_HARVEST_SOURCE = 's16c_me_bfa2018.dta'
+
+
+def inputs_harvest_to_date(wave):
+    """Registry `inputs` of ``Burkina_Faso::crop_production::harvest-to-date``.
+
+    2018-19: the s16c crop lines answering s16cq10 'Non' with a recorded s16cq12a, as
+    recorded, at (t, i, plot_id, crop), the served line's grain, with the share still
+    to harvest (s16cq11) and the unit beside them.  Every other wave: the 2014
+    callable, which serves 2014 and hands 2021-22 to that wave's own."""
+    if wave != '2018-19':
+        from lsms_library.derivations import resolve_callable
+        return resolve_callable(
+            'lsms_library.countries.Burkina_Faso.2014._.mapping:inputs_harvest_to_date')(wave)
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Burkina_Faso'
+    path = root / wave / 'Data' / _HARVEST_SOURCE
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    codes = tools.get_dataframe(path, convert_categoricals=False)
+    ehcvm_i = tools.get_formatting_functions(root / '_' / 'burkina_faso.py',
+                                             'burkina_faso')['ehcvm_i']
+    crop_map = tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label', dirs=[str(root / '_') + '/'],
+        **{'Preferred Label': 'Preferred Label'})
+    crop = labels['s16cq04'].astype('string').map(
+        lambda x: crop_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
+    keep = (crop.notna()
+            & pd.to_numeric(codes['s16cq10'], errors='coerce').eq(2)
+            & pd.to_numeric(codes['s16cq12a'], errors='coerce').notna()).to_numpy()
+    out = codes.loc[keep, ['grappe', 'menage', 's16cq02', 's16cq03', 's16cq04', 's16cq10',
+                           's16cq11', 's16cq12a', 's16cq12b']].copy()
+    out['t'] = wave
+    out['i'] = [ehcvm_i(g, m) for g, m in zip(out['grappe'], out['menage'])]
+    out['plot_id'] = (out['s16cq02'].map(tools.format_id).astype(str) + '_'
+                      + out['s16cq03'].map(tools.format_id).astype(str))
+    out['crop'] = crop[keep].to_numpy()
+    return out.set_index(['t', 'i', 'plot_id', 'crop'])

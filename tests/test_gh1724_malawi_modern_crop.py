@@ -90,6 +90,11 @@ def modern_crop(monkeypatch):
         files[prefix + 'ag_mod_q' + suffix + '.dta'] = _q(hhid, [])
     calls = []
     def read(path, **kw):
+        if kw.get('categories_only'):
+            # GH #2193: p_condition_labels reads ag_p09_1's value labels, a metadata read
+            # outside the data-read contract; the 2024-25 P files label it as below.
+            return ({'ag_p09_1': {1: 'FRESH', 2: 'DRY', 3: 'NOT APPLICABLE.'}}
+                    if 'ag_mod_p' in str(path) else {})
         if Path(path).is_absolute():
             path = '../Data/' + Path(path).relative_to(DATA).as_posix()
         calls.append(path)
@@ -384,7 +389,7 @@ def test_historical_perennial_wildcard_replay_still_reads_own_wave(monkeypatch):
             columns={'plotid': 'ag_g00', 'crop_code': 'ag_g0b'}),
         'AG_MOD_P_13.dta': _p('y2_hhid', 'ag_p0c', [
             ('legacy', 'a', 1, 7, 1, None), ('legacy', 'a', 1, 11, 1, None),
-        ]).rename(columns={'plotid': 'ag_p00'}),
+        ]).rename(columns={'plotid': 'ag_p00'}).drop(columns='ag_p09_1'),  # not asked in 2013-14
         'AG_MOD_I_13.dta': _i('y2_hhid', [('legacy', 2, 0, 0, 1)]).rename(
             columns={'crop_code': 'ag_i0b'}),
         'AG_MOD_Q_13.dta': _q('y2_hhid', [('legacy', 1, 3, 42, 1, None)]).rename(
@@ -392,7 +397,9 @@ def test_historical_perennial_wildcard_replay_still_reads_own_wave(monkeypatch):
     }
     calls = []
 
-    def read(path, *, convert_categoricals):
+    def read(path, *, convert_categoricals=None, categories_only=False):
+        if categories_only:      # GH #2193 label read; 2013-14's P carries no ag_p09_1
+            return {}
         assert convert_categoricals is False
         name = Path(path).relative_to(root).as_posix()
         calls.append(name)

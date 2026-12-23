@@ -225,7 +225,8 @@ class TestDeclared:
 
     def test_the_key_spans_both_waves(self):
         record = records_for(COUNTRY, TABLE)[KEY_TO_DATE]
-        assert list(record["waves"]) == [WAVE, "2021-22"]
+        # GH #2203 added 2018-19, whose gate is s16cq10.
+        assert list(record["waves"]) == [WAVE, "2018-19", "2021-22"]
         assert {"Y07", "Y09A"} <= set(record["raw_variables"])
         assert {"s16cq11", "s16cq16a"} <= set(record["raw_variables"])
         assert callable(resolve_callable(record["function"]))

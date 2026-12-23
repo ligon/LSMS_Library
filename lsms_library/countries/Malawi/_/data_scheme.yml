@@ -339,8 +339,8 @@ Data Scheme:
     # categorical_mapping.org: `shelled` / `unshelled` /
     # `shell_not_applicable` (the survey's own answer 3 -- this crop has no
     # shell), plus `unknown_condition` for a NULL or off-scheme code and for
-    # every perennial Module P row, which asks no such question.  Malawi's
-    # instrument asks ONLY the shelling FORM and never the dryness, so these
+    # every perennial Module P row, which asks no such question.  Module G
+    # asks ONLY the shelling FORM and never the dryness, so these
     # are bare form tokens and NOT Uganda's `dried_grain` /
     # `dried_with_shell` -- see lsms_library/data_info.yml
     # (Columns > crop_production > condition).
@@ -372,6 +372,15 @@ Data Scheme:
     # served rows; keying on this resolves all 31 and agrees with the
     # collapsed key on every one of the 66,768 rows both can serve.
     crop_variety: str
+    # condition_native (GH #2193, the GH #1436 shape): IHS4-IHS6 Module P's own
+    # FRESH / DRY answer, ag_p09_1, as the file labels it, upper-cased.  A COLUMN;
+    # the `condition` level stays unknown_condition on every P row.  NA on a
+    # Module G row, a blank answer, the not-applicable code (a skip; ruling
+    # 2026-12-21), a summed line group whose lines differ, and in 2010-11 and
+    # 2013-14, whose P files do not ask.
+    condition_native:
+      type: str
+      optional: true
     Quantity_sold: float
     Value_sold: float
     # The sale's own unit and shelled/unshelled answer (ag_i02b / ag_q02b, ag_i02c /
