@@ -12,8 +12,10 @@ on the round-3 open choices", below); they are recorded, NOT built.  Nothing is 
 **Next session, in order:**
 1. Read the round-3 review (dispatch `76d3b7bc`, on `f3e3c9a47`) and fold in its findings.
 2. Build rulings 1-3 below, one commit each (issue 2214), each with mutants, a cold
-   base-against-head comparison of Mali `plot_inputs`, and a hash probe.  First settle the
-   cart spelling in ruling 3 (see the note there).
+   base-against-head comparison of Mali `plot_inputs`, and a hash probe.  The coordinator
+   has answered the two open points ("Coordinator's answers", after the rulings): the unit
+   goes through Mali's `u` table (`Charretée` stays), and ruling 2 includes the quantity
+   code 9,999.
 3. Cite #2286 in `Mali/_/CONTENTS.org` (the `Co` residual line of the 2014-15 entry) in the
    first of those commits; this commit is ledger only, as instructed.
 4. Update the PR body below, then report the head for a narrow round-4 review.
@@ -225,14 +227,16 @@ offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12
    there, the codes would be decoded at the read for every reader of the file; a choice
    for the maintainer or the missing-code lane, not made here.
    **Ruled 2026-12-22:** move the value codes into `Mali/_/missing_codes.yml` as tier-B
-   decisions with evidence; served values stay the same.  Not built yet (next session).
+   decisions with evidence; served values stay the same.  The coordinator extends this to
+   the quantity code 9,999 in `s2dq09a` (2026-12-22, the coordinator's extension, to be
+   reported to the maintainer).  Not built yet (next session).
 12. **Ruling (c), the unit.**  `Unit_purchased` is served on the 2014-15 Farm-level rows
    (`s2dq09b`), NA where a pair's amount lines disagree (2 pairs) or give none (35).
    The quantity of a mixed pair is still the sum of its lines, as recorded.  2017-18
    serves no unit (item 4).
    **Ruled 2026-12-22:** map to the plot `u` spellings so purchase and application units
-   match within the wave; revert or supersede `504135fb7`.  The cart spelling is to be
-   settled first (see "Rulings on the round-3 open choices").  Not built yet.
+   match within the wave; revert or supersede `504135fb7`.  Cart spelling settled by the
+   coordinator: through Mali's `u` table, so `Charretée` stays.  Not built yet.
 13. **`Co` -> NPK.**  Filed by the maintainer as **#2286** (2026-12-22), from the draft at
    the end of Round 3.  `Other inorganic` stays in #2260.
 
@@ -1173,7 +1177,8 @@ Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) r
    lsms_library tests`, at `f3e3c9a47`): the only code reader is
    `Mali/2014-15/_/plot_inputs.py`, plus this lane's test, whose oracle masks the same codes
    and must then read them as already NA.  The ruling names the value codes only: the quantity mask (9,999 in
-   `s2dq09a`, the finalizer's list) stays in the script unless asked.  `missing_codes.yml`
+   `s2dq09a`, the finalizer's list) stays in the script unless asked (asked: it moves too,
+   see "Coordinator's answers" below).  `missing_codes.yml`
    is hashed into Mali's `Wave._input_hash` by name, so Mali hashes move.
 3. **`Unit_purchased`** (§6 item 12, `504135fb7`): map it to the plot `u` spellings, so the
    purchase and application units match within the wave.  Revert or supersede `504135fb7`.
@@ -1188,9 +1193,33 @@ Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) r
      `Unit_purchased`; it is not a `u`-table spelling.
    Mapping through Mali's `u` table gives `Kg`, `Charretée`, `Gramme`, `Litre`, `Tonne`, the
    same labels `2ebb79595` served (through the global table, which agrees on these five).
-   Ask before building whether `Charretée` should read `Charrette`.
+   Asked; answered: `Charretée` stays (see "Coordinator's answers" below).
 4. **`Co` -> NPK is filed as #2286.**  Cite it here (done) and in `Mali/_/CONTENTS.org` (next
    session's first build commit; this commit is ledger only).
+
+### Coordinator's answers on the two open points (2026-12-22; recorded, not built)
+
+- **Ruling 3, the cart.**  "Map to the plot `u` spellings" means through Mali's own `u`
+  table: `Kg`, `Charretée`, `Gramme`, `Litre`, `Tonne`.  The ruling's `Charrette` example
+  was the coordinator's error: it is the later waves' unmapped purchase label, not a plot
+  `u` spelling.  In practice the build restores what `2ebb79595` served (that commit used
+  the global table, which agrees with Mali's on these five; the build should read Mali's).
+  The test's `"Kilogramme" in got and "Kg" not in got` assertion turns the other way.
+  **Residual to record** (CONTENTS and the PR body): the 2018-19 and 2021-22
+  `Unit_purchased` still serve `Charrette` (and the other raw `s16bq09b` labels) unmapped,
+  outside the `u` table, so a cart reads `Charretée` in 2014-15 and `Charrette` later.
+- **Ruling 2 includes the quantity code.**  Move 9,999 in `s2dq09a` (71 lines, the only
+  quantity code that occurs; the finalizer's list is 99 / 999 / 9,999 / 99,999) into
+  `Mali/_/missing_codes.yml` with the value codes, as tier-B decisions with evidence.  Same
+  principle, same served values: `Quantity_purchased` True 324,610.5 after ruling 1
+  (324,077.5 before it), `Value_purchased` 73,570,211 on 1,582 rows, checked cold before
+  and after.  This is the coordinator's extension of the ruling; the coordinator tells the
+  maintainer.  The script's quantity and value masks then go; check whether the plot-side
+  `Quantity` code mask (s2a / s2b and the finalizer) is untouched, since only `s2dq09a` moves.
+  Adjust the lane's test: its oracle reads the s2d codes as already NA through
+  `get_dataframe` (tier B decodes at the read), and the source check that pins the script's
+  line masks changes to pin the tier-B entries instead.
+- **#2286 in CONTENTS** goes in next session's first build commit, as planned.
 
 ## Draft PR body (unposted)
 
