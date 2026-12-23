@@ -429,13 +429,15 @@ labels come from the categorical version of
 * Available source data (not yet used)
 The 2019-20 wave has many =.dta= files that could support additional
 features:
-- =hh_sec_3.dta= :: Education
+- =hh_sec_3.dta= :: Children of the head or spouse, aged 15 and over, who live elsewhere (not education)
 - =hh_sec_4.dta= :: Health
 - =hh_sec_6.dta= :: Labor, possibly relevant for income
 - =hh_sec_7a.dta= through =hh_sec_7d.dta= :: Agriculture/livestock
 - =hh_sec_8.dta= :: Non-food expenditures
 - =hh_sec_9.dta= :: Housing
-- =hh_sec_10.dta= through =hh_sec_12.dta= :: Assets, savings, credit
+- =hh_sec_10.dta= :: Assets, savings, credit (not checked)
+- =hh_sec_11.dta= :: Education of household members (used by =individual_education=)
+- =hh_sec_12.dta= :: Health (see the shocks entry below)
 - =hh_sec_13a.dta=, =hh_sec_13b.dta= :: Shocks  *(MISLABEL — see Known data issues; these are migration modules)*
 - =hh_sec_14.dta= through =hh_sec_20b.dta= :: Various additional modules
 - =individual_cover.dta= :: Individual-level cover page
@@ -495,31 +497,42 @@ Q5 records how the parcel was acquired, comes through as =LandAcquisition=, and 
 The released Q5 labels include =BORROWED FOR FREE= (code 9, 93 parcels), which is absent from the published questionnaire's answer list.
 =Tenure= is populated for explicit rented-in or free-borrowing responses.
 
-** =individual_education= describes children living elsewhere, not members (found under GH #2295, 2026-12-22)
+** =individual_education= reads the members' section (2026-12-22)
 
-*Open defect, not fixed.*  =hh_sec_3.dta= is not the education module.  It is the roster of the head's
-and spouse's children who live OUTSIDE the household: =children_out_of_H__id= is labelled "Id in
-children_out_of_H", and the section asks where each one lives, when they left and what they send home.
-It has its own numbering from 1, so the comment in =2019-20/_/data_info.yml= ("matches the roster PID
-space") is wrong.  All 1,973 served rows are such children.  1,450 of them share a number with a
-member of the household, but only 6 of those agree with the member on both sex and age
-within a year, and 673 are read as the head.  A join of this table to =household_roster= is false.
+*The trap.*  =hh_sec_3.dta= has a schooling question (=s03q04=) and looks like an education module.
+It is the list of the head's and spouse's children aged 15 and over who live OUTSIDE the household.
+=children_out_of_H__id= numbers them from 1 again, so its keys meet unrelated members.  Until
+2026-12-22 the table was built from it (found under GH #2295): 1,973 rows, none of them a household
+member, 1,450 with the key of one.  Of those 1,450, 6 agreed with the member on sex and on age
+within a year, and 673 were read as the head.
 
-The members' education is =hh_sec_11.dta= (6,351 lines, =PID=, every one on the roster): =s11q04= ever
-attended, =s11q06= highest level completed (4,898 answers).  The list above calls it "education".
-Its code list is not =s03q04='s, so rewiring needs its own labels in =harmonize_education=.
-The notes on code 9999 below describe =s03q04= and hold for that question only.
+*Now.*  =hh_sec_11.dta=, "Education and literacy": 6,351 lines, one per roster member, keyed by the
+roster's =HHID= and =PID=.  It carries no sex or age, so the link was checked through age: nobody
+over 3 was left out, and of 4,898 people with years of schooling 2 have more years than their age.
 
-** Code 9999 in education and parcel use (GH #1983, #2069, 2026-12-16)
+| members | asked and answered              | served as                               |
+|---------+---------------------------------+-----------------------------------------|
+|   4,898 | =s11q06= highest level completed | through =harmonize_education=           |
+|   1,068 | =s11q04= never attended         | =No education= (ruling, 2026-12-22)     |
+|     385 | nothing                         | not served: 370 are under 3, 15 are 3   |
 
-In the 2019-20 education module, =s03q04= asks for the highest grade
-completed. The 24 responses coded 9999 carry the exact Stata value label
-=DonÂ´t know=. Preserve this spelling in =harmonize_education=, where it
-maps to =Unknown=. The five =Other (Specify)= responses map there too.
-The 197 responses coded 88 mean =No class completed= and yield
-=No education=. Wave, Country and Feature agree on the keys for all
-three responses. The 29 unknowns remain among the 1,973 delivered
-education rows.
+- The section is for members aged 3 and over, and a "No" to =s11q04= skips =s11q06=.  No one who was
+  asked failed to answer either question.  One two-year-old was asked, and never attended.
+- "Never attended" includes children who have not started yet: 278 of the 1,068 are aged 3 to 5.
+  Restrict by age before reading =No education= as an outcome.
+- 23 of the 1,068 have attended a non-formal class (=s11q12=).  They are =No education= too.
+- =s11q06= is the level COMPLETED.  Someone now in class five usually reports class four, and
+  105 of the 168 =Pre-primary= people are now in class one.  =s11q08= (level now attended) is not used.
+
+** Codes 88, 21 and 9999 in education; 9999 in parcel use (GH #1983, #2069)
+
+=s11q06= (members) and =s03q04= (children living elsewhere, not served) carry the same 24 codes with
+the same texts.  In =s11q06=:
+- 88 =No class completed=, 140 people, is served as =No education=.  They did attend: 75 are still in
+  school, in pre-school or class one.
+- 21 =Other (Specify)=, 6 people, is served as =Unknown=.
+- 9999, 5 people, is served as =Unknown=.  Its exact Stata label is =DonÂ´t know=; keep this spelling
+  in =harmonize_education=.  The questionnaire prints 98 for this answer.
 
 In the parcel roster, =s08q06= records primary current use. Its eight
 9999 responses carry the label =DON'T KNOW=. All eight survive as that

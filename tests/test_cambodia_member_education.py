@@ -64,17 +64,19 @@ def test_never_attended_is_no_education_and_nothing_else_is_inferred():
     assert out[LEVEL].iloc[[2, 3]].isna().all()
 
 
+def _raw(name):
+    raw = get_dataframe(str(DATA / name), convert_categoricals=False)
+    raw = raw.rename(columns={'HHID': 'i', 'PID': 'pid'})
+    return raw.assign(i=raw['i'].astype(str), pid=raw['pid'].astype(int).astype(str))
+
+
 @pytest.fixture(scope='module')
 def built():
     country = Country('Cambodia')
-    raw = get_dataframe(str(DATA / 'hh_sec_11.dta'), convert_categoricals=False)
-    raw = raw.rename(columns={'HHID': 'i', 'PID': 'pid'})
-    raw['pid'] = raw['pid'].astype(int).astype(str)
-    raw['i'] = raw['i'].astype(str)
 
     def flat(table):
         return table.reset_index().astype({k: str for k in KEY})
-    return flat(country.individual_education()), flat(country.household_roster()), raw
+    return flat(country.individual_education()), flat(country.household_roster()), _raw('hh_sec_11.dta')
 
 
 @pytest.mark.requires_s3
@@ -99,18 +101,20 @@ def test_the_link_is_to_the_right_person(built):
     than they have lived.  Linking to the next member of the household instead
     breaks the first rule for about 700 people.
     """
-    education, roster, raw = built
-    people = roster.merge(education[KEY + [LEVEL]], on=KEY, how='left', indicator='served')
+    education, _, raw = built
+    # The recorded age: the served Age is missing for everyone under one year.
+    members = _raw('hh_sec_2.dta')[KEY + ['s02q05a']]
+    people = members.merge(education[KEY + [LEVEL]], on=KEY, how='left', indicator='served')
     assert len(people) == 6_351
     asked = people['served'].eq('both')
-    age = people['Age'].astype(float)
+    age = people['s02q05a']
     assert (asked & age.lt(3)).sum() == 1           # one two-year-old was asked
     assert (~asked & age.lt(3)).sum() == 370
     assert (~asked & age.eq(3)).sum() == 15
     assert (~asked & age.gt(3)).sum() == 0          # so nobody over 3 is missing
-    years = raw.merge(roster[KEY + ['Age']], on=KEY).dropna(subset=['s11q05'])
+    years = raw.merge(members, on=KEY).dropna(subset=['s11q05'])
     assert len(years) == 4_898
-    assert (years['s11q05'] > years['Age'].astype(float)).sum() == 2
+    assert (years['s11q05'] > years['s02q05a']).sum() == 2
 
 
 @pytest.mark.requires_s3
