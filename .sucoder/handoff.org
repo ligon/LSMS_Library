@@ -1,5 +1,45 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* Current state -- 2026-12-23 05:15 PST -- Sue (Claude Opus 5.6, job 43405246, n4255.savio4, tmux window 0)
+
+Read this first. Everything below is history, including the 12-22 "PAUSE POINT": all of its lanes have since resumed, landed or been handed over.
+
+- Goal (maintainer) :: settle the ISA-country issues, those labelled AgWelfare first. On 12-23 at 04:30 PST, 47 AgWelfare issues were open.
+- Who does what ::
+  - Window 0 (Claude) is scrum master and owns dispatch and every merge, through a merge-master agent.
+  - The background Claude session keeps its own lanes: #2314 (crop-disposition follow-up), =sweep/framework-small-20261221=, =sweep/missing-code-followup-20261222=, =sweep/agw-uganda-pointer-followup-20261222=, and =sweep/ehcvm-purchases-20261223= (#2299 and the Mali and Burkina Faso part of #2214).
+  - Codex owns =lsms_library/metrology/=: #2247, then #2311.
+- Where the live state is (prefer these files over this note) ::
+  - =/global/scratch/users/ligon/tmp/sue-compute/merge-queue.org=: queue, reviews and merges.
+  - =/global/scratch/users/ligon/tmp/sue-compute/tasks/rulings-window0-20261222.org=: rulings adopted in window 0, ownership and follow-ups.
+  - =DECISIONS.org= (same work area): the background session's rulings.
+  - =/global/scratch/users/ligon/tmp/sue-compute/tasks/lane-agw-common-20261222.md= and =lane-agw-round2-20261223.md=: lane rules.
+- Merged 12-22 evening to 12-23 04:08 :: #2267, #2296, #2302, #2260, #2303, #2288, #2305, #2304, #2287, #2306, #2307, #2309, #2308. GitHub development is =23ac02291=.
+- Open PRs :: #2247 (approved, waits for CI), #2313 (Ethiopia 2021-22 unit factors), #2314, #2311, #2312, and this note's #2165.
+- Lanes without a PR yet, window 0 (worktrees in =/local/job43405246/wt2/=) ::
+
+  | branch (=sweep/=...) | issues |
+  |---|---|
+  | =infant-ages-20261223= | age 0, and working_age in ten EHCVM waves |
+  | =unknown-age-report-20261223= | #2023 |
+  | =uganda-rainfall-20261223= | #2242, #2240, #2236 |
+  | =tanzania-rains-20261223= | #2284: =season_year= on =crop_production= and =plot_features= (ruled 12-23) |
+  | =civ-heads-20261223= | CotedIvoire 2021-22 heads |
+  | =market-prices-mali-20261223= | #2297 |
+  | =comparable-sets-20261223= | #2123, #2112, #2146 |
+  | =cluster-agreement-20261223= | #2241 |
+  | =ci-split-validation-20261223= | data validation split into four jobs |
+
+- Merge rule ::
+  - an independent APPROVE of the exact head, and =unit-tests= and =pr-data-validation= green;
+  - exactly one merge base with development, and GitHub says =MERGEABLE= (a clean local merge-tree is not enough: #2307 and #2309 had three bases and were refused);
+  - a green development run between batches; =--match-head-commit=; never =--admin=.
+- Release :: waits for =sweep/framework-20261220= (#2012, #2030, #2089, #2104 and part of #2084), which window 0 now owns.
+  - It forces a corpus-wide cold rebuild, so it lands last, after =framework-small= and the country lanes.
+  - It needs development merged in, new measurements and a full review. The release itself still needs the maintainer's go.
+- Compute :: n0206.savio3 (job 43735373) and n0022.savio3 (43735374), until 12-26 about 03:58. The four older nodes end during 12-23. No builds or tests on n4255.
+- Tracker :: closing, editing or filing issues needs the maintainer's yes each time.
+
 * Resume after the Codex job timed out -- 2026-12-17 14:00 UTC -- Sue (Claude Opus 5.5, job 43405246, n4255.savio4)
 
 Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, and Codex wrote no handoff after it.
@@ -272,6 +312,10 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Round 2 APPROVED the exact head =881cc6f27=: 1156 passed; 20 of 23 mutants caught; 0 of 559/2,345/45/38 hashes moved; all 15 frames equal to base. Review at =~/.sucoder/dispatch/e95866fb41e94512ac78fba7b232de4d/evidence/review.md=.
       - MERGED 2026-12-18 as =c0eaf47da= (=--match-head-commit 881cc6f27=). The clone's development merged it (=d69415322=) and published it to the mirror.
       - Merge ORDER: #2169 before #2165. #2165 is exempt from review, so updating it costs only CI. Updating #2169 would void its approval (process question 0a is pending).
+      - 12-19: #2165 at =bdb6268e6= is CLEAN with all checks green. HELD on purpose.
+        - The heads of #2155, #2170, #2171 and #2172 already contain =c0eaf47da= and are under review.
+        - Merging #2165 first would put all four BEHIND again, costing each an update merge, a re-review and 2.5 h of CI.
+        - Merge #2165 after them. Its own refresh costs only CI.
       - FOLLOW-UP owed (doc-only, bundle into a later PR; not blocking):
         1. =Nigeria/_/CONTENTS.org:6425=: "sale value above valuation 194 / 180 / 213 since GH #1433, 210 / 186 / 217 before".
         2. =Ethiopia/_/CONTENTS.org:5252=: source the crop-cut restriction ("fieldwork report section 7.6: crop-cut fields only; see the 2026-11-09 entry"), and say the grams =ph_s9q12_b= are dropped.
@@ -283,18 +327,274 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
       - Hashes: Uganda only, 28/224.
       - Five open rulings are in =DECISIONS.org= F1. #2142's out-of-sample rows make Uganda =plot_labor= raise under =LSMS_READ_STRICT=.
       - Review dispatch =f7689916fe494f2887c3782698334741= (Slurm 43509994).
+      - Review: REQUEST_CHANGES.
+        1. The 2011-12 visit evidence is wrong; the held questionnaire says B = second season, so map it.
+        2. A "yes" without days is served as 0.
+        3. 469 repeated plantings are double-counted in =seed_kg=, undisclosed.
+        4. Kg are added to bundles in one row.
+        5. The warning text is overstated.
+        6. Test gaps.
+      - Fix list sent to the lane =a663ab1366387ecd1=, which also merges =c0eaf47da=.
+      - Fixes done: head =8abeb5117= (merge =a8d4a1d6b=; last code commit =de0ac4e4e=). Pushed to GitHub; PR body updated, now "Addresses #2151".
+        - 2011-12 visits are mapped.
+        - A "yes" without days now leaves the plot unserved: =PersonDays= is NA, and =dropna(how='all')= drops it at read.
+        - Unit-conflicting seed groups get =Quantity= NA.
+        - Repeated plantings are disclosed: 470 pairs, 68,357 kg by the lane's count.
+        - Data-free tests added.
+      - Round-2 review dispatch =026cf719d1ac46da844e552f6bf714a3= (Slurm 43513751).
+      - Round 2: APPROVE of exactly =8abeb5117=. Copy at =tasks/review-2170-r2-findings.md=.
+        - The finding-2 deviation was accepted: the plot is absent, not zero.
+        - Lane counts confirmed: 470 pairs and 68,357 kg; 467 have a full date.
+        - No unit-conflict sum remains.
+        - Surviving mutants now fail.
+        - Six nits, none touching a served value.
+      - PR body edited (head unchanged):
+        - N1: a residual for =seed_kg= over both visits;
+        - N2: the 467/3 qualifier;
+        - N6: the parallel-error residual recurs at base and head.
+      - Follow-up doc PR owes:
+        - N2/N5 =CONTENTS.org:7337,7387-7400=, 470 -> 467 qualifier, 5,056/3,168 -> 5,055/3,167;
+        - N3 dangling comment =uganda.py:3369=;
+        - N4 test comment =test_gh2142_uganda_2019_family_roster.py:122=;
+        - point CONTENTS at the new =seed_kg= issue.
+      - Pre-existing: =uganda.py:3386= takes =u= from a row with no quantity (2 coffee rows) -> belongs with #637.
+      - Waiting on CI (waiter =bh...=). #2171 is also approved and in CI. Whichever goes green first merges; the other then needs an update merge plus a merge-only re-review (0a pending).
     - METROLOGY LANE DONE: PR #2171 (=sweep/metrology-20261218=, head =fa0906968=, base =5f4dfd09b=). Resolves #2035; addresses #2136.
       - 0 hashes moved; default tables are frame-equal.
       - Fit side effects are in =DECISIONS.org= F2. A residual issue is drafted in the ledger, to file after approval.
       - Review dispatch =c9c059db0f6543a68e366b68649506b4= (Slurm 43510569).
+      - Review: REQUEST_CHANGES.
+        1. Senegal moves (+4,650 iu reports), undisclosed: keep, disclose, pin.
+        2. "=unit== overrides it" is false for Riz / Cube.
+        3. Partial-holdout test missing.
+        4. Saved-fit disclosure.
+        5. Low items.
+      - Fix list sent to the lane =ae4a814315415a2cb=, which also merges =c0eaf47da=. Then a round-2 review.
+      - Fixes done: head =81cbbfb08= (merged =c0eaf47da= as =fcdb19bf0=), pushed to GitHub, PR body updated.
+        - Senegal is disclosed and pinned.
+        - =_anchors= now refuses a missing supplied count.
+        - 0 hashes moved; 529 tests passed; 9 of 9 mutants killed.
+      - Round-2 review dispatch =5c3491954f364479bbc5d2f2aed41d49= (Slurm 43513268).
+      - Round 2: APPROVE of exactly =81cbbfb08=.
+        - Senegal +4,650 / +7,405.4 L reproduced. 25 of 25 frames equal. 0 hashes. 668 tests passed. 23 of 24 mutants killed; the survivor is the harmless inner-space one.
+        - Copy at =tasks/review-2171-r2-findings.md=.
+      - Follow-ups owed (low, doc and tests):
+        - the guide should say "reported", not "bought": six BF 2014 goods newly refuse =unit='kg'=, incl. potatoes and eggs;
+        - re-supplying the served frames of a no-count fit now raises: document it;
+        - pin =unsupported= as a zero status, the =quoted=/=weighed= missing-count acceptance and inner-space collapsing;
+        - a stale ledger line 219;
+        - Senegal has 144 labels, not 143.
+      - Merging accepts the Senegal reading (DECISIONS F2). It is reversible, and no default table moves.
+      - Waiting on =pr-data-validation= for =81cbbfb08= (waiter =bff0o04ki=), then merge with =--match-head-commit=.
     - EHCVM SHOCKS LANE DONE: PR #2172 (=sweep/ehcvm-shocks-20261218=, head =c5dc53465=, base =5f4dfd09b=). Addresses #1958 and #1731 (Cote d'Ivoire residual for both); resolves #1736.
       - Shocks: +4,563 Togo / +6,226 Benin / +8,560 GNB / +5,576 Senegal rows. All 21 other tables per country are frame-equal.
       - Hashes 88/176/4/0, in the four countries.
       - Review dispatch =ffe35505fd844158ab8c315037bec532= (Slurm 43510689).
+      - Review: REQUEST_CHANGES on one item. An all-NA =Derivation= on Togo and Senegal shocks fails 4 =test_table_structure= tests (warm) and moves 4 coverage cells sane -> builds. Fix: Mali's form.
+      - Minor items: option-25 stamping with three ranked strategies; =plot_features= wording under the make backend; the window wording; Togo CONTENTS:1325.
+      - Everything else reproduced.
+      - Fix list sent to the lane =a6578cc395dc6f75b=, which also merges =c0eaf47da=.
+      - Year 1000 in GNB: the ruling's Q1(a) and Q2(i) are in tension. Maintainer question; added to DECISIONS F4.
+      - Fixes done: head =02a470c98= (merged =c0eaf47da= as =9e3acfef9=). =Derivation= is now written only when a key is stamped, as in Mali. Pushed; PR body updated.
+      - Option-25 three-ranked stamping is NOT aligned with Mali. Togo/Senegal follow Benin/GNB/Niger and their registered texts. Maintainer question (one convention across six), added to DECISIONS F4.
+      - Round-2 review dispatch =b4e884e688d3442292ebd99dc5bfdf3c= (Slurm 43513430).
+      - Round 2: APPROVE of exactly =02a470c98=.
+        - The all-NA =Derivation= is fixed: 24 warm table-structure tests passed, 0 skipped.
+        - Hashes 88/176/0/4 confirmed.
+        - Option-25 three-ranked: 0 such rows in all six countries. Maintainer question F4 also records a second difference (a lone third-ranked strategy).
+        - Copy at =tasks/review-2172-r2-findings.md=.
+      - Follow-up doc PR owes:
+        - ledger :70 (0/0/0);
+        - =Senegal/_/derivations.yml:418= "no slot for a fourth strategy" clause (moves no hash).
+      - Waiting on CI (waiter =waitci.sh 2172=).
+      - #2170, #2171 and #2172 are all approved on =c0eaf47da=. First green merges; the others then need update merges.
+        - Only file overlap: =Senegal/_/CONTENTS.org= (#2171 vs #2172).
       - Bisect hazard: =000485b3c= alone fails two =test_gh1500= pins; =5d8a124cb= re-pins them.
+    - 12-19: #2171 MERGED as =6a8ec9b66= (green CI on approved head =81cbbfb08=, =--match-head-commit=). Clone and mirror development took it in (=d5bdcb9ec=).
+      - #2170 updated to =26a357fdb= (clean merge; no shared file). #2172 updated to =65c9e126d=: the =Senegal/_/CONTENTS.org= conflict resolved by keeping both appended sections, Metrology first.
+      - Both PR diffs against =6a8ec9b66= are line-for-line identical (sorted +/- lines) to their approved diffs against =c0eaf47da=. Both pushed to GitHub.
+      - Merge-only round-3 reviews dispatched (briefs =tasks/review-{2170,2172}-r3.md=; 16 CPU, 4 h). CI waiters =waitci.sh= on the new heads.
+      - Merge the first that has APPROVE plus green CI; the other then needs one more update merge and a merge-only review (0a still pending). #2165 last.
+      - #2172 round 3 (dispatch =8f6399e7592d451eb18c77169d362ac0=): APPROVE of exactly =65c9e126d=. Same patch id as the approved diff; conflict resolution byte-checked; cold shocks and Senegal food (default and iu) equal; hashes 88/176/0/4 vs =6a8ec9b66=, 0 between the two heads. Copy at =tasks/review-2172-r3-findings.md=. Waiting on CI (=waitci.sh 2172 65c9e126d=).
+      - #2170 round 3 (dispatch =4a20ea1f998c4007bee2517509455c35=): APPROVE of exactly =26a357fdb=. Patch byte-identical to the approved one; 45 of 45 Uganda objects equal between the approved head and the merge; hashes 28/224/0/0, the same entries. Copy at =tasks/review-2170-r3-findings.md=. Waiting on CI (=waitci.sh 2170 26a357fdb=).
+    - 12-19 12:13Z: #2170 MERGED as =cefc5faa7= (all CI green on approved head =26a357fdb=: pr-data-validation 1h56m, unit-tests 53m). Clone and mirror development took it in (=129eccf67=).
+      - #2172 updated to =54107d7af= (clean merge of =cefc5faa7=; no shared file; #2170 touched only =countries/Uganda/=, its ledger and Uganda tests). Patch unchanged: 0 difference lines in sorted +/- against the r3 diff. Pushed to mirror and GitHub; the CI run on =65c9e126d= was voided.
+      - Merge-only round 4 dispatched: =35ef558a044844089df958d18178acdd= (Slurm 43518414), brief =tasks/review-2172-r4.md=. CI waiter =waitci.sh 2172 54107d7af=. Merge on APPROVE plus green.
+      - Round 4: APPROVE of exactly =54107d7af= (identical diff and blob ids; shocks equal at both heads; 516 + 161 + 24 + 7,468 passed, 0 failed; hashes 88/176/0/4 vs =cefc5faa7=, merge moves only Uganda). Copy at =tasks/review-2172-r4-findings.md=. Only CI (pr-data-validation) remains.
+      - Then #2165 (refresh with dev + handoff; CI only), then the follow-up PR.
+    - 12-19 ~12:40Z: follow-up branch merged =cefc5faa7= (=7eaaa0909=) and took the #2170 items as =48fe02975=:
+      - CONTENTS 5,055 / 3,167; 467 repeated plantings (three more match only on "Don't know"; kg unchanged), cassava 271 of 345; test_gh2142 comment; ledger (parallel-run error recurs; #1988 needs a residual).
+      - DEFERRED: the =uganda.py:3369= comment fix. =uganda.py= is hashed byte for byte, so a comment edit re-warms all 28 Uganda tables; do it with the next Uganda code change.
+      - #1988's =seed_kg= question needs narrow-or-split (DECISIONS.org F1, numbers corrected there to 467 / 68,357 kg).
+      - Still owed: #2172's items (ledger :70, =Senegal/_/derivations.yml:418=), after #2172 merges.
+    - 12-19 ~12:35Z: the Tanzania lane (=a311d968fc01f2967=) and the sentinel (=a46534c35ad77da57=) were STALLED: last tool calls (04:56Z, 09:01Z) never ran. Stopped and resumed by message; sentinel told to merge =cefc5faa7= and probe against it.
+    - 12-19 ~13:20Z: TANZANIA lane finished (head =1f2d4e4f2=). Merged =cefc5faa7= (=3d37c21e7=, no shared file); coordinator added =454d17265= (#2102: the =people_last7days= scope note wrongly said =upd4_hh_e= has no 7-day hours items; labels and =he_125= counts checked; comment only, rides the 27 table hashes already moving).
+      - PR #2173 opened (=sweep/tanzania-20261218=, head =454d17265=). Resolves #2003 (2019-20 family plot labour from =AG_SEC_3A_time=); Addresses #449, #2098, #2105, #2113, #2102. Lane: 27/27 hashes, all Tanzania; one Tanzania re-warm.
+      - Its two test files at the merge, fresh private root: 20 passed, 0 skipped.
+      - Review round 1 dispatched: =7d9a47813abc443bb4fa295b56cbef1b= (Slurm 43518671, 16 CPU, 8 h), brief =tasks/review-2173.md= (asks specifically about the Site Q =plot_labor= screen merged in #2169 after the lane's base). CI waiter =waitci.sh 2173 454d17265=.
+      - Residuals drafted in the lane ledger: R-2003 (3B short rains, new), R-449/R-2098/R-2105 narrow, R-2113 split, #2102 narrow. Tracker writes wait for the user.
+      - Round 1 (=7d9a47813abc443bb4fa295b56cbef1b=): APPROVE of exactly =454d17265=, with non-blocking asks. Copy =tasks/review-2173-r1-findings.md=.
+        - Confirmed: plot_labor 8,627 -> 9,644, hired frame-equal, 25/26 tables frame-equal, 27/27 hashes, Site Q 0 reports base and head, no strict lever newly raises; 2,647 passed.
+        - Asks: (1) =people_last7days.py:11-17= repeats the false #2102 note (fixing costs 162 wave hashes, still one re-warm); (2) guard compares 33 of 36 shared columns, body overstates; (3) losing most days passes; (4) three guards untested; (5) =2020-21/_/plot_labor.py:6-8= stale; (6) body: Site Q sentence, unregistered sum; (7) pre-existing "no agriculture source on disk".
+        - DECISION: fix now (the PR needs an update merge and re-review after #2172 anyway, and fixing later would be a second Tanzania re-warm). Lane =a311d968fc01f2967= resumed with items 1-7. Then: update-merge dev, round-2 review of the delta, body update, CI.
+        - CI on =454d17265=: unit-tests FAILED, 1 of 19,863: =test_tests_package_not_shadowed.py::test_no_test_module_imports_conftest_by_package_path=, caused by =test_gh2003...py:25= (=from tests.conftest import requires_s3=). Sent to the lane: use =pytest.mark.requires_s3=. Neither the lane nor the reviewer ran that repo-wide meta test; future review briefs should list =tests/test_tests_package_not_shadowed.py= (and other whole-tree checks) for any PR that adds a test file.
+    - 12-19: FOLLOW-UP branch =sweep/followups-20261219= (=wt/followups=, base =6a8ec9b66=), mirror-only, no PR yet.
+      - =dbd0919ec=: the five #2169 items (Nigeria 194/180/213; Ethiopia crop-cut sourced to the fieldwork report vs the manual, GH #1570 entry; ledger; labor_obs test now kills both mutants; AGENTS.md scope row lists every screened column).
+      - =0d4751fba=: the #2171 items (guide "with a report", seven BF 2014 goods; API page: quoted/weighed take any count, re-supply needs the count columns dropped; three pins, each killing its mutant; ledger incl. Senegal 144).
+      - Still to add once #2170 / #2172 merge: their owed items (see their entries). Then open the PR and dispatch a review. 0 hashes expected (docs, ledger, tests only).
     - #2155 FIX ROUND DONE: head =c217d35b2= (code head =7c688dee3=; merged =af21638a8= as =7ded8af11= and =5f4dfd09b= as =f4d9904fc=). Pushed to GitHub; PR body updated ("Addresses #1983" header, residuals listed).
       - Round-1 review (=ec8935684=, REQUEST_CHANGES, 8 findings) is at =tasks/review-2155-r1-findings.md=.
       - Round-2 review dispatch =9eb162c2d27c411786cc4f33353c1514= (Slurm 43510938, 16 CPU, 12 h).
+      - Round-2 review: APPROVE of =c217d35b2=. Full suite 25,937 passed; 591 of 592 default calls equal, the one difference being the described Serbia and Montenegro roster change. Copy at =tasks/review-2155-r2-findings.md=.
+      - Pre-merge round sent to the sentinel agent =a46534c35ad77da57=, since the PR is BEHIND =c0eaf47da= and needs a re-review anyway:
+        - merge dev;
+        - F1: a decoded =skip= must not mark residence (code to match the doc; no live instance);
+        - F2: fresh-process warm attr test;
+        - F3: say in the guide that =pair.policy= is documentation, plus a hook test;
+        - F4: =value_labels= mismatch warning;
+        - F5 and nit: guide sentences.
+
+    - 12-19 ~14:10Z: #2172 MERGED as =422b30193= (all CI green on approved head =54107d7af=; pr-data-validation 1h47m). Clone and mirror development took it in.
+    - 12-19: UGANDA RULINGS presented to the user as U1-U17 in =DECISIONS.org= section G (stale F1 text refreshed: #2170 merged, plot_labor 177,024). Checks done there: only Uganda's =plot_inputs= has =season=; =harvest_kg= keeps =plot_id='Farm-level'= rows and =yield_kg= gives them no yield; the 2011-12 questionnaire and manual do not name 99 as an unknown age (so #2068 -> option (c)); Uganda's =_labor_persondays= zeroes reported hired days where the hire flag says No (A1 binds Uganda). Awaiting rulings.
+    - 12-19: #2155 sentinel round done: head =6bfe218e9= (F1 =9d53667a4=, F2 =12f74e4ca=, F3 =1ccd443ad=, F4 =ba58bdbd8=/=48715a9ab=, F5 =43aa39888=; merges =b49228e29=, =5a7c7a9fc=). Coordinator merged =422b30193= as =44b17e80e=, pushed to GitHub, body updated (=tasks/pr_2155_body_r3.md=).
+      - #2172 newly reads the EHCVM s14 files; Benin/Senegal/Togo tier-A tables hold =role: keep= entries for =s14q04a-d=. The round-3 review measures shocks parity across the merge.
+      - Round 3 dispatch =3e24974ef1f849ebba380a10df38637c= (Slurm 43520422, 32 CPU, 10 h; full suite required). Brief =tasks/review-2155-r3.md=.
+    - 12-19: FOLLOW-UP PR #2174 opened (=sweep/followups-pr-20261219=, head =cbdfd2aab=, base =422b30193=; body =tasks/pr_followups_body.md=).
+      - Built with =git commit-tree= from the four follow-up commits so one message no longer quotes a closing keyword (the #2171 follow-up quoted "Resolves #2035"). Trees identical to the mirror-only =sweep/followups-20261219= (=9667ebb97=) and =sweep/review-followups-20261219= (=d1ee0edca=); those two mirror branches are now unused leftovers, not deleted.
+      - Adds the #2172 items: Senegal =derivations.yml= fourth-strategy clause, shocks ledger 0/0/0.
+      - Review dispatch =16ca2822246b43f387c672c2312fd4a9= (Slurm 43520550). Brief =tasks/review-2174.md=.
+    - 12-19: #2173 TANZANIA round-1 fixes done by the lane: head =e8ac907b6= (guards =efa01d10c=, people_last7days =b79b75723=, 2020-21 docstring =80398936e=, "no agriculture source" =85010fcea= + =9567fdef6= (crop_production.py reverted: digest-pinned), ledger). CI fix: registered =requires_s3= marker.
+      - Coordinator merged =422b30193= as =1a8a681d2=; shadowing check + the two test files: 30 passed. Pushed; body updated (=tasks/pr_tanzania_body_r2.md=). Hashes now 27 tables / 162 waves (country =_/= docstrings), still one Tanzania re-warm.
+      - Round 2 dispatch =d5f69f3a1c5b420d9be9add508497617= (Slurm 43520630). Brief =tasks/review-2173-r2.md=.
+    - 12-19: #2174 round 1 (=16ca2822246b43f387c672c2312fd4a9=): REQUEST_CHANGES on =cbdfd2aab= -- the metrology guide said 7 BF 2014 goods raise under unit="kg"; measured 19 of 58. Six nits (Uganda 469+1-3=467 arithmetic, history note, unsupported zero rule unpinned on conversions, API round-trip columns, AGENTS #1560 vs #1569, API count columns). 0 hashes confirmed. Copy =tasks/review-2174-r1-findings.md=.
+      - Coordinator fixed all seven in =413be57ff= (conversions mutant now killed; API round trip checked: same fit id); 230 passed on the touched and doc-reading tests. Body updated. Round 2 dispatch =50e0b7403f95442faf1a727fcf3b427d= (Slurm 43523737), brief =tasks/review-2174-r2.md=.
+    - 12-19: #2173 round 2 (=d5f69f3a1c5b420d9be9add508497617=): APPROVE of exactly =1a8a681d2=. Served: 27/28 objects equal, plot_labor +1,017 family rows, hired frame-equal; hashes 27/162/0/0 all Tanzania; 16,422 + 3,960 tests passed. Copy =tasks/review-2173-r2-findings.md=.
+      - Five non-blocking findings (round-4 EXT labour file =hh_sec_e.DTA= is held but the new docstring says not; =data_scheme.yml:239= "no ag source" left; CONTENTS records one stale docstring of two; =plotid_nps4= separates most plots, not all; two guard weakenings survive tests).
+      - DECISION: merge at =1a8a681d2= on green CI (merge rule), and fix the five on a NEW branch =sweep/tanzania-followups-20261219= (lane =a311d968fc01f2967= resumed). Re-warm cost is per release, so a follow-up in the same release costs users nothing extra. CI waiter =bwlgk0vyv=.
+    - 12-19: #2174 round 2 (=50e0b7403f95442faf1a727fcf3b427d=): APPROVE of exactly =413be57ff=; 0 hashes; 19/58 goods confirmed; 5,294 passed. Two nits for a later follow-up: =docs/api/metrology.md:90-91= should also name =native_n=; =unanchored= zero rule unpinned on conversions (=tests/test_metrology_reader.py:496-507=). Copy =tasks/review-2174-r2-findings.md=. CI waiter =bx1lzgo67= successor started.
+    - 12-19: #2155 round 3 (=3e24974ef1f849ebba380a10df38637c=): APPROVE of exactly =44b17e80e=. Full suite 26,256 passed, 0 failed; 576 tables + 76 panel dicts equal across 38 countries, only S&M =household_roster= differs; #2172 shocks equal (all 463 tier-A entries of the four countries are =keep=). Copy =tasks/review-2155-r3-findings.md=.
+      - Findings: (1) =_warn_unmatched_label= is not in =_EXCLUDED_CALLABLES=, so rewording the warning re-warms the corpus; adding it is free only in the same release as #2155. (2)-(3) test gaps (mixed skip+refusal column; =_replay_prepared_missing_codes=). (4) nits.
+      - DECISION: merge at =44b17e80e= on green CI; sentinel =a46534c35ad77da57= fixes 1-4 on NEW branch =feature/1983-followups=. *That follow-up must ship in the same release as #2155* (its exclusion moves every hash once). CI waiter started.
+      - Separate #2172 follow-up after #2155 merges: the =data_info.yml:1002= "Served under THE RULE today" list omits the four new shocks countries. Plus #2174 round-2 nits (=native_n=, =unanchored= on conversions).
+    - 12-19 ~15:55Z: #2155 MERGED as =c602eb137= (all CI green on approved =44b17e80e=). Clone development merged it (=31003d906=); the push to the mirror took ~10 min (=update-index --refresh= on Lustre).
+      - Update merges: #2173 -> =13a19f0f5= (worktree =wt/tanzania-pr=), #2174 -> =788387c6f= (=wt/review-followups=). Both clean; patch-ids of each PR's own diff unchanged. Pushed to the mirror and GitHub.
+      - Merge-only reviews: the first submissions timed out at 600 s while the mirror was slow (incomplete dispatch dirs =c27fad9f...=, =48d199b9...= left in place). Resubmitted: #2173 =d93253816f1b41008c5ad035779f2c18= (Slurm 43527274), #2174 =8e13f729976e4355992d7e270ab3237e= (Slurm 43527281). Briefs =tasks/review-217{3,4}-r3.md=. CI waiters serial (2173 then 2174).
+    - 12-19: TANZANIA FOLLOW-UPS done: =sweep/tanzania-followups-20261219= head =4e21bba36= (base =1a8a681d2=). Five fixes, five mutants killed, 1,133 passed, hashes 27/162 Tanzania, =plot_labor= and =people_last7days= frame-equal. Draft body in the lane report. Open the PR after #2173 merges (then merge dev into it).
+      - LESSON: a worktree directory named after a country module (=wt/tanzania=) shadows =import tanzania= in some tests (root and =tests/= both have =__init__.py=, so pytest prepends the checkout's parent): 36 spurious failures. Name worktrees =wt/<country>-<suffix>=.
+    - 12-19 PM: $HOME HIT QUOTA. The merge-only reviews d9325381/8e13f729 died exit 70 with empty logs; submit then refused with EDQUOT. With the user's approval, all 31 finished records moved (rsync + checksum, then removed) to =/global/scratch/users/ligon/sucoder-dispatch-archive/=. *All new dispatches use =sucoder dispatch --root /global/scratch/users/ligon/sucoder-dispatch=* (submit, status, wait alike). Bulletin entry written.
+    - 12-19: merge-only reviews APPROVE: #2173 at =13a19f0f5= (=e516528d...=), #2174 at =788387c6f= (=f82a7b4d...=). Copies =tasks/review-217{3,4}-r3-findings.md=.
+    - 12-19: *#2173 MERGED as =f6a7ad60c=.* Clone dev merged it and pushed to the mirror.
+      - #2174 update-merged -> =0870fcb6f= (no shared files; same patch-id). Round-4 merge-only review =cc2e2418aa674df595582e58d2772b90= (brief =tasks/review-2174-r4.md=); CI waiter on.
+      - *#2175 OPENED* (Tanzania follow-ups) at =f4e2af1f4= (=4e21bba36= + dev =f6a7ad60c=); 34 passed locally. Full review =c4d73d78f36342f89496b34652a7da1d= (brief =tasks/review-2175-r1.md=); CI waiter on.
+      - #1983 follow-ups: =feature/1983-followups= =a6e89fb2b= (4 fixes; exclusion moves every hash once, so it MUST ship in #2155's release), dev merged as =29e37f437= in =wt/sentinel=; local tests running; then PR + review.
+    - 12-19 evening: #2174 round-4 review =cc2e2418...= DIED (agent "OAuth session expired"; user re-ran /login). Partial evidence only, no verdict.
+      - *#2175 APPROVED* at =f4e2af1f4= (=c4d73d78...=; copy =tasks/review-2175-r1-findings.md=), CI green -> *MERGED as =909491776=*. Body corrected first (its "Section 10 livestock" claim is wrong for rounds 3-4: =AG_SEC_10= is crop by-products).
+      - #2175 follow-up TODO (Tanzania, same release costs nothing extra): (1) =data_scheme.yml:505-508= livestock comment wrong (R1 =SEC_10A=, R2 =AG_SEC10A= held); (2) ledger Section 10 claims; (3) ledger =NPS-R1/= "full questionnaire"; (4) R4 community qx held in =2014-15-EXT/= (=com_sec_cf= prices); (5) guard weakenings still uncaught (slots 3-10, blank gates, empty-text labels, unchanged columns).
+      - #2174 update-merged again -> =6024393cc= (both merges clean, same patch-id). Round-4 review =5d4ddae652e9423d847dddf8cc40bcf1= (brief =tasks/review-2174-r4b.md=); CI waiter on.
+      - *#2180 OPENED* (#1983 follow-ups) at =54a677c54= (=a6e89fb2b= + dev =909491776=); 199 passed locally. Review =5e2cc9d23ff94f4fab9a1ea1d3f432ac= (brief =tasks/review-2180-r1.md=, exclusion soundness first); CI waiter on. MUST ship in #2155's release.
+    - 12-19 night:
+      - *#2174 APPROVED* at =6024393cc= (=5d4ddae6...=; copy =tasks/review-2174-r4b-findings.md=), CI green -> *MERGED as =61c6caa78=*. Clone dev merged it (=b55493a97=), pushed to the mirror.
+      - #2180's review =5e2cc9d2...= never ran: Slurm 43564511 "CANCELLED by 0" at 16:02, two minutes in, no slurm.log (preempted on co_carleton, =--no-requeue=). Its waiter sat on "submitted" for 3 h. LESSON: check =status= for a heartbeat a few minutes after every submit.
+      - #2180 update-merged -> =853d0767f= (dev =61c6caa78=; clean; shares only =AGENTS.md= with #2174, different paragraphs). Pushed to GitHub and the mirror. Full review resubmitted on *fc_jevons* (non-preemptible): =83dce6e471c94a22b9e2745e75d77baf=, Slurm 43569046, brief =tasks/review-2180-r1b.md=. CI waiter on.
+      - Compute node REPLACED: new job *43569066* on n0168.savio4 (fc_jevons, 32 CPUs, 160G, 3 days, =hold4.sbatch=); old 43407955 released idle. =README-for-agents.md= updated.
+      - *Uganda rulings U1-U17 given* (AskUserQuestion). Recorded in =DECISIONS.org= G5 and, tracked, in =.coder/ledger/uganda-rulings-20261219.md=. Overrides: U3 (register the day sum framework-wide), U4 (drop the visit-B seed copy), U14 (blank the Age-99 rows without a birth year), U15 (build the carry-forward). U6 settled from the interview dates (=tasks/u6-2009-10-visit-year-evidence.md=).
+      - Tracker drafts for Uganda (closes, narrows, new issue) at =tasks/uganda-tracker-drafts-20261219.md=; NOT posted, awaiting the maintainer.
+    - 12-20 early:
+      - Follow-up rulings: U4, the visit-B copy LEAVES =plot_inputs= itself (registered deletion); U15, an unlinked or area-less parcel stays NA and is counted. Tracker posts APPROVED.
+      - *#2180 APPROVED* at =853d0767f= (=83dce6e4...=; copy =tasks/review-2180-r1b-findings.md=), CI green -> *MERGED as =04325397a=*. PR body corrected first (third dev merge). Clone dev merged it (=edc93b3cd=), pushed to the mirror.
+        - #2180 follow-ups (non-blocking): (1) test gap: nothing checks what the make route passes to =_replay_prepared_missing_codes= (=country.py:10882=, =tests/test_missing_codes.py:550=): give each parquet its own served-wave report and assert =attrs['missing_codes']= on a make-route build; (2) =data_info.yml:579= "not applicable" wording; (3) "only words" the warning in =AGENTS.md:639=, =docs/guide/missing-codes.md:205=, =_build_registry.py:423= (it also decides whether it fires).
+      - *Tracker POSTED* (scratch =tracker/post.log=): closed #1987, #1989, #2149, #2103; narrowed #1988, #2122, #2142, #2151, #2092 (original report kept in a details block); new issue *#2190* (parallel-test =_UnprovedUgandaCropWave=); ruling notes on #2129, #2101, #2153, #2123, #2146, #2152, #2068, #2126, #2108, #2115.
+      - Worktrees now go under =/local/job43405246/wt2/=: the old =wt/uganda= and =wt/tanzania= checkouts shadow =import uganda= / =import tanzania= for any worktree under =wt/=.
+      - *Uganda rulings lane* dispatched (Agent): =wt2/uganda-rulings=, branch =sweep/uganda-rulings-20261220=, base =04325397a=, brief =tasks/lane-uganda-rulings-20261220.md= (U6, U7, U4d, U5 docs, U9-U14, then count-first U8 and U15; 14 CPUs / 64G on node 43569066).
+      - *Labour lane* dispatched (Agent): =wt2/labor-gate=, branch =sweep/labor-gate-20261220=, base =04325397a=, brief =tasks/lane-labor-gate-20261220.md= (plot_labor Derivation plumbing; A1(c) count then build in Tanzania and Uganda; U3 stamps; U1/U2 docs; #2175 follow-ups 1-5; 12 CPUs / 56G).
+      - Still owed: U16 design note (=crop_disposition=, with #2015); the =data_info.yml:1002= "Served under THE RULE today" list (#2172); #2165 last.
+      - *RULE 0a RULED (maintainer, 12-20): the TIERED rule* replaces the interim "every update merge voids the approval". At each update merge run =/global/scratch/users/ligon/tmp/sue-compute/tasks/update-tier.sh APPROVED_HEAD NEW_HEAD .= (fetch =github/development= first) and post its output as a PR comment.
+        - Tier 1 (exit 1): the approval carries over; merge on green CI. Conditions: every commit since the approval is a two-parent merge whose second parent is a =development= tip; the tree equals =git merge-tree=; the patch-id is unchanged; any shared file is exempt prose (=AGENTS.md=, =docs/=, =CONTENTS.org=, =.coder/ledger/=).
+        - Tier 2 (exit 2): scoped merge-only review. Tier 3 (exit 3): fresh review.
+        - Tested on today's five merges (all tier 1) and on synthetic tier-2 and tier-3 cases. Full text in =DECISIONS.org= 0a.
+        - TODO: write the rule into =.claude/skills/backlog-workflow/savio-sweep.md= in the next docs PR (not in #2165, whose CI-only exception covers the status note alone).
+      - *Follow-up rulings 12-20* recorded in =.coder/ledger/uganda-rulings-20261219.md= G5 (commit =17f069e20=):
+        - U8 raw column plus a screen-rule issue; U15 household-level carry-forward (OVERRIDE); U14 fix household size in the PR (OVERRIDE); 2005-06 A=(2004,2), B=(2005,1) accepted.
+        - Labour Q1-Q6, all as recommended: rule (c) on the family gate too; keys renamed =::plot_labor::gate-zero= / =gate-overruled=; Tanzania +94 keyed family zero rows; 5 Uganda roster plots keyed.
+      - *Maintainer: "you're the scrum master ... dedicated agents working the issue backlog for particular countries."* So, 12-20, lanes (all Agent subagents, worktrees in =wt2/=, briefs in =tasks/=, common rules =tasks/lane-country-common-20261220.md=):
+        | lane | branch | node / share | queue |
+        | labour | =sweep/labor-gate-20261220= (head =2c2604f12= + Q5/Q6 round) | 43569066, 12/56G | #2115, #2142, #2175 follow-ups |
+        | Uganda rulings | =sweep/uganda-rulings-20261220= (=96a22987a= + G5 round) | 43587494, 8/40G | U6-U14 done; U8 raw col, U15 household carry-forward, U14 HSize fix; carries the rulings ledger |
+        | EHCVM-A | =sweep/ehcvm-a-20261220= | 43569066, 10/48G | Mali #2009 #2007 #2081 #2083 #2079; CIV #1904 #1235; Burkina #2035 |
+        | EHCVM-B | =sweep/ehcvm-b-20261220= | 43587494, 12/60G | #1736, #1958 shocks, #1731, #2159; stretch NSU #1598/#1727/#1965 |
+        | Malawi-Ethiopia | =sweep/malawi-ethiopia-20261220= | 43569066, 10/48G | #2078, #2141 (CONTENTS may already hold it, :5895), #1960, #2085; stretch #2140 |
+        | Nigeria-Niger | =sweep/nigeria-niger-20261220= | 43587494, 12/60G | #1944, #1969, #2013, #2022, #2037, #2079 |
+        | #2192 research | =sweep/ethiopia-2192-20261220= | 43569066, 2/8G | ESS5 interview dates / food-recall bounds (maintainer's new issue); docs only |
+      - *Second compute node*: job 43587494 on n0150.savio4 (fc_jevons, 32 CPUs, 160G, 3 days, =hold4.sbatch=). Release both nodes when the lanes finish.
+      - 12-20 later:
+        - *Third node*: job 43588411, a whole savio3 node, n0226.savio3 (fc_jevons; 40 cores, 93G; =hold3.sbatch=). The venv is unpacked there; =setup_venv.sh= (idempotent, locked) is the helper for any new node.
+        - *Framework lane* dispatched: =wt2/framework=, =sweep/framework-20261220=, brief =tasks/lane-framework-20261220.md=. Groups: 1 tests/docs/bench (#2162 #2150 #1966 #2092 #1970 #2039 #2145 #2104); 2 read path (#2157 #2038 #2057 #2136 #2110 #2024); 3 diagnostics (#2128 #2084 #2032); 4 re-warm LAST (#2012 #2030 #2089); close drafts #1971 #2114 #1983.
+        - *#2192 research* dispatched (maintainer asked): =wt2/ethiopia-2192=, brief =tasks/research-2192-20261220.md=.
+        - *EHCVM-B done, first round* (head =bfe8fc63c=): CIV shocks #1958/#1731, #2159 Mali/Niger Manquant (797 cells). #1736 and the Togo/Benin/GNB/Senegal #1958 work were already on dev via #2172. Rulings G7 in DECISIONS (CIV vague tie-break; generated keep record; Niger 2011-12 code 9); second round running, then the NSU stretch (#1598 #1727 #1965) as separate commits for their own PR.
+        - *Malawi-Ethiopia done* (head =1164ea7c6=): #2078 (=da2e161cc=; no served value moves; Malawi hashes move), #2085 (=6ff16aa63=, diagnostic). #2141 and #1960 already resolved by #2169: close comments drafted. #2140 stopped on A5 (unruled).
+          - *It force-pushed an amended commit to the mirror* (its own branch, with a lease). The common brief now forbids it, and every lane has been told. It also had not read both CONTENTS in full; sent back to do so before its PR opens.
+      - 12-20 evening:
+        - *Rulings*: A5 (curated per-country sale-above-harvest screen on Site Q's lever; quantities first, four countries; per-country YAML); 0b (hold the release for #1069, #2079, #2037, the framework re-warm group and the in-flight lane PRs; #2079 is the GENERAL script-wave stamp guard, an override); G8 (#1944 residual; #2037 lands now; Niger rule (c) keys; #2192 closed; #2197 filed); G9 (EHCVM-A: a x b registered; digests out of the fingerprint; #2007 keyed; #1235 tier B). All in DECISIONS.org.
+        - *New lanes*: A5 screen (=wt2/a5-sale-screen=, the Malawi-Ethiopia agent, node 1); cache (=wt2/cache=, =sweep/cache-20261220=, brief =tasks/lane-cache-20261220.md=, savio3 node: #1069, #2079 general guard, #1931, reviewed-digest exclusions).
+        - *PRs open*: #2196 Nigeria-Niger (review dispatch dd4d66b8); #2198 #2192 docs (review 4e747ab2); #2199 Malawi-Ethiopia (review b8cdb232; coordinator added the current= docstring caveat, 0d47d3c40).
+        - *Tracker*: #2192 commented and closed; #2197 filed (conversion fallback date).
+        - *Pending follow-up PR "plot_labor keys"* after the labour PR merges: Niger/Mali rule (c) gate keys, #2007 keys, U3 member-day-sum stamp for Mali/Burkina/Niger, the a x b registration.
+        - *Closed with comments (approved)*: #2141, #1960 (resolved by #2169), #1969 (by #2169), #2035 (by #2171).
+        - *Release hold* (0b + G10): #1069, #2079, #2037, framework re-warm group, in-flight lane PRs, AND the plot_labor keys follow-up (after the labour PR).
+        - n0105.savio4 cancelled two review workers "by 0" after 2:03 (bulletin); resubmitted excluding it.
+      - 12-20 late afternoon:
+        - *Merged*: #2199 Malawi-Ethiopia (APPROVE da55babf at =0d47d3c40=, CI green) -> GitHub development =9b1978096=. Nits F1-F8 go to a follow-up (=wt2/mwe-followup=, =sweep/mwe-followup-20261220=).
+        - *PRs opened*: #2205 EHCVM-A (=b95f77bdb=; body now states CIV lower bounds), #2206 Uganda rulings (=044fd8dfb=; no CI run yet), #2207 A5 (=e43ea2f1a=), #2208 EHCVM-B main (=cd7ab42e5=; stretch commits stay on the local branch, to be pushed as a separate PR after #2208 merges).
+        - *Reviews*: #2196 r1 REQUEST_CHANGES (text F1: state also disagrees; sent to the Nigeria-Niger lane); #2200 r1 REQUEST_CHANGES (F1 gate-less 2020-21 frame, F2 clamp disclosure, F3 derivation_inputs tests; sent to the labour lane). Running: #2205 =2017bd74=, #2206 =83b9b844=, #2207 =ff2a2ea1=, #2198 r2 =dacf719f=, #2208 =7202295f= (resubmitted: the first worker was killed by the supervisor for a sqlite write under =~/.cache/lsms_library=; review env now sets =XDG_CACHE_HOME= and =LSMS_ISSUES_LOG= under /local).
+        - *Issue #2204 filed* (Ethiopian leap rule); calendar lane =wt2/calendar= (=sweep/calendar-20261220=; the framework agent left uncommitted WIP there, inherited by design).
+        - *Rulings G11* (DECISIONS.org): U14 fix membership first (R10 issue); U15 (a') Farm-level row (=wt2/uganda-u15=); #2057 ship; CIV 2021-22 shocks most complete row; Benin S1 national table, S6 read 2018-19 by label; #2104 (c); #2084 (b); CIV 350 partial totals: flag them in all countries (=wt2/input-partial=, holds the release); A5 as built confirmed.
+        - *Nodes*: node 2 (43587494) released; node 4 = job 43595150, n0228.savio3 (whole node, venv at =/local/job43595150/venv_img=): EHCVM-B 28 CPUs, Nigeria-Niger / labour / mwe-followup 4 each. Node 1 (43569066): calendar 12, input-partial 12, Uganda U15 8. Node 3 (43588411): cache 16, framework 20.
+        - *Framework*: =7045ca0a7= removes the food_audit conflict with #2199 (cherry-picks onto =0cf0cb1c0=). The groups-1-3 branch =sweep/framework-g123-20261220= is to be created by the coordinator AFTER the #2084 (b) commit lands (it joins groups 1-3).
+        - *Tracker drafts*: a clerk agent compiles every pending write into =tasks/tracker-drafts-20261220.md= for the maintainer's approval.
+        - *Tracker posted (maintainer approved all 17, =tasks/tracker-final-now-20261220.md=)*: new issues #2215 (U-R10 membership), #2216 (U-R9 kg-factor 10x screen), #2217 (U-R4 Uganda 2005-06 codes), #2218 (A5-R1 Nigeria sized units), #2219 (FW-N1 missing-code migrations), #2220 (FW-N3 cfe import), #2221 (ET-N1 18 Ethiopia households); comments on #2126, #2190, #2192; closed with comments #1736, #2136, #1971, #2114, #1983, #2078, #2085. The post-merge drafts (29 more) are in =tasks/tracker-drafts-20261220.md=; refresh each at its PR's merge and show it before posting.
+        - *PR #2213* = framework groups 1-3 (=sweep/framework-g123-20261220= = =0cf0cb1c0= + cherry-picks =5dcd275ca=, =5569ab5b8=; 0 hashes); review =096484d7=. Rulings since: Q-2084 FULL donor rule (Site Q half too, in the group-4 PR; #2213 body says "Addresses #2084"); Q-2012 keep the writer cast in group 4. af1997cd9 is NOT carried to g123 (superseded); the framework agent may merge GitHub development into its branch after #2213 merges.
+        - *#2196 round 2*: fixes at =191d146ee= pushed, body updated, review =acae90f0=.
+      - 12-21 morning (Sue, Claude Opus 5.5, job 43405246):
+        - *Merged*: #2198 (=2772e8a67= is GitHub development).  Rule 0a tier comments posted, all TIER 1: #2205 (=b85278367=), #2207 (=fe385bf56=), #2196 (=bf8e56fb6=), #2208 (=1f47ffedb=), #2224 (=413e4b7d0=) -- all APPROVED, waiting only on CI (pr-data-validation ~2 h).
+        - *Reviews out*: #2222 r2 =769312e5= (head =2b3774cba=, spellings fix added); #2213 r2 =4f88714a= (head =ddb4944b7=, docs fixes; branch then updated); #2200 r2 =ef8f6a62=; #2225 r1 =32d88829=.  #2223 r1 =336de829=: text only (F1 partial != lower bound for 72% of Uganda partial seed plots) -> input-partial agent.  #2206 r1 =8dd4720f= REQUEST_CHANGES (F2 derivation_inputs cwd bug; F3 ruled KgFactor_raw) -> Uganda agent.
+        - *Rulings G13* (DECISIONS.org): #2079 raise; Q-2084r blank+count; shared-cache 7 files deleted (bulletin); R-S7 (c) (size 7 stays withheld: 216 is its own code); #2124/#2194 high priority in the release (lane =wt2/ethiopia-kg=, Malawi-Ethiopia agent; Site Q screens the estimate, 2021-22 newly raises; candidate factor read-time only); R-NSU keep all + document; Gobelet relabel; fast-track batch; MERGE QUEUE.
+        - *New lanes*: =wt2/ethiopia-kg= (#2124/#2194), =wt2/trivial= (fast-track batch: #2122, #740, #1122, #1454 prose, Malawi FIES comment, #1726, #1965, #2163 close; #2162 dropped, #2213 resolves it), =wt2/ehcvm-a-followup= (#2205 F1/F2/F5/F6), =wt2/merge-queue= (calendar agent: merge_group support + stale-base fix in pr-data-validation + settings note; maintainer flips settings).
+        - *CI defect*: pr-data-validation "Verify synthetic merge and both event parents" exits 128 when the PR's base sha is stale (depth-2 checkout); an update-branch avoids it.  Fixed in the merge-queue lane.
+        - *Login expiry*: dispatched workers die when ~/.claude/.credentials.json refreshes (15:40 12-20); a long-lived worker token is the maintainer's call.
+      - 12-21 evening to 12-22 late (Sue, Claude Opus 5.5, job 43405246).  *PAUSE POINT for a session restart* (=claude --continue=).
+        - *Merge handover (12-22 ~19:10)*: the Claude session in tmux window 0 is scrum master and merge master, reported by it as maintainer-approved. Queue and order: =/global/scratch/users/ligon/tmp/sue-compute/merge-queue.org=. This coordinator no longer merges; it keeps its resumed lanes and starts no new ones. The "merge the remaining three" step below is superseded.
+          - #2270 MERGED =48660b937=. #2267 handed over at =718e0b305= (review =1e3bb949=). #2288 approved at =38b4cf9c0= (=cef16d93=) but conflicts; update merge =1e1f7f3c0= is on the mirror, being tested by the crop-kg lane, then a merge-only check.
+          - Taken by window 0: #2285, #2290, #2295, #2277, #2238, #2284, #2241, #2240, #2242, #2292, #2294, #2291, #2236. #2297 is not a coordinator lane.
+        - *Merged* (GitHub development is =dec18ef52=): #2244, #2235, #2237, #2245, #2243, #2268, #2248, #2261, #2269, #2262. Merge comments are scratchpad =merge-<N>.md=; the findings carried in them (#2268 X1 mutant; #2248 N1 seed row; #2262 stage-2 notes) go to the follow-ups.
+        - *Approved, merge on green =unit-tests= + =pr-data-validation=* (=gh pr merge N -R ligon/LSMS_Library --merge --match-head-commit <fullsha>=, then a merge comment):
+          | PR | head | review | notes |
+          | #2271 Nigeria-Niger | =cb922c9fd= | MERGED =ff07199b9= | N1 (flag-9 counts) to a follow-up |
+          | #2267 farm_participation | =718e0b305= | r3 APPROVE =1e3bb949= | LOOK adjudicated vs =ff07199b9= (data_info.yml hunks disjoint); nit: by-name carrier assertions, follow-up |
+          | #2283 Uganda #2182 stage 2 | =b5a2893af= | MERGED =c27b66e5d= | #2182 stays open; follow-up PR planned in lane ledger =ec7b49356= |
+          | #2270 Tanzania stage 2 | =a05fa68bb= | r3 APPROVE =9a9d67b5= | LOOK adjudicated vs =ff07199b9= (data_info.yml hunks disjoint); post the Tanzania #2201/#2097/#2266 drafts at merge |
+          | #2288 crop-kg Step 2 | =38b4cf9c0= | r1 APPROVE =cef16d93= | run relaxed-check before merging; follow-up per user: the reviewer's 3 tests (=cef16d93= evidence =scripts/proposed_tests.py=), the =applied:= doc line, purchase-style names on explicit calls only |
+          Pairwise (12-22 late): all clean except #2270 x #2288, a comment-only conflict above =REVIEWED_OWN_SALE_KEYS= in =tests/test_gh2210_metrology_sales.py= (both add a paragraph). Merge #2270 first; then the crop-kg lane merges development into #2288 keeping both paragraphs, and a merge-only check precedes its merge. relaxed-check: #2270 OK, #2288 OK. After each merge re-run =git merge-tree= for the rest.
+        - *Changes requested, build next session*:
+          | PR | GitHub head / lane head | review | next |
+          | #2260 EHCVM+Malawi | =f3e3c9a47= / =5e127d611= (ledger only) | r3 REQUEST_CHANGES =76d3b7bc= | merge =github/development= first; rulings 1-3 + R1 (999,998 in =s2dq09c=, decoded under #2161; value total 72,570,213); fix stale =CONTENTS.org:2297= and =data_scheme.yml:242=; narrow r4 |
+          | #2287 crop_disposition stage 2 | =d3d5e3cf4= | r1 REQUEST_CHANGES =889c06b8= | Ethiopia s12 donors by =sect12-sale-period= key (3,110 missed); Ethiopia check "not yet built" (Q8-5 REOPENED); draft the Ethiopia partial-check issue; non-blocking items in the review |
+        - *Rulings 12-22 late* (=DECISIONS.org=): #2270 76 sales train the fit; #2260 four choices (True where amount > 0; codes to =missing_codes.yml=, extended to quantity 9,999 and 999,998; units through Mali's =u= table, =Charretée=; #2286 filed); #2283 =income= gets an =attrs= pointer per the 09-11 "one level up" rule (every =earnings= key, with counts), not row keys; #2288 merge, follow up later; #2287 Q8-5 reopened for a partial Ethiopia check in a later PR.
+        - *Tracker posted (approved)*: closed #2059-#2062, #2183, #2230; narrowed #2161; commented #2212, #2166; filed #2272, #2273, #2274, #2278-#2282, #2286. Log: =sue-compute/tracker/post-20261222.log=.
+        - *Owed to the user (drafts, need approval before filing)*: Ethiopia partial gross-output check (crop_disposition ledger); Mali purchase units across waves and the =test_gh1045= fixture isolation bug (#2260 ledger); crop sale Site Q screen (crop-kg ledger §6); missing-code J(b); agw-ngne §12d/§12e; Tanzania #2201/#2097/#2266; post-merge closes (#2211 residual).
+        - *Framework PR B* (=sweep/framework-small-20261221= =24aafd2f0=, not pushed): both rulings built, GhanaLSS =Area_ha= clean, 0 hashes. Before it is ready: summed =Area_ha= on lines that now merge in EthiopiaRHS (314 groups, 415 rows multiply) -- check against =plot_features.Area=; EthiopiaRHS absent from all-country =Feature= calls (base and head alike, uninvestigated). Frames kept at =sue-compute/out/fws-b22-{base,head}/frames=.
+        - *Compute*: sue-compute nodes 43588411 (n0226; =/local= filled ~16:40, 29G free after cleanup), 43595150 (n0228), 43569066 (n0168), 43638242 (n0175), 43636818 (n0092). All lanes are paused, so they are idle: release any not needed by next session's builds.
+        - *Restart*: lanes are Agent subagents inside this session; an exit interrupts them. All are paused with committed ledgers. After =claude --continue=: (1) re-arm the Monitor on =/global/scratch/users/ligon/tmp/sue-compute/tools/watch.sh= (moved there 12-22 18:15; =hunks.sh= too) (IDS empty; PRS 2267 2270 2288); (2) merge the remaining three as CI greens, re-running relaxed-check after each merge; (3) resume lanes with SendMessage to the id and "continue from your ledger":
+          | agent id | lane / branch | state |
+          | a0400d0f7a6c7e670 | #2260 =sweep/agw-ehcvm-malawi-20261221= =5e127d611= | build rulings 1-3 + R1 |
+          | acc4bc839661156f6 | #2287 =sweep/crop-disposition-value-20261222= =e399d8481= (ledger §11) | build B1 (s12 donors by key), B2 (Ethiopia "not built"), the seven non-blocking items; Ethiopia partial-check issue drafted (Tier C, not filed) |
+          | ad3a736a2a23266c0 | Uganda =sweep/agw-uganda-earnings-rate-20261222= =ec7b49356= | follow-up PR after #2283 merges |
+          | aba9e4300cc663191 | crop-kg =sweep/crop-kg-step2-20261222= | follow-up after #2288 merges; roots deleted (38 GB) |
+          | adff02005442a83e6 | framework PR B =24aafd2f0= | EthiopiaRHS summed-area check |
+          | a46a14d25ee74ba1c | missing-code follow-up =017c448ee= | C/K, D, J(b) |
+          | ac34d19c337f67e20, abf6fd489142579a2, a311d968fc01f2967 | #2267, #2271, #2270 | idle; approved |
+      - Not yet in a lane: the cross-ISA framework / food queue (triage =cross-ISA-framework.jsonl=, =cross-ISA-food.jsonl=: about 39 open tier-A/B items), Tanzania #2158 (missing-code table regeneration), Uganda's framework items (#2089, #2092, #2095, #1931). Start a framework lane when a slot frees.
+    - ORDER from here: whichever of #2173 / #2174 / #2155 is approved and green first merges; each later one then needs an update merge (and, under the interim rule, a merge-only re-review). #2165 last.
+      - Then a focused round-3 review of the delta.
       - Residence ruling done via the =ResidenceMissingCode= column. Mali 'Manquant' and Peru 99 are not folded in: =DECISIONS.org= F3.
       - Merge on APPROVE of the exact head plus green CI.
     - Notes lane (agent =aa5071661aab535df=): =wt/notes=, branch =sweep/notes-20261218=, base =5f4dfd09b=.
