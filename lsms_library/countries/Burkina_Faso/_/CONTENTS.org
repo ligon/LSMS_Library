@@ -3645,7 +3645,9 @@ came with the cross-section files (R34, 2026-12-11).
   Weights 1-3 are filled on 198,802 / 197,630 / 195,128 rows and prices 1-3 on
   185,954 / 104,790 / 101,465.  6,779 rows are exact copies of another row.
 - *Before serving it.*  The value labels of =enqueteur= are interviewers' names.
-  Do not serve or quote that column.
+  Do not serve or quote that column.  The catalog's current dictionary for 6277
+  lists 27 columns against our 28, and =enqueteur= is the one it lacks (review
+  of PR #2303), so a newer release may have dropped it.
 - *Not done.*  No table reads the file, and the price check that "The per-kg rise
   is method, not prices" wanted has not been run.
 

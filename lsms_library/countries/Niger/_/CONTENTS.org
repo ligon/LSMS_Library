@@ -3797,14 +3797,17 @@ crop, hold 1 to 76 units (median 8), and are 8 sorghum, 2 millet and
 Questionnaire check: both printed household questionnaires
 (=ner_ehcvm2_qnr_men_excel_vague1.pdf= and =..._vague2.pdf=, PDF p.84)
 list the 16D.13 units as 1 Kg, 2 Botte, 3 tiya, 4 tongolo, 5 sac de 50kg,
-6 sac de 100kg and 7 panier, with no 9, 100 or 128.  In the printed
-questionnaire 128 appears only as an equipment code (Faucheuse, p.96),
-which says nothing about a stock unit.  One list of the same survey does use
-both numbers: the food section's unit (=s07bq03b=) has "100. Kg" and "128.
-Panier", and this country's =u= table carries those two codes.  That is a
-candidate, not a meaning: 16D has its own Kg (1) and panier (7), which the
-other records use.  The meaning of 100 and 128 is not established; the producer's CAPI choice list for 16D.13b is the missing
-evidence.
+6 sac de 100kg and 7 panier, with no 9, 100 or 128.  Elsewhere in it the two
+numbers are foods (100 Oignon frais, p.40; 128 Patate douce, p.41) and
+equipment (128 Faucheuse, p.96), which say nothing about a stock unit.
+
+Two unit lists of the same survey use the numbers, and they disagree on 100.
+The food section's (=s07bq03b=) has "100. Kg" and "128. Panier", and this
+country's =u= table carries those.  The price file's (=ehcvm_prix_ner2021=,
+=unite=) has 100 = "g" and 2 = "Kg", and no 128.  Those are candidates, not
+meanings: 16D has its own Kg (1) and panier (7), which the other records use.
+The meaning of 100 and 128 is not established; the producer's CAPI choice list
+for 16D.13b is the missing evidence.
 
 A reader of the stock component (none exists; the crop_disposition
 design's Niger stage would be the first) must keep the raw code, keep an

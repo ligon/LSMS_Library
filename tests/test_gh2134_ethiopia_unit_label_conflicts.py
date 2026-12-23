@@ -1,10 +1,10 @@
 """GH #2134 -- Ethiopia 2021-22: one unit code, two unit names.
 
 Section 9 (``s9q05b``) and the shipped factor file (``unit_cd``) share 62 codes.
-After ``_clean_unit_label`` seven of them still name different units, so their
-harvests take no shipped factor.  Pinned from the two files' own value labels, so
-a new release, or a synonym that folds a pair, shows up here.  Which of the pairs
-the printed unit cards settle is in ``Ethiopia/_/CONTENTS.org``; folding any of
+Seven of them name different units, and ``_clean_unit_label`` folds none of the
+seven, so their harvests take no shipped factor.  The labels are pinned as the two
+files write them; what the library does with them is tested separately.  Which of
+the pairs the printed unit cards bear on is in ``Ethiopia/_/CONTENTS.org``; folding any of
 them changes served kilograms and is the maintainer's decision.
 """
 from __future__ import annotations
@@ -26,15 +26,15 @@ HARVEST = 'Ethiopia/2021-22/Data/sect9_ph_w5.dta'
 FACTORS = 'Ethiopia/2021-22/Data/crop_cf_wave5.dta'
 SIZES = ('Small', 'Medium', 'Large')
 
-#: code -> (section 9, factor file), both cleaned.
+#: code -> (section 9, factor file), exactly as the files label them.
 CONFLICTS = {
-    5: ('Centilitres', 'Mili Liter'),
-    6: ('Box', 'Box/Casa'),
-    41: ('Zelela Small', 'Bunch Small'),
-    42: ('Zelela Medium', 'Bunch Medium'),
-    43: ('Zelela Large', 'Bunch Large'),
-    113: ('Kunna/Mishe/Kefer/Enkib', 'Kunna/Mishe/Kefer/Enkib Large'),
-    172: ('Sini Large', 'Sini Medium'),
+    5: ('5. Centilitres', '5. Mili Liter'),
+    6: ('6. Box', '6. Box/Casa'),
+    41: ('41. Zelela (Small)', '41. Bunch Small'),
+    42: ('42. Zelela (Medium)', '42. Bunch Medium'),
+    43: ('43. Zelela (Large)', '43. Bunch Large'),
+    113: ('113. Kunna/Mishe/Kefer/Enkib', '113. Kunna/Mishe/Kefer/Enkib Large'),
+    172: ('172. Sini  (Large)', '172. Sini Medium'),
 }
 #: Section 9 lines with a positive quantity, by conflicting code.
 LINES = {5: 1, 6: 2, 41: 63, 42: 270, 43: 36, 113: 28, 172: 18}
@@ -86,10 +86,18 @@ def test_conflicts_sees_a_changed_label(ethiopia):
 
 
 @pytest.mark.requires_s3
-def test_the_conflicting_codes_are_these_seven(ethiopia):
+def test_the_conflicting_codes_are_these_seven():
+    """The source fact: what each file calls the seven codes.  No library code."""
     s9, cf = value_labels(HARVEST, 's9q05b'), value_labels(FACTORS, 'unit_cd')
     assert len(set(s9) & set(cf)) == 62
-    assert conflicts(s9, cf, ethiopia._clean_unit_label) == CONFLICTS
+    assert {c: (s9[c], cf[c]) for c in CONFLICTS} == CONFLICTS
+
+
+@pytest.mark.requires_s3
+def test_the_library_folds_every_other_shared_code_and_none_of_the_seven(ethiopia):
+    """Codes only: how the library spells a unit may change, which pairs it folds may not."""
+    s9, cf = value_labels(HARVEST, 's9q05b'), value_labels(FACTORS, 'unit_cd')
+    assert set(conflicts(s9, cf, ethiopia._clean_unit_label)) == set(CONFLICTS)
 
 
 @pytest.mark.requires_s3
@@ -119,7 +127,9 @@ def test_a_conflicting_name_takes_no_shipped_factor(ethiopia):
         warnings.filterwarnings('ignore', message='.*DISAGREE on.*')
         table = ethiopia.crop_conversion_factors(waves='2021-22')
     keys = table.index.to_frame(index=False)
-    weighed = {c: names for c, names in CONFLICTS.items() if names[1] in set(keys['u'])}
+    clean = ethiopia._clean_unit_label
+    cleaned = {c: tuple(clean(pd.Series(names, dtype='string'))) for c, names in CONFLICTS.items()}
+    weighed = {c: names for c, names in cleaned.items() if names[1] in set(keys['u'])}
     assert set(weighed) == set(CONFLICTS) - {5}         # the file weighs no crop in code 5
     rows = []
     for harvest_name, factor_name in weighed.values():

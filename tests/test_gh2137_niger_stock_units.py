@@ -8,11 +8,14 @@ today; the last test follows the rows into ``crop_disposition`` if one ever does
 """
 from __future__ import annotations
 
+import ast
+import re
 import warnings
 
 import pandas as pd
 import pyreadstat
 import pytest
+import yaml
 
 import lsms_library as ll
 from lsms_library.crop_disposition import native_units
@@ -25,9 +28,9 @@ KEY = ['grappe', 'menage', 's16dq01']
 CARD = {1: 'Kg', 2: 'Botte', 3: 'tiya', 4: 'tongolo', 5: 'Sac de 50kg',
         6: 'sac de 100kg', 7: 'panier', 9: 'Autres'}
 UNLABELLED = {128: 10, 100: 1}
-#: How Niger code could come to read the stock: the variable itself, or the shared
-#: EHCVM-2 readers that name it (``ehcvm.DISPOSITIONS``, ``crop_disposition.EHCVM2_USES``).
-READERS = ('s16dq13', 'DISPOSITIONS', 'harvest_total', 'EHCVM2_USES', 'ehcvm2_answers')
+#: The stock columns, and the shared EHCVM-2 readers that name them for a country.
+COLUMN = re.compile(r's16dq13([a-d]?|b_autre)', re.IGNORECASE)
+SHARED = re.compile(r'DISPOSITIONS|EHCVM2_USES|ehcvm2_answers|\w*harvest_total\w*')
 UNIT_VARS = ('s16dq02b', 's16dq03b', 's16dq05b', 's16dq13b', 's16dq17b')
 
 
@@ -97,6 +100,32 @@ def test_nigers_unit_table_does_not_name_them():
     assert out == bare + ['Kg', 'Panier']
 
 
+def reads_stock(text, suffix):
+    """Whether code or YAML names a stock column.  Comments and prose do not count."""
+    if suffix == '.py':
+        nodes = list(ast.walk(ast.parse(text)))
+        strings = [n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        names = [getattr(n, 'id', None) or getattr(n, 'attr', None) for n in nodes]
+        names += [a.name for n in nodes if isinstance(n, (ast.Import, ast.ImportFrom))
+                  for a in n.names]
+        return (any(COLUMN.fullmatch(s) for s in strings)
+                or any(SHARED.fullmatch(n) for n in names if isinstance(n, str)))
+    scalars = [e.value for e in yaml.parse(text) if isinstance(e, yaml.ScalarEvent)]
+    return any(COLUMN.fullmatch(s) for s in scalars)
+
+
+def test_reads_stock_sees_code_and_not_comments():
+    for code in ("x = d['s16dq13a']", "cols = ('S16DQ13b',)", 'f = f"s16dq13{part}"',
+                 'from lsms_library.ehcvm import DISPOSITIONS',
+                 'import lsms_library.ehcvm as e\ne.derive_hh_crop_harvest_total(a, b, k)'):
+        assert reads_stock(code, '.py'), code
+    for quiet in ('# s16dq13a is not read', '\"\"\"No table reads s16dq13 (see DISPOSITIONS).\"\"\"',
+                  "x = d['s16dq12']"):
+        assert not reads_stock(quiet, '.py'), quiet
+    assert reads_stock('crop:\n  myvars:\n    Stock: s16dq13a\n', '.yml')
+    assert not reads_stock('# s16dq13a\nrule: "s16dq13 is not read"\n', '.yml')
+
+
 def stock_problems(served):
     """What a served crop_disposition gets wrong about the eleven records."""
     stored = served[served['use'].eq('stored')]
@@ -129,8 +158,7 @@ def test_no_served_row_names_them():
     niger = countries_root() / 'Niger'
     if 'crop_disposition' not in ll.Country('Niger').data_scheme:
         readers = [p.name for d in ('_', '2021-22/_') for p in (niger / d).iterdir()
-                   if p.suffix in {'.py', '.yml'}
-                   and any(r in p.read_text() for r in READERS)]
+                   if p.suffix in {'.py', '.yml'} and reads_stock(p.read_text(), p.suffix)]
         assert readers == [], 'Niger now reads the stock: check here how it serves the 11 records'
         return
     with warnings.catch_warnings():

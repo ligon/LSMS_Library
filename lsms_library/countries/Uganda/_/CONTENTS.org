@@ -5197,14 +5197,15 @@ labour days exist in either file, and the wave's =Data/= holds no labour
 roster (it has =AGSEC1= to =AGSEC11=, =CSEC*= and =GSEC*= only).  Whether a
 fuller release exists was GH #2143's acquisition question; next paragraphs.
 
-*No public release found carries it (2026-12-22).*  The block was asked and is
-not distributed.  What was checked:
+*No public release found carries it (2026-12-22).*  The block was asked.  It is
+not in the held release, and no public release was found that carries it.  What
+was checked:
 - World Bank catalog 3795 (=UGA_2018_UNPS_v02_M=), the entry held.  Its data
   dictionary lists 109 files and has =AGSEC3A= at 6,073 by 37 and =AGSEC3B= at
   6,134 by 33, the held shapes.  It has no labour roster; the 2019-20 entry
   (3902) does have =AGSEC3A_1= and =AGSEC3B_1=.  Of its 1,934 variable labels,
-  the only ones on crop labour days or hire are =s3aq34=, =s3aq35a/b/c= and
-  =s3bq35b=.  The one listed file not held is =pov2018_19=, the consumption
+  the only ones on crop labour are =s3aq34= (hired anyone), =s3aq35a/b/c= and
+  =s3bq35b= (hired days) and =s3aq36= (their pay).  The one listed file not held is =pov2018_19=, the consumption
   aggregate.
 - Its version field still reads "Version 01: Edited, anonymous dataset for
   public distribution", with the note "Updated to include consumption aggregate
@@ -5215,17 +5216,27 @@ not distributed.  What was checked:
   lists one file per visit for "Agriculture and Labour Inputs", =AGSEC3A= and
   =AGSEC3B=, by parcel and plot, and no person-level file.
 - No other Uganda entry in the World Bank catalog is a 2018-19 agriculture
-  release; IHSN's catalog has the same =UGA_2018_UNPS_v02_M=; UBOS's own
-  catalog lists the panel's first five waves only, to 2015-16.
-- EPAR's code for this wave reads only =AGSEC3A= and =AGSEC3B= and notes that
-  the data have no family labour.
+  release (=/index.php/api/catalog/search=, "Uganda panel", 35 results).  IHSN's
+  has the same =UGA_2018_UNPS_v02_M=, entry 9539 (catalog.ihsn.org, country UGA,
+  "national panel survey").  UBOS's own, all 72 studies at
+  https://microdata.ubos.org:7070/index.php/api/catalog/search, lists the
+  panel's first five waves only, to 2015-16.
+- EPAR's code for this wave (=EPAR_UW_Uganda_UNPS_W7.do=, commit =abfbdc9=)
+  reads only =AGSEC3A= and =AGSEC3B= and says "no family labour in the data"
+  (line 1448).
+- The World Bank's harmonised LSMS-ISA plot file (v2.0) has no family labour
+  days on any of this wave's 3,643 first-visit plots, and no labour at all on
+  its 3,544 second-visit plots.  Every other Uganda wave in it has both.
 
-Limits.  The member lists of the entry's download archives could not be read
-(HTTP 400 and 500), so this rests on the dictionary and documents.  v01's files
+Limits.  The direct check for omitted files, listing the entry's own download
+archives, failed (HTTP 400 and 500), so this rests on the dictionary and
+documents.  The dictionary is not proof of the archives: it already differs from
+what we hold by =pov2018_19=.  v01's files
 were not inspected.  Whether UBOS holds the block unreleased only the producer
 can say; the maintainer has ruled that no request is sent to UBOS or the World
-Bank.  So the block is asked and not distributed, which is not the same as
-lost.  Reopen the question if a v03 of catalog 3795 appears.
+Bank.  So the block was asked, is not in the held release, and no public release
+was found that carries it.  That is not the same as lost.  Still open: list the
+archives of catalog 3795 (a free login), and look again if a v03 appears.
 
 The same document gives the seasons as section 3A, the second of 2017 (July to
 December 2017), and 3B, the first of 2018 (January to June 2018).  That agrees

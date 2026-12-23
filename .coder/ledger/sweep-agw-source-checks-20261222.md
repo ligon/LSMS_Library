@@ -42,7 +42,7 @@ Burkina Faso passages that say the 2021-22 price file is not held.
 
 ### Measurements (raw files, node n0226, 2026-12-22)
 - **2134.** 62 shared codes, 7 named differently after cleaning. Positive section 9 lines: 5: 1,
-  6: 2, 41: 63, 42: 270, 43: 36, 113: 28, 172: 18. The post-harvest card prints Bunch for 41-43,
+  6: 2, 41: 63, 42: 270, 43: 36, 113: 28, 172: 18. The printed post-harvest card has Bunch for 41-43,
   Large for 113, Box/Casa for 6, and neither 172 nor 5.  On served 2021-22 `crop_production`, 0 of
   418 harvest lines in the seven names take a shipped factor (417 `none`, 1 `metric`).
 - **2137.** 8,903 distinct records, 4,407 positive stocks; unlabelled 128 on 10 and 100 on 1. The
@@ -102,25 +102,44 @@ end of `CONTENTS.org`; it was moved beside the section it corrects.
   `crop_disposition` checked (Mali) has an unlabelled code.
 
 ## §6 Open question for the maintainer (issue 2134)
-Should 2021-22 harvests in unit codes 41, 42, 43, 113 and 6 take the shipped factor?
-399 served harvest lines, of which 378 have no usable physical weight (the issue's count). Codes
-41-43 are nearly all bananas.
-1. **Leave as is.** They stay without a shipped factor. No cost.
-2. **Accept the harvest card for these five, keyed on the 2021-22 code.** The instrument's own card
-   and the two earlier waves name the factor file's unit. Cost: served harvest kilograms for those
-   rows and, if the served `u` is renamed, `crop_production`; one Ethiopia re-warm. The banana
-   factors are about twice the households' own estimates, in 2018-19 as well.
+Which of the 2021-22 unit codes 41, 42, 43, 113 and 6 should take the shipped factor? 399 served
+harvest lines, of which 378 have no usable physical weight (the issue's count).
+
+Household's own kilograms per unit over the shipped factor for the same crop: median (quartiles), n.
+In 2018-19 section 9 used the factor file's names.
+
+| code | lines | printed card | 2018-19 | 2021-22 | recommendation |
+|---|---|---|---|---|---|
+| 41 | 63 | Bunch Small | 0.52 (0.31-0.64), 66 | 0.52 (0.31-1.17), 57 | option 3 |
+| 42 | 270 | Bunch Medium | 0.38 (0.26-0.57), 162 | 0.51 (0.29-0.76), 262 | option 3 |
+| 43 | 36 | Bunch Large | 0.58 (0.36-1.05), 78 | 0.31 (0.07-0.52), 36 | leave as is |
+| 113 | 28 | Kunna Large | 0.41 (0.29-0.68), 146 | 0.77 (0.45-1.00), 21 | option 3 |
+| 6 | 2 | Box/Casa | 1.02 (0.94-1.03), 12 | 1.72 (1.38-2.06), 2 | option 3, on the card alone |
+
+Bananas, which are all of 41-43 here: 5.0 / 6.7 / 11.0 kg for 41 / 42 / 43 in 2018-19 and 5.0 / 8.9 /
+6.0 in 2021-22, against factors of 9.6 / 17.5 / 19.1.
+
+1. **Leave as is.** No factor, no cost.
+2. **Accept the card, keyed on the 2021-22 code, and rename `u`.** Changes served kilograms and
+   `crop_production`; one Ethiopia re-warm.
 3. **Accept it in `harvest_kg` only, leaving `u` as recorded.** Same kilograms, no renamed unit, but
    needs a code-keyed alias in the factor table.
-Recommendation: 3. The label stays what the file says and the factor rests on the card. Leave 172
-and 5 out in every case.
+
+Recommendation: option 3 for 41, 42, 113 and 6 (363 lines), option 1 for 43 (36 lines). An earlier
+draft recommended option 3 for all five and called the banana factors "about twice" the households'
+figure. That holds for 41 and 42. For 43 the factor is about three times it in 2021-22, and the
+median Large is lighter than the median Medium, so the data do not support the card there. The card
+is the printed form; the label on the interviewers' tablets is not known. The photo album would
+settle it. For 41 and 42 the factor is about twice the households' figure or more in both waves, a
+question about the factor itself. Leave 172 and 5 out in every case.
 
 ---
 ### Phase 3 — verification
 - Four test files — OK (anchored on §2): they call the library's own decoders and add none.
 - Ethiopia `CONTENTS.org` — the 2026-12-21 rule against folding is narrowed, not dropped (§4, §6).
 - Burkina Faso `CONTENTS.org` lines 687 and 3575 — CONTRADICTED by the held file; corrected in place.
-- Uganda `CONTENTS.org` "acquisition question, open" — answered, with its limits.
+- Uganda `CONTENTS.org` "acquisition question, open" — narrowed: the block is not in the held release,
+  and no public release was found that carries it. Listing the archives is still to do.
 
 ### Draft PR body
 Title: Source checks for five AgWelfare findings, and the Burkina 2021-22 price file
@@ -129,9 +148,10 @@ PR #2233 wrote these findings up. This adds the tests on the raw files and answe
 answered. No served value changes and no cache moves.
 
 - **Ethiopia 2021-22 units.** Seven codes are named differently in section 9 and the factor file.
-  The harvest questionnaire's own card settles five of them (41-43, 113, 6) in the factor file's
-  favour. 172 is a real size conflict and 5 is unresolved. Addresses #2134: whether the five take the
-  shipped factor is a decision for the maintainer.
+  The harvest questionnaire's printed card gives five of them (41-43, 113, 6) the factor file's name.
+  Households' own weights fit that for 41 and 42 but not for 43. 172 is a real size conflict and 5 is
+  unresolved. Addresses #2134: whether any of the five takes the shipped factor is a decision for the
+  maintainer.
 - **Niger 2021-22 stock units.** 128 and 100 stay unnamed. Tests pin them and check that the
   library's decoder and unit table give them no name. Resolves #2137.
 - **Nigeria waves 1-2.** Tests pin the two screens' wording, coding, disagreements and the two zeros.
@@ -139,7 +159,7 @@ answered. No served value changes and no cache moves.
 - **Niger 2014-15.** The 1,067 households are missing cover records, not unmatched keys: the
   passage-2 cover file has nothing from Dosso, Tahoua or Tillabéri. Resolves #2191.
 - **Uganda 2018-19 labour.** No public release found has the missing block. Whether UBOS holds it is
-  not known. Resolves #2143.
+  not known, and the release's own archives could not be listed. Addresses #2143.
 - **Burkina Faso 2021-22.** Two notes said the price file is not held. It is, from catalog 6277
   (214,270 rows). See #2297.
 
@@ -161,22 +181,49 @@ own cover, which does not ask the cover question.
 **#2191.** There is no second household date source. All 1,067 households are in the first cover under
 the same key, so their second cover record is missing rather than mismatched. They are every household
 with passage-2 food in Dosso, Tahoua and Tillabéri, and the second cover file has no record from those
-regions. Nothing held says why. The notes say to keep these rows with a missing date. A test
+regions. Why is still unknown; nothing held says. The notes say to keep these rows with a missing date. A test
 separates a missing cover, an unmatched key and an empty food record.
 
-**#2143.** We found no public release with the family-labour days or the rest of the visit-B hiring
-block. The World Bank dictionary for this entry lists the same truncated files, and the survey's Basic
-Information Document lists no labour roster. We could not read the member lists of the download
-archives. Whether UBOS holds the block unreleased only UBOS can say, and we are not sending a
-request. The same document gives the seasons, as already recorded under #2151: 3A is July to December 2017 and 3B January to June
-2018. Labour totals for this wave remain partial.
+### Draft narrowed body for #2143
+Title: Uganda 2018-19: list the release archives for the missing plot-labour block
+
+The 2018-19 agriculture questionnaire asks family labour days by member and plot, and hired days and
+pay, at both visits. The held release has only the first visit's hiring block and `s3bq35b` from the
+second. No public release was found that carries the rest: not in the World Bank dictionary for entry
+3795, the survey's Basic Information Document, or the IHSN and UBOS catalogues.
+
+**Remaining question:** do the download archives of entry 3795 hold a file that its dictionary does not
+list? Listing them through the API failed (HTTP 400 and 500). The entry's page asks for a free login.
+
+**To do:** log in, list the members of each archive (Stata, SPSS, CSV), and look for a labour roster or
+fuller AGSEC3A and AGSEC3B. If there is none, close this with that listing. The same listing would show
+which release our files came from: our record says v02, but `pov2018_19` is not held.
+
+Settled: the reference seasons (3A is July to December 2017, 3B January to June 2018) and the coverage
+note. Until this is answered, labour totals for this wave stay partial and the missing cells unobserved,
+not zero. The maintainer has ruled that no request is sent to UBOS or the World Bank.
 
 ### Draft narrowed body for #2134
-Title: Ethiopia 2021-22: should five unit codes take the shipped factor their questionnaire card supports?
+Title: Ethiopia 2021-22: should unit codes 41, 42, 43, 113 and 6 take the shipped factor?
 
-Section 9 and `crop_cf_wave5` name seven unit codes differently. The post-harvest questionnaire's unit
-card agrees with the factor file on 41-43 (Bunch Small / Medium / Large), 113 (Kunna Large) and 6
-(Box/Casa), 399 harvest lines. Today they take no shipped factor. Decide whether they should, and
-whether the served unit name changes (options in `.coder/ledger/sweep-agw-source-checks-20261222.md`,
-section 6). 172 (Sini Large against Sini Medium) and 5 (Centilitres against millilitres) stay
-unresolved without the unit photographs.
+Section 9 and `crop_cf_wave5` name seven unit codes differently, so their harvests take no shipped
+factor. The post-harvest questionnaire's printed unit card gives five of them the factor file's name:
+41-43 (Bunch Small / Medium / Large), 113 (Kunna Large) and 6 (Box/Casa), 399 harvest lines.
+
+Households' own kilograms per unit over the shipped factor, median and number of lines:
+
+| code | lines | 2018-19 | 2021-22 |
+|---|---|---|---|
+| 41 | 63 | 0.52 (66) | 0.52 (57) |
+| 42 | 270 | 0.38 (162) | 0.51 (262) |
+| 43 | 36 | 0.58 (78) | 0.31 (36) |
+| 113 | 28 | 0.41 (146) | 0.77 (21) |
+| 6 | 2 | 1.02 (12) | 1.72 (2) |
+
+Decide which codes take the factor, and whether the served unit name changes. The recommendation is
+to use the factor for 41, 42, 113 and 6 without renaming the unit, and to leave 43 as it is: there the
+households' median Large is lighter than their median Medium. Options are in section 6 of
+`.coder/ledger/sweep-agw-source-checks-20261222.md`.
+
+172 (Sini Large against Sini Medium) and 5 (Centilitres against millilitres) stay unresolved without
+the unit photographs.
