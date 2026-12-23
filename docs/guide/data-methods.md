@@ -618,6 +618,12 @@ age_cuts : tuple of positive numbers, optional
     compact labels ``00-03``, ``04-08``, …, ``51+``.
     Fractional breakpoints (e.g. ``(0.5, 1, 5)``) are
     allowed and trigger explicit ``[lo, hi)`` labels.
+
+A member whose age is unknown is in no bucket and not in
+``log HSize``.  ``attrs['unknown_age_members']`` counts them by
+country and wave, an ``UnknownAgeWarning`` says so, and
+:func:`lsms_library.unknown_age_audit.unknown_age_reports` lists
+the households (fatal under ``LSMS_AGE_STRICT=1``).  GH #2023.
 ```
 
 ## `household_roster()`

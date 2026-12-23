@@ -26,8 +26,9 @@ Three ways to see it:
 
 * ``UnknownAgeWarning``, one per ``Country`` call (so one per country through
   ``Feature``); counts only, no household is named in the text;
-* ``df.attrs['unknown_age_members']``, ``{country: {wave: counts}}`` for every
-  wave of the roster, zeros included; ``Feature`` carries it;
+* ``df.attrs['unknown_age_members']``, ``{country: {wave: counts}}`` for the
+  waves that leave somebody out, and no key where none does; ``Feature``
+  carries it;
 * :func:`unknown_age_reports`, whose reports list each household with its
   number of omitted members, so that a user can set the household aside.
 
@@ -100,7 +101,7 @@ def count_unknown_ages(members: pd.DataFrame) -> dict[str, Any]:
             "households_not_served": int(
                 ((home["no_age"] > 0) & (home["counted"] == 0)).sum()),
         }
-        for wave, home in homes.groupby("t", sort=True)
+        for wave, home in homes.groupby("t", sort=True) if home["no_age"].any()
     }
     return {"waves": waves,
             "households": [{"t": t, "i": i, "left_out": int(n)}
@@ -126,11 +127,10 @@ def collect_unknown_ages(into: dict[str, Any], country: str):
 
 
 def _message(country: str, waves: Mapping[str, Mapping[str, int]]) -> str:
-    hit = {w: c for w, c in waves.items() if c["left_out"]}
     listed = "; ".join(
         f"{w}: {c['left_out']:,} in {c['households']:,} household(s)"
-        for w, c in hit.items())
-    gone = sum(c["households_not_served"] for c in hit.values())
+        for w, c in waves.items())
+    gone = sum(c["households_not_served"] for c in waves.values())
     return (
         f"{country}/{TABLE}: members left out because their age is unknown -- "
         f"{listed}. They are in no age group and not in `log HSize`, so the "
@@ -148,14 +148,12 @@ def report_unknown_ages(df: pd.DataFrame, counted: Mapping[str, Any] | None, *,
     """Attach the summary to *df*, file the report, then warn or raise.
 
     Returns *df*; its values are never touched.  *counted* is
-    :func:`count_unknown_ages`' result, or None where nothing was counted.
+    :func:`count_unknown_ages`' result, or empty where nothing was counted.
     """
-    if not counted:
+    if not counted or not counted["waves"]:
         return df
     waves = counted["waves"]
     df.attrs[ATTRS_KEY] = {country: {w: dict(c) for w, c in waves.items()}}
-    if not counted["households"]:
-        return df
     report = {"country": country, "table": TABLE, **counted}
     filed = _UNKNOWN_AGE_LEDGER.setdefault(country, [])
     if report not in filed:

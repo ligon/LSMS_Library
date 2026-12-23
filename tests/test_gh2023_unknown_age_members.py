@@ -38,8 +38,6 @@ PEOPLE = [
 EXPECTED = {
     "2014-15": {"members": 5, "left_out": 3, "sex_unknown_too": 1,
                 "households": 2, "households_not_served": 1},
-    "2018-19": {"members": 2, "left_out": 0, "sex_unknown_too": 0,
-                "households": 0, "households_not_served": 0},
 }
 
 
@@ -81,6 +79,7 @@ def test_the_report_counts_them_and_changes_no_count(served):
     pd.testing.assert_frame_equal(
         hc, roster_to_characteristics(_roster(), final_index=["t", "v", "i"]))
     assert hc.attrs[KEY] == {"Niger": EXPECTED}
+    json.dumps(hc.attrs)                                   # to_parquet needs it
     assert set(hc.index.get_level_values("i")) == {"A", "C", "D"}
     assert len(caught) == 1
     text = str(caught[0].message)
@@ -98,12 +97,11 @@ def test_the_reports_list_each_household(served):
     assert U.unknown_age_reports(country="Mali") == []
 
 
-def test_a_complete_wave_is_silent_and_still_carries_its_zero(served):
+def test_a_complete_wave_is_silent(served):
     hc, caught = _call(lambda: ll.Country("Niger").household_characteristics(
         waves=["2018-19"]))
     assert caught == [] and U.unknown_age_reports() == []
-    assert hc.attrs[KEY] == {"Niger": {"2018-19": EXPECTED["2018-19"]}}
-    json.dumps(hc.attrs)
+    assert KEY not in hc.attrs
 
 
 def test_age_cuts_do_not_change_the_report(served):
@@ -113,11 +111,12 @@ def test_age_cuts_do_not_change_the_report(served):
 
 
 def test_feature_carries_every_countrys_counts(served):
-    served["Mali"] = _roster(PEOPLE[-2:])
+    served["Mali"] = _roster(PEOPLE[:2])
     out, caught = _call(lambda: ll.Feature("household_characteristics")(["Niger", "Mali"]))
-    assert out.attrs[KEY] == {"Niger": EXPECTED,
-                              "Mali": {"2018-19": EXPECTED["2018-19"]}}
-    assert len(caught) == 1 and str(caught[0].message).startswith("Niger/")
+    assert out.attrs[KEY] == {"Niger": EXPECTED, "Mali": {"2014-15": {
+        "members": 2, "left_out": 1, "sex_unknown_too": 0,
+        "households": 1, "households_not_served": 0}}}
+    assert sorted(str(w.message).split("/")[0] for w in caught) == ["Mali", "Niger"]
 
 
 @pytest.mark.parametrize("value", ["1", "true", "YES"])

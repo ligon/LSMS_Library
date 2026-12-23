@@ -222,8 +222,8 @@ You call them the same way -- the derivation is transparent.
 `household_characteristics` leaves out a member whose age is unknown: that
 person is in no age group and not in `log HSize`, so the groups still add up to
 the household size. An `UnknownAgeWarning` gives the number by wave, and
-`df.attrs['unknown_age_members']` holds it for every wave, also through
-`Feature`. To set the households concerned aside:
+`df.attrs['unknown_age_members']` holds it for the waves concerned, also
+through `Feature`; without the key, nobody was left out. To set the households concerned aside:
 
 ```python
 from lsms_library.unknown_age_audit import unknown_age_reports
