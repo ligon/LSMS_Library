@@ -1084,13 +1084,10 @@ before it destroys anything.
 =.first()=-ed.  That stopped being true with GH #871 (2026-09-12): the served
 row is ONE observed household row, the most complete in the EA
 (=country.most_complete_row=), ties going to the first in household-id order.
-Coordinates, Region, District and Rural all come from that household.  The
-header comments of the five waves' =data_info.yml= still say "mean() for
-Latitude/Longitude (the cluster centroid), first() for
-Region/District/Rural".  THEY ARE WRONG.  They are left because a comment
-there is a build input: changing it rebuilds every Ethiopia table.  The
-replacement text is in =.coder/ledger/sweep-agw-small-20261222.md=, to go in
-with the next change that rebuilds Ethiopia anyway.
+Coordinates, Region, District and Rural all come from that household.
+/Updated 2026-12-23:/ the header comments of the five waves' =data_info.yml=,
+which had kept the old mean and first() wording, were corrected with the
+2021-22 unit codes (GH #2134).
 
 And do NOT assume the flip is a no-op for Ethiopia.  It is one in W1
 and W4 -- 0 of 333 and 0 of 516 EAs carry more than one distinct
@@ -6513,8 +6510,9 @@ Declared optional in =_/data_scheme.yml= and canonically in
 =transformations.SHIPPED_FACTOR_JOIN_LEVELS=.
 
 *What the table does.*  =crop_conversion_factors()= now keys on
-=(t, j, crop_code, u)= (4,119 rows; 4,086 under the label key) and drops
-nothing.  Measured cold against base =8034b77db=, with
+=(t, j, crop_code, u)= (4,119 rows; 4,086 under the label key; 4,157 and 4,124
+since 2026-12-23, when four 2021-22 unit names took their code's factor, GH
+#2134) and drops nothing.  Measured cold against base =8034b77db=, with
 =harvest_kg_factors(cp, shipped_factors=crop_conversion_factors())=:
 - 1,813 positive harvests gain a shipped factor: 503 / 650 / 321 / 339 by wave
   (W2-W5), all kale (1,784) or spinach (29) on the Esir units, 14,227.82 kg.
