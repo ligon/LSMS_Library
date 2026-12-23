@@ -202,3 +202,79 @@ The coordinator relayed the exact wording; applied with nothing added: the `crop
 lower-tail lists, and the purchase-gap sentence ("Ethiopia's `District` was then a bare code
 repeated across Regions, fixed since by GH #2156").  PR #2287 ledger's longer draft row is
 marked superseded.
+
+### Development merged
+
+`1f9675348` merges GitHub development `1ab8d3a92` (#2287 in as `189ab430a`; also #2288, #2260,
+#2302, #2303, #2304, #2305, #2309).  No conflicts; Ethiopia `CONTENTS.org` auto-merged
+(development's hunks end near line 6,900, this branch's start at 7,089).  A clean merge runs
+no post-commit hook, so the merge is published with the next commit.
+
+### Final step at the merged head
+
+(pending: hash probe of `1ab8d3a92` against the head, unit tier and unit mutants, API audit,
+docs check, config tier; delivered tests, fault mutants and the donor-warning check, cold.)
+
+## §8 PR body (draft; not posted; the PR opens after #2287 merges, which it has)
+
+Title: crop_disposition valuation: PR #2287 review follow-ups
+
+---
+
+Follow-up to #2287, from its round 2 review.  Refs #2015, #2263, #2264.  No served value
+changes.
+
+**F1. A served-data test skips only when a source file is not held.**  The served tests in
+`tests/test_gh2015_crop_valuation.py` caught every exception and skipped, so a crash in the
+valued call read as missing data.  They now go through `_held()`, which catches only
+`FileNotFoundError` (what `get_dataframe` raises for a source it cannot fetch);
+`tests/test_gh2264_crop_disposition_uses.py` does the same.  Any other exception fails the
+test.  `test_a_served_call_skips_only_for_a_source_not_held` pins the rule without data, and
+fails rather than skips if the helper is widened again.
+
+Fault injection on a cold root (served tests of `test_gh2015`):
+
+| fault | before | now |
+|---|---|---|
+| valuation raises for Burkina Faso (review's) | 1 failed, 4 skipped | 5 failed, 0 skipped |
+| unkeyed priced rows donate too, so `DonorOverlapError` for Ethiopia (review's) | 2 failed, 5 skipped | 7 failed, 0 skipped |
+| valuation raises for Mali | | 6 failed, 0 skipped |
+| `crop_disposition_uses.attach` raises for Mali (`test_gh2264`) | | Mali fails |
+
+**F2. A served donor wave with no keyed row warns.**  Ethiopia's section 12 sales donate only
+through their `sect12-sale-period` key.  If a wave the call serves (2011-12, 2013-14 or
+2015-16) has no row carrying it, because the key was renamed or the rows were not served,
+`crop_valuation.DonorSalesMissingWarning` names the wave; that wave is valued from section
+11's sales alone.  Unserved waves are not read and never warn.  No wave warns today; the
+delivered test asserts it.  Checked through the real `Country`: with the key stripped, an
+all-waves call names all three waves, `waves=['2015-16']` names that wave, and
+`waves=['2018-19']` reads nothing and says nothing.
+
+**F3. Two donor rules get unit tests**, killing the review's two surviving mutants: a section
+12 donor prices a use in its *sale* unit, not its harvest unit; and a household's own section
+12 sale prices its own use (`own_sale_unit`), so the household is kept.
+
+**F4. Ethiopia's shipped-table figures re-measured** at this branch (cold), in
+`Ethiopia/_/CONTENTS.org`.  With `shipped_factors=crop_conversion_factors(by_code=False)`,
+coverage of reported uses goes W3 91.0 -> 97.1%, W4 83.2 -> 92.2%, W5 86.2 -> 93.6%; "sold in
+another unit, no kilograms" 4,338 -> 992.  These match the review's re-measurement.  The
+design's hold-out accuracy figures were re-run and are unchanged.
+
+**F5. The W5 questionnaire is read.**  The "questionnaire not read" caveat on `s9q12g` (the
+"not ready" reason, GH #2298) is replaced by the post-harvest form's text and the field manual
+(section 9, PDF page 100, printed 99): Q12 asks why the area harvested was less than the area
+planted, only after a Yes at Q10.  In the data `s9q12g` is answered on exactly the 1,370
+lines with `s9q10` = 1.
+
+**AGENTS.md** (CLAUDE.md links to it), with the maintainer's wording: a `crop_disposition`
+row in the Site Q table and its columns in the scope row; the purchase-gap paragraph now says
+Ethiopia's `District` was a bare code, fixed since by GH #2156.
+
+**Checks** at the merged head (development `1ab8d3a92`): (final step, pending).
+
+**Cache:** (pending; expected 0: the edits are read-path code, tests and docs).
+
+Found, not fixed (another lane's): `Ethiopia/_/derivations.yml`'s permanent-crop entry says
+no W5 questionnaire is held; three have been held since GH #650.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
