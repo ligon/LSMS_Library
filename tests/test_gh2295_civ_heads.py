@@ -34,6 +34,7 @@ def _merged(lines, members):
     right = pd.DataFrame(members, columns=['i', 'pid', 'MemberRelationship', 'MemberSex',
                                            'MemberAge', 'MemberBirthYear'])
     left['LineNumber'], right['MemberNumber'] = left['pid'].astype(float), right['pid'].astype(float)
+    left['LineHousehold'] = left['i'].map(ord)
     out = left.assign(v='1').merge(right.assign(v='1'), on=['v', 'i', 'pid'], how='outer')
     return out.set_index(['v', 'i', 'pid'])
 
@@ -60,6 +61,15 @@ def test_the_head_takes_the_rosters_number():
     assert got == {('a', '2'): 'Bachelor', ('a', '3'): 'Primary', ('b', '11'): 'Lower',
                    ('c', '1'): 'None at all'}
     assert not warned
+
+
+def test_the_lines_keep_the_files_order():
+    numbers = ['1', '2', '3', '10', '11']
+    lines = [('a', n, n, HEAD if n == '1' else CHILD, M, 40) for n in numbers]
+    members = [('a', '12' if n == '1' else n, HEAD if n == '1' else CHILD, M, 40, None)
+               for n in numbers]
+    out = _hook()(_merged(lines, members))
+    assert list(out['Educational Attainment']) == numbers
 
 
 @pytest.mark.parametrize('member', [

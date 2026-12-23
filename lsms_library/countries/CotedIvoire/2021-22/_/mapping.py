@@ -278,6 +278,9 @@ def individual_education(df):
     if unlinked:
         warnings.warn(f'CotedIvoire 2021-22 individual_education: {unlinked} lines match no '
                       f'roster member and keep their own number (GH #2295)')
+    # The merge sorts its keys as text; put the lines back in the file's order.
+    frame = (frame.assign(LineCluster=pd.to_numeric(frame['v']))
+             .sort_values(['LineCluster', 'LineHousehold', 'LineNumber']))
     helpers = [c for c in frame.columns if c.startswith(('Line', 'Member'))]
     return frame.drop(columns=helpers).set_index(levels)
 

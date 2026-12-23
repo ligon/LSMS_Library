@@ -150,6 +150,7 @@ individual_education:
                 - educ_hi
                 - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
             LineNumber: numind
+            LineHousehold: menage
             LineRelationship: lien
             LineSex: sexe
             LineAge: age
