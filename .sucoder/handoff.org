@@ -530,7 +530,7 @@ Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, 
           | #2283 Uganda #2182 stage 2 | =b5a2893af= | r1 APPROVE =6b231549= | relaxed LOOK adjudicated (=data_info.yml=, =uganda_baseline.json= hunks disjoint); follow-up PR planned in lane ledger =ec7b49356= |
           | #2270 Tanzania stage 2 | =a05fa68bb= | r3 APPROVE =9a9d67b5= | run relaxed-check before merging; post the Tanzania #2201/#2097/#2266 drafts at merge |
           | #2288 crop-kg Step 2 | =38b4cf9c0= | r1 APPROVE =cef16d93= | run relaxed-check before merging; follow-up per user: the reviewer's 3 tests (=cef16d93= evidence =scripts/proposed_tests.py=), the =applied:= doc line, purchase-style names on explicit calls only |
-          #2267 x #2271 x #2283 merge pairwise clean (checked 12-22 late). After each merge re-run =git merge-tree= for the rest.
+          Pairwise (12-22 late): all clean except #2270 x #2288, a comment-only conflict above =REVIEWED_OWN_SALE_KEYS= in =tests/test_gh2210_metrology_sales.py= (both add a paragraph). Merge #2270 first; then the crop-kg lane merges development into #2288 keeping both paragraphs, and a merge-only check precedes its merge. relaxed-check: #2270 OK, #2288 OK. After each merge re-run =git merge-tree= for the rest.
         - *Changes requested, build next session*:
           | PR | GitHub head / lane head | review | next |
           | #2260 EHCVM+Malawi | =f3e3c9a47= / =5e127d611= (ledger only) | r3 REQUEST_CHANGES =76d3b7bc= | merge =github/development= first; rulings 1-3 + R1 (999,998 in =s2dq09c=, decoded under #2161; value total 72,570,213); fix stale =CONTENTS.org:2297= and =data_scheme.yml:242=; narrow r4 |
