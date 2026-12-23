@@ -1517,12 +1517,18 @@ keep-first dedup before that drop).
   - Development has since moved to `76b3596aa` (#2319, #2321; it adds
     Nigeria `comparable_sets.yml` and a Nigeria `CONTENTS.org` entry); it
     merges cleanly with `be1ce530b` and is not merged here.
-  - CI split (#2317, open, not in development `48f00fa28`): once merged, a new
-    test file that skips while running must be listed under "skips" in
-    `.github/pr_data_shards.json`.  This branch adds two test files,
-    `tests/test_gh2161_harvest_refused_deletion.py` and
-    `tests/test_gh2161_nigeria_asset_age_served.py`; check them against that
-    list at the final merge.
+  - CI split (#2317): merged in development `ae2415eb1`, which this branch
+    merged at `500c59ee0` (coordinator, 2026-12-23: use `ae2415eb1` or
+    later).  This branch adds four test files against development:
+    `tests/test_gh2161_ck_niger_served.py`,
+    `tests/test_gh2161_harvest_refused_deletion.py`,
+    `tests/test_gh2161_nigeria_asset_age_served.py` and
+    `tests/test_gh2273_nigeria_seed_purchased.py`.  None calls `pytest.skip`
+    or `importorskip` while running; each data test carries the
+    `requires_s3` mark (a `skipif`, settled before any test runs, which the
+    shard plugin only counts) and builds its own tables through the API.  So
+    none needs an entry under "skips" or "builds" in
+    `.github/pr_data_shards.json`, and none has one.
 
 ## §8 Drafts (not posted)
 
