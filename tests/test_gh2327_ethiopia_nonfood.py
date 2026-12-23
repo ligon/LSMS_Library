@@ -216,7 +216,8 @@ def test_every_row_against_the_released_file(served, wave, name):
               int((blank & raw['amount'].isna()).sum()), int(zero.sum()),
               int((~yes & (raw['amount'] > 0)).sum()))
     assert counts == COUNTS[wave, name]
-    assert len(got) == len(raw)
+    served_rows, released_rows = len(got), len(raw)
+    assert served_rows == released_rows
 
     # The served label of each code, found from the households and amounts alone.
     def keys(frame, item, amount):
@@ -276,6 +277,7 @@ def test_the_guides_example_tells_a_no_from_an_unknown(monkeypatch, served):
         raw.loc[raw['screen'] == 2, 'amount'] = 0.0
         mine = got.xs(wave, level='t')
         want = raw.set_index('i')['amount'].reindex(mine.index)
-        assert int(want.isna().sum()) == int(mine.isna().sum())
+        unknown = (int(want.isna().sum()), int(mine.isna().sum()))
+        assert unknown[0] == unknown[1]
         same = bool((want.fillna(-1) == mine.astype('float64').fillna(-1)).all())
         assert same
