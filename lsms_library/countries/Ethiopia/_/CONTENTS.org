@@ -3138,8 +3138,8 @@ Unit Codes".
   the household food files all say Sini Large; only the factor files say Medium.
   The harvest card prints no Sini at all.
 - 5 stays unresolved: a tenfold difference (the household card says Centilitres,
-  the household food file and the factor file millilitres), one harvest line,
-  and the factor file weighs no crop in code 5.
+  the household food file, the factor file and section 9 of 2015-16 millilitres),
+  one harvest line, and the factor file weighs no crop in code 5.
 
 A second check is the household's own kilograms per unit (=s9q06= over =s9q05a=)
 against the shipped factor for the same crop.  "Ratio" is the median of the one
