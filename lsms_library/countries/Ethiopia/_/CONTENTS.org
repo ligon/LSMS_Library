@@ -3146,6 +3146,11 @@ it is not evidence that the 2021-22 unit is another one; it does say the factor
 is about twice what households report.  Medians of own kilograms over the factor
 are 0.77 for 113 (21 lines), 1.00 for 172 (12) and 1.72 for 6 (2).
 
+On the served 2021-22 =crop_production= (2026-12-22, =harvest_kg_factors= with
+=crop_conversion_factors()=), 0 of the 418 harvest lines in the seven names take a
+shipped factor: 417 get =none= and the one Centilitres line =metric=.  Birchiko
+Small, a folded synonym, takes it on 20 of 20 lines.
+
 *Open, for the maintainer:* whether codes 41-43, 113 and 6 should take the shipped
 factor in 2021-22.  That changes served kilograms and is not done here.
 =tests/test_gh2134_ethiopia_unit_label_conflicts.py= pins the seven pairs, that

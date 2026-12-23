@@ -22,6 +22,8 @@ FILES = {
     1: (W1 + 'Household/secta_plantingw1.dta', W1 + 'Agriculture/sect11a_plantingw1.dta'),
     2: (W2 + 'Household/secta_plantingw2.dta', W2 + 'Agriculture/sect11a_plantingw2.dta'),
 }
+#: Wave 2's agriculture form has a cover of its own, without the household cover's ag1.
+W2_FORM_COVER = W2 + 'Agriculture/secta_plantingw2.dta'
 W2_CSV = 'Nigeria/2012-13/Data/sect11a_plantingw2.csv'
 NAMES = {0: 'zero', 1: 'yes', 2: 'no'}
 
@@ -104,7 +106,11 @@ def test_wave_2_answers_and_disagreements(screens):
     assert pairs == {
         ('yes', 'yes'): 2930, ('no', 'no'): 23, ('yes', 'no'): 134, ('yes', 'zero'): 2,
         ('yes', 'blank'): 2}
-    assert len(form) - sum(pairs.values()) == 21        # on the form, not on the cover
+    # 21 are not on the household cover; the agriculture form's own cover has them.
+    lone = form.loc[~form['hhid'].isin(cover['hhid']), 'hhid']
+    own = read(W2_FORM_COVER)
+    assert len(lone) == 21 and lone.isin(own['hhid']).all()
+    assert 'ag1' not in own.columns
 
 
 @pytest.mark.requires_s3

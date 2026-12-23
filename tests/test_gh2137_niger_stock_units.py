@@ -25,6 +25,9 @@ KEY = ['grappe', 'menage', 's16dq01']
 CARD = {1: 'Kg', 2: 'Botte', 3: 'tiya', 4: 'tongolo', 5: 'Sac de 50kg',
         6: 'sac de 100kg', 7: 'panier', 9: 'Autres'}
 UNLABELLED = {128: 10, 100: 1}
+#: How Niger code could come to read the stock: the variable itself, or the shared
+#: EHCVM-2 readers that name it (``ehcvm.DISPOSITIONS``, ``crop_disposition.EHCVM2_USES``).
+READERS = ('s16dq13', 'DISPOSITIONS', 'harvest_total', 'EHCVM2_USES', 'ehcvm2_answers')
 UNIT_VARS = ('s16dq02b', 's16dq03b', 's16dq05b', 's16dq13b', 's16dq17b')
 
 
@@ -103,7 +106,8 @@ def stock_problems(served):
     if codes != {f'UML={c}': n for c, n in UNLABELLED.items()}:
         out.append(f'u_native holds {codes}')
     odd = stored[native.str.startswith('UML=')]
-    renamed = odd[odd['u'].astype('string').ne(odd['u_native'].astype('string')).fillna(True)]
+    # A missing `u` beside the recorded code is unresolved, which is right; a name is not.
+    renamed = odd[odd['u'].astype('string').ne(odd['u_native'].astype('string')).fillna(False)]
     if len(renamed):
         out.append(f"u renames them: {sorted(set(renamed['u'].astype(str)))}")
     return out
@@ -113,6 +117,7 @@ def test_stock_problems_sees_a_borrowed_name():
     good = pd.DataFrame({'use': 'stored', 'u_native': ['UML=128'] * 10 + ['UML=100', 'Kg']})
     good['u'] = good['u_native']
     assert stock_problems(good) == []
+    assert stock_problems(good.assign(u=good['u'].where(good['u'].eq('Kg')))) == []
     assert stock_problems(good.assign(u=good['u'].replace('UML=128', 'Panier'))) == [
         "u renames them: ['Panier']"]
     borrowed = good.replace('UML=100', 'Kg')
@@ -124,7 +129,8 @@ def test_no_served_row_names_them():
     niger = countries_root() / 'Niger'
     if 'crop_disposition' not in ll.Country('Niger').data_scheme:
         readers = [p.name for d in ('_', '2021-22/_') for p in (niger / d).iterdir()
-                   if p.suffix in {'.py', '.yml'} and 's16dq13' in p.read_text().lower()]
+                   if p.suffix in {'.py', '.yml'}
+                   and any(r in p.read_text() for r in READERS)]
         assert readers == [], 'Niger now reads the stock: check here how it serves the 11 records'
         return
     with warnings.catch_warnings():

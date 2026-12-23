@@ -5206,11 +5206,11 @@ not distributed.  What was checked:
   the only ones on crop labour days or hire are =s3aq34=, =s3aq35a/b/c= and
   =s3bq35b=.  The one listed file not held is =pov2018_19=, the consumption
   aggregate.
-- Its version note: v01 "Edited, anonymous dataset for public distribution";
-  v02 "Updated to include consumption aggregate dataset (pov2018_19.dta)".  So
-  v02 says nothing of labour data removed or added.  Our =SOURCE.org= records
-  v02, yet the one file v02 added is not held, so which release the held files
-  came from is not shown.
+- Its version field still reads "Version 01: Edited, anonymous dataset for
+  public distribution", with the note "Updated to include consumption aggregate
+  dataset (pov2018_19.dta)".  We read the note as v02's, from the identifier.
+  Neither mentions labour data.  Our =SOURCE.org= records v02, yet the file the
+  note names is not held, so which release the held files came from is not shown.
 - The producer's Basic Information Document (=unps_7_bid.pdf=, on that entry)
   lists one file per visit for "Agriculture and Labour Inputs", =AGSEC3A= and
   =AGSEC3B=, by parcel and plot, and no person-level file.
@@ -5227,9 +5227,10 @@ can say; the maintainer has ruled that no request is sent to UBOS or the World
 Bank.  So the block is asked and not distributed, which is not the same as
 lost.  Reopen the question if a v03 of catalog 3795 appears.
 
-The same document settles the seasons: section 3A covers the second season of
-2017 (July to December 2017) and 3B the first season of 2018 (January to June
-2018).  The "2016" and "first season of 2017" wordings are label errors.
+The same document gives the seasons as section 3A, the second of 2017 (July to
+December 2017), and 3B, the first of 2018 (January to June 2018).  That agrees
+with the 2018-19 row of "Crop visits and reference cropping seasons (GH #2151)"
+below, so the "2016" and "first season of 2017" wordings are label errors.
 
 What =plot_labor= serves for 2018-19: visit A hired days and wage only
 (=uganda.py=: "No family-labor cells; season-B labor block absent (only

@@ -2090,8 +2090,9 @@ panel walk; the counts equal GH #2167's.
   blank 2, and =0= on 2, a code with no value label.  The shipped
   =2012-13/Data/sect11a_plantingw2.csv= gives the same counts.  Both
   zero households answer =ag1= = 1 (some agricultural activity) on the
-  cover, with =ag3= = 1.  3,091 of the 3,112 are on the cover file and 21 are
-  not (2026-12-22).  Of the 3,091: 2,930 Yes / Yes, 23 No / No, 134 Yes on the
+  cover, with =ag3= = 1.  3,091 of the 3,112 are on the household cover
+  (2026-12-22); the other 21 are only on the agriculture form's own cover
+  (=Agriculture/secta_plantingw2.dta=, which has no =ag1=).  Of the 3,091: 2,930 Yes / Yes, 23 No / No, 134 Yes on the
   cover and No on the agriculture form (the cover's question is the broader
   one), none the reverse, 2 Yes / zero and 2 Yes / blank.
 

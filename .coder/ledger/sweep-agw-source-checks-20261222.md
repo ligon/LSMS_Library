@@ -34,17 +34,25 @@ Burkina Faso passages that say the 2021-22 price file is not held.
 - Uganda: 2018-19 has two visits (3A, 3B) and serves visit-A hired days only.
 - Burkina Faso: 2021-22 holds two catalog entries, 6224 in `Panel` and 6277 in `Cross_Section`.
 
-## §5 Measurements (raw files, node n0226, 2026-12-22)
+## §5 Reuse decision
+| quantity | decision | reason |
+|---|---|---|
+| unit names, factors, `u` mapping | reuse | §2; the tests call the library's own functions |
+| counts and label comparisons | new, in the tests | facts about the raw files; nothing computes them |
+
+### Measurements (raw files, node n0226, 2026-12-22)
 - **2134.** 62 shared codes, 7 named differently after cleaning. Positive section 9 lines: 5: 1,
   6: 2, 41: 63, 42: 270, 43: 36, 113: 28, 172: 18. The post-harvest card prints Bunch for 41-43,
-  Large for 113, Box/Casa for 6, and neither 172 nor 5.
+  Large for 113, Box/Casa for 6, and neither 172 nor 5.  On served 2021-22 `crop_production`, 0 of
+  418 harvest lines in the seven names take a shipped factor (417 `none`, 1 `metric`).
 - **2137.** 8,903 distinct records, 4,407 positive stocks; unlabelled 128 on 10 and 100 on 1. The
   other four s16d unit questions have no unlabelled code.
 - **2191.** 1,067 food-only households: all have their full key in the P1 cover, none meets a P2
   cover under another EXTENSION. They are every positive-P2-food household of Dosso (364),
   Tahoua (407) and Tillabéri (296), regions with no P2 cover record.
 - **2167.** W1 of 3,299: 3,062 yes/yes, 69 no/no, 31 no/yes, 13 yes/no (cover/form), 124 with a
-  blank. W2: 3,112 on the form, 3,091 of them on the cover: 2,930 / 23 / 0 / 134, 2 yes/zero,
+  blank. W2: 3,112 on the form, 3,091 of them on the household cover (the other 21
+  only on the agriculture form's own cover, which has no `ag1`): 2,930 / 23 / 0 / 134, 2 yes/zero,
   2 yes/blank.
 - **2143.** Catalog 3795's dictionary: 109 files, no labour roster, AGSEC3A 6,073 x 37 and AGSEC3B
   6,134 x 33, as held. Evidence and limits in Uganda `CONTENTS.org`.
@@ -57,21 +65,24 @@ line in Niger's `categorical_mapping.org`): 26 and 104, Niger only. Later commit
 `CONTENTS.org`, a test and this ledger, none a build input.
 
 ### Mutants
-Each source mutant alters what the reader returns; each code mutant edits the clone. All 24 made at
+Each source mutant alters what the reader returns; each code mutant edits the clone. All 26 made at
 least one test fail, and every source-reading test was failed by at least one.
 - 2134: label 172 to Medium; a new label on factor code 31; 41 relabelled Bunch; one line recoded
   41 to 42; a synonym folding Zelela Small onto Bunch Small, and the reverse; the Quntal synonym
   removed.
 - 2137: 128 labelled Panier; 100 recoded 55; a zero stock; 128 in the consumed unit; `native_units`
-  returning Panier; `UML=128` added to the `u` table; a new Niger reader of `s16dq13`.
+  returning Panier; `UML=128` added to the `u` table; a new Niger reader of `s16dq13`; one
+  through `ehcvm.DISPOSITIONS`.
 - 2167: 0 labelled NO; the zeros' form answer set to 2; a W1 form No set to Yes; a zero household's
-  cover set to No; the W2 cover question reworded; the CSV changed.
+  cover set to No; the W2 cover question reworded; the CSV changed; one form-only
+  household missing from the form's own cover.
 - 2191: one cover dropped; one cover under another EXTENSION; one Dosso cover added; one P2 food
   household emptied.
 
 ## §6 Open question for the maintainer (issue 2134)
 Should 2021-22 harvests in unit codes 41, 42, 43, 113 and 6 take the shipped factor?
-At most 378 harvests (57 + 262 + 36 + 21 + 2, the issue's counts), nearly all bananas.
+399 served harvest lines, of which 378 have no usable physical weight (the issue's count). Codes
+41-43 are nearly all bananas.
 1. **Leave as is.** They stay without a shipped factor. No cost.
 2. **Accept the harvest card for these five, keyed on the 2021-22 code.** The instrument's own card
    and the two earlier waves name the factor file's unit. Cost: served harvest kilograms for those
@@ -122,7 +133,8 @@ when one does, the same test checks its rows.
 **#2167.** The Nigeria notes keep the two questions apart, with their wording and reference periods.
 Tests pin the coding, the 31 and 13 disagreements in wave 1, and the two unlabelled zeros in wave 2.
 Wave 2 also has 134 households with a yes on the cover and a no on the agriculture form, none the
-reverse, and 21 on the form with no cover record.
+reverse, and 21 that are only on the agriculture form's
+own cover, which does not ask the cover question.
 
 **#2191.** There is no second household date source. All 1,067 households are in the first cover under
 the same key, so their second cover record is missing rather than mismatched. They are every household
@@ -134,7 +146,7 @@ separates a missing cover, an unmatched key and an empty food record.
 block. The World Bank dictionary for this entry lists the same truncated files, and the survey's Basic
 Information Document lists no labour roster. We could not read the member lists of the download
 archives. Whether UBOS holds the block unreleased only UBOS can say, and we are not sending a
-request. The same document gives the seasons: 3A is July to December 2017 and 3B January to June
+request. The same document gives the seasons, as already recorded under #2151: 3A is July to December 2017 and 3B January to June
 2018. Labour totals for this wave remain partial.
 
 ### Draft narrowed body for #2134
@@ -142,7 +154,7 @@ Title: Ethiopia 2021-22: should five unit codes take the shipped factor their qu
 
 Section 9 and `crop_cf_wave5` name seven unit codes differently. The post-harvest questionnaire's unit
 card agrees with the factor file on 41-43 (Bunch Small / Medium / Large), 113 (Kunna Large) and 6
-(Box/Casa), up to 378 harvests. Today they take no shipped factor. Decide whether they should, and
+(Box/Casa), 399 harvest lines. Today they take no shipped factor. Decide whether they should, and
 whether the served unit name changes (options in `.coder/ledger/sweep-agw-source-checks-20261222.md`,
 section 6). 172 (Sini Large against Sini Medium) and 5 (Centilitres against millilitres) stay
 unresolved without the unit photographs.
