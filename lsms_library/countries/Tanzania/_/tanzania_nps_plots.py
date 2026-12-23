@@ -32,7 +32,8 @@ this module carries out (maintainer, 2026-12-21; ledger
   through ``SourceMember``: the catalogue number and the member of the row.
 - ``season_year`` (GH #2284, ruling 2026-12-23): on short-rains rows of rounds
   1-4, the year the household said its last completed short rains fell in, as
-  recorded, not verified (:func:`season_years`); NA everywhere else.
+  recorded, not verified (:func:`season_years`); NA everywhere else.  A blank
+  from conflicting answers is registered (``season-year-conflict-withheld``).
   ``crop_production`` uses the same functions.
 
 The functions down to :func:`modern_plot_features` take caller-supplied frames
@@ -540,31 +541,39 @@ def round_plot_features(source, sec2a, sec2b, sec3a, sec3b, cover_keys, codes,
 
 # --- the short-rains year (GH #2284) ---------------------------------------------
 
+def _answered_years(source, answers):
+    """``(household, code, year)`` arrays per place of ``answers``, blanks left
+    out and round-3 keys corrected.  An answer that is not one of the two codes
+    of the form stops the build, naming the file and the variable."""
+    years = dict(zip((1, 2), YEAR_QUESTIONS[source.catalog].years))
+    for member, variable, households, raw in answers:
+        codes = pd.to_numeric(raw, errors='coerce').to_numpy(dtype=float, na_value=float('nan'))
+        given = raw.notna().to_numpy()
+        # Compared as recorded: a label, or 1.5, would otherwise blank the
+        # column without a word or fail without saying where.
+        unknown = {str(r) for r, c, g in zip(raw, codes, given) if g and c not in years}
+        if unknown:
+            raise ValueError(f'{source.wave} (WB {source.catalog}): unknown short-rains year '
+                             f'answers {sorted(unknown)[:5]} in {member.path}, variable {variable}')
+        yield member, variable, [
+            (derive_corrected_y3_hhid(h) if source.round == 3 else h, r, years[c])
+            for h, r, c, g in zip(households, raw, codes, given) if g and _text_key(h)]
+
+
 def season_years(source, answers):
     """``{household: year}`` from one release's own answers.
 
-    ``answers`` are ``(households, codes)`` pairs, one per place the release
-    records the question (:func:`year_members`).  A household gets a year where
-    ALL its answers name the same one, and ``pd.NA`` where they differ, between
-    places or within one; a household with no answer is absent.  Round-3 keys
-    are corrected as the rows' keys are.  An unknown code stops the build.
+    ``answers`` are ``(member, variable, households, codes)``, one per place the
+    release records the question (:func:`year_members`).  A household gets a
+    year where ALL its answers name the same one, and ``pd.NA`` where they
+    differ, between places or within one; a household with no answer is absent.
+    Round-3 keys are corrected as the rows' keys are.  An unknown code stops
+    the build.
     """
-    years = dict(zip((1, 2), YEAR_QUESTIONS[source.catalog].years))
     named = {}
-    for households, raw in answers:
-        codes = _num(raw)
-        # An answer that is no number (a labelled read) or no known code would
-        # otherwise blank the column without a word.
-        unread = codes.isna() & raw.notna()
-        unknown = set(raw[unread].astype(str)) | {str(c) for c in codes.dropna() if c not in years}
-        if unknown:
-            raise ValueError(f'{source.wave} (WB {source.catalog}): unknown short-rains year '
-                             f'answers {sorted(unknown)[:5]}')
-        for h, code in zip(households, codes):
-            if pd.isna(code) or not _text_key(h):
-                continue
-            h = derive_corrected_y3_hhid(h) if source.round == 3 else h
-            named.setdefault(h, set()).add(years[code])
+    for _, _, given in _answered_years(source, answers):
+        for h, _, year in given:
+            named.setdefault(h, set()).add(year)
     return {h: (next(iter(y)) if len(y) == 1 else pd.NA) for h, y in named.items()}
 
 
@@ -586,8 +595,8 @@ def add_season_year(frame, years):
         'rows_no_answer': int(silent.sum()), 'households_no_answer': i[silent].nunique()}
 
 
-def read_season_years(source, country):
-    """Read one release's year answers and return :func:`season_years`."""
+def _year_answers(source, country):
+    """One release's answers as recorded, for :func:`season_years`."""
     from lsms_library.country import Wave
 
     wave = (country[source.wave] if source.folder == '2008-15'
@@ -595,11 +604,44 @@ def read_season_years(source, country):
     answers = []
     for member, variable in year_members(source):
         frame = _read(wave, member, (source.household_key, variable))
-        answers.append((frame[source.household_key], frame[variable]))
-    years = season_years(source, answers)
+        answers.append((member, variable, frame[source.household_key], frame[variable]))
+    return answers
+
+
+def read_season_years(source, country):
+    """Read one release's year answers and return :func:`season_years`."""
+    years = season_years(source, _year_answers(source, country))
     if not years:
-        raise ValueError(f'{source.wave} (WB {source.catalog}): no household answers the short-rains year')
+        places = ', '.join(f'{m.path} {v}' for m, v in year_members(source))
+        raise ValueError(f'{source.wave} (WB {source.catalog}): no household answers the '
+                         f'short-rains year in {places}')
     return years
+
+
+def inputs_season_year_conflict(wave):
+    """The recorded answers of each household whose ``season_year`` is blank
+    because they differ: one row per answer given, at ``(t, i)``, the code under
+    its own variable name, ``member`` the file.  Includes conflicting households
+    with no short-rains row.  Re-reads the sources; nothing is cached."""
+    from lsms_library.country import Country
+
+    sources = [s for s in SOURCES if s.wave == wave]
+    if not sources:
+        raise ValueError(f'season-year-conflict-withheld covers no wave {wave!r}')
+    country = Country('Tanzania', preload_panel_ids=False)
+    pieces = []
+    for source in sources:
+        answers = _year_answers(source, country)
+        conflict = {h for h, y in season_years(source, answers).items() if pd.isna(y)}
+        for member, variable, given in _answered_years(source, answers):
+            rows = [(h, r) for h, r, _ in given if h in conflict]
+            pieces.append(pd.DataFrame({
+                't': wave, 'i': [h for h, _ in rows], 'member': f'{source.catalog}/{member.name}',
+                variable: [r for _, r in rows]}))
+    # A place none of them answered keeps its column, blank.
+    columns = ['t', 'i', 'member', *dict.fromkeys(v for s in sources for _, v in year_members(s))]
+    out = pd.concat([p for p in pieces if len(p)], ignore_index=True).reindex(columns=columns)
+    return out.set_index(['t', 'i']).sort_index()
 
 
 # --- the two modern waves ------------------------------------------------------

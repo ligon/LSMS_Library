@@ -797,8 +797,9 @@ Columns:
       optional: true
       note: |
         As `crop_production.season_year`: the calendar year of the season this
-        row describes, as the household recorded it, not verified (GH #2284).
-        Tanzania `short rains` rows of 2008-09 to 2014-15 only.
+        row describes, as the survey records it.  Tanzania `short rains` rows of
+        2008-09 to 2014-15 only, as the household answered, not verified
+        (GH #2284).
     Derivation:
       type: str
       optional: true
@@ -1868,9 +1869,11 @@ Columns:
       type: int
       optional: true
       note: |
-        The calendar year of the season this row describes, as the household
-        recorded it, not verified against dates or months (GH #2284).
-        Tanzania, `short rains` rows of 2008-09 to 2014-15 only: the answer to
+        The calendar year of the season this row describes, as the survey
+        records it: a year printed on the form or a household's answer; the
+        country's `CONTENTS.org` says which (GH #2284).  Tanzania, `short rains`
+        rows of 2008-09 to 2014-15 only, as the household answered, not verified
+        against dates or months: the answer to
         "What year was the last completed short rainy season?".  It names the
         season; `harvest_year` is another question.  NA where the household's
         answers differ or it gave none, on every other season's rows (the long
