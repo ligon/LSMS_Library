@@ -1878,8 +1878,10 @@ And in the `scope` row, append to the upper tail "; `crop_disposition.Quantity`,
 
 ### Still open, not this lane's
 
-- The residual issue (Ethiopia's partial check): filed by the coordinator as GH #2298 from
-  §11's corrected draft; the record, the docstrings and the CONTENTS files cite it.
+- The residual issue (Ethiopia's partial check): filed by the coordinator as GH #2298.  Read
+  (read-only, `gh issue view 2298`): its body is §11's corrected draft, with W5's `s9q12g` as
+  a yes / no item on the conditional reason and the proposed population W2-W5.  The record,
+  the docstrings and the CONTENTS files cite it.
 - CLAUDE.md: the Site Q row above, and the stale Ethiopia District sentence (above).
 
 ### Draft PR body (unposted; revised after review `889c06b8`, at `81ce39e55`+)
