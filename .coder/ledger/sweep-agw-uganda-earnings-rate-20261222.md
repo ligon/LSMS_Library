@@ -6,6 +6,19 @@
 > design this branch builds).  Stacked on `62ab9ce84` (the follow-up head).
 > Owner: Sue (AgW Uganda owner).
 
+> **NEXT ACTION (pause point, 2026-12-22).** PR #2283 was APPROVED at
+> `b5a2893af` (review dispatch `6b231549`) and merges on green CI as that
+> head. The ledger commits after it (`02272a3a4`, `e76608ddb` and the
+> coordinator's answers after that) stay off it.
+> Once #2283 has merged, cut a new branch from `development` and merge this
+> branch into it, which brings the ledger commits along. Then build the five
+> items of §9 as one follow-up PR. First check §9's readings of F1 and
+> N1-N3 against the full review,
+> `/global/scratch/users/ligon/sucoder-dispatch/6b231549*/evidence/review.md`.
+> None of §9 is built yet. The row-key plan
+> recorded at `02272a3a4` (income keys stamped in `income.py`) is superseded:
+> do not build it.
+
 **Search tier used:** ripgrep+git floor (GitNexus MCP: connection closed).
 Substitutes: `rg` sweeps for every reader of `earnings` / `income` and every
 use of a renamed or added symbol, `git diff --stat`, targeted tests, mutants,
@@ -370,8 +383,11 @@ choice, with its size:
    routed job left blank (item nonresponse, not the routing): 77 / 16 / 3 /
    3 / 0 / 5 in 2009-10 to 2018-19, and 1 in 2019-20. The B5 key is the
    routing gap only (advisor (3)).
-5. **`income` moves in 2019-20 and carries no key** (§5): flagged to the
-   coordinator, not changed here.
+5. **`income` moves in 2019-20 and carries no key** (§5). The ruling of
+   2026-12-22 was revised the same day (§9). `income` gets no `Derivation`
+   column. Instead its `attrs['derivations']` will point at the keys
+   `earnings` carries (every one, with row counts; coordinator,
+   2026-12-22). That lands in the next follow-up PR, not in #2283.
 6. **Not served in `labor`**: the 2018-19 second-job `s8q45b` / `s8q45c`
    (labels and fill disagree with the form), and the "other jobs" hours
    `s8q43a-g` (pooled over every job but the main one).
@@ -380,6 +396,236 @@ choice, with its size:
 8. Carried from P3, unchanged: the gate-zero households with a usual member
    absent from GSEC8 (option (b), not built).
 
+
+## §9 Ruled, to build in the next follow-up PR (maintainer, #2283, 2026-12-22, revised)
+
+**Superseded: the row-key plan.** The first ruling of 2026-12-22 is recorded
+at `02272a3a4`. It would have given `income` a `Derivation` column carrying
+two keys of its own, `Uganda::income::includes-set-rate-estimate` and
+`includes-partial-earnings`, stamped in `income.py`.
+
+The #2283 review cited the decision of 2026-09-11 in
+`SkunkWorks/derived_values.org`, §"One level up: derived tables and
+`Feature()`":
+
+> A derived table did not derive those rows; it should point at the table
+> that did, not relabel them.
+
+The maintainer revised the ruling accordingly. **None of the row-key plan is
+to be built:**
+
+- no `Uganda::income::*` key;
+- no `Derivation` column on `income`;
+- no `income.py` stamp;
+- no `Columns: income` block in `data_info.yml`;
+- no re-pin of `var/income.parquet`.
+
+**Revised ruling.**
+
+- `income` gets no `Derivation` column.
+- `Country('Uganda').income().attrs['derivations']` names the upstream keys
+  `Uganda::earnings::set-rate-estimate` and `Uganda::earnings::partial-sum`.
+  Each carries its row count and `'in': 'earnings'`. Per the coordinator's
+  answer of 2026-12-22, the pointer lists **every** key `earnings` carries,
+  so `gate-zero` and `unrecorded-dropped` appear as well ("Which keys"
+  below). The shape is the one `derivations.summary_for_frame` gives the
+  food tables:
+  `{'Uganda': {'Uganda::earnings::set-rate-estimate': {'rows': n, 'columns': [...], 'in': 'earnings'}, ...}}`.
+- `income` is script-built and cached, so the pointer is attached at **read
+  time** and never written into the parquet. The review's suggestion is to
+  take the link from `data_scheme.yml`'s
+  `Cache Dependencies: income: [earnings, enterprise_income]`.
+- Check whether a general mechanism fits better than a Uganda-only one, and
+  say which was chosen.
+
+**The follow-up PR: five items.** It goes on a new branch from `development`
+after #2283 merges, with this branch merged in.
+
+The source text, verbatim. First, the review summary posted on #2283
+(dispatch `6b231549`). The full review is at
+`/global/scratch/users/ligon/sucoder-dispatch/6b231549*/evidence/review.md`
+(coordinator, 2026-12-22). I have not read it yet. **Next session: check the
+readings of F1 and N1-N3 below against it before building.**
+
+> - **F1:** the commission paid to Q77 = 2 members (59 members) is not in
+>   the estimate, and nothing says so. Disclose it.
+> - **F2, `income`:** by the maintainer's 2026-09-11 "one level up"
+>   decision, `income` will carry an `attrs['derivations']` pointer to the
+>   `earnings` keys, not a row key. The maintainer confirmed this on
+>   2026-12-22.
+> - **N1-N3:** a `contents:` pointer, and two synthetic tests.
+
+Second, the coordinator's plan:
+
+> 1. The `attrs` pointer above, with tests.
+> 2. **F1:** state that the commission of Q77 = 2 members is omitted. That
+>    means one assumption in `set-rate-estimate`, one sentence in the
+>    `partial-sum` rule and one in `CONTENTS.org`; no re-warm.
+> 3. **N1:** the `labor::last-week-hours` `contents:` pointer.
+> 4. **N2:** a synthetic test pinning the Q22 = 1 condition.
+> 5. **N3:** a synthetic seven-day Day row.
+
+How I read each item. Items 3 and 4 are **my reading; check them against
+`review.md`**. The coordinator confirmed item 2 (F1) and gave the text of
+item 5 (N3) on 2026-12-22.
+
+1. **The `attrs` pointer, with tests.** Below.
+2. **F1.** Q77 = 2 is "a set rate plus commission". The estimate values the
+   set rate only (Q31A over Q31C), so the commission of those 59 members is
+   left out. The three statements:
+   - an `assumptions` entry in `Uganda::earnings::set-rate-estimate`
+     saying so;
+   - one sentence in the `rule` of `Uganda::earnings::partial-sum`, saying
+     why such a household is **not** keyed partial. **Confirmed by the
+     coordinator, 2026-12-22: disclosure only.** A Q77 = 2 estimate
+     understates pay, but the household does not get `partial-sum`;
+   - one sentence in `CONTENTS.org`, §"earnings stage 2: the 2019-20
+     set-rate employees".
+
+   Text only. `derivations.yml` and `CONTENTS.org` are not build inputs, so
+   there is no re-warm. Confirm 0 hashes moved with the hash probe. Re-count
+   the 59 members (Q77 = 2, Q22 = 1, valued) from `inputs_earnings_set_rate`
+   before quoting it.
+3. **N1.** The `contents:` of `Uganda::labor::last-week-hours` names the
+   earnings stage-2 section. My reading: it should name `"labor: the
+   recorded pay terms and last-week hours, per job (GH #2182, B1,
+   2026-12-22)"`.
+4. **N2.** A synthetic test of the condition that an estimate needs
+   Q22 = 1. A member with Q77 = 1 or 2 and Q22 != 1 (2 or NA) gets no
+   estimate, and the routing reads them as not routed. Today only the held
+   counts pin it, and mutant M23 (§6) shows the gate line itself is
+   equivalent.
+5. **N3.** The coordinator's text, 2026-12-22, verbatim:
+
+   > a synthetic Day row with seven worked days, to pin the seventh day in
+   > CI
+
+   So: a Day-rate member with every one of `s8q36a-g` positive, so
+   `DaysLastWeek` = 7. The test pins the value
+   `derive_set_rate_earnings` gives such a row, so that the seventh day
+   (`s8q36g`) is counted. No held row needs to exist for CI to cover it.
+
+**Item 1: what is known.** This was read on 2026-12-22. Nothing is built or
+measured.
+
+- **The precedents.**
+  - **Roster-derived tables.** `household_characteristics` sets
+    `derived.attrs['derivations'] = derivations.merge_attrs([roster])`
+    (`country.py` ~11882-11891). Its summary therefore says
+    `'in': 'household_roster'`.
+  - **Food tables.** Traced in code but not measured. A food-derived
+    frame keeps `food_acquired`'s attrs across its single-input transforms.
+    `_finalize_result`'s attach then has nothing to say for the derived
+    table: it has no `Derivation` column, and its one framework entry
+    (purchase-gap) is unlisted again by
+    `_food_expenditure_coverage._unlist_purchase_gap_entry`. So the
+    inherited `'in': 'food_acquired'` summary stays in place.
+    **Constraint:** `derivations.attach` *replaces* the country's summary
+    whenever it has anything to say. An `income` that later registered an
+    entry of its own would overwrite the pointer. The design point for the
+    build is under "Item 1: decisions", "Overwrite hazard".
+    Not traced: the pooled kg-mode branch (`country.py` ~11931-11942) pops
+    `derivations` and re-attaches under the derived table's own name.
+    Whether the `food_acquired` pointer survives there is to be read.
+    The tests that pin `'in': 'food_acquired'` (`test_ghanalss_12b.py:246`,
+    `test_derivations.py:393`) check `food_acquired` itself, not a derived
+    table.
+  - **`Feature()`.** It carries `attrs['derivations']` through
+    `feature._ATTRS_CARRIERS` with `derivations.merge_attrs`, so no new
+    carrier is needed.
+- **Today `income().attrs` has no `derivations` entry.** The likely path:
+  `_finalize_result` calls `_attach_table_derivations(df, 'Uganda',
+  'income')`, and `summary_for_frame` finds neither a `Derivation` column
+  nor a registered `income` entry. Confirm this by measurement before
+  building.
+- **`Country._country_cache_dependencies` already parses
+  `Cache Dependencies`** (`country.py` ~6276). It checks that each owner and
+  dependency is a cached table, that the lists are nonempty and have no
+  duplicates, and that the graph has no cycles. As far as I know, Uganda is
+  the only country with the block. Check with `rg`.
+
+**Item 1: decisions for next session.** Each choice is to be stated in the
+PR.
+
+- **General or Uganda-only.**
+  - **The general candidate.** It runs on the read path, beside
+    `_attach_table_derivations`. For a table that has a `Cache Dependencies`
+    entry and no `Derivation` column of its own, it reads each dependency for
+    the waves served, through the Country API. That is built, restricted and
+    finalized. It then merges the dependencies' summaries with
+    `merge_attrs`.
+  - **The Uganda-only candidate.** A hook in `uganda.py`.
+  - **My lean: general.** That holds if the gate code stays out of every
+    fingerprint (the read path is in `_EXCLUDED_CALLABLES`) and the extra
+    read is cheap. The cost to measure: every `income()` call reads
+    `earnings()` a second time. Uganda's `earnings` is small. Any future
+    `Cache Dependencies` owner would pay the same.
+- **Which keys: DECIDED (coordinator, 2026-12-22): (a), every key
+  `earnings` carries, with its row count.** That is what the 2026-09-11
+  decision specifies ("lists the keys present in its inputs with their row
+  counts and the input table's name"), and it is what the food tables do.
+  - So the pointer will also list `Uganda::earnings::gate-zero` (1,764 rows
+    in 2019-20, plus the earlier waves) and
+    `Uganda::earnings::unrecorded-dropped` (a deletion entry), beside the
+    two named keys.
+  - (b), only keys whose rows reach `income`, and (c), only the two named
+    keys, are rejected.
+  - **Still measure whether gate-zero households have an `income` row**,
+    and say so in the PR. A gate-zero household adds 0 to `income`.
+- **Overwrite hazard (design point for the build).** `derivations.attach`
+  replaces the whole of `attrs['derivations'][country]` whenever it has
+  anything to say for the served table. It leaves an existing summary alone
+  only when it has nothing to say. `_unlist_purchase_gap_entry` exists
+  because of this. The build must not depend on that by accident.
+  - **Order.** If the pointer is attached before `_attach_table_derivations`
+    runs, a later `income` registry entry or `Derivation` column would make
+    the attach replace it silently.
+  - **Rule.** The pointer has to merge, keyed by country, with whatever the
+    attach produces. Attach it after the table's own summary, and union the
+    two (`merge_attrs` or a key-wise union). Never assign over the result.
+  - **Test.** A synthetic owner that has both a registered entry of its own
+    and a keyed dependency must carry both summaries.
+- **Which count.** The food shape counts the keyed rows of the **input**
+  table in the waves served. For 2019-20 that is:
+  - `set-rate-estimate`: 862 `earnings` rows (820 alone, plus 42 together
+    with `partial-sum`);
+  - `partial-sum`: 48 (6 alone, plus the same 42).
+
+  Every estimated household has an `income` row (an estimate is never 0), so
+  862 is also the `income` count. For `partial-sum`, the 6 reported-only
+  households need checking.
+- **Scope under `waves=`.** A request for 2018-19 only must not list the
+  2019-20 counts. The summary follows the served slice, as the food path
+  does.
+- **`enterprise_income`.** Carry its keys too, if it has any. None are
+  registered today; check.
+- **Failure and `assume_cache_fresh`.**
+  - The pointer must never fail an `income()` call. If the dependency read
+    fails, attach no pointer and warn, the rule `derivations.attach` already
+    follows.
+  - Decide whether `assume_cache_fresh=True` attaches it, since attaching it
+    reads another table.
+- **Cache cost.** The target is 0 hashes moved. Measure with the hash probe
+  and the `df_data_grabber` positive control. Add a test that pins any new
+  callable in `_EXCLUDED_CALLABLES`.
+- **Tests.**
+  - **Synthetic.** A country with a `Cache Dependencies` owner and a keyed
+    dependency. Pin the pointer's shape, `'in'`, the scoping under
+    `waves=`, that the owner has no `Derivation` column, and that a failing
+    dependency does not raise.
+  - **`Feature()`.** The pointer is keyed by country.
+  - **Held.** Uganda `income` in 2019-20 carries every `earnings` key, the
+    two named ones included, each with its count and `'in': 'earnings'`.
+    `'Derivation' not in income().columns`.
+  - **Overwrite.** A synthetic owner with an entry of its own and a keyed
+    dependency carries both summaries.
+  - **Mutants.** Pointer dropped, counts taken from the wrong waves, wrong
+    `'in'`, and keys from a table that is not a dependency.
+- **Docs.**
+  - `CONTENTS.org`: the `income` paragraph of the stage-2 section.
+  - The §5 `income` lines here.
+  - If the mechanism is general, one sentence in
+    `docs/guide/derivations.md`. Keep shared-file hunks minimal.
 
 ## §8 PR body
 
@@ -480,9 +726,18 @@ The recorded pay terms per person and job, `(t, i, pid, job)` with `job` in
 
 - 1,124 -> 1,759 rows: 635 new, 227 raised, none lowered.
 - The rise is 392.4M UGX, exactly the estimates.
-- `income` carries no `Derivation` column, so read `earnings` to see which
-  part is estimated.
+- At this head, `income` carries no `Derivation` column, so read `earnings`
+  to see which part is estimated.
 - Every other wave is frame-equal.
+
+**Ruled on 2026-12-22, built in a separate follow-up PR (not in this
+PR).** `income` will get no `Derivation` column, following the "One level
+up" decision (`SkunkWorks/derived_values.org`). Instead,
+`income().attrs['derivations']` will point at the keys `earnings`
+carries, among them `Uganda::earnings::set-rate-estimate` and
+`Uganda::earnings::partial-sum`. Each will carry its row count and
+`'in': 'earnings'`, attached at read time.
+Plan: ledger §9.
 
 ## Release note
 
