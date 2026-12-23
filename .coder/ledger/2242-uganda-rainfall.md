@@ -76,10 +76,10 @@ base frames were built at `23ac02291`; what development added since is
   for every released coordinate to three decimals. None was found. The same search
   finds ids in the previous version of these tests.
   - Rainfall file: one household missing, renamed, or repeated in place of
-    another; points as text, in either file; amounts as text; values shifted; a
+    another; points as text, in either file; amounts as text that is not a number; values shifted; a
     column missing.
   - Served tables, and the carry's inputs: one row missing, renamed, repeated in
-    place of another, or added twice; numbers as text. Served tables also: a wave
+    place of another, or added twice; numbers as such text. Served tables also: a wave
     missing. `plot_features` also: areas shifted, no Farm-level row, no key, one
     carried or one keyed row renamed.
   - Not tried: `--showlocals`, which prints whatever a test holds, and `-vv`.

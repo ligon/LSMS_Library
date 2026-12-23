@@ -4,6 +4,9 @@ pytest prints the operands of a failing ``assert``, and pandas lists index entri
 in many of its messages.  So reduce to a bool or a plain count first, assert that,
 and decorate the test with :func:`names_no_household` for the errors nobody expected.
 ``--showlocals`` still prints whatever the test holds; do not use it on these files.
+Nor does anything here touch captured output: on a cold cache a wave script runs in
+its own process, and its traceback or log is printed as the script wrote it.  A small
+set in an ``assert`` (waves, regimes) is printed too, so keep ids out of such sets.
 """
 from __future__ import annotations
 
@@ -20,13 +23,23 @@ def same_ids(left, right) -> bool:
 
 
 def same_numbers(left, right, atol=0.0) -> bool:
-    """Do two aligned objects hold the same numbers, blanks included?  Text is a no."""
+    """Do two aligned objects hold the same numbers, blanks included?
+
+    Text that is not a number is a no; text such as ``"1.0"`` is read as its number.
+    """
     try:
         left, right = np.asarray(left, dtype=float), np.asarray(right, dtype=float)
     except (TypeError, ValueError):
         return False
     return left.shape == right.shape and bool(
         np.allclose(left, right, rtol=0, atol=atol, equal_nan=True))
+
+
+def same_labels(left, right) -> bool:
+    """Do two aligned series hold the same labels, blanks included?"""
+    left, right = (pd.Series(x).astype("string").str.strip().fillna("").tolist()
+                   for x in (left, right))
+    return left == right
 
 
 def equal_frames(left, right, **kwargs) -> bool:

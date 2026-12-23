@@ -19,7 +19,8 @@ from lsms_library import household_rainfall as hr
 from lsms_library.countries.Uganda._ import uganda as ug
 from lsms_library.derivations import records_for
 from lsms_library.paths import countries_root
-from tests.released_data import equal_frames, names_no_household, same_ids, same_numbers
+from tests.released_data import (
+    equal_frames, names_no_household, same_ids, same_labels, same_numbers)
 
 WAVES = ("2009-10", "2010-11", "2011-12")
 YEAR = {"2009-10": 2009, "2010-11": 2010, "2011-12": 2011}
@@ -270,6 +271,9 @@ def test_the_comparisons_name_no_household():
     assert same_numbers([1, np.nan], [1, np.nan]) and not same_numbers([1], [np.nan])
     assert not same_numbers(["secret-a"], [1]) and not same_numbers([1, 1], [1])
 
+    assert same_numbers(["1.0"], [1])
+    assert same_labels(["a", ""], ["a", pd.NA]) and not same_labels(["a", "b"], ["b", "a"])
+
     @names_no_household
     def missing_label():
         warnings.warn("secret-a")
@@ -277,14 +281,14 @@ def test_the_comparisons_name_no_household():
 
     @names_no_household
     def own_assert():
-        assert len("ab") == 3
+        assert len("ab") == 3, "own message"
 
     with warnings.catch_warnings(), \
             pytest.raises(AssertionError, match=r"^KeyError at line \d+ of the test file$") as caught:
         warnings.simplefilter("error")
         missing_label()
     assert caught.value.__cause__ is None and caught.value.__context__ is None
-    with pytest.raises(AssertionError, match="3"):
+    with pytest.raises(AssertionError, match="own message"):
         own_assert()
 
 
@@ -364,6 +368,8 @@ def test_every_released_amount_is_served_once_and_unchanged(uganda, wave):
     regime = raw["rf_regime"].astype("string").str.strip().replace("", pd.NA)
     no_regime_no_rain = same_numbers(regime.isna(), raw["anntot_avg"].isna())
     assert no_regime_no_rain
+    member = bool(served.SourceMember.eq(MEMBER[wave]).fillna(False).all())
+    assert member
     for s in ug.RAINFALL_RELEASES[wave][0]:
         rows = served.xs((s.period, s.window), level=("Period", "Window"))
         fields = set(rows.SourceField)
@@ -372,6 +378,8 @@ def test_every_released_amount_is_served_once_and_unchanged(uganda, wave):
         ids_agree = same_ids(rows.index, due)
         assert ids_agree, s.rainfall
         want = raw.loc[rows.index]
+        regimes = same_labels(rows.RainfallRegime, regime.loc[rows.index])
+        assert regimes, s.rainfall
         amounts = same_numbers(rows.Rainfall, want[s.rainfall])
         assert amounts, s.rainfall
         if s.start:
@@ -431,6 +439,11 @@ def test_offset_counts_reproduce_the_issue(uganda, wave):
     ids_agree = same_ids(raw.index, d.index)
     assert ids_agree
     raw = raw.loc[d.index]
+    basis = raw["source"].map({"Household": "household", "EA": "enumeration area"})
+    offsets = same_labels(d.OffsetBasis, basis)
+    assert offsets
+    member = bool(d.SourceMember.eq(MEMBER[wave]).fillna(False).all())
+    assert member
     no_point = raw["lat_mod"].isna()
     flagged = same_numbers(no_point, d.PointStatus == "no GPS fix")
     assert flagged
