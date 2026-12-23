@@ -1470,6 +1470,32 @@ with one, which a whole-row comparison counts as a disagreement.  So the only
 columns that made that older collapse lossy were the two W5 then lacked.
 W5 now also has the coordinate disagreements measured above.
 
+*Large changes between waves (GH #2241, 2026-12-22; cold build at
+=48660b937=).*  In the post-planting rounds 850 codes have at least two of the
+same households, and a served fix, in both of two waves.  The served fix
+differs by more than a metre in 21 of them: at the largest change, 6 by 1-10
+km, 7 by 10-20 km and 8 by more than 20 km.  Many codes reach that largest
+change in several wave pairs at once (12 of the 21), for example 2010Q3 to
+2015Q3 and 2012Q3 to 2015Q3.  Which pair is looked at can decide whether the
+same household is served in both waves, so each code is classed by ALL its
+tied pairs (changes within a metre of the largest):
+
+| rounds                | codes compared | changed | released fix of a served household changed, every tied pair | another household served and no change seen in either one's own fix, every tied pair | depends on the pair |
+|-----------------------+----------------+---------+-------------------------------------------------------------+------------------------------------------------------------------------+---------------------|
+| post-planting         |            850 |      21 |                                                          14 |                                                                      4 |                   3 |
+| post-harvest          |            850 |      10 |                                                           9 |                                                                      1 |                   0 |
+| both, pooled          |            870 |      21 |                                                           9 |                                                                      4 |                   8 |
+
+So within like rounds most changes are in the source; pooled, 9 of 21 are and
+8 depend on the pair.  Taking one pair per code instead gives 14 / 7 (latest
+pair) to 17 / 4 (earliest) in the planting rounds, and 9 / 12 to 17 / 4
+pooled: pooling makes more codes ambiguous, and does not by itself show
+that more changes come from serving another household.  Compare like rounds.  A change is not evidence of a move or of an error.
+
+Clusters whose fixes differ by more than a metre in this build: 5 / 24 / 49
+in the W2 / W3 / W4 planting rounds and 34 / 31 in the W5 rounds.  The W4
+count is 50 without that tolerance; the GH #592 entry below explains the pair.
+
 GH #592 re-check (2026-10-23): unchanged.  The catalog search now returns
 =NGA_2023_GHSP-W5_v02_M= for entry 6410, and its file list includes
 =nga_householdgeovariables_y5= (4,883 cases, 55 variables, coordinates
@@ -6525,6 +6551,32 @@ them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
 =2013Q1=, but both rounds already raise on another Site Q report, so neither
 newly raises (measured at head, node step =a5-h1=).
 
+* 2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)
+
+A second report-only screen on =_/comparable_sets.yml=, beside the sale
+quantity one of 2026-12-20. It names a =crop_production= row whose
+=Value_sold= exceeds its =Value_harvested=, under site
+=sale-value-above-harvest-value= (=SaleValueAboveHarvestValueWarning=, lever
+=LSMS_QUANTITY_STRICT=). No value moves.
+
+*The idiosyncrasy.* The two amounts do not cover the same thing (the
+2026-12-18 entry above). Q12 is what the MAIN buyer paid, since the harvest,
+with no date bound. Q18 is hypothetical: what all the crop harvested since the
+post-planting visit would fetch. So a receipt above the estimate can come
+from earlier stock, another price or quality, or an error in either answer.
+
+Both amounts are in Naira, so unlike or folded sack sizes do not matter, and
+every line with both amounts and a positive harvest is judged:
+
+| t      | judged | above | above twice | not judged: no harvest value or no harvest | no sale value |
+|--------+--------+-------+-------------+--------------------------------------------+---------------|
+| 2011Q1 |  3,535 |   127 |          63 |                                        134 |             8 |
+| 2013Q1 |  3,457 |    83 |          40 |                                         55 |             3 |
+These are GH #2112's own counts. Nine 2011Q1 lines and twelve 2013Q1 lines have both
+amounts on no positive harvest; none of them is above. W3-W5 are not declared: their
+household-crop sales against plot harvests need their own review (GH #843).
+Ledger: =.coder/ledger/comparable-sets-20261223.md=.
+
 * 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
 
 Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
@@ -6823,6 +6875,7 @@ W3-W5 have their own counts above, taken on served attached rows rather than raw
 The library serves every answer as recorded (=_/crop_production.py=): =Quantity= is Q6 in its own unit, =Quantity_sold= / =Value_sold= are Q11 / Q12, and =Value_harvested= is Q18.
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
+(/2026-12-23:/ both checks are now report-only screens: quantities, "Sale above harvest" 2026-12-20; values, "Sale value above harvest value" 2026-12-23.)
 
 * 2026-12-20 -- A reused post-planting cluster's =Region= and =District= are not always the household's zone and state (GH #2022)
 

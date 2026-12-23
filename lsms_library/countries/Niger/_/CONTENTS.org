@@ -644,6 +644,45 @@ each of seven existing households, five in =F 51+= and two in =M 51+=.
 The public roster still has 22,671 people and the derived table still
 has 3,616 households.
 
+* 2011-12 roster age is top-coded at 95 too (2026-12-22)
+
+=ms01q06a= in =ecvmaind_p1p2_en.dta= has the same labelled code, =95 ans & plus=, for 18 people.  The
+numeric cast made them missing, so =household_characteristics= left them out.  They are now served as
+95, which is a lower bound: a custom age cut above 95 cannot separate them.  Codes 98 and 99 (=nsp=,
+=manquant=) are declared but nobody has them.  =people_last7days= reads the code and always had 95.
+
+* 2021-22 roster ages: the birth month was lost until 2026-12-22
+
+*What was wrong.*  =s01q03b=, the birth month, arrives as its label (=Juin=).  The roster hook cast it to
+a number, which made every month missing, so an age computed from the birth date became 2021 minus the
+birth year.  That covers 33,161 of the 38,750 people with any age information; the other 5,589 state one.
+- 13,631 people were served one year too young: they were interviewed in 2022, after their birthday.
+  173 were served one year too old: they were interviewed in 2021, before it.
+- Everyone born in 2022 without a stated age (308) had no age at all.
+
+*Now.*  The month is decoded.  The producer's own =age= (=ehcvm_individu_ner2021.dta=) agrees with the
+served completed age for 38,155 of 38,749 people (98.5%), against 62.1% before; the rest differ by one year.
+That shows the birth dates are read as the producer reads them, not that they are true: both ages come from
+the same answers.
+
+*Limits that remain.*
+- *About half the birth dates are stand-ins.*  16,937 of the 33,160 are exactly 15 June, plainly a
+  stand-in for an unknown day and month.  On balance they make people too old: if true birthdays are
+  spread evenly over the year, about 20% of these people are served a year too old and 3% a year too
+  young.  For those visited in July or August about 40 to 45% are too old.
+- *1 January is also common* (4,885).  If those are stand-ins too, they can only err upward (about 47%).
+- =age_handler= divides days by 365.25 and rounds to two decimals, so 257 people one or two days short of
+  a birthday are served as already past it.  For 242 of them the old age happened to be right.
+- Two babies have a birth date after the visit.  One is a day late and rounds to 0; the other, four days
+  late, still has no age.
+
+=people_last7days.working_age= (age 6 and over) uses the same age (=roster_age= in =2021-22/_/mapping.py=).
+Until 2026-12-22 it used 2021 minus the birth year.  546 people went from False to True and 6 from True to
+False; no answer about work changed.  The 307 babies now have a row, because the rule was already to serve
+every line of =s04a= that has an answer or a known age: the file has a line for every roster member, and
+those not asked (under five) have missing work answers and =working_age= False.  2018-19 still uses 2018
+minus the birth year.
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates
@@ -5087,6 +5126,7 @@ The receipt does not certify the later public household identity or change the p
 
 The existing =people_last7days= flag applies a six-year threshold in both EHCVM Waves.
 It uses reported =s01q04a=, or nominal survey year minus usable =s01q03c=, and stays missing when neither yields age.
+(2021-22 has used the roster's own age since 2026-12-22; the six-year threshold is unchanged.)
 The earlier ECVMA Waves have a separate released age field, =ms01q06a= or =MS01Q06A=.
 Do not read the ECVMA variable citation as an EHCVM field or compare this flag with Section 4A participation as if it reconstructed interview eligibility.
 

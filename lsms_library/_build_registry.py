@@ -306,6 +306,7 @@ _EXCLUDED_CALLABLES = frozenset({
     # The same argument; reached only through `check_quantities`.  Its YAML is
     # a `.yml` beside population.yml, which no hash reads.
     "lsms_library.comparable_sets.audit_comparable_sets",
+    "lsms_library.comparable_sets.screen_comparable_sets",
     "lsms_library.comparable_sets.comparable_set_coverage",
     "lsms_library.comparable_sets.unmatched_declarations",
     "lsms_library.comparable_sets.comparable_sets",
@@ -313,6 +314,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.comparable_sets._partition",
     "lsms_library.comparable_sets._registry",
     "lsms_library.comparable_sets._parse_registry",
+    "lsms_library.comparable_sets._check_shape",
     # The null-index-key audit (null_index_audit, GH #847): the same argument,
     # one of the four guards up.  Counts NaN keys on declared index levels and
     # warns; provably returns its input unchanged.

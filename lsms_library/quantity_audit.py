@@ -418,6 +418,17 @@ Uganda 2, GhanaSPS 1).  Every served frame is equal to base.  Malawi 2019-20's
 largest frame (272,925 rows).  A flag, not a verdict: whether a large total is
 real is a separate decision.
 
+CROP DISPOSITION (GH #2263, ruling Q8 of 2026-12-22).  ``crop_disposition``
+takes the upper screen on ``Quantity``, ``Quantity_kg`` and ``Value`` and the
+lower on ``Quantity`` and ``Quantity_kg``; ``Percent`` is never screened.  A use
+(consumed, given, sold, stored ...) is its own question on its own scale, so no
+cell pools uses, countries or waves: the ladder is ``(t, use, u, j)`` ->
+``(t, use, u)`` -> ``(t, use)`` (:func:`_screen_cells`), the crop and then the
+unit dropped where the finer cell is thin.  Report-only, like every screen here;
+``crop_valuation`` (GH #2015 stage 2) reads the same verdicts through
+:func:`implausible_quantities` to decline to value or to price from a flagged
+row.
+
 CACHE.  Like ``null_read_audit`` this is pure reporting -- it provably returns
 its input unchanged -- so its entry points are listed in
 ``_build_registry._EXCLUDED_CALLABLES`` and its ledger in
@@ -447,6 +458,8 @@ __all__ = [
     "SurveyKgPriceWarning",
     "ReportedKgFactorPriceWarning",
     "SaleAboveHarvestWarning",
+    "SaleValueAboveHarvestValueWarning",
+    "PurchaseAboveUseWarning",
     "QUANTITY_OUTLIER_K",
     "QUANTITY_MIN_CELL",
     "QUANTITY_REFERENCE_QUANTILE",
@@ -556,6 +569,13 @@ _REPORTED_KG_FACTOR_PRICE_COLUMN = "KgFactor"
 #: Ruling A5 (@ligon 2026-12-20): sold above harvested on one served row, judged
 #: only on the pairs a country declares comparable (``comparable_sets.py``).
 _SALE_ABOVE_HARVEST_SITE = "sale-above-harvest"
+#: GH #2112: the sale value against the estimated value of the whole harvest.
+_SALE_VALUE_ABOVE_HARVEST_VALUE_SITE = "sale-value-above-harvest-value"
+#: GH #2123 (ruling U11): the input purchased against the input used.
+_PURCHASE_ABOVE_USE_SITE = "purchase-above-use"
+#: The sites ``comparable_sets.format_report`` words.
+_COMPARABLE_SET_SITES = (_SALE_ABOVE_HARVEST_SITE, _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE,
+                         _PURCHASE_ABOVE_USE_SITE)
 
 #: ``{tail: (quantile, floor)}``.  The lower tail has no floor: lifting a small
 #: reference would make the rule fire more often, not less.
@@ -596,6 +616,12 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
                         "Sale_price", "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
+    # GH #2263 (ruling Q8, 2026-12-22): every use of a harvest -- consumed,
+    # given, sold, stored, seed, lost ... -- on its own ladder
+    # (t,use,u,j) -> (t,use,u) -> (t,use), never pooling uses, as plot_labor
+    # never pools labour sources.  Value is the sale's own amount (the only
+    # use that records one).  Percent, a share of the harvest, is not screened.
+    "crop_disposition": ("Quantity", "Quantity_kg", "Value"),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
     # the native unit instead, and no framework code reads AreaUnit, so
@@ -621,6 +647,11 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # (0.018%) on 2026-11-04, Site Q's rate on food_acquired, and only the
     # country being read warns.
     "food_prices": ("Price",),
+    # GH #2297: a price recorded at a sales point, on the ladder of its own item
+    # and unit.  Mali 2021-22: 7 of 175,352 rows, five water connection fees
+    # (609) and two house insurance prices (651), all recorded in kilograms.  The
+    # lower tail named no row and is not screened.
+    "market_prices": ("Price",),
 }
 
 #: WHICH columns get the lower tail as well (GH #1493): a positive value more than
@@ -638,6 +669,8 @@ _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
                         "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     "plot_features": ("Area",),
+    # GH #2263: a use's quantity and its kilograms, both tails (ruling Q8).
+    "crop_disposition": ("Quantity", "Quantity_kg"),
 }
 
 #: Alternate spellings of the identifying axes, in preference order.  All of
@@ -651,6 +684,10 @@ _AXES: dict[str, tuple[str, ...]] = {
     "i": ("i",),
     "plot": ("plot", "plot_id", "parcel"),
 }
+
+#: The structural plot sentinel (``data_info.yml``, ``plot_id``): a household-grain
+#: row allocated to no plot.  Spelled as ``transformations._PLOT_FARM_LEVEL``.
+_PLOT_FARM_LEVEL = "Farm-level"
 
 #: How many offending rows a single warning names before it says "+N more".
 _MAX_NAMED = 12
@@ -700,6 +737,24 @@ class SaleAboveHarvestWarning(QuantityImplausibleWarning):
     A subclass, so a filter on :class:`QuantityImplausibleWarning` still sees it.
     The pairs judged are the ones a country declares comparable in
     ``countries/<C>/_/comparable_sets.yml``; see ``lsms_library.comparable_sets``.
+    """
+
+
+class SaleValueAboveHarvestValueWarning(QuantityImplausibleWarning):
+    """A sale value above the respondent's value of the whole harvest (GH #2112).
+
+    Site ``'sale-value-above-harvest-value'``, on the pairs a country declares
+    in ``comparable_sets.yml``.  Report only, on Site Q's lever and accessor;
+    a sibling of :class:`SaleAboveHarvestWarning`, not a subclass: a filter on
+    quantities must not catch an amount of money.
+    """
+
+
+class PurchaseAboveUseWarning(QuantityImplausibleWarning):
+    """More of an input purchased than used on the same record (GH #2123, U11).
+
+    Site ``'purchase-above-use'``, on the pairs a country declares in
+    ``comparable_sets.yml``.  Report only, on Site Q's lever and accessor.
     """
 
 
@@ -1085,10 +1140,19 @@ def _screen_cells(df: Any, column: str, *, table: str,
     if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
         return None
     q = _numeric(df[column])
+    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
+    if table == "plot_features" and column == "Area" and named["plot"] is not None:
+        # A ``plot_id == 'Farm-level'`` row is a household's area allocated to
+        # no plot (Uganda 2018-19's carried 2015-16 total, GH #2126).  It is
+        # neither judged nor part of any cell's scale, in either tail: a
+        # household total is not a plot size.
+        codes, labels = named["plot"]
+        farm = np.flatnonzero(labels == _PLOT_FARM_LEVEL)
+        if farm.size:
+            q = np.where(np.isin(codes, farm), np.nan, q)
     if not np.isfinite(q).any():
         return None
 
-    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
     keys = {axis: named[axis] for axis in ("t", "u", "j")
             if named[axis] is not None}
     rungs = None
@@ -1124,6 +1188,23 @@ def _screen_cells(df: Any, column: str, *, table: str,
         rungs = []
         for cols in (list(keys),
                      [a for a in ("country", "t", "season", "source") if a in keys]):
+            name = ",".join(cols) or "whole-frame"
+            if name not in [seen for seen, _ in rungs]:
+                rungs.append((name, cols))
+    elif table == "crop_disposition":
+        # GH #2263.  A use is its own question on its own scale (a household's
+        # seed is not its stock), so no rung pools uses, countries or waves.
+        # The crop, then the unit, is dropped where the finer cell is too
+        # thin.  Missing labels are their own group, as everywhere.
+        for axis in ("country", "use"):
+            named[axis] = _axis(df, axis)
+        q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in ("country", "t", "use", "u", "j")
+                if named[axis] is not None}
+        base = [a for a in ("country", "t", "use") if a in keys]
+        rungs = []
+        for cols in (base + [a for a in ("u", "j") if a in keys],
+                     base + [a for a in ("u",) if a in keys], base):
             name = ",".join(cols) or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
@@ -1288,7 +1369,7 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "ratio": round(float(ratio[pos]), 1),
             "rung": None if rung[pos] is None else str(rung[pos]),
         }
-        for axis in ("animal", "input", "period", "season", "visit", "pid"):
+        for axis in ("animal", "input", "period", "season", "visit", "pid", "use"):
             if named.get(axis) is not None:
                 offender[axis] = _label(named[axis], pos)
         if table == "plot_labor":
@@ -2033,7 +2114,7 @@ def _format_offender(offender: dict[str, Any], direction: str = "high",
         parts.append(f"animal={offender['animal']}")
     elif offender["j"] is not None:
         parts.append(offender["j"])
-    for axis in ("pid", "input", "period", "season", "visit"):
+    for axis in ("pid", "input", "period", "season", "visit", "use"):
         if axis in offender:
             parts.append(f"{axis}={offender[axis]}")
     if table == "plot_labor":
@@ -2165,7 +2246,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         return _format_survey_kg_price_report(report)
     if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
         return _format_reported_kg_factor_price_report(report)
-    if report.get("site") == _SALE_ABOVE_HARVEST_SITE:
+    if report.get("site") in _COMPARABLE_SET_SITES:
         from .comparable_sets import format_report
         return format_report(report)
     where = f"{report['country']}/{report['table']}"
@@ -2212,6 +2293,19 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         answers = ("check whether the questionnaire asked for days, workers or "
                    "their product, and its recall period; whether a large total "
                    "is real is a separate decision")
+    elif report["table"] == "crop_disposition":
+        comparison = (
+            "same country, wave, use, unit and crop where that cell holds at "
+            f"least {report['min_cell']} positive rows, else the same use and "
+            "unit, else the same use; uses are never pooled; zeros never set "
+            "the scale")
+        source = "use's own question and its unit label"
+    elif report["table"] == "market_prices":
+        comparison = (
+            f"same wave, unit and item where at least {report['min_cell']} such "
+            "rows exist, else the same unit; zeros never set the scale")
+        source = "file's price and its recorded unit"
+        answers = "a recorded unit that is not the one priced is the known case"
     elif report["table"] == "plot_features" and direction == "low":
         comparison = (f"same wave, at least {report['min_cell']} positive areas "
                       "in hectares, zeros excluded")
@@ -2291,6 +2385,8 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
     category = {_SURVEY_KG_PRICE_SITE: SurveyKgPriceWarning,
                 _REPORTED_KG_FACTOR_PRICE_SITE: ReportedKgFactorPriceWarning,
                 _SALE_ABOVE_HARVEST_SITE: SaleAboveHarvestWarning,
+                _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE: SaleValueAboveHarvestValueWarning,
+                _PURCHASE_ABOVE_USE_SITE: PurchaseAboveUseWarning,
                 }.get(report.get("site"), QuantityImplausibleWarning)
     warnings.warn(msg, category, stacklevel=2)
 
@@ -2395,20 +2491,12 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
-    # Ruling A5: sold above harvested, on the pairs a country declares
-    # comparable.  Its own guard, as above; a refused comparable_sets.yml is a
-    # configuration error and fails the read rather than "could not run".
-    from .comparable_sets import ComparableSetError, audit_comparable_sets
-    try:
-        reports.extend(audit_comparable_sets(df, country=country, table=table))
-    except ComparableSetError:
-        raise
-    except Exception as exc:                                   # noqa: BLE001
-        warnings.warn(
-            f"{country}/{table}: sale-above-harvest screen could not run "
-            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
-            f"but its sales are NOT known to stay within its harvests.",
-            SaleAboveHarvestWarning, stacklevel=2)
+    # Ruling A5: a part above its whole (sold above harvested, purchased above
+    # used), on the pairs a country declares comparable.  It guards each kind
+    # itself; what it raises is a refused comparable_sets.yml, a configuration
+    # error that fails the read rather than "could not run".
+    from .comparable_sets import screen_comparable_sets
+    reports.extend(screen_comparable_sets(df, country=country, table=table))
     for report in reports:
         _record_quantity_report(report)
     return df

@@ -30,6 +30,11 @@ this module carries out (maintainer, 2026-12-21; ledger
   :data:`HHID_CORRECTION` in ``Derivation``.
 - Refresh (WB 2862) and Extended (WB 3455) rows of 2014-15 stay distinct
   through ``SourceMember``: the catalogue number and the member of the row.
+- ``season_year`` (GH #2284, ruling 2026-12-23): on short-rains rows of rounds
+  1-4, the year the household said its last completed short rains fell in, as
+  recorded, not verified (:func:`season_years`); NA everywhere else.  A blank
+  from conflicting answers is registered (``season-year-conflict-withheld``).
+  ``crop_production`` uses the same functions.
 
 The functions down to :func:`modern_plot_features` take caller-supplied frames
 and do no IO.  :func:`build_round_plot_features` reads the pinned members for
@@ -55,13 +60,14 @@ ACRE_LIMIT = 2500.0
 HECTARES_PER_ACRE = 1.0 / 2.471053814671653
 ATTRIBUTES = ('Tenure', 'TenureSystem', 'SoilType', 'Irrigated', 'Owned',
               'Certificate', 'ErosionProtection', 'Fallow')
-COLUMNS = ('Area', 'AreaUnit', 'SelfReportedArea') + ATTRIBUTES + ('SourceMember', 'Derivation')
+COLUMNS = ('Area', 'AreaUnit', 'SelfReportedArea') + ATTRIBUTES + (
+    'SourceMember', 'Derivation', 'season_year')
 INDEX = ('t', 'i', 'plot_id', 'season')
 _DTYPES = dict(Area='Float64', AreaUnit='string', SelfReportedArea='Float64',
                Tenure='string', TenureSystem='string', SoilType='string',
                Irrigated='boolean', Owned='boolean', Certificate='boolean',
                ErosionProtection='boolean', Fallow='boolean',
-               SourceMember='string', Derivation='string')
+               SourceMember='string', Derivation='string', season_year='Int64')
 
 # NPS-UPD Basic Information Document, PDF p. 14, "Revisions to disseminated NPS
 # data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
@@ -172,6 +178,49 @@ SOURCES = (
         *_R4),
 )
 COVER = Member('upd4_hh_a.dta', 'dd8133164050755f4e2e33d37f08daa3')
+
+
+class YearQuestion(NamedTuple):
+    """One release's question "What year was the last completed short rainy
+    season?", asked once per household and again in sections 3A and 3B."""
+    years: tuple  # calendar year of answer code 1 and of code 2
+    sec3a: str
+    sec3b: str
+    screen: Member = None  # the filter member, which round 1 does not release
+    screen_var: str = 'ag2a_11'
+
+
+# Code years: the public forms (CONTENTS.org, "Which calendar year each season
+# covers").  Round 4's 3B value labels say 2011 / 2012, a leftover of round 3;
+# its form prints 2013 / 2014.  Keyed by catalogue number.
+YEAR_QUESTIONS = MappingProxyType({
+    76: YearQuestion((2007, 2008), 's3aq64', 's3bq65'),
+    1050: YearQuestion((2009, 2010), 'ag3a_73', 'ag3b_74',
+                       Member('NPS-R2/AG_FILTERS.dta', '64abbdee7dab1f26bd5d03197d427df3')),
+    2252: YearQuestion((2011, 2012), 'ag3a_75', 'ag3b_76',
+                       Member('NPS-R3/FILTERS.dta', '3daf271ac8b94744272df43d976a9c5b')),
+    2862: YearQuestion((2013, 2014), 'ag3a_75', 'ag3b_76',
+                       Member('NPS-R4/ag_filters.dta', 'badc565d31748bac7ceb0b7f07a7a7f5')),
+    3455: YearQuestion((2013, 2014), 'ag3a_75', 'ag3b_76',
+                       Member(f'{_EXT}/ag_filters.DTA', '9f6f5ab065c32ce2d7bef52b911a994e')),
+})
+
+
+def year_members(source):
+    """``((member, variable), ...)``: where one release records the answer."""
+    q = YEAR_QUESTIONS[source.catalog]
+    screen = () if q.screen is None else ((q.screen, q.screen_var),)
+    return screen + ((source.sec3a, q.sec3a), (source.sec3b, q.sec3b))
+
+
+def script_path(source, member):
+    """A member's path as ``2008-15/_`` scripts name it, relative to ``2008-15/Data/``."""
+    return member.path if source.folder == '2008-15' else f'../../{source.folder}/Data/{member.path}'
+
+
+def year_manifest():
+    """Every member :func:`read_season_years` reads, as the scripts name them."""
+    return tuple(script_path(s, m) for s in SOURCES for m, _ in year_members(s))
 
 
 # --- codes -------------------------------------------------------------------
@@ -490,6 +539,111 @@ def round_plot_features(source, sec2a, sec2b, sec3a, sec3b, cover_keys, codes,
     return out, report
 
 
+# --- the short-rains year (GH #2284) ---------------------------------------------
+
+def _answered_years(source, answers):
+    """``(household, code, year)`` arrays per place of ``answers``, blanks left
+    out and round-3 keys corrected.  An answer that is not one of the two codes
+    of the form stops the build, naming the file and the variable."""
+    years = dict(zip((1, 2), YEAR_QUESTIONS[source.catalog].years))
+    for member, variable, households, raw in answers:
+        codes = pd.to_numeric(raw, errors='coerce').to_numpy(dtype=float, na_value=float('nan'))
+        given = raw.notna().to_numpy()
+        # Compared as recorded: a label, or 1.5, would otherwise blank the
+        # column without a word or fail without saying where.
+        unknown = {str(r) for r, c, g in zip(raw, codes, given) if g and c not in years}
+        if unknown:
+            raise ValueError(f'{source.wave} (WB {source.catalog}): unknown short-rains year '
+                             f'answers {sorted(unknown)[:5]} in {member.path}, variable {variable}')
+        yield member, variable, [
+            (derive_corrected_y3_hhid(h) if source.round == 3 else h, r, years[c])
+            for h, r, c, g in zip(households, raw, codes, given) if g and _text_key(h)]
+
+
+def season_years(source, answers):
+    """``{household: year}`` from one release's own answers.
+
+    ``answers`` are ``(member, variable, households, codes)``, one per place the
+    release records the question (:func:`year_members`).  A household gets a
+    year where ALL its answers name the same one, and ``pd.NA`` where they
+    differ, between places or within one; a household with no answer is absent.
+    Round-3 keys are corrected as the rows' keys are.  An unknown code stops
+    the build.
+    """
+    named = {}
+    for _, _, given in _answered_years(source, answers):
+        for h, _, year in given:
+            named.setdefault(h, set()).add(year)
+    return {h: (next(iter(y)) if len(y) == 1 else pd.NA) for h, y in named.items()}
+
+
+def add_season_year(frame, years):
+    """Fill ``season_year`` on the short-rains rows of one release's ``frame``
+    (levels ``i`` and ``season``) from :func:`season_years`; NA on every other
+    row.  Returns ``(frame, report)``."""
+    i = frame.index.get_level_values('i')
+    short = frame.index.get_level_values('season') == SHORT
+    out = frame.copy()
+    out['season_year'] = pd.array([years.get(h, pd.NA) if s else pd.NA for h, s in zip(i, short)],
+                                  dtype='Int64')
+    blank = out['season_year'].isna().to_numpy() & short
+    conflict = blank & i.isin([h for h, y in years.items() if pd.isna(y)])
+    silent = blank & ~conflict
+    return out, {
+        'rows_filled': int((short & ~blank).sum()), 'households_filled': i[short & ~blank].nunique(),
+        'rows_conflict': int(conflict.sum()), 'households_conflict': i[conflict].nunique(),
+        'rows_no_answer': int(silent.sum()), 'households_no_answer': i[silent].nunique()}
+
+
+def _year_answers(source, country):
+    """One release's answers as recorded, for :func:`season_years`."""
+    from lsms_library.country import Wave
+
+    wave = (country[source.wave] if source.folder == '2008-15'
+            else Wave(source.wave, source.folder, country))
+    answers = []
+    for member, variable in year_members(source):
+        frame = _read(wave, member, (source.household_key, variable))
+        answers.append((member, variable, frame[source.household_key], frame[variable]))
+    return answers
+
+
+def read_season_years(source, country):
+    """Read one release's year answers and return :func:`season_years`."""
+    years = season_years(source, _year_answers(source, country))
+    if not years:
+        places = ', '.join(f'{m.path} {v}' for m, v in year_members(source))
+        raise ValueError(f'{source.wave} (WB {source.catalog}): no household answers the '
+                         f'short-rains year in {places}')
+    return years
+
+
+def inputs_season_year_conflict(wave):
+    """The recorded answers of each household whose ``season_year`` is blank
+    because they differ: one row per answer given, at ``(t, i)``, the code under
+    its own variable name, ``member`` the file.  Includes conflicting households
+    with no short-rains row.  Re-reads the sources; nothing is cached."""
+    from lsms_library.country import Country
+
+    sources = [s for s in SOURCES if s.wave == wave]
+    if not sources:
+        raise ValueError(f'season-year-conflict-withheld covers no wave {wave!r}')
+    country = Country('Tanzania', preload_panel_ids=False)
+    pieces = []
+    for source in sources:
+        answers = _year_answers(source, country)
+        conflict = {h for h, y in season_years(source, answers).items() if pd.isna(y)}
+        for member, variable, given in _answered_years(source, answers):
+            rows = [(h, r) for h, r, _ in given if h in conflict]
+            pieces.append(pd.DataFrame({
+                't': wave, 'i': [h for h, _ in rows], 'member': f'{source.catalog}/{member.name}',
+                variable: [r for _, r in rows]}))
+    # A place none of them answered keeps its column, blank.
+    columns = ['t', 'i', 'member', *dict.fromkeys(v for s in sources for _, v in year_members(s))]
+    out = pd.concat([p for p in pieces if len(p)], ignore_index=True).reindex(columns=columns)
+    return out.set_index(['t', 'i']).sort_index()
+
+
 # --- the two modern waves ------------------------------------------------------
 
 def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gates,
@@ -627,18 +781,19 @@ def _read(wave, member, columns):
                            f'({type(exc).__name__}: {exc})') from None
 
 
-def build_round_plot_features(data_members, cover_member):
+def build_round_plot_features(data_members, cover_member, year_answer_members):
     """Read and build every original-release round, R1-R4 with Extended.
 
     ``data_members`` are the members as the wave script names them, relative
-    to ``2008-15/Data/``; they must equal :data:`SOURCES` before any IO.
+    to ``2008-15/Data/``; they must equal :data:`SOURCES` before any IO, and
+    ``year_answer_members`` must equal :func:`year_manifest`.
     Returns raw household keys; the framework walks them once.
     """
     from lsms_library.country import Country, Wave
 
-    expected = tuple(m.path if s.folder == '2008-15' else f'../../{s.folder}/Data/{m.path}'
-                     for s in SOURCES for m in s.members)
-    if tuple(data_members) != expected or cover_member != COVER.path:
+    expected = tuple(script_path(s, m) for s in SOURCES for m in s.members)
+    if (tuple(data_members) != expected or cover_member != COVER.path
+            or tuple(year_answer_members) != year_manifest()):
         raise ValueError('Tanzania/plot_features: script sources do not match the sealed manifest')
     country = Country('Tanzania', preload_panel_ids=False)
     cover = country['2008-09'].sources.read(f'Data/{COVER.path}', columns=('round', 'r_hhid'),
@@ -655,6 +810,7 @@ def build_round_plot_features(data_members, cover_member):
         ambiguous = _ambiguous(cover_keys, updated_ids.get(source.wave, {}))
         sections = [_read(wave, m, _columns(source, m)) for m in source.members]
         frame, report = round_plot_features(source, *sections, cover_keys, codes, ambiguous)
+        frame, report['season_year'] = add_season_year(frame, read_season_years(source, country))
         withheld = {k: {r: n for r, n in v.items() if r in ('malformed_key', 'not_in_cover',
                                                           'ambiguous_household') and n}
                     for k, v in report['sections'].items()}

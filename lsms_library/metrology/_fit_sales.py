@@ -130,7 +130,7 @@ def _sale_rows(crop, country, currency):
     return rows, currency, pos, good, country, incomplete
 
 
-def _groups(crop, country, groups, *, joint=False):
+def _groups(crop, country, groups):
     """One dependency group per row of the WHOLE frame (harvest rows included)."""
     if groups is not None:
         group = pd.Series(_aligned(groups, crop.index, "groups"), index=crop.index)
@@ -140,14 +140,7 @@ def _groups(crop, country, groups, *, joint=False):
     keys = crop.index.to_frame(index=False)
     if "country" not in keys:
         keys["country"] = country
-    if joint and keys.i.isna().any():
-        # to_frame can cast integer IDs to float in the presence of a
-        # missing key. Recover values directly from the native levels.
-        index = crop.index
-        level = index.names.index("i")
-        keys["i"] = pd.Series([index.levels[level][v] if v >= 0 else pd.NA
-                               for v in index.codes[level]], dtype=object)
-    ids = _identifiers(keys, "i", joint=joint)
+    ids = _identifiers(keys, "i")
     return (keys.country.str.len().astype("string") + ":" + keys.country + ids).to_numpy(
         dtype=object)
 

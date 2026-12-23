@@ -126,3 +126,29 @@ exclude sales whose `Derivation` contains
 On the same 60 pairs price MedAE changes from 0.11379 to 0.11376.
 Mass MedAE remains 0.14217. The main fit uses the reported sale
 quantities and retains these two rows.
+
+### PR 2311 review after the merge of 2247
+
+Two boundary cases at `af18185bb` violated §4. A flagged, unsold
+harvest with numeric ID 1 could silently exclude a buyer with text
+ID `"1"`. This changed a two-buyer retail estimate from 20 to 40.
+`_harvest_holdouts` now keeps the raw country and household keys of
+flagged harvests. `_dependency_groups` checks those keys alongside
+buyers and retained sellers with `_identifiers` before constructing
+the split. Rows with no household key cannot supply a default group.
+Custom groups still use `_fit_sales._groups` on the entire crop frame.
+
+An unmatched litre sale could also abort a kilogram fit. In `_sales`,
+require an item and form before constructing a package target. Preserve
+the original unit, its source and all holdout decisions. Matched packages
+retain the stated-size and dimension checks in `_mapped_units` and
+`_contract.targets`.
+
+The new cases in `test_metrology_sales.py` exercise both ID types,
+custom labels, integers above 2^53 beside missing IDs, and missing
+item or form matches under scalar, aligned and automatic dimensions.
+The focused run passed 988 tests and the separate Niger weighing test.
+Git, ripgrep and Python call-site inspection traced the shared paths
+to food CD, sale CD and HCD. Eleven synthetic and sixteen survey
+fit IDs for the existing specifications match the integrated base.
+The GitNexus database driver cannot load on this node.

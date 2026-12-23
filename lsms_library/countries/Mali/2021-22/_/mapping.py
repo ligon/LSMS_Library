@@ -382,7 +382,49 @@ def crop_disposition(df):
             condition_labels=lambda f: _MALI['ehcvm_crop_condition_labels'](lab[f]).to_numpy(),
             sold_kg=kg.to_numpy(),
             sold_derivation=_crop_disposition.keyed(kg.notna(), KEY_DISPOSITION_SOLD_KG))
-        return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+        out = _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+        lines = tools.get_dataframe(str(path.with_name('s16c_me_mli2021.dta')),
+                                    convert_categoricals=True)
+        lines_num = tools.get_dataframe(str(path.with_name('s16c_me_mli2021.dta')),
+                                        convert_categoricals=False)
+        flags = _harvest_flags(
+            _MALI['ehcvm_household_ids'](lines, wave='2021-22').astype(str).to_numpy(),
+            _MALI['ehcvm_crop_labels'](lines['s16cq04']).astype(str).to_numpy(),
+            lines['s16cq11'].astype('string').str.strip().to_numpy(),
+            (pd.to_numeric(lines_num['s16cq16a'], errors='coerce').notna()
+             | pd.to_numeric(lines_num['s16cq16c'], errors='coerce').notna()).to_numpy())
+        return _attach_harvest_flags(out, flags)
+
+
+def _harvest_flags(i, crop, finished, recorded):
+    """Each household-crop's s16c lines, read as #2015's filter reads them (ruling Q7
+    (a), @ligon 2026-12-22): ``harvest_finished`` True where every line answers
+    s16cq11 "Oui", False where any line answers otherwise, NA where some line is blank
+    and none answers otherwise; ``harvest_recorded`` True where any line records
+    s16cq16a ("Quantite deja recoltee") or s16cq16c (its kilograms), else False.
+    Indexed (i, crop)."""
+    lines = pd.DataFrame({'i': i, 'crop': crop,
+                          'oui': pd.Series(finished).eq('Oui').fillna(False).to_numpy(bool),
+                          'other': (pd.Series(finished).notna()
+                                    & pd.Series(finished).ne('Oui')).to_numpy(bool),
+                          'recorded': np.asarray(recorded, dtype=bool)})
+    g = lines.groupby(['i', 'crop'], sort=False)
+    other, oui = g['other'].any(), g['oui'].all()
+    finished = pd.array(np.where(other, False, np.where(oui, True, None)), dtype='boolean')
+    return pd.DataFrame({'harvest_finished': finished,
+                         'harvest_recorded': pd.array(g['recorded'].any(), dtype='boolean')},
+                        index=other.index)
+
+
+def _attach_harvest_flags(out, flags):
+    """``harvest_finished`` / ``harvest_recorded`` on every use row of a record, from its
+    household-crop's s16c lines; NA on a record with no s16c line."""
+    at = pd.MultiIndex.from_arrays([out.index.get_level_values('i').astype(str),
+                                    out.index.get_level_values('crop').astype(str)])
+    got = flags.reindex(at)
+    for col in ('harvest_finished', 'harvest_recorded'):
+        out[col] = pd.array(got[col].to_numpy(), dtype='boolean')
+    return out
 
 
 # GH #2211 stage 1, ruling Q10 (d) (2026-12-22): farm_participation on the
@@ -449,3 +491,125 @@ def farm_participation(df):
     out, counts = _fp.build(_FP_WAVE, cover.loc[done, 'i'], screens, questions)
     _fp.check_spine(_FP_WAVE, counts, int((~done).sum()), _fp.load_spine(country))
     return out
+
+
+# --- market_prices (GH #2297) ------------------------------------------------------
+# ehcvm_prix_mli2021: one row per price recorded at a sales point.  Every row is
+# served as its own observation.
+
+#: The file's columns, and the only ones served.  Another country's file of this name
+#: carries an interviewer column, so the hook refuses a file with any other column; the
+#: error counts such columns and does not name them.
+PRIX_COLUMNS = ('region', 'milieu', 'annee', 'mois', 'semaine', 'produitID', 'variete',
+                'releve', 'poids', 'unite', 'prix', 'typeprix')
+
+#: Product codes 1-165 are section 7B's (s07bq01), but the two files' labels differ on
+#: these.  Code -> the s07b spelling, which harmonize_food keys on.
+PRIX_FOOD_SPELLINGS = {
+    13: 'Semoule de mais',
+    43: 'Machoiron',
+    64: "Huile d'arachide raffinée",
+    106: "Autres légumes en feuilles (Feuille d'oseille, feuille de manioc, "
+         "feuille de citrouille (Djéboulou))",
+    107: 'Autre légumes frais n.d.a',
+    109: 'Petits pois',
+    118: "Pâte d'arachide",
+    136: 'Miel',
+    139: 'Sel',
+    148: 'Vinaigre de citron',
+    151: 'Poivre',
+    153: 'Noix de cola',
+    154: 'Autres produits alimentaires (Gari, Tamarin)',
+    155: 'Café en poudre',
+    156: 'Café soluble',
+    157: 'Thé',
+}
+#: Foods section 7B does not list.  They keep the price file's label.
+PRIX_FOOD_UNMATCHED = {47, 48, 49, 143}
+#: The last food code; every code from 201 is a non-food good, a service or a rent.
+PRIX_LAST_FOOD = 165
+
+#: Unit codes 100+ are s07bq03b's.  Code -> the s07b spelling, which the `u` table keys on
+#: (it folds `Avec os au Kg` and `Sans os au Kg` to `Kg` on read, as for food_acquired;
+#: SourceUnit keeps them apart).  Codes below 100 are the price file's own list.
+PRIX_UNIT_SPELLINGS = {100: 'kg', 101: 'litre', 103: 'Avec os au Kg', 107: 'boite',
+                       113: 'bouteille', 129: 'Paquet', 139: 'sachet industriel',
+                       140: 'Sans os au Kg', 141: 'Sans os au tas', 147: 'unité'}
+PRIX_SOURCES = {1: 'IHPC', 2: 'EHCVM'}
+
+
+class MarketPriceError(Exception):
+    """ehcvm_prix is not the file this wiring was written for (never a failed build)."""
+
+
+def market_price_observations(lab, num, fingerprint, foods, t='2021-22'):
+    """The price file, labelled (*lab*) and coded (*num*), as market_prices rows.
+
+    *foods* maps a harmonize_food `Code` to its Preferred Label.  One row out per row in,
+    in file order; `price_obs` is that order (zero-based) in the fingerprinted source."""
+    for frame in (lab, num):
+        if set(frame.columns) != set(PRIX_COLUMNS):
+            raise MarketPriceError(
+                f'Mali 2021-22 market_prices: expected {len(PRIX_COLUMNS)} columns, found '
+                f'{len(frame.columns)}; missing {sorted(set(PRIX_COLUMNS) - set(frame.columns))}. '
+                'Check what was added (a person\'s name is never served) before wiring it.')
+    if len(lab) != len(num):
+        raise MarketPriceError('Mali 2021-22 market_prices: labelled and coded reads differ in length')
+
+    def code(column):
+        out = pd.to_numeric(num[column], errors='coerce').astype('Int64').reset_index(drop=True)
+        if out.isna().any() and column != 'typeprix':
+            raise MarketPriceError(f'Mali 2021-22 market_prices: {column} is blank on '
+                                   f'{int(out.isna().sum())} rows')
+        return out
+
+    def label(column):
+        return lab[column].astype('string').str.strip().reset_index(drop=True)
+
+    product, unit = code('produitID'), code('unite')
+    native, native_unit = label('produitID'), label('unite')
+    food = product <= PRIX_LAST_FOOD
+    key = product.map(PRIX_FOOD_SPELLINGS).astype('string').fillna(native)
+    j = key.map(foods).astype('string').where(food)
+    lost = sorted(set(product[food & j.isna()]) - PRIX_FOOD_UNMATCHED)
+    if lost:
+        raise MarketPriceError(f'Mali 2021-22 market_prices: food product codes {lost} have no '
+                               'harmonize_food label')
+    milieu = label('milieu').map({'Urbain': 'Urban', 'Rural': 'Rural'})
+    source = code('typeprix')
+    if milieu.isna().any() or not set(source.dropna()) <= set(PRIX_SOURCES):
+        raise MarketPriceError('Mali 2021-22 market_prices: unknown milieu or price source')
+    out = pd.DataFrame({
+        't': t,
+        'Region': label('region'),
+        'Rural': milieu.astype('string'),
+        'j': j.fillna(native),
+        'u': unit.map(PRIX_UNIT_SPELLINGS).astype('string').fillna(native_unit),
+        'price_obs': [f'row:{fingerprint}:{n}' for n in range(len(num))],
+        'Price': pd.to_numeric(num['prix'], errors='coerce').astype(float).to_numpy(),
+        'Quantity': pd.to_numeric(num['poids'], errors='coerce').astype(float).to_numpy(),
+        'Year': code('annee'), 'Month': code('mois'), 'Week': code('semaine'),
+        'Reading': code('releve'),
+        'Variety': code('variete').astype('string'),
+        'PriceSource': source.map(PRIX_SOURCES).astype('string'),
+        'Description': native,
+        'SourceProductCode': product.astype('string'),
+        'SourceUnit': native_unit,
+        'SourceUnitCode': unit.astype('string'),
+    })
+    return out.set_index(['t', 'Region', 'Rural', 'j', 'u', 'price_obs'])
+
+
+def market_prices(df):
+    """Every row of ehcvm_prix; *df* (the YAML read) only checks that the hook read
+    the file the YAML declares."""
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Mali'
+    path = root / '2021-22' / 'Data' / 'ehcvm_prix_mli2021.dta'
+    lab = tools.get_dataframe(str(path), convert_categoricals=True)
+    num = tools.get_dataframe(str(path), convert_categoricals=False)
+    if len(num) != len(df):
+        raise MarketPriceError(f'Mali 2021-22 market_prices: read {len(num)} rows, YAML {len(df)}')
+    foods = tools.df_from_orgfile(str(root / '_' / 'categorical_mapping.org'), name='harmonize_food')
+    foods = foods.dropna(subset=['Code', 'Preferred Label']).set_index('Code')['Preferred Label']
+    return market_price_observations(lab, num, tools.source_fingerprint(path), foods.to_dict())

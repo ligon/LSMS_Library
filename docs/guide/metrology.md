@@ -623,9 +623,9 @@ held-out sale casts no vote on its cell's dimension.
 distinct `sellers`.
 
 The donor rule for sales is the purchase rule's `Derivation` half. A sale
-whose key is in one of the three classes trains nothing and is not checked,
-and so is a sale whose own shelled or unshelled answer other households'
-prices overrule (Malawi's `contradiction-price-harvest` and
+whose key is in one of the three classes trains nothing and is not checked.
+The same holds for a sale whose own shelled or unshelled answer other
+households' prices overrule (Malawi's `contradiction-price-harvest` and
 `sale-basis-from-price-overrule`, class `suspect-lot` in
 `_fit_sales.SALE_DONOR_CLASSES`; 106 sales). The two sides are governed as
 for purchases: `eligible=` replaces the rule for training only, and the
@@ -637,7 +637,12 @@ applied to sales: none is left out for its `Quantity_sold`, and whether one
 should be is an open question.
 
 `manifest["options"]["provenance"]` counts every keyed sale
-(`sales_by_key`) and the flagged ones (`nondonor_by_key`).
+(`sales_by_key`) and the flagged ones (`nondonor_by_key`). Its `applied`
+says only whether the rule governed training, so it is false whenever you
+pass `eligible=`. Validation is answered by which count the record holds:
+`excluded_from_validation` where the rule kept the flagged held-out sales
+unchecked, `validation_targets` where `validate_non_donors=True` admitted
+them.
 
 A sale that is the seller's own answer can still pair a quantity and a value
 from different windows. Two registered keys mark such sales, and both train

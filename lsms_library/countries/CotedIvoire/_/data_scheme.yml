@@ -48,7 +48,8 @@ Data Scheme:
 
   individual_education:
     # pid: 2018-19's numind is the roster's s01q00a, so it takes the roster's
-    # composite (GH #2295).  2021-22's differs on 86 heads; see CONTENTS.org.
+    # composite (GH #2295).  2021-22's differs on 86 heads, linked to the
+    # roster's membres__id by that wave's hook; see CONTENTS.org.
     index: (t, i, pid)
     Educational Attainment: str
 

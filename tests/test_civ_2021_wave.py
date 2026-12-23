@@ -314,14 +314,12 @@ class TestServed:
         assert len(both) >= 64300
         assert ((both["own"] - both["age"]).abs() <= 1).mean() > 0.98
 
-    def test_people_join_across_tables_but_for_the_files_own_86(self):
-        """numind is 1 where membres__id is not, on 86 members; disclosed, not repaired."""
+    def test_every_education_line_is_a_roster_member(self):
+        """The file's 86 differently numbered heads carry the roster's number (GH #2295)."""
         r = _served("household_roster").reset_index()
         e = _served("individual_education").reset_index()
-        roster = set(zip(r["i"], r["pid"]))
-        education = set(zip(e["i"], e["pid"]))
-        assert len(education - roster) <= 86
-        assert {p for _, p in education - roster} == {"1"}
+        assert len(e) == 64487 and not e.duplicated(["i", "pid"]).any()
+        assert set(zip(e["i"], e["pid"])) <= set(zip(r["i"], r["pid"]))
 
     def test_step_follows_the_label_not_the_code(self):
         s20 = _raw("s20a_me_civ2021.dta")

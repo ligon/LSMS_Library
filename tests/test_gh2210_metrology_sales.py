@@ -485,6 +485,37 @@ def test_validate_non_donors_must_be_a_bool(value):
         _fit(_crop(), validate_non_donors=value)
 
 
+# Three cases the review of #2288 (finding 1) found untested: a wrong split
+# passed every test above.  Each test below fails for one such version.
+
+def test_validate_non_donors_leaves_ordinary_held_out_sales_checked(monkeypatch):
+    """The switch adds the flagged sales; it takes no ordinary one away."""
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    held = held | _flag(df, "k0")
+    for switch in (False, True):
+        assert _evaluation(_fit(df, holdout=held, validate_non_donors=switch), "k0") == "held_out"
+
+
+def test_a_narrowing_eligible_does_not_reach_validation():
+    """eligible= governs training only: a held-out sale the mask leaves out of
+    training is still checked."""
+    df = _crop()
+    held = _flag(df, "k0")
+    fit = _fit(df, holdout=held, eligible=~held)
+    assert _evaluation(fit, "k0") == "held_out"
+
+
+def test_validate_non_donors_admits_this_fits_own_classes():
+    """Malawi's two keys (SALE_DONOR_CLASSES) are the only flagged sales the
+    corpus holds; the switch admits them as validation targets too."""
+    df = _crop(extra=[_row("h", "Maize", "Sac", sold=1.0, unit_sold="Sac", value=7000.0,
+                           derivation="Malawi::crop_production::contradiction-price-harvest")])
+    held = _flag(df, "h")
+    assert _evaluation(_fit(df, holdout=held), "h") == "unknown"
+    assert _evaluation(_fit(df, holdout=held, validate_non_donors=True), "h") == "held_out"
+
+
 def test_every_registered_crop_sale_key_is_reviewed():
     """No crop_production key touching a sale column estimates a sale from
     other households today (reviewed 2026-12-21: each attaches, windows, sums,
