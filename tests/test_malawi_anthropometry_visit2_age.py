@@ -1,6 +1,6 @@
 """Malawi 2013-14 and 2016-17 anthropometry: the Visit 2 age where Visit 1 has none (GH #2023).
 
-``Age_months`` is years x 12, or the months where years are blank.  Without a Visit 1 age
+``Age_months`` is years x 12 + months (GH #2355).  Without a Visit 1 age
 the same rule reads Visit 2.  Malawi/_/CONTENTS.org, 2026-12-23.
 """
 import ast
@@ -48,8 +48,8 @@ def roster():
 
 
 def test_visit_2_is_read_only_without_a_visit_1_age(roster):
-    np.testing.assert_array_equal(_ages(roster, age_visit2=VISIT2), [24, 5, 48, 84, 0, 9, NONE])
-    np.testing.assert_array_equal(_ages(roster), [24, 5] + [NONE] * 5)
+    np.testing.assert_array_equal(_ages(roster, age_visit2=VISIT2), [31, 5, 51, 84, 8, 9, NONE])
+    np.testing.assert_array_equal(_ages(roster), [31, 5] + [NONE] * 5)
 
 
 @pytest.mark.parametrize('column', VISIT2)
@@ -99,12 +99,13 @@ def test_every_measured_person_has_an_age(wave, blank_ages, babies):
     counts = int(blank.sum()), int(served['Age_months'].isna().sum())
     assert counts == (blank_ages, 0)
     age = both['Age_months'].astype(float)
-    kept = int((age != both['hh_b05a'] * 12)[~blank].sum())
-    assert kept == 0, 'a Visit 1 age changed'
-    wrong = int((age != both['hh_b06_3a'] * 12)[blank].sum())
+    stated = [both[y] * 12 + both[m].fillna(0) for y, m in (('hh_b05a', 'hh_b05b'), VISIT2)]
+    kept = int((age != stated[0])[~blank].sum())
+    assert kept == 0, 'an age is not the Visit 1 answer'
+    wrong = int((age != stated[1])[blank].sum())
     assert wrong == 0, 'a blank age is not the Visit 2 answer'
-    zero = int((age[blank] == 0).sum())
-    assert zero == babies
+    under_one = age[blank] < 12
+    assert (int(under_one.sum()), int((age[blank] == 0).sum())) == (babies, 0)
     # Measured at Visit 2 (Panel B) or in one combined visit: never Panel A with two visits.
     visits = set(both.loc[blank, 'interview_status'].astype(int))
     assert visits <= {2, 3, 4}

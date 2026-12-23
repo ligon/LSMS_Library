@@ -377,6 +377,12 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         assert not fn.decorator_list and fn.returns is None and not getattr(fn, 'type_params', ())
         assert ast.dump(fn.args) == ast.dump(expected.args)
 
+    # GH #2355: ``_age_months`` gave way to the shared rule, imported by name.
+    shared, = ast.parse('from lsms_library.local_tools import age_in_months').body
+    imported, = [n for n in new.body if ast.dump(n) == ast.dump(shared)]
+    new.body.remove(imported)
+    retired, = [n for n in old.body if getattr(n, 'name', None) == '_age_months']
+    old.body.remove(retired)
     # GH #1967 adds only literal keys and source paths at module scope.
     for name in ('BLANK_AREA_UNIT_KEY', 'PARTIAL_SUM_HOURS_KEY', '_PLOT_HOURS_SOURCES'):
         assignment, = [n for n in new.body if isinstance(n, ast.Assign)

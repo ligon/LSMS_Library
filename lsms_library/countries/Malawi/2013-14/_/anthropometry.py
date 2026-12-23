@@ -4,8 +4,8 @@ Item-level (t, i, pid) body-measurement feature.  Source:
   * HH_MOD_V_13 -- Module V anthropometry, one row per (HH, person).
     Weight = hh_v08 (kg), Height = hh_v09 (cm); no MUAC in this module.
     Keyed on (y2_hhid, PID), where PID is the long string id ('000101').
-  * HH_MOD_B_13 -- Module B roster, for Age_months (cage logic) and Sex.
-    A person with no Visit 1 age gets the Visit 2 age by the same logic.
+  * HH_MOD_B_13 -- Module B roster, for Age_months (years x 12 + months) and Sex.
+    A person with no Visit 1 age gets the Visit 2 age by the same rule.
 
 ID NOTE: household_roster for 2013-14 uses pid: hh_b01 (the within-HH
 person line number 1,2,3...), NOT the long-string PID.  So pid =

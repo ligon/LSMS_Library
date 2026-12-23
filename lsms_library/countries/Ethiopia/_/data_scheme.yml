@@ -499,11 +499,15 @@ Data Scheme:
     #   MUAC        mid-upper-arm circumference -- declared for cross-country
     #               alignment but legitimately ALL-NaN for Ethiopia: NO ESS
     #               wave asks a MUAC question.
-    #   Age_months  child age in completed months, and
+    #   Age_months  age in months: §1 years x 12 + the months beyond them
+    #               (GH #2355).  W1 records these children in months only.
+    #               Months are asked under age 5 (W1, W4), 7 (W2), 9 (W3) or
+    #               8 (W5); for older people it is years x 12.  And
     #   Sex         M/F,
     #               both joined from the §1 roster so the row is
     #               self-describing for the downstream z-score transform
-    #               (the WB ``cage = age*12``; ``female = sex==2``).
+    #               (the WB ``cage = age*12`` leaves the months out;
+    #               ``female = sex==2``).
     #
     # This is a DISTINCT feature from ``nutrition`` (nutrient intake), NOT a
     # reuse of it.  The WHO-2006 z-scores (haz06/waz06/whz06/bmiz06) and

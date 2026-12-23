@@ -28,6 +28,7 @@ import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
 from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.local_tools import age_in_months
 
 
 class SaleAttachmentWarning(UserWarning):
@@ -5398,13 +5399,12 @@ def assemble_livestock(t, pieces):
 # any IHS/IHPS wave, so Malawi anthropometry carries no MUAC column -- we
 # store only the columns the source actually records.
 #
-# Age_months reproduces the .do `cage`: years-of-age (hh_b05a) x 12, falling
-# back to the infant months-of-age (hh_b05b) where years is missing -- both
-# read from the roster (Module B), joined on the wave's native HH+person
-# id keys.  Sex is the roster's hh_b03 (Female/Male), normalised to F/M.
-# So the months are not used where years are given: a baby is 0.  2013-14 and
-# the 2016-17 panel ask the age at two visits; where Visit 1 has neither years
-# nor months, the same rule reads Visit 2.  CONTENTS.org, 2026-12-23.
+# Age_months is years x 12 + the months beyond them (hh_b05a, hh_b05b), both
+# read from the roster (Module B), joined on the wave's native HH+person id
+# keys.  The .do `cage` above leaves the months out (GH #2355).  Sex is the
+# roster's hh_b03 (Female/Male), normalised to F/M.  2013-14 and the 2016-17
+# panel ask the age at two visits; where Visit 1 has neither years nor months,
+# the same rule reads Visit 2.  CONTENTS.org, 2026-12-23.
 
 
 _SEX_TO_FM = {
@@ -5418,20 +5418,6 @@ def _norm_sex(x):
     if pd.isna(x):
         return pd.NA
     return _SEX_TO_FM.get(str(x).strip().lower(), pd.NA)
-
-
-def _age_months(years, months):
-    """Reproduce the .do `cage`: age-in-years*12, else infant months-of-age.
-
-    ``years`` = roster hh_b05a (whole years); ``months`` = roster hh_b05b
-    (months-of-age for under-1s).  Returns months as a float, NaN if both
-    are missing.
-    """
-    if pd.notna(years):
-        return float(years) * 12.0
-    if pd.notna(months):
-        return float(months)
-    return np.nan
 
 
 def _anthropometry_block(health, roster, *, t,
@@ -5498,17 +5484,14 @@ def _anthropometry_block(health, roster, *, t,
     r['Sex'] = r['hh_b03'].apply(_norm_sex)
     years = r['hh_b05a'] if 'hh_b05a' in r.columns else pd.Series(pd.NA, index=r.index)
     months = r['hh_b05b'] if 'hh_b05b' in r.columns else pd.Series(pd.NA, index=r.index)
-    r['Age_months'] = [
-        _age_months(y, m) for y, m in zip(years, months)
-    ]
+    r['Age_months'] = age_in_months(years, months)
     if age_visit2 is not None:
         # A missing column is a KeyError; an empty one must not pass either.
         empty = [c for c in age_visit2 if r[c].isna().all()]
         if empty:
             raise ValueError(f'Malawi {t} anthropometry: no values read for {empty}')
-        r['Age_months'] = first_stated_age(r['Age_months'], pd.Series(
-            [_age_months(y, m) for y, m in zip(*(r[c] for c in age_visit2))],
-            index=r.index, dtype='float64'))
+        r['Age_months'] = first_stated_age(
+            r['Age_months'], age_in_months(*(r[c] for c in age_visit2)))
     r = r[['i', 'pid', 'Sex', 'Age_months']].drop_duplicates(['i', 'pid'])
 
     out = h.merge(r, on=['i', 'pid'], how='left')

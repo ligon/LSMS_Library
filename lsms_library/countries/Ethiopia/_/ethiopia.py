@@ -4,7 +4,7 @@ from collections import defaultdict
 from cfe.df_utils import use_indices
 import warnings
 import json
-from lsms_library.local_tools import get_dataframe, DVCFS, format_id, df_from_orgfile
+from lsms_library.local_tools import get_dataframe, DVCFS, format_id, df_from_orgfile, age_in_months
 import os
 
 # Wave list used by harmonized_food_labels() and other helpers.
@@ -4699,11 +4699,11 @@ def anthropometry_for_wave(t, health, roster, colmap):
 
     Age_months / Sex come from the §1 household roster (the same merge the
     WB code does: ``merge 1:1 household_id individual_id using household_roster``):
-      Age_months = age_years * 12, falling back to the §1 age-in-months
-                   remainder column where age-in-years is missing (mirrors
-                   the WB ``gen cage = age*12; replace cage = <months> if
-                   age==.``).  The downstream zscore06 transform consumes
-                   age in completed months.
+      Age_months = age_years * 12 + the §1 months beyond those years
+                   (``local_tools.age_in_months``, GH #2355).  Where years is
+                   blank the months answer is the whole age, as in all of W1.
+                   The WB ``gen cage = age*12; replace cage = <months> if
+                   age==.`` leaves the months out.
       Sex        = M / F from the §1 sex code (1=Male, 2=Female; the WB
                    ``female = sex==2``), via the same code map the roster
                    uses.
@@ -4786,11 +4786,7 @@ def anthropometry_for_wave(t, health, roster, colmap):
     age_yr = pd.to_numeric(r[c['age_yr']], errors='coerce').astype('Float64')
     age_mo = (pd.to_numeric(r[c['age_mo']], errors='coerce').astype('Float64')
               if c.get('age_mo') and c['age_mo'] in r.columns else None)
-    # cage = age*12; fall back to the months-remainder column when years
-    # is missing (WB: replace cage = <months> if age==.).
-    age_months = age_yr * 12
-    if age_mo is not None:
-        age_months = age_months.fillna(age_mo)
+    age_months = age_yr * 12 if age_mo is None else age_in_months(age_yr, age_mo)
 
     sex_code = pd.to_numeric(r[c['sex']], errors='coerce').astype('Int64')
     sex = sex_code.map({1: 'M', 2: 'F'}).astype('string')

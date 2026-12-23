@@ -7,9 +7,9 @@ half:
     roster's cs_i mapping -> 'cs-17-'+case_id), pid: pid.
   * Panel/hh_mod_v_16 + hh_mod_b_16 -- keyed i: y3_hhid, pid: id_code.
 Weight = hh_v08 (kg), Height = hh_v09 (cm); no MUAC in Module V.
-Age_months (cage logic) and Sex (hh_b03) come from the matching roster
+Age_months (years x 12 + months) and Sex (hh_b03) come from the matching roster
 half via _anthropometry_block's join.  A panel person with no Visit 1 age
-gets the Visit 2 age by the same logic.
+gets the Visit 2 age by the same rule.
 
 The 'cs-17-' prefix reproduces the roster feature's cs_i so the
 Cross_Sectional i aligns with household_roster (verified 2026-06-14: the
