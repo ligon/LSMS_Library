@@ -5758,8 +5758,27 @@ both food passages) is reported in GH #2191 and not re-measured here; the
 food half matches the table above.  The ECVMA-II DDI held in
 =Documentation/= describes the second-visit questionnaire as a reduced
 version of the first; a text search of it found no subsample defined for
-the second cover.  Why 1,475 of the P1 households have no second cover is
-not established.
+the second cover.
+
+*Missing records, not unmatched keys (2026-12-22).*  All 1,067 food-only
+households have their full key in the P1 cover, and none meets a P2 cover
+record on =(GRAPPE, MENAGE)= with another =EXTENSION=.  The gap is regional:
+
+| region     | households | P2 cover | positive P2 food | food only |
+|------------+------------+----------+------------------+-----------|
+| Dosso      |        392 |        0 |              364 |       364 |
+| Tahoua     |        428 |        0 |              407 |       407 |
+| Tillabéri  |        367 |        0 |              296 |       296 |
+| Diffa      |        363 |      102 |              102 |         0 |
+| four other |      2,067 |    2,040 |            1,974 |         0 |
+
+So =0P2= holds no record at all for Dosso, Tahoua and Tillabéri, whose P2 food
+was collected and released.  Diffa's 261 households without a cover have no P2
+food record either, which looks like no second visit.  Of the 1,475 P1
+households with no second cover, 1,187 are the three regions'.  Why the three
+regions are absent from the cover file is not stated in anything held; the
+producer would have to say.  =tests/test_gh2191_niger_passage2_cover.py= pins
+the counts, the two causes apart, and the three regions.
 
 Is there a second household date source?  No, on a label sweep on
 2026-12-21 of all 74 held =.dta= files in =2014-15/Data= for date, day,
