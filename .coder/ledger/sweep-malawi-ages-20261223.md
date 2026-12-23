@@ -31,7 +31,7 @@ Development `da7d36234` was merged after that; the three tables that change, the
 - `household_characteristics`: 71,749 to 71,915 rows; 1,026 more people counted (920 and 106). Gained households 165 and 1 (648 people); 208 and 88 grew (378 people); none lost or shrank.
 - `people_last7days`: 271,833 to 272,093 rows, all in 2016-17. `working_age` was missing for 674 people and is True for all of them; 260 people return, 213 False and 47 True,
   with no other answer. Nothing else moves.
-- Hash probe: 27 of 576 country tables and 162 of 2,415 wave tables, all Malawi; 0 of 49 build and 0 of 38 import fingerprints.
+- Hash probe (`da7d36234` against the merged head): 27 of 577 country tables and 162 of 2,420 wave tables, all Malawi; 0 of 50 build and 0 of 38 import fingerprints.
 - The roster, `household_characteristics` and `people_last7days` are the same built cold, from development's cache, and with `LSMS_BUILD_BACKEND=make`; and
   each of the two waves requested alone equals its slice.
 - Mutants, 15, each failing a test: Visit 2 preferred, Visit 2 only, never filled, a blank Visit 2 served as 0, no check for an empty column, the helper column left in, months for
