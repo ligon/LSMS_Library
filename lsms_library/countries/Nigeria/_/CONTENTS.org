@@ -7013,6 +7013,11 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Since 2026-12-21 (later), rulings Q1559-1 and Q1559-6: on the rung carts and granaries
+carry no 250 kg cap (carts bounded at 682 kg), and a country's catch-all unit is refused.
+Neither moves this country's rows: measured cold at =b2b59c8f1=, still 100 served and
+92 =Pick-up= offers refused above the cap (a vehicle, not a cart); no =other specify= row
+had an offer.  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Nigeria').crop_production()=, keyword on): 100
 rows served (99 positive harvests), +474,836 kg (=harvest_kg= 45.32M -> 45.79M),
@@ -7029,7 +7034,9 @@ fits prices from the sale fields of =crop_production=.  Its dimension rule is th
 food entry point's: a sale in a unit that states no size (a =Sack/Bag=, a
 =Basin=) is priced per kilogram or per litre according to the one dimension the
 crop's sized sales state.  Where a crop's sized sales state both a mass and a
-volume, the rule names none and those sales fit nothing; =unit== lets a caller choose.  Measured cold 2026-12-21, all
+volume, the rule names none and those sales fit nothing; =unit== lets a caller choose.  [Superseded 2026-12-21
+(later), next entry: under ruling Q2210-6 they take the dimension most of the cell's admitted sized sales
+state.]  Measured cold 2026-12-21, all
 five waves: 18,481 positive sales, 10,654 admitted; of the 7,827 left out, 7,632
 are this case (Maize 2,735, Yam 1,816, Cassava 1,181, Guinea corn/sorghum 893,
 Soya beans 496, Kola nut 251, Palm oil 194, Onions 66; 2024Q1 2,001, 2019Q1

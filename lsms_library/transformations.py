@@ -6714,8 +6714,14 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         the reported-factor screen keeps its flat 250 kg); and, on a cart,
         above :data:`PRICE_IMPLIED_CART_MAX_KG` (682 kg,
         ``refused_above_cart_max``, ruling 2026-12-21).  Every refused row
-        stays ``none``.  Off (the default), this layer serves nothing, adds no
-        column and counts 0.
+        stays ``none``.  Both lists are per country: a row's country is its
+        ``country`` level or column, else ``attrs['country']``.  On a frame
+        that names no country, every country's catch-all is refused, and no
+        unit is exempt, so carts and granaries are capped at 250 kg again
+        (Malawi 25,030 rows served instead of 27,440, Mali 630 instead of
+        993); the record's ``uncapped`` text still names the per-country
+        exemption, and its ``uncapped_served`` is 0.  Off (the default), this
+        layer serves nothing, adds no column and counts 0.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.

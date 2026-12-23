@@ -7488,6 +7488,10 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Since 2026-12-21 (later), rulings Q1559-1 and Q1559-6: on the rung carts and granaries
+carry no 250 kg cap (carts bounded at 682 kg), and a country's catch-all unit is refused.
+Neither moves this country's rows: measured cold at =b2b59c8f1=, still 1,692 served,
+none refused.  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Uganda').crop_production()=, keyword on): 1,692
 rows served, all in 2009-10, +2,039,620 kg (=harvest_kg= 45.92M -> 47.94M); 1,514 on
@@ -9338,13 +9342,16 @@ every wave: 53,861 positive sales, 35,654 admitted, from 3,787 sellers.  Of the
   6,867 (the coverage table above starts in 2009-10), 2010-11 1,643 (probably
   mostly the =a5aq7c= defect above; not split by season here), 2018-19 414,
   the rest a few hundred or fewer per wave.  The fit does not borrow the
-  harvest =u=.
+  harvest =u=.  [Superseded 2026-12-21 (later), next entry: under ruling
+  Q2210-2 such a sale borrows its row's harvest =u= where that names a unit.]
 - 8,386 are in a unit that states no size for a crop whose sized sales state
   both a mass and a volume (Matoke 6,134, Banana Beer 674, Sweet Bananas 585,
   Sugarcane 240, Cassava 134, ...; 1,651 in 2009-10, 913-1,341 in each later
   wave).  The dimension rule is the food entry point's, which names none in
   that case, so they fit nothing, not even a price per reported unit;
-  =unit== lets a caller choose.  Here the volume side is real: those crops'
+  =unit== lets a caller choose.  [Superseded 2026-12-21 (later), next entry:
+  under ruling Q2210-6 they take the dimension most of the cell's admitted
+  sized sales state.]  Here the volume side is real: those crops'
   admitted sized sales are 24,782 by mass and 7,226 by volume, mostly
   =Plastic Basin (15 lts)= 4,410 and =Tin (Debe) (20 lts)= 2,650 (Cassava
   1,918 / 401, Ground Nuts 1,464 / 535, Matoke 90 / 20).  Of the eight

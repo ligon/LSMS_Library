@@ -794,7 +794,7 @@ kg; Maize 2,609, Cassava 279, Sweet Potato 168; by wave 2010-11 2,172,
 the table: 393 rows (388 above 250), median 460, max 1,050; the 2,746 rows
 whose table factor (682.00) the screen refuses stay withheld.  Mali `Cart
 (donkey)` 570 (309 above 250), every one 317.3 kg, 2018-19 Mil 309 and Maïs
-261; `Charretée` 54, every one 255.3 kg, 2014-15 cotton; `Cart (ox)` and
+261 [Corrected 2026-12-22 (review of #2261, finding 5; measured cold at `b2b59c8f1`): 309 Mil at 317.3 kg and 261 Maïs at 215.0 kg.]; `Charretée` 54, every one 255.3 kg, 2014-15 cotton; `Cart (ox)` and
 `Grenier` 0.  Benin `Charrette` 24 at 250 (2021-22 Igname).  CotedIvoire
 `Charretée asine` 0.  Vehicles left capped: Nigeria `Pick-up` 92, Benin
 `Bâchée` 14 and `Tricycle` 47.  Harvest-side `above_max` refusals on the
@@ -922,7 +922,7 @@ rounds 1 and 2.  GhanaLSS's `harvest_kg_factors` raises the same
 |---|---|---|---|
 | Malawi | 27,465 -> 27,440 (-41,567 kg) | 25 `Ox-Cart`: 2013-14 Cassava 17 at 708.3 kg, 2010-11 Citrus 8 at 1,050 | `Ox-Cart` 3,115 (2,410 above 250), median 425, max 465.1 |
 | Malawi, IHS5 table | 6,694 -> 6,670 (-39,467 kg) | 24: the same cells (Citrus 7) | `Ox-Cart` 369 (364 above 250), median 460.4, max 465.1 |
-| Mali | 993 -> 993 | 0 | `Cart (donkey)` 570 at 317.3; `Charretée` 54 at 255.3; `Cart (ox)` 0; `Grenier` (granary) 0 |
+| Mali | 993 -> 993 | 0 | `Cart (donkey)` 570 at 317.3 [Corrected 2026-12-22 (review of #2261, finding 5; measured cold at `b2b59c8f1`): 309 Mil at 317.3 kg and 261 Maïs at 215.0 kg.]; `Charretée` 54 at 255.3; `Cart (ox)` 0; `Grenier` (granary) 0 |
 | Benin | 654 -> 654 | 0 | `Charrette` 24 at 250 |
 | Cote d'Ivoire | 5,271 -> 5,271 | 0 | `Charretée asine` 0 (no offer) |
 | Burkina Faso, Ethiopia (both calls), Niger, Nigeria, Tanzania, Uganda, EthiopiaRHS, GhanaSPS, Guinea-Bissau, Senegal, Togo | unchanged | 0 | no cart label |
@@ -1420,7 +1420,7 @@ at `5b50bfdea`).
 The cart bound refuses only those Malawi rows: 2013-14 Cassava (17, offered
 708 kg) and 2010-11 Citrus (8, offered 1,050), each priced from a reference
 cell resting on 5 `Ox-Cart` sales, -41,567 kg.  Every other cart is offered
-less: Mali's `Cart (donkey)` 570 rows at 317 kg and `Charretée` 54 at 255,
+less: Mali's `Cart (donkey)` 570 rows at 317 kg [Corrected 2026-12-22 (review of #2261, finding 5; measured cold at `b2b59c8f1`): 309 Mil at 317.3 kg and 261 Maïs at 215.0 kg.] and `Charretée` 54 at 255,
 Benin's `Charrette` 24 at 250; Cote d'Ivoire's `Charretée asine` and Mali's
 `Cart (ox)` get no offer, and Burkina Faso serves no cart label.  No
 country's own evidence plainly puts its carts above 682: Mali's reported
