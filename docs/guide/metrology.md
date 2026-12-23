@@ -269,8 +269,8 @@ print(hcd.prices()[["market", "period", "price", "price_n", "price_anchor_n"]])
 Supply intermediate index levels or columns in geographic order. A
 district label can repeat under different regions. The market ID must
 identify one stable path within country. With `hierarchy=()` the path runs
-directly from country to market. Each country, good, form, stage, standard
-unit and currency has its own fit and penalty choice.
+directly from country to market. By default each country, good, form,
+stage, standard unit and currency has its own fit and penalty choice.
 
 For purchase line `r` in market `m` and period `t`, the regression is
 
@@ -294,7 +294,7 @@ by round interaction. A complete rectangle allows one. More generally,
 the interactions follow cycles in the graph of siblings and periods.
 Disconnected observations can leave persistent differences and common
 time changes confounded. Their decomposition then depends on shrinkage.
-There is no price estimate for a cell without admitted purchases.
+A purchase-only fit needs an admitted purchase in the price cell.
 
 The fit minimizes the sum of squared log errors over reports plus ridge
 penalties on the increments. A penalty pair gives the persistent penalties
@@ -323,7 +323,9 @@ Several pairs request cross-validation. First set aside any outer
 `holdout` groups for independent checks. The inner folds rebuild support,
 constraints and anchors on their training rows. Folds use reports with
 resolved targets. With `unit=None`, each refit repeats the dimension
-vote after excluding the held households across currencies. A basket
+vote after excluding the held households. Purchases alone can supply
+the dimension across currencies. Joint fits vote across both stages
+within a currency. A basket
 loses its kg assignment when the only stated weight leaves. Conversely,
 when the only litre report leaves and weights remain, a basket that
 was ambiguous can train that fold. It stays unresolved in the final
@@ -376,6 +378,88 @@ For a comparison beyond the maize example, see
 for district prices and held-out purchases, or choose `--survey niger`
 for prices and market weights. The script reports coverage separately
 from accuracy on common targets.
+
+### Using producer sales with HCD
+
+A producer may sell at a market, to a trader or at the farm. Use a
+farmgate interpretation only if the survey establishes the venue.
+For a matched good and form let `z_r` be one for a sale and zero for a
+retail purchase. The joint regression is
+
+```text
+log(V_r / q_r) = retail_price_mt + size_umt + z_r * gap_mt + error_r
+```
+
+All three terms on the right are in logs. On the sale side use
+`Value_sold / Quantity_sold` per `Unit_sold`. If that label is absent,
+review the harvest label the sale role uses as a fallback. Leave the
+crosswalk unit missing if that package is doubtful. Identify the sold form explicitly.
+A bag of paddy and a bag of milled rice need separate targets.
+
+The following fictional example has purchases in A and B, and sales in
+A and C. Suppose the producer baskets match the baskets bought at retail.
+
+```python
+import pandas as pd
+import lsms_library as ll
+
+food = pd.DataFrame({
+    "t": "first", "v": ["A", "B"], "i": ["a", "b"], "j": "rice",
+    "u": "basket", "s": "purchased", "Quantity": 1, "Expenditure": [90, 60],
+}).set_index(["t", "i", "v", "j", "u", "s"])
+sales = pd.DataFrame({
+    "t": "first", "v": ["A", "A", "C"], "i": ["c", "d", "e"],
+    "crop": "rice", "Unit_sold": ["kg", "local basket", "kg"],
+    "Quantity_sold": 1, "Value_sold": [10, 30, 40],
+}).set_index(["t", "i", "v", "crop"])
+targets = pd.DataFrame({
+    "good": "rice", "form": "as_reported",
+    "u": sales.Unit_sold.replace({"local basket": "basket"}),
+}, index=sales.index)
+
+joint = ll.Metrology.hierarchical_capeau_dercon(
+    food, country="Example", currency="XTS", market="v",
+    sales=sales, sale_targets=targets, sale_gap="constant",
+    penalties=[(None, None)],
+)
+print(joint.prices()[["market", "stage", "price", "price_n"]])
+print(joint.manifest["options"]["selection"][0]["gap"])
+```
+
+In A a basket sells for three times the producer price per kg. This
+gives a **price equivalent** of 3 kg per basket. Retail prices per kg
+are 30 in A and 20 in B. The same basket brings 30 from a producer sale
+and costs 90 at retail in A. The estimated log gap is `log(30/90)`.
+Applying the multiplier `exp(-gap)` to the producer price of 40 in C
+gives a predicted retail price of 120. Its `price_n` is zero. The model
+has no retail bill in C.
+
+Choose the restriction on the price gap separately from the unit penalties.
+
+| `sale_gap` with sales | Assumption |
+| --- | --- |
+| `"separate"` (default) | Estimate free prices for each observed stage in a cell. Share matched unit effects. In C only the producer price is available. |
+| `"constant"` | Fit one unrestricted producer coefficient per country, good, form, currency and standard unit. |
+| A pair such as `(1., (1., None))` with `hierarchy=()` | Add penalized market and national period deviations to the common coefficient. Use the same penalty order and sum restrictions as for unit effects. |
+
+Only cells with both stages can inform the gap after removing price
+intercepts. A stated size on each side, a common package, or a cycle of
+comparisons across markets can identify it. If sellers always use a
+different unknown sack, its size may absorb the whole gap. The fit checks
+this before applying penalties, including inside each fold. An
+unidentified gap gives separate prices. A gap can be identified even
+when a component lacks a metric anchor. Such a component can support
+native prices but still has no kg price or kg equivalent.
+
+The constant and varying specifications predict a missing stage from
+the observed stage and the supported gap terms. They leave the underlying
+market-period price unrestricted. The gap can include quality, season,
+lot size and selling costs. Review whether sale dates and locations
+correspond to purchase markets. The [API](../api/metrology.md#adding-producer-sales)
+describes the required mapping. For the two-round Niger comparison run
+`PYTHONPATH=. python bench/research/metrology_sales.py` with survey access.
+See `bench/research/metrology_sales.md` for the separate checks on prices,
+weighed lots and household bills.
 
 ### Uncertainty and validation
 
@@ -450,9 +534,9 @@ held-out sale casts no vote on its cell's dimension.
 distinct `sellers`.
 
 The donor rule for sales is the purchase rule's `Derivation` half. A sale
-whose key is in one of the three classes trains nothing and is not checked,
-and so is a sale whose own shelled or unshelled answer other households'
-prices overrule (Malawi's `contradiction-price-harvest` and
+whose key is in one of the three classes trains nothing and is not checked.
+The same holds for a sale whose own shelled or unshelled answer other
+households' prices overrule (Malawi's `contradiction-price-harvest` and
 `sale-basis-from-price-overrule`, class `suspect-lot` in
 `_fit_sales.SALE_DONOR_CLASSES`; 106 sales). The two sides are governed as
 for purchases: `eligible=` replaces the rule for training only, and the
@@ -464,7 +548,12 @@ applied to sales: none is left out for its `Quantity_sold`, and whether one
 should be is an open question.
 
 `manifest["options"]["provenance"]` counts every keyed sale
-(`sales_by_key`) and the flagged ones (`nondonor_by_key`).
+(`sales_by_key`) and the flagged ones (`nondonor_by_key`). Its `applied`
+says only whether the rule governed training, so it is false whenever you
+pass `eligible=`. Validation is answered by which count the record holds:
+`excluded_from_validation` where the rule kept the flagged held-out sales
+unchecked, `validation_targets` where `validate_non_donors=True` admitted
+them.
 
 A sale that is the seller's own answer can still pair a quantity and a value
 from different windows. Two registered keys mark such sales, and both train

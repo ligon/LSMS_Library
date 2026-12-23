@@ -1,10 +1,12 @@
-# Comparable sets for the report-only "sale above harvest" screen (ruling A5,
-# @ligon 2026-12-20; GH #2139).  Read at READ time by
-# lsms_library/comparable_sets.py and reported on Site Q's channels
-# (quantity_reports(), SaleAboveHarvestWarning, LSMS_QUANTITY_STRICT).  A .yml
+# Comparable sets for the report-only screens of ruling A5 (@ligon 2026-12-20):
+# "sale above harvest" (GH #2139) and "sale value above harvest value"
+# (GH #2112).  Read at READ time by lsms_library/comparable_sets.py and
+# reported on Site Q's channels (quantity_reports(), SaleAboveHarvestWarning,
+# SaleValueAboveHarvestValueWarning, LSMS_QUANTITY_STRICT).  A .yml
 # here is not a build input: editing this file moves no cache hash.
 # The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
-# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)".
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)" and
+# "2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)".
 sale-above-harvest:
   - name: ghs-w1-a3-unsized
     waves: ['2011Q1']
@@ -41,3 +43,22 @@ sale-above-harvest:
       under nigeria._canon_unit as in W1 (Derica's large, medium and small
       become one label too).  The set holds only the labels that come from ONE
       raw code in this wave, on both sides.
+sale-value-above-harvest-value:
+  - name: ghs-a3-q12-q18
+    waves: ['2011Q1', '2013Q1']
+    units: not-applicable
+    conditions: not-recorded
+    crops: all
+    obs: all
+    require_value: false
+    evidence: >-
+      GH #2112's comparison: section A3 of the post-harvest visit, Q12
+      (sa3q12), the main buyer's receipts, against Q18 (sa3q18), "If you had
+      sold all [CROP] harvested since the last visit, what would be the total
+      value?", on one plot-crop line with a positive harvest (Q6).  Both are
+      in Naira, so sized or unlike quantity units do not matter.  The two do not
+      share a reference period (CONTENTS.org 2026-12-18: Q9 asks about sales
+      since the harvest with no date bound, Q18 is on Q6's window), and Q18 is
+      hypothetical, so a sale value above it is a flag, not an error.  W3 to W5
+      are not declared: their household-crop sales need their own review
+      (GH #843).

@@ -34,6 +34,8 @@ def test_shipped_yaml_reproduces_historical_set():
               'plot_geovariables': ['t', 'i', 'plot_id'],
               'household_rainfall': ['t', 'i', 'Period', 'Window']}
     assert len(_NO_V_JOIN_FALLBACK) == 8
+    # GH #2297: the file names no cluster, and none may be attached.
+    native['market_prices'] = ['t', 'Region', 'Rural', 'j', 'u', 'price_obs']
     assert set(_no_v_join_tables()) == set(_NO_V_JOIN_FALLBACK) | set(native)
     data = C.yaml.safe_load(C.files('lsms_library').joinpath('data_info.yml').read_text())
     indexes = C._parse_index_info(data)

@@ -196,6 +196,13 @@ def _sale_units(rows, harvest=None):
     return work, missing, source
 
 
+def _unit_source_counts(u_source, without_unit):
+    """Use the same origin counts for sales on their own or alongside purchases."""
+    return {U_RECORDED: int(pd.Series(u_source).eq(U_RECORDED).sum()),
+            U_HARVEST_RECORD: int(pd.Series(u_source).eq(U_HARVEST_RECORD).sum()),
+            "none": int(without_unit.sum())}
+
+
 def _forms(rows, form, crop, pos):
     if form is not None:
         return _take(_aligned(form, crop.index, "form"), pos)
@@ -378,9 +385,7 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
         sales=int(len(rows)), held_out=int(evaluation.eq("held_out").sum()),
         held_out_sellers=int(group[evaluation.eq("held_out").to_numpy()].nunique()),
         without_unit=int(without_unit.sum()), incomplete_keys=incomplete,
-        unit_source={U_RECORDED: int(pd.Series(u_source).eq(U_RECORDED).sum()),
-                     U_HARVEST_RECORD: int(pd.Series(u_source).eq(U_HARVEST_RECORD).sum()),
-                     "none": int(without_unit.sum())},
+        unit_source=_unit_source_counts(u_source, without_unit),
         dimensions=("majority metric sale dimension, none on a tie, else kg"
                     if unit is None else "supplied"),
         solver="Equation (8), least squares, exponentiated log levels",

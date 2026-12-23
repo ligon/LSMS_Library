@@ -668,7 +668,7 @@ Data Scheme:
     # unit code and no fold (GH #1453). No rows or missing-price slots are dropped.
     # 2017-18 has no community module wired. In the held 2021-22 release,
     # no s05 sidecar exists and ehcvm_prix has region/milieu, not grappe;
-    # no cluster-grain declaration is made for that distinct source.
+    # that distinct source is served as market_prices, below (GH #2297).
     #
     # The following source fields/eligibility apply to EAC-I 2014-15:
     # j       = harmonize_food Preferred Label, decoded from item label s04q01
@@ -713,3 +713,23 @@ Data Scheme:
       type: str
       optional: true
     materialize: make
+  market_prices:
+    # GH #2297.  2021-22 only: ehcvm_prix_mli2021, prices collected weekly at
+    # sales points from December 2021 to September 2022, by region and milieu.
+    # The file names no market and no grappe, so there is no v and nothing here
+    # joins a household except by Region and Rural.  Every one of its 175,352
+    # rows is served; Year/Month/Week/Reading/Variety/PriceSource and the native
+    # codes are columns.  Built by 2021-22/_/mapping.py.  See CONTENTS.org.
+    index: (t, Region, Rural, j, u, price_obs)
+    Price: float
+    Quantity: {type: float, optional: true}
+    Year: {type: int, optional: true}
+    Month: {type: int, optional: true}
+    Week: {type: int, optional: true}
+    Reading: {type: int, optional: true}
+    Variety: {type: str, optional: true}
+    PriceSource: {type: str, optional: true}
+    Description: {type: str, optional: true}
+    SourceProductCode: {type: str, optional: true}
+    SourceUnit: {type: str, optional: true}
+    SourceUnitCode: {type: str, optional: true}

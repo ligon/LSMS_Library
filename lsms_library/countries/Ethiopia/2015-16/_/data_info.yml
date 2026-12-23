@@ -3,8 +3,9 @@ Wave: 2015-16
 
 # cluster_features (GH #323 site 4).  Both sources are HOUSEHOLD-grain, so
 # they are merged on the household id (1:1) and reduced to the (t, v) EA grain
-# by Wave.cluster_features' existing GH #161 collapse -- mean() for
-# Latitude/Longitude (the cluster centroid), first() for Region/District/Rural.
+# by Wave.cluster_features' existing GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
 # That is why `i` is in `final_index`: the collapse only fires when `i` is an
 # index level.
 #
@@ -188,6 +189,17 @@ shocks:
         # variable labels, "the last 2 years" in W3's) is not served; the
         # hook reads it as evidence and drops it (the _fu_ prefix).
         _fu_hh_s8q06: hh_s8q06
+
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    file: sect5d_hh_w3.dta
+    idxvars:
+        i: household_id2
+        j: hh_s5cq0b
+    myvars:
+        Consumed: hh_s5cq06
+        Value: hh_s5cq07
 
 assets:
     file: sect10_hh_w3.dta

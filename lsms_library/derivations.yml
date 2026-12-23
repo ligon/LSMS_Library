@@ -593,7 +593,9 @@
     transformations.harvest_kg(shipped_factors=) serves crop_production: the
     same join, refusals and warnings, its shipped layer, which outranks a
     stated mass.  Ethiopia's is ethiopia.crop_conversion_factors(by_code=False),
-    W2-W5.
+    W2-W5.  In it four 2021-22 unit names (codes 41, 42, 113 and 6) take the
+    factor shipped for their code under another name, as the table's Source says;
+    code 42's is about twice the households' own weights (GH #2134).
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables:

@@ -113,9 +113,10 @@ def test_sources_match_the_release_member_manifest():
     literals = [n.value for n in sorted(nodes, key=lambda n: (n.lineno, n.col_offset))]
     expected = [m.path if s.folder == "2008-15" else f"../../{s.folder}/Data/{m.path}"
                 for s in P.SOURCES for m in C.members(s).values()]
-    assert literals == expected + [P.COVER.path]
+    # The short-rains year answers (issue 2284) follow the cover member.
+    assert literals == expected + [P.COVER.path] + list(P.year_manifest())
     with pytest.raises(ValueError, match="sealed manifest"):
-        C.build_round_crop_production(tuple(expected[:-1]), P.COVER.path)
+        C.build_round_crop_production(tuple(expected[:-1]), P.COVER.path, P.year_manifest())
 
 
 def test_round_columns_follow_each_release():
@@ -352,16 +353,19 @@ def test_build_serves_short_rains_records_with_no_plot_elsewhere(monkeypatch):
     monkeypatch.setattr(country_module, "Country", _Country)
     monkeypatch.setattr(C, "SOURCES", (R2,))
     monkeypatch.setattr(C, "_round_frames", lambda *a: (frames, {"h1", "h2"}, frozenset()))
+    monkeypatch.setattr(C, "year_manifest", lambda: ())
+    monkeypatch.setattr(C, "read_season_years", lambda *a: {"h2": 2009})
     members = tuple(m.path for m in C.members(R2).values())
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", C.CropProductionBridgeWarning)
-        out = C.build_round_crop_production(members, C.COVER.path)
+        out = C.build_round_crop_production(members, C.COVER.path, ())
     f = out.reset_index()
     on_m9 = f[(f["i"] == "h2") & (f["plot_id"] == "M9")]
     assert len(on_m9) == 1
     r = on_m9.iloc[0]
     assert (r["t"], r["season"], r["production_obs"], r["Quantity"]) == (
         "2010-11", "short rains", "reported:4B:31", 12)
+    assert r["season_year"] == 2009
     assert not ((f["i"] == "h2") & (f["plot_id"] == "M9") & (f["season"] != "short rains")).any()
     assert out.attrs["crop_production_report"]["2010-11/1050"]["sections"]["4B"]["served"] == 2
 
@@ -387,12 +391,13 @@ def test_modern_rows_gain_season_and_the_short_rains():
                   month="ag4b_24_2", intercrop="ag4b_04", sold_qty="ag5b_02", sold_value="ag5b_03")
     out, report = C.modern_crop_production(df, "2019-20", 3885, s4b, s5b, colmap, names, LABELS)
     f = out.reset_index().set_index(["plot_id", "production_obs"])
+    assert str(out["season_year"].dtype) == "Int64" and out["season_year"].isna().all()  # issue 2284
     assert f.loc[("1", "reported:4A:11"), "season"] == "long rains"
     assert f.loc[("1", "reported:4A:11"), "SourceMember"] == "3885/AG_SEC_4A.dta+3885/AG_SEC_5A.dta"
     assert f.loc[("2", "reported:6A:71"), ["season", "SourceMember"]].tolist() == ["annual", "3885/AG_SEC_6A.dta"]
     assert f.loc[("Farm-level", "reported:5A:31"), "SourceMember"] == "3885/AG_SEC_5A.dta"
     pd.testing.assert_frame_equal(
-        out.xs("long rains", level="season", drop_level=True).iloc[:1].drop(columns="SourceMember"),
+        out.xs("long rains", level="season", drop_level=True).iloc[:1].drop(columns=["SourceMember", "season_year"]),
         df.iloc[:1].astype({c: t for c, t in C._DTYPES.items() if c in df}), check_index_type=False)
     short = f.loc[("1", "reported:4B:11")]
     assert (short["season"], short["Quantity"], short["Quantity_sold"], short["Derivation"]) == (

@@ -59,7 +59,7 @@ def _scores(errors):
     })
 
 
-def _paired(errors, by):
+def _paired(errors, by, *, method="hierarchy"):
     """Difference in scores, then sensitivity to omitting one evaluation group.
 
     Predictions are fixed. This is a descriptive sensitivity check, not a
@@ -68,11 +68,11 @@ def _paired(errors, by):
     common = errors.dropna().abs()
     groups = common.index.get_level_values(by)
     result = []
-    for other in common.columns.drop("hierarchy"):
-        pair = common[["hierarchy", other]]
+    for other in common.columns.drop(method):
+        pair = common[[method, other]]
 
         def difference(rows):
-            return rows.hierarchy.median() - rows[other].median()
+            return rows[method].median() - rows[other].median()
 
         gaps = [difference(pair.loc[groups != g]) for g in groups.unique()]
         wins = [difference(pair.loc[groups == g]) for g in groups.unique()]
@@ -254,9 +254,11 @@ def _niger_markets():
     return _lots(raw, names)
 
 
-def _niger_fit(food, method):
+def _niger_fit(food, method, *, penalties=None, **joint):
     options = dict(country="Niger", currency="XOF", market="area", unit="kg")
     if method != "hierarchy":
+        if penalties is not None or joint:
+            raise ValueError("Extra settings require HCD")
         packages = [u for u in food.index.unique("u") if explicit_unit(u) is None]
         return ll.Metrology.capeau_dercon(food, scopes=dict.fromkeys(packages, method),
                                           **options)
@@ -265,8 +267,8 @@ def _niger_fit(food, method):
     grid = [(None, None), ((.5, None), None), (.5, None), (.05, None), (5., None),
             (.5, (1., None, None)), (.5, (1., 2., 4.)), (.05, .05)]
     return ll.Metrology.hierarchical_capeau_dercon(
-        food, hierarchy=["Region"], penalties=grid, folds=5,
-        criterion="metric_prices", loss="medae", **options)
+        food, hierarchy=["Region"], penalties=grid if penalties is None else penalties, folds=5,
+        criterion="metric_prices", loss="medae", **options, **joint)
 
 
 def _tiya_predictions(food):

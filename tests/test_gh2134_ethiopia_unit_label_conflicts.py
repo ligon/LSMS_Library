@@ -2,10 +2,11 @@
 
 Section 9 (``s9q05b``) and the shipped factor file (``unit_cd``) share 62 codes.
 Seven of them name different units, and ``_clean_unit_label`` folds none of the
-seven, so their harvests take no shipped factor.  The labels are pinned as the two
-files write them; what the library does with them is tested separately.  Which of
-the pairs the printed unit cards bear on is in ``Ethiopia/_/CONTENTS.org``; folding any of
-them changes served kilograms and is the maintainer's decision.
+seven.  Harvests in four of them (41, 42, 113 and 6) take the shipped factor of
+their code in ``harvest_kg`` (@ligon ruling 28, 2026-12-22), and keep section 9's
+name in ``u``; 43, 172 and 5 take none.  The labels are pinned as the two files
+write them; what the library does with them is tested separately.  The evidence
+is in ``Ethiopia/_/CONTENTS.org``.
 """
 from __future__ import annotations
 
@@ -38,6 +39,8 @@ CONFLICTS = {
 }
 #: Section 9 lines with a positive quantity, by conflicting code.
 LINES = {5: 1, 6: 2, 41: 63, 42: 270, 43: 36, 113: 28, 172: 18}
+#: The codes whose harvests take the factor of their code (ruling 28).
+RULED = {41, 42, 113, 6}
 
 
 @pytest.fixture(scope='module')
@@ -120,31 +123,72 @@ def test_how_many_harvest_lines_the_conflict_touches():
     assert {c: int((codes == c).sum()) for c in CONFLICTS} == LINES
 
 
-@pytest.mark.requires_s3
-def test_a_conflicting_name_takes_no_shipped_factor(ethiopia):
-    """A crop the factor file weighs, once under each file's name for the unit."""
+def factor_table(ethiopia, **kw):
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='.*DISAGREE on.*')
-        table = ethiopia.crop_conversion_factors(waves='2021-22')
+        return ethiopia.crop_conversion_factors(**kw)
+
+
+def cleaned_names(ethiopia):
+    return {c: tuple(ethiopia._clean_unit_label(pd.Series(names, dtype='string')))
+            for c, names in CONFLICTS.items()}
+
+
+def test_the_names_that_take_a_factor_are_section_9s(ethiopia):
+    names = cleaned_names(ethiopia)
+    assert ethiopia.CROP_CF_HARVEST_NAMES == {'2021-22': {c: names[c][0] for c in RULED}}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('kw', [{}, {'by_code': False}, {'region': True}],
+                         ids=['default', 'by_label', 'by_region'])
+def test_each_ruled_name_carries_every_factor_of_its_code(ethiopia, kw):
+    """Same crops, same regions, same kilograms; 43 and 172 stay without."""
+    table = factor_table(ethiopia, waves='2021-22', **kw).reset_index('u')
+    for code, (harvest, factor) in cleaned_names(ethiopia).items():
+        mine, theirs = (table[table['u'].eq(u)] for u in (harvest, factor))
+        if code not in RULED:
+            assert mine.empty, code
+            continue
+        assert len(theirs), code
+        pd.testing.assert_series_equal(mine['KgFactor'].sort_index(), theirs['KgFactor'].sort_index())
+        assert set(mine['Source']) == {f'WB Crop_CF Wave 5, unit code {code} ({factor})'}
+        assert set(theirs['Source']) == {'WB Crop_CF Wave 5'}
+
+
+@pytest.mark.requires_s3
+def test_no_other_wave_gains_a_name(ethiopia, monkeypatch):
+    """In 2013-14 Zelela and Bunch are two units, each with its own factors."""
+    others = [t for t in ethiopia.CROP_CF_FILES if t != '2021-22']
+    served = factor_table(ethiopia, waves=others)
+    assert not served['Source'].str.contains('unit code').any()
+    monkeypatch.setattr(ethiopia, 'CROP_CF_HARVEST_NAMES', {})
+    pd.testing.assert_frame_equal(served, factor_table(ethiopia, waves=others))
+
+
+@pytest.mark.requires_s3
+def test_a_harvest_takes_the_factor_of_its_code_only_where_ruled(ethiopia):
+    """A crop the factor file weighs, once under each file's name for the unit."""
+    table = factor_table(ethiopia, waves='2021-22')
     keys = table.index.to_frame(index=False)
-    clean = ethiopia._clean_unit_label
-    cleaned = {c: tuple(clean(pd.Series(names, dtype='string'))) for c, names in CONFLICTS.items()}
-    weighed = {c: names for c, names in cleaned.items() if names[1] in set(keys['u'])}
-    assert set(weighed) == set(CONFLICTS) - {5}         # the file weighs no crop in code 5
     rows = []
-    for harvest_name, factor_name in weighed.values():
-        k = keys[keys['u'].eq(factor_name)].iloc[0]
-        rows += [dict(k, u=u, side=side) for side, u in
-                 (('harvest', harvest_name), ('factor', factor_name))]
+    for code, (harvest, factor) in cleaned_names(ethiopia).items():
+        k = keys[keys['u'].eq(factor)]
+        assert k.empty == (code == 5), code             # the file weighs no crop in code 5
+        rows += [dict(k.iloc[0], u=u, side=side, code=code) for side, u in
+                 (('harvest', harvest), ('factor', factor)) if len(k)]
     cp = pd.DataFrame(rows)
     cp['i'], cp['plot_id'], cp['Quantity'] = [str(n) for n in range(len(cp))], '1', 2.0
     cp = cp.set_index(['t', 'i', 'plot_id', 'j', 'u'])
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         out = harvest_kg_factors(cp, shipped_factors=table)
-    shipped = pd.Series(out['kg_shipped'].notna().to_numpy(), index=cp['side'].to_numpy())
-    assert shipped['factor'].all()
-    assert not shipped['harvest'].any()
+    assert list(out.index.get_level_values('u')) == list(cp.index.get_level_values('u'))
+    kg = pd.Series(out['kg_shipped'].to_numpy(),
+                   index=pd.MultiIndex.from_frame(cp[['code', 'side']])).unstack()
+    assert kg['factor'].notna().all()
+    assert set(kg.index[kg['harvest'].notna()]) == RULED
+    assert (kg['harvest'].dropna() == kg['factor'][kg['harvest'].notna()]).all()
 
 
 @pytest.mark.requires_s3

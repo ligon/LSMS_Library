@@ -145,6 +145,10 @@ The last two rounds use different price instruments.
 
 ## Niger — market weights and prices
 
+The [producer-sale comparison](metrology_sales.md) repeats this check
+on a common sample that excludes reconstructed bills. It also tests what
+the later round adds to estimates for earlier markets.
+
 In the 2018–19 and 2021–22 EHCVM household panel, the ratio of
 expenditure to quantity is the last purchase unit value when the unit
 and size match the consumption report. We keep the native unit and omit
