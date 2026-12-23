@@ -466,8 +466,11 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     # borrowed from another code through the shared label (41 cabbage, 6
     # spinach, 1 kale; local containers): shipped 62,727 -> 64,492, none
     # 15,887 -> 14,122.  `by_code=False` reproduces the old numbers.
-    assert a["shipped"] == 64_492 and a["shipped_matched"] == 64_492
-    assert a["metric"] == 7_823 and a["none"] == 14_122
+    # 2026-12-23, GH #2134 ruling 28: 342 harvests of 2021-22 in unit codes 41, 42,
+    # 113 and 6 take the factor of their code (57 / 262 / 21 / 2), from `none`:
+    # shipped 64,492 -> 64,834, none 14,122 -> 13,780, +41,655.05 kg.
+    assert a["shipped"] == 64_834 and a["shipped_matched"] == 64_834
+    assert a["metric"] == 7_823 and a["none"] == 13_780
     # Ethiopia's crop units are ALL read off a label, never guessed.  Pinned
     # as its own assertion rather than folded into the counts above: if the
     # price-ratio inference ever starts serving this country, that is a fact
@@ -490,8 +493,9 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     assert float(bt["2011-12"]) == pytest.approx(653_911.344)
     assert float(bt.sum()) == pytest.approx(8_801_469.85362, rel=1e-9)
     # GH #2133: +14,227.82 kg gained, -1,467.65 kg lost (12,698,589.67 before).
-    assert float(at.sum()) == pytest.approx(12_711_600.186447, rel=1e-9)
-    assert float(at.sum()) / float(bt.sum()) == pytest.approx(1.4443, abs=1e-4)
+    # GH #2134: +41,655.05 kg, all 2021-22 (12,711,600.186447 before).
+    assert float(at.sum()) == pytest.approx(12_753_255.239429, rel=1e-9)
+    assert float(at.sum()) / float(bt.sum()) == pytest.approx(1.4490, abs=1e-4)
 
     # The declaration switched OFF reproduces every pre-#931 number, so the
     # move above is the declared layer and nothing else.
@@ -500,14 +504,14 @@ def test_ethiopia_harvest_kg_before_and_after_the_shipped_table(ethiopia):
     ob, oa = (blind_b.attrs["kg_factor_sources"],
               blind_a.attrs["kg_factor_sources"])
     assert ob["metric"] == 26_565 and ob["none"] == 59_872
-    assert oa["metric"] == 7_770 and oa["none"] == 14_175   # 15,940 before GH #2133
+    assert oa["metric"] == 7_770 and oa["none"] == 13_833   # 15,940 before GH #2133, 14,175 before GH #2134
     assert ob["declared"] == oa["declared"] == 0
     # +3.331 kg each since the grams ruling of 2026-12-21 (1,906,309.52262 and
     # 12,700,646.855447 before it).
     assert float(blind_b["Harvest_kg"].sum()) == pytest.approx(
         1_906_312.85362, rel=1e-9)      # 1,906,062.50962 before GH #1959
     assert float(blind_a["Harvest_kg"].sum()) == pytest.approx(
-        12_700_650.186447, rel=1e-9)   # 12,687,639.67 before GH #2133, 12,700,399.842447 before GH #1959
+        12_742_305.239429, rel=1e-9)   # 12,687,639.67 before GH #2133, 12,700,399.842447 before GH #1959, 12,700,650.186447 before GH #2134
     assert float(blind_a["Harvest_kg"].sum()) > 6 * float(
         blind_b["Harvest_kg"].sum())
 
@@ -592,8 +596,9 @@ def test_shipped_quintal_matches_the_external_answer_key(ethiopia):
     newly = (fa["kg_shipped"].notna() & fa["kg_metric"].isna()
              & fa["kg_inferred"].isna())
     # 30,001 before GH #1461; 30,006 before GH #2133 (+1,813 kale and spinach
-    # Esir rows, -48 rows that borrowed another code's factor).
-    assert int(newly.sum()) == 31_771
+    # Esir rows, -48 rows that borrowed another code's factor); 31,771 before
+    # GH #2134 (+342).
+    assert int(newly.sum()) == 32_113
     assert "Quintal" not in set(u[newly])
     overlap = fa["kg_shipped"].notna() & fa["kg_inferred"].notna()
     assert set(pd.Series(u[overlap]).unique()) == {"Kg", "Gram", "Quintal"}
