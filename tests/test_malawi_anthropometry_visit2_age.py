@@ -1,0 +1,105 @@
+"""Malawi 2013-14 and 2016-17 anthropometry: the Visit 2 age where Visit 1 has none (GH #2023).
+
+``Age_months`` is years x 12, or the months where years are blank.  Without a Visit 1 age
+the same rule reads Visit 2.  Malawi/_/CONTENTS.org, 2026-12-23.
+"""
+import ast
+from pathlib import Path
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import Country, local_tools
+from lsms_library.paths import countries_root
+
+MALAWI = Path(__file__).resolve().parents[1] / 'lsms_library/countries/Malawi'
+sys.path.insert(0, str(MALAWI / '_'))
+import malawi as mw  # noqa: E402
+
+NONE = float('nan')
+VISIT2 = ('hh_b06_3a', 'hh_b06_3b')
+# roster file, Module V file, household, person in Module V, person in the served table
+PANEL = {'2013-14': ('HH_MOD_B_13.dta', 'HH_MOD_V_13.dta', 'y2_hhid', 'PID', 'hh_b01'),
+         '2016-17': ('Panel/hh_mod_b_16.dta', 'Panel/hh_mod_v_16.dta', 'y3_hhid', 'id_code',
+                     'id_code')}
+
+
+def _ages(roster, **kwargs):
+    health = roster[['h', 'p']].assign(hh_v08=10.0, hh_v09=80.0)
+    block = mw._anthropometry_block(
+        health, roster, t='2016-17', hh_id_health='h', pid_health='p',
+        hh_id_roster='h', pid_roster='p', **kwargs)
+    return block['Age_months'].to_numpy(float)
+
+
+@pytest.fixture
+def roster():
+    return pd.DataFrame({
+        'h': 'a', 'p': range(1, 8), 'hh_b03': 'MALE',
+        # Both visits; Visit 1 months only; Visit 2 only: with months, without, a baby,
+        # months only; neither visit.
+        'hh_b05a': [2, NONE, NONE, NONE, NONE, NONE, NONE],
+        'hh_b05b': [7, 5, NONE, NONE, NONE, NONE, NONE],
+        'hh_b06_3a': [3, 1, 4, 7, 0, NONE, NONE],
+        'hh_b06_3b': [1, 2, 3, NONE, 8, 9, NONE],
+        'hh_b06a': 5, 'hh_b06b': 2010})
+
+
+def test_visit_2_is_read_only_without_a_visit_1_age(roster):
+    np.testing.assert_array_equal(_ages(roster, age_visit2=VISIT2), [24, 5, 48, 84, 0, 9, NONE])
+    np.testing.assert_array_equal(_ages(roster), [24, 5] + [NONE] * 5)
+
+
+@pytest.mark.parametrize('column', VISIT2)
+def test_an_absent_or_empty_visit_2_column_stops_the_build(roster, column):
+    with pytest.raises(KeyError, match=column):
+        _ages(roster.drop(columns=column), age_visit2=VISIT2)
+    with pytest.raises(ValueError, match=f'no values read.*{column}'):
+        _ages(roster.assign(**{column: NONE}), age_visit2=VISIT2)
+
+
+def test_only_the_halves_that_ask_twice_name_the_visit_2_columns():
+    found = {}
+    for wave in ('2010-11', '2013-14', '2016-17', '2019-20'):
+        tree = ast.parse((MALAWI / wave / '_/anthropometry.py').read_text(encoding='utf-8'))
+        found[wave] = [
+            next((ast.literal_eval(k.value) for k in call.keywords if k.arg == 'age_visit2'), None)
+            for call in ast.walk(tree) if isinstance(call, ast.Call)
+            and getattr(call.func, 'id', None) == '_anthropometry_block']
+    assert found == {'2010-11': [None], '2013-14': [VISIT2], '2016-17': [None, VISIT2],
+                     '2019-20': [None, None]}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave, blank_ages, babies', [('2013-14', 10, 3), ('2016-17', 157, 21)])
+def test_every_measured_person_has_an_age(wave, blank_ages, babies):
+    """The released files.  A failure must not print a household id."""
+    file, health, household, person, line = PANEL[wave]
+    data = countries_root() / 'Malawi' / wave / 'Data'
+    raw, measured = (local_tools.get_dataframe(str(data / f), convert_categoricals=False)
+                     for f in (file, health))
+    measured = measured[measured['hh_v08'].notna() | measured['hh_v09'].notna()]
+    country = Country('Malawi')
+    served = country.anthropometry(waves=[wave]).reset_index()
+    ids = country.updated_ids.get(wave, {})
+    raw['i'] = raw[household].map(local_tools.format_id).map(lambda i: ids.get(i, i))
+    raw['pid'] = raw[line].map(local_tools.format_id)
+    raw = raw.merge(measured[[household, person]], on=[household, person], validate='one_to_one')
+    both = raw.merge(served, on=['i', 'pid'], how='left', validate='one_to_one', indicator=True)
+    known = bool((both['_merge'] == 'both').all())
+    assert known, 'a measured panel person is missing from the served table'
+    blank = both['hh_b05a'].isna()
+    counts = int(blank.sum()), int(served['Age_months'].isna().sum())
+    assert counts == (blank_ages, 0)
+    age = both['Age_months'].astype(float)
+    kept = int((age != both['hh_b05a'] * 12)[~blank].sum())
+    assert kept == 0, 'a Visit 1 age changed'
+    wrong = int((age != both['hh_b06_3a'] * 12)[blank].sum())
+    assert wrong == 0, 'a blank age is not the Visit 2 answer'
+    zero = int((age[blank] == 0).sum())
+    assert zero == babies
+    # Measured at Visit 2 (Panel B) or in one combined visit: never Panel A with two visits.
+    visits = set(both.loc[blank, 'interview_status'].astype(int))
+    assert visits <= {2, 3, 4}
