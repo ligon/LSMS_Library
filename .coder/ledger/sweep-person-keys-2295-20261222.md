@@ -45,9 +45,10 @@ The 86 members on whom `numind` differs from `membres__id` are Côte d'Ivoire **
 | Togo | 2021-22 | individual_education / people_last7days | 28,815 / 28,815 | all | same |
 | Cambodia | 2019-20 | individual_education | 1,973 | 1,450, **falsely** (§6) | not fixed |
 
-Togo's two unmatched people are members 11 and 12 of one household, in both files and not in `s01`.
-Cambodia is 73% cold; the 52% of the issue is 1,450 of 2,796, a cache that still held the module's 823
-"no such child" lines.
+Togo's two unmatched people are members 11 and 12 of one household, in both files and not in `s01`. Its education
+file has 27,482 lines: 27,480 roster members and these two. One roster member has no `educ_hi`, so 27,481 are served.
+Cambodia is 73% cold. The issue's 52% is probably a cache that still held the module's 823 "no such child" lines
+(1,450 of 2,796 is 52%); inferred from the arithmetic, the cache was not examined.
 
 ## §5 What moved
 - Base and head cold, separate roots: 70 tables of the three countries, 65 frame-equal, 5 moved.
@@ -55,7 +56,9 @@ Cambodia is 73% cold; the 52% of the issue is 1,450 of 2,796, a cache that still
   is equal once `pid` is mapped back.
 - Hashes: 71 of 572 country tables and 71 of 2,398 wave tables (Malawi 26, Côte d'Ivoire 22, Togo 23, one
   wave each); 0 of 47 build fingerprints; 0 of 38 framework-import fingerprints.
-- Tests: `tests/test_gh2295_person_keys.py`, 10 pass. With the five source files reverted all 10 fail.
+- Tests: `tests/test_gh2295_person_keys.py`, 10 pass. With the five source files reverted all 10 fail. The five
+  data-free ones pass on an empty data root and fetch no file.
+- 101 test files naming the three countries, at 7ccf21d6e: 5,456 passed, 95 skipped, 4 xfailed.
 
 ## §6 Left for the maintainer
 
@@ -85,7 +88,7 @@ Côte d'Ivoire 1985-89: 9 education rows with no roster member (table above).
 
 ## §7 Merge check
 `git merge-tree --write-tree <branch> HEAD`, no conflict against the seven sweep branches of the common brief,
-PR #2296's included.
+PR #2296's included, nor against development 6b872f074.
 
 ## §8 Draft PR body
 > Serve the roster's person key in Malawi 2013-14, Côte d'Ivoire 2018-19 and Togo 2018
@@ -109,10 +112,10 @@ PR #2296's included.
 > on every linked person in Côte d'Ivoire and Togo, and in Malawi the two person numbers in the files give the same link.
 >
 > Only `pid` moves. Cold builds, base against head: the other 65 tables of the three countries are equal, and so are
-> the other columns and waves of these five. Anyone holding the old `pid` values must rebuild. The caches of the
-> three waves rebuild once.
+> the other columns and waves of these five. Every country-level cache of the three countries rebuilds once, and the
+> wave caches of the three waves.
 >
-> The Cambodia cell named in the issue is a different defect (the table reads the children who live elsewhere) and has
-> its own issue. A corpus-wide overlap test is not included.
+> The Cambodia cell named in the issue is a different defect (the table reads the children who live elsewhere) and is
+> drafted as its own issue, to be filed with this PR. A corpus-wide overlap test is not included.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)

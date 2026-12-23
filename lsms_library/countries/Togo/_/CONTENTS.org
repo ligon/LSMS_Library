@@ -2004,4 +2004,6 @@ all 27,480 roster members link one to one, with sex, and age or birth year, agre
 lines in =s04_me_tgo2018= (they did no work) and in =ehcvm_individu_tgo2018= (=resid= 0, no sex, no
 age), but =s01_me_tgo2018= lists that household as 1 to 10 and 13.  They are served, and match no
 roster member in either table.  Everyone else matches; only =pid= moves.
+=individual_education= serves 27,481 of the file's 27,482 lines: one roster member has no =educ_hi=, so
+the row is empty and is not served, as before.
 Pinned by =tests/test_gh2295_person_keys.py=.
