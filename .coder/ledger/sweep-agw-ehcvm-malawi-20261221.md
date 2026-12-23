@@ -21,6 +21,7 @@ built.  Nothing is running.
    older tree-sale passage ("The baseline TREE value mask is only 999999: the recorded 999998
    tree value ... not newly masked", line 2297 at `dec18ef52`; `data_scheme.yml` repeats it),
    and make sure the 2014-15 s2d text does not contradict whichever is in force.
+   **Settled by the coordinator (2026-12-22): #2161 is in force** (`missing_codes.yml` decodes `s3bq14` 999,998; `CONTENTS.org:6112-6117` at `dec18ef52` overrides the earlier "Do not infer a 999998 mask" and `tree-sale-window` assumptions); `CONTENTS.org:2297` is stale, correct it in the R1 commit (prose, no hash cost; the `data_scheme.yml:242` comment repeats it, and that file is hashed, Mali only, whose tables all move anyway).
 2. **Build rulings 1-3 plus R1, one commit each** (issue 2214), in this order: ruling 1
    (`Purchased` True on the 3 positive unanswered pairs); ruling 2 (move the existing codes
    to tier B: served frame identical); R1 (add 999,998: exactly one cell changes, plus the new
