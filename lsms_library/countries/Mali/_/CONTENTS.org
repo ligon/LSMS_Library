@@ -6664,7 +6664,8 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   survey's (=EHCVM=), 4,148 do not say (Kayes, Mopti, Tombouctou, Kidal, Bamako).
 - *Kidal repeats Gao.*  98.6% of Kidal's urban IHPC rows and 99.0% of its rural ones have a Gao row
   with the same date, item, unit, reading and price; no other pair of regions with a known source
-  passes about 21%.  The file does not say why.  Do not count the two as independent.
+  passes about 21%.  The two have the same number of IHPC rows, urban
+  and rural.  The file does not say why.  Do not count the two as independent.
 - *Prices.*  50 to 40,000,000 FCFA, none blank, zero or a missing-value code.  Site Q names 7 rows, a
   water connection fee recorded in kilograms.  It cannot see the =Gramme= rows, which set their
   own scale.

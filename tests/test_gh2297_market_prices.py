@@ -154,7 +154,7 @@ class TestDelivered:
         path = str(countries_root() / 'Mali' / '2021-22' / 'Data' / 's07b_me_mli2021.dta')
         food = get_dataframe(path), get_dataframe(path, convert_categoricals=False)
         org = str(countries_root() / 'Mali' / '_' / 'categorical_mapping.org')
-        foods = df_from_orgfile(org, name='harmonize_food').set_index('Code')['Preferred Label']
+        foods = df_from_orgfile(org, name='harmonize_food').set_index('Code')['Preferred Label'].to_dict()
         for var, theirs, table, last, served_as in (
                 ('produitID', 's07bq01', wave_module.PRIX_FOOD_SPELLINGS, (1, 165), foods.get),
                 ('unite', 's07bq03b', wave_module.PRIX_UNIT_SPELLINGS, (100, 999), str)):

@@ -1,0 +1,93 @@
+# Prior-Art Ledger — 2297 market_prices, Mali 2021-22
+
+**Search tier used:** ripgrep + git (GitNexus not used).
+**Base:** `1ab8d3a92`.
+
+## §1 Task, restated
+
+Serve `ehcvm_prix_mli2021.dta` as a new registered table `market_prices`, one row per
+recorded price, at the region x milieu geography the file has. The maintainer ruled a table of
+its own, Mali first. The shape must take Burkina Faso 2021-22 later. Burkina is not wired here.
+
+## §2 Existing machinery
+
+| symbol | path | what it does | decision |
+|---|---|---|---|
+| `community_prices` | `lsms_library/data_info.yml`, Mali `_/data_scheme.yml` | community questionnaire prices, `(t, v, j, u, variety, visit, obs)` | not used; see §3 |
+| `row:<source-fingerprint>:<ordinal>` | `data_info.yml` Single Index (`production_obs`) | constructed source-row coordinate | reuse as `price_obs` |
+| `source_fingerprint` | `local_tools.py` | source name and sidecar SHA256 | reuse |
+| `harmonize_food`, `u` | Mali `_/categorical_mapping.org` | food and unit labels | reuse, unedited |
+| `crop_disposition` hook | Mali `2021-22/_/mapping.py` | YAML declares the file, hook reads it labelled and coded | same pattern |
+| Site Q | `quantity_audit._SCREENED_COLUMNS` | reports implausible values | extend with `market_prices.Price` |
+
+## §3 Definitions and conventions in force
+
+- **Why this is not `community_prices`.** That table holds what a community questionnaire
+  records in a sampled cluster, and it joins households on `v`. This file records prices taken at
+  sales points on a monthly calendar. 107,377 of its rows are extracts of the national
+  consumer price index. It names no cluster and no market, and it prices non-food goods, services and
+  rent. Putting it in `community_prices` would need an invented `v`. This agrees with the
+  ruling that it gets its own table.
+- Mali `CONTENTS.org`, "2021-22 availability remains unresolved at cluster grain" (GH #821): the
+  file "cannot supply this cluster-price contract without a separate design". This is that design,
+  and #821's `unsure` verdict is untouched.
+- Mali `CONTENTS.org`, GH #1453: community units are respelled and not folded. The food tables do
+  fold bone-in and boneless meat to `Kg`. The brief says to follow the food tables, so `u` folds
+  and `SourceUnit` keeps the difference (§6).
+- Burkina `CONTENTS.org`, "PRICE vs FOCUS instruments" and the catalog 6277 note: its price file is
+  a separate collection too, held in `Data/Cross_Section/`.
+
+## §4 Invariants
+
+- No `i`, no `v`. `map_index` renames `j` to `i` on such a frame. The Country path renames it
+  back (`_normalize_dataframe_index`); a `Country[wave]` read does not. A fix in
+  `Wave.__getattr__` was written, measured and taken out: it moves 575 of 575 table hashes.
+- Mali's Makefile is digest-pinned (`Independent Wave Leaves`), so the table takes the YAML path.
+- Year, month and week are integers, not calendar columns (`CALENDAR_TABLES` is unchanged).
+- Privacy: the hook accepts exactly the twelve known columns. The error counts an extra column and does
+  not name it.
+
+## §5 The index, from the data
+
+| key | rows on a repeated key | repeated keys |
+|---|---|---|
+| region, milieu, year, month, week, product, variety, unit, reading, source | 935 | 422 (383 with different prices) |
+| the same without source, or without year | 935 | 422 |
+| the same with the served `j` and `u` for the native codes | 14,526 | 6,858 |
+| `(t, Region, Rural, j, u)` | 175,111 | |
+| `(t, Region, Rural, j, u, price_obs)` | 0 | 0 |
+
+915 of the 935 are rent and 20 are watches. 49 rows are exact copies of an earlier row. All are kept.
+
+So no recorded key is unique, and the index needs a coordinate. Once it has one, the other
+fields need not be levels, and leaving them as columns lets a blank stay blank:
+`PriceSource` is blank on 4,148 Mali rows.
+
+**Burkina's fit** (profiled without its interviewer column; not wired). 214,270 rows, each
+with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
+
+- The period is blank on 84,608 rows and mixes weeks and fortnights; the market code is blank on
+  the same rows. Neither could be an index level without a sentinel. They become optional columns, with
+  province and commune.
+- `price_obs` becomes `row:<fingerprint>:<n>/slot:<1-3>`, one row per populated slot.
+- Its unit is blank on 129,662 rows, so `u` needs the `Unknown` sentinel.
+- What its weight slots measure is not established. They must not go into `Quantity` until it is.
+
+## §6 Open questions for the human
+
+1. **Recorded `Gramme`.** 82,814 rows say 1 gram at about a kilogram's price. Built: as recorded and
+   disclosed. Alternative: a registered derivation serving kilograms. It would rest on price
+   comparisons for 37 of the 79 foods and would assume the rest.
+2. **Unit folding.** Built: `u` as `food_acquired`. Alternative: as `community_prices` (#1453),
+   bone-in and boneless apart in `u`.
+3. **Collection date.** Built: columns. Alternative: `Year` and `Month` as index levels, which are
+   never blank in Mali or Burkina.
+4. **`Country[wave]` names the items `i`.** Built: documented. Alternative: the four-line fix,
+   bundled with the next change that rebuilds everything.
+5. **All products.** Built: food, goods, services and rent together, told apart by
+   `SourceProductCode`. Alternative: food only.
+
+---
+### Phase 3 — verification
+
+@@PHASE3@@
