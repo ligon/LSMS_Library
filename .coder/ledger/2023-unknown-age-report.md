@@ -40,9 +40,11 @@ After the review of #2330 (2026-12-23):
   Nigeria's `CONTENTS.org`.
 - From the review, not repeated here: in Malawi 2016-17, 934 people have a blank `hh_b05a`, 847 of them flagged as current members and 5 as left for good;
   all 165 unserved households have a current member; all 934 have a birth month and year. In Liberia the 471 counted are "don't know" (999).
-- An age and no sex: 1,302 people in 8 countries, 1,264 in EthiopiaRHS. NOSEX_RESULT
+- An age and no sex: 1,302 people in 8 countries, 1,264 in EthiopiaRHS. Counted again on the served rosters: the same, and 5 of their households are
+  not served and have nobody without an age (EthiopiaRHS 3, Kazakhstan 1, Nigeria 1).
 - A count that could not run used to warn from inside the build and be silent under the lever. It is now carried to
   `report_unknown_ages`, which warns, or raises under `LSMS_AGE_STRICT=1`. Its text gives the error's class only, because a message can quote a household id.
+- At `e85e255de`: 0 hashes move (575 / 2,411 / 48 / 38); 866 tests pass; nine new mutants, the review's four survivors among them, each fail a test.
 
 ## §5 Pull request body
 
@@ -76,6 +78,6 @@ No served count changes. In all 35 countries that can be built, 674,572 rows, th
 
 **Cost:** no cached table rebuilds (0 of 575 country tables, 0 of 2,411 wave tables).
 
-**Tests:** `tests/test_gh2023_unknown_age_members.py`. MUTANT_RESULT
+**Tests:** `tests/test_gh2023_unknown_age_members.py`. They fail if the count is removed or made before the residence filter, if a failed count is silent or passes the strict setting, if the warning names a household, if `Feature()` or `market=` loses the report, or if the audit harness treats a failed count as expected.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
