@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import calendar
 import importlib.util
 from pathlib import Path
 import numbers
@@ -178,3 +179,56 @@ def interview_date(df):
     from _malawi_interview_dates import parsed_interview_dates
 
     return parsed_interview_dates(df, '2016-17', panel_visit=True, sentinels=('##N/A##',))
+
+
+# --- household_roster: an age for the people first asked at Visit 2 ---------
+
+_MONTHS = {name.upper(): number for number, name in enumerate(calendar.month_name) if name}
+
+
+def _birth_month(value):
+    """Month of birth, 1 to 12, from its label or code; None if not recorded."""
+    if pd.isna(value):
+        return None
+    if isinstance(value, str):
+        try:
+            return _MONTHS[value.strip().upper()]
+        except KeyError:
+            raise ValueError(f'Malawi 2016-17 roster: unknown month label {value!r}') from None
+    return int(value) if value in range(1, 13) else None
+
+
+def _age_at_visit(month, year, visit):
+    """Completed years on the visit date, or NaN.
+
+    ``age_handler`` puts the unrecorded day of birth on the 15th.  A baby born in
+    the month of the visit is 0.  Without a usable month, year and visit date
+    there is no age: neither a nominal year nor the birth year alone is used.
+    """
+    month = _birth_month(month)
+    if month is None or pd.isna(year) or pd.isna(visit):
+        return np.nan
+    return np.floor(_tools.age_handler(m=month, y=year, interview_date=visit,
+                                       interview_year=visit.year))
+
+
+def household_roster(df):
+    """Fill a blank age from the birth date at Visit 2; never touch a stated one.
+
+    ``hh_b05a`` is the panel's Visit 1 age.  It is blank for everyone in a
+    combined-visit household and for people added at Visit 2.  Visit 2 asked the
+    age again (``hh_b06_3a``), which this wave does not serve; CONTENTS.org,
+    2026-12-23, compares the two.
+    """
+    helpers = ['_birth_month', '_birth_year', '_visit2']
+    # A misspelled variable in a two-file block arrives as a column of NaN.
+    empty = [c for c in helpers if c not in df or df[c].isna().all()]
+    if empty:
+        raise ValueError(f'Malawi 2016-17 roster: no values read for {empty}')
+    text = df['_visit2'].astype('string').str.strip()
+    visit = pd.to_datetime(text.mask(text.isin(['', '##N/A##'])), format='%Y-%m-%d')
+    blank = df['Age'].isna().to_numpy()
+    df.loc[blank, 'Age'] = [
+        _age_at_visit(*person) for person in zip(
+            df.loc[blank, '_birth_month'], df.loc[blank, '_birth_year'], visit[blank])]
+    return df.drop(columns=helpers)
