@@ -59,14 +59,8 @@ MANIFEST = [
     ('Ethiopia', '2013-14/Data/sect10_hh_w2.dta', 'hh_s10q01', {99: 5}),
     ('Ethiopia', '2011-12/Data/sect3_hh_w1.dta', 'hh_s3q22', {97: 3}),
     ('Ethiopia', '2015-16/Data/sect3_hh_w3.dta', 'hh_s3q22', {99: 1}),
-    ('Ethiopia', '2011-12/Data/sect4_hh_w1.dta', 'hh_s4q04', {98: 1}),
-    ('Ethiopia', '2011-12/Data/sect4_hh_w1.dta', 'hh_s4q05', {98: 3}),
-    ('Ethiopia', '2011-12/Data/sect4_hh_w1.dta', 'hh_s4q07', {98: 1}),
     ('Ethiopia', '2013-14/Data/sect4_hh_w2.dta', 'hh_s4q05', {99: 2}),
-    ('Ethiopia', '2013-14/Data/sect4_hh_w2.dta', 'hh_s4q07', {98: 4}),
-    ('Ethiopia', '2015-16/Data/sect4_hh_w3.dta', 'hh_s4q04', {98: 1}),
     ('Ethiopia', '2015-16/Data/sect4_hh_w3.dta', 'hh_s4q05', {99: 1}),
-    ('Ethiopia', '2015-16/Data/sect4_hh_w3.dta', 'hh_s4q07', {98: 4}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta', 'as02cq05a', {999: 35}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta', 'as02cq08a', {999: 19}),
     ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta', 'AS02CQ05A', {999: 8}),
@@ -522,6 +516,14 @@ SERVED_AS_RECORDED = [
     ('Uganda', '2018-19/Data/GSEC15B.dta', 'CEB07', 999, 1),
     ('Uganda', '2019-20/Data/HH/gsec15b.dta', 'CEB07', 999, 1),
     ('Nigeria', '2010-11/Data/sect82_plantingw1.csv', 's8q4', 999, 1),
+    # Ethiopia hours worked, 98 in every hours field (C/K, 2026-12-22): 14
+    # hours times 7 days, heaping with the other multiples of 7.
+    ('Ethiopia', '2011-12/Data/sect4_hh_w1.dta', 'hh_s4q04', 98, 1),
+    ('Ethiopia', '2011-12/Data/sect4_hh_w1.dta', 'hh_s4q05', 98, 3),
+    ('Ethiopia', '2011-12/Data/sect4_hh_w1.dta', 'hh_s4q07', 98, 1),
+    ('Ethiopia', '2013-14/Data/sect4_hh_w2.dta', 'hh_s4q07', 98, 4),
+    ('Ethiopia', '2015-16/Data/sect4_hh_w3.dta', 'hh_s4q04', 98, 1),
+    ('Ethiopia', '2015-16/Data/sect4_hh_w3.dta', 'hh_s4q07', 98, 4),
 ]
 
 
