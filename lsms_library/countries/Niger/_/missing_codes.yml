@@ -505,7 +505,9 @@ decisions:
   # ECVMA asset age (years of possession of the newest piece): 99 is missing
   # in both waves (maintainer ruling 2026-12-22 on the asset ages of the
   # #1983 queue: check each, decode 99 where it is a code).  98 (2011-12, one
-  # simple bed) is not decided.  CONTENTS.org, 2026-12-21 entry.
+  # simple bed) was left undecided then; the C/K ruling of 2026-12-22 decodes
+  # it as unknown (the instrument's printed don't-know code, an isolated
+  # maximum).  CONTENTS.org, 2026-12-21 entry.
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta
     variable: ms07q04
     codes: [99]
@@ -522,6 +524,22 @@ decisions:
         locator: "Niger/2011-12/Documentation/ECVMA_Quest_MEN_P1_V10_ENG.pdf, Section 7 (7.04) 'How long have you been in possession of [ARTICLE]? (IF SEVERAL, CONSIDER THE AGE OF THE NEWEST)', YEARS; no code is printed"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta
+    variable: ms07q04
+    codes: [98]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (C/K): decode ms07q04 = 98 as unknown.  It reads as a code (an isolated maximum beside the decoded 99, and the instrument's printed don't-know code)"
+      - kind: field-maximum
+        locator: "98 is the field's maximum once 99 is decoded, on 1 cell: a simple bed (quantity 1, bought for 8,000 FCFA, worth 2,000), hid 15416.  The next value below is 60 (gap 38); no value from 61 to 97.  Simple beds: n = 1,918, p10 1, p50 5, p90 20, max 60"
+      - kind: impossible
+        locator: "98 years of possession in a household whose oldest member, the head, is 70"
+      - kind: questionnaire
+        locator: "Niger/2011-12/Documentation/ECVMA_Quest_MEN_P1_V10_ENG.pdf p.39, 7.04 'How long have you been in possession of [ARTICLE]? (IF SEVERAL, CONSIDER THE AGE OF THE NEWEST)', YEARS, no code printed; the same instrument's roster (p.6) prints '98 98 9998' for an unknown day, month and year of birth, and the enumerator manual (ECVMA_Manuel_Enqueteur_P1_V10.pdf p.20) says 'Si l'enquete ne connait pas le jour de sa naissance, il faut marquer 98 dans la case jour'.  This household's spouse has birth day and month 98 / 98"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages; C/K, 2026-12-22)"
   - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta
     variable: MS07Q04
     codes: [99]

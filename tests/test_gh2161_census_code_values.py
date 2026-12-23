@@ -147,6 +147,8 @@ MANIFEST = [
     # Asset ages, maintainer ruling 2026-12-22 ("check each, decode if code").
     ('Burkina_Faso', '2014/Data/emc2014_p1_biensdurables_27022015.dta', 'pm3', {99: 85}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta', 'ms07q04', {99: 25}),
+    # C/K, 2026-12-22: the simple bed's 98 years, as unknown.
+    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta', 'ms07q04', {98: 1}),
     ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta', 'MS07Q04', {99: 6}),
     ('Guatemala', '2000/Data/ECV17E14.DTA', 'p14a03', {99: 12}),
     ('Serbia', '2007/Data/m2_durables.dta', 's28', {99: 5}),
@@ -191,6 +193,7 @@ CONDITIONAL = [
 #: decision is ``missing``.  (country, file, variable, code)
 UNKNOWN_MEANING = {
     ('Niger', _AS2C_P1, 'as02cq05a', 998),
+    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta', 'ms07q04', 98),
 }
 
 # 999 readings served as recorded (item 10): (file, variable, held cells at

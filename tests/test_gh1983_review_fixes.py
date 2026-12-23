@@ -394,7 +394,8 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # same evening: 99, and 98 beside the owner code, in three files).
     # plus Niger as03bq05 98 (C/K, 2026-12-22).
     # plus Niger as02cq05a 998 for hid 15312 (C/K, 2026-12-22).
-    assert len(shipped) == 167
+    # plus Niger ms07q04 98 (C/K, 2026-12-22).
+    assert len(shipped) == 168
     for country, path, d in shipped:
         sidecar = path.with_name(path.name + '.dvc')
         assert path.exists() or sidecar.exists(), (country, d.file)

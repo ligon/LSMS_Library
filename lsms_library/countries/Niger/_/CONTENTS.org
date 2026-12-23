@@ -6320,6 +6320,7 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =grappe= = 2 | =community_prices.Quantity= | 2011-12 | 2 (3 source lines) |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q05= | 9,997 | =community_prices.Quantity= | 2014-15 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q03= | 99 | =assets.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q04= | 98, as unknown (C/K, 2026-12-22) | =assets.Age= | 2011-12 | 1 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta= | =MS07Q03= | 99 | =assets.Quantity= | 2014-15 | 2 |
 
 - The =cells= column is the census row's served cells, repeated beside each
@@ -6356,6 +6357,13 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
     (=_finalize_result='s =dropna(how='all')=), rather than serving NA.  The
     other four (a chair, a table, a simple bed, a portable telephone) keep
     their quantity and amounts.  The one 98 (a simple bed) is served.
+    [Superseded 2026-12-22 (C/K ruling): the 98 is decoded as =unknown=.
+    It is the field's maximum once 99 is decoded, 38 above the next value
+    (60, with nothing from 61 to 97; simple beds p90 20, max 60), longer
+    than the household's oldest member (the head, 70) has lived, and the
+    instrument's printed don't-know code (MEN P1 p.6, "98 98 9998" for an
+    unknown birth date; manual p.20), which this household's spouse
+    carries.  The bed's row stays, with =Age= NA; the maximum becomes 60.]
   - 2014-15 (queue rank 51, 6 cells): an isolated maximum, the next value
     being 60.  The lines are two beds, a sewing machine (quantity 99, also
     decoded), other furniture, a refrigerator and a moped; every row keeps an

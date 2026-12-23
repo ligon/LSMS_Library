@@ -41,3 +41,13 @@ def test_plot_inputs_998_carts_leave():
     q = pd.to_numeric(df['Quantity'], errors='coerce')
     assert not q.isin([998, 999]).any()
     assert q.max() == 900
+
+
+@pytest.mark.requires_s3
+def test_assets_age_98_is_unknown():
+    """ms07q04 = 98 (one simple bed): served NA, its row kept; the 2011-12
+    Age maximum becomes 60."""
+    df = _served('assets').reset_index()
+    age = pd.to_numeric(df['Age'], errors='coerce')
+    assert not age.isin([98, 99]).any()
+    assert age.max() == 60
