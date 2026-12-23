@@ -44,8 +44,20 @@ so a table in CONTENTS cannot date a row.
 - (a) Leave it documented; users join the raw filter member themselves.  No cost.
 - (b) An optional column on the seasonal tables (`crop_production`, `plot_features`), e.g. `SeasonYear`: the form's year for long rains, the recorded code for short rains, NA where the household's own answers conflict or are missing, NA for `annual` rows.  A second column would name the source.  Cost: Tanzania build scripts and scheme change, so Tanzania rebuilds; the new column names need a ruling.  The size of the rebuild was not measured.
 - (c) One household-level table `(t, i)` with the year and its source.  Joins once, but adds a table.
-- Recommendation: (b).  The requester asked for the year on the seasonal observations, and conflicts stay visible as NA.
-- Sub-questions: take the filter answer when it conflicts with 3A / 3B, or NA; and accept 2017 / 2018 for the 2019-20 sample.
+- Recommendation (revised after review F2): (b), but not for every round.  The long-rains year can be served in all seven samples.  The short-rains year:
+
+| sample | recorded code | evidence | proposal |
+|--------|---------------|----------|----------|
+| 2012-13, 2014-15 Refresh | meaning undisputed | filter and 3A agree on over 99% of households; 11% and 8% of code-2 sales predate the season | serve |
+| 2008-09 | meaning undisputed | no sale year and no filter to test it | serve |
+| 2014-15 Extended | meaning undisputed | 5 of 23 code-2 sales early, too few to judge; 91 of 227 late interviews give the earlier year | serve, the weakest of the four |
+| 2010-11 | meaning undisputed | 72% of households interviewed from May 2011 give the earlier year, unexplained | NA until ruled |
+| 2020-21 | meaning undisputed | 27% of code-2 sales predate the season | NA until ruled |
+| 2019-20 | meaning itself contested (form Q11 against labels, 3B and 3A) | 55% of code-2 sales predate the season | NA; recorded code stays in the raw file |
+
+- "Serve" means the year the household RECORDED, and the column text should say so.  It is not a verified date in any round.
+- The cost of the NA rows: the requester's panel is rounds 1-3, so round 2's short-rains rows would carry no year.  The alternative is to serve the recorded code in 2010-11 and 2020-21 beside a status column that marks it doubtful.  2019-20 should stay NA either way.
+- Sub-question: take the filter answer when it conflicts with 3A / 3B, or NA.  Recommendation: NA.
 
 **Q2 (#2241). A within-cluster agreement indicator?**
 - (a) A read-only helper that takes the household-grain wave frame (`Country(c)[w].grab_data('cluster_features')`) and returns, per `(t, v)`, households, households with a complete pair, and distinct pairs.  No coordinate leaves it.  Expected to move no hash (a new function no build calls); not measured.
@@ -54,9 +66,9 @@ so a table in CONTENTS cannot date a row.
 
 **Q3 (#2241). When to correct the five Ethiopia YAML comments?**  The text is
 below.  Recommendation: with the next change that rebuilds Ethiopia anyway.
-`sweep/missing-code-followup-20261222` edits `Ethiopia/_/missing_codes.yml`,
-which `Wave._input_hash` hashes, so it already rebuilds Ethiopia and could
-carry the five comments.
+No open GitHub PR is known to be one.  `sweep/missing-code-followup-20261222`
+edits `Ethiopia/_/missing_codes.yml`, a hashed input, so it would rebuild
+Ethiopia; it is on the shared mirror only (2026-12-22), not on GitHub.
 
 **Q4 (#2238). Name the file in the label warning?**
 - (a) Leave as is, now that Uganda `CONTENTS.org` says where it comes from.
@@ -98,3 +110,8 @@ Ethiopia (every table and every wave-table), and no
 - The #2241 diagnostic replayed `most_complete_row` on the household frames of
   a cold build and matched the served fix in 2,179 of 2,179 Ethiopia and 7,128
   of 7,128 Nigeria cluster-waves.
+- Review of PR #2304 at `6b5cef7a5` (F1-F5, M1, M2, M4, M5): each finding was
+  checked against its source and all hold.  The sale-date counts, the 20 of 22
+  and the tie ranges were recomputed with separate code and agree.  The first
+  version of the pooled Nigeria split (10 / 11) came from ties broken by
+  rounding noise.  Ethiopia has no tied pairs, so 13 / 2 stands.
