@@ -313,6 +313,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.comparable_sets._partition",
     "lsms_library.comparable_sets._registry",
     "lsms_library.comparable_sets._parse_registry",
+    "lsms_library.comparable_sets._check_shape",
     # The null-index-key audit (null_index_audit, GH #847): the same argument,
     # one of the four guards up.  Counts NaN keys on declared index levels and
     # warns; provably returns its input unchanged.

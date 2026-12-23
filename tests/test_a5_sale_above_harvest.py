@@ -350,7 +350,7 @@ SHIPPED = {
     "Malawi": {"2010-11", "2013-14", "2016-17", "2019-20"},
     "Ethiopia": {"2013-14", "2015-16", "2018-19", "2021-22"},
     "Nigeria": {"2011Q1", "2013Q1"},
-    "Uganda": {"2019-20"},
+    "Uganda": {"2015-16", "2019-20"},
 }
 
 
@@ -359,9 +359,8 @@ def test_every_shipped_file_loads():
     assert {f.parent.parent.name for f in files} == set(SHIPPED)
     for f in files:
         country = f.parent.parent.name
-        sets = CS.comparable_sets(country)
+        sets = CS.comparable_sets(country, SITE)
         assert {w for s in sets for w in s.waves} == SHIPPED[country]
-        assert all(CS.KINDS[s.kind].table == "crop_production" for s in sets)
 
 
 def test_the_file_is_not_a_build_input():
@@ -440,7 +439,8 @@ PINNED = {
     "Ethiopia": {"2013-14": (155, 13, 10, 0), "2015-16": (39, 1, 1, 0),
                  "2018-19": (15, 1, 1, 0), "2021-22": (40, 2, 1, 0)},
     "Nigeria": {"2011Q1": (2204, 91, 64, 0), "2013Q1": (1051, 31, 15, 0)},
-    "Uganda": {"2019-20": (5777, 4, 2, 0)},
+    # 2015-16: GH #2146's own pairs, 3,634 + 2,802 judged, 48 + 5 above, 27 + 2 twice.
+    "Uganda": {"2015-16": (6436, 53, 29, 0), "2019-20": (5777, 4, 2, 0)},
 }
 
 

@@ -1,18 +1,27 @@
 """Report-only "part above whole" screens on curated comparable sets (ruling A5).
 
-Ruling A5 (@ligon, 2026-12-20, ``DECISIONS.org``; GH #2140, #2139, #2144):
-one read-time screen beside Site Q that names a served ``crop_production``
-row whose SOLD quantity exceeds its HARVESTED quantity.  It never alters a
-value, it moves no cache hash, and it reports on Site Q's channels: the
-ledger and :func:`~lsms_library.quantity_audit.quantity_reports`, under site
-``'sale-above-harvest'``, as a
-:class:`~lsms_library.quantity_audit.SaleAboveHarvestWarning`, made fatal by
-``LSMS_QUANTITY_STRICT``.
+Ruling A5 (@ligon, 2026-12-20, ``DECISIONS.org``): one read-time screen beside
+Site Q that names a served row whose PART exceeds its WHOLE.  It never alters
+a value, it moves no cache hash, and it reports on Site Q's channels: the
+ledger and :func:`~lsms_library.quantity_audit.quantity_reports`, each kind
+under its own site and warning class, made fatal by ``LSMS_QUANTITY_STRICT``.
 
-A sale above the harvest is not by itself an error.  A sale question can
-cover a longer window than the harvest question (Nigeria W1/W2), a household
-can sell from stocks, and either answer can be mis-keyed.  The screen says
-which rows to look at; it does not say which answer is wrong.
+==================================  ================  =========================
+kind (and site)                     table             part against whole
+==================================  ================  =========================
+``sale-above-harvest``              crop_production   ``Quantity_sold`` against
+(GH #2140, #2139, #2144, #2146)                       ``Quantity``
+``sale-value-above-harvest-value``  crop_production   ``Value_sold`` against
+(GH #2112)                                            ``Value_harvested``
+``purchase-above-use``              plot_inputs       ``Quantity_purchased``
+(GH #2123, ruling U11)                                against ``Quantity``
+==================================  ================  =========================
+
+A part above its whole is not by itself an error.  A sale question can cover
+a longer window than the harvest question (Nigeria W1/W2), a household can
+sell from stocks or keep part of an input it bought, and either answer can be
+mis-keyed.  The screen says which rows to look at; it does not say which
+answer is wrong.
 
 What is compared
 ----------------
@@ -23,8 +32,8 @@ by suffix, and ``.yml`` is not one of them), so editing it moves no hash.  Its
 top-level keys are comparison KINDS (:data:`KINDS`); each holds a list of
 SETS.  A set names the served waves, the unit labels, the condition labels
 (or ``not-recorded``), the crops, the ``production_obs`` patterns (the module
-or line the row came from), whether a positive sale value is required, and
-its evidence::
+or line the row came from; ``input_obs`` on ``plot_inputs``), whether a
+positive sale or purchase value is required, and its evidence::
 
     sale-above-harvest:
       - name: ihs-g-i
@@ -39,7 +48,23 @@ its evidence::
           Why these pairs are like with like, and what the country's
           CONTENTS.org says about them.
 
-``exclude_units`` and ``exclude_conditions`` go with ``all``.
+``exclude_units`` and ``exclude_conditions`` go with ``all``.  ``crops`` holds
+labels of the kind's item axis: the crop, or the ``input`` of ``plot_inputs``.
+
+Two fields say what a kind does not serve, so that a file cannot leave it
+unsaid:
+
+- ``part_unit: same-as-whole`` is required where the table serves no unit for
+  the part (``plot_inputs`` has one ``u``, ruling U5(i)).  It is the claim that
+  the form asks the part in the whole's unit, and the set's evidence must
+  support it.  It is refused where the table serves the part's own unit.
+- ``units: not-applicable`` is required where both columns are amounts of
+  money, and refused elsewhere.  Such a kind also takes ``conditions:
+  not-recorded`` and ``require_value: false``, having no such columns.
+
+A wave belongs to one set, or to several whose ``crops`` lists do not
+overlap (fertilizer and pesticide have different units), so no row is judged
+twice.
 ``understated_by_up_to`` (a number, in the set's unit) says that the served
 sold quantity can fall short of the recorded one by up to that much (Ethiopia
 2013-14 serves the kilograms of a kilos-and-grams answer).  A pair that the
@@ -51,7 +76,8 @@ propagate rather than reading it as "could not run".
 
 What is counted
 ---------------
-Every row of a wave that records a sale (a positive part or a positive value)
+Every row of a wave that records a sale (a positive part or a positive value;
+for the sale-value kind also a positive ``Quantity_sold``), or a purchase,
 lands in exactly ONE bucket, tested in this order:
 
 ==========================  =================================================
@@ -59,8 +85,11 @@ lands in exactly ONE bucket, tested in this order:
                             is held at household level, with no harvest
 ``outside_set``             no set declares the wave, or the crop or the
                             ``production_obs`` is outside its set
-``no_whole``                no positive harvested quantity
-``no_part``                 no positive sold quantity (a value-only sale)
+``no_whole``                no positive whole; for the sale-value kind also a
+                            value on no positive harvest
+``no_part``                 no positive part (a value-only sale); for the
+                            purchase kind also a quantity whose ``Purchased``
+                            answer is not yes
 ``unit_unrecorded``         either unit is missing or ``Unknown``
 ``unit_mismatch``           the two units differ
 ``unit_outside_set``        same unit, not one the set declares
@@ -86,21 +115,13 @@ at.  A declared label or pattern that matches nothing in a wave the frame
 holds would quietly empty the set, so :func:`unmatched_declarations` lists
 them and the screen warns.
 
-Later instances
----------------
-A kind is a table, a PART column, a WHOLE column, a pair of unit columns, a
-pair of condition columns and a value column (:class:`Kind`).  The sale-value
-screen (GH #2112: ``Value_sold`` against ``Value_harvested``) and
-purchase-above-use (GH #2123: ``plot_inputs`` ``Quantity_purchased`` against
-``Quantity``, units ``Unit_purchased`` against ``u``) would each be a new
-:class:`Kind`.  Each also needs its own site constant and warning subclass in
-``quantity_audit``, plus one line in each of ``_format_quantity_report`` and
-``_emit_quantity_report``, which are keyed to a site.  #2123 fits the current
-shape: ``plot_inputs`` records no condition, so its sets would declare
-``conditions: not-recorded``.  #2112 compares two currency amounts, so it also
-needs the unit pair to be optional, a change to :func:`_partition`.  No test
-exercises a second kind.  Neither is registered, so a file naming either is
-refused today.
+Adding a kind
+-------------
+A kind is one :class:`Kind`: a table, its part and whole columns, its item and
+row axes, and its unit, condition and value columns, each of which may be
+absent.  It also needs a site constant and a warning subclass in
+``quantity_audit``.  ``check_quantities`` runs each kind of a table in its own
+guard, so one that cannot run does not silence another.
 
 Cache
 -----
@@ -169,21 +190,39 @@ class Kind:
     table: str
     part: str
     whole: str
-    part_unit: str
-    whole_unit: str
-    part_condition: str
-    whole_condition: str
-    value: str
     part_noun: str
     whole_noun: str
     warning: type
+    #: The end of "screen could not run" and the caveat of a report.
+    unrun: str
+    caveat: str
+    #: The unit columns.  ``whole_unit`` None: two amounts of money.
+    #: ``part_unit`` None beside a whole unit: the part's unit is not served,
+    #: and a set must declare ``part_unit: same-as-whole``.
+    whole_unit: str | None = None
+    part_unit: str | None = None
+    #: The condition columns, both or neither.
+    whole_condition: str | None = None
+    part_condition: str | None = None
+    #: What was paid for the part, for ``require_value``.
+    value: str | None = None
+    #: Another column whose positive entry records the event.
+    event_column: str | None = None
+    #: The whole counts only where this column is positive.
+    whole_requires: str | None = None
+    #: The part counts only where this yes/no column is True.
+    part_requires: str | None = None
+    #: The item axis ``crops`` names and the row axis ``obs`` names.
+    item: str = "j"
+    obs: str = "production_obs"
+    event: str = "sale"
     #: Optional columns copied onto each offender where the frame has them.
     context: tuple[str, ...] = ()
     unit_unknown: tuple[str, ...] = ("Unknown",)
     condition_unknown: tuple[str, ...] = ("unknown_condition",)
 
 
-#: The registered kinds.  One today; see "Later instances" above.
+#: The registered kinds; see "Adding a kind" above.
 KINDS: dict[str, Kind] = {
     Q._SALE_ABOVE_HARVEST_SITE: Kind(
         site=Q._SALE_ABOVE_HARVEST_SITE, table="crop_production",
@@ -192,18 +231,45 @@ KINDS: dict[str, Kind] = {
         part_condition="Condition_sold", whole_condition="condition",
         value="Value_sold", part_noun="sold", whole_noun="harvested",
         warning=Q.SaleAboveHarvestWarning,
+        unrun="its sales are NOT known to stay within its harvests",
+        caveat=("a sale question can cover a longer window than the harvest question, a "
+                "household can sell from stocks, and either answer can be mis-keyed"),
         # Uganda's harvest status (A6 / GH #2153), where it is served (GH #2144).
         context=("harvest_status",)),
+    # GH #2112.  Two amounts in the survey's currency, so no unit and no state.
+    Q._SALE_VALUE_ABOVE_HARVEST_VALUE_SITE: Kind(
+        site=Q._SALE_VALUE_ABOVE_HARVEST_VALUE_SITE, table="crop_production",
+        part="Value_sold", whole="Value_harvested",
+        event_column="Quantity_sold", whole_requires="Quantity",
+        part_noun="sale value", whole_noun="estimated harvest value",
+        warning=Q.SaleValueAboveHarvestValueWarning,
+        unrun="its sale values are NOT known to stay within its harvest values",
+        caveat=("the harvest value is the respondent's estimate, a sale question can cover "
+                "a longer window than the harvest question, the crop sold can differ in "
+                "quality or price from the rest, and either answer can be mis-keyed")),
+    # GH #2123, ruling U11.  ``plot_inputs`` serves one ``u`` (ruling U5(i)).
+    Q._PURCHASE_ABOVE_USE_SITE: Kind(
+        site=Q._PURCHASE_ABOVE_USE_SITE, table="plot_inputs",
+        part="Quantity_purchased", whole="Quantity", whole_unit="u",
+        value="Value_purchased", part_requires="Purchased",
+        item="input", obs="input_obs", event="purchase",
+        part_noun="purchased", whole_noun="used",
+        warning=Q.PurchaseAboveUseWarning,
+        unrun="its purchases are NOT known to stay within its use",
+        caveat=("a household can keep part of an input it bought or use it on another "
+                "plot, and either answer can be mis-keyed")),
 }
 
 _FIELDS = frozenset({
     "name", "waves", "units", "exclude_units", "conditions", "exclude_conditions",
     "crops", "obs", "exclude_obs", "require_value", "understated_by_up_to",
-    "evidence"})
+    "part_unit", "evidence"})
 _REQUIRED = ("name", "waves", "units", "conditions", "crops", "obs",
              "require_value", "evidence")
 _ALL = "all"
 _NOT_RECORDED = "not-recorded"
+_NOT_APPLICABLE = "not-applicable"
+_SAME_AS_WHOLE = "same-as-whole"
 
 
 @dataclass(frozen=True)
@@ -212,7 +278,7 @@ class ComparableSet:
     kind: str
     name: str
     waves: tuple[str, ...]
-    units: tuple[str, ...] | None          # None: all (label equality only)
+    units: tuple[str, ...] | None          # None: all (label equality), or not-applicable
     exclude_units: tuple[str, ...]
     conditions: tuple[str, ...] | str      # a tuple, "all" or "not-recorded"
     exclude_conditions: tuple[str, ...]
@@ -261,6 +327,37 @@ def _patterns(path, where, value, field):
     return tuple(value)
 
 
+def _check_shape(path: Path, where: str, entry: dict[str, Any], kind: Kind) -> None:
+    """Refuse a set that is silent, or wrong, about a column its kind lacks."""
+    if kind.whole_unit is None:
+        if entry["units"] != _NOT_APPLICABLE:
+            raise ComparableSetError(
+                f"{path}: {where}: units must be {_NOT_APPLICABLE!r}, not "
+                f"{entry['units']!r}: {kind.part} and {kind.whole} are amounts of money")
+        for field in ("exclude_units", "understated_by_up_to"):
+            if field in entry:
+                raise ComparableSetError(f"{path}: {where}: {field} needs a unit, and "
+                                         f"this kind has none")
+    elif entry["units"] == _NOT_APPLICABLE:
+        raise ComparableSetError(f"{path}: {where}: units {_NOT_APPLICABLE!r} goes only "
+                                 f"with a kind that compares amounts of money")
+    if kind.whole_unit is not None and kind.part_unit is None:
+        if entry.get("part_unit") != _SAME_AS_WHOLE:
+            raise ComparableSetError(
+                f"{path}: {where}: part_unit must be {_SAME_AS_WHOLE!r}: {kind.table} serves "
+                f"no unit for {kind.part}, so the set must claim, with evidence, that it is "
+                f"asked in the unit of {kind.whole}")
+    elif "part_unit" in entry:
+        raise ComparableSetError(f"{path}: {where}: part_unit goes only with a kind whose "
+                                 f"part has a unit that is not served")
+    if kind.whole_condition is None and entry["conditions"] != _NOT_RECORDED:
+        raise ComparableSetError(f"{path}: {where}: conditions must be {_NOT_RECORDED!r}: "
+                                 f"{kind.table} has no pair of conditions for this kind")
+    if kind.value is None and entry["require_value"] is True:
+        raise ComparableSetError(f"{path}: {where}: require_value must be false: this kind "
+                                 f"has no separate value column")
+
+
 def _parse_registry(data: Any, path: Path) -> tuple[ComparableSet, ...]:
     """Validate a loaded ``comparable_sets.yml``; refuse anything unknown."""
     if data is None:
@@ -278,7 +375,7 @@ def _parse_registry(data: Any, path: Path) -> tuple[ComparableSet, ...]:
         if not isinstance(entries, list) or not entries:
             raise ComparableSetError(f"{path}: {kind_name} must be a non-empty list of sets")
         names: set[str] = set()
-        wave_owner: dict[str, str] = {}
+        wave_owners: dict[str, list[tuple[str, Any]]] = {}
         for entry in entries:
             if not isinstance(entry, dict):
                 raise ComparableSetError(f"{path}: {kind_name} entry {entry!r} is not a mapping")
@@ -299,14 +396,10 @@ def _parse_registry(data: Any, path: Path) -> tuple[ComparableSet, ...]:
             names.add(name)
             where = f"{kind_name} set {name!r}"
             waves = _labels_field(path, where, entry["waves"], "waves")
-            for w in waves:
-                if w in wave_owner:
-                    raise ComparableSetError(
-                        f"{path}: {where}: wave {w!r} is also in set {wave_owner[w]!r}; "
-                        f"a wave belongs to one set, so no row is judged twice")
-                wave_owner[w] = name
-            units = _labels_field(path, where, entry["units"], "units", allow=(_ALL,),
-                                  sentinels=kind.unit_unknown)
+            _check_shape(path, where, entry, kind)
+            units = (_NOT_APPLICABLE if kind.whole_unit is None else
+                     _labels_field(path, where, entry["units"], "units", allow=(_ALL,),
+                                   sentinels=kind.unit_unknown))
             exclude_units = (_labels_field(path, where, entry["exclude_units"], "exclude_units")
                              if "exclude_units" in entry else ())
             if exclude_units and units != _ALL:
@@ -322,6 +415,14 @@ def _parse_registry(data: Any, path: Path) -> tuple[ComparableSet, ...]:
                 raise ComparableSetError(f"{path}: {where}: exclude_conditions goes only "
                                          f"with conditions: all")
             crops = _labels_field(path, where, entry["crops"], "crops", allow=(_ALL,))
+            for w in waves:
+                for other, theirs in wave_owners.get(w, ()):
+                    if _ALL in (crops, theirs) or set(crops) & set(theirs):
+                        raise ComparableSetError(
+                            f"{path}: {where}: wave {w!r} is also in set {other!r}; two sets "
+                            f"share a wave only when both list their crops and no crop is "
+                            f"in both, so no row is judged twice")
+                wave_owners.setdefault(w, []).append((name, crops))
             obs = _patterns(path, where, entry["obs"], "obs")
             exclude_obs = (_patterns(path, where, entry["exclude_obs"], "exclude_obs")
                            if "exclude_obs" in entry else ())
@@ -340,7 +441,8 @@ def _parse_registry(data: Any, path: Path) -> tuple[ComparableSet, ...]:
                                          f"set is a claim and must say how it was established")
             out.append(ComparableSet(
                 kind=kind_name, name=name, waves=waves,
-                units=None if units == _ALL else units, exclude_units=exclude_units,
+                units=None if units in (_ALL, _NOT_APPLICABLE) else units,
+                exclude_units=exclude_units,
                 conditions=conditions, exclude_conditions=exclude_conditions,
                 crops=None if crops == _ALL else crops, obs=obs, exclude_obs=exclude_obs,
                 require_value=require_value, understated_by_up_to=float(short),
@@ -426,13 +528,19 @@ def _matches(labels: np.ndarray, patterns: tuple[str, ...]) -> np.ndarray:
     return out
 
 
+def _yes(answers: pd.Series) -> np.ndarray:
+    """Where a yes/no column is True; missing and anything else is not yes."""
+    return np.array([v is True or (isinstance(v, np.bool_) and bool(v))
+                     for v in answers.to_numpy(dtype=object)], dtype=bool)
+
+
 def _isin(labels: np.ndarray, allowed: tuple[str, ...]) -> np.ndarray:
     return pd.Series(labels, dtype=object).isin(allowed).to_numpy(dtype=bool)
 
 
 @dataclass
 class _Partition:
-    pos: np.ndarray            # frame positions of the rows that record a sale
+    pos: np.ndarray            # frame positions of the rows that record a sale or purchase
     wave: np.ndarray           # wave label per row
     bucket: np.ndarray         # index into BUCKETS per row
     outside: np.ndarray        # index into OUTSIDE_REASONS, -1 if not outside
@@ -446,28 +554,37 @@ class _Partition:
 
 
 def _partition(df: pd.DataFrame, kind: Kind, sets: tuple[ComparableSet, ...]) -> _Partition:
-    """Assign every row that records a sale to one bucket (module docstring)."""
-    for col in (kind.part, kind.whole, kind.value):
-        if col not in df.columns:
+    """Assign every row recording a sale or purchase to one bucket (module docstring)."""
+    for col in (kind.part, kind.whole, kind.value, kind.event_column, kind.whole_requires,
+                kind.part_requires):
+        if col is not None and col not in df.columns:
             raise KeyError(f"column {col!r} is not in the frame")
     part_all = Q._numeric(df[kind.part])
-    value_all = Q._numeric(df[kind.value])
-    sale = (part_all > 0) | (value_all > 0)
-    pos = np.flatnonzero(sale)
+    event = part_all > 0
+    for col in (kind.value, kind.event_column):
+        if col is not None:
+            event = event | (Q._numeric(df[col]) > 0)
+    pos = np.flatnonzero(event)
     n = len(pos)
     part = part_all[pos]
-    value = value_all[pos]
+    value = (np.full(n, np.nan) if kind.value is None else _column(df, kind.value, pos))
     whole = _column(df, kind.whole, pos)
+    has_part = part > 0
+    has_whole = whole > 0
+    if kind.whole_requires is not None:
+        has_whole &= _column(df, kind.whole_requires, pos) > 0
+    if kind.part_requires is not None:
+        has_part &= _yes(df[kind.part_requires])[pos]
     wave = _row_labels(df, "t", pos)
     if wave is None:
         raise KeyError("the frame has no wave axis 't'")
-    by_wave = {w: s for s in sets for w in s.waves}
-    # Only the rows of a declared wave need their other labels (Uganda: one
-    # wave of seven); the rest are farm_level or outside_set on t and plot.
-    declared = np.flatnonzero(pd.Series(wave, dtype=object).isin(list(by_wave)).to_numpy())
+    waves = {w for s in sets for w in s.waves}
+    # Only the rows of a declared wave need their other labels (Uganda: two
+    # waves of seven); the rest are farm_level or outside_set on t and plot.
+    declared = np.flatnonzero(pd.Series(wave, dtype=object).isin(list(waves)).to_numpy())
 
-    def labels_of(axis: str) -> np.ndarray | None:
-        got = _row_labels(df, axis, pos[declared])
+    def labels_of(axis: str | None) -> np.ndarray | None:
+        got = None if axis is None else _row_labels(df, axis, pos[declared])
         if got is None:
             return None
         full = np.full(n, None, dtype=object)
@@ -477,16 +594,28 @@ def _partition(df: pd.DataFrame, kind: Kind, sets: tuple[ComparableSet, ...]) ->
     labels = {
         "t": wave,
         "plot": _row_labels(df, "plot", pos),
-        "j": labels_of("j"),
-        "obs": labels_of("production_obs"),
+        "j": labels_of(kind.item),
+        "obs": labels_of(kind.obs),
         "whole_unit": labels_of(kind.whole_unit),
+        # None where the part's unit is not served; the unit test below then
+        # rests on the set's ``part_unit: same-as-whole``.
         "part_unit": labels_of(kind.part_unit),
         "whole_condition": labels_of(kind.whole_condition),
         "part_condition": labels_of(kind.part_condition),
         "i": labels_of("i"),
     }
+    nothing = np.full(n, None, dtype=object)
+    j = labels["j"] if labels["j"] is not None else nothing
     set_of = np.empty(n, dtype=object)
-    set_of[:] = [by_wave.get(w) for w in wave]
+    taken = np.zeros(n, dtype=bool)
+    for s in sets:
+        rows = _isin(wave, s.waves)
+        # A wave shared by several sets: the item says which one (the loader
+        # keeps their lists apart).  An item in none stays in the first, where
+        # the crop test below puts it outside.
+        mine = rows if s.crops is None else rows & _isin(j, s.crops)
+        set_of[mine | (rows & ~taken)] = s
+        taken |= rows
     set_name = np.empty(n, dtype=object)
     set_name[:] = [None if s is None else s.name for s in set_of]
 
@@ -497,17 +626,15 @@ def _partition(df: pd.DataFrame, kind: Kind, sets: tuple[ComparableSet, ...]) ->
         free = mask & (bucket < 0)
         bucket[free] = BUCKETS.index(name)
 
-    nothing = np.full(n, None, dtype=object)
     plot = labels["plot"] if labels["plot"] is not None else nothing
     assign(plot == FARM_LEVEL, "farm_level")
 
-    # Scope: wave, then crop, then production_obs.
+    # Scope: wave, then crop (or input), then the row the answer came from.
     in_set = np.array([s is not None for s in set_of], dtype=bool)
     out_reason = np.full(n, -1, dtype=np.int64)
     out_reason[~in_set] = OUTSIDE_REASONS.index("wave")
     crops_ok = np.ones(n, dtype=bool)
     obs_ok = np.ones(n, dtype=bool)
-    j = labels["j"] if labels["j"] is not None else nothing
     obs = labels["obs"] if labels["obs"] is not None else nothing
     for s in sets:
         rows = set_name == s.name
@@ -525,17 +652,21 @@ def _partition(df: pd.DataFrame, kind: Kind, sets: tuple[ComparableSet, ...]) ->
     outside[is_out & (bucket < 0)] = out_reason[is_out & (bucket < 0)]
     assign(is_out, "outside_set")
 
-    assign(~(whole > 0), "no_whole")
-    assign(~(part > 0), "no_part")
+    assign(~has_whole, "no_whole")
+    assign(~has_part, "no_part")
 
+    # Money has no unit to compare.  A part whose unit is not served is in the
+    # whole's by the set's declaration (_check_shape), never by default.
+    has_units = kind.whole_unit is not None
     wu = labels["whole_unit"] if labels["whole_unit"] is not None else nothing
-    pu = labels["part_unit"] if labels["part_unit"] is not None else nothing
+    pu = (wu if has_units and kind.part_unit is None
+          else labels["part_unit"] if labels["part_unit"] is not None else nothing)
     unit_missing = (pd.isna(pd.Series(wu, dtype=object)).to_numpy()
                     | pd.isna(pd.Series(pu, dtype=object)).to_numpy()
                     | _isin(wu, kind.unit_unknown) | _isin(pu, kind.unit_unknown))
-    assign(unit_missing, "unit_unrecorded")
+    assign(has_units & unit_missing, "unit_unrecorded")
     same_unit = np.asarray(wu == pu, dtype=bool)
-    assign(~same_unit, "unit_mismatch")
+    assign(has_units & ~same_unit, "unit_mismatch")
     unit_ok = np.ones(n, dtype=bool)
     for s in sets:
         rows = set_name == s.name
@@ -598,10 +729,16 @@ def _counts(p: _Partition, rows: np.ndarray) -> dict[str, Any]:
     return counts
 
 
-def _sets_for(country: str, table: str) -> list[tuple[Kind, tuple[ComparableSet, ...]]]:
+def _set_names(sets: tuple[ComparableSet, ...], wave: str) -> str | None:
+    """The name of the set declaring *wave*, or the names joined by `` + ``."""
+    return " + ".join(s.name for s in sets if wave in s.waves) or None
+
+
+def _sets_for(country: str, table: str, only: str | None = None
+              ) -> list[tuple[Kind, tuple[ComparableSet, ...]]]:
     out = []
     for name, kind in KINDS.items():
-        if kind.table != str(table):
+        if kind.table != str(table) or only not in (None, name):
             continue
         sets = comparable_sets(country, name)
         if sets:
@@ -613,43 +750,43 @@ def _sets_for(country: str, table: str) -> list[tuple[Kind, tuple[ComparableSet,
 # Public entry points
 # ---------------------------------------------------------------------------
 
-def comparable_set_coverage(df: Any, *, country: str, table: str = "crop_production",
+def comparable_set_coverage(df: Any, *, country: str, table: str | None = None,
                             kind: str = Q._SALE_ABOVE_HARVEST_SITE) -> pd.DataFrame:
     """Per-wave counts of the partition (module docstring), for one *kind*.
 
-    One row per wave holding a sale, index ``t``; columns ``set`` (the
-    declaring set's name, or ``None``), ``rows``, every bucket in
+    *table* defaults to the kind's own.  One row per wave holding a sale or
+    purchase, index ``t``; columns ``set`` (the declaring set's name, several
+    joined by `` + ``, or ``None``), ``rows``, every bucket in
     :data:`BUCKETS`, ``above``, ``above_twice`` and ``outside_set_<reason>``.
     Empty when *country* declares no set of *kind*.  Reads *df* only.
     """
     k = KINDS[kind]
-    sets = comparable_sets(country, kind) if k.table == str(table) else ()
+    sets = comparable_sets(country, kind) if table is None or k.table == str(table) else ()
     cols = (["set", "rows", *BUCKETS, "above", "above_twice"]
             + [f"outside_set_{r}" for r in OUTSIDE_REASONS])
     if not sets:
         return pd.DataFrame(columns=cols, index=pd.Index([], name="t"))
     p = _partition(df, k, sets)
-    by_wave = {w: s.name for s in sets for w in s.waves}
     records = []
     for w in sorted({str(x) for x in p.wave if x is not None}):
         c = _counts(p, p.wave == w)
         by = c.pop("outside_set_by")
-        records.append({"t": w, "set": by_wave.get(w), **c,
+        records.append({"t": w, "set": _set_names(sets, w), **c,
                         **{f"outside_set_{r}": by[r] for r in OUTSIDE_REASONS}})
     return pd.DataFrame.from_records(records, columns=["t", *cols]).set_index("t")
 
 
-def unmatched_declarations(df: Any, *, country: str, table: str = "crop_production"
-                           ) -> list[dict[str, Any]]:
+def unmatched_declarations(df: Any, *, country: str, table: str = "crop_production",
+                           kind: str | None = None) -> list[dict[str, Any]]:
     """Declared labels and patterns that match NOTHING in a wave *df* holds.
 
     A typo in a unit, crop, condition or ``obs`` pattern would put every row
     of the wave in ``outside_set`` and name nothing, silently.  Each entry is
     ``{kind, set, wave, field, value}``.  Exclusions are not checked: a typo
-    there widens the set, which shows.
+    there widens the set, which shows.  *kind* restricts it to one kind.
     """
     out: list[dict[str, Any]] = []
-    plans = _sets_for(country, table)
+    plans = _sets_for(country, table, kind)
     if not plans:
         return out
     t = Q._axis(df, "t")
@@ -657,9 +794,9 @@ def unmatched_declarations(df: Any, *, country: str, table: str = "crop_producti
         return out
     codes, cats = t
     wave_code = {str(cats[c]): c for c in range(len(cats)) if not _missing(cats[c])}
-    for kind, sets in plans:
-        axes = {"units": kind.whole_unit, "conditions": kind.whole_condition,
-                "crops": "j", "obs": "production_obs"}
+    for k, sets in plans:
+        axes = {"units": k.whole_unit, "conditions": k.whole_condition,
+                "crops": k.item, "obs": k.obs}
         for s in sets:
             for w in s.waves:
                 if w not in wave_code:
@@ -680,27 +817,29 @@ def unmatched_declarations(df: Any, *, country: str, table: str = "crop_producti
                         else:
                             hit = value in present
                         if not hit:
-                            out.append({"kind": kind.site, "set": s.name, "wave": w,
+                            out.append({"kind": k.site, "set": s.name, "wave": w,
                                         "field": field, "value": value})
     return out
 
 
-def audit_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[str, Any]]:
+def audit_comparable_sets(df: Any, *, country: str, table: str,
+                          kind: str | None = None) -> list[dict[str, Any]]:
     """Name every judged pair whose part exceeds its whole: one report per wave.
 
+    *kind* restricts it to one kind.
     REPORT ONLY: reads *df*, returns reports, never touches a value.  ``[]``
     for a table no kind screens, a country with no file, and a wave where
     nothing is named.  Warns (the kind's warning class) when a declaration
     matches nothing in a wave the frame holds; see
     :func:`unmatched_declarations`.
     """
-    plans = _sets_for(country, table)
+    plans = _sets_for(country, table, kind)
     if not plans:
         return []
     reports: list[dict[str, Any]] = []
-    unmatched = unmatched_declarations(df, country=country, table=table)
-    for kind, sets in plans:
-        stale = [u for u in unmatched if u["kind"] == kind.site]
+    unmatched = unmatched_declarations(df, country=country, table=table, kind=kind)
+    for spec, sets in plans:
+        stale = [u for u in unmatched if u["kind"] == spec.site]
         if stale:
             listed = "; ".join(f"set {u['set']!r} {u['wave']} {u['field']} {u['value']!r}"
                                for u in stale[:Q._MAX_NAMED])
@@ -709,9 +848,9 @@ def audit_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[str
                 f"{country}/{table}: {len(stale)} declaration(s) in {REGISTRY_FILE} "
                 f"match nothing in a wave this frame holds: {listed}"
                 f"{f' (+{more} more)' if more else ''}. Those sets judge fewer pairs "
-                f"than declared; fix the label or pattern.", kind.warning, stacklevel=3)
-        p = _partition(df, kind, sets)
-        context = [c for c in kind.context if c in df.columns]
+                f"than declared; fix the label or pattern.", spec.warning, stacklevel=3)
+        p = _partition(df, spec, sets)
+        context = [c for c in spec.context if c in df.columns]
         ctx = {c: df[c].to_numpy(dtype=object)[p.pos] for c in context}
         lab = p.labels
         for w in sorted({str(x) for x in p.wave[p.above] if x is not None}):
@@ -728,14 +867,15 @@ def audit_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[str
                     "u": lab["whole_unit"][k] if lab["whole_unit"] is not None else None,
                     "condition": (lab["whole_condition"][k]
                                   if lab["whole_condition"] is not None else None),
-                    "production_obs": lab["obs"][k] if lab["obs"] is not None else None,
+                    spec.obs: lab["obs"][k] if lab["obs"] is not None else None,
                     "set": p.set_name[k],
                     "whole": float(p.whole[k]),
                     "value": float(p.part[k]),
                     "unit_part": lab["part_unit"][k] if lab["part_unit"] is not None else None,
                     "condition_part": (lab["part_condition"][k]
                                        if lab["part_condition"] is not None else None),
-                    "sale_value": None if not np.isfinite(p.value[k]) else float(p.value[k]),
+                    f"{spec.event}_value": (None if not np.isfinite(p.value[k])
+                                            else float(p.value[k])),
                     "ratio": round(ratio, 4),
                     "above_twice": bool(p.above_twice[k]),
                     "row_position": int(p.pos[k]),
@@ -747,16 +887,18 @@ def audit_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[str
             offenders.sort(key=lambda o: (-o["ratio"], str(o["i"]), str(o["plot"])))
             counts = _counts(p, rows)
             reports.append({
-                "site": kind.site,
+                "site": spec.site,
                 "country": str(country),
-                "table": kind.table,
-                "column": kind.part,
-                "compared_to": kind.whole,
-                "definition": (f"{kind.part} > {kind.whole} x (1 + {TOLERANCE:g}) on one "
-                               f"row, both in the same unit"),
+                "table": spec.table,
+                "column": spec.part,
+                "compared_to": spec.whole,
+                "definition": (f"{spec.part} > {spec.whole} x (1 + {TOLERANCE:g}) on one "
+                               f"row, "
+                               + ("both in the same unit" if spec.whole_unit is not None
+                                  else "both in the survey's currency")),
                 "direction": "high",
                 "wave": w,
-                "set": str(offenders[0]["set"]),
+                "set": _set_names(sets, w),
                 "rows": counts["rows"],
                 "n_judged": counts["checked"],
                 "n_implausible": len(offenders),
@@ -772,16 +914,16 @@ def audit_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[str
 _UNCHECKED_WORDS = (
     ("farm_level", "held at Farm-level"),
     ("outside_set", "outside the declared set"),
-    ("no_whole", "with no {whole} quantity"),
-    ("no_part", "with no {part} quantity"),
+    ("no_whole", "with no {whole}{quantity}"),
+    ("no_part", "with no {part}{quantity}"),
     ("unit_unrecorded", "with a unit unrecorded"),
     ("unit_mismatch", "in two different units"),
     ("unit_outside_set", "in a unit outside the set"),
     ("condition_unrecorded", "with a condition unrecorded"),
     ("condition_mismatch", "in two different conditions"),
     ("condition_outside_set", "in a condition outside the set"),
-    ("no_value", "with no sale value"),
-    ("indeterminate", "that an unserved part of the sale could put above"),
+    ("no_value", "with no {event} value"),
+    ("indeterminate", "that an unserved part of the {event} could put above"),
 )
 
 
@@ -801,29 +943,34 @@ def format_report(report: dict[str, Any]) -> str:
             parts.append(str(o["j"]))
         if o.get("condition") is not None:
             parts.append(f"condition={o['condition']}")
+        unit = "" if o["u"] is None else f" {o['u']}"
         parts.append(f"{kind.part_noun} {o['value']:,.6g} against {kind.whole_noun} "
-                     f"{o['whole']:,.6g} {o['u']} ({o['ratio']:,.3g}x)")
+                     f"{o['whole']:,.6g}{unit} ({o['ratio']:,.3g}x)")
         for c in kind.context:
             if o.get(c) is not None:
                 parts.append(f"{c}={o[c]}")
         return " ".join(parts)
 
+    quantity = "" if kind.whole_unit is None else " quantity"
+    basis = ("comparing two amounts in the survey's currency" if kind.whole_unit is None
+             else "comparing like units only")
     c = report["counts"]
     unchecked = ", ".join(
-        f"{c[key]:,} {words.format(part=kind.part_noun, whole=kind.whole_noun)}"
+        f"{c[key]:,} "
+        + words.format(part=kind.part_noun, whole=kind.whole_noun, event=kind.event,
+                       quantity=quantity)
         for key, words in _UNCHECKED_WORDS if c.get(key))
     return (
         f"{where}: {report['n_implausible']:,} of the {report['n_judged']:,} pairs this "
         f"screen can judge record more {kind.part_noun} than {kind.whole_noun} on the same "
-        f"row ({report['n_above_twice']:,} more than twice), comparing like units only "
+        f"row ({report['n_above_twice']:,} more than twice), {basis} "
         f"(set {report['set']!r} in {REGISTRY_FILE}): "
         f"{'; '.join(one(o) for o in shown)}{f' (+{more} more)' if more else ''}. "
-        f"Of the wave's {report['rows']:,} rows recording a sale, these could not be "
+        f"Of the wave's {report['rows']:,} rows recording a {kind.event}, these could not be "
         f"judged: {unchecked or 'none'}. NOTHING HAS BEEN CHANGED -- every value is "
-        f"returned as recorded. A flag, not a verdict: a sale question can cover a longer "
-        f"window than the harvest question, a household can sell from stocks, and either "
-        f"answer can be mis-keyed; the country's CONTENTS.org says which applies. Use "
-        f"quantity_reports() to get the rows programmatically, and "
+        f"returned as recorded. A flag, not a verdict: {kind.caveat}; "
+        f"the country's CONTENTS.org says which applies. Use quantity_reports() to get "
+        f"the rows programmatically, and "
         f"comparable_sets.comparable_set_coverage() for every wave's counts. Set "
         f"{Q._QUANTITY_STRICT_ENV}=1 to make this fatal."
     )

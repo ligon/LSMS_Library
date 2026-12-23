@@ -458,6 +458,8 @@ __all__ = [
     "SurveyKgPriceWarning",
     "ReportedKgFactorPriceWarning",
     "SaleAboveHarvestWarning",
+    "SaleValueAboveHarvestValueWarning",
+    "PurchaseAboveUseWarning",
     "QUANTITY_OUTLIER_K",
     "QUANTITY_MIN_CELL",
     "QUANTITY_REFERENCE_QUANTILE",
@@ -567,6 +569,13 @@ _REPORTED_KG_FACTOR_PRICE_COLUMN = "KgFactor"
 #: Ruling A5 (@ligon 2026-12-20): sold above harvested on one served row, judged
 #: only on the pairs a country declares comparable (``comparable_sets.py``).
 _SALE_ABOVE_HARVEST_SITE = "sale-above-harvest"
+#: GH #2112: the sale value against the estimated value of the whole harvest.
+_SALE_VALUE_ABOVE_HARVEST_VALUE_SITE = "sale-value-above-harvest-value"
+#: GH #2123 (ruling U11): the input purchased against the input used.
+_PURCHASE_ABOVE_USE_SITE = "purchase-above-use"
+#: The sites ``comparable_sets.format_report`` words.
+_COMPARABLE_SET_SITES = (_SALE_ABOVE_HARVEST_SITE, _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE,
+                         _PURCHASE_ABOVE_USE_SITE)
 
 #: ``{tail: (quantile, floor)}``.  The lower tail has no floor: lifting a small
 #: reference would make the rule fire more often, not less.
@@ -723,6 +732,24 @@ class SaleAboveHarvestWarning(QuantityImplausibleWarning):
     A subclass, so a filter on :class:`QuantityImplausibleWarning` still sees it.
     The pairs judged are the ones a country declares comparable in
     ``countries/<C>/_/comparable_sets.yml``; see ``lsms_library.comparable_sets``.
+    """
+
+
+class SaleValueAboveHarvestValueWarning(QuantityImplausibleWarning):
+    """A sale value above the respondent's value of the whole harvest (GH #2112).
+
+    Site ``'sale-value-above-harvest-value'``, on the pairs a country declares
+    in ``comparable_sets.yml``.  Report only, on Site Q's lever and accessor;
+    a sibling of :class:`SaleAboveHarvestWarning`, not a subclass: a filter on
+    quantities must not catch an amount of money.
+    """
+
+
+class PurchaseAboveUseWarning(QuantityImplausibleWarning):
+    """More of an input purchased than used on the same record (GH #2123, U11).
+
+    Site ``'purchase-above-use'``, on the pairs a country declares in
+    ``comparable_sets.yml``.  Report only, on Site Q's lever and accessor.
     """
 
 
@@ -2214,7 +2241,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         return _format_survey_kg_price_report(report)
     if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
         return _format_reported_kg_factor_price_report(report)
-    if report.get("site") == _SALE_ABOVE_HARVEST_SITE:
+    if report.get("site") in _COMPARABLE_SET_SITES:
         from .comparable_sets import format_report
         return format_report(report)
     where = f"{report['country']}/{report['table']}"
@@ -2347,6 +2374,8 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
     category = {_SURVEY_KG_PRICE_SITE: SurveyKgPriceWarning,
                 _REPORTED_KG_FACTOR_PRICE_SITE: ReportedKgFactorPriceWarning,
                 _SALE_ABOVE_HARVEST_SITE: SaleAboveHarvestWarning,
+                _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE: SaleValueAboveHarvestValueWarning,
+                _PURCHASE_ABOVE_USE_SITE: PurchaseAboveUseWarning,
                 }.get(report.get("site"), QuantityImplausibleWarning)
     warnings.warn(msg, category, stacklevel=2)
 
@@ -2451,20 +2480,25 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
-    # Ruling A5: sold above harvested, on the pairs a country declares
-    # comparable.  Its own guard, as above; a refused comparable_sets.yml is a
-    # configuration error and fails the read rather than "could not run".
-    from .comparable_sets import ComparableSetError, audit_comparable_sets
-    try:
-        reports.extend(audit_comparable_sets(df, country=country, table=table))
-    except ComparableSetError:
-        raise
-    except Exception as exc:                                   # noqa: BLE001
-        warnings.warn(
-            f"{country}/{table}: sale-above-harvest screen could not run "
-            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
-            f"but its sales are NOT known to stay within its harvests.",
-            SaleAboveHarvestWarning, stacklevel=2)
+    # Ruling A5: a part above its whole (sold above harvested, purchased above
+    # used), on the pairs a country declares comparable.  A guard per kind, so
+    # one that cannot run does not silence another; a refused
+    # comparable_sets.yml is a configuration error and fails the read rather
+    # than "could not run".
+    from .comparable_sets import KINDS, ComparableSetError, audit_comparable_sets
+    for kind in KINDS.values():
+        if kind.table != str(table):
+            continue
+        try:
+            reports.extend(audit_comparable_sets(df, country=country, table=table,
+                                                 kind=kind.site))
+        except ComparableSetError:
+            raise
+        except Exception as exc:                               # noqa: BLE001
+            warnings.warn(
+                f"{country}/{table}: {kind.site} screen could not run "
+                f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+                f"but {kind.unrun}.", kind.warning, stacklevel=2)
     for report in reports:
         _record_quantity_report(report)
     return df
