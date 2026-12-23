@@ -17,7 +17,7 @@ bucket and not in `log HSize`. A guard "counts and names" and never edits (CLAUD
 | `null_index_audit`, `sampling` (Site C) | library | the pattern: own warning and error class, ledger, accessor, lever, "a broken audit never breaks a read" |
 | `_food_expenditure_coverage` | library | the pattern for `attrs`: the key is absent where there is nothing to report |
 | `feature._ATTRS_CARRIERS` | `feature.py` | one entry added, last |
-| `_LEGACY` fallback, `_GENERIC_BUILD_FAILURES` (GH #1546) | `country.py` | the report runs outside the `try`, and the error subclasses `Exception` |
+| `_legacy_can_build`, `_GENERIC_BUILD_FAILURES` (GH #1546) | `country.py` | the report runs outside the `try`, and the error subclasses `Exception` |
 
 Not added to `_build_registry._EXCLUDED_CALLABLES`: none of it is in a build closure (0 hashes, below).
 
@@ -53,7 +53,7 @@ No served count changes. In all 35 countries that can be built, 674,572 rows, th
 served at all, 165 of them in Malawi 2016-17 and 104 in Liberia. The case in #2023, Nigeria 2019Q1, is one person in one household.
 
 **Many of these people have left the household.** Nigeria is two thirds of the total, and all 5,268 people it counts in 2015Q3 are recorded as
-no longer members; the survey does not ask a leaver's age. Leaving them out is right. The roster does not record who left there, so the report
+no longer members; the survey does not ask a leaver's age. Leaving them out is right. The served roster does not say who left, so the report
 cannot separate them, and the warning says so.
 
 **Choices to confirm**
