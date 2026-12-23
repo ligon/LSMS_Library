@@ -15,8 +15,9 @@ Rulings (@ligon 2026-12-23):
    field, and only where less was; "not ready / not finished" is one of the
    answers.  A household-crop with that answer on any field is known unfinished:
    by code, or in 2018-19 written in words beside that question or beside the
-   question why the crop was damaged.  Any other is not known unfinished, which is
-   not the same as finished.
+   question why the crop was damaged.  So is one with a field whose harvest is
+   described as "not harvested / still on the field", to be harvested until Yekatit
+   30 (about 9 March; :data:`STILL_ON_THE_FIELD`).  Any other is not known unfinished, which is not the same as finished.
 2. 2011-12 is not checked: household consumption is recorded there only as a share
    of the crop, and a share is not a gross output.
 3. 2013-14 and 2015-16 are left out for now: their uses include planned ones ("was
@@ -59,17 +60,31 @@ NOT_CHECKED = 'not checked'
 NOT_KNOWN_UNFINISHED = 'not known unfinished'
 KNOWN_UNFINISHED = 'known unfinished'
 
-#: The section 9 file of each checked wave, and the answer that says a field's
-#: harvest was not finished: ``(variable, code)``, and ``write_in`` where the same
-#: answer was also written in words, ``(variables, text)``: that text and no other.
-#: In 2018-19 it is beside the reason for harvesting less than planted (``s9q12_os``,
-#: 8 lines) and beside the reason the crop was damaged (``s9q14_os``, 10 lines; ruled
-#: to count too, @ligon 2026-12-23).  2021-22 has it beside neither.  Its write-ins
-#: in Afaan Oromo are not read.
+#: What section 9 Q7, the condition of the harvested crop, says in words where the
+#: harvest is still to be finished: 370 lines of 2018-19 and one in Amharic (on the
+#: field, to be gathered until Yekatit 30), and two lines of 2021-22.  The 2018-19
+#: lines have a harvest quantity too.  Ruled to count (@ligon 2026-12-23); the Amharic
+#: line and the two of 2021-22 say the same in answer to the same question.
+STILL_ON_THE_FIELD = (
+    'Not harvested/ Still on the field/will be harvested until yekatit 30',
+    'Not harvested/ Still on the field/will be harvested until yekatit 31',
+    'bemasalay yale eske yekatit 30  yemisebeseb')
+
+#: The section 9 file of each checked wave, and the answers that say a field's
+#: harvest was not finished: ``(variable, code)``, and ``write_in``, the texts that
+#: say so in words, by variable: those texts, whole (spaces around one aside, which
+#: 2021-22 has), and no other.  The listed answer
+#: is written beside the reason for harvesting less than planted (``s9q12_os``, 8
+#: lines) and beside the reason the crop was damaged (``s9q14_os``, 10 lines; ruled to
+#: count too, @ligon 2026-12-23), in 2018-19 only.  The write-ins that are not read
+#: are listed, with counts, in Ethiopia's ``CONTENTS.org``.
 CHECKED_WAVES: dict[str, dict[str, Any]] = {
     '2018-19': dict(file='sect9_ph_w4.dta', unfinished=('s9q12', 7),
-                    write_in=(('s9q12_os', 's9q14_os'), 'NOT READY/NOT FINISHED')),
-    '2021-22': dict(file='sect9_ph_w5.dta', unfinished=('s9q12g', 1)),
+                    write_in={'s9q12_os': ('NOT READY/NOT FINISHED',),
+                              's9q14_os': ('NOT READY/NOT FINISHED',),
+                              's9q07_os': STILL_ON_THE_FIELD}),
+    '2021-22': dict(file='sect9_ph_w5.dta', unfinished=('s9q12g', 1),
+                    write_in={'s9q07_os': STILL_ON_THE_FIELD}),
 }
 
 #: Why each other wave is not checked (rulings 2 and 3).
@@ -92,7 +107,8 @@ UNCHECKED_WAVES: dict[str, dict[str, str]] = {
 #: Why a household-crop of a checked wave is not compared, in precedence order: the
 #: first that applies is recorded.
 NOT_COMPARABLE_REASONS: dict[str, str] = {
-    'known_unfinished': 'a field of the crop was not ready / not finished (section 9)',
+    'known_unfinished': 'a field of the crop was not ready / not finished, or its harvest '
+                        'was still on the field (section 9)',
     'no_harvest_line': 'section 11 lists the crop, section 9 does not',
     'harvest_lines_do_not_match': 'the served harvest rows are not the section 9 lines '
                                   'with a harvest quantity',
@@ -131,6 +147,10 @@ _LAYER_BASIS = {0: 'stated_mass', 1: 'shipped', 2: 'price_implied'}
 
 #: Section 9 Q7, the condition of the harvested crop, by code (both waves).
 CONDITIONS = {1: 'picked', 2: 'cut', 3: 'unthreshed', 4: 'threshed', 5: 'other'}
+#: A listed condition written in words beside "other" is that condition (``s9q07_os``;
+#: 2018-19, 4 and 7 lines).
+CONDITION_WRITE_INS = {'CUT (BUT NOT YET PILED)': 'cut',
+                       'PILED/UNSHELLED/NOT YET THRESHED': 'unthreshed'}
 _UNCONVERTED = ('cut', 'unthreshed')
 
 #: ``crop_production``'s structural plot marker: a sale on no one field, no harvest.
@@ -165,11 +185,10 @@ def _section9(country, waves) -> pd.DataFrame:
             convert_categoricals=False)
         raw = raw[~raw.duplicated(keep='first')]
         variable, code = spec['unfinished']
+        words = lambda col: raw[col].astype('string').str.strip()  # noqa: E731
         written = np.zeros(len(raw), dtype=bool)
-        if 'write_in' in spec:
-            columns, text = spec['write_in']
-            for column in columns:
-                written |= raw[column].astype('string').eq(text).fillna(False).to_numpy(dtype=bool)
+        for column, texts in spec['write_in'].items():
+            written |= words(column).isin(texts).to_numpy(dtype=bool)
         number = lambda col: pd.to_numeric(raw[col], errors='coerce').to_numpy(dtype=float)  # noqa: E731
         crop_map = helpers['_eth_crop_label_map_for_wave'](wave)
         crop = pd.Series(number('s9q00b')).map(
@@ -177,6 +196,8 @@ def _section9(country, waves) -> pd.DataFrame:
         amount = number('s9q05a')
         quantity = np.isfinite(amount)
         condition = pd.Series(number('s9q07')).map(CONDITIONS).fillna('not recorded')
+        in_words = words('s9q07_os').reset_index(drop=True).map(CONDITION_WRITE_INS)
+        condition = condition.mask((condition == 'other') & in_words.notna(), in_words)
         parts.append(pd.DataFrame({
             't': wave, 'i': raw['household_id'].map(tools.format_id).to_numpy(),
             'j': crop.to_numpy(dtype=object), 'lines': 1,
@@ -237,7 +258,7 @@ def _check_valued_alike(record: Any, shipped_factors) -> None:
     if isinstance(held_out, Mapping) and held_out.get('households'):
         raise GrossOutputCheckError(
             'household_crop_check: the uses were valued with holdout=, so the weights '
-            'inferred from sales would differ between the uses and the harvest; value the '
+            'inferred from sales may differ between the uses and the harvest; value the '
             'frame without it')
     used = isinstance(mine.get('shipped_factors'), Mapping)
     if used and shipped_factors is None:

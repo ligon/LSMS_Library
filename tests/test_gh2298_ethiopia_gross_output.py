@@ -210,7 +210,8 @@ def test_an_unknown_use_makes_the_sum_unknown(monkeypatch, response):
     assert one(out, 'a')['reason'] == 'use_amount_unknown'
 
 
-@pytest.mark.parametrize('differs', [{'lines': 2}, {'quantity': 3.0}])
+@pytest.mark.parametrize('differs', [{'lines': 2}, {'quantity': 3.0},
+                                     {'quantity': 1.2}])
 def test_a_flag_or_line_that_does_not_join_is_counted_not_passed_over(monkeypatch, differs):
     out = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], **differs)
     assert one(out, 'a')['reason'] == 'harvest_lines_do_not_match'
@@ -253,6 +254,32 @@ def test_a_sale_site_q_flags_gives_the_harvest_no_weight(monkeypatch):
     assert one(out, 'a')['harvest'] == pytest.approx(9.0)
 
 
+def test_a_value_the_valuation_filled_does_not_hide_a_flagged_sale(monkeypatch):
+    """The 50 Tasa sold at 2,000 each are flagged against the values recorded (90% of
+    them at most 40), not against thirty filled values of 5,000: 3 kg, not 4.  The
+    valuation fills no sale today, and the screen judges sales by themselves."""
+    rows = [use(f's{k}', 1.0, use='sold', kg=1.0, source='metric', value=10.0,
+                vsource='reported') for k in range(10)]
+    rows += [use(f't{k}', 1.0, 'Tasa', use='sold', source='none', value=20.0 + 20.0 * (k % 2),
+                 vsource='reported') for k in range(40)]
+    rows += [use('big', 50.0, 'Tasa', use='sold', source='none', value=100000.0,
+                 vsource='reported')]
+    rows += [use(f'f{k}', np.nan, 'Tasa', use='sold', source='none', value=5000.0,
+                 vsource='sale_price') for k in range(30)]
+    out = run(monkeypatch, [*rows, use('a', 5.0, kg=5.0, source='metric')],
+              [harvest('a', 3.0, 'Tasa')])
+    assert one(out, 'a')['harvest'] == pytest.approx(9.0)
+
+
+def test_amounts_two_parts_in_a_million_apart_differ(monkeypatch):
+    """The closest unequal pair in the data is 1.7 parts in a million apart; the World
+    Bank tables' rounding is 5 in 10^8."""
+    out = run(monkeypatch, [use('a', 1.0000017), use('b', 1.0 + 5e-8)],
+              [harvest('a', 1.0), harvest('b', 1.0)])
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]['by_basis']['recorded_kg']
+    assert (rec['uses_equal'], rec['uses_more']) == (1, 1)
+
+
 def test_an_amount_site_q_flags_is_counted_and_kept(monkeypatch):
     out = run(monkeypatch, [*(use(f'o{k}', 1.0) for k in range(40)), use('a', 5000.0)],
               [harvest('a', 5000.0)])
@@ -282,7 +309,8 @@ def test_section_9_is_read_once_per_line_and_keyed_as_served(monkeypatch):
         [(7, 2, 1, 5.0, np.nan, 4, 1), (7, 2, 1, 5.0, np.nan, 4, 1),
          (7, 2, 1, 6.0, 1, 4, 2), (7, 2, 2, np.nan, np.nan, 3, 3),
          (8, 56, 1, 1.0, 2, 4, 1), (8, 69, 1, np.nan, 1, np.nan, 2), (8, 69, 1, 2.0, 2, 3, 3)],
-        columns=['household_id', 's9q00b', 's9q04', 's9q05a', 's9q12g', 's9q07', 'line'])
+        columns=['household_id', 's9q00b', 's9q04', 's9q05a', 's9q12g', 's9q07', 'line']).assign(
+            s9q07_os='')
     monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
     monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
         '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize', 56: 'Greens', 69: 'Greens'}})
@@ -298,22 +326,52 @@ def test_section_9_is_read_once_per_line_and_keyed_as_served(monkeypatch):
     assert (b['harvest_condition'], b['state_unconverted']) == ('several', True)
 
 
-def test_the_write_in_not_finished_is_the_answer_not_finished(monkeypatch):
-    """2018-19: exactly this text counts beside either reason, too little harvested (8
-    lines) or damage (10 lines).  No other text is read, nor that one anywhere else."""
+def _section9_of(monkeypatch, wave, rows, columns):
     import lsms_library.local_tools as tools
-    same = 'NOT READY/NOT FINISHED'
-    raw = pd.DataFrame(
-        [(1, 8, same, ''), (2, 8, 'FROST', ''), (3, 7, '', ''), (4, np.nan, '', same),
-         (5, 8, 'Not harvested', ''), (6, np.nan, '', 'FROST'), (7, np.nan, '', '')],
-        columns=['household_id', 's9q12', 's9q12_os', 's9q14_os']).assign(
-            s9q99_os=['', '', '', '', '', '', same], s9q00b=2, s9q04=1, s9q05a=1.0, s9q07=4)
+    raw = pd.DataFrame(rows, columns=['household_id', *columns])
+    for column in ('s9q12', 's9q12g', 's9q12_os', 's9q14_os', 's9q07_os'):
+        if column not in raw:
+            raw[column] = '' if column.endswith('_os') else np.nan
+    raw = raw.assign(s9q00b=2, s9q04=1, s9q05a=1.0, **({} if 's9q07' in raw else {'s9q07': 5}))
     monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
     monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
         '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
-    got = G._section9(FakeEthiopia(), [W4])['unfinished']
-    assert got.droplevel(['t', 'j']).to_dict() == {
-        '1': True, '2': False, '3': True, '4': True, '5': False, '6': False, '7': False}
+    return G._section9(FakeEthiopia(), [wave]).droplevel(['t', 'j'])
+
+
+def test_the_write_in_not_finished_is_the_answer_not_finished(monkeypatch):
+    """2018-19: exactly this text counts beside either reason, too little harvested (8
+    lines) or damage (10 lines).  No part of it, no longer text, and no other column."""
+    same = 'NOT READY/NOT FINISHED'
+    got = _section9_of(monkeypatch, W4, [
+        (1, 8, same, '', ''), (2, 8, 'FROST', '', ''), (3, 7, '', '', ''),
+        (4, np.nan, '', same, ''), (5, 8, 'Not harvested', '', ''),
+        (6, 8, 'NOT READY', '', ''), (7, np.nan, '', same + ' BECAUSE OF FROST', ''),
+        (8, np.nan, '', '', same)],
+        ['s9q12', 's9q12_os', 's9q14_os', 's9q07_os'])['unfinished']
+    assert got[got].index.tolist() == ['1', '3', '4']
+
+
+@pytest.mark.parametrize('wave', [W4, W5])
+def test_a_harvest_still_on_the_field_is_known_unfinished(monkeypatch, wave):
+    """Those texts beside the crop's condition, whole; not part of one, nor elsewhere.
+    The 2021-22 file has a space after it."""
+    texts = [*G.STILL_ON_THE_FIELD, 'Not harvested', 'Sold while in the field before harvested',
+             G.STILL_ON_THE_FIELD[0] + ' or later', '', G.STILL_ON_THE_FIELD[0] + ' ']
+    got = _section9_of(monkeypatch, wave, [
+        *((k, x, '') for k, x in enumerate(texts)), (99, '', G.STILL_ON_THE_FIELD[0])],
+        ['s9q07_os', 's9q14_os'])['unfinished']
+    assert len(G.STILL_ON_THE_FIELD) == 3
+    assert got[got].index.tolist() == ['0', '1', '2', '7']
+
+
+def test_a_listed_condition_written_in_words_is_that_condition(monkeypatch):
+    cut, piled = 'CUT (BUT NOT YET PILED)', 'PILED/UNSHELLED/NOT YET THRESHED'
+    got = _section9_of(monkeypatch, W4, [
+        (1, 5, cut), (2, 5, piled), (3, 5, 'Consumed/Sold'), (4, 4, cut), (5, 5, 'CUT')],
+        ['s9q07', 's9q07_os'])
+    assert got['harvest_condition'].tolist() == ['cut', 'unthreshed', 'other', 'threshed', 'other']
+    assert got['state_unconverted'].tolist() == [True, True, False, False, False]
 
 
 def test_a_recorded_zero_is_an_amount_and_needs_no_unit(monkeypatch):
@@ -363,12 +421,36 @@ def test_one_factor_table_or_none_on_both_sides(monkeypatch):
 
 @pytest.mark.parametrize('other', [
     FACTORS * 2, FACTORS.assign(KgFactor=[12.0, 12.5]), FACTORS.iloc[:1], FACTORS.iloc[:0],
-    FACTORS.rename(index={'Esir': 'Tasa'})],
-    ids=['doubled', 'one-changed', 'half', 'empty', 'another-unit'])
+    FACTORS.rename(index={'Esir': 'Tasa'}), FACTORS.assign(country='ethiopia'),
+    FACTORS.assign(country='Mali')],
+    ids=['doubled', 'one-changed', 'half', 'empty', 'another-unit', 'lower-case-country',
+         'another-country'])
 def test_another_factor_table_is_refused(monkeypatch, other):
     cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True, valued_with={})
     with pytest.raises(V.GrossOutputCheckError, match='not the table the uses were valued with'):
         G.household_crop_check(cd, cp, shipped_factors=other)
+
+
+def test_a_table_the_valuation_leaves_out_is_not_the_real_one(monkeypatch):
+    """``country='ethiopia'`` serves no row, so the digest must not read it as Ethiopia's."""
+    lower = FACTORS.assign(country='ethiopia')
+    assert V._scoped_shipped_factors(lower, 'Ethiopia')[0] is None
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True, valued_with={},
+                 shipped=lower)
+    with pytest.raises(V.GrossOutputCheckError, match='not the table the uses were valued with'):
+        G.household_crop_check(cd, cp, shipped_factors=FACTORS)
+    for table in (lower, lower.set_index('country', append=True), FACTORS.iloc[:0]):
+        assert len(G.household_crop_check(cd, cp, shipped_factors=table)) == 1
+
+
+def test_a_valued_wave_with_no_rows_records_the_digest():
+    empty = pd.DataFrame(
+        {'Quantity': pd.array([], dtype='Float64'), 'u': pd.array([], dtype='string'),
+         'Response': pd.array([], dtype='string')},
+        index=pd.MultiIndex.from_arrays([[]] * 5, names=['t', 'i', 'j', 'production_obs', 'use']))
+    out = V.value_disposition(FakeEthiopia(), empty, shipped_factors=FACTORS)
+    got = out.attrs[V.ATTRS_KEY]['Ethiopia']['shipped_factors']['table_digest']
+    assert got == V.factor_table_digest(FACTORS, 'Ethiopia')
 
 
 @pytest.mark.parametrize('same', [
@@ -499,11 +581,13 @@ def test_the_population_is_every_household_crop_in_the_source_files(served, wave
     blank = s11[code11].isna()
     b = set(zip(s11.loc[~blank, 'household_id'], s11.loc[~blank, code11]))
     said = pd.to_numeric(s9[var], errors='coerce') == code
-    if wave == W4:
-        for column, lines in (('s9q12_os', 8), ('s9q14_os', 10)):
-            written = s9[column].astype(str).str.strip().str.upper() == 'NOT READY/NOT FINISHED'
-            assert int(written.sum()) == lines
-            said = said | written
+    for column, words, lines in {W4: (
+            ('s9q12_os', 'NOT READY/NOT FINISHED', 8), ('s9q14_os', 'NOT READY/NOT FINISHED', 10),
+            ('s9q07_os', 'STILL ON THE FIELD', 370), ('s9q07_os', 'ESKE YEKATIT', 1)),
+            W5: (('s9q07_os', 'STILL ON THE FIELD', 2),)}[wave]:
+        written = s9[column].astype(str).str.upper().str.contains(words, regex=False)
+        assert int(written.sum()) == lines
+        said = said | written
     flagged = s9[said]
     bad = set(zip(flagged['household_id'], flagged['s9q00b']))
     got = out.loc[[wave]]
@@ -573,8 +657,8 @@ def test_the_report_changes_neither_table(served):
 
 #: From the source files, by household id and crop code.
 PINNED_RAW: dict = {
-    W4: dict(crops=10349, blank=2, bad=296, folded=19, bad_served=296),
-    W5: dict(crops=8262, blank=0, bad=343, folded=21, bad_served=343)}
+    W4: dict(crops=10349, blank=2, bad=518, folded=19, bad_served=518),
+    W5: dict(crops=8262, blank=0, bad=345, folded=21, bad_served=345)}
 
 def _pin(crops, reasons, bases):
     """(household-crops, reasons in their order, bases in theirs)."""
@@ -584,7 +668,7 @@ def _pin(crops, reasons, bases):
 #: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
 #: Only ``no_common_unit`` and the bases move with the table.
 PINNED: dict = {
-    False: {W4: _pin(10330, (296, 81, 0, 0, 1111, 160, 1, 1440, 2240), (1120, 3163, 487, 0, 231)),
-            W5: _pin(8241, (343, 69, 0, 4, 1039, 417, 5, 454, 1911), (1370, 1982, 451, 0, 196))},
-    True: {W4: _pin(10330, (296, 81, 0, 0, 1111, 160, 1, 1440, 868), (1120, 3163, 487, 1597, 6)),
-           W5: _pin(8241, (343, 69, 0, 4, 1039, 417, 5, 454, 719), (1370, 1982, 451, 1355, 33))}}
+    False: {W4: _pin(10330, (518, 81, 0, 0, 1111, 154, 1, 1437, 2167), (1116, 3031, 483, 0, 231)),
+            W5: _pin(8241, (345, 69, 0, 4, 1038, 416, 5, 454, 1911), (1370, 1982, 451, 0, 196))},
+    True: {W4: _pin(10330, (518, 81, 0, 0, 1111, 154, 1, 1437, 838), (1116, 3031, 483, 1554, 6)),
+           W5: _pin(8241, (345, 69, 0, 4, 1038, 416, 5, 454, 719), (1370, 1982, 451, 1355, 33))}}

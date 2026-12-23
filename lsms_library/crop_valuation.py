@@ -341,13 +341,16 @@ def factor_table_digest(shipped_factors, country_name) -> str:
 
     Over the join keys as the ladder compares them and the usable factors, in any
     row order and with the keys as columns or index levels; ``Source`` is left out.
-    A table keyed on ``country`` is read for *country_name*'s rows only.
+    A table keyed on ``country`` is read for *country_name*'s rows only, and one that
+    :func:`_scoped_shipped_factors` leaves out says what an empty table says: nothing.
     """
     from hashlib import sha256
 
     from .transformations import (SHIPPED_FACTOR_JOIN_LEVELS, _normalise_join_key,
                                   _shipped_table_key, _valid_factor)
-    sf = shipped_factors
+    sf, _ = _scoped_shipped_factors(shipped_factors, country_name)
+    if sf is None:
+        sf = shipped_factors.iloc[:0]
     keys = [k for k in SHIPPED_FACTOR_JOIN_LEVELS if k in sf.index.names or k in sf.columns]
     cols = {k: [str(x) for x in _normalise_join_key(_shipped_table_key(sf, k))] for k in keys}
     mine = [True] * len(sf)
