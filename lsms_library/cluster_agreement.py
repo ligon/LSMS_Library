@@ -45,8 +45,7 @@ def count_agreement(frame: pd.DataFrame) -> pd.DataFrame:
     flat = frame.reset_index(levels) if levels else frame
     missing = [c for c in ("t", "v", "i", *_PAIR) if c not in flat.columns]
     if missing:
-        raise ValueError(f"no {', '.join(missing)} in this cluster_features frame, so "
-                         f"household agreement cannot be counted")
+        raise ValueError(f"the cluster_features rows have no {', '.join(missing)}")
     flat = flat[["t", "v", "i", *_PAIR]].reset_index(drop=True)
     # A household that names no cluster belongs to none; it is counted aside.
     homeless = flat["v"].isna()
@@ -127,13 +126,14 @@ def cluster_coordinate_agreement(country: "Country | str",
             frame = frame.assign(t=w)
         try:
             if frame is None or not len(frame):
-                raise ValueError("no cluster_features rows")
+                raise ValueError("there are no cluster_features rows")
             counts[w] = count_agreement(frame)
         except ValueError as exc:
-            refused[w] = str(exc)
+            refused.setdefault(str(exc), []).append(w)
     if refused or not counts:
         raise ValueError(
-            f"{country.name}: " + "; ".join(f"{w}: {why}" for w, why in refused.items())
+            f"{country.name}: household agreement cannot be counted: "
+            + "; ".join(f"{', '.join(ws)}: {why}" for why, ws in refused.items())
             + f". Waves that can be counted: {list(counts)}")
     out = pd.concat(counts.values()).sort_index()
     out.attrs["households_without_cluster"] = {

@@ -127,12 +127,13 @@ def test_waves_are_read_one_by_one_and_stacked():
 
 def test_a_wave_that_cannot_be_counted_is_named_not_skipped():
     c = _Country(w=_frame([r for r in ROWS if r[0] == "w"]),
-                 x=_frame(ROWS, ("t", "v")).drop(columns="i"), y=pd.DataFrame())
-    with pytest.raises(ValueError, match=r"x: no i .*y: no cluster_features rows.*\['w'\]"):
+                 x=_frame(ROWS, ("t", "v")).drop(columns="i"), y=pd.DataFrame(),
+                 z=pd.DataFrame())
+    with pytest.raises(ValueError, match=r"x: .* have no i; y, z: there are no .*\['w'\]"):
         cluster_coordinate_agreement(c)
     assert len(cluster_coordinate_agreement(c, waves=["w"])) == 5
     with pytest.raises(ValueError, match="has no wave"):
-        cluster_coordinate_agreement(c, waves=["z"])
+        cluster_coordinate_agreement(c, waves=["q"])
 
 
 # ---------------------------------------------------------------------------

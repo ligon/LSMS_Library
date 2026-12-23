@@ -52,8 +52,13 @@ n[n.distinct_pairs > 1]                        # clusters whose households disag
 
 The columns are `households`, `households_with_pair` and `distinct_pairs`. No
 coordinate is returned. The pairs are offset for confidentiality, so a
-disagreement is not evidence of a move or of an error. A country or wave whose
-rows name no household raises `ValueError`.
+disagreement is not evidence of a move or of an error.
+
+It can count only waves whose source rows name each household and carry
+coordinates: all of Ethiopia and Nigeria, Malawi 2010-11 to 2019-20, Burkina
+Faso 2018-19 and 2021-22, and Niger 2021-22 among those tried. For any other
+wave it raises `ValueError`, which names the waves that can be counted; pass
+those as `waves=`.
 
 ## Panel IDs
 
