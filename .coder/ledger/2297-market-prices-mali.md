@@ -126,4 +126,11 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
 - Disclosed: the household survey's records in `attrs`, the 3,366 fuel rows in `Gramme`, the food rows that match
   `food_acquired` (44,913 of 137,048), and the two unit folds.
 - Tests added: source name in `price_obs`, case of the column names, the screen's closing sentence, the
-  codes of the seven rows, conversion by `Year`.
+  codes of the seven rows, conversion by `Year`. 17 pass, cold and warm.
+- Mutants, each failing the test meant for it: another file's fingerprint in `price_obs`
+  (`test_one_row_per_source_row`), column names compared in lower case
+  (`test_the_column_check_is_case_sensitive`, both cases), closing sentence changed
+  (`test_implausible_prices_are_reported_and_kept`). A first lower-case mutant refused every file,
+  because `produitID` has capitals; it was discarded.
+- Hashes, `8a2c81291` to `5704ad03d`: 0 of 576 country tables, 0 of 2,415 wave tables, 0 of 49 build
+  fingerprints, 0 of 38 import fingerprints.

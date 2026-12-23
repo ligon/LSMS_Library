@@ -11,7 +11,7 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import quantity_audit
-from lsms_library.conversion import convert
+from lsms_library.conversion import _load_factors, convert
 from lsms_library.currency import _monetary_columns
 from lsms_library.local_tools import df_from_orgfile, get_dataframe, source_fingerprint
 from lsms_library.paths import countries_root
@@ -99,10 +99,14 @@ def test_the_guides_conversion_by_year(wave_module):
     p = wave_module.market_price_observations(lab, num, 'x', FOODS)
     by_year = p.rename_axis(index={'t': 'wave'}).set_index(
         p['Year'].astype(str).rename('t'), append=True)
+    mali = _load_factors().query("Country == 'Mali'")
+    fx = mali.set_index(mali['_date'].dt.year)['FX'].astype(float)
+    assert fx[2021] != fx[2022]
+
     def lcu_per_dollar(frame):
         return p['Price'].to_numpy() / convert(frame, 'FX', country='Mali')['Price'].to_numpy(float)
-    assert lcu_per_dollar(p) == pytest.approx([554.5] * 6)
-    assert lcu_per_dollar(by_year) == pytest.approx([554.5, 623.8] * 3)
+    assert lcu_per_dollar(p) == pytest.approx([fx[2021]] * 6)
+    assert lcu_per_dollar(by_year) == pytest.approx([fx[2021], fx[2022]] * 3)
 
 
 def test_an_unmatched_food_or_a_blank_key_is_refused(wave_module):
