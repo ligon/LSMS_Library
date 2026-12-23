@@ -218,6 +218,27 @@ def test_held_income_counts_in_2019_20(uganda):
 
 @pytest.mark.requires_s3
 @needs_data
+def test_held_the_counts_are_earnings_rows(uganda):
+    """``income.py`` drops an all-zero total, so a gate-zero household has an
+    income row only through its enterprise income; every estimate has one."""
+    earn, income = uganda.earnings(), uganda.income()
+    keys = earn['Derivation'].astype(object).fillna('').str.split('+')
+    inc = set(zip(income.index.get_level_values('t'), income.index.get_level_values('i')))
+
+    def reach(key, wave=None):
+        rows = earn[keys.map(lambda ks: key in ks).to_numpy()]
+        if wave is not None:
+            rows = rows[rows.index.get_level_values('t') == wave]
+        pairs = list(zip(rows.index.get_level_values('t'), rows.index.get_level_values('i')))
+        return len(pairs), sum(p in inc for p in pairs)
+
+    assert reach(GATE) == (11_741, 4_413)
+    assert reach(GATE, '2019-20') == (1_764, 594)
+    assert reach(EST) == (862, 862)
+
+
+@pytest.mark.requires_s3
+@needs_data
 def test_held_feature_carries_the_pointer(uganda):
     from lsms_library import Feature
     got = Feature('income')(['Uganda']).attrs['derivations']['Uganda']

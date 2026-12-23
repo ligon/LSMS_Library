@@ -9095,6 +9095,10 @@ count and ='in': 'earnings'=. That is read at call time through the
 =Cache Dependencies: income: [earnings, enterprise_income]= block of
 =data_scheme.yml= (=country._point_at_upstream_derivations=), so the rows
 of =earnings= behind each key are one =derivation_inputs= call away.
+The counts are of =earnings= rows, not =income= rows: =income.py= drops an
+all-zero total, so a gate-zero household has an =income= row only through
+its enterprise income (4,413 of the 11,741 gate-zero rows; 594 of 1,764 in
+2019-20). Every set-rate-estimate row has one (an estimate is never 0).
 
 * labor: the recorded pay terms and last-week hours, per job (GH #2182, B1, 2026-12-22)
 
