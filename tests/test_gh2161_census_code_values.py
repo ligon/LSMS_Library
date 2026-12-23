@@ -221,12 +221,22 @@ def _fresh_specs():
     mc._load_country.cache_clear()
 
 
+def _is_2161(d):
+    """A decision is this issue's when an ``issue`` evidence item is FOR it:
+    its locator begins ``GH #2161``.  A decision another issue made may cite
+    #2161's ruling inside its text (Mali's s2dq09c, a GH #2214 decision, reads
+    999,998 as missing under it), and one #2161 widened keeps its first issue
+    (Niger's P2 ms13q03a, GH #1997)."""
+    return any(e['kind'] == 'issue' and e['locator'].startswith('GH #2161')
+               for e in d.evidence)
+
+
 def _ruled():
-    """Every shipped decision whose evidence names GH #2161."""
+    """Every shipped decision that GH #2161 made or changed."""
     out = []
     for path in sorted(countries_root().glob(f'*/_/{mc.CURATED_FILE}')):
         for d in mc.load_decisions(path):
-            if any('#2161' in e['locator'] for e in d.evidence):
+            if _is_2161(d):
                 out.append((path.parent.parent.name, d))
     return out
 
