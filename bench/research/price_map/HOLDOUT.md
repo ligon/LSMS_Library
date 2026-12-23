@@ -137,15 +137,19 @@ Decisions this test needed, none of which looks at a Region:
    used.  Areas without a Region are not used.
 
 **No wave was left out whole.**  GhanaLSS 2005-06 releases no price file and EthiopiaRHS 1989 and 1999 serve no prices.  Togo and
-Cote d'Ivoire are not in the test: their community files cannot be tied to a region.
+Cote d'Ivoire are not in the test: neither releases a community price file.
 
 What to keep in mind:
 
-- Nigeria's prices rest on few units: most readings are for a mudu, a derica or a heap.  Its packaged foods (g, cl) cost
-  more per kilogram than loose ones, and a cell may hold both.
+- Nigeria's prices rest on few units: most readings are for a mudu, a derica or a heap.  A cell may hold
+  both packaged (g, cl) and loose goods.
 - In Nigeria 2010-2013 many foods still spread widely within a wave after rule 4, so part of the error there is the
   truth's own.
-- EthiopiaRHS has 15 woredas in 4 regions and its cells rest on few of them.
+- **EthiopiaRHS 1994 to 2004 is the weakest basis.**  The release gives prices per kilogram without saying which were weighed so and
+  which were converted.  The country is one eighth of the headline.  `without EthiopiaRHS` and `2008 or later` are the
+  lines to read beside it.  It also has only 15 woredas, in 4 regions.
+- Every metric reading without a food has a label the food list leaves out on purpose (a mixed label, or not a food).
+- The scorer has been run on made-up predictions and made-up household lines only.  It needs the eight countries' real lines.
 
 <!-- transfer generated -->
 
@@ -157,9 +161,9 @@ What to keep in mind:
 | Nigeria, ten rounds | one unit | Kg and litre; g, cl and ml where the package size was recorded and divided out | cl in 2011Q1 and 2013Q1 (package size not recorded); 2010Q3 kilograms divided by an unvalidated count; mudu, derica, heaps |
 | Tanzania 2019-20, 2020-21 | the recorded quantity, from the source file | Kg to 100, Gram from 25, Litre, Millilitre from 50 | grams below 25 (mostly counts), pieces |
 | GhanaLSS 1987-88, 1988-89, 2012-13 | the quantity the interviewer weighed, up to three vendors | Kg .05 to 25, Litre to 5 | larger figures (grams, or a decimal slip), pieces |
-| GhanaLSS 1991-92, 1998-99 | one kilogram: only price / weight is released | Kg, Milliliter | beer and soft drink bottles |
+| GhanaLSS 1991-92, 1998-99 | only price / weight is released; the form's basis is one kilogram, or the .17 kg tin of evaporated milk | Kg; the tin's basis agrees with the level of the two later waves | local spirits (per 720 ml bottle or per litre: not settled), beer and soft drink bottles |
 | GhanaLSS 2016-17 | the recorded quantity | Kg .05 to 25, Gram 25 to 25,000, Liter to 5, Milliliter 50 to 5,000 | containers: their quantity is sometimes a weight, sometimes a count |
-| EthiopiaRHS 1994-97, 2004 | one kilogram; prices per piece sit in another column | Kg | |
+| EthiopiaRHS 1994-97, 2004 | one kilogram, as released; prices per piece sit in another column | Kg | nothing: rows converted from local units, if any, **cannot be told apart** (in 2009 a third of rows were) |
 | EthiopiaRHS 2009 | one kilogram, after a conversion factor | rows recorded in kilograms | rows converted from local units |
 
 ### Counts
@@ -176,8 +180,8 @@ What to keep in mind:
 | EthiopiaRHS | 2009 | 583 | 67.4 | 2 | 78 | 0 | 0 | 31 | 4 | 99 | 38 | 61 | 0 |
 | GhanaLSS | 1987-88 | 10090 | 76.0 | 24 | 389 | 0 | 144 | 20 | 10 | 196 | 1 | 195 | 4 |
 | GhanaLSS | 1988-89 | 7373 | 76.2 | 7 | 52 | 0 | 411 | 20 | 10 | 197 | 1 | 196 | 1 |
-| GhanaLSS | 1991-92 | 31439 | 87.7 | 191 | 1895 | 0 | 0 | 47 | 10 | 458 | 6 | 452 | 6 |
-| GhanaLSS | 1998-99 | 34877 | 89.3 | 879 | 5682 | 0 | 297 | 48 | 10 | 459 | 9 | 450 | 6 |
+| GhanaLSS | 1991-92 | 31439 | 86.0 | 191 | 1860 | 0 | 0 | 46 | 10 | 448 | 6 | 442 | 6 |
+| GhanaLSS | 1998-99 | 34877 | 87.5 | 878 | 5582 | 0 | 297 | 47 | 10 | 449 | 9 | 440 | 5 |
 | GhanaLSS | 2012-13 | 167953 | 96.9 | 2831 | 55826 | 2268 | 0 | 66 | 10 | 650 | 2 | 648 | 3 |
 | GhanaLSS | 2016-17 | 98246 | 90.2 | 317 | 2862 | 108 | 1472 | 85 | 10 | 796 | 10 | 786 | 21 |
 | Guinea-Bissau | 2018-19 | 72940 | 12.6 | 165 | 176 | 372 | 0 | 45 | 9 | 313 | 58 | 255 | 0 |
@@ -195,7 +199,7 @@ What to keep in mind:
 | Tanzania | 2019-20 | 2170 | 88.7 | 5 | 0 | 0 | 0 | 30 | 27 | 623 | 339 | 284 | 0 |
 | Tanzania | 2020-21 | 9986 | 85.1 | 27 | 0 | 26 | 0 | 30 | 30 | 798 | 171 | 627 | 0 |
 
-Cells 8495, scored 7227.
+Cells 8475, scored 7207.
 
 ### Foods left out of a wave (unit not established)
 
@@ -213,8 +217,8 @@ Cells 8495, scored 7227.
 
 ### sha256
 
-- `sealed/transfer_truth.parquet` `b7682c1fe8dd7e5500a100a87e0f64dbd42d5e5e0a2ca783040334c39829d0df`
-- `sealed/transfer_truth_sub.parquet` `85e1772dc8f7ec757b76d9f48e149421739cec21fa3e45b141d28b5ae4b660f3`
-- `pm/transfer_targets.parquet` `4e0fb19a4d0fdc30904686778a0ae4d63f98e0155ecef33bc334b516363495b7`
+- `sealed/transfer_truth.parquet` `c44c66a66746e0a0131822658019de322588cd3e40709b45bb23fe79f2b5510d`
+- `sealed/transfer_truth_sub.parquet` `fc0b926def3fd82692931ac208bd932e9bc0c022fc31589b2641d288b10d7cca`
+- `pm/transfer_targets.parquet` `3b5724f9966ef64afbf9229350b33b368b76219774b08acc27d73a09ef7396cf`
 - `pm/food_map_transfer.csv` `9cdb3797ec67912356b7acaf3af82d85f64f2ba7cd90491b48a3b15510cb7bd7`
 - `pm/foods_transfer.csv` `811d1d808a6f452022e3aad0f4344a83c4372fd4f563b6526259d2024937ef2c`

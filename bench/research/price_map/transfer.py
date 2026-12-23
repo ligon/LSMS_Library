@@ -180,7 +180,8 @@ def basis(d):
     put(h & u.eq('Kg'), 'kg', q, q.between(.05, 25))
     put(h & u.eq('Liter'), 'L', q, q.between(.05, 5))
     put(h & u.eq('Gram'), 'kg', q / 1000, q.between(25, 25000))
-    put(h & u.eq('Milliliter'), 'L', q / 1000, q.between(50, 5000))
+    # 1991-92 and 1998-99 release price / weight only; whether local spirits are per 720 ml bottle or per litre is open
+    put(h & u.eq('Milliliter'), 'L', q / 1000, q.between(50, 5000) & ~t.isin(['1991-92', '1998-99']))
 
     # EthiopiaRHS: the file's own price per kg (its prices per piece are in another column, not served)
     r = c.eq('EthiopiaRHS')
@@ -199,9 +200,9 @@ BASIS = '''| country, wave | what the price is of | used | not used |
 | Nigeria, ten rounds | one unit | Kg and litre; g, cl and ml where the package size was recorded and divided out | cl in 2011Q1 and 2013Q1 (package size not recorded); 2010Q3 kilograms divided by an unvalidated count; mudu, derica, heaps |
 | Tanzania 2019-20, 2020-21 | the recorded quantity, from the source file | Kg to 100, Gram from 25, Litre, Millilitre from 50 | grams below 25 (mostly counts), pieces |
 | GhanaLSS 1987-88, 1988-89, 2012-13 | the quantity the interviewer weighed, up to three vendors | Kg .05 to 25, Litre to 5 | larger figures (grams, or a decimal slip), pieces |
-| GhanaLSS 1991-92, 1998-99 | one kilogram: only price / weight is released | Kg, Milliliter | beer and soft drink bottles |
+| GhanaLSS 1991-92, 1998-99 | only price / weight is released; the form's basis is one kilogram, or the .17 kg tin of evaporated milk | Kg; the tin's basis agrees with the level of the two later waves | local spirits (per 720 ml bottle or per litre: not settled), beer and soft drink bottles |
 | GhanaLSS 2016-17 | the recorded quantity | Kg .05 to 25, Gram 25 to 25,000, Liter to 5, Milliliter 50 to 5,000 | containers: their quantity is sometimes a weight, sometimes a count |
-| EthiopiaRHS 1994-97, 2004 | one kilogram; prices per piece sit in another column | Kg | |
+| EthiopiaRHS 1994-97, 2004 | one kilogram, as released; prices per piece sit in another column | Kg | nothing: rows converted from local units, if any, **cannot be told apart** (in 2009 a third of rows were) |
 | EthiopiaRHS 2009 | one kilogram, after a conversion factor | rows recorded in kilograms | rows converted from local units |
 '''
 

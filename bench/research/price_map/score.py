@@ -92,6 +92,7 @@ def baselines(t, hh, rtfp):
     dis = h[h.District.ne('')].groupby(NAT + ['Region', 'District']).lp.median().rename('dis')
     o = o.join(reg, on=NAT + ['Region']).join(dis, on=NAT + ['Region', 'District'])
     o['B3'] = o.dis.fillna(o.reg).fillna(o.B2)
+    o['local'] = o.dis.notna() | o.reg.notna()
     # B1: mean over the other countries of (national median / PPP), a country's waves averaged first
     get = ppp()
     n = nat.reset_index()
@@ -110,7 +111,7 @@ def baselines(t, hh, rtfp):
         r = r.assign(lp=np.log(r.price)).groupby(CELL).lp.mean().rename('b4')
         a = o.assign(Region=o.Region.where(o.country.ne('Mali'), o.place))
         o['B4'] = a.join(r, on=CELL).b4
-    return o[['B1', 'B2', 'B3', 'B4']]
+    return o[['B1', 'B2', 'B3', 'B4', 'local']]
 
 
 def wmed(e, w):
@@ -260,6 +261,8 @@ def main():
     base = baselines(t, hh, pd.read_parquet(rt) if rt.exists() and not new else None)
     for b in BASE:
         t[f'e{b}'] = (base[b] - t.log_price).abs()
+    # a Region spelled differently in the household lines would quietly turn B3 into B2
+    print('share of cells whose B3 is a regional median:', base.local.groupby(t.country).mean().round(2).to_dict())
     lost = int((v.log_price.isna() | v.lo90.isna() | v.hi90.isna())[~t.thin].sum())
     if lost and not a.partial:
         sys.exit(f'{lost} of {int((~t.thin).sum())} hidden cells have no complete prediction; no headline (see --partial)')
