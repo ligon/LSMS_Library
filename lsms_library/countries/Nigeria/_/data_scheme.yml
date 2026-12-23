@@ -967,8 +967,8 @@ Data Scheme:
     #        the consumption-module scheme already in harmonize_food (resolved
     #        via Code).  W1/W2 use the community questionnaire's OWN code
     #        scheme, mapped by NAME in nigeria.py (_W1W2_PRICE_ITEM), reusing
-    #        existing food labels; the 16 genuinely-new prepared-food/drink
-    #        price items are registered in harmonize_food (codes 4001-4016).
+    #        existing food labels; the 18 genuinely-new price-list items
+    #        are registered in harmonize_food (codes 4001-4018).
     #   u -> the SHARED `u` table base Preferred Label via _canon_unit.  W3-W5
     #        record the unit per row; W1/W2 carry no unit column, so the unit
     #        is the questionnaire's per-item fixed unit (_W1W2_PRICE_UNIT).
