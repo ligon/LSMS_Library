@@ -7224,10 +7224,14 @@ An earlier version of this entry said 3,781 rows left and called them
 of them answer yes to =s11eq3=; the maintainer ruled on 2026-12-23 that such a
 line stays (next entry), and the build's own constructor finds 39 (35 / 4 / 0;
 the review counted 2 in 2012Q3).  The two others are household 60026's plots 1
-and 2 (cassava): each records a leftover-seed unit code (=s11eq6b= 60 and 40,
-codes the unit list does not hold) and no quantity.  The review read the unit
-code as an answer; the build reads a unit only beside its quantity, so the
-line holds nothing else and is served with =u= = =Unknown=.  Pinned in
+and 2 (cassava): each records a leftover-seed unit code (=s11eq6b= 60 and 40)
+and no quantity.  Neither code has a label in that file, so the build's unit
+reader returns NA for both, and the line holds nothing else the table reads;
+it is served with =u= = =Unknown=.  The review read the code itself as an
+answer.  (A unit the file does label is content without a quantity: 37 other
+seed rows, 11 in 2010Q3 and 26 in 2012Q3, are served with a unit and no
+quantity, as the #1118 entry's "no-quantity recorded units remain exact"
+says; review eaaa6774.)  Pinned in
 =tests/test_gh2273_nigeria_seed_purchased.py=.
 
 *What W4/W5 drop is not nothing.*  W4/W5 have no seed-use question at the
@@ -7255,10 +7259,13 @@ pass nothing.
 
 *What an all-missing seed row means.*  A =Seed= row with =Quantity=,
 =Purchased=, =Quantity_purchased= and =Improved= all NA and =u= = =Unknown= is a
-W1-W3 line whose household said it used seed on the plot and recorded no
-amount, purchase answer or variety, and no unit, except two lines that hold
-an unlabelled unit code with no amount (household 60026, 2012Q3, below).  No
-other row is served that way.
+W1-W3 line whose household said it used seed on the plot and, on that line,
+recorded no amount, purchase answer or variety, and no unit, except two lines
+that hold an unlabelled unit code with no amount (household 60026, 2012Q3,
+below).  No other row is served that way.  One of them is not "no amount" for
+the plot: on one 2010Q3 yam plot a second yam line, with another crop code,
+records a purchase and 14 units of seed, and the keep-first step below drops
+it (review eaaa6774; #2351).
 39 such rows, all of them rows the 2026-12-22 entry above had dropped: 2010Q3
 35, 2012Q3 4, none later; 29 of the 39 say the seed was left over
 (=s11eq4= = 1).  =plot_inputs= goes from 92,839 to 92,878 rows.  Every other
@@ -7278,21 +7285,25 @@ In 2015Q3, 899 of the 934 lines also answer =s11eq14= = 2 (in 2010Q3 every
 no line leaves =s11eq14= blank), and the purchase rule serves that explicit no
 as =Purchased= False, as the old fill did; 892 rows result (7 lines lose the
 keep-first dedup).  So "a line that says no seed was used is not served" holds
-in W1 and W2, but for one 2012Q3 line, and not in W3.  Not changed here: no
-ruling covers it.  Blank =s11eq3=: 18 2015Q3 lines carry a payload and are
+in W1 and W2, but for one 2012Q3 line, and not in W3.  Ruled 2026-12-23
+(maintainer): those 892 rows (no seed used, none bought) stay served as they
+are.  Blank =s11eq3=: 18 2015Q3 lines carry a payload and are
 served; the rest record nothing and leave, or fail the crop gate (6 in
 2010Q3).
 
 *Yes lines that are still not served.*  None is empty any more.  In 2010Q3, 3
 have no crop code and fail the crop gate.  The rest lose the keep-first dedup:
-the household lists the same crop on the same plot more than once in
-=sect11e=, and =assemble_plot_inputs= keeps the first line of each
-=(t, i, plot_id, input, crop)= key (=drop_duplicates(keep='first')=).  Yes lines
-that lose: 2010Q3 215, 2012Q3 152, 2015Q3 119.  479 of those 486 carry a
-quantity, and 393 differ from the line that is served (the other 93 repeat it).
-That is a pre-existing grain loss, not introduced by #2273 or this ruling, and
-not built here; reported to the maintainer (#1120 holds the broader grain
-work).
+=assemble_plot_inputs= keeps the first line of each
+=(t, i, plot_id, input, crop)= key (=drop_duplicates(keep='first')=), and the
+key carries the library's crop LABEL, not the survey's crop code.  Yes lines
+that lose: 2010Q3 215, 2012Q3 152, 2015Q3 119.  449 of the 486 have a
+different crop code from the line that is served under the same label: 443
+are kinds of yam (codes 1120-1124 are all =Yam--roots=), 5 pepper and 1
+maize.  Only 37 repeat the served line's code.  479 carry a quantity (480 as
+stored; one is a decoded 999), and 393 differ from the line that is served.
+So the table keeps one kind of yam per plot and drops the others, as
+=crop_production= did until #1433.  Pre-existing, not introduced by #2273 or
+this ruling, and not built here: GH #2351 (review eaaa6774).
 
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
 hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=

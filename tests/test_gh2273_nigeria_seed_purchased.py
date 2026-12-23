@@ -119,6 +119,27 @@ def test_seed_used_keeps_a_line_with_nothing_else(nigeria):
     assert served[['Quantity', 'Quantity_purchased', 'Improved']].isna().all(axis=None)
 
 
+def test_the_seed_marker_rescues_no_empty_row_of_another_input(nigeria):
+    """Only a seed line's own yes keeps it.  An empty fertilizer row has no
+    marker; concatenated beside a marked seed line its marker is missing, and
+    a missing marker must read as no (review eaaa6774, finding 5).  W1-W3
+    build no such row today (the non-seed constructors keep a row only where
+    its quantity is recorded), so the row here is invented."""
+    from tests.test_gh1118_nigeria_retained_units import _finalize_invented
+    seed = _hollow_lines(nigeria, [1])
+    fert = pd.DataFrame({
+        'i': ['synthetic'], 'plot_id': ['9'], 'input': [nigeria.INPUT_NPK],
+        'crop': [nigeria._LEGACY_NO_CROP], '_crop_label': [nigeria.NO_CROP],
+        'Quantity': pd.array([None], dtype='Float64'), 'u': pd.array([None], dtype='string'),
+        'Purchased': pd.array([None], dtype='boolean'),
+        'Quantity_purchased': pd.array([None], dtype='Float64'),
+        'Improved': pd.array([None], dtype='boolean')})
+    out = nigeria.assemble_plot_inputs('2018Q3', [seed, fert])
+    served = _finalize_invented(out).reset_index()
+    assert served['plot_id'].tolist() == ['1']
+    assert served['input'].astype(str).tolist() == [nigeria.INPUT_SEED]
+
+
 def test_without_the_question_a_line_with_nothing_else_stays_hollow(nigeria):
     """W4/W5 ask no seed-use question at this grain: no marker, and a line
     with nothing else leaves at dropna(how='all') as before."""
@@ -180,9 +201,9 @@ SERVED = {
 #: by wave: the W1-W3 lines whose s11eq3 is yes and that record nothing else.
 #: Review 97cc294b counted 37 (2012Q3: 2); the build's own constructor finds 4
 #: such lines in 2012Q3.  The other two (household 60026, plots 1 and 2) carry a
-#: leftover-seed unit code (s11eq6b 60 / 40) and no quantity, which the review
-#: read as an answer and the build, reading a unit only with its quantity, does
-#: not.
+#: leftover-seed unit code (s11eq6b 60 / 40) and no quantity.  Neither code has a
+#: label in that file, so the build's unit reader returns NA and the line holds
+#: nothing else the table reads; the review counted the code as an answer.
 KEPT = {'2010Q3': 35, '2012Q3': 4}
 ROW_220066 = ('2012Q3', '220066', '1')
 

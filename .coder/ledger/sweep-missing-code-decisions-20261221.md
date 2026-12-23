@@ -632,6 +632,12 @@ screen; a blank is NA), as GH #1183 ruled for Ethiopia.
   fail while Benin has no refused pairs.
 - Review finding 2 (four other derivations whose `derivation_inputs` count
   differs from the served count) has its own issue; not touched.
+- **Ruled later on 2026-12-23** (maintainer, after review eaaa6774): the 892
+  2015Q3 rows from lines that say no seed was used and none bought stay
+  served as they are.  The 486 keep-first losses are GH #2351, "file and
+  start now", on its own branch from this PR's head.  The `seed_kg`
+  docstring in `transformations.py` (review eaaa6774 finding 3) is updated
+  there, not here, with its hash effect measured.
 
 ## §7 Work log
 - 2026-12-21: #2059 committed (`9151fe966`), #2060 (`72ad6f93f`), #2062
@@ -1420,8 +1426,12 @@ keep-first dedup before that drop).
   40; the variable's value labels hold neither, and each occurs once in the
   file) and no quantity (`scripts-mcd/ck/seed_3739_probe.py`,
   `s11eq6b_probe.py`).  The review's test reads a unit code as an answer
-  (`evidence/scripts/yes.py`); the build reads a unit only beside its
-  quantity.  In 2010Q3 the two sets agree (35).
+  (`evidence/scripts/yes.py`).  The build's unit reader returns NA for a code
+  the file does not label, so these two lines hold nothing the table reads.
+  (Corrected after review eaaa6774: this bullet first said "the build reads
+  a unit only beside its quantity", which is false -- 37 other seed rows,
+  11 in 2010Q3 and 26 in 2012Q3, are served with a labelled unit and no
+  quantity.)  In 2010Q3 the two sets agree (35).
 - **Development's own Nigeria change**: none.  `c01e381ce` (Nigeria frames
   equal to `b5dd306b0`'s, no later Nigeria build input) against `e225c1110`:
   24 of 24 equal (`out/mcd-pop/cmp_dev.txt`).  So the only Nigeria
@@ -1441,10 +1451,13 @@ keep-first dedup before that drop).
   | 2012-13 | 11,606 | 152 keep-first losers | 840 | 1 (`s11eq14` = 2) | 117 | 0 |
   | 2015-16 | 10,881 | 119 keep-first losers | 934 | 892 (`s11eq14` = 2; 7 more lose keep-first) | 25 | 18 |
 
-  - No yes line is empty any more.  The keep-first losers (486) are lines
-    whose household lists the same crop on the same plot twice in
-    `sect11e`; 479 carry a quantity and 393 differ from the served line.
-    Pre-existing (the dedup is #1119's / #1120's), reported, not built.
+  - No yes line is empty any more.  The keep-first losers (486) share the
+    served line's `(t, i, plot_id, input, crop)` key, and the key holds the
+    library's crop LABEL: 449 of them have a different crop code under that
+    label (443 kinds of yam, codes 1120-1124 all `Yam--roots`; 5 pepper; 1
+    maize) and 37 repeat the served code (review eaaa6774, which corrected
+    "the same crop listed twice").  479 carry a quantity and 393 differ from
+    the served line.  Pre-existing; filed as GH #2351.
   - **"`s11eq3` = no lines are not served" is not true in W3**: 892 2015Q3
     rows come from no lines that also answer `s11eq14` = 2 and are served
     `Purchased` False with nothing else (as under the old fill).  W1 serves
@@ -1656,16 +1669,22 @@ else NA (`Purchased` NA unless `s11eq14` answers).  The two the review did not
 count are household 60026's plots 1 and 2 (2012Q3, cassava): each holds a
 leftover-seed unit code, `s11eq6b` 60 and 40, which the variable's value
 labels do not hold, and no quantity.  The review read the code as an answer;
-the build reads a unit only beside its quantity.  So these two are outside the
-ruling's literal "no quantity, unit or purchase answer"; 60 and 40 may be
-quantities keyed into the unit column (a possibility, not a finding).  `seed_rows_for_wave`
+the build's unit reader returns NA for a code the file does not label, so the
+line holds nothing the table reads.  (A labelled unit with no quantity is
+served: 37 such seed rows.)  So these two are outside the ruling's literal "no
+quantity, unit or purchase answer"; 60 and 40 may be quantities keyed into the
+unit column (a possibility, not a finding).  One of the 39 is not "no amount"
+for its plot: on one 2010Q3 yam plot a second yam line, with another crop code,
+records a purchase and 14 units of seed, and the keep-first step drops it.  `seed_rows_for_wave`
 carries `s11eq3` in a private marker that `assemble_plot_inputs` counts as
 payload, and nothing else rescues an empty line.  The canonical consumer rule
 counts 39 more unknown-unit rows.  `Feature('plot_inputs')` serves them too.
-Not changed and not ruled on: 892 2015Q3 rows come from lines that answer no
-to `s11eq3` but no to `s11eq14` as well, and are served `Purchased` False, as
-before; 486 yes lines lose the existing keep-first dedup (same crop listed
-twice on a plot).  Nigeria `CONTENTS.org` records both.
+Ruled 2026-12-23 (maintainer): the 892 2015Q3 rows from lines that answer no
+to `s11eq3` and no to `s11eq14` stay served as they are (`Purchased` False).
+Not built here: 486 yes lines lose the existing keep-first step, which keys on
+the library's crop label; 449 of them have another crop code under that label
+(443 kinds of yam, codes 1120-1124 all `Yam--roots`) and 37 repeat the served
+code.  Filed as GH #2351.  Nigeria `CONTENTS.org` records both.
 
 **D. Refused harvest totals registered as a deletion** (Benin, Cote
 d'Ivoire): `<C>::crop_production::harvest-from-dispositions-refused`,
