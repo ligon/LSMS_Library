@@ -131,9 +131,9 @@ def _people_script(monkeypatch, country, wave, people, visits):
     suffix, work, _ = SCRIPTS[country, wave]
     june = 'Junho' if country == 'Guinea-Bissau' else 'Juin'
     house, stated, day, year = zip(*people)
-    line = [float(n) for n in range(1, len(people) + 1)]
+    line = [float(n) for n in range(11, 11 + len(people))]     # so that text sorts as numbers
     person = {'grappe': 1.0, 'menage': [float(h) for h in house],
-              's01q00a': line, 'membres__id': line}
+              's01q00a': line, 's01q00aa': line, 'membres__id': line}
     files = {
         f's00_me_{suffix}.dta': pd.DataFrame({
             'grappe': 1.0, 'menage': [float(h) for h in visits], 's00q23a': list(visits.values())}),
@@ -165,19 +165,20 @@ def test_the_flag_uses_the_birthday_and_the_households_own_visit(
     year = SCRIPTS[country, wave][2]
     visits = {1: f'{year}-06-05T09:00:00', 2: f'{year}-06-25T09:00:00',
               3: f'{year - 1}-11-10T09:00:00'}
-    flags = _people_script(monkeypatch, country, wave, [
-        (1, NONE, 15, year - 6),       # five until the 15th
-        (2, NONE, 15, year - 6),       # turned six on the 15th
-        (1, NONE, 1, year - 6),        # turned six on the 1st
-        (3, NONE, 15, year - 7),       # six at a visit in the nominal year
-        (3, NONE, 15, year - 6),       # five at that visit
-        (1, 6.0, NONE, NONE),          # stated ages are taken as given
-        (1, 5.0, NONE, NONE),
-        (1, NONE, 15, year),           # a baby with a birth date after the visit
-        (3, NONE, 15, year),           # born the year after the visit: unknown
-        (1, NONE, NONE, NONE),
-    ], visits)
-    assert flags == [False, True, True, True, False, True, False, False, None, None]
+    people = [
+        (1, NONE, 15, year - 6, False),       # five until the 15th
+        (1, NONE, 1, year - 6, True),         # turned six on the 1st
+        (1, 6.0, NONE, NONE, True),           # stated ages are taken as given
+        (1, 5.0, NONE, NONE, False),
+        (1, NONE, 15, year, False),           # a baby with a birth date after the visit
+        (1, NONE, NONE, NONE, None),
+        (2, NONE, 15, year - 6, True),        # turned six on the 15th
+        (3, NONE, 15, year - 7, True),        # six at a visit in the nominal year
+        (3, NONE, 15, year - 6, False),       # five at that visit
+        (3, NONE, 15, year, None),            # born the year after the visit: unknown
+    ]
+    flags = _people_script(monkeypatch, country, wave, [p[:4] for p in people], visits)
+    assert flags == [p[4] for p in people]
 
 
 @pytest.mark.requires_s3
