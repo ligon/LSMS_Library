@@ -206,6 +206,29 @@ def test_nested_price_and_quantity_scores_match_independent_refits():
     assert view.physical_quantity[totals.notna().to_numpy()].isna().all()
 
 
+def test_training_override_does_not_admit_flagged_bills_or_measured_totals_to_cv():
+    food, totals = _weighings()
+    food["Derivation"] = None
+    food.iloc[:2, food.columns.get_loc("Derivation")] = (
+        "Niger::food_acquired::flagged-purchase-local-median")
+    options = dict(eligible=pd.Series(True, index=food.index), folds=3,
+                   criterion="physical_quantities", penalties=[(None, None), (.01, None)],
+                   price=[(None,), (.05,), (12.,)])
+    base = _fit(food, validation_quantities=totals, **options)
+    changed = totals.copy()
+    changed.iloc[1] *= 1.e6
+    other = _fit(food, validation_quantities=changed, **options)
+    assert _choice(base)["reports"] == _choice(base)["price_selection"]["reports"] == 23
+    assert other.fit_id == base.fit_id
+
+    options["validate_non_donors"] = True
+    checked = _fit(food, validation_quantities=totals, **options)
+    altered = _fit(food, validation_quantities=changed, **options)
+    assert _choice(checked)["reports"] == _choice(checked)["price_selection"]["reports"] == 24
+    assert checked.manifest["evidence_id"] != altered.manifest["evidence_id"]
+    assert _choice(checked)["scores"] != _choice(altered)["scores"]
+
+
 def test_outer_holdout_keeps_independent_checks_and_bills_out_of_both_grids():
     food, totals = _weighings()
     first = pd.Series(False, index=food.index)

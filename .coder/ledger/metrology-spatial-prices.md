@@ -117,3 +117,21 @@ pinned math-library threads.
   later independent weights than the spatial penalty does. See
   bench/research/metrology_prices.md for the uncertainty and sensitivity
   across these empirical comparisons.
+
+### Integration checks
+
+Rechecked the admission and validation paths against GH 2016 and the
+joint sale adapter (§§2–4). `_validation_sizes` uses aligned report
+totals. `fit_food` masks a flagged report's total before selection and
+before computing the evidence ID. In the two-wave test, an override
+allows training on two flagged bills. Only 23 of 24 weighings and 23
+of 24 metric bills count in their respective validation grids. Changing
+the excluded weighing by a factor of a million leaves the fit ID
+unchanged. With explicit validation both grids score 24 targets and
+the altered weighing changes the evidence and scores.
+
+The 30 spatial tests, strict API audit and strict MkDocs build passed
+using a private checkout and the project's locked documentation
+dependencies. Executed the guide's purchase, spatial and joint examples.
+The ERHS, Niger and Uganda aggregate tables reproduce on the integrated
+sample with the UNPS waves fixed.
