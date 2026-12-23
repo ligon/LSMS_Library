@@ -398,6 +398,58 @@ The longstanding updated-ID coverage warning remains.
 Sorted row and schema fingerprints are unchanged for 260,612 earlier roster rows and the full 71,954-row sample.
 The whole-wave YAML and mapping hashes move all 22 registered Malawi country fingerprints and no earlier-wave fingerprints.
 
+* 2026-12-23 -- 2016-17 roster: an age for the 934 people the panel first asked at Visit 2 (GH #2023)
+
+*Idiosyncrasy: the IHPS panel asks the age twice.*  In =Panel/hh_mod_b_16.dta=
+=hh_b05a= is "How old is [NAME] (year)? Visit1" and =hh_b06_3a= is "How old is
+[NAME] (year)? Visit2".  We serve =hh_b05a=.  It is blank for 934 of 12,266 panel
+people, because Visit 1 did not ask about them: 658 are in households interviewed
+in one combined visit (=interview_status= 3 and 4, which have a Visit 2 date and no
+Visit 1 date), and 276 are in households visited twice, 188 of them new at Visit 2.
+The blank is not a refusal, and it does not mean the person has left.  All 934
+have a month and year of birth, a Visit 2 date and a Visit 2 age.
+
+*What is served* (maintainer's decision, 2026-12-23).  Where =hh_b05a= is blank, =Age= is
+the completed years between the month and year of birth (=hh_b06a=, =hh_b06b=) and
+the household's own Visit 2 date (=interviewdate_v2=).  The day of birth is not
+recorded, so it is taken as the 15th.  Nothing is worked out from the year alone or
+from a nominal 2016.  A stated age is never changed.  116 of the 934 are 0.  Like
+other ages worked out from a birth date, these carry no =Derivation= key.
+
+*How good it is.*  For the 11,332 panel people with a Visit 1 age, the birth date at
+the first visit gives the same whole years for 81.0% and is within one year for all
+but 3; for the 53,884 of the cross-section, 80.2% and all but 1.  For the 934, it
+equals the Visit 2 age for 806, is one year lower for 98 and one year higher for 30.
+
+*Not served: the Visit 2 age itself.*  Using =hh_b06_3a= for the 934 would need no
+construction; 13 would then fall in another default age group of
+=household_characteristics=.  That is the maintainer's choice.
+
+*Effect.*  920 of the 934 now count in =household_characteristics=; the other 14 were
+away for all 12 months.  165 households appear in it for the first time.  All 165
+have a current member.
+
+*=hhmember= is not used.*  87 of the 934 have =hhmember= 0, but they are not
+"leavers": 61 are "new" at Visit 2, 25 "stayed" and one "left permanently".  77 of
+them are counted, as were 183 of the 186 non-members with a stated age.  The residence rule
+(=hh_b07=) treats them all alike and is unchanged.
+
+*Not changed.*  =people_last7days.working_age= still tests =hh_b05a= ("Answered
+activities and the age threshold", below), so it is missing for the 674 of the 934
+with hours, of whom the roster now shows 672 aged 5 or more.  =anthropometry= takes
+=Age_months= from =hh_b05a= / =hh_b05b= too.
+
+*Blank ages in the other waves* (left as they are):
+
+| Wave    | Blank | Birth month and year | Note                                                   |
+|---------+-------+----------------------+--------------------------------------------------------|
+| 2004-05 |   122 |                   86 | 88 have an age in months only, 84 born in 2003 or 2004 |
+| 2010-11 |     6 |                    0 | nothing else recorded                                  |
+| 2013-14 |   121 |                  119 | the same gap; all 121 have a Visit 2 age               |
+| 2016-17 |     1 |                    0 | the cross-section                                      |
+| 2019-20 |     3 |                    0 | nothing else recorded                                  |
+| 2024-25 |     2 |                    0 | see the 2026-11-25 entry                               |
+
 * 2026-11-26 -- Parse the five existing civil interview-date waves (GH #1045)
 
 The API serves an interview date per reported visit, not the separate start
@@ -8168,7 +8220,8 @@ and an empty string for eligible.  From IHS4 the test is roster
 and the panel must supply the age column.  A missing column fails
 the build, even when the other half supplies it.  Of 935 missing ages in
 2016-17, 934 are in the panel.  Those 934 have answers to =hh_b06a= and
-=hh_b06b=, but the eligibility rule uses only =hh_b05a=.  The 674 with
+=hh_b06b=, but the eligibility rule uses only =hh_b05a=.  /(2026-12-23: the
+roster now serves an age for them; this rule is unchanged.)/  The 674 with
 hours stay in the table, 338 with positive work and 336 with zeros.
 All three work flags and every hours total are preserved.
 
