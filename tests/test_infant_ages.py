@@ -269,9 +269,10 @@ def test_the_flag_uses_the_birthday_and_the_households_own_visit(
     assert flags == [p[4] for p in people]
 
 
-#: Rows of people_last7days with the under-ones it gained on 2026-12-23: GAINED.
-PEOPLE_ROWS = {('Senegal', '2018-19'): 0, ('Guinea-Bissau', '2018-19'): 0,
-               ('Niger', '2018-19'): 0}
+#: Rows of people_last7days, with the under-ones who gained one on 2026-12-23
+#: (391, 270 and 258).  Burkina Faso, Cote d'Ivoire and Niger 2021-22 are pinned elsewhere.
+PEOPLE_ROWS = {('Senegal', '2018-19'): 66_114, ('Guinea-Bissau', '2018-19'): 42_839,
+               ('Niger', '2018-19'): 35_406}
 
 
 @pytest.mark.requires_s3

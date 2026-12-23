@@ -48,22 +48,29 @@ def test_the_age_rule(wave):
 @pytest.mark.parametrize('wave', WAVES)
 def test_only_people_without_an_age_in_years_change(wave):
     file, year, filled, missing, blank = WAVES[wave]
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        raw = local_tools.get_dataframe(str(ROOT / wave / 'Data' / file))
-        # A record with no answer at all is not served.
-        empty = raw[['SEX', 'REL', 'AGEY', 'AGEM', 'YB']].isna().all(axis=1)
-        served = Country('CotedIvoire', preload_panel_ids=False).household_roster(waves=[wave])
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            raw = local_tools.get_dataframe(str(ROOT / wave / 'Data' / file))
+            served = Country('CotedIvoire', preload_panel_ids=False).household_roster(
+                waves=[wave]).reset_index()[['i', 'pid', 'Age']]
+    except Exception as error:
+        problem = type(error).__name__
+    else:
+        problem = None
+    if problem:
+        pytest.fail(f'{wave}: could not build the roster: {problem}', pytrace=False)
+    # A record with no answer at all is not served.
+    empty = raw[['SEX', 'REL', 'AGEY', 'AGEM', 'YB']].isna().all(axis=1)
     blanks, raw = int(empty.sum()), raw[~empty]
     assert blanks == blank
-    served = served.reset_index()[['i', 'pid', 'Age']]
     raw = pd.DataFrame({
         'i': [local_tools.format_id(c) + local_tools.format_id(h, zeropadding=3)
               for c, h in zip(raw['CLUST'], raw['NH'])],
         'pid': [local_tools.format_id(p) for p in raw['PID']],
         'AGEY': raw['AGEY'].to_numpy(dtype=float), 'AGEM': raw['AGEM'].to_numpy(dtype=float),
         'YB': raw['YB'].to_numpy(dtype=float)})
-    # Two people of 1988-89 are listed twice, each time with an age in years.
+    # Anyone listed twice (1988-89) has an age in years on both lines.
     twice = raw.duplicated(['i', 'pid'], keep=False)
     twice_without = int((twice & raw['AGEY'].isna()).sum())
     assert twice_without == 0
