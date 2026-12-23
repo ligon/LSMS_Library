@@ -1818,6 +1818,54 @@ Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp
   (Mali 26, Burkina 27), 0 of 47, 0 of 38: the two 2021-22 `mapping.py` harvest columns, as
   before.
 
+### After the build review: the refusal, the final head, and the `6b872f074` merge
+
+- Fixes after the advisor's review of `75fc67d74`:
+  - `847383710`: `DonorDerivationMissingError` and the key-registry test (above).  The
+    shipped-factor, catch-all and rung-opening W2/W3 figures (CONTENTS, PR body) are tagged
+    as measured before the keyed donors; the two W3 uses losing price-implied kilograms are
+    named; the W3 newly-valued split is given in full; §11's queued list is marked done.
+  - `1ffd0b95e`: the registry test imported `lsms_library.derivations`, which as an attribute
+    is the public `ll.derivations()` function, not the module (`AttributeError`); it now
+    imports `derivation_records` from the module.  Found by the unit mutants' baseline at
+    `847383710` (step `cdb-s7-fin`), whose config tier was cancelled for it.
+  - Cold delivered `test_gh2015_crop_valuation.py` (`-m requires_s3`) at `847383710` (step
+    `cdb-s7-fdel`, n0175, root 135 MB, removed): 22 passed, 0 skipped.
+- **Merge `a775d0b1a`** of GitHub development `6b872f074` (#2267 farm_participation, #2270
+  Tanzania NPS crop_production).  Three conflicts, both sides kept:
+  - `lsms_library/feature.py`: the two crop imports and #2267's `farm_participation`
+    import; the carrier tuple auto-merged to 16 carriers (`crop_disposition_valuation` 12,
+    `crop_disposition_uses` 13, `consumption_harmonised` 14, `farm_participation` 15).
+  - `tests/test_feature_attrs_carriers.py`: the name lists joined in that order; #2267's
+    `_ATTRS_CARRIERS[13]` assertions on `farm_participation` moved to `[15]`.
+  - `Mali/2021-22/_/mapping.py`: this branch's `crop_disposition` with `_harvest_flags` /
+    `_attach_harvest_flags`, then #2267's `farm_participation` block.
+  - Auto-merged and checked: `country.py`, `data_info.yml` (this branch's 80 lines on
+    development's file), Mali's and Burkina's `data_scheme.yml` and CONTENTS.org.
+  - The merge commit also cites GH #2298 (filed by the coordinator from §11's corrected
+    draft) in the not-built record's `issue`, the module docstring, the three CONTENTS.org
+    files, the test and this ledger.  Not a separate commit; said so in its message.
+- At the merged head `a775d0b1a`:
+  - Hashes against GitHub development `6b872f074`: 55 of 575 tables and 55 of 2,411 waves
+    (Burkina 28, Mali 27: every table of each, `farm_participation` now among them), 0 of 48
+    btf, 0 of 38 fwimp.  The same two 2021-22 `mapping.py` edits as at every earlier merge.
+  - Focused delivered tests on a cold private root (step `cdb-s7-md`, n0175, 1.0 GB,
+    removed): the four crop_disposition files, `test_feature_attrs_carriers`,
+    `test_gh1136_roster_derived_attrs` and `test_farm_participation`, `-rs`: 317 passed, 0
+    skipped.
+  - Mutants (`mutants_s7.sh`): unit 12 of 12 killed (baseline 41 passed; the ten of above
+    plus `D1` the missing-`Derivation` refusal removed and `K1` the key renamed), data 2 of 2
+    (baseline 4 passed).
+  - `api_surface_audit --kwargs --strict` rc 0; `gen_data_method_docs.py --check` rc 0.
+  - Config tier (`-m 'not requires_s3'`, `-n 10 --dist=loadfile`, threads pinned, step
+    `cdb-s7-mu`, n0092 at load about 44): 22,183 passed, 43 skipped, 4 xfailed, 1 failed.
+    The failure was `test_gh1288_zero_exit_freshness.py::test_literal_other_native_selected_
+    script_yields_exact_15_25_and_preserves_live_other[Beta]`, a synthetic fake-country
+    test: its `make` subprocess died with "terminate called without an active exception
+    ... Aborted (core dumped)", a native abort, not an assertion.  Rerun alone at
+    `a775d0b1a` (step `cdb-s7-1288`): the whole file 132 passed, and that test alone passes.
+    Nothing on the crop_disposition path is involved; read as a node-load crash.
+
 ### Draft CLAUDE.md row for the maintainer (not applied; CLAUDE.md is not this lane's)
 
 In the Site Q table, a row after `plot_labor.PersonDays (GH #1960)`:
@@ -2134,6 +2182,10 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 `crop_disposition.EHCVM2_USES`) and to the served `(t, use)`.
 
 **Cache.**
+- At the merged head `a775d0b1a` against GitHub development `6b872f074`: 55 of 575
+  `_table_cache_hash` and 55 of 2,411 `Wave._input_hash` move (Burkina 28, Mali 27: every
+  table of each); 0 of 48 `build_transforms_fingerprint` and 0 of 38
+  `framework_imports_fingerprint`.  Only the two 2021-22 `mapping.py` harvest columns.
 - At `81ce39e55` (review `889c06b8`'s build) against this branch's merge `34c6d7e3b` of
   GitHub development `ff07199b9`: 0 of 572 tables, 0 of 2,398 waves, 0 of 47 btf, 0 of 38
   fwimp.  Against `ff07199b9` itself: 53 of 572 tables and 53 of 2,398 waves (Mali 26,
@@ -2152,6 +2204,16 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and delivered tests
 (`requires_s3`) on the three countries.  A delivered test pins coverage, the price-implied
 record and the gross-output gap.
+- At the merged head `a775d0b1a` (GitHub development `6b872f074`):
+  - on a cold private root, the four crop_disposition test files,
+    `test_feature_attrs_carriers`, `test_gh1136_roster_derived_attrs` and
+    `test_farm_participation`: 317 passed, 0 skipped;
+  - config tier: 22,183 passed, 43 skipped, 4 xfailed and 1 failed, a native abort
+    ("terminate called without an active exception") in a `make` subprocess of a
+    synthetic `test_gh1288_zero_exit_freshness` case on a loaded node; that file rerun
+    alone at the same head: 132 passed;
+  - `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass;
+  - mutants for review `889c06b8`: 14 of 14 killed (12 unit, 2 data).
 - At review `889c06b8`'s build (`81ce39e55`, re-pinned in `0acd40bef`):
   - the four crop_disposition test files and `test_feature_attrs_carriers` on a warm root:
     230 passed, 0 skipped.  With the listed files added (`test_gh1136_roster_derived_attrs`,
@@ -2181,7 +2243,7 @@ record and the gross-output gap.
 - Config tier at `a6eeb264e`: 21,823 passed, 43 skipped, 4 xfailed.
   `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass.
 - Mutants: 33 in the first round, 15 for `shipped_factors=` and the section 12 donors, 16
-  for price-implied kilograms (14 unit, 2 data), and 12 for review `889c06b8` (10 unit, 2
+  for price-implied kilograms (14 unit, 2 data), and 14 for review `889c06b8` (12 unit, 2
   data), all killed.
 - `valuation=` works under `assume_cache_fresh`, `market=` and the make backend, and it
   prices before `labels=` renames `j`.
