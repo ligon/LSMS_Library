@@ -65,7 +65,9 @@ def joined_after_interview(age, birth_year, interview_year):
 
     Such a person was born after the recorded interview and so joined the roster at a
     later visit, whose date is not recorded.  Fieldwork ended in October 2014, so
-    whoever was born in 2014 was under one at any visit.  Ruled @ligon 2026-12-23.
+    whoever was born in 2014 was under one at any visit.  Of the 30 people, 29 are
+    "New born" in ``h2q6``, and for 21 AGSEC1 records a visit in 2014.  Ruled @ligon
+    2026-12-23.
     """
     number = lambda values: pd.to_numeric(pd.Series(list(values), dtype=object), errors='coerce')
     return (number(age).isna() & number(birth_year).eq(2014)

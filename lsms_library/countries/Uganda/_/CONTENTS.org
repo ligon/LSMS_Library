@@ -9675,5 +9675,8 @@ the household's recorded interview (GSEC1) is in 2013, which means September to 
   the rule and is not used by it.
 - The last interview in GSEC1 is in October 2014, so all were under one at any visit.
 
-Who else it could reach: nobody.  No one born in 2014 in a household interviewed in 2013 has a stated age.  The four people of
-this wave who still have no age have an unusable birth year (201 twice, 31, 1892).
+Who else it could reach: nobody.  The nearest cases in the raw file, all served as before:
+- born in 2014 with a stated age: 135, all in households interviewed in 2014;
+- born in 2014 with no stated age, household interviewed in 2014: 9, already 0 by ruling 31(a), with no key;
+- born in 2013 with no stated age: 10, already 0 by the nominal year;
+- no usable birth year (201 twice, 31, 1892): 4, still with no age.
