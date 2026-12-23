@@ -1,0 +1,137 @@
+"""GH #2134 -- Ethiopia 2021-22: one unit code, two unit names.
+
+Section 9 (``s9q05b``) and the shipped factor file (``unit_cd``) share 62 codes.
+After ``_clean_unit_label`` seven of them still name different units, so their
+harvests take no shipped factor.  Pinned from the two files' own value labels, so
+a new release, or a synonym that folds a pair, shows up here.  Which of the pairs
+the printed unit cards settle is in ``Ethiopia/_/CONTENTS.org``; folding any of
+them changes served kilograms and is the maintainer's decision.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+import warnings
+
+import pandas as pd
+import pyreadstat
+import pytest
+
+from lsms_library.data_access import get_data_file
+from lsms_library.local_tools import get_dataframe
+from lsms_library.paths import countries_root
+from lsms_library.transformations import harvest_kg_factors
+
+HARVEST = 'Ethiopia/2021-22/Data/sect9_ph_w5.dta'
+FACTORS = 'Ethiopia/2021-22/Data/crop_cf_wave5.dta'
+SIZES = ('Small', 'Medium', 'Large')
+
+#: code -> (section 9, factor file), both cleaned.
+CONFLICTS = {
+    5: ('Centilitres', 'Mili Liter'),
+    6: ('Box', 'Box/Casa'),
+    41: ('Zelela Small', 'Bunch Small'),
+    42: ('Zelela Medium', 'Bunch Medium'),
+    43: ('Zelela Large', 'Bunch Large'),
+    113: ('Kunna/Mishe/Kefer/Enkib', 'Kunna/Mishe/Kefer/Enkib Large'),
+    172: ('Sini Large', 'Sini Medium'),
+}
+#: Section 9 lines with a positive quantity, by conflicting code.
+LINES = {5: 1, 6: 2, 41: 63, 42: 270, 43: 36, 113: 28, 172: 18}
+
+
+@pytest.fixture(scope='module')
+def ethiopia():
+    path = countries_root() / 'Ethiopia' / '_' / 'ethiopia.py'
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec = importlib.util.spec_from_file_location('ethiopia_2134', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.remove(str(path.parent))
+    return mod
+
+
+def value_labels(rel, var):
+    path = get_data_file(rel)
+    assert path is not None, rel
+    try:
+        _, meta = pyreadstat.read_dta(str(path), metadataonly=True)
+    except UnicodeDecodeError:
+        _, meta = pyreadstat.read_dta(str(path), metadataonly=True, encoding='latin1')
+    return {int(k): v for k, v in meta.variable_value_labels[var].items()}
+
+
+def conflicts(left, right, clean):
+    """Codes both sides label whose cleaned names differ."""
+    both = sorted(set(left) & set(right))
+    a = clean(pd.Series([left[c] for c in both], dtype='string'))
+    b = clean(pd.Series([right[c] for c in both], dtype='string'))
+    return {c: (x, y) for c, x, y in zip(both, a, b) if x != y}
+
+
+def base_and_size(name):
+    head, _, last = name.rpartition(' ')
+    return (head, last) if last in SIZES else (name, None)
+
+
+def test_conflicts_sees_a_changed_label(ethiopia):
+    """The detector itself, on made-up labels."""
+    clean = ethiopia._clean_unit_label
+    left = {1: '1. Kilogram', 9: '9. Sini (Large)', 31: '31. Birchiko (Small)', 77: 'only here'}
+    assert conflicts(left, {1: 'Kilogram', 9: 'Sini Large', 31: 'Birchiko Small'}, clean) == {}
+    assert conflicts(left, {1: 'Kilogram', 9: 'Sini Medium', 31: 'Birchiko Small'}, clean) == {
+        9: ('Sini Large', 'Sini Medium')}
+
+
+@pytest.mark.requires_s3
+def test_the_conflicting_codes_are_these_seven(ethiopia):
+    s9, cf = value_labels(HARVEST, 's9q05b'), value_labels(FACTORS, 'unit_cd')
+    assert len(set(s9) & set(cf)) == 62
+    assert conflicts(s9, cf, ethiopia._clean_unit_label) == CONFLICTS
+
+
+@pytest.mark.requires_s3
+def test_sini_is_the_one_conflict_between_two_stated_sizes(ethiopia):
+    found = conflicts(value_labels(HARVEST, 's9q05b'), value_labels(FACTORS, 'unit_cd'),
+                      ethiopia._clean_unit_label)
+    two_sizes, one_size = {}, {}
+    for code, names in found.items():
+        (base, a), (other, b) = map(base_and_size, names)
+        if base == other:
+            (two_sizes if a and b else one_size)[code] = (a, b)
+    assert two_sizes == {172: ('Large', 'Medium')}
+    assert one_size == {113: (None, 'Large')}
+
+
+@pytest.mark.requires_s3
+def test_how_many_harvest_lines_the_conflict_touches():
+    d = get_dataframe(countries_root() / HARVEST, convert_categoricals=False, missing_codes=False)
+    codes = d.loc[d['s9q05a'] > 0, 's9q05b']
+    assert {c: int((codes == c).sum()) for c in CONFLICTS} == LINES
+
+
+@pytest.mark.requires_s3
+def test_a_conflicting_name_takes_no_shipped_factor(ethiopia):
+    """A crop the factor file weighs, once under each file's name for the unit."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='.*DISAGREE on.*')
+        table = ethiopia.crop_conversion_factors(waves='2021-22')
+    keys = table.index.to_frame(index=False)
+    weighed = {c: names for c, names in CONFLICTS.items() if names[1] in set(keys['u'])}
+    assert set(weighed) == set(CONFLICTS) - {5}         # the file weighs no crop in code 5
+    rows = []
+    for harvest_name, factor_name in weighed.values():
+        k = keys[keys['u'].eq(factor_name)].iloc[0]
+        rows += [dict(k, u=u, side=side) for side, u in
+                 (('harvest', harvest_name), ('factor', factor_name))]
+    cp = pd.DataFrame(rows)
+    cp['i'], cp['plot_id'], cp['Quantity'] = [str(n) for n in range(len(cp))], '1', 2.0
+    cp = cp.set_index(['t', 'i', 'plot_id', 'j', 'u'])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = harvest_kg_factors(cp, shipped_factors=table)
+    shipped = pd.Series(out['kg_shipped'].notna().to_numpy(), index=cp['side'].to_numpy())
+    assert shipped['factor'].all()
+    assert not shipped['harvest'].any()
