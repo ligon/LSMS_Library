@@ -275,7 +275,7 @@ Against the household's 2019-20 farm size, the carried total is within 2x for 67
 
 **Merge with development.** `nb_plots` had changed on both sides. It now drops `Farm-level` rows and then counts distinct plots, as #2097 has it. The resolution is alone in `0253925ec`; the later merge of `27ce8818b` had no conflict.
 
-**Checked** (private data roots, base `27ce8818b`)
+**Checked** in private data roots. The Uganda base frames were built at development `48660b937`; every Uganda hash is the same at `27ce8818b`, the development merged here.
 - Uganda, cold: 28 of 29 tables are frame-equal. In `plot_features` every existing row is unchanged except for `Derivation`.
 - The second key changes no consumer: `farm_size`, `nb_plots`, `yield_kg`, `fertilizer_rate` and Site Q give the same results with and without it. The purchase-gap donor and suspect-lot rules read `food_acquired` keys only.
 - The other 22 countries with `plot_features`: the frame, `farm_size`, `nb_plots`, Site Q reports and warnings are equal (measured at `0bea19d62`; the shared code has not changed since).
