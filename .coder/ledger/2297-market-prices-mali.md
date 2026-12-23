@@ -110,3 +110,7 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
 - Mutants, on `d9da348c4`, each failing at least one test: wiring removed, rows de-duplicated, column
   check loosened, a food spelling removed, a unit spelling removed, screen removed, weeks altered.
 - No mutant covers the coverage-matrix docs grouping; it was checked by hand (`Food`).
+- Suites on `d9da348c4`: 57 Mali test files, 1,188 passed; 333 configuration and Mali test files
+  without the data-gated and slow tests, 9,693 passed and 1 failed. The failure was the pinned list
+  of tables without a cluster join (`tests/test_no_v_join_declarative.py`), which now names
+  `market_prices`.
