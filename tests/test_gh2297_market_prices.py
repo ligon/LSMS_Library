@@ -11,11 +11,10 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import quantity_audit
-from lsms_library.currency import monetary_columns
+from lsms_library.currency import _monetary_columns
 from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
-from tests.conftest import requires_s3
 
 INDEX = ['t', 'Region', 'Rural', 'j', 'u', 'price_obs']
 #: What the file records about a price other than its amount and quantity.
@@ -100,7 +99,7 @@ def test_declarations():
         schema['Index Info'] else 'price_obs' in schema['Single Index']
     scheme = load_yaml(countries_root() / 'Mali' / '_' / 'data_scheme.yml')['Data Scheme']
     assert scheme['market_prices']['index'].strip('()').split(', ') == INDEX
-    assert monetary_columns('market_prices', 'Mali') == {'Price'}
+    assert _monetary_columns('market_prices', 'Mali') == {'Price'}
     assert quantity_audit._SCREENED_COLUMNS['market_prices'] == ('Price',)
 
 
@@ -118,7 +117,7 @@ def source():
     return get_dataframe(path), get_dataframe(path, convert_categoricals=False)
 
 
-@requires_s3
+@pytest.mark.requires_s3
 class TestDelivered:
     def test_one_row_per_source_row(self, served, source):
         df, (_, num) = served[0], source

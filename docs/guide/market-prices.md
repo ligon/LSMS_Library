@@ -1,7 +1,7 @@
 # Market prices (`market_prices`)
 
-`market_prices()` serves prices that a survey team collected at sales points,
-independently of the household and community questionnaires (GH #2297). Each row
+`market_prices()` serves prices recorded at sales points and released with a
+household survey, independently of the household and community questionnaires (GH #2297). Each row
 is one recorded price. The library averages nothing and removes no repeat.
 
 ```python
