@@ -1,15 +1,17 @@
 # GH #2326: RecallWindow on Nigeria's nonfood_expenditures
 
+**Search tier used:** ripgrep + git. No GitNexus index here.
+
 Requested by Sue for AgWelfare, 2026-12-23. Base: development ae2415eb1.
 
-## Definitions in force
+## §3-§4 Definitions and invariants
 
 - `RecallWindow` is canonical (`lsms_library/data_info.yml`, optional, str) and
   a column, as in Togo: `j` determines the window within a round.
 - Reported amounts are never annualised in this table.
 - Nigeria: `t` is the round; each wave folder holds two.
 
-## What was found
+## §2, §5 Existing machinery and reuse
 
 - Every nonfood file is one submodule with one amount question and its own
   item-code block. In every round each label has one code (raw CSV recount,
@@ -22,7 +24,7 @@ Requested by Sue for AgWelfare, 2026-12-23. Base: development ae2415eb1.
 - `Country._nigeria_w5_nonfood_answer` pins the digests of the four wave scripts
   and the compiler. Any edit to those files must move the pins.
 
-## Windows left unknown
+## §6 Open questions: windows left unknown
 
 Sources, quotes and pages are in Nigeria's `CONTENTS.org`, "Recall windows, by
 round and submodule".
@@ -35,7 +37,7 @@ round and submodule".
 2018Q3 is unknown because the issue asks for it. 2013Q1 follows the same rule.
 Neither is a maintainer ruling; both are listed as choices in the PR.
 
-## Measured
+## §7 Measured
 
 Base ae2415eb1 against f512b167d, cold, private data roots.
 
@@ -51,9 +53,9 @@ Base ae2415eb1 against f512b167d, cold, private data roots.
 - Hashes: 25 of 576 country tables and 250 of 2,415 wave tables move, all
   Nigeria. 0 build-transform and 0 framework-import fingerprints.
 
-## Merging with PR #2328
+## §7 Merging with PR #2328
 
 It rewrites the same four pinned digests in `country.py`. Keep both sides'
-script edits, then recompute the digests. For #2328 at b5dd306b0 the merged
-digests begin 89f6c9e6, 55a36949, 9a4d12d0, 9c8728e3; the compiler's,
+script edits, then recompute the digests. For #2328 at 4b115122a (and at
+b5dd306b0, whose four scripts are the same) the merged digests begin 89f6c9e6, 55a36949, 9a4d12d0, 9c8728e3; the compiler's,
 c5e3161e, does not change.

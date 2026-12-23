@@ -4598,8 +4598,11 @@ Settling either is a maintainer's decision: one entry in that wave script's
 
 *** Read before comparing or adding rounds
 
-- The two visits of a wave overlap: a 12-month window at post-harvest covers
-  the post-planting visit too.  Do not add a household's two rounds.
+- The two visits of a wave overlap.  The median time between a household's two
+  interviews is 181, 155, 183 and 171 days in the four waves
+  (=interview_date=), so a 12-month window at post-harvest reaches back past the
+  post-planting visit, and many 6-month windows do too.  Do not add a
+  household's two rounds.
 - 2015Q3 and 2018Q3 have no 12-month submodule, so a round total is not
   comparable with the other rounds.  From 2015-16, bed sheets, curtains and
   carpets also appear in the 6-month block (436, 438, 439), beside the 12-month
