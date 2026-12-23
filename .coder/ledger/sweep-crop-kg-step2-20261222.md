@@ -6,6 +6,15 @@
 > (`4ec2b986`, findings 1-7; `evidence/review.md` of that dispatch) is the
 > task list.
 
+**Status 2026-12-22:** Q-S2-1 ruled (option 2) and built: `6194afa3d`, with a
+fix in `0b50c962f` (`6194afa3d` returned two masks where the split expects
+three on a frame with no `Derivation` key, so such a frame raised; the mutant
+run's baseline caught it, and nothing below was measured at `6194afa3d`).
+Both on the merge of GitHub development `dec18ef52` (`2dcdbd666`).
+Verification at `0b50c962f` is in §7 "Option 2".  Next action if resumed:
+none on the code; review, and the draft Site Q issue in §6 awaits a decision
+to file.
+
 **Search tier used:** ripgrep+git floor (the gitnexus MCP server did not
 connect: CONNECTION_CLOSED).  Blast radius by `rg`: the edits are to two
 docstrings (`Metrology.capeau_dercon_sales`, `transformations.harvest_kg_factors`),
@@ -109,6 +118,61 @@ fit.  (a) is worth asking separately: 67 of 217,443 admitted sales, and the
 two candidate columns name disjoint sets, so the choice of column is itself
 a decision.  Not built until ruled.
 
+**Ruled 2026-12-22 (maintainer, via the coordinator): option 2.**  Built in
+`6194afa3d` and `0b50c962f`: `capeau_dercon_sales(..., validate_non_donors=False)`;
+`_fit_sales._provenance(rows, held, candidate, supplied, validate)` returns
+the training and validation masks separately, as `_fit_food._provenance`
+does.  A supplied `eligible` governs training only; `validate_non_donors=True`
+admits the flagged held-out sales as validation targets; a non-bool raises
+`TypeError`.  (a), the Site Q half, is left as is and the guide and docstring
+say it is open.  F1 disclose-only accepted.
+
+*One choice of mine, flagged:* the sale record keeps its `applied` key (it
+now means "governed training") and states the validation side by which count
+is present (`excluded_from_validation` or `validation_targets`), rather than
+the purchase record's `applied_to_training` / `applied_to_validation`.  That
+keeps a default call's record, and so its fit ID, byte-identical to base
+(pinned by `test_the_default_record_is_the_one_before_the_split`).  Renaming
+for symmetry would change the fit ID of every country with a keyed sale, though no
+estimate would move.
+
+**Draft issue (not filed) for (a).**
+
+- Title: Crop sale fit: should Site Q's sale screen keep a sale out of the fit, as for purchases?
+- Tier: low (methodology; 67 of 217,443 admitted sales).
+- Body:
+
+  > The purchase fit (`Metrology.capeau_dercon`, #2016) keeps a purchase out of
+  > training and validation when Site Q flags its `Quantity` in either tail
+  > (`quantity_audit.implausible_quantities` on `food_acquired`, ruling R11's
+  > predicate).  The crop sale fit (`Metrology.capeau_dercon_sales`, #2210)
+  > applies only the rule's `Derivation` half; ruling Q-S2-1 (2026-12-22) left
+  > the Site Q half open.
+  >
+  > Sizing, cold at development `b2b59c8f1`, the 15 countries whose
+  > `crop_production` records sales (217,443 sales in the default fits):
+  >
+  > | Site Q upper tail on | sales named | of them in the default fit | named, by country |
+  > |---|---|---|---|
+  > | `Quantity_sold` | 69 | 67 | Malawi 19, Uganda 11, Tanzania 8, Mali 6, CotedIvoire 6, Nigeria 5, Ethiopia 4, Togo 4, Benin 4, GhanaLSS 2 |
+  > | `Sale_price` (`Value_sold / Quantity_sold`) | 57 | 57 | Uganda 16, Burkina Faso 13, Nigeria 6, Mali 5, Ethiopia 4, Benin 4, CotedIvoire 4, Malawi 2, GhanaLSS 2, Togo 1 |
+  >
+  > No sale is named by both.  Site Q screens `Quantity_sold` in the upper tail
+  > only (`_NEAR_ZERO_COLUMNS` does not list it), where the purchase half uses
+  > both tails; a lower tail would be new screening (26 sales, 25 in the fit,
+  > from `quantity_audit.audit_quantities(cp, 'Quantity_sold',
+  > table='crop_production', tails=('low',))`: Burkina Faso 12, Uganda 4,
+  > Mali 3, Ethiopia 3, Benin 2, CotedIvoire 2).
+  >
+  > Building it needs a per-row predicate for sales: `implausible_quantities`
+  > refuses `crop_production.Quantity_sold` and `Sale_price`, which Site Q
+  > judges in their own `Unit_sold` cells (`_audit_crop_sales`).  It would
+  > change the default fit of the countries named above.
+  >
+  > Questions: (1) apply a Site Q half to sales at all?  (2) on which column:
+  > `Quantity_sold` (the column the purchase half screens), `Sale_price` (the
+  > price the fit estimates), or both?  (3) lower tail: no, or new screening?
+
 ---
 ## §7 Measurements (cold, private roots, `b2b59c8f1`, 2026-12-22)
 
@@ -187,17 +251,86 @@ Scripts `scripts-ckg2/s2_measure.py`, `s2_extra.py`; results
   countries): 0 of 563 / 2,365 / 47 / 38 against `b2b59c8f1`..
 - Data roots: every measurement root under 330 MB; the test root 6.0 GB.
 
+### Option 2 (ruling Q-S2-1), at `0b50c962f`, base GitHub development `dec18ef52`
+
+- Default fits, cold, base `dec18ef52` against head `0b50c962f`, the 15
+  countries whose `crop_production` records sales (`scripts-ckg2/fits_dump.py`,
+  `fits_cmp.py`; steps `ckg2-fb`, `ckg2-fh4`; no holdout):
+  15 of 15 equal in `fit_id`, `manifest`, `prices()`,
+  `conversions()` and `measurements()` (`observations` 217,443 in all,
+  Malawi 38,855; `nondonor` 106 in Malawi only).
+- Malawi, all-true `eligible`, same runs: `observations` 38,961 at base and at head,
+  `admitted_by_eligible` 106, `evaluation` in_fit 38,961 / unknown 26 on
+  both.  The record differs only in its validation count, `validation_targets`
+  0 at base and `excluded_from_validation` 0 at head, so this fit's ID moves
+  (`88ac7c3c8e52` -> `347569170cf7`), as stated in §8.
+  No holdout is passed there, so this shows the training side only;
+  validation (`excluded_from_validation` / `validation_targets`,
+  `evaluation`) is evidenced by the synthetic tests.
+- Tests: four new tests in `tests/test_gh2210_metrology_sales.py` (the default
+  record is the one before the split; `eligible` governs training only;
+  `validate_non_donors` admits validation targets only; both switches fit and
+  check as a frame without the keys) and a four-way `TypeError` parametrize;
+  `test_a_supplied_eligible_governs` unchanged.  The file: 31 passed at
+  `0b50c962f` (mutant-run baseline, warm root `ckg-mt1`).
+- Mutants (`scripts-cropkg/mut_step2b.json`, `-x`, the file), 8 of 8 killed:
+  R1 `eligible` reaches validation again (base behaviour) -> 
+  `test_eligible_governs_training_only`; R2 `validate_non_donors` ignored and
+  R3 it also admits to training -> `test_validate_non_donors_admits_...`; R4
+  the record names `validation_targets` under `eligible` and R5 the held-out
+  evaluation follows the training mask -> `test_eligible_governs_training_only`;
+  R6 the bool check dropped -> `test_validate_non_donors_must_be_a_bool[1]`;
+  R7 the default record gains a key (would move every keyed country's fit ID)
+  -> `test_the_default_record_is_the_one_before_the_split`; M1 the review's
+  m1 (held-out sales vote) -> `test_a_held_out_household_casts_no_vote_...`.
+- Hash probe, base `dec18ef52` against `0b50c962f`: 0 of 571
+  `_table_cache_hash`, 0 of 2,390 `Wave._input_hash` (30 `None` on both
+  sides), 0 of 47 `build_transforms_fingerprint`, 0 of 38
+  `framework_imports_fingerprint` (steps `ckg2-pb3`, `ckg2-ph4`).  The same
+  0 at `6194afa3d` (`ckg2-ph3`).
+- Unit tier (134 files, `merged_tests7.txt`, `-n 6 --dist=loadfile`, BLAS
+  pinned, warm root `ckg-mt1`) at `0b50c962f`: 4,725 passed, 4 skipped (convertdate;
+  purchase_gap x2; Ethiopia interview_date not cached: the same four as at
+  `cde79b78f`), 0 failed, in 16.5 min.
+- Doc-reading tests (46 files, `docs_tests.txt`, `-n 2`) at `0b50c962f`:
+  2,197 passed, 130 skipped
+  (data-gated), 4 xfailed, 0 failed (at `3e84be78e`: 2,196 / 131 / 4; one
+  more data-gated test ran here).
+- Roots: the two fit roots 719 MB each; the warm test root `ckg-mt1` is now
+  16 GB, almost all L1 `dvc-cache` blobs fetched by tests at the merged head
+  (harmonized parquets under 200 MB per country; `/local` has 359 GB free).
+  Over the 10 GB guide for measurement roots; it is a test root, flagged.
+- Sweep for stale text (`rg` for `validate_non_donors`, "training AND
+  validation", "There is no"): the guide, both docstrings and the tests agree;
+  §6's description of the base behaviour is kept as the question was asked.
+
 ## §8 Draft PR body (unposted)
 
 Addresses #2210
 Addresses #1559
 
-Findings 1 and 3-7 of the first review of #2261 (`4ec2b986`), on top of
-development `b2b59c8f1`.  Docs, one test, and dated corrections; no behaviour
-changes and no served frame moves.  Finding 2 is answered in prose here; the
-behaviour question it raises is a ruling question (ledger §6, Q-S2-1) and is
-not built.
+The first review of #2261 (`4ec2b986`), findings 1-7, on top of GitHub
+development `dec18ef52`.  One behaviour change, by ruling (Q-S2-1, option 2):
+the crop sale fit's `eligible=` now governs training only, and a new
+`validate_non_donors=` governs validation, as for purchases.  No default fit
+moves and no cache hash moves.  Everything else is docs, tests and dated
+corrections.
 
+- **Finding 2, built (ruling Q-S2-1, 2026-12-22, option 2).**
+  `Metrology.capeau_dercon_sales(..., eligible=None, validate_non_donors=False)`.
+  A supplied `eligible` replaces the donor rule for training only (the
+  record counts `admitted_by_eligible`); the flagged held-out sales stay
+  unchecked (`excluded_from_validation`) unless `validate_non_donors=True`
+  (`validation_targets`).  A non-bool raises `TypeError`.  Before this, a
+  supplied `eligible` also re-admitted the flagged sales to validation.
+  The rule's Site Q half is not applied to sales; the guide and docstring
+  say that is open (a draft issue is in the ledger, §6).
+  *Record shape:* the sale record keeps `applied` (it now means "the rule
+  governed training") and states the validation side by which count is
+  present, rather than the purchase record's `applied_to_training` /
+  `applied_to_validation`.  This keeps a default call's manifest, and so its
+  fit ID, identical to base; a test pins it.  A call with `eligible=` gets a
+  different record, so its fit ID differs from base's.
 - **Finding 1, disclosed.** The guide's "Crop sales" section and the
   `capeau_dercon_sales` docstring name the two window keys that train the sale
   fit though their quantity and value may cover different windows:
@@ -205,17 +338,15 @@ not built.
   of those crops' sales; leaving them out costs the price in 414 of 502
   cells) and `Niger::crop_production::dry-season-sale-window` (438, 418,
   8.9%; 509 of 2,992 cells lose their price, most others do not move, the
-  extremes are 0.13 and 7.8 times).  Disclose only, as the review suggested; excluding them by
-  default would need a ruling.
-- **Findings 2 and 3, corrected.** "As for purchases" is replaced by what the
-  sale fit does against #2016's landed rule: the `Derivation` half only (no
-  Site Q half), `eligible=` replacing the rule for training and validation,
-  no `validate_non_donors`.  The guide says an all-true `eligible` puts
-  Malawi's 106 overruled sales back (`observations` 38,855 -> 38,961), and
-  that under any `eligible` the flagged held-out sales are still checked.
+  extremes are 0.13 and 7.8 times).  Disclosure only, as ruled.
+- **Finding 3, corrected.** "As for purchases" is replaced by what the sale
+  fit does: the `Derivation` half of #2016's rule, Malawi's two
+  `suspect-lot` keys (106 sales), and the two switches above.  An all-true
+  `eligible` puts Malawi's 106 back into training (`observations` 38,855 ->
+  38,961).
 - **Finding 4, tested.** Holding out every Kg seller on the test frame sends
-  the sacks to litres; the review's mutant (held-out sales vote) and a second
-  one are killed by the new test.
+  the sacks to litres; the review's mutant (held-out sales vote) is killed by
+  the new test.
 - **Finding 5, corrected.** Mali's 570 `Cart (donkey)` rows are 309 millet at
   317.3 kg and 261 maize at 215.0 kg; dated notes in `Mali/_/CONTENTS.org`
   and the step-1 ledger.  #2261's PR body carries the old number and is not
@@ -229,13 +360,13 @@ not built.
   first price-implied entry in all ten countries, carry a dated note;
   Malawi's 1,050 kg cart offer is the citrus, the cassava's is 708 kg.
 
-Measured cold in private roots at `b2b59c8f1` (ledger §7).  Hashes: 0 moved
-of 563 / 2,365 / 47 / 38 at `ae5831ded` and at `3e84be78e` (positive control:
-a no-op in `harvest_kg_factors` moves Ethiopia 26 / 130 / 0 / 1).
-Unit tier (134 files): 4,708 passed, 4 skipped, 0 failed at `cde79b78f`;
-the 46 tests outside it that read `CONTENTS.org` or the guide: 2,196 passed,
-131 skipped, 4 xfailed, 0 failed at `3e84be78e`.  Mutants: 2 of 2 killed by
-the new test (finding 4 is the only finding with a rule to mutate).
+Verification (ledger §7): default fits of the 15 sale countries, cold, base
+`dec18ef52` against head: 15 of 15 identical (fit ID, manifest, prices, conversions, measurements).  Hashes against `dec18ef52`: 0 moved
+of 571 / 2,390 / 47 / 38.  Mutants: 8 of 8 killed (one per rule of the split,
+the bool check, the default record, and finding 4's).  Unit tier (134 files):
+4,725 passed, 4 skipped, 0 failed; the 46 tests outside it that read `CONTENTS.org` or the guide:
+2,197 passed, 130 skipped, 4 xfailed, 0 failed.  The findings' numbers were measured cold at `b2b59c8f1`; the
+merge of `dec18ef52` touches no sale-fit, kg-factor or crop file.
 
 Ledger: `.coder/ledger/sweep-crop-kg-step2-20261222.md`.
 
