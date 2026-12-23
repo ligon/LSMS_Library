@@ -1170,6 +1170,42 @@ this ledger only).
   (`tzcrop-f4b`): 16 passed / `q3_drop` 1 failed / `q7_nokey` 1 failed; with
   credentials 25 passed.
 
+### #2270 review, round 2 (dispatch `286688a7`, REQUEST_CHANGES on `ce0c778d2`)
+
+Review: `/global/scratch/users/ligon/sucoder-dispatch/286688a7*/evidence/review.md`.
+It confirmed this round's claims (the revert, F1, F2, F4, the cherry-pick
+command) and found one blocking issue that comes from merging development.
+
+- **R1 (blocking, from the merge): done.** Development's
+  `tests/test_gh2210_metrology_sales.py::test_every_registered_crop_sale_key_is_reviewed`
+  (it arrived after `e4b80dc3b`) requires every `crop_production` key that
+  touches a sale column to be classified, and S2-Q7's
+  `Tanzania::crop_production::r1-short-sale-kg-hundredfold` was not.
+  **Ruling (maintainer, 2026-12-22): the 76 corrected sales TRAIN the
+  sale-price fit.** The key is added to `REVIEWED_OWN_SALE_KEYS` in that
+  test file, with the reason in its comment: an own-record correction that
+  uses only the household's own sale, harvest and sale value. The
+  alternative, `SALE_DONOR_CLASSES` as `suspect-lot` in
+  `metrology/_fit_sales.py`, was not taken. CONTENTS says so beside the
+  S2-Q7 entry. The reviewer tested exactly this line.
+- **R2 (text): done.** The parser-token entry in CONTENTS read "394 of
+  2,345" wave hashes; it is 2,365. The other "2,345" totals in CONTENTS are
+  against older bases and correct there.
+
+**Verification at `f6d7a2b4d`** (`d26a90095` merges GitHub development
+`dec18ef52`, without conflicts; `f6d7a2b4d` adds R1 and R2):
+- Hash probe, `dec18ef52` (`hdec`) against `f6d7a2b4d` (`hm2`): 27 of 571
+  table and 162 of 2,390 wave hashes, all Tanzania; 0 of 47 `btf`; 1 of 38
+  `fwimp` (Tanzania). The test file is not a build input.
+- The PR's ten changed test files (`test_gh2210_metrology_sales.py` among
+  them), credentialed and cold (`tzcrop-pr2`): 401 passed, 1 skipped (the
+  quantity screen's warm-file gate); `test_quantity_screen.py` on the warm
+  Tanzania root (89,177 rows): 44 passed.
+- Credential-free unit tier (`tzcrop-ut12`, no reader credentials
+  visible): 21,606 passed, 6,873 skipped, 4 xfailed, 0 failed (the round-2
+  review measured 21,605 passed and 1 failed, R1, on the merge without the
+  classification).
+
 ## §7 #2266 status column, crop_production rows (draft, not posted)
 
 | issue | binds | status (stage 2, design) |
@@ -1216,7 +1252,7 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 
 > Addresses #2097, stage 2 of 4 (`crop_production`). Stage 1 (#2245,
 > `plot_features`) is on `development`, and this branch merges
-> `development` at `e4b80dc3b`, so the diff is stage 2 only. Implements the
+> `development` at `dec18ef52`, so the diff is stage 2 only. Implements the
 > maintainer's rulings of 2026-12-22 on stage 2 (S2-Q1 to S2-Q10), tenure
 > rulings 1 and 3, and the stage-1 review's F2 and F4. Addresses #2201
 > (ruling S2-Q7 (a)).
@@ -1270,7 +1306,11 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   `derivation_inputs` returns the recorded kilograms. The 11 round-1
 >   short-rains sales above or without their harvest that the rule does
 >   not reach are served as recorded and named in CONTENTS and the build
->   report.
+>   report. By ruling (2026-12-22) the 76 corrected sales train the crop
+>   sale-price fit (`metrology/_fit_sales.py`): the key is in
+>   `REVIEWED_OWN_SALE_KEYS` (`tests/test_gh2210_metrology_sales.py`) as an
+>   own-record correction, using only the household's own sale, harvest
+>   and sale value.
 > - Withheld and counted: 25 round-1 5B records of 12 households outside
 >   both covers (S2-Q6). Served and counted: 60 short-rains records on
 >   plots with no short-rains `plot_features` row (S2-Q3), 13 records on
@@ -1317,27 +1357,35 @@ Title: `Tanzania crop_production: both seasons, NPS rounds 1-4 (#2097 stage 2)`
 >   already carries them: the other 25 Tanzania tables are frame-equal,
 >   and `farm_size`, `nb_plots` and `fertilizer_rate` are equal.
 > - Other countries (`data_info.yml` gains `annual`, a Tanzania note and
->   `SourceMember`), development `e4b80dc3b` against the merged head:
+>   `SourceMember`), development `e4b80dc3b` against the earlier merge
+>   with it (`7bf0ff3ae`):
 >   Uganda (156,351 rows), GhanaSPS (25,109) and Malawi (196,947)
 >   `crop_production` are frame-equal, and so are `Feature('crop_production')`'s
 >   378,407 rows outside Tanzania apart from the `season` dtype above;
 >   `SourceMember` is NA on all of them. `test_feature_canonical_index.py`
 >   passes against that warm root, its `crop_production` case included.
-> - Development's own changed test files (30, since stage 1) pass on the
->   merged head: 781 passed, 15 skipped (Uganda replication directory
->   absent), 0 failed.
+> - Development's own changed test files (30, from stage 1 to
+>   `e4b80dc3b`) pass on that merge: 781 passed, 15 skipped (Uganda
+>   replication directory absent), 0 failed.
 > - Under `LSMS_BUILD_BACKEND=make` the build serves the same 89,177-row
 >   frame as the default backend.
-> - Hashes, development `e4b80dc3b` against the merged head `7bf0ff3ae`:
->   27 of 563 table and 162 of 2,365 wave hashes move, all Tanzania; 0 of
->   47 `build_transforms_fingerprint`; 1 of 38
+> - Hashes, development `dec18ef52` against the head `f6d7a2b4d`: 27 of
+>   571 table and 162 of 2,390 wave hashes move, all Tanzania; 0 of 47
+>   `build_transforms_fingerprint`; 1 of 38
 >   `framework_imports_fingerprint` (Tanzania).
-> - #1831 on real data, merged head: a `['2008-09']` or `['2020-21']`
+> - #1831 on real data, merge with `e4b80dc3b`: a `['2008-09']` or `['2020-21']`
 >   request held at its write while an all-waves request publishes leaves
 >   the six-wave file (89,177 rows) in place; each folder builds as an
 >   owned leaf and no `make` runs. With the entry removed (measured before
 >   the merge), the same races narrow the file to one wave.
-> - Tests on the merged head `7bf0ff3ae`, credentialed and cold: 50 files
+> - Tests on the head `f6d7a2b4d` (merged with `dec18ef52`): the PR's ten
+>   changed test files, credentialed and cold, 401 passed, 1 skipped (a
+>   warm-cache gate), and `test_quantity_screen.py` on a warm Tanzania root,
+>   44 passed; the credential-free unit tier (`tests/`, as CI runs it),
+>   21,606 passed, 6,873 skipped, 4 xfailed, 0 failed. Development's
+>   `test_every_registered_crop_sale_key_is_reviewed` passes with the S2-Q7
+>   key classified (above).
+> - Tests on the merge with `e4b80dc3b` (`7bf0ff3ae`), credentialed and cold: 50 files
 >   (Tanzania crop, plot, leaf, category, datetime and transform tests),
 >   2,222 passed, 23 skipped (warm-cache gates), 0 failed.
 >   `test_quantity_screen.py`'s Tanzania pin moves with 4B (Site Q judges
