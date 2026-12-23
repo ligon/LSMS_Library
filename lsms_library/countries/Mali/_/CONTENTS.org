@@ -1346,7 +1346,7 @@ have no community price.
 ** The EHCVM waves DO ship a price file; it is not wired
 
 /2026-12-23: =ehcvm_prix_mli2021= is served as =market_prices= (GH #2297; see the entry of
-that date at the end of this file), and 2018-19's s05 as =community_prices= (GH #821).  The
+that date below), and 2018-19's s05 as =community_prices= (GH #821).  The
 text below is as written before either./
 
 =2021-22/Data/= carries three unwired files:
@@ -2550,6 +2550,51 @@ next action is exact instrument/provider clarification of whether a cluster-pric
 module was fielded and released. Rebuilding 2018, fabricating cluster keys or
 acquiring all five raw modules merely to rediscover these labels is unnecessary.
 No source/cache/API execution or new scientific choice is part of this update.
+
+* 2026-12-23 -- 2021-22 market prices, =ehcvm_prix= (GH #2297)
+
+=market_prices= serves =ehcvm_prix_mli2021.dta=, one row per row of the file: 175,352 prices
+collected from December 2021 to September 2022.  It is not =community_prices=.  The file names a
+region and a milieu, no grappe and no market, so nothing here can be put in a sampled cluster.
+The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries above).
+
+- *Columns released*: region, milieu, year, month, week, product, variety, releve, =poids=, unit,
+  price, =typeprix=.  No interviewer, no place finer than region x milieu, no coordinates.  The
+  hook refuses a release with any other column.
+- *What identifies a price*: nothing the file carries.  The ten descriptive fields repeat 422 times
+  (935 rows, at most 5 to a key), and 383 of the 422 hold different prices.  915 of the rows are
+  =Loyer maison= (rent, code 331) and 20 are watches (648).  49 rows are exact copies of an
+  earlier row.  All are served.  =price_obs= is the row's position in the release.
+- *=Gramme= is not a price per gram.*  82,814 rows (47.2%) give a quantity of 1 =Gramme=.  For the 37
+  foods priced both ways, the median =Gramme= price is 0.88 times the median price of the same food in
+  =Kilogramme= (middle half 0.69 to 0.99).  So such a price is of about a kilogram.  The unit and the
+  1 are served as recorded, and no kilogram is computed.
+- *=poids= is labelled "Quantite des produits"* and is 1 on all rows but 209.  Those are wheat
+  semolina at 1,000 =Gramme=, with a median price of 750 FCFA; the semolina rows at 1 =Gramme=
+  have a median of 875.  Served as =Quantity=.
+- *Item labels.*  Codes 1-165 are section 7B's, with 17 labels spelled differently
+  (16 in =mapping.py:PRIX_FOOD_SPELLINGS=; "Caramel ..." differs by a full stop, which
+  =harmonize_food= already holds).  Four foods are not in 7B and keep
+  the file's label: crabs, fresh shrimp, dried shrimp, ground ginger (2,419 rows).  Every other food
+  row (134,629) has a =j= that =food_acquired= serves in this wave.  Ten =j= fold two or more codes;
+  =SourceProductCode= separates them.  128 non-food items (38,304 rows) keep the file's label.
+- *Unit labels.*  Codes from 100 are section 7B's and take its spelling; the =u= table then folds
+  bone-in (103) and boneless (140) meat to =Kg= as it does for =food_acquired=, and =SourceUnit= keeps
+  them apart.  Codes 3, 4, 5, 6 and 9 (Gramme, Service, Flacon, Unite, Metre) are the file's own.
+  The file has no size, so its =Unité= and =Tas= do not match =food_acquired='s sized labels.
+- *Sources.*  107,377 rows come from the national index collection (=IHPC=), 63,827 from the
+  survey's (=EHCVM=), 4,148 do not say (Kayes, Mopti, Tombouctou, Kidal, Bamako).
+- *Kidal repeats Gao.*  98.6% of Kidal's urban IHPC rows and 99.0% of its rural ones have a Gao row
+  with the same date, item, unit, reading and price; no other pair of regions with a known source
+  passes about 21%.  The two have the same number of IHPC rows, urban
+  and rural.  The file does not say why.  Do not count the two as independent.
+- *Prices.*  50 to 40,000,000 FCFA, none blank, zero or a missing-value code.  Site Q names 7 rows, a
+  water connection fee recorded in kilograms.  It cannot see the =Gramme= rows, which set their
+  own scale.
+- Bamako has urban rows only.  Taoudenit and Menaka have none.  The 17 region x milieu cells are the
+  17 of this wave's =cluster_features=.
+
+Ledger: =.coder/ledger/2297-market-prices-mali.md=.
 
 * 2026-10-31 -- Actual food_coping compiler checkpoint (GH #1287)
 
@@ -6628,48 +6673,3 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali
   nothing.  A table with no =country= key is joined to Mali's rows (Ethiopia's matched 0 of
   9,321, with a =ShippedFactorWarning= saying so).
-
-* 2026-12-23 -- 2021-22 market prices, =ehcvm_prix= (GH #2297)
-
-=market_prices= serves =ehcvm_prix_mli2021.dta=, one row per row of the file: 175,352 prices
-collected from December 2021 to September 2022.  It is not =community_prices=.  The file names a
-region and a milieu, no grappe and no market, so nothing here can be put in a sampled cluster.
-The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries above).
-
-- *Columns released*: region, milieu, year, month, week, product, variety, releve, =poids=, unit,
-  price, =typeprix=.  No interviewer, no place finer than region x milieu, no coordinates.  The
-  hook refuses a release with any other column.
-- *What identifies a price*: nothing the file carries.  The ten descriptive fields repeat 422 times
-  (935 rows, at most 5 to a key), and 383 of the 422 hold different prices.  915 of the rows are
-  =Loyer maison= (rent, code 331) and 20 are watches (648).  49 rows are exact copies of an
-  earlier row.  All are served.  =price_obs= is the row's position in the release.
-- *=Gramme= is not a price per gram.*  82,814 rows (47.2%) give a quantity of 1 =Gramme=.  For the 37
-  foods priced both ways, the median =Gramme= price is 0.88 times the median price of the same food in
-  =Kilogramme= (middle half 0.69 to 0.99).  So such a price is of about a kilogram.  The unit and the
-  1 are served as recorded, and no kilogram is computed.
-- *=poids= is labelled "Quantite des produits"* and is 1 on all rows but 209.  Those are wheat
-  semolina at 1,000 =Gramme=, with a median price of 750 FCFA; the semolina rows at 1 =Gramme=
-  have a median of 875.  Served as =Quantity=.
-- *Item labels.*  Codes 1-165 are section 7B's, with 17 labels spelled differently
-  (16 in =mapping.py:PRIX_FOOD_SPELLINGS=; "Caramel ..." differs by a full stop, which
-  =harmonize_food= already holds).  Four foods are not in 7B and keep
-  the file's label: crabs, fresh shrimp, dried shrimp, ground ginger (2,419 rows).  Every other food
-  row (134,629) has a =j= that =food_acquired= serves in this wave.  Ten =j= fold two or more codes;
-  =SourceProductCode= separates them.  128 non-food items (38,304 rows) keep the file's label.
-- *Unit labels.*  Codes from 100 are section 7B's and take its spelling; the =u= table then folds
-  bone-in (103) and boneless (140) meat to =Kg= as it does for =food_acquired=, and =SourceUnit= keeps
-  them apart.  Codes 3, 4, 5, 6 and 9 (Gramme, Service, Flacon, Unite, Metre) are the file's own.
-  The file has no size, so its =Unité= and =Tas= do not match =food_acquired='s sized labels.
-- *Sources.*  107,377 rows come from the national index collection (=IHPC=), 63,827 from the
-  survey's (=EHCVM=), 4,148 do not say (Kayes, Mopti, Tombouctou, Kidal, Bamako).
-- *Kidal repeats Gao.*  98.6% of Kidal's urban IHPC rows and 99.0% of its rural ones have a Gao row
-  with the same date, item, unit, reading and price; no other pair of regions with a known source
-  passes about 21%.  The two have the same number of IHPC rows, urban
-  and rural.  The file does not say why.  Do not count the two as independent.
-- *Prices.*  50 to 40,000,000 FCFA, none blank, zero or a missing-value code.  Site Q names 7 rows, a
-  water connection fee recorded in kilograms.  It cannot see the =Gramme= rows, which set their
-  own scale.
-- Bamako has urban rows only.  Taoudenit and Menaka have none.  The 17 region x milieu cells are the
-  17 of this wave's =cluster_features=.
-
-Ledger: =.coder/ledger/2297-market-prices-mali.md=.
