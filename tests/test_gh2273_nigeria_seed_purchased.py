@@ -87,8 +87,9 @@ HOLLOW = [{'qty': 'q', 'unit': None, 'purchased': False},
 
 
 def _hollow_lines(nigeria, used, screen=None):
-    """seed_rows_for_wave on lines that record no quantity, one plot each."""
-    n = len(used)
+    """seed_rows_for_wave on lines that record no quantity, one plot each;
+    ``used=None`` is one line with no seed-use question (W4/W5)."""
+    n = 1 if used is None else len(used)
     raw = pd.DataFrame({'hh': ['synthetic'] * n, 'plot': list(range(1, n + 1)),
                         'code': [1] * n, 'q': pd.array([None] * n, dtype='Float64'),
                         'qp': pd.array([None] * n, dtype='Float64')})
