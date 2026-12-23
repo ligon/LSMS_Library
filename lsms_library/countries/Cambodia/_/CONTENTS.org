@@ -507,8 +507,8 @@ member, 1,450 with the key of one.  Of those 1,450, 6 agreed with the member on 
 within a year, and 673 were read as the head.
 
 *Now.*  =hh_sec_11.dta=, "Education and literacy": 6,351 lines, one per roster member, keyed by the
-roster's =HHID= and =PID=.  It carries no sex or age, so the link was checked through age: nobody
-over 3 was left out, and of 4,898 people with years of schooling 2 have more years than their age.
+roster's =HHID= and =PID=.  It carries no sex or age, so the link was checked through age: the age
+screen below holds person by person, and of 4,898 people with years of schooling 2 have more years than their age.
 
 | members | asked and answered              | served as                               |
 |---------+---------------------------------+-----------------------------------------|
@@ -518,6 +518,10 @@ over 3 was left out, and of 4,898 people with years of schooling 2 have more yea
 
 - The section is for members aged 3 and over, and a "No" to =s11q04= skips =s11q06=.  No one who was
   asked failed to answer either question.  One two-year-old was asked, and never attended.
+- The 385 with nothing recorded are 109 under one year, 134 aged 1, 127 aged 2 and 15 aged 3.  In the
+  file every =s11q= question is blank for them.  They did not say they never attended, so they are not
+  =No education=.  They are the age screen: each of the 6,050 members with a full birth date was asked if and only
+  if they had turned 3 by the interview.  The 15 recorded as 3 were 1 to 67 days short of it.
 - "Never attended" includes children who have not started yet: 278 of the 1,068 are aged 3 to 5.
   Restrict by age before reading =No education= as an outcome.
 - Two children aged 3 to 5 are recorded at class eight and nine.  They are served as recorded.

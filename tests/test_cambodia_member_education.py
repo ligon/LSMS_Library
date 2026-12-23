@@ -97,21 +97,28 @@ def test_every_person_is_on_the_roster(built):
 def test_the_link_is_to_the_right_person(built):
     """Section 11 carries no sex or age, so check what depends on age.
 
-    The section is asked from age 3, and nobody attends school for more years
-    than they have lived.  Linking to the next member of the household instead
-    breaks the first rule for about 700 people.
+    It is asked of people who had turned 3 on the day of the interview, and
+    nobody attends school for more years than they have lived.  Linking to the
+    next member of the household instead breaks the first rule about 700 times.
     """
     education, _, raw = built
     # The recorded age: the served Age is missing for everyone under one year.
-    members = _raw('hh_sec_2.dta')[KEY + ['s02q05a']]
+    born = ['s02q04c', 's02q04b', 's02q04a']
+    members = _raw('hh_sec_2.dta')[KEY + ['s02q05a', 's02_start_time', *born]]
     people = members.merge(education[KEY + [LEVEL]], on=KEY, how='left', indicator='served')
     assert len(people) == 6_351
     asked = people['served'].eq('both')
-    age = people['s02q05a']
-    assert (asked & age.lt(3)).sum() == 1           # one two-year-old was asked
-    assert (~asked & age.lt(3)).sum() == 370
-    assert (~asked & age.eq(3)).sum() == 15
-    assert (~asked & age.gt(3)).sum() == 0          # so nobody over 3 is missing
+    # The 385 left missing were not asked, by age in completed years.
+    assert people.loc[~asked, 's02q05a'].value_counts().to_dict() == {0: 109, 1: 134, 2: 127, 3: 15}
+    # A full birth date separates the two groups without exception.  The 15
+    # recorded as 3 were 1 to 67 days short of it.
+    parts = people[born].apply(pd.to_numeric, errors='coerce')
+    parts = parts.where(parts['s02q04b'].le(12) & parts['s02q04a'].le(31)).dropna()
+    birth = pd.to_datetime(parts.set_axis(['year', 'month', 'day'], axis=1), errors='coerce').dropna()
+    visit = pd.to_datetime(people['s02_start_time'].astype(str).str[:10])[birth.index]
+    turned_three = visit >= birth + pd.DateOffset(years=3)
+    assert (len(birth), (~turned_three).sum()) == (6_050, 377)
+    assert turned_three.equals(asked[birth.index])
     years = raw.merge(members, on=KEY).dropna(subset=['s11q05'])
     assert len(years) == 4_898
     assert (years['s11q05'] > years['s02q05a']).sum() == 2
