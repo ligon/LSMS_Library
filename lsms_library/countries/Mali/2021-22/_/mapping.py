@@ -493,7 +493,7 @@ def farm_participation(df):
     return out
 
 
-# --- market_prices (GH #2297, ruling @ligon 2026-12-23) ---------------------------
+# --- market_prices (GH #2297) ------------------------------------------------------
 # ehcvm_prix_mli2021: one row per price recorded at a sales point.  Every row is
 # served as its own observation.
 

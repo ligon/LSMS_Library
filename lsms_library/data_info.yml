@@ -262,7 +262,7 @@ Index Info:
     # that never dropped a row -- into `Feature('community_prices')`: under
     # the modal rule its `obs` level made it the excluded minority.
     community_prices: (t, v, j, u, variety, visit, obs)
-    # market_prices (GH #2297, ruling @ligon 2026-12-23: a table of its own) --
+    # market_prices (GH #2297, ruling @ligon: a table of its own) --
     # prices collected at sales points, independently of the household and
     # community questionnaires, at the geography the release identifies.  There
     # is NO `v`: the file names no cluster, and none may be attached.  The
