@@ -51,8 +51,8 @@ vars={'hhid': 'i',
 
 # GH #2326: the recall window of each submodule, keyed by round and by the
 # amount question read, as the instrument states it.  Sources, quotes and pages:
-# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".  NA is
-# UNKNOWN: the documents conflict.  Nothing is inferred, nothing is annualised.
+# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".
+# Nothing is annualised.
 RECALL_WINDOWS = {
     '2010Q3': {'s8q2': '7 days', 's8q4': '30 days', 's8q6': '6 months',
                's8q8': '12 months', 's8q10': '12 months'},
@@ -116,7 +116,6 @@ x = x.set_index(['i','t','m','j'])[['Expenditure', 'RecallWindow']]
 # transformations.food_expenditures_from_acquired documents).  NaN is "not
 # reported"; an exact 0 is a reported zero and carries no expenditure.  Neither
 # moves any total -- there is not one negative value in the corpus.
-# An unknown RecallWindow is NOT a reason to drop a row.
 x = x.dropna(subset=['Expenditure'])
 x = x[x['Expenditure'] > 0]
 
@@ -130,6 +129,12 @@ per_item = x.groupby(['t', 'j'])['RecallWindow'].nunique(dropna=False)
 assert (per_item == 1).all(), (
     f'{int((per_item > 1).sum())} (t, j) items carry more than one recall '
     f'window: two submodules share a label (GH #2326).')
+labels = pd.MultiIndex.from_tuples(
+    [(t, label) for t in files for label in lbls[t].values() if label])
+unnamed = int((~x.index.droplevel('i').isin(labels)).sum())
+assert unnamed == 0, (
+    f'{unnamed} rows have an item code or label that nonfood_items.json does '
+    f'not name (GH #2326).')
 assert len(x) > 0, 'nonfood_expenditures produced no rows'
 
 to_parquet(x, 'nonfood_expenditures.parquet')

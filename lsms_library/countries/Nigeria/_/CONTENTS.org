@@ -4598,13 +4598,19 @@ and 501-517.  No window is unknown.  The evidence on both sides:
 
 (The spending shares are of raw reported amounts, whose windows differ.)
 
+One item differs in the World Bank script alone.  It treats 327, repairs to
+dwelling, as an annual amount in 2018Q3 and 2019Q1 ("reference period is annual
+if repair of dwelling").  The questionnaire asks 327 over the past 30 days, with
+the rest of its block, so 30 days is served.
+
 *** Read before comparing or adding rounds
 
 - The two visits of a wave overlap.  The median time between a household's two
   interviews is 181, 155, 183 and 171 days in the four waves
   (=interview_date=), so a 12-month window at post-harvest reaches back past the
   post-planting visit, and many 6-month windows do too.  Do not add a
-  household's two rounds.
+  household's two rounds for those windows.  The 7-day and 30-day windows of the
+  two visits do not overlap.
 - 2015Q3 and 2018Q3 have no 12-month submodule, so a round total is not
   comparable with the other rounds.  From 2015-16, bed sheets, curtains and
   carpets also appear in the 6-month block (436, 438, 439), beside the 12-month

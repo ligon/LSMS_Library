@@ -4,7 +4,7 @@ The windows are transcribed here from the questionnaires, by round and item-code
 block, independently of the wave scripts.  Sources and pages: Nigeria's
 CONTENTS.org, "Recall windows, by round and submodule".  Where another
 document conflicts, the questionnaire's window is the maintainer's ruling of
-2026-12-23.  No failure message prints a household id.
+2026-12-23.
 """
 import json
 
@@ -57,9 +57,33 @@ def test_a_label_names_one_item_code(t):
     assert len(labels) == len(set(labels))
 
 
-def _check(frame, waves):
-    """Compare a served frame with the instrument, by round and item."""
-    got = frame.reset_index()[['t', 'j', 'RecallWindow']].drop_duplicates()
+class _Served:
+    """What the tests read of a served table: names, counts and the rows and
+    amount of each (t, j, RecallWindow)."""
+
+    def __init__(self, load, country=None):
+        frame = load()
+        if country is not None:
+            held = set(frame.index.get_level_values('country'))
+            assert country in held
+            frame = frame.xs(country, level='country')
+        self.columns = list(frame.columns)
+        self.levels = list(frame.index.names)
+        missing = {'t', 'i', 'j'} - set(self.levels) | (
+            {'Expenditure', 'RecallWindow'} - set(self.columns))
+        assert not missing
+        self.repeated = int(frame.index.duplicated().sum())
+        self.unknown = int(frame['RecallWindow'].isna().sum())
+        self.items = frame.reset_index().groupby(
+            ['t', 'j', 'RecallWindow'], dropna=False)['Expenditure'].agg(['size', 'sum'])
+
+    def __repr__(self):
+        return '<served nonfood_expenditures>'
+
+
+def _check(items, unknown, rounds):
+    """Compare the served items with the instrument, by round and item."""
+    got = items.index.to_frame(index=False)
     assert not got.duplicated(['t', 'j']).any(), 'an item has two windows in one round'
     expected = _expected_items()
     wrong = {}
@@ -68,8 +92,7 @@ def _check(frame, waves):
         if (t, j) not in expected or expected[t, j] != window:
             wrong[t, j] = window
     assert not wrong, f'{len(wrong)} items: {sorted(wrong)[:5]}'
-    assert set(got['t']) == set(waves)
-    unknown = int(frame['RecallWindow'].isna().sum())
+    assert set(got['t']) == set(rounds)
     assert unknown == 0
 
 
@@ -77,30 +100,27 @@ def _check(frame, waves):
 def nigeria():
     import lsms_library as ll
     try:
-        return ll.Country('Nigeria').nonfood_expenditures()
+        return _Served(ll.Country('Nigeria').nonfood_expenditures)
     except FileNotFoundError as exc:                        # pragma: no cover
         pytest.skip(f'no Nigeria microdata: {type(exc).__name__}')
 
 
 @pytest.mark.requires_s3
 def test_country_serves_the_instruments_window(nigeria):
-    assert list(nigeria.columns) == ['Expenditure', 'RecallWindow']
-    # Counts, not frames: pytest prints the operands of a failed assert.
-    repeated = int(nigeria.index.duplicated().sum())
-    assert repeated == 0
-    _check(nigeria, sorted(INSTRUMENT))
+    assert nigeria.columns == ['Expenditure', 'RecallWindow']
+    assert nigeria.repeated == 0
+    _check(nigeria.items, nigeria.unknown, sorted(INSTRUMENT))
 
 
 @pytest.mark.requires_s3
 def test_ruled_blocks_serve_the_questionnaires_window(nigeria):
     """Every row of the ruled blocks, with its amount, under the ruled window."""
-    labels, items = _labels(), nigeria.index.get_level_values('j')
-    rounds, got = nigeria.index.get_level_values('t'), {}
+    labels, items, got = _labels(), nigeria.items.reset_index(), {}
     for t, lo, hi, window in RULED:
         block = {v for code, v in labels[t].items() if v and lo <= int(code) <= hi}
-        rows = nigeria[(rounds == t) & items.isin(block)
-                       & (nigeria['RecallWindow'] == window).fillna(False)]
-        got[t, lo, hi, window] = (len(rows), round(float(rows['Expenditure'].sum())))
+        rows = items[(items['t'] == t) & items['j'].isin(block)
+                     & (items['RecallWindow'] == window).fillna(False)]
+        got[t, lo, hi, window] = (int(rows['size'].sum()), round(float(rows['sum'].sum())))
     assert got == RULED
 
 
@@ -109,13 +129,12 @@ def test_feature_keeps_the_window(nigeria):
     """Through Feature, beside a country with its own windows."""
     import lsms_library as ll
 
-    def counts(frame):
-        windows = frame['RecallWindow'].astype(object)
-        return windows.groupby([frame.index.get_level_values('t'), windows]).size().to_dict()
-
     frame = ll.Feature(TABLE)(['Nigeria', 'Togo'])
-    ours = frame.xs('Nigeria', level='country')
-    _check(ours, sorted(INSTRUMENT))
+    ours, togo = (_Served(lambda: frame, country) for country in ('Nigeria', 'Togo'))
+    _check(ours.items, ours.unknown, sorted(INSTRUMENT))
+
+    def counts(served):
+        return served.items['size'].groupby(['t', 'RecallWindow']).sum().to_dict()
+
     assert counts(ours) == counts(nigeria)
-    togo = frame.xs('Togo', level='country')['RecallWindow']
-    assert {D7, D30, M6, M12} <= set(togo.dropna())
+    assert {D7, D30, M6, M12} <= {w for _, w in counts(togo)}

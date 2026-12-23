@@ -8386,10 +8386,10 @@ class Country:
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
-                ('2010-11', '2cf4546a83ac4e15dd81be0bafe982d267084c6c6b16c409a93a55226529988d'),
-                ('2012-13', '1327e634a5484f47f7b18accfc879388f713745d292346eca0cbce36797bb15d'),
-                ('2015-16', '5cdb3e13f5b920fd535a329054d20475805cd84a174b8b1b230c2f0f4e3d57f0'),
-                ('2018-19', '2a4a1babefd6cd3d40f1252eb47de9ae31b8236547bf1ebb30bb0eb7b2757bb7'),
+                ('2010-11', '97d86932905f51cf6abb77f9335152cb3895c3ba27c8c1cffff3a47fa94e5578'),
+                ('2012-13', '97a7620cf2f02676b31a444d53ffb2ffb2b868c6c1d1be9d369ab0101e863419'),
+                ('2015-16', '4bcc91d1d2d5fdb0f0f8a32258a018e62cdb7ccece525d977cf093f3df51dd8e'),
+                ('2018-19', 'cd866c5c210f4d89f9664004cf804fdac45fac16ae57bee8831f0af13ae5cc41'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name

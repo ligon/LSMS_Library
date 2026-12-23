@@ -46,14 +46,17 @@ those amounts would cover the time since the post-planting visit.
 Base ae2415eb1 against f512b167d, cold, private data roots.
 
 - `Expenditure`, keys and row counts equal: 464,929 rows, all waves, one-round
-  requests, `Feature`, `market='Region'`, the wave object. The other 23 Nigeria
+  requests, `Feature`, `market='Region'`, the wave object. The other 24 Nigeria
   tables are frame-equal.
 - Raw recount: 464,929 served rows match on household, item, amount and window.
   The one raw row not served is the 999 naira that development decodes as
   missing (2010Q3, item Water).
 - Merged with PR #2328 (b5dd306b0): 464,930 rows. The extra row is that one, with
   window 30 days; every other row is equal.
-- Warm and the `make` backend equal cold.
+- Warm equals cold. The `make` backend serves the same rows and values, in another
+  order, as it does on the base.
+- The build stops on an item code or label that `nonfood_items.json` does not name.
+  No released row has one.
 - Hashes: 25 of 576 country tables and 250 of 2,415 wave tables move, all
   Nigeria. 0 build-transform and 0 framework-import fingerprints.
 
