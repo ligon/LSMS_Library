@@ -17,7 +17,7 @@ found in the review of PR #2330, GH #2023). A stated age is never changed. Only 
 |---|---|---|
 | `age_handler` | `local_tools.py` | called unchanged, only for a blank stated age (given both, it can replace the stated age by a fraction) |
 | roster block with the panel cover | `Malawi/2024-25/_/data_info.yml` | the pattern: `dfs:`, `merge_how: left`, helper columns dropped by the hook |
-| `Derivation` | registry | not used: no other age from a birth date carries a key (same choice in `sweep-infant-ages-20261223`) |
+| `Derivation` | registry | not used: on development no age computed from a birth date carries a key. The open `sweep/infant-ages-20261223` adds one, for Uganda babies born after the recorded interview; its other 396 carry none |
 
 ## §4 Measurements
 Cold builds, one private root per arm: development `48f00fa28` against `1b742b570`. A later commit renames one
