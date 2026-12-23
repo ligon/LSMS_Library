@@ -32,7 +32,8 @@ field (``s9q12``), 2021-22 a yes / no answer on each reason (``s9q12a``-``h``), 
 Both sections cover one season, and the same twelve months for a permanent crop.
 Section 9 records the condition the harvest was in (``s9q07``); section 11 records
 none.  A crop measured cut or unthreshed weighs more than its grain, and no
-conversion between conditions is held, so such a harvest is not compared.
+conversion between conditions is held, so such a harvest is not compared, even with
+uses that add up to nothing.
 """
 from __future__ import annotations
 
@@ -83,10 +84,10 @@ UNCHECKED_WAVES: dict[str, dict[str, str]] = {
 NOT_COMPARABLE_REASONS: dict[str, str] = {
     'known_unfinished': 'a field of the crop was not ready / not finished (section 9)',
     'no_harvest_line': 'section 11 lists the crop, section 9 does not',
-    'nothing_harvested': 'section 9 records no harvest on any of its fields',
     'harvest_lines_do_not_match': 'the served harvest rows are not the section 9 lines '
                                   'with a harvest quantity',
     'harvest_amount_unknown': 'a field was harvested and its quantity is not recorded',
+    'nothing_harvested': 'section 9 records no harvest on any of its fields',
     'no_use_line': 'section 9 records a harvest, section 11 does not list the crop',
     'use_amount_unknown': 'a use has no usable amount (coded, blank, or denied by its '
                           'own gate)',
@@ -467,7 +468,7 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa) -> pd.DataFrame:
             ('nothing_harvested', count('lines_with_quantity') == 0),
             ('no_use_line', d['w_rows'].isna().to_numpy()),
             ('use_amount_unknown', count('w_unknown') > 0),
-            ('harvest_state_unconverted', hp & wp & d['state_unconverted'].astype(
+            ('harvest_state_unconverted', d['state_unconverted'].astype(
                 'boolean').fillna(False).to_numpy(dtype=bool)),
             ('no_common_unit', ~single & ~in_kg)):
         reason = np.where((reason == None) & hit, code, reason)                     # noqa: E711

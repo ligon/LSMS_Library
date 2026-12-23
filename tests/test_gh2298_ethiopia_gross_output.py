@@ -215,11 +215,11 @@ def test_a_harvest_measured_cut_or_unthreshed_is_not_compared(monkeypatch):
     out = run(monkeypatch, [*(use(i, 1.0) for i in 'abcd'), use('z', 0.0)],
               [harvest(i, 1.0) for i in 'abcdz'], condition=states)
     assert out['reason'].droplevel(['t', 'j']).dropna().to_dict() == dict.fromkeys(
-        'ab', 'harvest_state_unconverted')               # nothing used is nothing, in any state
+        'abz', 'harvest_state_unconverted')              # z: with nothing used either
     assert out['harvest_condition'].droplevel(['t', 'j']).to_dict() == states
     rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]['by_harvest_condition']
     assert {k: v['household_crops'] for k, v in rec.items()} == {
-        'picked': 1, 'not recorded': 1, 'cut': 1}
+        'picked': 1, 'not recorded': 1}
 
 
 def test_section_9_is_read_once_per_line_and_keyed_as_served(monkeypatch):

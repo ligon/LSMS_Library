@@ -7275,12 +7275,12 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   processed form) and the catch-all labels were refused.  That is the design's count, before
   the section 12 donors; with them, 164 uses of a crop never sold remain.  Ethiopia has no crop state, so the
   state-conversion ruling (Q3) does not apply.
-- *Gross output: not yet built* (ruling Q8-5, @ligon 2026-12-22, reopened the same day to
-  design a partial check, as new work in GH #2298, a residual issue of GH #2015).
-  =gross_output_check= returns no Ethiopia rows and a structured record in
-  =attrs['crop_gross_output_not_built']= (=built= False, =status= "not yet built", the
-  ruling and the issue), with a =GrossOutputNotBuiltWarning=.  It does not raise.  The
-  record states what the waves record (review 889c06b8's counts, re-read in step
+- *Gross output: reported separately* (ruling Q8-5, @ligon 2026-12-22; then GH #2298, ruled
+  and built 2026-12-23 for 2018-19 and 2021-22, last section of this file).
+  =gross_output_check= still returns no Ethiopia rows, and a structured record in
+  =attrs['crop_gross_output_not_built']= (=built= False, =status= "reported separately", the
+  rulings, the issue and the function that reports), with a =GrossOutputNotBuiltWarning=.  It
+  does not raise.  The record states what the waves record (review 889c06b8's counts, re-read in step
   =cdb-s7-chk=):
   - W1 records household consumption only as a share of the crop, not a quantity
     (=consumption_share_only=: section 11 Q22, =ph_s11q22_a=, 8,598 answers on 9,226 lines,
@@ -7334,7 +7334,7 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
 
 * Gross output: the uses beside the harvest, 2018-19 and 2021-22 (GH #2298, 2026-12-23)
 
-Supersedes the bullet "Gross output: not yet built" above.  Ledger:
+Ledger:
 =.coder/ledger/sweep-ethiopia-gross-output-20261223.md=.
 
 *Rulings* (@ligon 2026-12-23):
