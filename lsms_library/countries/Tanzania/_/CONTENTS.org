@@ -5783,7 +5783,11 @@ divided, against round 1's long rains: maize 2.4 -> 236 against 222, paddy
 are on the crop's 4B row and 15 on Farm-level rows.  The build stops unless
 the rule names exactly these 76 (61 + 15), as Uganda's #829 guard does, so
 a re-release at the right scale cannot be divided again.  This reverses
-the "never divide by 100" note of the #2201 entry above.
+the "never divide by 100" note of the #2201 entry above.  The 76 sales train
+the crop sale-price fit (=metrology/_fit_sales.py=; ruling, maintainer,
+2026-12-22): the key is listed in =REVIEWED_OWN_SALE_KEYS=
+(=tests/test_gh2210_metrology_sales.py=) as an own-record correction, using
+only the household's own sale, harvest and sale value.
 
 Eleven served round-1 short-rains sales sit above or outside their harvest
 and the rule does not reach them; they are served as recorded and named
@@ -5881,7 +5885,7 @@ direct Wave read, =Country('Tanzania')['2008-09'].crop_production()=, serves
 the file the old parser built.  A strict build demands no receipt for the
 rounds' months, but a warning-worthy report still fails a strict read.
 Registering them was built and measured on the PR branch (=61959df87= to
-=b72b86153=, reverted in =59afe1198=): 87 of 563 table and 394 of 2,345 wave
+=b72b86153=, reverted in =59afe1198=): 87 of 563 table and 394 of 2,365 wave
 hashes in 29 countries, no served value moved.  It is deferred to the next
 corpus-wide re-warm; the stage-2 ledger
 (=.coder/ledger/sweep-tanzania-nps-crop-20261222.md=) names what to
