@@ -7096,3 +7096,34 @@ ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% househol
 puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- Counting how far a cluster's households agree on its fix (GH #2241)
+
+Ruled by the maintainer, 2026-12-23: a separate helper, not a column.
+=lsms_library.cluster_agreement.cluster_coordinate_agreement('Nigeria')=
+returns, per =(t, v)=, the households, the households with a complete
+coordinate pair and the distinct pairs. It reads the household rows, before
+=cluster_features= selects one, and returns no coordinate. It serves nothing
+new and is on no build path.
+
+*The idiosyncrasy it shows.* Each wave has a planting and a harvest round, and
+they are counted apart: a cluster can disagree in one and not in the other.
+An =ea=0= mover is its own =moved-= cluster of one household, so it cannot
+disagree with anyone; it is in the cluster counts below. Cold at =23ac02291=:
+
+| round  | clusters | households | with a pair | clusters with 2+ distinct pairs | clusters mixing a pair with none | clusters with none |
+|--------+----------+------------+-------------+---------------------------------+----------------------------------+--------------------|
+| 2010Q3 |      500 |      5,000 |       5,000 |                               0 |                                0 |                  0 |
+| 2011Q1 |      500 |      4,939 |       4,939 |                               0 |                                0 |                  0 |
+| 2012Q3 |      649 |      4,880 |       4,783 |                               5 |                               65 |                  2 |
+| 2013Q1 |      662 |      4,854 |       4,787 |                               6 |                               39 |                  2 |
+| 2015Q3 |      792 |      4,696 |       4,612 |                              24 |                               57 |                  8 |
+| 2016Q1 |      823 |      4,594 |       4,594 |                               4 |                                0 |                  0 |
+| 2018Q3 |      685 |      5,263 |       5,116 |                              50 |                               92 |                 14 |
+| 2019Q1 |      706 |      5,025 |       5,025 |                              27 |                                0 |                  0 |
+| 2023Q3 |      911 |      5,067 |       4,883 |                              34 |                               70 |                 25 |
+| 2024Q1 |      900 |      4,771 |       4,771 |                              31 |                                0 |                  0 |
+The planting rounds 5 / 24 / 50 and the W5 rounds 34 / 31 are the counts given
+above. Two pairs are the same only if both numbers are equal as released: with
+a tolerance of a metre 2018Q3 is 49 and 2019Q1 is 26, and nothing else moves.
+A disagreement is not evidence of a move or of an error.

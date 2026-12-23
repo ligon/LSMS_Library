@@ -158,7 +158,20 @@ def test_no_build_path_reaches_the_module():
 
 #: Per round: (clusters, clusters with >= 2 distinct pairs, clusters mixing a pair
 #: with none, clusters with no pair).  A movement is a data change to explain.
-PINNED: dict[str, dict[str, tuple[int, int, int, int]]] = {}
+#: Ethiopia: the served-path counts of CONTENTS.org (GH #837 recount).  Nigeria: the
+#: W2-W5 counts of its CONTENTS.org; W4 planting is 50 with exact equality and 49
+#: beyond a metre.
+PINNED = {
+    "Ethiopia": {
+        "2011-12": (333, 0, 34, 0), "2013-14": (434, 38, 5, 0), "2015-16": (433, 72, 0, 1),
+        "2018-19": (541, 0, 0, 19), "2021-22": (438, 73, 50, 3)},
+    "Nigeria": {
+        "2010Q3": (500, 0, 0, 0), "2011Q1": (500, 0, 0, 0),
+        "2012Q3": (649, 5, 65, 2), "2013Q1": (662, 6, 39, 2),
+        "2015Q3": (792, 24, 57, 8), "2016Q1": (823, 4, 0, 0),
+        "2018Q3": (685, 50, 92, 14), "2019Q1": (706, 27, 0, 0),
+        "2023Q3": (911, 34, 70, 25), "2024Q1": (900, 31, 0, 0)},
+}
 
 
 @pytest.mark.requires_s3

@@ -7271,3 +7271,27 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
+
+* 2026-12-23 -- Counting how far an EA's households agree on its fix (GH #2241)
+
+Ruled by the maintainer, 2026-12-23: a separate helper, not a column.
+=lsms_library.cluster_agreement.cluster_coordinate_agreement('Ethiopia')=
+returns, per =(t, v)=, the households, the households with a complete
+coordinate pair and the distinct pairs. It reads the household rows, before
+=cluster_features= selects one, and returns no coordinate. It serves nothing
+new and is on no build path.
+
+*The idiosyncrasy it shows.* The served fix is one household's (GH #837, GH
+#871), and the household rows include the agriculture-cover-only households of
+GH #1120, which the household cover lacks. Cold at =23ac02291=:
+
+| wave    | EAs | households | with a pair | EAs with 2+ distinct pairs | EAs mixing a pair with none | EAs with none |
+|---------+-----+------------+-------------+----------------------------+-----------------------------+---------------|
+| 2011-12 | 333 |      3,969 |       3,917 |                          0 |                          34 |             0 |
+| 2013-14 | 434 |      5,263 |       5,257 |                         38 |                           5 |             0 |
+| 2015-16 | 433 |      4,964 |       4,954 |                         72 |                           0 |             1 |
+| 2018-19 | 541 |      6,834 |       6,577 |                          0 |                           0 |            19 |
+| 2021-22 | 438 |      4,988 |       4,836 |                         73 |                          50 |             3 |
+These are the served-path counts of the GH #837 recount above. Every
+disagreement here is of more than a metre. A disagreement is not evidence of
+a move or of an error.
