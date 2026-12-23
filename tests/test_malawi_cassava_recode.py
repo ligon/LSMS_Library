@@ -143,8 +143,9 @@ class TestDelivered:
         """
         tot = cp.reset_index().groupby('t').size()
         # GH #1457 re-pin: + 1 / + 23 Module P rows of sugar cane, 1039 -> 39.
-        assert int(tot['2010-11']) == 33549 + 1
-        assert int(tot['2013-14']) == 12671 + 23
+        # GH #2195: + 6 / + 1 positive harvest lines with no crop code (`unknown_crop`).
+        assert int(tot['2010-11']) == 33549 + 1 + 6
+        assert int(tot['2013-14']) == 12671 + 23 + 1
 
     def test_recoded_native_codes_occur_only_in_ihs4_ihs5(self, cp):
         """The rule itself, on the native code `production_obs` now serves."""

@@ -18,7 +18,8 @@ STOCK = ROOT / 'lsms_library/countries/Niger'
 OLD, MODERN = '2014-15', '2018-19'
 VISITS = ['2011-12', OLD, MODERN, '2021-22']
 COMMON = ['Quantity', 'Purchased', 'Quantity_purchased']
-ACQUISITION = ['Unit_purchased', 'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']
+ACQUISITION = ['Unit_purchased', 'Value_purchased', 'Received_as_gift',
+               'Quantity_received_as_gift', 'Unit_received_as_gift']
 COLUMNS = {OLD: COMMON + ['Applied'], MODERN: COMMON + ACQUISITION + ['Applied']}
 
 
@@ -126,6 +127,7 @@ def child(mode, data):
             parcel = warm[warm.index.get_level_values('plot_id') != 'Farm-level']
             assert household.Applied.isna().all()
             assert household.Quantity_purchased.dropna().tolist() == [3.]
+            assert household.Value_purchased.dropna().tolist() == [1500.]
             assert household.Quantity_received_as_gift.dropna().tolist() == [4.]
             assert parcel[ACQUISITION].isna().all(axis=None)
             assert {True, False} <= set(parcel.Applied.dropna())

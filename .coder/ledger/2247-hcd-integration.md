@@ -105,3 +105,11 @@ below sqrt(machine epsilon) relative to its diagonal triggers the
 scaled factorization and pivot check. Reran the 897 tests and checked
 12 more fit IDs on a panel with missing cells across the three selection
 criteria. The IDs match 97feb904e exactly.
+
+### Compatibility with the sale validation change
+
+The sale-only entry point retains the separate training and validation
+controls of [Q-S2-1](sweep-crop-kg-step2-20261222.md) from PR 2288.
+The integration keeps the purchase checks in
+`test_gh2016_metrology_provenance.py` and the crop checks in
+`test_gh2210_metrology_sales.py` independent.

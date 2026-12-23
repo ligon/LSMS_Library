@@ -1,15 +1,15 @@
 """Build people_last7days for Togo EHCVM 2018 (individual 7-day activity),
-cloned from the Niger 2018-19 EHCVM template.  SELF-CONTAINED: the
-build/finish helpers are inlined here, so this script does NOT import togo
-or niger.
+cloned from the Niger 2018-19 EHCVM template.  The build/finish helpers are
+inlined here; the one import from togo is the person-id formatter
+household_roster uses (``togo.pid``), so the two cannot drift (GH #2295).
 
 Two source files:
   s04_me_tgo2018.dta — the 7-day employment module (participation dummies).
   s01_me_tgo2018.dta — the individual roster (age for working_age).
 Merged on (grappe, menage, s01q00a) — the same person key household_roster
-uses.  Grain (t, i, pid); pid = s01q00a; `i` is Togo's composite household
-id (grappe + '0' + zero-padded menage; NO 'E_' prefix), matching sample()
-(t='2018').
+uses.  Grain (t, i, pid); pid = the roster's (grappe, menage, s01q00a)
+composite; `i` is Togo's composite household id (grappe + '0' +
+zero-padded menage; NO 'E_' prefix), matching sample() (t='2018').
 
 *** TOGO PATH / WAVE QUIRKS: sources in 2018/Data1/; wave dir 2018; code
 suffix tgo2018; t='2018'; standardized modules (NOT Togo_survey2018_*). ***
@@ -27,6 +27,7 @@ import pandas as pd
 
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
+from togo import pid as roster_pid
 
 
 def i(value):
@@ -63,7 +64,9 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
 
     hh = merged.apply(lambda r: i(pd.Series([r['grappe'], r['menage']],
                                             index=['grappe', 'menage'])), axis=1)
-    pid = merged[pid_col].apply(tools.format_id)
+    # The roster's formatter, not a copy of it: the bare member number this
+    # line used to serve matched no household_roster key (GH #2295).
+    pid = merged[key].apply(roster_pid, axis=1)
 
     age = pd.to_numeric(merged[age_col], errors='coerce')
     if survey_year is not None:

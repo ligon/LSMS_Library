@@ -205,7 +205,7 @@ def _forms(rows, form, crop, pos):
     return state.mask(state.eq("")).fillna(UNKNOWN_CONDITION).array
 
 
-def _provenance(rows, held, candidate, supplied):
+def _provenance(rows, held, candidate, supplied, validate):
     """The #2147 donor rule on sale values (GH #2210, as #2016 for purchases).
 
     A sale whose ``Derivation`` carries a key of a class in
@@ -215,12 +215,23 @@ def _provenance(rows, held, candidate, supplied):
     receives a validation ratio, and it stays in the attached report.  The
     registry and its matching are ``transformations._purchase_gap_donors``,
     called, not copied.  This fit's own classes (:data:`SALE_DONOR_CLASSES`,
-    Q2210-3) are read beside it.  A supplied ``eligible`` replaces the default.
+    Q2210-3) are read beside it.  The two sides are governed separately, as
+    for purchases (ruling Q-S2-1, 2026-12-22): a supplied ``eligible`` replaces
+    the rule for TRAINING only, and ``validate`` (``validate_non_donors``)
+    admits these sales as VALIDATION targets.  The purchase rule's Site Q half
+    is not applied to sales; that question is open.
 
-    Returns the mask the rule removes and the manifest record (``None`` where
-    no sale carries a ``Derivation`` key).  The record counts sales by key:
-    every keyed sale, the non-donor ones, and the keys the registry does not
-    list (those sales train, as the purchase rule's unclassified keys do).
+    Returns the per-row masks the rule removes from training and from
+    validation (all False on the side the caller governs) and the manifest
+    record (``None`` where no sale carries a ``Derivation`` key).  The record
+    counts sales by key: every keyed sale, the non-donor ones, and the keys
+    the registry does not list (those sales train, as the purchase rule's
+    unclassified keys do).  ``applied`` says whether the rule governed
+    training; then ``excluded_from_eligible``, or under a supplied
+    ``eligible`` the ``admitted_by_eligible``.  Validation:
+    ``excluded_from_validation``, or under ``validate`` the
+    ``validation_targets``.  A default call's record is the one it was before
+    the split, so a default fit keeps its fit ID.
     """
     from ..derivations import MULTI_SEP
 
@@ -228,7 +239,8 @@ def _provenance(rows, held, candidate, supplied):
     donor, seen = _purchase_gap_donors(rows, every)
     keyed = ("Derivation" in rows) and rows.Derivation.notna().any()
     if not keyed:
-        return np.zeros(len(rows), dtype=bool), None
+        none = np.zeros(len(rows), dtype=bool)
+        return none, none, None
     col = rows.Derivation.to_numpy(dtype=object, na_value=None)
     keys = [[] if v is None else [p.strip() for p in str(v).split(MULTI_SEP) if p.strip()]
             for v in col]
@@ -264,17 +276,21 @@ def _provenance(rows, held, candidate, supplied):
                   nondonor=int(nondonor.sum()),
                   nondonor_by_key=dict(sorted(excluded.items())),
                   unclassified_by_key=dict(sorted(unclassified.items())))
+    none = np.zeros(len(rows), dtype=bool)
     if supplied is None:
-        record.update(excluded_from_eligible=int((candidate & nondonor).sum()),
-                      excluded_from_validation=int((held & nondonor).sum()))
-        return nondonor, record
-    record.update(admitted_by_eligible=int((candidate & supplied & nondonor).sum()),
-                  validation_targets=int((held & nondonor).sum()))
-    return np.zeros(len(rows), dtype=bool), record
+        record.update(excluded_from_eligible=int((candidate & nondonor).sum()))
+    else:   # the caller's mask governs training; say how many of these it admits
+        record.update(admitted_by_eligible=int((candidate & supplied & nondonor).sum()))
+    if validate:
+        record.update(validation_targets=int((held & nondonor).sum()))
+    else:
+        record.update(excluded_from_validation=int((held & nondonor).sum()))
+    return (nondonor if supplied is None else none,
+            none if validate else nondonor, record)
 
 
 def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
-              scopes, eligible, holdout, groups):
+              scopes, eligible, holdout, groups, validate_non_donors=False):
     """Prepare the sale records, feed the solver, and save the admission decisions."""
     from . import Metrology
 
@@ -308,8 +324,13 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
     candidate = ~held & reported.valid & ~reported.blocked & ~reported.conflict
     supplied = (None if eligible is None
                 else _take(_aligned(eligible, crop.index, "eligible", boolean=True), pos))
-    excluded, provenance = _provenance(rows, held, candidate, supplied)
-    admit = candidate & ~excluded
+    if not isinstance(validate_non_donors, bool):
+        raise TypeError("validate_non_donors must be True or False")
+    # Ruling Q-S2-1 (2026-12-22), as #2016 for purchases: eligible= governs
+    # training only; validate_non_donors= governs validation.
+    untrained, unchecked, provenance = _provenance(rows, held, candidate, supplied,
+                                                   validate_non_donors)
+    admit = candidate & ~untrained
     if supplied is not None:
         admit &= supplied
     admit = pd.Series(admit, index=rows.index)
@@ -342,7 +363,7 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
     prices, conversions, admitted = estimate(records, scopes=scopes)
     evaluation = pd.Series("unknown", index=rows.index)
     evaluation.loc[admitted] = "in_fit"
-    evaluation.loc[held & ~excluded] = "held_out"
+    evaluation.loc[held & ~unchecked] = "held_out"
     targets = requested.drop(columns=["country", "t"]).assign(
         lot=1, group=group, evaluation=evaluation)
 

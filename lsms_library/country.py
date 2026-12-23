@@ -111,6 +111,7 @@ from .null_index_audit import (NullIndexKeyError, NullIndexKeyWarning,
                                _read_strict as _null_index_strict)
 from .quantity_audit import check_quantities
 from .coping import normalise_coping
+from .farm_participation import attach_attrs as _farm_participation_attrs
 from .coordinates import withhold_zero_pairs
 from . import _parcel_operand
 from . import _parallel_waves
@@ -6146,6 +6147,15 @@ class Country:
             # would turn a metadata annotation into an AttributeError on a data
             # call.  Both measured before this landed.
             attach_recall(df, self.name)
+
+            # GH #2211: farm_participation's per-wave Response counts, the Yes/No
+            # disagreements between instruments or visits (ruling 6) and the
+            # reviewed spine counts (ruling 2), in attrs['farm_participation'].
+            # Same placement and reasons as the records above: counts only, no
+            # row or value changes, and read path (this method and the
+            # farm_participation read functions are in _EXCLUDED_CALLABLES).
+            if method_name == 'farm_participation':
+                _farm_participation_attrs(df, self.name, self.file_path)
 
             # Attach the DERIVATIONS summary -- which served rows are
             # constructions rather than survey answers, per registry key
