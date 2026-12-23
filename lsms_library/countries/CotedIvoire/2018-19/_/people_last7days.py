@@ -6,7 +6,9 @@ Two source files (verified to match Niger's EHCVM 2018-19 layout):
   ../Data/Menage/s01_me_CIV2018.dta — the individual roster (age for
                                       working_age).
 Merged on (grappe, menage, s01q00a) — the same person key household_roster
-uses.  Grain (t, i, pid); pid = s01q00a.
+uses.  Grain (t, i, pid); pid = the roster's (grappe, menage, s01q00a)
+composite, built by household_roster's own formatter (``mapping.pid``, GH
+#2295).
 
 EHCVM's 7-day module records only the three participation DUMMIES in an
 ECVMA-comparable form (s04q06 farm, s04q07 own-business, s04q08 wage) and
@@ -22,6 +24,7 @@ niger.py:people_last7days_ehcvm / _finish_people_last7days.
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
+from mapping import pid as roster_pid
 
 
 def _i(grappe, menage):
@@ -52,7 +55,9 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
         s01[key + roster_cols], on=key, how='left')
 
     hh = merged.apply(lambda r: _i(r['grappe'], r['menage']), axis=1)
-    pid = merged[pid_col].apply(format_id)
+    # The roster's formatter, not a copy of it: the bare member number this
+    # line used to serve matched no household_roster key (GH #2295).
+    pid = merged[key].apply(roster_pid, axis=1)
 
     age = pd.to_numeric(merged[age_col], errors='coerce')
     if survey_year is not None:

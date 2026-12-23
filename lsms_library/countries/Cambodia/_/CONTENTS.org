@@ -495,6 +495,21 @@ Q5 records how the parcel was acquired, comes through as =LandAcquisition=, and 
 The released Q5 labels include =BORROWED FOR FREE= (code 9, 93 parcels), which is absent from the published questionnaire's answer list.
 =Tenure= is populated for explicit rented-in or free-borrowing responses.
 
+** =individual_education= describes children living elsewhere, not members (found under GH #2295, 2026-12-22)
+
+*Open defect, not fixed.*  =hh_sec_3.dta= is not the education module.  It is the roster of the head's
+and spouse's children who live OUTSIDE the household: =children_out_of_H__id= is labelled "Id in
+children_out_of_H", and the section asks where each one lives, when they left and what they send home.
+It has its own numbering from 1, so the comment in =2019-20/_/data_info.yml= ("matches the roster PID
+space") is wrong.  All 1,973 served rows are such children.  1,450 of them share a number with a
+member of the household, but only 6 of those agree with the member on both sex and age
+within a year, and 673 are read as the head.  A join of this table to =household_roster= is false.
+
+The members' education is =hh_sec_11.dta= (6,351 lines, =PID=, every one on the roster): =s11q04= ever
+attended, =s11q06= highest level completed (4,898 answers).  The list above calls it "education".
+Its code list is not =s03q04='s, so rewiring needs its own labels in =harmonize_education=.
+The notes on code 9999 below describe =s03q04= and hold for that question only.
+
 ** Code 9999 in education and parcel use (GH #1983, #2069, 2026-12-16)
 
 In the 2019-20 education module, =s03q04= asks for the highest grade

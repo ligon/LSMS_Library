@@ -90,6 +90,8 @@ Data Scheme:
     Distance: int
     Affinity: str
   individual_education:
+    # pid: household_roster's key in every wave; in 2013-14 that is the line
+    # number (hh_c01 = hh_b01), not the longitudinal PID (GH #2295).
     index: (t, i, pid)
     Educational Attainment: str
   subjective_well_being:
