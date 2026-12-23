@@ -72,6 +72,8 @@ MANIFEST = [
     ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta', 'AS02CQ05A', {999: 8}),
     ('Niger', '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta', 'AS02CQ08A', {999: 2}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta', 'as03bq05', {99: 4}),
+    # C/K, 2026-12-22: the sub-parcel order number's 98, a code (one line).
+    ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta', 'as03bq05', {98: 1}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta', 'as03dq04', {99: 1}),
     ('Niger', '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta', 'as03eq08', {999: 41}),
     ('Niger', '2021-22/Data/s16c_me_ner2021.dta', 's16cq16c', {999: 1}),
@@ -306,6 +308,9 @@ def _frame(country, file):
     for d in spec.decisions:
         listed[d.variable] |= {float(c) for c in d.codes}
     rows, expect = [], defaultdict(list)
+    # One column per variable, though a variable may carry two decisions
+    # (Niger as03bq05: 99 and, since C/K on 2026-12-22, 98).
+    variables = sorted({v for v, _ in ruled})
     for var, counts in ruled:
         for code in counts:
             # A neighbour that no decision of the file lists for this variable.
@@ -315,7 +320,7 @@ def _frame(country, file):
                 row = {c: 1.0 for c in cols}
                 row[var] = value
                 rows.append(row)
-                for v, _ in ruled:
+                for v in variables:
                     expect[v].append(na if v == var else False)
     return pd.DataFrame(rows), expect
 

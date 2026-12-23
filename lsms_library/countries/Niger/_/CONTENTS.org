@@ -6310,6 +6310,7 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ05A= | 999 | =plot_inputs.Quantity= | 2014-15 | 8 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ08A= | 999 | =plot_inputs.Quantity_purchased= | 2014-15 | 2 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta= | =as03bq05= | 99 | =cultivation_records.as03bq05= | 2011-12 | 4 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta= | =as03bq05= | 98 (C/K, 2026-12-22) | =cultivation_records.as03bq05= | 2011-12 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta= | =as03dq04= | 99 | =farm_cost_operands.as03dq04= | 2011-12 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta= | =as03eq08= | 999 | =crop_production.cycle_area_native= | 2011-12 | 41 |
 | =2021-22/Data/s16c_me_ner2021.dta= | =s16cq16c= | 999 | =crop_production.Quantity_kg= | 2021-22 | 1 |
@@ -6433,3 +6434,10 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them.
   The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
   decodes them, and they are an exception in GH #2161's residual.
+  [Superseded 2026-12-22 (C/K ruling, after a re-check of each value against
+  its peers and the questionnaire).  =as03bq05= 98 is decoded as missing:
+  the field is a sub-parcel order number (1 on 388 lines, at most 12 lines
+  per household, next value 31), the line is household 6201's only Section 3B
+  line, and the instrument prints 98 as a code elsewhere (AGR P1 pp.6, 12),
+  which this household's Section 1 parcels carry.  The served line keeps its
+  other columns, with =as03bq05= NA, and the maximum becomes 31.]
