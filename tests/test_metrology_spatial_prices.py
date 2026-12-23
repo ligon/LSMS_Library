@@ -158,6 +158,27 @@ def _weighings():
     return food, pd.Series(totals, index=food.index)
 
 
+def test_physical_score_can_use_a_package_without_a_local_price():
+    food = _food([("a", "I", 1, "kg", 1., 10.), ("a", "I", 1, "bag", 2., 60.),
+                  ("b", "I", 2, "bag", 2., 40.)])
+    totals = pd.Series([np.nan, 6., 4.], index=food.index)
+    fit = _fit(food, price=None, penalties=[(None, None), (.3, .6)], folds=2,
+               criterion="physical_quantities", validation_quantities=totals)
+    # Only the first household can anchor a bag. It predicts 6 kg for the
+    # second household's two bags, even with no training purchases in b.
+    choice = _choice(fit)
+    assert choice["reports"] == choice["errors"] == 1
+    for score in choice["scores"]:
+        assert score["mae"] == pytest.approx(np.log(6. / 4.))
+
+    held = pd.Series([False, False, True], index=food.index)
+    refit = _fit(food, price=None, holdout=held)
+    view = refit.measurements("food_acquired", role="acquisition")
+    assert view.iloc[1].price_equivalent == pytest.approx(3.)
+    assert view.iloc[2].price_status == "unsupported"
+    assert pd.isna(view.iloc[2].equivalent_quantity)
+
+
 def test_nested_price_and_quantity_scores_match_independent_refits():
     food, totals = _weighings()
     groups = pd.Series(food.index.get_level_values("i"), index=food.index)
@@ -391,6 +412,22 @@ def test_target_geography_and_external_weights_are_checked():
         _fit(data.assign(region="A"), **options, price_targets=request.assign(region=None))
     with pytest.raises(ValueError, match="exactly one"):
         _fit(data.assign(region="A"), **options, price_targets=request)
+
+
+def test_default_period_uses_labels_across_categorical_dtypes():
+    food = _food([("a", "I", 1, "kg", 1., 4.), ("c", "II", 2, "kg", 1., 6.)])
+    targets = _targets(("b", "I"), ("b", "II"))
+    # Both rows agree even though the stored codes differ and III is unused.
+    categorical = targets.assign(
+        t=pd.Categorical(targets.t, categories=["I", "II", "III"], ordered=True),
+        period=pd.Categorical(targets.period, categories=["II", "I"]))
+    fit = _fit(food, price_targets=categorical)
+    assert fit.fit_id == _fit(food, price_targets=targets).fit_id
+    np.testing.assert_allclose(fit.prices(categorical).price, [4., 6.])
+
+    categorical.loc[0, "period"] = "II"
+    with pytest.raises(ValueError, match="period=t"):
+        _fit(food, price_targets=categorical)
 
 
 def test_periods_within_wave_and_wholly_unobserved_targets():

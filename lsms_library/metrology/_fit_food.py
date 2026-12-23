@@ -274,7 +274,8 @@ def _target_paths(frame, hierarchy, paths, *, joint, default_period):
         raise ValueError("Use lot=1 for price_targets")
     if joint and not frame.stage.isin(["retail", "producer"]).all():
         raise ValueError("Use retail or producer price_targets with sales")
-    if default_period and not frame.t.eq(frame.period).all():
+    # Compare observed labels even when categorical columns have different levels.
+    if default_period and not np.array_equal(frame.t.to_numpy(), frame.period.to_numpy()):
         raise ValueError("Use period=t for price_targets with default periods")
     places = frame[["country", *hierarchy, "market"]].drop_duplicates()
     for country, *path in places.itertuples(index=False, name=None):

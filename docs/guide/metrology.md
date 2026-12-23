@@ -351,10 +351,17 @@ the specified standard unit and missing values elsewhere. A report of
 three baskets weighing six kg needs a value of six. The score compares
 the fitted log kg per basket to `log(6 / 3)`. Only otherwise admissible
 purchase reports qualify. The model uses those weights for selection
-only. It never fills in validation weights from `Quantity_kg`. Reserve
-an outer holdout to assess the final fit, including any price pooling.
-An inferred equivalent stays in `equivalent_quantity` even when it
-predicts weight well.
+only. It never fills in validation weights from `Quantity_kg`.
+
+The physical score can cover more reports than the catalogue. Suppose
+one market identifies a bag as equivalent to 3 kg. In a held-out market
+the model can compare its prediction of 6 kg for two bags with an
+independent weighing. Publishing a price equivalent requires both a
+local price per kg and a price per bag. If either is missing, the
+report's `equivalent_quantity` stays missing. When available, this
+inferred total stays separate from `physical_quantity`. Reserve an
+outer holdout to assess coverage and accuracy of the final fit,
+including any price pooling.
 
 Errors are log prediction minus log observation. With `loss="mae"`
 (default), minimize their mean absolute value. Use `"medae"` for the
