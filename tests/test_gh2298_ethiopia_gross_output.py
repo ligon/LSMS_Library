@@ -401,6 +401,7 @@ def test_the_statuses_and_reasons_partition_the_household_crops(served):
         assert sum(r['household_crops'] for r in rec['by_basis'].values()) == n
         assert rec['not_comparable']['harvest_lines_do_not_match'] == 0
         assert sum(r['household_crops'] for r in rec['by_harvest_condition'].values()) <= n
+        assert not {'cut', 'unthreshed'} & set(rec['by_harvest_condition'])
         assert (rec['household_crops'], rec['not_comparable'],
                 {b: r['household_crops'] for b, r in rec['by_basis'].items()}) == PINNED[shipped][w]
     json.dumps(out.attrs)
@@ -452,7 +453,7 @@ def _pin(crops, reasons, bases):
 #: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
 #: Only ``no_common_unit`` and the bases move with the table.
 PINNED: dict = {
-    False: {W4: _pin(10330, (278, 81, 1116, 0, 0, 160, 1, 1429, 2248), (1123, 3176, 487, 0, 231)),
-            W5: _pin(8241, (343, 69, 1039, 0, 4, 417, 5, 452, 1911), (1371, 1983, 451, 0, 196))},
-    True: {W4: _pin(10330, (278, 81, 1116, 0, 0, 160, 1, 1429, 873), (1123, 3176, 473, 1614, 6)),
-           W5: _pin(8241, (343, 69, 1039, 0, 4, 417, 5, 452, 759), (1371, 1983, 434, 1328, 37))}}
+    False: {W4: _pin(10330, (278, 81, 0, 0, 1116, 160, 1, 1440, 2247), (1123, 3166, 487, 0, 231)),
+            W5: _pin(8241, (343, 69, 0, 4, 1039, 417, 5, 454, 1911), (1370, 1982, 451, 0, 196))},
+    True: {W4: _pin(10330, (278, 81, 0, 0, 1116, 160, 1, 1440, 873), (1123, 3166, 473, 1613, 6)),
+           W5: _pin(8241, (343, 69, 0, 4, 1039, 417, 5, 454, 719), (1370, 1982, 434, 1372, 33))}}

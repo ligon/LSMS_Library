@@ -53,6 +53,8 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
    section 11 does not, and no conversion between conditions is held.
 3. `harvest_kg`'s price-ratio `inferred` rung is not used on either side.
 4. Zero uses against a harvest is a comparison (ratio 0): each use was asked and answered 0.
+   Not for a harvest measured cut or unthreshed, which rule 2 leaves out whatever was used
+   (coordinator, 2026-12-23).
 5. A catch-all unit ("Other (Specify)") is never the same unit as itself.
 6. A shipped factor equal to the unit's stated mass is counted as the stated mass.
 
@@ -60,5 +62,18 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
 
 - Section 11 Q3 (`s11q03a1` / `a2`, "total amount harvested in last 12 months") is a second
   harvest figure at the crop's own grain.  Not served, not used.
-- The older bullet "Gross output: not yet built" in `Ethiopia/_/CONTENTS.org` is superseded by
-  the new section but left as it is, because #2314 edits the lines next to it.
+
+## §7 Measurements
+
+On this branch with development `aa96ade8b` merged, n0022, cold private roots, 2026-12-23.
+
+| | 2018-19 | 2021-22 |
+|---|---|---|
+| household-crops | 10,330 | 8,241 |
+| compared, no table / table | 5,007 / 6,381 | 3,999 / 5,191 |
+| no common unit, no table / table | 2,247 / 873 | 1,911 / 719 |
+| cut or unthreshed | 1,440 | 454 |
+
+- The raw files, recounted without the module's reader, give the same count for every reason
+  that needs no conversion and the same less / equal / more for the one-unit comparisons.
+- #2313 moves only 2021-22 with the table (759 had no common unit before).
