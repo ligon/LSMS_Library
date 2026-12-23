@@ -6688,3 +6688,10 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali
   nothing.  A table with no =country= key is joined to Mali's rows (Ethiopia's matched 0 of
   9,321, with a =ShippedFactorWarning= saying so).
+
+* 2026-12-23 -- babies born in the visit year are 0 (EHCVM waves)
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 51 people in 2018-19 and 16 in 2021-22.  Nobody
+else's age moves.  =people_last7days.working_age= is unchanged: it tests the stated age alone.

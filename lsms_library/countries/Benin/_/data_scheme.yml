@@ -396,8 +396,7 @@ Data Scheme:
     #       section ranges), so these are declared for cross-wave schema parity
     #       with Niger but left NA.
     #   working_age -- member is of working age (Age >= 6, the survey
-    #       threshold); Age from s01 (reported years, else survey_year minus
-    #       birth-year s01q03c).
+    #       threshold); Age as household_roster serves it (mapping.roster_age).
     # units: hours in hours.
     index: (t, i, pid)
     farm_work: bool

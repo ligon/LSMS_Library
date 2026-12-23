@@ -22,8 +22,7 @@
 | `parse_datetime` | `lsms_library/datetime_parse.py` | not used in the script: its fingerprint is scoped to `CALENDAR_TABLES`. The date has one fixed format, and another one raises |
 
 The wave's `mapping.py` is not a prerequisite in the Niger Makefile. Adding it changes the file's reviewed digest, and `plot_features` then loses
-its owned route (20 tests failed). The library does not need it: a stale table's wave parquets are removed before a rebuild. Someone who
-edits `mapping.py` and runs `make` by hand must delete the wave parquet first.
+its owned route (20 tests failed). The library does not need it: a stale table's wave parquets are removed before a rebuild.
 
 ## §4 Measurements
 | 2021-22 | before | after |
