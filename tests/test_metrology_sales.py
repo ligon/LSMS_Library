@@ -261,6 +261,31 @@ def test_other_validation_targets_do_not_count_sale_reports(criterion, matched_p
         assert choice["contrasts"] > 0
 
 
+def test_masking_a_price_removes_a_training_only_buyers_sales_in_both_waves(matched_panel):
+    food, sales = matched_panel
+    food["Derivation"] = pd.Series(pd.NA, index=food.index, dtype="string")
+    food.iloc[0, food.columns.get_loc("Derivation")] = (
+        "Niger::food_acquired::flagged-purchase-local-median")
+    # This buyer has an unusual sale receipt in the second wave.
+    sales.loc[sales.index.get_level_values("i") == "A0", "Value_sold"] *= [1., 500.]
+    options = dict(eligible=pd.Series(True, index=food.index), criterion="masked_prices",
+                   folds=4, gap="constant")
+    grid = [(None, None), (1., .2)]
+    choice = _choice(_joint(food, sales, penalties=grid, **options))
+    assert choice["reports"] == 11
+    assert choice["errors"] == 4
+    keys = food.index.to_frame(index=False)
+    for pair, score in zip(grid, choice["scores"]):
+        errors = []
+        for _, cell in keys[keys.u.eq("kg")].groupby(["v", "t"]):
+            held = pd.Series(keys.i.isin(cell.i).to_numpy(), index=food.index)
+            refit = _joint(food, sales, penalties=[pair], holdout=held, **options)
+            checks = refit.measurements("food_acquired", role="acquisition")
+            errors.append(-np.log(checks.check_ratio.iloc[cell.index]).mean())
+        assert score["mae"] == pytest.approx(np.mean(np.abs(errors)))
+        assert score["medae"] == pytest.approx(np.median(np.abs(errors)))
+
+
 def test_reject_unmatched_or_unsafe_sale_inputs(matched_panel):
     food, sales = matched_panel
     m = _map(sales)

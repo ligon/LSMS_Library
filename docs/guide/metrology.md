@@ -305,6 +305,10 @@ positive number to repeat a penalty at all relevant levels, a sequence
 for separate strengths, or `None` to set an increment to zero. Larger
 penalties pull deviations closer to zero. A single pair fixes the model.
 All packages in a block use the same penalties with separate coefficients.
+If place and time effects are confounded, a positive penalty very close
+to zero may be too small to resolve the split numerically. In that case
+the solver can raise `ArithmeticError`. Increase the small penalties or
+omit the affected deviations.
 
 For free prices, the Frisch–Waugh–Lovell projection removes the observed price indicators
 from both the log outcome and the unit design. With one indicator per
@@ -326,7 +330,7 @@ on where you need predictions.
 | --- | --- |
 | `metric_prices` (default) | Hold out households across rounds. Score one log price error per supported stated-size purchase. |
 | `masked_prices` | Split observed cells with metric purchases into folds. Exclude **all** groups reporting metric purchases in those cells, including their other transactions. Score one prediction per supported cell against the geometric mean of its hidden metric prices. |
-| `unit_contrasts` | Hold out households. Remove the cell mean from the held-out log errors for cells with at least two comparable unit types. Metric sizes count as one type after their offsets. This targets relative unit values. |
+| `unit_contrasts` | Hold out households. Center log errors within a cell among units sharing a scale. At least two unit types are needed. Metric sizes count as one type after their offsets. |
 | `physical_quantities` | Hold out households. Compare the implied total for each measured nonstandard purchase with its independent kg or L total. |
 
 For the last criterion supply `validation_quantities` as a Series with
@@ -350,6 +354,13 @@ regression in place.
 
 `selection` records the zero-based candidate index, reason, actual folds,
 number of scored reports and errors, and scores in candidate order.
+With a single checkable group or price cell, the fit attempts one
+holdout using any remaining training observations. Treat a choice based
+on so little evidence with caution. For unit contrasts, two packages in
+the same connected component can be compared even without a metric
+anchor. Each such component is centered separately. This identifies
+relative values and leaves the absolute kg or litre scale unknown.
+
 The first candidate wins numerical ties and is used if no predictions
 can be scored. The final fit uses all eligible training purchases.
 Place and time increments absent from training contribute zero to a

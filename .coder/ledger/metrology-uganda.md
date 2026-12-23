@@ -21,6 +21,7 @@ research comparison and preserve all public defaults.
 | EPAR Uganda UNPS, Nonstandard Unit Conversion Factors/readme.md and wave READMEs | Regional medians across waves, with a warning on unknown true weights. Rebuild on training households only. |
 | metrology/_hierarchical.py 110–308 and _capeau_dercon.py | HCD FWL estimator and anchor diagnostics. Tests in test_hierarchical_capeau_dercon.py and test_metrology_sales.py. |
 | bench/research/metrology_race.py 30–77 and metrology_sales.py | Paired log scores, whole-group validation and sale restrictions. Tested in tests/test_metrology*. |
+| Uganda/_/CONTENTS.org, GH 2152 and the aggregate-labels skill | Keep the seven UNPS waves fixed as earlier UNHS data become available. Check native and aggregate label counts on the same reports. |
 | slurm_logs/price_sources/Uganda/REPORT.org and analysis.py | Historical matched-cell comparisons. Recheck against current sold units and processing labels. |
 | bench/research/metrology_sales.py 253–317 and transformations.py 9910 | Niger fits a within-region slope on seller cluster means. Reuse the tested weighted median for absolute loss on held-out household outcomes. |
 
@@ -91,3 +92,10 @@ contrasts. The largest prediction difference was below 6e-14.
 The metrology, CD, food IU, median valuation and API discoverability
 selection passed 468 tests. The strict API audit and whitespace checks
 passed. All survey work used a private data root.
+
+At integration, the explicit 2009–10 through 2019–20 UNPS window
+preserved all 316,087 acquisition rows under the aggregate label map.
+The 131 native labels map unambiguously to 89 aggregate labels. All
+ten matched products remain available. The purchase and sale donor
+rules excluded zero of 18,014 candidate purchases and 19,170 candidate
+sales. The three-source comparison reproduced the published tables.
