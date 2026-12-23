@@ -2629,11 +2629,10 @@ So all three numeric columns are in the window on a permanent-crop row.
 crop row's own flag is the post-planting roster's §4 Q15 (=s4q15=): W4 "IS
 THIS CROP A FRUIT TREE CROP?" (answered Yes on 95-99% of coffee, enset,
 chat, gesho, banana, mango, avocado rows -- a permanent/tree flag in
-practice), W5 variable label "IS THIS CROP A Permanent/TREE CROP?".  *No W5
-questionnaire is held*: the W5 window is read from the data alone -- its §11
-carries the same block (=s11q02= "completed production period", =s11q03a1=
-"harvested in last 12 months") and its §4 the same flag; W5's dates are not
-known.  Two alternatives were measured and not used:
+practice), W5 "IS THIS [CROP] A PERMANENT/ TREE CROP?".  The W5 post-harvest
+form asks §9 and §11 the same, for permanent crops harvested "between March 10,
+2021 to March 9, 2022".  /Corrected 2026-12-23: this said no W5 questionnaire is
+held and its dates are not known./  Two alternatives were measured and not used:
 - the WB perennial code list (=PERENNIAL_CROP_CODES=, the =perennial=
   column) disagrees with the flag on whole codes -- §4 rows flagged Yes,
   W4 / W5: Berbere 1/235, 1/153; Garlic 0/213, 0/135; Ginger 0/40, 0/25;
