@@ -6551,6 +6551,32 @@ them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
 =2013Q1=, but both rounds already raise on another Site Q report, so neither
 newly raises (measured at head, node step =a5-h1=).
 
+* 2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)
+
+A second report-only screen on =_/comparable_sets.yml=, beside the sale
+quantity one of 2026-12-20. It names a =crop_production= row whose
+=Value_sold= exceeds its =Value_harvested=, under site
+=sale-value-above-harvest-value= (=SaleValueAboveHarvestValueWarning=, lever
+=LSMS_QUANTITY_STRICT=). No value moves.
+
+*The idiosyncrasy.* The two amounts do not cover the same thing (the
+2026-12-18 entry above). Q12 is what the MAIN buyer paid, since the harvest,
+with no date bound. Q18 is hypothetical: what all the crop harvested since the
+post-planting visit would fetch. So a receipt above the estimate can come
+from earlier stock, another price or quality, or an error in either answer.
+
+Both amounts are in Naira, so unlike or folded sack sizes do not matter, and
+every line with both amounts and a positive harvest is judged:
+
+| t      | judged | above | above twice | not judged: no harvest value or no harvest | no sale value |
+|--------+--------+-------+-------------+--------------------------------------------+---------------|
+| 2011Q1 |  3,535 |   127 |          63 |                                        134 |             8 |
+| 2013Q1 |  3,457 |    83 |          40 |                                         55 |             3 |
+These are GH #2112's own counts. Nine 2011Q1 lines and twelve 2013Q1 lines have both
+amounts on no positive harvest; none of them is above. W3-W5 are not declared: their
+household-crop sales against plot harvests need their own review (GH #843).
+Ledger: =.coder/ledger/comparable-sets-20261223.md=.
+
 * 2026-12-01 -- Default yield area for W1-W3: the moved post-planting area (GH #1701)
 
 Ruling (@ligon, 2026-12-01): the default Nigeria yield for W1-W3 uses the
@@ -7097,29 +7123,3 @@ ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% househol
 puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
-
-* 2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)
-
-A second report-only screen on =_/comparable_sets.yml=, beside the sale
-quantity one of 2026-12-20. It names a =crop_production= row whose
-=Value_sold= exceeds its =Value_harvested=, under site
-=sale-value-above-harvest-value= (=SaleValueAboveHarvestValueWarning=, lever
-=LSMS_QUANTITY_STRICT=). No value moves.
-
-*The idiosyncrasy.* The two amounts do not cover the same thing (the
-2026-12-18 entry above). Q12 is what the MAIN buyer paid, since the harvest,
-with no date bound. Q18 is hypothetical: what all the crop harvested since the
-post-planting visit would fetch. So a receipt above the estimate can come
-from earlier stock, another price or quality, or an error in either answer.
-
-Both amounts are in Naira, so unlike or folded sack sizes do not matter, and
-every line with both amounts and a positive harvest is judged:
-
-| t      | judged | above | above twice | not judged: no harvest value or no harvest | no sale value |
-|--------+--------+-------+-------------+--------------------------------------------+---------------|
-| 2011Q1 |  3,535 |   127 |          63 |                                        134 |             8 |
-| 2013Q1 |  3,457 |    83 |          40 |                                         55 |             3 |
-These are GH #2112's own counts. Nine 2011Q1 lines and twelve 2013Q1 lines have both
-amounts on no positive harvest; none of them is above. W3-W5 are not declared: their
-household-crop sales against plot harvests need their own review (GH #843).
-Ledger: =.coder/ledger/comparable-sets-20261223.md=.
