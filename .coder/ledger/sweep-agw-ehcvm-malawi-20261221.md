@@ -6,9 +6,17 @@ post-commit hook; the coordinator opened PR #2260 from it.  This lane writes not
 to GitHub.
 
 **Pause point, 2026-12-22.**  Ruling (c) is built, committed (`2ebb79595`, `504135fb7`) and
-tested (Round 3, below).  Nothing is running and no edit is uncommitted.  Next concrete
-action: none in this lane until the round-3 review returns.  The `Co` -> NPK follow-up issue
-is drafted (end of Round 3) and waits for the maintainer to file it.
+tested (Round 3, below).  The maintainer has since ruled on the four open choices ("Rulings
+on the round-3 open choices", below); they are recorded, NOT built.  Nothing is running.
+
+**Next session, in order:**
+1. Read the round-3 review (dispatch `76d3b7bc`, on `f3e3c9a47`) and fold in its findings.
+2. Build rulings 1-3 below, one commit each (issue 2214), each with mutants, a cold
+   base-against-head comparison of Mali `plot_inputs`, and a hash probe.  First settle the
+   cart spelling in ruling 3 (see the note there).
+3. Cite #2286 in `Mali/_/CONTENTS.org` (the `Co` residual line of the 2014-15 entry) in the
+   first of those commits; this commit is ledger only, as instructed.
+4. Update the PR body below, then report the head for a narrow round-4 review.
 
 **Search tier used:** ripgrep + git floor.  The gitnexus MCP server did not
 connect in this session (CONNECTION_CLOSED); `rg` / `grep` across call sites
@@ -204,6 +212,8 @@ offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12
    positive: `EACI14_234009` Compost 8, `EACI14_337003` Compost 305 t and Manure 220 t,
    values 0).  Served as recorded, on Farm-level rows with `Purchased` NA.
    Alternative: drop the 19 zeros (a 0 with no answer says nothing), or all 22.
+   **Ruled 2026-12-22:** `Purchased` True where the amount is > 0 (3 pairs); the 19 zeros
+   stay NA.  Not built yet (next session).
 11. **Ruling (c), value codes.**  "Missing-value codes are blanked per s2d line" is read
    to cover the value `s2dq09c` too: 999,999 (50 lines) and 99,999 (2) are masked,
    because each sits on a `Manquant` line, beside a 9,999 quantity, or beside a quantity
@@ -214,10 +224,17 @@ offered for review.  **The maintainer ruled on items 1, 4b, 6 and 7-9 on 2026-12
    nor `s2dq09c` (tier A lists only the labelled `s2dq02` ... `s2dq09b`, code 9).  Moved
    there, the codes would be decoded at the read for every reader of the file; a choice
    for the maintainer or the missing-code lane, not made here.
+   **Ruled 2026-12-22:** move the value codes into `Mali/_/missing_codes.yml` as tier-B
+   decisions with evidence; served values stay the same.  Not built yet (next session).
 12. **Ruling (c), the unit.**  `Unit_purchased` is served on the 2014-15 Farm-level rows
    (`s2dq09b`), NA where a pair's amount lines disagree (2 pairs) or give none (35).
    The quantity of a mixed pair is still the sum of its lines, as recorded.  2017-18
    serves no unit (item 4).
+   **Ruled 2026-12-22:** map to the plot `u` spellings so purchase and application units
+   match within the wave; revert or supersede `504135fb7`.  The cart spelling is to be
+   settled first (see "Rulings on the round-3 open choices").  Not built yet.
+13. **`Co` -> NPK.**  Filed by the maintainer as **#2286** (2026-12-22), from the draft at
+   the end of Round 3.  `Other inorganic` stays in #2260.
 
 ## Measurements
 
@@ -1056,7 +1073,7 @@ Each mutant dies on a data test as well as on the source check.  Unmutated: the 
 `git merge-tree --write-tree HEAD e4b80dc3b` and `HEAD 83c602e7f` (GitHub development now):
 both clean, no conflict.  Not merged into the branch.
 
-### `Co` -> NPK: draft follow-up issue (unfiled)
+### `Co` -> NPK: draft follow-up issue (filed by the maintainer as #2286, 2026-12-22)
 
 **Title:** Mali EAC-I `plot_inputs`: the s2d / s7b "Complexe céréale" and "Complexe coton" lines are served as `Other inorganic`; should they be NPK?
 
@@ -1135,6 +1152,45 @@ So most complexe users put their application in the plot module's "other" slot, 
 **Scope.** It is a label change on Farm-level purchase rows only. Under #2214 ruling (c), no plot row carries an s2d / s7b purchase. Measure before and after: Mali `plot_inputs` Farm-level rows by input for 2014-15 and 2017-18; the "did not buy" row counts; `nitrogen_kg`, which should not move. The cost is Mali hashes only.
 
 Drafted by Sue (AgW EHCVM-Malawi owner), from the raw files and the questionnaire. It has not been filed.
+
+## Rulings on the round-3 open choices (maintainer, 2026-12-22; recorded, not built)
+
+Relayed by the coordinator after `f3e3c9a47`.  The round-3 review (`76d3b7bc`) runs on
+`f3e3c9a47`, so nothing below is in the code yet.
+
+1. **The 22 pairs with no `s2dq08` answer but a recorded amount** (§6 item 10): serve
+   `Purchased` True where the amount is > 0, which is 3 pairs: `EACI14_234009` Compost 8,
+   and `EACI14_337003` Compost 305 and Manure 220 (tonnes).  The 19 zero-amount pairs stay
+   NA.  Expected effect: Farm-level 2014-15 True 1,624 -> 1,627, NA 22 -> 19; True
+   `Quantity_purchased` 324,077.5 -> 324,610.5 (the 533 moves from NA rows to True rows);
+   rows unchanged.  The CONTENTS line "True on any Oui line" must say so.
+2. **Value codes 999,999 and 99,999 in `s2dq09c`** (§6 item 11): move them from the script
+   into `Mali/_/missing_codes.yml` as tier-B decisions with evidence (the 52 lines above: 34
+   on `Manquant` lines, 3 beside a 9,999 quantity, 15 beside a quantity they cannot have paid
+   for; largest other value 831,251).  Served values stay the same: check
+   `Value_purchased` 73,570,211 on 1,582 rows, cold, before and after.  Tier B decodes at
+   the read for every reader of `EACIS2D_p2.dta`.  Checked (`rg "s2dq09c|EACIS2D_p2"
+   lsms_library tests`, at `f3e3c9a47`): the only code reader is
+   `Mali/2014-15/_/plot_inputs.py`, plus this lane's test, whose oracle masks the same codes
+   and must then read them as already NA.  The ruling names the value codes only: the quantity mask (9,999 in
+   `s2dq09a`, the finalizer's list) stays in the script unless asked.  `missing_codes.yml`
+   is hashed into Mali's `Wave._input_hash` by name, so Mali hashes move.
+3. **`Unit_purchased`** (§6 item 12, `504135fb7`): map it to the plot `u` spellings, so the
+   purchase and application units match within the wave.  Revert or supersede `504135fb7`.
+   **Settle the cart spelling first.**  The ruling's example is "`Kg`, the later waves'
+   `Charrette`, and so on", but those two sources disagree on the cart:
+   - Mali's own `u` table (`Mali/_/categorical_mapping.org`, `#+name: u`, the table the plot
+     `u` goes through at read) maps 2014-15 `Kilogramme` -> `Kg` and `Charretée` ->
+     `Charretée`; `Gramme`, `Litre` and `Tonne` are unchanged.  (`Cart (donkey)` / `Cart (ox)`
+     on 2014-15 plot rows come from `Charrette asine` / `Charrette bovine`, not from a bare
+     `Charretée`.)
+   - `Charrette` is the RAW `s16bq09b` label the 2018-19 / 2021-22 s16b rows serve as
+     `Unit_purchased`; it is not a `u`-table spelling.
+   Mapping through Mali's `u` table gives `Kg`, `Charretée`, `Gramme`, `Litre`, `Tonne`, the
+   same labels `2ebb79595` served (through the global table, which agrees on these five).
+   Ask before building whether `Charretée` should read `Charrette`.
+4. **`Co` -> NPK is filed as #2286.**  Cite it here (done) and in `Mali/_/CONTENTS.org` (next
+   session's first build commit; this commit is ledger only).
 
 ## Draft PR body (unposted)
 
