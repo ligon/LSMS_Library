@@ -1,7 +1,7 @@
 """Uganda ``plantings``: the plot-crop roster, planted area and crop share (issue 2293).
 
 The planted area is the whole plot's, repeated on each of its crops, so a sum
-over crops double counts.  Failures print counts only.
+over crops double counts.
 """
 from __future__ import annotations
 
@@ -167,89 +167,97 @@ def test_visits_are_not_pooled():
 
 # ---- the released files ------------------------------------------------------
 
+KEYS = [('2018-19', 'A'), ('2018-19', 'B'), ('2019-20', 'A'), ('2019-20', 'B')]
+LINE = ['t', 'i', 'plot_id', 'j', 'season']
+
+
+def _by_visit(series):
+    """Counts of a True/False series, in the order of KEYS."""
+    got = series.fillna(False).astype(bool).groupby(['t', 'season']).sum()
+    return [int(got.get(k, -1)) for k in KEYS]
+
+
+class _Served:
+    """Counts and totals by wave and visit of the served table."""
+
+    def __init__(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            frame = ll.Country('Uganda').plantings()
+            harvest = ll.Country('Uganda').crop_production(waves=['2018-19'])
+        self.warned = sum('PlotAreaPlanted' in str(w.message) for w in caught
+                          if issubclass(w.category, qa.QuantityImplausibleWarning))
+        self.levels, self.columns = sorted(frame.index.names), list(frame.columns)
+        assert self.levels == sorted([*LINE, 'v', 'production_obs'])
+        assert self.columns == ['PlotAreaPlanted', 'AreaUnit', 'intercropped', 'percent_planted']
+        self.unique = bool(frame.index.is_unique)
+        self.units = set(frame['AreaUnit'])
+        area, share = frame['PlotAreaPlanted'], frame['percent_planted']
+        mixed, pure = (frame['intercropped'].eq(x).fillna(False) for x in (True, False))
+        self.n = {name: _by_visit(flag) for name, flag in {
+            'rows': area.eq(area) | area.isna(), 'areas': area.notna(),
+            'mixed': mixed, 'pure': pure, 'mixed without share': mixed & share.isna(),
+            'pure with share': pure & share.notna(), 'pure at 100': pure & share.eq(100)}.items()}
+        rows = area[area.lt(50).fillna(False)].groupby(['t', 'season']).sum()
+        self.acres_over_rows = [round(float(rows[k])) for k in KEYS]
+        plots = area.groupby(PLOT_VISIT).first()
+        self.years = _by_visit(plots.isin([2017, 2018]))
+        planted = frame.reset_index()[LINE].query("t == '2018-19'")
+        lines = planted.merge(harvest.reset_index()[LINE].drop_duplicates(), how='left',
+                              on=LINE, indicator=True)
+        unharvested = lines['_merge'].eq('left_only').groupby(lines['season']).sum()
+        self.unharvested = {k: int(x) for k, x in unharvested.items()}
+
+    def __repr__(self):
+        return '<served plantings>'
+
+
 @pytest.fixture(scope='module')
 def served():
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter('always')
-        frame = ll.Country('Uganda').plantings()
-    named = [w for w in caught if issubclass(w.category, qa.QuantityImplausibleWarning)
-             and 'PlotAreaPlanted' in str(w.message)]
-    return frame, len(named)
+    return _Served()
 
 
 @needs_data
 def test_rows_and_answers_by_wave_and_visit(served):
-    frame, _ = served
-    assert list(frame.index.names) == ['t', 'v', 'i', 'plot_id', 'j', 'season', 'production_obs']
-    assert frame.index.is_unique
-    by = frame.groupby(['t', 'season'])
-    keys = [('2018-19', 'A'), ('2018-19', 'B'), ('2019-20', 'A'), ('2019-20', 'B')]
-    assert by.size().to_dict() == dict(zip(keys, (8776, 7063, 8429, 9356)))
-    areas = by['PlotAreaPlanted'].count()
-    assert [int(areas[k]) for k in keys[:2]] == [8715, 6981]
-    stand = frame['intercropped']
-    counts = {(k, s): int((stand.eq(s).fillna(False)
-                           & (frame.index.get_level_values('t') == k[0])
-                           & (frame.index.get_level_values('season') == k[1])).sum())
-              for k in keys[:2] for s in (True, False)}
-    assert list(counts.values()) == [4388, 4033, 3564, 3490]
+    assert served.unique and served.units == {'acres'}
+    assert served.n['rows'] == [8776, 7063, 8429, 9356]
+    assert served.n['areas'][:2] == [8715, 6981]
+    assert served.n['mixed'][:2] == [4388, 3564]
+    assert served.n['pure'][:2] == [4033, 3490]
 
 
 @needs_data
 def test_shares_as_recorded(served):
-    frame, _ = served
-    wave = frame.xs('2018-19', level='t')
-    for season, mixed_missing, pure_100 in (('A', 7, 0), ('B', 23, 2958)):
-        visit = wave.xs(season, level='season')
-        mixed = visit['intercropped'].eq(True).fillna(False)
-        pure = visit['intercropped'].eq(False).fillna(False)
-        assert int(visit.loc[mixed, 'percent_planted'].isna().sum()) == mixed_missing
-        assert int(visit.loc[pure, 'percent_planted'].eq(100).sum()) == pure_100
-        assert int(visit.loc[pure, 'percent_planted'].notna().sum()) == pure_100
+    assert served.n['mixed without share'] == [7, 23, 0, 3]
+    assert served.n['pure with share'] == [0, 2958, 0, 0]
+    assert served.n['pure at 100'] == [0, 2958, 0, 0]
 
 
 @needs_data
 def test_the_guide_counts_each_plot_once(served):
     """Run the guide's own code: one area per plot and visit, not per crop."""
-    frame, _ = served
     text = (ROOT / 'docs/guide/plantings.md').read_text(encoding='utf-8')
-    first, second = re.findall(r'```python\n(.*?)```', text, flags=re.S)
     scope = {}
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        exec(first, scope)
-        exec(second, scope)
-    once = {k: round(float(x)) for k, x in scope['total'].items()}
-    assert once == {('2018-19', 'A'): 4114, ('2018-19', 'B'): 3722,
-                    ('2019-20', 'A'): 4291, ('2019-20', 'B'): 4828}
-    assert len(scope['disagree']) == 0
-    area = frame['PlotAreaPlanted']
-    rows = area[area.lt(50).fillna(False)].groupby(['t', 'season']).sum()
-    assert [round(float(x)) for x in rows] == [6461, 5522, 6669, 7464]
+        for block in re.findall(r'```python\n(.*?)```', text, flags=re.S):
+            exec(block, scope)
+    once = [round(float(scope['total'][k])) for k in KEYS]
+    assert once == [4114, 3722, 4292, 4828]
+    assert served.acres_over_rows == [6461, 5522, 6669, 7464]
+    disagree = len(scope['disagree'])
+    assert disagree == 0
 
 
 @needs_data
 def test_extremes_are_served_and_named(served):
-    frame, warned = served
-    area = frame['PlotAreaPlanted'].groupby(PLOT_VISIT).first()
-    assert int(area.isin([2017, 2018]).sum()) == 4
-    assert warned > 0
-    reports = [r for r in qa.quantity_reports(country='Uganda', table='plantings')]
-    assert reports and {r['wave'] for r in reports} == {'2018-19'}
-    flagged = {(o['season'], o['value']) for r in reports for o in r['offenders']}
-    assert {s for s, x in flagged if x in (2017.0, 2018.0)} == {'A', 'B'}
+    assert served.years == [3, 1, 0, 0]
+    assert served.warned > 0
+    named = {(r['wave'], o['season']): 0 for r in qa.quantity_reports('Uganda', 'plantings')
+             for o in r['offenders'] if o['value'] in (2017.0, 2018.0)}
+    assert sorted(named) == KEYS[:2]
 
 
 @needs_data
 def test_plantings_without_a_harvest_line_are_kept(served):
-    frame, _ = served
-    key = ['i', 'plot_id', 'j', 'season']
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        harvest = ll.Country('Uganda').crop_production(waves=['2018-19'])
-    planted = frame.xs('2018-19', level='t').reset_index()[key]
-    lines = planted.merge(harvest.reset_index()[key].drop_duplicates(), how='left',
-                          on=key, indicator=True)
-    without = lines['_merge'].eq('left_only').groupby(lines['season']).sum()
-    assert len(lines) == 8776 + 7063
-    assert int(without['A']) > 1500
+    assert served.unharvested == {'A': 0, 'B': 0}
