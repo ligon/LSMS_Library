@@ -19,9 +19,9 @@ PYTHON_MARKER = (
     "import os\nfrom pathlib import Path\n"
     f"Path(os.environ['RUNNER_TEMP'], '{MARKER}').write_text('candidate')\n"
 )
-STEPS = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["jobs"]["validation"]["steps"]
+STEPS = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["jobs"]["shard"]["steps"]
 ROUTE = next(s["run"] for s in STEPS if s.get("id") == "route")
-VERDICT = STEPS[-1]["run"]
+VERDICT = next(s["run"] for s in STEPS if s.get("id") == "verdict")
 pytestmark = pytest.mark.skipif(
     not Path("/usr/bin/git").exists() or any(shutil.which(x) is None for x in ("bash", "jq", "python3")),
     reason="requires the Linux shell tools used in protected PR CI")
@@ -120,7 +120,7 @@ def test_actual_workflow_verifies_and_reads_only_the_event_base(tmp_path, varian
 
 def test_final_verdict_does_not_import_candidate_python(tmp_path):
     repo, runner, env, *_ = simulate(tmp_path, "bootstrap")
-    env.update(ELIGIBILITY="success", EXACT_ROUTE="success", ROUTE="full",
+    env.update(ELIGIBILITY="success", EXACT_ROUTE="success", ROUTE="full", SHARD="3",
                DOC_DEPENDENCIES="skipped", DOC_RECIPE="skipped")
     env.update({name: "success" for name in (
         "DATA_DEPENDENCIES", "DATA_CREDENTIALS", "DATA_READER",
@@ -130,6 +130,8 @@ def test_final_verdict_does_not_import_candidate_python(tmp_path):
         result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", VERDICT],
                                 cwd=repo, env=env, capture_output=True, text=True, timeout=20)
         assert result.returncode == expected
+        # Written once, by the success; a leg that failed names no route.
+        assert (runner / "output").read_text() == "route_3=full\n"
         assert not (runner / MARKER).exists()
 
 

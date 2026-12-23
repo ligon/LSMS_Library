@@ -1084,13 +1084,10 @@ before it destroys anything.
 =.first()=-ed.  That stopped being true with GH #871 (2026-09-12): the served
 row is ONE observed household row, the most complete in the EA
 (=country.most_complete_row=), ties going to the first in household-id order.
-Coordinates, Region, District and Rural all come from that household.  The
-header comments of the five waves' =data_info.yml= still say "mean() for
-Latitude/Longitude (the cluster centroid), first() for
-Region/District/Rural".  THEY ARE WRONG.  They are left because a comment
-there is a build input: changing it rebuilds every Ethiopia table.  The
-replacement text is in =.coder/ledger/sweep-agw-small-20261222.md=, to go in
-with the next change that rebuilds Ethiopia anyway.
+Coordinates, Region, District and Rural all come from that household.
+/Updated 2026-12-23:/ the header comments of the five waves' =data_info.yml=,
+which had kept the old mean and first() wording, were corrected with the
+2021-22 unit codes (GH #2134).
 
 And do NOT assume the flip is a no-op for Ethiopia.  It is one in W1
 and W4 -- 0 of 333 and 0 of 516 EAs carry more than one distinct
@@ -6441,6 +6438,54 @@ production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
 Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
 record say =not_asked=.
 
+* 2026-12-23 -- =food_away=: meals and drinks away from home (GH #2323)
+
+W2-W5 ask the household, for eight fixed groups (breakfast, lunch, dinner, snacks, dairy
+beverages, vegetables and roasted or boiled items, non-alcoholic drinks, alcoholic drinks),
+whether members consumed any away from home in the past 7 days (Q6), and one amount (Q7).
+The files are =sect5d_hh_w2=, =sect5d_hh_w3=, =sect6b4_hh_w4= and =sect6b4_hh_w5=.
+Contract: =docs/guide/food-away.md=.  Hook: =_/ethiopia_food_away.py=.
+
+*The idiosyncrasy: the amount includes free meals, in every wave.*  Q7 reads "How much did
+you or other household members pay, in total in the last 7 days for [MEAL/DRINK]?  If free,
+please estimate what it would have cost if you had to pay." (household forms: W2 p. 21, W3
+p. 30, W4 p. 38, W5 sheet =Sect6B-Food_shared_away=).  Payments and estimates cannot be
+separated, so the column is =Value=, not =Expenditure=.  The W4 and W5 variable labels drop
+the "If free" sentence; do not read the meaning off the labels.
+
+- *W1 does not ask.*  Section 5B of 2011-12 (household form pp. 23-24, manual PDF pp. 36-38)
+  is food-group frequency and food shared with people outside the household.  No block, no
+  rows: not a zero.
+- The statements above that Q4 is "the only monetary field" are about sections 5A and 6A.
+  Q7 here is a second food amount, in another section.
+- Overlap with section 5A / 6A is possible: it says to include food "eaten separately by
+  individual household members", and no form excludes food eaten away.  Nothing adds the two.
+- The four files are complete grids, 8 lines per household of the household cover, 175,560
+  lines, all served:
+
+| wave    |  lines |   Yes |     No | blank | Yes, amount 0 |
+|---------+--------+-------+--------+-------+---------------|
+| 2013-14 | 42,096 | 8,988 | 32,940 |   168 |             6 |
+| 2015-16 | 39,632 | 7,885 | 31,747 |     0 |             0 |
+| 2018-19 | 54,160 | 7,001 | 46,513 |   646 |           336 |
+| 2021-22 | 39,672 | 6,352 | 33,167 |   153 |           238 |
+
+- An amount is present on every Yes and on no other line.  The W3 and W5 manuals say to get
+  an estimate "rather than writing in '0'", so the 580 zeros are doubtful; served as recorded.
+- W2 and W3 cut the item text at 16 characters, and one W3 household has it blank.  Items
+  are read from the item id.  The forms print A-H; W4 and W5 store 1-8.
+- No nonresponse code is labelled or stands out (97, 98 and 99 occur 17 times in all), so
+  =_/missing_codes.yml= has no entry for these files.
+- The W5 file lists up to four consumers per line (=s6bq07b_1= to =_4=), Q8 on the form.
+  Not served; the amount is the household's.
+- Respondent (BIDs, all four waves): the person responsible for food purchases and preparation.
+- The held W4 household form has a text layer that =pypdf= reads (p. 38 is quoted above).  The
+  2026-12-11 entry on =food_expenditures(basis='total')= says "no text could be extracted from
+  the held ESS4 household questionnaire PDF".  Its 6A pages (pp. 34-36) can be read the same
+  way, so the 2018-19 coverage record can now be checked against the form.
+- =numeraire= dates =Value= by the served =interview_date=, so W5 has the limits recorded
+  above for that table.
+
 * 2026-12-21 -- The crop code, served (GH #2133)
 
 Ruling A3 (2026-12-21): an optional native crop-code column on
@@ -6466,8 +6511,9 @@ Declared optional in =_/data_scheme.yml= and canonically in
 =transformations.SHIPPED_FACTOR_JOIN_LEVELS=.
 
 *What the table does.*  =crop_conversion_factors()= now keys on
-=(t, j, crop_code, u)= (4,119 rows; 4,086 under the label key) and drops
-nothing.  Measured cold against base =8034b77db=, with
+=(t, j, crop_code, u)= (4,119 rows; 4,086 under the label key; 4,157 and 4,124
+since 2026-12-23, when four 2021-22 unit names took their code's factor, GH
+#2134) and drops nothing.  Measured cold against base =8034b77db=, with
 =harvest_kg_factors(cp, shipped_factors=crop_conversion_factors())=:
 - 1,813 positive harvests gain a shipped factor: 503 / 650 / 321 / 339 by wave
   (W2-W5), all kale (1,784) or spinach (29) on the Esir units, 14,227.82 kg.
