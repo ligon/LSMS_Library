@@ -42,7 +42,6 @@ out here (maintainer, 2026-12-22; ledger
   The 11 served sales the rule does not reach (9 above their harvest, 2 with
   no positive short-rains harvest of the crop) are served as recorded and
   named in the build report.
-
 - ``season_year`` (GH #2284, ruling 2026-12-23): on short-rains rows (4B and
   5B) of rounds 1-4, the year the household recorded, as in ``plot_features``;
   NA on every other row (``tanzania_nps_plots.season_years``).
