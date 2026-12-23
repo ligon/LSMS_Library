@@ -27,6 +27,13 @@ Only a decimal row count and a 12-digit hex digest are read from the child,
 and only from a line that matches windows_build_check.py's RESULT format in
 full, exactly once per pinned table.
 
+--public-shard-receipt (ledger ci-split-validation) publishes one more thing:
+which checked-in test files this shard of the PR suite ran, and how many tests
+that was out of the whole collection.  File names are published only when the
+tested commit holds them; everything else is an integer or a SHA.  It also
+goes to the step output ``receipt_K`` for the gate job.  A child that
+succeeds without a valid receipt is a failure.
+
 The separate --private-uganda-windows-pins mode never accepts caller-owned
 child argv or the public EXPECT value. It runs only the reviewed Windows
 child for the fixed Uganda pair and handles only row counts and match flags.
@@ -67,6 +74,10 @@ _PIN_DIGEST = re.compile(r"[0-9a-f]{12}")
 _PIN_RESULT = re.compile(r"RESULT (?P<spec>\S{1,129}) rows=(?P<rows>[0-9]{1,9}) cols=[0-9]{1,6} "
                          r"waves=[0-9]{1,4} digest=(?P<digest>[0-9a-f]{12}) \([0-9]{1,7}s\)")
 _MAX_PINS = 16
+# Shard receipt written by scripts/pr_data_shards.py.
+_MAX_RECEIPT_BYTES = 256 * 1024
+_RECEIPT_COUNTS = ("shard", "shards", "tests", "executed", "all_files", "all_tests")
+_RUNNER_FILES = ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE", "GITHUB_STEP_SUMMARY")
 _MAX_PIN_LINE = 4096
 _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
 # Later Uganda default-label generation. Existing workflow EXPECT stays
@@ -329,6 +340,50 @@ def _junit_failure_report(path: Path, root: Path, revision: str | None):
     return locations, unmapped, details
 
 
+def _shard_receipt(path: Path, root: Path, revision: str | None, counts) -> dict | None:
+    """The child's receipt, rebuilt from validated values only, or None.
+
+    ``executed`` must equal the wrapper's own count of JUnit test cases, so a
+    receipt cannot claim tests the JUnit file does not show.
+    """
+    try:
+        if revision is None or path.is_symlink() or path.stat().st_size > _MAX_RECEIPT_BYTES:
+            return None
+        record = json.loads(path.read_text(encoding="ascii"))
+        if set(record) != {*_RECEIPT_COUNTS, "files", "all_names"}:
+            return None
+        if any(type(record[key]) is not int or not 0 <= record[key] < 10**7
+               for key in _RECEIPT_COUNTS):
+            return None
+        files = record["files"]
+        if (type(files) is not list or any(type(name) is not str for name in files)
+                or files != sorted(set(files)) or type(record["all_names"]) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", record["all_names"])):
+            return None
+        tree = _git(root, "ls-tree", "-r", "-z", "--name-only", revision, "--", "tests")
+        committed = set((tree or b"").decode("utf-8", errors="replace").split("\0"))
+        if any(len(name) > 240 or not _PUBLIC_TEST_PATH.fullmatch(name) or name not in committed
+               for name in files):
+            return None
+        if counts is None or counts["tests"] != record["executed"]:
+            return None
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+        return None
+    return {"merge": revision, **{key: record[key] for key in _RECEIPT_COUNTS},
+            "all_names": record["all_names"], "files": files}
+
+
+def _publish_receipt(receipt: dict) -> list[str]:
+    """Hand the receipt to the gate job and describe it in the public log."""
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="ascii") as stream:
+            stream.write(f"receipt_{receipt['shard']}={json.dumps(receipt, separators=(',', ':'))}\n")
+    return [f"shard {receipt['shard']}/{receipt['shards']} files={len(receipt['files'])} "
+            f"tests={receipt['tests']} executed={receipt['executed']} of the full collection "
+            f"files={receipt['all_files']} tests={receipt['all_tests']}",
+            *(f"shard file {name}" for name in receipt["files"])]
+
+
 def _expected_pins(text: str) -> dict[str, tuple[int, str]] | None:
     """Parse EXPECT strictly; anything unexpected means no pin output at all."""
     pins: dict[str, tuple[int, str]] = {}
@@ -473,6 +528,8 @@ def main(argv: list[str] | None = None) -> int:
     wants_junit = False
     wants_locations = False
     diagnostics = None
+    wants_receipt = False
+    receipt = None
     wants_pins = False
     pins = None
     wants_private_windows = False
@@ -483,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument("--stage", required=True, choices=_STAGES)
         parser.add_argument("--junit", metavar="FILENAME")
         parser.add_argument("--public-test-failures", action="store_true")
+        parser.add_argument("--public-shard-receipt", action="store_true")
         pin_mode = parser.add_mutually_exclusive_group()
         pin_mode.add_argument("--public-pins", action="store_true")
         pin_mode.add_argument(_PRIVATE_WINDOWS_FLAG, action="store_true")
@@ -494,7 +552,8 @@ def main(argv: list[str] | None = None) -> int:
             command = command[1:]
         wants_private_windows = args.private_uganda_windows_pins
         if wants_private_windows:
-            if stage != _PIN_STAGE or command or args.junit is not None or args.public_test_failures:
+            if stage != _PIN_STAGE or command or args.junit is not None or args.public_test_failures \
+                    or args.public_shard_receipt:
                 raise ValueError("private Windows mode owns a fixed command and report")
             status, private_windows = _run_private_windows()
             return _report_private_windows(stage, status, private_windows)
@@ -507,6 +566,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.public_pins and stage != _PIN_STAGE:
             raise ValueError("public pins belong to the Windows script build")
         wants_pins = args.public_pins
+        if args.public_shard_receipt and (stage != "data-tests" or not wants_junit):
+            raise ValueError("a shard receipt belongs to the data tests and requires JUnit")
+        wants_receipt = args.public_shard_receipt
+        if any("{receipt}" in arg for arg in command) != wants_receipt:
+            raise ValueError("receipt placeholder and --public-shard-receipt go together")
         if wants_junit and (Path(args.junit).name != args.junit
                             or args.junit in ("", ".", "..")
                             or "/" in args.junit or "\\" in args.junit):
@@ -514,7 +578,7 @@ def main(argv: list[str] | None = None) -> int:
         if not wants_junit and any("{junit}" in arg for arg in command):
             raise ValueError("JUnit placeholder requires --junit")
         source_root = Path(__file__).resolve().parents[1]
-        source_head = _source_head(source_root) if wants_locations else None
+        source_head = _source_head(source_root) if wants_locations or wants_receipt else None
         # One private directory contains both streams and optional XML. Never
         # forward child output, even on startup/parse/cleanup failures (§4).
         with tempfile.TemporaryDirectory(prefix="lsms-private-ci-") as private:
@@ -524,11 +588,17 @@ def main(argv: list[str] | None = None) -> int:
             junit = private_dir / args.junit if wants_junit else None
             if junit is not None:
                 command = [arg.replace("{junit}", str(junit)) for arg in command]
+            child_env = None
+            if wants_receipt:
+                command = [arg.replace("{receipt}", str(private_dir / "receipt.json")) for arg in command]
+                # This job has step outputs that the gate publishes. Test code
+                # must not reach them, so the child gets no runner files.
+                child_env = {k: v for k, v in os.environ.items() if k not in _RUNNER_FILES}
             with (private_dir / "output.log").open("xb") as output:
                 if os.name == "posix":
                     os.fchmod(output.fileno(), 0o600)
                 result = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT,
-                                        stdin=subprocess.DEVNULL, check=False)
+                                        stdin=subprocess.DEVNULL, check=False, env=child_env)
             status = _exit_status(result.returncode)
             if wants_pins:
                 pins = _pin_results(private_dir / "output.log", os.environ.get("EXPECT", ""))
@@ -538,6 +608,8 @@ def main(argv: list[str] | None = None) -> int:
                 counts = _junit_counts(junit)
                 if wants_locations:
                     diagnostics = _junit_failure_report(junit, source_root, source_head)
+            if wants_receipt:
+                receipt = _shard_receipt(private_dir / "receipt.json", source_root, source_head, counts)
     except KeyboardInterrupt:
         status = 130
     except Exception:
@@ -562,7 +634,16 @@ def main(argv: list[str] | None = None) -> int:
                 summary.append(f"junit {outcome} {path}::{function} line={line or '?'} "
                                f"exception={exception or '?'} count={count}")
         summary.append("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
-    print("\n".join(summary))
+    shard_lines = []
+    if wants_receipt:
+        try:
+            shard_lines = ["shard receipt unavailable"] if receipt is None else _publish_receipt(receipt)
+        except OSError:
+            receipt, shard_lines = None, ["shard receipt unavailable"]
+        if receipt is None and status == 0:
+            status = 1
+            summary[0] = f"private-ci-check stage={stage} exit={status}"
+    print("\n".join(summary + shard_lines))
     if (wants_locations and stage == "data-tests" and status != 0
             and os.environ.get("GITHUB_ACTIONS") == "true"):
         # The check metadata gets exactly the existing public lines, not child
