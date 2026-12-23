@@ -374,6 +374,7 @@ def test_the_file_is_not_a_build_input():
 
 _ENTRY_POINTS = (
     "lsms_library.comparable_sets.audit_comparable_sets",
+    "lsms_library.comparable_sets.screen_comparable_sets",
     "lsms_library.comparable_sets.comparable_set_coverage",
     "lsms_library.comparable_sets.unmatched_declarations",
     "lsms_library.comparable_sets.comparable_sets",

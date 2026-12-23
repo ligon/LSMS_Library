@@ -306,6 +306,7 @@ _EXCLUDED_CALLABLES = frozenset({
     # The same argument; reached only through `check_quantities`.  Its YAML is
     # a `.yml` beside population.yml, which no hash reads.
     "lsms_library.comparable_sets.audit_comparable_sets",
+    "lsms_library.comparable_sets.screen_comparable_sets",
     "lsms_library.comparable_sets.comparable_set_coverage",
     "lsms_library.comparable_sets.unmatched_declarations",
     "lsms_library.comparable_sets.comparable_sets",

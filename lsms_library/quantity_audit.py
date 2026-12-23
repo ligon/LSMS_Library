@@ -2481,24 +2481,11 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
     # Ruling A5: a part above its whole (sold above harvested, purchased above
-    # used), on the pairs a country declares comparable.  A guard per kind, so
-    # one that cannot run does not silence another; a refused
-    # comparable_sets.yml is a configuration error and fails the read rather
-    # than "could not run".
-    from .comparable_sets import KINDS, ComparableSetError, audit_comparable_sets
-    for kind in KINDS.values():
-        if kind.table != str(table):
-            continue
-        try:
-            reports.extend(audit_comparable_sets(df, country=country, table=table,
-                                                 kind=kind.site))
-        except ComparableSetError:
-            raise
-        except Exception as exc:                               # noqa: BLE001
-            warnings.warn(
-                f"{country}/{table}: {kind.site} screen could not run "
-                f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
-                f"but {kind.unrun}.", kind.warning, stacklevel=2)
+    # used), on the pairs a country declares comparable.  It guards each kind
+    # itself; what it raises is a refused comparable_sets.yml, a configuration
+    # error that fails the read rather than "could not run".
+    from .comparable_sets import screen_comparable_sets
+    reports.extend(screen_comparable_sets(df, country=country, table=table))
     for report in reports:
         _record_quantity_report(report)
     return df

@@ -120,8 +120,8 @@ Adding a kind
 A kind is one :class:`Kind`: a table, its part and whole columns, its item and
 row axes, and its unit, condition and value columns, each of which may be
 absent.  It also needs a site constant and a warning subclass in
-``quantity_audit``.  ``check_quantities`` runs each kind of a table in its own
-guard, so one that cannot run does not silence another.
+``quantity_audit``.  :func:`screen_comparable_sets` runs each kind of a table in
+its own guard, so one that cannot run does not silence another.
 
 Cache
 -----
@@ -150,7 +150,7 @@ from .paths import countries_root
 __all__ = [
     "REGISTRY_FILE", "KINDS", "BUCKETS", "TOLERANCE", "Kind", "ComparableSet",
     "ComparableSetError", "comparable_sets", "audit_comparable_sets",
-    "comparable_set_coverage", "unmatched_declarations",
+    "screen_comparable_sets", "comparable_set_coverage", "unmatched_declarations",
 ]
 
 #: The per-country file, under ``countries/<C>/_/``.
@@ -912,6 +912,30 @@ def audit_comparable_sets(df: Any, *, country: str, table: str,
                 "counts": counts,
                 "offenders": offenders,
             })
+    return reports
+
+
+def screen_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[str, Any]]:
+    """Every kind's reports for *table*, each kind in its own guard.
+
+    What ``quantity_audit.check_quantities`` calls.  A kind that cannot run
+    warns under its own class and leaves the other kinds' reports standing.  A
+    refused ``comparable_sets.yml`` (:class:`ComparableSetError`) is raised.
+    """
+    reports: list[dict[str, Any]] = []
+    for kind in KINDS.values():
+        if kind.table != str(table):
+            continue
+        try:
+            reports.extend(audit_comparable_sets(df, country=country, table=table,
+                                                 kind=kind.site))
+        except ComparableSetError:
+            raise
+        except Exception as exc:                                   # noqa: BLE001
+            warnings.warn(
+                f"{country}/{table}: {kind.site} screen could not run "
+                f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+                f"but {kind.unrun}.", kind.warning, stacklevel=3)
     return reports
 
 
