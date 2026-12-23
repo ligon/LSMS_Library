@@ -7256,7 +7256,9 @@ pass nothing.
 *What an all-missing seed row means.*  A =Seed= row with =Quantity=,
 =Purchased=, =Quantity_purchased= and =Improved= all NA and =u= = =Unknown= is a
 W1-W3 line whose household said it used seed on the plot and recorded no
-amount, unit, purchase answer or variety.  No other row is served that way.
+amount, purchase answer or variety, and no unit, except two lines that hold
+an unlabelled unit code with no amount (household 60026, 2012Q3, below).  No
+other row is served that way.
 39 such rows, all of them rows the 2026-12-22 entry above had dropped: 2010Q3
 35, 2012Q3 4, none later; 29 of the 39 say the seed was left over
 (=s11eq4= = 1).  =plot_inputs= goes from 92,839 to 92,878 rows.  Every other

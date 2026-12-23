@@ -1519,6 +1519,9 @@ keep-first dedup before that drop).
     plot_inputs`, 5 passed.
   - Unit tier, credentials hidden as above (`out/mcd-ut2`, n0092, `-n 10`):
     22,290 passed, 7,113 skipped, 4 xfailed, 0 failed.
+  - The four new test files with data and `-rs` (`out/mcd-new4`, at
+    `5109afb1a`, cold root, deleted): 18 passed, 0 skipped -- so no runtime
+    skip for the CI-split manifest to declare.
   - The mutants were run at `a0a10f373`; the merge touches neither
     `nigeria.py`, `plot_inputs.py` nor the test files they ran against.
     None of them fails `test_without_the_question_a_line_with_nothing_else_stays_hollow`,
@@ -1649,7 +1652,13 @@ built.
 W1-W3 lines (2010Q3 35, 2012Q3 4; review 97cc294b counted 37, with 2 in
 2012Q3) say seed was used and record no quantity, unit or purchase answer.
 They are served as "seed used, amount unknown": `u` = `Unknown`, everything
-else NA (`Purchased` NA unless `s11eq14` answers).  `seed_rows_for_wave`
+else NA (`Purchased` NA unless `s11eq14` answers).  The two the review did not
+count are household 60026's plots 1 and 2 (2012Q3, cassava): each holds a
+leftover-seed unit code, `s11eq6b` 60 and 40, which the variable's value
+labels do not hold, and no quantity.  The review read the code as an answer;
+the build reads a unit only beside its quantity.  So these two are outside the
+ruling's literal "no quantity, unit or purchase answer"; 60 and 40 may be
+quantities keyed into the unit column (a possibility, not a finding).  `seed_rows_for_wave`
 carries `s11eq3` in a private marker that `assemble_plot_inputs` counts as
 payload, and nothing else rescues an empty line.  The canonical consumer rule
 counts 39 more unknown-unit rows.  `Feature('plot_inputs')` serves them too.
@@ -1745,10 +1754,17 @@ new test files with the census tests: 158 passed.  None failed.  One mutant per 
 **Merges.**  Development `ae2415eb1` (#2317, the CI split) is merged.  The
 four new test files skip only through the `requires_s3` mark and build their
 own tables, so `.github/pr_data_shards.json` needs no entry for them.  Clean
-against 108 other refs, among them #2331, #2333 and the infant-ages branch.  Four that
-conflict (`ehcvm-b-20261220`, `followups-20261219`,
-`review-followups-20261219`, `framework-20261220`) conflict with development
-in the same files.
+against 111 other refs, among them #2331, #2333, the infant-ages branch and
+the #2300 fix (`sweep/build-keys-20261223`).  Five that conflict
+(`ehcvm-b-20261220`, `followups-20261219`, `review-followups-20261219`,
+`framework-20261220`, `merge-queue-20261221`) conflict with development in
+the same files.  **One conflict is this branch's own:
+`sweep/nigeria-nonfood-recall-20261223`, in `country.py`'s pinned sha256 of
+the four Nigeria wave `nonfood_expenditures.py` scripts.**  Both branches
+edit those scripts (here E's `../Data/` reads), which merge without
+conflict, so whichever lands second sets the four digests to the merged
+scripts' `sha256sum` and runs the #1288 structural-empty and #2326 tests and
+a cold Nigeria `nonfood_expenditures` (ledger §7).
 #2307 (not merged) changes Niger roster ages; this branch pins no roster
 age.  `tests/fixtures/uganda_baseline.json`: this branch moves the three
 `food_acquired` entries (ruling A); #2331 and the infant-ages branch re-pin
@@ -2510,8 +2526,15 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   Merge-tree in the scratch bare clone (`mt_fu.sh`).  Steps on n0175 and
   n0092 only: `mcd-sd` (cold pair, one L1 shared by both arms, peak about
   1.3 GB), `mcd-pop`, `mcd-dup`, `mcd-hp3`, `mcd-hp4`, `mcd-sv` (3.8 GB root),
-  `mcd-sv2`, `mcd-ut`, `mcd-re1288`; every private root deleted at step end
-  by the step itself.
+  `mcd-sv2`, `mcd-ut`, `mcd-re1288`, and after the `ae2415eb1` merge
+  `mcd-png`, `mcd-pug` (cold pairs, one L1 per pair, deleted), `mcd-dt` (4.5
+  GB root), `mcd-ut2`, `mcd-hp5`, `mcd-cx`, `mcd-p3739`, `mcd-p6b`,
+  `mcd-new4`; every private root deleted at step end by the step itself.  Two
+  steps (`mcd-ugd`, the first `mcd-dt`) were cancelled at 0:13 when the
+  coordinator asked for the `ae2415eb1` merge; neither had created a root.
+  Every step clone of this round (`work/mcd-*`, `mpl/mcd-*`) was removed by
+  explicit path on n0175 and n0092; none is left but the last step's, removed
+  after it.
 - Not edited (shared files): CLAUDE.md and AGENTS.md line 634 still list tier B
   as "(Burkina Faso, Mali, Niger)"; CotedIvoire was already curated at base, and
   this branch brings the curated countries to 20 (16 new, Serbia the last).  `docs/guide/missing-codes.md` names no
