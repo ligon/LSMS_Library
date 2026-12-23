@@ -22,16 +22,17 @@ GitHub and no PR is open.  The gitnexus MCP server did not connect
 | I: Nigeria asset ages | `bc31cd4ec`, pin `f3923b18a` | built; mutants 5 and 6 failed; cold: `assets` 432,659 rows both sides, `Age` 21 to NA and 6 to another unit's age; served pin passes |
 | N (#2273): seed `Purchased` | `5f5f71fa3` | built; cold: `Purchased` changes on 24,277 rows (74 False -> True, 24,203 False -> NA); 3,781 hollow seed rows leave `plot_inputs` (96,620 -> 92,839) |
 | D: refused harvest totals, `rows: 0` | `008dd20c8`, moved in `baed65e8a` | built; mutants 1 and 1 + 1 failed; cold: Benin 23 of 23 tables equal, Cote d'Ivoire 22 of 22 equal; the served attrs checked by `test_served_table_names_the_deletion` (passed) |
-| E: Nigeria non-food `../Data/` | `a23d906c8` | built; mutant 7 failed; cold: frame-equal apart from B's row |
+| E: Nigeria non-food `../Data/` | `a23d906c8` | built; mutant 7 failed; cold: `assert_frame_equal(base, head)` passes once B's row is dropped (`out/mcd-fin`) |
 | J (a): grappe 2's petrol | `af22d35af` | built; cold: `community_prices` 130,457 rows both sides, 1 Quantity 999 -> NA (grappe 2's petrol) |
 | J (b): unit repair | `dd37858dc` | issue drafted in §8, not filed |
 | C/K: Niger 3 decodes, Ethiopia hours 98 served | `9e28ba4d5`, `c836814ae`, `6f68d76fc`, `64903ca77` | built; mutants 2-3 failed each; cold: Ethiopia `people_last7days` only (14 cells back at 98, the work dummies NA -> True on them, 118,233 rows), 24 of 25 tables equal; Niger `cultivation_records` 768 rows, 1 `as03bq05` 98 -> NA; `plot_inputs` loses household 15312's 998-cart line (97,346 -> 97,345); `assets` 1 `Age` 98 -> NA; with J (a), 21 of 25 Niger tables equal |
-| #2260 review notes 2 and 3 (Mali) | `c01e381ce` | evidence text and the census test's selection; mutant 1 failed; cold: Mali 26 of 26 tables equal |
+| #2260 review notes 2 and 3 (Mali) | `c01e381ce`, `b9f57030b` | evidence text and the census test's selection; mutant 1 failed; cold: Mali 26 of 26 tables equal (at `c01e381ce`; `b9f57030b` rewords text only) |
 
 Decisions: 164 (the loader).  Cache: every table of Benin, Cote d'Ivoire,
 Ethiopia, Mali, Niger, Nigeria and Uganda re-warms (174 of 563, 846 of 2,346
-waves; btf and fwimp 0).  Tests at `baed65e8a` (`out/mcd-wide`, two batches, 74 files): 2,415 passed, 167 skipped, 4 xfailed; and 783 passed, 1 skipped; none failed.  Merge-tree: clean against
-development and 75 refs.  Details: §7, "Follow-up, 2026-12-22 and 23".
+waves; btf and fwimp 0).  Tests: at `baed65e8a` (`out/mcd-wide`, 74 files) 2,415 passed, 167 skipped, 4 xfailed, and 783 passed, 1 skipped; at `b9f57030b` (`out/mcd-fin`) development's 50 changed test files 819 + 675 passed, 1 skipped, and 158 passed on a local merge with `23ac02291`; none failed.  Merge-tree: clean against
+development `23ac02291` and 90 refs (4 conflict as development does; 1 is
+already in development).  Details: §7, "Follow-up, 2026-12-22 and 23".
 
 ## Status at the pause point (2026-12-22, follow-up branch head `af22d35af`; superseded by the block above)
 
@@ -1285,8 +1286,16 @@ Commits after `017c448ee`: `3abb984c7` (merge `ff07199b9`), `9e28ba4d5`,
   in 4 other files).  `baed65e8a` moves the Niger note before the item it
   supersedes and the D entries after the entries they qualify; `git merge-file`
   against each branch: no conflict.  At `baed65e8a`: clean against development
-  `23ac02291` and 75 refs; the 5 that conflict do so with development in the
-  same files; `sweep/uganda-u15-20261220` is already in development.
+  `23ac02291` and 75 refs.  At `b02f30d67` (`mt_fu6.txt`, more PR heads
+  fetched): clean against development `23ac02291` and 90 refs; 5 conflict.
+  Four of them (`ehcvm-b-20261220`, `followups-20261219`,
+  `review-followups-20261219`, `framework-20261220`) conflict with development
+  in the same files and in no file only this branch touches.  The fifth,
+  `sweep/uganda-u15-20261220`, is already in development `23ac02291`; it
+  conflicts with this head only in files this branch does not touch
+  (`Uganda/_/CONTENTS.org`, `transformations.py`), because the head holds
+  `1ab8d3a92`, not `23ac02291`.  `b9f57030b` (Mali text) and this ledger
+  change nothing merge-tree sees.
 - **Cold, base development `1ab8d3a92` against head `c01e381ce`**
   (`scripts-mcd/pair.sh`, `out/mcd-pa2`, `out/mcd-pb2`; every table of each
   country built from L1 in a private root per arm, then `compare.py`;
@@ -1315,14 +1324,41 @@ Commits after `017c448ee`: `3abb984c7` (merge `ff07199b9`), `9e28ba4d5`,
   xfailed, 0 failed.  Batch e (30 files: the round-2 Ethiopia list, the C/K,
   D, #2214, #1235 files and the EHCVM wave suites): 783 passed, 1 skipped
   (Ethiopia `interview_date` not cached), 0 failed.
+- **After the advisor's review** (`out/mcd-fin`, at `b9f57030b`, n0092):
+  - `b9f57030b` rewords the Mali 999,999 text: `c01e381ce` had called
+    999,999 FCFA for 10 kg of manure (100,000 FCFA/kg) and for 150 kg of urea
+    (6,667) "merely high"; the weak cases are the NPK (1,429) and other-organic
+    (909) lines.  Census, review_fixes and #2214 tests: 147 passed.
+  - E: `assert_frame_equal` on the cold `nonfood_expenditures` frames
+    (`out/mcd-pa2/frames`), head with the one B row (260004, 2010Q3, Water,
+    999) dropped against base: equal (464,929 rows).
+  - The 50 test files development added or changed between `ff07199b9` and
+    `1ab8d3a92` that the wide lists did not hold (`scripts-mcd/dev_a.txt`, 26
+    on the countries this branch moves, EHCVM and framework; `dev_b.txt`, 24
+    on Burkina, Cambodia, Malawi and Tanzania), each batch in its own root:
+    819 passed, 1 skipped (Tanzania 2020-21 crop_production not warm), root
+    531 MB; 675 passed, root 3.1 GB.  None failed.
+  - Development `23ac02291`'s two new test files
+    (`test_gh1288_uganda_seven_plot_wave_sources`,
+    `test_gh2126_uganda_unchanged_carry`) with the census and review_fixes,
+    on a merge of `23ac02291` and `b9f57030b` made in the step clone only
+    (`c659f995c`, never published): 158 passed.
+  - Hash probe `c01e381ce` -> `b9f57030b`: Mali 26 of 563 tables and 104 of
+    2,346 waves (the text edit), nothing else; btf 0 of 47, fwimp 0 of 38.  So
+    `baed65e8a`, `f3923b18a` and `b02f30d67` move no hash, measured, and
+    development -> head moves the same seven countries as at `c01e381ce`.
 - **#2307** (not merged; roster ages read as text: Niger 2021-22 birth months,
   Niger 2011-12 `ms01q06a`, Cambodia, Timor-Leste).  **This branch pins no
   roster age.**  Its one Niger `Age` pin is the ASSET age (`assets`, 2011-12,
   `ms07q04`, maximum 60), which #2307 does not touch.  #2307 maps
-  `ms01q06a`'s labelled 98 (`nsp`) and 99 (`manquant`) to null; those are
-  labelled nonresponse codes (tier A `keep`, labels 3), not the unlabelled
-  ages 97-99 that #2161 leaves served.  Whichever PR merges second need not
-  move a pin of this branch.
+  `ms01q06a`'s 98 and 99 to null.  **An observation for the coordinator, not
+  checked:** `Niger/_/missing_codes_tier_a.yml` records `ms01q06a` as
+  `{role: keep, labels: 3, codes: {98: unknown, 99: missing}}`, so 98 and 99
+  are labelled nonresponse codes in that file, which is not the case the
+  #2161 age ruling ("ages 97-99 stay served") was about.  Whether the served
+  2011-12 roster carries any `Age` of 98 or 99 today, and so whether #2307
+  changes a served age the ruling covers, was not measured here.  No pin of
+  this branch moves either way.
 
 ## §8 Drafts (not posted)
 
@@ -1384,7 +1420,8 @@ not edited.  No served value moves.
 
 **E. Nigeria 2012-13, 2015-16 and 2018-19 `nonfood_expenditures.py` read their
 sources through `../Data/`**, so the decisions reach them.  Cold,
-`nonfood_expenditures` is frame-equal to development apart from B's row.
+`nonfood_expenditures` is frame-equal to development once B's row is dropped
+(`assert_frame_equal` on the cold frames).
 
 **J. Niger 2011-12 community prices.**  (a) Grappe 2's petrol 999 is decoded,
 with its firewood, by one decision keyed on `grappe` = 2.  2011-12 serves 18
@@ -1428,17 +1465,20 @@ Uganda 29); `build_transforms_fingerprint` 0 of 47 and
 `framework_imports_fingerprint` 0 of 38.  No other country moves.
 
 **Tests.**  At `baed65e8a`, 74 test files in two batches on cold private
-roots: 2,415 passed, 167 skipped, 4 xfailed; 783 passed, 1 skipped; none
-failed.  One mutant per ruling fails: A 4 tests, B 3, I 5, I without its
+roots: 2,415 passed, 167 skipped, 4 xfailed; 783 passed, 1 skipped.  At
+`b9f57030b`, the 50 test files development changed since `ff07199b9`: 819
+passed, 1 skipped; 675 passed.  On a local merge with `23ac02291`, its two
+new test files with the census tests: 158 passed.  None failed.  One mutant per ruling fails: A 4 tests, B 3, I 5, I without its
 `when:` 6 (the served pin among them), N 5/1/1, D 1 (pairs read natively) and
 1 per country (no `rows: 0`), E 7, J (a) 3, C/K 2-3 each, the #2260 note 1.
 
-**Merges.**  Clean against development `23ac02291` and 75 refs.  The five
-that conflict (`ehcvm-b-20261220`, `followups-20261219`,
-`review-followups-20261219`, `framework-20261220`,
-`framework-small-20261221`) conflict with development in the same files.
-#2307 (not merged) changes Niger 2021-22 roster ages; this branch pins no
-roster age.
+**Merges.**  Development `1ab8d3a92` is merged; development is now
+`23ac02291`, which merges cleanly.  Clean against 90 other refs.  Four that
+conflict (`ehcvm-b-20261220`, `followups-20261219`,
+`review-followups-20261219`, `framework-20261220`) conflict with development
+in the same files.
+(`uganda-u15-20261220` is already in development.)  #2307 (not merged)
+changes Niger roster ages; this branch pins no roster age.
 
 The gitnexus MCP server did not connect (CONNECTION_CLOSED); `rg`, `git` and
 `gh` (read-only) were used instead.
@@ -2177,17 +2217,19 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   the scratch bare clone as before (`mt_fu.sh`, which fetches the mirror's
   `sweep/*` and GitHub's PR heads there).  Compute on n0228 (until the
   coordinator moved new steps), then n0175 (43638242) and n0092 (43636818).
-  Every step's private root was deleted at its end; the cold pairs shared one
+  Every step's private root was deleted at its end, except the first D test
+  run on n0228 (`mcd-dt`): its script was rewritten in place while it ran,
+  so bash failed before the cleanup line (72 MB root left; removed later, see
+  below).  The cold pairs shared one
   L1 per pipeline inside the job's `data/`, deleted after each country (peak
   1.3 GB, Nigeria).  **One root exceeded the ~10 GB budget**: the wide test
   batch n (`mcd-wide`, n0092) reached 14 GB before it was deleted; batch e
-  reached 2.1 GB.  **Left on n0228** (job 43595150): this lane's 20 GB L1
-  `data/mcd-base3/dvc-cache` and the base-arm frames `meas/mcd-fb` (116 MB),
-  kept because the move to n0175/n0092 came while they were the lane's only
-  warm copy; neither is needed now.  Delete with
-  `rm -rf /local/job43595150/data/mcd-base3 /local/job43595150/meas/mcd-fb`
-  on that node when convenient.  Step clones `work/mcd-*` remain on n0175 and
-  n0092 (source only).
+  reached 2.1 GB.  **n0228** (job 43595150, `/local` 88% full): every
+  directory of this lane was removed on 2026-12-23 by explicit path with a
+  one-core `rm` (the 20 GB L1 `data/mcd-base3`, `mcd-dt`'s root, dvcsite, tmp
+  and xdg, `meas/mcd-fb`, five step clones, their mpl dirs): none is left,
+  and `/local` went to 85%.  Step clones `work/mcd-*` (source only, 1.3 GB
+  each) were left on n0175 and n0092 until the last step; see the report.
 - Not edited (shared files): CLAUDE.md and AGENTS.md line 634 still list tier B
   as "(Burkina Faso, Mali, Niger)"; CotedIvoire was already curated at base, and
   this branch brings the curated countries to 20 (16 new, Serbia the last).  `docs/guide/missing-codes.md` names no
