@@ -6,6 +6,13 @@
 > design this branch builds).  Stacked on `62ab9ce84` (the follow-up head).
 > Owner: Sue (AgW Uganda owner).
 
+> **NEXT ACTION (pause point, 2026-12-22; head before this note
+> `b5a2893af`).** Wait for the #2283 review (dispatch `6b231549`). Then, in
+> one round with its findings, build the `income` labels ruled on
+> 2026-12-22 (§9): stamp the two `Uganda::income::*` keys in
+> `Uganda/_/income.py`, register them, and re-measure. Nothing in §9 is
+> built yet.
+
 **Search tier used:** ripgrep+git floor (GitNexus MCP: connection closed).
 Substitutes: `rg` sweeps for every reader of `earnings` / `income` and every
 use of a renamed or added symbol, `git diff --stat`, targeted tests, mutants,
@@ -370,8 +377,8 @@ choice, with its size:
    routed job left blank (item nonresponse, not the routing): 77 / 16 / 3 /
    3 / 0 / 5 in 2009-10 to 2018-19, and 1 in 2019-20. The B5 key is the
    routing gap only (advisor (3)).
-5. **`income` moves in 2019-20 and carries no key** (§5): flagged to the
-   coordinator, not changed here.
+5. **`income` moves in 2019-20 and carries no key** (§5). Ruled on
+   2026-12-22 (#2283): label it. Recorded in §9 and not yet built.
 6. **Not served in `labor`**: the 2018-19 second-job `s8q45b` / `s8q45c`
    (labels and fill disagree with the form), and the "other jobs" hours
    `s8q43a-g` (pooled over every job but the main one).
@@ -380,6 +387,83 @@ choice, with its size:
 8. Carried from P3, unchanged: the gate-zero households with a usual member
    absent from GSEC8 (option (b), not built).
 
+
+## §9 Ruled, to build next round: label `income` (maintainer, #2283, 2026-12-22)
+
+**Ruling.** The 2019-20 `income` rows whose earnings part includes estimated
+set-rate pay carry a registered Uganda income key. Its `derivation_inputs`
+returns the estimated `earnings` rows behind each income row. The partial key
+follows if the same logic applies.
+
+**Decisions (mine, for review):**
+
+- **Names.** They follow the registry grammar: `country::table::name`, three
+  slots, no `+` (`derivations.parse_key`), kebab-case names as elsewhere in
+  Uganda's registry.
+  - `Uganda::income::includes-set-rate-estimate`
+  - `Uganda::income::includes-partial-earnings`
+
+  The `includes-` prefix says what the row is. It is a sum that contains an
+  estimated part; it is not the estimate itself. That is why I did not reuse
+  `set-rate-estimate` under the `income` slot.
+- **The partial key: yes, it carries over.** `income` is `earnings` plus
+  enterprise income (`.add(..., fill_value=0)`). If the earnings part leaves
+  out a set-rate job's pay, the income row is a lower bound for the same
+  reason. The rule is mechanical: an income row carries
+  `includes-partial-earnings` exactly when its `earnings` row carries
+  `Uganda::earnings::partial-sum`. It carries `includes-set-rate-estimate`
+  exactly when that row carries `Uganda::earnings::set-rate-estimate`. Both
+  keys can sit on one row, sorted and joined with `+`.
+- **`gate-zero` is not carried over.** A gate-zero household adds 0 to
+  `income`, and the ruling does not name it. Left alone; flag it if wanted.
+- **`derivation_inputs`.**
+  - Both income keys get an inputs callable in `uganda.py` (needed by the
+    registry and the drift test).
+  - Each reads the served `earnings` frame (`var/earnings.parquet`), not the
+    GSEC8 rows. It returns the rows whose `Derivation` carries the matching
+    earnings key, indexed `(t, i)`, so they join one-to-one to the keyed
+    income rows.
+  - The GSEC8 rows behind those are one level down, through the earnings
+    keys' own inputs.
+
+**Expected sizes, from §5's household-by-household join.**
+
+| key | income rows | basis |
+|---|---|---|
+| `includes-set-rate-estimate` | 862 | the 814 newly served plus the 48 raised; an estimate is never 0, so each has an income row |
+| `includes-partial-earnings` | at most 48 | the 42 with an estimate are certain; the 6 reported-only households keep an income row only if their total is not 0 (measure) |
+
+**Build plan, for the next round:**
+
+1. Stamp the keys in `Uganda/_/income.py`, from `var/earnings`'s
+   `Derivation`, after the sources are combined. The `earnings` source is
+   now read with its `Derivation` column.
+2. Code in `uganda.py`:
+   - the two key constants and `inputs_income_set_rate` /
+     `inputs_income_partial`;
+   - the `function` of each key is the earnings rule it inherits
+     (`derive_set_rate_earnings` / `earnings_household_rule`), documented
+     as such.
+3. Registry and schema:
+   - register both keys in `Uganda/_/derivations.yml`;
+   - declare `Columns: income: Derivation` (optional) in the canonical
+     `data_info.yml`. `income` declares nothing there today and is in
+     `skip_extra`, which does not change.
+4. Re-measure. Expected:
+   - 2019-20 `income` keeps 1,759 rows and its values, and gains the
+     column;
+   - the other waves gain an all-NA `Derivation` column;
+   - re-pin `var/income.parquet` in `tests/fixtures/uganda_baseline.json`.
+5. Tests:
+   - held: 862 rows on the estimate key, the partial count, and inputs that
+     join the keyed rows;
+   - mutants: key dropped, key on the wrong rows, partial key not carried,
+     gate-zero carried.
+6. Hashes: `income.py` and `uganda.py` are hashed, so expect the same
+   Uganda-only re-warm this PR already causes, and nothing outside Uganda.
+   Measure it.
+7. Update the docs: `CONTENTS.org` (the `=income=` paragraph of the stage-2
+   section), §5 here, and the PR body.
 
 ## §8 PR body
 
@@ -480,9 +564,18 @@ The recorded pay terms per person and job, `(t, i, pid, job)` with `job` in
 
 - 1,124 -> 1,759 rows: 635 new, 227 raised, none lowered.
 - The rise is 392.4M UGX, exactly the estimates.
-- `income` carries no `Derivation` column, so read `earnings` to see which
-  part is estimated.
+- At this head, `income` carries no `Derivation` column, so read `earnings`
+  to see which part is estimated.
 - Every other wave is frame-equal.
+
+**Ruled on 2026-12-22, built in this PR's next round (not at this head).**
+The 2019-20 `income` rows whose earnings part includes the set-rate estimate
+will carry `Uganda::income::includes-set-rate-estimate` (862 rows expected).
+Rows whose earnings part is a partial sum will also carry
+`Uganda::income::includes-partial-earnings`, by the same logic: the income
+row is then a lower bound too (at most 48 rows). Each key's
+`derivation_inputs` returns the keyed `earnings` rows behind the income
+rows. `gate-zero` is not carried over. Plan and expected sizes: ledger §9.
 
 ## Release note
 
