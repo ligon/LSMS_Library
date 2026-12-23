@@ -109,6 +109,50 @@ def test_median_ladder_picks_the_finest_cell_with_ten_sales():
     assert h2['valuation_level'] == 'Region'
 
 
+def test_a_district_code_in_two_regions_is_two_cells():
+    """Review 889c06b8 (mutant A): District is keyed with its Region, so one
+    District code under two Regions does not pool.  No served country repeats
+    a District across Regions today; this holds the rule."""
+    geo = _geo({'A': ('R1', 'D1'), 'B': ('R2', 'D1')})
+    rows = sellers(12, price=20.0, v='B') + [row('h1', 'consumed', 3.0, 'Tas', v='A')]
+    h1 = value(V.value_disposition(FakeCountry(geo=geo), frame(rows)), 'h1', 'consumed')
+    assert (h1['ValuationSource'], h1['valuation_level']) == ('median_sale_unit', 'national')
+    same = _geo({'A': ('R2', 'D1'), 'B': ('R2', 'D1')})
+    h1 = value(V.value_disposition(FakeCountry(geo=same), frame(rows)), 'h1', 'consumed')
+    assert h1['valuation_level'] == 'District'
+
+
+def test_clusters_missing_their_geography_do_not_pool():
+    """Review 889c06b8 (mutant B): a cluster with no Region or District, or
+    not in cluster_features at all, shares no cell above v with any other."""
+    rows = sellers(12, price=20.0, v='B') + [row('h1', 'consumed', 3.0, 'Tas', v='A')]
+    for geo in (_geo({'A': (None, None), 'B': (None, None)}),
+                _geo({'C': ('R1', 'D1')})):
+        h1 = value(V.value_disposition(FakeCountry(geo=geo), frame(rows)), 'h1', 'consumed')
+        assert (h1['ValuationSource'], h1['valuation_level']) == ('median_sale_unit', 'national')
+
+
+def test_an_empty_frame_gets_the_valued_columns_and_reads_nothing():
+    """A valued call on a wave subset with no rows serves the columns a valued
+    frame has, typed alike (review 889c06b8, non-blocking 7)."""
+    rows = sellers(12, price=20.0) + [row('h1', 'consumed', 3.0, 'Tas')]
+    full = V.value_disposition(FakeCountry(), frame(rows))
+    empty = frame(rows).iloc[0:0]
+    country = EthiopiaWhoseReadFails(None)
+    got = V.value_disposition(country, empty)
+    assert country.asked == []                    # no donor table read
+    assert list(got.columns) == list(full.columns) and got.index.names == full.index.names
+    assert got.dtypes.astype(str).to_dict() == full.dtypes.astype(str).to_dict()
+    assert len(got) == 0
+    rec = got.attrs[V.ATTRS_KEY]['Ethiopia']
+    assert rec['waves'] == {} and rec['extra_sale_donors'] is None
+    json.dumps(got.attrs[V.ATTRS_KEY])
+    # The gross-output check reads the record's country: not built, not refused.
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
+        checked = V.gross_output_check(got)
+    assert len(checked) == 0 and 'Ethiopia' in checked.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]
+
+
 def test_a_state_is_never_priced_from_another_states_sales():
     rows = sellers(15, price=10.0, condition='Grain') + [
         row('h1', 'consumed', 3.0, 'Tas', condition='Epis')]
@@ -248,16 +292,25 @@ def eth_row(i, use, q, u='Kg', *, crop='Avocado', v='A', value=None, t=E1):
                 source_variable='x')
 
 
-def s12(n, *, price, crop='Avocado', u='Kg', start=0, t=E1, obs='reported:s12:1:', v='A'):
-    return [dict(t=t, i=f'p{start + k}', v=v, plot_id='Farm-level', j=crop, u=u,
+#: The key crop_production stamps on every row holding a section 12 sale.
+S12 = 'Ethiopia::crop_production::sect12-sale-period'
+#: The key on a section 9 row holding a section 11 sale.
+S11 = 'Ethiopia::crop_production::hh-crop-sale-single-row'
+
+
+def s12(n, *, price, crop='Avocado', u='Kg', start=0, t=E1, obs='reported:s12:1:', v='A',
+        key=S12, plot='Farm-level'):
+    return [dict(t=t, i=f'p{start + k}', v=v, plot_id=plot, j=crop, u=u,
                  production_obs=f'{obs}{start + k}', Quantity=1.0, Quantity_sold=1.0,
-                 Unit_sold=u, Value_sold=price) for k in range(n)]
+                 Unit_sold=u, Value_sold=price, Derivation=key) for k in range(n)]
 
 
 def cp_frame(rows):
     df = pd.DataFrame(rows)
     for col in ('Quantity', 'Quantity_sold', 'Value_sold'):
         df[col] = df[col].astype('Float64')
+    if 'Derivation' in df:
+        df['Derivation'] = df['Derivation'].astype('string')
     return df.set_index(['i', 't', 'v', 'plot_id', 'j', 'u', 'production_obs'])
 
 
@@ -274,7 +327,8 @@ def test_section_12_sales_donate_and_add_no_rows():
     """Ruling Q8-4.  A crop section 11 never sold is priced from section 12's
     sales; a section 11 line in crop_production is not read twice; the served
     index is the table's own."""
-    cp = cp_frame(s12(12, price=4.0) + s12(5, price=999.0, obs='reported:s11:1:', start=50))
+    cp = cp_frame(s12(12, price=4.0)
+                  + s12(5, price=999.0, obs='reported:s11:1:', start=50, key=None))
     country = EthiopiaLike(cp, geo=pd.DataFrame(
         [dict(t=E1, v='A', Region='R1', District='D1')]).set_index(['t', 'v']))
     rows = [eth_row('h1', 'consumed', 3.0), eth_row('h2', 'stored', 2.0, t='2018-19')]
@@ -298,9 +352,39 @@ def test_section_12_sales_donate_and_add_no_rows():
     got = shipped.attrs[V.ATTRS_KEY]['Ethiopia']['shipped_factors']
     assert (got['rows_offered'], got['rows_served'], got['extra_sale_donors_served']) == (2, 2, 12)
     # Without them, the crop was never sold.
-    alone = V.value_disposition(EthiopiaLike(cp_frame(s12(1, price=1.0, obs='x:')), geo=None),
-                                df)
+    alone = V.value_disposition(
+        EthiopiaLike(cp_frame(s12(1, price=1.0, obs='x:', key=None)), geo=None), df)
     assert value(alone, 'h1', 'consumed', crop='Avocado')['valuation_withheld'] == 'no_sale_of_crop'
+
+
+def test_a_section_12_sale_on_its_section_9_row_donates_by_its_key():
+    """Review 889c06b8 (B1).  crop_production serves a section 12 sale on the
+    crop's one section 9 row (reported:crop_code:) as well as on a row of its
+    own (reported:s12:), and both carry sect12-sale-period: the donors are the
+    keyed rows, read as one member of a '+'-joined Derivation.  A section 9 row
+    holding a section 11 sale carries no such key and does not donate; a row
+    carrying both, or a keyed reported:s11: row, would count a sale twice and
+    raises."""
+    window = 'Ethiopia::crop_production::permanent-crop-12-month-window'
+    attached = (s12(6, price=4.0, obs='reported:crop_code:7', plot='p_1_1')
+                + s12(6, price=4.0, obs='reported:crop_code:7', plot='p_1_1', start=6,
+                      key=f'{window}+{S12}'))
+    own11 = s12(30, price=999.0, obs='reported:crop_code:7', plot='p_1_2', start=50, key=S11)
+    rows = [eth_row('h1', 'consumed', 3.0)]
+    out = V.value_disposition(EthiopiaLike(cp_frame(attached + own11)), eth_frame(rows))
+    h1 = value(out, 'h1', 'consumed', crop='Avocado')
+    assert (h1['ValuationSource'], h1['Value']) == ('median_sale_unit', 12.0)
+    extra = out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors']
+    assert extra['waves'][E1]['sales_priced'] == 12
+    assert S12 in extra['source']
+    # The prefix rule this replaces would have read none of them.
+    prefix = [r for r in attached if r['production_obs'].startswith('reported:s12:')]
+    assert prefix == []
+    for bad in (s12(1, price=4.0, obs='reported:crop_code:7', key=f'{S11}+{S12}'),
+                s12(1, price=4.0, obs='reported:s11:3:', key=S12)):
+        with pytest.raises(V.DonorOverlapError, match='counted twice'):
+            V.value_disposition(EthiopiaLike(cp_frame(attached + bad)), eth_frame(rows))
+    assert not issubclass(V.DonorOverlapError, (ValueError, RuntimeError, KeyError))
 
 
 class EthiopiaWhoseReadFails(EthiopiaLike):
@@ -327,7 +411,7 @@ def test_a_section_12_sale_site_q_flags_donates_nothing():
     cp = cp_frame(s12(35, price=10.0) + [dict(
         t=E1, i='hx', v='A', plot_id='Farm-level', j='Avocado', u='Kg',
         production_obs='reported:s12:9:9', Quantity=1.0, Quantity_sold=1.0,
-        Unit_sold='Kg', Value_sold=1e12)])
+        Unit_sold='Kg', Value_sold=1e12, Derivation=S12)])
     rows = [eth_row('hx', 'consumed', 1.0)]
     out = V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
     hx = value(out, 'hx', 'consumed', crop='Avocado')
@@ -617,7 +701,9 @@ def test_a_valued_call_changes_no_default_value(country):
         cp = c.crop_production(waves=['2011-12', '2013-14', '2015-16']).reset_index()
         positive = lambda col: pd.to_numeric(cp[col], errors='coerce').to_numpy(
             dtype=float, na_value=np.nan) > 0
-        is_s12 = np.array([str(x).startswith('reported:s12:') for x in cp['production_obs']],
+        # Every row holding a section 12 sale carries its key, on the crop's
+        # section 9 row or on its own (review 889c06b8, B1).
+        is_s12 = np.array([S12 in str(x).split('+') for x in cp['Derivation'].astype(object)],
                           dtype=bool)
         s12 = cp[is_s12 & positive('Quantity_sold') & positive('Value_sold')]
         sale_keys |= set(key(s12, 'j'))
@@ -747,28 +833,35 @@ def ethiopia_valued(rows):
     return df
 
 
-def test_ethiopia_is_not_applicable_with_its_three_reasons():
-    """Ruling Q8-5: a structured N/A, not an error, naming the three reasons."""
+def test_ethiopia_is_not_yet_built_with_what_each_wave_records():
+    """Ruling Q8-5, reopened 2026-12-22: a structured "not yet built" record,
+    not an error, whose reasons state what the waves record (review 889c06b8:
+    W1 asks consumption as a share; section 9 records an unfinished harvest
+    per field)."""
     rows = [use('a', 'Maize', 'consumed', 1.0, value=1.0)]
     mali = V.gross_output_check(valued(rows), cp_for_check(rows))
-    with pytest.warns(V.GrossOutputNotApplicableWarning, match='Ethiopia'):
+    with pytest.warns(V.GrossOutputNotBuiltWarning, match='not yet built for Ethiopia'):
         out = V.gross_output_check(ethiopia_valued(rows), cp_for_check(rows))
     assert len(out) == 0 and list(out.columns) == list(mali.columns)
     assert out.attrs[V.GROSS_OUTPUT_ATTRS_KEY] == {}
-    rec = out.attrs[V.GROSS_OUTPUT_NOT_APPLICABLE_KEY]['Ethiopia']
-    assert rec['applicable'] is False and rec['ruling'].startswith('Q8-5')
+    assert V.GROSS_OUTPUT_NOT_BUILT_KEY == 'crop_gross_output_not_built'
+    rec = out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia']
+    assert (rec['built'], rec['status']) == (False, 'not yet built')
+    assert rec['ruling'].startswith('Q8-5, reopened') and '#2015' in rec['issue']
     assert [r['code'] for r in rec['reasons']] == [
-        'no_consumption_asked', 'planned_uses', 'no_harvest_finished_record']
+        'consumption_share_only', 'planned_uses', 'no_household_crop_finished_question']
     assert rec['reasons'][0]['waves'] == ['2011-12']
+    assert 'ph_s11q22_a' in rec['reasons'][0]['text']
     assert rec['reasons'][1]['waves'] == ['2013-14', '2015-16']
     assert rec['reasons'][2]['waves'] == 'all'
+    assert 'per field' in rec['reasons'][2]['text'] and 's9q12g' in rec['reasons'][2]['text']
     assert (rec['waves'], rec['rows']) == ([W], 1)
     json.dumps(out.attrs)                         # parquet-safe
     # Without crop_production too.
-    with pytest.warns(V.GrossOutputNotApplicableWarning):
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
         bare = V.gross_output_check(ethiopia_valued(rows))
     assert list(bare.columns) == list(V.gross_output_check(valued(rows)).columns)
-    # Not applicable is not a licence: an unvalued frame is still refused.
+    # Not built is not a licence: an unvalued frame is still refused.
     with pytest.raises(V.GrossOutputCheckError, match='valued frame'):
         V.gross_output_check(ethiopia_valued(rows).drop(columns='ValuationSource'))
 
@@ -780,13 +873,13 @@ def test_a_feature_frame_checks_mali_and_reports_ethiopia():
     eth = valued([use('e', 'Maize', 'consumed', 4.0, value=5.0, finished=None,
                       recorded=None)])
     both = pd.concat({'Mali': mali, 'Ethiopia': eth}, names=['country'])
-    with pytest.warns(V.GrossOutputNotApplicableWarning):
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
         out = V.gross_output_check(both)
     assert set(out.index.get_level_values('country')) == {'Mali'}
     alone = V.gross_output_check(pd.concat({'Mali': mali}, names=['country']))
     pd.testing.assert_frame_equal(out, alone)
     assert list(out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]) == ['Mali']
-    rec = out.attrs[V.GROSS_OUTPUT_NOT_APPLICABLE_KEY]['Ethiopia']
+    rec = out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia']
     assert rec['rows'] == 1 and len(rec['reasons']) == 3
     # A country with no flags and no ruling is still refused.
     other = pd.concat({'Mali': mali, 'Burkina_Faso': eth}, names=['country'])
@@ -898,10 +991,10 @@ def test_the_check_on_the_served_frames(country):
         rec = summary[name]
         assert sum(rec['value_class'].values()) == rec['crops']
         assert rec['gap']['parts_unvalued'] == rec['parts'] - rec['parts_valued']
-    with pytest.warns(V.GrossOutputNotApplicableWarning):
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
         eth = V.gross_output_check(ll.Country('Ethiopia').crop_disposition(valuation='sale_price'))
-    rec = eth.attrs[V.GROSS_OUTPUT_NOT_APPLICABLE_KEY]['Ethiopia']
-    assert len(eth) == 0 and rec['applicable'] is False and len(rec['reasons']) == 3
+    rec = eth.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia']
+    assert len(eth) == 0 and rec['built'] is False and len(rec['reasons']) == 3
     assert rec['waves'] == ['2011-12', '2013-14', '2015-16', '2018-19', '2021-22']
 
 
@@ -1094,6 +1187,53 @@ PINNED_GROSS = {
 }
 
 
+#: What Ethiopia's not-built reasons cite, read natively from the source
+#: files (review 889c06b8; this lane's step cdb-s7-chk): ``(file, variable,
+#: code)`` -> ``(lines, answered, hits)``, where *hits* is the lines answering
+#: *code*, or answering above 0 where *code* is None.
+ETHIOPIA_REASON_EVIDENCE = {
+    ('2011-12', 'sect11_ph_w1.dta', 'ph_s11q22_a', None): (9226, 8598, 7806),
+    ('2013-14', 'sect9_ph_w2.dta', 'ph_s9q10_a', 7): (30180, 2532, 517),
+    ('2013-14', 'sect9_ph_w2.dta', 'ph_s9q10_b', 7): (30180, 707, 49),
+    ('2015-16', 'sect9_ph_w3.dta', 'ph_s9q10_a', 7): (30322, 4014, 467),
+    ('2015-16', 'sect9_ph_w3.dta', 'ph_s9q10_b', 7): (30322, 1680, 27),
+    ('2018-19', 'sect9_ph_w4.dta', 's9q12', 7): (16205, 1903, 357),
+    ('2021-22', 'sect9_ph_w5.dta', 's9q12g', 1): (13772, 1370, 460),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('key', sorted(ETHIOPIA_REASON_EVIDENCE), ids=lambda k: f'{k[0]}-{k[2]}')
+def test_the_evidence_ethiopias_reasons_cite(key):
+    """The counts behind GROSS_OUTPUT_NOT_BUILT['Ethiopia']: W1 records
+    consumption as a share (Q22), and section 9 records an unfinished harvest
+    per field, as a reason less was harvested than planted (code 7, "NOT
+    READY/NOT FINISHED"; W5 a yes/no item, 1 = yes)."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    wave, fn, var, code = key
+    d = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / fn),
+                      convert_categoricals=False, missing_codes=False)
+    x = pd.to_numeric(d[var], errors='coerce')
+    hits = int((x > 0).sum()) if code is None else int((x == code).sum())
+    assert (len(d), int(x.notna().sum()), hits) == ETHIOPIA_REASON_EVIDENCE[key]
+
+
+@pytest.mark.requires_s3
+def test_a_valued_call_on_a_wave_without_the_table_has_the_valued_columns():
+    """Mali 2018-19 declares no crop_disposition: the valued call serves no
+    rows, with the columns a valued frame carries (review 889c06b8, 7)."""
+    import lsms_library as ll
+    c = ll.Country('Mali')
+    c.crop_disposition()                          # the all-waves table, as a user has it
+    got = c.crop_disposition(valuation='sale_price', waves=['2018-19'])
+    assert len(got) == 0 and got.attrs[V.ATTRS_KEY]['Mali']['waves'] == {}
+    for col in ('KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'):
+        assert str(got[col].dtype) == 'string', col
+    for col in ('Quantity_kg', 'Value'):
+        assert pd.api.types.is_float_dtype(got[col].dtype), col
+
+
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
 def test_coverage_price_implied_kilograms_and_the_gap_are_pinned(country):
@@ -1118,7 +1258,7 @@ def test_coverage_price_implied_kilograms_and_the_gap_are_pinned(country):
     assert got == PINNED_COVERAGE[country]
     record = valued.attrs[V.ATTRS_KEY][country]['price_implied_kg']['waves']
     assert record == PINNED_PRICE_IMPLIED[country]
-    if country == 'Ethiopia':                     # not applicable (ruling Q8-5)
+    if country == 'Ethiopia':                     # not yet built (Q8-5 reopened)
         return
     cp = c.crop_production(waves=['2021-22'])
     summary = V.gross_output_check(valued, cp).attrs[V.GROSS_OUTPUT_ATTRS_KEY]

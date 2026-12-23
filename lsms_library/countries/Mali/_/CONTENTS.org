@@ -6243,8 +6243,9 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   - A use in a unit that states no mass may take =price_implied= kilograms from
     =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
     None of Mali's 1,697 uses without kilograms gets them.  63 are refused because the only
-    cell would pool crop states (=state_pooled=, ruling Q3 (a)), and the rung offers the
-    other 1,634 nothing.  Mali's valued frame does not change.
+    cell would pool crop states (=state_pooled=, ruling Q3 (a): the =t,j,u= cell is refused
+    where the use, or any of the donor sales the reference reads, less F4 sacks, records a
+    state of the crop), and the rung offers the other 1,634 nothing.  Mali's valued frame does not change.
   - The 41 F4 sales never inform the rung's price per kilogram.  Mali is the only country with
     F4 sales, and the rung serves no row here with or without them.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit
@@ -6274,8 +6275,9 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
 - *Ruled as built* (@ligon 2026-12-22).  The thin national rungs rank below every 10-sale
   cell, per-kilogram ones included.  A =contradicts-gate= use is neither valued nor a donor
   (none in this wave).  In the gross-output check, a =blank= or =contradicts-gate= use leaves
-  the totals NA, as a coded one does.  The check covers this country; Ethiopia is reported
-  not applicable (ruling Q8-5).
+  the totals NA, as a coded one does.  The check covers this country.  Ethiopia's is not yet
+  built (ruling Q8-5, reopened 2026-12-22; a residual issue of GH #2015): no Ethiopian wave
+  asks, per household and crop, whether the harvest is finished, as =s16cq11= does here.
 - *Shipped factors* (ruling Q8-1): Mali ships no conversion table, and a
   =crop_disposition(valuation=..., shipped_factors=...)= call uses only a table the caller
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali

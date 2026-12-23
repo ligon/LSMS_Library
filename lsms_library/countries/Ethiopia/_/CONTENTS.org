@@ -7014,7 +7014,8 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     priced per kilogram, as before.
   - A use in a unit that states no mass may take =price_implied= kilograms from
     =harvest_kg_factors(price_implied=True)=, below a stated mass and a caller's shipped table.
-    Ethiopia records no crop state, so the cell is the crop and unit (=t,j,u=).  Served: W3
+    Ethiopia records no crop state, neither on a use nor on a donor sale, so the cell is the
+    crop and unit (=t,j,u=).  Served: W3
     5,969 of 10,518 uses without kilograms, W4 1,614 of 8,184, W5 1,322 of 4,885 (W2 0 of 79).
     Refused as the catch-all: 79 / 92 / 65.  Largest units: =Madaberia/Nuse/Shera/Cheret=
     Medium 4,501 rows (median 54 kg, 5-100 by crop), Small 1,205 (42.5 kg), Large 868 (85.6

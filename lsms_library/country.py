@@ -12070,9 +12070,10 @@ class Country:
                                 finish(frame))
                         raise
                 if (name == 'crop_disposition' and valuation is not None
-                        and isinstance(result, pd.DataFrame) and not result.empty):
+                        and isinstance(result, pd.DataFrame)):
                     # GH #2015 stage 2: before market= replaces v, which the
-                    # price ladder reads.
+                    # price ladder reads.  A frame with no rows still gets the
+                    # valued columns (value_disposition returns at once).
                     from .crop_valuation import value_disposition
                     result = value_disposition(self, result, valuation=valuation,
                                                waves=waves,
@@ -12177,7 +12178,9 @@ class Country:
                     "    gives none, from a factor table YOU pass (KgFactor, keyed\n"
                     "    on u and any of t, j / crop, condition, country), as\n"
                     "    transformations.harvest_kg(shipped_factors=) takes it;\n"
-                    "    served as KgSource='shipped'.  Never used by default.\n"
+                    "    served as KgSource='shipped'.  Never used by default.  A\n"
+                    "    factor of 0 or below is no offer; one the plausibility\n"
+                    "    screen refuses blocks the price-implied kilograms.\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(

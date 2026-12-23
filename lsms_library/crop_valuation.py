@@ -52,12 +52,13 @@ What a valued call adds, per row
 Donors (rulings Q6 (a) and (b))
 -------------------------------
 A donor is a sold row with ``Response = 'reported'``, a positive quantity and a
-positive value.  Ethiopia's section 12 sales of W1-W3 (tree and root crops,
-served by ``crop_production`` on its ``reported:s12:`` rows) donate too
-(ruling Q8-4, 2026-12-22): donors only, they add no use rows
-(:data:`EXTRA_SALE_DONORS`).  A ``contradicts-gate`` row (an amount beside a gate No, or a 0
-beside a Yes) neither donates nor is valued, since nothing says which answer
-to believe; it is counted (``contradicts_gate``; by ruling, 2026-12-22).  A sale Site Q
+positive value.  Ethiopia's section 12 sales of W1-W3 (tree and root crops)
+donate too (ruling Q8-4, 2026-12-22): ``crop_production`` serves each on the
+row whose ``Derivation`` carries ``Ethiopia::crop_production::sect12-sale-period``,
+the crop's one section 9 row or a Farm-level row of its own, and they are read
+by that key.  Donors only, they add no use rows (:data:`EXTRA_SALE_DONORS`).
+A ``contradicts-gate`` row (an amount beside a gate No, or a 0 beside a Yes)
+neither donates nor is valued, since nothing says which answer to believe; it is counted (``contradicts_gate``; by ruling, 2026-12-22).  A sale Site Q
 flags on ``Quantity``, ``Quantity_kg`` (either tail) or ``Value`` (upper tail)
 never donates (GH #2263).  A per-unit donor
 needs a usable unit (``quantity_audit._usable_units``) that is not the
@@ -79,9 +80,10 @@ is the sale's price (Q8-2).
 :func:`gross_output_check` (ruling Q7 (a) with (i)) adds a valued frame up per
 household-crop, puts each in #2015's population from the served
 ``harvest_finished`` / ``harvest_recorded`` flags, and reports the unvalued
-remainder.  It changes nothing.  It covers Mali and Burkina Faso; Ethiopia is
-reported not applicable, with its reasons (ruling Q8-5,
-:data:`GROSS_OUTPUT_NOT_APPLICABLE`).
+remainder.  It changes nothing.  It covers Mali and Burkina Faso.  Ethiopia's
+check is not yet built (ruling Q8-5, reopened 2026-12-22: a partial check is
+new work, a residual issue of GH #2015); it is reported, with what each wave
+records, in a structured record (:data:`GROSS_OUTPUT_NOT_BUILT`).
 """
 from __future__ import annotations
 
@@ -157,22 +159,50 @@ DERIVATION_KEYS = {
 
 #: Sales OUTSIDE ``crop_disposition`` that donate prices to its uses.  Ethiopia
 #: W1-W3: section 12 sales of tree and root crops, which section 11 lists only
-#: as exceptions; ``crop_production`` serves them on its ``reported:s12:``
-#: Farm-level rows (``Quantity_sold``, ``Unit_sold``, ``Value_sold``).  Donors
+#: as exceptions.  ``crop_production`` serves a section 12 sale
+#: (``Quantity_sold``, ``Unit_sold``, ``Value_sold``) on two kinds of row: the
+#: section 9 harvest row of its holder and crop where there is exactly one
+#: (``reported:crop_code:<n>``), or else a row of its own
+#: (``reported:s12:<holder>:<crop>``: Farm-level, or in W1 the field row of a line
+#: with a Q3 harvest).  Both carry the ``derivation_key``, so the donors are the
+#: rows carrying it as one member of their ``Derivation`` (GH #2015 review
+#: 889c06b8: a ``reported:s12:`` prefix read 4,032 of 7,142 priced sales).  A
+#: keyed row never also holds a section 11 sale (``ethiopia._attach_sect12_sales``
+#: uses no section 12 line whose holder and crop are in section 11); a row that
+#: did would be counted twice, so one carrying an ``own_sale_keys`` key or an
+#: ``own_sale_prefixes`` observation raises :class:`DonorOverlapError`.  Donors
 #: only: they add no use rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
 #: flags in ``crop_production`` donates nothing, as for the table's own sales.
 EXTRA_SALE_DONORS = {
-    'Ethiopia': {'table': 'crop_production', 'production_obs_prefix': 'reported:s12:',
+    'Ethiopia': {'table': 'crop_production',
+                 'derivation_key': 'Ethiopia::crop_production::sect12-sale-period',
+                 'own_sale_keys': ('Ethiopia::crop_production::hh-crop-sale-single-row',),
+                 'own_sale_prefixes': ('reported:s11:',),
                  'waves': ('2011-12', '2013-14', '2015-16'), 'name': 'section_12_sales'},
 }
 
-#: The geography rungs above ``v``, finest first; ``District`` is keyed with
-#: its ``Region`` (Ethiopia's District codes repeat across Regions).
+#: The geography rungs above ``v``, finest first.  ``District`` is keyed with
+#: its ``Region``, so a District code repeated in two Regions names two cells.
+#: No served District repeats today: Ethiopia's carries its Region since GH
+#: #2156 (``'RRZZ'``), and in step ``cdb-s7-chk`` no District of Ethiopia or
+#: Burkina Faso, in any wave, is in more than one Region (Mali serves none).
+#: The pair is kept, as ``transformations.PURCHASE_GAP_QUALIFIED_GEO`` keeps it.
+#: A row missing a rung's geography pools with no other row there.
 _GEO_RUNGS = ('v', 'District', 'Region')
 
 
 class CropValuationError(ValueError):
     """An invalid ``crop_disposition(valuation=...)`` request."""
+
+
+class DonorOverlapError(Exception):
+    """A row read as an outside donor (:data:`EXTRA_SALE_DONORS`) also holds a
+    sale of the table's own, so its sale would be counted twice.
+
+    An ``Exception``, not a ``ValueError``: it is a fact about the served
+    data, never a failed build to fall back from (CLAUDE.md, "A Failure Must
+    Not Read as Absence").
+    """
 
 
 def check_shipped_factors(shipped_factors: Any, valuation: Any) -> None:
@@ -306,12 +336,16 @@ def _stated_kilograms(country, units, quantity, condition, rows, *, t, crop,
       mass), with that rung's own guards (catch-all units, the 250 kg cap,
       carts to 682 kg, a refused weight never replaced).  Its second rung,
       ``t,j,u``, pools crop states, so it is accepted only where neither the
-      row nor any of the wave's sales of the crop records a state (Ethiopia);
-      elsewhere it is refused (``state_pooled``), as ruling Q3 (a) refuses a
-      state conversion.  It ranks below ``shipped`` and ``metric``, as in
-      ``harvest_kg``.  A sale is never given price-implied kilograms: it would
-      then donate a price per kilogram computed from the price per unit it
-      already donates.
+      row nor any of the *sales* the reference reads (the wave's donors of the
+      crop, less F4 sacks) records a state (Ethiopia); elsewhere it is refused
+      (``state_pooled``), as ruling Q3 (a) refuses a state conversion.  It
+      ranks below ``shipped`` and ``metric``, as in ``harvest_kg``.  A shipped
+      factor of 0 or below is no offer, so a lower layer, this one included,
+      may serve the row; a shipped factor the ladder's screen refuses
+      (*rejected*) is a refused weight, and this rung does not replace it
+      (``refused_evidence``; ruled 2026-12-22).  A sale is never given
+      price-implied kilograms: it would then donate a price per kilogram
+      computed from the price per unit it already donates.
     The price-ratio ``inferred`` layer is not ruled for uses and is not
     accepted.
 
@@ -603,6 +637,7 @@ def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
     """
     from collections import Counter
     from . import quantity_audit as qa
+    from .derivations import MULTI_SEP
     spec = EXTRA_SALE_DONORS.get(country.name)
     if spec is None:
         return None
@@ -630,8 +665,21 @@ def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
                 frame, 'Quantity_sold_kg', table=table, tail=tail), dtype=bool)
     obs = _strings(flat['production_obs']) if 'production_obs' in flat else \
         np.full(n, '', dtype=object)
-    prefix = spec['production_obs_prefix']
-    mine = np.array([x.startswith(prefix) for x in obs], dtype=bool)
+    keys = [set(x.split(MULTI_SEP)) if x else set() for x in
+            (_strings(flat['Derivation']) if 'Derivation' in flat else np.full(n, '', dtype=object))]
+    key = spec['derivation_key']
+    mine = np.array([key in k for k in keys], dtype=bool)
+    own_keys = set(spec.get('own_sale_keys', ()))
+    own_prefixes = tuple(spec.get('own_sale_prefixes', ()))
+    own = np.array([bool(k & own_keys) or (bool(own_prefixes) and x.startswith(own_prefixes))
+                    for k, x in zip(keys, obs)], dtype=bool)
+    if (mine & own).any():
+        bad = np.flatnonzero(mine & own)
+        raise DonorOverlapError(
+            f"{country.name} {table}: {len(bad)} rows carry {key} and also a sale of "
+            f"crop_disposition's own (a key in {spec.get('own_sale_keys')} or an observation "
+            f"starting {spec.get('own_sale_prefixes')}); their sale would be counted twice.  "
+            f"First: {flat.iloc[bad[:3]][['t', 'i', 'production_obs']].astype(str).values.tolist()}")
     t = _strings(flat['t'])
     q = _floats(flat, 'Quantity_sold')
     value = _floats(flat, 'Value_sold')
@@ -644,7 +692,7 @@ def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
              else np.full(n, 'NA', dtype=object))
     v = flat['v'].to_numpy(dtype=object) if 'v' in flat else np.full(n, None, dtype=object)
     return {
-        'name': spec['name'], 'table': table, 'prefix': prefix, 'waves': want,
+        'name': spec['name'], 'table': table, 'key': key, 'waves': want,
         't': t[rows], 'i': _strings(flat['i'])[rows],
         'crop': _strings(flat[_crop_axis(flat)])[rows], 'u': unit[rows],
         'state': state[rows], 'Quantity': q[rows], 'Value': value[rows], 'v': v[rows],
@@ -670,6 +718,25 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     name = country.name
     out = df.copy()
     out.attrs = dict(df.attrs)
+    if not len(df):
+        # A wave subset with no rows: the columns a valued frame carries, typed
+        # alike, and a record with no waves; nothing is read (no donor table,
+        # no geography).
+        for col in ('Quantity_kg', 'Value'):
+            out[col] = _like(df, col, np.array([], dtype=float))
+        for col in ('KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'):
+            out[col] = pd.array([], dtype='string')
+        none = np.array([], dtype=object)
+        catch_labels, catch_known = _catch_all_units(name)
+        out.attrs[ATTRS_KEY] = {name: _record(
+            valuation, none, none, none, np.array([], dtype=float), none, none,
+            np.array([], dtype=bool), donors={}, catch_labels=catch_labels,
+            catch_known=catch_known, rungs=[],
+            shipped=(None if shipped_factors is None else
+                     dict.fromkeys(('rows_offered', 'rows_rejected_by_screen', 'rows_served',
+                                    'extra_sale_donors_served'), 0)),
+            extra=None, implied={})}
+        return settle_derivations(out, name, {})
     flat = df.reset_index()
     n = len(flat)
     crop_col = _crop_axis(flat)
@@ -918,7 +985,7 @@ def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all) -> dict[
         }
     return {
         'name': extra['name'],
-        'source': f"{extra['table']} rows {extra['prefix']}*",
+        'source': f"{extra['table']} rows whose Derivation carries {extra['key']}",
         'waves_read': list(extra['waves']),
         'role': 'donors only: no use rows (ruling Q8-4)',
         'read_warnings': extra['read_warnings'],
@@ -993,8 +1060,8 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
             'rule': ('ruling Q2 (a): harvest_kg_factors(price_implied=True) on the use '
                      'rows with no kilograms and no shipped or stated factor, from the '
                      "wave's donating sales less F4 sacks; state-matched (t,j,state,u), "
-                     'and t,j,u only where neither the row nor any sale of the crop '
-                     'records a state (else state_pooled, ruling Q3 (a)); ranked below '
+                     'and t,j,u only where neither the row nor any of those sales of the '
+                     'crop records a state (else state_pooled, ruling Q3 (a)); ranked below '
                      'shipped and metric, as in harvest_kg; never on a sale'),
             'waves': implied or {}},
         'shipped_factors': (shipped if shipped is not None
@@ -1157,27 +1224,38 @@ _FILTER_EXCLUDES = ('coded', 'gate-yes-blank', 'contradicts-gate')
 _DERIVED_HARVEST = 'harvest-from-dispositions'
 
 
-#: ``attrs`` key of :func:`gross_output_check`'s not-applicable records.
-GROSS_OUTPUT_NOT_APPLICABLE_KEY = 'crop_gross_output_not_applicable'
+#: ``attrs`` key of :func:`gross_output_check`'s not-built records.
+GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 
-#: Countries the gross-output check does not apply to, and why (ruling Q8-5,
-#: @ligon 2026-12-22).  The check is #2015's: do the uses add up to the
-#: harvest?  Each reason is one the survey gives; ``waves`` are those it holds
-#: for.  :func:`gross_output_check` returns these as a structured record, not
-#: an error.
-GROSS_OUTPUT_NOT_APPLICABLE: dict[str, dict[str, Any]] = {
+#: Countries whose gross-output check is not yet built, and why.  The check is
+#: #2015's: do the uses add up to the harvest?  Ruling Q8-5 first called
+#: Ethiopia's not applicable; the maintainer reopened it on 2026-12-22 to
+#: design a partial check, as new work (a residual issue of GH #2015).  Each
+#: reason states what the survey records; ``waves`` are those it holds for.
+#: The counts are review 889c06b8's, re-read in this lane (step ``cdb-s7-chk``).
+#: :func:`gross_output_check` returns these as a structured record, not an
+#: error.
+GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
-        'ruling': 'Q8-5 (@ligon 2026-12-22)',
+        'ruling': 'Q8-5, reopened (@ligon 2026-12-22)',
+        'issue': 'residual issue of GH #2015, to be filed',
         'reasons': (
-            {'code': 'no_consumption_asked', 'waves': ('2011-12',),
-             'text': 'W1 (2011-12) asks no consumption, so its uses cannot add up '
-                     'to the harvest'},
+            {'code': 'consumption_share_only', 'waves': ('2011-12',),
+             'text': 'W1 (2011-12) records household consumption only as a share '
+                     'of the crop (section 11 Q22, ph_s11q22_a: 8,598 answers on '
+                     '9,226 lines), not as a quantity, so its uses cannot be added '
+                     'up to the harvest'},
             {'code': 'planned_uses', 'waves': ('2013-14', '2015-16'),
              'text': 'W2/W3 (2013-14, 2015-16) uses include planned ones: the '
                      'questions ask what "was (or will be)" used'},
-            {'code': 'no_harvest_finished_record', 'waves': 'all',
-             'text': "no wave records whether the household's harvest of the crop "
-                     "was finished, so no crop can be put in #2015's population"},
+            {'code': 'no_household_crop_finished_question', 'waves': 'all',
+             'text': "no wave asks, per household and crop, whether the harvest "
+                     "was finished (EHCVM's s16cq11), so no crop can be put in "
+                     "#2015's population.  Section 9 records an unfinished harvest "
+                     "only per field, where less was harvested than planted: the "
+                     "reason 'not ready / not finished' (W2-W4: ph_s9q10_a/b, "
+                     "s9q12) or a yes/no item on that reason (W5: s9q12g, 460 of "
+                     "1,370 answers yes); W1 (2011-12) has no such code"},
         ),
     },
 }
@@ -1187,20 +1265,22 @@ class GrossOutputCheckError(ValueError):
     """A frame :func:`gross_output_check` cannot judge."""
 
 
-class GrossOutputNotApplicableWarning(UserWarning):
-    """The frame holds a country the gross-output check does not apply to.
+class GrossOutputNotBuiltWarning(UserWarning):
+    """The frame holds a country whose gross-output check is not yet built.
 
     Not an error: the country's rows are left out of the result, and the
-    record (:data:`GROSS_OUTPUT_NOT_APPLICABLE`) is in
-    ``attrs[GROSS_OUTPUT_NOT_APPLICABLE_KEY]``.
+    record (:data:`GROSS_OUTPUT_NOT_BUILT`) is in
+    ``attrs[GROSS_OUTPUT_NOT_BUILT_KEY]``.
     """
 
 
-def _not_applicable_record(country: str, flat: pd.DataFrame) -> dict[str, Any]:
-    spec = GROSS_OUTPUT_NOT_APPLICABLE[country]
+def _not_built_record(country: str, flat: pd.DataFrame) -> dict[str, Any]:
+    spec = GROSS_OUTPUT_NOT_BUILT[country]
     return {
-        'applicable': False,
+        'built': False,
+        'status': 'not yet built',
         'ruling': spec['ruling'],
+        'issue': spec['issue'],
         'reasons': [{'code': r['code'], 'text': r['text'],
                      'waves': r['waves'] if isinstance(r['waves'], str) else list(r['waves'])}
                     for r in spec['reasons']],
@@ -1220,8 +1300,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     *crop_disposition* is a ``crop_disposition(valuation='sale_price')`` frame
     (a Country frame, or a Feature frame with its ``country`` level) carrying
     the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
-    EHCVM-2 Mali and Burkina Faso).  A frame without them is refused: Ethiopia
-    waits for ruling Q8-5, and its crops cannot be put in #2015's population.
+    EHCVM-2 Mali and Burkina Faso).  A frame without them is refused, except
+    for a country whose check is not yet built (below).
 
     ``population``
         #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
@@ -1255,14 +1335,15 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
 
-    A country in :data:`GROSS_OUTPUT_NOT_APPLICABLE` (Ethiopia, ruling Q8-5)
-    is not an error.  Its rows are left out of the result, and
-    ``attrs['crop_gross_output_not_applicable']`` =
-    ``{country: {'applicable': False, 'ruling', 'reasons', 'waves', 'rows'}}``
-    gives the reasons (``code``, ``text`` and the ``waves`` each holds for),
-    the waves the frame served and its row count.  One
-    :class:`GrossOutputNotApplicableWarning` names them.  A frame holding
-    only such countries gives a result with no rows and the usual columns.
+    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia: ruling Q8-5,
+    reopened 2026-12-22) is not an error.  Its rows are left out of the
+    result, and ``attrs['crop_gross_output_not_built']`` =
+    ``{country: {'built': False, 'status': 'not yet built', 'ruling', 'issue',
+    'reasons', 'waves', 'rows'}}`` gives the reasons (``code``, ``text`` and
+    the ``waves`` each holds for), where the work is tracked, the waves the
+    frame served and its row count.  One :class:`GrossOutputNotBuiltWarning`
+    names them.  A frame holding only such countries gives a result with no
+    rows and the usual columns.
     """
     df = crop_disposition
     if 'ValuationSource' not in df.columns:
@@ -1270,28 +1351,29 @@ def gross_output_check(crop_disposition: pd.DataFrame,
             "gross_output_check needs a valued frame: "
             "crop_disposition(valuation='sale_price')")
     flat = df.reset_index()
-    not_applicable: dict[str, Any] = {}
+    not_built: dict[str, Any] = {}
     if 'country' in flat.columns:
         country = flat['country'].astype(str)
-        for c in sorted(set(country) & set(GROSS_OUTPUT_NOT_APPLICABLE)):
-            not_applicable[c] = _not_applicable_record(c, flat[country == c])
-        flat = flat[~country.isin(list(not_applicable))]
+        for c in sorted(set(country) & set(GROSS_OUTPUT_NOT_BUILT)):
+            not_built[c] = _not_built_record(c, flat[country == c])
+        flat = flat[~country.isin(list(not_built))]
         names = None
     else:
         record = df.attrs.get(ATTRS_KEY)
         names = next(iter(record)) if isinstance(record, Mapping) and len(record) == 1 else None
-        if names in GROSS_OUTPUT_NOT_APPLICABLE:
-            not_applicable[names] = _not_applicable_record(names, flat)
+        if names in GROSS_OUTPUT_NOT_BUILT:
+            not_built[names] = _not_built_record(names, flat)
             flat = flat.iloc[0:0]
-    if not_applicable:
+    if not_built:
         warnings.warn(
-            "gross_output_check: not applicable to " + "; ".join(
-                f"{c} (ruling {r['ruling']}: " + ", ".join(x['code'] for x in r['reasons']) + ")"
-                for c, r in not_applicable.items())
+            "gross_output_check: not yet built for " + "; ".join(
+                f"{c} (ruling {r['ruling']}; {r['issue']}: "
+                + ", ".join(x['code'] for x in r['reasons']) + ")"
+                for c, r in not_built.items())
             + f".  Their rows are left out; the reasons are in "
-              f"attrs['{GROSS_OUTPUT_NOT_APPLICABLE_KEY}'].",
-            GrossOutputNotApplicableWarning, stacklevel=2)
-    if len(flat) or not not_applicable:
+              f"attrs['{GROSS_OUTPUT_NOT_BUILT_KEY}'].",
+            GrossOutputNotBuiltWarning, stacklevel=2)
+    if len(flat) or not not_built:
         missing = {'harvest_finished', 'harvest_recorded'} - set(flat.columns)
         if missing:
             raise GrossOutputCheckError(
@@ -1378,8 +1460,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     summary = _gross_output_summary(out, work, keys, gap, names) if len(flat) else {}
     out = out.drop(columns=['unit', 'Quantity_positive', 'done', 'recorded', 'pos', 'bad'])
     out.attrs[GROSS_OUTPUT_ATTRS_KEY] = summary
-    if not_applicable:
-        out.attrs[GROSS_OUTPUT_NOT_APPLICABLE_KEY] = not_applicable
+    if not_built:
+        out.attrs[GROSS_OUTPUT_NOT_BUILT_KEY] = not_built
     return out
 
 

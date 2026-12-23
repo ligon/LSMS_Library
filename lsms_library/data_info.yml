@@ -2424,7 +2424,10 @@ Columns:
         and none answers otherwise, or the record has no harvest line.  With
         `harvest_recorded` False it is #2015's filter population, which the
         gross-output check reads (ruling Q7 (a), @ligon 2026-12-22).  Mali
-        and Burkina Faso 2021-22; Ethiopia has no such question.
+        and Burkina Faso 2021-22.  Ethiopia asks no household-crop question:
+        section 9 records an unfinished harvest per field, where less was
+        harvested than planted (W2-W5), so it serves no flag; its check is
+        not yet built (ruling Q8-5, reopened 2026-12-22).
     harvest_recorded:
       type: bool
       optional: true
