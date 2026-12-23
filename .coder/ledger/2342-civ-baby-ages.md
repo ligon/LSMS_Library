@@ -30,13 +30,13 @@ Cold, private roots, development `74a1a3f92` against `1766538a7` (later commits 
   import fingerprints.
 - A root built by development and read with this code is rebuilt and equals the cold build.
 - Check of the 236 ages in months: 135 have a birth date; against the first visit it gives the recorded months to within one for 134.
-  The other's birth date falls after the visit. 101 have no birth date.
+  101 have no birth date.
 - Mutants, each failing a test: months not divided by 12; `age_handler` for everyone; months ignored; birth year ignored; two-digit birth year; wrong
   survey year; one wave's configuration reverted; Uganda's `merge_how` as `inner` and as `outer`.
 
 ## §5 Decided here
 - No `Derivation` key: an age in months is the survey's own answer, and the two ages from a birth year are like the 396 of #2341.
-- The birth year is set against the survey's first year, as the issue says. The first visits of the people concerned were in that year.
+- The birth year is set against the survey's first year, as the issue says.
 
 ## §6 Found, not changed
 The labels given to `REL` codes 4 to 10, 12 and 13 in these four waves do not match question 3 of the form. Recorded as a TODO in `CONTENTS.org`.
