@@ -78,7 +78,7 @@ Measured again, cold, development `48f00fa28` against `082d99418` (later commits
 
 ## §6 Pull request body
 
-**A baby born in the year of the household's interview now has age 0 instead of no age, and `working_age` uses the age the roster serves.** Ruling 31(a).
+**A baby born in the year of the household's interview now has age 0 instead of no age, and `working_age` uses the age the roster serves.** Ruling 31(a), and the ruling of 2026-12-23 on 30 Uganda babies.
 
 **1. Babies: 426 people in nine countries**
 
@@ -88,10 +88,10 @@ Measured again, cold, development `48f00fa28` against `082d99418` (later commits
 | Senegal | 82 |
 | Burkina Faso | 79 |
 | Mali | 67 |
+| Uganda | 40 |
 | Benin | 26 |
 | Cote d'Ivoire | 21 |
 | Guinea-Bissau | 16 |
-| Uganda | 40 |
 | Togo | 2 |
 
 - In a cold build of all nine countries, no other age changes and no roster row is added or lost. The babies now count in
@@ -105,7 +105,7 @@ Measured again, cold, development `48f00fa28` against `082d99418` (later commits
 - 1,699 people under one gain a row in `people_last7days`, with `working_age` False and no work answers. They were left out only because the table did
   not know their age.
 
-**2b. Ruled 2026-12-23: 30 of Uganda's 40 babies have a rule of their own.** They were born in 2014 in households whose recorded interview was in late 2013, so they joined the roster at a later visit. *The date of that visit is not recorded.*
+**3. Ruled 2026-12-23: 30 of Uganda's 40 babies have a rule of their own.** They were born in 2014 in households whose recorded interview was in late 2013, so they joined the roster at a later visit. *The date of that visit is not recorded.*
 - The rule applies to 2013-14 only. All three must hold: no age by any other route, born in 2014, household interviewed in 2013.
 - *Evidence that they were under one:* 29 of the 30 are marked "New born" (the other is blank), the agriculture questionnaire records a 2014 visit for 21, and the last interview was in October 2014.
 - *Nobody else fits.* The two other conditions (born in 2014, interviewed in 2013) pick out exactly these 30 in the raw file. Four people in this wave still have no age; their birth years are 201 (two), 31 and 1892.
