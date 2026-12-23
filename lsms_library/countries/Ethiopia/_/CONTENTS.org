@@ -7202,7 +7202,7 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   =ethiopia.crop_conversion_factors(by_code=False)=, are used only when the caller passes them:
   =crop_disposition(valuation='sale_price', shipped_factors=table)= (=crop_code= is not served
   on this table, so pass the =(t, j, u)= table).  They serve under =KgSource='shipped'=,
-  outranking a stated mass, as in =harvest_kg=.  Measured warm at =89abd0c5b=, with the
+  outranking a stated mass, as in =harvest_kg=.  Measured cold at =89abd0c5b=, with the
   section 12 donors and #2261's catch-all names (step =cdb-f4-meas=, PR #2287 review F4):
   - 57,424 use and sale rows get =shipped= kilograms: W2 9,536, W3 20,661, W4 15,229, W5 11,998.
     The record offers all 57,424 and serves them all; the table also gives kilograms to 4,701

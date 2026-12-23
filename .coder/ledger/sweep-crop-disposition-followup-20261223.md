@@ -132,7 +132,7 @@ at step end (largest 1.0 GB).
 | F2 no warning | killed (2 tests) |
 | F2 any wave keyed counts for all | killed |
 | F2 loops `spec['waves']`, not the served ones | killed (2 tests) |
-| F1 helper catches `Exception` | survived the first cut (above); re-run after the fix: see the final step |
+| F1 helper catches `Exception` | survived the first cut (above); killed after the fix (step `cdb-f9-fin`, merged head) |
 
 ### Other checks at `89abd0c5b`
 
@@ -212,8 +212,40 @@ no post-commit hook, so the merge is published with the next commit.
 
 ### Final step at the merged head
 
-(pending: hash probe of `1ab8d3a92` against the head, unit tier and unit mutants, API audit,
-docs check, config tier; delivered tests, fault mutants and the donor-warning check, cold.)
+Steps at `788fd2f74` (the merge plus the PR body draft), private roots, removed at step end:
+
+- **Hash probe**, `cdb-f9-fin`: development `1ab8d3a92` (its own clone, `PYTHONPATH` and
+  `LSMS_COUNTRIES_ROOT` on it; the JSON records `1ab8d3a92`) against the head.  Moved: 0 of
+  575 `_table_cache_hash`, 0 of 2,411 `Wave._input_hash` (30 `None` both sides), 0 of 48
+  `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`; no errors.  The
+  head differs from development by exactly this branch's seven files, so this is the
+  branch's own footprint (the coordinator's base `d7d874a7d` is #2287's head, now inside
+  development).  `AGENTS.md`, `CONTENTS.org`, tests and the ledgers are in no hash.
+- **Unit tier** (the five focused files, `-m 'not requires_s3'`): 166 passed.  API audit rc 0;
+  docs check rc 0.
+- **Unit mutants**: all six killed, the F1 helper mutant among them (`1 failed`, the
+  skip-only-on-a-source-not-held test).
+- **Delivered, cold** (`cdb-f9-del`, the seven files): 321 passed, 0 skipped, 0 failed
+  (10 min 23 s).  Baseline served 25 passed.  Faults: X1 5 failed, N1 7 failed, X2 6
+  failed, X3 Mali failed; 0 skipped in any.  The donor warning through the real `Country`
+  as at `89abd0c5b` (nokeys / empty: all waves -> the three donor waves named, `2015-16` ->
+  that wave, `2018-19` -> nothing read, no warning; unchanged: no warning, donors in all
+  three).  Root 1.0 GB.
+- **F4 at the merged head** (`cdb-f9-meas`, cold, 80 MB): `f4.json` identical to
+  `cdb-f4-meas`'s in every field.  The merge brought no Ethiopia build code and no
+  `crop_valuation.py` change (development's `transformations.py` edits since `d7d874a7d`
+  are docstrings only).
+- **Config tier** (`-m 'not requires_s3' -n 10 --dist=loadfile`): rc 0; 22,295 passed, 43
+  skipped, 4 xfailed, 0 failed (24 min 44 s).  The Uganda baseline coverage notice
+  ("0/65 entries ... deselected=65") is the deselection report the same tier printed at
+  `89abd0c5b`, not a failure.
+
+After the step: `CONTENTS.org`'s shipped-factors bullet said "Measured warm"; corrected to
+"cold" (the root was new).  No hash input.
+
+Development has since moved to `23ac02291` (#2308, Uganda 2018-19 farm area: 11 files, none of
+this branch's).  `git merge-tree` against the head is clean.  Not merged, so the reported head
+is the one the checks ran on; the merge master can take it.
 
 ## §8 PR body (draft; not posted; the PR opens after #2287 merges, which it has)
 
@@ -270,9 +302,15 @@ lines with `s9q10` = 1.
 row in the Site Q table and its columns in the scope row; the purchase-gap paragraph now says
 Ethiopia's `District` was a bare code, fixed since by GH #2156.
 
-**Checks** at the merged head (development `1ab8d3a92`): (final step, pending).
+**Checks** at the merged head (development `1ab8d3a92`), private roots:
+- focused unit tier 166 passed; API audit and docs check clean;
+- delivered, cold root (the seven crop_disposition files): 321 passed, 0 skipped;
+- the four faults above, the review's two mutants (F3) and four more on F1 and F2: all fail
+  as they should;
+- config tier (`-m 'not requires_s3'`): 22,295 passed, 43 skipped, 4 xfailed, 0 failed.
 
-**Cache:** (pending; expected 0: the edits are read-path code, tests and docs).
+**Cache:** 0 moved against development `1ab8d3a92`: 0 of 575 table hashes, 0 of 2,411 wave
+hashes, 0 of 48 and 0 of 38 fingerprints.  The edits are read-path code, tests and docs.
 
 Found, not fixed (another lane's): `Ethiopia/_/derivations.yml`'s permanent-crop entry says
 no W5 questionnaire is held; three have been held since GH #650.
