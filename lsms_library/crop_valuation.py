@@ -336,6 +336,29 @@ def _scoped_shipped_factors(shipped_factors, country_name):
     return None, f'the table has no row for country {country_name!r}'
 
 
+def factor_table_digest(shipped_factors, country_name) -> str:
+    """A digest of what a factor table says for one country, for comparing two tables.
+
+    Over the join keys as the ladder compares them and the usable factors, in any
+    row order and with the keys as columns or index levels; ``Source`` is left out.
+    A table keyed on ``country`` is read for *country_name*'s rows only.
+    """
+    from hashlib import sha256
+
+    from .transformations import (SHIPPED_FACTOR_JOIN_LEVELS, _normalise_join_key,
+                                  _shipped_table_key, _valid_factor)
+    sf = shipped_factors
+    keys = [k for k in SHIPPED_FACTOR_JOIN_LEVELS if k in sf.index.names or k in sf.columns]
+    cols = {k: [str(x) for x in _normalise_join_key(_shipped_table_key(sf, k))] for k in keys}
+    mine = [True] * len(sf)
+    if 'country' in cols:
+        want = _normalise_join_key(pd.Series([country_name]))[0]
+        mine = [x == want for x in cols.pop('country')]
+    factors = [repr(float(x)) for x in _valid_factor(sf['KgFactor'])]
+    rows = sorted(r[1:] for r in zip(mine, *cols.values(), factors) if r[0])
+    return sha256(repr((list(cols) if rows else [], rows)).encode()).hexdigest()[:16]
+
+
 def _known_state(state: np.ndarray) -> np.ndarray:
     """True where a crop state is recorded (not ``'NA'``, blank or ``unknown...``)."""
     return np.array([x not in ('', 'NA') and not str(x).casefold().startswith('unknown')
@@ -775,8 +798,9 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
             np.array([], dtype=bool), donors={}, catch_labels=catch_labels,
             catch_known=catch_known, rungs=[],
             shipped=(None if shipped_factors is None else
-                     dict.fromkeys(('rows_offered', 'rows_rejected_by_screen', 'rows_served',
-                                    'extra_sale_donors_served'), 0)),
+                     {**dict.fromkeys(('rows_offered', 'rows_rejected_by_screen', 'rows_served',
+                                       'extra_sale_donors_served'), 0),
+                      'table_digest': factor_table_digest(shipped_factors, name)}),
             extra=None, implied={})}
         return settle_derivations(out, name, {})
     flat = df.reset_index()
@@ -999,6 +1023,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
                   'rows_rejected_by_screen': int(shipped_rejected[:n].sum()),
                   'rows_served': int(np.sum(kg_source == 'shipped')),
                   'extra_sale_donors_served': int(np.sum(shipped_extra)),
+                  'table_digest': factor_table_digest(shipped_factors, name),
                   **({'note': shipped_note} if shipped_note else {})}),
         extra=extra_record,
         implied=_implied_record(t, implied_asked, kg_source, implied))

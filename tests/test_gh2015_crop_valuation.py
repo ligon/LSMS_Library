@@ -260,8 +260,9 @@ def test_a_shipped_factor_serves_kilograms_only_when_passed():
     h2 = value(out, 'h2', 'stored')
     assert h2['KgSource'] == 'shipped' and h2['Quantity_kg'] == 45.0
     record = out.attrs[V.ATTRS_KEY]['Mali']
-    assert record['shipped_factors'] == {'rows_offered': 2, 'rows_rejected_by_screen': 0,
-                                         'rows_served': 2, 'extra_sale_donors_served': 0}
+    assert record['shipped_factors'] == {
+        'rows_offered': 2, 'rows_rejected_by_screen': 0, 'rows_served': 2,
+        'extra_sale_donors_served': 0, 'table_digest': V.factor_table_digest(table, 'Mali')}
     import json
     json.dumps(out.attrs[V.ATTRS_KEY])                # the record stays JSON
     assert record['waves'][W]['kg']['shipped'] == 2

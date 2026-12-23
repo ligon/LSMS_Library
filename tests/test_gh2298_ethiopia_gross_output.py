@@ -46,29 +46,32 @@ def harvest(i, q, u='Kg', *, j='Maize', t=W5, plot='1_1_1', obs='1'):
 
 
 def run(monkeypatch, uses, crops, *, unfinished=(), blank=(), not_harvested=(), lines=None,
-        shipped=None, valued_with=None, frame=False, condition=None):
+        quantity=None, shipped=None, valued_with=None, frame=False, condition=None):
     """The report on synthetic frames.  Section 9 is one line per harvest row, plus
     *blank* (harvested, no quantity) and *not_harvested* keys."""
     import lsms_library.country as country
     monkeypatch.setattr(country, 'Country', FakeEthiopia)
     keys = ['t', 'i', 'j']
     s9 = pd.DataFrame(
-        [dict(t=r['t'], i=r['i'], j=r['j'], q=pd.notna(r['Quantity']), b=False, n=False)
+        [dict(t=r['t'], i=r['i'], j=r['j'], q=pd.notna(r['Quantity']), b=False, n=False,
+              a=0.0 if pd.isna(r['Quantity']) else r['Quantity'])
          for r in crops if r['plot_id'] != 'Farm-level']
         + [dict(zip(keys, k), q=False, b=True, n=False) for k in blank]
         + [dict(zip(keys, k), q=False, b=False, n=True) for k in not_harvested],
-        columns=[*keys, 'q', 'b', 'n'])
+        columns=[*keys, 'q', 'b', 'n', 'a']).fillna({'a': 0.0})
     s9 = s9.assign(u=[tuple(k) in set(unfinished) for k in s9[keys].to_numpy()])
     g = s9.groupby(keys)
     table = pd.DataFrame({
         'lines': g.size(), 'fields_not_harvested': g['n'].sum().astype(int),
-        'lines_with_quantity': g['q'].sum().astype(int),
+        'lines_with_quantity': g['q'].sum().astype(int), 'quantity': g['a'].sum().astype(float),
         'lines_harvested_without_quantity': g['b'].sum().astype(int), 'unfinished': g['u'].any()})
     state = pd.Series([(condition or {}).get(i, 'threshed') for i in
                        table.index.get_level_values('i')], index=table.index)
     table = table.assign(harvest_condition=state, state_unconverted=state.isin(['cut', 'unthreshed']))
     if lines is not None:
         table['lines_with_quantity'] = lines
+    if quantity is not None:
+        table['quantity'] = quantity
     asked = []
     monkeypatch.setattr(G, '_section9', lambda c, waves: asked.append(list(waves)) or table[
         table.index.get_level_values('t').isin(waves)])
@@ -76,6 +79,9 @@ def run(monkeypatch, uses, crops, *, unfinished=(), blank=(), not_harvested=(), 
     for col in ('Quantity', 'Quantity_kg', 'Value'):
         cd[col] = pd.to_numeric(cd[col]).astype('Float64')
     cd = cd.set_index(['t', 'i', 'j', 'production_obs', 'use'])
+    if valued_with is not None:                             # as the valuation records it
+        valued_with = {'table_digest': V.factor_table_digest(
+            FACTORS if shipped is None else shipped, 'Ethiopia'), **valued_with}
     cd.attrs[V.ATTRS_KEY] = {'Ethiopia': {'shipped_factors': valued_with or 'not passed'}}
     cp = pd.DataFrame(crops)
     cp['Quantity'] = pd.to_numeric(cp['Quantity']).astype('Float64')
@@ -204,9 +210,54 @@ def test_an_unknown_use_makes_the_sum_unknown(monkeypatch, response):
     assert one(out, 'a')['reason'] == 'use_amount_unknown'
 
 
-def test_a_flag_or_line_that_does_not_join_is_counted_not_passed_over(monkeypatch):
-    out = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], lines=2)
+@pytest.mark.parametrize('differs', [{'lines': 2}, {'quantity': 3.0}])
+def test_a_flag_or_line_that_does_not_join_is_counted_not_passed_over(monkeypatch, differs):
+    out = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], **differs)
     assert one(out, 'a')['reason'] == 'harvest_lines_do_not_match'
+
+
+def test_nothing_harvested_with_a_use_is_counted(monkeypatch):
+    out = run(monkeypatch, [use('a', 1.0), use('b', 0.0)], [harvest('c', 1.0)],
+              not_harvested=[(W5, 'a', 'Maize'), (W5, 'b', 'Maize')])
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]
+    assert (rec['not_comparable']['nothing_harvested'], rec['nothing_harvested_with_uses']) == (2, 1)
+
+
+def test_the_32_bit_gram_is_the_stated_gram(monkeypatch):
+    """The World Bank tables' gram is 0.0010000000475 kg.  1 kg harvested and twice
+    500 g used are the same amount, by the unit's own weight; 1.005 kg is not."""
+    gram = float(np.float32(0.001))
+    assert gram != 0.001
+    table = pd.DataFrame([(W5, 'Maize', 'Gram', gram)],
+                         columns=['t', 'j', 'u', 'KgFactor']).set_index(['t', 'j', 'u'])
+    out = run(monkeypatch, [use(i, q, 'Gram', kg=q * gram, source='shipped', obs=o)
+                            for i, q, o in (('a', 500.0, 'a'), ('a', 500.0, 'b'),
+                                            ('b', 1005.0, 'a'))],
+              [harvest('a', 1.0), harvest('b', 1.0)], shipped=table, valued_with={})
+    assert set(out['basis']) == {'stated_mass'}
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]['by_basis']['stated_mass']
+    assert (rec['uses_equal'], rec['uses_more'], rec['uses_less']) == (1, 1, 0)
+
+
+def test_a_sale_site_q_flags_gives_the_harvest_no_weight(monkeypatch):
+    """Twenty Tasa sold at 20 and twenty at 40, a median of 30; a kilogram at 10: 3 kg.
+    The 1,000 Tasa sold at 100 each are flagged, or the median would be 40."""
+    sales = [use(f's{k}', 1.0, use='sold', kg=1.0, source='metric', value=10.0,
+                 vsource='reported') for k in range(10)]
+    sales += [use(f't{k}', 1.0, 'Tasa', use='sold', source='none', value=20.0 + 20.0 * (k % 2),
+                  vsource='reported') for k in range(40)]
+    sales += [use('big', 1000.0, 'Tasa', use='sold', source='none', value=100000.0,
+                  vsource='reported')]
+    out = run(monkeypatch, [*sales, use('a', 5.0, kg=5.0, source='metric')],
+              [harvest('a', 3.0, 'Tasa')])
+    assert one(out, 'a')['harvest'] == pytest.approx(9.0)
+
+
+def test_an_amount_site_q_flags_is_counted_and_kept(monkeypatch):
+    out = run(monkeypatch, [*(use(f'o{k}', 1.0) for k in range(40)), use('a', 5000.0)],
+              [harvest('a', 5000.0)])
+    got = one(out, 'a')
+    assert (got['status'], got['uses'], got['flagged_amounts']) == ('compared', 5000.0, 1)
 
 
 def test_a_harvest_measured_cut_or_unthreshed_is_not_compared(monkeypatch):
@@ -245,6 +296,24 @@ def test_section_9_is_read_once_per_line_and_keyed_as_served(monkeypatch):
         True, 'threshed', False)
     assert (b['lines'], b['lines_harvested_without_quantity'], b['unfinished']) == (3, 1, True)
     assert (b['harvest_condition'], b['state_unconverted']) == ('several', True)
+
+
+def test_the_write_in_not_finished_is_the_answer_not_finished(monkeypatch):
+    """2018-19: eight lines are coded "other" with exactly this text.  No other text is
+    read, nor that one beside another question."""
+    import lsms_library.local_tools as tools
+    same = 'NOT READY/NOT FINISHED'
+    raw = pd.DataFrame(
+        [(1, 8, same, ''), (2, 8, 'FROST', ''), (3, 7, '', ''), (4, np.nan, '', same),
+         (5, 8, 'Not harvested', '')],
+        columns=['household_id', 's9q12', 's9q12_os', 's9q14_os']).assign(
+            s9q00b=2, s9q04=1, s9q05a=1.0, s9q07=4)
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
+        '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
+    got = G._section9(FakeEthiopia(), [W4])['unfinished']
+    assert got.droplevel(['t', 'j']).to_dict() == {
+        '1': True, '2': False, '3': True, '4': False, '5': False}
 
 
 def test_a_recorded_zero_is_an_amount_and_needs_no_unit(monkeypatch):
@@ -290,6 +359,49 @@ def test_one_factor_table_or_none_on_both_sides(monkeypatch):
         run(monkeypatch, uses, crops, valued_with={'rows_served': 0})
     with pytest.raises(V.GrossOutputCheckError, match='valued without it'):
         run(monkeypatch, uses, crops, shipped=FACTORS)
+
+
+@pytest.mark.parametrize('other', [
+    FACTORS * 2, FACTORS.assign(KgFactor=[12.0, 12.5]), FACTORS.iloc[:1], FACTORS.iloc[:0],
+    FACTORS.rename(index={'Esir': 'Tasa'})],
+    ids=['doubled', 'one-changed', 'half', 'empty', 'another-unit'])
+def test_another_factor_table_is_refused(monkeypatch, other):
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True, valued_with={})
+    with pytest.raises(V.GrossOutputCheckError, match='not the table the uses were valued with'):
+        G.household_crop_check(cd, cp, shipped_factors=other)
+
+
+@pytest.mark.parametrize('same', [
+    FACTORS, FACTORS.iloc[::-1], FACTORS.reset_index(),
+    FACTORS.reset_index().assign(Source='x')[['u', 'KgFactor', 'Source', 'j', 't']],
+    pd.concat([FACTORS.assign(country='Ethiopia'), (FACTORS * 9).assign(country='Mali')])],
+    ids=['same', 'reordered', 'columns', 'with-source', 'keyed-on-country'])
+def test_the_same_table_in_another_shape_is_accepted(monkeypatch, same):
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True, valued_with={})
+    assert one(G.household_crop_check(cd, cp, shipped_factors=same), 'a')['status'] == 'compared'
+
+
+@pytest.mark.parametrize('table', [None, FACTORS], ids=['no-table', 'table'])
+def test_a_frame_that_lost_its_valuation_record_is_refused(monkeypatch, table):
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True,
+                 valued_with=None if table is None else {})
+    unlike = cd.copy()
+    unlike.attrs = {}
+    lost = pd.concat([cd, unlike.iloc[:0]])
+    assert not lost.attrs
+    with pytest.raises(V.GrossOutputCheckError, match='no valuation record'):
+        G.household_crop_check(lost, cp, shipped_factors=table)
+
+
+def test_a_frame_valued_with_a_holdout_is_refused(monkeypatch):
+    """#2289: the withheld sales price no use, and would still weigh the harvest."""
+    cd, cp = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], frame=True)
+    record = cd.attrs[V.ATTRS_KEY]['Ethiopia']
+    record['holdout'] = {'households': 0}
+    assert len(G.household_crop_check(cd, cp)) == 1
+    record['holdout'] = {'households': 3, 'households_found': 0}
+    with pytest.raises(V.GrossOutputCheckError, match='valued with holdout='):
+        G.household_crop_check(cd, cp)
 
 
 def test_a_frame_it_cannot_judge_is_refused(monkeypatch):
@@ -386,7 +498,12 @@ def test_the_population_is_every_household_crop_in_the_source_files(served, wave
     a = set(zip(s9['household_id'], s9['s9q00b']))
     blank = s11[code11].isna()
     b = set(zip(s11.loc[~blank, 'household_id'], s11.loc[~blank, code11]))
-    flagged = s9[pd.to_numeric(s9[var], errors='coerce') == code]
+    said = pd.to_numeric(s9[var], errors='coerce') == code
+    if wave == W4:
+        written = s9['s9q12_os'].astype(str).str.strip().str.upper()
+        assert int((written == 'NOT READY/NOT FINISHED').sum()) == 8
+        said = said | (written == 'NOT READY/NOT FINISHED')
+    flagged = s9[said]
     bad = set(zip(flagged['household_id'], flagged['s9q00b']))
     got = out.loc[[wave]]
     raw = PINNED_RAW[wave]
@@ -394,14 +511,17 @@ def test_the_population_is_every_household_crop_in_the_source_files(served, wave
     # codes sharing a label (Leafy Greens) fold; a line with no crop code records no use
     # either, is not served, and is no household-crop
     assert len(got) == raw['crops'] - raw['folded']
-    assert 'unknown_crop' not in set(got.index.get_level_values('j'))
-    assert int((got['population'] == 'known unfinished').sum()) == raw['bad_served']
+    unknown = 'unknown_crop' in set(got.index.get_level_values('j'))
+    unfinished = int((got['population'] == 'known unfinished').sum())
+    assert not unknown                       # plain values: a failure prints no household
+    assert unfinished == raw['bad_served']
 
 
 @pytest.mark.requires_s3
 def test_the_statuses_and_reasons_partition_the_household_crops(served):
     shipped, cd, cp, table, out = served
-    assert out.index.is_unique
+    unique = bool(out.index.is_unique)
+    assert unique
     summary = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia']
     assert list(summary) == ['2011-12', '2013-14', '2015-16', W4, W5]
     for w in (W4, W5):
@@ -446,13 +566,13 @@ def test_the_report_changes_neither_table(served):
     shipped, cd, cp, table, out = served
     before = cd.copy(), cp.copy()
     G.household_crop_check(cd, cp, shipped_factors=table)
-    pd.testing.assert_frame_equal(cd, before[0])
-    pd.testing.assert_frame_equal(cp, before[1])
+    same = cd.equals(before[0]) and cp.equals(before[1])
+    assert same                              # a failure prints no household
 
 
 #: From the source files, by household id and crop code.
 PINNED_RAW: dict = {
-    W4: dict(crops=10349, blank=2, bad=278, folded=19, bad_served=278),
+    W4: dict(crops=10349, blank=2, bad=286, folded=19, bad_served=286),
     W5: dict(crops=8262, blank=0, bad=343, folded=21, bad_served=343)}
 
 def _pin(crops, reasons, bases):
