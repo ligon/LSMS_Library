@@ -9172,6 +9172,17 @@ The counts are of =earnings= rows, not =income= rows: =income.py= drops an
 all-zero total, so a gate-zero household has an =income= row only through
 its enterprise income (4,413 of the 11,741 gate-zero rows; 594 of 1,764 in
 2019-20). Every set-rate-estimate row has one (an estimate is never 0).
+47 of the 48 partial-sum rows have one. The 48th is a 2019-20 household
+whose Earnings is 0.
+- Its only reported amount is a Q78 of 0, on a main job paid in kind
+  (Q77 = 4).
+- Beside it is set-rate second-job pay (Q79 = 1, no Q80), which is not
+  valued (B7).
+- It has no enterprise income, so its total is zero and =income.py= drops it
+  (review of PR #2305, F4).
+
+A count of =None= rather than a number means the dependency could not be
+read, which is not the same as 0 (=docs/guide/derivations.md=).
 
 * labor: the recorded pay terms and last-week hours, per job (GH #2182, B1, 2026-12-22)
 
