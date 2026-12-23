@@ -17,6 +17,7 @@ _ihps_country = importlib.util.module_from_spec(_spec)
 _tools._exec_declared_source_module(_spec, _ihps_country)
 ihps_baseline_status = _ihps_country.ihps_baseline_status
 _ihps_panel_cluster_features = _ihps_country.ihps_panel_cluster_features
+_fill_visit_2_age = _ihps_country.fill_visit_2_age
 
 # --- food_security (8-item adult food-insecurity scale) -----------------
 # HH_MOD_T_13 (IHPS 2013) carries an 8-item adult food-insecurity battery
@@ -108,3 +109,8 @@ def interview_date(df):
     from _malawi_interview_dates import parsed_interview_dates
 
     return parsed_interview_dates(df, '2013-14', components=True)
+
+
+def household_roster(df):
+    """Serve the stated Visit 2 age where Visit 1 has none (malawi.py)."""
+    return _fill_visit_2_age(df, wave='2013-14')

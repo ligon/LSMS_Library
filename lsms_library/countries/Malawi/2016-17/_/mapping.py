@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-import calendar
 import importlib.util
 from pathlib import Path
 import numbers
@@ -22,6 +21,7 @@ _tools._exec_declared_source_module(_spec, _ihps_country)
 ihps_baseline_status = _ihps_country.ihps_baseline_status
 _ihps_panel_cluster_features = _ihps_country.ihps_panel_cluster_features
 _carry_ihps_stratum = _ihps_country.carry_ihps_stratum
+_fill_visit_2_age = _ihps_country.fill_visit_2_age
 
 from malawi_sample_component import ihs_component, ihps_component
 
@@ -181,54 +181,6 @@ def interview_date(df):
     return parsed_interview_dates(df, '2016-17', panel_visit=True, sentinels=('##N/A##',))
 
 
-# --- household_roster: an age for the people with no Visit 1 age ------------
-
-_MONTHS = {name.upper(): number for number, name in enumerate(calendar.month_name) if name}
-
-
-def _month_number(value):
-    """Month of birth, 1 to 12, from its label or code; None if not recorded."""
-    if pd.isna(value):
-        return None
-    if isinstance(value, str):
-        try:
-            return _MONTHS[value.strip().upper()]
-        except KeyError:
-            raise ValueError(f'Malawi 2016-17 roster: unknown month label {value!r}') from None
-    return int(value) if value in range(1, 13) else None
-
-
-def _age_at_visit(month, year, visit):
-    """Completed years on the visit date, or NaN.
-
-    ``age_handler`` puts the unrecorded day of birth on the 15th.  A baby born in
-    the month of the visit is 0, also when the visit was before the 15th.  Without
-    a usable month, year and visit date there is no age: there is no nominal year.
-    """
-    month = _month_number(month)
-    if month is None or pd.isna(year) or pd.isna(visit):
-        return np.nan
-    return np.floor(_tools.age_handler(m=month, y=year, interview_date=visit,
-                                       interview_year=visit.year))
-
-
 def household_roster(df):
-    """Fill a blank age from the birth date at Visit 2; never touch a stated one.
-
-    ``hh_b05a`` is the panel's Visit 1 age.  The people without one are mostly in
-    households with a single, combined visit, or new at Visit 2.  They have a Visit 2
-    age (``hh_b06_3a``), which this wave does not serve; CONTENTS.org, 2026-12-23,
-    compares the two.
-    """
-    helpers = ['_birth_month', '_birth_year', '_visit2']
-    # A misspelled variable in a two-file block arrives as a column of NaN.
-    empty = [c for c in helpers if c not in df or df[c].isna().all()]
-    if empty:
-        raise ValueError(f'Malawi 2016-17 roster: no values read for {empty}')
-    text = df['_visit2'].astype('string').str.strip()
-    visit = pd.to_datetime(text.mask(text.isin(['', '##N/A##'])), format='%Y-%m-%d')
-    blank = df['Age'].isna().to_numpy()
-    df.loc[blank, 'Age'] = [
-        _age_at_visit(*person) for person in zip(
-            df.loc[blank, '_birth_month'], df.loc[blank, '_birth_year'], visit[blank])]
-    return df.drop(columns=helpers)
+    """Serve the stated Visit 2 age where Visit 1 has none (malawi.py)."""
+    return _fill_visit_2_age(df, wave='2016-17')

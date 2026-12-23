@@ -248,41 +248,26 @@ food_security:
             - mapping: fies_score
 
 household_roster:
-    # The panel records the age at each of its two visits.  `hh_b05a` is the
-    # Visit 1 answer, blank for 934 people who have only a Visit 2 answer.
-    # The `household_roster` hook (mapping.py) works their age out from the
-    # month and year of birth at the household's Visit 2 date, and drops the
-    # three `_` columns.  CONTENTS.org, 2026-12-23.
-    dfs: [module_b, panel_cover]
-    merge_on: [i]
-    merge_how: left
-    final_index: [t, i, pid]
-    module_b:
-        file:
-            - Cross_Sectional/hh_mod_b.dta
-            - Panel/hh_mod_b_16.dta:
-                i: y3_hhid
-                pid: id_code
-                # Panel only: the one blank age in the cross-section has no
-                # birth date.
-                _birth_month: hh_b06a
-                _birth_year: hh_b06b
-        idxvars:
-            i:
-                - case_id
-                - mapping: cs_i
-            pid: pid
-        myvars:
-            Sex: hh_b03
-            Age: hh_b05a
-            Relationship: hh_b04
-            MonthsAway: hh_b07
-    panel_cover:
-        file: Panel/hh_mod_a_filt_16.dta
-        idxvars:
+    # The panel asks the age at each of its two visits.  `Age` is the Visit 1
+    # answer.  Where it is blank, the `household_roster` hook (mapping.py) serves
+    # the Visit 2 answer; it drops `_age_visit2`.  CONTENTS.org, 2026-12-23.
+    file:
+        - Cross_Sectional/hh_mod_b.dta
+        - Panel/hh_mod_b_16.dta:
             i: y3_hhid
-        myvars:
-            _visit2: interviewdate_v2
+            pid: id_code
+            # Panel only: the cross-section asks the age once.
+            _age_visit2: hh_b06_3a
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+        pid: pid
+    myvars:
+        Sex: hh_b03
+        Age: hh_b05a
+        Relationship: hh_b04
+        MonthsAway: hh_b07
 
 individual_education:
     file:

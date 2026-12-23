@@ -5835,6 +5835,8 @@ def assemble_plot_labor(t, pieces):
 #     SOB   = hh_e08 (+ hh_e09)                        -> SOB_work/SB_hrs
 #     wage  = hh_e11 (wage) + hh_e10 (ganyu)           -> wage_work/wage_hrs
 #     working_age = (roster age hh_b05a >= 5), NA for an unknown age.
+#     The 2016-17 panel uses the Visit 2 age hh_b06_3a where hh_b05a is
+#     blank, as household_roster does.
 # Industry hh_e20b is omitted by the 2024-25 driver (no release dictionary).
 
 # WB hh_e20b industry-range bins (MWI_IHPS{1-4}.do): code -> label.
@@ -5908,9 +5910,31 @@ def _summed_hours_rows(hours, layout):
     return hours[totals].notna().any(axis=1)
 
 
+def first_stated_age(visit1, visit2):
+    """The Visit 1 age; where it is blank, the Visit 2 age; else missing.
+
+    The IHPS asks the age at both visits (``hh_b05a``, ``hh_b06_3a``).  A
+    Visit 1 answer is never replaced, and no age is worked out from the birth
+    date.  ``household_roster`` serves this age and
+    ``people_last7days.working_age`` tests it.  CONTENTS.org, 2026-12-23.
+    """
+    return visit1.where(visit1.notna(), visit2)
+
+
+def fill_visit_2_age(df, *, wave):
+    """Roster hook of the IHPS waves that ship a Visit 2 age (GH #2023)."""
+    # In a two-file block a misspelled variable arrives as a column of NaN.
+    if '_age_visit2' not in df or df['_age_visit2'].isna().all():
+        raise ValueError(f'Malawi {wave} household_roster: no Visit 2 age '
+                         'was read (hh_b06_3a)')
+    df['Age'] = first_stated_age(df['Age'], df['_age_visit2'])
+    return df.drop(columns='_age_visit2')
+
+
 def _people_last7days_block(labor, *, t, hhid, pid, layout,
                             i_prefix=None, roster=None,
-                            roster_hhid=None, roster_pid=None):
+                            roster_hhid=None, roster_pid=None,
+                            roster_age_visit2=None):
     """Build one wave-half's reported (i, pid) 7-day time-use block.
 
     Parameters
@@ -5929,6 +5953,9 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     roster, roster_hhid, roster_pid : optional -- the Module B roster half
         (convert_categoricals=False) used to derive working_age = age>=5 in
         the 'modern' layout.  Ignored for 'legacy'.
+    roster_age_visit2 : str | None -- the roster's Visit 2 age column, where the
+        half has one; it is tested where ``hh_b05a`` is blank, as the roster
+        serves it (``first_stated_age``).
 
     Returns a DataFrame [i, pid, farm_work, SOB_work, wage_work, farm_hrs,
     SB_hrs, wage_hrs, wage_industry, working_age] (index reset).
@@ -5970,6 +5997,9 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         # The roster must supply the age field. Within it, a missing age
         # leaves eligibility unknown instead of recording a known child.
         age = pd.to_numeric(r['hh_b05a'], errors='coerce').astype('Float64')
+        if roster_age_visit2 is not None:
+            age = first_stated_age(age, pd.to_numeric(
+                r[roster_age_visit2], errors='coerce').astype('Float64'))
         r['_wa'] = age.ge(5)
         key = r[['_i', '_pid', '_wa']].drop_duplicates(['_i', '_pid'])
         merged = out.merge(key, left_on=['i', 'pid'],
