@@ -422,5 +422,15 @@ PINNED_RAW: dict = {
     W4: dict(crops=10349, blank=2, bad=278, folded=21, bad_served=278),
     W5: dict(crops=8262, blank=0, bad=343, folded=21, bad_served=343)}
 
+def _pin(crops, reasons, bases):
+    """(household-crops, reasons in their order, bases in theirs)."""
+    return crops, dict(zip(G.NOT_COMPARABLE_REASONS, reasons)), dict(zip(G.BASES, bases))
+
+
 #: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
-PINNED: dict = {False: {}, True: {}}
+#: Only ``no_common_unit`` and the bases move with the table.
+PINNED: dict = {
+    False: {W4: _pin(10330, (278, 81, 1116, 0, 0, 160, 1, 1429, 2248), (1123, 3176, 487, 0, 231)),
+            W5: _pin(8241, (343, 69, 1039, 0, 4, 417, 5, 452, 1911), (1371, 1983, 451, 0, 196))},
+    True: {W4: _pin(10330, (278, 81, 1116, 0, 0, 160, 1, 1429, 873), (1123, 3176, 473, 1614, 6)),
+           W5: _pin(8241, (343, 69, 1039, 0, 4, 417, 5, 452, 759), (1371, 1983, 434, 1328, 37))}}
