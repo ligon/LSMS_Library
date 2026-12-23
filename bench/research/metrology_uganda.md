@@ -203,8 +203,10 @@ effects and K in training the corresponding estimates are 11.91 and
 
 ## Sample and reproduction
 
-The seven overlapping UNPS waves from 2009–10 to 2019–20 yield 5,101 panel
-households. Keep one mean log report per household, wave, location,
+The seven UNPS waves from 2009–10 to 2019–20 yield 5,101 panel
+households. We fix this window explicitly. The earlier 2005–06 UNHS
+records now served by the library report harvests at farm level.
+Keep one mean log report per household, wave, location,
 source, food and unit. There are 18,014 purchases, 14,912 sales, 25,757
 food valuations and 19,343 reported conversions. The food valuation
 agrees with own value divided by quantity on 25,399 of 25,754 comparable

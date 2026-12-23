@@ -47,8 +47,10 @@ def _sales(crops, geo):
     # A missing unit, condition or response cannot corroborate a label.
     valid = (paired & grain.fillna(False) & matches
              & r[crops.index.names].notna().all(axis=1))
-    s = r.loc[valid].set_index(crops.index.names)[
-        ["Quantity_sold", "Value_sold", "Unit_sold", "Condition_sold"]]
+    columns = ["Quantity_sold", "Value_sold", "Unit_sold", "Condition_sold"]
+    if "Derivation" in crops:
+        columns.append("Derivation")
+    s = r.loc[valid].set_index(crops.index.names)[columns]
     assert s.index.is_unique
     print("Positive sales in five goods", int(paired.sum()), "sold and harvest units agree",
           int((paired & agrees).sum()), "retained", len(s))
@@ -83,7 +85,7 @@ def _inputs():
     food = _purchases(native, geo, GOODS)
     # 2018-19 includes bills computed from other households. Keep them
     # out of both estimation and scoring, even in the purchase-only fit.
-    donors, _ = _purchase_gap_donors(native.loc[food.index], np.ones(len(food), dtype=bool))
+    donors, _ = _purchase_gap_donors(food, np.ones(len(food), dtype=bool))
     print("Purchase pairs", len(food), "excluded by donor provenance", int((~donors).sum()))
     food = _area(food.loc[donors])
     crops = n.crop_production(waves=waves)

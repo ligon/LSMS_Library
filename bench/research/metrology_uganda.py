@@ -35,6 +35,9 @@ PACKAGES = [f"{name} ({size})" for name in ("Bunch", "Cluster", "Heap", "Piece")
             for size in ("Small", "Medium", "Big")] + [
     "Plastic Basin (15 lts)", "Plastic Basin (5 ltrs)", "Tin (Debe) (20 lts)", "Cup/Mug(0.5lt)"]
 CELL = ["j", "t", "v", "u"]
+# Keep the UNPS panel fixed. GH 2152 added the earlier UNHS farm-level
+# crop records to the same table after this comparison was designed.
+WAVES = ["2009-10", "2010-11", "2011-12", "2013-14", "2015-16", "2018-19", "2019-20"]
 
 
 def _reports(food, crops):
@@ -92,8 +95,10 @@ def _matches(rows, within_household=False):
 
 def _load():
     ug = ll.Country("Uganda")
-    rows = _reports(ug.food_acquired(labels="Aggregate"), ug.crop_production())
-    return rows.join(ug.sample()[["ea", "Region", "District"]], on=["i", "t"], validate="m:1")
+    rows = _reports(ug.food_acquired(waves=WAVES, labels="Aggregate"),
+                    ug.crop_production(waves=WAVES))
+    sample = ug.sample(waves=WAVES)[["ea", "Region", "District"]]
+    return rows.join(sample, on=["i", "t"], validate="m:1")
 
 
 # Unit deviations use the same penalty of one throughout. No tuning

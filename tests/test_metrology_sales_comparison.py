@@ -19,12 +19,14 @@ def test_screen_requires_matching_sold_package_and_grain_form():
         condition_sold_native=["Grain", "Grain", "Décortiqué"] + [None]*7,
         Quantity_sold=pd.array([1.]*7 + [None, 2., 2.], dtype="double[pyarrow]"),
         Value_sold=20., Quantity_sold_kg=[None]*8 + [100., 50.], Quantity_kg=1e6,
+        Derivation=pd.array(["source"] + [None]*9, dtype="string"),
     )).set_index(["i", "t", "v", "crop", "u", "condition"])
     geo = pd.DataFrame({"Region": "R", "Rural": "Urban"},
                        index=pd.MultiIndex.from_product([[first, last], ["1"]], names=["t", "v"]))
     a = trial._sales(crops, geo)
     assert a.index.get_level_values("i").tolist() == [0, 8, 9]
     assert not {"Quantity_kg", "Quantity_sold_kg"} & set(a)
+    assert a.Derivation.dropna().tolist() == ["source"]
     assert trial._targets(a).u.tolist() == [trial.WHOLE, sack, sack]
     assert trial._targets(a, shared_tiya=False).u.tolist() == ["Tiya (crop)", sack, sack]
     kept = trial._sacks(crops, a)
