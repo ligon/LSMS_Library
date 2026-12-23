@@ -1480,17 +1480,17 @@ change in several wave pairs at once (12 of the 21), for example 2010Q3 to
 same household is served in both waves, so each code is classed by ALL its
 tied pairs (changes within a metre of the largest):
 
-| rounds                | codes compared | changed | released fix of a served household changed, every tied pair | another household served and neither one's fix changed, every tied pair | depends on the pair |
+| rounds                | codes compared | changed | released fix of a served household changed, every tied pair | another household served and no change seen in either one's own fix, every tied pair | depends on the pair |
 |-----------------------+----------------+---------+-------------------------------------------------------------+------------------------------------------------------------------------+---------------------|
 | post-planting         |            850 |      21 |                                                          14 |                                                                      4 |                   3 |
 | post-harvest          |            850 |      10 |                                                           9 |                                                                      1 |                   0 |
 | both, pooled          |            870 |      21 |                                                           9 |                                                                      4 |                   8 |
 
-So most changes are in the source.  Taking one pair per code instead gives
-14 / 7 (latest pair) to 17 / 4 (earliest) in the planting rounds, and 9 / 12
-to 17 / 4 pooled: pooling makes more codes ambiguous, and does not by itself
-show that more changes come from serving another household.  Compare like
-rounds.  A change is not evidence of a move or of an error.
+So within like rounds most changes are in the source; pooled, 9 of 21 are and
+8 depend on the pair.  Taking one pair per code instead gives 14 / 7 (latest
+pair) to 17 / 4 (earliest) in the planting rounds, and 9 / 12 to 17 / 4
+pooled: pooling makes more codes ambiguous, and does not by itself show
+that more changes come from serving another household.  Compare like rounds.  A change is not evidence of a move or of an error.
 
 Clusters whose fixes differ by more than a metre in this build: 5 / 24 / 49
 in the W2 / W3 / W4 planting rounds and 34 / 31 in the W5 rounds.  The W4
