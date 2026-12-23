@@ -46,7 +46,7 @@ def test_the_builder_serves_the_roster_composite():
     s01 = people.assign(s01q04a=[30, 5, 41], s01q03c=9999)
     out = _builder(pid)(s04, s01, WAVE, survey_year=2018)
     expected = [pid(row) for _, row in people.iterrows()]
-    assert expected == ['104001', '104012', '4720141002']
+    assert expected == ['1004001', '1004012', '4720141002']
     assert out['pid'].tolist() == expected
     assert out['working_age'].tolist() == [True, False, True]
 
