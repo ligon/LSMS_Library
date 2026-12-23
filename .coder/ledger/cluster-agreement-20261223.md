@@ -71,7 +71,8 @@ None that blocks.  The table above lists the choices no ruling settled.
   declares no `cluster_features`.
 - Hash probe against the base: 0 of 575 table, 0 of 2,411 wave, 0 of 48 `btf`,
   0 of 38 framework-import hashes; the same with a no-op inside the helper.
-  Positive control on the same base (one no-op in `food_kg_factors`): 78 of 575 table, 524 of 2,411 wave and 3 of 38
+  Positive control, run on the sibling branch
+  `sweep/comparable-sets-20261223` (one no-op in `food_kg_factors`): 78 of 575 table, 524 of 2,411 wave and 3 of 38
   framework-import hashes move (Ethiopia, GhanaLSS, Uganda).
 - Mutants: 12 of 12 caught.  One ("compare latitude only") survived the first
   version of the test, which now has a pair that differs in longitude alone.
