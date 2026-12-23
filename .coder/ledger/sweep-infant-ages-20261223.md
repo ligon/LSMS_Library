@@ -86,7 +86,7 @@ Not changed, noted: `age_handler` rounds up a person a day or two short of a bir
 - 1,699 people under one gain a row in `people_last7days`, with `working_age` False and no work answers. They were left out only because the table did
   not know their age.
 
-**To decide: 30 more Uganda 2013-14 babies.** The count we ruled on (423) included 39 for this wave, and only 9 of them fit the rule. The other
+**To decide: 30 more Uganda 2013-14 babies.** The count put to the maintainer (423) had 39 for this wave, and only 9 of them fit the rule. The other
 30 were born in 2014 in households whose recorded interview was in late 2013, so they joined the roster at a later visit. 29 of the 30 are marked "New born".
 Their ages are still missing.
 - *Leave them missing (done here):* the household's recorded interview year is 2013.
