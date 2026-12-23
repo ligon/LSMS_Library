@@ -7177,7 +7177,7 @@ recorded.  An NA amount is NOT evidence of a purchase:
   coded 5, 1 blank.  Served, on the rule =shocks= uses: the form asks the amount only
   after a Yes.  The largest is 25,000 Birr, beside a No.
 - 4 lines of W2 have a No and a recorded 0.  They are a No: no row.
-- Amounts of 97, 98 and 99 occur among ordinary amounts in every wave (112 in all, and one
+- Amounts of 97, 98 and 99 occur among ordinary amounts in every wave (117 in all, and one
   888 and one 999 in W3).  No label names them, so =_/missing_codes.yml= has no entry.
 - Large amounts are served as recorded (taxes and levies reach 4,030,900 Birr in W2).
 
