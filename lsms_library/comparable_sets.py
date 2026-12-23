@@ -574,7 +574,7 @@ def _partition(df: pd.DataFrame, kind: Kind, sets: tuple[ComparableSet, ...]) ->
     if kind.whole_requires is not None:
         has_whole &= _column(df, kind.whole_requires, pos) > 0
     if kind.part_requires is not None:
-        has_part &= _yes(df[kind.part_requires])[pos]
+        has_part &= _yes(df[kind.part_requires].iloc[pos])
     wave = _row_labels(df, "t", pos)
     if wave is None:
         raise KeyError("the frame has no wave axis 't'")
@@ -793,6 +793,7 @@ def unmatched_declarations(df: Any, *, country: str, table: str = "crop_producti
     if t is None:
         return out
     codes, cats = t
+    seen: dict[tuple[str, str], set[str]] = {}
     wave_code = {str(cats[c]): c for c in range(len(cats)) if not _missing(cats[c])}
     for k, sets in plans:
         axes = {"units": k.whole_unit, "conditions": k.whole_condition,
@@ -810,7 +811,10 @@ def unmatched_declarations(df: Any, *, country: str, table: str = "crop_producti
                                          if isinstance(s.conditions, tuple) else None)):
                     if declared is None:
                         continue
-                    present = _present(df, axes[field], rows)
+                    where = (axes[field], w)
+                    if where not in seen:
+                        seen[where] = _present(df, axes[field], rows)
+                    present = seen[where]
                     for value in declared:
                         if field == "obs":
                             hit = any(re.fullmatch(value, x) for x in present)
@@ -914,8 +918,8 @@ def audit_comparable_sets(df: Any, *, country: str, table: str,
 _UNCHECKED_WORDS = (
     ("farm_level", "held at Farm-level"),
     ("outside_set", "outside the declared set"),
-    ("no_whole", "with no {whole}{quantity}"),
-    ("no_part", "with no {part}{quantity}"),
+    ("no_whole", "with no {whole}{quantity}{whole_needs}"),
+    ("no_part", "with no {part}{quantity}{part_needs}"),
     ("unit_unrecorded", "with a unit unrecorded"),
     ("unit_mismatch", "in two different units"),
     ("unit_outside_set", "in a unit outside the set"),
@@ -952,13 +956,15 @@ def format_report(report: dict[str, Any]) -> str:
         return " ".join(parts)
 
     quantity = "" if kind.whole_unit is None else " quantity"
+    whole_needs = f" (or no positive {kind.whole_requires})" if kind.whole_requires else ""
+    part_needs = f" (or {kind.part_requires} not answered yes)" if kind.part_requires else ""
     basis = ("comparing two amounts in the survey's currency" if kind.whole_unit is None
              else "comparing like units only")
     c = report["counts"]
     unchecked = ", ".join(
         f"{c[key]:,} "
         + words.format(part=kind.part_noun, whole=kind.whole_noun, event=kind.event,
-                       quantity=quantity)
+                       quantity=quantity, whole_needs=whole_needs, part_needs=part_needs)
         for key, words in _UNCHECKED_WORDS if c.get(key))
     return (
         f"{where}: {report['n_implausible']:,} of the {report['n_judged']:,} pairs this "

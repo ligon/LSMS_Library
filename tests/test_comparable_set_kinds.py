@@ -181,10 +181,12 @@ def test_coverage_partitions_the_rows(root, kind, frame):
 @pytest.mark.parametrize("kind,table,frame,category,words", [
     (VALUE, "crop_production", _crops(CROP_ROWS), SaleValueAboveHarvestValueWarning,
      ["record more sale value than estimated harvest value", "the survey's currency",
-      "rows recording a sale", "1 with no sale value,", "2 with no estimated harvest value,"]),
+      "rows recording a sale", "1 with no sale value.",
+      "2 with no estimated harvest value (or no positive Quantity),"]),
     (USE, "plot_inputs", _inputs(INPUT_ROWS), PurchaseAboveUseWarning,
      ["record more purchased than used", "comparing like units only", "'pesticide + fertilizer'",
-      "rows recording a purchase", "1 with no purchase value", "keep part of an input"]),
+      "rows recording a purchase", "1 with no purchase value",
+      "3 with no purchased quantity (or Purchased not answered yes)", "keep part of an input"]),
 ])
 def test_a_report_on_site_q_and_an_unchanged_frame(root, kind, table, frame, category, words):
     before = frame.copy()
@@ -318,7 +320,12 @@ def test_the_new_code_is_in_no_fingerprint():
 PINNED = {
     # GH #2112's own counts.
     ("Nigeria", "crop_production", VALUE): {"2011Q1": (3535, 127, 63), "2013Q1": (3457, 83, 40)},
-    ("Uganda", "plot_inputs", USE): {},
+    # Pesticide and fertilizer together; the pesticide sets alone are GH #2123's
+    # own 4,132 / 64 / 32 (test_the_pesticide_pairs_are_the_issues).
+    ("Uganda", "plot_inputs", USE): {
+        "2009-10": (797, 35, 25), "2010-11": (646, 15, 6), "2011-12": (821, 0, 0),
+        "2013-14": (764, 1, 0), "2015-16": (723, 5, 2), "2018-19": (1123, 21, 11),
+        "2019-20": (1032, 10, 2)},
 }
 
 
@@ -347,3 +354,13 @@ class TestServed:
         got = {t: (int(r["checked"]), int(r["above"]), int(r["above_twice"]))
                for t, r in cov.iterrows() if pd.notna(r["set"])}
         assert got == PINNED[country, table, kind]
+
+    def test_the_pesticide_pairs_are_the_issues(self, served):
+        country, _, kind, df, _ = served
+        if kind != USE:
+            pytest.skip("GH #2123 is the purchase kind")
+        p = CS._partition(df, CS.KINDS[kind], CS.comparable_sets(country, kind))
+        checked = p.bucket == CS.BUCKETS.index("checked")
+        pesticide = np.array(["pesticide" in str(s) for s in p.set_name]) & checked
+        assert (pesticide.sum(), (pesticide & p.above).sum(),
+                (pesticide & p.above_twice).sum()) == (4132, 64, 32)
