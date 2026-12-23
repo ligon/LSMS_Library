@@ -3799,14 +3799,21 @@ Questionnaire check: both printed household questionnaires
 list the 16D.13 units as 1 Kg, 2 Botte, 3 tiya, 4 tongolo, 5 sac de 50kg,
 6 sac de 100kg and 7 panier, with no 9, 100 or 128.  In the printed
 questionnaire 128 appears only as an equipment code (Faucheuse, p.96),
-which says nothing about a stock unit.  The meaning of 100 and 128 is not
-established; the producer's CAPI choice list for 16D.13b is the missing
+which says nothing about a stock unit.  One list of the same survey does use
+both numbers: the food section's unit (=s07bq03b=) has "100. Kg" and "128.
+Panier", and this country's =u= table carries those two codes.  That is a
+candidate, not a meaning: 16D has its own Kg (1) and panier (7), which the
+other records use.  The meaning of 100 and 128 is not established; the producer's CAPI choice list for 16D.13b is the missing
 evidence.
 
 A reader of the stock component (none exists; the crop_disposition
 design's Niger stage would be the first) must keep the raw code, keep an
 unresolved unit distinct from a zero stock and from a missing answer, and
 never give it a mass, another question's unit, or 0 on the number alone.
+=crop_disposition.native_units= already does this: it serves =UML=100= and
+=UML=128=.  =tests/test_gh2137_niger_stock_units.py= (2026-12-22) pins the two
+codes and their counts, that decoding, and that the =u= table leaves the bare
+codes alone; once Niger declares =crop_disposition= it checks the served rows.
 Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2026-11-09 -- Recorded onion planting months and module provenance (GH #1554)
