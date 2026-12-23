@@ -92,4 +92,21 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
 ---
 ### Phase 3 — verification
 
-@@PHASE3@@
+- `market_prices` — OK (anchored on §3, §5): 175,352 rows from 175,352, unique; every numeric field
+  equal to the source row its `price_obs` names. The 14 tests in
+  `tests/test_gh2297_market_prices.py` pass cold and in a second process, warm, on `c0954b871`.
+- Labels — OK (§2): 134,629 food rows have a `j` that `food_acquired` serves; 4 foods and 128
+  non-food items do not match.
+- `price_obs` — OK (§2): the `production_obs` form.
+- Site Q — OK (§2): 7 rows named. The table raises under `LSMS_QUANTITY_STRICT=1`, and `Feature` then
+  drops Mali with a warning.
+- Hashes, `1ab8d3a92` to `5ec075694`: 27 of 575 country tables (all Mali), 27 of 2,411 wave tables
+  (all Mali 2021-22), 0 of 48 build fingerprints, 0 of 38 import fingerprints. They move because the
+  wave's `mapping.py` and the country scheme are inputs of every Mali table. Positive control: the
+  withdrawn `Wave.__getattr__` edit moved 575, 2,381 and 48.
+- Other tables, cold, `1ab8d3a92` against `1424e9aa3`: 26 of 26 other Mali tables frame-equal (2,983,189
+  rows). `panel_ids` was not compared. Later commits change comments, `CONTENTS.org`, docs and
+  tests only.
+- Mutants, on `d9da348c4`, each failing at least one test: wiring removed, rows de-duplicated, column
+  check loosened, a food spelling removed, a unit spelling removed, screen removed, weeks altered.
+- No mutant covers the coverage-matrix docs grouping; it was checked by hand (`Food`).
