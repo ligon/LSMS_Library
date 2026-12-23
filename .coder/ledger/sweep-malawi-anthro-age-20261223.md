@@ -18,3 +18,5 @@ the Visit 2 answers (`hh_b06_3a`, `hh_b06_3b`), only there, unmarked. Follow-up 
 | `_anthropometry_block` | `malawi.py` | gains `age_visit2=`; without it nothing changes |
 
 ## §4 Measurements
+Cold builds in private roots, `b5ae5afcc` against `f3b5056df`; later commits change tests, documents and the empty-column check of `people_last7days`.
+

@@ -73,9 +73,10 @@ def test_only_the_halves_that_ask_twice_name_the_visit_2_columns():
 
 
 @pytest.mark.requires_s3
+@pytest.mark.filterwarnings('ignore')
 @pytest.mark.parametrize('wave, blank_ages, babies', [('2013-14', 10, 3), ('2016-17', 157, 21)])
 def test_every_measured_person_has_an_age(wave, blank_ages, babies):
-    """The released files.  A failure must not print a household id."""
+    """The released files.  Counts and plain true/false values only."""
     file, health, household, person, line = PANEL[wave]
     data = countries_root() / 'Malawi' / wave / 'Data'
     raw, measured = (local_tools.get_dataframe(str(data / f), convert_categoricals=False)
@@ -86,8 +87,12 @@ def test_every_measured_person_has_an_age(wave, blank_ages, babies):
     ids = country.updated_ids.get(wave, {})
     raw['i'] = raw[household].map(local_tools.format_id).map(lambda i: ids.get(i, i))
     raw['pid'] = raw[line].map(local_tools.format_id)
-    raw = raw.merge(measured[[household, person]], on=[household, person], validate='one_to_one')
-    both = raw.merge(served, on=['i', 'pid'], how='left', validate='one_to_one', indicator=True)
+    twice = [bool(f.duplicated(k).any()) for f, k in (
+        (raw, [household, person]), (measured, [household, person]),
+        (raw, ['i', 'pid']), (served, ['i', 'pid']))]
+    assert not any(twice), 'a person appears twice'
+    raw = raw.merge(measured[[household, person]], on=[household, person])
+    both = raw.merge(served, on=['i', 'pid'], how='left', indicator=True)
     known = bool((both['_merge'] == 'both').all())
     assert known, 'a measured panel person is missing from the served table'
     blank = both['hh_b05a'].isna()
