@@ -60,11 +60,10 @@ intelligence").
 
 ## §6 Open
 
-- #2298, three questions: what "not known unfinished" covers; W1 shares or no check; W2/W3
-  labelled separately or excluded.
+- #2298: ruled 2026-12-23, on its own branch `sweep/ethiopia-gross-output-20261223`.
 
-- The pointer in Ethiopia's `CONTENTS.org` to PR #2313's counts (W5 coverage with the table):
-  #2313 was open when this branch was finished.
+- Done after the merge of development `aa96ade8b`: Ethiopia's `CONTENTS.org` with-table counts
+  now include PR #2313's units (§7).
 
 ## §7 Measurements (cold roots at `409f99279` against `86d0af9ab`, n0022, 2026-12-23)
 
@@ -87,11 +86,23 @@ intelligence").
   `sale_value_missing` before any flag is read.  The read-time Site Q warning still names
   offenders on the whole frame, so it can differ from a holdout call's donor exclusions.
 
+### After merging development `aa96ade8b` (#2313 and #2314 merged), step `cvc-fm`
+
+- Development against the merged head: 0 of 575 / 2,411 / 48 / 38 hashes move.  18 of 18 frames
+  and their `attrs` are equal.  One data root, so development was read cold and the head warm;
+  the only warnings that differ are cold-build ones (22 file-decoding, one cache miss).
+- The holdout and sale-kilogram counts above are unchanged.
+- With the World Bank table, the same on both sides, before #2313 -> now: rows given kilograms
+  57,424 -> 57,718; 2021-22 uses valued 10,621 -> 10,639 of 11,342, thin 731 -> 725,
+  price-implied 392 -> 216; "another unit" 992 -> 974.  2013-14 to 2018-19 do not move.
+- The mutants and the 20-draw Site Q comparison were run before the merge, which changed none of
+  the branch's code or test files.
+
 ## §8 PR body
 
 Three additions to how a harvest's uses are valued. Every existing call returns what it did before.
 
-Addresses #2263 and #2289. Follows the review of #2314, and is based on its head.
+Resolves #2263. Resolves #2289. Also follows up the review of #2314.
 
 ### 1. Check a sale's two amounts (#2263)
 
@@ -146,10 +157,14 @@ With a random tenth of households withheld:
 
 ### Checks
 
-- Default and valued frames, their `attrs` and their warnings, built cold for Mali, Burkina Faso and Ethiopia: identical to the base.
+- Default and valued results for Mali, Burkina Faso and Ethiopia are identical to development's, with this branch merged up to `aa96ade8b`.
 - Cache hashes moved: 0 of 575 tables, 0 of 2,411 wave tables. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
-- Tests: the four crop-valuation test files pass, without data and on served data. With the code reverted, 34 tests fail. All 31 deliberate breakages are caught, including every one the #2314 review listed.
+- Tests: the four crop-valuation test files, and those covering #2313's units, pass on served data after the merge. Before it, 34 tests failed with the code reverted, and all 31 deliberate breakages were caught, including every one the #2314 review listed.
 
-Not included: Ethiopia's gross-output check (#2298), which needs three rulings first, and a pointer in Ethiopia's `CONTENTS.org` to #2313's newer counts, which has to wait until #2313 merges.
+Ethiopia's `CONTENTS.org` now gives the counts with the World Bank factor table as #2313 left them: 10,639 of 11,342 uses valued in 2021-22, up from 10,621. No other wave moved.
+
+`AGENTS.md` gains one approved sentence: a holdout can change another sale's Site Q verdict.
+
+Not included: Ethiopia's gross-output check (#2298), which is on its own branch.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
