@@ -124,6 +124,24 @@ def test_modern_roster_requires_the_age_column_even_when_all_ages_are_blank(
         block(roster.drop(columns='hh_b05a'))
 
 
+def test_the_visit_2_age_decides_only_where_visit_1_is_blank():
+    roster = pd.DataFrame({'id': 'h', 'pid': [1, 2, 3, 4, 5], 'hh_b05a': [4, 5, None, None, None],
+                           'hh_b06_3a': [5, 4, 5, 4, None]})
+    labor = roster[['id', 'pid']].assign(
+        hh_e07a=1, hh_e07b=0, hh_e07c=0, hh_e08=0, hh_e09=0, hh_e10=0, hh_e11=0)
+
+    def working_age(half, **kwargs):
+        return mw._people_last7days_block(
+            labor, t='2016-17', hhid='id', pid='pid', layout='modern', roster=half,
+            roster_hhid='id', roster_pid='pid', **kwargs).working_age.tolist()
+
+    visit2 = dict(roster_age_visit2='hh_b06_3a')
+    assert working_age(roster, **visit2) == [False, True, True, False, pd.NA]
+    assert working_age(roster) == [False, True, pd.NA, pd.NA, pd.NA]
+    with pytest.raises(KeyError, match='hh_b06_3a'):
+        working_age(roster.drop(columns='hh_b06_3a'), **visit2)
+
+
 @pytest.mark.parametrize('layout,columns', [
     ('legacy', ['hh_e07', 'hh_e08', 'hh_e10', 'hh_e11']),
     ('modern', ['hh_e07a', 'hh_e07b', 'hh_e07c', 'hh_e08', 'hh_e09', 'hh_e10', 'hh_e11']),
