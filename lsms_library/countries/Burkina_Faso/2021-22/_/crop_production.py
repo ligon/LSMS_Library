@@ -71,6 +71,13 @@ treatment).  Every s16d quantity is read NA on 9999 (mapping.S16D_CODES): Quanti
 disposition coded 9999 (18 records) gets no harvest-from-dispositions total: a sum missing
 a part is not the harvest.  That removes 3 totals, each on a single line, which keeps its
 row with no Quantity and u = 'Unknown' (mapping._dispositions).
+
+A STOCK ANSWERED YES WITH NO AMOUNT (ruling @ligon 2026-12-21 on GH #2202).  16D.12 = Oui
+with 16D.13a blank (8 records) is a part the household said it holds and did not size, so
+it is withheld as a 9999 is: 3 totals that would have summed past it (each on a single
+line) keep the row as recorded, no Quantity and its own unit, and carry
+Burkina_Faso::crop_production::blank-stock-total-withheld
+(mapping.derive_blank_stock_total_withheld).
 """
 import sys
 
@@ -83,11 +90,13 @@ from lsms_library.ehcvm import (crop_condition_codes, crop_condition_labels,
                                 hh_crop_records, is_crop_sale, stamp_harvest_to_date)
 from lsms_library.local_tools import get_categorical_mapping, get_dataframe, to_parquet
 from burkina_faso import add_emc_plate_kg, check_plate_codes, i as country_i
-from mapping import (CROP_CODES_FROM_TEXT, CROP_OBS_NA, FARM_LEVEL, KEY_CROP_FROM_TEXT,
-                     KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE, KEY_HH_CROP_SALE,
-                     KEY_SOLD_KG, KEY_SURVEY_KG, _crop_household_ids, _crop_plot_ids,
-                     _crop_row_observations, _crop_tables, _dispositions, _s16d_quantity,
-                     _served_units, derive_sold_kg_estimate, derive_survey_kg_estimate)
+from mapping import (CROP_CODES_FROM_TEXT, CROP_OBS_NA, FARM_LEVEL, KEY_BLANK_STOCK_WITHHELD,
+                     KEY_CROP_FROM_TEXT, KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE,
+                     KEY_HH_CROP_SALE, KEY_SOLD_KG, KEY_SURVEY_KG, _blank_stock_pairs,
+                     _crop_household_ids, _crop_plot_ids, _crop_row_observations,
+                     _crop_tables, _dispositions, _s16d_quantity, _served_units,
+                     derive_blank_stock_total_withheld, derive_sold_kg_estimate,
+                     derive_survey_kg_estimate)
 
 T = '2021-22'
 UNIT_NA = 'Unknown'
@@ -210,6 +219,10 @@ assert not (open_kg & ~to_date).any(), \
     'crop_production 2021-22: unfinished kilograms without harvest-to-date'
 df = derive_hh_crop_harvest_total(df, _dispositions(rec, rec_codes, unit_table),
                                   KEY_HARVEST_DISPOSITIONS)
+# GH #2202: the totals a stock answered Oui with no amount withholds, keyed on their row.
+df = derive_blank_stock_total_withheld(
+    df, _dispositions(rec, rec_codes, unit_table, withhold_blank_stock=False),
+    _blank_stock_pairs(rec_codes), KEY_BLANK_STOCK_WITHHELD)
 df = df.drop(columns='finished')
 # A Farm-level row is no s16c line: it carries the canonical sentinel.
 farm = df['plot_id'].eq(FARM_LEVEL).fillna(False).to_numpy()

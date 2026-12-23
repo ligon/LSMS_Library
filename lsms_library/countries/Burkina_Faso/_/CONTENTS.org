@@ -4602,6 +4602,36 @@ country-table hashes and the 25 Burkina 2021-22 wave hashes move, no 2018-19 or 
 and no other country's (hash census over 38 countries, 2,879 hashes).  One Burkina re-warm.
 Ledger: =.coder/ledger/1722-burkina-2021-crop-kg.md=.
 
+* 2026-12-21 -- 2021-22 crop_production: a stock answered Oui with no amount withholds the total (GH #2202)
+
+*The idiosyncrasy.*  Section 16D asks the stock in two steps: "16D.12" (is any of it in stock?
+1 Oui, 2 Non) and then the amount, =s16dq13a= / =s16dq13b=.  8 Panel crop records answer Oui
+and leave the amount blank (blank in the released file, with and without the missing-code
+decoding; all 8 state a stock unit).  harvest-from-dispositions sums only the positive
+dispositions, so a record with a blank stock summed to a total that silently omits a part the
+household said it holds.  (=Cross_Section/s16d= has 11 such records; this table reads the Panel
+files only.)  Mali's 2021-22 s16d, the one Mali file these totals are derived from, has none:
+0 stocks answered Oui with a blank amount, and 0 sales answered Oui with a blank quantity
+(measured 2026-12-21).
+
+*Ruled* (@ligon 2026-12-21, GH #2202): withhold, as a 9999 is withheld (2026-12-01 above, GH
+#1722).  =mapping._dispositions= now leaves such a record out, so 3 totals are not derived:
+3,955 become 3,952 (3,415 on a single line, 537 Farm-level).  The 3 were each on a single line,
+finished, with no recorded quantity and no sale: 2021-22 households 227034 Sorgho (1.0 Plat
+yorouba), 235039 Maïs (15.0 Plat yorouba) and 393096 Niébé (4.0 Kg), served as =i= 227017,
+2350148 and 393087 after the panel id walk.  The row stays as its s16c line recorded it, with
+Quantity NA and =u= =Unknown= (so its =u= key moves off the total's unit), and carries
+=Burkina_Faso::crop_production::blank-stock-total-withheld=
+(=mapping.derive_blank_stock_total_withheld=; the released dispositions are its
+=derivation_inputs=).  The other 5 records would have given no total in any case (227024 Coton
+has a 9999 disposition; four have no positive disposition) and carry no key.  The two Plat
+yorouba totals also lose the =emc-plate-kg= kilograms they carried (3 and 45 kg).  Measured
+cold, =5b50bfdea= against =3503da60c=: those 3 rows are the only change in 2021-22, and every
+other Burkina table is frame-equal.  The build
+refuses a withheld total that would have needed a Farm-level row with nothing to carry the key
+(none today).  The crop_disposition note's I5 counts the same 8 records, 3 inside served totals.
+
+
 * 2026-12-02 -- 2021-22 household_roster: the panel leavers, served and flagged (GH #1565)
 
 *Ruling (@ligon, 2026-12-01), Burkina Faso 2021-22 panel:* serve the leavers as flagged
@@ -4867,6 +4897,30 @@ Ledger: =.coder/ledger/824-burkina-2014-emc-crops.md=.
 are not zero producers; the release is not called nationally complete), and the passage
 codes.  Nigeria's other-buyer sales (GH #824 (b)) stay documentation only
 (=docs/guide/feature.md=).
+
+* 2026-12-21 -- 2018-19 crop_production: unfinished harvests carry harvest-to-date (GH #2203)
+
+*The idiosyncrasy.*  The two EHCVM instruments number section 16C differently.  2018-19 asks
+"16C.10. Avez vous fini la récolte de cette culture?" at =s16cq10= (1 Oui, 2 Non; a code 3
+appears on 41 lines with no label and no quantity), the share of the area still to harvest at
+=s16cq11=, and "16C.12a. Quantité déjà récoltée pour la présente campagne 2017/18?" at
+=s16cq12a=.  2021-22 asks the same gate at =s16cq11= and the quantity at =s16cq16a=.  So
+=s16cq11= is the gate in one wave and a percentage in the other; a stamp that read 2021-22's
+variable in 2018-19 would key nothing (no percentage is labelled "Non").
+
+*What changed.*  The 2021-22 and 2014 rule of =Burkina_Faso::crop_production::harvest-to-date=
+(GH #1437, #824) now covers 2018-19, with no new ruling: a line answering =s16cq10= Non (code 2,
+asserted in the script) with a recorded =s16cq12a= is the harvest so far and carries the key,
+through =ehcvm.stamp_harvest_to_date=.  The value is served as recorded.  Of 590 Non lines, 103
+record a quantity (all positive); on them =s16cq11= says a median 50% of the area is still to
+harvest (interquartile range 30-75; 0 on 10).  None of the 14,956 Oui lines is keyed.  A Plat
+yorouba line's =Quantity_kg= from =emc-plate-kg= is the same partial harvest, so the two keys
+share such a row (=derivations.MULTI_SEP=, sorted).  The registry's =inputs= callable is now
+=2018-19/_/mapping.py:inputs_harvest_to_date=, which serves 2018-19 and hands 2014 and 2021-22 to
+the callable they already used, so the 2014 module is not edited.  Measured 2026-12-21 on the
+held =s16c_me_bfa2018.dta=; Niger's 2018-19 and 2021-22 waves had the same gap and are fixed in
+the same change (=Niger/_/CONTENTS.org=).
+
 
 * 2026-12-06 -- GH #1696: s16a parcel inputs beside the s16b household rows
 

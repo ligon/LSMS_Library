@@ -9,7 +9,9 @@ Sources (cultivation passage 1; post-harvest passage 2):
                        Urea/DAP/NPK/other-inorganic + manure/compost/other-
                        organic + pesticide/fungicide/herbicide/other slots)
   - eaci17_s07bp2.dta  household input-purchase roster (type, qty, value;
-                       NO plot grain) -> Purchased / Quantity_purchased
+                       NO plot grain) -> Purchased / Quantity_purchased /
+                       Value_purchased on ONE plot_id='Farm-level' row per
+                       (i, input) (GH #2214, ruling P8 2026-12-21)
   - eaci17_s07c1p2.dta, eaci17_s11bp1.dta  parcel rosters (passage 2, 1):
                        parcel area for the GH #1482 dose rule only
 
@@ -23,7 +25,8 @@ flags / fertilizer totals.
 
 Variable map traced from MLI_EACI2.do (WB harmonised input section):
   seed: crop=s11cq03 improved=s11cq10 qty=s11cq11a unit=s11cq11b
-        paid?=s11cq12 amount=s11cq13  (purchase IS asked here)
+        paid?=s11cq12 amount=s11cq13  (purchase IS asked here; the amount is
+        Value_purchased, GH #2214)
   inorganic fert: flag=s7dq22; Urea qty/unit=s7dq26a1/a2, DAP=s7dq26b1/b2,
         NPK=s7dq26c1/c2, other=s7dq26d1/d2
   organic fert: manure flag=s7dq05 acq=s7dq08 qty/unit=s7dq09a/b;
@@ -31,7 +34,12 @@ Variable map traced from MLI_EACI2.do (WB harmonised input section):
         other-org flag=s7dq16 acq=s7dq20 qty/unit=s7dq21a/b
   pesticide: flag=s7dq27; pesticide qty/unit=s7dq30a1/a2, fungicide=
         s7dq30b1/b2, herbicide=s7dq30c1/c2, other=s7dq30d1/d2
-  purchases (s7b): type=s7bq01 bought?=s7bq02 qty=s7bq09a value=s7bq09c
+  purchases (s7b): type=s7bq01 used?=s7bq02 bought?=s7bq08 qty=s7bq09a
+        value=s7bq09c (s7bq09b, the purchase unit, is not served).  s7bq02 is
+        "Avez vous utilisé ..." and s7bq08 "Avez-vous acheté ..."; s7bq03a-
+        s7bq09c are asked only after s7bq02 Oui.  Purchased reads s7bq08 (GH
+        #2214 review, ruling @ligon 2026-12-22); it read s7bq02 from 8d6aa0feb
+        until then.
 """
 import sys
 
@@ -39,7 +47,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import CROP_NA, _unit_labels, eaci17_i as mali_i, plot_inputs_finalize
+from mali import CROP_NA, FARM_LEVEL, _unit_labels, eaci17_i as mali_i, plot_inputs_finalize
 from mapping import _CROP_NA, _apply_tonne_code_rules
 
 WAVE = '2017-18'
@@ -80,10 +88,13 @@ seed = pd.DataFrame({
     'u': s11c['s11cq11b'],
     'Quantity': pd.to_numeric(s11c['s11cq11a'], errors='coerce'),
     'Purchased': paid,
-    # s11cq13 is the AMOUNT PAID (value, CFA), not a quantity — do not put it
-    # in Quantity_purchased (which is a kg/native-unit quantity).  Left NA;
-    # seed purchase value is recoverable from the raw module if needed.
+    # s11cq13 is the AMOUNT PAID (value, CFA), not a quantity — so not
+    # Quantity_purchased (a kg/native-unit quantity), which stays NA: the seed
+    # module asks no purchased quantity.  It is Value_purchased (GH #2214, ruling
+    # U11 2026-12-21, Uganda's column), as recorded: monetary, and no row is
+    # served for it (mali.plot_inputs_finalize).
     'Quantity_purchased': pd.NA,
+    'Value_purchased': pd.to_numeric(s11c['s11cq13'], errors='coerce'),
     'Improved': improved,
 })
 pieces.append(seed)
@@ -195,8 +206,11 @@ def _s7b_type(label):
 
 s7b['input'] = s7b['s7bq01'].astype('string').map(_s7b_type)
 purch = s7b[s7b['input'].notna()].copy()
-purch['bought'] = _yes(purch['s7bq02']).loc[purch.index]
+# The PURCHASE question, s7bq08 ("Avez-vous acheté certains des intrants de ce
+# type?"), not the USE question s7bq02 (ruling @ligon 2026-12-22, GH #2214).
+purch['bought'] = _yes(purch['s7bq08']).loc[purch.index]
 purch['qty'] = pd.to_numeric(purch['s7bq09a'], errors='coerce')
+purch['value'] = pd.to_numeric(purch['s7bq09c'], errors='coerce')
 def _purchase_totals(purch):
     # GH #905: use the grouped result only for float64 singleton keys.
     # Repeated keys keep the original scalar sum in native source order.
@@ -219,21 +233,55 @@ def _purchase_totals(purch):
 
 
 hh_purch = _purchase_totals(purch)
+# The amount paid, summed per (i, input) as the quantity is (min_count=1: an
+# all-blank group stays NA).  Beside _purchase_totals, not in it (GH #905 pins it).
+paid = (purch.groupby(['i', 'input'])['value'].sum(min_count=1)
+        .rename('Value_purchased').reset_index())
+hh_purch = hh_purch.merge(paid, on=['i', 'input'], how='left', validate='one_to_one')
 
 df = pd.concat(pieces, ignore_index=True)
-# The HH-grain purchase (s7b) ANNOTATES a plot APPLICATION row — gate on a
-# reported plot-level application Quantity so a purchased-but-unapplied
-# fertilizer does not manufacture a content-free row on every plot.  The seed
-# rows already carry their own paid-for question (s11cq12), kept where present.
-df = df.merge(hh_purch, on=['i', 'input'], how='left', suffixes=('', '_hh'))
-applied = df['Quantity'].notna()
-df['Purchased'] = df['Purchased'].astype('boolean').where(
-    df['Purchased'].notna(),
-    df['Purchased_hh'].astype('boolean').where(applied, pd.NA))
-df['Quantity_purchased'] = df['Quantity_purchased'].where(
-    df['Quantity_purchased'].notna(),
-    df['Quantity_purchased_hh'].where(applied))
-df = df.drop(columns=['Purchased_hh', 'Quantity_purchased_hh'])
+assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
+    f'an EAC-I plot key spells {FARM_LEVEL!r}'
+# GH #2214, ruling P8 (@ligon 2026-12-21): the s7b purchase is HOUSEHOLD grain,
+# so it is served once, on its own plot_id='Farm-level' row per (i, input), the
+# EHCVM s16b convention (GH #1483), and never copied onto plot rows.  Until then
+# it was merged onto every plot row that applied the input, so a sum over plots
+# counted one purchase once per plot.  A plot row keeps what was asked about
+# the plot: its application, and the plot's own paid-for / acquisition answers
+# (seed s11cq12, organic 'Achat').  The Farm-level row carries no application
+# (Quantity NA) and no unit (the purchase unit s7bq09b is not served), and is
+# kept by the finalizer's content rule where something was bought or a
+# quantity recorded.
+#
+# Rulings @ligon 2026-12-21 / 2026-12-22: a recorded "did not buy" (s7bq08 Non,
+# and no Oui, on the type's lines; asked only of a type the household used) is
+# kept too, on its Farm-level row with Purchased False, where the household
+# applied that input on some plot: a plot row recording a POSITIVE quantity,
+# net of the finalizer's quantity sentinels.  A recorded 0 is not an
+# application (ruling 2026-12-22).  A quantity GH #1482 withholds counts: it is
+# withheld after this point (_apply_tonne_code_rules, below), from a recorded
+# positive amount whose unit code reads as an implausible tonnage, so the
+# application was recorded and only its amount is not served.
+_plot_q = pd.to_numeric(df['Quantity'], errors='coerce')
+_applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
+_applied = pd.MultiIndex.from_frame(_applied.drop_duplicates())
+_did_not_buy = hh_purch['Purchased'].astype('boolean').eq(False).fillna(False)
+_applied_somewhere = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(_applied)
+farm = pd.DataFrame({
+    't': WAVE,
+    'i': hh_purch['i'],
+    'plot_id': FARM_LEVEL,
+    'input': hh_purch['input'],
+    'crop': pd.NA,
+    'u': pd.NA,
+    'Quantity': pd.NA,
+    'Purchased': hh_purch['Purchased'].astype('boolean'),
+    'Quantity_purchased': hh_purch['Quantity_purchased'],
+    'Value_purchased': hh_purch['Value_purchased'],
+    'Improved': pd.NA,
+    '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
+})
+df = pd.concat([df, farm], ignore_index=True)
 
 df = plot_inputs_finalize(df)
 
