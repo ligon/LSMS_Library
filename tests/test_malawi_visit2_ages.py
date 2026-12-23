@@ -117,14 +117,16 @@ def test_the_residence_rule_alone_decides_who_is_counted(served):
     wave, _, roster, households = served
     sizes = [c for c in households if c[:2] in ('F ', 'M ')]
     size = households.set_index('i')[sizes].astype(float).sum(axis=1)
-    counted = roster[(roster['MonthsAway'].astype(float) < 12) | (roster['Age'] < 1)]
+    # Without an answer on months away (15 of the 121) nobody is counted, of any age.
+    away = roster['MonthsAway'].astype(float)
+    counted = roster[(away < 12) | (away.notna() & (roster['Age'] < 1))]
     want = counted[counted['Age'].notna() & counted['Sex'].notna()].groupby('i').size()
     same_households = set(size.index) == set(want.index)
     assert same_households, 'household sets differ'
     differ = int((size - want).ne(0).sum())
     assert differ == 0, 'household sizes differ from the residence rule'
     served_households = len(households)
-    assert served_households == {'2013-14': 0, '2016-17': 14948}[wave]
+    assert served_households == {'2013-14': 3998, '2016-17': 14948}[wave]
 
 
 @pytest.mark.requires_s3
