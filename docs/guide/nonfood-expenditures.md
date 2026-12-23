@@ -14,7 +14,7 @@ before you add items together.
 
 | country | `RecallWindow` |
 |---|---|
-| Ethiopia | `1 month` (`30 days` in 2021-22) or `12 months`, by item |
+| Ethiopia | `30 days` or `12 months`, by item. The forms before 2021-22 say "one month" |
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
 

@@ -125,13 +125,10 @@ ITEMS = {
     '2021-22': {'MonthItem': _MONTH_W4_W5, 'YearItem': _YEAR_W5},
 }
 
-# As the forms ask it: "Over the past one month" to 2018-19, "Over the past 30
-# days" in 2021-22, "Over the past 12 months" throughout.
-WINDOW = {
-    wave: {'MonthItem': '30 days' if wave == '2021-22' else '1 month',
-           'YearItem': '12 months'}
-    for wave in ITEMS
-}
+# One value for the monthly list in every wave.  The forms ask "Over the past one
+# month" to 2018-19 and "Over the past 30 days" in 2021-22; the 2018-19 file's labels
+# and the 2021-22 manual treat the two as the same window (_/CONTENTS.org).
+WINDOW = {wave: {'MonthItem': '30 days', 'YearItem': '12 months'} for wave in ITEMS}
 
 SCREEN = {'yes': 'yes', 'no': 'no', '1. yes': 'yes', '2. no': 'no'}
 # The 2013-14 monthly file holds 16 screens coded 0, 3, 4 or 5.  Neither the form

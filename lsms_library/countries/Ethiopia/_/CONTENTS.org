@@ -6428,7 +6428,7 @@ included.  Hook: =_/ethiopia_nonfood.py=.  User guide: =docs/guide/nonfood-expen
   W1-W4 ask "Over the past one month"; form W5 asks "Over the past 30 days" under a
   heading "LAST ONE MONTH".  The W4 file's variable labels say "past 30 days", against its
   form.  The W5 manual (PDF p. 42) says "the past one month (last 30 days)".
-  =RecallWindow= follows each form: =1 month=, then =30 days=.  Year list: =12 months=.
+  =RecallWindow= is =30 days= in every wave.  Year list: =12 months=.
   No item is in both lists of a wave (the hook refuses it), so =(t, i, j)= is unique.
 
 *What is a row.*  A plain No has no row.  Everything else has one, with the amount as

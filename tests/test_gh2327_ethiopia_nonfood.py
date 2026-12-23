@@ -30,8 +30,6 @@ FILES = {
     '2021-22': ('household_id', ('sect7a_hh_w5', 'item_cd_30day', 's7q01', 's7q02'),
                 ('sect7b_hh_w5', 'item_cd_12months', 's7q03', 's7q04')),
 }
-MONTHLY = {'2021-22': '30 days'}
-
 #: (rows, Yes without an amount, blank screen without an amount, recorded 0,
 #: amount above 0 beside a screen that is not Yes), counted on the raw files.
 COUNTS = {
@@ -128,10 +126,10 @@ def test_what_is_a_row(leaf):
     ]))
     # No row: every plain No, and the No with a recorded 0 (Furniture).
     assert _h1(out) == {
-        'Matches': (3.0, '1 month', 'yes'), 'Batteries': (0.0, '1 month', 'yes'),
-        'Charcoal': (None, '1 month', 'yes'), 'Firewood': (None, '1 month', 'blank'),
-        'Kerosene': (2.0, '1 month', 'blank'), 'Transport': (0.0, '1 month', 'undocumented'),
-        'House rent': (28.0, '1 month', 'undocumented'), 'Linens': (80.0, '12 months', 'no'),
+        'Matches': (3.0, '30 days', 'yes'), 'Batteries': (0.0, '30 days', 'yes'),
+        'Charcoal': (None, '30 days', 'yes'), 'Firewood': (None, '30 days', 'blank'),
+        'Kerosene': (2.0, '30 days', 'blank'), 'Transport': (0.0, '30 days', 'undocumented'),
+        'House rent': (28.0, '30 days', 'undocumented'), 'Linens': (80.0, '12 months', 'no'),
         'Lamp/torch': (7.5, '12 months', 'yes')}
     assert list(out.index.names) == ['t', 'i', 'j']
     assert list(out.columns) == ['Expenditure', 'RecallWindow', 'Answer']
@@ -143,7 +141,7 @@ def test_a_label_belongs_to_one_list(leaf, wave):
     for labels in (month, year):
         assert len(set(labels.values())) == len(labels)
     assert not set(month.values()) & set(year.values())
-    assert leaf['WINDOW'][wave] == {'MonthItem': MONTHLY.get(wave, '1 month'),
+    assert leaf['WINDOW'][wave] == {'MonthItem': '30 days',
                                     'YearItem': '12 months'}
 
 
@@ -211,7 +209,7 @@ def test_every_row_against_the_released_file(served, wave, name):
     raw = _released(wave, name)
     raw = raw[(raw['screen'] != 2) | (raw['amount'] > 0)]
     got = served().xs(wave, level='t').reset_index()
-    window = MONTHLY.get(wave, '1 month') if name == 'MonthItem' else '12 months'
+    window = '30 days' if name == 'MonthItem' else '12 months'
     got = got[got['RecallWindow'] == window]
 
     yes, blank, zero = raw['screen'] == 1, raw['screen'].isna(), raw['amount'] == 0
