@@ -98,7 +98,7 @@ def test_declarations(leaf):
 
 
 def _guide_total(monkeypatch, table):
-    """Run the guide's first code block on ``table`` and return its ``total``."""
+    """Run the guide's first code block on ``table()`` and return its ``total``."""
     code = re.search(r'```python\n(.*?)```', GUIDE.read_text(encoding='utf-8'), re.S).group(1)
 
     class Country:
@@ -106,7 +106,7 @@ def _guide_total(monkeypatch, table):
             assert name == 'Ethiopia'
 
         def food_away(self):
-            return table
+            return table()
 
     monkeypatch.setattr(ll, 'Country', Country)
     scope = {}
@@ -118,11 +118,12 @@ def test_the_guides_household_total(leaf, monkeypatch):
     def household(i, answers):
         return [(i, item, *answer) for item, answer in zip('ABCDEFGH', answers)]
     no, blank = ('No', None), (None, None)
-    total = _guide_total(monkeypatch, leaf['food_away'](_lines(
+    table = leaf['food_away'](_lines(
         household('all no', [no] * 8) + household('unanswered', [blank] * 8)
         + household('some yes', [('Yes', 35.0), ('Yes', 5.0)] + [no] * 6)
         + household('partly', [('Yes', 35.0)] + [blank] * 3 + [no] * 4)
-        + household('partly, only no', [blank] * 3 + [no] * 5)))).xs('2013-14')
+        + household('partly, only no', [blank] * 3 + [no] * 5)))
+    total = _guide_total(monkeypatch, lambda: table).xs('2013-14')
     assert total['all no'] == 0
     assert pd.isna(total['unanswered'])
     assert total['some yes'] == 40
@@ -132,7 +133,11 @@ def test_the_guides_household_total(leaf, monkeypatch):
 
 @pytest.fixture(scope='module')
 def served():
-    return ll.Country('Ethiopia').food_away()
+    """A function returning the table.  A failing test prints its arguments and every
+    part of its ``assert``, so tests on real data take no frame as an argument and
+    assert only on plain values: no household id reaches the output."""
+    table = ll.Country('Ethiopia').food_away()
+    return lambda: table
 
 
 @pytest.mark.requires_s3
@@ -142,35 +147,46 @@ def test_every_released_line_is_served(served, leaf, wave):
     raw = get_dataframe(str(ETH / wave / 'Data' / block['file']), convert_categoricals=False,
                         missing_codes=False)
     screen, value = raw[block['myvars']['Consumed']], raw[block['myvars']['Value']]
-    assert (len(raw), int((screen == 1).sum()), int((screen == 2).sum()), int(screen.isna().sum()),
-            int(((screen == 1) & (value == 0)).sum())) == COUNTS[wave]
+    counts = (len(raw), int((screen == 1).sum()), int((screen == 2).sum()),
+              int(screen.isna().sum()), int(((screen == 1) & (value == 0)).sum()))
+    assert counts == COUNTS[wave]
     code = raw[block['idxvars']['j']].map(lambda x: x if isinstance(x, str) else str(int(x)))
     want = pd.DataFrame({
         't': wave, 'i': raw[block['idxvars']['i']].astype(str).str.strip(),
         'j': code.map(leaf['ITEMS']), 'yes': screen, 'Value': value, 'Code': code,
     }).set_index(['t', 'i', 'j'])
     want = id_walk(want, ll.Country('Ethiopia').updated_ids).sort_index()
-    got = served.xs(wave, level='t', drop_level=False)
-    assert got.index.is_unique and want.index.is_unique
-    assert got.index.get_level_values('v').notna().all()
+    got = served().xs(wave, level='t', drop_level=False)
+    unique = bool(got.index.is_unique and want.index.is_unique)
+    assert unique
+    clusters = bool(got.index.get_level_values('v').notna().all())
+    assert clusters
     got = got.droplevel('v').reorder_levels(['t', 'i', 'j']).sort_index()
-    assert got.index.tolist() == want.index.tolist()
-    assert [-1 if pd.isna(x) else 1 if x else 2 for x in got['Consumed']] == \
+    same_keys = got.index.tolist() == want.index.tolist()
+    assert same_keys
+    same_answers = [-1 if pd.isna(x) else 1 if x else 2 for x in got['Consumed']] == \
         want['yes'].fillna(-1).tolist()
-    assert got['Value'].astype(float).fillna(-1).tolist() == want['Value'].fillna(-1).tolist()
-    assert got['Code'].tolist() == want['Code'].tolist()
+    assert same_answers
+    same_values = (got['Value'].astype(float).fillna(-1).tolist()
+                   == want['Value'].fillna(-1).tolist())
+    assert same_values
+    same_codes = got['Code'].tolist() == want['Code'].tolist()
+    assert same_codes
 
 
 @pytest.mark.requires_s3
 def test_the_guides_total_on_the_served_table(served, monkeypatch):
     total = _guide_total(monkeypatch, served)
-    answers = served['Consumed'].groupby(['t', 'i'])
+    consumed = served()['Consumed']
+    answers = consumed.groupby(['t', 'i'])
     blank = answers.apply(lambda s: int(s.isna().sum()))
     some = blank.between(1, 7)
-    yes = served['Consumed'].fillna(False).groupby(['t', 'i']).any()
+    yes = consumed.fillna(False).groupby(['t', 'i']).any()
     all_no = answers.apply(lambda s: bool(s.eq(False).fillna(False).all()))
-    assert (total[all_no] == 0).all()
-    assert total.isna().equals(blank == 8)
+    zero_when_all_no = bool((total[all_no] == 0).all())
+    assert zero_when_all_no
+    missing_when_unanswered = bool(total.isna().equals(blank == 8))
+    assert missing_when_unanswered
     got = {t: (int(all_no.xs(t).sum()), int((blank.xs(t) == 8).sum()),
                int(some.xs(t).sum()), int((some & ~yes).xs(t).sum()), round(float(total.xs(t).mean()), 1))
            for t in WAVES}
@@ -179,11 +195,14 @@ def test_the_guides_total_on_the_served_table(served, monkeypatch):
 
 @pytest.mark.requires_s3
 def test_the_wave_that_did_not_ask_has_no_rows(served):
-    assert set(served.index.get_level_values('t')) == set(WAVES)
-    assert len(ll.Country('Ethiopia').food_away(waves=['2011-12'])) == 0
+    waves = set(served().index.get_level_values('t'))
+    assert waves == set(WAVES)
+    rows = len(ll.Country('Ethiopia').food_away(waves=['2011-12']))
+    assert rows == 0
 
 
 @pytest.mark.requires_s3
 def test_food_acquired_does_not_carry_it():
     food = ll.Country('Ethiopia').food_acquired()
-    assert not set(food.index.get_level_values('j')) & set(GROUPS)
+    shared = set(food.index.get_level_values('j')) & set(GROUPS)
+    assert not shared
