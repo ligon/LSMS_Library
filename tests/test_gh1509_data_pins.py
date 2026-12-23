@@ -31,13 +31,16 @@ import pytest
 pytestmark = [pytest.mark.requires_s3, pytest.mark.slow]
 
 #: ``food_quantities(units='kgs')`` total kilograms (``u == 'kg'`` rows).
-GHANASPS_KG = 1_438_671.8197880546
+#: GhanaSPS moved 1_438_671.82 -> 1_438_581.19 (and ``unit`` 281_085 -> 281_084)
+#: by GH #2161 (maintainer ruling 2026-12-21): one food line's code-shaped
+#: quantity is decoded at the read.  Measured warm at the branch head.
+GHANASPS_KG = 1_438_581.1921064546
 GHANALSS_KG = 10_209_229.942355849
 #: ``attrs['kg_factor_sources']`` on GhanaLSS ``food_quantities``.
 GHANALSS_SOURCES = {'item_unit_nonpurchase': 287_863, 'unit': 814_840,
                     'unit_nonpurchase': 28_939, 'item_unit': 532_603,
                     'item_unit_tight': 5_980}
-GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 281_085,
+GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 281_084,
                     'unit_nonpurchase': 0, 'item_unit': 92_855,
                     'item_unit_tight': 2_855}
 #: ``nutrition()`` column totals.

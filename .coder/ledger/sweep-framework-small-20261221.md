@@ -1225,8 +1225,25 @@ prices, conversions, ratios, evaluation and check status (fit ID aside);
   checks were skipped. `test_gnb_2021_wave.py` (finding 1) on the same tree,
   `-rA` (step `fws-gnbA2`): 30 passed, none skipped,
   `test_a_two_wave_roster_keeps_2018s_whole_months` among them.
+- The round-2 review (`731fa738`, APPROVE on `fd40ed6ab`) built the merge
+  with the later development `568143654` and found it clean; #2235 merged
+  as `98a72e59d`. Four of its mutants survived (N1, N3, N4, N5: the Site Q
+  reference without the produced or the held-out reports, and the record's
+  counts). The follow-up branch `sweep/framework-small-fu-20261222` adds
+  three tests to `test_gh2016_metrology_provenance.py`, and step `fws-fu1`
+  (on `98a72e59d`) kills all four with the review's own strings, and a
+  fifth, every held report out of the reference (`scripts-fws/mutfu2016.py`).
+  The #2016 file with the Metrology reader and provider files: 72 passed.
 
-### Open questions for the maintainer (round 2)
+### Questions for the maintainer (round 2), answered 2026-12-22
+
+Both were answered on 2026-12-22, and the code stands as built. The answers
+as the merged PR #2235's body records them (relayed through the
+coordinator; the review brief `review-2235-r2.md` gives the same two):
+"One switch, `validate_non_donors`, governs both halves in validation, as
+built. A caller's `eligible=` replaces the training rule for both halves,
+Site Q included, as built; what it admits is counted in the record." The
+questions as asked:
 
 1. **One switch for both halves.** `validate_non_donors=True` admits to
    validation both a purchase whose `Derivation` class is a non-donor and one

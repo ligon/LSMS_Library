@@ -419,7 +419,9 @@ def mali():
 NIGER_FIRING = {("2011-12", "high"): 6, ("2011-12", "low"): 6,
                 ("2014-15", "high"): 89, ("2014-15", "low"): 26,
                 ("2021-22", "high"): 28, ("2021-22", "low"): 2}
-NIGER_JUDGED = {"2011-12": 1932, "2014-15": 6394, "2021-22": 9020}
+# 2021-22 9,020 -> 9,019 by GH #2161 (maintainer ruling 2026-12-21): the
+# reported kilograms s16cq16c = 999 of one crop line are decoded at the read.
+NIGER_JUDGED = {"2011-12": 1932, "2014-15": 6394, "2021-22": 9019}
 MALI_FIRING = {}
 MALI_JUDGED = 1
 

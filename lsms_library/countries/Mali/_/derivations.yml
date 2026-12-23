@@ -206,12 +206,17 @@ Mali::crop_production::tree-sale-window:
         total versus monthly-label contradiction.
     - text: >-
         retain quantity codes 99 / 9999 / 9999.9 and the baseline tree-only
-        value code 999999. Do not infer a 999998 mask or a field-value mask;
-        recorded 999998 and field values retain their existing treatment.
+        value code 999999. Do not infer a field-value mask here. The recorded
+        tree sale value 999998 (2014-15 s3bq14, 1 cell) is decoded upstream,
+        at the read, by a tier-B decision (Mali/_/missing_codes.yml,
+        2014-15/Data/EACIS3B_p2.dta s3bq14 [999998], GH #2161), so it reaches
+        this function as NA; this function masks nothing more.
       basis: modelling-choice
       evidence: >-
         baseline public d65/57d255585 mask and the scoped recovery ruling;
-        ordinary raw oracle verifies the retained 999998 tree value.
+        GH #2161 maintainer ruling 2026-12-21 (census rank 40) for the
+        upstream 999998 decode, which replaced "Do not infer a 999998 mask";
+        derivation_inputs reads natively and still returns the stored 999998.
   validated_against: >-
     independent pre-fold numeric/membership checks and the existing native
     duplicate fold on cached sources; 627 final tree rows, unchanged field
@@ -497,6 +502,36 @@ Mali::crop_production::sold-kg-estimate:
     to validate but its rows.
   contents: 'Mali/_/CONTENTS.org, "2026-11-12 -- crop_production: the sold kilograms are served (GH #1560)"'
   since: '2026-11-12'
+
+# GH #2015, ruling Q1 @ligon 2026-12-21 ("apply crop_production's rules"): crop_disposition
+# serves a sale's kilograms by sold-kg-estimate's function, under this sibling key (the key
+# grammar ties a key to one table).
+Mali::crop_disposition::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Mali::crop_production::sold-kg-estimate's rule on the 2021-22 sold row of an s16d record:
+    s16dq05c served as recorded as the TOTAL kilograms of the sale, with a 0 beside a
+    positive s16dq05a NA (4 rows), by the same function.  Every sold row with a Quantity_kg
+    carries the key, joined with any other key by sorted '+'.  No other use carries
+    kilograms.
+  function: lsms_library.countries.Mali._.mali:ehcvm_sold_kilograms
+  inputs: lsms_library.countries.Mali._.mali:inputs_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        s16dq05c is the sale's total in kilograms, as estimated, and not a factor per unit,
+        as under Mali::crop_production::sold-kg-estimate, whose evidence this entry shares.
+      basis: variable-label
+      evidence: >-
+        s16d_me_mli2021.dta s16dq05c "16D.05c. Estimation Quantite totale UML en kg"; see
+        Mali::crop_production::sold-kg-estimate.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every crop_production sale, the sold row's
+    Quantity_kg equals crop_production's Quantity_sold_kg, and the keyed rows are those
+    sales).
+  contents: 'Mali/_/CONTENTS.org, "2021-22 =crop_disposition=: the =s16d= uses"'
+  since: '2026-12-21'
 
 Mali::community_prices::gram-centilitre-poids:
   waves: ['2014-15']

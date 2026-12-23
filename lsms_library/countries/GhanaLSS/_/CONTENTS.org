@@ -5928,6 +5928,74 @@ in 4D. This is consistent with successive follow-ups, though the
 eligibility rule and reason for an empty 4F remain unconfirmed. No
 current wave source declaration uses =S4F.DTA=.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =1987-88/Data/Y05B1.DAT= | =EARN= | 7,777 | =labor.Earnings= | 1987-88 | 1 |
+| =1998-99/Data/SEC8B.DTA= | =s8bq4a= | 999 | =plot_features.Area= | 1998-99 | 1 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+
+- The =cells= column is the census row's served cells, repeated beside each
+  variable that feeds that row; it is not a per-variable count.
+- Each code is one source variable read as recorded.  None of these variables
+  carries a value label (the GLSS1-4 files carry none at all), so tier A cannot
+  reach them.  The =cells= column above is the census row's served cells, shared
+  by the variables that feed it.
+- These decodes override earlier records, quoted rather than rewritten:
+  - 2016-17 non-food: the sentinels were "measured per wave and written
+    literally" (999,999 and longer only), and "The remaining tail is SERVED, not
+    clipped ... screen them in analysis".  The 4- and 5-digit all-nine amounts of
+    =s9aq2= (spent) and =s9aq4= (own produce or gift) are now decoded.  The script
+    sums the two with =min_count=1=; in each queued cell the other term is blank,
+    so the decode serves NA.  One cell the census did not queue, =s9aq4= = 9,999
+    beside =s9aq2= = 17 (household 70969/15, item 144), is served as 17 instead of
+    10,016: the gift part becomes unknown, as for any blank component.
+  - 1987-88 =EARN= 7,777 (monthly) sits among dense neighbours (7,750, 7,800).
+    Kept decoded: the maintainer confirmed it on 2026-12-21 (ledger §6 item 10).
+- NOT decoded, served as recorded: 2016-17 =community_prices= 999 in =g7price.dta=
+  =pricea= (5 cells), =pricec= (2), =quantityb= (1) and =quantityc= (1), census
+  ranks 128 and 187.  #2161 queued them; the maintainer ruled on 2026-12-21 to serve
+  as recorded a 999 that sits inside its peers' range (GH #826: "preserve reported
+  fields").  Peers are the other readings of the same item line (=ln=) in the same
+  unit code, every reading of 999 left out; each 999 sits inside their range:
+
+  | variable | cluster | item line (=ln=) | unit | peers | min | median | max |
+  |-
+  | =pricea= | 70415, 70416, 70491 | 463 =WASHING MACHINE (TOP LOADER)= | 30 Single | 63 | 650 | 1,140 | 2,350 |
+  | =pricea= | 70416 | 673 =SUMSUNG= | 30 Single | 40 | 960 | 1,200 | 1,800 |
+  | =pricea= | 70261 | 675 =OTHER (SPECIFY)=, brand =AKAI= | 24 Piece | 4 | 600 | 2,200 | 3,500 |
+  | =pricec= | 70418, 70456 | 674 =HISENSE= | 30 Single | 26 | 750 | 1,125 | 1,700 |
+  | =quantityb= | 70600 | 53 =COW LEG IMPORTED= | 74 Gram | 48 | 269 | 1,000 | 2,168 |
+  | =quantityc= | 70943 | 81 =HERRINGS -SMOKED= | 74 Gram | 852 | 2.5 | 217 | 10,003 |
+
+  The =AKAI= reading's peers are four readings of an "other (specify)" line,
+  which may name different goods; the range is weak evidence there.  The two
+  gram weights are 999 g at GH¢ 20 and GH¢ 30.  =_/missing_codes.yml= has no
+  record for "not decoded", so the reason is in a comment there and in #2161's
+  residual.
+  - 1998-99 =s8bq4a= 999 is one farm's area in hectares (the next hectare value is
+    110).
+- NOT decoded: =labor.Occupation= 99 (1987-88, 1988-89; 467 and 547 cells).
+  Occupation is served as a raw classification code ("RAW CODES ... no standard
+  is asserted"), and 99 reads as a category of an ISCO-68-like list
+  ("labourers n.e.c."), not a value.  The maintainer confirmed it as an
+  exception on 2026-12-21 (GH #2161's residual).
+- NOT decoded: =nutrition= values and the 1998-99 8H farmgate value (1.8 kg x
+  555 = 999, rank 226) are computed, with no source cell.
+
 * GLSS7 Section 8B has an unlabelled 9,999-acre report (GH #1983, #2070, 2026-12-16)
 
 For 2016-17, =s8bq4a= reports farm size and =s8bq4b= supplies the
@@ -5945,3 +6013,17 @@ The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
 times the 90th percentile of 4.04694 hectares. The 999-acre entry is
 99.9 times it, just below the 100-fold warning threshold. Neither
 the warning nor its absence settles how to interpret the response.
+
+* 2026-12-21 -- Crop sale prices in Metrology: the majority dimension (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): no sale
+lacks a =Unit_sold= with a harvest unit to borrow (22 have neither). The majority rule names
+kg for =Beans and Peas= =unknown_condition=, whose sized sales stated both a mass and a
+volume: 530 sales, so priced sales go 13,053 -> 13,576 and admitted 12,910 -> 13,426.
+Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

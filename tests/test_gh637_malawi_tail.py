@@ -235,19 +235,21 @@ class TestRepeatedRecords:
 #: a zero is no longer absorbed by a sibling code of the same label.  NA
 #: 2013-14 283 -> 284 (the two blank codes of one label noted on 2026-10-23);
 #: zeros 2010-11 1,255 -> 1,258, 2019-20 3,343 -> 3,349; HARVEST_SUM unchanged.
-HARVEST_NA = {'2010-11': 32, '2013-14': 284, '2016-17': 200, '2019-20': 276}
+#: GH #2161 (maintainer ruling 2026-12-21) decodes 2016-17 ag_p09a 999999 and 999
+#: at the read: NA 200 -> 202, and 1,000,998 leaves HARVEST_SUM.
+HARVEST_NA = {'2010-11': 32, '2013-14': 284, '2016-17': 202, '2019-20': 276}
 HARVEST_ZERO = {'2010-11': 1258, '2013-14': 310, '2016-17': 3723, '2019-20': 3349}
 #: 2010-11 fell by 67 = 42 (Module G repeats) + 25 (the Module P repeat).
 #: GH #1457: + 1 kg-unit + 436 from sugar cane's Modules P rows, restored by 1039 -> 39.
 HARVEST_SUM = {'2010-11': 970_089.8, '2013-14': 258_275.0,
-               '2016-17': 1_871_058.4, '2019-20': 1_260_873.9}
+               '2016-17': 870_060.4, '2019-20': 1_260_873.9}
 #: Seed Quantity per wave.  At #637-tail time (2026-10-23) these were
 #: 830,067.4 / 324,288.5 / 827,722.99 / 1,134,377.2; #1323 (GH #1298) serves
 #: every G observation, recorded-but-unmapped crop codes included, so the
 #: 2010-11 and 2019-20 values were already stale at development 3a33f2869.
 #: Re-measured there, private cold build, 2026-11-03.
 SEED_SUM = {'2010-11': 831_034.9, '2013-14': 324_288.5,
-            '2016-17': 827_722.99, '2019-20': 1_139_793.05}
+            '2016-17': 827_722.99, '2019-20': 1_129_794.05}  # GH #2161: ag_g04a 9,999 decoded
 #: Quantity_purchased per wave.  3a33f2869 served 33,334.0 / 51,953.7 /
 #: 74,366.0 / 94,731.8 (the #1298 single-observation attach; the 2026-10-23
 #: pins were stale).  GH #1190 then bound the Cross_Sectional halves to the
@@ -260,7 +262,7 @@ PURCHASED_SUM = {'2010-11': 125_454.05, '2013-14': 51_942.7,
                  '2016-17': 233_479.0, '2019-20': 208_669.5}
 #: Quantity_received_as_gift per wave (GH #1190, private cold build).
 GIFT_SUM = {'2010-11': 89_598.95, '2013-14': 53_489.0,
-            '2016-17': 156_607.0, '2019-20': 133_481.9}
+            '2016-17': 156_612.0, '2019-20': 133_481.9}  # GH #2161: ag_h38a -5 decoded
 
 #: Exact repeat records per raw module (every column equal).
 REPEATS_2010 = {'ag_mod_g.dta': 9, 'ag_mod_p.dta': 1, 'ag_mod_i.dta': 61,
@@ -295,6 +297,15 @@ def plot_inputs():
     return _country_table('plot_inputs')
 
 
+#: GH #2161 (maintainer ruling 2026-12-21): codes the library decodes at the
+#: read.  The oracle reads natively, so it masks them itself.
+_DECODED_2161 = {
+    '2016-17/Data/Cross_Sectional/ag_mod_h.dta': {'ag_h38a': [-5]},
+    '2016-17/Data/Cross_Sectional/ag_mod_p.dta': {'ag_p09a': [999999, 999]},
+    '2019-20/Data/Panel/ag_mod_g_19.dta': {'ag_g04a': [9999]},
+}
+
+
 def _raw(rel):
     import pyreadstat
     from lsms_library.data_access import get_data_file
@@ -302,6 +313,8 @@ def _raw(rel):
     if path is None:                                 # pragma: no cover
         pytest.skip(f'{rel} not available')
     df, _ = pyreadstat.read_dta(str(path), apply_value_formats=False)
+    for var, codes in _DECODED_2161.get(rel, {}).items():
+        df[var] = df[var].mask(df[var].isin(codes))
     return df
 
 

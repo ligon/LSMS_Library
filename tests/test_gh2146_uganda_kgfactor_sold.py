@@ -56,7 +56,8 @@ def _source(season, q6d, q7d, qty=None, sold=None):
          cond['qty']: qty or [5.] * n, cond['unit']: [unit] * n, cond['condition']: [20] * n,
          cond['qty_sold']: sold or [2.] * n, cond['unit_sold']: [unit] * n,
          cond['condition_sold']: [20] * n, cond['value_sold']: [900.] * n,
-         cond['month']: [6] * n, cond['kg_factor']: q6d, cond['kg_factor_sold']: q7d}
+         cond['month']: [6] * n, cond['year']: [2015] * n,
+         cond['kg_factor']: q6d, cond['kg_factor_sold']: q7d}
     return pd.DataFrame(f)
 
 

@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.build_transforms import add_visit_level
 from lsms_library.transformations import (
     food_acquired_to_canonical as _food_acquired_canonical)
@@ -1149,3 +1152,130 @@ def inputs_crop_code_from_text(wave):
                      farm[['t', 'i', 'plot_id', 'crop', 'crop_code', 's16dq01']]],
                     ignore_index=True)
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# --- crop_disposition (GH #2015, rulings @ligon 2026-12-21) ------------------------
+# s16d of the panel, one record per (household, crop CODE) and no plot: consumed
+# (s16dq02), given (s16dq03), sold (s16dq05, gate s16dq04) and in stock (s16dq13, gate
+# s16dq12), one row per record and per use, through lsms_library.crop_disposition.
+# The records are crop_production's (_raw_crop_frames: exact repeats and the 1,164
+# crop-less placeholders out), and so are the id, crop label, unit and 9999 mask.  A
+# quantity holding the module's code (S16D_CODES) is served NA with Response 'coded'.
+# The state fold is the crop_production script's: harmonize_crop_condition_ehcvm1,
+# strictly, by code.  The cross-section's s16d is not wired, as crop_production's is not.
+import lsms_library.crop_disposition as _crop_disposition  # noqa: E402
+
+KEY_DISPOSITION_CROP_FROM_TEXT = 'Burkina_Faso::crop_disposition::crop-code-from-roster-text'
+#: A sale's kilograms are crop_production's (ruling Q1, 2026-12-21), through the same
+#: functions: ``derive_sold_kg_estimate`` (a 0 on a sale NA, the module's code NA), then
+#: a plate sale with none filled by ``burkina_faso.derive_emc_plate_kg`` (the 2014 EMC
+#: kilograms per plate).  The siblings of crop_production's two keys.
+KEY_DISPOSITION_SOLD_KG = 'Burkina_Faso::crop_disposition::sold-kg-estimate'
+KEY_DISPOSITION_PLATE_KG = 'Burkina_Faso::crop_disposition::emc-plate-kg'
+#: s16dq05b's code for 'Plat yorouba', as plate_inputs selects a plate sale
+#: (burkina_faso.check_plate_codes binds the code to the served label).
+_PLATE_CODE = 3
+_EMC_PLATE_KG = 'lsms_library.countries.Burkina_Faso._.burkina_faso:derive_emc_plate_kg'
+
+
+def _disposition_states(codes, field):
+    """A state answer by code through the crop_production script's fold table; a code
+    outside it is refused, a blank stays NA."""
+    from lsms_library.ehcvm import crop_condition_codes
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_crop_condition_ehcvm1', idxvars='Code',
+        dirs=[str(_country_dir()) + '/'], **{'Preferred Label': 'Preferred Label'})
+    table = {int(code): token for code, token in table.items()}
+    if sorted(table) != [1, 2, 3, 4, 5]:
+        raise _crop_disposition.CropDispositionError(
+            f'harmonize_crop_condition_ehcvm1: {table}')
+    num = pd.to_numeric(codes, errors='coerce')
+    outside = num.notna() & ~num.isin(list(table))
+    if outside.any():
+        raise _crop_disposition.CropDispositionError(
+            f'{field}: {int(outside.sum())} code(s) outside harmonize_crop_condition_ehcvm1')
+    return crop_condition_codes(num, table)
+
+
+def crop_disposition(df):
+    """Every use of every s16d crop record; *df* (the YAML read of the same file) is
+    used only to check that the hook read no more records than the file holds."""
+    from lsms_library.ehcvm import crop_condition_labels
+    _, _, lab, num, unit_table = _raw_crop_frames()
+    if len(num) > len(df) or not lab.index.equals(num.index):
+        raise _crop_disposition.CropDispositionError(
+            f'Burkina_Faso 2021-22 crop_disposition: {len(num)} records, YAML {len(df)} rows')
+    from_text = lab['crop_code'].isin(list(CROP_CODES_FROM_TEXT)).to_numpy()
+    keys = pd.DataFrame({
+        't': lab['t'].to_numpy(),
+        'i': lab['i'].astype('string').to_numpy(),
+        'crop': lab['crop'].astype('string').to_numpy(),
+        'Derivation': pd.array(np.where(from_text, KEY_DISPOSITION_CROP_FROM_TEXT, None),
+                               dtype='string'),
+    })
+    kg, recorded, plated = _disposition_sold_kg(lab, num)
+    answers = _crop_disposition.ehcvm2_answers(
+        lab, num,
+        quantity=lambda f: _s16d_quantity(num[f]).to_numpy(),
+        coded=lambda f: _s16d_coded(num, [f]).to_numpy(),
+        units=lambda f: _served_units(num[f], unit_table).to_numpy(),
+        conditions=lambda f: _disposition_states(num[f], f).to_numpy(),
+        condition_labels=lambda f: crop_condition_labels(lab[f]).to_numpy(),
+        sold_kg=kg.to_numpy(),
+        sold_derivation=pd.array(
+            np.where(recorded, KEY_DISPOSITION_SOLD_KG,
+                     np.where(plated, KEY_DISPOSITION_PLATE_KG, None)), dtype='string'))
+    return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+
+
+def _disposition_sold_kg(lab, num):
+    """A sale's kilograms per s16d record, by crop_production's two rules in its order:
+    the recorded total (``derive_sold_kg_estimate``), then, where that is NA on a plate
+    sale, the 2014 EMC estimate (``burkina_faso.derive_emc_plate_kg``, on the served
+    crop label).  Returns ``(kg, recorded, plated)``: float64, and two masks."""
+    from lsms_library.derivations import resolve_callable
+    if not num.index.is_unique:
+        raise _crop_disposition.CropDispositionError(
+            'Burkina_Faso 2021-22 crop_disposition: s16d records not uniquely indexed')
+    kg = derive_sold_kg_estimate(num['s16dq05c'], num['s16dq05a'], num['s16dq06'])
+    recorded = kg.notna().to_numpy()
+    need = (pd.to_numeric(num['s16dq05b'], errors='coerce').eq(_PLATE_CODE).fillna(False)
+            & kg.isna())
+    estimate = resolve_callable(_EMC_PLATE_KG)(
+        _s16d_quantity(num.loc[need, 's16dq05a']),
+        lab.loc[need, 'crop'].astype('string')).dropna()
+    kg = kg.copy()
+    kg.loc[estimate.index] = estimate
+    return kg, recorded, kg.index.isin(estimate.index)
+
+
+def inputs_crop_disposition_sold_kg_estimate(wave):
+    """Registry `inputs` of KEY_DISPOSITION_SOLD_KG: crop_production's own (the s16d sales
+    whose s16dq05c is served), at (t, i, crop), the grain of the sold row it keys."""
+    return inputs_sold_kg_estimate(wave).droplevel('plot_id')
+
+
+def inputs_crop_disposition_emc_plate_kg(wave):
+    """Registry `inputs` of KEY_DISPOSITION_PLATE_KG: the sale role of crop_production's
+    emc-plate-kg inputs (the plate count and the rate applied), at (t, i, crop)."""
+    from lsms_library.derivations import resolve_callable
+    raw = resolve_callable(
+        'lsms_library.countries.Burkina_Faso._.burkina_faso:inputs_emc_plate_kg')(wave)
+    return raw.xs('sale', level='role').droplevel('plot_id')
+
+
+def inputs_crop_disposition_crop_code_from_text(wave):
+    """Registry `inputs` of KEY_DISPOSITION_CROP_FROM_TEXT: the s16d records of codes 55,
+    58 and 64, with the code and the s16c roster text their label rests on, at
+    (t, i, crop), the served record's grain (every use row of the record carries it)."""
+    if wave != _CROP_WAVE:
+        raise ValueError(f'{KEY_DISPOSITION_CROP_FROM_TEXT} covers {_CROP_WAVE} only, '
+                         f'not {wave!r}')
+    harvest, _, records, _, _ = _raw_crop_frames()
+    codes = list(CROP_CODES_FROM_TEXT)
+    recs = records[records['crop_code'].isin(codes)]
+    text = (harvest[harvest['crop_code'].isin(codes)]
+            .groupby('crop_code')['s16cq03b'].agg(lambda s: sorted(set(s.dropna().astype(str)))))
+    out = recs[['t', 'i', 'crop', 'crop_code', 's16dq01']].copy()
+    out['s16cq03b'] = out['crop_code'].map(text)
+    return out.set_index(['t', 'i', 'crop'])

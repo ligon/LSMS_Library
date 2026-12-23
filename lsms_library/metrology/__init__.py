@@ -391,6 +391,55 @@ class Metrology:
                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
                         validate_non_donors=validate_non_donors)
 
+    @staticmethod
+    def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,
+                            period=None, form=None, stage="farmgate",
+                            scopes=None, eligible=None, holdout=None, groups=None):
+        """Fit equation (8) to crop sales and attach the original sale reports.
+
+        Pass a native crop_production frame (GH #2210). Each row recording a
+        sale (a positive Quantity_sold or Value_sold) is one report of the
+        ``('crop_production', 'sale')`` role: its Quantity_sold in its own
+        Unit_sold, its Value_sold, and its Condition_sold as the form
+        (``'unknown_condition'`` where none is recorded). The good is the
+        crop. No harvest field enters a record but one: a sale recording no
+        Unit_sold takes its row's harvest unit ``u`` where that names a unit
+        (Q2210-2, ruling 2026-12-21), flagged per row in the report's
+        ``u_source`` (``'harvest-record'``, else ``'recorded'``; missing
+        where neither names a unit) and counted in ``unit_source``. A row
+        recording no sale (a 0 sold for 0 included) is not a report. A sale on
+        an incomplete native key is left out and counted
+        (``incomplete_keys``). The report keeps the row's native index, so
+        each sale links back to its row.
+
+        By default a sale unit stating no size takes the dimension holding
+        the majority of the eligible sales stating one, of that crop, form and
+        stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
+        tie (counted in ``dimension_ties``), and kg when no such sale states a
+        size. A sale stating a size keeps its own dimension, so a minority
+        volume is never converted to mass. Without a metric anchor the price
+        per kilogram and the unit factors stay ``unanchored`` and the price per
+        reported unit (``native_price``) is still estimated: a monetary price
+        for a crop that cannot be converted to kilograms. A sale with no unit
+        at all is kept in the report and enters no fit (``without_unit``).
+
+        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
+        passed. Holding out one row, a harvest row included, withholds every
+        sale of its dependency group (country and household by default). As
+        for purchases (GH #2016), a sale whose ``Derivation`` names an amount
+        not the seller's own (a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``, or, for this fit
+        only, ``_fit_sales.SALE_DONOR_CLASSES``: Malawi's sales whose own
+        shelled/unshelled answer other households' prices overrule) neither
+        trains the fit nor receives a validation ratio unless ``eligible`` is
+        supplied. ``manifest['options']`` counts the admitted sales
+        (``observations``), their distinct ``sellers`` and the held-out ones.
+        """
+        from ._fit_sales import fit_sales
+        return fit_sales(crop, unit=unit, country=country, currency=currency,
+                         market=market, period=period, form=form, stage=stage,
+                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView
         if table_name in FOOD_TABLES:

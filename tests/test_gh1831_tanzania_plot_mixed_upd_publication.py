@@ -28,7 +28,8 @@ def _sig(receipt):
 @pytest.mark.parametrize("table, repo_mode", [
     pytest.param("plot_inputs", False, id="inputs-manual"),
     pytest.param("plot_labor", False, id="labor-manual"),
-    pytest.param("plot_features", False, id="features-manual"),
+    # plot_features left this group in GH #2097: 2008-15 now produces it.
+    # test_gh1831_tanzania_plot_features_publication covers its owned 2008-15 leaf.
     pytest.param("plot_inputs", True, id="inputs-no-stage"),
 ])
 def test_late_mixed_keeps_six_visit_file(table, repo_mode, tmp_path, monkeypatch, request, caplog):
