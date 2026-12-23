@@ -1,7 +1,8 @@
 # Prior-Art Ledger — crop-kg follow-up to #2288 (issue 2210), 2026-12-23
 
-**Next action, if resumed from here:** items 1 and 2 are committed and
-verified (§7); item 3 waits on the coordinator's answer to Q-F-1 (§6).
+**Next action, if resumed from here:** none on this branch beyond review.
+Items 1-2 and finding 3 are committed; item 3 is a verified patch handed to
+the coordinator for Codex (#2311), not committed here (§6, Q-F-1).
 
 **Search tier used:** ripgrep+git floor (GitNexus MCP unavailable,
 CONNECTION_CLOSED; `rg` and `git diff` are the declared substitute).
@@ -71,20 +72,20 @@ inferred.
 
 - **Q-F-1 (item 3 is blocked by ownership).** The sale record is built in
   `_fit_sales._provenance`; there is no route outside
-  `lsms_library/metrology/`. Sent to the coordinator 2026-12-23: (a) leave
-  to commit that hunk here, or (b) a patch verified in a step clone, handed
-  to Codex for #2311. Two design questions either way: does `applied` stay
-  beside `applied_to_training` / `applied_to_validation` on explicit calls,
-  or is it replaced; names only, or also the purchase record's `_by_key`
-  breakdowns? "Explicit" would be `eligible is not None or
-  validate_non_donors is True` (an explicit `False` cannot be told from the
-  default without a signature change). Disclose when built: today a call
-  with both arguments reproduces base's `eligible=`-only fit ID (review §1);
-  the rename ends that.
-- **Q-F-2.** The review's finding 3 (a guide sentence that does not parse,
-  "…trains nothing and is not checked, and so is a sale whose own…"; the
-  step-2 ledger's stale "No callable's body changes") is outside the stated
-  scope. Not done; asked.
+  `lsms_library/metrology/`. **Ruled 2026-12-23 (coordinator): option (b),
+  additive.** On an explicit call (`eligible is not None or
+  validate_non_donors is True`) the record carries `applied_to_training`
+  and `applied_to_validation` beside `applied`, which stays; names only, no
+  per-key breakdowns; default records and fit IDs byte-identical. Built as
+  a patch only, never committed here:
+  `/global/scratch/users/ligon/tmp/sue-compute/patches/crop-kg-sale-record-names.patch`
+  (code, tests, guide sentence; note at its head and in
+  `crop-kg-sale-record-names.note.md` beside it), verified in step clones
+  (§7, "Item 3 patch"). The coordinator offers it to Codex for #2311.
+- **Q-F-2.** The review's finding 3. **Ruled 2026-12-23: include.** Done in
+  `ebfea5305`: the guide sentence is split in two; the step-2 ledger's
+  "No callable's body changes" is marked out of date since `6194afa3d`, not
+  rewritten.
 
 ## §7 Measurements
 
@@ -144,6 +145,47 @@ at step end; credentials visible except the unit tier.
   1.75 GB then 1.4 GB; n0175: 4.3 GB of clones and part roots).
 
 
+### After the merge of GitHub development `48f00fa28` (`85548414f`) and finding 3 (`ebfea5305`)
+
+Development touched none of `docs/guide/metrology.md`,
+`lsms_library/metrology/` or `tests/test_gh2210_metrology_sales.py` between
+`29b828c5a` and `48f00fa28` (`git diff --name-only`), so Codex has not edited
+this guide passage; the merge had no conflict. The branch against
+`48f00fa28` changes only the two ledgers, `docs/guide/metrology.md` and the
+test file. At `ebfea5305`, n0092 (job 43636818):
+
+- `make docs-check`, as `docs-check.yml` runs it: the pytest half
+  (`tests/test_api_discoverability.py`,
+  `test_gh1455_no_cache_reducer.py::test_documented_hashless_cache_reads`,
+  `LSMS_SKIP_AUTH=1`) 7 passed; `mkdocs build --strict` rc 0 (the docs group,
+  `mkdocs-material>=9.0` and `mkdocstrings[python]>=0.28`, installed into the
+  step's private TMPDIR: the venv image has no mkdocs).
+- The sale and metrology tests with data (`pr_files.txt`, cold root 156 MB):
+  207 passed, 0 skipped.
+
+### Item 3 patch (not committed): verification
+
+`/global/scratch/users/ligon/tmp/sue-compute/patches/crop-kg-sale-record-names.patch`,
+applied with `git apply` in step clones of `ebfea5305`; full note in
+`crop-kg-sale-record-names.note.md` beside it.
+
+- Fits, cold, 15 sale countries, unpatched against patched, five calls each
+  (default; a fixed half of households held out; + `eligible` all-true;
+  + `validate_non_donors=True`; + both): default and held-out default 15 of
+  15 identical fit IDs and frames. Each explicit call: a new fit ID in the
+  11 countries whose sales carry a `Derivation` key (Benin, Burkina_Faso,
+  CotedIvoire, Ethiopia, GhanaLSS, Malawi, Mali, Niger, Nigeria, Tanzania,
+  Togo), unchanged in GhanaSPS, Guinea-Bissau, Senegal and Uganda; prices,
+  conversions, measurements and the rest of the manifest equal apart from
+  the `fit_id` value; the record differs only by the two added keys
+  (`out/ckg5-cmp.txt`).
+- Mutants (`mut_names.json`, no `-x`): baseline 38 passed; 6 of 6 killed.
+- Focused tests with data: 211 passed. `make docs-check`: 7 passed,
+  `mkdocs build --strict` rc 0. Hashes unpatched against patched: 0 of
+  575 / 2,411 / 48 / 38. The full unit tier was not run on the patch.
+- Roots: every step's data root, clone and TMPDIR deleted (n0092 7.9 GB,
+  n0175 7.2 GB in this round).
+
 ### Carried over: checks on the `1e1f7f3c0` merge (#2288 updated to `48660b937`)
 
 Not recorded in the step-2 ledger (a ledger commit would have put more than
@@ -173,15 +215,19 @@ passed, 6,903 skipped, 4 xfailed, 0 failed. Hashes `48660b937` against
   validation count present is `excluded_from_validation` or
   `validation_targets`). If item 3 lands, explicit calls' names change and
   this sentence goes with that change.
-- Item 3 — not built (§6, Q-F-1).
+- Guide sentence split (finding 3) — OK (§6 Q-F-2): wording only; the
+  claim is unchanged.
+- Step-2 ledger line marked out of date — OK (§6 Q-F-2): marked, not
+  rewritten.
+- Item 3 — not committed; a verified patch (§6 Q-F-1, §7 "Item 3 patch").
 
 ## §8 Draft PR body (unposted)
 
 Addresses #2210
 
-Follow-up to #2288 from its review (findings 1 and 2), on GitHub development
-`29b828c5a`. Tests and one guide sentence; no code changes, so no served
-frame, fit or cache hash moves.
+Follow-up to #2288 from its review (findings 1-3), on GitHub development
+`48f00fa28`. Tests, the guide and a ledger note; no code changes, so no
+served frame, fit or cache hash moves.
 
 - **Finding 1: three tests.** Three wrong versions of #2288's
   training/validation split passed every test. The reviewer's three
@@ -196,16 +242,21 @@ frame, fit or cache hash moves.
   whenever `eligible=` is passed), and that the validation count present
   (`excluded_from_validation` or `validation_targets`) says who governed
   validation.
-- **Not here:** purchase-style record names on explicit calls (the review's
-  suggestion on its question 2). It needs a change to
-  `_fit_sales._provenance` in `lsms_library/metrology/`, which this lane
-  does not edit; it is with the coordinator (ledger §6, Q-F-1).
+- **Finding 3: wording.** A guide sentence that did not parse is split in
+  two; the step-2 ledger's "No callable's body changes" is marked out of
+  date since `6194afa3d`.
+- **Not here:** the purchase record's names on explicit calls. That needs a
+  change in `lsms_library/metrology/`, so it is a verified patch offered for
+  #2311 (ledger §6, Q-F-1).
 
-Checks (ledger §7): the 15 sale countries' fits are identical across #2247
-(its first parent `23ac02291` against `29b828c5a`, cold). Hashes against
-`29b828c5a`: 0 of 575 / 2,411 / 48 / 38. Mutants: 8 of 8 killed, each of
-the three new tests killing exactly its own. Focused tests with data: 207
-passed. Unit tier, credentials hidden: 22,122 passed, 7,066 skipped, 4 xfailed, and one xdist worker crash on a loaded node whose test passes when rerun alone.
+Checks (ledger §7): sale fits identical across #2247 (`23ac02291` against
+`29b828c5a`, 15 countries, cold). Hashes against `29b828c5a`: 0 of 575 /
+2,411 / 48 / 38. Mutants: 8 of 8 killed, each of the three new tests killing
+exactly its own. Sale and metrology tests with data: 207 passed, at
+`d8d5c6ea2` and again after merging `48f00fa28`. `make docs-check`: 7 passed,
+`mkdocs build --strict` clean. Unit tier at `d8d5c6ea2`, credentials hidden:
+22,122 passed, 7,066 skipped, 4 xfailed, and one test-worker crash on a
+loaded node whose test passes when rerun alone.
 
 Ledger: `.coder/ledger/sweep-crop-kg-followup-20261223.md`.
 
