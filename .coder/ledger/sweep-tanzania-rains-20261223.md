@@ -105,9 +105,9 @@ untouched: their column is NA through the shared `COLUMNS`.
 **Prior art reused.**  `RoundSource`, `Member`, `_read` (pinned md5), the sealed-manifest check,
 the round-3 key correction, all from issue 2097.  `harvest_year` (issue 2230) for the declaration.
 
-**Not registered as a derivation.**  The value is the household's own answer, copied to its rows;
-no row is constructed.  A `Derivation` key would also have changed that column, which the
-brief excludes.  The blank-on-conflict rule is in `CONTENTS.org` and the column text.
+**Registry.**  A filled value is the household's own answer, copied to its rows, and is not
+registered.  The conflict blanks are (PR review, suggestion 1): one `rows: 0` entry per table,
+`season-year-conflict-withheld`, which leaves the `Derivation` column alone.
 
 **Tests.**  At `9d46757b2`: 84 passed in the six Tanzania files of both tables (served tier included), 7,628
 passed in the 254 other test files that name Tanzania or `data_info.yml` (no S3 tier).  A

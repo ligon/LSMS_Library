@@ -96,13 +96,13 @@ def test_round3_answers_follow_the_corrected_key():
     assert P.season_years(R2, _answers({"1875-105": 1})) == {"1875-105": 2009}
 
 
-def _rows(t, plot, households=("h1", "h2", "h3")):
+def _rows(t, plot, farm="Farm-level", households=("h1", "h2", "h3")):
     index = pd.MultiIndex.from_tuples(
         [(t, h, plot, s) for h in households for s in ("long rains", "short rains", "annual")],
         names=["t", "i", "plot_id", "season"])
     # A section 5B sale with no plot row (crop_production): a short-rains row too.
     index = index.append(pd.MultiIndex.from_tuples(
-        [(t, h, "Farm-level", "short rains") for h in households], names=index.names))
+        [(t, h, farm, "short rains") for h in households], names=index.names))
     return pd.DataFrame({"season_year": pd.array([pd.NA] * len(index), dtype="Int64")}, index=index)
 
 
@@ -147,7 +147,7 @@ def test_each_sample_of_2014_15_takes_its_own_answers(monkeypatch, table):
     monkeypatch.setattr(country_module, "Wave", lambda *a: SimpleNamespace(name="ext"))
 
     def rows(source, *args):
-        return _rows(source.wave, str(source.catalog)), {"sections": {}}
+        return _rows(source.wave, str(source.catalog), f"Farm-level {source.catalog}"), {"sections": {}}
 
     if table == "plot_features":
         monkeypatch.setattr(P, "_read", lambda wave, member, columns: (
@@ -164,10 +164,9 @@ def test_each_sample_of_2014_15_takes_its_own_answers(monkeypatch, table):
     with pytest.raises(ValueError, match="sealed manifest"):
         build(members, P.COVER.path, P.year_manifest()[:-1])
     out = build(members, P.COVER.path, P.year_manifest())
-    short = out["season_year"].dropna()
-    got = {k[2]: v for k, v in short.items() if k[1] == "h1" and k[2] != "Farm-level"}
-    farm = [int(v) for k, v in short.items() if k[2] == "Farm-level"]
-    assert sorted(farm) == sorted(got.values())
+    got = {k[2]: v for k, v in out["season_year"].dropna().items() if k[1] == "h1"}
+    farm = {c: got.pop(f"Farm-level {c}") for c in list(got) if "Farm" not in c}
+    assert farm == got
     assert got == {"76": 2007, "1050": 2010, "2252": 2011, "2862": 2013, "3455": 2014}
     filled = out["season_year"].dropna().index
     assert set(filled.get_level_values("season")) == {"short rains"}
