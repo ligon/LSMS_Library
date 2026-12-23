@@ -3836,16 +3836,26 @@ crop, hold 1 to 76 units (median 8), and are 8 sorghum, 2 millet and
 Questionnaire check: both printed household questionnaires
 (=ner_ehcvm2_qnr_men_excel_vague1.pdf= and =..._vague2.pdf=, PDF p.84)
 list the 16D.13 units as 1 Kg, 2 Botte, 3 tiya, 4 tongolo, 5 sac de 50kg,
-6 sac de 100kg and 7 panier, with no 9, 100 or 128.  In the printed
-questionnaire 128 appears only as an equipment code (Faucheuse, p.96),
-which says nothing about a stock unit.  The meaning of 100 and 128 is not
-established; the producer's CAPI choice list for 16D.13b is the missing
-evidence.
+6 sac de 100kg and 7 panier, with no 9, 100 or 128.  Elsewhere in it the two
+numbers are foods (100 Oignon frais, p.40; 128 Patate douce, p.41) and
+equipment (128 Faucheuse, p.96), which say nothing about a stock unit.
+
+Two unit lists of the same survey use the numbers, and they disagree on 100.
+The food section's (=s07bq03b=) has "100. Kg" and "128. Panier", and this
+country's =u= table carries those.  The price file's (=ehcvm_prix_ner2021=,
+=unite=) has 100 = "g" and 2 = "Kg", and no 128.  Those are candidates, not
+meanings: 16D has its own Kg (1) and panier (7), which the other records use.
+The meaning of 100 and 128 is not established; the producer's CAPI choice list
+for 16D.13b is the missing evidence.
 
 A reader of the stock component (none exists; the crop_disposition
 design's Niger stage would be the first) must keep the raw code, keep an
 unresolved unit distinct from a zero stock and from a missing answer, and
 never give it a mass, another question's unit, or 0 on the number alone.
+=crop_disposition.native_units= already does this: it serves =UML=100= and
+=UML=128=.  =tests/test_gh2137_niger_stock_units.py= (2026-12-22) pins the two
+codes and their counts, that decoding, and that the =u= table leaves the bare
+codes alone; once Niger declares =crop_disposition= it checks the served rows.
 Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2026-11-09 -- Recorded onion planting months and module provenance (GH #1554)
@@ -4812,6 +4822,9 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Niger').crop_production()=, keyword on): 251 rows
 served, +59,923 kg (=harvest_kg= 7.81M -> 7.87M): 2011-12 24, 2014-15 66, 2018-19
@@ -5836,8 +5849,27 @@ both food passages) is reported in GH #2191 and not re-measured here; the
 food half matches the table above.  The ECVMA-II DDI held in
 =Documentation/= describes the second-visit questionnaire as a reduced
 version of the first; a text search of it found no subsample defined for
-the second cover.  Why 1,475 of the P1 households have no second cover is
-not established.
+the second cover.
+
+*Missing records, not unmatched keys (2026-12-22).*  All 1,067 food-only
+households have their full key in the P1 cover, and none meets a P2 cover
+record on =(GRAPPE, MENAGE)= with another =EXTENSION=.  The gap is regional:
+
+| region     | households | P2 cover | positive P2 food | food only |
+|------------+------------+----------+------------------+-----------|
+| Dosso      |        392 |        0 |              364 |       364 |
+| Tahoua     |        428 |        0 |              407 |       407 |
+| Tillabéri  |        367 |        0 |              296 |       296 |
+| Diffa      |        363 |      102 |              102 |         0 |
+| four other |      2,067 |    2,040 |            1,974 |         0 |
+
+So =0P2= holds no record at all for Dosso, Tahoua and Tillabéri, whose P2 food
+was collected and released.  Diffa's 261 households without a cover have no P2
+food record either, which looks like no second visit.  Of the 1,475 P1
+households with no second cover, 1,187 are the three regions'.  Why the three
+regions are absent from the cover file is not stated in anything held; the
+producer would have to say.  =tests/test_gh2191_niger_passage2_cover.py= pins
+the counts, the two causes apart, and the three regions.
 
 Is there a second household date source?  No, on a label sweep on
 2026-12-21 of all 74 held =.dta= files in =2014-15/Data= for date, day,
