@@ -32,8 +32,8 @@ is left out.
 - These counts are before the separate change that serves age 0 to babies born in the year of the visit (`sweep/infant-ages-20261223`).
 - Hashes: 0 of 575 country tables, 0 of 2,411 wave tables, 0 of 48 build and 0 of 38 import fingerprints.
 - Merge-tree: clean against development `23ac02291`, `sweep/infant-ages-20261223` and `sweep/missing-code-followup-20261222`.
-  `sweep/framework-small-20261221` conflicts in `country.py`, `feature.py` and `tests/test_feature_attrs_carriers.py` with development `1ab8d3a92`
-  itself, in the same number of places with and without this branch. Both add a carrier and its entry in that test.
+  `sweep/framework-small-20261221` (`356f63fd7`) conflicts in `tests/test_feature_attrs_carriers.py` only: both add a carrier's entry to
+  the same lists. Whichever lands second keeps both, and `unknown_age_members` is then entry 17 instead of 16.
 
 ## §5 Pull request body
 
