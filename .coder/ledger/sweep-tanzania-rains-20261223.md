@@ -109,7 +109,13 @@ the round-3 key correction, all from issue 2097.  `harvest_year` (issue 2230) fo
 no row is constructed.  A `Derivation` key would also have changed that column, which the
 brief excludes.  The blank-on-conflict rule is in `CONTENTS.org` and the column text.
 
-**Measured** (cold, n0022 and n0206, 2026-12-23).
+**Tests.**  At `9d46757b2`: 84 passed in the six Tanzania files of both tables (served tier included), 7,628
+passed in the 254 other test files that name Tanzania or `data_info.yml` (no S3 tier).  A
+first run of 119 files at `2526b8188` had 13 failures, all fixtures of the two issue-1831 Tanzania publication
+files that list the columns; they now carry `season_year`.  13 mutants, all killed without S3.
+
+**Measured** (cold, n0022 and n0206, 2026-12-23, head `565e7c4e3`; later library edits are a docstring
+line and `CONTENTS.org`).
 - 26 tables of Tanzania, base against head: 24 frame-equal, and `crop_production` (89,177 rows) and
   `plot_features` (40,753) frame-equal once `season_year` is dropped.
 - Filled: 8,054 of 8,098 and 6,548 of 6,581 short-rains rows.  Blank on a conflict: 44 rows

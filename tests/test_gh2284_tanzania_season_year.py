@@ -197,8 +197,22 @@ def test_served_years_by_sample(table):
         got = ({int(y): int(n) for y, n in g["season_year"].value_counts().items()},
                len(blank), blank["i"].nunique())
         assert got == SERVED[(table, catalog)], catalog
-    # Both tables give a household the same year: one helper serves both.
+    # A household has one year, or none, on all its short-rains rows.
     assert short.groupby(["t", "i"])["season_year"].nunique(dropna=False).eq(1).all()
+
+
+@pytest.mark.requires_s3
+def test_both_tables_give_a_household_the_same_year():
+    years = {}
+    for table in TABLES:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            f = getattr(ll.Country("Tanzania"), table)().reset_index()
+        short = f[(f["season"] == "short rains") & ~f["t"].isin(["2019-20", "2020-21"])]
+        years[table] = short.groupby(["t", "i"])["season_year"].first()
+    crop, plot = years["crop_production"].align(years["plot_features"], join="inner")
+    assert len(crop) > 2500
+    pd.testing.assert_series_equal(crop, plot)
 
 
 @pytest.mark.requires_s3
