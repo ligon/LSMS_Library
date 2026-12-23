@@ -59,37 +59,40 @@ Burkina Faso passages that say the 2021-22 price file is not held.
 - **2297.** `Cross_Section/ehcvm_prix_bfa2021.dta`: 214,270 x 28, catalog 6277.
 
 ### Hashes
-Base `48660b937` against `9663e74f0`: 0 of 572 `_table_cache_hash`, 0 of 2,398 `Wave._input_hash`,
+Base `48660b937` against `1c8e7defb`: 0 of 572 `_table_cache_hash`, 0 of 2,398 `Wave._input_hash`,
 0 of 47 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. Control (one comment
 line in Niger's `categorical_mapping.org`): 26 and 104, Niger only. The one
 later commit changes this ledger only. No build is needed.
 
 ### Mutants
-Each source mutant alters what the reader returns; each code mutant edits the clone. All 26 made at
-least one test fail, and every source-reading test was failed by at least one.
+Each source mutant alters what the reader returns; each code mutant edits the clone. The 2134 and 2137
+mutants were re-run after the review, and all were caught. Those for 2167 and 2191 ran at `9663e74f0`
+and their files have not changed. Every source-reading test was failed by at least one.
 - 2134: label 172 to Medium; a new label on factor code 31; 41 relabelled Bunch; one line recoded
-  41 to 42; a synonym folding Zelela Small onto Bunch Small, and the reverse; the Quntal synonym
-  removed.
+  41 to 42; a synonym folding Zelela Small onto Bunch Small; the Quntal synonym removed.
 - 2137: 128 labelled Panier; 100 recoded 55; a zero stock; 128 in the consumed unit; `native_units`
-  returning Panier; `UML=128` added to the `u` table; a new Niger reader of `s16dq13`; one
-  through `ehcvm.DISPOSITIONS`.
+  returning Panier; `UML=128` added to the `u` table; a reader of `s16dq13a` in `niger.py` and in
+  `data_info.yml`; one through `ehcvm.DISPOSITIONS`.
 - 2167: 0 labelled NO; the zeros' form answer set to 2; a W1 form No set to Yes; a zero household's
   cover set to No; the W2 cover question reworded; the CSV changed; one form-only
   household missing from the form's own cover.
 - 2191: one cover dropped; one cover under another EXTENSION; one Dosso cover added; one P2 food
   household emptied.
 
+Changes that must not fail a test, and do not: the library respelling Centilitres, Mili Liter,
+Box/Casa or Birchiko Small; a comment naming `s16dq13a` in `niger.py` or `data_info.yml`.
+
 ### Tests
-At `9663e74f0`: the four new files, 24 passed in 6 s; with no credentials, 6 passed and 18 skipped. At
+At `1c8e7defb`: the four new files, 26 passed in 8 s; with no credentials, 7 passed and 19 skipped. At
 `b52abd8f5`: 315 passed with `test_crop_disposition`, `test_no_build_input_in_contents_org`,
 `test_provenance`, `test_wave_provenance` and `test_docs_coverage_hook`.
 
 ### Merge-tree
-Clean against development `74f8754e3` and `sweep/` agw-ehcvm-malawi-20261221 `9707be52f`,
-crop-disposition-value-20261222 `1ffd0b95e`, agw-uganda-income-pointer-20261222 `3ed994d80`,
-framework-small-fu-20261222 `1c0216013`, missing-code-followup-20261222 `64903ca77`,
-crop-kg-step2-20261222 `1e1f7f3c0`, burkina-pid-2285-20261222 `5cdd438f5`, agw-small-20261222
-`6b5cef7a5`. The Burkina section first conflicted with crop-disposition-value, both appending at the
+Clean against GitHub development `6b872f074` and `sweep/` agw-small-20261222 `6b5cef7a5`,
+agw-ehcvm-malawi-20261221 `beb00a861`, crop-disposition-value-20261222 `a775d0b1a`,
+agw-uganda-income-pointer-20261222 `28032d0c7`, framework-small-fu-20261222 `1c0216013`,
+missing-code-followup-20261222 `dd37858dc`, crop-kg-step2-20261222 `1e1f7f3c0`,
+burkina-pid-2285-20261222 `5cdd438f5`. The Burkina section first conflicted with crop-disposition-value, both appending at the
 end of `CONTENTS.org`; it was moved beside the section it corrects.
 
 ### Not verified
@@ -167,8 +170,8 @@ answered. No served value changes and no cache moves.
 
 ### Draft closing comments
 **#2137.** The questionnaire and the file's labels do not name 128 or 100, so both stay unresolved.
-The survey's food list uses the same numbers for Panier and Kg; that is recorded as a candidate, not a
-meaning. Tests now fail if the unlabelled codes or their counts change (128 on 10 records, 100 on 1),
+Elsewhere in the survey the food list uses the same numbers for Panier and Kg, while the price file uses
+100 for grams. Those are recorded as candidates, not meanings. Tests now fail if the unlabelled codes or their counts change (128 on 10 records, 100 on 1),
 or if the library's decoder or Niger's unit table gives them a name. No Niger table serves stock yet;
 when one does, the same test checks its rows.
 
