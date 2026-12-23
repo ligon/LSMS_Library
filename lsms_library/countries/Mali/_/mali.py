@@ -6,6 +6,8 @@ import numpy as np
 import lsms_library.local_tools as tools
 from lsms_library.transformations import U_UNKNOWN
 from lsms_library.derivations import MULTI_SEP, union_keys
+from lsms_library.labor_days import (GATE_OVERRULED, MEMBER_DAY_SUM, WORKERS_TIMES_DAYS,
+                                     line_keys, said_no_beside, union_line_keys)
 from lsms_library.build_transforms import reduce_to_agreed
 from collections import defaultdict
 from copy import deepcopy
@@ -2186,6 +2188,11 @@ def plot_labor_finalize(df):
     by SUMMING the reported person-days over passages and gender splits
     (min_count=1 so an all-NA group stays NA, not a spurious 0) and summing
     the reported hired wage over the splits.
+
+    An optional ``Derivation`` column on the splits (``labor_days.line_keys``)
+    is carried to the summed row by ``labor_days.union_line_keys``, beside the
+    sum and after the masking and the content filter, so a split blanked or
+    dropped there adds no key (GH #2142).  Without one, none is served.
     """
     df = df.copy()
     df['source'] = _labor_source_labels(df['source'])
@@ -2216,7 +2223,244 @@ def plot_labor_finalize(df):
         'Wage':       g['Wage'].sum(min_count=1),
     })
     out = out[['PersonDays', 'Wage']]
+    if 'Derivation' in df.columns:
+        derivation = union_line_keys(df, keys)
+        assert derivation.index.equals(out.index), \
+            'plot_labor: the keys and the sums are grouped differently'
+        out['Derivation'] = derivation.to_numpy()
     return out.sort_index()
+
+
+# ---------------------------------------------------------------------------
+# plot_labor: the EHCVM waves (GH #2009)
+# ---------------------------------------------------------------------------
+#
+# s16a_me_mli{2018,2021}.dta, one row per parcel, carries the labour of
+# questions 16A.32-16A.43 in three phases (preparation and sowing, upkeep,
+# harvest):
+#   family      16A.33/35/37: the days EACH household member worked
+#               (s16aq3{3,5,7}b_<slot>; a_<slot> is the member's ID).
+#               PersonDays = the sum over slots and phases, NA where no slot
+#               is filled.  These are per-person days, so the sum is
+#               person-days.
+#   non-family  16A.39/41/43, per category (men, women, boys, girls 15+/-15):
+#               a_<k> Effectif, b_<k> Jours, c_<k> Salaires.
+#               Wage = the sum of c over categories and phases (the form asks
+#               the total paid to each category; never multiplied by a).
+#               PersonDays = the sum over categories and phases of a x b
+#               (workers x days), as Burkina Faso and Niger serve: maintainer
+#               ruling Q1 (a), 2026-12-20.  This CONFLICTS with the printed
+#               form, which says b is "le nombre de jours total effectue par
+#               chaque categorie"; the data contradict that reading (b < a on
+#               39-61% of the cells with both).  A category whose a or b is
+#               blank contributes nothing; a parcel with no such pair has NA.
+#               Registered as ::plot_labor::workers-times-days, the conflict
+#               named (ruling G9 Q1; CONTENTS.org, 2026-12-21).
+# Non-family labour includes unpaid help (Wage 0 on about half of the
+# category cells); the instrument does not separate it, so it is served as
+# `hired`, as in Burkina Faso and Niger.  There is no `other` source here.
+# Nothing is masked: no labour cell of s16a carries a missing-value code, and
+# _LABOR_SENTINELS (an EAC-I list) would blank ordinary plot totals of 99.
+
+_EHCVM_FAMILY_DAY_GRIDS = ('s16aq33b_', 's16aq35b_', 's16aq37b_')
+_EHCVM_NONFAMILY_GRIDS = ('s16aq39', 's16aq41', 's16aq43')
+# Each phase's "did you use this labour?" gate, in the order of the grids above.
+_EHCVM_FAMILY_GATES = ('s16aq32', 's16aq34', 's16aq36')
+_EHCVM_NONFAMILY_GATES = ('s16aq38', 's16aq40', 's16aq42')
+
+
+def ehcvm_plot_labor(src, t):
+    """Mali EHCVM ``plot_labor`` for wave ``t`` from the s16a parcel file.
+
+    Returns a frame indexed by ``(t, i, plot_id, source)`` with float
+    ``PersonDays`` and ``Wage``: one ``family`` row per parcel with a family
+    day reported, one ``hired`` row per parcel with a non-family wage
+    reported (0 included) or any category with both a worker count and days.
+    Hired ``PersonDays`` is the sum of workers x days (ruling Q1 (a)).  Rows
+    with neither are not served.
+    """
+    # The 2021-22 placeholder rows of non-farming households carry no parcel
+    # key and no labour (as in plot_features_for_wave).
+    src = src[src['s16aq02'].notna() & src['s16aq03'].notna()]
+    hh = ehcvm_household_ids(src[['grappe', 'menage']], wave=t)
+    plot_id = (src['s16aq02'].apply(tools.format_id).astype('string') + '_'
+               + src['s16aq03'].apply(tools.format_id).astype('string'))
+    keys = pd.DataFrame({'i': hh.values, 'plot_id': plot_id.values})
+    assert not keys.duplicated().any(), f'Mali {t} s16a: a parcel is repeated'
+
+    cols = list(src.columns)
+    fam_cols = [c for c in cols if c.startswith(_EHCVM_FAMILY_DAY_GRIDS)]
+    wage_cols = [c for c in cols
+                 if c.startswith(tuple(g + 'c_' for g in _EHCVM_NONFAMILY_GRIDS))]
+    worker_cols = [c for c in cols
+                   if c.startswith(tuple(g + 'a_' for g in _EHCVM_NONFAMILY_GRIDS))]
+    assert fam_cols and wage_cols and worker_cols, f'Mali {t} s16a: labour grids not found'
+    day_cols = [c[:7] + 'b' + c[8:] for c in worker_cols]   # s16aq39a_1 -> s16aq39b_1
+    assert set(day_cols) <= set(cols), f'Mali {t} s16a: a category has no days column'
+    days = src[fam_cols].apply(pd.to_numeric, errors='coerce')
+    wage = src[wage_cols].apply(pd.to_numeric, errors='coerce')
+    workers = src[worker_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
+    cat_days = src[day_cols].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)
+    # workers x days per category; NaN where either is blank (ruling Q1 (a))
+    hired_days = pd.DataFrame(workers * cat_days).sum(axis=1, min_count=1)
+    # Rule (c) (ruling G8): a phase gate answered No beside a positive count of
+    # its own grid is overruled; the count is served, as before, and keyed.
+    # The interview skips a grid after a No, so no such row is held (ledger
+    # sweep-plot-labor-keys-20261221, raw gate counts).
+    assert set(_EHCVM_FAMILY_GATES + _EHCVM_NONFAMILY_GATES) <= set(cols), \
+        f'Mali {t} s16a: a phase gate is missing'
+    products = pd.DataFrame(workers * cat_days, columns=worker_cols)
+    family_go = np.zeros(len(src), dtype=bool)
+    hired_go = np.zeros(len(src), dtype=bool)
+    for gate, grid in zip(_EHCVM_FAMILY_GATES, _EHCVM_FAMILY_DAY_GRIDS):
+        family_go |= said_no_beside(src[gate], days[[c for c in fam_cols if c.startswith(grid)]])
+    for gate, grid in zip(_EHCVM_NONFAMILY_GATES, _EHCVM_NONFAMILY_GRIDS):
+        hired_go |= said_no_beside(src[gate],
+                                   products[[c for c in worker_cols if c.startswith(grid + 'a_')]])
+
+    family = keys.assign(source='family',
+                         PersonDays=days.sum(axis=1, min_count=1).to_numpy(dtype=float),
+                         Wage=np.nan)
+    hired = keys.assign(source='hired', PersonDays=hired_days.to_numpy(dtype=float),
+                        Wage=wage.sum(axis=1, min_count=1).to_numpy(dtype=float))
+    # GH #2142 (U3): a family row sums the members' day cells over the phases
+    family['Derivation'] = line_keys(family['PersonDays'].notna().to_numpy(),
+                                     {MEMBER_DAY_SUM: True,
+                                      GATE_OVERRULED: family_go}).to_numpy()
+    # ruling G9 Q1: hired days are a x b, registered against the printed form
+    hired['Derivation'] = line_keys(hired['PersonDays'].notna().to_numpy(),
+                                    {WORKERS_TIMES_DAYS: True,
+                                     GATE_OVERRULED: hired_go}).to_numpy()
+    df = pd.concat([family, hired], ignore_index=True)
+    df = df[df['PersonDays'].notna() | df['Wage'].notna()]
+    df['source'] = _labor_source_labels(df['source'])
+    df['t'] = t
+    df['i'] = df['i'].astype('string')
+    df['plot_id'] = df['plot_id'].astype('string')
+    out = df.set_index(['t', 'i', 'plot_id', 'source'])[['PersonDays', 'Wage', 'Derivation']]
+    return out.astype({'PersonDays': float, 'Wage': float, 'Derivation': 'string'}).sort_index()
+
+
+# ---------------------------------------------------------------------------
+# plot_labor registry inputs (GH #2142, #2007; G8, G9 Q1)
+# ---------------------------------------------------------------------------
+#
+# The EAC-I lines the wave scripts read (2014-15 and 2017-18
+# ``_/plot_labor.py``), for ``plot_labor_inputs``: per file, the plot columns
+# and the (source, gate, (persons, days) pairs, wages) of each line.  The
+# scripts keep their own literals; the served-tier test of the inputs
+# reproduces every keyed row from this table, so the two cannot drift apart
+# silently.
+_EACI_PLOT_LABOR = {
+    '2014-15': (eaci14_i, ('grappe', 'menage'), (
+        ('EACIMAINOUVRE_p1.dta', ('s2bq01', 's2bq02'), tuple(
+            (source, gate, tuple((f's2bq{q}{a}', f's2bq{q}{b}') for a, b in ('ab', 'de', 'gh')),
+             tuple(f's2bq{q}{c}' for c in 'cfi') if source == 'hired' else ())
+            for source, gate, q in (('family', 's2bq04', '05'), ('hired', 's2bq06', '07'),
+                                    ('other', 's2bq08', '09')))),
+        ('EACIS2F_p2.dta', ('s2fq01', 's2fq02'), tuple(
+            (source, gate,
+             tuple((f's2fq{q}{a}', f's2fq{q}{b}')
+                   for a, b in (('ab', 'cd', 'ef') if source == 'family' else ('ab', 'de', 'gh'))),
+             tuple(f's2fq{q}{c}' for c in 'cfi') if source == 'hired' else ())
+            for source, gate, q in (('family', 's2fq03', '04'), ('hired', 's2fq05', '06'),
+                                    ('other', 's2fq07', '08'), ('family', 's2fq09', '10'),
+                                    ('hired', 's2fq11', '12'), ('other', 's2fq13', '14')))),
+    )),
+    '2017-18': (eaci17_i, ('grappe', 'exploitation'), (
+        ('eaci17_s11ep1.dta', ('s11eq01', 's11eq02'), tuple(
+            (source, gate, tuple((f's11eq{q}{k}1', f's11eq{q}{k}2') for k in 'abc'),
+             tuple(f's11eq{q}{k}3' for k in 'abc') if source == 'hired' else ())
+            for source, gate, q in (('family', 's11eq04', '05'), ('hired', 's11eq06', '07'),
+                                    ('other', 's11eq08', '09')))),
+        ('eaci17_s7ep2.dta', ('s7eq01', 's7eq02'), tuple(
+            (source, gate, tuple((f's7eq{q}{k}1', f's7eq{q}{k}2') for k in 'abc'),
+             tuple(f's7eq{q}{k}3' for k in 'abc') if source == 'hired' else ())
+            for source, gate, q in (('family', 's7eq04', '05'), ('hired', 's7eq06', '07'),
+                                    ('other', 's7eq08', '09'), ('family', 's7eq10', '11'),
+                                    ('hired', 's7eq12', '13'), ('other', 's7eq14', '15')))),
+    )),
+}
+_EHCVM_PLOT_LABOR_GATES = _EHCVM_FAMILY_GATES + _EHCVM_NONFAMILY_GATES
+
+
+def _eaci_summed(series):
+    """A labour cell as the EAC-I wave scripts sum it (their ``_num``)."""
+    s = pd.to_numeric(series, errors='coerce')
+    return s.mask(s.isin(_LABOR_SENTINELS))
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Mali (GH #2142, #2007).
+
+    One row per source row of each built wave (or of *wave*), indexed
+    ``(t, i, plot_id)`` with the raw household id (``derivation_inputs``
+    walks it through ``updated_ids``) and the plot built as the wave scripts
+    build them.  Columns by their original names, as read.
+
+    EAC-I (2014-15, 2017-18): one row per post-planting and one per
+    post-harvest file row, so a plot appears twice; every line's persons and
+    days cells and wage cells (``_EACI_PLOT_LABOR``), read as the scripts
+    read them (value labels converted; none of these cells carries one), and
+    each again as the scripts sum it, ``<name>_summed`` (numeric, the
+    ``_LABOR_SENTINELS`` blank); ``plot_labor_finalize`` then blanks a summed
+    line equal to a sentinel too.  The lines' gates ("did you use this
+    labour?") are labelled, so they are read as codes (1 Oui, 2 Non, 9),
+    without the labels.  EHCVM (2018-19, 2021-22): the six
+    phase gates, the member id and day cells of 16A.33 / 35 / 37, and the
+    worker, day and pay cells of 16A.39 / 41 / 43; ``ehcvm_plot_labor`` sums
+    them as read.
+    """
+    from pathlib import Path
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    frames = []
+    for t in ('2014-15', '2017-18', '2018-19', '2021-22'):
+        if wave is not None and str(wave) != t:
+            continue
+        data = Path(countries_root()) / 'Mali' / t / 'Data'
+        if t in _EACI_PLOT_LABOR:
+            id_fn, id_cols, files = _EACI_PLOT_LABOR[t]
+            for fn, (fcol, pcol), lines in files:
+                src = get_dataframe(str(data / fn))
+                codes = get_dataframe(str(data / fn), convert_categoricals=False)
+                assert codes.index.equals(src.index), f'Mali {t} {fn}: two reads differ'
+                hh = src.apply(lambda r: id_fn(pd.Series([r[id_cols[0]], r[id_cols[1]]])), axis=1)
+                f = src[fcol].astype('Int64').astype('string')
+                p = src[pcol].astype('Int64').astype('string')
+                plot = (f + '_' + p).where(f.notna() & p.notna(), pd.NA)
+                cols, gates, summed = [], [], {}
+                for _source, gate, pairs, wages in lines:
+                    cells = [c for pair in pairs for c in pair] + list(wages)
+                    gates.append(gate)
+                    cols += cells
+                    summed.update({f'{c}_summed': _eaci_summed(src[c]) for c in cells})
+                out = pd.concat([codes[gates], src[cols], pd.DataFrame(summed, index=src.index)],
+                                axis=1)
+                out.insert(0, 'plot_id', plot.to_numpy())
+                out.insert(0, 'i', hh.to_numpy())
+                out.insert(0, 't', t)
+                frames.append(out.set_index(['t', 'i', 'plot_id']))
+        else:
+            src = get_dataframe(str(data / f's16a_me_mli{t[:4]}.dta'), convert_categoricals=False)
+            src = src[src['s16aq02'].notna() & src['s16aq03'].notna()]
+            hh = ehcvm_household_ids(src[['grappe', 'menage']], wave=t)
+            plot = (src['s16aq02'].apply(tools.format_id).astype('string') + '_'
+                    + src['s16aq03'].apply(tools.format_id).astype('string'))
+            cols = [c for c in src.columns
+                    if c in _EHCVM_PLOT_LABOR_GATES
+                    or c.startswith(_EHCVM_FAMILY_DAY_GRIDS)
+                    or c.startswith(tuple(g + x + '_' for g in _EHCVM_NONFAMILY_GRIDS
+                                          for x in 'abc'))]
+            out = src[cols].copy()
+            out.insert(0, 'plot_id', plot.to_numpy())
+            out.insert(0, 'i', pd.Series(hh).to_numpy())
+            out.insert(0, 't', t)
+            frames.append(out.set_index(['t', 'i', 'plot_id']))
+    if not frames:
+        raise KeyError(f'Mali plot_labor is built for 2014-15, 2017-18, 2018-19 and 2021-22, '
+                       f'not {wave!r}')
+    return pd.concat(frames)
 
 
 # ---------------------------------------------------------------------------

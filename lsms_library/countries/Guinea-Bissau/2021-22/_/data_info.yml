@@ -62,6 +62,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_gnb2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 household_roster:
     # Everyone s01 lists: it lists the 2018-19 roster again and asks of each person
     # whether they are still a member (s01q00aa).  The 341 who are not are SERVED with

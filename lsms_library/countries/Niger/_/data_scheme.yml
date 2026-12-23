@@ -6,14 +6,16 @@ Waves:
   - 2018-19
   - 2021-22
 
-# GH #1831: positive EHCVM leaves; ECVMA absences apply only in mixed publication.
+# GH #1831: reviewed physical plot leaves.  The ECVMA visits build from
+# Section 1 since GH #2187 (2026-12-21), so no plot_features visit is absent.
 Independent Wave Leaves:
   plot_features:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
+      "2011-12": "74d7bd9255563d08e6a9a8c78e40566ed46e3f5c3ab920cb09535e3d0e2b2924"
+      "2014-15": "e7f6e3fc8ba7ee95e1b15e64cb0634636b25fdd6b10f5da5208d7913f8b93aaa"
       "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
       "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
-    absent_physical_waves: ["2011-12", "2014-15"]
   # GH #1742: exact ordinary physical Wave producers, not the Country compiler.
   plot_inputs:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
@@ -31,6 +33,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
 
   cluster_features:
     index: (t, v)
@@ -162,9 +176,12 @@ Data Scheme:
   plot_features:
     # Lasting parcel-level characteristics from the EHCVM agriculture
     # module s16a (GH #167; Niger is an EHCVM sibling of the Mali
-    # reference, PR #284).  EHCVM waves only: 2018-19 and 2021-22.  The
-    # pre-EHCVM ECVMA waves (2011-12, 2014-15) use a different
-    # instrument and are deferred.  plot_id = "{field_no}_{parcel_no}".
+    # reference, PR #284), 2018-19 and 2021-22.  The ECVMA waves (2011-12,
+    # 2014-15) serve Section 1's parcel areas under the same rule (GH #2187,
+    # ruling 2026-12-21; niger.py:plot_features_for_ecvma), and its tenure,
+    # land document, soil and water source through each wave's own code
+    # maps (second ruling, 2026-12-21); SoilFertility is NA there (not asked).
+    # plot_id = "{field_no}_{parcel_no}".
     # NIGER-SPECIFIC: 2021-22 s16aq10 adds code 7 (Co-propriétaire) ->
     # owned.  Latitude / Longitude are NOT emitted — EHCVM s16a has no
     # decimal-degree parcel GPS (s16aq47 is an area, not a coordinate);
@@ -192,6 +209,17 @@ Data Scheme:
     Area: float
     AreaUnit: str
     AreaSelfReported: float
+    # GH #2187 (ruling 2026-12-21): the GPS reading alone, hectares (NA where
+    # the parcel is not flagged measured, the reading is 0 or a decoded code,
+    # or the clamp rejects it), and the "was the parcel measured" flag
+    # (2011-12 as01q13, 2014-15 AS01Q11, code 9 NA; EHCVM s16aq45).  All
+    # four waves; declared for Niger only, optional.
+    MeasuredArea:
+      type: float
+      optional: true
+    GPSMeasured:
+      type: bool
+      optional: true
     Tenure: str
     TenureSystem: str
     PlotCertificate: bool

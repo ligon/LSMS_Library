@@ -87,14 +87,16 @@ BUILDERS = {
 EXPECTED_ROWS = {
     # 2018-19 since #1356 (a06b7a62f): two quotes per s05 source row, 2 x 54,669;
     # `test_mali_2018_19_serves_both_quotes_of_every_source_row` reads the source.
-    "Mali": {"2014-15": 155931, "2018-19": 109338},
+    # 155,931 before GH #2161 decoded four Price codes at the read (2014-15).
+    "Mali": {"2014-15": 155927, "2018-19": 109338},
     # 32,369 / 13,808 before the r1 duplicate-entry drop (-17 / -117); 32,352 /
     # 13,691 before GH #1087 served a record's first entry only (-15 / -15).
     "Niger": {"2011-12": 32337, "2014-15": 13676, "2018-19": 84444},
     "Tanzania": {"2019-20": 3076, "2020-21": 14623},
 }
 EXPECTED_CELLS = {
-    "Mali": {"2014-15": 39245, "2018-19": 54205},
+    # 39,245 before GH #2161: one cell held only a decoded Price code.
+    "Mali": {"2014-15": 39244, "2018-19": 54205},
     # GH #1090: 8,923 / 6,500 before CS07 rice variety 7031 moved from
     # `Autre Riz local` to `Riz importé non parfumé`; the +56 / +16 are exactly
     # the (t, v, u) rice cells that priced BOTH 7031 and 7032 and now split.

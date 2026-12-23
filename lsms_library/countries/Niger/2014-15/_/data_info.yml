@@ -142,6 +142,7 @@ cluster_features:
 
 shocks:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS10P1.dta
+    # Manquant is missing, not "unchanged": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - GRAPPE
@@ -156,7 +157,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedAssets:
             - MS10Q04B
             - mapping:
@@ -164,7 +165,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedProduction:
             - MS10Q04C
             - mapping:
@@ -172,7 +173,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedFoodStock:
             - MS10Q04D
             - mapping:
@@ -180,7 +181,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedConsumption:
             - MS10Q04E
             - mapping:
@@ -188,7 +189,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         HowCoped0: MS10Q05A
         HowCoped1: MS10Q05B
         HowCoped2: MS10Q05C
@@ -280,6 +281,7 @@ assets:
 
 housing:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS06P1.dta
+    # Manquant is missing, not "Other": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - GRAPPE
@@ -297,7 +299,7 @@ housing:
                 Terre: Earth
                 Paille: Thatch
                 Autre: Other
-                Manquant: Other
+                Manquant: null
         Floor:
             - MS06Q12
             - mapping:
@@ -306,4 +308,4 @@ housing:
                 'Carreaux/Marbre': Tiles
                 'Moquette/ Parquet ciré': Parquet
                 Autre: Other
-                Manquant: Other
+                Manquant: null

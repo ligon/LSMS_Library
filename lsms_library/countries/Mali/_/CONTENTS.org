@@ -483,6 +483,58 @@ nothing else touched.  The seven artefact keys (=Chef de m=, =Fr=, =p=,
 carries them, so a regression surfaces as an =Unknown relationship
 labels= warning instead of resolving silently.  See GH #801 / #797.
 
+** household_roster 2018-19: the female label is =f= IN THE FILE (GH #2168, 2026-12-21)
+
+=s01_me_mli2018.dta= labels =s01q01= ={1: Masculin, 2: f, -999999999: missing}=.
+=f= is =féminin= cut at its first non-ASCII character, the same
+producer-side truncation as the Relationship labels above and as the
+month labels =f=, =Ao= and =d= in =_MONTH_MAP=.  The file holds 22,657
+code-1 and 23,357 code-2 rows and no blank.  The wave formatter
+(=2018-19/_/mapping.py::Sex=) accepted only =1=, =2=, =Masculin= and
+=Féminin=, so every woman and girl in the wave was served =Sex= NA.  The
+female share was 0, against 0.505, 0.490 and 0.504 in the other three waves.
+=roster_to_characteristics= drops a member whose =Sex= is NA, so each
+household's size shrank and the 122 households with only female members
+left =household_characteristics=.  The country-level =mali.Sex=
+(first letter, upper case) would have served =F=; the wave override is
+what lost them.
+
+Fix: the formatter also accepts =f=, matched as the file spells it (no
+case-fold, no prefix).  The numeric codes and =Féminin= stay accepted, and
+any other value is still NA, with no warning, as in every EHCVM =Sex=
+formatter.  Measured cold, base =ca9424412= against the fix (steps
+=ms-b-meas= / =ms-h1-meas=, scripts in
+=sue-compute/scripts-malisex/=):
+
+| 2018-19                                  | base                | fix                 |
+|------------------------------------------+---------------------+---------------------|
+| roster =Sex= F / M / NA                  | 0 / 22,657 / 23,357 | 23,357 / 22,657 / 0 |
+| =household_characteristics= households   | 6,476               | 6,598               |
+| members counted (of them F)              | 22,408 (0)          | 45,467 (23,059)     |
+| households with per-capita food spending | 6,200               | 6,318               |
+| median per-capita food spending (FCFA)   | 3,610               | 1,762               |
+
+All 122 new households are female-only (293 members); 6,369 of the other
+6,476 change size.  Per-capita food spending halves at the median for
+households present in both.  =food_expenditures= is frame-equal (it is
+derived from =food_acquired=, not the roster), as are the other 20 Mali
+tables, and no other wave moves.  A copied base root read with the fix
+rebuilds =household_roster= and =sample= (graded stale) and then serves
+warm.  Cost: =mapping.py= is a build input of every 2018-19 table, so
+all 24 Mali table hashes and the 24 Mali 2018-19 wave hashes move, and no
+other country's (one Mali re-warm).
+
+Two files no table reads carry the same label set: =sexe= in
+=ehcvm_individu_mli2018.dta= (the same 22,657 / 23,357) and =hgender= in
+=ehcvm_welfare_mli2018.dta= (5,964 male and 638 female heads).  Anyone
+wiring either must accept =f=.  The 2021-22 and EAC-I files label code 2
+=Féminin= in full.  The GH #1494 member-match table below is consistent
+with a comparison on codes, so it is not understated.  Reconstructed here on
+codes, the 2018-19 / 2021-22 =PanelHH= =Oui= score is 0.529 (share >= 0.5:
+0.612), against 0.528 / 0.609 as published.  On labels, where =f= never
+equals =Féminin=, it would be 0.273 / 0.176.  A re-measurement must compare
+codes.
+
 ** food_acquired 2018-19: two food labels served with a C1 control until GH #805 (2026-10-19)
 
 The 2018-19 EHCVM-1 food files are Stata format 115 and Windows-1252; the
@@ -670,6 +722,57 @@ floats, leaving these pairs missing and retaining all 544 complete pairs
 in 2018-19 and all 511 in 2021-22. Neither release has an exact zero
 pair, so the separate #1943 rule accounts for none of these gaps.
 
+*** 2026-12-20 -- the Wave API served the numbers as text (GH #2083)
+
+The paragraph above is right about the label rows, but the decode did not
+make the column numeric.  The coordinates are read with value labels, so
+after the decode they are floats and NA in an =object= column, and the
+L2-wave write (=to_parquet=) turns every =object= column into text.
+Measured cold at base =04325397a= (=scripts-ehcvma/wavecf.py=): the first
+ordinary read and a fresh-process warm read returned =string= for all
+362,183 numeric answers in 2018-19 and 6,119 in 2021-22, none equal to its
+number; only =LSMS_NO_CACHE= returned floats.  =Country= and =Feature= were
+never affected (=Float64=, 544 of 551 and 511 of 513 complete pairs).  Not
+cleared, then: the real-data case was still live at base.
+
+Each wave's =mapping.cluster_features= now casts =Latitude= and =Longitude=
+to =float64= before the write, and raises on text that is not a number
+rather than turning it into NA.  After: =float64= on the cold, warm and
+bypass reads alike, the parquet stores =double=, and every one of the
+362,183 and 6,119 values equals the base bypass value.  The 1,365 and 24
+decoded rows stay NA, and =Wave.sources.read= still gives the native code.
+All 23 Mali tables are frame-equal to base with the same warnings (steps
+=ea-base-ml= / =ea-ml-2083=), so =Country= and =Feature= do not move.  An
+existing text parquet is not served after the change: =mapping.py= is a
+build input of each wave's hash, so it grades stale and is rebuilt.
+The generic case (any all-number =object= column through =to_parquet=) is
+left to the framework (draft residual in
+=.coder/ledger/sweep-ehcvm-a-20261220.md=).
+
+*** 2026-12-21 -- the refusal is its own class (review of PR #2205, F6)
+
+The raise above was a =ValueError=, and =Country._market_lookup= catches
+=ValueError= (with =KeyError= and =FileNotFoundError=) and skips the wave
+with a =RuntimeWarning=.  With one 2018-19 latitude replaced by text through
+the real reader, =food_security(waves=['2018-19'], market='Region')= served
+all 6,596 rows with =m= NA (measured cold at base =b85278367=, step
+=efu-gps-b=, =scripts-ehcvma/efu_gps.py=, as the review found).  Each wave's
+hook now raises =ClusterGpsError=, defined in its =mapping.py= and
+subclassing =Exception= directly, as =IdWalkError=, Burkina's
+=EmcSampleError= and Tanzania's =SplitOffClusterError= do.  Same text, after
+(step =efu-gps-h=): that call raises =ClusterGpsError=; the Wave read, the
+all-wave =cluster_features()= and its 2018-19 form raise it as before; the
+2021-22 form, which does not read the 2018-19 cover, serves its 513 rows.
+Two degrades are unchanged and documented: =valuation='purchase_gap_median'=
+prices the gaps at the =v= and national rungs with a
+=ValuationLadderWarning= (=_valuation_geo= catches every exception), and
+=Feature('cluster_features')= drops Mali with a warning, as it drops any
+country.  Under parallel build workers the class does not pickle (a by-path
+module), so it reaches the parent as =errors.WaveWorkerError=, also an
+=Exception=.  The held files contain no such value: every Mali table is
+frame-equal to base.  Cost: both waves' =mapping.py= are build inputs, so
+every Mali hash moves (one Mali re-warm) and no other country's.
+
 * EHCVM section 8A — refusals and zero food-security scores (GH #1983, #2074, #2075)
 
 The 2018-19 and 2021-22 food-security files have 100 and 415 refusals
@@ -678,6 +781,60 @@ as missing and keep 2 as false. Six forms per round lack any yes/no answer
 and drop out at country level. Among the 2,892 zero =FIES_score= values
 in 2021-22, 211 have fewer than eight answers and 103 contain at least one
 refusal. A zero counts no affirmative answers among the items answered.
+
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_mli2018.dta= | 6,602 | 6,602 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_mli2021.dta= | 6,143 | 6,143 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 12,745 of 12,745
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- 2014-15 (EACI) is not wired.  It ships =eaci2014_agregatconso.dta= (3,804
+  rows: =dalim=, =dnali=, =dtot=, a per capita =pcexp= and a strata deflator),
+  not an EHCVM welfare file.  =consumption(waves=['2014-15'])= returns 0
+  rows.  Stage 2 or later.
+- The 2018-19 welfare =grappe= carries a value label
+  ={-999999999: 'missing'}=.  None of the 6,602 rows has it.
 
 * Household Presence / MonthsSpent
 
@@ -804,6 +961,86 @@ Malawi, whose =ValuePerAnimal= is a reservation price asked whether or not
 anything was sold.  Note that correlation with HeadCount does NOT distinguish
 the two readings; both are near zero.  The sold-nothing conditional plus the
 questionnaire wording are what settle it.
+
+* 2026-12-21 -- The =s16a= cultivation screen: who has an answer (GH #2186)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+16A.00 (=s16Aq00= in 2018-19, =s16aq00= in 2021-22) asks whether a member
+of the household cultivated land in the rainy-season campaign.  It sits in
+the plot roster, so a household has an answer only if it has a 16A row.
+=plot_features=, =plot_labor= and =plot_inputs= read 16A rows; no table
+serves the gate itself (=rg -i s16aq00= over =lsms_library/= at
+=5b50bfdea=).  The same table, for the three countries that share the
+instrument:
+
+Counted on 2026-12-21 from the raw =s16a_me_*= and =s00_me_*= files on
+=(grappe, menage)=, one answer per household (no household gives two);
+Burkina 2021-22 is its Cross_Section (7,176 households, 2,817 No) plus its
+Panel (3,227, 1,117 No), each keyed within its own component.  The counts
+equal GH #2186's.  No 16A household is missing from its cover.
+
+| country      | wave    | gate (card)              | cover households | with a 16A row | explicit No | no 16A row (=vague= 1 / 2) |
+|--------------+---------+--------------------------+------------------+----------------+-------------+----------------------------|
+| Burkina Faso | 2018-19 | =s16Aq00= (1 Oui, 0 Non) |            7,010 |          4,563 |           4 | 2,447 (1,214 / 1,233)      |
+| Burkina Faso | 2021-22 | =s16aq00= (1 Oui, 2 Non) |           10,403 |         10,403 |       3,934 | 0                          |
+| Mali         | 2018-19 | =s16Aq00=                |            6,602 |          3,215 |           0 | 3,387 (1,342 / 2,045)      |
+| Mali         | 2021-22 | =s16aq00=                |            6,143 |          6,143 |       3,286 | 0                          |
+| Niger        | 2018-19 | =s16Aq00=                |            6,024 |          3,619 |           1 | 2,405 (1,202 / 1,203)      |
+| Niger        | 2021-22 | =s16aq00=                |            6,622 |          3,468 |           0 | 3,154 (1,479 / 1,675)      |
+
+Which releases keep the No answers: Burkina 2021-22 and Mali 2021-22 give
+every cover household a 16A row, No included.  The other four cells
+release 16A rows for households that answered (almost all Oui), and the
+households without one are spread over both =vague= values.  The
+programmed gate involves the second household contact, =visite2=: Niger
+2021-22's national Designer enables 16A on it (Niger, GH #1530), and the
+published 2018-19 Designers gate later parts of Section 16 on
+=s16Aq00==1 && visite2==2= (Burkina's Q16B2, "Published household-input
+form validation and campaign wording (GH #1482)"; Niger's Section 16C,
+"Published Designer menus and distinct market weights (GH #1555)", whose
+other export gates it on =s00q24a!=null= instead).  No released cover has a
+field named =visite2=.  Each carries =s00q22=, the number of visits needed
+to administer the questionnaire, and start and end dates for three visits
+(=s00q23a= to =s00q25b=).  Checked on 2026-12-21, the second visit's start
+date =s00q24a= is non-blank and parses as a date for every cover household
+in all six cells except one =##N/A##= in Burkina 2018-19, with or without a
+16A row (a few fall outside the fieldwork window, e.g. Mali 2018-19 from
+2017-01-01), and for most households it is the same day as the first
+visit.  So it does not
+separate the households with no 16A row, and the release cannot say which
+of them were never at the programmed second contact.
+
+Does another household file keep the answer?  A label sweep of every held
+=.dta= in the six cells (three needed a Latin-1 reading of their labels:
+Burkina 2021-22's two =ehcvm_nsu_bfa2021.dta= unit-size tables and Mali
+2018-19's =s06_me_mli2018.dta=, a person-level bank-account module; none
+matched) found one household-level original answer,
+Section 19's =s19q00=, "Le ménage a-t-il déclaré pratiquer l'agriculture,
+l'élevage (ou la pêche) ...": an enumerator check that summarises the
+earlier sections and is broader than cultivation.  The producer's
+constructed household file =ehcvm_menage_*= also carries =superf=
+("Superficie agricole") in every cell; that is a constructed land-area
+variable (how it was built was not checked), not an answer to 16A, and a
+zero or missing area is not a No.  For the households with no 16A row =s19q00= gives:
+
+| cell              | no 16A row | =s19q00= Oui | Non | blank | no s19 row |
+|-------------------+------------+--------------+-----+-------+------------|
+| Burkina 2018-19   |      2,447 |          378 |  21 |   120 |      1,928 |
+| Mali 2018-19      |      3,387 |          738 |   0 |     0 |      2,649 |
+| Niger 2018-19     |      2,405 |          999 |   0 |    22 |      1,384 |
+| Niger 2021-22     |      3,154 |        1,136 |  43 | 1,975 |          0 |
+
+Mali releases Section 19 only for households answering Oui (both waves).
+=s19q00= is not the 16A answer and must not fill one; at most it
+corroborates.  It also disagrees with 16A where both exist: in Burkina 2021-22, 42
+households answer 16A Oui and =s19q00= Non (27 Cross_Section, 15 Panel).
+
+Rule: a household with no 16A row has NO answer.  It is not =Non=, not a
+non-cultivator and not ineligible, and a missing plot record never says
+it did not cultivate.  A participation feature (the household-participation
+packet, GH #2211) must keep unobserved, explicit No, Oui and conflicting
+reports distinct.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * Prices: what each price table actually measures (five-source sweep, 2026-09-08)
 
@@ -1312,6 +1549,21 @@ made.  Aggregate proof and reproduction scripts are in the release
 =dtype-roundtrip= evidence bundle.  The separate =interview_date= wave/row
 coverage loss under GH #798 is not covered by this scalar-type exception.
 
+** =MonthsSpent= is served =Float64=, cold and warm (GH #2031, 2026-12-21)
+
+=lsms_library/data_info.yml= now declares =household_roster= =MonthsSpent=
+=type: float=, =optional: true= (ruling 2026-12-21, "type at the source"), so
+=_enforce_canonical_dtypes= serves it =Float64= in every country.  For Mali
+this closes the cold/warm difference recorded in the table above: the cold
+=object= column (strings 2014-15, floats 2017-18, integers 2018-19) and the
+warm =string= column are both served =Float64=, with equal values.  Measured
+in private roots, base =4eb1cf2ea= against the change: 220,732 rows, no
+value moved, cold equals warm; =household_characteristics()= is
+frame-identical.  A census of the 14 countries serving the column found no
+value =pd.to_numeric= would blank.  2021-22 still supplies none, and the
+2018-19 values remain the binary eligibility proxy described above; a dtype
+says nothing about that.  Read path: no cache hash moves.
+
 ** EHCVM 2021–22 printed departure fields, not released roster fields (GH #1565)
 
 Both public WB6275 household forms
@@ -1516,6 +1768,189 @@ The pre-change private cold/fresh-process warm diagnosis retained 52,057 Mali ro
 The mapping is one-to-one: the intended change is source case only, with no amount, key, row, attribute, eligibility or reducer change.
 GhanaSPS's seven instrument-specific labels and GhanaLSS exchange/hired remain the separate Tier C part of #1121.
 See =.coder/ledger/1121-mali-labor-source.md= and =slurm_logs/isa_backlog_2026-10-21/Mali/1121/=.
+
+** 2026-12-20 -- EAC-I 2017-18 post-planting labour: what the printed form says (GH #2007)
+
+The held =eaci17_p1_french.pdf= (PDF pp. 41-43, section 11E; =eaci17_p1_eng.pdf= agrees) was
+read for the first time; the section above says no questionnaire had been inspected.  Two things in it
+bear on the served table, and neither is changed here.
+
+*The mutual-aid gate.*  11E.08 asks "Avez-vous utilisé des membres de groupe d'entraide sur ces
+parcelles ...?", =1=Oui=, =2=Non ► Parcelle suivante=; grid 11E.09 follows only a yes.  In
+=eaci17_s11ep1.dta= (all passage 1) =s11eq08= is Oui on 63 rows and Non on 24,040, yet 1,510 Non rows
+carry a positive 11E.09 grid (864 households, 253 grappes; 1,103 / 362 / 201 rows for men, women,
+children, of which 1,045 / 337 / 166 also report a payment), against 60 of the 63 Oui rows.  The other
+gates hold: the post-harvest gates of =eaci17_s7ep2.dta= line up with their grids (at most 2 rows of
+"no" with a positive grid).  Of the 1,510, 1,174 also answered no to 11E.06 (non-family labour other
+than mutual aid) and have no 11E.07 grid; 336 answered yes and have one, and the two grids are not
+copies (equal in 91 of 387, 184 of 304 and 73 of 304 shared cells).  The form does not say which
+answer is wrong, so the producer keeps serving the 11E.09 grid as =other= whatever the gate says, as
+before.  Dropping on the gate would remove most of the slot's positive entries.  A served flag column
+needs a schema decision (=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6).  The 11E.09 payment
+(=s11eq09*3=) is not served: =other= rows carry =Wage= NA.
+
+*The second column is headed person-days.*  Every 11E grid is "Effectif | Nbres Pers-Jours" ("Nber
+Worker-Days"), and 11E.07 / 11E.09 ask for "le nombre de jours total effectué par ces personnes".
+The producer forms =Effectif x Pers-Jours=, the WB =MLI_EACI2.do= product the section above describes
+as "person-count times days-each".  Read literally, the form makes that product count each person
+twice over.  The data do not settle it either: in the 11E hired and mutual-aid grids the second column
+is below the head count in 35-77% of the rows with both (impossible for total person-days), against
+3-18% in the family grids.  EHCVM's 16A "Jours" raises the same question (GH #2009), and the two
+are put to the maintainer together.
+
+*Ruled, @ligon 2026-12-20* (packet =DECISIONS.org= §G9; nothing served changes in this commit):
+
+- *Gate (Q3, GH #2007):* serve the 11E.09 grid AND key the rows that contradict the 11E.08 gate,
+  in the style of the Niger and Mali gate rule (c).  This overrides the "serve and document"
+  recommendation.  The rows stay served as =other=; the key marks the served rows whose 11E.09
+  grid the gate contradicts (the 1,510 source rows above).  It needs the labour lane's
+  =plot_labor= =Derivation= declaration, so it lands in the "plot_labor keys" follow-up after that
+  lane's PR merges, not on this branch.
+- *Person-days (Q1):* =Effectif x Pers-Jours= stays, here as for EHCVM 16A (GH #2009), and becomes a
+  REGISTERED derivation naming the conflict with the printed heading, in the same follow-up.
+- *Member-day sums (Q5):* the U3 stamp =::plot_labor::member-day-sum= (GH #2142) for Mali's
+  family rows also lands in that follow-up.
+
+** 2026-12-20 -- the EHCVM waves wired from s16a (GH #2009)
+
+The first sentence of this section ("not the two EHCVM waves") no longer holds.
+=2018-19/_/plot_labor.py= and =2021-22/_/plot_labor.py= call =mali.ehcvm_plot_labor= on
+=s16a_me_mli2018.dta= / =s16a_me_mli2021.dta=, one row per parcel and source, keyed
+=(t, i, plot_id, source)= with the same =plot_id= (={field}_{parcel}=) as =crop_production=.
+
+- =family=: =PersonDays= is the sum of the members' day cells =s16aq33b_*=, =s16aq35b_*=,
+  =s16aq37b_*= (preparation, maintenance, harvest; 66 slots in 2018-19, 93 in 2021-22).
+  =Wage= NA.  A parcel with no day reported gets no family row.
+- =hired=: =Wage= is the sum of the totals paid to the four non-family categories
+  =s16aq39c_*=, =s16aq41c_*=, =s16aq43c_*= (FCFA), never multiplied by the worker count.
+  0 is an answer (unpaid help) and is kept.  =PersonDays= is the sum over categories and
+  phases of =a x b=, workers (=s16aq39a_*=, =41a=, =43a=, Effectif) times days (=b=, Jours), as
+  Burkina Faso and Niger serve.  A category with =a= or =b= blank adds nothing; a parcel with no
+  such pair has no hired days.  *Ruling Q1 (a), @ligon 2026-12-20* ("workers x days"; packet
+  =DECISIONS.org= §G9).  *This conflicts with the printed form*, which asks for "le nombre de
+  jours total effectué par chaque catégorie", i.e. =b= alone.  The data contradict that
+  reading: =b < a= (fewer days than workers) on 39-61% of the cells with both, and the pay test
+  leans toward days per worker (within a household, =c/(a b)= is closer to the one-worker wage
+  than =c/b= in 52% of 499 comparisons in 2018-19 and 68% of 210 in 2021-22; for large groups
+  =c/b= gives 10,000 FCFA a day; § above and =.coder/ledger/sweep-ehcvm-a-20261220.md= §6 Q1).
+  Served as =a x b=, the hired days are 5.5 (2018-19) and 6.3 (2021-22) times the sum of =b=
+  alone.  The ruling makes =a x b= a REGISTERED derivation naming that conflict, for Mali,
+  Burkina Faso, Niger and Mali EAC-I 2017-18; the registry key needs the labour lane's
+  =plot_labor= =Derivation= declaration, so it lands in the "plot_labor keys" follow-up, not
+  here.  Until then the served column carries no key.
+- No =other= source: the EHCVM form has no mutual-aid block (=harmonize_labor_source= now
+  lists 2018-19 and 2021-22 for =family= and =hired= only).
+- The 3,286 2021-22 rows with no field or parcel (households that farm no parcel) carry no
+  labour and are dropped, as in =plot_features=.  A parcel repeated in the file is refused.
+- No cell is masked: no family day cell equals 99, 999 or 9999 (15 and 22 parcel sums do, and
+  are served as sums); 0 and 3 family day cells are 0.
+- The gates agree with the grids (=scripts-ehcvma/gate2009.py=, step =ea-gate-2009=): under a
+  "Non" at 16A.32/34/36 or 16A.38/40/42 no day, worker or pay cell is filled, in either wave.
+  Every pay cell of 0 sits beside a worker count or days for that category, so a hired row with
+  =Wage= 0 always reports unpaid help, never an empty category.  14 and 7 parcels answer "Oui"
+  to a family gate and report no day; they get no family row.
+
+Measured cold in a private root (=scripts-ehcvma/pl2009.py=, step =ea-pl-2009=):
+
+| wave    | family rows | households | days    | hired rows | households | hired days | Wage (FCFA) | Wage 0 |
+|---------+-------------+------------+---------+------------+------------+------------+-------------+--------|
+| 2018-19 |       7,003 |      3,057 | 625,376 |      4,567 |      2,390 |    369,759 | 103,035,575 |  1,610 |
+| 2021-22 |       6,343 |      2,691 | 568,549 |      3,495 |      1,965 |    219,333 |  77,741,780 |  1,249 |
+
+(Hired days and the 10 extra 2018-19 rows are under ruling Q1, step =ea-q1-pl=,
+=scripts-ehcvma/pl2009b.py=; the rest is unchanged from the first wiring.)  The issue's
+counts (3,057 and 2,691 family households, 2,390 and 1,965 non-family) are reproduced exactly,
+and the served totals equal the raw sums (hired days = the raw sum of =a x b=, to the day).
+10 parcels in 2018-19 report workers and days but no pay; they are served with =Wage= NA.
+Hired days per parcel: median 31 and 28, p90 186 and 136, maximum 3,270 and 2,772.  The
+quantity screen (=plot_labor.PersonDays=, GH #1960) names none of them: its only Mali report
+is still EAC-I 2017-18's 8 rows, as at base.  Every labour parcel has a =crop_production=
+record; 96 and 297 crop parcels have no labour row.  The EAC-I rows (14,843 and 37,214) are
+unchanged.  Each one-wave read equals its slice of the all-wave read, and =Feature= returns
+73,465 Mali rows with a unique index (73,455 before ruling Q1).  The table now spans the 2017-18 -> 2018-19 boundary, so
+a pooled read warns =ClusterIdentityWarning= (declared in =sampling.yml=).
+
+The family rows are member-day sums, the construction ruling U3 (GH #2142) registers as
+=::plot_labor::member-day-sum=; that entry and the =plot_labor= =Derivation= column arrive
+with the labour lane, so Mali's stamp is a residual of #2142.  Ruling Q5 (2026-12-20) puts
+that stamp, for Mali, Burkina Faso and Niger, in the "plot_labor keys" follow-up, with the
+=a x b= registration and the #2007 gate keys (§ GH #2007 above).
+
+Cost: the two new wave targets change the Makefile's =plot_labor= rule, so both reviewed pins
+of it were renewed (=Independent Wave Leaves= in =data_scheme.yml= and
+=country._MALI_CROP_MAKE_DIGEST=).  The constant is in every table's build fingerprint, so
+this is a corpus-wide cold re-warm (§6 Q2 of the ledger).
+
+** 2026-12-21 -- =plot_labor= registry keys (GH #2142, #2009, #2007; rulings G8, G9)
+
+The "plot_labor keys" follow-up the two sections above name
+(=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No served value moves; only the
+=Derivation= column (declared once, in the canonical =data_info.yml=) and
+=attrs['derivations']= do.  A builder keys each line it sums (=labor_days.line_keys=) and
+the summed row takes the union of its served lines' keys (=labor_days.union_line_keys=),
+beside the sum and after it.  The registry's =inputs= is =mali.plot_labor_inputs(wave=None)=:
+one row per source-file row, =(t, i, plot_id)= with the raw household id, cells by their
+original names.
+
+*Idiosyncrasies.*  Two instruments under one table.  EAC-I (2014-15, 2017-18) asks each
+source's labour per category of men, women and children as =Effectif= times a second column,
+at two passages; EHCVM (2018-19, 2021-22) asks family days per member and =a x b= per
+non-family category, over three phases.  EAC-I's gates ("did you use this labour?") carry
+value labels, and the wave scripts read with labels, so the registry reads the gates again as
+codes (1 Oui, 2 Non, 9); no persons, days or pay cell carries a label (measured: the two reads
+give the same numbers).  =plot_labor_finalize= masks the sentinels (99, 999, ...) twice: on each
+cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked (13
+lines in 2014-15, 148 in 2017-18, every one at 99: =scripts-plk/plk_sent.py=; a pre-existing
+defect, not changed here); a blanked line adds no key.
+
+- *Member-day sums (ruling U3 / Q5, GH #2142).*  Every EHCVM =family= row carries
+  =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
+  members and the phases, as read.  EAC-I rows do not: their family cells are =Effectif x days=
+  products, not member day cells.
+- *Workers x days (ruling G9 Q1, GH #2009, #2007).*  Registered as
+  =::plot_labor::workers-times-days=, whose rule names the conflict with the printed forms.
+  Every EHCVM =hired= row with days carries it (=a x b= over the categories and phases of
+  16A.39 / 41 / 43), and so does every EAC-I 2017-18 row with days, whatever its source: each
+  11E grid is "Effectif | Nbres Pers-Jours" and each 7E grid "Effectif | Personnes-Jours"
+  (=eaci17_p1_french.pdf=, =eaci17_p2_french.pdf=), served as persons times the second
+  column.  The forms ask for the category's total days ("le nombre de jours total effectué par
+  chaque catégorie" in 16A; "... par ces personnes" in 11E.07 / 11E.09), which read literally
+  makes =a x b= count each worker =a= times over.  The data do not follow that reading: =b < a=
+  on 6,010 of the 11,970 EHCVM category cells with both in 2018-19 and 4,789 of 7,932 in
+  2021-22; in 2017-18's post-planting 11E grids on 1,578 of 4,091 hired cells, 1,150 of 1,848
+  mutual-aid cells and 2,030 of 56,770 family cells (=scripts-plk/plk_ab.py=).
+- *EAC-I 2014-15 too (a coordinator extension of ruling G9 Q1, 2026-12-21).*  The ruling
+  names EAC-I 2017-18 only.  2014-15's grids are the same two columns and its questions are
+  worded as 2017-18's: the non-family grids (2B.07 / 2B.09, 2F.06 / 08 / 12 / 14) ask
+  "l'effectif de chaque catégorie, le nombre de jours total effectué par ces personnes", the
+  family grids "le nombre de jours effectué pour les hommes, les femmes et les enfants" (2B.05)
+  or "... pour chaque catégorie" (2F.04 / 2F.10) (=EACI2014_AGR_LOURD_P1_17062014.pdf=,
+  =EACI2014_AGR_LOURD_P2_11082014.pdf=).  The headings are not 2017-18's: "Effectif | Nbr jours"
+  (2B) and "Effectif | Jours" (2F), not "Pers-Jours", and the variable labels read "Nombre de
+  jours que les hommes ont travaillé", so in 2014-15 only the question conflicts with =a x b=.
+  Every 2014-15 row with days carries =::plot_labor::workers-times-days= too; =b < a= on 1,177
+  of 2,052 hired and 806 of 1,065 mutual-aid post-planting cells (6,120 of 19,356 family
+  cells).  Its own commit, so it can be reverted alone if the maintainer disagrees.
+- *Rule (c) gate keys in EHCVM (ruling G8, keys only).*  Each 16A phase has its own gate
+  (16A.32 / 34 / 36 over the family day grids, 16A.38 / 40 / 42 over the non-family ones); a No
+  beside a positive count of its own phase keys the line =::plot_labor::gate-overruled=, the
+  count served as before.  None is held: the interview skips a phase's grid after a No.  The
+  gate zero is not stamped: a parcel whose three phases are all No has no row (306 family and
+  2,756 non-family parcels in 2018-19, 288 and 3,143 in 2021-22), and serving one 0 is a value
+  change.  The maintainer ruled (Q3, 2026-12-21) that this PR adds no gate-zero rows; a
+  residual issue proposes one decision for EHCVM and ECVMA together (ledger §12).
+- *#2007: the 2017-18 grids a No contradicts (ruling G9 Q3).*  The 11E.09 mutual-aid grid
+  stays served where 11E.08 says No (the override of "serve and document"), and so do the other
+  blocks; a line whose block gate (11E.04 / 06 / 08, 7E.04 to 7E.14) is No beside a positive
+  =persons x days= product of its own grid now also carries =::plot_labor::gate-overruled=.
+  The script reads the gates a second time as codes (=convert_categoricals=False=; the first
+  read labels them "Oui" / "Non" / "Manquant") and asserts the two reads align row for row.
+  1,510 post-planting lines (11E.08) and 4 post-harvest ones (7E.06 1, 7E.08 2, 7E.12 1) carry
+  it, served as 1,514 rows (1,512 =other=, 2 =hired=, each also keyed workers-times-days; no
+  two fell into one row); no 2014-15 block holds such a line, and its script has no gate check.
+  Still open from #2007's report (its count, not re-measured here): 1,045, 337 and 166 of the
+  contradicting slots (a, b, c) also hold a positive third-column amount, which looks like pay,
+  so whether these rows are mutual aid at all (field alignment) is not established.
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
@@ -2452,6 +2887,55 @@ World Bank v2 =MLI_EACI1.do= clears 98 and 99 for individual age
 (line 1446). Our =working_age= uses the cleaned =s01q04a= with the same
 threshold. A birth year or activity answer does not fill a missing age.
 Reported activities, industry and hours remain independent of this flag.
+
+*** 2026-12-20 -- a direct Wave read can serve a pre-#2076 parquet (GH #2079)
+
+The 2014-15 =people_last7days= wave parquet is written by its script with
+no input hash.  =Country('Mali').people_last7days()= evicts such parquets
+before it rebuilds (=Country._evict_hashless_wave_caches=, GH #479), so the
+Country and Feature reads serve the corrected flag.  A DIRECT
+=Country('Mali')['2014-15'].grab_data('people_last7days')= does not: it
+takes the hashless parquet as legacy (=Wave._fresh_script_parquet=) and,
+on a data root built before #2076, serves =working_age= True for all 73
+people with an unknown age (reproduced in the issue; Niger 2014-15 has
+three).  The first ordinary Country read evicts and rebuilds it, and later
+Wave reads agree.  The same holds for every Mali script-path wave table
+(=materialize: make= in =data_scheme.yml=).  Until the framework rebuilds
+or stamps script output (GH #2079), read through =Country= or =Feature=, or
+clear the country cache after a library upgrade, before using a Wave read.
+
+* 2026-12-20 -- EAC-I 2014-15: the 19 totals over 168 hours a week are two-job sums (GH #2081)
+
+=people_last7days(waves=['2014-15'])= serves 37,175 people, 18,165 with
+positive =farm_hrs + SB_hrs + wage_hrs= and 19 above 168.  Traced in
+=EACIIND_p1.dta= (base =04325397a=; decoded and native reads agree on all
+19, so no missing-value code is involved):
+
+- *The units are as the script assumes.*  =s04q24= / =s04q47= "Nombre de
+  mois d'exercice ... au cours des 12 derniers mois", =s04q25= / =s04q48=
+  "Nombre d'heures par jour", =s04q26= / =s04q49= "Nombre de jours par
+  mois", each with one label, 99 =Manquant= (masked by the script).  So
+  months x hours x days / 52 is weekly hours averaged over the year, and one
+  job can reach 12 x 24 x 31 / 52 = 172.
+- *Every source value is in range* over the wave: months <= 12, hours per
+  day <= 16 (main job) and <= 24 (second job), days per month <= 31.
+- *Every one of the 19 is a main job plus a second job*, each below 168 on
+  its own.  16 report the second job at 24 hours a day, 30 days a month, 12
+  months (166.2 h/week); ten of those are one household (=200003=), aged 7
+  to 50, all with the same second job (=s04q44= 12, livestock, fishing and
+  hunting; activity 37), which looks like a schedule copied across the
+  roster.  The other three have second jobs of 22, 13 and 10 hours a day.
+- *No calculation error.*  The script files each job's hours under farm,
+  own business or wage by that job's occupation code and adds the two
+  jobs; recomputed from the source, every served column matches (e.g. a
+  main farm job of 6 x 7 x 26 / 52 = 21.0 plus 166.2 gives the served
+  187.2).
+
+Nothing is capped, flagged or changed: the issue asks to preserve the
+reports, and the totals are explained.  Whether to report a physical
+weekly bound on the summed hours (as Site Q reports, without changing a
+value) is left to the maintainer
+(=.coder/ledger/sweep-ehcvm-a-20261220.md=, §6).
 
 * 2026-11-03 -- EAC-I community prices: the 129 unresolved unit codes, re-measured (GH #1179)
 
@@ -4598,6 +5082,69 @@ jobs 41275992, 41276357, 41276727 and 41279383), nothing served:
   value) are donors with a window mismatch.  Excluding them changes nothing on the screen; the memo
   asks whether a rung should.
 
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Mali').crop_production()=, keyword on): 630 rows
+served, +1,248,345 kg (=harvest_kg= 54.60M -> 55.85M): 2014-15 164, 2018-19 454,
+2021-22 12, and *none in 2017-18*, where =s7fq13d= (GH #1749, above) now serves
+through =reported= and =survey_median=.  Add back the 363 offers the cap refuses
+(below) and these are the 12-12 memo's simulated 218 / 763 / 12 exactly.  45 on the
+state-matched rung, 585 on =t,j,u=;
+units =Cart (donkey)= 261 (median 215 kg), =Sac= 164 (100), =Gerbe= 128 (15.4),
+=Baignoire= 77 (20).  The cap refuses 363 offers, all carts: 2018-19 millet
+=Cart (donkey)= 309 (median 317 kg) and 2014-15 cotton =Charretée= 54 (255).  181 of
+the served rows rest on fewer than 10 unit-side sales.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (cart bound) -- Carts bounded at 682 kg on the rung, granaries not (GH #1559)
+
+Ruling @ligon 2026-12-21: on the opt-in rung a cart's offer above
+=transformations.PRICE_IMPLIED_CART_MAX_KG= (682 kg, Malawi's published =Ox-Cart= maximum)
+is refused (=above_cart_max=).  Mali's carts are =Cart (donkey)=, =Cart (ox)= and
+=Charretée=; =Grenier= is a granary and keeps no upper bound (the ruling names carts).
+Measured cold: nothing here is refused, and the rung still serves 993 rows, =Cart (donkey)=
+570 at 317 kg and =Charretée= 54 at 255.  Mali's own evidence does not put a cart above the
+bound: its reported =Charretée= factors (3,729 rows) have a median of 250 kg and a p90 of
+300, with 30 above 682 (up to 3,000).  Those stay refused on the harvest side, which is
+unchanged.
+
+* 2026-12-21 (later) -- Carts and granaries uncapped on the rung (GH #1559, #2138)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Mali's list: =Cart (donkey)=, =Cart (ox)=,
+=Charretée=, =Grenier=; its catch-all =Autre= is refused.  Measured (keyword on): the rung
+serves 630 -> 993 rows, the 363 carts the cap refused: =Cart (donkey)= 570 rows served (309
+above 250), all 2018-19 millet and maize at 317 kg, and =Charretée= 54 (2014-15 cotton at
+255 kg); =Grenier= and =Cart (ox)= get no offer, and no =Autre= row had one.  This is the
+gate the 2026-12-13 ruling asked for: nothing heavier than 317.3 kg is admitted on the rung.
+The harvest side is unchanged: the reported =Charretée= (1,581 rows, median 300 kg, up to
+3,000), =Grenier= (19, median 400) and =Autre= (534, median 1,000) factors stay refused
+there, and a row whose own factor is refused stays withheld on the rung: the exemption
+admits only carts with no refused factor.
+
+The sold side (Q2138-1): =transformations.sold_kg_factors= shows 116 refused =KgFactor_sold=
+values (2014-15 31, 2017-18 85): =above_max= 109 (=Tonne= 58, =Charretée= 25, =Autre= 14,
+=Grenier= 10, =Sac= 2) and =kg_unit_not_one= 7. Sale fit (Q2210-2): 33 sales borrow the
+harvest unit (2014-15), 2 admitted.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
 * 2026-11-13 -- crop_production: s7fq13d is served as KgFactor (GH #1749)
 
 *RULED (@ligon, 2026-11-13, "Mali 2017-18 s7fq13d, GH1749"): "Okay, let's wire it."*  Serve
@@ -5443,6 +5990,38 @@ first position. Those answers stay in their original positions.
 The other 45 have an empty =HowCopedSet=. Three of those now carry
 only =Experienced=.
 
+* 2026-12-20 -- 2014-15 shock effects: =Manquant= is missing (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17): =Manquant= is missing; =Non-concerné= is kept.  The five =Affected*= mappings of
+=2014-15/_/data_info.yml= (=EACICHOC_p2.dta=, =s11q04a= to =e=) served code 9, =Manquant=, as =False=, the same
+answer as =Inchangé= ("unchanged").  They now serve it NA.  The generated tier-A table already records code 9 as
+=missing= with =role: keep= (the variables carry substantive labels, so the decode leaves them to the mapping).
+
+*The idiosyncrasy.*  2014-15 is the EAC-I wave (household ids =EACI14_<grappe><menage>=), and its shocks come from
+passage 2 only (=EACICHOC_p2=); it has five effect columns, not the EHCVM six, and no =Non-concerné= answer, so
+"not affected" and "missing" were the only two non-change answers and the mapping had folded the second into
+=Inchangé=.
+
+*Measured* (cold, private roots, base =04325397a= against =d32bafd07=, job 43587494).  2014-15 =shocks= 6,237 rows both
+sides, same index; 789 cells move =False= -> NA and nothing else: =AffectedIncome= 145, =AffectedAssets= 172,
+=AffectedProduction= 121, =AffectedFoodStock= 171, =AffectedConsumption= 180.  No row is lost: every served row
+answered the occurrence question Yes (=tests/test_gh1917_ehcvm_shocks_occurrence.py=), so a row whose only follow-up
+was =Manquant= is still served under the #1917 rule, and none raised.  The coping =Manquant= (code 99 in =s11q05*=,
+above) is a different column and is unchanged.  2017-18, 2018-19 and 2021-22 =shocks= are frame-equal, and so is
+every other table: =assets=, =cluster_features=, =community_prices=, =crop_production=, =food_acquired=, =food_coping=,
+=food_expenditures=, =food_prices=, =food_quantities=, =food_security=, =household_characteristics=,
+=household_roster=, =housing=, =individual_education=, =interview_date=, =livestock=, =people_last7days=,
+=plot_features=, =plot_inputs=, =plot_labor=, =sample=, =subjective_well_being=.  The warnings are unchanged.
+
+*Where "=Non-concerné= is kept" is written down* (ruled 2026-12-20, GH #2159, option (a)): in the generated tier-A
+table.  =_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22) as
+=skip= with =role: keep=, so the decode leaves it to the =Affected*= mappings, which serve it =False= ("not
+affected").  No curated =_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader
+refuses a curated entry on a code the generated table holds.  This paragraph moves no hash.
+
+*Cost.*  A wave =data_info.yml= edit: Mali 24 of 24 =Country._table_cache_hash=, the 24 2014-15 =Wave._input_hash=
+(of 96), no =build_transforms_fingerprint= or =framework_imports_fingerprint=.
+
 * 2026-12-16 -- 2018-19 food clusters outside the sample cover (GH #2001)
 
 Three households in =s07b_me_mli2018.dta= are absent from the 6,602
@@ -5511,6 +6090,38 @@ they served nothing.  Pinned by
 =tests/test_gh1983_mali_food_live.py::test_the_21_zero_bill_coded_purchases_are_kept=.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2014-15/Data/EACIS3A_p2.dta= | =s3aq24= | 999,999 | =crop_production.Value_sold= | 2014-15 | 12 |
+| =2014-15/Data/EACIS3B_p2.dta= | =s3bq14= | 999,998 | =crop_production.Value_sold= | 2014-15 | 1 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q05= | 999,999 | =community_prices.Price= | 2014-15 | 3 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q08= | 999,999 | =community_prices.Price= | 2014-15 | 3 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q08= | 99,999 | =community_prices.Price= | 2014-15 | 1 |
+| =2014-15/Data/EACIS04_p1.dta= | =s04q11= | 999,999 | =community_prices.Price= | 2014-15 | 3 |
+
+- The =cells= column is the census row's served cells, repeated beside each
+  variable that feeds that row; it is not a per-variable count.
+- =s3bq14= 999,998 (tree sale value): =_/derivations.yml= recorded "Do not infer a
+  999998 mask ... recorded 999998 and field values retain their existing
+  treatment."  This ruling decodes it; that assumption is overridden.  On the
+  maintainer's ruling of 2026-12-21 the assumption in
+  =Mali::crop_production::tree-sale-window= now says the code is decoded upstream,
+  tier B, and cites this decision.
+- =EACIS04_p1= prices: 999,999 is in =s04q05= (13 cells), =s04q08= (12) and
+  =s04q11= (1), 26 in all, of which 3 reach =community_prices.Price= at base;
+  99,999 in =s04q08= (1).  The other cells are not served: at the branch head
+  no other =community_prices= row differs from base.
+- NOT decoded: =plot_labor.PersonDays= 999 (rank 155, and 2018-19 at base) is a
+  sum of worker groups; =nutrition= is computed.
+
 * 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
 
 *Classification: flag, no value changed.*  =food_audit.last_purchase_screen= marks a paid last
@@ -5521,3 +6132,80 @@ remainder: Mali 2018-19 33 (11 heap against heap) and 2021-22 21 (1), as the iss
 price one cut at the other's price.  This country's =u= table, like Burkina Faso's, serves both heaps (104, 141) as =Tas=, so a bone-in and a boneless heap of one product share =(j, u)= in =food_acquired=; where the unit-weight table serves no weight, the kg ladder's =(j, u)= cells pool the two cuts.  Counts pinned by
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
+
+* 2026-12-21 -- The refused =s7fq13d= factors are shown per row (GH #2138)
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
+=KgFactor= its screen refuses, with the rule, as =kg_reported_refused= and
+=kg_reported_refused_reason=, and counts them in =attrs['kg_factor_refused']=.
+No served kilogram moves and the 250 kg ceiling stays (#1559 Q5).  Measured
+cold 2026-12-21 (=Country('Mali').crop_production()=, every wave): 2,167
+refused rows, all in 2017-18 and all on a positive harvest -- =Charretée=
+1,581, =Autre= 534, =Sac= 31, =Grenier= 21 -- 2,165 named =above_max= (260 to
+40,000, median 300) and 2 named =year_like= (2,000 on a non-kg unit; the
+reason is the first rule that refuses, and those two are above 250 too).
+=survey_median= still serves all 2,167, at the median accepted factor of the
+unit, as the =s7fq13d= section above describes; the new columns show what the
+survey said beside it.  The red team's 1,576 carts in that entry came from a
+re-join without the crop map; this count is the served frame's.
+
+* 2026-12-21 -- 2021-22 =crop_disposition=: the =s16d= uses (GH #2015)
+
+New table, rulings @ligon 2026-12-21 (design note =SkunkWorks/crop_disposition.org=).
+One row per =s16d= record and per use the form asks of it, indexed =(t, v, i, crop,
+use)=; =u=, =condition= and =Response= are columns.  The hook is
+=crop_disposition= in =2021-22/_/mapping.py=; the shared code is
+=lsms_library/crop_disposition.py=.  Only 2021-22 is wired (EHCVM 2018-19 is ruled
+in scope as a later PR).
+
+Idiosyncrasies of this file, each pinned in =tests/test_crop_disposition.py=:
+
+- =s16d= has no plot: one record per household and crop, 5,068 of them, each
+  unique on (household, crop).  =Feature()= serves them on =plot_id = 'Farm-level'=.
+- Consumed (=s16dq02=) and given (=s16dq03=) have NO gate: the form asks their
+  amount of every crop, so their zeros are recorded zeros (=Response= =reported=,
+  =Quantity= 0: 997 consumed, 3,093 given).  Sold and stored are gated by
+  =s16dq04= and =s16dq12=; a "Non" is served as =Quantity= 0 with =Response=
+  =gate-no= (3,928 sold, 1,797 stored) and no unit or state.  A sold "Non" also
+  serves =Value= 0 (the coordinator's reading of ruling Q1, 2026-12-21; the file
+  holds no value there).
+- No unknown-amount code: no quantity in =s16d= carries 9999 or the like (the
+  largest, =s16dq05c=, is 1,150,000), and no gate contradicts its amount.
+- Each use states its own unit (=s16dq0Xb=) and state (=s16dq0Xc=): the state is
+  served as recorded (=condition_native=) and folded by the same decoder
+  =crop_production= uses (=condition=).
+
+Served, cold, 20,272 rows (4,834 household-crops with a positive use, 10,457
+positive rows):
+
+| use      | reported (> 0) | reported 0 | gate-no |
+|----------+----------------+------------+---------|
+| consumed |          4,071 |        997 |       0 |
+| given    |          1,975 |      3,093 |       0 |
+| sold     |          1,140 |          0 |   3,928 |
+| stored   |          3,271 |          0 |   1,797 |
+
+*Against =crop_production=.*  Every one of its 1,140 2021-22 sales is one sold row
+here, with the same quantity, unit, value and crop state (I3: =Condition_sold= /
+=condition_sold_native= are the sold row's =condition= / =condition_native=, both
+from =s16dq05d=).  At a sold "Non" it serves no sale (=Value_sold= NA on all
+3,928); here that row is worth 0.  Its 3,360 =harvest-from-
+dispositions= totals are the one-unit sums of the positive rows (I2).  The
+kilograms of a sale (=s16dq05c=, =Quantity_kg= on =sold=) are =crop_production='s
+(ruling Q1, 2026-12-21, "apply crop_production's rules"): the same function,
+=mali.ehcvm_sold_kilograms=, serves a 0 beside a sale NA (4 sales), and each of the
+1,136 sold rows with kilograms carries =Mali::crop_disposition::sold-kg-estimate=,
+the sibling of =crop_production='s key (one key per table, same function).  So the
+kilograms equal =Quantity_sold_kg= on every sale, key for key (I3 exact; before Q1
+they differed on those 4).  #2015's filter reproduces: 4,528 household-crops, 1,168
+of them with uses in more than one unit.  A crop with an unfinished =s16c= line
+(=s16cq11= not "Oui"; 1,623 household-crops, 332 of them with an =s16d= record here,
+577 positive rows) or with several lines of which some record a quantity and some
+not (37, all here, 82 positive rows) is served use by use and never derived there.
+The section 4 recipe of the design note (=overwrite_derived_total= in the tests):
+a caller's own total for a derived crop overwrites =Quantity= on its one keyed
+row, of which 716 carry the crop's sale, so the row must never be dropped.
+
+*Cache.*  =2021-22/_/mapping.py= and =data_info.yml= are wave build inputs and
+=data_scheme.yml= a country one: every Mali table re-warms (24 of 24 existing
+=_table_cache_hash=, and 24 of 96 =Wave._input_hash=, all 2021-22), and no other
+country's.  Ledger: =.coder/ledger/sweep-crop-disposition-20261221.md=.

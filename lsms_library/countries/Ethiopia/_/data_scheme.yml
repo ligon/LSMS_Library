@@ -31,6 +31,9 @@ Data Scheme:
   cluster_features:
     index: (t, v)
     Region: str
+    # GH #2156 (ruling A3): the ESS ZONE keyed by its Region, 'RRZZ' (saq01 and
+    # saq02, two digits each), which is the first four characters of the EA id.
+    # A zone code alone repeats across Regions.  Not a woreda (saq03).
     District: str
     Rural: str
     Latitude: float
@@ -254,7 +257,79 @@ Data Scheme:
     harvest_month: int
     intercropped: bool
     perennial: bool
+    # W2-W5 only (GH #2124): the §9 field team's estimate of this harvest in
+    # kilograms (W2/W3 Q5 ph_s9q05, W4/W5 Q6 s9q06), as recorded, and the
+    # '<file>:<variable>' it came from.  NA on Farm-level and W1 rows.  Not
+    # Quantity_kg: no kilogram rung reads it (ethiopia.kg_estimate_receipt).
+    Quantity_kg_estimate:
+      type: float
+      optional: true
+    Quantity_kg_estimate_source:
+      type: str
+      optional: true
+    # W2 only (GH #2194): ph_s9q04_b_cf, the Crop_CF_Wave2 unit code, as
+    # recorded, and its value label.  The factor it names is offered at read
+    # time by ethiopia.crop_cf_candidates, never stored (GH #852).
+    Unit_cf_code:
+      type: int
+      optional: true
+    Unit_cf:
+      type: str
+      optional: true
+    # Every wave and row (GH #2133, ruling A3): the wave's own crop code that j
+    # decodes (§9 crop_code / s9q00b, §11/§12 for a Farm-level row).  KALE 56 and
+    # SPINACH 69 are both Leafy Greens in j; ethiopia.crop_conversion_factors()
+    # keys on this column, so each keeps its own WB Esir factor.
+    crop_code:
+      type: int
+      optional: true
     materialize: make
+
+  crop_disposition:
+    # GH #2125 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
+    # Section 11 (CROP DISPOSITION), every wave: one row per section 11 line
+    # (household x holder x crop; tree/fruit/root crops are in section 12, not
+    # read) and per use the wave asks.  The uses, by wave, and their questions are
+    # in _/ethiopia_crop_disposition.py and CONTENTS.org: `given` is W1-W3 Q10
+    # ("gifts or reimbursements for land, labour", in-kind payments included);
+    # W4/W5 ask `paid_in_kind` (Q19, land, labour OR inputs) and `other` (Q20,
+    # feed, seed, gifts) instead of W1-W3's separate uses.  W2/W3 ask what "was
+    # (or will be)" used.  Only the sale and the stock are gated (`gate-no`,
+    # Quantity 0).  W1, and W2's sale and stock, are kilos plus grams: Quantity
+    # the kilos (u = 'Kg', u_source = 'instrument'), Quantity_g the grams, never
+    # added.  production_obs is crop_production's Farm-level coordinate
+    # reported:s11:<holder>:<code>, with :<line> where a line repeats.  The sold
+    # rows are crop_production's section 11 sales: never add the tables.  The
+    # shares (W1-W3 Q22, W4/W5 Q27) are not served.  Feature(): plot_id =
+    # 'Farm-level'.
+    index: (t, i, j, production_obs, use)
+    Quantity: float
+    u: str
+    u_native: str
+    u_source: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    # W2 only: the "Kgs." column beside each quantity-and-unit use, as recorded.
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_g:
+      type: float
+      optional: true
+    Value:
+      type: float
+      optional: true
+    # A loss recorded as a percentage of the harvest (W1 Q15c, W2/W3 Q15 _4,
+    # W4/W5 Q21a3).
+    Percent:
+      type: float
+      optional: true
+    Response: str
+    source_variable: str
 
   plot_inputs:
     # GAP 2 -- item-level ag inputs at (t, i, plot_id, input, j).  One row

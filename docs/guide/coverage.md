@@ -186,7 +186,7 @@ directory holding microdata but no `_/data_scheme.yml` is surfaced as
 not started is not a denominator.*
 
 So every country is now graded against the **`Feature Vocabulary`** pinned in
-`lsms_library/data_info.yml` (22 features; see the rationale in that file). A
+`lsms_library/data_info.yml` (25 features; see the rationale in that file). A
 feature in the vocabulary that a country does not declare emits one row with a
 **blank wave** — blank because there is no per-wave information to report:
 nobody has looked yet.

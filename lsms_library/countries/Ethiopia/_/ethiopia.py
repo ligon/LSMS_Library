@@ -1660,7 +1660,7 @@ def _crop_cf_table(t):
     return out
 
 
-def crop_conversion_factors(waves=None, region=False):
+def crop_conversion_factors(waves=None, region=False, by_code=True):
     """The WB's shipped crop x unit kg factors, ready for ``harvest_kg``.
 
     ANALYST-CALLABLE, never stored.  Pass the result straight through::
@@ -1684,15 +1684,31 @@ def crop_conversion_factors(waves=None, region=False):
         ``True`` returns it keyed ``(t, j, u, region)`` from the per-region
         columns (:data:`CROP_CF_REGION_COLUMNS`), for a caller who has
         resolved a lower-case ``region`` level onto ``crop_production``.
+    by_code : bool, default True
+        ``True`` (default) keys the table on the wave's own crop code as well,
+        ``(t, j, crop_code, u)``, which ``crop_production`` serves as the
+        ``crop_code`` column (GH #2133, ruling A3).  ``harmonize_crop`` folds
+        KALE 56, SPINACH 69 and CABBAGE 52 onto ``Leafy Greens``, and the WB
+        factors for kale and spinach disagree on the Esir units; keyed on the
+        code, each crop keeps its own factor and nothing is dropped.
+        ``False`` returns the ``(t, j, u)`` table, for a frame without the
+        column: the 10 disagreeing Leafy Greens keys are DROPPED, with a
+        warning, as before GH #2133.
 
     Returns
     -------
     pd.DataFrame
-        Indexed by ``(t, j, u)`` -- plus ``region`` when ``region=True`` --
-        with columns ``KgFactor`` (kg per ONE unit of ``u``, the same meaning
-        the canonical ``crop_production.KgFactor`` carries) and ``Source``.
-        The index is unique, which is what
-        ``transformations._shipped_factor_lookup`` requires.
+        Indexed by ``(t, j, crop_code, u)`` -- ``(t, j, u)`` when
+        ``by_code=False``, plus ``region`` when ``region=True`` -- with columns
+        ``KgFactor`` (kg per ONE unit of ``u``, the same meaning the canonical
+        ``crop_production.KgFactor`` carries) and ``Source``.  The index is
+        unique, which is what ``transformations._shipped_factor_lookup``
+        requires.  Keyed on the code, a row whose crop has no factor gets
+        none, even where another code with its label has one: cabbage (52)
+        no longer borrows a kale or spinach factor through ``Leafy Greens``.
+        Without ``crop_code`` on the frame the Leafy Greens keys make the
+        table ambiguous, so ``harvest_kg`` refuses it, naming the key the frame
+        lacks; pass ``by_code=False`` there.
 
     Notes
     -----
@@ -1742,7 +1758,7 @@ def crop_conversion_factors(waves=None, region=False):
     out = pd.concat(frames, ignore_index=True)
 
     out = out[out['_national']] if not region else out[~out['_national']]
-    out = out.drop(columns=['_national', 'crop_code', 'unit_cd'])
+    out = out.drop(columns=['_national', 'unit_cd'] + ([] if by_code else ['crop_code']))
 
     # A factor must be finite and > 0 to be a factor; and a row with no crop
     # label or no unit label has no key.  Dropping these is not a judgement
@@ -1751,7 +1767,10 @@ def crop_conversion_factors(waves=None, region=False):
     out = out[np.isfinite(out['KgFactor']) & (out['KgFactor'] > 0)]
     out = out.dropna(subset=['j', 'u'])
 
-    idx = ['t', 'j', 'u'] + (['region'] if region else [])
+    idx = (['t', 'j'] + ([CROP_CODE_COLUMN] if by_code else []) + ['u']
+           + (['region'] if region else []))
+    if by_code:
+        out[CROP_CODE_COLUMN] = out[CROP_CODE_COLUMN].astype('Int64')
     if not region:
         out = out.drop(columns=['region'])
     # Two distinct WB codes can decode to the same canonical (j, u) -- an
@@ -1759,19 +1778,27 @@ def crop_conversion_factors(waves=None, region=False):
     # ambiguity and is raised, never reduced.
     out = out.drop_duplicates(subset=idx + ['KgFactor', 'Source'])
     dup = out.duplicated(subset=idx, keep=False)
+    if dup.any() and by_code:
+        # Keyed on the code, a repeat would be two unit codes of one crop that
+        # decode to one unit label with different factors: not a known case
+        # (measured 2026-12-21: none), so it is refused, never resolved.
+        raise ValueError(
+            f"Ethiopia crop_conversion_factors: {int(dup.sum())} rows share a "
+            f"{idx} key with different factors: "
+            f"{out.loc[dup, idx + ['KgFactor']].head(6).to_dict('records')}")
     if dup.any():
         # A DECODE collision, not a WB defect: two distinct WB crop codes
         # carry different factors and our own `harmonize_crop` folds them
         # onto one Preferred Label.  Measured 2026-09-09, the whole set is
         # KALE (56) and SPINACH (69) -> 'Leafy Greens' on the Esir units:
         # 2 rows in 2013-14 and 6 in each of 2015-16 / 2018-19 / 2021-22.
-        # We DROP those keys rather than pick or average, and say so.  The
-        # information that would resolve them is destroyed by the same
-        # decode -- a `crop_production` row reading 'Leafy Greens' no longer
-        # records whether it was kale or spinach -- so there is nothing to
-        # choose on.  Averaging would be the grain collapse `CLAUDE.md`
+        # We DROP those keys rather than pick or average, and say so.  On
+        # this (t, j, u) table the label is all there is to choose on, and it
+        # names both crops.  Averaging would be the grain collapse `CLAUDE.md`
         # forbids; picking one would be a `groupby().first()` with a nicer
         # name.  The rows simply fall through to harvest_kg's other layers.
+        # The default table (by_code=True) keys on the crop code that
+        # `crop_production` serves since GH #2133, and has no such key.
         lost = out.loc[dup, idx].drop_duplicates()
         warnings.warn(
             f"Ethiopia crop_conversion_factors: DROPPED {len(lost)} key(s) "
@@ -1779,9 +1806,10 @@ def crop_conversion_factors(waves=None, region=False):
             f"{idx} after decoding -- distinct WB crop codes that "
             "harmonize_crop folds onto one Preferred Label (KALE 56 and "
             "SPINACH 69 -> 'Leafy Greens' is the whole known set).  Neither "
-            "factor is served: crop_production no longer records which crop "
-            "the row was, so there is nothing to choose on, and this loader "
-            "never averages two factors.  Keys: "
+            "factor is served: this table (by_code=False) has only the label "
+            "to choose on, and this loader never averages two factors.  The "
+            "default, by_code=True, keys on crop_production's crop_code column "
+            "and keeps both (GH #2133).  Keys: "
             f"{sorted(map(tuple, lost.to_numpy()))[:6]}",
             UserWarning, stacklevel=2)
         out = out[~dup]
@@ -1904,6 +1932,109 @@ def _no_sale_reading(sold_flag, quantity_sold, value_sold):
     q = q.mask(zero & q.isna(), 0.0)
     v = v.mask(zero & v.isna(), 0.0)
     return q, v
+
+
+# GH #1959 (ruling A3, 2026-12-21, "unit facts only"): four constructions of
+# W1-W3 sale and harvest cells, each a REGISTERED derivation
+# (``Ethiopia/_/derivations.yml``), each stamped on exactly the rows whose
+# served number it changed.
+#: W1 §9 harvest and W1/W2 §11 sale: KILOS plus GRAMS / 1000.
+KILOS_PLUS_GRAMS = 'Ethiopia::crop_production::kilos-plus-grams'
+#: W1 §11 sale value: BIRR plus BIRR DECIMAL / 100.
+BIRR_PLUS_DECIMAL = 'Ethiopia::crop_production::birr-plus-decimal'
+#: The one served §9 row of a holder-crop whose sale quantity is in a unit other
+#: than the row's ``u``: the quantity, in ``Unit_sold`` (its value as recorded,
+#: a blank included).
+SALE_QUANTITY_IN_SALE_UNIT = 'Ethiopia::crop_production::sale-quantity-in-sale-unit'
+#: A §12 line with Q7 = 0 recorded beside a positive Q8: 0 kg sold.
+SECT12_Q7_ZERO_SOLD = 'Ethiopia::crop_production::sect12-q7-zero-sold'
+
+
+def _whole_plus_part(whole, part, per, *, blank_whole_is_zero):
+    """``whole + part / per`` where ``part`` is positive; ``whole`` as recorded
+    elsewhere (GH #1959).  Where ``whole`` is blank beside a positive ``part``:
+    ``part / per`` if ``blank_whole_is_zero`` (KILOS beside GRAMS, the
+    maintainer's ruling of 2026-12-21: a sub-kilo quantity), else blank (BIRR
+    beside its DECIMAL, not ruled).  A blank ``whole`` beside a blank or zero
+    ``part`` stays blank either way.  Returns ``(value Float64 Series on a
+    RangeIndex, used ndarray[bool])``."""
+    w = pd.to_numeric(pd.Series(whole).reset_index(drop=True), errors='coerce').astype('Float64')
+    p = pd.to_numeric(pd.Series(part).reset_index(drop=True), errors='coerce').astype('Float64')
+    used = (p.gt(0) & (w.notna() | bool(blank_whole_is_zero))).fillna(False).to_numpy(dtype=bool)
+    out = w.copy()
+    out[used] = w[used].fillna(0) + p[used] / per
+    return out, used
+
+
+def derive_kilos_plus_grams(kilos, grams):
+    """KILOS + GRAMS / 1000, the W1 §9 harvest (``ph_s9q12_a`` / ``_b``) and
+    the W1 and W2 §11 sale (``ph_s11q03_a`` / ``_b``) (GH #1959).
+
+    The questionnaire records each as two boxes, KILOS and GRAMS, and the
+    released gram columns hold whole numbers below 1,000 (W1 §9 max 970, W1
+    §11 970, W2 §11 990).  Where GRAMS is positive the served kilograms are
+    KILOS + GRAMS / 1000, a blank KILOS read as 0 (W1 §9 12 lines and W2 §11 3
+    carry grams beside a blank KILOS, 3.385 kg: a sub-kilo quantity, by the
+    maintainer's ruling of 2026-12-21); elsewhere KILOS as recorded, so both
+    boxes blank stays blank.  W3's ``ph_s11q03_b`` is a UNIT selector, not
+    grams: never passed here.  Returns a Float64 Series, positional.  No
+    options, by rule.
+    """
+    return _whole_plus_part(kilos, grams, 1000.0, blank_whole_is_zero=True)[0]
+
+
+def derive_birr_plus_decimal(birr, decimal):
+    """BIRR + BIRR DECIMAL / 100, the W1 §11 sale value (``ph_s11q04_a`` /
+    ``_b``) (GH #1959).
+
+    Read as hundredths of a Birr (cents).  The released decimal holds whole
+    numbers 1-94; 184 of its 242 positive answers are 1, which as hundredths
+    is 0.01 Birr.  The range does not establish the denominator, so this is a
+    modelling choice (ruling A3).  A blank BIRR stays blank (3 lines carry a
+    decimal beside one; the 2026-12-21 ruling that reads a blank KILOS beside
+    GRAMS as 0 names grams only).  Returns a Float64 Series, positional.
+    """
+    return _whole_plus_part(birr, decimal, 100.0, blank_whole_is_zero=False)[0]
+
+
+def derive_sale_quantity_in_sale_unit(quantity_sold, sale_quantity, sale_unit):
+    """The sale quantity on the one served §9 row of a holder-crop whose sale was
+    recorded in a unit other than the row's harvest ``u`` (GH #1959 (c)).
+
+    ``quantity_sold`` is the row's cell after the unit-matched attach;
+    ``sale_quantity`` / ``sale_unit`` the holder-crop sale's quantity and unit
+    where it has ONE unit (the Farm-level reading,
+    :func:`derive_hh_crop_sale_attachment`), all row for row, on the rows the
+    sale is attached to.  A row with no quantity and a sale quantity in one
+    recorded unit gets that quantity, and ``Unit_sold`` says the unit, as a
+    Farm-level row's does.  Nothing is converted.  The row's sale VALUE does
+    not enter: a recorded value rides beside the quantity, and a blank one stays
+    blank (ruling A3, 2026-12-21, and the 2026-12-21 ruling on a sale with no
+    value).  Returns a DataFrame (positional): ``Quantity_sold`` (Float64),
+    ``Unit_sold`` (string, NA where not filled) and ``filled`` (bool).
+    """
+    q = pd.to_numeric(pd.Series(quantity_sold).reset_index(drop=True), errors='coerce').astype('Float64')
+    sq = pd.to_numeric(pd.Series(sale_quantity).reset_index(drop=True), errors='coerce').astype('Float64')
+    su = pd.Series(sale_unit).reset_index(drop=True).astype('string')
+    fill = (q.isna() & sq.notna() & su.notna()).fillna(False).to_numpy(dtype=bool)
+    return pd.DataFrame({'Quantity_sold': q.mask(fill, sq),
+                         'Unit_sold': su.where(fill, pd.NA),
+                         'filled': fill})
+
+
+def derive_sect12_q7_zero_sold(quantity_sold, value_sold):
+    """True on a §12 line whose Q7 (quantity sold, KG) is a recorded 0 beside a
+    positive Q8 (value sold) (GH #1959 (d)): served as 0 kg sold, in ``Kg``.
+
+    ``quantity_sold`` / ``value_sold`` are :func:`derive_sect12_sale`'s, which
+    leaves a recorded answer as recorded (it zeroes only a blank beside a No
+    with nothing positive), so a 0 here beside a positive value is a recorded
+    0.  W1 2 lines, W2 2, W3 none.  Such a line is a sale by its value; the
+    stated 0 is what was answered.  Returns ndarray[bool], positional.
+    """
+    q = pd.to_numeric(pd.Series(quantity_sold).reset_index(drop=True), errors='coerce')
+    v = pd.to_numeric(pd.Series(value_sold).reset_index(drop=True), errors='coerce')
+    return ((q == 0) & (v > 0)).fillna(False).to_numpy(dtype=bool)
 
 
 def inputs_sect12_sale(wave):
@@ -2087,17 +2218,35 @@ def derive_hh_crop_sale_attachment(lines, nlines):
     * ``Derivation``: :data:`HH_CROP_SALE_SINGLE_ROW` where attached, joined with
       :data:`HH_CROP_SALE_SUMMED` where 2+ lines in one unit were summed or
       :data:`HH_CROP_SALE_TWO_UNITS` where they span units.  ``derivations.MULTI_SEP``, sorted.
+
+    Optional boolean line columns (GH #1959): ``_grams`` (the quantity read GRAMS,
+    :func:`derive_kilos_plus_grams`) and ``_decimal`` (the value read BIRR DECIMAL,
+    :func:`derive_birr_plus_decimal`) add :data:`KILOS_PLUS_GRAMS` /
+    :data:`BIRR_PLUS_DECIMAL` to the group's ``Derivation`` where its quantity /
+    value is served; ``_zero_stated`` (:func:`derive_sect12_q7_zero_sold`) makes
+    a recorded 0 a stated quantity, so the group serves 0 in its unit and carries
+    :data:`SECT12_Q7_ZERO_SOLD`.
     """
     from lsms_library.derivations import union_keys
     keys = ['_hh', '_holder', '_code']
     grouped = lines.groupby(keys, sort=True)
     out = pd.DataFrame({'n_records': grouped.size()})
     out['Value_sold'] = grouped['Value_sold'].sum(min_count=1)
-    stated = lines[pd.to_numeric(lines['Quantity_sold'], errors='coerce').astype('float64').gt(0).to_numpy()
-                   & lines['_sunit'].notna().to_numpy()].groupby(keys)
+    zero = (lines['_zero_stated'].fillna(False).to_numpy(dtype=bool)
+            if '_zero_stated' in lines.columns else np.zeros(len(lines), dtype=bool))
+    qpos = pd.to_numeric(lines['Quantity_sold'], errors='coerce').astype('float64').gt(0).to_numpy()
+    stated = lines[(qpos | zero) & lines['_sunit'].notna().to_numpy()].groupby(keys)
     n_units = stated['_sunit'].nunique().reindex(out.index, fill_value=0)
     out['Quantity_sold'] = stated['Quantity_sold'].sum(min_count=1).reindex(out.index).where(n_units == 1)
     out['Unit_sold'] = stated['_sunit'].first().reindex(out.index).astype('string').where(n_units == 1)
+    parts = []
+    for col, key, served in (('_grams', KILOS_PLUS_GRAMS, 'Quantity_sold'),
+                             ('_decimal', BIRR_PLUS_DECIMAL, 'Value_sold'),
+                             ('_zero_stated', SECT12_Q7_ZERO_SOLD, 'Quantity_sold')):
+        if col in lines.columns:
+            used = lines.assign(_u=lines[col].fillna(False).astype(bool)).groupby(keys)['_u'].any()
+            on = used.reindex(out.index, fill_value=False).to_numpy(dtype=bool) & out[served].notna().to_numpy()
+            parts.append((key, on))
     out = out.reset_index()
     holder_lines = nlines.astype({'_holder': 'string'})
     out = out.astype({'_holder': 'string'}).merge(holder_lines, on=['_holder', '_code'], how='left')
@@ -2109,7 +2258,37 @@ def derive_hh_crop_sale_attachment(lines, nlines):
         [union_keys(k for k, on in zip((HH_CROP_SALE_SINGLE_ROW, HH_CROP_SALE_SUMMED,
                                         HH_CROP_SALE_TWO_UNITS), pick) if on)
          for pick in picks], dtype='string')
+    if parts:
+        have = out['Derivation'].astype('string')
+        out['Derivation'] = pd.array(
+            [union_keys([a] + [k for k, on in parts if on[n]]) if any(on[n] for _, on in parts) else a
+             for n, a in enumerate(have)], dtype='string')
     return out
+
+
+def _stamp_unit_facts(out):
+    """Stamp the GH #1959 keys on the §9 rows whose served number they made, and
+    drop the private flags (``_k_grams``, ``_k_fill``, ``_k_zero``, ``_fill_unit``).
+    The §11 sale's own component keys ride in on its attachment key already
+    (:func:`derive_hh_crop_sale_attachment`)."""
+    from lsms_library.derivations import union_keys
+    flags = []
+    if '_k_grams' in out.columns:
+        flags.append((KILOS_PLUS_GRAMS, out['_k_grams'].to_numpy(dtype=bool)
+                      & out['Quantity'].notna().to_numpy()))
+    if '_k_fill' in out.columns:
+        flags.append((SALE_QUANTITY_IN_SALE_UNIT, out['_k_fill'].to_numpy(dtype=bool)))
+    if '_k_zero' in out.columns:
+        flags.append((SECT12_Q7_ZERO_SOLD, out['_k_zero'].to_numpy(dtype=bool)))
+    if flags and any(on.any() for _, on in flags):
+        have = (out['Derivation'].astype('string') if 'Derivation' in out.columns
+                else pd.Series(pd.NA, index=out.index, dtype='string')).to_numpy(dtype=object)
+        out = out.copy()
+        out['Derivation'] = pd.array(
+            [union_keys([a] + [k for k, on in flags if on[n]]) if any(on[n] for _, on in flags) else a
+             for n, a in enumerate(have)], dtype='string')
+    return out.drop(columns=[col for col in ('_k_grams', '_k_fill', '_k_zero', '_fill_unit')
+                             if col in out.columns])
 
 
 def _farm_level_rows(t, placed, module, crop_map, perennial_codes, U_UNKNOWN,
@@ -2159,9 +2338,12 @@ def _farm_level_rows(t, placed, module, crop_map, perennial_codes, U_UNKNOWN,
 _S11_RAW = {
     '2011-12': dict(s11='sect11_ph_w1.dta', hh='household_id', code='crop_code', flag='ph_s11q01',
                     qty='ph_s11q03_a', unit=None, value='ph_s11q04_a',
-                    s9='sect9_ph_w1.dta', s9_code='crop_code', s9_unit=None, s9_qty='ph_s9q12_a'),
+                    qty_grams='ph_s11q03_b', value_decimal='ph_s11q04_b',
+                    s9='sect9_ph_w1.dta', s9_code='crop_code', s9_unit=None, s9_qty='ph_s9q12_a',
+                    s9_qty_grams='ph_s9q12_b'),
     '2013-14': dict(s11='sect11_ph_w2.dta', hh='household_id2', code='crop_code', flag='ph_s11q01',
                     qty='ph_s11q03_a', unit=None, value='ph_s11q04',
+                    qty_grams='ph_s11q03_b',
                     s9='sect9_ph_w2.dta', s9_code='crop_code', s9_unit='ph_s9q04_b', s9_qty='ph_s9q04_a'),
     '2015-16': dict(s11='sect11_ph_w3.dta', hh='household_id2', code='crop_code', flag='ph_s11q01',
                     qty='ph_s11q03_a', unit='ph_s11q03_b', value='ph_s11q04',
@@ -2200,21 +2382,27 @@ def _inputs_hh_crop_sale(wave, key):
         '_code': pd.to_numeric(s9[spec['s9_code']], errors='coerce').astype('Int64').values,
         'u': unit.values,
         'Quantity': pd.to_numeric(s9[spec['s9_qty']], errors='coerce').values}))
+    qty, grams = _raw_whole_plus_part(raw, spec['qty'], spec.get('qty_grams'), 1000.0,
+                                      blank_whole_is_zero=True)
+    value, decimal = _raw_whole_plus_part(raw, spec['value'], spec.get('value_decimal'), 100.0,
+                                          blank_whole_is_zero=False)
     lines = pd.DataFrame({
         '_hh': raw[spec['hh']].apply(format_id).astype('string').values,
         '_holder': raw['holder_id'].apply(format_id).astype('string').values,
         '_code': pd.to_numeric(raw[spec['code']], errors='coerce').astype('Int64').values,
         '_sunit': (raw[spec['unit']].astype('string').values if spec['unit'] else 'Kg'),
-        'Quantity_sold': pd.to_numeric(raw[spec['qty']], errors='coerce').astype('float64').values,
-        'Value_sold': pd.to_numeric(raw[spec['value']], errors='coerce').astype('float64').values,
+        # GH #1959: KILOS + GRAMS / 1000 and BIRR + DECIMAL / 100, as the build reads them.
+        'Quantity_sold': qty.astype('float64').to_numpy(na_value=np.nan),
+        'Value_sold': value.astype('float64').to_numpy(na_value=np.nan),
+        '_grams': grams, '_decimal': decimal,
     }, index=raw.index).dropna(subset=['_holder', '_code'])
     lines = lines[_is_sale(lines).to_numpy()]
     placed = derive_hh_crop_sale_attachment(lines, nlines)
     carrying = placed[placed['Derivation'].str.contains(key, regex=False, na=False)]
     picked = lines.reset_index().merge(carrying[['_holder', '_code']].drop_duplicates(),
                                        on=['_holder', '_code'])['index']
-    names = [n for n in ('holder_id', spec['code'], spec['flag'], spec['qty'], spec['unit'],
-                         spec['value']) if n]
+    names = [n for n in ('holder_id', spec['code'], spec['flag'], spec['qty'], spec.get('qty_grams'),
+                         spec['unit'], spec['value'], spec.get('value_decimal')) if n]
     out = raw.loc[picked, names].copy()
     crop_map = _eth_crop_label_map_for_wave(wave)
     out.index = pd.MultiIndex.from_arrays(
@@ -2238,6 +2426,170 @@ def inputs_hh_crop_sale_records_summed(wave):
 def inputs_hh_crop_sale_two_units(wave):
     """Registry ``inputs`` callable of ``hh-crop-sale-two-units``."""
     return _inputs_hh_crop_sale(wave, HH_CROP_SALE_TWO_UNITS)
+
+
+def _raw_whole_plus_part(raw, whole, part, per, *, blank_whole_is_zero):
+    """``raw[whole] + raw[part] / per`` by :func:`_whole_plus_part`, on ``raw``'s
+    index; ``raw[whole]`` as read where ``part`` is None (GH #1959)."""
+    if not part:
+        w = pd.to_numeric(raw[whole], errors='coerce').astype('Float64')
+        return w, np.zeros(len(raw), dtype=bool)
+    value, used = _whole_plus_part(raw[whole], raw[part], per,
+                                   blank_whole_is_zero=blank_whole_is_zero)
+    value.index = raw.index
+    return value, used
+
+
+def _inputs_index(wave, raw, hh, code):
+    """``(t, i, j)`` for raw lines: the wave-native household id and the crop's
+    Preferred Label through the wave's ``harmonize_crop`` decode."""
+    return pd.MultiIndex.from_arrays(
+        [pd.Series(wave, index=raw.index).values,
+         raw[hh].apply(format_id).values,
+         pd.to_numeric(raw[code], errors='coerce').astype('Int64')
+           .map(_eth_crop_label_map_for_wave(wave)).astype('string').values],
+        names=['t', 'i', 'j'])
+
+
+#: GH #1959 (a): wave -> [(section, file, household id, crop code, KILOS, GRAMS,
+#: line keys)] read by ``kilos-plus-grams``.
+_GRAMS_SOURCES = {
+    '2011-12': [('s9', 'sect9_ph_w1.dta', 'household_id', 'crop_code', 'ph_s9q12_a', 'ph_s9q12_b',
+                 ('holder_id', 'parcel_id', 'field_id')),
+                ('s11', 'sect11_ph_w1.dta', 'household_id', 'crop_code', 'ph_s11q03_a', 'ph_s11q03_b',
+                 ('holder_id', 'ph_s11q01'))],
+    '2013-14': [('s11', 'sect11_ph_w2.dta', 'household_id2', 'crop_code', 'ph_s11q03_a', 'ph_s11q03_b',
+                 ('holder_id', 'ph_s11q01'))],
+}
+
+
+def inputs_kilos_plus_grams(wave):
+    """Registry ``inputs`` of ``kilos-plus-grams`` (GH #1959): every raw line whose
+    served kilograms read its GRAMS -- GRAMS positive, a blank KILOS read as 0 --
+    in W1 §9 (harvest) and W1 / W2 §11 (sale), under their own names, at
+    ``(t, i, j)`` with a ``section`` column.  A W1 §9 line names its plot
+    (``holder_id`` / ``parcel_id`` / ``field_id``: the served ``plot_id``); a §11
+    line its ``holder_id`` (its sale sits on the holder-crop's one row, or on a
+    Farm-level row).  Re-reads the sources; nothing is cached."""
+    from lsms_library.paths import countries_root
+    if wave not in _GRAMS_SOURCES:
+        raise ValueError(f'kilos-plus-grams is on {sorted(_GRAMS_SOURCES)}, not {wave!r}')
+    frames = []
+    for section, fn, hh, code, kilos, grams, keys in _GRAMS_SOURCES[wave]:
+        raw = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / fn),
+                            convert_categoricals=False)
+        if section == 's9':
+            raw = raw[~raw.duplicated(keep='first').to_numpy()]
+        _, used = _whole_plus_part(raw[kilos], raw[grams], 1000.0, blank_whole_is_zero=True)
+        got = raw.loc[used, list(keys) + [code, kilos, grams]].copy()
+        got.insert(0, 'section', section)
+        got.index = _inputs_index(wave, raw.loc[used], hh, code)
+        frames.append(got)
+    return pd.concat(frames)
+
+
+def inputs_birr_plus_decimal(wave):
+    """Registry ``inputs`` of ``birr-plus-decimal`` (GH #1959): every W1 §11 line
+    whose served value read its BIRR DECIMAL -- BIRR recorded and the decimal
+    positive -- under its own names, at ``(t, i, j)``.  Re-reads the source."""
+    from lsms_library.paths import countries_root
+    if wave != '2011-12':
+        raise ValueError(f'birr-plus-decimal is on 2011-12, not {wave!r}')
+    raw = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / 'sect11_ph_w1.dta'),
+                        convert_categoricals=False)
+    _, used = _whole_plus_part(raw['ph_s11q04_a'], raw['ph_s11q04_b'], 100.0,
+                               blank_whole_is_zero=False)
+    got = raw.loc[used, ['holder_id', 'crop_code', 'ph_s11q01', 'ph_s11q04_a', 'ph_s11q04_b']].copy()
+    got.index = _inputs_index(wave, raw.loc[used], 'household_id', 'crop_code')
+    return got
+
+
+#: GH #1959 (c): the sale-unit variable of each wave's §11 / §12 (None: kilograms
+#: by the instrument).  §12 ships for W2 / W3 only (SECT12_FILES); W1's §9 is in Kg.
+_SALE_UNIT_VARIABLES = {
+    '2013-14': dict(s11=None, s12=None),
+    '2015-16': dict(s11='ph_s11q03_b', s12='ph_s12q0b'),
+    '2018-19': dict(s11='s11q11b', s12=None),
+    '2021-22': dict(s11='s11q11b', s12=None),
+}
+
+
+def inputs_sale_quantity_in_sale_unit(wave):
+    """Registry ``inputs`` of ``sale-quantity-in-sale-unit`` (GH #1959 (c)).
+
+    The raw §11 lines (and W2 / W3 §12 lines, ``section`` says which) of every
+    holder-crop that has exactly one served §9 line and some sale line holding a
+    quantity (W2 §11: kilos plus grams, GH #1959 (a)) in a recorded unit other
+    than that §9 line's harvest unit -- under their own names, at ``(t, i, j)``.
+    The rows carrying the key are among these: the build fills only a row whose
+    sale lines are in ONE unit and that holds no quantity in its own unit (its
+    value as recorded, a blank included), and a 0 only where §12 records Q7 = 0
+    beside a positive Q8, so this is a superset by those conditions (the
+    ``inputs_sect12_sale`` precedent: the lines, unfiltered by what the row then
+    holds).  Units are compared as the build compares them, decoded labels
+    through :func:`_clean_unit_label`.  Re-reads the sources.
+    """
+    from lsms_library.paths import countries_root
+    if wave not in _SALE_UNIT_VARIABLES:
+        raise ValueError(f'sale-quantity-in-sale-unit is on {sorted(_SALE_UNIT_VARIABLES)}, '
+                         f'not {wave!r}')
+    spec = _S11_RAW[wave]
+    data = countries_root() / 'Ethiopia' / wave / 'Data'
+    s9 = get_dataframe(str(data / spec['s9']), convert_categoricals=False)
+    repeat = s9.duplicated(keep='first').to_numpy()
+    s9 = s9[~repeat]
+    u9 = get_dataframe(str(data / spec['s9']), convert_categoricals=True)[spec['s9_unit']][~repeat]
+    s9f = pd.DataFrame({
+        '_holder': s9['holder_id'].apply(format_id).astype('string').values,
+        '_code': pd.to_numeric(s9[spec['s9_code']], errors='coerce').astype('Int64').values,
+        'u': _clean_unit_label(pd.Series(u9.values, index=s9.index)).astype('string').values,
+        'Quantity': pd.to_numeric(s9[spec['s9_qty']], errors='coerce').values})
+    s9f = s9f[_s9_line_is_served(s9f)]
+    one = s9f.groupby(['_holder', '_code'], dropna=True)['u'].agg(['size', 'first'])
+    one = one[one['size'] == 1]['first'].rename('_u9')
+    frames = []
+    units = _SALE_UNIT_VARIABLES[wave]
+    grams = spec.get('qty_grams')
+    sources = [('s11', spec['s11'], spec['hh'], spec['code'], spec['qty'], grams, units['s11'],
+                ['holder_id', spec['code'], spec['flag'], spec['qty'], grams, units['s11'],
+                 spec['value']])]
+    if wave in SECT12_FILES:
+        fn, hh = SECT12_FILES[wave]
+        sources.append(('s12', fn, hh, 'crop_code', 'ph_s12q07', None, units['s12'],
+                        ['holder_id', 'crop_code', 'ph_s12q06', 'ph_s12q07', units['s12'], 'ph_s12q08']))
+    for section, fn, hh, code, qty, part, unit, names in sources:
+        raw = get_dataframe(str(data / fn), convert_categoricals=False)
+        if unit:
+            lab = get_dataframe(str(data / fn), convert_categoricals=True)[unit]
+            su = _clean_unit_label(pd.Series(lab.values, index=raw.index)).astype('string')
+        else:
+            su = pd.Series('Kg', index=raw.index, dtype='string')
+        L = pd.DataFrame({
+            '_holder': raw['holder_id'].apply(format_id).astype('string'),
+            '_code': pd.to_numeric(raw[code], errors='coerce').astype('Int64'),
+            '_su': su, '_q': _raw_whole_plus_part(raw, qty, part, 1000,
+                                                  blank_whole_is_zero=True)[0]}, index=raw.index)
+        stated = L[L['_q'].notna().to_numpy() & L['_su'].notna().to_numpy()]
+        pairs = stated.merge(one.reset_index(), on=['_holder', '_code'], how='inner')
+        pairs = pairs[(pairs['_u9'].astype('string').fillna('<NA>')
+                       != pairs['_su'].astype('string')).to_numpy()]
+        on = pd.MultiIndex.from_frame(L[['_holder', '_code']]).isin(
+            pd.MultiIndex.from_frame(pairs[['_holder', '_code']]))
+        got = raw.loc[on, [n for n in names if n]].copy()
+        got.insert(0, 'section', section)
+        got.index = _inputs_index(wave, raw.loc[on], hh, code)
+        frames.append(got)
+    return pd.concat(frames)
+
+
+def inputs_sect12_q7_zero_sold(wave):
+    """Registry ``inputs`` of ``sect12-q7-zero-sold`` (GH #1959 (d)): every §12 line
+    with Q7 = 0 recorded beside a positive Q8, unfiltered, under its own names
+    (:data:`SECT12_RAW_VARIABLES`), at ``(t, i, j)``.  Re-reads the source."""
+    raw = inputs_sect12_sale(wave)
+    q = pd.to_numeric(raw['ph_s12q07'], errors='coerce')
+    v = pd.to_numeric(raw['ph_s12q08'], errors='coerce')
+    return raw[((q == 0) & (v > 0)).fillna(False).to_numpy()]
 
 
 def _none_lines():
@@ -2367,6 +2719,8 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
         '_flag': flag.values,
         'Quantity_sold': sold['Quantity_sold'].values,
         'Value_sold': sold['Value_sold'].values,
+        # GH #1959 (d): Q7 = 0 recorded beside a positive Q8 is 0 sold, stated.
+        '_zero_stated': derive_sect12_q7_zero_sold(sold['Quantity_sold'], sold['Value_sold']),
     })
 
     rep = {'wave': t, 'read': _sect12_tally(f)}
@@ -2431,6 +2785,10 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
     work['u'] = work['u'].astype('string')
     work = work.merge(v12, on=['_holder', '_code'], how='left')
     work = work.merge(q12, on=['_holder', '_code', 'u'], how='left')
+    # The line's own quantity and unit, whatever the row's u (GH #1959 (c) / (d)).
+    line = (f[['_holder', '_code', 'Quantity_sold', '_sunit', '_zero_stated']]
+            .rename(columns={'Quantity_sold': '_lq', '_sunit': '_lu', '_zero_stated': '_lz'}))
+    work = work.merge(line, on=['_holder', '_code'], how='left')
     assert len(work) == n0, f"{t}: §12 attach changed the row count {n0} -> {len(work)}"
     # The one served line takes it, not a line the filter then removes (GH #1457).
     served_line = _s9_line_is_served(work)
@@ -2449,9 +2807,31 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
         out.loc[hit_v, 'Value_sold'] = work.loc[hit_v, '_v12'].astype(float).to_numpy()
     if hit_q.any():
         out.loc[hit_q, 'Quantity_sold'] = work.loc[hit_q, '_q12'].astype(float).to_numpy()
+    # GH #1959 (c): the line's one served row, if the line's quantity is in another
+    # unit, serves that quantity in its own Unit_sold, beside the line's value or
+    # its blank; (d): a recorded Q7 = 0 beside a positive Q8 is served as 0, in the
+    # line's unit (Kg), on either path.
+    lz = work['_lz'].fillna(False).to_numpy(dtype=bool)
+    lq = pd.to_numeric(work['_lq'], errors='coerce').astype('Float64')
+    stated = (lq.gt(0).fillna(False).to_numpy(dtype=bool) | lz)
+    r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'],
+                                          lq.where(stated, pd.NA), work['_lu'])
+    fill12 = r['filled'].to_numpy(dtype=bool) & served_line
+    if fill12.any():
+        out.loc[fill12, 'Quantity_sold'] = r.loc[fill12, 'Quantity_sold'].astype(float).to_numpy()
+    zero12 = lz & (hit_q | fill12)
+    unit12 = fill12 | zero12
+    if '_fill_unit' not in out.columns:
+        out['_fill_unit'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    if '_k_fill' not in out.columns:
+        out['_k_fill'] = False
+    assert out.loc[unit12, '_fill_unit'].isna().all(), f"{t}: §12 would overwrite a §11 sale unit"
+    out.loc[unit12, '_fill_unit'] = work.loc[unit12, '_lu'].astype('string').to_numpy()
+    out['_k_fill'] = out['_k_fill'].to_numpy(dtype=bool) | fill12
+    out['_k_zero'] = zero12
     # The registered stamp, on exactly the rows whose sale columns §12 filled.
     stamp = pd.Series(pd.NA, index=out.index, dtype='string')
-    stamp[hit_v | hit_q] = SECT12_SALE_DERIVATION
+    stamp[hit_v | hit_q | fill12] = SECT12_SALE_DERIVATION
     out['Derivation'] = stamp
     assert (out[['i', 'plot_id', '_holder', '_code', 'u']].astype('string')
             .equals(keys0.reset_index(drop=True).astype('string'))), \
@@ -2461,7 +2841,9 @@ def _attach_sect12_sales(t, out, sale12, colmap, sale12_unit_labels=None,
     rep['rows_value_filled'] = int(hit_v.sum())
     rep['rows_positive_value_filled'] = int((work.loc[hit_v, '_v12'] > 0).sum())
     rep['rows_quantity_filled'] = int(hit_q.sum())
-    rep['rows_stamped'] = int((hit_v | hit_q).sum())
+    rep['rows_quantity_in_sale_unit'] = int(fill12.sum())
+    rep['rows_q7_zero_sold'] = int(zero12.sum())
+    rep['rows_stamped'] = int((hit_v | hit_q | fill12).sum())
     return out, rep
 
 
@@ -2964,11 +3346,67 @@ def inputs_sect12_q3_harvest(wave):
     return out
 
 
+# §9 FIELD KILOGRAM ESTIMATE (GH #2124).
+#
+# Beside the reported harvest in its own unit, ESS §9 asks the enumerator to
+# record an estimate of that harvest in kilograms: W2/W3 Q5 ``ph_s9q05``
+# ("Record estimate of [CROP] harvest given in Q4 in kgs"; W3's label omits the
+# unit), W4/W5 Q6 ``s9q06`` ("RECORD THE ESTIMATE OF [CROP] HARVEST GIVEN IN Q4 IN
+# KILOGRAMS", still citing Q4).  W1's §9 asks no such question: it records the
+# harvest in kilos directly.  No estimate carries a value label.
+#
+# Served AS RECORDED on the §9 line it belongs to, in ``Quantity_kg_estimate``,
+# with ``Quantity_kg_estimate_source`` naming the file and variable (NA where the
+# estimate is).  It is NOT ``Quantity_kg``: that column is a line's kilograms and
+# ``harvest_kg`` reads it first (``survey_kg``), while the estimate disagrees by
+# more than 2x with a harvest recorded in kilograms on 272 of 9,147 W2 lines and
+# with 100 kg a quintal on 645 of 13,972 quintal lines of W2-W5 (CONTENTS.org).
+# No kilogram rung reads it; :func:`kg_estimate_receipt` sets it beside the factor
+# ``harvest_kg`` applies.
+SECT9_KG_ESTIMATE_COLUMNS = {'Quantity_kg_estimate': 'Float64',
+                             'Quantity_kg_estimate_source': 'string'}
+
+# W2 AUXILIARY CONVERSION-TABLE UNIT CODE (GH #2194).
+#
+# ``sect9_ph_w2`` carries ``ph_s9q04_b_cf``, "Conversion factor unit code (for
+# merging with Crop_CF_Wave2)": its 30 code-label pairs are exactly
+# ``Crop_CF_Wave2.unit_cd``'s.  It is recorded on 22,224 §9 lines.  On the 19,371
+# outside Other (Specify) it restates the harvest unit (19,368 agree after
+# ``_clean_unit_label``; the other 3 are on harvest unit codes with no value
+# label, served ``Unknown``).  On an Other harvest it names the unit the write-in
+# describes (2,853 of the 4,321 positive Other harvests carry one).  Served AS
+# RECORDED: ``Unit_cf_code`` (the code) and ``Unit_cf`` (its value label, NA where
+# the code has none).  No other wave, and no other section, carries such a code.
+#
+# The Crop_CF factor it names is NOT stored (the GH #852 convention, see
+# ``crop_conversion_factors``) and is on no kilogram rung:
+# :func:`crop_cf_candidates` offers it at read time, beside the reported unit and
+# quantity and the field kilogram estimate.
+SECT9_UNIT_CF_COLUMNS = {'Unit_cf_code': 'Int64', 'Unit_cf': 'string'}
+
+#: Columns only a §9 line carries, with their dtypes.  A Farm-level sale row
+#: (GH #1457) and a W1 §12 Q3 row (GH #1570) are not §9 lines: NA there.
+SECT9_LINE_COLUMNS = {**SECT9_KG_ESTIMATE_COLUMNS, **SECT9_UNIT_CF_COLUMNS}
+
+
+#: The served name of the wave's own crop code (GH #2133).  Wave-scoped: codes 9,
+#: 19 and 86 change meaning between waves (GH #1252), so it is read with ``t``.
+CROP_CODE_COLUMN = 'crop_code'
+
+
+def _pad_sect9_line_columns(frame, out):
+    """*frame* (Farm-level or §12 rows) with *out*'s §9-only columns, all NA."""
+    missing = {col: pd.Series(pd.NA, index=frame.index, dtype=dtype)
+               for col, dtype in SECT9_LINE_COLUMNS.items()
+               if col in out.columns and col not in frame.columns}
+    return frame.assign(**missing) if missing else frame
+
+
 def crop_production_for_wave(t, harvest, planting, sale, colmap,
                              intercrop=None, unit_labels=None,
                              sale_unit_labels=None, sale12=None,
                              sale12_unit_labels=None, harvest_crop_labels=None, *,
-                             audit_months=False):
+                             audit_months=False, unit_cf_labels=None):
     """Build canonical ``crop_production`` for one Ethiopia ESS wave.
 
     Parameters
@@ -3013,6 +3451,15 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
                               gets a row of its own on its one §4 field,
                               stamped ``SECT12_HARVEST_DERIVATION`` (GH #1570);
                               requires ``planting``
+            kg_estimate     — §9 field kilogram estimate (W2/W3 ``ph_s9q05``,
+                              W4/W5 ``s9q06``), served as recorded in
+                              ``Quantity_kg_estimate`` (GH #2124)
+            kg_estimate_source — the provenance served beside it in
+                              ``Quantity_kg_estimate_source``
+                              (``'<file>:<variable>'``); default the variable
+            unit_cf         — §9 auxiliary conversion-table unit code (W2
+                              ``ph_s9q04_b_cf``), served as recorded in
+                              ``Unit_cf_code`` (GH #2194)
     intercrop : pd.DataFrame or None
         Optional plot-roster (sect3_pp) carrying a plot-level mixed-stand
         flag, used for W1 (which has no §9 stand variable).  When given,
@@ -3036,6 +3483,10 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     audit_months : bool
         The Wave writer owns the opened month operands and will stamp their
         reports. Pure assemblers and missing operands do not make receipts.
+    unit_cf_labels : pd.Series or None
+        colmap ``unit_cf`` decoded with ``convert_categoricals=True``, aligned
+        with ``harvest``: its value labels, served in ``Unit_cf`` (a code with
+        no label is NA there).  None => ``Unit_cf`` is NA.
 
     Returns
     -------
@@ -3051,6 +3502,13 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         the 805 moved sales) or -- only when colmap names
         ``pl_permanent`` -- Derivation (``PERMANENT_CROP_WINDOW_DERIVATION``
         on the permanent-crop rows, NA elsewhere).
+        Then, only when colmap names ``kg_estimate``,
+        ``Quantity_kg_estimate`` (Float64) and ``Quantity_kg_estimate_source``
+        (string), NA on every row that is not a §9 line (GH #2124); and, only
+        when it names ``unit_cf``, ``Unit_cf_code`` (Int64) and ``Unit_cf``
+        (string), likewise (GH #2194).  And on every row, after
+        ``Derivation`` and before those §9-line columns, ``crop_code`` (Int64):
+        the wave's own crop code that ``j`` decodes (GH #2133).
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -3073,11 +3531,20 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         unit_labels = unit_labels[~repeat]
     if harvest_crop_labels is not None:
         harvest_crop_labels = pd.Series(harvest_crop_labels).iloc[~repeat]
+    if unit_cf_labels is not None:
+        unit_cf_labels = pd.Series(unit_cf_labels).iloc[~repeat]
     # plot_id identical to plot_features.
     plot_id = (h[c['holder_id']].apply(format_id).astype(str) + '_'
                + h[c['parcel_id']].apply(format_id).astype(str) + '_'
                + h[c['field_id']].apply(format_id).astype(str))
     code = pd.to_numeric(h[c['crop_code']], errors='coerce').astype('Int64')
+    # GH #1959 (a): W1 records the harvest as KILOS + GRAMS (registered).
+    if c.get('quantity_grams'):
+        quantity, harvest_grams = _whole_plus_part(h[c['quantity']], h[c['quantity_grams']], 1000.0,
+                                                   blank_whole_is_zero=True)
+    else:
+        quantity = pd.to_numeric(h[c['quantity']], errors='coerce').astype('Float64')
+        harvest_grams = np.zeros(len(h), dtype=bool)
 
     out = pd.DataFrame({
         't':       t,
@@ -3086,13 +3553,33 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         '_holder': h[c['holder_id']].apply(format_id).values,
         '_code':   code.values,
         'j':       code.map(crop_map).astype('string').values,
-        'Quantity': pd.to_numeric(h[c['quantity']], errors='coerce').astype('Float64').values,
+        'Quantity': quantity.values,
+        '_k_grams': harvest_grams,
     })
     # The native line coordinate (GH #1461): see "production_obs" above.
     line_id = c.get('production_id') or 'crop_code'
     line = pd.to_numeric(h[c.get('production_id') or c['crop_code']],
                          errors='coerce').astype('Int64')
     out['production_obs'] = (f'reported:{line_id}:' + line.astype('string')).values
+
+    # The §9 field kilogram estimate (GH #2124; see SECT9_KG_ESTIMATE_COLUMNS),
+    # as recorded on this line.  A 0 is served as 0.
+    if c.get('kg_estimate'):
+        est = pd.to_numeric(h[c['kg_estimate']], errors='coerce').astype('Float64')
+        out['Quantity_kg_estimate'] = est.values
+        out['Quantity_kg_estimate_source'] = pd.array(
+            np.where(est.notna().to_numpy(dtype=bool),
+                     c.get('kg_estimate_source') or c['kg_estimate'], None),
+            dtype='string')
+
+    # The W2 auxiliary conversion-table unit code (GH #2194; see
+    # SECT9_UNIT_CF_COLUMNS), as recorded, and its value label.
+    if c.get('unit_cf'):
+        out['Unit_cf_code'] = pd.to_numeric(h[c['unit_cf']], errors='coerce').astype('Int64').values
+        labels = (pd.Series(unit_cf_labels).to_numpy(dtype=object)
+                  if unit_cf_labels is not None else np.full(len(h), None, dtype=object))
+        out['Unit_cf'] = pd.array(
+            [x if isinstance(x, str) else None for x in labels], dtype='string')
 
     # Native harvest unit (Preferred Label).  W1 reports kilos directly.
     if unit_labels is not None:
@@ -3208,6 +3695,16 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         qty = pd.to_numeric(s[c['s_qty']], errors='coerce')
         val = (pd.to_numeric(s[c['s_value']], errors='coerce')
                if c.get('s_value') and c['s_value'] in s.columns else pd.NA)
+        # GH #1959 (a) / (b): W1 and W2 record the sale quantity as KILOS + GRAMS,
+        # W1 the value as BIRR + BIRR DECIMAL (registered derivations).
+        grams = np.zeros(len(s), dtype=bool)
+        decimal = np.zeros(len(s), dtype=bool)
+        if c.get('s_qty_grams'):
+            qty, grams = _whole_plus_part(s[c['s_qty']], s[c['s_qty_grams']], 1000.0,
+                                          blank_whole_is_zero=True)
+        if c.get('s_value_decimal'):
+            val, decimal = _whole_plus_part(s[c['s_value']], s[c['s_value_decimal']], 100.0,
+                                            blank_whole_is_zero=False)
         # sale unit label: pre-decoded labels (s_unit_labels) where the
         # sale unit is a coded column (W3-W5), else 'Kg' (W1/W2: the
         # instrument fixes the sale quantity in kilos).
@@ -3240,6 +3737,7 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             '_sunit':  s_unit.values,
             'Quantity_sold': qty.values,
             'Value_sold': val if np.isscalar(val) else val.values,
+            '_grams': grams, '_decimal': decimal,
         })
         if sold_flag is not None:
             # GH #1253 (b): Q1 = 2 ("No", skip) reads a BLANK sale cell as a
@@ -3285,6 +3783,21 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             on=['_holder', '_code', 'u'], how='left')
         # The one served line takes it, not a line the filter below removes (GH #1457).
         out.loc[~_s9_line_is_served(out), ['Quantity_sold', 'Value_sold']] = np.nan
+        # GH #1959 (c): the holder-crop's one served row, if its sale quantity is in
+        # another unit, serves that quantity in its own Unit_sold, beside the sale's
+        # value or its blank (registered).
+        on_row = (placed11.loc[placed11['attached'], ['_holder', '_code', 'Quantity_sold', 'Unit_sold']]
+                  .drop_duplicates(['_holder', '_code'])
+                  .rename(columns={'Quantity_sold': '_sq', 'Unit_sold': '_su'}))
+        out = out.reset_index(drop=True)
+        fq = out[['_holder', '_code']].merge(on_row, on=['_holder', '_code'], how='left')
+        assert len(fq) == len(out), f"{t}: the §11 fill join changed the row count"
+        r = derive_sale_quantity_in_sale_unit(out['Quantity_sold'], fq['_sq'], fq['_su'])
+        fill = r['filled'].to_numpy(dtype=bool) & np.asarray(_s9_line_is_served(out), dtype=bool)
+        if fill.any():
+            out.loc[fill, 'Quantity_sold'] = r.loc[fill, 'Quantity_sold'].astype(float).to_numpy()
+        out['_fill_unit'] = r['Unit_sold'].where(fill, pd.NA).astype('string').to_numpy()
+        out['_k_fill'] = fill
 
     # §12 (W1-W3): the tree/fruit/vegetable/root-crop sale module, which §11
     # excludes by its own header.  Fills only what §11 left empty (GH #820).
@@ -3363,6 +3876,10 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
     out['Unit_sold'] = out['u'].astype('string').where(
         pd.to_numeric(out['Quantity_sold'], errors='coerce').astype('float64').gt(0).to_numpy(),
         pd.NA)
+    # GH #1959 (c) / (d): a quantity served in the sale's own unit says so.
+    if '_fill_unit' in out.columns:
+        fu = out['_fill_unit'].astype('string')
+        out['Unit_sold'] = fu.where(fu.notna(), out['Unit_sold'])
     farm_rows = []
     if placed11 is not None:
         on_row = placed11[placed11['attached']]
@@ -3372,14 +3889,15 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         have = (out['Derivation'].astype('string') if 'Derivation' in out.columns
                 else pd.Series(pd.NA, index=out.index, dtype='string')).reset_index(drop=True)
         from lsms_library.derivations import union_keys
-        # A quantity-only sale in another unit stays unserved on its row (no fabricated
-        # conversion), so the row holds nothing and takes no key.
+        # A row holds its sale when it serves a positive quantity or value; a quantity
+        # in another unit is served in its own Unit_sold (GH #1959 (c)), unconverted.
         holds = _is_sale(out).to_numpy(dtype=bool)
         out['Derivation'] = pd.array(
             [union_keys((a, b)) if on and pd.notna(b) else a
              for a, b, on in zip(have, hit, holds)], dtype='string')
         farm_rows.append(_farm_level_rows(t, placed11, 's11', crop_map, perennial_codes,
                                           U_UNKNOWN, permanent=permanent_pairs))
+    out = _stamp_unit_facts(out)
     moved12 = None
     if rep12 is not None and sale12 is not None:
         if len(rep12_farm):
@@ -3395,16 +3913,23 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         h12 = _sect12_harvest_rows(t, lines12, crop_map, perennial_codes,
                                    planting_months=planting_months,
                                    intercrop_flags=intercrop_flags, moved_sales=moved12)
+        h12 = _pad_sect9_line_columns(h12, out)
         assert set(h12.columns) == set(out.columns), \
             (sorted(set(h12.columns) ^ set(out.columns)))
         farm_rows.append(h12)
-    farm_rows = [f for f in farm_rows if len(f)]
+    farm_rows = [_pad_sect9_line_columns(f, out) for f in farm_rows if len(f)]
     if farm_rows:
         # In the §9 frame's dtypes, so adding them moves no existing column's dtype.
         measures = {c: out[c].dtype for c in ('Quantity', 'Quantity_sold', 'Value_sold')}
         out = pd.concat([out] + [f[out.columns].astype(measures) for f in farm_rows],
                         ignore_index=True)
-    out = out.drop(columns=['_holder', '_code'])
+    # GH #2133 (ruling A3): the wave's own crop code, served beside the folded label
+    # ``j`` on every row (every builder above carries it), so a shipped table keyed
+    # on the code reaches KALE 56 and SPINACH 69, which ``j`` reads as Leafy Greens.
+    out = out.drop(columns=['_holder']).rename(columns={'_code': CROP_CODE_COLUMN})
+    out[CROP_CODE_COLUMN] = pd.to_numeric(out[CROP_CODE_COLUMN], errors='raise').astype('Int64')
+    if out[CROP_CODE_COLUMN].isna().any():
+        raise ValueError(f"crop_production {t}: a served row has no crop code")
     out['u'] = out['u'].fillna(U_UNKNOWN)
     # production_obs names every line, so a repeat is a source defect: raise,
     # never reduce (GH #1461; the Tanzania GH #637 / Niger GH #1360 rule).
@@ -3422,7 +3947,164 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
             'planting_month', 'harvest_month', 'intercropped', 'perennial']
     if 'Derivation' in out.columns:
         cols.append('Derivation')
+    cols.append(CROP_CODE_COLUMN)
+    cols += [col for col in SECT9_LINE_COLUMNS if col in out.columns]
     out = out[cols]
+    return out
+
+
+def kg_estimate_receipt(crop_production, **harvest_kg_factors_kwargs):
+    """The §9 field kilogram estimate beside the factor ``harvest_kg`` applies.
+
+    GH #2124.  *crop_production* is the served table
+    (``Country('Ethiopia').crop_production()``, or any frame shaped like it).
+    Returns its rows that carry a ``Quantity_kg_estimate``, on the same index
+    (so ``production_obs`` and the native unit ``u`` are in it), with
+
+    ``Quantity``, ``Quantity_kg_estimate``, ``Quantity_kg_estimate_source``
+        as served;
+    ``kg_per_unit``, ``KgFactorSource``
+        what :func:`lsms_library.transformations.harvest_kg_factors` resolves for
+        the row from *crop_production* and *harvest_kg_factors_kwargs* (pass
+        ``shipped_factors=crop_conversion_factors()`` to apply the WB tables);
+    ``Quantity_kg_applied``
+        ``Quantity * kg_per_unit``, the row's kilograms in ``harvest_kg`` (NaN
+        where no rung serves it);
+    ``estimate_ratio``
+        ``Quantity_kg_estimate / Quantity_kg_applied`` (NaN where the applied
+        kilograms are not positive).
+
+    A receipt, not a rung.  The factors are computed on *crop_production*
+    exactly as ``harvest_kg`` computes them, and no rung reads the estimate.
+    """
+    from lsms_library.transformations import harvest_kg_factors
+
+    cp = crop_production
+    if 'Quantity_kg_estimate' not in cp.columns:
+        raise KeyError("kg_estimate_receipt: no Quantity_kg_estimate column "
+                       "(W2-W5 crop_production carry it; GH #2124)")
+    f = harvest_kg_factors(cp, **harvest_kg_factors_kwargs)
+    out = cp[['Quantity', 'Quantity_kg_estimate', 'Quantity_kg_estimate_source']].copy()
+    out['kg_per_unit'] = f['kg_per_unit'].to_numpy(dtype='float64', na_value=np.nan)
+    out['KgFactorSource'] = f['KgFactorSource'].to_numpy()
+    qty = pd.to_numeric(out['Quantity'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
+    applied = qty * out['kg_per_unit'].to_numpy()
+    est = pd.to_numeric(out['Quantity_kg_estimate'], errors='coerce').to_numpy(
+        dtype='float64', na_value=np.nan)
+    out['Quantity_kg_applied'] = applied
+    with np.errstate(divide='ignore', invalid='ignore'):
+        out['estimate_ratio'] = np.where(applied > 0, est / applied, np.nan)
+    return out[~np.isnan(est)]
+
+
+#: Where :func:`crop_cf_candidates` looks: W2, the one wave whose §9 carries an
+#: auxiliary conversion-table unit code (GH #2194).
+CROP_CF_CANDIDATE_WAVE = '2013-14'
+#: The reported harvest unit the candidate covers.
+CROP_CF_CANDIDATE_UNIT = 'Other (Specify)'
+
+
+def _axis_values(df, name):
+    """*name* as an index level or a column, positionally, as an object array."""
+    if name in df.index.names:
+        return np.asarray(df.index.get_level_values(name), dtype=object)
+    return np.asarray(df[name], dtype=object)
+
+
+def crop_cf_candidates(crop_production, table=None):
+    """The WB Crop_CF factor a W2 Other harvest's auxiliary unit code names.
+
+    GH #2194.  *crop_production* is the served table (or any frame shaped
+    like it).  Returns its 2013-14 rows whose reported unit ``u`` is
+    ``Other (Specify)``, on the same index, with
+
+    ``Quantity``, ``Unit_cf_code``, ``Unit_cf``
+        as served: the reported harvest in its reported unit, and the
+        auxiliary conversion-table unit code ``ph_s9q04_b_cf`` with its label;
+    ``crop_code``
+        the ORIGINAL W2 crop code, read from ``production_obs``
+        (``reported:crop_code:<n>``), so KALE and SPINACH, which ``j`` folds onto
+        Leafy Greens, keep their own factors (GH #2133);
+    ``cf_unit``
+        the table's unit label for that code (``_clean_unit_label``);
+    ``KgFactor_candidate``
+        the NATIONAL factor (``mean_cf_nat``) for (crop code, unit code) in
+        ``Crop_CF_Wave2`` as :func:`_crop_cf_table` reads it (its de-duplication
+        rule applies), where ``candidate_status`` is ``candidate``, else NaN;
+    ``candidate_status``
+        ``no_unit_code`` (none recorded: a missing key stays missing),
+        ``no_crop_code``, ``no_factor`` (no table row), ``factor_not_positive``,
+        ``unit_label_differs`` (the label served is not the table's for that
+        code), ``screened`` (refused by
+        :func:`lsms_library.transformations._screen_reported_factors`, judged
+        against the AUXILIARY unit, which the factor converts), or
+        ``candidate``;
+    ``Source``
+        ``'<table Source>, national mean_cf_nat'`` on a candidate, else NA;
+    ``Quantity_kg_candidate``
+        ``Quantity * KgFactor_candidate``;
+    ``Quantity_kg_estimate``, ``candidate_over_estimate``
+        the field kilogram estimate (GH #2124) where the frame carries it, and
+        ``Quantity_kg_candidate / Quantity_kg_estimate`` (NaN unless the
+        estimate is positive).
+
+    A candidate, not a weight.  This follows the GH #852 convention for WB
+    shipped factors (see :func:`crop_conversion_factors`): a shipped factor is
+    applied at read time and never written to ``crop_production``, and here it
+    is not applied at all (maintainer ruling on GH #2194, 2026-12-21).  So
+    nothing here is stored or reaches ``harvest_kg``, and the choice of weight
+    stays the caller's.  A sale keeps its own unit: W2 records it in kilos,
+    a sold quantity attaches only to a harvest recorded in the sale's unit,
+    and nothing here reads ``Quantity_sold``.
+    *table* (default ``_crop_cf_table('2013-14')``) is for tests.
+    """
+    from lsms_library.transformations import _screen_reported_factors
+
+    cp = crop_production
+    for col in SECT9_UNIT_CF_COLUMNS:
+        if col not in cp.columns:
+            raise KeyError(f"crop_cf_candidates: no {col} column "
+                           f"(2013-14 crop_production carries it; GH #2194)")
+    rows = ((pd.Series(_axis_values(cp, 't')).astype(str) == CROP_CF_CANDIDATE_WAVE)
+            & (pd.Series(_axis_values(cp, 'u')).astype(str) == CROP_CF_CANDIDATE_UNIT)).to_numpy()
+    sub = cp[rows]
+    obs = pd.Series(_axis_values(sub, 'production_obs')).astype('string')
+    crop = pd.to_numeric(obs.str.extract(r'^reported:crop_code:(\d+)$')[0],
+                         errors='coerce').astype('Int64')
+    code = sub['Unit_cf_code'].astype('Int64').reset_index(drop=True)
+
+    tab = _crop_cf_table(CROP_CF_CANDIDATE_WAVE) if table is None else table
+    nat = tab[tab['_national'].astype(bool)][['crop_code', 'unit_cd', 'u', 'KgFactor', 'Source']]
+    keys = pd.DataFrame({'crop_code': crop.to_numpy(), 'unit_cd': code.to_numpy()})
+    m = keys.merge(nat, on=['crop_code', 'unit_cd'], how='left', validate='many_to_one',
+                   indicator=True)
+    factor = pd.to_numeric(m['KgFactor'], errors='coerce').to_numpy(dtype='float64')
+    aux_u = _clean_unit_label(sub['Unit_cf'].reset_index(drop=True))
+    label_ok = (aux_u.astype('string') == m['u'].astype('string')).fillna(False).to_numpy(dtype=bool)
+    _, rejected = _screen_reported_factors(pd.DataFrame({'u': aux_u.to_numpy()}), factor)
+    status = np.select(
+        [code.isna().to_numpy(), crop.isna().to_numpy(), (m['_merge'] != 'both').to_numpy(),
+         ~(factor > 0), ~label_ok, np.asarray(rejected, dtype=bool)],
+        ['no_unit_code', 'no_crop_code', 'no_factor', 'factor_not_positive',
+         'unit_label_differs', 'screened'], default='candidate')
+    ok = status == 'candidate'
+
+    out = sub[['Quantity', 'Unit_cf_code', 'Unit_cf']].copy()
+    out['crop_code'] = crop.to_numpy()
+    out['cf_unit'] = pd.array(m['u'].astype('string').to_numpy(), dtype='string')
+    out['KgFactor_candidate'] = np.where(ok, factor, np.nan)
+    out['candidate_status'] = pd.array(status, dtype='string')
+    out['Source'] = pd.array(np.where(ok, m['Source'].astype(str) + ', national mean_cf_nat', None),
+                             dtype='string')
+    qty = pd.to_numeric(out['Quantity'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
+    out['Quantity_kg_candidate'] = qty * out['KgFactor_candidate'].to_numpy()
+    if 'Quantity_kg_estimate' in sub.columns:
+        est = pd.to_numeric(sub['Quantity_kg_estimate'], errors='coerce').to_numpy(
+            dtype='float64', na_value=np.nan)
+        out['Quantity_kg_estimate'] = est
+        with np.errstate(divide='ignore', invalid='ignore'):
+            out['candidate_over_estimate'] = np.where(
+                est > 0, out['Quantity_kg_candidate'].to_numpy() / est, np.nan)
     return out
 
 
@@ -4500,14 +5182,29 @@ def people_last7days_for_wave(t, lab, colmap):
 
     def _dummy(work_key, hours_series):
         """nullable-bool did-activity dummy.  If the wave has its own dummy
-        column (1=yes/2=no), use it; otherwise recode from hours
-        (hours>0 -> True, ==0 -> False, missing -> NA; WB recode 0=0 else=1)."""
+        column (1=yes/2=no), use it: 1 -> True, 2 -> False, blank -> NA;
+        otherwise recode from hours: hours > 0 -> True, hours == 0 -> False,
+        blank hours -> NA.
+
+        A blank answer serves NA, not False (maintainer ruling 2026-12-21, GH
+        #2161): False only where a gate or screen question says the person did
+        no such work.  ESS W1-W3 put no per-activity gate before the hours
+        questions (hh_s4q01 marks members aged 7 or more, the module's
+        eligibility; hh_s4q09 asks about employment over 12 months), so there
+        False comes from hours == 0 alone.  W4-W5 ask a per-activity screen
+        (s4q05, s4q08, s4q12), so there False is its "no" (2) alone.  The NA
+        paths are explicit because ``Series.mask`` treats an NA condition as a
+        match: the former ``mask(h > 0, True).mask(h == 0, False)`` and
+        ``_yesno_bool`` both served a blank as False."""
         col = c.get(work_key)
         if c.get('dummy_from_hours') or col is None or col not in df.columns:
-            h = hours_series
+            h = pd.to_numeric(hours_series, errors='coerce').astype('Float64')
+            values = h.to_numpy(dtype='float64', na_value=np.nan)
             out = pd.Series(pd.NA, index=df.index, dtype='boolean')
-            return out.mask(h > 0, True).mask(h == 0, False)
-        return _yesno_bool(df[col], yes=1, no=2)
+            out[values > 0] = True
+            out[values == 0] = False
+            return out
+        return _yesno_bool_col(df, col, yes=1, no=2)
 
     farm_hrs = _hours('farm_hrs')
     sb_hrs = _hours('sb_hrs')
@@ -4853,6 +5550,65 @@ def _decode_codes(t, hh, hh_values, col, codes):
             "label to decode it with.")
     return codes.map(lut)
 
+def zone_key(region_code, zone_code):
+    """``'RRZZ'``: the ESS Region code and Zone code, two digits each (GH #2156).
+
+    ``cluster_features.District`` is the cover's ``saq02``, labelled "Zone
+    Code" in all five household covers, and a zone code is numbered WITHIN its
+    Region (``saq01``): measured 2026-12-21, 17 / 19 / 19 / 20 / 20 zone codes
+    occur in more than one region (W1-W5).  The pair is the zone, and its
+    padded form is the first four characters of the wave's EA id in every
+    household of every wave (3,969 / 5,262 / 4,954 / 6,770 / 4,959 of them).
+    Ruling A3 (2026-12-21): namespace it by Region at source, padded.
+
+    Both inputs are codes (numbers, or W4/W5's zero-padded strings), row for
+    row.  NA where either is NA; a code that is not a whole number in 0-99
+    RAISES.  Returns a ``string`` Series on a fresh RangeIndex.
+    """
+    r = pd.to_numeric(pd.Series(region_code).reset_index(drop=True), errors='raise')
+    z = pd.to_numeric(pd.Series(zone_code).reset_index(drop=True), errors='raise')
+    for name, x in (('Region (saq01)', r), ('Zone (saq02)', z)):
+        bad = x.notna() & ((x < 0) | (x > 99) | (x % 1 != 0))
+        if bad.any():
+            raise ValueError(f"zone_key: {int(bad.sum())} {name} code(s) are not a "
+                             f"whole number in 0-99, e.g. {x[bad].head(3).tolist()}")
+    pad = lambda x: x.astype('Int64').astype('string').str.zfill(2)
+    return pad(r) + pad(z)
+
+
+def _namespace_district(t, df, hh, hh_i):
+    """*df* with ``District`` replaced by :func:`zone_key` of each household's
+    cover codes (GH #2156).  ``hh`` is the household cover (codes) and ``hh_i``
+    its formatted household ids, row for row.  A household the cover holds
+    twice with two keys, or one it lacks, RAISES."""
+    key = pd.Series(zone_key(hh['saq01'], hh['saq02']).values, index=hh_i.values)
+    key = key[key.index.notna()]
+    two = key.groupby(level=0).nunique(dropna=False) > 1
+    if two.any():
+        raise ValueError(f"{t}: {int(two.sum())} household(s) carry two Region / Zone "
+                         "codes on the household cover")
+    key = key[~key.index.duplicated()]
+    i = pd.Series(df.index.get_level_values('i'))
+    if not i.isin(key.index).all():
+        raise ValueError(f"{t}: {int((~i.isin(key.index)).sum())} cluster_features "
+                         "household(s) are not on the household cover")
+    out = df.copy()
+    out['District'] = i.map(key).to_numpy(dtype=object, na_value=None)
+    out.attrs = df.attrs.copy()
+    return out
+
+
+def _check_district_is_ea_prefix(t, df):
+    """The zone key is the first four characters of the EA id: asserted on every
+    row, so a release that broke the identity would raise, not be served."""
+    v = pd.Series(df.index.get_level_values('v')).astype('string')
+    d = pd.Series(df['District'].to_numpy()).astype('string')
+    bad = d.notna() & (d != v.str[:4])
+    if bad.any():
+        raise ValueError(f"{t}: {int(bad.sum())} cluster_features row(s) whose "
+                         "Region / Zone key is not the prefix of their EA id")
+
+
 CLUSTER_AGRICULTURE_SOURCES = {
     '2011-12': dict(cover='sect_cover_hh_w1.dta', agri='sect_cover_pp_w1.dta',
                     hhid='household_id', ea='ea_id', rural='rural', weight='pw',
@@ -4890,7 +5646,11 @@ def cluster_features(df):
       so every existing ``(t, v)`` row is unchanged; its agriculture-only
       households would add nothing but projection noise (W5: one sits 120 km
       from its EA's fix).
-    * ``Region`` / ``District`` / ``Rural`` are decoded by CODE through the
+    * ``District`` is the zone keyed by its Region, ``'RRZZ'``
+      (:func:`zone_key`, GH #2156), from the cover's own codes on EVERY row,
+      household cover and agriculture cover alike, and asserted to be the
+      first four characters of the row's EA id.
+    * ``Region`` / ``Rural`` are decoded by CODE through the
       values this very frame's household-cover rows carry -- the household
       cover's labels, after the YAML's own ``mapping:`` -- so a new EA is
       spelled exactly as the YAML spells the others.  A code no household-
@@ -4915,6 +5675,10 @@ def cluster_features(df):
     t = waves.pop()
     spec = CLUSTER_AGRICULTURE_SOURCES.get(t)
     if spec is None:
+        if 'District' in df.columns:
+            # A bare zone code would be served (GH #2156): a wave must name its covers.
+            raise ValueError(f"cluster_features {t}: no CLUSTER_AGRICULTURE_SOURCES "
+                             "entry, so District cannot be keyed by its Region")
         return df
     from lsms_library.paths import countries_root
     root = countries_root() / 'Ethiopia'
@@ -4923,6 +5687,11 @@ def cluster_features(df):
         return get_dataframe(str(root / wave / 'Data' / fn), convert_categoricals=convert)
 
     hh = _read(t, spec['cover'])
+    hh_i = hh[spec['hhid']].apply(format_id)
+    if 'District' in df.columns:
+        # GH #2156 (ruling A3): District is the zone, keyed by its Region.
+        df = _namespace_district(t, df, hh, hh_i)
+        _check_district_is_ea_prefix(t, df)
     xw = (ea_id2_crosswalk(*[_read(w, f) for w, f in spec['crosswalk']])
           if spec.get('crosswalk') else None)
     rural = spec['rural']
@@ -4940,13 +5709,17 @@ def cluster_features(df):
 
     served = df.reset_index()
     served = served[~served['i'].duplicated()].set_index('i')
-    hh_i = hh[spec['hhid']].apply(format_id)
     new = pd.DataFrame({'t': t, 'v': a['v'].astype(object).values,
                         'i': a['i'].astype(object).values})
-    for code, col in (('saq01', 'Region'), ('saq02', 'District'), (rural, 'Rural')):
+    for code, col in (('saq01', 'Region'), (rural, 'Rural')):
         if col in served.columns:
             new[col] = _decode_codes(t, hh, hh_i.map(served[col]).values, code,
                                      a[code]).values
+    if 'District' in served.columns:
+        # From the agriculture cover's own codes (GH #2156): a bare zone code
+        # names a zone only with its Region, so it is not decoded by itself.
+        new['District'] = zone_key(a['saq01'], a['saq02']).to_numpy(dtype=object,
+                                                                     na_value=None)
     fn, lat, lon = spec['geo']
     geo = _read(t, fn)
     gi = geo[spec['hhid']].apply(format_id)
@@ -4960,6 +5733,8 @@ def cluster_features(df):
     new = new.set_index(list(df.index.names))[list(df.columns)]
     result = pd.concat([df, new])
     result.attrs = df.attrs.copy()
+    if 'District' in result.columns:
+        _check_district_is_ea_prefix(t, result)
     return result
 
 # GH #1741: `sample.strata` is a library construction.  Entry: `_/derivations.yml`.

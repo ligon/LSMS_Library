@@ -4399,6 +4399,48 @@ For example, code =801= is household functions on the 2005-06 durable form, but 
 Actual key uniqueness, visit multiplicity, numeric storage scales, skip representation and runtime source selection remain unverified.
 The instrument check used only public documentation matched to tracked sidecars, not survey data, and does not change the public table.
 
+* 2026-12-21 -- The producer's consumption aggregates: keys and coverage (GH #2166)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+Two of the publisher's household consumption totals are held but read by
+no Uganda code (=rg -i 'consumption aggregate|pov2019'= over
+=lsms_library/= at =5b50bfdea=): =2013-14/Data/UNPS 2013-14 Consumption
+Aggregate.dta= and =2019-20/Data1/pov2019_20.dta=.  A user joining either
+to the library's household tables meets the counts below, reproduced on
+2026-12-21 from the raw files on native keys, before any panel walk.  They
+equal the counts in GH #2166.
+
+| wave    | aggregate rows | distinct keys | exact repeated rows | keys with disagreeing rows | =GSEC1= keys | both  | aggregate only | cover only |
+|---------+----------------+---------------+---------------------+----------------------------+--------------+-------+----------------+------------|
+| 2013-14 |          3,118 |  3,117 =HHID= |                   1 |                          0 |        3,119 | 3,117 |              0 |          2 |
+| 2019-20 |          3,099 |  3,099 =hhid= |                   0 |                          0 |        3,098 | 3,075 |             24 |         23 |
+
+=format_id= leaves the 2013-14 counts unchanged.  The 2019-20 cover is
+=Data1/HH/gsec1.dta=, the file =interview_date= reads; =Data/HH/gsec1.dta=
+gives the same counts, as it should: the two 2019-20 registrations are
+one set of files (see "Annual durable flows and non-consumption payments
+are separate, unwired inputs" above).  In =pov2019_20=,
+=nrrexp30= (monthly nominal household expenditure) is missing on 25
+records and zero or negative on 12 more; =hsize= is missing on 25 and
+positive everywhere else.
+
+What a reader of these files must do (none exists; the producer-aggregate
+packet, GH #2212, would add one):
+- drop only rows that are identical on every column, and refuse a key
+  whose rows disagree;
+- check one aggregate row per household before joining, and refuse a
+  many-to-many join;
+- leave the total missing for a cover-only household, and keep an
+  aggregate-only key visible rather than dropping it silently;
+- treat a missing or non-positive =hsize= or =nrrexp30= as unusable for a
+  per-person figure, never as zero.
+
+Not established: whether the 2019-20 differences come from a sample
+definition (for example interviews completed after the aggregate was
+built) or a documented crosswalk.  No producer document was read for this
+note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
 
 Item-level household non-food expenditure: =GSEC14B.dta= in 2005-06,
@@ -4956,6 +4998,15 @@ The 2005-06 barren request, other Uganda tables and other countries retain
 their previous rules.
 This is a generated cache-ownership check, not a result about native
 absence of a season or a change to survey grain or timing.
+[2026-12-20: GH #2079 generalised this check, by ruling.  Every launch of
+any wave script now hands it the key the parent computed, and =to_parquet=
+writes that key into the file as =lsms_wave_stamp=.  A direct Wave read
+refuses a parquet without a current stamp and forces Make.  So "other Uganda
+tables ... retain their previous rules" no longer holds; =plot_features=
+(GH #1931) is one of them.  The seven crop producers are unchanged and still
+write their own key.  The read now also requires that key to agree with the
+stamp.  The per-producer list =_UGANDA_HASHED_CROP_WAVES= is gone.  Ledger
+=.coder/ledger/sweep-cache-20261220.md= section 7.3.]
 
 * Constructed empty crop columns retain declaration order (GH #1215, 2026-10-22)
 
@@ -5111,6 +5162,50 @@ wage-only follow-up moves the same set again: =uganda.py= and
 =90fc1e18d=, and 0/40.  Evidence:
 =slurm_logs/isa_backlog_2026-10-21/1250-uganda-labor-flag/= (follow-up:
 =r2/=); ledger =.coder/ledger/1250-uganda-labor-flag.md=.
+
+/Superseded in part, 2026-12-20 (rulings A1 and Q1 (b), GH #2115):/ a "No"
+no longer zeroes reported days, at the hire question or at the 2009-10 /
+2010-11 family worker count (0 workers). The 13 hired and 18 family rows of
+2009-10 that answer "No" beside a positive day count are served their days
+(144 and 581), and a "No" fills 0 only where every day cell it gates is blank,
+with a =Derivation= key. =_labor_persondays= is replaced by =_gated_persondays=;
+a missing flag is still not "No". See "plot_labor -- reported days win over the
+hire and family gates" below.
+
+* 2026-12-21 -- 2018-19 plot labour: what the release holds, and the 3B season labels (GH #2143)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+The held 2018-19 agriculture questionnaire (=2018-19/Documentation/agriculture_qx.pdf=)
+prints a full labour block in both input modules: member-by-plot family
+labour days (Q33a-e) and hired days by men, women and children with the
+wage bill (Q34-36).  Module 3A (first visit, PDF p.11) is about "the plots
+cultivated during the 2nd cropping season of 2017"; module 3B (second
+visit, p.22) about those "cultivated during the 1st cropping season of
+2018", but its labour headings on the same page say "Family labour for all
+tasks during the first season of 2017".
+
+The release does not carry that block.  Reproduced on 2026-12-21 from the
+raw files, matching GH #2143: =AGSEC3A.dta= has 6,073 rows and 37 fields;
+the hire gate =s3aq34= is answered on 6,051 and the hired days =s3aq35a/b/c=
+and wage =s3aq36= on 1,751 (positive: 1,326 / 862 / 43 days, 1,747 wages).
+=s3aq34='s own label asks about "the 2nd season of 2016" (the label error
+recorded in "Crop visits and reference cropping seasons (GH #2151)" below).
+=AGSEC3B.dta= has 6,134 rows and 33 fields, and of the whole block only
+=s3bq35b= (women's hired days): 1,728 answered, 955 positive.  No family
+labour days exist in either file, and the wave's =Data/= holds no labour
+roster (it has =AGSEC1= to =AGSEC11=, =CSEC*= and =GSEC*= only).  Whether a
+fuller release exists is GH #2143's acquisition question, open.
+
+What =plot_labor= serves for 2018-19: visit A hired days and wage only
+(=uganda.py=: "No family-labor cells; season-B labor block absent (only
+s3bq35b)"; see also "=plot_labor=: a missing use-flag is not 'No'
+(GH #1250)" above).  =s3bq35b= is held and not served, because one
+component cannot make a hired-day total.  So 2018-19 has no family source
+and no visit-B row: a 2018-19 labour total is partial by construction,
+must not be compared with a wave that has family days, and a missing
+family or visit-B cell is unobserved, not zero.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * Country plot-feature compiler refuses declared-wave read failures (GH #1287, 2026-10-28)
 
@@ -6001,6 +6096,32 @@ c2ed89b3. No later-base runtime/hash claim or inventory increment follows.
 See =.coder/ledger/1287-uganda-livestock-runtime-checkpoint.md= and
 =Uganda/1287-livestock-public-checkpoint/REPORT.md=.
 
+* 2026-12-21 -- 2010-11 livestock rosters for four households with no cover (GH #2189)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+GH #2189 reports 4 household keys and 7 served =livestock= lines in 2010-11
+that are in neither =sample()= nor =household_roster()=.  Counted on
+2026-12-21 from the raw files: the cover =GSEC1= holds 2,716 households and
+the agriculture cover =AGSEC1= 2,208, all of them in =GSEC1=.  =AGSEC6A=
+(large ruminants) has no household outside =GSEC1=; =AGSEC6B= (small
+ruminants) has 4 (40 rows) and =AGSEC6C= (poultry and other) the same 4
+(47 rows).  On those rows the head count is non-null 9 times in =AGSEC6B=
+(1 to 12 head) and 4 times in =AGSEC6C= (0 to 10).  The 4 keys are not in
+=AGSEC1=, the person roster =GSEC2=, the parcel roster =AGSEC2A=, or the
+2009-10 or 2011-12 household covers.  The 7 served lines are reported in
+GH #2189 and not re-measured (=livestock_for_wave= keeps a species row only
+where a measure is positive, then groups by =(t, i, animal)=).
+
+So these are livestock rosters released for households with no cover,
+agriculture cover or person record, in this wave or its neighbours; the
+keys are =HHID= under =format_id= on both sides, as =livestock_for_wave=
+reads them, so no mapping drops a match.  The
+library serves them.  A user joining =livestock= to =sample()= or the
+roster loses them: keep them, count them, and do not read them as
+mismatches to drop.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-10-31 -- Shocks fixed-STORAGE compiler/consumer checkpoint (GH #1287)
 
 The bounded contribution unit is independently and root-qualified accepted.
@@ -6225,6 +6346,14 @@ and =slurm_logs/isa_recovery_2026-10-29/Uganda/1287-interview-date-public-checkp
 ** 2026-11-25 -- Gregorian cover-date parsing (GH #1045)
 
 The eight existing household covers record a civil date, not a time or visit ordinal.
+
+/Qualified, 2026-12-21 (GH #2231):/ true of the day, month and year fields
+this build parses, not of the covers.  2009-10's cover also says in which
+visit the full questionnaire was given (=visit=), 2015-16's gives a response
+code for each of two visits, and 2018-19's records a start date and time
+(=s1bq02=).  See "What each household cover's date is the date of (GH #2231)"
+below.
+
 The original 24,362 records contained 24,264 complete valid dates.
 Four 2005-06 records report only a year, and seven 2010-11 records report a year and month but no day.
 Under the shared policy the former use 1 January and the latter the first of
@@ -6251,6 +6380,73 @@ The first-of-month anchors stay internal and do not yield a date, imputation, or
 The report travels in the wave parquet footer under the ordinary datetime audit, and its parser dependency is scoped to this one wave and table.
 Nothing changes in 2015-16 or the public =interview_date= producer.
 
+
+* 2026-12-21 -- What each household cover's date is the date of (GH #2231)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.
+
+=interview_date= serves, for every wave, the day, month and year on the
+household cover (=GSEC1= / =gsec1=), and nothing else from it.  The UNPS
+visits a household twice, and some households answer the full questionnaire
+(food included) only at the second visit after a roster-only first, so the
+question is which contact that date records.  The cover fields, read on
+2026-12-21 from the raw files:
+
+| wave    | date fields (label)                                        | visit evidence on the cover                                                    |
+|---------+------------------------------------------------------------+--------------------------------------------------------------------------------|
+| 2005-06 | =h1bq2a/b/c= "Day / Month / Year of interview"             | none                                                                           |
+| 2009-10 | =h1bq2a/b/c= "... of Full Administration of HH Questionnaire" | =visit=: the visit of the full questionnaire (1: 1,499; 2: 1,432; 3, Oct-Dec 2010 in one visit: 44) |
+| 2010-11 | =day/month/year= "... of interview"                        | none                                                                           |
+| 2011-12 | =day/month/year= "... when the interview was completed"    | none                                                                           |
+| 2013-14 | =day/month/year= "... when the interview was completed"    | none (=AGSEC1= has its own visit 1 and 2 dates, below)                          |
+| 2015-16 | =year/month/day= "... of interview"                        | =h1bq6a= / =h1bq7a= response code at visit 1 / 2, =h1bq6b= / =h1bq7b= reasons, =VISITOUTCME= |
+| 2018-19 | =year/month/day= "... of Interview"                        | =s1bq02= "Start Date & Time of Household Interview"; =response_status=           |
+| 2019-20 | =year/month/day= "... of Interview"                        | =response_status= only                                                         |
+
+- *2009-10* answers the question: the date is the full questionnaire's, and
+  =visit= says which visit that was (see "Crop visits: 2009-10 is the two
+  seasons of 2009 (GH #2151, U6)" below for the dates by visit).
+- *2015-16*: the response codes are per survey visit, not per attempt.
+  Visit 1 offers "Completed all of interview" or "Completed Roster & Link to
+  Agriculture only"; visit 2 "Completed all of interview" or "Completed
+  Roster UPDATE".  Of the 3,305 households, 1,542 did the roster at visit 1
+  and the full interview at visit 2, 1,152 the full interview at visit 1
+  and a roster update at visit 2, 389 report the full interview at both, and
+  117 were not interviewed at visit 1 but completed at visit 2.
+  =VISITOUTCME= is 15 "Interview Completed" on 2,775 and 17, a code with no
+  label, on 465.  =interview= ("Hh with food consumption") is 1 on all
+  3,305.  The cover's one date is not labelled with a visit, so it cannot
+  be taken as the food interview's date when one household was fully
+  interviewed at the second visit and another at the first.  (The
+  agricultural cover =AGSEC1= carries the same date on all 2,619 of the
+  2,622 shared households where both record one: "2015-16 housing: recorded
+  agriculture identity fallback (GH #1290)" above.)
+- *2018-19*: the printed household cover (=2018-19/Documentation/unps_hhq.pdf=,
+  PDF pp. 1-2) asks the type of interview (full or half), the visit type
+  (first or second) and a response code per visit; the release has none of
+  them, only =response_status= ("Completed Full Interview" on all 3,176),
+  =s1bq07b= (a reason the household could not complete the survey, recorded
+  for one household) and =s1bq02=.  Compared with the served date,
+  =s1bq02='s day is the same on 2,514 households, one day earlier on 65
+  (22 of them at 23:00, and 41 of the other 43 between 00:00 and 11:00),
+  150 to 210 days later on 421 (served date April to August 2018, =s1bq02=
+  November 2018 to February 2019), 150 to 210 days earlier on 101, and
+  otherwise scattered (75).  The same-day times cluster at 01:00 to 05:00 (1,886 of 2,514),
+  implausible as local interview hours, so the time zone of =s1bq02='s
+  clock is not known.  On about one household in six the two fields record
+  contacts half a year apart; which is the full interview is not
+  established.
+- *2013-14*: =AGSEC1='s =day_v1= / =month_v1= / =year_v1= and =_v2= date the
+  agricultural visits, and =a1bq7= is the agriculture visit 2 response code.
+  They date the agricultural contacts, not the household questionnaire;
+  keep them apart.
+
+Rule until a visit-level return exists (GH #2231's request): read
+=interview_date= as "the date on the household cover".  Only in 2009-10 is
+it documented to be the full (food) interview's.  Do not place a food recall
+by it in 2015-16 or 2018-19 without the per-visit evidence above, keep the
+agricultural visit dates separate, and keep the uncertainty where the
+release is silent.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * Uganda plot_features: qualified fixed-STORAGE compiler/consumer checkpoint
 
@@ -6308,6 +6504,15 @@ The seven Wave recipes other than 2015-16 formerly imported =uganda= by name, so
 Each now executes the declared lexical =Uganda/_/uganda.py= source, as the 2015-16 recipe already does.
 Invented local AGSEC2A and AGSEC2B inputs distinguish stale from clean source in all seven actual Wave builds, including 2013-14's =hh= and 2019-20's separate =Agric/= paths.
 Fresh Wave reads for 2005-06 and 2019-20 reuse their existing hashless script outputs with no local source payloads or Make.
+[2026-12-20, GH #1931, closed by GH #2079: no longer.  A direct Wave read now
+refuses a hashless =plot_features= wave output and rebuilds it with =make -B=;
+offline, that first rebuild fails in the child at =get_dataframe= on the
+missing AGSEC2A (named in its traceback, as #1281's crop route names
+AGSEC5A), the parent raises =CalledProcessError=, and the file is left
+intact.  An output the library launched since carries =lsms_wave_stamp= and is
+served warm without raw inputs.  Measured on 2019-20: a helper edit in
+=uganda.py= and each parcel role's sidecar md5 move the key.  Ledger
+=.coder/ledger/sweep-cache-20261220.md= section 7.4.]
 This adds no Country compiler, Sample, strict, native arithmetic or survey acceptance to the fixed-STORAGE checkpoint above.
 The parcel grain, scientific rules and source roles stay unchanged.
 
@@ -7224,6 +7429,95 @@ Measured with =harvest_kg_factors= on the trans-crop-head-1 frame: the =reported
 2015-16's seven named rows do not depend on the #829 sale-value correction above: =2015-16/_/crop_production.py= multiplies every =a5aq8= / =a5bq8= by 100, so the price per unit and the price per kilogram it is divided by carry the same factor and the implied mass is unchanged.
 Pinned only through the synthetic tests in =tests/test_gh1755_reported_kg_factor_price_screen.py=; the counts above are a measurement, not a pin.
 
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Uganda').crop_production()=, keyword on): 1,692
+rows served, all in 2009-10, +2,039,620 kg (=harvest_kg= 45.92M -> 47.94M); 1,514 on
+the state-matched rung, 178 on =t,j,u=.  Units: =Bunch (Medium)= 682 and
+=Bunch (Small)= 488 (both a median 25 kg), =Sack (unspecified)= 322 (100),
+=Bunch (Big)= 161 (33.3).  No offer is above the cap and no row is withheld; no
+other wave is served.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2144)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen,
+=lsms_library/comparable_sets.py=.  It names a served =crop_production= row
+whose =Quantity_sold= exceeds its =Quantity=.  It runs only on the pairs
+=_/comparable_sets.yml= declares comparable, and that file is not a build
+input (=.yml=).  The screen reports on Site Q's channels, beside the #1755
+price screen above: =quantity_reports()=, =SaleAboveHarvestWarning= and
+=LSMS_QUANTITY_STRICT=.  No value moves.
+
+*The idiosyncrasy.*  UNPS asks the sale on the harvest's own row.  Q7 asks
+"how much of the harvest was SOLD, in what CONDITION and in what UNIT", on
+the same AGSEC5A / 5B source row and condition slot as Q6.  The sold unit and
+state are read through the same =harvest_units= / =harvest_conditions=
+tables as =u= and =condition= ("Harvest condition on =crop_production=" and
+GH #824 above).  So equal served labels on one row are equal codes for the
+same crop, plot and visit, with no merge and no kg conversion.  The set is
+GH #2144's:
+- 2019-20, slots =slot:1= / =slot:2=;
+- equal unit and equal condition;
+- a positive sale value (Q8);
+- any crop.
+
+Two exclusions:
+- *=Others specify=* (unit 99) names no unit, so two of them are not one
+  unit.  No 2019-20 sale pair carries it.
+- *The PART follow-ups (=_11= / =_21=)* are not served (GH #647), and their
+  relation to Q6 / Q7 is open.
+
+Condition 99 (=other_condition=) reads "Not Applicable" in 2018-20 (above), so
+a 99 / 99 pair is kept as like with like.  That is an inference: the code is
+the scheme's residual slot, and no flag is on one.  Visit A is the 2018
+second season and visit B the 2019 first (GH #2151).  The 2026-12-20 Uganda
+rulings lane changes =crop_production= columns.  The screen reads only the
+columns named above, plus =harvest_status= where it is served (A6 / GH
+#2153; not at base).
+
+Measured cold at base =04325397a= on the served frame (node step =a5-m3=):
+
+| sale rows | unit unrecorded | unit mismatch | condition unrecorded | condition mismatch | judged | above | above 2x |
+|-----------+-----------------+---------------+----------------------+--------------------+--------+-------+----------|
+|     6,677 |             258 |           188 |                    1 |                453 |  5,777 |     4 |        2 |
+
+The 5,777 judged pairs are GH #2144's 2,662 + 562 + 2,091 + 462, matched row
+by row on plot, visit, slot and both quantities.  No 2019-20 sale row falls
+outside =slot:1= / =slot:2= (none is outside the set), so the =/row:= suffix
+of a repeated slot (GH #1198) does not arise.  The 4 flags are its four rows.
+GH #2144 reports all four as fully harvested.  The frame at base serves no
+harvest status to say so.  On the Uganda rulings lane's tip (=05a4b53b1=,
+which serves =harvest_status=, GH #2153, U10) with this screen on top, the
+counts are unchanged and all four offenders carry =fully_harvested= (node
+step =a5-ugl=).
+- maize, 70 against 2.5 bags of 100 kg, dried grain;
+- cassava, 340 against 16 bags of 100 kg, fresh;
+- Irish potatoes, 2.5 against 2 bags of 100 kg, fresh;
+- cassava, 150 against 120.5 bags of 120 kg, dried.
+
+A flag is not a verdict.  Two documented mechanisms can put a sale above its
+own slot's harvest without either answer being wrong:
+- the same crop, unit and condition reported in both slots, with the whole
+  sale on one;
+- a visit-A crop partly harvested, whose later harvest sits on the unread
+  PART page (GH #647).
+Other waves are not declared.  Their =production_obs= are =row:dvc:= /
+=reported:N= / =slot:N=, and GH #2144 measured 2019-20 only.
+
 * 2026-12-13 -- Reported shock dates and the answers behind a row (GH #1957)
 
 Section 16 asks whether the household experienced a shock during the recall
@@ -7609,6 +7903,186 @@ with =v= missing and drop out of any =v= grouping. Whether roster plots absent
 from the visit's plot file are served (as now), dropped with a count, or marked
 is left open: #2142 asked that they get "separate treatment".
 
+/Superseded in part, 2026-12-20 (rulings U3, Q2 (b); GH #2142, #2115):/ the
+member sum is registered (=::plot_labor::member-day-sum=, every served roster
+plot), and =_labor_persondays= is gone. Each member now goes through
+=labor_days.gate_days=: a "No" over a blank cell is the gate's 0, and a "No"
+beside a day count would be served that count (no held row does it). The 359
+all-No plots (158 in A, 201 in B; the "reported zeros" of the table above, less
+two in A and three in B that mix "No" members with unanswered ones) also carry
+=::plot_labor::gate-zero=. Served values are unchanged. See "plot_labor --
+reported days win over the hire and family gates" below.
+[2026-12-20, ruling Q6: the two and three plots carry =gate-zero= too, so all
+364 "reported zeros" (160 in A, 204 in B) do.]
+
+* plot_labor -- three out-of-sample households stay served (ruling U1, 2026-12-20)
+
+The 3 households above whose 16 visit-A roster plots have no AGSEC3A row are in
+no =sample()= wave. Ruling U1 (maintainer, 2026-12-19) keeps them served, and
+keeps the warning. Measured cold at =8e2b15a3b= in a private data root:
+- 22 family rows (16 visit A, 6 visit B), 332 person-days, all 2019-20, are
+  served with =v= missing. Each carries =::plot_labor::member-day-sum=, since
+  each is a roster sum.
+- Site I warns =NullIndexKeyWarning= on level =v= (wave 2019-20, 22 rows), and
+  =null_index_reports(country='Uganda', table='plot_labor')= holds that report.
+- Under =LSMS_READ_STRICT=1=, =Country('Uganda').plot_labor()= raises
+  =NullIndexKeyError=. That is by ruling: the strict lever stays red for this
+  table until the households get a cluster label or the ruling changes.
+- =plot_labor(market='Region')= keeps every row (177,024) and serves 766 of
+  them with =m= NA (measured at =71462cab0=). A household outside =sample()=
+  has no cluster to label it, so the 22 are among those. Any grouping on =v=
+  or =m= then drops them, because pandas' =groupby= drops a NaN key.
+
+* plot_labor -- the visit-B "worked, no days" plot stays dropped (ruling U2, 2026-12-20)
+
+The one roster member who answers "Yes, worked" with no day count (visit-B plot
+2-1 of household =66791e53847547b8be21995e63de09b5=; see the correction in the
+#2142 entry above) builds a family row with =PersonDays= NA and no =Wage=.
+Ruling U2 (maintainer, 2026-12-19) leaves it dropped by
+=Country._finalize_result='s =dropna(how='all')=. Measured cold at =8e2b15a3b=:
+the API serves 177,024 rows and =var/plot_labor.parquet= holds 177,025, and the
+one all-NA row in the parquet is that plot. The member-day-sum key is written
+only on a row with a served =PersonDays= (=labor_days.derivation_keys=), so it
+does not rescue the row: its =Derivation= is NA too. "Worked, days unknown" is
+therefore still not told apart from "nothing recorded" in the served table.
+
+The #2142 entry left =transformations.total_labor_days='s docstring for a
+follow-up; it now says that 2018-19 is hired-only and that 2019-20 family days
+come from the rosters.
+
+* plot_labor -- reported days win over the hire and family gates, and the day sum is keyed (GH #2115, #2142, 2026-12-20)
+
+Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19; Q1 (b), Q2 (b),
+Q6 and the gate-neutral key names, maintainer, 2026-12-20. Ledger:
+=.coder/ledger/labor-gate-20261220.md=.
+
+*The gates.* Until now =_labor_persondays= zeroed =PersonDays= wherever a
+gate question said "No", even beside positive day cells. Three gates:
+- the hire question (2 = No): =a3aq41= / =a3bq41= in 2009-10 and 2010-11,
+  =a3aq34= / =a3bq34= in 2011-12 to 2015-16, =s3aq34= / =s3bq34= in 2018-19
+  and 2019-20;
+- the family worker count, 2009-10 and 2010-11 only: =a3aq38= / =a3bq38=
+  ("how many household members worked on this plot during the first / second
+  season"), whose 0 is the answer No. It gates the single family day cell
+  =a3aq39= / =a3bq39=. The variables carry no value labels;
+- the 2019-20 family rosters: each member's =s3aq33= / =s3bq33= ("did this
+  member work on the plot?", 2 = No) over that member's =s3aq33_1= /
+  =s3bq33_1=.
+Now (=_gated_persondays= and =_family_roster_days=, both calling
+=labor_days.gate_days=; =_labor_persondays= is gone):
+- Reported days win. A "No" fills 0 only where every day cell it gates is
+  blank. That 0 carries =::plot_labor::gate-zero=.
+- A "No" beside a positive count is served the reported days. It carries
+  =::plot_labor::gate-overruled= (with =member-day-sum= where the days are a
+  sum), so =attrs['derivations']= counts these contradictions on every read.
+- A "No" beside recorded zeros is served 0 with no gate key: the 0 is
+  reported (=member-day-sum= where the question has several cells).
+- A 2019-20 roster plot whose 0 is summed from gate zeros alone (at least one
+  member said "No" over a blank cell, and no member has a recorded day
+  count) carries =::plot_labor::gate-zero+::plot_labor::member-day-sum=:
+  the plots whose every member said "No" (ruling Q2 (b)) and those whose
+  "No" members sit beside members with neither an answer nor days (ruling
+  Q6).
+- The hired =Wage= is still never gated, and a missing answer is still not
+  "No" (#1250).
+The keys name no source: the =source= index level says hired or family.
+They were first named =hire-gate-zero= / =hire-gate-overruled=; the
+maintainer made them gate-neutral on 2026-12-20, before any release.
+
+Counted on the raw files first:
+- Hire question: 70,025 "No" rows over the seven waves. 70,008 leave every
+  day cell blank, 4 hold recorded zeros beside blanks, and 13 hold positive
+  days (144 days), all in 2009-10 (7 visit A, 6 visit B; 10 of them also
+  record a wage).
+- Family worker count 0: 2009-10 visit A 1,214 rows (78 blank, 1,130
+  recorded 0, 6 positive with 54 days), visit B 1,024 (72 blank, 940
+  recorded 0, 12 positive with 527 days); 2010-11 visit A 635 and visit B
+  579, all blank. No plot-visit has two such rows tied at the =max=
+  reducer.
+- Rosters: 12,198 member "No" rows in visit A and 12,991 in B, every one
+  over a blank cell, and every member with no answer has a blank cell too
+  (452 in A, 359 in B); 158 plots in A and 201 in B are all-No, and 2 in A
+  and 3 in B mix "No" members with unanswered ones.
+
+Served, cold, base =04325397a= against =1002b7a5c=, in private data roots:
+- =plot_labor= keeps 177,024 rows. 31 =PersonDays= cells move from 0 to the
+  reported days, 725 days in all, every one 2009-10: 13 hired (144 days, 11
+  households) and 18 family (581 days, 8 households). Every =Wage= and every
+  other =PersonDays= is equal, dtype-strict.
+- Keys served: =gate-zero= 71,728 rows (hired 70,005; family 150 in 2009-10
+  and 1,214 in 2010-11; 359 roster plots), =gate-overruled= 31 (13 hired, 18
+  family), =member-day-sum= 62,588 (counting the 13 hired overruled rows and
+  the 359 roster plots). After ruling Q6 (cold, =04281c48d= against the same
+  base): =gate-zero= 71,733 (364 roster plots), the other two unchanged; the
+  values are as above.
+- =total_labor_days= 3,486,652 -> 3,487,377 (19 households move),
+  =total_hired_labor_days= 338,341 -> 338,485 (11),
+  =total_family_labor_days= 3,135,062 -> 3,135,643 (8).
+- The other 26 Uganda tables are frame-equal, with equal =attrs= and
+  warnings.
+
+Left as served, by ruling Q3 (a) (2026-12-20): five hired rows answer "No",
+leave every day cell blank and record a wage (2009-10 B 1, 2010-11 A 1, B 3).
+They are served 0 days, keyed =gate-zero=, with their wage.
+
+Ruling Q6 (maintainer, 2026-12-20), done: five 2019-20 roster plots also sum
+to 0 from gate zeros alone, though not every member row said "No": "No"
+members sit beside members with neither a gate answer nor days (2 plots in
+visit A, 3 in B). Ruling Q2 named the all-No plots (158 and 201), so until
+Q6 these five carried =member-day-sum= only; they now carry
+=gate-zero+member-day-sum= too. Measured cold at =04281c48d=: exactly those
+five rows change key, and no value moves.
+
+*The day sum (U3).* =::plot_labor::member-day-sum= marks every served
+=PersonDays= that sums more than one day cell of one question:
+- hired man / woman / child, every wave;
+- family 2013-14 and 2015-16 (five worker cells =a3aq33a_1= .. =e_1=);
+- the 2011-12 exchange labour (=other=, =A3AQ47= .. =49=);
+- the 2019-20 member rosters.
+A single-cell question is not a sum and is not keyed: family =a3aq39= /
+=a3bq39= in 2009-10 and 2010-11, and =a3aq32= / =a3bq32= in 2011-12. A row
+with =PersonDays= NA is never keyed (the U2 plot above stays dropped). The
+per-plot =max= reducer keys only the rows that attain the served maximum.
+
+Served keys by wave and source (cold, =04281c48d=, after ruling Q6; each row
+counted once, under its full value):
+
+| wave    | source | member-day-sum | gate-zero | gate-zero + sum | overruled | overruled + sum | no key |
+|---------+--------+----------------+-----------+-----------------+-----------+-----------------+--------|
+| 2009-10 | family |              0 |       150 |               0 |        18 |               0 | 16,227 |
+| 2009-10 | hired  |          4,080 |    12,203 |               0 |         0 |              13 |     67 |
+| 2010-11 | family |              0 |     1,214 |               0 |         0 |               0 | 13,520 |
+| 2010-11 | hired  |          3,628 |    11,068 |               0 |         0 |               0 |     18 |
+| 2011-12 | family |              0 |         0 |               0 |         0 |               0 | 13,217 |
+| 2011-12 | hired  |          2,811 |    11,190 |               0 |         0 |               0 |      0 |
+| 2011-12 | other  |          1,022 |         0 |               0 |         0 |               0 |      0 |
+| 2013-14 | family |         13,488 |         0 |               0 |         0 |               0 |      0 |
+| 2013-14 | hired  |          3,248 |    11,044 |               0 |         0 |               0 |      0 |
+| 2015-16 | family |         13,856 |         0 |               0 |         0 |               0 |      0 |
+| 2015-16 | hired  |          3,295 |    11,278 |               0 |         0 |               0 |      0 |
+| 2018-19 | hired  |          1,751 |     4,299 |               0 |         0 |               0 |      0 |
+| 2019-20 | family |         11,837 |         0 |             364 |         0 |               0 |      0 |
+| 2019-20 | hired  |          3,195 |     8,923 |               0 |         0 |               0 |      0 |
+
+(The 85 hired rows with no key are the wage-only rows of #1250, whose
+=PersonDays= is NA. The family rows with no key are single-cell answers,
+among them the 2009-10 rows that answer a worker count of 0 beside a recorded
+0: 2,070 raw rows.)
+
+=Country('Uganda').derivation_inputs(key)= returns the raw gates and day cells
+(155,667 rows, indexed =(t, i, plot_id, season)=, with a =member= column for
+the 2019-20 roster rows); every keyed served row joins. The =attrs= counts are
+the same cold, warm, in a fresh process, for each one-wave request and through
+=Feature('plot_labor')(['Uganda'])=.
+
+*Cost.* =uganda.py= imports =lsms_library.labor_days= and
+=lsms_library.derivations=, so all 28 Uganda tables and 224 wave tables re-warm
+cold, as do Tanzania's; no other country's hash moves (base against
+=1002b7a5c=: 55 tables, 386 wave tables, 2 framework-import fingerprints, 0
+build-transform fingerprints; the same against =04281c48d=). A later edit to =labor_days.py= re-warms both
+countries (a no-op in =gate_days= moved the same 55, 386 and 2). The registry
+entries and the =Derivation= declaration in =data_info.yml= move no hash.
+
 * Code helpers -- no deprecated categorical predicate (GH #2149, 2026-12-18)
 
 =_map_codes= and =_to_int_code= called =pd.api.types.is_categorical_dtype=,
@@ -7695,6 +8169,48 @@ Recorded, not resolved:
   /Superseded 2026-12-20:/ mapped by the maintainer's ruling of 2026-12-19
   (U6) from the fieldwork dates; see "Crop visits: 2009-10 is the two seasons
   of 2009 (GH #2151, U6, 2026-12-20)" at the end of this file.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2013-14/Data/AGSEC3A.dta= | =a3aq36= | 999,999 | =plot_labor.Wage= | 2013-14 | 2 |
+| =2013-14/Data/AGSEC3A.dta= | =a3aq36= | 99,999 | =plot_labor.Wage= | 2013-14 | 1 |
+| =2013-14/Data/AGSEC3A.dta= | =a3aq36= | 9,999 | =plot_labor.Wage= | 2013-14 | 4 |
+| =2011-12/Data/AGSEC3A.dta= | =a3aq36= | 9,999 | =plot_labor.Wage= | 2011-12 | 1 |
+| =2009-10/Data/AGSEC3A.dta= | =a3aq39= | 999 | =plot_labor.PersonDays= | 2009-10 | 1 |
+| =2019-20/Data/HH/gsec15c.dta= | =CEC05= | 9,999 | =nonfood_expenditures.Expenditure= | 2019-20 | 1 |
+
+- Decoded: =plot_labor.Wage= (=a3aq36=, 2013-14 and 2011-12),
+  =plot_labor.PersonDays= 999 (=a3aq39=, 2009-10) and the 2019-20 non-food
+  purchase =CEC05=.
+- NOT decoded, because the served value is a sum that reads a blank as 0, so a
+  decode would serve 0 or a smaller total rather than NA: =earnings= (=h8q45a=,
+  =h8q31a=), =enterprise_income= (GSEC12 =h12q13= / =h12q15= / =h12q16= /
+  =h12q17=), and =income= built from them.  =income= 9,998 / 99,998 and
+  =enterprise_income.profits= 9,998 are arithmetic with no source cell.
+- =food_acquired.Expenditure= 999 (=CEB07=, the purchased value at home, 2018-19
+  =GSEC15B.dta= and 2019-20 =HH/gsec15b.dta=, census ranks 216 and 217, 1 cell
+  each): decoded on the maintainer's ruling of 2026-12-21, which also approved
+  regenerating =tests/fixtures/uganda_baseline.json= (the food tables' pin).  The
+  purchase is =CEB07= + =CEB09= summed with =min_count=1=; =CEB09= is blank on both
+  rows, so the purchase =Expenditure= is NA and the row stays on its quantity (3).
+- The two =CEB07= 999s read as real values: both are item 124, unit 85, quantity
+  3, so 333 a unit, while the other households' purchases of that item and unit
+  run 350-500 (2018-19, 10th to 90th percentile, median 500, 321 rows) and
+  330-500 (2019-20, 333 rows).  By the rule the maintainer applied to Panama and
+  GhanaLSS (a 999 inside its peers' range is served as recorded) they would be
+  served.  Decoded as ruled, and flagged for confirmation.
+- NOT decoded: =nutrition= values and =shocks.Onset= are computed.
+- =tests/test_nonfood_expenditures_schema.py= pins the 2019-20 non-food total; it
+  moves by the decoded 9,999.
 
 * plot_features 2013-14 -- the HHID comment, and the leaf pin (GH #2103, 2026-12-18)
 
@@ -8356,6 +8872,378 @@ recommendation (leave it, and fix membership first) are in the ledger
 cross-country issue. So U14's effect on =household_characteristics= stands as
 described in the entry "household_roster: 2011-12 ages of 99".
 
+* earnings: a blank is not a zero (GH #2182, P3, 2026-12-21)
+
+Until now each wave script summed GSEC8's payment amounts with a plain
+=groupby().sum()=, which reads a blank as 0, so a household whose members left
+every amount blank was served =Earnings= 0 whether or not anyone had been
+asked. Ruled 2026-12-21: a reported amount wins; an all-blank household is
+served 0 only where its members answer an explicit No to the paid-employment
+screen, under the registered key =Uganda::earnings::gate-zero=; every other
+all-blank household is unknown, and its row is dropped
+(=Uganda::earnings::unrecorded-dropped=, a registered deletion). Only members
+at or above Section 8's age floor are judged (ruled 2026-12-21 on the ledger's
+Q1): a member whose screen is blank and whose GSEC2 stated age is below the
+floor was never asked, so the blank is not a non-answer; a member who
+answered, or whose age is unknown, is judged, and the household needs at least
+one explicit No. Code: =uganda.EARNINGS_SOURCES=, =GSEC2_FILES=,
+=earnings_household_rule= (with the wave's GSEC2 as =roster=),
+=earnings_for_wave=; the ages are =_stated_ages=, shared with
+=people_last7days=.
+
+The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
+salary, commission or any payment in kind ... even if it was for only one
+hour?" (1 Yes, 2 No): =h8q04= in 2009-10, =h8q4= to 2015-16, =s8q04= in
+2018-19 and 2019-20. A No alone does not keep a member out of the payment
+questions, so the gate also requires that no member was ROUTED to one, and the
+routing differs by wave:
+- main-job pay (Q31 / Q78) follows Q22 = 1, "Working for someone else for
+  pay", in every wave;
+- second-job pay (Q45 / Q80) is asked of EVERY second job in 2009-10 and
+  2010-11 (the 2010-11 form: "IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED,
+  RECORD '0' IN COL 45A & 45B"; amounts are recorded for 86-100% of every Q41
+  code), but only of Q41 = 1 from 2011-12 ("(IF 41=1)" on the 2018-19 and
+  2019-20 forms). That is why 992 members in 2009-10 and 654 in 2010-11 said
+  No to Q4 and still report a payment: their second job.
+Whether an amount was recorded is judged on the file as stored
+(=missing_codes=False=), so a code the missing-code layer decodes (the 9999s)
+never lands a household in the gate.
+
+Idiosyncrasies met on the way:
+- the Section 8 universe is "all household members 5 years and above" in
+  2009-10 to 2011-12 and "10 years and above" from 2013-14. Only 2013-14's
+  =GSEC8_1= holds the younger children, with a blank screen (2,866 of its 2,961
+  blank screens are below 10), so 1,058 of its 2013-14 households failed the
+  literal gate only because of a child below the floor. Since the Q1 ruling
+  they are served 0 under the key (gate-zero 797 -> 1,855, dropped 1,161 ->
+  103). No other wave moves: 2010-11's 11 blank children below 5 and
+  2011-12's 6 (who answered) sit in households that fail for another reason.
+- 2005-06's GSEC8 is a roster of wage JOBS reached from Section 7B col 12
+  (=h7bq12=, a 12-month screen in GSEC7B), not of people, and carries no
+  screen: its 11 all-blank households are dropped.
+- 2019-20 records a main-job amount for 278 of the 1,399 members with Q22 = 1
+  (94-100% in every other wave), so 999 of its households are now unknown
+  rather than 0. This is the manual's routing, not a lost column. The
+  interviewer manual (2019-20 Documentation, "Questions 31A - 31C" and
+  "Question 78") asks Q78 "In the last month, how much did you earn?" only
+  of employees paid other than at a set rate (=s8q77= 3 commission, 4 in
+  kind, 96 other). An employee paid a set rate (=s8q77= 1, or 2 set rate
+  plus commission) gives the rate (=s8q31a=) and its period (=s8q31c=:
+  hour, day, week, month, other) instead. The 2019-20 split:
+
+  | =s8q77=             | members | with =s8q78= | with rate =s8q31a= |
+  |---------------------+---------+--------------+--------------------|
+  | 1 or 2 (set rate)   |   1,120 |            0 |              1,120 |
+  | 3, 4 or 96 (other)  |     279 |          278 |                  0 |
+
+  The second job follows the same routing. Of the members with Q41 = 1, the
+  168 paid a set rate (=s8q79= 1 or 2) have no =s8q80=; 163 of them have a
+  rate (=s8q45b=). 2018-19 uses the same form but asked Q78 of the set-rate
+  group as well (1,057 of 1,065 have =s8q78=).
+
+  The loss is systematic, so the 2019-20 rows that remain are a selected
+  sample. 838 of the 999 dropped households have a set-rate worker with a
+  recorded rate. In 106 more, the only routed worker is a set-rate second
+  job. The remaining 55 have no routed member. Of the 2,065 served rows, the
+  1,764 gate-zero households had no member working for pay in the last 7
+  days. The 301 reported households are valued from commission, in-kind or
+  other pay, or from a second job. 51 of those 301 also have a set-rate
+  worker (67 members in all) whose pay is missing from the sum. Measured on
+  held GSEC8 (step =agwu-b0c=, 2026-12-22). Since stage 2 (next section) the
+  set-rate pay is estimated from the rate: 814 of the 999 are served and 48
+  of the 301 rise.
+- Some gate-zero households have a roster member of module age who is absent
+  from GSEC8. The gate reads the members GSEC8 holds (ruled 2026-12-21 on Q2:
+  kept). Counting only the absentees GSEC2 calls a usual or regular member
+  (=h2q7= 1-4; the rest left, died or were guests): 276 / 32 / 38 / 0 / 1 /
+  1,095 / 1 households, 2009-10 to 2019-20 (2018-19's are its members aged
+  10-15, whom the release omits). Making those households unknown (the
+  ledger's option (b)) is not built.
+
+Counts per wave (households; base = the old build, which served every one of
+them):
+
+| wave    | base  | reported | of which 0 | gate-zero (0 -> 0, keyed) | dropped (0 -> gone) |
+|---------+-------+----------+------------+---------------------------+---------------------|
+| 2005-06 | 1,467 |    1,456 |          2 |                         - |                  11 |
+| 2009-10 | 2,889 |    1,587 |        254 |                     1,168 |                 134 |
+| 2010-11 | 2,618 |    1,312 |        190 |                     1,219 |                  87 |
+| 2011-12 | 2,805 |      990 |          9 |                     1,722 |                  93 |
+| 2013-14 | 3,119 |    1,161 |         13 |                     1,855 |                 103 |
+| 2015-16 | 3,305 |    1,167 |          5 |                     2,060 |                  78 |
+| 2018-19 | 3,180 |    1,190 |         21 |                     1,953 |                  37 |
+| 2019-20 | 3,064 |      301 |          4 |                     1,764 |                 999 |
+
+Every dropped household was served 0 before; no reported value moves (the sum
+is taken in the old order, so it is the same float). =income= did not move
+then: it already dropped a household whose total was 0. The 2019-20 row is
+P3's; since stage 2 it reads reported 253, estimated 862, gate-zero 1,764,
+dropped 185, and 2019-20 =income= moves (next section). Measurements, the hash probe
+and the tests are in =.coder/ledger/sweep-agw-uganda-20261221.md=; tests in
+=tests/test_gh2182_uganda_earnings_gate.py=.
+
+* earnings stage 2: the 2019-20 set-rate employees (GH #2182, 2026-12-22)
+
+Ruled 2026-12-22 (B1-B7 of ledger =sweep-agw-uganda-followup-20261222=). In
+2019-20 an employee paid a set rate (Q22 = 1, =s8q77= 1 or 2) was asked the
+rate and its period instead of last month's earnings (previous section). That
+pay is now estimated, under =Uganda::earnings::set-rate-estimate=:
+
+| period (=s8q31c=) | last month's pay                                          |
+|-------------------+-----------------------------------------------------------|
+| 4 Month           | the rate                                                  |
+| 3 Week            | rate x Q30B                                               |
+| 2 Day             | rate x days with hours last week (Q36A-G above 0) x Q30B |
+| 1 Hour, 96 Other  | not valued                                                |
+
+Q30B (=s8q30b=, "During the last 12 months, for how many weeks per month did
+[NAME] work?", 1-4 in the file, median 4) is used as recorded (B2), not
+52/12. Also not valued: a rate not above 0, a Day rate with no hours last
+week, and a Week or Day rate whose Q30B is blank or 0. An estimate is never 0,
+and a recorded =s8q78= wins over it (no 2019-20 set-rate member has one).
+Second jobs are not estimated (B7). Code: =uganda.SET_RATE_SOURCES=,
+=derive_set_rate_earnings=, =set_rate_members=, =earnings_household_rule=;
+tests =tests/test_gh2182_uganda_earnings_set_rate.py=.
+
+Idiosyncrasies relied on:
+- Q30 / Q30B are asked of Q22 = 1 only (1,399 members in 2019-20, 1,268 in
+  2018-19), so every set-rate member has them. Q30B is in the release but not
+  on the paper form's column list.
+- The daily hour grid Q36A-G is labelled Monday ... Sunday in 2019-20 and
+  Sunday ... Saturday in 2018-19. Both are the last 7 days, so only the number
+  of days with hours is read, never a weekday. Every main-job holder has all
+  seven cells or none in 2019-20; in 2018-19 one row has 2 and one has 3.
+- =s8q31c= codes Other 96 and =s8q45c= codes Other 5 (the form prints 96).
+  Each decodes by its own labels (=uganda.PAY_PERIODS=); a code outside them
+  is refused.
+
+Members (2019-20, 1,120 set-rate): valued 1,081 (Month 630, Day 390, Week
+61); not valued 39 (Other 14, a Day rate with no hours last week 13, Hour 11,
+the monthly rate of 0 1). Large and tiny rates are valued as recorded (B3,
+B4): 3 Day rates of 100,000 UGX or more and 8 of 50,000 or more, a Day rate
+of 1, a Day rate of 500 and a Week rate of 7.
+
+Households, 2019-20:
+
+|                                       | P3    | stage 2 |
+|---------------------------------------+-------+---------|
+| reported                              |   301 |     253 |
+| estimated (reported part + estimates) |     - |     862 |
+| gate-zero                             | 1,764 |   1,764 |
+| dropped                               |   999 |     185 |
+| served                                | 2,065 |   2,879 |
+
+Of the 862, 814 were dropped before (776 with every set-rate job valued, 38
+partial), and their estimates sum to 378,186,218 UGX (median 245,500). The
+other 48 were served at their reported amount and rise by 14,182,000 UGX in
+all; the reported part of each is unchanged. The 185 still dropped are 106
+whose only routed worker is a set-rate second job (B7), 55 with no routed
+member, and 24 whose set-rate main jobs all go unvalued (Other 9, Hour 7, a
+Day rate with no hours last week 8).
+
+A sum that still omits a set-rate job is served under
+=Uganda::earnings::partial-sum= (B5): 48 households, 42 of them beside the
+estimate key and 6 reported ones (3 with a set-rate main job the estimate
+does not reach, 3 with a set-rate second job). Only the routing gap is keyed.
+An ordinary blank (Q77 = 3, 4 or 96 with Q78 left blank) is item nonresponse
+and would add 1 household. Ordinary partial sums of that kind are keyed in no
+wave: households with a reported amount and a routed job left blank number
+77 / 16 / 3 / 3 / 0 / 5 from 2009-10 to 2018-19, and 1 in 2019-20.
+
+=Derivation= on the 2,879 served 2019-20 rows: gate-zero 1,764,
+set-rate-estimate 820, partial-sum+set-rate-estimate 42, partial-sum 6, none
+247. No other wave moves: 2018-19 asked Q78 of its set-rate members, and it is
+not estimated.
+
+*Validation on 2018-19.* On the same form, 2018-19's set-rate members answered
+both the rate and Q78, so the construction is checked against Q78. Of the
+1,040 with a positive rate and a positive Q78, 1,005 are valued. Their ratio
+to Q78 has median 1.000, 78.0% are within x1.25 and 91.3% within x2, and the
+aggregate ratio is 1.41. On the Day and Week rows (368): median 0.933, 47.6%
+within x1.25 and 79.3% within x2. 563 of the 637 Month rows record Q78 equal
+to the rate, so Month validates no time construction. The aggregate's excess
+comes from 14 valued Day and Week rows whose Q78 repeats the rate (a daily
+or weekly rate entered as the month's pay). Without them the aggregate is
+0.988, or 0.964 for Day and Week alone. Households, treating 2018-19 as if it
+were routed like 2019-20: 860 affected, 835 valued, median ratio 1.000, 79.3%
+within x1.25 and 92.5% within x2.
+
+*=income= moves in 2019-20.* =_/income.py= adds =var/earnings= to
+enterprise income, so the households earnings newly serves gain an income row
+or a larger one. Measured cold (base =62ab9ce84=): 2019-20 =income= goes
+from 1,124 to 1,759 rows, measured household by household. 635 households
+are new: all are newly served in =earnings= and had no =income= row before.
+227 rise: 179 newly served in =earnings= that had an =income= row (their
+enterprise income), and the 48 raised. Nothing falls, and each household's
+=income= rises by exactly its =earnings= rise: 392,368,218 UGX in all, the
+estimates (378,186,218 + 14,182,000). Every other wave is frame-equal. =income= carries no =Derivation= column, so its rows do not show
+which part of the sum is estimated; read =earnings= for that.
+
+* labor: the recorded pay terms and last-week hours, per job (GH #2182, B1, 2026-12-22)
+
+Ruled B1 "both": beside the estimate, the terms it is built from are served
+as recorded, one row per person and job, at =(t, i, pid, job)= (=job= is
+=main= or =secondary=). =v= is joined from =sample()= at API time. Waves
+2018-19 and 2019-20, from =GSEC8= (=Data/GSEC8.dta=, =Data/HH/gsec8.dta=), by
+=uganda.labor_for_wave= (=PAY_TERMS_SOURCES=):
+
+| column        | main job                                         | 2019-20 second job |
+|---------------+--------------------------------------------------+--------------------|
+| =Earnings=      | the set rate =s8q31a=                            | =s8q45b=             |
+| =EarningsUnit=  | =s8q31c= decoded: Hour, Day, Week, Month, Other  | =s8q45c= decoded     |
+| =WeeksPerMonth= | =s8q30b= (Q30B)                                  | NA                 |
+| =HoursLastWeek= | sum of Q36A-G                                    | NA                 |
+| =DaysLastWeek=  | Q36A-G cells above 0                             | NA                 |
+| =Derivation=    | =Uganda::labor::last-week-hours= where hours are | NA                 |
+
+*Why this name and grain.* GhanaLSS =labor= is the corpus's one person-by-job
+table that serves a pay amount with its time unit (=Earnings=, =EarningsUnit=,
+GLSS Section 5 "How much money? How often?"), so the same names say the same
+thing here: an amount per unit, not a month's pay. Divergence, stated:
+GhanaLSS =labor= is the 12-month labour table and deliberately carries no
+7-day quantity (GhanaLSS CONTENTS.org, 2026-09-16). This one carries
+last-week hours because ruling B1 lists them as pay terms, under names that
+say so (=HoursLastWeek=, =DaysLastWeek=, never =HoursPerWeek=). India
+=employment= (=Cash_per_day=) is the other precedent and was not followed: it
+fixes the unit in the name. The canonical =data_info.yml= declares only the
+optional =labor= =Derivation= column; GhanaLSS =labor= is frame-equal.
+
+Rows: every main-job holder with a recorded term (a rate, a period, Q30B or an
+hour cell); the hour grid is asked of every main job, so this is the
+main-job holders, not only employees. In 2019-20 also every second job with a
+recorded rate or period. 2018-19: 6,706 main rows, 1,058 with a rate (Month
+657, Day 328, Week 46, Other 24, Hour 10), 6,705 with hours. 2019-20: 7,687
+main and 168 second-job rows, 1,283 with a rate (Month 658, Day 518, Week 74,
+Other 21, Hour 17), 7,687 with hours. =HoursLastWeek= is 0 on 511 and 842
+rows: a recorded week with no hours. The 2019-20 estimate recomputed from
+=labor= alone equals all 1,081 member estimates.
+
+Not served:
+- the 2018-19 second-job =s8q45b= / =s8q45c=. The 2018-19 form prints the
+  2019-20 set-rate question, but the release's labels read "estimated value
+  of payment received in kind" and "What period of time did the last cash
+  payment ... cover", and =s8q45b= is recorded for every =s8q79= code
+  (commission, in kind and other included), so it is not the set rate;
+- second-job hours: Q43A-G ("OTHER JOBS") pools every job but the main one.
+
+* crop_production: harvest_year, the year the harvest ENDED (GH #2230, P10, 2026-12-21)
+
+=crop_production= gains an optional =harvest_year= (=Int64=), per row and per
+condition slot, beside =harvest_month=: the calendar year the household says
+the harvest ended, read from the same record and slot as the month.
+
+| wave    | visit A                 | visit B                                     | label                                         |
+|---------+-------------------------+---------------------------------------------+-----------------------------------------------|
+| 2013-14 | =a5aq6f_1=              | =a5bq6f_1=                                  | "In what year did the harvest end?"           |
+| 2015-16 | =a5aq6f_1=              | =a5bq6f_1=                                  | the same                                      |
+| 2018-19 | =s5aq06f_1_1=           | =s5bq06f_1_1=, =s5bq06f_1_2=                | "6f_1. In what year did the harvest end? (YY)" |
+| 2019-20 | =s5aq06f_1_1=, =_1_2=   | =s5bq06f_1_1=, =s5bq06f_1_2=                | "6f1. Year harvest ended (..., condition N)"  |
+
+Idiosyncrasies:
+- These are the END-year fields. The START-year fields the visit mapping above
+  cites (=a5?q6e_1=, =s5?q06e_1_<slot>=) are a different question and are not
+  served here.
+- 2005-06, 2009-10, 2010-11 and 2011-12 record no harvest year, so every row
+  of those waves is NA. 2010-11 and 2011-12 record the month alone (#1987).
+- 2015-16's =harvest_month= is a running index (1 = January 2014, #1955),
+  masked to 1-12, so in that wave read the year on its own. Where the index is
+  1-12 the year agrees with it: index 12 (December 2014) carries 2014 on 5,534
+  of 5,587 visit-A rows.
+- 2019-20 visit A's "part harvest" slots (=s5aq06f_1_11=, =_1_21=, 94 and 3
+  records) belong to no wired slot (#647 ruling: PART stays out), so their
+  years are not read.
+- No year field carries a missing-value code. The year is served as recorded,
+  with no range mask: 12 rows hold a value that cannot be a year
+  (2013-14 B: 150, 2041, 2301; 2018-19 B: 201, 1500, 2818 x2; 2019-20 A: 24,
+  100; 2019-20 B: 201, 2819 x2), of 69,512 rows with a year, beside real
+  years far from the season (2001, 2010, 2012). Ruled 2026-12-21 (the
+  ledger's Q3): served as recorded, not masked. A consumer bounding
+  completion dates applies its own window; crop dates are served as recorded
+  (#1955).
+
+Held AGSEC5A / 5B, served cold in private roots
+(=Country('Uganda').crop_production()=, base =8034b77db= against the change):
+156,351 rows on both sides, the same index, every other column frame-equal;
+one new column. Rows with a year (modal year): 2013-14 A 8,752 of 8,759
+(2013), B 8,481 of 8,887 (2013); 2015-16 A 10,674 of 10,676 (2014), B 8,962
+of 8,963 (2015); 2018-19 A 7,138 of 7,153 (2017), B 8,472 of 8,477 (2018);
+2019-20 A 8,358 of 8,367 (2018), B 8,675 of 8,679 (2019).
+
+December-January harvests keep their order: a harvest ending in December
+carries the season's year and one ending in January mostly the next
+(2013-14 B: December 2013 on 4,309 rows, January 2014 on 588 and January 2013
+on 93; 2018-19 A: December 2017 3,443, January 2018 567; 2019-20 A: December
+2018 4,227, January 2019 713; 2019-20 B: December 2019 387, January 2020 142).
+A January in the season's own year is served as recorded. Tests:
+=tests/test_gh2230_uganda_harvest_year.py=.
+
+* people_last7days: seven-day work, person by person; the counts are members_present_last7days (GH #2183, P6, 2026-12-21)
+
+Breaking change ("switch now"). =people_last7days= served household counts of
+people present in the last 7 days (=Men=, =Women=, =Boys=, =Girls=, from
+GSEC14 / GSEC15A / GSEC15) at =(i, t)=. That name is now person-level work,
+as in the other ISA countries: one row per person the activity module holds,
+=(t, i, pid)= (served =(i, t, v, pid)=, =v= from =sample()=), with nullable
+booleans =wage_work= (Q4), =SOB_work= (Q6 runs a business OR Q8 helps unpaid
+in a household business; Malawi's IHS4 =SOB_work= reads the same pair),
+=farm_work= (Q12 the household's farm) and =working_age=. The household
+counts are =members_present_last7days=, built by the same YAML blocks and the
+same hook (renamed =uganda.members_present_last7days=); served frames
+=assert_frame_equal= to the old table with and without =market='Region'=
+(15,382 rows), and its parquet keeps the old content hash.
+
+| wave    | file         | wage / own business / unpaid help / farm     | module floor (form header)   |
+|---------+--------------+----------------------------------------------+------------------------------|
+| 2005-06 | GSEC7 (7A)   | =hh7q2= / =hh7q4= (own account or household business) / -- / =hh7q3= | 5 and older        |
+| 2009-10 | GSEC8        | =h8q04= / =h8q06= / =h8q08= / =h8q12=         | 5 years and above            |
+| 2010-11 | GSEC8        | =h8q4= / =h8q6= / =h8q8= / =h8q12=            | 5 years and above            |
+| 2011-12 | GSEC8        | the same                                     | 5 years and above            |
+| 2013-14 | GSEC8_1      | the same                                     | 10 years and above           |
+| 2015-16 | gsec8        | the same                                     | 10 years and above           |
+| 2018-19 | GSEC8        | =s8q04= / =s8q06= / =s8q08= / =s8q12=         | 10 years and above           |
+| 2019-20 | HH/gsec8     | the same                                     | 10 years and above           |
+
+Idiosyncrasies:
+- A skipped question is NA, never False; a code other than 1 Yes / 2 No is
+  refused. =SOB_work= is True if either question is Yes, False only if both
+  are No.
+- 2005-06 has no GSEC8 activity block (its GSEC8 is a roster of wage jobs, see
+  "earnings: a blank is not a zero"); Section 7A cols 2-4 ask the same three
+  activities and are complete (13,423 rows, no blank).
+- =working_age= is the GSEC2 stated age (=h2q9= in 2005-06, =h2q8= after) at
+  or above the form's floor, NA where the age is unknown. 2011-12's ages of 99
+  with no birth year are unknown (the U14 ruling, "household_roster: 2011-12
+  ages of 99"): 4 people. Against the served =household_roster= =Age= it
+  differs on 28 rows (2010-11 18, 2011-12 10), all where the stated age is
+  blank and =age_handler= derives an age from the birth date; NA here (kept,
+  ruled 2026-12-21). By ruling (2026-12-21) =working_age= means "eligible for
+  this country's module", here the form's floor (5, then 10), as Malawi's is
+  the module's own skip; Mali, Niger and Togo serve Age >= 6. It is not one
+  age across the =Feature= stack.
+- 2013-14's GSEC8_1 holds every member aged 5 and over although the form is
+  for 10 and over: 2,872 rows aged 5-9, 2,866 of them blank on all four
+  questions, served with NA flags and =working_age= False (kept, ruled
+  2026-12-21: the row says who was not asked).
+- 2018-19's GSEC8 holds only members aged 16 and over (minimum roster age 16,
+  8,723 rows for 3,180 households) though its form says 10: 3,252 roster
+  members aged 10 and over have no row (2,612 of them under 15). Ruled
+  2026-12-21: no rows for the members the release omits; a residual issue on
+  the 2018-19 release is drafted in the ledger.
+- Elsewhere roster members at or above the floor with no activity row: 2005-06
+  414, 2009-10 1,049, 2010-11 2,106, 2011-12 1,935, 2013-14 0, 2015-16 2,
+  2019-20 46. They are not served (no row, not False).
+- Hours and industry are not served yet (a follow-up issue is drafted in the
+  ledger). =SOB_work= = Q6 OR Q8 is not a registered derivation, as Malawi's
+  is not; whether such disjunctions should be is a cross-country question
+  (drafted in the ledger).
+
+Measured cold in private roots (=people_last7days()=, head): 99,592 built,
+99,578 served -- =_finalize_result='s =dropna(how='all')= drops the 14 rows
+with every answer blank and no known age (2009-10 1, 2010-11 9, 2011-12 1,
+2013-14 3). Served per wave 13,423 / 13,804 / 12,589 / 13,594 / 14,748 /
+11,504 / 8,723 / 11,193. Every served =(t, i, pid)= is in the served
+=household_roster=. Tests: =tests/test_gh2183_uganda_people_last7days.py=.
+
 * plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
 
 2018-19 =AGSEC2A= =s2aq3_1a= / =AGSEC2B= =s2aq03_1= ask whether a parcel's
@@ -8481,3 +9369,73 @@ is a second Uganda re-warm on top of #2206, or one if both land together. The
 
 Not changed: the parcels that DID change size or are new and lack an area
 (the last paragraph of the entry above) still lack one.
+
+* 2026-12-21 -- Crop sale prices in Metrology: what the sale fit leaves out (GH #2210)
+
+=Metrology.capeau_dercon_sales= (new; =docs/guide/metrology.md=, "Crop sales")
+fits prices from the sale fields of =crop_production=.  Measured cold 2026-12-21,
+every wave: 53,861 positive sales, 35,654 admitted, from 3,787 sellers.  Of the
+18,207 left out:
+- 9,702 have no =Unit_sold= and enter no fit (counted =without_unit=): 2005-06
+  6,867 (the coverage table above starts in 2009-10), 2010-11 1,643 (probably
+  mostly the =a5aq7c= defect above; not split by season here), 2018-19 414,
+  the rest a few hundred or fewer per wave.  The fit does not borrow the
+  harvest =u=.
+- 8,386 are in a unit that states no size for a crop whose sized sales state
+  both a mass and a volume (Matoke 6,134, Banana Beer 674, Sweet Bananas 585,
+  Sugarcane 240, Cassava 134, ...; 1,651 in 2009-10, 913-1,341 in each later
+  wave).  The dimension rule is the food entry point's, which names none in
+  that case, so they fit nothing, not even a price per reported unit;
+  =unit== lets a caller choose.  Here the volume side is real: those crops'
+  admitted sized sales are 24,782 by mass and 7,226 by volume, mostly
+  =Plastic Basin (15 lts)= 4,410 and =Tin (Debe) (20 lts)= 2,650 (Cassava
+  1,918 / 401, Ground Nuts 1,464 / 535, Matoke 90 / 20).  Of the eight
+  countries fitted, Nigeria is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).
+- 66 have no positive value and 53 no positive quantity.
+Nothing served changes.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension and the borrowed unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA.
+
+*This overrides, for the sale fit, the 2010-11 caution above* ("a consumer must never read
+the NA as "sold in the harvest unit""). The evidence on both sides is below; the ruling
+stands, and Q2210-2b in the ledger asks whether the borrowed sales should train or only be
+priced.
+
+Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 53,861 sales; priced
+(a native price per reported unit) 35,734 -> 52,937 (+17,411, -208); admitted 35,654 ->
+52,808. The majority rule alone adds 11,259 priced sales in 93 crop-form cells (=Matoke=
+fresh 6,487 to kg, =Banana Beer= fresh 1,202 to kg, =Sweet Bananas= fresh 826 to *litres*:
+its sized sales are 1 in kg and 3 =Tin (Debe) (20 lts)=, one of them borrowed), borrowing
+alone 8,820. Ties: 4 cells, 236 sales.  One is =Banana Beer= =unknown_condition=, where a
+recorded =Sack (100 kgs)= now ties with a borrowed =Jerrican (10 lts)=, so 208 of its
+unsized sales lose the kg price base gave them.
+
+Borrowed: 9,121 sales, 8,983 admitted.  2005-06 6,834 of the wave's 6,867 sales (the other
+33 have no harvest unit either), because its form asks the sale in no unit of its own
+(=FARM_CROP_COLMAPS=: "Unit_sold is NA, and a sold-unit consumer falls back to =u=");
+2010-11 1,605 (the season-A gap in the coverage table above); 2013-14 211, 2018-19 206,
+2009-10 170, 2015-16 70, 2011-12 24, 2019-20 1. 581 sales have no unit to borrow.
+
+The borrowed unit against prices: each borrowed sale's own price per unit over the fit's
+price for that unit with every borrowed sale kept out of training.  1,138 compare (2005-06's
+cannot: without them that wave has no fit): median ratio 0.86, 28.7% within 1.25x, 68%
+within 2x; 2010-11 alone (938) 0.80, 26.5%, 67%. In the fit under the rulings a seeded 10%
+household holdout puts 38.6% of 3,178 held-out recorded sales and 37.7% of 552 held-out
+borrowed ones within 1.25x (38.9% of 2,576 before the rulings), but there the borrowed sales
+are judged against a fit they help train.  Against a fit without them a borrowed unit prices
+worse than a recorded one, and low in 2010-11, as it would if some of those sales were in a
+smaller unit than the harvest.  The section above found =Unit_sold == u= on 96.1% of the
+rows that know both, which is the case for borrowing.
+
+The sold side (Q2138-1): =transformations.sold_kg_factors= shows the refused =KgFactor_sold=
+per row: 11, all 2015-16 and =above_max= (=Sack (100 kgs)= 5, =Sack (50 kgs)= 3, =Sack (120
+kgs)= 2, =Bunch (Big)= 1; 328 to 150,000). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.

@@ -396,11 +396,23 @@ CotedIvoire::crop_production::harvest-from-dispositions:
       basis: modelling-choice
       evidence: measured 2026-11-04 on s16c_me_CIV2018.dta
     - text: >-
-        s16dq0?a holds 9999 on 9 records with no label calling it missing, and it enters
-        the sum as recorded: 8 served rows sit at exactly 9999, 2 of them derived, and Site Q
-        names the rows.
-      basis: variable-label
-      evidence: measured 2026-11-04; value labels of s16d_me_civ2021.dta
+        a pair with a decoded operand gets no total.  s16dq02a, s16dq05a and s16dq13a = 9999
+        are decoded at the read (_/missing_codes.yml, tier B; GH #2161), on 9 records (1, 3
+        and 6 cells).  The sum of the remaining dispositions would leave out a part the
+        household reported, so ehcvm.harvest_totals refuses such a pair and counts it in
+        attrs['harvest_from_dispositions_refused'] (records_with_decoded_operand 9, refused
+        3, all on a single s16c row; that count reaches the wave parquet, not the Country
+        API).  The 3 refused would have served E2_439011 maize 1 Sac moyen, E2_996003 yam 5
+        Sac gros and E2_996008 'Autre' 8 Sac gros.  Before the decode 9999 entered the sum
+        as recorded: E2_703007 cotton and E2_1006012 rubber were served totals of exactly
+        9999, their only positive disposition; they now have none.  Derived rows 8,932 ->
+        8,930 (measured cold, base ca9424412 against the branch head).
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); value labels of s16d_me_civ2021.dta (no
+        label on 9999); CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values
+        decoded under GH #2161'
   validated_against: >-
     tests/test_civ_2021_wave.py, whose oracle reads s16c and s16d directly.  Pure-stand
     kg/ha, 2018-19 recorded against 2021-22 derived (n): cocoa 245 (912), 250 (717); rubber
@@ -511,3 +523,58 @@ CotedIvoire::sample::region-milieu-stratum-upper-region:
     derivation_inputs with this function alone.
   contents: 'CotedIvoire/_/CONTENTS.org, "2021-22 strata on the #1575 rule, and the day''s other rulings (GH #1697)"'
   since: '2026-11-12'
+
+CotedIvoire::shocks::code25-rank-inferred:
+  waves: ['2021-22']
+  columns: [HowCoped0, HowCoped1, HowCoped2]
+  rule: >-
+    s14bq05__25 ("Autre stratégie") carries the Oui/Non label set (`nonoui`)
+    where the other 25 options carry a rank (Première / Deuxième / Troisième
+    stratégie), so the file does not say where option 25 stands.  Where it
+    is Oui beside at least one ranked strategy it is served at the least
+    rank in 1 .. k+1 that no ranked strategy holds (k = the number of ranked
+    strategies), in that rank's slot (HowCoped<rank - 1>; a fourth strategy
+    has no slot), and the row carries this key.  Each ranked strategy keeps
+    its own rank's slot, as the hook always served it.  Alone, option 25 is
+    the household's only answer and is served first without the key: its
+    position is not in doubt.  15 followed-up rows choose option 25 here,
+    none of them beside another strategy, so no served row carries the key
+    today; the entry is the registered rule a release with such a row would
+    be served under (GH #1731, as Benin's, Guinea-Bissau's, Mali's, Niger's,
+    Senegal's and Togo's).
+  function: lsms_library.ehcvm:derive_coping_autre_rank
+  inputs: lsms_library.countries.CotedIvoire.2021-22._.mapping:inputs_shocks_code25_rank
+  raw_variables: [s14bq05__1, s14bq05__2, s14bq05__3, s14bq05__4, s14bq05__5,
+                  s14bq05__6, s14bq05__7, s14bq05__8, s14bq05__9, s14bq05__10,
+                  s14bq05__11, s14bq05__12, s14bq05__13, s14bq05__14,
+                  s14bq05__15, s14bq05__16, s14bq05__17, s14bq05__18,
+                  s14bq05__19, s14bq05__20, s14bq05__21, s14bq05__22,
+                  s14bq05__23, s14bq05__24, s14bq05__25, s14bq05__26]
+  assumptions:
+    - text: >-
+        option 25 was recorded yes/no, with no rank: its label set is
+        {Oui, Non} (`nonoui`) where every other option's is the three ranks
+        and Non.
+      basis: variable-label
+      evidence: >-
+        value labels of s14b_me_civ2021.dta (s14bq05__25 `nonoui`, the others
+        `strategie`); tests/test_civ_2021_wave.py::
+        test_only_column_25_of_the_coping_grid_is_not_ranked;
+        CotedIvoire/_/CONTENTS.org, "2021-22 wired", shocks.
+    - text: >-
+        an "other" strategy takes the next rank no other strategy holds: the
+        ranks are otherwise gapless, and Burkina Faso 2021-22, whose file keeps
+        option 25's raw rank, shows it filling the next one.
+      basis: derived-from-data
+      evidence: >-
+        Niger/_/CONTENTS.org and Burkina_Faso/_/CONTENTS.org, 2026-11-04
+        (GH #1556); the slot test in tests/test_gh1556_ehcvm_shocks_2021.py.
+    - text: >-
+        the inferred position is kept in HowCoped<n>, rather than option 25
+        being served in HowCopedSet only.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-11-13, "Coping-strategy implementation, GH1562": "Keep
+        slot, registered"; GH #1731 extends it to Cote d'Ivoire.
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks: the occurrence rule, and option 25 registered (GH #1958, #1731)"'
+  since: '2026-12-20'

@@ -53,7 +53,8 @@ def test_original_positions_payload_masks_and_known_max(u, refs):
                                  u.LABOR_COLMAPS['2009-10'], source_refs=refs)
     assert result.index.names == ['t', 'i', 'plot_id', 'source', 'season', 'labor_obs']
     assert result.index.is_unique
-    assert list(result.dtypes) == [pd.Float64Dtype(), pd.Float64Dtype()]
+    # GH #2115 / #2142: Derivation follows the two reported columns.
+    assert list(result.dtypes) == [pd.Float64Dtype(), pd.Float64Dtype(), pd.StringDtype()]
     known = result.loc[result.index.get_level_values('plot_id') != 'unknown_plot']
     assert set(known.index.get_level_values('labor_obs')) == {'unresolved_observation'}
     assert known.PersonDays.tolist() == [5., 7.]
@@ -66,6 +67,7 @@ def test_original_positions_payload_masks_and_known_max(u, refs):
     hired = missing.query("source == 'hired'").set_index('labor_obs')
     assert hired.loc[prefix + '2', 'PersonDays'] == 3.
     assert hired.loc[prefix + '3', 'PersonDays'] == 0.
+    assert hired.loc[prefix + '3', 'Derivation'] == '::plot_labor::gate-zero'
     assert pd.isna(hired.loc[prefix + '5', 'PersonDays'])
     assert hired.loc[prefix + '5', 'Wage'] == 0.
     assert pd.isna(hired.loc[prefix + '6', 'PersonDays'])

@@ -30,8 +30,8 @@ BARREN = '2005-06'   # barren only in the `barren_tree` copy (GH #2152)
 NATIVE_INDEX = ['t', 'i', 'plot_id', 'j', 'u', 'condition', 'season',
                 'production_obs']
 NATIVE_COLUMNS = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-                  'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor',
-                  'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
+                  'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
+                  'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
 
 
 @needs_make
@@ -106,6 +106,7 @@ def native_crop(tmp_path, monkeypatch):
             'Unit_sold': pd.array(['Kg', 'Kg', None], dtype='string'),
             'Condition_sold': pd.array(['fresh', 'fresh', None], dtype='string'),
             'harvest_month': pd.array([6, 6, None], dtype='Int64'),
+            'harvest_year': pd.array([2018, 2018, None], dtype='Int64'),
             'intercropped': pd.array([False, False, None], dtype='boolean'),
             'KgFactor': [1.0, 1.0, 1.0],
             'KgFactor_sold': pd.array([None, None, None], dtype='Float64'),
@@ -224,7 +225,14 @@ def test_alternating_requests_keep_raw_coverage_true(barren_tree, native_crop, m
     subset = country().crop_production(waves=[SUPPORTED], currency=None)
     assert len(subset) == 3 and _waves(subset) == {SUPPORTED}
     assert country().crop_production(waves=[BARREN], currency=None).empty
-    if backend == 'dvc':
+    if backend == 'dvc' and C._no_cache():
+        # Under LSMS_NO_CACHE (`make test-full`) the coverage manifest is not
+        # consulted, and the subset build rewrites var/ with its own coverage
+        # by design (AGENTS.md, GH #891 caveat; PR #2225 round-2 review).  What
+        # must stay true is the manifest: it names what the parquet was built from.
+        assert lt.read_parquet_cache_waves(var) == [SUPPORTED]
+        assert _waves(pd.read_parquet(var)) == {SUPPORTED}
+    elif backend == 'dvc':
         assert var.read_bytes() == before
         assert len(pd.read_parquet(var)) == 21
         assert lt.read_parquet_cache_waves(var) == country().waves

@@ -231,7 +231,8 @@ def test_only_nonempty_logical_table_wave_mapping_opts_in(monkeypatch, scope):
 
 @pytest.mark.parametrize("table", TABLES)
 @pytest.mark.parametrize("first_reader", ["country", "feature"])
-def test_public_cold_warm_tanzania_and_feature(invented_leaves, table, first_reader, capfd):
+def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, invented_leaves, table, first_reader,
+                                              capfd):
     log, root = invented_leaves
     assert countries(table) == ["Tanzania"]
     f = Feature(table)

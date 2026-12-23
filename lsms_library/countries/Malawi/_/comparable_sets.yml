@@ -1,0 +1,34 @@
+# Comparable sets for the report-only "sale above harvest" screen (ruling A5,
+# @ligon 2026-12-20; GH #2140).  Read at READ time by
+# lsms_library/comparable_sets.py and reported on Site Q's channels
+# (quantity_reports(), SaleAboveHarvestWarning, LSMS_QUANTITY_STRICT).  A .yml
+# here is not a build input: editing this file moves no cache hash.
+# The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)".
+sale-above-harvest:
+  - name: ihs-module-g-with-i
+    waves: ['2010-11', '2013-14', '2016-17', '2019-20']
+    units: [Kilogramme, 50 kg Bag]
+    conditions: [shelled, unshelled, shell_not_applicable]
+    crops: all
+    obs: ['reported:G:\d+']
+    exclude_obs: ['reported:G:48']
+    require_value: true
+    evidence: >-
+      GH #2140's comparison: a Module G rainy-season harvest line (ag_g13a-c)
+      against the household's Module I sale of the crop (ag_i02a-c, value
+      ag_i03 > 0).  Module I asks the sale quantity in its OWN unit and
+      condition (CONTENTS.org "the SALE has its OWN unit", GH #824, and "its
+      OWN condition too", GH #833), so a sale sits on a harvest row only where
+      one row of the crop has the sale's unit and a compatible condition, and
+      otherwise on a Farm-level row (GH #1457); GH #1457 R1 also attaches a
+      sole-row sale in another unit, which keeps its own Unit_sold and is
+      counted here as a unit mismatch.  Only Kilogramme and the 50 kg bag are
+      compared, the issue's units, and only a stated S / U / not-applicable
+      condition equal on both sides (unknown_condition is never like with
+      like).  Module P (perennials, reported:P:) asks about the last 12 months
+      and records no condition, so it is outside the set.  Code 48 is Module
+      G's Other (specify) slot, read under several texts (COWPEAS, NSEULA,
+      NKHUNGUDZU, CUCUMBER, GH #1228), so two code-48 answers need not be one
+      crop; it is excluded, as in the issue.  2024-25 is not declared: every
+      positive Module I sale that wave is a Farm-level row.

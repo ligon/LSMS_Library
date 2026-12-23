@@ -29,12 +29,13 @@ consumption:
             - pa
             - hhid
     myvars:
-        HouseholdSize: hhsize
-        TotalConsumption: cons7
-        FoodConsumption: food7
-        RealConsumptionPC: rconspc7
-        FoodPriceIndex: fpi7
-        Poor: poorpc7
+        # Source names: ethiopiarhs.consumption melts them long (GH #2212).
+        cons7: cons7
+        food7: food7
+        rconspc7: rconspc7
+        hhsize: hhsize
+        fpi7: fpi7
+        poorpc7: poorpc7
 
 # hhsize: 2009-only HH-size + male-head summary.
 hhsize:

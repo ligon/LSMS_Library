@@ -397,8 +397,9 @@ Site Q's ledger, accessor and lever, so its rows are never counted with the surv
 screen's.  It READS ``transformations._screen_reported_factors`` to say whether each
 judged factor passes the existing reported-factor rules (``accepted``) or is already
 refused by them (``rejected``), and whether the row's served kilograms come from
-``Quantity_kg`` instead; it never applies, changes or refuses a factor, and builds no
-price-implied rung (GH #1559's opt-in rung was not ruled for 0.19).
+``Quantity_kg`` instead; it never applies, changes or refuses a factor.  The opt-in
+rung of GH #1559 (``transformations.harvest_kg_factors(price_implied=True)``) serves this
+reference; this screen does not.
 
 PLOT LABOUR PERSON-DAYS (GH #1960).  ``plot_labor.PersonDays`` takes the upper
 screen.  Family, hired and other labour are separate questions on separate
@@ -445,6 +446,7 @@ __all__ = [
     "QuantityImplausibleWarning",
     "SurveyKgPriceWarning",
     "ReportedKgFactorPriceWarning",
+    "SaleAboveHarvestWarning",
     "QUANTITY_OUTLIER_K",
     "QUANTITY_MIN_CELL",
     "QUANTITY_REFERENCE_QUANTILE",
@@ -551,6 +553,10 @@ _SURVEY_KG_PRICE_COLUMN = "kg_survey"
 _REPORTED_KG_FACTOR_PRICE_SITE = "reported-kg-factor-price"
 _REPORTED_KG_FACTOR_PRICE_COLUMN = "KgFactor"
 
+#: Ruling A5 (@ligon 2026-12-20): sold above harvested on one served row, judged
+#: only on the pairs a country declares comparable (``comparable_sets.py``).
+_SALE_ABOVE_HARVEST_SITE = "sale-above-harvest"
+
 #: ``{tail: (quantile, floor)}``.  The lower tail has no floor: lifting a small
 #: reference would make the rule fire more often, not less.
 _TAILS: dict[str, tuple[float, float]] = {
@@ -585,8 +591,10 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # The crop ladder reads Quantity_kg first (GH #1436). Both harvest and
     # sale totals can be recorded or derived. Screen each on the generic
     # (t,u,j) ladder without changing its value or provenance (GH #1560).
+    # GH #2124 (ruling 2026-12-21): the field team's kilogram estimate, both
+    # tails, though no rung reads it (Ethiopia W2-W5).
     "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg",
-                        "Sale_price"),
+                        "Sale_price", "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
@@ -626,7 +634,8 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
 #: rule already names (1,965 of 5,347,847 rows would fire, 946 of them in Mali).
 _NEAR_ZERO_COLUMNS: dict[str, tuple[str, ...]] = {
     # `Quantity_sold_kg` takes the lower tail as `Quantity_kg` does (GH #1560).
-    "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg"),
+    "crop_production": ("Quantity", "Quantity_kg", "Quantity_sold_kg",
+                        "Quantity_kg_estimate"),
     "food_acquired": ("Quantity",),
     "plot_features": ("Area",),
 }
@@ -686,6 +695,15 @@ class ReportedKgFactorPriceWarning(SurveyKgPriceWarning):
     A subclass of :class:`SurveyKgPriceWarning`: the same screen, read on the
     factor the instrument wrote per unit rather than on the survey's kilogram
     total, so a filter on either parent still sees it.
+    """
+
+
+class SaleAboveHarvestWarning(QuantityImplausibleWarning):
+    """More sold than harvested on one served row, in like units (ruling A5).
+
+    A subclass, so a filter on :class:`QuantityImplausibleWarning` still sees it.
+    The pairs judged are the ones a country declares comparable in
+    ``countries/<C>/_/comparable_sets.yml``; see ``lsms_library.comparable_sets``.
     """
 
 
@@ -2010,9 +2028,11 @@ def audit_reported_kg_factor_prices(df: Any, *, country: str,
 #: The unit stays in the message because the reference IS that harvest-unit
 #: cell's.  Wording only: which rows are named, and the structured report
 #: (``u``, ``rung``, ``value``), do not depend on it.  ``Quantity_kg`` reads the
-#: same way and is left as it was.
+#: same way and is left as it was.  The field team's kilogram estimate (GH #2124)
+#: is the same kind of value in the same harvest-unit cell.
 _KG_TOTAL_ON_HARVEST_U: dict[tuple[str, str], str] = {
     ("crop_production", "Quantity_sold_kg"): "kg sold",
+    ("crop_production", "Quantity_kg_estimate"): "kg estimated",
 }
 
 
@@ -2158,6 +2178,9 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         return _format_survey_kg_price_report(report)
     if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
         return _format_reported_kg_factor_price_report(report)
+    if report.get("site") == _SALE_ABOVE_HARVEST_SITE:
+        from .comparable_sets import format_report
+        return format_report(report)
     where = f"{report['country']}/{report['table']}"
     if report.get("wave"):
         where = f"{where} {report['wave']}"
@@ -2227,10 +2250,13 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
                    "not per harvest u or per kg; disagreeing unit labels "
                    "remain unreliable, and no sentinel or source correction is inferred")
     if kg_total is not None:
+        unit_axis = ("harvest_u, not the sale's Unit_sold"
+                     if report["column"] == "Quantity_sold_kg" else "harvest_u")
         comparison = (
-            "each value is the TOTAL kilograms sold on its row, not a count of "
+            f"each value is the TOTAL kilograms {kg_total.removeprefix('kg ')} "
+            "on its row, not a count of "
             "any unit; comparable rows share the wave, the row's HARVEST unit "
-            "(harvest_u, not the sale's Unit_sold) and the crop where at least "
+            f"({unit_axis}) and the crop where at least "
             f"{report['min_cell']} such rows exist; zeros never set the scale")
     return (
         f"{where}: {report['n_implausible']:,} of {report['rows']:,} row(s) "
@@ -2277,6 +2303,7 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
     msg = _format_quantity_report(report)
     category = {_SURVEY_KG_PRICE_SITE: SurveyKgPriceWarning,
                 _REPORTED_KG_FACTOR_PRICE_SITE: ReportedKgFactorPriceWarning,
+                _SALE_ABOVE_HARVEST_SITE: SaleAboveHarvestWarning,
                 }.get(report.get("site"), QuantityImplausibleWarning)
     warnings.warn(msg, category, stacklevel=2)
 
@@ -2381,6 +2408,20 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
+    # Ruling A5: sold above harvested, on the pairs a country declares
+    # comparable.  Its own guard, as above; a refused comparable_sets.yml is a
+    # configuration error and fails the read rather than "could not run".
+    from .comparable_sets import ComparableSetError, audit_comparable_sets
+    try:
+        reports.extend(audit_comparable_sets(df, country=country, table=table))
+    except ComparableSetError:
+        raise
+    except Exception as exc:                                   # noqa: BLE001
+        warnings.warn(
+            f"{country}/{table}: sale-above-harvest screen could not run "
+            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+            f"but its sales are NOT known to stay within its harvests.",
+            SaleAboveHarvestWarning, stacklevel=2)
     for report in reports:
         _record_quantity_report(report)
     return df

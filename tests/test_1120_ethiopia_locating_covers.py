@@ -133,12 +133,15 @@ def test_w3_pp_baseline_is_not_authority(eth):
 
 
 def test_cluster_only_adds_missing_eas_and_joins_geo_by_household(eth,monkeypatch):
-    hh=pd.DataFrame({'household_id':['a','b'],'ea_id':['E','E'],
+    # An EA id begins with its Region and zone codes, two digits each; the hook
+    # serves District as that prefix and asserts it (GH #2156).
+    E,N='0401E','0401N'
+    hh=pd.DataFrame({'household_id':['a','b'],'ea_id':[E,E],
                      'saq01':[4,4],'saq02':[1,1],'saq14':[1,1],'pw_w4':[2.,3.]})
-    pp=pd.DataFrame({'household_id':['c','d','f'],'ea_id':['E','N','N'],
+    pp=pd.DataFrame({'household_id':['c','d','f'],'ea_id':[E,N,N],
                      'saq01':[4]*3,'saq02':[1]*3,'saq14':[1]*3,'pw_w4':[2.,2.,2.]})
     geo=pd.DataFrame({'household_id':['c','d'],'lat_mod':[999.,12.], 'lon_mod':[888.,13.]})
-    df=pd.DataFrame({'t':['2018-19']*2,'v':['E']*2,'i':['a','b'],
+    df=pd.DataFrame({'t':['2018-19']*2,'v':[E]*2,'i':['a','b'],
                      'Region':['Four']*2,'District':['One']*2,'Rural':['Rural']*2,
                      'Latitude':[1.,2.],'Longitude':[3.,4.]}).set_index(['t','v','i'])
     df.attrs={'selection':'observed rows'}
@@ -148,8 +151,9 @@ def test_cluster_only_adds_missing_eas_and_joins_geo_by_household(eth,monkeypatc
                 'ETH_HouseholdGeovariables_Y4.dta':geo}[name].copy(deep=True)
     monkeypatch.setattr(eth,'get_dataframe',read)
     out=eth.cluster_features(df)
-    exact(out.iloc[:2],df)
-    assert out.index.tolist()==list(df.index)+[('2018-19','N','d'),('2018-19','N','f')]
+    exact(out.iloc[:2].drop(columns='District'),df.drop(columns='District'))
+    assert out.District.tolist()==['0401']*4
+    assert out.index.tolist()==list(df.index)+[('2018-19',N,'d'),('2018-19',N,'f')]
     assert out.Latitude.tolist()[:3]==[1.,2.,12.]
     assert pd.isna(out.Latitude.iloc[3]) and pd.isna(out.Longitude.iloc[3])
 

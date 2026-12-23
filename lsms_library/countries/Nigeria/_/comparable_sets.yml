@@ -1,0 +1,43 @@
+# Comparable sets for the report-only "sale above harvest" screen (ruling A5,
+# @ligon 2026-12-20; GH #2139).  Read at READ time by
+# lsms_library/comparable_sets.py and reported on Site Q's channels
+# (quantity_reports(), SaleAboveHarvestWarning, LSMS_QUANTITY_STRICT).  A .yml
+# here is not a build input: editing this file moves no cache hash.
+# The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)".
+sale-above-harvest:
+  - name: ghs-w1-a3-unsized
+    waves: ['2011Q1']
+    units: [Kg, g, l]
+    conditions: not-recorded
+    crops: all
+    obs: all
+    require_value: false
+    evidence: >-
+      GH #2139's comparison for W1: section A3 of the post-harvest visit,
+      Q6 the harvest (sa3q6a / sa3q6b) against Q11 the main buyer's quantity
+      in its own unit (sa3q11a / sa3q11b), on one plot-crop line.  The two
+      do not share a reference period (CONTENTS.org 2026-12-18: Q6 is the
+      harvest since the post-planting visit, Q9 asks about sales since the
+      harvest with no date bound), so a sale above the harvest is a flag, not
+      an error.  The served unit labels fold sizes (nigeria._canon_unit: the
+      small, medium, big and extra-large sack become Sack/Bag, and likewise
+      baskets, basins, bunches, tubers, bundles, pick-ups, wheelbarrows and
+      jerry cans), so an equal served label is not one unit.  The set holds
+      only the labels that come from ONE raw code in this wave, on both
+      sides: kilograms (1), grams (2) and litres (3).  No condition is
+      recorded and every line is on its plot (no Farm-level rows).
+  - name: ghs-w2-a3-unsized
+    waves: ['2013Q1']
+    units: [Kg, g, l, cl, Mudu, Congo, Paint rubber, Milk cup, Cigarette cup, Tiya, Kobiowu]
+    conditions: not-recorded
+    crops: all
+    obs: all
+    require_value: false
+    evidence: >-
+      GH #2139's comparison for W2: Q6 (sa3q6a1 / sa3q6a2) against Q11
+      (sa3q11a / sa3q11b), as in W1 and with the same reference periods.  W2's
+      card has more single-size units than W1's; the sized families fold
+      under nigeria._canon_unit as in W1 (Derica's large, medium and small
+      become one label too).  The set holds only the labels that come from ONE
+      raw code in this wave, on both sides.

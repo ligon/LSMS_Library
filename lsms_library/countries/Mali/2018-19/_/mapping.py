@@ -3,6 +3,9 @@ import re
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
@@ -240,14 +243,31 @@ COPING_LABELS = {
 }
 
 
+#: s01q01's code-2 value label exactly as ``s01_me_mli2018.dta`` delivers it
+#: (GH #2168).  The file's label table is ``{1: 'Masculin', 2: 'f',
+#: -999999999: 'missing'}``: ``féminin`` cut at its first non-ASCII
+#: character, the same producer-side truncation as ``_MONTH_MAP``'s ``'f'``
+#: and ``_RELATIONSHIP_FIX`` below (GH #801), and no decoder recovers it.
+#: Matched as spelled, never case-folded or by prefix, so no other text
+#: becomes ``F``.
+_FEMALE_LABEL_AS_DELIVERED = 'f'
+
+
 def Sex(value):
     '''
-    Map numeric sex codes to canonical M/F.
-    Mali s01q01: 1=Masculin, 2=Féminin
+    Map s01q01 to canonical M/F.
+
+    Mali s01q01: 1 = Masculin, 2 = Féminin, read as the file's value labels,
+    ``Masculin`` and ``f`` (see ``_FEMALE_LABEL_AS_DELIVERED``).  Until GH
+    #2168 only ``Féminin`` was accepted, so every one of the 23,357 women and
+    girls in the file was served ``Sex`` NA and dropped out of
+    ``household_characteristics``.  The numeric codes (an unlabelled read)
+    and the full ``Féminin`` label stay accepted.  Any other value is NA,
+    silently, as in every EHCVM ``Sex`` formatter.
     '''
     if value == 1 or value == 'Masculin':
         return 'M'
-    if value == 2 or value == 'Féminin':
+    if value == 2 or value == 'Féminin' or value == _FEMALE_LABEL_AS_DELIVERED:
         return 'F'
 
 
@@ -546,3 +566,39 @@ def community_prices_s05(codes, labels):
     # No household identifier or household-ID walk belongs to this source.
     return out.set_index(['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'])[
         ['Price', 'Quantity', 'Description', 'SourceProductCode']].sort_index()
+
+
+class ClusterGpsError(Exception):
+    """A Mali cluster coordinate is not a number (GH #2083).
+
+    Subclasses ``Exception``, as ``IdWalkError``, Burkina's ``EmcSampleError``
+    and Tanzania's ``SplitOffClusterError`` do.  ``Country._market_lookup``
+    catches ``ValueError``, ``KeyError`` and ``FileNotFoundError`` and skips
+    the wave with a warning, so the ``ValueError`` this used to be served a
+    ``market=`` request every row of the wave with ``m`` NA (review of PR
+    #2205, F6).  With parallel build workers a class in a by-path
+    ``mapping.py`` does not pickle, so it reaches the parent as
+    ``errors.WaveWorkerError``, also an ``Exception`` subclass.  The held
+    files give it nothing to refuse.
+    """
+
+
+def cluster_features(df):
+    """Serve the cluster GPS as numbers at the Wave API too (GH #2083).
+
+    The coordinates are read with their value labels, so after the GH #1983
+    decode the column holds floats and NA in an ``object`` column, and
+    ``to_parquet``'s object guard writes every value as text: the first
+    ordinary read and every warm read returned strings, only
+    ``LSMS_NO_CACHE`` floats.  Casting here, before the write, gives the same
+    floats on all three reads.  A value that is not a number (an undecoded
+    label) raises ``ClusterGpsError`` rather than becoming NA.
+    """
+    df = df.copy()
+    for col in ('Latitude', 'Longitude'):
+        if col in df.columns:
+            try:
+                df[col] = pd.to_numeric(df[col], errors='raise').astype('float64')
+            except (ValueError, TypeError) as exc:
+                raise ClusterGpsError(f'Mali cluster_features {col}: not a number ({exc})') from exc
+    return df
