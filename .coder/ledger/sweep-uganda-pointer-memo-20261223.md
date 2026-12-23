@@ -289,7 +289,8 @@ Spec: `scripts-agwu/wip/mut_pm.json`.
 | the make-backend memo run, MB in §4 (`agwu-pmmake`) | `5ea76523b` | the counts come back after the parquet changes |
 | on the merge: unit tier, credentials hidden, 2 parts (`agwu-mgu0`, `agwu-mgu1`) | `6bd48275c` | **22,145 passed**, 7,070 skipped, 4 xfailed, 0 failed (11,255 + 10,890) |
 | on the merge, with credentials: the #2182 files and every `income` reader (`agwu-mgheld`) | `6bd48275c` | 910 passed, 0 failed, 0 skipped; the three #2182 files in one process, 152 passed |
-| on the merge: `make docs-check` and `api_surface_audit.py --strict` (`agwu-mgdocs`) | `6bd48275c` | docs pytest 7 passed; `mkdocs build --strict` rc 0, no warnings; the audit rc 0 (its 5 uncalled functions are not this branch's) |
+| on the merge: the two commands of `make docs-check`, run directly, and `api_surface_audit.py --strict` (`agwu-mgdocs`) | `6bd48275c` | docs pytest 7 passed; `mkdocs build --strict` rc 0, no warnings; the audit rc 0 (its 5 uncalled functions are not this branch's) |
+| merge-tree of the head against GitHub `development` and the newest branches, 40 refs in all (`agwu-mgmt`) | `30a03325d` | clean against `development` `48f00fa28`; 35 clean, 5 conflict, and all 5 also conflict with `development` itself (the same 5 as before) |
 | merge-tree against GitHub `development` and the 40 newest branches (`agwu-pmmt`) | `d0a94d702` | clean against `development` `29b828c5a`; 35 clean, 5 conflict, and all 5 also conflict with `development` itself |
 
 The gh1288 failure is in a `python income.py` subprocess under a private
@@ -407,7 +408,8 @@ link to `AGENTS.md`.
 
 ## Verification
 
-On the merge with GitHub `development` `48f00fa28` (head `6bd48275c`):
+On the merge with GitHub `development` `48f00fa28`, run at `6bd48275c`
+(later commits change only the ledger):
 
 - **Hashes**, base `48f00fa28` against the head: 0 of 575 tables, 0 of
   2,411 waves, 0 of 48 and 0 of 38 fingerprints. The control (a no-op in
@@ -417,8 +419,12 @@ On the merge with GitHub `development` `48f00fa28` (head `6bd48275c`):
 - **With credentials**: the #2182 files and every `income` reader: 910
   passed, 0 failed, 0 skipped. The three #2182 files in one process: 152
   passed.
-- **Docs**: `make docs-check` passes (7 tests; `mkdocs build --strict`
-  with no warnings), and so does `api_surface_audit.py --strict`.
+- **Docs**: the two commands of `make docs-check`, run directly, pass (7
+  tests; `mkdocs build --strict` with no warnings), and so does
+  `api_surface_audit.py --strict`.
+- **Merge-tree**: clean against `development`. Of 40 refs checked
+  (`development` and the newest branches on GitHub), 35 merge cleanly; the
+  other 5 also conflict with `development` itself.
 
 Before the merge, on the code commit `d0a94d702`:
 
