@@ -80,7 +80,7 @@ On this branch with development `aa96ade8b` merged, n0022, cold private roots, 2
 - Against development: 13 of 13 frames equal with `attrs` and warnings (Mali, Burkina Faso,
   Ethiopia; both arms cold); hashes 0 of 575 / 2,411 / 48 / 38.  A no-op statement in
   `harvest_kg_factors` moves 26 / 130 / 0 / 1, all Ethiopia's.
-- Tests: 166 pass (this branch's, `test_gh2015`, build-hash, API discoverability).  30 of 30
+- Tests: 167 pass (this branch's, `test_gh2015`, build-hash, API discoverability).  31 of 31
   mutants fail a test.
 - Merged in a scratch clone with `sweep/crop-valuation-checks-20261223` (`d0639a35d`, PR #2332):
   225 tests pass, and the report's counts are the same.
