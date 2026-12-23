@@ -13,7 +13,8 @@ A dependency that cannot be read still has its registered keys listed, at
 ``rows: None`` ("count unread"; ``rows: 0`` is "read, and none"), with a
 ``DerivationPointerWarning``, and the failure is remembered in the process
 until the dependency's country parquet is written or removed (review of PR
-#2305, F1 and F2; review of PR #2318, F-A and F-C).
+#2305, F1 and F2; review of PR #2318, F-A and F-C; review e0bf26cc, R-1, R-2
+and R-4).
 
 Tiers: synthetic (always run, no credentials) and held Uganda (credential
 gated).
@@ -398,6 +399,106 @@ def test_a_read_that_changes_the_parquet_and_fails_is_remembered(root, effect):
     fake.on_read = None
     got, said = _point(fake)
     assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+
+
+def test_a_failure_remembered_while_absent_does_not_return_when_absent_again(root):
+    """R-1, the reviewer's real-data sequence: a failure with the parquet
+    absent, remembered through the outage; ``earnings()`` builds the parquet
+    and the counts return; then ``cache clear --method earnings`` removes it.
+    The parquet is absent again, as it was when the failure was stored, but
+    the call that saw it built dropped the entry, so the next call reads."""
+    fake = _earnings_fake()
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+    fake._fail = None
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+    path = _built(root)
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 2 and said == []
+    assert not C._FAILED_DEPENDENCY_READS
+    path.unlink()
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 3 and said == []
+
+
+def test_a_rewrite_one_millisecond_later_retries(root):
+    """R-4: the whole ``mtime_ns`` counts, not whole seconds.  The same
+    bytes rewritten in place (same size, same inode) 1 ms later, the clock
+    step on ``/local``, retry the read."""
+    path = _built(root, ns=1_000_000_000)
+    fake = _earnings_fake()
+    _point(fake)
+    ino = path.stat().st_ino
+    _built(root, ns=1_001_000_000)
+    assert path.stat().st_ino == ino and path.stat().st_size == len(b'stand-in')
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 2 and 'remembered' not in said[0]
+
+
+@pytest.mark.parametrize('change', ['size', 'inode'])
+def test_a_rewrite_that_keeps_the_mtime_retries(root, change):
+    """R-2: on Lustre the mtime steps a whole second, and ``os.replace`` can
+    carry an old mtime.  A rewrite with the same mtime retries when it changes
+    the size, or the inode."""
+    path = _built(root, ns=1_000_000_000)
+    fake = _earnings_fake()
+    _point(fake)
+    before = path.stat()
+    if change == 'size':
+        path.write_bytes(b'a longer stand-in')
+    else:
+        new = path.with_name('earnings.parquet.new')
+        new.write_bytes(b'stand-in')
+        os.replace(new, path)
+    os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+    after = path.stat()
+    assert after.st_mtime_ns == before.st_mtime_ns
+    assert (after.st_size != before.st_size) if change == 'size' else (after.st_ino != before.st_ino)
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 2 and 'remembered' not in said[0]
+
+
+def test_a_parquet_that_cannot_be_stated_for_another_reason_still_reads(root):
+    """R-4: any ``OSError`` from the stat means "no state", not only
+    ``FileNotFoundError``.  Here ``var`` is a file, so the stat raises
+    ``NotADirectoryError``; the read still happens and counts."""
+    (root / 'Uganda').mkdir(parents=True)
+    (root / 'Uganda' / 'var').write_bytes(b'not a directory')
+    fake = _earnings_fake()
+    fake._fail = None
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 1 and said == []
+
+
+def test_a_key_that_raises_after_the_failed_read_keeps_the_first(root, monkeypatch):
+    """R-4: recomputing the key after a failed read is guarded.  If it
+    raises, the failure is stored under the key from before the read, the
+    pointer itself does not raise, and the repeat is remembered."""
+    real, n = C._dependency_read_key, [0]
+
+    def second_call_raises(*args):
+        n[0] += 1
+        if n[0] == 2:
+            raise RuntimeError('stat refused')
+        return real(*args)
+    monkeypatch.setattr(C, '_dependency_read_key', second_call_raises)
+    fake = _earnings_fake()
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and n[0] == 2
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+
+
+def test_the_remembered_warning_names_every_setting_that_retries(root):
+    """R-5: the warning lists what the guide lists."""
+    fake = _earnings_fake()
+    _point(fake)
+    got, said = _point(fake)
+    for setting in ('wave request', 'data root', 'config root', 'assume_cache_fresh', 'LSMS_*'):
+        assert setting in said[0], setting
 
 
 def test_a_successful_read_is_not_remembered():

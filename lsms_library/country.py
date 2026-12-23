@@ -3820,28 +3820,38 @@ class DerivationPointerWarning(UserWarning):
     """
 
 
-#: GH #2182: dependency reads that failed in this process, by
-#: :func:`_dependency_read_key`, each with the failure's class and text.  A
-#: repeat call with the same key does not try again: it warns, saying the
-#: failure is remembered, and lists the keys unread.  A different wave
+#: GH #2182: dependency reads that failed in this process.  Keyed by the
+#: request (all of :func:`_dependency_read_key` but its last element); each
+#: value is the state of the dependency's country parquet as the failed read
+#: left it, and the failure's class and text.  A repeat call with the same
+#: request and the same parquet state does not try again: it warns, saying
+#: the failure is remembered, and lists the keys unread.  A different wave
 #: request, data root, config root, ``assume_cache_fresh`` or ``LSMS_*``
-#: setting is a different key and tries, and so is a dependency whose country
-#: parquet has since been written, rebuilt or removed.  Process state, never a
-#: build input (the only reader is the pointer, which is in
+#: setting is a different request and tries.  A parquet state that differs
+#: (written, rewritten or removed since) drops the entry and tries, so a
+#: failure remembered while the parquet was absent does not come back when it
+#: is absent again (review e0bf26cc of ``f639e989c``, R-1).  Process
+#: state, never a build input (the only reader is the pointer, which is in
 #: ``_EXCLUDED_CALLABLES``).
-_FAILED_DEPENDENCY_READS: dict[tuple, str] = {}
+_FAILED_DEPENDENCY_READS: dict[tuple, tuple] = {}
 
 
 def _dependency_read_key(country, dep, waves):
     """What could change the outcome of the pointer's read of *dep*.
 
-    The last element is the ``mtime_ns`` of *dep*'s country parquet,
-    ``data_root()/<country>/var/<dep>.parquet``, or ``None`` while it is
-    absent, so a remembered failure is retried once that parquet is written,
-    rebuilt or removed (review of PR #2318, F-A).
+    All but the last element name the request.  The last is the state of
+    *dep*'s country parquet, ``data_root()/<country>/var/<dep>.parquet``:
+    ``(st_mtime_ns, st_size, st_ino)``, or ``None`` while it cannot be
+    stat'ed (absent).  The memo stores it beside a failure, and a different
+    state retries the read (review of PR #2318, F-A).  The mtime alone
+    misses a rewrite inside one step of the filesystem's clock (about 1 ms on
+    ``/local``, a whole second on Lustre) and an ``os.replace`` that keeps
+    the mtime; size and inode catch those that change either.  A rewrite in
+    place that keeps all three is not seen.
     """
     try:
-        built = (data_root() / country.name / 'var' / f'{dep}.parquet').stat().st_mtime_ns
+        st = (data_root() / country.name / 'var' / f'{dep}.parquet').stat()
+        built = (st.st_mtime_ns, st.st_size, st.st_ino)
     except OSError:
         built = None
     return (country.name, dep, None if waves is None else tuple(waves),
@@ -3875,11 +3885,14 @@ def _point_at_upstream_derivations(country, df, method_name):
     a repeat call does not pay for it again: it warns that the failure is
     remembered and lists the keys unread again.  A different wave request,
     data root, config root, ``assume_cache_fresh`` or ``LSMS_*`` setting
-    tries again, and so does the next call after the dependency's country
-    parquet is written, rebuilt or removed.  The failure is stored under the
-    key as the failed read left it, so a read that removed or wrote that
-    parquet before failing is still remembered on the repeat.  A later read
-    that succeeds without writing the parquet (a warm one) does not retry.
+    tries again, and so does the next call that finds the dependency's
+    country parquet in a different state from the one stored with the
+    failure (written, rewritten or removed since); that call drops the entry.
+    The state is stored as the failed read left it, so a read that removed or
+    wrote that parquet before failing is still remembered on the repeat.  A
+    later read that succeeds without writing the parquet (a warm one) does
+    not retry, and neither does a write and a removal that both fall between
+    two calls, since the state is then the one stored.
 
     This runs after the table's own summary and never writes over it.
     ``derivations.attach`` replaces a country's whole summary, but this step
@@ -3916,7 +3929,12 @@ def _point_at_upstream_derivations(country, df, method_name):
                 summary = summary_for_frame(pd.DataFrame(), country.name, dep)
             else:
                 key = _dependency_read_key(country, dep, waves)
-                remembered = _FAILED_DEPENDENCY_READS.get(key)
+                held = _FAILED_DEPENDENCY_READS.get(key[:-1])
+                if held is not None:
+                    if held[0] == key[-1]:
+                        remembered = held[1]
+                    else:               # the parquet changed since: try again
+                        _FAILED_DEPENDENCY_READS.pop(key[:-1], None)
                 if remembered is None:
                     upstream = getattr(country, dep)(**({} if waves is None else {'waves': waves}))
                     record = upstream.attrs.get('derivations')
@@ -3928,7 +3946,7 @@ def _point_at_upstream_derivations(country, df, method_name):
                     key = _dependency_read_key(country, dep, waves)
                 except Exception:
                     pass
-                _FAILED_DEPENDENCY_READS[key] = failure
+                _FAILED_DEPENDENCY_READS[key[:-1]] = (key[-1], failure)
         if failure is not None or remembered is not None:
             try:
                 registered = summary_for_frame(pd.DataFrame(), country.name, dep)
@@ -3938,7 +3956,8 @@ def _point_at_upstream_derivations(country, df, method_name):
             how = (f"({failure})" if failure is not None else
                    f"({remembered}; remembered from an earlier call in this process and "
                    f"not retried until the country parquet of {dep!r} is written or removed, "
-                   f"or the wave request, data root or an LSMS_* setting changes)")
+                   f"or the wave request, data root, config root, assume_cache_fresh or an "
+                   f"LSMS_* setting changes)")
             warnings.warn(DerivationPointerWarning(
                 f"{country.name}/{method_name}: could not read {dep!r} to point at "
                 f"its derivations {how}; attrs['derivations'] lists its "

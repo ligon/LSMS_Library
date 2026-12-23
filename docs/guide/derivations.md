@@ -434,21 +434,39 @@ unread. Python's default filter shows an identical warning once per location,
 so later identical warnings may be silent; `attrs` still says `None`. A
 forked child process inherits what its parent remembered. The read is tried
 again when the wave request, data root, config root, `assume_cache_fresh` or
-an `LSMS_*` setting differs, and on the first call after the dependency's
-country parquet (`<data root>/<country>/var/<dependency>.parquet`) is written
-or removed. So a later `earnings()` that builds that parquet, or
-`lsms-library cache clear` and a rebuild, brings Uganda `income()`'s counts
-back. Under `LSMS_BUILD_BACKEND=make` this holds wherever the dependency's
-build writes that parquet, as Uganda's `earnings` and `enterprise_income` do:
+an `LSMS_*` setting differs. It is also tried again on the first call that
+finds the dependency's country parquet
+(`<data root>/<country>/var/<dependency>.parquet`) in a different state
+from when the failure was remembered, that is, written, rewritten or removed
+since; that call forgets the failure. The state is the parquet's mtime, size
+and inode, or its absence. So a later `earnings()` that builds that parquet,
+or `lsms-library cache clear` and a rebuild, brings Uganda `income()`'s counts
+back. Once a call has seen that parquet built, a later `cache clear` that
+removes it again brings them back too. Under `LSMS_BUILD_BACKEND=make` this
+holds wherever the dependency's build writes that parquet, as Uganda's
+`earnings` and `enterprise_income` do:
 their Make targets call the default backend (`Uganda/_/CONTENTS.org`, GH
 #1062). A dependency that the make backend builds from its waves writes no
 country parquet, so its failure would stay remembered until the process ends;
 no country declares one today.
 
-A failure that ends without that parquet being written stays remembered for
-that request until the process ends: an outage that ends with no build of the
-dependency, or a later read of it that succeeds from a parquet already there
-(a warm read writes nothing). `None` passes through `Feature()`'s re-attach, JSON and
+A failure that ends without that parquet changing stays remembered for that
+request until the process ends:
+- an outage that ends with no build of the dependency;
+- a later read of it that succeeds from a parquet already there (a warm read
+  writes nothing);
+- a write and a removal that both fall between two calls, which leave the
+  state the one remembered;
+- a rewrite in place that keeps the mtime, size and inode. The mtime steps
+  about 1 ms on a local disk and a whole second on Lustre.
+
+The state is stored as the failed read left the parquet, so a read that
+writes or evicts it and then fails is remembered on the repeat. The price:
+if another process finishes a good build of the dependency while this read is
+failing, the failure is stored against that good parquet and stays until the
+parquet next changes.
+
+`None` passes through `Feature()`'s re-attach, JSON and
 `to_parquet`'s `attrs` round trip unchanged; code that sums `rows` must skip
 it.
 
