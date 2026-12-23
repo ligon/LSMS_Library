@@ -94,3 +94,24 @@ the sale unit, S05 quotes, survey weights and product labels.
 The impact is confined to Metrology suppliers, the research comparisons,
 documentation and tests. No change to source builders, cache policy,
 country settings, default valuations or the saved report schema.
+
+### Validation after PR 2288
+
+Apply [Q-S2-1](sweep-crop-kg-step2-20261222.md) to the joint fit in
+`_admission` and `fit_food` (§§2–4). Reuse both exclusion masks from
+`_fit_sales._provenance`. The crosswalk's `eligible` affects sale training
+only. The common `validate_non_donors` flag controls held-out checks in
+both roles. Sales retain the derivation screen alone. Four combinations
+in `test_joint_keeps_sale_training_separate_from_validation` check
+provenance against sale-only CD, the fitted count, each report's status
+and the number of check ratios. Only purchases enter the tuning scores.
+
+A sensitivity check for GH 2203 uses the two sale rows among the 49
+Niger harvest-to-date records. The flag applies to harvest quantity.
+There are 1,401 matched sales with those rows and 1,399 without them.
+Using the stable unit and constant gap recipe in `metrology_sales.py`,
+exclude sales whose `Derivation` contains
+`Niger::crop_production::harvest-to-date` and call `_predictions` again.
+On the same 60 pairs price MedAE changes from 0.11379 to 0.11376.
+Mass MedAE remains 0.14217. The main fit uses the reported sale
+quantities and retains these two rows.

@@ -45,6 +45,17 @@ KEY = "Testland::crop_production::sale-value-from-neighbours"
 #: quantity in the sale's own unit, which Unit_sold names (nothing converted);
 #: a recorded Q7 = 0 served as 0 kg beside a positive value (a report, never
 #: an observation: the fit admits only a positive quantity and value).
+#:
+#: Tanzania's r1-short-sale-kg-hundredfold (issue 2097, S2-Q7 (a); listed by
+#: ruling 2026-12-22, so its 76 sales train the fit): an own-record
+#: correction.  Round 1's short-rains sale kilograms are divided by 100 only
+#: where the household's own sale, harvest and sale value make the division
+#: fit; nothing is taken from other households.
+#:
+#: Own evidence is not the same window: Mali's tree-sale-window and Niger's
+#: dry-season-sale-window are the seller's own answers whose quantity and
+#: value may cover different periods, and they train the fit (review of
+#: #2261, finding 1; disclosed in docs/guide/metrology.md, "Crop sales").
 REVIEWED_OWN_SALE_KEYS = frozenset({
     "Benin::crop_production::hh-crop-sale-single-row",
     "Burkina_Faso::crop_production::hh-crop-sale-single-row",
@@ -75,6 +86,7 @@ REVIEWED_OWN_SALE_KEYS = frozenset({
     "Ethiopia::crop_production::birr-plus-decimal",
     "Ethiopia::crop_production::sale-quantity-in-sale-unit",
     "Ethiopia::crop_production::sect12-q7-zero-sold",
+    "Tanzania::crop_production::r1-short-sale-kg-hundredfold",
 })
 
 #: The columns the sale fit reads from a row.  A key touching any of them is
@@ -388,6 +400,91 @@ def test_a_supplied_eligible_governs(monkeypatch):
     assert fit.manifest["options"]["observations"] == 29
 
 
+# Ruling Q-S2-1 (2026-12-22), as #2016 for purchases: eligible= governs
+# training only, validate_non_donors= governs validation.
+
+def _trained_and_held():
+    """Two flagged sales: d can train, h's household is held out."""
+    df = _crop(extra=[_row("d", "Maize", "Sac", sold=1.0, unit_sold="Sac",
+                           value=50000.0, derivation=KEY),
+                      _row("h", "Maize", "Sac", sold=1.0, unit_sold="Sac",
+                           value=7000.0, derivation=KEY)])
+    return df, _flag(df, "h")
+
+
+def _evaluation(fit, i):
+    return fit.measurements(SALE[0], role=SALE[1]).xs(i, level="i").evaluation.item()
+
+
+DEFAULT_RECORD_KEYS = {"rule", "classes", "sale_classes", "applied", "sales_by_key",
+                       "nondonor", "nondonor_by_key", "unclassified_by_key",
+                       "excluded_from_eligible", "excluded_from_validation"}
+
+
+def test_the_default_record_is_the_one_before_the_split(monkeypatch):
+    """A default call keeps its manifest, and so its fit ID."""
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    fit = _fit(df, holdout=held)
+    prov = fit.manifest["options"]["provenance"]
+    assert set(prov) == DEFAULT_RECORD_KEYS
+    assert (prov["applied"], prov["excluded_from_eligible"],
+            prov["excluded_from_validation"]) == (True, 1, 1)
+    assert fit.manifest["options"]["observations"] == 28
+    assert (_evaluation(fit, "d"), _evaluation(fit, "h")) == ("unknown", "unknown")
+
+
+def test_eligible_governs_training_only(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    fit = _fit(df, holdout=held, eligible=pd.Series(True, index=df.index))
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["applied"] is False
+    assert prov["admitted_by_eligible"] == 1 and prov["excluded_from_validation"] == 1
+    assert "validation_targets" not in prov and "excluded_from_eligible" not in prov
+    assert fit.manifest["options"]["observations"] == 29        # d trains
+    assert _evaluation(fit, "d") == "in_fit"
+    assert _evaluation(fit, "h") == "unknown"                    # h is not checked
+    assert fit.measurements(SALE[0], role=SALE[1]).check_ratio.notna().sum() == 0
+
+
+def test_validate_non_donors_admits_them_as_validation_targets_only(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    fit = _fit(df, holdout=held, validate_non_donors=True)
+    prov = fit.manifest["options"]["provenance"]
+    assert prov["applied"] is True
+    assert prov["excluded_from_eligible"] == 1 and prov["validation_targets"] == 1
+    assert "excluded_from_validation" not in prov
+    assert fit.manifest["options"]["observations"] == 28        # training keeps the rule
+    pd.testing.assert_frame_equal(_catalogue(fit), _catalogue(_fit(df, holdout=held)))
+    assert _evaluation(fit, "d") == "unknown"
+    h = fit.measurements(SALE[0], role=SALE[1]).xs("h", level="i")
+    assert h.evaluation.item() == "held_out" and h.check_status.item() == "compared"
+    assert h.check_ratio.item() == pytest.approx(7000.0 / h.native_price.item())
+
+
+def test_both_switches_fit_and_check_as_without_the_keys(monkeypatch):
+    monkeypatch.setitem(T.PURCHASE_GAP_DONOR_CLASSES, KEY, "estimated-from-others")
+    df, held = _trained_and_held()
+    both = _fit(df, holdout=held, eligible=pd.Series(True, index=df.index),
+                validate_non_donors=True)
+    plain = _fit(df.assign(Derivation=pd.NA).astype({"Derivation": "string"}), holdout=held)
+    assert "provenance" not in plain.manifest["options"]
+    assert both.manifest["options"]["observations"] == plain.manifest["options"]["observations"] == 29
+    pd.testing.assert_frame_equal(_catalogue(both), _catalogue(plain))
+    a = both.measurements(SALE[0], role=SALE[1])
+    b = plain.measurements(SALE[0], role=SALE[1])
+    pd.testing.assert_series_equal(a.evaluation, b.evaluation)
+    pd.testing.assert_series_equal(a.check_ratio, b.check_ratio)
+
+
+@pytest.mark.parametrize("value", [1, "yes", None, np.bool_(True)])
+def test_validate_non_donors_must_be_a_bool(value):
+    with pytest.raises(TypeError, match="validate_non_donors"):
+        _fit(_crop(), validate_non_donors=value)
+
+
 def test_every_registered_crop_sale_key_is_reviewed():
     """No crop_production key touching a sale column estimates a sale from
     other households today (reviewed 2026-12-21: each attaches, windows, sums,
@@ -544,6 +641,27 @@ def test_an_exact_tie_converts_to_neither_dimension_and_is_counted():
     m3 = fit3.measurements(SALE[0], role=SALE[1])
     assert set(m3[m3.native_unit.eq("Bunch")].unit) == {"kg"}
     assert fit3.manifest["options"]["dimension_ties"] == {"cells": 0, "sales": 0}
+
+
+def test_a_held_out_household_casts_no_vote_on_the_dimension():
+    """The majority is counted over the ADMITTED sized sales (review of #2261,
+    finding 4).  Six Kg sales and two 20-litre tins send the sacks to kg; hold
+    out every Kg seller and only the tins vote, so the sacks go to litres.  A
+    held-out sale must not choose the dimension of the cell it is checked
+    against."""
+    df = _crop(extra=_tins(2))
+    assert set(_fit(df).measurements(SALE[0], role=SALE[1])
+               .loc[lambda m: m.native_unit.eq("Sac")].unit) == {"kg"}
+    kg_sellers = pd.Series(df.index.get_level_values("i").str.fullmatch(r"k\d"),
+                           index=df.index)
+    assert kg_sellers.sum() == 6
+    fit = _fit(df, holdout=kg_sellers)
+    m = fit.measurements(SALE[0], role=SALE[1])
+    assert set(m[m.native_unit.eq("kg")].evaluation) == {"held_out"}   # the six Kg sales
+    sac = m[m.native_unit.eq("Sac")]
+    assert set(sac.unit) == {"L"} and set(sac.evaluation) == {"in_fit"}
+    assert set(m[m.native_unit.eq("Tin (20 lts)")].unit) == {"L"}
+    assert fit.manifest["options"]["dimension_ties"] == {"cells": 0, "sales": 0}
 
 
 def test_the_food_entry_point_keeps_the_unique_rule():

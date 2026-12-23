@@ -390,7 +390,8 @@ def test_flag_on_unsold_harvest_withholds_all_roles(custom):
 
 
 @pytest.mark.parametrize("override", [False, True])
-def test_joint_uses_the_crop_donor_rule_independently_of_purchase_controls(override):
+@pytest.mark.parametrize("validate", [False, True])
+def test_joint_keeps_sale_training_separate_from_validation(override, validate):
     food = _food([("A", "I", "a", "kg", 10.), ("A", "I", "b", "kg", 12.)])
     sales = _sales([("A", "I", "c", "kg", 5.), ("A", "I", "d", "kg", 500.),
                     ("A", "I", "e", "kg", 250.)])
@@ -400,13 +401,15 @@ def test_joint_uses_the_crop_donor_rule_independently_of_purchase_controls(overr
     if override:
         mapping["eligible"] = True
     fit = _joint(food, sales, "constant", mapping=mapping,
-                 eligible=pd.Series(True, index=food.index), validate_non_donors=True)
+                 eligible=pd.Series(True, index=food.index), validate_non_donors=validate)
     separate = Metrology.capeau_dercon_sales(sales, country="X", currency="C",
                                               holdout=mapping.holdout,
-                                              eligible=mapping.get("eligible"))
+                                              eligible=mapping.get("eligible"),
+                                              validate_non_donors=validate)
     role = fit.measurements("crop_production", role="sale")
-    assert role.evaluation.tolist() == (["in_fit", "in_fit", "held_out"] if override
-                                         else ["in_fit", "unknown", "unknown"])
+    assert role.evaluation.tolist() == [
+        "in_fit", "in_fit" if override else "unknown", "held_out" if validate else "unknown"]
+    assert role.check_ratio.notna().sum() == int(validate)
     assert _choice(fit)["sales"] == (2 if override else 1)
     assert fit.manifest["options"]["sale_reports"]["provenance"] == (
         separate.manifest["options"]["provenance"])

@@ -102,6 +102,8 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
         's16bq03a': [1.25] * n, 's16bq03b': [2] * n,
         's16bq05': [2] * n, 's16bq07a': [np.nan] * n, 's16bq07b': [np.nan] * n,
         's16bq08': [2] * n, 's16bq09a': [np.nan] * n, 's16bq09b': [np.nan] * n,
+        # Niger's EHCVM scripts read the amount paid too (GH #2214, ruling U11).
+        's16bq09c': [np.nan] * n,
     })
     labelled = numeric.copy()
     labelled['s16bq01'] = labelled['s16bq01'].map(case['labels'])

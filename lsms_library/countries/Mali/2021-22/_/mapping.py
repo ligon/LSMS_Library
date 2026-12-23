@@ -383,3 +383,69 @@ def crop_disposition(df):
             sold_kg=kg.to_numpy(),
             sold_derivation=_crop_disposition.keyed(kg.notna(), KEY_DISPOSITION_SOLD_KG))
         return _crop_disposition.assemble(keys, answers, ['t', 'i', 'crop', 'use'])
+
+
+# GH #2211 stage 1, ruling Q10 (d) (2026-12-22): farm_participation on the
+# YAML path.  data_info.yml stacks the cover (s00) and the s16a parcel roster;
+# `_fp_file` says which file each row came from.  Imported as a module so no
+# builder name becomes a formatting function of this wave.
+import lsms_library.farm_participation as _fp  # noqa: E402
+
+_FP_WAVE = '2021-22'
+_FP_S16A = 's16a_me_mli2021'
+_FP_FILES = {'cover': 's00q08', 'screen': 's16aq00'}
+
+
+def _fp_cover_row(value):
+    '''farm_participation: the row was read from the cover, s00.'''
+    return 'cover'
+
+
+def _fp_screen_row(value):
+    '''farm_participation: the row was read from the s16a parcel roster.'''
+    return 'screen'
+
+
+def farm_participation(df):
+    """One row per interviewed household and screen question (GH #2211).
+
+    The cover's interviewed households (``s00q08`` 1 or 2, 'Rempli') are the
+    spine; 16A.00 (``s16aq00``) answers crops / campaign / plot-roster for the
+    households of s16a.  A row whose file cannot be placed, or whose own
+    file's column is blank where the file always records it, is refused: under
+    a file list a mis-named column arrives NaN rather than raising, so these
+    checks stand in for the ``KeyError`` a single-file read would give.
+    Same rows as the wave script withdrawn at b08d6f0ee (d77c649fb).
+    """
+    from lsms_library.paths import countries_root
+    rows = df.reset_index()
+    source = rows.pop('_fp_file')
+    unplaced = ~source.isin(list(_FP_FILES))
+    if unplaced.any():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: {int(unplaced.sum())} rows '
+                         f'from no known file ({sorted(source[unplaced].astype(str).unique())})')
+    if not rows['t'].eq(_FP_WAVE).all():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: a row of another wave')
+    parts = {name: rows.loc[source.eq(name)] for name in _FP_FILES}
+    for name, part in parts.items():
+        if part.empty:
+            raise ValueError(f'Mali {_FP_WAVE} farm_participation: no {name} rows')
+        for other, var in _FP_FILES.items():
+            if other != name and part[var].notna().any():
+                raise ValueError(f'Mali {_FP_WAVE} farm_participation: {var} on a {name} row')
+    cover, screen = parts['cover'], parts['screen']
+    if cover['s00q08'].isna().any():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: s00q08 blank on '
+                         f'{int(cover["s00q08"].isna().sum())} cover rows')
+    if screen['s16aq00'].isna().all():
+        raise ValueError(f'Mali {_FP_WAVE} farm_participation: s16aq00 blank on every s16a row')
+    done = cover['s00q08'].isin({1, 2})
+    country = countries_root() / 'Mali'
+    screens = {_FP_S16A: _fp.read_screen(
+        _FP_S16A, country / _FP_WAVE / 'Data' / f'{_FP_S16A}.dta',
+        frame=screen, ids=screen['i'], columns=['s16aq00'])}
+    questions = [_fp.Question('crops', 'campaign', 'plot-roster',
+                              (_fp.Source(_FP_S16A, 's16aq00', season='2021/22'),))]
+    out, counts = _fp.build(_FP_WAVE, cover.loc[done, 'i'], screens, questions)
+    _fp.check_spine(_FP_WAVE, counts, int((~done).sum()), _fp.load_spine(country))
+    return out

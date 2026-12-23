@@ -30,16 +30,22 @@ answer uses that same own-wave fold in ``Condition_sold`` and remains literal in
 GH #1963 adds estimated kilograms on unit code 3, using the 2014 EMC crop
 medians for the harvest and the sale independently. This wave records no
 kilograms for either role. Its s16cq16c remains the sold state.
+
+GH #2203: a line answering s16cq10 ("finished?") Non with a recorded s16cq12a is a
+harvest so far, not the season's, and carries
+``Burkina_Faso::crop_production::harvest-to-date`` (the #1437 key 2014 and 2021-22
+already carry), through ``ehcvm.stamp_harvest_to_date``.  The value is unchanged.
 """
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
-from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels
+from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels, stamp_harvest_to_date
 
 from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
                                        get_categorical_mapping)
 from burkina_faso import add_emc_plate_kg, check_plate_codes, ehcvm_i
+from mapping import KEY_HARVEST_TO_DATE
 
 
 def _crop_maps():
@@ -128,7 +134,8 @@ def _finish_crop_production(df, t):
     df = df[df['crop'].notna()]
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'Quantity',
             'Quantity_sold', 'Value_sold', 'Unit_sold', 'harvest_month',
-            'intercropped', 'condition_native', 'Condition_sold', 'condition_sold_native']
+            'intercropped', 'condition_native', 'Condition_sold', 'condition_sold_native',
+            'finished']
     df = df[[c for c in keep if c in df.columns]]
     df['condition'] = df['condition'].astype('string')
     df['condition_native'] = df['condition_native'].astype('string')
@@ -154,6 +161,13 @@ plot = field.astype(str) + '_' + parcel.astype(str)
 # intercrop: s16cq07 'Association de cultures' -> True, 'Pure' -> False
 intercropped = src['s16cq07'].map({'Association de cultures': True, 'Pure': False})
 
+# GH #2203: s16cq10 is this wave's "finished?" gate (2021-22 asks it at s16cq11).  Read
+# by label, as 2021-22 and Mali read theirs, bound here to code 2.
+finished = src['s16cq10'].astype('string').str.strip()
+assert (finished.eq('Non').fillna(False).to_numpy(dtype=bool)
+        == pd.to_numeric(src_codes['s16cq10'], errors='coerce').eq(2).to_numpy(dtype=bool)).all(), \
+    'crop_production 2018-19: s16cq10 Non is not code 2'
+
 df = pd.DataFrame({
     'i':             hh.values,
     'plot_id':          plot.values,
@@ -173,11 +187,15 @@ df = pd.DataFrame({
     'Condition_sold': _crop_sold_conditions(src_codes['s16cq16c']).values,
     'condition_sold_native': _crop_condition_labels(src['s16cq16c']).values,
     'intercropped':  intercropped.values,
+    'finished':      finished.values,
 })
 
 check_plate_codes(src_codes['s16cq12b'], df['u'])
 check_plate_codes(src_codes['s16cq16b'], df['Unit_sold'])
 df = add_emc_plate_kg(_finish_crop_production(df, '2018-19'))
+# After the tail and the plate kilograms, so the key rides on served rows and joins
+# whatever the row already carries (derivations.MULTI_SEP, sorted).
+df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE).drop(columns='finished')
 
 assert len(df) > 0, 'crop_production 2018-19 produced no rows'
 to_parquet(df, 'crop_production.parquet')

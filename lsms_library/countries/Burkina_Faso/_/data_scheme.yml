@@ -7,8 +7,8 @@ Independent Wave Leaves:
   crop_production:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
-      '2018-19': 9794f7855636c9f6babd4fd827db775f765d6db92dc26518a27874b29499575c
-      '2021-22': 94c0763d6cb08c6dc2aa0af774717b869e66077623c4b196c9c2322203ccf674
+      '2018-19': 49f5d944b38aa46e19e769abac6a8dffd9874a013eeb883be61d888a4efa7a2d
+      '2021-22': 2ca79249b4f4655d724302912ba626f9765fa0af047558ee27cc82b16aafae92
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
     make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"
@@ -515,6 +515,29 @@ Data Scheme:
       optional: true
     materialize: make
 
+  farm_participation:
+    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household and screen question.  2021-22 only, and only
+    # 16A.00 (crops / campaign / plot-roster), from the Panel and
+    # Cross_Section s16a parcel rosters; 17.00 is not released (ruling 11)
+    # and 18.01 has no s18q01 in the cross-section and is blank on every
+    # panel household.  2018-19 is stage 2.  Shared builder
+    # lsms_library/farm_participation.py; reviewed spine counts
+    # _/farm_participation_spine.json.  `v` is joined from sample().
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+    materialize: make
   livestock:
     # Item-level livestock roster (GAP 4; EHCVM parity loop 2026-06-15,
     # cloned self-contained from Niger).  One row per REPORTED (household,
@@ -564,7 +587,8 @@ Data Scheme:
     # 2026-06-15, cloned self-contained from Niger).  One row per
     # individual with the REPORTED last-7-days labor participation (this is
     # the (t, i, pid) per-individual feature, NOT Uganda's legacy HH-level
-    # count).  GRAIN (t, i, pid): pid = s01q00a (matches household_roster);
+    # count).  GRAIN (t, i, pid): pid = the roster's (grappe, menage,
+    # s01q00a) composite, by its own formatter (GH #2285);
     # i via burkina_faso.ehcvm_i (100% reconcile); v auto-joins from
     # sample().  COLUMNS: farm_work / SOB_work / wage_work (s04q06/07/08
     # 1=Oui/2=Non -> bool) and working_age (roster Age >= 6, Age from
