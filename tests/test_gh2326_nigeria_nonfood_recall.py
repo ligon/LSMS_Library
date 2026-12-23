@@ -84,7 +84,9 @@ def nigeria():
 @pytest.mark.requires_s3
 def test_country_serves_the_instruments_window(nigeria):
     assert list(nigeria.columns) == ['Expenditure', 'RecallWindow']
-    assert nigeria.index.is_unique
+    # Counts, not frames: pytest prints the operands of a failed assert.
+    repeated = int(nigeria.index.duplicated().sum())
+    assert repeated == 0
     _check(nigeria, sorted(INSTRUMENT))
 
 
@@ -92,10 +94,11 @@ def test_country_serves_the_instruments_window(nigeria):
 def test_no_row_is_lost_for_an_unknown_window(nigeria):
     """The rows of an unknown window keep their amounts."""
     unknown = nigeria[nigeria['RecallWindow'].isna()]
-    assert unknown['Expenditure'].notna().all() and (unknown['Expenditure'] > 0).all()
-    totals = unknown.groupby(level='t')['Expenditure'].sum()
-    assert totals.round().to_dict() == {'2013Q1': 63_441_686 + 42_769_950,
-                                        '2018Q3': 148_390_420}
+    not_positive = int((~(unknown['Expenditure'] > 0).fillna(False)).sum())
+    assert not_positive == 0
+    totals = unknown.groupby(level='t')['Expenditure'].sum().round().to_dict()
+    assert totals == {'2013Q1': 63_441_686 + 42_769_950,
+                      '2018Q3': 148_390_420}
 
 
 @pytest.mark.requires_s3

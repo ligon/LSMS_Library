@@ -4584,12 +4584,12 @@ question asked, and are not used.
   down, that the periods are "PAST 7 DAYS, PAST 30 DAYS, and PAST 6 MONTHS".
   The questionnaire (page 37), the variable labels of =s8q5= and =s8q6=, and
   the World Bank's own consumption script (=3557/download/351063=, which scales
-  =s8q6= by 12/6) all say 6 months.
+  =s8q6= by 12/6) all say 6 months.  The W4 basic information document (page 59)
+  gives the non-food periods as 7 days, the last month and the last year.
 - *2013Q1, items 401-430 and 501-517*: 24,055 and 1,353 rows, together 47% of
   the round's rows and 74% of its reported spending.  The questionnaire (page
   70), the manual and the file labels say 6 and 12 months.  The released labels
-  of the filter questions =s11cq5= and =s11dq7= say "SINCE THE LAST INTERVIEW",
-  that is, since the post-planting visit.
+  of the filter questions =s11cq5= and =s11dq7= say "SINCE THE LAST INTERVIEW".
 
 (The spending shares are of raw reported amounts, whose windows differ.)
 Settling either is a maintainer's decision: one entry in that wave script's
