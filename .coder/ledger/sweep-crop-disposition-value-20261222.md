@@ -1364,7 +1364,280 @@ the 16 W5 cells.  W3's 3 cells were not examined.
   xfailed.  `api_surface_audit --kwargs --strict` rc 0, `gen_data_method_docs.py --check`
   rc 0.
 
+## §11 Review of PR #2287 (REQUEST_CHANGES) and next session's build (2026-12-22, pause point)
+
+PR #2287 was opened at `d3d5e3cf4`.  Review `889c06b8` returned REQUEST_CHANGES for exactly
+that SHA, against base `dec18ef52`.  Its full text is at
+`/global/scratch/users/ligon/sucoder-dispatch/889c06b8c0cb444982d3177de0e7a8f1/evidence/review.md`,
+with scripts and logs beside it.  Both blocking findings are Ethiopia only.  The reviewer
+rebuilt the ladder from the rulings and ran it over every use:
+- Mali and Burkina: 0 differences.
+- Ethiopia: 4 values and 2 kilograms differ, all from the reviewer's own Site Q screen.
+- Price-implied counts, catch-all effects, shipped factors, gross output, the W5 grain
+  explanation, Site Q, the merge, hashes and the lane's three choices all check out.
+
+**Nothing below is built yet.  This session stopped here by instruction; the list is the
+next session's build, in order.**
+
+### B1 (blocking): select Ethiopia's section 12 donors by derivation key, not by prefix
+
+The defect:
+- `EXTRA_SALE_DONORS['Ethiopia']` (`crop_valuation.py:165`) picks section 12 sales by the
+  `production_obs` prefix `reported:s12:`.
+- `crop_production` serves a section 12 sale on two kinds of row:
+  - its own Farm-level row, `reported:s12:<holder>:<crop>`, when section 9 has no line or
+    several for the holder and crop;
+  - the section 9 harvest row, `reported:crop_code:<n>`, when there is exactly one line
+    (`_attach_sect12_sales`, `ethiopia.py:2634`, class 7).
+- Both kinds carry `Ethiopia::crop_production::sect12-sale-period`.  The prefix sees only
+  the first.
+
+Priced section 12 sales (reviewer's counts):
+
+| | W1 | W2 | W3 |
+|---|---|---|---|
+| read as donors | 1,780 | 1,047 | 1,205 |
+| missed | 160 | 1,547 | 1,403 |
+| all | 1,940 | 2,594 | 2,608 |
+
+None of the 3,110 missed sales is among `crop_disposition`'s own sold rows.  Example:
+household 03010800701005, 2013-14, Coffee, 31 Kg for 2,800 Birr, on
+`reported:crop_code:72`.
+
+Build:
+1. Select the donors on the key `Ethiopia::crop_production::sect12-sale-period`.  Match it
+   as one member of a `MULTI_SEP`-joined `Derivation` (`+`), never by string equality,
+   since these rows also carry window keys.
+   - Keep the wave restriction to W1-W3.
+   - Do NOT add a `reported:crop_code:` prefix instead: those rows also carry section 11
+     sales, which `crop_disposition` already serves as its own sold rows, so they would be
+     counted twice.
+   - `ethiopia.py`'s SALES GRAIN CAVEAT says section 12 "on a §9 row only fills
+     Quantity_sold / Value_sold that §11 left empty, and stamps those rows
+     sect12-sale-period".  So a §9 row with the key holds a section 12 sale only.  Confirm
+     on the data that no keyed row also holds a section 11 sale; an assert in the selector
+     will hold it.
+   - Check what the 805 W1 sale lines moved to their field row (R31 (iv)) carry, and
+     whether they are among the 160 W1 rows missed.
+2. Rename the record field `production_obs_prefix` (or replace it with a `derivation_key`)
+   so the spec says what it selects on.  `_extra_record` and the `extra_sale_donors` attrs
+   text follow.
+3. Test: extend the `s12()` fixture with an attached section 12 sale, a
+   `reported:crop_code:` row carrying the key.  It must donate.  A `reported:crop_code:` row
+   with a section 11 sale and no key must not.  Keep a mutant for the old prefix rule; it
+   must be killed.
+4. Correct the text that says the `reported:s12:` rows are section 12's sales:
+   - the PR body (ledger draft);
+   - `Ethiopia/_/CONTENTS.org` (the "Section 12 sales donate" bullet);
+   - `lsms_library/derivations.yml` lines 634, 662 and 683;
+   - `crop_valuation.py` lines 56 and 160.
+5. Re-measure W1-W3 against `d3d5e3cf4` on a warm root.
+   - Reviewer's expectation, from a scratch clone with only the selector changed:
+
+     | | newly valued | value changed | rung changed (already valued) | lost |
+     |---|---|---|---|---|
+     | W2 | 0 | 105 | 31 | 0 |
+     | W3 | 20 (Berbere 15, Garlic 4, Godere 1) | 53 | 27 | 0 |
+     | W1, W4, W5 | 0 | 0 | 0 | 0 |
+
+   - W3 coverage goes 17,769 -> 17,789 of 19,540.
+   - Site Q excludes 0 / 3 / 1 donors.
+   - Re-pin `PINNED_COVERAGE` (Ethiopia W2 / W3) and, if it moves, `PINNED_PRICE_IMPLIED`
+     (more donors means more reference sales for the W3 rung).
+6. Re-run the crop_production cross-check (`scripts-cdb/s5_xc.py`, `s5_xc2.py`).
+   - The reviewer finds all 55 W3 cells agree once the key is used.  That explains the three
+     W3 cells §10 left unexamined: Coffee Madaberia Medium (38.92 kg here, no offer there),
+     Hops Madaberia Medium (9.80 against 6.46) and Leafy Greens Esir Large (1.46 against
+     1.73).
+   - Record the corrected count.  The 16 W5 cells stay explained by the grain (§10).
+7. Hashes: `crop_valuation.py`, `derivations.yml` and CONTENTS.org are in no fingerprint.
+   Expect 0 / 0 / 0 / 0 against the current head, and 53 / 53 / 0 / 0 against `dec18ef52`.
+
+### B2 (blocking): Q8-5 is reopened; Ethiopia's check is "not yet built", with true reasons
+
+The maintainer reopened Q8-5 (2026-12-22): design a partial check for Ethiopia, as new work
+in a later PR.  PR #2287 keeps "Resolves #2015" (split, per the backlog rule), and the new
+issue (draft below) carries the Ethiopia residual.
+
+Two of the three served reasons are false as worded (the reviewer read the files):
+- **`no_consumption_asked` ("W1 asks no consumption") is false.**  Section 11 Q22 asks the
+  proportion used for household consumption: `sect11_ph_w1.ph_s11q22_a`, 8,598 answers on
+  9,226 lines, 7,806 positive.  W1 asks no consumed QUANTITY.
+- **`no_harvest_finished_record` ("no wave records whether the harvest was finished") is
+  false.**
+  - Section 9 asks why less was harvested than planted, and one answer is that the harvest
+    was not ready or not finished: W2 517 lines (first reason) and 49 (second), W3 467 and
+    27, W4 357.
+  - W5 asks it directly (`s9q12g`, 460 yes of 1,370).
+  - W1's form has no such code.
+  - These are per field, and asked only where less was harvested than planted; there is no
+    household-crop yes/no like EHCVM's.
+- **`planned_uses` is true**: the W2 / W3 forms ask what "was (or will be)" used.
+
+Build:
+1. The record says "not yet built", not "not applicable".
+   - Rename `GROSS_OUTPUT_NOT_APPLICABLE` / `GROSS_OUTPUT_NOT_APPLICABLE_KEY`
+     (`'crop_gross_output_not_applicable'`) / `GrossOutputNotApplicableWarning` /
+     `_not_applicable_record` to a "not built" spelling.  For example:
+     `GROSS_OUTPUT_NOT_BUILT`, `'crop_gross_output_not_built'`, `GrossOutputNotBuiltWarning`.
+   - The names are new in this PR and unreleased, so renaming costs no user.
+   - Keep the behaviour: no Ethiopia rows, a structured record, a warning, no raise, and
+     Mali and Burkina checked in a `Feature` frame.
+   - Grep every use first: `crop_valuation.py:84, 1161-1382`, `tests/test_gh2015_crop_valuation.py`,
+     `derivations.yml`, `data_info.yml`, the three CONTENTS.org files, the ledger PR body.
+2. Rewrite the reasons as true statements of what each wave records, plus `issue:
+   <pointer>` (the residual issue's number once filed; until then, "residual issue, to be
+   filed").  Per wave:
+   - W1 (2011-12): consumption only as a share of the crop (Q22, `ph_s11q22_a`), not a
+     quantity; no unfinished-harvest code in section 9.
+   - W2 / W3: uses asked as "was (or will be)" (planned uses).  Section 9 records an
+     unfinished harvest only per field, as a reason less was harvested than planted.
+   - W4: section 9 records an unfinished harvest only per field, as above.
+   - W5 (2021-22): section 9 asks per field whether the harvest is finished (`s9q12g`).
+   - The reviewer's suggested wording for the cross-wave reason: "no wave asks, per
+     household and crop, whether the harvest was finished; section 9 (W2-W5) records an
+     unfinished harvest only per field, where less was harvested than planted".
+3. Fix the same text in:
+   - `Ethiopia/_/CONTENTS.org` (the "Gross output is not applicable" bullet, ~7090-7102);
+   - Mali's and Burkina's CONTENTS.org ("Ethiopia is reported not applicable");
+   - `data_info.yml:2400` ("Ethiopia has no such question");
+   - the `gross_output_check` docstring and the module docstring;
+   - `derivations.yml` if it repeats the reasons;
+   - the PR body: the Q8-5 ruling line becomes "Q8-5: reopened 2026-12-22; Ethiopia's check
+     is not yet built (residual issue)", and the Gross-output section's Ethiopia bullet
+     changes the same way.
+4. Test: rename `test_ethiopia_is_not_applicable_with_its_three_reasons` and pin the new
+   reason codes and the "not yet built" status.  Keep
+   `test_a_feature_frame_checks_mali_and_reports_ethiopia`.
+5. Pin the evidence the reasons cite, as a delivered test where it is cheap:
+   - W1 `ph_s11q22_a` answered and positive counts;
+   - W5 `s9q12g` yes / answered.
+   Otherwise cite the reviewer's counts with their script path.
+
+### Not blocking (same round)
+
+1. **Two geography unit tests.**  They kill the two surviving mutants:
+   - `District` keyed without its `Region`: a synthetic frame with one District code in two
+     Regions must not pool across them;
+   - clusters with missing geography pooling together: such clusters must not share a cell.
+   Neither changes a served value today.
+2. **The District-across-Regions comment** (`crop_valuation.py:170`; CLAUDE.md's
+   purchase-gap paragraph says Ethiopia's District "is a bare code repeated across Regions").
+   - The reviewer finds no District in more than one Region in `cluster_features` in any of
+     the five waves.
+   - Check `cluster_features` per wave: count District codes per Region.  Then correct the
+     comment to what the data say; keep keying on the pair, which is safe either way.
+   - If CLAUDE.md is wrong, report it to the coordinator.  CLAUDE.md is not this lane's to
+     edit.
+3. **CLAUDE.md's Site Q scope row should name `crop_disposition`** (`Quantity`,
+   `Quantity_kg`, `Value` upper; `Quantity`, `Quantity_kg` lower).  CLAUDE.md is the
+   coordinator's file.  Draft the exact row text in the ledger and hand it over, unless the
+   coordinator says to edit it here.
+4. **Stale CONTENTS figures.**  Ethiopia's "Section 12 sales donate" bullet (~7062):
+   - "W3 18,007 -> 18,063" predates the catch-all name;
+   - coverage is 17,769;
+   - the donors as built add 55 uses, not 56.
+   B1 moves these again, so rewrite the bullet once, after B1's re-measure.
+5. **Crop-state rule wording.**  The text says a crop has a state if "any of the wave's
+   sales" records one; the code looks at donor sales less the F4 sacks.  The two differ on
+   0 rows.  Make the text say what the code does (CONTENTS.org x3, the PR body, §9, the
+   `_stated_kilograms` docstring).
+6. **A shipped factor of 0 or below counts as no offer**, so price-implied kilograms may
+   serve that row.  An offer the screen rejected as implausible blocks them (ruled).  One
+   line in the docs (`docs/guide`, the `shipped_factors=` paragraph) and in the
+   `_stated_kilograms` docstring.
+7. **An empty valued frame lacks the four added columns** (`KgSource`, `ValuationSource`,
+   `valuation_level`, `valuation_withheld`), because `value_disposition` is not called on
+   it.  Add them, typed as on a non-empty frame, in the generated method's empty branch or
+   in `value_disposition` itself.  Add a test: a valued call on a wave subset with no rows
+   has the columns.
+
+### Not changed, recorded
+
+- The closing keyword in `48965d190`'s body stays (coordinator, 2026-12-22).
+- Reviewer's fingerprint denominators were 46 and 26 against this lane's 47 and 38.  Not
+  reconciled by either side.  Table and wave denominators match exactly, and those fold
+  both fingerprints in.
+- The reviewer's CI-style run had 10 failures from its own shell (`python` not on PATH).
+  With the venv on PATH both files pass (16 and 2).  Not a PR defect.
+
+### Residual issue draft (Tier C; not filed; the coordinator files it after approval)
+
+**Title:** Ethiopia crop_disposition: design a partial gross-output check (Q8-5 reopened)
+
+**Body:**
+
+> PR #2287 (GH #2015) adds `crop_valuation.gross_output_check`, which adds up a
+> household-crop's valued uses and compares the total with `crop_production`'s harvest.  It
+> covers Mali and Burkina Faso 2021-22, where EHCVM section 16C asks per household and crop
+> whether the harvest is finished (`s16cq11`).  For Ethiopia it returns no rows and a
+> "not yet built" record.  The maintainer reopened ruling Q8-5 on 2026-12-22 to design a
+> partial check here.
+>
+> **What each wave records that could support a check** (counts from review `889c06b8`;
+> re-read before building):
+>
+> | wave | consumption | unfinished harvest | uses |
+> |---|---|---|---|
+> | W1 2011-12 | a share only: section 11 Q22, `ph_s11q22_a`, 8,598 answers on 9,226 lines, 7,806 positive; no quantity | no code in section 9 | as recorded |
+> | W2 2013-14 | a quantity | section 9 "why less harvested than planted": "not ready / not finished", 517 lines first reason, 49 second | **planned**: "was (or will be)" used |
+> | W3 2015-16 | a quantity | the same reason, 467 and 27 lines | **planned**, as W2 |
+> | W4 2018-19 | a quantity | the same reason, 357 lines | as recorded |
+> | W5 2021-22 | a quantity | asked directly per field, `s9q12g`, 460 yes of 1,370 | as recorded |
+>
+> **What is missing in every wave:** a household-crop yes/no on whether the harvest is
+> finished.  Section 9's answers are per FIELD, and before W5 they are asked only where less
+> was harvested than planted.  So a crop with no such answer on any field is not known to
+> be finished.
+>
+> **The planned-uses problem (W2, W3).**  The uses are asked as what "was (or will be)"
+> used, so their sum can include intended uses of crop not yet harvested or not yet
+> disposed of.  A gross-output total over them is not an accounting of the harvest
+> recorded.  Ruling Q8-3 values these uses as recorded, with the assumption saying so.  A
+> gross-output check needs its own rule for them.
+>
+> **A proposed check, for the maintainer to rule on:**
+> 1. *Population.*
+>    - W5: household-crops whose every section 9 field answers `s9q12g` "finished".
+>    - W2-W4: household-crops with no field giving "not ready / not finished" as a reason,
+>      flagged as *not known unfinished* rather than *finished*.
+>    - W1: no population (no unfinished-harvest record), unless (2b) is ruled.
+> 2. *Comparison.*
+>    - (a) W4, W5: sum the valued uses in kilograms and compare with the section 9 harvest
+>      in kilograms, reporting full / partial / none as for EHCVM.
+>    - (b) W1: compare shares, not totals.  Q22's consumption share against the section 11
+>      quantities' implied share.  A consistency check, not a gross output.
+>    - (c) W2, W3: report the check separately, labelled "includes planned uses", or exclude
+>      those waves.  The maintainer's choice.
+> 3. *Delivery.*  Report-only, in `attrs`, beside the existing Mali / Burkina summary.  No
+>    served value changes and no build fingerprint moves (`crop_valuation.py` is read-path).
+>
+> **Questions for a ruling:** (i) is "not known unfinished" an acceptable population for
+> W2-W4, or only W5? (ii) W1: shares, or no check? (iii) W2 / W3: separate and labelled, or
+> excluded?
+>
+> Residual of GH #2015 (split: #2287 resolves #2015; this carries Ethiopia).  Ledger:
+> `.coder/ledger/sweep-crop-disposition-value-20261222.md` §11.
+
+**Tier:** C (enhancement; design, then a human decision; not auto-fixed).  Labels as the
+coordinator uses for #2015 residuals.
+
+### PR body changes queued for the next session (not made at this pause)
+
+- Q8-5 line: reopened; Ethiopia "not yet built"; residual issue.
+- Gross-output section: Ethiopia's bullet rewritten with the true per-wave reasons.
+- Donors bullet and the Ethiopia section: section 12 donors selected by the
+  `sect12-sale-period` key; the corrected W1-W3 counts; coverage after B1.
+- Cross-check: W3 now all 55 cells agree (after B1's re-measure); the "W3's 3 cells were not
+  examined" sentence goes.
+- Tests: the new attached-sale test, the two geography tests, the empty-frame test, the
+  renamed Q8-5 test.
+- Non-blocking items 5 and 6: the state-rule wording and the shipped-factor-of-0 line.
+
 ### Draft PR body (unposted; revised after #2261 merged and Q8-5)
+
+> **Review `889c06b8` (REQUEST_CHANGES) supersedes parts of this body.**  The changes are queued
+> in §11, "PR body changes queued for the next session", and are not made here.
 
 Title: crop_disposition: value every use at its own sale prices, check gross output, screen it with Site Q, record the uses asked
 
