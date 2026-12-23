@@ -77,3 +77,87 @@ On this branch with development `aa96ade8b` merged, n0022, cold private roots, 2
 - The raw files, recounted without the module's reader, give the same count for every reason
   that needs no conversion and the same less / equal / more for the one-unit comparisons.
 - #2313 moves only 2021-22 with the table (759 had no common unit before).
+- Against development: 13 of 13 frames equal with `attrs` and warnings (Mali, Burkina Faso,
+  Ethiopia; both arms cold); hashes 0 of 575 / 2,411 / 48 / 38.  A no-op statement in
+  `harvest_kg_factors` moves 26 / 130 / 0 / 1, all Ethiopia's.
+- Tests: 166 pass (this branch's, `test_gh2015`, build-hash, API discoverability).  30 of 30
+  mutants fail a test.
+- Merged in a scratch clone with `sweep/crop-valuation-checks-20261223` (`d0639a35d`, PR #2332):
+  225 tests pass, and the report's counts are the same.
+- Not verified: the converted comparisons were not recounted outside the module; the 2018-19
+  questionnaire was read from labels and earlier `CONTENTS.org` quotes, not from the PDF.
+
+## §8 PR body
+
+For Ethiopia 2018-19 and 2021-22, this reports whether a household's recorded uses of a crop add up to its recorded harvest. It is a report only: no served value, default or table changes.
+
+Resolves #2298.
+
+`ethiopia_gross_output.household_crop_check(crop_disposition, crop_production)` returns one row per household and crop, in every wave. `gross_output_check` carries the counts in `attrs`, beside those for Mali and Burkina Faso, when it is given `crop_production`.
+
+### The three rulings (2026-12-23)
+
+1. **The check uses household-crops "not known unfinished", never "finished".** Section 9 records an unfinished harvest only by field, and asks only where less was harvested than planted.
+2. **2011-12 is not checked.** It records consumption as a share, and a share is not a gross output.
+3. **2013-14 and 2015-16 are left out for now.** Their questions include planned uses.
+
+Rows for those three waves say "not checked" and why.
+
+### What it finds
+
+Every household-crop is counted once:
+
+| | 2018-19 | 2021-22 |
+|---|---|---|
+| **All household-crops** | **10,330** | **8,241** |
+| Known unfinished | 278 | 343 |
+| Listed only among the uses (section 11) | 81 | 69 |
+| Nothing harvested | 1,116 | 1,039 |
+| Harvested, amount not recorded | 0 | 4 |
+| Listed only in the harvest (section 9) | 160 | 417 |
+| A use has no usable amount | 1 | 5 |
+| Harvest measured cut or unthreshed | 1,440 | 454 |
+| No common unit, with the World Bank factor table (without it) | 873 (2,247) | 719 (1,911) |
+| **Compared, with the table (without it)** | **6,381 (5,007)** | **5,191 (3,999)** |
+
+What the comparisons rest on, with the table:
+
+| | compared | uses less than harvest | equal | more | median uses / harvest |
+|---|---|---|---|---|---|
+| **2018-19** | | | | | |
+| Both recorded in kilograms | 1,123 | 109 | 795 | 219 | 1.00 |
+| Both in one other unit | 3,166 | 232 | 2,479 | 455 | 1.00 |
+| The unit states a weight | 473 | 94 | 162 | 217 | 1.00 |
+| World Bank factor | 1,613 | 767 | 11 | 835 | 1.01 |
+| Weight inferred from sale prices | 6 | 1 | 0 | 5 | 2.79 |
+| **2021-22** | | | | | |
+| Both recorded in kilograms | 1,370 | 188 | 926 | 256 | 1.00 |
+| Both in one other unit | 1,982 | 186 | 1,538 | 258 | 1.00 |
+| The unit states a weight | 434 | 141 | 133 | 160 | 1.00 |
+| World Bank factor | 1,372 | 720 | 10 | 642 | 0.98 |
+| Weight inferred from sale prices | 33 | 17 | 0 | 16 | 0.88 |
+
+Where a comparison needs several conversions, it is counted under the weakest one. There is no threshold, and a difference does not say which answer is wrong.
+
+#2313's unit names changed only 2021-22 with the table. Before it, 759 had no common unit, 1,328 comparisons rested on a World Bank factor and 37 on an inferred weight.
+
+### Choices to confirm
+
+1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart.
+2. **All recorded uses are summed, not only those with a price.** The issue said "valued uses". Each row also says whether its uses are fully, partly or not valued. The alternative is to sum only valued uses.
+3. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
+4. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
+5. **Amounts the implausible-value screen (Site Q) flags are counted, not dropped.** The alternative is to leave them out.
+6. **Ethiopia has its own function.** Its rows stay out of `gross_output_check`, whose population needs a question Ethiopia does not ask.
+
+The two waves do not flag unfinished harvests equally: 2018-19 keeps one reason per field, while 2021-22 asks about each reason. So 2018-19 may miss some.
+
+### Checks
+
+- **Nothing served changes.** The default and valued results for Mali, Burkina Faso and Ethiopia, and `gross_output_check` for Mali and Burkina Faso, are identical to development's (`aa96ade8b`).
+- **Caches:** 0 of 575 tables and 0 of 2,411 wave tables move. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
+- **Counts:** recounted from the raw files without this code. Every reason that needs no conversion agrees, and so do the comparisons made in one unit. The converted ones were not checked that way.
+- **Tests:** 166 pass, served data included. All 30 deliberate breakages are caught.
+- **With #2332:** the two branches merge without conflict in either order, and 225 tests pass on the combination with the same counts.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
