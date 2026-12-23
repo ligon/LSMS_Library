@@ -330,8 +330,11 @@ Every memo test pins `C.data_root` to `tmp_path` (fixture `root`). The key
 stats `<root>/Uganda/var/earnings.parquet`, and in a credentialed xdist run
 another worker can be building Uganda `earnings` in the session root. The
 fixture is not autouse, because the held tests need the real root.
-Parquets are written with `os.utime(ns=...)`, so two writes never share an
-mtime.
+Parquets are written with `os.utime(ns=...)`, so two writes share an mtime
+only where a test means them to (the R-2 tests rewrite with the mtime kept).
+Two test docstrings still use the pre-R-1 wording ("in the key", "stored
+under the key as the read left it"); they were left as tested at
+`6bdf9df35`.
 
 - **`test_a_build_after_the_outage_retries`** (the reviewer's run 1):
   - fail, then the repeat is remembered;
