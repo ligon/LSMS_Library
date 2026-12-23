@@ -253,7 +253,7 @@ Counts on the raw files (the last two columns are among the Yes lines):
   80,709 in 2016Q1, where they are below it.  Two more lines there have parts in other
   units.
 - The amount 99 occurs 50 times in 2016Q1 and is not a missing-value code: all 50 are
-  centilitres of bought drinks, 42 of them item 152, and the parts sum to 99.
+  centilitres of drinks, 42 of them item 152, and the parts sum to 99.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
 - =nigeria.food_conversion_table= leaves out the W3 table's metric rows.  The table has one
