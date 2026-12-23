@@ -280,6 +280,7 @@ def test_site_q_screens_the_estimate_in_both_tails(monkeypatch):
     qa._clear_quantity_reports()
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_site_q_prints_the_estimate_as_kilograms_not_harvest_units(monkeypatch):
     """The estimate is a kilogram total judged in its HARVEST-unit cell; the
     warning must not read 11,740,000 kg as 11,740,000 quintals (the GH #1560 F2

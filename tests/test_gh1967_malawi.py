@@ -153,6 +153,7 @@ def test_legacy_single_answers_do_not_trigger_the_multi_activity_key():
 
 
 @pytest.mark.parametrize('column', ['farm_hrs', 'SB_hrs', 'wage_hrs'])
+@pytest.mark.usefixtures("site_q_detail")
 def test_site_q_individual_hours_are_report_only_and_strict_audits_redact(monkeypatch, column):
     monkeypatch.delenv('LSMS_QUANTITY_STRICT', raising=False)
     monkeypatch.setattr(q, '_QUANTITY_LEDGER', {})
