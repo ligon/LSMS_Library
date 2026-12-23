@@ -135,3 +135,17 @@ def test_a_conflicting_name_takes_no_shipped_factor(ethiopia):
     shipped = pd.Series(out['kg_shipped'].notna().to_numpy(), index=cp['side'].to_numpy())
     assert shipped['factor'].all()
     assert not shipped['harvest'].any()
+
+
+@pytest.mark.requires_s3
+def test_a_confirmed_synonym_does_take_one(ethiopia):
+    """The other side of the rule: spelled differently in the two files, one unit."""
+    s9, cf = value_labels(HARVEST, 's9q05b'), value_labels(FACTORS, 'unit_cd')
+    clean = ethiopia._clean_unit_label
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='.*DISAGREE on.*')
+        weighed = set(ethiopia.crop_conversion_factors(waves='2021-22').index.get_level_values('u'))
+    for code in (3, 31):                                # Quintal / Quntal, Birchiko (Small)
+        assert s9[code] != cf[code]
+        name, = set(clean(pd.Series([s9[code], cf[code]], dtype='string')))
+        assert name in weighed
