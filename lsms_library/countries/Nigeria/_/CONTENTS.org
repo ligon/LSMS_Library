@@ -3489,6 +3489,48 @@ table's hash, so a country re-warm: 24 of 24 =Country._table_cache_hash= and 240
 38 =framework_imports_fingerprint= move.  The canonical =data_info.yml= entry alone
 moves nothing (0 of 547 / 2,280 / 44 / 38, probed by itself).
 
+** 2026-12-21 -- =percent_planted=: the reported percent of the plot planted to the crop (GH #2179)
+
+*RULED (@ligon, 2026-12-21, P14 (b)).*  The same post-planting roster asks, of
+each field crop, "Approximately what percent of [PLOT] is planted with [CROP]?"
+(W4 =s11fq1=, W5 =s11fq3=; the card prints 25, 33, 50, 66, 75 and 100).  It is
+served as =percent_planted= (float, optional, declared once in
+=lsms_library/data_info.yml=) on the 2019Q1 / 2024Q1 annual lines, joined on the
+key =intercropped= uses, the raw =(hhid, plotid, cropcode)=
+(=_align_percent_planted=).  A roster that repeats a key raises; none does.
+
+- *As reported, never renormalised.*  Every answer is 1-100.  197 of W4's 14,275
+  field-crop answers and 613 of W5's 10,114 are off the card (17, 3, 47 ...) and
+  are served as recorded.
+- *Not an exclusive division of the plot.*  Summed over the field crops of one
+  plot (re-measured on the rosters):
+
+  | | intercropped maize plots | median sum | sum > 102 | pure-stand maize plots, sum |
+  |-+-+-+-+-|
+  | W4 | 1,946 | 200 | 1,575 | 766, all 100 |
+  | W5 | 1,380 | 100 |   639 | 560, all 100 |
+
+  So =Area= times =percent_planted= is not a crop's area, and the two waves read
+  the question differently on intercropped plots.  On the served table (cold,
+  private root, =a928a15cc=): in 2019Q1, 7,986 plots carry an answer and 3,062
+  of them sum past 102, every one intercropped (4,047 intercropped plots,
+  median sum 200); in 2024Q1, 5,847, 1,270 and 2,831 (median 100).
+- *Where it is NA.*  Tree lines (=secta3iii=; a tree crop is asked a different
+  question, W4 =s11fq4= / W5 =s11fq14=, "Approximately, what percent of [PLOT]
+  was planted with [TREE/PERMANENT CROP]?", not served), Farm-level rows,
+  W1-W3, and the annual lines =intercropped= leaves NA (2019Q1's 20 lines with a
+  tree-crop partner and 35 unmatched).  It is answered on exactly the lines
+  =intercropped= is: 14,127 of 2019Q1's 14,182 annual lines and all 10,057 of
+  2024Q1's.
+- *Not served: planting-only crops.*  A field crop on the roster with no
+  post-harvest line (a failed or abandoned harvest) has no =crop_production=
+  row to carry it: 148 roster lines on 85 households in W4, 43 on 21 in W5
+  (counted against the raw post-harvest annual rows).  Their home, if one is
+  wanted, is a planting-grain table (=plot_cultivation=, #862).
+- Nothing else moves; no library transform reads the column.  Measured cold
+  against base =8034b77db=: the other 15 =crop_production= columns and all
+  66,090 rows are equal, and the other 22 Nigeria tables are frame-equal.
+
 ** The planting month, from the post-planting round (A5 "+", 2026-12-11)
 
 *Source.*  The post-planting crop roster =sect11f= asks it of FIELD crops: W4 =s11fq3_1=
@@ -4015,6 +4057,18 @@ now holds =boolean= flags for every country and serializes; base's raised
 the cast, which =_enforce_canonical_dtypes= swallows, so
 =tests/test_gh2184_work_flag_dtype.py= asserts the served dtype.
 
+*Correction, 2026-12-22 (GH #2188, after merging GH #2184).*  Three
+statements above describe this country before GH #2188 and no longer hold:
+=data_scheme.yml= now declares the four flags =bool=, not =float=; the
+country script writes them nullable Boolean in every wave, not floats; and
+those edits move every Nigeria hash and parquet (a Nigeria re-warm, shared
+with GH #2179; see the GH #2188 entry below, /Dtype/ and /Cost/).  The canonical
+=bool= of =lsms_library/data_info.yml= and its cast are unchanged and now
+agree with this country's declaration, so the served dtype (=boolean=,
+missing kept) and the four flags' values in W1-W4 are as described above.
+The measured paragraph is GH #2184's, at =4eb1cf2ea=, and stands as that
+measurement.
+
 * interview_date: each wave records the date differently (GH #1037)
 
 The cover page (=secta_{planting,harvest}wN=) is the source in every wave,
@@ -4310,6 +4364,97 @@ is only what a public release ships.  Togo's =Data1/= was read by hand.  Evidenc
   2010-11 =int_outcome_2= (second visit, 4 not complete) and 2013-14
   =interview_status= (panel and visit pattern), Albania =OUTCOME= / =m1_q24=
   (individuals).
+
+* 2026-12-21 -- people_last7days W5: the work flags from the direct questions (GH #2188)
+
+*RULED (@ligon, 2026-12-21, P4 (a)).*  W5 is the only wave on the post-harvest
+=s4aq= scheme: its labor module is =sect4a_harvestw5= (t = 2024Q1), where W1-W4
+read the post-planting =s3q= / =s3aq= module (t = the PP quarter).  W1-W4 take
+each flag from a direct seven-day question; W5 mirrored the World Bank's
+=NGA_GHS5.do:1299-1337= instead.  W5 now reads the direct questions too:
+
+| flag        | question(s)          | wording                                                        |
+|-------------+----------------------+----------------------------------------------------------------|
+| =wage_work= | =s4aq4=              | "Did [NAME] do any work for someone else who is not a member of this HH?" |
+| =farm_work= | =s4aq10= OR =s4aq11= | work on / help on HH farming                                   |
+| =SOB_work=  | =s4aq6= OR =s4aq8=   | operate / help in a non-farm business                          |
+
+Any Yes is Yes; a No needs both answers No; anything else is NA
+(=nigeria._either01=).  =s4aq11= is skipped where =s4aq10= is Yes (blank for
+all 4,133 such members); =s4aq8= is not skipped: every member with =s4aq6= Yes
+answers it (51 Yes, 3,252 No).  No row has a No in the first question and a
+blank second.  (Corrected 2026-12-22, review of PR #2271: this entry first said
+=s4aq8= was skipped too.)
+The do-file indicator is no longer served: =wage_work= was a main-occupation
+code (=s4aq40_code= > 0), zeroed only where =s4aq32= ("wants a paid job") is
+No; =farm_work= let a No in =s4aq10= overwrite a Yes in =s4aq11=; =SOB_work=
+read =s4aq6= alone.  Under-5 members (=s4aq1= No) stay False, as in W1-W4.
+
+Households with a True flag (4,716 households in =sect4a_harvestw5=; the
+builder at the base and at this change, on the raw file):
+
+| flag        | before | after | both  | after only | before only | rows changed |
+|-------------+--------+-------+-------+------------+-------------+--------------|
+| =wage_work= | 3,842  | 1,291 | 1,287 |          4 |       2,555 |        7,583 |
+| =farm_work= | 2,194  | 2,259 | 2,194 |         65 |           0 |          729 |
+| =SOB_work=  | 2,246  | 2,293 | 2,246 |         47 |           0 |          377 |
+
+These are the reporter's counts (#2188).  Rows: =wage_work= True 7,711 -> 1,653,
+NA 1,520 -> 2 (the two working-age members with no answer); =farm_work= True
+4,133 -> 4,862; =SOB_work= True 3,303 -> 3,680.
+
+*=Industry= is served only where =wage_work= is True* (=people_last7days_from_s4aq=),
+so its coverage moves with it: 7,703 non-null rows -> 1,642 (Services 4,073 ->
+1,109, Agriculture 2,383 -> 171, Manufacturing 889 -> 181, Construction 278 ->
+159, Fishing 52 -> 3, Mining 28 -> 19).  The ISIC code =s4aq41_code= belongs to
+the main-occupation block, so most of what left was a self-employed farmer's
+or trader's main occupation, not work for others.
+
+*The hours* are =s4aq12= / =s4aq7= / =s4aq5=, zeroed where =s4aq11= /
+=s4aq6= / =s4aq4= is No.  A farm helper's hours are in =s4aq12=, which the
+farm question pair shares (728 of 729 answer it).  The business questions
+carry two hours, one per question: =s4aq7= for a member who operates the
+business, =s4aq9= ("How many hours did [NAME] do this work in the last seven
+days?") for a member who helps in one another member operates.  The flags
+ruling alone left the 377 business helpers (=s4aq8= Yes, =s4aq6= No) with
+=SOB_work= True and =SB_hrs= 0.
+
+*Helpers' hours (ruled @ligon 2026-12-21, "read s4aq9").*  A helper is now
+served =s4aq9= in =SB_hrs=.  All 377 answer it: 9,544 hours, 1 to 80, median
+21.  Cold, base =8034b77db= against this change: exactly those 377 2024Q1
+cells move (0 -> =s4aq9=), the same 377 =(i, pid)= as the raw file's helpers;
+no other =people_last7days= cell moves beyond the flags above, and W1-W4 move
+nothing.  2024Q1 rows with =SB_hrs= > 0 go from 3,303 to 3,680, so every
+=SOB_work= True row now carries hours.  A helper with no =s4aq9= would be NA,
+not 0 (none occurs).
+
+/Not summed: the 51 who answer Yes to both./  51 members in 43 households
+operate a business (=s4aq6= Yes, 1,385 hours in =s4aq7=) and also help in
+another member's (=s4aq8= Yes, 1,003 hours in =s4aq9=, median 15, max 48).
+They keep =s4aq7=: the ruling names the 377 helpers, and adding the two would
+be a construction the ruling did not make (open question,
+=.coder/ledger/sweep-agw-nigeria-niger-20261221.md=).
+
+/Site Q./  The hours screen (upper tail only, cell =(country, t)=) judges the
+377 helpers' hours with the other 2024Q1 business hours and names none of
+them: the positive-value p90 of 2024Q1 =SB_hrs= is 56 before and after (3,303
+and 3,680 positive values), so the threshold is 5,600 hours and the largest
+helper value is 80.  No =people_last7days= hours column is named in any wave,
+at base or here (=quantity_audit.audit_quantities= on both frames, and
+=quantity_reports()= after the read).
+
+*Dtype.*  The four flags (=farm_work=, =SOB_work=, =wage_work=, =working_age=) are
+nullable Boolean in every wave (GH #2184, the #2031 ruling "type at the
+source"), and =data_scheme.yml= declares them =bool=: one parquet column cannot
+hold W5 Boolean beside W1-W4 float.  W1-W4 move in dtype only: True / False /
+NA where 1.0 / 0.0 / NaN were, checked equal wave by wave (cold API frames,
+base =8034b77db= against =a928a15cc=: 0 cells moved in 2010Q3-2018Q3).  This is
+the build-side half of GH #2184: that change declares the flags =bool= in
+=lsms_library/data_info.yml= and casts the served frame; here the build writes
+Boolean too, so the parquet and the read agree.
+
+*Cost.*  =nigeria.py=, =_/people_last7days.py= and =data_scheme.yml= are in
+every Nigeria table's hash: a Nigeria re-warm, shared with GH #2179.
 
 * nonfood_expenditures (sect8a-e / sect11a-e) -- long since GH #817
 

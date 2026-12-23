@@ -1,12 +1,21 @@
-"""GH #1944: a request for only Niger's ECVMA visits is answered with no rows.
+"""GH #1944, as changed by GH #2187: Niger's ECVMA ``plot_features`` visits.
 
-2011-12 and 2014-15 have no ``plot_features`` producer, so the country
-compiler (``Niger/_/plot_features.py``) reads only the two EHCVM Wave outputs.
-A cold old-only request used to run it against outputs nothing had built and
-raise ``CalledProcessError``.  The answer is now the declared empty frame,
-proved by the same reviewed physical-absence check the mixed route uses
-(``Country._owned_mixed_wave_absences``), and never reaches the orchestrator.
-Config-only: the fixture copies the Niger ``_/`` trees and reads no data.
+What this file pinned until 2026-12-21: 2011-12 and 2014-15 had no
+``plot_features`` producer, and the registry declared them
+``absent_physical_waves``.  A request for only those visits was answered with
+the declared empty frame, proved by the GH #1831 physical-absence check
+(``Country._owned_mixed_wave_absences``), without reaching the orchestrator
+(``Country._niger_ecvma_plot_features_answer``).
+
+What it pins now: GH #2187 gives both visits a Section 1 producer and drops the
+absence from the registry, so on the shipped config the proof declines and an
+ECVMA-only request takes the ordinary route and returns rows (the cache-gated
+test compares it with the all-waves slice).  The two methods are still in
+``country.py``; until they are removed, the tests of their scope and subset
+rules run against the PRE-#2187 config (``pre_2187``: the old registry entry
+restored and the two wave scripts removed from a copy), so the code is still
+pinned as written.  Config-only: the fixtures copy the Niger ``_/`` trees and
+read no data.
 """
 from pathlib import Path
 import shutil
@@ -22,8 +31,9 @@ ROOT = Path(__file__).resolve().parents[1] / 'lsms_library/countries/Niger'
 TABLE = 'plot_features'
 OLD = ('2011-12', '2014-15')
 POSITIVE = ('2018-19', '2021-22')
-DECLARED = ['Area', 'AreaUnit', 'AreaSelfReported', 'Tenure', 'TenureSystem',
-            'PlotCertificate', 'SoilType', 'SoilFertility', 'Irrigated']
+DECLARED = ['Area', 'AreaUnit', 'AreaSelfReported', 'MeasuredArea', 'GPSMeasured',
+            'Tenure', 'TenureSystem', 'PlotCertificate', 'SoilType', 'SoilFertility',
+            'Irrigated']
 
 
 @pytest.fixture
@@ -42,6 +52,45 @@ def configured_niger(tmp_path, monkeypatch):
     return config
 
 
+#: The registry entry before GH #2187 (base 8034b77db).
+PRE_2187_ENTRY = '''Independent Wave Leaves:
+  plot_features:
+    make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
+    scripts:
+      "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
+      "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
+    absent_physical_waves: ["2011-12", "2014-15"]
+'''
+
+
+def restore_pre_2187(config):
+    """Put the copied Niger config back to its pre-#2187 plot leaves."""
+    registry = config / '_' / 'data_scheme.yml'
+    text = registry.read_text()
+    start = text.index('Independent Wave Leaves:\n  plot_features:\n')
+    end = text.index('  # GH #1742', start)
+    registry.write_text(text[:start] + PRE_2187_ENTRY + text[end:])
+    for wave in OLD:
+        (config / wave / '_' / f'{TABLE}.py').unlink()
+    return config
+
+
+@pytest.fixture
+def pre_2187(configured_niger):
+    return restore_pre_2187(configured_niger)
+
+
+def test_shipped_config_declines_the_absence_answer(configured_niger):
+    """GH #2187: both ECVMA visits are produced, so nothing is proved absent."""
+    for wave in OLD:
+        assert (configured_niger / wave / '_' / f'{TABLE}.py').is_file()
+    request = Country('Niger', preload_panel_ids=False)
+    for waves in ([OLD[0]], [OLD[1]], list(OLD), [*OLD, *POSITIVE], [OLD[0], POSITIVE[1]]):
+        assert request._owned_mixed_wave_absences(TABLE, waves) == frozenset()
+    for waves in ([OLD[0]], [OLD[1]], list(OLD)):
+        assert request._niger_ecvma_plot_features_answer(waves, TABLE, None) is None
+
+
 def _no_orchestrator(monkeypatch):
     def refuse(self, *args, **kwargs):
         raise AssertionError('an ECVMA-only plot_features request reached the builder')
@@ -49,7 +98,7 @@ def _no_orchestrator(monkeypatch):
 
 
 @pytest.mark.parametrize('waves', [[OLD[0]], [OLD[1]], list(OLD)])
-def test_ecvma_only_request_is_the_declared_empty_frame(configured_niger, monkeypatch, waves):
+def test_pre_2187_ecvma_only_request_is_the_declared_empty_frame(pre_2187, monkeypatch, waves):
     _no_orchestrator(monkeypatch)
     answer = Country('Niger', preload_panel_ids=False).plot_features(waves=waves)
     assert isinstance(answer, pd.DataFrame) and answer.empty
@@ -59,7 +108,7 @@ def test_ecvma_only_request_is_the_declared_empty_frame(configured_niger, monkey
     assert not list(Path(data_root()).rglob('*.parquet'))
 
 
-def test_mixed_and_positive_requests_keep_the_ordinary_route(configured_niger):
+def test_pre_2187_mixed_and_positive_requests_keep_the_ordinary_route(pre_2187):
     request = Country('Niger', preload_panel_ids=False)
     answer = request._niger_ecvma_plot_features_answer
     assert answer([OLD[0]], TABLE, None) is not None
@@ -74,8 +123,8 @@ def test_mixed_and_positive_requests_keep_the_ordinary_route(configured_niger):
 @pytest.mark.parametrize('change', ['stage', 'yaml', 'script', 'link', 'logical', 'registry',
                                     'make-backend', 'no-cache', 'makefiles', 'assume',
                                     'compiler', 'compiler-link', 'compiler-missing'])
-def test_changed_scope_declines(configured_niger, monkeypatch, change):
-    root = configured_niger
+def test_pre_2187_changed_scope_declines(pre_2187, monkeypatch, change):
+    root = pre_2187
     sibling = root / OLD[1] / '_'
     if change == 'stage':
         (root / 'dvc.yaml').write_text(
@@ -126,7 +175,7 @@ def test_changed_scope_declines(configured_niger, monkeypatch, change):
     assert request._niger_ecvma_plot_features_answer([OLD[1]], TABLE, None) is None
 
 
-def test_every_requested_visit_must_be_certified(configured_niger, monkeypatch):
+def test_pre_2187_every_requested_visit_must_be_certified(pre_2187, monkeypatch):
     """Both gates are subset tests, not intersections (review F3).
 
     The real proof certifies both ECVMA visits or neither, so these stubs
@@ -145,19 +194,21 @@ def test_every_requested_visit_must_be_certified(configured_niger, monkeypatch):
     assert answer([OLD[0], POSITIVE[0]], TABLE, None) is None
 
 
-def test_warm_answer_matches_the_ordinary_slice():
-    """Cache-gated: on a root holding the all-waves table, both routes agree."""
+def test_warm_ecvma_only_request_is_the_ordinary_slice():
+    """Cache-gated: on a root holding the all-waves table, an ECVMA-only
+    request is the ordinary route, with rows, and equals the slice."""
+    import numpy as np
+    from lsms_library.local_tools import read_parquet_cache_hash
     cache = Path(data_root()) / 'Niger' / 'var' / f'{TABLE}.parquet'
     if not cache.exists():
         pytest.skip('no warm Niger plot_features cache in this data root')
+    niger = Country('Niger')
+    if read_parquet_cache_hash(cache) != niger._table_cache_hash(TABLE, niger.waves):
+        pytest.skip('warm Niger plot_features cache is stale for this checkout')
+    whole = niger.plot_features()
+    t = np.asarray(whole.index.get_level_values('t'))
     for waves in ([OLD[0]], [OLD[1]], list(OLD)):
-        answer = Country('Niger')._niger_ecvma_plot_features_answer(waves, TABLE, None)
-        assert answer is not None
-        with pytest.MonkeyPatch.context() as local:
-            local.setattr(country.Country, '_niger_ecvma_plot_features_answer',
-                          lambda self, *a, **k: None)
-            ordinary = Country('Niger').plot_features(waves=waves)
-        assert ordinary.empty
-        assert list(answer.index.names) == list(ordinary.index.names)
-        assert list(answer.columns) == list(ordinary.columns)
-        pd.testing.assert_frame_equal(answer, ordinary)
+        assert Country('Niger')._niger_ecvma_plot_features_answer(waves, TABLE, None) is None
+        ordinary = Country('Niger').plot_features(waves=waves)
+        assert len(ordinary) > 0
+        pd.testing.assert_frame_equal(ordinary, whole[np.isin(t, waves)])
