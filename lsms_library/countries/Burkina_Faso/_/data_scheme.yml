@@ -564,7 +564,8 @@ Data Scheme:
     # 2026-06-15, cloned self-contained from Niger).  One row per
     # individual with the REPORTED last-7-days labor participation (this is
     # the (t, i, pid) per-individual feature, NOT Uganda's legacy HH-level
-    # count).  GRAIN (t, i, pid): pid = s01q00a (matches household_roster);
+    # count).  GRAIN (t, i, pid): pid = the roster's (grappe, menage,
+    # s01q00a) composite, by its own formatter (GH #2285);
     # i via burkina_faso.ehcvm_i (100% reconcile); v auto-joins from
     # sample().  COLUMNS: farm_work / SOB_work / wage_work (s04q06/07/08
     # 1=Oui/2=Non -> bool) and working_age (roster Age >= 6, Age from
