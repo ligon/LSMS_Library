@@ -6555,23 +6555,23 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   A continuum, so it is served under item 10, as at base: the
   =food_quantities= row and the one kg factor the round-1 decode moved are back
   at their base values.
+- Superseded 2026-12-22 by the C/K ruling (after a re-check of each value
+  against its peers and the questionnaire): the next item.  =as03bq05= 98 is
+  decoded as missing: the field is a sub-parcel order number (1 on 388 lines,
+  at most 12 lines per household, next value 31), the line is household 6201's
+  only Section 3B line, and the instrument prints 98 as a code elsewhere (AGR
+  P1 pp.6, 12), which this household's Section 1 parcels carry.  The served
+  line keeps its other columns, with =as03bq05= NA, and the maximum becomes
+  31.  =as02cq05a= 998 is decoded as =unknown=, keyed on =hid= = 15312: 998
+  donkey carts of manure is 3.3 times the item's largest peer (n = 212, max
+  300), every other answer on the line is a code (purchased 9 =manquant=,
+  purchased quantity 999, amount 999999), and the instrument's don't-know
+  codes end in 98.  The household key confines it, so grappe 153's two 98-cart
+  neighbours (15311, 15313), inside the peers' range, stay served.  The line
+  has no served value left and leaves =plot_inputs=, whose 2011-12 maximum
+  becomes 900.
 - Exposed, not decoded: with the maxima decoded, 98 becomes the maximum of
   2011-12 =cultivation_records.as03bq05= (1 cell) and 998 of 2011-12
   =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them.
   The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
   decodes them, and they are an exception in GH #2161's residual.
-  [Superseded 2026-12-22 (C/K ruling, after a re-check of each value against
-  its peers and the questionnaire).  =as03bq05= 98 is decoded as missing:
-  the field is a sub-parcel order number (1 on 388 lines, at most 12 lines
-  per household, next value 31), the line is household 6201's only Section 3B
-  line, and the instrument prints 98 as a code elsewhere (AGR P1 pp.6, 12),
-  which this household's Section 1 parcels carry.  The served line keeps its
-  other columns, with =as03bq05= NA, and the maximum becomes 31.
-  =as02cq05a= 998 is decoded as =unknown=, keyed on =hid= = 15312: 998 donkey
-  carts of manure is 3.3 times the item's largest peer (n = 212, max 300),
-  every other answer on the line is a code (purchased 9 =manquant=, purchased
-  quantity 999, amount 999999), and the instrument's don't-know codes end in
-  98.  The household key confines it, so grappe 153's two 98-cart neighbours
-  (15311, 15313), inside the peers' range, stay served.  The line has no
-  served value left and leaves =plot_inputs=, whose 2011-12 maximum becomes
-  900.]
