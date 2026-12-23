@@ -173,7 +173,8 @@ gave them no age.  It now passes the months to =age_handler=, only for people wi
 
 - The blank record has no answer at all, so the library has never served it: 239 people had no age, not 240.
 - Are the blanks really under one?  135 of the 236 also have a birth date.  Set against the household's first visit
-  (=F00A= / =SEC00A=), it gives the recorded months to within one for 134 of them.  For the 101 with no birth date nothing else in the roster file can confirm it.
+  (=F00A= / =SEC00A=), it gives the recorded months to within one for 134; the other's birth date falls after
+  the visit.  For the 101 with no birth date nothing else in the roster file can confirm it.
 - The birth year (=YB=, two digits) is used only where both =AGEY= and =AGEM= are blank, against the survey's first year.
 - The questionnaires have no text layer, but the scans can be read once rendered.  Section 1A is on pages 5-6 of
   =cot24A_V2.pdf= (1985), 3-4 of =cot23B.pdf= (1986), 6-7 of =cot25B.pdf= (1987) and 3-4 of =cot30B.pdf= (1988).

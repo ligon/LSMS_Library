@@ -29,8 +29,8 @@ Cold, private roots, development `74a1a3f92` against `1766538a7` (later commits 
 - Hashes: 22 of 579 country tables and 88 of 2,436 wave tables, Cote d'Ivoire's only, waves 1985-86 to 1988-89 only. 0 of 51 build and 0 of 38
   import fingerprints.
 - A root built by development and read with this code is rebuilt and equals the cold build.
-- Check of the 236 ages in months: 135 have a birth date; against the first visit it gives the recorded months to within one for 134.
-  101 have no birth date.
+- Check of the 236 ages in months: 135 have a birth date; against the first visit it gives the recorded months to within one for 134;
+  the other's birth date falls after the visit. 101 have no birth date.
 - Mutants, each failing a test: months not divided by 12; `age_handler` for everyone; months ignored; birth year ignored; two-digit birth year; wrong
   survey year; one wave's configuration reverted; Uganda's `merge_how` as `inner` and as `outer`.
 
