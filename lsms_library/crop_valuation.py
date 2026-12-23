@@ -57,6 +57,8 @@ donate too (ruling Q8-4, 2026-12-22): ``crop_production`` serves each on the
 row whose ``Derivation`` carries ``Ethiopia::crop_production::sect12-sale-period``,
 the crop's one section 9 row or a Farm-level row of its own, and they are read
 by that key.  Donors only, they add no use rows (:data:`EXTRA_SALE_DONORS`).
+A served donor wave in which no row carries the key warns
+:class:`DonorSalesMissingWarning`.
 A ``contradicts-gate`` row (an amount beside a gate No, or a 0 beside a Yes)
 neither donates nor is valued, since nothing says which answer to believe; it is counted (``contradicts_gate``; by ruling, 2026-12-22).  A sale Site Q
 flags on ``Quantity``, ``Quantity_kg`` (either tail) or ``Value`` (upper tail)
@@ -172,7 +174,9 @@ DERIVATION_KEYS = {
 #: did would be counted twice, so one carrying an ``own_sale_keys`` key or an
 #: ``own_sale_prefixes`` observation raises :class:`DonorOverlapError`, and a
 #: frame with rows and no ``Derivation`` column, whose donors cannot be told,
-#: raises :class:`DonorDerivationMissingError`.  Donors only: they add no use
+#: raises :class:`DonorDerivationMissingError`.  A donor wave the call serves in
+#: which no row carries the key warns :class:`DonorSalesMissingWarning` and is
+#: valued without them.  Donors only: they add no use
 #: rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
 #: flags in ``crop_production`` donates nothing, as for the table's own sales.
 EXTRA_SALE_DONORS = {
@@ -212,6 +216,17 @@ class DonorDerivationMissingError(Exception):
     but no ``Derivation`` column, so its donors, chosen by their derivation
     key, cannot be told.  Read as no donors, the call would silently value
     without them.  An ``Exception``, as :class:`DonorOverlapError`.
+    """
+
+
+class DonorSalesMissingWarning(UserWarning):
+    """A donor wave the call serves (:data:`EXTRA_SALE_DONORS`) has no row
+    carrying the donor key: the table served no rows for it, or none of them
+    is keyed (a renamed key upstream, a lost stamp).  The wave is valued
+    from the table's own sales only, which is what a wave with genuinely no
+    outside sales would get, so it is said rather than read as absence (PR
+    #2287 review, F2).  A donor wave the call does not serve is not read and
+    never warns.
     """
 
 
@@ -643,7 +658,8 @@ def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
     nothing.  The nested read's warnings are about rows this call does not
     serve; they are counted in the record by class, not re-issued (a strict
     lever still raises).  None when the country has none or no donor wave is
-    served.
+    served.  A served donor wave with no keyed row warns
+    :class:`DonorSalesMissingWarning`.
     """
     from collections import Counter
     from . import quantity_audit as qa
@@ -695,7 +711,17 @@ def _extra_sale_donors(country, served_waves) -> dict[str, Any] | None:
             f"crop_disposition's own (a key in {spec.get('own_sale_keys')} or an observation "
             f"starting {spec.get('own_sale_prefixes')}); their sale would be counted twice.  "
             f"First: {flat.iloc[bad[:3]][['t', 'i', 'production_obs']].astype(str).values.tolist()}")
-    t = _strings(flat['t'])
+    t = _strings(flat['t']) if 't' in flat else np.full(n, '', dtype=object)
+    # After the nested read's catch_warnings block, so the warning reaches the
+    # caller rather than the read_warnings count.
+    unkeyed = [w for w in want if not (mine & (t == w)).any()]
+    if unkeyed:
+        warnings.warn(
+            f"{country.name}/crop_disposition(valuation=...): no {table} row of "
+            f"{', '.join(unkeyed)} carries {key}, so {spec['name']} donate nothing there "
+            f"({n} {table} rows read for {', '.join(want)}); those waves are valued from "
+            f"crop_disposition's own sales only.",
+            DonorSalesMissingWarning, stacklevel=3)
     q = _floats(flat, 'Quantity_sold')
     value = _floats(flat, 'Value_sold')
     sale = (mine & np.isin(t, want) & np.isfinite(q) & (q > 0)

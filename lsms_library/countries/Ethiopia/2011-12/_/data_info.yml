@@ -5,8 +5,10 @@ Wave: 2011-12
 # they are merged on the household id (1:1 -- household_id is unique and blank-
 # free in BOTH frames: 3,969 cover rows / 3,917 geo rows, 0 keys duplicated in
 # both) and reduced to the (t, v) EA grain by Wave.cluster_features' existing
-# GH #161 collapse -- mean() for Latitude/Longitude (the cluster centroid),
-# first() for Region/District/Rural.  That is why `i` is in `final_index`:
+# GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
+# That is why `i` is in `final_index`:
 # the collapse only fires when `i` is an index level.  Merging on the CLUSTER
 # key v instead made the join many-to-many (333 EAs shared by ~3.9k households
 # on each side) -- a cartesian product.

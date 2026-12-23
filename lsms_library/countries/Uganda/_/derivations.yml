@@ -675,3 +675,133 @@ Uganda::household_roster::age-99-unknown:
     (t, i, pid); the 8 recorded-year rows stay 99 (tests/test_gh2068_uganda_age_99.py).
   contents: 'Uganda/_/CONTENTS.org, "household_roster: 2011-12 ages of 99"'
   since: '2026-12-20'
+
+# A HOUSEHOLD-level carry-forward of 2015-16 parcel area (GH #2126, U15; maintainer
+# rulings 2026-12-20, G5 and G11 option (a')).
+Uganda::plot_features::unchanged-household-carry:
+  waves: ['2018-19']
+  columns: [Area]
+  rows: {plot_id: Farm-level}
+  rule: >-
+    A 2018-19 household with a parcel whose size "remained the same" since the last
+    visit (AGSEC2A s2aq3_1a / AGSEC2B s2aq03_1 = 2) carries the total served Area of
+    its 2015-16 household's parcels, on one plot_id='Farm-level' row with every other
+    column NA and AreaUnit 'acres', when (1) GSEC1.t0_hhid names a 2015-16 household
+    with an AGSEC2A or AGSEC2B parcel, (2) no other 2018-19 household names the same
+    one, (3) every size answer given is "remained the same", (4) no parcel has a blank
+    size answer with nothing to show that it is new (no area, and no location, tenure,
+    soil or topography, which the form asks only of new parcels), (5) the
+    number of parcels answered equals the 2015-16 household's parcel count, (6) every
+    2015-16 parcel has a positive served Area (GPS reading, else the farmer's estimate,
+    over 2,500 acres screened, in hectares), and (7) no unchanged 2018-19 parcel is
+    served an area of its own.  The unchanged parcels keep their own rows with Area NA,
+    so the total is counted once.  A household failing a condition carries nothing; its
+    unchanged parcels are keyed Uganda::plot_features::unchanged-parcel-area-not-carried, and the
+    build counts it under the first condition it fails (attrs['unchanged_household_carry']
+    of the wave parquet, and an UnchangedCarryWarning).  846 of the 1,921 households with an unchanged
+    parcel carry, 1,235.02 ha over 1,565 parcels of 2015-16.  No parcel-ID link is made.
+  function: lsms_library.countries.Uganda._.uganda:derive_unchanged_household_carry
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_household_carry
+  raw_variables: [hhid, parcelID, s2aq3_1a, s2aq03_1, s2aq4, s2aq5, s2aq04, s2aq05, s2aq6, s2aq7,
+                  s2aq06, s2aq07, s2aq16, s2aq19, t0_hhid, HHID, a2aq4, a2aq5, a2bq4, a2bq5]
+  assumptions:
+    - text: >-
+        A parcel answered "remained the same" has the size it had at the last visit, and
+        the release does not carry that size: the questionnaire preloads it.
+      basis: questionnaire
+      evidence: >-
+        2018-19/Documentation/agriculture_qx.pdf, p. 3: "PRELOAD INFORMATION FOR COL 4 TO 9
+        IF YES col 16, 19"; "2=Remained the same (>> 10)"; location, tenure, acquisition and
+        year "ONLY FOR NEW PARCELS".  The area questions are blank on all 3,662 unchanged
+        parcels (2,923 AGSEC2A, 739 AGSEC2B).
+    - text: >-
+        A parcel with a blank size answer was not held in 2015-16 if it has an area or an
+        answer asked only of new parcels.  If it has neither, it may have been held, so its
+        household carries nothing.  Which it was is inferred, not recorded: the question
+        before ("still own this parcel? / new parcel") is not in the release.
+      basis: derived-from-data
+      evidence: >-
+        Of 1,740 blank answers, 1,366 have an area or such an answer and 374 have neither.
+        On every one of the 165 of the 374 in AGSEC2A the acquisition year is 999, as on
+        every parcel with a size answer, against 32% of the other blanks.  Counting them as
+        held would match the 2015-16 count in 100 more households.  Against: only 200 of
+        the 350 whose household has 2015-16 parcels share a roster and ID with one.
+        Condition (4) refuses 191 households, 46 of which met every other condition.
+    - text: t0_hhid names the 2015-16 household this household descends from.
+      basis: variable-label
+      evidence: >-
+        2018-19 GSEC1.t0_hhid, "Full wave5 UNPS household ID or wave6 split-off Parent
+        Household ID"; the same key as Uganda::sample::ea-tracking-key.
+    - text: >-
+        When every parcel the household held at the last visit is unchanged and their
+        number equals the 2015-16 household's parcel count, the 2015-16 parcels are those
+        parcels, so their total area is the household's area on them.  Equal counts do not
+        prove it: in 149 of the 846 households (180.8 ha) the split between owned and
+        use-rights parcels differs between the two waves.  The total is not
+        allocated to any parcel, because a parcel-ID link failed its checks (owned against
+        use rights disagrees on 16% of linked parcels, 52% of use-rights ones).
+      basis: modelling-choice
+      evidence: >-
+        Maintainer rulings 2026-12-20: G5 ("a HOUSEHOLD-level carry-forward instead of a
+        parcel link", .coder/ledger/uganda-rulings-20261219.md) and G11 option (a'), "Farm-level
+        row, consumers adjusted".  Checked against the household's 2019-20 farm size: within
+        2x for 67% of the 762 households with a complete total in both waves (Spearman
+        0.70), against 59% (0.60) for a 2015-16 total of households observed in 2018-19, 76%
+        (0.83) of 347 for an observation one year apart, and 39% (-0.03) at random.  A ratio
+        of exactly 2 counts as outside; counted as inside, 72% and 82%.  Without condition
+        (5) the total is 35% too high or 33% too low (.coder/ledger/sweep-uganda-rulings-20261220.md, round 2, U15).
+  validated_against: >-
+    derive(inputs) equals the served Farm-level Area on every carried household, and the
+    inputs join the served rows at (t, i) (tests/test_gh2126_uganda_unchanged_carry.py).
+  contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
+  since: '2026-12-20'
+
+# NOT a constructed value: the key marks a MISSING one, as
+# Nigeria::plot_features::gps-floor-withheld does for a plot kept with Area NA.
+# Ruling G11 asks that the parcels the carry does not reach be counted in attrs; the
+# key name was chosen by the coordinator (2026-12-22), not ruled.
+Uganda::plot_features::unchanged-parcel-area-not-carried:
+  waves: ['2018-19']
+  columns: [Area]
+  rule: >-
+    These rows hold no constructed value: Area is NA and stays NA.  The key marks a 2018-19
+    parcel whose size "remained the same" since the last visit, that is served no area, and
+    whose household gets no carried total.  The questionnaire carried the 2015-16 size
+    forward, the release omits it, and the household could not be linked safely to its
+    2015-16 parcels: it fails a condition of
+    Uganda::plot_features::unchanged-household-carry.  So the parcel has an area, and the
+    library does not know it.  2,097 of the 3,662 unchanged parcels, in 1,075 households.
+    The key is on 2,095 of them.  The other two, both of one household, have no answer in
+    any served column; the library drops such an empty row, and a key would bring it back.
+    The inputs give each parcel's reason, the first condition its household failed:
+    no_gsec1_link (the household is not in GSEC1, the file the link is read from), parent_has_no_parcels (no AGSEC2A or AGSEC2B
+    parcel in 2015-16), parent_shared (another 2018-19 household names the same one),
+    some_parcel_changed (a parcel held before grew or shrank), size_change_unanswered
+    (another parcel of the household has a blank size answer and nothing to show that it is
+    new), count_differs (parcels held before are not as many as the 2015-16 household's), parent_parcel_without_area (a
+    2015-16 parcel has no area) or unchanged_parcel_has_area (another unchanged parcel of
+    the household has one in 2018-19).
+  function: lsms_library.countries.Uganda._.uganda:unchanged_parcels_not_carried
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_parcel_not_carried
+  raw_variables: [hhid, parcelID, s2aq3_1a, s2aq03_1, s2aq4, s2aq5, s2aq04, s2aq05, s2aq6, s2aq7,
+                  s2aq06, s2aq07, s2aq16, s2aq19, t0_hhid]
+  assumptions:
+    - text: >-
+        The area is missing from the release, not from the interview: an unchanged parcel's
+        size was preloaded from the last visit and the size questions were skipped.
+      basis: questionnaire
+      evidence: >-
+        2018-19/Documentation/agriculture_qx.pdf, p. 3: "PRELOAD INFORMATION FOR COL 4 TO 9
+        IF YES col 16, 19"; "2=Remained the same (>> 10)".
+    - text: >-
+        A household that fails a condition is left without an area rather than given the
+        2015-16 total or a parcel-by-parcel link.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-20, G11: unlinked parcels stay NA and are counted in a
+        warning and attrs (.coder/ledger/sweep-uganda-u15-20261220.md).
+  validated_against: >-
+    The key is on exactly the inputs' parcels that are served, none with an Area; the
+    reasons partition the inputs (tests/test_gh2126_uganda_unchanged_carry.py).
+  contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
+  since: '2026-12-22'

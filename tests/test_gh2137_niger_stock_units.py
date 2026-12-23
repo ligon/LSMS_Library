@@ -108,7 +108,9 @@ def reads_stock(text, suffix):
         names = [getattr(n, 'id', None) or getattr(n, 'attr', None) for n in nodes]
         names += [a.name for n in nodes if isinstance(n, (ast.Import, ast.ImportFrom))
                   for a in n.names]
-        return (any(COLUMN.fullmatch(s) for s in strings)
+        columns = [n.attr for n in nodes if isinstance(n, ast.Attribute)]       # d.s16dq13a
+        columns += [n.arg for n in nodes if isinstance(n, ast.keyword) and n.arg]  # f(s16dq13a=...)
+        return (any(COLUMN.fullmatch(s) for s in strings + columns)
                 or any(SHARED.fullmatch(n) for n in names if isinstance(n, str)))
     scalars = [e.value for e in yaml.parse(text) if isinstance(e, yaml.ScalarEvent)]
     return any(COLUMN.fullmatch(s) for s in scalars)
@@ -116,11 +118,13 @@ def reads_stock(text, suffix):
 
 def test_reads_stock_sees_code_and_not_comments():
     for code in ("x = d['s16dq13a']", "cols = ('S16DQ13b',)", 'f = f"s16dq13{part}"',
+                 'x = d.s16dq13a', 'x = d.S16DQ13B.sum()', "x = d.rename(columns=dict(s16dq13a='Stock'))",
+                 'x = d.assign(s16dq13d=0)',
                  'from lsms_library.ehcvm import DISPOSITIONS',
                  'import lsms_library.ehcvm as e\ne.derive_hh_crop_harvest_total(a, b, k)'):
         assert reads_stock(code, '.py'), code
     for quiet in ('# s16dq13a is not read', '\"\"\"No table reads s16dq13 (see DISPOSITIONS).\"\"\"',
-                  "x = d['s16dq12']"):
+                  "x = d['s16dq12']", 'x = d.s16dq12', 'x = f(**kw)', 'x = d.assign(s16dq12=0)'):
         assert not reads_stock(quiet, '.py'), quiet
     assert reads_stock('crop:\n  myvars:\n    Stock: s16dq13a\n', '.yml')
     assert not reads_stock('# s16dq13a\nrule: "s16dq13 is not read"\n', '.yml')
