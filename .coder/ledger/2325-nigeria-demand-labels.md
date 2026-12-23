@@ -30,6 +30,15 @@ was inserted with `lsms_library/util/orgtbl.py`.
 The issue's screen is in Nigeria's `CONTENTS.org`, "Demand Label". It was run
 with the CFE files of `fb9bd84c`, whose checksums match the recorded ones.
 
+Base da7d36234 against 5bda46f13, cold, private data roots:
+- 16 default and Aggregate frames are equal; warm equals cold for all 24.
+- `labels='Demand'`: 121 food labels become 110 groups. Expenditure per
+  household-visit is equal in every grouping, 338,542,919.67 naira in all.
+- CFE keeps 44 goods in the all-market fit, against 40 with Aggregate and 44 with
+  Preferred labels.
+- Hashes: 25 of 577 country tables and 250 of 2,420 wave tables, all Nigeria; no
+  build-transform or framework-import fingerprint.
+
 ## Every Preferred Label and its Demand group
 182 labels, 170 groups. The 47 labels in the table share a group or
 change name. The other 135 are their own group, as in Aggregate; they are
