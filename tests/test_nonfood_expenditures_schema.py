@@ -82,6 +82,12 @@ EXPECTED_TOTALS = {
     ('Togo', '2021-22'): 966590553.3,  # GH #1697: the sum of s09b..s09f, by oracle
 }
 
+#: (country, wave) -> rows whose recorded amount is 0.  Every other cell must have
+#: none.  Ethiopia (GH #2327): the released files hold these zeros, 24 beside a Yes
+#: and 7 beside an undocumented answer code.  They were not filled in by a reshape,
+#: so the exact count is pinned: one more is a fabricated zero, one fewer a lost row.
+RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23}
+
 
 # ---------------------------------------------------------------------------
 # Config tier -- no microdata required
@@ -212,16 +218,22 @@ def test_no_fabricated_zeros(built, country):
     row of s09b..s09f passes the gate `q02 == 1`, and
     `tests/test_togo_nonfood_expenditures.py` pins that all 108,445 of them
     reach the API.  Collapsing those to 0 would be the same mistake in the
-    other direction.
+    other direction.  In Ethiopia a NaN row can also be an unanswered item
+    (`Ethiopia/_/data_scheme.yml`), which is no more a 0 than Togo's is.
+
+    A zero the survey itself recorded is allowed where `RECORDED_ZEROS` counts it.
     """
     df = _frame(built, country)
     e = df['Expenditure']
     assert e.notna().any(), (
         f'{country}/{TABLE}: Expenditure is 100% NaN.')
-    assert not (e == 0).any(), (
-        f'{country}/{TABLE}: {int((e == 0).sum())} rows have an Expenditure '
-        f'of exactly 0.  Those are the zeros the pivot used to fabricate for '
-        f'every (household, item) pair the survey never recorded.')
+    zeros = e[(e == 0).fillna(False)].groupby(level='t').size().to_dict()
+    recorded = {w: n for (c, w), n in RECORDED_ZEROS.items() if c == country}
+    assert zeros == recorded, (
+        f'{country}/{TABLE}: rows with an Expenditure of exactly 0, by wave: '
+        f'{zeros}; the survey recorded {recorded}.  Any other zero is what the '
+        f'pivot used to fabricate for every (household, item) pair the survey '
+        f'never recorded.')
     assert not (e < 0).any(), (
         f'{country}/{TABLE}: {int((e < 0).sum())} rows have a negative '
         f'Expenditure.')
