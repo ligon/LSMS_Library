@@ -90,7 +90,31 @@ Data Scheme:
     District: str
     Latitude: float
     Longitude: float
-  
+
+  # GH #2240: what each household's released point was displaced from, and
+  # whether there is one.  2009-10, 2010-11 and 2011-12; not 2005-06, whose file
+  # is a copy of 2009-10's (ruling 2026-12-23).  Not a residence status.
+  household_geovariables:
+    index: (t, i)
+    SourceMember: str
+    OffsetBasis: {type: str, optional: true}
+    PointStatus: str
+
+  # GH #2242: the producer's rainfall for each household, same three waves.
+  # `t` is the survey wave, `Period` the weather year or `average`.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    RainfallRegime: {type: str, optional: true}
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str
+
   household_roster:
     index: (t, i, pid)
     Sex: str

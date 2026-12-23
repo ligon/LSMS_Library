@@ -24,14 +24,15 @@ from lsms_library.country import (
 
 # --------------------------------------------------------------------------
 # The shipped schema keeps the historical exclusions and the approved native
-# roster (#1529) and geovariables (#449) shapes. The old-version fallback
+# roster (#1529), geovariables (#449) and rainfall (#2242) shapes. The old-version fallback
 # remains historical.
 # --------------------------------------------------------------------------
 def test_shipped_yaml_reproduces_historical_set():
     native = {'cultivation_records': ['t', 'i', 'cultivation_obs'],
               'farm_cost_operands': ['t', 'i', 'cost_obs'],
               'household_geovariables': ['t', 'i'],
-              'plot_geovariables': ['t', 'i', 'plot_id']}
+              'plot_geovariables': ['t', 'i', 'plot_id'],
+              'household_rainfall': ['t', 'i', 'Period', 'Window']}
     assert len(_NO_V_JOIN_FALLBACK) == 8
     assert set(_no_v_join_tables()) == set(_NO_V_JOIN_FALLBACK) | set(native)
     data = C.yaml.safe_load(C.files('lsms_library').joinpath('data_info.yml').read_text())

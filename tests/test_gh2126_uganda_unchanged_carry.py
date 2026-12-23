@@ -68,7 +68,7 @@ def native_mapping_directory(monkeypatch):
 #   12 parent_shared with 13, which is in GSEC1 and has no parcel at all.
 # ---------------------------------------------------------------------------
 
-#: Location, tenure, soil, topography: asked only of a new parcel.
+#: Location, tenure, soil, topography: preloaded for a parcel held before.
 NEW_ONLY = {'A': ('s2aq6', 's2aq7', 's2aq16', 's2aq19'),
             'B': ('s2aq06', 's2aq07', 's2aq16', 's2aq19')}
 
@@ -156,6 +156,24 @@ def test_any_sign_of_a_new_parcel_lets_the_household_carry(letter, column):
     assert _gates(a18, b18, *rest)[1]['10'] == 'size_change_unanswered'
     src.loc[row, column] = 1.0
     assert _gates(a18, b18, *rest)[1]['10'] == 'carried'
+
+
+@pytest.mark.parametrize('letter', ['A', 'B'])
+@pytest.mark.parametrize('which,value', [
+    *[(n, v) for n in (0, 1) for v in (0.0, -1.0, 2500.5)],       # GPS, estimate
+    (2, 0), (2, 5), (3, 5), (4, 5), (5, 7), *[(n, 99) for n in (2, 3, 4, 5)]])
+def test_an_unusable_value_does_not_show_a_new_parcel(letter, which, value):
+    # GH #2126, review of PR #2308 (R3): a recorded 0, an undecoded code or an
+    # implausible area is not a sign of a new parcel.  None occurs in the release.
+    a18, b18, *rest = _frames()
+    if letter == 'B':
+        a18 = a18[~(a18['hhid'].eq(10) & a18['parcelID'].eq(2))]
+        b18 = pd.concat([b18, pd.DataFrame({'hhid': [10], 'parcelID': [2]})], ignore_index=True)
+    src = {'A': a18, 'B': b18}[letter]
+    row = src.index[src['hhid'].eq(10) & src['parcelID'].eq(2)]
+    own = {'A': ('s2aq4', 's2aq5'), 'B': ('s2aq04', 's2aq05')}[letter]
+    src.loc[row, (own + NEW_ONLY[letter])[which]] = value
+    assert _gates(a18, b18, *rest)[1]['10'] == 'size_change_unanswered'
 
 
 def test_where_the_unanswered_gate_stands():
