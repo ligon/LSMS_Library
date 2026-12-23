@@ -196,18 +196,15 @@ purch['bought'] = bought.loc[purch.index]
 # Missing-value codes are blanked on each s2d LINE, before the sum (ruling @ligon
 # 2026-12-22, GH #2214 option (c)).  Other inorganic pools six lines per household
 # (the two truncated 'Co' types, PN, KC, Ni, 'Autres'), so a pair-level mask let
-# two 9,999 lines through as 19,998 and 9,999 + 150 as 10,149.  The quantity codes
-# are plot_inputs_finalize's (only 9,999 occurs in s2dq09a: 71 lines).  The value
-# s2dq09c has its own: 999,999 (50 lines) and 99,999 (2), every one on a line
-# whose answer is 'Manquant', whose quantity is 9,999, or beside a quantity it
-# cannot have paid for (999,999 FCFA for 10 kg of manure); the largest other
-# value is 831,251.
-_QTY_CODES = [99, 999, 9999, 99999]
-_VALUE_CODES = [99999, 999999]
-qty = pd.to_numeric(purch['s2dq09a'], errors='coerce')
-purch['qty'] = qty.mask(qty.isin(_QTY_CODES))
-value = pd.to_numeric(purch['s2dq09c'], errors='coerce')
-purch['value'] = value.mask(value.isin(_VALUE_CODES))
+# two 9,999 lines through as 19,998 and 9,999 + 150 as 10,149.  get_dataframe
+# decodes them, line by line, as tier-B decisions in Mali/_/missing_codes.yml
+# (ruling 2, 2026-12-22).  On the fertilizer lines read here: 9,999 in the
+# quantity s2dq09a (71 lines; 99, 999 and 99,999 occur on none), and 99,999 (2)
+# and 999,999 (50) in the value s2dq09c, every one on a line whose answer is
+# 'Manquant', whose quantity is 9,999, or beside a quantity it cannot have paid
+# for (999,999 FCFA for 10 kg of manure).  So nothing is masked here.
+purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')
+purch['value'] = pd.to_numeric(purch['s2dq09c'], errors='coerce')
 # The unit as recorded ('Kilogramme', 'Charretée', ...), as the EHCVM s16b rows of
 # 2018-19 / 2021-22 serve s16bq09b; 'Manquant' -> NA.
 _unit = purch['s2dq09b'].astype('string').str.strip()

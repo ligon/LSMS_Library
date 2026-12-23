@@ -426,7 +426,8 @@ Data Scheme:
     # (rulings 2026-12-21 / 2026-12-22, Purchased False: used, not bought, as
     # in 2018-19 / 2021-22).  2014-15's s2d is served the same way since ruling
     # (c), 2026-12-22, its missing-value codes blanked on each line before the
-    # sum; until then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
+    # sum (decoded at the read, tier B, _/missing_codes.yml; ruling 2); until
+    # then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
     # is unanswered on every line but records a positive quantity bought is
     # served as bought (ruling 2026-12-22).
     # Improved is set on seed rows (s1eq04 / s11cq10).
@@ -473,8 +474,8 @@ Data Scheme:
     # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
     # column): 2017-18 seed rows, s11cq13 "Montant payé pour ces semences", and
     # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8);
-    # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,999 blanked per
-    # line (ruling (c), 2026-12-22).
+    # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,999 decoded per
+    # line at the read (tier B; rulings (c) and 2, 2026-12-22).
     # Served as recorded; monetary (`currency._DEFAULT_MONETARY`).
     Value_purchased:
       type: float

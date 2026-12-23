@@ -4889,10 +4889,11 @@ Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 
   respondent ID (constant within a household), and the line order differs from household to
   household.  Both are served as =Other inorganic=, with PNT, KCL, Nieleni and "Autres", so that
   pair pools six lines per household.  Every other type has one line.
-- Missing-value codes are recorded per LINE.  =s2dq09a= carries 9,999 on 71 lines (34
-  =Manquant=, 37 Oui).  The value =s2dq09c= has its own codes, 999,999 on 50 lines and 99,999
-  on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or beside a quantity it cannot
-  have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg of urea).  The largest other
+- Missing-value codes are recorded per LINE.  On the fertilizer lines read here, =s2dq09a=
+  carries 9,999 on 71 (34 =Manquant=, 37 Oui), and the value =s2dq09c= has its own codes,
+  999,999 on 50 and 99,999 on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or
+  beside a quantity it cannot have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg
+  of urea).  The largest other
   value is 831,251 (350 kg of Other inorganic).  36 Oui lines record a value of 0.
 - 22 =(i, input)= pairs leave =s2dq08= unanswered on every line but record an amount.  19 are
   0, and 3 are positive: =EACI14_234009= Compost 8, and =EACI14_337003= Compost 305 and Manure
@@ -4924,10 +4925,13 @@ The row has no application (=Quantity= NA, =u= =Unknown=), and =crop= is =(not
 crop-specific)=.  Plot rows lose the copied =Purchased= and =Quantity_purchased=.  An organic
 plot row keeps its own acquisition answer (='Achat'=).
 
-The codes are blanked on each line BEFORE the sum: quantities 99 ... 99999 (the list
-=plot_inputs_finalize= uses), values 99,999 and 999,999.  Masking the pair's sum instead let
-codes through as sums, on 6 Other inorganic pairs: 9,999 + 9,999 = 19,998 (4 pairs, 3 of them
-unanswered), 9,999 + 150 = 10,149 and 9,999 + 7,125 = 17,124.
+The codes are blanked on each line BEFORE the sum.  Since ruling 2 (2026-12-22) they are tier-B
+decisions in =_/missing_codes.yml=, decoded by =get_dataframe= at the read: 9,999 in =s2dq09a=
+(by the coordinator's extension of the ruling to the quantity), and 99,999 and 999,999 in
+=s2dq09c=.  Until then the script masked them, the quantity with =plot_inputs_finalize='s list
+99 ... 99999 (99, 999 and 99,999 occur on no line, so no served value moves).  Masking the
+pair's sum instead let codes through as sums, on 6 Other inorganic pairs: 9,999 + 9,999 =
+19,998 (4 pairs, 3 of them unanswered), 9,999 + 150 = 10,149 and 9,999 + 7,125 = 17,124.
 
 A recorded "did not buy" is served (=Purchased= False) only where the household applied the
 input on some plot.  That means a positive quantity, net of the codes, as in 2017-18 (rulings
@@ -4970,7 +4974,8 @@ added and 3 plot rows gone.
 
 *Round 4 (2026-12-22), cold, against the round's merge base (=44c60bdda=: GitHub development
 =ff07199b9= merged).*  Ruling 1 moves =Purchased= from NA to True on 3 Farm-level rows
-(=EACI14_234009= Compost, =EACI14_337003= Compost and Manure) and nothing else.
+(=EACI14_234009= Compost, =EACI14_337003= Compost and Manure) and nothing else.  Ruling 2 (the
+codes moved to tier B) changes no cell.
 
 Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= goes from
 1,726,275.6 on 4,550 plot rows to 324,610.5 on 1,611 Farm-level rows.  =Purchased= moves on all
@@ -4995,11 +5000,11 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
 *Residuals.*
 - The 19 unanswered pairs recording 0 are served with =Purchased= NA and =Quantity_purchased= 0,
   as recorded (ruling 2026-12-22); the 3 recording a positive quantity are served as bought.
-- The value codes 99,999 and 999,999 are masked as missing-value codes on the evidence above.
-  That reading is flagged for the maintainer.  Both masks are in the script.  The library's
-  home for a hand-adjudicated code is tier B (=_/missing_codes.yml=, GH #1983), which lists
-  neither =s2dq09a= nor =s2dq09c=; moved there, the codes would be decoded at the read, for
-  every reader of the file.
+- Tier B (ruling 2) decodes the codes file-wide, for every reader of =EACIS2D_p2.dta= (only
+  this script reads it), so also on phytosanitary lines no table serves: 9,999 on 22, none with
+  a unit recorded (=Manquant= or blank).  14 of the 22 leave =s2dq08= unanswered and 8 answer
+  Oui; 16 record a value of 999,999, 5 none, and one (=EACI14_703006=) 3,750.  The file holds
+  93 9,999 and 66 999,999.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
 - Mapping =Co= to NPK is GH #2286 (filed 2026-12-22): read the questionnaire, then propose.
 - With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases:

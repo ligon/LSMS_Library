@@ -41,7 +41,11 @@ SCRIPT = ROOT / "2017-18" / "_" / "plot_inputs.py"
 SCRIPT_2014 = ROOT / "2014-15" / "_" / "plot_inputs.py"
 FARM = "Farm-level"
 CODES = [99, 999, 9999, 99999]     # plot_inputs_finalize's quantity sentinels
-VALUE_CODES_2014 = [99999, 999999]  # s2dq09c's own missing-value codes
+S2D = "2014-15/Data/EACIS2D_p2.dta"
+# Mali/_/missing_codes.yml's s2d decisions (ruling 2, 2026-12-22), pinned here so the
+# oracle below does not read them from the file it checks.
+S2D_DECISIONS = {"s2dq09a": [9999], "s2dq09c": [99999, 999999]}
+VALUE_CODES_2014 = S2D_DECISIONS["s2dq09c"]
 
 
 class TestScript:
@@ -81,11 +85,19 @@ class TestScript:
         assert "_unanswered = hh_purch['Purchased'].isna()" in src
         assert ".gt(0).fillna(False)" in src
 
-    def test_2014_masks_each_line_before_the_sum(self):
+    def test_2014_codes_are_decoded_per_line_at_the_read(self):
+        """The s2d codes are tier-B decisions (ruling 2, 2026-12-22), so ``get_dataframe``
+        blanks them on each line before the script sums a pair; the script masks nothing."""
+        from lsms_library import missing_codes as mc
+        decisions = [d for d in mc.load_decisions(ROOT / "_" / mc.CURATED_FILE)
+                     if d.file == S2D]
+        assert {d.variable: sorted(d.codes) for d in decisions} == S2D_DECISIONS
+        assert all(d.tier == "B" and set(d.meanings) == {"missing"} for d in decisions)
         src = SCRIPT_2014.read_text(encoding="utf-8")
-        total = src.index("hh_purch = _purchase_totals(purch)")
-        assert -1 < src.find("purch['qty'] = qty.mask(qty.isin(_QTY_CODES))") < total
-        assert -1 < src.find("purch['value'] = value.mask(value.isin(_VALUE_CODES))") < total
+        assert "s2d = get_dataframe('../Data/EACIS2D_p2.dta')" in src
+        assert "missing_codes=False" not in src
+        assert "purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')" in src
+        assert "purch['value'] = pd.to_numeric(purch['s2dq09c'], errors='coerce')" in src
 
     def test_it_reads_the_value_paid(self):
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
@@ -363,7 +375,9 @@ class TestOracle2014:
         node, = [n for n in tree.body if isinstance(n, ast.Assign)
                  and any(getattr(t, "id", None) == "_S2D_TYPE" for t in n.targets)]
         types = ast.literal_eval(node.value)
-        raw = get_dataframe(str(ROOT / "2014-15" / "Data" / "EACIS2D_p2.dta"))
+        # Natively, with the codes blanked below from this file's own lists, so the oracle
+        # does not take its codes from the decisions it checks.
+        raw = get_dataframe(str(ROOT / S2D), missing_codes=False)
         raw["input"] = raw["s2dq01"].astype("string").str.strip().map(types)
         raw = raw[raw["input"].notna()].copy()
         sys.path.insert(0, str(ROOT / "_"))
@@ -381,7 +395,9 @@ class TestOracle2014:
             raw["unit"] = unit.mask(unit.isin(["Manquant", ""]))
         finally:
             os.chdir(here)
-        # Each LINE's code blanked, then summed (the ruling); the finalizer's own
+        # Each LINE's code blanked, from this file's lists, then summed (the ruling); the
+        # library decodes the same codes at the read (test_the_read_blanks_exactly_the_
+        # decided_codes).  The finalizer's own
         # pair-level sentinel mask applies after the sum, so it is emulated in _slots'
         # callers, and test_no_pair_sum_is_itself_a_code shows it changes nothing here.
         qty = pd.to_numeric(raw["s2dq09a"], errors="coerce")
@@ -401,6 +417,19 @@ class TestOracle2014:
         if "Derivation" not in served.columns:
             served = served.assign(Derivation=pd.NA)
         return _slots(served, raw)
+
+    def test_the_read_blanks_exactly_the_decided_codes(self):
+        """Decoded against native: ``get_dataframe`` blanks the decided codes of s2dq09a and
+        s2dq09c and nothing else, and each decided code occurs in the file."""
+        from lsms_library.local_tools import get_dataframe
+        native = get_dataframe(str(ROOT / S2D), missing_codes=False)
+        decoded = get_dataframe(str(ROOT / S2D))
+        for variable, codes in S2D_DECISIONS.items():
+            n = pd.to_numeric(native[variable], errors="coerce")
+            d = pd.to_numeric(decoded[variable], errors="coerce")
+            assert all(n.eq(c).any() for c in codes), variable
+            want = n.mask(n.isin(codes))
+            assert ((d == want) | (d.isna() & want.isna())).all(), variable
 
     def test_one_farm_level_row_per_household_input(self, frames):
         served, _, _ = frames
