@@ -286,7 +286,7 @@ def test_credentials_reach_only_the_guarded_shard_step():
         assert 'inherit' not in str(rest) and 'uses' not in rest, name
     assert not re.search(r'secrets\b|github\.token', str(workflow['env']))
     assert workflow['jobs']['shard']['permissions'] == {'contents': 'read'}
-    # Nothing leaves a shard except the ten checked words: no artifact, no cache.
+    # Nothing leaves a shard except the eight checked outputs: no artifact, no cache.
     used = {step['uses'] for job in workflow['jobs'].values() for step in job['steps'] if 'uses' in step}
     assert used == {'actions/checkout@v4', 'actions/setup-python@v5'}
 
@@ -361,9 +361,13 @@ def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate()
     full['run'] = full['run'].replace(parallel, 'poetry run pytest ', 1)
     assert reused == existing['jobs']['data-tests']['steps'][1:]
     assert shard['env'] == existing['jobs']['data-tests']['env']
-    # A hang must fail in hours, not six; the reasons for the number are in
-    # the workflow.  It must still exceed the prebuild limits plus the tests.
+    # A hang must not run for six hours; the workflow gives the reasons for the
+    # number.  It must leave the tests of a slow leg (90 minutes in all) room
+    # even if both prebuild steps run to their own limits.
     assert shard['timeout-minutes'] == '150'
+    prebuild = [int(step['timeout-minutes']) for step in shard['steps']
+                if '--stage data-prebuild' in step.get('run', '')]
+    assert prebuild == [30, 15] and 150 - sum(prebuild) >= 90
 
 
 @pytest.mark.parametrize('shard', ['1', '2', '3', '4'])

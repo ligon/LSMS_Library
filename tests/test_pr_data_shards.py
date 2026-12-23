@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import types
@@ -41,9 +42,12 @@ def test_a_new_file_is_assigned_without_touching_the_configuration():
 
 def test_the_recorded_weights_balance_the_shards():
     config = shards.load_config()
-    load = dict.fromkeys(range(1, 5), 0)
+    load, built = dict.fromkeys(range(1, 5), 0), set()
     for name, shard in shards.plan(FILES, 4, config).items():
         load[shard] += config['seconds'].get(name, config['default_seconds'])
+        built |= {(shard, need) for need in config['builds'].get(name, ())}
+    for shard, need in built:
+        load[shard] += config['build_seconds'][need]
     assert max(load.values()) <= 1.05 * min(load.values()), load
 
 
@@ -53,30 +57,53 @@ def test_files_listed_together_share_a_shard():
     for group in config['together']:
         assert set(group) <= set(FILES), 'a renamed or deleted file is still listed'
         assert len({owner[name] for name in group}) == 1, group
+    # The shipped list may be empty, so also show that a group is kept together.
+    group = [name for shard in (1, 2, 3, 4) for name in [f for f in FILES if owner[f] == shard][:2]]
+    owner = shards.plan(FILES, 4, {**config, 'together': [group]})
+    assert len({owner[name] for name in group}) == 1 and sorted(owner) == FILES
 
 
 # ------------------------------------------------- a real split, end to end
 
-@pytest.fixture(scope='module')
-def suite(tmp_path_factory):
-    """Seven small files in a Git checkout, run whole and in four shards."""
-    root = tmp_path_factory.mktemp('suite')
+def _checkout(root, extra, commit=True):
+    """Seven small files plus ``extra`` ``{path: text}``, committed in Git."""
+    root.mkdir(exist_ok=True)
     (root / 'tests').mkdir()
     (root / 'scripts').mkdir()
     (root / '.github').mkdir()
-    for name in ('scripts/pr_data_shards.py', 'scripts/private_ci_check.py', '.github/pr_data_shards.json'):
+    for name in ('scripts/pr_data_shards.py', 'scripts/private_ci_check.py'):
         (root / name).write_bytes((ROOT / name).read_bytes())
+    allowed = {f'tests/test_part{i}.py': {'most': 1, 'why': 'test_two'} for i in range(7)}
+    (root / '.github/pr_data_shards.json').write_text(json.dumps(
+        {**shards.load_config(), 'together': [], 'builds': {}, 'build_seconds': {}, 'skips': allowed}))
     for i in range(7):
         (root / f'tests/test_part{i}.py').write_text(
             'import pytest\n@pytest.mark.parametrize("x", ["private-%d"])\n'
             'def test_one(x): pass\ndef test_two(): pytest.skip("private reason")\n' % i
             + 'def test_more(): pass\n' * (i == 3))
+    return _commit(root, extra) if commit else (root, None)
+
+
+def _commit(root, extra):
+    for name, text in extra.items():
+        (root / name).write_text(text)
     git = ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-C', str(root)]
     for args in (['init', '-q'], ['add', '-A'], ['commit', '-qm', 'suite']):
         subprocess.run([*git, *args], check=True, capture_output=True, timeout=30)
     head = subprocess.run([*git, 'rev-parse', 'HEAD'], check=True, capture_output=True,
                           text=True, timeout=30).stdout.strip()
     return root, head
+
+
+SKIPPED = 'tests/test_needs_plotting.py'
+MODULE_SKIP = 'import pytest\npytest.importorskip("no_such_private_package")\ndef test_never(): pass\n'
+
+
+@pytest.fixture(scope='module')
+def suite(tmp_path_factory):
+    """Seven files that run and one that skips itself at collection, as
+    ``tests/test_visualizations.py`` does where matplotlib is missing."""
+    return _checkout(tmp_path_factory.mktemp('suite'), {SKIPPED: MODULE_SKIP})
 
 
 def run_shard(root, shard, tmp_path, *extra, wrapper=('--public-shard-receipt',)):
@@ -103,12 +130,188 @@ def test_four_real_shards_add_up_and_the_gate_accepts_them(suite, tmp_path):
         assert 'private' not in (run.stdout + run.stderr + output).replace('private-ci-check', '')
         assert output.startswith(f'receipt_{shard}=') and output.count('\n') == 1
         receipts.append(output.split('=', 1)[1].strip())
+        assert f'shard file skipped at collection, not run: {SKIPPED}\n' in run.stdout
+        # JUnit counts the skipped file as a case; the receipt does not.
+        record = json.loads(receipts[-1])
+        assert f'junit tests={record["executed"] + 1} ' in run.stdout
+        assert record['skips'] == {name: [1, 2 + (name == 'tests/test_part3.py')] for name in record['files']}
+        assert record['collection_skips'] == [SKIPPED] and SKIPPED not in record['files']
     records = [json.loads(receipt) for receipt in receipts]
     assert sorted(f for r in records for f in r['files']) == [f'tests/test_part{i}.py' for i in range(7)]
     assert {r['all_tests'] for r in records} == {15} and sum(r['tests'] for r in records) == 15
     gate = _inline('PR_DATA_SHARD_GATE')['require_shards']
     assert gate('success', 'validate', 'success', head, ['full'] * 4, receipts) == (
-        '15 tests in 7 files, each in exactly one of 4 shards')
+        '15 tests in 7 files, each in exactly one of 4 shards; '
+        f'7 tests skipped, as declared, in 7 files, and 0 by a mark; 1 files skipped at collection, not run: {SKIPPED}')
+
+
+def _dies_once(when):
+    return ('import os\n'
+            f'def {when}:\n'
+            '    if os.environ.get("PYTEST_XDIST_WORKER") == "gw0": os._exit(3)\n')
+
+
+SAME_SKIP = 'from skipper import leave\nleave()\n'
+
+
+@pytest.mark.parametrize('extra', [
+    pytest.param({'tests/test_broken.py': 'raise RuntimeError("private")\n'}, id='collection-error'),
+    pytest.param({'conftest.py': _dies_once('pytest_runtest_call(item)')}, id='worker-dies-in-a-test'),
+    # xdist reports two skips raised on one line of a helper as one.
+    pytest.param({'skipper.py': 'import pytest\ndef leave(): pytest.skip("x", allow_module_level=True)\n',
+                  'tests/test_s1.py': SAME_SKIP, 'tests/test_s2.py': SAME_SKIP}, id='two-skips-seen-as-one'),
+    pytest.param({'conftest.py': 'import os, pytest\ndef pytest_ignore_collect(collection_path):\n'
+                                 '    if os.environ.get("PYTEST_XDIST_WORKER") == "gw0" and '
+                                 'collection_path.name == "test_part6.py": return True\n'},
+                 id='workers-disagree-on-a-file-of-another-shard'),
+])
+def test_a_run_that_does_not_add_up_fails(tmp_path, extra):
+    root, _ = _checkout(tmp_path / 'suite', extra)
+    run, output = run_shard(root, 1, tmp_path)
+    assert run.returncode != 0, run.stdout
+    assert not output and 'private"' not in run.stdout
+
+
+def test_duplicate_node_ids_reach_the_gate_as_tests_not_run(tmp_path):
+    """xdist runs two equal ids once; the gate refuses ``executed < tests``."""
+    root, _ = _checkout(tmp_path / 'suite', {
+        'conftest.py': 'import pytest\n@pytest.hookimpl(wrapper=True)\n'
+                       'def pytest_collection_modifyitems(items):\n    items += list(items)\n    return (yield)\n'})
+    record = json.loads(run_shard(root, 1, tmp_path)[1].split('=', 1)[1])
+    assert record['tests'] == 2 * record['executed'] > 0
+    with pytest.raises(ValueError, match='Shard 3 ran'):
+        gate(records=_edit(2, tests=2 * _records()[2]['tests']))
+
+
+def test_a_real_session_uses_the_crash_safe_scheduler(tmp_path):
+    root, _ = _checkout(tmp_path / 'suite', {
+        'conftest.py': 'import pathlib, pytest\n@pytest.hookimpl(wrapper=True, optionalhook=True)\n'
+                       'def pytest_xdist_make_scheduler(config, log):\n    made = yield\n'
+                       '    pathlib.Path("scheduler").write_text(type(made).__name__)\n    return made\n'})
+    assert run_shard(root, 1, tmp_path)[0].returncode == 0
+    assert (root / 'scheduler').read_text() == 'CrashSafeLoadFile'
+
+
+def test_a_worker_that_dies_while_collecting_loses_nothing(tmp_path):
+    root, _ = _checkout(tmp_path / 'suite', {'conftest.py': _dies_once('pytest_collection_finish(session)')})
+    run, output = run_shard(root, 1, tmp_path)
+    if run.returncode == 0:         # xdist replaced it
+        record = json.loads(output.split('=', 1)[1])
+        assert record['executed'] == record['tests'] > 0 and record['all_tests'] == 15
+    else:
+        assert not output
+
+
+WARM = 'tests/test_part0.py'      # the plan gives it to shard 1
+READER = ('import os, pathlib, pytest\n'
+          'table = pathlib.Path(os.environ["TOY_ROOT"], "Mali", "sample")\n'
+          'def test_reads():\n    if not table.exists(): pytest.skip("MESSAGE")\n')
+LIBRARY = {     # just enough of the API for the plugin to build through
+    'lsms_library/__init__.py':
+        'import os, pathlib\nroot = pathlib.Path(os.environ["TOY_ROOT"])\nclass Country:\n'
+        '    def __init__(self, name): self.name = name\n'
+        '    def sample(self):\n        (root / self.name).mkdir(exist_ok=True)\n'
+        '        with open(root / self.name / "sample", "a") as f: f.write("built\\n")\n',
+    'lsms_library/paths.py': 'from lsms_library import root\ndef data_root(): return root\n'
+                             'def countries_root(): return root\n'}
+
+
+def _reader_suite(tmp_path, message='not warm', files=(WARM,), **config):
+    root, _ = _checkout(tmp_path / 'suite', {}, commit=False)
+    path = root / '.github/pr_data_shards.json'
+    full = json.loads(path.read_text())
+    for name in files:
+        full['skips'].pop(name, None)
+    path.write_text(json.dumps({**full, **config}))
+    (root / 'lsms_library').mkdir()
+    return _commit(root, {**LIBRARY, **{name: READER.replace('MESSAGE', message) for name in files}})[0]
+
+
+def test_a_declared_table_is_built_once_before_its_readers_run(tmp_path, monkeypatch):
+    (tmp_path / 'data').mkdir()
+    monkeypatch.setenv('TOY_ROOT', str(tmp_path / 'data'))
+    readers = [WARM, 'tests/test_part4.py', 'tests/test_part5.py']      # on both workers of one shard
+    root = _reader_suite(tmp_path, files=readers, together=[readers], build_seconds={'Mali/sample': 1},
+                         builds={name: ['Mali/sample'] for name in readers})
+    run, output = run_shard(root, 1, tmp_path)
+    assert run.returncode == 0, run.stdout
+    record = json.loads(output.split('=', 1)[1])
+    assert set(readers) <= set(record['files']) and not set(readers) & set(record['skips'])
+    assert (tmp_path / 'data/Mali/sample').read_text() == 'built\n'
+
+
+@pytest.mark.parametrize('message', ['not warm', 'worded in some new way'])
+def test_a_skip_nobody_declared_fails_the_shard(tmp_path, monkeypatch, message):
+    """A table dropped from ``builds``, or a new file that needs one."""
+    (tmp_path / 'data').mkdir()
+    monkeypatch.setenv('TOY_ROOT', str(tmp_path / 'data'))
+    run, output = run_shard(_reader_suite(tmp_path, message), 1, tmp_path)
+    assert run.returncode == 1 and not output
+    assert 'shard receipt unavailable: undeclared skips, see .github/pr_data_shards.json\n' in run.stdout
+    assert (f'shard file {WARM} skipped 1 of 1 tests while running, 0 allowed. If it needs a table, add that to '
+            '"builds" in .github/pr_data_shards.json; if the skip is intended, put this under "skips" there: '
+            f'"{WARM}": {{"most": 1, "why": "the reason"}}\n') in run.stdout
+    assert message not in run.stdout
+
+
+def test_only_a_skip_decided_during_the_run_needs_an_entry(tmp_path):
+    """The marks are settled at import; a fixture's skip and a string condition are not."""
+    root, _ = _checkout(tmp_path / 'suite', {WARM: '''import pytest
+@pytest.fixture
+def table(): pytest.skip('not warm')
+@pytest.mark.skip(reason='x')
+def test_mark(): pass
+@pytest.mark.skipif(True, reason='x')
+def test_true(): pass
+@pytest.mark.skipif(condition=1, reason='x')
+def test_keyword(): pass
+@pytest.mark.skipif(False, reason='x')
+def test_false_mark_and_fixture(table): pass
+@pytest.mark.skipif('True', reason='x')
+def test_string(): pass
+def test_fixture(table): pass
+def test_body(): pytest.skip('not warm')
+@pytest.mark.xfail
+def test_expected(): assert False
+'''})
+    run, output = run_shard(root, 1, tmp_path)
+    assert f'shard file {WARM} skipped 4 of 8 tests while running, 1 allowed. ' in run.stdout
+    assert run.returncode == 1 and not output
+
+
+def test_the_skip_limits(suite):
+    wrapper, (root, head) = _wrapper(), suite
+    over = lambda skips: wrapper._undeclared_skips({'merge': head, 'skips': skips}, root)   # noqa: E731
+    assert over({WARM: [1, 2]}) == [] and len(over({WARM: [2, 2]})) == 1
+    assert len(over({'tests/test_unlisted.py': [1, 9]})) == 1
+    wrapper._git = lambda *a, **k: json.dumps({'skips': {WARM: {'run': 3}}}).encode()
+    assert over({WARM: [90, 93]}) == [] and len(over({WARM: [91, 93]})) == 1
+    wrapper._git = lambda *a, **k: None          # no configuration: nothing is allowed
+    assert len(over({WARM: [1, 2]})) == 1
+
+
+def test_the_shipped_configuration_is_complete():
+    config = shards.load_config()
+    assert set(config['builds']) <= set(FILES), 'a renamed or deleted file is still listed'
+    # An entry in ``skips`` may name a file that another PR has yet to add.
+    assert shards.CONFIG.read_text() == shards.format_config(config), (
+        'run: python scripts/pr_data_shards.py --format')
+    for rule in config['skips'].values():
+        assert set(rule) in ({'most', 'why'}, {'run', 'why'}) and len(rule['why']) > 10
+    needs = {need for names in config['builds'].values() for need in names}
+    assert needs == set(config['build_seconds'])
+    for need in needs:
+        country, _, rest = need.partition('/')
+        folder = ROOT / 'lsms_library/countries' / country
+        assert (folder / f'{rest}.dvc').exists() if '/' in rest else (folder / '_/data_scheme.yml').exists(), need
+
+
+def test_built_tables_count_once_per_group():
+    config = {'seconds': {}, 'default_seconds': 1, 'together': [['a', 'b']], 'skips': {},
+              'builds': {'a': ['X/t'], 'b': ['X/t']}, 'build_seconds': {'X/t': 5}}
+    # a+b cost 2 + one build of 5, so they outweigh c (6) and take shard 1.
+    assert shards.plan('abc', 2, {**config, 'seconds': {'c': 6}}) == {'a': 1, 'b': 1, 'c': 2}
+    assert shards.plan('abc', 2, {**config, 'seconds': {'c': 8}}) == {'a': 2, 'b': 2, 'c': 1}
 
 
 def test_a_failing_shard_keeps_its_status(suite, tmp_path):
@@ -122,7 +325,7 @@ def test_success_without_a_receipt_is_a_failure(tmp_path):
         [sys.executable, str(ROOT / 'scripts/private_ci_check.py'), '--stage', 'data-tests', '--junit',
          'r.xml', '--public-shard-receipt', '--', sys.executable, '-c', 'pass', '{receipt}'],
         env=env, capture_output=True, text=True, timeout=60)
-    assert run.returncode == 1 and 'shard receipt unavailable' in run.stdout
+    assert run.returncode == 1 and 'shard receipt unavailable: no JUnit counts\n' in run.stdout
     assert not (tmp_path / 'output').exists()
 
 
@@ -147,8 +350,33 @@ def _wrapper():
     return module
 
 
+def test_every_committed_test_file_name_can_be_published():
+    """A name the wrapper refuses would fail its shard after a full run."""
+    listed = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z', '--', 'tests'],
+                            check=True, capture_output=True, text=True, timeout=30).stdout.split('\0')
+    names = [name for name in listed if re.fullmatch(r'(test_.*|.*_test)\.py', name.rsplit('/', 1)[-1])]
+    pattern = _wrapper()._PUBLIC_TEST_PATH
+    assert len(names) > 900 and [n for n in names if len(n) > 240 or not pattern.fullmatch(n)] == []
+
+
+def test_the_reason_for_a_refusal_reaches_the_annotation(suite, tmp_path):
+    """And it is a fixed phrase, whatever the receipt holds."""
+    code = ('import pathlib,sys; pathlib.Path(sys.argv[1]).write_text("private");'
+            'pathlib.Path(sys.argv[2]).write_text("<testsuites><testsuite/></testsuites>")')
+    env = dict(os.environ, GITHUB_ACTIONS='true', GITHUB_OUTPUT=str(tmp_path / 'output'))
+    run = subprocess.run(
+        [sys.executable, 'scripts/private_ci_check.py', '--stage', 'data-tests', '--junit', 'r.xml',
+         '--public-test-failures', '--public-shard-receipt', '--', sys.executable, '-c', code,
+         '{receipt}', '{junit}'],
+        cwd=suite[0], env=env, capture_output=True, text=True, timeout=60)
+    notice = next(line for line in run.stdout.splitlines() if line.startswith('::notice '))
+    assert run.returncode == 1 and '"shard receipt unavailable: malformed"' in notice
+    assert 'private' not in (run.stdout + run.stderr).replace('private-ci-check', '')
+
+
 def _child(**changes):
     return {'shard': 1, 'shards': 4, 'files': ['tests/test_part0.py'], 'tests': 2, 'executed': 2,
+            'marked_skips': 0, 'skips': {'tests/test_part0.py': [1, 2]}, 'collection_skips': [SKIPPED],
             'all_files': 7, 'all_tests': 15, 'all_names': '0' * 64, **changes}
 
 
@@ -158,16 +386,75 @@ def _child(**changes):
     {'files': ['tests/test_part1.py', 'tests/test_part0.py']}, {'files': ['tests/test_part0.py'] * 2},
     {'note': 'private'}, {'tests': '2'}, {'tests': True}, {'tests': 2.0}, {'all_tests': -1},
     {'all_tests': 10**9}, {'all_names': 'private'}, {'executed': 3},
+    {'executed': 1}, {'collection_skips': []}, {'collection_skips': ['tests/test_part3.py']},
+    {'collection_skips': [SKIPPED, 'tests/test_part3.py']}, {'collection_skips': [SKIPPED] * 2},
+    {'collection_skips': ['tests/test_not_committed.py']}, {'collection_skips': None},
+    {'files': [SKIPPED]}, {'marked_skips': 1}, {'marked_skips': None}, {'skips': {}}, {'skips': None}, {'skips': {'tests/test_part0.py': [2, 2]}},
+    {'skips': {'tests/test_part1.py': [1, 2]}}, {'skips': {'tests/test_part0.py': [1, 0]}},
+    {'skips': {'tests/test_part0.py': [True, 2]}}, {'skips': {'tests/test_part0.py': 'private'}},
 ])
 def test_an_unexpected_receipt_is_never_published(suite, tmp_path, changes):
     root, head = suite
     path = tmp_path / 'receipt.json'
-    wrapper, counts = _wrapper(), {'tests': 2}
+    # JUnit shows three cases: two tests, and the file skipped at collection.
+    wrapper, seen = _wrapper(), ({'tests': 3}, [SKIPPED[:-3].replace('/', '.')], 2)
     path.write_text(json.dumps(_child()))
-    assert wrapper._shard_receipt(path, root, head, counts) == {'merge': head, **_child()}
+    assert wrapper._shard_receipt(path, root, head, *seen) == {'merge': head, **_child()}
     path.write_text(json.dumps(_child(**changes)))
-    assert wrapper._shard_receipt(path, root, head, counts) is None
-    assert wrapper._shard_receipt(tmp_path / 'absent', root, head, counts) is None
+    assert wrapper._shard_receipt(path, root, head, *seen) in REASONS
+
+
+REASONS = {'malformed', 'skipped tests differ from JUnit', 'a file name is not publishable', 'executed tests differ from JUnit',
+           'files skipped at collection differ from JUnit'}
+
+
+def test_an_absent_linked_or_oversized_receipt_is_refused(suite, tmp_path):
+    wrapper, seen = _wrapper(), ({'tests': 3}, [SKIPPED[:-3].replace('/', '.')], 2)
+    path, link = tmp_path / 'receipt.json', tmp_path / 'link.json'
+    assert wrapper._shard_receipt(path, *suite, *seen) == 'none written'
+    path.write_text(json.dumps(_child()))
+    link.symlink_to(path)
+    assert wrapper._shard_receipt(link, *suite, *seen) == 'none written'
+    path.write_text(json.dumps(_child()) + ' ' * wrapper._MAX_RECEIPT_BYTES)
+    assert wrapper._shard_receipt(path, *suite, *seen) == 'malformed'
+
+
+@pytest.mark.parametrize('seen', [
+    (None, None, None), ({'tests': 3}, None, 2), ({'tests': 3}, [], 1), ({'tests': 2}, [], 1),
+    ({'tests': 4}, ['tests.test_needs_plotting'] * 2, 3), ({'tests': 3}, ['tests.test_part3'], 2),
+    ({'tests': 2}, ['tests.test_needs_plotting'], 2), ({'tests': 4}, ['tests.test_needs_plotting'], 2),
+    ({'tests': 3}, ['tests.test_needs_plotting'], None), ({'tests': 3}, ['tests.test_needs_plotting'], 3),
+])
+def test_the_receipt_must_match_junit_case_for_case(suite, tmp_path, seen):
+    path = tmp_path / 'receipt.json'
+    path.write_text(json.dumps(_child()))
+    assert _wrapper()._shard_receipt(path, *suite, *seen) in REASONS | {'no JUnit counts'}
+
+
+def test_a_skipped_file_must_be_committed_even_if_junit_names_it(suite, tmp_path):
+    path = tmp_path / 'receipt.json'
+    path.write_text(json.dumps(_child(collection_skips=['tests/test_not_committed.py'])))
+    assert _wrapper()._shard_receipt(path, *suite, {'tests': 3}, ['tests.test_not_committed'], 2) == (
+        'a file name is not publishable')
+
+
+def test_expected_failures_are_not_skips(tmp_path):
+    path = tmp_path / 'r.xml'
+    path.write_text('<testsuites><testsuite><testcase><skipped type="pytest.xfail"/></testcase>'
+                    '<testcase><skipped type="pytest.skip"/></testcase><testcase/></testsuite></testsuites>')
+    assert _wrapper()._junit_skips(path) == 1 and _wrapper()._junit_skips(tmp_path / 'absent') is None
+
+
+def test_only_a_file_skipped_at_collection_is_counted_apart(tmp_path):
+    path = tmp_path / 'r.xml'
+    path.write_text('<testsuites><testsuite>'
+                    '<testcase classname="" name="tests.test_a"><skipped message="collection skipped"/></testcase>'
+                    '<testcase classname="" name="tests.test_b"><error message="collection failure"/></testcase>'
+                    '<testcase classname="tests.test_c" name="test_x"><skipped message="collection skipped"/></testcase>'
+                    '<testcase classname="" name="tests.test_d"><skipped message="other"/></testcase>'
+                    '</testsuite></testsuites>')
+    assert _wrapper()._junit_collection_skips(path) == ['tests.test_a']
+    assert _wrapper()._junit_collection_skips(tmp_path / 'absent') is None
 
 
 # ---------------------------------------------------------------- the gate
@@ -176,7 +463,9 @@ def _records():
     files = [['tests/test_a.py', 'tests/test_e.py'], ['tests/test_b.py'], ['tests/test_c.py'], ['tests/test_d.py']]
     names = hashlib.sha256('\n'.join(sorted(sum(files, []))).encode()).hexdigest()
     return [{'merge': MERGE, 'shard': k, 'shards': 4, 'tests': 10 * k, 'executed': 10 * k,
-             'all_files': 5, 'all_tests': 100, 'all_names': names, 'files': files[k - 1]} for k in range(1, 5)]
+             'all_files': 5, 'all_tests': 100, 'all_names': names, 'files': files[k - 1],
+             'collection_skips': ['tests/test_plot.py'], 'skips': {files[k - 1][0]: [k, 9]},
+             'marked_skips': 2} for k in range(1, 5)]
 
 
 def gate(classification='success', request='validate', result='success', routes=None, records=None):
@@ -186,7 +475,10 @@ def gate(classification='success', request='validate', result='success', routes=
 
 
 def test_the_gate_accepts_a_whole_suite_and_a_docs_only_run():
-    assert gate() == '100 tests in 5 files, each in exactly one of 4 shards'
+    assert gate() == ('100 tests in 5 files, each in exactly one of 4 shards; '
+                      '10 tests skipped, as declared, in 4 files, and 8 by a mark; 1 files skipped at collection, not run: tests/test_plot.py')
+    assert gate(records=[{**r, 'collection_skips': []} for r in _records()]).endswith(
+        '0 files skipped at collection, not run: none')
     assert gate(routes=['docs'] * 4, records=[''] * 4).startswith('docs-only')
 
 
@@ -223,6 +515,11 @@ def _edit(k, **changes):
     (None, _edit(2, all_tests=101)),                            # different collections
     (None, _edit(2, merge='d' * 40)),
     (None, _edit(2, shards=5)),
+    (None, _edit(2, collection_skips=[])),                      # one shard could load the file
+    (None, _edit(2, collection_skips=['tests/test_other.py'])),
+    (None, [{k: v for k, v in r.items() if k != 'collection_skips'} for r in _records()]),
+    (None, [{k: v for k, v in r.items() if k != 'skips'} for r in _records()]),
+    (None, [{**r, 'collection_skips': ['tests/test_a.py']} for r in _records()]),   # run and skipped
 ])
 def test_the_gate_refuses_an_incomplete_or_overlapping_suite(routes, records):
     with pytest.raises((ValueError, KeyError, TypeError)):
@@ -269,40 +566,61 @@ def _simulate(make, seed, crashes):
     config = types.SimpleNamespace(getvalue=lambda key: ['popen'] * 2 if key == 'tx' else None,
                                    option=types.SimpleNamespace(loadscopereorder=False))
     scheduler, workers, ran, dead = make(config, Producer('sim', enabled=False)), [], [], []
+    collecting = []         # started, and known to the scheduler, but not ready for work
     killers = set(rng.sample(tests, crashes))
 
     def start():
-        workers.append(_Worker(f'gw{len(workers) + len(dead)}'))
-        scheduler.add_node(workers[-1])
-        scheduler.add_node_collection(workers[-1], list(tests))
+        collecting.append(_Worker(f'gw{len(workers) + len(collecting) + len(dead)}'))
+        scheduler.add_node(collecting[-1])
 
     start()
     start()
-    scheduler.schedule()
     while True:
         if scheduler.tests_finished:
-            for worker in workers:
+            for worker in workers + collecting:
                 worker.shutdown()
-        ready = [worker for worker in workers if worker.ready()]
+        ready = [worker for worker in workers if worker.ready()] + collecting
         if not ready:
             return not scheduler.workqueue and sorted(ran + dead) == sorted(tests)
         worker = rng.choice(ready)
+        if worker in collecting:
+            collecting.remove(worker)
+            workers.append(worker)
+            scheduler.add_node_collection(worker, list(tests))
+            if scheduler.collection_is_completed:
+                scheduler.schedule()
+            continue
         index = worker.queue.popleft()
         if tests[index] in killers and tests[index] not in dead:
             workers.remove(worker)
             assert scheduler.remove_node(worker) == tests[index]
             dead.append(tests[index])
             start()
-            scheduler.schedule()
         else:
             ran.append(tests[index])
             scheduler.mark_test_complete(worker, index)
 
 
-@pytest.mark.parametrize('crashes', [0, 1, 3])
+@pytest.mark.parametrize('crashes', [0, 1, 3, 9])
 def test_a_dead_worker_neither_stalls_nor_repeats_the_session(crashes):
     pytest.importorskip('xdist')
     assert all(_simulate(shards._scheduler, seed, crashes) for seed in range(100))
+
+
+def test_two_workers_dying_together_do_not_end_the_session(tmp_path):
+    """A real session: both die at once, so both replacements collect together."""
+    names = [f'tests/test_part{i}.py' for i in range(40)]
+    owner = shards.plan(names, 4, {'seconds': {}, 'default_seconds': 1, 'together': [], 'builds': {}})
+    mine = sorted(name for name in names if owner[name] == 1)
+    text = dict.fromkeys(names, 'def test_a(): pass\ndef test_b(): pass\n')
+    text |= dict.fromkeys(mine[:2], 'import os, time\ndef test_a(): time.sleep(1); os._exit(3)\ndef test_b(): pass\n')
+    root, _ = _checkout(tmp_path / 'suite', {
+        **text, 'conftest.py': 'import os, time\ndef pytest_collection(session):\n'
+                               '    time.sleep(3 * (os.environ.get("PYTEST_XDIST_WORKER") == "gw3"))\n'})
+    run, output = run_shard(root, 1, tmp_path)
+    # Every selected test is accounted for: the two killers fail, the rest pass.
+    assert run.returncode == 1 and not output
+    assert f'junit tests={2 * len(mine)} passed={2 * len(mine) - 2} ' in run.stdout
 
 
 def test_the_simulation_still_shows_the_xdist_defect():

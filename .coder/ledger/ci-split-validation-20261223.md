@@ -50,8 +50,17 @@ dropped or weakened. Approved by the maintainer on 2026-12-23.
   deselects the files it does not own, so a new file cannot be missed.
 - Weights only balance. Refresh: `python scripts/pr_data_shards.py --weights
   results.xml` with JUnit files from a full run.
-- `test_table_structure.py` parametrizes over the parquets present at
-  COLLECTION, which is what the Uganda prebuild wrote, so every leg prebuilds.
+- `test_table_structure.py` has one case per DECLARED table (GH #703) and skips
+  those whose parquet is absent when the case runs. The Uganda prebuild supplies
+  the tables it checks, so every leg prebuilds.
+- **A receipt is refused unless it matches JUnit exactly.** JUnit also has one
+  case for a file that skips itself at collection (`tests/test_visualizations.py`
+  where matplotlib is missing; the runner has it). That is not a test: the plugin
+  names such files, the wrapper counts JUnit's cases for them apart, the two
+  must agree, and the gate requires all four legs to name the same ones and
+  prints them. The first run of PR #2317 failed for another reason: four
+  committed test files have a hyphen in their names, one in each shard, and the
+  wrapper's name check refused it. A test now checks every committed name.
 - **The 99% stall is an xdist 3.8.0 defect.** pytest-timeout's `thread` method
   ends the worker with `os._exit`. `LoadScopeScheduling.remove_node` then
   queues again every file that worker ever held, finished ones too. Handing out
@@ -59,3 +68,27 @@ dropped or weakened. Approved by the maintainer on 2026-12-23.
   the next one; a worker keeps its last test until more work arrives; the
   session waits for ever. Simulated with fake workers: 368 of 500 sessions with
   one dead worker stall. The replacement scheduler: 0 of 1,500.
+- **A skip can hide a lost test, and the unsplit run hid that too.** Some files
+  check a table only if another file has built it. On the first split run 3,001
+  tests skipped against 2,980 and 2,982 in unsplit runs. `builds` names what
+  such a file reads; it is built through the ordinary API just before the file
+  runs, once per data root. `skips` declares every other skip decided while a
+  test runs, and an undeclared one fails the shard. The check counts; it never
+  reads the message. Skips by a mark are only counted: a mark is settled at
+  collection, before a test can build anything, so it is the same in every
+  shard. Entries whose reason starts "not run before the split either" are tests
+  that no run has executed; they are a follow-up.
+- `test_feature_canonical_index.py` compares every WARM `crop_production`
+  country and needs three. It now always has three; how many more it covers
+  still depends on what ran before it, as it always did.
+- `build_seconds` are planning weights, not limits: a fifth of the cold build time
+  on a busy savio3 node (nine times slower than a GitHub runner at the prebuild),
+  and 60 s for a table that was not timed. Correct them from the first GitHub run.
+- xdist also gives work to a replacement worker that is still collecting. When two
+  workers died close together this ended a local shard with a `KeyError` after 182
+  of 2,931 tests. The replacement scheduler now waits for the collection.
+- How the lists were found: every file that skipped in an unsplit run, or that can
+  skip during a run because a table is not there, was run alone in an empty data
+  root (plus the Uganda prebuild) and compared test by test with the unsplit run.
+  Fifty tests in 23 files needed another file's table. Four more files came from
+  a shard the new check failed and from reading every remaining run-time skip.
