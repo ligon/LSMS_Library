@@ -31,7 +31,8 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
 ## §3 Definitions in force
 
 - *Known unfinished*: any section 9 field of the crop answers "not ready / not finished"
-  (W4 `s9q12` = 7; W5 `s9q12g` = 1), asked only where less was harvested than planted.
+  (W4 `s9q12` = 7, or the write-in `NOT READY/NOT FINISHED` in `s9q12_os`, 8 lines; W5
+  `s9q12g` = 1), asked only where less was harvested than planted.
 - *Household-crop*: `(t, i, j)` in section 9's file or in section 11.
 - *Shipped factor, stated mass, price-implied weight*: `KG_FACTOR_LAYERS`; ruling Q8-1 (a
   shipped factor only from the caller).
@@ -56,7 +57,17 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
    Not for a harvest measured cut or unthreshed, which rule 2 leaves out whatever was used
    (coordinator, 2026-12-23).
 5. A catch-all unit ("Other (Specify)") is never the same unit as itself.
-6. A shipped factor equal to the unit's stated mass is counted as the stated mass.
+6. A shipped factor equal to the unit's stated mass is counted as the stated mass, to one part
+   in 10^6, as is the equality of two sums (the World Bank factors are 32-bit).
+7. "The same table" is checked by a digest in the valuation record, over the join keys as the
+   ladder compares them and the usable factors.  A frame without a record is refused.  The new
+   key is the only change to a valued call's `attrs`, and only when a table is passed.
+8. A frame valued with `holdout=` (PR #2332) is refused rather than matched: the record holds
+   counts, never ids, so this report cannot leave the same sales out.  An empty holdout passes.
+9. Only `s9q12_os` is read, and only that text.  The same words beside the damage question
+   (`s9q14_os`, 10 lines), W5's "Not harvested" and its Afaan Oromo write-ins are counted in
+   `CONTENTS.org`, not read.
+10. The line guard compares quantities as well as counts.
 
 ## §6 Open
 
@@ -70,8 +81,9 @@ On this branch with development `aa96ade8b` merged, n0022, cold private roots, 2
 | | 2018-19 | 2021-22 |
 |---|---|---|
 | household-crops | 10,330 | 8,241 |
-| compared, no table / table | 5,007 / 6,381 | 3,999 / 5,191 |
-| no common unit, no table / table | 2,247 / 873 | 1,911 / 719 |
+| known unfinished | 286 | 343 |
+| compared, no table / table | 5,005 / 6,378 | 3,999 / 5,191 |
+| no common unit, no table / table | 2,241 / 868 | 1,911 / 719 |
 | cut or unthreshed | 1,440 | 454 |
 
 - The raw files, recounted without the module's reader, give the same count for every reason
@@ -110,47 +122,63 @@ Every household-crop is counted once:
 | | 2018-19 | 2021-22 |
 |---|---|---|
 | **All household-crops** | **10,330** | **8,241** |
-| Known unfinished | 278 | 343 |
+| Known unfinished | 286 | 343 |
 | Listed only among the uses (section 11) | 81 | 69 |
 | Nothing harvested | 1,116 | 1,039 |
 | Harvested, amount not recorded | 0 | 4 |
 | Listed only in the harvest (section 9) | 160 | 417 |
 | A use has no usable amount | 1 | 5 |
 | Harvest measured cut or unthreshed | 1,440 | 454 |
-| No common unit, with the World Bank factor table (without it) | 873 (2,247) | 719 (1,911) |
-| **Compared, with the table (without it)** | **6,381 (5,007)** | **5,191 (3,999)** |
+| No common unit, with the World Bank factor table (without it) | 868 (2,241) | 719 (1,911) |
+| **Compared, with the table (without it)** | **6,378 (5,005)** | **5,191 (3,999)** |
 
 What the comparisons rest on, with the table:
 
 | | compared | uses less than harvest | equal | more | median uses / harvest |
 |---|---|---|---|---|---|
 | **2018-19** | | | | | |
-| Both recorded in kilograms | 1,123 | 109 | 795 | 219 | 1.00 |
-| Both in one other unit | 3,166 | 232 | 2,479 | 455 | 1.00 |
-| The unit states a weight | 473 | 94 | 162 | 217 | 1.00 |
-| World Bank factor | 1,613 | 767 | 11 | 835 | 1.01 |
+| Both recorded in kilograms | 1,122 | 109 | 794 | 219 | 1.00 |
+| Both in one other unit | 3,165 | 232 | 2,479 | 454 | 1.00 |
+| The unit states a weight | 487 | 97 | 167 | 223 | 1.00 |
+| World Bank factor | 1,598 | 761 | 11 | 826 | 1.01 |
 | Weight inferred from sale prices | 6 | 1 | 0 | 5 | 2.79 |
 | **2021-22** | | | | | |
 | Both recorded in kilograms | 1,370 | 188 | 926 | 256 | 1.00 |
 | Both in one other unit | 1,982 | 186 | 1,538 | 258 | 1.00 |
-| The unit states a weight | 434 | 141 | 133 | 160 | 1.00 |
-| World Bank factor | 1,372 | 720 | 10 | 642 | 0.98 |
+| The unit states a weight | 451 | 148 | 136 | 167 | 1.00 |
+| World Bank factor | 1,355 | 713 | 10 | 632 | 0.98 |
 | Weight inferred from sale prices | 33 | 17 | 0 | 16 | 0.88 |
 
 Where a comparison needs several conversions, it is counted under the weakest one. There is no threshold, and a difference does not say which answer is wrong.
 
-#2313's unit names changed only 2021-22 with the table. Before it, 759 had no common unit, 1,328 comparisons rested on a World Bank factor and 37 on an inferred weight.
+#2313's unit names changed only 2021-22 with the table. Before it, 759 had no common unit.
+
+Of the household-crops with nothing harvested, 184 and 147 still record a use above zero. It may come from an earlier harvest or be an error; the report counts them.
 
 ### Choices to confirm
 
-1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,904 and 2,839 in the two waves, with the table), picked (1,773 and 2,062), "other" (639 and 209), mixed (65 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms.
+1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,904 and 2,839 in the two waves, with the table), picked (1,771 and 2,062), "other" (639 and 209), mixed (64 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms.
 2. **All recorded uses are summed, not only those with a price.** The issue said "valued uses". Each row also says whether its uses are fully, partly or not valued. The alternative is to sum only valued uses.
 3. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
 4. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
 5. **Amounts the implausible-value screen (Site Q) flags are counted, not dropped.** The alternative is to leave them out.
 6. **Ethiopia has its own function.** Its rows stay out of `gross_output_check`, whose population needs a question Ethiopia does not ask.
 
-The two waves do not flag unfinished harvests equally: 2018-19 keeps one reason per field, while 2021-22 asks about each reason. So 2018-19 may miss some.
+### What "not known unfinished" can miss
+
+- **2018-19 kept one reason of two.** The form allows two reasons per field; the released file has one. 2021-22 has an answer on each reason.
+- **Fields with nothing harvested skip the question** in both waves, and their crop may not have been ready. 337 and 365 of the compared household-crops have such a field.
+- **Write-ins.** Eight 2018-19 lines are coded "other" and say "NOT READY/NOT FINISHED". They count as known unfinished. 2021-22 has no such text. It has 26 household-crops with a write-in in Afaan Oromo, which are unread, and 3 with "Not harvested".
+- **The same words beside another question are not read.** Ten 2018-19 lines say "NOT READY/NOT FINISHED" as the reason a crop was damaged; 5 of those household-crops are compared. The alternative is to count them as unfinished too.
+
+### What it refuses
+
+Both sides must be converted alike, so it refuses:
+- a factor table that is not the one the uses were valued with. The valuation record now carries a digest of the table, and nothing else in it changes;
+- a frame that has lost its valuation record;
+- a frame valued with #2332's `holdout=`. The withheld sales would still weigh the harvest.
+
+Pass the whole valued frame, not some of its households: the weights inferred from sales come from the sales in it. A sale is never given such a weight while a harvest in the same unit is, so a few household-crops have no common unit for that reason.
 
 ### Checks
 
