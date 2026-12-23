@@ -59,6 +59,9 @@ household has the same food twice.
 | `Question` | the released `file.variable` of the amount |
 | `Code` | the survey's item code |
 
+`labels='Aggregate'` renames the foods and adds nothing up, as it does for
+`food_acquired`. A household can then have several rows under one name.
+
 `attrs['recall']` describes `food_acquired`, whose purchases have a 30-day window from
 2018 on. For this table read `RecallWindow`.
 

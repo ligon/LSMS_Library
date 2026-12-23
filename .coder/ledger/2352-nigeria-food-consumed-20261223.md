@@ -48,4 +48,21 @@ No table in `lsms_library/data_info.yml` already meant "eaten, all sources".
 
 ## §5 Verification
 
-Filled in from the runs at the end of the branch.
+Cold builds in private roots; base `74a1a3f92`.
+
+- **Every released line is served.** For the three visits the served keys, answers, amounts,
+  unit codes and (2019Q1, 2024Q1) factors equal the raw files. Country, Wave and Feature
+  return the same 1,587,860 lines.
+- **`food_acquired` and its derived tables do not move.** With this table's module replaced by
+  one that raises, `food_acquired`, `food_expenditures`, `food_quantities`, `food_prices` and
+  `food_own_gift_7d` build and are frame-equal to base.
+- **Against `food_acquired`** (own production and gift rows whose amount equals the total):
+  same unit on 49,229 of 49,230 lines and the same kilograms on all 47,141 where both have
+  them. 1,570 of the 2016Q1 lines have kilograms here and none there, nearly all metric
+  units: `food_acquired` leaves those to the unit name.
+- **What it adds.** 10,754, 9,835 and 9,134 foods eaten (2016Q1, 2019Q1, 2024Q1) have no
+  `food_acquired` row at all.
+- **Hashes.** Nigeria only: 26 of 580 tables, 260 of 2,446 wave tables; build fingerprint 1 of
+  52 (the new table), framework imports 0 of 38. Nigeria rebuilds once.
+- **Mutants.** 23 of 23 caught.
+- **Cost.** Cold 50 to 100 s; warm 7.2 s, 293 MB; the country parquet is 3.9 MB.

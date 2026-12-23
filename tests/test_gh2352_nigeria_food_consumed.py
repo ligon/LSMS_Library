@@ -163,12 +163,8 @@ def test_the_derived_food_tables_read_food_acquired_only(monkeypatch, table):
 
 @pytest.fixture(scope='module')
 def served():
-    """A function returning the table.  A failing test prints its arguments and every part
-    of its ``assert``, so tests on real data take no frame as an argument and assert only on
-    plain values: no household id reaches the output."""
     with pytest.warns(Warning):      # the released csv files and the panel's cluster ids
-        table = ll.Country('Nigeria').food_consumed()
-    return lambda: table
+        return ll.Country('Nigeria').food_consumed()
 
 
 def _raw(t):
@@ -194,21 +190,17 @@ def test_every_released_line_is_served(served, t):
     if 'KgFactor' in names:
         want['KgFactor'] = _numbers(raw[names['KgFactor']]).to_numpy()
     want = id_walk(want, ll.Country('Nigeria').updated_ids).sort_index()
-    got = served().xs(t, level='t', drop_level=False).reset_index()
-    clusters = bool(got['v'].notna().all())
-    assert clusters
-    one_name_per_item = bool(got.groupby('Code')['j'].nunique().eq(1).all()
-                             and got['j'].nunique() == got['Code'].nunique())
-    assert one_name_per_item
+    got = served.xs(t, level='t', drop_level=False).reset_index()
+    assert got['v'].notna().all()
+    assert got.groupby('Code')['j'].nunique().eq(1).all()
+    assert got['j'].nunique() == got['Code'].nunique()
     got = got.astype({'i': str, 'Code': str}).set_index(['t', 'i', 'Code']).sort_index()
-    same_keys = bool(got.index.is_unique and got.index.tolist() == want.index.tolist())
-    assert same_keys
-    same = {'gate': [-1 if pd.isna(x) else 1 if x else 2 for x in got['Consumed']]
-            == want['gate'].fillna(-1).tolist()}
-    for column in want.columns.drop('gate'):
-        same[column] = (_numbers(got[column]).fillna(-1).tolist()
-                        == want[column].fillna(-1).tolist())
-    assert all(same.values()), same
+    assert got.index.is_unique
+    pd.testing.assert_index_equal(got.index, want.index, exact=False)
+    got['gate'] = got['Consumed'].map({True: 1.0, False: 2.0})
+    for column in want:
+        pd.testing.assert_series_equal(_numbers(got[column]), want[column], check_index=False,
+                                       check_exact=True)
     yes = got['Consumed'].fillna(False)
     status = got['UnitStatus'].value_counts()
     counts = (len(got), int(yes.sum()), int((~yes).sum()), int(got['KgFactor'].notna().sum()),
@@ -220,7 +212,7 @@ def test_every_released_line_is_served(served, t):
 @pytest.mark.requires_s3
 @pytest.mark.filterwarnings('ignore')
 def test_every_yes_has_a_positive_amount_and_no_no_has_one(served):
-    by_answer = served().groupby('Consumed', dropna=False)['QuantityStatus'].unique()
+    by_answer = served.groupby('Consumed', dropna=False)['QuantityStatus'].unique()
     got = {bool(k): sorted(v) for k, v in by_answer.items()}
     assert got == {True: ['positive'], False: ['not-asked']}
 
@@ -258,16 +250,15 @@ def test_the_2016_metric_factors_are_the_release_tables_own():
 @pytest.mark.requires_s3
 @pytest.mark.filterwarnings('ignore')
 def test_country_wave_and_feature_serve_the_same_lines(served):
-    table = served()
     sizes = {t: len(ll.Country('Nigeria')[t].grab_data('food_consumed')) for t in ROUNDS}
     assert sizes == {t: COUNTS[t][0] for t in ROUNDS}
     feature = ll.Feature('food_consumed')(['Nigeria'], currency=None)
     names = list(feature.index.names)
     assert names == ['country', 't', 'v', 'i', 'j']
     feature = feature.droplevel('country').sort_index()
-    same = bool(feature['Quantity'].astype(float).equals(
-        table['Quantity'].reorder_levels(feature.index.names).sort_index().astype(float)))
-    assert same
+    pd.testing.assert_series_equal(
+        feature['Quantity'].astype(float),
+        served['Quantity'].reorder_levels(feature.index.names).sort_index().astype(float))
     rows = len(ll.Country('Nigeria').food_consumed(waves=['2018Q3']))
     assert rows == 0
 
@@ -282,7 +273,7 @@ def test_the_guides_example(served, monkeypatch):
             assert name == 'Nigeria'
 
         def food_consumed(self):
-            return served()
+            return served
 
     monkeypatch.setattr(ll, 'Country', Stub)
     scope = {}
