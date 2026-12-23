@@ -917,6 +917,34 @@ months-of-presence variable:
   months the individual spent in the household over the past 12
   months.  See the wave-level =data_info.yml= for details.
 
+* farm_participation 2021-22: the 16A.00 gate, both samples (GH #2211, 2026-12-21)
+
+*What is served.*  =farm_participation= (design and rulings: =SkunkWorks/farm_participation.org=)
+has one row per household for 16A.00 ("Au moins 1 mbr MEN cultive terres, au cours campagne
+hivernale 2021/22?"): =activity= =crops=, =reference= =campaign=, =instrument= =plot-roster=,
+=Season= 2021/22.  Built by =2021-22/_/farm_participation.py= from =s16a_me_bfa2021= in BOTH
+folders: the panel (=Data/Panel=, 3,227 households, =i= the country =i=) and the cross-section
+(=Data/Cross_Section=, WB 6277, 7,176 households, =CS_= ids).  Cold build: 6,469 Yes, 3,934
+No (2,817 cross-section + 1,117 panel, the explicit No of the six-cell table PR #2233 adds to
+this file for GH #2186: commit =e92cd6f77=, merged with PR #2233 as =32b947f76=), 10,403
+households, each with a =v=.  Every interviewed cover
+household (=s00q08= 1 or 2; none is 3 "Non rempli") has an =s16a= row, so none is
+=unobserved= and the spine has no household outside the cover
+(=_/farm_participation_spine.json=, asserted by the build).  =not_interviewed= counts released
+non-interviews only (ruling Q5, 2026-12-22): none here.
+
+*Idiosyncrasies.*
+- 16A.00 heads the parcel roster, so it repeats on every =s16a= row; no household gives two
+  codes (a second would be served =conflict=).
+- *No 2021-22 file releases 17.00* (livestock): =s17= holds per-species rows only, and no 2021-22
+  EHCVM file outside CotedIvoire carries =s17q00=.  *The cross-section =s18_1= has no
+  =s18q01=* (fishing), and it is blank on every panel household.  No fishing row is served,
+  not even =unobserved= panel rows (ruling Q7 (a), 2026-12-22).  So stage 1 serves the
+  cultivation gate only (ruling 11; the 2018-19 wave, the other EHCVM cells, livestock and
+  fishing are stage 2).
+- The cross-section's =i= is =cross_section_i(grappe, menage)= (=CS_= prefix); the panel's
+  =burkina_faso.i=, walked by the framework.
+
 * plot_features (GH #167)
 
 Parcel-level lasting characteristics from the EHCVM agriculture module
@@ -3707,9 +3735,11 @@ Sue (AgW docs owner).  Documentation only; no served value changes.
 of the household cultivated land in the rainy-season campaign.  It sits in
 the plot roster, so a household has an answer only if it has a 16A row.
 =plot_features=, =plot_labor= and =plot_inputs= read 16A rows; no table
-serves the gate itself (=rg -i s16aq00= over =lsms_library/= at
-=5b50bfdea=).  The same table, for the three countries that share the
-instrument:
+served the gate itself when this was written (=rg -i s16aq00= over
+=lsms_library/= at =5b50bfdea=).  Since 2026-12-22 =farm_participation=
+(PR #2267, GH #2211) serves 16A.00 for 2021-22 (entry "farm_participation
+2021-22" above); 2018-19's =s16Aq00= is still served by no table.  The same
+table, for the three countries that share the instrument:
 
 Counted on 2026-12-21 from the raw =s16a_me_*= and =s00_me_*= files on
 =(grappe, menage)=, one answer per household (no household gives two);
@@ -3777,7 +3807,8 @@ Rule: a household with no 16A row has NO answer.  It is not =Non=, not a
 non-cultivator and not ineligible, and a missing plot record never says
 it did not cultivate.  A participation feature (the household-participation
 packet, GH #2211) must keep unobserved, explicit No, Oui and conflicting
-reports distinct.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+reports distinct; =farm_participation= (PR #2267) does, as =unobserved=, =no=, =yes= and
+=conflict=.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * 2026-11-09 -- GH #1437: own2021 printed finished-harvest route confirmed
 
@@ -5110,6 +5141,18 @@ other module record; no mapping drops a match (Burkina's 2018-19 =i= is
 because =shocks= carries none.  A user who joins =shocks= to =sample()=
 loses them: keep them, count them, and say so, rather than drop them as
 mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-22 -- =people_last7days= 2018-19 now carries the roster's =pid= (GH #2285)
+
+=household_roster= and =individual_education= serve a 2018-19 person as the composite
+(=grappe=, =menage=, member number), built by =pid()= in =2018-19/_/mapping.py= (=100004001=).
+=2018-19/_/people_last7days.py=, cloned from Niger's, formatted the member number =s01q00a= alone
+(=1=), so none of its 45,332 records matched a roster member although all 7,010 households did.
+The comment in =data_scheme.yml= said the two agreed; it was wrong.
+
+The script now imports the roster's formatter instead of holding a copy.  All 45,332 records match a
+roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster has 280 more people than
+this table, the same 280 as before the fix.  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
 
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 

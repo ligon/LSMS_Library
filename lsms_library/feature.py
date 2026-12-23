@@ -120,6 +120,10 @@ class _AttrsCarrier(NamedTuple):
 
 
 from .missing_codes import merge_attrs as _missing_codes_merge_attrs  # noqa: E402
+from .farm_participation import (  # noqa: E402
+    ATTRS_KEY as _FARM_PARTICIPATION_ATTRS_KEY,
+    merge_attrs as _farm_participation_merge_attrs,
+)
 
 
 def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
@@ -230,6 +234,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "consumption_harmonised",
         (_CONSUMPTION_ATTRS_KEY,),
         _merge_into(_CONSUMPTION_ATTRS_KEY, _consumption_merge_attrs),
+    ),
+    # GH #2211: farm_participation's counts, already keyed {country: {t: ...}}.
+    _AttrsCarrier(
+        "farm_participation",
+        (_FARM_PARTICIPATION_ATTRS_KEY,),
+        _merge_into(_FARM_PARTICIPATION_ATTRS_KEY, _farm_participation_merge_attrs),
     ),
 )
 

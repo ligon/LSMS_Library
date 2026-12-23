@@ -8,8 +8,10 @@ Two source files:
   s04_me_bfa2018.dta — the 7-day employment module (participation dummies).
   s01_me_bfa2018.dta — the individual roster (age for working_age).
 Merged on (grappe, menage, s01q00a) — the same person key household_roster
-uses.  Grain (t, i, pid); pid = s01q00a; i = EHCVM composite via
-burkina_faso.ehcvm_i (reconciles 100% with sample()).
+uses.  Grain (t, i, pid); pid = the roster's (grappe, menage, s01q00a)
+composite, built by household_roster's own formatter (``mapping.pid``, GH
+#2285); i = EHCVM composite via burkina_faso.ehcvm_i (reconciles 100% with
+sample()).
 
 EHCVM's 7-day module records only the three participation DUMMIES in an
 ECVMA-comparable form (s04q06 farm, s04q07 own-business, s04q08 wage) and
@@ -22,8 +24,9 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet, format_id
+from lsms_library.local_tools import get_dataframe, to_parquet
 from burkina_faso import ehcvm_i
+from mapping import pid as roster_pid
 
 
 def _yn_bool(series, yes=1, no=2):
@@ -47,7 +50,9 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
         s01[key + roster_cols], on=key, how='left')
 
     hh = merged.apply(lambda r: ehcvm_i(r['grappe'], r['menage']), axis=1)
-    pid = merged[pid_col].apply(format_id)
+    # The roster's formatter, not a copy of it: the bare member number this
+    # line used to serve matched no household_roster key (GH #2285).
+    pid = merged[key].apply(roster_pid, axis=1)
 
     age = pd.to_numeric(merged[age_col], errors='coerce')
     if survey_year is not None:

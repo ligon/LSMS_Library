@@ -470,6 +470,30 @@ Data Scheme:
       type: int
       optional: true
     materialize: make
+  farm_participation:
+    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household and screen question.  2021-22 only, and only
+    # 16A.00 (crops / campaign / plot-roster), from the s16a parcel roster;
+    # 17.00 is not released (ruling 11) and the wave holds no s18_1.
+    # 2014-15, 2017-18 and 2018-19 are stage 2.  Built on the YAML path
+    # (ruling Q10 (d), 2026-12-22): 2021-22/_/data_info.yml reads the cover
+    # and s16a, and 2021-22/_/mapping.py:farm_participation calls the shared
+    # builder lsms_library/farm_participation.py.  No `materialize: make`, so
+    # the Makefile and its reviewed digest pins are untouched.  Reviewed spine
+    # counts: _/farm_participation_spine.json.  `v` is joined from sample().
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
   livestock:
     # Item-level animal roster, GAP 4 (parity loop).  One row per
     # (t, i, animal): the REPORTED counts the survey records, NOT the WB
