@@ -9782,7 +9782,7 @@ and left without an age because the age step takes the interview to be in the no
 =household_roster= now reads the interview year from GSEC1 (=year=) in these two waves, for this one
 step.  *Everybody else's age still uses the nominal year.*  In 2013-14 seven in ten households were
 interviewed in 2014, so an age worked out from a birth date can be a year low there.  Using the
-interview year for all is ruling 31(b), not decided.  In the other five waves with a birth date nobody born in the
+interview year for all is ruling 31(b), not decided.  In the other six waves with a birth date nobody born in the
 year of the interview, or later, is without a stated age.
 
 *Thirty more 2013-14 babies are 0 by a rule of their own* (ruled @ligon 2026-12-23;

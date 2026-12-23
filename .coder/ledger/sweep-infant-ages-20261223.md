@@ -55,7 +55,7 @@ Uganda 2011-12 1. 423 - 30 + 3 = 396,
 and 426 with the 30.
 
 Uganda's other waves with a birth date were traced in the raw files (no stated age, born in GSEC1's year): 2009-10, 2010-11, 2015-16, 2018-19 and
-2019-20 have none. 2005-06 has no birth date.
+2019-20 have none. 2005-06 records a birth date for 16,436 of 16,759 people, which its configuration does not read; all 16,759 state an age.
 
 Not changed, noted: `age_handler` rounds up a person a day or two short of a birthday.
 
