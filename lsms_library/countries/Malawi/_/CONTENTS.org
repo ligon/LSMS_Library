@@ -8237,3 +8237,12 @@ file (=_/missing_codes.yml=):
   final draft.pdf=) prints no code.  A wooden mortar of 99 years is not
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
+
+* 2026-12-22 -- 2013-14 =individual_education= carries the roster's =pid= (GH #2295)
+
+=HH_MOD_B_13= and =HH_MOD_C_13= hold two person numbers: the line number (=hh_b01=, =hh_c01=) and =PID=,
+the longitudinal IHPS person id (=003701=).  The roster, =anthropometry= and =people_last7days= serve the
+line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met a roster member.
+It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
+20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
+Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.
