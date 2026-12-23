@@ -133,6 +133,42 @@ hold).**
   (the nested read rebuilds `earnings`), serves the same 15,375 rows and the
   same pointer, warns nothing, and leaves `earnings` cached again.
 
+**Under the cache levers, and per wave (step `agwu-ip3`, head `b52be66e3`,
+fresh private root, fresh processes; raised by the advisor before
+reporting).**
+- **Every wave, one at a time:** `income(waves=[w])` for each of the eight
+  waves serves its rows with no warning. Its `'in': 'earnings'` entries
+  equal `earnings(waves=[w])`'s own summary in all eight. 2005-06 (2,229
+  income rows, 1,456 earnings rows) lists the four keys at 0: none fires
+  in that wave.
+- **`assume_cache_fresh=True`, warm:** 1.92-1.97 s with the pointer
+  against 1.44-1.55 s without (+0.45 s). The nested read is a method of the
+  same `Country`, so it inherits the lever: the dependency is served by
+  `_read_assumed_fresh_cache` with no hash check, as `income` is.
+- **`assume_cache_fresh=True`, `var/earnings.parquet` absent:** 48.9 s
+  against about 1.5 s without the pointer. The dependency's miss takes the
+  ordinary path and rebuilds `earnings`, as a direct
+  `earnings(assume_cache_fresh)` call with that parquet absent would. The
+  frame and the pointer are unchanged, with no warning, and `earnings` is
+  cached again afterwards.
+- **`LSMS_NO_CACHE=1`:** 202.3 s against 109.1 s without (+93 s, 1.9x).
+  The nested read rebuilds `earnings` and `enterprise_income` a second time,
+  in process, after `income`'s own build has rebuilt them in its `make`
+  subprocess. The in-process rebuild also brings two pre-existing
+  `RuntimeWarning: Issue with categorical mapping: h1bq1` (and `h1bq3`)
+  warnings to the caller. Without the pointer they stay inside the
+  subprocess. Same frame, same pointer.
+- **Design point, not changed.** The pointer doubles the cost of an
+  `LSMS_NO_CACHE` `income()` call. That is also what `pytest
+  --rebuild-caches` / `make test-full` set for the session. Two ways out,
+  neither built:
+  - (a) skip the dependency read under `LSMS_NO_CACHE` and warn that the
+    pointer is omitted;
+  - (b) serve the dependency's just-written parquet without grading under
+    that lever, which trusts a cache the lever says not to trust.
+
+  The ordinary path, the one that matters, costs ~0.5-0.7 s.
+
 **Choice: the API read, not a parquet read.** The pointer reads each
 dependency through `getattr(country, dep)(waves=...)`, so the counts are by
 construction what `earnings(waves=...)` reports about itself, the dependency
@@ -154,7 +190,10 @@ the tip (steps `agwu-iphbase`, `agwu-iphtip`, `agwu-iphpc`).**
 | `framework_imports_fingerprint` | 38 | 0 | 11 |
 
 No re-warm. `derivations.yml` and `CONTENTS.org` are not build inputs, and
-the pointer is reached only from `_finalize_result` and is excluded.
+the pointer is reached only from `_finalize_result` and is excluded. The tip
+probed was the patch that became `1c5dd129f`. Nothing after it is a build
+input: tests, `CONTENTS.org` prose and the ledger. So the 0-moved result
+holds at the head.
 
 ## §6 Tests and mutants
 
@@ -219,10 +258,21 @@ control: 105 passed, 25 skipped.
 | N1 reverted | contents-pointer test |
 | F1 `partial-sum` sentence removed | F1 wiring test |
 
-**merge-tree** at `1c5dd129f` against GitHub development (now `48660b937`)
+**merge-tree** at `1c5dd129f` against GitHub development (then `48660b937`)
 and the 40 most recent remote branches: clean against development and 33
 branches; 7 conflict, and every one of them conflicts with development
-itself.
+itself. Re-run at the head `b52be66e3` against development `6b872f074`
+(`agwu-ipmt2`): clean against development and 34 branches; the same 7
+conflict, each also against development.
+
+**Merged with development (`agwu-ipdev`).** A throwaway step clone of
+`b52be66e3` merged GitHub development `6b872f074` (merge clean; not
+published). It ran, credential-free, the source-pinning tests on the merged
+tree: the three #2182 files, `test_purchase_gap_valuation`,
+`test_build_transform_hash`, `test_failure_is_not_absence`,
+`test_country_cache_dependencies`, `test_derivations`,
+`test_feature_attrs_carriers` and `test_finalize_order_797`. Result: 932
+passed, 61 skipped.
 
 ## §7 Residual of #2182
 
@@ -241,8 +291,12 @@ The five items are built. Still open, each by ruling or by choice:
 3. Review §1, not in the five items: the 26 valued 2019-20 members under 16
    have no 2018-19 validation counterpart (the 2018-19 file holds ages 16 and
    over). Not stated anywhere yet; small.
-4. The pointer costs about 0.7 s per warm `income()` call (§5). The
-   parquet-read alternative is named, not built.
+4. The pointer costs about 0.5-0.7 s per warm `income()` call, and doubles
+   an `LSMS_NO_CACHE` call (+93 s) (§5). The options are named, not built.
+6. Documentation: the general mechanism is described in its docstring and in
+   Uganda's `CONTENTS.org` only. `docs/guide/derivations.md` and `CLAUDE.md`
+   ("Derived Values", "Carriers") do not mention it. Left for the
+   coordinator; they are shared files outside this lane.
 5. `ll.derivations()` (the corpus table) has no `income` entry, by design:
    `income` registers nothing; the pointer is on the frame.
 
@@ -283,7 +337,17 @@ rows points at the table that derived them and does not relabel them. So
   counts are what `earnings(waves=...)` reports about itself, and a missing
   cache is rebuilt rather than read as "no derivations".
   - Cost: about +0.7 s per warm `income()` call (4.3 s against 3.5 s in a
-    fresh process; 1.0 s against 0.4 s on a repeat call).
+    fresh process; 1.0 s against 0.4 s on a repeat call). Under
+    `assume_cache_fresh=True` it is +0.45 s: the nested read inherits the
+    lever, so there is no hash check.
+  - **Design point: `LSMS_NO_CACHE=1` doubles the call** (202 s against
+    109 s). The nested read rebuilds `earnings` and `enterprise_income`
+    again, in process, and so brings two existing `RuntimeWarning`s
+    (`Issue with categorical mapping: h1bq1`, `h1bq3`) to the caller. The
+    options are to skip the read under that lever and warn, or to trust the
+    parquet the build just wrote. Neither is built; reviewer's call.
+  - Each of the eight waves requested alone serves cleanly, and its pointer
+    equals `earnings(waves=[w])`'s own summary.
   - Reading the stored columns of `var/earnings.parquet` instead would be
     cheaper, but it would have to repeat the read gate's grading. Not
     built.
@@ -326,18 +390,23 @@ keyed partial (its job is valued), and one paragraph in `CONTENTS.org`.
 
 ## Verification
 
-- **Hashes**, base `ff07199b9` against the tip: 0 of 572 tables, 0 of 2,398
+- **Hashes**, base `016a04d2a` (development `ff07199b9` plus the ledger
+  commits) against the code now in `1c5dd129f`: 0 of 572 tables, 0 of 2,398
   waves, 0 of 47 `build_transforms_fingerprint`, 0 of 38
   `framework_imports_fingerprint`. The positive control (a no-op in
-  `df_data_grabber`) moves 572, 2,368, 47 and 11.
+  `df_data_grabber`) moves 572, 2,368, 47 and 11. Nothing committed since
+  is a build input.
 - **Mutants:** 15 of 15 killed without credentials.
 - **Tests:**
   - Unit tier with credentials hidden: 21,786 passed, 0 failed (at
     `1c5dd129f`). The later commits touch only the #2182 tests and
     `CONTENTS.org` prose, and pass credential-free at the head.
   - The #2182 files with credentials: 131 passed.
-- **merge-tree:** clean against development `48660b937`. The 7 branches it
-  conflicts with all conflict with development itself.
+  - Merged with development `6b872f074` in a throwaway clone, the #2182
+    files and the tests that pin `_finalize_result` and the build registry
+    by source: 932 passed.
+- **merge-tree** at the head: clean against development `6b872f074`. The 7
+  branches it conflicts with all conflict with development itself.
 
 ## Residual
 
@@ -346,6 +415,8 @@ Ledger `sweep-agw-uganda-income-pointer-20261222.md` §7.
   issue asks to expose. That is why this PR says "Addresses", not
   "Resolves".
 - The rest is carried from #2283's ledger §7.
+- `docs/guide/derivations.md` and `CLAUDE.md` do not yet describe the
+  pointer.
 
 Search tier: `rg` and `git` (GitNexus MCP unavailable).
 
