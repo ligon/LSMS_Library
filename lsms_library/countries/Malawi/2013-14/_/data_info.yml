@@ -108,7 +108,9 @@ individual_education:
     file: HH_MOD_C_13.dta
     idxvars:
         i: y2_hhid
-        pid: PID
+        # The roster's key: hh_c01 is hh_b01, the line number.  PID is the
+        # longitudinal person id (GH #2295).
+        pid: hh_c01
     myvars:
         Educational Attainment:
             - hh_c09

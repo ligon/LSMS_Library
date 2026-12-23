@@ -1949,6 +1949,9 @@ spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
 the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
 cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
 whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
 
 Measured cold 2026-12-21 (=Country('Togo').crop_production()=, keyword on): 3,620
 rows served, all 2021-22 and all on =t,j,u=, +2,693,117 kg (=harvest_kg= 6.72M ->
@@ -1989,3 +1992,24 @@ so they get no native unit. Priced sales 5,976 -> 10,499. Reading 2018's own sol
 replace the borrowed one. A seeded 10% household holdout of the fit puts 47.3% of 338
 held-out borrowed sales within 1.25x, against 51.3% of 470 recorded ones (2021-22). Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-22 -- 2018 person tables carry the roster's =pid= (GH #2295)
+
+=household_roster= serves a 2018 person as the composite (=grappe=, =menage=, =s01q00a=), built by
+=pid()= in =togo.py= (=100001001=).  =individual_education= declared =numind= alone and
+=people_last7days.py= formatted =s01q00a= alone (=1=), so none of their rows met a roster member,
+although every household did.  The comment in =data_scheme.yml= said they agreed.
+
+Both now use the roster's formatter; the work script imports =togo.pid= for it.  =numind= is =s01q00a=:
+all 27,480 roster members link one to one, with sex, and age or birth year, agreeing on every one.
+
+*Two people are in the other files and not in the roster.*  One household's members 11 and 12 have
+lines in =s04_me_tgo2018= (they did no work) and in =ehcvm_individu_tgo2018= (=resid= 0, no sex, no
+age), but =s01_me_tgo2018= lists that household as 1 to 10 and 13.  They are served, and match no
+roster member in either table.  Everyone else matches; only =pid= moves.
+=individual_education= serves 27,481 of the file's 27,482 lines: one roster member has no =educ_hi=, so
+the row is empty and is not served, as before.
+The two are served =No education=, which is not their answer: they have no line in the education module
+(=s02_me=), and =ehcvm_individu= sets =educ_hi= to 1 for all 2,481 people without one.  The other 2,479
+are on the roster.  The two do have a line in =s07a2_me= (food away from home), and none in =s03_me=.
+Pinned by =tests/test_gh2295_person_keys.py=.

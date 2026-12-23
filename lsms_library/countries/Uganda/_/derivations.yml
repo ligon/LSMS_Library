@@ -229,6 +229,24 @@ Uganda::earnings::set-rate-estimate:
       basis: modelling-choice
       evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B7).
     - text: >-
+        Q77 = 2 ("both a set rate and on the commission basis of sales") is
+        valued at its set rate only.  The release records no commission
+        amount for it (Q78 is not asked), so the commission is left out and
+        those members' estimates understate their pay.  2019-20: 59 of the
+        1,081 valued members are Q77 = 2, in 57 households, with estimates of
+        34,953,656 UGX; 55 of the households carry no
+        Uganda::earnings::partial-sum key, and 52 of the 55 are newly served.
+        On 2018-19 the 65 valued Q77 = 2 members have a median ratio to Q78
+        of 0.960 (89.2% within x2), against 1.000 (91.5%) for the 940 with
+        Q77 = 1.
+      basis: modelling-choice
+      evidence: >-
+        s8q77 value label 2 (2018-19 and 2019-20 GSEC8); review of PR #2283,
+        finding F1 (dispatch 6b231549).  Valuing Q77 = 2 at the rate is as
+        ruled (@ligon 2026-12-22, B1; the 1,058 + 62 split was shown).  Counts:
+        held GSEC8, step agwu-ip1, 2026-12-22, pinned in
+        tests/test_gh2182_uganda_earnings_set_rate.py.
+    - text: >-
         2018-19 asked Q78 of the set-rate group as well, so it validates the
         construction.  Of the 1,040 set-rate members with a positive rate and
         a positive Q78, 1,005 are valued: median ratio to Q78 1.000, within
@@ -261,7 +279,10 @@ Uganda::earnings::partial-sum:
     no hours last week), or a second job paid a set rate (Q41 = 1, Q79 = 1 or
     2), which has no Q80 and is not estimated.  The sum is served; it is a
     lower bound.  An ordinary blank (Q77 = 3, 4 or 96 with Q78 left blank) is
-    not this key: it is item nonresponse, not the routing.
+    not this key: it is item nonresponse, not the routing.  Nor is the
+    commission of a Q77 = 2 member (a set rate plus commission on sales): the
+    job is valued at its set rate, so it is not unvalued, and the omitted
+    commission is stated under Uganda::earnings::set-rate-estimate.
   function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
   inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_partial
   raw_variables: [s8q22, s8q77, s8q31a, s8q31c, s8q30b, s8q36a, s8q36b, s8q36c,
@@ -320,7 +341,7 @@ Uganda::labor::last-week-hours:
         (ruling B1).  They describe the reference week, not a usual week.
       basis: modelling-choice
       evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B1).
-  contents: 'Uganda/_/CONTENTS.org, "earnings stage 2: the 2019-20 set-rate employees"'
+  contents: 'Uganda/_/CONTENTS.org, "labor: the recorded pay terms and last-week hours, per job"'
   since: '2026-12-22'
 
 Uganda::sample::agriculture-cover: &agriculture_cover

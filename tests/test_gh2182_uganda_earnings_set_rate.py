@@ -259,6 +259,35 @@ def test_gate_zero_and_reported_are_unchanged_in_2019_20():
     assert r.loc['b', 'Earnings'] == 40 and not r['partial'].any()
 
 
+@pytest.mark.parametrize('q22', [2, NA])
+def test_an_estimate_needs_main_job_status_q22_1(q22):
+    """N2 of the #2283 review: Q77 is recorded only for Q22 = 1 in the release,
+    so no held row tests the condition. A member with every set-rate term but
+    Q22 != 1 is not a set-rate employee and gets no estimate."""
+    m = member('a', q22=q22, q77=1, rate=300_000, period=4, weeks=4, hours=HOURS_5)
+    got = ug.set_rate_members(gsec8([m]), '2019-20')
+    assert not got['set_rate'].any() and got['estimate'].isna().all()
+    assert got['basis'].isna().all() and not got['main_unvalued'].any()
+    r = rule([m])
+    assert r.loc['a', 'rule'] == 'unrecorded' and np.isnan(r.loc['a', 'Estimate'])
+
+
+@pytest.mark.parametrize('hours, days, value', [
+    ((8,) * 7, 7, 280_000),                    # hours on all seven days
+    ((0, 0, 0, 0, 0, 0, 8), 1, 40_000),        # hours on the seventh cell only
+])
+def test_the_seventh_day_counts(hours, days, value):
+    """N3 of the #2283 review: a Day rate counts the seventh day (Q36G), so CI
+    pins it without the held tier."""
+    got = ug.derive_last_week_hours(pd.DataFrame([dict(zip(DAYS, hours))]), DAYS)
+    assert got['DaysLastWeek'].tolist() == [days] and got['HoursLastWeek'].tolist() == [sum(hours)]
+    m = set_rate('a', 10_000, 2, weeks=4, hours=hours)
+    r = rule([m])
+    assert r.loc['a', 'rule'] == 'estimated' and r.loc['a', 'Estimate'] == value
+    main = _labor([m]).loc[('2019-20', 'a', '1', 'main')]
+    assert main['DaysLastWeek'] == days and main['HoursLastWeek'] == sum(hours)
+
+
 # ---------------------------------------------------------------------------
 # labor (ruling B1): the terms as recorded
 # ---------------------------------------------------------------------------
@@ -363,6 +392,35 @@ def test_the_registry_declares_the_keys():
         assert callable(rec.resolve('inputs'))
     assert reg[EST]['waves'] == reg[PART]['waves'] == ['2019-20']
     assert reg[HOURS]['waves'] == ['2018-19', '2019-20']
+
+
+def _headings():
+    text = (UGANDA / '_' / 'CONTENTS.org').read_text(encoding='utf-8')
+    return [line[2:] for line in text.splitlines() if line.startswith('* ')]
+
+
+@pytest.mark.parametrize('key, section', [
+    (EST, 'earnings stage 2: the 2019-20 set-rate employees'),
+    (PART, 'earnings stage 2: the 2019-20 set-rate employees'),
+    (HOURS, 'labor: the recorded pay terms and last-week hours, per job'),   # N1
+])
+def test_each_contents_pointer_names_its_section(key, section):
+    reg = yaml.safe_load((UGANDA / '_' / 'derivations.yml').read_text())
+    assert reg[key]['contents'] == f'Uganda/_/CONTENTS.org, "{section}"'
+    assert sum(h.startswith(section) for h in _headings()) == 1
+
+
+def test_the_commission_of_q77_2_is_disclosed():
+    """F1 of the #2283 review: Q77 = 2 is valued at its set rate only. The
+    estimate key states the omission, and the partial key says why such a
+    household does not carry it."""
+    reg = yaml.safe_load((UGANDA / '_' / 'derivations.yml').read_text())
+    stated = [a for a in reg[EST]['assumptions'] if 'commission' in a['text']]
+    assert len(stated) == 1 and 'understate' in stated[0]['text']
+    assert 'both a set rate and on the commission basis of sales' in stated[0]['text']
+    assert 'Q77 = 2' in reg[PART]['rule'] and 'commission' in reg[PART]['rule']
+    contents = (UGANDA / '_' / 'CONTENTS.org').read_text(encoding='utf-8')
+    assert 'the commission is not recorded' in contents
 
 
 # ---------------------------------------------------------------------------
@@ -516,6 +574,24 @@ def test_held_2018_19_validation():
     hr = hr[true.reindex(aff) > 0]
     assert (len(aff), int(simh.reindex(aff).notna().sum())) == (860, 835)
     assert hr.median() == 1.0 and (within(hr.dropna(), 1.25), within(hr.dropna(), 2)) == (0.793, 0.925)
+    # F1: Q77 = 2 is valued at its set rate only (commission omitted).
+    q2 = num('s8q77')[v].eq(2)
+    assert int(q2.sum()) == 65 and round(float(ratio[q2].median()), 3) == 0.960
+    assert within(ratio[q2], 2) == 0.892 and round(float(ratio[~q2].median()), 3) == 1.0
+
+
+@pytest.mark.requires_s3
+@needs_data
+def test_held_2019_20_q77_2_members(held_2019):
+    """F1: the Q77 = 2 members and households the commission omission touches."""
+    df, nat, r, _ = held_2019
+    m = ug.set_rate_members(df, '2019-20', nat)
+    q2 = m['estimate'].notna() & pd.to_numeric(df['s8q77']).eq(2)
+    assert int(q2.sum()) == 59 and m.loc[q2, 'estimate'].sum() == 34_953_656
+    sub = r.reindex(pd.Index(df.loc[q2, 'hhid'].unique()))
+    assert len(sub) == 57 and set(sub['rule']) == {'estimated'}
+    unkeyed = sub[~sub['partial'].astype(bool)]
+    assert len(unkeyed) == 55 and int(unkeyed['Reported'].isna().sum()) == 52
 
 
 @pytest.mark.requires_s3
