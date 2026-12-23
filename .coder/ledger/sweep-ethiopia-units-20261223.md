@@ -37,6 +37,25 @@ to the figures put to the maintainer.  The two waves' national factors are ident
 - With it, `harvest_kg`: 342 harvests from no factor to the shipped one, 0 to 41,655 kg (by
   code and crop in CONTENTS); no other wave, unit or crop.  2021-22 total 1,845,329 to
   1,886,984 kg (+2.3%).  71,619 to 71,959 plot-crops.
+- The same 342 rows, by code and crop (kilograms before: none on every row):
+
+  | code | crop | harvests | quantity | kg per unit | kg after |
+  |---|---|---|---|---|---|
+  | 41 | Banana | 57 | 232 | 9.6 | 2,227.2 |
+  | 42 | Banana | 262 | 1,847 | 17.5 | 32,322.5 |
+  | 6 | Tomato | 2 | 115 | 48.5 | 5,575.3 |
+  | 113 | Teff | 5 | 15 | 26.1 | 391.2 |
+  | 113 | Haricot Beans | 3 | 4 | 24.6 | 98.2 |
+  | 113 | Sorghum | 3 | 4 | 24.1 | 96.3 |
+  | 113 | Red Kidney Beans | 2 | 17 | 25.1 | 427.1 |
+  | 113 | Maize | 2 | 2 | 24.4 | 48.9 |
+  | 113 | Coffee | 1 | 10 | 24.8 | 248.1 |
+  | 113 | Barley | 1 | 3 | 20.5 | 61.5 |
+  | 113 | Horsebeans | 1 | 2 | 25.1 | 50.2 |
+  | 113 | Linseed | 1 | 4 | 12.0 | 48.0 |
+  | 113 | Chick Pea | 1 | 2 | 21.8 | 43.7 |
+  | 113 | Sun Flower | 1 | 2 | 8.4 | 16.9 |
+- `kg_estimate_receipt`: without the table equal; with it the same 342 rows move, 41,655 kg.
 - `yield_kg`: 340 parcels move, all 2021-22; 207 had no yield before.  Median 2021-22 yield
   1,506.5 to 1,600.8 kg per hectare.
 - `crop_disposition(valuation='sale_price', shipped_factors=)`: 294 rows gain shipped

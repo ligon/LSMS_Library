@@ -3212,10 +3212,11 @@ table, so 294 of its 2021-22 uses and sales in the four names gain shipped
 kilograms.  Its prices per kilogram follow: 92 values move, 64 of them on rows
 whose own kilograms do not (banana, maize, niger seed, tomato and coffee).  Three
 of those are Zelela Large bananas: code 43's kilograms stay, the price does not.
-The with-table figures in the =crop_disposition= valuation section predate this.
-For 2021-22 they become: rows given kilograms, all waves, 57,424 -> 57,718; uses valued
-10,621 -> 10,639 of 11,342; on the thin national rung 731 -> 725; price-implied uses
-392 -> 216; and, all waves, "sold in another unit" 992 -> 974.
+The with-table counts in the =crop_disposition= valuation section predate this.
+Measured cold with this change against =1ab8d3a92= without it: rows given shipped
+kilograms, all waves, 57,424 -> 57,718; "sold in another unit" uses, all waves,
+992 -> 974; and for 2021-22, uses valued 10,621 -> 10,639 of 11,342, uses on the
+thin national rung 731 -> 725, price-implied uses 392 -> 216.
 
 =tests/test_gh2134_ethiopia_unit_label_conflicts.py= pins the seven pairs as the
 files write them, that =_clean_unit_label= folds none of them, that 172 is the
