@@ -40,8 +40,16 @@ observed children only. Give each observed period its own unpenalized price
 root in each price block. Leave missing waves unsupported and never use a
 penalty to invent a scale. Retain household exclusions across all roles
 and periods. Never infer a sale wedge from spatial smoothing alone.
-Explicit requests supply keys and geography only. Preserve exact report
-alignment, including when the catalogue has additional rows.
+Explicit requests supply keys and geography only. Compare default period
+labels by value, since two columns can have different categorical levels
+after subsetting. Preserve exact report alignment, including when the
+catalogue has additional rows.
+
+An anchored package effect alone suffices for a physical validation
+score. Serving a price equivalent additionally requires both prices
+under `_contract.with_anchors`. The sparse two-household example in
+`test_physical_score_can_use_a_package_without_a_local_price` scores
+one weighing at log(6/4) while the held-out market has no free price.
 
 ## §5 Reuse decision
 
@@ -60,8 +68,9 @@ Check against the research regression and independent dummy designs.
 For a second, physical check, keep the same five Niger goods on the
 prior screened sample with stable unit equivalents. Compare purchases
 and a common sale gap per product. Keep the earlier survey's actual
-whole tiya separate from half and quarter measures (Niger/_/CONTENTS.org
-5299–5304). Check area prices, native prices and masses on the later
+whole tiya separate from half and quarter measures (Niger/_/CONTENTS.org,
+“2018-19 community prices are wired”, size codes D4 under GH #823).
+Check area prices, native prices and masses on the later
 independent market lots. Shorten the ERHS price grid to the two
 observed levels. Check sensitivity to the set of earlier quotes used.
 
