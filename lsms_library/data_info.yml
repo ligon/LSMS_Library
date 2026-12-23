@@ -2938,7 +2938,8 @@ Columns:
       note: |
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
-        Rows exist only where the household reported the item.
+        Rows exist only where the household reported the item.  In Ethiopia
+        an item the household left unanswered is a row too, with NA (GH #2327).
     RecallWindow:
       type: str
       optional: true

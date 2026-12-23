@@ -427,18 +427,6 @@ def food_expenditures(fn='',purchased=None,away=None,produced=None,given=None,it
     return expenditures
 
 
-def nonfood_expenditures(fn='',purchased=None,away=None,produced=None,given=None,item='item',HHID='HHID'):
-    nonfood_items = harmonized_food_labels(fn='../../_/nonfood_items.org',key='Code',value='Preferred Label')
-
-    expenditures = _sum_expenditures_from_file(fn, purchased, away, produced, given,
-                                                itmcd=item, HHID=HHID, itemlabels=nonfood_items)
-
-    expenditures.index.name = 'j'
-    expenditures.columns.name = 'i'
-    expenditures = expenditures[expenditures.columns.intersection(nonfood_items.values())]
-
-    return expenditures
-
 def food_quantities(fn='',item='item',HHID='HHID',
                     purchased=None,away=None,produced=None,given=None,units=None):
     food_items = harmonized_food_labels(fn='../../_/categorical_mapping.org')

@@ -1,0 +1,88 @@
+# Non-food spending by item (`nonfood_expenditures`)
+
+`nonfood_expenditures()` serves what a household paid for each non-food item, as
+recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
+
+| column | what it holds |
+|---|---|
+| `Expenditure` | the amount recorded for the item, over that item's own window |
+| `RecallWindow` | the window, as the questionnaire states it |
+
+**Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
+before you add items together.
+
+| country | `RecallWindow` |
+|---|---|
+| Ethiopia | `1 month` (`30 days` in 2021-22) or `12 months`, by item |
+| Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
+| GhanaLSS | `12 months` |
+| Nigeria, Uganda | no window served: their items mix windows, and the table does not say which |
+
+An item the household did not buy has no row. It is not served as 0.
+
+## Ethiopia
+
+All five waves ask two lists: items paid for in the last month (fuel, soap, transport,
+rent and so on) and in the last 12 months (clothes, furniture, ceremonies and so on).
+Each item has a Yes/No question, then an amount in Birr.
+
+| you see | it means |
+|---|---|
+| an amount above 0 | the amount recorded |
+| 0 | 0 was recorded (8 rows in 2011-12, 23 in 2013-14) |
+| `Expenditure` NA | the amount is not known. **This is not evidence of a purchase** |
+| no row, household in `household_roster()` | the household said No |
+| no row for anyone in the wave | the item was not asked, or not released |
+
+The NA rows, by wave:
+
+| | 2011-12 | 2013-14 | 2015-16 | 2018-19 | 2021-22 |
+|---|---|---|---|---|---|
+| Yes/No question left blank | 1,368 | 116 | 0 | 0 | 0 |
+| answered Yes, amount left blank | 0 | 32 | 0 | 0 | 3 |
+
+The table does not mark which kind an NA row is, but the wave nearly tells you: only
+2013-14 has both. `food_away` can tell them apart row by row, because it has a
+`Consumed` column. This table is shared by five countries and has two columns, so the
+answer to the Yes/No question is not in it.
+
+Households with only an agriculture questionnaire (25, 27, 124 and 40 from 2013-14 on)
+are in `sample()` and were not asked. They are not in `household_roster()`, so use the
+roster, not `sample()`, to find who said No:
+
+```python
+import lsms_library as ll
+
+ethiopia = ll.Country('Ethiopia')
+kerosene = ethiopia.nonfood_expenditures().xs('Kerosene', level='j')['Expenditure']
+kerosene = kerosene.droplevel('v').reorder_levels(['t', 'i'])
+
+asked = ethiopia.household_roster().reset_index()[['t', 'i']].drop_duplicates()
+asked = asked[asked['t'].isin(kerosene.index.unique('t'))]
+# A No becomes 0.  An NA stays NA: reindex fills only the rows that are missing.
+kerosene = kerosene.reindex(asked.set_index(['t', 'i']).index, fill_value=0)
+```
+
+### Items that change between waves
+
+Two waves share a label only where the forms name the same item.
+
+| list | label | waves |
+|---|---|---|
+| month | Hand soap / Hand/body soap | 2011-12 / from 2013-14 |
+| month | House rent | 2013-14, 2015-16, 2018-19 |
+| month | Salary for servants, guards, baby-sitters | 2018-19, 2021-22 |
+| year | Lamp/torch / Lamp/torch/solar power | to 2015-16 / from 2018-19 |
+| year | Contributions to IDDIR / Contributions to informal social security institutions | to 2015-16 / from 2018-19 |
+| year | Donations to the church / to the churches and mosques / to religious institutions | 2011-12 / 2013-14, 2015-16 / from 2018-19 |
+| year | Taxes and levies | to 2015-16 |
+| year | Contribution to community development activities; to social and political activities | 2021-22 |
+
+"Other personal care goods" keeps its label, but from 2018-19 the form adds
+insecticides, salon and barber to its examples.
+
+Three items are on a form but not in the released file: house rent in 2021-22, and the
+two contribution items of the last row in 2018-19.
+
+`df.attrs['recall']` on an Ethiopia table describes the food questions (7 days). It
+says nothing about this table; use `RecallWindow`.

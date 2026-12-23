@@ -80,6 +80,11 @@ EXPECTED_TOTALS = {
     ('Nigeria', '2019Q1'): 248757023.0,
     ('Togo', '2018'): 715996885.0,  # GH #2161: s09cq03 9,999 decoded (was 716,006,884)
     ('Togo', '2021-22'): 966590553.3,  # GH #1697: the sum of s09b..s09f, by oracle
+    ('Ethiopia', '2011-12'): 9090589.0,  # GH #2327: summed on the ten released files
+    ('Ethiopia', '2013-14'): 27413041.0,
+    ('Ethiopia', '2015-16'): 22820638.73,
+    ('Ethiopia', '2018-19'): 39282363.55,
+    ('Ethiopia', '2021-22'): 55903214.0,
 }
 
 #: (country, wave) -> rows whose recorded amount is 0.  Every other cell must have
