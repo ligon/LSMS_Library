@@ -110,6 +110,3 @@ clean:
 
 ../%/_/farm_cost_operands.parquet: ../%/_/farm_cost_operands.py niger.py
 	(cd $(@D) && python farm_cost_operands.py)
-
-# working_age uses the roster's age function, which is in the wave's mapping.py.
-../2021-22/_/people_last7days.parquet: ../2021-22/_/mapping.py

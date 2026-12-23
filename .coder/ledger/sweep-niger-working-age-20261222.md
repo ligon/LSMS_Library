@@ -21,6 +21,10 @@
 | `people_last7days_ehcvm` | `Niger/_/niger.py` | unchanged: it takes the age column it is told |
 | `parse_datetime` | `lsms_library/datetime_parse.py` | not used in the script: its fingerprint is scoped to `CALENDAR_TABLES`. The date has one fixed format, and another one raises |
 
+The wave's `mapping.py` is not a prerequisite in the Niger Makefile. Adding it changes the file's reviewed digest, and `plot_features` then loses
+its owned route (20 tests failed). The library does not need it: a stale table's wave parquets are removed before a rebuild. Someone who
+edits `mapping.py` and runs `make` by hand must delete the wave parquet first.
+
 ## §4 Measurements
 | 2021-22 | before | after |
 |---|---|---|
@@ -35,8 +39,8 @@
 - The flag agrees with the served age for all 38,749 people. Five roster members have no age, no answer and no row, as before.
 - **The 307 babies are in the labour file**, on a line with no answers. The rule already served every line that has an answer or a known
   age: 7,749 people under six had a row on that ground. With an age the babies meet it, with `working_age` False and the work answers missing.
-- Base is a cold build at `5dc8fee39`, whose hashes equal those of `85b40d72d`. The head is a cold build at `e60b4b4ae`; later commits change only
-  `CONTENTS.org` and ledgers.
+- Base is a cold build at `5dc8fee39`, whose hashes equal those of `85b40d72d`. The head is a cold build at `e60b4b4ae`; later commits change
+  `CONTENTS.org`, ledgers and the Makefile (one prerequisite line taken out again), and `people_last7days` was rebuilt cold at the head.
 
 - Niger: 24 of 25 tables frame-equal, `household_roster` among them. In `people_last7days` no row is lost, and on the old rows only
   `working_age` moves, only in 2021-22.
