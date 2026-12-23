@@ -138,6 +138,13 @@ def test_a_conversion_is_named_by_the_weakest_factor(monkeypatch):
                              'shipped / price_implied': 1}
 
 
+def test_a_farm_level_row_is_not_part_of_the_harvest(monkeypatch):
+    out = run(monkeypatch, [use('a', 10.0, kg=10.0, source='metric')],
+              [harvest('a', 10.0),
+               harvest('a', 5.0, plot='Farm-level', obs='reported:s11:1:1')])
+    assert one(out, 'a')['status'] == 'compared' and one(out, 'a')['harvest'] == 10.0
+
+
 def test_a_table_repeating_the_stated_weight_is_not_what_a_comparison_rests_on(monkeypatch):
     table = pd.DataFrame([(W5, 'Maize', 'Quintal', 100.0), (W5, 'Teff', 'Quintal', 90.0)],
                          columns=['t', 'j', 'u', 'KgFactor']).set_index(['t', 'j', 'u'])
@@ -311,6 +318,19 @@ def test_gross_output_check_carries_the_summary_and_leaves_mali_alone(monkeypatc
         'summary_missing']
 
 
+def test_gross_output_check_hands_on_the_factor_table(monkeypatch):
+    cd, cp = run(monkeypatch, [use('a', 12.0, kg=12.0, source='metric')],
+                 [harvest('a', 1.0, 'Esir')], frame=True, valued_with={'rows_served': 0})
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
+        out = V.gross_output_check(cd, cp, shipped_factors=FACTORS)
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]
+    assert rec['by_basis']['shipped']['household_crops'] == 1
+    with pytest.warns(V.GrossOutputNotBuiltWarning):
+        out = V.gross_output_check(cd, cp)
+    assert 'pass the same table' in out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia'][
+        'summary_missing']
+
+
 def _ethiopia(shipped):
     import lsms_library as ll
     from lsms_library.local_tools import get_formatting_functions
@@ -331,8 +351,8 @@ def _ethiopia(shipped):
 def served(request):
     try:
         cd, cp, table = _ethiopia(request.param)
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'Ethiopia not buildable here: {exc}')
+    except FileNotFoundError as exc:              # no microdata; anything else fails
+        pytest.skip(f'Ethiopia: a source file is not held here: {exc}')
     return request.param, cd, cp, table, G.household_crop_check(cd, cp, shipped_factors=table)
 
 
