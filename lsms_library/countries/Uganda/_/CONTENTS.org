@@ -9041,6 +9041,15 @@ whose only routed worker is a set-rate second job (B7), 55 with no routed
 member, and 24 whose set-rate main jobs all go unvalued (Other 9, Hour 7, a
 Day rate with no hours last week 8).
 
+"Valued" means the set rate. For Q77 = 2 ("both a set rate and on the
+commission basis of sales") the commission is not recorded (Q78 is not
+asked), so it is left out and those members' estimates understate their pay.
+59 of the 1,081 valued members are Q77 = 2, in 57 households, with estimates
+of 34,953,656 UGX. 55 of the 57 carry no partial-sum key, since their job is
+valued, and 52 of the 55 are among the 776. On 2018-19 the 65 valued Q77 = 2
+members have a median ratio of 0.960 to Q78 (89.2% within x2), against 1.000
+for Q77 = 1 (review of PR #2283, F1).
+
 A sum that still omits a set-rate job is served under
 =Uganda::earnings::partial-sum= (B5): 48 households, 42 of them beside the
 estimate key and 6 reported ones (3 with a set-rate main job the estimate
@@ -9076,8 +9085,16 @@ are new: all are newly served in =earnings= and had no =income= row before.
 227 rise: 179 newly served in =earnings= that had an =income= row (their
 enterprise income), and the 48 raised. Nothing falls, and each household's
 =income= rises by exactly its =earnings= rise: 392,368,218 UGX in all, the
-estimates (378,186,218 + 14,182,000). Every other wave is frame-equal. =income= carries no =Derivation= column, so its rows do not show
-which part of the sum is estimated; read =earnings= for that.
+estimates (378,186,218 + 14,182,000). Every other wave is frame-equal.
+
+=income= carries no =Derivation= column. It points at =earnings= instead
+(the 2026-09-11 "One level up" decision, =SkunkWorks/derived_values.org=;
+GH #2182 follow-up). =Country('Uganda').income().attrs['derivations']=
+lists every key =earnings= carries for the waves served, each with its row
+count and ='in': 'earnings'=. That is read at call time through the
+=Cache Dependencies: income: [earnings, enterprise_income]= block of
+=data_scheme.yml= (=country._point_at_upstream_derivations=), so the rows
+of =earnings= behind each key are one =derivation_inputs= call away.
 
 * labor: the recorded pay terms and last-week hours, per job (GH #2182, B1, 2026-12-22)
 

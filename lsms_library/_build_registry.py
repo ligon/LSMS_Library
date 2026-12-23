@@ -206,6 +206,9 @@ _EXCLUDED_CALLABLES = frozenset({
     # tagged orchestrator _aggregate_wave_data; excluding it keeps the build
     # fingerprint from over-invalidating on read-path edits (kinship/spellings).
     "lsms_library.country.Country._finalize_result",
+    # Its derivations pointer (GH #2182): attrs only, and it reads the
+    # dependency through the API, which is graded and built on its own.
+    "lsms_library.country._point_at_upstream_derivations",
     # Two post-build GUARDS reached from _aggregate_wave_data after the parquet
     # is already written: _assert_built_required_columns raises or returns
     # None, _is_script_path is a pure path probe deciding whether the former
