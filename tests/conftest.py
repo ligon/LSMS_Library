@@ -72,8 +72,8 @@ def aws_creds_available() -> bool:
     (GH #1031).  ``DVCFileSystem`` never reads it (``local_tools._build_dvcfs``
     overrides ``credentialpath``), so a file there opened this gate on
     credentials the reader never sees; CI now writes (2), as a user has it.
-    ``data_access._check_remote_access`` still accepts it as a legacy
-    fallback (GH #1064).
+    ``data_access._check_remote_access`` no longer counts it either (GH #1064,
+    ruling 2026-12-21).
 
     ``s3_creds_path`` is loaded from ``lsms_library/config.py`` BY FILE, not
     imported: ``import lsms_library.config`` runs the package ``__init__``

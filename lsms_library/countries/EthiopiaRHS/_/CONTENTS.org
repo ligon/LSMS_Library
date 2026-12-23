@@ -1562,6 +1562,191 @@ excluded from hashing.
   - Also confirm the site -> village key, which this file records as
     unverified.
 
+* 2026-12-21 — =crop_production(labels='Aggregate')=: two cereals on one key (GH #1964)
+
+/Superseded in part, 2026-12-22: the maintainer's rulings of that day sum a
+group whose rows agree in every column (the =relabel-dedup= keys are
+retired) and declare =crop_production='s =Area_ha= additive.  The counts
+first below are under the 2026-12-21 rules; the re-measure under the new
+ones, and a check of the summed areas against the households' land, follow
+the source check./
+
+The =Aggregate= column buckets Barley, Wheat, Maize and Sorghum as
+=Cereals=.  This table is keyed =(i, t, v, j, u)=, with no plot level, so
+after the relabel two cereals of one household in one unit share a key.
+Under the maintainer's rulings of 2026-12-21 (=lsms_library/_relabel_sum.py=)
+such a group is served once when its rows agree in every column, summed when
+they differ only in =Quantity= (=Area_ha= is not additive and must agree), and
+left as it is otherwise.  Measured cold in private roots, before and after the
+serve-once change: 2,965 groups; 125 served once (=::crop_production::relabel-dedup=);
+510 summed (478 of them stamped =::crop_production::relabel-sum=, the other
+32 had one recorded quantity); 2,330 left, all because =Area_ha= differs
+(5,138 rows).  17,523 -> 16,831 rows.  A frame without =labels== is
+unchanged.
+
+| wave  | served once | summed (stamped) | rows saved | left (rows) |
+|-------+-------------+------------------+------------+-------------|
+| 1994a |          19 | 79 (63)          |        105 | 467 (1,045) |
+| 1994b |          13 | 138 (138)        |        169 | 0           |
+| 1995  |          38 | 43 (34)          |         89 | 474 (1,064) |
+| 1997  |          21 | 110 (103)        |        147 | 403 (898)   |
+| 2004  |          17 | 97 (97)          |        117 | 371 (775)   |
+| 2009  |          17 | 43 (43)          |         65 | 615 (1,356) |
+
+The 125 groups served once are all different crops in one bucket, never two
+forms of one crop: Barley/Wheat 45, Barley/Maize 31, Maize/Sorghum 24,
+Barley/Sorghum 12, Maize/Wheat 8, and five three-crop groups.  In each the
+rows agree in =Quantity= and =Area_ha= (neither recorded, or zero, in 14).  The ruling reads
+that as a double entry.  The served table cannot say whether it is one: it
+has no plot level.
+
+*The source check (maintainer's ruling, 2026-12-21: keep serve-once, check
+the source first; no rule changed).*  What governs these lines: the served
+table is read from the household-by-crop aggregates =area_output_*.tab=
+(=<crop>prd<yy>= kg, =<crop>ha<yy>= ha), already summed over the household's
+plots.  Behind them, the land roster asks per plot "Do you intercrop any crops
+on this plot?" and "list the area allocated to each of the crops planted on
+this plot.  IF THE LAND IS INTERCROPPED, THEN THE TOTAL AREA SHOULD BE DIVIDED
+BY THE NUMBER OF CROPS GROWN ON THE PLOT" (1994a questionnaire, Part II
+Section 1, columns 7 and 8; the same instruction in 1995 and 1997, which mark
+a plot's later crops as intercropped with its first, "I-CROP").  Two crops on one intercropped
+plot therefore get equal areas by protocol.  The output section then asks the
+harvest crop code by crop code, one line each.  The crop codes have no mixed
+cereal; the only mixed code is teff's (2, "Black and Mixed Teff").  The plot
+and harvest-line files are =1994a/Data/land1all.tab= (=q21_7= intercrop,
+=q21_8a/c/e/...= crop codes, =q21_8b/d/f/...= areas, keyed =q1c, q5=; its
+per-crop hectares sum to =area_output_94='s in 3,018 of 3,221 positive
+cells), =_dataverse_archive/r1p2s4t5.tab= (1994a output: =q24_1= code,
+=q24_1a= quantity, =q24_1b= unit), =_dataverse_archive/r3p2s1a3.tab= (1995
+plots: =q21_10a/d/g/j/m= codes, keyed =q1c, q2=, which lists the crop for
+1,834 of 2,225 positive =area_output_r2r3rev= 1995 cells), =_dataverse_archive/r4p2s1af.tab=
+(1997 plots: =q21a_9a1..5= codes, =q21a_9c2..5= intercropped with crop 1,
+=area1ha..area5ha=, keyed =q1c, q1d=, 1,749 of 1,909 positive =area_output_97=
+cells reproduced) and =_dataverse_archive/r4p2s2f.tab= (1997 output: =q22_1a=
+code, =q22_1b= quantity, =q22_1c= unit).  1994b asks output only; the archive
+holds no plot or harvest-line file for 2004, and 2009's
+=p2_s1a_meher_AreaHa_2009.tab= is household by crop.
+
+| the 125 groups                                     | groups | 1994a | 1994b | 1995 | 1997 | 2004 | 2009 |
+|----------------------------------------------------+--------+-------+-------+------+------+------+------|
+| no harvest recorded                                |     78 |    13 |     7 |   38 |    7 |    1 |   12 |
+| harvest; intercrop marked on a plot with both      |      7 |     1 |       |      |    6 |      |      |
+| harvest; both on one plot, marked not intercropped |      8 |     3 |       |      |    5 |      |      |
+| harvest; the crops on different plots              |      4 |     1 |       |      |    3 |      |      |
+| harvest; not decidable from the files held         |     28 |     1 |     6 |      |      |   16 |    5 |
+
+The 7 marked intercropped are one 1994a household (=q21_7= = 1) and six 1997
+households (=q21a_9c2= = 1), all Maize/Sorghum.  The 4 on different plots,
+two separate harvests that happen to be equal, are one 1994a household and
+three 1997 households.  Where harvest lines exist (20
+of the 47 groups with a harvest), every crop has its own line with the same
+quantity and unit; 5 of the 20 differ in another answer on the line
+(payment or sales: one 1994a household and four 1997 households).  The
+lines are in crop-code order, and these cereals have consecutive codes, so
+adjacent lines (19 of 20) say little.  The files cannot show whether a
+farmer on an intercropped plot divided one harvest equally between two crop
+lines, as the protocol divides the area.  In 1995 no plot lists both crops of
+any of the 38 groups.
+
+The base rate, same household, two of the six cereals, against pairs that
+stay distinct under =labels= (one of them teff):
+
+| pairs                                                | colliding          | distinct           |
+|------------------------------------------------------+--------------------+--------------------|
+| served rows agree, both harvested with an area      | 59 / 2,619 (2.25%) | 68 / 3,401 (2.00%) |
+| served rows agree, any                               | 191 / 4,073 (4.7%) | 187 / 5,380 (3.5%) |
+| equal positive quantity                              | 217 / 3,129 (6.9%) | 268 / 4,102 (6.5%) |
+| harvest lines, equal positive quantity and unit 1994a | 41 / 481 (8.5%)   | 45 / 619 (7.3%)    |
+| harvest lines, equal positive quantity and unit 1997 | 60 / 635 (9.4%)    | 65 / 784 (8.3%)    |
+| 1994a, the crops share all their plots, rows agree  | 19 / 141 (13.5%)   | 7 / 206 (3.4%)     |
+| ... of them both harvested with an area              | 5 / 75 (6.7%)      | 4 / 99 (4.0%)      |
+
+Among harvested crops, equal rows are about as common between two cereals
+that stay distinct as between two that collide, and the equal values heap on
+round numbers (0, 100, 200 kg; 0.125, 0.25, 0.5 ha).  The excess among
+colliding pairs is in rows with no harvest and in crops that share a plot,
+where the protocol divides the area equally.  On such a plot each crop's
+=Area_ha= is its share, so a group served once keeps one share of the plot.
+
+Under the 2026-12-21 rules, the 2,330 groups left were not loud until the
+maintainer's ruling of that day (since 2026-12-22 none is left).  =Feature('crop_production')(['EthiopiaRHS'], labels='Aggregate')=
+under =LSMS_GRAIN_STRICT=1= keeps the country and serves those rows with a
+repeated index (5,138 rows; 6,465 before the change): alone, the frame needs
+no alignment, so nothing collapses it.  Every such call, =Country= or
+=Feature=, now warns =LabelCollisionWarning=, naming the waves and their
+groups (1994a 467, 1995 474, 1997 403, 2004 371, 2009 615).
+Beside any other country, =Feature= excludes EthiopiaRHS before that question
+arises, with or without =labels==: its index =(i, t, v, j, u)= has no
+=plot_id=, =condition=, =season= or =production_obs=, and the assembly keeps
+the canonical shape ("excluded 1 country frame(s) ['EthiopiaRHS'] with a
+divergent index shape", measured with Nigeria and Uganda, 2026-12-21).
+
+*Under the rulings of 2026-12-22.*  Measured cold in private roots, on
+development =dec18ef52=, before and after the build, 2026-12-22: all
+2,965 groups are summed, 125
+of them identical, and none is left; 2,946 are stamped
+=::crop_production::relabel-sum=.  17,523 -> 14,023 rows (16,831 under the
+2026-12-21 rules), on a unique index, and =LabelCollisionWarning= no longer
+fires.  A frame without =labels== is unchanged.
+
+| wave  | summed | identical | stamped | rows saved | left |
+|-------+--------+-----------+---------+------------+------|
+| 1994a |    565 |        19 |     556 |        683 |    0 |
+| 1994b |    151 |        13 |     151 |        169 |    0 |
+| 1995  |    555 |        38 |     550 |        679 |    0 |
+| 1997  |    534 |        21 |     531 |        642 |    0 |
+| 2004  |    485 |        17 |     485 |        521 |    0 |
+| 2009  |    675 |        17 |     673 |        806 |    0 |
+
+The 125 identical groups: in the 47 with a harvest, =Quantity= is multiplied
+and so is =Area_ha= wherever recorded (39), so their yield is unchanged; in
+the 78 without, =Quantity= is unchanged (42 blank, 36 zero) and a recorded
+=Area_ha= (64) is multiplied.  The 2,330 groups left before are summed:
+=Area_ha= recorded on every line in 2,150, partly blank in 180; =Quantity=
+on every line in 1,952, partly blank in 281, blank in all in 97.  The 510
+groups summed before now add their =Area_ha= too.  It had to be equal on
+every line, and in 314 of them it now changes, to 2, 3 or 4 times the line's
+value.
+
+*The summed areas against the households' land (2026-12-22).*  The table has
+no plot level, so a summed =Area_ha= can be compared only with the
+household's farmland, the sum of its =plot_features.Area= (hectares,
+=q21_1aha=), and =plot_features= is wired for 1994a only (5,299 plots, 1,398
+households).  The other waves cannot be checked.  In 1994a the crop lines
+behave as each crop's own share of the land:
+- no single crop line exceeds its household's land (0 of 3,230);
+- a household's lines total a median 0.77 of its land (p90 1.0), and exceed
+  it in 4 of 1,369 households: three by 0.00125-0.0025 ha (rounding), and
+  one by 0.125 ha.  Its plots are 1.5 and 0.375 ha, and its lines are
+  Maize 0.5 ha with no harvest recorded and Sorghum 1.5 ha (50 kg).
+Under =Aggregate= that household's =Cereals= serves 2.0 ha: the one summed
+group over its household's land (1 of the 467 left before; 0 of the 76
+equal-area groups summed before; 0 of 18 identical, 12 of which sum to
+exactly their land).  A group's sum cannot exceed its household's total of
+crop lines, since no area is negative, so the merge reaches the land only
+where the source lines already do.
+
+*Ruling (maintainer, 2026-12-22): keep summing, as built.*  No cap and no
+blank where a sum exceeds the household's land.  So that 1994a household
+serves 2.0 ha of =Cereals= against 1.875 ha of recorded plots.  The excess
+is in the survey's own crop lines (Maize 0.5 + Sorghum 1.5 = 2.0 ha on 1.5 +
+0.375 ha of plots), not made by the merge.  Waves other than 1994a cannot be
+checked, because only 1994a has plot areas.  Scripts
+=scripts-fws/area1964b.py= and
+=area1964c.py= (lane scratch); ledger
+=.coder/ledger/sweep-framework-small-20261221.md=, status block.
+
+* 2026-12-21 — 1994a =plot_features.Irrigated= is the intercrop question (found in GH #1964's source check)
+
+=1994a/_/data_info.yml= serves =Irrigated= from =land1all.tab= =q21_7= and
+calls it the plot's irrigation status.  The 1994a questionnaire (Part II
+Section 1, column 7) asks "Do you intercrop any crops on this plot?  YES 1
+NO 2"; columns 3 and 5 match the neighbouring mappings (=Tenure= =
+=q21_3=, =SoilType= = =q21_5=), so the column count is not off.  The data agree: of
+786 plot rows with =q21_7= = 1, 738 list two or more crops; of 4,436 with 2,
+1,079 do.  So 1994a's =Irrigated= True means intercropped.  Not fixed here
+(residual drafted in =.coder/ledger/sweep-framework-small-20261221.md=).
+
 * 2026-12-16 — 1997 food quantity with terminal nines (GH #1983, #2067)
 In =food4.dta=, =q36_3a= (=q_prod=) holds one double 99.99 among
 4,527 positive own-production quantities. There are four larger

@@ -49,6 +49,12 @@ include = [
     "lsms_library/countries/.dvc/plots/*.json",
     "lsms_library/countries/.dvc/s3_reader_creds.gpg",
     "lsms_library/countries/.dvc/s3_reader_creds.enc",
+    # GH #2093: the coverage snapshot ships as package data.  The file is a
+    # git-ignored copy of .coder/coverage/latest.csv that `make
+    # package-snapshot` stages before a build (publish.yml does too); an
+    # explicit include is packaged although it is VCS-ignored.  A symlink
+    # cannot do this: poetry-core resolves a link and stores the TARGET's path.
+    { path = "lsms_library/coverage_snapshot.csv", format = ["sdist", "wheel"] },
 ]
 version = "0.0.0"
 
