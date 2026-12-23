@@ -7282,8 +7282,11 @@ coordinate pair and the distinct pairs. It reads the household rows, before
 new and is on no build path.
 
 *The idiosyncrasy it shows.* The served fix is one household's (GH #837, GH
-#871), and the household rows include the agriculture-cover-only households of
-GH #1120, which the household cover lacks. Cold at =23ac02291=:
+#871). The household rows include 104 of the 216 agriculture-cover-only
+households of GH #1120: those in EAs the household cover lacks. The other 112
+(24 / 17 / 60 / 11 in 2013-14 to 2021-22) are in EAs it already has and are not
+counted, so =households= is below the =sample()= count there. Cold at
+=23ac02291=:
 
 | wave    | EAs | households | with a pair | EAs with 2+ distinct pairs | EAs mixing a pair with none | EAs with none |
 |---------+-----+------------+-------------+----------------------------+-----------------------------+---------------|

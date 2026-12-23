@@ -6,6 +6,13 @@ cluster disagree, the served table cannot say so, because the other rows are
 gone.  :func:`cluster_coordinate_agreement` counts them on the household rows,
 before the selection.  It returns counts only and no coordinate.
 
+It answers only for the waves in :data:`COUNTABLE`, whose rows were checked
+against the raw files.  The rows it reads come after the country's own
+processing, which in some waves blanks a household's pair, joins one pair to a
+whole cluster or carries it from another wave.  Counting those would report
+agreement where the raw files disagree, so every other wave is refused, with
+its reason, before any data are read.
+
 Ruled by the maintainer, 2026-12-23 (ruling 30): a separate helper, not a
 column of ``cluster_features``, which would rebuild that table everywhere.
 
@@ -24,12 +31,70 @@ import pandas as pd
 if TYPE_CHECKING:
     from .country import Country
 
-__all__ = ["cluster_coordinate_agreement", "count_agreement"]
+__all__ = ["COUNTABLE", "cluster_coordinate_agreement", "count_agreement"]
 
 _PAIR = ["Latitude", "Longitude"]
 
 #: The columns returned, in order.
 COLUMNS = ["households", "households_with_pair", "distinct_pairs"]
+
+_ETHIOPIA = ("the household geovariables file, joined on the household; recounted from the "
+             "raw covers and geovariables, cluster by cluster")
+_NIGERIA = ("the household geovariables file, joined on the household, in both rounds; "
+            "recounted from the raw covers and geovariables, cluster by cluster")
+
+#: The waves that can be counted, with the evidence.  A wave belongs here only
+#: when every household's pair in its ``cluster_features`` rows has been found
+#: equal to the pair its raw file releases (ledger
+#: ``cluster-agreement-20261223.md``).  Changing how one of these waves builds
+#: its pairs means checking it again.
+COUNTABLE: dict[str, dict[str, str]] = {
+    "Ethiopia": dict.fromkeys(
+        ("2011-12", "2013-14", "2015-16", "2018-19", "2021-22"), _ETHIOPIA),
+    "Nigeria": dict.fromkeys(
+        ("2010-11", "2012-13", "2015-16", "2018-19", "2023-24"), _NIGERIA),
+    "Malawi": {"2010-11": "householdgeovariables.dta, joined one to one on case_id; every "
+                          "household's pair equals the raw one"},
+    "Niger": {"2021-22": "the household cover's own GPS__Latitude and GPS__Longitude; every "
+                         "household's pair equals the raw one"},
+}
+
+_NO_HOUSEHOLD = "the cluster_features rows do not name the household"
+_NO_PAIR = "cluster_features has no coordinates"
+_NO_ROWS = "there are no cluster_features rows"
+_BLANKED = ("the pair of a panel household that is not at its baseline cluster's point is "
+            "blanked (GH #1260), so the pairs left agree by construction")
+_ALL = "all"
+
+#: Why the other waves examined cannot be counted; ``_ALL`` covers the rest of a
+#: country's waves.  A wave in neither table is refused as unchecked.
+REFUSED: dict[str, dict[str, str]] = {
+    "Malawi": {"2004-05": _NO_PAIR, "2013-14": _BLANKED, "2016-17": _BLANKED,
+               "2019-20": _BLANKED, "2024-25": _NO_PAIR},
+    "Burkina_Faso": {
+        "2014": _NO_PAIR,
+        "2018-19": "the pairs are one point per cluster, joined to all its households",
+        "2021-22": "the pairs are carried from the 2018-19 wave (GH #1057), one per cluster; "
+                   "the cross-section's own household pairs are not used"},
+    "Niger": {"2011-12": _NO_HOUSEHOLD, "2014-15": _NO_PAIR, "2018-19": _NO_HOUSEHOLD},
+    "Uganda": {_ALL: _NO_HOUSEHOLD},
+    "Tanzania": {_ALL: _NO_PAIR},
+    "CotedIvoire": {"2018-19": _NO_HOUSEHOLD, "2021-22": _NO_HOUSEHOLD, _ALL: _NO_PAIR},
+    **{c: {_ALL: _NO_HOUSEHOLD} for c in ("Mali", "Benin", "Togo", "Senegal", "Guinea-Bissau")},
+    **{c: {_ALL: _NO_PAIR} for c in ("GhanaLSS", "Kazakhstan", "Cambodia", "South Africa",
+                                     "Tajikistan")},
+    "Liberia": {"2018-19": _NO_PAIR, _ALL: _NO_ROWS},
+    "Albania": {_ALL: _NO_ROWS},
+}
+_UNCHECKED = "its pairs have not been checked against the raw files"
+
+
+def _why_not(country: str, wave: str) -> str | None:
+    """The reason *wave* cannot be counted, or None where it can."""
+    if wave in COUNTABLE.get(country, {}):
+        return None
+    reasons = REFUSED.get(country, {})
+    return reasons.get(wave) or reasons.get(_ALL) or _UNCHECKED
 
 
 def count_agreement(frame: pd.DataFrame) -> pd.DataFrame:
@@ -38,8 +103,10 @@ def count_agreement(frame: pd.DataFrame) -> pd.DataFrame:
     *frame* is what ``Country(c)[wave].grab_data('cluster_features')`` returns:
     ``t``, ``v`` and ``i`` as index levels or columns, with ``Latitude`` and
     ``Longitude``.  See :func:`cluster_coordinate_agreement` for the columns.
-    A frame without one of these raises ``ValueError``: counts made without the
-    household or the coordinates would read as agreement.
+    A frame without one of these, or with a row naming no household, raises
+    ``ValueError``: counts made without them would read as agreement.  It counts
+    the frame it is given and cannot tell whether those pairs are the released
+    ones; :data:`COUNTABLE` records where they are.
     """
     levels = [n for n in frame.index.names if n is not None and n not in frame.columns]
     flat = frame.reset_index(levels) if levels else frame
@@ -47,6 +114,9 @@ def count_agreement(frame: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"the cluster_features rows have no {', '.join(missing)}")
     flat = flat[["t", "v", "i", *_PAIR]].reset_index(drop=True)
+    if flat["i"].isna().any():
+        raise ValueError(f"{int(flat['i'].isna().sum())} of the cluster_features rows "
+                         f"name no household")
     # A household that names no cluster belongs to none; it is counted aside.
     unplaced = flat["v"].isna()
     no_cluster = {str(t): int(n)
@@ -70,24 +140,32 @@ def cluster_coordinate_agreement(country: "Country | str",
                                  waves: Iterable[str] | None = None) -> pd.DataFrame:
     """Household counts behind each cluster's served coordinate pair.
 
+    Only the waves in :data:`COUNTABLE` can be counted: Ethiopia and Nigeria
+    (every wave), Malawi 2010-11 and Niger 2021-22.
+
     Parameters
     ----------
     country : Country or str
         E.g. ``'Ethiopia'``.
     waves : iterable of str, optional
-        Entries of ``Country.waves``; every wave by default.
+        Entries of ``Country.waves``; every wave by default, which raises for a
+        country with a wave that cannot be counted.
 
     Returns
     -------
     DataFrame
         Index ``(t, v)``, the keys of ``cluster_features``.  Columns:
 
-        - ``households``: households of the cluster in the household rows;
+        - ``households``: households of the cluster in the rows behind
+          ``cluster_features``, which can be fewer than in ``sample()``
+          (Ethiopia, see its ``CONTENTS.org``);
         - ``households_with_pair``: those with both a latitude and a longitude;
         - ``distinct_pairs``: how many different pairs those households hold.
 
         ``distinct_pairs`` is 0 where no household has a pair, 1 where all that
-        have one agree, and 2 or more where they do not.
+        have one agree, and 2 or more where they do not.  A cluster of one
+        household cannot disagree: filter on ``households > 1`` (2,105 of
+        Nigeria's 7,128 cluster-rounds have one).
         ``households_with_pair < households`` says that some have none.
         ``attrs['households_without_cluster']`` counts, per ``t``, households
         whose cluster is not recorded, which are in no row.
@@ -95,8 +173,9 @@ def cluster_coordinate_agreement(country: "Country | str",
     Raises
     ------
     ValueError
-        A requested wave's rows name no household, or carry no coordinates.
-        The message names every such wave and the ones that can be counted.
+        A requested wave cannot be counted, no wave is requested, or the
+        country has no such wave.  The message gives each refused wave's reason
+        and lists every wave of the country that can be counted.
 
     Notes
     -----
@@ -119,22 +198,31 @@ def cluster_coordinate_agreement(country: "Country | str",
     unknown = [w for w in wanted if w not in country.waves]
     if unknown:
         raise ValueError(f"{country.name} has no wave {unknown}; it has {list(country.waves)}")
-    counts, refused = {}, {}
+    if not wanted:
+        raise ValueError(f"{country.name}: no wave was asked for")
+    refused: dict[str, list[str]] = {}
     for w in wanted:
-        frame = country[w].grab_data("cluster_features")
-        if frame is not None and "t" not in [*frame.index.names, *frame.columns]:
-            frame = frame.assign(t=w)
-        try:
-            if frame is None or not len(frame):
-                raise ValueError("there are no cluster_features rows")
-            counts[w] = count_agreement(frame)
-        except ValueError as exc:
-            refused.setdefault(str(exc), []).append(w)
-    if refused or not counts:
+        why = _why_not(country.name, w)
+        if why is not None:
+            refused.setdefault(why, []).append(w)
+    if refused:
         raise ValueError(
             f"{country.name}: household agreement cannot be counted: "
             + "; ".join(f"{', '.join(ws)}: {why}" for why, ws in refused.items())
-            + f". Waves that can be counted: {list(counts)}")
+            + f". Waves of {country.name} that can be counted: "
+            + (", ".join(w for w in country.waves if w in COUNTABLE.get(country.name, {}))
+               or "none"))
+    counts = {}
+    for w in dict.fromkeys(wanted):
+        frame = country[w].grab_data("cluster_features")
+        if frame is None or not len(frame):
+            raise ValueError(f"{country.name} {w}: {_NO_ROWS}")
+        if "t" not in [*frame.index.names, *frame.columns]:
+            frame = frame.assign(t=w)
+        try:
+            counts[w] = count_agreement(frame)
+        except ValueError as exc:
+            raise ValueError(f"{country.name} {w}: {exc}") from exc
     out = pd.concat(counts.values()).sort_index()
     out.attrs["households_without_cluster"] = {
         t: n for part in counts.values()

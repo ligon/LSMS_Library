@@ -6861,8 +6861,11 @@ new and is on no build path.
 
 *The idiosyncrasy it shows.* Each wave has a planting and a harvest round, and
 they are counted apart: a cluster can disagree in one and not in the other.
-An =ea=0= mover is its own =moved-= cluster of one household, so it cannot
-disagree with anyone; it is in the cluster counts below. Cold at =23ac02291=:
+An =ea=0= household is normally its own =moved-= cluster of one, so it cannot
+disagree with anyone. The exception: 20 households in 2019Q1 and 31 in 2024Q1
+reuse their planting cluster ("Labelled same-location PH answers" above). In all,
+2,105 of the 7,128 cluster-rounds below have one household; =households > 1=
+leaves the rest. Cold at =23ac02291=:
 
 | round  | clusters | households | with a pair | clusters with 2+ distinct pairs | clusters mixing a pair with none | clusters with none |
 |--------+----------+------------+-------------+---------------------------------+----------------------------------+--------------------|
