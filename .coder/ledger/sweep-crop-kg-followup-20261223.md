@@ -185,6 +185,18 @@ applied with `git apply` in step clones of `ebfea5305`; full note in
   575 / 2,411 / 48 / 38. The full unit tier was not run on the patch.
 - Roots: every step's data root, clone and TMPDIR deleted (n0092 7.9 GB,
   n0175 7.2 GB in this round).
+- Where it applies: on this branch, all three files. On plain development
+  `48f00fa28` the guide hunk fails (its context is this branch's `applied`
+  sentence); the code and test hunks apply. #2311 (open, head `0279e2ee2`,
+  base `29b828c5a`; read with `gh api`) edits `docs/guide/metrology.md`
+  above "Crop sales" (a new "Using producer sales with HCD" section, three
+  sentences) and `_fit_sales.py` outside `_provenance`; it does not touch
+  `tests/test_gh2210_metrology_sales.py`. This branch's guide merges with
+  #2311's without conflict (`git merge-file`, in /tmp), and all three patch
+  hunks apply on that result. So Codex has not edited the passage this
+  branch changes.
+- Readers: no test outside `pr_files.txt` reads the guide passage, the two
+  ledgers or the record names (`rg`).
 
 ### Carried over: checks on the `1e1f7f3c0` merge (#2288 updated to `48660b937`)
 
