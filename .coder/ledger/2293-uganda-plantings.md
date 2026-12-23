@@ -49,3 +49,16 @@ Readers of `production_obs` in the package (`crop_valuation`, `comparable_sets`,
 ## §6 Open questions for the human
 
 The five choices in the PR text.
+
+## §7 Verification (2026-12-23, savio3 node, private data roots, base `4c6257649`)
+
+- Rows served: 8,776 and 7,063 in 2018-19, 8,429 and 9,356 in 2019-20, equal to the raw
+  rosters. Cold, warm in the same process and warm in a new process are equal. The `make`
+  backend, a one-wave request, `Feature` and `market='Region'` serve the same rows. A wave
+  without the table gives 0 rows. `v` is never missing.
+- Every other Uganda table built (31) is frame-equal to the base.
+- Cache: 0 of 51 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. All
+  32 Uganda country hashes move, and no other country's (32 of 579 country, 256 of 2,436 wave).
+- `LSMS_QUANTITY_STRICT=1` raises for 2018-19 and not for 2019-20.
+- Ten code changes were tried: a lost code, swapped stands, pure stands filled with 100, hectares, extremes
+  dropped, a wrong share column, and four on the screen. The new tests fail on each.
