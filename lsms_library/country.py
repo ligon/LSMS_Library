@@ -3807,6 +3807,35 @@ def _attach_table_derivations(df, country, method_name):
         unlist_derivations(df, country, prior)
 
 
+class DerivationPointerWarning(UserWarning):
+    """A table's derivations pointer could not read one of its ``Cache Dependencies`` (GH #2182).
+
+    The table's rows are unaffected.  The dependency's registered keys are
+    still listed in ``attrs['derivations']``, each with ``rows: None`` (the
+    count was not read) and ``'in'`` naming the dependency, so the failure
+    cannot read as "nothing here is derived".  ``rows: 0`` means the
+    dependency was read and carries no row with that key.
+    """
+
+
+#: GH #2182: dependency reads that failed in this process, by
+#: :func:`_dependency_read_key`, each with the failure's class and text.  A
+#: repeat call with the same key does not try again: it warns, saying the
+#: failure is remembered, and lists the keys unread.  A different wave
+#: request, data root, config root, ``assume_cache_fresh`` or ``LSMS_*``
+#: setting is a different key and tries.  Process state, never a build input
+#: (the only reader is the pointer, which is in ``_EXCLUDED_CALLABLES``).
+_FAILED_DEPENDENCY_READS: dict[tuple, str] = {}
+
+
+def _dependency_read_key(country, dep, waves):
+    """What could change the outcome of the pointer's read of *dep*."""
+    return (country.name, dep, None if waves is None else tuple(waves),
+            str(data_root()), str(countries_root()),
+            bool(getattr(country, 'assume_cache_fresh', False)),
+            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))))
+
+
 def _point_at_upstream_derivations(country, df, method_name):
     """``_finalize_result``'s second derivations step: point at the inputs (GH #2182).
 
@@ -3816,20 +3845,32 @@ def _point_at_upstream_derivations(country, df, method_name):
     relabel them.  Under the 2026-09-11 "One level up" decision
     (``SkunkWorks/derived_values.org``) it points at the table that derived
     them.  Each dependency is read through the API for the waves this frame
-    serves.  Every key in that frame's own ``attrs['derivations']`` summary is
-    added here, with its row count and ``'in'`` naming the dependency, which
-    is the shape the food tables inherit from ``food_acquired``.  A frame that
-    serves no wave gets each dependency's registered entries at ``rows: 0``,
-    without a read.
+    serves (the frame's ``t`` values, which must be ``Country.waves`` labels).
+    Every key in that frame's own ``attrs['derivations']`` summary is added
+    here, with its row count and ``'in'`` naming the dependency, which is the
+    shape the food tables inherit from ``food_acquired``.  A frame that serves
+    no wave gets each dependency's registered entries at ``rows: 0``, without
+    a read.
+
+    **A failed read is not absence.**  A dependency that cannot be read still
+    has its registered entries listed, at ``rows: None`` ("count unread", as
+    opposed to ``rows: 0``, "read, and none"), and a
+    :class:`DerivationPointerWarning` names the exception's class.  The
+    failure is remembered for the life of the process
+    (``_FAILED_DEPENDENCY_READS``), so a repeat call does not pay for it
+    again: it warns that the failure is remembered and lists the keys unread
+    again.  A different wave request, data root, config root,
+    ``assume_cache_fresh`` or ``LSMS_*`` setting tries again.
 
     This runs after the table's own summary and never writes over it.
     ``derivations.attach`` replaces a country's whole summary, but this step
     merges key by key, and the table's own entry wins a key both sides list
-    (an entry with an empty table slot applies to every table).  It is
-    metadata only and never fatal.  A dependency that cannot be read adds
-    nothing and warns with the exception's class, so a strict lever's error
-    in that nested read does not fail this table.  It is reached only from
-    ``_finalize_result`` and is in ``_build_registry._EXCLUDED_CALLABLES``,
+    (an entry with an empty table slot applies to every table).  Between two
+    dependencies listing one key, the first dependency's entry is kept, except
+    that an unread entry gives way to a count.  It is metadata only and never
+    fatal: a strict lever's error in the nested read does not fail this table
+    (the warning itself raises only under ``-W error``).  It is reached only
+    from ``_finalize_result`` and is in ``_build_registry._EXCLUDED_CALLABLES``,
     so it moves no cache hash.
     """
     try:
@@ -3850,32 +3891,49 @@ def _point_at_upstream_derivations(country, df, method_name):
     from .derivations import summary_for_frame
     pointer = {}
     for dep in deps:
+        failure = remembered = key = None
         try:
             if waves == []:
                 summary = summary_for_frame(pd.DataFrame(), country.name, dep)
             else:
-                upstream = getattr(country, dep)(**({} if waves is None else {'waves': waves}))
-                record = upstream.attrs.get('derivations')
-                summary = record.get(country.name) if isinstance(record, dict) else None
+                key = _dependency_read_key(country, dep, waves)
+                remembered = _FAILED_DEPENDENCY_READS.get(key)
+                if remembered is None:
+                    upstream = getattr(country, dep)(**({} if waves is None else {'waves': waves}))
+                    record = upstream.attrs.get('derivations')
+                    summary = record.get(country.name) if isinstance(record, dict) else None
         except Exception as exc:
-            warnings.warn(
+            failure = f"{type(exc).__name__}: {exc}"
+            if key is not None:
+                _FAILED_DEPENDENCY_READS[key] = failure
+        if failure is not None or remembered is not None:
+            try:
+                registered = summary_for_frame(pd.DataFrame(), country.name, dep)
+            except Exception:
+                registered = {}
+            summary = {k: {**entry, 'rows': None} for k, entry in registered.items()}
+            how = (f"({failure})" if failure is not None else
+                   f"({remembered}; remembered from an earlier call in this process and "
+                   f"not retried: a different wave request, data root or LSMS_* setting "
+                   f"retries)")
+            warnings.warn(DerivationPointerWarning(
                 f"{country.name}/{method_name}: could not read {dep!r} to point at "
-                f"its derivations ({type(exc).__name__}: {exc}); "
-                f"attrs['derivations'] names none of its keys.  The data are unaffected.",
-                stacklevel=2)
-            continue
-        for key, entry in (summary or {}).items():
-            pointer.setdefault(key, dict(entry))
+                f"its derivations {how}; attrs['derivations'] lists its "
+                f"{len(summary)} registered key(s) with rows None (count unread).  "
+                f"The data are unaffected."), stacklevel=2)
+        for k, entry in (summary or {}).items():
+            held = pointer.get(k)
+            if held is None or (held.get('rows') is None and entry.get('rows') is not None):
+                pointer[k] = dict(entry)
     if not pointer:
         return
     record = df.attrs.get('derivations')
     merged = dict(record) if isinstance(record, dict) else {}
     own = dict(merged.get(country.name) or {})
-    for key, entry in pointer.items():
-        own.setdefault(key, entry)
+    for k, entry in pointer.items():
+        own.setdefault(k, entry)
     merged[country.name] = own
     df.attrs['derivations'] = merged
-
 
 class Country:
     """Primary interface to a single country's LSMS survey data.

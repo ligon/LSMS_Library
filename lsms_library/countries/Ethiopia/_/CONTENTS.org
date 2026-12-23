@@ -2629,11 +2629,10 @@ So all three numeric columns are in the window on a permanent-crop row.
 crop row's own flag is the post-planting roster's §4 Q15 (=s4q15=): W4 "IS
 THIS CROP A FRUIT TREE CROP?" (answered Yes on 95-99% of coffee, enset,
 chat, gesho, banana, mango, avocado rows -- a permanent/tree flag in
-practice), W5 variable label "IS THIS CROP A Permanent/TREE CROP?".  *No W5
-questionnaire is held*: the W5 window is read from the data alone -- its §11
-carries the same block (=s11q02= "completed production period", =s11q03a1=
-"harvested in last 12 months") and its §4 the same flag; W5's dates are not
-known.  Two alternatives were measured and not used:
+practice), W5 "IS THIS [CROP] A PERMANENT/ TREE CROP?".  The W5 post-harvest
+form asks §9 and §11 the same, for permanent crops harvested "between March 10,
+2021 to March 9, 2022".  /Corrected 2026-12-23: this said no W5 questionnaire is
+held and its dates are not known./  Two alternatives were measured and not used:
 - the WB perennial code list (=PERENNIAL_CROP_CODES=, the =perennial=
   column) disagrees with the flag on whole codes -- §4 rows flagged Yes,
   W4 / W5: Berbere 1/235, 1/153; Garlic 0/213, 0/135; Ginger 0/40, 0/25;
@@ -3082,7 +3081,9 @@ now stamped, see the next-but-one section).
 
 *** 2026-12-21 -- 2021-22: unit codes whose labels differ between section 9 and =crop_cf_wave5= (GH #2134)
 
-Sue (AgW docs owner).  Documentation only; no served value changes.
+Sue (AgW docs owner).  /Since 2026-12-23 (@ligon ruling 28) harvests in codes 41,
+42, 113 and 6 take the shipped factor of their code; see "Ruled" below.  The
+paragraphs up to there describe the library before it./
 
 The 2021-22 harvest unit =s9q05b= (=sect9_ph_w5.dta=) and the shipped factor
 file's =unit_cd= (=crop_cf_wave5.dta=) share numeric codes but not always
@@ -3180,22 +3181,57 @@ On the served 2021-22 =crop_production= (2026-12-22, =harvest_kg_factors= with
 shipped factor: 417 get =none= and the one Centilitres line =metric=.  Birchiko
 Small, a folded synonym, takes it on 20 of 20 lines.
 
-*Open, for the maintainer:* whether codes 41-43, 113 and 6 should take the shipped
-factor in 2021-22.  That changes served kilograms and is not done here.
+*Ruled (@ligon ruling 28, 2026-12-22; built 2026-12-23).*  2021-22 harvests in
+codes 41, 42, 113 and 6 take the shipped factor of their code; 43 does not.
+=CROP_CF_HARVEST_NAMES= in =ethiopia.py= names the four codes, for 2021-22 only,
+and =crop_conversion_factors()= lists each of their factors under section 9's name
+as well, with the code and the factor file's name in =Source=.  The served =u=
+keeps section 9's name, and nothing served by default moves: the factors reach a
+caller who passes the table to =harvest_kg=, =yield_kg= or
+=crop_disposition(valuation=...)=.
+
+Harvests that move, =harvest_kg(cp, shipped_factors=crop_conversion_factors())=,
+all 2021-22 and all from no factor (0 kg) to =shipped=:
+
+| code | crop         | harvests | quantity | kg per unit |  kg before | kg after | households' own kg |
+|------+--------------+----------+----------+-------------+------------+----------+--------------------|
+|   41 | Banana       |       57 |      232 |         9.6 |          0 |    2,227 |              2,163 |
+|   42 | Banana       |      262 |    1,847 |        17.5 |          0 |   32,322 |             16,303 |
+|  113 | 11 crops     |       21 |       65 |    8.4-26.1 |          0 |    1,530 |                843 |
+|    6 | Tomato       |        2 |      115 |        48.5 |          0 |    5,575 |              7,750 |
+|      | total        |      342 |          |             |          0 |   41,655 |             27,059 |
+
+The last column is =s9q06= on the same lines.  For code 42 the factor gives twice
+what the households report.  21 other harvests in the four codes stay without a
+factor: the file weighs no such crop in that unit.  43, 172 and 5 do not move.
+With =price_implied=True= the 319 banana harvests had a price-implied weight before
+(7,183 kg, against 34,550 now).
+
+=crop_disposition(valuation='sale_price', shipped_factors=...)= takes the same
+table, so 294 of its 2021-22 uses and sales in the four names gain shipped
+kilograms.  Its prices per kilogram follow: 92 values move, 64 of them on rows
+whose own kilograms do not (banana, maize, niger seed, tomato and coffee).  Three
+of those are Zelela Large bananas: code 43's kilograms stay, the price does not.
+The with-table counts in the =crop_disposition= valuation section predate this.
+Measured cold with this change against =1ab8d3a92= without it: rows given shipped
+kilograms, all waves, 57,424 -> 57,718; "sold in another unit" uses, all waves,
+992 -> 974; and for 2021-22, uses valued 10,621 -> 10,639 of 11,342, uses on the
+thin national rung 731 -> 725, price-implied uses 392 -> 216.
+
 =tests/test_gh2134_ethiopia_unit_label_conflicts.py= pins the seven pairs as the
-files write them, that the library folds none of them, that
-172 is the only one between two stated sizes, the line counts above, and that
-none takes a shipped factor.
+files write them, that =_clean_unit_label= folds none of them, that 172 is the
+only one between two stated sizes, the line counts above, and which four take the
+factor.
 
 Rule: do not add a synonym that folds any of these pairs (Zelela onto Bunch,
 Box onto Box/Casa, Sini Large onto Sini Medium, Centilitres onto Mili Liter,
-an unsized Kunna onto Kunna Large): =_clean_unit_label= reads every wave and
-both 2013-14 units.  If the maintainer accepts the card for any of 41-43, 113
-and 6, key the change on the 2021-22 code.  172 and 5 need the instrument's unit
+an unsized Kunna onto Kunna Large): =_clean_unit_label= reads every wave, and
+2013-14 has both Zelela and Bunch as units.  172 and 5 need the instrument's unit
 photographs (not held: the 2021-22 Basic Information Document, p. 21, says the
 album was loaded on the tablets, had item-specific photos for "bunch", and is on
-the website under "Photo Aids") or a producer crosswalk; leave an
-unsupported size unresolved.  For these rows the field team's own kilogram
+the website under "Photo Aids") or a producer crosswalk; leave an unsupported size
+unresolved.  43 needs more than the card, because its weights do not fit the
+factor.  For these rows the field team's own kilogram
 estimate (GH #2124) is the independent weight to compare against.  Counts
 and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
@@ -7188,6 +7224,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     section 12 line whose holder and crop are in section 11 (0 such rows in each wave, step
     =cdb-s7-chk=).  A row that did would raise =DonorOverlapError=, since its sale would be
     counted twice.
+  - A donor wave the call serves in which no =crop_production= row carries the key (an
+    unkeyed frame, or none served) warns =DonorSalesMissingWarning=, naming the wave, and is
+    valued from section 11's sales only (PR #2287 review, F2).  W1-W3 do not warn.
   - A sale =crop_production='s Site Q flags (=Quantity_sold=, =Sale_price=) donates nothing:
     0 / 3 / 1.  The record counts them under =extra_sale_donors=.
   Measured warm against the same code with the donors switched off (step =cdb-s7-off=):
@@ -7215,23 +7254,34 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   =ethiopia.crop_conversion_factors(by_code=False)=, are used only when the caller passes them:
   =crop_disposition(valuation='sale_price', shipped_factors=table)= (=crop_code= is not served
   on this table, so pass the =(t, j, u)= table).  They serve under =KgSource='shipped'=,
-  outranking a stated mass, as in =harvest_kg=.  Measured warm with the section 12 donors:
+  outranking a stated mass, as in =harvest_kg=.  Measured cold at =89abd0c5b=, with the
+  section 12 donors and #2261's catch-all names (step =cdb-f4-meas=, PR #2287 review F4):
   - 57,424 use and sale rows get =shipped= kilograms: W2 9,536, W3 20,661, W4 15,229, W5 11,998.
+    The record offers all 57,424 and serves them all; the table also gives kilograms to 4,701
+    section 12 donor sales.
   - 35,495 of them had a stated mass (=Kg= 26,978, =Quintal= 8,401, =Gram= 116).  The table's
     factors for those units are 1, 100 and 0.001 to float32 precision, so kilograms move only
-    on the 116 =Gram= rows, by 5e-8.
+    on the 116 =Gram= rows, by at most 4e-7 kg.
   - 21,929 had none: W2 7, W3 10,625, W4 7,239, W5 4,058.  That is the design's 19,314 uses
-    and 2,615 sales.
-  - "Sold in another unit, no kilograms" falls from 4,604 to 1,238.
-  - Coverage: W3 98.6%, W4 95.3%, W5 96.0% (from 92.4 / 86.3 / 88.6%).  The thin national
-    rung falls to 498 / 1,179 / 944.  (Measured before #2261's catch-all name, and before review 889c06b8's donor fix, which moves W2 and W3 only.)
-  - With the table, =price_implied= serves the 535 rows it leaves without kilograms (W3 92, W4
-    51, W5 392); the table's counts above do not change.  ("Sold in another unit", the W3
-    =price_implied= count and the hold-out figures below were measured before review 889c06b8's donor fix, which moves W2 and W3 only; the
-    shipped-kilogram row counts do not depend on the donors.)
+    and 2,615 sales.  Without the table, 8,373 of them have price-implied kilograms and 13,556
+    none.
+  - Uses "sold in another unit, no kilograms" fall from 4,338 to 992.
+  - Coverage of the uses, without -> with the table: W3 91.0% -> 97.1% (18,976 of 19,540), W4
+    83.2% -> 92.2% (13,945 of 15,117), W5 86.2% -> 93.6% (10,621 of 11,342); W2 23,226 ->
+    23,233 of 23,312.  The thin national rung falls from 2,725 / 2,983 / 1,629 to 255 / 911 /
+    731.
+  - With the table, =price_implied= serves the 539 uses it leaves without kilograms (W3 96, W4
+    51, W5 392), against 5,976 / 1,614 / 1,322 without it.
   - Caveat from the design: sales that take their kilograms from the table join the per-kg
     donors, and per-kg hold-out accuracy falls (Region 59.2 -> 50.8%, District 69.6 ->
-    62.3%).
+    62.3%).  Re-run at =89abd0c5b= with the design's own estimator (=s2_eth.py= /
+    =s2_ethcf.py=: each kilogram-priced sale of the default frame priced leave-own-household-out,
+    scored within x1.25), the four figures are unchanged.  That estimator reads neither the
+    section 12 donors nor price-implied kilograms, so it does not score the valued call itself.
+  These replace figures measured before #2261's catch-all names and the keyed donors (98.6 /
+  95.3 / 96.0%, thin 498 / 1,179 / 944, "another unit" 4,604 -> 1,238, =price_implied= 535);
+  PR #2287's round 2 review re-measured the with-table coverage, thin and "another unit"
+  figures above independently and got the same numbers.
   W1 has no table.  Through =Feature=, the same table reaches every country listed: Mali's
   rows match none of it, and a =ShippedFactorWarning= says so.  Key the table on =country= to
   scope it.
@@ -7259,7 +7309,17 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     of 707), W3 (467 of 4,014, 27 of 1,680) and W4 (=s9q12=, 357 of 1,903), and in W5 a yes /
     no item on that same reason (=s9q12g=, "Not ready/finished to say harvested [CROP] is less
     than planted area?", 460 yes of 1,370 answers on 13,772 lines).  W1's section 9 has no
-    such code.  The W5 reading is from the variable label; the questionnaire was not read.
+    such code.  The W5 form confirms the reading (read for PR #2287's round 2 review, and
+    again in step =cdb-f5-pdf2=): =esps_w5_post_harvest_questionnaire_english_final.xls= asks
+    "Was the area harvested less than the area planted?" and then "Why was the area harvested
+    less than the area planted?  READ RESPONSES.  LIST UP TO 2 REASONS", with code 7 "NOT
+    READY/NOT FINISHED".  The manual
+    (=manual_household_agriculture_and_community_questionnaires_wave_5.pdf=, section 9, PDF
+    page 100, printed 99) says: "Q10. Was area harvested less than the area planted? If yes,
+    use code 1.  If no, use code 2 & skip to Q13. ... Q12. Ask why the area harvested was less
+    than the area planted.  Read the responses to the holder.  You may list up to two
+    reasons."  In the data, =s9q12g= is answered on exactly the 1,370 lines with =s9q10= = 1
+    and on no other (step =cdb-f5-s9=).
   In a =Feature= frame, Mali's and Burkina Faso's crops are checked and Ethiopia's rows are
   left out.  =tests/test_gh2015_crop_valuation.py::test_the_evidence_ethiopias_reasons_cite=
   pins these counts.

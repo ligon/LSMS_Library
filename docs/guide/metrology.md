@@ -115,7 +115,7 @@ view uses the country's index order. A bound Feature keeps the fit's
 country and report keys.
 Use `currency="column"` for a currency column on the report view.
 
-The initial estimator follows equation (8) of
+The Capéau–Dercon (CD) estimator follows equation (8) of
 [Capéau and Dercon (2006)](https://doi.org/10.1093/jae/eji028).
 It regresses the log bill less the log count on a local log price and a
 log conversion for the native unit. Stated units enter with fixed
@@ -228,10 +228,161 @@ has zero. Results supplied without these counts show them as missing,
 except for a request that matches no catalogue cell: like every count, that
 reads 0.
 
+### Pooling units on an unbalanced panel
+
+**Hierarchical Capéau–Dercon (HCD)** extends CD by partially pooling
+unit equivalents across nested places and periods. Prices remain free
+in each observed market and period. Fit HCD with
+`Metrology.hierarchical_capeau_dercon` where a native label can plausibly
+refer to a comparable package across places and rounds. A catch-all label
+such as "Other" is a poor candidate.
+
+HCD applies the same purchase checks as CD. If you use `eligible=` to
+admit a flagged purchase, it can train the model. It stays out of the
+tuning scores and the final holdout checks unless you also pass
+`validate_non_donors=True`. Tuning drops every training report from each
+household being scored, including any flagged reports.
+
+For example, with access to the Ethiopian Rural Household Survey, run
+this from the checkout. The example helper selects maize purchases and
+joins the region and woreda of each village from `cluster_features`.
+
+```python
+import lsms_library as ll
+from bench.research.metrology_panel import purchases
+
+food = purchases()
+hcd = ll.Metrology.hierarchical_capeau_dercon(
+    food, country="EthiopiaRHS", currency="ETB", unit="kg", market="v",
+    hierarchy=["Region", "Woreda"],
+    penalties=[
+        (None, None),                       # one stable size per unit
+        ((0.5, 0.5, None), None),           # stable through woreda
+        ((0.5, 1, 2), (1, 2, 4, 8)),        # village effects and time variation
+    ],
+    criterion="metric_prices", loss="medae", folds=5,
+)
+print(hcd.manifest["options"]["selection"])
+print(hcd.prices()[["market", "period", "price", "price_n", "price_anchor_n"]])
+```
+
+Supply intermediate index levels or columns in geographic order. A
+district label can repeat under different regions. The market ID must
+identify one stable path within country. With `hierarchy=()` the path runs
+directly from country to market. Each country, good, form, stage, standard
+unit and currency has its own fit and penalty choice.
+
+For purchase line `r` in market `m` and period `t`, the regression is
+
+```text
+log(V_r / q_r) = price_mt + size_umt + error_r
+size_umt = sum over nodes g on the path to m of (gamma_ug + delta_ugt)
+```
+
+Here `price_mt` is a log price. For a stated metric size substitute its
+known log conversion for the entire size term. For each other native unit
+`u`, the country intercept is free. Its persistent geographic increments
+`gamma` sum to zero among siblings. Each node's period deviations `delta`
+sum to zero over time. At each period the deviations also sum to zero
+among siblings. Each sum gives equal weight to the nodes or periods
+observed **for that unit in training**. A parent's time effect can still
+move a child's prediction in a round where its own deviation is zero.
+
+Gaps matter. If two villages report the unit over two rounds with one
+pair missing, the three observed pairs support no independent village
+by round interaction. A complete rectangle allows one. More generally,
+the interactions follow cycles in the graph of siblings and periods.
+Disconnected observations can leave persistent differences and common
+time changes confounded. Their decomposition then depends on shrinkage.
+There is no price estimate for a cell without admitted purchases.
+
+The fit minimizes the sum of squared log errors over reports plus ridge
+penalties on the increments. A penalty pair gives the persistent penalties
+below country, then the time penalties **including** country. Use a
+positive number to repeat a penalty at all relevant levels, a sequence
+for separate strengths, or `None` to set an increment to zero. Larger
+penalties pull deviations closer to zero. A single pair fixes the model.
+All packages in a block use the same penalties with separate coefficients.
+If place and time effects are confounded, a positive penalty very close
+to zero may be too small to resolve the split numerically. In that case
+the solver can raise `ArithmeticError`. Increase the small penalties or
+omit the affected deviations.
+
+The Frisch–Waugh–Lovell projection removes the observed price indicators
+from both the log outcome and the unit design. With one indicator per
+observed market-period this is exactly within-cell centering, weighted
+by report counts after grouping identical purchases. A single-unit cell
+contributes no direct size contrast. Recover its price from the mean log
+unit value less the fitted log size when there is a link to a metric
+purchase elsewhere. Changing every bill in a cell by a common factor
+scales only that price. No balanced panel or two-way demeaning is needed.
+
+#### Choosing how much to pool
+
+Several pairs request cross-validation. First set aside any outer
+`holdout` groups for independent checks. The inner folds rebuild support,
+constraints and anchors on their training rows. Folds use reports with
+resolved targets. With `unit=None`, each refit repeats the dimension
+vote after excluding the held households across currencies. A basket
+loses its kg assignment when the only stated weight leaves. Conversely,
+when the only litre report leaves and weights remain, a basket that
+was ambiguous can train that fold. It stays unresolved in the final
+fit. When present, `manifest["options"]["tuning_only"]` counts distinct
+reports used only in refits. Their bills enter the evidence ID, while
+`observations` counts only final training reports. Supply `unit`
+explicitly if the dimension is known independently.
+
+Select a target based on where you need predictions.
+
+| `criterion` | Validation errors |
+| --- | --- |
+| `metric_prices` (default) | Hold out households across rounds. Score one log price error per supported stated-size purchase. |
+| `masked_prices` | Split observed cells with metric purchases into folds. Exclude **all** groups reporting metric purchases in those cells, including their other transactions. Score one prediction per supported cell against the geometric mean of its hidden metric prices. |
+| `unit_contrasts` | Hold out households. Center log errors within a cell among units sharing a scale. At least two unit types are needed. Metric sizes count as one type after their offsets. |
+
+Errors are log prediction minus log observation. With `loss="mae"`
+(default), minimize their mean absolute value. Use `"medae"` for the
+median absolute error, `"mse"` for the mean square or `"mad"` for the
+unscaled median absolute deviation about the median error. MAD measures
+spread and can vanish under constant bias. Read `median_error` alongside
+it. Changing the validation loss leaves the underlying squared-error
+regression in place.
+
+`selection` records the zero-based candidate index, reason, actual folds,
+number of scored reports and errors, and scores in candidate order.
+With a single checkable group or price cell, the fit attempts one
+holdout using any remaining training observations. Treat a choice based
+on so little evidence with caution. For unit contrasts, two packages in
+the same connected component can be compared even without a metric
+anchor. Each such component is centered separately. This identifies
+relative values and leaves the absolute kg or litre scale unknown.
+
+The first candidate wins numerical ties and is used if no predictions
+can be scored. The final fit uses all eligible training purchases.
+Place and time increments absent from training contribute zero to a
+new target. Check `native_n` for direct purchases of that unit in the
+cell. Here `factor_n` counts that unit throughout the block and
+`price_anchor_n` counts metric purchases throughout the component.
+Neither guarantees local metric support.
+
+Run `PYTHONPATH=. python bench/research/metrology_panel.py` to compare
+held-out prices, native bills and recovery of a masked 100 kg code.
+Inferred equivalents can reflect quality and discounts. A test against
+a coded size still needs independent weighings to establish actual mass.
+
+For a comparison beyond the maize example, see
+`bench/research/metrology_race.md`. Run
+`PYTHONPATH=. python bench/research/metrology_race.py --survey erhs`
+for district prices and held-out purchases, or choose `--survey niger`
+for prices and market weights. The script reports coverage separately
+from accuracy on common targets.
+
 ### Uncertainty and validation
 
 `price_se_log`, `native_price_se_log`, `factor_se_log` and
-`equivalent_se_log` are standard errors in log units. For the regression
+`equivalent_se_log` are standard errors in log units. The hierarchical
+fit leaves estimated standard errors and covariance missing. Exact sizes
+retain zero conditional uncertainty. For the original regression
 they assume independent errors with constant variance within a connected
 component. They are missing without residual degrees of freedom. They
 condition on the reported codes and model assumptions. They do not

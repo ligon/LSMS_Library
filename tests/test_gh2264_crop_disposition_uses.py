@@ -156,8 +156,10 @@ def test_the_served_frame_asks_what_the_record_says(country):
     import lsms_library as ll
     try:
         df = ll.Country(country).crop_disposition()
-    except Exception as exc:                     # pragma: no cover - no microdata
-        pytest.skip(f'{country} crop_disposition not buildable here: {exc}')
+    except FileNotFoundError as exc:             # pragma: no cover - no microdata
+        # Only a source not held skips; any other exception fails (PR #2287
+        # review, F1; test_gh2015_crop_valuation._held).
+        pytest.skip(f'{country} crop_disposition: a source file is not held here: {exc}')
     record = df.attrs[U.ATTRS_KEY][country]
     flat = df.reset_index()
     served = {}

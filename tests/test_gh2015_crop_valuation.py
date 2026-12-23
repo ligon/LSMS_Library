@@ -10,7 +10,10 @@ food-purchase rung is refused (Q5).  Q8-1: kilograms from a factor table only
 the caller passes (``shipped_factors=``); Q8-4: Ethiopia's section 12 sales of
 W1-W3 donate, and add no rows.
 """
+import contextlib
 import json
+import subprocess
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -21,6 +24,43 @@ from lsms_library.country import _check_table_kwargs
 
 INDEX = ['t', 'v', 'i', 'crop', 'use']
 W = '2021-22'
+
+
+@contextlib.contextmanager
+def _held(what):
+    """Skip a served-data test ONLY where a source file is not held here.
+
+    ``get_dataframe`` raises ``FileNotFoundError`` for a source it cannot
+    fetch.  Any other exception from the served calls fails the test: a crash
+    in the valuation, a refusal (``DonorOverlapError``), a failed wave script
+    (``CalledProcessError``).  Missing credentials are the ``requires_s3``
+    mark's to skip, not this helper's.  PR #2287 review, F1; the precedent
+    is ``test_farm_participation._delivered`` (PR #2267 review, F2).
+    """
+    try:
+        yield
+    except FileNotFoundError as exc:              # pragma: no cover - no microdata
+        pytest.skip(f'{what}: a source file is not held here: {exc}')
+
+
+def test_a_served_call_skips_only_for_a_source_not_held():
+    with pytest.raises(pytest.skip.Exception, match='not held'):
+        with _held('Mali crop_disposition'):
+            raise FileNotFoundError('Data/s16d_me_mli2021.dta')
+    # A skip is a BaseException, so pytest.raises(type(exc)) would let a widened
+    # helper's skip through as this test's own skip: catch it and fail.
+    for exc in (ZeroDivisionError('injected'), V.DonorOverlapError('counted twice'),
+                V.DonorDerivationMissingError('no Derivation'), RuntimeError('rebuild failed'),
+                KeyError('Value'), subprocess.CalledProcessError(2, 'make')):
+        try:
+            with _held('Mali crop_disposition'):
+                raise exc
+        except pytest.skip.Exception:
+            pytest.fail(f'{type(exc).__name__} was read as a source not held')
+        except type(exc):
+            pass
+        else:                                     # pragma: no cover
+            pytest.fail(f'{type(exc).__name__} was swallowed')
 
 
 class FakeCountry:
@@ -304,10 +344,13 @@ S11 = 'Ethiopia::crop_production::hh-crop-sale-single-row'
 
 
 def s12(n, *, price, crop='Avocado', u='Kg', start=0, t=E1, obs='reported:s12:1:', v='A',
-        key=S12, plot='Farm-level'):
-    return [dict(t=t, i=f'p{start + k}', v=v, plot_id=plot, j=crop, u=u,
+        key=S12, plot='Farm-level', unit_sold=None, hh=None):
+    """n keyed section 12 sales; ``u`` is the row's harvest unit, ``unit_sold``
+    (default ``u``) the sale's, and ``hh`` (default ``p<k>``) the household."""
+    return [dict(t=t, i=hh or f'p{start + k}', v=v, plot_id=plot, j=crop, u=u,
                  production_obs=f'{obs}{start + k}', Quantity=1.0, Quantity_sold=1.0,
-                 Unit_sold=u, Value_sold=price, Derivation=key) for k in range(n)]
+                 Unit_sold=u if unit_sold is None else unit_sold, Value_sold=price,
+                 Derivation=key) for k in range(n)]
 
 
 def cp_frame(rows):
@@ -356,9 +399,10 @@ def test_section_12_sales_donate_and_add_no_rows():
     shipped = V.value_disposition(country, df, shipped_factors=table)
     got = shipped.attrs[V.ATTRS_KEY]['Ethiopia']['shipped_factors']
     assert (got['rows_offered'], got['rows_served'], got['extra_sale_donors_served']) == (2, 2, 12)
-    # Without them, the crop was never sold.
-    alone = V.value_disposition(
-        EthiopiaLike(cp_frame(s12(1, price=1.0, obs='x:', key=None)), geo=None), df)
+    # Without them, the crop was never sold; the unkeyed donor wave warns (F2).
+    with pytest.warns(V.DonorSalesMissingWarning, match=f'row of {E1} carries'):
+        alone = V.value_disposition(
+            EthiopiaLike(cp_frame(s12(1, price=1.0, obs='x:', key=None)), geo=None), df)
     assert value(alone, 'h1', 'consumed', crop='Avocado')['valuation_withheld'] == 'no_sale_of_crop'
 
 
@@ -418,6 +462,76 @@ def test_the_donor_keys_are_the_ones_ethiopia_registers_and_stamps():
     source = (countries_root() / 'Ethiopia' / '_' / 'ethiopia.py').read_text()
     assert f"SECT12_SALE_DERIVATION = '{spec['derivation_key']}'" in source
     assert f"HH_CROP_SALE_SINGLE_ROW = '{spec['own_sale_keys'][0]}'" in source
+
+
+def test_a_section_12_donor_is_priced_in_its_sale_unit_not_its_harvest_unit():
+    """PR #2287 review, F3.  A section 12 donor's unit is ``Unit_sold``, not
+    the harvest ``u`` of the row it is served on; they differ on 1,560 of the
+    2,608 W3 donors.  Twelve Avocado sales in Sack on rows harvested in Kg
+    price a use in Sack, and give a use in Kg no price per Kg."""
+    cp = cp_frame(s12(12, price=4.0, u='Kg', unit_sold='Sack'))
+    rows = [eth_row('h1', 'consumed', 3.0, u='Sack'), eth_row('h2', 'stored', 2.0, u='Kg')]
+    out = V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+    h1 = value(out, 'h1', 'consumed', crop='Avocado')
+    assert (h1['ValuationSource'], h1['Value']) == ('median_sale_unit', 12.0)
+    h2 = value(out, 'h2', 'stored', crop='Avocado')
+    assert h2['ValuationSource'] == 'none' and pd.isna(h2['Value'])
+    extra = out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors']['waves'][E1]
+    assert (extra['per_unit'], extra['per_kg']) == (12, 0)
+
+
+def test_a_households_own_section_12_sale_prices_its_own_use():
+    """PR #2287 review, F3.  A section 12 donor keeps its household, so it can
+    serve that household's own-sale rung.  Served data never reach this: no
+    use is of a crop its household sold in section 12, since
+    ``ethiopia._attach_sect12_sales`` uses no section 12 line whose holder and
+    crop are in section 11.  h1's own sale, at 7 a Kg, prices its use; h2's
+    use gets the median of the twelve sales, 4 a Kg."""
+    cp = cp_frame(s12(11, price=4.0) + s12(1, price=7.0, hh='h1', start=11))
+    rows = [eth_row('h1', 'consumed', 3.0), eth_row('h2', 'consumed', 3.0)]
+    out = V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+    h1 = value(out, 'h1', 'consumed', crop='Avocado')
+    assert (h1['ValuationSource'], h1['Value']) == ('own_sale_unit', 21.0)
+    h2 = value(out, 'h2', 'consumed', crop='Avocado')
+    assert (h2['ValuationSource'], h2['Value']) == ('median_sale_unit', 12.0)
+
+
+def _donor_warnings(caught):
+    return [str(w.message) for w in caught if issubclass(w.category, V.DonorSalesMissingWarning)]
+
+
+def test_a_served_donor_wave_with_no_keyed_row_warns():
+    """PR #2287 review, F2.  A donor wave the call serves in which no
+    crop_production row carries the section 12 key (an unkeyed frame, or no
+    rows at all) warns, naming the wave, and is valued from crop_disposition's
+    own sales.  With two donor waves served and one keyed, only the bare one is
+    named.  Keyed rows in every served donor wave, or a call serving no donor
+    wave (which reads nothing), never warn."""
+    E3 = '2015-16'
+    rows = [eth_row('h1', 'consumed', 3.0), eth_row('h2', 'consumed', 3.0, t=E3)]
+    keyed = cp_frame(s12(12, price=4.0))
+    unkeyed = cp_frame(s12(12, price=4.0, key=None))
+    for cp in (unkeyed, keyed.iloc[0:0]):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            out = V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+        got = _donor_warnings(caught)
+        assert len(got) == 1 and f'row of {E1}, {E3} carries {S12}' in got[0], got
+        for i in ('h1', 'h2'):
+            assert value(out, i, 'consumed', crop='Avocado')['valuation_withheld'] == 'no_sale_of_crop'
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        out = V.value_disposition(EthiopiaLike(keyed), eth_frame(rows))
+    got = _donor_warnings(caught)
+    assert len(got) == 1 and f'row of {E3} carries' in got[0] and f'row of {E1}' not in got[0], got
+    assert value(out, 'h1', 'consumed', crop='Avocado')['ValuationSource'] == 'median_sale_unit'
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', V.DonorSalesMissingWarning)
+        V.value_disposition(EthiopiaLike(keyed), eth_frame(rows[:1]))
+        country = EthiopiaLike(unkeyed)
+        V.value_disposition(country, eth_frame([eth_row('h3', 'stored', 2.0, t='2018-19')]))
+    assert country.asked == []                    # 2018-19 is no donor wave: nothing read
+    assert issubclass(V.DonorSalesMissingWarning, UserWarning)
 
 
 class EthiopiaWhoseReadFails(EthiopiaLike):
@@ -698,11 +812,12 @@ def test_a_valued_call_changes_no_default_value(country):
     import lsms_library as ll
     from lsms_library.derivations import ATTRS_KEY
     c = ll.Country(country)
-    try:
+    with _held(f'{country} crop_disposition'), warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
         default = c.crop_disposition()
         valued = c.crop_disposition(valuation='sale_price')
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'{country} crop_disposition not buildable here: {exc}')
+    # Every donor wave served has keyed rows (F2): Ethiopia W1-W3 do not warn.
+    assert not [w for w in caught if issubclass(w.category, V.DonorSalesMissingWarning)]
     assert valued.index.equals(default.index)
     assert set(default.columns) < set(valued.columns)
     assert set(valued.columns) - set(default.columns) == {
@@ -780,11 +895,9 @@ def test_ethiopias_shipped_factors_through_country_and_feature(ethiopia_module):
         warnings.filterwarnings('ignore', message='.*DISAGREE on.*')
         table = ethiopia_module.crop_conversion_factors(by_code=False)
     c = ll.Country('Ethiopia')
-    try:
+    with _held('Ethiopia crop_disposition'):
         plain = c.crop_disposition(valuation='sale_price')
         shipped = c.crop_disposition(valuation='sale_price', shipped_factors=table)
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'Ethiopia crop_disposition not buildable here: {exc}')
     assert shipped.index.equals(plain.index)
     got = shipped['KgSource'] == 'shipped'
     assert got.sum() > 0
@@ -810,10 +923,8 @@ def test_feature_forwards_valuation_and_carries_both_records():
     from lsms_library import crop_disposition_uses as U
     with pytest.raises(V.CropValuationError):
         ll.Feature('crop_disposition')(['Mali'], valuation='median')
-    try:
+    with _held('crop_disposition'):
         df = ll.Feature('crop_disposition')(['Mali', 'Burkina_Faso'], valuation='sale_price')
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'crop_disposition not buildable here: {exc}')
     assert sorted(df.attrs[V.ATTRS_KEY]) == ['Burkina_Faso', 'Mali']
     assert sorted(df.attrs[U.ATTRS_KEY]) == ['Burkina_Faso', 'Mali']
     assert {'KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'} <= set(df.columns)
@@ -1006,11 +1117,9 @@ def test_the_check_on_the_served_frames(country):
     is crop_production's derived harvest; the classes partition each population."""
     import lsms_library as ll
     c = ll.Country(country)
-    try:
+    with _held(f'{country} crop_disposition'):
         cd = c.crop_disposition(valuation='sale_price')
         cp = c.crop_production(waves=['2021-22'])
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'{country} not buildable here: {exc}')
     out = V.gross_output_check(cd, cp)
     pop = out['population'].value_counts()
     total, multi, one = FILTER_2015[country]
@@ -1038,10 +1147,8 @@ def test_derivation_inputs_join_to_the_served_rows(country):
     the served rows that entry stated, on the served frame's own index."""
     import lsms_library as ll
     c = ll.Country(country)
-    try:
+    with _held(f'{country} crop_disposition'):
         valued = c.crop_disposition(valuation='sale_price')
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'{country} not buildable here: {exc}')
     names = list(valued.index.names)
     stated = valued.attrs['derivations'][country]
     for source, key in V.DERIVATION_KEYS.items():
@@ -1060,11 +1167,9 @@ def test_derivation_inputs_join_to_the_served_rows(country):
 def test_a_one_wave_valued_call_is_the_slice_of_the_all_waves_call():
     import lsms_library as ll
     c = ll.Country('Ethiopia')
-    try:
+    with _held('Ethiopia crop_disposition'):
         full = c.crop_disposition(valuation='sale_price')
         one = c.crop_disposition(waves=['2015-16'], valuation='sale_price')
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'Ethiopia not buildable here: {exc}')
     cols = ['Quantity_kg', 'Value', 'KgSource', 'ValuationSource', 'valuation_level',
             'valuation_withheld']
     sl = full[full.index.get_level_values('t') == '2015-16']
@@ -1273,10 +1378,8 @@ def test_coverage_price_implied_kilograms_and_the_gap_are_pinned(country):
     from collections import Counter
     import lsms_library as ll
     c = ll.Country(country)
-    try:
+    with _held(f'{country} crop_disposition'):
         valued = c.crop_disposition(valuation='sale_price')
-    except Exception as exc:                      # pragma: no cover - no microdata
-        pytest.skip(f'{country} not buildable here: {exc}')
     f = valued.reset_index()
     f['t'] = f['t'].astype(str)
     q = pd.to_numeric(f['Quantity'], errors='coerce')
