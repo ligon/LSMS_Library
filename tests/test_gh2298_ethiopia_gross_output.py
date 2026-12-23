@@ -46,7 +46,7 @@ def harvest(i, q, u='Kg', *, j='Maize', t=W5, plot='1_1_1', obs='1'):
 
 
 def run(monkeypatch, uses, crops, *, unfinished=(), blank=(), not_harvested=(), lines=None,
-        shipped=None, valued_with=None, frame=False):
+        shipped=None, valued_with=None, frame=False, condition=None):
     """The report on synthetic frames.  Section 9 is one line per harvest row, plus
     *blank* (harvested, no quantity) and *not_harvested* keys."""
     import lsms_library.country as country
@@ -64,6 +64,9 @@ def run(monkeypatch, uses, crops, *, unfinished=(), blank=(), not_harvested=(), 
         'lines': g.size(), 'fields_not_harvested': g['n'].sum().astype(int),
         'lines_with_quantity': g['q'].sum().astype(int),
         'lines_harvested_without_quantity': g['b'].sum().astype(int), 'unfinished': g['u'].any()})
+    state = pd.Series([(condition or {}).get(i, 'threshed') for i in
+                       table.index.get_level_values('i')], index=table.index)
+    table = table.assign(harvest_condition=state, state_unconverted=state.isin(['cut', 'unthreshed']))
     if lines is not None:
         table['lines_with_quantity'] = lines
     asked = []
@@ -183,6 +186,44 @@ def test_an_unknown_use_makes_the_sum_unknown(monkeypatch, response):
 def test_a_flag_or_line_that_does_not_join_is_counted_not_passed_over(monkeypatch):
     out = run(monkeypatch, [use('a', 1.0)], [harvest('a', 1.0)], lines=2)
     assert one(out, 'a')['reason'] == 'harvest_lines_do_not_match'
+
+
+def test_a_harvest_measured_cut_or_unthreshed_is_not_compared(monkeypatch):
+    """Section 11 records no condition and no conversion between conditions is held."""
+    states = {'a': 'cut', 'b': 'unthreshed', 'c': 'picked', 'd': 'not recorded', 'z': 'cut'}
+    out = run(monkeypatch, [*(use(i, 1.0) for i in 'abcd'), use('z', 0.0)],
+              [harvest(i, 1.0) for i in 'abcdz'], condition=states)
+    assert out['reason'].droplevel(['t', 'j']).dropna().to_dict() == dict.fromkeys(
+        'ab', 'harvest_state_unconverted')               # nothing used is nothing, in any state
+    assert out['harvest_condition'].droplevel(['t', 'j']).to_dict() == states
+    rec = out.attrs[V.GROSS_OUTPUT_ATTRS_KEY]['Ethiopia'][W5]['by_harvest_condition']
+    assert {k: v['household_crops'] for k, v in rec.items()} == {
+        'picked': 1, 'not recorded': 1, 'cut': 1}
+
+
+def test_section_9_is_read_once_per_line_and_keyed_as_served(monkeypatch):
+    """Repeat records drop, codes sharing a label fold, ids are walked, any field's
+    answer marks the crop, and conditions are read off harvested fields only."""
+    import lsms_library.local_tools as tools
+    raw = pd.DataFrame(
+        # household, code, harvested, quantity, reason, condition, line
+        [(7, 2, 1, 5.0, np.nan, 4, 1), (7, 2, 1, 5.0, np.nan, 4, 1),
+         (7, 2, 1, 6.0, 1, 4, 2), (7, 2, 2, np.nan, np.nan, 3, 3),
+         (8, 56, 1, 1.0, 2, 4, 1), (8, 69, 1, np.nan, 1, np.nan, 2), (8, 69, 1, 2.0, 2, 3, 3)],
+        columns=['household_id', 's9q00b', 's9q04', 's9q05a', 's9q12g', 's9q07', 'line'])
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
+        '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize', 56: 'Greens', 69: 'Greens'}})
+    country = FakeEthiopia()
+    country.updated_ids = {W5: {'8': 'old'}}
+    got = G._section9(country, [W5])
+    assert list(got.index) == [(W5, '7', 'Maize'), (W5, 'old', 'Greens')]
+    a, b = got.iloc[0], got.iloc[1]
+    assert (a['lines'], a['fields_not_harvested'], a['lines_with_quantity']) == (3, 1, 2)
+    assert (a['unfinished'], a['harvest_condition'], a['state_unconverted']) == (
+        True, 'threshed', False)
+    assert (b['lines'], b['lines_harvested_without_quantity'], b['unfinished']) == (3, 1, True)
+    assert (b['harvest_condition'], b['state_unconverted']) == ('several', True)
 
 
 def test_a_recorded_zero_is_an_amount_and_needs_no_unit(monkeypatch):
@@ -323,6 +364,7 @@ def test_the_statuses_and_reasons_partition_the_household_crops(served):
         assert n + sum(rec['not_comparable'].values()) == rec['household_crops']
         assert sum(r['household_crops'] for r in rec['by_basis'].values()) == n
         assert rec['not_comparable']['harvest_lines_do_not_match'] == 0
+        assert sum(r['household_crops'] for r in rec['by_harvest_condition'].values()) <= n
         assert (rec['household_crops'], rec['not_comparable'],
                 {b: r['household_crops'] for b, r in rec['by_basis'].items()}) == PINNED[shipped][w]
     json.dumps(out.attrs)
