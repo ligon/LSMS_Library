@@ -202,6 +202,8 @@ class _Served:
         self.acres_over_rows = [round(float(rows[k])) for k in KEYS]
         plots = area.groupby(PLOT_VISIT).first()
         self.years = _by_visit(plots.isin([2017, 2018]))
+        harvest_levels = list(harvest.index.names)
+        assert set(LINE) <= set(harvest_levels)
         planted = frame.reset_index()[LINE].query("t == '2018-19'")
         lines = planted.merge(harvest.reset_index()[LINE].drop_duplicates(), how='left',
                               on=LINE, indicator=True)

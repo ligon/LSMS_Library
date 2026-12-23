@@ -56,7 +56,9 @@ The five choices in the PR text.
   rosters. Cold, warm in the same process and warm in a new process are equal. The `make`
   backend, a one-wave request, `Feature` and `market='Region'` serve the same rows. A wave
   without the table gives 0 rows. `v` is never missing.
-- Every other Uganda table built (31) is frame-equal to the base.
+- Every other Uganda table built (31) is frame-equal to the base. This and the hashes were
+  measured at `c743f3e1c`; later commits change no code or config, only `CONTENTS.org`, docs
+  and tests.
 - Cache: 0 of 51 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. All
   32 Uganda country hashes move, and no other country's (32 of 579 country, 256 of 2,436 wave).
 - `LSMS_QUANTITY_STRICT=1` raises for 2018-19 and not for 2019-20.
