@@ -238,3 +238,88 @@ Tanzania::food_acquired::j1a-unit-from-q2-labels:
     inputs_j1a_unit_from_q2_labels, and the 99% concordance with the source's own Q2.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-12 -- 2020-21 food: J1A wired (GH #1972)"'
   since: '2026-12-12'
+
+# GH #2097 / #2117 (maintainer ruling Q4, 2026-12-21): the area rule
+# plot_features has served for 2019-20 and 2020-21 since GH #167, now
+# registered, and the same rule for the four NPS rounds.  Values unchanged.
+Tanzania::plot_features::area-farmer-estimate:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  columns: [Area]
+  rule: >-
+    Area is the GPS measurement of the plot in acres where it lies in (0, 2500], else
+    the farmer's estimate in that range, converted to hectares; NA when neither is in
+    range.  Rows whose Area is the farmer's estimate carry this key.  SelfReportedArea
+    is always the screened estimate and carries no key.  The roster that measured the
+    plot gives it: 2A for a long-rains row and 2B for a new short-rains plot in rounds
+    1-4, AG_SEC_02 in 2019-20 and 2020-21.  A short-rains row of a plot the long-rains
+    roster measured has no Area (ruling Q3).
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_plot_area
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_plot_area
+  raw_variables: [s2aq4, area, s2bq9, ag2a_04, ag2a_09, ag2b_15, ag2b_20]
+  assumptions:
+    - text: >-
+        the GPS measurement is the better reading where both exist; the farmer's
+        estimate fills only a plot with no usable measurement.
+      basis: modelling-choice
+      evidence: >-
+        GH #167 (the rule as first served); ruling Q4, @ligon 2026-12-21: register the
+        GPS-else-farmer-estimate rule as a derivation, values unchanged.  The World Bank
+        harmonised plot file makes the same choice (TZA_NPS*.do, plot block).
+    - text: >-
+        a reading of zero, below zero or over 2,500 acres (about 1,000 ha) is not a
+        smallholder plot's area and is treated as not recorded.
+      basis: modelling-choice
+      evidence: >-
+        GH #167: the 2020-21 GPS column holds a 28,710-acre reading.  Zero GPS
+        readings: 1, 4, 14, 20 and 4 in rounds 1-3, Refresh and Extended, 6 in 2019-20
+        and 17 in 2020-21 (measured 2026-12-21).
+    - text: >-
+        the estimate and the measurement are in acres (ag2a_04 "Area (Acres) - Farmer's
+        estimate", ag2a_09 "Area (Acres) - GPS Measurement"; R1 s2aq4 and area).
+      basis: variable-label
+      evidence: the Stata variable labels of each member read.
+  validated_against: >-
+    tests/test_gh2097_tanzania_nps_plot_features.py.  The 2019-20 and 2020-21 wave
+    scripts assert that this function reproduces plot_features_for_wave's Area on every
+    row.  Cold build 2026-12-21: 4,345, 1,334, 2,082, 1,859, 750 and 1,873 rows carry
+    the key in 2008-09 to 2020-21; derivation_inputs returns every one of them.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)"'
+  since: '2026-12-21'
+
+# GH #2097 (maintainer ruling Q6, 2026-12-21): serve the round-3 plot under the
+# UPD's corrected household key.
+Tanzania::plot_features::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    The original NPS round 3 release (WB 2252) records two households under keys
+    the NPS-UPD (WB 3814) later corrected: y3_hhid 1875-105 is 1877-001 and 2431-105 is
+    2432-006.  A round-3 plot recorded under an old key is served under the corrected
+    key, which the UPD cover and the committed household map carry; its rows carry
+    this key.  Without it the plot has no household in the UPD and is withheld.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: >-
+        the corrected key names the same household the original key recorded.
+      basis: questionnaire
+      evidence: >-
+        NPS-UPD Basic Information Document (Tanzania/2008-15/Documentation/
+        NPS_UPD_Basic_Information_Document.pdf), p. 14, "Revisions to disseminated NPS
+        data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
+        CASE 2: y3_hhid = "2431-105" was corrected to y3_hhid = "2432-006"."
+    - text: >-
+        no other round-3 key needs the correction.
+      basis: derived-from-data
+      evidence: >-
+        the two old keys are the only round-3 keys of the original release absent from
+        the UPD round-3 cover, and the two new keys the only cover keys absent from the
+        original release; 1877-001 holds no plot under its own key, so the rename cannot
+        collide (measured 2026-12-21).
+  validated_against: >-
+    tests/test_gh2097_tanzania_nps_plot_features.py pins the mapping and the served
+    rows.  Cold build 2026-12-21: one row, the long-rains plot of 1877-001 (recorded
+    under 1875-105); 2431-105 has no plot.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)"'
+  since: '2026-12-21'

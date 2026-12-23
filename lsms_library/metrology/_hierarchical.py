@@ -288,7 +288,8 @@ def _scores(errors):
 class Hierarchy:
     """Blockwise tuning and refitting, independent of the final holdout."""
 
-    def __init__(self, levels, paths, groups, *, penalties, folds, criterion, loss):
+    def __init__(self, levels, paths, groups, *, penalties, folds, criterion, loss,
+                 unchecked=None):
         if not isinstance(penalties, (tuple, list)) or not penalties:
             raise ValueError("Supply one or more (space, time) penalty pairs")
         if type(folds) is not int or folds < 2:
@@ -306,6 +307,7 @@ class Hierarchy:
                              time=_penalties(pair[1], len(levels))))
         self.paths = paths
         self.groups = groups
+        self.unchecked = unchecked
         self.options = dict(hierarchy=levels, penalties=grid, folds=folds,
                             criterion=criterion, loss=loss, selection=[])
 
@@ -321,14 +323,18 @@ class Hierarchy:
                 piece, locations, space, candidate["time"]))
 
         train = rows.dropna(subset=["log_value"])
-        groups = self.groups[train.index]
+        buyers = train if self.unchecked is None else train[~self.unchecked[train.index]]
+        groups = self.groups[buyers.index]
         errors = [[] for _ in grid]
         folds = reports = contrasts = 0
         if len(grid) > 1:
-            for learn, check in _splits(train, groups, self.options["folds"], criterion):
+            for learn, check in _splits(buyers, groups, self.options["folds"], criterion):
                 folds += 1
+                if len(buyers) != len(train):
+                    # A training override can admit other bills of a test household.
+                    learn = ~np.isin(self.groups[train.index], groups[check])
                 _, _, fitting, _, _ = _collect(train.iloc[learn], scopes)
-                validation = _validation(train.iloc[check], scopes)
+                validation = _validation(buyers.iloc[check], scopes)
                 # Common support: changing penalties cannot change the
                 # unpenalized roots or the metric links in a training fold.
                 for j, candidate in enumerate(grid):

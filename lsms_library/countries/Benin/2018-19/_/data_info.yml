@@ -39,6 +39,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_ben2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     dfs:
         - df_main

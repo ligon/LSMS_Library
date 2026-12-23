@@ -5,6 +5,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 # GH #1575's construction, extended to this wave as the 2026-11-12 ruling extends it
 # to Togo / Benin / Cote d'Ivoire ("Same rule as #1575"): `strata` is the cover's

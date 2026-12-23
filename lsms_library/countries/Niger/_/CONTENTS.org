@@ -644,6 +644,58 @@ each of seven existing households, five in =F 51+= and two in =M 51+=.
 The public roster still has 22,671 people and the derived table still
 has 3,616 households.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_ner2018.dta= | 6,024 | 6,024 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_ner2021.dta= | 6,622 | 6,622 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 12,646 of 12,646
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- 2011-12 and 2014-15 (ECVMA) are not wired.  Their welfare files are what
+  =sample= already reads, and they are not EHCVM files.  Stage 2 or later.
+- 2021-22 =hhid= is a 3-5 digit id, unlike 2018-19's.  =i= is read from
+  =(grappe, menage)= as =sample= reads it, not from =hhid=.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -2351,6 +2403,18 @@ missing data or retirement; custom Make routing is not implemented or accepted.
 Native-script cache bypass, stale outputs/#1288, actual-source/default/Make/API
 equality, cache census/re-warm and scientific definitions remain separate gates.
 See ledger 1287-niger-producer-compiler-integration and its unexecuted new tests.
+
+[2026-12-20, GH #2079: =wave_producers.py= re-launches each native wave
+script inside the country recipe (=_build_wave_script_target(..., force=True)=)
+with no launch scope of its own. Since GH #2079 every script-path wave parquet
+must carry the =lsms_wave_stamp= its launching parent computed, so the producer
+now hands its children the stamp the country launch gave it
+(=country._stamp_child_env=). Their outputs then carry the same key and session
+as the prepared ones, and the =LSMS_BUILD_BACKEND=make= transaction's check that
+no prepared wave input changed during the country build still holds. Without
+that hand-on the re-launched outputs were unstamped and the check raised
+(observed for =crop_production= in the =niger_tree= test fixture). Cache lane ledger
+=sweep-cache-20261220.md= section 7.3.]
 
 * 2026-10-30 -- ECVMA recorded input slots (GH #1123, candidate for review)
 
@@ -4667,6 +4731,43 @@ total keyed against a small unit's label; that is not established.  Served as re
 *Cost.*  47 ms of a 659 ms warm read.  Cache: none (=quantity_audit= is excluded from every
 fingerprint; census 0 of 555 / 2,321 / 42 / 38).
 
+* 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+
+Measured cold 2026-12-21 (=Country('Niger').crop_production()=, keyword on): 251 rows
+served, +59,923 kg (=harvest_kg= 7.81M -> 7.87M): 2011-12 24, 2014-15 66, 2018-19
+161; 22 on the state-matched rung, 229 on =t,j,u=.  Units: =Tiya= 98 (median 1.3 kg),
+=Gros sac= 63 (21.0), =Botte= 37 (10.2), =Sac Moyen= 19 (27.8).  40 rest on fewer than
+10 unit-side sales.  These are the 12-12 memo's simulated 24 / 66 / 161.  Its caveats
+were not made gates (the ruling fixes the gates): its 2018-19 roselle cells rest on 5
+=Kg= sales from 2 households (memo Q8), and here too a =Gros sac= reads lighter than a
+=Sac Moyen= (median 21.0 against 27.8 kg, all crops).
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-21 (later) -- Catch-all units off the price-implied rung (GH #1559)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). Measured: 12 =Autre= rows the rung served are
+refused, so it serves 251 -> 239 rows.  Sale fit (Q2210-2): 9 sales borrow the harvest unit
+(2011-12), none admitted.  Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
 * shocks: coping strategies, the set and the positions (GH #1562, 2026-11-13)
 
 Rulings (=isa-decisions.org=): 2026-11-12 "Coping-strategy contract, GH1562" (positions are the
@@ -5816,8 +5917,9 @@ move with it, and so does every Niger country hash.
 
 * 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
 
-The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  No
-served value moves; only =Derivation= and =attrs['derivations']= do.  Each builder keys the
+The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  One
+served value moves (ruling Q2, last bullet); otherwise only =Derivation= and
+=attrs['derivations']= do.  Each builder keys the
 lines it sums (=labor_days.line_keys=; the ECVMA scripts through
 =niger.ecvma_labor_line_keys=) and =_finish_plot_labor= gives each summed row the union of
 its served lines' keys (=labor_days.union_line_keys=), after the sum.  The registry's
@@ -5887,3 +5989,161 @@ through the Country method first, or clear the country cache
 directly.  The framework remedy (a source rebuild or a proven script stamp
 on the direct Wave route) is tracked in GH #2079 with Mali; Uganda's
 =plot_features= instance is GH #1931.
+
+* 2026-12-21 -- ECVMA asset amounts decoded in pairs (GH #2060)
+
+Maintainer ruling, 2026-12-21: the ECVMA all-nine asset amount is missing
+only where the purchase price and the resale value of the same line BOTH
+carry the wave's code: 99,999,999 in 2011-12 (=ms07q05=, =ms07q06= of
+=ecvmaactif_p1_en.dta=, the file =assets= reads) and 9,999,999,999 in
+2014-15 (=MS07Q05=, =MS07Q06= of =ECVMA2_MS07P1.dta=).
+
+The tier-B format expresses the pair with no extension.  Each field's
+decision in =_/missing_codes.yml= carries =when:= naming the other field
+and the same code.  =missing_codes.decode= reads every =when:= on the
+source before it decodes any cell, so the two decisions do not undo each
+other, and a line where only one field holds the code is served as
+recorded.  The held files have no such line (42 pairs and 0 one-sided in
+2011-12, 2 and 0 in 2014-15), so only a synthetic frame shows the
+one-sided case (=tests/test_gh2060_niger_ecvma_asset_pairs.py=).
+
+The codes are wave-specific and are not carried to EHCVM Section 12
+(GH #2062 is that decision).  The 2011-12 co-occurring quantity
+(=ms07q03= = 99, 21 lines) and age (=ms07q04= = 99) are not decided by
+this ruling.  The French release =ecvmaactif_p1.dta= is not read by any
+table and has no decision.
+
+* 2026-12-21 -- EHCVM 2018-19 asset amounts of 9,999 (GH #2062)
+
+Maintainer ruling, 2026-12-21, overriding the recommendation to keep
+them: in =2018-19/Data/s12_me_ner2018.dta=, an acquisition amount
+(=s12q08=, 7 cells) or a resale amount (=s12q09=, 5 cells, all paired) of
+exactly 9,999 is missing.  Decoded at the read, tier B, each field on its
+own (=_/missing_codes.yml=); the line and its other fields are kept.  The
+ECVMA codes (GH #2060) are not carried here, nor is this one carried to
+2021-22, whose amount fields hold no 9,999.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in =_/missing_codes.yml=:
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq05a= | 999 | =plot_inputs.Quantity= | 2011-12 | 35 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq08a= | 999 | =plot_inputs.Quantity_purchased= | 2011-12 | 19 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ05A= | 999 | =plot_inputs.Quantity= | 2014-15 | 8 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ08A= | 999 | =plot_inputs.Quantity_purchased= | 2014-15 | 2 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta= | =as03bq05= | 99 | =cultivation_records.as03bq05= | 2011-12 | 4 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta= | =as03dq04= | 99 | =farm_cost_operands.as03dq04= | 2011-12 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta= | =as03eq08= | 999 | =crop_production.cycle_area_native= | 2011-12 | 41 |
+| =2021-22/Data/s16c_me_ner2021.dta= | =s16cq16c= | 999 | =crop_production.Quantity_kg= | 2021-22 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 9,998 | =community_prices.Quantity= | 2011-12 | 2 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =grappe= = 203 | =community_prices.Quantity= | 2011-12 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =cs07q03= = 250 | =community_prices.Quantity= | 2011-12 | 1 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q05= | 9,997 | =community_prices.Quantity= | 2014-15 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q03= | 99 | =assets.Quantity= | 2011-12 | 21 |
+| =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta= | =MS07Q03= | 99 | =assets.Quantity= | 2014-15 | 2 |
+
+- The =cells= column is the census row's served cells, repeated beside each
+  variable that feeds that row; it is not a per-variable count.
+- These decodes override earlier records, which are quoted here rather than
+  rewritten:
+  - =as02cq05a= / =as02cq08a= (and the 2014-15 capitals): the "Section 2C" entry
+    above left 999 "as served until someone reads the questionnaire".
+  - =as03dq04= 99: "The two zero counts, one zero mean and literal count99 stay
+    recorded."  =tests/test_niger_native3b3d.py= now expects the 99 decoded.
+  - =as03eq08= 999 (41 cells, =crop_production.cycle_area_native=): ruling R37 (a)
+    served it as recorded, and the GH #1529 notes say "Do not transfer the
+    sold-kilogram sentinel to =as03eq08=."  This ruling decodes it.
+  - =ecvmaali_p2= =ms13q03a= 999: GH #1997 kept 999 in a known unit.  P2 holds
+    71 cells at 999: 70 with the unit missing (=ms13q03b= = 99) and one in
+    =unite= (tubercule de manioc, 999 units for 1,000 FCFA, against an
+    item-and-unit median of 4), all in grappe 214.  The P2 entry is now
+    unconditional; =ms13q04a= / =ms13q05a= keep the unit-99 condition.  The one
+    P1 cell (tourteaux d'arachides, 999 g for 300 FCFA, grappe 67, menage 8)
+    is served as recorded: a P1 entry added on 2026-12-21 was withdrawn on
+    2026-12-22 under item 10, below.
+  - =ms07q03= / =MS07Q03= 99 (asset count): the GH #2060 entry above says it is not
+    decided by that ruling.  It is decided by this one.
+- Asset ages, =ms07q04= (2011-12) and =MS07Q04= (2014-15), 99 decoded, tier B.
+  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  Section 7 asks how long the household has had the newest piece,
+  in years, and prints no code (both questionnaires, =Documentation/=).
+  - 2011-12 (queue rank 33, 25 cells): no value from 61 to 97, one 98.  21 of
+    the 25 lines, all within 34 consecutive lines of the file, also carry
+    quantity 99 and both amounts 99,999,999; once the age is decoded, those 21 lines
+    have no served value left and disappear from =assets=
+    (=_finalize_result='s =dropna(how='all')=), rather than serving NA.  The
+    other four (a chair, a table, a simple bed, a portable telephone) keep
+    their quantity and amounts.  The one 98 (a simple bed) is served.
+  - 2014-15 (queue rank 51, 6 cells): an isolated maximum, the next value
+    being 60.  The lines are two beds, a sewing machine (quantity 99, also
+    decoded), other furniture, a refrigerator and a moped; every row keeps an
+    amount (0), so none disappears.
+- =community_prices=, item 10 of the maintainer's 2026-12-21 rulings (values
+  that read as real are served; applied here on 2026-12-22, as for Panama's
+  999 g): a reading of 999 in grams is served as recorded.  This reverses the
+  2026-12-21 decode of 999 in all six 2011-12 quantity fields and in both
+  2014-15 fields.  What stays decoded: 9,998 in 2011-12 P1 =cs07q04= (2
+  cells) and 9,997 in 2014-15 =cs07q05= (1 cell), each beside the field's own
+  9,999 code (the GH #1088 ledger called them "unrelated values"; the ruling
+  decides them), and two 2011-12 P1 reading-1 cells that are not in grams:
+  - grappe 203, sucre en poudre vendu au kilo, 550 FCFA, unit =Kilogramme=,
+    readings 999 / 1,002 / 962: 999 kg of sugar for 550 FCFA.  The same
+    item at the same price in grappe 202 reads 999 / 1,002 / 962 in
+    =Gramme=, so the Kg line repeats a gram line under another unit.
+  - grappe 2, bois de chauffe vendu au tas, 250 FCFA, unit =Unite=, no
+    sibling reading.
+  The ruling asked for a =when:= per unit code.  That form is refused: the
+  wave script reads each CS07 file twice, the second time with value labels,
+  and =missing_codes._when_hits= then requires the companion's code to be tier
+  A, which =Kilogramme= (1) and =Unite= (7) are not.  So each cell is named by
+  a =when:= on an unlabelled column that identifies it among the 999s:
+  =grappe= = 203 for the sugar, the price =cs07q03= = 250 for the firewood
+  (grappe 2 also holds the gram 999 of =essence ordinaire=, which is served).
+  The 999 cells with the unit missing (3: =electricite=, =huile d'arachide=,
+  =mil=) are dropped by the script's missing-unit rule either way.
+
+  The peer table.  Native 999 cells, 33: 28 in grams, 1 =Kilogramme=, 1
+  =Unite=, 3 unit missing.  20 of the 28 gram cells have a sibling reading of
+  the same line between 900 and 1,100 g.  Counts of each gram value 995-1003:
+
+  | source | 995 | 996 | 997 | 998 | 999 | 1000 | 1001 | 1002 | 1003 |
+  |-
+  | 2011-12 P1, native | 39 | 11 | 11 | 20 | 8 | 413 | 48 | 55 | 45 |
+  | 2011-12 P2, native | 12 | 10 | 19 | 21 | 12 | 495 | 80 | 89 | 52 |
+  | 2011-12, served at base (20,055 gram rows) | 47 | 18 | 26 | 36 | 19 | 813 | 128 | 140 | 96 |
+  | 2014-15, native | 4 | 22 | 27 | 26 | 8 | 497 | 52 | 53 | 23 |
+  | 2014-15, served at base (10,684 gram rows) | 4 | 22 | 27 | 26 | 8 | 477 | 52 | 53 | 23 |
+
+  999 sits inside the 995-1003 run at about the frequency of 996-998; it is
+  not a spike.  The neighbourhood test (distinct values within 1% of 999 that
+  are not multiples of 10): 14-18 in each community-price field, 7 in P1
+  =ms13q03a=, at most 3 in every other field the round decoded at 999.  The
+  2011-12 served count (19) is one less than native (20): P2 rows 13540 and
+  13541 are the same line.  Open, not decided: grappe 2 records reading-1 999
+  with no sibling on three lines (firewood, =essence ordinaire= by the litre
+  priced in grams, =electricite= per kWh), which looks like one enumerator's
+  fill value; the gram one is served under the ruling's letter.  And the
+  grappe-203 sugar line still serves 1,002 and 962 as =Kg=.
+
+- =food_acquired= P1 =ms13q03a= 999 (the neighbourhood test the ruling asked
+  for): the cell is 999 g of tourteaux d'arachides for 300 FCFA.  The P1 gram
+  values within 1% of 999 are 990, 993, 996, 997, 998, 1000, 1002, 1003, 1005
+  (seven not multiples of 10), and grappe 67 itself records 996 g three times
+  and 1,000 g twice.  Peers of the item in grams: 888 g, 740 g and 592 g each
+  at 0.338 FCFA/g, against 0.300 for this cell (item median 0.735, n = 103).
+  A continuum, so it is served under item 10, as at base: the
+  =food_quantities= row and the one kg factor the round-1 decode moved are back
+  at their base values.
+- Exposed, not decoded: with the maxima decoded, 98 becomes the maximum of
+  2011-12 =cultivation_records.as03bq05= (1 cell) and 998 of 2011-12
+  =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them.
+  The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
+  decodes them, and they are an exception in GH #2161's residual.

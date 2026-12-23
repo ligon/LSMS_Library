@@ -659,3 +659,24 @@ triage's candidate `DRBLS.dta` is the **durable-goods inventory** (item/year-
 acquired/value triplets), already covered by `assets` — not shocks. The
 closest signals (HEALTHN illness; HHCHAR other-income recall) are not shocks.
 `shocks` is therefore not implementable. Tracked in GitHub issue #352.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =1992/Data/DRBLS.dta= | =vali12= | 999 | =assets.Value= | 1992 | 1 |
+| =1992/Data/DRBLS.dta= | =vali25= | 9,999 | =assets.Value= | 1992 | 1 |
+
+- =_/assets.py= reads one =itemNN= / =valiNN= pair per durable block and
+  sums duplicate items per household with =min_count=1=.  Each code is the
+  only value of its item for its household, so the decode serves NA, not a
+  smaller total.  Measured at head (ledger
+  =sweep-missing-code-decisions-20261221=).
+- The 1992 roster age of 99 (rank 121) is an age and is not decided.

@@ -1,7 +1,10 @@
 """Nigeria W1–W3 nonfood declarations: metadata and guard checks only.
 
 No native producer, survey source, Country constructor or cache is used.
-The original countries-root reader arguments remain authoritative.
+The original countries-root reader arguments remain authoritative in
+2012-13, 2015-16 and 2018-19.  2010-11 reads its sources through ``../Data/``
+since GH #2161 (maintainer ruling 2026-12-21), so that a missing-value
+decision on a source file reaches the read; it has no separate declaration.
 """
 import ast
 from copy import deepcopy
@@ -44,6 +47,9 @@ CASES = [
       'sect8c_plantingw4.csv')),
 ]
 PARAMETERS = 'wave,ph,pp,harvest,planting'
+#: Waves whose reader reads ``../Data/`` directly (GH #2161): no guard.
+DIRECT = {'2010-11'}
+GUARDED = [case for case in CASES if case[0] not in DIRECT]
 
 
 @pytest.mark.parametrize(PARAMETERS, CASES)
@@ -53,13 +59,16 @@ def test_scanner_resolves_all_original_sources(wave, ph, pp, harvest, planting):
     names = harvest + planting
     reader_refs = {f'Nigeria/{wave}/Data/{name}' for name in names}
     declared_refs = {f'../Data/{name}' for name in names}
+    if wave in DIRECT:
+        reader_refs = set()
     # The original strings stay intact, including their old missing markers.
     assert refs == reader_refs | declared_refs
     for ref in declared_refs:
         beside_script = (script.parent / ref).resolve()
         under_wave_data = (COUNTRY / wave / 'Data' / ref).resolve()
         assert beside_script == under_wave_data
-        assert beside_script in {COUNTRIES / path for path in reader_refs}
+        if wave not in DIRECT:
+            assert beside_script in {COUNTRIES / path for path in reader_refs}
         assert beside_script.with_name(beside_script.name + '.dvc').is_file()
 
 
@@ -91,7 +100,7 @@ def test_private_preparation_collects_all_sources(wave, ph, pp, harvest, plantin
     # Existing root-qualified literals and the country compiler's format
     # string remain discoverable artifacts. Do not hide their missing markers.
     legacy = {COUNTRY / wave / '_' / 'Nigeria' / wave / 'Data' / name
-              for name in names}
+              for name in names} if wave not in DIRECT else set()
     compiler_fragment = COUNTRY / '%s/_/nonfood_expenditures.parquet'
     assert sources == expected | legacy | {compiler_fragment}
     assert record == {'tables': {}, 'sources': {
@@ -113,7 +122,24 @@ def _declarations(wave):
             ast.literal_eval(declaration.value), guard)
 
 
-@pytest.mark.parametrize(PARAMETERS, CASES)
+def test_2010_11_reads_its_sources_through_data():
+    """GH #2161: the 2010-11 reader's files are the ../Data/ literals, in the
+    order the other waves' guards pin, and no countries-root literal is left."""
+    wave, ph, pp, harvest, planting = CASES[0]
+    assert wave in DIRECT
+    script = COUNTRY / wave / '_/nonfood_expenditures.py'
+    tree = ast.parse(script.read_text())
+    assignments = {node.targets[0].id: node for node in tree.body
+                   if isinstance(node, ast.Assign)
+                   and isinstance(node.targets[0], ast.Name)}
+    assert '_DECLARED_NONFOOD_SOURCES' not in assignments
+    files = ast.literal_eval(assignments['files'].value)
+    assert list(files.items()) == [(ph, [f'../Data/{name}' for name in harvest]),
+                                   (pp, [f'../Data/{name}' for name in planting])]
+    assert f'Nigeria/{wave}/Data/' not in script.read_text()
+
+
+@pytest.mark.parametrize(PARAMETERS, GUARDED)
 def test_guard_preserves_ordered_reader_arguments(wave, ph, pp, harvest, planting):
     script, reader_files, declarations, guard = _declarations(wave)
     expected = [(ph, [f'Nigeria/{wave}/Data/{name}' for name in harvest]),
@@ -125,7 +151,7 @@ def test_guard_preserves_ordered_reader_arguments(wave, ph, pp, harvest, plantin
     assert list(reader_files.items()) == list(original.items())
 
 
-@pytest.mark.parametrize('wave', [case[0] for case in CASES])
+@pytest.mark.parametrize('wave', [case[0] for case in GUARDED])
 @pytest.mark.parametrize('drift', ['reader_path', 'declaration_path', 'declaration_anchor',
                                   'file_order', 'round_order'])
 @pytest.mark.parametrize('optimize', [0, 2])

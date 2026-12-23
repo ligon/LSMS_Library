@@ -114,6 +114,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     # GH #323 (site 4) / GH #627.  This block USED to be a two-sub-frame
     # `dfs:` merge: Region/Rural from `ehcvm_conso_mli2021.dta` and the GPS
@@ -421,3 +437,17 @@ shocks:
 # GH #1483 and #1696: own s16b household inputs and s16a parcel inputs.
 # Household reports are never allocated to or summed with parcel reports.
 plot_inputs:
+
+# GH #2015 (rulings @ligon 2026-12-21): what the household did with each crop of
+# s16d.  Built by mapping.py's crop_disposition hook, which reads s16d itself (with
+# and without value labels) through crop_production's own decoders; the read below
+# declares the file, so its DVC sidecar is in this table's input hash, and the hook
+# checks it read the same number of rows.
+crop_disposition:
+    file: s16d_me_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

@@ -233,8 +233,11 @@ def _provenance_comm_ea():
 _P7_MEMBER_CATEGORY = 'Household members'
 
 
-def people_last7days(df):
+def members_present_last7days(df):
     """Keep the HOUSEHOLD-MEMBER rows of a long-form GSEC15A (GH #323).
+
+    The table was served as ``people_last7days`` until GH #2183 moved that
+    name to person-level seven-day work; its values are unchanged.
 
     The question ("how many people were present in the last 7 days?") is asked
     separately for household MEMBERS and for VISITORS.  Through 2013-14 the two
@@ -280,7 +283,7 @@ def people_last7days(df):
         keep = cat == _P7_MEMBER_CATEGORY
         if not keep.any():
             raise ValueError(
-                f"people_last7days: no rows with _category == "
+                f"members_present_last7days: no rows with _category == "
                 f"{_P7_MEMBER_CATEGORY!r}; observed categories are "
                 f"{sorted(cat.unique())}.  The source's member/visitor label "
                 f"changed -- fix the filter rather than letting the (i, t) "
@@ -290,7 +293,7 @@ def people_last7days(df):
     if not df.index.is_unique:
         n_dup = int(df.index.duplicated().sum())
         raise ValueError(
-            f"people_last7days: {n_dup} duplicate rows on the declared index "
+            f"members_present_last7days: {n_dup} duplicate rows on the declared index "
             f"{list(df.index.names)}.  Uganda's post-2018 GSEC15A is LONG "
             f"(one row per member/visitor category); declare CEA01 as the "
             f"`_category` myvar so this hook can select the member rows.  "
@@ -298,6 +301,128 @@ def people_last7days(df):
             f"half the households (GH #323)."
         )
     return df
+
+
+
+
+# ---------------------------------------------------------------------------
+# people_last7days: seven-day work, person by person (GH #2183, "switch now")
+# ---------------------------------------------------------------------------
+#
+# One row per person the activity module holds, at (t, i, pid), with the same
+# columns as the other ISA countries: wage_work, SOB_work, farm_work (nullable
+# booleans; a skipped question is NA, never False) and working_age (roster
+# age at or above the module's own floor; NA where the age is unknown).  The
+# household counts of people present in the last 7 days that this table name
+# used to serve are now `members_present_last7days`, unchanged.
+#
+# Sources (questions asked of each member, "even if it was for only one hour"):
+#   2009-10 .. 2015-16  GSEC8 Q4 wage / Q6 own business / Q8 unpaid help in a
+#                       household business / Q12 the household's farm
+#                       (h8q04/06/08/12 in 2009-10, h8q4/6/8/12 after);
+#   2018-19, 2019-20    the same questions, s8q04 / s8q06 / s8q08 / s8q12;
+#   2005-06             GSEC7 (Section 7A) col 2 wage employment (hh7q2),
+#                       col 3 agriculture incl. own farm (hh7q3), col 4
+#                       non-farm self-employment incl. family workers (hh7q4).
+# SOB_work is Q6 OR Q8 (own business, or unpaid help in a household business;
+# Malawi's IHS4 SOB_work reads the same pair, hh_e08 + hh_e09), True if either
+# is Yes, False only if both are No, NA otherwise.
+# The module floor is the questionnaire's: Section 8 "for all household
+# members 5 years and above" in 2009-10 to 2011-12 (2005-06 Section 7: 5 and
+# older), "10 years and above" from 2013-14.  The 2018-19 release holds only
+# members aged 16 and over (CONTENTS.org), so every row it has is of age.
+# 2011-12: a stated age of 99 with no birth year is unknown (GH #2068, U14 --
+# the household_roster ruling), so working_age is NA there.
+PEOPLE_LAST7DAYS_SOURCES = {
+    '2005-06': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['hh7q2'], 'sob': ['hh7q4'],
+                'farm': ['hh7q3'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q9', 'floor': 5},
+    '2009-10': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q04'], 'sob': ['h8q06', 'h8q08'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5},
+    '2010-11': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5},
+    '2011-12': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 5,
+                'age_99_year': 'h2q9c'},
+    '2013-14': {'hhid': 'HHID', 'pid': 'PID', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'HHID', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 10},
+    '2015-16': {'hhid': 'hhid', 'pid': 'pid', 'wage': ['h8q4'], 'sob': ['h8q6', 'h8q8'],
+                'farm': ['h8q12'], 'r_hhid': 'hhid', 'r_pid': 'pid', 'age': 'h2q8', 'floor': 10},
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID', 'wage': ['s8q04'], 'sob': ['s8q06', 's8q08'],
+                'farm': ['s8q12'], 'r_hhid': 'hhid', 'r_pid': 'PID', 'age': 'h2q8', 'floor': 10},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid', 'wage': ['s8q04'], 'sob': ['s8q06', 's8q08'],
+                'farm': ['s8q12'], 'r_hhid': 'hhid', 'r_pid': 'pid', 'age': 'h2q8', 'floor': 10},
+}
+
+
+def _yes_no(series, where):
+    """1 Yes / 2 No -> nullable boolean; a blank stays NA; any other code is refused."""
+    s = pd.to_numeric(series, errors='raise')
+    bad = s.notna() & ~s.isin([1, 2])
+    if bad.any():
+        raise ValueError(f'Uganda people_last7days {where}: codes outside 1 Yes / 2 No: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return s.map({1: True, 2: False}).astype('boolean')
+
+
+def _any_yes(frame, cols, where):
+    """Kleene OR of several Yes/No questions: True if any Yes, False if all No."""
+    out = _yes_no(frame[cols[0]], f'{where} {cols[0]}')
+    for c in cols[1:]:
+        out = out | _yes_no(frame[c], f'{where} {c}')
+    return out
+
+
+def _stated_ages(wave, roster):
+    """The GSEC2 stated age by ``(i, pid)``, ids as ``format_id`` gives them.
+
+    Shared by people_last7days (``working_age``) and earnings (who is below
+    Section 8's floor).  2011-12: an age of 99 with no birth year is unknown
+    (GH #2068, U14).  A key the roster repeats gives no age.
+    """
+    src = PEOPLE_LAST7DAYS_SOURCES[wave]
+    r_key = pd.MultiIndex.from_arrays([roster[src['r_hhid']].map(format_id).to_numpy(),
+                                       roster[src['r_pid']].map(format_id).to_numpy()],
+                                      names=['i', 'pid'])
+    age = pd.to_numeric(roster[src['age']], errors='coerce')
+    if src.get('age_99_year'):
+        year = pd.to_numeric(roster[src['age_99_year']], errors='coerce')
+        no_year = year.isna() | (year == 9999) | ~year.between(1900, 2100)
+        age = age.mask((age == 99) & no_year)
+    age = pd.Series(age.to_numpy(), index=r_key)
+    age = age[~age.index.duplicated(keep=False)]     # an ambiguous roster key gives no age
+    return age
+
+
+def people_last7days_for_wave(wave, activity, roster):
+    """One wave of person-level seven-day work (GH #2183).
+
+    ``activity`` is the wave's activity module (GSEC8 / GSEC8_1 / GSEC7) and
+    ``roster`` its GSEC2, both read with ``convert_categoricals=False``.
+    Returns a frame indexed ``(t, i, pid)`` -- the ids formatted as the
+    roster's YAML ``idxvars`` are (``format_id``) -- with ``wage_work``,
+    ``SOB_work``, ``farm_work`` and ``working_age`` (nullable booleans).
+    """
+    src = PEOPLE_LAST7DAYS_SOURCES[wave]
+    i = activity[src['hhid']].map(format_id)
+    pid = activity[src['pid']].map(format_id)
+    if i.isna().any() or pid.isna().any():
+        raise ValueError(f'Uganda people_last7days {wave}: a blank household or person id')
+    out = pd.DataFrame({
+        # `.array` keeps the nullable boolean; `.to_numpy()` would hand an
+        # object column (True / False / NA) to the parquet writer as text.
+        'wage_work': _any_yes(activity, src['wage'], wave).array,
+        'SOB_work': _any_yes(activity, src['sob'], wave).array,
+        'farm_work': _any_yes(activity, src['farm'], wave).array,
+    }, index=pd.MultiIndex.from_arrays([[wave] * len(activity), i.to_numpy(), pid.to_numpy()],
+                                       names=['t', 'i', 'pid']))
+    a = _stated_ages(wave, roster).reindex(out.index.droplevel('t'))
+    a.index = out.index
+    working = (a >= src['floor']).astype('boolean')
+    working[a.isna().to_numpy()] = pd.NA
+    out['working_age'] = working
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda people_last7days {wave}: repeated (i, pid) in the activity file')
+    return out
 
 
 def cluster_features(df):
@@ -2334,7 +2459,9 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``Quantity`` (Float64), ``Quantity_sold`` (Float64),
         ``Value_sold`` (Float64), ``Unit_sold`` (string, the unit the SALE
         was reported in -- GH #824), ``Condition_sold`` (string),
-        ``harvest_month`` (Int64 1-12), ``intercropped`` (boolean),
+        ``harvest_month`` (Int64 1-12), ``harvest_year`` (Int64, the year
+        the harvest ENDED as recorded, Q6f_1; 2013-14 on, NA where the wave
+        or the slot records none, GH #2230), ``intercropped`` (boolean),
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
         column or the household reported none), ``KgFactor_sold`` (Float64,
         the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
@@ -2522,6 +2649,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             else:
                 hm = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='Int64')
 
+            # The year the harvest ENDED, as recorded (GH #2230): no range
+            # mask -- an implausible year is served as the survey holds it
+            # and counted in CONTENTS.org, as the other crop dates are.
+            if cond.get('year'):
+                hy = _to_int_code(_require(df5, cond['year'], ws, 'harvest year'))
+            else:
+                hy = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='Int64')
+
             # SURVEY-REPORTED kg per one native unit (UNPS q6d).  Independent
             # of the unit LABEL, so it is the only kg basis available for a
             # wave-season whose unit column the extract dropped (2018-19
@@ -2575,6 +2710,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'Unit_sold':     usold.values,
                 'Condition_sold': csold.values,
                 'harvest_month': hm.values,
+                'harvest_year':  hy.values,
                 'KgFactor':      kgf.values,
                 'KgFactor_sold': kgfs.values,
                 'KgFactor_raw':  kgfr.values,
@@ -2596,8 +2732,8 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             pieces.append(piece)
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
-            'Condition_sold', 'harvest_month', 'intercropped', 'KgFactor',
-            'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
+            'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
+            'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -2624,6 +2760,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     df['Quantity_sold'] = pd.to_numeric(df['Quantity_sold'], errors='coerce').astype('Float64')
     df['Value_sold'] = pd.to_numeric(df['Value_sold'], errors='coerce').astype('Float64')
     df['harvest_month'] = pd.to_numeric(df['harvest_month'], errors='coerce').astype('Int64')
+    df['harvest_year'] = pd.to_numeric(df['harvest_year'], errors='coerce').astype('Int64')
     df['intercropped'] = df['intercropped'].astype('boolean')
     df['KgFactor'] = pd.to_numeric(df['KgFactor'], errors='coerce').astype('Float64')
     df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'], errors='coerce').astype('Float64')
@@ -3012,18 +3149,22 @@ CROP_COLMAPS = {
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2013-14': {
+        # `year` -- GH #2230.  a5aq6f_1 / a5bq6f_1, "In what year did the
+        # harvest end?" (2013-14 and 2015-16), beside the month a5?q6f.  The
+        # START year (a5?q6e_1) is not served.  2009-10 to 2011-12 record no
+        # harvest year, so harvest_year is NA there.
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d'}]},
+                              'month': 'a5aq6f', 'year': 'a5aq6f_1', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d'}]},
+                              'month': 'a5bq6f', 'year': 'a5bq6f_1', 'kg_factor': 'a5bq6d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
         'intercrop_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -3031,20 +3172,22 @@ CROP_COLMAPS = {
     },
     '2015-16': {
         # kg_factor_sold: Q7d, 2015-16 only (U12, GH #2146); 5A spells it
-        # in capitals.
+        # in capitals.  `month` here is a running index (1 = January 2014,
+        # GH #1955) masked to 1-12; `year` (a5?q6f_1) is the recorded end
+        # year, served on its own (GH #2230).
         'A': {'production_id': 'Production_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5aq6a', 'unit': 'a5aq6c', 'condition': 'a5aq6b',
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b',
                               'value_sold': 'a5aq8',
-                              'month': 'a5aq6f', 'kg_factor': 'a5aq6d',
+                              'month': 'a5aq6f', 'year': 'a5aq6f_1', 'kg_factor': 'a5aq6d',
                               'kg_factor_sold': 'A5AQ7D'}]},
         'B': {'production_id': 'Production2_ID', 'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b',
                               'value_sold': 'a5bq8',
-                              'month': 'a5bq6f', 'kg_factor': 'a5bq6d',
+                              'month': 'a5bq6f', 'year': 'a5bq6f_1', 'kg_factor': 'a5bq6d',
                               'kg_factor_sold': 'a5bq7d'}]},
         'intercrop': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
                       'flag': 'a4aq8', 'crop': 'cropID'},
@@ -3052,12 +3195,17 @@ CROP_COLMAPS = {
                         'flag': 'a4bq8', 'crop': 'cropID'},
     },
     '2018-19': {
+        # `year` -- GH #2230.  The end year of each condition slot,
+        # s5?q06f_1_<slot> ("6f_1. In what year did the harvest end? (YY)";
+        # 2019-20 "6f1. Year harvest ended (..., condition<slot>)"), beside
+        # the slot's month s5?q06f_<slot>.  The 2019-20 5A part-harvest
+        # dates (s5aq06f_11 / _21) belong to no wired slot and are not read.
         'A': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [{'production_slot': 1, 'qty': 's5aq06a_1', 'unit': None, 'condition': 'a5aq6b',
                               'qty_sold': 's5aq07a_1', 'unit_sold': 's5aq07c_1',
                               'condition_sold': 's5aq07b_1',
                               'value_sold': 's5aq08_1',
-                              'month': 's5aq06f_1', 'kg_factor': 'a5aq6d'}]},
+                              'month': 's5aq06f_1', 'year': 's5aq06f_1_1', 'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [
                   # Slot 1: LEGACY a5bq6{b,c,d} names for unit / condition /
@@ -3066,7 +3214,7 @@ CROP_COLMAPS = {
                    'qty_sold': 's5bq07a_1', 'unit_sold': 's5bq07c_1',
                    'condition_sold': 's5bq07b_1',
                    'value_sold': 's5bq08_1',
-                   'month': 's5bq06f_1', 'kg_factor': 'a5bq6d'},
+                   'month': 's5bq06f_1', 'year': 's5bq06f_1_1', 'kg_factor': 'a5bq6d'},
                   # Slot 2 (GH #848): the SAME plot-crop harvested in a
                   # SECOND CONDITION within season B -- NOT a season slot,
                   # although s5bq06a_2 is variable-labelled "during the
@@ -3083,7 +3231,7 @@ CROP_COLMAPS = {
                    'qty_sold': 's5bq07a_2', 'unit_sold': 's5bq07c_2',
                    'condition_sold': 's5bq07b_2',
                    'value_sold': 's5bq08_2',
-                   'month': 's5bq06f_2', 'kg_factor': 's5bq06d_2'},
+                   'month': 's5bq06f_2', 'year': 's5bq06f_1_2', 'kg_factor': 's5bq06d_2'},
               ]},
         'intercrop': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                       'flag': 's4aq08', 'crop': 'cropID'},
@@ -3096,18 +3244,18 @@ CROP_COLMAPS = {
                   {'production_slot': 1, 'qty': 's5aq06a_1', 'unit': 's5aq06b_1', 'condition': 's5aq06c_1',
                    'qty_sold': 's5aq07a_1', 'unit_sold': 's5aq07c_1',
                    'condition_sold': 's5aq07b_1', 'value_sold': 's5aq08_1',
-                   'month': 's5aq06f_1', 'kg_factor': 's5aq06d_1'},
+                   'month': 's5aq06f_1', 'year': 's5aq06f_1_1', 'kg_factor': 's5aq06d_1'},
                   {'production_slot': 2, 'qty': 's5aq06a_2', 'unit': 's5aq06b_2', 'condition': 's5aq06c_2',
                    'qty_sold': 's5aq07a_2', 'unit_sold': 's5aq07c_2',
                    'condition_sold': 's5aq07b_2', 'value_sold': 's5aq08_2',
-                   'month': 's5aq06f_2', 'kg_factor': 's5aq06d_2'},
+                   'month': 's5aq06f_2', 'year': 's5aq06f_1_2', 'kg_factor': 's5aq06d_2'},
               ]},
         'B': {'production_id': None, 'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
               'conditions': [
                   {'production_slot': 1, 'qty': 's5bq06a_1', 'unit': 's5bq06b_1', 'condition': 's5bq06c_1',
                    'qty_sold': 's5bq07a_1', 'unit_sold': 's5bq07c_1',
                    'condition_sold': 's5bq07b_1', 'value_sold': 's5bq08_1',
-                   'month': 's5bq06f_1', 'kg_factor': 's5bq06d_1'},
+                   'month': 's5bq06f_1', 'year': 's5bq06f_1_1', 'kg_factor': 's5bq06d_1'},
                   # Slot 2 (GH #848), labelled "(2019, condition2)" in the
                   # file: the same shape as season A's slot 2 above.
                   # GH #849 carries each slot's own q6d report, before
@@ -3115,7 +3263,7 @@ CROP_COLMAPS = {
                   {'production_slot': 2, 'qty': 's5bq06a_2', 'unit': 's5bq06b_2', 'condition': 's5bq06c_2',
                    'qty_sold': 's5bq07a_2', 'unit_sold': 's5bq07c_2',
                    'condition_sold': 's5bq07b_2', 'value_sold': 's5bq08_2',
-                   'month': 's5bq06f_2', 'kg_factor': 's5bq06d_2'},
+                   'month': 's5bq06f_2', 'year': 's5bq06f_1_2', 'kg_factor': 's5bq06d_2'},
               ]},
         'intercrop': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
                       'flag': 's4aq08', 'crop': 'cropID'},
@@ -5021,3 +5169,508 @@ def plot_labor_inputs(wave=None):
     if not frames:
         raise KeyError(f'Uganda plot_labor has no wave {wave!r}; waves: {sorted(_PLOT_LABOR_SOURCES)}')
     return pd.concat(frames)
+
+
+# ---------------------------------------------------------------------------
+# earnings: a blank is not a zero (GH #2182, ruling 2026-12-21)
+# ---------------------------------------------------------------------------
+#
+# The wave scripts summed GSEC8's payment amounts with a plain groupby-sum,
+# which reads a blank as 0, so a household whose members left every amount
+# blank was served Earnings = 0 whether or not anyone was asked.  The ruling:
+# a reported amount wins; an all-blank household is served 0 under the
+# registered key EARNINGS_GATE_ZERO only where its members answer an explicit
+# No to the paid-employment screen; every other all-blank household is NA, and
+# its row is dropped (registered as a deletion).
+#
+# The screen is GSEC8 Q4, "In the last week, did [NAME] work for a wage,
+# salary, commission or any payment in kind ..." (1 Yes, 2 No): h8q04 in
+# 2009-10, h8q4 to 2015-16, s8q04 in 2018-19 and 2019-20.  A No alone does not
+# keep a member out of the earnings questions, so the gate also requires that
+# no member was ROUTED to one.  Main-job earnings (Q31 / Q78) follow status
+# Q22 == 1 "Working for someone else for pay" in every wave.  Second-job
+# earnings (Q45 / Q80) follow Q41 == 1 from 2011-12 ("(IF 41=1)" on the
+# 2018-19 and 2019-20 forms), but in 2009-10 and 2010-11 they are asked of
+# every second job ("IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED, RECORD '0' IN
+# COL 45A & 45B", 2010-11 form p. 15): there, any recorded Q41 routes.
+# 2005-06 has no screen in GSEC8: its GSEC8 is a roster of wage JOBS, reached
+# from Section 7B col 12 (h7bq12, a 12-month screen in GSEC7B), so every
+# member it holds was routed and an all-blank household there is NA.
+# Only members at or above Section 8's age floor are judged (ruling Q1,
+# 2026-12-21): 2013-14's GSEC8_1 also holds children aged 5-9, below that
+# wave's floor of 10, each with a blank screen.  They were never asked, so
+# their blank is not a non-answer.  A member is skipped when the screen is
+# blank AND the GSEC2 stated age (``_stated_ages``) is below the floor; a
+# member who answered, or whose age is unknown, is judged.  The household
+# still needs at least one explicit No.
+EARNINGS_SOURCES = {
+    '2005-06': {'hhid': 'HHID', 'amounts': ['h8q8a', 'h8q8b'], 'screen': None},
+    '2009-10': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q04', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': True},
+    '2010-11': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': True},
+    '2011-12': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2013-14': {'hhid': 'HHID', 'pid': 'PID', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2015-16': {'hhid': 'hhid', 'pid': 'pid', 'amounts': ['h8q31a', 'h8q31b', 'h8q45a', 'h8q45b'],
+                'screen': 'h8q4', 'main_status': 'h8q22', 'second_status': 'h8q41',
+                'second_any': False},
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID', 'amounts': ['s8q78', 's8q80'],
+                'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
+                'second_any': False},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid', 'amounts': ['s8q78', 's8q80'],
+                'screen': 's8q04', 'main_status': 's8q22', 'second_status': 's8q41',
+                'second_any': False},
+}
+
+#: The GSEC8 file each wave's earnings read (relative to the wave's Data/).
+EARNINGS_FILES = {'2005-06': 'GSEC8.dta', '2009-10': 'GSEC8.dta', '2010-11': 'GSEC8.dta',
+                  '2011-12': 'GSEC8.dta', '2013-14': 'GSEC8_1.dta', '2015-16': 'gsec8.dta',
+                  '2018-19': 'GSEC8.dta', '2019-20': 'HH/gsec8.dta'}
+
+#: Each wave's GSEC2 (relative to the wave's Data/): the stated ages that
+#: decide who is below Section 8's floor.
+GSEC2_FILES = {'2005-06': 'GSEC2.dta', '2009-10': 'GSEC2.dta', '2010-11': 'GSEC2.dta',
+               '2011-12': 'GSEC2.dta', '2013-14': 'GSEC2.dta', '2015-16': 'gsec2.dta',
+               '2018-19': 'GSEC2.dta', '2019-20': 'HH/gsec2.dta'}
+
+#: The registry key on a household served 0 by the screen (``derivations.yml``).
+EARNINGS_GATE_ZERO = 'Uganda::earnings::gate-zero'
+
+# ---------------------------------------------------------------------------
+# earnings stage 2: the 2019-20 set-rate employees (GH #2182, ruled 2026-12-22)
+# ---------------------------------------------------------------------------
+#
+# The 2019-20 release follows its interviewer manual: Q78 "In the last month,
+# how much did you earn?" is asked only of employees paid other than at a set
+# rate (Q77 = 3, 4, 96).  An employee paid a set rate (Q77 = 1, or 2 a set
+# rate plus commission) gives the rate (Q31A) and its period (Q31C) instead,
+# and the second job is routed the same way (Q79, Q45B, Q45C, Q80).  2018-19,
+# on the same form, asked Q78 / Q80 of everyone, so it needs nothing here and
+# is the validation sample.  Ruled (B1-B7): estimate the main job's last-month
+# pay from the rate (EARNINGS_SET_RATE); use Q30B weeks per month as recorded;
+# value Month, Week and Day rates only, a rate above 0, a Day rate only where
+# some day last week had hours; large and tiny rates as recorded; second jobs
+# not estimated; a served sum that still omits a set-rate job's pay carries
+# EARNINGS_PARTIAL.  The recorded terms are served as `labor`.
+
+#: The registry key on a household whose Earnings includes a set-rate estimate.
+EARNINGS_SET_RATE = 'Uganda::earnings::set-rate-estimate'
+
+#: The registry key on a served sum that still omits a set-rate job's pay.
+EARNINGS_PARTIAL = 'Uganda::earnings::partial-sum'
+
+#: Two keys on one row are joined in sorted order with this separator: the
+#: registry's ``derivations.MULTI_SEP``, spelled out so this module imports no
+#: framework module (tests/test_gh2182_uganda_earnings_set_rate.py pins it).
+_MULTI_SEP = '+'
+
+#: Q77 / Q79 codes of an employee paid a set rate: 1 a set rate, 2 both a set
+#: rate and commission on sales.
+SET_RATE_CODES = (1, 2)
+
+#: Pay-period codes, by variable, from the release's value labels.  Q31C's
+#: Other is 96, as on the form; Q45C's is 5 in the file (the form prints 96).
+PAY_PERIODS = {
+    's8q31c': {1: 'Hour', 2: 'Day', 3: 'Week', 4: 'Month', 96: 'Other'},
+    's8q45c': {1: 'Hour', 2: 'Day', 3: 'Week', 4: 'Month', 5: 'Other'},
+}
+
+#: The waves that route set-rate employees past last month's earnings, and the
+#: variables of the estimate.  2019-20 only.
+SET_RATE_SOURCES = {
+    '2019-20': {'pay_type': 's8q77', 'rate': 's8q31a', 'period': 's8q31c',
+                'weeks': 's8q30b', 'hours': [f's8q36{d}' for d in 'abcdefg'],
+                'main_amount': 's8q78', 'second_pay_type': 's8q79',
+                'second_amount': 's8q80'},
+}
+
+
+def pay_period(codes, var):
+    """Q31C / Q45C codes as ``Hour`` / ``Day`` / ``Week`` / ``Month`` /
+    ``Other`` (NA where blank); a code outside the release's labels is refused."""
+    s = pd.to_numeric(pd.Series(codes), errors='raise')
+    table = PAY_PERIODS[var]
+    bad = s.notna() & ~s.isin(list(table))
+    if bad.any():
+        raise ValueError(f'Uganda {var}: pay-period codes outside {sorted(table)}: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return pd.Series(pd.array(s.map(table), dtype='string'), index=s.index)
+
+
+def derive_last_week_hours(df, columns):
+    """Hours worked in the last 7 days, and the days with hours, from the seven
+    daily cells (Q36A-G for the main job).
+
+    A recorded 0 counts; a row whose cells are all blank is NA in both.
+    Returns ``HoursLastWeek`` (float, the sum of the recorded cells) and
+    ``DaysLastWeek`` (Int64, the cells above 0).
+    """
+    h = df[list(columns)].apply(pd.to_numeric, errors='raise')
+    recorded = h.notna().any(axis=1)
+    days = h.gt(0).sum(axis=1).astype('Int64')
+    days[~recorded.to_numpy()] = pd.NA
+    return pd.DataFrame({'HoursLastWeek': h.sum(axis=1, min_count=1).astype('float64'),
+                         'DaysLastWeek': days}, index=df.index)
+
+
+def derive_set_rate_earnings(rate, period, weeks, days):
+    """One member's last-month pay, estimated from the set rate (GH #2182).
+
+    ``rate`` is Q31A (UGX before deductions), ``period`` its Q31C label
+    (``pay_period``), ``weeks`` Q30B (weeks worked per month over the last 12
+    months, as recorded), ``days`` the days with hours in the last 7 days
+    (``derive_last_week_hours``).  A Month rate is the estimate; a Week rate
+    times ``weeks``; a Day rate times ``days`` times ``weeks``.  Large and tiny
+    rates are valued as recorded.  Unvalued (NaN), with the reason in
+    ``basis``: a blank rate or one not above 0, a blank period, Hour, Other, a
+    Week or Day rate whose ``weeks`` is blank or not above 0, and a Day rate
+    with no hours last week.  An estimate is never 0.
+
+    Returns a frame with ``estimate`` (float) and ``basis`` (``month``,
+    ``week``, ``day`` where valued, else the reason).
+    """
+    rate = pd.to_numeric(pd.Series(rate), errors='raise').astype('float64')
+    idx = rate.index
+    period = pd.Series(period, index=idx).astype('string')
+    weeks = pd.to_numeric(pd.Series(weeks, index=idx), errors='raise').astype('float64')
+    days = pd.Series(days, index=idx).astype('Float64').astype('float64')
+    known = period.isna() | period.isin(['Hour', 'Day', 'Week', 'Month', 'Other'])
+    if not known.all():
+        raise ValueError(f'Uganda set-rate estimate: unknown periods '
+                         f'{sorted(period[~known].unique().tolist())}')
+    p = period.fillna('')
+    conds = [rate.isna(), ~(rate > 0), period.isna(), p.eq('Hour'), p.eq('Other'),
+             p.eq('Month'), ~(weeks > 0), p.eq('Week'), ~(days > 0)]
+    reasons = ['rate-missing', 'rate-not-positive', 'period-missing', 'hour', 'other',
+               'month', 'weeks-missing', 'week', 'day-no-hours']
+    values = [np.nan, np.nan, np.nan, np.nan, np.nan,
+              rate, np.nan, rate * weeks, np.nan]
+    conds = [np.asarray(c, dtype=bool) for c in conds]
+    basis = np.select(conds, reasons, default='day')
+    est = np.select(conds,
+                    [np.broadcast_to(np.asarray(v, dtype='float64'), len(idx)) for v in values],
+                    default=(rate * days * weeks).to_numpy())
+    return pd.DataFrame({'estimate': est, 'basis': pd.array(basis, dtype='string')}, index=idx)
+
+
+def set_rate_members(df8, wave, native=None):
+    """Per GSEC8 row of a wave in ``SET_RATE_SOURCES``: who is a set-rate
+    employee, the estimate, and which set-rate job stays unvalued.
+
+    ``set_rate``: main-job status Q22 = 1 and Q77 a set rate.  ``estimate``:
+    ``derive_set_rate_earnings`` where the main job's Q78 is blank as stored (a
+    recorded amount wins), else NaN.  ``basis``: its reason, ``recorded``
+    where Q78 is recorded, NA off the set-rate group.  ``main_unvalued``: a
+    set-rate main job with neither a Q78 nor an estimate.  ``second_unvalued``:
+    a set-rate second job (Q41 = 1, Q79 a set rate) with no Q80; second jobs
+    are not estimated (ruling B7).
+    """
+    sr, src = SET_RATE_SOURCES[wave], EARNINGS_SOURCES[wave]
+    native = df8 if native is None else native
+
+    def num(frame, c):
+        return pd.to_numeric(frame[c], errors='raise')
+
+    main = num(df8, src['main_status']).eq(1)
+    set_rate = main & num(df8, sr['pay_type']).isin(SET_RATE_CODES)
+    asked = num(native, sr['main_amount']).notna()
+    days = derive_last_week_hours(df8, sr['hours'])['DaysLastWeek']
+    est = derive_set_rate_earnings(num(df8, sr['rate']),
+                                   pay_period(df8[sr['period']], sr['period']),
+                                   num(df8, sr['weeks']), days)
+    take = set_rate & ~asked
+    estimate = est['estimate'].where(take.to_numpy())
+    basis = est['basis'].where(take.to_numpy())
+    basis[(set_rate & asked).to_numpy()] = 'recorded'
+    second = (num(df8, src['second_status']).eq(1)
+              & num(df8, sr['second_pay_type']).isin(SET_RATE_CODES))
+    return pd.DataFrame({
+        'set_rate': set_rate.to_numpy(), 'estimate': estimate.to_numpy(),
+        'basis': basis.array,
+        'main_unvalued': (set_rate & num(df8, sr['main_amount']).isna()
+                          & estimate.isna()).to_numpy(),
+        'second_unvalued': (second & num(df8, sr['second_amount']).isna()).to_numpy(),
+    }, index=df8.index)
+
+
+def _screen_codes(series, where):
+    """GSEC8 Q4 as numeric 1 (Yes) / 2 (No) / NA; any other code is refused."""
+    s = pd.to_numeric(series, errors='raise')
+    bad = s.notna() & ~s.isin([1, 2])
+    if bad.any():
+        raise ValueError(f'Uganda earnings {where}: screen codes outside 1 Yes / 2 No: '
+                         f'{sorted(s[bad].unique().tolist())}')
+    return s
+
+
+def earnings_household_rule(df8, wave, native=None, roster=None):
+    """Classify one wave's GSEC8 households under the GH #2182 rule.
+
+    ``df8`` is the wave's GSEC8 as read (``convert_categoricals=False``);
+    ``native`` the same file read with ``missing_codes=False`` (defaults to
+    ``df8``); ``roster`` the wave's GSEC2, read like ``df8``, required where
+    the wave has a screen (it gives the ages that skip a member below the
+    floor).  Whether an amount was RECORDED is judged on ``native``, so a
+    code the missing-code layer decodes to NA still counts as an answer and can
+    never land a household in the gate.
+
+    Returns a frame indexed by the household id as the file holds it (named
+    ``i``) with ``Earnings`` (float: the sum of the reported amounts plus any
+    set-rate estimate; 0 for gate-zero; NaN where unrecorded), ``Reported``
+    (the sum of the reported amounts alone), ``Estimate`` (the household's
+    set-rate estimate, waves in ``SET_RATE_SOURCES`` only), ``rule`` and
+    ``partial``.  ``rule`` is ``reported`` (some amount is reported and nothing
+    is estimated; served), ``estimated`` (the sum includes a set-rate estimate,
+    with or without reported amounts; served), ``gate-zero`` (every amount
+    blank, every member at or above the floor answered the screen No, at least
+    one did, and no member was routed to an earnings question; served 0) or
+    ``unrecorded`` (every other household; dropped).  ``partial`` marks a
+    served household whose sum still omits a set-rate job's pay
+    (``set_rate_members``).
+    """
+    src = EARNINGS_SOURCES[wave]
+    native = df8 if native is None else native
+    if len(native) != len(df8) or not native[src['hhid']].equals(df8[src['hhid']]):
+        raise ValueError(f'Uganda earnings {wave}: the native read is not the same rows')
+    hh = df8[src['hhid']]
+    amounts = df8[src['amounts']].apply(pd.to_numeric, errors='raise')
+    # Column sums then a row sum: the order the wave scripts always used, so a
+    # reported household's float is the same bits as before.
+    earnings = amounts.groupby(hh).sum(min_count=1).sum(axis=1, min_count=1)
+    recorded = (native[src['amounts']].apply(pd.to_numeric, errors='raise')
+                .notna().any(axis=1).groupby(hh).any())
+    estimate = pd.Series(np.nan, index=earnings.index)
+    unvalued = pd.Series(False, index=earnings.index)
+    if wave in SET_RATE_SOURCES:
+        members = set_rate_members(df8, wave, native)
+        estimate = members['estimate'].groupby(hh).sum(min_count=1).reindex(earnings.index)
+        unvalued = ((members['main_unvalued'] | members['second_unvalued'])
+                    .groupby(hh).any().reindex(earnings.index, fill_value=False))
+    # The reported sum and the estimate: a household with no estimate keeps the
+    # reported float bit for bit (x + nothing, min_count=1, is x).
+    total = pd.concat([earnings, estimate], axis=1).sum(axis=1, min_count=1)
+    rule = pd.Series('unrecorded', index=earnings.index, dtype='object')
+    rule[earnings.notna()] = 'reported'
+    rule[estimate.notna()] = 'estimated'
+    if src['screen'] is not None:
+        if roster is None:
+            raise ValueError(f'Uganda earnings {wave}: the screen is judged with the GSEC2 '
+                             f'ages (who is below the floor); pass roster=')
+        screen = _screen_codes(df8[src['screen']], wave)
+        main = pd.to_numeric(df8[src['main_status']], errors='raise')
+        second = pd.to_numeric(df8[src['second_status']], errors='raise')
+        routed = main.eq(1) | (second.notna() if src['second_any'] else second.eq(1))
+        age = _stated_ages(wave, roster).reindex(pd.MultiIndex.from_arrays(
+            [df8[src['hhid']].map(format_id).to_numpy(), df8[src['pid']].map(format_id).to_numpy()]))
+        floor = PEOPLE_LAST7DAYS_SOURCES[wave]['floor']      # Section 8's floor
+        unasked = screen.isna().to_numpy() & (age < floor).fillna(False).to_numpy(dtype=bool)
+        no = screen.eq(2)
+        member = pd.DataFrame({'ok': no | unasked, 'no': no, 'routed': routed})
+        hhs = member.groupby(hh).agg(all_no=('ok', 'all'), any_no=('no', 'any'),
+                                     routed=('routed', 'any'))
+        gate = (hhs['all_no'] & hhs['any_no'] & ~hhs['routed']
+                & ~recorded.reindex(hhs.index, fill_value=False))
+        rule[gate.reindex(rule.index, fill_value=False) & total.isna()] = 'gate-zero'
+    partial = unvalued & rule.isin(['reported', 'estimated'])
+    out = pd.DataFrame({'Earnings': total.where(rule != 'gate-zero', 0.0), 'Reported': earnings,
+                        'Estimate': estimate, 'rule': rule, 'partial': partial.astype(bool)})
+    out.index.name = 'i'
+    return out
+
+
+def _earnings_keys(rule, partial):
+    """The Derivation value of one served household: its keys, sorted and
+    joined with ``_MULTI_SEP``, or NA."""
+    keys = []
+    if rule == 'gate-zero':
+        keys.append(EARNINGS_GATE_ZERO)
+    if rule == 'estimated':
+        keys.append(EARNINGS_SET_RATE)
+    if partial:
+        keys.append(EARNINGS_PARTIAL)
+    return _MULTI_SEP.join(sorted(keys)) if keys else pd.NA
+
+
+def earnings_for_wave(df8, wave, native=None, roster=None):
+    """The served wave frame: ``Earnings`` and ``Derivation`` (the gate-zero,
+    set-rate-estimate and partial-sum keys, or NA), with the ``unrecorded``
+    households dropped and counted on stderr."""
+    import sys
+    rule = earnings_household_rule(df8, wave, native, roster)
+    counts = rule['rule'].value_counts().to_dict()
+    print(f'Uganda earnings {wave}: {counts}, partial {int(rule["partial"].sum())}',
+          file=sys.stderr)
+    kept = rule[rule['rule'] != 'unrecorded']
+    deriv = pd.array([_earnings_keys(r, p) for r, p in zip(kept['rule'], kept['partial'])],
+                     dtype='string')
+    out = pd.DataFrame({'Earnings': kept['Earnings'].astype('float64'), 'Derivation': deriv},
+                       index=kept.index)
+    out.index.name = 'i'
+    return out
+
+
+def _earnings_inputs(wave, which, scope=None):
+    """GSEC8 rows, as stored, of the households a key selects: ``which`` is a
+    ``rule`` class, or ``'partial'``; ``scope`` the waves the key can reach."""
+    from lsms_library.paths import countries_root
+    scope = list(EARNINGS_SOURCES) if scope is None else list(scope)
+    waves = scope if wave is None else [w for w in [wave] if w in scope]
+    frames = []
+    for w in waves:
+        path = str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w])
+        # The registry calls inputs under missing_codes.native(); the build
+        # classified on the DECODED read, so select households the same way
+        # and return the rows as stored.
+        from lsms_library import missing_codes as _mc
+        token = _mc._NATIVE.set(False)
+        try:
+            df8 = get_dataframe(path, convert_categoricals=False)
+            roster = (get_dataframe(str(countries_root() / 'Uganda' / w / 'Data' / GSEC2_FILES[w]),
+                                    convert_categoricals=False)
+                      if EARNINGS_SOURCES[w]['screen'] is not None else None)
+        finally:
+            _mc._NATIVE.reset(token)
+        native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        rule = earnings_household_rule(df8, w, native, roster)
+        sel = rule['partial'] if which == 'partial' else rule['rule'] == which
+        keep = set(rule.index[sel.to_numpy()])
+        rows = native[native[EARNINGS_SOURCES[w]['hhid']].isin(keep)].copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[EARNINGS_SOURCES[w]['hhid']].to_numpy()], names=['t', 'i'])
+        frames.append(rows)
+    return pd.concat(frames) if frames else pd.DataFrame()
+
+
+def inputs_earnings_gate_zero(wave=None):
+    """GSEC8 rows, as the file holds them, of the households served 0 by the screen."""
+    return _earnings_inputs(wave, 'gate-zero')
+
+
+def inputs_earnings_unrecorded(wave=None):
+    """GSEC8 rows, as the file holds them, of the all-blank households dropped as NA."""
+    return _earnings_inputs(wave, 'unrecorded')
+
+
+def inputs_earnings_set_rate(wave=None):
+    """GSEC8 rows, as the file holds them, of the households whose Earnings
+    includes a set-rate estimate (rate, period, Q30B and Q36A-G among them)."""
+    return _earnings_inputs(wave, 'estimated', SET_RATE_SOURCES)
+
+
+def inputs_earnings_partial(wave=None):
+    """GSEC8 rows, as the file holds them, of the served households whose sum
+    still omits a set-rate job's pay."""
+    return _earnings_inputs(wave, 'partial', SET_RATE_SOURCES)
+
+
+# ---------------------------------------------------------------------------
+# labor: the recorded pay terms and last-week hours, per job (GH #2182, B1)
+# ---------------------------------------------------------------------------
+#
+# Ruled 2026-12-22 (B1, "both"): beside the estimate, serve the terms it is
+# built from, as recorded, in a person-level table.  Its name and grain are
+# GhanaLSS's `labor`, (t, i, pid, job), the corpus's one person-by-job table
+# that carries a pay amount with its time unit (`Earnings`, `EarningsUnit`:
+# GLSS Section 5, "How much money?  How often?").  Divergence, stated: that
+# table is the 12-month labour measure and deliberately carries no 7-day
+# quantity (GhanaLSS CONTENTS.org, 2026-09-16); this one carries last-week
+# hours because the ruling lists them as a pay term, under names that say so
+# (`HoursLastWeek`, `DaysLastWeek`, never `HoursPerWeek`).
+#
+# Rows: every main job with a recorded term (a rate, a period, Q30B or an hour
+# cell), and in 2019-20 every second job with a recorded rate or period.  The
+# 2018-19 second-job Q45B / Q45C are NOT served: the 2018-19 form prints the
+# 2019-20 set-rate question, but the release's labels read "estimated value of
+# payment received in kind" and "What period of time did the last cash payment
+# ... cover", and Q45B is recorded for every Q79 code (commission, in kind
+# only and other included), so the variable is not the set rate.  The second
+# job's hours are not served either: Q43A-G pools every job but the main one.
+PAY_TERMS_SOURCES = {
+    '2018-19': {'hhid': 'hhid', 'pid': 'PID',
+                'main': {'rate': 's8q31a', 'period': 's8q31c', 'weeks': 's8q30b',
+                         'hours': [f's8q36{d}' for d in 'abcdefg']},
+                'secondary': None},
+    '2019-20': {'hhid': 'hhid', 'pid': 'pid',
+                'main': {'rate': 's8q31a', 'period': 's8q31c', 'weeks': 's8q30b',
+                         'hours': [f's8q36{d}' for d in 'abcdefg']},
+                'secondary': {'rate': 's8q45b', 'period': 's8q45c'}},
+}
+
+#: The registry key on a row whose HoursLastWeek / DaysLastWeek are summed
+#: and counted from the daily cells.
+LABOR_HOURS = 'Uganda::labor::last-week-hours'
+
+
+def labor_for_wave(df8, wave):
+    """One wave of ``labor`` from its GSEC8 (read with
+    ``convert_categoricals=False``): indexed ``(t, i, pid, job)``, ``job`` in
+    ``main`` / ``secondary``, the ids formatted as ``people_last7days``'s, with
+    ``Earnings`` (the set rate, Q31A / Q45B, UGX), ``EarningsUnit`` (its period,
+    Q31C / Q45C), ``WeeksPerMonth`` (Q30B, main job), ``HoursLastWeek`` and
+    ``DaysLastWeek`` (main job, ``derive_last_week_hours``) and
+    ``Derivation`` (``LABOR_HOURS`` where the hours are served)."""
+    src = PAY_TERMS_SOURCES[wave]
+    i = df8[src['hhid']].map(format_id)
+    pid = df8[src['pid']].map(format_id)
+    if i.isna().any() or pid.isna().any():
+        raise ValueError(f'Uganda labor {wave}: a blank household or person id')
+
+    def num(c):
+        return pd.to_numeric(df8[c], errors='raise').astype('float64')
+
+    def index(job):
+        return pd.MultiIndex.from_arrays([[wave] * len(df8), i.to_numpy(), pid.to_numpy(),
+                                          [job] * len(df8)], names=['t', 'i', 'pid', 'job'])
+
+    m = src['main']
+    hours = derive_last_week_hours(df8, m['hours'])
+    main = pd.DataFrame({
+        'Earnings': num(m['rate']).to_numpy(),
+        'EarningsUnit': pay_period(df8[m['period']], m['period']).array,
+        'WeeksPerMonth': num(m['weeks']).to_numpy(),
+        'HoursLastWeek': hours['HoursLastWeek'].to_numpy(),
+        'DaysLastWeek': hours['DaysLastWeek'].array,
+    }, index=index('main'))
+    main['Derivation'] = pd.array(np.where(main['HoursLastWeek'].notna(), LABOR_HOURS, None),
+                                  dtype='string')
+    frames = [main[main[['Earnings', 'EarningsUnit', 'WeeksPerMonth', 'HoursLastWeek']]
+                   .notna().any(axis=1).to_numpy()]]
+    s = src['secondary']
+    if s is not None:
+        second = pd.DataFrame({
+            'Earnings': num(s['rate']).to_numpy(),
+            'EarningsUnit': pay_period(df8[s['period']], s['period']).array,
+            'WeeksPerMonth': np.nan, 'HoursLastWeek': np.nan,
+            'DaysLastWeek': pd.array([pd.NA] * len(df8), dtype='Int64'),
+            'Derivation': pd.array([pd.NA] * len(df8), dtype='string'),
+        }, index=index('secondary'))
+        frames.append(second[second[['Earnings', 'EarningsUnit']].notna().any(axis=1).to_numpy()])
+    out = pd.concat(frames)
+    if not out.index.is_unique:
+        raise ValueError(f'Uganda labor {wave}: repeated (i, pid, job)')
+    return out
+
+
+def inputs_labor_hours(wave=None):
+    """GSEC8 rows, as the file holds them, of the members whose main-job hours
+    are summed (any of Q36A-G recorded), indexed ``(t, i, pid)``."""
+    from lsms_library.paths import countries_root
+    frames = []
+    for w in ([wave] if wave is not None else list(PAY_TERMS_SOURCES)):
+        if w not in PAY_TERMS_SOURCES:
+            continue
+        src = PAY_TERMS_SOURCES[w]
+        rows = get_dataframe(str(countries_root() / 'Uganda' / w / 'Data' / EARNINGS_FILES[w]),
+                             convert_categoricals=False, missing_codes=False)
+        rows = rows[rows[src['main']['hours']].notna().any(axis=1)].copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[src['hhid']].map(format_id).to_numpy(),
+             rows[src['pid']].map(format_id).to_numpy()], names=['t', 'i', 'pid'])
+        frames.append(rows)
+    return pd.concat(frames) if frames else pd.DataFrame()

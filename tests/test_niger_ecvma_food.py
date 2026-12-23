@@ -170,8 +170,14 @@ def test_quantity_is_exact_and_keeps_the_bill(reshape, block):
                 (10000, 2, 94), (99999, 10, 95), (99999, 99, 9999999)]
     out = reshape(_wide("2011-12", 2, block, controls)).sort_index(level="i")
     assert out.Expenditure.tolist() == [90, 91, 92, 93, 94, 95]
-    assert out.Quantity.isna().tolist() == [False, True, False, True, False, True]
-    assert out.Quantity.dropna().tolist() == [999, 9998, 10000]
+    # GH #2161 (maintainer ruling 2026-12-21) decodes the P2 purchase count
+    # ms13q03a = 999 whatever its unit; the received and produced counts keep
+    # GH #1997's rule (999 is missing only beside unit 99).  P1 has no 999
+    # decision: its one purchase count of 999 (999 g, in a continuum of gram
+    # readings) is served under item 10 of the same rulings (2026-12-22).
+    known_999 = block == "03"
+    assert out.Quantity.isna().tolist() == [known_999, True, False, True, False, True]
+    assert out.Quantity.dropna().tolist() == [999, 9998, 10000][known_999:]
     out = reshape(_wide("2011-12", 1, block, [(999, 99, 100), (9999, 2, 101)]))
     assert out.Quantity.dropna().tolist() == [999]
     assert out.Expenditure.sum() == 201
@@ -185,8 +191,11 @@ def test_masking_999_requires_explicit_code_99(reshape, dtype, block):
     df["U" + block] = pd.array(df["U" + block], dtype=dtype)
     out = reshape(df).sort_index(level="i")
     assert out.Expenditure.tolist() == [90, 91, 92, 93]
-    assert out.Quantity.isna().tolist() == [False, True, False, True]
-    assert out.Quantity.dropna().tolist() == [999, 999]
+    if block == "03":   # GH #2161: the P2 purchase count 999 is missing in any unit
+        assert out.Quantity.isna().all()
+    else:
+        assert out.Quantity.isna().tolist() == [False, True, False, True]
+        assert out.Quantity.dropna().tolist() == [999, 999]
     assert out.index.get_level_values("u")[0] == "Unknown"
 
 
@@ -299,7 +308,9 @@ def test_passage_and_value_reconciliation():
     p = e[e.s.eq("purchased") & e.Expenditure.gt(0)]
     assert p.groupby(["t", "visit"]).size().tolist() == [73653, 80870, 64245, 66073]
     assert p.groupby("t").i.nunique().tolist() == [3966, 3613]
-    assert p.Quantity.isna().sum() == 12838 + 149  # prepared foods + unknown counts
+    # prepared foods + unknown counts + the P2 purchase count of 999 in a known
+    # unit that GH #2161 decodes (the P1 one, 999 g, is served: item 10)
+    assert p.Quantity.isna().sum() == 12838 + 149 + 1
     assert p.groupby(["t", "i"]).visit.nunique().eq(1).groupby(level="t").sum().tolist() == [10, 486]
     sacks = e[e.t.eq("2011-12") & e.u.isin(["Sac de 50 kg", "Sac de 100 kg"])]
     assert len(sacks) == 286

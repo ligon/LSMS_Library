@@ -344,7 +344,8 @@ class Metrology:
     @staticmethod
     def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
                       period=None, form="as_reported", stage="retail",
-                      scopes=None, eligible=None, holdout=None, groups=None):
+                      scopes=None, eligible=None, holdout=None, groups=None,
+                      validate_non_donors=False):
         """Fit Capéau–Dercon (CD) equation (8) and attach the original food reports.
 
         Pass a native food_acquired frame. By default a local unit takes
@@ -367,18 +368,85 @@ class Metrology:
         out one row excludes its whole dependency group (country and
         household by default, or globally unique names in an aligned groups
         Series). Log standard errors assume independent report errors.
+
+        By default a purchase the #2147 purchase-gap donor rule refuses
+        neither trains the fit nor receives a validation ratio; it stays in
+        the attached reports (GH #2016). The rule has two halves: a
+        ``Derivation`` key of a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an amount
+        estimated from other households, a suspect lot such as Niger
+        2018-19's computed quantities, a withheld value), and a
+        ``Quantity`` Site Q flags in either tail
+        (``quantity_audit.implausible_quantities``, judged within each
+        country on every report passed, held-out ones included). Without a
+        ``Derivation`` column only the second half can apply. The two sides
+        are separate: a supplied ``eligible`` replaces the rule for training
+        only, and ``validate_non_donors=True`` admits these purchases as
+        validation targets. ``manifest['options']['provenance']`` counts
+        them, by key and by tail, whenever the reports hold any.
         """
         from ._fit_food import fit_food
         return fit_food(food, unit=unit, country=country, currency=currency,
                         market=market, period=period, form=form, stage=stage,
-                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                        validate_non_donors=validate_non_donors)
+
+    @staticmethod
+    def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,
+                            period=None, form=None, stage="farmgate",
+                            scopes=None, eligible=None, holdout=None, groups=None):
+        """Fit equation (8) to crop sales and attach the original sale reports.
+
+        Pass a native crop_production frame (GH #2210). Each row recording a
+        sale (a positive Quantity_sold or Value_sold) is one report of the
+        ``('crop_production', 'sale')`` role: its Quantity_sold in its own
+        Unit_sold, its Value_sold, and its Condition_sold as the form
+        (``'unknown_condition'`` where none is recorded). The good is the
+        crop. No harvest field enters a record but one: a sale recording no
+        Unit_sold takes its row's harvest unit ``u`` where that names a unit
+        (Q2210-2, ruling 2026-12-21), flagged per row in the report's
+        ``u_source`` (``'harvest-record'``, else ``'recorded'``; missing
+        where neither names a unit) and counted in ``unit_source``. A row
+        recording no sale (a 0 sold for 0 included) is not a report. A sale on
+        an incomplete native key is left out and counted
+        (``incomplete_keys``). The report keeps the row's native index, so
+        each sale links back to its row.
+
+        By default a sale unit stating no size takes the dimension holding
+        the majority of the eligible sales stating one, of that crop, form and
+        stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
+        tie (counted in ``dimension_ties``), and kg when no such sale states a
+        size. A sale stating a size keeps its own dimension, so a minority
+        volume is never converted to mass. Without a metric anchor the price
+        per kilogram and the unit factors stay ``unanchored`` and the price per
+        reported unit (``native_price``) is still estimated: a monetary price
+        for a crop that cannot be converted to kilograms. A sale with no unit
+        at all is kept in the report and enters no fit (``without_unit``).
+
+        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
+        passed. Holding out one row, a harvest row included, withholds every
+        sale of its dependency group (country and household by default). As
+        for purchases (GH #2016), a sale whose ``Derivation`` names an amount
+        not the seller's own (a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``, or, for this fit
+        only, ``_fit_sales.SALE_DONOR_CLASSES``: Malawi's sales whose own
+        shelled/unshelled answer other households' prices overrule) neither
+        trains the fit nor receives a validation ratio unless ``eligible`` is
+        supplied. ``manifest['options']`` counts the admitted sales
+        (``observations``), their distinct ``sellers`` and the held-out ones.
+        """
+        from ._fit_sales import fit_sales
+        return fit_sales(crop, unit=unit, country=country, currency=currency,
+                         market=market, period=period, form=form, stage=stage,
+                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
 
     @staticmethod
     def hierarchical_capeau_dercon(food, *, penalties, hierarchy=(), folds=5,
                                    criterion="metric_prices", loss="mae",
                                    unit=None, country=None, currency=None, market=None,
                                    period=None, form="as_reported", stage="retail",
-                                   eligible=None, holdout=None, groups=None):
+                                   eligible=None, holdout=None, groups=None,
+                                   validate_non_donors=False):
         """Fit Hierarchical Capéau–Dercon (HCD) with unrestricted local prices.
 
         HCD partially pools unit equivalents across places and periods.
@@ -387,6 +455,9 @@ class Metrology:
         in ``capeau_dercon``. List intermediate index levels or columns from
         broad to narrow in ``hierarchy``, e.g. ``("region", "district")``.
         Country and the chosen market are implicit. Use stable market IDs.
+        The same purchase exclusions apply as in CD. An ``eligible`` override
+        controls training. Only ``validate_non_donors=True`` allows flagged
+        reports as targets during tuning or in the final holdout.
 
         Supply a list of (space, time) ridge penalty pairs. Space applies
         below country and time at every level. Use a positive number for
@@ -413,7 +484,8 @@ class Metrology:
         return fit_food(food, unit=unit, country=country, currency=currency,
                         market=market, period=period, form=form, stage=stage,
                         scopes=None, eligible=eligible, holdout=holdout, groups=groups,
-                        hierarchy=hierarchy, pooling=pooling)
+                        hierarchy=hierarchy, pooling=pooling,
+                        validate_non_donors=validate_non_donors)
 
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView
