@@ -140,6 +140,8 @@ def test_the_visit_2_age_decides_only_where_visit_1_is_blank():
     assert working_age(roster) == [False, True, pd.NA, pd.NA, pd.NA]
     with pytest.raises(KeyError, match='hh_b06_3a'):
         working_age(roster.drop(columns='hh_b06_3a'), **visit2)
+    with pytest.raises(ValueError, match='people_last7days: no Visit 2 age was read .hh_b06_3a'):
+        working_age(roster.assign(hh_b06_3a=None), **visit2)
 
 
 @pytest.mark.parametrize('layout,columns', [
@@ -224,26 +226,40 @@ def test_registry_and_optional_schema(table, key):
     assert callable(record.resolve()) and callable(record.resolve('inputs'))
 
 
+def _differing(served, expected):
+    """How many rows differ, or None where the dtypes do: a count, never the rows."""
+    if served.dtype != expected.dtype:
+        return None
+    same = served.eq(expected).fillna(False) | (served.isna() & expected.isna())
+    return int((~same).sum())
+
+
+# The served tests compare counts and plain true/false values.
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('table,key', [('plot_features', AREA), ('people_last7days', HOURS)])
 def test_exact_native_inputs_join_every_keyed_row(table, key):
     country = ll.Country('Malawi')
     frame = getattr(country, table)().droplevel('v')
     raw = country.derivation_inputs(key)
-    assert raw.index.is_unique and raw.source.notna().all()
+    sound = bool(raw.index.is_unique), bool(raw.source.notna().all())
+    assert sound == (True, True), 'input rows: unique, with a source'
     keyed = frame.loc[frame.Derivation.notna()].reorder_levels(raw.index.names)
-    assert set(keyed.Derivation) == {key}
-    assert set(raw.index.get_level_values('t')) == set(WAVES)
-    assert len(raw) == len(keyed) and raw.index.isin(keyed.index).all()
+    keys, waves = keyed.Derivation.unique().tolist(), sorted(raw.index.unique('t'))
+    assert keys == [key] and waves == WAVES
+    n_raw, n_keyed, unserved = len(raw), len(keyed), int((~raw.index.isin(keyed.index)).sum())
+    assert n_raw == n_keyed and unserved == 0
     if key == AREA:
-        assert raw.ag_c04b.isna().all()
-        assert raw.groupby(level='t').size().tolist() == [28, 16, 8, 7, 5]
+        with_unit, sizes = int(raw.ag_c04b.notna().sum()), raw.groupby(level='t').size().tolist()
+        assert with_unit == 0 and sizes == [28, 16, 8, 7, 5]
         estimates = raw.ag_c04a.astype('Float64') * 0.404686
         gps = raw.ag_c04c.astype('Float64') * 0.404686
         rows = keyed.reindex(raw.index)
-        pd.testing.assert_series_equal(rows.AreaSelfReported, estimates, check_names=False)
-        pd.testing.assert_series_equal(rows.Area, gps.fillna(estimates), check_names=False)
-        assert rows.AreaUnit.eq('acres').all()
+        wrong = (int(((rows.AreaSelfReported - estimates).abs() > 1e-9).sum()),
+                 int(((rows.Area - gps.fillna(estimates)).abs() > 1e-9).sum()),
+                 int((~rows.AreaUnit.eq('acres').fillna(False)).sum()))
+        blank = (int((rows.AreaSelfReported.isna() != estimates.isna()).sum()),
+                 int((rows.Area.isna() != gps.fillna(estimates).isna()).sum()))
+        assert wrong == (0, 0, 0) and blank == (0, 0)
     else:
         for wave, group in raw.groupby(level='t'):
             rows = keyed.reindex(group.index)
@@ -252,7 +268,8 @@ def test_exact_native_inputs_join_every_keyed_row(table, key):
             for column, names in [('farm_hrs', farm), ('SB_hrs', business),
                                   ('wage_hrs', ['hh_e11', 'hh_e10'])]:
                 total = group[names].astype('Float64').sum(axis=1, min_count=1)
-                pd.testing.assert_series_equal(rows[column], total, check_names=False)
+                differ = _differing(rows[column], total)
+                assert differ == 0, (wave, column)
 
 
 @pytest.mark.requires_s3
@@ -263,14 +280,15 @@ def test_only_people_with_no_payload_leave_the_served_table():
     served = ll.Country('Malawi').people_last7days()
     stored = get_dataframe(str(data_root() / 'Malawi' / 'var' / 'people_last7days.parquet'))
     empty = stored.isna().all(axis=1)
-    assert stored[empty].groupby(level='t').size().to_dict() == {
-        '2016-17': 1, '2019-20': 3, '2024-25': 2}
-    assert len(served) == len(stored) - empty.sum()
-    assert str(served.working_age.dtype) == 'boolean'
+    dropped = stored[empty].groupby(level='t').size().to_dict()
+    assert dropped == {'2016-17': 1, '2019-20': 3, '2024-25': 2}
+    n_served, n_kept = len(served), int((~empty).sum())
+    assert n_served == n_kept
+    dtype, unknown = str(served.working_age.dtype), int(served.working_age.isna().sum())
     # Everybody with a row has a known age since then: 674 had not, all with hours.
-    unknown = int(served.working_age.isna().sum())      # a count: no id in a failure
-    assert unknown == 0
-    hours = ['farm_hrs', 'SB_hrs', 'wage_hrs']
-    for column in hours:
-        pd.testing.assert_series_equal(stored[column].dropna().sort_values(ignore_index=True),
-                                       served[column].dropna().sort_values(ignore_index=True))
+    assert dtype == 'boolean' and unknown == 0
+    for column in ['farm_hrs', 'SB_hrs', 'wage_hrs']:
+        before, after = (f[column].dropna().sort_values(ignore_index=True)
+                         for f in (stored, served))
+        same = len(before) == len(after) and _differing(after, before) == 0
+        assert same, column

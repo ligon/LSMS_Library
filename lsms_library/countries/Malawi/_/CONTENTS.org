@@ -416,23 +416,36 @@ one is recorded.  Both visits' ages are whole years.
 | No Visit 1 age                                         |     121 |           934 |
 | ... of them with a Visit 2 age                         |     121 |           934 |
 | New to the household at Visit 2                        |     113 |           188 |
-| In a household with one combined visit                 |       7 |           658 |
-| Neither                                                |       1 |            88 |
+| In a household with one combined visit, by its cover   |       7 |           649 |
+| Neither                                                |       1 |            97 |
 | Flagged as a household member (=hhmember= 1)           |      74 |           847 |
 | Now counted in =household_characteristics=             |     106 |           920 |
 | Households that enter that table                       |       1 |           165 |
 
-A combined visit is =interview_status= 3 or 4.  Those households have a Visit 2 date and no
-Visit 1 date in 2016-17.  Of the 88 in the last column, 83 are marked "stayed" and 5 "left
-permanently"; nothing we found explains their blank.  This is read from labels and
-counts: we do not hold the 2016-17 panel's household form.
+A combined visit is =interview_status= 3 or 4 on the cover page (Module A).  Those households
+have a Visit 2 date and no Visit 1 date in 2016-17.  The roster file has an =interview_status=
+too, by person.  It says "combined" for 9 more people of 2016-17, in 7 households whose cover
+has two visits and two dates and whose other members mostly have a Visit 1 age.  They are
+among the 97.  Of the other 88, 83 are marked "stayed" and 5 "left permanently".  Nothing we
+found explains all of these blanks, but 58 of the 88 are listed after everybody in their
+household who has a Visit 1 age, as 187 of the 188 new people are.  That suggests, and does
+not prove, that many were added at Visit 2.  The printed form
+(=fourth_integrated_household_survey_2016_2017_household_questionnaire.pdf=, p. 5) asks panel
+households the age at both visits.
 
 *These ages refer to a later date than the others.*  For the people with both answers, the
 Visit 2 age is the same for 16,058 of 19,995 and one year more for 3,914 in 2013-14, and
 the same for 9,768 of 11,005 and one year more for 983 in 2016-17.  The other 23 and 254
-differ by something else.  The rows are not
-marked: the value is a survey answer, and Malawi's roster has no =Derivation= column.  To
-find them, read the two variables above.
+differ by something else.
+
+*The rows are not marked* (maintainer's ruling, 2026-12-23).  There is a real case for a mark.
+The repository's rules name "a value served under a name implying a different window" as one
+that fits a =Derivation= key: the function is then the identity, and the registry entry is
+the point.  So "nothing is computed" is no argument against it.  =Derivation= is already an
+optional roster column in the shared =data_info.yml=, and Uganda and Guinea-Bissau use it.
+On the other side, =docs/guide/derivations.md= keeps keys off reported answers, which these
+are, and a key would add the column to Malawi's roster in every round.  To find the rows,
+read the two variables above.
 
 *Who is not counted* in =household_characteristics=: 14 of the 934 were away for all 12
 months, and 15 of the 121 have no answer on months away (=hh_b07=), 8 of them flagged as
@@ -448,14 +461,14 @@ the age threshold", below).  2013-14 has its own marker there (=hh_e02=).
 2016-17), all of them among the 1,055, and for nobody else.  Visit 2 also asks months
 (=hh_b06_3b=).
 
-*Blank ages in the other waves* (left as they are; no other wave asks a Visit 2 age):
+*Blank ages in the other waves* (left as they are; no other wave releases a Visit 2 age):
 
 | Wave    | Blank | Note                                                                     |
 |---------+-------+--------------------------------------------------------------------------|
 | 2004-05 |   122 | 88 have an age in months only; 86 have a birth month and year            |
 | 2010-11 |     6 | no birth month or year either                                            |
 | 2016-17 |     1 | the cross-section, which asks the age once; no birth month or year       |
-| 2019-20 |     3 | panel people with a Visit 2 status; that form asks no Visit 2 age         |
+| 2019-20 |     3 | panel people with a Visit 2 status; the form asks a Visit 2 age, not released |
 | 2024-25 |     2 | see the 2026-11-25 entry                                                 |
 
 * 2026-11-26 -- Parse the five existing civil interview-date waves (GH #1045)
