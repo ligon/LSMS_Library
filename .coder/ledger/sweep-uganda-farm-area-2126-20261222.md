@@ -188,7 +188,102 @@ measured on the real frames with and without the key:
 | N5 wrong key name | 3 |
 | N6 keys the unanswered parcels | 1 |
 
-## Merge-tree (at `11c37c6f8`, all clean)
+## Round 3 (2026-12-23): review of PR #2308 at `6b4a4db51`
+
+Development `d33a665fb` merged first (`ef0bd468a`, no conflict). Code: `26a68d10c`.
+Where round 1 and round 2 give 892 / 1,029 households, 2,014 / 2,012 parcels or the
+reason `no_tracking_key`, this section replaces them.
+
+**Blank size answers (F1), reproduced from the raw files** (step `u26f1`). Blank
+size-change answers by what else the parcel records, over location, tenure, soil and
+topography:
+
+| | AGSEC2A | AGSEC2B | total |
+|---|---|---|---|
+| an area, and some of the four | 677 | 388 | 1,065 |
+| no area, some of the four | 259 | 42 | 301 |
+| no area, none of the four | 165 | 209 | 374 |
+
+- The 374 sit in 298 households, 373 of them parcels of panel households; 369 have
+  other answers. Soil quality (17) is blank on all of them too. 55 are in 46 carrying
+  households (15 / 40), which had 83 unchanged parcels and 45.94 ha.
+- Reading: probably held before, size answer missing. Inferred, because question 3.2
+  is not released. For: acquisition year 999 on all 165 in AGSEC2A, as on every parcel
+  with a size answer (32% of the other blanks); counted as held, 100 `count_differs`
+  households would match. Against: a 2015-16 parcel with the same roster and ID exists
+  for 200 of 350 (other blanks 44%, unchanged parcels 66%), for 16 of the carriers' 55,
+  and all 46 would exceed their 2015-16 count.
+- Gate `size_change_unanswered`, after `some_parcel_changed` and before
+  `count_differs`. A changed parcel refuses whatever the blank meant. The count gate
+  compares parcels held before, a number not known while one parcel's status is not.
+  The order moves nobody into or out of `carried`. 191 households: 145 from
+  `count_differs`, 46 from `carried`.
+- The 374 parcels are not keyed: their own status is inferred, and the second key says
+  "remained the same".
+
+**`no_tracking_key` (F2)** is now `no_gsec1_link`. All 37 households are absent from
+GSEC1; `t0_hhid` is blank on 0 of 3,176 rows. The parcel files' own `t0_hhid` names a
+2015-16 household with parcels for 30 of them, and with it 16 would carry, 11 differ in
+count, 7 have no 2015-16 parcels, 3 have a changed parcel. Not used: the design names
+GSEC1. `derivation_inputs` now returns both (`t0_hhid` as stored, `GSEC1_t0_hhid`).
+
+**The 2x ties (N5).** `u15_hh.py` tests `abs(log ratio) < log 2`, so an exact 2 counts
+as outside; one of the 37 ties fell inside by rounding.
+
+| | n | ties | ties outside | ties inside |
+|---|---|---|---|---|
+| carried total vs 2019-20 | 762 | 37 | 67.1% | 71.9% |
+| observed 2018-19 vs 2019-20 | 347 | 21 | 76.4% | 82.4% |
+| observed households, 2015-16 total vs 2019-20 | 255 | 16 | 58.8% | 65.1% |
+
+The 762 are the carriers whose blank-answer parcels all have an area, so none of the 46
+was among them and the figures do not move. The random pairing does (it is drawn from
+the carriers): 37% to 39%.
+
+**Smaller points.** N1: 615 of 846 carriers have the same roster-and-ID set in both
+waves; the owned / use-rights split differs in 149 (180.8 ha). N2: 25 of 38 carriers'
+AGSEC2A parcels with an acquisition year were acquired before 2015 (10.96 ha). N3: 3
+carriers have a new parcel with no area. N6: design kept; said in the PR body. N7:
+offered in the PR body.
+
+**Measured cold at `26a68d10c`.** Base frames valid: Uganda's hashes are the same at
+`48660b937`, `27ce8818b` and `d33a665fb`.
+
+| 2018-19 | base | round 2 | round 3 |
+|---|---|---|---|
+| `plot_features` rows | 5,799 | 6,691 | 6,645 |
+| `Farm-level` rows | 0 | 892 | 846 |
+| carried ha, 2015-16 parcels | | 1,280.96, 1,648 | 1,235.02, 1,565 |
+| `farm_size` households | 763 | 1,566 | 1,525 |
+| `farm_size` ha | 727.30 | 2,008.26 | 1,962.32 |
+| gain / raised / lowered | | 803 / 89 / 0 | 762 / 84 / 0 |
+| `nb_plots` households / plots | 2,664 / 5,799 | same | same |
+| second key, rows | | 2,012 | 2,095 |
+
+- Against round 2, 46 `Farm-level` rows go and 83 rows gain the second key, in the same
+  46 households. Nothing else in the frame moves.
+- 28 of 29 tables frame-equal to base; `yield_kg` (27,755), `fertilizer_rate` (506) and
+  the 11 / 0 Site Q parcels too.
+- 846 and 2,095 on cold, warm, fresh-process, one-wave and `Feature()` reads.
+- Hashes against `d33a665fb`: 30 of 575 table, 240 of 2,411 wave, all Uganda; 0 of 48;
+  0 of 38. Invariance 65/65, 325/325.
+- Tests: (253-file run in progress) over the 253 files.
+- Mutants: M1-M8 and N1-N6 again, and ten new ones. All 24 caught with the held tests
+  left out.
+
+| mutant | tests failing |
+|---|---|
+| P1 shared parent sought only among households with an unchanged parcel | 4 |
+| P2 / P3 count gate `<` / `>` | 4 / 4 |
+| P4 2015-16 estimate before GPS | 2 |
+| P5 no unanswered gate | 17 |
+| P6 an area does not show a parcel is new | 9 |
+| P7 every blank answer refuses | 17 |
+| P8 soil answer ignored | 1 |
+| P9 gate placed after the count | 1 |
+| P10 GSEC1's key shown from the parcel file | 1 |
+
+## Merge-tree (at `11c37c6f8`, round 2; repeated in round 3, see the end of that list)
 
 GitHub development `27ce8818b` (merged here; still its tip), agw-ehcvm-malawi
 `beb00a861`, crop-disposition-value `d7d874a7d`, agw-uganda-income-pointer
@@ -196,94 +291,122 @@ GitHub development `27ce8818b` (merged here; still its tip), agw-ehcvm-malawi
 crop-kg-step2 `1e1f7f3c0`, agw-small `27b9aad41`, person-keys-2295 `7a89b22d6`,
 tanzania-residence-2290 `19246c37d`.
 
+Round 3, 2026-12-23, against the head of every open PR on GitHub, all clean:
+development `d33a665fb` (merged here; still its tip), #2309 `505b67e9e`, #2307
+`85b40d72d`, #2306 `87f6e5a1d`, #2304 `27b9aad41`, #2287 `d7d874a7d`, #2247
+`97feb904e`, #2165 `bdb6268e6`.
+
 ## Residual for #2126 (draft)
 
 Suggested: narrow #2126 to this when the PR merges.
 
-> **Title:** Uganda 2018-19: 909 new or resized parcels, and 2,014 unchanged ones, still have no area
+> **Title:** Uganda 2018-19: 909 new, resized or unexplained parcels, and 2,097 unchanged ones, still have no area
 >
-> The carry (PR pending) serves the 2015-16 total for 892 households whose
-> parcels all "remained the same". Two groups are still without an area in
-> 2018-19 `plot_features`, so `farm_size` is still too low or missing for their
+> PR #2308 serves the 2015-16 total for 846 households whose parcels are all
+> accounted for by ones that "remained the same". Three groups still have no area
+> in 2018-19 `plot_features`, so `farm_size` is still too low or missing for their
 > households:
 >
-> 1. **New and resized parcels.** 909 of 2,149: new 675 of 1,740, increased 131
->    of 274, decreased 103 of 135. They sit in 644 households. The questionnaire asks these
->    parcels for a size, so the carry's reason does not apply to them. Not
->    yet checked: whether the release holds the size under another variable or
->    file, or whether the interview left it blank.
-> 2. **Unchanged parcels the carry does not reach.** 2,014 of 3,662, in 1,029
+> 1. **New and resized parcels.** 535 of 1,775, in 367 households: new 301 of
+>    1,366, increased 131 of 274, decreased 103 of 135. The questionnaire asks these
+>    parcels for a size, so the carry's reason does not apply to them. Not yet
+>    checked: whether the release holds the size under another variable or file, or
+>    whether the interview left it blank.
+> 2. **Parcels with an unexplained blank size answer.** 374, in 298 households. The
+>    size-change answer is blank, and there is no area and none of the answers asked
+>    only of new parcels (location, tenure, soil, topography). They are probably
+>    parcels held before whose answer is missing, so no size would have been
+>    recorded. That is an inference: question 3.2 ("still own this parcel? / new
+>    parcel") is not in the release.
+> 3. **Unchanged parcels the carry does not reach.** 2,097 of 3,662, in 1,075
 >    households. By the first condition each household fails: parcel count differs
->    from 2015-16 739, no 2015-16 parcels 134, a parcel changed size 115, no
->    tracking key 37, shared 2015-16 household 3, a 2015-16 parcel without an
->    area 1. The ruling leaves these NA.
+>    from 2015-16 594, a parcel of group 2 191, no 2015-16 parcels 134, a parcel
+>    changed size 115, not in `GSEC1` 37, shared 2015-16 household 3, a 2015-16
+>    parcel without an area 1. The ruling leaves these NA.
 >
-> A household can be in both groups. Counted on the built 2018-19 wave table, 2026-12-22.
+> A household can be in more than one group; 1,390 are in at least one. Counted
+> 2026-12-23 at `26a68d10c`.
 >
-> To do: look for the 909 sizes in the release and the questionnaire; if they
-> are not there, record that and close.
+> To do: look for the 535 sizes in the release and the questionnaire. Ask the World
+> Bank or UBOS for question 3.2 and the preloaded sizes, which would settle groups 2
+> and 3. If neither exists, record that and close.
 
 ## Draft PR body
 
 Title: Uganda 2018-19: carry an unchanged household's 2015-16 farm area (#2126)
 
-Addresses #2126 (the 909 new or resized parcels without an area, and the unchanged parcels the carry does not reach, remain; residual drafted)
+Addresses #2126 (909 parcels with no area for other reasons, and the unchanged parcels the carry does not reach, remain; residual drafted)
 
-In 2018-19, UNPS asked whether each parcel's size had changed and, where it had not, carried the 2015-16 size forward on the form without releasing it. Those 3,662 parcels are served with `Area` NA, so `farm_size` misses them. As ruled on 2026-12-20, a household whose parcels all stayed the same now gets its 2015-16 total area on one `plot_features` row, `plot_id='Farm-level'`. The unchanged parcels of every other household stay NA, and are now marked and counted.
+In 2018-19, UNPS asked whether each parcel's size had changed and, where it had not, carried the 2015-16 size forward on the form without releasing it. Those 3,662 parcels are served with `Area` NA, so `farm_size` misses them. As ruled on 2026-12-20, a household whose 2015-16 parcels are all accounted for by unchanged ones now gets its 2015-16 total area on one `plot_features` row, `plot_id='Farm-level'`. The unchanged parcels of every other household stay NA, and are now marked and counted.
 
 **What a user sees**
 
 | Uganda 2018-19 | before | after |
 |---|---|---|
-| `plot_features` rows | 5,799 | 6,691 (892 `Farm-level`) |
-| households with a `farm_size` | 763 | 1,566 |
-| total `farm_size` | 727.3 ha | 2,008.3 ha |
+| `plot_features` rows | 5,799 | 6,645 (846 `Farm-level`) |
+| households with a `farm_size` | 763 | 1,525 |
+| total `farm_size` | 727.3 ha | 1,962.3 ha |
 | plots counted by `nb_plots` | 5,799 | 5,799 |
 
-- 803 households gain a farm size, and 89 that had one from new parcels get a larger one.
-- The unchanged parcels keep their own rows with `Area` NA, so nothing is counted twice.
+- 762 households gain a farm size, and 84 that had one from new parcels get a larger one.
+- The unchanged parcels keep their own rows with `Area` NA, so the carried total is not counted twice.
+- A `Farm-level` row is a household total. A mean of `Area` over all 2018-19 rows now mixes totals with parcels (0.94 ha against 0.59 without them).
 - `Derivation` has two new keys, both counted in `attrs['derivations']` on every read and through `Feature()`:
 
 | key (`Uganda::plot_features::...`) | rows | `Area` | `derivation_inputs(key)` returns |
 |---|---|---|---|
-| `unchanged-household-carry` | 892 | the carried total | the 1,648 parcels of 2015-16 behind it |
-| `unchanged-parcel-area-not-carried` | 2,012 | NA | the 2,014 parcels, each with the reason its household was refused |
+| `unchanged-household-carry` | 846 | the carried total | the 1,565 parcels of 2015-16 behind it |
+| `unchanged-parcel-area-not-carried` | 2,095 | NA | the 2,097 parcels, each with the reason its household was refused |
 
-- The second key marks a missing value, not a constructed one: the form carried the size forward, the release omits it, and the household could not be linked safely. `Nigeria::plot_features::gps-floor-withheld` is used the same way.
-- **The name `unchanged-parcel-area-not-carried` was not ruled and can be changed in review.** The ruling asks only that these parcels be counted in a warning and `attrs`.
-- The key is on 2,012 rows rather than 2,014. Two parcels of one household have no answer in any column. The library already drops such empty rows on read; a key would bring them back and add two plots to `nb_plots`.
+- The second key marks a missing value, not a constructed one, as `Nigeria::plot_features::gps-floor-withheld` does. It is on 2,095 rows rather than 2,097 because two parcels of one household have no answer in any column. The library already drops such empty rows; a key would bring them back and add two plots to `nb_plots`.
 - `nb_plots` and Site Q skip `Farm-level` rows of `plot_features` in every country. Only Uganda has any. `nb_plots` reports the number skipped in `attrs['farm_level_excluded']`.
 
-**Which households.** 1,921 have an unchanged parcel, and 892 carry an area. All of these must hold:
+**Which households.** 1,921 have an unchanged parcel, and 846 carry an area. All of these must hold:
 - `GSEC1.t0_hhid` names a 2015-16 household with parcels, and no other 2018-19 household names the same one.
-- Every parcel held in 2015-16 is unchanged, and their number equals the 2015-16 count.
-- Every 2015-16 parcel has an area.
-- No unchanged parcel has an area of its own in 2018-19. This last condition is not in the ruling; it prevents double counting and refuses no household today.
+- No parcel grew or shrank, and none has an unexplained blank size answer (next section).
+- The number of unchanged parcels equals the 2015-16 count, and every 2015-16 parcel has an area.
+- No unchanged parcel has an area of its own in 2018-19. This condition is not in the ruling; it prevents double counting and refuses no household today.
 
-The other 1,029 households, by the first condition each fails:
+The other 1,075 households, by the first condition each fails:
 
 | reason | parcels | households |
 |---|---|---|
-| parcel count differs from 2015-16 | 1,575 | 739 |
-| no 2015-16 parcels | 187 | 134 |
-| a parcel changed size | 185 | 115 |
-| no tracking key | 60 | 37 |
-| shared 2015-16 household | 5 | 3 |
-| a 2015-16 parcel without an area | 2 | 1 |
+| `count_differs`: parcel count differs from 2015-16 | 1,283 | 594 |
+| `size_change_unanswered`: an unexplained blank size answer | 375 | 191 |
+| `parent_has_no_parcels`: no 2015-16 parcels | 187 | 134 |
+| `some_parcel_changed`: a parcel changed size | 185 | 115 |
+| `no_gsec1_link`: the household is not in `GSEC1` | 60 | 37 |
+| `parent_shared`: shared 2015-16 household | 5 | 3 |
+| `parent_parcel_without_area`: a 2015-16 parcel without an area | 2 | 1 |
 
-Against the household's 2019-20 farm size, the carried total is within 2x for 67% of 762 households; for two observations one year apart that figure is 76% (measured 2026-12-20, not repeated here).
+**Blank size answers (changed after review).** The first version read every blank size answer as a new parcel. Of the 1,740 blanks, 1,366 have an area or an answer the form asks only of new parcels (location, tenure, soil, topography). The other 374 have none of these.
+- They look like parcels held before whose size answer is missing. **That is inferred, not recorded**: the form's own question ("still own this parcel? / new parcel") is not in the release.
+- For it: the 165 of them in `AGSEC2A` all have acquisition year 999, as does every parcel with a size answer, against 32% of the other blanks. Against it: only 200 of the 350 whose household has 2015-16 parcels share a roster and ID with one of them.
+- The ruling carries an area only where the parcel set is fully accounted for, so a household with such a parcel is refused. This removes 46 households and 45.9 ha from the first version (892 to 846). The other 145 households with this reason were already refused, under `count_differs`.
+- The check comes before the count, because the number of parcels held before is not known while one parcel's status is not. The order changes only the reason given, never who carries.
 
-**Merge with development.** `nb_plots` had changed on both sides. It now drops `Farm-level` rows and then counts distinct plots, as #2097 has it. The resolution is alone in `0253925ec`; the later merge of `27ce8818b` had no conflict.
+**How good the carried total is**
+- Against the household's 2019-20 farm size, it is within 2x for 67% of 762 households, against 76% of 347 for two observations one year apart. Many ratios are exactly 2 and count as outside; counted as inside, the figures are 72% and 82%. The new check does not move them: the 46 households had an incomplete total and were never among the 762.
+- Equal counts do not prove the same parcels. In 149 of the 846 households (180.8 ha) the split between owned and use-rights parcels differs between the two waves.
+- Some "new" parcels are old: 25 in these households (11.0 ha) give an acquisition year before 2015. If one was on the 2015-16 roster, its area is counted twice. The release cannot settle it.
 
-**Checked** in private data roots. The Uganda base frames were built at development `48660b937`; every Uganda hash is the same at `27ce8818b`, the development merged here.
+**For the maintainer, if you want something different**
+- **Warning.** The parcel counts are in `attrs['derivations']` on every read. The full warning, with the household counts by reason, appears only when the 2018-19 table is built; a normal `Country` or `Feature()` call does not show it. If the ruling meant a warning on every read, say so and it can be added.
+- **Key name.** `unchanged-parcel-area-not-carried` was not ruled and can be changed in review. `unchanged-parcel-area-not-released` would name the cause instead.
+- **The 37 households not in `GSEC1`.** The parcel files carry a 2015-16 key of their own for all 37, and 16 of the households would then pass every check. The design reads the link from `GSEC1`, so they are refused.
+
+**Merge with development.** `nb_plots` had changed on both sides. It now drops `Farm-level` rows and then counts distinct plots, as #2097 has it. That resolution is alone in `0253925ec`; the later merges, up to `d33a665fb`, had no conflict.
+
+**Checked** in private data roots, at `26a68d10c`. The Uganda base frames were built at development `48660b937`; every Uganda hash is the same at `d33a665fb`, the development merged here.
 - Uganda, cold: 28 of 29 tables are frame-equal. In `plot_features` every existing row is unchanged except for `Derivation`.
-- The second key changes no consumer: `farm_size`, `nb_plots`, `yield_kg`, `fertilizer_rate` and Site Q give the same results with and without it. The purchase-gap donor and suspect-lot rules read `food_acquired` keys only.
-- The other 22 countries with `plot_features`: the frame, `farm_size`, `nb_plots`, Site Q reports and warnings are equal (measured at `0bea19d62`; the shared code has not changed since).
+- `yield_kg`, `fertilizer_rate` and Site Q give the same results as before, and the second key changes no consumer.
+- A cold read, a warm read, a one-wave read and `Feature()` all report 846 and 2,095.
+- The other 22 countries with `plot_features`: frame, `farm_size`, `nb_plots`, Site Q reports and warnings are equal. This was measured at `0bea19d62`; this branch has not changed the shared code since.
 - `test_uganda_invariance`: 65 of 65 entries compared, all match.
-- Tests: 7,826 passed, 25 skipped, 0 failed over 253 files at `4ef4a2512` (this branch's, the derivations and invariance tests, every Uganda file, and all that touch `plot_features`); the later commit changes documentation only. The full 347-file suite last ran at `0bea19d62`: 11,607 passed, 0 failed.
-- Fourteen mutants, each caught.
+- Tests: (253-file run in progress) over 253 files (this branch's, the derivations and invariance tests, every Uganda file, and all that touch `plot_features`). The full 347-file suite last ran at `0bea19d62`: 11,607 passed, 0 failed.
+- 24 mutants, each caught by a test that needs no survey data.
 
-**Cache.** Every Uganda table rebuilds once (30 of 575 table hashes, 240 of 2,411 wave hashes). No other country's does. Ethiopia and GhanaLSS were checked in particular, because their scripts import `transformations.py`: they do not move.
+**Cache.** Every Uganda table rebuilds once (30 of 575 table hashes, 240 of 2,411 wave hashes). No other country's does.
 
 Record: `.coder/ledger/sweep-uganda-farm-area-2126-20261222.md`; design in `.coder/ledger/sweep-uganda-u15-20261220.md`.
 
