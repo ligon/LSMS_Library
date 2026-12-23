@@ -76,7 +76,8 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
 
 ## §7 Measurements
 
-On this branch with development `aa96ade8b` merged, n0022, cold private roots, 2026-12-23.
+On this branch with development `aa96ade8b` merged, code at `669c37283` (after the review of
+`8299f4066`), n0022, private roots built by these commits' code, 2026-12-23.
 
 | | 2018-19 | 2021-22 |
 |---|---|---|
@@ -87,15 +88,20 @@ On this branch with development `aa96ade8b` merged, n0022, cold private roots, 2
 | cut or unthreshed | 1,440 | 454 |
 
 - The raw files, recounted without the module's reader, give the same count for every reason
-  that needs no conversion and the same less / equal / more for the one-unit comparisons.
+  that needs no conversion and the same less / equal / more for the one-unit comparisons.  One
+  difference: 2018-19 has two section 11 lines with no crop code and nothing reported, which
+  no table serves (83 use-only household-crops in the file, 81 here).
 - #2313 moves only 2021-22 with the table (759 had no common unit before).
-- Against development: 13 of 13 frames equal with `attrs` and warnings (Mali, Burkina Faso,
-  Ethiopia; both arms cold); hashes 0 of 575 / 2,411 / 48 / 38.  A no-op statement in
-  `harvest_kg_factors` moves 26 / 130 / 0 / 1, all Ethiopia's.
-- Tests: 167 pass (this branch's, `test_gh2015`, build-hash, API discoverability).  31 of 31
-  mutants fail a test.
-- Merged in a scratch clone with `sweep/crop-valuation-checks-20261223` (`d0639a35d`, PR #2332):
-  225 tests pass, and the report's counts are the same.
+- Against development: 14 of 14 frames equal, with `attrs` and warnings (Mali, Burkina Faso,
+  Ethiopia), except that a call passed a table gains `table_digest` in its `attrs`; hashes
+  0 of 575 / 2,411 / 48 / 38.  At `8299f4066` a no-op statement in `harvest_kg_factors` moved
+  26 / 130 / 0 / 1, all Ethiopia's.
+- Tests: 118 pass on served data (this branch's and `test_gh2015`).  47 of 47 mutants fail a
+  test, 17 of them for the rules added after the review.
+- Merged in a scratch clone with `sweep/crop-valuation-checks-20261223` (`061be145c`, PR #2332):
+  206 tests pass.  On real data a frame valued with `holdout=` ids is refused without naming
+  one, an empty `holdout=` gives the frame it gives without, and `gross_output_check` (Country
+  and Feature frames) serves no Ethiopia summary and says why in `attrs`.
 - Not verified: the converted comparisons were not recounted outside the module; the 2018-19
   questionnaire was read from labels and earlier `CONTENTS.org` quotes, not from the PDF.
 
@@ -157,7 +163,7 @@ Of the household-crops with nothing harvested, 184 and 147 still record a use ab
 
 ### Choices to confirm
 
-1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,904 and 2,839 in the two waves, with the table), picked (1,771 and 2,062), "other" (639 and 209), mixed (64 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms.
+1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,904 and 2,839 in the two waves, with the table), picked (1,771 and 2,062), "other" (639 and 209), mixed (64 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms. 337 and 365 of the compared household-crops also have a field where nothing was harvested.
 2. **All recorded uses are summed, not only those with a price.** The issue said "valued uses". Each row also says whether its uses are fully, partly or not valued. The alternative is to sum only valued uses.
 3. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
 4. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
@@ -182,10 +188,10 @@ Pass the whole valued frame, not some of its households: the weights inferred fr
 
 ### Checks
 
-- **Nothing served changes.** The default and valued results for Mali, Burkina Faso and Ethiopia, and `gross_output_check` for Mali and Burkina Faso, are identical to development's (`aa96ade8b`).
+- **Nothing served changes.** The default and valued results for Mali, Burkina Faso and Ethiopia, and `gross_output_check` for Mali and Burkina Faso, are identical to development's (`aa96ade8b`). A call that passes a factor table gains the table's digest in `attrs`.
 - **Caches:** 0 of 575 tables and 0 of 2,411 wave tables move. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
-- **Counts:** recounted from the raw files without this code. Every reason that needs no conversion agrees, and so do the comparisons made in one unit. The converted ones were not checked that way.
-- **Tests:** 167 pass, served data included. All 31 deliberate breakages are caught.
-- **With #2332:** the two branches merge without conflict in either order, and 225 tests pass on the combination with the same counts.
+- **Counts:** recounted from the raw files without this code. Every reason that needs no conversion agrees, and so do the comparisons made in one unit. The exception is two 2018-19 lines with no crop code and nothing reported, which no table serves. The converted comparisons were not checked that way.
+- **Tests:** 118 pass, served data included. All 47 deliberate breakages are caught.
+- **With #2332:** the branches merge without conflict and 206 tests pass on the two together. There, a real frame valued with `holdout=` is refused, and an empty `holdout=` changes nothing. #2332 should land first.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
