@@ -84,4 +84,4 @@ None that blocks.  Left out: the sold kg factor (Q7d) of Uganda 2011-12 and
   0 of 38 framework-import hashes; the same with a no-op inside `_partition`.
   Positive control (a no-op in `food_kg_factors`): 78 of 575 table, 524 of 2,411 wave and 3 of 38
   framework-import hashes move (Ethiopia, GhanaLSS, Uganda).
-- Mutants: 23 of 23 caught.
+- Mutants: 23 of 23 caught, and 9 of 9 edits to the two declaration files.

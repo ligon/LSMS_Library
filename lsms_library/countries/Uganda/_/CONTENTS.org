@@ -7590,6 +7590,7 @@ own slot's harvest without either answer being wrong:
   PART page (GH #647).
 Other waves are not declared.  Their =production_obs= are =row:dvc:= /
 =reported:N= / =slot:N=, and GH #2144 measured 2019-20 only.
+(/2026-12-23:/ 2015-16 is now declared too, for GH #2146; see the next entry.)
 
 * 2026-12-23 -- Comparable sets: purchase above use, and 2015-16 sales (GH #2123, GH #2146)
 

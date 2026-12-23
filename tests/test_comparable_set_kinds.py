@@ -296,6 +296,20 @@ def test_the_shipped_declarations():
     # A fertilizer purchase is asked in kg; only the pesticide question names the use unit.
     assert {s.units for s in uganda if "Organic Fertilizer" in s.crops} == {("Kg",)}
     assert not [s for s in uganda for c in s.crops if c in ("Seed", "Other Pesticide")]
+    # GH #2123 counts pesticide types 1 to 6; no 2009-10 record has the last.
+    types = {"Insecticide", "Miticide/Acaricide", "Fungicide", "Growth Regulator",
+             "Nematicide/Molluscicide", "Rodenticide"}
+    for w in waves:
+        (pest,) = [s for s in uganda if w in s.waves and "Fungicide" in s.crops]
+        assert set(pest.crops) == (types - {"Rodenticide"} if w == "2009-10" else types)
+        assert set(pest.units) == {"Kg", "Litre"} and pest.require_value
+    # GH #2146.  Code 99 has no label in 2015-16 and one in 2019-20.
+    sales = {s.waves: s for s in CS.comparable_sets("Uganda", "sale-above-harvest")}
+    assert set(sales) == {("2015-16",), ("2019-20",)}
+    assert sales[("2015-16",)].exclude_conditions == ("other_condition",)
+    assert not sales[("2019-20",)].exclude_conditions
+    assert all(s.exclude_units == ("Others specify",) and s.require_value
+               for s in sales.values())
     (nigeria,) = CS.comparable_sets("Nigeria", VALUE)
     assert set(nigeria.waves) == {"2011Q1", "2013Q1"}
 
