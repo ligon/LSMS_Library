@@ -90,7 +90,7 @@ All builds cold, in private data roots, on one compute node.
 | households | `a370d043c` | 5,262 / 4,954 / 6,770 / 4,959, all in `sample()` and the roster, 8 lines each, `v` never missing. 25 / 27 / 124 / 40 `sample()` households have no line: the agriculture-only ones |
 | every other Ethiopia table, against `aa96ade8b` | `378874c23` | 25 tables and `food_expenditures(basis='total')` frame-equal, attrs aside |
 | hashes, whole corpus, against `aa96ade8b` | `11219a5ee` | Ethiopia only: its 26 existing tables and 130 wave tables. 0 of 48 build fingerprints. `food_away` is new |
-| 110 test files (Ethiopia, schema, docs, missing codes, crop valuation) and the new one | `378874c23` | 2,981 passed, 11 skipped |
+| 110 test files (Ethiopia, schema, docs, missing codes, crop valuation), the new one included | `378874c23` | 2,981 passed, 11 skipped |
 | ten schema, docs, missing-code and derivation files, the new one included | `11219a5ee` | 581 passed, 3 skipped |
 | mutants of the hook, the wave blocks and the schema | `a370d043c` | 12 of 12 killed |
 
