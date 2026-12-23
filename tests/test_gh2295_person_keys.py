@@ -46,8 +46,9 @@ def _formatter(path):
 
 def _pid_source(country, wave, table):
     """(source columns, formatter) the framework resolves for a YAML table's pid."""
-    built = Country(country, preload_panel_ids=False)[wave].column_mapping(table)
-    (mapping,) = [m for f, m in built.items() if isinstance(m, dict) and 'idxvars' in m]
+    source = Country(country, preload_panel_ids=False)[wave]
+    built = source.column_mapping(table, source.resources[table])
+    (mapping,) = [m for m in built.values() if isinstance(m, dict) and 'idxvars' in m]
     return mapping['idxvars']['pid']
 
 
