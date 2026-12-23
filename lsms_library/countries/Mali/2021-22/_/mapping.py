@@ -491,3 +491,125 @@ def farm_participation(df):
     out, counts = _fp.build(_FP_WAVE, cover.loc[done, 'i'], screens, questions)
     _fp.check_spine(_FP_WAVE, counts, int((~done).sum()), _fp.load_spine(country))
     return out
+
+
+# --- market_prices (GH #2297, ruling @ligon 2026-12-23) ---------------------------
+# ehcvm_prix_mli2021: one row per price recorded at a sales point.  Every row is
+# served as its own observation.
+
+#: The file's columns, and the only ones served.  Another country's file of this name
+#: carries an interviewer column, so the hook refuses a file with any other column; the
+#: error counts such columns and does not name them.
+PRIX_COLUMNS = ('region', 'milieu', 'annee', 'mois', 'semaine', 'produitID', 'variete',
+                'releve', 'poids', 'unite', 'prix', 'typeprix')
+
+#: Product codes 1-165 are section 7B's (s07bq01), but the two files' labels differ on
+#: these.  Code -> the s07b spelling, which harmonize_food keys on.
+PRIX_FOOD_SPELLINGS = {
+    13: 'Semoule de mais',
+    43: 'Machoiron',
+    64: "Huile d'arachide raffinée",
+    106: "Autres légumes en feuilles (Feuille d'oseille, feuille de manioc, "
+         "feuille de citrouille (Djéboulou))",
+    107: 'Autre légumes frais n.d.a',
+    109: 'Petits pois',
+    118: "Pâte d'arachide",
+    136: 'Miel',
+    139: 'Sel',
+    148: 'Vinaigre de citron',
+    151: 'Poivre',
+    153: 'Noix de cola',
+    154: 'Autres produits alimentaires (Gari, Tamarin)',
+    155: 'Café en poudre',
+    156: 'Café soluble',
+    157: 'Thé',
+}
+#: Foods section 7B does not list.  They keep the price file's label.
+PRIX_FOOD_UNMATCHED = {47, 48, 49, 143}
+#: The last food code; every code from 201 is a non-food good, a service or a rent.
+PRIX_LAST_FOOD = 165
+
+#: Unit codes 100+ are s07bq03b's.  Code -> the s07b spelling, which the `u` table keys on
+#: (it folds `Avec os au Kg` and `Sans os au Kg` to `Kg` on read, as for food_acquired;
+#: SourceUnit keeps them apart).  Codes below 100 are the price file's own list.
+PRIX_UNIT_SPELLINGS = {100: 'kg', 101: 'litre', 103: 'Avec os au Kg', 107: 'boite',
+                       113: 'bouteille', 129: 'Paquet', 139: 'sachet industriel',
+                       140: 'Sans os au Kg', 141: 'Sans os au tas', 147: 'unité'}
+PRIX_SOURCES = {1: 'IHPC', 2: 'EHCVM'}
+
+
+class MarketPriceError(Exception):
+    """ehcvm_prix is not the file this wiring was written for (never a failed build)."""
+
+
+def market_price_observations(lab, num, fingerprint, foods, t='2021-22'):
+    """The price file, labelled (*lab*) and coded (*num*), as market_prices rows.
+
+    *foods* maps a harmonize_food `Code` to its Preferred Label.  One row out per row in,
+    in file order; `price_obs` is that order (zero-based) in the fingerprinted source."""
+    for frame in (lab, num):
+        if set(frame.columns) != set(PRIX_COLUMNS):
+            raise MarketPriceError(
+                f'Mali 2021-22 market_prices: expected {len(PRIX_COLUMNS)} columns, found '
+                f'{len(frame.columns)}; missing {sorted(set(PRIX_COLUMNS) - set(frame.columns))}. '
+                'Check what was added (a person\'s name is never served) before wiring it.')
+    if len(lab) != len(num):
+        raise MarketPriceError('Mali 2021-22 market_prices: labelled and coded reads differ in length')
+
+    def code(column):
+        out = pd.to_numeric(num[column], errors='coerce').astype('Int64').reset_index(drop=True)
+        if out.isna().any() and column != 'typeprix':
+            raise MarketPriceError(f'Mali 2021-22 market_prices: {column} is blank on '
+                                   f'{int(out.isna().sum())} rows')
+        return out
+
+    def label(column):
+        return lab[column].astype('string').str.strip().reset_index(drop=True)
+
+    product, unit = code('produitID'), code('unite')
+    native, native_unit = label('produitID'), label('unite')
+    food = product <= PRIX_LAST_FOOD
+    key = product.map(PRIX_FOOD_SPELLINGS).astype('string').fillna(native)
+    j = key.map(foods).astype('string').where(food)
+    lost = sorted(set(product[food & j.isna()]) - PRIX_FOOD_UNMATCHED)
+    if lost:
+        raise MarketPriceError(f'Mali 2021-22 market_prices: food product codes {lost} have no '
+                               'harmonize_food label')
+    milieu = label('milieu').map({'Urbain': 'Urban', 'Rural': 'Rural'})
+    source = code('typeprix')
+    if milieu.isna().any() or not set(source.dropna()) <= set(PRIX_SOURCES):
+        raise MarketPriceError('Mali 2021-22 market_prices: unknown milieu or price source')
+    out = pd.DataFrame({
+        't': t,
+        'Region': label('region'),
+        'Rural': milieu.astype('string'),
+        'j': j.fillna(native),
+        'u': unit.map(PRIX_UNIT_SPELLINGS).astype('string').fillna(native_unit),
+        'price_obs': [f'row:{fingerprint}:{n}' for n in range(len(num))],
+        'Price': pd.to_numeric(num['prix'], errors='coerce').astype(float).to_numpy(),
+        'Quantity': pd.to_numeric(num['poids'], errors='coerce').astype(float).to_numpy(),
+        'Year': code('annee'), 'Month': code('mois'), 'Week': code('semaine'),
+        'Reading': code('releve'),
+        'Variety': code('variete').astype('string'),
+        'PriceSource': source.map(PRIX_SOURCES).astype('string'),
+        'Description': native,
+        'SourceProductCode': product.astype('string'),
+        'SourceUnit': native_unit,
+        'SourceUnitCode': unit.astype('string'),
+    })
+    return out.set_index(['t', 'Region', 'Rural', 'j', 'u', 'price_obs'])
+
+
+def market_prices(df):
+    """Every row of ehcvm_prix; *df* (the YAML read) only checks that the hook read
+    the file the YAML declares."""
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Mali'
+    path = root / '2021-22' / 'Data' / 'ehcvm_prix_mli2021.dta'
+    lab = tools.get_dataframe(str(path), convert_categoricals=True)
+    num = tools.get_dataframe(str(path), convert_categoricals=False)
+    if len(num) != len(df):
+        raise MarketPriceError(f'Mali 2021-22 market_prices: read {len(num)} rows, YAML {len(df)}')
+    foods = tools.df_from_orgfile(str(root / '_' / 'categorical_mapping.org'), name='harmonize_food')
+    foods = foods.dropna(subset=['Code', 'Preferred Label']).set_index('Code')['Preferred Label']
+    return market_price_observations(lab, num, tools.source_fingerprint(path), foods.to_dict())
