@@ -298,6 +298,23 @@ decisions:
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta
+    variable: as02cq05a
+    codes: [998]
+    meaning: unknown
+    tier: B
+    when: {variable: hid, equals: 15312}
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (C/K): decode as02cq05a = 998 as unknown, keyed on the household (hid 15312).  It reads as a code (an implausible value with no peer near it, on a line of codes); the 2026-12-21 note that left it to tier C is superseded"
+      - kind: impossible
+        locator: "hid 15312, manure in donkey carts (as02cq05b = 10): 998 carts, 3.3 times the peers' maximum (manure in donkey carts, n = 212, p10 3, p50 10, p90 50, max 300); the field's next value is 900 (gap 98).  The same line's other answers are codes: purchased as02cq07 = 9 (manquant), purchased quantity as02cq08a = 999 (decoded) and amount 999999"
+      - kind: questionnaire
+        locator: "Niger/2011-12/Documentation/ECVMA_Quest_AGR_P1_V10_eng.pdf p.20, 2C.5a 'Can you remember the amount of the input used during the 2011/12 rainy season?': no code is printed; the instrument's don't-know codes end in 98 (9998 on pp.8 and 12, 9999998 on p.7)"
+      - kind: mass-point
+        locator: "998 occurs once in the field.  The when: confines the decode to that household, as the ruling directs: grappe 153's neighbours hid 15311 and 15313 report 98 carts each, inside the peers' range, and are served.  hid carries no value labels, so the companion reads as a number on both of the wave's reads"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (C/K, 2026-12-22)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta
     variable: as02cq08a
     codes: [999]
     meaning: missing

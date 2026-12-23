@@ -6306,6 +6306,7 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
 | source file | variable | code | served as | wave | cells |
 |-
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq05a= | 999 | =plot_inputs.Quantity= | 2011-12 | 35 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq05a= | 998 when =hid= = 15312, as unknown (C/K, 2026-12-22) | =plot_inputs.Quantity= | 2011-12 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq08a= | 999 | =plot_inputs.Quantity_purchased= | 2011-12 | 19 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ05A= | 999 | =plot_inputs.Quantity= | 2014-15 | 8 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ08A= | 999 | =plot_inputs.Quantity_purchased= | 2014-15 | 2 |
@@ -6440,4 +6441,12 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   per household, next value 31), the line is household 6201's only Section 3B
   line, and the instrument prints 98 as a code elsewhere (AGR P1 pp.6, 12),
   which this household's Section 1 parcels carry.  The served line keeps its
-  other columns, with =as03bq05= NA, and the maximum becomes 31.]
+  other columns, with =as03bq05= NA, and the maximum becomes 31.
+  =as02cq05a= 998 is decoded as =unknown=, keyed on =hid= = 15312: 998 donkey
+  carts of manure is 3.3 times the item's largest peer (n = 212, max 300),
+  every other answer on the line is a code (purchased 9 =manquant=, purchased
+  quantity 999, amount 999999), and the instrument's don't-know codes end in
+  98.  The household key confines it, so grappe 153's two 98-cart neighbours
+  (15311, 15313), inside the peers' range, stay served.  The line has no
+  served value left and leaves =plot_inputs=, whose 2011-12 maximum becomes
+  900.]

@@ -31,3 +31,13 @@ def test_cultivation_records_sub_parcel_98_is_missing():
     assert col.max() == 31
     line = pd.to_numeric(df['hid'], errors='coerce').eq(6201)
     assert int(line.sum()) == 1 and col[line].isna().all()
+
+
+@pytest.mark.requires_s3
+def test_plot_inputs_998_carts_leave():
+    """as02cq05a = 998 (hid 15312's manure): its line has no served value
+    left and leaves the table; the 2011-12 Quantity maximum becomes 900."""
+    df = _served('plot_inputs').reset_index()
+    q = pd.to_numeric(df['Quantity'], errors='coerce')
+    assert not q.isin([998, 999]).any()
+    assert q.max() == 900

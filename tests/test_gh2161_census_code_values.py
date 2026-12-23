@@ -158,6 +158,7 @@ MANIFEST = [
     ('Nigeria', _NG_W3_ASSETS, 's5q3', {99: 6}),
 ]
 
+_AS2C_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta'
 _COMS_P1 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta'
 _COMS_P2 = '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta'
 _COMS_14 = '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta'
@@ -181,7 +182,16 @@ CONDITIONAL = [
     ('Nigeria', _NG_W1_ASSETS, 's5q3', 98, 's5q2', 98),
     ('Nigeria', _NG_W2_ASSETS, 's5q3', 98, 's5q2', 98),
     ('Nigeria', _NG_W3_ASSETS, 's5q3', 98, 's5q2', 98),
+    # C/K, 2026-12-22: one household's 998 donkey carts of manure, as unknown.
+    ('Niger', _AS2C_P1, 'as02cq05a', 998, 'hid', 15312),
 ]
+
+#: Decisions of the C/K ruling (2026-12-22) whose meaning is ``unknown``:
+#: the instrument's own 98-ending codes mean don't know.  Every other #2161
+#: decision is ``missing``.  (country, file, variable, code)
+UNKNOWN_MEANING = {
+    ('Niger', _AS2C_P1, 'as02cq05a', 998),
+}
 
 # 999 readings served as recorded (item 10): (file, variable, held cells at
 # 999, of which served as 999 on the decoded read).
@@ -247,7 +257,9 @@ def test_the_shipped_decisions_are_the_manifest():
 
 def test_each_decision_is_tier_b_missing_and_names_the_ruling():
     for country, d in _ruled():
-        assert d.tier == 'B' and set(d.meanings) == {'missing'}, (country, d.variable)
+        unknown = {(country, d.file, d.variable, c) for c in d.codes} <= UNKNOWN_MEANING
+        want = {'unknown'} if unknown else {'missing'}
+        assert d.tier == 'B' and set(d.meanings) == want, (country, d.variable)
         assert any(e['kind'] == 'issue' and ('maintainer ruling 2026-12-21' in e['locator']
                                              or 'maintainer ruling 2026-12-22' in e['locator'])
                    for e in d.evidence), (country, d.variable)
@@ -508,6 +520,39 @@ SERVED_AS_RECORDED = [
     ('Uganda', '2019-20/Data/HH/gsec15b.dta', 'CEB07', 999, 1),
     ('Nigeria', '2010-11/Data/sect82_plantingw1.csv', 's8q4', 999, 1),
 ]
+
+
+def test_niger_input_998_is_decoded_for_hid_15312_only():
+    """C/K (2026-12-22): as02cq05a = 998 is unknown on household 15312 only;
+    its neighbours' 98 carts and another household's 998 are served, and
+    999 is decoded everywhere.  Synthetic, on the shipped decisions."""
+    spec = mc.country_specs('Niger')[_AS2C_P1]
+    cols = {d.variable for d in spec.decisions} | {d.when['variable'] for d in spec.decisions if d.when}
+    raw = pd.DataFrame({c: [1.0] * 5 for c in cols})
+    raw['hid'] = [15312.0, 15312.0, 15311.0, 15313.0, 15314.0]
+    raw['as02cq05a'] = [998.0, 999.0, 98.0, 98.0, 998.0]
+    out, _, reports = mc.decode(raw, 'Niger', _AS2C_P1)
+    assert out['as02cq05a'].isna().tolist() == [True, True, False, False, False]
+    assert out['hid'].tolist() == raw['hid'].tolist()
+    (r,) = [r for r in reports if r['variable'] == 'as02cq05a' and r['code'] == 998]
+    assert r['cells'] == 1 and r['meanings'] == ['unknown']
+
+
+@pytest.mark.requires_s3
+def test_niger_input_998_held_cell():
+    """On the held file, and on both reads: one 998, at hid 15312, NA; the
+    98s of its grappe neighbours served."""
+    from lsms_library.local_tools import get_dataframe
+    path = countries_root() / 'Niger' / _AS2C_P1
+    native = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    q, hid = native['as02cq05a'], native['hid']
+    assert int(q.eq(998).sum()) == 1 and hid[q.eq(998)].tolist() == [15312]
+    nb = hid.isin([15311, 15313]) & q.eq(98)
+    assert int(nb.sum()) == 2
+    for cats in (False, True):
+        got = get_dataframe(path, convert_categoricals=cats)
+        assert got.loc[q.eq(998), 'as02cq05a'].isna().all()
+        assert (got.loc[nb, 'as02cq05a'] == 98).all()
 
 
 @pytest.mark.parametrize('country,file,var,code,cells', SERVED_AS_RECORDED)
