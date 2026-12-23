@@ -49,6 +49,9 @@ Index `sale_targets` identically to `sales`, including row order.
 Inspect `manifest["options"]["sale_reports"]` for sale counts, unit
 sources, incomplete keys and sale provenance when available. The food
 arguments `eligible` and `validate_non_donors` apply only to purchases.
+Joint fits match whole numeric identifiers across integer and floating
+columns. Text labels retain their spelling. Use consistent identifier
+types in both sources or give explicit dependency groups.
 
 `sale_gap` defaults to `"separate"` with sales. Use `"constant"` or one
 `(space, time)` penalty pair to estimate a gap. The grid in `penalties`

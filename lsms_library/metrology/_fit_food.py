@@ -72,9 +72,16 @@ def _report_index(food, country, currency):
     return rows, currency
 
 
-def _identifiers(keys, name):
+def _identifiers(keys, name, *, joint=False):
     """Format numeric IDs without merging distinct IDs in the same country."""
     values = keys[name]
+    if joint:
+        # The two modules can store the same numeric ID as 12 and 12.0.
+        # Keep objects throughout so an unrelated fractional ID cannot
+        # coerce a large integer to float. Never parse a text label.
+        values = pd.Series(
+            [int(v) if isinstance(v, (float, np.floating)) and v.is_integer() else v
+             for v in values], index=values.index, dtype=object)
     if pd.api.types.is_object_dtype(values.dtype):
         distinct = pd.DataFrame({"country": keys.country, "raw": values}).drop_duplicates()
         distinct["text"] = distinct.raw.astype("string")
@@ -230,7 +237,7 @@ def _provenance(rows, purchased, held, candidate, eligible, validate):
             none if validate else nondonor, record)
 
 
-def _locations(keys, market, hierarchy):
+def _locations(keys, market, hierarchy, *, joint=False):
     """Validate the nesting once, before splitting by good or period."""
     if (not isinstance(hierarchy, (tuple, list)) or not all(label(h) for h in hierarchy)
             or len(set(hierarchy)) != len(hierarchy)
@@ -244,7 +251,7 @@ def _locations(keys, market, hierarchy):
     for level in levels[1:]:
         if level not in keys:
             raise ValueError(f"Missing hierarchy level {level!r} in the reports")
-        names[level] = _identifiers(keys, level)
+        names[level] = _identifiers(keys, level, joint=joint)
         if not all(label(v) for v in names[level].unique()):
             raise ValueError(f"Supply complete labels for hierarchy level {level!r}")
     distinct = names.drop_duplicates()
@@ -360,7 +367,7 @@ def _sales(sales, mapping, *, country, currency, period, unit, custom_groups):
     rows, money, pos, _, country, incomplete = crop._sale_rows(data, country, currency)
     # As in crop CD, a flag on a harvest record also holds the household
     # out. Its purchases and sales may be on entirely different rows.
-    groups = crop._groups(sales, country, mapping.get("group"))
+    groups = crop._groups(sales, country, mapping.get("group"), joint=True)
     flagged = set()
     if "holdout" in mapping:
         mask = _aligned(mapping.holdout, sales.index, "holdout", boolean=True)
@@ -413,11 +420,11 @@ def _stack(sources, market, hierarchy, flagged):
                                          Expenditure=src.rows[src.value].array)))
     keys = pd.concat(ids, ignore_index=True)
     requested = pd.concat([src.requested for src in sources.values()], ignore_index=True)
-    requested["market"] = _identifiers(keys, market)
+    requested["market"] = _identifiers(keys, market, joint=len(sources) > 1)
     if "group" in sources["food_acquired", "acquisition"].controls:
         group = pd.concat([src.controls.group for src in sources.values()], ignore_index=True)
     else:
-        homes = _identifiers(keys, "i")
+        homes = _identifiers(keys, "i", joint=len(sources) > 1)
         group = keys.country.str.len().astype("string") + ":" + keys.country + homes
     flags = pd.concat([src.controls.held for src in sources.values()], ignore_index=True)
     held = group.isin(flagged.union(group[flags]))
@@ -496,7 +503,7 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     evidence_rows = records
     if pooling is not None:
         from ._hierarchical import Hierarchy
-        levels, paths, names = _locations(keys, market, hierarchy)
+        levels, paths, names = _locations(keys, market, hierarchy, joint=joint)
         model = Hierarchy(levels, paths, group.to_numpy(), unchecked=unchecked,
                           sale_gap=sale_gap, **pooling)
         evidence_rows = pd.concat([records, names.add_prefix("geo_"), group.rename("group")],

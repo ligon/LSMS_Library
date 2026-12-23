@@ -444,6 +444,30 @@ def test_seller_cannot_supply_a_dimension_across_currency():
     assert buyer.unit.isna().all() and buyer.evaluation.eq("unknown").all()
 
 
+@pytest.mark.parametrize("on_sales", [False, True])
+def test_joint_matches_integer_and_float_ids_across_sources(on_sales):
+    food = _food([(7, "I", 1, "kg", 10.), (7, "I", 2, "kg", 20.)])
+    sales = _sales([(7., "I", 1., "kg", 5.), (7., "I", 3., "kg", 12.)])
+    mapping = _map(sales).assign(holdout=[on_sales, False])
+    held = pd.Series([not on_sales, False], index=food.index)
+    fit = _joint(food, sales, "constant", mapping=mapping, holdout=held)
+    assert _choice(fit)["gap"]["mixed_cells"] == 1
+    assert _choice(fit)["gap"]["log_gap"] == pytest.approx(np.log(.6))
+    for table, role in [("food_acquired", "acquisition"), ("crop_production", "sale")]:
+        reports = fit.measurements(table, role=role)
+        assert reports.evaluation.tolist() == ["held_out", "in_fit"]
+        assert reports.market.tolist() == ["7", "7"]
+
+
+def test_joint_preserves_text_ids_and_rejects_ambiguous_labels():
+    food = _food([("A", "I", 1, "kg", 10.)])
+    sales = _sales([("A", "I", "01", "kg", 5.)])
+    fit = _joint(food, sales, "constant", mapping=_map(sales).assign(holdout=True))
+    assert _choice(fit)["purchases"] == 1
+    with pytest.raises(ValueError, match="Distinct i IDs"):
+        _joint(food, sales.rename(index={"01": "1"}, level="i"))
+
+
 def test_stack_preserves_household_ids_above_double_precision():
     food = _food([("A", "I", 2**53, "kg", 10.), ("A", "I", 2**53 + 1, "kg", 15.)])
     sales = _sales([("A", "I", 1.5, "kg", 5.)])
@@ -453,6 +477,19 @@ def test_stack_preserves_household_ids_above_double_precision():
     assert _prices(fit).loc[("A", "retail"), "price"] == pytest.approx(15.)
     buyer = fit.measurements("food_acquired", role="acquisition")
     assert buyer.group.nunique() == 2
+
+
+def test_incomplete_crop_key_cannot_round_another_sellers_household_id():
+    first = 2**53
+    food = _food([("A", "I", first, "kg", 10.), ("A", "I", first + 1, "kg", 15.)])
+    sales = _sales([("A", "I", first, "kg", 8.), ("A", "I", first + 1, "kg", 9.),
+                    ("A", "I", first + 2, "kg", 100.)])
+    sales.index = sales.index.set_codes([0, 1, -1], level="i")
+    fit = _joint(food, sales, mapping=_map(sales).assign(holdout=[False, True, False]))
+    assert fit.manifest["options"]["sale_reports"]["incomplete_keys"] == 1
+    for table, role in [("food_acquired", "acquisition"), ("crop_production", "sale")]:
+        reports = fit.measurements(table, role=role)
+        assert reports.evaluation.tolist() == ["in_fit", "held_out"]
 
 
 def test_gap_rank_agrees_with_dummy_variable_design_on_every_two_by_two_support():

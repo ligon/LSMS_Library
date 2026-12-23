@@ -11,6 +11,29 @@ BUNCH = "Bunch (Medium)"
 BASIN = "Plastic Basin (15 lts)"
 
 
+def test_study_uses_same_unps_window_across_all_sources(monkeypatch):
+    calls = {}
+    panel = ["2009-10", "2010-11", "2011-12", "2013-14", "2015-16", "2018-19", "2019-20"]
+
+    class Survey:
+        def food_acquired(self, *, waves, labels):
+            assert labels == "Aggregate"
+            calls["food"] = waves
+
+        def crop_production(self, *, waves):
+            calls["crops"] = waves
+
+        def sample(self, *, waves):
+            calls["sample"] = waves
+            return pd.DataFrame({"i": [1], "t": [panel[0]], "ea": ["A"],
+                                 "Region": ["R"], "District": ["D"]}).set_index(["i", "t"])
+
+    monkeypatch.setattr(trial.ll, "Country", lambda name: Survey())
+    monkeypatch.setattr(trial, "_reports", lambda f, a: pd.DataFrame({"i": [1], "t": [panel[0]]}))
+    assert trial._load().ea.tolist() == ["A"]
+    assert calls == dict.fromkeys(["food", "crops", "sample"], panel)
+
+
 def test_screen_matches_roles_forms_and_denominators():
     food = pd.DataFrame(dict(
         i=[1, 1, 2, 3, 4, 5, 6], t="I", v="a", j="Beans",
