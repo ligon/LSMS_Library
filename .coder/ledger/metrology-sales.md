@@ -22,13 +22,17 @@ across places and rounds. Keep the existing defaults.
 | transformations.py:4254, median_price_valuation, 1698-sale-state-donor-keys.md | Already classifies food derived from others. Its geography ladder values harvests and does not estimate unit effects. |
 | slurm_logs/price_sources/SYNTHESIS.org §§3–5, common.py | Matched cell gaps, market quotes vs household bills, processing. The single-slope FWL helper lacks unit effects and penalties. |
 | bench/research/metrology_race.py:30–77,207–363 | Purchase admissions, 2021 market lots, paired errors, area definition and panel grid. See test_metrology_race.py and test_ehcvm_unit_weights.py. |
+| At integration, _fit_sales.py:78–212,222–278 and sweep-crop-kg-20261221.md Q2210-2 | Reuse the sale role, index, missing-unit rule, unit-source counts, household groups and sale provenance of sale-only CD. See test_gh2210_metrology_sales.py. |
 
 ## §3 Definitions and conventions
 
 STANDING.md §3, lsms_library/data_info.yml (Unit_sold, Condition_sold,
 Quantity_sold_kg, food_acquired) and docs/api/metrology.md apply. Use
-Value_sold / Quantity_sold per Unit_sold. The crop index unit belongs
-to the harvest. An own-consumption valuation is a different response.
+Value_sold / Quantity_sold per Unit_sold. If Unit_sold is missing,
+sale-only CD and joint HCD can borrow a valid unit from the harvest
+record (Q2210-2). Preserve Unit_sold and mark the source in u_source.
+No harvest quantity enters this fit. An own-consumption valuation is a
+different response.
 A producer sale can take place at market. A log gap is producer minus retail.
 
 ## §4 Invariants
@@ -77,7 +81,9 @@ the sale unit, S05 quotes, survey weights and product labels.
 
 | Symbols or evidence | Anchored check |
 | --- | --- |
-| `hierarchical_capeau_dercon`, `fit_food`, `_report_index`, `_source_index`, `_Source.report`, `_controls`, `_acquisitions`, `_sales`, `_sale_units`, `_stack`, `_dimensions`, `_locations` | OK (§§2–4). Exact native keys and ordering, period, country, currency, form, dimension, size, large IDs, roles, saved identity and group exclusions covered in test_metrology_sales.py. The reader and food views already support this separation. |
+| `hierarchical_capeau_dercon`, `fit_food`, `_report_index`, `_Source.report`, `_controls`, `_acquisitions`, `_sales`, `_stack`, `_dimensions`, `_locations` | OK (§§2–4). Exact native keys and ordering, period, country, currency, form, dimension, size, large IDs, roles, saved identity and group exclusions covered in test_metrology_sales.py. The reader and food views already support this separation. |
+| `_sale_rows`, `_harvest_units`, `_sale_units`, `_mapped_units`, `_unit_source_counts`, `_admission` | OK (§§2–4). Sale-only CD and joint HCD agree on incomplete keys, the denominator, borrowed units and donor provenance. The item and package crosswalk cannot turn an unknown size into a metric one. Preserve sale provenance in the Niger comparison. |
+| `_identifiers`, `_groups`, `_splits` | OK (§4). Test integer and float IDs across modules, integers above 2^53, distinct text labels, ambiguous labels, an unsold harvest that flags the whole household, and a masked price with a training-only buyer. The buyer's sales also leave the training fold. |
 | `_price_node`, `_estimate_block`, `estimate`, `Hierarchy` | OK (§§2–5). The change to the internal node reaches CD and HCD. Standard and manual unit targets, masked prices, grouped training and outer validation retain all 32 purchase-only reference fit IDs. Separate counts for each stage. The sale options are confined to HCD. |
 | `_restrictions`, `_ridge`, `_regress`, `_extent`, `_solve`, `_gap_identified`, `_joint_fit` | OK (§§3–5). Independent dense regression on an unbalanced two-stage panel, finite-sample unit cycles, confounding and disconnected scale tests. Checked all 255 small supports in the suite. Additional dense checks agreed on 5,595 rank decisions and 1,227 identified fits with unequal replication. |
 | `_paired`, `_niger_fit`, comparison `_area`, `_inputs`, `_sales`, `_targets`, `_sacks`, `_fit` | OK (§§2–5). Reuse the original CV grid, donor policy and S05/lot labels. Confirmed 2,806 agreeing units in 3,565 positive sales and 1,401 retained. Survey totals affect a sensitivity sample only. No market weights in training. |
