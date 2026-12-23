@@ -6456,8 +6456,8 @@ recorded.  An NA amount is NOT evidence of a purchase:
 - 7 lines of the W2 month list have 0 as the screen and 0 as the amount.  Neither the form
   nor the file gives a screen of 0 a meaning.  Served as the 0 recorded.
 - The 31 amounts beside a screen that is not Yes (W2): 21 No, 3 coded 3, 5 coded 4, 1
-  coded 5, 1 blank.  Served.  =shocks= also keeps a row for an amount beside a No, but it
-  serves the answer too; here nothing marks these rows.
+  coded 5, 1 blank.  Served.  =shocks= also keeps a row for an amount beside a No, and like it
+  this table serves the answer (=Answer=).
 - The files hold 35 recorded zeros, 31 served.  The other 4 (W2) are beside a No, and a No
   has no row.
 - Amounts of 97, 98 and 99 occur among ordinary amounts in every wave (117 in all).  No
@@ -6465,8 +6465,7 @@ recorded.  An NA amount is NOT evidence of a purchase:
 - Very large amounts are served as recorded.  A few of them carry much of the total for
   taxes and levies in W1 and W2, and for kerosene in W1.
 
-=food_away= has a =Consumed= column for the screen.  This table has none, because its two
-columns are shared by five countries and a third is a decision for all of them.
+=Answer= holds the screen: yes, no, blank or undocumented (codes 0, 3, 4 and 5 of W2).
 
 * 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
 

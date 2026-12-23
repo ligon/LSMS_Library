@@ -109,8 +109,8 @@ def _grid(leaf, changes=(), wave='2013-14'):
 def _h1(out):
     out = out.reset_index()
     out = out[out['i'] == 'h1']
-    return {j: (None if pd.isna(e) else e, w)
-            for j, e, w in zip(out['j'], out['Expenditure'], out['RecallWindow'])}
+    return {j: (None if pd.isna(e) else e, w, a) for j, e, w, a in zip(
+        out['j'], out['Expenditure'], out['RecallWindow'], out['Answer'])}
 
 
 def test_what_is_a_row(leaf):
@@ -128,13 +128,13 @@ def test_what_is_a_row(leaf):
     ]))
     # No row: every plain No, and the No with a recorded 0 (Furniture).
     assert _h1(out) == {
-        'Matches': (3.0, '1 month'), 'Batteries': (0.0, '1 month'),
-        'Charcoal': (None, '1 month'), 'Firewood': (None, '1 month'),
-        'Kerosene': (2.0, '1 month'), 'Transport': (0.0, '1 month'),
-        'House rent': (28.0, '1 month'), 'Linens': (80.0, '12 months'),
-        'Lamp/torch': (7.5, '12 months')}
+        'Matches': (3.0, '1 month', 'yes'), 'Batteries': (0.0, '1 month', 'yes'),
+        'Charcoal': (None, '1 month', 'yes'), 'Firewood': (None, '1 month', 'blank'),
+        'Kerosene': (2.0, '1 month', 'blank'), 'Transport': (0.0, '1 month', 'undocumented'),
+        'House rent': (28.0, '1 month', 'undocumented'), 'Linens': (80.0, '12 months', 'no'),
+        'Lamp/torch': (7.5, '12 months', 'yes')}
     assert list(out.index.names) == ['t', 'i', 'j']
-    assert list(out.columns) == ['Expenditure', 'RecallWindow']
+    assert list(out.columns) == ['Expenditure', 'RecallWindow', 'Answer']
 
 
 @pytest.mark.parametrize('wave', sorted(FILES))
@@ -222,11 +222,15 @@ def test_every_row_against_the_released_file(served, wave, name):
     served_rows, released_rows = len(got), len(raw)
     assert served_rows == released_rows
 
+    answer = raw['screen'].map({1: 'yes', 2: 'no'}).fillna('undocumented').where(~blank, 'blank')
+    raw = raw.assign(answer=answer)
+    assert (got['Answer'].value_counts().to_dict() == answer.value_counts().to_dict())
+
     # The served label of each code, found from the households and amounts alone.
-    def keys(frame, item, amount):
-        return {frozenset(zip(part['i'], part[amount].astype('float64').fillna(-1))): value
-                for value, part in frame.groupby(item)}
-    codes, labels = keys(raw, 'code', 'amount'), keys(got, 'j', 'Expenditure')
+    def keys(frame, item, amount, answer):
+        return {frozenset(zip(part['i'], part[amount].astype('float64').fillna(-1),
+                              part[answer])): value for value, part in frame.groupby(item)}
+    codes, labels = keys(raw, 'code', 'amount', 'answer'), keys(got, 'j', 'Expenditure', 'Answer')
     same_lines = codes.keys() == labels.keys()
     assert same_lines
     by_code = {int(code): labels[lines] for lines, code in codes.items()}

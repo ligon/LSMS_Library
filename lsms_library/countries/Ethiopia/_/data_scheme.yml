@@ -669,6 +669,7 @@ Data Scheme:
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
+    Answer: str   # yes, no, blank or undocumented
 
   # food_expenditures, food_prices, food_quantities are derived at
   # runtime from food_acquired — see _FOOD_DERIVED in country.py.  Do

@@ -19,7 +19,8 @@ What is a row (``_/CONTENTS.org`` has the counts):
   The household gave no Yes or No, and that must not read as a No;
 - a No is NOT a row, unless the release records an amount above zero with it.
 
-So an NA amount is not evidence of a purchase.  Amounts are the Birr recorded for
+``Answer`` says which of these a row is: yes, no, blank or undocumented.  An NA
+amount is not evidence of a purchase.  Amounts are the Birr recorded for
 the item's own window, never rescaled.
 """
 import pandas as pd
@@ -185,6 +186,7 @@ def _one_list(lines, wave, item_list):
         'j': item.map(labels),
         'Expenditure': amount,
         'RecallWindow': WINDOW[wave][item_list],
+        'Answer': screen,
     })
     bad = out['i'].map(_blank) | out.duplicated(['i', 'j'], keep=False)
     if bad.any():
@@ -207,6 +209,6 @@ def nonfood_expenditures(df):
     if out.groupby(['t', 'j'])['RecallWindow'].nunique().gt(1).any():
         raise EthiopiaNonfoodError(
             'Ethiopia nonfood_expenditures: one label is in both lists of a wave')
-    for column in ('j', 'RecallWindow'):
+    for column in ('j', 'RecallWindow', 'Answer'):
         out[column] = out[column].astype('string')
     return out.set_index(names)

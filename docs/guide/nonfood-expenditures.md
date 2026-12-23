@@ -7,6 +7,7 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 |---|---|
 | `Expenditure` | the amount recorded for the item, over that item's own window |
 | `RecallWindow` | the window, as the questionnaire states it |
+| `Answer` | Ethiopia only: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
 before you add items together.
@@ -50,10 +51,8 @@ Of the 1,368 in 2011-12, 1,305 are from 57 households with a whole list blank. T
 cover page shows that most of them were not interviewed (moved away, for example), so
 nobody asked them. From 2013-14 on, a household without a household interview has no rows.
 
-The table does not mark which kind an NA row is, but the wave nearly tells you: only
-2013-14 has both. `food_away` can tell them apart row by row, because it has a
-`Consumed` column. This table is shared by five countries and has two columns, so the
-answer to the Yes/No question is not in it.
+`Answer` tells the two apart: `blank` or `yes`. It also marks the 31 rows of 2013-14 that
+have an amount beside an answer that is not Yes (21 `no`, 9 `undocumented`, 1 `blank`).
 
 Households with only an agriculture questionnaire (25, 27, 124 and 40 from 2013-14 on)
 are in `sample()` and were not asked. They are not in `household_roster()`, so use the
