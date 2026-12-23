@@ -408,10 +408,11 @@ def test_the_donor_keys_are_the_ones_ethiopia_registers_and_stamps():
     upstream would leave every donor unread, so both keys must be registered in
     Ethiopia's derivations.yml, and the section 12 key must be the one
     ethiopia.py stamps (read as text: a country module reads data on import)."""
-    from lsms_library import derivations
+    # lsms_library.derivations (the attribute) is the public function, not the module.
+    from lsms_library.derivations import derivation_records
     from lsms_library.paths import countries_root
     spec = V.EXTRA_SALE_DONORS['Ethiopia']
-    registered = derivations.derivation_records('Ethiopia')
+    registered = derivation_records('Ethiopia')
     for key in (spec['derivation_key'], *spec['own_sale_keys']):
         assert key in registered, key
     source = (countries_root() / 'Ethiopia' / '_' / 'ethiopia.py').read_text()
