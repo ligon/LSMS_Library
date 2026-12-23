@@ -141,7 +141,8 @@ PDF; links in =examples/tanzania_nps/fields.md=), the Extended, 2019-20 and
 
 Household counts use the filter member's =ag2a_11= in rounds 2-4, 2019-20
 and, where it is filled, 2020-21; elsewhere 3A (=s3aq64=, =ag3a_75=), then
-3B.  Round 1 released no filter member and the 2020-21 one holds 230
+3B.  Round 1 released no filter member: its screening questions are in
+=SEC_A_T=, without the year.  The 2020-21 filter member holds 230
 households.  In round 3, 89 of the households counted have a code only in 3A or
 3B (9 / 80).  Every household with a 4B crop record has a single code,
 except 4 of 724 in round 1 whose 3A plots give both.  "Not released" means
@@ -156,8 +157,24 @@ households interviewed from May of the second survey year on, 211 of 1,041
 (Refresh), 91 of 227 (Extended) and 286 of 1,716 (2020-21) still report the
 EARLIER year.  Use the recorded code, not a date rule.  Round 2 stands out:
 72 per cent of those households report 2009, where 12 to 40 per cent do so
-in the other samples.  No document held explains it.  Treat the 2009 of
-round 2 households interviewed from May 2011 as recorded, not as verified.
+in the other samples.  No document held explains the share, but two sets of
+the households' own answers support the recorded 2009:
+- Sales (5B, first customer).  These households dated 179 sales.  155 are
+  before October 2010, so they cannot be sales of a crop of the 2010 rains;
+  154 of the 155 fall from October 2009 on.  Of the 131 households that
+  sold, 110 have only such sales.
+- Harvest months (4B).  A harvest of the 2010 rains should be over by the
+  interview.  Of 233 of these households with a last harvest month in January
+  to August, 25 give a month later in the year than their interview month, so
+  that harvest was in 2010 or before.  If all 233 had harvested the 2009
+  rains, 11 to 24 would do so (range over six sets of last harvest months
+  from this and other samples); of households naming the later year, in the
+  four other samples with over 100 of them interviewed from May on, 0 to 5
+  per cent do.  Interviews
+  from August on cannot show it.
+124 of the 267 with a 4B crop record have one or the other.  For the rest
+2009 is recorded, not verified; sale dates and harvest months are recorded
+answers too.
 
 *Which season crosses a calendar year.*  Only the HARVEST of the short
 rains does.  The rain of the short season named Y falls in Y, so rainfall for
@@ -166,11 +183,12 @@ sets name code years "OCT-DEC" of the year (R2 =ag3a_73=, R3, R4 and
 2020-21 =ag3a_75=, 2019-20 =ag2a_11=), and the round 4 interviewer manual
 (Q11, printed pp. 100-101) says the season "takes place from September to
 December" and is completed "when the majority of crops from the season
-have been harvested".  Harvest months are recorded without a year.  Of the 4B
-harvests with an end month, 84 to 93 per cent by sample end in January to
-August, so if the season is the one named they fall in the year AFTER the
-one that names it.  That is an inference from the months.  The manual is
-round 4's; no other round's manual is held.  No document held gives the
+have been harvested".  Its Swahili version adds that this holds in places
+with two rainy seasons a year.  Harvest months are recorded without a year.
+Of the 4B harvests with an end month, 84 to 93 per cent by sample end in
+January to August, so if the season is the one named they fall in the year
+AFTER the one that names it.  That is an inference from the months.  The manual is
+round 4's; no other NPS round's manual is held.  No document held gives the
 months of the long rains.  4A harvests end mostly in April to August (81 to
 90 per cent).
 
@@ -190,20 +208,30 @@ months of the long rains.  4A harvests end mostly in April to August (81 to
 
   | sample             | code 1   | code 2    | code 2, per cent |
   |--------------------+----------+-----------+------------------|
+  | 2010-11            | 7 of 431 | 3 of 13   |               23 |
   | 2012-13            | 4 of 395 | 11 of 99  |               11 |
   | 2014-15 Refresh    | 5 of 190 | 8 of 106  |                8 |
   | 2014-15 Extended   | 0 of 42  | 5 of 23   |               22 |
   | 2019-20            | 0 of 1   | 22 of 40  |               55 |
   | 2020-21            | 5 of 130 | 35 of 129 |               27 |
 
-  Rounds 1 and 2 have no sale year for the first customer.  Two readings of
-  2019-20, and nothing held decides between them.  Either the code is a year
-  late: these households sold a crop of the 2017 rains, or named the season
-  by its harvest year.  Or the sale year is wrong: the =ag5b_07_2= label set
-  stops at 2018, all 19 sales of households interviewed from February to July
-  2019 are recorded as 2018, and 20 of the 22 early sales would still precede
-  the interview if they were 2019 sales.  In 2020-21 the same is true of 28
-  of the 35.
+  Round 1 asks for no sale month or year.  Two readings of 2019-20, and
+  nothing held decides between them.  Either the code is a year late: these
+  households sold a crop of the 2017 rains, or named the season by its
+  harvest year.  Or the sale year is wrong: the =ag5b_07_2= label set stops
+  at 2018, all 19 sales of households interviewed from February to July 2019
+  are recorded as 2018, and 20 of the 22 early sales would not postdate the
+  interview if they were 2019 sales.  Harvest months are too few to settle
+  it: 5 of the 48 code-2 households interviewed by July 2019 with a harvest
+  ending in January to August give a last month later in the year than the
+  interview, so for those five the code is a year late if the months are
+  right.
+  In 2020-21, 28 of the 35 early sales would not postdate the interview a
+  year later, but that label set runs to 2021, so no missing label explains
+  them.  There the harvest months do point to a late code for the first
+  interviews: 12 of the 20 code-2 households interviewed in January to March
+  2021 give a last harvest month still to come, against 2 of 61 interviewed
+  in April to July.
 - *Leftover years on the forms.*  2020-21: the Section 5 flap (PDF page 24)
   is headed "5A. LONG RAINY SEASON 2021" and lists crops of "the long rainy
   season 2021", and two harvest questions of 4A (PDF page 17) say 2014; 3A,
@@ -222,7 +250,8 @@ months of the long rains.  4A harvests end mostly in April to August (81 to
   to 47 per cent by sample) and 4A records ending in October to February (4
   to 8 per cent) may be late harvests, or crops of the other season.
 - *Single-rain areas.*  No form or manual held says how a household in an
-  area with one rainy season should assign it to A or B.
+  area with one rainy season should assign it to A or B.  The round 4 Swahili
+  manual only limits the September to December definition to two-season areas.
 - *2020-21.*  The 32 households interviewed in January 2022 could answer
   only 2019 or 2020; a 2021 season already completed would have no code.
 
