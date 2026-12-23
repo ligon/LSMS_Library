@@ -49,14 +49,16 @@ so a table in CONTENTS cannot date a row.
 | sample | recorded code | evidence | proposal |
 |--------|---------------|----------|----------|
 | 2012-13, 2014-15 Refresh | meaning undisputed | filter and 3A agree on over 99% of households; 11% and 8% of code-2 sales predate the season | serve |
-| 2008-09 | meaning undisputed | no sale year and no filter to test it | serve |
-| 2014-15 Extended | meaning undisputed | 5 of 23 code-2 sales early, too few to judge; 91 of 227 late interviews give the earlier year | serve, the weakest of the four |
-| 2010-11 | meaning undisputed | 72% of households interviewed from May 2011 give the earlier year, unexplained | NA until ruled |
-| 2020-21 | meaning undisputed | 27% of code-2 sales predate the season | NA until ruled |
+| 2008-09 | meaning undisputed | no sale year and no filter answer to test it; households naming 2008 almost never give a harvest month after the interview month (7 of 207) | serve |
+| 2010-11 | meaning undisputed | filter and 3A differ for 23 of 2,627; 7 of 431 code-1 and 3 of 13 code-2 sales predate the season; 72% of households interviewed from May 2011 give 2009, and their sales (155 of 179 before October 2010) and harvest months (25 of 233 after the interview month, 11 to 24 expected) support it | serve (changed after review round 2; was NA until ruled) |
+| 2014-15 Extended | meaning undisputed | 5 of 23 code-2 sales early, too few to judge; 91 of 227 late interviews give the earlier year | serve, the weakest of the five |
+| 2020-21 | meaning undisputed | 27% of code-2 sales predate the season; 12 of 20 code-2 households interviewed January to March 2021 give a last harvest month still to come | NA until ruled |
 | 2019-20 | meaning itself contested (form Q11 against labels, 3B and 3A) | 55% of code-2 sales predate the season | NA; recorded code stays in the raw file |
 
 - "Serve" means the year the household RECORDED, and the column text should say so.  It is not a verified date in any round.
-- The cost of the NA rows: the requester's panel is rounds 1-3, so round 2's short-rains rows would carry no year.  The alternative is to serve the recorded code in 2010-11 and 2020-21 beside a status column that marks it doubtful.  2019-20 should stay NA either way.
+- 2010-11, no doubt marker.  The late 2009 answers were the only reason for doubt, and the households' own sale dates and harvest months agree with them.  A marker set by interview date would be the date rule the note argues against, and would flag households whose sales confirm the year.  The two row-level doubts are handled without one: conflicting answers are NA (the sub-question below), and the column text says "recorded, not verified" for every round.
+- Not verified for 2010-11: why so many named 2009; the year of the 143 of 267 late households with a 4B crop record that have neither witness; code 2, with only 13 dated sales; and the sale dates and harvest months themselves, which are recorded answers.
+- With 2010-11 served, the requester's panel (rounds 1-3) has a year for every household with one consistent answer.  2020-21 could be served beside a status column that marks it doubtful instead of NA; 2019-20 should stay NA either way.
 - Sub-question: take the filter answer when it conflicts with 3A / 3B, or NA.  Recommendation: NA.
 
 **Q2 (#2241). A within-cluster agreement indicator?**
@@ -115,3 +117,12 @@ Ethiopia (every table and every wave-table), and no
   and the tie ranges were recomputed with separate code and agree.  The first
   version of the pooled Nigeria split (10 / 11) came from ties broken by
   rounding noise.  Ethiopia has no tied pairs, so 13 / 2 stands.
+- Review of PR #2304 at `f37a858ba` (R1, R2 and two wording points): all hold.
+  Round 2 does have a first-customer sale year (`ag5b_07_2`, 444 sales); the
+  first note said it had none because the label search missed it.  The 7 of
+  431, 3 of 13, 155 of 179 and 110 of 131 were recomputed with separate code.
+- Every other Tanzania statement that something is not recorded, released or
+  held was then checked against the released variable lists (names, labels and
+  year-like values) and the text of the 32 Tanzania PDFs held.  Two were loose: round 1's screening questions are in `SEC_A_T`, and
+  the Swahili round 4 manual limits the short season's months to areas with
+  two rainy seasons.  The rest stand.
