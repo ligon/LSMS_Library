@@ -131,17 +131,50 @@ household_roster:
         - pid
 
 individual_education:
-    file: ehcvm_individu_civ2021.dta
-    idxvars:
-        v: grappe
-        i:
-            - grappe
-            - menage
-        pid: numind
-    myvars:
-        Educational Attainment:
-            - educ_hi
-            - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+    # The education file numbers people by numind, the roster by membres__id.  They are one
+    # number but for the head of 86 households, whom mapping.individual_education links from
+    # the Line* and Member* columns; it drops those columns and the unpaired members.
+    dfs:
+        - df_main
+        - df_roster
+    df_main:
+        file: ehcvm_individu_civ2021.dta
+        idxvars:
+            v: grappe
+            i:
+                - grappe
+                - menage
+            pid: numind
+        myvars:
+            Educational Attainment:
+                - educ_hi
+                - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+            LineNumber: numind
+            LineRelationship: lien
+            LineSex: sexe
+            LineAge: age
+    df_roster:
+        file: s01_me_civ2021.dta
+        idxvars:
+            v: grappe
+            i:
+                - grappe
+                - menage
+            pid: membres__id
+        myvars:
+            MemberNumber: membres__id
+            MemberRelationship: s01q02
+            MemberSex: s01q01
+            MemberAge: s01q04a
+            MemberBirthYear: s01q03c
+    merge_on:
+        - v
+        - i
+        - pid
+    final_index:
+        - v
+        - i
+        - pid
 
 subjective_well_being:
     # 2018-19's s20q05 is s20aq05 here, on the same code list (1 = Riche).  The mapping is
