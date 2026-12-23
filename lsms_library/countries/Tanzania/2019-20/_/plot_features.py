@@ -54,9 +54,10 @@ colmap3b = dict(
     cert_other = 'ag3b_28d',
 )
 
-# Short rains (GH #2097): a plot the roster (ag2a_05a == 1) OR the 3B module
-# says was cultivated in the short rains.  This 3B has no gate question, so
-# any 3B answer is the module's yes.
+# Short rains (GH #2097): a plot the 3B module says was cultivated in the
+# short rains (ruling S2-Q9, 2026-12-22: 3B decides; the roster's ag2a_05a
+# only names itself in SourceMember).  This 3B has no gate question, so any
+# 3B answer is the module's yes.
 df, report = modern_plot_features('2019-20', 3885, sec02, sec3a, sec3b, colmap, colmap3b,
                                   ('ag2a_05a', None), plot_features_for_wave,
                                   ('AG_SEC_02.dta', 'AG_SEC_3A.dta', 'AG_SEC_3B.dta'))

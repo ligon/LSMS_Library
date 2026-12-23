@@ -2,16 +2,15 @@
 (parity-loop GAP 1).
 
 Each buildable wave's ``Tanzania/<wave>/_/crop_production.py`` produces a
-parquet with index ``(t, i, plot_id, j, production_obs)`` and the canonical
-reported columns from data_scheme.yml (Quantity, u, Quantity_sold,
-Value_sold, harvest_month, intercropped, perennial).  This script
+parquet with index ``(t, i, plot_id, j, season, production_obs)`` and the
+canonical reported columns from data_scheme.yml (Quantity, u, Quantity_sold,
+Value_sold, harvest_month, intercropped, perennial, ...).  This script
 concatenates the per-wave parquets and applies cross-wave id_walk so the
 household index uses the panel canonical id scheme.
 
-Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel)
-are buildable: the 2008-15 multi-round folder has no agriculture source
-file on disk (only the household upd4_hh_* modules), so those four NPS
-rounds are deferred -- exactly as for plot_features (GH #167).
+2008-15/_/crop_production.py builds the four NPS rounds from the original
+releases (GH #2097, tanzania_nps_crops.py); 2019-20 (NPS-SDD Extended Panel)
+and 2020-21 (NPS Y5 Refresh Panel) build their own.
 """
 import json
 
@@ -22,7 +21,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 from tanzania import id_walk
 
 
-WAVES = ['2019-20', '2020-21']
+WAVES = ['2008-15', '2019-20', '2020-21']
 
 # GH #1287: declarations belong to logical waves; readers use physical folders.
 country = Country('Tanzania', preload_panel_ids=False)
