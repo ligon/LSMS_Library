@@ -16,7 +16,8 @@ before you add items together.
 | Ethiopia | `1 month` (`30 days` in 2021-22) or `12 months`, by item |
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
-| Nigeria, Uganda | no window served: their items mix windows, and the table does not say which |
+
+Where `RecallWindow` is missing, as in Uganda, the window is not known from the table.
 
 An item the household did not buy has no row. It is not served as 0.
 
