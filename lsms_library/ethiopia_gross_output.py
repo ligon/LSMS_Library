@@ -105,7 +105,9 @@ NOT_COMPARABLE_REASONS: dict[str, str] = {
 #:   weight is needed (a catch-all "other, specify" is never the same unit);
 #: - ``stated_mass``: the unit's label or the country's declared table states the
 #:   weight (a quintal);
-#: - ``shipped``: a factor of the World Bank table the caller passed;
+#: - ``shipped``: a factor of the World Bank table the caller passed.  Where that
+#:   factor is the unit's stated weight (the table lists the quintal at 100 kg too), the
+#:   comparison rests on the stated weight and is counted there;
 #: - ``price_implied``: a weight inferred from sales (GH #1559).
 BASES = ('recorded_kg', 'same_unit', 'stated_mass', 'shipped', 'price_implied')
 
@@ -263,6 +265,20 @@ def _harvest_kilograms(country, cd, harvest, shipped_factors):
     return kg[n:], layer[n:]
 
 
+def _name_stated(country, frame, quantity, kg, layer) -> np.ndarray:
+    """*layer*, with ``shipped`` read as ``metric`` where the factor is the stated weight."""
+    from . import crop_valuation as V
+    layer = np.array(layer, dtype=object)
+    rows = np.flatnonzero(layer == 'shipped')
+    stated, *_ = V._stated_kilograms(
+        country, frame['u'].to_numpy(dtype=object), quantity,
+        np.full(len(frame), 'NA', dtype=object), rows, t=V._strings(frame['t']),
+        crop=V._strings(frame['j']))
+    with np.errstate(invalid='ignore'):
+        layer[np.isfinite(stated) & (np.abs(stated - kg) <= 1e-9 * kg)] = 'metric'
+    return layer
+
+
 def _side(frame: pd.DataFrame, prefix: str) -> pd.DataFrame:
     """One side per household-crop: rows, amounts, units, kilograms, weakest layer."""
     g = frame.groupby(_KEYS, observed=True)
@@ -404,8 +420,10 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa) -> pd.DataFrame:
     with np.errstate(invalid='ignore'):
         positive = (resp == 'reported') & (q > 0)
     flagged_use = screened(cd, 'crop_disposition')
-    uses = _amounts(cd, q, positive, np.isin(resp, V.UNKNOWN_RESPONSES),
-                    V._floats(cd, 'Quantity_kg'), V._strings(cd['KgSource']), flagged_use,
+    use_kg = V._floats(cd, 'Quantity_kg')
+    uses = _amounts(cd, q, positive, np.isin(resp, V.UNKNOWN_RESPONSES), use_kg,
+                    _name_stated(country, cd, q, use_kg, V._strings(cd['KgSource'])),
+                    flagged_use,
                     V._in_labels(cd['u'].to_numpy(dtype=object), labels))
 
     # The harvest: section 9's rows.  A sale on no one field is not a harvest.
@@ -414,6 +432,7 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa) -> pd.DataFrame:
     harvest = cp[line].reset_index(drop=True)
     hq = V._floats(harvest, 'Quantity')
     kg, layer = _harvest_kilograms(country, cd, harvest, shipped_factors)
+    layer = _name_stated(country, harvest, hq, kg, layer)
     with np.errstate(invalid='ignore'):
         hpos = hq > 0
     crops = _amounts(harvest, hq, hpos, np.zeros(len(harvest), dtype=bool), kg, layer,

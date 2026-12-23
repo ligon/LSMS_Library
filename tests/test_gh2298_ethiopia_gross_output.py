@@ -138,6 +138,20 @@ def test_a_conversion_is_named_by_the_weakest_factor(monkeypatch):
                              'shipped / price_implied': 1}
 
 
+def test_a_table_repeating_the_stated_weight_is_not_what_a_comparison_rests_on(monkeypatch):
+    table = pd.DataFrame([(W5, 'Maize', 'Quintal', 100.0), (W5, 'Teff', 'Quintal', 90.0)],
+                         columns=['t', 'j', 'u', 'KgFactor']).set_index(['t', 'j', 'u'])
+    out = run(monkeypatch, [use('a', 100.0, kg=100.0, source='metric'),
+                            use('b', 1.0, 'Quintal', kg=100.0, source='shipped'),
+                            use('c', 90.0, j='Teff', kg=90.0, source='metric')],
+              [harvest('a', 1.0, 'Quintal'), harvest('b', 100.0),
+               harvest('c', 1.0, 'Quintal', j='Teff')], shipped=table,
+              valued_with={'rows_served': 1})
+    assert [one(out, 'a')['basis'], one(out, 'b')['basis'], one(out, 'c', j='Teff')['basis']] == [
+        'stated_mass', 'stated_mass', 'shipped']
+    assert (out['uses_over_harvest'] == 1).all()
+
+
 def test_a_harvest_takes_a_price_implied_weight_from_the_sales(monkeypatch):
     """Ten sales at 10 a kilogram and ten at 20 a Tasa make a Tasa 2 kg."""
     sales = [use(f's{k}', 1.0, 'Kg', use='sold', kg=1.0, source='metric', value=10.0,
@@ -404,7 +418,9 @@ def test_the_report_changes_neither_table(served):
 
 
 #: From the source files, by household id and crop code.
-PINNED_RAW: dict = {}
+PINNED_RAW: dict = {
+    W4: dict(crops=10349, blank=2, bad=278, folded=21, bad_served=278),
+    W5: dict(crops=8262, blank=0, bad=343, folded=21, bad_served=343)}
 
 #: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
 PINNED: dict = {False: {}, True: {}}
