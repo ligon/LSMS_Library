@@ -5,14 +5,15 @@
 > `lane-country-common-20261220.md`.  Branch
 > `sweep/missing-code-decisions-20261221`, base GitHub development `ca9424412`.
 
-## Status (2026-12-23, follow-up branch, ready for a PR)
+## Status (2026-12-23, PR #2328, after review 97cc294b)
 
-Branch `sweep/missing-code-followup-20261222`, with GitHub development
-`1ab8d3a92` merged (`6c669c0b7`; it holds #2260, and the coordinator's
-`d368d64e2`).  Development has since moved to `23ac02291`, which merges
-cleanly.  Every commit is published to the mirror; nothing is pushed to
-GitHub and no PR is open.  The gitnexus MCP server did not connect
-(CONNECTION_CLOSED); `rg`, `git` and `gh` (read-only) stood in.
+Branch `sweep/missing-code-followup-20261222` = PR #2328, with GitHub
+development `48f00fa28` merged (`e225c1110`; before it `1ab8d3a92` at
+`6c669c0b7`).  Every commit is published to the mirror origin.  The gitnexus
+MCP server did not connect (CONNECTION_CLOSED); `rg`, `git` and `gh`
+(read-only) stood in.  Review 97cc294b passed everything but the seed text;
+the maintainer's 2026-12-23 ruling (§6) is built in `a14fc5d21`, pinned and
+documented in `be1ce530b`, and a test-helper fix is in `a0a10f373`.
 
 | ruling | commit | state |
 |---|---|---|
@@ -20,7 +21,8 @@ GitHub and no PR is open.  The gitnexus MCP server did not connect
 | A: Uganda `CEB07` 999 served | `3a72d827a` | built; mutant 4 failed; cold: `food_acquired` 356,836 rows both sides, 2 Expenditures NA -> 999; `food_expenditures` and `food_prices` +2 rows each (+1,998 UGX); 26 of 29 tables equal; `check_uganda_invariance --complete` on the head's cold root: 65 of 65 entries, 325 of 325 comparisons, PASSED |
 | B: Nigeria `s8q4` 999 served | `a7d491f24` | built; mutant 3 failed; cold: `nonfood_expenditures` +1 row (260004, Water, +999), every common row equal |
 | I: Nigeria asset ages | `bc31cd4ec`, pin `f3923b18a` | built; mutants 5 and 6 failed; cold: `assets` 432,659 rows both sides, `Age` 21 to NA and 6 to another unit's age; served pin passes |
-| N (#2273): seed `Purchased` | `5f5f71fa3` | built; cold: `Purchased` changes on 24,277 rows (74 False -> True, 24,203 False -> NA); 3,781 hollow seed rows leave `plot_inputs` (96,620 -> 92,839) |
+| N (#2273): seed `Purchased` | `5f5f71fa3` | built; cold against development: `Purchased` changes on 24,316 rows (74 False -> True, 24,242 False -> NA); 3,742 seed rows leave `plot_inputs` (96,620 -> 92,878) |
+| 2026-12-23: a seed line whose `s11eq3` says yes stays | `a14fc5d21`, pins and CONTENTS `be1ce530b`, test fix `a0a10f373` | built; mutants: exception removed, `eq(1)` -> `notna()`, exception always on, W2 call without it -- each fails one test; cold (base `e225c1110`): `plot_inputs` 92,839 -> 92,878, +39 seed rows (2010Q3 35, 2012Q3 4), `u` Unknown and the rest NA, 23 of 24 tables equal; `Feature('plot_inputs')` serves the same 39 |
 | D: refused harvest totals, `rows: 0` | `008dd20c8`, moved in `baed65e8a` | built; mutants 1 and 1 + 1 failed; cold: Benin 23 of 23 tables equal, Cote d'Ivoire 22 of 22 equal; the served attrs checked by `test_served_table_names_the_deletion` (passed) |
 | E: Nigeria non-food `../Data/` | `a23d906c8` | built; mutant 7 failed; cold: `assert_frame_equal(base, head)` passes once B's row is dropped (`out/mcd-fin`) |
 | J (a): grappe 2's petrol | `af22d35af` | built; cold: `community_prices` 130,457 rows both sides, 1 Quantity 999 -> NA (grappe 2's petrol) |
@@ -28,11 +30,14 @@ GitHub and no PR is open.  The gitnexus MCP server did not connect
 | C/K: Niger 3 decodes, Ethiopia hours 98 served | `9e28ba4d5`, `c836814ae`, `6f68d76fc`, `64903ca77` | built; mutants 2-3 failed each; cold: Ethiopia `people_last7days` only (14 cells back at 98, the work dummies NA -> True on them, 118,233 rows), 24 of 25 tables equal; Niger `cultivation_records` 768 rows, 1 `as03bq05` 98 -> NA; `plot_inputs` loses household 15312's 998-cart line (97,346 -> 97,345); `assets` 1 `Age` 98 -> NA; with J (a), 21 of 25 Niger tables equal |
 | #2260 review notes 2 and 3 (Mali) | `c01e381ce`, `b9f57030b` | evidence text and the census test's selection; mutant 1 failed; cold: Mali 26 of 26 tables equal (at `c01e381ce`; `b9f57030b` rewords text only) |
 
-Decisions: 164 (the loader).  Cache: every table of Benin, Cote d'Ivoire,
-Ethiopia, Mali, Niger, Nigeria and Uganda re-warms (174 of 563, 846 of 2,346
-waves; btf and fwimp 0).  Tests: at `baed65e8a` (`out/mcd-wide`, 74 files) 2,415 passed, 167 skipped, 4 xfailed, and 783 passed, 1 skipped; at `b9f57030b` (`out/mcd-fin`) development's 50 changed test files 819 + 675 passed, 1 skipped, and 158 passed on a local merge with `23ac02291`; none failed.  Merge-tree: clean against
-development `23ac02291` and 90 refs (4 conflict as development does; 1 is
-already in development).  Details: §7, "Follow-up, 2026-12-22 and 23".
+Decisions: 164 (the loader).  Cache (development `48f00fa28` -> `be1ce530b`,
+measured): every table of Benin, Cote d'Ivoire, Ethiopia, Mali, Niger, Nigeria
+and Uganda re-warms (174 of 563, 846 of 2,346 waves; btf 0 of 47, fwimp 0 of
+38).  Tests at `a0a10f373`/`be1ce530b`: see §7, "Follow-up, 2026-12-23".  Earlier:  Tests: at `baed65e8a` (`out/mcd-wide`, 74 files) 2,415 passed, 167 skipped, 4 xfailed, and 783 passed, 1 skipped; at `b9f57030b` (`out/mcd-fin`) development's 50 changed test files 819 + 675 passed, 1 skipped, and 158 passed on a local merge with `23ac02291`; none failed.  Merge-tree at `be1ce530b`: clean against
+development `48f00fa28` and 108 refs, among them #2331, #2333, the
+infant-ages and food-away branches; 4 sweep branches conflict, each only on
+files where development itself conflicts with them.  Details: §7,
+"Follow-up, 2026-12-22 and 23" and "Follow-up, 2026-12-23".
 
 ## Status at the pause point (2026-12-22, follow-up branch head `af22d35af`; superseded by the block above)
 
@@ -606,6 +611,28 @@ quantity is missing; in 2010-11 to 2015-16 an explicit "no" supports about
 2018-19 and 2023-24 ask nothing at that grain.
 *Recommendation:* file it, tier B, and rule option 3 (read the purchase
 screen; a blank is NA), as GH #1183 ruled for Ethiopia.
+
+### Ruling of 2026-12-23 (maintainer, on review 97cc294b of PR #2328)
+
+- **The seed lines whose `s11eq3` says yes stay.**  Item N's drop removed
+  every W1-W3 seed line with no payload; review 97cc294b found 37 of them
+  (35 in 2010Q3, 2 in 2012Q3) answer yes to `s11eq3` ("have you used any seed
+  on this plot?") with no quantity, unit or purchase answer.  Ruled: those
+  stay in `plot_inputs`, meaning "seed used, amount unknown"; `Purchased` NA,
+  not False, unless `s11eq14` answers; the exception to `dropna(how='all')`
+  explicit and narrow; the other dropped lines still drop.
+- Check the whole population: any other `s11eq3` = yes line not served, and
+  whether W4/W5 have an equivalent question.  Report the W4/W5 trees-planted
+  lines (289 and 152); do not build them.
+- Correct Nigeria `CONTENTS.org` ("record no seed at all") and every count
+  that changes; say what an all-missing seed row means, and that `s11eq3` =
+  no lines are not served.  (Measured: true in W1 and W2 but for one 2012Q3
+  line, not in W3, where 892 rows come from no lines.  Recorded as measured
+  and reported; see §7, "Follow-up, 2026-12-23".)
+- The Benin half of the refused-harvest test: one sentence saying it cannot
+  fail while Benin has no refused pairs.
+- Review finding 2 (four other derivations whose `derivation_inputs` count
+  differs from the served count) has its own issue; not touched.
 
 ## §7 Work log
 - 2026-12-21: #2059 committed (`9151fe966`), #2060 (`72ad6f93f`), #2062
@@ -1360,9 +1387,146 @@ Commits after `017c448ee`: `3abb984c7` (merge `ff07199b9`), `9e28ba4d5`,
   changes a served age the ruling covers, was not measured here.  No pin of
   this branch moves either way.
 
+### Follow-up, 2026-12-23: the seed-use ruling, development `48f00fa28`
+
+Review 97cc294b of PR #2328 (at `b5dd306b0`) asked for one text change: the
+Nigeria seed entry's "record no seed at all".  The maintainer then ruled that
+the yes lines stay (§6, "Ruling of 2026-12-23").  Read first:
+`Nigeria/_/CONTENTS.org` (each wave has a post-planting and a post-harvest
+round; W1-W3 seed lines carry a seed-use question `s11eq3` and a purchase
+screen `s11eq14`; W4/W5 `sect11f` is a plot-crop planting roster where tree
+crops skip the planting quantity; the #1118 rule that a retained missing unit
+is `Unknown` and an all-NA record stays hollow for `dropna(how='all')`; the
+keep-first dedup before that drop).
+
+- **Merge.**  GitHub development `48f00fa28` (fetched read-only into
+  FETCH_HEAD; 68 commits; no file of this branch's) merged cleanly as
+  `e225c1110`.  It touches no `missing_codes.yml`, so the loader count stays
+  164.
+- **Build** (`a14fc5d21`).  `seed_rows_for_wave(seed_used=...)` reads
+  `s11eq3` (1 yes, 2 no; checked raw against decoded in all three files) into
+  a private `_seed_used` column; `assemble_plot_inputs` counts that marker,
+  and only it, as payload, so the line takes `u` = `Unknown` and passes the
+  finalizer.  W1-W3 calls pass it; W4/W5 pass nothing.
+- **Cold, base `e225c1110` against `a14fc5d21`** (`out/mcd-sd`, n0175, every
+  Nigeria table, private roots and one L1, deleted): 23 of 24 tables equal;
+  `plot_inputs` 92,839 -> 92,878, +39 rows, 0 lost, every common row equal.
+  The 39 are seed rows, `u` = `Unknown`, every other payload NA (2010Q3 35,
+  2012Q3 4), all among the 3,781 item N dropped (`out/mcd-pop/pop.txt`).
+  **The review counted 37 (2012Q3: 2); the build's own constructor finds 4
+  lines in 2012Q3** (households 30143 plot 3, 60026 plots 1 and 2, cassava;
+  140048 plot 1, pawpaw).  29 of the 39 say the seed was left over
+  (`s11eq4` = 1).
+- **Development's own Nigeria change**: none.  `c01e381ce` (Nigeria frames
+  equal to `b5dd306b0`'s, no later Nigeria build input) against `e225c1110`:
+  24 of 24 equal (`out/mcd-pop/cmp_dev.txt`).  So the only Nigeria
+  difference from `b5dd306b0` is the 39 rows.
+- **The PR's Nigeria effect against development `1ab8d3a92`**
+  (`out/mcd-pop/cmp_pr.txt`): `plot_inputs` 96,620 -> 92,878, 3,742 rows lost
+  (1,178 / 945 / 41 / 1,086 / 492), `Purchased` changed on 24,316 rows (74
+  False -> True, 24,242 False -> NA); `assets` and `nonfood_expenditures` as
+  before.
+- **Population** (`scripts-mcd/ck/seed_pop_probe.py`, `seed_dup_probe.py`;
+  raw lines rebuilt with the library's `seed_rows_for_wave`, matched to the
+  served keys):
+
+  | wave | `s11eq3` yes | yes not served | no | no served | blank | blank served |
+  |---|---|---|---|---|---|---|
+  | 2010-11 | 11,248 | 218: 3 crop gate (no crop code), 215 keep-first losers | 847 | 0 (845 record nothing, 2 lose keep-first) | 351 | 0 |
+  | 2012-13 | 11,606 | 152 keep-first losers | 840 | 1 (`s11eq14` = 2) | 117 | 0 |
+  | 2015-16 | 10,881 | 119 keep-first losers | 934 | 892 (`s11eq14` = 2; 7 more lose keep-first) | 25 | 18 |
+
+  - No yes line is empty any more.  The keep-first losers (486) are lines
+    whose household lists the same crop on the same plot twice in
+    `sect11e`; 479 carry a quantity and 393 differ from the served line.
+    Pre-existing (the dedup is #1119's / #1120's), reported, not built.
+  - **"`s11eq3` = no lines are not served" is not true in W3**: 892 2015Q3
+    rows come from no lines that also answer `s11eq14` = 2 and are served
+    `Purchased` False with nothing else (as under the old fill).  W1 serves
+    none, W2 one.  CONTENTS states it as measured; no behaviour changed.
+  - **W4/W5** ask no seed-use question at the plot-crop grain: `sect11f` is
+    the planting roster (field crops always carry a planting quantity, 14,275
+    / 10,114 lines) and `sect11e1` asks per household and crop with no plot.
+    The dropped lines are the tree-crop lines, 1,088 / 492; of them 289 (W4,
+    `s11fq7` > 0) and 152 (W5, `s11fq17` > 0) record trees planted this
+    season, with `s11fq7a` / `s11fq18` answered on exactly those lines.  Not
+    read by `plot_inputs`; reported, not built.  W5 also has 14 field lines
+    that fail the crop gate.
+- **Feature** (`out/mcd-sv/feature_pi.txt`, at `be1ce530b`):
+  `Feature('plot_inputs')(['Nigeria'])` serves 92,878 rows, equal to
+  `Country()` by wave; the 39 rows are there with `u` = `Unknown` in the
+  index and the same keys.  `_finalize_result`, the collapse (none: the index
+  is unique) and the concatenation keep them.
+- **Hashes.**  `e225c1110` -> `a14fc5d21`: Nigeria only, 24 of 563 tables and
+  240 of 2,346 waves; btf 0 of 47, fwimp 0 of 38 (`out/mcd-hp3`).
+  Development `48f00fa28` -> `be1ce530b`, the whole PR: the same seven
+  countries as before, 174 of 563 and 846 of 2,346 (Benin 23 / 23, Cote
+  d'Ivoire 22 / 22, Ethiopia 25 / 125, Mali 26 / 104, Niger 25 / 100, Nigeria
+  24 / 240, Uganda 29 / 232); btf 0 of 47, fwimp 0 of 38 (`out/mcd-hp4`).
+- **Tests.**  Focused with data at `be1ce530b` (`out/mcd-sv`, 11 files:
+  #2273, #1118, crop markers, #1047, #1120, #867, the refused-harvest test,
+  the census and review_fixes, the asset-age pin, `test_missing_codes`): 369
+  passed, 3 skipped, 1 failed -- my new test called its helper with
+  `used=None` and the helper took `len(None)`; fixed in `a0a10f373`.
+  At `a0a10f373` (`out/mcd-sv2`): the #2273, #1118, crop-marker and
+  refused-harvest files with credentials hidden, 85 passed, 5 skipped; #2273
+  with data, 7 passed.
+- **Unit tier, credentials hidden** (`out/mcd-ut`, at `be1ce530b`, n0092;
+  empty `HOME` and `XDG_CONFIG_HOME`, AWS, `LSMS_S3_CREDS` and
+  `MICRODATA_API_KEY` unset, `LSMS_SKIP_AUTH=1`; the `requires_s3` gate read
+  closed; `-n 12 --dist=loadfile --timeout=600`): 22,124 passed, 7,092
+  skipped, 4 xfailed, 2 failed.  One is the helper bug above.  The other is
+  `test_gh1288_zero_exit_freshness.py::test_literal_other_native_selected_script_yields_exact_15_25_and_preserves_live_other[Alpha]`:
+  its `make` child aborted ("terminate called without an active exception",
+  core dumped).  The file touches nothing of this branch's.  Rerun at
+  `a0a10f373` with credentials hidden (`out/mcd-re1288`): the whole file
+  132 passed, three times in a row, and once more under `-n 6
+  --dist=loadfile` with `test_gh1590_wave_failure_manifest.py`: 193 passed.  Read as a flake; not reproduced.
+- **Mutants** (`out/mcd-sv`, `out/mcd-sv2`, each against the four files
+  above, data-free): the exception removed (`retained_payload` without
+  `| seed_used`) fails `test_seed_used_keeps_a_line_with_nothing_else`, and
+  with data also `test_served_seed_purchase_counts`; `eq(1)` -> `notna()`
+  (a no or blank answer kept too) fails the first; the exception always on
+  fails it as well; the W2 call without `seed_used` fails
+  `test_plot_inputs_reads_the_screen_in_w1_to_w3_only`.
+- **Coordinator notes, 2026-12-23.**
+  - `tests/fixtures/uganda_baseline.json` is also re-pinned by #2331 and the
+    infant-ages branch; whichever lands second re-pins on the merge.  **This
+    branch's entries are the three food ones** (ruling A, `3a72d827a`),
+    `content_hash` only, shapes unchanged:
+    `2018-19/_/food_acquired.parquet` (53,719 x 3) `2e2de2e5…d826d`,
+    `2019-20/_/food_acquired.parquet` (48,978 x 3) `dbc65f26…59598`,
+    `var/food_acquired.parquet` (356,836 x 3) `9dd74905…2879f`.  To redo
+    them on a merge, from the merged tree on a compute node, with `R` a
+    private empty root (the first line builds every Uganda table into `R`;
+    any such build will do, the script is this lane's scratch copy):
+
+    ```sh
+    LSMS_DATA_DIR=$R PYTHONPATH=. LSMS_COUNTRIES_ROOT=$PWD/lsms_library/countries \
+      python /global/scratch/users/ligon/tmp/sue-compute/scripts-mcd/build_country.py cold Uganda $R/../meas
+    PYTHONPATH=. python scripts/check_uganda_invariance.py --data-root $R --complete --report /tmp/ug.json  # names each mismatch
+    PYTHONPATH=. python tests/generate_baseline.py lsms_library/countries/Uganda $R/Uganda               # rewrites the whole manifest
+    git diff tests/fixtures/uganda_baseline.json
+    PYTHONPATH=. python scripts/check_uganda_invariance.py --data-root $R --complete                     # must pass
+    ```
+
+    `generate_baseline.py` rewrites every entry and drops the one
+    `content_hash_variants` list (`var/nutrition.parquet`, the two OpenBLAS
+    fingerprints); put that list back, and keep only the entries the merged
+    branches move.
+  - Development has since moved to `76b3596aa` (#2319, #2321; it adds
+    Nigeria `comparable_sets.yml` and a Nigeria `CONTENTS.org` entry); it
+    merges cleanly with `be1ce530b` and is not merged here.
+  - CI split (#2317, open, not in development `48f00fa28`): once merged, a new
+    test file that skips while running must be listed under "skips" in
+    `.github/pr_data_shards.json`.  This branch adds two test files,
+    `tests/test_gh2161_harvest_refused_deletion.py` and
+    `tests/test_gh2161_nigeria_asset_age_served.py`; check them against that
+    list at the final merge.
+
 ## §8 Drafts (not posted)
 
-### PR body (follow-up branch `sweep/missing-code-followup-20261222`)
+### PR body (PR #2328, branch `sweep/missing-code-followup-20261222`; corrected 2026-12-23 after review 97cc294b)
 
 Title: Missing-code follow-up: #2161's open items (A, B, I, N, D, E, J, C/K), served as ruled on 2026-12-22
 
@@ -1403,10 +1567,28 @@ in `tests/test_gh2161_nigeria_asset_age_served.py`.
 
 **N (#2273). Nigeria seed `Purchased` reads the purchase screen** (`s11eq14`)
 instead of filling False where the purchased quantity is missing.  False ->
-True on 74 rows, False -> NA on 24,203.  **3,781 seed rows leave
-`plot_inputs`** (2010Q3 1,213, 2012Q3 949, 2015Q3 41, 2018Q3 1,086, 2023Q3
+True on 74 rows, False -> NA on 24,242.  **3,742 seed rows leave
+`plot_inputs`** (2010Q3 1,178, 2012Q3 945, 2015Q3 41, 2018Q3 1,086, 2023Q3
 492): their only value was the fabricated False, so they are empty and
-`dropna(how='all')` removes them.  The maintainer accepted the drop.
+`dropna(how='all')` removes them.  The maintainer accepted the drop.  In
+W1-W3 they are lines whose seed-use question `s11eq3` answers no or is blank
+and that record nothing else; in W4/W5, tree-crop lines, which the planting
+roster asks no quantity.  Of those, 289 (W4) and 152 (W5) record trees
+planted this season in columns `plot_inputs` does not read; reported, not
+built.
+
+**The 2026-12-23 ruling: a seed line whose `s11eq3` says yes stays.**  39
+W1-W3 lines (2010Q3 35, 2012Q3 4; review 97cc294b counted 37, with 2 in
+2012Q3) say seed was used and record no quantity, unit or purchase answer.
+They are served as "seed used, amount unknown": `u` = `Unknown`, everything
+else NA (`Purchased` NA unless `s11eq14` answers).  `seed_rows_for_wave`
+carries `s11eq3` in a private marker that `assemble_plot_inputs` counts as
+payload, and nothing else rescues an empty line.  The canonical consumer rule
+counts 39 more unknown-unit rows.  `Feature('plot_inputs')` serves them too.
+Not changed and not ruled on: 892 2015Q3 rows come from lines that answer no
+to `s11eq3` but no to `s11eq14` as well, and are served `Purchased` False, as
+before; 486 yes lines lose the existing keep-first dedup (same crop listed
+twice on a plot).  Nigeria `CONTENTS.org` records both.
 
 **D. Refused harvest totals registered as a deletion** (Benin, Cote
 d'Ivoire): `<C>::crop_production::harvest-from-dispositions-refused`,
@@ -1445,8 +1627,9 @@ decision as #2161's when an `issue` locator begins "GH #2161", so Mali's
 999,999 evidence rests on the value recurring on 66 lines, not on an implied
 price.  Evidence text only.
 
-**Measured cold** (base development `1ab8d3a92`, head `c01e381ce`; every
-table of each country, private roots, deleted):
+**Measured cold** (base development `1ab8d3a92`, head `c01e381ce`, and for
+Nigeria head `a14fc5d21`; every table of each country, private roots,
+deleted):
 
 | country | tables equal | what moves |
 |---|---|---|
@@ -1455,16 +1638,31 @@ table of each country, private roots, deleted):
 | Ethiopia | 24 of 25 | `people_last7days`: 14 hours cells NA -> 98, their work dummies NA -> True (C/K) |
 | Mali | 26 of 26 | nothing served (the #2260 review notes) |
 | Niger | 21 of 25 | `cultivation_records` 1 cell, `plot_inputs` 1 row, `assets` 1 cell (C/K); `community_prices` 1 cell (J (a)) |
-| Nigeria | 21 of 24 | `assets` 27 `Age` cells (I); `nonfood_expenditures` +1 row (B; otherwise equal, E); `plot_inputs` -3,781 rows and 24,277 `Purchased` (N) |
+| Nigeria | 21 of 24 | `assets` 27 `Age` cells (I); `nonfood_expenditures` +1 row (B; otherwise equal, E); `plot_inputs` -3,742 rows and 24,316 `Purchased` (N and the 2026-12-23 ruling) |
 | Uganda | 26 of 29 | `food_acquired` 2 cells, `food_expenditures` and `food_prices` +2 rows (A) |
 
+Development `48f00fa28` changes no Nigeria frame (cold, 24 of 24 equal), so
+against review 97cc294b's `b5dd306b0` the only served change is the 39 rows
+(cold, `e225c1110` against `a14fc5d21`: 23 of 24 tables equal,
+`plot_inputs` +39, nothing else).
+
 **Cache.**  Every table of the seven countries re-warms, against
-`1ab8d3a92`: 174 of 563 L2-country hashes and 846 of 2,346 wave hashes
+`48f00fa28`: 174 of 563 L2-country hashes and 846 of 2,346 wave hashes
 (Benin 23, Cote d'Ivoire 22, Ethiopia 25, Mali 26, Niger 25, Nigeria 24,
 Uganda 29); `build_transforms_fingerprint` 0 of 47 and
 `framework_imports_fingerprint` 0 of 38.  No other country moves.
 
-**Tests.**  At `baed65e8a`, 74 test files in two batches on cold private
+**Tests.**  At the head: the #2273, #1118, crop-marker and refused-harvest
+files with credentials hidden, 85 passed, 5 skipped; #2273 with data, 7
+passed (`test_served_seed_purchase_counts` pins the 39 rows and every served
+`Purchased` count).  The focused files with data (11, at `be1ce530b`): 369
+passed, 3 skipped, and one failure in a new test's helper, fixed in
+`a0a10f373`.  The unit tier with credentials hidden (`LSMS_SKIP_AUTH=1`,
+`-n 12 --dist=loadfile`, at `be1ce530b`): 22,124 passed, 7,092 skipped, 4
+xfailed; besides that helper, one `test_gh1288_zero_exit_freshness` case
+failed when its `make` child aborted, and the file passed 132 of 132 three
+times and under xdist on rerun.  Mutants of the exception (removed, kept on
+any answer, always on, W2 call without it) each fail a test.  Earlier: at `baed65e8a`, 74 test files in two batches on cold private
 roots: 2,415 passed, 167 skipped, 4 xfailed; 783 passed, 1 skipped.  At
 `b9f57030b`, the 50 test files development changed since `ff07199b9`: 819
 passed, 1 skipped; 675 passed.  On a local merge with `23ac02291`, its two
@@ -1472,13 +1670,16 @@ new test files with the census tests: 158 passed.  None failed.  One mutant per 
 `when:` 6 (the served pin among them), N 5/1/1, D 1 (pairs read natively) and
 1 per country (no `rows: 0`), E 7, J (a) 3, C/K 2-3 each, the #2260 note 1.
 
-**Merges.**  Development `1ab8d3a92` is merged; development is now
-`23ac02291`, which merges cleanly.  Clean against 90 other refs.  Four that
+**Merges.**  Development `48f00fa28` is merged.  Clean against 108 other
+refs, among them #2331, #2333 and the infant-ages branch.  Four that
 conflict (`ehcvm-b-20261220`, `followups-20261219`,
 `review-followups-20261219`, `framework-20261220`) conflict with development
 in the same files.
-(`uganda-u15-20261220` is already in development.)  #2307 (not merged)
-changes Niger roster ages; this branch pins no roster age.
+#2307 (not merged) changes Niger roster ages; this branch pins no roster
+age.  `tests/fixtures/uganda_baseline.json`: this branch moves the three
+`food_acquired` entries (ruling A); #2331 and the infant-ages branch re-pin
+the file too, so whichever lands second re-pins on the merge (recipe in the
+ledger, §7).
 
 The gitnexus MCP server did not connect (CONNECTION_CLOSED); `rg`, `git` and
 `gh` (read-only) were used instead.
@@ -2230,6 +2431,13 @@ tables only.  Bundling decisions by country keeps the cost to one re-warm each.
   and xdg, `meas/mcd-fb`, five step clones, their mpl dirs): none is left,
   and `/local` went to 85%.  Step clones `work/mcd-*` (source only, 1.3 GB
   each) were left on n0175 and n0092 until the last step; see the report.
+- 2026-12-23 (PR #2328 review round): `git fetch` of GitHub development into
+  this worktree's FETCH_HEAD (`48f00fa28`, `76b3596aa`), read-only.
+  Merge-tree in the scratch bare clone (`mt_fu.sh`).  Steps on n0175 and
+  n0092 only: `mcd-sd` (cold pair, one L1 shared by both arms, peak about
+  1.3 GB), `mcd-pop`, `mcd-dup`, `mcd-hp3`, `mcd-hp4`, `mcd-sv` (3.8 GB root),
+  `mcd-sv2`, `mcd-ut`, `mcd-re1288`; every private root deleted at step end
+  by the step itself.
 - Not edited (shared files): CLAUDE.md and AGENTS.md line 634 still list tier B
   as "(Burkina Faso, Mali, Niger)"; CotedIvoire was already curated at base, and
   this branch brings the curated countries to 20 (16 new, Serbia the last).  `docs/guide/missing-codes.md` names no
