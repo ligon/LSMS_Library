@@ -558,6 +558,29 @@ across waves" above.)  From 2013-14 onward,
 =v= is a parish identifier — every household has one — and the
 issue disappears by construction.
 
+*** 2009-10 =GSEC1=: two variables name value-label sets the file lacks (GH #2238)
+
+/2026-12-22./  A cold build of any Uganda household table can print
+"Issue with categorical mapping: h1bq1" and the same for =h1bq3=.  The
+warnings come from =2009-10/Data/GSEC1.dta=, not from the table asked for:
+=plot_features= prints them because =v= is joined from =sample()=, whose
+2009-10 build reads that file.  A warm read does not open it and is silent.
+
+- =h1bq1= ("Visit 1-Interviewer Code", 34 distinct values, 2,571 of 2,975
+  rows filled) is attached to a value-label set called =names=, and =h1bq3=
+  ("Team Leader Code", 9 values, 2,590 rows) to one called =names2=.  The
+  file defines nine label sets and neither of these.  They are missing, not
+  malformed.  Staff names removed before release would leave this trace;
+  that is an inference, and no document held says so.
+- The reader returns both columns unchanged, as the recorded numbers.  No
+  config, script or test here reads either one, so no served value depends
+  on them.  The interview dates (=h1bq2a=, =h1bq2b=, =h1bq2c=) carry no
+  label set and are unaffected.
+- No other wave's =GSEC1= has the defect.  2005-06 =AGSEC1B.dta= and
+  =csec1.dta= have the same kind of gap on staff and data-entry codes.
+
+The warning is accurate and is left on.
+
 *** HH-level =Region= on =sample()=
 
 Since =v= can be a synthetic =@lat,lon= label (§above) that has no

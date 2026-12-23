@@ -120,6 +120,151 @@ same-release household cover nor the same-round UPD cover. Two further
 unmatched UPD keys occur in the original household cover (#449).
 Keep these discrepancies separate when attaching a short-rain year.
 
+** Which calendar year each season covers (GH #2284, 2026-12-22)
+The long rains have one year per round, printed on the form (a few
+leftover headings and questions disagree; see "Unresolved" below).  The
+short rains do not: each household answers "What year was the last completed
+short rainy season?", and B sections (3B, 4B, 5B) refer to that answer.
+Rounds 1-4 were read on the public English forms (R1 XLS; R2, R3 and R4
+PDF; links in =examples/tanzania_nps/fields.md=), the Extended, 2019-20 and
+2020-21 samples on the forms in their =Documentation/=.
+
+| round, sample (WB)      | long rains (A) | source         | short rains (B), code 1 / 2 | source, form 2 / 3A / 3B        | households, code 1 / 2 |
+|-------------------------+----------------+----------------+-----------------------------+---------------------------------+------------------------|
+| 2008-09 (76)            | 2008           | 2A Q1, 3A list | 2007 / 2008                 | Q5 / Q64 / Q65                  | 1,214 / 1,078          |
+| 2010-11 (1050)          | 2010           | 2A Q1, 3A list | 2009 / 2010                 | Q11 / Q73 / Q74                 | 2,384 / 384            |
+| 2012-13 (2252)          | 2012           | 2A Q1, 3A list | 2011 / 2012                 | Q11 / Q75 / Q76                 | 2,094 / 1,237          |
+| 2014-15 Refresh (2862)  | 2014           | 2A Q1, 3A list | 2013 / 2014                 | Q11 / Q75 / Q76                 | 1,452 / 645            |
+| 2014-15 Extended (3455) | 2014           | 2A Q1, 3A list | 2013 / 2014                 | Q11 / Q75 / Q76                 | 473 / 154              |
+| 2019-20 (3885)          | 2018           | 3A list, Q3    | 2017 / 2018 (see below)     | Q11 / Q75 (not released) / none | 8 / 1,067              |
+| 2020-21 (5639)          | 2020           | 3A list, Q3    | 2019 / 2020                 | Q11 / Q75 / Q76 (not released)  | 971 / 1,856            |
+
+Household counts use the filter member's =ag2a_11= in rounds 2-4, 2019-20
+and, where it is filled, 2020-21; elsewhere 3A (=s3aq64=, =ag3a_75=), then
+3B.  Round 1 released no filter member: its screening questions are in
+=SEC_A_T=, without the household's year; =st2q4= and the form say 2008 for
+every household.  The 2020-21 filter member holds 230
+households.  In round 3, 89 of the households counted have a code only in 3A or
+3B (9 / 80).  Every household with a 4B crop record has a single code,
+except 4 of 724 in round 1 whose 3A plots give both.  "Not released" means
+the form prints the question and the file has no variable for it.  The
+2019-20 form prints no year question in 3B.
+
+*The survey round does not give the short-rains year, and neither does the
+interview month.*  The question is relative to the interview, so the year
+does depend on when the household was visited, but not mechanically: of the
+households interviewed from May of the second survey year on, 211 of 1,041
+(round 1), 849 of 1,175 (round 2), 146 of 1,257 (round 3), 281 of 879
+(Refresh), 91 of 227 (Extended) and 286 of 1,716 (2020-21) still report the
+EARLIER year.  Use the recorded code, not a date rule.  Round 2 stands out:
+72 per cent of those households report 2009, where 12 to 40 per cent do so
+in the other samples.  No document held explains the share, but two sets of
+the households' own answers support the recorded 2009:
+- Sales (5B, first customer).  These households dated 179 sales.  155 are
+  before October 2010, so they cannot be sales of a crop of the 2010 rains;
+  154 of the 155 fall from October 2009 on.  Of the 131 households that
+  sold, 110 have only such sales.
+- Harvest months (4B).  A harvest of the 2010 rains should be over by the
+  interview.  Of 233 of these households with a last harvest month in January
+  to August, 25 give a month later in the year than their interview month, so
+  that harvest was in 2010 or before.  Of households naming the later year,
+  in the four other samples with over 100 of them interviewed from May on, 0
+  to 5 per cent do.  Interviews from August on cannot show it.
+124 of the 267 with a 4B crop record have one or the other.  For the rest
+2009 is recorded, not verified; sale dates and harvest months are recorded
+answers too.
+
+*Which season crosses a calendar year.*  Only the HARVEST of the short
+rains does.  The rain of the short season named Y falls in Y, so rainfall for
+it belongs to September to December of Y.  The 3A label
+sets name code years "OCT-DEC" of the year (R2 =ag3a_73=, R3, R4 and
+2020-21 =ag3a_75=, 2019-20 =ag2a_11=), and the round 4 interviewer manual
+(Q11, printed pp. 100-101) says the season "takes place from September to
+December" and is completed "when the majority of crops from the season
+have been harvested".  Its Swahili version adds that this holds in places
+with two rainy seasons a year.  Harvest months are recorded without a year.
+Of the 4B harvests with an end month, 84 to 93 per cent by sample end in
+January to August, so if the season is the one named they fall in the year
+AFTER the one that names it.  That is an inference from the months.  The manual is
+round 4's; no other NPS round's manual is held.  No document held gives the
+months of the long rains.  4A harvests end mostly in April to August (81 to
+90 per cent).
+
+*Unresolved.*
+- *2019-20 short rains.*  The sources contradict each other.  Q11 of the
+  form prints its codes as 2019 and 2020; the 3B heading of the same form
+  prints 2017 and 2018; 3A Q76-85 ask about 2017 and 2018; and the released
+  =ag2a_11= labels codes 1 and 2 "OCT-DEC 2017" and "OCT-DEC 2018".  The
+  table takes 2017 / 2018.  Q11's printed codes cannot hold: the last
+  household with a code was interviewed in January 2020, before any 2020
+  season, and the 8 code-1 households were interviewed between February and
+  October 2019, before the 2019 season could be complete.  But the 5B sales
+  do not support 2018 for code 2 (next item), so the year of the 1,067 code-2
+  households is recorded, not verified.
+- *Sales dated before the season.*  First-customer sales in 5B whose month
+  and year fall before October of the year the household's code names:
+
+  | sample             | code 1   | code 2    | code 2, per cent |
+  |--------------------+----------+-----------+------------------|
+  | 2010-11            | 7 of 431 | 3 of 13   |               23 |
+  | 2012-13            | 4 of 395 | 11 of 99  |               11 |
+  | 2014-15 Refresh    | 5 of 190 | 8 of 106  |                8 |
+  | 2014-15 Extended   | 0 of 42  | 5 of 23   |               22 |
+  | 2019-20            | 0 of 1   | 22 of 40  |               55 |
+  | 2020-21            | 5 of 130 | 35 of 129 |               27 |
+
+  Round 1 asks for no sale month or year.  Two readings of 2019-20, and
+  nothing held decides between them.  Either the code is a year late: these
+  households sold a crop of the 2017 rains, or named the season by its
+  harvest year.  Or the sale year is wrong: the =ag5b_07_2= label set stops
+  at 2018, all 19 sales of households interviewed from February to July 2019
+  are recorded as 2018, and 20 of the 22 early sales would not postdate the
+  interview if they were 2019 sales.  Harvest months are too few to settle
+  it: 5 of the 48 code-2 households interviewed by July 2019 with a harvest
+  ending in January to August give a last month later in the year than the
+  interview, so for those five the code is a year late if the months are
+  right.
+  In 2020-21, 28 of the 35 early sales would not postdate the interview a
+  year later, but that label set runs to 2021, so no missing label explains
+  them.  There the harvest months do point to a late code for the first
+  interviews: 12 of the 20 code-2 households interviewed in January to March
+  2021 give a last harvest month still to come, against 2 of 61 interviewed
+  in April to July.
+- *Leftover years on the forms.*  2020-21: the Section 5 flap (PDF page 24)
+  is headed "5A. LONG RAINY SEASON 2021" and lists crops of "the long rainy
+  season 2021", and two harvest questions of 4A (PDF page 17) say 2014; 3A,
+  the 4A and 5A headings and the released labels say 2020.  Round 2: the
+  Section 5 flap (PDF page 24) is headed "5A. LONG RAINY SEASON 2008" above
+  text that says 2010, and the 5A sale question (page 21) says 2008; 2A, 3A,
+  4A and the 5A heading say 2010.  The table takes the majority year.  Round
+  1: the short-rains screening question (household form, sheet T, Q4; =st2q4=)
+  says 2008 for every household, also for those whose own code is 2007.
+- *Households whose own answers differ* between the filter and 3A: 23 of
+  2,627 (round 2), 26 of 3,209 (round 3), 13 of 2,089 (Refresh), 4 of 622
+  (Extended), 0 of 164 (2020-21).  A further 2 households in round 2 and 2 in
+  round 3 give both codes within 3A and are not in those denominators.  The
+  filter against 3B differs in 1 of 28 (round 2) and 1 of 14 (Refresh).  In
+  round 1, 3A against 3B differs in 2 of 50, and 4 households give both codes
+  within 3A.  #2107 counts the same conflicts by plot.
+- *Harvests outside the season.*  4B records ending in April to August (18
+  to 47 per cent by sample) and 4A records ending in October to February (4
+  to 8 per cent) may be late harvests, or crops of the other season.
+- *Single-rain areas.*  No form or manual held says how a household in an
+  area with one rainy season should assign it to A or B.  The round 4 Swahili
+  manual only limits the September to December definition to two-season areas.
+- *2020-21.*  The 32 households interviewed in January 2022 could answer
+  only 2019 or 2020; a 2021 season already completed would have no code.
+
+*Agreement with the other entries.*  The years agree with the round table in
+=examples/tanzania_nps/fields.md= and with #2107: the 2011 / 2012 labels at
+=ag3b_76= in both round 4 samples are wrong, the forms print 2013 / 2014.
+The previous entry stands: long-season wording on B-section labels, as at
+=s5bq1= in round 1 and =ag5b_01= in round 4, does not change the season or
+the year.  2019-20 adds a case: =ag5a_01= and =ag5b_01= both say "long rainy
+season 2014", a leftover from round 4, not the 2018 and 2017 / 2018 above.
+The perennial sections (6A, 6B, 7A, 7B; #2119) ask about the last 12 months
+or a dated production period, not a rainy season, and are outside this table.
+
 ** Section 3B describes only new plots, R1-R4 (GH #2097, 2026-12-21)
 In rounds 1-4 and the Extended release, 3B lists the 2A plots again
 (R1 misses 33 roster plots, #2113) and then the 2B additions.  For a plot already in 3A (=s3bq1b=,
