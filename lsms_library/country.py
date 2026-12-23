@@ -11656,6 +11656,10 @@ class Country:
                     allow_inferred=allow_inferred, shipped_factors=shipped_factors,
                     holdout=holdout, harmonised=harmonised)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
+                if checked['holdout'] is not None:
+                    # GH #2289: a mapping naming a country this call does not
+                    # read is refused here, before anything is read.
+                    checked['holdout'].require_read((self.name,))
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
                 # `j` level); `map_labels` is the {target: variant} selection
@@ -12286,7 +12290,8 @@ class Country:
                     "    from other households' sales.  Reaches sales read from\n"
                     "    crop_production too (Ethiopia's section 12).  Counts\n"
                     "    are in the valuation record under 'holdout'.  Feature\n"
-                    "    takes the {country: households} form only (GH #2289).\n"
+                    "    takes the {country: households} form only.  Every country\n"
+                    "    named must be one the call reads (GH #2289).\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(

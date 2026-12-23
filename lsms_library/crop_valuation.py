@@ -82,6 +82,10 @@ prediction through the screen either.  Every row is still served, with a sale's
 recorded amount.  The record counts the withheld sales per source and wave
 (``record['holdout']``).  Omitted, nothing changes, the record included.
 
+Ids are as the table serves them, after the panel link.  A raw id from the
+survey file may be served under another name, or be the served id of a different
+household, which would then be withheld instead.
+
 :func:`sale_kg_check` (GH #2263) compares a sale's two amounts, ``Quantity_kg``
 and ``Quantity`` times the kilograms one unit stands for, and says where that
 weight comes from.  A report: it changes nothing and applies no threshold.
@@ -250,10 +254,11 @@ class DonorSalesMissingWarning(UserWarning):
 
 
 class HoldoutNotMatchedWarning(UserWarning):
-    """``holdout=`` names households, and the call serves none of them, so no
-    sale was withheld.  Ids in another form (unwalked, without their leading
-    zeros) look the same as households with no crops, so it is said.  The
-    record counts the households found and not found on every such call.
+    """``holdout=`` names households the call does not serve, so no sale of
+    theirs was withheld.  Raised whether none or only some are missing: an id in
+    another form (raw, or without its leading zeros) looks the same as a
+    household with no crops in the waves read.  The message gives counts, never
+    an id; the record has them on every call.
     """
 
 
@@ -261,14 +266,16 @@ class Holdout:
     """The households a ``holdout=`` names, read once (:func:`read_holdout`).
 
     ``by_country`` is ``{country: frozenset of ids}``, or None where the caller
-    passed ids alone, which are then ``ids``.
+    passed ids alone, which are then ``ids``.  ``read`` is the countries the
+    call reads, once :meth:`require_read` has passed them.
     """
 
-    __slots__ = ('by_country', 'ids')
+    __slots__ = ('by_country', 'ids', 'read')
 
     def __init__(self, by_country=None, ids=None):
         self.by_country = by_country
         self.ids = ids
+        self.read = frozenset()
 
     def of(self, country: str) -> frozenset:
         """The ids withheld in *country*; empty where a mapping omits it."""
@@ -284,6 +291,26 @@ class Holdout:
                 "household ids repeat across countries, so ids alone would withhold "
                 "unrelated households")
 
+    def require_read(self, countries: Iterable[str]) -> None:
+        """Refuse a named country the call does not read: it would withhold nothing.
+
+        *countries* are those the call reads.  Omitting one of them is fine.
+        One rule for ``Feature`` and ``Country``: a ``Country`` call reads one
+        country, so a mapping that also names others is refused there, even
+        when it names this one.  ``Feature`` checks once for the whole call,
+        and each country it then reads finds itself in ``read``.
+        """
+        countries = frozenset(countries)
+        if self.by_country is None or (countries and countries <= self.read):
+            return
+        unread = sorted(set(self.by_country) - countries)
+        if unread:
+            raise CropValuationError(
+                f"crop_disposition() holdout= names {', '.join(unread)}, which this call "
+                f"does not read, so nothing would be withheld there.  It reads "
+                f"{', '.join(sorted(countries)) or 'no country'}; name only countries it reads")
+        self.read = countries
+
 
 def _household_ids(households: Any) -> frozenset:
     if isinstance(households, (str, bytes, Mapping, pd.DataFrame)) or not isinstance(
@@ -294,18 +321,37 @@ def _household_ids(households: Any) -> frozenset:
     ids = list(households)
     bad = next((x for x in ids if not isinstance(x, str) or not x.strip()), None)
     if bad is not None or any(x is None for x in ids):
+        got = 'blank string' if isinstance(bad, str) else type(bad).__name__
         raise CropValuationError(
             "crop_disposition() holdout= holds household ids as the table serves them, "
-            f"non-empty strings; got a {type(bad).__name__}.  For a boolean flag on a "
+            f"non-empty strings; got a {got}.  For a boolean flag on a "
             "served frame pass df.index.get_level_values('i')[flag].")
     return frozenset(ids)
+
+
+def _meant_countries(keys: Iterable[Any], known: Iterable[str]) -> list[str]:
+    """The countries of *known* that a key of *keys* nearly spells.
+
+    Never the key itself, which may be a household id; one holding a digit is
+    not taken for a country at all.
+    """
+    import difflib
+    folded = {k.casefold(): k for k in known}
+    got = set()
+    for key in keys:
+        if isinstance(key, str) and not any(ch.isdigit() for ch in key):
+            word = '_'.join(key.casefold().split())
+            got.update(difflib.get_close_matches(word, folded, n=1, cutoff=0.7))
+    return sorted(folded[k] for k in got)
 
 
 def read_holdout(holdout: Any, valuation: Any) -> Holdout | None:
     """``holdout=`` as a :class:`Holdout`, refusing what cannot name households.
 
-    Before any read, and without printing an id.  A country name with no
-    config is refused, since it would withhold nothing.
+    Before any read.  No refusal prints an id, nor a mapping key it does not
+    recognise: ``{household: flag}`` reads as a mapping whose keys are ids.  A
+    country name with no config is refused, since it would withhold nothing;
+    :meth:`Holdout.require_read` refuses one the call does not read.
     """
     if holdout is None:
         return None
@@ -318,13 +364,16 @@ def read_holdout(holdout: Any, valuation: Any) -> Holdout | None:
     if not isinstance(holdout, Mapping):
         return Holdout(ids=_household_ids(holdout))
     from .paths import countries_root
-    unknown = [c for c in holdout
-               if not isinstance(c, str) or not c
-               or not (countries_root() / c / '_' / 'data_scheme.yml').is_file()]
+    known = {p.parent.parent.name for p in countries_root().glob('*/_/data_scheme.yml')}
+    unknown = [c for c in holdout if not isinstance(c, str) or c not in known]
     if unknown:
+        meant = _meant_countries(unknown, known)
         raise CropValuationError(
-            f"crop_disposition() holdout= names no country of the library: "
-            f"{sorted(map(str, unknown))[:5]}")
+            "crop_disposition() holdout= takes a mapping as {country: households}, and "
+            f"{len(unknown)} of its {len(holdout)} keys are no country of the library."
+            + (f"  Did you mean {', '.join(meant)}?" if meant else '')
+            + "  Household ids go in a list, or in {country: list}; for a flag per "
+            "household pass the ids it flags, never {household: flag}.")
     return Holdout(by_country={c: _household_ids(x) for c, x in holdout.items()})
 
 
@@ -874,6 +923,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     check_shipped_factors(shipped_factors, valuation)
     holdout = read_holdout(holdout, valuation)
     name = country.name
+    if holdout is not None:
+        holdout.require_read((name,))
     withheld_ids = frozenset() if holdout is None else holdout.of(name)
     out = df.copy()
     out.attrs = dict(df.attrs)
@@ -939,11 +990,13 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     sold = use == 'sold'
     held = (np.isin(hh, list(withheld_ids)) if withheld_ids   # GH #2289
             else np.zeros(N, dtype=bool))
-    if withheld_ids and not held.any():
+    unserved = len(withheld_ids - set(hh)) if withheld_ids else 0
+    if unserved:
         warnings.warn(
-            f"{name}/crop_disposition(holdout=...): none of the {len(withheld_ids)} "
-            f"households named is served here, so no sale is withheld.  Ids must be as "
-            f"the table serves them (index level i).",
+            f"{name}/crop_disposition(holdout=...): {unserved} of the {len(withheld_ids)} "
+            f"households named are not served here, so no sale of theirs is withheld.  "
+            f"Either they have no crops in the waves read, or their ids are not as the "
+            f"table serves them (index level i).",
             HoldoutNotMatchedWarning, stacklevel=3)
     reported = resp == 'reported'
     survey_kg = np.isfinite(kg0)
@@ -1434,7 +1487,8 @@ KG_PER_UNIT_SOURCES = ('unit_is_kg', 'stated_mass', 'other_sellers', 'none')
 DERIVED_SALE_KG_KEYS = ('Burkina_Faso::crop_disposition::emc-plate-kg',)
 
 #: The other keys on ``Quantity_kg``: the respondent's own total, cleaned of
-#: codes.  Every registered key is in one list or the other (a test holds it).
+#: codes.  Every registered key is in one list or the other (a test holds it);
+#: one in neither is read as computed (:func:`_computed_weight_keys`).
 REPORTED_SALE_KG_KEYS = ('Burkina_Faso::crop_disposition::sold-kg-estimate',
                          'Mali::crop_disposition::sold-kg-estimate',
                          'Ethiopia::crop_disposition::kgs-zero-withheld')
@@ -1445,6 +1499,17 @@ _RATIO_BANDS = ('below_0.1', '0.1_to_0.5', '0.5_to_2', '2_to_10', 'above_10')
 
 class SaleKgCheckError(ValueError):
     """A frame :func:`sale_kg_check` cannot judge."""
+
+
+def _computed_weight_keys(countries: Iterable[str]) -> set[str]:
+    """The keys whose weight can check nothing: :data:`DERIVED_SALE_KG_KEYS`, and
+    any other the *countries* register on ``Quantity_kg`` that is not listed as a
+    report.  Uncompared is the safer reading of a key nobody has classified."""
+    from .derivations import derivation_records
+    return set(DERIVED_SALE_KG_KEYS) | {
+        key for c in countries for key, rec in derivation_records(c).items()
+        if '::crop_disposition::' in key and 'Quantity_kg' in rec.columns
+        and key not in REPORTED_SALE_KG_KEYS}
 
 
 def _literal_kilograms(units: np.ndarray) -> np.ndarray:
@@ -1558,7 +1623,7 @@ def sale_kg_check(crop_disposition: pd.DataFrame, *, country: str | None = None)
 
     derived = np.zeros(n, dtype=bool)
     if 'Derivation' in flat:
-        computed = set(DERIVED_SALE_KG_KEYS)
+        computed = _computed_weight_keys(np.unique(where))
         derived |= np.array([bool(computed & set(x.split(MULTI_SEP)))
                              for x in _strings(flat['Derivation'])], dtype=bool)
     has_q = np.isfinite(q) & (q > 0)

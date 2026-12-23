@@ -5,6 +5,7 @@ uses and everybody else's are valued from the remaining sales.  Every row is
 still served.  Omitted, the call is the one it was.
 """
 import json
+import traceback
 import warnings
 
 import numpy as np
@@ -51,11 +52,105 @@ def test_what_holdout_accepts_and_refuses():
             V.read_holdout(bad, 'sale_price')
 
 
-def test_a_refusal_prints_no_household_id():
-    for bad in (['SECRET-ID', 7], {'Mali': ['SECRET-ID', None]}):
-        with pytest.raises(V.CropValuationError) as exc:
-            V.read_holdout(bad, 'sale_price')
-        assert 'SECRET-ID' not in str(exc.value)
+def _callers():
+    """The two front doors, each refusing before it reads a file."""
+    import lsms_library as ll
+    return [lambda h: ll.Country('Mali').crop_disposition(valuation='sale_price', holdout=h),
+            lambda h: ll.Feature('crop_disposition')(['Mali'], valuation='sale_price', holdout=h)]
+
+
+def _refusal(call, holdout):
+    """The refusal's whole text: its message, notes and anything chained to it."""
+    with pytest.raises(V.CropValuationError) as exc:
+        call(holdout)
+    return ''.join(traceback.format_exception_only(exc.value)) + ''.join(
+        repr(e) for e in (exc.value.args, exc.value.__cause__, exc.value.__context__))
+
+
+@pytest.mark.parametrize('bad', [
+    ['SECRET-ID', 7], {'Mali': ['SECRET-ID', None]}, {'Mali': {'SECRET-ID': True}},
+    {'SECRET-ID': True}, {'SECRET-ID': 1}, {'SECRET-ID': ['SECRET-ID']},
+    pd.Series([True, False], index=['SECRET-ID', 'SECRET-ID-2']).to_dict(),
+    pd.Series([True], index=pd.Index(['SECRET-ID'], name='i')),
+    {'Mali': ['h1'], 'SECRET-ID': True}, {'SECRET-ID' * 60: True}, {'SECRETID': True}])
+def test_a_refusal_prints_no_household_id(bad):
+    for call in [lambda h: V.read_holdout(h, 'sale_price'), *_callers()]:
+        assert 'SECRET' not in _refusal(call, bad)
+
+
+def test_a_flag_by_household_is_told_that_ids_go_in_a_list():
+    flag = pd.Series(True, index=[f'10{k:02d}' for k in range(12)]).to_dict()
+    for call in _callers():
+        said = _refusal(call, flag)
+        assert '12 of its 12 keys' in said and 'ids go in a list' in said
+        assert 'Did you mean' not in said and '10' not in said
+
+
+@pytest.mark.parametrize('key, meant', [
+    ('Mail', 'Mali'), ('mali', 'Mali'), ('Burkina Faso', 'Burkina_Faso'), ('Etiopia', 'Ethiopia'),
+    ('Mali7', None), ('SECRET', None), (7, None), (None, None), ('', None)])
+def test_a_misspelt_country_is_named_only_as_the_librarys_own(key, meant):
+    said = _refusal(lambda h: V.read_holdout(h, 'sale_price'), {key: ['h1']})
+    assert '1 of its 1 keys' in said
+    assert (f'Did you mean {meant}?' in said) if meant else ('Did you mean' not in said)
+    if isinstance(key, str) and key:
+        assert key not in said.replace(meant or '\0', '')
+
+
+def test_a_blank_id_is_called_blank():
+    assert 'got a blank string' in _refusal(lambda h: V.read_holdout(h, 'sale_price'), ['h1', ' '])
+
+
+def test_a_country_named_and_not_read_is_refused():
+    """Its households would not be withheld from anything, and nothing would say
+    so.  Naming the country read as well does not help."""
+    import lsms_library as ll
+    country, feature = _callers()
+    for call in (country, feature,
+                 lambda h: valued(FakeCountry(geo=GEO), frame(sellers(1, price=1.0)), holdout=h)):
+        for bad in ({'Ethiopia': ['SECRET-ID']}, {'Mali': ['SECRET-ID'], 'Ethiopia': ['h2']},
+                    {'Uganda': ['SECRET-ID']}):
+            said = _refusal(call, bad)
+            assert (sorted(set(bad) - {'Mali'})[0] in said and 'does not read' in said
+                    and 'It reads Mali;' in said and 'SECRET' not in said)
+    # asked for, but Uganda has no such table
+    with pytest.raises(V.CropValuationError, match='names Uganda, which'):
+        ll.Feature('crop_disposition')(['Mali', 'Uganda'], valuation='sale_price',
+                                       holdout={'Uganda': ['h1']})
+    with pytest.raises(V.CropValuationError, match='names Uganda, which'):
+        ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Uganda': ['h1']})
+
+
+def test_a_mapping_may_omit_a_country_that_is_read(monkeypatch):
+    """Through Feature, countries given once; each reads its own part."""
+    import lsms_library as ll
+    from lsms_library.country import Country
+    real, seen = V.value_disposition, []
+
+    def on_a_fake(country, df, **kw):
+        seen.append(country.name)
+        return real(FakeCountry(name=country.name, geo=GEO), df, **kw)
+    monkeypatch.setattr(V, 'value_disposition', on_a_fake)
+    monkeypatch.setattr(Country, '_aggregate_wave_data',
+                        lambda self, *a, **kw: frame(sellers(12, price=10.0)))
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        warnings.simplefilter('error', V.HoldoutNotMatchedWarning)
+        out = ll.Feature('crop_disposition')(
+            (c for c in ('Mali', 'Burkina_Faso')), valuation='sale_price', holdout={'Mali': ['s1']})
+    assert seen == ['Mali', 'Burkina_Faso'] and set(seen) == set(out.index.get_level_values('country'))
+    assert record(out)['holdout']['excluded_sales'] == {'crop_disposition': {W: 1}}
+    assert record(out, 'Burkina_Faso')['holdout'] == {
+        'households': 0, 'households_found': 0, 'households_not_found': 0,
+        'excluded_sales': {'crop_disposition': {W: 0}}}
+
+
+def test_a_holdout_read_once_is_checked_again_by_another_country():
+    held_out = V.read_holdout({'Mali': ['s1']}, 'sale_price')
+    held_out.require_read(['Mali', 'Ethiopia'])
+    held_out.require_read(['Ethiopia'])                   # one of those the call reads
+    with pytest.raises(V.CropValuationError, match='names Mali, which'):
+        held_out.require_read(['Niger'])
 
 
 def test_feature_needs_the_country_of_each_household():
@@ -191,19 +286,35 @@ def test_the_screens_on_units_state_and_quantities_still_apply():
     assert value(out, 'h2', 'consumed')['valuation_withheld'] == 'no_sale_in_state'
 
 
-def test_a_holdout_matching_nobody_warns_and_counts_without_ids():
+@pytest.mark.parametrize('hold, found, missing', [
+    (['SECRET-ID'], 0, 1), (['SECRET-ID', 's1'], 1, 1), (['0s1', 'SECRET-ID', 's1', 's2'], 2, 2)])
+def test_ids_not_served_warn_with_counts_and_no_id(hold, found, missing):
     rows = sellers(12, price=10.0) + [row('h1', 'consumed', 2.0, 'Tas')]
     with pytest.warns(V.HoldoutNotMatchedWarning) as caught:
-        out = valued(FakeCountry(geo=GEO), frame(rows), holdout=['SECRET-ID'])
-    assert 'SECRET-ID' not in str(caught[0].message)
-    assert record(out)['holdout']['households_not_found'] == 1
+        out = valued(FakeCountry(geo=GEO), frame(rows), holdout=hold)
+    said = [str(w.message) for w in caught if w.category is V.HoldoutNotMatchedWarning]
+    assert len(said) == 1 and f'{missing} of the {len(hold)} households' in said[0]
+    assert not any(x in said[0] for x in hold)
+    assert not any(x in json.dumps(out.attrs[V.ATTRS_KEY]) for x in ('SECRET-ID', '0s1'))
+    got = record(out)['holdout']
+    assert (got['households_found'], got['households_not_found']) == (found, missing)
+
+
+def test_a_holdout_all_served_or_empty_is_quiet():
+    rows = sellers(12, price=10.0) + [row('h1', 'consumed', 2.0, 'Tas')]
     with warnings.catch_warnings():
         warnings.simplefilter('error', V.HoldoutNotMatchedWarning)
-        out = valued(FakeCountry(geo=GEO), frame(rows), holdout=['SECRET-ID', 's1'])
-        valued(FakeCountry(geo=GEO), frame(rows), holdout={'Burkina_Faso': ['s1']})
-    assert 'SECRET-ID' not in json.dumps(out.attrs[V.ATTRS_KEY])
-    got = record(out)['holdout']
-    assert (got['households_found'], got['households_not_found']) == (1, 1)
+        for hold in (['s1', 'h1'], [], {}, {'Mali': []}):     # h1 sells nothing, and is served
+            valued(FakeCountry(geo=GEO), frame(rows), holdout=hold)
+
+
+def test_a_withheld_households_implausible_use_is_still_screened():
+    """Only its sales leave the screen: forty uses of 1 Tas and h1's of 5000."""
+    rows = sellers(12, price=10.0) + [row(f'c{k}', 'consumed', 1.0, 'Tas') for k in range(40)]
+    rows += [row('h1', 'consumed', 5000.0, 'Tas'), row('h1', 'sold', 1.0, 'Tas', value=10.0)]
+    for kw in ({}, {'holdout': ['h1']}):
+        use = value(valued(FakeCountry(geo=GEO), frame(rows), **kw), 'h1', 'consumed')
+        assert pd.isna(use['Value']) and use['valuation_withheld'] == 'quantity_implausibly_high'
 
 
 def test_an_empty_frame_takes_a_holdout():

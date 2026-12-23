@@ -160,6 +160,15 @@ def test_every_registered_weight_is_a_report_or_a_computation():
     assert not set(V.DERIVED_SALE_KG_KEYS) & set(V.REPORTED_SALE_KG_KEYS)
 
 
+def test_a_weight_nobody_has_classified_is_not_compared(monkeypatch):
+    """At run time an unlisted key is read as computed, the safer way round."""
+    df = frame([sale('a', 2.0, 'Kg', 2.0)], Derivation=[OWN])
+    assert V.sale_kg_check(df, country='Burkina_Faso')['comparison'].tolist() == ['compared']
+    monkeypatch.setattr(V, 'REPORTED_SALE_KG_KEYS', ())
+    out = V.sale_kg_check(df, country='Burkina_Faso')
+    assert out['comparison'].tolist() == ['derived_weight'] and out['weight_derived'].all()
+
+
 @pytest.mark.requires_s3
 def test_the_issues_counts_on_the_served_frames():
     """AgWelfare's count on the issue: of the 2021-22 sales in kilograms, 7 of

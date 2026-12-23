@@ -1460,6 +1460,11 @@ class Feature:
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
+        if checked["holdout"] is not None:
+            # A country named and not read would withhold nothing, silently.
+            # One that does not declare the table is not read either.
+            targets = list(targets)
+            checked["holdout"].require_read(c for c in targets if c in self.countries)
         if checked["units"] == "iu":
             # These are selections. Repeated country labels must not double
             # the totals, and all countries must see the same wave iterator.
