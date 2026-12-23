@@ -11,11 +11,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 import math
 from numbers import Real
-import warnings
 
 import numpy as np
 from scipy import sparse
-from scipy.sparse.linalg import MatrixRankWarning, spsolve
+from scipy.sparse.linalg import splu
 from scipy.stats import median_abs_deviation
 
 from .._food_iu import explicit_unit
@@ -106,6 +105,40 @@ def _elimination_order(columns, restrictions):
     return np.array(sorted(range(len(rank)), key=rank.__getitem__))
 
 
+def _solve_system(gram, rhs, order, penalties):
+    """Reject unresolved splits between confounded unit effects.
+
+    A small residual cannot diagnose an arbitrary split between nearly
+    identical columns. When a penalty contributes less than sqrt(machine
+    epsilon) of a diagonal entry, check the pivots after scaling.
+    A tiny penalty is harmless when the data identify the split.
+    """
+    n = len(penalties)
+    ridge = np.asarray(penalties)
+    diagonal = gram.diagonal()[:n]
+    tol = np.sqrt(np.finfo(float).eps)
+    weak = np.any((ridge > 0) & (ridge < tol * diagonal))
+    scale = np.ones_like(rhs)
+    if weak:
+        # Normalize the variable diagonals and then the constraint rows.
+        # Otherwise a *large* penalty can give a multiplier a tiny pivot.
+        np.divide(1., np.sqrt(diagonal), out=scale[:n], where=diagonal > 0)
+        if n < len(rhs):
+            constraints = gram[n:, :n].multiply(scale[:n])
+            scale[n:] = 1. / constraints.max(axis=1).toarray().ravel()
+        gram = gram.multiply(scale).multiply(scale[:, None]).tocsc()
+    system = gram[order, :][:, order].tocsc()
+    try:
+        factor = splu(system, permc_spec="NATURAL")
+    except RuntimeError as exc:
+        raise ArithmeticError("Singular constrained regression. Check the penalties.") from exc
+    if weak and np.any(np.abs(factor.U.diagonal()) < tol):
+        raise ArithmeticError("Unstable constrained regression. Increase the small penalties.")
+    solution = np.empty_like(rhs)
+    solution[order] = factor.solve((scale * rhs)[order])
+    return scale * solution
+
+
 def _ridge(x, y, weights, means, cell, penalties, columns, anchored):
     """Weighted FWL on observed price indicators, then constrained ridge.
 
@@ -122,22 +155,17 @@ def _ridge(x, y, weights, means, cell, penalties, columns, anchored):
         gram = sparse.bmat([[gram, c.T], [c, None]], format="csc")
         rhs = np.r_[rhs, np.zeros(len(restrictions))]
     order = _elimination_order(columns, restrictions)
-    solution = np.empty_like(rhs)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", MatrixRankWarning)
-        try:
-            system = gram[order, :][:, order].tocsc()
-            solution[order] = spsolve(system, rhs[order], permc_spec="NATURAL")
-        except MatrixRankWarning as exc:
-            raise ArithmeticError("Singular constrained unit regression") from exc
+    solution = _solve_system(gram, rhs, order, penalties)
     if not np.isfinite(solution).all() or not np.allclose(gram @ solution, rhs,
                                                            rtol=1e-8, atol=1e-8):
         raise ArithmeticError("Unstable constrained unit regression")
     return solution[:len(penalties)]
 
 
-@dataclass
+@dataclass(eq=False)
 class _Fit:
+    """One component. Its identity distinguishes unanchored package scales."""
+
     prices: dict
     effects: dict
     paths: dict
@@ -225,18 +253,26 @@ def _splits(rows, groups, folds, criterion, unchecked=None):
             if explicit_unit(row.u) is not None:
                 anchors[_price_node(row)].append(i)
         cells = sorted(p for p, buyers in anchors.items() if score[buyers].any())
-        if len(cells) >= 2:
+        if not cells:
+            return
+        if len(cells) == 1:
+            # Training-only reports elsewhere may still anchor a fit.
+            tests = [[0]]
+        else:
             # Avoid assigning entire rounds to a fold on time-sorted input.
             split = KFold(min(folds, len(cells)), shuffle=True, random_state=0)
-            for _, targets in split.split(cells):
-                hidden = np.array([i for j in targets for i in anchors[cells[j]]])
-                # A training-only metric bill can reveal this price. Hide
-                # its whole group even though the bill cannot be scored.
-                yield groups[hidden], hidden[score[hidden]]
+            tests = (test for _, test in split.split(cells))
+        for targets in tests:
+            hidden = np.array([i for j in targets for i in anchors[cells[j]]])
+            # A training-only metric bill can reveal this price. Hide
+            # its whole group even though the bill cannot be scored.
+            yield groups[hidden], hidden[score[hidden]]
     else:
         positions = np.flatnonzero(score)
         count = len(np.unique(groups[positions]))
-        if count >= 2:
+        if count == 1:
+            yield groups[positions], positions
+        elif count >= 2:
             split = GroupKFold(min(folds, count))
             for _, check in split.split(positions, groups=groups[positions]):
                 test = positions[check]
@@ -265,21 +301,30 @@ def _errors(cells, fits, criterion):
                 else:
                     errors.extend(fits[p].prices[p] - y for y in values)
             continue
-        residuals, units = [], 0
+        # Metric and metric-anchored units share a scale. Each other
+        # component has its own arbitrary normalization, which cancels
+        # in within-component contrasts only.
+        by_scale = defaultdict(list)
         for k, values in groups.items():
+            scale = None
             if k is None:
                 effect = 0.
-            elif k in fits and fits[k].anchored:
-                effect = fits[k].log_equivalent(p, k)
+            elif k in fits:
+                fit = fits[k]
+                if not fit.anchored:
+                    scale = fit
+                effect = fit.log_equivalent(p, k)
             else:
                 continue
-            residuals.extend(effect - y for y in values)
-            units += 1
-        if units >= 2:
+            by_scale[scale].append(effect - np.asarray(values))
+        for parts in by_scale.values():
+            if len(parts) < 2:
+                continue
             # Apply the same within-price projection to held-out comparisons.
-            errors.extend(np.asarray(residuals) - np.mean(residuals))
+            residuals = np.concatenate(parts)
+            errors.extend(residuals - residuals.mean())
             reports += len(residuals)
-            contrasts += units - 1
+            contrasts += len(parts) - 1
     return errors, reports, contrasts
 
 
