@@ -19,6 +19,9 @@ Rulings (@ligon 2026-12-23; 1 to 3 are the recommendations of issue 2298):
    counts as known unfinished too.
 6. So does the 2018-19 write-in "Not harvested/ Still on the field/will be harvested until
    yekatit 30" beside the condition of the harvested crop (`s9q07_os`).
+7. A 2018-19 condition coded "other" that says "cut (but not yet piled)" (4 lines) or "not yet
+   threshed" (7) in words is read as that condition.  It was this branch's choice; the
+   maintainer confirmed it.
 
 So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash changes.
 
@@ -80,7 +83,8 @@ So 2018-19 and 2021-22 are built.  No served value, default, table or cache hash
    the table in `CONTENTS.org`.
 10. The line guard compares quantities as well as counts.
 11. A listed condition written in words beside "other" (`s9q07_os`, W4) is read as that
-    condition: 4 lines cut, 7 not yet threshed, 22 threshed.  Not a ruling.  Decision 2 then
+    condition: 4 lines cut and 7 not yet threshed (now ruling 7), and 22 threshed (still a
+    choice made here).  Decision 2 then
     applies to the eleven, which move ten household-crops out of the comparison (eight without
     the table); the 22 change no comparison.
 
@@ -121,8 +125,8 @@ On this branch with development `aa96ade8b` merged, after the reviews of `8299f4
   write-in, a missing write-in column, the two refusals, the record's rulings).  One, a filled
   value reaching Site Q's judgement of the sales, cannot arise today: the valuation fills no
   sale and the screen judges each use by itself.  Its test plants one.
-- Merged in a scratch clone with `sweep/crop-valuation-checks-20261223` (PR #2332, `c1a7643bb`)
-  and development `da7d36234`: 220 tests pass.
+- Merged in a scratch clone with `sweep/crop-valuation-checks-20261223` (PR #2332, `50b4fa008`, which
+  holds development `da7d36234`): 225 tests pass.
   On real data a frame valued with `holdout=` ids is refused without naming one, an empty
   `holdout=` gives the frame it gives without, and `gross_output_check` (Country and Feature
   frames) serves no Ethiopia summary and says why in `attrs`.
@@ -145,6 +149,7 @@ Resolves #2298.
 4. **All recorded uses are summed, not only those with a price.** Each row also says whether its uses are fully, partly or not valued.
 5. **"NOT READY/NOT FINISHED" written beside the damage question counts as known unfinished.** It is on ten 2018-19 lines, in ten household-crops. 2021-22 has no such text.
 6. **"Not harvested/ Still on the field/will be harvested until yekatit 30" counts as known unfinished.** It is written beside the condition of the harvested crop.
+7. **"Cut" or "not yet threshed" written in words counts as that condition.** Eleven 2018-19 lines say so beside "other". The table under "What each reading moves" has the effect.
 
 Rows for the three waves left out say "not checked" and why.
 
@@ -196,7 +201,7 @@ Counts for 2018-19 as each reading is added. "Compared" and "no common unit" are
 |---|---|---|---|---|---|
 | The reason "not ready / not finished", coded or written in | 286 | 6,378 (5,005) | 1,440 | 868 (2,241) | 160 |
 | Ruling 5: ten lines beside the damage question | 296 | 6,373 (5,001) | 1,440 | 868 (2,240) | 160 |
-| Our choice: eleven lines that say "cut" or "not yet threshed" | 296 | 6,363 (4,993) | 1,450 | 868 (2,238) | 160 |
+| Ruling 7: eleven lines that say "cut" or "not yet threshed" | 296 | 6,363 (4,993) | 1,450 | 868 (2,238) | 160 |
 | Ruling 6: 370 lines, one of them with 31 for 30 | 517 | 6,191 (4,862) | 1,437 | 838 (2,167) | 154 |
 | Our extension of ruling 6: one line in Amharic | 518 | 6,190 (4,861) | 1,437 | 838 (2,167) | 154 |
 
@@ -207,7 +212,7 @@ Two readings extend ruling 6 and are not part of it. They say the same in answer
 ### How it is built
 
 1. **A harvest measured cut or unthreshed is not compared, even with no uses.** Section 9 records the crop's condition, section 11 does not, and we hold no conversion between them. The alternative is to compare them and report them apart. The harvests that are compared were recorded as threshed (3,916 and 2,839 in the two waves, with the table), picked (1,768 and 2,062), "other" (454 and 209), mixed (52 and 78) or with no condition (0 and 3). They are taken to be in the same condition as the uses, which nothing in the survey confirms. 326 and 365 of the compared household-crops also have a field where nothing was harvested.
-2. **For the maintainer to confirm: a condition written in words counts as that condition.** This is our choice, not a ruling. Eleven 2018-19 lines are coded "other" but say, in the form's own words, "cut (but not yet piled)" (4) or "not yet threshed" (7). Under item 1, ten household-crops leave the comparison because of them (eight without the table). Another 22 lines say "shelled/threshed"; reading them changes no comparison. The alternative is to leave all of them as "other".
+2. **A condition written in words counts as that condition (ruling 7).** Eleven 2018-19 lines are coded "other" but say, in the form's own words, "cut (but not yet piled)" (4) or "not yet threshed" (7). Under item 1, ten household-crops leave the comparison because of them (eight without the table). Another 22 lines say "shelled/threshed". Reading them the same way is our choice, not part of the ruling, and changes no comparison.
 3. **The harvest comes from section 9, as the issue proposed.** Section 11 also asks for the total harvested in the last 12 months. No table serves it; it could be a second comparison.
 4. **`harvest_kg`'s weaker price-ratio weights are not used.** The alternative is to admit them as a further, weaker group.
 5. **Amounts the implausible-value screen (Site Q) flags are counted, not dropped.** The alternative is to leave them out.
@@ -218,7 +223,7 @@ Two readings extend ruling 6 and are not part of it. They say the same in answer
 - **2018-19 kept one reason of two.** The form allows two reasons per field; the released file has one. 2021-22 has an answer on each reason.
 - **Fields with nothing harvested skip the question** in both waves, and their crop may not have been ready. 326 and 365 of the compared household-crops have such a field.
 - **Write-ins that are not read.** I searched every value label and write-in of sections 9 and 11, in both waves, for a crop not ready, not finished, still standing or still to be gathered, and for planned uses. Besides those above, eight 2018-19 lines give "NOT READY/NOT FINISHED" as the reason for harvesting less than planted, and they count. No use is worded as planned. The main groups left out:
-  - *Where the stored crop is kept (section 11).* In 2018-19, 306 household-crops have a stored amount described as on the field, on the tree or in the ground, and 69 (63 without the table) are compared. 13 (11) of those say it was not yet picked, dug or cut. In 2021-22 it is 37, with 18 (10) compared. 13 of those say "on the tree" or "on the field" beside the unit of the stored amount, though they also say nothing is in storage; they are mango, chat, sugar cane, banana and lemon. I did not apply ruling 6 to them. They say where the stored part is, not what state the harvest was in; section 9 gives these crops a harvest and no sign that it was unfinished; and a cut crop can be kept on the field. Most are in Amharic, and the reading is mine and unchecked.
+  - *Where the stored crop is kept (section 11).* In 2018-19, 306 household-crops have a stored amount described as on the field, on the tree, in the ground, or not yet gathered or ready, and 69 (63 without the table) are compared. 13 (11) of those say it was not yet picked, dug or cut. In 2021-22 it is 40, with 18 (10) compared. 13 of those say "on the tree" or "on the field" beside the unit of the stored amount, though they also say nothing is in storage; they are mango, chat, sugar cane, banana and lemon. I did not apply ruling 6 to them. They say where the stored part is, not what state the harvest was in; section 9 gives these crops a harvest and no sign that it was unfinished; and a cut crop can be kept on the field. Most are in Amharic, and the reading is mine and unchecked.
   - *Trees not yet bearing (2021-22).* 26 household-crops, 22 (10) compared, have a reason in Afaan Oromo that I read as "not yet bearing". There was no harvest to finish.
   - *Sold standing (2018-19).* 24 household-crops, 19 (15) compared. The buyer gathers the crop.
   - *"No transport (sold in the farm or house)".* 38 household-crops in 2021-22, 33 (27) compared, and 16 in 2018-19, 12 (10) compared. It says where the crop was sold.
@@ -242,6 +247,6 @@ Pass the whole valued frame, not some of its households: the weights inferred fr
 - **Caches:** 0 of 575 tables and 0 of 2,411 wave tables move. A deliberate edit to `harvest_kg_factors` moves Ethiopia's, so the probe works.
 - **Counts:** recounted from the raw files without this code. Every reason that needs no conversion agrees, and so do the comparisons made in one unit. The exception is two 2018-19 lines with no crop code and nothing reported, which no table serves. The converted comparisons were not checked that way.
 - **Tests:** 132 pass, served data included. All 77 deliberate breakages are caught (72 of them were run on earlier commits of this branch).
-- **With #2332 (`c1a7643bb`) and development (`da7d36234`):** the branches merge without conflict and 220 tests pass on them together. There, a real frame valued with `holdout=` is refused, and an empty `holdout=` changes nothing. #2332 should land first.
+- **With #2332 (`50b4fa008`, which holds development `da7d36234`):** the branches merge without conflict and 225 tests pass on them together. There, a real frame valued with `holdout=` is refused, and an empty `holdout=` changes nothing. #2332 should land first.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

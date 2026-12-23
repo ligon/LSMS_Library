@@ -16,8 +16,9 @@ Rulings (@ligon 2026-12-23):
    answers.  A household-crop with that answer on any field is known unfinished:
    by code, or in 2018-19 written in words beside that question or beside the
    question why the crop was damaged (ruling 5).  So is one with a field whose
-   harvest is described as "not harvested / still on the field", to be harvested
-   until Yekatit 30, about 9 March (ruling 6; :data:`STILL_ON_THE_FIELD`).  Any other
+   harvest is described in 2018-19 as "not harvested / still on the field", to be
+   harvested until Yekatit 30, about 9 March (ruling 6; read in Amharic and in
+   2021-22 too, an extension, not a ruling: :data:`STILL_ON_THE_FIELD`).  Any other
    is not known unfinished, which is not the same as finished.
 2. 2011-12 is not checked: household consumption is recorded there only as a share
    of the crop, and a share is not a gross output.
@@ -37,7 +38,9 @@ not be ready; ``fields_not_harvested`` counts them.
 
 Both sections cover one season, and the same twelve months for a permanent crop.
 Section 9 records the condition the harvest was in (``s9q07``); section 11 records
-none.  A crop measured cut or unthreshed weighs more than its grain, and no
+none.  Eleven 2018-19 lines that say "cut" or "not yet threshed" in words beside
+"other" are read as that condition (ruling 7; :data:`CONDITION_WRITE_INS`).
+A crop measured cut or unthreshed weighs more than its grain, and no
 conversion between conditions is held, so such a harvest is not compared, even with
 uses that add up to nothing.
 """
@@ -150,7 +153,9 @@ _LAYER_BASIS = {0: 'stated_mass', 1: 'shipped', 2: 'price_implied'}
 #: Section 9 Q7, the condition of the harvested crop, by code (both waves).
 CONDITIONS = {1: 'picked', 2: 'cut', 3: 'unthreshed', 4: 'threshed', 5: 'other'}
 #: A listed condition written in words beside "other" is that condition (``s9q07_os``;
-#: 2018-19, 4, 7 and 22 lines).  This module's choice, not a ruling.
+#: 2018-19, 4, 7 and 22 lines).  The 4 cut and 7 not yet threshed are ruled (ruling 7,
+#: @ligon 2026-12-23); reading the 22 threshed the same way is this module's choice, and
+#: changes no comparison.
 CONDITION_WRITE_INS = {'CUT (BUT NOT YET PILED)': 'cut',
                        'PILED/UNSHELLED/NOT YET THRESHED': 'unthreshed',
                        'SHELLED/THRESHED': 'threshed'}

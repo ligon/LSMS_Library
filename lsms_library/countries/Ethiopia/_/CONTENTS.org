@@ -7143,6 +7143,8 @@ Ledger:
    unfinished too.
 6. So does the W4 write-in "Not harvested/ Still on the field/will be harvested until
    yekatit 30", beside the condition of the harvested crop.
+7. A W4 condition coded "other" that says "cut (but not yet piled)" or "not yet threshed" in
+   words is read as that condition (11 lines).
 
 =ethiopia_gross_output.household_crop_check(crop_disposition, crop_production,
 shipped_factors=)= returns one row per (household, crop) of every wave: =compared=, =not
@@ -7171,16 +7173,16 @@ in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
   |----------------------------------------------------+------------------+---------------+-------------------+----------------+----------------|
   | the reason's code and its write-in (=0e25a3f91=)   |              286 | 6,378 / 5,005 |             1,440 | 868 / 2,241    |            160 |
   | ruling 5, 10 lines                                 |              296 | 6,373 / 5,001 |             1,440 | 868 / 2,240    |            160 |
-  | cut or not yet threshed in words, 11 lines (ours)  |              296 | 6,363 / 4,993 |             1,450 | 868 / 2,238    |            160 |
+  | ruling 7, 11 lines: cut or not yet threshed        |              296 | 6,363 / 4,993 |             1,450 | 868 / 2,238    |            160 |
   | ruling 6, 370 lines                                |              517 | 6,191 / 4,862 |             1,437 | 838 / 2,167    |            154 |
   | the Amharic line (our extension)                   |              518 | 6,190 / 4,861 |             1,437 | 838 / 2,167    |            154 |
 
-  + The eleven lines are this module's choice, not a ruling (see /Condition/ below).
+  + The eleven lines were this module's choice, confirmed as ruling 7 (see /Condition/ below).
   + The two W5 lines take known unfinished from 343 to 345, nothing harvested from 1,039 to
     1,038 and section 9 only from 417 to 416.  No comparison changes.
-  + Every W4 line of ruling 6, the Amharic one included, has a harvest quantity, and most say
-    the area harvested was not less than planted (334 of 371, so Q12 was not asked); the uses
-    stand to the harvest as they do elsewhere.  The 371 lines are in 235 household-crops, 13
+  + The 370 lines of ruling 6 and the Amharic line: every one of these 371 W4 lines has a
+    harvest quantity, and most say the area harvested was not less than planted (334, so Q12
+    was not asked); the uses stand to the harvest as they do elsewhere.  The 371 lines are in 235 household-crops, 13
     of them known unfinished already.  107 of the 173 household-crops they take out of the
     comparison also have a stored amount that section 11 describes as still on the field, on
     the tree or in the ground.
@@ -7219,6 +7221,7 @@ in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
   | W5 =s9q07_os=         | condition: =haamuu hin barbaachisu= (needs no cutting) | 1 |             1 | 1 / 1                              |
   | W5 =s11q25a_os=       | stored unit: on the tree (11) or the field (2)   |    13 |              13 | 11 / 7                             |
   | W5 =s11q25a_os=       | stored unit: not yet bearing                     |    18 |              16 | 2 / 1                              |
+  | W5 =s11q25a_os=       | stored unit: gave no yield, or none was gathered |     6 |               6 | 1 / 1                              |
   | W5 =s11q25a_os=       | stored unit: not gathered                        |     2 |               2 | 0 / 0                              |
   | W5 =s11q25a_os=       | stored unit: not yet ready                       |     1 |               1 | 0 / 0                              |
   | W5 =s11q25a_os=       | stored unit: all sold standing                   |     1 |               1 | 0 / 0                              |
@@ -7235,14 +7238,14 @@ in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
     was in, and ruling 6 was not applied to them.  Section 9 gives the ones compared a
     quantity and no sign of an unfinished harvest, and a crop can be cut and kept on the
     field.  Storage, stored unit and protection together, the not-threshed apart, are on 306 W4
-    household-crops, 69 / 63 of them compared, and 37 W5 ones, 18 / 10 compared.  A second
+    household-crops, 69 / 63 of them compared, and 40 W5 ones, 18 / 10 compared.  A second
     reader sorts some W4 spellings differently: 309, with 72 / 66 compared.
   + The 13 W5 lines "on the tree or the field" stand beside a stored unit although Q23 says
     nothing is in storage: mango 7, chat 2, sugar cane 2, banana 1, lemon 1.
   + "Not harvested" as the unit of section 11 Q3: section 9 gives all eight a harvest
     quantity, and one is known unfinished already.
   + A crop sold standing is gathered by its buyer, so nothing says the harvest was unfinished.
-  + A tree not yet bearing has no harvest to finish this season.
+  + A tree not yet bearing, or a crop that gave no yield, has no harvest to finish this season.
   + "Not harvested" and "Late harvesting" do not say that more was to come.
 - *Both sides are converted alike, or the call is refused.*  The valuation record carries a
   digest of the factor table (=table_digest=); another table, a record without the digest (a
@@ -7260,7 +7263,8 @@ in =attrs['crop_gross_output']['Ethiopia']= when it is given =crop_production=.
   even where its uses add up to nothing (11 / 2 household-crops).  Some W4 lines are coded
   "other" and name a listed condition in words, exactly as the form words it: 4 cut, 7 not yet
   threshed (10 household-crops together) and 22 "SHELLED/THRESHED" (20 household-crops).  They
-  are read as that condition.  This is this module's choice, not a ruling.  The eleven move ten
+  are read as that condition: the eleven by ruling 7, the 22 by this module's choice, which is
+  not part of it.  The eleven move ten
   household-crops from compared to cut or unthreshed with the table, eight without it; the 22
   change no comparison, only what =harvest_condition= says (compared with the table: threshed
   3,902 to 3,916, other 468 to 454).  Two or three W5 harvests whose condition is not recorded
@@ -7474,7 +7478,7 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - W2/W3 ask what "was (or will be)" put to each use (=planned_uses=);
   - no wave asks, per household and crop, whether the harvest was finished, as EHCVM's
     =s16cq11= does (=no_household_crop_finished_question=).  Section 9 records an unfinished
-    harvest only per field: in words beside two other questions (rulings 5 and 6, above), and,
+    harvest only per field: in words beside two other questions (rulings 5 and 6, above, with an extension to W5), and,
     where less was harvested than planted, as the reason "NOT
     READY/NOT FINISHED" (code 7) in W2 (=ph_s9q10_a= 517 of 2,532 answers, =ph_s9q10_b= 49
     of 707), W3 (467 of 4,014, 27 of 1,680) and W4 (=s9q12=, 357 of 1,903), and in W5 a yes /
