@@ -402,9 +402,10 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
             assert after.args.kwonlyargs.pop().arg == 'roster_age_visit2'
             assert after.args.kw_defaults.pop().value is None
         if name == '_anthropometry_block':
-            # The same for its two Visit 2 age columns.
-            assert after.args.kwonlyargs.pop().arg == 'age_visit2'
-            assert after.args.kw_defaults.pop().value is None
+            # The same for its two Visit 2 age columns and who was measured then (GH #2355).
+            for keyword in ('measured_visit2', 'age_visit2'):
+                assert after.args.kwonlyargs.pop().arg == keyword
+                assert after.args.kw_defaults.pop().value is None
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
     added|={'_CROPS_2024','_H_2024_FIELDS'}
