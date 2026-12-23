@@ -9664,7 +9664,8 @@ year of the interview, or later, is without a stated age.
 *Thirty more 2013-14 babies are 0 by a rule of their own* (ruled @ligon 2026-12-23;
 =Uganda::household_roster::age-joined-after-interview=, =joined_after_interview= in the wave's
 =mapping.py=).  All three must hold: the person has no age by any other route; the birth year is 2014;
-the household's recorded interview (GSEC1) is in 2013, which is always October to December.
+the household's recorded interview (GSEC1) is in 2013, which means September to December
+(October to December for these 30).
 
 - They were born after the recorded interview, so they joined the roster at a later visit.  *That visit is
   not recorded*: GSEC1 keeps one date for a household.

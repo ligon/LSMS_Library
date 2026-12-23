@@ -648,8 +648,8 @@ Uganda::household_roster::age-joined-after-interview:
     A person with no age by any other route (no stated age h2q8, none from the birth date,
     none from local_tools.infant_age), born in 2014 (h2q9c), in a household whose recorded
     interview (GSEC1 year) is in 2013, is served with Age 0, and the row carries this key.
-    30 people.  Every 2013 interview in this wave is in October to December, so they were
-    born after it and joined the roster at a later visit, which is not recorded.
+    30 people, in households interviewed from October to December 2013.  They were
+    born after that and joined the roster at a later visit, which is not recorded.
   function: lsms_library.countries.Uganda.2013-14._.mapping:joined_after_interview
   inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_joined_after_interview
   raw_variables: [h2q8, h2q9a, h2q9b, h2q9c, h2q6, GSEC1.year, GSEC1.month]

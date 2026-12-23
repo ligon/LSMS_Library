@@ -159,7 +159,7 @@ def test_the_thirty_who_joined_later_and_who_else_could_match():
     people = local_tools.get_dataframe(str(data / 'GSEC2.dta'))
     cover = local_tools.get_dataframe(str(data / 'GSEC1.dta'))[['HHID', 'year', 'month']].astype(
         {'year': int, 'month': int})
-    assert set(cover.loc[cover['year'] == 2013, 'month']) == {10, 11, 12}
+    assert set(cover.loc[cover['year'] == 2013, 'month']) == {9, 10, 11, 12}
     assert cover.loc[cover['year'] == 2014, 'month'].max() == 10
     people = people.merge(cover, on='HHID', validate='many_to_one')
     # The two conditions other than "no age" pick out these 30 and nobody else.

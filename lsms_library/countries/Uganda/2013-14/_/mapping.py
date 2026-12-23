@@ -60,8 +60,8 @@ def joined_after_interview(age, birth_year, interview_year):
 
     All three must hold: the person has no age by any other route (none stated, none
     from the birth date, none from ``infant_age``); the birth year is 2014; and the
-    household's recorded interview (GSEC1) is in 2013, which in this wave is always
-    October to December.
+    household's recorded interview (GSEC1) is in 2013, which in this wave means
+    September to December.
 
     Such a person was born after the recorded interview and so joined the roster at a
     later visit, whose date is not recorded.  Fieldwork ended in October 2014, so
