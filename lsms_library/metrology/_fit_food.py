@@ -514,7 +514,12 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
         evidence_rows = pd.concat([records, names.add_prefix("geo_"), group.rename("group")],
                                   axis=1)
     prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model)
-    evidence = sha256(_canonical(_raw_table(evidence_rows[admitted]))).hexdigest()
+    evidence_mask = admitted
+    if model is not None and model.tuning_only:
+        evidence_mask = admitted.copy()
+        evidence_mask.iloc[list(model.tuning_only)] = True
+        model.options["tuning_only"] = len(model.tuning_only)
+    evidence = sha256(_canonical(_raw_table(evidence_rows[evidence_mask]))).hexdigest()
     manifest = dict(
         method="capeau_dercon", version="1", evidence_id=evidence,
         lot_rule="constant", native_rule="constant",

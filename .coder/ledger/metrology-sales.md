@@ -112,6 +112,10 @@ for the buyer only if that seller remains in training. A separate-stage
 test loses two of six relative comparisons when the only metric sale
 belongs to a held household. An independent seller or an explicit target
 retains all six. None of the three fits has a retail price anchor.
+In the converse case, withholding a buyer's litre sale in a later
+round leaves only kg votes and admits three baskets for that refit.
+Both price criteria agree with an explicit holdout. The final fit
+still leaves the baskets unresolved (see 2247-hcd-integration.md).
 
 A sensitivity check for GH 2203 uses the two sale rows among the 49
 Niger harvest-to-date records. The flag applies to harvest quantity.

@@ -445,6 +445,27 @@ def test_dimension_vote_from_sale_follows_the_household_across_periods(voter, un
     assert fit.prices().query("stage == 'retail'").price_status.eq("unanchored").all()
 
 
+@pytest.mark.parametrize("criterion", ["metric_prices", "masked_prices"])
+def test_excluding_a_buyers_litre_sale_can_resolve_an_ambiguous_package(criterion):
+    food = _food([("a", "I", 1, "kg", 10.), ("b", "I", 2, "kg", 20.),
+                  ("c", "I", 3, "kg", 10.), ("a", "I", 4, "basket", 50.),
+                  ("b", "I", 5, "basket", 100.), ("c", "I", 6, "basket", 500.)])
+    sales = _sales([("a", "II", 1, "L", 4.)])
+    grid = [(None, None), (.2, None)]
+    fit = _joint(food, sales, penalties=grid, criterion=criterion, folds=3)
+    summary = fit.manifest["options"]
+    decision, = [s for s in summary["selection"] if s["unit"] == "kg"]
+    assert decision["reports"] == 1
+    assert summary["tuning_only"] == 3 and summary["observations"] == 4
+    assert "basket" not in set(fit.conversions().u)
+    for pair, score in zip(grid, decision["scores"]):
+        mapping = _map(sales).assign(holdout=True)
+        refit = _joint(food, sales, penalties=[pair], mapping=mapping)
+        assert refit.manifest["options"]["observations"] == 5
+        price = _prices(refit).at[("a", "retail"), "price"]
+        assert score["mae"] == pytest.approx(abs(np.log(price / 10.)))
+
+
 def test_sale_cannot_link_different_forms_or_different_currency():
     food = _food([("A", "I", 1, "kg", 10.), ("A", "I", 2, "basket", 12.)])
     sales = _sales([("A", "I", 3, "kg", 100.), ("A", "I", 4, "basket", 1000.)])
