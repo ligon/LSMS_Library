@@ -96,3 +96,125 @@ hidden cells that are not thin. `by_region` and `by_food` overlap.
 - `pm/places.parquet` `155edaf2f663ee5425a0fe6068304761cf9f16173741027a9746035c6c94b14a`
 - `pm/food_map_frozen.csv` `5bfb5c669cd3d1bda992a6349360a4a27e733161a5e3dfa7613af6135c527fe5`
 - `pm/foods_frozen.csv` `0bdcc1ec98b8c9eb5b4c473c7e470aac809b691f92ae384fe6a4b14a65490cfa`
+
+<!-- transfer -->
+
+## Transfer test
+
+Sealed 2026-12-23, `transfer.py`.  Every community price of Benin, Burkina Faso, Senegal, Guinea-Bissau, Nigeria,
+Tanzania, GhanaLSS and EthiopiaRHS is hidden, in every wave.  Nothing is drawn.  Builders get
+`pm/transfer_targets.parquet` (keys only) and the eight countries' household lines; none of these countries may be used
+to tune anything against a market price.  The four-country test above is unchanged.
+
+**Pass rule: that of the main test.**  Median error at least 25% below B1, and nominal 90% ranges that cover 85-95% of
+the cells.  *Useful* if it passes and also beats B2 with a 95% interval below zero.
+
+**Scoring** (`score.py --test transfer`).  Each country has equal weight, shared equally by its waves and then by a
+wave's cells.  Intervals come from resampling the eight countries, so they say what to expect of a new country; eight is
+few, and they will be wide.  Lines of one or two countries carry no interval.  B1 averages all other countries with
+household lines; Ethiopia and EthiopiaRHS are one country, and neither enters the other's B1.  Its PPP takes the calendar years
+of the wave's label.  Where the library has no PPP for a year (Ethiopia before 2000; Ghana 1989, 1992, 1999) it is moved by the World Bank CPI
+series the library's own table uses.  There is no B4 here.  Waves with no household lines in kilograms or litres have no B2 or B3; the
+scorer names them and stops unless told to go on (`--no-lines`).
+
+**The cell-weighted figures** (`cw_`) stand beside the headline in every line of both tests, with the size of the smallest
+wave.  They decide nothing.
+
+Decisions this test needed, none of which looks at a Region:
+
+1. **Food list**: the 20-country one at commit d302aa43c, frozen as `pm/food_map_transfer.csv` and `foods_transfer.csv`.
+   A label with no food is not scored.  One unit per food; readings in the other unit are dropped.
+2. **Repeats.**  One market's price is sometimes written down for several areas.  Areas of a region that share more than 80% of
+   their rows (10 or more, item, unit, quantity and price alike) are one group and one list is kept: 321 of 1,015 areas in
+   GhanaLSS 2012-13, at most 37 in any other wave.  EthiopiaRHS prices are counted once per woreda.
+3. **Check against 10-fold errors**: as in the main test.
+4. **Foods whose unit is not established.**  Where more than 10% of a food's readings in a wave (10 or more) fail that check, the
+   form's "kilogram" was often not what was priced, and the food is left out of that wave.  So is a food whose national
+   median is 10-fold off its level in the country's other waves.  This rule was not in the main test.  It looks at
+   prices, never at a region, a household price or a prediction.  The foods are listed below.
+5. **Regions.**  Tanzania's communities carry no cluster number.  The crosswalk gives each one's region number, and its
+   509 matched communities give the name (2 disagree).  Two areas of GhanaLSS 2016-17 that also hold another region's rows are not
+   used.  Areas without a Region are not used.
+
+**No wave was left out whole.**  GhanaLSS 2005-06 releases no price file and EthiopiaRHS 1989 and 1999 serve no prices.  Togo and
+Cote d'Ivoire are not in the test: their community files cannot be tied to a region.
+
+What to keep in mind:
+
+- Nigeria's prices rest on few units: most readings are for a mudu, a derica or a heap.  Its packaged foods (g, cl) cost
+  more per kilogram than loose ones, and a cell may hold both.
+- In Nigeria 2010-2013 many foods still spread widely within a wave after rule 4, so part of the error there is the
+  truth's own.
+- EthiopiaRHS has 15 woredas in 4 regions and its cells rest on few of them.
+
+<!-- transfer generated -->
+
+### Basis
+
+| country, wave | what the price is of | used | not used |
+|---|---|---|---|
+| Benin, Burkina Faso, Senegal, Guinea-Bissau 2018-19 | one unit of the label; no quantity is asked. Two readings a cluster | labels that state a size: Kg, Litre, `Sac (50 Kg)`, `Bouteille de 50 cl` | heaps, pieces, bowls and other sized containers |
+| Nigeria, ten rounds | one unit | Kg and litre; g, cl and ml where the package size was recorded and divided out | cl in 2011Q1 and 2013Q1 (package size not recorded); 2010Q3 kilograms divided by an unvalidated count; mudu, derica, heaps |
+| Tanzania 2019-20, 2020-21 | the recorded quantity, from the source file | Kg to 100, Gram from 25, Litre, Millilitre from 50 | grams below 25 (mostly counts), pieces |
+| GhanaLSS 1987-88, 1988-89, 2012-13 | the quantity the interviewer weighed, up to three vendors | Kg .05 to 25, Litre to 5 | larger figures (grams, or a decimal slip), pieces |
+| GhanaLSS 1991-92, 1998-99 | one kilogram: only price / weight is released | Kg, Milliliter | beer and soft drink bottles |
+| GhanaLSS 2016-17 | the recorded quantity | Kg .05 to 25, Gram 25 to 25,000, Liter to 5, Milliliter 50 to 5,000 | containers: their quantity is sometimes a weight, sometimes a count |
+| EthiopiaRHS 1994-97, 2004 | one kilogram; prices per piece sit in another column | Kg | |
+| EthiopiaRHS 2009 | one kilogram, after a conversion factor | rows recorded in kilograms | rows converted from local units |
+
+### Counts
+
+| country | t | readings | metric_pct | screened | repeats | unsettled | no_region | foods | regions | cells | thin | scored | one_cluster |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Benin | 2018-19 | 209996 | 10.1 | 28 | 476 | 0 | 0 | 50 | 12 | 406 | 59 | 347 | 1 |
+| Burkina_Faso | 2018-19 | 128310 | 14.3 | 2 | 1524 | 0 | 0 | 36 | 13 | 269 | 32 | 237 | 1 |
+| EthiopiaRHS | 1994a | 306 | 88.2 | 0 | 45 | 0 | 0 | 15 | 4 | 60 | 15 | 45 | 0 |
+| EthiopiaRHS | 1994b | 306 | 88.2 | 0 | 45 | 0 | 0 | 15 | 4 | 60 | 15 | 45 | 0 |
+| EthiopiaRHS | 1995 | 306 | 88.2 | 0 | 45 | 0 | 0 | 15 | 4 | 60 | 15 | 45 | 0 |
+| EthiopiaRHS | 1997 | 511 | 90.0 | 6 | 75 | 0 | 0 | 31 | 4 | 110 | 36 | 74 | 0 |
+| EthiopiaRHS | 2004 | 568 | 90.8 | 3 | 89 | 0 | 0 | 30 | 4 | 111 | 27 | 84 | 0 |
+| EthiopiaRHS | 2009 | 583 | 67.4 | 2 | 78 | 0 | 0 | 31 | 4 | 99 | 38 | 61 | 0 |
+| GhanaLSS | 1987-88 | 10090 | 76.0 | 24 | 389 | 0 | 144 | 20 | 10 | 196 | 1 | 195 | 4 |
+| GhanaLSS | 1988-89 | 7373 | 76.2 | 7 | 52 | 0 | 411 | 20 | 10 | 197 | 1 | 196 | 1 |
+| GhanaLSS | 1991-92 | 31439 | 87.7 | 191 | 1895 | 0 | 0 | 47 | 10 | 458 | 6 | 452 | 6 |
+| GhanaLSS | 1998-99 | 34877 | 89.3 | 879 | 5682 | 0 | 297 | 48 | 10 | 459 | 9 | 450 | 6 |
+| GhanaLSS | 2012-13 | 167953 | 96.9 | 2831 | 55826 | 2268 | 0 | 66 | 10 | 650 | 2 | 648 | 3 |
+| GhanaLSS | 2016-17 | 98246 | 90.2 | 317 | 2862 | 108 | 1472 | 85 | 10 | 796 | 10 | 786 | 21 |
+| Guinea-Bissau | 2018-19 | 72940 | 12.6 | 165 | 176 | 372 | 0 | 45 | 9 | 313 | 58 | 255 | 0 |
+| Nigeria | 2010Q3 | 17615 | 27.4 | 217 | 16 | 674 | 0 | 57 | 6 | 270 | 43 | 227 | 0 |
+| Nigeria | 2011Q1 | 25278 | 47.3 | 302 | 37 | 593 | 0 | 39 | 6 | 226 | 10 | 216 | 0 |
+| Nigeria | 2012Q3 | 18651 | 75.5 | 689 | 285 | 1985 | 0 | 63 | 6 | 337 | 19 | 318 | 0 |
+| Nigeria | 2013Q1 | 25442 | 44.6 | 185 | 290 | 234 | 0 | 40 | 6 | 227 | 17 | 210 | 0 |
+| Nigeria | 2015Q3 | 22740 | 15.5 | 25 | 4 | 0 | 36 | 70 | 6 | 268 | 101 | 167 | 0 |
+| Nigeria | 2016Q1 | 24200 | 12.2 | 6 | 48 | 0 | 29 | 65 | 6 | 198 | 64 | 134 | 0 |
+| Nigeria | 2018Q3 | 29376 | 16.9 | 5 | 13 | 0 | 120 | 63 | 6 | 203 | 66 | 137 | 0 |
+| Nigeria | 2019Q1 | 28837 | 22.3 | 5 | 114 | 4 | 0 | 39 | 6 | 154 | 20 | 134 | 0 |
+| Nigeria | 2023Q3 | 27139 | 21.9 | 39 | 17 | 94 | 0 | 41 | 6 | 164 | 33 | 131 | 0 |
+| Nigeria | 2024Q1 | 27091 | 22.2 | 10 | 0 | 3 | 0 | 41 | 6 | 164 | 34 | 130 | 0 |
+| Senegal | 2018-19 | 120688 | 32.2 | 20 | 582 | 0 | 0 | 49 | 14 | 619 | 27 | 592 | 0 |
+| Tanzania | 2019-20 | 2170 | 88.7 | 5 | 0 | 0 | 0 | 30 | 27 | 623 | 339 | 284 | 0 |
+| Tanzania | 2020-21 | 9986 | 85.1 | 27 | 0 | 26 | 0 | 30 | 30 | 798 | 171 | 627 | 0 |
+
+Cells 8495, scored 7227.
+
+### Foods left out of a wave (unit not established)
+
+- GhanaLSS 2012-13: Eggs
+- GhanaLSS 2016-17: Sausages and ham
+- Guinea-Bissau 2018-19: Chili pepper, fresh; Cucumber; Fish, dried; Garlic; Mango; Stock cubes
+- Nigeria 2010Q3: Bottled water; Eggs; Malt drink; Rice, imported ordinary; Soft drink; Tea, leaf; Tomato paste
+- Nigeria 2011Q1: Cheese, fresh local; Fermented locust bean; Kola nut
+- Nigeria 2012Q3: Biscuits; Cocoa drink powder; Eggs; Gari; Mango; Milk powder; Sugar, granulated; Tea, leaf
+- Nigeria 2013Q1: Fermented locust bean
+- Nigeria 2019Q1: Eggs; Milk, evaporated
+- Nigeria 2023Q3: Biscuits; Cassava, fresh; Cheese, fresh local; Groundnuts, dry in shell; Tea, leaf; Tomato paste
+- Nigeria 2024Q1: Biscuits; Gari
+- Tanzania 2020-21: Eggs
+
+### sha256
+
+- `sealed/transfer_truth.parquet` `b7682c1fe8dd7e5500a100a87e0f64dbd42d5e5e0a2ca783040334c39829d0df`
+- `sealed/transfer_truth_sub.parquet` `85e1772dc8f7ec757b76d9f48e149421739cec21fa3e45b141d28b5ae4b660f3`
+- `pm/transfer_targets.parquet` `4e0fb19a4d0fdc30904686778a0ae4d63f98e0155ecef33bc334b516363495b7`
+- `pm/food_map_transfer.csv` `9cdb3797ec67912356b7acaf3af82d85f64f2ba7cd90491b48a3b15510cb7bd7`
+- `pm/foods_transfer.csv` `811d1d808a6f452022e3aad0f4344a83c4372fd4f563b6526259d2024937ef2c`

@@ -184,14 +184,14 @@ def screen(d):
 
 
 # ---------------------------------------------------------------- foods
-def foods(d, pm):
+def foods(d, pm, tag='frozen', countries=None):
     """Attach the shared food.  Each food has one unit (foods.csv); a reading in the other unit is
     dropped and counted, because no density is assumed.  The lists are the copies frozen at the draw
     (commit d80ff1a6c), so extending food_map.csv later cannot change the truth."""
-    m = pd.read_csv(pm / 'food_map_frozen.csv')
-    m = m[m.country.isin(COUNTRIES) & m.food.notna()]
+    m = pd.read_csv(pm / f'food_map_{tag}.csv')
+    m = m[m.country.isin(countries or COUNTRIES) & m.food.notna()]
     assert not m.duplicated(['country', 'label']).any()
-    m = m.merge(pd.read_csv(pm / 'foods_frozen.csv')[['food', 'unit']].rename(columns={'unit': 'food_unit'}),
+    m = m.merge(pd.read_csv(pm / f'foods_{tag}.csv')[['food', 'unit']].rename(columns={'unit': 'food_unit'}),
                 on='food', how='left', validate='m:1')
     assert m.food_unit.notna().all()
     m = m[['country', 'label', 'food', 'food_unit']].astype('string').rename(columns={'label': 'j'})
@@ -322,10 +322,11 @@ def report(root, here, d, t):
     draw = [f'- {i[0]} {i[1] if isinstance(i[1], str) else "(all countries)"}: {x}' for i, x in w.drawn.items()]
     text = (here / 'HOLDOUT.head.md').read_text() if (here / 'HOLDOUT.head.md').exists() else '# Hold-out\n'
     old = here / 'HOLDOUT.md'
+    rest = old.read_text().partition('<!-- transfer -->') if old.exists() else ('', '', '')   # transfer.py's section
     if old.exists() and '<!-- generated -->' in old.read_text():
         text = old.read_text().split('<!-- generated -->')[0]
     old.write_text(text + '<!-- generated -->\n\n## Counts\n\n' + '\n'.join(head + rows) +
-                   '\n\n## Hidden, of those drawn from\n\n' + '\n'.join(draw) + '\n\n## sha256\n\n' + '\n'.join(hs) + '\n')
+                   '\n\n## Hidden, of those drawn from\n\n' + '\n'.join(draw) + '\n\n## sha256\n\n' + '\n'.join(hs) + '\n' + ('\n' + rest[1] + rest[2] if rest[1] else ''))
     print('\n'.join(head + rows + draw))
 
 
