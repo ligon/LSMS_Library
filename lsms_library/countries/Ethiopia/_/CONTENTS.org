@@ -2629,11 +2629,10 @@ So all three numeric columns are in the window on a permanent-crop row.
 crop row's own flag is the post-planting roster's §4 Q15 (=s4q15=): W4 "IS
 THIS CROP A FRUIT TREE CROP?" (answered Yes on 95-99% of coffee, enset,
 chat, gesho, banana, mango, avocado rows -- a permanent/tree flag in
-practice), W5 variable label "IS THIS CROP A Permanent/TREE CROP?".  *No W5
-questionnaire is held*: the W5 window is read from the data alone -- its §11
-carries the same block (=s11q02= "completed production period", =s11q03a1=
-"harvested in last 12 months") and its §4 the same flag; W5's dates are not
-known.  Two alternatives were measured and not used:
+practice), W5 "IS THIS [CROP] A PERMANENT/ TREE CROP?".  The W5 post-harvest
+form asks §9 and §11 the same, for permanent crops harvested "between March 10,
+2021 to March 9, 2022".  /Corrected 2026-12-23: this said no W5 questionnaire is
+held and its dates are not known./  Two alternatives were measured and not used:
 - the WB perennial code list (=PERENNIAL_CROP_CODES=, the =perennial=
   column) disagrees with the flag on whole codes -- §4 rows flagged Yes,
   W4 / W5: Berbere 1/235, 1/153; Garlic 0/213, 0/135; Ginger 0/40, 0/25;
@@ -3082,7 +3081,9 @@ now stamped, see the next-but-one section).
 
 *** 2026-12-21 -- 2021-22: unit codes whose labels differ between section 9 and =crop_cf_wave5= (GH #2134)
 
-Sue (AgW docs owner).  Documentation only; no served value changes.
+Sue (AgW docs owner).  /Since 2026-12-23 (@ligon ruling 28) harvests in codes 41,
+42, 113 and 6 take the shipped factor of their code; see "Ruled" below.  The
+paragraphs up to there describe the library before it./
 
 The 2021-22 harvest unit =s9q05b= (=sect9_ph_w5.dta=) and the shipped factor
 file's =unit_cd= (=crop_cf_wave5.dta=) share numeric codes but not always
@@ -3180,22 +3181,57 @@ On the served 2021-22 =crop_production= (2026-12-22, =harvest_kg_factors= with
 shipped factor: 417 get =none= and the one Centilitres line =metric=.  Birchiko
 Small, a folded synonym, takes it on 20 of 20 lines.
 
-*Open, for the maintainer:* whether codes 41-43, 113 and 6 should take the shipped
-factor in 2021-22.  That changes served kilograms and is not done here.
+*Ruled (@ligon ruling 28, 2026-12-22; built 2026-12-23).*  2021-22 harvests in
+codes 41, 42, 113 and 6 take the shipped factor of their code; 43 does not.
+=CROP_CF_HARVEST_NAMES= in =ethiopia.py= names the four codes, for 2021-22 only,
+and =crop_conversion_factors()= lists each of their factors under section 9's name
+as well, with the code and the factor file's name in =Source=.  The served =u=
+keeps section 9's name, and nothing served by default moves: the factors reach a
+caller who passes the table to =harvest_kg=, =yield_kg= or
+=crop_disposition(valuation=...)=.
+
+Harvests that move, =harvest_kg(cp, shipped_factors=crop_conversion_factors())=,
+all 2021-22 and all from no factor (0 kg) to =shipped=:
+
+| code | crop         | harvests | quantity | kg per unit |  kg before | kg after | households' own kg |
+|------+--------------+----------+----------+-------------+------------+----------+--------------------|
+|   41 | Banana       |       57 |      232 |         9.6 |          0 |    2,227 |              2,163 |
+|   42 | Banana       |      262 |    1,847 |        17.5 |          0 |   32,322 |             16,303 |
+|  113 | 11 crops     |       21 |       65 |    8.4-26.1 |          0 |    1,530 |                843 |
+|    6 | Tomato       |        2 |      115 |        48.5 |          0 |    5,575 |              7,750 |
+|      | total        |      342 |          |             |          0 |   41,655 |             27,059 |
+
+The last column is =s9q06= on the same lines.  For code 42 the factor gives twice
+what the households report.  21 other harvests in the four codes stay without a
+factor: the file weighs no such crop in that unit.  43, 172 and 5 do not move.
+With =price_implied=True= the 319 banana harvests had a price-implied weight before
+(7,183 kg, against 34,550 now).
+
+=crop_disposition(valuation='sale_price', shipped_factors=...)= takes the same
+table, so 294 of its 2021-22 uses and sales in the four names gain shipped
+kilograms.  Its prices per kilogram follow: 92 values move, 64 of them on rows
+whose own kilograms do not (banana, maize, niger seed, tomato and coffee).  Three
+of those are Zelela Large bananas: code 43's kilograms stay, the price does not.
+The with-table counts in the =crop_disposition= valuation section predate this.
+Measured cold with this change against =1ab8d3a92= without it: rows given shipped
+kilograms, all waves, 57,424 -> 57,718; "sold in another unit" uses, all waves,
+992 -> 974; and for 2021-22, uses valued 10,621 -> 10,639 of 11,342, uses on the
+thin national rung 731 -> 725, price-implied uses 392 -> 216.
+
 =tests/test_gh2134_ethiopia_unit_label_conflicts.py= pins the seven pairs as the
-files write them, that the library folds none of them, that
-172 is the only one between two stated sizes, the line counts above, and that
-none takes a shipped factor.
+files write them, that =_clean_unit_label= folds none of them, that 172 is the
+only one between two stated sizes, the line counts above, and which four take the
+factor.
 
 Rule: do not add a synonym that folds any of these pairs (Zelela onto Bunch,
 Box onto Box/Casa, Sini Large onto Sini Medium, Centilitres onto Mili Liter,
-an unsized Kunna onto Kunna Large): =_clean_unit_label= reads every wave and
-both 2013-14 units.  If the maintainer accepts the card for any of 41-43, 113
-and 6, key the change on the 2021-22 code.  172 and 5 need the instrument's unit
+an unsized Kunna onto Kunna Large): =_clean_unit_label= reads every wave, and
+2013-14 has both Zelela and Bunch as units.  172 and 5 need the instrument's unit
 photographs (not held: the 2021-22 Basic Information Document, p. 21, says the
 album was loaded on the tablets, had item-specific photos for "bunch", and is on
-the website under "Photo Aids") or a producer crosswalk; leave an
-unsupported size unresolved.  For these rows the field team's own kilogram
+the website under "Photo Aids") or a producer crosswalk; leave an unsupported size
+unresolved.  43 needs more than the card, because its weights do not fit the
+factor.  For these rows the field team's own kilogram
 estimate (GH #2124) is the independent weight to compare against.  Counts
 and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
