@@ -623,7 +623,9 @@ A member whose age is unknown is in no bucket and not in
 ``log HSize``.  ``attrs['unknown_age_members']`` counts them by
 country and wave, an ``UnknownAgeWarning`` says so, and
 :func:`lsms_library.unknown_age_audit.unknown_age_reports` lists
-the households (fatal under ``LSMS_AGE_STRICT=1``).  GH #2023.
+the households (fatal under ``LSMS_AGE_STRICT=1``).  A member
+with an age and no sex is left out too, and is not counted
+there.  GH #2023.
 ```
 
 ## `household_roster()`

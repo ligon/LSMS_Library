@@ -35,41 +35,47 @@ is left out.
   `sweep/framework-small-20261221` (`356f63fd7`) conflicts in `tests/test_feature_attrs_carriers.py` only: both add a carrier's entry to
   the same lists. Whichever lands second keeps both, and `unknown_age_members` is then entry 17 instead of 16.
 
+After the review of #2330 (2026-12-23):
+- Nigeria raw files, blank age by "still a member": 2015Q3 5,268 No, 0 Yes; 2016Q1 6,651 No, 0 Yes; 2012Q3 2,168 No, 494 Yes. Recorded in
+  Nigeria's `CONTENTS.org`.
+- From the review, not repeated here: in Malawi 2016-17, 934 people have a blank `hh_b05a`, 847 of them flagged as current members and 5 as left for good;
+  all 165 unserved households have a current member; all 934 have a birth month and year. In Liberia the 471 counted are "don't know" (999).
+- An age and no sex: 1,302 people in 8 countries, 1,264 in EthiopiaRHS. NOSEX_RESULT
+- A count that could not run used to warn from inside the build and be silent under the lever. It is now carried to
+  `report_unknown_ages`, which warns, or raises under `LSMS_AGE_STRICT=1`. Its text gives the error's class only, because a message can quote a household id.
+
 ## §5 Pull request body
 
-**`household_characteristics` now says how many members it leaves out because their age is unknown.** Those people are in no age group and
-not in `log HSize`, so the groups still add up to the household size and nothing showed that somebody was missing (#2023).
+Resolves #2023.
+
+**`household_characteristics` now says how many members it leaves out because their age is unknown.** Those people are in no age group and not in `log HSize`, so the groups still add up to the household size and nothing showed that somebody was missing.
 
 No served count changes. In all 35 countries that can be built, 674,572 rows, the table is identical to development's.
 
 **What a user sees**
 - An `UnknownAgeWarning` for each country, with the number of people and households by wave.
 - `df.attrs['unknown_age_members']`, the same numbers as data. `Feature()` carries it for every country.
-- `unknown_age_reports(country=)`, which lists each household and how many of its members were left out, so that the household can be
-  set aside.
+- `unknown_age_reports(country=)`, which lists each household and how many of its members were left out, so that the household can be set aside.
 - `LSMS_AGE_STRICT=1` makes it an error.
+- If the count itself cannot run, the warning says so, and `LSMS_AGE_STRICT=1` refuses the table. This happens in no country today.
 
-**What it finds:** 23,003 people in 11,808 households, in 58 rounds of 23 countries. 355 of those households have nobody left to count and are not
-served at all, 165 of them in Malawi 2016-17 and 104 in Liberia. The case in #2023, Nigeria 2019Q1, is one person in one household.
-The counts are for development today. The pull request that gives babies age 0 lowers them by up to 396.
+**What it finds:** 23,003 people in 11,808 households, in 58 rounds of 23 countries. 355 of those households have nobody left to count and are not served at all, 165 of them in Malawi 2016-17 and 104 in Liberia. The case in #2023, Nigeria 2019Q1, is one person in one household. A separate change, which gives age 0 to babies born in the year of the interview, will lower these counts by about 400.
 
-**Many of these people have left the household.** Nigeria is two thirds of the total, and all 5,268 people it counts in 2015Q3 are recorded as
-no longer members; the survey does not ask a leaver's age. Leaving them out is right. The served roster does not say who left, so the report
-cannot separate them, and the warning says so.
+**Who these people are differs by country, and the report cannot tell.**
+- *Nigeria, two thirds of the total: mostly people who have left.* In both 2015-16 rounds, all 11,919 are recorded as no longer members, and the form skips their age. Leaving them out is right.
+- *Malawi 2016-17 and Liberia: residents.* In Malawi 847 of the 934 people with a blank age are recorded as current members, and every one of the 165 households has one. In Liberia the age was answered "don't know". These households are missing from the table for want of an age.
 
 **Choices to confirm**
-- *A lever of its own.* `LSMS_READ_STRICT` was the alternative. It is meant for empty columns and keys, which should not happen. A blank age is
-  usually what the survey recorded, and it occurs in 23 of 35 countries, so sharing the lever would make it unusable.
-- *Who is counted:* everyone the residence filter keeps whose age is missing, whether or not their sex is known (155 have neither). Someone with an
-  age and no sex is also left out of the table, but is not counted here.
+- *People with an age and no recorded sex.* The table leaves them out too, and this report does not count them: 1,302 people in 8 countries, 1,264 of them in EthiopiaRHS. Five of their households are not served and appear in no report. The guide, `AGENTS.md` and the method's help now say so. Counting them would need a second figure beside this one, since their age is known.
+- *A lever of its own.* `LSMS_READ_STRICT` was the alternative. It is meant for empty columns and keys, which should not happen. A blank age is usually what the survey recorded, and it occurs in 23 of 35 countries, so sharing the lever would make it unusable.
+- *Who is counted:* everyone the residence filter keeps whose age is missing, whether or not their sex is known (155 have neither).
 - *Households are listed by the accessor, not in `attrs`*, as Site Q does with its offenders. The warning names no household.
-- *No record where nobody is left out*, as with the other reports.
+- *No record where nobody is left out for want of an age*, as with the other reports.
+
+**Separate question, not decided here:** all 934 people in Malawi 2016-17 have a birth month and year, so their age could be worked out.
 
 **Cost:** no cached table rebuilds (0 of 575 country tables, 0 of 2,411 wave tables).
 
-**Tests:** `tests/test_gh2023_unknown_age_members.py`. Removing the count, counting before the residence filter, dropping the `Feature()` carrier or
-making the error a `RuntimeError` each fails at least one test.
-
-Closes #2023.
+**Tests:** `tests/test_gh2023_unknown_age_members.py`. MUTANT_RESULT
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
