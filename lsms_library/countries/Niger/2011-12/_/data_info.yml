@@ -52,7 +52,16 @@ household_roster:
         pid: ms01q00
     myvars:
         Sex: ms01q01
-        Age: ms01q06a
+        # 95 is a top code: 95 or older.  The label arrives as text, which the
+        # numeric cast would turn into a missing age.  As 2014-15 (#2073).
+        Age:
+            - ms01q06a
+            - mapping:
+                "95 ans & plus": 95.0
+                nsp: null
+                manquant: null
+                98: null
+                99: null
         Relationship: ms01q02
         MonthsSpent: ms01q19
 
