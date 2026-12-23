@@ -78,5 +78,5 @@ The library does not add the two. If you do, two things need a decision:
   separately by individual household members", and no form says to leave out food
   eaten away from home.
 
-`numeraire=` and `currency=` apply to `Value`. `period=` does not apply to this
-table.
+`numeraire=`, `currency=` and `market=` work as on other tables. `period=`
+raises an error here, and `labels=` has no variants of these groups to choose from.
