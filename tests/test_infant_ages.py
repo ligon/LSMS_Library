@@ -129,7 +129,9 @@ SCRIPTS = {
 def _people_script(monkeypatch, country, wave, people, visits):
     """Run the wave script; ``people``: (household, stated age, day, birth year)."""
     suffix, work, _ = SCRIPTS[country, wave]
-    june = 'Junho' if country == 'Guinea-Bissau' else 'Juin'
+    # The month is a name in the source, but for the one wave that ships its number.
+    june = {'Guinea-Bissau/2018-19': 'Junho', 'CotedIvoire/2018-19': 6.0}.get(
+        f'{country}/{wave}', 'Juin')
     house, stated, day, year = zip(*people)
     line = [float(n) for n in range(11, 11 + len(people))]     # so that text sorts as numbers
     person = {'grappe': 1.0, 'menage': [float(h) for h in house],
