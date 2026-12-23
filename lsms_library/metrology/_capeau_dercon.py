@@ -344,13 +344,20 @@ def estimate(records, *, scopes=None, hierarchy=None, price_targets=None):
     v = _numeric(records.Expenditure, "Expenditure")
     if np.isinf(q).any() or np.isinf(v).any():
         raise ValueError("Quantity and Expenditure must be finite when supplied")
-    complete = records[UNIT_KEY].notna().all(axis=1)
-    admitted = records.eligible.astype(bool) & q.gt(0) & v.gt(0) & complete
-    log_value = np.log(v[admitted]) - np.log(q[admitted])
+    eligible = records.eligible.astype(bool) & q.gt(0) & v.gt(0)
+    admitted = eligible & records[UNIT_KEY].notna().all(axis=1)
+    candidates = admitted
+    if hierarchy is not None and hierarchy.dimension_keys is not None:
+        # A mixed kg / L vote can resolve inside a training fold. Keep
+        # the potential bills through voting. The final block keys below
+        # still require a resolved unit, as does the admission mask.
+        keys = [k for k in UNIT_KEY if k != "unit"]
+        candidates = eligible & records[keys].notna().all(axis=1)
+    log_value = np.log(v[candidates]) - np.log(q[candidates])
     rows["log_value"] = math.nan
-    rows.loc[admitted.to_numpy(), "log_value"] = log_value.to_numpy()
-    if hierarchy is not None:
-        hierarchy.index_dimension_votes(rows)
+    rows.loc[candidates.to_numpy(), "log_value"] = log_value.to_numpy()
+    if hierarchy is not None and hierarchy.dimension_keys is not None:
+        hierarchy.index_candidates(rows.dropna(subset=["log_value"]))
     # Requested cells have no unit, outcome or report ID. Keep training
     # row positions unchanged for groups and external checks (ledger §4).
     if price_targets is not None:

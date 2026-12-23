@@ -323,12 +323,20 @@ scales only that price. No balanced panel or two-way demeaning is needed.
 
 Several pairs request cross-validation. First set aside any outer
 `holdout` groups for independent checks. The inner folds rebuild support,
-constraints and anchors on their training rows. With `unit=None`, at
-least one eligible stated size must remain in training to support a
-local package's dimension. A household cannot supply that evidence for
-its own test fold, even with a purchase in a different currency. Use
-an explicit `unit` if the dimension is known independently. Select a
-target based on where you need predictions.
+constraints and anchors on their training rows. Folds use reports with
+resolved targets. With `unit=None`, each refit repeats the dimension
+vote after excluding the held households. Purchases alone can supply
+the dimension across currencies. Joint fits vote across both stages
+within a currency. A basket
+loses its kg assignment when the only stated weight leaves. Conversely,
+when the only litre report leaves and weights remain, a basket that
+was ambiguous can train that fold. It stays unresolved in the final
+fit. When present, `manifest["options"]["tuning_only"]` counts distinct
+reports used only in refits. Their bills enter the evidence ID, while
+`observations` counts only final training reports. Supply `unit`
+explicitly if the dimension is known independently.
+
+Select a target based on where you need predictions.
 
 | `criterion` | Validation errors |
 | --- | --- |

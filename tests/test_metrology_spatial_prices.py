@@ -234,6 +234,40 @@ def test_price_fold_cannot_lend_its_dimension_vote_to_the_inner_fit(unit, expect
             assert price["unit_choices"][fold] == expected
 
 
+@pytest.mark.parametrize("units", [[(None, None)], [(None, None), (.01, None)]])
+def test_mixed_units_can_enter_a_price_fold_but_stay_out_of_final_prices(units):
+    from sklearn.model_selection import KFold
+
+    food = _food([
+        ("a", "I", 1, "kg", 1., 10.), ("b", "I", 2, "kg", 1., 20.),
+        ("c", "I", 3, "kg", 1., 10.), ("a", "I", 4, "basket", 1., 50.),
+        ("b", "I", 5, "basket", 1., 100.), ("c", "I", 6, "basket", 1., 500.),
+        ("a", "I", 1, "L", 1., 4.),
+    ])
+    options = dict(country="X", currency="C", penalties=units,
+                   price_criterion="masked_prices", folds=3)
+    schedules = [(None,), (.2,)]
+    result = Metrology.hierarchical_capeau_dercon(food, price_penalties=schedules, **options)
+    summary = result.manifest["options"]
+    kg, = [item for item in summary["selection"] if item["unit"] == "kg"]
+    price = kg["price_selection"]
+    assert price["reports"] == 3
+    assert "basket" not in set(result.conversions().u)
+    for schedule, score in zip(schedules, price["scores"]):
+        errors = []
+        for fold, (_, test) in enumerate(KFold(3, shuffle=True, random_state=0).split(list("abc"))):
+            i = int(test[0])
+            hold = pd.Series(food.index.get_level_values("i") == i + 1, index=food.index)
+            check = Metrology.hierarchical_capeau_dercon(
+                food, price_penalties=schedule, holdout=hold, **options)
+            chosen, = [r for r in check.manifest["options"]["selection"] if r["unit"] == "kg"]
+            assert price["unit_choices"][fold] == chosen["selected"]
+            p = check.prices().query("unit == 'kg'").set_index("market")
+            errors.append(np.log(p.at["abc"[i], "price"] / [10., 20., 10.][i]))
+        assert score["mae"] == pytest.approx(np.abs(errors).mean(), abs=1e-12)
+    assert summary["tuning_only"] == 3 and summary["observations"] == 4
+
+
 def test_training_override_does_not_admit_flagged_bills_or_measured_totals_to_cv():
     food, totals = _weighings()
     food["Derivation"] = None

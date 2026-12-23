@@ -136,11 +136,19 @@ dependencies. Executed the guide's purchase, spatial and joint examples.
 The ERHS, Niger and Uganda aggregate tables reproduce on the integrated
 sample with the UNPS waves fixed.
 
-For automatic dimensions, `_select` carries the remaining groups with
-stated sizes into each nested fit (§4). In the two-price example in
+For automatic dimensions, `_select` carries the remaining candidate
+bills into each nested fit and repeats the dimension vote (§4).
+In the two-price example in
 `test_price_fold_cannot_lend_its_dimension_vote_to_the_inner_fit`,
 holding out market d leaves one voter for kg. In an inner fold that
 household also leaves, so it cannot support a relative comparison there.
 Both outer unit choices match explicit refits. The choice for d changes
 from candidate 0 to 1 if kg is supplied independently. Before the change
 the automatic fit chose 1 as well.
+
+Conversely, if one of three kg buyers also reports the only litre, the
+baskets become eligible for kg when that buyer is held out. They remain
+ambiguous in the final fit. The masked-price test compares every price
+schedule and inner unit choice with explicit refits, both with fixed and
+with tuned unit penalties. Freezing the full-sample eligibility had
+given 0.462 instead of 0.647 mean absolute log error in one schedule.

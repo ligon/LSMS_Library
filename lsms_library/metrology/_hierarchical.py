@@ -567,8 +567,8 @@ class Hierarchy:
         # Integer codes keep membership tests fast even on large panels.
         self.groups = np.unique(groups, return_inverse=True)[1]
         self.unchecked = unchecked
-        self.dimension_keys = dimension_keys
-        self.voters = None
+        self.candidates = {}
+        self.tuning_only = set()
         self.options = dict(hierarchy=levels, penalties=grid, folds=folds,
                             criterion=criterion, loss=loss, selection=[])
         if price_penalties is not None:
@@ -585,6 +585,8 @@ class Hierarchy:
                                 price_criterion=price_criterion, price_loss=price_loss)
         elif price_criterion is not None or price_loss is not None:
             raise ValueError("Supply price_penalties to tune prices")
+        tuning = len(grid) > 1 or len(self.options.get("price_penalties", [])) > 1
+        self.dimension_keys = dimension_keys if tuning else None
         self.joint = sale_gap is not None
         self.block = [c for c in _BLOCK if not self.joint or c != "stage"]
         self.gap = None
@@ -601,28 +603,41 @@ class Hierarchy:
                 self.gap = ([0., *space], time)
                 self.options["sale_gap"] = dict(space=space, time=time)
 
-    def index_dimension_votes(self, rows):
-        """Remember the groups that support each automatic unit assignment.
+    def index_candidates(self, rows):
+        """Keep eligible bills by dimension cell, including unresolved packages."""
+        reports = rows.assign(stated=rows.u.isin(definitions(rows.u)))
+        cells = reports.groupby(list(self.dimension_keys), observed=True, sort=False)
+        self.candidates = {key: part for key, part in cells}
 
-        Use the same cells as _dimensions, including sales for joint fits.
-        A local unit assigned by the unique rule can lose its last voter
-        in a fold, but removing votes cannot change it to another dimension.
+    def _fold_data(self, block, rows, scopes):
+        """Split on the resolved sample, refit from all potential reports."""
+        train = rows.dropna(subset=["log_value"])
+        source = train
+        markets = set(rows.market)
+        if self.dimension_keys is not None and not train.empty:
+            # A fold may gain a package or market absent from the final fit.
+            source = self.candidates[tuple(block[k] for k in self.dimension_keys)]
+            markets.update(source.market)
+            scopes = dict.fromkeys(source.loc[~source.stated, "u"].unique(), "country")
+        locations = {m: self.paths[block["country"], m] for m in markets}
+        return train, source, scopes, locations
+
+    def _training(self, remaining, block):
+        """Repeat the unique-dimension vote after removing held groups.
+
+        A fold can lose the sole kg vote or lose the sole competing L
+        vote. Purchase-only fits use votes across currencies. Joint
+        fits use purchases and sales within a single currency.
         """
-        if self.dimension_keys is None or (len(self.options["penalties"]) == 1
-                                           and len(self.options.get("price_penalties", [])) <= 1):
-            return
-        stated = rows.log_value.notna() & rows.u.isin(definitions(rows.u))
-        keys = [*self.dimension_keys, "unit"]
-        self.voters = {
-            key: set(self.groups[part.index])
-            for key, part in rows.loc[stated].groupby(keys, observed=True)
-        }
-
-    def _voters(self, block):
-        if self.voters is None:
-            return None
-        key = tuple(block[k] for k in (*self.dimension_keys, "unit"))
-        return self.voters.get(key, set())
+        if self.dimension_keys is None or remaining.empty:
+            return remaining
+        dimension = block["unit"]
+        votes = remaining.loc[remaining.stated, "unit"].unique()
+        local = remaining[remaining.currency.eq(block["currency"])]
+        if len(votes) == 1 and votes[0] == dimension:
+            self.tuning_only.update(local.index[local.unit.isna()])
+            return local.assign(unit=dimension)
+        return local[local.stated & local.unit.eq(dimension)]
 
     def _fit_one(self, data, locations, candidate, *, price=None, targets=None):
         space = [0., *candidate["space"]]  # unpenalized country intercept
@@ -634,7 +649,7 @@ class Hierarchy:
     def _buyers(self, train):
         return train[train.stage.eq("retail")] if self.joint else train
 
-    def _select(self, train, scopes, locations, voters, *, prices=False):
+    def _select(self, train, source, block, scopes, locations, *, prices=False):
         """Select units with free prices, then prices with fold-specific units."""
         prefix = "price_" if prices else ""
         criterion = self.options[prefix + "criterion"]
@@ -651,21 +666,15 @@ class Hierarchy:
             for held, check in _splits(buyers, groups, self.options["folds"], criterion,
                                        self.unchecked):
                 folds += 1
-                # The price fold's held groups cannot supply the dimension
-                # even to a nested validation fit for the unit penalties.
-                remaining = None if voters is None else voters.difference(held)
-                if remaining is not None and not remaining:
-                    if prices:
-                        unit_choices.append(0)  # no training targets, first candidate
-                    continue
-                training = train[~np.isin(self.groups[train.index], held)]
+                remaining = source[~np.isin(self.groups[source.index], held)]
+                training = self._training(remaining, block)
                 _, _, fitting, _, _ = _collect(training, scopes)
                 validation = _validation(buyers.iloc[check], scopes,
                                          None if prices else self.sizes)
                 if prices:
                     # Never let held-out buyers choose their own unit model
                     # indirectly (metrology-spatial-prices ledger §4).
-                    unit = self._select(training, scopes, locations, remaining)["selected"]
+                    unit = self._select(training, remaining, block, scopes, locations)["selected"]
                     unit_choices.append(unit)
                 # Changing penalties leaves the unpenalized roots and
                 # the metric links in a training fold unchanged.
@@ -701,14 +710,12 @@ class Hierarchy:
 
     def fit(self, rows, edges, scopes, cells):
         block = {col: rows[col].iloc[0] for col in self.block}
-        locations = {m: self.paths[block["country"], m] for m in rows.market.unique()}
-        train = rows.dropna(subset=["log_value"])
-        voters = self._voters(block)
-        selection = self._select(train, scopes, locations, voters)
+        train, source, scopes, locations = self._fold_data(block, rows, scopes)
+        selection = self._select(train, source, block, scopes, locations)
         candidate = self.options["penalties"][selection["selected"]]
         price = None
         if "price_penalties" in self.options:
-            decision = self._select(train, scopes, locations, voters, prices=True)
+            decision = self._select(train, source, block, scopes, locations, prices=True)
             selection["price_selection"] = decision
             price = self.options["price_penalties"][decision["selected"]]
         fit, gap = self._fit_one(edges, locations, candidate, price=price, targets=cells)

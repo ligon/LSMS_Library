@@ -561,7 +561,12 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
             evidence_rows["validation_log_size"] = sizes
     prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model,
                                              price_targets=price_targets)
-    evidence = sha256(_canonical(_raw_table(evidence_rows[admitted]))).hexdigest()
+    evidence_mask = admitted
+    if model is not None and model.tuning_only:
+        evidence_mask = admitted.copy()
+        evidence_mask.iloc[list(model.tuning_only)] = True
+        model.options["tuning_only"] = len(model.tuning_only)
+    evidence = sha256(_canonical(_raw_table(evidence_rows[evidence_mask]))).hexdigest()
     manifest = dict(
         method="capeau_dercon", version="1", evidence_id=evidence,
         lot_rule="constant", native_rule="constant",
