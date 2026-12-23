@@ -29,11 +29,13 @@ YAML path: Birr as recorded, item labels backed by the forms, the instrument's w
 New: one hook module. Everything else is reused.
 
 ## §6 Open for the maintainer
-1. An unanswered item: A, a row with NA (built); B, no row; C, a new column for the answer.
-2. 31 amounts beside a screen that is not Yes: served (built), or withheld.
-3. 31 recorded zeros: served as 0 (built).
-4. `1 month` and `30 days` as the forms word them (built), or one token.
-5. Labels kept apart where the form changed the item (built), or merged.
+1. An unanswered item: A, a row with NA (built); B, no row; C, a row for every line and a
+   new column for the answer; D, A's rows and a new column for the answer.
+2. The 57 households of 2011-12 with a whole list blank: NA rows (built), or no rows.
+3. 31 amounts beside a screen that is not Yes: served (built), or withheld.
+4. 35 recorded zeros: 31 served as 0 (built), 4 beside a No with no row.
+5. `1 month` and `30 days` as the forms word them (built), or one token.
+6. Labels kept apart where the form changed the item (built), or merged.
 
 ### Phase 3 — verification
 See the PR body for the measurements.
