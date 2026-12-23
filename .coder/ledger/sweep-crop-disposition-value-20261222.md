@@ -1771,7 +1771,29 @@ Base `34c6d7e3b` and head on the same root (`scripts-cdb/s5_measure.py`, `s5_cmp
 
 ### Tests (`cdb-s7-meas`, `cdb-s7-unit` at `81ce39e55`)
 
-TESTS_PLACEHOLDER
+- Delivered and listed tests at `81ce39e55` on the warm root (step `cdb-s7-meas`: the four
+  crop_disposition test files, `test_feature_attrs_carriers`, `test_gh1136_roster_derived_attrs`,
+  `test_gh1911_feature_gated_kwargs`, `test_api_discoverability`, `test_derivations`,
+  `test_gh1559_price_implied_rung`, `test_purchase_gap_valuation`): 496 passed, 2 skipped
+  (purchase-gap, `basis=total`), 1 failed: the Ethiopia coverage pin, which `0acd40bef`
+  re-pins (W3 valued 17,769 -> 17,789, price-implied 5,969 -> 5,976, no offer 4,470 ->
+  4,463; `no_sale_of_crop` 65 -> 63, other unit 1,290 -> 1,272).
+- At `0acd40bef`, same root (step `cdb-s7-rerun`): the four crop_disposition files and
+  `test_feature_attrs_carriers` with `-rs`: 230 passed, 0 skipped.
+- Config tier (`-m 'not requires_s3'`, `-n 10 --dist=loadfile`, threads pinned) at
+  `81ce39e55` (step `cdb-s7-unit`, n0092): 22,094 passed, 43 skipped, 4 xfailed.
+  `0acd40bef` changes only the delivered pin and one synthetic test, which the unit
+  mutants' baseline re-ran (39 passed).
+- `api_surface_audit --kwargs --strict` rc 0; `gen_data_method_docs.py --check` rc 0.
+- Mutants (`scripts-cdb/mutants_s7.sh`, at `0acd40bef`): 12 of 12 killed.
+  - Unit (10): the prefix rule; `Derivation` compared as one string, not split on `+`; the
+    overlap guard removed; the guard reading keys only (not the `reported:s11:` prefix);
+    `District` keyed without its `Region`; missing geography pooling (one shared token); the
+    empty frame's record dropped; the empty branch removed (killed once the test refuses a
+    geography read; at `81ce39e55` it survived, because the full path also serves an empty
+    frame the same columns); a reason code renamed; the status "not applicable".
+  - Data (2): the prefix rule (Ethiopia pin); `country.py` skipping an empty result (Mali
+    `waves=['2018-19']`).  Data baseline 4 passed.
 
 ### Hashes (`scripts-ugr/hashprobe.py`, step `cdb-s7-unit`)
 
@@ -2109,6 +2131,19 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and delivered tests
 (`requires_s3`) on the three countries.  A delivered test pins coverage, the price-implied
 record and the gross-output gap.
+- At review `889c06b8`'s build (`81ce39e55`, re-pinned in `0acd40bef`):
+  - the four crop_disposition test files and `test_feature_attrs_carriers` on a warm root:
+    230 passed, 0 skipped.  With the listed files added (`test_gh1136_roster_derived_attrs`,
+    `test_gh1911`, `test_api_discoverability`, `test_derivations`,
+    `test_gh1559_price_implied_rung`, `test_purchase_gap_valuation`), at `81ce39e55`: 496
+    passed, 2 skipped, and 1 failed, the Ethiopia pin that `0acd40bef` moves;
+  - config tier: 22,094 passed, 43 skipped, 4 xfailed;
+  - `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass;
+  - new tests: a section 12 sale on its section 9 row donates by its key, and a row with a
+    section 11 sale raises `DonorOverlapError`; one District in two Regions is two cells;
+    clusters missing their geography pool with nothing; an empty frame gets the valued
+    columns and reads nothing; Ethiopia "not yet built", with the evidence its reasons cite
+    re-read from the source files; a valued call on a wave without the table.
 - At the `dec18ef52` merge, `69e4d0475`:
   - the four crop_disposition test files, `test_feature_attrs_carriers` and
     `test_gh1136_roster_derived_attrs` on a warm root: 229 passed, 0 skipped;
@@ -2123,8 +2158,8 @@ record and the gross-output gap.
 - Config tier at `a6eeb264e`: 21,823 passed, 43 skipped, 4 xfailed.
   `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass.
 - Mutants: 33 in the first round, 15 for `shipped_factors=` and the section 12 donors, 16
-  for price-implied kilograms (14 unit, 2 data), and REVIEW_MUTANTS for review `889c06b8`,
-  all killed.
+  for price-implied kilograms (14 unit, 2 data), and 12 for review `889c06b8` (10 unit, 2
+  data), all killed.
 - `valuation=` works under `assume_cache_fresh`, `market=` and the make backend, and it
   prices before `labels=` renames `j`.
 
