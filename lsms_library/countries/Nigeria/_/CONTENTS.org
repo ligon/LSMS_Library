@@ -4527,8 +4527,7 @@ at the wrong file entirely and has been removed rather than revived.
 
 =RecallWindow= names the window each amount was asked over.  =Expenditure= is
 the amount reported for that window.  It is *not* annualised, so sum it only
-within one window.  NA means the documents conflict and the window is unknown;
-a =groupby('RecallWindow')= drops those rows unless =dropna=False=.
+within one window.
 
 Post-planting amounts are =s8q2= ... =s8q10=, post-harvest =s11aq2= ...
 =s11eq10=.  Each submodule is one source file with its own block of item codes,
@@ -4538,8 +4537,8 @@ the same in all eight rounds:
 |-----------+------------+------------------------------------+-----------+-----------+-----------+-----------+-----------+-----------+-----------+-----------|
 | a (1)     | 101-105    | purchases                          | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    | 7 days    |
 | b (2)     | 301-330    | purchases                          | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   | 30 days   |
-| c (3)     | 401-441    | purchases                          | 6 months  | 6 months  | 6 months  | *unknown* | 6 months  | 6 months  | *unknown* | 6 months  |
-| d (4)     | 501-517    | purchases                          | 12 months | 12 months | 12 months | *unknown* | not asked | 12 months | not asked | 12 months |
+| c (3)     | 401-441    | purchases                          | 6 months  | 6 months  | 6 months  | 6 months  | 6 months  | 6 months  | 6 months  | 6 months  |
+| d (4)     | 501-517    | purchases                          | 12 months | 12 months | 12 months | 12 months | not asked | 12 months | not asked | 12 months |
 | e (5)     | 518-519    | value consumed, bought or gathered | 12 months | 12 months | 12 months | 12 months | not asked | 12 months | not asked | not asked |
 
 Codes 105 (2018-19), 330 and 431-441 (2015-16 on) were added later.
@@ -4571,12 +4570,16 @@ question's wording.
 | 2018Q3 | =pp_w4_household_quest.pdf=                  | 36-37 | =3557/download/47675=                                    | 49   |
 | 2019Q1 | =ph_w4_household_quest.pdf=                  | 54-56 | =3557/download/47677=                                    | 67   |
 
-The rule: a window is served where the questionnaire, the interviewer manual
-and the released variable labels do not contradict each other.  The survey
+The rule: serve the questionnaire's window.  In two blocks another document says
+something else; see the ruling below.  The survey
 reports and basic information documents describe constructed aggregates, not the
 question asked, and are not used.
 
-*** WAITING Two windows are unknown because the documents conflict
+*** Ruling, 2026-12-23: the questionnaire's window, where documents conflict
+
+The maintainer ruled that both blocks below serve the questionnaire's window:
+6 months for 2018Q3 items 401-441, and 6 and 12 months for 2013Q1 items 401-430
+and 501-517.  No window is unknown.  The evidence on both sides:
 
 - *2018Q3, items 401-441*: 35,942 rows, 52% of the round's rows and 71% of its
   reported spending.  The W4 post-planting manual says, on page 49, that
@@ -4590,11 +4593,10 @@ question asked, and are not used.
   the round's rows and 74% of its reported spending.  The questionnaire (page
   70), the manual and the file labels say 6 and 12 months.  The released labels
   of the filter questions =s11cq5= and =s11dq7= say "SINCE THE LAST INTERVIEW".
+  *Caveat:* if that was the wording read out, these amounts cover the months
+  since the post-planting visit (median gap 155 days), not 6 or 12 months.
 
 (The spending shares are of raw reported amounts, whose windows differ.)
-Settling either is a maintainer's decision: one entry in that wave script's
-=RECALL_WINDOWS=, and the script digests pinned in
-=Country._nigeria_w5_nonfood_answer=.
 
 *** Read before comparing or adding rounds
 

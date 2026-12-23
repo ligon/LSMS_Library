@@ -4,8 +4,7 @@
 Wave-level scripts (each ``Nigeria/<wave>/_/nonfood_expenditures.py``) read the
 post-planting (``sect8*``) and post-harvest (``sect11*``) non-food modules and
 produce canonical long parquets with index ``[t, i, j]`` and the columns
-``Expenditure`` and ``RecallWindow`` (GH #2326; NA where the documents
-conflict).  ``t`` is per ROUND (``2010Q3``, ``2011Q1``, ...) -- Nigeria is
+``Expenditure`` and ``RecallWindow`` (GH #2326).  ``t`` is per ROUND (``2010Q3``, ``2011Q1``, ...) -- Nigeria is
 post-planting / post-harvest and the two rounds in each wave directory are
 never pooled (``.claude/skills/add-feature/pp-ph/SKILL.md``).  This script only
 concatenates them.

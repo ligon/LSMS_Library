@@ -61,12 +61,13 @@ vars={'hhid': 'i',
 
 # GH #2326: the recall window of each submodule, keyed by round and by the
 # amount question read, as the instrument states it.  Sources, quotes and pages:
-# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".  NA is
-# UNKNOWN: the documents conflict.  Nothing is inferred, nothing is annualised.
-# UNKNOWN in 2018Q3: s8q6.  The questionnaire (p. 37) says 6 months; page 49 of
-# the interviewer manual says "12 months reference period" and "PAST 6 MONTHS".
+# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".
+# Nothing is annualised.
+# 2018Q3, s8q6: the questionnaire (p. 37) says 6 months; page 49 of the interviewer
+# manual says "12 months reference period" and "PAST 6 MONTHS".  Ruling, 2026-12-23:
+# serve the questionnaire's window.
 RECALL_WINDOWS = {
-    '2018Q3': {'s8q2': '7 days', 's8q4': '30 days', 's8q6': pd.NA},
+    '2018Q3': {'s8q2': '7 days', 's8q4': '30 days', 's8q6': '6 months'},
     '2019Q1': {'s11aq2': '7 days', 's11bq4': '30 days', 's11cq6': '6 months',
                's11dq8': '12 months'},
 }

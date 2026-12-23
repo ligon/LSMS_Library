@@ -67,16 +67,17 @@ vars={'hhid': 'i',
 
 # GH #2326: the recall window of each submodule, keyed by round and by the
 # amount question read, as the instrument states it.  Sources, quotes and pages:
-# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".  NA is
-# UNKNOWN: the documents conflict.  Nothing is inferred, nothing is annualised.
-# UNKNOWN in 2013Q1: s11cq6 and s11dq8.  The questionnaire (printed p. 69) and
-# the interviewer manual say 6 and 12 months; the released variable labels of
-# the filter questions s11cq5 and s11dq7 say "SINCE THE LAST INTERVIEW".
+# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".
+# Nothing is annualised.
+# 2013Q1, s11cq6 and s11dq8: the questionnaire (printed p. 69) and the interviewer
+# manual say 6 and 12 months; the released variable labels of the filter questions
+# s11cq5 and s11dq7 say "SINCE THE LAST INTERVIEW".  Ruling, 2026-12-23: serve the
+# questionnaire's windows.
 RECALL_WINDOWS = {
     '2012Q3': {'s8q2': '7 days', 's8q4': '30 days', 's8q6': '6 months',
                's8q8': '12 months', 's8q10': '12 months'},
-    '2013Q1': {'s11aq2': '7 days', 's11bq4': '30 days', 's11cq6': pd.NA,
-               's11dq8': pd.NA, 's11eq10': '12 months'},
+    '2013Q1': {'s11aq2': '7 days', 's11bq4': '30 days', 's11cq6': '6 months',
+               's11dq8': '12 months', 's11eq10': '12 months'},
 }
 
 for t in files.keys():

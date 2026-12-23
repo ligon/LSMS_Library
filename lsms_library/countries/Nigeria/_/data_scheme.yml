@@ -1038,8 +1038,7 @@ Data Scheme:
     # and submodule, from the instrument (7 days / 30 days / 6 months /
     # 12 months).  A column, not an index level: in every round each label has
     # one item code in one submodule, so (t, j) determines both the submodule
-    # and the window.  NA where the documents conflict (2013Q1 items 401-430
-    # and 501-517; 2018Q3 items 401-441).  `Expenditure` is NOT annualised.
+    # and the window.  `Expenditure` is NOT annualised.
     # Sources: _/CONTENTS.org, "Recall windows, by round and submodule".
     index: (t, i, j)
     Expenditure: float

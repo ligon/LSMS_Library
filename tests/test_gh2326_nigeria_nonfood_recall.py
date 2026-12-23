@@ -2,8 +2,9 @@
 
 The windows are transcribed here from the questionnaires, by round and item-code
 block, independently of the wave scripts.  Sources and pages: Nigeria's
-CONTENTS.org, "Recall windows, by round and submodule".  ``None`` is UNKNOWN:
-the documents conflict.  No failure message prints a household id.
+CONTENTS.org, "Recall windows, by round and submodule".  Where another
+document conflicts, the questionnaire's window is the maintainer's ruling of
+2026-12-23.  No failure message prints a household id.
 """
 import json
 
@@ -20,16 +21,17 @@ INSTRUMENT = {
     '2010Q3': {(101, 105): D7, (301, 330): D30, (401, 441): M6, (501, 519): M12},
     '2011Q1': {(101, 105): D7, (301, 330): D30, (401, 441): M6, (501, 519): M12},
     '2012Q3': {(101, 105): D7, (301, 330): D30, (401, 441): M6, (501, 519): M12},
-    '2013Q1': {(101, 105): D7, (301, 330): D30, (401, 441): None,
-               (501, 517): None, (518, 519): M12},
+    '2013Q1': {(101, 105): D7, (301, 330): D30, (401, 441): M6, (501, 519): M12},
     '2015Q3': {(101, 105): D7, (301, 330): D30, (401, 441): M6},
     '2016Q1': {(101, 105): D7, (301, 330): D30, (401, 441): M6, (501, 519): M12},
-    '2018Q3': {(101, 105): D7, (301, 330): D30, (401, 441): None},
+    '2018Q3': {(101, 105): D7, (301, 330): D30, (401, 441): M6},
     '2019Q1': {(101, 105): D7, (301, 330): D30, (401, 441): M6, (501, 517): M12},
 }
 
-#: Rows with an unknown window, counted from the raw files.
-UNKNOWN_ROWS = {'2013Q1': 24_055 + 1_353, '2018Q3': 35_942}
+#: The blocks settled by ruling: rows and naira, counted from the raw files.
+RULED = {('2013Q1', 401, 430, M6): (24_055, 63_441_686),
+         ('2013Q1', 501, 517, M12): (1_353, 42_769_950),
+         ('2018Q3', 401, 441, M6): (35_942, 148_390_420)}
 
 
 def _labels():
@@ -67,9 +69,8 @@ def _check(frame, waves):
             wrong[t, j] = window
     assert not wrong, f'{len(wrong)} items: {sorted(wrong)[:5]}'
     assert set(got['t']) == set(waves)
-    unknown = frame['RecallWindow'].isna().groupby(level='t').sum()
-    for t in waves:
-        assert int(unknown[t]) == UNKNOWN_ROWS.get(t, 0), (t, int(unknown[t]))
+    unknown = int(frame['RecallWindow'].isna().sum())
+    assert unknown == 0
 
 
 @pytest.fixture(scope='module')
@@ -91,14 +92,16 @@ def test_country_serves_the_instruments_window(nigeria):
 
 
 @pytest.mark.requires_s3
-def test_no_row_is_lost_for_an_unknown_window(nigeria):
-    """The rows of an unknown window keep their amounts."""
-    unknown = nigeria[nigeria['RecallWindow'].isna()]
-    not_positive = int((~(unknown['Expenditure'] > 0).fillna(False)).sum())
-    assert not_positive == 0
-    totals = unknown.groupby(level='t')['Expenditure'].sum().round().to_dict()
-    assert totals == {'2013Q1': 63_441_686 + 42_769_950,
-                      '2018Q3': 148_390_420}
+def test_ruled_blocks_serve_the_questionnaires_window(nigeria):
+    """Every row of the ruled blocks, with its amount, under the ruled window."""
+    labels, items = _labels(), nigeria.index.get_level_values('j')
+    rounds, got = nigeria.index.get_level_values('t'), {}
+    for t, lo, hi, window in RULED:
+        block = {v for code, v in labels[t].items() if v and lo <= int(code) <= hi}
+        rows = nigeria[(rounds == t) & items.isin(block)
+                       & (nigeria['RecallWindow'] == window).fillna(False)]
+        got[t, lo, hi, window] = (len(rows), round(float(rows['Expenditure'].sum())))
+    assert got == RULED
 
 
 @pytest.mark.requires_s3
@@ -107,8 +110,7 @@ def test_feature_keeps_the_window(nigeria):
     import lsms_library as ll
 
     def counts(frame):
-        windows = frame['RecallWindow'].astype(object).where(
-            frame['RecallWindow'].notna(), 'unknown')
+        windows = frame['RecallWindow'].astype(object)
         return windows.groupby([frame.index.get_level_values('t'), windows]).size().to_dict()
 
     frame = ll.Feature(TABLE)(['Nigeria', 'Togo'])

@@ -8381,15 +8381,15 @@ class Country:
         try:
             source = compiler.read_bytes()
             if (hashlib.sha256(source).hexdigest()
-                    != 'c5e3161e5721333c1be1af4618f9f05884d06a3e5b1be1db2b1ab5d15e33e1a8'):
+                    != '5c8393d0ad3410d7380a4027ac360626f165c319fe0a5b73b74fd30460030cd3'):
                 return None
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
                 ('2010-11', '2cf4546a83ac4e15dd81be0bafe982d267084c6c6b16c409a93a55226529988d'),
-                ('2012-13', '4d14ec749e740973ce1629f4e4e930a4286a45d3fc8a76cb60e1bb7e97f8baad'),
+                ('2012-13', '1327e634a5484f47f7b18accfc879388f713745d292346eca0cbce36797bb15d'),
                 ('2015-16', '5cdb3e13f5b920fd535a329054d20475805cd84a174b8b1b230c2f0f4e3d57f0'),
-                ('2018-19', 'cb6c4fb0f24fbc94454b30cbf6b8d37b9e5ba14a20aee67c7e432afdd20446c2'),
+                ('2018-19', '2a4a1babefd6cd3d40f1252eb47de9ae31b8236547bf1ebb30bb0eb7b2757bb7'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name
