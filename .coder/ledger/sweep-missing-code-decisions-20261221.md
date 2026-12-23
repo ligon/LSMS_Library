@@ -1714,6 +1714,77 @@ the 2,353 blank-screen lines are the no-quantity seed rows whose place in
 Measured cold, in a private data root, by two probe scripts kept with the
 lane's compute notes (`sue-compute/scripts-mcd/fu_seed.py`, `fu_seed2.py`).
 
+### New issue draft (J (b); ruling 2026-12-22: serve as recorded, draft the unit repair; for the maintainer to approve, then the coordinator files it)
+
+Tier: **B** (silent data defect: a served quantity 1,000 times too large on a
+handful of cells, no error and no warning; Site Q does not screen
+`community_prices`).  One design decision before the fix (item 3 below).
+Searched for a duplicate on 2026-12-22 (`gh issue list --search`, "Niger
+community_prices unit", "community prices Kilogramme grams"): none.
+
+Title: Niger 2011-12 community_prices: about 20 readings recorded in Kilogramme are grams (served as ~1,000 kg at a one-kilogram price)
+
+Found while deciding GH #2161 item J (Niger community prices, 2026-12-22).
+The maintainer ruled that these readings are served as recorded and that the
+unit repair is its own issue, because a missing-value decision would discard
+real readings.
+
+The CS07 price grid records, per item variety, up to three readings: a price
+(`cs07q03` / `cs07q06` / `cs07q09`), a quantity (`cs07q04` / `cs07q07` /
+`cs07q10`) and its unit code (`cs07q05` / `cs07q08` / `cs07q11`; 1 =
+Kilogramme, 2 = Gramme).  `community_prices` serves the price as `Price`, the
+quantity as `Quantity` and the unit as `u` (Kilogramme -> `Kg`).  A reading of
+about 1,000 in Kilogramme, on an item sold by the kilo, at that item's price for
+one kilogram, is a gram reading under the wrong unit code.  Measured on the
+held files (`missing_codes=False`; `scripts-mcd/ck/jb_probe3.py`, run on
+`ff07199b9`, `out/mcd-jb3/jb3.txt`):
+
+| file | grappe | item | readings (price FCFA, quantity, unit) |
+|---|---|---|---|
+| P1 `ecvmacoms07_p1.dta` | 53 | wheat flour, sold by the kilo | 450, 1,000 Kg; 450, 993 g; 450, 996 g |
+| P1 | 203 | caster sugar, sold by the kilo | 550, 999 Kg; 600, 1,002 Kg; 600, 962 Kg |
+| P1 | 204 | caster sugar, sold by the kilo | 600, 1 Kg; 600, 1,044 Kg |
+| P2 `ecvmacoms07_p2.dta` | 52 | beef with bone / without bone, by the kilo | 2,000 / 2,500, 1,000 Kg, two readings each |
+| P2 | 53 | beef with bone / without bone, by the kilo | 2,000, 1,000 Kg and 993 g; 2,500, 1,000 Kg twice |
+| P2 | 139 | mutton, by the kilo | 3,000, 997 / 990 / 972 Kg |
+| P2 | 144 | mutton, by the kilo | 3,000, 1,000 / 1,000 / 997 Kg |
+| P2 | 168 | caster sugar, by the kilo | 600, 1 Kg; 650, 988 Kg |
+| P2 | 217, 218 | wheat flour, by the kilo | 400, 1,000 g; 400, 1,000 Kg |
+
+- P1: 5 readings.  Grappe 203's first (999) has been decoded as a code since
+  GH #2161 (F1, item 10); the other 4 are read as recorded.  P2: 16 distinct
+  readings on 30 rows: the file stores 14 of them twice (as the GH #2161 999
+  census found for P2 rows 13540 and 13541), and grappes 217 and 218 once.
+- Grappe 203's sugar line repeats grappe 202's gram line field for field
+  (550, 999; 600, 1,002; 600, 962) under unit code 1 instead of 2.
+- Served, checked on the cold base frame (`ff07199b9`, `out/mcd-jb2/jb2.txt`)
+  for the four served sugar cells only: v 203 visit 1 obs 2 and 3 (1,002 and
+  962 `Kg` at 600 FCFA), v 204 (1,044 `Kg` at 600) and v 168 (988 `Kg` at
+  650).  Sugar sold by the kilo in `Kg` serves a median of 650 FCFA per kg
+  (n = 379); these four serve 0.57-0.66.  The meat and flour cells were not
+  checked on the served frame.
+- Not the same slip: grappe 198 (P1), white maize sold in 100 kg sacks, reads
+  100, 100 and 1,000 Kg at 20,000, 19,000 and 20,000 FCFA (a tenfold slip on
+  the third reading).
+- 2014-15 (`comprixcs07.dta`) has not been checked.
+
+To decide, then fix:
+1. Check the 2014-15 grid and the other waves the same way (a Kilogramme
+   reading of 500-2,000 on a by-the-kilo variety, priced like one kilogram).
+2. Decide the repair rule and where it lives.  The library has no
+   unit-correction record.  One option is a wave-level rule in
+   `Niger/2011-12/_/community_prices.py`: a Kilogramme reading whose quantity
+   is at least 500 and whose price per stated unit is that variety's
+   one-kilogram price is served in `Gramme`.  It would be registered as a
+   derivation (`Niger::community_prices::<name>`), so the row carries the key
+   and `derivation_inputs` returns the recorded unit.  The other option is to
+   serve the cells as recorded and only report them (a Site Q screen on
+   `community_prices.Quantity`, item 3).
+3. Consider adding `community_prices.Quantity` and the implied price per unit to
+   Site Q's screened columns.  Grouping by `(t, j, u)` would have named every
+   cell above.
+4. Grappe 198's maize sack is a separate decision (a tenfold slip, not a unit).
+
 ### Narrowed #2161 body
 
 Title: Decide ages 97-99 in household_roster
