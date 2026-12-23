@@ -42,6 +42,9 @@ out here (maintainer, 2026-12-22; ledger
   The 11 served sales the rule does not reach (9 above their harvest, 2 with
   no positive short-rains harvest of the crop) are served as recorded and
   named in the build report.
+- ``season_year`` (GH #2284, ruling 2026-12-23): on short-rains rows (4B and
+  5B) of rounds 1-4, the year the household recorded, as in ``plot_features``;
+  NA on every other row (``tanzania_nps_plots.season_years``).
 
 Not served (D12, S2-Q5): planting year, production-period years (#2119),
 area harvested and planted share (#2117), value of harvest, losses, storage.
@@ -56,17 +59,19 @@ import pandas as pd
 from lsms_library.derivations import MULTI_SEP, union_keys
 from lsms_library.countries.Tanzania._.tanzania_nps_plots import (
     COVER, LONG, SHORT, SOURCES, _ambiguous, _cover_keys, _missing, _plot_text, _read,
-    _text_key, derive_corrected_y3_hhid)
+    _text_key, add_season_year, derive_corrected_y3_hhid, read_season_years, script_path,
+    year_manifest)
 
 ANNUAL = 'annual'
 FARM_LEVEL = 'Farm-level'
 UNIT = 'kg'
 INDEX = ('t', 'i', 'plot_id', 'j', 'season', 'production_obs')
 COLUMNS = ('Quantity', 'u', 'Quantity_sold', 'Value_sold', 'harvest_month', 'intercropped',
-           'perennial', 'Derivation', 'Unit_sold', 'SourceMember')
+           'perennial', 'Derivation', 'Unit_sold', 'SourceMember', 'season_year')
 _DTYPES = dict(Quantity='Float64', u='string', Quantity_sold='Float64', Value_sold='Float64',
                harvest_month='Int64', intercropped='boolean', perennial='boolean',
-               Derivation='string', Unit_sold='string', SourceMember='string')
+               Derivation='string', Unit_sold='string', SourceMember='string',
+               season_year='Int64')
 #: The #1457 attachment (``_hh_crop_sales``), widened to the original
 #: releases and the short rains: a sale served on its crop's one harvest record.
 HH_CROP_SALE = 'Tanzania::crop_production::hh-crop-sale-single-row'
@@ -411,7 +416,7 @@ def assemble(t, harvest, sales, labels):
     farm['_section'] = farm['_sale_section']
 
     cols = ['i', 'plot_id', '_code', '_section', 'production_obs', '_corrected', '_named'] + [
-        c for c in COLUMNS if c not in ('Unit_sold',)]
+        c for c in COLUMNS if c not in ('Unit_sold', 'season_year')]
     out = pd.concat([h[cols], farm[cols]], ignore_index=True)
     fixed = out['_corrected'].astype(bool).to_numpy()
     out.loc[fixed, 'Derivation'] = pd.array(
@@ -426,6 +431,7 @@ def assemble(t, harvest, sales, labels):
     out['j'] = label.where(label.notna(), 'crop_' + code.astype('string'))
     out['season'] = out['_section'].map(SEASON)
     out['t'] = t
+    out['season_year'] = pd.NA  # add_season_year fills the original rounds
     on_plot = (out['plot_id'] != FARM_LEVEL).to_numpy(dtype=bool)
     report = {
         'rows': len(out), 'harvest_rows': len(h), 'farm_level_rows': len(farm),
@@ -594,18 +600,19 @@ def round_crop_production(source, frames, cover_keys, labels, ambiguous=frozense
     return out, report
 
 
-def build_round_crop_production(data_members, cover_member):
+def build_round_crop_production(data_members, cover_member, year_answer_members):
     """Read and build every original-release round, R1-R4 with Extended.
 
     ``data_members`` are the members as the wave script names them, relative
-    to ``2008-15/Data/``; they must equal the sealed manifest before any IO.
+    to ``2008-15/Data/``; they must equal the sealed manifest before any IO,
+    as ``year_answer_members`` must equal ``year_manifest()``.
     Returns raw household keys; the framework walks them once.
     """
     from lsms_library.country import Country
 
-    expected = tuple(m.path if s.folder == '2008-15' else f'../../{s.folder}/Data/{m.path}'
-                     for s in SOURCES for m in members(s).values())
-    if tuple(data_members) != expected or cover_member != COVER.path:
+    expected = tuple(script_path(s, m) for s in SOURCES for m in members(s).values())
+    if (tuple(data_members) != expected or cover_member != COVER.path
+            or tuple(year_answer_members) != year_manifest()):
         raise ValueError('Tanzania/crop_production: script sources do not match the sealed manifest')
     country = Country('Tanzania', preload_panel_ids=False)
     cover = country['2008-09'].sources.read(f'Data/{COVER.path}', columns=('round', 'r_hhid'),
@@ -618,6 +625,7 @@ def build_round_crop_production(data_members, cover_member):
     for source in SOURCES:
         frames, cover_keys, ambiguous = _round_frames(source, country, cover, updated_ids)
         frame, report = round_crop_production(source, frames, cover_keys, labels, ambiguous)
+        frame, report['season_year'] = add_season_year(frame, read_season_years(source, country))
         withheld = {s: {r: n for r, n in v.items()
                         if r in ('malformed_key', 'not_in_cover', 'ambiguous_household') and n}
                     for s, v in report['sections'].items()}

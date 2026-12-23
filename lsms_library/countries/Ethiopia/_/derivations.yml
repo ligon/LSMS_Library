@@ -230,16 +230,16 @@ Ethiopia::crop_production::permanent-crop-12-month-window:
     (holder, parcel, field, crop) key) and that serves a Quantity,
     Quantity_sold or Value_sold.  Those numbers are served exactly as on
     every other row (section-9 Q5; section-11 Q11 / Q12 by the section-11
-    sale rule).  What is derived is the WINDOW: ESS4 asks a permanent crop's
-    harvest and sales over a fixed twelve months (March 10, 2018 - March 9,
-    2019), while the season rows beside it -- and the same columns in
-    W1-W3 -- describe this agricultural season.  A section-9 row with no
+    sale rule).  What is derived is the WINDOW: ESS4 and ESPS-5 ask a permanent
+    crop's harvest and sales over a fixed twelve months (March 10, 2018 - March
+    9, 2019 in 2018-19; March 10, 2021 - March 9, 2022 in 2021-22), while the
+    season rows beside it -- and the same columns in W1-W3 -- describe this agricultural season.  A section-9 row with no
     section-4 line, or whose section-4 lines disagree, is not stamped.
   function: lsms_library.countries.Ethiopia._.ethiopia:derive_permanent_crop_window
   inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_permanent_crop_window
   raw_variables:
     - sect9_ph_w{4,5}.holder_id / parcel_id / field_id / s9q00b (crop code)
-    - sect9_ph_w{4,5}.s9q04 (Q4 harvested any? -- "for permanent crop harvested between March 10, 2018 to March 9, 2019")
+    - sect9_ph_w{4,5}.s9q04 (Q4 harvested any? -- "for permanent crop harvested between March 10, 2018 to March 9, 2019"; W5's form says March 10, 2021 to March 9, 2022)
     - sect9_ph_w{4,5}.s9q05a / s9q05b (Q5 quantity harvested, unit) / s9q08a / s9q08b (Q8 harvest months)
     - sect4_pp_w{4,5}.s4q01b / s4q15 (Q15 permanent / tree crop flag)
     - sect11_ph_w4.s11q01 / sect11_ph_w5.s11q01b (crop code)
@@ -265,14 +265,14 @@ Ethiopia::crop_production::permanent-crop-12-month-window:
         the survey's own post-planting flag, section-4 Q15 (W4 "IS THIS CROP
         A FRUIT TREE CROP?", answered Yes for 95-99% of coffee / enset / chat
         / gesho / banana / mango rows, so it is a permanent/tree flag in
-        practice; W5 variable label "IS THIS CROP A Permanent/TREE CROP?").
+        practice; W5 "IS THIS [CROP] A PERMANENT/ TREE CROP?").
         The WB perennial code list disagrees on whole codes the flag rejects
         (red kidney beans, berbere, garlic, ginger: 0-1.3% Yes), so it is not
         used
       basis: variable-label
       evidence: >-
-        sect4_pp_w4 / sect4_pp_w5 s4q15 variable labels; W4 post-planting
-        questionnaire section 4; cross-tabulation in
+        sect4_pp_w4 / sect4_pp_w5 s4q15 variable labels; W4 and W5 post-planting
+        questionnaires section 4; cross-tabulation in
         slurm_logs/isa_backlog_2026-10-21/ethiopia-bundle/
     - text: >-
         W5 (ESPS-5) asks the same, one cycle later: its section-9 harvest
