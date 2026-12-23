@@ -28,14 +28,16 @@ YAML path: Birr as recorded, item labels backed by the forms, the instrument's w
 ## §5 Decision
 New: one hook module. Everything else is reused.
 
-## §6 Open for the maintainer
-1. An unanswered item: A, a row with NA (built); B, no row; C, a row for every line and a
-   new column for the answer; D, A's rows and a new column for the answer.
-2. The 57 households of 2011-12 with a whole list blank: NA rows (built), or no rows.
-3. 31 amounts beside a screen that is not Yes: served (built), or withheld.
-4. 35 recorded zeros: 31 served as 0 (built), 4 beside a No with no row.
-5. `1 month` and `30 days` as the forms word them (built), or one token.
-6. Labels kept apart where the form changed the item (built), or merged.
+## §6 Decided by the maintainer (2026-12-23)
+1. An unanswered item has a row with an NA amount, and the column `Answer` gives the
+   recorded answer. Not taken: no row; a row for every line asked.
+2. The 57 households of 2011-12 with a whole list blank keep their NA rows.
+3. The 31 amounts beside a screen that is not Yes are served; `Answer` marks them.
+4. Of 35 recorded zeros, 31 are served as 0; 4 beside a No have no row.
+5. The monthly window is `30 days` in every wave.
+6. Labels are kept apart where the form names a different or wider item.
+7. Amounts that look like missing-value codes (117 of 97, 98 or 99, and two more) are
+   served as recorded.
 
 ### Phase 3 — verification
 See the PR body for the measurements.
