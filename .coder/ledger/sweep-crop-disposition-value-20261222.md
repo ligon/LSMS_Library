@@ -1355,7 +1355,14 @@ the 16 W5 cells.  W3's 3 cells were not examined.
 
 ### Tests at `69e4d0475`
 
-FILL10
+- Delivered, warm root `cdb-s6-root` (a copy of `cdb-s5-root`; Mali and Burkina rebuilt for
+  the merge), step `cdb-s6-del`: the four crop_disposition test files,
+  `test_feature_attrs_carriers` and `test_gh1136_roster_derived_attrs`, with `-rs`: 229
+  passed, 0 skipped.  The pinned coverage, price-implied and gross-output numbers hold
+  after the merge.
+- Config tier (`-m 'not requires_s3'`), step `cdb-s6-cfg`: 21,916 passed, 43 skipped, 4
+  xfailed.  `api_surface_audit --kwargs --strict` rc 0, `gen_data_method_docs.py --check`
+  rc 0.
 
 ### Draft PR body (unposted; revised after #2261 merged and Q8-5)
 
@@ -1634,7 +1641,12 @@ records equal to the build specs (`ethiopia_crop_disposition.WAVES`,
 and `tests/test_gh2264_crop_disposition_uses.py` each have a synthetic tier and delivered tests
 (`requires_s3`) on the three countries.  A delivered test pins coverage, the price-implied
 record and the gross-output gap.
-- Unit tier of `test_gh2015_crop_valuation.py` at `a92c079e2`: 35 passed.
+- At the `dec18ef52` merge, `69e4d0475`:
+  - the four crop_disposition test files, `test_feature_attrs_carriers` and
+    `test_gh1136_roster_derived_attrs` on a warm root: 229 passed, 0 skipped;
+  - config tier: 21,916 passed, 43 skipped, 4 xfailed;
+  - `api_surface_audit --kwargs --strict` and `gen_data_method_docs.py --check` pass.
+- Before that merge: unit tier of `test_gh2015_crop_valuation.py` at `a92c079e2`, 35 passed.
 - Delivered and listed tests on a warm root at `a6eeb264e` (the three test files above,
   `test_crop_disposition`, `test_gh1911_feature_gated_kwargs`, `test_api_discoverability`,
   `test_gh1136*`, `test_derivations`, `test_feature_attrs_carriers`,
