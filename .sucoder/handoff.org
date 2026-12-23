@@ -1,5 +1,45 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* Current state -- 2026-12-23 05:15 PST -- Sue (Claude Opus 5.6, job 43405246, n4255.savio4, tmux window 0)
+
+Read this first. Everything below is history, including the 12-22 "PAUSE POINT": all of its lanes have since resumed, landed or been handed over.
+
+- Goal (maintainer) :: settle the ISA-country issues, those labelled AgWelfare first. On 12-23 at 04:30 PST, 47 AgWelfare issues were open.
+- Who does what ::
+  - Window 0 (Claude) is scrum master and owns dispatch and every merge, through a merge-master agent.
+  - The background Claude session keeps its own lanes: #2314 (crop-disposition follow-up), =sweep/framework-small-20261221=, =sweep/missing-code-followup-20261222=, =sweep/agw-uganda-pointer-followup-20261222=, and =sweep/ehcvm-purchases-20261223= (#2299 and the Mali and Burkina Faso part of #2214).
+  - Codex owns =lsms_library/metrology/=: #2247, then #2311.
+- Where the live state is (prefer these files over this note) ::
+  - =/global/scratch/users/ligon/tmp/sue-compute/merge-queue.org=: queue, reviews and merges.
+  - =/global/scratch/users/ligon/tmp/sue-compute/tasks/rulings-window0-20261222.org=: rulings adopted in window 0, ownership and follow-ups.
+  - =DECISIONS.org= (same work area): the background session's rulings.
+  - =/global/scratch/users/ligon/tmp/sue-compute/tasks/lane-agw-common-20261222.md= and =lane-agw-round2-20261223.md=: lane rules.
+- Merged 12-22 evening to 12-23 04:08 :: #2267, #2296, #2302, #2260, #2303, #2288, #2305, #2304, #2287, #2306, #2307, #2309, #2308. GitHub development is =23ac02291=.
+- Open PRs :: #2247 (approved, waits for CI), #2313 (Ethiopia 2021-22 unit factors), #2314, #2311, #2312, and this note's #2165.
+- Lanes without a PR yet, window 0 (worktrees in =/local/job43405246/wt2/=) ::
+
+  | branch (=sweep/=...) | issues |
+  |---|---|
+  | =infant-ages-20261223= | age 0, and working_age in ten EHCVM waves |
+  | =unknown-age-report-20261223= | #2023 |
+  | =uganda-rainfall-20261223= | #2242, #2240, #2236 |
+  | =tanzania-rains-20261223= | #2284: =season_year= on =crop_production= and =plot_features= (ruled 12-23) |
+  | =civ-heads-20261223= | CotedIvoire 2021-22 heads |
+  | =market-prices-mali-20261223= | #2297 |
+  | =comparable-sets-20261223= | #2123, #2112, #2146 |
+  | =cluster-agreement-20261223= | #2241 |
+  | =ci-split-validation-20261223= | data validation split into four jobs |
+
+- Merge rule ::
+  - an independent APPROVE of the exact head, and =unit-tests= and =pr-data-validation= green;
+  - exactly one merge base with development, and GitHub says =MERGEABLE= (a clean local merge-tree is not enough: #2307 and #2309 had three bases and were refused);
+  - a green development run between batches; =--match-head-commit=; never =--admin=.
+- Release :: waits for =sweep/framework-20261220= (#2012, #2030, #2089, #2104 and part of #2084), which window 0 now owns.
+  - It forces a corpus-wide cold rebuild, so it lands last, after =framework-small= and the country lanes.
+  - It needs development merged in, new measurements and a full review. The release itself still needs the maintainer's go.
+- Compute :: n0206.savio3 (job 43735373) and n0022.savio3 (43735374), until 12-26 about 03:58. The four older nodes end during 12-23. No builds or tests on n4255.
+- Tracker :: closing, editing or filing issues needs the maintainer's yes each time.
+
 * Resume after the Codex job timed out -- 2026-12-17 14:00 UTC -- Sue (Claude Opus 5.5, job 43405246, n4255.savio4)
 
 Read this first. Both sections below are stale: the 12-13 one stops at v0.19.0, and Codex wrote no handoff after it.
