@@ -76,14 +76,14 @@ class _Served:
         self.unknown = int(frame['RecallWindow'].isna().sum())
         self.items = frame.reset_index().groupby(
             ['t', 'j', 'RecallWindow'], dropna=False)['Expenditure'].agg(['size', 'sum'])
+        self.keys = self.items.index.to_frame(index=False)
 
     def __repr__(self):
         return '<served nonfood_expenditures>'
 
 
-def _check(items, unknown, rounds):
-    """Compare the served items with the instrument, by round and item."""
-    got = items.index.to_frame(index=False)
+def _check(got, unknown, rounds):
+    """Compare the served (t, j, RecallWindow) with the instrument, by round and item."""
     assert not got.duplicated(['t', 'j']).any(), 'an item has two windows in one round'
     expected = _expected_items()
     wrong = {}
@@ -109,7 +109,7 @@ def nigeria():
 def test_country_serves_the_instruments_window(nigeria):
     assert nigeria.columns == ['Expenditure', 'RecallWindow']
     assert nigeria.repeated == 0
-    _check(nigeria.items, nigeria.unknown, sorted(INSTRUMENT))
+    _check(nigeria.keys, nigeria.unknown, sorted(INSTRUMENT))
 
 
 @pytest.mark.requires_s3
@@ -131,7 +131,7 @@ def test_feature_keeps_the_window(nigeria):
 
     frame = ll.Feature(TABLE)(['Nigeria', 'Togo'])
     ours, togo = (_Served(lambda: frame, country) for country in ('Nigeria', 'Togo'))
-    _check(ours.items, ours.unknown, sorted(INSTRUMENT))
+    _check(ours.keys, ours.unknown, sorted(INSTRUMENT))
 
     def counts(served):
         return served.items['size'].groupby(['t', 'RecallWindow']).sum().to_dict()
