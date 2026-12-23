@@ -664,7 +664,7 @@ birth year.  That covers 33,161 of the 38,750 people with any age information; t
 served completed age for 38,155 of 38,749 people (98.5%), against 62.1% before; the rest differ by one year.
 
 *Limits that remain.*
-- *About half the birth dates are not reported.*  16,937 of the 33,160 are exactly 15 June, plainly a
+- *About half the birth dates are stand-ins.*  16,937 of the 33,160 are exactly 15 June, plainly a
   stand-in for an unknown day and month.  Those ages can be a year off either way.  1 January is also
   common (4,885).
 - =age_handler= divides days by 365.25 and rounds to two decimals, so 257 people one or two days short of
