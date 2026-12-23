@@ -1873,3 +1873,14 @@ both; the largest pairs are =Sac gros= sold as =Sac (100 Kg)= (793), =Sac moyen=
 is the follow-up (ledger question Q2210-11). A seeded 10% household holdout of the fit puts
 47.8% of 251 held-out borrowed sales within 1.25x. Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  82 people in
+2018-19 had no age, because the birth date falls after the visit.  2021-22 has none to change.
+Nobody else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 284 people.

@@ -674,14 +674,14 @@ the same answers.
 - =age_handler= divides days by 365.25 and rounds to two decimals, so 257 people one or two days short of
   a birthday are served as already past it.  For 242 of them the old age happened to be right.
 - Two babies have a birth date after the visit.  One is a day late and rounds to 0; the other, four days
-  late, still has no age.
+  late, is 0 since 2026-12-23 because it was born in the year of the visit.
 
 =people_last7days.working_age= (age 6 and over) uses the same age (=roster_age= in =2021-22/_/mapping.py=).
 Until 2026-12-22 it used 2021 minus the birth year.  546 people went from False to True and 6 from True to
 False; no answer about work changed.  The 307 babies now have a row, because the rule was already to serve
 every line of =s04a= that has an answer or a known age: the file has a line for every roster member, and
-those not asked (under five) have missing work answers and =working_age= False.  2018-19 still uses 2018
-minus the birth year.
+those not asked (under five) have missing work answers and =working_age= False.  2018-19 has used the
+roster's age too since 2026-12-23.
 
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
@@ -5125,8 +5125,8 @@ The receipt does not certify the later public household identity or change the p
 * 2026-12-08 -- EHCVM =working_age= is not the Section 4A eligibility gate (GH #1927)
 
 The existing =people_last7days= flag applies a six-year threshold in both EHCVM Waves.
-It uses reported =s01q04a=, or nominal survey year minus usable =s01q03c=, and stays missing when neither yields age.
-(2021-22 has used the roster's own age since 2026-12-22; the six-year threshold is unchanged.)
+It uses the age =household_roster= serves, and stays missing when that is missing.
+(Before 2026-12-22 in 2021-22, and 2026-12-23 in 2018-19, it used the reported age, else the nominal survey year minus the birth year.)
 The earlier ECVMA Waves have a separate released age field, =ms01q06a= or =MS01Q06A=.
 Do not read the ECVMA variable citation as an EHCVM field or compare this flag with Section 4A participation as if it reconstructed interview eligibility.
 
@@ -6536,3 +6536,14 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them.
   The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
   decodes them, and they are an exception in GH #2161's residual.
+
+* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 92 people in 2018-19 and one in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=), as 2021-22 has since 2026-12-22.  Until this date it used 2018 minus
+the birth year, and disagreed with the roster for 132 people.

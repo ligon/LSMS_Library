@@ -5245,8 +5245,8 @@ this table, the same 280 as before the fix.  Pinned by =tests/test_gh2285_burkin
 Ruled 2026-12-11 (option (a) of the coordinator's list item R40; maintainer: "defaults").
 =2018-19/_/people_last7days.py= (=people_last7days_ehcvm=, cloned from Niger's; the only Burkina
 Faso wave with this table) sets =working_age= = Age >= 6, ECVMA's threshold, although the printed
-EHCVM Section 4A floor is 5.  Age is the roster's =s01q04a=, else 2018 minus the birth year
-=s01q03c=.  The flag is kept and documented.  It is an age flag, and must never be called Section
+EHCVM Section 4A floor is 5.  Age is the one the roster serves (since 2026-12-23; before,
+=s01q04a=, else 2018 minus the birth year =s01q03c=).  The flag is kept and documented.  It is an age flag, and must never be called Section
 4A eligibility: the 4A gate is completed age at first contact plus a household-membership
 condition, so moving the flag to a reported Age >= 5 (option (b)) would relabel the threshold,
 not reconstruct the gate, and would re-warm Burkina Faso, Niger and the non-ISA EHCVM countries
@@ -6321,3 +6321,14 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   does here.
 - *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
   =shipped_factors=, passed by the caller, is used as for Mali.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 41 people in 2018-19 and 38 in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 355 people.

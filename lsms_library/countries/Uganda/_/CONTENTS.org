@@ -9448,3 +9448,15 @@ The sold side (Q2138-1): =transformations.sold_kg_factors= shows the refused =Kg
 per row: 11, all 2015-16 and =above_max= (=Sack (100 kgs)= 5, =Sack (50 kgs)= 3, =Sack (120
 kgs)= 2, =Bunch (Big)= 1; 328 to 150,000). Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* household_roster: babies born in the year of the visit are 0 in 2013-14 and 2011-12 (2026-12-23)
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).
+39 people in 2013-14 and one in 2011-12: born in 2014 (2012), visited that year, and left without an
+age because the age step takes the interview to be in the nominal year, 2013 (2011).
+
+=household_roster= now reads the interview year from GSEC1 (=year=) in these two waves, for this one
+step.  *Everybody else's age still uses the nominal year.*  In 2013-14 seven in ten households were
+visited in 2014, so an age worked out from a birth date can be a year low there.  Using the visit's
+year for all is ruling 31(b), not decided.

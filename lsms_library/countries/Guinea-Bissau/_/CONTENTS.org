@@ -1471,3 +1471,14 @@ unit the seller did not use (read at =ec910d112=; the two variables share one co
 this file, checked). Reading =s16cq16b= as =Unit_sold= is the follow-up (ledger question
 Q2210-11). A seeded 10% household holdout of the fit puts 50.8% of 374 held-out borrowed
 sales within 1.25x. Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 14 people in 2018-19 and 2 in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 316 people.
