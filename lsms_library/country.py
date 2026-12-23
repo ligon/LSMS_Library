@@ -3786,9 +3786,11 @@ class DerivationPointerWarning(UserWarning):
 
     The table's rows are unaffected.  The dependency's registered keys are
     still listed in ``attrs['derivations']``, each with ``rows: None`` (the
-    count was not read) and ``'in'`` naming the dependency, so the failure
-    cannot read as "nothing here is derived".  ``rows: 0`` means the
-    dependency was read and carries no row with that key.
+    count was not read) and ``'in'`` naming the dependency.  ``rows: 0``
+    means the dependency was read and carries no row with that key.  A
+    dependency that registers no key has nothing to list, so for it the
+    warning is the only sign; the keys of a failed dependency's own
+    dependencies are not listed either.
     """
 
 
@@ -3797,17 +3799,30 @@ class DerivationPointerWarning(UserWarning):
 #: repeat call with the same key does not try again: it warns, saying the
 #: failure is remembered, and lists the keys unread.  A different wave
 #: request, data root, config root, ``assume_cache_fresh`` or ``LSMS_*``
-#: setting is a different key and tries.  Process state, never a build input
-#: (the only reader is the pointer, which is in ``_EXCLUDED_CALLABLES``).
+#: setting is a different key and tries, and so is a dependency whose country
+#: parquet has since been written, rebuilt or removed.  Process state, never a
+#: build input (the only reader is the pointer, which is in
+#: ``_EXCLUDED_CALLABLES``).
 _FAILED_DEPENDENCY_READS: dict[tuple, str] = {}
 
 
 def _dependency_read_key(country, dep, waves):
-    """What could change the outcome of the pointer's read of *dep*."""
+    """What could change the outcome of the pointer's read of *dep*.
+
+    The last element is the ``mtime_ns`` of *dep*'s country parquet,
+    ``data_root()/<country>/var/<dep>.parquet``, or ``None`` while it is
+    absent, so a remembered failure is retried once that parquet is written,
+    rebuilt or removed (review of PR #2318, F-A).
+    """
+    try:
+        built = (data_root() / country.name / 'var' / f'{dep}.parquet').stat().st_mtime_ns
+    except OSError:
+        built = None
     return (country.name, dep, None if waves is None else tuple(waves),
             str(data_root()), str(countries_root()),
             bool(getattr(country, 'assume_cache_fresh', False)),
-            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))))
+            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))),
+            built)
 
 
 def _point_at_upstream_derivations(country, df, method_name):
@@ -3830,11 +3845,15 @@ def _point_at_upstream_derivations(country, df, method_name):
     has its registered entries listed, at ``rows: None`` ("count unread", as
     opposed to ``rows: 0``, "read, and none"), and a
     :class:`DerivationPointerWarning` names the exception's class.  The
-    failure is remembered for the life of the process
-    (``_FAILED_DEPENDENCY_READS``), so a repeat call does not pay for it
-    again: it warns that the failure is remembered and lists the keys unread
-    again.  A different wave request, data root, config root,
-    ``assume_cache_fresh`` or ``LSMS_*`` setting tries again.
+    failure is remembered in this process (``_FAILED_DEPENDENCY_READS``), so
+    a repeat call does not pay for it again: it warns that the failure is
+    remembered and lists the keys unread again.  A different wave request,
+    data root, config root, ``assume_cache_fresh`` or ``LSMS_*`` setting
+    tries again, and so does the next call after the dependency's country
+    parquet is written, rebuilt or removed.  The failure is stored under the
+    key as the failed read left it, so a read that removed or wrote that
+    parquet before failing is still remembered on the repeat.  A later read
+    that succeeds without writing the parquet (a warm one) does not retry.
 
     This runs after the table's own summary and never writes over it.
     ``derivations.attach`` replaces a country's whole summary, but this step
@@ -3879,6 +3898,10 @@ def _point_at_upstream_derivations(country, df, method_name):
         except Exception as exc:
             failure = f"{type(exc).__name__}: {exc}"
             if key is not None:
+                try:        # as the failed read left the dependency's parquet
+                    key = _dependency_read_key(country, dep, waves)
+                except Exception:
+                    pass
                 _FAILED_DEPENDENCY_READS[key] = failure
         if failure is not None or remembered is not None:
             try:
@@ -3888,8 +3911,8 @@ def _point_at_upstream_derivations(country, df, method_name):
             summary = {k: {**entry, 'rows': None} for k, entry in registered.items()}
             how = (f"({failure})" if failure is not None else
                    f"({remembered}; remembered from an earlier call in this process and "
-                   f"not retried: a different wave request, data root or LSMS_* setting "
-                   f"retries)")
+                   f"not retried until the country parquet of {dep!r} is written or removed, "
+                   f"or the wave request, data root or an LSMS_* setting changes)")
             warnings.warn(DerivationPointerWarning(
                 f"{country.name}/{method_name}: could not read {dep!r} to point at "
                 f"its derivations {how}; attrs['derivations'] lists its "
