@@ -406,6 +406,55 @@ def test_automatic_dimension_votes_follow_groups_across_currencies(voter, expect
     assert fit.prices().query("currency == 'C'").price_status.eq("unanchored").all()
 
 
+@pytest.mark.parametrize("criterion", ["metric_prices", "masked_prices"])
+@pytest.mark.parametrize("currency", ["C", "D"])
+def test_mixed_dimensions_are_resolved_afresh_in_each_training_fold(criterion, currency):
+    data = _food([
+        ("a", "I", 1, "kg", 1., 10.), ("b", "I", 2, "kg", 1., 20.),
+        ("c", "I", 3, "kg", 1., 10.), ("a", "I", 4, "basket", 1., 50.),
+        ("b", "I", 5, "basket", 1., 100.), ("c", "I", 6, "basket", 1., 500.),
+        ("a", "I", 1, "L", 1., 4.),
+        ("a", "I", 1, "basket", 1., 9700.),  # held with the only litre
+        ("z", "II", 7, "jar", 1., 27.),  # new package and market in the fold
+    ])
+    data["region"] = np.where(data.index.get_level_values("v") == "c", "Y", "X")
+    money = pd.Series(["C"] * 6 + [currency, "C", "C"], index=data.index)
+    grid = [(None, None), ((.01, None), None)]
+    options = dict(country="X", currency=money, hierarchy=["region"],
+                   criterion=criterion, folds=3)
+    fit = Metrology.hierarchical_capeau_dercon(data, penalties=grid, **options)
+    summary = fit.manifest["options"]
+    decision, = [s for s in summary["selection"] if s["unit"] == "kg"]
+    assert decision["errors"] == decision["reports"] == 1
+    assert decision["selected"] == 1
+    # Buyer 1 is the only litre voter. Only the fold excluding that
+    # household can infer kg for baskets and predict a price in a.
+    for pair, score in zip(grid, decision["scores"]):
+        predictions = []
+        for i, market in enumerate("abc", 1):
+            hold = pd.Series(data.index.get_level_values("i") == i, index=data.index)
+            refit = Metrology.hierarchical_capeau_dercon(
+                data, penalties=[pair], holdout=hold, **options)
+            prices = refit.prices().query("unit == 'kg'").set_index("market")
+            predictions.append(prices.at[market, "price"])
+        assert np.isfinite(predictions).tolist() == [True, False, False]
+        assert score["mae"] == pytest.approx(abs(np.log(predictions[0] / 10.)))
+    # Keep the final fit ambiguous while recording the evidence used in CV.
+    assert summary["observations"] == 4 and summary["tuning_only"] == 4
+    assert "basket" not in set(fit.conversions().u)
+    assert "z" not in set(fit.prices().market)
+    hidden = data.copy()
+    hidden.iloc[7, hidden.columns.get_loc("Expenditure")] *= 4
+    unseen = Metrology.hierarchical_capeau_dercon(hidden, penalties=grid, **options)
+    assert unseen.manifest["evidence_id"] == fit.manifest["evidence_id"]
+    assert unseen.manifest["options"]["selection"] == summary["selection"]
+    changed = data.copy()
+    changed.iloc[3, changed.columns.get_loc("Expenditure")] *= 4
+    other = Metrology.hierarchical_capeau_dercon(changed, penalties=grid, **options)
+    assert other.manifest["evidence_id"] != fit.manifest["evidence_id"]
+    np.testing.assert_allclose(other.prices().price, fit.prices().price)
+
+
 def test_held_buyer_cannot_link_units_from_separate_unanchored_components():
     data = _food([
         ("a", "I", 1, "basket", 1., 10.), ("b", "I", 2, "tin", 1., 90.),

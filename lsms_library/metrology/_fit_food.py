@@ -330,7 +330,12 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     # Preserve the source content separately from the choice of training rows.
     raw = pd.concat([rows.index.to_frame(index=False), rows.reset_index(drop=True)], axis=1)
     source = sha256(_canonical(_raw_table(raw))).hexdigest()
-    evidence = sha256(_canonical(_raw_table(evidence_rows[admitted]))).hexdigest()
+    evidence_mask = admitted
+    if model is not None and model.tuning_only:
+        evidence_mask = admitted.copy()
+        evidence_mask.iloc[list(model.tuning_only)] = True
+        model.options["tuning_only"] = len(model.tuning_only)
+    evidence = sha256(_canonical(_raw_table(evidence_rows[evidence_mask]))).hexdigest()
     manifest = dict(
         method="capeau_dercon", version="1", evidence_id=evidence,
         lot_rule="constant", native_rule="constant",

@@ -142,3 +142,27 @@ Neither CD supplier enters the hierarchical regression or its folds.
 The six new test cases include the two orderings of the price example
 and comparisons with explicit outer refits. Four failed before the
 correction. All six pass together with the earlier review cases.
+
+### Independent review of 785e58c14
+
+The previous check tracked whether a resolved package kept its last
+dimension vote. It missed the reverse case. A held household could
+supply the only litre vote and thereby prevent training baskets from
+receiving a kg assignment.
+
+Git and ripgrep at `estimate`, `_dimensions` and `Hierarchy.fit` (§§2–4)
+showed that unresolved reports disappeared before the fold refit.
+For automatic HCD tuning, `index_candidates` now retains eligible positive
+bills with complete keys apart from the inferred dimension. `_fold_data`
+separates the resolved scoring sample from these candidates. `_training`
+repeats the vote after removing the held groups, before restricting the
+price regression to a currency. Only the full sample determines the final
+admission mask. In `fit_food` the evidence digest also covers distinct
+reports used only to refit folds (`tuning_only`).
+
+Both price criteria now match three explicit outer fits with the opposing
+vote in either currency. All four tests previously scored zero prices.
+They now score one, with MAEs 1.15129 and 0.02257. The tests also cover
+an otherwise absent market, a second bill from the held household,
+evidence IDs and the final mixed-dimension exclusion. The supplier and
+report changes are confined to opt-in HCD tuning.
