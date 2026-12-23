@@ -185,12 +185,17 @@ def test_one_label_in_both_lists_is_refused(leaf, monkeypatch):
             ('h2', 'YearItem', 'Linens', 'Yes', 1.0)]))
 
 
-@pytest.fixture(scope='module')
-def served():
+def _quiet(build):
+    """``build()``; a failure reports its type and text, no traceback."""
     try:
-        table = ll.Country('Ethiopia').nonfood_expenditures()
+        return build()
     except Exception as exc:
         pytest.fail(f'{type(exc).__name__}: {exc}', pytrace=False)
+
+
+@pytest.fixture(scope='module')
+def served():
+    table = _quiet(ll.Country('Ethiopia').nonfood_expenditures)
     return lambda: table
 
 
@@ -201,7 +206,8 @@ def _released(wave, name):
     raw = get_dataframe(str(ETH / wave / 'Data' / f'{file}.dta'), convert_categoricals=False)
     out = pd.DataFrame({'t': wave, 'i': raw[household].astype(str), 'code': raw[item].astype(int),
                         'screen': raw[screen], 'amount': raw[amount].astype('float64')})
-    out = id_walk(out.set_index(['t', 'i', 'code']), ll.Country('Ethiopia').updated_ids)
+    out = _quiet(lambda: id_walk(out.set_index(['t', 'i', 'code']),
+                                 ll.Country('Ethiopia').updated_ids))
     return out.reset_index()
 
 
@@ -239,7 +245,7 @@ def test_keys_and_the_join_to_sample(served):
     unique = not rows.duplicated(['t', 'v', 'i', 'j']).any()
     assert unique
     households = rows[['t', 'i', 'v']].drop_duplicates()
-    sample = ll.Country('Ethiopia').sample().reset_index()[['t', 'i', 'v']]
+    sample = _quiet(ll.Country('Ethiopia').sample).reset_index()[['t', 'i', 'v']]
     one_cluster = not households.duplicated(['t', 'i']).any()
     one_sample_row = not sample.duplicated(['t', 'i']).any()
     assert one_cluster
@@ -260,7 +266,7 @@ def test_an_unknown_amount_keeps_its_window(served):
 
 @pytest.mark.requires_s3
 def test_feature_keeps_every_row(served):
-    feature = ll.Feature('nonfood_expenditures')(['Ethiopia', 'Uganda'])
+    feature = _quiet(lambda: ll.Feature('nonfood_expenditures')(['Ethiopia', 'Uganda']))
     part = feature.xs('Ethiopia', level='country')
     counts = [(len(f), int(f['Expenditure'].isna().sum()), int((f['Expenditure'] == 0).sum()),
                int(f['RecallWindow'].isna().sum())) for f in (part, served())]
@@ -275,7 +281,7 @@ def test_the_guides_example_tells_a_no_from_an_unknown(monkeypatch, served):
     monkeypatch.setattr(ll.country.Country, 'nonfood_expenditures', lambda self: served(),
                         raising=False)
     names = {}
-    exec(code, names)
+    _quiet(lambda: exec(code, names))
     got = names['kerosene']
     for wave in FILES:
         raw = _released(wave, 'MonthItem')
