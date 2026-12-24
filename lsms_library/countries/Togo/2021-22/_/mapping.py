@@ -654,9 +654,9 @@ from lsms_library.ehcvm import (  # noqa: E402
 #: Ruling (2) of 2026-12-23 (GH #2343): this one line is unknown BY NAME.  No other 99 is.
 UNKNOWN_MANURE_TOTAL_EXCEPTIONS = (_NamedUnknownTotal(
     grappe=310, menage=2, input_code=1, recorded=99.0,
-    reason=('named exception, ruling @ligon 2026-12-23 (GH #2343): an animal-waste total '
-            'of 99 kg beside four plots all coded 98 at 16A.24, the source "Animaux dans le '
-            'champ"; 99 is not the printed code')),)
+    reason=('named exception, ruling @ligon 2026-12-23 (GH #2343, item 2): an animal-waste '
+            'total of 99 kg beside four plots all coded 98 at 16A.24; 99 is not the printed '
+            'code, so the rule does not reach it')),)
 
 
 def inputs_unknown_manure_total(wave='2021-22'):

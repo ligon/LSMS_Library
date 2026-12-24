@@ -6549,3 +6549,31 @@ else's age moves.
 the birth year, and disagreed with the roster for 132 people.
 258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
 =working_age= False: only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)
+
+Maintainer ruling 2026-12-23 on GH #2343.  Every 2021-22 household form prints, at the
+parcel question 16A.24, "[Inscrire 98 pour les cas de parcage diect ou indirect où le
+répondant ne peut déterminer la quantité]" (PDF p. 72), and prints no such code at the
+household total 16B.03 (PDF p. 80).  So a household organic-fertilizer total =s16bq03a=
+of exactly 98 (input =s16bq01= 1 animal waste or 2 household refuse) is now served with
+=Quantity= NA where at least one of the household's own =s16aq24a= is 98: the code carried
+up from the plot.  The line stays, with its unit and every other column; it carries
+=Derivation= =Niger::plot_inputs::organic-total-98-unknown=, and
+=Country('Niger').derivation_inputs(...)= returns the released 98 with the household's
+16A.24 amounts.  One rule for the five EHCVM-2 countries,
+=lsms_library.ehcvm.derive_unknown_manure_total=, applied in =2021-22/_/plot_inputs.py=
+(registry: =_/derivations.yml=; method and alternatives: =.coder/ledger/2343-manure-total-98.md=).
+
+23 lines in 22 households (22 animal waste, 1 household refuse).  Household lines, before
+-> after: animal waste Charrette bovine 9,815 -> 9,227 (6 lines), Charrette asine 18,107 ->
+17,715 (4), Kg 1,198 -> 1,100 (1), and the 11 lines with no unit (served =u= =Unknown=)
+1,078 -> none; household refuse Charrette asine 5,082 -> 4,984 (1).  =nitrogen_kg=,
+=seed_kg= and =fertilizer_rate= are frame-equal before and after; every other row and the
+Site Q reports are unchanged.  The parcel mask of =s16aq24a= 98 (=niger._parcel_input_quantity=,
+entry "2021-22 Q24a and Q24b" above) is unchanged and still carries no key.
+
+Looked at and kept (ruling item 3): grappe 420 menage 3 bought "98 Charrette bovine" of
+each organic input, for 30,000 and 20,000 FCFA (=s16bq09a=, =Quantity_purchased=); only its
+two =Quantity= totals of 98 are blanked.  Every purchase and gift quantity is served as
+recorded.
