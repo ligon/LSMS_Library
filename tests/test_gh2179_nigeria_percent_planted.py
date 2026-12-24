@@ -41,8 +41,8 @@ PH_T = {"2010-11": "2011Q1", "2012-13": "2013Q1", "2015-16": "2016Q1",
 
 #: Served non-null ``percent_planted`` per PH quarter (cold build): every
 #: annual line whose roster partner is a field crop -- the lines ``intercropped``
-#: answers (GH #1045 R4: 2019Q1 10,188 + 3,939; 2024Q1 7,041 + 3,016).
-SERVED = {"2019Q1": 14127, "2024Q1": 10057}
+#: answers (GH #1045 R4: 2019Q1 10,188 + 3,939; 2024Q1 7,049 + 3,022).
+SERVED = {"2019Q1": 14127, "2024Q1": 10071}
 
 
 def _align():

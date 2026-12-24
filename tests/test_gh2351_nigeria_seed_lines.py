@@ -149,8 +149,8 @@ SOURCES = {
 }
 #: Served seed rows, and how many are second or later lines of one label on a
 #: plot -- the lines the keep-first dedup dropped.
-SERVED = {'2010Q3': (11245, 215), '2012Q3': (11607, 152), '2015Q3': (11798, 126),
-          '2018Q3': (14275, 184), '2023Q3': (10100, 111)}
+SERVED = {'2010Q3': (11248, 216), '2012Q3': (11607, 152), '2015Q3': (11798, 126),
+          '2018Q3': (14275, 184), '2023Q3': (10114, 111)}
 
 
 def _lines(t, labels):
@@ -168,6 +168,8 @@ def _lines(t, labels):
                         'crop': code.map(labels), 'input_obs': prefix + line.astype('string'),
                         'amount': q.max(axis=1).where(q.notna().sum(axis=1).eq(1)),
                         'some': q.notna().any(axis=1)})
+    if t == '2010Q3':   # GH #2374: a used line that names its crop but has no code
+        out.loc[code.isna() & d['s11eq1'].ne('') & d['s11eq3'].eq(1), 'crop'] = 'Other Crop'
     return out.dropna(subset=['i', 'plot_id', 'crop'])
 
 
