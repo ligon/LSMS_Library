@@ -61,10 +61,10 @@ item_code,item,factor_code,factor_item,units,note
 414,Other (specify),414,OTHER (SPECIFY),,
 501,Eggs,501,EGGS,,
 504,Beef,504,BEEF,,
-504,Beef,504,"BEEF, HAM",,
 505,Goat,505,GOAT,,
 506,Pork,506,PORK,,
-,,506,"PORK, FILLET",,"no factor from this entry: a fillet, not pork by the piece"
+,,504,"BEEF, HAM",,"no factor: a cut, not the food as asked"
+,,506,"PORK, FILLET",,"no factor: a cut, not the food as asked"
 507,Mutton,507,MUTTON,,
 508,Chicken - whole,508,CHICKEN - WHOLE,,
 508,Chicken - whole,508,"CHICKEN (TRADITIONALLY), BRED LIVE",,
@@ -76,7 +76,7 @@ item_code,item,factor_code,factor_item,units,note
 514,Fish soup/sauce,,,,
 515,Other (specify),,,,
 522,Chicken - pieces,,,,
-,,522,CHICKEN BREAST WITHOUT SKIN,,"no factor: a breast without skin, not chicken pieces"
+,,522,CHICKEN BREAST WITHOUT SKIN,,"no factor: a cut, not the food as asked"
 601,Mango,601,MANGO,,
 602,Banana,602,BANANA,,
 603,"Citrus – naartje, orange, etc",603,"CITRUS – NAARTJE, ORANGE, ETC",,

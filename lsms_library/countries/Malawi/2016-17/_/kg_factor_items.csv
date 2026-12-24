@@ -131,7 +131,7 @@ item_code,item,factor_code,factor_item,units,note
 914,Wine or commercial liquor,,,,
 915,Locally brewed liquor (kachasu),,,,
 916,Other (specify),,,,
-5021,Sun dried fish (large variety),502,Dried fish,9A 9B 9C,pieces of the large variety: same name and unit codes in both lists
+5021,Sun dried fish (large variety),502,Dried fish,9A 9B 9C 10A 10B 10C,pieces and heaps that IHS3 prints as the large variety
 5022,Sun dried fish (medium variety),,,,no factor: the IHS3 document has no medium variety
 5023,Sun dried fish (small variety),,,,no factor: IHS3 prints small-variety heaps as 10D-10F; this file records 10A-10C (GH #2398)
 5031,Fresh fish (large variety),503,Fresh fish,9A 9B 9C,pieces of the large variety: same name and unit codes in both lists

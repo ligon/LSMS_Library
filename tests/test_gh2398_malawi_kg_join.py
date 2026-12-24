@@ -44,7 +44,7 @@ def malawi():
 
 REVIEWED_2019 = {
     "RICE UNSPECIFIED", "BUNS, SCONES YELLOW", "PIGEONPEA (NANDOLO), FRESH", "SOYBEAN FLOUR",
-    "OKRA", "BEEF, HAM", "CHICKEN (TRADITIONALLY), BRED LIVE", "SUGAR, WHITE"}
+    "OKRA", "CHICKEN (TRADITIONALLY), BRED LIVE", "SUGAR, WHITE"}
 
 
 def _items(wave):
@@ -139,18 +139,19 @@ def test_foods_without_a_published_factor_get_none(tables):
 
 
 def test_fish_by_variety_reads_the_documents_variety(tables):
-    """PDF pp. 13-14 print the variety beside the unit: dried pieces 9A-9C are
-    the large variety; fresh pieces 9A-9C are the large and heaps 10A-10C the
-    small.  The figures are Appendix D's, p. 20.  Dried heaps 10A-10C are the
-    LARGE variety there, so the small one's 10A must not read them."""
+    """PDF pp. 13-14 print the variety beside the unit: dried pieces 9A-9C and
+    heaps 10A-10C are the large variety; fresh pieces 9A-9C are the large and
+    heaps 10A-10C the small.  The figures are Appendix D's, p. 20.  A small
+    dried fish by the heap 10A must not read the large variety's."""
     table = tables["2016-17"]
     units = {food: set(g.index.get_level_values("unit"))
              for food, g in table.groupby(level="item") if "fish (" in food and "variety" in food}
     assert units == {
-        "Sun dried fish (large variety)": {"09a", "09b", "09c"},
+        "Sun dried fish (large variety)": {"09a", "09b", "09c", "10a", "10b", "10c"},
         "Fresh fish (large variety)": {"09a", "09b", "09c"},
         "Fresh fish (small variety)": {"10a", "10b", "10c"}}
     assert _cells(table, "Sun dried fish (large variety)", "09b") == [0.21, 0.13, 0.19]
+    assert _cells(table, "Sun dried fish (large variety)", "10a") == [0.08, 0.06, 0.06]
     assert _cells(table, "Fresh fish (small variety)", "10a") == [0.17, 0.29, 0.22]
     assert _cells(table, "Fresh fish (large variety)", "09c") == [0.77, 0.71, 0.52]
 
@@ -283,15 +284,15 @@ def test_2019_20_script_joins_on_the_item_number(monkeypatch, malawi):
         + [("OKRA", "10A", 0.2), ("SUGAR, WHITE", "22", 0.5), ("SUGAR, WHITE", "1", 7.0),
            ("FRESH FISH", "9", 0.3), ("GROUND NUT (NUTS)", "6A", 0.4),
            ("GROUNDNUT (SHELLED)", "6A", 0.6), ("OTHER (SPECIFY)", "10", 0.8),
-           ("PORK, FILLET", "9", 0.9)],
+           ("PORK, FILLET", "9", 0.9), ("BEEF, HAM", "9", 0.7)],
         columns=["item_name", "unit_code", "factor"]).assign(region="North")
     assert set(published.item_name) == set(items.factor_item)
     assert _run(monkeypatch, malawi, "2019-20", [
         ("Okra / therere", "10A"), ("Sugar", "22"), ("Bean, white", "1"), ("Fresh milk", "9"),
-        ("Groundnut (shelled)", "6A"), ("Pork", "9"),
+        ("Groundnut (shelled)", "6A"), ("Pork", "9"), ("Beef", "9"),
         # Ten foods have this label; the published one is 414, other vegetables.
         ("Other (specify)", "10", 414), ("Other (specify)", "10", 117)], published) == [
-        0.2, 0.5, None, None, 0.6, None, 0.8, None]
+        0.2, 0.5, None, None, 0.6, None, None, 0.8, None]
 
 
 def test_lines_with_no_quantity_and_no_payment_are_dropped_early(malawi):
