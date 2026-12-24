@@ -5016,6 +5016,8 @@ public-toilet fees) which =harmonize_food= must never gain, plus 17
 =Food: own= labels which by definition are not on the wave's axis.  What
 actually limits the item axis is what households PRODUCE: priced-and-produced
 =j= per wave is 19, 19, 28, 30, 39, 44.
+(Counts of September 2026.  Since GH #2376 1998-99 has no =Food: own= label: its
+Cocoyam leaves, Tomato paste and Snail are on the food axis.)
 
 ** 2005-06: asked, not distributed
 
@@ -6068,6 +6070,11 @@ Bushmeat is =Other Meat=, as in 1991-92.
 *Not affected.*  Section 8H (own production) has its own code list, =Code_8h=, which
 agrees with the questionnaire and the guide.  The price survey has its own list too.
 Section 9C (=SEC9C.DTA=, not served) uses the file's numbering: sugar is 079.
+
+*Checked against other years.*  With these labels the share of households buying each
+item is close to 1991-92's: smoked fish 85% and 91%, crustaceans 10% and 8%, tomato
+83% and 81%, onions 91% and 85%, beef 45% and 47%.  Section 9B has no quantities or
+prices, so prices cannot be compared.
 
 *Suspect, not changed.*  =Code_8h= 21 "Palm Oil" is mapped to =Oil (palm kernel)= in
 1991-92 and 1998-99; the price survey maps "Palm oil" to red palm oil.
