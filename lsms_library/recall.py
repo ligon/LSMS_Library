@@ -115,8 +115,8 @@ __all__ = [
 ATTRS_KEY = "recall"
 
 #: The tables the record describes: ``food_acquired``, what is derived from it, and the
-#: nutrients counted from those quantities.  Every ``recall.yml`` quotes a country's food
-#: module and nothing else, so any other table gets no record: a new table then says
+#: nutrients counted from those quantities.  Every ``recall.yml`` is about a country's food
+#: questions and nothing else, so any other table gets no record: a new table then says
 #: nothing about its window until someone adds it here, instead of claiming the food one.
 #: A table about other food questions is not listed.  ``food_consumed``, ``food_away`` and
 #: ``food_own_gift_7d`` state their own window on every row.
