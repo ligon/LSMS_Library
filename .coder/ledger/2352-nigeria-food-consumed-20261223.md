@@ -64,7 +64,7 @@ tests of this table also ran after the merge of `ead9c1d5a`.
 - **No other Nigeria table moves**: 25 tables, 5,573,879 rows, frame-equal. `food_acquired`,
   `food_own_gift_7d` and the derived food tables are also equal with this module
   replaced by one that raises. 24 of 24 mutants of the module and the three blocks are killed.
-- **Hashes.** Nigeria only: 26 of 581 tables, 260 of 2,451 wave tables; build fingerprint 1 of
+- **Hashes.** Nigeria only: 26 of 583 tables, 260 of 2,462 wave tables (against 179d73893); build fingerprint 1 of
   52 (the new table), framework imports 0 of 38.
 - **Cost.** Warm 1.5 s, 26 MB (the first version: 7.2 s, 293 MB).
 - **Other countries' shares** in the guide are measured on the raw files, in units that match.
