@@ -30,9 +30,13 @@ WAVES = ['1987-88', '1988-89', '1991-92', '1998-99', '2012-13', '2016-17']
 # each floor is a little below the measurement so a small data revision does
 # not trip it, but a broken key (0%) or a broken decode does.
 V_IN_SAMPLE_FLOOR = 0.93      # 1988-89: 106/112 = 0.946; 1987-88 163/165; 1998-99 251/253; others 1.0
-J_ON_FOOD_AXIS_FLOOR = {      # share of PRICE ROWS whose j is on harmonize_food
-    '1987-88': 0.40, '1988-89': 0.40, '1991-92': 0.50, '1998-99': 0.50,
-    '2012-13': 0.60, '2016-17': 0.30,
+# Share of PRICE ROWS whose j is a food name of the wave.  Measured 2026-12-24:
+# 0.381, 0.360, 0.588, 0.590, 0.708, 0.518.  1987-88 and 1988-89 were 0.40+ on
+# the wave's own names, which put smoked herring, dried tilapia and evaporated
+# milk under a food of the household list that is something else.
+J_ON_FOOD_AXIS_FLOOR = {
+    '1987-88': 0.37, '1988-89': 0.35, '1991-92': 0.58, '1998-99': 0.58,
+    '2012-13': 0.70, '2016-17': 0.51,
 }
 
 
