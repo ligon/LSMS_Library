@@ -120,11 +120,12 @@ Checks:
 
 At `8dc31cf35`, the merge of development `76ab97eab`, unless a line says otherwise.  Later commits edit text only.
 
-- **Cold builds** in private roots, base `76ab97eab` against `8dc31cf35`.  All 29 tables built and 28 are
-  equal.  `plot_inputs` goes from 301,805 to 368,509 rows: none lost, 66,704 added (17,996 / 5,571 / 15,654 / 13,880 / 13,603 by wave).  On the shared rows every earlier
+- **Cold builds** in private roots, base `76ab97eab` against `8dc31cf35`.  All 28 tables built and 27 are
+  equal (`panel_ids` is a committed file, unchanged).  `plot_inputs` goes from 301,805 to 368,509 rows: none lost, 66,704 added (17,996 / 5,571 / 15,654 / 13,880 / 13,603 by wave).  On the shared rows every earlier
   column is equal, in the same order.  `Feature('plot_inputs')(['Malawi'])` changes the same way.
 - **Transforms**: `nitrogen_kg`, `seed_kg` and `fertilizer_rate` give equal frames.  Their notes on plots
   without an amount grow, because a purchase row has none: nitrogen 6,190 to 35,076, seed 2,082 to 7,255.
+  `attrs['nitrogen_input_match']` counts the purchase rows too: 70,243 to 125,637 rows with a matched name.
 - **Reports**: grain and missing-code reports are the same.  The quantity screen names the same `Quantity`
   rows and more `Quantity_purchased` rows, because the new rows have one: 2013-14 none to 2, 2016-17
   5 to 14, 2019-20 5 to 16, 2024-25 16 to 23.  Under `LSMS_QUANTITY_STRICT=1`, 2013-14 raises for the first
@@ -139,7 +140,11 @@ At `8dc31cf35`, the merge of development `76ab97eab`, unless a line says otherwi
 - **Unit tier**, whole suite with no credentials, at `bd287a2e9`: 23,592 passed, 7,541 skipped, 4 xfailed, 3
   failed.  All three are time limits on a loaded node (180 s for a subprocess, twice, in
   `test_country_cache_dependencies.py`; 10 s for a `git commit` in `test_pr_docs_lane.py`).  Both files pass when run
-  alone at `292b45a2c` (37 passed).
+  alone at `292b45a2c` (37 passed).  It is running again at `8dc31cf35`; the coordinator gets the result.
+- **Tests of the digests renewed in the merge** (`test_gh1742_malawi_cluster_empty_digest.py`,
+  `test_gh1237_malawi_make_prereqs.py`): 105 passed; the `test_gh1831_malawi_*` files,
+  `test_malawi_plot_inputs_cached_reader.py` and `test_derivations.py` with data: 79 passed with the first of
+  them.  `_has_country_builder('cluster_features')` is False on the merged tree.
 - **`git merge-tree`** is clean against #2408, #2428, #2441, #2446, #2450 and #2454.  #2447 and #2418 have
   conflicts with development, in files this branch does not touch.
 - **Payments too large**: the rule used for Ethiopia, run by wave, input (seed by crop) and unit, with and
@@ -249,8 +254,12 @@ bag purchases have 20 bags or more.
 > - Not served: 102 lines that do not say what was bought (registered as a deletion), and 2004-05.
 >
 > Every existing row and every other column is unchanged, and so is every other table.  `nitrogen_kg`,
-> `seed_kg` and `fertilizer_rate` give the same numbers; the counts of rows without a plot in their notes
-> rise.
+> `seed_kg` and `fertilizer_rate` give the same numbers.  The counts in their notes rise, because they count
+> the purchase rows too: fertilizer lines whose name is matched go from 70,243 to 125,637, and plots with no amount
+> from 6,190 to 35,076 (nitrogen) and from 2,082 to 7,255 (seed).
+>
+> The check on very large quantities now names some of the new purchases.  With `LSMS_QUANTITY_STRICT=1`,
+> 2013-14 therefore stops for the first time (2 rows); the other waves already did.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
