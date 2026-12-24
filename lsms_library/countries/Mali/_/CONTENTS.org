@@ -6803,7 +6803,10 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   households prices nothing: 24 sales (9 above, 15 below), 29 uses left blank, so 7,634 are valued.  The total goes
   from FCFA 1.007 to 1.013 billion: some medians rose once the low prices left them.  200 uses (1.8% of the value)
   are priced from fewer than three sellers and 29 (0.9%) from an own sale nobody could be compared with; both are
-  kept, and named in =valuation_caution=.  The counts above are from before this.
+  kept, and named in =valuation_caution=.  Not caught: a sale whose price per sack is ordinary and
+  whose recorded kilograms are not (15 =Sac (100 Kg)= of groundnut, 5 kg), which prices 7 uses
+  (0.5% of the value) at 10 to 120 times the usual price per kilogram.  The counts above are
+  from before this.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Autre= Mali's catch-all unit, and the valuation reads that name
     (=transformations.PRICE_IMPLIED_CATCH_ALL_UNITS=).  An =Autre= use is no longer priced per

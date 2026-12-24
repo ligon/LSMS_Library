@@ -7497,6 +7497,15 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   the catch-all unit (352 to 554).  A national median of fewer than 10 sales values 14-20% of
   the uses from W3 (2,725 / 2,983 / 1,629), 1.0-1.4% before.  The 116 =contradicts-gate= uses
   (60, 55, 1) are neither valued nor donors.
+- *Implausible sale prices* (issue 2015, 2026-12-24).  A sale priced more than 10 times above or
+  below the median of at least three other selling households prices nothing: 392 sales (144
+  above, 248 below), those of section 12 included.  363 uses are left blank (23, 95, 132, 47, 66
+  by wave) and 92,827 stay valued.  The total goes from 569.5 to 113.9 million birr; most of the
+  difference is 2018-19 (476.6 to 27.0), where one use held 79% of the country's total.  4,643
+  uses (5.0% of the value) are priced from fewer than three sellers and 1,193 (0.9%) from an own
+  sale nobody could be compared with; both are kept, and named in =valuation_caution=.  The
+  counts in the entry above are from before this.  =gross_output_check= weighs a harvest without
+  the 392 sales, as the uses are weighed.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Other (Specify)= this country's catch-all unit, and the valuation reads that
     name (counts here measured before review 889c06b8's donor fix, which moves W2 and W3 only).  An =Other (Specify)= use is no longer priced per unit: 1,034 uses valued before are

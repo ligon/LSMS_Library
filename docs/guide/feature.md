@@ -230,7 +230,39 @@ Each case has a name, the same in the columns, in the counts by wave
 | `valuation_caution`, sale rows | `sale_price_implausibly_high`, `sale_price_implausibly_low` | The sale failed the comparison. |
 | `valuation_caution`, sale rows | `sale_price_not_compared` | Too few other sellers. The sale keeps its price. |
 
-@@TABLE@@
+Totals of the valued uses, in millions of local currency, by round. The last
+column is the share of the new total priced from one or two selling households.
+
+| Round | Before the check | Now | Held by the 10 largest uses | One or two sellers |
+|---|---:|---:|---:|---:|
+| Uganda 2009-10 | 3,776 | 1,454 | 13% | 3% |
+| Uganda 2010-11 | 12,889 | 1,461 | 6% | 5% |
+| Uganda 2013-14 | 1,985 | 1,660 | 11% | 5% |
+| Uganda 2015-16 | 1,756 | 1,684 | 3% | 6% |
+| Uganda 2018-19 | 9,050 | 912 | 18% | 3% |
+| Uganda 2019-20 | 2,288 | 1,889 | 6% | 5% |
+| Ethiopia 2011-12 | 10.8 | 10.8 | 5% | 1% |
+| Ethiopia 2013-14 | 21.1 | 20.4 | 4% | 0% |
+| Ethiopia 2015-16 | 21.8 | 21.2 | 6% | 7% |
+| Ethiopia 2018-19 | 476.6 | 27.0 | 17% | 8% |
+| Ethiopia 2021-22 | 39.2 | 34.5 | 14% | 6% |
+
+Mali and Burkina Faso 2021-22 change by less than 1%. A few absurd prices no
+longer decide a total. These errors can still be in one:
+
+- **An error that most sellers share.** In Uganda in 2013-14 several households
+  sold maize in half-kilogram tins at 160 to 280 times its usual price per
+  kilogram. They agree with each other, so their prices pass.
+- **A wrong weight on a sale whose price per sack is ordinary.** One household in
+  Mali sold 15 sacks of 100 kg and recorded 5 kg. Its sale passes, and prices its
+  50 kg of groundnuts at 1.5 million. This and the case above concern 31 uses
+  that we found, about 1% of Uganda's total and less than that in the others.
+- **A wrong quantity in the use itself.** Only extreme amounts are left out. In
+  the rounds where ten uses hold more than a tenth of the total, look at them.
+- **Prices with too few other sellers** to compare: at most 2% of any round.
+
+Report a median beside a total. The valued uses are not the whole harvest either:
+sales, losses and uses without a price are not in these totals.
 
 ## Prices and international units
 
