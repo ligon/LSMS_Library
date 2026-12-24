@@ -4928,8 +4928,8 @@ Preferred Label | Food | Unit | Basis | Note=) appended to each wave's
 =categorical_mapping.org=, onto that wave's =harmonize_food= Preferred Label
 where the axis names the item (=Food=yes=), the later waves' spelling where a
 food is not on the wave's axis (=Food=own=: 1987-88 has no Bread / Pepper /
-Juice / Guinea corn / specific-oil labels; 1998-99 no Cocoyam leaves / Tomato
-paste / Snail), and an own label for non-foods -- made unique per code (=Orange [ln 771]= is
+Juice / Guinea corn / specific-oil labels; 1998-99 had no Cocoyam leaves /
+Tomato paste / Snail until GH #2376), and an own label for non-foods -- made unique per code (=Orange [ln 771]= is
 a toilet roll, =Apple [ln 812]= a wrist watch, =Sony [ln 640]= a corded
 phone, =Sony [ln 669]= a radio) wherever a non-food name is also a food
 label, recurs across blocks, or is an "OTHER (SPECIFY)" line: 80 such codes

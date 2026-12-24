@@ -135,8 +135,41 @@ CODE_TO_FOOD = {
 }
 
 #: Section 8H (own production) has its own code list, which is not shifted.
-CODE_8H = {21: 'Oil (palm kernel)', 40: 'Tomato (fresh)', 41: 'Onion',
-           63: 'Beef', 66: 'Goat', 70: 'Fish (fresh and frozen)'}
+CODE_8H = {40: 'Tomato (fresh)', 41: 'Onion', 63: 'Beef', 66: 'Goat', 70: 'Egg'}
+
+#: Table A9.14 of the GLSS4 Report (pp. 160-162): average annual household cash
+#: spending on the item, all Ghana, old cedis, by the item's printed name.
+REPORT_TABLE_A9_14 = {
+    'Tinned milk (unsweetened)': (69, 28155),
+    'Tinned milk (sweetened)': (70, 2589),
+    'Other products (e.g. butter, cheese)': (71, 3614),
+    'Smoked fish': (72, 212312),
+    'Crustaceans (prawns, etc.)': (73, 3895),
+    'Canned fish': (77, 9239),
+    'Sugar': (79, 31258),
+    'Pepper (dry)': (80, 15285),
+    'Salt': (81, 13159),
+    'Kenkey': (91, 50948),
+    'Local & imported beer & Guinness': (100, 17429),
+    'Other alcoholic beverages': (105, 1321),
+    'Fresh beef (cattle)': (109, 63482),
+    'Goat (fresh)': (110, 9235),
+    'Fresh mutton': (111, 5726),
+    'Pork': (112, 8756),
+    'Bushmeat': (113, 12287),
+    'Snail': (114, 3517),
+    'Corned beef': (115, 1680),
+    'Other meat (except poultry)': (116, 4017),
+    'Cocoyam leaves (kontomire)': (117, 6119),
+    'Garden eggs': (118, 24277),
+    'Okro': (119, 18821),
+    'Onions & shallots': (120, 33119),
+    'Pepper (green)': (121, 6470),
+    'Tomato': (122, 62036),
+    'Other vegetables (not canned)': (123, 4534),
+    'Tomato puree (canned)': (124, 14043),
+    'Other canned vegetables': (125, 219),
+}
 
 
 def _codes(column):
@@ -198,6 +231,21 @@ def test_the_wave_script_decodes_both_sections_that_way():
     src = (WAVE / 'food_acquired.py').read_text()
     assert len(re.findall(r'= decode_food_codes\(', src)) == 2
     assert '.isin(set(food_' not in src
+
+
+@pytest.mark.requires_s3
+def test_the_report_names_the_same_items():
+    """The evidence for the codes: GSS's own annual spending file, weighted,
+    gives the figure the Report prints beside each item's name."""
+    from lsms_library.local_tools import get_dataframe
+    data = countries_root() / 'GhanaLSS' / '1998-99' / 'Data'
+    hh = get_dataframe(str(data / 'POV_GH.DTA'), convert_categoricals=False)
+    spent = get_dataframe(str(data / 'EXP10.DTA'), convert_categoricals=False)
+    x = spent.merge(hh[['clust', 'nh', 'weight']], on=['clust', 'nh'])
+    mean = ((x['foodexp'] * x['weight']).groupby(x['fdexpcd'].astype(int)).sum()
+            / hh['weight'].sum())
+    for item, (code, printed) in REPORT_TABLE_A9_14.items():
+        assert mean[code] == pytest.approx(printed, rel=5e-4, abs=1), item
 
 
 @pytest.mark.requires_s3
