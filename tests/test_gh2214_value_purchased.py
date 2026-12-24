@@ -281,6 +281,19 @@ class TestOracle:
         assert sum(map(sum, (c.values() for c in got.values()))) < sum(
             map(sum, (c.values() for c in want.values())))
 
+    def test_a_payment_does_not_choose_the_kept_row(self):
+        """Cote d'Ivoire 2021-22: core keeps the most complete row of a repeated key, and a
+        payment must not change which.  E2_887008 files three lines on (Seed, Autre tubercule,
+        Kg): a 1 kg gift, a 50 kg purchase (1 Sac(50kg), 16,000 CFA) and a 5 kg gift.  Without
+        the payment they tie and core keeps the first; the script keeps it so."""
+        _oracle_cell("CotedIvoire", "2021-22")
+        served = _DAMAGED["CotedIvoire", "2021-22"]["served"]
+        row = served.xs(("E2_887008", "Seed", "Autre tubercule", "Kg"),
+                        level=["i", "input", "crop", "u"])
+        assert len(row) == 1
+        assert row["Quantity"].tolist() == [1.0] and row["Received_as_gift"].tolist() == [True]
+        assert row["Purchased"].tolist() == [False] and row["Value_purchased"].isna().all()
+
     def test_senegal_2021_nines_are_missing_in_both_columns(self):
         """Senegal 2021-22: 9,999 is decoded at the read (tier B, GH #2161), and the raw
         ``s16bq09c`` that the transport serves equals ``Value_purchased`` row for row."""

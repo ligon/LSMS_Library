@@ -21,13 +21,22 @@ mostly code 20, where every other household has 24 distinct ones.  Their applied
 on the key (88 rows on 32 keys) and differ in value, so the file has lost which input each
 one is.  They are written as filed and core's audited collapse reports them.  Any other
 repeat raises here.
+
+A PAYMENT MUST NOT CHOOSE THE ROW (GH #2214).  Core keeps the most complete row of each
+repeated key, ties by file order (country.most_complete_row).  A payment adds a cell, so on
+its own it would make core keep a different row: on E2_887008's (Seed, Autre tubercule, Kg)
+it kept the 50 kg purchase instead of the 1 kg gift, and seven other columns moved.  So on a
+repeated key s16bq09c is served only on the row core keeps without it; the other rows'
+payments are discarded with those rows, as their quantities are.
 """
 import sys
 
 sys.path.append('../../_/')
+import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+from lsms_library.country import most_complete_row
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mapping import household_ids
@@ -92,4 +101,10 @@ assert repeated <= allowed, (
     f'plot_inputs 2021-22: {len(repeated - allowed)} households repeat (t, i, input, crop, u) '
     'with 24 distinct input codes: two lines collide on one key.  Split the bucket in '
     'harmonize_seed_crop rather than letting a row disappear.')
+# GH #2214: on a repeated key, the payment stays only on the row core keeps without it.
+collides = df.index.duplicated(keep=False)
+probe = df.assign(_row=np.arange(len(df)))[collides]
+kept = most_complete_row(probe, list(df.index.names), exclude=['Value_purchased', '_row'])['_row']
+discarded = collides & ~np.isin(np.arange(len(df)), kept.to_numpy())
+df['Value_purchased'] = df['Value_purchased'].mask(discarded)
 to_parquet(df, 'plot_inputs.parquet')
