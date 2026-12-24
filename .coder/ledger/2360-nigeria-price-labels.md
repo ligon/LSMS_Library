@@ -9,6 +9,7 @@
 - New labels `Fish--fried`, `Soya milk`: `harmonize_food` codes 4017 / 4018, the block for
   items that only the price lists carry.
 - `variety` holds the full code, so no two rows can meet on one key.
-- Not changed: doubtful labels, W2 items without an entry, printed units.
+- Left open here, then settled on the units branch (`2367-nigeria-price-units.md`): doubtful
+  labels (50, 61, 63, 106), W2 items without an entry (1911-1932), printed units.
 - Tests: `tests/test_gh2360_nigeria_price_labels.py`; the #1537 comparison with the frozen
   table states the two new rows (`gh2360_price_items`).
